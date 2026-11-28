@@ -1,24 +1,14 @@
 // ==WindhawkMod==
 // @id              windows-11-taskbar-pro-style
 // @name            Windows 11 Taskbar Pro Style
-// @description     ## Description
-Adds "Windows 11 Taskbar Pro Style" (windows-11-taskbar-pro-style), a taskbar styling mod that restyles the Windows 11 taskbar with ready-made presets.
-
-## Features
-- Apple/macOS, MacBook and iPad docks, Samsung One UI, Ubuntu (Yaru) and Windows 10 Flat styles, plus floating and transparent docks
-- Optional macOS-style wave animation for taskbar icons, with adjustable scale, radius and lift
-- Custom style constants for further tweaking
-
-## Testing
-Tested on Windows 11 (version: _) with Windhawk (version: _).
-
+// @description     a taskbar styling mod that restyles the Windows 11 taskbar with ready-made presets.
 ## Mod authorship
-
 This mod was created by:
-
 - [x] https://github.com/mwaligae-design
+idear from
+- [x] https://github.com/m417z
 
-I designed the mod, chose the features and styles, tested it on my PC, and I maintain it.
+
 // @author          Emiliani E Mwaliga
 // @github          https://github.com/mwaligae-design
 // @homepage        https://wa.me/255678942423
