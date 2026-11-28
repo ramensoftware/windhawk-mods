@@ -9,7 +9,7 @@
 // @include         logonui.exe
 // @include         lockapp.exe
 // @include         lockscreencontentserver.exe
-// @compilerOptions -luser32 -lwtsapi32 -lgdi32 -lgdiplus -ladvapi32
+// @compilerOptions -luser32 -lwtsapi32 -lgdi32 -lgdiplus -ladvapi32 -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModSettings==
@@ -17,7 +17,7 @@
 - targetDisplay: none
   $name: Lock screen display
   $description: The display that shows the lock screen. The list is filled from the displays that are attached right now, so a monitor that is unplugged at the moment keeps its stored value here.
-  $dynamicSelect: true
+  #! $dynamicSelect: true
 - logFilePath: ""
   $name: Diagnostic log file
   $description: Optional full path of a file to append the mod's own log lines to. Leave empty to disable.
@@ -63,6 +63,7 @@ and the password field stay on the original display.
 // ==/WindhawkModReadme==
 
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -347,7 +348,6 @@ bool IsLockScreenFrame(HWND hwnd) {
 // original procedure runs first and the rectangle is corrected afterwards.
 struct TrackedWindow {
     HWND hwnd;
-    WNDPROC originalProc;
     bool pulled;
     // Number of the picture this frame was last painted with, so a changed picture is drawn
     // again instead of the frame keeping the one it was first given.
@@ -372,28 +372,25 @@ HANDLE g_workerThread = nullptr;
 
 bool PaintWallpaper(HWND hwnd);
 
-LRESULT CALLBACK ClampProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    WNDPROC originalProc = nullptr;
+LRESULT CALLBACK ClampProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
+                           DWORD_PTR dwRefData) {
+    UNREFERENCED_PARAMETER(dwRefData);
+
     int trackedIndex = -1;
     {
         StateGuard guard;
         for (int i = 0; i < g_trackedWindowCount; i++) {
             if (g_trackedWindows[i].hwnd == hwnd) {
-                originalProc = g_trackedWindows[i].originalProc;
                 trackedIndex = i;
                 break;
             }
         }
     }
 
-    if (!originalProc) {
-        return DefWindowProcW(hwnd, msg, wParam, lParam);
-    }
-
     // The lock host pins the window inside this message, so it has to run first. The state is not
     // held here, because this call runs arbitrary code of the host and can reach this procedure
     // again.
-    LRESULT result = CallWindowProcW(originalProc, hwnd, msg, wParam, lParam);
+    LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
 
     // Both redirects stop the moment the session is no longer locked. The windows outlive the
     // lock by a few frames while DWM fades them out, and every repaint during that fade redrew
@@ -456,33 +453,17 @@ int TrackWindow(HWND hwnd) {
         return -1;
     }
 
-    // The lock host replaces the window procedure of its own frames while it rebuilds
-    // them, so an already tracked window is checked on every scan and the clamp is put
-    // back on top of whatever procedure the host installed in the meantime.
+    // The subclass is installed through WindhawkUtils instead of SetWindowLongPtrW, because this
+    // runs on the worker thread while the window belongs to the thread that created it. Installing
+    // it again on every scan is intentional: the lock host replaces the procedure of its own frames
+    // while it rebuilds them, and calling the helper again puts the clamp back on top of whatever
+    // it installed in the meantime. A repeat call for the same window is otherwise a no-op.
     for (int i = 0; i < g_trackedWindowCount; i++) {
         if (g_trackedWindows[i].hwnd != hwnd) {
             continue;
         }
 
-        WNDPROC current = (WNDPROC)GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
-        if (current == ClampProc) {
-            return i;
-        }
-
-        SetLastError(ERROR_SUCCESS);
-        WNDPROC previous =
-            (WNDPROC)SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)ClampProc);
-        if (!previous) {
-            return i;
-        }
-
-        StateGuard guard;
-        g_trackedWindows[i].originalProc = previous;
-        if (LogBudgetLeft()) {
-            wchar_t className[128] = L"";
-            GetClassNameW(hwnd, className, ARRAYSIZE(className));
-            ModLog(L"re-installed the clamp on %s", className);
-        }
+        WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, ClampProc, 0);
         return i;
     }
 
@@ -490,14 +471,11 @@ int TrackWindow(HWND hwnd) {
         return -1;
     }
 
-    SetLastError(ERROR_SUCCESS);
-    WNDPROC previous =
-        (WNDPROC)SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)ClampProc);
-    if (!previous) {
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, ClampProc, 0)) {
         if (LogBudgetLeft()) {
             wchar_t className[128] = L"";
             GetClassNameW(hwnd, className, ARRAYSIZE(className));
-            ModLog(L"SetWindowLongPtrW failed for %s, error=%u", className, GetLastError());
+            ModLog(L"the clamp could not be installed on %s", className);
         }
         return -1;
     }
@@ -505,7 +483,6 @@ int TrackWindow(HWND hwnd) {
     StateGuard guard;
     int index = g_trackedWindowCount;
     g_trackedWindows[index].hwnd = hwnd;
-    g_trackedWindows[index].originalProc = previous;
     g_trackedWindows[index].pulled = false;
     // -1 never matches a generation, so a freshly tracked frame is painted as soon as a
     // picture is available.
@@ -1845,8 +1822,8 @@ void RestoreWindowProcedures() {
 
     for (int i = 0; i < g_trackedWindowCount; i++) {
         if (IsWindow(g_trackedWindows[i].hwnd)) {
-            SetWindowLongPtrW(g_trackedWindows[i].hwnd, GWLP_WNDPROC,
-                              (LONG_PTR)g_trackedWindows[i].originalProc);
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(g_trackedWindows[i].hwnd,
+                                                             ClampProc);
         }
     }
 
@@ -1978,6 +1955,28 @@ BOOL CALLBACK CollectMonitorsProc(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
 // its storage on every pass through the worker loop.
 wchar_t g_writtenMonitorSignature[512] = L"";
 
+// Windhawk 2.0 added the API that fills a dropdown at run time. Older versions have neither that
+// API nor the annotation, so the list is written to the mod's local storage under the name the
+// newer versions used before the API existed, and old versions simply ignore it. Each version
+// therefore gets the path it understands.
+void ClearSelectOptions(PCWSTR settingPath) {
+#ifdef WH_DYNAMIC_SELECTION_EXPORTS_AVAILABLE
+    Wh_ClearDynamicSelectOptions(settingPath);
+#else
+    UNREFERENCED_PARAMETER(settingPath);
+#endif
+}
+
+void WriteSelectOption(PCWSTR settingPath, PCWSTR value, PCWSTR label) {
+#ifdef WH_DYNAMIC_SELECTION_EXPORTS_AVAILABLE
+    Wh_SetDynamicSelectOption(settingPath, value, label);
+#else
+    wchar_t name[256] = L"";
+    _snwprintf(name, ARRAYSIZE(name), L"::wh_select_option::%s::%s", settingPath, value);
+    Wh_SetStringValue(name, label);
+#endif
+}
+
 void PopulateMonitorOptions() {
     MonitorEnumState state = {};
     EnumDisplayMonitors(nullptr, nullptr, CollectMonitorsProc, (LPARAM)&state);
@@ -2007,8 +2006,8 @@ void PopulateMonitorOptions() {
     // Clearing first removes a display that was unplugged. The idle entry is written here rather
     // than declared statically, because a static options block needs at least two entries and the
     // displays themselves only exist at run time.
-    Wh_ClearDynamicSelectOptions(kTargetDisplaySettingPath);
-    Wh_SetDynamicSelectOption(kTargetDisplaySettingPath, L"none",
+    ClearSelectOptions(kTargetDisplaySettingPath);
+    WriteSelectOption(kTargetDisplaySettingPath, L"none",
                               L"Disabled - leave the lock screen where Windows puts it");
 
     for (int i = 0; i < state.count; i++) {
@@ -2024,7 +2023,7 @@ void PopulateMonitorOptions() {
                    (long)(entry.rect.bottom - entry.rect.top),
                    DescribePosition(entry.rect, primary), entry.deviceName);
 
-        Wh_SetDynamicSelectOption(kTargetDisplaySettingPath, value, label);
+        WriteSelectOption(kTargetDisplaySettingPath, value, label);
     }
 
     if (state.count == 0) {
