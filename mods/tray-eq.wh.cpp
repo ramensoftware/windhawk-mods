@@ -40,6 +40,13 @@ Equalizer applied inside every process that plays audio through WASAPI shared mo
 Notes: apps must (re)open their audio stream after the mod loads. Exclusive-mode streams are never touched.
 `@include *` is needed because any app can play audio; to limit injection, narrow the process list in the mod's *Advanced* tab.
 The shared settings block is read-only for other users; only the current user's processes can change the EQ.
+
+Limitations:
+* Designed for Windows 11 (Mica/Acrylic backdrop, Segoe UI Variable). On Windows 10 the flyout works but without the backdrop, with fallback fonts.
+* Packaged (AppContainer) apps may not be reached by the shared settings block; this is untested.
+* Mod storage (`cfg`, presets, curve name) is machine-wide: several signed-in users share it.
+* By default the flyout, file dialog and loopback capture run inside `explorer.exe`; use the *Tray host process* setting to move them elsewhere.
+* Not supported in correction files: `GraphicEQ:` lines, `Channel:` sections (filters are merged), more than 30 filters (extra ones are ignored).
 */
 // ==/WindhawkModReadme==
 
@@ -141,6 +148,7 @@ The shared settings block is read-only for other users; only the current user's 
 #include <windows.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -148,6 +156,7 @@ The shared settings block is read-only for other users; only the current user's 
 #include <cwchar>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -355,7 +364,7 @@ static Fmt ParseFmt(const WAVEFORMATEX* w) {
 static void Refresh(Stream& st) {
     if (!g_sh)
         return;
-    LONG v1 = g_sh->version;
+    LONG v1 = InterlockedCompareExchange(&g_sh->version, 0, 0);  // acquire
     if (v1 == st.ver || (v1 & 1))
         return;
     Shared snap;
@@ -413,6 +422,11 @@ static void Process(Stream& st, UINT32 frames) {
                 double y = q.b0 * x + z[0];
                 z[0] = q.b1 * x - q.a1 * y + z[1];
                 z[1] = q.b2 * x - q.a2 * y;
+                // flush tiny state so silence never decays through denormals
+                if (fabs(z[0]) < 1e-30)
+                    z[0] = 0;
+                if (fabs(z[1]) < 1e-30)
+                    z[1] = 0;
                 x = y;
             }
             switch (st.f.kind) {
@@ -560,35 +574,35 @@ static bool HookAudioSes(HMODULE audioSes) {
           L"public: virtual long __stdcall CAudioClient::Initialize(enum "
           L"_AUDCLNT_SHAREMODE,unsigned long,__int64,__int64,struct "
           L"tWAVEFORMATEX const *,struct _GUID const *)"},
-         (void**)&Init_o,
-         (void*)Init_h},
+         &Init_o,
+         Init_h},
         {{L"public: virtual long __cdecl CAudioClient::GetService(struct "
           L"_GUID const &,void * *)",
           L"public: virtual long __stdcall CAudioClient::GetService(struct "
           L"_GUID const &,void * *)"},
-         (void**)&GS_o,
-         (void*)GS_h},
+         &GS_o,
+         GS_h},
         {{L"public: virtual long __cdecl "
           L"CAudioRenderClient::GetBuffer(unsigned int,unsigned char * *)",
           L"public: virtual long __stdcall "
           L"CAudioRenderClient::GetBuffer(unsigned int,unsigned char * *)"},
-         (void**)&GB_o,
-         (void*)GB_h},
+         &GB_o,
+         GB_h},
         {{L"public: virtual long __cdecl "
           L"CAudioRenderClient::ReleaseBuffer(unsigned int,unsigned long)",
           L"public: virtual long __stdcall "
           L"CAudioRenderClient::ReleaseBuffer(unsigned int,unsigned long)"},
-         (void**)&RB_o,
-         (void*)RB_h},
+         &RB_o,
+         RB_h},
         {{L"protected: virtual __cdecl CAudioClient::~CAudioClient(void)",
           L"protected: virtual __thiscall CAudioClient::~CAudioClient(void)"},
-         (void**)&ACDtor_o,
-         (void*)ACDtor_h,
+         &ACDtor_o,
+         ACDtor_h,
          true},
         {{L"public: void __cdecl CAudioRenderClient::Cleanup(void)",
           L"public: void __thiscall CAudioRenderClient::Cleanup(void)"},
-         (void**)&RCCleanup_o,
-         (void*)RCCleanup_h,
+         &RCCleanup_o,
+         RCCleanup_h,
          true},
     };
     bool ok = WindhawkUtils::HookSymbols(audioSes, audioSesDllHooks,
@@ -602,7 +616,8 @@ static bool HookAudioSes(HMODULE audioSes) {
 // installed synchronously, right after AudioSes.dll is loaded. Hook calls are
 // only allowed between Wh_ModAfterInit and Wh_ModBeforeUninit.
 static SRWLOCK g_hookLock = SRWLOCK_INIT;
-static bool g_hookAllowed, g_audioHooked;
+static bool g_hookAllowed;
+static std::atomic<bool> g_audioHooked;
 
 static void HookAudioSesIfLoaded(bool apply) {
     AcquireSRWLockExclusive(&g_hookLock);
@@ -632,7 +647,7 @@ static HMODULE WINAPI LoadLibraryExW_h(LPCWSTR name, HANDLE f, DWORD fl) {
 // ---------------------------------------------------------------- tray-side
 // config
 static Shared g_cfg;
-static std::wstring g_curvePath, g_curveName, g_curveMsg,
+static std::wstring g_curveName, g_curveMsg,
     g_trayHost = L"explorer.exe", g_lastSettingFile;
 static int g_backdrop;  // 0 acrylic, 1 mica
 
@@ -952,10 +967,19 @@ static const wchar_t* T(int id) {
     return kStr[lang][id];
 }
 
-static float Cf(float x, float lo, float hi) {
+template <typename T>
+static T Cf(T x, std::type_identity_t<T> lo, std::type_identity_t<T> hi) {
     if (x != x)
         x = 0;
     return x < lo ? lo : x > hi ? hi : x;
+}
+
+static void SanBand(Band& b) {
+    b.type = b.type < 0 || b.type > T_HP ? T_PK : b.type;
+    b.fc = Cf(b.fc, 10.f, 24000.f);
+    b.gain = Cf(b.gain, -30.f, 30.f);
+    b.q = Cf(b.q, 0.05f, 20.f);
+    b.on = b.on != 0;
 }
 
 static void DefaultBands() {
@@ -988,14 +1012,8 @@ static void Sanitize(Shared& s) {
         g = Cf(g, -12, 12);
     s.nParam = MAXP;
     s.nFile = s.nFile < 0 ? 0 : s.nFile > MAXF ? MAXF : s.nFile;
-    for (int i = 0; i < MAXP + MAXF; i++) {
-        Band& b = i < MAXP ? s.param[i] : s.file[i - MAXP];
-        b.type = b.type < 0 || b.type > T_HP ? T_PK : b.type;
-        b.on = b.on != 0;
-        b.fc = Cf(b.fc, 10, 24000);
-        b.gain = Cf(b.gain, -30, 30);
-        b.q = Cf(b.q, 0.05f, 20);
-    }
+    for (int i = 0; i < MAXP + MAXF; i++)
+        SanBand(i < MAXP ? s.param[i] : s.file[i - MAXP]);
 }
 
 static void Publish() {
@@ -1033,9 +1051,12 @@ static void ParseLine(std::string l) {
         g_cfg.filePreamp = Cf((float)atof(t[1].c_str()), -30, 30);
         return;
     }
-    if (t[0] != "filter" || g_cfg.nFile >= MAXF || t.size() < 5 || t[2] != "on")
+    // "Filter 1: ON ..." or, also valid in Equalizer APO, "Filter: ON ..."
+    size_t k = t[1] == "on" || t[1] == "off" ? 1 : 2;
+    if (t[0] != "filter" || g_cfg.nFile >= MAXF || t.size() < k + 3 ||
+        t[k] != "on")
         return;
-    const std::string& ty = t[3];
+    const std::string& ty = t[k + 1];
     int type;
     if (ty == "pk" || ty == "peak" || ty == "peaking")
         type = T_PK;
@@ -1050,7 +1071,7 @@ static void ParseLine(std::string l) {
     else
         return;
     float fc = 0, gain = 0, q = 0, bw = 0;
-    for (i = 4; i + 1 < t.size(); i++) {
+    for (i = k + 2; i + 1 < t.size(); i++) {
         float v = (float)atof(t[i + 1].c_str());
         if (t[i] == "fc")
             fc = v;
@@ -1072,13 +1093,6 @@ static void ParseLine(std::string l) {
 // Raw measurement points (freq, dB), e.g. REW export or CSV. Fitted to a
 // cascade of peaking filters.
 static std::vector<std::pair<double, double>> g_pts;
-static bool g_curveRaw;
-
-static double Cd(double x, double lo, double hi) {
-    if (x != x)
-        x = 0;
-    return x < lo ? lo : x > hi ? hi : x;
-}
 
 static bool ParseRaw(const std::string& l) {
     const char* p = l.c_str();
@@ -1100,6 +1114,23 @@ static bool ParseRaw(const std::string& l) {
         return false;
     g_pts.push_back({v[0], v[1]});
     return true;
+}
+
+static void AutoPre() {  // headroom so the curve never boosts above 0 dBFS
+    Bq q[MAXF];
+    int m = 0;
+    for (int i = 0; i < g_cfg.nFile; i++)
+        if (Coef(g_cfg.file[i], 48000, q[m]))
+            m++;
+    double peak = -99;
+    for (int k = 0; k < 300; k++) {
+        double f = 20 * pow(1000.0, k / 299.0), r = 0;
+        for (int j = 0; j < m; j++)
+            r += MagDb(q[j], f, 48000);
+        if (r > peak)
+            peak = r;
+    }
+    g_cfg.filePreamp = peak > 0 ? (float)Cf<double>(-ceil(peak * 10) / 10, -30, 0) : 0;
 }
 
 // Resample the raw curve (1/3 octave smoothing), normalise at 0.5-2 kHz,
@@ -1141,7 +1172,7 @@ static void FitCurve() {
     Bq q[N];
     for (int i = 0; i < N; i++) {
         fc[i] = 20 * pow(2.0, i / 3.0);
-        tg[i] = Cd(sign * (tgt(fc[i]) - ref), -24, 24);
+        tg[i] = Cf<double>(sign * (tgt(fc[i]) - ref), -24, 24);
         g[i] = tg[i];
     }
     for (int it = 0; it < 41; it++) {
@@ -1153,20 +1184,12 @@ static void FitCurve() {
             double r = 0;
             for (int j = 0; j < N; j++)
                 r += MagDb(q[j], fc[i], fs);
-            g[i] = Cd(g[i] + 0.8 * (tg[i] - r), -24, 24);
+            g[i] = Cf<double>(g[i] + 0.8 * (tg[i] - r), -24, 24);
         }
-    }
-    double peak = -99;
-    for (int k = 0; k < 300; k++) {
-        double f = 20 * pow(1000.0, k / 299.0), r = 0;
-        for (int j = 0; j < N; j++)
-            r += MagDb(q[j], f, fs);
-        if (r > peak)
-            peak = r;
     }
     for (int i = 0; i < N; i++)
         g_cfg.file[g_cfg.nFile++] = {T_PK, (float)fc[i], (float)g[i], (float)Q};
-    g_cfg.filePreamp = peak > 0 ? (float)Cd(-ceil(peak * 10) / 10, -30, 0) : 0;
+    AutoPre();
 }
 
 // Accepts Equalizer APO / AutoEQ text, or raw "freq, dB[, phase]" data (CSV /
@@ -1175,9 +1198,7 @@ static void LoadCurve(const wchar_t* path) {
     g_cfg.nFile = 0;
     g_cfg.filePreamp = 0;
     g_curveMsg.clear();
-    g_curvePath = path;
     g_pts.clear();
-    g_curveRaw = false;
     const wchar_t* fn = wcsrchr(path, L'\\');
     g_curveName = fn ? fn + 1 : path;
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
@@ -1215,7 +1236,6 @@ static void LoadCurve(const wchar_t* path) {
     }
     if (!g_cfg.nFile && g_pts.size() >= 4) {
         std::sort(g_pts.begin(), g_pts.end());
-        g_curveRaw = true;
         g_cfg.invert = 1;  // a raw measurement must be inverted to correct it
         FitCurve();
         g_pts.clear();
@@ -1379,10 +1399,12 @@ static void Commit() {
 
 static void ApplyDwm() {
     BOOL d = g_dark;
-    int bd = g_backdrop ? 2 : 3, cr = 2;
-    DwmSetWindowAttribute(g_hFly, 20, &d, sizeof d);
-    DwmSetWindowAttribute(g_hFly, 38, &bd, sizeof bd);
-    DwmSetWindowAttribute(g_hFly, 33, &cr, sizeof cr);
+    int bd = g_backdrop ? DWMSBT_MAINWINDOW : DWMSBT_TRANSIENTWINDOW,
+        cr = DWMWCP_ROUND;
+    DwmSetWindowAttribute(g_hFly, DWMWA_USE_IMMERSIVE_DARK_MODE, &d, sizeof d);
+    DwmSetWindowAttribute(g_hFly, DWMWA_SYSTEMBACKDROP_TYPE, &bd, sizeof bd);
+    DwmSetWindowAttribute(g_hFly, DWMWA_WINDOW_CORNER_PREFERENCE, &cr,
+                          sizeof cr);
     MARGINS m = {-1, -1, -1, -1};
     DwmExtendFrameIntoClientArea(g_hFly, &m);
 }
@@ -1710,7 +1732,7 @@ static void ShowMenu() {
         ShowFlyout();
 }
 
-// ---- presets (whole manual EQ + the fitted monitor curve; one binary blob)
+// ---- presets (whole manual EQ + the fitted monitor curve; one value each)
 struct Preset {
     wchar_t name[32], curve[40];
     int mode, curveOn, invert, nFile;
@@ -1723,14 +1745,6 @@ const int MAXPRE = 24;
 static std::vector<Preset> g_pre;
 static int g_nameLen;
 static wchar_t g_nameBuf[32];
-
-static void SanBand(Band& b) {
-    b.type = b.type < 0 || b.type > T_HP ? T_PK : b.type;
-    b.fc = Cf(b.fc, 10, 24000);
-    b.gain = Cf(b.gain, -30, 30);
-    b.q = Cf(b.q, 0.05f, 20);
-    b.on = b.on != 0;
-}
 
 // One value per preset: portable Windhawk caps a stored binary value at
 // about 16 KB.
@@ -1842,22 +1856,6 @@ static void ResetEq() {
     g_preCur = -1;
     Commit();
 }
-static void AutoPre() {  // headroom so the curve never boosts above 0 dBFS
-    Bq q[MAXF];
-    int m = 0;
-    for (int i = 0; i < g_cfg.nFile; i++)
-        if (Coef(g_cfg.file[i], 48000, q[m]))
-            m++;
-    double peak = -99;
-    for (int k = 0; k < 300; k++) {
-        double f = 20 * pow(1000.0, k / 299.0), r = 0;
-        for (int j = 0; j < m; j++)
-            r += MagDb(q[j], f, 48000);
-        if (r > peak)
-            peak = r;
-    }
-    g_cfg.filePreamp = peak > 0 ? (float)Cd(-ceil(peak * 10) / 10, -30, 0) : 0;
-}
 
 // Keep graphic and parametric in step: re-fit the target mode's gains to the
 // other mode's response.
@@ -1875,7 +1873,7 @@ static void SolveGains(Band* b, int n, const double* tg, double lim) {
         for (int i = 0; i < n; i++)
             r[i] = RespDb(b, n, b[i].fc);
         for (int i = 0; i < n; i++)
-            b[i].gain = (float)Cd(b[i].gain + 0.8 * (tg[i] - r[i]), -lim, lim);
+            b[i].gain = (float)Cf<double>(b[i].gain + 0.8 * (tg[i] - r[i]), -lim, lim);
     }
 }
 static void SyncModes(int to) {
@@ -1915,16 +1913,10 @@ static void SyncModes(int to) {
 
 // ---- layout (DIP). Plot rect depends on mode; knob row only in parametric
 // mode.
-static float g_px, g_py, g_pw, g_ph;
+static const float g_px = PX, g_py = 176, g_pw = PW, g_ph = 150;
 static const float GT = 348, GB = 436, GCW = PW / 11;
 static const float KB = 334, KWD = PW / 4, CELLY = 410, BARY = 490;
 static double g_dragY0, g_dragT0;
-static void Layout() {
-    g_px = PX;
-    g_py = 176;
-    g_pw = PW;
-    g_ph = 150;
-}
 
 // ---- drawing helpers (the render target carries the DPI)
 static void Col(float r, float g, float b, float a = 1) {
@@ -2151,7 +2143,6 @@ static void Paint() {
             g_rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1), &g_br);
     }
     if (g_rt && g_br) {
-        Layout();
         g_rt->BeginDraw();
         g_rt->Clear(D2D1::ColorF(0, 0, 0, 0));
         Col(g_tint[0], g_tint[1], g_tint[2], g_tint[3]);
@@ -2483,7 +2474,6 @@ static void OnDown(float x, float y) {
         if (nm != g_cfg.mode)
             SyncModes(nm);
         g_cfg.mode = nm;
-        Layout();
         Commit();
         return;
     }
@@ -2558,7 +2548,6 @@ static void OnDown(float x, float y) {
 
 static LRESULT CALLBACK FlyProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     float x = GET_X_LPARAM(l) / g_s, y = GET_Y_LPARAM(l) / g_s;
-    Layout();
     switch (m) {
         case WM_ERASEBKGND:
             return 1;
@@ -2738,9 +2727,8 @@ static LRESULT CALLBACK TrayProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             PickFile();
             return 0;
         case WM_SETCH: {
-            PCWSTR f = Wh_GetStringSetting(L"curveFile");
-            std::wstring s = f ? f : L"";
-            Wh_FreeStringSetting(f);
+            std::wstring s =
+                WindhawkUtils::StringSetting::make(L"curveFile").get();
             if (!s.empty() && s != g_lastSettingFile)
                 SetCurve(s.c_str());
             g_lastSettingFile = s;
@@ -2809,6 +2797,16 @@ static DWORD WINAPI TrayThread(LPVOID) {
                         (IUnknown**)&g_dw);
     if (!g_d2d || !g_dw) {
         Wh_Log(L"D2D/DWrite init failed");
+        if (g_dw)
+            g_dw->Release();
+        if (g_d2d)
+            g_d2d->Release();
+        g_dw = nullptr;
+        g_d2d = nullptr;
+        CoUninitialize();
+        ReleaseMutex(g_trayMutex);
+        CloseHandle(g_trayMutex);
+        g_trayMutex = nullptr;
         return 0;
     }
     g_tfL =
@@ -2817,8 +2815,16 @@ static DWORD WINAPI TrayThread(LPVOID) {
     g_tfS = MakeTF(11, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
     g_tfT =
         MakeTF(20, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING);
+    // Segoe Fluent Icons ships with Windows 11 only; MDL2 has the same glyphs.
+    IDWriteFontCollection* fonts = nullptr;
+    UINT32 fi = 0;
+    BOOL hasFluent = FALSE;
+    if (SUCCEEDED(g_dw->GetSystemFontCollection(&fonts, FALSE))) {
+        fonts->FindFamilyName(L"Segoe Fluent Icons", &fi, &hasFluent);
+        fonts->Release();
+    }
     g_tfI = MakeTF(15, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
-                   L"Segoe Fluent Icons");
+                   hasFluent ? L"Segoe Fluent Icons" : L"Segoe MDL2 Assets");
 
     Defaults();
     LoadPresets();
@@ -2834,9 +2840,7 @@ static DWORD WINAPI TrayThread(LPVOID) {
     wchar_t nm[MAX_PATH] = L"";
     Wh_GetStringValue(L"curveName", nm, MAX_PATH);
     g_curveName = nm;
-    PCWSTR sf = Wh_GetStringSetting(L"curveFile");
-    g_lastSettingFile = sf ? sf : L"";
-    Wh_FreeStringSetting(sf);
+    g_lastSettingFile = WindhawkUtils::StringSetting::make(L"curveFile").get();
     if (!stored && !g_lastSettingFile.empty())
         LoadCurve(
             g_lastSettingFile.c_str());  // first run only: the curve lives in
@@ -2845,37 +2849,44 @@ static DWORD WINAPI TrayThread(LPVOID) {
         InterlockedIncrement(&g_sh->version);
     LoadTheme();
 
-    HINSTANCE hi = GetModuleHandleW(nullptr);
+    HINSTANCE hi = nullptr;  // the mod's own module, not the host exe
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)TrayThread, &hi);
     WNDCLASSW wc = {};
     wc.hInstance = hi;
     wc.lpfnWndProc = TrayProc;
     wc.lpszClassName = L"WhTrayEqHost";
-    RegisterClassW(&wc);
+    bool regOk = RegisterClassW(&wc) != 0;
     WNDCLASSW fc = {};
     fc.hInstance = hi;
     fc.lpfnWndProc = FlyProc;
     fc.lpszClassName = L"WhTrayEqFlyout";
     fc.style = CS_DBLCLKS | CS_DROPSHADOW;
     fc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassW(&fc);
-    g_hTray =
-        CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"TrayEQ", WS_POPUP,
-                        0, 0, 0, 0, nullptr, nullptr, hi, nullptr);
-    g_hFly = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, fc.lpszClassName,
-                             L"TrayEQFlyout", WS_POPUP, 0, 0, 100, 100, nullptr,
-                             nullptr, hi, nullptr);
-    g_msgTaskbar = RegisterWindowMessageW(L"TaskbarCreated");
-    ApplyDwm();
-    Publish();
-    TrayIcon(NIM_ADD);
+    regOk = (RegisterClassW(&fc) != 0) && regOk;
+    if (!regOk)
+        Wh_Log(L"RegisterClassW failed");
+    if (regOk) {
+        g_hTray = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"TrayEQ",
+                                  WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, hi,
+                                  nullptr);
+        g_hFly = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                                 fc.lpszClassName, L"TrayEQFlyout", WS_POPUP, 0,
+                                 0, 100, 100, nullptr, nullptr, hi, nullptr);
+        g_msgTaskbar = RegisterWindowMessageW(L"TaskbarCreated");
+        ApplyDwm();
+        Publish();
+        TrayIcon(NIM_ADD);
 
-    MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        MSG msg;
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+
+        Wh_SetBinaryValue(L"cfg", &g_cfg, sizeof g_cfg);
     }
-
-    Wh_SetBinaryValue(L"cfg", &g_cfg, sizeof g_cfg);
     SpecStop();
     ReleaseRT();
     if (g_icon)
@@ -2898,12 +2909,9 @@ static DWORD WINAPI TrayThread(LPVOID) {
 // ---------------------------------------------------------------- mod entry
 // points
 static void LoadSettings() {
-    PCWSTR h = Wh_GetStringSetting(L"trayHost");
-    g_trayHost = h && *h ? h : L"explorer.exe";
-    Wh_FreeStringSetting(h);
-    PCWSTR b = Wh_GetStringSetting(L"backdrop");
-    g_backdrop = b && !wcscmp(b, L"mica");
-    Wh_FreeStringSetting(b);
+    auto h = WindhawkUtils::StringSetting::make(L"trayHost");
+    g_trayHost = *h.get() ? h.get() : L"explorer.exe";
+    g_backdrop = !wcscmp(WindhawkUtils::StringSetting::make(L"backdrop").get(), L"mica");
 }
 
 static bool IsTrayHost() {
@@ -2928,8 +2936,8 @@ BOOL Wh_ModInit() {
     } else if (HMODULE kb = GetModuleHandleW(L"kernelbase.dll")) {
         void* ll = (void*)GetProcAddress(kb, "LoadLibraryExW");
         if (ll)
-            Wh_SetFunctionHook(ll, (void*)LoadLibraryExW_h,
-                               (void**)&LoadLibraryExW_o);
+            WindhawkUtils::SetFunctionHook((LoadLibraryExW_t)ll, LoadLibraryExW_h,
+                                           &LoadLibraryExW_o);
     }
     if (tray)
         g_trayThread =
