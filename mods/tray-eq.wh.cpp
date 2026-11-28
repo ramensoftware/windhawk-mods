@@ -45,7 +45,7 @@ Limitations:
 * Designed for Windows 11 (Mica/Acrylic backdrop, Segoe UI Variable). On Windows 10 the flyout works but without the backdrop, with fallback fonts.
 * Packaged (AppContainer) apps may not be reached by the shared settings block; this is untested.
 * Mod storage (`cfg`, presets, curve name) is machine-wide: several signed-in users share it.
-* By default the flyout, file dialog and loopback capture run inside `explorer.exe`; use the *Tray host process* setting to move them elsewhere.
+* By default the flyout, file dialog and loopback capture run inside `explorer.exe`; use the *Process that shows the tray icon* setting to move them elsewhere.
 * Not supported in correction files: `GraphicEQ:` lines, `Channel:` sections (filters are merged), more than 30 filters (extra ones are ignored).
 */
 // ==/WindhawkModReadme==
@@ -364,7 +364,7 @@ static Fmt ParseFmt(const WAVEFORMATEX* w) {
 static void Refresh(Stream& st) {
     if (!g_sh)
         return;
-    LONG v1 = InterlockedCompareExchange(&g_sh->version, 0, 0);  // acquire
+    LONG v1 = __atomic_load_n(&g_sh->version, __ATOMIC_ACQUIRE);  // view is read-only
     if (v1 == st.ver || (v1 & 1))
         return;
     Shared snap;
@@ -967,8 +967,8 @@ static const wchar_t* T(int id) {
     return kStr[lang][id];
 }
 
-template <typename T>
-static T Cf(T x, std::type_identity_t<T> lo, std::type_identity_t<T> hi) {
+template <typename V>
+static V Cf(V x, std::type_identity_t<V> lo, std::type_identity_t<V> hi) {
     if (x != x)
         x = 0;
     return x < lo ? lo : x > hi ? hi : x;
