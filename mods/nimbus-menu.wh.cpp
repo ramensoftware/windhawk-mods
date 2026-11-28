@@ -20640,9 +20640,11 @@ static void ApplySoon() {
     if (g_msgWnd) SetTimer(g_msgWnd, TIMER_APPLY, 120, nullptr);
 }
 
+static void BackupExpect(const std::wstring& name);
 static void CfgSet(const std::wstring& name, const std::wstring& v) {
     CfgPut(name, v);
     WriteVal(UserPrefix() + L"cfg." + name, v);
+    BackupExpect(L"cfg." + name);
     ApplySoon();
 }
 
@@ -20650,11 +20652,13 @@ static void SwInvalidate();
 static void CfgSetQuiet(const std::wstring& name, const std::wstring& v) {
     CfgPut(name, v);
     WriteVal(UserPrefix() + L"cfg." + name, v);
+    BackupExpect(L"cfg." + name);
     SwInvalidate();
 }
 
 static void MonSet(const std::wstring& id, const wchar_t* field, const std::wstring& v) {
     WriteVal(UserPrefix() + L"mon." + id + L"." + field, v);
+    BackupExpect(L"mon." + id + L"." + field);
     auto ids = MonIdsWithChoices();
     if (std::find(ids.begin(), ids.end(), id) == ids.end()) {
         ids.push_back(id);
@@ -24948,33 +24952,28 @@ static void PageTelas(float& y, float x, float w) {
 }
 
 // ---- Export and import: the settings in a .nimbus file, to share or keep (Settings > About and backup). ----
-// Nimbus' values live in Windhawk's storage for the mod (the registry, under this user's prefix): all of them are
-// read from there. Windhawk has no call to list a mod's values, and the names can't be listed from the code
-// without missing some (a setting per monitor, per status item, per list entry: a name left out would be a
-// setting silently missing from a backup), so the key is enumerated. To stay safe where that layout isn't the
-// one expected (portable Windhawk, another version): what was enumerated is checked against Windhawk's own
-// calls (BackupRead), and anything that doesn't match means no export, said to the user, never a wrong file.
+// Nimbus' values live in Windhawk's storage for the mod, under this user's prefix, and are read and written only
+// through Windhawk's calls (the same with the registry and with the portable Windhawk's INI file). Windhawk has
+// no call to list a mod's values, so the names come from what the mod itself saves: BackupType says whether a
+// name is one of them and how it is saved (text or number), and BackupNames lists the ones that may be there now
+// (per monitor with choices, per list entry, and so on). A name the mod saves and this doesn't know would be a
+// setting silently missing from a backup, so every place that saves a value is here; a new one goes in both.
+//   fixed names (kBackupSingles): monIds (MonSet, MonScopeMigrate), start.statusOrder, notif.cleared,
+//     notif.askedBanners, notes.seen (NotesSeen), wizard.done, wizard.ver, sw.sobreTab, telas.n (TelasSave)
+//   cfg.<name>: CfgSet, CfgSetQuiet, SyncCfgKey, MonScopeMigrate, WizApply. The names are kCfgKeys, kOwnKeys and
+//     kMonGroups x kMonFields (LoadCfg reads no other). seen.<name>: the same names, as 2.0's builds noted them
+//   mon.<id>.<field>: MonSet, MonOwnSet, MonScopeMigrate, AlignAutoSync. The fields are kMonFields, kMonLook,
+//     stat.<kDockStatKeys>, advanced, apps and alignAuto, plus parked.<field> for kMonLook and stat.*
+//   lists (StoreItems, kBackupLists): <list>.n and <list>.<i>; <list> alone is how it was saved before
+//   pairs (SaveList, kBackupPairs): pinCount, pin<i>A, pin<i>B (SavePins), and the same for startPin
+//   telas.<i>.nome, .info, .dados (TelasSave)
+//   never in a file (BackupLocal): the lists notif.banners, sound.routed, sound.muted and sound.copyVol, and
+//     autoHideOrig, backup.lastImport, guard.exe, wizard.at, wizard.round
+//   without the user's prefix, only ever deleted (1.0's leftovers): pins, pinsInit, startPinsInit
+// CfgSet and MonSet, where the name comes from the caller, say so in Windhawk's log when it isn't known here.
 // "Ajustes" is the look and the settings (no pinned apps, notes, reminders); "tudo" is a
 // full backup. What Nimbus noted on this PC to put things back never goes, and is never taken from a file
 // (BackupLocal): on another PC, or after the user changed their mind in Windows, it would "restore" the wrong thing.
-static bool BackupStoreKey(HKEY& root, std::wstring& path) {
-    wchar_t exe[MAX_PATH];
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    PathRemoveFileSpecW(exe);
-    std::wstring ini = std::wstring(exe) + L"\\windhawk.ini";
-    if (GetPrivateProfileIntW(L"Storage", L"Portable", 0, ini.c_str())) return false;
-    wchar_t rk[260] = {};
-    GetPrivateProfileStringW(L"Storage", L"RegistryKey", L"HKLM\\SOFTWARE\\Windhawk", rk, ARRAYSIZE(rk), ini.c_str());
-    std::wstring k = rk;
-    size_t slash = k.find(L'\\');
-    if (slash == std::wstring::npos) return false;
-    std::wstring hive = k.substr(0, slash);
-    if (!_wcsicmp(hive.c_str(), L"HKLM") || !_wcsicmp(hive.c_str(), L"HKEY_LOCAL_MACHINE")) root = HKEY_LOCAL_MACHINE;
-    else if (!_wcsicmp(hive.c_str(), L"HKCU") || !_wcsicmp(hive.c_str(), L"HKEY_CURRENT_USER")) root = HKEY_CURRENT_USER;
-    else return false;  // (a hive this doesn't know: no guess)
-    path = k.substr(slash + 1) + L"\\Engine\\ModsWritable\\" + WH_MOD_ID + L"\\LocalStorage";
-    return true;
-}
 struct BackupVal {
     std::wstring name;  // (without the user's prefix)
     bool isInt;
@@ -24994,57 +24993,153 @@ static bool BackupLocal(const std::wstring& n) {
         if (n == one) return true;
     return false;
 }
+static const CfgKey kBackupSingles[] = {
+    {L"monIds", false}, {L"start.statusOrder", false}, {L"notif.cleared", false}, {L"notif.askedBanners", false},
+    {L"notes.seen", false}, {L"wizard.done", false}, {L"wizard.ver", false}, {L"sw.sobreTab", true}, {L"telas.n", true},
+};
+static const wchar_t* const kBackupLists[] = {L"tray.pinMon", L"tray.order", L"tray.pinned", L"start.usage",
+                                              L"shelf.items", L"notes.list", L"rems.list"};
+static const wchar_t* const kBackupPairs[] = {L"pin", L"startPin"};
+static const wchar_t* const kBackupTelaFields[] = {L"nome", L"info", L"dados"};
+// Every setting's name, as after "cfg." (and "seen.").
+static const std::vector<std::wstring>& BackupCfgNames() {
+    static const std::vector<std::wstring> names = [] {
+        std::vector<std::wstring> v;
+        for (auto& k : kCfgKeys) v.push_back(k.name);
+        for (auto& k : kOwnKeys) v.push_back(k.first);
+        for (auto* g : kMonGroups)
+            for (auto& f : kMonFields) v.push_back(std::wstring(g) + L"." + f.name);
+        return v;
+    }();
+    return names;
+}
+// Every field a monitor may have a value for, as after "mon.<id>.".
+static const std::vector<std::wstring>& BackupMonFields() {
+    static const std::vector<std::wstring> fields = [] {
+        std::vector<std::wstring> v, guarded;
+        for (auto& f : kMonFields) v.push_back(f.name);
+        for (auto* f : kMonLook) guarded.push_back(f);
+        for (int i = 0; kDockStatKeys[i]; i++) guarded.push_back(std::wstring(L"stat.") + kDockStatKeys[i]);
+        for (auto& f : guarded) {
+            v.push_back(f);
+            v.push_back(L"parked." + f);  // (see MonOwnSet)
+        }
+        for (const wchar_t* f : {L"advanced", L"apps", L"alignAuto"}) v.push_back(f);
+        return v;
+    }();
+    return fields;
+}
+static bool BackupIndex(const std::wstring& s, size_t a, size_t b) {  // (digits only, at least one)
+    if (a >= b || b > s.size()) return false;
+    for (size_t i = a; i < b; i++)
+        if (s[i] < L'0' || s[i] > L'9') return false;
+    return true;
+}
+// How a value of this name (without the user's prefix) is saved: L's' text, L'i' a number; 0 when it isn't a name
+// that goes in a backup. The one check for both ways: what is exported, and what an import may write.
+static wchar_t BackupType(const std::wstring& n) {
+    if (BackupLocal(n)) return 0;
+    for (auto& k : kBackupSingles)
+        if (n == k.name) return k.isInt ? L'i' : L's';
+    for (const wchar_t* pre : {L"cfg.", L"seen."}) {
+        size_t len = wcslen(pre);
+        if (n.compare(0, len, pre)) continue;
+        for (auto& c : BackupCfgNames())
+            if (!n.compare(len, std::wstring::npos, c)) return L's';
+        return 0;
+    }
+    if (!n.compare(0, 4, L"mon.")) {  // ("mon.<id>.<field>", whatever the id)
+        for (auto& f : BackupMonFields())
+            if (n.size() >= 5 + f.size() && n[n.size() - f.size() - 1] == L'.' && !n.compare(n.size() - f.size(), f.size(), f)) return L's';
+        return 0;
+    }
+    for (const wchar_t* l : kBackupLists) {
+        size_t len = wcslen(l);
+        if (n.compare(0, len, l)) continue;
+        if (n.size() == len) return L's';
+        if (!n.compare(len, std::wstring::npos, L".n")) return L'i';
+        if (n[len] == L'.' && BackupIndex(n, len + 1, n.size())) return L's';
+    }
+    for (const wchar_t* p : kBackupPairs) {
+        size_t len = wcslen(p);
+        if (n.compare(0, len, p)) continue;
+        if (!n.compare(len, std::wstring::npos, L"Count")) return L'i';
+        if ((n.back() == L'A' || n.back() == L'B') && BackupIndex(n, len, n.size() - 1)) return L's';
+    }
+    if (!n.compare(0, 6, L"telas.")) {
+        size_t dot = n.find(L'.', 6);
+        if (dot != std::wstring::npos && BackupIndex(n, 6, dot))
+            for (auto* f : kBackupTelaFields)
+                if (!n.compare(dot + 1, std::wstring::npos, f)) return L's';
+    }
+    return 0;
+}
+static void BackupExpect(const std::wstring& name) {
+    if (!BackupType(name)) Wh_Log(L"backup: \"%s\" is saved but isn't in the list of names a backup takes (see BackupType)", name.c_str());
+}
 static bool BackupKeep(const std::wstring& n, bool all) {
-    if (BackupLocal(n)) return false;
+    if (!BackupType(n)) return false;
     if (all) return true;
     for (const wchar_t* pre : {L"cfg.", L"seen.", L"mon."})
         if (!n.compare(0, wcslen(pre), pre)) return true;
     return n == L"monIds" || n == L"start.statusOrder";
 }
-static bool BackupRead(std::vector<BackupVal>& out, bool all) {
-    HKEY root;
-    std::wstring path;
-    if (!BackupStoreKey(root, path)) return false;
-    HKEY k;
-    // (Windhawk keeps it in the 64-bit view; its tool process is 32-bit in 1.7.x)
-    if (RegOpenKeyExW(root, path.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &k) != ERROR_SUCCESS) return false;
-    const std::wstring& pre = UserPrefix();
-    int mine = 0, checked = 0;
-    bool same = true;
-    std::vector<wchar_t> name(16384);
-    std::vector<BYTE> data(256 * 1024);
-    for (DWORD i = 0;; i++) {
-        DWORD nl = (DWORD)name.size(), dl = (DWORD)data.size(), type = 0;
-        LONG r = RegEnumValueW(k, i, name.data(), &nl, nullptr, &type, data.data(), &dl);
-        if (r == ERROR_NO_MORE_ITEMS) break;
-        if (r != ERROR_SUCCESS) continue;
-        std::wstring n(name.data(), nl);
-        if (n.compare(0, pre.size(), pre)) continue;
-        std::wstring full = n;
-        n = n.substr(pre.size());
-        mine++;
+// The names that may have a value now (without the user's prefix), from what is saved: the monitors with
+// choices (and the ones plugged in), each list's count.
+static std::vector<std::wstring> BackupNames() {
+    std::vector<std::wstring> v;
+    for (auto& k : kBackupSingles) v.push_back(k.name);
+    for (auto& c : BackupCfgNames()) {
+        v.push_back(L"cfg." + c);
+        v.push_back(L"seen." + c);
+    }
+    std::vector<std::wstring> ids = MonIdsWithChoices();
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR mon, HDC, LPRECT, LPARAM l) WINAPI -> BOOL {
+        ((std::vector<std::wstring>*)l)->push_back(MonitorIdentity(mon).id);
+        return TRUE;
+    }, (LPARAM)&ids);
+    ids.push_back(L"");  // (a monitor Windows gave no id for)
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    for (auto& id : ids)
+        for (auto& f : BackupMonFields()) v.push_back(L"mon." + id + L"." + f);
+    auto count = [](const std::wstring& name) { return std::clamp(Wh_GetIntValue((UserPrefix() + name).c_str(), 0), 0, 100000); };
+    for (const wchar_t* l : kBackupLists) {
+        std::wstring base = l;
+        v.push_back(base);
+        v.push_back(base + L".n");
+        for (int i = 0, n = count(base + L".n"); i < n; i++) v.push_back(base + L"." + std::to_wstring(i));
+    }
+    for (const wchar_t* p : kBackupPairs) {
+        std::wstring base = p;
+        v.push_back(base + L"Count");
+        for (int i = 0, n = count(base + L"Count"); i < n; i++) {
+            v.push_back(base + std::to_wstring(i) + L"A");
+            v.push_back(base + std::to_wstring(i) + L"B");
+        }
+    }
+    for (int i = 0, n = count(L"telas.n"); i < n; i++)
+        for (auto* f : kBackupTelaFields) v.push_back(L"telas." + std::to_wstring(i) + L"." + f);
+    return v;
+}
+// The values there are now, each read as the type the mod saves it with (so that it is written back the same).
+static std::vector<BackupVal> BackupRead(bool all) {
+    std::vector<BackupVal> out;
+    for (auto& n : BackupNames()) {
         if (!BackupKeep(n, all)) continue;
-        BackupVal v{n, type == REG_DWORD, L"", 0};
-        if (type == REG_DWORD && dl >= 4) v.i = *(DWORD*)data.data();
-        else if (type == REG_SZ || type == REG_EXPAND_SZ) v.s.assign((wchar_t*)data.data(), wcsnlen((wchar_t*)data.data(), dl / sizeof(wchar_t)));
-        else continue;
-        // The first few are read again through Windhawk: a different answer means this key isn't (or is no
-        // longer) where the mod's values really are.
-        if (checked < 12) {
-            checked++;
-            std::wstring got;
-            if (v.isInt) same = same && Wh_GetIntValue(full.c_str(), (int)~v.i) == (int)v.i;
-            else if (!v.s.empty()) same = same && ReadLong(full, got) && got == v.s;
+        std::wstring full = UserPrefix() + n;
+        BackupVal v{n, BackupType(n) == L'i', L"", 0};
+        if (v.isInt) {
+            // (no call says whether a number is there: it isn't when two different fallbacks both come back)
+            int a = Wh_GetIntValue(full.c_str(), 0);
+            if (!a && Wh_GetIntValue(full.c_str(), 1) == 1) continue;
+            v.i = (DWORD)a;
+        } else if (!ReadLong(full, v.s)) {
+            continue;  // (not there, or empty: the mod reads both the same way)
         }
         out.push_back(std::move(v));
     }
-    RegCloseKey(k);
-    // (the bar notes its own image at every start, guard.exe: no value of this user here means the wrong place)
-    if (!mine || !same) {
-        out.clear();
-        return false;
-    }
-    return true;
+    return out;
 }
 static std::string BackupUtf8(const std::wstring& w) {
     int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr);
@@ -25053,8 +25148,7 @@ static std::string BackupUtf8(const std::wstring& w) {
     return s;
 }
 static bool BackupWriteFile(const std::wstring& file, bool all) {
-    std::vector<BackupVal> vals;
-    if (!BackupRead(vals, all)) return false;
+    std::vector<BackupVal> vals = BackupRead(all);
     std::wstring t = std::wstring(L"Nimbus Menu ") + kVersion + L"\r\ntipo=" + (all ? L"tudo" : L"ajustes") + L"\r\n";
     for (auto& v : vals) {
         std::wstring e;
@@ -25102,7 +25196,8 @@ static bool BackupParse(const std::wstring& file, std::vector<BackupVal>& vals, 
         size_t eq = l.find(L'=');
         if (eq == std::wstring::npos) continue;
         BackupVal v{l.substr(2, eq - 2), l[0] == L'i', L"", 0};
-        if (v.name.empty() || !BackupKeep(v.name, all)) continue;
+        // (only a name the mod itself saves, with the type it saves it as: never whatever a file says)
+        if (!BackupKeep(v.name, all) || BackupType(v.name) != (v.isInt ? L'i' : L's')) continue;
         std::wstring raw = l.substr(eq + 1), val;
         for (size_t k = 0; k < raw.size(); k++) {
             if (raw[k] == L'\\' && k + 1 < raw.size()) {
@@ -25133,9 +25228,8 @@ static void BackupImportNow() {
     std::vector<BackupVal> vals;
     bool all = false;
     if (g_importFile.empty() || !BackupParse(g_importFile, vals, all)) return;
-    std::vector<BackupVal> old;  // (what the file replaces goes first: what isn't in it falls back to the default)
-    if (BackupRead(old, all))
-        for (auto& v : old) Wh_DeleteValue((UserPrefix() + v.name).c_str());
+    // (what the file replaces goes first: what isn't in it falls back to the default)
+    for (auto& v : BackupRead(all)) Wh_DeleteValue((UserPrefix() + v.name).c_str());
     for (auto& v : vals) {
         std::wstring n = UserPrefix() + v.name;
         if (v.isInt) Wh_SetIntValue(n.c_str(), (int)v.i);
@@ -25191,8 +25285,7 @@ static void BackupExport(bool all) {
         SwInvalidate();
         return;
     }
-    MessageBoxW(g_sw.hwnd, L2(L"Não deu para exportar: o arquivo não pôde ser gravado, ou este Windhawk guarda os ajustes de um jeito que o Nimbus não lê (o portátil, por exemplo).",
-                              L"Couldn't export: the file couldn't be written, or this Windhawk keeps settings in a way Nimbus can't read (the portable one, for example)."),
+    MessageBoxW(g_sw.hwnd, L2(L"Não deu para exportar: o arquivo não pôde ser gravado.", L"Couldn't export: the file couldn't be written."),
                 L"Nimbus Menu", MB_OK | MB_ICONWARNING);
 }
 static void BackupImport() {
@@ -25515,90 +25608,6 @@ static bool NimbusLogAppendRaw(const wchar_t* path, const char* text, DWORD len,
     }
     CloseHandle(a);
     return ok;
-}
-// Until 2.1 was reviewed, the log and the copy kept before an import were in %LOCALAPPDATA%\Nimbus Menu, which
-// nothing removes with the mod. At the bar's start they're moved to the mod's storage (copied, so they take that
-// folder's permissions; the old lines of the log go before the ones already written there), and the old folder
-// goes if nothing else is in it. Nothing to do once that folder is gone.
-static void MoveOldDataFolder() {
-    wchar_t old[MAX_PATH];
-    DWORD n = ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Nimbus Menu", old, MAX_PATH);
-    if (!n || n > MAX_PATH || GetFileAttributesW(old) == INVALID_FILE_ATTRIBUTES) return;
-    std::wstring from = old, to = UserDir(true);
-    if (to.empty()) return;
-    auto readAll = [](const std::wstring& p, std::string& out) {
-        HANDLE h = CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-        if (h == INVALID_HANDLE_VALUE) return false;
-        char buf[4096];
-        DWORD got = 0;
-        while (ReadFile(h, buf, sizeof(buf), &got, nullptr) && got) out.append(buf, got);
-        CloseHandle(h);
-        return true;
-    };
-    std::wstring oldLog = from + L"\\registro.txt", newLog = to + L"\\registro.txt";
-    if (GetFileAttributesW(oldLog.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        HANDLE mx = CreateMutexW(nullptr, FALSE, L"Local\\NimbusMenu_Log");
-        if (mx) WaitForSingleObject(mx, 2000);
-        bool moved = CopyFileW(oldLog.c_str(), newLog.c_str(), TRUE) != 0;
-        if (!moved && GetLastError() == ERROR_FILE_EXISTS) {  // (the Explorer part already wrote to the new one)
-            std::string a, b;
-            if (readAll(oldLog, a) && readAll(newLog, b)) {
-                if (!a.empty() && a.back() != '\n') a += "\r\n";
-                a += b;
-                HANDLE h = CreateFileW(newLog.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr);
-                if (h != INVALID_HANDLE_VALUE) {
-                    DWORD w = 0;
-                    moved = WriteFile(h, a.data(), (DWORD)a.size(), &w, nullptr) && w == a.size();
-                    CloseHandle(h);
-                }
-            }
-        }
-        if (moved) DeleteFileW(oldLog.c_str());
-        if (mx) {
-            ReleaseMutex(mx);
-            CloseHandle(mx);
-        }
-    }
-    std::wstring oldCopy = from + L"\\antes-de-importar.nimbus", newCopy = to + L"\\antes-de-importar.nimbus";
-    if (GetFileAttributesW(oldCopy.c_str()) != INVALID_FILE_ATTRIBUTES)
-        // (one already in the new place was made after this one: it stays)
-        if (CopyFileW(oldCopy.c_str(), newCopy.c_str(), TRUE) || GetLastError() == ERROR_FILE_EXISTS) DeleteFileW(oldCopy.c_str());
-    // 2.0's crash notes ("dd/MM HH:mm:ss | ...", no year): their lines go to the log with the year of the file's
-    // last write, where the two-day rule decides what stays. Then the file goes.
-    std::wstring oldFalls = from + L"\\quedas.txt";
-    WIN32_FILE_ATTRIBUTE_DATA fa = {};
-    if (GetFileAttributesExW(oldFalls.c_str(), GetFileExInfoStandard, &fa)) {
-        std::string all, out;
-        SYSTEMTIME utc = {}, when = {};
-        bool timed = FileTimeToSystemTime(&fa.ftLastWriteTime, &utc) && SystemTimeToTzSpecificLocalTime(nullptr, &utc, &when);
-        if (timed && fa.nFileSizeHigh == 0 && fa.nFileSizeLow < 64 * 1024 && readAll(oldFalls, all)) {
-            for (size_t i = 0; i < all.size();) {
-                size_t e = all.find('\n', i);
-                std::string l = all.substr(i, e == std::string::npos ? std::string::npos : e - i);
-                i = e == std::string::npos ? all.size() : e + 1;
-                if (!l.empty() && l.back() == '\r') l.pop_back();
-                unsigned D, M, h, m, sec;
-                int used = 0;
-                if (sscanf(l.c_str(), "%2u/%2u %2u:%2u:%2u%n", &D, &M, &h, &m, &sec, &used) != 5 || used <= 0) continue;
-                // (a note from December read in January is last year's)
-                unsigned Y = when.wYear - (M > when.wMonth ? 1 : 0);
-                char head[32];
-                snprintf(head, sizeof(head), "%04u-%02u-%02u %02u:%02u:%02u", Y, M, D, h, m, sec);
-                out += head + l.substr((size_t)used) + "\r\n";
-            }
-        }
-        if (!out.empty()) {
-            HANDLE mx = CreateMutexW(nullptr, FALSE, L"Local\\NimbusMenu_Log");
-            DWORD got = mx ? WaitForSingleObject(mx, 2000) : WAIT_FAILED;
-            NimbusLogAppendRaw(newLog.c_str(), out.data(), (DWORD)out.size());
-            if (mx) {
-                if (got == WAIT_OBJECT_0 || got == WAIT_ABANDONED) ReleaseMutex(mx);
-                CloseHandle(mx);
-            }
-        }
-        DeleteFileW(oldFalls.c_str());
-    }
-    RemoveDirectoryW(old);  // (only when empty)
 }
 static ULONGLONG NimbusNow100ns() {
     FILETIME ft;
@@ -28706,7 +28715,6 @@ DWORD WINAPI UiThread(LPVOID) {
     }
     g_msgWnd = CreateWindowExW(WS_EX_TOOLWINDOW, L"NimbusMenu_Msg", L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                                g_module, nullptr);
-    MoveOldDataFolder();
     NimbusLogLoad(true);  // (the only regular trim of the log: see NimbusLogLoad)
     {
         char line[64];
