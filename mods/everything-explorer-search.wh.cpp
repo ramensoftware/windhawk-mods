@@ -2595,7 +2595,7 @@ static void HookSearchBoxText() {
     HMODULE fe = SystemModule(L"Windows.UI.FileExplorer.dll");
     if (!fe) return;
     // Windows.UI.FileExplorer.dll
-    WindhawkUtils::SYMBOL_HOOK windowsUiFileExplorerDllHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK windowsUiFileExplorerHooks[] = {
         {{LR"(public: virtual long __cdecl NavBarViewAdapter::SetSearchText(unsigned short const *,enum tagSBSST_FLAGS))"},
          (void**)&NavBarSetSearchText_Original, (void*)NavBarSetSearchText_Hook, true},
         {{LR"(public: virtual long __cdecl winrt::WindowsUdk::UI::Shell::implementation::FileExplorerSearchController::SetSearchText(unsigned short const *,enum tagSBSST_FLAGS))"},
@@ -2609,7 +2609,7 @@ static void HookSearchBoxText() {
         {{LR"(public: virtual long __cdecl NavBarViewAdapter::SetNavigationState(unsigned long))"},
          (void**)&NavBarSetNavigationState_Original, (void*)NavBarSetNavigationState_Hook, true},
     };
-    if (!WindhawkUtils::HookSymbols(fe, windowsUiFileExplorerDllHooks, ARRAYSIZE(windowsUiFileExplorerDllHooks)))
+    if (!WindhawkUtils::HookSymbols(fe, windowsUiFileExplorerHooks, ARRAYSIZE(windowsUiFileExplorerHooks)))
         Wh_Log(L"search box text symbols not found");
 }
 
