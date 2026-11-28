@@ -7,7 +7,7 @@
 // @description:de-DE Ersetzt anwendungseigene Mauszeiger durch die des gewählten Windows-Schemas und bietet einstellbare Transparenz
 // @description:pt-BR Substitui os ponteiros dos aplicativos pelos do esquema selecionado no Windows e permite ajustar a transparência
 // @description:zh-CN 让应用内置的鼠标指针采用所选 Windows 方案，并可调整透明度
-// @version         1.2.9
+// @version         1.2.10
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -17,7 +17,7 @@
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -ladvapi32
 // ==/WindhawkMod==
-// Build: 40
+// Build: 41
 
 // ==WindhawkModReadme==
 /*
@@ -2435,10 +2435,10 @@ void ApplyPointerTransparency(HWND window, unsigned step) {
     }
 }
 
-HCURSOR DefaultCursorForHit(HWND window, int hit, LONG_PTR style) {
+HCURSOR DefaultCursorForHit(HWND owner, int hit, LONG_PTR style) {
     if (hit == HTCLIENT) {
         // A class without a cursor leaves the current cursor to the application.
-        return reinterpret_cast<HCURSOR>(GetClassLongPtrW(window, GCLP_HCURSOR));
+        return reinterpret_cast<HCURSOR>(GetClassLongPtrW(owner, GCLP_HCURSOR));
     }
     WORD cursorId = kArrowId;
     if (style & WS_THICKFRAME) {
@@ -2476,7 +2476,8 @@ bool SelectTransparentDefaultCursor(HWND window, HWND owner, WPARAM wParam, LPAR
     if (parent && GetWindowThreadProcessId(parent, nullptr) != thread) {
         return false;
     }
-    const HCURSOR original = DefaultCursorForHit(window, hit, style);
+    // The cursor owner in WM_SETCURSOR stays the same when the message reaches a parent.
+    const HCURSOR original = DefaultCursorForHit(owner, hit, style);
     if (!original) {
         return false;
     }
