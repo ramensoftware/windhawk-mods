@@ -23,12 +23,13 @@ This mod resizes the Quick Settings box (`ControlCenterRegion`) only while a
 sub-page is open. Going back to the main panel restores the height Windows
 chose.
 
-Set the height under Settings. The default is 1300 px. The mod keeps the box
-at least 40 px shorter than the screen, and the lowest value it accepts is
-200 px.
+Set the height under Settings. The default is 1300. The value is in effective
+pixels, so at 150% display scale 1300 covers 1950 physical pixels. The mod
+keeps the box at least 40 px shorter than the screen, and the lowest value it
+accepts is 200.
 
-The visual tree watcher code is adapted from m417z's Windows 11 Notification
-Center Styler mod.
+Requires Windows 11 24H2 or later, where Quick Settings runs in ShellHost.exe.
+Tested on build 26200.
 */
 // ==/WindhawkModReadme==
 
@@ -36,32 +37,27 @@ Center Styler mod.
 /*
 - height: 1300
   $name: Sub-page height
-  $description: Height of the Quick Settings box in pixels while a sub-page is open, capped at the screen height minus 40
+  $description: Height of the Quick Settings box in effective pixels while a sub-page is open, capped at the screen height minus 40
 */
 // ==/WindhawkModSettings==
 
-#include <xamlom.h>
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
+#include <optional>
 #include <string_view>
 #include <vector>
 
 #undef GetCurrentTime
 
 #include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 
 namespace wf = winrt::Windows::Foundation;
 namespace wux = winrt::Windows::UI::Xaml;
-
-std::atomic<bool> g_initialized;
-thread_local bool g_initializedForThread;
-thread_local bool g_reportCompositionDiagAsDisabled;
 
 double g_height = 1300;
 
@@ -74,12 +70,12 @@ struct PageEntry {
     wux::FrameworkElement::Unloaded_revoker unloadedRevoker;
 };
 
-winrt::weak_ref<wux::FrameworkElement> g_region;
-int64_t g_regionHeightToken = 0;
-double g_lastSystemHeight = NAN;
-bool g_overriding = false;
-bool g_writing = false;
-std::vector<PageEntry> g_pages;
+// Elements of a newly built page, waiting to be loaded so the page can be found
+// from them.
+struct PendingElement {
+    winrt::weak_ref<wux::FrameworkElement> element;
+    wux::FrameworkElement::Loaded_revoker loadedRevoker;
+};
 
 // Layers between a page and the region that got a MinHeight from us, with the
 // value they had before.
@@ -87,7 +83,17 @@ struct BumpedElement {
     winrt::weak_ref<wux::FrameworkElement> element;
     wf::IInspectable originalLocalValue;
 };
-std::vector<BumpedElement> g_bumped;
+
+// No destructors at process exit: they would release XAML objects off the UI
+// thread. RestoreAll releases them on the UI thread instead.
+winrt::weak_ref<wux::FrameworkElement> g_region;
+int64_t g_regionHeightToken = 0;
+double g_lastSystemHeight = NAN;
+bool g_overriding = false;
+bool g_writing = false;
+[[clang::no_destroy]] std::optional<std::vector<PageEntry>> g_pages{std::in_place};
+[[clang::no_destroy]] std::optional<std::vector<PendingElement>> g_pending{std::in_place};
+[[clang::no_destroy]] std::optional<std::vector<BumpedElement>> g_bumped{std::in_place};
 
 // The configured height, capped so the page header stays on screen when the
 // Quick Settings window is shorter than the setting.
@@ -106,35 +112,42 @@ double TargetHeight(wux::FrameworkElement const& region) {
 }
 
 void BumpAncestors(wux::FrameworkElement const& page, wux::FrameworkElement const& region, double target) {
-    double minHeight = target - 2;
+    // Collect first, so a changed tree where the region isn't above the page
+    // leaves everything untouched.
+    std::vector<wux::FrameworkElement> chain;
+    bool reachedRegion = false;
     wux::DependencyObject current = page;
     for (int i = 0; current && i < 12; i++) {
-        auto fe = current.try_as<wux::FrameworkElement>();
-        if (fe) {
+        if (auto fe = current.try_as<wux::FrameworkElement>()) {
             if (fe == region) {
+                reachedRegion = true;
                 break;
             }
-            bool known = false;
-            for (auto& bumped : g_bumped) {
-                if (bumped.element.get() == fe) {
-                    known = true;
-                    break;
-                }
-            }
-            if (!known) {
-                g_bumped.push_back({winrt::make_weak(fe),
-                                    fe.ReadLocalValue(wux::FrameworkElement::MinHeightProperty())});
-            }
-            if (fe.MinHeight() != minHeight) {
-                fe.MinHeight(minHeight);
-            }
+            chain.push_back(fe);
         }
         current = wux::Media::VisualTreeHelper::GetParent(current);
+    }
+    if (!reachedRegion) {
+        return;
+    }
+
+    double minHeight = target - 2;
+    for (auto& fe : chain) {
+        bool known = std::any_of(g_bumped->begin(), g_bumped->end(), [&](BumpedElement const& bumped) {
+            return bumped.element.get() == fe;
+        });
+        if (!known) {
+            g_bumped->push_back({winrt::make_weak(fe),
+                                 fe.ReadLocalValue(wux::FrameworkElement::MinHeightProperty())});
+        }
+        if (fe.MinHeight() != minHeight) {
+            fe.MinHeight(minHeight);
+        }
     }
 }
 
 void UnbumpAncestors() {
-    for (auto& bumped : g_bumped) {
+    for (auto& bumped : *g_bumped) {
         auto fe = bumped.element.get();
         if (!fe) {
             continue;
@@ -145,15 +158,14 @@ void UnbumpAncestors() {
             fe.SetValue(wux::FrameworkElement::MinHeightProperty(), bumped.originalLocalValue);
         }
     }
-    g_bumped.clear();
+    g_bumped->clear();
 }
 
-wux::FrameworkElement FindAncestorByName(wux::DependencyObject element,
-                                         std::wstring_view name) {
-    for (int i = 0; element && i < 8; i++) {
+wux::FrameworkElement FindAncestor(wux::DependencyObject element, bool (*match)(wux::FrameworkElement const&)) {
+    for (int i = 0; element && i < 16; i++) {
         element = wux::Media::VisualTreeHelper::GetParent(element);
         if (auto fe = element.try_as<wux::FrameworkElement>()) {
-            if (fe.Name() == name) {
+            if (match(fe)) {
                 return fe;
             }
         }
@@ -162,7 +174,7 @@ wux::FrameworkElement FindAncestorByName(wux::DependencyObject element,
 }
 
 bool IsAnyPageActive() {
-    for (auto& entry : g_pages) {
+    for (auto& entry : *g_pages) {
         auto page = entry.page.get();
         if (!page || !page.IsLoaded() ||
             page.Visibility() != wux::Visibility::Visible) {
@@ -189,7 +201,7 @@ void WriteRegionHeight(wux::FrameworkElement const& region, double value) {
 
 void Enforce() {
     auto region = g_region.get();
-    if (!region) {
+    if (!region || !g_pages) {
         return;
     }
 
@@ -202,7 +214,7 @@ void Enforce() {
             WriteRegionHeight(region, target);
         }
         g_overriding = true;
-        for (auto& entry : g_pages) {
+        for (auto& entry : *g_pages) {
             auto page = entry.page.get();
             if (page && page.IsLoaded()) {
                 BumpAncestors(page, region, target);
@@ -216,7 +228,7 @@ void Enforce() {
 }
 
 void PruneDeadPages() {
-    std::erase_if(g_pages, [](PageEntry const& entry) {
+    std::erase_if(*g_pages, [](PageEntry const& entry) {
         return !entry.page.get();
     });
 }
@@ -248,21 +260,30 @@ void TrackRegion(wux::FrameworkElement const& region) {
             }
             Enforce();
         });
-    Enforce();
 }
 
 void TrackPage(wux::FrameworkElement const& page) {
     PruneDeadPages();
-    for (auto& entry : g_pages) {
+    for (auto& entry : *g_pages) {
         if (entry.page.get() == page) {
             return;
         }
     }
 
+    auto region = FindAncestor(page, [](wux::FrameworkElement const& fe) {
+        return fe.Name() == L"ControlCenterRegion";
+    });
+    if (!region) {
+        return;
+    }
+    TrackRegion(region);
+
     Wh_Log(L"Tracking FullScreenPage");
     PageEntry entry;
     entry.page = winrt::make_weak(page);
-    if (auto pageWindow = FindAncestorByName(page, L"PageWindow")) {
+    if (auto pageWindow = FindAncestor(page, [](wux::FrameworkElement const& fe) {
+            return fe.Name() == L"PageWindow";
+        })) {
         entry.pageWindow = winrt::make_weak(pageWindow);
     }
     entry.loadedRevoker = page.Loaded(
@@ -274,23 +295,58 @@ void TrackPage(wux::FrameworkElement const& page) {
             PruneDeadPages();
             Enforce();
         });
-    g_pages.push_back(std::move(entry));
+    g_pages->push_back(std::move(entry));
     Enforce();
 }
 
-void OnElementAdded(wux::FrameworkElement const& element, PCWSTR type) {
-    auto name = element.Name();
-    if (name == L"ControlCenterRegion") {
-        TrackRegion(element);
-    } else if (name == L"FullScreenPageControl" &&
-               wcscmp(type, L"ControlCenter.FullScreenPage") == 0) {
-        TrackPage(element);
+void OnPendingLoaded(wux::FrameworkElement const& element) {
+    std::erase_if(*g_pending, [&](PendingElement const& pending) {
+        auto fe = pending.element.get();
+        return !fe || fe == element;
+    });
+
+    auto page = FindAncestor(element, [](wux::FrameworkElement const& fe) {
+        return winrt::get_class_name(fe) == L"ControlCenter.FullScreenPage";
+    });
+    if (page) {
+        TrackPage(page);
     }
 }
 
+// Called for each named element while a FullScreenPage builds its content. The
+// page isn't in the tree yet, so wait for the element to load.
+void OnPageElementConnected(void* target) {
+    if (!target || !g_pending) {
+        return;
+    }
+    wux::FrameworkElement element{nullptr};
+    if (FAILED(static_cast<::IUnknown*>(target)->QueryInterface(
+            winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(element))) ||
+        !element) {
+        return;
+    }
+
+    std::erase_if(*g_pending, [](PendingElement const& pending) {
+        return !pending.element.get();
+    });
+    PendingElement pending;
+    pending.element = winrt::make_weak(element);
+    pending.loadedRevoker = element.Loaded(
+        winrt::auto_revoke,
+        [](wf::IInspectable const& sender, wux::RoutedEventArgs const&) {
+            OnPendingLoaded(sender.as<wux::FrameworkElement>());
+        });
+    g_pending->push_back(std::move(pending));
+}
+
 void RestoreAll() {
-    g_pages.clear();
+    if (!g_pages) {
+        return;
+    }
+    g_pages.reset();
+    g_pending.reset();
     UnbumpAncestors();
+    g_bumped.reset();
 
     if (auto region = g_region.get()) {
         region.UnregisterPropertyChangedCallback(
@@ -305,316 +361,53 @@ void RestoreAll() {
     g_lastSystemHeight = NAN;
 }
 
-// XAML diagnostics hold a reference to every reported element; release them later so closed pages can be freed.
+// ControlCenter.dll hooks. Uses the COM produce<> entry point, not the
+// partially constructed implementation object.
 
-static constexpr GUID IID_IXamlDiagnosticsTestHooks = {
-    0x735941a2, 0x3ee3, 0x495a, {0x8d, 0xa9, 0x97, 0x26, 0x27, 0x00, 0x30, 0x75}};
-
-struct IXamlDiagnosticsTestHooks : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE UnregisterInstance(InstanceHandle handle) = 0;
-    virtual HRESULT STDMETHODCALLTYPE TryGetDispatcherQueueForObject(InstanceHandle handle, void** dispatcherQueue) = 0;
-};
-
-thread_local std::vector<InstanceHandle> g_pendingRelease;
-thread_local winrt::Windows::System::DispatcherQueueTimer g_releaseTimer{nullptr};
-thread_local winrt::Windows::System::DispatcherQueueTimer::Tick_revoker g_releaseTimerRevoker;
-
-void FlushReleases();
-
-void QueueRelease(InstanceHandle handle) {
-    if (!handle) {
-        return;
-    }
-    g_pendingRelease.push_back(handle);
-
+using PageConnect_t = int(WINAPI*)(void* self, int connectionId, void* target);
+PageConnect_t PageConnect_Original;
+int WINAPI PageConnect_Hook(void* self, int connectionId, void* target) {
+    int result = PageConnect_Original(self, connectionId, target);
     try {
-        if (!g_releaseTimer) {
-            auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
-            if (!queue) {
-                // No safe place to release from: let the diagnostics keep
-                // them rather than growing this list forever.
-                Wh_Log(L"No dispatcher queue, elements will be held");
-                g_pendingRelease.clear();
-                return;
-            }
-            g_releaseTimer = queue.CreateTimer();
-            g_releaseTimer.IsRepeating(false);
-            g_releaseTimer.Interval(std::chrono::milliseconds{300});
-            g_releaseTimerRevoker = g_releaseTimer.Tick(
-                winrt::auto_revoke,
-                [](winrt::Windows::System::DispatcherQueueTimer const&,
-                   wf::IInspectable const&) { FlushReleases(); });
-        }
-        // Debounce: restart so the flush runs once the burst is over.
-        g_releaseTimer.Stop();
-        g_releaseTimer.Start();
+        OnPageElementConnected(target);
     } catch (...) {
         Wh_Log(L"Error %08X", winrt::to_hresult());
     }
+    return result;
 }
 
-void StopReleases() {
-    g_pendingRelease.clear();
-    if (g_releaseTimer) {
-        try {
-            g_releaseTimer.Stop();
-        } catch (...) {
-        }
+std::atomic<bool> g_controlCenterHooked;
+
+bool HookControlCenter(HMODULE controlCenter) {
+    if (g_controlCenterHooked.exchange(true)) {
+        return true;
     }
-    g_releaseTimerRevoker.revoke();
-    g_releaseTimer = nullptr;
+    WindhawkUtils::SYMBOL_HOOK controlCenterDllHooks[] = {
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::FullScreenPage,struct winrt::Windows::UI::Xaml::Markup::IComponentConnector>::Connect(int,void *))"},
+         &PageConnect_Original,
+         PageConnect_Hook},
+    };
+    bool ok = WindhawkUtils::HookSymbols(controlCenter, controlCenterDllHooks, ARRAYSIZE(controlCenterDllHooks));
+    Wh_Log(L"ControlCenter.dll hooks %s", ok ? L"set" : L"failed");
+    return ok;
 }
 
-// Visual tree watcher (TAP), adapted from m417z's Windhawk styler mods.
-
-HMODULE GetCurrentModuleHandle() {
-    HMODULE module;
-    if (!GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           L"", &module)) {
-        return nullptr;
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+LoadLibraryExW_t LoadLibraryExW_Original;
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
+    HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
+    if (module && !g_controlCenterHooked &&
+        !(dwFlags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE |
+                     LOAD_LIBRARY_AS_IMAGE_RESOURCE)) &&
+        module == GetModuleHandle(L"ControlCenter.dll")) {
+        if (HookControlCenter(module)) {
+            Wh_ApplyHookOperations();
+        }
     }
     return module;
 }
 
-class VisualTreeWatcher : public winrt::implements<VisualTreeWatcher, IVisualTreeServiceCallback2, winrt::non_agile> {
-public:
-    VisualTreeWatcher(winrt::com_ptr<IUnknown> site)
-        : m_XamlDiagnostics(site.as<IXamlDiagnostics>()) {
-        m_XamlDiagnostics->QueryInterface(IID_IXamlDiagnosticsTestHooks, m_TestHooks.put_void());
-
-        // Advising from the current thread can hang, use a new thread.
-        HANDLE thread = CreateThread(
-            nullptr, 0,
-            [](LPVOID param) -> DWORD {
-                auto watcher = reinterpret_cast<VisualTreeWatcher*>(param);
-                auto service = watcher->m_XamlDiagnostics.as<IVisualTreeService3>();
-                g_reportCompositionDiagAsDisabled = true;
-                HRESULT hr = service->AdviseVisualTreeChange(watcher);
-                g_reportCompositionDiagAsDisabled = false;
-                watcher->Release();
-                if (FAILED(hr)) {
-                    Wh_Log(L"AdviseVisualTreeChange error %08X", hr);
-                }
-                return 0;
-            },
-            this, 0, nullptr);
-        if (thread) {
-            AddRef();
-            CloseHandle(thread);
-        }
-    }
-
-    void Unadvise() {
-        m_XamlDiagnostics.as<IVisualTreeService3>()->UnadviseVisualTreeChange(this);
-    }
-
-    void ReleaseHandle(InstanceHandle handle) {
-        if (m_TestHooks) {
-            m_TestHooks->UnregisterInstance(handle);
-        }
-    }
-
-private:
-    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element, VisualMutationType mutationType) override try {
-        if (!g_initializedForThread) {
-            return S_OK;
-        }
-
-        if (mutationType == Add) {
-            try {
-                wf::IInspectable inspectable;
-                winrt::check_hresult(m_XamlDiagnostics->GetIInspectableFromHandle(
-                    element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(inspectable))));
-                if (auto fe = inspectable.try_as<wux::FrameworkElement>()) {
-                    OnElementAdded(fe, element.Type ? element.Type : L"");
-                }
-            } catch (...) {
-                Wh_Log(L"Error %08X", winrt::to_hresult());
-            }
-            QueueRelease(element.Handle);
-            QueueRelease(relation.Parent);
-        } else if (mutationType == Remove) {
-            QueueRelease(element.Handle);
-        }
-
-        return S_OK;
-    } catch (...) {
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle, VisualElementState, LPCWSTR) noexcept override {
-        return S_OK;
-    }
-
-    winrt::com_ptr<IXamlDiagnostics> m_XamlDiagnostics;
-    winrt::com_ptr<IXamlDiagnosticsTestHooks> m_TestHooks;
-};
-
-[[clang::no_destroy]] winrt::com_ptr<VisualTreeWatcher> g_visualTreeWatcher;
-SRWLOCK g_visualTreeWatcherLock = SRWLOCK_INIT;
-
-winrt::com_ptr<VisualTreeWatcher> GetVisualTreeWatcher() {
-    AcquireSRWLockShared(&g_visualTreeWatcherLock);
-    auto watcher = g_visualTreeWatcher;
-    ReleaseSRWLockShared(&g_visualTreeWatcherLock);
-    return watcher;
-}
-
-winrt::com_ptr<VisualTreeWatcher> ExchangeVisualTreeWatcher(winrt::com_ptr<VisualTreeWatcher> watcher) {
-    AcquireSRWLockExclusive(&g_visualTreeWatcherLock);
-    std::swap(g_visualTreeWatcher, watcher);
-    ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
-    return watcher;
-}
-
-void FlushReleases() {
-    auto pending = std::move(g_pendingRelease);
-    g_pendingRelease.clear();
-
-    auto watcher = GetVisualTreeWatcher();
-    if (!watcher) {
-        return;
-    }
-
-    std::sort(pending.begin(), pending.end());
-    pending.erase(std::unique(pending.begin(), pending.end()), pending.end());
-    for (auto handle : pending) {
-        watcher->ReleaseHandle(handle);
-    }
-}
-
-// {6E1C3A52-7B44-4F0E-9C1D-2A8B5E7F9031}
-static constexpr CLSID CLSID_TallPagesTAP = {0x6e1c3a52, 0x7b44, 0x4f0e, {0x9c, 0x1d, 0x2a, 0x8b, 0x5e, 0x7f, 0x90, 0x31}};
-
-class TallPagesTAP : public winrt::implements<TallPagesTAP, IObjectWithSite, winrt::non_agile> {
-public:
-    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* pUnkSite) override try {
-        if (auto previous = ExchangeVisualTreeWatcher(nullptr)) {
-            previous->Unadvise();
-        }
-
-        site.copy_from(pUnkSite);
-
-        if (site) {
-            // Decrease refcount increased by InitializeXamlDiagnosticsEx.
-            FreeLibrary(GetCurrentModuleHandle());
-            ExchangeVisualTreeWatcher(winrt::make_self<VisualTreeWatcher>(site));
-        }
-
-        return S_OK;
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** ppvSite) noexcept override {
-        return site.as(riid, ppvSite);
-    }
-
-private:
-    winrt::com_ptr<IUnknown> site;
-};
-
-template <class T>
-struct SimpleFactory : winrt::implements<SimpleFactory<T>, IClassFactory, winrt::non_agile> {
-    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* pUnkOuter, REFIID riid, void** ppvObject) override try {
-        if (pUnkOuter) {
-            return CLASS_E_NOAGGREGATION;
-        }
-        *ppvObject = nullptr;
-        return winrt::make<T>().as(riid, ppvObject);
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-
-    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
-};
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
-
-__declspec(dllexport) _Use_decl_annotations_ STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) try {
-    if (rclsid == CLSID_TallPagesTAP) {
-        *ppv = nullptr;
-        return winrt::make<SimpleFactory<TallPagesTAP>>().as(riid, ppv);
-    }
-    return CLASS_E_CLASSNOTAVAILABLE;
-} catch (...) {
-    return winrt::to_hresult();
-}
-
-__declspec(dllexport) _Use_decl_annotations_ STDAPI DllCanUnloadNow() {
-    return winrt::get_module_lock() ? S_FALSE : S_OK;
-}
-
-#pragma clang diagnostic pop
-
-using PFN_INITIALIZE_XAML_DIAGNOSTICS_EX = decltype(&InitializeXamlDiagnosticsEx);
-
-HRESULT InjectTAP() noexcept {
-    HMODULE module = GetCurrentModuleHandle();
-    if (!module) {
-        return HRESULT_FROM_WIN32(GetLastError());
-    }
-
-    WCHAR location[MAX_PATH];
-    switch (GetModuleFileName(module, location, ARRAYSIZE(location))) {
-        case 0:
-        case ARRAYSIZE(location):
-            return HRESULT_FROM_WIN32(GetLastError());
-    }
-
-    HMODULE wuxModule = LoadLibraryEx(L"Windows.UI.Xaml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!wuxModule) {
-        return HRESULT_FROM_WIN32(GetLastError());
-    }
-
-    auto ixde = reinterpret_cast<PFN_INITIALIZE_XAML_DIAGNOSTICS_EX>(
-        GetProcAddress(wuxModule, "InitializeXamlDiagnosticsEx"));
-    if (!ixde) {
-        return HRESULT_FROM_WIN32(GetLastError());
-    }
-
-    HRESULT hr = E_FAIL;
-    for (int i = 0; i < 10000; i++) {
-        WCHAR connectionName[256];
-        wsprintf(connectionName, L"VisualDiagConnection%d", i + 1);
-        hr = ixde(connectionName, GetCurrentProcessId(), L"", location, CLSID_TallPagesTAP, nullptr);
-        if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
-            break;
-        }
-    }
-    return hr;
-}
-
-// Init / uninit plumbing, adapted from m417z's styler mods.
-
-void InitializeForCurrentThread() {
-    g_initializedForThread = true;
-}
-
-void UninitializeForCurrentThread() {
-    StopReleases();
-    RestoreAll();
-    g_initializedForThread = false;
-}
-
-void InitializeTap() {
-    if (g_initialized.exchange(true)) {
-        return;
-    }
-    HRESULT hr = InjectTAP();
-    if (FAILED(hr)) {
-        Wh_Log(L"InjectTAP error %08X", hr);
-    }
-}
-
-void UninitializeTap() {
-    if (auto watcher = ExchangeVisualTreeWatcher(nullptr)) {
-        watcher->Unadvise();
-    }
-    g_initialized = false;
-}
+// Init / uninit plumbing, RunFromWindowThread adapted from m417z's mods.
 
 using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
 
@@ -659,125 +452,6 @@ bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, PVOID procPa
     return true;
 }
 
-bool RunFromWindowThreadViaPostMessage(HWND hWnd, RunFromWindowThreadProc_t proc, PVOID procParam) {
-    static const UINT msg = RegisterWindowMessage(L"Windhawk_RunFromWindowThreadViaPostMessage_" WH_MOD_ID);
-
-    struct PARAM {
-        RunFromWindowThreadProc_t proc;
-        PVOID procParam;
-        HHOOK hook;
-    };
-
-    DWORD threadId = GetWindowThreadProcessId(hWnd, nullptr);
-    if (threadId == 0) {
-        return false;
-    }
-
-    HHOOK hook = SetWindowsHookEx(
-        WH_GETMESSAGE,
-        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
-            if (nCode == HC_ACTION && wParam == PM_REMOVE) {
-                MSG* m = (MSG*)lParam;
-                if (m->message == msg) {
-                    auto* param = (PARAM*)m->lParam;
-                    if (param) {
-                        param->proc(param->procParam);
-                        UnhookWindowsHookEx(param->hook);
-                        delete param;
-                        m->lParam = 0;
-                    }
-                }
-            }
-            return CallNextHookEx(nullptr, nCode, wParam, lParam);
-        },
-        nullptr, threadId);
-    if (!hook) {
-        return false;
-    }
-
-    auto* param = new PARAM{proc, procParam, hook};
-    if (!PostMessage(hWnd, msg, 0, (LPARAM)param)) {
-        UnhookWindowsHookEx(hook);
-        delete param;
-        return false;
-    }
-    return true;
-}
-
-void OnWindowCreated(HWND hWnd, LPCWSTR lpClassName) {
-    BOOL textual = ((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0;
-    if (textual && _wcsicmp(lpClassName, L"ControlCenterWindow") == 0) {
-        Wh_Log(L"ControlCenterWindow created");
-        // Initializing at creation time is too early.
-        RunFromWindowThreadViaPostMessage(
-            hWnd,
-            [](PVOID) {
-                InitializeForCurrentThread();
-                InitializeTap();
-            },
-            nullptr);
-    }
-}
-
-using CreateWindowInBand_t = HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, PVOID, DWORD);
-CreateWindowInBand_t CreateWindowInBand_Original;
-HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName, DWORD dwStyle, int X, int Y, int nWidth, int nHeight, HWND hWndParent, HMENU hMenu, HINSTANCE hInstance, PVOID lpParam, DWORD dwBand) {
-    HWND hWnd = CreateWindowInBand_Original(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam, dwBand);
-    if (hWnd) {
-        OnWindowCreated(hWnd, lpClassName);
-    }
-    return hWnd;
-}
-
-using CreateWindowInBandEx_t = HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, PVOID, DWORD, DWORD);
-CreateWindowInBandEx_t CreateWindowInBandEx_Original;
-HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName, DWORD dwStyle, int X, int Y, int nWidth, int nHeight, HWND hWndParent, HMENU hMenu, HINSTANCE hInstance, PVOID lpParam, DWORD dwBand, DWORD dwTypeFlags) {
-    HWND hWnd = CreateWindowInBandEx_Original(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam, dwBand, dwTypeFlags);
-    if (hWnd) {
-        OnWindowCreated(hWnd, lpClassName);
-    }
-    return hWnd;
-}
-
-// Report composition diagnostics as disabled during AdviseVisualTreeChange; they aren't thread safe.
-using RegOpenKeyExW_t = decltype(&RegOpenKeyExW);
-RegOpenKeyExW_t RegOpenKeyExW_Original;
-LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOptions, REGSAM samDesired, PHKEY phkResult) {
-    LSTATUS result = RegOpenKeyExW_Original(hKey, lpSubKey, ulOptions, samDesired, phkResult);
-    if (result == ERROR_SUCCESS || !g_reportCompositionDiagAsDisabled ||
-        hKey != HKEY_LOCAL_MACHINE || !lpSubKey ||
-        _wcsicmp(lpSubKey, L"Software\\Microsoft\\XAML\\Debug") != 0) {
-        return result;
-    }
-    return RegOpenKeyExW_Original(HKEY_LOCAL_MACHINE, L"Software\\Microsoft", ulOptions, samDesired, phkResult);
-}
-
-using RegQueryValueExW_t = decltype(&RegQueryValueExW);
-RegQueryValueExW_t RegQueryValueExW_Original;
-LSTATUS WINAPI RegQueryValueExW_Hook(HKEY hKey, LPCWSTR lpValueName, LPDWORD lpReserved, LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData) {
-    if (!g_reportCompositionDiagAsDisabled || !lpValueName ||
-        _wcsicmp(lpValueName, L"DisableCompositionDiag") != 0) {
-        return RegQueryValueExW_Original(hKey, lpValueName, lpReserved, lpType, lpData, lpcbData);
-    }
-
-    if (lpType) {
-        *lpType = REG_DWORD;
-    }
-    if (lpData && (!lpcbData || *lpcbData < sizeof(DWORD))) {
-        if (lpcbData) {
-            *lpcbData = sizeof(DWORD);
-        }
-        return ERROR_MORE_DATA;
-    }
-    if (lpData) {
-        *reinterpret_cast<DWORD*>(lpData) = 1;
-    }
-    if (lpcbData) {
-        *lpcbData = sizeof(DWORD);
-    }
-    return ERROR_SUCCESS;
-}
-
 std::vector<HWND> GetControlCenterWindows() {
     std::vector<HWND> hWnds;
     EnumWindows(
@@ -809,44 +483,51 @@ BOOL Wh_ModInit() {
     Wh_Log(L">");
     LoadSettings();
 
-    HMODULE user32 = LoadLibraryEx(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (user32) {
-        if (void* p = (void*)GetProcAddress(user32, "CreateWindowInBand")) {
-            Wh_SetFunctionHook(p, (void*)CreateWindowInBand_Hook, (void**)&CreateWindowInBand_Original);
-        }
-        if (void* p = (void*)GetProcAddress(user32, "CreateWindowInBandEx")) {
-            Wh_SetFunctionHook(p, (void*)CreateWindowInBandEx_Hook, (void**)&CreateWindowInBandEx_Original);
-        }
+    HMODULE kernelBase = GetModuleHandle(L"kernelbase.dll");
+    auto loadLibraryExW = kernelBase ? (LoadLibraryExW_t)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr;
+    if (!loadLibraryExW ||
+        !WindhawkUtils::SetFunctionHook(loadLibraryExW, LoadLibraryExW_Hook, &LoadLibraryExW_Original)) {
+        Wh_Log(L"LoadLibraryExW hook failed");
+        return FALSE;
     }
 
-    HMODULE kernelBase = GetModuleHandle(L"kernelbase.dll");
-    Wh_SetFunctionHook((void*)GetProcAddress(kernelBase, "RegOpenKeyExW"), (void*)RegOpenKeyExW_Hook, (void**)&RegOpenKeyExW_Original);
-    Wh_SetFunctionHook((void*)GetProcAddress(kernelBase, "RegQueryValueExW"), (void*)RegQueryValueExW_Hook, (void**)&RegQueryValueExW_Original);
-
+    if (HMODULE controlCenter = GetModuleHandle(L"ControlCenter.dll")) {
+        HookControlCenter(controlCenter);
+    }
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    Wh_Log(L">");
-    bool any = false;
-    for (HWND hWnd : GetControlCenterWindows()) {
-        RunFromWindowThread(hWnd, [](PVOID) { InitializeForCurrentThread(); }, nullptr);
-        any = true;
-    }
-    if (any) {
-        InitializeTap();
+    // ControlCenter.dll may have loaded between Wh_ModInit and the hooks going live.
+    if (!g_controlCenterHooked) {
+        if (HMODULE controlCenter = GetModuleHandle(L"ControlCenter.dll")) {
+            if (HookControlCenter(controlCenter)) {
+                Wh_ApplyHookOperations();
+            }
+        }
     }
 }
 
 void Wh_ModUninit() {
     Wh_Log(L">");
-    UninitializeTap();
     for (HWND hWnd : GetControlCenterWindows()) {
-        RunFromWindowThread(hWnd, [](PVOID) { UninitializeForCurrentThread(); }, nullptr);
+        RunFromWindowThread(hWnd, [](PVOID) { RestoreAll(); }, nullptr);
     }
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    *bReload = TRUE;
-    return TRUE;
+void Wh_ModSettingsChanged() {
+    auto hWnds = GetControlCenterWindows();
+    if (hWnds.empty()) {
+        LoadSettings();
+        return;
+    }
+    for (HWND hWnd : hWnds) {
+        RunFromWindowThread(
+            hWnd,
+            [](PVOID) {
+                LoadSettings();
+                Enforce();
+            },
+            nullptr);
+    }
 }
