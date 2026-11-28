@@ -130,9 +130,9 @@ bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc,
 }
 
 // Hook for HotPlugShowNotifyIcon
-using HotPlugShowNotifyIcon_t = void(__cdecl*)(int);
+using HotPlugShowNotifyIcon_t = void(WINAPI*)(int);
 HotPlugShowNotifyIcon_t HotPlugShowNotifyIcon_Original;
-void __cdecl HotPlugShowNotifyIcon_Hook(int show)
+void WINAPI HotPlugShowNotifyIcon_Hook(int show)
 {
     if (g_unloading.load())
     {
@@ -143,7 +143,7 @@ void __cdecl HotPlugShowNotifyIcon_Hook(int show)
 }
 
 // Pointer for UpdateHotPlugIconState
-using UpdateHotPlugIconState_t = void(__cdecl*)();
+using UpdateHotPlugIconState_t = void(WINAPI*)();
 UpdateHotPlugIconState_t UpdateHotPlugIconState_Original;
 
 const WindhawkUtils::SYMBOL_HOOK stobjectDllHooks[] =
