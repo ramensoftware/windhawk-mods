@@ -2594,7 +2594,7 @@ static HMODULE SystemModule(PCWSTR name) {
 static void HookSearchBoxText() {
     HMODULE fe = SystemModule(L"Windows.UI.FileExplorer.dll");
     if (!fe) return;
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK windowsUiFileExplorerDllHooks[] = {
         {{LR"(public: virtual long __cdecl NavBarViewAdapter::SetSearchText(unsigned short const *,enum tagSBSST_FLAGS))"},
          (void**)&NavBarSetSearchText_Original, (void*)NavBarSetSearchText_Hook, true},
         {{LR"(public: virtual long __cdecl winrt::WindowsUdk::UI::Shell::implementation::FileExplorerSearchController::SetSearchText(unsigned short const *,enum tagSBSST_FLAGS))"},
@@ -2608,20 +2608,21 @@ static void HookSearchBoxText() {
         {{LR"(public: virtual long __cdecl NavBarViewAdapter::SetNavigationState(unsigned long))"},
          (void**)&NavBarSetNavigationState_Original, (void*)NavBarSetNavigationState_Hook, true},
     };
-    if (!WindhawkUtils::HookSymbols(fe, hooks, ARRAYSIZE(hooks))) Wh_Log(L"search box text symbols not found");
+    if (!WindhawkUtils::HookSymbols(fe, windowsUiFileExplorerDllHooks, ARRAYSIZE(windowsUiFileExplorerDllHooks)))
+        Wh_Log(L"search box text symbols not found");
 }
 
 static bool HookNativeSearch() {
     HMODULE ef = SystemModule(L"ExplorerFrame.dll");
     if (!ef) return false;
     HookSearchBoxText();
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
         {{LR"(public: virtual long __cdecl CTabSearchTarget::Search(unsigned short const *,unsigned long))"},
          (void**)&TabSearch_Original, (void*)TabSearch_Hook, true},
         {{LR"(public: virtual long __cdecl CTabSearchTarget::OnSearchTextNotify(unsigned short const *,unsigned short const *,enum SHELLSEARCHNOTIFY))"},
          (void**)&TabNotify_Original, (void*)TabNotify_Hook, false},
     };
-    return WindhawkUtils::HookSymbols(ef, hooks, ARRAYSIZE(hooks));
+    return WindhawkUtils::HookSymbols(ef, explorerFrameDllHooks, ARRAYSIZE(explorerFrameDllHooks));
 }
 
 // ---------------------------------------------------------------------------
