@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              everything-explorer-search
 // @name            Everything Explorer Search
-// @description     Everything search inside File Explorer (native search box via UI Automation and a hotkey) and Win+S to EverythingToolbar
-// @version         0.9.3
+// @description     File Explorer's own search box shows Everything results instead of Windows Search
+// @version         0.1.0
 // @author          Frixed
 // @github          https://github.com/frixed
 // @include         explorer.exe
@@ -13,34 +13,34 @@
 /*
 # Everything Explorer Search
 
-Replaces File Explorer search results with results from
-[Everything](https://www.voidtools.com/) and, optionally, redirects Win+S to
-EverythingToolbar.
+Type in File Explorer's normal search box and the tab shows results from
+[Everything](https://www.voidtools.com/) instead of Windows Search. There is no
+extra window or hotkey: the search box is the native one.
 
 ## Requirements
 - [Everything](https://www.voidtools.com/) running (app or service). If it
   doesn't respond, the search falls back to Windows Search with the same text
   and folder.
-- [EverythingToolbar](https://github.com/srwi/EverythingToolbar) installed. It
-  ships `Everything64.dll`, which this mod uses to query Everything. If you
-  installed it somewhere else, update the DLL path in the settings. On ARM64
-  Windows, point the setting to an ARM64 build of the Everything SDK DLL: the
+- `Everything64.dll` from the [Everything SDK](https://www.voidtools.com/support/everything/sdk/).
+  The mod needs it to query Everything and does not work without it: download
+  the SDK, extract `Everything64.dll` from its `dll` folder, put it anywhere you
+  like (for example next to `Everything.exe`) and set that path in the mod
+  settings. On ARM64 Windows, use an ARM64 build of the Everything SDK DLL: the
   x64 one can't be loaded into Explorer and every search falls back to Windows
   Search.
-- For Win+S: EverythingToolbar running, with the same global shortcut set in
-  this mod.
+- Windows 11 24H2 (build 26100). The mod hooks functions of `ExplorerFrame.dll`
+  by symbol name, so another Windows build may need an update. If the symbols
+  are not found, Explorer keeps using Windows Search.
 
 ## How it works
-- **Native search box:** a UI Automation thread detects when focus enters the
-  Explorer search box (an Edit whose Name or AutomationId contains one of the
-  words in `searchBoxHints`), takes its text, clears it and opens the mod's own
-  search box right on top of it, so Windows Search never starts.
-- **Hotkey:** with an Explorer window in the foreground, the hotkey (Ctrl+F by
-  default) opens the same search box.
-- **Search as you type:** the tab shows results while you type. Enter
-  confirms, Escape goes back to the original folder.
-- **Classic search box:** if your Explorer still uses the Win32 search box,
-  pressing Enter in it does the same (hooked when the window is created).
+- The mod hooks the search text notifications that Explorer's own search target
+  receives while you type. After a short pause (see the settings) the tab
+  navigates to the Everything results and Windows Search never starts.
+- Texts shorter than a minimum (2 characters by default) are not searched while you type,
+  so a single letter does not produce a huge list.
+- Emptying the search box (for example deleting the word you searched) takes the tab
+  back to the normal view of the folder the search started from. Going to another
+  folder empties the box, like a normal search does.
 - Control Panel windows keep their own search.
 - The results are a virtual shell folder that lives inside this mod. Its
   registration is answered from memory: nothing is written to your registry.
@@ -48,57 +48,68 @@ EverythingToolbar.
   delegated to the shell. It refreshes by itself when a result is deleted or
   renamed.
 - The current folder is used as the search scope: `"C:\folder\" text`.
-- **Win+S:** a low-level keyboard hook in the taskbar's explorer.exe detects
-  Win+S (without Shift/Ctrl/Alt, so Win+Shift+S still takes screenshots),
-  swallows it and sends the configured EverythingToolbar shortcut. Other mods
-  that also take over Win+S (for example "Everything & Power Tools in the Start
-  Menu") conflict with it: enable only one.
+- Explorer hands the keyboard focus to the file list when it shows the results.
+  The mod gives it back to the search box so you can keep typing (setting
+  "Keep the keyboard focus in the search box").
+
+## Windows keywords
+The text is sent to Everything with its own syntax (`ext:`, `size:`, `dm:`, `"exact phrase"`,
+`a|b`, `!a`...). These Windows keywords are translated when the setting is on:
+`kind:` (`document`, `folder`, `music`, `picture`, `video`, `program`), `datemodified:` /
+`modified:` / `date:`, `datecreated:` / `created:`, `dateaccessed:` / `accessed:`, and `AND`,
+`OR`, `NOT` in upper case.
 
 ## Known limitations
-- The classic search box is only hooked in windows opened AFTER enabling the
-  mod.
+- Explorer normally empties the search box when it navigates to a folder that is
+  not a Windows search. The mod discards that order for a few seconds after it
+  shows results, so what you typed stays in the box. If those symbols are not
+  found in your build, the box is emptied and you have to type again.
 - Searching again from inside the results folder uses the last valid scope.
+- The syntax is Everything's: other Windows keywords and the "Search Tools" tab filters do
+  not apply, and file contents are not searched.
+- Locations that Everything does not index (some network or cloud folders) show no results.
+- After the results appear the mod gives the keyboard focus back to the search box and sends
+  an End key press so the next letter is appended instead of replacing the text.
 - The results view shows the old Windows 7 style command bar (Organize,
   Include in library...) instead of the Windows 11 one. It stays in that
   window until you open another tab or window.
 - The index warning option only changes what Explorer reads while the mod is
   loaded (`WholeFileSystem = 1` in the search preferences). The registry is not
   modified.
+
+## Support the project
+
+If you enjoy using this mod and would like to support its development, you can make a donation through PayPal. Every contribution is appreciated!
+
 [**Donate with PayPal**](https://www.paypal.com/donate?hosted_button_id=W7BHDHGZP6CHY)
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- everythingDll: '%LocalAppData%\Programs\EverythingToolbar\Everything64.dll'
+- everythingDll: '%ProgramFiles%\Everything\Everything64.dll'
   $name: Everything64.dll path
-  $description: Everything SDK DLL that ships with EverythingToolbar
+  $description: Full path to Everything64.dll from the Everything SDK (download the SDK from voidtools.com and extract it). Environment variables such as %ProgramFiles% are accepted.
 - maxResults: 1000
   $name: Maximum results
-- interceptSearchBox: true
-  $name: Replace the native search box (UI Automation)
-- searchBoxHints: search
-  $name: Search box keywords
-  $description: Words that identify the search box in its Name or AutomationId, comma separated. Add the word your Windows language uses (for example "buscar").
-- hotkey: ctrlF
-  $name: Hotkey to open the Everything search
-  $options:
-  - ctrlF: Ctrl+F (replaces Explorer's)
-  - ctrlShiftF: Ctrl+Shift+F
-  - none: Disabled
-- liveSearch: true
-  $name: Show results as you type
+- searchDelay: 300
+  $name: Delay before searching (ms)
+  $description: How long to wait after the last keystroke before the tab shows the results.
+- minLiveChars: 2
+  $name: Minimum characters to search while typing
+  $description: Shorter texts are not searched while you type, which avoids huge result lists for a single letter (1 to 10).
+- translateSyntax: true
+  $name: Translate Windows search keywords
+  $description: Converts the most common Windows search keywords (kind:, datemodified:, datecreated:, dateaccessed:, AND, OR, NOT) to Everything syntax. Anything else is passed through unchanged.
+- debugLog: false
+  $name: Debug logging
+  $description: Writes details of every search to the Windhawk log.
+- restoreSearchFocus: true
+  $name: Keep the keyboard focus in the search box
+  $description: Explorer gives the focus to the file list after it shows the results. With this on, the focus goes back to the search box so you can keep typing.
 - disableIndexWarning: true
   $name: Disable the Windows Search indexing warning
   $description: Explorer reads WholeFileSystem = 1 from the search preferences while the mod is loaded. Nothing is written to the registry.
-- winSEnabled: true
-  $name: Win+S opens EverythingToolbar
-- winSShortcut: Win+Alt+S
-  $name: EverythingToolbar shortcut
-  $description: Shortcut sent when you press Win+S. Must include Win and match EverythingToolbar's setting.
-- winSRequiredProcess: ""
-  $name: Required process for Win+S (optional)
-  $description: If set and not running, Win+S opens the native search. Leave empty to always redirect.
 */
 // ==/WindhawkModSettings==
 
@@ -110,16 +121,16 @@ EverythingToolbar.
 #include <propsys.h>
 #include <propvarutil.h>
 #include <commctrl.h>
-#include <dwmapi.h>
-#include <uiautomation.h>
-#include <tlhelp32.h>
 #include <windhawk_utils.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cwctype>
+#include <map>
 #include <mutex>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -131,7 +142,7 @@ EverythingToolbar.
 #endif
 
 // ---------------------------------------------------------------------------
-// Constantes y GUIDs propios (los PKEY_* de propkey.h no están en libuuid de mingw)
+// Own constants and GUIDs (the PKEY_* values from propkey.h are not in mingw's libuuid)
 // ---------------------------------------------------------------------------
 
 // {7E3C2A10-4B5D-4F0E-9A57-3D6E8B2C1F44}
@@ -148,37 +159,42 @@ static const PROPERTYKEY kPkDate   = MKKEY(0xB725F130, 0x47EF, 0x101A, 0xA5, 0xF
 static const PROPERTYKEY kPkFolder = MKKEY(0xE3E0584C, 0xB788, 0x4A5A, 0xBB, 0x20, 0x7F, 0x5A, 0x44, 0xC9, 0xAC, 0xDD, 6);
 
 // ---------------------------------------------------------------------------
-// Ajustes
+// Settings
 // ---------------------------------------------------------------------------
 
-static std::wstring g_dllPath;  // protegido por g_evMutex
+static std::wstring g_dllPath;  // protected by g_evMutex
 static std::atomic<DWORD> g_maxResults{1000};
-enum Hotkey { HK_NONE, HK_CTRL_F, HK_CTRL_SHIFT_F };
-static std::atomic<Hotkey> g_hotkey{HK_CTRL_F};
+static std::atomic<DWORD> g_searchDelay{300};
+static std::atomic<size_t> g_minLiveChars{2};
+static std::atomic<bool> g_restoreFocus{true};
+static std::atomic<bool> g_translateSyntax{true};
+static std::atomic<bool> g_debug{false};
+// Set to true to log everything whatever the "Debug logging" setting says (diagnostic build).
+static const bool kForceDebug = false;
+#define DBG(...)                                    \
+    do {                                            \
+        if (kForceDebug || g_debug) Wh_Log(__VA_ARGS__); \
+    } while (0)
 static HMODULE g_self = nullptr;
-static std::atomic<bool> g_intercept{true};
-static std::atomic<bool> g_live{true};
 static std::atomic<bool> g_disableIndexWarning{true};
 
-// Objetos COM y ventanas del mod que el shell todavía tiene vivos. Al descargar
-// hay que esperar a que lleguen a cero: su código está en este DLL.
+// COM objects and windows of the mod that the shell still keeps alive. When unloading,
+// wait for them to reach zero: their code lives in this DLL.
 static std::atomic<LONG> g_liveObjects{0};
+enum LiveKind { LK_ENUM, LK_FOLDER, LK_VIEWCB, LK_NOTIFYWND, LK_FACTORY, LK_COUNT };
+static std::atomic<LONG> g_liveByKind[LK_COUNT];
+static inline void LiveInc(LiveKind k) {
+    g_liveByKind[k]++;
+    g_liveObjects++;
+}
+static inline void LiveDec(LiveKind k) {
+    g_liveByKind[k]--;
+    g_liveObjects--;
+}
 
 static bool IsSpanishUi() {
     return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH;
 }
-static std::mutex g_hintMutex;
-static std::vector<std::wstring> g_hints;
-
-// Win+S -> EverythingToolbar
-struct WinSConfig {
-    bool enabled = false;
-    bool valid = false;
-    std::vector<WORD> keys;  // sin Win: modificadores primero, tecla principal al final
-    std::wstring requiredProcess;
-};
-static WinSConfig g_winS;
-static std::mutex g_winSMutex;
 
 static std::wstring Trim(const std::wstring& s) {
     size_t a = s.find_first_not_of(L" \t\r\n");
@@ -187,53 +203,14 @@ static std::wstring Trim(const std::wstring& s) {
     return s.substr(a, b - a + 1);
 }
 
-// "Win+Alt+S", "Win+Ctrl+Space", "Win+Alt+F9"... Tiene que incluir Win.
-static bool ParseShortcut(const std::wstring& text, std::vector<WORD>& keys) {
-    bool hasWin = false;
-    std::vector<WORD> mods;
-    WORD mainKey = 0;
-    size_t start = 0;
-    while (start <= text.size()) {
-        size_t end = text.find(L'+', start);
-        if (end == std::wstring::npos) end = text.size();
-        std::wstring tok = Trim(text.substr(start, end - start));
-        for (auto& c : tok) c = (wchar_t)towlower(c);
-        if (tok.empty()) return false;
-        if (tok == L"win") {
-            hasWin = true;
-        } else if (tok == L"ctrl") {
-            mods.push_back(VK_CONTROL);
-        } else if (tok == L"alt") {
-            mods.push_back(VK_MENU);
-        } else if (tok == L"shift") {
-            mods.push_back(VK_SHIFT);
-        } else if (tok == L"space") {
-            mainKey = VK_SPACE;
-        } else if (tok.size() == 1 && iswalnum(tok[0])) {
-            mainKey = (WORD)towupper(tok[0]);  // los VK de A-Z / 0-9 coinciden con ASCII
-        } else if (tok.size() >= 2 && tok[0] == L'f') {
-            int n = _wtoi(tok.c_str() + 1);
-            if (n < 1 || n > 24) return false;
-            mainKey = (WORD)(VK_F1 + n - 1);
-        } else {
-            return false;
-        }
-        start = end + 1;
-    }
-    if (!hasWin || !mainKey) return false;
-    keys = mods;
-    keys.push_back(mainKey);
-    return true;
-}
-
 static std::wstring StringSetting(PCWSTR name) {
     return WindhawkUtils::StringSetting::make(name).get();
 }
 
-static std::mutex g_evMutex;  // el SDK2 usa estado global: serializar todo
+static std::mutex g_evMutex;  // the SDK2 uses global state: serialize everything
 
 static void LoadSettings() {
-    // La ruta admite variables de entorno (%LocalAppData%, etc.).
+    // The path accepts environment variables (%LocalAppData%, etc.).
     std::wstring dll = StringSetting(L"everythingDll");
     WCHAR expanded[MAX_PATH] = {};
     DWORD n = ExpandEnvironmentStringsW(dll.c_str(), expanded, ARRAYSIZE(expanded));
@@ -243,44 +220,18 @@ static void LoadSettings() {
     }
     int m = Wh_GetIntSetting(L"maxResults");
     g_maxResults = m > 0 ? (DWORD)m : 1000;
-    std::wstring hk = StringSetting(L"hotkey");
-    g_hotkey = hk == L"ctrlShiftF" ? HK_CTRL_SHIFT_F : hk == L"none" ? HK_NONE : HK_CTRL_F;
-
-    g_intercept = Wh_GetIntSetting(L"interceptSearchBox") != 0;
-    g_live = Wh_GetIntSetting(L"liveSearch") != 0;
+    int mc = Wh_GetIntSetting(L"minLiveChars");
+    g_minLiveChars = mc >= 1 && mc <= 10 ? (size_t)mc : 2;
+    int d = Wh_GetIntSetting(L"searchDelay");
+    g_searchDelay = d >= 0 && d <= 5000 ? (DWORD)d : 300;
+    g_restoreFocus = Wh_GetIntSetting(L"restoreSearchFocus") != 0;
+    g_translateSyntax = Wh_GetIntSetting(L"translateSyntax") != 0;
+    g_debug = Wh_GetIntSetting(L"debugLog") != 0;
     g_disableIndexWarning = Wh_GetIntSetting(L"disableIndexWarning") != 0;
-
-    std::wstring hs = StringSetting(L"searchBoxHints");
-    std::vector<std::wstring> hints;
-    std::wstring cur;
-    for (const wchar_t* c = hs.c_str(); ; c++) {
-        if (*c == L',' || *c == 0) {
-            std::wstring t = Trim(cur);
-            if (!t.empty()) {
-                for (auto& ch : t) ch = (wchar_t)towlower(ch);
-                hints.push_back(t);
-            }
-            cur.clear();
-            if (!*c) break;
-        } else {
-            cur += *c;
-        }
-    }
-    {
-        std::lock_guard<std::mutex> lk(g_hintMutex);
-        g_hints = hints;
-    }
-
-    WinSConfig ws;
-    ws.enabled = Wh_GetIntSetting(L"winSEnabled") != 0;
-    ws.requiredProcess = Trim(StringSetting(L"winSRequiredProcess"));
-    ws.valid = ParseShortcut(StringSetting(L"winSShortcut"), ws.keys);
-    std::lock_guard<std::mutex> lk(g_winSMutex);
-    g_winS = ws;
 }
 
 // ---------------------------------------------------------------------------
-// Everything SDK (Everything64.dll), cargado dinámicamente
+// Everything SDK (Everything64.dll), loaded dynamically
 // ---------------------------------------------------------------------------
 
 struct EvApi {
@@ -316,24 +267,24 @@ static bool LoadEverything() {
     return g_evLoaded;
 }
 
-// Everything tiene que estar corriendo para que el IPC responda. Corre en el hilo
-// de UI del Explorador, así que no usa el SDK (SendMessage sin límite, y su lock lo
-// puede tener una consulta larga de otra ventana): le pregunta la versión a la
-// ventana IPC de Everything con un tiempo máximo.
+// Everything has to be running for its IPC to answer. This runs on Explorer's
+// UI thread, so it does not use the SDK (an unbounded SendMessage, and a long query
+// from another window may hold its lock): it asks Everything's IPC window for
+// its version with a timeout.
 static bool EvAvailable() {
     if (!g_evLoaded) return false;
     HWND ev = FindWindowW(L"EVERYTHING_TASKBAR_NOTIFICATION", nullptr);
     if (!ev) ev = FindWindowW(L"EVERYTHING_TASKBAR_NOTIFICATION_(1.5a)", nullptr);
     if (!ev) return false;
-    const UINT kGetMajorVersion = 0;  // EVERYTHING_IPC_GET_MAJOR_VERSION, se manda con WM_USER
+    const UINT kGetMajorVersion = 0;  // EVERYTHING_IPC_GET_MAJOR_VERSION, sent with WM_USER
     DWORD_PTR major = 0;
     return SendMessageTimeoutW(ev, WM_USER, kGetMajorVersion, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &major) && major > 0;
 }
 
 // ---------------------------------------------------------------------------
 // PIDLs propios
-//   SIG_QUERY: hijo de la raíz; texto = consulta completa de Everything
-//   SIG_FILE : hijo de una carpeta-consulta; datos = PIDL absoluto real
+//   SIG_QUERY: child of the root; text = full Everything query
+//   SIG_FILE : child of a query folder; data = real absolute PIDL
 // ---------------------------------------------------------------------------
 
 #pragma pack(push, 1)
@@ -359,8 +310,8 @@ static PITEMID_CHILD MakeItem(USHORT sig, const void* data, UINT bytes) {
     return (PITEMID_CHILD)p;
 }
 
-// Item de resultado: PIDL absoluto real seguido de la ruta (para ordenar por nombre
-// y carpeta sin pedirle nada al shell).
+// Result item: real absolute PIDL followed by the path (to sort by name
+// and folder without asking the shell).
 static PITEMID_CHILD MakeFileItem(PCIDLIST_ABSOLUTE abs, const wchar_t* path) {
     UINT pidlBytes = ILGetSize(abs);
     UINT pathBytes = (UINT)((wcslen(path) + 1) * sizeof(WCHAR));
@@ -387,7 +338,7 @@ static PCIDLIST_ABSOLUTE RealPidl(const EvId* id) {
     return (PCIDLIST_ABSOLUTE)((const BYTE*)id + sizeof(EvId));
 }
 
-// Ruta guardada detrás del PIDL real; nullptr en items de versiones anteriores.
+// Path stored after the real PIDL; nullptr for items from older versions.
 static const wchar_t* ItemPath(const EvId* id) {
     UINT used = sizeof(EvId) + ILGetSize(RealPidl(id));
     if (id->cb < used + 2 * sizeof(WCHAR)) return nullptr;
@@ -395,7 +346,7 @@ static const wchar_t* ItemPath(const EvId* id) {
     return p[(id->cb - used) / sizeof(WCHAR) - 1] == 0 ? p : nullptr;
 }
 
-// Resuelve el item real detrás de un item SIG_FILE.
+// Resolves the real item behind a SIG_FILE item.
 struct Real {
     IShellFolder* parent = nullptr;
     PCUITEMID_CHILD child = nullptr;
@@ -437,13 +388,13 @@ static std::wstring Lower(std::wstring s) {
     return s;
 }
 
-// "C:\carpeta\" -> "C:\carpeta"; las raíces de unidad ("C:\") quedan igual.
+// "C:\folder\" -> "C:\folder"; drive roots ("C:\") stay as they are.
 static std::wstring StripSlash(std::wstring s) {
     while (s.size() > 3 && s.back() == L'\\') s.pop_back();
     return s;
 }
 
-// La consulta guardada tiene la forma `"C:\carpeta\" texto` (o solo `texto` sin alcance).
+// The stored query has the form `"C:\folder\" text` (or just `text` without a scope).
 static void SplitQuery(const std::wstring& full, std::wstring& scope, std::wstring& text) {
     scope.clear();
     text = full;
@@ -456,7 +407,7 @@ static void SplitQuery(const std::wstring& full, std::wstring& scope, std::wstri
     }
 }
 
-// Nombre que el shell muestra para la carpeta (localizado: "Descargas", "Este equipo"...).
+// Name the shell shows for the folder (localized: "Downloads", "This PC"...).
 static std::wstring FolderLabel(const std::wstring& path) {
     static std::mutex m;
     static std::wstring lastPath, lastLabel;
@@ -482,7 +433,7 @@ static std::wstring FolderLabel(const std::wstring& path) {
     return label;
 }
 
-// Título de la pestaña: "texto — in Downloads" (o "en Descargas" con Windows en español).
+// Tab title: "text — in Downloads" (or "en Descargas" with Windows in Spanish).
 static std::wstring SearchTitle(const std::wstring& text, const std::wstring& scope) {
     if (scope.empty()) return text;
     return text + (IsSpanishUi() ? L" \u2014 en " : L" \u2014 in ") + FolderLabel(scope);
@@ -507,7 +458,7 @@ static const Col kCols[] = {
 };
 
 // ---------------------------------------------------------------------------
-// IEnumIDList sobre un vector
+// IEnumIDList over a vector
 // ---------------------------------------------------------------------------
 
 class EvEnum : public IEnumIDList {
@@ -516,10 +467,10 @@ class EvEnum : public IEnumIDList {
     size_t m_pos = 0;
 
 public:
-    explicit EvEnum(std::vector<PITEMID_CHILD>&& v) : m_items(std::move(v)) { g_liveObjects++; }
+    explicit EvEnum(std::vector<PITEMID_CHILD>&& v) : m_items(std::move(v)) { LiveInc(LK_ENUM); }
     virtual ~EvEnum() {
         for (auto p : m_items) CoTaskMemFree(p);
-        g_liveObjects--;
+        LiveDec(LK_ENUM);
     }
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
         if (riid == IID_IUnknown || riid == __uuidof(IEnumIDList)) {
@@ -554,9 +505,9 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// La carpeta virtual
-//   Raíz (::{CLSID}): vacía; ParseDisplayName(texto) -> item SIG_QUERY
-//   BindToObject(SIG_QUERY) -> carpeta-consulta, que lista resultados de Everything
+// The virtual folder
+//   Root (::{CLSID}): empty; ParseDisplayName(text) -> SIG_QUERY item
+//   BindToObject(SIG_QUERY) -> query folder, which lists Everything results
 // ---------------------------------------------------------------------------
 
 class EvFolder : public IShellFolder2, public IPersistFolder2 {
@@ -564,22 +515,53 @@ class EvFolder : public IShellFolder2, public IPersistFolder2 {
     PIDLIST_ABSOLUTE m_pidl = nullptr;
     std::wstring m_query;
     bool m_isQuery = false;
-    // Rutas (en minúsculas) de la última enumeración, para saber si un aviso
-    // de cambio del shell afecta a algún resultado. EnumObjects puede correr
-    // en un hilo de fondo de la vista.
+    // Paths (lowercase) from the last enumeration, to know whether a shell change
+    // notification affects any result. EnumObjects can run
+    // on a background thread of the view.
     std::mutex m_resMutex;
     std::unordered_set<std::wstring> m_paths;
 
+    // Cache of shell properties to sort by Type / Size / Date: without it,
+    // every comparison creates two IShellItem2 objects and hits the disk. It is keyed by path and
+    // cleared on re-enumeration, when it fills up and after a while without sorting.
+    struct SortRow {
+        PROPVARIANT pv[ARRAYSIZE(kCols)];
+        bool have[ARRAYSIZE(kCols)] = {};
+        bool ok[ARRAYSIZE(kCols)] = {};
+        SortRow() {
+            for (auto& v : pv) PropVariantInit(&v);
+        }
+        ~SortRow() {
+            for (auto& v : pv) PropVariantClear(&v);
+        }
+        SortRow(const SortRow&) = delete;
+        SortRow& operator=(const SortRow&) = delete;
+    };
+    std::recursive_mutex m_sortMutex;
+    std::unordered_map<std::wstring, SortRow> m_sortCache;
+    ULONGLONG m_sortTick = 0;
+
+    // With m_sortMutex held. The pointer is valid until the cache is cleared.
+    const PROPVARIANT* SortProp(PCUITEMID_CHILD pidl, const wchar_t* path, UINT col) {
+        SortRow& row = m_sortCache[path];
+        if (!row.have[col]) {
+            row.have[col] = true;
+            row.ok[col] = SUCCEEDED(GetProp(pidl, *kCols[col].key, &row.pv[col]));
+            if (!row.ok[col]) PropVariantClear(&row.pv[col]);
+        }
+        return row.ok[col] ? &row.pv[col] : nullptr;
+    }
+
 public:
-    EvFolder() { g_liveObjects++; }
+    EvFolder() { LiveInc(LK_FOLDER); }
     virtual ~EvFolder() {
         if (m_pidl) ILFree(m_pidl);
-        g_liveObjects--;
+        LiveDec(LK_FOLDER);
     }
 
     const std::wstring& Query() const { return m_query; }
 
-    // folder = true: también coincide si `lower` es una carpeta que contiene algún resultado.
+    // folder = true: also matches if `lower` is a folder that contains a result.
     bool Affects(const std::wstring& lower, bool folder) {
         std::lock_guard<std::mutex> lk(m_resMutex);
         if (m_paths.count(lower)) return true;
@@ -635,12 +617,16 @@ public:
     }
 
     STDMETHODIMP EnumObjects(HWND, SHCONTF, IEnumIDList** ppenum) override {
+        {
+            std::lock_guard<std::recursive_mutex> lk(m_sortMutex);
+            m_sortCache.clear();  // values may have changed
+        }
         std::vector<PITEMID_CHILD> items;
         std::unordered_set<std::wstring> paths;
         std::vector<std::wstring> found;
         if (m_isQuery && !m_query.empty()) {
-            // Bajo el lock solo la consulta IPC: armar los PIDLs toca el disco y
-            // no debe bloquear a las demás ventanas que consultan Everything.
+            // Only the IPC query runs under the lock: building the PIDLs hits the disk and
+            // must not block the other windows that query Everything.
             std::lock_guard<std::mutex> lk(g_evMutex);
             if (g_ev.h && g_ev.QueryW) {
                 g_ev.SetSearchW(m_query.c_str());
@@ -658,7 +644,7 @@ public:
         items.reserve(found.size());
         for (auto& path : found) {
             PIDLIST_ABSOLUTE abs = ILCreateFromPathW(path.c_str());
-            if (!abs) continue;  // se borró entre la consulta y ahora
+            if (!abs) continue;  // deleted between the query and now
             PITEMID_CHILD it = MakeFileItem(abs, path.c_str());
             ILFree(abs);
             if (!it) continue;
@@ -687,7 +673,7 @@ public:
             f->Release();
             return hr;
         }
-        // Un item real dentro de los resultados: delegar a la carpeta real.
+        // A real item inside the results: delegate to the real folder.
         Real r;
         HRESULT hr = BindReal(pidl, r);
         if (FAILED(hr)) return hr;
@@ -716,19 +702,29 @@ public:
             const wchar_t* na = PathFindFileNameW(pathA);
             const wchar_t* nb = PathFindFileNameW(pathB);
             if (col == 0) {
-                r = StrCmpLogicalW(na, nb);  // mismo orden "natural" que el Explorador
+                r = StrCmpLogicalW(na, nb);  // same "natural" order as Explorer
             } else {
                 std::wstring da(pathA, na - pathA), db(pathB, nb - pathB);
                 r = StrCmpLogicalW(da.c_str(), db.c_str());
             }
         } else if (col < ARRAYSIZE(kCols)) {
-            PROPVARIANT pa, pb;
-            PropVariantInit(&pa);
-            PropVariantInit(&pb);
-            if (SUCCEEDED(GetProp(a, *kCols[col].key, &pa)) && SUCCEEDED(GetProp(b, *kCols[col].key, &pb)))
-                r = PropVariantCompareEx(pa, pb, PVCU_DEFAULT, PVCF_DEFAULT);
-            PropVariantClear(&pa);
-            PropVariantClear(&pb);
+            if (pathA && pathB) {
+                std::lock_guard<std::recursive_mutex> lk(m_sortMutex);
+                ULONGLONG now = GetTickCount64();
+                if (now - m_sortTick > 1500 || m_sortCache.size() > 20000) m_sortCache.clear();
+                m_sortTick = now;
+                const PROPVARIANT* pa = SortProp(a, pathA, col);
+                const PROPVARIANT* pb = SortProp(b, pathB, col);
+                if (pa && pb) r = PropVariantCompareEx(*pa, *pb, PVCU_DEFAULT, PVCF_DEFAULT);
+            } else {  // items from older versions, without a stored path
+                PROPVARIANT pa, pb;
+                PropVariantInit(&pa);
+                PropVariantInit(&pb);
+                if (SUCCEEDED(GetProp(a, *kCols[col].key, &pa)) && SUCCEEDED(GetProp(b, *kCols[col].key, &pb)))
+                    r = PropVariantCompareEx(pa, pb, PVCU_DEFAULT, PVCF_DEFAULT);
+                PropVariantClear(&pa);
+                PropVariantClear(&pb);
+            }
         }
         if (r == 0) {  // desempate estable
             size_t n = (fa->cb < fb->cb ? fa->cb : fb->cb) - sizeof(EvId);
@@ -758,8 +754,8 @@ public:
             SFGAOF a = want;
             hr = r.parent->GetAttributesOf(1, &r.child, &a);
             if (FAILED(hr)) return hr;
-            // Los resultados NO son subcarpetas navegables de esta carpeta:
-            // abrir una carpeta resultado pasa por el menú contextual real.
+            // The results are NOT navigable subfolders of this folder:
+            // opening a result folder goes through the real context menu.
             a &= ~(SFGAO_FOLDER | SFGAO_BROWSABLE | SFGAO_HASSUBFOLDER | SFGAO_CANRENAME);
             out &= a;
         }
@@ -810,7 +806,7 @@ public:
         hr = r.parent->GetDisplayNameOf(r.child, flags, &sr);
         if (FAILED(hr)) return hr;
         PWSTR s = nullptr;
-        hr = StrRetToStrW(&sr, r.child, &s);  // STRRET_OFFSET apuntaría al PIDL real, no al nuestro
+        hr = StrRetToStrW(&sr, r.child, &s);  // STRRET_OFFSET would point into the real PIDL, not ours
         if (FAILED(hr)) return hr;
         psr->uType = STRRET_WSTR;
         psr->pOleStr = s;
@@ -837,7 +833,7 @@ public:
         PropVariantInit(&p);
         HRESULT hr = GetProp(pidl, *pscid, &p);
         if (SUCCEEDED(hr)) {
-            // mingw no declara PropVariantToVariant; se resuelve en runtime desde propsys.dll
+            // mingw does not declare PropVariantToVariant; it is resolved at runtime from propsys.dll
             using Fn = HRESULT(WINAPI*)(const PROPVARIANT*, VARIANT*);
             static Fn fn = (Fn)GetProcAddress(GetModuleHandleW(L"propsys.dll"), "PropVariantToVariant");
             hr = fn ? fn(&p, pv) : E_NOTIMPL;
@@ -850,7 +846,7 @@ public:
         psd->fmt = (i == 3) ? LVCFMT_RIGHT : LVCFMT_LEFT;
         psd->cxChar = kCols[i].cx;
         if (!pidl) {
-            // Mismos encabezados que muestra el Explorador, en el idioma de Windows.
+            // Same headers Explorer shows, in the Windows language.
             IPropertyDescription* desc = nullptr;
             PWSTR label = nullptr;
             if (SUCCEEDED(PSGetPropertyDescription(*kCols[i].key, IID_PPV_ARGS(&desc)))) {
@@ -884,10 +880,10 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// Refresco automático de la vista de resultados
-//   El callback de la vista crea una ventana hija oculta dentro de la vista
-//   (muere con ella) que escucha avisos de cambio del shell. Si se borra o
-//   renombra un resultado, se repite la consulta con un pequeño retardo.
+// Automatic refresh of the results view
+//   The view callback creates a hidden child window inside the view
+//   (it dies with the view) that listens for shell change notifications. If a result
+//   is deleted or renamed, the query is repeated after a short delay.
 // ---------------------------------------------------------------------------
 
 class EvViewCB : public IShellFolderViewCB {
@@ -895,15 +891,15 @@ class EvViewCB : public IShellFolderViewCB {
 
 public:
     EvFolder* folder;             // referencia propia
-    IShellView* view = nullptr;   // débil: la vista es dueña de este callback
+    IShellView* view = nullptr;   // weak: the view owns this callback
 
     explicit EvViewCB(EvFolder* f) : folder(f) {
         folder->AddRef();
-        g_liveObjects++;
+        LiveInc(LK_VIEWCB);
     }
     virtual ~EvViewCB() {
         folder->Release();
-        g_liveObjects--;
+        LiveDec(LK_VIEWCB);
     }
 
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
@@ -941,14 +937,14 @@ static void RegisterChangeNotify(HWND h, NotifyData* d) {
     PIDLIST_ABSOLUTE p = nullptr;
     if (!scope.empty()) SHParseDisplayName(StripSlash(scope).c_str(), nullptr, &p, 0, nullptr);
     bool scoped = p != nullptr;
-    if (!p) {  // sin alcance: todo el espacio de nombres (PIDL vacío = Escritorio)
+    if (!p) {  // no scope: the whole namespace (empty PIDL = Desktop)
         p = (PIDLIST_ABSOLUTE)CoTaskMemAlloc(sizeof(USHORT));
         if (!p) return;
         *(USHORT*)p = 0;
     }
     SHChangeNotifyEntry e = {p, TRUE};
-    // El nivel de interrupción (cambios hechos fuera del shell) solo con un alcance
-    // que no sea la raíz de una unidad, para no vigilar recursivamente discos enteros.
+    // The interrupt level (changes made outside the shell) only with a scope
+    // that is not a drive root, to avoid recursively watching whole drives.
     int src = SHCNRF_ShellLevel | SHCNRF_NewDelivery | (scoped && !PathIsRootW(StripSlash(scope).c_str()) ? SHCNRF_InterruptLevel : 0);
     d->reg = SHChangeNotifyRegister(h, src, SHCNE_DELETE | SHCNE_RMDIR | SHCNE_RENAMEITEM | SHCNE_RENAMEFOLDER, kMsgShellChange, 1, &e);
     ILFree(p);
@@ -961,7 +957,7 @@ static LRESULT CALLBACK NotifyWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             auto* cs = (CREATESTRUCTW*)l;
             d = new NotifyData{(EvViewCB*)cs->lpCreateParams, 0};
             d->cb->AddRef();
-            g_liveObjects++;
+            LiveInc(LK_NOTIFYWND);
             SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)d);
             break;
         }
@@ -982,8 +978,8 @@ static LRESULT CALLBACK NotifyWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 }
             }
             SHChangeNotification_Unlock(lock);
-            // Retardo: Everything tarda unos milisegundos en reflejar el cambio
-            // y un borrado múltiple genera un aviso por archivo.
+            // Delay: Everything takes a few milliseconds to reflect the change
+            // and a multiple delete generates one notification per file.
             if (hit) SetTimer(h, kRefreshTimer, 500, nullptr);
             return 0;
         }
@@ -1002,7 +998,7 @@ static LRESULT CALLBACK NotifyWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 d->cb->Release();
                 delete d;
                 SetWindowLongPtrW(h, GWLP_USERDATA, 0);
-                g_liveObjects--;
+                LiveDec(LK_NOTIFYWND);
             }
             break;
     }
@@ -1040,8 +1036,8 @@ STDMETHODIMP EvFolder::CreateViewObject(HWND, REFIID riid, void** ppv) {
 }
 
 // ---------------------------------------------------------------------------
-// Class factory. COM nunca carga este DLL: los hooks de CoGetClassObject /
-// CoCreateInstance devuelven la fábrica directamente cuando piden CLSID_EvFolder.
+// Class factory. COM never loads this DLL: the CoGetClassObject /
+// CoCreateInstance hooks return the factory directly when CLSID_EvFolder is requested.
 // ---------------------------------------------------------------------------
 
 class EvFactory : public IClassFactory {
@@ -1055,13 +1051,13 @@ public:
         *ppv = nullptr;
         return E_NOINTERFACE;
     }
-    // Objeto estático: el conteo solo sirve para saber si el shell todavía lo usa.
+    // Static object: the count only tells whether the shell still uses it.
     STDMETHODIMP_(ULONG) AddRef() override {
-        g_liveObjects++;
+        LiveInc(LK_FACTORY);
         return 2;
     }
     STDMETHODIMP_(ULONG) Release() override {
-        g_liveObjects--;
+        LiveDec(LK_FACTORY);
         return 1;
     }
     STDMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override {
@@ -1079,7 +1075,7 @@ static EvFactory g_factory;
 using CoGetClassObject_t = HRESULT(WINAPI*)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID*);
 using CoCreateInstance_t = HRESULT(WINAPI*)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID*);
 using CoCreateInstanceEx_t = HRESULT(WINAPI*)(REFCLSID, IUnknown*, DWORD, COSERVERINFO*, DWORD, MULTI_QI*);
-// Cada módulo (combase y ole32) conserva su propio puntero original.
+// Each module (combase and ole32) keeps its own original pointer.
 static CoGetClassObject_t CoGetClassObject_Combase, CoGetClassObject_Ole32;
 static CoCreateInstance_t CoCreateInstance_Combase, CoCreateInstance_Ole32;
 static CoCreateInstanceEx_t CoCreateInstanceEx_Combase, CoCreateInstanceEx_Ole32;
@@ -1132,7 +1128,7 @@ static HRESULT WINAPI CoCreateInstanceEx_HookOle32(REFCLSID c, IUnknown* o, DWOR
 template <typename T>
 static void HookExport(HMODULE module, const char* name, T hook, T* original, void* skip = nullptr) {
     void* target = module ? (void*)GetProcAddress(module, name) : nullptr;
-    // ole32 reenvía estas funciones a combase: si es la misma dirección, ya está enganchada.
+    // ole32 forwards these functions to combase: if it is the same address, it is already hooked.
     if (target && target != skip) WindhawkUtils::SetFunctionHook((T)target, hook, original);
 }
 
@@ -1152,12 +1148,12 @@ static void HookCom() {
 
 // ---------------------------------------------------------------------------
 // Registro virtual
-//   El shell necesita ver la carpeta registrada (CLSID, ShellFolder, entrada en
-//   Desktop\NameSpace oculta del escritorio). Nada de eso se escribe en el
-//   registro del usuario: vive en un hive privado (RegLoadAppKey, un archivo en
-//   la carpeta de datos del mod que ningún otro proceso ve) y los hooks de
-//   lectura de kernelbase hacen que el Explorador lo encuentre donde lo busca.
-//   El mismo mecanismo devuelve WholeFileSystem = 1 solo en memoria.
+//   The shell needs to see the folder registered (CLSID, ShellFolder, entry in
+//   Desktop\NameSpace hidden from the desktop). None of that is written to the
+//   user's registry: it lives in a private hive (RegLoadAppKey, a file in
+//   the mod's data folder that no other process sees) and the kernelbase
+//   read hooks make Explorer find it where it looks.
+//   The same mechanism returns WholeFileSystem = 1 in memory only.
 // ---------------------------------------------------------------------------
 
 static HKEY g_hive = nullptr;
@@ -1173,8 +1169,8 @@ static const wchar_t kClsidLower[] = L"{7e3c2a10-4b5d-4f0e-9a57-3d6e8b2c1f44}";
 using NtQueryKey_t = LONG(NTAPI*)(HANDLE, int, PVOID, ULONG, PULONG);
 static NtQueryKey_t g_NtQueryKey = nullptr;
 
-// Handles de las claves NameSpace / HideDesktopIcons abiertas por el Explorador,
-// para sumarles la entrada del mod al enumerarlas.
+// Handles of the NameSpace / HideDesktopIcons keys opened by Explorer,
+// to add the mod's entry when they are enumerated.
 static SRWLOCK g_handlesLock = SRWLOCK_INIT;
 static std::set<HKEY> g_nsHandles, g_hideHandles;
 static std::atomic<LONG> g_trackedCount{0};
@@ -1189,7 +1185,7 @@ static bool ContainsI(const wchar_t* s, const wchar_t* needle) {
     return false;
 }
 
-// Filtro barato antes de calcular la ruta completa de la clave.
+// Cheap filter before computing the full path of the key.
 static bool MightBeOurs(const wchar_t* sub) {
     return ContainsI(sub, L"{7e3c2a10-") || ContainsI(sub, L"namespace") || ContainsI(sub, L"newstartpanel") ||
            ContainsI(sub, L"classicstartmenu") || ContainsI(sub, L"preferences");
@@ -1199,7 +1195,7 @@ static bool IsOurClsid(const wchar_t* name) { return name && !_wcsicmp(name, kCl
 static bool IsHidePath(const std::wstring& path) { return path == kHidePath || path == kHidePathClassic; }
 static bool StartsWith(const std::wstring& s, const std::wstring& p) { return !s.compare(0, p.size(), p); }
 
-// "classes\..." para cualquier raíz de clases, "hkcu\..." para el usuario actual.
+// "classes\..." for any classes root, "hkcu\..." for the current user.
 static std::wstring NormalizeKeyPath(std::wstring k) {
     auto cut = [&](const std::wstring& prefix, const std::wstring& to) {
         if (StartsWith(k, prefix) && (k.size() == prefix.size() || k[prefix.size()] == L'\\')) {
@@ -1243,7 +1239,7 @@ static std::wstring JoinKeyPath(const std::wstring& base, const wchar_t* sub) {
     return NormalizeKeyPath(s.empty() ? base : base + L"\\" + s);
 }
 
-// Ruta dentro del hive privado que reemplaza a "full", si es una de las del mod.
+// Path inside the private hive that replaces "full", if it is one of the mod's.
 static bool MapToHive(const std::wstring& full, std::wstring& out) {
     std::wstring clsid = std::wstring(L"classes\\clsid\\") + kClsidLower;
     if (StartsWith(full, clsid) && (full.size() == clsid.size() || full[clsid.size()] == L'\\')) {
@@ -1289,8 +1285,8 @@ static LSTATUS ServeDword(LPDWORD type, LPBYTE data, LPDWORD cb) {
     return ERROR_SUCCESS;
 }
 
-// Valor que el mod responde sin tocar el registro: el CLSID oculto del escritorio
-// y WholeFileSystem = 1 si el ajuste está activo.
+// Value the mod answers without touching the registry: the hidden desktop CLSID
+// and WholeFileSystem = 1 if the setting is on.
 static bool ServesValue(const std::wstring& path, const wchar_t* value) {
     if (!value) return false;
     if (IsOurClsid(value)) return IsHidePath(path);
@@ -1314,8 +1310,8 @@ static RegQueryValueExW_t RegQueryValueExW_Original;
 static RegGetValueW_t RegGetValueW_Original;
 static RegEnumValueW_t RegEnumValueW_Original;
 
-// Clave de reemplazo del hive para NameSpace / HideDesktopIcons / Preferences cuando
-// la real no existe y la abren solo para leer.
+// Replacement key in the hive for NameSpace / HideDesktopIcons / Preferences when
+// the real one does not exist and it is opened read-only.
 static LSTATUS OpenStandIn(const std::wstring& full, REGSAM sam, PHKEY result) {
     const REGSAM kWrite = KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_CREATE_LINK | WRITE_DAC | WRITE_OWNER | DELETE |
                           GENERIC_WRITE | GENERIC_ALL | MAXIMUM_ALLOWED;
@@ -1369,7 +1365,7 @@ static LSTATUS WINAPI RegCloseKey_Hook(HKEY hKey) {
     return RegCloseKey_Original(hKey);
 }
 
-// Suma el CLSID del mod después de las entradas reales de NameSpace.
+// Adds the mod's CLSID after the real NameSpace entries.
 static LSTATUS WINAPI RegEnumKeyExW_Hook(HKEY hKey, DWORD index, LPWSTR name, LPDWORD nameLen, LPDWORD reserved, LPWSTR cls,
                                          LPDWORD clsLen, PFILETIME lastWrite) {
     LSTATUS status = RegEnumKeyExW_Original(hKey, index, name, nameLen, reserved, cls, clsLen, lastWrite);
@@ -1417,7 +1413,7 @@ static LSTATUS WINAPI RegQueryValueExW_Hook(HKEY hKey, LPCWSTR value, LPDWORD re
     return RegQueryValueExW_Original(hKey, value, reserved, type, data, cb);
 }
 
-// Suma el valor "{CLSID}" = 1 después de los valores reales de HideDesktopIcons.
+// Adds the value "{CLSID}" = 1 after the real HideDesktopIcons values.
 static LSTATUS WINAPI RegEnumValueW_Hook(HKEY hKey, DWORD index, LPWSTR name, LPDWORD nameLen, LPDWORD reserved, LPDWORD type,
                                          LPBYTE data, LPDWORD cb) {
     LSTATUS status = RegEnumValueW_Original(hKey, index, name, nameLen, reserved, type, data, cb);
@@ -1468,19 +1464,19 @@ static void HiveString(const wchar_t* key, const wchar_t* name, const wchar_t* v
     RegSetKeyValueW(g_hive, key, name, type, v, (DWORD)((wcslen(v) + 1) * sizeof(WCHAR)));
 }
 
-// Crea el hive privado del mod con lo que el Explorador tiene que encontrar.
+// Creates the mod's private hive with what Explorer has to find.
 static bool OpenHive() {
     WCHAR storage[MAX_PATH] = {};
     WCHAR user[256] = {};
     DWORD userLen = ARRAYSIZE(user);
     if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage)) || !GetUserNameW(user, &userLen)) return false;
     SHCreateDirectoryExW(nullptr, storage, nullptr);
-    // Un archivo por proceso: con "abrir carpetas en un proceso aparte" hay más de
-    // un explorer.exe por usuario y un hive de aplicación no se puede compartir.
+    // One file per process: with "launch folder windows in a separate process" there is more than
+    // one explorer.exe per user and an application hive cannot be shared.
     std::wstring prefix = std::wstring(storage) + L"\\" + user + L"-";
     WIN32_FIND_DATAW fd;
     HANDLE find = FindFirstFileW((prefix + L"*").c_str(), &fd);
-    if (find != INVALID_HANDLE_VALUE) {  // restos de procesos anteriores (los que están en uso no se borran)
+    if (find != INVALID_HANDLE_VALUE) {  // leftovers from previous processes (those in use are not deleted)
         do DeleteFileW((std::wstring(storage) + L"\\" + fd.cFileName).c_str());
         while (FindNextFileW(find, &fd));
         FindClose(find);
@@ -1493,20 +1489,21 @@ static bool OpenHive() {
     std::wstring base = std::wstring(L"Classes\\CLSID\\") + kClsidStr;
     HiveString(base.c_str(), nullptr, L"Everything");
     HiveDword(base.c_str(), L"System.IsPinnedToNameSpaceTree", 0);
-    // El shell exige un InprocServer32 antes de pedirle la clase a COM, y ahí los
-    // hooks de CoGetClassObject / CoCreateInstance entregan la fábrica. No puede
-    // ser shell32.dll (shell32 reconoce su propio DLL y se salta COM) ni este mod:
-    // se usa shdocvw.dll, que si algo llegara a COM sin pasar por los hooks solo
-    // respondería que no conoce la clase. COM nunca carga este DLL.
+    // The shell requires an InprocServer32 before asking COM for the class, and there the
+    // CoGetClassObject / CoCreateInstance hooks deliver the factory. It cannot
+    // be shell32.dll (shell32 recognizes its own DLL and skips COM) nor this mod:
+    // shdocvw.dll is used because, if anything reached COM without going through the hooks, it would only
+    // answer that it does not know the class. COM never loads this DLL.
     HiveString((base + L"\\InprocServer32").c_str(), nullptr, L"%SystemRoot%\\system32\\shdocvw.dll", REG_EXPAND_SZ);
     HiveString((base + L"\\InprocServer32").c_str(), L"ThreadingModel", L"Both");
     HiveDword((base + L"\\ShellFolder").c_str(), L"Attributes", SFGAO_FOLDER | SFGAO_BROWSABLE);
     HiveString(L"NameSpaceNode", nullptr, L"Everything");
     HiveDword(L"SearchPreferences", L"WholeFileSystem", 1);
-    for (const wchar_t* k : {L"NameSpace", L"HideDesktopIcons"}) {
-        HKEY h;
-        if (RegCreateKeyExW(g_hive, k, 0, nullptr, 0, KEY_READ, nullptr, &h, nullptr) == ERROR_SUCCESS) RegCloseKey(h);
-    }
+    // Replacement keys for NameSpace / HideDesktopIcons (OpenStandIn). Their kernel
+    // path is not recognized as that of the real keys, so the enumeration
+    // hooks add nothing to them: the data goes directly into the hive.
+    HiveString((std::wstring(L"NameSpace\\") + kClsidStr).c_str(), nullptr, L"Everything");
+    HiveDword(L"HideDesktopIcons", kClsidStr, 1);
     return true;
 }
 
@@ -1515,8 +1512,8 @@ static void CloseHive() {
     g_hive = nullptr;
     if (!hive) return;
     RegCloseKey(hive);
-    // Si el Explorador todavía tiene abierta alguna clave del hive, el archivo sigue
-    // en uso: se borra al iniciar la próxima vez.
+    // If Explorer still has any key of the hive open, the file is still
+    // in use: it is deleted on the next start.
     DeleteFileW(g_hivePath.c_str());
 }
 
@@ -1540,24 +1537,12 @@ static bool HookRegistry() {
 }
 
 // ---------------------------------------------------------------------------
-// Navegación
+// Navigation
 // ---------------------------------------------------------------------------
 
 static std::wstring g_lastScope;
-static std::mutex g_scopeMutex;  // cada ventana del Explorador corre en su propio hilo
-static bool g_swallowChar = false;
-static std::mutex g_listMutex;
-static std::vector<HWND> g_subclassed;
+static std::mutex g_scopeMutex;  // each Explorer window runs on its own thread
 
-static HWND FindAncestorByClass(HWND h, PCWSTR cls) {
-    WCHAR buf[128];
-    for (HWND p = GetAncestor(h, GA_PARENT); p; p = GetAncestor(p, GA_PARENT)) {
-        if (GetClassNameW(p, buf, ARRAYSIZE(buf)) && !_wcsicmp(buf, cls)) return p;
-    }
-    return nullptr;
-}
-
-// IShellBrowser de la pestaña/ventana que contiene la caja de búsqueda.
 static IShellBrowser* FindShellBrowser(HWND frame, HWND tab) {
     IShellWindows* psw = nullptr;
     if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&psw)))) return nullptr;
@@ -1604,7 +1589,7 @@ static bool LooksLikeFsPath(const std::wstring& s) {
     return (s.size() >= 3 && iswalpha(s[0]) && s[1] == L':' && s[2] == L'\\') || (s.size() > 2 && s[0] == L'\\' && s[1] == L'\\');
 }
 
-// PIDL de la carpeta que muestra la pestaña (hay que liberarlo con ILFree).
+// PIDL of the folder the tab shows (free it with ILFree).
 static PIDLIST_ABSOLUTE CurrentFolder(IShellBrowser* sb) {
     PIDLIST_ABSOLUTE cur = nullptr;
     IShellView* sv = nullptr;
@@ -1627,7 +1612,7 @@ static bool IsInsideRoot(PCIDLIST_ABSOLUTE root, PCIDLIST_ABSOLUTE cur) {
     return root && cur && (ILIsEqual(root, cur) || ILIsParent(root, cur, FALSE));
 }
 
-// Carpeta actual como alcance de búsqueda (vacío = todo Everything).
+// Current folder as the search scope (empty = all of Everything).
 static std::wstring GetScope(IShellBrowser* sb, PCIDLIST_ABSOLUTE root) {
     std::wstring scope;
     bool inOurFolder = false;
@@ -1672,11 +1657,11 @@ struct RegItemPidl {
 };
 #pragma pack(pop)
 
-// PIDL de un "regitem" (carpeta identificada por CLSID) hijo del Escritorio, armado a mano.
-// El Panel de control también es una ventana CabinetWClass del Explorador y su caja
-// de búsqueda busca configuraciones: ahí no se reemplaza nada.
+// Control Panel is also an Explorer CabinetWClass window and its search box
+// searches settings: nothing is replaced there.
 static bool IsControlPanelTab(HWND frame, HWND tab);
 
+// PIDL of a "regitem" (folder identified by a CLSID) child of the Desktop, built by hand.
 static PIDLIST_ABSOLUTE MakeRootPidl() {
     RegItemPidl* r = (RegItemPidl*)CoTaskMemAlloc(sizeof(RegItemPidl));
     if (!r) return nullptr;
@@ -1715,7 +1700,7 @@ static std::wstring UrlEncode(const std::wstring& s) {
     return r;
 }
 
-// Everything no responde: misma búsqueda con Windows Search.
+// Everything does not answer: same search with Windows Search.
 static bool NavigateWindowsSearch(IShellBrowser* sb, const std::wstring& scope, const std::wstring& q) {
     std::wstring url = L"search-ms:displayname=" + UrlEncode(SearchTitle(q, scope)) + L"&query=" + UrlEncode(q);
     if (!scope.empty()) url += L"&crumb=location:" + UrlEncode(StripSlash(scope));
@@ -1727,8 +1712,76 @@ static bool NavigateWindowsSearch(IShellBrowser* sb, const std::wstring& scope, 
     return SUCCEEDED(hr);
 }
 
-// fallback: si Everything no responde, buscar con Windows Search en vez de devolver false.
-// sbspExtra: flags adicionales para BrowseObject (p. ej. SBSP_WRITENOHISTORY).
+// Windows search keywords that have a direct Everything equivalent. Anything else is left as
+// typed, so Everything syntax keeps working. AND / OR / NOT are only recognized in upper
+// case, as Windows does.
+static std::wstring ToEverythingQuery(const std::wstring& q) {
+    struct Rename {
+        const wchar_t* from;
+        const wchar_t* to;
+    };
+    static const Rename keys[] = {{L"datemodified:", L"dm:"}, {L"modified:", L"dm:"},   {L"date:", L"dm:"},
+                                  {L"datecreated:", L"dc:"},  {L"created:", L"dc:"},     {L"dateaccessed:", L"da:"},
+                                  {L"accessed:", L"da:"}};
+    static const Rename kinds[] = {{L"document", L"doc:"},  {L"documents", L"doc:"},  {L"folder", L"folder:"},
+                                   {L"folders", L"folder:"}, {L"music", L"audio:"},    {L"audio", L"audio:"},
+                                   {L"picture", L"pic:"},    {L"pictures", L"pic:"},   {L"video", L"video:"},
+                                   {L"videos", L"video:"},   {L"movie", L"video:"},    {L"program", L"exe:"},
+                                   {L"programs", L"exe:"}};
+    auto lower = [](std::wstring s) {
+        for (auto& c : s) c = (wchar_t)towlower(c);
+        return s;
+    };
+
+    std::vector<std::wstring> tokens;  // split on spaces outside quotes
+    std::wstring cur;
+    bool inQuote = false;
+    for (wchar_t c : q) {
+        if (c == L'"') inQuote = !inQuote;
+        if (!inQuote && iswspace(c)) {
+            if (!cur.empty()) tokens.push_back(cur);
+            cur.clear();
+        } else {
+            cur += c;
+        }
+    }
+    if (!cur.empty()) tokens.push_back(cur);
+
+    std::wstring out;
+    bool negate = false;
+    for (const std::wstring& tok : tokens) {
+        std::wstring t = tok;
+        if (tok == L"AND") continue;  // a space already means AND in Everything
+        if (tok == L"NOT") {
+            negate = true;
+            continue;
+        }
+        if (tok == L"OR") {
+            t = L"|";
+        } else {
+            size_t colon = tok.find(L':'), quote = tok.find(L'"');
+            if (colon != std::wstring::npos && (quote == std::wstring::npos || colon < quote)) {
+                std::wstring key = lower(tok.substr(0, colon + 1));
+                std::wstring val = tok.substr(colon + 1);
+                if (key == L"kind:") {
+                    for (const Rename& r : kinds)
+                        if (lower(val) == r.from) t = r.to;
+                } else {
+                    for (const Rename& r : keys)
+                        if (key == r.from) t = std::wstring(r.to) + val;
+                }
+            }
+        }
+        if (negate) t = L"!" + t;
+        negate = false;
+        if (!out.empty()) out += L' ';
+        out += t;
+    }
+    return out;
+}
+
+// fallback: if Everything does not answer, search with Windows Search instead of returning false.
+// sbspExtra: additional flags for BrowseObject (e.g. SBSP_WRITENOHISTORY).
 static bool NavigateSearch(HWND frame, HWND tab, const std::wstring& q, bool fallback, UINT sbspExtra) {
     if (q.empty()) return false;
     bool ev = EvAvailable();
@@ -1746,10 +1799,11 @@ static bool NavigateSearch(HWND frame, HWND tab, const std::wstring& q, bool fal
     if (!ev) {
         ok = NavigateWindowsSearch(sb, scope, q);
     } else {
-        std::wstring full = q;
+        std::wstring text = g_translateSyntax ? ToEverythingQuery(q) : q;
+        std::wstring full = text;
         if (!scope.empty()) {
             if (scope.back() != L'\\') scope += L'\\';
-            full = L"\"" + scope + L"\" " + q;
+            full = L"\"" + scope + L"\" " + text;
         }
         PITEMID_CHILD item = MakeQueryItem(full);
         if (item) {
@@ -1761,24 +1815,17 @@ static bool NavigateSearch(HWND frame, HWND tab, const std::wstring& q, bool fal
             CoTaskMemFree(item);
         }
     }
+    if (!ok && ev && fallback) {
+        DBG(L"the Everything results could not be shown, using Windows Search");
+        ok = NavigateWindowsSearch(sb, scope, q);
+    }
     ILFree(root);
     sb->Release();
     return ok;
 }
 
-// Enter dentro de la caja de búsqueda clásica (Edit Win32). Si Everything no
-// responde, se deja seguir a la búsqueda nativa de esa misma caja.
-static bool HandleEnter(HWND edit) {
-    HWND frame = GetAncestor(edit, GA_ROOT);
-    HWND tab = FindAncestorByClass(edit, L"ShellTabWindowClass");
-    if (IsControlPanelTab(frame, tab)) return false;
-    WCHAR text[2048] = {};
-    GetWindowTextW(edit, text, ARRAYSIZE(text));
-    return NavigateSearch(frame, tab, Trim(text), false, 0);
-}
-
-// Antes de descargar el mod: las pestañas que muestran resultados usan código
-// de este DLL, así que se las manda a la carpeta de origen (o a Este equipo).
+// Before unloading the mod: tabs that show results use code
+// from this DLL, so they are sent back to the origin folder (or to This PC).
 static void EvacuateThreadBrowsers() {
     PIDLIST_ABSOLUTE root = GetRootPidl();
     if (!root) return;
@@ -1827,32 +1874,14 @@ static void EvacuateThreadBrowsers() {
     ILFree(root);
 }
 
+
 // ---------------------------------------------------------------------------
-// Atajo + cuadro de texto propio (no depende de la caja de búsqueda de Windows)
+// Tabs and evacuation
 // ---------------------------------------------------------------------------
 
-static HWND g_popup = nullptr;      // ventana contenedora (la que se ve)
-static HWND g_popupEdit = nullptr;  // Edit hijo
-static HWND g_popupFrame = nullptr;
-static std::atomic<bool> g_uiaMatched{false};
-
-// Búsqueda mientras se escribe
-static PIDLIST_ABSOLUTE g_popupOrigin = nullptr;  // carpeta a la que vuelve Escape
-static bool g_liveNavigated = false;
-static std::wstring g_liveText;
-static ULONGLONG g_liveGuardUntil = 0;  // hasta cuándo una pérdida de foco se atribuye a la navegación
-static const UINT_PTR kLiveTimer = 1;
-static const UINT kMsgRefocus = WM_APP + 2;
-
-struct PopupReq {
-    RECT rc;
-    bool hasRect;
-    std::wstring text;
-};
-static UINT g_msgShowPopup = 0;
 static UINT g_msgEvacuate = 0;
-static std::atomic<ULONGLONG> g_popupClosedTick{0};
-// Evacuación antes de descargar: un evento por hilo de ventanas del Explorador.
+static UINT g_msgNativeNav = 0;
+// Evacuation before unloading: one event per Explorer window thread.
 static std::mutex g_evacMutex;
 static std::vector<std::pair<DWORD, HANDLE>> g_evacEvents;
 
@@ -1865,6 +1894,7 @@ static BOOL CALLBACK FindTabProc(HWND h, LPARAM l) {
     return TRUE;
 }
 
+// The visible tab of an Explorer window (each tab is a ShellTabWindowClass window).
 static HWND FindActiveTab(HWND frame) {
     HWND r = nullptr;
     EnumChildWindows(frame, FindTabProc, (LPARAM)&r);
@@ -1878,7 +1908,7 @@ static bool IsControlPanelTab(HWND frame, HWND tab) {
     if (PIDLIST_ABSOLUTE cur = CurrentFolder(sb)) {
         PWSTR s = nullptr;
         if (SUCCEEDED(SHGetNameFromIDList(cur, SIGDN_DESKTOPABSOLUTEPARSING, &s))) {
-            // Vista por categorías y "Todos los elementos de Panel de control".
+            // Category view and "All Control Panel items".
             cpl = StrStrIW(s, L"{26EE0668-A00A-44D7-9371-BEB064C98683}") || StrStrIW(s, L"{21EC2020-3AEA-1069-A2DD-08002B30309D}");
             CoTaskMemFree(s);
         }
@@ -1888,365 +1918,349 @@ static bool IsControlPanelTab(HWND frame, HWND tab) {
     return cpl;
 }
 
-static void RestoreOrigin() {
-    if (g_popupOrigin && g_popupFrame && IsWindow(g_popupFrame)) {
-        if (IShellBrowser* sb = FindShellBrowser(g_popupFrame, FindActiveTab(g_popupFrame))) {
-            sb->BrowseObject(g_popupOrigin, SBSP_SAMEBROWSER | SBSP_ABSOLUTE | SBSP_WRITENOHISTORY);
+static bool ThreadHasExited(DWORD tid) {
+    HANDLE th = OpenThread(SYNCHRONIZE, FALSE, tid);
+    if (!th) return true;  // it no longer exists (or cannot be opened): not alive
+    bool exited = WaitForSingleObject(th, 0) == WAIT_OBJECT_0;
+    CloseHandle(th);
+    return exited;
+}
+
+// ---------------------------------------------------------------------------
+// Native search box -> Everything
+//
+// While you type in Explorer's search box, CTabSearchTarget receives
+// OnSearchTextNotify with the text (code 8 in build 26100.9974). The mod keeps that
+// notification: the text is stored and, after a pause in typing, the tab navigates to the
+// Everything results. Windows Search never starts. The navigation runs in a message of
+// the window's own thread, not inside the search call.
+// ---------------------------------------------------------------------------
+
+static const int kNotifyTextChanged = 8;
+static std::atomic<bool> g_active{false};
+
+// ---- Per-window state ----------------------------------------------------------
+// Every Explorer window runs on its own thread, and all the hooks, messages and timers
+// of the mod for that window run on that thread: its state is only touched from there.
+
+enum TimerKind { TK_LIVE, TK_FOCUS, TK_END, TK_WATCH, TK_BACK, TK_COUNT };
+
+struct ClearRoute {
+    int which = -1;  // 0 NavBarViewAdapter::SetSearchText, 1 controller SetSearchText, 2 controller SetText
+    void* self = nullptr;
+    int flags = 0;
+};
+
+struct WindowState {
+    WindowState() = default;
+    WindowState(const WindowState&) = delete;
+    WindowState& operator=(const WindowState&) = delete;
+    ~WindowState() { ForgetOrigin(); }
+
+    // The folder the current series of searches started from (owned: freed with ILFree).
+    PIDLIST_ABSOLUTE origin = nullptr;
+    void ForgetOrigin() {
+        if (origin) ILFree(origin);
+        origin = nullptr;
+    }
+
+    std::wstring pending;       // text waiting for the pause in typing
+    ULONGLONG lastNavTick = 0;  // last navigation made by the mod (0 = none or already left)
+    bool inSeries = false;      // the tab shows mod results that the user has not left
+    ULONGLONG emptiedTick = 0;  // when the user emptied the search box (0 = it has text)
+    bool sawResults = false;    // the tab was seen showing the results of the last navigation
+    UINT_PTR timers[TK_COUNT] = {};
+    void* adapter = nullptr;  // NavBarViewAdapter (the XAML bar) of the window
+    ClearRoute clearRoute;    // how Explorer last emptied the search box of this window
+};
+
+static std::mutex g_stateMutex;
+static std::map<DWORD, WindowState> g_states;
+
+static WindowState& WinState() {
+    std::lock_guard<std::mutex> lk(g_stateMutex);
+    return g_states[GetCurrentThreadId()];
+}
+
+// A new window can reuse the thread id of a closed one: its old pointers are not valid.
+static void DropState(DWORD tid) {
+    std::lock_guard<std::mutex> lk(g_stateMutex);
+    g_states.erase(tid);
+}
+
+static void PruneDeadStates() {
+    std::lock_guard<std::mutex> lk(g_stateMutex);
+    for (auto it = g_states.begin(); it != g_states.end();) {
+        if (ThreadHasExited(it->first))
+            it = g_states.erase(it);
+        else
+            ++it;
+    }
+}
+
+static bool NativeFrameOk(HWND fg) {
+    WCHAR cls[64];
+    return fg && GetWindowThreadProcessId(fg, nullptr) == GetCurrentThreadId() &&
+           GetClassNameW(fg, cls, ARRAYSIZE(cls)) && !_wcsicmp(cls, L"CabinetWClass");
+}
+
+// Timers of the mod belong to the thread of the window that created them and must be
+// removed there before the mod is unloaded: their callback lives in this DLL.
+// kind < 0: all the timers of the current thread.
+static void DisarmTimer(int kind) {
+    WindowState& st = WinState();
+    for (int k = 0; k < TK_COUNT; k++) {
+        if ((kind < 0 || kind == k) && st.timers[k]) {
+            KillTimer(nullptr, st.timers[k]);
+            st.timers[k] = 0;
+        }
+    }
+}
+
+static void ArmTimer(int kind, UINT ms, TIMERPROC proc) {
+    DisarmTimer(kind);
+    WinState().timers[kind] = SetTimer(nullptr, 0, ms, proc);
+}
+
+static void NativeCancelPending() {
+    WinState().pending.clear();
+    DisarmTimer(TK_LIVE);
+}
+
+static void NativeCancelAll() {
+    WindowState& st = WinState();
+    st.pending.clear();
+    st.inSeries = false;
+    st.lastNavTick = 0;
+    st.ForgetOrigin();
+    DisarmTimer(-1);
+}
+
+// ---- Explorer's search box functions --------------------------------------------
+
+typedef long(__cdecl* SetSearchText_t)(void*, const wchar_t*, int);
+static SetSearchText_t NavBarSetSearchText_Original;
+static SetSearchText_t ControllerSetSearchText_Original;
+static SetSearchText_t ControllerSetText_Original;
+
+typedef long(__cdecl* NavBarVoid_t)(void*);
+typedef long(__cdecl* NavBarPInt_t)(void*, int*);
+typedef long(__cdecl* NavBarState_t)(void*, unsigned long);
+static NavBarVoid_t NavBarSetSearchFocus_Original;
+static NavBarPInt_t NavBarIsSearchBoxFocused_Original;
+static NavBarState_t NavBarSetNavigationState_Original;
+
+// Does the active tab of this thread's window still show the mod's results? When it cannot
+// be told, the answer is `unknown`.
+// 1 = the active tab of this thread's window shows the mod's results, 0 = it shows something
+// else, -1 = it cannot be told (the window is not the foreground one, or Explorer did not answer).
+static int TabResultsState(HWND frame) {
+    if (!NativeFrameOk(frame)) return -1;
+    int state = -1;
+    if (IShellBrowser* sb = FindShellBrowser(frame, FindActiveTab(frame))) {
+        if (PIDLIST_ABSOLUTE root = GetRootPidl()) {
+            if (PIDLIST_ABSOLUTE cur = CurrentFolder(sb)) {
+                state = IsInsideRoot(root, cur) ? 1 : 0;
+                ILFree(cur);
+            }
+            ILFree(root);
+        }
+        sb->Release();
+    }
+    return state;
+}
+
+static bool TabShowsResults(HWND frame, bool unknown) {
+    int state = TabResultsState(frame);
+    return state < 0 ? unknown : state == 1;
+}
+
+// The navigation of the mod can take a while to be confirmed: until then the current folder is
+// still the previous one, which does not mean the user left. A navigation that is never
+// confirmed is given up after kNavGiveUpMs.
+static const ULONGLONG kNavCommitMs = 800;
+static const ULONGLONG kNavGiveUpMs = 10000;
+// Short pause after the user empties the box before going back, so that typing again right
+// away cancels the return.
+static const UINT kEmptyDecisionMs = 200;
+// Explorer empties the search box when it finishes navigating to a folder that is not a
+// search of its own. That order is discarded if it arrives shortly after a navigation of the mod.
+static const ULONGLONG kClearWindowMs = 5000;
+
+// Did the user leave the results the mod showed? Only after the tab was seen showing them.
+static bool NavLeftResults(WindowState& st) {
+    if (st.lastNavTick == 0) return false;
+    int state = TabResultsState(GetForegroundWindow());
+    if (state < 0) return false;
+    if (state == 1) {
+        st.sawResults = true;
+        return false;
+    }
+    return st.sawResults || GetTickCount64() - st.lastNavTick >= kNavGiveUpMs;
+}
+
+// Is this an order to empty the box that arrives right after a navigation of the mod?
+static bool IsClearAfterOurNavigation(const wchar_t* text) {
+    if (!g_active || (text && *text)) return false;  // there is text: not a clear
+    WindowState& st = WinState();
+    if (st.lastNavTick == 0 || GetTickCount64() - st.lastNavTick >= kClearWindowMs) return false;
+    return !NavLeftResults(st);  // if the user already went elsewhere, Explorer empties the box
+}
+
+// ---- Keyboard focus of the search box ---------------------------------------------
+// When it finishes navigating, Explorer gives the focus to the file list and what you keep
+// typing no longer reaches the box. NavBarViewAdapter is the XAML bar of each window: its
+// pointer is noted when Explorer calls it and then it is asked for the focus.
+
+// The focus may leave all the text selected: End moves the cursor to the end so the next
+// letter is appended. Skipped while a modifier key is held.
+static VOID CALLBACK EndKeyTimerProc(HWND, UINT, UINT_PTR, DWORD) {
+    DisarmTimer(TK_END);
+    if (!g_active || !NativeFrameOk(GetForegroundWindow())) return;
+    if ((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_SHIFT) | GetAsyncKeyState(VK_MENU)) & 0x8000) return;
+    INPUT in[2] = {};
+    for (int i = 0; i < 2; i++) {
+        in[i].type = INPUT_KEYBOARD;
+        in[i].ki.wVk = VK_END;
+        in[i].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (i ? KEYEVENTF_KEYUP : 0);
+    }
+    SendInput(2, in, sizeof(INPUT));
+}
+
+static VOID CALLBACK FocusFixTimerProc(HWND, UINT, UINT_PTR, DWORD) {
+    DisarmTimer(TK_FOCUS);
+    if (!g_active || !g_restoreFocus || !NativeFrameOk(GetForegroundWindow())) return;
+    WindowState& st = WinState();
+    if (NavLeftResults(st)) return;
+    if (!st.adapter || !NavBarSetSearchFocus_Original || !NavBarIsSearchBoxFocused_Original) {
+        DBG(L"search focus: no search bar captured for this window yet");
+        return;
+    }
+    int focused = 0;
+    if (FAILED(NavBarIsSearchBoxFocused_Original(st.adapter, &focused)) || focused) return;
+    DBG(L"search focus: the box lost the focus after the results, restoring it");
+    NavBarSetSearchFocus_Original(st.adapter);
+    ArmTimer(TK_END, 60, EndKeyTimerProc);
+}
+
+static void ScheduleFocusFix() {
+    if (g_restoreFocus) ArmTimer(TK_FOCUS, 120, FocusFixTimerProc);
+}
+
+// ---- Navigation -------------------------------------------------------------------
+
+// The user left the results: the box must end up empty, like after a normal search. Explorer
+// is asked the same way it emptied the box before (same function, object and flags).
+static void ClearSearchBoxText(const WindowState& st) {
+    const ClearRoute& r = st.clearRoute;
+    SetSearchText_t fn = r.which == 0   ? NavBarSetSearchText_Original
+                         : r.which == 1 ? ControllerSetSearchText_Original
+                         : r.which == 2 ? ControllerSetText_Original
+                                        : nullptr;
+    if (!fn || !r.self) {
+        DBG(L"search box: could not clear it, Explorer has not shown how yet");
+        return;
+    }
+    DBG(L"search box: clearing the text after leaving the results");
+    fn(r.self, L"", r.flags);
+}
+
+static VOID CALLBACK WatchTimerProc(HWND, UINT, UINT_PTR, DWORD) {
+    DisarmTimer(TK_WATCH);
+    if (!g_active) return;
+    WindowState& st = WinState();
+    if (st.lastNavTick == 0) return;
+    if (!NavLeftResults(st)) {  // the results are (or are about to be) there: keep watching
+        ArmTimer(TK_WATCH, 500, WatchTimerProc);
+        return;
+    }
+    DBG(L"left the results");
+    st.lastNavTick = 0;  // nothing is discarded or restored any more
+    st.inSeries = false;
+    st.ForgetOrigin();
+    ClearSearchBoxText(st);
+}
+
+// If the tab already shows mod results, they are replaced without filling the history.
+static void NativeNavigate(HWND fg, const std::wstring& q) {
+    WindowState& st = WinState();
+    // A previous navigation of the mod that is still being confirmed also counts as being in
+    // the series: until then the tab still shows the folder the search started from.
+    bool inResults = TabShowsResults(fg, false) ||
+                     (st.inSeries && !st.sawResults && st.lastNavTick && GetTickCount64() - st.lastNavTick < kNavGiveUpMs);
+    UINT extra = inResults ? SBSP_WRITENOHISTORY : 0;
+    if (!inResults) {  // a new series of searches: remember the folder it starts from
+        if (IShellBrowser* sb = FindShellBrowser(fg, FindActiveTab(fg))) {
+            st.ForgetOrigin();
+            st.origin = CurrentFolder(sb);
             sb->Release();
         }
     }
-    g_liveNavigated = false;
-    g_liveText.clear();
+    DBG(L"navigating to the Everything results for \"%s\" (%s)", q.substr(0, 60).c_str(),
+        extra ? L"replacing the previous results" : L"new entry in the history");
+    st.sawResults = false;
+    st.lastNavTick = GetTickCount64();
+    if (NavigateSearch(fg, FindActiveTab(fg), q, true, extra)) {
+        st.inSeries = true;
+        DBG(L"navigation done (inSeries=1)");
+    } else {
+        DBG(L"could not show any results for \"%s\"", q.substr(0, 60).c_str());
+    }
+    st.lastNavTick = GetTickCount64();
+    ScheduleFocusFix();
+    ArmTimer(TK_WATCH, (UINT)kNavCommitMs, WatchTimerProc);
 }
 
-static void LiveSearch() {
-    if (!g_popupEdit || !g_popupFrame || !IsWindow(g_popupFrame)) return;
-    WCHAR text[2048] = {};
-    GetWindowTextW(g_popupEdit, text, ARRAYSIZE(text));
-    std::wstring q = Trim(text);
-    if (q == g_liveText) return;
-    if (q.empty()) {
-        if (g_liveNavigated) RestoreOrigin();
+// The user emptied the search box: back to the folder the search started from. Going there
+// explicitly (and not with the Back button) is needed because the replaced results still
+// leave their entries in the travel log.
+static void NativeGoBack(HWND fg) {
+    WindowState& st = WinState();
+    st.emptiedTick = 0;
+    bool shows = TabShowsResults(fg, false);
+    DBG(L"going back: inSeries=%d showsResults=%d origin=%d", st.inSeries ? 1 : 0, shows ? 1 : 0, st.origin ? 1 : 0);
+    if (!st.inSeries || !shows) return;
+    st.inSeries = false;
+    st.lastNavTick = 0;
+    NativeCancelPending();
+    DisarmTimer(TK_WATCH);
+    if (IShellBrowser* sb = FindShellBrowser(fg, FindActiveTab(fg))) {
+        if (st.origin)
+            sb->BrowseObject(st.origin, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+        else
+            sb->BrowseObject(nullptr, SBSP_NAVIGATEBACK | SBSP_SAMEBROWSER);
+        sb->Release();
+    }
+    st.ForgetOrigin();
+}
+
+// Runs a moment after the user emptied the box: if it is still empty, go back.
+static VOID CALLBACK BackTimerProc(HWND, UINT, UINT_PTR, DWORD) {
+    DisarmTimer(TK_BACK);
+    HWND fg = GetForegroundWindow();
+    WindowState& st = WinState();
+    if (!g_active || !st.emptiedTick || !NativeFrameOk(fg)) return;
+    if (!st.sawResults && TabResultsState(fg) == 0 && GetTickCount64() - st.lastNavTick < kNavGiveUpMs) {
+        ArmTimer(TK_BACK, 300, BackTimerProc);  // the results are not on screen yet: wait for them
         return;
     }
-    if (!EvAvailable()) return;  // Windows Search es lento para buscar en cada tecla: espera al Enter
-    g_liveGuardUntil = GetTickCount64() + 1500;
-    // La primera navegación queda en el historial (Atrás vuelve al origen); las siguientes no.
-    if (NavigateSearch(g_popupFrame, FindActiveTab(g_popupFrame), q, false, g_liveNavigated ? SBSP_WRITENOHISTORY : 0)) {
-        g_liveNavigated = true;
-        g_liveText = q;
-    }
-    if (g_popup) PostMessageW(g_popup, kMsgRefocus, 0, 0);
+    NativeGoBack(fg);
 }
 
-// --- Apariencia: colores del tema, fuentes y pinceles del cuadro de texto ---
-
-struct PopupTheme {
-    COLORREF bg, text, border, hint, accent;
-};
-struct PopupState {
-    PopupTheme th;
-    HBRUSH bg = nullptr;
-    HFONT font = nullptr;
-    HFONT icon = nullptr;
-    int dpi = 96;
-};
-static PopupState g_ps;
-static const wchar_t kPopupClass[] = L"EverythingExplorerSearchPopup";
-static bool g_popupClassRegistered = false;
-
-static PopupTheme MakeTheme() {
-    DWORD light = 1, cb = sizeof(light);
-    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
-                 RRF_RT_REG_DWORD, nullptr, &light, &cb);
-    PopupTheme t;
-    if (!light) {
-        t.bg = RGB(45, 45, 45);
-        t.text = RGB(255, 255, 255);
-        t.border = RGB(70, 70, 70);
-        t.hint = RGB(190, 190, 190);
-    } else {
-        t.bg = RGB(255, 255, 255);
-        t.text = RGB(27, 27, 27);
-        t.border = RGB(224, 224, 224);
-        t.hint = RGB(96, 94, 92);
-    }
-    DWORD col = 0;
-    BOOL opaque = FALSE;
-    if (SUCCEEDED(DwmGetColorizationColor(&col, &opaque)))
-        t.accent = RGB((col >> 16) & 0xFF, (col >> 8) & 0xFF, col & 0xFF);
-    else
-        t.accent = RGB(0, 120, 212);
-    return t;
+static VOID CALLBACK NativeLiveTimerProc(HWND, UINT, UINT_PTR, DWORD) {
+    DisarmTimer(TK_LIVE);
+    WindowState& st = WinState();
+    std::wstring q;
+    q.swap(st.pending);
+    HWND fg = GetForegroundWindow();
+    if (g_active && !q.empty() && NativeFrameOk(fg)) NativeNavigate(fg, q);
 }
 
-static void LayoutPopup(HWND h) {
-    if (!g_popupEdit || !g_ps.font) return;
-    RECT rc;
-    GetClientRect(h, &rc);
-    int padL = MulDiv(12, g_ps.dpi, 96);
-    int padR = MulDiv(38, g_ps.dpi, 96);
-    HDC dc = GetDC(h);
-    HGDIOBJ old = SelectObject(dc, g_ps.font);
-    TEXTMETRICW tm = {};
-    GetTextMetricsW(dc, &tm);
-    SelectObject(dc, old);
-    ReleaseDC(h, dc);
-    int th = tm.tmHeight;
-    int y = (rc.bottom - th) / 2;
-    if (y < 0) y = 0;
-    int w = rc.right - padL - padR;
-    if (w < 10) w = 10;
-    MoveWindow(g_popupEdit, padL, y, w, th, TRUE);
-}
+// ---- Message hook ---------------------------------------------------------------
 
-static LRESULT CALLBACK PopupEditProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR) {
-    switch (m) {
-        case WM_KEYDOWN:
-            if (w == VK_ESCAPE) {
-                if (g_liveNavigated) RestoreOrigin();
-                DestroyWindow(g_popup);
-                return 0;
-            }
-            if (w == L'A' && (GetKeyState(VK_CONTROL) & 0x8000)) {
-                SendMessageW(h, EM_SETSEL, 0, -1);
-                return 0;
-            }
-            if (w == VK_RETURN) {
-                WCHAR text[2048] = {};
-                GetWindowTextW(h, text, ARRAYSIZE(text));
-                std::wstring q = Trim(text);
-                HWND frame = g_popupFrame;
-                bool shown = g_liveNavigated && q == g_liveText;
-                UINT extra = g_liveNavigated ? SBSP_WRITENOHISTORY : 0;
-                if (q.empty() && g_liveNavigated) RestoreOrigin();
-                DestroyWindow(g_popup);
-                if (frame && IsWindow(frame)) {
-                    SetForegroundWindow(frame);
-                    if (!shown) NavigateSearch(frame, FindActiveTab(frame), q, true, extra);
-                }
-                return 0;
-            }
-            break;
-        case WM_CHAR:
-            if (w == VK_RETURN || w == VK_ESCAPE || w == 1) return 0;  // sin beep (1 = Ctrl+A)
-            break;
-        case WM_NCDESTROY:
-            RemoveWindowSubclass(h, PopupEditProc, id);
-            break;
-    }
-    return DefSubclassProc(h, m, w, l);
-}
+enum NativeNavKind { NAV_ENTER = 0, NAV_LIVE = 1 };
 
-static LRESULT CALLBACK PopupWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    switch (m) {
-        case WM_CREATE: {
-            HWND e = CreateWindowExW(0, L"Edit", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, h, nullptr, g_self, nullptr);
-            if (!e) return -1;
-            g_popupEdit = e;
-            SendMessageW(e, WM_SETFONT, (WPARAM)g_ps.font, TRUE);
-            SendMessageW(e, EM_SETCUEBANNER, TRUE, (LPARAM)(IsSpanishUi() ? L"Buscar con Everything\u2026" : L"Search with Everything\u2026"));
-            SetWindowSubclass(e, PopupEditProc, 1, 0);
-            return 0;
-        }
-        case WM_COMMAND:
-            if (HIWORD(w) == EN_CHANGE && (HWND)l == g_popupEdit && g_live) SetTimer(h, kLiveTimer, 200, nullptr);
-            return 0;
-        case WM_TIMER:
-            if (w == kLiveTimer) {
-                KillTimer(h, kLiveTimer);
-                LiveSearch();
-                return 0;
-            }
-            break;
-        case kMsgRefocus:
-            SetForegroundWindow(h);
-            if (g_popupEdit) SetFocus(g_popupEdit);
-            return 0;
-        case WM_SIZE:
-            LayoutPopup(h);
-            return 0;
-        case WM_ERASEBKGND: {
-            RECT rc;
-            GetClientRect(h, &rc);
-            FillRect((HDC)w, &rc, g_ps.bg);
-            return 1;
-        }
-        case WM_PAINT: {
-            PAINTSTRUCT ps;
-            HDC dc = BeginPaint(h, &ps);
-            RECT rc;
-            GetClientRect(h, &rc);
-            FillRect(dc, &rc, g_ps.bg);
-            // borde fino
-            HPEN pen = CreatePen(PS_SOLID, 1, g_ps.th.border);
-            HGDIOBJ op = SelectObject(dc, pen);
-            HGDIOBJ ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
-            Rectangle(dc, 0, 0, rc.right, rc.bottom);
-            SelectObject(dc, ob);
-            SelectObject(dc, op);
-            DeleteObject(pen);
-            // subrayado con el color de acento (como la caja nativa con foco)
-            int t = MulDiv(2, g_ps.dpi, 96);
-            RECT ul = {1, rc.bottom - 1 - t, rc.right - 1, rc.bottom - 1};
-            HBRUSH ab = CreateSolidBrush(g_ps.th.accent);
-            FillRect(dc, &ul, ab);
-            DeleteObject(ab);
-            // lupa
-            SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, g_ps.th.hint);
-            HGDIOBJ of = SelectObject(dc, g_ps.icon);
-            RECT ir = {rc.right - MulDiv(38, g_ps.dpi, 96), 0, rc.right - MulDiv(8, g_ps.dpi, 96), rc.bottom};
-            DrawTextW(dc, L"\uE721", 1, &ir, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-            SelectObject(dc, of);
-            EndPaint(h, &ps);
-            return 0;
-        }
-        case WM_CTLCOLOREDIT:
-            SetTextColor((HDC)w, g_ps.th.text);
-            SetBkColor((HDC)w, g_ps.th.bg);
-            return (LRESULT)g_ps.bg;
-        case WM_SETFOCUS:
-            if (g_popupEdit) SetFocus(g_popupEdit);
-            return 0;
-        case WM_ACTIVATE:
-            if (LOWORD(w) == WA_INACTIVE) {
-                // Si la vista nueva se quedó con el foco justo después de una navegación
-                // en vivo, se devuelve el foco al cuadro. Un click del usuario cancela.
-                bool click = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
-                HWND to = (HWND)l;
-                if (!click && GetTickCount64() < g_liveGuardUntil && to && GetAncestor(to, GA_ROOT) == g_popupFrame)
-                    PostMessageW(h, kMsgRefocus, 0, 0);
-                else
-                    PostMessageW(h, WM_CLOSE, 0, 0);  // click afuera = cerrar (los resultados quedan)
-            }
-            break;
-        case WM_CLOSE:
-            DestroyWindow(h);
-            return 0;
-        case WM_NCDESTROY:
-            g_popup = nullptr;
-            g_popupEdit = nullptr;
-            g_popupClosedTick = GetTickCount64();
-            if (g_popupOrigin) ILFree(g_popupOrigin);
-            g_popupOrigin = nullptr;
-            g_liveNavigated = false;
-            g_liveText.clear();
-            g_liveGuardUntil = 0;
-            if (g_ps.bg) DeleteObject(g_ps.bg);
-            if (g_ps.font) DeleteObject(g_ps.font);
-            if (g_ps.icon) DeleteObject(g_ps.icon);
-            g_ps.bg = nullptr;
-            g_ps.font = nullptr;
-            g_ps.icon = nullptr;
-            break;
-    }
-    return DefWindowProcW(h, m, w, l);
-}
-
-// Lupa: Segoe Fluent Icons solo viene con Windows 11; en Windows 10 el mismo glifo
-// está en Segoe MDL2 Assets. CreateFont nunca falla, hay que ver qué fuente eligió GDI.
-static HFONT CreateIconFont(int px) {
-    for (const wchar_t* face : {L"Segoe Fluent Icons", L"Segoe MDL2 Assets"}) {
-        HFONT f = CreateFontW(-px, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face);
-        WCHAR got[LF_FACESIZE] = {};
-        HDC dc = GetDC(nullptr);
-        HGDIOBJ old = SelectObject(dc, f);
-        GetTextFaceW(dc, LF_FACESIZE, got);
-        SelectObject(dc, old);
-        ReleaseDC(nullptr, dc);
-        if (!_wcsicmp(got, face)) return f;
-        DeleteObject(f);
-    }
-    return CreateFontW(-px, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe MDL2 Assets");
-}
-
-static bool EnsurePopupClass() {
-    if (g_popupClassRegistered) return true;
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = PopupWndProc;
-    wc.hInstance = g_self;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = kPopupClass;
-    if (!RegisterClassExW(&wc)) return false;
-    g_popupClassRegistered = true;
-    return true;
-}
-
-static void ShowPopup(HWND frame, const PopupReq* req = nullptr) {
-    if (g_popup) {
-        SetFocus(g_popupEdit);
-        return;
-    }
-    if (!EnsurePopupClass()) return;
-
-    UINT dpi = GetDpiForWindow(frame);
-    if (!dpi) dpi = 96;
-    g_ps.dpi = (int)dpi;
-    g_ps.th = MakeTheme();
-    g_ps.bg = CreateSolidBrush(g_ps.th.bg);
-    int fpx = MulDiv(14, (int)dpi, 96);
-    g_ps.font = CreateFontW(-fpx, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    g_ps.icon = CreateIconFont(fpx);
-
-    RECT fr;
-    GetWindowRect(frame, &fr);
-    int x, y, w, h;
-    if (req && req->hasRect && req->rc.right - req->rc.left > 20) {
-        // Mismo rectángulo que la caja de búsqueda nativa.
-        x = req->rc.left;
-        y = req->rc.top;
-        w = req->rc.right - req->rc.left;
-        h = req->rc.bottom - req->rc.top;
-        if (w < MulDiv(200, (int)dpi, 96)) w = MulDiv(200, (int)dpi, 96);
-        if (h < MulDiv(28, (int)dpi, 96)) h = MulDiv(28, (int)dpi, 96);
-    } else {
-        int fw = fr.right - fr.left;
-        w = MulDiv(640, (int)dpi, 96);
-        if (w > fw - 40) w = fw - 40;
-        h = MulDiv(40, (int)dpi, 96);
-        x = fr.left + (fw - w) / 2;
-        y = fr.top + MulDiv(90, (int)dpi, 96);
-    }
-
-    HWND hw = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kPopupClass, L"", WS_POPUP, x, y, w, h, frame, nullptr, g_self, nullptr);
-    if (!hw) return;
-    // Esquinas redondeadas chicas de Win11 y borde del color del tema (los headers de
-    // mingw todavía no traen estas constantes de dwmapi.h).
-    const DWORD kDwmwaWindowCornerPreference = 33, kDwmwaBorderColor = 34;
-    const int kDwmwcpRoundSmall = 3;
-    int pref = kDwmwcpRoundSmall;
-    DwmSetWindowAttribute(hw, kDwmwaWindowCornerPreference, &pref, sizeof(pref));
-    COLORREF bc = g_ps.th.border;
-    DwmSetWindowAttribute(hw, kDwmwaBorderColor, &bc, sizeof(bc));
-
-    g_popup = hw;
-    g_popupFrame = frame;
-    if (g_live) {
-        if (IShellBrowser* sb = FindShellBrowser(frame, FindActiveTab(frame))) {
-            g_popupOrigin = CurrentFolder(sb);
-            sb->Release();
-        }
-    }
-    LayoutPopup(hw);
-    if (req && !req->text.empty()) {
-        SetWindowTextW(g_popupEdit, req->text.c_str());
-        SendMessageW(g_popupEdit, EM_SETSEL, 0x7FFF, 0x7FFF);
-    }
-    ShowWindow(hw, SW_SHOW);
-    SetForegroundWindow(hw);
-    SetFocus(g_popupEdit);
-}
-
-static bool MatchesHotkey(WPARAM vk, LPARAM lp) {
-    if (vk != 'F' || g_hotkey == HK_NONE) return false;
-    bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
-    bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
-    bool alt = (lp & (1 << 29)) != 0;
-    if (!ctrl || alt) return false;
-    return g_hotkey == HK_CTRL_F ? !shift : shift;
-}
-
-// Hook de teclado por hilo (corre en el hilo de UI de cada ventana del Explorador).
-static LRESULT CALLBACK KbProc(int code, WPARAM w, LPARAM l) {
-    if (code == HC_ACTION && !(l & 0x80000000) && !(l & 0x40000000) && MatchesHotkey(w, l)) {
-        HWND fg = GetForegroundWindow();
-        WCHAR cls[64];
-        if (fg && GetWindowThreadProcessId(fg, nullptr) == GetCurrentThreadId() && GetClassNameW(fg, cls, ARRAYSIZE(cls)) &&
-            !_wcsicmp(cls, L"CabinetWClass")) {
-            // Si UIA ya reconoció la caja nativa, se deja que el Explorador enfoque su propia caja:
-            // el cuadro de texto aparece justo encima de ella, en su posición exacta.
-            if (g_intercept && g_uiaMatched) return CallNextHookEx(nullptr, code, w, l);
-            if (IsControlPanelTab(fg, nullptr)) return CallNextHookEx(nullptr, code, w, l);
-            ShowPopup(fg);
-            return 1;  // no llega al Explorador
-        }
-    }
-    return CallNextHookEx(nullptr, code, w, l);
-}
-
-// Se ejecuta fuera del hook, desde el bucle de mensajes del hilo.
+// Runs outside the hook, from the thread's message loop.
 static void SignalEvacuated() {
     std::lock_guard<std::mutex> lk(g_evacMutex);
     for (auto& e : g_evacEvents)
@@ -2255,29 +2269,36 @@ static void SignalEvacuated() {
 
 static VOID CALLBACK EvacuateTimerProc(HWND, UINT, UINT_PTR id, DWORD) {
     KillTimer(nullptr, id);
+    NativeCancelAll();  // pending timers would point into unloaded code
     EvacuateThreadBrowsers();
     SignalEvacuated();
 }
 
-// Mensajes que llegan al hilo de UI del Explorador desde otros hilos del mod.
+// Messages that reach the UI thread of an Explorer window from the mod's hooks.
 static LRESULT CALLBACK GetMsgProc(int code, WPARAM w, LPARAM l) {
     if (code == HC_ACTION && w == PM_REMOVE) {
         MSG* m = (MSG*)l;
-        if (g_msgShowPopup && m->message == g_msgShowPopup) {
-            PopupReq* req = (PopupReq*)m->lParam;
-            m->message = WM_NULL;
-            m->lParam = 0;
-            HWND fg = GetForegroundWindow();
-            WCHAR cls[64];
-            if (req && fg && GetWindowThreadProcessId(fg, nullptr) == GetCurrentThreadId() &&
-                GetClassNameW(fg, cls, ARRAYSIZE(cls)) && !_wcsicmp(cls, L"CabinetWClass"))
-                ShowPopup(fg, req);
-            delete req;
-            return 0;
-        }
         if (g_msgEvacuate && m->message == g_msgEvacuate) {
             m->message = WM_NULL;
             if (!SetTimer(nullptr, 0, 0, EvacuateTimerProc)) SignalEvacuated();
+            return 0;
+        }
+        if (g_msgNativeNav && m->message == g_msgNativeNav) {
+            std::wstring* q = (std::wstring*)m->lParam;
+            WPARAM kind = m->wParam;
+            m->message = WM_NULL;
+            m->lParam = 0;
+            HWND fg = GetForegroundWindow();
+            if (g_active && NativeFrameOk(fg)) {
+                if (q && kind == NAV_LIVE) {  // key by key: wait for a pause in typing
+                    WinState().pending = *q;
+                    ArmTimer(TK_LIVE, g_searchDelay, NativeLiveTimerProc);
+                } else if (q) {
+                    NativeCancelPending();
+                    NativeNavigate(fg, *q);
+                }
+            }
+            delete q;
             return 0;
         }
     }
@@ -2286,52 +2307,93 @@ static LRESULT CALLBACK GetMsgProc(int code, WPARAM w, LPARAM l) {
 
 struct HookSet {
     DWORD tid;
-    HHOOK kb;
     HHOOK gm;
 };
 static std::mutex g_hookMutex;
-static std::vector<HookSet> g_kbHooks;
+static std::vector<HookSet> g_msgHooks;
 
-static void InstallKbHook(DWORD tid) {
+// Removes from g_msgHooks the entries whose thread has exited (window closed).
+// Call with g_hookMutex held.
+static void PruneDeadHooksLocked() {
+    for (size_t i = 0; i < g_msgHooks.size();) {
+        if (ThreadHasExited(g_msgHooks[i].tid)) {
+            UnhookWindowsHookEx(g_msgHooks[i].gm);
+            g_msgHooks.erase(g_msgHooks.begin() + i);
+        } else {
+            i++;
+        }
+    }
+}
+
+static void InstallMsgHook(DWORD tid) {
     std::lock_guard<std::mutex> lk(g_hookMutex);
-    for (size_t i = 0; i < g_kbHooks.size(); i++) {
-        if (g_kbHooks[i].tid == tid) {  // el tid pudo reutilizarse: reinstalar
-            UnhookWindowsHookEx(g_kbHooks[i].kb);
-            UnhookWindowsHookEx(g_kbHooks[i].gm);
-            g_kbHooks.erase(g_kbHooks.begin() + i);
+    PruneDeadHooksLocked();
+    for (size_t i = 0; i < g_msgHooks.size(); i++) {
+        if (g_msgHooks[i].tid == tid) {  // the tid may have been reused: install again
+            UnhookWindowsHookEx(g_msgHooks[i].gm);
+            g_msgHooks.erase(g_msgHooks.begin() + i);
             break;
         }
     }
-    HHOOK kb = SetWindowsHookExW(WH_KEYBOARD, KbProc, g_self, tid);
-    HHOOK gm = SetWindowsHookExW(WH_GETMESSAGE, GetMsgProc, g_self, tid);
-    if (kb && gm) {
-        g_kbHooks.push_back({tid, kb, gm});
-    } else {
-        if (kb) UnhookWindowsHookEx(kb);
-        if (gm) UnhookWindowsHookEx(gm);
-    }
+    if (HHOOK gm = SetWindowsHookExW(WH_GETMESSAGE, GetMsgProc, g_self, tid)) g_msgHooks.push_back({tid, gm});
+}
+
+static bool ThreadHasMsgHook(DWORD tid) {
+    std::lock_guard<std::mutex> lk(g_hookMutex);
+    for (auto& p : g_msgHooks)
+        if (p.tid == tid) return true;
+    return false;
 }
 
 static BOOL CALLBACK EnumExplorerProc(HWND h, LPARAM) {
     WCHAR cls[64];
     DWORD pid = 0;
     DWORD tid = GetWindowThreadProcessId(h, &pid);
-    if (pid == GetCurrentProcessId() && GetClassNameW(h, cls, ARRAYSIZE(cls)) && !_wcsicmp(cls, L"CabinetWClass")) InstallKbHook(tid);
+    if (pid == GetCurrentProcessId() && GetClassNameW(h, cls, ARRAYSIZE(cls)) && !_wcsicmp(cls, L"CabinetWClass"))
+        InstallMsgHook(tid);
     return TRUE;
 }
 
-// Manda cada hilo de ventanas del Explorador a sacar sus pestañas de la carpeta
-// de resultados y espera a que cada uno termine o deje de existir.
+// Sends every Explorer window thread to take its tabs out of the results folder and
+// waits for each one to finish or stop existing.
+static BOOL CALLBACK CollectCabinetThreadsProc(HWND h, LPARAM lp) {
+    WCHAR cls[64];
+    DWORD pid = 0;
+    DWORD tid = GetWindowThreadProcessId(h, &pid);
+    if (tid && pid == GetCurrentProcessId() && GetClassNameW(h, cls, ARRAYSIZE(cls)) &&
+        !_wcsicmp(cls, L"CabinetWClass")) {
+        auto* v = (std::vector<DWORD>*)lp;
+        if (std::find(v->begin(), v->end(), tid) == v->end()) v->push_back(tid);
+    }
+    return TRUE;
+}
+
 static void EvacuateAll() {
+    // The threads are computed now, from the CabinetWClass windows that exist at this
+    // moment. An old tid in g_msgHooks may have been reused by another thread without our
+    // hook, which would never answer.
+    std::vector<DWORD> windowTids;
+    EnumWindows(CollectCabinetThreadsProc, (LPARAM)&windowTids);
     std::vector<DWORD> tids;
     {
         std::lock_guard<std::mutex> lk(g_hookMutex);
-        for (auto& p : g_kbHooks) tids.push_back(p.tid);
+        PruneDeadHooksLocked();
+        // Only the window threads that also have our hook installed.
+        for (DWORD tid : windowTids)
+            for (auto& p : g_msgHooks)
+                if (p.tid == tid) {
+                    tids.push_back(tid);
+                    break;
+                }
     }
-    std::vector<std::pair<HANDLE, HANDLE>> waits;  // evento, hilo
+    std::vector<std::pair<HANDLE, HANDLE>> waits;  // event, thread
     for (DWORD tid : tids) {
-        HANDLE th = OpenThread(SYNCHRONIZE, FALSE, tid);
+        HANDLE th = OpenThread(SYNCHRONIZE | THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
         if (!th) continue;
+        if (GetProcessIdOfThread(th) != GetCurrentProcessId()) {
+            CloseHandle(th);
+            continue;
+        }
         HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         {
             std::lock_guard<std::mutex> lk(g_evacMutex);
@@ -2354,484 +2416,283 @@ static void EvacuateAll() {
     g_evacEvents.clear();
 }
 
-static LRESULT CALLBACK EditSubclassProc(HWND h, UINT m, WPARAM w, LPARAM l, DWORD_PTR) {
-    switch (m) {
-        case WM_KEYDOWN:
-            if (w == VK_RETURN && !(GetKeyState(VK_SHIFT) & 0x8000) && HandleEnter(h)) {
-                g_swallowChar = true;
-                return 0;
-            }
-            break;
-        case WM_CHAR:
-            if (w == L'\r' && g_swallowChar) {
-                g_swallowChar = false;
-                return 0;
-            }
-            break;
-        case WM_NCDESTROY: {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, EditSubclassProc);
-            std::lock_guard<std::mutex> lk(g_listMutex);
-            for (size_t i = 0; i < g_subclassed.size(); i++)
-                if (g_subclassed[i] == h) {
-                    g_subclassed.erase(g_subclassed.begin() + i);
-                    break;
-                }
-            break;
-        }
-    }
-    return DefSubclassProc(h, m, w, l);
-}
-
-static bool InSearchBox(HWND parent) {
-    WCHAR cls[128];
-    bool hit = false;
-    int d = 0;
-    for (HWND p = parent; p && d < 8; p = GetAncestor(p, GA_PARENT), d++) {
-        if (!GetClassNameW(p, cls, ARRAYSIZE(cls))) break;
-        if (!_wcsicmp(cls, L"UniversalSearchBand") || !_wcsicmp(cls, L"Search Box") || wcsstr(cls, L"SearchEditBox")) hit = true;
-    }
-    return hit;
-}
-
-// ---------------------------------------------------------------------------
-// UI Automation: detectar cuándo el foco entra a la caja de búsqueda nativa (XAML)
-// ---------------------------------------------------------------------------
-
-static bool HintMatches(const std::wstring& lowered) {
-    std::lock_guard<std::mutex> lk(g_hintMutex);
-    for (auto& h : g_hints)
-        if (!h.empty() && lowered.find(h) != std::wstring::npos) return true;
-    return false;
-}
-
-// Si alguna pestaña de la ventana muestra el Panel de control. Usa solo interfaces
-// de automatización (IDispatch), que COM puede llevar entre hilos: corre en el
-// hilo de UIA, no en el de la ventana.
-static bool FrameShowsControlPanel(HWND frame) {
-    IShellWindows* psw = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&psw)))) return false;
-    bool cpl = false;
-    long n = 0;
-    psw->get_Count(&n);
-    for (long i = 0; i < n && !cpl; i++) {
-        VARIANT v;
-        VariantInit(&v);
-        v.vt = VT_I4;
-        v.lVal = i;
-        IDispatch* disp = nullptr;
-        if (FAILED(psw->Item(v, &disp)) || !disp) continue;
-        IWebBrowser2* wb = nullptr;
-        SHANDLE_PTR h = 0;
-        IDispatch* doc = nullptr;
-        IShellFolderViewDual* view = nullptr;
-        Folder* folder = nullptr;
-        Folder2* folder2 = nullptr;
-        FolderItem* self = nullptr;
-        BSTR path = nullptr;
-        if (SUCCEEDED(disp->QueryInterface(IID_PPV_ARGS(&wb))) && SUCCEEDED(wb->get_HWND(&h)) && (HWND)h == frame &&
-            SUCCEEDED(wb->get_Document(&doc)) && doc && SUCCEEDED(doc->QueryInterface(IID_PPV_ARGS(&view))) &&
-            SUCCEEDED(view->get_Folder(&folder)) && folder && SUCCEEDED(folder->QueryInterface(IID_PPV_ARGS(&folder2))) &&
-            SUCCEEDED(folder2->get_Self(&self)) && self && SUCCEEDED(self->get_Path(&path)) && path) {
-            // Vista por categorías y "Todos los elementos de Panel de control".
-            cpl = StrStrIW(path, L"{26EE0668-A00A-44D7-9371-BEB064C98683}") || StrStrIW(path, L"{21EC2020-3AEA-1069-A2DD-08002B30309D}");
-        }
-        SysFreeString(path);
-        if (self) self->Release();
-        if (folder2) folder2->Release();
-        if (folder) folder->Release();
-        if (view) view->Release();
-        if (doc) doc->Release();
-        if (wb) wb->Release();
-        disp->Release();
-    }
-    psw->Release();
-    return cpl;
-}
-
-// Corre en un hilo interno de UIA (MTA), no en el hilo de UI.
-static void OnFocus(IUIAutomationElement* el) {
-    if (!g_intercept || !el) return;
-    HWND fg = GetForegroundWindow();
-    if (!fg) return;
-    DWORD pid = 0;
-    DWORD tid = GetWindowThreadProcessId(fg, &pid);
-    if (pid != GetCurrentProcessId()) return;
-    WCHAR cls[64];
-    if (!GetClassNameW(fg, cls, ARRAYSIZE(cls)) || _wcsicmp(cls, L"CabinetWClass")) return;
-
-    CONTROLTYPEID ct = 0;
-    if (FAILED(el->get_CurrentControlType(&ct)) || ct != UIA_EditControlTypeId) return;
-
-    BSTR name = nullptr, aid = nullptr;
-    el->get_CurrentName(&name);
-    el->get_CurrentAutomationId(&aid);
-    RECT rc = {};
-    el->get_CurrentBoundingRectangle(&rc);
-
-    bool match = HintMatches(Lower(name ? name : L"")) || HintMatches(Lower(aid ? aid : L""));
-
-    if (match) g_uiaMatched = true;
-    if (match && GetTickCount64() - g_popupClosedTick > 800 && g_msgShowPopup && !FrameShowsControlPanel(fg)) {
-        std::wstring text;
-        IUIAutomationValuePattern* vp = nullptr;
-        if (SUCCEEDED(el->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&vp))) && vp) {
-            BSTR v = nullptr;
-            if (SUCCEEDED(vp->get_CurrentValue(&v)) && v) {
-                text = v;
-                SysFreeString(v);
-            }
-            // Antes de abrir el cuadro: vaciar la caja XAML le devuelve el foco, y si
-            // el cuadro ya estuviera abierto se cerraría.
-            BSTR empty = SysAllocString(L"");
-            vp->SetValue(empty);  // que la caja nativa no arranque Windows Search
-            SysFreeString(empty);
-            vp->Release();
-        }
-        PopupReq* req = new PopupReq{rc, rc.right > rc.left, text};
-        if (!PostThreadMessageW(tid, g_msgShowPopup, 0, (LPARAM)req)) delete req;
-    }
-    SysFreeString(name);
-    SysFreeString(aid);
-}
-
-class FocusHandler : public IUIAutomationFocusChangedEventHandler {
-    LONG m_ref = 1;
-
-public:
-    virtual ~FocusHandler() {}
-    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
-        if (riid == IID_IUnknown || riid == __uuidof(IUIAutomationFocusChangedEventHandler)) {
-            *ppv = static_cast<IUIAutomationFocusChangedEventHandler*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *ppv = nullptr;
-        return E_NOINTERFACE;
-    }
-    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&m_ref); }
-    STDMETHODIMP_(ULONG) Release() override {
-        ULONG r = InterlockedDecrement(&m_ref);
-        if (!r) delete this;
-        return r;
-    }
-    STDMETHODIMP HandleFocusChangedEvent(IUIAutomationElement* sender) override {
-        OnFocus(sender);
-        return S_OK;
-    }
-};
-
-static HANDLE g_uiaThread = nullptr;
-static HANDLE g_uiaStop = nullptr;
-
-static DWORD WINAPI UiaThreadProc(LPVOID) {
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    IUIAutomation* uia = nullptr;
-    HRESULT hr = CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&uia));
-    if (SUCCEEDED(hr) && uia) {
-        FocusHandler* h = new FocusHandler();
-        uia->AddFocusChangedEventHandler(nullptr, h);
-        WaitForSingleObject(g_uiaStop, INFINITE);
-        uia->RemoveFocusChangedEventHandler(h);
-        h->Release();
-        uia->Release();
-    }
-    CoUninitialize();
-    return 0;
-}
-
-static void StartUia() {
-    if (g_uiaThread) return;
-    g_uiaStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_uiaThread = CreateThread(nullptr, 0, UiaThreadProc, nullptr, 0, nullptr);
-}
-
-static void StopUia() {
-    if (!g_uiaThread) return;
-    SetEvent(g_uiaStop);
-    // Sin límite: si se cerrara el handle con el hilo vivo, seguiría ejecutando
-    // código de un DLL ya descargado.
-    WaitForSingleObject(g_uiaThread, INFINITE);
-    CloseHandle(g_uiaThread);
-    CloseHandle(g_uiaStop);
-    g_uiaThread = nullptr;
-    g_uiaStop = nullptr;
-}
-
-// ---------------------------------------------------------------------------
-// Win+S -> EverythingToolbar (hook de teclado de bajo nivel en un hilo propio)
-// ---------------------------------------------------------------------------
-
-static const ULONG_PTR kInjectedMarker = 0x57534554;  // marca las teclas que envía el mod
-static HHOOK g_llHook = nullptr;
-static HANDLE g_llThread = nullptr;
-static HANDLE g_llReady = nullptr;
-static DWORD g_llThreadId = 0;
-static bool g_sSwallowed = false;
-
-static bool IsProcessRunning(const std::wstring& name) {
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return false;
-    PROCESSENTRY32W pe = {};
-    pe.dwSize = sizeof(pe);
-    bool found = false;
-    if (Process32FirstW(snap, &pe)) {
-        do {
-            if (!_wcsicmp(pe.szExeFile, name.c_str())) {
-                found = true;
-                break;
-            }
-        } while (Process32NextW(snap, &pe));
-    }
-    CloseHandle(snap);
-    return found;
-}
-
-// Solo reacciona el explorer.exe dueño de la barra de tareas; si hay otros
-// procesos explorer.exe (ventanas en proceso separado) no deben dispararlo de nuevo.
-static bool IsShellProcess() {
-    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!taskbar) return false;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(taskbar, &pid);
-    return pid == GetCurrentProcessId();
-}
-
-static void SendShortcut(const std::vector<WORD>& keys) {
-    std::vector<INPUT> inputs;
-    auto add = [&](WORD vk, bool up) {
-        INPUT in = {};
-        in.type = INPUT_KEYBOARD;
-        in.ki.wVk = vk;
-        in.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
-        in.ki.dwExtraInfo = kInjectedMarker;
-        inputs.push_back(in);
-    };
-    // Win ya está apretada físicamente: solo se envía el resto.
-    for (size_t i = 0; i < keys.size(); i++) add(keys[i], false);
-    for (size_t i = keys.size(); i-- > 0;) add(keys[i], true);
-    SendInput((UINT)inputs.size(), inputs.data(), sizeof(INPUT));
-}
-
-static bool IsDown(int vk) {
-    return (GetAsyncKeyState(vk) & 0x8000) != 0;
-}
-
-// El hook de bajo nivel tiene que responder en pocos milisegundos: si se pasa del
-// tiempo límite del sistema, Windows deja pasar la tecla y se abre la búsqueda
-// nativa encima de EverythingToolbar. Por eso el hook solo decide y descarta la S;
-// el envío de teclas y la búsqueda del proceso requerido se hacen después, en el
-// bucle de mensajes del mismo hilo.
-static const UINT kMsgSendWinS = WM_APP + 3;
-static DWORD g_shellPid = 0;
-
-static bool IsShellProcessCached() {
-    if (!g_shellPid && IsShellProcess()) g_shellPid = GetCurrentProcessId();
-    return g_shellPid != 0;
-}
-
-static bool ShouldHandleWinS() {
-    if (!(IsDown(VK_LWIN) || IsDown(VK_RWIN))) return false;
-    if (IsDown(VK_SHIFT) || IsDown(VK_CONTROL) || IsDown(VK_MENU)) return false;
-    {
-        std::lock_guard<std::mutex> lk(g_winSMutex);
-        if (!g_winS.enabled || !g_winS.valid) return false;
-    }
-    return IsShellProcessCached();
-}
-
-static void SendWinS() {
-    WinSConfig cfg;
-    {
-        std::lock_guard<std::mutex> lk(g_winSMutex);
-        cfg = g_winS;
-    }
-    // Sin el proceso requerido se reenvía la S marcada: Win sigue apretada y
-    // Windows abre su búsqueda como si nada.
-    if (!cfg.requiredProcess.empty() && !IsProcessRunning(cfg.requiredProcess))
-        SendShortcut({'S'});
-    else
-        SendShortcut(cfg.keys);
-}
-
-static LRESULT CALLBACK LowLevelKeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION) {
-        const KBDLLHOOKSTRUCT* kb = (const KBDLLHOOKSTRUCT*)lParam;
-        if (kb->dwExtraInfo != kInjectedMarker && kb->vkCode == 'S') {
-            bool down = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
-            bool up = wParam == WM_KEYUP || wParam == WM_SYSKEYUP;
-            if (down) {
-                if (g_sSwallowed) return 1;  // autorrepetición de la S descartada
-                if (ShouldHandleWinS()) {
-                    g_sSwallowed = true;
-                    PostThreadMessageW(g_llThreadId, kMsgSendWinS, 0, 0);
-                    return 1;
-                }
-            } else if (up && g_sSwallowed) {
-                g_sSwallowed = false;
-                return 1;
-            }
-        }
-    }
-    return CallNextHookEx(nullptr, code, wParam, lParam);
-}
-
-static DWORD WINAPI LowLevelHookThread(LPVOID) {
-    MSG msg;
-    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // crea la cola de mensajes
-    g_llHook = SetWindowsHookExW(WH_KEYBOARD_LL, LowLevelKeyboardProc, GetModuleHandleW(nullptr), 0);
-    SetEvent(g_llReady);
-    if (!g_llHook) return 1;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (!msg.hwnd && msg.message == kMsgSendWinS) {
-            SendWinS();
-            continue;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
-    UnhookWindowsHookEx(g_llHook);
-    g_llHook = nullptr;
-    return 0;
-}
-
-static void StartWinS() {
-    if (g_llThread) return;
-    g_llReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    DWORD tid = 0;
-    g_llThread = CreateThread(nullptr, 0, LowLevelHookThread, nullptr, 0, &tid);
-    if (!g_llThread) {
-        CloseHandle(g_llReady);
-        g_llReady = nullptr;
-        return;
-    }
-    g_llThreadId = tid;
-    // El hilo avisa apenas instaló el hook (o falló): espera corta y acotada por él.
-    HANDLE hs[2] = {g_llReady, g_llThread};
-    WaitForMultipleObjects(2, hs, FALSE, INFINITE);
-}
-
-static void StopWinS() {
-    if (!g_llThread) return;
-    // La cola del hilo existe antes de que avise que está listo, así que WM_QUIT
-    // siempre llega; si el hook falló, el hilo ya terminó solo.
-    PostThreadMessageW(g_llThreadId, WM_QUIT, 0, 0);
-    WaitForSingleObject(g_llThread, INFINITE);
-    CloseHandle(g_llThread);
-    CloseHandle(g_llReady);
-    g_llThread = nullptr;
-    g_llReady = nullptr;
-    g_llThreadId = 0;
-    g_sSwallowed = false;
-}
-
-static void ApplyWinS() {
-    bool on;
-    {
-        std::lock_guard<std::mutex> lk(g_winSMutex);
-        on = g_winS.enabled && g_winS.valid;
-    }
-    if (on)
-        StartWinS();
-    else
-        StopWinS();
-}
-
-// ---------------------------------------------------------------------------
-// Enganche de la caja de búsqueda clásica y de las ventanas nuevas
-// ---------------------------------------------------------------------------
-
+// New Explorer windows get the message hook.
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 static CreateWindowExW_t CreateWindowExW_Original;
 
 static HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, int x, int y, int w, int h,
                                         HWND parent, HMENU menu, HINSTANCE inst, LPVOID param) {
     HWND hwnd = CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
-    if (hwnd && !parent && !IS_INTRESOURCE(cls) && !_wcsicmp(cls, L"CabinetWClass")) InstallKbHook(GetCurrentThreadId());
-    if (hwnd && parent && !IS_INTRESOURCE(cls) && !_wcsicmp(cls, L"Edit")) {
-        if (InSearchBox(parent)) {
-            if (WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, EditSubclassProc, 0)) {
-                std::lock_guard<std::mutex> lk(g_listMutex);
-                g_subclassed.push_back(hwnd);
-            }
-        }
+    if (hwnd && !parent && !IS_INTRESOURCE(cls) && !_wcsicmp(cls, L"CabinetWClass")) {
+        DropState(GetCurrentThreadId());
+        PruneDeadStates();
+        InstallMsgHook(GetCurrentThreadId());
     }
     return hwnd;
 }
 
 // ---------------------------------------------------------------------------
-// Ciclo de vida del mod
+// Hooks in ExplorerFrame.dll and Windows.UI.FileExplorer.dll
+// ---------------------------------------------------------------------------
+
+typedef long(__cdecl* TabSearch_t)(void*, const wchar_t*, unsigned long);
+static TabSearch_t TabSearch_Original;
+typedef long(__cdecl* TabNotify_t)(void*, const wchar_t*, const wchar_t*, int);
+static TabNotify_t TabNotify_Original;
+
+// Text of a pointer that belongs to Explorer, for the log only.
+static std::wstring TextOf(const wchar_t* t) {
+    return t ? std::wstring(t, wcsnlen(t, 100)) : std::wstring(L"<null>");
+}
+
+// Returns true if the search is now in the hands of Everything (and the original must
+// not be called).
+static bool NativeRedirect(const wchar_t* text, bool live) {
+    if (!g_active || !text) return false;
+    std::wstring q = Trim(std::wstring(text, wcsnlen(text, 2048)));
+    if (q.empty()) return false;  // emptied text: Explorer handles it
+    DWORD tid = GetCurrentThreadId();
+    HWND fg = GetForegroundWindow();
+    const wchar_t* why = nullptr;
+    if (!g_msgNativeNav)
+        why = L"no message id";
+    else if (!NativeFrameOk(fg))
+        why = L"foreground window is not an Explorer window of this thread";
+    else if (!ThreadHasMsgHook(tid))
+        why = L"this thread has no message hook";
+    else if (!EvAvailable())
+        why = L"Everything is not available";
+    else if (IsControlPanelTab(fg, nullptr))
+        why = L"control panel tab";
+    if (!why && live && q.size() < g_minLiveChars) {
+        // Too short to search while typing: the notification stays with the mod, so Windows
+        // Search does not start either, and a pending search of a longer text is dropped.
+        NativeCancelPending();
+        DBG(L"text \"%s\" is shorter than the minimum, not searched yet", q.c_str());
+        return true;
+    }
+    if (!why) {
+        std::wstring* s = new std::wstring(q);
+        if (PostThreadMessageW(tid, g_msgNativeNav, live ? NAV_LIVE : NAV_ENTER, (LPARAM)s)) {
+            DBG(L"search \"%s\" taken by the mod (%s)", q.substr(0, 60).c_str(), live ? L"typing" : L"Enter");
+            return true;
+        }
+        delete s;
+        why = L"PostThreadMessage failed";
+    }
+    DBG(L"Windows Search keeps this search (%s)", why);
+    return false;
+}
+
+// The text box was emptied and it was not an order of Explorer that the mod discarded: the
+// user deleted it. Pending searches are dropped and, if the tab shows results, it goes back
+// to the folder the search started from. If the last navigation of the mod is still being
+// confirmed, it waits for it first. Typing again cancels the return.
+static void NativeOnBoxEmptied() {
+    NativeCancelPending();
+    WindowState& st = WinState();
+    st.emptiedTick = GetTickCount64();
+    DBG(L"search box emptied by the user (inSeries=%d, route=%d)", st.inSeries ? 1 : 0, st.clearRoute.which);
+    if (!g_active || !st.inSeries || !NativeFrameOk(GetForegroundWindow())) return;
+    // When Explorer navigates to the mod's results it empties the box with an order that the
+    // mod discards (no empty text is notified); an empty text that arrives is the user's.
+    // Explorer reacts to it by asking the bar to set an empty text too: that order is discarded
+    // like any other clear. If the last navigation of the mod is still being confirmed, wait.
+    ULONGLONG age = st.emptiedTick - st.lastNavTick;
+    UINT delay = kEmptyDecisionMs;
+    if (age < kNavCommitMs && kNavCommitMs - age + 50 > delay) delay = (UINT)(kNavCommitMs - age + 50);
+    ArmTimer(TK_BACK, delay, BackTimerProc);
+}
+
+// The box keeps what was typed: Explorer tries to empty it when it finishes navigating.
+static void KeepSearchText(int which, void* self, int flags, const wchar_t* via) {
+    WindowState& st = WinState();
+    st.clearRoute = {which, self, flags};
+    DBG(L"search box text kept (%s, flags=0x%X)", via, flags);
+    ScheduleFocusFix();
+}
+
+static long __cdecl NavBarSetSearchText_Hook(void* self, const wchar_t* t, int flags) {
+    WinState().adapter = self;
+    if (IsClearAfterOurNavigation(t)) {
+        KeepSearchText(0, self, flags, L"NavBarViewAdapter::SetSearchText");
+        return S_OK;
+    }
+    return NavBarSetSearchText_Original(self, t, flags);
+}
+
+static long __cdecl ControllerSetSearchText_Hook(void* self, const wchar_t* t, int flags) {
+    if (IsClearAfterOurNavigation(t)) {
+        KeepSearchText(1, self, flags, L"FileExplorerSearchController::SetSearchText");
+        return S_OK;
+    }
+    return ControllerSetSearchText_Original(self, t, flags);
+}
+
+static long __cdecl ControllerSetText_Hook(void* self, const wchar_t* t, int flags) {
+    if (IsClearAfterOurNavigation(t)) {
+        KeepSearchText(2, self, flags, L"FileExplorerSearchController::SetText");
+        return S_OK;
+    }
+    return ControllerSetText_Original(self, t, flags);
+}
+
+// These only note the XAML bar of the window; everything else goes to Explorer unchanged.
+static long __cdecl NavBarSetSearchFocus_Hook(void* self) {
+    WinState().adapter = self;
+    return NavBarSetSearchFocus_Original(self);
+}
+
+static long __cdecl NavBarIsSearchBoxFocused_Hook(void* self, int* out) {
+    WinState().adapter = self;
+    return NavBarIsSearchBoxFocused_Original(self, out);
+}
+
+static long __cdecl NavBarSetNavigationState_Hook(void* self, unsigned long state) {
+    WinState().adapter = self;
+    return NavBarSetNavigationState_Original(self, state);
+}
+
+// Enter (if Explorer sends it through here).
+static long __cdecl TabSearch_Hook(void* self, const wchar_t* text, unsigned long flags) {
+    DBG(L"Search(\"%s\", 0x%lX)", TextOf(text).c_str(), flags);
+    if (NativeRedirect(text, false)) return S_OK;
+    return TabSearch_Original(self, text, flags);
+}
+
+// One call per key while typing.
+static long __cdecl TabNotify_Hook(void* self, const wchar_t* a, const wchar_t* b, int what) {
+    if (what != kNotifyTextChanged) {
+        DBG(L"search notify %d (\"%s\", \"%s\")", what, TextOf(a).c_str(), TextOf(b).c_str());
+    } else if (!a || !*a) {
+        // When the clear hooks work, Explorer's own clear never gets here, so an empty text
+        // is the user's. Only while Explorer has not shown how it clears the box yet, an
+        // empty text right after a navigation of the mod is taken as Explorer's own.
+        const WindowState& cur = WinState();
+        DBG(L"search notify: empty text (route=%d, inSeries=%d)", cur.clearRoute.which, cur.inSeries ? 1 : 0);
+        if (WinState().clearRoute.which < 0 && IsClearAfterOurNavigation(a)) {
+            DBG(L"Explorer emptied the search box after the results (no hook caught the clear)");
+            ScheduleFocusFix();
+        } else {
+            NativeOnBoxEmptied();
+        }
+    } else {
+        WinState().emptiedTick = 0;  // there is text again: the return is cancelled
+        DisarmTimer(TK_BACK);
+        if (NativeRedirect(a, true)) return S_OK;
+    }
+    return TabNotify_Original(self, a, b, what);
+}
+
+static HMODULE SystemModule(PCWSTR name) {
+    HMODULE m = GetModuleHandleW(name);
+    return m ? m : LoadLibraryExW(name, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+}
+
+// Functions of the XAML search box (Windows.UI.FileExplorer.dll) that Explorer uses to set
+// or empty the text. If they are not found, only keeping the text is lost.
+static void HookSearchBoxText() {
+    HMODULE fe = SystemModule(L"Windows.UI.FileExplorer.dll");
+    if (!fe) return;
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {{LR"(public: virtual long __cdecl NavBarViewAdapter::SetSearchText(unsigned short const *,enum tagSBSST_FLAGS))"},
+         (void**)&NavBarSetSearchText_Original, (void*)NavBarSetSearchText_Hook, true},
+        {{LR"(public: virtual long __cdecl winrt::WindowsUdk::UI::Shell::implementation::FileExplorerSearchController::SetSearchText(unsigned short const *,enum tagSBSST_FLAGS))"},
+         (void**)&ControllerSetSearchText_Original, (void*)ControllerSetSearchText_Hook, true},
+        {{LR"(public: virtual long __cdecl winrt::WindowsUdk::UI::Shell::implementation::FileExplorerSearchController::SetText(unsigned short const *,enum SSCTEXTFLAGS))"},
+         (void**)&ControllerSetText_Original, (void*)ControllerSetText_Hook, true},
+        {{LR"(public: virtual long __cdecl NavBarViewAdapter::SetSearchFocus(void))"},
+         (void**)&NavBarSetSearchFocus_Original, (void*)NavBarSetSearchFocus_Hook, true},
+        {{LR"(public: virtual long __cdecl NavBarViewAdapter::IsSearchBoxFocused(int *))"},
+         (void**)&NavBarIsSearchBoxFocused_Original, (void*)NavBarIsSearchBoxFocused_Hook, true},
+        {{LR"(public: virtual long __cdecl NavBarViewAdapter::SetNavigationState(unsigned long))"},
+         (void**)&NavBarSetNavigationState_Original, (void*)NavBarSetNavigationState_Hook, true},
+    };
+    if (!WindhawkUtils::HookSymbols(fe, hooks, ARRAYSIZE(hooks))) Wh_Log(L"search box text symbols not found");
+}
+
+static bool HookNativeSearch() {
+    HMODULE ef = SystemModule(L"ExplorerFrame.dll");
+    if (!ef) return false;
+    HookSearchBoxText();
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {{LR"(public: virtual long __cdecl CTabSearchTarget::Search(unsigned short const *,unsigned long))"},
+         (void**)&TabSearch_Original, (void*)TabSearch_Hook, true},
+        {{LR"(public: virtual long __cdecl CTabSearchTarget::OnSearchTextNotify(unsigned short const *,unsigned short const *,enum SHELLSEARCHNOTIFY))"},
+         (void**)&TabNotify_Original, (void*)TabNotify_Hook, false},
+    };
+    return WindhawkUtils::HookSymbols(ef, hooks, ARRAYSIZE(hooks));
+}
+
+// ---------------------------------------------------------------------------
+// Mod lifecycle
 // ---------------------------------------------------------------------------
 
 BOOL Wh_ModInit() {
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        (LPCWSTR)&Wh_ModInit, &g_self);
     LoadSettings();
-    g_msgShowPopup = RegisterWindowMessageW(L"EverythingExplorerSearch_ShowPopup");
     g_msgEvacuate = RegisterWindowMessageW(L"EverythingExplorerSearch_Evacuate");
+    g_msgNativeNav = RegisterWindowMessageW(L"EverythingExplorerSearch_NativeNav");
     LoadEverything();
-    // Sin el hive o sin los hooks de lectura el Explorador no encontraría la carpeta
-    // de resultados: la búsqueda cae a Windows Search, el resto del mod sigue.
+    // Without the hive or the read hooks Explorer would not find the results folder:
+    // the search falls back to Windows Search and the rest of the mod keeps going.
     if (!OpenHive() || !HookRegistry()) CloseHive();
     HookCom();
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original);
-    EnumWindows(EnumExplorerProc, 0);  // ventanas que ya estaban abiertas
-    if (g_intercept) StartUia();
-    ApplyWinS();
+    EnumWindows(EnumExplorerProc, 0);  // windows that were already open
+    if (!HookNativeSearch()) Wh_Log(L"ExplorerFrame.dll search symbols not found: Windows Search stays in use");
+    g_active = true;
+    Wh_Log(L"Everything Explorer Search started (debug logging: %s)", (kForceDebug || g_debug) ? L"on" : L"off");
     return TRUE;
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
     LoadEverything();
-    if (g_intercept)
-        StartUia();
-    else
-        StopUia();
-    ApplyWinS();
 }
 
-// Con los hooks todavía activos: se dejan de abrir cuadros y resultados nuevos y
-// se sacan las pestañas de la carpeta de resultados.
+// With the hooks still active: new searches stop being accepted and the tabs are taken
+// out of the results folder.
 void Wh_ModBeforeUninit() {
-    StopUia();
-    StopWinS();
-    if (g_popup) SendMessageW(g_popup, WM_CLOSE, 0, 0);
+    g_active = false;
     EvacuateAll();
 }
 
 void Wh_ModUninit() {
-    // Quitar el subclass en el hilo dueño de cada ventana antes de que se descargue el código.
-    std::vector<HWND> list;
-    {
-        std::lock_guard<std::mutex> lk(g_listMutex);
-        list = g_subclassed;
-    }
-    for (HWND h : list) WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, EditSubclassProc);
     {
         std::lock_guard<std::mutex> lk(g_hookMutex);
-        for (auto& p : g_kbHooks) {
-            UnhookWindowsHookEx(p.kb);
-            UnhookWindowsHookEx(p.gm);
-        }
-        g_kbHooks.clear();
+        for (auto& p : g_msgHooks) UnhookWindowsHookEx(p.gm);
+        g_msgHooks.clear();
     }
-    // Las vistas que mostraban resultados sueltan la carpeta, el enumerador y la
-    // ventana de avisos un momento después de navegar. Si el shell se queda con
-    // algún objeto (por ejemplo en una caché), el DLL se fija en memoria hasta que
-    // termine el Explorador en lugar de descargarse con código todavía en uso.
+    // The views that showed results release the folder, the enumerator and the
+    // notification window a moment after navigating away. This runs on Windhawk's thread, so
+    // the Explorer UI threads keep running and can release their objects meanwhile. It waits
+    // until the count reaches zero: Windhawk unloads the mod with a single FreeLibrary and a
+    // pinned DLL would never be unloaded.
     ULONGLONG start = GetTickCount64();
-    while (g_liveObjects > 0 && GetTickCount64() - start < 10000) Sleep(50);
-    bool pinned = g_liveObjects > 0;
-    if (pinned) {
-        HMODULE pin = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&Wh_ModUninit, &pin);
+    ULONGLONG lastLog = start;
+    while (g_liveObjects > 0) {
+        Sleep(50);
+        ULONGLONG now = GetTickCount64();
+        if (g_liveObjects > 0 && now - lastLog >= 5000) {
+            lastLog = now;
+            Wh_Log(L"Uninit: %ld objects still alive after %llu ms (enumerators=%ld, folders=%ld, view callbacks=%ld, notify windows=%ld, factory refs=%ld)",
+                   (long)g_liveObjects.load(), now - start, (long)g_liveByKind[LK_ENUM].load(),
+                   (long)g_liveByKind[LK_FOLDER].load(), (long)g_liveByKind[LK_VIEWCB].load(),
+                   (long)g_liveByKind[LK_NOTIFYWND].load(), (long)g_liveByKind[LK_FACTORY].load());
+        }
     }
-    if (g_popupClassRegistered) {
-        UnregisterClassW(kPopupClass, g_self);
-        g_popupClassRegistered = false;
-    }
-    if (g_notifyClassRegistered && !pinned) UnregisterClassW(kNotifyClass, g_self);
+    // The count reaches zero slightly before the mod's code has finished running: it is
+    // decremented inside the destructors and WM_NCDESTROY, and afterwards the member
+    // destructors and the return through DefWindowProcW still run.
+    Sleep(200);
+    if (g_notifyClassRegistered) UnregisterClassW(kNotifyClass, g_self);
     CloseHive();
+    {
+        std::lock_guard<std::mutex> lk(g_stateMutex);
+        g_states.clear();
+    }
     std::lock_guard<std::mutex> lk(g_evMutex);
     g_evLoaded = false;
     if (g_ev.h) FreeLibrary(g_ev.h);
