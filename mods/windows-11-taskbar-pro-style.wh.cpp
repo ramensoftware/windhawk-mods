@@ -3,7 +3,6 @@
 // @name            Windows 11 Taskbar Pro Style
 // @description     a taskbar styling mod that restyles the Windows 11 taskbar with ready-made presets.
 // @version         1.1.0
-// @author          Emiliani E Mwaliga
 // @author          https://github.com/ramensoftware/windhawk-mods/blob/main/.github/pull_request_template.md?plain=1
 // @github          https://github.com/mwaligae-design
 // @homepage        https://wa.me/255678942423
