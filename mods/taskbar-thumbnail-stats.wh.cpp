@@ -2212,6 +2212,9 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
         // Shown again later (possibly for another window): react at once.
         state->lastWindow = nullptr;
         state->wasShown = false;
+        // Waiting for a result only matters while shown: the LayoutUpdated
+        // handler reacts when the view becomes visible again.
+        state->fastPolling = false;
         return;
     }
     state->wasShown = true;
