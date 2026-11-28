@@ -1,4 +1,4 @@
-// ==WindhawkMod==
+// "## Mod authorship" section from the pull request template (https://github.com/ramensoftware/windhawk-mods/blob/main/.github/pull_request_template.md?plain=1)
 // @id              windows-11-taskbar-pro-style
 // @name            Windows 11 Taskbar Pro Style
 // @description     a taskbar styling mod that restyles the Windows 11 taskbar with ready-made presets.
