@@ -2,10 +2,11 @@
 // @id              borderless-fullscreen
 // @name            Borderless Fullscreen
 // @description     Removes the window border of selected apps/games and resizes them to fill the monitor they're running on (or a fixed size)
-// @version         1.2.0
+// @version         1.3.0
 // @author          TomberWolf
 // @github          https://github.com/TomberWolf
 // @include         windhawk.exe
+// @compilerOptions -lgdi32 -ladvapi32 -ldwmapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -20,6 +21,28 @@ Optionally, set a fixed window size instead (the window will then be
 centered on that same monitor) - useful for older games with a low
 native resolution.
 
+## Finding the executable name
+
+Instead of looking up an executable name, focus the app or game you want
+and press the copy hotkey (default: `Win+Ctrl+Alt+B`). The name of its
+executable is copied to the clipboard, ready to be pasted into a new
+entry of the *Target Applications* list.
+
+- A short notification near the bottom of the screen shows the copied
+  name, together with a system sound. If nothing was copied, the
+  notification says why: the focused window can't be used (for example
+  the desktop, the taskbar or a window whose process can't be
+  identified), or the app is already in the list. The notification may
+  not appear on top of games running in exclusive fullscreen mode, the
+  sound still plays.
+- The hotkey can be changed in the settings. Use `Ctrl`, `Alt`, `Shift`
+  and/or `Win` plus one key, joined by `+` (e.g. `Win+Ctrl+Alt+B`
+  or `Ctrl+Shift+F9`). Supported keys: letters, digits, `F1` to `F24`,
+  `Space`, `Tab`, `Enter`, `Backspace`, `Esc`, `Insert`, `Delete`,
+  `Home`, `End`, `PageUp`, `PageDown`, the arrow keys (`Up`, `Down`,
+  `Left`, `Right`), `Pause`, `ScrollLock` and `PrintScreen`. Leave the
+  field empty to disable the hotkey.
+
 ## How it works
 
 This mod runs in a separate, dedicated process and restores the original
@@ -30,6 +53,8 @@ target list, if the mod is disabled, or if the window is closed.
 - If a target doesn't react, double-check the *exact* process name in
   Task Manager's Details tab while it's running. Some launchers start a
   child process with a different executable name than expected.
+- Windows doesn't let a regular process change the windows of an app
+  that runs as administrator, so such apps may not react.
 */
 // ==/WindhawkModReadme==
 
@@ -41,6 +66,15 @@ target list, if the mod is disabled, or if the window is closed.
   $description: >-
     Enter the executable file name (e.g. game.exe, no path) of each
     app/game that should run borderless. Click "+" to add more entries.
+    The copy hotkey below helps you find the name.
+- copyHotkey: "Win+Ctrl+Alt+B"
+  $name: Copy app name hotkey
+  $description: >-
+    Press this shortcut while an app or game is focused to copy its
+    executable name to the clipboard, then paste it into a new entry of
+    the list above. Format: the modifiers Ctrl, Alt, Shift and/or Win
+    plus one key, joined by "+", for example
+    Win+Ctrl+Alt+B or Ctrl+Shift+F9. Leave empty to disable.
 - windowSize:
   - customWidth: 0
     $name: Width
@@ -60,8 +94,11 @@ target list, if the mod is disabled, or if the window is closed.
 */
 // ==/WindhawkModSettings==
 
+#include <dwmapi.h>
 #include <windows.h>
 #include <atomic>
+#include <cstring>
+#include <cwctype>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -75,6 +112,7 @@ namespace {
 
 std::mutex g_settingsMutex;
 std::vector<std::wstring> g_targetExeNames;
+std::wstring g_hotkeyText;
 std::atomic<int> g_customWidth{0};
 std::atomic<int> g_customHeight{0};
 
@@ -97,8 +135,16 @@ void LoadSettings() {
             exeNames.push_back(value);
         }
         Wh_FreeStringSetting(value);
-        if (empty) break;
+        if (empty)
+            break;
     }
+
+    std::wstring hotkeyText;
+    PCWSTR hotkeyValue = Wh_GetStringSetting(L"copyHotkey");
+    if (hotkeyValue) {
+        hotkeyText = hotkeyValue;
+    }
+    Wh_FreeStringSetting(hotkeyValue);
 
     int customWidth = Wh_GetIntSetting(L"windowSize.customWidth");
     int customHeight = Wh_GetIntSetting(L"windowSize.customHeight");
@@ -106,6 +152,7 @@ void LoadSettings() {
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_targetExeNames = std::move(exeNames);
+        g_hotkeyText = std::move(hotkeyText);
     }
     g_customWidth = customWidth;
     g_customHeight = customHeight;
@@ -142,7 +189,7 @@ bool GetExeNameForWindow(HWND hWnd, std::wstring& outName) {
 }
 
 bool IsTargetExe(const std::wstring& exeName,
-                  const std::vector<std::wstring>& targets) {
+                 const std::vector<std::wstring>& targets) {
     for (const auto& target : targets) {
         if (_wcsicmp(target.c_str(), exeName.c_str()) == 0) {
             return true;
@@ -152,23 +199,30 @@ bool IsTargetExe(const std::wstring& exeName,
 }
 
 bool IsEligibleWindow(HWND hWnd) {
-    if (!IsWindow(hWnd)) return false;
-    if (!IsWindowVisible(hWnd)) return false;
-    if (GetWindowTextLengthW(hWnd) == 0) return false;
+    if (!IsWindow(hWnd))
+        return false;
+    if (!IsWindowVisible(hWnd))
+        return false;
+    if (GetWindowTextLengthW(hWnd) == 0)
+        return false;
 
     LONG_PTR exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-    if (exStyle & WS_EX_TOOLWINDOW) return false;
+    if (exStyle & WS_EX_TOOLWINDOW)
+        return false;
 
     RECT rc;
-    if (!GetWindowRect(hWnd, &rc)) return false;
-    if ((rc.right - rc.left) < 200 || (rc.bottom - rc.top) < 150) return false;
+    if (!GetWindowRect(hWnd, &rc))
+        return false;
+    if ((rc.right - rc.left) < 200 || (rc.bottom - rc.top) < 150)
+        return false;
 
     return true;
 }
 
 long WindowArea(HWND hWnd) {
     RECT rc;
-    if (!GetWindowRect(hWnd, &rc)) return 0;
+    if (!GetWindowRect(hWnd, &rc))
+        return 0;
     return (long)(rc.right - rc.left) * (long)(rc.bottom - rc.top);
 }
 
@@ -180,11 +234,14 @@ struct BestWindowCtx {
 BOOL CALLBACK FindBestWindowProc(HWND hWnd, LPARAM lParam) {
     auto* ctx = reinterpret_cast<BestWindowCtx*>(lParam);
 
-    if (!IsEligibleWindow(hWnd)) return TRUE;
+    if (!IsEligibleWindow(hWnd))
+        return TRUE;
 
     std::wstring exeName;
-    if (!GetExeNameForWindow(hWnd, exeName)) return TRUE;
-    if (_wcsicmp(exeName.c_str(), ctx->exeName.c_str()) != 0) return TRUE;
+    if (!GetExeNameForWindow(hWnd, exeName))
+        return TRUE;
+    if (_wcsicmp(exeName.c_str(), ctx->exeName.c_str()) != 0)
+        return TRUE;
 
     if (!ctx->best || WindowArea(hWnd) > WindowArea(ctx->best)) {
         ctx->best = hWnd;
@@ -246,8 +303,11 @@ void ComputeTargetRect(HWND hWnd, int& x, int& y, int& width, int& height) {
     }
 }
 
-bool IsAlreadyBorderlessAndSized(HWND hWnd, int targetWidth, int targetHeight,
-                                  int targetX, int targetY) {
+bool IsAlreadyBorderlessAndSized(HWND hWnd,
+                                 int targetWidth,
+                                 int targetHeight,
+                                 int targetX,
+                                 int targetY) {
     LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_STYLE);
     if (style & (WS_CAPTION | WS_THICKFRAME)) {
         return false;
@@ -320,7 +380,8 @@ void RestoreWindow(HWND hWnd, const SavedWindowState& saved) {
 }
 
 void TrackAndApplyIfNeeded(HWND hWnd) {
-    if (!IsWindow(hWnd)) return;
+    if (!IsWindow(hWnd))
+        return;
 
     std::lock_guard<std::mutex> lock(g_trackedWindowsMutex);
 
@@ -329,7 +390,8 @@ void TrackAndApplyIfNeeded(HWND hWnd) {
         SavedWindowState saved;
         saved.style = GetWindowLongPtrW(hWnd, GWL_STYLE);
         saved.exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-        if (!GetWindowRect(hWnd, &saved.rect)) return;
+        if (!GetWindowRect(hWnd, &saved.rect))
+            return;
         g_trackedWindows[hWnd] = saved;
         ApplyBorderless(hWnd);
         return;
@@ -351,7 +413,7 @@ void UntrackWithoutRestoring(HWND hWnd) {
 // splash screen that has since been replaced by the real main window),
 // restore and stop tracking it.
 void RestoreOtherTrackedWindowsForSameExe(HWND hWnd,
-                                           const std::wstring& exeName) {
+                                          const std::wstring& exeName) {
     std::lock_guard<std::mutex> lock(g_trackedWindowsMutex);
     for (auto it = g_trackedWindows.begin(); it != g_trackedWindows.end();) {
         if (it->first != hWnd) {
@@ -418,42 +480,74 @@ void RescanAllWindows() {
 // ---------------------------------------------------------------------------
 
 std::atomic<bool> g_shuttingDown{false};
-std::atomic<int> g_pendingSettleCount{0};
 
 void EvaluateSettledCandidate(HWND hWnd) {
-    if (!IsWindow(hWnd)) return;
-    if (!IsEligibleWindow(hWnd)) return;
+    if (!IsWindow(hWnd))
+        return;
+    if (!IsEligibleWindow(hWnd))
+        return;
 
     std::wstring exeName;
-    if (!GetExeNameForWindow(hWnd, exeName)) return;
-    if (!IsTargetExe(exeName, GetTargetExeNames())) return;
+    if (!GetExeNameForWindow(hWnd, exeName))
+        return;
+    if (!IsTargetExe(exeName, GetTargetExeNames()))
+        return;
 
     // Make sure this is still the best (largest) window for that exe -
     // it might have been superseded by another window in the meantime.
-    if (GetBestWindowForExe(exeName) != hWnd) return;
+    if (GetBestWindowForExe(exeName) != hWnd)
+        return;
 
     RestoreOtherTrackedWindowsForSameExe(hWnd, exeName);
     TrackAndApplyIfNeeded(hWnd);
 }
 
-DWORD WINAPI SettleAndApplyThread(LPVOID param) {
-    HWND hWnd = (HWND)param;
+// Give a new window a moment to settle before touching it - acting on it
+// immediately after creation can interfere with the app's own startup
+// routine. The wait is a one-shot timer on the event thread.
+constexpr UINT kSettleDelayMs = 1000;
 
-    // Give the window a moment to settle before touching it - acting on
-    // it immediately after creation can interfere with the app's own
-    // startup routine.
-    Sleep(1000);
+// Windows waiting for the settle delay (timer id -> window). Only touched
+// by the event thread.
+std::unordered_map<UINT_PTR, HWND> g_settleTimers;
+
+void CALLBACK SettleTimerProc(HWND, UINT, UINT_PTR timerId, DWORD) {
+    KillTimer(nullptr, timerId);
+
+    auto it = g_settleTimers.find(timerId);
+    if (it == g_settleTimers.end())
+        return;
+
+    HWND hWnd = it->second;
+    g_settleTimers.erase(it);
 
     if (!g_shuttingDown.load()) {
         EvaluateSettledCandidate(hWnd);
     }
+}
 
-    g_pendingSettleCount--;
-    return 0;
+void StartSettleTimer(HWND hWnd) {
+    for (const auto& entry : g_settleTimers) {
+        if (entry.second == hWnd)
+            return;  // Already waiting.
+    }
+
+    UINT_PTR timerId = SetTimer(nullptr, 0, kSettleDelayMs, SettleTimerProc);
+    if (timerId) {
+        g_settleTimers[timerId] = hWnd;
+    }
+}
+
+void CancelAllSettleTimers() {
+    for (const auto& entry : g_settleTimers) {
+        KillTimer(nullptr, entry.first);
+    }
+    g_settleTimers.clear();
 }
 
 void OnCandidateWindowEvent(HWND hWnd) {
-    if (g_shuttingDown.load() || !hWnd) return;
+    if (g_shuttingDown.load() || !hWnd)
+        return;
 
     bool alreadyTracked;
     {
@@ -468,24 +562,25 @@ void OnCandidateWindowEvent(HWND hWnd) {
         return;
     }
 
-    if (!IsEligibleWindow(hWnd)) return;
+    if (!IsEligibleWindow(hWnd))
+        return;
 
     std::wstring exeName;
-    if (!GetExeNameForWindow(hWnd, exeName)) return;
-    if (!IsTargetExe(exeName, GetTargetExeNames())) return;
+    if (!GetExeNameForWindow(hWnd, exeName))
+        return;
+    if (!IsTargetExe(exeName, GetTargetExeNames()))
+        return;
 
-    g_pendingSettleCount++;
-    HANDLE hThread = CreateThread(nullptr, 0, SettleAndApplyThread,
-                                   (LPVOID)hWnd, 0, nullptr);
-    if (hThread) {
-        CloseHandle(hThread);
-    } else {
-        g_pendingSettleCount--;
-    }
+    StartSettleTimer(hWnd);
 }
 
-void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
-                            LONG idObject, LONG idChild, DWORD, DWORD) {
+void CALLBACK WinEventProc(HWINEVENTHOOK,
+                           DWORD event,
+                           HWND hwnd,
+                           LONG idObject,
+                           LONG idChild,
+                           DWORD,
+                           DWORD) {
     if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) {
         return;
     }
@@ -498,12 +593,608 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
     OnCandidateWindowEvent(hwnd);
 }
 
+// ---------------------------------------------------------------------------
+// Copy hotkey
+// ---------------------------------------------------------------------------
+
+constexpr int kCopyHotkeyId = 1;
+constexpr UINT WM_APP_SETTINGS_CHANGED = WM_APP + 1;
+
+// Only touched by the event thread (RegisterHotKey is bound to the thread).
+bool g_hotkeyRegistered = false;
+
+std::wstring TrimAndLower(const std::wstring& text) {
+    size_t begin = text.find_first_not_of(L" \t");
+    if (begin == std::wstring::npos)
+        return L"";
+    size_t end = text.find_last_not_of(L" \t");
+
+    std::wstring result = text.substr(begin, end - begin + 1);
+    for (auto& c : result) {
+        c = (WCHAR)towlower(c);
+    }
+    return result;
+}
+
+// |name| must already be trimmed and lower-case. Returns 0 if unknown.
+UINT VirtualKeyFromName(const std::wstring& name) {
+    if (name.size() == 1) {
+        WCHAR c = name[0];
+        if (c >= L'a' && c <= L'z')
+            return (UINT)(c - L'a' + L'A');
+        if (c >= L'0' && c <= L'9')
+            return (UINT)c;
+        return 0;
+    }
+
+    if (name[0] == L'f' && name.size() <= 3) {
+        int number = 0;
+        bool allDigits = true;
+        for (size_t i = 1; i < name.size(); i++) {
+            if (name[i] < L'0' || name[i] > L'9') {
+                allDigits = false;
+                break;
+            }
+            number = number * 10 + (name[i] - L'0');
+        }
+        if (allDigits && number >= 1 && number <= 24) {
+            return VK_F1 + (UINT)(number - 1);
+        }
+    }
+
+    static const struct {
+        const WCHAR* name;
+        UINT vk;
+    } kNamedKeys[] = {
+        // clang-format off
+        {L"space", VK_SPACE},
+        {L"tab", VK_TAB},
+        {L"enter", VK_RETURN},
+        {L"return", VK_RETURN},
+        {L"backspace", VK_BACK},
+        {L"esc", VK_ESCAPE},
+        {L"escape", VK_ESCAPE},
+        {L"insert", VK_INSERT},
+        {L"ins", VK_INSERT},
+        {L"delete", VK_DELETE},
+        {L"del", VK_DELETE},
+        {L"home", VK_HOME},
+        {L"end", VK_END},
+        {L"pageup", VK_PRIOR},
+        {L"pgup", VK_PRIOR},
+        {L"pagedown", VK_NEXT},
+        {L"pgdn", VK_NEXT},
+        {L"up", VK_UP},
+        {L"down", VK_DOWN},
+        {L"left", VK_LEFT},
+        {L"right", VK_RIGHT},
+        {L"pause", VK_PAUSE},
+        {L"scrolllock", VK_SCROLL},
+        {L"printscreen", VK_SNAPSHOT},
+        {L"prtsc", VK_SNAPSHOT},
+        // clang-format on
+    };
+    for (const auto& entry : kNamedKeys) {
+        if (name == entry.name)
+            return entry.vk;
+    }
+
+    return 0;
+}
+
+// Parses text such as "Win+Ctrl+Alt+B". Requires exactly one non-modifier key.
+bool ParseHotkey(const std::wstring& text, UINT& modifiers, UINT& vk) {
+    modifiers = 0;
+    vk = 0;
+
+    size_t start = 0;
+    while (true) {
+        size_t plus = text.find(L'+', start);
+        std::wstring token = TrimAndLower(
+            text.substr(start, plus == std::wstring::npos ? std::wstring::npos
+                                                          : plus - start));
+
+        if (token == L"ctrl" || token == L"control") {
+            modifiers |= MOD_CONTROL;
+        } else if (token == L"alt") {
+            modifiers |= MOD_ALT;
+        } else if (token == L"shift") {
+            modifiers |= MOD_SHIFT;
+        } else if (token == L"win" || token == L"windows") {
+            modifiers |= MOD_WIN;
+        } else {
+            UINT key = token.empty() ? 0 : VirtualKeyFromName(token);
+            if (!key || vk)
+                return false;
+            vk = key;
+        }
+
+        if (plus == std::wstring::npos)
+            break;
+        start = plus + 1;
+    }
+
+    return vk != 0;
+}
+
+// Must be called on the event thread.
+void ReregisterHotkey() {
+    if (g_hotkeyRegistered) {
+        UnregisterHotKey(nullptr, kCopyHotkeyId);
+        g_hotkeyRegistered = false;
+    }
+
+    std::wstring text;
+    {
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        text = g_hotkeyText;
+    }
+
+    if (TrimAndLower(text).empty()) {
+        return;  // Hotkey disabled.
+    }
+
+    UINT modifiers, vk;
+    if (!ParseHotkey(text, modifiers, vk)) {
+        Wh_Log(L"Invalid copy hotkey \"%s\"", text.c_str());
+        return;
+    }
+
+    if (RegisterHotKey(nullptr, kCopyHotkeyId, modifiers | MOD_NOREPEAT, vk)) {
+        g_hotkeyRegistered = true;
+        Wh_Log(L"Copy hotkey \"%s\" registered", text.c_str());
+    } else {
+        Wh_Log(
+            L"RegisterHotKey failed for \"%s\" (error %u) - already in "
+            L"use by another app?",
+            text.c_str(), GetLastError());
+    }
+}
+
+bool IsShellWindow(HWND hWnd) {
+    WCHAR className[64];
+    if (!GetClassNameW(hWnd, className, ARRAYSIZE(className))) {
+        return false;
+    }
+
+    return _wcsicmp(className, L"Progman") == 0 ||
+           _wcsicmp(className, L"WorkerW") == 0 ||
+           _wcsicmp(className, L"Shell_TrayWnd") == 0 ||
+           _wcsicmp(className, L"Shell_SecondaryTrayWnd") == 0;
+}
+
+// ---------------------------------------------------------------------------
+// On-screen notification
+// ---------------------------------------------------------------------------
+
+enum class OsdKind { kSuccess, kError };
+
+constexpr WCHAR kOsdClassName[] = L"BorderlessFullscreenOsd";
+constexpr UINT_PTR kOsdHoldTimerId = 1;
+constexpr UINT_PTR kOsdFadeTimerId = 2;
+constexpr UINT kOsdHoldMs = 3000;
+constexpr UINT kOsdFadeIntervalMs = 15;
+constexpr BYTE kOsdFadeStep = 24;
+
+// DWM window attributes (Windows 11), spelled out as numbers so that older
+// SDK headers work too. Unsupported attributes are simply ignored.
+constexpr DWORD kDwmWindowCornerPreference = 33;
+constexpr DWORD kDwmBorderColor = 34;
+constexpr int kDwmCornerRound = 2;
+
+struct OsdState {
+    HWND hWnd = nullptr;
+    bool classRegistered = false;
+    OsdKind kind = OsdKind::kSuccess;
+    std::wstring title;
+    std::wstring subtitle;
+    BYTE alpha = 255;
+};
+
+// Only touched by the event thread.
+OsdState g_osd;
+
+struct OsdColors {
+    COLORREF background;
+    COLORREF border;
+    COLORREF title;
+    COLORREF subtitle;
+    COLORREF accent;
+};
+
+struct OsdFonts {
+    HFONT title;
+    HFONT subtitle;
+    HFONT icon;
+};
+
+struct OsdLayout {
+    int padX;
+    int padY;
+    int iconWidth;
+    int gap;
+    int lineGap;
+    int titleHeight;
+    int subtitleHeight;
+    int width;
+    int height;
+};
+
+int ScaleForDpi(int value, UINT dpi) {
+    return MulDiv(value, (int)dpi, 96);
+}
+
+OsdColors GetOsdColors(OsdKind kind) {
+    // Follow the system theme (taskbar/flyout surfaces). Dark if unknown.
+    DWORD lightTheme = 0;
+    DWORD size = sizeof(lightTheme);
+    RegGetValueW(HKEY_CURRENT_USER,
+                 L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\"
+                 L"Personalize",
+                 L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr,
+                 &lightTheme, &size);
+
+    bool success = kind == OsdKind::kSuccess;
+    if (lightTheme) {
+        return {RGB(249, 249, 249), RGB(215, 215, 215), RGB(26, 26, 26),
+                RGB(96, 96, 96), success ? RGB(15, 123, 15) : RGB(196, 43, 28)};
+    }
+    return {RGB(44, 44, 44), RGB(66, 66, 66), RGB(255, 255, 255),
+            RGB(200, 200, 200),
+            success ? RGB(108, 203, 95) : RGB(255, 153, 164)};
+}
+
+HFONT CreateOsdFont(PCWSTR face, int pixelHeight, int weight, UINT dpi) {
+    return CreateFontW(-ScaleForDpi(pixelHeight, dpi), 0, 0, 0, weight, FALSE,
+                       FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                       DEFAULT_PITCH | FF_DONTCARE, face);
+}
+
+OsdFonts CreateOsdFonts(UINT dpi) {
+    return {CreateOsdFont(L"Segoe UI", 15, FW_SEMIBOLD, dpi),
+            CreateOsdFont(L"Segoe UI", 13, FW_NORMAL, dpi),
+            CreateOsdFont(L"Segoe MDL2 Assets", 18, FW_NORMAL, dpi)};
+}
+
+void DestroyOsdFonts(const OsdFonts& fonts) {
+    DeleteObject(fonts.title);
+    DeleteObject(fonts.subtitle);
+    DeleteObject(fonts.icon);
+}
+
+OsdLayout ComputeOsdLayout(HDC hdc, const OsdFonts& fonts, UINT dpi) {
+    OsdLayout layout{};
+    layout.padX = ScaleForDpi(16, dpi);
+    layout.padY = ScaleForDpi(14, dpi);
+    layout.iconWidth = ScaleForDpi(24, dpi);
+    layout.gap = ScaleForDpi(12, dpi);
+    layout.lineGap = ScaleForDpi(2, dpi);
+
+    TEXTMETRIC metrics{};
+    SIZE titleSize{};
+    SIZE subtitleSize{};
+
+    HGDIOBJ previous = SelectObject(hdc, fonts.title);
+    GetTextMetrics(hdc, &metrics);
+    layout.titleHeight = metrics.tmHeight;
+    GetTextExtentPoint32W(hdc, g_osd.title.c_str(), (int)g_osd.title.size(),
+                          &titleSize);
+
+    SelectObject(hdc, fonts.subtitle);
+    GetTextMetrics(hdc, &metrics);
+    layout.subtitleHeight = metrics.tmHeight;
+    GetTextExtentPoint32W(hdc, g_osd.subtitle.c_str(),
+                          (int)g_osd.subtitle.size(), &subtitleSize);
+    SelectObject(hdc, previous);
+
+    int textWidth =
+        titleSize.cx > subtitleSize.cx ? titleSize.cx : subtitleSize.cx;
+    int maxTextWidth = ScaleForDpi(420, dpi);
+    if (textWidth > maxTextWidth) {
+        textWidth = maxTextWidth;
+    }
+
+    int minWidth = ScaleForDpi(260, dpi);
+    layout.width = layout.padX * 2 + layout.iconWidth + layout.gap + textWidth;
+    if (layout.width < minWidth) {
+        layout.width = minWidth;
+    }
+    layout.height = layout.padY * 2 + layout.titleHeight + layout.lineGap +
+                    layout.subtitleHeight;
+    return layout;
+}
+
+void PaintOsd(HWND hWnd) {
+    PAINTSTRUCT ps;
+    HDC hdc = BeginPaint(hWnd, &ps);
+
+    UINT dpi = GetDpiForWindow(hWnd);
+    OsdColors colors = GetOsdColors(g_osd.kind);
+    OsdFonts fonts = CreateOsdFonts(dpi);
+    OsdLayout layout = ComputeOsdLayout(hdc, fonts, dpi);
+
+    RECT client;
+    GetClientRect(hWnd, &client);
+    HBRUSH background = CreateSolidBrush(colors.background);
+    FillRect(hdc, &client, background);
+    DeleteObject(background);
+
+    SetBkMode(hdc, TRANSPARENT);
+    HGDIOBJ previousFont = GetCurrentObject(hdc, OBJ_FONT);
+
+    // Icon: check mark or cross (Segoe MDL2 Assets).
+    RECT iconRect = {layout.padX, 0, layout.padX + layout.iconWidth,
+                     client.bottom};
+    SelectObject(hdc, fonts.icon);
+    SetTextColor(hdc, colors.accent);
+    DrawTextW(hdc, g_osd.kind == OsdKind::kSuccess ? L"\uE73E" : L"\uE711", -1,
+              &iconRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+    int textLeft = layout.padX + layout.iconWidth + layout.gap;
+    int textRight = client.right - layout.padX;
+    UINT textFlags = DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS;
+
+    RECT titleRect = {textLeft, layout.padY, textRight,
+                      layout.padY + layout.titleHeight};
+    SelectObject(hdc, fonts.title);
+    SetTextColor(hdc, colors.title);
+    DrawTextW(hdc, g_osd.title.c_str(), -1, &titleRect, textFlags);
+
+    int subtitleTop = titleRect.bottom + layout.lineGap;
+    RECT subtitleRect = {textLeft, subtitleTop, textRight,
+                         subtitleTop + layout.subtitleHeight};
+    SelectObject(hdc, fonts.subtitle);
+    SetTextColor(hdc, colors.subtitle);
+    DrawTextW(hdc, g_osd.subtitle.c_str(), -1, &subtitleRect, textFlags);
+
+    SelectObject(hdc, previousFont);
+    DestroyOsdFonts(fonts);
+    EndPaint(hWnd, &ps);
+}
+
+void DestroyOsd() {
+    if (g_osd.hWnd) {
+        HWND hWnd = g_osd.hWnd;
+        g_osd.hWnd = nullptr;
+        DestroyWindow(hWnd);
+    }
+}
+
+LRESULT CALLBACK OsdWndProc(HWND hWnd,
+                            UINT message,
+                            WPARAM wParam,
+                            LPARAM lParam) {
+    switch (message) {
+        case WM_ERASEBKGND:
+            return 1;
+
+        case WM_NCHITTEST:
+            return HTTRANSPARENT;
+
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+
+        case WM_PAINT:
+            PaintOsd(hWnd);
+            return 0;
+
+        case WM_TIMER:
+            if (wParam == kOsdHoldTimerId) {
+                KillTimer(hWnd, kOsdHoldTimerId);
+                SetTimer(hWnd, kOsdFadeTimerId, kOsdFadeIntervalMs, nullptr);
+            } else if (wParam == kOsdFadeTimerId) {
+                if (g_osd.alpha <= kOsdFadeStep) {
+                    DestroyOsd();
+                } else {
+                    g_osd.alpha = (BYTE)(g_osd.alpha - kOsdFadeStep);
+                    SetLayeredWindowAttributes(hWnd, 0, g_osd.alpha, LWA_ALPHA);
+                }
+            }
+            return 0;
+    }
+
+    return DefWindowProc(hWnd, message, wParam, lParam);
+}
+
+bool RegisterOsdClass() {
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = OsdWndProc;
+    wc.hInstance = GetModuleHandle(nullptr);
+    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.lpszClassName = kOsdClassName;
+    g_osd.classRegistered = RegisterClassW(&wc) != 0;
+    return g_osd.classRegistered;
+}
+
+void UnregisterOsdClass() {
+    DestroyOsd();
+    if (g_osd.classRegistered) {
+        UnregisterClassW(kOsdClassName, GetModuleHandle(nullptr));
+        g_osd.classRegistered = false;
+    }
+}
+
+// Shows a small notification at the bottom center of the monitor with the
+// focused window. A notification that is still visible is replaced.
+void ShowOsd(OsdKind kind,
+             const std::wstring& title,
+             const std::wstring& subtitle) {
+    if (!g_osd.classRegistered) {
+        return;
+    }
+
+    DestroyOsd();
+
+    g_osd.kind = kind;
+    g_osd.title = title;
+    g_osd.subtitle = subtitle;
+    g_osd.alpha = 255;
+
+    // Work in physical pixels, whatever this process's DPI awareness is.
+    // The window keeps the DPI awareness it was created with.
+    DPI_AWARENESS_CONTEXT previousContext = SetThreadDpiAwarenessContext(
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    HMONITOR monitor =
+        MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY);
+
+    if (monitor && GetMonitorInfo(monitor, &mi)) {
+        // Created inside the target monitor, so that it gets that
+        // monitor's DPI.
+        HWND hWnd = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+                WS_EX_TRANSPARENT | WS_EX_LAYERED,
+            kOsdClassName, nullptr, WS_POPUP, mi.rcWork.left, mi.rcWork.top, 1,
+            1, nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
+
+        if (hWnd) {
+            g_osd.hWnd = hWnd;
+
+            UINT dpi = GetDpiForWindow(hWnd);
+            OsdColors colors = GetOsdColors(kind);
+            OsdFonts fonts = CreateOsdFonts(dpi);
+            HDC hdc = GetDC(nullptr);
+            OsdLayout layout = ComputeOsdLayout(hdc, fonts, dpi);
+            ReleaseDC(nullptr, hdc);
+            DestroyOsdFonts(fonts);
+
+            int workWidth = mi.rcWork.right - mi.rcWork.left;
+            int x = mi.rcWork.left + (workWidth - layout.width) / 2;
+            int y = mi.rcWork.bottom - layout.height - ScaleForDpi(48, dpi);
+
+            // Rounded corners and a thin border on Windows 11.
+            int cornerPreference = kDwmCornerRound;
+            DwmSetWindowAttribute(hWnd, kDwmWindowCornerPreference,
+                                  &cornerPreference, sizeof(cornerPreference));
+            COLORREF borderColor = colors.border;
+            DwmSetWindowAttribute(hWnd, kDwmBorderColor, &borderColor,
+                                  sizeof(borderColor));
+
+            SetLayeredWindowAttributes(hWnd, 0, g_osd.alpha, LWA_ALPHA);
+            SetWindowPos(hWnd, HWND_TOPMOST, x, y, layout.width, layout.height,
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetTimer(hWnd, kOsdHoldTimerId, kOsdHoldMs, nullptr);
+        }
+    }
+
+    if (previousContext) {
+        SetThreadDpiAwarenessContext(previousContext);
+    }
+}
+
+// Sound plus notification for a successful copy.
+void NotifyCopied(const std::wstring& exeName) {
+    MessageBeep(MB_ICONINFORMATION);
+    ShowOsd(OsdKind::kSuccess, exeName + L" detected",
+            L"Name copied to clipboard");
+}
+
+// Sound plus notification when nothing was copied.
+void NotifyNothingCopied(const std::wstring& reason) {
+    MessageBeep(MB_ICONERROR);
+    ShowOsd(OsdKind::kError, L"Nothing copied", reason);
+}
+
+// Puts text on the clipboard. Returns false on failure.
+bool CopyTextToClipboard(const std::wstring& text) {
+    size_t bytes = (text.size() + 1) * sizeof(WCHAR);
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!hMem) {
+        return false;
+    }
+
+    void* data = GlobalLock(hMem);
+    if (!data) {
+        GlobalFree(hMem);
+        return false;
+    }
+    memcpy(data, text.c_str(), bytes);
+    GlobalUnlock(hMem);
+
+    // The clipboard needs an owner window, otherwise SetClipboardData
+    // fails. A temporary message-only window of a system class will do.
+    HWND hOwner = CreateWindowEx(0, L"STATIC", nullptr, 0, 0, 0, 0, 0,
+                                 HWND_MESSAGE, nullptr, nullptr, nullptr);
+
+    // Another app may hold the clipboard open for a moment.
+    bool opened = false;
+    for (int i = 0; i < 10 && !opened; i++) {
+        opened = OpenClipboard(hOwner) != FALSE;
+        if (!opened) {
+            Sleep(20);
+        }
+    }
+
+    bool ok = false;
+    if (opened) {
+        ok = EmptyClipboard() &&
+             SetClipboardData(CF_UNICODETEXT, hMem) != nullptr;
+        CloseClipboard();
+    }
+
+    if (hOwner) {
+        DestroyWindow(hOwner);
+    }
+
+    if (!ok) {
+        GlobalFree(hMem);  // Only owned by the system after success.
+    }
+    return ok;
+}
+
+// Copies the executable name of the focused window to the clipboard.
+void HandleCopyHotkey() {
+    HWND hWnd = GetForegroundWindow();
+    if (!hWnd || !IsEligibleWindow(hWnd) || IsShellWindow(hWnd)) {
+        Wh_Log(L"Copy hotkey: no suitable focused window");
+        NotifyNothingCopied(L"No suitable window is in focus");
+        return;
+    }
+
+    std::wstring exeName;
+    if (!GetExeNameForWindow(hWnd, exeName)) {
+        Wh_Log(L"Copy hotkey: couldn't identify the process of %p", hWnd);
+        NotifyNothingCopied(L"Couldn't identify the focused app");
+        return;
+    }
+
+    // Windhawk's own windows are never a useful target.
+    if (_wcsicmp(exeName.c_str(), L"windhawk.exe") == 0) {
+        Wh_Log(L"Copy hotkey: ignoring windhawk.exe");
+        NotifyNothingCopied(L"Windhawk itself can't be added");
+        return;
+    }
+
+    if (IsTargetExe(exeName, GetTargetExeNames())) {
+        Wh_Log(L"Copy hotkey: %s is already in the list", exeName.c_str());
+        NotifyNothingCopied(exeName + L" is already in the list");
+        return;
+    }
+
+    if (!CopyTextToClipboard(exeName)) {
+        Wh_Log(L"Copy hotkey: couldn't access the clipboard");
+        NotifyNothingCopied(L"The clipboard isn't available");
+        return;
+    }
+
+    Wh_Log(L"Copy hotkey: copied %s", exeName.c_str());
+    NotifyCopied(exeName);
+}
+
 HWINEVENTHOOK g_hWinEventHookA;
 HWINEVENTHOOK g_hWinEventHookB;
 HANDLE g_eventThread;
 DWORD g_eventThreadId;
 
 DWORD WINAPI EventThreadProc(LPVOID) {
+    // Make sure the thread has a message queue, so that other threads can
+    // post messages to it right away.
+    MSG queueInit;
+    PeekMessage(&queueInit, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+
     // CREATE / DESTROY / SHOW
     g_hWinEventHookA =
         SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, nullptr,
@@ -517,13 +1208,37 @@ DWORD WINAPI EventThreadProc(LPVOID) {
         Wh_Log(L"SetWinEventHook failed");
     }
 
+    RegisterOsdClass();
+    ReregisterHotkey();
+
     // Catch apps that were already running when the mod started.
     RescanAllWindows();
 
     MSG msg;
-    while (GetMessage(&msg, nullptr, 0, 0)) {
+    while (GetMessage(&msg, nullptr, 0, 0) > 0) {
+        if (!msg.hwnd) {
+            if (msg.message == WM_HOTKEY && msg.wParam == kCopyHotkeyId) {
+                HandleCopyHotkey();
+                continue;
+            }
+
+            if (msg.message == WM_APP_SETTINGS_CHANGED) {
+                ReregisterHotkey();
+                RescanAllWindows();
+                continue;
+            }
+        }
+
         TranslateMessage(&msg);
         DispatchMessage(&msg);
+    }
+
+    CancelAllSettleTimers();
+    UnregisterOsdClass();
+
+    if (g_hotkeyRegistered) {
+        UnregisterHotKey(nullptr, kCopyHotkeyId);
+        g_hotkeyRegistered = false;
     }
 
     if (g_hWinEventHookA) {
@@ -542,24 +1257,24 @@ DWORD WINAPI EventThreadProc(LPVOID) {
 
 BOOL WhTool_ModInit() {
     LoadSettings();
-    g_eventThread = CreateThread(nullptr, 0, EventThreadProc, nullptr, 0,
-                                  &g_eventThreadId);
+    g_eventThread =
+        CreateThread(nullptr, 0, EventThreadProc, nullptr, 0, &g_eventThreadId);
     return TRUE;
 }
 
 void WhTool_ModSettingsChanged() {
     LoadSettings();
-    RescanAllWindows();
+
+    // Re-registering the hotkey and rescanning happen on the event thread,
+    // which owns the hotkey and keeps window handling on a single thread.
+    if (!g_eventThreadId ||
+        !PostThreadMessage(g_eventThreadId, WM_APP_SETTINGS_CHANGED, 0, 0)) {
+        Wh_Log(L"Couldn't notify the event thread about the settings change");
+    }
 }
 
 void WhTool_ModUninit() {
     g_shuttingDown = true;
-
-    // Give in-flight "let it settle" threads a chance to notice the
-    // shutdown flag and bail out before the mod is unloaded.
-    for (int i = 0; i < 40 && g_pendingSettleCount.load() > 0; i++) {
-        Sleep(50);
-    }
 
     if (g_eventThreadId) {
         PostThreadMessage(g_eventThreadId, WM_QUIT, 0, 0);
