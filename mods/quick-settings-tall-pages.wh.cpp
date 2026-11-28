@@ -124,7 +124,8 @@ void BumpAncestors(wux::FrameworkElement const& page, wux::FrameworkElement cons
     std::vector<wux::FrameworkElement> chain;
     bool reachedRegion = false;
     wux::DependencyObject current = page;
-    for (int i = 0; current && i < kMaxAncestorDepth; i++) {
+    // The page itself plus the same ancestor depth FindAncestor checks.
+    for (int i = 0; current && i <= kMaxAncestorDepth; i++) {
         if (auto fe = current.try_as<wux::FrameworkElement>()) {
             if (fe == region) {
                 reachedRegion = true;
@@ -206,7 +207,7 @@ void WriteRegionHeight(wux::FrameworkElement const& region, double value) {
     g_writing = false;
 }
 
-void Enforce() {
+void EnforceUnsafe() {
     auto region = g_region.get();
     if (!region || !g_pages) {
         return;
@@ -231,6 +232,16 @@ void Enforce() {
         g_overriding = false;
         UnbumpAncestors();
         WriteRegionHeight(region, g_lastSystemHeight);
+    }
+}
+
+// Runs from XAML event handlers and window hooks, where an escaping exception
+// would crash ShellHost.
+void Enforce() {
+    try {
+        EnforceUnsafe();
+    } catch (...) {
+        Wh_Log(L"Enforce error %08X", winrt::to_hresult());
     }
 }
 
@@ -259,11 +270,15 @@ void TrackRegion(wux::FrameworkElement const& region) {
             if (g_writing) {
                 return;
             }
-            auto region = sender.as<wux::FrameworkElement>();
-            // A write by the system: remember it for restoring later.
-            if (region.Height() != TargetHeight(region)) {
-                g_lastSystemHeight = region.Height();
-                g_overriding = false;
+            try {
+                auto region = sender.as<wux::FrameworkElement>();
+                // A write by the system: remember it for restoring later.
+                if (region.Height() != TargetHeight(region)) {
+                    g_lastSystemHeight = region.Height();
+                    g_overriding = false;
+                }
+            } catch (...) {
+                Wh_Log(L"Height callback error %08X", winrt::to_hresult());
             }
             Enforce();
         });
@@ -341,7 +356,11 @@ void OnPageElementConnected(void* target) {
     pending.loadedRevoker = element.Loaded(
         winrt::auto_revoke,
         [](wf::IInspectable const& sender, wux::RoutedEventArgs const&) {
-            OnPendingLoaded(sender.as<wux::FrameworkElement>());
+            try {
+                OnPendingLoaded(sender.as<wux::FrameworkElement>());
+            } catch (...) {
+                Wh_Log(L"Page lookup error %08X", winrt::to_hresult());
+            }
         });
     g_pending->push_back(std::move(pending));
 }
@@ -352,15 +371,23 @@ void RestoreAll() {
     }
     g_pages.reset();
     g_pending.reset();
-    UnbumpAncestors();
+    try {
+        UnbumpAncestors();
+    } catch (...) {
+        Wh_Log(L"Restore error %08X", winrt::to_hresult());
+    }
     g_bumped.reset();
 
-    if (auto region = g_region.get()) {
-        region.UnregisterPropertyChangedCallback(
-            wux::FrameworkElement::HeightProperty(), g_regionHeightToken);
-        if (g_overriding) {
-            WriteRegionHeight(region, g_lastSystemHeight);
+    try {
+        if (auto region = g_region.get()) {
+            region.UnregisterPropertyChangedCallback(
+                wux::FrameworkElement::HeightProperty(), g_regionHeightToken);
+            if (g_overriding) {
+                WriteRegionHeight(region, g_lastSystemHeight);
+            }
         }
+    } catch (...) {
+        Wh_Log(L"Restore error %08X", winrt::to_hresult());
     }
     g_region = nullptr;
     g_regionHeightToken = 0;
