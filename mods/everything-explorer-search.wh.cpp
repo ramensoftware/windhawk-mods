@@ -2594,6 +2594,7 @@ static HMODULE SystemModule(PCWSTR name) {
 static void HookSearchBoxText() {
     HMODULE fe = SystemModule(L"Windows.UI.FileExplorer.dll");
     if (!fe) return;
+    // Windows.UI.FileExplorer.dll
     WindhawkUtils::SYMBOL_HOOK windowsUiFileExplorerDllHooks[] = {
         {{LR"(public: virtual long __cdecl NavBarViewAdapter::SetSearchText(unsigned short const *,enum tagSBSST_FLAGS))"},
          (void**)&NavBarSetSearchText_Original, (void*)NavBarSetSearchText_Hook, true},
