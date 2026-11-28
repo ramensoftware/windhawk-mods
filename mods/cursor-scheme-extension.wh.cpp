@@ -1,13 +1,13 @@
 // ==WindhawkMod==
 // @id              cursor-scheme-extension
 // @name            Cursor Scheme Extension
-// @description     Replaces built-in application pointers with pointers from the selected Windows scheme
-// @description:ru-RU Заменяет встроенные курсоры приложений курсорами из выбранной схемы Windows
-// @description:es-ES Sustituye los punteros propios de las aplicaciones por los del esquema seleccionado en Windows
-// @description:de-DE Ersetzt anwendungseigene Mauszeiger durch die Zeiger des ausgewählten Windows-Schemas
-// @description:pt-BR Substitui os ponteiros dos aplicativos pelos do esquema selecionado no Windows
-// @description:zh-CN 将应用内置的鼠标指针替换为所选 Windows 方案中的指针
-// @version         1.0.3
+// @description     Replaces built-in application pointers with those from the selected Windows scheme and lets you adjust their transparency
+// @description:ru-RU Заменяет встроенные курсоры приложений курсорами из выбранной схемы Windows и позволяет настроить их прозрачность
+// @description:es-ES Sustituye los punteros propios de las aplicaciones por los del esquema seleccionado en Windows y permite ajustar su transparencia
+// @description:de-DE Ersetzt anwendungseigene Mauszeiger durch die des gewählten Windows-Schemas und bietet einstellbare Transparenz
+// @description:pt-BR Substitui os ponteiros dos aplicativos pelos do esquema selecionado no Windows e permite ajustar a transparência
+// @description:zh-CN 让应用内置的鼠标指针采用所选 Windows 方案，并可调整透明度
+// @version         1.2.9
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -17,7 +17,7 @@
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -ladvapi32
 // ==/WindhawkMod==
-// Build: 26
+// Build: 40
 
 // ==WindhawkModReadme==
 /*
@@ -49,6 +49,11 @@ Cursor artwork: Windows and Office by Microsoft, [W11 Concept](https://www.devia
 
 At the start of autoscroll, the pointer indicates vertical, horizontal, or both axes. Direction arrows use **Alternate select** (`Up`) from the Windows scheme, rotated to match the scrolling direction. Selection arrows use the same role. Transforms account for the pointer hotspot, and animated pointers retain their frame order and timing.
 
+### Additional features
+
+- **Smoothing** softens the edges of autoscroll and selection pointers.
+- **Transparency** adjusts the visibility of recognized pointers while using the mouse and after a pause.
+
 The interface is available in English, Russian, Spanish, German, Brazilian Portuguese, and Simplified Chinese.
 
 ### Limitations
@@ -69,6 +74,7 @@ Some of this mod's features may overlap with the following mods:
 
 - [Chromium Cursor Remap](https://windhawk.net/mods/chromium-cursor-remap) — additional cursor replacement in Chromium and Electron.
 - [Cursor Override](https://windhawk.net/mods/cursor-override) — additional cursor replacement using `.cur` and `.ani` files.
+- [Cursor Idle Fade](https://windhawk.net/mods/cursor-idle-fade) — fades standard Windows pointers after a pause. When using both mods, turn off **Transparency** in Cursor Scheme Extension.
 
 Do not use multiple mods to replace the same cursors in the same application: the final cursor appearance may depend on the order in which replacements are applied.
 
@@ -87,6 +93,8 @@ Select a pointer scheme in Windows, then open the mod's **Settings**. **Applicat
 Under **Application exclusions**, below the family switches, add one executable name or full path per row. A name matches any installation of that executable; a full path matches one location.
 
 **Smoothing** has separate switches for **Autoscroll activation**, **Autoscroll arrows**, and **Selection arrows**. Autoscroll smoothing covers all eight directions.
+
+**Transparency** sets how visible recognized system and application pointers are during mouse activity and after a pause. Use the same value for constant transparency. Mouse movement, clicks, and scrolling return the pointer to the active level. **Pointer categories** and **Application exclusions** apply to both levels. The feature is off by default. It requires the mod in the pointer's owning process and access to its window message queue.
 
 ## Links
 
@@ -346,6 +354,171 @@ Under **Application exclusions**, below the family switches, add one executable 
   $description:de-DE: "Glättet die Ränder der ersetzten Mauszeiger"
   $description:pt-BR: "Suavização das bordas dos ponteiros substitutos"
   $description:zh-CN: "平滑替换后指针的边缘"
+- transparencyEnabled: false
+  $name: "Transparency"
+  $name:ru-RU: "Прозрачность"
+  $name:es-ES: "Transparencia"
+  $name:de-DE: "Transparenz"
+  $name:pt-BR: "Transparência"
+  $name:zh-CN: "透明度"
+  $description: "At 0% the pointer is fully visible, at 100% it is hidden"
+  $description:ru-RU: "При 0% указатель полностью виден, при 100% скрыт"
+  $description:es-ES: "Con 0 % el puntero es totalmente visible, con 100 % queda oculto"
+  $description:de-DE: "Bei 0 % ist der Zeiger vollständig sichtbar, bei 100 % ist er ausgeblendet"
+  $description:pt-BR: "Com 0%, o ponteiro fica totalmente visível, com 100%, fica oculto"
+  $description:zh-CN: "0% 时指针完全可见，100% 时隐藏"
+- transparency:
+  - activePercent: 0
+    $name: "While active (%)"
+    $name:ru-RU: "При активности (%)"
+    $name:es-ES: "Durante la actividad (%)"
+    $name:de-DE: "Bei Aktivität (%)"
+    $name:pt-BR: "Durante a atividade (%)"
+    $name:zh-CN: "活动时 (%)"
+    $description: "Pointer transparency during mouse movement, clicks, and scrolling (at 100% the pointer is hidden)"
+    $description:ru-RU: "Постоянная прозрачность указателя при движении мыши, кликах и прокрутке (при 100% курсор скрыт)"
+    $description:es-ES: "Transparencia del puntero al mover el ratón, hacer clic o desplazarse (al 100 % queda oculto)"
+    $description:de-DE: "Zeigertransparenz bei Mausbewegung, Klicks und Scrollen (bei 100 % ist der Zeiger ausgeblendet)"
+    $description:pt-BR: "Transparência do ponteiro ao mover o mouse, clicar ou rolar (com 100%, o ponteiro fica oculto)"
+    $description:zh-CN: "移动、点击或滚动鼠标时的指针透明度（100% 时隐藏指针）"
+  - idlePercent: 90
+    $name: "While idle (%)"
+    $name:ru-RU: "При бездействии (%)"
+    $name:es-ES: "En inactividad (%)"
+    $name:de-DE: "Bei Inaktivität (%)"
+    $name:pt-BR: "Em inatividade (%)"
+    $name:zh-CN: "空闲时 (%)"
+    $description: "Pointer transparency after the delay before leaving the active state"
+    $description:ru-RU: "Прозрачность указателя после задержки перехода из активного состояния"
+    $description:es-ES: "Transparencia del puntero tras el retraso antes de salir del estado activo"
+    $description:de-DE: "Zeigertransparenz nach der Verzögerung bis zum Ende des aktiven Zustands"
+    $description:pt-BR: "Transparência do ponteiro após o atraso para sair do estado ativo"
+    $description:zh-CN: "离开活动状态的延迟结束后的指针透明度"
+  - idleDelaySeconds: 15
+    $name: "Delay (s)"
+    $name:ru-RU: "Задержка (с)"
+    $name:es-ES: "Retraso (s)"
+    $name:de-DE: "Verzögerung (s)"
+    $name:pt-BR: "Atraso (s)"
+    $name:zh-CN: "延迟 (秒)"
+    $description: "Time without mouse movement, clicks, or scrolling before the idle state begins"
+    $description:ru-RU: "Время без движения мыши, кликов и прокрутки до начала бездействия"
+    $description:es-ES: "Tiempo sin mover el ratón, hacer clic ni desplazarse antes de entrar en inactividad"
+    $description:de-DE: "Zeit ohne Mausbewegung, Klicks und Scrollen bis zum Beginn der Inaktivität"
+    $description:pt-BR: "Tempo sem mover o mouse, clicar ou rolar até entrar em inatividade"
+    $description:zh-CN: "进入空闲状态前鼠标没有移动、点击或滚动的时间"
+  - idleTransitionMs: 1000
+    $name: "Transition duration (ms)"
+    $name:ru-RU: "Длительность перехода (мс)"
+    $name:es-ES: "Duración de la transición (ms)"
+    $name:de-DE: "Übergangsdauer (ms)"
+    $name:pt-BR: "Duração da transição (ms)"
+    $name:zh-CN: "过渡时长 (毫秒)"
+    $description: "Time to change transparency after entering the idle state, 0 for an instant transition"
+    $description:ru-RU: "Время изменения прозрачности после перехода к бездействию, 0 — мгновенно"
+    $description:es-ES: "Tiempo para cambiar la transparencia tras entrar en inactividad, 0 para un cambio instantáneo"
+    $description:de-DE: "Zeit für die Änderung der Transparenz nach Beginn der Inaktivität, 0 für einen sofortigen Wechsel"
+    $description:pt-BR: "Tempo para alterar a transparência após entrar em inatividade, 0 para uma transição imediata"
+    $description:zh-CN: "进入空闲状态后改变透明度所需的时间，0 表示立即切换"
+  - restoreDurationMs: 200
+    $name: "Restore duration (ms)"
+    $name:ru-RU: "Длительность восстановления (мс)"
+    $name:es-ES: "Duración al restaurar (ms)"
+    $name:de-DE: "Dauer der Wiederherstellung (ms)"
+    $name:pt-BR: "Duração da restauração (ms)"
+    $name:zh-CN: "恢复时长 (毫秒)"
+    $description: "Time to return to the “While active” value, 0 for instant restoration"
+    $description:ru-RU: "Время возврата к значению «При активности», 0 — мгновенно"
+    $description:es-ES: "Tiempo para volver al valor «Durante la actividad», 0 para un retorno instantáneo"
+    $description:de-DE: "Zeit bis zur Rückkehr zum Wert „Bei Aktivität“, 0 für eine sofortige Wiederherstellung"
+    $description:pt-BR: "Tempo para voltar ao valor «Durante a atividade», 0 para restauração imediata"
+    $description:zh-CN: "恢复到“活动时”数值所需的时间，0 表示立即恢复"
+  - pointerTypes:
+    - normal: true
+      $name: "Normal pointer"
+      $name:ru-RU: "Обычный указатель"
+      $name:es-ES: "Puntero normal"
+      $name:de-DE: "Normaler Zeiger"
+      $name:pt-BR: "Ponteiro normal"
+      $name:zh-CN: "普通指针"
+      $description: "Default arrow pointer"
+      $description:ru-RU: "Основное состояние указателя-стрелки"
+      $description:es-ES: "Puntero de flecha en su estado normal"
+      $description:de-DE: "Standardzustand des Pfeilzeigers"
+      $description:pt-BR: "Estado padrão do ponteiro em forma de seta"
+      $description:zh-CN: "默认箭头指针"
+    - inputAndSelection: true
+      $name: "Input and selection"
+      $name:ru-RU: "Ввод и выделение"
+      $name:es-ES: "Entrada y selección"
+      $name:de-DE: "Eingabe und Auswahl"
+      $name:pt-BR: "Entrada e seleção"
+      $name:zh-CN: "输入与选择"
+      $description: "Text and pen pointers, and pointers for selecting text, cells, tables, and areas"
+      $description:ru-RU: "Текстовые указатели, перо и указатели выделения текста, ячеек, таблиц и областей"
+      $description:es-ES: "Punteros de texto y lápiz, y para seleccionar texto, celdas, tablas y áreas"
+      $description:de-DE: "Text- und Stiftzeiger sowie Zeiger zum Auswählen von Text, Zellen, Tabellen und Bereichen"
+      $description:pt-BR: "Ponteiros de texto e caneta e de seleção de texto, células, tabelas e áreas"
+      $description:zh-CN: "文本和笔指针，以及用于选择文本、单元格、表格和区域的指针"
+    - linksAndButtons: true
+      $name: "Links and buttons"
+      $name:ru-RU: "Ссылки и кнопки"
+      $name:es-ES: "Enlaces y botones"
+      $name:de-DE: "Links und Schaltflächen"
+      $name:pt-BR: "Links e botões"
+      $name:zh-CN: "链接与按钮"
+      $description: "Pointing hand over links and buttons, and pointers for help, map locations, or contacts"
+      $description:ru-RU: "Рука над ссылками и кнопками, указатели для вызова справки, выбора точки на карте или контакта"
+      $description:es-ES: "Mano sobre enlaces y botones, y punteros de ayuda, de ubicaciones en el mapa o de contactos"
+      $description:de-DE: "Hand über Links und Schaltflächen sowie Zeiger für Hilfe, Kartenorte oder Kontakte"
+      $description:pt-BR: "Mão sobre links e botões e ponteiros de ajuda, pontos no mapa ou contatos"
+      $description:zh-CN: "链接和按钮上的手形指针，以及帮助、地图位置或联系人指针"
+    - moveAndResize: false
+      $name: "Move and resize"
+      $name:ru-RU: "Перемещение и изменение размеров"
+      $name:es-ES: "Mover y cambiar tamaño"
+      $name:de-DE: "Verschieben und Größe ändern"
+      $name:pt-BR: "Mover e redimensionar"
+      $name:zh-CN: "移动与调整大小"
+      $description: "Window and object move pointers, and horizontal, vertical, and diagonal resize pointers"
+      $description:ru-RU: "Указатели перемещения окон и объектов, изменения размеров по горизонтали, вертикали и обеим диагоналям"
+      $description:es-ES: "Punteros para mover ventanas y objetos y cambiar su tamaño en horizontal, vertical y ambas diagonales"
+      $description:de-DE: "Zeiger zum Verschieben von Fenstern und Objekten und für horizontale, vertikale und diagonale Größenänderungen"
+      $description:pt-BR: "Ponteiros de movimento de janelas e objetos e de redimensionamento horizontal, vertical e diagonal"
+      $description:zh-CN: "移动窗口和对象的指针，以及横向、纵向和对角调整大小的指针"
+    - autoscroll: false
+      $name: "Autoscroll"
+      $name:ru-RU: "Автопрокрутка"
+      $name:es-ES: "Desplazamiento automático"
+      $name:de-DE: "Automatisches Scrollen"
+      $name:pt-BR: "Rolagem automática"
+      $name:zh-CN: "自动滚动"
+      $description: "Autoscroll activation pointers and arrows for all eight directions"
+      $description:ru-RU: "Указатели включения автопрокрутки по вертикали, горизонтали или обеим осям и стрелки всех восьми направлений"
+      $description:es-ES: "Punteros para activar el desplazamiento automático y flechas para las ocho direcciones"
+      $description:de-DE: "Zeiger zum Aktivieren des automatischen Scrollens und Pfeile für alle acht Richtungen"
+      $description:pt-BR: "Ponteiros de ativação da rolagem automática e setas nas oito direções"
+      $description:zh-CN: "自动滚动启动指针和八个方向的箭头"
+    - busyAndUnavailable: true
+      $name: "Busy and unavailable"
+      $name:ru-RU: "Ожидание и недоступность"
+      $name:es-ES: "Espera y no disponible"
+      $name:de-DE: "Warten und nicht verfügbar"
+      $name:pt-BR: "Espera e indisponibilidade"
+      $name:zh-CN: "等待与不可用"
+      $description: "Busy, working in background, unavailable, and the legacy arrow with a compact disc"
+      $description:ru-RU: "Указатели «Занят», «Фоновый режим» и «Недоступно», а также стрелка со значком компакт-диска"
+      $description:es-ES: "Punteros de espera, trabajo en segundo plano y no disponible, y la flecha antigua con un disco"
+      $description:de-DE: "Zeiger für Warten, Hintergrundaktivität und nicht verfügbar sowie der alte Pfeil mit CD"
+      $description:pt-BR: "Ponteiros ocupado, trabalho em segundo plano e indisponível e a seta antiga com um CD"
+      $description:zh-CN: "忙碌、后台运行、不可用指针，以及带光盘图标的旧式箭头"
+    $name: "Pointer categories"
+    $name:ru-RU: "Типы указателей"
+    $name:es-ES: "Tipos de puntero"
+    $name:de-DE: "Zeigertypen"
+    $name:pt-BR: "Tipos de ponteiro"
+    $name:zh-CN: "指针类型"
+  $name: " "
 */
 // ==/WindhawkModSettings==
 
@@ -356,6 +529,8 @@ Under **Application exclusions**, below the family switches, add one executable 
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -408,6 +583,141 @@ constexpr WORD kVerticalResizeId = 32645;
 constexpr WORD kMoveId = 32646;
 constexpr WORD kLinkId = 32649;
 constexpr int kShapeSize = 32;
+constexpr unsigned kTransparencySteps = 255;
+constexpr unsigned kResetTransparencyStep = kTransparencySteps + 1;
+constexpr DWORD kTransparencyMessageMaxAgeMs = 250;
+constexpr unsigned kMaxTransparencyVariants = 256;
+constexpr size_t kMaxTransparencyPixels = 4 * 1024 * 1024;
+constexpr ULONGLONG kCursorSourceProbeIntervalMs = 1000;
+constexpr DWORD kTransparencyFrameMs = 10;
+constexpr DWORD kTransparencySyncMs = 125;
+
+constexpr unsigned TransparencyStepForPercent(unsigned percent) {
+    return kTransparencySteps - ((100 - percent) * kTransparencySteps + 50) / 100;
+}
+
+enum class PointerGroup {
+    Normal, InputAndSelection, LinksAndButtons, MoveAndResize, Autoscroll,
+    BusyAndUnavailable, Unknown,
+};
+
+constexpr PointerGroup PointerGroupForSystemId(WORD id) {
+    switch (id) {
+    case kArrowId:
+        return PointerGroup::Normal;
+    case kTextId: case kCrossId: case 32516: case 32631:
+        return PointerGroup::InputAndSelection;
+    case kLinkId: case 32651: case 32671: case 32672:
+        return PointerGroup::LinksAndButtons;
+    case kNwseResizeId: case kNeswResizeId: case kHorizontalResizeId:
+    case kVerticalResizeId: case kMoveId:
+        return PointerGroup::MoveAndResize;
+    case 32514: case 32648: case 32650: case 32663:
+        return PointerGroup::BusyAndUnavailable;
+    default:
+        return id >= kFirstAutoscrollId && id <= kLastAutoscrollId
+            ? PointerGroup::Autoscroll : PointerGroup::Unknown;
+    }
+}
+
+constexpr PointerGroup PointerGroupForType(CursorType type) {
+    switch (type) {
+    case CursorType::AutoscrollOrigin: case CursorType::AutoscrollArrows:
+        return PointerGroup::Autoscroll;
+    case CursorType::Link:
+        return PointerGroup::LinksAndButtons;
+    case CursorType::Resize: case CursorType::Move:
+        return PointerGroup::MoveAndResize;
+    default:
+        return PointerGroup::InputAndSelection;
+    }
+}
+
+constexpr unsigned GroupBit(PointerGroup group) {
+    return group == PointerGroup::Unknown ? 0 : 1u << static_cast<unsigned>(group);
+}
+
+struct PointerTransparencySettings {
+    bool enabled = false;
+    unsigned activePercent = 0;
+    unsigned idlePercent = 0;
+    unsigned groups = 0;
+    ULONGLONG idleDelayMs = 1000;
+    ULONGLONG idleTransitionMs = 0;
+    ULONGLONG restoreMs = 0;
+
+    bool HasEffect() const {
+        return enabled && groups && (activePercent || idlePercent);
+    }
+};
+
+class TransparencyRamp {
+public:
+    void SnapTo(unsigned step, ULONGLONG now) {
+        current_ = from_ = target_ = step;
+        start_ = now;
+        duration_ = 0;
+    }
+
+    void SetTarget(unsigned step, ULONGLONG duration, ULONGLONG now) {
+        if (step != target_) {
+            start_ = now;
+            from_ = current_;
+            target_ = step;
+            duration_ = duration;
+        }
+    }
+
+    unsigned ValueAt(ULONGLONG now) {
+        const auto elapsed = now - start_;
+        if (elapsed >= duration_) {
+            current_ = target_;
+        } else {
+            const double progress = static_cast<double>(elapsed) / static_cast<double>(duration_);
+            const double weight = progress * progress * (3 - 2 * progress);
+            current_ = static_cast<unsigned>(std::lround(
+                std::lerp(static_cast<double>(from_), static_cast<double>(target_), weight)));
+        }
+        return current_;
+    }
+
+    bool InProgress(ULONGLONG now) const {
+        return now - start_ < duration_ && from_ != target_;
+    }
+
+private:
+    unsigned current_ = 0;
+    unsigned from_ = 0;
+    unsigned target_ = 0;
+    ULONGLONG start_ = 0;
+    ULONGLONG duration_ = 0;
+};
+
+unsigned PointerTransparencyStep(TransparencyRamp& ramp, const PointerTransparencySettings& settings,
+                                 bool idle, ULONGLONG now) {
+    const auto active = TransparencyStepForPercent(settings.activePercent);
+    const auto inactive = TransparencyStepForPercent(settings.idlePercent);
+    if (active == inactive) {
+        ramp.SnapTo(active, now);
+        return active;
+    }
+    const auto [low, high] = std::minmax(active, inactive);
+    const auto current = ramp.ValueAt(now);
+    if (current < low || current > high) {
+        ramp.SnapTo(std::clamp(current, low, high), now);
+    }
+    ramp.SetTarget(idle ? inactive : active,
+                   idle ? settings.idleTransitionMs : settings.restoreMs, now);
+    const auto requested = ramp.ValueAt(now);
+    if (requested == active || requested == inactive) {
+        return requested;
+    }
+    // Limit cached images per transition while keeping native alpha precision
+    // for small changes.
+    constexpr unsigned maxIntervals = 32;
+    const unsigned interval = (high - low + maxIntervals - 1) / maxIntervals;
+    return low + ((requested - low) / interval) * interval;
+}
 
 constexpr std::array kMappings = {
     CursorMapping{32652, Role::Vertical, CursorType::AutoscrollOrigin},
@@ -546,6 +856,7 @@ struct CursorImage {
     std::vector<uint32_t> mask;
     std::vector<uint32_t> color;
     std::vector<uint32_t> smoothPixels;
+    bool colorHasAlpha = false;
 
     bool operator==(const CursorImage&) const = default;
 };
@@ -556,6 +867,42 @@ struct CursorFrame {
 
     bool operator==(const CursorFrame&) const = default;
 };
+
+const std::vector<uint32_t>& TransparencyPixels(const CursorImage& image) {
+    return image.colorHasAlpha ? image.color : image.smoothPixels;
+}
+
+CursorImage MakeTransparentImage(const CursorImage& original, unsigned step) {
+    const auto& source = TransparencyPixels(original);
+    if (source.empty() && step < TransparencyStepForPercent(50)) {
+        return original;
+    }
+    CursorImage image;
+    image.width = original.width;
+    image.height = original.height;
+    image.hotX = original.hotX;
+    image.hotY = original.hotY;
+    const size_t pixels = size_t(image.width) * image.height;
+    image.mask.assign(pixels, 0x00FFFFFF);
+    const auto opacity = kTransparencySteps - step;
+    if (!opacity || source.empty()) {
+        // AND = 1 and XOR = 0 leaves the background unchanged.
+        image.mask.resize(pixels * 2);
+        return image;
+    }
+    image.color.resize(pixels);
+    for (size_t i = 0; i < pixels; ++i) {
+        const uint32_t pixel = source[i];
+        const uint32_t alpha = ((pixel >> 24) * opacity + kTransparencySteps / 2) / kTransparencySteps;
+        if (alpha) {
+            // Native cursor bitmaps take straight BGRA. Win32 applies alpha when drawing.
+            image.color[i] = (pixel & 0x00FFFFFF) | (alpha << 24);
+            image.mask[i] = 0;
+            image.colorHasAlpha = true;
+        }
+    }
+    return image;
+}
 
 struct CursorSource {
     std::vector<CursorFrame> frames;
@@ -599,6 +946,13 @@ struct CursorInstance {
     size_t slot;
     bool smooth;
     std::shared_ptr<const CursorSource> source;
+};
+
+struct TransparencyVariant {
+    HCURSOR cursor;
+    HCURSOR original;
+    std::shared_ptr<const CursorSource> source;
+    unsigned step;
 };
 
 struct HostWindow {
@@ -724,6 +1078,31 @@ std::vector<CursorInstance> g_instances;
 std::mutex g_mutex;
 std::once_flag g_referenceShapesInit;
 std::atomic<bool> g_hasInstances;
+std::atomic<bool> g_hasTransparencyVariants;
+std::vector<TransparencyVariant> g_transparencyVariants;
+size_t g_transparencyPixels;
+std::shared_ptr<const CursorSource> g_transparencySource;
+HCURSOR g_transparencySourceHandle;
+uint64_t g_transparencySourceRevision;
+ULONGLONG g_nextTransparencySourceProbe;
+uint64_t g_schemeRevision;
+PointerTransparencySettings g_pointerTransparency;
+std::atomic<unsigned> g_activeTransparencyStep;
+thread_local struct {
+    std::optional<unsigned> step;
+    DWORD timestamp = 0;
+} g_pointerTransparencyRequest;
+UINT g_transparencyMessage;
+std::atomic<HWND> g_transparencyWindow;
+std::condition_variable g_transparencyRestored;
+std::mutex g_observerMutex;
+HANDLE g_observerStop;
+HANDLE g_observerWake;
+HANDLE g_observerThread;
+decltype(&DispatchMessageW) g_dispatchMessageWOriginal;
+decltype(&DispatchMessageA) g_dispatchMessageAOriginal;
+decltype(&DefWindowProcW) g_defWindowProcWOriginal;
+decltype(&DefWindowProcA) g_defWindowProcAOriginal;
 std::atomic<uint32_t> g_enabledTargets;
 std::atomic<uint32_t> g_enabledTypes;
 std::atomic<bool> g_isOffice;
@@ -882,13 +1261,7 @@ std::vector<uint32_t> DrawAlphaCursor(HCURSOR cursor, HDC dc, int width, int hei
     return result;
 }
 
-std::vector<uint32_t> PrepareSmoothPixels(HCURSOR cursor, HDC dc,
-                                        const CursorImage& image) {
-    if (std::any_of(image.color.begin(), image.color.end(),
-                    [](uint32_t pixel) { return pixel >> 24; })) {
-        return DrawAlphaCursor(cursor, dc, image.width, image.height);
-    }
-
+std::vector<uint32_t> MaskToAlphaPixels(const CursorImage& image) {
     const size_t count = size_t(image.width) * image.height;
     std::vector<uint32_t> result(count);
     for (size_t i = 0; i < count; ++i) {
@@ -943,10 +1316,13 @@ std::optional<CursorImage> ReadCursorBitmaps(HCURSOR cursor, const ICONINFO& inf
                         image.color)) {
             return std::nullopt;
         }
+        image.colorHasAlpha = std::any_of(image.color.begin(), image.color.end(),
+                                         [](uint32_t pixel) { return pixel >> 24; });
     }
 
     if (prepareSmoothing) {
-        image.smoothPixels = PrepareSmoothPixels(cursor, dc.value, image);
+        image.smoothPixels = image.colorHasAlpha ? DrawAlphaCursor(cursor, dc.value, image.width, image.height)
+                                               : MaskToAlphaPixels(image);
     }
     return image;
 }
@@ -1498,12 +1874,13 @@ void AppendCursorFrame(RiffBuffer& riff, const CursorImage& image) {
     riff.EndChunk(chunk);
 }
 
-HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping, bool smooth) {
+template <typename Transform>
+HCURSOR MakeCursorSequence(const CursorSource& source, Transform transform) {
     if (source.frames.empty()) {
         return nullptr;
     }
     if (source.frames.size() == 1) {
-        return MakeCursor(TransformCursor(source.frames.front().image, mapping, smooth));
+        return MakeCursor(transform(source.frames.front().image));
     }
     // RIFF ACON holds one transformed CUR per source step and the original rates.
     RiffBuffer riff;
@@ -1524,7 +1901,7 @@ HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping
     const auto frames = riff.BeginChunk("LIST");
     riff.bytes.insert(riff.bytes.end(), {'f', 'r', 'a', 'm'});
     for (const auto& frame : source.frames) {
-        const auto image = TransformCursor(frame.image, mapping, smooth);
+        const auto image = transform(frame.image);
         if (image.width > 256 || image.height > 256) {
             return nullptr;
         }
@@ -1534,6 +1911,12 @@ HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping
     riff.EndChunk(container);
     return CreateIconFromResourceEx(riff.bytes.data(), static_cast<DWORD>(riff.bytes.size()),
                                     FALSE, 0x00030000, 0, 0, 0);
+}
+
+HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping, bool smooth) {
+    return MakeCursorSequence(source, [&](const CursorImage& image) {
+        return TransformCursor(image, mapping, smooth);
+    });
 }
 
 bool WatchCursorSettings() {
@@ -1568,36 +1951,17 @@ void CheckCursorSettings() {
 
     if (g_changeEvent && WaitForSingleObject(g_changeEvent, 0) == WAIT_OBJECT_0) {
         g_needsRefresh.fill(true);
+        ++g_schemeRevision;
         if (!WatchCursorSettings()) {
             CloseSettingsWatch();
         }
     }
 }
 
-bool RefreshSource(Role role) {
-    const size_t index = static_cast<size_t>(role);
-    const bool prepareSmoothing = std::any_of(
-        kMappings.begin(), kMappings.end(), [role](const CursorMapping& mapping) {
-            return mapping.role == role && (g_smoothingTypes & TypeBit(mapping.type));
-        });
-    const HCURSOR cursor = LoadCursorW(nullptr, kRoleIds[index]);
-    if (!cursor) {
-        g_needsRefresh[index] = true;
-        return false;
-    }
-    const auto frameInfo = CursorFrameInfo();
-    DWORD steps = 1;
-    DWORD duration = 0;
-    HCURSOR firstFrame = frameInfo ? frameInfo(cursor, 0, 0, &duration, &steps) : cursor;
-    const bool animated = firstFrame && steps > 1;
-    auto& previous = g_sources[index];
-    if (!g_needsRefresh[index] && animated && previous &&
-        previous->firstAnimationFrame == firstFrame) {
-        g_nextSourceProbe[index] = GetTickCount64() + 1000;
-        return true;
-    }
+CursorSource ReadCursorSource(HCURSOR cursor, bool prepareSmoothing, HCURSOR firstFrame,
+                              DWORD steps, GetCursorFrameInfoFn frameInfo) {
     CursorSource source;
-    if (animated) {
+    if (firstFrame && steps > 1) {
         constexpr DWORD maxSteps = 256;
         constexpr size_t maxPixels = 512 * 1024;
         size_t pixels = 0;
@@ -1622,6 +1986,32 @@ bool RefreshSource(Role role) {
     } else if (auto image = ReadCursor(cursor, prepareSmoothing)) {
         source.frames.push_back({std::move(*image), 0});
     }
+    return source;
+}
+
+bool RefreshSource(Role role) {
+    const size_t index = static_cast<size_t>(role);
+    const bool prepareSmoothing = std::any_of(
+        kMappings.begin(), kMappings.end(), [role](const CursorMapping& mapping) {
+            return mapping.role == role && (g_smoothingTypes & TypeBit(mapping.type));
+        });
+    const HCURSOR cursor = LoadCursorW(nullptr, kRoleIds[index]);
+    if (!cursor) {
+        g_needsRefresh[index] = true;
+        return false;
+    }
+    const auto frameInfo = CursorFrameInfo();
+    DWORD steps = 1;
+    DWORD duration = 0;
+    HCURSOR firstFrame = frameInfo ? frameInfo(cursor, 0, 0, &duration, &steps) : cursor;
+    const bool animated = firstFrame && steps > 1;
+    auto& previous = g_sources[index];
+    if (!g_needsRefresh[index] && animated && previous &&
+        previous->firstAnimationFrame == firstFrame) {
+        g_nextSourceProbe[index] = GetTickCount64() + kCursorSourceProbeIntervalMs;
+        return true;
+    }
+    auto source = ReadCursorSource(cursor, prepareSmoothing, firstFrame, steps, frameInfo);
 
     if (!previous || source != *previous) {
         for (size_t i = 0; i < kMappings.size(); ++i) {
@@ -1639,7 +2029,7 @@ bool RefreshSource(Role role) {
     g_needsRefresh[index] = false;
     // Registry notifications refresh immediately. A bounded fallback also sees
     // SetSystemCursor changes and works when the registry watch is unavailable.
-    g_nextSourceProbe[index] = GetTickCount64() + 1000;
+    g_nextSourceProbe[index] = GetTickCount64() + kCursorSourceProbeIntervalMs;
     return true;
 }
 
@@ -1794,14 +2184,377 @@ bool ReplacementEnabled(CursorMatch match) {
            (g_enabledTypes.load(std::memory_order_acquire) & TypeBit(kMappings[match.slot].type));
 }
 
+const TransparencyVariant* FindTransparencyVariant(HCURSOR cursor) {
+    const auto found = std::find_if(g_transparencyVariants.begin(), g_transparencyVariants.end(),
+        [cursor](const auto& variant) { return variant.cursor == cursor; });
+    return found == g_transparencyVariants.end() ? nullptr : &*found;
+}
 
 HCURSOR LogicalCursor(HCURSOR cursor) {
+    if (const auto* variant = FindTransparencyVariant(cursor)) {
+        cursor = variant->original;
+    }
     for (const auto& instance : g_instances) {
         if (instance.cursor == cursor) {
             return instance.original;
         }
     }
     return cursor;
+}
+
+PointerGroup ReadSystemPointerGroup(HCURSOR cursor) {
+    ICONINFOEXW info{sizeof(info)};
+    if (!GetIconInfoExW(cursor, &info)) {
+        return PointerGroup::Unknown;
+    }
+    IconBitmaps bitmaps;
+    bitmaps.hbmMask = info.hbmMask;
+    bitmaps.hbmColor = info.hbmColor;
+    if (!info.fIcon && (HasModuleName(info.szModName, L"USER32") ||
+                        HasModuleName(info.szModName, L"user32.dll"))) {
+        return PointerGroupForSystemId(info.wResID);
+    }
+    // Custom schemes can load a system role from a cursor file.
+    constexpr WORD systemIds[] = {kArrowId, kTextId, kCrossId, 32514, 32516, 32631,
+        kNwseResizeId, kNeswResizeId, kHorizontalResizeId, kVerticalResizeId, kMoveId,
+        32648, kLinkId, 32650, 32651, 32663, 32671, 32672};
+    for (const auto id : systemIds) {
+        if (cursor == LoadCursorW(nullptr, MAKEINTRESOURCEW(id))) {
+            return PointerGroupForSystemId(id);
+        }
+    }
+    return PointerGroup::Unknown;
+}
+
+PointerGroup PointerGroupForCursor(HCURSOR cursor, CursorMatch match) {
+    if (match.slot != kUnknownSlot) {
+        return PointerGroupForType(kMappings[match.slot].type);
+    }
+    thread_local HCURSOR classified;
+    thread_local PointerGroup group = PointerGroup::Unknown;
+    if (cursor != classified) {
+        group = ReadSystemPointerGroup(cursor);
+        classified = cursor;
+    }
+    return group;
+}
+
+PointerGroup IdentifyPointerGroup(HCURSOR cursor) {
+    {
+        std::lock_guard lock(g_mutex);
+        for (const auto& instance : g_instances) {
+            if (instance.cursor == cursor) {
+                return PointerGroupForType(kMappings[instance.slot].type);
+            }
+        }
+    }
+    return PointerGroupForCursor(cursor, IdentifyCursor(cursor));
+}
+
+HCURSOR TransparentCursorFor(HCURSOR original, unsigned step) {
+    const auto now = GetTickCount64();
+    if (g_transparencySourceHandle != original || g_transparencySourceRevision != g_schemeRevision ||
+        now >= g_nextTransparencySourceProbe) {
+        const auto frameInfo = CursorFrameInfo();
+        DWORD steps = 1;
+        DWORD rate = 0;
+        const HCURSOR first = frameInfo ? frameInfo(original, 0, 0, &rate, &steps) : original;
+        auto source = ReadCursorSource(original, false, first, steps, frameInfo);
+        for (auto& frame : source.frames) {
+            // Mask-derived pixels have binary alpha, so the same pixels also work for smoothing.
+            if (!frame.image.colorHasAlpha) {
+                frame.image.smoothPixels = MaskToAlphaPixels(frame.image);
+            }
+        }
+        // System cursor artwork can change without a new handle or registry event.
+        const auto cached = std::find_if(g_transparencyVariants.begin(), g_transparencyVariants.end(),
+            [&](const auto& variant) {
+                return variant.original == original && variant.source->frames == source.frames;
+            });
+        if (source.frames.empty()) {
+            g_transparencySource.reset();
+        } else if (cached != g_transparencyVariants.end()) {
+            g_transparencySource = cached->source;
+        } else {
+            g_transparencySource = std::make_shared<const CursorSource>(std::move(source));
+        }
+        g_transparencySourceHandle = original;
+        g_transparencySourceRevision = g_schemeRevision;
+        g_nextTransparencySourceProbe = now + kCursorSourceProbeIntervalMs;
+    }
+    if (!g_transparencySource) {
+        return original;
+    }
+    const auto& frames = g_transparencySource->frames;
+    const bool usesInversion = std::all_of(frames.begin(), frames.end(),
+        [](const auto& frame) { return TransparencyPixels(frame.image).empty(); });
+    if (usesInversion) {
+        if (step < TransparencyStepForPercent(50)) {
+            return original;
+        }
+        step = kTransparencySteps;
+    }
+    for (const auto& variant : g_transparencyVariants) {
+        if (variant.original == original && variant.source == g_transparencySource && variant.step == step) {
+            return variant.cursor;
+        }
+    }
+    // Published handles can still be selected in an attached input queue.
+    // Keep them valid, and cap the number created per process.
+    size_t pixels = 0;
+    for (const auto& frame : frames) {
+        pixels += size_t(frame.image.width) * frame.image.height;
+    }
+    if (g_transparencyVariants.size() >= kMaxTransparencyVariants ||
+        pixels > kMaxTransparencyPixels - g_transparencyPixels) {
+        return original;
+    }
+    const HCURSOR cursor = MakeCursorSequence(*g_transparencySource, [step](const CursorImage& image) {
+        return MakeTransparentImage(image, step);
+    });
+    if (!cursor) {
+        return original;
+    }
+    try {
+        g_transparencyVariants.push_back({cursor, original, g_transparencySource, step});
+    } catch (...) {
+        DestroyCursor(cursor);
+        throw;
+    }
+    g_transparencyPixels += pixels;
+    g_hasTransparencyVariants.store(true);
+    return cursor;
+}
+
+HWND PointerOwnerWindow() {
+    GUITHREADINFO foreground{sizeof(foreground)};
+    if (GetGUIThreadInfo(0, &foreground) && foreground.hwndCapture) {
+        return foreground.hwndCapture;
+    }
+    return CursorWindowAtPointer();
+}
+
+HWND PointerOwnerOnCurrentThread() {
+    // WindowFromPoint can synchronously call a window on this thread.
+    thread_local bool lookingUp;
+    if (lookingUp) {
+        return nullptr;
+    }
+    lookingUp = true;
+    const auto window = PointerOwnerWindow();
+    lookingUp = false;
+    return GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId() ? window : nullptr;
+}
+
+bool TransparencyMessageIsCurrent(DWORD timestamp) {
+    return DWORD(GetTickCount() - timestamp) <= kTransparencyMessageMaxAgeMs;
+}
+
+std::optional<unsigned> ObservedPointerTransparencyStep() {
+    const auto& request = g_pointerTransparencyRequest;
+    return request.step && TransparencyMessageIsCurrent(request.timestamp)
+        ? request.step : std::nullopt;
+}
+
+// Called with g_mutex held.
+HCURSOR SelectTransparencyVariant(HCURSOR original, unsigned step, PointerGroup group, HWND window) {
+    if (!step || !window || g_stopping || !g_pointerTransparency.HasEffect() || g_processExcluded.load() ||
+        !(g_pointerTransparency.groups & GroupBit(group)) ||
+        (g_hasExclusions.load() && IsExcludedHostWindow(window))) {
+        return original;
+    }
+    CheckCursorSettings();
+    return TransparentCursorFor(original, step);
+}
+
+void DisplayPointerTransparency(HWND window, HCURSOR current, HCURSOR original, HCURSOR display) {
+    // SetCursor can synchronously call out to application code.
+    if (display != current) {
+        g_setCursorOriginal(display);
+    }
+    const auto selected = g_getCursorOriginal();
+    {
+        std::lock_guard lock(g_mutex);
+        if (display != original && selected == display) {
+            if (!g_stopping && g_pointerTransparency.HasEffect() && !g_processExcluded.load()) {
+                g_transparencyWindow.store(window);
+                return;
+            }
+        } else {
+            if (g_transparencyWindow.compare_exchange_strong(window, nullptr)) {
+                g_transparencyRestored.notify_all();
+            }
+            return;
+        }
+    }
+    // Settings or unload can race a native SetCursor callback.
+    g_setCursorOriginal(original);
+}
+
+void RefreshDisplayedPointerTransparency(HWND window, unsigned step) {
+    const HCURSOR current = g_getCursorOriginal();
+    HCURSOR original = current;
+    {
+        std::lock_guard lock(g_mutex);
+        if (const auto* variant = FindTransparencyVariant(current)) {
+            original = variant->original;
+        }
+    }
+    if (step) {
+        CURSORINFO visible{sizeof(visible)};
+        if (!original || !GetCursorInfo(&visible) || !(visible.flags & CURSOR_SHOWING) ||
+            visible.hCursor != current) {
+            return;
+        }
+    }
+
+    thread_local HCURSOR classified;
+    thread_local PointerGroup group = PointerGroup::Unknown;
+    if (step && original != classified) {
+        group = IdentifyPointerGroup(original);
+        classified = original;
+    }
+    HCURSOR display;
+    {
+        std::lock_guard lock(g_mutex);
+        display = SelectTransparencyVariant(original, step, group, window);
+    }
+    DisplayPointerTransparency(window, current, original, display);
+}
+
+void ApplyPointerTransparency(HWND window, unsigned step) {
+    if (GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId()) {
+        return;
+    }
+    if (step == kResetTransparencyStep) {
+        g_pointerTransparencyRequest = {};
+        RefreshDisplayedPointerTransparency(window, 0);
+    } else if (const HWND owner = PointerOwnerOnCurrentThread()) {
+        g_pointerTransparencyRequest = {step, GetTickCount()};
+        RefreshDisplayedPointerTransparency(owner, step);
+    }
+}
+
+HCURSOR DefaultCursorForHit(HWND window, int hit, LONG_PTR style) {
+    if (hit == HTCLIENT) {
+        // A class without a cursor leaves the current cursor to the application.
+        return reinterpret_cast<HCURSOR>(GetClassLongPtrW(window, GCLP_HCURSOR));
+    }
+    WORD cursorId = kArrowId;
+    if (style & WS_THICKFRAME) {
+        switch (hit) {
+        case HTLEFT: case HTRIGHT:
+            cursorId = kHorizontalResizeId;
+            break;
+        case HTTOP: case HTBOTTOM:
+            cursorId = kVerticalResizeId;
+            break;
+        case HTTOPLEFT: case HTBOTTOMRIGHT:
+            cursorId = kNwseResizeId;
+            break;
+        case HTTOPRIGHT: case HTBOTTOMLEFT:
+            cursorId = kNeswResizeId;
+            break;
+        }
+    }
+    return LoadCursorW(nullptr, MAKEINTRESOURCEW(cursorId));
+}
+
+bool SelectTransparentDefaultCursor(HWND window, HWND owner, WPARAM wParam, LPARAM lParam, unsigned step) {
+    const int hit = static_cast<short>(LOWORD(lParam));
+    const WORD mouseMessage = HIWORD(lParam);
+    if ((hit < HTCLIENT || hit > HTHELP) ||
+        (mouseMessage != WM_MOUSEMOVE && mouseMessage != WM_NCMOUSEMOVE)) {
+        return false;
+    }
+    const DWORD thread = GetCurrentThreadId();
+    if (GetWindowThreadProcessId(window, nullptr) != thread) {
+        return false;
+    }
+    const auto style = GetWindowLongPtrW(window, GWL_STYLE);
+    const HWND parent = style & WS_CHILD ? GetParent(window) : nullptr;
+    if (parent && GetWindowThreadProcessId(parent, nullptr) != thread) {
+        return false;
+    }
+    const HCURSOR original = DefaultCursorForHit(window, hit, style);
+    if (!original) {
+        return false;
+    }
+    const auto group = IdentifyPointerGroup(original);
+    HCURSOR display;
+    {
+        std::lock_guard lock(g_mutex);
+        display = SelectTransparencyVariant(original, step, group, owner);
+    }
+    if (display == original) {
+        return false;
+    }
+    // Preserve the WM_SETCURSOR parent-first contract. When the parent defers,
+    // select the transparent cursor without first displaying the opaque one.
+    if (!parent || !SendMessageW(parent, WM_SETCURSOR, wParam, lParam)) {
+        DisplayPointerTransparency(owner, g_getCursorOriginal(), original, display);
+    }
+    return true;
+}
+
+LRESULT DefaultWindowProcForPointer(decltype(&DefWindowProcW) original, HWND window,
+                                    UINT message, WPARAM wParam, LPARAM lParam) {
+    thread_local bool refreshing;
+    if (message != WM_SETCURSOR || refreshing || g_processExcluded.load()) {
+        return original(window, message, wParam, lParam);
+    }
+    const auto step = ObservedPointerTransparencyStep().value_or(g_activeTransparencyStep.load());
+    const auto owner = reinterpret_cast<HWND>(wParam);
+    if (!step || GetWindowThreadProcessId(owner, nullptr) != GetCurrentThreadId()) {
+        return original(window, message, wParam, lParam);
+    }
+    try {
+        if (SelectTransparentDefaultCursor(window, owner, wParam, lParam, step)) {
+            return TRUE;
+        }
+    } catch (...) {
+        // Preserve native cursor handling when the variant cannot be prepared.
+    }
+    const auto result = original(window, message, wParam, lParam);
+    refreshing = true;
+    try {
+        RefreshDisplayedPointerTransparency(owner, step);
+    } catch (...) {
+    }
+    refreshing = false;
+    return result;
+}
+
+LRESULT WINAPI DefWindowProcWHook(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    return DefaultWindowProcForPointer(g_defWindowProcWOriginal, window, message, wParam, lParam);
+}
+
+LRESULT WINAPI DefWindowProcAHook(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    return DefaultWindowProcForPointer(g_defWindowProcAOriginal, window, message, wParam, lParam);
+}
+
+bool HandlePointerTransparencyMessage(const MSG* message) {
+    if (!message || !g_transparencyMessage || message->message != g_transparencyMessage) {
+        return false;
+    }
+    const auto step = message->wParam;
+    if (step == kResetTransparencyStep ||
+        (step <= kTransparencySteps && TransparencyMessageIsCurrent(DWORD(message->lParam)))) {
+        try {
+            ApplyPointerTransparency(message->hwnd, static_cast<unsigned>(step));
+        } catch (...) {
+            ApplyPointerTransparency(message->hwnd, kResetTransparencyStep);
+        }
+    }
+    return true;
+}
+
+LRESULT WINAPI DispatchMessageWHook(const MSG* message) {
+    return HandlePointerTransparencyMessage(message) ? 0 : g_dispatchMessageWOriginal(message);
+}
+
+LRESULT WINAPI DispatchMessageAHook(const MSG* message) {
+    return HandlePointerTransparencyMessage(message) ? 0 : g_dispatchMessageAOriginal(message);
 }
 
 HCURSOR InstanceFor(Replacement& image, HCURSOR original,
@@ -1858,7 +2611,7 @@ public:
 };
 
 HCURSOR WINAPI GetCursorHook() {
-    if (!g_hasInstances.load()) {
+    if (!g_hasInstances.load() && !g_hasTransparencyVariants.load()) {
         return g_getCursorOriginal();
     }
     std::lock_guard lock(g_mutex);
@@ -1868,7 +2621,10 @@ HCURSOR WINAPI GetCursorHook() {
 HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
     try {
         const bool enabled = ReplacementEnabled(match);
-        if (!enabled && !g_hasInstances.load()) {
+        const auto observedStep = ObservedPointerTransparencyStep();
+        const bool checkTransparency = cursor && g_transparencyMessage && !g_processExcluded.load() &&
+            observedStep.value_or(g_activeTransparencyStep.load()) != 0;
+        if (!enabled && !checkTransparency && !g_hasInstances.load() && !g_hasTransparencyVariants.load()) {
             return g_setCursorOriginal(cursor);
         }
 
@@ -1899,6 +2655,8 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
             previousWindow = hostWindow;
             findingHostWindow = false;
         }
+        const auto pointerOwner = checkTransparency && hostReady ? PointerOwnerOnCurrentThread() : nullptr;
+        const auto pointerGroup = pointerOwner ? PointerGroupForCursor(cursor, match) : PointerGroup::Unknown;
 
         std::unique_lock lock(g_mutex);
         HCURSOR display = cursor;
@@ -1935,12 +2693,24 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
             }
         }
 
+        const auto base = display;
+        display = SelectTransparencyVariant(base, observedStep.value_or(g_activeTransparencyStep.load()),
+                                            pointerGroup, pointerOwner);
         ActiveCursorCall active;
         lock.unlock();
         // SetCursor emits synchronous WinEvents. No shared-state lock may span it.
         const HCURSOR previous = g_setCursorOriginal(display);
         lock.lock();
         const HCURSOR logicalPrevious = LogicalCursor(previous);
+        if (display != base && g_getCursorOriginal() == display) {
+            if (!g_stopping && g_pointerTransparency.HasEffect() && !g_processExcluded.load()) {
+                g_transparencyWindow.store(pointerOwner);
+            } else {
+                lock.unlock();
+                g_setCursorOriginal(base);
+                return logicalPrevious;
+            }
+        }
         lock.unlock();
         return logicalPrevious;
     } catch (...) {
@@ -1951,7 +2721,7 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
 HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
     try {
         // Also accept handles obtained through a visual snapshot API.
-        if (g_hasInstances.load()) {
+        if (g_hasInstances.load() || g_hasTransparencyVariants.load()) {
             std::lock_guard lock(g_mutex);
             cursor = LogicalCursor(cursor);
         }
@@ -1960,6 +2730,217 @@ HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
         return SetCursorForMatch(cursor, match);
     } catch (...) {
         return g_setCursorOriginal(cursor);
+    }
+}
+
+PointerTransparencySettings ReadPointerTransparencySettings() {
+    constexpr std::array switches = {
+        std::pair{PointerGroup::Normal, L"transparency.pointerTypes.normal"},
+        std::pair{PointerGroup::InputAndSelection, L"transparency.pointerTypes.inputAndSelection"},
+        std::pair{PointerGroup::LinksAndButtons, L"transparency.pointerTypes.linksAndButtons"},
+        std::pair{PointerGroup::MoveAndResize, L"transparency.pointerTypes.moveAndResize"},
+        std::pair{PointerGroup::Autoscroll, L"transparency.pointerTypes.autoscroll"},
+        std::pair{PointerGroup::BusyAndUnavailable, L"transparency.pointerTypes.busyAndUnavailable"},
+    };
+    PointerTransparencySettings settings;
+    settings.enabled = Wh_GetIntSetting(L"transparencyEnabled") != 0;
+    settings.activePercent = static_cast<unsigned>(std::clamp(Wh_GetIntSetting(L"transparency.activePercent"), 0, 100));
+    settings.idlePercent = static_cast<unsigned>(std::clamp(Wh_GetIntSetting(L"transparency.idlePercent"), 0, 100));
+    settings.idleDelayMs = 1000ULL * (std::max)(1, Wh_GetIntSetting(L"transparency.idleDelaySeconds"));
+    settings.idleTransitionMs = (std::max)(0, Wh_GetIntSetting(L"transparency.idleTransitionMs"));
+    settings.restoreMs = (std::max)(0, Wh_GetIntSetting(L"transparency.restoreDurationMs"));
+    for (const auto& [group, name] : switches) {
+        if (Wh_GetIntSetting(name)) {
+            settings.groups |= GroupBit(group);
+        }
+    }
+    return settings;
+}
+
+PointerTransparencySettings CurrentPointerTransparencySettings() {
+    std::lock_guard lock(g_mutex);
+    return g_stopping ? PointerTransparencySettings{} : g_pointerTransparency;
+}
+
+// The shell process owns one mouse observer for the session. The callback
+// runs on the observer thread and does not alter the input event.
+thread_local ULONGLONG g_observedMouseActivity;
+
+ULONGLONG TransparencyTimeMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+LRESULT CALLBACK ObserveMouseActivity(int code, WPARAM event, LPARAM data) {
+    if (code == HC_ACTION) {
+        g_observedMouseActivity = TransparencyTimeMs();
+    }
+    return CallNextHookEx(nullptr, code, event, data);
+}
+
+bool PostTransparency(HWND window, unsigned step) {
+    return window && g_transparencyMessage &&
+           PostMessageW(window, g_transparencyMessage, step, static_cast<LPARAM>(GetTickCount()));
+}
+
+struct TransparencyDelivery {
+    HWND window = nullptr;
+    unsigned step = 0;
+    ULONGLONG time = 0;
+
+    bool NeedsFrame(HWND target, unsigned level, ULONGLONG now, bool animating) const {
+        // Skip identical animation frames and retain occasional synchronization
+        // if a level is held for a long time.
+        return !animating || window != target || step != level || now - time >= kTransparencySyncMs;
+    }
+};
+
+DWORD WINAPI RunPointerTransparencyObserver(void*) {
+    DWORD shellPid = 0;
+    while (!GetWindowThreadProcessId(GetShellWindow(), &shellPid)) {
+        if (WaitForSingleObject(g_observerStop, 100) != WAIT_TIMEOUT) {
+            return 0;
+        }
+    }
+    if (shellPid != GetCurrentProcessId()) {
+        return 0;
+    }
+    MSG message;
+    PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<PCWSTR>(&ObserveMouseActivity), &module)) {
+        return 0;
+    }
+    const HHOOK mouseHook = SetWindowsHookExW(WH_MOUSE_LL, ObserveMouseActivity, module, 0);
+    if (!mouseHook) {
+        return 0;
+    }
+
+    const HANDLE frameTimer = CreateWaitableTimerExW(nullptr, nullptr,
+        CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_MODIFY_STATE | SYNCHRONIZE);
+    bool frameTimerRunning = false;
+    g_observedMouseActivity = TransparencyTimeMs();
+    TransparencyRamp ramp;
+    HWND window = nullptr;
+    unsigned previousStep = 0;
+    TransparencyDelivery lastDelivery;
+    bool havePoint = false;
+    POINT previousPoint{};
+    const HANDLE signals[] = {g_observerStop, g_observerWake, frameTimer};
+    for (;;) {
+        const auto settings = CurrentPointerTransparencySettings();
+        if (!settings.HasEffect()) {
+            break;
+        }
+        const auto now = TransparencyTimeMs();
+        POINT point{};
+        if (GetCursorPos(&point)) {
+            if (havePoint && (point.x != previousPoint.x || point.y != previousPoint.y)) {
+                g_observedMouseActivity = now;
+            }
+            previousPoint = point;
+            havePoint = true;
+        }
+        const HWND owner = PointerOwnerWindow();
+        if (GetWindowThreadProcessId(owner, nullptr) != GetWindowThreadProcessId(window, nullptr)) {
+            PostTransparency(window, kResetTransparencyStep);
+            ramp.SnapTo(TransparencyStepForPercent(settings.activePercent), now);
+            previousStep = 0;
+            g_observedMouseActivity = now;
+        }
+        window = owner;
+
+        const auto elapsed = now >= g_observedMouseActivity ? now - g_observedMouseActivity : 0;
+        const bool hasTransition = settings.activePercent != settings.idlePercent;
+        const bool idle = window && hasTransition && elapsed >= settings.idleDelayMs;
+        const auto step = PointerTransparencyStep(ramp, settings, idle, now);
+        const bool animating = ramp.InProgress(now);
+        if ((step || previousStep || settings.activePercent) &&
+            lastDelivery.NeedsFrame(window, step, now, animating) &&
+            PostTransparency(window, step)) {
+            lastDelivery = {window, step, now};
+        }
+        previousStep = step;
+
+        if (frameTimer && animating && !frameTimerRunning) {
+            LARGE_INTEGER firstFrame{};
+            firstFrame.QuadPart = -static_cast<LONGLONG>(kTransparencyFrameMs) * 10'000;
+            frameTimerRunning = SetWaitableTimer(
+                frameTimer, &firstFrame, kTransparencyFrameMs, nullptr, nullptr, FALSE);
+        } else if (!animating && frameTimerRunning) {
+            CancelWaitableTimer(frameTimer);
+            frameTimerRunning = false;
+        }
+        DWORD wait = frameTimerRunning ? INFINITE : (animating ? kTransparencyFrameMs : kTransparencySyncMs);
+        if (hasTransition && !idle && elapsed < settings.idleDelayMs) {
+            wait = static_cast<DWORD>((std::min)(ULONGLONG(wait), settings.idleDelayMs - elapsed));
+        }
+        const auto result = MsgWaitForMultipleObjectsEx(frameTimerRunning ? 3 : 2, signals, wait,
+                                                       QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (result == WAIT_OBJECT_0 || result == WAIT_FAILED) {
+            break;
+        }
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            DispatchMessageW(&message);
+        }
+    }
+    PostTransparency(window, kResetTransparencyStep);
+    if (frameTimer) {
+        CloseHandle(frameTimer);
+    }
+    UnhookWindowsHookEx(mouseHook);
+    return 0;
+}
+
+void StopPointerTransparencyObserver() {
+    if (g_observerThread) {
+        SetEvent(g_observerStop);
+        WaitForSingleObject(g_observerThread, INFINITE);
+        CloseHandle(g_observerThread);
+        CloseHandle(g_observerStop);
+        CloseHandle(g_observerWake);
+        g_observerThread = g_observerStop = g_observerWake = nullptr;
+    }
+}
+
+void UpdatePointerTransparencyObserver() {
+    if (!g_transparencyMessage || !HasModuleName(ProcessImagePath(GetCurrentProcess()), L"explorer.exe")) {
+        return;
+    }
+    const auto settings = CurrentPointerTransparencySettings();
+    std::lock_guard lock(g_observerMutex);
+    if (!settings.HasEffect()) {
+        StopPointerTransparencyObserver();
+        return;
+    }
+    if (g_observerThread && WaitForSingleObject(g_observerThread, 0) == WAIT_TIMEOUT) {
+        SetEvent(g_observerWake);
+        return;
+    }
+    StopPointerTransparencyObserver();
+    g_observerStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_observerWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_observerStop && g_observerWake) {
+        g_observerThread = CreateThread(nullptr, 0, RunPointerTransparencyObserver, nullptr, 0, nullptr);
+    }
+    if (!g_observerThread) {
+        if (g_observerStop) CloseHandle(g_observerStop);
+        if (g_observerWake) CloseHandle(g_observerWake);
+        g_observerStop = g_observerWake = nullptr;
+    }
+}
+
+void RestorePointerBeforeUnload() {
+    const HWND window = g_transparencyWindow.load();
+    if (window && GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId()) {
+        ApplyPointerTransparency(window, kResetTransparencyStep);
+    } else if (PostTransparency(window, kResetTransparencyStep)) {
+        std::unique_lock lock(g_mutex);
+        g_transparencyRestored.wait_for(lock, std::chrono::milliseconds(125), [window] {
+            return g_transparencyWindow.load() != window;
+        });
     }
 }
 
@@ -2008,6 +2989,7 @@ void UpdateSettings() {
     auto exclusions = ReadExcludedApplications();
     const bool processExcluded = !exclusions.empty() &&
         IsExcluded(ProcessImagePath(GetCurrentProcess()), exclusions);
+    const auto pointerTransparency = ReadPointerTransparencySettings();
     std::lock_guard lock(g_mutex);
     const uint32_t changedSmoothing = g_smoothingTypes ^ smoothingTypes;
     if (changedSmoothing) {
@@ -2023,6 +3005,9 @@ void UpdateSettings() {
     g_processExcluded.store(processExcluded, std::memory_order_release);
     g_enabledTargets.store(enabledTargets, std::memory_order_release);
     g_enabledTypes.store(enabledTypes, std::memory_order_release);
+    g_pointerTransparency = pointerTransparency;
+    g_activeTransparencyStep.store(pointerTransparency.HasEffect()
+        ? TransparencyStepForPercent(pointerTransparency.activePercent) : 0);
 }
 
 }  // namespace
@@ -2040,18 +3025,39 @@ BOOL Wh_ModInit() {
         CloseSettingsWatch();
         return FALSE;
     }
+    const UINT transparencyMessage = RegisterWindowMessageW(L"Windhawk.CursorSchemeExtension.PointerTransparency.v2");
+    if (transparencyMessage &&
+        WindhawkUtils::SetFunctionHook(DispatchMessageW, DispatchMessageWHook, &g_dispatchMessageWOriginal) &&
+        WindhawkUtils::SetFunctionHook(DispatchMessageA, DispatchMessageAHook, &g_dispatchMessageAOriginal)) {
+        g_transparencyMessage = transparencyMessage;
+        WindhawkUtils::SetFunctionHook(DefWindowProcW, DefWindowProcWHook, &g_defWindowProcWOriginal);
+        WindhawkUtils::SetFunctionHook(DefWindowProcA, DefWindowProcAHook, &g_defWindowProcAOriginal);
+    }
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    UpdatePointerTransparencyObserver();
 }
 
 void Wh_ModSettingsChanged() {
     UpdateSettings();
+    UpdatePointerTransparencyObserver();
+    if (!CurrentPointerTransparencySettings().HasEffect() || g_processExcluded.load()) {
+        RestorePointerBeforeUnload();
+    }
 }
 
-
-
 void Wh_ModBeforeUninit() {
-    std::lock_guard lock(g_mutex);
-    g_stopping = true;
+    {
+        std::lock_guard lock(g_mutex);
+        g_stopping = true;
+    }
+    {
+        std::lock_guard lock(g_observerMutex);
+        StopPointerTransparencyObserver();
+    }
+    RestorePointerBeforeUnload();
 }
 
 void Wh_ModUninit() {
@@ -2077,5 +3083,10 @@ void Wh_ModUninit() {
     // the application's pointer without running code from an unloaded image.
     g_instances.clear();
     g_hasInstances.store(false);
+    g_transparencyVariants.clear();
+    g_transparencyPixels = 0;
+    g_hasTransparencyVariants.store(false);
+    g_transparencySource.reset();
+    g_transparencySourceHandle = nullptr;
     g_hostWindow = {};
 }
