@@ -381,6 +381,19 @@ static void Refresh(Stream& st) {
     if (m != st.n)
         memset(st.z, 0, sizeof st.z);
     st.n = m;
+    if (st.f.kind >= 2 && m) {
+        // Integer formats hard-clip: lower the preamp so the whole cascade
+        // (curve + manual EQ) never boosts above 0 dBFS.
+        double peak = -99;
+        for (int k = 0; k < 120; k++) {
+            double f = 20 * pow(1000.0, k / 119.0), r = 0;
+            for (int j = 0; j < m; j++)
+                r += MagDb(st.bq[j], f, st.f.rate);
+            peak = r > peak ? r : peak;
+        }
+        if (pre + peak > 0)
+            pre = (float)-peak;
+    }
     st.pre = powf(10.f, pre / 20);
     st.ver = v1;
 }
@@ -459,6 +472,11 @@ typedef HRESULT(STDMETHODCALLTYPE* Init_t)(IAudioClient*,
                                            REFERENCE_TIME,
                                            const WAVEFORMATEX*,
                                            LPCGUID);
+typedef HRESULT(STDMETHODCALLTYPE* InitShared_t)(IAudioClient*,
+                                                 DWORD,
+                                                 UINT32,
+                                                 const WAVEFORMATEX*,
+                                                 LPCGUID);
 typedef HRESULT(STDMETHODCALLTYPE* GetService_t)(IAudioClient*, REFIID, void**);
 typedef HRESULT(STDMETHODCALLTYPE* GetBuffer_t)(IAudioRenderClient*,
                                                 UINT32,
@@ -467,6 +485,7 @@ typedef HRESULT(STDMETHODCALLTYPE* Release_t)(IAudioRenderClient*,
                                               UINT32,
                                               DWORD);
 static Init_t Init_o;
+static InitShared_t InitShared_o;
 static GetService_t GS_o;
 static GetBuffer_t GB_o;
 static Release_t RB_o;
@@ -483,6 +502,22 @@ static HRESULT STDMETHODCALLTYPE Init_h(IAudioClient* t,
         Fmt ff = {};
         if (m == AUDCLNT_SHAREMODE_SHARED && f)
             ff = ParseFmt(f);
+        AcquireSRWLockExclusive(&g_lk);
+        g_clients[t] = ff;
+        ReleaseSRWLockExclusive(&g_lk);
+    }
+    return hr;
+}
+
+// IAudioClient3::InitializeSharedAudioStream never goes through Initialize.
+static HRESULT STDMETHODCALLTYPE InitShared_h(IAudioClient* t,
+                                              DWORD fl,
+                                              UINT32 period,
+                                              const WAVEFORMATEX* f,
+                                              LPCGUID g) {
+    HRESULT hr = InitShared_o(t, fl, period, f, g);
+    if (SUCCEEDED(hr)) {
+        Fmt ff = f ? ParseFmt(f) : Fmt{};
         AcquireSRWLockExclusive(&g_lk);
         g_clients[t] = ff;
         ReleaseSRWLockExclusive(&g_lk);
@@ -551,18 +586,32 @@ static void ForgetKey(void* key) {
 #define THISCALL __thiscall
 #endif
 typedef void(THISCALL* ThisCallVoid_t)(void*);
-static ThisCallVoid_t ACDtor_o, RCCleanup_o;
+static ThisCallVoid_t ACDtor_o;
 
 static void THISCALL ACDtor_h(void* obj) {
     ForgetKey((char*)obj + sizeof(void*));
     ACDtor_o(obj);
 }
 
-// CAudioRenderClient's destructor is inlined on x86; it always calls Cleanup.
-static void THISCALL RCCleanup_h(void* obj) {
+// CAudioRenderClient::~CAudioRenderClient exists as a symbol on x64 only; on
+// x86 it is inlined into the scalar deleting destructor. Do not hook
+// CAudioRenderClient::Cleanup instead: it also runs on quiesce, app-state
+// change and stream disconnection, while the app keeps using the object.
+#ifdef _WIN64
+typedef void(THISCALL* RCKill_t)(void*);
+static RCKill_t RCKill_o;
+static void THISCALL RCKill_h(void* obj) {
     ForgetKey((char*)obj + 2 * sizeof(void*));
-    RCCleanup_o(obj);
+    RCKill_o(obj);
 }
+#else
+typedef void*(THISCALL* RCKill_t)(void*, unsigned);
+static RCKill_t RCKill_o;
+static void* THISCALL RCKill_h(void* obj, unsigned flags) {
+    ForgetKey((char*)obj + 2 * sizeof(void*));
+    return RCKill_o(obj, flags);
+}
+#endif
 
 // The WASAPI implementation classes of AudioSes.dll, resolved by symbol. Each
 // entry lists the x64 name and the x86 name (the one that exists is used).
@@ -599,15 +648,29 @@ static bool HookAudioSes(HMODULE audioSes) {
          &ACDtor_o,
          ACDtor_h,
          true},
-        {{L"public: void __cdecl CAudioRenderClient::Cleanup(void)",
-          L"public: void __thiscall CAudioRenderClient::Cleanup(void)"},
-         &RCCleanup_o,
-         RCCleanup_h,
+        {{L"public: virtual long __cdecl "
+          L"CAudioClient::InitializeSharedAudioStream(unsigned long,unsigned "
+          L"int,struct tWAVEFORMATEX const *,struct _GUID const *)",
+          L"public: virtual long __stdcall "
+          L"CAudioClient::InitializeSharedAudioStream(unsigned long,unsigned "
+          L"int,struct tWAVEFORMATEX const *,struct _GUID const *)"},
+         &InitShared_o,
+         InitShared_h,
+         true},
+#ifdef _WIN64
+        {{L"public: virtual __cdecl "
+          L"CAudioRenderClient::~CAudioRenderClient(void)"},
+#else
+        {{L"public: virtual void * __thiscall "
+          L"CAudioRenderClient::`scalar deleting destructor'(unsigned int)"},
+#endif
+         &RCKill_o,
+         RCKill_h,
          true},
     };
     bool ok = WindhawkUtils::HookSymbols(audioSes, audioSesDllHooks,
                                          ARRAYSIZE(audioSesDllHooks));
-    if (ok && (!ACDtor_o || !RCCleanup_o))
+    if (ok && (!ACDtor_o || !RCKill_o))
         Wh_Log(L"AudioSes cleanup hooks missing: per-stream state will leak");
     return ok;
 }
