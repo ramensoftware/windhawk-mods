@@ -23,6 +23,11 @@ This mod resizes the Quick Settings box (`ControlCenterRegion`) only while a
 sub-page is open. Going back to the main panel restores the height Windows
 chose.
 
+![The volume mixer sub-page with the mod enabled](https://raw.githubusercontent.com/ceeprus/windhawk-mods/assets/quick-settings-tall-pages/volume-mixer.png)
+
+A sub-page that is already open when the mod is enabled keeps its old
+height until you open it again.
+
 Set the height under Settings. The default is 1300. The value is in effective
 pixels, so at 150% display scale 1300 covers 1950 physical pixels. The mod
 keeps the box at least 40 px shorter than the screen, and the lowest value it
@@ -47,7 +52,6 @@ Tested on build 26200.
 #include <atomic>
 #include <cmath>
 #include <optional>
-#include <string_view>
 #include <vector>
 
 #undef GetCurrentTime
@@ -60,6 +64,9 @@ namespace wf = winrt::Windows::Foundation;
 namespace wux = winrt::Windows::UI::Xaml;
 
 double g_height = 1300;
+
+// How far up the tree the page, PageWindow and ControlCenterRegion are looked for.
+constexpr int kMaxAncestorDepth = 16;
 
 // Everything below runs on the Quick Settings UI thread.
 
@@ -117,7 +124,7 @@ void BumpAncestors(wux::FrameworkElement const& page, wux::FrameworkElement cons
     std::vector<wux::FrameworkElement> chain;
     bool reachedRegion = false;
     wux::DependencyObject current = page;
-    for (int i = 0; current && i < 12; i++) {
+    for (int i = 0; current && i < kMaxAncestorDepth; i++) {
         if (auto fe = current.try_as<wux::FrameworkElement>()) {
             if (fe == region) {
                 reachedRegion = true;
@@ -162,7 +169,7 @@ void UnbumpAncestors() {
 }
 
 wux::FrameworkElement FindAncestor(wux::DependencyObject element, bool (*match)(wux::FrameworkElement const&)) {
-    for (int i = 0; element && i < 16; i++) {
+    for (int i = 0; element && i < kMaxAncestorDepth; i++) {
         element = wux::Media::VisualTreeHelper::GetParent(element);
         if (auto fe = element.try_as<wux::FrameworkElement>()) {
             if (match(fe)) {
