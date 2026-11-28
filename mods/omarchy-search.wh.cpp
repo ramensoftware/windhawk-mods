@@ -7,15 +7,23 @@
 // @github          https://github.com/bad-benny
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -lgdiplus -ldwmapi -lgdi32 -luser32 -lole32 -luuid -lshell32 -lshlwapi -lpowrprof
+// @compilerOptions -lgdiplus -ldwmapi -lgdi32 -luser32 -lole32 -luuid -lshell32 -lshlwapi -lpowrprof -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Omarchy Search
 
+![Omarchy Search](https://raw.githubusercontent.com/bad-benny/omarchy-search-preview/main/menu.png)
+
 A Windows take on the Omarchy menu (Super+Space): a centered search card on a
 dimmed screen. Type to filter, move with the arrow keys, and press Enter.
+
+[Spotlight Launcher](https://windhawk.net/mods/spotlight-launcher) is one search
+box. This menu opens on Apps, Settings, Folders, Windows, and Power, and a
+query stays inside the section you opened. Escape steps back through those
+sections. [Modern Run Dialog UI](https://windhawk.net/mods/modern-run-dialog-ui)
+restyles the Run dialog.
 
 It searches the Start menu, a set of Settings pages, your folders, and the
 windows you have open. A calculation such as `12*8+15%` is answered in the
@@ -63,7 +71,9 @@ restart, and sign out ask you to confirm.
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <sddl.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #include <shlobj.h>
 #include <knownfolders.h>
 #include <shlwapi.h>
@@ -556,6 +566,7 @@ static Settings g_settings;
 static std::vector<CatalogItem> g_apps;
 static std::vector<CatalogItem> g_builtin;
 static std::unordered_map<std::wstring, int> g_frecency;
+static std::wstring g_userSid;
 static bool g_indexDone = false;
 static HANDLE g_indexThread = nullptr;
 static std::atomic<bool> g_stop{false};
@@ -677,26 +688,49 @@ static Palette CurrentPalette() {
     return p;
 }
 
+static std::wstring CurrentUserSid() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return L"user";
+    DWORD bytes = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &bytes);
+    std::vector<BYTE> buffer(bytes ? bytes : 1);
+    std::wstring sid = L"user";
+    if (bytes && GetTokenInformation(token, TokenUser, buffer.data(), bytes, &bytes)) {
+        LPWSTR text = nullptr;
+        auto* user = reinterpret_cast<TOKEN_USER*>(buffer.data());
+        if (ConvertSidToStringSidW(user->User.Sid, &text)) {
+            sid = text;
+            LocalFree(text);
+        }
+    }
+    CloseHandle(token);
+    return sid;
+}
+
+// One storage value per entry. A single string cannot hold line breaks in
+// portable Windhawk, and storage is shared by every signed-in user.
+static std::wstring FrecencyName(const std::wstring& suffix) {
+    return L"frecency." + g_userSid + L"." + suffix;
+}
+
 static void LoadFrecency() {
     g_frecency.clear();
-    std::wstring text(65536, L'\0');
-    size_t n = Wh_GetStringValue(L"frecency", text.data(), text.size());
-    text.resize(n);
-    size_t i = 0;
-    while (i < text.size()) {
-        size_t end = text.find(L'\n', i);
-        if (end == std::wstring::npos) end = text.size();
-        std::wstring line = text.substr(i, end - i);
-        size_t tab = line.find(L'\t');
-        if (tab != std::wstring::npos && tab + 1 < line.size()) {
-            int count = _wtoi(line.c_str() + tab + 1);
-            if (count > 0) g_frecency[line.substr(0, tab)] = count;
-        }
-        i = end + 1;
+    if (g_userSid.empty()) g_userSid = CurrentUserSid();
+    int count = Wh_GetIntValue(FrecencyName(L"count").c_str(), 0);
+    if (count < 0) count = 0;
+    if (count > 200) count = 200;
+    for (int i = 0; i < count; i++) {
+        std::wstring id(32767, L'\0');
+        size_t n = Wh_GetStringValue(FrecencyName(std::to_wstring(i) + L".id").c_str(), id.data(),
+                                     id.size());
+        id.resize(n);
+        int uses = Wh_GetIntValue(FrecencyName(std::to_wstring(i) + L".n").c_str(), 0);
+        if (!id.empty() && uses > 0) g_frecency[id] = uses;
     }
 }
 
 static void SaveFrecency() {
+    if (g_userSid.empty()) g_userSid = CurrentUserSid();
     std::vector<std::pair<int, std::wstring>> ranked;
     ranked.reserve(g_frecency.size());
     for (const auto& item : g_frecency) {
@@ -705,14 +739,19 @@ static void SaveFrecency() {
     std::sort(ranked.begin(), ranked.end(),
               [](const auto& a, const auto& b) { return a.first > b.first; });
     if (ranked.size() > 200) ranked.resize(200);
-    std::wstring text;
-    for (const auto& item : ranked) {
-        text += item.second;
-        text += L'\t';
-        text += std::to_wstring(item.first);
-        text += L'\n';
+    std::wstring countName = FrecencyName(L"count");
+    int previous = Wh_GetIntValue(countName.c_str(), 0);
+    for (int i = 0; i < static_cast<int>(ranked.size()); i++) {
+        std::wstring index = std::to_wstring(i);
+        Wh_SetStringValue(FrecencyName(index + L".id").c_str(), ranked[i].second.c_str());
+        Wh_SetIntValue(FrecencyName(index + L".n").c_str(), ranked[i].first);
     }
-    Wh_SetStringValue(L"frecency", text.c_str());
+    for (int i = static_cast<int>(ranked.size()); i < previous; i++) {
+        std::wstring index = std::to_wstring(i);
+        Wh_DeleteValue(FrecencyName(index + L".id").c_str());
+        Wh_DeleteValue(FrecencyName(index + L".n").c_str());
+    }
+    Wh_SetIntValue(countName.c_str(), static_cast<int>(ranked.size()));
 }
 
 static void RememberUse(const std::wstring& id) {
@@ -1595,21 +1634,87 @@ static void CopyText(const std::wstring& text) {
 static void SwitchToWindow(HWND target) {
     if (!IsWindow(target)) return;
     if (IsIconic(target)) ShowWindow(target, SW_RESTORE);
-    DWORD current = GetCurrentThreadId();
-    DWORD owner = GetWindowThreadProcessId(target, nullptr);
-    BOOL attached = FALSE;
-    if (owner != 0 && owner != current) attached = AttachThreadInput(current, owner, TRUE);
     SetForegroundWindow(target);
-    BringWindowToTop(target);
-    if (attached) AttachThreadInput(current, owner, FALSE);
+}
+
+static bool RunningUnderWow64() {
+    BOOL wow64 = FALSE;
+    if (!IsWow64Process(GetCurrentProcess(), &wow64)) return false;
+    return wow64 == TRUE;
+}
+
+// A 32-bit tool process redirects System32 to SysWOW64. Sysnative is the
+// 64-bit System32 directory, and it exists only for a WOW64 caller.
+static std::wstring AvoidWow64System32(std::wstring path) {
+    if (!RunningUnderWow64()) return path;
+    wchar_t windir[MAX_PATH];
+    UINT n = GetWindowsDirectoryW(windir, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return path;
+    std::wstring prefix = std::wstring(windir) + L"\\System32";
+    if (path.size() < prefix.size() || _wcsnicmp(path.c_str(), prefix.c_str(), prefix.size()) != 0) {
+        return path;
+    }
+    if (path.size() > prefix.size() && path[prefix.size()] != L'\\') return path;
+    path.replace(0, prefix.size(), std::wstring(windir) + L"\\Sysnative");
+    return path;
+}
+
+struct LaunchTarget {
+    std::wstring file;
+    std::wstring args;
+    std::wstring directory;
+};
+
+static LaunchTarget ResolveLaunch(const std::wstring& payload) {
+    LaunchTarget result;
+    result.file = payload;
+    if (payload.size() < 4 || _wcsicmp(payload.c_str() + payload.size() - 4, L".lnk") != 0) {
+        result.file = AvoidWow64System32(std::move(result.file));
+        return result;
+    }
+    IShellLinkW* link = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
+                                  reinterpret_cast<void**>(&link));
+    if (FAILED(hr) || !link) return result;
+    IPersistFile* file = nullptr;
+    hr = link->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&file));
+    if (SUCCEEDED(hr) && file && SUCCEEDED(file->Load(payload.c_str(), STGM_READ))) {
+        wchar_t path[MAX_PATH] = {};
+        WIN32_FIND_DATAW found{};
+        if (SUCCEEDED(link->GetPath(path, MAX_PATH, &found, SLGP_RAWPATH)) && path[0]) {
+            wchar_t expanded[MAX_PATH] = {};
+            ExpandEnvironmentStringsW(path, expanded, MAX_PATH);
+            if (expanded[0]) result.file = AvoidWow64System32(expanded);
+            wchar_t args[2048] = {};
+            if (SUCCEEDED(link->GetArguments(args, 2048))) result.args = args;
+            wchar_t directory[MAX_PATH] = {};
+            if (SUCCEEDED(link->GetWorkingDirectory(directory, MAX_PATH)) && directory[0]) {
+                wchar_t expandedDir[MAX_PATH] = {};
+                ExpandEnvironmentStringsW(directory, expandedDir, MAX_PATH);
+                result.directory = expandedDir;
+            }
+        }
+    }
+    if (file) file->Release();
+    link->Release();
+    return result;
 }
 
 static void RunPayload(Act act, const std::wstring& payload, HWND window, bool admin) {
     switch (act) {
-        case Act::Launch:
-            ShellExecuteW(nullptr, admin ? L"runas" : L"open", payload.c_str(), nullptr, nullptr,
-                          SW_SHOWNORMAL);
+        case Act::Launch: {
+            LaunchTarget target = ResolveLaunch(payload);
+            SHELLEXECUTEINFOW info{};
+            info.cbSize = sizeof(info);
+            info.fMask = SEE_MASK_FLAG_NO_UI;
+            info.lpVerb = admin ? L"runas" : L"open";
+            info.lpFile = target.file.c_str();
+            info.lpParameters = target.args.empty() ? nullptr : target.args.c_str();
+            info.lpDirectory = target.directory.empty() ? nullptr : target.directory.c_str();
+            info.nShow = SW_SHOWNORMAL;
+            ShellExecuteExW(&info);
             break;
+        }
         case Act::OpenUri:
         case Act::OpenPath:
             ShellExecuteW(nullptr, L"open", payload.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -2206,11 +2311,6 @@ void WhTool_ModUninit() {
 //
 // Currently, other callbacks are not supported.
 
-// The compiler defines this from @id. Kept so a local syntax check still builds.
-#ifndef WH_MOD_ID
-#define WH_MOD_ID L"omarchy-search"
-#endif
-
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
@@ -2221,7 +2321,8 @@ void WINAPI EntryPoint_Hook() {
 
 BOOL Wh_ModInit() {
     DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
 
@@ -2236,7 +2337,8 @@ BOOL Wh_ModInit() {
     }
 
     for (int i = 1; i < argc; i++) {
-        if (wcscmp(argv[i], L"-service") == 0 || wcscmp(argv[i], L"-service-start") == 0 ||
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
             wcscmp(argv[i], L"-service-stop") == 0) {
             isExcluded = true;
             break;
@@ -2246,59 +2348,79 @@ BOOL Wh_ModInit() {
     for (int i = 1; i < argc - 1; i++) {
         if (wcscmp(argv[i], L"-tool-mod") == 0) {
             isToolModProcess = true;
-            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) isCurrentToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
             break;
         }
     }
 
     LocalFree(argv);
 
-    if (isExcluded) return FALSE;
+    if (isExcluded) {
+        return FALSE;
+    }
 
     if (isCurrentToolModProcess) {
-        g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
             Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
+
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
             Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
-        if (!WhTool_ModInit()) ExitProcess(1);
 
-        IMAGE_DOS_HEADER* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
         IMAGE_NT_HEADERS* ntHeaders =
             (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
         void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
         Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
-    if (isToolModProcess) return FALSE;
+    if (isToolModProcess) {
+        return FALSE;
+    }
 
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) return;
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
 
     WCHAR currentProcessPath[MAX_PATH];
-    switch (GetModuleFileNameW(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath))) {
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
         case 0:
         case ARRAYSIZE(currentProcessPath):
             Wh_Log(L"GetModuleFileName failed");
             return;
     }
 
-    WCHAR commandLine[MAX_PATH + 2 + (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
-    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
 
-    HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
     if (!kernelModule) {
-        kernelModule = GetModuleHandleW(L"kernel32.dll");
+        kernelModule = GetModuleHandle(L"kernel32.dll");
         if (!kernelModule) {
             Wh_Log(L"No kernelbase.dll/kernel32.dll");
             return;
@@ -2307,39 +2429,50 @@ void Wh_ModAfterInit() {
 
     using CreateProcessInternalW_t = BOOL(WINAPI*)(
         HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
-        LPSECURITY_ATTRIBUTES lpProcessAttributes, LPSECURITY_ATTRIBUTES lpThreadAttributes,
-        WINBOOL bInheritHandles, DWORD dwCreationFlags, LPVOID lpEnvironment,
-        LPCWSTR lpCurrentDirectory, LPSTARTUPINFOW lpStartupInfo,
-        LPPROCESS_INFORMATION lpProcessInformation, PHANDLE hRestrictedUserToken);
-    auto pCreateProcessInternalW = reinterpret_cast<CreateProcessInternalW_t>(
-        GetProcAddress(kernelModule, "CreateProcessInternalW"));
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
     if (!pCreateProcessInternalW) {
         Wh_Log(L"No CreateProcessInternalW");
         return;
     }
 
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION pi{};
-    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE,
-                                 NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr)) {
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
         Wh_Log(L"CreateProcess failed");
         return;
     }
+
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    if (g_isToolModProcessLauncher) return;
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
     WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (g_isToolModProcessLauncher) return;
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
     WhTool_ModUninit();
     ExitProcess(0);
 }
-
 #endif
