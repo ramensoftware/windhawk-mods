@@ -68,7 +68,7 @@ double g_height = 1300;
 // How far up the tree the page, PageWindow and ControlCenterRegion are looked for.
 constexpr int kMaxAncestorDepth = 16;
 
-// Everything below runs on the Quick Settings UI thread.
+// The tracking code from here to RestoreAll runs on the Quick Settings UI thread.
 
 struct PageEntry {
     winrt::weak_ref<wux::FrameworkElement> page;
@@ -91,13 +91,14 @@ struct BumpedElement {
     wf::IInspectable originalLocalValue;
 };
 
-// No destructors at process exit: they would release XAML objects off the UI
-// thread. RestoreAll releases them on the UI thread instead.
 winrt::weak_ref<wux::FrameworkElement> g_region;
 int64_t g_regionHeightToken = 0;
 double g_lastSystemHeight = NAN;
 bool g_overriding = false;
 bool g_writing = false;
+
+// No destructors at process exit: they would release XAML objects off the UI
+// thread. RestoreAll releases them on the UI thread instead.
 [[clang::no_destroy]] std::optional<std::vector<PageEntry>> g_pages{std::in_place};
 [[clang::no_destroy]] std::optional<std::vector<PendingElement>> g_pending{std::in_place};
 [[clang::no_destroy]] std::optional<std::vector<BumpedElement>> g_bumped{std::in_place};
