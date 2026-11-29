@@ -2,7 +2,7 @@
 // @id              island-media-controls
 // @name            Island Media Controls
 // @description     Dynamic island-like media controls for the Windows 11 taskbar.
-// @version         1.0.14
+// @version         1.0.15
 // @author          usho
 // @github          https://github.com/usho-lear
 // @license         MIT
@@ -852,6 +852,16 @@ std::chrono::steady_clock::time_point g_glassBreathFrameTime{};
 int g_playerColumn = -1;
 bool g_playerUsesRow = false;
 [[clang::no_destroy]] controls::Canvas g_islandPlacementHost = nullptr;
+struct IslandPointerHandlers {
+    UIElement::PointerEntered_revoker entered;
+    UIElement::PointerExited_revoker exited;
+    UIElement::PointerPressed_revoker pressed;
+    UIElement::PointerReleased_revoker released;
+    UIElement::PointerCanceled_revoker canceled;
+    UIElement::PointerCaptureLost_revoker captureLost;
+};
+[[clang::no_destroy]] IslandPointerHandlers g_islandPointerHandlers;
+
 bool g_islandEnvironmentSuppressed = false;
 void SyncIslandPlacementVisibility() {
     if (!g_islandPlacementHost) return;
@@ -8638,10 +8648,10 @@ constexpr uint32_t kPopupButtonWhiteRimLayer = 11;
 constexpr uint32_t kPopupButtonTopRimLayer = 12;
 constexpr uint32_t kPopupButtonPointerLightLayer = 13;
 
-winrt::Windows::UI::Color PopupPanelProjectionTint();
+constexpr winrt::Windows::UI::Color kPopupPanelProjectionTint{255, 186, 188, 194};
 
 void ApplyPopupButtonContactShadow(Border const& surface, Grid const& host) {
-    auto cover = PopupPanelProjectionTint();
+    auto cover = kPopupPanelProjectionTint;
     double pale = Clamp((PerceivedLuma(cover) - 160.0) / 95.0, 0.0, 1.0);
     auto shade = LerpArtworkColor(LimitColorSaturation(cover, 0.25),
                                   Color(255, 57, 61, 73), 0.78);
@@ -11229,11 +11239,6 @@ std::array<BYTE, 4> PanelCausticPixel(double x, double y, double width,
             static_cast<BYTE>(std::lround(r)), static_cast<BYTE>(std::lround(a * 255.0))};
 }
 
-winrt::Windows::UI::Color PopupPanelProjectionTint() {
-    return Color(255, 186, 188, 194);
-}
-
-
 void UpdatePopupPanelProjection(RECT const& shell, RECT const& card,
                                 double cardRadius, double shellRadius, double opacity) {
     if (!g_popupXamlPanelProjection) return;
@@ -11260,7 +11265,7 @@ void UpdatePopupPanelProjection(RECT const& shell, RECT const& card,
             return;
         }
         std::array<winrt::Windows::UI::Color, 3> colors{
-            PopupPanelProjectionTint(), PopupPanelProjectionTint(), PopupPanelProjectionTint()};
+            kPopupPanelProjectionTint, kPopupPanelProjectionTint, kPopupPanelProjectionTint};
         std::array<int, 11> key{static_cast<int>(std::lround(w)), static_cast<int>(std::lround(h)),
             card.left-shell.left, card.top-shell.top, card.right-shell.left, card.bottom-shell.top,
             static_cast<int>(std::lround(cardRadius * 2.0)), 0, 0, 0, static_cast<int>(std::lround(shellRadius * 2.0))};
@@ -22044,7 +22049,7 @@ Grid BuildIslandGrid() {
 
         ApplyDynamicMainIslandShadow();
 
-        wrapper.PointerEntered([](auto const&, auto const&) {
+        g_islandPointerHandlers.entered = wrapper.PointerEntered(winrt::auto_revoke, [](auto const&, auto const&) {
             POINT cursor{};
             if (g_sideHoverRequirePointerMove && GetCursorPos(&cursor) &&
                 std::abs(cursor.x - g_sideHoverExitCursor.x) < 2 &&
@@ -22054,7 +22059,7 @@ Grid BuildIslandGrid() {
             StartDynamicCompactRenderLoop(1.0);
             StartHoverRenderLoop(g_settings.hoverScale);
         });
-        wrapper.PointerExited([](auto const&, auto const&) {
+        g_islandPointerHandlers.exited = wrapper.PointerExited(winrt::auto_revoke, [](auto const&, auto const&) {
             if (g_dynamicTransportTargetReveal <= 0.5) return;
             if (!GetElementScreenRect(g_playerGrid, g_sideHoverExitBounds)) return;
             RECT mainBounds{};
@@ -22084,28 +22089,34 @@ Grid BuildIslandGrid() {
         g_dynamicTransportControls = nullptr;
         g_dynamicTransportScale = nullptr;
         g_dynamicTransportTranslate = nullptr;
-        wrapper.PointerEntered([](auto const&, auto const&) {
+        g_islandPointerHandlers.entered = wrapper.PointerEntered(winrt::auto_revoke, [](auto const&, auto const&) {
             if (g_popupClosing) return; // Landing spring owns the scale until input interrupts it.
             StartHoverRenderLoop(g_settings.hoverScale);
         });
-        wrapper.PointerExited([](auto const&, auto const&) {
+        g_islandPointerHandlers.exited = wrapper.PointerExited(winrt::auto_revoke, [](auto const&, auto const&) {
             if (g_popupClosing) return;
             StartHoverRenderLoop(1.0);
         });
-        wrapper.PointerPressed([](auto const& sender, input::PointerRoutedEventArgs const& e) {
+        // Keep the expanded-player trigger above the animated artwork and text.
+        // Its bounds are the collapsed island; Side Expansion owns separate controls.
+        Border trigger;
+        trigger.Name(L"Island_ExpandedPlayerTrigger");
+        trigger.Background(Brush(Color(0x01, 0, 0, 0)));
+        controls::Canvas::SetZIndex(trigger, 100);
+        wrapper.Children().Append(trigger);
+        g_islandPointerHandlers.pressed = trigger.PointerPressed(winrt::auto_revoke, [](auto const& sender, input::PointerRoutedEventArgs const& e) {
             auto source = sender.template try_as<UIElement>();
             auto point = e.GetCurrentPoint(source);
             if (point.Properties().IsLeftButtonPressed()) {
                 InterruptPopupCloseForInput();
-                if (source) {
-                    source.CapturePointer(e.Pointer());
-                }
+                e.Handled(true);
+                bool captured = source && source.CapturePointer(e.Pointer());
+                Wh_Log(L"Island press id=%u captured=%d", point.PointerId(), captured);
                 RepairExpandedPopupStateIfHidden();
                 BeginCompactIslandPress();
-                e.Handled(true);
             }
         });
-        wrapper.PointerReleased([](auto const& sender, input::PointerRoutedEventArgs const& e) {
+        g_islandPointerHandlers.released = trigger.PointerReleased(winrt::auto_revoke, [](auto const& sender, input::PointerRoutedEventArgs const& e) {
             if (!g_compactPressStarted) {
                 return;
             }
@@ -22123,24 +22134,27 @@ Grid BuildIslandGrid() {
             if (source) {
                 source.ReleasePointerCapture(e.Pointer());
             }
+            Wh_Log(L"Island release id=%u inside=%d", e.Pointer().PointerId(), releaseInside);
             EndCompactIslandPress(releaseInside);
             e.Handled(true);
         });
-        wrapper.PointerCanceled([](auto const& sender, input::PointerRoutedEventArgs const& e) {
+        g_islandPointerHandlers.canceled = trigger.PointerCanceled(winrt::auto_revoke, [](auto const& sender, input::PointerRoutedEventArgs const& e) {
             if (!g_compactPressStarted) {
                 return;
             }
             g_compactPressStarted = false;
+            Wh_Log(L"Island press canceled id=%u", e.Pointer().PointerId());
             if (auto source = sender.template try_as<UIElement>()) {
                 source.ReleasePointerCapture(e.Pointer());
             }
             EndCompactIslandPress(false);
             e.Handled(true);
         });
-        wrapper.PointerCaptureLost([](auto const&, input::PointerRoutedEventArgs const&) {
+        g_islandPointerHandlers.captureLost = trigger.PointerCaptureLost(winrt::auto_revoke, [](auto const&, input::PointerRoutedEventArgs const& e) {
             if (!g_compactPressStarted) {
                 return;
             }
+            Wh_Log(L"Island pointer capture lost id=%u", e.Pointer().PointerId());
             EndCompactIslandPress(false);
         });
     }
@@ -22915,6 +22929,7 @@ void UpdatePlayerContents() {
 }
 
 void RemoveIslandOsResourcesNoexcept() noexcept {
+    g_islandPointerHandlers = {};
     StopFullscreenLocationWatch();
     if (g_taskbarForegroundHook) {
         UnhookWinEvent(g_taskbarForegroundHook);
@@ -22976,6 +22991,7 @@ void RemoveIslandOsResourcesNoexcept() noexcept {
 }
 
 void RemoveIslandGridImpl() {
+    g_islandPointerHandlers = {};
     RevokeTransportLayoutHandlers();
     g_dockReservationSuspended=false; // Teardown must not re-create a suspended slot.
     g_dockReservationSurface=nullptr;
