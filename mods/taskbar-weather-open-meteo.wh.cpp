@@ -89,9 +89,9 @@ after a failed request (retrying after 1, 2, 4... minutes, up to the refresh
 interval), shortly after the PC wakes from sleep, when you change the
 location, units or turn Air quality back on, when you choose "Refresh now" or
 the flyout's refresh button, and when you open the flyout before any weather
-has loaded. If the location can't be found, nothing more is sent until you
-change it or refresh by hand. Open-Meteo also sees your IP address. Nothing
-else is sent. To stop all requests, clear the location, latitude and
+has loaded. If the location can't be found, automatic requests stop: nothing
+more is sent until you change the location, refresh by hand or open the
+flyout. Open-Meteo also sees your IP address. Nothing else is sent. To stop all requests, clear the location, latitude and
 longitude.
 
 ## Other weather mods
@@ -102,6 +102,17 @@ if that's all you need. This mod is built around the forecast flyout (next
 24 hours, 7 days, air quality and more details), looks up your location from
 a city name, and can show on the right side or on every monitor's taskbar. If
 you run both, give them different positions or offsets so they don't overlap.
+
+Other mods show weather elsewhere: [TopBar for
+Windows](https://windhawk.net/mods/windhawk-topbar) has a weather flyout in its
+own bar at the top of the screen, [Micrographics Taskbar
+Clock](https://windhawk.net/mods/micrographics-taskbar-clock) and [Taskbar
+Clock Customization](https://windhawk.net/mods/taskbar-clock-customization) add
+a line of weather text to the taskbar clock, and [Desktop Clock &
+Weather](https://windhawk.net/mods/desktop-clock-weather) shows a forecast on
+the desktop. Use one of those if you'd rather keep weather in the clock, a top
+bar or on the desktop; use this one for a standalone taskbar widget with a
+detailed forecast flyout.
 
 ## Credits
 
@@ -705,9 +716,12 @@ struct FetchResult {
 // Globals
 // ---------------------------------------------------------------------------
 
-constexpr UINT WM_APP_DATA = WM_APP + 1;
-constexpr UINT WM_APP_SETTINGS = WM_APP + 2;
-constexpr UINT WM_APP_EXIT = WM_APP + 3;
+// Cross-thread messages to the controller window. Registered rather than
+// WM_APP-based: the controller is a top-level window (it needs theme and power
+// broadcasts), so it also receives HWND_BROADCAST posts from other programs.
+static UINT g_msgData;      // fetch thread: a result is in g_pending
+static UINT g_msgSettings;  // Wh_ModSettingsChanged
+static UINT g_msgExit;      // Wh_ModUninit
 
 constexpr UINT_PTR TIMER_POSITION = 1;
 constexpr UINT_PTR TIMER_REFRESH = 2;
@@ -1543,7 +1557,7 @@ static DWORD WINAPI FetchThreadProc(LPVOID param) {
     }
     if (!g_exiting) {
         HWND h = g_hwndCtl;
-        if (h) PostMessage(h, WM_APP_DATA, 0, 0);
+        if (h) PostMessage(h, g_msgData, 0, 0);
     }
     return 0;
 }
@@ -1551,7 +1565,7 @@ static DWORD WINAPI FetchThreadProc(LPVOID param) {
 static void StartFetch() {
     // A fetch thread is running, or its result hasn't been handled yet:
     // OnDataArrived joins it and then starts the queued fetch. (Deciding by
-    // whether the thread has finished would let a pending WM_APP_DATA join
+    // whether the thread has finished would let a pending data message join
     // the next, still-running thread and block this thread on the network.)
     if (g_fetching) {
         g_fetchQueued = true;
@@ -3163,6 +3177,20 @@ static LRESULT CALLBACK WidgetProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 // Window procedure for the hidden controller window (timers, broadcasts,
 // cross-thread messages).
 static LRESULT CALLBACK ControllerProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    // The mod's own messages (registered, so no broadcast from another
+    // program can collide with them).
+    if (msg == g_msgData) {
+        OnDataArrived();
+        return 0;
+    }
+    if (msg == g_msgSettings) {
+        OnSettingsChanged();
+        return 0;
+    }
+    if (msg == g_msgExit) {
+        DestroyWindow(h);
+        return 0;
+    }
     switch (msg) {
         case WM_TIMER:
             switch (wp) {
@@ -3173,9 +3201,12 @@ static LRESULT CALLBACK ControllerProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     if (!g_errorPermanent) StartFetch();
                     break;
                 case TIMER_RETRY:
-                case TIMER_RESUME:
                     KillTimer(h, wp);
                     StartFetch();
+                    break;
+                case TIMER_RESUME:
+                    KillTimer(h, wp);
+                    if (!g_errorPermanent) StartFetch();
                     break;
             }
             return 0;
@@ -3198,15 +3229,6 @@ static LRESULT CALLBACK ControllerProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == PBT_APMRESUMEAUTOMATIC && g_fetchStarted)
                 SetTimer(h, TIMER_RESUME, 8000, nullptr);
             return TRUE;
-        case WM_APP_DATA:
-            OnDataArrived();
-            return 0;
-        case WM_APP_SETTINGS:
-            OnSettingsChanged();
-            return 0;
-        case WM_APP_EXIT:
-            DestroyWindow(h);
-            return 0;
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
@@ -3334,6 +3356,14 @@ BOOL Wh_ModInit() {
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(&Wh_ModInit), &g_module);
     g_exiting = false;
+    g_msgData = RegisterWindowMessageW(L"WindhawkTaskbarWeatherOpenMeteo_Data");
+    g_msgSettings =
+        RegisterWindowMessageW(L"WindhawkTaskbarWeatherOpenMeteo_Settings");
+    g_msgExit = RegisterWindowMessageW(L"WindhawkTaskbarWeatherOpenMeteo_Exit");
+    if (!g_msgData || !g_msgSettings || !g_msgExit) {
+        Wh_Log(L"RegisterWindowMessage failed: %u", GetLastError());
+        return FALSE;
+    }
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_uiThread = CreateThread(nullptr, 0, UiThreadProc, nullptr, 0, nullptr);
     if (!g_uiThread) {
@@ -3350,11 +3380,11 @@ BOOL Wh_ModInit() {
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
     // No timeout: UiThread sets the event on every path, after assigning
-    // g_hwndCtl. Giving up early would leave no window to post WM_APP_EXIT to,
+    // g_hwndCtl. Giving up early would leave no window to post the exit to,
     // and JoinThread below would then wait forever.
     if (g_readyEvent) WaitForSingleObject(g_readyEvent, INFINITE);
     HWND h = g_hwndCtl;
-    if (h) PostMessage(h, WM_APP_EXIT, 0, 0);
+    if (h) PostMessage(h, g_msgExit, 0, 0);
     JoinThread(g_uiThread);
     if (g_readyEvent) {
         CloseHandle(g_readyEvent);
@@ -3365,5 +3395,5 @@ void Wh_ModUninit() {
 void Wh_ModSettingsChanged() {
     Wh_Log(L"Settings changed");
     HWND h = g_hwndCtl;
-    if (h) PostMessage(h, WM_APP_SETTINGS, 0, 0);
+    if (h) PostMessage(h, g_msgSettings, 0, 0);
 }
