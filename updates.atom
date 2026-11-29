@@ -2,12 +2,71 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-11-28T14:02:31.000Z</updated>
+    <updated>2026-11-29T08:02:01.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[WinDraw - Screen Inking & Annotation 1.0.1]]></title>
+        <id>https://windhawk.net/mods/windraw#cd50723e9faecdda12619e3f1cae339880db3f6b</id>
+        <link href="https://windhawk.net/mods/windraw"/>
+        <updated>2026-11-29T08:02:01.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed pen/Wacom tablet touch triggering the radial menu instead of drawing and eliminated start-of-stroke lag by setting <code>MicrosoftTabletPenServiceProperty</code> and handling <code>WM_TABLET_QUERYSYSTEMGESTURESTATUS</code> on the overlay window (while preserving physical barrel-button actions).</li>
+<li>Updated the mod README to document mouse, touch, and pen/stylus support.</li>
+</ul>
+]]></content>
+        <author>
+            <name>ZainYousef</name>
+            <uri>https://github.com/ZainYoussef</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Uninstall Here 1.1.0]]></title>
+        <id>https://windhawk.net/mods/uninstall-here#526a9a1d18237a5577a32853e12bab4cd90506e2</id>
+        <link href="https://windhawk.net/mods/uninstall-here"/>
+        <updated>2026-11-29T08:01:55.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Search support:</strong> Uninstall Here now works with Start menu search results, from both the right-click menu and the <strong>Options</strong> button.</li>
+<li><strong>New confirmation dialog:</strong> It looks the same from Start and Search, follows the Windows light or dark mode and accent color, and keeps <strong>Cancel</strong> as the default.</li>
+<li><strong>More apps recognized:</strong>
+<ul>
+<li>Start shortcuts of Chromium browsers such as Brave and Chrome, Squirrel apps such as Discord, Java Control Panel pages (including <strong>About Java</strong> and <strong>Check For Updates</strong>), and Git Bash and Git CMD.</li>
+<li>Some apps whose only matching uninstaller is in the same folder as the app. In this case, commands that a launcher registers to remove items it manages, such as Steam games, are ignored.</li>
+<li>Some MSI apps without a registered install folder, when Windows Installer records show that the product installed the app's executable.</li>
+</ul>
+</li>
+<li>Shortcuts with unrecognized arguments, such as web apps, are still handled by Windows.</li>
+</ul>
+<h3>Technical changes</h3>
+<p>The mod now also loads into <code>SearchHost.exe</code> and <code>explorer.exe</code>. Start and Search send the selected shortcut to Explorer over a local named pipe, and Explorer handles the app lookup, confirmation, and uninstaller launch. This is needed because Search runs in a sandbox that can't see every installed app or start an uninstaller properly. Explorer accepts requests only from Start and Search, and the mod installs no hooks in it.</p>
+]]></content>
+        <author>
+            <name>Luiz Bizzio</name>
+            <uri>https://github.com/luizbizzio</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Network Menu Speed Test 1.1]]></title>
+        <id>https://windhawk.net/mods/network-speedtest-native#29af6326d5f223b0eb8ff570caa6aa6d8c9700c4</id>
+        <link href="https://windhawk.net/mods/network-speedtest-native"/>
+        <updated>2026-11-29T08:01:49.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Flyout texts in 13 Windows display languages with English fallback; the manual <code>language</code> setting is removed.</li>
+<li>New <strong>Data limit per direction</strong> dropdown: 128 MB (minimum), 256 MB, 512 MB (default), 1 GB or Unlimited. The default stays 512 MB per direction.</li>
+<li>Number, date and time formats now follow the Windows regional format.</li>
+<li>Buttons and latency labels size to their translated text.</li>
+<li>The screen reader action and shortcut are localized with the rest of the flyout.</li>
+<li>URLs are no longer written to the mod log.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Alessandro-Vecchio</name>
+            <uri>https://github.com/Alessandro-Vecchio</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Floating Taskbar 2.1.16]]></title>
         <id>https://windhawk.net/mods/floating-taskbar#3c8f043569ef635470b94b8c7be3ea34b767d6f1</id>
@@ -896,133 +955,6 @@ already own it. Turn on logging in the mod's Advanced tab to see why.</p>
         <author>
             <name>Ingan121</name>
             <uri>https://github.com/Ingan121</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Now Playing... 1.0.0]]></title>
-        <id>https://windhawk.net/mods/now-playing-windhawk#44e701832ef526b8fdec5e46bf1fc23222ff7ff8</id>
-        <link href="https://windhawk.net/mods/now-playing-windhawk"/>
-        <updated>2026-11-27T03:00:23.000Z</updated>
-        <content type="html"><![CDATA[<h1>Now Playing...</h1>
-<p>Push your mouse to the top of your screen and a now-playing bar drops down,
-kind of like the taskbar popping up but upside down. It shows whatever you're
-listening to: Spotify, SoundCloud, YouTube in your browser, Apple Music, VLC,
-pretty much anything that shows up in Windows' media controls.</p>
-<p><img src="https://raw.githubusercontent.com/sultansaad-dev/now-playing-windhawk/main/screenshots/showcase.png" alt="Now Playing... close-ups"></p>
-<p><img src="https://raw.githubusercontent.com/sultansaad-dev/now-playing-windhawk/main/screenshots/desktop-youtube.png" alt="On the desktop"></p>
-<p><img src="https://raw.githubusercontent.com/sultansaad-dev/now-playing-windhawk/main/screenshots/in-game-fortnite.png" alt="In Fortnite"></p>
-<h2>What's on it</h2>
-<ul>
-<li>The album art or video thumbnail, with the app's icon in the corner</li>
-<li>Song title and artist (fancy fonts in names show up properly, no boxes)</li>
-<li>A little button next to the artist that jumps you straight to the app</li>
-<li>Play/pause, plus 10 second skip back and forward</li>
-<li>A progress line you can click or drag to jump anywhere</li>
-<li>Previous and next, but only when the app actually lets you skip</li>
-<li>A wave line that moves with the music</li>
-</ul>
-<h2>Stuff you can change</h2>
-<ul>
-<li>Put it top center, top left or top right, on any monitor</li>
-<li>Background: auto (takes its colour from the album art), translucent, a solid
-colour from the list, or light</li>
-<li>The drip, which is the little liquid neck that makes it look like it's
-hanging off the top of your screen</li>
-<li><strong>Persistent mode:</strong> press Ctrl + Shift + ? and the bar pops up instantly
-and stays up, even in games. Press it again to hide it</li>
-<li>It can peek for a few seconds when a new song starts</li>
-</ul>
-<p>It stays hidden over full screen stuff by default so it won't get in the way
-of your games or videos (use <strong>Persistent mode</strong> if you want it in a game).</p>
-<p>There's a lot more in the <strong>Settings</strong> tab to play around with: size, width,
-corner roundness, animation speed, hover delays, colours, the visualizer
-style and more. Tweak it however you like, everything applies straight away.</p>
-<h2>Good to know</h2>
-<ul>
-<li>Some players, like YouTube in a browser, don't let Windows move the position
-or toggle playback. For those, the skip buttons, the progress bar and
-play/pause send the player's own keyboard shortcuts (J/K/L and number keys on
-YouTube, arrows and space elsewhere) to that app's window in the background,
-only when you click them.</li>
-<li>Similar mods: Dynamic Island Media Player, Dynamic Island for Windows, SMTC
-Now Playing Desktop Widgets and Island Media Controls. This one is different
-because it stays fully hidden until you hover the top edge, then drops down.</li>
-</ul>
-]]></content>
-        <author>
-            <name>sultansaad-dev</name>
-            <uri>https://github.com/sultansaad-dev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Live HUD 1.2.2]]></title>
-        <id>https://windhawk.net/mods/taskbar-live-hud-radar#93b59d196aea6422f64386cef985b4dd1d567d7e</id>
-        <link href="https://windhawk.net/mods/taskbar-live-hud-radar"/>
-        <updated>2026-11-27T02:03:55.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added widget anchoring setting: dynamic (left of tray), fixed right edge, or fixed left edge.</li>
-<li>Added border thickness customization (0 to 5 px, setting to 0 disables border).</li>
-<li>Fixed GPU percentage color in automatic mode when idle (now uses normal text color instead of green).</li>
-<li>Updated author profile and repository links to @its-lemon.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lemon</name>
-            <uri>https://github.com/its-lemon</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Environment Variable Spoofer 1.0]]></title>
-        <id>https://windhawk.net/mods/env-var-spoofer#217ffdec2390e936d7e3f3a07070bfbfb65c26f5</id>
-        <link href="https://windhawk.net/mods/env-var-spoofer"/>
-        <updated>2026-11-27T02:03:49.000Z</updated>
-        <content type="html"><![CDATA[<h1>Environment Variable Spoofer</h1>
-<p>Makes selected processes see fake values for environment variables such as <code>TEMP</code> and <code>TMP</code>. The system and other processes are not affected.</p>
-<p>By default, the mod only intercepts the Win32 APIs that read environment variables, and the real environment block of the process is left untouched.</p>
-<h2>Choosing the target program</h2>
-<p>The mod targets nothing by default, so it does nothing until you tell it which process to apply to. Open the mod in Windhawk, go to the <strong>Advanced</strong> tab, and put the executable name of your target in the <strong>Custom process inclusion list</strong>. The mod takes effect as soon as you save.</p>
-<h2>Settings</h2>
-<table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Spoofed variables</td>
-<td><code>TEMP=C:\FakeTemp</code>, <code>TMP=C:\FakeTemp</code></td>
-<td>The environment variables to spoof, one <code>NAME=VALUE</code> entry per item. Names are case-insensitive.</td>
-</tr>
-<tr>
-<td>Also write into the process environment block</td>
-<td>off</td>
-<td>Also write the values into the process environment block, so that CRT <code>getenv</code>, <code>GetEnvironmentStrings</code> and child processes see them too. The original values are restored when the mod is unloaded.</td>
-</tr>
-</tbody>
-</table>
-<h2>Intercepted APIs</h2>
-<ul>
-<li><code>GetEnvironmentVariableW/A</code></li>
-<li><code>ExpandEnvironmentStringsW/A</code>, i.e. the expansion of <code>%TEMP%</code> and similar</li>
-<li><code>GetTempPathW/A</code> and <code>GetTempPath2W/A</code>, which look at <code>TMP</code>, <code>TEMP</code> and <code>USERPROFILE</code> in that order</li>
-</ul>
-<p><code>GetTempPath</code> keeps the lookup order of the system: if the process has a real <code>TMP</code> and only <code>TEMP</code> is spoofed, the real <code>TMP</code> still wins. Spoof both.</p>
-<h2>Notes</h2>
-<p>Changing the settings reloads the mod automatically.</p>
-<p>With the environment block option turned off, programs that cache a copy of the environment at startup (CRT <code>getenv</code> / <code>_wgetenv</code>, Python <code>os.environ</code>) and child processes created by the target process still see the real values. Turn the option on to cover these cases.</p>
-<p>With the option turned on, the mod must be injected before the target program caches its environment. A cache made earlier cannot be changed.</p>
-<p>Programs that parse the environment block in the PEB directly, or call <code>ntdll!RtlQueryEnvironmentVariable*</code> themselves, are not affected by the API hooks. The environment block option covers them.</p>
-<h2>Implementation notes</h2>
-<p>The mod hooks the exports in <code>kernelbase.dll</code>, falling back to <code>kernel32.dll</code>. <code>GetTempPath2W/A</code> do not exist on older systems and are skipped there.</p>
-<p><code>ExpandEnvironmentStrings</code> is only taken over when the source string contains at least one spoofed variable. Everything else goes to the original function, so without a spoofed variable in the string the behavior is unchanged.</p>
-<p>The environment block option writes the values with <code>SetEnvironmentVariableW</code> before the hooks are installed, so the original values can be read back and restored when the mod is unloaded.</p>
-]]></content>
-        <author>
-            <name>loliri</name>
-            <uri>https://github.com/loliri</uri>
         </author>
     </entry>
 </feed>

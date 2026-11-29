@@ -13233,7 +13233,7 @@
         "ratingUsers": 17,
         "reviews": 0,
         "trendingSorting": 2.8581017870226195,
-        "updated": 1794863087000,
+        "updated": 1795939309000,
         "users": 299
       },
       "metadata": {
@@ -13252,7 +13252,7 @@
           "explorer.exe"
         ],
         "name": "Network Menu Speed Test",
-        "version": "1.0"
+        "version": "1.1"
       }
     },
     "never-auto-expand-explorer-tree-items": {
@@ -22385,7 +22385,7 @@
         "ratingUsers": 6,
         "reviews": 0,
         "trendingSorting": 17.8,
-        "updated": 1795730548000,
+        "updated": 1795939315000,
         "users": 178
       },
       "metadata": {
@@ -22393,17 +22393,19 @@
           "x86-64"
         ],
         "author": "Luiz Bizzio",
-        "compilerOptions": "-ladvapi32 -lole32 -loleaut32 -lruntimeobject -lmsi -lshell32 -luser32 -luuid -lversion -lwintrust -lcrypt32",
-        "description": "Uninstall desktop apps directly from Start without opening Settings or Control Panel.",
+        "compilerOptions": "-ladvapi32 -lole32 -loleaut32 -lruntimeobject -lmsi -lshell32 -luser32 -luuid -lversion -lwintrust -lcrypt32 -lcomctl32 -ldwmapi -lgdi32 -lgdiplus",
+        "description": "Uninstall desktop apps directly from Start and Search without opening Settings or Control Panel.",
         "donateUrl": "https://github.com/sponsors/luizbizzio",
         "github": "https://github.com/luizbizzio",
         "homepage": "https://github.com/luizbizzio/uninstall-here",
         "include": [
-          "StartMenuExperienceHost.exe"
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe",
+          "explorer.exe"
         ],
         "license": "Apache-2.0",
         "name": "Uninstall Here",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "unlock-folder-in-use": {
@@ -26015,7 +26017,7 @@
         "ratingUsers": 29,
         "reviews": 0,
         "trendingSorting": 0.48037514718324864,
-        "updated": 1789928524000,
+        "updated": 1795939321000,
         "users": 646
       },
       "metadata": {
@@ -26029,7 +26031,7 @@
         ],
         "license": "MIT",
         "name": "WinDraw - Screen Inking & Annotation",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "winduo": {
