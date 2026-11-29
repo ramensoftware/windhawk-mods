@@ -278,6 +278,13 @@ static std::atomic<bool> g_backendHasConverged = false;
 // handled generation so a reconstruction that arrives during a convergence
 // pass can never be lost by a boolean clear.
 static std::atomic<unsigned long long> g_taskbarRefreshGeneration = 0;
+// Between TrayUI::StartTaskbar and the first backend pass, the taskbar is still
+// loading its persisted pin list. Task list buttons seen meanwhile tell the
+// backend when that load has caught up, so it doesn't edit the list mid-load.
+static std::atomic<bool> g_awaitingTaskbarPinLoad = false;
+static std::atomic<bool> g_taskbarButtonSeenDuringPinLoad = false;
+static std::mutex g_pinLoadSeparatorsSeenMutex;
+static std::vector<std::wstring> g_pinLoadSeparatorsSeen;
 static HANDLE g_backendThread = nullptr;
 static HANDLE g_backendStopEvent = nullptr;
 static HANDLE g_backendWakeEvent = nullptr;
@@ -5106,6 +5113,22 @@ static void WINAPI TaskListButton_UpdateVisualStates_Hook(
             element,
             &separator);
 
+    if (element &&
+        g_awaitingTaskbarPinLoad.load(std::memory_order_acquire)) {
+        if (isSeparator) {
+            std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+            if (std::find(
+                    g_pinLoadSeparatorsSeen.begin(),
+                    g_pinLoadSeparatorsSeen.end(),
+                    separator.identity) == g_pinLoadSeparatorsSeen.end()) {
+                g_pinLoadSeparatorsSeen.push_back(separator.identity);
+            }
+        }
+        g_taskbarButtonSeenDuringPinLoad.store(
+            true,
+            std::memory_order_release);
+    }
+
     PruneExpiredSeparatorVisualStates();
     auto stateIt = FindSeparatorVisualState(pThis);
 
@@ -6434,6 +6457,14 @@ static void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
     }
 
     Wh_Log(L"[LIFECYCLE] TrayUI::StartTaskbar completed");
+
+    {
+        std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+        g_pinLoadSeparatorsSeen.clear();
+    }
+    g_taskbarButtonSeenDuringPinLoad.store(false);
+    g_awaitingTaskbarPinLoad.store(true);
+
     // A repeated TrayUI::StartTaskbar is an in-process reconstruction and must
     // force one lifecycle refresh even when the persistent backend is running.
     StartBackendWorker(true);
@@ -7897,6 +7928,60 @@ static bool UnpinAndDeleteSeparators(bool recoverMissingPins) {
 // Windhawk lifetime.
 // -----------------------------------------------------------------------------
 
+// Waits, bounded, until the taskbar has shown a button for every separator
+// that is still pinned from before this start, which means its persisted pin
+// list has been loaded. Returns false only when the backend is stopping.
+static bool WaitForTaskbarPinLoad(
+    const Settings& settings,
+    HANDLE stopEvent) {
+    constexpr DWORD kTimeoutMs = 10000;
+    constexpr DWORD kPollMs = 100;
+
+    std::vector<std::wstring> expected;
+    for (const auto& copy : EnumerateOwnedPinnedSeparatorCopies()) {
+        if (IsIdentityInSettings(settings, copy.identity) &&
+            std::find(
+                expected.begin(),
+                expected.end(),
+                copy.identity) == expected.end()) {
+            expected.push_back(copy.identity);
+        }
+    }
+
+    const ULONGLONG start = GetTickCount64();
+    for (;;) {
+        bool loaded =
+            g_taskbarButtonSeenDuringPinLoad.load(std::memory_order_acquire);
+        if (loaded) {
+            std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+            loaded = std::all_of(
+                expected.begin(),
+                expected.end(),
+                [](const std::wstring& identity) {
+                    return std::find(
+                               g_pinLoadSeparatorsSeen.begin(),
+                               g_pinLoadSeparatorsSeen.end(),
+                               identity) != g_pinLoadSeparatorsSeen.end();
+                });
+        }
+
+        const ULONGLONG elapsed = GetTickCount64() - start;
+        if (loaded || elapsed >= kTimeoutMs) {
+            Wh_Log(
+                L"[LIFECYCLE] Taskbar pin list %s after %llu ms "
+                L"(%zu pinned separator(s) expected)",
+                loaded ? L"loaded" : L"not confirmed; continuing",
+                elapsed,
+                expected.size());
+            return true;
+        }
+
+        if (WaitForSingleObject(stopEvent, kPollMs) == WAIT_OBJECT_0) {
+            return false;
+        }
+    }
+}
+
 static HWND FindCurrentProcessTaskbarWnd();
 
 struct BackendThreadParameters {
@@ -8021,6 +8106,17 @@ static DWORD WINAPI BackendThreadProc(void* parameter) {
             SettingsRequireBackendReconcile(
                 appliedSettings,
                 settings);
+
+        // The startup pass (pins, anchoring moves, the pulse) edits the
+        // persisted pin list, so let the taskbar finish loading it first.
+        if (stateReady && needsReconcile && lifecycleRefreshRequested &&
+            g_awaitingTaskbarPinLoad.load(std::memory_order_acquire)) {
+            if (!settings.separators.empty() &&
+                !WaitForTaskbarPinLoad(settings, stopEvent)) {
+                break;
+            }
+            g_awaitingTaskbarPinLoad.store(false, std::memory_order_release);
+        }
 
         bool success = stateReady;
         if (stateReady && needsReconcile) {
