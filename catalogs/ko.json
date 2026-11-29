@@ -15343,7 +15343,7 @@
         "ratingUsers": 17,
         "reviews": 0,
         "trendingSorting": 18,
-        "updated": 1795672819000,
+        "updated": 1795943017000,
         "users": 180
       },
       "metadata": {
@@ -15360,7 +15360,7 @@
         ],
         "license": "MIT",
         "name": "Quick Link Menu",
-        "version": "1.1.2"
+        "version": "1.2.2"
       }
     },
     "quick-look": {
@@ -15560,19 +15560,19 @@
         "ratingUsers": 2,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795381380000,
+        "updated": 1795943023000,
         "users": 50
       },
       "metadata": {
         "author": "Solo_mag",
         "compilerOptions": "-luser32 -lgdi32 -lshell32 -lwtsapi32 -lcomctl32",
-        "description": "Re-renders tray and taskbar button icons when you return to the local screen after a Remote Desktop session with a different scale, so they don't stay blurry",
+        "description": "Re-renders tray and taskbar button icons after a Remote Desktop session with a different scale, or after a program changes the screen resolution and restores it, so they don't stay blurry",
         "github": "https://github.com/Solomag",
         "include": [
           "explorer.exe"
         ],
-        "name": "Sharp Taskbar Icons After Remote Desktop",
-        "version": "1.0"
+        "name": "Sharp Taskbar Icons After Remote Desktop or Resolution Change",
+        "version": "1.1"
       }
     },
     "realtime-cast-shadow-wallpaper": {
@@ -18311,7 +18311,7 @@
         "ratingUsers": 22,
         "reviews": 0,
         "trendingSorting": 1.1482781241587399,
-        "updated": 1794686601000,
+        "updated": 1795943012000,
         "users": 178
       },
       "metadata": {
@@ -18326,8 +18326,8 @@
           "explorer.exe"
         ],
         "license": "MIT",
-        "name": "Taskbar AI Quota",
-        "version": "2.21.2"
+        "name": "Taskbar AI Usage Quota",
+        "version": "2.28.0"
       }
     },
     "taskbar-ai-usage": {
@@ -19962,7 +19962,7 @@
         "ratingUsers": 21,
         "reviews": 0,
         "trendingSorting": 5.223716333755373,
-        "updated": 1795745035000,
+        "updated": 1795943028000,
         "users": 433
       },
       "metadata": {
@@ -19976,7 +19976,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar Live HUD",
-        "version": "1.2.2"
+        "version": "1.2.3"
       }
     },
     "taskbar-margin": {

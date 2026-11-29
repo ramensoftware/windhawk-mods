@@ -1,3 +1,8 @@
+## 1.2.3 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/2608ba3f04cbe3fa9018db447326d98e23f43852/mods/taskbar-live-hud-radar.wh.cpp))
+
+* Added the **Keep Widget Width Stationary** (`stationaryWidth`) option to lock the widget width to maximum value widths with evenly distributed spacing between metrics.
+* Fixed Windows 11 corner rounding and border artifacts by disabling DWM rounding/border (`DWMWCP_DONOTROUND`, `DWMWA_COLOR_NONE`) and drawing the border inset cleanly via `AddRoundedRectF`.
+
 ## 1.2.2 ([Nov 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/93b59d196aea6422f64386cef985b4dd1d567d7e/mods/taskbar-live-hud-radar.wh.cpp))
 
 * Added widget anchoring setting: dynamic (left of tray), fixed right edge, or fixed left edge.

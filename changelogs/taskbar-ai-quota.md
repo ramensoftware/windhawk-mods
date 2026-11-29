@@ -1,3 +1,43 @@
+## 2.28.0 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d1352416b601121a8f682376f0955e539a7ed243/mods/taskbar-ai-quota.wh.cpp))
+
+**Pace and projections**
+- Add a Work days only setting that counts pace and projections of weekly and monthly quotas over your work days.
+- Improve the projection line to read "At this rate", keeping it on one line in more languages.
+
+**Details flyout**
+- Add time span settings for the flyout's weekly and monthly charts; pointing at a quota row now zooms its chart to 24 hours each side of now.
+- Fix the first click on the flyout's buttons only closing it while another window was active.
+- Fix the flyout's sign-in hint to point at the account instead of its bars.
+- Fix the details flyout opening off the screen on top taskbars with the new taskbar layout of Windows 11 26H2 (26300.10075).
+
+**Accounts**
+- Add polling of hidden accounts at their own interval, every hour by default.
+- Add each account's usage and time to reset to the Accounts page, hidden accounts included, and its usage to the Show on taskbar menu.
+- Fix an account showing the previous sign-in's usage after signing out or signing in again.
+- Fix an account with a hidden identity showing nothing on the taskbar when signed out or failing before its first reading.
+- Fix rare cases of renaming an account losing or overwriting a stored sign-in.
+
+**Polling**
+- Improve retries after rate limits that name no wait: they follow the poll interval and back off, instead of retrying every two minutes.
+- Improve saving settings the bars don't depend on, such as the poll interval, to leave the taskbar bars in place.
+- Fix a due retry sometimes waiting for the next scheduled poll.
+
+**Notifications**
+- Add a notification when a taskbar quota reaches its limit, in addition to the one at your threshold.
+
+**Usage history**
+- Improve Anthropic extra usage with a spending limit to draw one budget line that also names the dollars spent.
+- Fix usage history leading with the regular weekly quota for accounts that show only the Fable weekly bar.
+
+**Settings**
+- Improve Settings to show dependent options only while they apply, instead of greying them out.
+
+**Antigravity**
+- Fix Antigravity reading "not running" while newer app builds run.
+- Improve Antigravity's error to say its quota is unavailable when the app runs but can't be read.
+
+Note: the mod is renamed Taskbar AI Usage Quota; settings and sign-ins carry over. Hidden accounts are now polled, every hour by default; Settings > Behavior > Hidden accounts changes that or turns it off.
+
 ## 2.21.2 ([Nov 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f5ea1a16e2eaa9677ded54fae897752525e0a323/mods/taskbar-ai-quota.wh.cpp))
 
 - Add a chart for Anthropic extra usage to the details flyout, with its monthly reset time, pace and projected limit time.
