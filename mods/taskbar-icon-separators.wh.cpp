@@ -3501,10 +3501,12 @@ struct SeparatorVisualState {
         anchorHintAction{nullptr};
     std::wstring anchorHintIdentity;
     bool anchorHintQueued = false;
-    // The guide's side depends on the taskbar's edge, so an open guide is
-    // re-placed when its taskbar's DockingStates visual state changes.
+    // The guide's side and colors are chosen when it opens, so an open guide
+    // is re-opened when its taskbar's edge (DockingStates) or the button's
+    // theme changes.
     winrt::Windows::UI::Xaml::VisualStateGroup anchorHintDockingGroup{nullptr};
     winrt::event_token anchorHintDockingToken{};
+    winrt::event_token anchorHintThemeToken{};
 };
 
 // XAML references are released explicitly on their UI thread during unload;
@@ -3535,7 +3537,7 @@ static void CloseSeparatorAnchorHint(
         state.anchorHintAction = nullptr;
     }
 
-    // Same for the docking-change handler registered with an open guide.
+    // Same for the handlers registered with an open guide.
     if (state.anchorHintDockingGroup) {
         try {
             state.anchorHintDockingGroup.CurrentStateChanged(
@@ -3544,6 +3546,16 @@ static void CloseSeparatorAnchorHint(
         }
         state.anchorHintDockingGroup = nullptr;
         state.anchorHintDockingToken = {};
+    }
+
+    if (state.anchorHintThemeToken) {
+        if (auto element = state.element.get()) {
+            try {
+                element.ActualThemeChanged(state.anchorHintThemeToken);
+            } catch (...) {
+            }
+        }
+        state.anchorHintThemeToken = {};
     }
 
     if (!state.anchorHintPopup) {
@@ -3625,6 +3637,47 @@ static HWND FindTaskbarWindowForCurrentThread() {
         reinterpret_cast<LPARAM>(&context));
 
     return context.window;
+}
+
+// The Taskbar.TaskbarFrame that hosts a task button, or null for a button
+// outside the taskbar itself (for example in the overflow flyout).
+static FrameworkElement FindHostingTaskbarFrame(
+    const FrameworkElement& element) {
+    try {
+        DependencyObject current = element;
+        for (int depth = 0; current && depth < 24; depth++) {
+            if (auto ancestor = current.try_as<FrameworkElement>()) {
+                if (ancestor.Name() == L"TaskbarFrame" &&
+                    winrt::get_class_name(ancestor) ==
+                        L"Taskbar.TaskbarFrame") {
+                    return ancestor;
+                }
+            }
+            current =
+                winrt::Windows::UI::Xaml::Media::VisualTreeHelper::GetParent(
+                    current);
+        }
+    } catch (...) {
+    }
+
+    return nullptr;
+}
+
+// Only the separator button shown on the taskbar gets a guide. The item
+// repeater parks recycled and overflowed containers far outside its bounds,
+// and those can still carry a separator's name.
+static bool IsSeparatorButtonOnTaskbar(const FrameworkElement& element) {
+    if (!FindHostingTaskbarFrame(element)) {
+        return false;
+    }
+
+    try {
+        auto slot = winrt::Windows::UI::Xaml::Controls::Primitives::
+            LayoutInformation::GetLayoutSlot(element);
+        return slot.X > -5000 && slot.Y > -5000;
+    } catch (...) {
+        return false;
+    }
 }
 
 // Each taskbar reports its own edge through the "DockingStates" visual state on
@@ -3737,7 +3790,7 @@ GetSeparatorAnchorHintPlacement(const FrameworkElement& element) {
     return PopupPlacementMode::Top;
 }
 
-static void OnSeparatorAnchorHintDockingChanged(void* taskListButton);
+static void ReopenSeparatorAnchorHint(void* taskListButton);
 
 static void ShowQueuedSeparatorAnchorHint(
     void* taskListButton,
@@ -3785,7 +3838,8 @@ static void ShowQueuedSeparatorAnchorHint(
     if (!GetSeparatorForElement(
             element,
             &separator) ||
-        separator.identity != identity) {
+        separator.identity != identity ||
+        !IsSeparatorButtonOnTaskbar(element)) {
         CloseSeparatorAnchorHint(state);
         return;
     }
@@ -3932,10 +3986,19 @@ static void ShowQueuedSeparatorAnchorHint(
                     [taskListButton](
                         winrt::Windows::Foundation::IInspectable const&,
                         VisualStateChangedEventArgs const&) {
-                        OnSeparatorAnchorHintDockingChanged(taskListButton);
+                        ReopenSeparatorAnchorHint(taskListButton);
                     });
             state.anchorHintDockingGroup = dockingGroup;
         }
+
+        // The guide's colors follow the button's light/dark theme.
+        state.anchorHintThemeToken =
+            element.ActualThemeChanged(
+                [taskListButton](
+                    FrameworkElement const&,
+                    winrt::Windows::Foundation::IInspectable const&) {
+                    ReopenSeparatorAnchorHint(taskListButton);
+                });
 
         Wh_Log(
             L"[NATIVE-ADD] Showing persistent anchor guide identity='%s'",
@@ -3955,7 +4018,8 @@ static void UpdateSeparatorAnchorHint(
     if (!element ||
         g_unloading ||
         g_internalCleanupInProgress.load(std::memory_order_acquire) ||
-        separator.targetIndex >= 0) {
+        separator.targetIndex >= 0 ||
+        !IsSeparatorButtonOnTaskbar(element)) {
         CloseSeparatorAnchorHint(state);
         return;
     }
@@ -4039,9 +4103,9 @@ static void UpdateSeparatorAnchorHint(
 }
 
 // Runs on the taskbar UI thread when an open guide's taskbar moves to another
-// edge. Closing the guide also unregisters this handler; the guide is then
-// queued again and opens on the new desktop side.
-static void OnSeparatorAnchorHintDockingChanged(void* taskListButton) {
+// edge or its theme changes. Closing the guide also unregisters the handlers;
+// the guide is then queued again and opens with the new side and colors.
+static void ReopenSeparatorAnchorHint(void* taskListButton) {
     if (g_updatingSeparatorVisualStates || g_unloading) {
         return;
     }
