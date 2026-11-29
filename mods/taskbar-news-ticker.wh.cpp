@@ -6,6 +6,8 @@
 // @author          DineroOne
 // @github          https://github.com/DineroOne
 // @include         windhawk.exe
+// @include         windhawk-mod.exe
+// @include         windhawk-mod-uiaccess.exe
 // @compilerOptions -lwinhttp -lgdiplus -lgdi32 -lshell32 -lole32 -ladvapi32 -ldwmapi -loleaut32 -lwtsapi32
 // @license         MIT
 // ==/WindhawkMod==
@@ -148,6 +150,12 @@ disable the mod.
   $name: Refresh interval (minutes)
 */
 // ==/WindhawkModSettings==
+
+// Windhawk 2 ships the tool mod launcher as a header. Windhawk 1.x does not,
+// so it gets the launcher at the end of this file.
+#if __has_include(<windhawk_tool_mod.h>)
+#include <windhawk_tool_mod.h>
+#endif
 
 #include <windows.h>
 #include <windowsx.h>
@@ -862,7 +870,8 @@ static bool Tick(HWND hwnd, HWND taskbar) {
                     start += n.width;
                 }
             }
-            g_news.swap(g_pending);
+            g_news = std::move(g_pending);  // frees the old images here, on the UI thread
+            g_pending.clear();
             g_hasPending = false;
             g_loaded = true;
             g_measure = true;
@@ -968,7 +977,7 @@ static bool Tick(HWND hwnd, HWND taskbar) {
 }
 
 static void OpenAt(int mouseX) {
-    if (g_news.empty() || g_total <= 0) return;
+    if (g_measure || g_news.empty() || g_total <= 0) return;
     float x = FirstX();
     for (size_t i = 0; x < g_width; i = (i + 1) % g_news.size()) {
         if (mouseX >= x && mouseX < x + g_news[i].width) {
@@ -1041,6 +1050,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 static DWORD WINAPI UiThread(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     g_lightTheme = ReadLightTheme();
+    WCHAR host[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, host, ARRAYSIZE(host));
+    Wh_Log(L"host: %s", host);
 
     HWND taskbar;
     while (!(taskbar = FindWindowW(L"Shell_TrayWnd", nullptr))) {
@@ -1104,6 +1116,8 @@ static DWORD WINAPI UiThread(void*) {
             // Hovering a thumbnail starts Aero Peek, which hides all windows not excluded.
             BOOL exclude = TRUE;
             DwmSetWindowAttribute(hwnd, DWMWA_EXCLUDED_FROM_PEEK, &exclude, sizeof(exclude));
+            // With UIAccess, UIPI would otherwise drop the theme change broadcast.
+            ChangeWindowMessageFilterEx(hwnd, WM_SETTINGCHANGE, MSGFLT_ALLOW, nullptr);
             WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
             power = RegisterPowerSettingNotification(hwnd, &displayState, DEVICE_NOTIFY_WINDOW_HANDLE);
             g_redraw = true;
@@ -1125,6 +1139,7 @@ static DWORD WINAPI UiThread(void*) {
     }
     // GDI+ objects must go before GDI+ does.
     g_news.clear();
+    g_pending.clear();
     FreeBuffer();
     Gdiplus::GdiplusShutdown(token);
     if (SUCCEEDED(com)) CoUninitialize();
@@ -1175,7 +1190,9 @@ void WhTool_ModUninit() {
     CloseHandle(g_refresh);
 }
 
-////////
+#if !__has_include(<windhawk_tool_mod.h>)
+
+////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
@@ -1353,3 +1370,5 @@ void Wh_ModUninit() {
     WhTool_ModUninit();
     ExitProcess(0);
 }
+
+#endif
