@@ -20,7 +20,7 @@
 // @github          https://github.com/amix4all
 // @homepage        https://www.instagram.com/bitsyflicks/
 // @include          *
-// @architecture     amd64
+// @architecture     x86-64
 // @compilerOptions  -lgdi32 -lshell32 -ladvapi32
 // ==/WindhawkMod==
 
