@@ -2,7 +2,7 @@
 // @id              nvidia-control-panel-dark-mode
 // @name            Dark Mode for NVIDIA Control Panel
 // @description     Gives the classic NVIDIA Control Panel a dark interface, including its settings pages, menu bar, and tooltips.
-// @version         1.4
+// @version         1.6
 // @author          nghtwre-crypto
 // @github          https://github.com/nghtwre-crypto
 // @license         MIT
@@ -15,46 +15,73 @@
 /*
 # Dark Mode for NVIDIA Control Panel
 
-Applies a dark palette to the classic NVIDIA Control Panel. The home page,
-navigation tree, menu bar, settings lists, sliders, scroll bars, and tooltips
-use dark backgrounds. The mod preserves the reference image on the desktop
-color settings page and the 3D preview.
+Applies a dark palette to the classic
+ * NVIDIA Control Panel. The home page,
+navigation tree, menu bar, settings
+ * lists, sliders, scroll bars, and tooltips
+use dark backgrounds. The mod
+ * preserves the reference image on the desktop
+color settings page and the 3D
+ * preview.
 
-Enable the mod and open NVIDIA Control Panel. If the panel was already open,
-close and reopen it if a page still uses its old colors. To return to the
-original appearance, disable the mod and reopen the panel.
+Enable the mod and open NVIDIA Control Panel. If the panel was
+ * already open,
+close and reopen it if a page still uses its old colors. To
+ * return to the
+original appearance, disable the mod and reopen the
+ * panel.
 
-Tested with the English interface of NVIDIA Control Panel 8.1.969.0 on
-Windows 11 x64. Other versions and languages may render some controls
-differently. This is a community project. Ongoing support is not guaranteed.
+Tested with the English interface of NVIDIA Control Panel 8.1.969.0
+ * on
+Windows 11 x64. Other versions and languages may render some
+ * controls
+differently. This is a community project. Ongoing support is not
+ * guaranteed.
 */
 // ==/WindhawkModReadme==
 
 /*
-Menu-bar drawing references:
+Menu-bar drawing
+ * references:
 https://github.com/ramensoftware/windhawk-mods/blob/main/mods/dark-menus.wh.cpp
-(Mgg Sk) https://github.com/adzm/win32-darkmode/tree/darkmenubar
+(Mgg
+ * Sk) https://github.com/adzm/win32-darkmode/tree/darkmenubar
 
-MIT License
+MIT
+ * License
 
 Copyright (c) 2019 Richard Yu
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of
+ * charge, to any person obtaining a copy
+of this software and associated
+ * documentation files (the "Software"), to deal
+in the Software without
+ * restriction, including without limitation the rights
+to use, copy, modify,
+ * merge, publish, distribute, sublicense, and/or sell
+copies of the Software,
+ * and to permit persons to whom the Software is
+furnished to do so, subject to
+ * the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The above copyright notice and this permission
+ * notice shall be included in all
+copies or substantial portions of the
+ * Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+ * EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+ * OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ * DEALINGS IN THE
 SOFTWARE.
 */
 
@@ -379,6 +406,25 @@ static bool nativePaint(HWND h, HDC dc, const wchar_t* cls) {
     bool group = button && type == BS_GROUPBOX;
     bool combo = !wcscmp(cls, L"ComboBox") && (style & 3) == CBS_DROPDOWNLIST;
     bool slider = !wcscmp(cls, TRACKBAR_CLASSW) && !(style & TBS_VERT);
+    if (label && (GetDlgCtrlID(h) == 0xf01 || GetDlgCtrlID(h) == 0xf02) &&
+        *caption) {
+        if (!dc)
+            return true;
+        int saved = SaveDC(dc);
+        if (!saved)
+            return false;
+        HFONT font = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+        if (font)
+            SelectObject(dc, font);
+        bkColor(dc, bg);
+        ExtTextOutW(dc, 0, 0, ETO_OPAQUE, &r, nullptr, 0, nullptr);
+        SetBkMode(dc, TRANSPARENT);
+        textColor(dc, RGB(239, 239, 241));
+        DrawTextW(dc, caption, -1, &r,
+                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        RestoreDC(dc, saved);
+        return true;
+    }
     if (combo || slider) {
         if (!dc)
             return true;
@@ -616,8 +662,45 @@ static bool drawMainMenu(HWND h, UINT msg, LPARAM param) {
     return true;
 }
 
+// Hold the first composited frame until the page has had a themed paint.
+static HWND startupFrame;
+static ULONGLONG firstPagePaint, firstShow;
+static constexpr UINT_PTR startupTimer = 0x4e564452;
+static bool startupComplete;
+
+static void releaseStartup(HWND h) {
+    if (!h || h != startupFrame)
+        return;
+    KillTimer(h, startupTimer);
+    BOOL cloak = FALSE;
+    DwmSetWindowAttribute(h, DWMWA_CLOAK, &cloak, sizeof(cloak));
+    startupFrame = nullptr;
+    startupComplete = true;
+}
+
 static LRESULT CALLBACK
 nativeProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
+    if (h == startupFrame) {
+        if (m == WM_NCDESTROY)
+            releaseStartup(h);
+        if (m == WM_TIMER && wp == startupTimer) {
+            auto now = GetTickCount64();
+            if (!IsWindowVisible(h))
+                return 0;
+            if (!firstShow)
+                firstShow = now;
+            if ((firstPagePaint && now - firstShow >= 450 &&
+                 now - firstPagePaint >= 120) ||
+                now - firstShow >= 1800) {
+                RedrawWindow(h, nullptr, nullptr,
+                             RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN |
+                                 RDW_UPDATENOW);
+                DwmFlush();
+                releaseStartup(h);
+            }
+            return 0;
+        }
+    }
     if (drawMainMenu(h, m, lp))
         return 0;
     wchar_t cls[96]{};
@@ -715,6 +798,11 @@ static BOOL CALLBACK attach(HWND h, LPARAM install) {
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(h, nativeProc, 0))
         return TRUE;
     SetPropW(h, marker, reinterpret_cast<HANDLE>(1));
+    if (!(GetWindowLongW(h, GWL_STYLE) & WS_CHILD) &&
+        (GetWindowLongW(h, GWL_STYLE) & WS_CAPTION)) {
+        BOOL dark = TRUE;
+        DwmSetWindowAttribute(h, 20, &dark, sizeof(dark));
+    }
     if (GetDlgCtrlID(h) == 0xe900) {
         LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
         LONG_PTR edge = ex & (WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
@@ -743,15 +831,19 @@ static BOOL CALLBACK attach(HWND h, LPARAM install) {
         ListView_SetTextBkColor(h, bg);
         ListView_SetTextColor(h, fg);
     }
-    if (!wcscmp(cls, L"Button") || !wcscmp(cls, L"Edit") ||
-        !wcscmp(cls, WC_TREEVIEWW) || !wcscmp(cls, WC_LISTVIEWW) ||
-        !wcscmp(cls, WC_HEADERW) || !wcscmp(cls, L"ScrollBar") ||
+    if (GetDlgCtrlID(h) == 0xe900 || !wcscmp(cls, L"Button") ||
+        !wcscmp(cls, L"Edit") || !wcscmp(cls, WC_TREEVIEWW) ||
+        !wcscmp(cls, WC_LISTVIEWW) || !wcscmp(cls, WC_HEADERW) ||
+        !wcscmp(cls, L"ScrollBar") ||
         (GetWindowLongW(h, GWL_STYLE) & (WS_VSCROLL | WS_HSCROLL)) ||
         !wcscmp(cls, L"ComboBox") || !wcscmp(cls, TRACKBAR_CLASSW))
         SetWindowTheme(h, L"DarkMode_Explorer", nullptr);
     return TRUE;
 }
 static BOOL WINAPI end(HWND h, const PAINTSTRUCT* ps) {
+    if (startupFrame && !firstPagePaint && GetDlgCtrlID(h) == 0xe900 &&
+        GetAncestor(h, GA_ROOT) == startupFrame)
+        firstPagePaint = GetTickCount64();
     BOOL ok = originalEndPaint(h, ps);
     if (!GetPropW(h, marker)) {
         attach(h, 1);
@@ -772,6 +864,58 @@ static BOOL CALLBACK refresh(HWND h, LPARAM apply) {
     }
     return TRUE;
 }
+static void prepareStartup(HWND h) {
+    if (!h || startupComplete || startupFrame || GetWindow(h, GW_OWNER))
+        return;
+    const LONG style = GetWindowLongW(h, GWL_STYLE);
+    if ((style & WS_CHILD) || (style & WS_CAPTION) != WS_CAPTION)
+        return;
+    wchar_t cls[96]{};
+    GetClassNameW(h, cls, ARRAYSIZE(cls));
+    if (wcsncmp(cls, L"Afx:", 4))
+        return;
+    attach(h, 1);
+    if (!GetPropW(h, marker) || !SetTimer(h, startupTimer, 32, nullptr))
+        return;
+    BOOL cloak = TRUE;
+    if (FAILED(DwmSetWindowAttribute(h, DWMWA_CLOAK, &cloak, sizeof(cloak)))) {
+        KillTimer(h, startupTimer);
+        return;
+    }
+    startupFrame = h;
+}
+static decltype(&CreateWindowExW) originalCreate;
+static HWND WINAPI createPanel(DWORD ex,
+                               LPCWSTR cls,
+                               LPCWSTR title,
+                               DWORD style,
+                               int x,
+                               int y,
+                               int width,
+                               int height,
+                               HWND parent,
+                               HMENU menu,
+                               HINSTANCE instance,
+                               LPVOID param) {
+    HWND h = originalCreate(ex, cls, title, style, x, y, width, height, parent,
+                            menu, instance, param);
+    if (!parent && !(style & WS_CHILD) && (style & WS_CAPTION) == WS_CAPTION)
+        prepareStartup(h);
+    return h;
+}
+static decltype(&ShowWindow) originalShow;
+static BOOL WINAPI showPanel(HWND h, int command) {
+    if (command != SW_HIDE && !(GetWindowLongW(h, GWL_STYLE) & WS_CHILD)) {
+        wchar_t cls[96]{};
+        GetClassNameW(h, cls, ARRAYSIZE(cls));
+        if (!wcsncmp(cls, L"Afx:", 4)) {
+            attach(h, 1);
+            EnumChildWindows(h, attach, 1);
+            prepareStartup(h);
+        }
+    }
+    return originalShow(h, command);
+}
 template <typename T>
 static bool hook(T target, T replacement, T& original) {
     return Wh_SetFunctionHook(reinterpret_cast<void*>(target),
@@ -782,6 +926,8 @@ __declspec(dllexport) BOOL Wh_ModInit() {
     background = CreateSolidBrush(bg);
     fieldBrush = CreateSolidBrush(field);
     return background && fieldBrush && hook(EndPaint, end, originalEndPaint) &&
+           hook(ShowWindow, showPanel, originalShow) &&
+           hook(CreateWindowExW, createPanel, originalCreate) &&
            hook(GetSysColor, color, sysColor) &&
            hook(GetSysColorBrush, brush, sysBrush) &&
            hook(SetTextColor, text, textColor) &&
@@ -792,6 +938,7 @@ __declspec(dllexport) void Wh_ModAfterInit() {
     EnumWindows(refresh, 1);
 }
 __declspec(dllexport) void Wh_ModUninit() {
+    releaseStartup(startupFrame);
     EnumWindows(refresh, 0);
     DeleteObject(fieldBrush);
     DeleteObject(background);
