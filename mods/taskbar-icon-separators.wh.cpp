@@ -3501,6 +3501,10 @@ struct SeparatorVisualState {
         anchorHintAction{nullptr};
     std::wstring anchorHintIdentity;
     bool anchorHintQueued = false;
+    // The guide's side depends on the taskbar's edge, so an open guide is
+    // re-placed when its taskbar's DockingStates visual state changes.
+    winrt::Windows::UI::Xaml::VisualStateGroup anchorHintDockingGroup{nullptr};
+    winrt::event_token anchorHintDockingToken{};
 };
 
 // XAML references are released explicitly on their UI thread during unload;
@@ -3529,6 +3533,17 @@ static void CloseSeparatorAnchorHint(
         } catch (...) {
         }
         state.anchorHintAction = nullptr;
+    }
+
+    // Same for the docking-change handler registered with an open guide.
+    if (state.anchorHintDockingGroup) {
+        try {
+            state.anchorHintDockingGroup.CurrentStateChanged(
+                state.anchorHintDockingToken);
+        } catch (...) {
+        }
+        state.anchorHintDockingGroup = nullptr;
+        state.anchorHintDockingToken = {};
     }
 
     if (!state.anchorHintPopup) {
@@ -3612,43 +3627,54 @@ static HWND FindTaskbarWindowForCurrentThread() {
     return context.window;
 }
 
-static winrt::Windows::UI::Xaml::Controls::Primitives::PopupPlacementMode
-GetSeparatorAnchorHintPlacement(const FrameworkElement& element) {
-    using winrt::Windows::UI::Xaml::Controls::Primitives::PopupPlacementMode;
-
-    // Each taskbar reports its own edge through the "DockingStates" visual
-    // state on an ancestor of its buttons. Taskbars on different monitors can
-    // share this UI thread, so prefer that over a per-thread window lookup.
+// Each taskbar reports its own edge through the "DockingStates" visual state on
+// an ancestor of its buttons. Taskbars on different monitors can share this UI
+// thread, so this is preferred over a per-thread window lookup.
+static VisualStateGroup FindTaskbarDockingStates(
+    const FrameworkElement& element) {
     try {
         DependencyObject current = element;
         for (int depth = 0; current && depth < 24; depth++) {
             if (auto ancestor = current.try_as<FrameworkElement>()) {
                 for (const auto& group :
                      VisualStateManager::GetVisualStateGroups(ancestor)) {
-                    if (group.Name() != L"DockingStates") {
-                        continue;
-                    }
-                    auto state = group.CurrentState();
-                    std::wstring_view name =
-                        state ? std::wstring_view(state.Name())
-                              : std::wstring_view();
-                    if (name == L"DockedLeft") {
-                        return PopupPlacementMode::Right;
-                    }
-                    if (name == L"DockedRight") {
-                        return PopupPlacementMode::Left;
-                    }
-                    if (name == L"DockedTop") {
-                        return PopupPlacementMode::Bottom;
-                    }
-                    if (name == L"DockedBottom") {
-                        return PopupPlacementMode::Top;
+                    if (group.Name() == L"DockingStates") {
+                        return group;
                     }
                 }
             }
             current =
                 winrt::Windows::UI::Xaml::Media::VisualTreeHelper::GetParent(
                     current);
+        }
+    } catch (...) {
+    }
+
+    return nullptr;
+}
+
+static winrt::Windows::UI::Xaml::Controls::Primitives::PopupPlacementMode
+GetSeparatorAnchorHintPlacement(const FrameworkElement& element) {
+    using winrt::Windows::UI::Xaml::Controls::Primitives::PopupPlacementMode;
+
+    try {
+        if (auto group = FindTaskbarDockingStates(element)) {
+            auto state = group.CurrentState();
+            std::wstring_view name =
+                state ? std::wstring_view(state.Name())
+                      : std::wstring_view();
+            if (name == L"DockedLeft") {
+                return PopupPlacementMode::Right;
+            }
+            if (name == L"DockedRight") {
+                return PopupPlacementMode::Left;
+            }
+            if (name == L"DockedTop") {
+                return PopupPlacementMode::Bottom;
+            }
+            if (name == L"DockedBottom") {
+                return PopupPlacementMode::Top;
+            }
         }
     } catch (...) {
     }
@@ -3710,6 +3736,8 @@ GetSeparatorAnchorHintPlacement(const FrameworkElement& element) {
     // use the normal horizontal taskbar's desktop-side placement as a fallback.
     return PopupPlacementMode::Top;
 }
+
+static void OnSeparatorAnchorHintDockingChanged(void* taskListButton);
 
 static void ShowQueuedSeparatorAnchorHint(
     void* taskListButton,
@@ -3895,11 +3923,25 @@ static void ShowQueuedSeparatorAnchorHint(
 
         popup.IsOpen(true);
 
+        // Moving the taskbar to another edge doesn't always update the task
+        // buttons (top <-> bottom never does), so watch the edge directly and
+        // re-open the guide on the new desktop side.
+        if (auto dockingGroup = FindTaskbarDockingStates(element)) {
+            state.anchorHintDockingToken =
+                dockingGroup.CurrentStateChanged(
+                    [taskListButton](
+                        winrt::Windows::Foundation::IInspectable const&,
+                        VisualStateChangedEventArgs const&) {
+                        OnSeparatorAnchorHintDockingChanged(taskListButton);
+                    });
+            state.anchorHintDockingGroup = dockingGroup;
+        }
+
         Wh_Log(
             L"[NATIVE-ADD] Showing persistent anchor guide identity='%s'",
             identity.c_str());
     } catch (...) {
-        state.anchorHintPopup = nullptr;
+        CloseSeparatorAnchorHint(state);
         Wh_Log(
             L"[NATIVE-ADD] Failed to show persistent anchor guide identity='%s'",
             identity.c_str());
@@ -3993,6 +4035,32 @@ static void UpdateSeparatorAnchorHint(
     } catch (...) {
         state.anchorHintQueued = false;
         state.anchorHintIdentity.clear();
+    }
+}
+
+// Runs on the taskbar UI thread when an open guide's taskbar moves to another
+// edge. Closing the guide also unregisters this handler; the guide is then
+// queued again and opens on the new desktop side.
+static void OnSeparatorAnchorHintDockingChanged(void* taskListButton) {
+    if (g_updatingSeparatorVisualStates || g_unloading) {
+        return;
+    }
+    g_updatingSeparatorVisualStates = true;
+    SeparatorVisualStateUpdateGuard updateGuard;
+
+    auto stateIt = FindSeparatorVisualState(taskListButton);
+    if (stateIt == g_separatorVisualStates->end()) {
+        return;
+    }
+
+    SeparatorVisualState& state = *stateIt;
+    FrameworkElement element = state.element.get();
+    CloseSeparatorAnchorHint(state);
+
+    SeparatorSetting separator;
+    if (element &&
+        GetSeparatorForElement(element, &separator)) {
+        UpdateSeparatorAnchorHint(state, element, separator);
     }
 }
 
