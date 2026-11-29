@@ -2,7 +2,7 @@
 // @id              taskbar-icon-separators
 // @name            Taskbar Icon Separators
 // @description     Create tracked icon separators with configurable padding on the taskbar.
-// @version         1.0.33
+// @version         1.0.34
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @license         GPL-3.0
@@ -28,6 +28,8 @@ Separators remain genuine, can be manually reordered, and can also be created fr
 
 Note: The mod creates pinned shortcuts targeting Windows `systray.exe` (with fallback) and reorders the persisted taskbar pin list. 
 Cleanup is best-effort; in the worst failure case, manual taskbar unpinning and reordering may be required.
+Windows keeps its own copy of every pinned separator shortcut in the taskbar pin folder. The mod removes such a copy
+only if it was made from one of the mod's separators and Windows reports that no pin uses it anymore.
 
 By default, add separators from the taskbar context menu and drag them into place;
 positions are saved automatically. Right-click a separator to remove it. If another
@@ -6787,6 +6789,282 @@ static bool UnpinAndDeleteShortcut(
     return true;
 }
 
+// -----------------------------------------------------------------------------
+// Windows' copies of pinned separators.
+//
+// Pinning a shortcut that lives outside the per-user taskbar pin folder makes
+// Windows copy it into "User Pinned\TaskBar" and pin that copy. Unpinning
+// removes the pin-list entry and deletes the entry's own copy. A copy can
+// outlive its entry (for example after an interrupted unpin), and every later
+// pin of the same separator then gets another "<name> (N).lnk" copy beside it.
+// -----------------------------------------------------------------------------
+
+struct PinnedSeparatorCopy {
+    std::wstring path;
+    std::wstring identity;
+};
+
+static std::wstring GetTaskbarPinFolderPath() {
+    PWSTR userPinned = nullptr;
+    HRESULT hr = SHGetKnownFolderPath(
+        FOLDERID_UserPinned,
+        KF_FLAG_DONT_VERIFY,
+        nullptr,
+        &userPinned);
+
+    std::wstring path;
+    if (SUCCEEDED(hr) && userPinned && *userPinned) {
+        path = JoinPath(userPinned, L"TaskBar");
+    }
+
+    CoTaskMemFree(userPinned);
+    return path;
+}
+
+static bool GetShortcutAppUserModelId(
+    const std::wstring& shortcutPath,
+    std::wstring* appIdOut) {
+    appIdOut->clear();
+
+    IShellLinkW* shellLink = nullptr;
+    HRESULT hr = CoCreateInstance(
+        CLSID_ShellLink,
+        nullptr,
+        CLSCTX_INPROC_SERVER,
+        IID_PPV_ARGS(&shellLink));
+    if (FAILED(hr) || !shellLink) {
+        return false;
+    }
+
+    IPersistFile* persistFile = nullptr;
+    hr = shellLink->QueryInterface(
+        IID_PPV_ARGS(&persistFile));
+    if (SUCCEEDED(hr) && persistFile) {
+        hr = persistFile->Load(
+            shortcutPath.c_str(),
+            STGM_READ);
+        persistFile->Release();
+    }
+
+    IPropertyStore* propertyStore = nullptr;
+    if (SUCCEEDED(hr)) {
+        hr = shellLink->QueryInterface(
+            IID_PPV_ARGS(&propertyStore));
+    }
+
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    if (SUCCEEDED(hr) && propertyStore) {
+        hr = propertyStore->GetValue(
+            PKEY_AppUserModel_ID,
+            &value);
+        propertyStore->Release();
+    }
+
+    shellLink->Release();
+
+    const bool found =
+        SUCCEEDED(hr) &&
+        value.vt == VT_LPWSTR &&
+        value.pwszVal &&
+        *value.pwszVal;
+    if (found) {
+        *appIdOut = value.pwszVal;
+    }
+
+    PropVariantClear(&value);
+    return found;
+}
+
+// A copy counts as this mod's only if all of these hold: Windows named it after
+// one of our shortcuts ("<identity>.lnk" or "<identity> (N).lnk"), it carries an
+// AppUserModelID in this mod's private separator namespace, and its icon lives
+// in this mod's storage directory. Nothing else in the folder is ever touched.
+static std::vector<PinnedSeparatorCopy> EnumerateOwnedPinnedSeparatorCopies() {
+    std::vector<PinnedSeparatorCopy> copies;
+
+    const std::wstring folder = GetTaskbarPinFolderPath();
+    std::wstring storageDirectory = g_storagePath;
+    while (!storageDirectory.empty() &&
+           (storageDirectory.back() == L'\\' ||
+            storageDirectory.back() == L'/')) {
+        storageDirectory.pop_back();
+    }
+
+    if (folder.empty() || storageDirectory.empty()) {
+        return copies;
+    }
+
+    WIN32_FIND_DATAW findData = {};
+    HANDLE find = FindFirstFileW(
+        JoinPath(
+            folder,
+            std::wstring(kSeparatorIdentifierPrefix) + L".*.lnk")
+            .c_str(),
+        &findData);
+    if (find == INVALID_HANDLE_VALUE) {
+        return copies;
+    }
+
+    do {
+        if (findData.dwFileAttributes &
+            (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) {
+            continue;
+        }
+
+        std::wstring path = JoinPath(folder, findData.cFileName);
+
+        std::wstring identity;
+        if (!GetShortcutAppUserModelId(path, &identity) ||
+            !ExtractStableIdFromSeparatorIdentity(identity).has_value()) {
+            continue;
+        }
+
+        std::wstring_view fileName(findData.cFileName);
+        if (fileName.size() <= identity.size() ||
+            identity.size() > INT_MAX ||
+            CompareStringOrdinal(
+                fileName.data(),
+                static_cast<int>(identity.size()),
+                identity.data(),
+                static_cast<int>(identity.size()),
+                TRUE) != CSTR_EQUAL) {
+            continue;
+        }
+
+        std::wstring iconPath;
+        int iconIndex = 0;
+        if (!GetShortcutIconLocation(path, &iconPath, &iconIndex)) {
+            continue;
+        }
+
+        const size_t iconDirectoryEnd = iconPath.find_last_of(L"\\/");
+        if (iconDirectoryEnd == std::wstring::npos ||
+            !PathsEqualOrdinalIgnoreCase(
+                std::wstring_view(iconPath).substr(0, iconDirectoryEnd),
+                storageDirectory)) {
+            continue;
+        }
+
+        copies.push_back({
+            .path = std::move(path),
+            .identity = std::move(identity),
+        });
+    } while (FindNextFileW(find, &findData));
+
+    FindClose(find);
+    return copies;
+}
+
+static bool HasPinnedSeparatorCopy(
+    const std::vector<PinnedSeparatorCopy>& copies,
+    std::wstring_view identity) {
+    return std::any_of(
+        copies.begin(),
+        copies.end(),
+        [identity](const PinnedSeparatorCopy& copy) {
+            return std::wstring_view(copy.identity) == identity;
+        });
+}
+
+// Unpins and removes owned copies whose separator must not stay pinned.
+// `keepPinned` lists separators that stay; nullptr means none (unload).
+//
+// A copy is deleted only after Windows' own pin-list lookup reported that no
+// entry references it: UnpinTaskbarItem matches the exact item first, then
+// the AppUserModelID, and returns ERROR_NOT_FOUND when neither is pinned.
+// Copies of separators that stay are never probed this way, because the
+// AppUserModelID fallback would unpin the live separator; they're cleaned up
+// once that separator is removed or the mod unloads.
+static bool PruneUnneededPinnedSeparatorCopies(
+    IPinManagerInterop3* pinManager,
+    const Settings* keepPinned,
+    const wchar_t* logCategory) {
+    constexpr int kMaxUnpinsPerCopy = 4;
+    constexpr HRESULT kNotPinned = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+
+    bool success = true;
+
+    for (const auto& copy : EnumerateOwnedPinnedSeparatorCopies()) {
+        if (keepPinned &&
+            IsIdentityInSettings(*keepPinned, copy.identity)) {
+            continue;
+        }
+
+        HRESULT unpinHr = S_OK;
+        for (int attempt = 0;
+             attempt < kMaxUnpinsPerCopy && FileExists(copy.path);
+             attempt++) {
+            PIDLIST_ABSOLUTE pidl = nullptr;
+            HRESULT hr = GetPidlForPath(copy.path, &pidl);
+            if (FAILED(hr) || !pidl) {
+                unpinHr = FAILED(hr) ? hr : E_FAIL;
+                break;
+            }
+
+            unpinHr = pinManager->UnpinTaskbarItem(
+                pidl,
+                PMC_JUMPVIEWBROKER);
+            CoTaskMemFree(pidl);
+
+            if (FAILED(unpinHr)) {
+                break;
+            }
+
+            Wh_Log(
+                L"[%s] Unpinned leftover separator pin '%s'",
+                logCategory,
+                copy.identity.c_str());
+        }
+
+        // Unpinning the entry that referenced this copy deleted it already.
+        if (!FileExists(copy.path)) {
+            continue;
+        }
+
+        if (unpinHr != kNotPinned) {
+            Wh_Log(
+                L"[%s] Keeping separator pin copy '%s' hr=0x%08X",
+                logCategory,
+                copy.path.c_str(),
+                static_cast<unsigned int>(unpinHr));
+            success = false;
+            continue;
+        }
+
+        if (!DeleteFileIfPresent(copy.path)) {
+            success = false;
+            continue;
+        }
+
+        SHChangeNotify(
+            SHCNE_DELETE,
+            SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+            copy.path.c_str(),
+            nullptr);
+        Wh_Log(
+            L"[%s] Deleted unreferenced separator pin copy '%s'",
+            logCategory,
+            copy.path.c_str());
+    }
+
+    return success;
+}
+
+// Whether the persisted pin list still holds this mod's separators, kept across
+// Explorer restarts. Set once a reconciliation converges and cleared before
+// unload cleanup unpins them, so a killed or crashed Explorer leaves it set.
+static constexpr wchar_t kSeparatorPinsHeldValueName[] = L"separatorPinsHeld";
+
+static void SetSeparatorPinsHeld(bool held) {
+    static std::atomic<int> lastWritten = -1;
+    const int value = held ? 1 : 0;
+    if (lastWritten.load() != value &&
+        Wh_SetIntValue(kSeparatorPinsHeldValueName, value)) {
+        lastWritten.store(value);
+    }
+}
+
 static bool CleanupStaleSeparatorShortcuts(
     IPinManagerInterop3* pinManager,
     const Settings& settings) {
@@ -6842,30 +7120,38 @@ static bool CleanupStaleSeparatorShortcuts(
         }
     }
 
-    if (stalePaths.empty()) {
-        return true;
+    bool success = true;
+
+    if (!stalePaths.empty()) {
+        Wh_Log(
+            L"[SYNC] Recycling %zu shortcut(s): staleIdentity=%zu staleIcon=%zu",
+            stalePaths.size(),
+            staleIdentityCount,
+            staleIconCount);
+
+        for (auto it = stalePaths.rbegin();
+             it != stalePaths.rend();
+             ++it) {
+            if (IsBackendPassSuperseded()) {
+                return false;
+            }
+
+            if (!UnpinAndDeleteShortcut(
+                    pinManager,
+                    *it,
+                    L"SYNC")) {
+                success = false;
+            }
+        }
     }
 
-    Wh_Log(
-        L"[SYNC] Recycling %zu shortcut(s): staleIdentity=%zu staleIcon=%zu",
-        stalePaths.size(),
-        staleIdentityCount,
-        staleIconCount);
-
-    bool success = true;
-    for (auto it = stalePaths.rbegin();
-         it != stalePaths.rend();
-         ++it) {
-        if (IsBackendPassSuperseded()) {
-            return false;
-        }
-
-        if (!UnpinAndDeleteShortcut(
-                pinManager,
-                *it,
-                L"SYNC")) {
-            success = false;
-        }
+    // Leftover copies are housekeeping: a copy that can't be proven unreferenced
+    // is kept and retried later, without failing this reconciliation.
+    if (success && !IsBackendPassSuperseded()) {
+        PruneUnneededPinnedSeparatorCopies(
+            pinManager,
+            &settings,
+            L"SYNC");
     }
 
     return success;
@@ -6916,6 +7202,18 @@ static bool PrepareSeparatorFiles(
             nullptr);
     }
 
+    // After a killed or crashed Explorer the previous session's separators are
+    // still in the persisted pin list. Pinning them again right after startup
+    // is redundant and races the taskbar's own pin-list load, so a separator
+    // whose Windows pin copy still exists is left as it is.
+    const bool previousPinsHeld =
+        appliedSettings.separators.empty() &&
+        Wh_GetIntValue(kSeparatorPinsHeldValueName, 0) != 0;
+    const std::vector<PinnedSeparatorCopy> pinnedCopies =
+        previousPinsHeld
+            ? EnumerateOwnedPinnedSeparatorCopies()
+            : std::vector<PinnedSeparatorCopy>{};
+
     // Shortcut/AUMID identity includes the appearance generation. Within one
     // generation, surviving shortcuts remain immutable; across generations the
     // stale cleanup above destroys them before these fresh paths are created.
@@ -6954,7 +7252,18 @@ static bool PrepareSeparatorFiles(
                 appliedSettings,
                 separator.stableId);
 
-        if (shortcutCreated ||
+        const bool stillPinnedFromPreviousSession =
+            !shortcutCreated &&
+            !appliedSeparator &&
+            previousPinsHeld &&
+            HasPinnedSeparatorCopy(pinnedCopies, separator.identity);
+
+        if (stillPinnedFromPreviousSession) {
+            Wh_Log(
+                L"[PIN] Separator #%d is still pinned from the previous session",
+                separator.ordinal);
+        } else if (
+            shortcutCreated ||
             !appliedSeparator ||
             appliedSeparator->identity != separator.identity) {
             identitiesToPin->push_back(
@@ -7381,6 +7690,8 @@ static bool ConvergeSeparatorPins(
                     L"[ICON] Some obsolete separator icon artifacts couldn't be deleted; keeping converged pin state");
             }
 
+            SetSeparatorPinsHeld(!settings.separators.empty());
+
             Wh_Log(
                 L"[SYNC] Separator state converged on attempt %d",
                 attempt);
@@ -7456,6 +7767,10 @@ static bool UnpinAndDeleteSeparators(bool recoverMissingPins) {
         return false;
     }
 
+    // Cleared first: if this pass is interrupted, the next load pins every
+    // separator again instead of trusting a half-cleared pin list.
+    SetSeparatorPinsHeld(false);
+
     bool allUnpinned = true;
 
     // Storage is authoritative: remove current separators, stale settings
@@ -7470,6 +7785,16 @@ static bool UnpinAndDeleteSeparators(bool recoverMissingPins) {
                 recoverMissingPins)) {
             allUnpinned = false;
         }
+    }
+
+    // No separator stays pinned after unload, so every remaining copy is either
+    // unpinned now or proven unreferenced. A copy that has to be kept may still
+    // reference the generated icon, so icon files are kept with it.
+    if (!PruneUnneededPinnedSeparatorCopies(
+            pinManager,
+            nullptr,
+            L"CLEANUP")) {
+        allUnpinned = false;
     }
 
     pinManager->Release();
