@@ -52,14 +52,18 @@ terms, it looks for the CLI and, if it isn't there, offers to:
 
 - **Install automatically**: runs `winget install --id Ookla.Speedtest.CLI
   --scope user` for you (per-user, no admin rights, needs winget 1.4 or
-  newer, which current Windows 11 includes);
+  newer, which current Windows 11 includes). The CLI stays installed after
+  the mod is removed; see [Installing with winget](#installing-with-winget);
 - **Select speedtest.exe**: pick the file wherever you already have it;
 - **Download manually**: opens [speedtest.net/apps/cli](https://www.speedtest.net/apps/cli).
 
 The mod looks for the CLI in the path from the settings (default
 `%LOCALAPPDATA%\Programs\speedtest\speedtest.exe`), then in the file you
 selected, then in winget's package folder. Every candidate must answer
-`speedtest.exe --version` as "Speedtest by Ookla" before it is used.
+`speedtest.exe --version` as "Speedtest by Ookla" before it is used. This
+only tells the CLI apart from an unrelated file: it is not a security check,
+and the file runs to answer it, so only point the mod at a `speedtest.exe`
+you trust.
 
 ## Ookla license and privacy
 
@@ -92,13 +96,40 @@ A test runs every time the flyout opens, and on Start, Repeat or Retry. Set
 already waits for a click on metered connections). Clicking a history row or
 a terms link opens speedtest.net in your browser.
 
+Clicking **Install automatically** goes online through winget (see below).
+
+## Installing with winget
+
 Only when you click **Install automatically**, the mod runs `winget install
 --id Ookla.Speedtest.CLI --exact --source winget --scope user --silent
---accept-package-agreements --accept-source-agreements
---disable-interactivity` hidden. winget
-downloads Ookla's zip from `install.speedtest.net`, checks its SHA-256 hash
-and extracts it into your user profile. Closing the flyout or pressing Esc
-cancels it.
+--disable-interactivity` hidden. winget then:
+
+- reads the package manifest from Microsoft's winget source
+  (`cdn.winget.microsoft.com`);
+- downloads Ookla's zip from `install.speedtest.net` and checks it against
+  the SHA-256 hash in that manifest (the community-maintained
+  `microsoft/winget-pkgs` repository pins the hash, not the mod);
+- sends its own telemetry, following your Windows settings.
+
+The mod doesn't accept any winget package or source agreements for you: if
+winget asks for one, the install stops and the setup card shows the error, and
+you can run winget yourself or use **Download manually**. Closing the flyout,
+pressing Esc or disabling the mod during the install stops winget, which can
+leave the install unfinished; click **Install automatically** again to
+complete it.
+
+It is a regular per-user winget install, so it **stays when the mod is
+disabled or removed**. winget writes:
+
+- the package folder
+  `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Ookla.Speedtest.CLI_Microsoft.Winget.Source_8wekyb3d8bbwe\`
+  with `speedtest.exe`;
+- a `speedtest` link in `%LOCALAPPDATA%\Microsoft\WinGet\Links`, and that
+  folder in your user `PATH` if it isn't there yet;
+- an entry in **Settings > Apps**, and winget's own record of the package.
+
+To remove the CLI, run `winget uninstall --id Ookla.Speedtest.CLI` or
+uninstall it in **Settings > Apps**.
 
 ## Data usage
 
@@ -264,6 +295,7 @@ struct UiStrings {
     PCWSTR setupPick;
     PCWSTR setupManual;
     PCWSTR setupWrongFile;
+    PCWSTR setupNoAnswer;
     PCWSTR installFailed;
     PCWSTR installCanceled;
     PCWSTR pickTitle;
@@ -317,13 +349,14 @@ static const UiStrings kStringsPt = {
     .accUpload = L" Mbps, upload ",
     .accPing = L" Mbps, ping ",
     .setupTitle = L"Instalar o Speedtest CLI",
-    .setupBody = L"O mod precisa do Speedtest CLI da Ookla. Instale com um clique ou selecione o speedtest.exe, se voc\u00EA j\u00E1 tiver.",
+    .setupBody = L"Instale o Speedtest CLI da Ookla com o winget (fica instalado mesmo sem o mod) ou selecione o speedtest.exe.",
     .setupBodyNoWinget = L"O mod precisa do Speedtest CLI da Ookla. Selecione o speedtest.exe ou baixe-o no site da Ookla.",
     .setupInstall = L"Instalar automaticamente",
-    .setupInstalling = L"Instalando\u2026 isso pode levar at\u00E9 um minuto.",
+    .setupInstalling = L"Instalando\u2026 isso pode levar alguns minutos.",
     .setupPick = L"Selecionar speedtest.exe\u2026",
     .setupManual = L"Baixar manualmente",
     .setupWrongFile = L"Esse arquivo n\u00E3o \u00E9 o Speedtest CLI da Ookla.",
+    .setupNoAnswer = L"O speedtest.exe n\u00E3o respondeu. Tente de novo.",
     .installFailed = L"A instala\u00E7\u00E3o falhou (c\u00F3digo ",
     .installCanceled = L"Instala\u00E7\u00E3o cancelada.",
     .pickTitle = L"Selecione o speedtest.exe",
@@ -377,13 +410,14 @@ static const UiStrings kStringsEn = {
     .accUpload = L" Mbps, upload ",
     .accPing = L" Mbps, ping ",
     .setupTitle = L"Install the Speedtest CLI",
-    .setupBody = L"This mod needs Ookla's Speedtest CLI. Install it with one click, or select speedtest.exe if you already have it.",
+    .setupBody = L"This mod needs Ookla's Speedtest CLI. Install it with winget (it stays installed without the mod) or select speedtest.exe.",
     .setupBodyNoWinget = L"This mod needs Ookla's Speedtest CLI. Select speedtest.exe, or download it from Ookla's site.",
     .setupInstall = L"Install automatically",
-    .setupInstalling = L"Installing\u2026 this can take up to a minute.",
+    .setupInstalling = L"Installing\u2026 this can take a few minutes.",
     .setupPick = L"Select speedtest.exe\u2026",
     .setupManual = L"Download manually",
     .setupWrongFile = L"That file is not Ookla's Speedtest CLI.",
+    .setupNoAnswer = L"speedtest.exe didn't answer. Try again.",
     .installFailed = L"The installation failed (code ",
     .installCanceled = L"Installation canceled.",
     .pickTitle = L"Select speedtest.exe",
@@ -1806,7 +1840,11 @@ static void SavePickedExe(const std::wstring& path) {
     AcquireSRWLockExclusive(&g_settingsLock);
     g_pickedExe = path;
     ReleaseSRWLockExclusive(&g_settingsLock);
-    if (!Wh_SetStringValue(StorageName(L"speedtestExe", g_userSid).c_str(), path.c_str())) {
+    std::wstring name = StorageName(L"speedtestExe", g_userSid);
+    // No selection is no value, not an empty one.
+    BOOL saved = path.empty() ? Wh_DeleteValue(name.c_str())
+                              : Wh_SetStringValue(name.c_str(), path.c_str());
+    if (!saved) {
         Wh_Log(L"Saving the selected speedtest.exe path failed");
     }
 }
@@ -1931,10 +1969,12 @@ static bool RunHidden(HANDLE job, const std::wstring& exe, std::wstring commandL
     return finished;
 }
 
-// True when `exe` answers --version as Ookla's Speedtest CLI. answeredWrong
-// (if given, initialized by the caller) is set when --version ran to the end
-// and the answer was something else; a timeout or a failed start is no answer.
-static bool VerifySpeedtest(const std::wstring& exe, bool* answeredWrong = nullptr) {
+// True when `exe` answers --version as Ookla's Speedtest CLI. The optional
+// flags (initialized by the caller) tell the two failures apart: answeredWrong
+// when --version ran to the end and said something else, noAnswer when it was
+// tried but did not finish (a timeout, e.g. a slow first start, or no start).
+static bool VerifySpeedtest(const std::wstring& exe, bool* answeredWrong = nullptr,
+                            bool* noAnswer = nullptr) {
     if (!HasOoklaConsent() || !IsFile(exe)) {
         return false;
     }
@@ -1964,6 +2004,9 @@ static bool VerifySpeedtest(const std::wstring& exe, bool* answeredWrong = nullp
     bool ok = finished && text.find("Speedtest by Ookla") != std::string::npos;
     if (answeredWrong) {
         *answeredWrong = finished && !ok;
+    }
+    if (noAnswer) {
+        *noAnswer = !finished;
     }
     if (!ok) {
         Wh_Log(L"%s is not the Speedtest CLI (finished %d, exit 0x%08X, %u bytes: %.80S)",
@@ -2005,10 +2048,11 @@ static bool IsRememberedVerified(const std::wstring& path) {
     return same;
 }
 
-// The first candidate that passes VerifySpeedtest ("" = none). pickedIsWrong
-// (if given, initialized by the caller) is set when the file selected on the
-// setup card answered --version as something else than the CLI.
-static std::wstring ResolveSpeedtest(bool* pickedIsWrong = nullptr) {
+// The first candidate that passes VerifySpeedtest ("" = none). The optional
+// flags (initialized by the caller): pickedIsWrong when the file selected on
+// the setup card answered --version as something else than the CLI, noAnswer
+// when some candidate did not answer at all.
+static std::wstring ResolveSpeedtest(bool* pickedIsWrong = nullptr, bool* noAnswer = nullptr) {
     std::wstring picked = PickedExe();
     for (const auto& path : SpeedtestCandidates()) {
         if (CancelRequested()) {
@@ -2018,12 +2062,16 @@ static std::wstring ResolveSpeedtest(bool* pickedIsWrong = nullptr) {
             return path;
         }
         bool answeredWrong = false;
-        if (VerifySpeedtest(path, &answeredWrong)) {
+        bool silent = false;
+        if (VerifySpeedtest(path, &answeredWrong, &silent)) {
             RememberVerified(path);
             return path;
         }
         if (answeredWrong && pickedIsWrong && path == picked) {
             *pickedIsWrong = true;
+        }
+        if (silent && noAnswer) {
+            *noAnswer = true;
         }
     }
     return L"";
@@ -2056,7 +2104,8 @@ static DWORD WINAPI InstallWorkerThread(LPVOID) {
                 wingetJob, winget,
                 L"\"" + winget +
                     L"\" install --id Ookla.Speedtest.CLI --exact --source winget --scope user --silent"
-                    L" --accept-package-agreements --accept-source-agreements"
+                    // No --accept-*-agreements: an agreement winget asks for
+                    // stops the install instead of being accepted for the user.
                     L" --disable-interactivity",
                 nul, 3 * 60 * 1000, true, &exitCode);
         }
@@ -2071,7 +2120,8 @@ static DWORD WINAPI InstallWorkerThread(LPVOID) {
 
     // Cancel is checked after the --version probe too: Esc during the probe
     // makes it fail, which must read as canceled, not as a failed install.
-    std::wstring installed = CancelRequested() ? L"" : ResolveSpeedtest();
+    bool noAnswer = false;
+    std::wstring installed = CancelRequested() ? L"" : ResolveSpeedtest(nullptr, &noAnswer);
     if (CancelRequested()) {
         StateNeedSetup(g_str->installCanceled);
     } else if (!installed.empty()) {
@@ -2080,6 +2130,10 @@ static DWORD WINAPI InstallWorkerThread(LPVOID) {
         if (g_flyoutHwnd) {
             PostMessageW(g_flyoutHwnd, WM_APP + 6, 0, 0);
         }
+    } else if (noAnswer) {
+        // Installed, but the fresh speedtest.exe was too slow to answer (an
+        // antivirus scan of its first start, say): a retry, not a failure.
+        StateNeedSetup(g_str->setupNoAnswer);
     } else {
         wchar_t code[32];
         swprintf(code, 32, L"0x%08X).", (unsigned)exitCode);
@@ -2094,6 +2148,7 @@ static DWORD WINAPI InstallWorkerThread(LPVOID) {
 // Thrown by the test worker when no usable speedtest.exe exists.
 struct SetupNeeded {
     bool pickedIsWrong = false;  // see ResolveSpeedtest
+    bool noAnswer = false;
 };
 
 static void RunTestWorker() {
@@ -2115,9 +2170,10 @@ static void RunTestWorker() {
         HandleGuard processGuard;
         HandleGuard pipeGuard;
         bool pickedIsWrong = false;
-        std::wstring exe = ResolveSpeedtest(&pickedIsWrong);
+        bool noAnswer = false;
+        std::wstring exe = ResolveSpeedtest(&pickedIsWrong, &noAnswer);
         if (exe.empty()) {
-            throw SetupNeeded{pickedIsWrong};
+            throw SetupNeeded{pickedIsWrong, noAnswer};
         }
         LaunchSpeedtest(exe, &processGuard.handle, &pipeGuard.handle);
         HANDLE process = processGuard.handle;
@@ -2179,7 +2235,9 @@ static void RunTestWorker() {
             if (setup.pickedIsWrong) {
                 SavePickedExe(L"");
             }
-            StateNeedSetup(wrongFile ? g_str->setupWrongFile : L"");
+            // A file that did not answer gets a retry, not "wrong file".
+            StateNeedSetup(setup.noAnswer ? g_str->setupNoAnswer
+                                          : (wrongFile ? g_str->setupWrongFile : L""));
         }
     } catch (const std::wstring& error) {
         if (CancelRequested()) {
