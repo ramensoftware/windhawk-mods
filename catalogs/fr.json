@@ -4837,7 +4837,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1792397607000,
+        "updated": 1795986039000,
         "users": 68
       },
       "metadata": {
@@ -4850,7 +4850,7 @@
         ],
         "license": "MIT",
         "name": "Adjustable tray icons padding for Win10 taskbar",
-        "version": "2.0"
+        "version": "2.1"
       }
     },
     "desktop-audio-visualizer": {

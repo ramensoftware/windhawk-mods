@@ -29,6 +29,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4b120b2bf65bbe07e66560d0a408bd5e2ef67540/mods/acrylic-media-pill.wh.cpp"
       }
     },
+    "ai-balance-manager": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795986232245,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795986232245,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "VitalyVolkov87",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lwinhttp -lcrypt32 -lshell32 -lcomctl32 -lgdi32",
+        "description": "Shows remaining AI API credit on the Windows 11 taskbar",
+        "github": "https://github.com/VitalyVolkov87",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "AI Balance Manager",
+        "version": "1.0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8015",
+      "source": {
+        "sha256": "c59904e3bf10b0b283a3d2ca500ffac3a6435f4fab246db04db7e3a18a4fef0a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5af07750d2d95be16afd79d98b91c30c574b5047/mods/ai-balance-manager.wh.cpp"
+      }
+    },
     "alembiq-weather-desktop-overlay": {
       "details": {
         "defaultSorting": 0,
@@ -1267,6 +1299,66 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a86034e6042bc1337a5c10f3a596ff06d346027a/mods/taskbar-notification-bell-badge.wh.cpp"
       }
     },
+    "taskbar-resize-rows-nosymbols": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795986232245,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795986232245,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Shaerif",
+        "compilerOptions": "-lgdi32 -lole32 -loleaut32 -lruntimeobject",
+        "description": "A taller, multi row Windows 11 taskbar with a top edge you can drag. Uses XAML diagnostics and Win32 only, no PDB symbols.",
+        "github": "https://github.com/Shaerif",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Taskbar Resize and Rows Without Symbols",
+        "version": "0.1.23"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8096",
+      "source": {
+        "sha256": "40e77e6d9cce24e5ae625921abfe535ba6153937345aaff32fe5af40d219456a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e40f36041f56ab951827db79510ec782c463b686/mods/taskbar-resize-rows-nosymbols.wh.cpp"
+      }
+    },
+    "taskbar-weather-open-meteo": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795986232245,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795986232245,
+        "users": 0
+      },
+      "metadata": {
+        "author": "SH4DOWSIX",
+        "compilerOptions": "-ld2d1 -ldwrite -ldwmapi -lgdi32 -lshlwapi -luuid",
+        "description": "Current weather on the taskbar; click it for details, hourly and 7-day forecasts. Powered by Open-Meteo, no API key needed.",
+        "github": "https://github.com/SH4DOWSIX",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar Weather (Open-Meteo)",
+        "version": "1.1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8119",
+      "source": {
+        "sha256": "eda0ced40be5ca675394969abeb4a0cb5dd081b5f39bfd2f24b9795cee573493",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4917547d142719160d00b64524ce095fa4ca260c/mods/taskbar-weather-open-meteo.wh.cpp"
+      }
+    },
     "taskbar-wireless-battery": {
       "details": {
         "defaultSorting": 0,
@@ -1746,6 +1838,37 @@
       "source": {
         "sha256": "5b9ce2e53315edf55f2a6d6b43b1de3c641ade508da00774039ea948208e2c80",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f6720532c7c01e22b87ca350940b06098dbc0eb3/mods/windows11-app-specific-taskbar-hider.wh.cpp"
+      }
+    },
+    "wireless-quick-settings": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795986232245,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795986232245,
+        "users": 0
+      },
+      "metadata": {
+        "author": "0Allu",
+        "compilerOptions": "-lole32 -loleaut32 -lshell32 -lgdi32 -luser32 -ldwmapi -ladvapi32 -lmsimg32 -lgdiplus -ld2d1 -ldwrite -lwlanapi -lruntimeobject -lshlwapi -lsetupapi",
+        "description": "Control Wi-Fi and Bluetooth from a system tray flyout",
+        "donateUrl": "https://ko-fi.com/0allu",
+        "github": "https://github.com/0Allu",
+        "homepage": "https://github.com/0Allu/wireless-quick-settings",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Wireless Quick Settings",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8121",
+      "source": {
+        "sha256": "bb17cf66824f901d003ba206f66d2b1ff96f4688956163977ce5550d3870f6d5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b5889e516ac70dafd1a9294d557d28def8890163/mods/wireless-quick-settings.wh.cpp"
       }
     }
   }
