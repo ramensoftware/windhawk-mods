@@ -3200,6 +3200,9 @@ void SetTopBarContent(FrameworkElement content);
 void RepositionTopBarPopup();
 void EnsureTopBarPopupShown();
 void ReloadTopBarFully();
+void SlideTopBarXaml(bool show, bool animate);
+void ForceXamlPopupInputRefresh();
+void StartAutoHideBootDelay();
 void PromoteChildFlyoutPopups();
 HWND FindOpenChildFlyoutHwnd();
 void CenterChildFlyoutPopup(double matchedWidthDip, double matchedHeightDip);
@@ -3909,7 +3912,7 @@ const std::vector<ControlStyleRule>& BuiltInStyles() {
     return IsTopBarLightMode() ? winui3LightStyles : winui3DarkStyles;
 }
 const std::vector<ControlStyleRule> g_themeGreenBarStyles = {
-    {L"TopBarRoot", {L"Background:=#102A27", L"IconColor=#7FD1C4"}},
+    {L"TopBarRoot", {L"RequestedTheme=Dark", L"Background:=#102A27", L"IconColor=#7FD1C4"}},
     {L"Grid#TopBarRoot > StackPanel > Button", {L"Background:=#27403C"}},
     {L"Grid#TopBarRoot > StackPanel > Button#ResourceButton > ContentPresenter#ContentPresenter > Grid#ResourceGrid",
      {L"Background=transparent"}},
@@ -4021,6 +4024,7 @@ const std::vector<ControlStyleRule> g_themeOS27GoldenGateStyles = {
 
 const std::vector<ControlStyleRule> g_themeMidnightNeonStyles = {
     {L"TopBarRoot", {
+        L"RequestedTheme=Dark",
         L"Background:=<LinearGradientBrush StartPoint=\"0,0\" EndPoint=\"1,0\"><GradientStop Offset=\"0\" Color=\"#0A1628\"/><GradientStop Offset=\"0.5\" Color=\"#12203A\"/><GradientStop Offset=\"1\" Color=\"#0E1B33\"/></LinearGradientBrush>",
         L"IconColor=#8FD9F0",
         L"CornerRadius=12"}},
@@ -4197,6 +4201,7 @@ static std::vector<ControlStyleRule> BuildNeonBlueBaseStyles() {
     // styleConstants: ItemBackground=#274755, ItemBorder=#397E9B, IconColor=#4CC2FF
     return {
         {L"Grid#TopBarRoot", {
+            L"RequestedTheme=Dark",
             L"Background:=#242231", L"CornerRadius=16",
             L"BorderBrush:=#397E9B", L"BorderThickness=0",
             L"IconColor=#00D6FF", L"Height=40"}},
@@ -4225,7 +4230,7 @@ static std::vector<ControlStyleRule> BuildNeonBlueBaseStyles() {
         {L"Button#TrayIconButton > ContentPresenter#ContentPresenter",
             {LR"(Content:=<Viewbox Width="20" Height="20"><Grid Width="24" Height="24"><Path Fill="#4CC2FF" Data="M 3 6.5 L 21 6.5 L 12 18.25 Z" /></Grid></Viewbox>)"}},
         {L"Button#DisplayButton > ContentPresenter#ContentPresenter",
-            {LR"(Content:=<Viewbox Width="20" Height="20"><Grid Width="24" Height="24"><Path Fill="Transparent" Stroke="#4CC2FF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 4.0 4.2 Q 11.4 3.6 19.7 4.3 Q 21.1 4.4 20.8 6.2 L 20.5 15.1 Q 20.4 16.8 18.8 16.6 L 4.6 16.5 Q 2.7 16.5 2.9 14.7 L 3.0 6.0 Q 2.8 4.3 4.0 4.2 Z M 11.6 16.8 L 11.8 20.5 M 7.4 20.8 Q 11.9 20.1 16.3 20.8 M 16.4 7.3 L 18.1 7.2 M 17.2 6.4 L 17.3 8.2" /></Grid></Viewbox>)"}},
+            {LR"(Content:=<Viewbox Width="20" Height="20"><Grid Width="24" Height="24"><Path Fill="#4CC2FF" Stroke="#4CC2FF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 4.0 4.2 Q 11.4 3.6 19.7 4.3 Q 21.1 4.4 20.8 6.2 L 20.5 15.1 Q 20.4 16.8 18.8 16.6 L 4.6 16.5 Q 2.7 16.5 2.9 14.7 L 3.0 6.0 Q 2.8 4.3 4.0 4.2 Z M 11.6 16.8 L 11.8 20.5 M 7.4 20.8 Q 11.9 20.1 16.3 20.8 M 16.4 7.3 L 18.1 7.2 M 17.2 6.4 L 17.3 8.2" /></Grid></Viewbox>)"}},
         {L"Button#SettingsButton > ContentPresenter#ContentPresenter",
             {LR"(Content:=<Viewbox Width="20" Height="20"><Grid Width="24" Height="24"><Path Fill="Transparent" Stroke="#4CC2FF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 9.6 3.0 L 14.0 2.8 L 14.8 5.5 L 17.0 6.5 L 19.5 5.8 L 21.1 9.5 L 18.9 11.3 L 18.8 13.5 L 21.0 15.3 L 19.0 18.9 L 16.5 18.1 L 14.5 19.2 L 13.9 21.3 L 9.8 21.1 L 9.0 18.7 L 6.9 17.6 L 4.4 18.3 L 2.7 14.8 L 5.0 13.0 L 5.0 10.7 L 2.9 9.0 L 4.9 5.6 L 7.2 6.3 L 9.2 5.3 Z M 15.6 11.8 C 15.7 16.6 8.1 17.0 8.2 12.0 C 8.0 7.6 15.4 7.2 15.6 11.8 Z" /></Grid></Viewbox>)"}},
         {L"Button#ControlCenterButton > ContentPresenter#ContentPresenter",
@@ -4260,9 +4265,9 @@ static std::vector<ControlStyleRule> BuildNeonBlueBaseStyles() {
             {L"Background:=#242231", L"Foreground:=#E9F7FF", L"BorderBrush:=#397E9B", L"BorderThickness=1", L"CornerRadius=12"}},
         {L"MenuFlyoutPresenter > Border#PART_BackgroundBorder, MenuFlyoutPresenter > Grid > Border#PART_BackgroundBorder",
             {L"Background:=#242231", L"BorderBrush:=#397E9B", L"CornerRadius=12"}},
-        {L"Button#ResourceCpuTab, Button#ResourceRamTab, Button#ResourceGpuTab",
+        {L"Button#ResourceCpuTab, Button#ResourceRamTab, Button#ResourceGpuTab, Button#ResourceDiskTab",
             {L"Background:=#274755", L"BorderBrush:=#00D6FF", L"CornerRadius=10"}},
-        {L"TextBlock#ResourceCpuTabText, TextBlock#ResourceRamTabText, TextBlock#ResourceGpuTabText",
+        {L"TextBlock#ResourceCpuTabText, TextBlock#ResourceRamTabText, TextBlock#ResourceGpuTabText, TextBlock#ResourceDiskTabText",
             {L"Foreground:=#E9F7FF", L"FontWeight=SemiBold"}},
         {L"Border#InfoIsland",
             {L"Background:=#274755", L"BorderBrush:=#397E9B", L"BorderThickness=1.3", L"CornerRadius=12"}},
@@ -4272,13 +4277,13 @@ static std::vector<ControlStyleRule> BuildNeonBlueBaseStyles() {
         {L"Canvas#ResourceGraphCanvas > Polyline", {L"Stroke=#00C2E4", L"StrokeThickness=2.2"}},
         {L"Grid#ResourceStatsGrid",
             {L"Background:=#274755", L"CornerRadius=12", L"Padding=8,6,8,6"}},
-        {L"TextBlock#StatLabel0, TextBlock#StatLabel1, TextBlock#StatLabel2, TextBlock#StatLabel3, TextBlock#InfoCpuLabel, TextBlock#InfoRamLabel, TextBlock#InfoGpuLabel",
+        {L"TextBlock#StatLabel0, TextBlock#StatLabel1, TextBlock#StatLabel2, TextBlock#StatLabel3, TextBlock#StatLabel4, TextBlock#StatLabel5, TextBlock#InfoCpuLabel, TextBlock#InfoRamLabel, TextBlock#InfoGpuLabel, TextBlock#InfoDiskLabel",
             {L"Foreground:=#A3C1CD", L"FontSize=11"}},
-        {L"TextBlock#StatValue0, TextBlock#StatValue1, TextBlock#StatValue2, TextBlock#StatValue3",
+        {L"TextBlock#StatValue0, TextBlock#StatValue1, TextBlock#StatValue2, TextBlock#StatValue3, TextBlock#StatValue4, TextBlock#StatValue5",
             {L"Foreground:=#00D6FF", L"FontSize=16", L"FontWeight=SemiBold"}},
         {L"TextBlock#InfoCpuName, TextBlock#InfoRamName",
             {L"Foreground:=#E9F7FF", L"FontWeight=SemiBold"}},
-        {L"ComboBox#GpuSelector",
+        {L"ComboBox#GpuSelector, ComboBox#DiskSelector",
             {L"Background:=#1D2C3B", L"Foreground:=#E9F7FF", L"BorderBrush:=#397E9B", L"BorderThickness=1", L"CornerRadius=8"}},
         {L"TextBlock#WeatherCityName",
             {L"Foreground:=#4CC2FF", L"FontSize=16", L"FontWeight=SemiBold"}},
@@ -5352,6 +5357,7 @@ bool g_allowHide = false;
 wui::Color g_iconTintColor{0, 255, 255, 255};
 double g_iconTintOpacity = 0.0;
 std::optional<wui::Color> g_iconColorOverride;
+std::optional<bool> g_themeRequestedLightMode;
 std::map<std::wstring, std::wstring> g_namedElementIconColorHex;
 
 constexpr UINT WM_APPBAR_CALLBACK = WM_APP + 0x137;
@@ -7011,6 +7017,7 @@ bool IsTopBarCustomMode() {
 }
 
 bool IsTopBarLightMode() {
+    if (g_themeRequestedLightMode.has_value()) return *g_themeRequestedLightMode;
     if (_wcsicmp(g_settings.topBarThemeMode.c_str(), L"light") == 0) return true;
     if (_wcsicmp(g_settings.topBarThemeMode.c_str(), L"dark") == 0) return false;
     if (_wcsicmp(g_settings.topBarThemeMode.c_str(), L"custom") == 0) return false;
@@ -7607,7 +7614,8 @@ void ApplySingleStyleToElement(FrameworkElement element, const std::wstring& rul
             std::wstring elemName(element.Name());
             if (elemName == L"TopBarRoot") {
                 g_iconColorOverride = parsed;
-            } else if (!elemName.empty()) {
+            }
+            if (!elemName.empty()) {
                 g_namedElementIconColorHex[elemName] = HexForInk(parsed);
             }
         }
@@ -8221,6 +8229,18 @@ static void ApplyGlobalTextAndIconResourcesToTree(DependencyObject const& root) 
                 : wui::ColorHelper::FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
         }
     }
+    if (!resIconColor && g_iconColorOverride) {
+        resIconColor = AdaptInkForLightMaterial(*g_iconColorOverride);
+    }
+    if (!resIconColor) {
+        if (auto rootIcIt = g_namedElementIconColorHex.find(L"TopBarRoot");
+            rootIcIt != g_namedElementIconColorHex.end() && !rootIcIt->second.empty()) {
+            wui::Color rc{};
+            if (TryParseHexColor(rootIcIt->second, &rc) || TryParseNamedColor(rootIcIt->second, &rc)) {
+                resIconColor = AdaptInkForLightMaterial(rc);
+            }
+        }
+    }
     if (!resIconColor) {
         wui::Color ic{};
         std::wstring effIcon = GetEffectiveSettingsIconColor();
@@ -8414,12 +8434,12 @@ void ApplyControlStylesToPopupRoot(FrameworkElement const& root) {
     }
 
     ApplyResourceVariablesToRoot(root);
-    if (!IsStandaloneUtilityWindowRoot(root)) {
-        ApplyIconColorToElement(root, defaultIconColor);
-    }
     ApplyRuleListToPopupRoot(BuiltInStyles(), root);
     ApplyUserFlyoutCornerOverrides(root);
     ApplyGlobalTextAndIconResourcesToTree(root);
+    if (!IsStandaloneUtilityWindowRoot(root)) {
+        ApplyIconColorToElement(root, defaultIconColor);
+    }
     try {
         auto flyBorder = TryGetUserResourceColor(L"FlyoutBorderBrush");
         auto flyThick = TryGetUserResourceThickness(L"FlyoutBorderThickness");
@@ -8670,6 +8690,7 @@ void ApplyAllControlStyles() {
     const wui::Color previousTintColor = g_iconTintColor;
     const double previousTintOpacity = g_iconTintOpacity;
 
+    g_iconColorOverride.reset();
     g_namedElementIconColorHex.clear();
 
     auto isLoadedRoot = [](FrameworkElement const& r) -> bool {
@@ -8721,6 +8742,45 @@ void ApplyAllControlStyles() {
             }
         }
     } catch (...) {}
+
+    // Pre-resolve TopBarRoot IconColor from active theme / user controlStyles before the
+    // initial pass so we never paint icons white first and then repaint them in theme color.
+    {
+        auto scanRootIconColor = [](const std::vector<ControlStyleRule>& rules) {
+            for (const auto& rule : rules) {
+                bool targetsRoot = false;
+                size_t pos = 0;
+                while (pos <= rule.target.size()) {
+                    size_t comma = rule.target.find(L',', pos);
+                    std::wstring t = TrimWs(rule.target.substr(
+                        pos, comma == std::wstring::npos ? std::wstring::npos : comma - pos));
+                    if (t == L"TopBarRoot" || t == L"Grid#TopBarRoot") {
+                        targetsRoot = true;
+                        break;
+                    }
+                    if (comma == std::wstring::npos) break;
+                    pos = comma + 1;
+                }
+                if (!targetsRoot) continue;
+                for (const auto& st : rule.styles) {
+                    std::wstring s = TrimWs(st);
+                    std::wstring val;
+                    if (s.rfind(L"IconColor:=", 0) == 0) val = TrimWs(s.substr(11));
+                    else if (s.rfind(L"IconColor=", 0) == 0) val = TrimWs(s.substr(10));
+                    if (!val.empty()) {
+                        val = TrimWs(ApplyStyleConstants(val));
+                        wui::Color c{};
+                        if (TryParseHexColor(val, &c) || TryParseNamedColor(val, &c)) {
+                            g_iconColorOverride = c;
+                            g_namedElementIconColorHex[L"TopBarRoot"] = HexForInk(c);
+                        }
+                    }
+                }
+            }
+        };
+        scanRootIconColor(g_themeStyleRules);
+        scanRootIconColor(g_controlStyleRules);
+    }
 
     std::wstring defaultIconColor;
     if (g_iconColorOverride) {
@@ -8898,6 +8958,13 @@ void ApplyAllControlStyles() {
                     : wui::ColorHelper::FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
             }
         }
+        if (auto rootIcIt = g_namedElementIconColorHex.find(L"TopBarRoot");
+            rootIcIt != g_namedElementIconColorHex.end() && !rootIcIt->second.empty()) {
+            wui::Color rc{};
+            if (TryParseHexColor(rootIcIt->second, &rc) || TryParseNamedColor(rootIcIt->second, &rc)) {
+                postIconCol = AdaptInkForLightMaterial(rc);
+            }
+        }
         if (postIconCol && g_rootElement) {
             std::unordered_set<void*> visitedGlyphs;
             std::function<void(DependencyObject)> walkCustomGlyphs = [&](DependencyObject node) {
@@ -8908,7 +8975,32 @@ void ApplyAllControlStyles() {
                         auto fe = fi.as<FrameworkElement>();
                         if (!ThemeOrUserStylesSetProperty(fe, L"Foreground") &&
                             !ThemeOrUserStylesSetProperty(fe, L"IconColor")) {
-                            fi.Foreground(MakeBrush(postIconCol->A, postIconCol->R, postIconCol->G, postIconCol->B));
+                            auto b = MakeBrush(postIconCol->A, postIconCol->R, postIconCol->G, postIconCol->B);
+                            fi.Foreground(b);
+                            double origSz = fi.FontSize();
+                            if (origSz > 0.0) fi.FontSize(origSz + 0.01);
+                            auto weakFi = winrt::make_weak(fi);
+                            RunOnUiThread([weakFi, origSz] {
+                                if (auto f = weakFi.get()) {
+                                    try {
+                                        auto curFg = f.Foreground();
+                                        if (origSz > 0.0) f.FontSize(origSz);
+                                        if (curFg) {
+                                            int fn = wuxm::VisualTreeHelper::GetChildrenCount(f);
+                                            for (int k = 0; k < fn; ++k) {
+                                                if (auto ch = wuxm::VisualTreeHelper::GetChild(f, k)) {
+                                                    if (auto tb = ch.try_as<wuxc::TextBlock>()) {
+                                                        tb.Foreground(curFg);
+                                                        tb.InvalidateArrange();
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        f.InvalidateMeasure();
+                                        f.InvalidateArrange();
+                                    } catch (...) {}
+                                }
+                            });
                         }
                     } else if (auto tb = node.try_as<wuxc::TextBlock>()) {
                         auto s = std::wstring(tb.FontFamily().Source());
@@ -8922,8 +9014,16 @@ void ApplyAllControlStyles() {
                     }
                     int n = wuxm::VisualTreeHelper::GetChildrenCount(node);
                     for (int i = 0; i < n; ++i) walkCustomGlyphs(wuxm::VisualTreeHelper::GetChild(node, i));
-                    if (auto cc = node.try_as<wuxc::ContentControl>()) {
+                    if (auto cp = node.try_as<wuxc::ContentPresenter>()) {
+                        if (auto ch = cp.Content().try_as<DependencyObject>()) walkCustomGlyphs(ch);
+                    } else if (auto cc = node.try_as<wuxc::ContentControl>()) {
                         if (auto ch = cc.Content().try_as<DependencyObject>()) walkCustomGlyphs(ch);
+                    } else if (auto vb = node.try_as<wuxc::Viewbox>()) {
+                        if (auto ch = vb.Child()) walkCustomGlyphs(ch);
+                    } else if (auto b = node.try_as<wuxc::Border>()) {
+                        if (auto ch = b.Child()) walkCustomGlyphs(ch);
+                    } else if (auto pnl = node.try_as<wuxc::Panel>()) {
+                        for (auto const& ch : pnl.Children()) walkCustomGlyphs(ch);
                     }
                 } catch (...) {}
             };
@@ -10173,6 +10273,14 @@ wuxm::SolidColorBrush FontColorBrushDimmed() {
 }
 
 wuxm::SolidColorBrush IconColorBrush(uint8_t alpha = 0xFF) {
+    if (auto rootIcIt = g_namedElementIconColorHex.find(L"TopBarRoot");
+        rootIcIt != g_namedElementIconColorHex.end() && !rootIcIt->second.empty()) {
+        wui::Color tc{};
+        if (TryParseHexColor(rootIcIt->second, &tc) || TryParseNamedColor(rootIcIt->second, &tc)) {
+            tc = AdaptInkForLightMaterial(tc);
+            return MakeBrush(alpha, tc.R, tc.G, tc.B);
+        }
+    }
     std::wstring effective = GetEffectiveIconColorString();
     wui::Color c{};
     if (TryParseHexColor(effective, &c) || TryParseNamedColor(effective, &c)) {
@@ -18716,8 +18824,10 @@ void ApplyIconColorToElement(FrameworkElement element, const std::wstring& value
 
     using namespace winrt::Windows::UI::Xaml::Shapes;
 
+    std::unordered_set<void*> visited;
     std::function<void(DependencyObject)> walk = [&](DependencyObject node) {
         if (!node) return;
+        if (!visited.insert(winrt::get_abi(node)).second) return;
         try {
             if (auto fe = node.try_as<FrameworkElement>()) {
                 std::wstring n(fe.Name());
@@ -18743,13 +18853,59 @@ void ApplyIconColorToElement(FrameworkElement element, const std::wstring& value
                 return;
             }
             if (auto shape = node.try_as<Shape>()) {
-                if (shape.Fill() != nullptr) shape.Fill(brush);
-                if (shape.Stroke() != nullptr) shape.Stroke(brush);
+                auto isOpaqueOrVisible = [](wuxm::Brush const& b) -> bool {
+                    if (!b) return false;
+                    if (auto scb = b.try_as<wuxm::SolidColorBrush>()) {
+                        return scb.Color().A > 0;
+                    }
+                    return true;
+                };
+                if (isOpaqueOrVisible(shape.Fill())) shape.Fill(brush);
+                if (isOpaqueOrVisible(shape.Stroke())) shape.Stroke(brush);
             } else if (auto fi = node.try_as<wuxc::FontIcon>()) {
                 fi.Foreground(brush);
+                int fn = wuxm::VisualTreeHelper::GetChildrenCount(fi);
+                for (int i = 0; i < fn; i++) {
+                    if (auto ch = wuxm::VisualTreeHelper::GetChild(fi, i)) {
+                        if (auto tb = ch.try_as<wuxc::TextBlock>()) {
+                            tb.Foreground(brush);
+                            tb.InvalidateArrange();
+                        }
+                    }
+                }
+                double origSz = fi.FontSize();
+                if (origSz > 0.0) fi.FontSize(origSz + 0.01);
+                auto weakFi = winrt::make_weak(fi);
+                RunOnUiThread([weakFi, origSz] {
+                    if (auto f = weakFi.get()) {
+                        try {
+                            auto curFg = f.Foreground();
+                            if (origSz > 0.0) f.FontSize(origSz);
+                            if (curFg) {
+                                int cfn = wuxm::VisualTreeHelper::GetChildrenCount(f);
+                                for (int k = 0; k < cfn; ++k) {
+                                    if (auto ch = wuxm::VisualTreeHelper::GetChild(f, k)) {
+                                        if (auto tb = ch.try_as<wuxc::TextBlock>()) {
+                                            tb.Foreground(curFg);
+                                            tb.InvalidateArrange();
+                                        }
+                                    }
+                                }
+                            }
+                            f.InvalidateMeasure();
+                            f.InvalidateArrange();
+                        } catch (...) {}
+                    }
+                });
+            } else if (auto pi = node.try_as<wuxc::PathIcon>()) {
+                pi.Foreground(brush);
+            } else if (auto si = node.try_as<wuxc::SymbolIcon>()) {
+                si.Foreground(brush);
             } else if (auto text = node.try_as<wuxc::TextBlock>()) {
                 bool isGlyphTb = false;
                 if (auto p = text.Parent(); p && p.try_as<wuxc::FontIcon>()) {
+                    isGlyphTb = true;
+                } else if (auto vp = wuxm::VisualTreeHelper::GetParent(text); vp && vp.try_as<wuxc::FontIcon>()) {
                     isGlyphTb = true;
                 } else {
                     auto srcFont = std::wstring(text.FontFamily().Source());
@@ -18766,6 +18922,17 @@ void ApplyIconColorToElement(FrameworkElement element, const std::wstring& value
             int n = wuxm::VisualTreeHelper::GetChildrenCount(node);
             for (int i = 0; i < n; i++) {
                 walk(wuxm::VisualTreeHelper::GetChild(node, i));
+            }
+            if (auto pnl = node.try_as<wuxc::Panel>()) {
+                for (auto const& ch : pnl.Children()) walk(ch);
+            } else if (auto b = node.try_as<wuxc::Border>()) {
+                if (auto ch = b.Child()) walk(ch);
+            } else if (auto vb = node.try_as<wuxc::Viewbox>()) {
+                if (auto ch = vb.Child()) walk(ch);
+            } else if (auto cp = node.try_as<wuxc::ContentPresenter>()) {
+                if (auto ch = cp.Content().try_as<DependencyObject>()) walk(ch);
+            } else if (auto cc = node.try_as<wuxc::ContentControl>()) {
+                if (auto ch = cc.Content().try_as<DependencyObject>()) walk(ch);
             }
         } catch (...) {}
     };
@@ -20158,9 +20325,28 @@ void ApplyWinUI3ComboBoxStyle(wuxc::ComboBox const& cb, bool allowWindowedPopup)
         // Windows 10 XAML Islands (DesktopWindowXamlSource) frequently drops the
         // first click on ComboBox inside a ScrollViewer. Ensure single-click open.
         if (GetWindowsBuildNumber() < 22000) {
+            try { cb.ManipulationMode(Input::ManipulationModes::None); } catch (...) {}
+            try { cb.IsTapEnabled(true); } catch (...) {}
             auto wasOpenOnPress = std::make_shared<bool>(false);
             auto pressTick = std::make_shared<ULONGLONG>(0);
             auto weakCb = winrt::make_weak(cb);
+            cb.AddHandler(
+                UIElement::TappedEvent(),
+                winrt::box_value(Input::TappedEventHandler(
+                    [weakCb, wasOpenOnPress](wf::IInspectable const&,
+                                             Input::TappedRoutedEventArgs const&) {
+                        if (*wasOpenOnPress) return;
+                        RunOnUiThread([weakCb] {
+                            if (auto box = weakCb.get()) {
+                                try {
+                                    if (box.IsEnabled() && !box.IsDropDownOpen()) {
+                                        box.IsDropDownOpen(true);
+                                    }
+                                } catch (...) {}
+                            }
+                        });
+                    })),
+                true);
             cb.AddHandler(
                 UIElement::PointerPressedEvent(),
                 winrt::box_value(Input::PointerEventHandler(
@@ -22167,15 +22353,45 @@ wuxc::Grid MakeSliderRow(FrameworkElement icon,
 void WireWin10SafeToggleSwitch(wuxc::ToggleSwitch const& ts) {
     if (!ts || GetWindowsBuildNumber() >= 22000) return;
     try {
+        static const wchar_t* kWiredKey = L"__TopBarWin10ToggleWired";
+        auto res = ts.Resources();
+        if (res.HasKey(winrt::box_value(winrt::hstring(kWiredKey)))) return;
+        res.Insert(winrt::box_value(winrt::hstring(kWiredKey)), winrt::box_value(true));
+
         ts.IsHitTestVisible(true);
+        ts.IsTapEnabled(true);
         ts.ManipulationMode(Input::ManipulationModes::None);
         auto pressed = std::make_shared<bool>(false);
         auto toggledDuringPress = std::make_shared<bool>(false);
         auto pressTick = std::make_shared<ULONGLONG>(0);
+        auto lastToggleTick = std::make_shared<ULONGLONG>(0);
         auto weakTs = winrt::make_weak(ts);
-        ts.Toggled([toggledDuringPress](wf::IInspectable const&, RoutedEventArgs const&) {
+
+        ts.Toggled([toggledDuringPress, lastToggleTick](wf::IInspectable const&, RoutedEventArgs const&) {
             *toggledDuringPress = true;
+            *lastToggleTick = GetTickCount64();
         });
+
+        auto triggerToggleIfNeeded = [weakTs, toggledDuringPress, lastToggleTick]() {
+            ULONGLONG now = GetTickCount64();
+            if (*toggledDuringPress) return;
+            if (*lastToggleTick != 0 && (now - *lastToggleTick) < 180) return;
+            RunOnUiThread([weakTs, toggledDuringPress, lastToggleTick] {
+                ULONGLONG cur = GetTickCount64();
+                if (*toggledDuringPress) return;
+                if (*lastToggleTick != 0 && (cur - *lastToggleTick) < 180) return;
+                if (auto sw = weakTs.get()) {
+                    try {
+                        if (sw.IsEnabled()) {
+                            *lastToggleTick = cur;
+                            *toggledDuringPress = true;
+                            sw.IsOn(!sw.IsOn());
+                        }
+                    } catch (...) {}
+                }
+            });
+        };
+
         ts.AddHandler(
             UIElement::PointerPressedEvent(),
             winrt::box_value(Input::PointerEventHandler(
@@ -22193,20 +22409,32 @@ void WireWin10SafeToggleSwitch(wuxc::ToggleSwitch const& ts) {
         ts.AddHandler(
             UIElement::PointerReleasedEvent(),
             winrt::box_value(Input::PointerEventHandler(
-                [weakTs, pressed, toggledDuringPress, pressTick](wf::IInspectable const&,
-                                                                 Input::PointerRoutedEventArgs const&) {
+                [pressed, pressTick, triggerToggleIfNeeded](wf::IInspectable const&,
+                                                            Input::PointerRoutedEventArgs const&) {
                     if (!*pressed) return;
                     *pressed = false;
-                    if (*toggledDuringPress) return;
                     if ((GetTickCount64() - *pressTick) > 650) return;
-                    RunOnUiThread([weakTs, toggledDuringPress] {
-                        if (*toggledDuringPress) return;
-                        if (auto sw = weakTs.get()) {
-                            try {
-                                if (sw.IsEnabled()) sw.IsOn(!sw.IsOn());
-                            } catch (...) {}
-                        }
-                    });
+                    triggerToggleIfNeeded();
+                })),
+            true);
+        ts.AddHandler(
+            UIElement::PointerCaptureLostEvent(),
+            winrt::box_value(Input::PointerEventHandler(
+                [pressed, pressTick, triggerToggleIfNeeded](wf::IInspectable const&,
+                                                            Input::PointerRoutedEventArgs const&) {
+                    if (!*pressed) return;
+                    *pressed = false;
+                    if ((GetTickCount64() - *pressTick) > 500) return;
+                    triggerToggleIfNeeded();
+                })),
+            true);
+        ts.AddHandler(
+            UIElement::TappedEvent(),
+            winrt::box_value(Input::TappedEventHandler(
+                [pressed, triggerToggleIfNeeded](wf::IInspectable const&,
+                                                 Input::TappedRoutedEventArgs const&) {
+                    *pressed = false;
+                    triggerToggleIfNeeded();
                 })),
             true);
     } catch (...) {}
@@ -25281,7 +25509,7 @@ void PopulateSoundPanel() {
                 glyph = BuildVectorIcon(nullptr, icons::kHeadphoneFill,
                                         icons::kHeadphoneStroke, 24, 16, 1.6);
             } else {
-                glyph = iconpacks::MakeInlineGlyph(L"\uE720", 15.0, FontColorBrush());
+                glyph = iconpacks::MakeInlineGlyph(L"\uE720", 15.0, IconColorBrush());
             }
             glyph.VerticalAlignment(VerticalAlignment::Center);
             glyph.Opacity(device.isEnabled ? 1.0 : 0.35);
@@ -32082,24 +32310,34 @@ void RefreshResourceTabButtonStyles() {
         if (!button) continue;
         bool selected = static_cast<int>(i) == g_currentTab;
         try { button.Tag(winrt::box_value(selected)); } catch (...) {}
-        auto normalBg = selected ? selectedBg : MakeBrush(0x0A, 0xFF, 0xFF, 0xFF);
-        auto hoverBg = MakeBrush(0x20, 0xFF, 0xFF, 0xFF);
-        auto pressedBg = MakeBrush(0x10, 0xFF, 0xFF, 0xFF);
-        auto border = selected ? selBorder : unselBorder;
-        Thickness th = Thickness{1, 1, 1, 1};
-        button.Background(normalBg);
-        button.BorderBrush(border);
-        button.BorderThickness(th);
-        {
-            std::lock_guard<std::mutex> lock(g_buttonHoverMutex);
-            auto& states = g_buttonHoverOverrides[winrt::get_abi(button)];
-            states.backgrounds[L"Normal"] = normalBg;
-            states.backgrounds[L"PointerOver"] = hoverBg;
-            states.backgrounds[L"Pressed"] = pressedBg;
-            states.borderBrushes[L"Normal"] = border;
-            states.borderBrushes[L"PointerOver"] = border;
-            states.borderBrushes[L"Pressed"] = border;
-            states.thicknesses[L"Normal"] = winrt::box_value(th);
+        const bool themeBg = ThemeOrUserStylesSetProperty(button, L"Background");
+        const bool themeBorder = ThemeOrUserStylesSetProperty(button, L"BorderBrush");
+        if (!themeBg || !themeBorder) {
+            auto normalBg = selected ? selectedBg : MakeBrush(0x0A, 0xFF, 0xFF, 0xFF);
+            auto hoverBg = MakeBrush(0x20, 0xFF, 0xFF, 0xFF);
+            auto pressedBg = MakeBrush(0x10, 0xFF, 0xFF, 0xFF);
+            auto border = selected ? selBorder : unselBorder;
+            Thickness th = Thickness{1, 1, 1, 1};
+            if (!themeBg) button.Background(normalBg);
+            if (!themeBorder) {
+                button.BorderBrush(border);
+                button.BorderThickness(th);
+            }
+            {
+                std::lock_guard<std::mutex> lock(g_buttonHoverMutex);
+                auto& states = g_buttonHoverOverrides[winrt::get_abi(button)];
+                if (!themeBg) {
+                    states.backgrounds[L"Normal"] = normalBg;
+                    states.backgrounds[L"PointerOver"] = hoverBg;
+                    states.backgrounds[L"Pressed"] = pressedBg;
+                }
+                if (!themeBorder) {
+                    states.borderBrushes[L"Normal"] = border;
+                    states.borderBrushes[L"PointerOver"] = border;
+                    states.borderBrushes[L"Pressed"] = border;
+                    states.thicknesses[L"Normal"] = winrt::box_value(th);
+                }
+            }
         }
         ApplyButtonHoverForState(button, L"Normal");
     }
@@ -47830,8 +48068,60 @@ static bool TryApplySettingLive(PCWSTR key) {
         return true;
     }
 
-    // Live bar height / scale geometry
-    if (keyEq(L"barHeight") || keyEq(L"topBarScale") || keyEq(L"topBarScaleMode")) {
+    // TopBar height change: run the exact same full reload as Context Menu > Reload TopBar
+    // so the XAML popup host, AppBar work area, and clipping region never get clipped.
+    if (keyEq(L"barHeight")) {
+        RunOnUiThread([] {
+            try {
+                const std::wstring previous = g_settings.topBarBehaviour;
+                if (previous != L"default") {
+                    Wh_SetStringValue(L"topBarBehaviour", L"default");
+                    g_settings.topBarBehaviour = L"default";
+                    g_topBarAutoHidden = false;
+                    g_autoHideBootDelay = false;
+                    if (g_topBarAutoHideHost) {
+                        g_topBarAutoHideHost.Opacity(1.0);
+                        SlideTopBarXaml(true, false);
+                    }
+                    if (g_topBarPopupHwnd && IsWindow(g_topBarPopupHwnd)) {
+                        SetWindowRgn(g_topBarPopupHwnd, nullptr, TRUE);
+                        UpdateTopBarClickableRect();
+                        BOOL cloakOff = FALSE;
+                        DwmSetWindowAttribute(g_topBarPopupHwnd, DWMWA_CLOAK, &cloakOff, sizeof(cloakOff));
+                        ShowWindow(g_topBarPopupHwnd, SW_SHOWNOACTIVATE);
+                    }
+                    if (g_activationPillHwnd && IsWindow(g_activationPillHwnd)) {
+                        ShowWindow(g_activationPillHwnd, SW_HIDE);
+                    }
+                    try { ForceXamlPopupInputRefresh(); } catch (...) {}
+                }
+                ReloadTopBarFully();
+                try { ForceXamlPopupInputRefresh(); } catch (...) {}
+                if (previous != L"default") {
+                    RunInBackground([previous] {
+                        if (WaitForSingleObject(g_stopEvent, 500) == WAIT_OBJECT_0) return;
+                        RunOnUiThread([previous] {
+                            try {
+                                Wh_SetStringValue(L"topBarBehaviour", previous.c_str());
+                                LoadSettings();
+                                if (g_settings.topBarBehaviour != L"default") {
+                                    g_topBarAutoHidden = false;
+                                    g_autoHideBootDelay = true;
+                                    g_autoHideBootDelayScheduled = false;
+                                    PositionAppBar(g_topBarHwnd, g_barHeightPx);
+                                    StartAutoHideBootDelay();
+                                }
+                            } catch (...) {}
+                        });
+                    });
+                }
+            } catch (...) {}
+        });
+        return true;
+    }
+
+    // Live scale geometry
+    if (keyEq(L"topBarScale") || keyEq(L"topBarScaleMode")) {
         g_settings.topBarScaleMode = GetStringSettingCopy(L"topBarScaleMode");
         if (g_settings.topBarScaleMode != L"custom") g_settings.topBarScaleMode = L"auto";
         if (g_settings.topBarScaleMode == L"auto") {
@@ -49172,12 +49462,39 @@ wuxc::StackPanel MakeSliderControl(PCWSTR key, int lo, int hi, int step = 1,
             })), true);
 
     auto dragging = std::make_shared<bool>(false);
+    const bool isWin10Slider = (GetWindowsBuildNumber() < 22000);
+    if (isWin10Slider) {
+        try { s.ManipulationMode(Input::ManipulationModes::None); } catch (...) {}
+    }
+
+    auto setSliderFromPoint = [s, lo, hi, step](Input::PointerRoutedEventArgs const& args) {
+        try {
+            double w = s.ActualWidth();
+            if (w <= 4.0) return;
+            auto pt = args.GetCurrentPoint(s);
+            double ratio = std::clamp(static_cast<double>(pt.Position().X) / w, 0.0, 1.0);
+            double raw = static_cast<double>(lo) + ratio * static_cast<double>(hi - lo);
+            int stp = std::max(1, step);
+            int snapped = lo + static_cast<int>(std::lround((raw - lo) / stp)) * stp;
+            snapped = std::clamp(snapped, lo, hi);
+            if (static_cast<int>(std::lround(s.Value())) != snapped) {
+                s.Value(static_cast<double>(snapped));
+            }
+        } catch (...) {}
+    };
 
     s.AddHandler(UIElement::PointerPressedEvent(), winrt::box_value(
         winrt::Windows::UI::Xaml::Input::PointerEventHandler(
-        [dragging](auto const&,
-                   winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const&) {
+        [dragging, isWin10Slider, setSliderFromPoint](auto const&,
+                   winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const& args) {
             *dragging = true;
+            if (isWin10Slider) {
+                try {
+                    if (args.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed()) {
+                        setSliderFromPoint(args);
+                    }
+                } catch (...) {}
+            }
         })), true);
 
     auto endDrag = [k, s, dragging]() mutable {
@@ -49212,11 +49529,13 @@ wuxc::StackPanel MakeSliderControl(PCWSTR key, int lo, int hi, int step = 1,
 
     s.AddHandler(UIElement::PointerMovedEvent(), winrt::box_value(
         winrt::Windows::UI::Xaml::Input::PointerEventHandler(
-        [dragging, endDrag](auto const&,
-                            winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const&) mutable {
+        [dragging, endDrag, isWin10Slider, setSliderFromPoint](auto const&,
+                            winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const& args) mutable {
             if (!*dragging) return;
             if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0) {
                 endDrag();
+            } else if (isWin10Slider) {
+                setSliderFromPoint(args);
             }
         })), true);
 
@@ -49318,6 +49637,7 @@ void AddBoolRow(wuxc::StackPanel& panel, const std::wstring& label, PCWSTR key,
     t.IsOn(current);
     t.MinWidth(0);
     t.Width(50);
+    WireWin10SafeToggleSwitch(t);
     std::wstring k = key;
     t.Toggled([k, onChanged](auto&& sender, auto&&) {
         auto ts = sender.template as<wuxc::ToggleSwitch>();
@@ -49346,6 +49666,7 @@ void AddSubBoolRow(wuxc::StackPanel& panel, const std::wstring& label, PCWSTR ke
     t.MinWidth(0);
     t.Width(50);
     t.VerticalAlignment(VerticalAlignment::Center);
+    WireWin10SafeToggleSwitch(t);
     std::wstring k = key;
     t.Toggled([k](auto&& sender, auto&&) {
         auto ts = sender.template as<wuxc::ToggleSwitch>();
@@ -49377,6 +49698,7 @@ void AddBoolRowWithSubs(wuxc::StackPanel& panel, const std::wstring& label,
     master.MinWidth(0);
     master.Width(50);
     master.VerticalAlignment(VerticalAlignment::Center);
+    WireWin10SafeToggleSwitch(master);
 
     auto subsPanel = wuxc::StackPanel();
     subsPanel.Spacing(0);
@@ -49393,6 +49715,7 @@ void AddBoolRowWithSubs(wuxc::StackPanel& panel, const std::wstring& label,
         subToggle.MinWidth(0);
         subToggle.Width(50);
         subToggle.VerticalAlignment(VerticalAlignment::Center);
+        WireWin10SafeToggleSwitch(subToggle);
         std::wstring subKey = sub.key;
         subToggle.Toggled([subKey](auto&& sender, auto&&) {
             auto ts = sender.template as<wuxc::ToggleSwitch>();
@@ -49715,6 +50038,7 @@ void BuildAppearancePage(wuxc::StackPanel& p) {
         boldToggle.IsOn(boldOn);
         boldToggle.MinWidth(0);
         boldToggle.Width(50);
+        WireWin10SafeToggleSwitch(boldToggle);
 
         wuxc::StackPanel intensitySection;
         intensitySection.Spacing(0);
@@ -61521,22 +61845,39 @@ void BleedApply(bool active, wuxm::Brush brush, int leftPx = 0, int widthPx = 0)
     auto blurBorder = blurIt != g_namedElements.end() ? blurIt->second.try_as<wuxc::Border>() : nullptr;
     if (active) {
         double dpi = GetBarDpiScale();
-        if (!std::isfinite(dpi) || dpi <= 0) dpi = 1;
-        if (bleedBorder) {
-            // The captured strip covers only the window's horizontal span, so
-            // pin the gradient to exactly that span. Stretching it across the
-            // whole bar put the bleed at the wrong x whenever the window was
-            // not centred.
-            if (widthPx > 0) {
-                bleedBorder.HorizontalAlignment(HorizontalAlignment::Left);
-                bleedBorder.Width(static_cast<double>(widthPx) / dpi);
-                bleedBorder.Margin(Thickness{
-                    static_cast<double>(leftPx) / dpi, 0, 0, 0});
+        if (!std::isfinite(dpi) || dpi <= 0) dpi = 1.0;
+        RECT barRect = GetBarMonitorRect();
+        int barMonW = barRect.right - barRect.left;
+        double parentDipW = 0.0;
+        if (auto rootIt = g_namedElements.find(L"TopBarRoot"); rootIt != g_namedElements.end() && rootIt->second) {
+            try { parentDipW = rootIt->second.ActualWidth(); } catch (...) {}
+        }
+        double pxToDip = (barMonW > 0 && parentDipW > 1.0)
+            ? (parentDipW / static_cast<double>(barMonW))
+            : (1.0 / dpi);
+        // If the maximized window spans the monitor (within a small frame tolerance),
+        // stretch the bleed layer across the entire bar so DPI/scale rounding on
+        // Windows 10 or custom TopBar scaling can never clip the right edge.
+        bool fullSpan = (widthPx <= 0) ||
+                        (barMonW > 0 && leftPx <= 8 && widthPx >= barMonW - 16);
+        auto applySpan = [&](wuxc::Border const& b) {
+            if (fullSpan) {
+                b.HorizontalAlignment(HorizontalAlignment::Stretch);
+                b.Width(std::numeric_limits<double>::quiet_NaN());
+                b.Margin(Thickness{0, 0, 0, 0});
             } else {
-                bleedBorder.HorizontalAlignment(HorizontalAlignment::Stretch);
-                bleedBorder.Width(std::numeric_limits<double>::quiet_NaN());
-                bleedBorder.Margin(Thickness{0, 0, 0, 0});
+                double xDip = std::max(0.0, static_cast<double>(leftPx) * pxToDip);
+                double wDip = static_cast<double>(widthPx) * pxToDip;
+                if (parentDipW > 1.0 && xDip + wDip > parentDipW) {
+                    wDip = std::max(0.0, parentDipW - xDip);
+                }
+                b.HorizontalAlignment(HorizontalAlignment::Left);
+                b.Width(wDip);
+                b.Margin(Thickness{xDip, 0, 0, 0});
             }
+        };
+        if (bleedBorder) {
+            applySpan(bleedBorder);
             if (bleedBorder.Background() != brush && brush) {
                 bleedBorder.Background(brush);
             }
@@ -61554,16 +61895,7 @@ void BleedApply(bool active, wuxm::Brush brush, int leftPx = 0, int widthPx = 0)
                         1.0f));
                 } catch (...) {}
             }
-            if (widthPx > 0) {
-                blurBorder.HorizontalAlignment(HorizontalAlignment::Left);
-                blurBorder.Width(static_cast<double>(widthPx) / dpi);
-                blurBorder.Margin(Thickness{
-                    static_cast<double>(leftPx) / dpi, 0, 0, 0});
-            } else {
-                blurBorder.HorizontalAlignment(HorizontalAlignment::Stretch);
-                blurBorder.Width(std::numeric_limits<double>::quiet_NaN());
-                blurBorder.Margin(Thickness{0, 0, 0, 0});
-            }
+            applySpan(blurBorder);
             if (blurBorder.Visibility() != Visibility::Visible) {
                 blurBorder.Visibility(Visibility::Visible);
             }
@@ -61583,10 +61915,20 @@ HMONITOR GetBarMonitor();
 
 static bool HasOpenTopBarPopupWindow() {
     if (g_openMenuFlyoutCount.load() > 0) return true;
+    for (auto const& fb : g_openPopups) {
+        try {
+            if (fb && fb.IsOpen()) return true;
+        } catch (...) {}
+    }
     struct Ctx { DWORD pid; bool found; } ctx{ GetCurrentProcessId(), false };
     EnumWindows([](HWND h, LPARAM lp) -> BOOL {
         auto* c = reinterpret_cast<Ctx*>(lp);
+        if (h == g_topBarPopupHwnd || h == g_topBarHwnd || h == g_islandHwnd || h == g_activationPillHwnd) return TRUE;
         if (!IsWindowVisible(h)) return TRUE;
+        DWORD cloaked = 0;
+        if (SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) {
+            return TRUE;
+        }
         DWORD p = 0;
         GetWindowThreadProcessId(h, &p);
         if (p != c->pid) return TRUE;
@@ -72282,6 +72624,39 @@ void LoadSettings() {
     } else if (theme == L"Neon Blue (Island)") {
         g_themeStyleRules = g_themeNeonBlueIslandStyles;
     }
+
+    // Config-driven RequestedTheme=Dark / RequestedTheme=Light on TopBarRoot
+    g_themeRequestedLightMode.reset();
+    auto scanRequestedTheme = [](const std::vector<ControlStyleRule>& rules) {
+        for (const auto& rule : rules) {
+            bool targetsRoot = false;
+            size_t pos = 0;
+            while (pos <= rule.target.size()) {
+                size_t comma = rule.target.find(L',', pos);
+                std::wstring t = TrimWs(rule.target.substr(
+                    pos, comma == std::wstring::npos ? std::wstring::npos : comma - pos));
+                if (t == L"TopBarRoot" || t == L"Grid#TopBarRoot") {
+                    targetsRoot = true;
+                    break;
+                }
+                if (comma == std::wstring::npos) break;
+                pos = comma + 1;
+            }
+            if (!targetsRoot) continue;
+            for (const auto& st : rule.styles) {
+                std::wstring s = TrimWs(st);
+                if (_wcsicmp(s.c_str(), L"RequestedTheme=Dark") == 0 ||
+                    _wcsicmp(s.c_str(), L"RequestedTheme:=Dark") == 0) {
+                    g_themeRequestedLightMode = false;
+                } else if (_wcsicmp(s.c_str(), L"RequestedTheme=Light") == 0 ||
+                           _wcsicmp(s.c_str(), L"RequestedTheme:=Light") == 0) {
+                    g_themeRequestedLightMode = true;
+                }
+            }
+        }
+    };
+    scanRequestedTheme(g_themeStyleRules);
+    scanRequestedTheme(g_controlStyleRules);
 
     auto findCornerInRules = [](const std::vector<ControlStyleRule>& rules,
                                 const std::vector<std::wstring>& targetNames) -> int {
