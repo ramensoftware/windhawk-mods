@@ -682,6 +682,8 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     return 0;
 }
 
+}  // namespace
+
 // ---------------------------------------------------------------------------
 // Tool Mod Dedicated Process Callbacks
 // ---------------------------------------------------------------------------
@@ -736,8 +738,6 @@ void WhTool_ModUninit() {
         g_hWorkerThread = nullptr;
     }
 }
-
-}  // namespace
 
 // ---------------------------------------------------------------------------
 // Canonical Windhawk Tool Mod Launcher Boilerplate (Verbatim from Wiki)
