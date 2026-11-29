@@ -1420,11 +1420,11 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795929209212,
+        "updated": 1795950389005,
         "users": 0
       },
       "metadata": {
-        "author": "frank",
+        "author": "frankinyu_SKETCH",
         "compilerOptions": "-lcomctl32 -lgdi32 -luser32",
         "description": "Fixes jagged tray icons by downscaling oversized icons with a high-quality filter (Lanczos 3 / Lanczos 2 / Mitchell / Area)",
         "github": "https://github.com/franKinyuSKETCH",
@@ -1436,8 +1436,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8094",
       "source": {
-        "sha256": "3f964d6a3c95c3c7cf111c4832703798d2b82d7fa8b0b1b3abb1be05c05de026",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b842402b69e7a056671087f117bafb66815dfb81/mods/tray-icon-smooth.wh.cpp"
+        "sha256": "204ab60eabe010b896c77c6bf1d34dfe3657fe8004fd516c710d1f284634974b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e7a3bc2ba1fc196d6030fc0e6ea2c0aa4f1ec447/mods/tray-icon-smooth.wh.cpp"
       }
     },
     "ultimate-minimize-animation": {

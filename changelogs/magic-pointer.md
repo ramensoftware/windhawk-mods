@@ -1,3 +1,11 @@
+## 1.0.5 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/25b7dafe8ff6f9513b381d42bbf234a4d20fdfdb/mods/magic-pointer.wh.cpp))
+
+* Added Save image beside Copy image. PNGs save to the Windows Screenshots folder by default, with a configurable folder in settings and unique filenames.
+* Added formatted Markdown, tables, clickable links, common LaTeX math and chemistry expressions, horizontal rules, and multiline and nested blockquotes.
+* Added dedicated code block copy buttons that preserve the original code.
+* Added a stop button during generation and a retry button that preserves the question, attachments, and unsent draft.
+* Added multiline input that starts at one line and expands with content, supports Shift+Enter and pasted line breaks, and scrolls vertically for longer drafts.
+
 ## 1.0.4 ([Oct 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/03aa5d1759a850ce6b8df6f9a68dc63b99c12cf9/mods/magic-pointer.wh.cpp))
 
 * Added ChatGPT and Claude next to Gemini. The one API key setting accepts a key from any of the three and the mod recognizes which service it is for. That service then answers questions and follow-ups and powers Smart suggestions and Translate. Without a key, Gemini in the browser works as before.
