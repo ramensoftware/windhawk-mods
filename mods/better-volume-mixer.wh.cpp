@@ -2,7 +2,7 @@
 // @id           better-volume-mixer
 // @name         Better Volume Mixer
 // @description  A customizable volume mixer for master and per-app volume, right from the system tray
-// @version      1.6.4
+// @version      1.6.6
 // @author       0Allu
 // @github       https://github.com/0Allu
 // @homepage     https://github.com/0Allu/better-volume-mixer
@@ -27,7 +27,8 @@ hidden, open the tray overflow menu and drag the icon onto the taskbar.
 ## Features
 
 * Master and per-app volume controls
-* Quick playback device switching
+* Quick playback device switching, with an option to switch the communication
+  device too
 * Mute buttons and middle-click mute, or click an app's icon to mute it
 * Optional alert sound when you change the volume
 * Muted master-volume indicator in the mixer
@@ -46,6 +47,7 @@ hidden, open the tray overflow menu and drag the icon onto the taskbar.
 * Full-name tooltips for shortened app and device names
 * Compact mode
 * Light, dark, and system themes
+* Optional accent-colored background that matches the taskbar
 * Windows 11 and Windows 10 visual styles
 * Background transparency, blur, and animations
 * Configurable apps per page
@@ -85,6 +87,9 @@ and enable **Hide volume icon** in its settings.
   $options:
   - windows11: Windows 11
   - windows10: Windows 10
+- accentBackground: false
+  $name: Accent color background
+  $description: Match the taskbar's accent color when "Show accent color on Start and taskbar" is on in Windows. Otherwise the theme colors are used.
 - backgroundOpacity: 85
   $name: Background opacity
   $description: 0 to 100 percent. Text and controls stay opaque.
@@ -107,6 +112,12 @@ and enable **Hide volume icon** in its settings.
 - trayNumberSize: 100
   $name: Tray percentage size
   $description: From 50 to 100 percent of the largest size that fits in the tray.
+- outputSwitchMode: playback
+  $name: Output switching mode
+  $description: Also make the chosen output the communication device, used for calls. Switching back doesn't restore the previous one.
+  $options:
+  - playback: Playback only
+  - all: Playback and communication
 - volumeStep: 5
   $name: Mouse-wheel volume step
   $description: Percent per wheel step over a row or the tray icon, from 1 to 20.
@@ -305,6 +316,7 @@ struct CustomApp {
 struct Settings {
     std::wstring theme = L"system";
     bool windows10Style = false;
+    bool accentBackground = false;
     bool showAllSessions = false;
     bool compactMode = false;
     bool windowBorder = true;
@@ -323,6 +335,7 @@ struct Settings {
     bool muteWithIcon = false;
     bool volumeSound = false;
     bool volumeSoundOnWheel = false;
+    bool switchCommunicationsOutput = false;
     std::vector<CustomApp> customApps;
     std::vector<std::wstring> hiddenApps;
 };
@@ -671,6 +684,7 @@ void LoadSettings() {
     WindhawkUtils::StringSetting style =
         WindhawkUtils::StringSetting::make(L"visualStyle");
     g_settings.windows10Style = wcscmp(style.get(), L"windows10") == 0;
+    g_settings.accentBackground = Wh_GetIntSetting(L"accentBackground") != 0;
 
     g_settings.showAllSessions =
         Wh_GetIntSetting(L"showAllSessions") != 0;
@@ -703,6 +717,9 @@ void LoadSettings() {
     g_settings.volumeSound = wcscmp(sound.get(), L"noWheel") == 0 ||
                              wcscmp(sound.get(), L"always") == 0;
     g_settings.volumeSoundOnWheel = wcscmp(sound.get(), L"always") == 0;
+    WindhawkUtils::StringSetting outputMode =
+        WindhawkUtils::StringSetting::make(L"outputSwitchMode");
+    g_settings.switchCommunicationsOutput = wcscmp(outputMode.get(), L"all") == 0;
     g_settings.volumeStep =
         ClampInt(Wh_GetIntSetting(L"volumeStep"), 1, 20);
 
@@ -1029,12 +1046,51 @@ bool ReadAccentShade(int index, COLORREF* color) {
     return true;
 }
 
+// The color of Start and the taskbar, while Windows shows the accent color on
+// them. Windows only offers that in dark mode, but the registry value can
+// outlast a switch to light mode, so check both.
+bool ReadTaskbarAccent(COLORREF* color) {
+    PCWSTR personalize =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    DWORD prevalence = 0, lightSystem = 0, size = sizeof(DWORD);
+    if (RegGetValueW(HKEY_CURRENT_USER, personalize, L"ColorPrevalence", RRF_RT_REG_DWORD,
+                     nullptr, &prevalence, &size) != ERROR_SUCCESS || !prevalence) {
+        return false;
+    }
+    size = sizeof(DWORD);
+    RegGetValueW(HKEY_CURRENT_USER, personalize, L"SystemUsesLightTheme", RRF_RT_REG_DWORD,
+                 nullptr, &lightSystem, &size);
+    if (lightSystem) return false;
+    // ABGR, so the low three bytes are a COLORREF. It is the palette's
+    // darker shade at index 4.
+    DWORD value = 0;
+    size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+            L"StartColorMenu", RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS) {
+        *color = value & 0x00FFFFFF;
+        return true;
+    }
+    return ReadAccentShade(4, color);
+}
+
+int ColorLuma(COLORREF color) {
+    return (GetRValue(color) * 299 + GetGValue(color) * 587 + GetBValue(color) * 114) / 1000;
+}
+
 void ClearTextCache();
+COLORREF MixColor(COLORREF from, COLORREF to, float amount);
 
 void UpdateTheme() {
     ClearTextCache();
-    bool light = g_settings.theme == L"light" ||
-                 (g_settings.theme == L"system" && WindowsUsesLightTheme());
+    COLORREF taskbar = 0;
+    bool accentBackground = g_settings.accentBackground && ReadTaskbarAccent(&taskbar);
+    // On the accent color, the theme follows its brightness so the text stays
+    // readable, the way the taskbar's own text does.
+    bool light = accentBackground
+        ? ColorLuma(taskbar) > 140
+        : g_settings.theme == L"light" ||
+          (g_settings.theme == L"system" && WindowsUsesLightTheme());
     g_lightTheme = light;
 
     DWORD colorization = 0;
@@ -1064,11 +1120,8 @@ void UpdateTheme() {
                        accent, RGB(140, 140, 140),
                        RGB(69, 69, 69), sliderFill};
         }
-        return;
-    }
-
-    // The slider thumb uses the native Windows 11 solid control color.
-    if (light) {
+    } else if (light) {
+        // The slider thumb uses the native Windows 11 solid control color.
         g_theme = {RGB(247, 248, 250), RGB(255, 255, 255),
                    RGB(27, 31, 38), RGB(98, 105, 117),
                    accent, RGB(115, 122, 134),
@@ -1078,6 +1131,13 @@ void UpdateTheme() {
                    RGB(242, 244, 248), RGB(159, 168, 183),
                    accent, RGB(138, 146, 159),
                    RGB(69, 69, 69), sliderFill};
+    }
+
+    if (accentBackground) {
+        // The panels stand out from the background by about as much as the
+        // theme's own gray ones do.
+        g_theme.background = taskbar;
+        g_theme.panel = MixColor(taskbar, RGB(255, 255, 255), light ? 0.4f : 0.07f);
     }
 }
 
@@ -5422,9 +5482,13 @@ HRESULT SetPlaybackOutput(const std::wstring& id) {
     HRESULT result = CoCreateInstance(kCLSID_PolicyConfigClient, nullptr, CLSCTX_INPROC_SERVER,
                                       kIID_IPolicyConfig, reinterpret_cast<void**>(&policy));
     if (SUCCEEDED(result)) {
-        // Change ordinary playback only. Preserve the communications output.
+        // The communications output is preserved unless the settings ask to
+        // switch all audio.
         result = policy->SetDefaultEndpoint(id.c_str(), eMultimedia);
         if (SUCCEEDED(result)) result = policy->SetDefaultEndpoint(id.c_str(), eConsole);
+        if (SUCCEEDED(result) && g_settings.switchCommunicationsOutput) {
+            result = policy->SetDefaultEndpoint(id.c_str(), eCommunications);
+        }
         policy->Release();
     }
     return result;
@@ -5747,6 +5811,7 @@ void ShowOutputPicker(HWND window) {
     KillTimer(window, TIMER_CHECK_FOCUS);
     std::vector<OutputDevice> outputs;
     std::wstring currentId;
+    std::wstring communicationsId;
     IMMDeviceEnumerator* enumerator = nullptr;
     HRESULT result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
         CLSCTX_INPROC_SERVER, __uuidof(IMMDeviceEnumerator),
@@ -5759,6 +5824,18 @@ void ShowOutputPicker(HWND window) {
                 currentId = id; CoTaskMemFree(id);
             }
             current->Release();
+        }
+        if (g_settings.switchCommunicationsOutput) {
+            IMMDevice* communications = nullptr;
+            if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eCommunications,
+                &communications))) {
+                LPWSTR id = nullptr;
+                if (SUCCEEDED(communications->GetId(&id)) && id) {
+                    communicationsId = id;
+                    CoTaskMemFree(id);
+                }
+                communications->Release();
+            }
         }
         IMMDeviceCollection* collection = nullptr;
         result = enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &collection);
@@ -5794,7 +5871,10 @@ void ShowOutputPicker(HWND window) {
         g_outputMenuOpen = false;
         return;
     }
-    if (selected >= 0 && selected != current) {
+    bool communicationsDiffer = g_settings.switchCommunicationsOutput && selected >= 0 && outputs[selected].id != communicationsId;
+    // The list marks the multimedia output as current. When switching all
+    // audio, choosing it again still moves the communications output to it.
+    if (selected >= 0 && (selected != current || communicationsDiffer)) {
         result = SetPlaybackOutput(outputs[selected].id);
         if (FAILED(result)) {
             Wh_Log(L"Mixer: output switch failed: 0x%08lX", static_cast<unsigned long>(result));
@@ -6367,6 +6447,12 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
             // Refresh it immediately when Windows changes the system accent,
             // even when the mixer itself is forced to the light or dark theme.
             UpdateTheme();
+            if (g_settings.accentBackground) {
+                // The background can change too, and with it the frosted
+                // glass tint and the text color of the master icon.
+                ApplyBackdropBlur(hWnd);
+                RefreshMasterIcons(hWnd, true);
+            }
             InvalidateRect(hWnd, nullptr, FALSE);
             break;
 

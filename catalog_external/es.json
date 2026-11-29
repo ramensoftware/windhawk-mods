@@ -89,34 +89,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8c7953cecc75504c9328a447b118df7ac7a8527e/mods/alembiq-weather-desktop-overlay.wh.cpp"
       }
     },
-    "alt-tab-no-repeat": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795720052111,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795720052111,
-        "users": 0
-      },
-      "metadata": {
-        "author": "ElektroGvozd",
-        "compilerOptions": "-luser32 -lshell32",
-        "description": "Disable automatic repetition of Alt+Tab",
-        "github": "https://github.com/ElektroGvozd",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Alt+Tab No Repeat",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7989",
-      "source": {
-        "sha256": "dc5434002299e6f800ed4bd02f321130d7ff429f783624b1a533e41cbec082f2",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ea2cf1ed1044ee664399602779ace445e1d9c259/mods/alt-tab-no-repeat.wh.cpp"
-      }
-    },
     "attack-shark-x11-battery": {
       "details": {
         "defaultSorting": 0,
@@ -1659,6 +1631,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7c9717f5bc0a05f3646a785b08c916c538101688/mods/visible-wallpaper-without-explorer-exe.wh.cpp"
       }
     },
+    "win10vd-in-win11vd": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795990015705,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795990015705,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "iamfromreallife",
+        "description": "Restores native Windows 10 virtual desktop switch animations on Windows 11",
+        "github": "https://github.com/iamfromreallife",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Windows 10 Virtual Desktop animations",
+        "version": "1.7"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8049",
+      "source": {
+        "sha256": "8aca7f86121a6844747d442a1459f71ea6a230726a453e6eaa0eef176fb26b51",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
+      }
+    },
     "win7-biometric-devices-restorer": {
       "details": {
         "defaultSorting": 0,
@@ -1701,7 +1703,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795964762295,
+        "updated": 1795990015705,
         "users": 0
       },
       "metadata": {
@@ -1720,8 +1722,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7966",
       "source": {
-        "sha256": "34bfcb199c28b54d83074494d9abb5c34037d8ce2efa650f4f8ed37743fd2c7a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dce503e84a50c6ae287780900a50723e95a49f00/mods/win7-default-programs-applet-restorer.wh.cpp"
+        "sha256": "d84624ed45a43218f03577164588c6f5e1c7480728ee9665990f16ae7b1bca0b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6ff30034eaa328344cf37a548a4c804360f954b4/mods/win7-default-programs-applet-restorer.wh.cpp"
       }
     },
     "window-edge-autohide": {

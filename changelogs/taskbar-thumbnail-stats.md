@@ -1,3 +1,7 @@
+## 1.9 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/95d58252e5f678acb6b6f2facbc71ef159d2a147/mods/taskbar-thumbnail-stats.wh.cpp))
+
+- the stats line now appears immediately when moving between taskbar items with the thumbnail animations of newer Windows builds (feature 60511437), instead of after up to a second
+
 ## 1.8 ([Nov 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/af4a3fe8d27672c49c79ff3f9a0256cc5b743118/mods/taskbar-thumbnail-stats.wh.cpp))
 
 - New "RAM format" option: show the RAM as a size, as a percentage of the total RAM, or both

@@ -655,6 +655,30 @@
         "version": "1.1"
       }
     },
+    "alt-tab-no-repeat": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795989740000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1795989740000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "ElektroGvozd",
+        "compilerOptions": "-luser32 -lshell32",
+        "description": "Disable automatic repetition of Alt+Tab",
+        "github": "https://github.com/ElektroGvozd",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Alt+Tab No Repeat",
+        "version": "1.0"
+      }
+    },
     "alt-tab-per-monitor": {
       "details": {
         "defaultSorting": 289130,
@@ -1511,7 +1535,7 @@
         "ratingUsers": 113,
         "reviews": 0,
         "trendingSorting": 4.401599475723665,
-        "updated": 1795575777000,
+        "updated": 1795989745000,
         "users": 4312
       },
       "metadata": {
@@ -1526,7 +1550,7 @@
         ],
         "license": "MIT",
         "name": "Better Volume Mixer",
-        "version": "1.6.4"
+        "version": "1.6.6"
       }
     },
     "block-smb-quick-access": {
@@ -20975,7 +20999,7 @@
         "ratingUsers": 63,
         "reviews": 0,
         "trendingSorting": 0.6029404565459795,
-        "updated": 1794686607000,
+        "updated": 1795989750000,
         "users": 769
       },
       "metadata": {
@@ -20991,7 +21015,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Thumbnail Stats",
-        "version": "1.8"
+        "version": "1.9"
       }
     },
     "taskbar-thumbnails": {

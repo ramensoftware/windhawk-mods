@@ -2,12 +2,31 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-11-27T16:03:28.000Z</updated>
+    <updated>2026-11-29T22:02:20.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Alt+Tab No Repeat 1.0]]></title>
+        <id>https://windhawk.net/mods/alt-tab-no-repeat#22f33aef91beb8f7dac4241b3f9265bb2bb5bf42</id>
+        <link href="https://windhawk.net/mods/alt-tab-no-repeat"/>
+        <updated>2026-11-29T22:02:20.000Z</updated>
+        <content type="html"><![CDATA[<h1>Alt+Tab No Repeat</h1>
+<p>Holding Alt+Tab opens the Windows task switcher and advances it once. Keep
+holding Alt and release and press Tab again to move to the next window.</p>
+<p>The mod also suppresses automatic Tab repeats in Shift+Alt+Tab and Ctrl+Alt+Tab.
+The keyboard hook applies across applications on the current desktop, including
+third-party switchers that receive these keyboard events. Tab repeats normally
+when Alt is up.</p>
+<p>The mod runs in a dedicated Windhawk process.</p>
+]]></content>
+        <author>
+            <name>ElektroGvozd</name>
+            <uri>https://github.com/ElektroGvozd</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar App State Indicators 1.0.0]]></title>
         <id>https://windhawk.net/mods/taskbar-app-state-indicators#3736d7598a4c9bf35e3647941de86bd5b20804ac</id>
@@ -1330,84 +1349,6 @@ label is not shown on them.</li>
         <author>
             <name>DavidHiFi</name>
             <uri>https://github.com/DavidHiFi</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Extra Dim 1.0.0]]></title>
-        <id>https://windhawk.net/mods/extra-dim#2dfb44c5d376a01d2952572278d396d1b24bea75</id>
-        <link href="https://windhawk.net/mods/extra-dim"/>
-        <updated>2026-11-26T06:00:25.000Z</updated>
-        <content type="html"><![CDATA[<h1>Extra Dim</h1>
-<p>Dims the screen further than the brightness slider goes, and adds a warm tint
-for the evening. A flyout, a tray icon and global hotkeys.</p>
-<p><img src="https://raw.githubusercontent.com/DeepakBalaraman/extra-dim/master/assets/screenshot.png" alt="Extra Dim Mod Sample Screenshot"></p>
-<p>Open it with <strong>Ctrl+Alt+Shift+D</strong>, or by clicking the tray icon. The same controls
-are in the icon's right-click menu.</p>
-<h2>Dimming</h2>
-<ul>
-<li><strong>Extra dim</strong> goes darker than the bottom of the brightness slider. The slider
-stops at the ceiling you set, so the screen can't be dimmed to black by
-accident. Switching the toggle off keeps the level for next time.</li>
-<li><strong>Overlay</strong> (default) puts a click-through black layer over each display. Works
-with any GPU and driver, doesn't touch HDR, and costs nothing while it's off.
-It can't reach exclusive-fullscreen games, because those skip the desktop.</li>
-<li><strong>Gamma</strong> lowers the display's own gamma ramp instead, which does reach
-exclusive fullscreen. It depends on the driver: some games and most resolution
-changes reset it, and if the driver refuses, the mod falls back to the overlay
-by itself and says so under the Displays card.</li>
-</ul>
-<h2>Warm tint</h2>
-<p>A second layer, with its own color and strength, on top of dimming or on its
-own. It needs no driver support. The panel keeps showing the strength while the
-tint is off, so the number you see is the level the switch brings back.</p>
-<p><strong>Ctrl+Alt+T</strong> switches it from anywhere.</p>
-<h2>Good to know</h2>
-<ul>
-<li>Every hotkey can be changed or cleared. The panel, dim and tint chords start
-bound; dim more and dim less start empty, because a global chord is a chord
-taken from every other program, and the panel, the tray menu and the wheel
-already change the level.</li>
-<li>By default the dim layer covers the panel too, so the panel shows what the
-screen looks like. Turn on <strong>Keep the panel above the dim layer</strong> to read it at
-full brightness; the controls work either way, because the layer lets clicks
-through.</li>
-<li>Under the overlay the pointer stays bright, because Windows draws it above
-every window. <strong>Dim the mouse pointer too</strong>, under Settings &gt; Dim, swaps the
-system cursors for darkened copies while dimming is on and puts them back
-afterwards. Gamma dims the pointer already. A run that ends without its
-shutdown leaves the swap behind, and the next start undoes it before anything
-else.</li>
-<li>The layer sits with ordinary topmost windows, so what Windows raises above them
-is not covered: the Alt+Tab switcher, shell flyouts that go topmost. Gamma does
-reach those, because it dims the scanout rather than the desktop.</li>
-<li>Gamma is the lighter of the two at the same percentage. Drivers limit how far
-the ramp may go, so the two methods look their most alike at low levels and
-drift apart as the level rises.</li>
-<li>Windows never dims the secure desktop, so the UAC prompt and the sign-in screen
-stay bright. That's the platform, not the mod.</li>
-<li>Levels, toggles, the method and the display choice are remembered unless you
-switch that off. The method and display chosen in the panel are kept beside the
-setting they replaced, so changing that setting in Windhawk wins them back.</li>
-<li>Everything is stored in the mod's own Windhawk storage, one set per user
-account. The mod doesn't read or write Windows' Night light setting, and sends
-nothing anywhere.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Startup</strong> - start dimmed, the level to start at, remember changes.</li>
-<li><strong>Appearance</strong> - theme, accent color, panel opacity, panel scale.</li>
-<li><strong>Placement</strong> - corner, monitor, fine offsets, close on focus loss, tray icon.</li>
-<li><strong>Dim</strong> - step, maximum, method, all displays, exclude from captures, keep the
-panel bright, smooth changes, dim the pointer.</li>
-<li><strong>Tint</strong> - color and starting strength.</li>
-<li><strong>Shortcuts</strong> - one chord per action, written as on a keyboard: <code>ctrl+alt+d</code>.
-A chord needs Ctrl, Alt, Shift or Win; a lone key is ignored unless it is an
-F-key, so a stray letter can't be taken from every other program.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DpakB</name>
-            <uri>https://github.com/DeepakBalaraman</uri>
         </author>
     </entry>
 </feed>

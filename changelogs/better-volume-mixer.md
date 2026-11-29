@@ -1,3 +1,8 @@
+## 1.6.6 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/2071634212c6ed5a6a5ac771f4ddac0e4185a160/mods/better-volume-mixer.wh.cpp))
+
+* Added an option to also switch the communication device (used for calls) when you choose an output. By [KeyErr0r](https://github.com/KeyErr0r)
+* Added an option to use the accent color as the mixer's background when "Show accent color on Start and taskbar" is turned on in Windows, so the mixer matches the taskbar
+
 ## 1.6.4 ([Nov 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f58273a1d3e10723a01c3aac1e4f2fcc45ad327c/mods/better-volume-mixer.wh.cpp))
 
 * Fixed volume percentage changing sizes by itself

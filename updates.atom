@@ -2,12 +2,60 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-11-29T21:00:39.000Z</updated>
+    <updated>2026-11-29T22:02:30.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9]]></title>
+        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#95d58252e5f678acb6b6f2facbc71ef159d2a147</id>
+        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
+        <updated>2026-11-29T22:02:30.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>the stats line now appears immediately when moving between taskbar items with the thumbnail animations of newer Windows builds (feature 60511437), instead of after up to a second</li>
+</ul>
+]]></content>
+        <author>
+            <name>HaVeN80</name>
+            <uri>https://github.com/haven80</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Better Volume Mixer 1.6.6]]></title>
+        <id>https://windhawk.net/mods/better-volume-mixer#2071634212c6ed5a6a5ac771f4ddac0e4185a160</id>
+        <link href="https://windhawk.net/mods/better-volume-mixer"/>
+        <updated>2026-11-29T22:02:25.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added an option to also switch the communication device (used for calls) when you choose an output. By <a href="https://github.com/KeyErr0r">KeyErr0r</a></li>
+<li>Added an option to use the accent color as the mixer's background when &quot;Show accent color on Start and taskbar&quot; is turned on in Windows, so the mixer matches the taskbar</li>
+</ul>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Alt+Tab No Repeat 1.0]]></title>
+        <id>https://windhawk.net/mods/alt-tab-no-repeat#22f33aef91beb8f7dac4241b3f9265bb2bb5bf42</id>
+        <link href="https://windhawk.net/mods/alt-tab-no-repeat"/>
+        <updated>2026-11-29T22:02:20.000Z</updated>
+        <content type="html"><![CDATA[<h1>Alt+Tab No Repeat</h1>
+<p>Holding Alt+Tab opens the Windows task switcher and advances it once. Keep
+holding Alt and release and press Tab again to move to the next window.</p>
+<p>The mod also suppresses automatic Tab repeats in Shift+Alt+Tab and Ctrl+Alt+Tab.
+The keyboard hook applies across applications on the current desktop, including
+third-party switchers that receive these keyboard events. Tab repeats normally
+when Alt is up.</p>
+<p>The mod runs in a dedicated Windhawk process.</p>
+]]></content>
+        <author>
+            <name>ElektroGvozd</name>
+            <uri>https://github.com/ElektroGvozd</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Adjustable tray icons padding for Win10 taskbar 2.1]]></title>
         <id>https://windhawk.net/mods/dense-tray-icons-padding-old-taskbar#4e7e7dbefd77d1ec769f0d6223f3448c3e763340</id>
@@ -338,220 +386,6 @@ Disabling the option restores the opacity value from the settings.</li>
         <author>
             <name>DineroOne</name>
             <uri>https://github.com/DineroOne</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar App State Indicators 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-app-state-indicators#3736d7598a4c9bf35e3647941de86bd5b20804ac</id>
-        <link href="https://windhawk.net/mods/taskbar-app-state-indicators"/>
-        <updated>2026-11-27T16:03:28.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar App State Indicators</h1>
-<p>See at a glance which taskbar apps are open, maximized, minimized, busy or
-waiting for you. Small marks are drawn on an invisible rounded frame around
-each icon, and they move along that frame whenever something changes.</p>
-<p><img src="https://raw.githubusercontent.com/Deen-0x/windhawk-assets/refs/heads/main/taskbar-app-state-indicators/demo.gif" alt="Demo"></p>
-<h2>What the marks mean</h2>
-<ul>
-<li><strong>Open window</strong>: the two bottom corners, joined into a cup under the icon.</li>
-<li><strong>Maximized window</strong>: all four corners, with a cap over the icon too, or
-only the top corners if you prefer. With all corners connected, the sides
-join too wherever no indicator sits on them, so a maximized window can
-get the whole frame. Optionally, the corners an open or maximized app
-doesn't get are drawn dimmed, so the whole frame shows.</li>
-<li><strong>Minimized app</strong>: an underline. It's dimmed when the app's windows are
-on another virtual desktop, or suspended like some Store apps. Its length
-is measured along the frame, so on a round frame it's an arc.</li>
-<li><strong>Several windows</strong>: a grey dot on the left edge, or another shape (a
-square, a diamond, a half dot, half diamond or branch, a plus, X or
-equal sign), or the number of windows.</li>
-<li><strong>Badge</strong> (unread messages, notifications, overlay icons): a red dot on
-the right edge, in every window state, or another shape, or the badge's
-count, with the shape for badges without one. For apps that draw their
-count into an overlay icon (Telegram, Discord), the count is read from
-the description they give it (Discord's counts from 0, so 1 is added to
-it, for its PTB and Canary builds too). Without a number there
-(Outlook's, say), the shape stays.</li>
-<li><strong>Progress</strong> (downloads, copies, installs): the marks fill from left to
-right in green, yellow while paused, red on error. When the end isn't
-known, the marks pulse, scaling about the frame's center and back twice
-a cycle, the second time twice as fast (the dots, signs and counts stay
-put), or the underline sweeps across for a minimized app.</li>
-<li><strong>Attention</strong>: the marks turn orange while the app's button flashes.</li>
-<li><strong>Colors</strong>: the app in front gets your accent color, every other app
-grey. The app in front can also get thicker corner marks.</li>
-<li><strong>Pinned apps</strong> (optional, off by default): a dot or another shape at the
-top center, whether the app is running, minimized or not running. A
-pinned app's top corners then stay apart instead of forming a cap,
-leaving it its place.</li>
-<li><strong>Active app</strong> (optional, off by default): a dot or another shape at the
-bottom center of the app in front, in your accent color by default. Its
-bottom corners then stay apart instead of forming a cup.</li>
-</ul>
-<p>The half dot and half diamond keep only the half facing the icon: their
-flat side lies on the frame's line. The branch is a plus without its outer
-arm: a line along the frame's edge with one arm towards the icon. All
-three point at their own icon, never at a neighbor's. The equal sign is
-the square's two edges that cross the frame's line, so its lines run
-towards the icon whichever edge it sits on.</p>
-<p>Counts go up to 99. Counts of one digit read normally; 10 and up turn
-vertical along the edge, so they don't run into the icon.</p>
-<p>The taskbar's own running indicator and progress bar are replaced by these
-marks. Its multi-window mark and badges are replaced too while the
-matching indicator is on. Everything comes back when the mod is disabled.</p>
-<h2>Animations</h2>
-<p>A minimized app's underline splits into the corners when it's restored, a
-maximized window's top corners travel up from the top center, and the
-dots, signs and counts grow from their centers. When the mod is turned
-on, the marks animate in; when it's turned off, they animate out while the
-taskbar's own indicators fade back in. Animations are controlled by the
-mod's own setting only, whatever the Windows animation setting is.
-Progress keeps moving even with them off, like the native progress bar.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Frame</strong>: how far the frame sits from the icon, its corner radius, its
-line thickness (which grows inwards), and how the corners join: not at
-all, into a cup and a cap, or all around where nothing sits in between.</li>
-<li><strong>Appearance</strong>: the colors and opacity of the corner marks and the
-underline, for the app in front and for every other app, and the corner
-marks' line thickness on the app in front. Empty colors mean your
-accent color; <code>#Light|#Dark</code> sets a color per theme, and
-<code>#FF0000,#00FF00</code> a gradient.</li>
-<li><strong>Open and Maximized Windows</strong>: the marks' shape (rounded, diagonal or
-straight corners), whether maximized windows keep their bottom corners,
-and the dimmed missing corners.</li>
-<li><strong>Minimized Apps</strong>: the underline's length and ends, and its dimmed
-variant for apps running off screen.</li>
-<li><strong>Apps With Several Windows</strong>, <strong>Apps With a Badge</strong>: the shape (none, a
-dot, a square, a diamond, a half dot, half diamond or branch, a plus, X
-or equal sign), whether the count shows instead, their sizes and color.</li>
-<li><strong>Pinned Apps</strong>, <strong>Active App</strong>: none, a dot, a square, a diamond, a half
-dot, half diamond or branch, a plus, an X or an equal sign, its size and
-color.</li>
-<li><strong>Progress</strong>: its colors, and the pulse's size.</li>
-<li><strong>Attention</strong>: on or off, and its color.</li>
-<li><strong>Animations</strong>: on or off, and how long a movement takes.</li>
-<li><strong>Window Rules</strong>: what counts as an open window.</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li>Colors follow the system live: a new accent color, light and dark
-themes, high contrast and right-to-left taskbars.</li>
-<li>Taskbar Open Window Underline can also hide the running indicator. If you
-use both mods, turn that option off there: both use the same switch.</li>
-<li>Works alongside Windows 11 Taskbar Styler: when a theme is applied or
-removed, the native indicators the mod replaces are hidden again, and
-when the mod is turned off, they come back as the theme has them (a
-theme that hides them keeps them hidden).</li>
-<li>For bug reports, turn on <strong>Debug logging</strong> under Advanced and include the
-mod's log.</li>
-</ul>
-<p>How it works, in short: each button's windows are found through the
-taskbar's view models and judged with <code>IsIconic</code>, <code>IsZoomed</code>, DWM cloaking
-and the virtual desktop manager, refreshed on window events. Progress,
-attention and badges are read from the button's own XAML (an overlay
-icon's count from the button's help text, where the taskbar puts the
-icon's description). The marks are composition shapes on a Direct2D path
-around the icon (two: the corners' follows the active app's thickness, the
-dots' keeps the frame's), moved by animating their trims along it on the
-render thread. The other shapes are composition lines, rectangles and
-small paths snapped to the screen's pixels, and the counts small XAML text
-blocks, all in the same host. The only layout change is the
-icon background's right margin, set to 0 while the mod's multi-window
-indicator takes the place of the native mark (restored when it doesn't).
-On builds where the needed symbols can't be resolved, the mod stays
-inactive and the log says so.</p>
-]]></content>
-        <author>
-            <name>Deen-0x</name>
-            <uri>https://github.com/Deen-0x</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notepad Pro 1.1.0]]></title>
-        <id>https://windhawk.net/mods/notepad-pro#97851a77d9d23e0628f73d2c9b5445fe2c91b1b0</id>
-        <link href="https://windhawk.net/mods/notepad-pro"/>
-        <updated>2026-11-27T08:03:56.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added indent guides, faint vertical lines inside the indentation</li>
-<li>Added a live preview pane for Markdown, RTF, CSV, TSV, JSON, XML and INI files</li>
-<li>Fixed the change markers being partly hidden when the window is maximized</li>
-<li>Improved syntax highlighting</li>
-</ul>
-]]></content>
-        <author>
-            <name>Armaninyow</name>
-            <uri>https://github.com/armaninyow</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Vision 1.2026.2511]]></title>
-        <id>https://windhawk.net/mods/vision#5ce5f9a25284e88fcdd6ff5864cb8441095b0341</id>
-        <link href="https://windhawk.net/mods/vision"/>
-        <updated>2026-11-27T06:00:07.000Z</updated>
-        <content type="html"><![CDATA[<h1>Vision</h1>
-<p><img src="https://raw.githubusercontent.com/k-ashix/ashix-windhawk-mods/main/Vision/Vision.png" alt="Vision Screenshot"></p>
-<p>Control any window's <strong>opacity</strong>, <strong>always-on-top</strong> state, and <strong>per-window dimming overlay</strong> directly from its title bar.</p>
-<table>
-<thead>
-<tr>
-<th>Action</th>
-<th>Default Trigger</th>
-<th>Notes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Adjust Opacity</td>
-<td><code>Alt + Shift + Wheel</code> over title bar</td>
-<td>25%–100%, 5% step</td>
-</tr>
-<tr>
-<td>Toggle Saved App Opacity</td>
-<td><code>Alt + Shift + Double-Click</code> over title bar</td>
-<td>Toggles ON/OFF without erasing saved app opacity</td>
-</tr>
-<tr>
-<td>Toggle Pin (Always on Top)</td>
-<td><code>Alt + Shift + Middle-Click</code> over title bar</td>
-<td>Pins or unpins the window</td>
-</tr>
-<tr>
-<td>Adjust Dim</td>
-<td><code>Ctrl + Wheel</code> over title bar</td>
-<td>Soft per-window overlay, never 100% pitch black</td>
-</tr>
-<tr>
-<td>Toggle Saved App Dim</td>
-<td><code>Ctrl + Double-Click</code> over title bar</td>
-<td>Toggles ON/OFF without erasing saved app dim</td>
-</tr>
-<tr>
-<td>Header <code>%</code> Button &amp; Slider</td>
-<td>Optional (disabled by default)</td>
-<td>Minimal <code>%</code> indicator in the title bar; hover reveals a dim slider</td>
-</tr>
-</tbody>
-</table>
-<h3>Highlights</h3>
-<ul>
-<li><strong>Per-Window Dimming Relative to Your Current Monitor Brightness:</strong> Dim any individual window (such as a bright PDF, browser, or editor) without changing your monitor's hardware brightness, gamma ramp, or OSD settings. Whatever brightness your display is set to is always treated as 100%.</li>
-<li><strong>Saved Per-App Dim &amp; Opacity Levels:</strong> Each app remembers your last dim and opacity percentages per Windows user, so you can toggle them back on with a quick title-bar click.</li>
-<li><strong>Optional Title-Bar <code>%</code> Control:</strong> Enable a compact <code>%</code> badge in the active window's title bar that reveals a smooth slider on hover for one-handed dim adjustments.</li>
-<li><strong>Screenshot &amp; Recording Control:</strong> Choose whether dim overlays, reduced opacity, and the title-bar slider are hidden from or included in screenshots and screen recordings (<code>exclude_all</code>, <code>show_dim</code>, <code>show_controls</code>, <code>show_all</code>).</li>
-<li><strong>Clean Resize &amp; Window Tracking:</strong> Dim overlays follow window moves and resizes smoothly without flashing black or white strips, and never interfere with monitor control utilities or per-pixel transparent windows.</li>
-<li><strong>Standalone Tool Mod:</strong> Runs in its own dedicated Windhawk tool process (compatible with both Windhawk 1.7.3 and 2.0) and restores all modified windows when disabled or unloaded.</li>
-</ul>
-<h3>How Vision Differs from Similar Mods</h3>
-<ul>
-<li><strong>Background Dimmer</strong> dims all <em>inactive</em> windows behind the active one using a global backdrop. Vision instead lets you manually dim <em>any specific window</em> (including the active one you are reading) to its own level with the scroll wheel or title-bar slider, and remembers that dim level per app.</li>
-<li><strong>Scroll Window Opacity</strong> adjusts window transparency with a modifier + scroll wheel, but does not offer a per-window dimming overlay, saved per-app dim/opacity quick-toggles, or a title-bar <code>%</code> slider.</li>
-<li><strong>Middle Click Minimize</strong> and <strong>Always On Top Windows</strong> focus on window state actions (minimize/close/pin via click or hotkey) without per-window dimming or opacity controls.</li>
-<li><strong>Window Rules</strong> applies static rules automatically when matching windows open, whereas Vision is designed for instant, interactive on-the-fly adjustments directly from any title bar.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ashix</name>
-            <uri>https://github.com/k-ashix</uri>
         </author>
     </entry>
 </feed>
