@@ -18,14 +18,11 @@ thin strip visible. Hover the strip to bring the window back in front of other
 windows. Drag a docked window by its title bar to slide it along its edge.
 
 ## Default hotkeys
-- Win+Ctrl+Left / Right / Up / Down: dock the focused window to that edge
+- Win+Ctrl+Alt+Left / Right / Up / Down: dock the focused window to that edge
 - Win+Ctrl+Delete: stop auto-hiding the focused window
 - Win+Ctrl+Shift+Delete: stop auto-hiding every docked window
 
 Each hotkey is a set of modifier keys plus one key, picked in the settings.
-The default Win+Ctrl+Left and Win+Ctrl+Right take over the Windows shortcuts
-that switch virtual desktops. Pick other keys, or None, to get the Windows
-behavior back.
 
 ## Games and full-screen apps
 Pointing at a strip doesn't reveal its window in three cases. Each has its own
@@ -39,6 +36,17 @@ setting, and all three are on by default:
 An app list overrides these per app. As a blacklist, it keeps windows hidden
 whenever a listed app is in front, also when that app runs in a window. As a
 whitelist, a listed app never keeps windows hidden.
+
+While the app in front keeps windows hidden, by full screen or by the app
+list, their strips leave the screen as well, so nothing lies on top of a game.
+
+## Virtual desktops
+A docked window stays on its virtual desktop, and on the other desktops its
+screen edge does nothing. With "Follow me across virtual desktops" on, docked
+windows come along to the desktop you switch to. Windows offers no way to move
+another app's window between desktops, so the mod hides the window for a
+moment and shows it again, and its taskbar button moves with it. Tab groups
+stay on their desktop.
 
 ## Compatibility
 
@@ -57,17 +65,18 @@ the group, and it doesn't dock to the top.
 - Windows of apps that run as administrator, including Windhawk's own window,
   can't be docked. The mod runs without administrator rights, and Windows
   doesn't pass it the hotkey while such a window has focus.
-- Reloading or updating the mod keeps docked windows docked. Disabling it, or
-  closing Windhawk, slides them back on screen after a few seconds. If
-  the mod's process is killed instead, hidden windows stay at the edge, and
-  the mod docks them again when it next starts.
+- Disabling the mod, or closing Windhawk, puts docked windows back on screen.
+  A reload or an update of the mod does the same, and the mod docks them again
+  when it starts within 10 seconds. If the mod's process is killed instead,
+  hidden windows stay at the edge, and the mod docks them again when it next
+  starts.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
 - dockLeft:
-  - modifiers: WinCtrl
+  - modifiers: WinCtrlAlt
     $name: Modifier keys
     $options:
     - WinCtrl: Win + Ctrl
@@ -139,11 +148,10 @@ the group, and it doesn't dock to the top.
     - Z: Z
   $name: Dock left hotkey
   $description: >-
-    Docks the focused window to the left screen edge. The default takes over the
-    Windows shortcut that switches virtual desktops. Pick None as the key to
+    Docks the focused window to the left screen edge. Pick None as the key to
     turn it off.
 - dockRight:
-  - modifiers: WinCtrl
+  - modifiers: WinCtrlAlt
     $name: Modifier keys
     $options:
     - WinCtrl: Win + Ctrl
@@ -215,11 +223,10 @@ the group, and it doesn't dock to the top.
     - Z: Z
   $name: Dock right hotkey
   $description: >-
-    Docks the focused window to the right screen edge. The default takes over
-    the Windows shortcut that switches virtual desktops. Pick None as the key to
+    Docks the focused window to the right screen edge. Pick None as the key to
     turn it off.
 - dockTop:
-  - modifiers: WinCtrl
+  - modifiers: WinCtrlAlt
     $name: Modifier keys
     $options:
     - WinCtrl: Win + Ctrl
@@ -294,7 +301,7 @@ the group, and it doesn't dock to the top.
     Docks the focused window to the top screen edge. Pick None as the key to
     turn it off.
 - dockBottom:
-  - modifiers: WinCtrl
+  - modifiers: WinCtrlAlt
     $name: Modifier keys
     $options:
     - WinCtrl: Win + Ctrl
@@ -518,13 +525,19 @@ the group, and it doesn't dock to the top.
   $description: >-
     Stops auto-hiding every docked window and leaves each one shown at its edge.
     Pick None as the key to turn it off.
-- keepFocusedShown: false
+- keepFocusedShown: true
   $name: Keep a focused window shown
   $description: >-
     When on, a revealed window stays shown while it has focus, and switching to
     a hidden window reveals it. It hides once focus is elsewhere and the pointer
     is away. When off, a window hides as soon as the pointer leaves it, even
     while it has focus.
+- followDesktops: false
+  $name: Follow me across virtual desktops
+  $description: >-
+    When on, docked windows come along to the virtual desktop you switch to.
+    When off, a docked window stays on its desktop, and its screen edge does
+    nothing on the others.
 - slideDuration: 120
   $name: Slide duration (ms)
   $description: >-
@@ -533,8 +546,13 @@ the group, and it doesn't dock to the top.
 - revealSize: 6
   $name: Visible strip (pixels)
   $description: >-
-    How much of a hidden window stays on screen, in pixels at 100% scaling.
-    Hover it to reveal the window.
+    How much of a hidden window stays on screen, in pixels at 100% scaling
+    (1 to 100). Hover it to reveal the window.
+- edgeGap: 6
+  $name: Gap to the screen edge (pixels)
+  $description: >-
+    How far a shown window rests from the edge it is docked to, in pixels at
+    100% scaling (0 to 100). With 0 it sits right on the edge.
 - stayHidden:
   - exclusive: true
     $name: In exclusive full screen
@@ -556,7 +574,7 @@ the group, and it doesn't dock to the top.
   $description: >-
     In these cases, pointing at a strip doesn't reveal its window. The two
     full-screen cases apply to windows docked on the monitor that the app
-    covers.
+    covers, and there the strip leaves the screen as well.
 - appListMode: blacklist
   $name: App list type
   $description: >-
@@ -574,6 +592,8 @@ the group, and it doesn't dock to the top.
     Executable names such as game.exe, one per entry, without the folder.
 */
 // ==/WindhawkModSettings==
+
+#include <windhawk_utils.h>
 
 #include <windows.h>
 
@@ -611,6 +631,10 @@ struct Motion {
   Clock::time_point sentAt;
 };
 
+// Bringing a window over from another virtual desktop (see FetchStep).
+// Tried: it was hidden and shown again, and has not been seen in view since.
+enum class Fetch { No, Hiding, Tried };
+
 // A docked unit: one window, or a whole Groupy group moved through its active tab.
 struct Docked {
   HWND hwnd;  // the window moved: the window itself, or its group's active tab
@@ -623,6 +647,14 @@ struct Docked {
   HWND group;                 // GroupOf(hwnd), or nullptr
   std::vector<HWND> members;  // the group's tabs last tick; one that leaves is released
   POINT lastAt;               // hwnd's window rect top-left last time it was measured
+  int refused;                // slides in a row that ended with the window somewhere else
+  // The app in front keeps this window hidden, by full screen or by the app
+  // list. Hidden, it then leaves no strip, so nothing lies on top of that app.
+  bool covered;
+  bool keepsStrip;  // its app refused the spot without a strip; until `covered` changes
+  Fetch fetch;
+  int fetches;     // tries since the window was last seen in view
+  DWORD hiddenAt;  // GetTickCount when the last try first saw the window hidden; 0 before that
 };
 
 // Groupy (Stardock) has no API; this is read from the window properties it
@@ -730,19 +762,40 @@ constexpr int kGroupScanTicks = 20;
 // outlives the process: a property set from here stays after this process
 // exits and goes away with its window (measured). See DockMark for the value.
 constexpr PCWSTR kDockProp = L"WindowEdgeAutoHide.Dock";
-// Held by a new tool process while it waits for the running one to exit.
-constexpr PCWSTR kNextInstance = L"windhawk-tool-mod-next_" WH_MOD_ID;
-// How long an unloading instance waits for a new one before it takes the
-// unload for the mod being disabled.
-constexpr DWORD kHandoverMs = 3000;
+// GetTickCount of the unload that put a docked window back on screen. Windhawk
+// unloads the mod the same way for a reload and for a disable, so the window
+// keeps its mark, and an instance that starts within kReloadMs docks it again.
+// A later one takes the mod for having been off and clears the mark.
+constexpr PCWSTR kUnloadProp = L"WindowEdgeAutoHide.Unloaded";
+constexpr DWORD kReloadMs = 10000;
+// Windows has no call that moves another process's window to a virtual
+// desktop. A window that is shown after it was hidden joins the desktop in
+// view, if it stayed hidden long enough (measured on Windows 11: 119 ms and
+// more always did, 54 ms and less never; minimizing and restoring instead
+// switches the view to the window's desktop). The property is on a window
+// while this mod holds it hidden, so the next instance shows it if this one
+// is killed in between.
+constexpr PCWSTR kFetchProp = L"WindowEdgeAutoHide.Fetching";
+constexpr DWORD kFetchHiddenMs = 300;
+// A window can arrive on a desktop that is out of view again by then (two
+// switches in a row), so it gets further tries, this far apart. Not without
+// end: some window may never come.
+constexpr DWORD kFetchRetryMs = 1500;
+constexpr int kMaxFetches = 3;
 // A busy app may still hold a finished slide's last move; only slide it again
 // once it has had this long to apply it.
 constexpr std::chrono::seconds kResendAfter{1};
+// An app that keeps putting its window elsewhere is released after this many
+// slides. A hung app isn't: it stops being moved after 5 s (Movable), which
+// comes first with a second between slides.
+constexpr int kMaxRefusals = 5;
 // One move in flight per window: the next goes once the window shows the last,
 // or after this long when an app clamps the position itself. Posting every
 // frame let a browser window playing video fall behind and replay the slide.
 constexpr std::chrono::milliseconds kPostTimeout{100};
 constexpr int kMaxSlideMs = 2000;
+constexpr int kMaxRevealSize = 100;
+constexpr int kMaxEdgeGap = 100;
 // Async, so a hung target app can't block the worker long enough for Windows
 // to drop the low-level keyboard hook.
 constexpr UINT kMoveFlags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
@@ -753,7 +806,9 @@ enum : UINT { WM_APP_ACTION = WM_APP, WM_APP_SETTINGS };
 struct {
   Hotkey hotkeys[std::size(kHotkeySettings)];
   bool keepFocusedShown;
+  bool followDesktops;
   int revealSize;
+  int edgeGap;
   std::chrono::milliseconds slide;
   bool hideInExclusive;
   bool hideInBorderless;
@@ -766,6 +821,7 @@ std::vector<Docked> g_docked;
 RECT g_clip;  // slide line of the caption drag in progress; there is only one cursor
 UINT_PTR g_timer;
 bool g_pointerHidden;  // when last seen away from a hidden window's strip
+HWND g_foreground;     // the app in front when Docked::covered was last worked out
 
 // Windows revealed together are raised one at a time, bottom first, so they
 // keep their order: async raises to different apps land in any order
@@ -815,9 +871,9 @@ UINT ModifierCode(std::wstring_view id) {
 void LoadSettings() {
   for (size_t i = 0; i < std::size(kHotkeySettings); i++) {
     PCWSTR name = kHotkeySettings[i];
-    PCWSTR modifiers = Wh_GetStringSetting(L"%s.modifiers", name);
-    PCWSTR key = Wh_GetStringSetting(L"%s.key", name);
-    Hotkey hotkey = {ModifierCode(modifiers), KeyCode(key)};
+    auto modifiers = WindhawkUtils::StringSetting::make(L"%s.modifiers", name);
+    auto key = WindhawkUtils::StringSetting::make(L"%s.key", name);
+    Hotkey hotkey = {ModifierCode(modifiers.get()), KeyCode(key.get())};
     // A bare or Shift-only key would be swallowed everywhere it's typed. The
     // dropdown offers neither, but a stale or hand-edited setting can.
     if (hotkey.vk && !(hotkey.modifiers & ~MOD_SHIFT)) {
@@ -825,26 +881,22 @@ void LoadSettings() {
       hotkey.vk = 0;
     }
     g_settings.hotkeys[i] = hotkey;
-    Wh_FreeStringSetting(modifiers);
-    Wh_FreeStringSetting(key);
   }
   g_settings.keepFocusedShown = Wh_GetIntSetting(L"keepFocusedShown") != 0;
-  g_settings.revealSize = std::max(1, Wh_GetIntSetting(L"revealSize"));
+  g_settings.followDesktops = Wh_GetIntSetting(L"followDesktops") != 0;
+  g_settings.revealSize = std::clamp(Wh_GetIntSetting(L"revealSize"), 1, kMaxRevealSize);
+  g_settings.edgeGap = std::clamp(Wh_GetIntSetting(L"edgeGap"), 0, kMaxEdgeGap);
   g_settings.slide = std::chrono::milliseconds(std::clamp(Wh_GetIntSetting(L"slideDuration"), 0, kMaxSlideMs));
 
   g_settings.hideInExclusive = Wh_GetIntSetting(L"stayHidden.exclusive") != 0;
   g_settings.hideInBorderless = Wh_GetIntSetting(L"stayHidden.borderless") != 0;
   g_settings.hideWhilePointerHidden = Wh_GetIntSetting(L"stayHidden.pointerHidden") != 0;
-  PCWSTR mode = Wh_GetStringSetting(L"appListMode");
-  g_settings.whitelist = wcscmp(mode, L"whitelist") == 0;
-  Wh_FreeStringSetting(mode);
+  g_settings.whitelist = wcscmp(WindhawkUtils::StringSetting::make(L"appListMode"), L"whitelist") == 0;
   g_settings.apps.clear();
   for (int i = 0;; i++) {
-    PCWSTR app = Wh_GetStringSetting(L"appList[%d]", i);
-    bool last = !*app;
-    if (!last) g_settings.apps.push_back(app);
-    Wh_FreeStringSetting(app);
-    if (last) break;
+    auto app = WindhawkUtils::StringSetting::make(L"appList[%d]", i);
+    if (!*app.get()) break;
+    g_settings.apps.push_back(app.get());
   }
 }
 
@@ -881,8 +933,10 @@ void SendMaskKey() {
 }
 
 // Hidden keeps `strip` px inside the monitor rect rather than the work area, so
-// the hidden part never covers a taskbar on that edge.
-RECT DesiredFrame(const RECT& frame, const RECT& monitor, const RECT& work, Edge edge, Phase phase, int strip) {
+// the hidden part never covers a taskbar on that edge. Shown rests `gap` px
+// inside the work area.
+RECT DesiredFrame(const RECT& frame, const RECT& monitor, const RECT& work, Edge edge, Phase phase, int strip,
+                  int gap) {
   if (phase == Phase::Dragging) return frame;
 
   LONG width = frame.right - frame.left;
@@ -892,19 +946,38 @@ RECT DesiredFrame(const RECT& frame, const RECT& monitor, const RECT& work, Edge
   bool shown = phase != Phase::Hidden;
   switch (edge) {
     case Edge::Left:
-      x = shown ? work.left : monitor.left + strip - width;
+      x = shown ? work.left + gap : monitor.left + strip - width;
       break;
     case Edge::Right:
-      x = shown ? work.right - width : monitor.right - strip;
+      x = shown ? work.right - gap - width : monitor.right - strip;
       break;
     case Edge::Top:
-      y = shown ? work.top : monitor.top + strip - height;
+      y = shown ? work.top + gap : monitor.top + strip - height;
       break;
     case Edge::Bottom:
-      y = shown ? work.bottom - height : monitor.bottom - strip;
+      y = shown ? work.bottom - gap - height : monitor.bottom - strip;
       break;
   }
   return {x, y, x + width, y + height};
+}
+
+// `frame`, reaching `by` px further on the side of `edge`.
+RECT GrownToward(RECT frame, Edge edge, int by) {
+  switch (edge) {
+    case Edge::Left:
+      frame.left -= by;
+      break;
+    case Edge::Right:
+      frame.right += by;
+      break;
+    case Edge::Top:
+      frame.top -= by;
+      break;
+    case Edge::Bottom:
+      frame.bottom += by;
+      break;
+  }
+  return frame;
 }
 
 struct Placement {
@@ -913,6 +986,7 @@ struct Placement {
   RECT monitor;
   RECT work;
   int strip;
+  int gap;  // between a shown window and the edge of the work area
   // A DPI-unaware window on a scaled monitor can only sit where its rounded
   // logical position lands (measured: odd y targets miss by 1 px at 150 %, a
   // hop onto 125 % by 2 px), so moving until exact would resend the move.
@@ -980,6 +1054,50 @@ HMONITOR OuterMonitor(HMONITOR monitor, const RECT& frame, Edge edge, MONITORINF
   }
 }
 
+// A point a few pixels past `rect` on the side that faces the screen from
+// `edge`: further than any Placement::slack, which a covered window keeps
+// between itself and its monitor.
+POINT Inward(const RECT& rect, Edge edge) {
+  constexpr LONG kReach = 8;
+  POINT center = {(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2};
+  switch (edge) {
+    case Edge::Left:
+      return {rect.right + kReach, center.y};
+    case Edge::Right:
+      return {rect.left - 1 - kReach, center.y};
+    case Edge::Top:
+      return {center.x, rect.bottom + kReach};
+    case Edge::Bottom:
+      return {center.x, rect.top - 1 - kReach};
+  }
+  return center;
+}
+
+// The strip a hidden window can leave. Under a top taskbar the window ends at
+// the taskbar's lower edge, with `margin` (what it reaches past its frame):
+// Windows pushes down a window that reaches past that edge (see SkipTopBand),
+// and its slide would never end.
+int StripOn(Edge edge, int strip, int margin, const RECT& monitor, const RECT& work) {
+  if (edge != Edge::Top || work.top <= monitor.top) return strip;
+  return std::min(strip, static_cast<int>(work.top - monitor.top) - margin);
+}
+
+// How far the window reaches past its visible frame on that side: the
+// invisible resize border, which lies on top of other windows all the same.
+LONG Overhang(const RECT& window, const RECT& frame, Edge edge) {
+  switch (edge) {
+    case Edge::Left:
+      return std::max(0L, window.right - frame.right);
+    case Edge::Right:
+      return std::max(0L, frame.left - window.left);
+    case Edge::Top:
+      return std::max(0L, window.bottom - frame.bottom);
+    case Edge::Bottom:
+      return std::max(0L, frame.top - window.top);
+  }
+  return 0;
+}
+
 std::optional<Placement> Measure(const Docked& d) {
   Placement p;
   if (!Movable(d) || !GetWindowRect(d.hwnd, &p.window)) return std::nullopt;
@@ -998,8 +1116,15 @@ std::optional<Placement> Measure(const Docked& d) {
   // neighbour that reaches lower (measured within 50 px of one). The monitor
   // just above its outline is the one it is docked on, parked or shown.
   POINT above = {(p.frame.left + p.frame.right) / 2, p.frame.top - 1};
+  // By the visible frame, not the window: the invisible border of a window
+  // at the side of its monitor reaches onto the neighbour. A window hidden
+  // without a strip lies wholly off screen as well; the monitor just inside
+  // from its docked edge is then the one it is docked on.
   HMONITOR on = ParksBelow(d) ? MonitorFromPoint(above, MONITOR_DEFAULTTONEAREST)
-                              : MonitorFromWindow(d.hwnd, MONITOR_DEFAULTTONEAREST);
+                              : MonitorFromRect(&p.frame, MONITOR_DEFAULTTONULL);
+  RECT all;
+  UnionRect(&all, &p.window, &p.frame);
+  if (!on) on = MonitorFromPoint(Inward(all, d.edge), MONITOR_DEFAULTTONEAREST);
   MONITORINFO info;
   HMONITOR monitor = OuterMonitor(on, p.frame, d.edge, &info);
   if (!monitor) return std::nullopt;
@@ -1010,8 +1135,13 @@ std::optional<Placement> Measure(const Docked& d) {
   // Not GetDpiForWindow: it reports 96 for a DPI-unaware window on a scaled monitor.
   UINT dpiX, dpiY;
   if (FAILED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY))) dpiX = USER_DEFAULT_SCREEN_DPI;
-  p.strip = MulDiv(g_settings.revealSize, dpiX, USER_DEFAULT_SCREEN_DPI);
   p.slack = (dpiX + USER_DEFAULT_SCREEN_DPI - 1) / USER_DEFAULT_SCREEN_DPI;
+  // Covered, the window clears its monitor by its border and by the slack.
+  int margin = static_cast<int>(Overhang(p.window, p.frame, d.edge)) + p.slack;
+  int strip =
+      d.covered && !d.keepsStrip ? -margin : MulDiv(g_settings.revealSize, dpiX, USER_DEFAULT_SCREEN_DPI);
+  p.strip = StripOn(d.edge, strip, margin, p.monitor, p.work);
+  p.gap = MulDiv(g_settings.edgeGap, dpiX, USER_DEFAULT_SCREEN_DPI);
   return p;
 }
 
@@ -1062,7 +1192,7 @@ bool Arrived(const Motion& m) { return Near(m.sent, m.to); }
 // A motion stays after its last frame until the window lands, so a busy app
 // isn't sent the same slide again while it still holds the last move. An app
 // that refuses the position (pulls itself back on screen) gets a fresh slide
-// every kResendAfter.
+// every kResendAfter, until Converge releases its window.
 bool MotionStands(const Motion& m, Phase phase, Edge edge, bool landed, Clock::time_point now) {
   if (m.phase != phase || m.edge != edge) return false;
   if (Progress(m, now) < 1 || !Arrived(m)) return true;
@@ -1075,6 +1205,20 @@ bool ShouldPost(const Motion& m, POINT pos, POINT at, int slack, Clock::time_poi
   return caughtUp || now - m.sentAt >= kPostTimeout;
 }
 
+void Unclip(Docked& d) {
+  if (d.clipping) ClipCursor(nullptr);
+  d.clipping = false;
+}
+
+// Shows a window that FetchStep holds hidden. A hide still on its way to a
+// busy app is followed by this show in the app's queue.
+void EndFetch(Docked& d) {
+  if (d.fetch != Fetch::Hiding) return;
+  d.fetch = Fetch::Tried;
+  ShowWindowAsync(d.hwnd, SW_SHOWNA);
+  RemoveProp(d.hwnd, kFetchProp);
+}
+
 void Converge(Docked& d) {
   std::optional<Placement> p = Measure(d);
   if (!p) {
@@ -1082,17 +1226,24 @@ void Converge(Docked& d) {
     return;
   }
 
+  if (d.refused >= kMaxRefusals && d.phase != Phase::Released) {
+    Wh_Log(L"Window %p left its place after %d slides in a row, released", d.hwnd, d.refused);
+    Unclip(d);
+    EndFetch(d);
+    d.phase = Phase::Released;
+  }
+
   // Frozen while dragging: when a drag pulls a tab out of a two-tab group, the
   // window still where the dock was is the one that stays docked.
   if (d.phase != Phase::Dragging) d.lastAt = {p->window.left, p->window.top};
-  RECT target = DesiredFrame(p->frame, p->monitor, p->work, d.edge, d.phase, p->strip);
+  RECT target = DesiredFrame(p->frame, p->monitor, p->work, d.edge, d.phase, p->strip, p->gap);
   if (d.phase == Phase::Hidden && ParksBelow(d)) {
     target = ParkedFrame(target, p->monitor);
     // With a monitor there, the group would show on it instead of hiding.
     if (MonitorFromRect(&target, MONITOR_DEFAULTTONULL)) {
       Wh_Log(L"No free space below the monitor to hide group %p docked at the top, released", d.hwnd);
       d.phase = Phase::Released;
-      target = DesiredFrame(p->frame, p->monitor, p->work, d.edge, d.phase, p->strip);
+      target = DesiredFrame(p->frame, p->monitor, p->work, d.edge, d.phase, p->strip, p->gap);
     }
   }
   POINT at = {p->frame.left, p->frame.top};
@@ -1100,7 +1251,22 @@ void Converge(Docked& d) {
   bool landed = Near(at, to, p->slack);
 
   Clock::time_point now = Clock::now();
-  if (d.motion && !MotionStands(*d.motion, d.phase, d.edge, landed, now)) d.motion.reset();
+  if (landed) d.refused = 0;
+  if (d.motion && !MotionStands(*d.motion, d.phase, d.edge, landed, now)) {
+    // Its slide ended and the window is somewhere else: the app moved it.
+    bool moved = !landed && d.motion->phase == d.phase && d.motion->edge == d.edge;
+    d.motion.reset();
+    // An app that keeps a part of its window on screen took the spot with
+    // the strip before. It gets that spot back, rather than a release that
+    // would put its window on top of the app in front. So does an app that
+    // was only slow: one miss can't tell the two apart, and a strip is the
+    // smaller harm.
+    if (moved && d.covered && !d.keepsStrip && d.phase == Phase::Hidden) {
+      d.keepsStrip = true;
+      return;  // The next tick aims at the spot with the strip.
+    }
+    if (moved) d.refused++;
+  }
   // A hop starts at its target: one jump, still guarded by MotionStands.
   if (!d.motion && !landed) {
     d.motion = Motion{p->hop ? to : at, to, now, g_settings.slide, d.phase, d.edge, at, now};
@@ -1175,11 +1341,6 @@ void KeepMarked(const Docked& d) {
 void Unmark(const Docked& d) {
   RemoveProp(d.hwnd, kDockProp);
   for (HWND m : d.members) RemoveProp(m, kDockProp);
-}
-
-void Unclip(Docked& d) {
-  if (d.clipping) ClipCursor(nullptr);
-  d.clipping = false;
 }
 
 // Drops released windows once their last frame is sent, and closed windows.
@@ -1308,8 +1469,73 @@ bool StopsReveal(bool listed, Fullscreen fullscreen, bool pointerHidden) {
          (pointerHidden && g_settings.hideWhilePointerHidden);
 }
 
+// Whether Windows keeps the window out of view, as it does on a virtual
+// desktop other than the one in view (measured: this cloak, and the window
+// stays IsWindowVisible). The cloak is read from the window alone. Asking
+// the desktop manager is a call into Explorer, which could hold up this
+// thread and the keyboard hook with it.
+bool OnOtherDesktop(HWND hwnd) {
+  DWORD cloaked = 0;
+  return SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
+         (cloaked & DWM_CLOAKED_SHELL);
+}
+
+// Whether a window that is away gets a try, or one more, at coming over.
+bool Fetches(const Docked& d, DWORD now) {
+  if (d.fetch == Fetch::Hiding || d.fetches >= kMaxFetches) return false;
+  return d.fetch == Fetch::No || now - d.hiddenAt >= kFetchRetryMs;
+}
+
+// One step of bringing a window to the desktop in view (see kFetchProp): hide
+// it, wait until its app has hidden it and kFetchHiddenMs more, show it.
+void FetchStep(Docked& d, DWORD now) {
+  if (d.fetch != Fetch::Hiding) {
+    d.fetch = Fetch::Hiding;
+    d.fetches++;
+    d.hiddenAt = 0;
+    SetProp(d.hwnd, kFetchProp, reinterpret_cast<HANDLE>(1));
+    ShowWindowAsync(d.hwnd, SW_HIDE);
+    return;
+  }
+  if (IsWindowVisible(d.hwnd)) return;
+  if (!d.hiddenAt) {
+    d.hiddenAt = now ? now : 1;
+  } else if (now - d.hiddenAt >= kFetchHiddenMs) {
+    EndFetch(d);
+  }
+}
+
+// Whether `d` is away from the virtual desktop in view, where the mod leaves
+// it alone. With followDesktops it is brought over first. A group is not: its
+// tabs and its tab bar would have to come one by one.
+bool Away(Docked& d, DWORD now) {
+  // Hidden, by FetchStep or by its app, a window has no cloak to go by.
+  if (!IsWindowVisible(d.hwnd)) {
+    if (d.fetch == Fetch::Hiding) FetchStep(d, now);
+    return d.fetch == Fetch::Hiding;
+  }
+  if (!OnOtherDesktop(d.hwnd)) {
+    EndFetch(d);
+    d.fetch = Fetch::No;
+    d.fetches = 0;
+    return false;
+  }
+  if (g_settings.followDesktops && !d.group && Fetches(d, now) && !IsHungAppWindow(d.hwnd)) FetchStep(d, now);
+  return true;
+}
+
+// The hidden spot changes with `covered`. A slide still on its way to the old
+// spot starts over: it would end there, and Converge would take that for the
+// app refusing the new one.
+void SetCovered(Docked& d, bool covered) {
+  if (covered == d.covered) return;
+  d.covered = covered;
+  d.keepsStrip = false;
+  if (d.phase == Phase::Hidden) d.motion.reset();
+}
+
 // Returns whether the pointer just revealed the window.
-bool Step(Docked& d, POINT pt, HWND foreground, DWORD now) {
+bool Step(Docked& d, POINT pt, HWND foreground, DWORD now, bool recheck) {
   // MOVESIZEEND never comes while the app is stuck in its move loop; the
   // pointer must not stay on the slide line after the button is up.
   // GetAsyncKeyState reads physical buttons, so both cover swapped buttons.
@@ -1318,7 +1544,13 @@ bool Step(Docked& d, POINT pt, HWND foreground, DWORD now) {
   std::optional<Placement> p = Measure(d);
   if (!p) return false;
 
-  RECT strip = DesiredFrame(p->frame, p->monitor, p->work, d.edge, Phase::Hidden, p->strip);
+  // Not the hidden pointer: it comes and goes within one game.
+  if (recheck) {
+    SetCovered(d, FindOwning(foreground) != &d &&
+                      StopsReveal(Listed(foreground), FullscreenOn(foreground, p->monitor, p->slack), false));
+  }
+
+  RECT strip = DesiredFrame(p->frame, p->monitor, p->work, d.edge, Phase::Hidden, p->strip, p->gap);
   IntersectRect(&strip, &strip, &p->monitor);
 
   switch (d.phase) {
@@ -1335,7 +1567,9 @@ bool Step(Docked& d, POINT pt, HWND foreground, DWORD now) {
     case Phase::Shown: {
       // The strip counts as inside: with a taskbar on the docked edge it lies
       // outside the shown frame, and a pointer resting there would flicker.
-      bool inside = PtInRect(&p->frame, pt) || PtInRect(&strip, pt) || FindOwning(WindowFromPoint(pt)) == &d;
+      // So does the gap between the window and its edge.
+      RECT reach = GrownToward(p->frame, d.edge, p->gap);
+      bool inside = PtInRect(&reach, pt) || PtInRect(&strip, pt) || FindOwning(WindowFromPoint(pt)) == &d;
       if (inside || (g_settings.keepFocusedShown && FindOwning(foreground) == &d)) {
         d.leftAt = 0;
       } else if (!d.leftAt) {
@@ -1467,9 +1701,17 @@ void Tick() {
   if (GetCursorPos(&pt)) {
     HWND foreground = GetForegroundWindow();
     DWORD now = GetTickCount();
+    // Whether the app in front covers a monitor is worked out when that app
+    // changes and once a second: asking Windows takes 0.3 ms (measured).
+    bool recheck = scan || foreground != g_foreground;
+    g_foreground = foreground;
     std::vector<HWND> revealed;
     for (Docked& d : g_docked) {
-      if (Step(d, pt, foreground, now)) revealed.push_back(d.hwnd);
+      if (d.phase != Phase::Released && Away(d, now)) {
+        Unclip(d);  // The slide line of its drag is not on this desktop.
+        continue;
+      }
+      if (Step(d, pt, foreground, now, recheck)) revealed.push_back(d.hwnd);
       Converge(d);
       KeepTopmost(d);
       KeepMarked(d);
@@ -1528,7 +1770,7 @@ void ReleasePlacement(const Docked& d) {
   LONG dy = info.rcWork.top - info.rcMonitor.top;
   RECT normal = wp.rcNormalPosition;
   OffsetRect(&normal, dx, dy);
-  RECT shown = DesiredFrame(normal, info.rcMonitor, info.rcWork, d.edge, Phase::Shown, 0);
+  RECT shown = DesiredFrame(normal, info.rcMonitor, info.rcWork, d.edge, Phase::Shown, 0, 0);
   // A group docked at the top rests its tab bar's height below the edge; on
   // the edge itself Groupy would cut it (see ParksBelow). A parked rectangle
   // goes back up by what it went down, and one under the edge stays.
@@ -1547,31 +1789,57 @@ void ReleasePlacement(const Docked& d) {
 
 void Release(Docked& d) {
   Unclip(d);
+  EndFetch(d);
   d.phase = Phase::Released;
   if (IsIconic(d.hwnd) || IsZoomed(d.hwnd)) ReleasePlacement(d);
   Converge(d);
 }
 
+// Whether the unload that stamped a mark at `unloaded` is too long ago for
+// this start to belong to the same reload. 0: no stamp, the instance was killed.
+bool Stale(DWORD unloaded, DWORD now) { return unloaded && now - unloaded > kReloadMs; }
+
 // Docks again what a reloaded or killed instance left docked, at the edges as
-// the screens are now. A window that is on screen, because it was shown or
-// was moved back by hand, goes to its edge and hides once the pointer and
-// the focus are away. A marked tab brings its whole group.
+// the screens are now. A window that is on screen, because it was shown, an
+// unload put it back or it was moved back by hand, goes to its edge and hides
+// once the pointer and the focus are away. A marked tab brings its whole group.
 BOOL CALLBACK AdoptIfMarked(HWND hwnd, LPARAM) {
+  // An instance that was killed while it held the window hidden (kFetchProp).
+  if (RemoveProp(hwnd, kFetchProp)) ShowWindowAsync(hwnd, SW_SHOWNA);
+  auto unloaded = static_cast<DWORD>(reinterpret_cast<UINT_PTR>(RemoveProp(hwnd, kUnloadProp)));
   auto mark = ReadDockMark(reinterpret_cast<INT_PTR>(GetProp(hwnd, kDockProp)));
   if (!mark || Find(hwnd)) return TRUE;
   Docked unit = Unit(hwnd, mark->first, Phase::Hidden);
   unit.wasTopmost = mark->second;
-  // As in Dock: fails for a window this instance can't move.
-  if (!SetTopmost(unit.hwnd, true)) return TRUE;
   RECT rect;
-  if (GetWindowRect(unit.hwnd, &rect) && OnScreenArea(rect) * 2 >= Area(rect)) unit.phase = Phase::Shown;
+  bool onScreen = GetWindowRect(unit.hwnd, &rect) && OnScreenArea(rect) * 2 >= Area(rect);
+  if (Stale(unloaded, GetTickCount())) {
+    // The mod was off in between, so the window stays where the unload put
+    // it, minimized or not. One the unload could not move is still off
+    // screen: it comes back.
+    if (onScreen || IsIconic(unit.hwnd)) {
+      Unmark(unit);
+      return TRUE;
+    }
+    unit.phase = Phase::Released;
+  } else {
+    // As in Dock: fails for a window this instance can't move.
+    if (!SetTopmost(unit.hwnd, true)) return TRUE;
+    if (onScreen) unit.phase = Phase::Shown;
+  }
   g_docked.push_back(std::move(unit));
   return TRUE;
 }
 
 void AdoptMarked() {
   EnumWindows(AdoptIfMarked, 0);
-  for (Docked& d : g_docked) Converge(d);
+  for (Docked& d : g_docked) {
+    if (d.phase == Phase::Released) {
+      Release(d);
+    } else {
+      Converge(d);
+    }
+  }
   UpdateTimer();
 }
 
@@ -1606,7 +1874,7 @@ void StartDrag(Docked& started) {
   // clipped move pulls it back.
   const RECT& f = p->frame;
   const RECT& w = p->work;
-  RECT shown = DesiredFrame(f, p->monitor, w, d->edge, Phase::Shown, p->strip);
+  RECT shown = DesiredFrame(f, p->monitor, w, d->edge, Phase::Shown, p->strip, p->gap);
   if (d->edge == Edge::Left || d->edge == Edge::Right) {
     LONG x = pt.x + shown.left - f.left;
     LONG top = pt.y + w.top - f.top;
@@ -1679,28 +1947,7 @@ void HandleMessage(const MSG& msg) {
   }
 }
 
-// Windhawk unloads the mod the same way for a reload and for a disable. A
-// reload starts a new tool process, which holds kNextInstance while it waits
-// for this one to exit (Wh_ModInit). So does a duplicate that another
-// launcher starts: it takes the windows over the same way, and releases
-// them when it is unloaded in turn.
-bool NextInstanceWaits() {
-  constexpr DWORD kStepMs = 50;
-  for (DWORD waited = 0; waited <= kHandoverMs; waited += kStepMs) {
-    HANDLE next = OpenMutex(SYNCHRONIZE, FALSE, kNextInstance);
-    // Denied: it runs as administrator, this process doesn't.
-    if (next || GetLastError() == ERROR_ACCESS_DENIED) {
-      if (next) CloseHandle(next);
-      return true;
-    }
-    Sleep(kStepMs);
-  }
-  return false;
-}
-
 DWORD WINAPI WorkerThread(LPVOID readyEvent) {
-  SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-
   MSG msg;
   PeekMessage(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
   LoadSettings();
@@ -1740,25 +1987,28 @@ DWORD WINAPI WorkerThread(LPVOID readyEvent) {
   }
   if (keyboardHook) UnhookWindowsHookEx(keyboardHook);
 
-  // A release under way ends first, so its window is not docked again.
-  for (Docked& d : g_docked) Unclip(d);
-  auto releasing = [](const Docked& d) { return d.phase == Phase::Released && Sliding(d); };
-  while (std::ranges::any_of(g_docked, releasing)) SlideFrame();
-  std::erase_if(g_docked, Finished);
-
-  // A reload leaves the docked windows as they are, marked, for the new
-  // instance to dock again.
-  if (!g_docked.empty() && NextInstanceWaits()) {
-    Wh_Log(L"Leaving %d docked windows to the new instance", static_cast<int>(g_docked.size()));
-    return 0;
+  // Every window jumps back on screen rather than slides, so this process
+  // ends at once and the one a reload starts doesn't find it still running.
+  // A release under way ends first, unmarked, so its window is not docked again.
+  g_settings.slide = std::chrono::milliseconds(0);
+  for (Docked& d : g_docked) {
+    Unclip(d);
+    if (d.phase == Phase::Released) {
+      d.motion.reset();
+      Converge(d);
+    }
   }
-
-  // Disabled, or Windhawk is closing: every window slides back on screen,
-  // which ends within its duration plus a post timeout or two.
-  for (Docked& d : g_docked) Release(d);
-  while (AnySliding()) SlideFrame();
   std::erase_if(g_docked, Finished);
-  UpdateTimer();
+
+  // The docked windows keep their mark and get the time of this unload
+  // (kUnloadProp), on every tab of a group like the mark.
+  HANDLE unloaded = reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(GetTickCount() | 1));
+  for (Docked& d : g_docked) {
+    SetProp(d.hwnd, kUnloadProp, unloaded);
+    for (HWND m : d.members) SetProp(m, kUnloadProp, unloaded);
+    Release(d);
+    if (!d.wasTopmost) ClearTopmost(d);
+  }
   return 0;
 }
 
@@ -1784,190 +2034,181 @@ void WhTool_ModUninit() {
   CloseHandle(g_thread);
 }
 
-//=============================================================================
+////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
-// https://github.com/ramensoftware/windhawk-mods/pull/1916
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
 // The mod will load and run in a dedicated windhawk.exe process.
-//=============================================================================
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
-void WINAPI EntryPoint_Hook() { ExitThread(0); }
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
 
 BOOL Wh_ModInit() {
-  DWORD sessionId;
-  if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
-      sessionId == 0) {
-    return FALSE;
-  }
-
-  bool isExcluded = false;
-  bool isToolModProcess = false;
-  bool isCurrentToolModProcess = false;
-  int argc;
-  LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
-  if (!argv) {
-    Wh_Log(L"CommandLineToArgvW failed");
-    return FALSE;
-  }
-
-  for (int i = 1; i < argc; i++) {
-    if (wcscmp(argv[i], L"-service") == 0 ||
-        wcscmp(argv[i], L"-service-start") == 0 ||
-        wcscmp(argv[i], L"-service-stop") == 0) {
-      isExcluded = true;
-      break;
-    }
-  }
-
-  for (int i = 1; i < argc - 1; i++) {
-    if (wcscmp(argv[i], L"-tool-mod") == 0) {
-      isToolModProcess = true;
-      if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
-        isCurrentToolModProcess = true;
-      }
-      break;
-    }
-  }
-
-  LocalFree(argv);
-
-  if (isExcluded) {
-    return FALSE;
-  }
-
-  if (isCurrentToolModProcess) {
-    // Changed from the shared tool-mod code: a reload starts this process while
-    // the old one still runs. Holding kNextInstance tells the old one to leave
-    // its windows docked for this one, which waits for it to exit instead of
-    // not running at all. As in the shared code, the test is whether the
-    // mutex exists, not who owns it. The thread that creates it exits right
-    // away (EntryPoint_Hook), so the mutex reads as abandoned while its
-    // process runs on (measured), and a second process that waited for
-    // ownership would get it and run alongside the first.
-    constexpr DWORD kWaitMs = 3000;
-    // After kWaitMs this process no longer says that it waits. An old one
-    // that had just seen it has exited by the end of this, so none leaves
-    // its windows to a process that then gives up.
-    constexpr DWORD kLastChanceMs = 1000;
-    constexpr DWORD kStepMs = 50;
-    HANDLE next = nullptr;
-    for (DWORD waited = 0;; waited += kStepMs) {
-      if (waited >= kWaitMs && next) {
-        CloseHandle(next);
-        next = nullptr;
-      } else if (waited < kWaitMs && !next) {
-        // Fails while an elevated process holds it, which says the same.
-        next = CreateMutex(nullptr, FALSE, kNextInstance);
-      }
-      g_toolModProcessMutex = CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-      DWORD error = GetLastError();
-      // Denied: the process that holds it runs as administrator, this one doesn't.
-      bool running = g_toolModProcessMutex ? error == ERROR_ALREADY_EXISTS : error == ERROR_ACCESS_DENIED;
-      if (!running) break;
-      if (g_toolModProcessMutex) CloseHandle(g_toolModProcessMutex);
-      if (waited >= kWaitMs + kLastChanceMs) {
-        Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
-        ExitProcess(1);
-      }
-      Sleep(kStepMs);
-    }
-    if (next) CloseHandle(next);
-    if (!g_toolModProcessMutex) {
-      Wh_Log(L"CreateMutex failed");
-      ExitProcess(1);
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
     }
 
-    if (!WhTool_ModInit()) {
-      ExitProcess(1);
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
     }
 
-    IMAGE_DOS_HEADER* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
-    IMAGE_NT_HEADERS* ntHeaders = (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
 
-    DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
-    void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
 
-    Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
     return TRUE;
-  }
-
-  if (isToolModProcess) {
-    return FALSE;
-  }
-
-  g_isToolModProcessLauncher = true;
-  return TRUE;
 }
 
 void Wh_ModAfterInit() {
-  if (!g_isToolModProcessLauncher) {
-    return;
-  }
-
-  WCHAR currentProcessPath[MAX_PATH];
-  switch (GetModuleFileName(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath))) {
-    case 0:
-    case ARRAYSIZE(currentProcessPath):
-      Wh_Log(L"GetModuleFileName failed");
-      return;
-  }
-
-  WCHAR commandLine[MAX_PATH + 2 + (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
-  swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
-
-  HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
-  if (!kernelModule) {
-    kernelModule = GetModuleHandle(L"kernel32.dll");
-    if (!kernelModule) {
-      Wh_Log(L"No kernelbase.dll/kernel32.dll");
-      return;
+    if (!g_isToolModProcessLauncher) {
+        return;
     }
-  }
 
-  using CreateProcessInternalW_t = BOOL(WINAPI*)(
-      HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine, LPSECURITY_ATTRIBUTES lpProcessAttributes,
-      LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles, DWORD dwCreationFlags, LPVOID lpEnvironment,
-      LPCWSTR lpCurrentDirectory, LPSTARTUPINFOW lpStartupInfo, LPPROCESS_INFORMATION lpProcessInformation,
-      PHANDLE hRestrictedUserToken);
-  CreateProcessInternalW_t pCreateProcessInternalW =
-      (CreateProcessInternalW_t)GetProcAddress(kernelModule, "CreateProcessInternalW");
-  if (!pCreateProcessInternalW) {
-    Wh_Log(L"No CreateProcessInternalW");
-    return;
-  }
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
 
-  STARTUPINFO si{
-      .cb = sizeof(STARTUPINFO),
-      .dwFlags = STARTF_FORCEOFFFEEDBACK,
-  };
-  PROCESS_INFORMATION pi;
-  if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-                               nullptr, nullptr, &si, &pi, nullptr)) {
-    Wh_Log(L"CreateProcess failed");
-    return;
-  }
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
 
-  CloseHandle(pi.hProcess);
-  CloseHandle(pi.hThread);
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-  if (g_isToolModProcessLauncher) {
-    return;
-  }
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
 
-  WhTool_ModSettingsChanged();
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-  if (g_isToolModProcessLauncher) {
-    return;
-  }
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
 
-  WhTool_ModUninit();
-  ExitProcess(0);
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
