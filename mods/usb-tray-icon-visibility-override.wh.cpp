@@ -47,8 +47,8 @@ Looking to declutter the system tray even further? Check out these mods:
 #include <atomic>
 #include <cwchar>
 
-#define HOTPLUGSHOWNOTIFYICON  L"void __cdecl HotPlugShowNotifyIcon(int)"
-#define UPDATEHOTPLUGICONSTATE L"void __cdecl UpdateHotPlugIconState(void)"
+#define HOTPLUG_SHOW_NOTIFY_ICON  L"void __cdecl HotPlugShowNotifyIcon(int)"
+#define UPDATE_HOTPLUG_ICON_STATE L"void __cdecl UpdateHotPlugIconState(void)"
 
 struct
 {
@@ -149,13 +149,13 @@ UpdateHotPlugIconState_t UpdateHotPlugIconState_Original;
 const WindhawkUtils::SYMBOL_HOOK stobjectDllHooks[] =
 {
     {
-        { HOTPLUGSHOWNOTIFYICON },
+        { HOTPLUG_SHOW_NOTIFY_ICON },
         &HotPlugShowNotifyIcon_Original,
         HotPlugShowNotifyIcon_Hook,
         false
     },
     {
-        { UPDATEHOTPLUGICONSTATE },
+        { UPDATE_HOTPLUG_ICON_STATE },
         &UpdateHotPlugIconState_Original,
         nullptr,
         false
