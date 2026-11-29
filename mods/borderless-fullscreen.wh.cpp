@@ -31,17 +31,21 @@ entry of the *Target Applications* list.
 - A short notification near the bottom of the screen shows the copied
   name, together with a system sound. If nothing was copied, the
   notification says why: the focused window can't be used (for example
-  the desktop, the taskbar or a window whose process can't be
-  identified), or the app is already in the list. The notification may
-  not appear on top of games running in exclusive fullscreen mode, the
-  sound still plays.
+  the desktop, the taskbar, a Store app or a window whose process can't
+  be identified), or the app is already in the list. The texts follow
+  the Windows display language (English, German, Italian, Spanish and
+  French, other languages show English). The notification may not
+  appear on top of games running in exclusive fullscreen mode, the sound
+  still plays.
 - The hotkey can be changed in the settings. Use `Ctrl`, `Alt`, `Shift`
   and/or `Win` plus one key, joined by `+` (e.g. `Win+Ctrl+Alt+B`
   or `Ctrl+Shift+F9`). Supported keys: letters, digits, `F1` to `F24`,
   `Space`, `Tab`, `Enter`, `Backspace`, `Esc`, `Insert`, `Delete`,
   `Home`, `End`, `PageUp`, `PageDown`, the arrow keys (`Up`, `Down`,
-  `Left`, `Right`), `Pause`, `ScrollLock` and `PrintScreen`. Leave the
-  field empty to disable the hotkey.
+  `Left`, `Right`), `Pause`, `ScrollLock` and `PrintScreen`. At least one
+  modifier is required, except for `F13` to `F24`, `Pause` and
+  `ScrollLock`, because a hotkey without modifiers takes that key away
+  from every other app. Leave the field empty to disable the hotkey.
 
 ## How it works
 
@@ -55,6 +59,11 @@ target list, if the mod is disabled, or if the window is closed.
   child process with a different executable name than expected.
 - Windows doesn't let a regular process change the windows of an app
   that runs as administrator, so such apps may not react.
+- Microsoft Store (UWP) apps, such as Calculator, are recognized by the
+  name of the app itself (for example `CalculatorApp.exe`), not by the
+  shared host process Windows shows them in. This only works while the
+  app's window is visible; minimized or suspended Store apps can't be
+  identified.
 */
 // ==/WindhawkModReadme==
 
@@ -73,8 +82,9 @@ target list, if the mod is disabled, or if the window is closed.
     Press this shortcut while an app or game is focused to copy its
     executable name to the clipboard, then paste it into a new entry of
     the list above. Format: the modifiers Ctrl, Alt, Shift and/or Win
-    plus one key, joined by "+", for example
-    Win+Ctrl+Alt+B or Ctrl+Shift+F9. Leave empty to disable.
+    plus one key, joined by "+", for example Win+Ctrl+Alt+B or
+    Ctrl+Shift+F9. At least one modifier is required, except for
+    F13-F24, Pause and ScrollLock. Leave empty to disable.
 - windowSize:
   - customWidth: 0
     $name: Width
@@ -95,6 +105,7 @@ target list, if the mod is disabled, or if the window is closed.
 // ==/WindhawkModSettings==
 
 #include <dwmapi.h>
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <atomic>
 #include <cstring>
@@ -129,22 +140,15 @@ void GetTargetSize(int& width, int& height) {
 void LoadSettings() {
     std::vector<std::wstring> exeNames;
     for (int i = 0;; i++) {
-        PCWSTR value = Wh_GetStringSetting(L"exeNames[%d]", i);
-        bool empty = !value || !value[0];
-        if (!empty) {
-            exeNames.push_back(value);
-        }
-        Wh_FreeStringSetting(value);
-        if (empty)
+        auto value = WindhawkUtils::StringSetting::make(L"exeNames[%d]", i);
+        if (!*value.get()) {
             break;
+        }
+        exeNames.push_back(value.get());
     }
 
-    std::wstring hotkeyText;
-    PCWSTR hotkeyValue = Wh_GetStringSetting(L"copyHotkey");
-    if (hotkeyValue) {
-        hotkeyText = hotkeyValue;
-    }
-    Wh_FreeStringSetting(hotkeyValue);
+    std::wstring hotkeyText =
+        WindhawkUtils::StringSetting::make(L"copyHotkey").get();
 
     int customWidth = Wh_GetIntSetting(L"windowSize.customWidth");
     int customHeight = Wh_GetIntSetting(L"windowSize.customHeight");
@@ -162,13 +166,7 @@ void LoadSettings() {
 // Window/process helpers
 // ---------------------------------------------------------------------------
 
-bool GetExeNameForWindow(HWND hWnd, std::wstring& outName) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hWnd, &pid);
-    if (pid == 0) {
-        return false;
-    }
-
+bool GetExeNameForPid(DWORD pid, std::wstring& outName) {
     HANDLE hProcess =
         OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!hProcess) {
@@ -185,6 +183,86 @@ bool GetExeNameForWindow(HWND hWnd, std::wstring& outName) {
 
     WCHAR* fileName = wcsrchr(path, L'\\');
     outName = fileName ? (fileName + 1) : path;
+    return true;
+}
+
+// Store (UWP) apps are shown in a frame window owned by the shared host
+// process ApplicationFrameHost.exe. The app itself runs in a child window of
+// the class Windows.UI.Core.CoreWindow, owned by the app's own process.
+constexpr WCHAR kStoreAppHostExe[] = L"ApplicationFrameHost.exe";
+constexpr WCHAR kStoreAppCoreWindowClass[] = L"Windows.UI.Core.CoreWindow";
+constexpr DWORD kDwmCloaked = 14;
+
+struct StoreAppSearch {
+    DWORD hostPid;
+    DWORD appPid;
+    bool ambiguous;
+};
+
+BOOL CALLBACK FindStoreAppChildProc(HWND hChild, LPARAM lParam) {
+    auto* search = reinterpret_cast<StoreAppSearch*>(lParam);
+
+    WCHAR className[64];
+    if (!GetClassNameW(hChild, className, ARRAYSIZE(className)) ||
+        wcscmp(className, kStoreAppCoreWindowClass) != 0) {
+        return TRUE;
+    }
+
+    // Hidden (cloaked) windows belong to suspended apps.
+    DWORD cloaked = 0;
+    if (!IsWindowVisible(hChild) ||
+        (SUCCEEDED(DwmGetWindowAttribute(hChild, kDwmCloaked, &cloaked,
+                                         sizeof(cloaked))) &&
+         cloaked)) {
+        return TRUE;
+    }
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hChild, &pid);
+    if (!pid || pid == search->hostPid) {
+        return TRUE;
+    }
+
+    if (search->appPid && search->appPid != pid) {
+        search->ambiguous = true;
+        return FALSE;
+    }
+
+    search->appPid = pid;
+    return TRUE;
+}
+
+// Returns the process of the app shown in a Store app frame window, or 0 if
+// it can't be told (for example right after the app was started, before its
+// window is attached to the frame, or while the app is suspended).
+DWORD FindStoreAppPid(HWND hFrame, DWORD hostPid) {
+    StoreAppSearch search{hostPid, 0, false};
+    EnumChildWindows(hFrame, FindStoreAppChildProc,
+                     reinterpret_cast<LPARAM>(&search));
+    return search.ambiguous ? 0 : search.appPid;
+}
+
+// For Store apps this is the name of the app itself (for example
+// CalculatorApp.exe), not of the shared host process.
+bool GetExeNameForWindow(HWND hWnd, std::wstring& outName) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (pid == 0) {
+        return false;
+    }
+
+    if (!GetExeNameForPid(pid, outName)) {
+        return false;
+    }
+
+    if (_wcsicmp(outName.c_str(), kStoreAppHostExe) == 0) {
+        DWORD appPid = FindStoreAppPid(hWnd, pid);
+        std::wstring appName;
+        if (appPid && GetExeNameForPid(appPid, appName)) {
+            outName = appName;
+        }
+    }
+
     return true;
 }
 
@@ -481,6 +559,17 @@ void RescanAllWindows() {
 
 std::atomic<bool> g_shuttingDown{false};
 
+void StartSettleTimer(HWND hWnd);
+
+// A busy app (for example a game that is still loading) may not answer
+// window messages for a while, and changing its window would then block the
+// thread until it does.
+bool IsWindowResponsive(HWND hWnd) {
+    DWORD_PTR result = 0;
+    return SendMessageTimeoutW(hWnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 250,
+                               &result) != 0;
+}
+
 void EvaluateSettledCandidate(HWND hWnd) {
     if (!IsWindow(hWnd))
         return;
@@ -497,6 +586,12 @@ void EvaluateSettledCandidate(HWND hWnd) {
     // it might have been superseded by another window in the meantime.
     if (GetBestWindowForExe(exeName) != hWnd)
         return;
+
+    if (!IsWindowResponsive(hWnd)) {
+        // Try again a bit later instead of blocking this thread.
+        StartSettleTimer(hWnd);
+        return;
+    }
 
     RestoreOtherTrackedWindowsForSameExe(hWnd, exeName);
     TrackAndApplyIfNeeded(hWnd);
@@ -682,7 +777,14 @@ UINT VirtualKeyFromName(const std::wstring& name) {
     return 0;
 }
 
-// Parses text such as "Win+Ctrl+Alt+B". Requires exactly one non-modifier key.
+// A hotkey without modifiers takes that key away from every other app, so
+// it's only allowed for keys that are rarely typed.
+bool IsAllowedWithoutModifier(UINT vk) {
+    return (vk >= VK_F13 && vk <= VK_F24) || vk == VK_PAUSE || vk == VK_SCROLL;
+}
+
+// Parses text such as "Win+Ctrl+Alt+B". Requires exactly one non-modifier key
+// and at least one modifier (unless the key is allowed without one).
 bool ParseHotkey(const std::wstring& text, UINT& modifiers, UINT& vk) {
     modifiers = 0;
     vk = 0;
@@ -714,7 +816,7 @@ bool ParseHotkey(const std::wstring& text, UINT& modifiers, UINT& vk) {
         start = plus + 1;
     }
 
-    return vk != 0;
+    return vk != 0 && (modifiers != 0 || IsAllowedWithoutModifier(vk));
 }
 
 // Must be called on the event thread.
@@ -736,7 +838,8 @@ void ReregisterHotkey() {
 
     UINT modifiers, vk;
     if (!ParseHotkey(text, modifiers, vk)) {
-        Wh_Log(L"Invalid copy hotkey \"%s\"", text.c_str());
+        Wh_Log(L"Invalid copy hotkey \"%s\" (needs one key and a modifier)",
+               text.c_str());
         return;
     }
 
@@ -1085,17 +1188,135 @@ void ShowOsd(OsdKind kind,
     }
 }
 
+// ---------------------------------------------------------------------------
+// Notification texts (localized)
+// ---------------------------------------------------------------------------
+
+// The notification follows the Windows display language. English is the
+// default and the fallback. Log messages always stay in English.
+
+enum class Language { kEnglish, kGerman, kItalian, kSpanish, kFrench };
+
+enum class Text {
+    kDetected,  // {0} = executable name
+    kCopiedToClipboard,
+    kNothingCopied,
+    kNoSuitableWindow,
+    kCantIdentifyApp,
+    kWindhawkItself,
+    kCantIdentifyStoreApp,
+    kAlreadyInList,  // {0} = executable name
+    kClipboardUnavailable,
+};
+
+constexpr int kLanguageCount = 5;
+constexpr int kTextCount = 9;
+
+// Indexed by [Language][Text].
+constexpr PCWSTR kTexts[kLanguageCount][kTextCount] = {
+    // English
+    {
+        L"{0} detected",
+        L"Name copied to clipboard",
+        L"Nothing copied",
+        L"No suitable window is in focus",
+        L"Couldn't identify the focused app",
+        L"Windhawk itself can't be added",
+        L"Couldn't identify this Store app",
+        L"{0} is already in the list",
+        L"The clipboard isn't available",
+    },
+    // German
+    {
+        L"{0} erkannt",
+        L"Name in die Zwischenablage kopiert",
+        L"Nichts kopiert",
+        L"Kein geeignetes Fenster im Fokus",
+        L"Die fokussierte App konnte nicht erkannt werden",
+        L"Windhawk selbst kann nicht hinzugefügt werden",
+        L"Diese Store-App konnte nicht erkannt werden",
+        L"{0} steht bereits in der Liste",
+        L"Die Zwischenablage ist nicht verfügbar",
+    },
+    // Italian
+    {
+        L"{0} rilevato",
+        L"Nome copiato negli appunti",
+        L"Nessun elemento copiato",
+        L"Nessuna finestra adatta in primo piano",
+        L"Impossibile identificare l'app in primo piano",
+        L"Windhawk stesso non può essere aggiunto",
+        L"Impossibile identificare questa app di Microsoft Store",
+        L"{0} è già nell'elenco",
+        L"Gli appunti non sono disponibili",
+    },
+    // Spanish
+    {
+        L"{0} detectado",
+        L"Nombre copiado al portapapeles",
+        L"No se ha copiado nada",
+        L"No hay ninguna ventana adecuada en primer plano",
+        L"No se pudo identificar la aplicación en primer plano",
+        L"No se puede añadir Windhawk",
+        L"No se pudo identificar esta aplicación de Microsoft Store",
+        L"{0} ya está en la lista",
+        L"El portapapeles no está disponible",
+    },
+    // French
+    {
+        L"{0} détecté",
+        L"Nom copié dans le presse-papiers",
+        L"Rien n'a été copié",
+        L"Aucune fenêtre appropriée au premier plan",
+        L"Impossible d'identifier l'application au premier plan",
+        L"Windhawk lui-même ne peut pas être ajouté",
+        L"Impossible d'identifier cette application Microsoft Store",
+        L"{0} est déjà dans la liste",
+        L"Le presse-papiers n'est pas disponible",
+    },
+};
+
+Language GetDisplayLanguage() {
+    switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+        case LANG_GERMAN:
+            return Language::kGerman;
+        case LANG_ITALIAN:
+            return Language::kItalian;
+        case LANG_SPANISH:
+            return Language::kSpanish;
+        case LANG_FRENCH:
+            return Language::kFrench;
+        default:
+            return Language::kEnglish;
+    }
+}
+
+// Returns the text in the display language, with {0} replaced by |arg|.
+std::wstring GetText(Text text, const std::wstring& arg = L"") {
+    PCWSTR pattern = kTexts[(int)GetDisplayLanguage()][(int)text];
+    if (!pattern) {
+        pattern = kTexts[(int)Language::kEnglish][(int)text];
+    }
+
+    std::wstring result = pattern;
+    size_t pos = result.find(L"{0}");
+    if (pos != std::wstring::npos) {
+        result.replace(pos, 3, arg);
+    }
+    return result;
+}
+
 // Sound plus notification for a successful copy.
 void NotifyCopied(const std::wstring& exeName) {
     MessageBeep(MB_ICONINFORMATION);
-    ShowOsd(OsdKind::kSuccess, exeName + L" detected",
-            L"Name copied to clipboard");
+    ShowOsd(OsdKind::kSuccess, GetText(Text::kDetected, exeName),
+            GetText(Text::kCopiedToClipboard));
 }
 
 // Sound plus notification when nothing was copied.
 void NotifyNothingCopied(const std::wstring& reason) {
     MessageBeep(MB_ICONERROR);
-    ShowOsd(OsdKind::kError, L"Nothing copied", reason);
+    ShowOsd(OsdKind::kError, GetText(Text::kNothingCopied), reason);
 }
 
 // Puts text on the clipboard. Returns false on failure.
@@ -1150,33 +1371,41 @@ void HandleCopyHotkey() {
     HWND hWnd = GetForegroundWindow();
     if (!hWnd || !IsEligibleWindow(hWnd) || IsShellWindow(hWnd)) {
         Wh_Log(L"Copy hotkey: no suitable focused window");
-        NotifyNothingCopied(L"No suitable window is in focus");
+        NotifyNothingCopied(GetText(Text::kNoSuitableWindow));
         return;
     }
 
     std::wstring exeName;
     if (!GetExeNameForWindow(hWnd, exeName)) {
         Wh_Log(L"Copy hotkey: couldn't identify the process of %p", hWnd);
-        NotifyNothingCopied(L"Couldn't identify the focused app");
+        NotifyNothingCopied(GetText(Text::kCantIdentifyApp));
         return;
     }
 
     // Windhawk's own windows are never a useful target.
     if (_wcsicmp(exeName.c_str(), L"windhawk.exe") == 0) {
         Wh_Log(L"Copy hotkey: ignoring windhawk.exe");
-        NotifyNothingCopied(L"Windhawk itself can't be added");
+        NotifyNothingCopied(GetText(Text::kWindhawkItself));
+        return;
+    }
+
+    // A Store app whose window isn't attached to its frame yet (or that is
+    // suspended) still shows up as the shared host process.
+    if (_wcsicmp(exeName.c_str(), kStoreAppHostExe) == 0) {
+        Wh_Log(L"Copy hotkey: couldn't identify the Store app");
+        NotifyNothingCopied(GetText(Text::kCantIdentifyStoreApp));
         return;
     }
 
     if (IsTargetExe(exeName, GetTargetExeNames())) {
         Wh_Log(L"Copy hotkey: %s is already in the list", exeName.c_str());
-        NotifyNothingCopied(exeName + L" is already in the list");
+        NotifyNothingCopied(GetText(Text::kAlreadyInList, exeName));
         return;
     }
 
     if (!CopyTextToClipboard(exeName)) {
         Wh_Log(L"Copy hotkey: couldn't access the clipboard");
-        NotifyNothingCopied(L"The clipboard isn't available");
+        NotifyNothingCopied(GetText(Text::kClipboardUnavailable));
         return;
     }
 
@@ -1187,6 +1416,7 @@ void HandleCopyHotkey() {
 HWINEVENTHOOK g_hWinEventHookA;
 HWINEVENTHOOK g_hWinEventHookB;
 HANDLE g_eventThread;
+HANDLE g_eventThreadReady;
 DWORD g_eventThreadId;
 
 DWORD WINAPI EventThreadProc(LPVOID) {
@@ -1194,6 +1424,7 @@ DWORD WINAPI EventThreadProc(LPVOID) {
     // post messages to it right away.
     MSG queueInit;
     PeekMessage(&queueInit, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    SetEvent(g_eventThreadReady);
 
     // CREATE / DESTROY / SHOW
     g_hWinEventHookA =
@@ -1257,9 +1488,24 @@ DWORD WINAPI EventThreadProc(LPVOID) {
 
 BOOL WhTool_ModInit() {
     LoadSettings();
+
+    g_eventThreadReady = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (!g_eventThreadReady) {
+        return FALSE;
+    }
+
     g_eventThread =
         CreateThread(nullptr, 0, EventThreadProc, nullptr, 0, &g_eventThreadId);
-    return TRUE;
+    if (g_eventThread) {
+        // Wait until the thread has a message queue, so that messages posted
+        // to it from now on can't get lost.
+        WaitForSingleObject(g_eventThreadReady, INFINITE);
+    }
+
+    CloseHandle(g_eventThreadReady);
+    g_eventThreadReady = nullptr;
+
+    return g_eventThread != nullptr;
 }
 
 void WhTool_ModSettingsChanged() {
