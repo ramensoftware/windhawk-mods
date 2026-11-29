@@ -9941,21 +9941,6 @@ void BringToFront(HWND hwnd) {
     INPUT input{};
     SendInput(1, &input, sizeof(INPUT));
     SetForegroundWindow(hwnd);
-    if (GetForegroundWindow() != hwnd) {
-        // Fallback, only when the cheap way failed: join the front window's
-        // input for the duration of one call.
-        HWND front = GetForegroundWindow();
-        const DWORD frontThread =
-            front ? GetWindowThreadProcessId(front, nullptr) : 0;
-        const DWORD thisThread = GetCurrentThreadId();
-        const bool attached =
-            frontThread && frontThread != thisThread &&
-            AttachThreadInput(thisThread, frontThread, TRUE);
-        SetForegroundWindow(hwnd);
-        if (attached) {
-            AttachThreadInput(thisThread, frontThread, FALSE);
-        }
-    }
     SetFocus(hwnd);
 }
 
