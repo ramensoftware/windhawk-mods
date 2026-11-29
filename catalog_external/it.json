@@ -626,7 +626,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795856026879,
+        "updated": 1795964762295,
         "users": 0
       },
       "metadata": {
@@ -644,8 +644,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8055",
       "source": {
-        "sha256": "656304ade6cc7953b048a9fe7ad7161743a8325f6cecd8f76992df9d1165828a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ecb17907a145ea0888dd9b3a8ea300e0417b6ecd/mods/fast-wallpaper-switcher.wh.cpp"
+        "sha256": "2b5ebef75668c8ba89f237e5c3897c8f282edfb54c20275c8f6868777e0c0984",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2fd5e45b708558da3c131c8de2d123c367720241/mods/fast-wallpaper-switcher.wh.cpp"
       }
     },
     "google-drive-icon-refresh-fix": {
@@ -1509,6 +1509,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3504501ffbcbea2729697d53d783cd3cb7365e31/mods/usb-tray-icon-visibility-override.wh.cpp"
       }
     },
+    "virtual-desktop-wallpaper-switch": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795964762295,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795964762295,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Dev-StudioCode",
+        "compilerOptions": "-lole32 -lruntimeobject -lshlwapi -lshell32",
+        "description": "Set unique background wallpapers for each Windows 11 (24H2+) virtual desktop.",
+        "github": "https://github.com/Dev-StudioCode",
+        "homepage": "https://github.com/Dev-StudioCode/FluxDesk",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Virtual Desktop Wallpaper Switch",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7733",
+      "source": {
+        "sha256": "d51317225ab6cea7eeab14e27975e1b2fab396cd64b9459d246f47b926807827",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/38fd119b55773e397468e7cb4dd69b349da7cccf/mods/virtual-desktop-wallpaper-switch.wh.cpp"
+      }
+    },
     "visible-wallpaper-without-explorer-exe": {
       "details": {
         "defaultSorting": 0,
@@ -1579,7 +1609,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795730697920,
+        "updated": 1795964762295,
         "users": 0
       },
       "metadata": {
@@ -1598,8 +1628,36 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7966",
       "source": {
-        "sha256": "008002a10ff82266242865d442baad199ba06b77c2a721bf6e41f95bede7fbcf",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4660826e777aa9e7752b1ae9cebd946fe0de3664/mods/win7-default-programs-applet-restorer.wh.cpp"
+        "sha256": "34bfcb199c28b54d83074494d9abb5c34037d8ce2efa650f4f8ed37743fd2c7a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dce503e84a50c6ae287780900a50723e95a49f00/mods/win7-default-programs-applet-restorer.wh.cpp"
+      }
+    },
+    "window-edge-autohide": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795964762295,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795964762295,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Molko",
+        "compilerOptions": "-ldwmapi -lshcore",
+        "description": "Dock the focused window to a screen edge, where it hides until you hover the thin strip it leaves",
+        "github": "https://github.com/roeseth",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Window Edge Auto-Hide",
+        "version": "1.0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8061",
+      "source": {
+        "sha256": "756c5025bdf790169d007de3e8ad44da679d12f9f1f0a448b21bae37af3cdf6a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5ad6a90d7e755fa691b171cd3ae5dad389e75fa7/mods/window-edge-autohide.wh.cpp"
       }
     },
     "windows-11-lock-screen-styler": {
@@ -1631,6 +1689,35 @@
       "source": {
         "sha256": "012569f93597643a5f639085f478b85fc0406b1863fa32aa2b8833ff857b3b2a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c2226cdb15a3684219163cfcf0dbeeb4c02ab62a/mods/windows-11-lock-screen-styler.wh.cpp"
+      }
+    },
+    "windows-anytime-upgrade-restorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795964762295,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795964762295,
+        "users": 0
+      },
+      "metadata": {
+        "author": "RandomGuy5747",
+        "compilerOptions": "-lwinhttp -lbcrypt -ladvapi32 -lshell32 -luser32",
+        "description": "Restores the decorational Windows Anytime Upgrade Application. You can launch it from the Control Panel",
+        "github": "https://github.com/RandomGuy5747",
+        "include": [
+          "windhawk.exe",
+          "WindowsAnytimeUpgradeui.exe"
+        ],
+        "name": "Windows Anytime Upgrade Restorer",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8113",
+      "source": {
+        "sha256": "830fc48d8e96b92cb1b6a560c0bdba407db32375595952c90981b050acf82d8f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bbf6649bd79157fd3d47b9b5d58f758c3705ef10/mods/windows-anytime-upgrade-restorer.wh.cpp"
       }
     },
     "windows11-app-specific-taskbar-hider": {

@@ -9526,7 +9526,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 3.5659078004420355,
-        "updated": 1795874551000,
+        "updated": 1795964457000,
         "users": 127
       },
       "metadata": {
@@ -9543,7 +9543,7 @@
           "ShellExperienceHost.exe"
         ],
         "name": "Floating Taskbar",
-        "version": "2.1.16"
+        "version": "2.1.17"
       }
     },
     "fluent-radial-menu": {
@@ -20052,7 +20052,7 @@
         "ratingUsers": 14,
         "reviews": 1,
         "trendingSorting": 0,
-        "updated": 1795395878000,
+        "updated": 1795964462000,
         "users": 60
       },
       "metadata": {
@@ -20067,7 +20067,7 @@
           "explorer.exe"
         ],
         "name": "Taskbar Mini Folders",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "taskbar-multi-tray": {
@@ -26642,7 +26642,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795633499000,
+        "updated": 1795964452000,
         "users": 42
       },
       "metadata": {
@@ -26654,7 +26654,7 @@
           "Яндекс Музыка.exe"
         ],
         "name": "Yandex Music Transparency",
-        "version": "1.2.8"
+        "version": "1.2.9"
       }
     },
     "zen-desktop-toggle-icons": {

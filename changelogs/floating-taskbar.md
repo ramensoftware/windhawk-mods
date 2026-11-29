@@ -1,3 +1,9 @@
+## 2.1.17 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ff073cf10d2ae59487a29d276676b470b2ebad68/mods/floating-taskbar.wh.cpp))
+
+* Hide the Start button focus rectangle on the taskbar and restore its original focus visual properties when unloading or restoring.
+* Remove the forced vertical-center alignment override on left taskbar hover background elements.
+* Update default floating bar dimensions, corner radii, and background/gradient presets, and reorganize the English and Chinese README documentation.
+
 ## 2.1.16 ([Nov 28, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3c8f043569ef635470b94b8c7be3ea34b767d6f1/mods/floating-taskbar.wh.cpp))
 
 * Fix partial or clipped taskbar rendering after restarting Windows Explorer by synchronizing click-through regions after XAML layout and handling initial bottom-anchored taskbar sizing.

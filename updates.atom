@@ -2,12 +2,64 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-11-29T11:02:01.000Z</updated>
+    <updated>2026-11-29T15:01:02.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Mini Folders 1.2.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-mini-folders#417a6af67ecbc1283ea71b8d9b06f77b923ee5a9</id>
+        <link href="https://windhawk.net/mods/taskbar-mini-folders"/>
+        <updated>2026-11-29T15:01:02.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New option: add every folder from <code>%USERPROFILE%\TaskbarFolders</code> automatically. Empty folders are left out, and new folders show up right away.</li>
+<li>A folder inside a mini folder now opens in the same panel, with a back button.</li>
+<li>The panel scrolls when there are more items than fit on the screen.</li>
+<li>A folder with its own icon shows that icon on the tile (can be turned off).</li>
+<li>Safer startup: fixed code that could make Explorer hang while the taskbar was being created.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sanekx Arcs</name>
+            <uri>https://github.com/SanekxArcs</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Floating Taskbar 2.1.17]]></title>
+        <id>https://windhawk.net/mods/floating-taskbar#ff073cf10d2ae59487a29d276676b470b2ebad68</id>
+        <link href="https://windhawk.net/mods/floating-taskbar"/>
+        <updated>2026-11-29T15:00:57.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Hide the Start button focus rectangle on the taskbar and restore its original focus visual properties when unloading or restoring.</li>
+<li>Remove the forced vertical-center alignment override on left taskbar hover background elements.</li>
+<li>Update default floating bar dimensions, corner radii, and background/gradient presets, and reorganize the English and Chinese README documentation.</li>
+</ul>
+]]></content>
+        <author>
+            <name>chaochenzhudian</name>
+            <uri>https://github.com/chaochenzhudian</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Yandex Music Transparency 1.2.9]]></title>
+        <id>https://windhawk.net/mods/yandex-music-transparency#434b0a12aea0e87b1fabfd1e466393c253253aa6</id>
+        <link href="https://windhawk.net/mods/yandex-music-transparency"/>
+        <updated>2026-11-29T15:00:52.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added idle fade: the window smoothly fades after a configurable period of
+inactivity (<code>IdleFadeTimeout</code>, <code>IdleFadeAlpha</code>).</li>
+<li>Added mouse wheel opacity: hold Ctrl and scroll over the window to adjust
+transparency on the fly (<code>WheelOpacityEnabled</code>, <code>WheelOpacityStep</code>).
+Disabling the option restores the opacity value from the settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>NIKTO</name>
+            <uri>https://github.com/NIKTO-2</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Magic Pointer 1.0.5]]></title>
         <id>https://windhawk.net/mods/magic-pointer#25b7dafe8ff6f9513b381d42bbf234a4d20fdfdb</id>
@@ -618,181 +670,6 @@ Shell.</p>
         <author>
             <name>crazyboyybs</name>
             <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Edge Stop 1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-edge-stop#620480ee3ce4410815b02ebf9301c629e7a63fec</id>
-        <link href="https://windhawk.net/mods/taskbar-edge-stop"/>
-        <updated>2026-11-27T05:03:35.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Edge Stop</h1>
-<p><strong>The problem:</strong> with two monitors, you move the mouse to the taskbar and it slips
-right past it onto the other monitor. With a small or auto-hidden taskbar this
-happens all the time.</p>
-<p><strong>The fix:</strong> the taskbar becomes a &quot;stopper&quot;. The mouse stops on it, so you can
-click your icons without overshooting.</p>
-<p><img src="https://raw.githubusercontent.com/voide61/taskbar-edge-stop/main/demo.gif" alt="Demo"></p>
-<h2>How it works</h2>
-<ul>
-<li>Moving to the taskbar, the mouse <strong>stops on it</strong> (and an auto-hidden taskbar shows up).</li>
-<li>Want to go to the other monitor? <strong>Keep pushing</strong> the mouse a little more.</li>
-<li>Over the taskbar <strong>icons</strong>, you can make it <strong>never cross</strong>, no matter how hard
-you push (option below). Cross through the empty part of the taskbar instead.</li>
-<li>Coming from the other monitor straight onto the taskbar, the way is <strong>free</strong>.</li>
-<li>Moving <strong>sideways</strong> into the taskbar strip of a neighboring monitor (monitors side
-by side) is also stopped, so the mouse doesn't slide onto the wrong taskbar.</li>
-<li>Nothing changes anywhere else on the screen.</li>
-</ul>
-<h2>Works with</h2>
-<ul>
-<li>Monitors stacked vertically or side by side, any size (ultrawide included).</li>
-<li>Small taskbars (other Windhawk mods), auto-hide, and taskbars on any screen edge.</li>
-<li>Plugging in, unplugging or rearranging monitors, and Explorer restarts: the mod
-adapts within a second.</li>
-</ul>
-<h2>Limitations</h2>
-<ul>
-<li>Injected mouse input is ignored, so the mod does nothing in Remote Desktop
-sessions, in virtual machines with guest tools, and with some tablets or
-touchpads that report their movement as injected input.</li>
-<li>Other mods that also act on the mouse crossing between monitors with a low-level
-mouse hook (for example <em>Proportional cursor between monitors</em>) may conflict:
-whichever hook was installed last decides.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Extra height above the taskbar:</strong> increase it if the mouse still slips through.
-It follows each monitor's scale, so it looks the same on a 100% and a 200% monitor.</li>
-<li><strong>Push force to cross:</strong> how much to push against the taskbar to cross (0 = never).</li>
-<li><strong>Never cross over the icons:</strong> over the app icons, Start and the system tray icons,
-the mouse never crosses, even when pushing.</li>
-</ul>
-]]></content>
-        <author>
-            <name>voide61</name>
-            <uri>https://github.com/voide61</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Wheel Context Menu 0.1]]></title>
-        <id>https://windhawk.net/mods/wheel-context-menu#82bc0257b0da0d01b8e7c336cc0ff5531c2c979b</id>
-        <link href="https://windhawk.net/mods/wheel-context-menu"/>
-        <updated>2026-11-27T05:03:30.000Z</updated>
-        <content type="html"><![CDATA[<h1>Wheel Context Menu</h1>
-<p>Shows classic (Win32) context menus as a half wheel around the cursor. The
-item on the centre line, or the one under the cursor, is highlighted; items
-fade out toward the top and bottom of the arc.</p>
-<p><img src="https://raw.githubusercontent.com/JohhannasReyn/Wheel-Context-Menu/main/images/demo.gif" alt="Wheel Context Menu in use"></p>
-<h2>Using it</h2>
-<p><strong>Mouse</strong></p>
-<ul>
-<li>Scroll inside the wheel to step one item. Scroll outside it to dismiss.</li>
-<li>Optional &quot;Tilt to spin&quot;: move above or below the centre band to spin the
-wheel, faster the further you go.</li>
-<li>Click a label to choose it. A click on empty space inside the wheel
-chooses the highlighted item by default; that can be changed to do
-nothing, close the menu, or go back out of a submenu. Click outside to
-dismiss.</li>
-<li>Press and pull a label to rearrange. The order is remembered for that menu.</li>
-<li>Right-click inside the wheel for the standard menu.</li>
-</ul>
-<p><strong>Keyboard</strong></p>
-<ul>
-<li>Type a name to jump to it. Up / Down step, Left / Right jump to the ends.</li>
-<li>Enter chooses, Backspace goes back, Esc closes.</li>
-</ul>
-<p><strong>Shape</strong> can be changed from the wheel to a straight menu that keeps every
-feature: &quot;List&quot; is a regular box, &quot;Sliding list&quot; is the wheel straightened
-into a column.</p>
-<p><strong>Last choice note</strong> (off by default) shows what you last chose from a
-wheel, and how long ago, as a greyed entry at the top or bottom of the list
-or in the centre of the wheel. Handy after an accidental click.</p>
-<p><strong>Menu options</strong> (last entry in the menu) changes most settings on the
-spot. A change made there holds until you next change the mod's settings in
-Windhawk, which then take over again.</p>
-<h2>Windows 11</h2>
-<p>Explorer's modern context menu is not a classic menu, so the wheel only
-appears where the classic one would: after &quot;Show more options&quot;, with
-Shift + right-click, or everywhere if you restore the classic menu (for
-example with the &quot;Classic context menu on Windows 11&quot; mod).</p>
-<h2>Other programs</h2>
-<p>Only <code>explorer.exe</code> is targeted by default. Any program that shows classic
-menus through <code>TrackPopupMenu</code> can be added from the mod's Advanced tab.
-Programs that draw their own menus (browsers, Office, most Electron apps)
-are not affected. A program that is not per-monitor DPI aware may misjudge
-clicks on a scaled display.</p>
-<h2>Other context menu mods</h2>
-<p>Mods that replace the same menus, such as Custom Cached Context Menu, hook
-the same functions. With two of them enabled, whichever hook runs first
-takes the menu, so use one at a time.</p>
-<h2>Known limits</h2>
-<ul>
-<li>A menu whose top level has owner-drawn items with no readable text is
-shown as the standard menu instead. Inside a submenu such items show as
-&quot;Item N&quot;.</li>
-<li>Menu icons are not shown.</li>
-<li>Stacked submenus can run past the screen edge when a menu is deep.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Johhannas Reyn</name>
-            <uri>https://github.com/JohhannasReyn</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Aleph - Infinite Window Canvas 1.8.0]]></title>
-        <id>https://windhawk.net/mods/aleph-canvas#16f5f613eb52da98b99f6822accd8eca90cb20f1</id>
-        <link href="https://windhawk.net/mods/aleph-canvas"/>
-        <updated>2026-11-27T05:03:25.000Z</updated>
-        <content type="html"><![CDATA[<h1>Aleph - Infinite Window Canvas</h1>
-<p>Aleph presents eligible application windows on a navigable canvas. Live
-windows use DWM thumbnails; minimized and other-desktop windows use icon cards.
-Drag cards to arrange them without moving the real desktop windows.</p>
-<p><a href="https://imgur.com/a/qpERhgR"><img src="https://raw.githubusercontent.com/CYoJkoY/Yoko-Windhawk-Mods/main/mods/aleph-canvas/doc/assets/aleph-canvas-demo.gif" alt="Aleph Canvas demo"></a></p>
-<h2>Controls</h2>
-<ul>
-<li><code>Ctrl+Alt+Shift+F12</code>: toggle the canvas. Leave the setting empty to disable
-the hotkey. If the hotkey does
-nothing, another program may already use it; pick a different combination.</li>
-<li>Mouse wheel: zoom around the pointer.</li>
-<li>Alt+wheel over a stacked card: cycle the stack; plain wheel still zooms.</li>
-<li>The card header carries up to three buttons: pin, group (windows of the same
-application only), and close. Hovering a button shows its localized label.</li>
-<li>Group joins the windows of one application into a stack; pressing it again
-splits the stack into a row. The grouped state is saved with the layout.</li>
-<li>Hold Alt and drag a card onto another one to make a stack of your own, even
-across different applications; a drop only counts when the cards overlap
-solidly. Hold Alt and drag a member out to release just that window. A plain
-drop never groups anything. Custom stacks are saved with the layout.</li>
-<li>Close sends <code>WM_CLOSE</code> to the real window, so the application closes; the
-card leaves the canvas once the next scan reports the window gone.</li>
-<li>Middle mouse drag: pan the canvas.</li>
-<li>Hold Space and drag empty canvas: pan.</li>
-<li>Drag a card: arrange it; nearby edges snap into alignment.</li>
-<li>Shift+click a stacked card: bring the next window of the same app to the front.</li>
-<li>Double-click a card or press Enter: focus the window; for an other-desktop window, first try to move it here.</li>
-<li>Tab / Shift+Tab: select a card; arrow keys pan; Home fits all cards; Escape hides the canvas.</li>
-<li>Click or drag the minimap: navigate the canvas.</li>
-<li>The canvas hides when another window takes input focus.</li>
-</ul>
-<h2>Notes</h2>
-<p>Card positions are saved in the Windhawk mod storage directory as
-<code>layout-&lt;user-SID&gt;.json</code>.
-Canvas coordinates use physical pixels relative to the virtual desktop origin.
-Card badges and the empty-canvas hint follow the interface language setting.
-<code>Auto</code> uses the system UI language and falls back to English when that language
-is not one of the thirteen supported ones.
-Icon cards ask the shell for the largest available icon (256 px when the jumbo
-image list exists) and fall back to smaller lists, then to the window icon.
-Arranging cards never moves real application windows. Activating an
-other-desktop card asks the documented <code>IVirtualDesktopManager</code> interface to
-move that window onto the desktop displaying the canvas. Windows can reject
-requests for windows owned by another process. A failed move is logged and
-the mod still attempts normal foreground activation, which can also fail.</p>
-]]></content>
-        <author>
-            <name>CYoJkoY</name>
-            <uri>https://github.com/CYoJkoY</uri>
         </author>
     </entry>
 </feed>

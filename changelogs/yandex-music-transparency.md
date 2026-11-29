@@ -1,3 +1,11 @@
+## 1.2.9 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/434b0a12aea0e87b1fabfd1e466393c253253aa6/mods/yandex-music-transparency.wh.cpp))
+
+- Added idle fade: the window smoothly fades after a configurable period of
+  inactivity (`IdleFadeTimeout`, `IdleFadeAlpha`).
+- Added mouse wheel opacity: hold Ctrl and scroll over the window to adjust
+  transparency on the fly (`WheelOpacityEnabled`, `WheelOpacityStep`).
+  Disabling the option restores the opacity value from the settings.
+
 ## 1.2.8 ([Nov 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5b2330146733bd5c376685c8caa8e90b84920731/mods/yandex-music-transparency.wh.cpp))
 
 - Added configurable opacity for active and inactive windows
