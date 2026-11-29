@@ -78,6 +78,8 @@ Source code, issue tracker & roadmap: [GitHub Repository](https://github.com/Dev
 // Shell COM Interface Declarations (Windows 11 24H2+ / Build 26100+)
 // ---------------------------------------------------------------------------
 
+EXTERN_C IMAGE_DOS_HEADER __ImageBase;
+
 namespace {
 
 constexpr CLSID CLSID_ImmersiveShell = {
@@ -197,7 +199,8 @@ struct Settings {
 std::vector<std::wstring> g_folderWallpapers;
 
 HANDLE g_hWorkerThread = nullptr;
-DWORD g_workerThreadId = 0;
+HANDLE g_hWndReadyEvent = nullptr;
+bool g_wndInitSuccess = false;
 HWND g_hWndMsg = nullptr;
 UINT g_msgTaskbarCreated = 0;
 
@@ -322,8 +325,6 @@ void RestoreDesktopFromBackup(IVirtualDesktopManagerInternal* pMgr, IVirtualDesk
         Wh_DeleteValue(guidStr);
     }
 }
-
-void DisconnectShell();
 
 void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
     if (!pMgr) return;
@@ -607,6 +608,8 @@ LRESULT CALLBACK MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
 
         case WM_DESTROY:
             KillTimer(hWnd, TIMER_CONNECT);
+            g_hWndMsg = nullptr;
+            PostQuitMessage(0);
             return 0;
     }
 
@@ -615,30 +618,37 @@ LRESULT CALLBACK MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
 
 DWORD WINAPI WorkerThreadProc(LPVOID) {
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    HINSTANCE hModInst = reinterpret_cast<HINSTANCE>(&__ImageBase);
 
     WNDCLASSW wc = {0};
     wc.lpfnWndProc = MessageWindowProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = hModInst;
     wc.lpszClassName = L"Windhawk_VDWS_MsgWnd";
 
-    if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassW(&wc)) {
         Wh_Log(L"RegisterClassW failed: %lu", GetLastError());
+        if (g_hWndReadyEvent) SetEvent(g_hWndReadyEvent);
         if (SUCCEEDED(hrCo)) CoUninitialize();
         return 1;
     }
 
     g_hWndMsg = CreateWindowExW(
         WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP,
-        0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
+        0, 0, 0, 0, nullptr, nullptr, hModInst, nullptr);
 
     if (!g_hWndMsg) {
         Wh_Log(L"CreateWindowExW failed: %lu", GetLastError());
-        UnregisterClassW(wc.lpszClassName, wc.hInstance);
+        UnregisterClassW(wc.lpszClassName, hModInst);
+        if (g_hWndReadyEvent) SetEvent(g_hWndReadyEvent);
         if (SUCCEEDED(hrCo)) CoUninitialize();
         return 1;
     }
 
     g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    g_wndInitSuccess = true;
+    if (g_hWndReadyEvent) {
+        SetEvent(g_hWndReadyEvent);
+    }
 
     LoadSettings();
 
@@ -652,7 +662,9 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
 
     // Unload path: restore original wallpapers only on shutdown
-    KillTimer(g_hWndMsg, TIMER_CONNECT);
+    if (g_hWndMsg) {
+        KillTimer(g_hWndMsg, TIMER_CONNECT);
+    }
     if (g_pDesktopManager) {
         RestoreOriginalWallpapers(g_pDesktopManager);
     }
@@ -662,7 +674,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         DestroyWindow(g_hWndMsg);
         g_hWndMsg = nullptr;
     }
-    UnregisterClassW(wc.lpszClassName, wc.hInstance);
+    UnregisterClassW(wc.lpszClassName, hModInst);
 
     if (SUCCEEDED(hrCo)) {
         CoUninitialize();
@@ -677,9 +689,29 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 BOOL WhTool_ModInit() {
     Wh_Log(L"Initializing Virtual Desktop Wallpaper Switch (Dedicated Tool Mod)");
 
-    g_hWorkerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, &g_workerThreadId);
+    g_wndInitSuccess = false;
+    g_hWndReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_hWndReadyEvent) {
+        Wh_Log(L"Failed to create ready event: %lu", GetLastError());
+        return FALSE;
+    }
+
+    g_hWorkerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, nullptr);
     if (!g_hWorkerThread) {
         Wh_Log(L"Failed to create worker thread: %lu", GetLastError());
+        CloseHandle(g_hWndReadyEvent);
+        g_hWndReadyEvent = nullptr;
+        return FALSE;
+    }
+
+    WaitForSingleObject(g_hWndReadyEvent, INFINITE);
+    CloseHandle(g_hWndReadyEvent);
+    g_hWndReadyEvent = nullptr;
+
+    if (!g_wndInitSuccess) {
+        WaitForSingleObject(g_hWorkerThread, INFINITE);
+        CloseHandle(g_hWorkerThread);
+        g_hWorkerThread = nullptr;
         return FALSE;
     }
 
@@ -699,10 +731,9 @@ void WhTool_ModUninit() {
         if (g_hWndMsg) {
             PostMessageW(g_hWndMsg, WM_QUIT, 0, 0);
         }
-        WaitForSingleObject(g_hWorkerThread, 5000);
+        WaitForSingleObject(g_hWorkerThread, INFINITE);
         CloseHandle(g_hWorkerThread);
         g_hWorkerThread = nullptr;
-        g_workerThreadId = 0;
     }
 }
 
