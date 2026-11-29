@@ -199,8 +199,7 @@ constexpr DWORD kSymbolWaitMs = 4000;
 constexpr wchar_t kChromeSymbolServer[] =
     L"https://chromium-browser-symsrv.commondatastorage.googleapis.com";
 
-// Decorated names, checked against the Chrome 158.0.8127.37 PDB. None of them
-// shares its address with another function (no identical-code folding).
+// Where each resolved address is stored. The names are in ResolveAddresses.
 enum Slot : unsigned {
     kTransparent,
     kFrameOnPaint,
@@ -220,57 +219,6 @@ enum Slot : unsigned {
     kIsIncognitoProfile,
     kHwndForView,
     kSlotCount,
-};
-constexpr std::wstring_view kSymbols[kSlotCount] = {
-    // private: virtual bool BrowserDesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent() const
-    L"?ShouldWindowContentsBeTransparent@BrowserDesktopWindowTreeHostWin@@EEBA_NXZ",
-    // protected: virtual void BrowserFrameViewWin::OnPaint(gfx::Canvas*)
-    L"?OnPaint@BrowserFrameViewWin@@MEAAXPEAVCanvas@gfx@@@Z",
-    // protected: virtual void views::View::OnPaintBackground(gfx::Canvas*)
-    L"?OnPaintBackground@View@views@@MEAAXPEAVCanvas@gfx@@@Z",
-    // public: std::string_view views::View::GetClassName() const (windows.h renames it)
-    L"?GetClassNameW@View@views@@QEBA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@XZ",
-    // public: void gfx::Canvas::DrawColor(SkColor, SkBlendMode)
-    L"?DrawColor@Canvas@gfx@@QEAAXIW4SkBlendMode@@@Z",
-    // public: virtual bool TabStyleViewDelegateImpl::ShouldPaintTabBackgroundColor() const
-    // (tabs/common/tab_view.cc, the delegate of the TabView that draws tabs).
-    // HorizontalTabStyleViews asks it only for inactive, unselected tabs:
-    // active and selected tabs are painted before it is asked, and the hover
-    // highlight is painted separately.
-    L"?ShouldPaintTabBackgroundColor@TabStyleViewDelegateImpl@@UEBA_NXZ",
-    // public: void BrowserTabStripController::InitFromModel(TabStrip*)
-    // Runs once per browser window for the classic Tab/TabStrip path that
-    // Chrome 158 still uses for the horizontal tab strip.
-    L"?InitFromModel@BrowserTabStripController@@QEAAXPEAVTabStrip@@@Z",
-    // public: void TabStrip::SetIsGlassFrame(bool)
-    // Normally driven by GlassFrameService, which Windows builds never create.
-    // A glass tab strip leaves inactive tabs unfilled (TabStrip::IsGlassFrame).
-    L"?SetIsGlassFrame@TabStrip@@QEAAX_N@Z",
-    // public: SkColor ui::ColorProvider::GetColor(ui::ColorId) const
-    L"?GetColor@ColorProvider@ui@@QEBAIH@Z",
-    // std::string ChromeColorIdName(ui::ColorId)
-    // Not called: only its sorted {ColorId, name} table is read (see
-    // ResolveColorIds), because it reports an error for unknown ids.
-    L"?ChromeColorIdName@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@H@Z",
-    // protected: virtual SkPath HorizontalTabStyleViews::GetPath(
-    //     TabStyle::PathType, float, const TabPathFlags&) const
-    L"?GetPath@HorizontalTabStyleViews@@MEBA?AVSkPath@@W4PathType@TabStyle@@MAEBUTabPathFlags@@@Z",
-    // protected: virtual void HorizontalTabStyleViews::PaintTab(gfx::Canvas*) const
-    L"?PaintTab@HorizontalTabStyleViews@@MEBAXPEAVCanvas@gfx@@@Z",
-    // public: void gfx::Canvas::DrawRoundRect(const gfx::RectF&, float,
-    //     const cc::PaintFlags&)
-    // Tab painting fills with DrawRect and strokes with DrawPath; DrawRoundRect
-    // only draws the separators, whose alpha Chrome sets itself.
-    L"?DrawRoundRect@Canvas@gfx@@QEAAXAEBVRectF@2@MAEBVPaintFlags@cc@@@Z",
-    // Incognito detection for a frame view:
-    // public: BrowserView* BrowserFrameView::GetBrowserView() const
-    L"?GetBrowserView@BrowserFrameView@@QEBAPEAVBrowserView@@XZ",
-    // public: Profile* BrowserView::GetProfile() const
-    L"?GetProfile@BrowserView@@QEBAPEAVProfile@@XZ",
-    // public: bool Profile::IsIncognitoProfile() const
-    L"?IsIncognitoProfile@Profile@@QEBA_NXZ",
-    // HWND views::HWNDForView(const views::View*)
-    L"?HWNDForView@views@@YAPEAUHWND__@@PEBVView@1@@Z",
 };
 
 // TabStyle::PathType. kActiveTab is only used for the active tab's fill;
@@ -914,17 +862,85 @@ struct {
 
 bool ResolveAddresses(HMODULE module, void** result) {
     void* address[kSlotCount]{};
-    WindhawkUtils::SYMBOL_HOOK chromeDllHooks[kSlotCount];
-    for (unsigned i = 0; i < kSlotCount; ++i) {
-        chromeDllHooks[i] = {{kSymbols[i]}, &address[i], nullptr, true};
-    }
+    // Decorated names, checked against the Chrome 158.0.8127.37 PDB. None of them
+    // shares its address with another function (no identical-code folding).
+    WindhawkUtils::SYMBOL_HOOK chromeDllHooks[] = {
+        // private: virtual bool BrowserDesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent() const
+        {{L"?ShouldWindowContentsBeTransparent@BrowserDesktopWindowTreeHostWin@@EEBA_NXZ"},
+         &address[kTransparent], nullptr, true},
+        // protected: virtual void BrowserFrameViewWin::OnPaint(gfx::Canvas*)
+        {{L"?OnPaint@BrowserFrameViewWin@@MEAAXPEAVCanvas@gfx@@@Z"},
+         &address[kFrameOnPaint], nullptr, true},
+        // protected: virtual void views::View::OnPaintBackground(gfx::Canvas*)
+        {{L"?OnPaintBackground@View@views@@MEAAXPEAVCanvas@gfx@@@Z"},
+         &address[kOnPaintBackground], nullptr, true},
+        // public: std::string_view views::View::GetClassName() const (windows.h renames it)
+        {{L"?GetClassNameW@View@views@@QEBA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@XZ"},
+         &address[kGetClassName], nullptr, true},
+        // public: void gfx::Canvas::DrawColor(SkColor, SkBlendMode)
+        {{L"?DrawColor@Canvas@gfx@@QEAAXIW4SkBlendMode@@@Z"},
+         &address[kDrawColor], nullptr, true},
+        // public: virtual bool TabStyleViewDelegateImpl::ShouldPaintTabBackgroundColor() const
+        // (tabs/common/tab_view.cc, the delegate of the TabView that draws tabs).
+        // HorizontalTabStyleViews asks it only for inactive, unselected tabs:
+        // active and selected tabs are painted before it is asked, and the hover
+        // highlight is painted separately.
+        {{L"?ShouldPaintTabBackgroundColor@TabStyleViewDelegateImpl@@UEBA_NXZ"},
+         &address[kShouldPaintTabBackground], nullptr, true},
+        // public: void BrowserTabStripController::InitFromModel(TabStrip*)
+        // Runs once per browser window for the classic Tab/TabStrip path that
+        // Chrome 158 still uses for the horizontal tab strip.
+        {{L"?InitFromModel@BrowserTabStripController@@QEAAXPEAVTabStrip@@@Z"},
+         &address[kInitFromModel], nullptr, true},
+        // public: void TabStrip::SetIsGlassFrame(bool)
+        // Normally driven by GlassFrameService, which Windows builds never create.
+        // A glass tab strip leaves inactive tabs unfilled (TabStrip::IsGlassFrame).
+        {{L"?SetIsGlassFrame@TabStrip@@QEAAX_N@Z"},
+         &address[kSetIsGlassFrame], nullptr, true},
+        // public: SkColor ui::ColorProvider::GetColor(ui::ColorId) const
+        {{L"?GetColor@ColorProvider@ui@@QEBAIH@Z"},
+         &address[kGetColor], nullptr, true},
+        // std::string ChromeColorIdName(ui::ColorId)
+        // Not called: only its sorted {ColorId, name} table is read (see
+        // ResolveColorIds), because it reports an error for unknown ids.
+        {{L"?ChromeColorIdName@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@H@Z"},
+         &address[kChromeColorIdName], nullptr, true},
+        // protected: virtual SkPath HorizontalTabStyleViews::GetPath(
+        //     TabStyle::PathType, float, const TabPathFlags&) const
+        {{L"?GetPath@HorizontalTabStyleViews@@MEBA?AVSkPath@@W4PathType@TabStyle@@MAEBUTabPathFlags@@@Z"},
+         &address[kGetTabPath], nullptr, true},
+        // protected: virtual void HorizontalTabStyleViews::PaintTab(gfx::Canvas*) const
+        {{L"?PaintTab@HorizontalTabStyleViews@@MEBAXPEAVCanvas@gfx@@@Z"},
+         &address[kPaintTab], nullptr, true},
+        // public: void gfx::Canvas::DrawRoundRect(const gfx::RectF&, float,
+        //     const cc::PaintFlags&)
+        // Tab painting fills with DrawRect and strokes with DrawPath; DrawRoundRect
+        // only draws the separators, whose alpha Chrome sets itself.
+        {{L"?DrawRoundRect@Canvas@gfx@@QEAAXAEBVRectF@2@MAEBVPaintFlags@cc@@@Z"},
+         &address[kDrawRoundRect], nullptr, true},
+        // Incognito detection for a frame view:
+        // public: BrowserView* BrowserFrameView::GetBrowserView() const
+        {{L"?GetBrowserView@BrowserFrameView@@QEBAPEAVBrowserView@@XZ"},
+         &address[kGetBrowserView], nullptr, true},
+        // public: Profile* BrowserView::GetProfile() const
+        {{L"?GetProfile@BrowserView@@QEBAPEAVProfile@@XZ"},
+         &address[kGetProfile], nullptr, true},
+        // public: bool Profile::IsIncognitoProfile() const
+        {{L"?IsIncognitoProfile@Profile@@QEBA_NXZ"},
+         &address[kIsIncognitoProfile], nullptr, true},
+        // HWND views::HWNDForView(const views::View*)
+        {{L"?HWNDForView@views@@YAPEAUHWND__@@PEBVView@1@@Z"},
+         &address[kHwndForView], nullptr, true},
+    };
+    static_assert(std::size(chromeDllHooks) == kSlotCount);
     WH_HOOK_SYMBOLS_OPTIONS options{};
     options.optionsSize = sizeof(options);
     options.symbolServer = g_downloadSymbols.load() ? kChromeSymbolServer : L"";
     // The Chrome PDB is about 5.8 GB with millions of symbols. Undecorating all
     // of them is very slow, so match the decorated names only.
     options.noUndecoratedSymbols = TRUE;
-    if (!WindhawkUtils::HookSymbols(module, chromeDllHooks, kSlotCount, &options)) {
+    if (!WindhawkUtils::HookSymbols(module, chromeDllHooks, std::size(chromeDllHooks),
+                                    &options)) {
         return false;
     }
     std::memcpy(result, address, sizeof(address));
