@@ -115,6 +115,7 @@ applied on top of that.
 */
 // ==/WindhawkModSettings==
 
+
 #define NOMINMAX
 #include <algorithm>
 using std::max;
