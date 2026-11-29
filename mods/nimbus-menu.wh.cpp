@@ -52,12 +52,13 @@ Replaces the Windows taskbar with a light dock, one per monitor, with its own St
 * Bluetooth: turn it on and off, see paired devices with their battery, connect and disconnect headsets and speakers.
 * Notifications: Windows' notifications also show as Nimbus cards (in the corner you choose, paused while the mouse is on them, never over games), with their buttons; a bell with the count opens the list, newest first. Win+N can open it. Its own sounds (14 to pick, or Windows' own), one for notifications and one for reminders.
 * Player: what any app is playing (Spotify, YouTube…): cover, title, time, controls, shuffle and repeat, that app's volume. In the dock as the cover and title, the cover, the title, bars moving with the sound, or an icon.
-* Devices: the battery of wireless headsets, mice and Xbox controllers, with a warning at 20% and 10%. USB receivers too (Logitech, Razer…) with [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), a separate free program, if you turn it on (see below).
+* Devices: the battery of wireless headsets, mice and Xbox controllers, with a warning at 20% and 10%. USB receivers too (Logitech, Razer…) with [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), a separate free program (see below).
 * Notes and reminders: notes stay until you delete them; a reminder (in 1, 7 or 14 days, a month, or a calendar day, at a time or as soon as Nimbus runs) comes as a Nimbus notification, late too if the PC was off.
 * Shelf: drop files on the dock to keep them for a moment, then drag them anywhere. Ctrl+V turns a copied picture or text into a file you can drag. Drop or paste a link and it's downloaded into the shelf (videos and pictures on sites through yt-dlp and gallery-dl, if you install them and turn it on).
 * Its own settings window, with a live dock preview: right-click the dock → Settings, or the Nimbus button at the bottom left of Start. Windhawk's Settings tab is empty on purpose: everything is in that window (what was set there in 1.x carries over).
 * Guided setup: a few questions set everything up (it opens by itself the first time; Settings → Guided setup brings it back). Everything can be changed later in Settings.
 * Follows Windows' high contrast and "Animation effects" off.
+* Auto-hide always, or only while a window covers the dock (it stays out on the desktop).
 * Per-monitor settings: format, auto-hide, what shows, only that monitor's windows. Each monitor keeps its own, even when the monitors change order.
 * The dock runs in its own Windhawk process and hides when a game or video is in full screen. Explorer gets three small hooks (the Windows key, Win+N, and passing the tray icons on to the dock; it never waits on the dock) and a guard. The guard checks every few seconds that the bar's process is alive, answers and still has its docks. If it crashed, or froze or lost its docks for about 25 seconds, the guard ends that process, gives Windows' taskbar (and the notification banners) back and starts Nimbus again. It ends and starts only Windhawk's own program, the one the bar noted when it started. After three times in 5 minutes it leaves Windows' taskbar and starts nothing for 10 minutes.
 * The text is in English, or in Portuguese when Windows is in Portuguese.
@@ -113,7 +114,7 @@ Nimbus adds nothing to Windows' boot menu or boot configuration: "Restart to adv
 
 **Downloads from sites** (optional, off by default): with "Videos and pictures on sites" on, a link dropped on the shelf runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) or [gallery-dl](https://github.com/mikf/gallery-dl) hidden (installed by you, e.g. `winget install yt-dlp.yt-dlp` and `winget install mikf.gallery-dl`; Nimbus never downloads yt-dlp or gallery-dl), into the shelf's folder, with at most two hours per download and at most 25 files from a channel or playlist link; a download that fails or is cut off leaves nothing on the shelf; FFmpeg and deno are used when installed. "Use the browser's sign-in" (off by default) lets them read that browser's cookies. Downloaded files carry Windows' "came from the internet" mark, and are deleted when the mod stops or updates if still on the shelf.
 
-**BatteryHub** (optional, off by default): with "Read USB receivers with BatteryHub" on (Settings → Items), Nimbus runs [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) (installed separately: the original C++ BatteryHub, version 1.1 or newer; the original repository is offline for now and the link goes to its Rust recode, which doesn't have `--json` yet) hidden every 5 minutes with `--json`, only to read the batteries of USB receivers; it closes by itself, at most after 20 seconds. Turn it off in the Devices panel or in Settings › Status area.
+**BatteryHub** (optional): [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), installed and running separately, reads USB receivers that Windows doesn't. With its *Widget › Show as notification-area icons* on, each device is a tray icon whose tooltip says its level; Nimbus reads those tooltips (it already gets the tray icons) and shows the devices in its Devices panel. Nimbus doesn't run BatteryHub or talk to it.
 
 Nimbus' own data (settings, notes, pins, the shelf's pasted and downloaded files, its log and the copy of your settings kept before an import) stays in the mod's storage, in a folder only your account can open. If the Windows taskbar ever stays hidden, turn the mod off or restart Explorer.
 
@@ -145,12 +146,13 @@ Troca a barra de tarefas do Windows por uma dock leve, uma por monitor, com Inic
 * Bluetooth: ligar e desligar, ver os aparelhos pareados com a bateria, conectar e desconectar fones e caixas de som.
 * Notificações: os avisos do Windows também aparecem como cartões do Nimbus (no canto escolhido, pausam com o mouse em cima, nunca sobre jogos), com os botões deles; um sino com o contador abre a lista, da mais nova para a mais antiga. O Win+N pode abrir. Sons próprios (14 para escolher, ou o do Windows), um para as notificações e outro para os lembretes.
 * Player: o que qualquer app está tocando (Spotify, YouTube…): capa, título, tempo, controles, aleatório e repetir, o volume daquele app. Na dock como capa e título, só a capa, só o título, barras que se mexem com o som ou um ícone.
-* Aparelhos: a bateria de fones, mouses e controles de Xbox sem fio, com aviso em 20% e 10%. Receptores USB também (Logitech, Razer…) com o [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), um programa à parte e gratuito, se você ligar (veja abaixo).
+* Aparelhos: a bateria de fones, mouses e controles de Xbox sem fio, com aviso em 20% e 10%. Receptores USB também (Logitech, Razer…) com o [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), um programa à parte e gratuito (veja abaixo).
 * Notas e lembretes: as notas ficam até você apagar; um lembrete (em 1, 7 ou 14 dias, 1 mês ou num dia do calendário, num horário ou assim que o Nimbus abrir) chega como notificação do Nimbus, atrasado também se o PC estava desligado.
 * Prateleira: solte arquivos na dock para guardar por um tempo, depois arraste para onde quiser. O Ctrl+V transforma uma imagem ou texto copiado num arquivo para arrastar. Solte ou cole um link e ele é baixado para a prateleira (vídeos e imagens de sites pelo yt-dlp e pelo gallery-dl, se você instalar e ligar).
 * Janela de ajustes própria, com prévia da dock ao vivo: botão direito na dock → Ajustes, ou o botão do Nimbus no canto de baixo do Iniciar. A aba Configurações do Windhawk fica vazia de propósito: tudo está nessa janela (o que foi escolhido lá na 1.x é mantido).
 * Configuração guiada: umas perguntas rápidas deixam tudo pronto (abre sozinho na primeira vez; Ajustes → Configuração guiada traz de volta). Tudo pode ser mudado depois nos Ajustes.
 * Segue o alto contraste do Windows e os "Efeitos de animação" desligados.
+* Esconder sozinha sempre, ou só enquanto uma janela cobre a dock (na área de trabalho ela fica à mostra).
 * Ajustes por monitor: formato, esconder sozinha, o que aparece, só as janelas daquele monitor. Cada monitor guarda os seus, mesmo se a ordem dos monitores mudar.
 * A dock roda num processo próprio do Windhawk e some quando um jogo ou vídeo está em tela cheia. No Explorador entram três ganchos pequenos (o da tecla Windows, o do Win+N e o que passa os ícones da bandeja para a dock; ele nunca espera a dock) e um vigia. O vigia confere a cada poucos segundos se o processo da barra está vivo, respondendo e com as docks. Se ele caiu, ou travou ou ficou sem dock por uns 25 segundos, o vigia encerra esse processo, devolve a barra do Windows (e as faixas de notificação) e abre o Nimbus de novo. Ele só encerra e abre o programa do próprio Windhawk, o que a barra anotou quando abriu. Depois de três vezes em 5 minutos, deixa a barra do Windows e não abre nada por 10 minutos.
 * Os textos ficam em inglês, ou em português quando o Windows está em português.
@@ -205,7 +207,7 @@ O Nimbus não põe nada no menu de inicialização nem na configuração de inic
 
 **Downloads de sites** (opcional, desligado por padrão): com "Vídeos e imagens de sites" ligado, um link solto na prateleira abre o [yt-dlp](https://github.com/yt-dlp/yt-dlp) ou o [gallery-dl](https://github.com/mikf/gallery-dl) escondido (instalados por você, por exemplo `winget install yt-dlp.yt-dlp` e `winget install mikf.gallery-dl`; o Nimbus nunca baixa o yt-dlp nem o gallery-dl), na pasta da prateleira, com no máximo duas horas por download e no máximo 25 arquivos de um link de canal ou playlist; um download que falha ou é cortado não deixa nada na prateleira; o FFmpeg e o deno são usados quando instalados. "Usar o login do navegador" (desligado por padrão) deixa eles lerem os cookies desse navegador. Os arquivos baixados levam a marca de "veio da internet" do Windows, e são apagados quando o mod para ou atualiza, se ainda estiverem na prateleira.
 
-**BatteryHub** (opcional, desligado por padrão): com "Ler receptores USB com o BatteryHub" ligado (Ajustes → Itens), o Nimbus abre o [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) (instalado à parte: o BatteryHub original em C++, versão 1.1 ou mais nova; o repositório original está fora do ar e o link vai para a versão reescrita em Rust, que ainda não tem o `--json`) escondido a cada 5 minutos com `--json`, só para ler as baterias de receptores USB; ele fecha sozinho, no máximo em 20 segundos. Desligue no painel Dispositivos ou em Ajustes › Área de status.
+**BatteryHub** (opcional): o [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), instalado e aberto à parte, lê receptores USB que o Windows não lê. Com o *Widget › Show as notification-area icons* dele ligado, cada aparelho vira um ícone da bandeja cuja dica diz o nível; o Nimbus lê essas dicas (ele já recebe os ícones da bandeja) e mostra os aparelhos no painel Dispositivos. O Nimbus não abre o BatteryHub nem conversa com ele.
 
 Os dados do próprio Nimbus (ajustes, notas, fixados, os arquivos colados e baixados na prateleira, o registro dele e a cópia dos ajustes feita antes de uma importação) ficam no armazenamento do mod, numa pasta que só a sua conta abre. Se a barra do Windows ficar escondida, desligue o mod ou reinicie o Explorador.
 */
@@ -270,7 +272,6 @@ using Microsoft::WRL::ComPtr;
 static void MediaSetOn(bool on);
 static bool g_trayForced = false;  // a monitor in complete mode shows the tray, even with it off in general
 static bool g_devForced = false, g_privForced = false;  // (the same for the devices and the in-use items)
-static std::atomic<bool> g_devHubOn{false};  // (the "Use BatteryHub" setting, read by the devices worker)
 static void DevSetOn(bool on);
 static void PrivSetOn(bool on);
 
@@ -495,11 +496,12 @@ static const std::pair<const wchar_t*, const wchar_t*> kOwnKeys[] = {
     {L"shelfStyle", L"grade"}, {L"shelfLimit", L"10"}, {L"notifPlace", L"dock"}, {L"notifShow", L"1"},
     {L"notifV", L"baixo"}, {L"notifH", L"direita"}, {L"notifSecs", L"6"}, {L"notifHideWin", L"0"},
     {L"notifSound", L"pingo"}, {L"remSound", L"bolha"},
-    {L"notifWinN", L"0"}, {L"notesPlace", L"dock"}, {L"notifDnd", L"0"}, {L"dndPlace", L"central"}, {L"btPlace", L"central"}, {L"playerPlace", L"dock"}, {L"devPlace", L"dock"}, {L"privPlace", L"dock"}, {L"devAlerts", L"1"}, {L"devHub", L"0"}, {L"playerDock", L"ambos"}, {L"playerHide", L"0"},
+    {L"notifWinN", L"0"}, {L"notesPlace", L"dock"}, {L"notifDnd", L"0"}, {L"dndPlace", L"central"}, {L"btPlace", L"central"}, {L"playerPlace", L"dock"}, {L"devPlace", L"dock"}, {L"privPlace", L"dock"}, {L"devAlerts", L"1"}, {L"playerDock", L"ambos"}, {L"playerHide", L"0"},
     {L"nightPlace", L"central"}, {L"shortPlace", L"central"}, {L"lightPlace", L"central"}, {L"powerPlace", L"central"}, {L"telasPlace", L"off"},
     {L"pinCarousel", L"0"}, {L"pinCarouselN", L"5"},
     {L"soundPanel", L"simples"}, {L"shelfSites", L"0"}, {L"shelfCookies", L"off"}, {L"shelfQuality", L"1080"}, {L"dockBadges", L"1"},
     {L"edge", L"baixo"}, {L"align", L"centro"},  // every dock's screen edge and place on it (a monitor may have its own)
+    {L"hideWhen", L"sempre"},  // auto-hide: "sempre" (always) or "janela" (only while a window covers the dock)
     {L"apps", L"todos"}, {L"windows", L"todas"},  // which apps and windows every dock shows (see MonScopeMigrate)
 };
 static const wchar_t* const kMonGroups[] = {L"monPrimary", L"monLeft", L"monRight", L"monOther"};
@@ -702,7 +704,6 @@ void LoadSettings() {
     };
     g_trayForced = forced(L"bandeja");
     MediaSetOn(g_set.extraPlace[6] != 0 || forced(L"player"));
-    g_devHubOn = CfgInt(L"devHub") != 0;
     g_devForced = forced(L"dispositivos");
     g_privForced = forced(L"privacidade");
     DevSetOn(g_set.extraPlace[7] != 0 || g_devForced);
@@ -1885,6 +1886,7 @@ struct DockCfg {
     bool onlyPinned = false;                          // the pinned apps only (no other open ones)
     // (overrides of the general look; 0 / -1 / empty: the general one)
     int iconSize = 0, iconGap = -1, zoom = 0, tintOpacity = -1, bottomGap = -1, hideDelay = -1;
+    bool hideOnlyCovered = false;  // auto-hide only while a window covers the dock (intelli-hide)
     bool hasTint = false, autoTint = false;
     COLORREF tint = 0;
     std::wstring anim;
@@ -1924,6 +1926,9 @@ static DockCfg LoadDockCfg(const wchar_t* group, const std::wstring& monId) {
     if (e.empty()) e = CfgStr(L"edge", L"baixo");
     c.align = a == L"esquerda" ? -1 : a == L"direita" ? 1 : 0;
     c.edge = e == L"cima" ? 1 : e == L"esquerda" ? 2 : e == L"direita" ? 3 : 0;
+    std::wstring hw = c.advanced ? v(L"hideWhen") : L"";
+    if (hw.empty()) hw = CfgStr(L"hideWhen", L"sempre");
+    c.hideOnlyCovered = hw == L"janela";
     if (c.advanced) {
         extern const wchar_t* const kDockStatKeys[];
         for (int i = 0; kDockStatKeys[i]; i++) {
@@ -2237,7 +2242,7 @@ struct PrivUse {
 };
 static std::vector<PrivUse> PrivNow();
 
-// Wireless devices' batteries (Bluetooth, Xbox controllers, and BatteryHub's receivers when installed).
+// Wireless devices' batteries (Bluetooth, Xbox controllers, and BatteryHub's receivers from its tray icons).
 struct DevBattery {
     std::wstring key, name, via, kind;  // kind: mouse, headset, keyboard, gamepad, phone, other
     int percent = -1;
@@ -4743,6 +4748,8 @@ struct Dock {
     bool menuOpen = false;
     bool fullscreen = false;
     DWORD outsideSince = 0;
+    bool covered = false;  // "only when a window covers it": one does now (see DockCovered)
+    DWORD coveredAt = 0;   // last looked
     DWORD edgeSince = 0;   // auto-hide: the mouse has sat at the dock's edge since (0: not there); see EdgeWatch
     bool edgeTold = false; // that hold already looked at
     DWORD animTick = 0;    // the last animation frame (an "animating" dock whose frames stopped is restarted)
@@ -16641,205 +16648,16 @@ static void BrightJoin(DWORD deadline) {
 }
 
 // ---- Wireless batteries ----
-// Bluetooth levels come from the Bluetooth worker. This one reads Xbox controllers (XInput) every 30 s
-// and, when BatteryHub (formerly Wireless Battery Monitor, krisgfx9) is installed, runs it with
-// "--json" every 5 minutes: it reads USB receivers (Logitech, Razer...) that Windows doesn't. Nothing
-// of its code is here: it's a separate program, asked like on a command line.
+// Bluetooth levels come from the Bluetooth worker, BatteryHub's from its tray icons (see HubDevices). This one
+// reads Xbox controllers (XInput) every 30 s.
 struct DevState {
     SRWLOCK lock = SRWLOCK_INIT;
     HANDLE thread = nullptr, ev = nullptr;
     bool stop = false, on = false;
-    std::vector<DevBattery> xbox, hub;
-    std::wstring hubExe;
-    bool hubTried = false;
-    DWORD hubAt = 0;
+    std::vector<DevBattery> xbox;
 };
 static DevState g_devs;
 constexpr UINT WM_APP_DEVREAD = WM_APP + 21;
-
-// BatteryHub.exe, version 1.1 or newer (the first with "--json"; older versions would just start hidden).
-static bool BatteryHubOk(const std::wstring& path) {
-    if (_wcsicmp(PathFindFileNameW(path.c_str()), L"BatteryHub.exe") != 0) return false;
-    DWORD h = 0, n = GetFileVersionInfoSizeW(path.c_str(), &h);
-    if (!n) return false;
-    std::vector<BYTE> data(n);
-    VS_FIXEDFILEINFO* fi = nullptr;
-    UINT len = 0;
-    if (!GetFileVersionInfoW(path.c_str(), 0, n, data.data()) || !VerQueryValueW(data.data(), L"\\", (void**)&fi, &len) || !fi) return false;
-    WORD major = HIWORD(fi->dwFileVersionMS), minor = LOWORD(fi->dwFileVersionMS);
-    return major > 1 || (major == 1 && minor >= 1);
-}
-static std::wstring BatteryHubExe() {
-    wchar_t buf[MAX_PATH];
-    std::vector<std::wstring> cands;
-    // (its "start with Windows" entry points at wherever it is, the portable one too)
-    DWORD size = sizeof(buf);
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"WirelessBattery", RRF_RT_REG_SZ, nullptr, buf, &size) ==
-        ERROR_SUCCESS) {
-        std::wstring v = buf;
-        if (!v.empty() && v[0] == L'"') v = v.substr(1, v.find(L'"', 1) - 1);
-        cands.push_back(v);
-    }
-    if (ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Programs\\BatteryHub\\BatteryHub.exe", buf, MAX_PATH)) cands.push_back(buf);
-    if (ExpandEnvironmentStringsW(IsWow64() ? L"%ProgramW6432%\\BatteryHub\\BatteryHub.exe" : L"%ProgramFiles%\\BatteryHub\\BatteryHub.exe", buf, MAX_PATH))
-        cands.push_back(buf);
-    for (auto& c : cands)
-        if (GetFileAttributesW(c.c_str()) != INVALID_FILE_ATTRIBUTES && BatteryHubOk(c)) return c;
-    return L"";
-}
-
-
-// A small reader for its one-line JSON: an array of flat objects (strings, numbers, booleans).
-static std::vector<DevBattery> ParseHubJson(const std::string& j) {
-    std::vector<DevBattery> out;
-    size_t i = 0;
-    auto ws = [&] {
-        while (i < j.size() && isspace((unsigned char)j[i])) i++;
-    };
-    auto str = [&]() -> std::wstring {
-        std::string o;
-        if (i >= j.size() || j[i] != '"') return L"";
-        i++;
-        while (i < j.size() && j[i] != '"') {
-            if (j[i] == '\\' && i + 1 < j.size()) {
-                char c = j[++i];
-                if (c == 'n') o += '\n';
-                else if (c == 't') o += '\t';
-                else if (c == 'u' && i + 4 < j.size()) {
-                    unsigned v = strtoul(j.substr(i + 1, 4).c_str(), nullptr, 16);
-                    i += 4;
-                    if (v < 0x80) o += (char)v;
-                    else if (v < 0x800) {
-                        o += (char)(0xC0 | (v >> 6));
-                        o += (char)(0x80 | (v & 63));
-                    } else {
-                        o += (char)(0xE0 | (v >> 12));
-                        o += (char)(0x80 | ((v >> 6) & 63));
-                        o += (char)(0x80 | (v & 63));
-                    }
-                } else o += c;
-            } else o += j[i];
-            i++;
-        }
-        i++;
-        int n = MultiByteToWideChar(CP_UTF8, 0, o.c_str(), (int)o.size(), nullptr, 0);
-        std::wstring w(n, L'\0');
-        MultiByteToWideChar(CP_UTF8, 0, o.c_str(), (int)o.size(), w.data(), n);
-        return w;
-    };
-    ws();
-    if (i >= j.size() || j[i] != '[') return out;
-    i++;
-    while (i < j.size()) {
-        ws();
-        if (j[i] == ']') break;
-        if (j[i] == ',') {
-            i++;
-            continue;
-        }
-        if (j[i] != '{') break;
-        i++;
-        DevBattery d;
-        bool connected = true;
-        std::wstring level;
-        while (i < j.size()) {
-            ws();
-            if (j[i] == '}') {
-                i++;
-                break;
-            }
-            if (j[i] == ',') {
-                i++;
-                continue;
-            }
-            std::wstring k = str();
-            ws();
-            if (i < j.size() && j[i] == ':') i++;
-            ws();
-            if (i < j.size() && j[i] == '"') {
-                std::wstring v = str();
-                if (k == L"key") d.key = L"hub:" + v;
-                else if (k == L"name") d.name = v;
-                else if (k == L"via") d.via = v;
-                else if (k == L"kind") d.kind = v;
-                else if (k == L"level") level = v;
-            } else {
-                size_t st = i;
-                while (i < j.size() && j[i] != ',' && j[i] != '}') i++;
-                std::string v = j.substr(st, i - st);
-                while (!v.empty() && isspace((unsigned char)v.back())) v.pop_back();
-                if (k == L"percent") d.percent = atoi(v.c_str());
-                else if (k == L"charging") d.charging = v == "true";
-                else if (k == L"connected") connected = v == "true";
-            }
-        }
-        if (d.percent < 0 && !level.empty()) {
-            std::wstring l = level;
-            for (auto& c : l) c = towlower(c);
-            d.percent = l.find(L"full") != std::wstring::npos ? 100 : l.find(L"high") != std::wstring::npos ? 80 : l.find(L"med") != std::wstring::npos ? 50
-                      : l.find(L"low") != std::wstring::npos ? 20 : l.find(L"crit") != std::wstring::npos ? 5 : -1;
-        }
-        if (connected && !d.name.empty()) out.push_back(d);
-    }
-    return out;
-}
-
-static std::vector<DevBattery> RunBatteryHub(const std::wstring& exe) {
-    std::vector<DevBattery> out;
-    SECURITY_ATTRIBUTES sa = {sizeof(sa), nullptr, TRUE};
-    HANDLE rd = nullptr, wr = nullptr;
-    if (!CreatePipe(&rd, &wr, &sa, 0)) return out;
-    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
-    STARTUPINFOW si = {sizeof(si)};
-    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-    si.hStdOutput = wr;
-    si.hStdError = wr;
-    PROCESS_INFORMATION pi = {};
-    std::wstring cmd = L"\"" + exe + L"\" --json";
-    std::wstring dir = exe.substr(0, exe.find_last_of(L'\\'));
-    BOOL ok = CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, nullptr, dir.c_str(), &si, &pi);
-    CloseHandle(wr);
-    if (!ok) {
-        CloseHandle(rd);
-        Wh_Log(L"batteries: BatteryHub didn't start (%u)", GetLastError());
-        return out;
-    }
-    std::string text;
-    DWORD start = GetTickCount();
-    for (;;) {
-        // (checked every turn: a program that never stops writing still ends here)
-        AcquireSRWLockShared(&g_devs.lock);
-        bool stopping = g_devs.stop;
-        ReleaseSRWLockShared(&g_devs.lock);
-        if (stopping || GetTickCount() - start > 20000 || text.size() > 256 * 1024) {
-            TerminateProcess(pi.hProcess, 1);
-            break;
-        }
-        DWORD avail = 0;
-        if (PeekNamedPipe(rd, nullptr, 0, nullptr, &avail, nullptr) && avail) {
-            char buf[4096];
-            DWORD got = 0;
-            if (ReadFile(rd, buf, std::min<DWORD>(avail, sizeof(buf)), &got, nullptr) && got) text.append(buf, got);
-            continue;
-        }
-        if (WaitForSingleObject(pi.hProcess, 100) == WAIT_OBJECT_0) {
-            DWORD got = 0;
-            char buf[4096];
-            while (text.size() < 256 * 1024 && PeekNamedPipe(rd, nullptr, 0, nullptr, &avail, nullptr) && avail &&
-                   ReadFile(rd, buf, std::min<DWORD>(avail, sizeof(buf)), &got, nullptr) && got)
-                text.append(buf, got);
-            break;
-        }
-    }
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
-    CloseHandle(rd);
-    size_t a = text.find('[');
-    if (a != std::string::npos) out = ParseHubJson(text.substr(a));
-    Wh_Log(L"batteries: BatteryHub gave %d devices", (int)out.size());
-    return out;
-}
 
 static std::vector<DevBattery> ReadXbox() {
     std::vector<DevBattery> out;
@@ -16884,30 +16702,12 @@ static DWORD WINAPI DevWorker(void*) {
         AcquireSRWLockExclusive(&g_devs.lock);
         bool stop = g_devs.stop;
         on = g_devs.on;
-        bool tried = g_devs.hubTried;
-        std::wstring exe = g_devs.hubExe;
-        DWORD hubAt = g_devs.hubAt;
         ReleaseSRWLockExclusive(&g_devs.lock);
         if (stop) break;
         if (!on) continue;
-        std::vector<DevBattery> xbox = ReadXbox(), hub;
-        bool runHub = false;
-        if (!tried) {
-            exe = BatteryHubExe();
-            tried = true;
-        }
-        if (g_devHubOn && !exe.empty() && (!hubAt || GetTickCount() - hubAt > 5 * 60 * 1000)) runHub = true;
-        if (!g_devHubOn) hub.clear();
-        if (runHub) hub = RunBatteryHub(exe);
+        std::vector<DevBattery> xbox = ReadXbox();
         AcquireSRWLockExclusive(&g_devs.lock);
         g_devs.xbox = xbox;
-        g_devs.hubTried = tried;
-        g_devs.hubExe = exe;
-        if (!g_devHubOn) g_devs.hub.clear();
-        if (runHub) {
-            g_devs.hub = hub;
-            g_devs.hubAt = GetTickCount();
-        }
         ReleaseSRWLockExclusive(&g_devs.lock);
         if (g_msgWnd) PostMessageW(g_msgWnd, WM_APP_DEVREAD, 0, 0);
     }
@@ -16925,14 +16725,6 @@ static void DevSetOn(bool on) {
     SetEvent(g_devs.ev);
 }
 
-static void DevRefreshHub() {
-    AcquireSRWLockExclusive(&g_devs.lock);
-    g_devs.hubAt = 0;
-    g_devs.hubTried = false;
-    ReleaseSRWLockExclusive(&g_devs.lock);
-    if (g_devs.ev) SetEvent(g_devs.ev);
-}
-
 static void DevSignalStop() {
     if (!g_devs.thread) return;
     AcquireSRWLockExclusive(&g_devs.lock);
@@ -16944,14 +16736,102 @@ static void DevJoin(DWORD deadline) {
     if (JoinWorker(g_devs.thread, g_devs.ev, deadline)) g_devs.stop = false;
 }
 
+// BatteryHub (ferloom's, batteryhub-taskbar.exe) reads USB receivers (Logitech, Razer...) that Windows doesn't.
+// With its "Show as notification-area icons" on, each device is a tray icon whose tip is "<name>: <n>%", plus
+// " (charging)" in its own language; Nimbus already gets those icons (see the tray), so the levels are read from
+// there. Nothing is run and none of its code is here. (Its CPU / GPU / RAM icons are left out.)
+static bool IsHubIcon(const TrayIcon& t) { return !_wcsicmp(PathFindFileNameW(t.path.c_str()), L"batteryhub-taskbar.exe"); }
+static const wchar_t* DevKindOf(const std::wstring& name) {
+    std::wstring n = name;
+    CharLowerBuffW(n.data(), (DWORD)n.size());
+    auto has = [&](std::initializer_list<const wchar_t*> ws) {
+        return std::any_of(ws.begin(), ws.end(), [&](const wchar_t* w) { return n.find(w) != std::wstring::npos; });
+    };
+    if (has({L"mouse", L"mice", L"deathadder", L"viper", L"basilisk", L"superlight", L"g pro", L"g502", L"g305", L"g703", L"mx master",
+             L"mx anywhere", L"pulsar", L"lamzu", L"model o", L"model d", L"finalmouse", L"pulsefire", L"zowie"}))
+        return L"mouse";
+    if (has({L"keyboard", L"teclado", L"mx keys", L"azoth", L"keychron", L"k70", L"k100"})) return L"keyboard";
+    if (has({L"controller", L"gamepad", L"dualsense", L"dualshock", L"controle", L"8bitdo", L"flydigi", L"gamesir"})) return L"gamepad";
+    if (has({L"phone", L"celular"})) return L"phone";
+    if (has({L"headset", L"headphone", L"buds", L"airpods", L"arctis", L"earbud", L"fone", L"g435", L"g535", L"g733", L"cloud",
+             L"blackshark", L"kraken", L"barracuda", L"inzone", L"astro", L"quantum", L"virtuoso", L"hs80", L"wh-1000"}))
+        return L"headset";
+    return L"other";
+}
+static bool HubTip(const std::wstring& tip, DevBattery& d) {
+    size_t at = std::wstring::npos;  // (the last ": " followed by a number and "%")
+    for (size_t p = tip.find(L": "); p != std::wstring::npos; p = tip.find(L": ", p + 1)) {
+        size_t e = p + 2;
+        while (e < tip.size() && iswdigit(tip[e])) e++;
+        if (e > p + 2 && e < tip.size() && tip[e] == L'%') at = p;
+    }
+    if (at == std::wstring::npos || !at) return false;
+    std::wstring name = tip.substr(0, at), rest = tip.substr(at + 2);
+    if (rest.find(L"°C") != std::wstring::npos) return false;
+    for (const wchar_t* sys : {L"CPU", L"GPU", L"RAM"})
+        if (!_wcsicmp(name.c_str(), sys)) return false;
+    // ("charging" in each of its languages, from its lang folder)
+    static const wchar_t* const kCharging[] = {
+        L"charging", L"carregando", L"cargando", L"en charge", L"in carica", L"lädt", L"opladen", L"laddar",
+        L"ładowanie", L"nabíjí se", L"töltés", L"se încarcă", L"şarj oluyor",
+        L"mengisi daya", L"đang sạc", L"заряжается",
+        L"заряджається", L"充電中", L"充电中",
+        L"충전 중", L"กำลังชาร์จ"};
+    d = {};
+    d.name = name;
+    d.key = L"hub:" + name;
+    d.via = L"BatteryHub";
+    d.kind = DevKindOf(name);
+    d.percent = std::clamp(_wtoi(rest.c_str()), 0, 100);
+    for (const wchar_t* w : kCharging)
+        if (rest.find(std::wstring(L"(") + w + L")") != std::wstring::npos) d.charging = true;
+    return true;
+}
+static std::vector<DevBattery> HubDevices() {
+    std::vector<DevBattery> v;
+    for (auto& t : g_tray) {
+        DevBattery d;
+        if (IsHubIcon(t) && HubTip(t.tip, d)) v.push_back(d);
+    }
+    return v;
+}
+// Where BatteryHub is: 2 its icons are in the tray, 1 running without them (the option is off), 0 installed and
+// closed, -1 not installed. (the process is looked for at most every 5 s)
+static int HubState() {
+    if (std::any_of(g_tray.begin(), g_tray.end(), [](const TrayIcon& t) { return IsHubIcon(t); })) return 2;
+    static DWORD at = 0;
+    static int last = -1;
+    DWORD now = GetTickCount();
+    if (at && now - at < 5000) return last;
+    at = now;
+    last = -1;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W pe = {sizeof(pe)};
+        for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe))
+            if (!_wcsicmp(pe.szExeFile, L"batteryhub-taskbar.exe")) {
+                last = 1;
+                break;
+            }
+        CloseHandle(snap);
+    }
+    if (last < 0) {
+        wchar_t buf[MAX_PATH];
+        if (ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Programs\\BatteryHub\\Taskbar\\batteryhub-taskbar.exe", buf, MAX_PATH) &&
+            GetFileAttributesW(buf) != INVALID_FILE_ATTRIBUTES)
+            last = 0;
+    }
+    return last;
+}
+
 // Everything known now: BatteryHub's first (it knows receivers), then Bluetooth, then Xbox, one per name.
 static std::vector<DevBattery> DevicesNow() {
     std::vector<DevBattery> v;
     // (off in general but forced on by one monitor: that dock still needs them; every other place asks for
     // its own switch before calling this)
     if (!ExtraPlace(StDevices) && !g_devForced) return v;
+    v = HubDevices();
     AcquireSRWLockShared(&g_devs.lock);
-    v = g_devs.hub;
     std::vector<DevBattery> xbox = g_devs.xbox;
     ReleaseSRWLockShared(&g_devs.lock);
     auto has = [&](const std::wstring& name) {
@@ -16972,20 +16852,6 @@ static std::vector<DevBattery> DevicesNow() {
     for (auto& x : xbox)
         if (!has(x.name)) v.push_back(x);
     return v;
-}
-
-static bool BatteryHubFound() {
-    AcquireSRWLockShared(&g_devs.lock);
-    bool f = !g_devs.hubExe.empty();
-    ReleaseSRWLockShared(&g_devs.lock);
-    return f;
-}
-// Looked for and not there (or older than 1.1): said in the settings, so turning it on isn't silent.
-static bool BatteryHubMissing() {
-    AcquireSRWLockShared(&g_devs.lock);
-    bool m = g_devs.hubTried && g_devs.hubExe.empty();
-    ReleaseSRWLockShared(&g_devs.lock);
-    return m;
 }
 
 // A notification when one drops to 20% and again at 10% (once each, until it charges).
@@ -17297,7 +17163,8 @@ static float PanelPrivacy(float y) {
 static float PanelDevices(float y) {
     BtAsk();
     auto devs = DevicesNow();
-    FHeader(y, L2(L"Aparelhos", L"Devices"), BatteryHubFound() ? L"+ BatteryHub" : L"");
+    int hub = HubState();
+    FHeader(y, L2(L"Aparelhos", L"Devices"), hub == 2 ? L"+ BatteryHub" : L"");
     if (devs.empty()) {
         FText(L2(L"Nenhum aparelho sem fio informando bateria agora.", L"No wireless device reporting a battery now."), g_fly.fSmall.Get(), kFlyPad, y,
               kFlyW - kFlyPad * 2, 22, FSub());
@@ -17320,27 +17187,20 @@ static float PanelDevices(float y) {
     FSep(y);
     y = FSwitch(y, L2(L"Avisar com bateria fraca (20% e 10%)", L"Warn on low battery (20% and 10%)"), CfgInt(L"devAlerts") != 0,
                 [] { CfgSetQuiet(L"devAlerts", CfgInt(L"devAlerts") ? L"0" : L"1"); }) + 6;
-    if (BatteryHubFound()) {
-        y = FSwitch(y, L2(L"Usar o BatteryHub (receptores USB)", L"Use BatteryHub (USB receivers)"), CfgInt(L"devHub") != 0, [] {
-                CfgSetQuiet(L"devHub", CfgInt(L"devHub") ? L"0" : L"1");
-                g_devHubOn = CfgInt(L"devHub") != 0;
-                DevRefreshHub();
-            }) + 2;
-        FText(L2(L"Ligado, o Nimbus abre o BatteryHub escondido a cada 5 minutos só pra ler as baterias (ele fecha sozinho).",
-                 L"On, Nimbus runs BatteryHub hidden every 5 minutes just to read the batteries (it closes by itself)."),
-              g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 36, FSub());
-        y += 40;
-        if (CfgInt(L"devHub")) FLink(y, L2(L"Ler o BatteryHub agora", L"Read BatteryHub now"), [] { DevRefreshHub(); });
-    } else {
-        FText(L2(L"Receptores USB (Logitech, Razer…) aparecem aqui com o BatteryHub instalado, um programa à parte e gratuito.",
-                 L"USB receivers (Logitech, Razer…) show here with BatteryHub installed, a separate free program."),
-              g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 36, FSub());
-        y += 40;
+    if (hub == 2) return y;
+    FText(hub == 1   ? L2(L"Para ver aqui os receptores USB, ligue no BatteryHub: botão direito › Widget › Show as notification-area icons.",
+                          L"To see USB receivers here, turn on in BatteryHub: right-click › Widget › Show as notification-area icons.")
+          : hub == 0 ? L2(L"O BatteryHub está instalado mas fechado. Aberto, os receptores USB dele aparecem aqui.",
+                          L"BatteryHub is installed but closed. Open, its USB receivers show here.")
+                     : L2(L"Receptores USB (Logitech, Razer…) aparecem aqui com o BatteryHub, um programa à parte e gratuito.",
+                          L"USB receivers (Logitech, Razer…) show here with BatteryHub, a separate free program."),
+          g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 36, FSub());
+    y += 40;
+    if (hub < 0)
         FLink(y, L2(L"Conhecer o BatteryHub", L"About BatteryHub"), [] {
             CloseFlyout();
             OpenUri(L"https://github.com/ferloom/Wireless-Device-Battery-Monitor");
         });
-    }
     return y;
 }
 
@@ -20361,6 +20221,32 @@ static void EdgeWatch(Dock& d, POINT pt, DWORD now) {
     }
 }
 
+// Auto-hide "only when a window covers it" (intelli-hide): whether a window the dock lists (IsTaskWindow:
+// visible, not minimized, not cloaked) overlaps the place the dock takes when it is out. Maximized windows count;
+// the desktop, Nimbus' own bands and overlays don't. Looked at every 250 ms at most (EnumWindows).
+struct CoverLook {
+    RECT area;
+    bool hit;
+};
+static BOOL CALLBACK CoverEnum(HWND h, LPARAM lp) {
+    auto* l = (CoverLook*)lp;
+    if (IsIconic(h) || !IsTaskWindow(h)) return TRUE;
+    RECT r{}, x;
+    if (FAILED(DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r))) && !GetWindowRect(h, &r)) return TRUE;
+    if (!IntersectRect(&x, &r, &l->area)) return TRUE;
+    l->hit = true;
+    return FALSE;
+}
+static bool DockCovered(Dock& d, DWORD now) {
+    if (d.coveredAt && now - d.coveredAt < 250) return d.covered;
+    d.coveredAt = now;
+    CoverLook look{DockRectToScreen(d, d.pill), false};
+    InflateRect(&look.area, 4, 4);
+    if (IsRectEmpty(&look.area)) return d.covered = false;
+    EnumWindows(CoverEnum, (LPARAM)&look);
+    return d.covered = look.hit;
+}
+
 static void Poll() {
     POINT pt;
     GetCursorPos(&pt);
@@ -20407,7 +20293,7 @@ static void Poll() {
             bool overDock = d.visible && onMon && q.y >= top && q.x >= d.pill.left - 8 && q.x <= d.pill.right + 8;
             if (g_prev.visible && g_prev.dock == &d && CursorInPreview(pt)) overDock = true;
             if (StartOpenOn(d) || FlyoutOpenOn(d)) overDock = true;
-            if (atEdge || overDock || d.menuOpen) {
+            if (atEdge || overDock || d.menuOpen || (d.cfg.hideOnlyCovered && !DockCovered(d, now))) {
                 want = true;
                 d.outsideSince = now;
             } else if (d.wantShown && now - d.outsideSince >= (DWORD)(d.cfg.hideDelay >= 0 ? d.cfg.hideDelay : g_set.hideDelay)) {
@@ -20672,7 +20558,7 @@ static void MonSet(const std::wstring& id, const wchar_t* field, const std::wstr
 // A monitor's own position, look and status items ("stat.<item>") only count while its "advanced" is 1. That
 // used to be a switch in Settings > Monitors; now the window turns it on by itself (see MonOwnSet).
 static const wchar_t* const kMonLook[] = {L"edge", L"align", L"iconSize", L"iconGap", L"animation", L"magnification", L"tintColor",
-                                          L"tintOpacity", L"bottomGap", L"hideDelay"};
+                                          L"tintOpacity", L"bottomGap", L"hideDelay", L"hideWhen"};
 static bool MonGuarded(const std::wstring& field) {
     if (!field.rfind(L"stat.", 0)) return true;
     for (auto* k : kMonLook)
@@ -23621,6 +23507,14 @@ static void PageDock(float& y, float x, float w) {
                         [] { return CfgInt(L"autoHide") != 0; }, true,
                         L2(L"Só com Esconder sozinha ligada.", L"Only with Auto-hide on.")),
              L"hideDelay", [](SwRow& r, int i) { r.enabled = [i] { return MonHideOn(i); }; });
+    WithMons(hide, When(RSeg(L2(L"Quando esconder", L"When to hide"),
+                             L2(L"Só com uma janela por cima: na área de trabalho ela fica à mostra.",
+                                L"Only under a window: on the desktop it stays out."),
+                             L"hideWhen",
+                             {{L"sempre", L2(L"Sempre", L"Always")}, {L"janela", L2(L"Só com janela por cima", L"Only under a window")}}),
+                        [] { return CfgInt(L"autoHide") != 0; }, true,
+                        L2(L"Só com Esconder sozinha ligada.", L"Only with Auto-hide on.")),
+             L"hideWhen", [](SwRow& r, int i) { r.enabled = [i] { return MonHideOn(i); }; });
     Card(std::move(hide), y, x, w);
     Section(y, x, w, L2(L"Ícones dos apps", L"App icons"));
     Card({RToggle(L2(L"Número de notificações nos ícones", L"Notification count on the icons"),
@@ -23774,14 +23668,20 @@ static void PageItens(float& y, float x, float w) {
     {
         // (the two below only matter with the devices' batteries showing somewhere)
         auto devOn = [] { return PlaceMask(L"devPlace") != 0; };
-        bool hubGone = CfgInt(L"devHub") && BatteryHubMissing();
-        SwRow hub = RToggle(L2(L"Ler receptores USB com o BatteryHub", L"Read USB receivers with BatteryHub"),
-                            hubGone ? L2(L"Instale o BatteryHub 1.1 ou mais novo pela página dele no GitHub.",
-                                         L"Install BatteryHub 1.1 or newer from its GitHub page.")
-                                    : L2(L"Para mouses e fones Logitech, Razer e outros. Precisa do BatteryHub instalado.",
-                                         L"For Logitech, Razer and other mice and headsets. Needs BatteryHub installed."),
-                            L"devHub");
-        if (hubGone) hub.chip = [] { return std::pair<std::wstring, int>(L2(L"BatteryHub não encontrado", L"BatteryHub not found"), ChipWarn); };
+        int hs = HubState();
+        SwRow hub = RInfo(L2(L"Receptores USB com o BatteryHub", L"USB receivers with BatteryHub"),
+                          hs == 2   ? L2(L"Lidos dos ícones dele na bandeja. Nada mais a fazer.", L"Read from its tray icons. Nothing else to do.")
+                          : hs == 1 ? L2(L"Ligue no BatteryHub: botão direito › Widget › Show as notification-area icons.",
+                                         L"Turn on in BatteryHub: right-click › Widget › Show as notification-area icons.")
+                          : hs == 0 ? L2(L"Instalado mas fechado: abra o BatteryHub.", L"Installed but closed: open BatteryHub.")
+                                    : L2(L"Para mouses e fones Logitech, Razer e outros: instale o BatteryHub (programa à parte e gratuito).",
+                                         L"For Logitech, Razer and other mice and headsets: install BatteryHub (a separate free program)."));
+        hub.id = L"devHub";
+        if (hs < 0) {
+            hub.ctl = CtlButtons;
+            hub.buttons = {{L2(L"Conhecer", L"About"), [] { OpenUri(L"https://github.com/ferloom/Wireless-Device-Battery-Monitor"); }}};
+        }
+        if (hs == 2) hub.chip = [] { return std::pair<std::wstring, int>(L2(L"lendo", L"reading"), ChipOutline); };
         Card({When(RToggle(L2(L"Avisar quando a bateria de um aparelho estiver fraca", L"Warn when a device's battery is low"),
                            L2(L"Uma notificação em 20% e outra em 10%.", L"One notification at 20% and another at 10%."), L"devAlerts"),
                    devOn),
@@ -25364,6 +25264,7 @@ static std::vector<MonDiff> MonDiffs(int mi) {
         {L"magnification", L"Tamanho do zoom", L"Zoom size", PgDock},
         {L"autoHide", L"Esconder sozinha", L"Auto-hide", PgDock},
         {L"hideDelay", L"Tempo até esconder", L"Delay before hiding", PgDock},
+        {L"hideWhen", L"Quando esconder (só com janela por cima)", L"When to hide (only under a window)", PgDock},
         {L"tintColor", L"Cor do vidro", L"Glass color", PgGeral},
         {L"tintOpacity", L"Força da cor do vidro", L"Glass color strength", PgGeral},
         {L"showStart", L"Botão Iniciar", L"Start button", PgIniciar},
@@ -26038,7 +25939,9 @@ static void PageNovidades(float& y, float x, float w) {
             {L"Arquivos recentes de cada app no botão direito (dock e Iniciar).", L"Each app's recent files on right-click (dock and Start)."},
             {L"Executar como administrador no botão direito da dock e do Iniciar.", L"Run as administrator from the right-click menu of the dock and of Start."},
             {L"Se a barra cair, a do Windows volta na hora e o Nimbus reabre sozinho.", L"If the bar crashes, Windows' taskbar comes back right away and Nimbus reopens by itself."},
-            {L"Se uma dock some, o Nimbus refaz a dock e, se ela não voltar, reinicia sozinho.", L"If a dock goes missing, Nimbus makes it again and, if it doesn't come back, restarts by itself."}}},
+            {L"Se uma dock some, o Nimbus refaz a dock e, se ela não voltar, reinicia sozinho.", L"If a dock goes missing, Nimbus makes it again and, if it doesn't come back, restarts by itself."},
+            {L"Esconder sozinha só quando uma janela cobre a dock: na área de trabalho ela fica à mostra (Dock › Esconder › Quando esconder).",
+             L"Auto-hide only while a window covers the dock: on the desktop it stays out (Dock › Hiding › When to hide)."}}},
           {L"Iniciar e busca", L"Start and search",
            {{L"A busca do Iniciar faz coisas: contas, unidades, janelas abertas, bloquear, suspender, timer, nota, esvaziar a lixeira.",
              L"Start's search does things: sums, units, open windows, lock, sleep, timer, note, empty the Recycle Bin."},
@@ -26047,7 +25950,9 @@ static void PageNovidades(float& y, float x, float w) {
             {L"O menu de energia mostra o caminho do modo de segurança a partir de \"Reiniciar nas opções avançadas\".",
              L"The power menu shows the way to safe mode from \"Restart to advanced options\"."}}},
           {L"Itens", L"Items",
-           {{L"Microfone e câmera em uso: um ponto no ícone deles; clique para ver qual app.", L"Microphone and camera in use: a dot on their icon; click it to see which app."}}},
+           {{L"Microfone e câmera em uso: um ponto no ícone deles; clique para ver qual app.", L"Microphone and camera in use: a dot on their icon; click it to see which app."},
+            {L"Baterias do BatteryHub novo (receptores USB), lidas dos ícones dele na bandeja; o Nimbus não abre mais o BatteryHub.",
+             L"Batteries from the new BatteryHub (USB receivers), read from its tray icons; Nimbus no longer runs BatteryHub."}}},
           {L"Bandeja e notificações", L"Tray and notifications",
            {{L"Um app da bandeja fixado fica na dock mesmo com a Bandeja na Central ou no Iniciar.", L"A pinned tray app stays in the dock even with the tray in the Center or Start."},
             {L"Notificações de balão da bandeja com o ícone e o nome do app.", L"Tray balloon notifications with the app's icon and name."}}},
@@ -26185,11 +26090,12 @@ static const std::vector<WizQ>& WizQuestions() {  // (in WizId order)
          {{L"Flutuante", L"Floating", L"Uma pílula solta no centro, como no macOS.", L"A loose pill in the middle, like macOS.", true},
           {L"Barra inteira", L"Full width", L"Cola embaixo de ponta a ponta, como a barra do Windows.", L"Across the bottom, like the Windows taskbar.", false}},
          {L"format", L"iconSize", L"iconGap", L"bottomGap"}, {{PgDock, 0}}},
-        {0, 1, L"Esconder", L"Auto-hide", L"Ela some quando você não usa?", L"Does it hide when you're not using it?",
+        {0, 21, L"Esconder", L"Auto-hide", L"Ela some quando você não usa?", L"Does it hide when you're not using it?",
          L"Escondida, ela volta quando o mouse encosta na borda.", L"Hidden, it comes back when the mouse touches the edge.",
          {{L"Sim, esconder sozinha", L"Yes, hide by itself", L"Mais espaço para as janelas.", L"More room for windows.", true},
+          {L"Só com uma janela por cima", L"Only under a window", L"Na área de trabalho ela fica à mostra.", L"On the desktop it stays out.", false},
           {L"Não, sempre à mostra", L"No, always visible", L"Sempre visível.", L"Always there.", false}},
-         {L"autoHide", L"hideDelay"}, {{PgDock, 0}}},
+         {L"autoHide", L"hideWhen", L"hideDelay"}, {{PgDock, 0}}},
         {0, 1, L"Animação", L"Animation", L"O que acontece ao passar o mouse nos ícones?", L"What happens when the mouse goes over the icons?", L"",
          L"",
          {{L"Zoom", L"Zoom", L"A onda do macOS.", L"The macOS wave.", true},
@@ -26248,11 +26154,11 @@ static const std::vector<WizQ>& WizQuestions() {  // (in WizId order)
          {L"notesPlace"}, {{PgItens, 0}}},
         {2, 20, L"Aparelhos sem fio", L"Wireless devices", L"Mostrar a bateria de fones, mouses e controles sem fio?",
          L"Show the battery of wireless headsets, mice and controllers?",
-         L"Receptor USB (Logitech, Razer)? O BatteryHub se liga na página Itens.", L"A USB receiver (Logitech, Razer)? BatteryHub is turned on in the Items page.",
+         L"Receptor USB (Logitech, Razer)? Com o BatteryHub aberto, ele aparece também.", L"A USB receiver (Logitech, Razer)? With BatteryHub open, it shows too.",
          {{L"Na dock, com notificação", L"In the dock, with a notification", L"E uma notificação quando a bateria chega a 20% e a 10%.", L"And a notification when the battery gets to 20% and 10%.", true},
           {L"Na Central", L"In the Center", L"Dentro da Central, com a notificação.", L"Inside the Center, with the notification.", false},
           {L"Não", L"No", L"Sem baterias e sem notificações.", L"No batteries and no notifications.", false}},
-         {L"devPlace", L"devAlerts", L"devHub"}, {{PgItens, 0}}},
+         {L"devPlace", L"devAlerts"}, {{PgItens, 0}}},
         {2, 21, L"Microfone e câmera", L"Microphone and camera", L"Mostrar quando um app usa o microfone ou a câmera?",
          L"Show when an app uses the microphone or the camera?",
          L"Um ponto laranja (microfone) ou verde (câmera); clique para ver qual app.", L"An orange (microphone) or green (camera) dot; click it to see which app.",
@@ -26312,7 +26218,10 @@ static void WizApply(int q, int o) {
     switch (q) {
         case WzVisual: set(L"style", o == 0 ? L"nevoa" : o == 1 ? L"cristal" : o == 2 ? L"grafite" : L"aurora"); break;
         case WzDock: set(L"format", o == 0 ? L"dock" : L"fixa"); break;
-        case WzHide: set(L"autoHide", o == 0 ? L"1" : L"0"); break;
+        case WzHide:
+            set(L"autoHide", o < 2 ? L"1" : L"0");
+            if (o < 2) set(L"hideWhen", o == 1 ? L"janela" : L"sempre");
+            break;
         case WzAnim: set(L"animation", o == 0 ? L"zoom" : o == 1 ? L"elevar" : o == 2 ? L"foco" : L"nenhuma"); break;
         case WzPinned:
             set(L"pinCarousel", o == 0 ? L"0" : L"1");
@@ -26423,7 +26332,7 @@ static int WizCurrent(int q) {
             return v == L"nevoa" ? 0 : v == L"cristal" ? 1 : v == L"grafite" ? 2 : v == L"aurora" ? 3 : -1;
         }
         case WzDock: return CfgStr(L"format", L"dock") == L"fixa" ? 1 : 0;
-        case WzHide: return CfgInt(L"autoHide") ? 0 : 1;
+        case WzHide: return !CfgInt(L"autoHide") ? 2 : CfgStr(L"hideWhen", L"sempre") == L"janela" ? 1 : 0;
         case WzAnim: {
             std::wstring v = CfgStr(L"animation", L"zoom");
             return v == L"zoom" ? 0 : v == L"elevar" ? 1 : v == L"foco" ? 2 : 3;
