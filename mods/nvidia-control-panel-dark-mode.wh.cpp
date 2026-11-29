@@ -15,75 +15,48 @@
 /*
 # Dark Mode for NVIDIA Control Panel
 
-Applies a dark palette to the classic
- * NVIDIA Control Panel. The home page,
-navigation tree, menu bar, settings
- * lists, sliders, scroll bars, and tooltips
-use dark backgrounds. The mod
- * preserves the reference image on the desktop
-color settings page and the 3D
- * preview.
+Applies a dark palette to the classic NVIDIA Control Panel. The home page,
+navigation tree, menu bar, settings lists, sliders, scroll bars, and tooltips
+use dark backgrounds. The mod preserves the reference image on the desktop
+color settings page and the 3D preview.
 
 ![Manage Display Mode in the dark NVIDIA Control Panel](https://raw.githubusercontent.com/nghtwre-crypto/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png)
 
-Enable the mod and open NVIDIA Control Panel. If the panel was
- * already open,
-close and reopen it if a page still uses its old colors. To
- * return to the
-original appearance, disable the mod and reopen the
- * panel.
+Enable the mod and open NVIDIA Control Panel. If the panel was already open,
+close and reopen it if a page still uses its old colors. To return to the
+original appearance, disable the mod and reopen the panel.
 
-Tested with the English interface of NVIDIA Control Panel 8.1.969.0
- * on
-Windows 11 x64. Other versions and languages may render some
- * controls
-differently. This is a community project. Ongoing support is not
- * guaranteed.
+Tested with the English interface of NVIDIA Control Panel 8.1.969.0 on
+Windows 11 x64. Other versions and languages may render some controls
+differently. This is a community project. Ongoing support is not guaranteed.
 */
 // ==/WindhawkModReadme==
 
 /*
-Menu-bar drawing
- * references:
+Menu-bar drawing references:
 https://github.com/ramensoftware/windhawk-mods/blob/main/mods/dark-menus.wh.cpp
-(Mgg
- * Sk) https://github.com/adzm/win32-darkmode/tree/darkmenubar
+(Mgg Sk) https://github.com/adzm/win32-darkmode/tree/darkmenubar
 
-MIT
- * License
+MIT License
 
 Copyright (c) 2019 Richard Yu
 
-Permission is hereby granted, free of
- * charge, to any person obtaining a copy
-of this software and associated
- * documentation files (the "Software"), to deal
-in the Software without
- * restriction, including without limitation the rights
-to use, copy, modify,
- * merge, publish, distribute, sublicense, and/or sell
-copies of the Software,
- * and to permit persons to whom the Software is
-furnished to do so, subject to
- * the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission
- * notice shall be included in all
-copies or substantial portions of the
- * Software.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
- * EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
- * MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
- * EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
- * OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
- * DEALINGS IN THE
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
