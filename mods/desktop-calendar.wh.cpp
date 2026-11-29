@@ -1,14 +1,15 @@
 // ==WindhawkMod==
-// @id              calendario-escritorio
-// @name            Calendario de escritorio
-// @description     Calendarios y eventos en tu escritorio
+// @id              desktop-calendar
+// @name            Desktop Calendar
+// @name:es-ES      Calendario de escritorio
+// @description     Calendars and events on your desktop
+// @description:es-ES Calendarios y eventos en tu escritorio
 // @version         1.0
 // @author          SharkIT-sys
 // @github          https://github.com/SharkIT-sys
 // @license         MIT
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -lgdi32 -luser32 -lwinhttp
+// @include         windhawk.exe
+// @compilerOptions -lgdi32 -luser32 -lwinhttp -lshell32
 // ==/WindhawkMod==
 
 /*
@@ -37,126 +38,188 @@ SOFTWARE.
 
 // ==WindhawkModReadme==
 /*
-# Calendario de escritorio
+# Desktop Calendar
 
-Añade tus suscripciones iCalendar en Configuración. Admite enlaces HTTPS y
-webcal. Google ofrece una dirección secreta en formato iCal. En iCloud el
-enlace se obtiene activando Calendario público. Cualquiera con ese enlace
-de iCloud puede leer sus eventos. Conserva los enlaces de forma privada.
+A desktop calendar for Windows 11 with read-only iCalendar subscriptions.
+It runs in its own Windhawk tool process. English is the fallback language;
+Spanish Windows UI languages use Spanish controls. Month and weekday names
+follow the user's regional settings.
 
-Pulsa un día para ver la agenda. Usa la rueda sobre la agenda para recorrer
-los eventos y el botón de actualización para volver a consultar los enlaces.
-Arrastra desde el título para mover el panel durante la sesión.
+Add HTTPS or webcal subscriptions in Settings. Google Calendar provides a
+secret iCal address; iCloud provides a Public Calendar link. Anyone with a
+public iCloud link can read its events. Keep private calendar links secret.
 
-Cambia de vista con las pestañas Compacta, Mes, Semana, Día y Año. Elige
-la vista inicial y ajusta el ancho y la altura en Configuración.
-El mes completo y el año junto al reloj siguen el periodo que estás consultando.
-La cabecera usa el color de selección. Las modificaciones y cancelaciones
-individuales de eventos repetidos sustituyen su ocurrencia original.
-En la vista mensual, +N indica cuántos eventos del día quedan sin mostrar.
-La cabecera está centrada y los controles comparten la fila de las vistas.
-Activa Bloqueo para impedir cambios con clics, rueda o arrastre; el selector
-permanece disponible para desbloquear el calendario. Se recuerda al reiniciar.
-En Compacta, las casillas más altas muestran un punto por evento en varias
-filas, con +N cuando no caben todos.
-El botón de actualización gira mientras se consultan las suscripciones.
-El calendario no muestra mensajes ni contadores de suscripciones en el pie.
+Switch between Compact, Month, Week, Day and Year using the tabs. Select a
+date to see its agenda, use the wheel to scroll events, and drag the title
+to move the panel. Settings control the initial view, dimensions, opacity,
+colors and header clock. The full month and year follow the period being viewed.
+Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
+control stays available and the state is remembered after restarting.
 
-Las suscripciones son de solo lectura. Consulta el [README del proyecto](https://github.com/SharkIT-sys/calendar_desktop#readme)
-para conocer los límites de esta versión.
+Compact view shows colored event dots; Month view shows event labels.
+Both use +N for events that do not fit. The refresh icon rotates during a
+refresh. Failed downloads retain the last valid data in memory for that source.
+Import issues and download failures are logged in Windhawk.
 
-En Festivos puedes introducir el código INE de tu municipio o un enlace
-iCalendar de festivos. Los días festivos y los domingos aparecen en rojo.
-Datos municipales de [festivos.io](https://festivos.io/api) (CC BY 4.0).
+In Holidays, enter a five-digit Spanish INE municipality code (not a postal
+code), or an alternative holiday iCalendar URL. Published holidays and Sundays
+are highlighted. Municipal data comes from [festivos.io](https://festivos.io/api)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-El código del mod se distribuye bajo la [licencia MIT](https://github.com/SharkIT-sys/calendar_desktop/blob/main/LICENSE).
+## Network access
 
-## Capturas de pantalla
+Network access is off by default: all calendar URLs, the alternative holiday
+URL and the municipality code are empty. When configured, the widget sends
+HTTPS GET requests to each calendar URL and the alternative holiday URL.
+Otherwise, a valid municipality code enables three requests per refresh to
+`https://festivos.io/v1/<year>/municipio/<INE-code>.ics`, for the previous,
+current and next year. The year and municipality code are sent to festivos.io,
+revealing the approximate location. Calendar requests include the URL path
+and query, including any private access token. Requests happen on load, after
+settings changes, on manual refresh and every 15 minutes by default (minimum 5).
+WinHTTP uses automatic proxy detection, disables cookies and authentication,
+and identifies itself as `desktop-calendar/1.0`. Each response is limited to
+8 MiB of iCalendar text, parsed for display and never executed. Clear all
+subscription URLs and the municipality code to stop further network access.
 
-### Vista compacta
+See the [project README](https://github.com/SharkIT-sys/calendar_desktop#readme)
+for supported recurrence rules, exception handling and import limits.
+The mod's code uses the [MIT license](https://github.com/SharkIT-sys/calendar_desktop/blob/main/LICENSE).
 
-Mes con indicadores de eventos y la agenda del día seleccionado.
+## Screenshots
 
-![Vista compacta](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-compacta.png)
+The screenshots below show the Spanish interface.
 
-### Vista mensual
+### Compact view
 
-Eventos en etiquetas de color y contadores para las fechas con más citas.
+![Compact view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-compacta.png)
 
-![Vista mensual](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-mes.png)
+### Month view
 
-### Vista semanal
+![Month view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-mes.png)
 
-Siete columnas con los eventos de la semana y la agenda de la fecha seleccionada.
+### Week view
 
-![Vista semanal](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-semana.png)
+![Week view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-semana.png)
 
-### Vista diaria
+### Day view
 
-Agenda del día con el nombre del festivo cuando corresponde.
+![Day view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-dia.png)
 
-![Vista diaria](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-dia.png)
+### Year view
 
-### Vista anual
+![Year view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-ano.png)
 
-Los doce meses en un solo panel, con festivos y fechas señaladas.
+## Español
 
-![Vista anual](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-ano.png)
+Añade tus suscripciones HTTPS o webcal en Configuración. Cambia de vista con
+las pestañas Compacta, Mes, Semana, Día y Año. Pulsa una fecha para consultar
+su agenda y arrastra el título para mover el panel. Bloqueo impide los cambios
+con clics, rueda o arrastre y permite desbloquearlo con el mismo selector.
+Los meses y días siguen la configuración regional de Windows.
+
+### Acceso a la red
+
+Desactivado por defecto. Al configurar suscripciones, se envían peticiones
+HTTPS a sus enlaces, incluidos los tokens privados que contengan. Un código
+INE válido sin enlace alternativo genera tres peticiones a festivos.io por
+actualización: año anterior, actual y siguiente. El código y el año se envían
+a ese servicio y revelan la ubicación aproximada. Se consulta al cargar,
+guardar ajustes, pulsar actualizar y cada 15 minutos por defecto (mínimo 5).
+Se usa detección automática de proxy, sin cookies ni autenticación, con el
+agente `desktop-calendar/1.0`. Cada respuesta admite hasta 8 MiB de texto
+iCalendar, que solo se analiza para mostrarlo y nunca se ejecuta. Vacía todos
+los enlaces y el código municipal para detener el acceso posterior a la red.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
 - opacity: 94
-  $name: Opacidad del panel (%)
+  $name: Panel opacity (%)
+  $name:es-ES: Opacidad del panel (%)
 - opacityMode: background
-  $name: Aplicar transparencia
+  $name: Apply transparency
+  $name:es-ES: Aplicar transparencia
   $options:
+    - background: Background only
+    - total: Entire widget
+  $options:es-ES:
     - background: Solo al fondo
     - total: A todo el widget
 - width: 390
-  $name: Ancho del panel (px a 96 DPI)
+  $name: Panel width (px at 96 DPI)
+  $name:es-ES: Ancho del panel (px a 96 DPI)
 - height: 454
-  $name: Altura del panel (px a 96 DPI)
+  $name: Panel height (px at 96 DPI)
+  $name:es-ES: Altura del panel (px a 96 DPI)
 - showClock: true
-  $name: Mostrar reloj en la cabecera
-  $description: Muestra la hora local junto al mes completo y año de la vista consultada, en el color de selección.
+  $name: Show clock in the header
+  $name:es-ES: Mostrar reloj en la cabecera
+  $description: Show local time with the full month and year being viewed, in the selection color.
+  $description:es-ES: Muestra la hora local junto al mes completo y año de la vista consultada, en el color de selección.
 - initialView: compact
-  $name: Vista inicial
+  $name: Initial view
+  $name:es-ES: Vista inicial
   $options:
+    - compact: Compact month
+    - month: Month with events
+    - week: Week
+    - day: Day
+    - year: Year
+  $options:es-ES:
     - compact: Mensual compacta
     - month: Mensual con eventos
     - week: Semanal
     - day: Diaria
     - year: Anual
 - background: "#171D29"
-  $name: Color de fondo
+  $name: Background color
+  $name:es-ES: Color de fondo
 - text: "#EEF4FF"
-  $name: Color del texto
+  $name: Text color
+  $name:es-ES: Color del texto
 - accent: "#82D9CD"
-  $name: Color de selección
+  $name: Selection color
+  $name:es-ES: Color de selección
 - refresh: 15
-  $name: Intervalo de actualización (minutos)
+  $name: Refresh interval (minutes)
+  $name:es-ES: Intervalo de actualización (minutos)
+  $description: Refresh every 15 minutes by default, with a minimum of 5 minutes. Empty subscription fields disable network access.
+  $description:es-ES: Actualiza cada 15 minutos por defecto, con un mínimo de 5 minutos. Los campos de suscripción vacíos desactivan el acceso a la red.
 - holidays:
     - municipality: ""
-      $name: Municipio de los festivos (código INE, no postal)
-      $description: Cinco dígitos del INE. Madrid capital es 28079, aunque tu código postal sea distinto. Incluye festivos nacionales, autonómicos y locales publicados. Vacío para desactivar.
+      $name: Holiday municipality (INE code, not postal code)
+      $name:es-ES: Municipio de los festivos (código INE, no postal)
+      $description: Five-digit INE code. Madrid is 28079. Sends this code and the previous, current and next year to festivos.io each refresh to get published national, regional and local holidays. Leave empty to disable.
+      $description:es-ES: Cinco dígitos del INE. Madrid es 28079. Envía este código y el año anterior, actual y siguiente a festivos.io en cada actualización para obtener los festivos nacionales, autonómicos y locales publicados. Vacío para desactivar.
     - url: ""
-      $name: Enlace alternativo de festivos
-      $description: Una URL HTTPS o webcal sustituye la fuente municipal.
+      $name: Alternative holiday URL
+      $name:es-ES: Enlace alternativo de festivos
+      $description: An HTTPS or webcal URL replaces the municipal source.
+      $description:es-ES: Una URL HTTPS o webcal sustituye la fuente municipal.
     - color: "#FF7575"
-      $name: Color de festivos y domingos
+      $name: Holiday and Sunday color
+      $name:es-ES: Color de festivos y domingos
     - markSundays: true
-      $name: Resaltar los domingos
-  $name: Festivos
+      $name: Highlight Sundays
+      $name:es-ES: Resaltar los domingos
+  $name: Holidays
+  $name:es-ES: Festivos
 - sources:
-    - - name: "Mi calendario"
-        $name: Nombre
+    - - name: ""
+        $name: Name
+        $name:es-ES: Nombre
       - url: ""
-        $name: Enlace HTTPS o webcal
+        $name: HTTPS or webcal URL
+        $name:es-ES: Enlace HTTPS o webcal
       - color: "#82D9CD"
-        $name: Color de eventos
-  $name: Calendarios
+        $name: Event color
+        $name:es-ES: Color de eventos
+  $name: Calendars
+  $name:es-ES: Calendarios
+  $description: Up to 16 read-only iCalendar subscriptions. Leave URLs empty to disable calendar downloads.
+  $description:es-ES: Hasta 16 suscripciones iCalendar de solo lectura. Deja los enlaces vacíos para desactivar sus descargas.
 */
 // ==/WindhawkModSettings==
 
@@ -164,6 +227,7 @@ Los doce meses en un solo panel, con festivos y fechas señaladas.
 #include <windows.h>
 #include <windowsx.h>
 #include <winhttp.h>
+#include <shellapi.h>
 #include <algorithm>
 #include <atomic>
 #include <array>
@@ -229,13 +293,21 @@ constexpr UINT_PTR RefreshAnimationTimerId = 2;
 constexpr UINT RefreshAnimationInterval = 80;
 constexpr unsigned RefreshAnimationFrames = 24;
 constexpr size_t MaxEvents = 25000;
-constexpr wchar_t WindowClass[] = L"Windhawk.CalendarioEscritorio";
+constexpr wchar_t WindowClass[] = L"Windhawk.DesktopCalendar";
 HANDLE stopEvent, wakeEvent, readyEvent, uiThread, fetchThread;
 std::atomic<HWND> widget;
 std::atomic<bool> refreshing;
 std::mutex dataMutex;
 Settings pending;
 std::vector<Feed> feeds;
+
+bool StopRequested() {
+    return stopEvent && WaitForSingleObject(stopEvent, 0) != WAIT_TIMEOUT;
+}
+
+PCWSTR UiText(PCWSTR english, PCWSTR spanish) {
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH ? spanish : english;
+}
 
 std::wstring Setting(PCWSTR key) {
     PCWSTR raw = Wh_GetStringSetting(key);
@@ -257,13 +329,13 @@ bool ValidMunicipality(std::wstring_view code) {
 std::vector<Source> SourcesForYear(const Settings& config, int currentYear) {
     auto sources = config.sources;
     if (!config.holidayUrl.empty()) {
-        sources.push_back({L"Festivo", config.holidayUrl, config.holidayColor, true});
+        sources.push_back({UiText(L"Holiday", L"Festivo"), config.holidayUrl, config.holidayColor, true});
     } else if (ValidMunicipality(config.municipality)) {
         for (int offset : {0, 1, -1}) {
             const int year = currentYear + offset;
             auto url = L"https://festivos.io/v1/" + std::to_wstring(year) +
                 L"/municipio/" + config.municipality + L".ics";
-            sources.push_back({L"Festivo", std::move(url), config.holidayColor, true, year});
+            sources.push_back({UiText(L"Holiday", L"Festivo"), std::move(url), config.holidayColor, true, year});
         }
     }
     return sources;
@@ -307,7 +379,7 @@ void LoadSettings() {
         auto url = Trim(Setting((prefix + L"url").c_str()));
         if (url.empty()) continue;
         auto name = Setting((prefix + L"name").c_str());
-        if (name.empty()) name = L"Calendario " + std::to_wstring(index + 1);
+        if (name.empty()) name = UiText(L"Calendar ", L"Calendario ") + std::to_wstring(index + 1);
         next.sources.push_back({std::move(name), std::move(url),
             Color(Setting((prefix + L"color").c_str()), next.accent)});
     }
@@ -332,7 +404,7 @@ bool Download(std::wstring url, std::string& body) {
         parts.dwUserNameLength || parts.dwPasswordLength || !parts.dwHostNameLength)
         return false;
 
-    InternetHandle session{WinHttpOpen(L"CalendarioEscritorio/0.1",
+    InternetHandle session{WinHttpOpen(WH_MOD_ID L"/" WH_MOD_VERSION,
         WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0)};
     if (!session.value) return false;
     WinHttpSetTimeouts(session.value, 3000, 3000, 4000, 4000);
@@ -388,7 +460,9 @@ int Digits(std::string_view value) {
     return number;
 }
 
-Date ParseDate(std::string_view value, std::string_view zone = {}) {
+using TimeZoneCache = std::map<std::string, DYNAMIC_TIME_ZONE_INFORMATION, std::less<>>;
+
+Date ParseDate(std::string_view value, TimeZoneCache& timezones, std::string_view zone = {}) {
     if (value.size() != 8 && value.size() != 15 && value.size() != 16) return {};
     auto date = year(Digits(value.substr(0, 4))) /
         unsigned(Digits(value.substr(4, 2))) / unsigned(Digits(value.substr(6, 2)));
@@ -416,18 +490,32 @@ Date ParseDate(std::string_view value, std::string_view zone = {}) {
         auto match = std::find_if(std::begin(zones), std::end(zones),
                                   [&](const auto& item) { return item.first == zone; });
         if (match == std::end(zones)) return {};
-        DYNAMIC_TIME_ZONE_INFORMATION timezone{};
-        DWORD index = 0;
-        while (EnumDynamicTimeZoneInformation(index++, &timezone) == ERROR_SUCCESS) {
-            if (std::wcscmp(timezone.TimeZoneKeyName, match->second) == 0) break;
-            timezone.TimeZoneKeyName[0] = 0;
+        auto cached = timezones.find(zone);
+        if (cached == timezones.end()) {
+            DYNAMIC_TIME_ZONE_INFORMATION timezone{};
+            for (DWORD index = 0;; ++index) {
+                if (StopRequested()) return {};
+                if (EnumDynamicTimeZoneInformation(index, &timezone) != ERROR_SUCCESS) {
+                    timezone = {};
+                    break;
+                }
+                if (std::wcscmp(timezone.TimeZoneKeyName, match->second) == 0) break;
+            }
+            // Cache failed lookups too, so missing zones are not re-enumerated.
+            cached = timezones.emplace(std::string(zone), timezone).first;
         }
+        const auto& timezone = cached->second;
         if (!timezone.TimeZoneKeyName[0] ||
             !TzSpecificLocalTimeToSystemTimeEx(&timezone, &input, &utc)) return {};
     }
     if (!SystemTimeToTzSpecificLocalTimeEx(nullptr, &utc, &local)) return {};
     return {sys_days(year(local.wYear) / local.wMonth / local.wDay),
             local.wHour * 60 + local.wMinute, local.wSecond, true};
+}
+
+Date ParseDate(std::string_view value, std::string_view zone = {}) {
+    TimeZoneCache timezones;
+    return ParseDate(value, timezones, zone);
 }
 
 std::wstring EventTitle(std::string_view raw) {
@@ -440,7 +528,7 @@ std::wstring EventTitle(std::string_view raw) {
         }
         if (static_cast<unsigned char>(ch) >= 32) text += ch;
     }
-    if (text.empty()) return L"Sin título";
+    if (text.empty()) return UiText(L"Untitled", L"Sin título");
     int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
     std::wstring result(size, L'\0');
     MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), result.data(), size);
@@ -450,11 +538,13 @@ std::wstring EventTitle(std::string_view raw) {
 // Expand common rules in the source's time zone before converting each date.
 template<typename Emit>
 bool ExpandRule(std::string_view rule, std::string_view rawStart,
-                std::string_view zone, Date start, Emit emit) {
+                std::string_view zone, Date start, TimeZoneCache& timezones, Emit emit) {
+    if (StopRequested()) return false;
     std::string_view frequency;
     int interval = 1, count = INT_MAX;
     Date until;
     while (!rule.empty()) {
+        if (StopRequested()) return false;
         auto separator = rule.find(';');
         auto field = rule.substr(0, separator);
         auto equals = field.find('=');
@@ -464,7 +554,7 @@ bool ExpandRule(std::string_view rule, std::string_view rawStart,
         else if (name == "INTERVAL") interval = Digits(value);
         else if (name == "COUNT") count = Digits(value);
         else if (name == "UNTIL") {
-            until = ParseDate(value, value.ends_with("Z") ? "" : zone);
+            until = ParseDate(value, timezones, value.ends_with("Z") ? "" : zone);
             if (!until.valid) return false;
         } else return false;
         if (separator == rule.npos) break;
@@ -484,6 +574,7 @@ bool ExpandRule(std::string_view rule, std::string_view rawStart,
     }
     const int maxIndex = previous + 100000;
     for (int index = previous; index <= maxIndex && previous < count; ++index) {
+        if (index % 256 == 0 && StopRequested()) return false;
         int step = index * interval;
         sys_days day;
         if (frequency == "DAILY" || frequency == "WEEKLY") {
@@ -506,7 +597,7 @@ bool ExpandRule(std::string_view rule, std::string_view rawStart,
         std::snprintf(formatted, sizeof(formatted), "%04d%02u%02u", int(date.year()),
                       unsigned(date.month()), unsigned(date.day()));
         auto rawOccurrence = std::string(formatted) + std::string(rawStart.substr(8));
-        auto occurrence = ParseDate(rawOccurrence, zone);
+        auto occurrence = ParseDate(rawOccurrence, timezones, zone);
         if (!occurrence.valid) return false;
         if (until.valid && (occurrence.day > until.day ||
             (occurrence.day == until.day && occurrence.minute > until.minute && until.minute >= 0)))
@@ -518,6 +609,10 @@ bool ExpandRule(std::string_view rule, std::string_view rawStart,
 }
 
 bool ParseCalendar(std::string_view body, Feed& feed) {
+    if (StopRequested()) return false;
+    TimeZoneCache timezones;
+    size_t work = 0;
+    auto cancelled = [&] { return work++ % 256 == 0 && StopRequested(); };
     if (body.starts_with("\xef\xbb\xbf")) body.remove_prefix(3);
     if (!body.starts_with("BEGIN:VCALENDAR")) return false;
     std::string line;
@@ -527,7 +622,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
     };
     struct Component {
         Date start, end, recurrence;
-        std::wstring title = L"Sin título";
+        std::wstring title = UiText(L"Untitled", L"Sin título");
         std::string uid, rule, rawStart, startZone, rawRecurrence, recurrenceZone, stamp;
         std::vector<Occurrence> extra;
         std::vector<Date> excluded;
@@ -568,13 +663,13 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
             }
             if (name == "DTSTART") {
                 current.hasStart = true;
-                current.start = ParseDate(value, zone);
+                current.start = ParseDate(value, timezones, zone);
                 current.rawStart = value;
                 current.startZone = zone;
                 if (!current.start.valid) current.issues |= UnsupportedDate;
             }
             if (name == "DTEND") {
-                current.end = ParseDate(value, zone);
+                current.end = ParseDate(value, timezones, zone);
                 if (!current.end.valid) current.issues |= UnsupportedDate;
             }
             if (name == "UID") current.uid = value;
@@ -588,7 +683,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
             if (name == "RRULE") current.rule = value;
             if (name == "RECURRENCE-ID") {
                 current.hasRecurrence = true;
-                current.recurrence = ParseDate(value, zone);
+                current.recurrence = ParseDate(value, timezones, zone);
                 current.rawRecurrence = value;
                 current.recurrenceZone = zone;
                 if (!current.recurrence.valid) current.issues |= UnsupportedException;
@@ -602,9 +697,10 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
             if (name == "DURATION") current.issues |= UnsupportedDuration;
             if (name == "RDATE" || name == "EXDATE") {
                 while (!value.empty()) {
+                    if (cancelled()) return;
                     auto comma = value.find(',');
                     auto raw = value.substr(0, comma);
-                    auto date = ParseDate(raw, zone);
+                    auto date = ParseDate(raw, timezones, zone);
                     if (date.valid) {
                         if (name == "RDATE") current.extra.push_back({date, std::string(raw), std::string(zone)});
                         else current.excluded.push_back(date);
@@ -616,6 +712,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
         }
     };
     while (!body.empty() && !complete) {
+        if (cancelled()) return false;
         auto newline = body.find('\n');
         auto physical = body.substr(0, newline);
         if (physical.ends_with("\r")) physical.remove_suffix(1);
@@ -630,7 +727,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
         body.remove_prefix(newline + 1);
     }
     if (!complete) process();
-    if (!complete || components.size() > MaxEvents) return false;
+    if (StopRequested() || !complete || components.size() > MaxEvents) return false;
 
     using DateKey = std::tuple<sys_days, int, int>;
     auto keyOf = [](Date date) { return DateKey{date.day, date.minute, date.second}; };
@@ -648,6 +745,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
     };
     bool eventLimitExceeded = false;
     auto append = [&](Date date, seconds duration, const std::wstring& title) {
+        if (cancelled()) return false;
         if (feed.events.size() >= MaxEvents) { eventLimitExceeded = true; return false; }
         const auto end = ceil<days>(moment(date) + duration);
         feed.events.push_back({date.day, std::max(date.day + days{1}, end), date.minute, title});
@@ -662,6 +760,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
     };
     std::map<std::pair<bool, std::string>, Series> series;
     for (size_t index = 0; index < components.size(); ++index) {
+        if (cancelled()) return false;
         const auto& component = components[index];
         feed.issues |= component.issues;
         if (component.hasRecurrence && (component.uid.empty() || !component.recurrence.valid)) {
@@ -676,11 +775,13 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
         } else if (!group.master || newer(component, *group.master)) group.master = &component;
     }
     for (const auto& [uid, group] : series) {
+        if (cancelled()) return false;
         const auto* master = group.master;
         if (master && master->cancelled) continue;
         const seconds masterDuration = master ? durationOf(*master) : seconds::zero();
         std::map<DateKey, const Component*> overrides, ranges;
         for (const auto& [key, exception] : group.exceptions) {
+            if (cancelled()) return false;
             if ((exception->hasStart && !exception->start.valid) ||
                 (master && master->start.valid &&
                  (master->start.minute < 0) != (exception->recurrence.minute < 0))) {
@@ -693,6 +794,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
         if (master && master->start.valid) {
             std::set<DateKey> emitted;
             auto emit = [&](Date original, std::string_view raw, std::string_view zone) {
+                if (cancelled()) return false;
                 const auto key = keyOf(original);
                 if (!emitted.insert(key).second || overrides.contains(key)) return true;
                 if (std::ranges::any_of(master->excluded, [&](Date skip) {
@@ -730,7 +832,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
                                 int(day.year()), unsigned(day.month()), unsigned(day.day()),
                                 int(hh.count()), int(mm.count()), int(ss.count()), raw.ends_with("Z") ? "Z" : "");
                         }
-                        date = ParseDate(formatted, zone);
+                        date = ParseDate(formatted, timezones, zone);
                         if (!date.valid) { feed.issues |= UnsupportedException; return true; }
                         if (change.end.valid) duration = durationOf(change);
                         if (change.hasTitle) title = &change.title;
@@ -742,13 +844,14 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
             for (const auto& extra : master->extra)
                 if (!emit(extra.date, extra.raw, extra.zone)) return false;
             if (!master->rule.empty() && !ExpandRule(master->rule, master->rawStart, master->startZone,
-                    master->start, [&](Date date, std::string_view raw) { return emit(date, raw, master->startZone); })) {
-                if (eventLimitExceeded) return false;
+                    master->start, timezones, [&](Date date, std::string_view raw) { return emit(date, raw, master->startZone); })) {
+                if (StopRequested() || eventLimitExceeded) return false;
                 feed.issues |= UnsupportedRule;
             }
         } else if (master) feed.issues |= UnsupportedDate;
         // Overrides are emitted once, even when their master is missing or excluded.
         for (const auto& [key, exception] : overrides) {
+            if (cancelled()) return false;
             if (exception->cancelled) continue;
             const auto start = exception->start.valid ? exception->start : exception->recurrence;
             const auto duration = exception->end.valid || !master ? durationOf(*exception, start) : masterDuration;
@@ -756,7 +859,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
             if (!append(start, duration, title)) return false;
         }
     }
-    return feed.events.size() <= MaxEvents;
+    return !StopRequested() && feed.events.size() <= MaxEvents;
 }
 
 DWORD WINAPI FetchLoop(void*) {
@@ -776,12 +879,18 @@ DWORD WINAPI FetchLoop(void*) {
         const auto sources = SourcesForYear(config, year);
         for (const auto& source : sources) {
             if (WaitForSingleObject(stopEvent, 0) != WAIT_TIMEOUT) break;
+            {
+                std::lock_guard lock(dataMutex);
+                const auto latest = SourcesForYear(pending, year);
+                if (std::ranges::find(latest, source.url, &Source::url) == latest.end()) continue;
+            }
             Feed result{source.url, {}};
             std::string body;
             bool ok = Download(source.url, body) && ParseCalendar(body, result);
-            if (!ok) Wh_Log(L"No se ha podido actualizar el calendario: %ls", source.name.c_str());
+            if (StopRequested()) break;
+            if (!ok) Wh_Log(L"Could not refresh calendar: %ls", source.name.c_str());
             else if (result.issues)
-                Wh_Log(L"Incidencias de importación en %ls (máscara %u)", source.name.c_str(), result.issues);
+                Wh_Log(L"Import issues in %ls (mask %u)", source.name.c_str(), result.issues);
             std::lock_guard lock(dataMutex);
             const auto latest = SourcesForYear(pending, year);
             if (std::ranges::find(latest, source.url, &Source::url) == latest.end()) continue;
@@ -814,11 +923,29 @@ constexpr int GridTop = 88;
 constexpr int Margin = 16;
 constexpr int ToolbarTop = 48;
 constexpr int ToolbarHeight = 24;
-constexpr PCWSTR MonthNames[] = {L"Enero", L"Febrero", L"Marzo", L"Abril", L"Mayo",
-    L"Junio", L"Julio", L"Agosto", L"Septiembre", L"Octubre", L"Noviembre", L"Diciembre"};
-constexpr PCWSTR WeekdayNames[] = {L"LU", L"MA", L"MI", L"JU", L"VI", L"SÁ", L"DO"};
-constexpr PCWSTR ModeNames[] = {L"Compacta", L"Mes", L"Semana", L"Día", L"Año"};
-constexpr PCWSTR ShortModeNames[] = {L"Cmp", L"Mes", L"Sem", L"Día", L"Año"};
+template<size_t N>
+std::array<std::wstring, N> LocaleNames(LCTYPE first, const PCWSTR (&fallback)[N],
+                                       PCWSTR locale = LOCALE_NAME_USER_DEFAULT) {
+    std::array<std::wstring, N> names;
+    for (size_t index = 0; index < N; ++index) {
+        wchar_t text[128]{};
+        if (GetLocaleInfoEx(locale, first + LCTYPE(index), text, int(std::size(text))) > 1)
+            names[index] = text;
+        else names[index] = fallback[index];
+    }
+    return names;
+}
+
+constexpr PCWSTR EnglishMonths[] = {L"January", L"February", L"March", L"April", L"May",
+    L"June", L"July", L"August", L"September", L"October", L"November", L"December"};
+constexpr PCWSTR EnglishWeekdays[] = {L"Mo", L"Tu", L"We", L"Th", L"Fr", L"Sa", L"Su"};
+const auto MonthNames = LocaleNames(LOCALE_SMONTHNAME1, EnglishMonths);
+// Windows numbers these from Monday, matching the calendar's first column.
+const auto WeekdayNames = LocaleNames(LOCALE_SSHORTESTDAYNAME1, EnglishWeekdays);
+const PCWSTR ModeNames[] = {UiText(L"Compact", L"Compacta"), UiText(L"Month", L"Mes"),
+    UiText(L"Week", L"Semana"), UiText(L"Day", L"Día"), UiText(L"Year", L"Año")};
+const PCWSTR ShortModeNames[] = {L"Cmp", UiText(L"Mon", L"Mes"), UiText(L"Wk", L"Sem"),
+    UiText(L"Day", L"Día"), UiText(L"Yr", L"Año")};
 
 struct ToolbarLayout {
     int tabsRight;
@@ -833,9 +960,9 @@ struct ToolbarLayout {
 ToolbarLayout LayoutToolbar(int width) {
     const bool narrow = width < 420;
     const int arrowWidth = narrow ? 18 : 22;
-    const int todayWidth = narrow ? 26 : 32;
+    const int todayWidth = narrow ? 32 : 40;
     const int refreshWidth = narrow ? 22 : 26;
-    const int lockWidth = narrow ? 50 : 70;
+    const int lockWidth = narrow ? 44 : 70;
     const int right = width - Margin;
     int left = right - lockWidth - 6 - refreshWidth - 2 * arrowWidth - todayWidth;
     ToolbarLayout layout{};
@@ -964,7 +1091,7 @@ DWORD ClockStamp(const SYSTEMTIME& local) {
 std::wstring HeaderClock(const SYSTEMTIME& local, year_month displayedMonth) {
     wchar_t clock[48]{};
     swprintf(clock, std::size(clock), L"%02u:%02u %ls %04d", unsigned(local.wHour),
-        unsigned(local.wMinute), MonthNames[unsigned(displayedMonth.month()) - 1],
+        unsigned(local.wMinute), MonthNames[unsigned(displayedMonth.month()) - 1].c_str(),
         int(displayedMonth.year()));
     return clock;
 }
@@ -1183,7 +1310,8 @@ void Paint(HWND window, View& view) {
     };
     const auto controlsColor = view.interactionLocked ? muted : foreground;
     toolbarLabel(L"‹", toolbar.previous, controlsColor, heading);
-    toolbarLabel(L"Hoy", toolbar.today, view.interactionLocked ? muted : accent, small);
+    toolbarLabel(UiText(L"Today", L"Hoy"), toolbar.today, view.interactionLocked ? muted : accent,
+                 width < 420 ? tiny : small);
     toolbarLabel(L"›", toolbar.next, controlsColor, heading);
     const bool busy = refreshing.load();
     const RECT refreshArea{scale(toolbar.refresh.left), scale(toolbar.refresh.top),
@@ -1192,7 +1320,7 @@ void Paint(HWND window, View& view) {
                     heading, busy ? view.refreshFrame : 0);
     const int checkX = toolbar.lock.right - 14;
     const auto lockColor = view.interactionLocked ? accent : muted;
-    label(width < 420 ? L"Bloq." : L"Bloqueo", toolbar.lock.left, ToolbarTop,
+    label(width < 420 ? UiText(L"Lock", L"Bloq.") : UiText(L"Lock", L"Bloqueo"), toolbar.lock.left, ToolbarTop,
           checkX - toolbar.lock.left - 2, ToolbarHeight, lockColor, width < 420 ? tiny : small);
     fill(checkX, ToolbarTop + 5, 14, 14, lockColor, 2);
     if (view.interactionLocked)
@@ -1312,7 +1440,8 @@ void Paint(HWND window, View& view) {
             int left = Margin + (index % columns) * (cardWidth + gap);
             int top = GridTop + (index / columns) * (cardHeight + gap);
             int titleHeight = std::clamp(cardHeight / 5, 10, 21);
-            auto title = cardWidth < 105 ? std::wstring_view(MonthNames[index], 3) : MonthNames[index];
+            auto title = std::wstring_view(MonthNames[index]);
+            if (cardWidth < 105) title = title.substr(0, 3);
             label(title, left, top, cardWidth, titleHeight, foreground, small);
             fill(left, top + titleHeight, cardWidth, 1, muted);
             auto firstCell = MondayOf(sys_days(month / 1));
@@ -1468,7 +1597,7 @@ void Paint(HWND window, View& view) {
         view.agendaPage = std::max(1, (bodyBottom - top - 28) / 36);
         view.agendaOffset = std::clamp(view.agendaOffset, 0, std::max(0, view.agendaCount - view.agendaPage));
         fill(Margin, top, gridWidth, 1, muted);
-        auto title = std::to_wstring(unsigned(selected.day())) + L" de " +
+        auto title = std::to_wstring(unsigned(selected.day())) + L" " +
                      MonthNames[unsigned(selected.month()) - 1];
         const auto& selectedCell = calendar[(view.selected - first).count()];
         label(title, 19, top + 2, width - 142, 25,
@@ -1480,7 +1609,7 @@ void Paint(HWND window, View& view) {
             label(amount, width - 93, top + 2, 55, 25, muted, small, true);
             label(L"↓", width - 38, top + 2, 21, 25, accent, normal, true);
         }
-        if (agenda.empty()) label(L"Sin eventos", 19, top + 28, width - 38, 25, muted, normal);
+        if (agenda.empty()) label(UiText(L"No events", L"Sin eventos"), 19, top + 28, width - 38, 25, muted, normal);
         const int end = std::min(view.agendaCount, view.agendaOffset + view.agendaPage);
         for (int index = view.agendaOffset; index < end; ++index) {
             const auto& row = agenda[index];
@@ -1488,7 +1617,7 @@ void Paint(HWND window, View& view) {
             fill(19, y + 4, 3, 26, row.color);
             label(row.title, 29, y, width - 48, 20, row.holiday ? row.color : foreground, normal);
             auto detail = timeText(row.minute);
-            if (detail.empty()) detail = L"Todo el día / en curso";
+            if (detail.empty()) detail = UiText(L"All day / ongoing", L"Todo el día / en curso");
             label(detail + L"  ·  " + row.source, 29, y + 18, width - 48, 16, muted, small);
         }
     }
@@ -1663,7 +1792,7 @@ DWORD WINAPI UiLoop(void*) {
     view.interactionLocked = Wh_GetIntValue(L"interactionLocked", 0) != 0;
     if (registered) {
         window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            WindowClass, L"Calendario de escritorio", WS_POPUP,
+            WindowClass, UiText(L"Desktop Calendar", L"Calendario de escritorio"), WS_POPUP,
             0, 0, 1, 1, nullptr, nullptr, module, &view);
     }
     if (window) {
@@ -1676,7 +1805,8 @@ DWORD WINAPI UiLoop(void*) {
     }
     SetEvent(readyEvent);
     if (window) {
-        while (MsgWaitForMultipleObjects(1, &stopEvent, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
+        while (!StopRequested() &&
+               MsgWaitForMultipleObjects(1, &stopEvent, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
             MSG msg;
             while (WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT &&
                    PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -1702,39 +1832,211 @@ void Stop() {
 }
 }  // namespace
 
-BOOL Wh_ModInit() {
-    DWORD shellPid = 0;
-    GetWindowThreadProcessId(GetShellWindow(), &shellPid);
-    // Explorer can also run folder windows in a separate process.
-    if (shellPid && shellPid != GetCurrentProcessId()) return FALSE;
+BOOL WhTool_ModInit() {
     LoadSettings();
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!stopEvent || !wakeEvent || !readyEvent) { Stop(); return FALSE; }
-    return TRUE;
-}
-
-void Wh_ModAfterInit() {
-    if (!stopEvent) return;
     uiThread = CreateThread(nullptr, 0, UiLoop, nullptr, 0, nullptr);
     if (uiThread) {
         WaitForSingleObject(readyEvent, INFINITE);
         if (widget) fetchThread = CreateThread(nullptr, 0, FetchLoop, nullptr, 0, nullptr);
     }
     if (!widget || !fetchThread) {
-        Wh_Log(L"No se ha podido iniciar el calendario de escritorio");
+        Wh_Log(L"Could not start the desktop calendar");
         Stop();
+        return FALSE;
     }
+    return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     if (!stopEvent) return;
     LoadSettings();
     PostMessageW(widget.load(), SettingsMessage, 0, 0);
     SetEvent(wakeEvent);
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     Stop();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
