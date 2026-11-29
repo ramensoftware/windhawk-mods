@@ -69,7 +69,8 @@ the group, and it doesn't dock to the top.
   A reload or an update of the mod does the same, and the mod docks them again
   when it starts within 10 seconds. If the mod's process is killed instead,
   hidden windows stay at the edge, and the mod docks them again when it next
-  starts.
+  starts. A window caught in the middle of following you to another desktop
+  stays hidden until then.
 */
 // ==/WindhawkModReadme==
 
@@ -1640,6 +1641,9 @@ void SyncGroup(Docked& d, std::vector<Leaver>& leavers, bool scan) {
     d.hwnd = active;
     return;
   }
+  // On another virtual desktop every tab is cloaked, so none reads as the
+  // active one. That is no change to look for, and the scan waits its turn.
+  if (!scan && !active && OnOtherDesktop(d.hwnd)) return;
 
   std::vector<HWND> now = MembersOf(d.group);
   std::vector<HWND> gone;
