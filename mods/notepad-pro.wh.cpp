@@ -22,8 +22,8 @@ Upgrade the standard Windows Notepad with modern code-editor features while keep
 
 Adds a clean line-number margin to the left side of the editor.
 
-- `Smart wrapping`: Displays numbers only the first row of wrapped lines.
-- `Markers`: Colors the left edge on every line you changed, added, or removed lines.
+- `Smart wrapping`: Displays numbers only on the first row of wrapped lines.
+- `Markers`: Colors the left edge next to every line you changed, added, or removed.
 
 ## Syntax Highlighting
 
@@ -229,7 +229,8 @@ std::atomic<int> g_highlightStyle{0};
 std::atomic<bool> g_unloading{false};
 UINT g_runMsg = 0;
 UINT g_postMsg = 0;
-std::atomic<HWND> g_statusEdit{nullptr};
+std::mutex g_statusMu;
+std::unordered_map<HWND, HWND> g_statusEdits;
 
 // [keep] classes use the mod's own module; windows are skipped if registration failed
 HINSTANCE g_hInst = nullptr;
@@ -326,6 +327,7 @@ struct DfData {
     std::vector<int> logSrc;
     int wrapCols = 0;
     unsigned long long edKey = 0;
+    ULONGLONG wrapAt = 0;
     std::vector<int> srcRow;
     std::vector<size_t> srcStart;
     int added = 0, removed = 0;
@@ -3949,7 +3951,8 @@ static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
             JwIs(w, L"layer") || JwIs(w, L"document") || JwIs(w, L"scope") ||
             JwIs(w, L"starting-style") || JwIs(w, L"keyframes"))
             return true;
-        return w.size() > 10 && wcsncmp(w.data() + w.size() - 10, L"keyframes", 10) == 0;
+        // [keep] ends_with: the old wcsncmp read 10 chars against a 9-char word, so @-webkit-keyframes never matched
+        return w.size() > 9 && w.ends_with(L"keyframes");
     };
 
     std::vector<char> modes;
@@ -4570,7 +4573,7 @@ static void DiffBaseTick(EditorCtx* c, ULONGLONG now) {
     if (!c->dfHave) {
         c->dfBase = c->mkBase;
         c->dfBaseHash.clear();
-            c->dfBaseCls.clear();
+        c->dfBaseCls.clear();
         c->dfHave = true;
         c->dfBaseRev = c->dfCleanRev = ~0u;
         c->pvRev = ~0u;
@@ -4590,7 +4593,7 @@ static void DiffBaseTick(EditorCtx* c, ULONGLONG now) {
     if (c->dfBase != c->docText) {
         c->dfBase = c->docText;
         c->dfBaseHash.clear();
-            c->dfBaseCls.clear();
+        c->dfBaseCls.clear();
         c->pvRev = ~0u;
     }
 }
@@ -5392,10 +5395,29 @@ static void MinimapTick(EditorCtx* c) {
 }
 
 static bool IsStatusOwner(const EditorCtx* c) {
-    HWND own = g_statusEdit.load();
+    HWND top = GetAncestor(c->edit, GA_ROOT);
+    std::lock_guard<std::mutex> lk(g_statusMu);
+    HWND& own = g_statusEdits[top];
     if (own && own != c->edit && IsWindow(own)) return false;
-    if (own != c->edit) g_statusEdit.store(c->edit);
+    own = c->edit;
     return true;
+}
+
+static void SetStatusOwner(HWND edit) {
+    HWND top = GetAncestor(edit, GA_ROOT);
+    if (!top) return;
+    std::lock_guard<std::mutex> lk(g_statusMu);
+    g_statusEdits[top] = edit;
+}
+
+static void ClearStatusOwner(HWND edit) {
+    std::lock_guard<std::mutex> lk(g_statusMu);
+    for (auto it = g_statusEdits.begin(); it != g_statusEdits.end();) {
+        if (it->second == edit)
+            it = g_statusEdits.erase(it);
+        else
+            ++it;
+    }
 }
 
 static bool SbNear(int a, int b) {
@@ -5688,8 +5710,11 @@ static void Tick(EditorCtx* c) {
     if (wrapNow && c->pvActive && c->pvDiffMode) {
         LONG visual = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
         unsigned long long key = ((unsigned long long)(unsigned long)visual << 24) ^ (unsigned long long)(unsigned int)EditorTextWidth(c);
-        if (key != c->pv.df.edKey) {
+        // [keep] throttle: re-wrapping a large diff on every visual-line change made typing lag
+        const ULONGLONG wrapNowMs = GetTickCount64();
+        if (key != c->pv.df.edKey && (c->pv.df.logRows.size() < 2000 || wrapNowMs - c->pv.df.wrapAt >= 250)) {
             c->pv.df.edKey = key;
+            c->pv.df.wrapAt = wrapNowMs;
             if (c->pv.df.wrapCols > 0) c->pv.df.wrapCols = -1;
             relayout = true;
         }
@@ -9056,7 +9081,7 @@ static void DfPaint(HWND h, EditorCtx* c) {
         fill(0, 0, rc.right, rc.bottom, pv.bg);
 
         if (f.msg) {
-            const WCHAR* m = f.msg == 2 ? L"This file is too large to compare."
+            const WCHAR* m = f.msg == 2 ? L"Couldn't read this document yet."
                                         : L"No saved version to compare yet. Open or save this file to see its unsaved changes here.";
             RECT mr = {f.charW * 2, 0, std::max(f.charW * 3, (int)rc.right - f.charW * 2), rc.bottom};
             RECT calc = mr;
@@ -9550,9 +9575,11 @@ std::shared_ptr<Ctx> Find(DWORD tid, HWND edit) {
     auto it = g_ctx.find(tid);
     if (it != g_ctx.end()) return it->second;
     HWND top = edit ? GetAncestor(edit, GA_ROOT) : nullptr;
-    for (auto& e : g_ctx)
+    for (auto& e : g_ctx) {
+        if (!e.second->top || !IsWindow(e.second->top)) e.second->top = ThreadWindow(e.second->uiThread);
         if (e.second->top && (e.second->top == top || IsChild(e.second->top, edit))) return e.second;
-    return g_ctx.size() == 1 ? g_ctx.begin()->second : nullptr;
+    }
+    return nullptr;
 }
 
 std::wstring Str(BSTR b) { return b ? std::wstring(b, SysStringLen(b)) : std::wstring(); }
@@ -10281,6 +10308,7 @@ void Shutdown() {
     StopPostHooks();
     all.clear();
     for (int i = 0; i < 200 && g_live.load() != 0; i++) Sleep(10);
+    if (g_live.load() != 0) Wh_Log(L"XAML Diagnostics objects are still alive at unload: %ld", g_live.load());
 }
 
 }
@@ -11151,10 +11179,7 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         if (it == g_editors.end()) return;
         g_editors.erase(it);
     }
-    {
-        HWND me = c->edit;
-        g_statusEdit.compare_exchange_strong(me, nullptr);
-    }
+    ClearStatusOwner(c->edit);
     if (c->gutter) {
         KillTimer(c->gutter, kTickTimer);
         SetWindowLongPtrW(c->gutter, GWLP_USERDATA, 0);
@@ -11209,7 +11234,7 @@ static void TickNow(EditorCtx* c) {
 static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR, DWORD_PTR ref) {
     auto* c = (EditorCtx*)ref;
-    if (msg == WM_KEYDOWN || msg == WM_CHAR || msg == WM_MOUSEWHEEL || msg == WM_LBUTTONDOWN) g_statusEdit.store(h);
+    if (msg == WM_KEYDOWN || msg == WM_CHAR || msg == WM_MOUSEWHEEL || msg == WM_LBUTTONDOWN) SetStatusOwner(h);
     switch (msg) {
         case WM_NCDESTROY: {
             RemoveWindowSubclass(h, EditSubclassProc, kEditSubclassId);
@@ -11289,7 +11314,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             return r;
         }
         case WM_SETFOCUS: {
-            g_statusEdit.store(h);
+            SetStatusOwner(h);
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             WakeTick(c);
             return r;
