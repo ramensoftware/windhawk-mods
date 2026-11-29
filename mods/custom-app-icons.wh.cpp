@@ -9,10 +9,8 @@
 // @include         StartMenuExperienceHost.exe
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshell32 -luuid -lwindowscodecs
-// @license         GPL-3.0-only
+// @license         MIT
 // ==/WindhawkMod==
-
-// Source code is published under The GNU General Public License v3.0.
 
 // ==WindhawkModReadme==
 /*
@@ -69,12 +67,6 @@ Get-StartApps
 Enable logging in the mod's **Advanced** tab. The log lists the apps the mod
 couldn't find (with similar names it did find), and every Start menu item it
 inspected, which helps report problems.
-
-## Implementation notes
-
-The Start menu `VisualTreeWatcher` implementation is based on the
-[ExplorerTAP](https://github.com/TranslucentTB/TranslucentTB/tree/develop/ExplorerTAP)
-code from the **TranslucentTB** project.
 */
 // ==/WindhawkModReadme==
 
