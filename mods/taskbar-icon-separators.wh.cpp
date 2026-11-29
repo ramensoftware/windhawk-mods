@@ -8,7 +8,7 @@
 // @license         GPL-3.0
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -lshell32 -lpropsys -lshlwapi -lwindowscodecs
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -lshell32 -lpropsys -lshlwapi -lwindowscodecs -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -97,6 +97,7 @@ dropped back in place is based on a patch by **franKinyuSKETCH**.
 #undef GetCurrentTime
 
 #include <windows.h>
+#include <sddl.h>
 #include <shlobj.h>
 #include <shellapi.h>
 #include <shobjidl.h>
@@ -6463,20 +6464,21 @@ static TrayUI_StartTaskbar_t
     g_trayUIStartTaskbarOriginal;
 
 static void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
+    if (!g_unloading) {
+        std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+        g_pinLoadSeparatorsSeen.clear();
+        g_taskbarButtonSeenDuringPinLoad.store(false);
+        g_awaitingTaskbarPinLoad.store(true);
+    }
+
     g_trayUIStartTaskbarOriginal(pThis);
 
     if (g_unloading) {
+        g_awaitingTaskbarPinLoad.store(false);
         return;
     }
 
     Wh_Log(L"[LIFECYCLE] TrayUI::StartTaskbar completed");
-
-    {
-        std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
-        g_pinLoadSeparatorsSeen.clear();
-    }
-    g_taskbarButtonSeenDuringPinLoad.store(false);
-    g_awaitingTaskbarPinLoad.store(true);
 
     // A repeated TrayUI::StartTaskbar is an in-process reconstruction and must
     // force one lifecycle refresh even when the persistent backend is running.
@@ -7178,17 +7180,52 @@ static bool PruneUnneededPinnedSeparatorCopies(
     return success;
 }
 
-// Whether the persisted pin list still holds this mod's separators, kept across
-// Explorer restarts. Set once a reconciliation converges and cleared before
-// unload cleanup unpins them, so a killed or crashed Explorer leaves it set.
-static constexpr wchar_t kSeparatorPinsHeldValueName[] = L"separatorPinsHeld";
+// Whether this user's pin list still holds the separators, kept across Explorer
+// restarts. Set once a reconciliation converges and cleared before unload
+// cleanup unpins them, so a killed or crashed Explorer leaves it set. Mod
+// storage can be shared by all users while pin lists are per user, so the
+// value name includes the user's SID.
+static const std::wstring& GetSeparatorPinsHeldValueName() {
+    static const std::wstring valueName = [] {
+        HANDLE token;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            DWORD tokenUserSize = 0;
+            GetTokenInformation(token, TokenUser, nullptr, 0, &tokenUserSize);
+            std::vector<BYTE> tokenUserBuffer(tokenUserSize);
+            const bool tokenUserRead =
+                tokenUserSize != 0 &&
+                GetTokenInformation(
+                    token,
+                    TokenUser,
+                    tokenUserBuffer.data(),
+                    tokenUserSize,
+                    &tokenUserSize);
+            CloseHandle(token);
+
+            if (tokenUserRead) {
+                const auto* tokenUser =
+                    reinterpret_cast<const TOKEN_USER*>(tokenUserBuffer.data());
+                LPWSTR sidString;
+                if (ConvertSidToStringSidW(tokenUser->User.Sid, &sidString)) {
+                    std::wstring name = L"separatorPinsHeld-";
+                    name += sidString;
+                    LocalFree(sidString);
+                    return name;
+                }
+            }
+        }
+
+        Wh_Log(L"[PIN] Failed to get current user SID for separator pin marker");
+        return std::wstring{};
+    }();
+
+    return valueName;
+}
 
 static void SetSeparatorPinsHeld(bool held) {
-    static std::atomic<int> lastWritten = -1;
-    const int value = held ? 1 : 0;
-    if (lastWritten.load() != value &&
-        Wh_SetIntValue(kSeparatorPinsHeldValueName, value)) {
-        lastWritten.store(value);
+    const std::wstring& valueName = GetSeparatorPinsHeldValueName();
+    if (!valueName.empty()) {
+        Wh_SetIntValue(valueName.c_str(), held ? 1 : 0);
     }
 }
 
@@ -7293,6 +7330,7 @@ static bool PrepareSeparatorFiles(
     const Settings& appliedSettings,
     const SeparatorSetting& refreshPulse,
     bool lifecycleRefreshRequested,
+    const std::vector<std::wstring>* pinLoadSeparatorsSeen,
     std::vector<std::wstring>* identitiesToPin,
     bool* recoveryDetected) {
     if (IsBackendPassSuperseded()) {
@@ -7329,17 +7367,18 @@ static bool PrepareSeparatorFiles(
             nullptr);
     }
 
-    // After a killed or crashed Explorer the previous session's separators are
-    // still in the persisted pin list. Pinning them again right after startup
-    // is redundant and races the taskbar's own pin-list load, so a separator
-    // whose Windows pin copy still exists is left as it is.
+    // Avoid re-pinning separators carried over from the previous session.
+    // When startup was observed, also require a taskbar button.
+    const std::wstring& valueName = GetSeparatorPinsHeldValueName();
     const bool previousPinsHeld =
         appliedSettings.separators.empty() &&
-        Wh_GetIntValue(kSeparatorPinsHeldValueName, 0) != 0;
+        !valueName.empty() &&
+        Wh_GetIntValue(valueName.c_str(), 0) != 0;
     const std::vector<PinnedSeparatorCopy> pinnedCopies =
         previousPinsHeld
             ? EnumerateOwnedPinnedSeparatorCopies()
             : std::vector<PinnedSeparatorCopy>{};
+    std::vector<int> separatorsMissingTaskbarButtons;
 
     // Shortcut/AUMID identity includes the appearance generation. Within one
     // generation, surviving shortcuts remain immutable; across generations the
@@ -7379,11 +7418,25 @@ static bool PrepareSeparatorFiles(
                 appliedSettings,
                 separator.stableId);
 
+        const bool hasPreviousPinCopy =
+            previousPinsHeld &&
+            HasPinnedSeparatorCopy(pinnedCopies, separator.identity);
+        const bool missingTaskbarButton =
+            hasPreviousPinCopy &&
+            pinLoadSeparatorsSeen &&
+            std::find(
+                pinLoadSeparatorsSeen->begin(),
+                pinLoadSeparatorsSeen->end(),
+                separator.identity) == pinLoadSeparatorsSeen->end();
         const bool stillPinnedFromPreviousSession =
             !shortcutCreated &&
             !appliedSeparator &&
-            previousPinsHeld &&
-            HasPinnedSeparatorCopy(pinnedCopies, separator.identity);
+            hasPreviousPinCopy &&
+            !missingTaskbarButton;
+
+        if (missingTaskbarButton) {
+            separatorsMissingTaskbarButtons.push_back(separator.ordinal);
+        }
 
         if (stillPinnedFromPreviousSession) {
             Wh_Log(
@@ -7427,6 +7480,13 @@ static bool PrepareSeparatorFiles(
                 static_cast<unsigned int>(refreshHr));
             return false;
         }
+    }
+
+    // Log only after preparation succeeds, so retries don't repeat it.
+    for (int ordinal : separatorsMissingTaskbarButtons) {
+        Wh_Log(
+            L"[PIN] Separator #%d has a pin copy but no taskbar button; pinning it",
+            ordinal);
     }
 
     return true;
@@ -7687,7 +7747,8 @@ static bool ConvergeSeparatorPins(
     const Settings& settings,
     const Settings& appliedSettings,
     const SeparatorSetting& refreshPulse,
-    bool lifecycleRefreshRequested) {
+    bool lifecycleRefreshRequested,
+    const std::vector<std::wstring>* pinLoadSeparatorsSeen) {
     if (settings.separators.empty() &&
         EnumerateSeparatorShortcuts().empty()) {
         DeleteAllBundledIconArtifacts();
@@ -7749,6 +7810,7 @@ static bool ConvergeSeparatorPins(
                         appliedSettings,
                         refreshPulse,
                         lifecycleRefreshRequested,
+                        pinLoadSeparatorsSeen,
                         &identitiesToPin,
                         &recoveryDetected);
                 filesReady = filesPrepared;
@@ -8122,11 +8184,17 @@ static DWORD WINAPI BackendThreadProc(void* parameter) {
 
         // The startup pass (pins, anchoring moves, the pulse) edits the
         // persisted pin list, so let the taskbar finish loading it first.
+        std::optional<std::vector<std::wstring>> pinLoadSeparatorsSeen;
         if (stateReady && needsReconcile && lifecycleRefreshRequested &&
             g_awaitingTaskbarPinLoad.load(std::memory_order_acquire)) {
-            if (!settings.separators.empty() &&
-                !WaitForTaskbarPinLoad(settings, stopEvent)) {
+            const bool runPinLoadWait = !settings.separators.empty();
+            if (runPinLoadWait && !WaitForTaskbarPinLoad(settings, stopEvent)) {
                 break;
+            }
+
+            std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+            if (runPinLoadWait) {
+                pinLoadSeparatorsSeen.emplace(g_pinLoadSeparatorsSeen);
             }
             g_awaitingTaskbarPinLoad.store(false, std::memory_order_release);
         }
@@ -8138,7 +8206,8 @@ static DWORD WINAPI BackendThreadProc(void* parameter) {
                     settings,
                     appliedSettings,
                     refreshPulse,
-                    lifecycleRefreshRequested);
+                    lifecycleRefreshRequested,
+                    pinLoadSeparatorsSeen ? &*pinLoadSeparatorsSeen : nullptr);
 
             if (success) {
                 {
