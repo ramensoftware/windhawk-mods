@@ -213,6 +213,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c46642032f14b2366af2d2c916bce1fc57a54027/mods/chrome-pip-customizer.wh.cpp"
       }
     },
+    "classic-charging-animation": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795929209212,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795929209212,
+        "users": 0
+      },
+      "metadata": {
+        "author": "mamt104",
+        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -ladvapi32 -ldwmapi -lshell32 -lwtsapi32",
+        "description": "Shows the battery level when you plug in, in the style of the Windows 11 volume and brightness indicators.",
+        "github": "https://github.com/mamt104",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Classic Charging Animation",
+        "version": "1.4.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8077",
+      "source": {
+        "sha256": "ea67f0f35f3d885b37c1e90804300b6a7d9845b8cdef0d6d3cbef31c9b057624",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3b4f3934f28e586d4c28f0d7c4bad77330ffc2f9/mods/classic-charging-animation.wh.cpp"
+      }
+    },
     "command-palette-logo": {
       "details": {
         "defaultSorting": 0,
@@ -336,6 +365,38 @@
       "source": {
         "sha256": "145d075383a9ad0bf2c7ea39eb7030fdef5e60543afb1b256f801ddb31e5ab2b",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3b6e1a37e85523f28f9d91b4c15cda38d5a3b164/mods/desktop-shortcut-cleaner.wh.cpp"
+      }
+    },
+    "desktop-shortcut-groups": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795929209212,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795929209212,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "skylord",
+        "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lgdi32 -ldwmapi -ladvapi32 -lshcore -ld2d1 -ldwrite",
+        "description": "Group desktop shortcuts into phone-style folders: drag one shortcut onto another with Ctrl+Alt, then open the group in a panel",
+        "github": "https://github.com/skylords-forge",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Desktop Shortcut Groups",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8025",
+      "source": {
+        "sha256": "e156d00e5dcafdedeff0855b2c7bafd39527245e2c751d788cd7b0bf0a8743ae",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c28c44aa645bfff86ad033428904b47d16af8974/mods/desktop-shortcut-groups.wh.cpp"
       }
     },
     "desktop-weather-overlay": {
@@ -1347,6 +1408,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
+    "tray-icon-smooth": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1795929209212,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1795929209212,
+        "users": 0
+      },
+      "metadata": {
+        "author": "frank",
+        "compilerOptions": "-lcomctl32 -lgdi32 -luser32",
+        "description": "Fixes jagged tray icons by downscaling oversized icons with a high-quality filter (Lanczos 3 / Lanczos 2 / Mitchell / Area)",
+        "github": "https://github.com/franKinyuSKETCH",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Smooth Tray Icons",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8094",
+      "source": {
+        "sha256": "3f964d6a3c95c3c7cf111c4832703798d2b82d7fa8b0b1b3abb1be05c05de026",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b842402b69e7a056671087f117bafb66815dfb81/mods/tray-icon-smooth.wh.cpp"
+      }
+    },
     "ultimate-minimize-animation": {
       "details": {
         "defaultSorting": 0,
@@ -1384,7 +1473,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795845676048,
+        "updated": 1795929209212,
         "users": 0
       },
       "metadata": {
@@ -1402,8 +1491,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8009",
       "source": {
-        "sha256": "5cca5eee7229094482f73b5a1a8c86d9571d31fd6aea5878b166286b94b43068",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/07f7237f8b3ebfad738335bbe18f0c259fb8eb71/mods/usb-tray-icon-visibility-override.wh.cpp"
+        "sha256": "818cf2963f5452404e98ec45af1fed9df5ee0773f79c3c03a0b26a95fe3f5013",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3504501ffbcbea2729697d53d783cd3cb7365e31/mods/usb-tray-icon-visibility-override.wh.cpp"
       }
     },
     "visible-wallpaper-without-explorer-exe": {
