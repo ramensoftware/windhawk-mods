@@ -24,6 +24,8 @@ use dark backgrounds. The mod
 color settings page and the 3D
  * preview.
 
+![Manage Display Mode in the dark NVIDIA Control Panel](https://raw.githubusercontent.com/nghtwre-crypto/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png)
+
 Enable the mod and open NVIDIA Control Panel. If the panel was
  * already open,
 close and reopen it if a page still uses its old colors. To
@@ -552,6 +554,9 @@ static BOOL CALLBACK findTree(HWND h, LPARAM arg) {
     }
     return TRUE;
 }
+static HFONT titleFont;
+static int fontDpi;
+
 static void paintPageTitle(HWND h, HDC dc) {
     HWND tree = nullptr;
     EnumChildWindows(GetAncestor(h, GA_ROOT), findTree, (LPARAM)&tree);
@@ -583,8 +588,6 @@ static void paintPageTitle(HWND h, HDC dc) {
     fillRect(dc, &bounds, fieldBrush);
     bounds.left += px(12);
     bounds.right -= px(120);
-    static HFONT titleFont = nullptr;
-    static int fontDpi = 0;
     if (!titleFont || dpi != fontDpi) {
         if (titleFont)
             DeleteObject(titleFont);
@@ -845,9 +848,10 @@ static BOOL WINAPI end(HWND h, const PAINTSTRUCT* ps) {
         GetAncestor(h, GA_ROOT) == startupFrame)
         firstPagePaint = GetTickCount64();
     BOOL ok = originalEndPaint(h, ps);
-    if (!GetPropW(h, marker)) {
+    if (h && !GetPropW(h, marker)) {
         attach(h, 1);
-        InvalidateRect(h, nullptr, TRUE);
+        if (GetPropW(h, marker))
+            InvalidateRect(h, nullptr, TRUE);
     }
     return ok;
 }
@@ -940,6 +944,8 @@ __declspec(dllexport) void Wh_ModAfterInit() {
 __declspec(dllexport) void Wh_ModUninit() {
     releaseStartup(startupFrame);
     EnumWindows(refresh, 0);
+    if (titleFont)
+        DeleteObject(titleFont);
     DeleteObject(fieldBrush);
     DeleteObject(background);
 }
