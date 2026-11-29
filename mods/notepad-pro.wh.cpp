@@ -2,12 +2,12 @@
 // @id              notepad-pro
 // @name            Notepad Pro
 // @description     A collection of useful tweaks, tools, and upgrades for Windows 11 Notepad
-// @version         1.1.0
+// @version         1.2.0
 // @author          Armaninyow
 // @github          https://github.com/armaninyow
 // @include         notepad.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ladvapi32 -ldwmapi -luxtheme -lshell32
+// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ladvapi32 -ldwmapi -luxtheme -lshell32 -lole32 -loleaut32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -22,45 +22,56 @@ Upgrade the standard Windows Notepad with modern code-editor features while keep
 
 Adds a clean line-number margin to the left side of the editor.
 
-* `Smart wrapping`: Only displays numbers on the first row of wrapped lines.
-* `Dynamic sizing`: Automatically adjusts its width as your document grows.
-* `Theme-aware`: Seamlessly adapts to light and dark modes in real time.
-* `Editor sync`: Matches your current font, size, zoom level, and display scaling, with highlighting for the active line.
-* `Markers`: Colors the left edge of the gutter next to every line you changed, added, or removed.
-
-## Minimap
-
-Adds a high-level visual overview of your entire file right alongside the scrollbar.
-
-* `Visual preview`: Represents your text as clean, color-coded blocks for easy scanning.
-* `Smooth navigation`: Click anywhere to jump directly to that section, drag the viewport slider, or scroll smoothly with your mouse wheel.
-* `Responsive layout`: Automatically scales with the window size and hides itself when the window becomes too narrow.
-* `Universal support`: Works across all open documents and file types.
+- `Smart wrapping`: Displays numbers only the first row of wrapped lines.
+- `Markers`: Colors the left edge on every line you changed, added, or removed lines.
 
 ## Syntax Highlighting
 
-Automatically brings color and readability to popular programming and data files based on the open file type.
+Brings color and readability to code and data files based on file type.
 
-* `Rich color coding`: Highlights keywords, types, strings, numbers, and directives while keeping plain text and unsaved tabs clean.
-* `Supported languages`: C/C++, C#, Java, JavaScript/TypeScript, Python, JSON. More soon.
-* `Non-destructive`: Purely visual, never alters your underlying files.
-* `Theme-aware`: Uses tailored color palettes that automatically switch between light and dark themes.
-* `Indent guides`: Draws faint vertical lines inside the indentation, one per level, and works out the indent size (tabs, 2, 4 or 8 spaces) from each file.
+- `Rich color coding`: Highlights keywords, types, strings, numbers, and directives while keeping plain text clean.
+- `Supported languages`: C/C++, C#, CSS, Java, JavaScript/TypeScript, JSON, Python, XML, and more soon.
+- `Indent guides`: Draws faint vertical lines inside indentation based on each file's indent size.
+- `Saved files only`: Relies on the file extension to detect the language, so unsaved tabs remain plain text.
 
 ## Preview
 
-Shows a live, read-only preview beside the editor for common document and data files. Right-click the tab bar and turn on Preview.
+Shows a read-only preview beside the editor for common document and data files.
 
-* `Markdown`: Renders headings, emphasis, lists, quotes, code, tables, and clickable links.
-* `Data files`: Shows CSV and TSV as a table, and JSON, XML, and INI as an expandable tree.
-* `RTF`: Displays the formatted document instead of the raw markup.
-* `Live updates`: Refreshes shortly after you stop typing and follows light and dark themes.
+- `Markdown`: Renders headings, emphasis, lists, quotes, code, tables, and clickable links.
+- `Data files`: Displays CSV/TSV as tables and JSON, XML, and INI as expandable trees.
+- `RTF`: Renders formatted documents instead of raw markup.
+- `Saved files only`: Uses the file extension to pick the right renderer.
 
-> Note: Very large files may cause slight delays, slower rendering, or higher memory usage when calculating line numbers, drawing the minimap, or running syntax highlighting.
+## Unsaved Changes
 
-### More Features Soon
+Shows your file in a read-only pane beside the editor, highlighting everything changed since the last save.
 
-This mod is under active development, with additional quality-of-life improvements and editor tools planned for future updates.
+- `Full-file context`: Displays the entire file rather than isolated diffs, with a status bar counting added and removed lines.
+- `Clear diff colors`: Highlights added lines in green and removed lines in red, with exact character changes in a stronger shade.
+- `Save aware`: Detects when you save the file, updates its baseline to match the new version, and clears the diff highlights and status bar counters.
+- `Single pane view`: Shares space with Preview, so enabling one closes the other.
+- `Saved files only`: Compares against the last saved version Notepad Pro has seen, ignoring edits that were already unsaved when a tab was first opened.
+
+## Minimap
+
+Adds a high-level visual overview of your file alongside the scrollbar.
+
+- `Visual preview`: Represents text as clean, color-coded blocks for quick scanning.
+- `Smooth navigation`: Click to jump, drag the viewport slider, or scroll with the mouse wheel.
+- `Responsive layout`: Scales with the window and hides automatically when too narrow.
+- `Dual display`: Displays on both the editor and the Unsaved Changes pane when enabled.
+
+## Live Updates & Theme Sync
+
+Keeps side panes, visuals, and editor elements responsive without manual refreshes.
+
+- `Editor sync`: The gutter matches your font, size, zoom, and display scaling in real time while highlighting the active line.
+- `Dynamic sizing`: The gutter adjusts width automatically as your document grows.
+- `Debounced refreshes`: The Preview and Unsaved Changes update automatically shortly after you stop typing and follow your scroll position (only for Unsaved Changes).
+- `Real-time theming`: The gutter, minimap, syntax colors, and side panes adapt immediately to Windows light and dark modes.
+
+Note: Very large files may cause slight delays, slower rendering, or higher memory usage when calculating line numbers, drawing the minimap, or running syntax highlighting.
 */
 // ==/WindhawkModReadme==
 
@@ -89,6 +100,21 @@ This mod is under active development, with additional quality-of-life improvemen
       - proportional: Jump to the same percentage of the file
   $name: Minimap Settings
   $description: To show the minimap on Notepad, right-click the Notepad's tab bar and check Minimap.
+- previewSettings:
+  - PaneOrder: minimap-preview
+    $name: Pane order
+    $description: Where the Minimap sits when the Preview pane is open.
+    $options:
+      - minimap-preview: Editor > Minimap > Preview
+      - preview-minimap: Editor > Preview > Minimap
+  $name: Preview Settings
+  $description: To show the Preview on Notepad, right-click the Notepad's tab bar and check Preview.
+- unsavedSettings:
+  - SyncScroll: true
+    $name: Scroll with the editor
+    $description: Scrolls the pane along while the editor scrolls. When off, the pane stays where it is.
+  $name: Unsaved Changes Settings
+  $description: To show the Unsaved Changes on Notepad, right-click the Notepad's tab bar and check Unsaved Changes.
 */
 // ==/WindhawkModSettings==
 
@@ -99,6 +125,11 @@ This mod is under active development, with additional quality-of-life improvemen
 #include <richedit.h>
 #include <dwmapi.h>
 #include <shellapi.h>  // [keep] ShellExecuteW linked directly
+#include <ocidl.h>
+#include <inspectable.h>
+#include <oleauto.h>
+#include <hstring.h>
+#include <wchar.h>
 #include <uxtheme.h>  // [keep] SetWindowTheme linked directly
 
 #include <d2d1.h>
@@ -113,6 +144,8 @@ This mod is under active development, with additional quality-of-life improvemen
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <thread>
 #include <cwctype>  // [keep] include <cwctype> directly
 #include <mutex>
 #include <string>
@@ -127,8 +160,6 @@ This mod is under active development, with additional quality-of-life improvemen
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-// Constants / globals
-
 constexpr WCHAR kGutterClass[] = L"WhNotepadProGutter";
 constexpr WCHAR kMinimapClass[] = L"WhNotepadProMinimap";
 constexpr WCHAR kPropEditor[] = L"WhNotepadPro.Editor";
@@ -138,7 +169,6 @@ constexpr UINT_PTR kTopSubclassId = 0x4E505254;
 constexpr UINT_PTR kPvRichSubclassId = 0x4E505256;  // [keep] preview rich edit subclass
 constexpr UINT kSysCmdId = 0xA1F0;
 constexpr UINT_PTR kTickTimer = 1;
-// [keep] adaptive tick rate instead of a fixed 16 ms timer (see SetTickRate)
 constexpr UINT kTickFastMs = 16;
 constexpr UINT kTickSlowMs = 250;
 constexpr ULONGLONG kTickGraceMs = 300;
@@ -149,19 +179,22 @@ constexpr WCHAR kMenuTextMinimap[] = L"Minimap";
 constexpr WCHAR kPreviewClass[] = L"WhNotepadProPreview";
 constexpr UINT kSysCmdPreviewId = 0xA1D0;
 constexpr WCHAR kMenuTextPreview[] = L"Preview";
+constexpr WCHAR kDiffClass[] = L"WhNotepadProDiff";
+constexpr WCHAR kDiffMmClass[] = L"WhNotepadProDiffMinimap";
+constexpr UINT kSysCmdDiffId = 0xA1C0;
+constexpr WCHAR kMenuTextDiff[] = L"Unsaved Changes";
 
-// Fallback editor background, used when sampling it from the screen fails.
+constexpr ULONGLONG kDfSettleMs = 500;
+
 constexpr COLORREF kEditorGuessDark = RGB(0x27, 0x27, 0x27);
 constexpr COLORREF kEditorGuessLight = RGB(0xF9, 0xF9, 0xF9);
 
-// Change markers
 constexpr size_t kMkMaxChars = 2000000;
 constexpr int kMkBarDip = 3;
 constexpr int kMkStripDip = 6;
-// The marker baseline follows the document for this long while it loads, unless the user edits.
+
 constexpr ULONGLONG kMkFollowMs = 1500;
 
-// Minimap tuning
 constexpr double kMmWidthRatio = 0.10;
 constexpr int kMmMinDip = 60;
 constexpr int kMmMaxDip = 160;
@@ -183,29 +216,34 @@ constexpr Palette kLight = {RGB(0xF8, 0xF8, 0xF8), RGB(0x8A, 0x8A, 0x8A),
 std::atomic<bool> g_enabled{true};
 std::atomic<bool> g_minimapEnabled{true};
 std::atomic<bool> g_previewEnabled{false};
+std::atomic<bool> g_diffEnabled{false};
 std::atomic<bool> g_mmOnlyScroll{false};
 std::atomic<bool> g_mmClickLine{true};
+std::atomic<bool> g_mmBeforePreview{true};
+std::atomic<bool> g_dfFollow{true};
 std::atomic<int> g_themeEpoch{0};
 std::atomic<int> g_highlightStyle{0};
 std::atomic<bool> g_unloading{false};
 UINT g_runMsg = 0;
+UINT g_postMsg = 0;
+std::atomic<HWND> g_statusEdit{nullptr};
 
 // [keep] classes use the mod's own module; windows are skipped if registration failed
 HINSTANCE g_hInst = nullptr;
 std::atomic<bool> g_gutterClassOk{false};
 std::atomic<bool> g_minimapClassOk{false};
 std::atomic<bool> g_previewClassOk{false};
+std::atomic<bool> g_diffClassOk{false};
+std::atomic<bool> g_diffMmClassOk{false};
 
 std::mutex g_mutex;
 
-// Cache of paragraph breaks before a character index.
 struct CrCache {
     bool valid = false;
     LONG pos = 0;
     LONG count = 0;
 };
 
-// One measured visual row (client pixels).
 struct SnapRow {
     LONG idx;
     LONG end;
@@ -213,7 +251,6 @@ struct SnapRow {
     int x;
 };
 
-// Last painted minimap state, so it repaints only on visible changes.
 struct MmSig {
     double top = 0, view = 0;
     LONG nLines = 0;
@@ -227,7 +264,6 @@ static bool SigSame(const MmSig& a, const MmSig& b) {
            a.w == b.w && a.h == b.h && a.dark == b.dark && a.hot == b.hot;
 }
 
-// Indent guides: what to draw for the rows around the viewport (client pixels).
 struct GuideRow {
     int y;
     int h;
@@ -254,7 +290,6 @@ struct GuideModel {
     int themeEpoch = -1;
 };
 
-// Preview pane content: tree nodes (JSON, XML, INI), table rows (CSV) and link ranges (Markdown).
 struct PvNode {
     std::wstring text;
     std::vector<int> kids;
@@ -266,20 +301,59 @@ struct PvLink {
     std::wstring url;
 };
 
-// A clickable <details> summary line: character range [a, b) and the block id.
 struct PvToggle {
     LONG a, b;
     int id;
 };
 
+struct DfRow {
+    uint8_t kind = 0;
+    std::wstring text;
+    std::vector<std::pair<int, int>> words;
+    size_t off = 0;
+    bool base = false;
+    int lrow = 0;
+    bool cont = false;
+};
+
+struct DfData {
+    HWND view = nullptr;
+    std::vector<DfRow> rows;
+    std::vector<DfRow> logRows;
+    std::vector<int> logSrc;
+    int wrapCols = 0;
+    unsigned long long edKey = 0;
+    std::vector<int> srcRow;
+    std::vector<size_t> srcStart;
+    int added = 0, removed = 0;
+    int msg = 0;
+    int maxCols = 0;
+    int top = 0, xOff = 0;
+    int wheel = 0, hwheel = 0;
+    int rowH = 0, charW = 0, gutW = 0;
+    int page = 1;
+    int yOff = 0;
+    int syncLine = -1;
+    int syncY = INT_MIN;
+    std::vector<uint8_t> curCls;
+};
+
 struct PvData {
     HWND rich = nullptr, list = nullptr, tree = nullptr;
+    DfData df;
     std::vector<PvNode> nodes;
     std::vector<int> roots;
     std::vector<std::vector<std::wstring>> rows;
     std::vector<PvLink> links;
     std::unordered_set<int> flip;
     std::vector<PvToggle> toggles;
+};
+
+struct SbPost {
+    std::atomic<int> state{0};
+    int dip = 0;
+    ULONGLONG at = 0;
+    unsigned long long bar = 0;
 };
 
 struct EditorCtx {
@@ -307,6 +381,9 @@ struct EditorCtx {
 
     bool textDirty = true;
     LONG textLen = -1, lineCount = -1;
+    LONG liveLen = 0, liveLines = 0;
+    int zeroRun = 0;
+    ULONGLONG sampleAt = 0;
     ULONGLONG lastChangeTick = 0;
     LONG totalLogical = 1;
     CrCache viewCache, caretCache;
@@ -318,7 +395,6 @@ struct EditorCtx {
     int sW = 0, sH = 0;
     RECT lastPlacement = {};
 
-    // Syntax highlighting
     DWORD uiThread = 0;
     bool shown = false;
     int lang = -2;
@@ -331,7 +407,22 @@ struct EditorCtx {
     double baseOff = 0;
     bool offValid = false;
 
-    // Minimap
+    HWND sbVert = nullptr, sbHorz = nullptr;
+    int sbT = 0, sbRight = 0;
+    bool sbMoved = false;
+    int sbShrink = 0;
+    int sbOff = 0;
+    bool sbOffOk = false;
+    ULONGLONG sbSettleAt = 0;
+    int sbDip = -1;
+    ULONGLONG sbTryAt = 0;
+    ULONGLONG sbAgain = 0;
+    std::shared_ptr<SbPost> sbPost;
+    bool wrapGap = false;
+    bool wrapOn = false;
+    unsigned long long sbBar = 0;
+    int sbSetW = 0;
+
     HWND minimap = nullptr;
     bool mmActive = false;
     int mmW = 0;
@@ -352,7 +443,6 @@ struct EditorCtx {
     bool inMsg = false;
     int settle = 0;
 
-    // Change markers
     bool numsShown = true;
     bool mkOn = false;
     bool mkNameOk = false;
@@ -377,7 +467,6 @@ struct EditorCtx {
     uint64_t snapHash = 0;
     int docRetry = 0;
 
-    // Syntax tracking, independent of the gutter
     LONG synLen = -1, synLines = -1;
     LONG docSynLen = -2;
     ULONGLONG synChangeTick = 0;
@@ -404,7 +493,6 @@ struct EditorCtx {
     int edBgKey = -1;
     int mkOff = 0;
 
-    // Preview pane
     HWND preview = nullptr;
     bool pvActive = false;
     bool pvDark = false;
@@ -414,6 +502,21 @@ struct EditorCtx {
     ULONGLONG pvDue = 0;
     RECT pvPlacement = {};
     std::wstring pvName, pvText;
+
+    std::wstring dfBase;
+    std::vector<uint64_t> dfBaseHash;
+    std::vector<uint8_t> dfBaseCls;
+    int dfBaseClsLang = -3;
+    bool pvDiffMode = false;
+    HWND dfMm = nullptr;
+    RECT dfMmPlacement{};
+    bool dfMmDrag = false;
+    int dfMmGrab = 0;
+    int pvGap = 0;
+    bool dfHave = false;
+    unsigned dfBaseRev = ~0u;
+    unsigned dfCleanRev = ~0u;
+    ULONGLONG dfCleanSince = 0;
     HFONT pvFont = nullptr;
     int pvFontPx = 0;
     WCHAR pvFace[LF_FACESIZE] = {};
@@ -422,12 +525,11 @@ struct EditorCtx {
 
 struct TopCtx {
     HWND hwnd = nullptr;
+    bool iconic = false;
 };
 
 std::vector<EditorCtx*> g_editors;
 std::vector<TopCtx*> g_tops;
-
-// Helpers
 
 struct RunParam {
     void (*proc)(void*);
@@ -445,7 +547,6 @@ static LRESULT CALLBACK RunHookProc(int code, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-// Runs proc on the window's owning thread.
 static bool RunFromWindowThread(HWND hwnd, void (*proc)(void*), void* arg) {
     DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
     if (!tid) return false;
@@ -475,7 +576,6 @@ static int CountDigits(LONG n) {
 }
 
 static bool SystemAppsUseDark() {
-    // uxtheme ordinal 132 = ShouldAppsUseDarkMode (undocumented).
     HMODULE ux = GetModuleHandleW(L"uxtheme.dll");
     if (ux) {
         using Fn = bool(WINAPI*)();
@@ -489,7 +589,6 @@ static bool SystemAppsUseDark() {
     return v == 0;
 }
 
-// Dark-mode order: window's dark attribute, editor text color, then the system apps theme.
 static bool IsDarkTheme(EditorCtx* c, bool textKnown, COLORREF text) {  // [keep] shared by GuideDark
     HWND top = GetAncestor(c->edit, GA_ROOT);
     BOOL dwmDark = FALSE;
@@ -508,9 +607,6 @@ static bool IsDarkTheme(EditorCtx* c) {
     return IsDarkTheme(c, c->textColorKnown, c->textColor);
 }
 
-// Editor queries
-
-// Caret/char position in client coordinates, for both RichEdit and Edit return styles.
 static bool PosFromChar(HWND edit, LONG idx, POINT* out) {
     POINTL pt = {LONG_MIN, LONG_MIN};
     LRESULT r = SendMessageW(edit, EM_POSFROMCHAR, (WPARAM)&pt, idx);
@@ -529,7 +625,6 @@ static bool IsBreakChar(WCHAR ch) {
     return ch == L'\r' || ch == L'\n' || ch == 0x2029;
 }
 
-// A row starts a new paragraph if the previous row ended with a break, inferred from geometry.
 static bool RowStartsParagraphByGap(HWND edit, LONG v, LONG idx) {
     LONG pidx = (LONG)SendMessageW(edit, EM_LINEINDEX, v - 1, 0);
     if (pidx < 0) return true;
@@ -538,7 +633,6 @@ static bool RowStartsParagraphByGap(HWND edit, LONG v, LONG idx) {
     return idx > pidx + plen;
 }
 
-// Paragraph breaks in [from, to), counted from row geometry.
 static LONG CountBreaksRows(HWND edit, LONG from, LONG to) {
     LONG lines = (LONG)SendMessageW(edit, EM_GETLINECOUNT, 0, 0);
     LONG v = (LONG)SendMessageW(edit, EM_LINEFROMCHAR, from, 0);
@@ -560,16 +654,32 @@ static LONG CountBreaks(EditorCtx* c, LONG from, LONG to) {
 static LONG MmLineOf(const EditorCtx* c, LONG idx);
 static void BuildMmLines(EditorCtx* c);
 
-static bool LineModelUsable(EditorCtx* c) {
-    if (!c->docOk || c->docStale) return false;
+// [keep] a zero size sample during a wrap relayout is transient; confirm it before the layout trusts it
+static void SampleDoc(EditorCtx* c) {
+    ULONGLONG now = GetTickCount64();
+    if (c->sampleAt == now) return;
+    c->sampleAt = now;
     GETTEXTLENGTHEX gtl = {GTL_NUMCHARS, 1200};
     LONG len = (LONG)SendMessageW(c->edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtl, 0);
-    if (c->docSynLen != len) return false;
+    LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+    if (len > 0) {
+        c->liveLen = len;
+        if (lines > 0) c->liveLines = lines;
+        c->zeroRun = 0;
+        return;
+    }
+    if (c->liveLen > 0 && ++c->zeroRun < 3) return;
+    c->liveLen = 0;
+    c->liveLines = std::max<LONG>(lines, 0);
+}
+
+static bool LineModelUsable(EditorCtx* c) {
+    if (!c->docOk || c->docStale) return false;
+    if (c->docSynLen != c->liveLen) return false;
     if (c->mmBuiltRev != c->docRev) BuildMmLines(c);
     return !c->mmStart.empty();
 }
 
-// Paragraph breaks in [0, idx), walking from the cached anchor.
 static LONG BreaksBefore(EditorCtx* c, CrCache& cache, LONG idx) {
     if (LineModelUsable(c)) {  // [keep] one lookup instead of walking rows
         LONG line = MmLineOf(c, idx);
@@ -595,9 +705,6 @@ static LONG BreaksBefore(EditorCtx* c, CrCache& cache, LONG idx) {
     return result;
 }
 
-// Font / metrics
-
-// Mirrors the editor's font (face, size, zoom, DPI); returns true if changed.
 static bool UpdateFont(EditorCtx* c) {
     CHARFORMAT2W cf{};
     cf.cbSize = sizeof(cf);
@@ -655,8 +762,6 @@ static int MeasureGutterWidth(EditorCtx* c, int digits) {
     return sz.cx + MulDiv(8, dpi, 96) + MulDiv(10, dpi, 96);
 }
 
-// Layout: reserve space inside the editor and place the gutter on top
-
 static bool InsetHonored(EditorCtx* c, int minX) {
     POINT sp{};
     SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
@@ -674,25 +779,33 @@ static void ApplyRect(EditorCtx* c, int leftInset, int rightInset) {
     SendMessageW(c->edit, EM_SETRECT, 0, (LPARAM)&r);
 }
 
-// Repaint everything: stale pixels can linger in the new margin.
 static void ForceEditorRedraw(EditorCtx* c) {
     RedrawWindow(c->edit, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_UPDATENOW);
 }
 
-// Right inset = minimap + preview pane (when on).
 static int RightInset(EditorCtx* c) {
-    return (c->mmActive ? c->mmW : 0) + (c->pvActive ? c->pvW : 0);
+    int dpi = (int)GetDpiForWindow(c->edit);
+    int gap = c->wrapGap && c->mmActive ? MulDiv(10, dpi > 0 ? dpi : 96, 96) : 0;
+    return gap + (c->mmActive ? c->mmW : 0) + (c->pvActive ? c->pvW : 0) +
+           (c->pvActive && c->pvDiffMode && c->mmActive ? c->mmW : 0);
 }
 
-// Left inset = gutter, right inset = RightInset.
+static int EditorTextWidth(EditorCtx* c) {
+    RECT er;
+    if (!GetClientRect(c->edit, &er)) return 0;
+    int origLeft = (int)LOWORD(c->origMargins);
+    int origRight = (int)HIWORD(c->origMargins);
+    int left = c->active ? c->gutterW : 0;
+    return (int)er.right - (origLeft + left) - (origRight + RightInset(c));
+}
+
 static void ApplyInset(EditorCtx* c) {
     int origLeft = (int)LOWORD(c->origMargins);
     int origRight = (int)HIWORD(c->origMargins);
     int left = c->active ? c->gutterW : 0;
     int right = RightInset(c);
     if (c->rectFallback) {
-        // Fallback for builds that ignore EM_SETMARGINS: use the formatting rect.
         SendMessageW(c->edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
                      MAKELPARAM(origLeft, origRight));
         ApplyRect(c, left, right);
@@ -719,12 +832,10 @@ static void Reposition(EditorCtx* c) {
     c->sigValid = false;
 }
 
-// Remembers the editor's margins and skips painting under our windows; shared by gutter and minimap.
 static void CaptureOriginals(EditorCtx* c) {
     if (c->captured) return;
     LONG_PTR st = GetWindowLongPtrW(c->edit, GWL_STYLE);
     if (!(st & WS_CLIPSIBLINGS)) {
-        // Lets the editor skip painting under the gutter / minimap.
         SetWindowLongPtrW(c->edit, GWL_STYLE, st | WS_CLIPSIBLINGS);
         c->addedClipSiblings = true;
     }
@@ -732,7 +843,6 @@ static void CaptureOriginals(EditorCtx* c) {
     c->captured = true;
 }
 
-// Re-applies margins for the remaining feature, or restores the editor's original layout.
 static void ReleaseOrReapply(EditorCtx* c) {
     if (c->active || c->mmActive || c->pvActive) {
         ApplyInset(c);
@@ -768,7 +878,7 @@ static void Deactivate(EditorCtx* c) {
     if (was && IsWindow(c->edit)) ReleaseOrReapply(c);
 }
 
-// Syntax highlighting (1/2): language detection, lexer, document snapshot
+// Syntax Highlighting
 
 enum SynClass : uint8_t {
     kcDefault,
@@ -779,7 +889,6 @@ enum SynClass : uint8_t {
     kcNumber,
     kcPreproc,
     kcConst,
-    // Java-only classes, one per scope group in the Java grammar.
     kcDeclKeyword,
     kcControl,
     kcModifier,
@@ -815,7 +924,9 @@ enum LangFlags {
     fJson = 8,
     fJs = 16,
     fTs = 32,
-    fPython = 64
+    fPython = 64,
+    fXml = 128,
+    fCss = 256
 };
 
 struct LangCfg {
@@ -836,26 +947,25 @@ static void BuildSet(std::unordered_set<std::wstring_view>& s, const WCHAR* list
 
 static std::vector<LangCfg> BuildLangs() {
     std::vector<LangCfg> v;
-    // 0: C / C++ (its word tables live in TokenizeCpp, which scans it)
     v.push_back({L"c h cpp cc cxx c++ hpp hh hxx h++ ino cu cuh", fCpp});
 
-    // 1: Java (its word tables live in TokenizeJava, which scans it)
     v.push_back({L"java", fJava});
 
-    // 2: C# (its word tables live in TokenizeCsharp, which scans it)
     v.push_back({L"cs csx", fCSharp});
 
-    // 3: JavaScript
     v.push_back({L"js jsx mjs cjs", fJs});
 
-    // 4: TypeScript
     v.push_back({L"ts tsx mts cts", fTs});
 
-    // 5: Python
     v.push_back({L"py pyw pyi", fPython});
 
-    // 6: JSON
     v.push_back({L"json jsonc", fJson});
+
+    v.push_back({L"xml xaml svg xsl xslt xsd wsdl rss opml plist csproj vbproj fsproj vcxproj "
+                 L"props targets resx nuspec config drawio",
+                 fXml});
+
+    v.push_back({L"css", fCss});
     return v;
 }
 
@@ -3544,18 +3654,485 @@ static void TokenizePython(const std::wstring& t, std::vector<uint8_t>& cls) {
     }
 }
 
-// Classifies every character (multi-line comments/strings too) so the draw hook only looks classes up.
+// XML
+
+static void TokenizeXml(const std::wstring& t, std::vector<uint8_t>& cls) {
+    const size_t n = t.size();
+    cls.assign(n, kcDefault);
+
+    auto fill = [&](size_t a, size_t b, uint8_t k) {
+        if (b > n) b = n;
+        for (size_t q = a; q < b; q++) cls[q] = k;
+    };
+    auto nameCh = [](WCHAR c) {
+        return IsIdPart(c) || c == L':' || c == L'.' || c == L'-';
+    };
+    auto at = [&](size_t p, const WCHAR* s) {
+        const size_t m = wcslen(s);
+        return p + m <= n && t.compare(p, m, s) == 0;
+    };
+    auto entity = [&](size_t q, size_t* end) {
+        size_t e = q + 1;
+        const size_t s = e;
+        if (e < n && t[e] == L'#') {
+            e++;
+            const bool hex = e < n && (t[e] == L'x' || t[e] == L'X');
+            if (hex) e++;
+            const size_t d = e;
+            while (e < n && (hex ? iswxdigit((wint_t)t[e]) != 0 : IsDigitCh(t[e]))) e++;
+            if (e == d) return false;
+        } else {
+            while (e < n && IsIdPart(t[e])) e++;
+            if (e == s) return false;
+        }
+        if (e >= n || t[e] != L';') return false;
+        *end = e + 1;
+        return true;
+    };
+    auto refs = [&](size_t a, size_t b) {
+        for (size_t q = a; q < b; q++) {
+            size_t e = 0;
+            if (t[q] != L'&' || !entity(q, &e)) continue;
+            if (e > b) e = b;
+            fill(q, e, kcConst);
+            q = e - 1;
+        }
+    };
+    auto quar = [&](size_t p) {
+        const WCHAR q0 = t[p];
+        size_t e = p + 1;
+        while (e < n) {
+            const WCHAR d = t[e];
+            if (d == q0) {
+                e++;
+                break;
+            }
+            if (d == L'\r' || d == L'\n') break;  // [keep] an unclosed quote must not flood the rest
+            e++;
+        }
+        fill(p, e, kcString);
+        fill(p, p + 1, kcStringQuote);
+        const size_t last = (e > p + 1 && t[e - 1] == q0) ? e - 1 : e;
+        if (last != e) fill(last, e, kcStringQuote);
+        refs(p + 1, last);
+        return e;
+    };
+    auto attrs = [&](size_t p, bool pi) {
+        while (p < n) {
+            const WCHAR c = t[p];
+            if (c == L' ' || c == L'\t' || c == L'\r' || c == L'\n') {
+                p++;
+                continue;
+            }
+            if (c == L'>' || (c == L'/' && p + 1 < n && t[p + 1] == L'>') ||
+                (c == L'?' && p + 1 < n && t[p + 1] == L'>'))
+                return p + 1;
+            if (c == L'=') {
+                fill(p, p + 1, kcSeparator);
+                p++;
+                continue;
+            }
+            const size_t s = p;
+            while (p < n && nameCh(t[p])) p++;
+            if (p == s) {
+                p++;
+                continue;
+            }
+            fill(s, p, kcParam);
+            size_t q = p;
+            while (q < n && (t[q] == L' ' || t[q] == L'\t')) q++;
+            if (q >= n) break;
+            if (t[q] != L'=') continue;
+            fill(q, q + 1, kcSeparator);
+            q++;
+            while (q < n && (t[q] == L' ' || t[q] == L'\t')) q++;
+            if (q < n && (t[q] == L'"' || t[q] == L'\'')) {
+                p = quar(q);
+                continue;
+            }
+            const size_t v = q;
+            while (q < n && t[q] != L'>' && t[q] != L'<' && t[q] != L' ' && t[q] != L'\t' &&
+                   t[q] != L'\r' && t[q] != L'\n' && !(t[q] == L'/' && q + 1 < n && t[q + 1] == L'>'))
+                q++;
+            if (q > v) {
+                fill(v, q, kcString);
+                refs(v, q);
+            }
+            p = q > v ? q : q + 1;
+        }
+        return p;
+    };
+
+    size_t i = 0;
+    while (i < n) {
+        const WCHAR c = t[i];
+        if (c == L'&') {
+            size_t e = 0;
+            if (entity(i, &e)) {
+                fill(i, e, kcConst);
+                i = e;
+                continue;
+            }
+            i++;
+            continue;
+        }
+        if (c != L'<') {
+            i++;
+            continue;
+        }
+        if (at(i, L"<!--")) {
+            size_t e = t.find(L"-->", i + 4);
+            e = (e == std::wstring::npos) ? n : e + 3;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+        if (at(i, L"<![CDATA[")) {
+            size_t e = t.find(L"]]>", i + 9);
+            fill(i + 9, e == std::wstring::npos ? n : e, kcTextBlock);
+            i = e == std::wstring::npos ? n : e + 3;
+            continue;
+        }
+        if (at(i, L"<!")) {
+            size_t p = i + 2;
+            const size_t s = p;
+            while (p < n && nameCh(t[p])) p++;
+            fill(s, p, kcPreproc);
+            int depth = 0;
+            while (p < n) {
+                const WCHAR d = t[p];
+                if (d == L'"' || d == L'\'') {
+                    p = quar(p);
+                    continue;
+                }
+                if (at(p, L"<!--")) {
+                    size_t e = t.find(L"-->", p + 4);
+                    e = (e == std::wstring::npos) ? n : e + 3;
+                    fill(p, e, kcComment);
+                    p = e;
+                    continue;
+                }
+                if (d == L'[') {
+                    depth++;
+                } else if (d == L']') {
+                    if (depth > 0) depth--;
+                } else if (d == L'>' && depth == 0) {
+                    p++;
+                    break;
+                }
+                p++;
+            }
+            i = p;
+            continue;
+        }
+        const bool pi = i + 1 < n && t[i + 1] == L'?';
+        size_t p = i + 1 + (pi ? 1 : 0);
+        if (!pi && p < n && t[p] == L'/') p++;
+        const size_t s = p;
+        while (p < n && nameCh(t[p])) p++;
+        if (p == s) {
+            i++;
+            continue;
+        }
+        const std::wstring_view nm(t.data() + s, p - s);
+        fill(s, p, (pi && (JwIs(nm, L"xml") || JwIs(nm, L"xml-model") || JwIs(nm, L"xml-stylesheet")))
+                       ? kcPreproc
+                       : kcKey);
+        i = attrs(p, pi);
+    }
+}
+
+// CSS
+
+static const std::unordered_set<std::wstring_view>& CssValueWords() {
+    static std::unordered_set<std::wstring_view> s = [] {
+        std::unordered_set<std::wstring_view> v;
+        BuildSet(v, L"auto none inherit initial unset revert revert-layer normal bold bolder lighter "
+                    L"italic oblique underline overline line-through center left right top bottom "
+                    L"middle baseline flex block inline grid table absolute relative fixed sticky "
+                    L"static hidden visible scroll clip solid dashed dotted double groove ridge inset "
+                    L"outset transparent currentcolor pointer default cover contain repeat no-repeat "
+                    L"nowrap wrap space-between space-around space-evenly stretch start end justify "
+                    L"border-box content-box forwards backwards infinite ease linear ease-in ease-out "
+                    L"ease-in-out alternate both running paused min-content max-content fit-content "
+                    L"serif sans-serif monospace cursive fantasy system-ui black white red green blue "
+                    L"yellow orange purple gray grey silver maroon olive lime aqua teal navy fuchsia "
+                    L"magenta pink brown gold violet indigo cyan");
+        return v;
+    }();
+    return s;
+}
+
+static void TokenizeCss(const std::wstring& t, std::vector<uint8_t>& cls) {
+    const size_t n = t.size();
+    cls.assign(n, kcDefault);
+
+    auto fill = [&](size_t a, size_t b, uint8_t k) {
+        if (b > n) b = n;
+        for (size_t q = a; q < b; q++) cls[q] = k;
+    };
+    auto ws = [&](size_t p) {
+        while (p < n && (t[p] == L' ' || t[p] == L'\t' || t[p] == L'\r' || t[p] == L'\n')) p++;
+        return p;
+    };
+    auto ident = [&](size_t p) {
+        while (p < n && (IsIdPart(t[p]) || t[p] == L'-')) p++;
+        return p;
+    };
+    auto str = [&](size_t p) {
+        const WCHAR q0 = t[p];
+        size_t e = p + 1;
+        while (e < n) {
+            const WCHAR d = t[e];
+            if (d == L'\\' && e + 1 < n) {
+                e += 2;
+                continue;
+            }
+            if (d == q0) {
+                e++;
+                break;
+            }
+            if (d == L'\r' || d == L'\n') break;  // [keep] an unclosed quote must not flood the rest
+            e++;
+        }
+        fill(p, e, kcString);
+        fill(p, p + 1, kcStringQuote);
+        const size_t last = (e > p + 1 && t[e - 1] == q0) ? e - 1 : e;
+        if (last != e) fill(last, e, kcStringQuote);
+        for (size_t q = p + 1; q + 1 < last; q++) {
+            if (t[q] != L'\\') continue;
+            size_t r = q + 2;
+            if (q + 2 < last && iswxdigit((wint_t)t[q + 1]) != 0)
+                while (r < last && r - q <= 6 && iswxdigit((wint_t)t[r]) != 0) r++;
+            fill(q, r, kcEscape);
+            q = r - 1;
+        }
+        return e;
+    };
+    auto number = [&](size_t p) {
+        size_t e = p;
+        while (e < n && IsDigitCh(t[e])) e++;
+        if (e < n && t[e] == L'.' && e + 1 < n && IsDigitCh(t[e + 1])) {
+            e++;
+            while (e < n && IsDigitCh(t[e])) e++;
+        }
+        if (e < n && (t[e] == L'e' || t[e] == L'E')) {
+            size_t g = e + 1;
+            if (g < n && (t[g] == L'+' || t[g] == L'-')) g++;
+            if (g < n && IsDigitCh(t[g])) {
+                e = g;
+                while (e < n && IsDigitCh(t[e])) e++;
+            }
+        }
+        fill(p, e, kcNumber);
+        if (e < n && t[e] == L'%') {
+            fill(e, e + 1, kcKeyword);
+            return e + 1;
+        }
+        size_t u = e;
+        while (u < n && u - e < 4 && iswalpha((wint_t)t[u]) != 0) u++;
+        if (u > e) fill(e, u, kcKeyword);
+        return u > e ? u : e;
+    };
+    auto hex = [&](size_t p) {
+        size_t e = p + 1;
+        while (e < n && e - p <= 8 && iswxdigit((wint_t)t[e]) != 0) e++;
+        if (e == p + 1) return p;
+        fill(p, e, kcConst);
+        return e;
+    };
+    auto groupAt = [](const std::wstring_view& w) {
+        if (JwIs(w, L"media") || JwIs(w, L"supports") || JwIs(w, L"container") ||
+            JwIs(w, L"layer") || JwIs(w, L"document") || JwIs(w, L"scope") ||
+            JwIs(w, L"starting-style") || JwIs(w, L"keyframes"))
+            return true;
+        return w.size() > 10 && wcsncmp(w.data() + w.size() - 10, L"keyframes", 10) == 0;
+    };
+
+    std::vector<char> modes;
+    bool group = false;
+    int paren = 0;
+    size_t i = 0;
+    while (i < n) {
+        const WCHAR c = t[i];
+        if (c == L' ' || c == L'\t' || c == L'\r' || c == L'\n') {
+            i++;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && t[i + 1] == L'*') {
+            size_t e = t.find(L"*/", i + 2);
+            e = (e == std::wstring::npos) ? n : e + 2;
+            fill(i, e, kcComment);
+            i = e;
+            continue;
+        }
+        if (c == L'"' || c == L'\'') {
+            i = str(i);
+            continue;
+        }
+        if (c == L'{') {
+            modes.push_back(group ? 0 : 1);
+            group = false;
+            paren = 0;
+            i++;
+            continue;
+        }
+        if (c == L'}') {
+            if (!modes.empty()) modes.pop_back();
+            group = false;
+            paren = 0;
+            i++;
+            continue;
+        }
+        if (c == L';' || c == L',') {
+            fill(i, i + 1, kcSeparator);
+            group = false;
+            i++;
+            continue;
+        }
+        if (c == L'(') {
+            paren++;
+            i++;
+            continue;
+        }
+        if (c == L')') {
+            if (paren > 0) paren--;
+            i++;
+            continue;
+        }
+        if (c == L'@') {
+            const size_t e = ident(i + 1);
+            group = groupAt(std::wstring_view(t.data() + i + 1, e - i - 1));
+            fill(i, e, kcPreproc);
+            i = e;
+            continue;
+        }
+
+        if (!modes.empty() && modes.back()) {
+            if (c == L'#') {
+                const size_t e = hex(i);
+                i = e > i ? e : i + 1;
+                continue;
+            }
+            if (c == L'!') {
+                const size_t q = ws(i + 1);
+                const size_t e = ident(q);
+                fill(i, e, kcModifier);
+                i = e > q ? e : i + 1;
+                continue;
+            }
+            if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
+                const size_t e = number(i);
+                i = e > i ? e : i + 1;
+                continue;
+            }
+            if (IsIdStart(c) || c == L'-') {
+                const size_t e = ident(i);
+                if (e == i) {
+                    i++;
+                    continue;
+                }
+                const std::wstring_view w(t.data() + i, e - i);
+                const size_t q = ws(e);
+                if (q < n && t[q] == L':') {
+                    fill(i, e, kcKey);
+                    i = e;
+                    continue;
+                }
+                if (q < n && t[q] == L'(') {
+                    fill(i, e, kcMethodCall);
+                    i = e;
+                    continue;
+                }
+                if (CssValueWords().count(w)) fill(i, e, kcKeyword);
+                i = e;
+                continue;
+            }
+            i++;
+            continue;
+        }
+
+        if (IsDigitCh(c) || (c == L'.' && i + 1 < n && IsDigitCh(t[i + 1]))) {
+            const size_t e = number(i);
+            i = e > i ? e : i + 1;
+            continue;
+        }
+        if (c == L'.') {
+            const size_t e = ident(i + 1);
+            if (e > i + 1) {
+                fill(i + 1, e, kcClassName);
+                i = e;
+                continue;
+            }
+            i++;
+            continue;
+        }
+        if (c == L'#') {
+            const size_t e = ident(i + 1);
+            if (e > i + 1) {
+                fill(i + 1, e, kcInherit);
+                i = e;
+                continue;
+            }
+            i++;
+            continue;
+        }
+        if (c == L':') {
+            size_t p = i + 1;
+            if (p < n && t[p] == L':') p++;
+            const size_t e = ident(p);
+            if (e > p) {
+                fill(p, e, kcMethodCall);
+                i = e;
+                continue;
+            }
+            i = p;
+            continue;
+        }
+        if (IsIdStart(c) || c == L'-') {
+            const size_t e = ident(i);
+            if (e == i) {
+                i++;
+                continue;
+            }
+            const size_t q = ws(e);
+            if (q < n && t[q] == L'(') {
+                fill(i, e, kcMethodCall);
+                i = e;
+                continue;
+            }
+            if (paren > 0 && q < n && t[q] == L':') {
+                fill(i, e, kcKey);
+                i = e;
+                continue;
+            }
+            fill(i, e, kcType);
+            i = e;
+            continue;
+        }
+        i++;
+    }
+}
+
 static void Tokenize(const LangCfg& L, const std::wstring& t, std::vector<uint8_t>& cls) {
-    if (L.flags & fCpp) {  // [keep] C/C++ has its own scope-rich pass
+    if (L.flags & fCpp) {
         TokenizeCpp(t, cls);
         return;
     }
-    if (L.flags & fCSharp) {  // [keep] C# has its own scope-rich pass
+    if (L.flags & fCSharp) {
         TokenizeCsharp(t, cls);
         return;
     }
-    if (L.flags & fJson) {  // [keep] JSON tints its keys and separators
+    if (L.flags & fJson) {
         TokenizeJson(t, cls);
+        return;
+    }
+    if (L.flags & fXml) {
+        TokenizeXml(t, cls);
+        return;
+    }
+    if (L.flags & fCss) {
+        TokenizeCss(t, cls);
         return;
     }
     if (L.flags & (fJs | fTs)) {
@@ -3566,14 +4143,13 @@ static void Tokenize(const LangCfg& L, const std::wstring& t, std::vector<uint8_
         TokenizePython(t, cls);
         return;
     }
-    if (L.flags & fJava) {  // [keep] Java has its own scope-rich pass
+    if (L.flags & fJava) {
         TokenizeJava(t, cls);
         return;
     }
     cls.assign(t.size(), kcDefault);  // [keep] every language has its own tokenizer; generic pass removed
 }
 
-// The editor counts a line break as ONE character (CRLF = one paragraph mark); syntax code uses that numbering.
 static void CollapseBreaks(std::wstring& t) {
     size_t w = 0;
     for (size_t i = 0; i < t.size(); i++) {
@@ -3590,7 +4166,6 @@ static void CollapseBreaks(std::wstring& t) {
     t.resize(w);
 }
 
-// Length implied by row geometry: start of the last row + its length.
 static LONG ExpectedEditorLength(EditorCtx* c) {
     LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
     if (lines <= 0) return 0;
@@ -3599,12 +4174,10 @@ static LONG ExpectedEditorLength(EditorCtx* c) {
     return idx + (LONG)SendMessageW(c->edit, EM_LINELENGTH, idx, 0);
 }
 
-// Reads the whole document in the editor's index space.
 static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient = false) {
     // [keep] was the global g_lastExpected
     const LONG lastExpected = ExpectedEditorLength(c);
 
-    // Path 1: whole text in one call, then normalise line breaks.
     out.assign((size_t)len + 1, L'\0');
     GETTEXTEX gt{};
     gt.cb = (DWORD)((len + 1) * sizeof(WCHAR));
@@ -3613,11 +4186,11 @@ static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient 
     SendMessageW(c->edit, EM_GETTEXTEX, (WPARAM)&gt, (LPARAM)&out[0]);
     out.resize(wcsnlen(out.c_str(), (size_t)len + 1));
     CollapseBreaks(out);
+    if (out.empty() && len > 0) return false;
     if (std::abs((long)out.size() - (long)lastExpected) <= 1 || (lenient && !out.empty())) {
         return true;
     }
 
-    // Path 2: assemble from rows at their EM_LINEINDEX positions.
     out.clear();
     LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
     std::vector<WCHAR> buf;
@@ -3636,7 +4209,6 @@ static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient 
     return std::abs((long)out.size() - (long)lastExpected) <= 1;
 }
 
-// Language from the file name in the title; none for "Untitled" tabs.
 static std::wstring DocName(HWND edit);
 
 static int DetectLang(HWND edit) {
@@ -3662,9 +4234,8 @@ static int DetectLang(HWND edit) {
     return -1;
 }
 
-// Change markers: what changed since the document was opened
+// Markers
 
-// Hash of every line (lines are separated by the editor paragraph mark).
 static void HashLines(const std::wstring& t, std::vector<uint64_t>& h) {
     h.clear();
     const uint64_t kBasis = 1469598103934665603ULL;
@@ -3694,7 +4265,6 @@ static void MarkAll(LineDiff& out, int a0, int a1, int b0, int b1) {
     for (int j = b0; j < b1; j++) out.bIns[(size_t)j] = 1;
 }
 
-// Myers' O(ND) diff of A against B; returns false beyond maxD edits.
 static bool MyersRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int b0, int b1,
                        int maxD, LineDiff& out) {
     const int n = a1 - a0, m = b1 - b0;
@@ -3770,7 +4340,6 @@ static void DiffRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int 
         return;
     }
     const int n = a1 - a0, m = b1 - b0;
-    // Work budget ~4e7 steps: exact diffs for small documents, bounded effort for huge ones.
     const int cap = (int)std::clamp<int64_t>(40000000LL / (n + m), 64, 3000);
     // [keep] skip the expensive exact diff after it failed (MarkerTick retries every 32nd run)
     const bool expensive = std::min(cap, n + m) > 1000;
@@ -3779,7 +4348,6 @@ static void DiffRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int 
         if (expensive) out.bigExactFailed = true;
     }
 
-    // Too many differences: anchor on lines unique to both sides, keep the longest in-order chain, diff the gaps.
     if (depth < 24) {
         std::unordered_map<uint64_t, int> ua, ub;
         for (int i = a0; i < a1; i++) {
@@ -3798,7 +4366,6 @@ static void DiffRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int 
             if (jt != ub.end() && jt->second >= 0) anchors.push_back({i, jt->second});
         }
         if (!anchors.empty()) {
-            // Longest increasing subsequence of the B positions.
             std::vector<int> tailJ, tailIdx, prev(anchors.size(), -1);
             for (size_t t = 0; t < anchors.size(); t++) {
                 int j = anchors[t].second;
@@ -3829,7 +4396,6 @@ static void DiffRange(const uint64_t* A, int a0, int a1, const uint64_t* B, int 
     MarkAll(out, a0, a1, b0, b1);
 }
 
-// Turns the edit script into line states: "modified", "added", or a "removed" notch.
 static void BuildMarkers(const LineDiff& d, int nOld, int nNew, std::vector<uint8_t>& state,
                          std::vector<uint32_t>& del) {
     state.assign((size_t)nNew, 0);
@@ -3859,15 +4425,12 @@ static void BuildMarkers(const LineDiff& d, int nOld, int nNew, std::vector<uint
     }
 }
 
-// Untitled tabs get no markers (typing would turn every line green).
 static bool IsSavedName(const std::wstring& n) {
     if (n.empty() || _wcsnicmp(n.c_str(), L"untitled", 8) == 0) return false;
-    // A saved document is a file name with an extension.
     size_t dot = n.rfind(L'.');
     return dot != std::wstring::npos && dot + 1 < n.size();
 }
 
-// Document name from the window title ("*name - Notepad" -> "name").
 static std::wstring DocName(HWND edit) {
     HWND top = GetAncestor(edit, GA_ROOT);
     if (!top) return L"";
@@ -3885,7 +4448,6 @@ static std::wstring DocName(HWND edit) {
     return t;
 }
 
-// Forgets the baseline and markers; a new baseline is captured on the next refresh.
 static void MarkerResetState(EditorCtx* c) {
     c->mkHave = c->mkFrozen = c->mkUserEdit = c->mkReload = c->mkEmptyBase = false;
     c->mkBase.clear();
@@ -3897,7 +4459,6 @@ static void MarkerResetState(EditorCtx* c) {
     c->mkExactFailed = false;  // [keep] fresh exact-diff try for a new baseline
 }
 
-// Title re-read: a new name must be seen twice in a row, since the title can lag behind a tab switch.
 static void MarkerNameTick(EditorCtx* c) {
     std::wstring nm = DocName(c->edit);
     if (c->mkNameKnown && nm == c->mkName) {
@@ -3915,7 +4476,6 @@ static void MarkerNameTick(EditorCtx* c) {
     MarkerResetState(c);
 }
 
-// Called from SyntaxTick after the document copy refreshes.
 static void MarkerTick(EditorCtx* c, ULONGLONG now) {
     if (c->mkReload) {
         bool keepName = c->mkNameOk;
@@ -3942,7 +4502,6 @@ static void MarkerTick(EditorCtx* c, ULONGLONG now) {
         if (c->mkUserEdit || now > c->mkFollowUntil) {
             c->mkFrozen = true;
         } else {
-            // Still loading: the baseline becomes whatever the document ends up as.
             c->mkBase = c->docText;
             HashLines(c->mkBase, c->mkBaseHash);
         }
@@ -3981,7 +4540,58 @@ static void MarkerTick(EditorCtx* c, ULONGLONG now) {
     }
 }
 
-// Called every tick for the visible editor.
+static bool DocDirty(HWND edit) {
+    HWND top = GetAncestor(edit, GA_ROOT);
+    if (!top) return true;
+    WCHAR buf[8] = {};
+    GetWindowTextW(top, buf, 8);
+    for (const WCHAR* q = buf; *q; q++) {
+        if (*q == L' ') continue;
+        return *q == L'*' || *q == 0x25CF;
+    }
+    return true;
+}
+
+static void DiffBaseTick(EditorCtx* c, ULONGLONG now) {
+    if (!c->mkOn || !c->mkHave) {
+        if (c->dfHave) {
+            c->dfHave = false;
+            std::wstring().swap(c->dfBase);
+            c->dfBaseHash.clear();
+            c->dfBaseCls.clear();
+            c->dfBaseRev = c->dfCleanRev = ~0u;
+            c->pvRev = ~0u;
+        }
+        return;
+    }
+    if (!c->dfHave) {
+        c->dfBase = c->mkBase;
+        c->dfBaseHash.clear();
+            c->dfBaseCls.clear();
+        c->dfHave = true;
+        c->dfBaseRev = c->dfCleanRev = ~0u;
+        c->pvRev = ~0u;
+    }
+    if (!c->docOk || c->dfBaseRev == c->docRev) return;
+    if (DocDirty(c->edit)) {
+        c->dfCleanRev = ~0u;
+        return;
+    }
+    if (c->dfCleanRev != c->docRev) {
+        c->dfCleanRev = c->docRev;
+        c->dfCleanSince = now;
+        return;
+    }
+    if (now - c->dfCleanSince < kDfSettleMs) return;
+    c->dfBaseRev = c->docRev;
+    if (c->dfBase != c->docText) {
+        c->dfBase = c->docText;
+        c->dfBaseHash.clear();
+            c->dfBaseCls.clear();
+        c->pvRev = ~0u;
+    }
+}
+
 static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
     if (c->lang == -2 || ++c->synTick % 15 == 0) {
         MarkerNameTick(c);
@@ -3999,7 +4609,6 @@ static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
             InvalidateRect(c->edit, nullptr, FALSE);
         }
     }
-    // The document copy is needed for syntax colors and the minimap.
     if ((size_t)len > kSyntaxMaxChars || (c->lang < 0 && !c->mmActive && !c->mkOn && !c->pvActive)) {
         if (!c->docText.empty() || c->docOk) {
             c->docText.clear();
@@ -4016,11 +4625,9 @@ static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
     if (c->docStale && !(c->lang < 0 && c->inMsg && len > 200000) &&
         (len <= 200000 || now - c->synChangeTick > 150)) {
         c->docStale = false;
-        // After 20 failed checks the editor's own text is accepted: its line table can stay behind.
         std::wstring fresh;
         if (ReadDocText(c, len, fresh, c->docLenient || c->docRetry >= 20)) {
             if (c->docRetry >= 20) c->docLenient = true;
-            // Same text again (holding Ctrl marks the copy stale): keep the revision so nothing rebuilds or repaints.
             if (c->docOk && fresh == c->docText) {
                 c->docSynLen = len;
                 c->docRetry = 0;
@@ -4041,18 +4648,15 @@ static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
                 c->cls.clear();
                 c->docRev++;
             }
-            // A failed read is usually the line table lagging behind an edit; retry on the next tick.
             if (c->docRetry < 60) {
                 c->docRetry++;
                 c->docStale = true;
             }
         }
-        // Lines below an edit may have changed color.
         if (c->lang >= 0) InvalidateRect(c->edit, nullptr, FALSE);
     }
 }
 
-// Measures rows around the viewport; re-derives the first and empty trailing rows, where EM_POSFROMCHAR is wrong.
 static void BuildSnapshot(EditorCtx* c) {
     HWND edit = c->edit;
     LONG lineCount = (LONG)SendMessageW(edit, EM_GETLINECOUNT, 0, 0);
@@ -4127,7 +4731,7 @@ static void BuildSnapshot(EditorCtx* c) {
     c->snapHash = hsh;
 }
 
-// Indent guides (1/2): measure the rows around the viewport.
+// Indent guides
 
 constexpr LONG kGuideCtxRows = 48;
 constexpr int kGuideMaxLevels = 64;
@@ -4230,7 +4834,6 @@ static void GuideBuild(EditorCtx* c) {
     }
     if (rows.empty()) return;
 
-    // Row pitch and y of unreliable rows, as in BuildSnapshot.
     int pitch = 0;
     for (size_t k = 0; k + 1 < rows.size(); k++) {
         if (rows[k].rel && rows[k + 1].rel && rows[k + 1].v == rows[k].v + 1) {
@@ -4267,7 +4870,6 @@ static void GuideBuild(EditorCtx* c) {
         r.indent = (r.lead > 0 && !r.blank) ? std::max(0, r.xText - x0) : 0;
     }
 
-    // Indent size = most common pixel step between consecutive text lines (tabs, 2/4/8 spaces).
     const int tol = std::max(2, pitch / 10);
     const int minUnit = std::max(4, pitch * 6 / 10);
     std::vector<int> diffs;
@@ -4306,7 +4908,6 @@ static void GuideBuild(EditorCtx* c) {
         if (r.para && !r.blank)
             r.levels = std::min(kGuideMaxLevels, std::max(0, r.indent - tol + unit - 1) / unit);
 
-    // Blank lines keep the guides of the block they sit in.
     const size_t n = rows.size();
     std::vector<int> prevL(n, -1), nextL(n, -1);
     int cur = -1;
@@ -4354,7 +4955,6 @@ static void GuideBuild(EditorCtx* c) {
     g.valid = true;
 }
 
-// Called from SyntaxTick: re-measures when something affecting the guides changed.
 static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
     GuideModel& g = c->guide;
     HWND edit = c->edit;
@@ -4380,7 +4980,6 @@ static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
     sig[n++] = cr.right;
     sig[n++] = cr.bottom;
     sig[n++] = (LONG)GetDpiForWindow(edit);
-    // Moves with font, zoom and DPI changes.
     LONG i0 = (LONG)SendMessageW(edit, EM_LINEINDEX, first, 0);
     LONG i1 = (LONG)SendMessageW(edit, EM_LINEINDEX, first + 1, 0);
     POINT p{};
@@ -4395,7 +4994,6 @@ static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
 
     bool changed = !g.sigValid || !std::equal(sig, sig + 16, g.sig);
     bool rebuild = changed || g.settle > 0;
-    // Drains on timer ticks only, like synSettle.
     if (g.settle > 0 && !c->inMsg) g.settle--;
     if (changed) {
         std::copy(sig, sig + 16, g.sig);
@@ -4423,7 +5021,6 @@ static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
 static void PreviewTick(EditorCtx* c, ULONGLONG now);
 static void PreviewHide(EditorCtx* c);
 
-// Runs every tick for every editor: keeps language, document copy, token classes and row snapshot current.
 static void SyntaxTick(EditorCtx* c) {
     if (!IsWindow(c->edit)) return;
     if (!IsWindowVisible(c->edit)) {
@@ -4438,9 +5035,9 @@ static void SyntaxTick(EditorCtx* c) {
         c->synSigValid = false;
     }
 
-    GETTEXTLENGTHEX gtl = {GTL_NUMCHARS, 1200};
-    LONG len = (LONG)SendMessageW(c->edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtl, 0);
-    LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+    SampleDoc(c);
+    LONG len = c->liveLen;
+    LONG lines = c->liveLines;
     ULONGLONG now = GetTickCount64();
     if (len != c->synLen || lines != c->synLines) {
         c->synLen = len;
@@ -4459,6 +5056,7 @@ static void SyntaxTick(EditorCtx* c) {
     c->mkOn = c->mkNameOk && !c->mkEmptyBase && (size_t)len <= kMkMaxChars;
     RefreshSyntax(c, len, now);
     MarkerTick(c, now);
+    DiffBaseTick(c, now);
     PreviewTick(c, now);
     if (c->docStale != wasStale || c->lang != oldLang) c->synSigValid = false;
     if (c->lang < 0) return;
@@ -4474,7 +5072,6 @@ static void SyntaxTick(EditorCtx* c) {
     if (!c->synSigValid || first != c->synFirst || scroll.y != c->synScroll.y ||
         s != c->synSelS || e != c->synSelE || cr.right != c->synW || cr.bottom != c->synH) {
         rebuilt = true;
-        // Only the selection moved: rows are unchanged, no repaint needed.
         bool viewSame = c->synSigValid && first == c->synFirst && scroll.y == c->synScroll.y &&
                         cr.right == c->synW && cr.bottom == c->synH;
         c->synSigValid = true;
@@ -4485,11 +5082,9 @@ static void SyntaxTick(EditorCtx* c) {
         c->synW = cr.right;
         c->synH = cr.bottom;
         BuildSnapshot(c);
-        // Repaint once more so the colors match the new snapshot after a big jump.
         if (!viewSame) InvalidateRect(c->edit, nullptr, FALSE);
     }
 
-    // After a text change the editor may finish layout late: keep re-measuring briefly, repaint only if it changed.
     if (c->synSettle > 0 && !c->inMsg) {
         c->synSettle--;
         if (!rebuilt) {
@@ -4500,7 +5095,7 @@ static void SyntaxTick(EditorCtx* c) {
     }
 }
 
-// Minimap (1/2): document model, geometry, layout (one row per logical line, slider marks the visible part)
+// Minimap
 
 struct MmGeo {
     LONG nLines = 1;
@@ -4514,7 +5109,6 @@ struct MmGeo {
     bool haveModel = false;
 };
 
-// Visual rows: total, first visible, last visible (EM_POSFROMCHAR is reliable except for the first row).
 static void ViewRows(EditorCtx* c, LONG& rows, LONG& first, LONG& last) {
     HWND edit = c->edit;
     rows = (LONG)SendMessageW(edit, EM_GETLINECOUNT, 0, 0);
@@ -4545,7 +5139,6 @@ static void ViewRows(EditorCtx* c, LONG& rows, LONG& first, LONG& last) {
     last = lo;
 }
 
-// "Scrollbar appears" == the document does not fit.
 static bool EditorScrollable(EditorCtx* c) {
     LONG rows, first, last;
     ViewRows(c, rows, first, last);
@@ -4588,7 +5181,6 @@ static bool MmCompute(EditorCtx* c, int H, MmGeo& g) {
         g.top = (double)first;
         g.view = (double)(last - first + 1);
     }
-    // While dragging, keep the viewport size from the drag start so the mouse-to-scroll mapping stays stable.
     if (c->mmDrag && c->mmDragV > 0) g.view = c->mmDragV;
 
     g.pitch = std::max(2, MulDiv(3, dpi, 96));
@@ -4604,7 +5196,6 @@ static bool MmCompute(EditorCtx* c, int H, MmGeo& g) {
     return true;
 }
 
-// Scrolls so that a logical line (minimap space) becomes the first visible line.
 static void MmScrollToTopLine(EditorCtx* c, const MmGeo& g, LONG line) {
     line = std::clamp<LONG>(line, 0, g.nLines - 1);
     LONG idx = g.haveModel ? (LONG)c->mmStart[(size_t)line]
@@ -4615,7 +5206,6 @@ static void MmScrollToTopLine(EditorCtx* c, const MmGeo& g, LONG line) {
     if (v != first) SendMessageW(c->edit, EM_LINESCROLL, 0, (LPARAM)(v - first));
 }
 
-// Scrolls to the very end: asks for more than enough and lets the editor stop at its maximum.
 static void MmScrollToEnd(EditorCtx* c) {
     LONG rows = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
     if (rows <= 0) return;
@@ -4623,9 +5213,8 @@ static void MmScrollToEnd(EditorCtx* c) {
     GetClientRect(c->edit, &cr);
     POINT sp{};
     SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
-    // Skips repeated "scroll to end" requests once the editor is already there.
     if (c->mmEndRows == rows && c->mmEndH == cr.bottom && c->mmEndY == sp.y) return;
-    SendMessageW(c->edit, EM_LINESCROLL, 0, (LPARAM)rows);
+    SendMessageW(c->edit, WM_VSCROLL, SB_BOTTOM, 0);
     SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
     c->mmEndRows = rows;
     c->mmEndH = cr.bottom;
@@ -4633,7 +5222,6 @@ static void MmScrollToEnd(EditorCtx* c) {
 }
 
 // [keep] comment moved here from MmScrollToTopLine
-// Scrolls so the slider's top edge lands on minimap y = yTop; slider travel maps linearly onto the whole document.
 static void MmScrollTo(EditorCtx* c, const MmGeo& g, int yTop) {
     double V = std::min<double>(g.view, (double)g.nLines);
     if ((double)g.nLines <= V) return;
@@ -4646,7 +5234,6 @@ static void MmScrollTo(EditorCtx* c, const MmGeo& g, int yTop) {
     MmScrollToTopLine(c, g, (LONG)std::lround(f * ((double)g.nLines - V)));
 }
 
-// Mouse moves only record the slider position; the ~60 Hz tick applies the latest one.
 static void MmApplyPendingDrag(EditorCtx* c, int H) {
     if (!c->mmDragPending) return;
     c->mmDragPending = false;
@@ -4655,7 +5242,6 @@ static void MmApplyPendingDrag(EditorCtx* c, int H) {
     if (MmCompute(c, H, g)) MmScrollTo(c, g, c->mmDragY - c->mmGrab);
 }
 
-// Jump to the clicked line, centered; only reaches lines the minimap currently shows.
 static void MmJumpToLine(EditorCtx* c, const MmGeo& g, LONG line) {
     double V = std::min<double>(g.view, (double)g.nLines);
     if ((double)g.nLines <= V) return;
@@ -4667,7 +5253,6 @@ static void MmJumpToLine(EditorCtx* c, const MmGeo& g, LONG line) {
     MmScrollToTopLine(c, g, std::max<LONG>(0, (LONG)std::lround(top)));
 }
 
-// Width follows the editor's width in steps, so live resizes don't re-wrap on every pixel.
 static int MinimapWidth(int clientW, int dpi) {
     int minW = MulDiv(kMmMinDip, dpi, 96);
     int maxW = MulDiv(kMmMaxDip, dpi, 96);
@@ -4676,13 +5261,50 @@ static int MinimapWidth(int clientW, int dpi) {
     return std::max(minW, w / step * step);
 }
 
+static void PaneSpan(EditorCtx* c, HWND parent, const RECT& cr, POINT& p, int& spanR, int& spanB) {
+    p = {0, 0};
+    spanR = spanB = 0;
+    MapWindowPoints(c->edit, parent, &p, 1);
+    RECT wr;
+    if (!c->sbMoved || !GetWindowRect(c->edit, &wr)) return;
+    MapWindowPoints(nullptr, parent, (POINT*)&wr, 2);
+    spanR = std::max(0, (int)wr.right - (int)(p.x + cr.right));
+    spanB = std::max(0, (int)wr.bottom - (int)(p.y + cr.bottom));
+}
+
+static int PaneEdge(EditorCtx* c, const RECT& cr) {
+    if (!c->pvActive) return -1;
+    if (c->mmActive && (c->pvDiffMode || g_mmBeforePreview.load()))
+        return (int)cr.right - c->pvW - (c->pvDiffMode ? c->mmW : 0);
+    // Scenario E: the native vertical scrollbar sits at the left edge of Preview
+    if (c->mmActive) return (int)cr.right - c->mmW - c->pvW;
+    return (int)cr.right - c->pvW;
+}
+
+static int PaneShift(EditorCtx* c, const RECT& cr, int left) {
+    int edge = PaneEdge(c, cr);
+    if (edge < 0 || left < edge || !c->sbMoved || c->sbT <= 0) return 0;
+    return c->sbT;
+}
+
 static void MinimapReposition(EditorCtx* c, const RECT& cr) {
     HWND parent = GetParent(c->edit);
     if (!parent || !c->minimap) return;
     POINT p{0, 0};
-    MapWindowPoints(c->edit, parent, &p, 1);
-    // Right edge of the editor's client area, just left of the scrollbar.
-    RECT want = {p.x + cr.right - c->mmW, p.y, p.x + cr.right, p.y + cr.bottom};
+    int spanR = 0, spanB = 0;
+    PaneSpan(c, parent, cr, p, spanR, spanB);
+    // Scenarios D, E & F: the minimap stops at the horizontal scrollbar row instead of reaching the status bar
+    spanB = 0;
+    int right = cr.right;
+    if (c->pvActive) {
+        if (c->pvDiffMode) right -= c->pvW + c->mmW;
+        else if (g_mmBeforePreview.load()) right -= c->pvW;
+    }
+    if (right != (int)cr.right) spanR = 0;
+    int shift = PaneShift(c, cr, right - c->mmW);
+    // Scenario E: the minimap sits after Preview, so it needs no room for the native vertical scrollbar
+    if (c->pvActive && !c->pvDiffMode && !g_mmBeforePreview.load()) shift = 0;
+    RECT want = {p.x + right - c->mmW + shift, p.y, p.x + right + spanR, p.y + (int)cr.bottom + spanB};
     bool visible = IsWindowVisible(c->minimap);
     if (visible && EqualRect(&want, &c->mmPlacement)) return;
     c->mmPlacement = want;
@@ -4715,7 +5337,6 @@ static void DeactivateMinimap(EditorCtx* c) {
     if (was && IsWindow(c->edit)) ReleaseOrReapply(c);
 }
 
-// Minimap half of the tick: visibility, width, position and model; invalidates on visible changes.
 static void MinimapTick(EditorCtx* c) {
     RECT cr;
     GetClientRect(c->edit, &cr);
@@ -4723,7 +5344,6 @@ static void MinimapTick(EditorCtx* c) {
     if (dpi <= 0) dpi = 96;
 
     int mw = MinimapWidth(cr.right, dpi);
-    // Hide when too little room is left for the text (with hysteresis).
     int need = MulDiv(kMmMinTextDip + (c->mmActive ? 0 : 20), dpi, 96);
     bool show = cr.right - (c->active ? c->gutterW : 0) - mw >= need;
     if (show && g_mmOnlyScroll.load()) show = EditorScrollable(c);
@@ -4744,20 +5364,24 @@ static void MinimapTick(EditorCtx* c) {
     }
     MinimapReposition(c, cr);
 
+    RECT mr;
+    GetClientRect(c->minimap, &mr);
+    int mh = mr.bottom > 0 ? (int)mr.bottom : (int)cr.bottom;
+
     if (c->mmBuiltRev != c->docRev) BuildMmLines(c);
 
-    MmApplyPendingDrag(c, cr.bottom);
+    MmApplyPendingDrag(c, mh);
 
     MmGeo g;
     MmSig s;
-    if (MmCompute(c, cr.bottom, g)) {
+    if (MmCompute(c, mh, g)) {
         s.top = g.top;
         s.view = g.view;
         s.nLines = g.nLines;
     }
     s.rev = c->docRev;
     s.w = c->mmW;
-    s.h = cr.bottom;
+    s.h = mh;
     s.dark = c->dark;
     s.hot = c->mmHot || c->mmDrag;
     if (!c->mmSigValid || !SigSame(s, c->mmSig)) {
@@ -4767,8 +5391,105 @@ static void MinimapTick(EditorCtx* c) {
     }
 }
 
-// Gutter half of the tick; runs only while line numbers are on.
-// Pixels of the editor's left edge that lie past the monitor edge (a maximized window's hidden frame).
+static bool IsStatusOwner(const EditorCtx* c) {
+    HWND own = g_statusEdit.load();
+    if (own && own != c->edit && IsWindow(own)) return false;
+    if (own != c->edit) g_statusEdit.store(c->edit);
+    return true;
+}
+
+static bool SbNear(int a, int b) {
+    int d = a - b;
+    return d >= -1 && d <= 1;
+}
+
+static void SbFindIslands(EditorCtx* c) {
+    c->sbVert = nullptr;
+    c->sbHorz = nullptr;
+    HWND root = GetAncestor(c->edit, GA_ROOT);
+    RECT er;
+    if (!root || !GetWindowRect(c->edit, &er)) return;
+    std::vector<HWND> found;
+    EnumChildWindows(
+        root,
+        [](HWND h, LPARAM lp) -> BOOL {
+            WCHAR cls[64];
+            if (GetClassNameW(h, cls, 64) && _wcsicmp(cls, L"Microsoft.UI.Content.DesktopChildSiteBridge") == 0)
+                ((std::vector<HWND>*)lp)->push_back(h);
+            return TRUE;
+        },
+        (LPARAM)&found);
+    for (HWND h : found) {
+        RECT r;
+        if (!GetWindowRect(h, &r)) continue;
+        int w = (int)(r.right - r.left), ht = (int)(r.bottom - r.top);
+        if (w <= 0 || ht <= 0) continue;
+        if (r.right <= er.left || r.left >= er.right || r.bottom <= er.top || r.top >= er.bottom) continue;
+        if (!c->sbVert && w <= 40 && ht >= 100) {
+            c->sbVert = h;
+            if (!c->sbMoved) {
+                c->sbT = w;
+                int gap = (int)er.right - (int)r.right;
+                if (gap >= 0 && gap <= 40) c->sbRight = gap;
+            }
+        } else if (!c->sbHorz && ht <= 40 && w >= 100) {
+            c->sbHorz = h;
+            c->sbShrink = 0;
+        }
+        if (c->sbVert && c->sbHorz) break;
+    }
+}
+
+static void SbBarFit(EditorCtx* c, bool split, int bound);
+
+static void SyncScrollBars(EditorCtx* c) {
+    if (!IsWindow(c->edit)) return;
+    static thread_local bool tl_inSync = false;
+    if (tl_inSync) {
+        return;
+    }
+    if (!IsWindowVisible(c->edit) || !IsStatusOwner(c)) return;
+    tl_inSync = true;
+    struct SyncReset {
+        ~SyncReset() { tl_inSync = false; }
+    } syncReset;
+    RECT er;
+    if (!GetWindowRect(c->edit, &er)) return;
+    if (!IsWindow(c->sbVert) || !IsWindow(c->sbHorz)) SbFindIslands(c);
+    RECT cr;
+    GetClientRect(c->edit, &cr);
+    POINT p{0, 0};
+    MapWindowPoints(c->edit, nullptr, &p, 1);
+    int edge = PaneEdge(c, cr);
+    bool split = edge > 0 && IsWindow(c->sbVert) && c->sbT > 0;
+    int edgeX = split ? (int)p.x + edge : 0;
+    if (split) split = edgeX > (int)er.left + 60 && edgeX < (int)er.right - 20;
+    int bound = 0;
+    if (split) {
+        // Scenarios D & F: the horizontal scrollbar runs under the minimap up to the native vertical scrollbar
+        bound = edgeX;
+    }
+
+    RECT vr;
+    if (IsWindow(c->sbVert) && GetWindowRect(c->sbVert, &vr)) {
+        int w = (int)(vr.right - vr.left);
+        if (w > 0) {
+            int wantLeft = split ? edgeX : (int)er.right - c->sbRight - w;
+            if (!SbNear((int)vr.left, wantLeft)) {
+                HWND parent = GetParent(c->sbVert);
+                POINT pt = {wantLeft, (int)vr.top};
+                if (parent) ScreenToClient(parent, &pt);
+                SetWindowPos(c->sbVert, nullptr, pt.x, pt.y, 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
+            }
+        }
+    }
+    SbBarFit(c, split, bound);
+    c->sbMoved = split;
+}
+
+// Line-Number Gutter
+
 static int HiddenLeft(HWND w) {
     RECT r;
     MONITORINFO mi = {sizeof(mi)};
@@ -4777,7 +5498,6 @@ static int HiddenLeft(HWND w) {
 }
 
 static void GutterTick(EditorCtx* c, bool fontChanged) {
-    // Were line numbers shown or hidden since the last tick? (The marker strip stays.)
     bool nums = g_enabled.load();
     if (nums != c->numsShown) {
         c->numsShown = nums;
@@ -4790,10 +5510,9 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
         c->sigValid = false;
     }
 
-    // Detect text changes (length / visual line count)
-    GETTEXTLENGTHEX gtl = {GTL_NUMCHARS, 1200};
-    LONG len = (LONG)SendMessageW(c->edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtl, 0);
-    LONG lines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+    SampleDoc(c);
+    LONG len = c->liveLen;
+    LONG lines = c->liveLines;
     ULONGLONG now = GetTickCount64();
     if (len != c->textLen || lines != c->lineCount) {
         c->textLen = len;
@@ -4808,7 +5527,6 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
             c->viewCache.valid = false;
             c->caretCache.valid = false;
         }
-        // Debounce the full recount while typing in very large files.
         if (!c->numsShown) {
             c->textDirty = false;
         } else if (!waitCopy && ((len <= 4000000 && lines <= 50000) || now - c->lastChangeTick > 200)) {
@@ -4821,7 +5539,6 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
 
     c->mkOff = HiddenLeft(c->edit);
 
-    // Dynamic width: at least 2 digits, grows at 100 / 1000 / ...
     int w;
     if (c->numsShown) {
         int digits = std::max(2, CountDigits(c->totalLogical));
@@ -4839,7 +5556,6 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
 
     Reposition(c);
 
-    // Repaint only when something visible changed.
     LONG first = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0);
     POINT scroll{};
     SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&scroll);
@@ -4861,8 +5577,6 @@ static void GutterTick(EditorCtx* c, bool fontChanged) {
 }
 
 // [keep] adaptive tick rate: fast only while busy, slow backstop otherwise; WakeTick() speeds it up
-
-// ms == 0 stops the timer; SetTimer with the same id replaces it.
 static void SetTickRate(EditorCtx* c, UINT ms) {
     if (!c->gutter || c->tickMs == ms) return;
     c->tickMs = ms;
@@ -4873,29 +5587,23 @@ static void SetTickRate(EditorCtx* c, UINT ms) {
     }
 }
 
-// Something happened: run fast for a short while.
 static void WakeTick(EditorCtx* c) {
     c->fastUntil = GetTickCount64() + kTickGraceMs;
     SetTickRate(c, kTickFastMs);
 }
 
-// Work only the timer tick does; every condition drains by itself, so the timer cannot get stuck fast.
 static bool TickBusy(EditorCtx* c, ULONGLONG now) {
     if (c->mmDrag || c->mmDragPending) return true;
     if (GetCapture() == c->edit) return true;
-    // Settle counters only drain in ticks that reach them.
     if (c->settle > 0 && (c->active || c->mmActive)) return true;
     if (c->synSettle > 0 && c->lang >= 0) return true;
-    // Marker baseline still follows a loading document.
     if (c->mkOn && c->mkHave && !c->mkFrozen && now < c->mkFollowUntil) return true;
-    // Document copy still to be read; mirrors RefreshSyntax so an unneeded copy doesn't keep the timer fast.
     if (c->docStale && (c->lang >= 0 || c->mmActive || c->mkOn) &&
         (size_t)c->synLen <= kSyntaxMaxChars)
         return true;
     return false;
 }
 
-// Picks the rate after a tick: fast while busy, slow otherwise (hidden editors keep a slow poll; WM_SHOWWINDOW isn't reliable).
 static void SettleTickRate(EditorCtx* c) {
     if (!c->gutter) return;
     ULONGLONG now = GetTickCount64();
@@ -4906,6 +5614,11 @@ static void SettleTickRate(EditorCtx* c) {
         fast = !dormant && TickBusy(c, now);
     }
     SetTickRate(c, fast ? kTickFastMs : kTickSlowMs);
+}
+
+static bool WrapOn(EditorCtx* c) {
+    if (!LineModelUsable(c)) return c->wrapOn;
+    return c->liveLines > (LONG)c->mmStart.size();
 }
 
 static void Tick(EditorCtx* c) {
@@ -4944,7 +5657,10 @@ static void Tick(EditorCtx* c) {
     }
     bool wantMinimap = g_minimapEnabled.load() && c->minimap;
     if (!wantMinimap && c->mmActive) DeactivateMinimap(c);
-    if (!c->gutter || (!c->active && !wantMinimap)) return;
+    if (!c->gutter || (!c->active && !wantMinimap)) {
+        SyncScrollBars(c);
+        return;
+    }
 
     if (!IsWindowVisible(c->edit)) {
         if (IsWindowVisible(c->gutter)) ShowWindow(c->gutter, SW_HIDE);
@@ -4956,7 +5672,34 @@ static void Tick(EditorCtx* c) {
 
     bool fontChanged = UpdateFont(c);
 
-    // Theme (cheap, but not every tick)
+    bool wrapNow = WrapOn(c);
+    bool wantGap = c->mmActive && wrapNow;
+    bool relayout = false;
+    if (wrapNow != c->wrapOn) {
+        c->wrapOn = wrapNow;
+        relayout = true;
+    }
+    if (wantGap != c->wrapGap) {
+        c->wrapGap = wantGap;
+        ApplyInset(c);
+        c->sigValid = false;
+        c->mmSigValid = false;
+        relayout = true;
+    }
+    if (wrapNow && c->pvActive && c->pvDiffMode) {
+        LONG visual = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+        unsigned long long key = ((unsigned long long)(unsigned long)visual << 24) ^ (unsigned long long)(unsigned int)EditorTextWidth(c);
+        if (key != c->pv.df.edKey) {
+            c->pv.df.edKey = key;
+            if (c->pv.df.wrapCols > 0) c->pv.df.wrapCols = -1;
+            relayout = true;
+        }
+    }
+    if (relayout) {
+        HWND dv = c->pv.df.view;
+        if (c->pvActive && c->pvDiffMode && dv && IsWindow(dv)) SendMessageW(dv, WM_SIZE, 0, 0);
+    }
+
     int epoch = g_themeEpoch.load();
     if (epoch != c->themeEpoch || ++c->tickCount % 30 == 0) {
         bool epochChanged = epoch != c->themeEpoch;
@@ -4968,7 +5711,6 @@ static void Tick(EditorCtx* c) {
             c->mmSigValid = false;
             c->settle = std::max(c->settle, 40);
         }
-        // Self-test: does the editor honor our left inset?
         if (!c->rectFallback && c->gutterW > 0 && !InsetHonored(c, c->gutterW)) {
             if (++c->insetFailures >= 3) {
                 c->rectFallback = true;
@@ -4979,7 +5721,6 @@ static void Tick(EditorCtx* c) {
         }
     }
 
-    // Keep re-checking briefly after an edit so the gutter never keeps stale row positions.
     if (c->settle > 0 && !c->inMsg) {
         c->settle--;
         c->sigValid = false;
@@ -4987,13 +5728,10 @@ static void Tick(EditorCtx* c) {
 
     if (c->active) GutterTick(c, fontChanged);
     if (wantMinimap && !c->inMsg) MinimapTick(c);
+    SyncScrollBars(c);
 }
 
-// Painting (double-buffered)
-
-// Row geometry learned from reliable rows; per editor, keyed by pixel font size so zoom/DPI changes reset it.
 // [keep] calibration is per editor now (was shared g_cal* globals)
-
 static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
     HWND edit = c->edit;
     LONG lineCount = (LONG)SendMessageW(edit, EM_GETLINECOUNT, 0, 0);
@@ -5011,7 +5749,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
     LONG countedCaretLine = BreaksBefore(c, c->caretCache, (LONG)ce) + 1;
 
     int padR = MulDiv(10, (int)GetDpiForWindow(edit), 96);
-    // Pass 1: collect visible rows; EM_POSFROMCHAR is wrong for the first and a trailing empty row (!rel, fixed in 1b).
     struct Row {
         LONG idx;
         LONG v;
@@ -5021,9 +5758,7 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         int x;
         LONG line;
     };
-    // Length in the editor's numbering (CRLF = one character).
     LONG docLen = ExpectedEditorLength(c);
-    // Second opinion on where the text ends: the editor's character count.
     GETTEXTLENGTHEX gtlLive = {GTL_NUMCHARS, 1200};
     LONG liveLen = (LONG)SendMessageW(edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtlLive, 0);
     if (liveLen > 0) docLen = std::min(docLen, liveLen);
@@ -5036,20 +5771,17 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         if (!PosFromChar(edit, i, &pt)) break;
         if (pt.y > cr.bottom) break;
 
-        // A row starts a logical line when the previous char is a break; wrapped rows stay blank.
         bool isStart = (i == 0);
         if (!isStart) isStart = RowStartsParagraphByGap(edit, v, i);
         if (!firstRow && isStart) breaks++;
         firstRow = false;
 
         bool rel = (i > 0 && i < docLen);
-        // A row not below the previous one got its position back (Enter at the end): unreliable.
         if (rel && !rowList.empty() && rowList.back().v == v - 1 && pt.y <= rowList.back().y)
             rel = false;
         rowList.push_back({i, v, pt.y, isStart ? breaks + 1 : 0, rel, (int)pt.x, breaks + 1});
     }
 
-    // Pass 1b: repair unreliable rows from reliable neighbours + a uniform row pitch.
     int rowPitch = 0;
     if (!rowList.empty()) {
         if (c->calKey != c->fontPx) {
@@ -5079,7 +5811,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
 
         rowPitch = pitch;
 
-        // Learn where row 0 sits (unscrolled) from any reliable row.
         if (c->calPitchValid) {
             for (const Row& r : rowList) {
                 if (r.rel && r.idx > 0 && r.idx < docLen) {
@@ -5102,7 +5833,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
             } else if (c->calOriginValid) {
                 rowList[k].y = c->calOrigin + (int)rowList[k].v * pitch - sp.y;
             } else {
-                // Nothing learned yet: guess the top inset (16 DIP unless the formatting rect says otherwise).
                 RECT fr{};
                 SendMessageW(edit, EM_GETRECT, 0, (LPARAM)&fr);
                 int dpi = (int)GetDpiForWindow(edit);
@@ -5112,14 +5842,12 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         }
     }
 
-    // Highlighted line: taken from the rows being drawn; if the caret is out of view, use the break-count value.
     int caretRow = -1;
     for (int k = 0; k < (int)rowList.size(); k++) {
         if (rowList[k].idx <= (LONG)ce) caretRow = k;
         else break;
     }
     if (caretRow >= 0 && caretRow == (int)rowList.size() - 1) {
-        // Last listed row: valid only if the caret is inside it.
         LONG li = rowList[caretRow].idx;
         LONG ll = (LONG)SendMessageW(edit, EM_LINELENGTH, li, 0);
         if ((LONG)ce > li + ll) caretRow = -1;
@@ -5134,7 +5862,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         }
     }
 
-    // Change markers: a bar on the gutter's left edge for added/modified lines, a notch where lines were removed.
     if (c->mkOn && !c->mkState.empty() && rowPitch > 0) {
         int mdpi = (int)GetDpiForWindow(edit);
         if (mdpi <= 0) mdpi = 96;
@@ -5166,7 +5893,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
                                        (uint32_t)std::max<LONG>(r.line - 1, 0)))
                     notch(r.y);
             }
-            // Lines removed at the very end: just below the last row.
             if (std::binary_search(c->mkDel.begin(), c->mkDel.end(), (uint32_t)c->mkState.size())) {
                 for (const Row& r : rowList)
                     if (r.v == lineCount - 1) {
@@ -5180,7 +5906,6 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         }
     }
 
-    // Pass 2: draw; the current line uses the highlight color, optionally underlined and/or bold.
     int style = g_highlightStyle.load();
     bool wantUnderline = (style == 1 || style == 3);
     bool wantBold = (style == 2 || style == 3) && c->fontBold;
@@ -5218,7 +5943,6 @@ static void PaintGutter(EditorCtx* c, HDC hdc, const RECT& rc) {
     HBITMAP bmp = CreateCompatibleBitmap(hdc, w, h);
     HGDIOBJ oldBmp = SelectObject(mem, bmp);
 
-    // Numbers on: the gutter is its own panel; markers only: the editor's background, sampled once per theme.
     if (!c->numsShown && c->gutter) {
         int key = (c->dark ? 1 : 0) | (g_themeEpoch.load() << 1);
         if (key != c->edBgKey) {
@@ -5294,8 +6018,6 @@ static LRESULT CALLBACK GutterProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPara
     return DefWindowProcW(h, msg, wParam, lParam);
 }
 
-// Minimap (2/2): painting and mouse handling
-
 static D2D1_COLOR_F SynColor(bool dark, int k);
 
 struct MmCanvas {
@@ -5323,7 +6045,6 @@ static void MmFill(MmCanvas& cv, int x0, int y0, int x1, int y1, uint32_t col) {
         std::fill(cv.bits + (size_t)y * cv.w + x0, cv.bits + (size_t)y * cv.w + x1, col);
 }
 
-// Blends col over the existing pixels; alpha is 0..255.
 static void MmBlend(MmCanvas& cv, int x0, int y0, int x1, int y1, uint32_t col, int alpha) {
     x0 = std::max(x0, 0);
     y0 = std::max(y0, 0);
@@ -5341,7 +6062,6 @@ static void MmBlend(MmCanvas& cv, int x0, int y0, int x1, int y1, uint32_t col, 
     }
 }
 
-// Draws one logical line as runs of same-colored blocks (spaces leave gaps, tabs = 4 columns).
 static void MmDrawLine(EditorCtx* c, MmCanvas& cv, uint32_t s, uint32_t e, int y, int bh, int x0,
                        int inner, const uint32_t* clsPx) {
     const std::wstring& t = c->docText;
@@ -5412,7 +6132,6 @@ static void PaintMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
         COLORREF text = c->textColorKnown ? c->textColor
                                           : (c->dark ? RGB(0xD4, 0xD4, 0xD4) : RGB(0x33, 0x33, 0x33));
 
-        // One color per token class, softened toward the background.
         uint32_t clsPx[kcCount];
         for (int k = 0; k < kcCount; k++) {
             COLORREF fg = text;
@@ -5441,7 +6160,6 @@ static void PaintMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
             }
         }
 
-        // The slider: a translucent band over the visible part.
         int alpha = (c->mmDrag || c->mmHot) ? 64 : 40;
         MmBlend(cv, 1, g.sliderTop, w, g.sliderTop + g.sliderPx, PxOf(text), alpha);
     }
@@ -5451,7 +6169,6 @@ static void PaintMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
     DeleteObject(bmp);
     DeleteDC(mem);
 }
-
 static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_NCCREATE) {
         auto* cs = (CREATESTRUCTW*)lParam;
@@ -5482,7 +6199,6 @@ static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
                 int y = GET_Y_LPARAM(lParam);
                 bool onSlider = y >= g.sliderTop && y < g.sliderTop + g.sliderPx;
                 if (!onSlider && g_mmClickLine.load()) {
-                    // Click-to-line: inverse of PaintMinimap's placement, so you land on the line under the cursor.
                     const LONG k0 = (LONG)std::floor(g.mmTop);
                     const int yOff = -(int)std::lround((g.mmTop - (double)k0) * g.pitch);
                     LONG line = k0 + (LONG)(std::max(0, y - yOff) / g.pitch);
@@ -5490,7 +6206,6 @@ static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
                     InvalidateRect(h, nullptr, FALSE);
                     return 0;
                 }
-                // Grab the slider where hit; otherwise (proportional mode) center it on the click and keep dragging.
                 c->mmGrab = onSlider ? y - g.sliderTop : g.sliderPx / 2;
                 c->mmDrag = true;
                 c->mmEndRows = -1;
@@ -5555,9 +6270,9 @@ static LRESULT CALLBACK MinimapProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
     return DefWindowProcW(h, msg, wParam, lParam);
 }
 
-// Preview pane (1/2): converters. Markdown becomes RTF, CSV becomes rows, JSON/XML/INI become tree nodes.
+// Preview
 
-enum PvKind { pvNone, pvMarkdown, pvRtf, pvCsv, pvTsv, pvJson, pvXml, pvIni };
+enum PvKind { pvNone, pvMarkdown, pvRtf, pvCsv, pvTsv, pvJson, pvXml, pvIni, pvDiff };
 
 struct PvPal {
     COLORREF bg, text, muted, link, code, codeBg;
@@ -5609,7 +6324,6 @@ static void RtfColor(std::string& o, COLORREF c) {
 
 static void MdInline(std::string& o, const std::wstring& s);
 
-// A link is its text plus the URL in hidden text between private-use marks; PvLinks() finds them again.
 static void MdLink(std::string& o, const std::wstring& text, const std::wstring& url) {
     o += "{\\v\\u57344?}{\\cf2\\ul ";
     if (text == url)
@@ -5639,7 +6353,6 @@ static bool MdUrlAt(const std::wstring& s, size_t i) {
 
 static bool MdPunct(WCHAR c) { return c > 32 && c < 127 && !iswalnum(c); }
 
-// Decodes &#N; &#xH; and the common named entities at s[i] == '&'; unknown names stay literal text.
 static bool MdEntity(const std::wstring& s, size_t i, std::wstring& out, size_t& len) {
     size_t e = s.find(L';', i + 1);
     if (e == kNpos || e - i > 12) return false;
@@ -5695,7 +6408,6 @@ static bool MdEntity(const std::wstring& s, size_t i, std::wstring& out, size_t&
     return true;
 }
 
-// A tag or comment at s[i] == '<': returns the index after it (0 if it is not one) and fills name (lowercase) and close.
 static size_t MdTagEnd(const std::wstring& s, size_t i, std::wstring& name, bool& close) {
     name.clear();
     close = false;
@@ -5751,7 +6463,6 @@ static std::wstring MdAttr(const std::wstring& tag, const std::wstring& key) {
     return tag.substr(p, e - p);
 }
 
-// Finds </name> at or after `from`; returns its start and sets end to the index after it.
 static size_t MdCloseTag(const std::wstring& s, size_t from, const std::wstring& nm, size_t& end) {
     for (size_t p = from; (p = s.find(L"</", p)) != kNpos; p += 2) {
         size_t k = p + 2, j = 0;
@@ -5820,7 +6531,6 @@ static void MdPutCp(std::wstring& out, uint32_t cp) {
     }
 }
 
-// Common GitHub emoji shortcodes (name without colons) -> code point; 0 if unknown.
 static uint32_t MdEmoji(const std::wstring& name) {
     static const struct {
         const WCHAR* n;
@@ -5858,14 +6568,11 @@ static uint32_t MdEmoji(const std::wstring& name) {
     return 0;
 }
 
-// Reference definitions of the document being converted (label -> url); set by MarkdownToRtf.
 static thread_local const std::unordered_map<std::wstring, std::wstring>* g_mdRefs = nullptr;  // [keep] thread_local: one per window thread
 
-// Footnote definitions (label -> text) and the labels in order of first reference; set by MarkdownToRtf.
 static thread_local const std::unordered_map<std::wstring, std::wstring>* g_mdFoot = nullptr;  // [keep] thread_local
 static thread_local std::vector<std::wstring>* g_mdFootOrder = nullptr;  // [keep] thread_local
 
-// Indices of <details> blocks whose open/closed state the user flipped by clicking; set by the preview.
 static thread_local const std::unordered_set<int>* g_mdOpen = nullptr;  // [keep] thread_local
 
 static void MdInline(std::string& o, const std::wstring& s) {
@@ -6129,7 +6836,6 @@ static std::vector<std::wstring> MdCells(const std::wstring& line) {
     return c;
 }
 
-// Length of a list marker at `at` (0 if none); ordered markers also return their number.
 static size_t MdListMarker(const std::wstring& s, size_t at, bool& ordered, std::wstring& num) {
     if (at + 1 < s.size() && (s[at] == L'-' || s[at] == L'*' || s[at] == L'+') && s[at + 1] == L' ') {
         ordered = false;
@@ -6150,7 +6856,6 @@ static std::wstring MdLower(std::wstring s) {
     return s;
 }
 
-// Number of <details ...> (close = false) or </details> (close = true) tags in a line.
 static int MdCountDetails(const std::wstring& line, bool close) {
     std::wstring l = MdLower(line), pat = close ? L"</details" : L"<details";
     int n = 0;
@@ -6168,7 +6873,6 @@ static int MdSetext(const std::wstring& t) {
     return t[0] == L'=' ? 1 : 2;
 }
 
-// Delimiter row to per-column alignment (0 none/left, 1 center, 2 right); false if it is not a valid row.
 static bool MdAligns(const std::wstring& line, std::vector<char>& al) {
     al.clear();
     if (line.find(L'-') == kNpos) return false;
@@ -6221,7 +6925,6 @@ static bool MdTitle(const std::wstring& s, size_t p, size_t& e) {
     return false;
 }
 
-// A link reference definition at line n: returns the number of lines it spans (0 if none).
 static size_t MdParseDef(const std::vector<std::wstring>& L, size_t n, std::wstring& label, std::wstring& url) {
     std::wstring s;
     size_t cnt = 0;
@@ -6304,7 +7007,6 @@ static std::wstring MdUnquote(const std::wstring& s) {
 
 static bool MdInterrupts(const std::wstring& raw);
 
-// Language index (into Langs()) for a fence info string, or -1; understands common aliases.
 static int MdLang(const std::wstring& info) {
     std::wstring w;
     for (WCHAR c : info) {
@@ -6334,7 +7036,6 @@ static int MdLang(const std::wstring& info) {
     return -1;
 }
 
-// First pass: collects reference and footnote definitions (outside code) and marks the lines they use.
 static void MdCollectRefs(const std::vector<std::wstring>& L, std::unordered_map<std::wstring, std::wstring>& refs,
                           std::unordered_map<std::wstring, std::wstring>& foots, std::vector<char>& skip) {
     std::vector<std::wstring> S;
@@ -6397,7 +7098,6 @@ static void MdCollectRefs(const std::vector<std::wstring>& L, std::unordered_map
     }
 }
 
-// HTML block start kind (1-7, 0 = none) for a trimmed line; kind 7 cannot interrupt a paragraph.
 static int MdHtmlKind(const std::wstring& t, bool allow7) {
     if (t.empty() || t[0] != L'<') return 0;
     std::wstring l = t.substr(0, 12);
@@ -6452,7 +7152,6 @@ static bool MdHtmlEnds(int k, const std::wstring& line, size_t from) {
     }
 }
 
-// Text of s without tags and comments; with vis, an <img alt> counts as visible text.
 static std::wstring MdStripTags(const std::wstring& s, bool vis) {
     std::wstring r;
     for (size_t i = 0; i < s.size();) {
@@ -6469,7 +7168,6 @@ static std::wstring MdStripTags(const std::wstring& s, bool vis) {
     return r;
 }
 
-// Escapes Markdown specials outside tags so raw HTML block text is shown literally.
 static std::wstring MdLiteral(const std::wstring& s) {
     std::wstring r;
     for (size_t i = 0; i < s.size();) {
@@ -6491,7 +7189,6 @@ static std::wstring MdLiteral(const std::wstring& s) {
     return r;
 }
 
-// A line that ends a table or a paragraph: blank, quote, heading, fence, rule, list item or HTML block.
 static bool MdInterrupts(const std::wstring& raw) {
     std::wstring t = PvTrim(raw);
     if (t.empty()) return true;
@@ -6512,7 +7209,6 @@ static bool MdInterrupts(const std::wstring& raw) {
     return hk >= 1 && hk <= 6;
 }
 
-// tw = width of the preview in twips (table column widths), fs = body size in half-points.
 static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int tw, int fs) {
     auto fsz = [&](int pct) { return "\\fs" + std::to_string(std::max(8, fs * pct / 100)); };
     std::vector<std::wstring> Lines;
@@ -6594,7 +7290,6 @@ static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int 
             sp(em * 3 / 10);
         }
     };
-    // Per-line RTF for code text, colored with the mod's own tokenizer when the language is known.
     auto codeText = [&](const std::vector<std::wstring>& ls, int lang, bool& hl) {
         std::vector<std::string> out;
         std::vector<uint8_t> cls;
@@ -6722,7 +7417,6 @@ static std::string MarkdownToRtf(const std::wstring& doc, const PvPal& pal, int 
     std::function<void(const std::vector<std::wstring>&, const std::vector<char>&)> run;
     int mdDepth = 0;  // [keep] nesting depth of run(); capped so crafted input can't overflow the stack
     constexpr int kMdMaxDepth = 16;
-    // A block quote: each run of lines at one depth becomes a row with one 2-pixel bar cell per level and a text cell.
     auto quoteBlock = [&](std::vector<std::wstring> ql, std::vector<char> qs, std::vector<int> qd) {
         int al = -1;
         if (!ql.empty() && qd[0] == 1) {
@@ -7640,8 +8334,6 @@ static void ParseIni(const std::wstring& s, std::vector<PvNode>& n, std::vector<
     }
 }
 
-// Preview pane (2/2): the window, its views, and the tick that keeps it in step with the editor.
-
 static bool ExtIn(const std::wstring& e, const WCHAR* list) {
     const WCHAR* q = list;
     while (*q) {
@@ -7674,7 +8366,6 @@ static int PreviewKind(const std::wstring& nm) {
     return pvNone;
 }
 
-// The preview's own rich edit must not be taken for a Notepad editor.
 static bool IsPreviewHost(HWND w) {
     WCHAR cls[40];
     return GetClassNameW(w, cls, 40) && wcscmp(cls, kPreviewClass) == 0;
@@ -7704,7 +8395,6 @@ static void PvOpen(const std::wstring& url) {
     ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);  // [keep] direct import
 }
 
-// True if h is a real rich-text control: streams in a bold RTF run and reads the bold flag back.
 static bool PvRichProbe(HWND h) {
     static const char kProbe[] = "{\\rtf1\\ansi{\\b x}}";
     PvStream st{kProbe, sizeof(kProbe) - 1};
@@ -7740,7 +8430,6 @@ static void PvCreateChildren(EditorCtx* c) {
     PvData& d = c->pv;
     if (d.rich || !c->preview) return;
     LoadLibraryExW(L"Msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    // Notepad's own DirectWrite control draws color emoji; keep it only if it really takes RTF, else fall back below.
     d.rich = CreateWindowExW(0, L"RichEditD2DPT", L"",
                              WS_CHILD | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_NOHIDESEL,
                              0, 0, 0, 0, c->preview, nullptr, g_hInst, nullptr);
@@ -7760,6 +8449,9 @@ static void PvCreateChildren(EditorCtx* c) {
     d.tree = CreateWindowExW(0, L"SysTreeView32", L"",
                              WS_CHILD | TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS,
                              0, 0, 0, 0, c->preview, nullptr, g_hInst, nullptr);
+    if (g_diffClassOk.load())
+        d.df.view = CreateWindowExW(0, kDiffClass, L"", WS_CHILD | WS_VSCROLL | WS_HSCROLL | WS_CLIPSIBLINGS,
+                                    0, 0, 0, 0, c->preview, nullptr, g_hInst, c);
     if (d.rich) {
         SendMessageW(d.rich, EM_SETEVENTMASK, 0, ENM_LINK | ENM_MOUSEEVENTS);
         SendMessageW(d.rich, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(14, 14));
@@ -7787,14 +8479,14 @@ static void PvTheme(EditorCtx* c) {
         PvSetTheme(d.tree, c->pvDark);
     }
     if (d.rich) PvSetTheme(d.rich, c->pvDark);
+    if (d.df.view) PvSetTheme(d.df.view, c->pvDark);
 }
 
 static void PvShow(PvData& d, HWND which) {
-    for (HWND h : {d.rich, d.list, d.tree})
+    for (HWND h : {d.rich, d.list, d.tree, d.df.view})
         if (h) ShowWindow(h, h == which ? SW_SHOWNA : SW_HIDE);
 }
 
-// Notepad's editor font (face and size, zoom included) for the tree and the table; true if it changed.
 static bool PvFontSync(EditorCtx* c) {
     CHARFORMAT2W cf{};
     cf.cbSize = sizeof(cf);
@@ -7819,7 +8511,6 @@ static bool PvFontSync(EditorCtx* c) {
     return true;
 }
 
-// Finds the link marks in the streamed text and turns the text between them into clickable links.
 static void PvLinksByText(PvData& d) {
     d.links.clear();
     GETTEXTLENGTHEX gl = {GTL_NUMCHARS, 1200};
@@ -7860,7 +8551,6 @@ static LONG PvFindCh(HWND h, WCHAR ch, LONG from) {
     return (LONG)SendMessageW(h, EM_FINDTEXTEXW, 1, (LPARAM)&ft);
 }
 
-// Same as PvLinksByText but locates the marks with EM_FINDTEXTEXW, so positions stay right after tables.
 static void PvLinks(PvData& d) {
     d.links.clear();
     CHARFORMAT2W cf{};
@@ -7956,7 +8646,6 @@ static void PvAddKids(PvData& d, HTREEITEM parent, const std::vector<int>& ids) 
     }
 }
 
-// Children are inserted when a node is first expanded (TVN_ITEMEXPANDING), so big files load fast.
 static void PvLoadTree(PvData& d) {
     SendMessageW(d.tree, WM_SETREDRAW, FALSE, 0);
     PvAddKids(d, TVI_ROOT, d.roots);
@@ -7967,7 +8656,6 @@ static void PvLoadTree(PvData& d) {
     InvalidateRect(d.tree, nullptr, TRUE);
 }
 
-// The document text: the verified copy when it is current, else read straight from the editor (it needs no line table).
 static const std::wstring& PvSource(EditorCtx* c) {
     if (c->docOk && c->docSynLen == c->synLen) return c->docText;
     LONG len = c->synLen;
@@ -7984,6 +8672,1851 @@ static const std::wstring& PvSource(EditorCtx* c) {
     c->pvText.resize(wcsnlen(c->pvText.c_str(), (size_t)len + 1));
     CollapseBreaks(c->pvText);
     return c->pvText;
+}
+
+// Unsaved Changes
+
+struct DfPal {
+    COLORREF add, addWord, del, delWord, addBar, delBar;
+};
+constexpr DfPal kDfDark = {RGB(0x1B, 0x3B, 0x26), RGB(0x2A, 0x6E, 0x3E), RGB(0x45, 0x20, 0x25),
+                           RGB(0x84, 0x2E, 0x36), RGB(0x3F, 0xB9, 0x50), RGB(0xF8, 0x51, 0x49)};
+constexpr DfPal kDfLight = {RGB(0xDA, 0xF5, 0xDF), RGB(0xA6, 0xE8, 0xB4), RGB(0xFD, 0xE1, 0xDE),
+                            RGB(0xF7, 0xB3, 0xAD), RGB(0x2E, 0xA0, 0x43), RGB(0xD7, 0x3A, 0x3A)};
+constexpr int kDfTab = 4;
+constexpr size_t kDfInlineMax = 1000;
+
+static void DfSplit(const std::wstring& t, std::vector<std::pair<size_t, size_t>>& out) {
+    size_t st = 0;
+    for (size_t i = 0; i < t.size(); i++)
+        if (t[i] == L'\r') {
+            out.push_back({st, i - st});
+            st = i + 1;
+        }
+    out.push_back({st, t.size() - st});
+}
+
+static int DfCols(const std::wstring& s) {
+    int col = 0;
+    for (WCHAR ch : s) col += ch == L'\t' ? kDfTab - col % kDfTab : 1;
+    return col;
+}
+
+static void DfInline(DfRow& del, DfRow& add) {
+    const std::wstring& a = del.text;
+    const std::wstring& b = add.text;
+    if (a.size() > kDfInlineMax || b.size() > kDfInlineMax) return;
+    size_t lim = std::min(a.size(), b.size());
+    size_t p = 0;
+    while (p < lim && a[p] == b[p]) p++;
+    size_t sfx = 0;
+    while (sfx < lim - p && a[a.size() - 1 - sfx] == b[b.size() - 1 - sfx]) sfx++;
+    if ((p + sfx) * 10 < std::max(a.size(), b.size()) * 3) return;
+    if (a.size() > p + sfx) del.words.push_back({(int)p, (int)(a.size() - sfx)});
+    if (b.size() > p + sfx) add.words.push_back({(int)p, (int)(b.size() - sfx)});
+}
+
+static void DfBuild(EditorCtx* c, const std::wstring& cur) {
+    DfData& f = c->pv.df;
+    f.rows.clear();
+    f.logRows.clear();
+    f.logSrc.clear();
+    f.wrapCols = 0;
+    f.srcRow.clear();
+    f.srcStart.clear();
+    f.added = f.removed = f.maxCols = f.msg = 0;
+    f.syncLine = -1;
+    if (!c->dfHave) {
+        f.msg = 1;
+        return;
+    }
+    if (cur.empty() && c->synLen > 0) {
+        f.msg = 2;
+        return;
+    }
+    const std::wstring& base = c->dfBase;
+    f.curCls.clear();
+    if (c->lang >= 0 && (size_t)c->lang < Langs().size()) {
+        if (c->cls.size() == cur.size())
+            f.curCls = c->cls;
+        else
+            Tokenize(Langs()[(size_t)c->lang], cur, f.curCls);
+        if (c->dfBaseCls.size() != base.size() || c->dfBaseClsLang != c->lang) {
+            Tokenize(Langs()[(size_t)c->lang], base, c->dfBaseCls);
+            c->dfBaseClsLang = c->lang;
+        }
+    } else {
+        c->dfBaseCls.clear();
+        c->dfBaseClsLang = -3;
+    }
+    if (c->dfBaseHash.empty()) HashLines(base, c->dfBaseHash);
+    const std::vector<uint64_t>& ha = c->dfBaseHash;
+    std::vector<uint64_t> hb;
+    HashLines(cur, hb);
+    LineDiff d;
+    d.aDel.assign(ha.size(), 0);
+    d.bIns.assign(hb.size(), 0);
+    DiffRange(ha.data(), 0, (int)ha.size(), hb.data(), 0, (int)hb.size(), d, 0);
+
+    std::vector<std::pair<size_t, size_t>> la, lb;
+    DfSplit(base, la);
+    DfSplit(cur, lb);
+    f.rows.reserve(lb.size() + 16);
+    f.srcRow.assign(lb.size(), 0);
+    f.srcStart.resize(lb.size());
+    for (size_t j = 0; j < lb.size(); j++) f.srcStart[j] = lb[j].first;
+
+    std::vector<size_t> dels, adds;
+    auto flush = [&]() {
+        for (size_t k = 0; k < dels.size() && k < adds.size(); k++) DfInline(f.rows[dels[k]], f.rows[adds[k]]);
+        dels.clear();
+        adds.clear();
+    };
+    auto push = [&](uint8_t kind, const std::wstring& src, const std::pair<size_t, size_t>& ln) -> size_t {
+        DfRow r;
+        r.kind = kind;
+        r.base = kind == 2;
+        r.off = ln.first;
+        r.text.assign(src, ln.first, ln.second);
+        for (WCHAR& ch : r.text)
+            if (ch < 0x20 && ch != L'\t') ch = L' ';
+        f.maxCols = std::max(f.maxCols, DfCols(r.text));
+        f.rows.push_back(std::move(r));
+        return f.rows.size() - 1;
+    };
+
+    size_t i = 0, j = 0;
+    while (i < la.size() || j < lb.size()) {
+        if (i < la.size() && d.aDel[i]) {
+            dels.push_back(push(2, base, la[i]));
+            f.removed++;
+            i++;
+        } else if (j < lb.size() && d.bIns[j]) {
+            size_t idx = push(1, cur, lb[j]);
+            f.srcRow[j] = (int)idx;
+            adds.push_back(idx);
+            f.added++;
+            j++;
+        } else {
+            flush();
+            if (j < lb.size()) {
+                f.srcRow[j] = (int)push(0, cur, lb[j]);
+                j++;
+            }
+            if (i < la.size()) i++;
+        }
+    }
+    flush();
+    f.logRows = f.rows;
+    f.logSrc = f.srcRow;
+}
+
+static void DfMetrics(HWND h, EditorCtx* c) {
+    DfData& f = c->pv.df;
+    HDC dc = GetDC(h);
+    HGDIOBJ old = SelectObject(dc, c->pvFont ? (HGDIOBJ)c->pvFont : GetStockObject(DEFAULT_GUI_FONT));
+    TEXTMETRICW tm{};
+    GetTextMetricsW(dc, &tm);
+    SelectObject(dc, old);
+    ReleaseDC(h, dc);
+    int lh = 0;
+    if (IsWindow(c->edit)) {
+        LONG cnt = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+        LONG first = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0);
+        LONG a = std::min<LONG>(first + 1, std::max<LONG>(cnt - 2, 0));
+        LONG ia = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)a, 0);
+        LONG ib = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)(a + 1), 0);
+        POINT pa{}, pb{};
+        if (cnt > 1 && ia >= 0 && ib > ia && PosFromChar(c->edit, ia, &pa) && PosFromChar(c->edit, ib, &pb) &&
+            pb.y > pa.y)
+            lh = pb.y - pa.y;
+    }
+    if (lh > 0)
+        f.rowH = lh;
+    else if (f.rowH <= 0)
+        f.rowH = std::max(8, (int)tm.tmHeight);
+    f.charW = std::max(4, (int)tm.tmAveCharWidth);
+    f.gutW = 4 + 2 * f.charW;
+}
+
+static void DfSplitRow(const DfRow& r, int cols, int lrow, std::vector<DfRow>& out, const std::vector<size_t>* cuts) {
+    const std::wstring& t = r.text;
+    const size_t n = t.size();
+    bool first = true;
+    auto emit = [&](size_t a, size_t b) {
+        DfRow p;
+        p.kind = r.kind;
+        p.base = r.base;
+        p.off = r.off + a;
+        p.text = t.substr(a, b - a);
+        p.lrow = lrow;
+        p.cont = !first;
+        for (const auto& w : r.words) {
+            int wa = std::max(w.first, (int)a);
+            int wb = std::min(w.second, (int)b);
+            if (wa < wb) p.words.emplace_back(wa - (int)a, wb - (int)a);
+        }
+        out.push_back(std::move(p));
+        first = false;
+    };
+    if (n == 0) {
+        emit(0, 0);
+        return;
+    }
+    std::vector<size_t> bounds;
+    bounds.push_back(0);
+    if (cuts)
+        for (size_t k : *cuts)
+            if (k > bounds.back() && k < n) bounds.push_back(k);
+    bounds.push_back(n);
+    for (size_t bi = 0; bi + 1 < bounds.size(); bi++) {
+        size_t start = bounds[bi];
+        const size_t segEnd = bounds[bi + 1];
+        while (start < segEnd) {
+            int col = 0;
+            size_t i = start;
+            size_t brk = 0;
+            bool haveBrk = false;
+            while (i < segEnd) {
+                int w = t[i] == L'\t' ? kDfTab - col % kDfTab : 1;
+                if (col + w > cols && i > start) break;
+                col += w;
+                if (t[i] == L' ' || t[i] == L'\t' || (t[i] == L'-' && i > start && iswalnum(t[i - 1]))) {
+                    brk = i + 1;
+                    haveBrk = true;
+                }
+                i++;
+            }
+            size_t end = i;
+            if (i < segEnd && haveBrk && brk > start) end = brk;
+            emit(start, end);
+            start = end;
+        }
+    }
+}
+
+static void DfWrap(EditorCtx* c, int cols) {
+    DfData& f = c->pv.df;
+    if (cols == f.wrapCols) return;
+    int oldLog = 0;
+    if (!f.rows.empty()) {
+        int t = std::clamp(f.top, 0, (int)f.rows.size() - 1);
+        oldLog = f.wrapCols != 0 ? f.rows[(size_t)t].lrow : t;
+    }
+    f.wrapCols = cols;
+    f.syncLine = -1;
+    if (f.logRows.empty()) return;
+    if (cols <= 0) {
+        f.rows = f.logRows;
+        f.srcRow = f.logSrc;
+        f.top = oldLog;
+        return;
+    }
+    std::vector<LONG> starts;
+    if (c->wrapOn && LineModelUsable(c)) {
+        LONG vis = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+        if (vis > 0 && vis <= 200000) {
+            starts.reserve((size_t)vis);
+            for (LONG v = 0; v < vis; v++) starts.push_back((LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)v, 0));
+        }
+    }
+    const int edCols = std::max(1, std::min(cols, EditorTextWidth(c) / std::max(1, f.charW)));
+    std::vector<int> first(f.logRows.size());
+    f.rows.clear();
+    f.rows.reserve(f.logRows.size() + f.logRows.size() / 4);
+    std::vector<size_t> cuts;
+    for (size_t i = 0; i < f.logRows.size(); i++) {
+        const DfRow& row = f.logRows[i];
+        first[i] = (int)f.rows.size();
+        cuts.clear();
+        const bool fromEditor = !row.base && !starts.empty();
+        if (fromEditor) {
+            const size_t lo = row.off;
+            const size_t hi = row.off + row.text.size();
+            auto it = std::upper_bound(starts.begin(), starts.end(), (LONG)lo);
+            for (; it != starts.end() && (size_t)*it < hi; ++it) cuts.push_back((size_t)*it - lo);
+        }
+        DfSplitRow(row, fromEditor ? cols : edCols, (int)i, f.rows, fromEditor ? &cuts : nullptr);
+    }
+    f.srcRow.resize(f.logSrc.size());
+    for (size_t j = 0; j < f.logSrc.size(); j++) f.srcRow[j] = first[(size_t)f.logSrc[j]];
+    f.top = oldLog < (int)first.size() ? first[(size_t)oldLog] : 0;
+}
+
+static int DfMmReserve(EditorCtx* c) {
+    return c->dfMm && c->pvActive && c->pvDiffMode && c->mmActive && c->mmW > 0 ? c->mmW : 0;
+}
+
+static int DfRightGap(EditorCtx* c) {
+    if (!c->wrapGap || !c->mmActive) return 0;
+    int dpi = IsWindow(c->edit) ? (int)GetDpiForWindow(c->edit) : 96;
+    return MulDiv(10, dpi > 0 ? dpi : 96, 96);
+}
+
+static void DfLayout(HWND h, EditorCtx* c) {
+    DfData& f = c->pv.df;
+    DfMetrics(h, c);
+    for (int pass = 0; pass < 3; pass++) {
+        RECT rc;
+        GetClientRect(h, &rc);
+        int viewW = std::max(1, (int)rc.right - f.gutW - DfMmReserve(c) - DfRightGap(c));
+        const bool wrap = c->wrapOn && !f.logRows.empty();
+        DfWrap(c, wrap ? std::max(1, viewW / std::max(1, f.charW)) : 0);
+        int page = std::max(1, (int)rc.bottom / f.rowH);
+        f.page = page;
+        int total = (int)f.rows.size();
+        f.top = std::clamp(f.top, 0, std::max(0, total - page));
+        int contentW = wrap ? 0 : (f.maxCols + 2) * f.charW;
+        f.xOff = std::clamp(f.xOff, 0, std::max(0, contentW - viewW));
+        SCROLLINFO si{sizeof(si)};
+        si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+        si.nMin = 0;
+        si.nMax = std::max(0, total - 1);
+        si.nPage = (UINT)page;
+        si.nPos = f.top;
+        SetScrollInfo(h, SB_VERT, &si, TRUE);
+        si.nMax = std::max(0, contentW - 1);
+        si.nPage = (UINT)viewW;
+        si.nPos = f.xOff;
+        SetScrollInfo(h, SB_HORZ, &si, TRUE);
+    }
+}
+
+static void DfScrollTo(HWND h, EditorCtx* c, int top, int x) {
+    DfData& f = c->pv.df;
+    int ot = f.top, ox = f.xOff;
+    f.top = top;
+    f.xOff = x;
+    DfLayout(h, c);
+    if (f.top != ot || f.xOff != ox) {
+        InvalidateRect(h, nullptr, FALSE);
+        if (c->dfMm) InvalidateRect(c->dfMm, nullptr, FALSE);
+    }
+}
+
+static void DfSyncScroll(EditorCtx* c, bool force) {
+    DfData& f = c->pv.df;
+    if (!f.view || f.rows.empty() || f.srcStart.empty()) return;
+    LONG first = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0);
+    LONG idx = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)std::max<LONG>(first, 0), 0);
+    if (idx < 0) return;
+    int line = (int)(std::upper_bound(f.srcStart.begin(), f.srcStart.end(), (size_t)idx) - f.srcStart.begin()) - 1;
+    line = std::clamp(line, 0, (int)f.srcRow.size() - 1);
+    int target = f.srcRow[(size_t)line];
+    while (target + 1 < (int)f.rows.size() && f.rows[(size_t)target + 1].cont &&
+           f.rows[(size_t)target + 1].off <= (size_t)idx)
+        target++;
+    int y = 0;
+    {
+        POINT pt{};
+        LONG cnt = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+        LONG idx1 = cnt > first + 1 ? (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)(first + 1), 0) : -1;
+        if (idx1 > idx && PosFromChar(c->edit, idx1, &pt))
+            y = (int)pt.y - f.rowH;
+        else if (PosFromChar(c->edit, idx, &pt))
+            y = (int)pt.y;
+    }
+    if (!force && target == f.syncLine && y == f.syncY) return;
+    f.syncLine = target;
+    f.syncY = y;
+    f.yOff = y;
+    DfScrollTo(f.view, c, target, f.xOff);
+    InvalidateRect(f.view, nullptr, FALSE);
+    if (c->dfMm) InvalidateRect(c->dfMm, nullptr, FALSE);
+}
+
+static COLORREF DfSynRgb(bool dark, int k, COLORREF text) {
+    if (k == kcDefault) return text;
+    D2D1_COLOR_F col = SynColor(dark, k);
+    return RGB((int)(col.r * 255 + 0.5f), (int)(col.g * 255 + 0.5f), (int)(col.b * 255 + 0.5f));
+}
+
+static void DfPaint(HWND h, EditorCtx* c) {
+    PAINTSTRUCT ps;
+    HDC wdc = BeginPaint(h, &ps);
+    RECT rc;
+    GetClientRect(h, &rc);
+    if (rc.right > 0 && rc.bottom > 0) {
+        DfData& f = c->pv.df;
+        if (f.rowH <= 0) DfMetrics(h, c);
+        const bool dark = c->pvDark;
+        const PvPal& pv = dark ? kPvDark : kPvLight;
+        const DfPal& pal = dark ? kDfDark : kDfLight;
+        const int rightGap = DfMmReserve(c) + DfRightGap(c);
+        HDC dc = CreateCompatibleDC(wdc);
+        HBITMAP bmp = CreateCompatibleBitmap(wdc, rc.right, rc.bottom);
+        HGDIOBJ oldBmp = SelectObject(dc, bmp);
+        HGDIOBJ oldFont = SelectObject(dc, c->pvFont ? (HGDIOBJ)c->pvFont : GetStockObject(DEFAULT_GUI_FONT));
+        SetBkMode(dc, TRANSPARENT);
+        auto fill = [&](int l, int t, int r, int b, COLORREF col) {
+            RECT q = {l, t, r, b};
+            HBRUSH br = CreateSolidBrush(col);
+            FillRect(dc, &q, br);
+            DeleteObject(br);
+        };
+        fill(0, 0, rc.right, rc.bottom, pv.bg);
+
+        if (f.msg) {
+            const WCHAR* m = f.msg == 2 ? L"This file is too large to compare."
+                                        : L"No saved version to compare yet. Open or save this file to see its unsaved changes here.";
+            RECT mr = {f.charW * 2, 0, std::max(f.charW * 3, (int)rc.right - f.charW * 2), rc.bottom};
+            RECT calc = mr;
+            DrawTextW(dc, m, -1, &calc, DT_WORDBREAK | DT_CENTER | DT_CALCRECT);
+            int hgt = calc.bottom - calc.top;
+            mr.top = std::max(0, ((int)rc.bottom - hgt) / 2);
+            mr.bottom = mr.top + hgt;
+            SetTextColor(dc, pv.muted);
+            DrawTextW(dc, m, -1, &mr, DT_WORDBREAK | DT_CENTER);
+        } else {
+            COLORREF clsCol[kcCount];
+            for (int k = 0; k < kcCount; k++) clsCol[k] = DfSynRgb(dark, k, pv.text);
+            for (int r = f.top; r < (int)f.rows.size(); r++) {
+                int y = f.yOff + (r - f.top) * f.rowH;
+                if (y >= rc.bottom) break;
+                const DfRow& row = f.rows[(size_t)r];
+                COLORREF bg = row.kind == 1 ? pal.add : pal.del;
+                COLORREF wordBg = row.kind == 1 ? pal.addWord : pal.delWord;
+                if (row.kind) fill(0, y, rc.right, y + f.rowH, bg);
+
+                const std::vector<uint8_t>& ca = row.base ? c->dfBaseCls : f.curCls;
+                const bool haveCls = !ca.empty() && row.off + row.text.size() <= ca.size();
+                int x = f.gutW - f.xOff;
+                int col = 0;
+                auto seg = [&](size_t a, size_t b, bool word, uint8_t k) {
+                    std::wstring t;
+                    for (size_t q = a; q < b; q++) {
+                        if (row.text[q] == L'\t') {
+                            int n = kDfTab - col % kDfTab;
+                            t.append((size_t)n, L' ');
+                            col += n;
+                        } else {
+                            t += row.text[q];
+                            col++;
+                        }
+                    }
+                    SIZE sz{};
+                    GetTextExtentPoint32W(dc, t.c_str(), (int)t.size(), &sz);
+                    if (x + sz.cx > f.gutW && x < rc.right) {
+                        if (word) fill(x, y, x + sz.cx, y + f.rowH, wordBg);
+                        SetTextColor(dc, clsCol[k < kcCount ? k : kcDefault]);
+                        TextOutW(dc, x, y, t.c_str(), (int)t.size());
+                    }
+                    x += sz.cx;
+                };
+                auto clsAt = [&](size_t i) -> uint8_t { return haveCls ? ca[row.off + i] : (uint8_t)kcDefault; };
+                auto inWord = [&](size_t i) {
+                    for (const auto& w : row.words)
+                        if ((int)i >= w.first && (int)i < w.second) return true;
+                    return false;
+                };
+                const size_t n = row.text.size();
+                if (rightGap > 0) IntersectClipRect(dc, f.gutW, y, std::max(f.gutW, (int)rc.right - rightGap), y + f.rowH);
+                for (size_t a = 0; a < n;) {
+                    uint8_t k = clsAt(a);
+                    bool wd = inWord(a);
+                    size_t b = a + 1;
+                    while (b < n && clsAt(b) == k && inWord(b) == wd) b++;
+                    seg(a, b, wd, k);
+                    a = b;
+                }
+                if (rightGap > 0) SelectClipRgn(dc, nullptr);
+
+                fill(0, y, f.gutW, y + f.rowH, row.kind ? bg : pv.bg);
+                if (row.kind) {
+                    COLORREF strong = row.kind == 1 ? pal.addBar : pal.delBar;
+                    fill(0, y, 3, y + f.rowH, strong);
+                    RECT sr = {3, y, f.gutW, y + f.rowH};
+                    SetTextColor(dc, strong);
+                    if (!row.cont) DrawTextW(dc, row.kind == 1 ? L"+" : L"-", 1, &sr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                }
+            }
+        }
+        BitBlt(wdc, 0, 0, rc.right, rc.bottom, dc, 0, 0, SRCCOPY);
+        SelectObject(dc, oldFont);
+        SelectObject(dc, oldBmp);
+        DeleteObject(bmp);
+        DeleteDC(dc);
+    }
+    EndPaint(h, &ps);
+}
+
+struct DmGeo {
+    int n, view, pitch, bh, cap, contentPx, sliderPx, sliderTop;
+    double mmTop;
+};
+
+static bool DmCompute(EditorCtx* c, int H, DmGeo& g) {
+    const DfData& f = c->pv.df;
+    if (f.rows.empty() || H <= 0) return false;
+    int dpi = IsWindow(c->edit) ? (int)GetDpiForWindow(c->edit) : 96;
+    if (dpi <= 0) dpi = 96;
+    g.n = (int)f.rows.size();
+    g.view = std::max(1, f.page);
+    g.pitch = std::max(2, MulDiv(3, dpi, 96));
+    g.bh = g.pitch - std::max(1, g.pitch / 3);
+    g.cap = std::max(1, H / g.pitch);
+    double V = std::min<double>(g.view, g.n);
+    g.contentPx = std::min(g.n, g.cap) * g.pitch;
+    int minSlider = std::min(g.contentPx, MulDiv(10, dpi, 96));
+    g.sliderPx = std::clamp((int)std::lround(V * g.pitch), minSlider, g.contentPx);
+    double fr = g.n > V ? std::clamp((double)f.top / ((double)g.n - V), 0.0, 1.0) : 0.0;
+    g.mmTop = g.n > g.cap ? fr * (double)(g.n - g.cap) : 0.0;
+    g.sliderTop = (int)std::lround(fr * (double)(g.contentPx - g.sliderPx));
+    return true;
+}
+
+static void DmScrollTo(EditorCtx* c, const DmGeo& g, int yTop) {
+    double V = std::min<double>(g.view, g.n);
+    int travel = g.contentPx - g.sliderPx;
+    double fr = travel > 0 ? std::clamp((double)yTop / travel, 0.0, 1.0) : 0.0;
+    int top = g.n > V ? (int)std::lround(fr * ((double)g.n - V)) : 0;
+    if (c->pv.df.view) DfScrollTo(c->pv.df.view, c, top, c->pv.df.xOff);
+}
+
+static void DmDrawRow(EditorCtx* c, MmCanvas& cv, const DfRow& row, int y, int bh, int x0, int inner,
+                      const uint32_t* clsPx) {
+    const std::vector<uint8_t>& ca = row.base ? c->dfBaseCls : c->pv.df.curCls;
+    const bool haveCls = !ca.empty() && row.off + row.text.size() <= ca.size();
+    int col = 0, runStart = -1;
+    uint8_t runCls = kcDefault;
+    auto flush = [&](int endCol) {
+        if (runStart < 0) return;
+        int xa = x0 + (int)((int64_t)runStart * inner / kMmCols);
+        int xb = x0 + (int)((int64_t)endCol * inner / kMmCols);
+        if (xb <= xa) xb = xa + 1;
+        MmFill(cv, xa, y, xb, y + bh, clsPx[runCls]);
+        runStart = -1;
+    };
+    for (size_t i = 0; i < row.text.size() && col < kMmCols; i++) {
+        WCHAR ch = row.text[i];
+        if (ch == L' ') {
+            flush(col);
+            col++;
+            continue;
+        }
+        if (ch == L'\t') {
+            flush(col);
+            col += 4 - (col % 4);
+            continue;
+        }
+        uint8_t k = haveCls ? ca[row.off + i] : (uint8_t)kcDefault;
+        if (k >= kcCount) k = kcDefault;
+        if (runStart >= 0 && k != runCls) flush(col);
+        if (runStart < 0) {
+            runStart = col;
+            runCls = k;
+        }
+        col++;
+    }
+    flush(std::min(col, kMmCols));
+}
+
+static void PaintDiffMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
+    int w = rc.right, h = rc.bottom;
+    if (w <= 0 || h <= 0) return;
+    const bool dark = c->pvDark;
+    const Palette& pal = dark ? kDark : kLight;
+    const DfPal& dp = dark ? kDfDark : kDfLight;
+
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = w;
+    bmi.bmiHeader.biHeight = -h;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    uint32_t* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, (void**)&bits, nullptr, 0);
+    if (!bmp || !bits) {
+        if (bmp) DeleteObject(bmp);
+        return;
+    }
+    HDC mem = CreateCompatibleDC(hdc);
+    HGDIOBJ oldBmp = SelectObject(mem, bmp);
+    MmCanvas cv{bits, w, h};
+    MmFill(cv, 0, 0, w, h, PxOf(pal.bg));
+    MmFill(cv, 0, 0, 1, h, PxOf(pal.separator));
+
+    DmGeo g;
+    const DfData& f = c->pv.df;
+    if (DmCompute(c, h, g)) {
+        int dpi = IsWindow(c->edit) ? (int)GetDpiForWindow(c->edit) : 96;
+        if (dpi <= 0) dpi = 96;
+        COLORREF text = dark ? RGB(0xD4, 0xD4, 0xD4) : RGB(0x33, 0x33, 0x33);
+        uint32_t clsPx[kcCount];
+        for (int k = 0; k < kcCount; k++) clsPx[k] = PxOf(MixRgb(pal.bg, DfSynRgb(dark, k, text), 72));
+        const uint32_t addBand = PxOf(MixRgb(pal.bg, dp.addBar, 32));
+        const uint32_t delBand = PxOf(MixRgb(pal.bg, dp.delBar, 32));
+        const uint32_t addBarPx = PxOf(dp.addBar);
+        const uint32_t delBarPx = PxOf(dp.delBar);
+
+        int padL = 1 + MulDiv(4, dpi, 96), padR = MulDiv(4, dpi, 96);
+        int inner = std::max(1, w - padL - padR);
+        const int k0 = (int)std::floor(g.mmTop);
+        const int yOff = -(int)std::lround((g.mmTop - (double)k0) * g.pitch);
+        for (int k = k0; k < g.n; k++) {
+            int y = yOff + (k - k0) * g.pitch;
+            if (y >= h) break;
+            const DfRow& row = f.rows[(size_t)k];
+            if (row.kind) {
+                MmFill(cv, 1, y, w, y + g.pitch, row.kind == 1 ? addBand : delBand);
+                MmFill(cv, 1, y, 3, y + g.pitch, row.kind == 1 ? addBarPx : delBarPx);
+            }
+            if (!row.text.empty()) DmDrawRow(c, cv, row, y, g.bh, padL, inner, clsPx);
+        }
+        int alpha = c->dfMmDrag ? 64 : 40;
+        MmBlend(cv, 1, g.sliderTop, w, g.sliderTop + g.sliderPx, PxOf(text), alpha);
+    }
+    BitBlt(hdc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
+static LRESULT CALLBACK DiffMmProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_NCCREATE) {
+        auto* cs = (CREATESTRUCTW*)lParam;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return DefWindowProcW(h, msg, wParam, lParam);
+    }
+    auto* c = (EditorCtx*)GetWindowLongPtrW(h, GWLP_USERDATA);
+    switch (msg) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(h, &ps);
+            RECT rc;
+            GetClientRect(h, &rc);
+            if (c) PaintDiffMinimap(c, dc, rc);
+            EndPaint(h, &ps);
+            return 0;
+        }
+        case WM_LBUTTONDOWN: {
+            if (!c) break;
+            RECT rc;
+            GetClientRect(h, &rc);
+            DmGeo g;
+            if (DmCompute(c, rc.bottom, g)) {
+                int y = GET_Y_LPARAM(lParam);
+                bool onSlider = y >= g.sliderTop && y < g.sliderTop + g.sliderPx;
+                c->dfMmGrab = onSlider ? y - g.sliderTop : g.sliderPx / 2;
+                c->dfMmDrag = true;
+                SetCapture(h);
+                DmScrollTo(c, g, y - c->dfMmGrab);
+                InvalidateRect(h, nullptr, FALSE);
+            }
+            return 0;
+        }
+        case WM_MOUSEMOVE:
+            if (c && c->dfMmDrag && (wParam & MK_LBUTTON)) {
+                RECT rc;
+                GetClientRect(h, &rc);
+                DmGeo g;
+                if (DmCompute(c, rc.bottom, g)) DmScrollTo(c, g, GET_Y_LPARAM(lParam) - c->dfMmGrab);
+            }
+            return 0;
+        case WM_LBUTTONUP:
+            if (c && c->dfMmDrag) {
+                c->dfMmDrag = false;
+                if (GetCapture() == h) ReleaseCapture();
+                InvalidateRect(h, nullptr, FALSE);
+            }
+            return 0;
+        case WM_CAPTURECHANGED:
+            if (c && c->dfMmDrag) {
+                c->dfMmDrag = false;
+                InvalidateRect(h, nullptr, FALSE);
+            }
+            return 0;
+        case WM_MOUSEWHEEL:
+            if (c && c->pv.df.view) {
+                DfData& f = c->pv.df;
+                f.wheel += GET_WHEEL_DELTA_WPARAM(wParam);
+                int steps = f.wheel / WHEEL_DELTA;
+                f.wheel -= steps * WHEEL_DELTA;
+                if (steps) DfScrollTo(f.view, c, f.top - steps * 3, f.xOff);
+            }
+            return 0;
+        case WM_NCDESTROY:
+            if (c) c->dfMm = nullptr;
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            break;
+    }
+    return DefWindowProcW(h, msg, wParam, lParam);
+}
+
+static void DfMmHide(EditorCtx* c) {
+    if (c->dfMm && IsWindowVisible(c->dfMm)) ShowWindow(c->dfMm, SW_HIDE);
+    c->dfMmPlacement = {};
+}
+
+static void DfMmTick(EditorCtx* c, const RECT& cr) {
+    HWND parent = GetParent(c->edit);
+    HWND view = c->pv.df.view;
+    if (!c->dfMm || !parent || !view || !IsWindow(view) || !IsWindowVisible(view) || !c->pvActive || !c->pvDiffMode ||
+        !c->mmActive || c->mmW <= 0) {
+        DfMmHide(c);
+        return;
+    }
+    RECT vc;
+    GetClientRect(view, &vc);
+    if (vc.right < c->mmW * 2 || vc.bottom <= 0) {
+        DfMmHide(c);
+        return;
+    }
+    POINT tl{vc.right - c->mmW, vc.top};
+    POINT br{vc.right, vc.bottom};
+    MapWindowPoints(view, parent, &tl, 1);
+    MapWindowPoints(view, parent, &br, 1);
+    RECT want = {tl.x, tl.y, br.x, br.y};
+    if (IsWindowVisible(c->dfMm) && EqualRect(&want, &c->dfMmPlacement)) return;
+    c->dfMmPlacement = want;
+    SetWindowPos(c->dfMm, HWND_TOP, want.left, want.top, want.right - want.left, want.bottom - want.top,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    InvalidateRect(c->dfMm, nullptr, FALSE);
+}
+
+namespace xu {
+
+typedef unsigned long long Handle;
+enum MutationType : int { MutAdd = 0, MutRemove = 1 };
+enum ElementState : int { StateErrorResolved = 0, StateErrorResourceNotFound = 1, StateErrorInvalidResource = 2 };
+
+struct SourceInfo {
+    BSTR FileName;
+    unsigned int LineNumber;
+    unsigned int ColumnNumber;
+    unsigned int CharPosition;
+    BSTR Hash;
+};
+struct ParentChildRelation {
+    Handle Parent;
+    Handle Child;
+    unsigned int ChildIndex;
+};
+struct VisualElement {
+    Handle Handle_;
+    SourceInfo SrcInfo;
+    BSTR Type;
+    BSTR Name;
+    unsigned int NumChildren;
+};
+struct PropertyChainSource {
+    Handle Handle_;
+    BSTR TargetType;
+    BSTR Name;
+    int Source;
+    SourceInfo SrcInfo;
+};
+struct PropertyChainValue {
+    unsigned int Index;
+    BSTR Type;
+    BSTR DeclaringType;
+    BSTR ValueType;
+    BSTR ItemType;
+    BSTR Value;
+    BOOL Overridden;
+    long long MetadataBits;
+    BSTR PropertyName;
+    unsigned int PropertyChainIndex;
+};
+struct EnumType {
+    BSTR Name;
+    SAFEARRAY* ValueInts;
+    SAFEARRAY* ValueStrings;
+};
+struct CollectionElementValue {
+    unsigned int Index;
+    BSTR ValueType;
+    BSTR Value;
+    long long MetadataBits;
+};
+
+static const GUID kIidUnknown = {0x00000000, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID kIidClassFactory = {0x00000001, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID kIidObjectWithSite = {0xFC4801A3, 0x2BA9, 0x11CF, {0xA2, 0x29, 0x00, 0xAA, 0x00, 0x3D, 0x73, 0x52}};
+static const GUID kIidCallback = {0xAA7A8931, 0x80E4, 0x4FEC, {0x8F, 0x3B, 0x55, 0x3F, 0x87, 0xB4, 0x96, 0x6E}};
+static const GUID kIidCallback2 = {0xBAD9EB88, 0xAE77, 0x4397, {0xB9, 0x48, 0x5F, 0xA2, 0xDB, 0x0A, 0x19, 0xEA}};
+static const GUID kIidTreeService = {0xA593B11A, 0xD17F, 0x48BB, {0x8F, 0x66, 0x83, 0x91, 0x07, 0x31, 0xC8, 0xA5}};
+static const GUID kIidDiagnostics = {0x18C9E2B6, 0x3F43, 0x4116, {0x9F, 0x2B, 0xFF, 0x93, 0x5D, 0x77, 0x70, 0xD2}};
+static const CLSID kClsidTap = {0x7B1D3C5A, 0x2F64, 0x4C8E, {0x9D, 0x41, 0x6A, 0x0B, 0x8E, 0x2F, 0x5C, 0x13}};
+
+struct ICallback : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element,
+                                                         MutationType mutationType) = 0;
+};
+struct ICallback2 : public ICallback {
+    virtual HRESULT STDMETHODCALLTYPE OnElementStateChanged(Handle element, ElementState elementState,
+                                                            LPCWSTR context) = 0;
+};
+struct ITreeService : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE AdviseVisualTreeChange(ICallback* pCallback) = 0;
+    virtual HRESULT STDMETHODCALLTYPE UnadviseVisualTreeChange(ICallback* pCallback) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetEnums(unsigned int* pCount, EnumType** ppEnums) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CreateInstance(BSTR typeName, BSTR value, Handle* pInstanceHandle) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetPropertyValuesChain(Handle instanceHandle, unsigned int* pSourceCount,
+                                                             PropertyChainSource** ppPropertySources,
+                                                             unsigned int* pPropertyCount,
+                                                             PropertyChainValue** ppPropertyValues) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetProperty(Handle instanceHandle, Handle value, unsigned int propertyIndex) = 0;
+    virtual HRESULT STDMETHODCALLTYPE ClearProperty(Handle instanceHandle, unsigned int propertyIndex) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetCollectionCount(Handle instanceHandle, unsigned int* pCollectionSize) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetCollectionElements(Handle instanceHandle, unsigned int startIndex,
+                                                            unsigned int* pElementCount,
+                                                            CollectionElementValue** ppElementValues) = 0;
+    virtual HRESULT STDMETHODCALLTYPE AddChild(Handle parent, Handle child, unsigned int index) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RemoveChild(Handle parent, unsigned int index) = 0;
+    virtual HRESULT STDMETHODCALLTYPE ClearChildren(Handle parent) = 0;
+};
+struct IDiagnostics : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetDispatcher(IInspectable** ppDispatcher) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetUiLayer(IInspectable** ppLayer) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetApplication(IInspectable** ppApplication) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetIInspectableFromHandle(Handle instanceHandle, IInspectable** ppInstance) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetHandleFromIInspectable(IInspectable* pInstance, Handle* pHandle) = 0;
+    virtual HRESULT STDMETHODCALLTYPE HitTest(RECT rect, unsigned int* pCount, Handle** ppInstanceHandles) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RegisterInstance(IInspectable* pInstance, Handle* pInstanceHandle) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetInitializationData(BSTR* pInitializationData) = 0;
+};
+
+struct PropInfo {
+    bool found = false;
+    unsigned int index = 0;
+    std::wstring valueType, value;
+};
+
+struct ElementInfo {
+    std::wstring type, name;
+    Handle parent = 0;
+};
+
+struct Ctx {
+    ITreeService* tree = nullptr;
+    IDiagnostics* diag = nullptr;
+    DWORD uiThread = 0;
+    HWND top = nullptr;
+    std::mutex mu;
+    std::unordered_map<Handle, ElementInfo> info;
+    std::unordered_map<Handle, std::vector<Handle>> kids;
+    Handle statusBar = 0, root = 0;
+    Handle tb = 0, tbRoot = 0, tbInlines = 0;
+    bool shown = false, shownKnown = false;
+    std::wstring key;
+    ULONGLONG retryAt = 0, fitAt = 0;
+    LONG fitW = -1;
+    Handle bar = 0;
+    std::unordered_map<Handle, std::wstring> barMargins;
+    std::unordered_map<std::wstring, PropInfo> propCache;
+    std::atomic<bool> pending{false};
+};
+
+std::mutex g_mu;
+std::unordered_map<DWORD, std::shared_ptr<Ctx>> g_ctx;
+std::atomic<bool> g_stop{false};
+std::atomic<bool> g_wanted{false};
+std::atomic<bool> g_threadStarted{false};
+std::thread* g_thread = nullptr;
+
+BOOL CALLBACK PickTop(HWND h, LPARAM p) {
+    HWND* out = (HWND*)p;
+    WCHAR cls[32] = {};
+    GetClassNameW(h, cls, 32);
+    if (!*out || _wcsicmp(cls, L"Notepad") == 0) *out = h;
+    return TRUE;
+}
+
+HWND ThreadWindow(DWORD tid) {
+    HWND h = nullptr;
+    EnumThreadWindows(tid, PickTop, (LPARAM)&h);
+    return h;
+}
+
+std::shared_ptr<Ctx> Find(DWORD tid, HWND edit) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    auto it = g_ctx.find(tid);
+    if (it != g_ctx.end()) return it->second;
+    HWND top = edit ? GetAncestor(edit, GA_ROOT) : nullptr;
+    for (auto& e : g_ctx)
+        if (e.second->top && (e.second->top == top || IsChild(e.second->top, edit))) return e.second;
+    return g_ctx.size() == 1 ? g_ctx.begin()->second : nullptr;
+}
+
+std::wstring Str(BSTR b) { return b ? std::wstring(b, SysStringLen(b)) : std::wstring(); }
+
+bool ParseHandle(const std::wstring& s, Handle& out) {
+    if (s.empty()) return false;
+    for (wchar_t ch : s)
+        if (ch < L'0' || ch > L'9') return false;
+    out = _wcstoui64(s.c_str(), nullptr, 10);
+    return out != 0;
+}
+
+PropInfo FindProp(Ctx& x, Handle h, const wchar_t* name) {
+    PropInfo out;
+    unsigned int srcCount = 0, propCount = 0;
+    PropertyChainSource* src = nullptr;
+    PropertyChainValue* vals = nullptr;
+    if (FAILED(x.tree->GetPropertyValuesChain(h, &srcCount, &src, &propCount, &vals))) return out;
+    const std::wstring want = name;
+    for (unsigned int i = 0; i < propCount && !out.found; i++) {
+        std::wstring pn = Str(vals[i].PropertyName);
+        bool match = pn == want;
+        if (!match && pn.size() > want.size() + 1 && pn.compare(pn.size() - want.size(), want.size(), want) == 0 &&
+            pn[pn.size() - want.size() - 1] == L'.')
+            match = true;
+        if (match) {
+            out.found = true;
+            out.index = vals[i].Index;
+            out.valueType = Str(vals[i].ValueType);
+            out.value = Str(vals[i].Value);
+        }
+    }
+    for (unsigned int i = 0; i < propCount; i++) {
+        SysFreeString(vals[i].Type);
+        SysFreeString(vals[i].DeclaringType);
+        SysFreeString(vals[i].ValueType);
+        SysFreeString(vals[i].ItemType);
+        SysFreeString(vals[i].Value);
+        SysFreeString(vals[i].PropertyName);
+    }
+    for (unsigned int i = 0; i < srcCount; i++) {
+        SysFreeString(src[i].TargetType);
+        SysFreeString(src[i].Name);
+        SysFreeString(src[i].SrcInfo.FileName);
+        SysFreeString(src[i].SrcInfo.Hash);
+    }
+    CoTaskMemFree(src);
+    CoTaskMemFree(vals);
+    return out;
+}
+
+PropInfo Lookup(Ctx& x, Handle h, const wchar_t* typeKey, const wchar_t* name) {
+    const std::wstring key = std::wstring(typeKey) + L"|" + name;
+    auto it = x.propCache.find(key);
+    if (it != x.propCache.end()) return it->second;
+    PropInfo p = FindProp(x, h, name);
+    if (p.found) {
+        p.value.clear();
+        x.propCache[key] = p;
+    }
+    return p;
+}
+
+Handle CollectionOf(Ctx& x, Handle owner, const wchar_t* name) {
+    PropInfo p = FindProp(x, owner, name);
+    Handle h = 0;
+    return (p.found && ParseHandle(p.value, h)) ? h : 0;
+}
+
+Handle CreateObj(Ctx& x, const wchar_t* type) {
+    for (const wchar_t* value : {(const wchar_t*)nullptr, L""}) {
+        BSTR t = SysAllocString(type);
+        BSTR v = value ? SysAllocString(value) : nullptr;
+        Handle h = 0;
+        HRESULT hr = x.tree->CreateInstance(t, v, &h);
+        SysFreeString(t);
+        SysFreeString(v);
+        if (SUCCEEDED(hr) && h) return h;
+    }
+    HMODULE combase = GetModuleHandleW(L"combase.dll");
+    using RoActivateInstance_t = HRESULT(WINAPI*)(HSTRING, IInspectable**);
+    using WindowsCreateString_t = HRESULT(WINAPI*)(PCNZWCH, UINT32, HSTRING*);
+    using WindowsDeleteString_t = HRESULT(WINAPI*)(HSTRING);
+    auto roActivate = combase ? (RoActivateInstance_t)GetProcAddress(combase, "RoActivateInstance") : nullptr;
+    auto createStr = combase ? (WindowsCreateString_t)GetProcAddress(combase, "WindowsCreateString") : nullptr;
+    auto deleteStr = combase ? (WindowsDeleteString_t)GetProcAddress(combase, "WindowsDeleteString") : nullptr;
+    if (!roActivate || !createStr || !deleteStr) return 0;
+    HSTRING hs = nullptr;
+    if (FAILED(createStr(type, (UINT32)wcslen(type), &hs))) return 0;
+    IInspectable* obj = nullptr;
+    HRESULT ra = roActivate(hs, &obj);
+    deleteStr(hs);
+    if (FAILED(ra) || !obj) return 0;
+    Handle h = 0;
+    if (FAILED(x.diag->RegisterInstance(obj, &h))) h = 0;
+    return h;
+}
+
+bool SetPropValue(Ctx& x, Handle h, const wchar_t* typeKey, const wchar_t* name, const wchar_t* valueType,
+                  const wchar_t* text) {
+    PropInfo p = Lookup(x, h, typeKey, name);
+    if (!p.found) return false;
+    BSTR t = SysAllocString(valueType ? valueType : p.valueType.c_str());
+    BSTR v = SysAllocString(text);
+    Handle vh = 0;
+    HRESULT hr = x.tree->CreateInstance(t, v, &vh);
+    SysFreeString(t);
+    SysFreeString(v);
+    if (FAILED(hr) || !vh) return false;
+    return SUCCEEDED(x.tree->SetProperty(h, vh, p.index));
+}
+
+bool SetPropAny(Ctx& x, Handle h, const wchar_t* typeKey, const wchar_t* name,
+                std::initializer_list<const wchar_t*> texts, const wchar_t* valueType = nullptr) {
+    for (const wchar_t* t : texts)
+        if (SetPropValue(x, h, typeKey, name, valueType, t)) return true;
+    return false;
+}
+
+bool SetColor(Ctx& x, Handle h, const wchar_t* typeKey, int role, bool dark) {
+    static const wchar_t* const darkC[3][2] = {{L"#FFE5B84B", L"Orange"}, {L"#FF5FD07A", L"LimeGreen"}, {L"#FFFF7B72", L"Tomato"}};
+    static const wchar_t* const lightC[3][2] = {{L"#FFA06A00", L"DarkGoldenrod"}, {L"#FF1A7F37", L"ForestGreen"}, {L"#FFCF222E", L"Firebrick"}};
+    const wchar_t* const* c = (dark ? darkC : lightC)[role < 0 || role > 2 ? 0 : role];
+    for (int i = 0; i < 2; i++)
+        if (SetPropValue(x, h, typeKey, L"Foreground", L"Microsoft.UI.Xaml.Media.SolidColorBrush", c[i])) return true;
+    return false;
+}
+
+void SetShown(Ctx& x, bool show) {
+    if (!x.tb || (x.shownKnown && x.shown == show)) return;
+    bool ok = show ? SetPropAny(x, x.tb, L"TextBlock", L"Visibility", {L"Visible", L"0"})
+                   : SetPropAny(x, x.tb, L"TextBlock", L"Visibility", {L"Collapsed", L"1"});
+    if (ok) {
+        x.shown = show;
+        x.shownKnown = true;
+    }
+}
+
+using Part = std::pair<std::wstring, int>;
+
+void ApplyText(Ctx& x, const std::vector<Part>& parts, bool dark) {
+    std::wstring all;
+    for (const auto& p : parts) all += p.first;
+    bool runs = false;
+    if (x.tbInlines) {
+        x.tree->ClearChildren(x.tbInlines);
+        runs = true;
+        unsigned int idx = 0;
+        for (const auto& p : parts) {
+            Handle r = CreateObj(x, L"Microsoft.UI.Xaml.Documents.Run");
+            if (!r || !SetPropValue(x, r, L"Run", L"Text", nullptr, p.first.c_str())) {
+                runs = false;
+                break;
+            }
+            SetColor(x, r, L"Run", p.second, dark);
+            if (FAILED(x.tree->AddChild(x.tbInlines, r, idx))) {
+                runs = false;
+                break;
+            }
+            idx++;
+        }
+    }
+    if (!runs) {
+        SetPropValue(x, x.tb, L"TextBlock", L"Text", nullptr, all.c_str());
+        SetColor(x, x.tb, L"TextBlock", 0, dark);
+    }
+}
+
+size_t RootKidCount(Ctx& x, Handle root) {
+    std::lock_guard<std::mutex> lk(x.mu);
+    auto it = x.kids.find(root);
+    return it == x.kids.end() ? 0 : it->second.size();
+}
+
+Handle ChildNamed(Ctx& x, Handle root, const wchar_t* name) {
+    std::lock_guard<std::mutex> lk(x.mu);
+    auto it = x.kids.find(root);
+    if (it == x.kids.end()) return 0;
+    for (Handle k : it->second) {
+        auto e = x.info.find(k);
+        if (e != x.info.end() && e->second.name == name) return k;
+    }
+    return 0;
+}
+
+bool Inject(Ctx& x, Handle root) {
+    Handle tb = CreateObj(x, L"Microsoft.UI.Xaml.Controls.TextBlock");
+    if (!tb) {
+        Wh_Log(L"Unsaved Changes status text: could not create a TextBlock");
+        return false;
+    }
+    bool added = false;
+    Handle coll = CollectionOf(x, root, L"Children");
+    if (coll) {
+        unsigned int n = 0;
+        x.tree->GetCollectionCount(coll, &n);
+        added = SUCCEEDED(x.tree->AddChild(coll, tb, n));
+    }
+    if (!added) added = SUCCEEDED(x.tree->AddChild(root, tb, (unsigned int)RootKidCount(x, root)));
+    if (!added) {
+        Wh_Log(L"Unsaved Changes status text: could not add the TextBlock to the status bar");
+        return false;
+    }
+    SetPropAny(x, tb, L"TextBlock", L"Grid.Column", {L"4"});
+    SetPropAny(x, tb, L"TextBlock", L"Grid.ColumnSpan", {L"3"});
+    SetPropAny(x, tb, L"TextBlock", L"HorizontalAlignment", {L"Right", L"2"});
+    SetPropAny(x, tb, L"TextBlock", L"VerticalAlignment", {L"Center", L"1"});
+    SetPropAny(x, tb, L"TextBlock", L"Margin", {L"0,0,8,0"});
+    SetPropAny(x, tb, L"TextBlock", L"IsHitTestVisible", {L"False"});
+    SetPropAny(x, tb, L"TextBlock", L"FontSize", {L"12"});
+    x.tb = tb;
+    x.tbRoot = root;
+    x.tbInlines = CollectionOf(x, tb, L"Inlines");
+    x.shown = true;
+    x.shownKnown = true;
+    x.key.clear();
+    return true;
+}
+
+void Remove(Ctx& x) {
+    if (!x.tb) return;
+    bool removed = false;
+    Handle coll = CollectionOf(x, x.tbRoot ? x.tbRoot : x.root, L"Children");
+    unsigned int n = 0;
+    CollectionElementValue* vals = nullptr;
+    if (coll && SUCCEEDED(x.tree->GetCollectionCount(coll, &n)) && n > 0 &&
+        SUCCEEDED(x.tree->GetCollectionElements(coll, 0, &n, &vals)) && vals) {
+        unsigned int at = n;
+        for (unsigned int i = 0; i < n; i++) {
+            Handle h = 0;
+            if (at == n && ParseHandle(Str(vals[i].Value), h) && h == x.tb) at = i;
+            SysFreeString(vals[i].ValueType);
+            SysFreeString(vals[i].Value);
+        }
+        CoTaskMemFree(vals);
+        if (at < n) removed = SUCCEEDED(x.tree->RemoveChild(coll, at));
+    }
+    if (!removed) SetShown(x, false);
+    x.tb = x.tbRoot = x.tbInlines = 0;
+    x.shownKnown = false;
+    x.key.clear();
+}
+
+double ReadNumber(Ctx& x, Handle h, const wchar_t* name, bool& ok) {
+    PropInfo p = FindProp(x, h, name);
+    ok = p.found && !p.value.empty();
+    return ok ? wcstod(p.value.c_str(), nullptr) : 0.0;
+}
+
+double TextWidth(const std::wstring& text) {
+    HDC dc = GetDC(nullptr);
+    HFONT f = CreateFontW(-12, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
+                          L"Segoe UI Variable Text");
+    HGDIOBJ old = SelectObject(dc, f);
+    SIZE sz{};
+    GetTextExtentPoint32W(dc, text.c_str(), (int)text.size(), &sz);
+    SelectObject(dc, old);
+    DeleteObject(f);
+    ReleaseDC(nullptr, dc);
+    return (double)sz.cx;
+}
+
+bool Fits(Ctx& x, Handle root, double textW) {
+    const double need = textW + 8 + 12;
+    double w[3] = {0, 0, 0};
+    bool good = false;
+    Handle cd = CollectionOf(x, root, L"ColumnDefinitions");
+    unsigned int n = 0;
+    CollectionElementValue* vals = nullptr;
+    if (cd && SUCCEEDED(x.tree->GetCollectionCount(cd, &n)) && n >= 7 &&
+        SUCCEEDED(x.tree->GetCollectionElements(cd, 0, &n, &vals)) && vals) {
+        Handle hs[3] = {0, 0, 0};
+        good = n >= 7;
+        for (int k = 0; k < 3 && good; k++) good = ParseHandle(Str(vals[4 + k].Value), hs[k]);
+        for (unsigned int i = 0; i < n; i++) {
+            SysFreeString(vals[i].ValueType);
+            SysFreeString(vals[i].Value);
+        }
+        CoTaskMemFree(vals);
+        for (int k = 0; k < 3 && good; k++) {
+            bool ok = false;
+            w[k] = ReadNumber(x, hs[k], L"ActualWidth", ok);
+            good = ok;
+        }
+    }
+    double formatting = 65;
+    Handle fi = ChildNamed(x, root, L"FormattingItem");
+    if (fi) {
+        bool ok = false;
+        double v = ReadNumber(x, fi, L"ActualWidth", ok);
+        if (ok) formatting = v;
+    }
+    if (good) return w[0] + w[1] + w[2] - formatting >= need;
+    bool ok = false;
+    double total = ReadNumber(x, root, L"ActualWidth", ok);
+    return ok && (total - 868) + (200 - formatting) >= need;
+}
+
+Handle NearestHBar(Ctx& x) {
+    std::vector<Handle> cands;
+    {
+        std::lock_guard<std::mutex> lk(x.mu);
+        for (const auto& kv : x.info)
+            if (kv.second.type.find(L"Primitives.ScrollBar") != std::wstring::npos) cands.push_back(kv.first);
+    }
+    Handle best = 0;
+    double bestW = 0;
+    for (Handle h : cands) {
+        bool ok = false;
+        double w = ReadNumber(x, h, L"ActualWidth", ok);
+        if (!ok || w <= bestW || w < 60) continue;
+        double ht = ReadNumber(x, h, L"ActualHeight", ok);
+        if (!ok || w <= ht) continue;
+        bestW = w;
+        best = h;
+    }
+    return best;
+}
+
+void PurgeLocked(Ctx& x, Handle h) {
+    std::vector<Handle> stack{h};
+    while (!stack.empty()) {
+        Handle cur = stack.back();
+        stack.pop_back();
+        auto kit = x.kids.find(cur);
+        if (kit != x.kids.end()) {
+            for (Handle k : kit->second) stack.push_back(k);
+            x.kids.erase(kit);
+        }
+        auto iit = x.info.find(cur);
+        if (iit != x.info.end()) {
+            auto pit = x.kids.find(iit->second.parent);
+            if (pit != x.kids.end()) {
+                auto& v = pit->second;
+                v.erase(std::remove(v.begin(), v.end(), cur), v.end());
+            }
+            x.info.erase(iit);
+        }
+        if (cur == x.root) x.root = 0;
+        if (cur == x.statusBar) x.statusBar = 0;
+        if (cur == x.tb || cur == x.tbRoot) {
+            x.tb = x.tbRoot = x.tbInlines = 0;
+            x.shownKnown = false;
+            x.key.clear();
+        }
+        if (cur == x.tbInlines) x.tbInlines = 0;
+        x.barMargins.erase(cur);
+        if (cur == x.bar) x.bar = 0;
+    }
+}
+
+class Watcher : public ICallback2 {
+   public:
+    explicit Watcher(std::shared_ptr<Ctx> ctx) : m_ctx(std::move(ctx)) {}
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_ref; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG r = --m_ref;
+        if (!r) delete this;
+        return r;
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        if (IsEqualIID(riid, kIidUnknown) || IsEqualIID(riid, kIidCallback) || IsEqualIID(riid, kIidCallback2)) {
+            *ppv = static_cast<ICallback2*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element,
+                                                 MutationType mutationType) override {
+        Ctx& x = *m_ctx;
+        std::lock_guard<std::mutex> lk(x.mu);
+        if (mutationType == MutRemove) {
+            PurgeLocked(x, element.Handle_);
+            return S_OK;
+        }
+        ElementInfo ei;
+        ei.type = Str(element.Type);
+        ei.name = Str(element.Name);
+        ei.parent = relation.Parent;
+        x.info[element.Handle_] = ei;
+        x.kids[relation.Parent].push_back(element.Handle_);
+        if (ei.type == L"NotepadXamlUI.StatusBar") {
+            x.statusBar = element.Handle_;
+            x.root = 0;
+        }
+        if (ei.name == L"RootGrid" && ei.type == L"Microsoft.UI.Xaml.Controls.Grid") {
+            auto p = x.info.find(ei.parent);
+            if (p != x.info.end()) {
+                auto gp = x.info.find(p->second.parent);
+                if (gp != x.info.end() && gp->second.type == L"NotepadXamlUI.StatusBar") x.root = element.Handle_;
+            }
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnElementStateChanged(Handle, ElementState, LPCWSTR) override { return S_OK; }
+
+   private:
+    std::atomic<ULONG> m_ref{1};
+    std::shared_ptr<Ctx> m_ctx;
+};
+
+class Tap : public IObjectWithSite {
+   public:
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_ref; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG r = --m_ref;
+        if (!r) delete this;
+        return r;
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        if (IsEqualIID(riid, kIidUnknown) || IsEqualIID(riid, kIidObjectWithSite)) {
+            *ppv = static_cast<IObjectWithSite*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** ppvSite) override {
+        if (!m_site) {
+            if (ppvSite) *ppvSite = nullptr;
+            return E_FAIL;
+        }
+        return m_site->QueryInterface(riid, ppvSite);
+    }
+    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* site) override {
+        if (!site) return S_OK;
+        m_site = site;
+        m_site->AddRef();
+        ITreeService* tree = nullptr;
+        IDiagnostics* diag = nullptr;
+        if (FAILED(site->QueryInterface(kIidTreeService, (void**)&tree)) ||
+            FAILED(site->QueryInterface(kIidDiagnostics, (void**)&diag))) {
+            if (tree) tree->Release();
+            if (diag) diag->Release();
+            return S_OK;
+        }
+        auto x = std::make_shared<Ctx>();
+        x->tree = tree;
+        x->diag = diag;
+        x->uiThread = GetCurrentThreadId();
+        x->top = ThreadWindow(x->uiThread);
+        {
+            std::lock_guard<std::mutex> lk(g_mu);
+            g_ctx[x->uiThread] = x;
+        }
+        Watcher* w = new Watcher(x);
+        std::thread([tree, w]() {
+            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            tree->AdviseVisualTreeChange(w);
+        }).detach();
+        return S_OK;
+    }
+
+   private:
+    std::atomic<ULONG> m_ref{1};
+    IUnknown* m_site = nullptr;
+};
+
+class TapFactory : public IClassFactory {
+   public:
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_ref; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG r = --m_ref;
+        if (!r) delete this;
+        return r;
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        if (IsEqualIID(riid, kIidUnknown) || IsEqualIID(riid, kIidClassFactory)) {
+            *ppv = static_cast<IClassFactory*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override {
+        if (outer) return CLASS_E_NOAGGREGATION;
+        Tap* t = new Tap();
+        HRESULT hr = t->QueryInterface(riid, ppv);
+        t->Release();
+        return hr;
+    }
+    HRESULT STDMETHODCALLTYPE LockServer(BOOL) override { return S_OK; }
+
+   private:
+    std::atomic<ULONG> m_ref{1};
+};
+
+using InitializeXamlDiagnosticsEx_t = HRESULT(WINAPI*)(LPCWSTR, DWORD, LPCWSTR, LPCWSTR, CLSID, LPCWSTR);
+
+void ConnectLoop() {
+    InitializeXamlDiagnosticsEx_t init = nullptr;
+    wchar_t path[MAX_PATH] = {};
+    int rounds = 0;
+    while (!g_stop.load()) {
+        if (g_wanted.exchange(false)) {
+            if (!init) {
+                for (const wchar_t* m : {L"Microsoft.Internal.FrameworkUdk.dll", L"Microsoft.UI.Xaml.dll"}) {
+                    HMODULE h = GetModuleHandleW(m);
+                    if (h) init = (InitializeXamlDiagnosticsEx_t)GetProcAddress(h, "InitializeXamlDiagnosticsEx");
+                    if (init) break;
+                }
+                if (init) {
+                    HMODULE pinned = nullptr;
+                    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                       (LPCWSTR)&ConnectLoop, &pinned);
+                    GetModuleFileNameW(pinned, path, MAX_PATH);
+                } else {
+                    Wh_Log(L"Unsaved Changes status text: XAML Diagnostics was not found in Notepad");
+                }
+            }
+            if (init)
+                for (int i = 1; i <= 32; i++) {
+                    wchar_t name[64];
+                    wsprintfW(name, L"WinUIVisualDiagConnection%d", i);
+                    init(name, GetCurrentProcessId(), L"Microsoft.UI.Xaml.dll", path, kClsidTap, nullptr);
+                }
+            rounds++;
+        }
+        const int waits = rounds > 20 ? 50 : 5;
+        for (int w = 0; w < waits && !g_stop.load(); w++) Sleep(100);
+    }
+}
+
+void RequestConnect() {
+    g_wanted = true;
+    if (!g_threadStarted.exchange(true)) g_thread = new std::thread(ConnectLoop);
+}
+
+void StopConnector() {
+    g_stop = true;
+    if (g_thread) {
+        if (g_thread->joinable()) g_thread->join();
+        delete g_thread;
+        g_thread = nullptr;
+    }
+}
+
+std::mutex g_postMu;
+std::unordered_map<DWORD, HHOOK> g_postHooks;
+
+LRESULT CALLBACK PostHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && wParam == PM_REMOVE) {
+        MSG* m = (MSG*)lParam;
+        if (m->message == g_postMsg && m->lParam) {
+            auto* fn = (std::function<void()>*)m->lParam;
+            m->message = WM_NULL;
+            m->lParam = 0;
+            if (!g_unloading.load()) (*fn)();
+            delete fn;
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+bool EnsurePostHook(DWORD tid) {
+    std::lock_guard<std::mutex> lk(g_postMu);
+    if (g_postHooks.count(tid)) return true;
+    HHOOK h = SetWindowsHookExW(WH_GETMESSAGE, PostHookProc, nullptr, tid);
+    if (!h) return false;
+    g_postHooks[tid] = h;
+    return true;
+}
+
+bool OnXamlThread(Ctx& x) {
+    if (!x.top || !IsWindow(x.top)) x.top = ThreadWindow(x.uiThread);
+    return x.top && GetWindowThreadProcessId(x.top, nullptr) == GetCurrentThreadId();
+}
+
+bool PostToXamlThread(Ctx& x, std::function<void()> fn) {
+    if (!g_postMsg || !x.top || !IsWindow(x.top)) return false;
+    DWORD tid = GetWindowThreadProcessId(x.top, nullptr);
+    if (!tid || !EnsurePostHook(tid)) return false;
+    auto* job = new std::function<void()>(std::move(fn));
+    if (!PostMessageW(x.top, g_postMsg, 0, (LPARAM)job)) {
+        delete job;
+        return false;
+    }
+    return true;
+}
+
+void StopPostHooks() {
+    std::lock_guard<std::mutex> lk(g_postMu);
+    for (auto& kv : g_postHooks) UnhookWindowsHookEx(kv.second);
+    g_postHooks.clear();
+}
+
+struct Act {
+    std::shared_ptr<Ctx> ctx;
+    std::vector<Part> parts;
+    std::wstring key;
+    bool want = false, fit = false, dark = false;
+    LONG width = 0;
+    double textW = 0;
+};
+
+void RunOnXamlThread(Ctx& x, void (*proc)(void*), void* arg) {
+    if (!x.top || !IsWindow(x.top)) x.top = ThreadWindow(x.uiThread);
+    if (!x.top) return;
+    DWORD owner = GetWindowThreadProcessId(x.top, nullptr);
+    if (!owner || owner != GetCurrentThreadId()) return;
+    RunFromWindowThread(x.top, proc, arg);
+}
+
+void ApplyAct(void* p) {
+    Act& a = *(Act*)p;
+    Ctx& x = *a.ctx;
+    Handle root = 0;
+    {
+        std::lock_guard<std::mutex> lk(x.mu);
+        root = x.root;
+    }
+    if (!root) return;
+    if (x.tb && x.tbRoot != root) {
+        x.tb = x.tbRoot = x.tbInlines = 0;
+        x.shownKnown = false;
+        x.key.clear();
+    }
+    if (!a.want) {
+        SetShown(x, false);
+        x.fitAt = 0;
+        return;
+    }
+    if (!x.tb && !Inject(x, root)) return;
+    if (a.key != x.key) {
+        ApplyText(x, a.parts, a.dark);
+        x.key = a.key;
+        a.fit = true;
+    }
+    if (a.fit) {
+        x.fitAt = GetTickCount64();
+        x.fitW = a.width;
+        SetShown(x, Fits(x, root, a.textW));
+    }
+}
+
+}
+
+extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE NpDllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv)
+    __asm__("DllGetClassObject");
+extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE NpDllCanUnloadNow() __asm__("DllCanUnloadNow");
+
+extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE NpDllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv) {
+    if (!ppv) return E_POINTER;
+    *ppv = nullptr;
+    if (!IsEqualCLSID(rclsid, xu::kClsidTap)) return CLASS_E_CLASSNOTAVAILABLE;
+    auto* f = new xu::TapFactory();
+    HRESULT hr = f->QueryInterface(riid, ppv);
+    f->Release();
+    return hr;
+}
+
+extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE NpDllCanUnloadNow() { return S_FALSE; }
+
+static std::shared_ptr<xu::Ctx> XamlOf(EditorCtx* c) {
+    return xu::Find(GetWindowThreadProcessId(c->edit, nullptr), c->edit);
+}
+
+static void XamlHideProc(void* p) {
+    xu::SetShown(*(xu::Ctx*)p, false);
+    ((xu::Ctx*)p)->fitAt = 0;
+}
+
+static void XamlRemoveProc(void* p) { xu::Remove(*(xu::Ctx*)p); }
+
+static void XamlStatusTick(EditorCtx* c, ULONGLONG now) {
+    if (!IsWindowVisible(c->edit) || !IsStatusOwner(c)) return;
+    const bool want = c->pvActive && c->pvDiffMode && !c->pv.df.msg;
+    auto xp = XamlOf(c);
+    if (!xp) {
+        if (want) xu::RequestConnect();
+        return;
+    }
+    xu::Ctx& x = *xp;
+    HWND top = GetAncestor(c->edit, GA_ROOT);
+    RECT tc{};
+    if (top) GetClientRect(top, &tc);
+    xu::Handle root = 0;
+    {
+        std::lock_guard<std::mutex> lk(x.mu);
+        root = x.root;
+    }
+    const bool rebuilt = x.tb && x.tbRoot != root;
+    xu::Act a;
+    a.ctx = xp;
+    a.want = want;
+    a.dark = c->pvDark;
+    a.width = tc.right;
+    if (!want) {
+        if (!x.tb || (x.shownKnown && !x.shown)) return;
+    } else {
+        const DfData& f = c->pv.df;
+        if (f.added || f.removed) {
+            a.parts.push_back({L"Unsaved changes: ", 0});
+            a.parts.push_back({L"+" + std::to_wstring(f.added), 1});
+            a.parts.push_back({L" / ", 0});
+            a.parts.push_back({L"-" + std::to_wstring(f.removed), 2});
+            a.parts.push_back({L" lines", 0});
+        } else {
+            a.parts.push_back({L"No unsaved changes", 0});
+        }
+        std::wstring text;
+        for (const auto& p : a.parts) text += p.first;
+        a.key = text + (c->pvDark ? L"|d" : L"|l");
+        a.fit = a.key != x.key || x.fitAt == 0 || tc.right != x.fitW || now - x.fitAt >= 1500;
+        if (!a.fit && !rebuilt && x.tb) return;
+        if (!x.tb) {
+            if (now < x.retryAt) return;
+            x.retryAt = now + 3000;
+        }
+        if (a.fit) a.textW = xu::TextWidth(text);
+    }
+    if (xu::OnXamlThread(x)) {
+        xu::RunOnXamlThread(x, xu::ApplyAct, &a);
+        return;
+    }
+    if (x.pending.exchange(true)) return;
+    if (!xu::PostToXamlThread(x, [a]() mutable {
+            xu::ApplyAct(&a);
+            a.ctx->pending = false;
+        }))
+        x.pending = false;
+}
+
+static void XamlStatusHide(EditorCtx* c) {
+    auto xp = XamlOf(c);
+    if (!xp || !IsStatusOwner(c)) return;
+    if (xu::OnXamlThread(*xp)) {
+        xu::RunOnXamlThread(*xp, XamlHideProc, xp.get());
+        return;
+    }
+    if (!xp->tb || (xp->shownKnown && !xp->shown)) return;
+    if (xp->pending.exchange(true)) return;
+    if (!xu::PostToXamlThread(*xp, [xp]() {
+            xu::SetShown(*xp, false);
+            xp->fitAt = 0;
+            xp->pending = false;
+        }))
+        xp->pending = false;
+}
+
+static void XamlStatusRemove(EditorCtx* c) {
+    auto xp = XamlOf(c);
+    if (!xp) return;
+    if (xu::OnXamlThread(*xp)) {
+        xu::RunOnXamlThread(*xp, XamlRemoveProc, xp.get());
+        return;
+    }
+    if (!xp->tb) return;
+    if (xp->pending.exchange(true)) return;
+    if (!xu::PostToXamlThread(*xp, [xp]() {
+            xu::Remove(*xp);
+            xp->pending = false;
+        }))
+        xp->pending = false;
+}
+
+struct SbBarAct {
+    std::shared_ptr<xu::Ctx> ctx;
+    int dip = 0;
+    bool ok = false;
+    xu::Handle bar = 0;
+};
+
+static void SbBarProc(void* p) {
+    SbBarAct& a = *(SbBarAct*)p;
+    xu::Ctx& x = *a.ctx;
+    xu::Handle h = a.bar;
+    // Scenarios J & L: each tab keeps its own scrollbar, found while that tab was showing
+    if (h) {
+        std::lock_guard<std::mutex> lk(x.mu);
+        if (!x.info.count(h)) h = 0;
+    }
+    if (!h) h = xu::NearestHBar(x);
+    a.bar = h;
+    if (!h) return;
+    std::wstring want;
+    std::wstring& base = x.barMargins[h];
+    if (a.dip > 0) {
+        if (base.empty()) {
+            xu::PropInfo mp = xu::FindProp(x, h, L"Margin");
+            base = mp.found && !mp.value.empty() ? mp.value : L"0,0,0,0";
+        }
+        want = L"0,0," + std::to_wstring(a.dip) + L",0";
+    } else {
+        if (base.empty()) {
+            a.ok = true;
+            return;
+        }
+        want = base;
+    }
+    a.ok = xu::SetPropAny(x, h, L"ScrollBar", L"Margin", {want.c_str()});
+    if (!a.ok) a.bar = 0;
+}
+
+static void SbBarFit(EditorCtx* c, bool split, int bound) {
+    RECT r;
+    if (!IsWindow(c->sbHorz) || !GetWindowRect(c->sbHorz, &r)) return;
+    if (r.right <= r.left || r.bottom <= r.top) return;
+    int curW = (int)(r.right - r.left);
+    RECT er;
+    int edW = GetWindowRect(c->edit, &er) ? (int)(er.right - er.left) : 0;
+    ULONGLONG now = GetTickCount64();
+    const bool barShown = IsWindowVisible(c->sbHorz) != 0;
+    // Scenarios B to F: the native width follows the editor width, so learn the gap only from widths Notepad set itself
+    if (edW > 0 && ((c->sbShrink == 0 && c->sbDip <= 0 && now >= c->sbSettleAt) || (barShown && curW != c->sbSetW))) {
+        c->sbOff = curW - edW;
+        c->sbOffOk = true;
+    }
+    int fullW = c->sbOffOk && edW > 0 ? std::max(40, edW + c->sbOff) : curW;
+    if (curW >= fullW) c->sbShrink = 0;
+    int want = 0;
+    if (split) {
+        want = (int)r.left + fullW - (bound + 2);
+        if (want > fullW - 40 || want < 4) want = 0;
+    }
+    int dpi = (int)GetDpiForWindow(c->edit);
+    if (dpi <= 0) dpi = 96;
+    int dip = want > 0 ? MulDiv(want, 96, dpi) : 0;
+    bool needMargin = dip != c->sbDip || (dip > 0 && now >= c->sbAgain);
+    if (!needMargin && curW == fullW - want) {
+        c->sbShrink = want;
+        return;
+    }
+    if (now < c->sbTryAt) {
+        return;
+    }
+    if (needMargin) {
+        auto xp = XamlOf(c);
+        if (!xp) {
+            c->sbTryAt = now + 500;
+            xu::RequestConnect();
+            return;
+        }
+        if (!xu::OnXamlThread(*xp)) {
+            if (!c->sbPost) {
+                auto post = std::make_shared<SbPost>();
+                post->dip = dip;
+                post->at = now;
+                post->bar = c->sbBar;
+                if (!xu::PostToXamlThread(*xp, [xp, post, dip]() {
+                        SbBarAct a;
+                        a.ctx = xp;
+                        a.dip = dip;
+                        a.bar = (xu::Handle)post->bar;
+                        SbBarProc(&a);
+                        post->bar = a.bar;
+                        post->state = a.ok ? 1 : 2;
+                    })) {
+                    c->sbTryAt = now + 1000;
+                    return;
+                }
+                c->sbPost = post;
+                return;
+            }
+            int st = c->sbPost->state.load();
+            if (st == 0) {
+                if (now - c->sbPost->at > 3000) {
+                    c->sbPost.reset();
+                    c->sbTryAt = now + 2000;
+                }
+                return;
+            }
+            int pd = c->sbPost->dip;
+            c->sbBar = c->sbPost->bar;
+            c->sbPost.reset();
+            if (st != 1) {
+                c->sbTryAt = now + 1000;
+                return;
+            }
+            if (pd != dip) {
+                return;
+            }
+            c->sbDip = dip;
+            c->sbAgain = now + 3000;
+            c->sbSettleAt = now + 600;
+        } else {
+            SbBarAct a;
+            a.ctx = xp;
+            a.dip = dip;
+            a.bar = (xu::Handle)c->sbBar;
+            xu::RunOnXamlThread(*xp, SbBarProc, &a);
+            c->sbBar = a.bar;
+            if (!a.ok) {
+                c->sbTryAt = now + 1000;
+                return;
+            }
+            c->sbDip = dip;
+            c->sbAgain = now + 3000;
+            c->sbSettleAt = now + 600;
+        }
+    }
+    if (curW != fullW - want) {
+        HWND parent = GetParent(c->sbHorz);
+        POINT pt = {r.left, r.top};
+        if (parent) ScreenToClient(parent, &pt);
+        c->sbSettleAt = now + 600;
+        c->sbSetW = fullW - want;
+        UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING;
+        if (GetWindowThreadProcessId(c->sbHorz, nullptr) != GetCurrentThreadId()) flags |= SWP_ASYNCWINDOWPOS;
+        SetWindowPos(c->sbHorz, nullptr, pt.x, pt.y, fullW - want, (int)(r.bottom - r.top), flags);
+    }
+    c->sbShrink = want;
+    c->sbTryAt = 0;
+}
+
+static LRESULT CALLBACK DiffProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_NCCREATE) {
+        auto* cs = (CREATESTRUCTW*)lParam;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return DefWindowProcW(h, msg, wParam, lParam);
+    }
+    auto* c = (EditorCtx*)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (!c) return DefWindowProcW(h, msg, wParam, lParam);
+    DfData& f = c->pv.df;
+    switch (msg) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT:
+            DfPaint(h, c);
+            return 0;
+        case WM_SIZE:
+            DfLayout(h, c);
+            InvalidateRect(h, nullptr, FALSE);
+            if (c->dfMm) InvalidateRect(c->dfMm, nullptr, FALSE);
+            return 0;
+        case WM_VSCROLL:
+        case WM_HSCROLL: {
+            const bool vert = msg == WM_VSCROLL;
+            SCROLLINFO si{sizeof(si)};
+            si.fMask = SIF_ALL;
+            GetScrollInfo(h, vert ? SB_VERT : SB_HORZ, &si);
+            int pos = si.nPos;
+            int line = vert ? 1 : f.charW * 4;
+            switch (LOWORD(wParam)) {
+                case SB_LINEUP: pos -= line; break;
+                case SB_LINEDOWN: pos += line; break;
+                case SB_PAGEUP: pos -= (int)si.nPage; break;
+                case SB_PAGEDOWN: pos += (int)si.nPage; break;
+                case SB_THUMBTRACK:
+                case SB_THUMBPOSITION: pos = si.nTrackPos; break;
+                case SB_TOP: pos = 0; break;
+                case SB_BOTTOM: pos = INT_MAX / 2; break;
+            }
+            if (vert)
+                DfScrollTo(h, c, pos, f.xOff);
+            else
+                DfScrollTo(h, c, f.top, pos);
+            return 0;
+        }
+        case WM_MOUSEWHEEL: {
+            f.wheel += GET_WHEEL_DELTA_WPARAM(wParam);
+            int steps = f.wheel / WHEEL_DELTA;
+            f.wheel -= steps * WHEEL_DELTA;
+            if (steps) DfScrollTo(h, c, f.top - steps * 3, f.xOff);
+            return 0;
+        }
+        case WM_MOUSEHWHEEL: {
+            f.hwheel += GET_WHEEL_DELTA_WPARAM(wParam);
+            int steps = f.hwheel / WHEEL_DELTA;
+            f.hwheel -= steps * WHEEL_DELTA;
+            if (steps) DfScrollTo(h, c, f.top, f.xOff + steps * f.charW * 4);
+            return 0;
+        }
+        case WM_NCDESTROY:
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            f.view = nullptr;
+            break;
+    }
+    return DefWindowProcW(h, msg, wParam, lParam);
 }
 
 static void PreviewBuild(EditorCtx* c, int kind) {
@@ -8015,6 +10548,13 @@ static void PreviewBuild(EditorCtx* c, int kind) {
         PvLoadRtf(d, ok ? r : std::string("{\\rtf1 This file is not a valid RTF document.}"), kPvLight.bg,
                   c->pvKeep);
         PvShow(d, d.rich);
+    } else if (kind == pvDiff) {
+        if (!d.df.view) return;
+        DfBuild(c, t);
+        DfLayout(d.df.view, c);
+        PvShow(d, d.df.view);
+        if (g_dfFollow.load()) DfSyncScroll(c, true);
+        InvalidateRect(d.df.view, nullptr, FALSE);
     } else if (kind == pvCsv || kind == pvTsv) {
         d.rows.clear();
         ParseCsv(t, kind == pvTsv ? L'\t' : DetectDelim(t), d.rows);
@@ -8035,8 +10575,9 @@ static void PreviewBuild(EditorCtx* c, int kind) {
     }
 }
 
-// Posted by a click on a <details> triangle: flips that block and redraws, keeping the scroll position.
 constexpr UINT kPvToggle = WM_APP + 0x1D1;
+
+static void PvLayoutChildren(EditorCtx* c);
 
 static LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_NCCREATE) {
@@ -8066,9 +10607,7 @@ static LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
         }
         case WM_SIZE: {
             if (!c) break;
-            int w = LOWORD(lParam), ht = HIWORD(lParam);
-            for (HWND k : {c->pv.rich, c->pv.list, c->pv.tree})
-                if (k) MoveWindow(k, 1, 0, std::max(0, w - 1), ht, TRUE);
+            PvLayoutChildren(c);
             return 0;
         }
         case kPvToggle: {
@@ -8132,12 +10671,19 @@ static LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
 static void PreviewHide(EditorCtx* c) {
     if (c->preview && IsWindowVisible(c->preview)) ShowWindow(c->preview, SW_HIDE);
     c->pvPlacement = {};
+    DfMmHide(c);
+    XamlStatusHide(c);
 }
 
 static void PreviewDeactivate(EditorCtx* c) {
     if (c->preview) ShowWindow(c->preview, SW_HIDE);
     bool was = c->pvActive;
     c->pvActive = false;
+    c->pvDiffMode = false;
+    c->pvGap = 0;
+    c->mmPlacement = {};
+    DfMmHide(c);
+    XamlStatusHide(c);
     c->pvW = 0;
     c->pvKind = 0;
     c->pvRev = ~0u;
@@ -8145,56 +10691,121 @@ static void PreviewDeactivate(EditorCtx* c) {
     c->pv.rows.clear();
     c->pv.nodes.clear();
     c->pv.roots.clear();
+    c->pv.df.rows.clear();
+    c->pv.df.logRows.clear();
+    c->pv.df.logSrc.clear();
+    c->pv.df.wrapCols = 0;
+    c->pv.df.srcRow.clear();
+    c->pv.df.srcStart.clear();
+    c->pv.df.syncLine = -1;
     std::wstring().swap(c->pvText);
     if (was && IsWindow(c->edit)) ReleaseOrReapply(c);
 }
 
-// Sits just left of the minimap (or the editor's right edge) and fills the editor's height.
+static int EditorTopMargin(EditorCtx* c) {
+    if (!IsWindow(c->edit)) return -1;
+    LONG cnt = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
+    LONG first = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0);
+    if (cnt < 2) return -1;
+    LONG a = std::min<LONG>(first + 1, std::max<LONG>(cnt - 2, 0));
+    LONG ia = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)a, 0);
+    LONG ib = (LONG)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)(a + 1), 0);
+    POINT pa{}, pb{};
+    if (ia < 0 || ib <= ia || !PosFromChar(c->edit, ia, &pa) || !PosFromChar(c->edit, ib, &pb) || pb.y <= pa.y)
+        return -1;
+    int lh = (int)(pb.y - pa.y);
+    POINT sp{};
+    SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
+    return std::clamp((int)pa.y + (int)sp.y - (int)a * lh, 0, lh * 4);
+}
+
+static void PvLayoutChildren(EditorCtx* c) {
+    if (!c->preview) return;
+    RECT rc;
+    GetClientRect(c->preview, &rc);
+    int w = rc.right, ht = rc.bottom, gap = std::min(c->pvGap, std::max(0, ht));
+    for (HWND k : {c->pv.rich, c->pv.list, c->pv.tree, c->pv.df.view})
+        if (k) MoveWindow(k, 1, gap, std::max(0, w - 1), std::max(0, ht - gap), TRUE);
+}
+
 static void PreviewReposition(EditorCtx* c, const RECT& cr) {
     HWND parent = GetParent(c->edit);
     if (!parent) return;
     POINT p{0, 0};
-    MapWindowPoints(c->edit, parent, &p, 1);
-    int right = cr.right - (c->mmActive ? c->mmW : 0);
-    RECT want = {p.x + right - c->pvW, p.y, p.x + right, p.y + cr.bottom};
+    int spanR = 0, spanB = 0;
+    PaneSpan(c, parent, cr, p, spanR, spanB);
+    int right = cr.right;
+    if (c->mmActive && !c->pvDiffMode && !g_mmBeforePreview.load()) right -= c->mmW;
+    if (right != (int)cr.right) spanR = 0;
+    // Scenario F: the Unsaved pane is wider by one minimap, which sits inside it next to its scrollbar
+    int paneW = c->pvW + (c->pvDiffMode && c->mmActive ? c->mmW : 0);
+    int shift = PaneShift(c, cr, right - paneW);
+    RECT want = {p.x + right - paneW + shift, p.y, p.x + right + spanR, p.y + (int)cr.bottom + spanB};
     if (IsWindowVisible(c->preview) && EqualRect(&want, &c->pvPlacement)) return;
     c->pvPlacement = want;
     SetWindowPos(c->preview, HWND_TOP, want.left, want.top, want.right - want.left, want.bottom - want.top,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (c->dfMm && c->pvDiffMode && IsWindowVisible(c->dfMm))
+        SetWindowPos(c->dfMm, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 static void PreviewTick(EditorCtx* c, ULONGLONG now) {
     int kind = pvNone, dpi = 96;
     RECT cr = {};
     std::wstring nm;
-    if (g_previewEnabled.load() && c->preview && !g_unloading.load()) {
+    const bool diff = g_diffEnabled.load();
+    if ((g_previewEnabled.load() || diff) && c->preview && !g_unloading.load()) {
         GetClientRect(c->edit, &cr);
         dpi = (int)GetDpiForWindow(c->edit);
         if (dpi <= 0) dpi = 96;
-        if (cr.right >= MulDiv(kPvMinDip, dpi, 96) && (size_t)std::max<LONG>(c->synLen, 0) <= kPvMaxChars) {
+        const size_t maxChars = diff ? kMkMaxChars : kPvMaxChars;
+        if (cr.right >= MulDiv(kPvMinDip, dpi, 96) && (size_t)std::max<LONG>(c->synLen, 0) <= maxChars) {
             nm = DocName(c->edit);
-            kind = PreviewKind(nm);
+            kind = diff ? (int)pvDiff : PreviewKind(nm);
         }
     }
     if (kind == pvNone) {
-        if (c->pvActive) PreviewDeactivate(c);
+        if (c->pvActive) {
+            PreviewDeactivate(c);
+        }
         return;
     }
+    const bool dm = kind == pvDiff;
     int step = std::max(1, MulDiv(16, dpi, 96));
-    int w = (cr.right - (c->mmActive ? c->mmW : 0)) / 2 / step * step;
+    int w = (cr.right - (c->mmActive ? c->mmW * (dm ? 2 : 1) : 0)) / 2 / step * step;
+    bool moveMm = dm != c->pvDiffMode;
+    const bool modeChanged = moveMm;
+    c->pvDiffMode = dm;
     if (!c->pvActive) {
+        moveMm = true;
         CaptureOriginals(c);
         c->pvActive = true;
         c->pvW = w;
         c->pvRev = ~0u;
         if (!c->docOk) c->docStale = true;
         ApplyInset(c);
-    } else if (w != c->pvW) {
+    } else if (w != c->pvW || modeChanged) {
+        bool widthChanged = w != c->pvW;
         c->pvW = w;
-        if (kind == pvMarkdown) c->pvRev = ~0u;
+        if (kind == pvMarkdown && widthChanged) c->pvRev = ~0u;
         ApplyInset(c);
     }
+    {
+        int gap = 0;
+        if (kind == pvMarkdown || kind == pvIni || kind == pvJson || kind == pvRtf || kind == pvXml) {
+            int m = EditorTopMargin(c);
+            gap = m >= 0 ? m : c->pvGap;
+        }
+        if (gap != c->pvGap) {
+            c->pvGap = gap;
+            PvLayoutChildren(c);
+        }
+    }
+    if (moveMm) c->mmPlacement = {};
+    if (moveMm && c->mmActive && c->minimap) MinimapReposition(c, cr);
     PreviewReposition(c, cr);
+    DfMmTick(c, cr);
+    XamlStatusTick(c, now);
     if (c->pv.tree && PvFontSync(c)) c->pvRev = ~0u;
 
     bool dark = GuideDark(c);
@@ -8209,8 +10820,10 @@ static void PreviewTick(EditorCtx* c, ULONGLONG now) {
         c->pvRev = ~0u;
         InvalidateRect(c->preview, nullptr, FALSE);
     }
-    if (c->docRev == c->pvRev) return;
-    // Rebuild right away the first time, then at most every kPvDebounceMs while the text keeps changing.
+    if (c->docRev == c->pvRev) {
+        if (kind == pvDiff && g_dfFollow.load()) DfSyncScroll(c, false);
+        return;
+    }
     if (c->pvDue == 0)
         c->pvDue = c->pvRev == ~0u ? now : now + kPvDebounceMs + (ULONGLONG)std::max<LONG>(c->synLen, 0) / 500;
     if (now < c->pvDue) return;
@@ -8219,8 +10832,6 @@ static void PreviewTick(EditorCtx* c, ULONGLONG now) {
     c->pvRev = c->docRev;
     c->pvDue = 0;
 }
-
-// System menu toggles + top-level window subclass
 
 static void ToggleEnabled() {
     bool n = !g_enabled.load();
@@ -8238,10 +10849,39 @@ static void TogglePreview() {
     bool n = !g_previewEnabled.load();
     g_previewEnabled = n;
     Wh_SetIntValue(L"PreviewEnabled", n ? 1 : 0);
+    if (n) {
+        g_diffEnabled = false;
+        Wh_SetIntValue(L"DiffEnabled", 0);
+    }
+}
+
+static void ToggleDiff() {
+    bool n = !g_diffEnabled.load();
+    g_diffEnabled = n;
+    Wh_SetIntValue(L"DiffEnabled", n ? 1 : 0);
+    if (n) {
+        g_previewEnabled = false;
+        Wh_SetIntValue(L"PreviewEnabled", 0);
+    }
+}
+
+static void LoadPaneFlags() {
+    bool p = Wh_GetIntValue(L"PreviewEnabled", 0) != 0;
+    bool d = Wh_GetIntValue(L"DiffEnabled", 0) != 0;
+    if (p && d) d = false;
+    g_previewEnabled = p;
+    g_diffEnabled = d;
 }
 
 static void RemoveSysItem(HMENU m) {
     if (!m) return;
+    DeleteMenu(m, kSysCmdDiffId, MF_BYCOMMAND);
+    for (int i = 1, n = GetMenuItemCount(m); i < n; i++) {
+        if (GetMenuItemID(m, (int)i) == kSysCmdPreviewId && (GetMenuState(m, (UINT)(i - 1), MF_BYPOSITION) & MF_SEPARATOR)) {
+            DeleteMenu(m, (UINT)(i - 1), MF_BYPOSITION);
+            break;
+        }
+    }
     DeleteMenu(m, kSysCmdPreviewId, MF_BYCOMMAND);
     DeleteMenu(m, kSysCmdMinimapId, MF_BYCOMMAND);
     if (GetMenuState(m, kSysCmdId, MF_BYCOMMAND) == (UINT)-1) return;
@@ -8266,9 +10906,24 @@ static BOOL CALLBACK DiscoverProc(HWND h, LPARAM) {
     return TRUE;
 }
 
+static void ResetSbRetry(HWND top) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* e : g_editors) {
+        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
+        e->sbTryAt = 0;
+        e->sbAgain = 0;
+    }
+}
+
 static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                         UINT_PTR, DWORD_PTR ref) {
     auto* t = (TopCtx*)ref;
+    if (g_postMsg && msg == g_postMsg && lParam) {
+        auto* fn = (std::function<void()>*)lParam;
+        if (!g_unloading.load()) (*fn)();
+        delete fn;
+        return 0;
+    }
     switch (msg) {
         case WM_INITMENUPOPUP: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
@@ -8279,6 +10934,8 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
                               MF_BYCOMMAND | (g_minimapEnabled.load() ? MF_CHECKED : MF_UNCHECKED));
                 CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdPreviewId,
                               MF_BYCOMMAND | (g_previewEnabled.load() ? MF_CHECKED : MF_UNCHECKED));
+                CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdDiffId,
+                              MF_BYCOMMAND | (g_diffEnabled.load() ? MF_CHECKED : MF_UNCHECKED));
             }
             return r;
         }
@@ -8295,12 +10952,25 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
                 TogglePreview();
                 return 0;
             }
+            if ((wParam & 0xFFF0) == kSysCmdDiffId) {
+                ToggleDiff();
+                return 0;
+            }
+            break;
+        case WM_SIZE:
+            if (wParam == SIZE_MINIMIZED) {
+                t->iconic = true;
+            } else if (t->iconic) {
+                t->iconic = false;
+                ResetSbRetry(h);
+            }
             break;
         case WM_ACTIVATE:
             if (LOWORD(wParam) != WA_INACTIVE) {
+                ResetSbRetry(h);
                 g_enabled = Wh_GetIntValue(L"Enabled", 1) != 0;
                 g_minimapEnabled = Wh_GetIntValue(L"MinimapEnabled", 1) != 0;
-                g_previewEnabled = Wh_GetIntValue(L"PreviewEnabled", 0) != 0;
+                LoadPaneFlags();
             }
             break;
         case WM_SETTINGCHANGE:
@@ -8341,13 +11011,17 @@ static void AttachTop(HWND top) {
                         kMenuText);
         }
         if (GetMenuState(sm, kSysCmdMinimapId, MF_BYCOMMAND) == (UINT)-1) {
-            // Right below "Line Numbers".
             AppendMenuW(sm, MF_STRING | (g_minimapEnabled.load() ? MF_CHECKED : 0),
                         kSysCmdMinimapId, kMenuTextMinimap);
         }
         if (GetMenuState(sm, kSysCmdPreviewId, MF_BYCOMMAND) == (UINT)-1) {
+            AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
             AppendMenuW(sm, MF_STRING | (g_previewEnabled.load() ? MF_CHECKED : 0),
                         kSysCmdPreviewId, kMenuTextPreview);
+        }
+        if (GetMenuState(sm, kSysCmdDiffId, MF_BYCOMMAND) == (UINT)-1) {
+            AppendMenuW(sm, MF_STRING | (g_diffEnabled.load() ? MF_CHECKED : 0),
+                        kSysCmdDiffId, kMenuTextDiff);
         }
     }
     EnumChildWindows(top, DiscoverProc, 0);
@@ -8369,8 +11043,6 @@ static void DetachTop(TopCtx* t) {
     delete t;
 }
 
-// Editor attach / subclass
-
 static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR, DWORD_PTR ref);
 
@@ -8380,6 +11052,10 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         auto it = std::find(g_editors.begin(), g_editors.end(), c);
         if (it == g_editors.end()) return;
         g_editors.erase(it);
+    }
+    {
+        HWND me = c->edit;
+        g_statusEdit.compare_exchange_strong(me, nullptr);
     }
     if (c->gutter) {
         KillTimer(c->gutter, kTickTimer);
@@ -8393,6 +11069,13 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         DestroyWindow(c->minimap);
         c->minimap = nullptr;
     }
+    if (c->dfMm) {
+        if (GetCapture() == c->dfMm) ReleaseCapture();
+        SetWindowLongPtrW(c->dfMm, GWLP_USERDATA, 0);
+        DestroyWindow(c->dfMm);
+        c->dfMm = nullptr;
+    }
+    if (!windowDestroyed) XamlStatusRemove(c);
     if (c->preview) {
         SetWindowLongPtrW(c->preview, GWLP_USERDATA, 0);
         DestroyWindow(c->preview);
@@ -8402,6 +11085,7 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         Deactivate(c);
         DeactivateMinimap(c);
         PreviewDeactivate(c);
+        SyncScrollBars(c);
         RemoveWindowSubclass(c->edit, EditSubclassProc, kEditSubclassId);
         RemovePropW(c->edit, kPropEditor);
     }
@@ -8411,7 +11095,6 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
     delete c;
 }
 
-// Called from editor messages; Activate() must only run from the timer, so here we only advance an active gutter.
 static void TickNow(EditorCtx* c) {
     // [keep] message-driven ticks also speed the timer up
     WakeTick(c);
@@ -8421,12 +11104,15 @@ static void TickNow(EditorCtx* c) {
         Tick(c);
     else
         SyntaxTick(c);
+    SyncScrollBars(c);
     c->inMsg = prev;
 }
 
 static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR, DWORD_PTR ref) {
     auto* c = (EditorCtx*)ref;
+    // Scenarios J & L: input only reaches the tab that is showing, so that tab takes charge of the shared scrollbars
+    if (msg == WM_KEYDOWN || msg == WM_CHAR || msg == WM_MOUSEWHEEL || msg == WM_LBUTTONDOWN) g_statusEdit.store(h);
     switch (msg) {
         case WM_NCDESTROY: {
             RemoveWindowSubclass(h, EditSubclassProc, kEditSubclassId);
@@ -8464,7 +11150,6 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             c->textDirty = c->docStale = true;
             c->settle = 8;
             c->synSettle = 8;
-            // Loading replaces the text, so markers start over; anything else is a user edit that freezes the baseline.
             if (msg == WM_SETTEXT || msg == EM_SETTEXTEX || msg == EM_STREAMIN)
                 c->mkReload = true;
             else
@@ -8506,6 +11191,12 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             WakeTick(c);
             return r;
         }
+        case WM_SETFOCUS: {
+            g_statusEdit.store(h);
+            LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
+            WakeTick(c);
+            return r;
+        }
         case WM_MOUSEMOVE: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             if (wParam & MK_LBUTTON) WakeTick(c);
@@ -8534,7 +11225,6 @@ void AttachEditor(HWND edit) {
         g_editors.push_back(c);
     }
 
-    // Hidden sibling window above the editor; it also hosts the poll timer.
     // [keep] only created if the class registered; uses the mod's module handle
     if (g_gutterClassOk.load())
         c->gutter = CreateWindowExW(WS_EX_NOPARENTNOTIFY, kGutterClass, L"",
@@ -8544,7 +11234,6 @@ void AttachEditor(HWND edit) {
     c->fastUntil = GetTickCount64() + kTickStartMs;
     SetTickRate(c, kTickFastMs);
 
-    // Second hidden sibling on the right; shown only while the minimap is on.
     // [keep] skipped if the minimap class did not register
     if (g_minimapClassOk.load())
         c->minimap = CreateWindowExW(WS_EX_NOPARENTNOTIFY, kMinimapClass, L"",
@@ -8555,13 +11244,14 @@ void AttachEditor(HWND edit) {
                                      0, 0, 0, 0, parent, nullptr, g_hInst, c);
 
     HWND top = GetAncestor(edit, GA_ROOT);
+    if (g_diffMmClassOk.load())
+        c->dfMm = CreateWindowExW(WS_EX_NOPARENTNOTIFY, kDiffMmClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0,
+                                  parent, nullptr, g_hInst, c);
     if (top && top != edit) {
         WCHAR cls[32];
         if (GetClassNameW(top, cls, 32) && _wcsicmp(cls, L"Notepad") == 0) AttachTop(top);
     }
 }
-
-// Syntax highlighting (2/2): Direct2D DrawGlyphRun hook that recolors riched20 text runs without touching the document.
 
 using GlyphFn = void(STDMETHODCALLTYPE*)(void*, D2D1_POINT_2F, const DWRITE_GLYPH_RUN*, void*,
                                          DWRITE_MEASURING_MODE);
@@ -8578,7 +11268,6 @@ static std::mutex g_synMutex;
 static std::vector<ModRange> g_ranges;
 static std::vector<FaceMap*> g_faces;
 
-// Is the draw call coming from the editor control (riched20.dll)?
 static bool CallerIsRiched(void* ra) {
     uintptr_t a = (uintptr_t)ra;
     std::lock_guard<std::mutex> lk(g_synMutex);
@@ -8604,7 +11293,6 @@ static bool CallerIsRiched(void* ra) {
     return riched;
 }
 
-// Maps glyph indices back to characters via the font's cmap; unknown glyphs become 0xFFFF.
 // [keep] typed COM calls instead of raw vtable slots
 static bool DecodeRun(const DWRITE_GLYPH_RUN* run, std::wstring& S) {
     std::lock_guard<std::mutex> lk(g_synMutex);
@@ -8649,9 +11337,6 @@ static bool DecodeRun(const DWRITE_GLYPH_RUN* run, std::wstring& S) {
 }
 
 static D2D1_COLOR_F SynColor(bool dark, int k) {
-    // Palette: Mariana (dark) and Breakers (light). Hues and saturations are
-    // unchanged; brightness is nudged 1 point up in dark mode and down in light
-    // mode. String, comment and separator are what the schemes tint apart.
     static const int kD[][3] = {
         {0x00, 0x00, 0x00},
         {0xC9, 0x97, 0xC9},
@@ -8727,7 +11412,6 @@ static D2D1_COLOR_F SynColor(bool dark, int k) {
     return col;
 }
 
-// The visible, syntax-enabled editor on the calling thread, if any.
 static EditorCtx* CurrentEditor() {
     DWORD tid = GetCurrentThreadId();
     std::lock_guard<std::mutex> lk(g_mutex);
@@ -8738,7 +11422,6 @@ static EditorCtx* CurrentEditor() {
     return nullptr;
 }
 
-// Finds S (0xFFFF = wildcard) in a row, preferring the match closest to the estimated column.
 static LONG FindInRow(const EditorCtx* c, const SnapRow& r, const std::wstring& S, double estCol) {
     LONG n = (LONG)S.size();
     LONG end = std::min<LONG>(r.end, (LONG)c->docText.size());
@@ -8773,7 +11456,6 @@ static LONG FindInRow(const EditorCtx* c, const SnapRow& r, const std::wstring& 
     return best;
 }
 
-// Returns true if the run was drawn (in colored pieces) by us.
 static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run, void* brush,
                         DWRITE_MEASURING_MODE mode, GlyphFn orig) {
     EditorCtx* c = CurrentEditor();
@@ -8783,7 +11465,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
     if (!DecodeRun(run, S)) return false;
     const LONG n = (LONG)S.size();
 
-    // Device-pixel position of the run's baseline origin.
     // [keep] typed COM calls instead of vtable slots 52 / 31
     auto* rt = static_cast<ID2D1RenderTarget*>(self);
     float dpiX = 96.f, dpiY = 96.f;
@@ -8800,7 +11481,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         c->offValid = true;
     }
 
-    // 1) Pick the row whose top best matches this baseline and verify the text.
     const std::vector<SnapRow>& rows = c->snap;
     double target = yPx - c->baseOff;
     int k = -1;
@@ -8835,7 +11515,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         trusted = (foundRow == k) || (matches == 1 && n >= 4);
     }
 
-    // 2) Fallback: search every measured row (also recovers from a bad offset).
     if (found < 0 && n >= 2) {
         int matches = 0;
         double bestD = 1e18;
@@ -8857,7 +11536,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
     if (found < 0) return false;
     if (trusted) c->baseOff = yPx - rows[(size_t)foundRow].y;
 
-    // Leave selected text to the editor; the selection is read live (the editor repaints before our tick).
     DWORD selS = 0, selE = 0;
     SendMessageW(c->edit, EM_GETSEL, (WPARAM)&selS, (LPARAM)&selE);
     if (selS != selE && found < (LONG)selE && found + n > (LONG)selS) return false;
@@ -8865,7 +11543,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         return false;
     }
 
-    // Anything to color in this run?
     bool any = false;
     for (LONG i = 0; i < n; i++)
         if (c->cls[(size_t)(found + i)] != kcDefault) {
@@ -8874,7 +11551,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         }
     if (!any) return false;
 
-    // Draw the run in segments of equal token class.
     ID2D1SolidColorBrush* brushes[kcCount] = {};  // [keep] typed (was void*)
     bool dark = c->dark;
     float x = o.x;
@@ -8925,14 +11601,11 @@ static void HandleGlyphRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* 
     orig(self, o, run, brush, mode);
 }
 
-// Indent guides (2/2): drawn into the render target right before EndDraw.
-
 using EndDrawFn = HRESULT(STDMETHODCALLTYPE*)(void*, D2D1_TAG*, D2D1_TAG*);
 
 constexpr COLORREF kGuideColorDark = RGB(0x46, 0x46, 0x46);
 constexpr COLORREF kGuideColorLight = RGB(0xD8, 0xD8, 0xD8);
 
-// The visible editor on this thread, if it is the only one.
 static EditorCtx* GuideEditor() {
     DWORD tid = GetCurrentThreadId();
     EditorCtx* found = nullptr;
@@ -8985,7 +11658,6 @@ static void DrawIndentGuides(void* self) {
     ID2D1SolidColorBrush* br = nullptr;
     if (FAILED(rt->CreateSolidColorBrush(col, &br)) || !br) return;
 
-    // Device pixels, identity transform, no anti-aliasing; state restored below.
     D2D1_MATRIX_3X2_F oldT = {1, 0, 0, 1, 0, 0};
     rt->GetTransform(&oldT);
     D2D1_ANTIALIAS_MODE oldAA = rt->GetAntialiasMode();
@@ -9037,7 +11709,6 @@ static void HookSlot(void** vtbl, int slot, void* hook, void** orig) {
     if (Wh_SetFunctionHook(target, hook, orig)) g_hooked.push_back(target);
 }
 
-// One instantiation per render-target class (each has its own original).
 template <int V>
 struct GlyphHook {
     static inline GlyphFn orig = nullptr;
@@ -9058,7 +11729,6 @@ struct GlyphHook {
     }
 };
 
-// Create throw-away render targets just to read their vtables; the code is shared by every real instance.
 static void InstallD2DHooks() {
     // [keep] load from System32 only (not KnownDLLs, so a local copy could win)
     HMODULE d2d = LoadLibraryExW(L"d2d1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -9084,7 +11754,6 @@ static void InstallD2DHooks() {
     rp.usage = D2D1_RENDER_TARGET_USAGE_NONE;
     rp.minLevel = D2D1_FEATURE_LEVEL_DEFAULT;
 
-    // 0: ID2D1DeviceContext (most likely for a GPU-composed control)
     HMODULE d3d = LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);  // [keep] System32 only
     using D3D11CreateDevice_t = HRESULT(WINAPI*)(IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT,
                                                  const D3D_FEATURE_LEVEL*, UINT, UINT,
@@ -9118,7 +11787,6 @@ static void InstallD2DHooks() {
             dxgi->Release();
         }
 
-        // 3: DXGI-surface render target
         D3D11_TEXTURE2D_DESC td{};
         td.Width = td.Height = 16;
         td.MipLevels = td.ArraySize = 1;
@@ -9142,14 +11810,12 @@ static void InstallD2DHooks() {
         dev->Release();
     }
 
-    // 1: DC render target
     ID2D1DCRenderTarget* dc = nullptr;
     if (SUCCEEDED(f1->CreateDCRenderTarget(&rp, &dc)) && dc) {
         GlyphHook<1>::Install(dc);
         dc->Release();
     }
 
-    // 2: HWND render target (needs a throw-away window)
     HWND tmp = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 16, 16, HWND_MESSAGE, nullptr, nullptr,
                                nullptr);
     if (tmp) {
@@ -9166,8 +11832,6 @@ static void InstallD2DHooks() {
 
     f1->Release();
 }
-
-// Hooks / entry points
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
@@ -9200,6 +11864,10 @@ static void LoadSettings() {
 
     auto cb = WindhawkUtils::StringSetting::make(L"minimapSettings.ClickBehavior");
     g_mmClickLine = wcscmp(cb.get(), L"proportional") != 0;
+
+    auto po = WindhawkUtils::StringSetting::make(L"previewSettings.PaneOrder");
+    g_mmBeforePreview = wcscmp(po.get(), L"preview-minimap") != 0;
+    g_dfFollow = Wh_GetIntSetting(L"unsavedSettings.SyncScroll") != 0;
 }
 
 BOOL Wh_ModInit() {
@@ -9207,8 +11875,9 @@ BOOL Wh_ModInit() {
     LoadSettings();
     g_enabled = Wh_GetIntValue(L"Enabled", 1) != 0;
     g_minimapEnabled = Wh_GetIntValue(L"MinimapEnabled", 1) != 0;
-    g_previewEnabled = Wh_GetIntValue(L"PreviewEnabled", 0) != 0;
+    LoadPaneFlags();
     g_runMsg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+    g_postMsg = RegisterWindowMessageW(L"Windhawk_PostToWindowThread_" WH_MOD_ID);
 
     // [keep] register classes with the mod's module and remember success; falls back to the exe's handle
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -9239,6 +11908,20 @@ BOOL Wh_ModInit() {
     pc.lpszClassName = kPreviewClass;
     g_previewClassOk = RegisterClassW(&pc) != 0;
 
+    WNDCLASSW dc{};
+    dc.lpfnWndProc = DiffProc;
+    dc.hInstance = g_hInst;
+    dc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    dc.lpszClassName = kDiffClass;
+    g_diffClassOk = RegisterClassW(&dc) != 0;
+
+    WNDCLASSW dm{};
+    dm.lpfnWndProc = DiffMmProc;
+    dm.hInstance = g_hInst;
+    dm.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    dm.lpszClassName = kDiffMmClass;
+    g_diffMmClassOk = RegisterClassW(&dm) != 0;
+
     // [keep] typed SetFunctionHook instead of void* casts
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
@@ -9261,12 +11944,10 @@ void Wh_ModSettingsChanged() {
     g_themeEpoch++;
 }
 
-// Mod loaded into an already-running Notepad: attach to existing windows.
 void Wh_ModAfterInit() {
     EnumWindows(EnumTopProc, 0);
 }
 
-// Full teardown: restore margins, styles, menu, window procs; free GDI objects.
 void Wh_ModUninit() {
     g_unloading = true;
     {
@@ -9304,8 +11985,12 @@ void Wh_ModUninit() {
                 },
                 h);
     }
+    xu::StopPostHooks();
+    xu::StopConnector();
     // [keep] unregister only the classes this instance registered, with the same module handle
     if (g_gutterClassOk.load()) UnregisterClassW(kGutterClass, g_hInst);
     if (g_minimapClassOk.load()) UnregisterClassW(kMinimapClass, g_hInst);
     if (g_previewClassOk.load()) UnregisterClassW(kPreviewClass, g_hInst);
+    if (g_diffClassOk.load()) UnregisterClassW(kDiffClass, g_hInst);
+    if (g_diffMmClassOk.load()) UnregisterClassW(kDiffMmClass, g_hInst);
 }
