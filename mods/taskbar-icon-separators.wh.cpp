@@ -38,7 +38,7 @@ shell replaces the Windows taskbar context menu, switch interaction mode to
 to remove it.
 
 A newly added, unanchored separator keeps a small "Drag to anchor this separator"
-guide on the desktop side of the taskbar until it is moved once. Win+1 through Win+0
+guide on the desktop side of the taskbar until it is dragged once. Win+1 through Win+0
 skips live separator buttons when selecting numbered apps. Windhawk settings also
 provide a single global separator width plus arbitrary icon rotation, brightness, alpha,
 and an optional custom icon. Anchor-guide placement follows the detected taskbar geometry.
@@ -3125,10 +3125,22 @@ using TaskListButton_OnDragCompletedGesture_t =
 static TaskListButton_OnDragCompletedGesture_t
     g_taskListButtonOnDragCompletedGestureOriginal;
 
+// Windows commits a taskbar drag at the drop, with exactly one synchronous
+// CTaskListWnd::TryMoveGroup call made from inside OnDragCompletedGesture.
+static thread_local int g_dragCompletedGestureDepth = 0;
+
 static void WINAPI TaskListButton_OnDragCompletedGesture_Hook(
     void* pThis) {
-    g_taskListButtonOnDragCompletedGestureOriginal(
-        pThis);
+    struct DragCompletedGestureScope {
+        DragCompletedGestureScope() { g_dragCompletedGestureDepth++; }
+        ~DragCompletedGestureScope() { g_dragCompletedGestureDepth--; }
+    };
+
+    {
+        DragCompletedGestureScope dragScope;
+        g_taskListButtonOnDragCompletedGestureOriginal(
+            pThis);
+    }
 
     if (!g_unloading) {
         bool stateDirty = false;
@@ -6133,6 +6145,64 @@ static void RecordNativePinnedMove(
     }
 }
 
+// A dropped drag that leaves the item where it was still reaches TryMoveGroup,
+// which then returns false and reports the same relative order before and
+// after. For an unanchored separator (targetIndex -1) that drop is the user
+// choosing its current place, so record that place as its anchor.
+static void RecordNativePinnedAnchorInPlace(
+    std::wstring_view movedAppId,
+    int index) {
+    if (index < 0) {
+        return;
+    }
+
+    std::lock_guard<std::mutex> mutationLock(
+        g_settingsMutationMutex);
+
+    {
+        std::unique_lock lock(g_settingsMutex);
+
+        SeparatorSetting* separator = nullptr;
+        for (auto& candidate : g_settings.separators) {
+            if (candidate.identity == movedAppId) {
+                separator = &candidate;
+                break;
+            }
+        }
+
+        if (!separator || separator->targetIndex >= 0) {
+            return;
+        }
+
+        separator->targetIndex = index;
+
+        // Windows already has the item at this index; keep the applied and
+        // stored snapshots in step so the backend doesn't move it again.
+        for (auto& applied : g_appliedSettings.separators) {
+            if (applied.identity == movedAppId) {
+                applied.targetIndex = index;
+            }
+        }
+        for (auto& stored : g_storedSeparatorSettings) {
+            if (stored.identity == movedAppId) {
+                stored.targetIndex = index;
+            }
+        }
+
+        g_separatorStateDirty = true;
+    }
+
+    Wh_Log(
+        L"[NATIVE-MOVE] anchored separator in place appId='%s' index=%d",
+        std::wstring(movedAppId).c_str(),
+        index);
+
+    if (!g_taskbarViewDllHooked.load(std::memory_order_acquire) ||
+        !g_taskListButtonOnDragCompletedGestureOriginal) {
+        QueueBackendWork();
+    }
+}
+
 static bool RunTryMoveGroupObserver(
     TaskListWnd_TryMoveGroup_t original,
     TaskListWnd_IsPinned_t isPinnedFunction,
@@ -6203,6 +6273,19 @@ static bool RunTryMoveGroupObserver(
         RecordNativePinnedMove(
             appId,
             oldIndex,
+            newIndex);
+    } else if (
+        !g_unloading &&
+        outer &&
+        pinned &&
+        !appId.empty() &&
+        newIndex >= 0 &&
+        oldIndex == newIndex &&
+        g_dragCompletedGestureDepth > 0) {
+        // Deliberately ignores `result`: a drop in place returns false.
+        // Only the user's drop, never another TryMoveGroup caller, anchors.
+        RecordNativePinnedAnchorInPlace(
+            appId,
             newIndex);
     }
 
