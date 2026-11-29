@@ -354,8 +354,8 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
     PopupFn popup = nullptr;
     PopupOldFn popupOld = nullptr;
     PreferenceFn preference = nullptr;
-
-    WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
+    // twinui.pcshell.dll
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
         {{L"private: long __cdecl CVirtualDesktopHotkeyHandler::_CycleInDirection(enum VirtualDesktopSwitchDirection)"}, reinterpret_cast<void**>(&cycle), nullptr},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::SwitchDesktopWithAnimation(struct IVirtualDesktop *)"}, reinterpret_cast<void**>(&animated), nullptr, true},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::SwitchDesktop(struct IVirtualDesktop *)"}, reinterpret_cast<void**>(&g_switch), nullptr, true},
@@ -367,7 +367,7 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
         {{L"public: virtual long __cdecl CVirtualDesktopManager::GetAdjacentDesktop(struct IVirtualDesktop *,unsigned int,struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&adjacent), nullptr, true},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::GetAdjacentDesktopInternal(struct IVirtualDesktop *,unsigned int,struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&adjacentInternal), nullptr, true},
     };
-    if (!WindhawkUtils::HookSymbols(shell, twinuiPcshellHooks, ARRAYSIZE(twinuiPcshellHooks))) return false;
+    if (!WindhawkUtils::HookSymbols(shell, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks))) return false;
 
     if (!g_switch || animated == g_switch) animated = nullptr;
     if (!g_switchMonitor || animatedMonitor == g_switchMonitor) animatedMonitor = nullptr;
