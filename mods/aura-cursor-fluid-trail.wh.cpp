@@ -14,7 +14,7 @@
 // @description:de-DE Fügt anpassbare Cursor-Spuren, Klickeffekte und einen eigenen animierten Neonzeiger hinzu.
 // @description:it-IT Aggiunge scie personalizzabili, effetti di clic e un puntatore neon animato originale.
 // @description:es-ES Añade rastros personalizables, efectos de clic y un puntero de neón animado original.
-// @version         2.10
+// @version         2.11
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -1388,44 +1388,6 @@ bool ApplyCustomPointer(const Settings& settings) {
         ReleaseSRWLockExclusive(&g_cursorSchemeLock);
         return true;
     }
-    if (!systemReset && !ReloadWindowsCursorScheme(false)) {
-        ReleaseSRWLockExclusive(&g_cursorSchemeLock);
-        return false;
-    }
-
-    for (UINT cursorId : kSystemCursorIds) {
-        HCURSOR cursor = CreateTransparentCursor();
-        if (!cursor) {
-            const DWORD error = GetLastError();
-            Wh_Log(L"Failed to create a transparent system cursor (error %lu)",
-                   error);
-            ReloadWindowsCursorScheme(g_nativeCursorHidden);
-            ReleaseSRWLockExclusive(&g_cursorSchemeLock);
-            return false;
-        }
-
-        if (!SetSystemCursor(cursor, cursorId)) {
-            const DWORD error = GetLastError();
-            DestroyCursor(cursor);
-            Wh_Log(L"Failed to hide a system cursor (ID %u, error %lu)",
-                   cursorId, error);
-            ReloadWindowsCursorScheme(g_nativeCursorHidden);
-            ReleaseSRWLockExclusive(&g_cursorSchemeLock);
-            return false;
-        }
-        g_nativeCursorHidden = true;
-    }
-
-    for (size_t i = 0; i < ARRAYSIZE(kOptionalSystemCursorIds); ++i) {
-        HCURSOR cursor = CreateTransparentCursor();
-        if (!cursor) continue;
-        if (!SetSystemCursor(cursor, kOptionalSystemCursorIds[i])) {
-            DestroyCursor(cursor);
-            Wh_Log(L"Optional system cursor %u could not be replaced (error %lu)",
-                   kOptionalSystemCursorIds[i], GetLastError());
-        }
-    }
-
     if (SetCursor_original && g_hookTransparentCursor) {
         SetCursor_original(g_hookTransparentCursor);
     }
