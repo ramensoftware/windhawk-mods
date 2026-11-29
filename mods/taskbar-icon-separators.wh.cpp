@@ -15,37 +15,50 @@
 /*
 # Taskbar Icon Separators
 
-Create tracked icon separators with configurable padding on the taskbar.
+Add separators between taskbar icons to group them.
 
 ![Screenshot](https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/taskbar-icon-separators/SEP2.png)
 _Example for creating separators on the taskbar_
 
-Another mod offers similar functionality; this implementation takes on a more native-first spin.
+Another mod offers similar separators. This one adds them as real taskbar buttons,
+so they can be dragged and stay in place like pinned apps. Clicking one does
+nothing, and it shows no tooltip.
 
-This mod uses private COM APIs to insert a genuine taskbar button, styles its width and centering, and keeps activation/tooltip behavior inert. 
-Separators remain genuine, can be manually reordered, and can also be created from the taskbar context menu.
+## Usage
 
+- **Add:** right-click empty taskbar space and choose **Add separator**.
+- **Move:** drag the separator where you want it. Its position is saved when you
+  drop it. A new separator shows a "Drag to anchor this separator" hint until you
+  drag it once.
+- **Remove:** right-click the separator and choose **Remove separator**.
 
-Note: The mod creates pinned shortcuts targeting Windows `systray.exe` (with fallback) and reorders the persisted taskbar pin list. 
-Cleanup is best-effort; in the worst failure case, manual taskbar unpinning and reordering may be required.
-Windows keeps its own copy of every pinned separator shortcut in the taskbar pin folder. The mod removes such a copy
-only if it was made from one of the mod's separators and Windows reports that no pin uses it anymore.
+If another program replaces the taskbar's right-click menu, set **Add/remove
+interaction** to **Middle click**: middle-click empty taskbar space to add a
+separator, and middle-click a separator to remove it.
 
-By default, add separators from the taskbar context menu and drag them into place;
-positions are saved automatically. Right-click a separator to remove it. If another
-shell replaces the Windows taskbar context menu, switch interaction mode to
-"Middle click": middle-click empty taskbar space to add and middle-click a separator
-to remove it.
+Win+1 through Win+0 skip separators, so the numbers still match your apps.
 
-A newly added, unanchored separator keeps a small "Drag to anchor this separator"
-guide on the desktop side of the taskbar until it is dragged once. Win+1 through Win+0
-skips live separator buttons when selecting numbered apps. Windhawk settings also
-provide a single global separator width plus arbitrary icon rotation, brightness, alpha,
-and an optional custom icon. Anchor-guide placement follows the detected taskbar geometry.
+## Settings
 
-Custom icon source support incorporates the contribution by **phntsm**.
+- Separator width
+- Icon rotation, brightness and alpha (transparency)
+- A custom `.ico` file instead of the built-in icon
+
+## Notes
+
+- Each separator is a pinned shortcut to Windows' `systray.exe`, which does
+  nothing when run.
+- Separators stay on the taskbar across Explorer restarts and reboots. They're
+  unpinned when the mod is disabled. If that can't happen (for example, the mod
+  is removed while Explorer isn't running), unpin them by hand.
+- Windows keeps its own copy of each pinned shortcut. The mod deletes such a copy
+  only if it was made from one of its separators and Windows reports that no pin
+  uses it anymore.
 
 Windows 11 only.
+
+Custom icon support was contributed by **phntsm**. Anchoring a separator that's
+dropped back in place is based on a patch by **franKinyuSKETCH**.
 */
 // ==/WindhawkModReadme==
 
