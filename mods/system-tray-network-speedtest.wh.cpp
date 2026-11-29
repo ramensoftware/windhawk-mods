@@ -1908,9 +1908,12 @@ static HANDLE CreateKillOnCloseJob();
 // Runs exe hidden inside `job`, with stdout/stderr on `output` (a pipe write
 // end or NUL) as the only inherited handle. Waits up to timeoutMs, also
 // stopping on a cancel request when `cancellable`; an unfinished process is
-// terminated. Returns true when the process ran to completion.
+// terminated. Returns true when the process ran to completion. startFailed
+// (if given, initialized by the caller) is set when Windows refused to start
+// exe itself (corrupt file, not a program), as opposed to the mod's own setup.
 static bool RunHidden(HANDLE job, const std::wstring& exe, std::wstring commandLine,
-                      HANDLE output, DWORD timeoutMs, bool cancellable, DWORD* exitCode) {
+                      HANDLE output, DWORD timeoutMs, bool cancellable, DWORD* exitCode,
+                      bool* startFailed = nullptr) {
     SIZE_T listSize = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &listSize);
     std::vector<BYTE> listBuffer(listSize);
@@ -1928,11 +1931,15 @@ static bool RunHidden(HANDLE job, const std::wstring& exe, std::wstring commandL
     startup.lpAttributeList = attributeList;
     PROCESS_INFORMATION info = {};
     CreateProcessW_t create = CreateProcessW_Original ? CreateProcessW_Original : CreateProcessW;
-    ok = ok && create(exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE,
-                      CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT,
-                      nullptr, nullptr, &startup.StartupInfo, &info);
+    bool created = ok && create(exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE,
+                                CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT,
+                                nullptr, nullptr, &startup.StartupInfo, &info);
     DWORD createError = GetLastError();
     DeleteProcThreadAttributeList(attributeList);
+    if (ok && !created && startFailed) {
+        *startFailed = true;
+    }
+    ok = created;
     if (!ok) {
         Wh_Log(L"Starting %s failed (error %u)", exe.c_str(), createError);
         return false;
@@ -1971,8 +1978,9 @@ static bool RunHidden(HANDLE job, const std::wstring& exe, std::wstring commandL
 
 // True when `exe` answers --version as Ookla's Speedtest CLI. The optional
 // flags (initialized by the caller) tell the two failures apart: answeredWrong
-// when --version ran to the end and said something else, noAnswer when it was
-// tried but did not finish (a timeout, e.g. a slow first start, or no start).
+// when --version ran to the end and said something else, or Windows could not
+// start the file at all; noAnswer when it started but did not finish in time
+// (e.g. a slow first start) or the mod's own process setup failed.
 static bool VerifySpeedtest(const std::wstring& exe, bool* answeredWrong = nullptr,
                             bool* noAnswer = nullptr) {
     if (!HasOoklaConsent() || !IsFile(exe)) {
@@ -1986,7 +1994,9 @@ static bool VerifySpeedtest(const std::wstring& exe, bool* answeredWrong = nullp
     }
     SetHandleInformation(readEnd, HANDLE_FLAG_INHERIT, 0);
     DWORD exitCode = 0;
-    bool finished = RunHidden(g_job, exe, L"\"" + exe + L"\" --version", writeEnd, 5000, false, &exitCode);
+    bool startFailed = false;
+    bool finished = RunHidden(g_job, exe, L"\"" + exe + L"\" --version", writeEnd, 5000, false,
+                              &exitCode, &startFailed);
     CloseHandle(writeEnd);
     // The process has ended, so only what is already buffered is read: no
     // ReadFile can block here.
@@ -2003,10 +2013,10 @@ static bool VerifySpeedtest(const std::wstring& exe, bool* answeredWrong = nullp
     CloseHandle(readEnd);
     bool ok = finished && text.find("Speedtest by Ookla") != std::string::npos;
     if (answeredWrong) {
-        *answeredWrong = finished && !ok;
+        *answeredWrong = (finished && !ok) || startFailed;
     }
     if (noAnswer) {
-        *noAnswer = !finished;
+        *noAnswer = !finished && !startFailed;
     }
     if (!ok) {
         Wh_Log(L"%s is not the Speedtest CLI (finished %d, exit 0x%08X, %u bytes: %.80S)",
@@ -2124,16 +2134,16 @@ static DWORD WINAPI InstallWorkerThread(LPVOID) {
     std::wstring installed = CancelRequested() ? L"" : ResolveSpeedtest(nullptr, &noAnswer);
     if (CancelRequested()) {
         StateNeedSetup(g_str->installCanceled);
-    } else if (!installed.empty()) {
-        // Also covers "already installed", which winget reports as an error.
+    } else if (!installed.empty() || noAnswer) {
+        // Also covers "already installed", which winget reports as an error,
+        // and a fresh speedtest.exe too slow to answer its first --version (an
+        // antivirus scan, say): the next step (StartOrShowReady) probes it
+        // again, and a test that still gets no answer lands on the error card,
+        // whose Retry tries once more.
         StateNeedSetup(L"");
         if (g_flyoutHwnd) {
             PostMessageW(g_flyoutHwnd, WM_APP + 6, 0, 0);
         }
-    } else if (noAnswer) {
-        // Installed, but the fresh speedtest.exe was too slow to answer (an
-        // antivirus scan of its first start, say): a retry, not a failure.
-        StateNeedSetup(g_str->setupNoAnswer);
     } else {
         wchar_t code[32];
         swprintf(code, 32, L"0x%08X).", (unsigned)exitCode);
@@ -2235,9 +2245,12 @@ static void RunTestWorker() {
             if (setup.pickedIsWrong) {
                 SavePickedExe(L"");
             }
-            // A file that did not answer gets a retry, not "wrong file".
-            StateNeedSetup(setup.noAnswer ? g_str->setupNoAnswer
-                                          : (wrongFile ? g_str->setupWrongFile : L""));
+            if (setup.noAnswer) {
+                // Not "wrong file": the error card, whose Retry probes again.
+                StateFail(g_str->setupNoAnswer);
+            } else {
+                StateNeedSetup(wrongFile ? g_str->setupWrongFile : L"");
+            }
         }
     } catch (const std::wstring& error) {
         if (CancelRequested()) {
