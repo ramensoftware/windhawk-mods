@@ -2356,7 +2356,12 @@ void RegisterHotkeys(const Settings& settings) {
                         L"Ctrl, Alt, Shift or Win).\n";
         } else if (id == kHotkeyRestore && tileMods == mods && tileVk == vk) {
             problems += *text + L" is set for both hotkeys.\n";
-        } else if (!RegisterHotKey(nullptr, id, mods, vk)) {
+        } else if (!RegisterHotKey(nullptr, id,
+                                   // Tile repeats while held: how a hold is
+                                   // seen when an admin app is in front.
+                                   id == kHotkeyTile ? mods & ~MOD_NOREPEAT
+                                                     : mods,
+                                   vk)) {
             problems += *text + L" is already used by another program.\n";
         } else {
             Wh_Log(L"Registered %s", text->c_str());
@@ -2395,8 +2400,26 @@ struct Hold {
     // Polls the keys while held; 0 = not held.
     UINT_PTR timer = 0;
     bool shown = false;
+    // An app run as administrator is in front: Windows hides the key state
+    // from us, so the hotkey's auto-repeat tells that it is still held.
+    bool blind = false;
+    DWORD lastRepeat = 0;
+    bool repeated = false;
 };
 Hold g_hold;
+
+// Longest gap between two auto-repeats of a held key (keyboard settings),
+// plus some slack.
+DWORD RepeatGapMs(bool first) {
+    UINT delay = 1, speed = 31;
+    SystemParametersInfo(SPI_GETKEYBOARDDELAY, 0, &delay, 0);
+    SystemParametersInfo(SPI_GETKEYBOARDSPEED, 0, &speed, 0);
+    if (first) {
+        return 250 * (delay + 1) + 150;
+    }
+    // Speed 0..31 = about 2.5..30 repeats per second.
+    return (DWORD)(1000 / (2.5 + speed * 27.5 / 31)) + 100;
+}
 
 void EndHold(bool apply) {
     KillTimer(nullptr, g_hold.timer);
@@ -2411,10 +2434,15 @@ void EndHold(bool apply) {
 
 void OnTileHotkey() {
     if (g_hold.timer) {
+        // Auto-repeat of the held hotkey.
+        g_hold.lastRepeat = GetTickCount();
+        g_hold.repeated = true;
         return;
     }
+    g_hold.blind = !CanMove(GetForegroundWindow());
     g_hold.plan = PlanTiling(*GetSettings());
-    g_hold.start = GetTickCount();
+    g_hold.start = g_hold.lastRepeat = GetTickCount();
+    g_hold.repeated = false;
     g_hold.shown = false;
     g_hold.timer = SetTimer(nullptr, 0, 30, nullptr);
     if (!g_hold.timer) {
@@ -2427,9 +2455,13 @@ void OnHoldTimer() {
     // 20 s: a key that never reads as released (shouldn't happen) cancels.
     if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) || held > 20000) {
         EndHold(false);
-    } else if (!(GetAsyncKeyState(g_tileVk) & 0x8000)) {
+    } else if (g_hold.blind
+                   ? GetTickCount() - g_hold.lastRepeat >
+                         RepeatGapMs(!g_hold.repeated)
+                   : !(GetAsyncKeyState(g_tileVk) & 0x8000)) {
         EndHold(true);
-    } else if (!g_hold.shown && held >= kHoldMs) {
+    } else if (!g_hold.shown && held >= kHoldMs &&
+               (!g_hold.blind || g_hold.repeated)) {
         ShowPreview(g_hold.plan);
         g_hold.shown = true;
     }
