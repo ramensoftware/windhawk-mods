@@ -316,12 +316,6 @@ static DWORD WINAPI ExportDevicesThread(LPVOID /*lpParam*/) {
 
       Wh_Log(L"ExportDevicesThread: Successfully copied %u device(s) to clipboard.", count);
 
-      std::wstring msg = L"Successfully detected " + std::to_wstring(count) +
-                         L" active audio playback device(s)!\n\n"
-                         L"Device names and suggested rule keywords have been copied to your clipboard.\n\n"
-                         L"You can now paste any keyword directly into 'Custom Device Presets' in Windhawk settings.";
-      MessageBoxW(NULL, msg.c_str(), L"Safe Device Volume Presets",
-                  MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
 
       pCollection->Release();
     }
