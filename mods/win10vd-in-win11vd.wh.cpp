@@ -2,7 +2,7 @@
 // @id              win10vd-in-win11vd
 // @name            Windows 10 Virtual Desktop animations
 // @description     Restores native Windows 10 virtual desktop switch animations on Windows 11
-// @version         1.6
+// @version         1.7
 // @author          iamfromreallife
 // @github          https://github.com/iamfromreallife
 // @include         explorer.exe
@@ -21,7 +21,7 @@ Restores the native Windows 10 virtual desktop transition on Windows 11 using th
 
 ## Requirements
 
-Windows 11, 64-bit. The previous implementation was tested on x64 build 26300.9974. This revised implementation uses symbols instead of build-specific offsets; native ARM64 and the revised implementation have not yet been verified. Unsupported symbol paths retain native behavior or prevent initialization. An initial symbol download may be necessary.
+Windows 11, 64-bit. The previous implementation was tested on x64 build 26300.9974. This implementation resolves symbols once per DLL. On x64, it also validates an earlier hotkey route needed on builds where the normal animated-switch hook is bypassed. Native ARM64 uses the symbol-based native-selected route; native ARM64 and this revision have not yet been verified. Unsupported symbol paths retain native behavior or prevent initialization. An initial symbol download may be necessary.
 
 ## Compatibility
 
@@ -29,7 +29,7 @@ Do not combine with [Disable Virtual Desktop Transition Animation](https://windh
 
 The optional popup suppression overlaps with [Disable Virtual Desktop Popups](https://windhawk.net/mods/virtual-desktop-popups-disable). Prefer using only one of these mods. Suppression is limited to resolved desktop notification callbacks and may not cover all builds.
 
-The mod uses undocumented Windows interfaces, so future Windows updates may affect compatibility.
+The mod uses undocumented Windows interfaces, so future Windows updates may affect compatibility. The earlier x64 route is guarded by function-layout and vtable checks; a known-image fallback requires matching PE/PDB identity and entry bytes. It is necessary because the native-selected-only implementation in version 1.6 did not display the legacy transition on the author's machine.
 */
 // ==/WindhawkModReadme==
 
@@ -47,6 +47,8 @@ The mod uses undocumented Windows interfaces, so future Windows updates may affe
 #include <windhawk_utils.h>
 #include <atomic>
 #include <cstdint>
+#include <array>
+#include <cstring>
 
 struct IVirtualDesktop;
 
@@ -55,6 +57,10 @@ using CycleFn = HRESULT (*)(void*, int);
 using SwitchFn = HRESULT (*)(void*, IVirtualDesktop*);
 using SwitchMonitorFn = HRESULT (*)(void*, HMONITOR, IVirtualDesktop*);
 using AdjacentFn = HRESULT (*)(void*, IVirtualDesktop*, int, IVirtualDesktop**);
+#if defined(__x86_64__) || defined(_M_X64)
+using CurrentFn = HRESULT (*)(void*, IVirtualDesktop**);
+using SpecialRouteFn = HRESULT (*)(void*, IVirtualDesktop*, BOOL*);
+#endif
 using BeginFn = HRESULT (WINAPI*)(int, const GUID*);
 using WindowFn = HRESULT (WINAPI*)(HWND, int);
 using EndFn = HRESULT (WINAPI*)(int);
@@ -101,6 +107,19 @@ struct GestureScope {
     ~GestureScope() { g_gestureState = previous; }
 };
 decltype(&SystemParametersInfoW) g_spi = nullptr;
+#if defined(__x86_64__) || defined(_M_X64)
+struct NativeLayout {
+    HMODULE shell = nullptr;
+    size_t managerOffset = 0;
+    size_t currentSlot = 0, adjacentSlot = 0;
+    uintptr_t knownTable = 0;
+    CurrentFn current = nullptr;
+    AdjacentFn adjacent = nullptr;
+    SpecialRouteFn special = nullptr;
+};
+NativeLayout g_layout;
+
+#endif
 std::atomic<bool> g_enabled{false};
 std::atomic<bool> g_removePopups{false};
 std::atomic_flag g_busy = ATOMIC_FLAG_INIT;
@@ -111,6 +130,12 @@ constexpr GUID kTransitionGuid = {0xe322e3ee,0xc875,0x48e8,{0xbc,0x8a,0x6a,0x7a,
 constexpr int kTransitionType = 0x5a;
 constexpr int LegacyTarget(int direction) { return direction == 0 ? 0x4c : 0x4b; }
 
+#if defined(__x86_64__) || defined(_M_X64)
+struct DesktopRef {
+    IVirtualDesktop* p = nullptr;
+    ~DesktopRef() { if (p) reinterpret_cast<IUnknown*>(p)->Release(); }
+};
+#endif
 struct BusyGuard { ~BusyGuard() { g_busy.clear(std::memory_order_release); } };
 struct LegacyScope {
     LegacyScope() { ++g_legacyDepth; }
@@ -141,6 +166,153 @@ HMODULE SystemModule(PCWSTR name) {
     Wh_Log(L"Module %ls loaded=%d", name, module != nullptr);
     return module;
 }
+
+#if defined(__x86_64__) || defined(_M_X64)
+template<typename T> bool ReadNative(uintptr_t address, T& value) {
+    SIZE_T count = 0;
+    return address && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address),
+                                        &value, sizeof(value), &count) && count == sizeof(value);
+}
+
+bool MatchesNativeImage(HMODULE module, DWORD stamp, DWORD imageSize, const GUID& pdb) {
+    const auto base = reinterpret_cast<uintptr_t>(module);
+    IMAGE_DOS_HEADER dos{};
+    IMAGE_NT_HEADERS64 nt{};
+    if (!ReadNative(base, dos) || dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew < 0 || dos.e_lfanew > 4096 ||
+        !ReadNative(base + dos.e_lfanew, nt) || nt.Signature != IMAGE_NT_SIGNATURE ||
+        nt.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 || nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) return false;
+    Wh_Log(L"Image timestamp=0x%08lX size=0x%08lX expected timestamp=0x%08lX size=0x%08lX", static_cast<unsigned long>(nt.FileHeader.TimeDateStamp), static_cast<unsigned long>(nt.OptionalHeader.SizeOfImage), static_cast<unsigned long>(stamp), static_cast<unsigned long>(imageSize));
+    if (nt.FileHeader.TimeDateStamp != stamp || nt.OptionalHeader.SizeOfImage != imageSize ||
+        nt.OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_DEBUG) return false;
+    const auto& dir = nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+    if (!dir.VirtualAddress || dir.Size > 4096 || dir.VirtualAddress >= imageSize || dir.Size > imageSize - dir.VirtualAddress) return false;
+    struct CodeView { DWORD magic; GUID id; DWORD age; };
+    static_assert(sizeof(CodeView) == 24);
+    for (unsigned i = 0; i < dir.Size / sizeof(IMAGE_DEBUG_DIRECTORY); ++i) {
+        IMAGE_DEBUG_DIRECTORY entry{};
+        if (!ReadNative(base + dir.VirtualAddress + i * sizeof(entry), entry)) return false;
+        if (entry.Type != IMAGE_DEBUG_TYPE_CODEVIEW || entry.SizeOfData < 24 ||
+            entry.AddressOfRawData >= imageSize || 24 > imageSize - entry.AddressOfRawData) continue;
+        CodeView cv{};
+        if (ReadNative(base + entry.AddressOfRawData, cv) && cv.magic == 0x53445352) {
+            Wh_Log(L"CodeView GUID=%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X age=%lu", cv.id.Data1, static_cast<unsigned>(cv.id.Data2), static_cast<unsigned>(cv.id.Data3), static_cast<unsigned>(cv.id.Data4[0]), static_cast<unsigned>(cv.id.Data4[1]), static_cast<unsigned>(cv.id.Data4[2]), static_cast<unsigned>(cv.id.Data4[3]), static_cast<unsigned>(cv.id.Data4[4]), static_cast<unsigned>(cv.id.Data4[5]), static_cast<unsigned>(cv.id.Data4[6]), static_cast<unsigned>(cv.id.Data4[7]), cv.age);
+            if (IsEqualGUID(cv.id, pdb) && cv.age == 1) return true;
+        }
+    }
+    return false;
+}
+
+template<size_t N> bool MatchesEntry(uintptr_t address, const unsigned char (&expected)[N]) {
+    unsigned char actual[N]{};
+    return ReadNative(address, actual) && std::memcmp(actual, expected, N) == 0;
+}
+
+bool ImageAddress(HMODULE module, uintptr_t address, bool executable) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!module || !address || !VirtualQuery(reinterpret_cast<const void*>(address), &mbi, sizeof(mbi)) ||
+        mbi.AllocationBase != module || mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD)) return false;
+    const DWORD p = mbi.Protect & 0xff;
+    return executable ? (p == PAGE_EXECUTE || p == PAGE_EXECUTE_READ || p == PAGE_EXECUTE_READWRITE || p == PAGE_EXECUTE_WRITECOPY)
+                      : (p == PAGE_READONLY);
+}
+
+template<typename T> unsigned long long DiagnosticRva(HMODULE module, T address) {
+    const auto value = reinterpret_cast<uintptr_t>(address);
+    const auto base = reinterpret_cast<uintptr_t>(module);
+    return value && value >= base ? static_cast<unsigned long long>(value-base) : 0;
+}
+unsigned long long DiagnosticRva(HMODULE module, uintptr_t address) {
+    const auto base = reinterpret_cast<uintptr_t>(module);
+    return address && address >= base ? static_cast<unsigned long long>(address-base) : 0;
+}
+
+struct CodeRange {
+    uintptr_t address = 0;
+    size_t size = 0;
+    std::array<unsigned char, 4096> bytes{};
+};
+bool ReadFunction(HMODULE module, uintptr_t address, CodeRange& out) {
+    if (!ImageAddress(module, address, true)) return false;
+    using LookupFn = PRUNTIME_FUNCTION (WINAPI*)(DWORD64, PDWORD64, void*);
+    auto lookup = reinterpret_cast<LookupFn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlLookupFunctionEntry"));
+    if (!lookup) return false;
+    DWORD64 base = 0;
+    auto entry = lookup(address, &base, nullptr);
+    if (!entry || base != reinterpret_cast<uintptr_t>(module) || base + entry->BeginAddress != address ||
+        entry->EndAddress <= entry->BeginAddress) return false;
+    out.size = entry->EndAddress - entry->BeginAddress;
+    out.address = address;
+    if (out.size > out.bytes.size() || !ImageAddress(module, address + out.size - 1, true)) return false;
+    SIZE_T count = 0;
+    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address), out.bytes.data(), out.size, &count) && count == out.size;
+}
+
+template<size_t N> bool Pattern(const CodeRange& code, size_t at, const int (&pattern)[N]) {
+    if (at > code.size || N > code.size - at) return false;
+    for (size_t j = 0; j < N; ++j)
+        if (pattern[j] >= 0 && code.bytes[at+j] != pattern[j]) return false;
+    return true;
+}
+template<typename T> T Operand(const CodeRange& code, size_t at) {
+    T value{};
+    if (at <= code.size && sizeof(T) <= code.size-at) std::memcpy(&value, code.bytes.data()+at, sizeof(T));
+    return value;
+}
+
+bool DiscoverLayout(HMODULE shell, uintptr_t cycle, NativeLayout& layout) {
+    CodeRange code{};
+    if (!ReadFunction(shell, cycle, code)) { Wh_Log(L"DiscoverLayout rejected: hotkey function bounds unavailable"); return false; }
+    constexpr int managerLoad[] = {0x49,0x8b,0x7e,-1,0x48,0x8b,0x07,0x48,0x8b,0x98,-1,-1,-1,-1};
+    constexpr int routeCall[] = {0x83,0x64,0x24,-1,0x00,0x4c,0x8d,0x44,0x24,-1,0x48,0x8b,0x54,0x24,-1,0xe8,-1,-1,-1,-1,0x85,0xc0,0x0f,0x85,-1,-1,-1,-1,0x39,0x44,0x24,-1,0x0f,0x84,-1,-1,-1,-1};
+    constexpr int directionMap[] = {0x41,0x8b,0xc7,0xf7,0xd8,0x1b,0xf6,0xf7,0xde};
+    constexpr int adjacentArgument[] = {0x44,0x8d,0x46,0x03};
+    size_t loads[2]{}, loadCount = 0, route = 0, routeCount = 0;
+    for (size_t i = 0; i < code.size; ++i) {
+        if (Pattern(code,i,managerLoad)) {
+            if (loadCount == 2) { Wh_Log(L"DiscoverLayout rejected: more than two manager loads"); return false; }
+            loads[loadCount++] = i;
+        }
+        if (Pattern(code,i,routeCall)) { route = i; ++routeCount; }
+    }
+    Wh_Log(L"Layout scan: bytes=%llu managerLoads=%llu routeMatches=%llu", static_cast<unsigned long long>(code.size), static_cast<unsigned long long>(loadCount), static_cast<unsigned long long>(routeCount));
+    if (loadCount != 2 || routeCount != 1 || loads[1] >= route) { Wh_Log(L"DiscoverLayout rejected: manager/route patterns"); return false; }
+    const unsigned offset = code.bytes[loads[0]+3];
+    const auto first = Operand<uint32_t>(code,loads[0]+10);
+    const auto second = Operand<uint32_t>(code,loads[1]+10);
+    Wh_Log(L"Layout candidate: managerOffset=0x%X currentVtableOffset=0x%X adjacentVtableOffset=0x%X", offset, static_cast<unsigned>(first), static_cast<unsigned>(second));
+    if (offset == 0 || offset > 0x78 || offset % sizeof(void*) || offset != code.bytes[loads[1]+3] ||
+        first % sizeof(void*) || second % sizeof(void*) || first < 3*sizeof(void*) || second <= first || second > 95*sizeof(void*)) { Wh_Log(L"DiscoverLayout rejected: invalid offsets"); return false; }
+    bool directionOk = false, adjacentOk = false;
+    for (size_t i = loads[0]+sizeof(managerLoad)/sizeof(int); i < loads[1]; ++i)
+        if (Pattern(code,i,directionMap)) directionOk = true;
+    for (size_t i = loads[1]+sizeof(managerLoad)/sizeof(int); i < route; ++i)
+        if (Pattern(code,i,adjacentArgument)) adjacentOk = true;
+    if (!directionOk || !adjacentOk || code.bytes[route+3] != code.bytes[route+9] || code.bytes[route+3] != code.bytes[route+31]) { Wh_Log(L"DiscoverLayout rejected: direction mapping or route argument pattern"); return false; }
+    const int64_t branch1 = static_cast<int64_t>(route+28)+Operand<int32_t>(code,route+24);
+    const int64_t branch2 = static_cast<int64_t>(route+38)+Operand<int32_t>(code,route+34);
+    if (branch1 != branch2 || branch1 < 0 || branch1 >= static_cast<int64_t>(code.size)) { Wh_Log(L"DiscoverLayout rejected: branch targets"); return false; }
+    const auto special = code.address+route+20+static_cast<int64_t>(Operand<int32_t>(code,route+16));
+    CodeRange helper{};
+    constexpr int helperEntry[] = {0x4c,0x8b,0xdc,0x49,0x89,0x5b,0x10,0x49,0x89,0x4b,0x08,0x57,0x48,0x83,0xec,0x20,0x49,0x8b,0xf8,0x48,0x8b,0xca,0x48,0x8b,0x02,0x49,0x83,0x63,0x08,0x00,0x4d,0x8d,0x43,0x08,0x48,0x8d,0x15,-1,-1,-1,-1,0x48,0x8b,0x00,0xe8,-1,-1,-1,-1};
+    constexpr int helperMethod[] = {0x48,0x8b,0x4c,0x24,0x30,0x48,0x8b,0x01,0x48,0x8b,0xd7,0x48,0x8b,0x40,0x40,0xe8,-1,-1,-1,-1};
+    if (!ReadFunction(shell,special,helper) || !Pattern(helper,0,helperEntry)) { Wh_Log(L"DiscoverLayout rejected: special-route helper entry"); return false; }
+    bool methodOk = false;
+    for (size_t i=sizeof(helperEntry)/sizeof(int); i<helper.size; ++i)
+        if (Pattern(helper,i,helperMethod)) methodOk = true;
+    if (!methodOk) { Wh_Log(L"DiscoverLayout rejected: special-route helper method"); return false; }
+    const auto iidAddress = special+41+static_cast<int64_t>(Operand<int32_t>(helper,37));
+    constexpr GUID remoteIid = {0xc9be252c,0xe386,0x425e,{0xb3,0x3c,0xca,0x42,0x21,0x12,0xf5,0x1f}};
+    GUID actual{};
+    if (!ImageAddress(shell,iidAddress,false) || !ReadNative(iidAddress,actual) || !IsEqualGUID(actual,remoteIid)) { Wh_Log(L"DiscoverLayout rejected: remote interface GUID"); return false; }
+    layout.managerOffset=offset;
+    layout.currentSlot=first/sizeof(void*);
+    layout.adjacentSlot=second/sizeof(void*);
+    layout.special=reinterpret_cast<SpecialRouteFn>(special);
+    Wh_Log(L"DiscoverLayout accepted: managerOffset=0x%llX currentSlot=%llu adjacentSlot=%llu specialRva=0x%llX", static_cast<unsigned long long>(layout.managerOffset), static_cast<unsigned long long>(layout.currentSlot), static_cast<unsigned long long>(layout.adjacentSlot), DiagnosticRva(shell,special));
+    return true;
+}
+
+#endif
 
 HRESULT PopupHook(void* self, IVirtualDesktop* desktop, int type) {
     if (g_enabled.load() && g_removePopups.load()) { Wh_Log(L"Desktop popup suppressed"); return S_OK; }
@@ -308,10 +480,71 @@ bool PreferenceHook(void* self) {
     return SuppressNativeSlide() ? false : g_preference(self);
 }
 
+#if defined(__x86_64__) || defined(_M_X64)
+bool TryLegacyCycle(void* self, int direction, HRESULT& result) {
+    if (!g_enabled.load() || !g_layout.special || !self || (direction != 0 && direction != 1)) return false;
+    if (g_busy.test_and_set(std::memory_order_acquire)) { Wh_Log(L"Legacy request busy: using native switch"); return false; }
+    BusyGuard busy;
+    uintptr_t manager = 0, table = 0, current = 0, adjacent = 0;
+    const auto& layout = g_layout;
+    if (!ReadNative(reinterpret_cast<uintptr_t>(self) + layout.managerOffset, manager) || !manager) {
+        Wh_Log(L"Early route rejected: manager field unreadable or null"); return false;
+    }
+    if (!ReadNative(manager, table) || !ImageAddress(layout.shell,table,false) ||
+        (layout.knownTable && table != layout.knownTable)) {
+        Wh_Log(L"Early route rejected: vtable validation; actual RVA=0x%llX expected RVA=0x%llX", DiagnosticRva(layout.shell,table), DiagnosticRva(layout.shell,layout.knownTable)); return false;
+    }
+    if (!ReadNative(table + layout.currentSlot * sizeof(void*), current) || current != reinterpret_cast<uintptr_t>(layout.current)) {
+        Wh_Log(L"Early route rejected: GetCurrentDesktop slot=%llu actual RVA=0x%llX resolved RVA=0x%llX", static_cast<unsigned long long>(layout.currentSlot), DiagnosticRva(layout.shell,current), DiagnosticRva(layout.shell,layout.current)); return false;
+    }
+    if (!ReadNative(table + layout.adjacentSlot * sizeof(void*), adjacent) || adjacent != reinterpret_cast<uintptr_t>(layout.adjacent)) {
+        Wh_Log(L"Early route rejected: GetAdjacentDesktop slot=%llu actual RVA=0x%llX resolved RVA=0x%llX", static_cast<unsigned long long>(layout.adjacentSlot), DiagnosticRva(layout.shell,adjacent), DiagnosticRva(layout.shell,layout.adjacent)); return false;
+    }
+    bool switchFound = false;
+    if (layout.knownTable) {
+        uintptr_t entry = 0;
+        switchFound = ReadNative(table+9*sizeof(void*),entry) && entry==reinterpret_cast<uintptr_t>(g_switch);
+    }
+    for (size_t slot = 3; !layout.knownTable && slot < layout.currentSlot; ++slot) {
+        uintptr_t entry = 0;
+        const auto address = table + slot*sizeof(void*);
+        if (!ImageAddress(layout.shell,address,false) || !ReadNative(address,entry) || !ImageAddress(layout.shell,entry,true)) break;
+        if (entry == reinterpret_cast<uintptr_t>(g_switch)) { switchFound = true; break; }
+    }
+    if (!switchFound) { Wh_Log(L"Early route rejected: SwitchDesktop not found in manager vtable"); return false; }
+    HWND shell = LocalShellWindow();
+    if (!shell) return false;
+    DesktopRef from, to;
+    auto* mgr = reinterpret_cast<void*>(manager);
+    result = reinterpret_cast<CurrentFn>(current)(mgr, &from.p);
+    Wh_Log(L"GetCurrentDesktop hr=0x%08lX valid=%d", static_cast<unsigned long>(result), from.p != nullptr);
+    if (FAILED(result) || !from.p) return false;
+    result = reinterpret_cast<AdjacentFn>(adjacent)(mgr, from.p, direction + 3, &to.p);
+    Wh_Log(L"GetAdjacentDesktop hr=0x%08lX valid=%d same=%d", static_cast<unsigned long>(result), to.p != nullptr, to.p == from.p);
+    if (FAILED(result) || !to.p || to.p == from.p) return false;
+    BOOL specialRoute = FALSE;
+    const HRESULT routeHr = layout.special(self, to.p, &specialRoute);
+    Wh_Log(L"Special route predicate hr=0x%08lX flag=%d", static_cast<unsigned long>(routeHr), static_cast<int>(specialRoute));
+    if (routeHr == S_OK && specialRoute != FALSE) return false;
+    if (!g_enabled.load()) return false;
+    Wh_Log(L"Route: early native DWM switch direction=%d", direction);
+    return RunLegacySwitch(shell,direction,[&]{return g_switch(mgr,to.p);},result);
+}
+
+#endif
+
 HRESULT CycleHook(void* self, int direction) {
     GestureScope suspendGesture(nullptr);
     if (SuppressNativeSlide()) return S_OK;
+#if defined(__x86_64__) || defined(_M_X64)
+    HRESULT result = S_OK;
+    if (TryLegacyCycle(self, direction, result)) return result;
+    // When the verified early route is available, a declined switch must keep
+    // the native handler's special-route and boundary behavior.
+    HotkeyScope scope(!g_layout.special && (direction == 0 || direction == 1) ? direction : -1);
+#else
     HotkeyScope scope(direction == 0 || direction == 1 ? direction : -1);
+#endif
     return g_cycle(self, direction);
 }
 
@@ -350,6 +583,9 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
     GestureWindowCommitFn window = nullptr;
     GestureSwitchFn nativeSwitch = nullptr;
     AdjacentFn adjacent = nullptr, adjacentInternal = nullptr;
+#if defined(__x86_64__) || defined(_M_X64)
+    CurrentFn current = nullptr, currentInternal = nullptr;
+#endif
     GestureTimingFn timing = nullptr;
     PopupFn popup = nullptr;
     PopupOldFn popupOld = nullptr;
@@ -364,6 +600,10 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
         {{L"public: long __cdecl VirtualDesktopGestureContext::Commit(struct IVirtualDesktopGestureHandlerPrivate *,int,bool)"}, reinterpret_cast<void**>(&context), nullptr, true},
         {{L"public: long __cdecl VirtualDesktopGestureWindow::Commit(struct IVirtualDesktopGestureHandlerPrivate *,unsigned int,float,bool)"}, reinterpret_cast<void**>(&window), nullptr, true},
         {{L"private: long __cdecl CVirtualDesktopManager::SwitchDesktopInternalPrivate(struct IVirtualDesktop *,enum VirtualDesktopSwitchType)"}, reinterpret_cast<void**>(&nativeSwitch), nullptr, true},
+#if defined(__x86_64__) || defined(_M_X64)
+        {{L"public: virtual long __cdecl CVirtualDesktopManager::GetCurrentDesktop(struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&current), nullptr, true},
+        {{L"public: virtual long __cdecl CVirtualDesktopManager::GetCurrentDesktopInternal(struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&currentInternal), nullptr, true},
+#endif
         {{L"public: virtual long __cdecl CVirtualDesktopManager::GetAdjacentDesktop(struct IVirtualDesktop *,unsigned int,struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&adjacent), nullptr, true},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::GetAdjacentDesktopInternal(struct IVirtualDesktop *,unsigned int,struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&adjacentInternal), nullptr, true},
     };
@@ -374,6 +614,38 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
     if (!cycle || (!animated && !animatedMonitor)) return false;
     if (animated && animatedMonitor &&
         reinterpret_cast<void*>(animated) == reinterpret_cast<void*>(animatedMonitor)) return false;
+
+#if defined(__x86_64__) || defined(_M_X64)
+    // On newer builds the hotkey handler may bypass SwitchDesktopWithAnimation.
+    // v1.6's native-selected-only route failed on the author's machine.
+    // Validate the earlier route before any hooks modify the target code.
+    NativeLayout layout{};
+    layout.shell = shell;
+    if (g_switch && (currentInternal || current) && (adjacentInternal || adjacent) &&
+        DiscoverLayout(shell, reinterpret_cast<uintptr_t>(cycle), layout)) {
+        layout.current = currentInternal ? currentInternal : current;
+        layout.adjacent = adjacentInternal ? adjacentInternal : adjacent;
+    }
+    const auto base = reinterpret_cast<uintptr_t>(shell);
+    constexpr GUID pdb = {0xb81d419f,0x7567,0x47a5,{0x6e,0x74,0xd3,0xe3,0xd2,0xd5,0x74,0xff}};
+    if (!layout.special && MatchesNativeImage(shell,0x4630d73d,0x9ea000,pdb)) {
+        Wh_Log(L"Checking known shell layout fallback");
+        constexpr unsigned char cycleEntry[] = {0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x41,0x56,0x41,0x57};
+        constexpr unsigned char animatedEntry[] = {0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x81,0xec,0xa0,0x00};
+        constexpr unsigned char switchEntry[] = {0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xd9};
+        constexpr unsigned char routeEntry[] = {0x4c,0x8b,0xdc,0x49,0x89,0x5b,0x10,0x49,0x89,0x4b,0x08,0x57,0x48,0x83,0xec,0x20};
+        if (reinterpret_cast<uintptr_t>(cycle) == base+0x5bdba4 && reinterpret_cast<uintptr_t>(g_switch) == base+0x5ba1d0 && MatchesEntry(base+0x5bdba4,cycleEntry) && MatchesEntry(base+0x5bad00,animatedEntry) && MatchesEntry(base+0x5ba1d0,switchEntry) && MatchesEntry(base+0x5bd740,routeEntry)) {
+        layout.managerOffset=0x18; layout.currentSlot=46; layout.adjacentSlot=48;
+        layout.knownTable=base+0x7cd860;
+        layout.current=reinterpret_cast<CurrentFn>(base+0x8c4b0);
+        layout.adjacent=reinterpret_cast<AdjacentFn>(base+0x5b63b0);
+        layout.special=reinterpret_cast<SpecialRouteFn>(base+0x5bd740);
+        }
+    }
+
+    g_layout = layout;
+    Wh_Log(L"Verified early hotkey route available: %d", g_layout.special != nullptr);
+#endif
 
     if (twin) {
         WindhawkUtils::SYMBOL_HOOK twinuiDllHooks[] = {
