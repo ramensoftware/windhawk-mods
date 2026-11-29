@@ -6,8 +6,6 @@
 // @author          DineroOne
 // @github          https://github.com/DineroOne
 // @include         windhawk.exe
-// @include         windhawk-mod.exe
-// @include         windhawk-mod-uiaccess.exe
 // @compilerOptions -lwinhttp -lgdiplus -lgdi32 -lshell32 -lole32 -ladvapi32 -ldwmapi -loleaut32 -lwtsapi32
 // @license         MIT
 // ==/WindhawkMod==
@@ -50,6 +48,8 @@ mod. No other data is sent. To stop requests to a host, remove its feeds or
 disable the mod.
 
 ## Notes
+- While the pointer is over a taskbar thumbnail preview, the taskbar covers the
+  ticker. It comes back when the pointer leaves the preview.
 - Only the primary taskbar is supported.
 - The ticker is hidden when there is not enough free space and while a
   full screen app is active.
@@ -150,12 +150,6 @@ disable the mod.
   $name: Refresh interval (minutes)
 */
 // ==/WindhawkModSettings==
-
-// Windhawk 2 ships the tool mod launcher as a header. Windhawk 1.x does not,
-// so it gets the launcher at the end of this file.
-#if __has_include(<windhawk_tool_mod.h>)
-#include <windhawk_tool_mod.h>
-#endif
 
 #include <windows.h>
 #include <windowsx.h>
@@ -1050,9 +1044,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 static DWORD WINAPI UiThread(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     g_lightTheme = ReadLightTheme();
-    WCHAR host[MAX_PATH] = {};
-    GetModuleFileNameW(nullptr, host, ARRAYSIZE(host));
-    Wh_Log(L"host: %s", host);
 
     HWND taskbar;
     while (!(taskbar = FindWindowW(L"Shell_TrayWnd", nullptr))) {
@@ -1116,8 +1107,6 @@ static DWORD WINAPI UiThread(void*) {
             // Hovering a thumbnail starts Aero Peek, which hides all windows not excluded.
             BOOL exclude = TRUE;
             DwmSetWindowAttribute(hwnd, DWMWA_EXCLUDED_FROM_PEEK, &exclude, sizeof(exclude));
-            // With UIAccess, UIPI would otherwise drop the theme change broadcast.
-            ChangeWindowMessageFilterEx(hwnd, WM_SETTINGCHANGE, MSGFLT_ALLOW, nullptr);
             WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
             power = RegisterPowerSettingNotification(hwnd, &displayState, DEVICE_NOTIFY_WINDOW_HANDLE);
             g_redraw = true;
@@ -1189,8 +1178,6 @@ void WhTool_ModUninit() {
     CloseHandle(g_stop);
     CloseHandle(g_refresh);
 }
-
-#if !__has_include(<windhawk_tool_mod.h>)
 
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
@@ -1370,5 +1357,3 @@ void Wh_ModUninit() {
     WhTool_ModUninit();
     ExitProcess(0);
 }
-
-#endif
