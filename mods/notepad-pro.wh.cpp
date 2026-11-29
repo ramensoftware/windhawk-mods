@@ -71,6 +71,12 @@ Keeps side panes, visuals, and editor elements responsive without manual refresh
 - `Debounced refreshes`: The Preview and Unsaved Changes update automatically shortly after you stop typing and follow your scroll position (only for Unsaved Changes).
 - `Real-time theming`: The gutter, minimap, syntax colors, and side panes adapt immediately to Windows light and dark modes.
 
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP2.png)
+
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP3.png)
+
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP4.png)
+
 Note: Very large files may cause slight delays, slower rendering, or higher memory usage when calculating line numbers, drawing the minimap, or running syntax highlighting.
 */
 // ==/WindhawkModReadme==
@@ -87,7 +93,6 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
       - bold: Bold
       - both: Underline and bold
   $name: Line-Number Settings
-  $description: To show the line numbers on Notepad, right-click the Notepad's tab bar and check Line Numbers.
 - minimapSettings:
   - MinimapOnlyWithScrollbar: false
     $name: Only show the minimap when the vertical scrollbar appears
@@ -99,7 +104,6 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
       - line: Jump to the clicked line
       - proportional: Jump to the same percentage of the file
   $name: Minimap Settings
-  $description: To show the minimap on Notepad, right-click the Notepad's tab bar and check Minimap.
 - previewSettings:
   - PaneOrder: minimap-preview
     $name: Pane order
@@ -108,13 +112,11 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
       - minimap-preview: Editor > Minimap > Preview
       - preview-minimap: Editor > Preview > Minimap
   $name: Preview Settings
-  $description: To show the Preview on Notepad, right-click the Notepad's tab bar and check Preview.
 - unsavedSettings:
   - SyncScroll: true
     $name: Scroll with the editor
     $description: Scrolls the pane along while the editor scrolls. When off, the pane stays where it is.
   $name: Unsaved Changes Settings
-  $description: To show the Unsaved Changes on Notepad, right-click the Notepad's tab bar and check Unsaved Changes.
 */
 // ==/WindhawkModSettings==
 
