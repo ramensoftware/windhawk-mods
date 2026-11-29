@@ -2,13 +2,13 @@
 // @id              tray-icon-smooth
 // @name            Smooth Tray Icons
 // @name:pt         Ícones da Bandeja Suaves
-// @description     Fixes jagged tray icons by downscaling oversized icons with a high-quality filter (Lanczos 3 / Lanczos 2 / Mitchell / Area), with optional per-app icon overrides
-// @description:pt  Corrige ícones serrilhados na bandeja reduzindo ícones grandes com filtro de alta qualidade (Lanczos 3 / Lanczos 2 / Mitchell / Area), com substituição opcional por app
+// @description     Fixes jagged tray icons by downscaling oversized icons with a high-quality filter (Lanczos 3 / Lanczos 2 / Mitchell / Area)
+// @description:pt  Corrige ícones serrilhados na bandeja reduzindo ícones grandes com filtro de alta qualidade (Lanczos 3 / Lanczos 2 / Mitchell / Area)
 // @version         1.0.0
 // @author          frank
 // @github          https://github.com/franKinyuSKETCH
 // @include         explorer.exe
-// @compilerOptions -lcomctl32 -lgdi32 -luser32 -lole32 -lwindowscodecs
+// @compilerOptions -lcomctl32 -lgdi32 -luser32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -36,28 +36,21 @@ taskbar uses it. Apps themselves are never injected.
   alone, since upscaling can't add detail.
 * **Works with animated and dynamic icons:** results are cached by a hash of
   the icon's pixels, so icons that change often (syncing, unread counters) are
-  only processed once per frame.
-* **Custom icons (optional):** replace the tray icon of a specific `.exe` with
-  a local `.png` or `.ico` file. The replacement can be limited to one icon
-  hash, so other states of the same app (such as a notification badge) keep
-  their own icon.
-* **Deduplicated logging:** each unique icon is logged once, with its process
-  name, sizes, DPI and hash, which makes it easy to find the values for a
-  custom icon rule.
-
-## Finding an icon's hash
-
-1. Enable the mod, then enable **Debug logging** in the mod's **Advanced** tab.
-2. Restart the app, or wait for it to update its tray icon.
-3. The log shows lines such as
-   `[NVIDIA App.exe] SMOOTH 32x32 -> 20x20 (DPI=120) | hash=0x0E849E657AAAD226`.
+  only resized once per frame.
 
 ## Notes
 
-* Apps send their tray icon when they start, so restart an app (or sign out)
-  to see the effect on icons that were already in the tray.
+* The taskbar keeps its own copy of each icon, and apps send their icon only
+  when they start or when it changes. So after enabling the mod, changing the
+  filter, changing the display scale or disabling the mod, existing icons
+  update only when their app sends the icon again. Restarting Explorer (or
+  signing out) makes every app add its icons again.
 * The tray size is read from the taskbar's DPI (16x16 at 100%, 20x20 at 125%,
-  24x24 at 150%, 32x32 at 200%).
+  24x24 at 150%, 32x32 at 200%). If another mod or theme makes tray icons
+  larger than that, this mod's result is scaled back up by the taskbar and
+  looks blurrier, so it's best not to combine them.
+* With **Debug logging** enabled (in the mod's **Advanced** tab), each unique
+  icon is logged once with its app, sizes and DPI.
 */
 // ==/WindhawkModReadme==
 
@@ -71,29 +64,12 @@ taskbar uses it. Apps themselves are never injected.
   - lanczos2: Lanczos 2 (sharp, less ringing at 16x16)
   - mitchell: Mitchell-Netravali (smooth, clean bicubic)
   - area: Box / Area (good for exact 2x, such as 32x32 to 16x16)
-- logOncePerIcon: true
-  $name: Log each unique icon once
-  $description: >-
-    When debug logging is enabled, log only the first time each icon hash is
-    seen
-- customIcons:
-  - - processName: ""
-      $name: "Executable name (e.g. NVIDIA App.exe)"
-    - iconPath: ""
-      $name: "Icon path (.png or .ico)"
-    - onlyIfHash: ""
-      $name: "Only if the hash matches (optional, e.g. 0x0E849E657AAAD226)"
-  $name: Custom icons (optional)
-  $description: >-
-    Replace the tray icon of a specific app with a .png or .ico file, which is
-    also resized with the selected filter
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <shellapi.h>
 #include <windhawk_utils.h>
-#include <wincodec.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -111,6 +87,7 @@ namespace {
 
 constexpr float kPi = 3.14159265358979323846f;
 constexpr size_t kMaxCacheEntries = 256;
+constexpr size_t kMaxLoggedHashes = 1024;
 
 enum class FilterType {
     Lanczos3,
@@ -119,21 +96,8 @@ enum class FilterType {
     Area,
 };
 
-struct CustomIconRule {
-    std::wstring processName;
-    std::wstring iconPath;
-    bool hasHashFilter = false;
-    uint64_t onlyIfHash = 0;
-};
-
-struct ModSettings {
-    FilterType filter = FilterType::Lanczos3;
-    bool logOncePerIcon = true;
-    std::vector<CustomIconRule> customIcons;
-};
-
 std::mutex g_mutex;
-ModSettings g_settings;
+FilterType g_filter = FilterType::Lanczos3;
 
 using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
 using GetSystemMetricsForDpi_t = int(WINAPI*)(int, UINT);
@@ -141,18 +105,20 @@ using GetSystemMetricsForDpi_t = int(WINAPI*)(int, UINT);
 GetDpiForWindow_t pGetDpiForWindow = nullptr;
 GetSystemMetricsForDpi_t pGetSystemMetricsForDpi = nullptr;
 
-// LRU cache of HICONs created by the mod (avoids GDI leaks and reprocessing
-// animated icons)
+// ==================== CACHE ====================
+
+// LRU cache of resized pixels, so animated icons aren't resized again for
+// every frame. Only pixels are cached: an icon handle is created for each
+// message and destroyed once the taskbar has made its own copy.
 struct CacheKey {
     uint64_t hash;
     int dstW;
     int dstH;
     int filter;
-    bool isCustom;
 
     bool operator==(const CacheKey& o) const {
         return hash == o.hash && dstW == o.dstW && dstH == o.dstH &&
-               filter == o.filter && isCustom == o.isCustom;
+               filter == o.filter;
     }
 };
 
@@ -161,143 +127,83 @@ struct CacheKeyHash {
         uint64_t h = k.hash;
         h ^= static_cast<uint64_t>(k.dstW) * 0x9E3779B97F4A7C15ULL;
         h ^= static_cast<uint64_t>(k.dstH) * 0xBF58476D1CE4E5B9ULL;
-        h ^= static_cast<uint64_t>(k.filter + (k.isCustom ? 16 : 0)) * 0x94D049BB133111EBULL;
+        h ^= static_cast<uint64_t>(k.filter) * 0x94D049BB133111EBULL;
         return static_cast<size_t>(h);
     }
 };
 
 struct CacheEntry {
     CacheKey key;
-    HICON hIcon;
+    std::vector<uint8_t> pixels;
 };
 
 std::list<CacheEntry> g_lruList;
 std::unordered_map<CacheKey, std::list<CacheEntry>::iterator, CacheKeyHash> g_lruMap;
 std::unordered_set<uint64_t> g_loggedHashes;
 
-void ClearIconCacheLocked() {
-    for (auto& entry : g_lruList) {
-        if (entry.hIcon) {
-            DestroyIcon(entry.hIcon);
-        }
-    }
+void ClearCacheLocked() {
     g_lruList.clear();
     g_lruMap.clear();
+    g_loggedHashes.clear();
 }
 
-HICON LookupCacheLocked(const CacheKey& key) {
+bool LookupCacheLocked(const CacheKey& key, std::vector<uint8_t>& out) {
     auto it = g_lruMap.find(key);
     if (it == g_lruMap.end()) {
-        return nullptr;
+        return false;
     }
     g_lruList.splice(g_lruList.begin(), g_lruList, it->second);
-    return it->second->hIcon;
+    out = it->second->pixels;
+    return true;
 }
 
-void InsertCacheLocked(const CacheKey& key, HICON hIcon) {
-    if (!hIcon) return;
+void InsertCacheLocked(const CacheKey& key, const std::vector<uint8_t>& pixels) {
     auto it = g_lruMap.find(key);
     if (it != g_lruMap.end()) {
-        if (it->second->hIcon && it->second->hIcon != hIcon) {
-            DestroyIcon(it->second->hIcon);
-        }
-        it->second->hIcon = hIcon;
+        it->second->pixels = pixels;
         g_lruList.splice(g_lruList.begin(), g_lruList, it->second);
         return;
     }
 
     if (g_lruList.size() >= kMaxCacheEntries) {
-        auto& back = g_lruList.back();
-        if (back.hIcon) {
-            DestroyIcon(back.hIcon);
-        }
-        g_lruMap.erase(back.key);
+        g_lruMap.erase(g_lruList.back().key);
         g_lruList.pop_back();
     }
 
-    g_lruList.push_front(CacheEntry{key, hIcon});
+    g_lruList.push_front(CacheEntry{key, pixels});
     g_lruMap[key] = g_lruList.begin();
+}
+
+// Returns true the first time a hash is seen, so each icon is logged once.
+bool ShouldLogLocked(uint64_t hash) {
+    if (g_loggedHashes.count(hash)) {
+        return false;
+    }
+    if (g_loggedHashes.size() >= kMaxLoggedHashes) {
+        g_loggedHashes.clear();
+    }
+    g_loggedHashes.insert(hash);
+    return true;
 }
 
 // ==================== SETTINGS ====================
 
-bool EqualsIgnoreCase(const std::wstring& a, const std::wstring& b) {
-    if (a.size() != b.size()) return false;
-    return _wcsicmp(a.c_str(), b.c_str()) == 0;
-}
-
-uint64_t ParseHexHash(const wchar_t* str, bool& ok) {
-    ok = false;
-    if (!str || !*str) return 0;
-    wchar_t* end = nullptr;
-    unsigned long long val = wcstoull(str, &end, 16);
-    if (end != str) {
-        ok = true;
-        return static_cast<uint64_t>(val);
-    }
-    return 0;
-}
-
 void LoadSettings() {
-    ModSettings s;
+    FilterType filter = FilterType::Lanczos3;
 
     PCWSTR filterStr = Wh_GetStringSetting(L"filter");
-    if (filterStr) {
-        if (wcscmp(filterStr, L"lanczos2") == 0) {
-            s.filter = FilterType::Lanczos2;
-        } else if (wcscmp(filterStr, L"mitchell") == 0) {
-            s.filter = FilterType::Mitchell;
-        } else if (wcscmp(filterStr, L"area") == 0) {
-            s.filter = FilterType::Area;
-        } else {
-            s.filter = FilterType::Lanczos3;
-        }
-        Wh_FreeStringSetting(filterStr);
+    if (wcscmp(filterStr, L"lanczos2") == 0) {
+        filter = FilterType::Lanczos2;
+    } else if (wcscmp(filterStr, L"mitchell") == 0) {
+        filter = FilterType::Mitchell;
+    } else if (wcscmp(filterStr, L"area") == 0) {
+        filter = FilterType::Area;
     }
-
-    s.logOncePerIcon = Wh_GetIntSetting(L"logOncePerIcon") != 0;
-
-    for (int i = 0; ; ++i) {
-        PCWSTR proc = Wh_GetStringSetting(L"customIcons[%d].processName", i);
-        PCWSTR path = Wh_GetStringSetting(L"customIcons[%d].iconPath", i);
-        PCWSTR hashStr = Wh_GetStringSetting(L"customIcons[%d].onlyIfHash", i);
-
-        bool hasProc = proc && proc[0] != L'\0';
-        bool hasPath = path && path[0] != L'\0';
-
-        if (!hasProc && !hasPath) {
-            if (proc) Wh_FreeStringSetting(proc);
-            if (path) Wh_FreeStringSetting(path);
-            if (hashStr) Wh_FreeStringSetting(hashStr);
-            if (i > 0) break;
-            // Stop at the first empty item
-            break;
-        }
-
-        if (hasProc && hasPath) {
-            CustomIconRule rule;
-            rule.processName = proc;
-            rule.iconPath = path;
-            if (hashStr && hashStr[0] != L'\0') {
-                bool ok = false;
-                uint64_t h = ParseHexHash(hashStr, ok);
-                if (ok) {
-                    rule.hasHashFilter = true;
-                    rule.onlyIfHash = h;
-                }
-            }
-            s.customIcons.push_back(std::move(rule));
-        }
-
-        if (proc) Wh_FreeStringSetting(proc);
-        if (path) Wh_FreeStringSetting(path);
-        if (hashStr) Wh_FreeStringSetting(hashStr);
-    }
+    Wh_FreeStringSetting(filterStr);
 
     std::lock_guard<std::mutex> lock(g_mutex);
-    g_settings = std::move(s);
-    ClearIconCacheLocked();
-    g_loggedHashes.clear();
+    g_filter = filter;
+    ClearCacheLocked();
 }
 
 // ==================== IMAGE EXTRACTION & HASH ====================
@@ -375,80 +281,6 @@ bool ExtractHIconBGRA(HICON hIcon, ImageBGRA& out) {
 
     if (ii.hbmColor) DeleteObject(ii.hbmColor);
     if (ii.hbmMask) DeleteObject(ii.hbmMask);
-    return ok;
-}
-
-bool LoadImageFileBGRA(const std::wstring& filePath, ImageBGRA& out) {
-    HRESULT hrInit = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    bool shouldUninit = SUCCEEDED(hrInit);
-
-    IWICImagingFactory* factory = nullptr;
-    IWICBitmapDecoder* decoder = nullptr;
-    IWICBitmapFrameDecode* frame = nullptr;
-    IWICFormatConverter* converter = nullptr;
-    bool ok = false;
-
-    HRESULT hr = CoCreateInstance(
-        CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-        IID_PPV_ARGS(&factory));
-
-    if (SUCCEEDED(hr) && factory) {
-        hr = factory->CreateDecoderFromFilename(
-            filePath.c_str(), nullptr, GENERIC_READ,
-            WICDecodeMetadataCacheOnLoad, &decoder);
-    }
-
-    if (SUCCEEDED(hr) && decoder) {
-        // For .ico files with several frames, pick the largest one
-        UINT frameCount = 0;
-        decoder->GetFrameCount(&frameCount);
-        UINT bestIndex = 0;
-        UINT bestArea = 0;
-        for (UINT i = 0; i < frameCount; ++i) {
-            IWICBitmapFrameDecode* f = nullptr;
-            if (SUCCEEDED(decoder->GetFrame(i, &f)) && f) {
-                UINT w = 0, h = 0;
-                if (SUCCEEDED(f->GetSize(&w, &h))) {
-                    if (w * h >= bestArea) {
-                        bestArea = w * h;
-                        bestIndex = i;
-                    }
-                }
-                f->Release();
-            }
-        }
-        hr = decoder->GetFrame(bestIndex, &frame);
-    }
-
-    if (SUCCEEDED(hr) && frame) {
-        hr = factory->CreateFormatConverter(&converter);
-    }
-
-    if (SUCCEEDED(hr) && converter) {
-        hr = converter->Initialize(
-            frame, GUID_WICPixelFormat32bppBGRA,
-            WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom);
-    }
-
-    if (SUCCEEDED(hr) && converter) {
-        UINT w = 0, h = 0;
-        if (SUCCEEDED(converter->GetSize(&w, &h)) && w > 0 && h > 0 && w <= 2048 && h <= 2048) {
-            out.width = static_cast<int>(w);
-            out.height = static_cast<int>(h);
-            out.pixels.resize(static_cast<size_t>(w) * h * 4);
-            hr = converter->CopyPixels(nullptr, w * 4, static_cast<UINT>(out.pixels.size()), out.pixels.data());
-            if (SUCCEEDED(hr)) {
-                out.hash = HashPixels(out.pixels);
-                ok = true;
-            }
-        }
-    }
-
-    if (converter) converter->Release();
-    if (frame) frame->Release();
-    if (decoder) decoder->Release();
-    if (factory) factory->Release();
-    if (shouldUninit) CoUninitialize();
     return ok;
 }
 
@@ -654,8 +486,22 @@ HICON CreateHIconFromBGRA(const std::vector<uint8_t>& pixels, int width, int hei
 
     memcpy(bits, pixels.data(), static_cast<size_t>(width) * height * 4);
 
-    // Empty monochrome mask (the alpha channel of hColor controls transparency)
-    HBITMAP hMask = CreateBitmap(width, height, 1, 1, nullptr);
+    // AND mask built from the alpha channel (bit set = transparent), for
+    // consumers that draw the icon without its alpha channel, such as a Remote
+    // Desktop session at a low color depth. Monochrome rows are WORD-aligned.
+    const int maskStride = ((width + 15) / 16) * 2;
+    std::vector<uint8_t> maskBits(static_cast<size_t>(maskStride) * height, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            uint8_t alpha = pixels[(static_cast<size_t>(y) * width + x) * 4 + 3];
+            if (alpha == 0) {
+                maskBits[static_cast<size_t>(y) * maskStride + x / 8] |=
+                    static_cast<uint8_t>(0x80 >> (x % 8));
+            }
+        }
+    }
+
+    HBITMAP hMask = CreateBitmap(width, height, 1, 1, maskBits.data());
     if (!hMask) {
         DeleteObject(hColor);
         return nullptr;
@@ -673,8 +519,7 @@ HICON CreateHIconFromBGRA(const std::vector<uint8_t>& pixels, int width, int hei
     return hIcon;
 }
 
-// ==================== PROCESSAMENTO PRINCIPAL ====================
-
+// ==================== MAIN PROCESSING ====================
 
 void GetTargetTraySize(HWND hTray, int& outW, int& outH, UINT& outDpi) {
     outDpi = 96;
@@ -693,7 +538,7 @@ void GetTargetTraySize(HWND hTray, int& outW, int& outH, UINT& outDpi) {
 }
 
 // Returns the executable name (e.g. "Discord.exe") of the process that owns
-// the given window, or "<unknown>".
+// the given window, or "<unknown>". Only used for logging.
 std::wstring GetWindowProcessName(HWND hWnd) {
     DWORD pid = 0;
     if (!hWnd || !GetWindowThreadProcessId(hWnd, &pid) || !pid) {
@@ -716,8 +561,10 @@ std::wstring GetWindowProcessName(HWND hWnd) {
     return name;
 }
 
-HICON ProcessTrayIcon(HICON origIcon, HWND hTray, const std::wstring& processName) {
-    if (!origIcon) return origIcon;
+// Returns a new, resized icon that the caller must destroy, or nullptr if the
+// original icon should be used as is.
+HICON ProcessTrayIcon(HICON origIcon, HWND hTray, HWND appWnd) {
+    if (!origIcon) return nullptr;
 
     int dstW = 16, dstH = 16;
     UINT trayDpi = 96;
@@ -725,105 +572,49 @@ HICON ProcessTrayIcon(HICON origIcon, HWND hTray, const std::wstring& processNam
 
     ImageBGRA src;
     if (!ExtractHIconBGRA(origIcon, src)) {
-        return origIcon;
+        return nullptr;
     }
 
     FilterType filter;
-    bool logOnce;
-    std::wstring customPath;
-    bool shouldLog = false;
-
+    bool shouldLog;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        filter = g_settings.filter;
-        logOnce = g_settings.logOncePerIcon;
-
-        for (const auto& rule : g_settings.customIcons) {
-            if (EqualsIgnoreCase(rule.processName, processName)) {
-                if (!rule.hasHashFilter || rule.onlyIfHash == src.hash) {
-                    customPath = rule.iconPath;
-                    break;
-                }
-            }
-        }
-
-        if (logOnce) {
-            if (g_loggedHashes.find(src.hash) == g_loggedHashes.end()) {
-                if (g_loggedHashes.size() > 1024) g_loggedHashes.clear();
-                g_loggedHashes.insert(src.hash);
-                shouldLog = true;
-            }
-        } else {
-            shouldLog = true;
-        }
+        filter = g_filter;
+        shouldLog = ShouldLogLocked(src.hash);
     }
 
-    const bool isCustom = !customPath.empty();
-
-    // No custom icon and the size already matches: leave it as is
-    if (!isCustom && src.width == dstW && src.height == dstH) {
-        if (shouldLog) {
-            Wh_Log(L"[%s] HICON=%dx%d == Tray=%dx%d (DPI=%u) | hash=0x%016llX | Kept original",
-                   processName.c_str(), src.width, src.height, dstW, dstH, trayDpi,
-                   static_cast<unsigned long long>(src.hash));
-        }
-        return origIcon;
-    }
-
-    // The icon is smaller than the tray: upscaling can't add detail, so leave it
-    if (!isCustom && src.width < dstW && src.height < dstH) {
-        if (shouldLog) {
-            Wh_Log(L"[%s] HICON=%dx%d < Tray=%dx%d (DPI=%u) | hash=0x%016llX | Smaller than the tray (use customIcons to replace it)",
-                   processName.c_str(), src.width, src.height, dstW, dstH, trayDpi,
-                   static_cast<unsigned long long>(src.hash));
-        }
-        return origIcon;
-    }
-
-    // Cache key
-    CacheKey key{src.hash, dstW, dstH, static_cast<int>(filter), isCustom};
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        HICON cached = LookupCacheLocked(key);
-        if (cached) {
-            return cached;
-        }
-    }
-
-    ImageBGRA toResample;
-    if (isCustom) {
-        if (!LoadImageFileBGRA(customPath, toResample)) {
-            if (shouldLog) {
-                Wh_Log(L"[%s] Failed to load custom icon: %s",
-                       processName.c_str(), customPath.c_str());
-            }
-            return origIcon;
-        }
-    } else {
-        toResample = std::move(src);
-    }
-
-    std::vector<uint8_t> resampled = ResampleBGRA(toResample, dstW, dstH, filter);
-    HICON newIcon = CreateHIconFromBGRA(resampled, dstW, dstH);
-    if (!newIcon) {
-        return origIcon;
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        InsertCacheLocked(key, newIcon);
-    }
+    const bool sameSize = src.width == dstW && src.height == dstH;
+    const bool smaller = src.width < dstW && src.height < dstH;
 
     if (shouldLog) {
-        Wh_Log(L"[%s] %s %dx%d -> %dx%d (DPI=%u) | hash=0x%016llX",
-               processName.c_str(),
-               isCustom ? L"CUSTOM" : L"SMOOTH",
-               toResample.width, toResample.height,
-               dstW, dstH, trayDpi,
-               static_cast<unsigned long long>(key.hash));
+        Wh_Log(L"[%s] %dx%d -> tray %dx%d (DPI=%u) | hash=0x%016llX | %s",
+               GetWindowProcessName(appWnd).c_str(), src.width, src.height,
+               dstW, dstH, trayDpi, static_cast<unsigned long long>(src.hash),
+               sameSize  ? L"Kept, already the tray size"
+               : smaller ? L"Kept, smaller than the tray"
+                         : L"Smoothed");
     }
 
-    return newIcon;
+    // Already the right size, or smaller (upscaling can't add detail)
+    if (sameSize || smaller) {
+        return nullptr;
+    }
+
+    CacheKey key{src.hash, dstW, dstH, static_cast<int>(filter)};
+    std::vector<uint8_t> resampled;
+    bool cached;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        cached = LookupCacheLocked(key, resampled);
+    }
+
+    if (!cached) {
+        resampled = ResampleBGRA(src, dstW, dstH, filter);
+        std::lock_guard<std::mutex> lock(g_mutex);
+        InsertCacheLocked(key, resampled);
+    }
+
+    return CreateHIconFromBGRA(resampled, dstW, dstH);
 }
 
 // ==================== TASKBAR WINDOW HOOK ====================
@@ -878,9 +669,8 @@ LRESULT CALLBACK TrayWndSubclassProc(HWND hWnd,
                 HWND appWnd = reinterpret_cast<HWND>(
                     static_cast<ULONG_PTR>(tnd->nid.hWnd));
 
-                HICON smooth =
-                    ProcessTrayIcon(orig, hWnd, GetWindowProcessName(appWnd));
-                if (smooth && smooth != orig) {
+                HICON smooth = ProcessTrayIcon(orig, hWnd, appWnd);
+                if (smooth) {
                     // Pass a modified copy of the payload to the taskbar.
                     const BYTE* begin = static_cast<const BYTE*>(cds->lpData);
                     std::vector<BYTE> data(begin, begin + cds->cbData);
@@ -890,8 +680,12 @@ LRESULT CALLBACK TrayWndSubclassProc(HWND hWnd,
 
                     COPYDATASTRUCT newCds = *cds;
                     newCds.lpData = data.data();
-                    return DefSubclassProc(hWnd, uMsg, wParam,
-                                           reinterpret_cast<LPARAM>(&newCds));
+                    LRESULT result = DefSubclassProc(
+                        hWnd, uMsg, wParam, reinterpret_cast<LPARAM>(&newCds));
+
+                    // The taskbar has made its own copy of the icon by now.
+                    DestroyIcon(smooth);
+                    return result;
                 }
             }
         }
@@ -963,11 +757,8 @@ BOOL Wh_ModInit() {
 
     LoadSettings();
 
-    Wh_SetFunctionHook(
-        reinterpret_cast<void*>(CreateWindowExW),
-        reinterpret_cast<void*>(CreateWindowExW_Hook),
-        reinterpret_cast<void**>(&CreateWindowExW_Original)
-    );
+    WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
+                                   &CreateWindowExW_Original);
 
     return TRUE;
 }
@@ -993,6 +784,5 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     std::lock_guard<std::mutex> lock(g_mutex);
-    ClearIconCacheLocked();
-    g_loggedHashes.clear();
+    ClearCacheLocked();
 }
