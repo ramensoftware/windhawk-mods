@@ -20,7 +20,7 @@ state—implementing TranslucentTB's window-state, rule, and visual-chrome workf
 natively inside `explorer.exe` with no separate background process and smooth
 animated transitions.
 
-![Demo](https://raw.githubusesrcontent.com/KnoxFury/RawUserContent/master/2026-11-26%2004-29-01%20-%20Trim.mp4)
+![Demo](https://raw.githubusercontent.com/KnoxFury/RawUserContent/master/2026-11-26%2004-29-01%20-%20Trim.mp4)
 
 ## Features
 
