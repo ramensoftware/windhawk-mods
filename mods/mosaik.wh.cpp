@@ -2,7 +2,7 @@
 // @id              mosaik
 // @name            Mosaik
 // @description     Arrange all open windows across all monitors with one hotkey, sized by how much you use each app
-// @version         2.0
+// @version         2.0.1
 // @author          laurensanp
 // @github          https://github.com/laurensanp
 // @homepage        https://github.com/laurensanp/mosaik
