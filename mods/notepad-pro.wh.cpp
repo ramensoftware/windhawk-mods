@@ -417,13 +417,13 @@ struct EditorCtx {
     int sbOff = 0;
     bool sbOffOk = false;
     ULONGLONG sbSettleAt = 0;
-    int sbDip = 0;  // 0: no margin applied, so nothing connects to XAML until a pane needs a shorter scrollbar
+    int sbDip = 0;
     ULONGLONG sbTryAt = 0;
     ULONGLONG sbAgain = 0;
     std::shared_ptr<SbPost> sbPost;
+    unsigned long long sbBar = 0;
     bool wrapGap = false;
     bool wrapOn = false;
-    unsigned long long sbBar = 0;
     int sbSetW = 0;
 
     HWND minimap = nullptr;
@@ -9504,12 +9504,12 @@ struct Ctx {
     std::wstring key;
     ULONGLONG retryAt = 0, fitAt = 0;
     LONG fitW = -1;
-    Handle bar = 0;
-    std::unordered_map<Handle, std::wstring> barMargins;
     std::unordered_map<std::wstring, PropInfo> propCache;
     std::atomic<bool> pending{false};
+    Handle bar = 0;
+    std::unordered_map<Handle, std::wstring> barMargins;
     ICallback2* watcher = nullptr;
-    std::optional<std::thread> advise;  // runs AdviseVisualTreeChange; joined before the Ctx goes away
+    std::optional<std::thread> advise;
 
     ~Ctx() {
         if (advise && advise->joinable()) advise->join();
@@ -9524,8 +9524,8 @@ struct Ctx {
 
 std::mutex g_mu;
 std::unordered_map<DWORD, std::shared_ptr<Ctx>> g_ctx;
-bool g_closed = false;  // guarded by g_mu: set by Shutdown, no new connection after that
-std::atomic<long> g_live{0};  // Watcher, Tap and TapFactory objects alive; DllCanUnloadNow answers from it
+bool g_closed = false;
+std::atomic<long> g_live{0};
 std::mutex g_connMu;
 HANDLE g_stopEvt = nullptr;
 HANDLE g_wantEvt = nullptr;
@@ -9959,11 +9959,9 @@ class Watcher : public ICallback2 {
 
    private:
     std::atomic<ULONG> m_ref{1};
-    std::weak_ptr<Ctx> m_ctx;  // weak: the Ctx owns the Watcher
+    std::weak_ptr<Ctx> m_ctx;
 };
 
-// InitializeXamlDiagnosticsEx loads this DLL once more for the TAP; drop that reference so
-// Windhawk's single FreeLibrary after Wh_ModUninit really unloads the mod.
 void DropLoadRef() {
     HMODULE self = nullptr;
     if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -10025,14 +10023,13 @@ class Tap : public IObjectWithSite {
         x->watcher = w;
         {
             std::lock_guard<std::mutex> lk(g_mu);
-            if (g_closed || g_ctx.count(x->uiThread)) {  // unloading, or this thread is already watched
+            if (g_closed || g_ctx.count(x->uiThread)) {
                 x->watcher = nullptr;
                 w->Release();
                 x->ReleaseCom();
                 return S_OK;
             }
             g_ctx[x->uiThread] = x;
-            // AdviseVisualTreeChange needs the UI thread, so it cannot run here; Shutdown joins this thread
             x->advise.emplace([tree, w]() {
                 CoInitializeEx(nullptr, COINIT_MULTITHREADED);
                 tree->AdviseVisualTreeChange(w);
@@ -10088,7 +10085,6 @@ void ConnectLoop() {
     int rounds = 0, next = 1;
     bool warned = false;
     HANDLE evts[2] = {g_stopEvt, g_wantEvt};
-    // sleeps until RequestConnect asks for a connection; no polling
     while (WaitForMultipleObjects(2, evts, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
         if (!init) {
             for (const wchar_t* m : {L"Microsoft.Internal.FrameworkUdk.dll", L"Microsoft.UI.Xaml.dll"}) {
@@ -10107,8 +10103,6 @@ void ConnectLoop() {
             }
         }
         if (init && !g_unloading.load()) {
-            // Stop at the first connection that exists: every success loads the TAP and creates a Tap,
-            // Ctx and Watcher. A used connection is never tried again, so the next round starts after it.
             for (int i = next; i <= 32; i++) {
                 wchar_t name[64];
                 wsprintfW(name, L"WinUIVisualDiagConnection%d", i);
@@ -10119,7 +10113,6 @@ void ConnectLoop() {
             }
         }
         rounds++;
-        // at most one round per 0.5 s, per 5 s once many rounds went by
         if (WaitForSingleObject(g_stopEvt, rounds > 20 ? 5000 : 500) == WAIT_OBJECT_0) break;
     }
 }
@@ -10250,8 +10243,6 @@ void ApplyAct(void* p) {
     }
 }
 
-// Runs on the XAML thread: take the status text out and give every ScrollBar it shortened its margin back.
-// Covers background tabs too, which SyncScrollBars skips.
 void CleanupProc(void* p) {
     Ctx& x = *(Ctx*)p;
     Remove(x);
@@ -10266,7 +10257,6 @@ void CleanupProc(void* p) {
     x.barMargins.clear();
 }
 
-// Called from Wh_ModUninit: nothing of this image may run or be scheduled once it returns.
 void Shutdown() {
     StopConnector();
     std::vector<std::shared_ptr<Ctx>> all;
@@ -10278,10 +10268,11 @@ void Shutdown() {
     }
     for (auto& x : all) {
         if (x->advise && x->advise->joinable()) x->advise->join();
+        // [keep] unadvise before the flush below: XAML holds no reference of its own to the watcher
+        if (x->watcher) x->tree->UnadviseVisualTreeChange(x->watcher);
         if (!x->top || !IsWindow(x->top)) x->top = ThreadWindow(x->uiThread);
         if (x->top && IsWindow(x->top)) RunFromWindowThread(x->top, CleanupProc, x.get());
         if (x->watcher) {
-            x->tree->UnadviseVisualTreeChange(x->watcher);
             x->watcher->Release();
             x->watcher = nullptr;
         }
@@ -10473,6 +10464,7 @@ static void SbBarFit(EditorCtx* c, bool split, int bound) {
     int dpi = (int)GetDpiForWindow(c->edit);
     if (dpi <= 0) dpi = 96;
     int dip = want > 0 ? MulDiv(want, 96, dpi) : 0;
+    // [keep] SetWindowPos alone leaves half the scrollbar behind the pane, so the XAML Margin is needed
     bool needMargin = dip != c->sbDip || (dip > 0 && now >= c->sbAgain);
     if (!needMargin && curW == fullW - want) {
         c->sbShrink = want;
