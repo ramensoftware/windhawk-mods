@@ -4519,8 +4519,8 @@ HRESULT STDMETHODCALLTYPE CAssocArray_QueryInterface_hook(void* pThis, REFIID ri
 // Symbol hook tables
 // ============================================================================
 
-// Windhawk's default symbol enumeration uses unannotated names. Decorated
-// alternatives are retained; symbol resolution is still required for these hooks.
+// Windhawk's default symbol enumeration uses unannotated names.
+// Symbol resolution is still required for these hooks.
 
 // One table per module, one HookSymbols call per module: Windhawk keeps a single resolved-symbol set per module,
 // so every extra call with a different list would load the (large) symbols of that module again.
@@ -4531,8 +4531,7 @@ HRESULT STDMETHODCALLTYPE CAssocArray_QueryInterface_hook(void* pThis, REFIID ri
 const WindhawkUtils::SYMBOL_HOOK windowsStorageHooks[] = {
     {
         {
-            L"long __cdecl _SetAssociation(unsigned short const *,unsigned short const *,enum ASSOCIATIONTYPE,unsigned short const *)",
-            L"?_SetAssociation@@YAJPEBG0W4ASSOCIATIONTYPE@@0@Z"
+            L"long __cdecl _SetAssociation(unsigned short const *,unsigned short const *,enum ASSOCIATIONTYPE,unsigned short const *)"
         },
         (void**)&SetAssociation_Original,
         (void*)SetAssociation_Hook,
@@ -4540,8 +4539,7 @@ const WindhawkUtils::SYMBOL_HOOK windowsStorageHooks[] = {
     },
     {
         {
-            L"public: virtual long __cdecl CApplicationAssociationRegistration::[IApplicationAssociationRegistration]::QueryAppIsDefault(unsigned short const *,enum ASSOCIATIONTYPE,enum ASSOCIATIONLEVEL,unsigned short const *,int *)",
-            L"?QueryAppIsDefault@?QIApplicationAssociationRegistration@@CApplicationAssociationRegistration@@UEAAJPEBGW4ASSOCIATIONTYPE@@W4ASSOCIATIONLEVEL@@0PEAH@Z"
+            L"public: virtual long __cdecl CApplicationAssociationRegistration::[IApplicationAssociationRegistration]::QueryAppIsDefault(unsigned short const *,enum ASSOCIATIONTYPE,enum ASSOCIATIONLEVEL,unsigned short const *,int *)"
         },
         (void**)&QueryAppIsDefault_Public_Original,
         (void*)QueryAppIsDefault_Public_Hook,
@@ -4549,8 +4547,7 @@ const WindhawkUtils::SYMBOL_HOOK windowsStorageHooks[] = {
     },
     {
         {
-            L"public: virtual long __cdecl CApplicationAssociationRegistration::[IApplicationAssociationRegistrationInternal]::QueryAppIsDefaultAll(enum ASSOCIATIONLEVEL,unsigned short const *,int *)",
-            L"?QueryAppIsDefaultAll@?QIApplicationAssociationRegistrationInternal@@CApplicationAssociationRegistration@@UEAAJW4ASSOCIATIONLEVEL@@PEBGPEAH@Z"
+            L"public: virtual long __cdecl CApplicationAssociationRegistration::[IApplicationAssociationRegistrationInternal]::QueryAppIsDefaultAll(enum ASSOCIATIONLEVEL,unsigned short const *,int *)"
         },
         (void**)&QueryAppIsDefaultAll_Original,
         (void*)QueryAppIsDefaultAll_Hook,
@@ -4558,8 +4555,7 @@ const WindhawkUtils::SYMBOL_HOOK windowsStorageHooks[] = {
     },
     {
         {
-            L"private: long __cdecl CApplicationAssociationRegistration::_QueryAppIsDefault(unsigned short const *,enum ASSOCIATIONTYPE,enum ASSOCIATIONLEVEL,unsigned short const *,int *)",
-            L"?_QueryAppIsDefault@CApplicationAssociationRegistration@@AEAAJPEBGW4ASSOCIATIONTYPE@@W4ASSOCIATIONLEVEL@@0PEAH@Z"
+            L"private: long __cdecl CApplicationAssociationRegistration::_QueryAppIsDefault(unsigned short const *,enum ASSOCIATIONTYPE,enum ASSOCIATIONLEVEL,unsigned short const *,int *)"
         },
         (void**)&p_QueryAppIsDefault_Private,
         nullptr,
@@ -4567,8 +4563,7 @@ const WindhawkUtils::SYMBOL_HOOK windowsStorageHooks[] = {
     },
     {
         {
-            L"long __cdecl GenerateUserAssocChangeNotification(unsigned short const *)",
-            L"?GenerateUserAssocChangeNotification@@YAJPEBG@Z"
+            L"long __cdecl GenerateUserAssocChangeNotification(unsigned short const *)"
         },
         (void**)&p_GenerateUserAssocChangeNotification,
         nullptr,
@@ -4589,8 +4584,7 @@ const WindhawkUtils::SYMBOL_HOOK windowsStorageHooks[] = {
 const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
     {
         {
-            L"long __cdecl _SetAssociation(unsigned short const *,unsigned short const *,enum ASSOCIATIONTYPE,unsigned short const *)",
-            L"?_SetAssociation@@YAJPEBG0W4ASSOCIATIONTYPE@@0@Z"
+            L"long __cdecl _SetAssociation(unsigned short const *,unsigned short const *,enum ASSOCIATIONTYPE,unsigned short const *)"
         },
         (void**)&SetAssociation_Original,
         (void*)SetAssociation_Hook,
@@ -4598,8 +4592,7 @@ const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
     },
     {
         {
-            L"public: virtual long __cdecl CApplicationAssociationRegistration::[IApplicationAssociationRegistration]::QueryAppIsDefault(unsigned short const *,enum ASSOCIATIONTYPE,enum ASSOCIATIONLEVEL,unsigned short const *,int *)",
-            L"?QueryAppIsDefault@?QIApplicationAssociationRegistration@@CApplicationAssociationRegistration@@UEAAJPEBGW4ASSOCIATIONTYPE@@W4ASSOCIATIONLEVEL@@0PEAH@Z"
+            L"public: virtual long __cdecl CApplicationAssociationRegistration::[IApplicationAssociationRegistration]::QueryAppIsDefault(unsigned short const *,enum ASSOCIATIONTYPE,enum ASSOCIATIONLEVEL,unsigned short const *,int *)"
         },
         (void**)&QueryAppIsDefault_Public_Original,
         (void*)QueryAppIsDefault_Public_Hook,
@@ -4607,8 +4600,7 @@ const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
     },
     {
         {
-            L"public: virtual long __cdecl CApplicationAssociationRegistration::[IApplicationAssociationRegistrationInternal]::QueryAppIsDefaultAll(enum ASSOCIATIONLEVEL,unsigned short const *,int *)",
-            L"?QueryAppIsDefaultAll@?QIApplicationAssociationRegistrationInternal@@CApplicationAssociationRegistration@@UEAAJW4ASSOCIATIONLEVEL@@PEBGPEAH@Z"
+            L"public: virtual long __cdecl CApplicationAssociationRegistration::[IApplicationAssociationRegistrationInternal]::QueryAppIsDefaultAll(enum ASSOCIATIONLEVEL,unsigned short const *,int *)"
         },
         (void**)&QueryAppIsDefaultAll_Original,
         (void*)QueryAppIsDefaultAll_Hook,
@@ -4616,8 +4608,7 @@ const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
     },
     {
         {
-            L"private: long __cdecl CApplicationAssociationRegistration::_QueryAppIsDefault(unsigned short const *,enum ASSOCIATIONTYPE,enum ASSOCIATIONLEVEL,unsigned short const *,int *)",
-            L"?_QueryAppIsDefault@CApplicationAssociationRegistration@@AEAAJPEBGW4ASSOCIATIONTYPE@@W4ASSOCIATIONLEVEL@@0PEAH@Z"
+            L"private: long __cdecl CApplicationAssociationRegistration::_QueryAppIsDefault(unsigned short const *,enum ASSOCIATIONTYPE,enum ASSOCIATIONLEVEL,unsigned short const *,int *)"
         },
         (void**)&p_QueryAppIsDefault_Private,
         nullptr,
@@ -4625,8 +4616,7 @@ const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
     },
     {
         {
-            L"long __cdecl GenerateUserAssocChangeNotification(unsigned short const *)",
-            L"?GenerateUserAssocChangeNotification@@YAJPEBG@Z"
+            L"long __cdecl GenerateUserAssocChangeNotification(unsigned short const *)"
         },
         (void**)&p_GenerateUserAssocChangeNotification,
         nullptr,
@@ -4663,8 +4653,7 @@ long __cdecl AddProtocolsForApp_Hook(const WCHAR* name, void* associations)
 const WindhawkUtils::SYMBOL_HOOK sudDllHooks[] = {
     {
         {
-            L"long __cdecl _AddProtocolsForApp(unsigned short const *,class CDPACoTaskMem<unsigned short> &)",
-            L"?_AddProtocolsForApp@@YAJPEBGAEAV?$CDPACoTaskMem@G@@@Z"
+            L"long __cdecl _AddProtocolsForApp(unsigned short const *,class CDPACoTaskMem<unsigned short> &)"
         },
         (void**)&AddProtocolsForApp_Original,
         (void*)AddProtocolsForApp_Hook,
@@ -4672,8 +4661,7 @@ const WindhawkUtils::SYMBOL_HOOK sudDllHooks[] = {
     },
     {
         {
-            L"unsigned long __cdecl _AsyncRestoreAppDefaults(void *)",
-            L"?_AsyncRestoreAppDefaults@@YAKPEAX@Z"
+            L"unsigned long __cdecl _AsyncRestoreAppDefaults(void *)"
         },
         (void**)&AsyncRestoreAppDefaults_Original,
         (void*)AsyncRestoreAppDefaults_Hook,
@@ -4681,8 +4669,7 @@ const WindhawkUtils::SYMBOL_HOOK sudDllHooks[] = {
     },
     {
         {
-            L"unsigned long __cdecl _AsyncSetAppAssoc(void *)",
-            L"?_AsyncSetAppAssoc@@YAKPEAX@Z"
+            L"unsigned long __cdecl _AsyncSetAppAssoc(void *)"
         },
         (void**)&AsyncSetAppAssoc_Original,
         (void*)AsyncSetAppAssoc_Hook,
@@ -4690,8 +4677,7 @@ const WindhawkUtils::SYMBOL_HOOK sudDllHooks[] = {
     },
     {
         {
-            L"long __cdecl BuildAppConfig(unsigned short const *,unsigned short const *,class CAppConfig * *)",
-            L"?BuildAppConfig@@YAJPEBG0PEAPEAVCAppConfig@@@Z"
+            L"long __cdecl BuildAppConfig(unsigned short const *,unsigned short const *,class CAppConfig * *)"
         },
         (void**)&BuildAppConfig_Original,
         (void*)BuildAppConfig_Hook,
@@ -4699,8 +4685,7 @@ const WindhawkUtils::SYMBOL_HOOK sudDllHooks[] = {
     },
     {
         {
-            L"private: long __cdecl CAdvancedSettingsPage::FillListViewWithMapiHandler(struct IApplicationAssociationRegistrationInternal *,class CDPACoTaskMem<unsigned short> const &)",
-            L"?FillListViewWithMapiHandler@CAdvancedSettingsPage@@AEAAJPEAUIApplicationAssociationRegistrationInternal@@AEBV?$CDPACoTaskMem@G@@@Z"
+            L"private: long __cdecl CAdvancedSettingsPage::FillListViewWithMapiHandler(struct IApplicationAssociationRegistrationInternal *,class CDPACoTaskMem<unsigned short> const &)"
         },
         (void**)&FillListViewWithMapiHandler_Original,
         (void*)FillListViewWithMapiHandler_Hook,
