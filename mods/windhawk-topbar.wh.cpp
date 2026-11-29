@@ -3417,7 +3417,7 @@ struct {
     bool fontBold = false;
     int boldIntensity = 700;
     int globalBlurAmount = 60;
-    int globalBlurSaturation = 200;
+    int globalBlurSaturation = 100;
     std::wstring flyoutAnimation = L"zoom";
     std::wstring topBarBehaviour = L"default";
     std::wstring topBarShowTrigger = L"topedge";
@@ -5435,7 +5435,7 @@ static const std::map<std::wstring, int>& IntDefaults() {
         { L"topBarBackgroundOpacity", 65 },
         { L"topBarLightBackgroundOpacity", 60 },
         { L"globalBlurAmount", 60 },
-        { L"globalBlurSaturation", 200 },
+        { L"globalBlurSaturation", 100 },
         { L"globalLightBlurSaturation", 200 },
         { L"taskButtonWidth", 100 },
         { L"taskIconSize", 20 },
@@ -5467,6 +5467,7 @@ static const std::map<std::wstring, int>& IntDefaults() {
         { L"optimizerSkipCpuConfirm", 0 },
         { L"optimizerSkipDiskConfirm", 0 },
         { L"fluentFontPromptDismissed", 0 },
+        { L"themeModePromptShown", 0 },
         { L"showMediaButton", 1 },
         { L"showMediaVisualizer", 1 },
         { L"mediaButtonShowIcon", 1 },
@@ -6249,24 +6250,18 @@ void ApplyButtonHoverForState(wuxc::Button const& button, const std::wstring& st
         } catch (...) {}
     }
 
-    if (stateName == L"PointerOver") {
-        wuxc::Button previous{nullptr};
+    if (stateName == L"PointerOver" || stateName == L"Pressed") {
+        static thread_local bool s_inReset = false;
+        if (!s_inReset) {
+            s_inReset = true;
+            try { ClearStaleHoveredButton(button); } catch (...) {}
+            s_inReset = false;
+        }
         {
             std::lock_guard<std::mutex> lock(g_buttonHoverMutex);
-            if (s_hoveredButton && s_hoveredButton != button) {
-                if (!IsCardRowAncestor(s_hoveredButton, button)) {
-                    previous = s_hoveredButton;
-                    s_hoveredButton = button;
-                }
-            } else {
+            if (!s_hoveredButton || !IsCardRowAncestor(s_hoveredButton, button)) {
                 s_hoveredButton = button;
             }
-        }
-        static thread_local bool s_inReset = false;
-        if (previous && !s_inReset) {
-            s_inReset = true;
-            try { ApplyButtonHoverForState(previous, L"Normal"); } catch (...) {}
-            s_inReset = false;
         }
     }
 
@@ -8044,7 +8039,7 @@ void ApplyRuleList(const std::vector<ControlStyleRule>& rules) {
                 }
                 if (!applied) {
                     // Unopened flyouts and optional modules legitimately don't exist in the
-                    // live tree yet — avoid spamming OutputDebugString on every restyle.
+                    // live tree yet - avoid spamming OutputDebugString on every restyle.
                 }
             }
             if (comma == std::wstring::npos) {
@@ -11628,7 +11623,7 @@ void EnsureTopBarHasKeyboardFocus(bool force = false) {
 
     // In DesktopWindowXamlSource (XAML Islands), keyboard input (WM_CHAR/WM_KEYDOWN)
     // is routed through g_islandHwnd (child of g_topBarHwnd) or the active XAML popup.
-    // Never fight foreground between g_topBarHwnd and our own child popup — doing so
+    // Never fight foreground between g_topBarHwnd and our own child popup - doing so
     // causes a focus ping-pong loop that blinks the bar and drops keystrokes!
     HWND openChild = FindOpenChildFlyoutHwnd();
     if (openChild && IsWindow(openChild)) {
@@ -28969,7 +28964,7 @@ static void EnsureUiTimerRunning() {
 }
 
 // ---------------------------------------------------------------------------
-// Cloudflare measurement engine (WinHTTP) — Windhawk-verified mechanism
+// Cloudflare measurement engine (WinHTTP) - Windhawk-verified mechanism
 // ---------------------------------------------------------------------------
 static constexpr PCWSTR kHost = L"speed.cloudflare.com";
 static constexpr int kDownloadChunk = 8'000'000;
@@ -40597,6 +40592,7 @@ static void ActivateTopBarFlyoutButton(const std::wstring& name) {
         if (resourceTab >= 0 && g_currentTab != resourceTab) {
             // Same flyout, different metric tile: just switch the tab.
             g_currentTab = resourceTab;
+            try { ClearStaleHoveredButton(); } catch (...) {}
             try { RefreshResourceTabButtonStyles(); } catch (...) {}
             try { UpdateResourceFlyoutContent(); } catch (...) {}
             return;
@@ -40715,14 +40711,53 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
             const uint64_t relGen = g_topBarPressGen.load();
             auto doReleaseOnUi = [relMediaIdx, relName, relGen]() {
                 if (g_topBarPressGen.load() != relGen) return;
+                bool anyPopupOpen = false;
+                try {
+                    anyPopupOpen = !g_openPopups.empty() ||
+                        (g_startMenuFlyout && g_startMenuFlyout.IsOpen()) ||
+                        (g_searchFlyout && g_searchFlyout.IsOpen()) ||
+                        (g_resourceFlyout && g_resourceFlyout.IsOpen());
+                } catch (...) {}
+                auto releaseStateForRect = [anyPopupOpen](const RECT& r) -> std::wstring {
+                    if (anyPopupOpen) return L"Normal";
+                    POINT curPt{};
+                    if (GetCursorPos(&curPt) && r.right > r.left && r.bottom > r.top &&
+                        PtInRect(&r, curPt)) {
+                        return L"PointerOver";
+                    }
+                    return L"Normal";
+                };
                 if (relMediaIdx >= 0 && relMediaIdx < 3) {
+                    RECT mr{};
+                    {
+                        std::lock_guard<std::mutex> lock(g_topBarMenuBoundsMutex);
+                        mr = g_mediaSubButtonRects[relMediaIdx];
+                    }
+                    std::wstring st = releaseStateForRect(mr);
                     try {
                         if (auto sb = g_mediaSubButtons[relMediaIdx].get()) {
                             AnimateTopBarButtonRelease(sb, 1.0f);
-                            ApplyButtonHoverForState(sb, L"PointerOver");
+                            ApplyButtonHoverForState(sb, st);
                         }
                     } catch (...) {}
                 } else if (!relName.empty()) {
+                    RECT br{};
+                    {
+                        std::lock_guard<std::mutex> lock(g_topBarMenuBoundsMutex);
+                        if (relName == L"StartButton") {
+                            br = g_topBarStartButtonBounds;
+                        } else if (relName == L"SearchButton") {
+                            br = g_topBarSearchButtonBounds;
+                        } else {
+                            for (int i = 0; i < kTopBarFlyoutButtonCount; ++i) {
+                                if (relName == kTopBarFlyoutButtons[i]) {
+                                    br = g_topBarFlyoutButtonRects[i];
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    std::wstring st = releaseStateForRect(br);
                     try {
                         if (relName == L"StartButton") {
                             bool animatedStartIcon = false;
@@ -40735,7 +40770,7 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                                     AnimateTopBarButtonRelease(it->second, 1.0f);
                                 }
                                 if (auto btn = it->second.try_as<wuxc::Button>()) {
-                                    ApplyButtonHoverForState(btn, L"PointerOver");
+                                    ApplyButtonHoverForState(btn, st);
                                 }
                             }
                         } else if (auto it = g_namedElements.find(relName); it != g_namedElements.end() && it->second) {
@@ -40743,7 +40778,7 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                                 AnimateTopBarButtonRelease(it->second, 1.0f);
                             }
                             if (auto btn = it->second.try_as<wuxc::Button>()) {
-                                ApplyButtonHoverForState(btn, L"PointerOver");
+                                ApplyButtonHoverForState(btn, st);
                             }
                         }
                     } catch (...) {}
@@ -42773,7 +42808,7 @@ static void OpenSearchFromStart(const std::wstring& text) {
     g_flyoutInputTransitionUntil.store(nowTick + 1000);
 
     // If a handoff is already in flight, preserve every single typed character
-    // in order — never drop or overwrite earlier letters.
+    // in order - never drop or overwrite earlier letters.
     if (g_startSearchHandoff) {
         g_pendingHandoffQuery += text;
         if (g_searchFlyout && g_searchFlyout.IsOpen()) {
@@ -47732,7 +47767,7 @@ static bool TryApplySettingLive(PCWSTR key) {
         if (g_settings.topBarBackgroundColor.empty()) g_settings.topBarBackgroundColor = L"#000000";
         g_settings.topBarBackgroundOpacity = std::clamp(ReadIntSetting(L"topBarBackgroundOpacity", 65), 0, 100);
         g_settings.globalBlurAmount = std::clamp(ReadIntSetting(L"globalBlurAmount", 60), 0, 100);
-        g_settings.globalBlurSaturation = std::clamp(ReadIntSetting(L"globalBlurSaturation", 200), 0, 400);
+        g_settings.globalBlurSaturation = std::clamp(ReadIntSetting(L"globalBlurSaturation", 100), 0, 400);
         if (auto rv = GetUserResourceVariableValue(L"GlobalBackgroundColor"); rv && !rv->empty()) g_settings.topBarBackgroundColor = *rv;
         if (auto rv = TryGetUserResourceDouble(L"GlobalBackgroundOpacity")) g_settings.topBarBackgroundOpacity = std::clamp(static_cast<int>(std::lround(*rv)), 0, 100);
         if (auto rv = TryGetUserResourceDouble(L"GlobalBlurAmount")) g_settings.globalBlurAmount = std::clamp(static_cast<int>(std::lround(*rv)), 0, 100);
@@ -49500,6 +49535,10 @@ std::vector<std::wstring> EnumerateInstalledFontFamilies() {
 
 void ShowPage(int idx);
 
+static bool s_pendingScrollToCustomBackdrop = false;
+static bool s_highlightCustomBackdrop = false;
+[[clang::no_destroy]] static wuxc::Border s_customBackdropHighlightBorder{ nullptr };
+
 void BuildAppearancePage(wuxc::StackPanel& p) {
     p.Children().Append(MakeHeading(L"Appearance", 22)); 
 
@@ -49592,27 +49631,69 @@ void BuildAppearancePage(wuxc::StackPanel& p) {
                L"Turn off the maximized window title-bar colour reflection behind the bar.");
 
     if (themeMode == L"custom") {
-        p.Children().Append(MakeHeading(L"Custom Backdrop & Colors"));
-        AddColorRow(p,  L"Background Tint", L"topBarBackgroundColor");
-        AddSliderRow(p, L"Tint Opacity", L"topBarBackgroundOpacity", 0, 100,
+        wuxc::Border customWrap;
+        customWrap.CornerRadius(CornerRadius{ 10, 10, 10, 10 });
+        wuxc::StackPanel customPanel;
+        customPanel.Spacing(6);
+
+        if (s_highlightCustomBackdrop) {
+            const wui::Color acc = GetSystemAccentColor();
+            customWrap.Background(MakeSolid(0x18, acc.R, acc.G, acc.B));
+            customWrap.BorderBrush(MakeSolid(0xC8, acc.R, acc.G, acc.B));
+            customWrap.BorderThickness(Thickness{ 1.5, 1.5, 1.5, 1.5 });
+            customWrap.Padding(Thickness{ 10, 8, 10, 10 });
+            customWrap.Margin(Thickness{ 0, 6, 0, 4 });
+
+            wuxc::StackPanel hdrRow;
+            hdrRow.Orientation(wuxc::Orientation::Horizontal);
+            hdrRow.Spacing(8);
+            hdrRow.VerticalAlignment(VerticalAlignment::Center);
+            auto hdrText = MakeHeading(L"Custom Backdrop & Colors");
+            hdrText.Margin(Thickness{ 0, 0, 0, 2 });
+            hdrRow.Children().Append(hdrText);
+
+            wuxc::Border pill;
+            pill.CornerRadius(CornerRadius{ 10, 10, 10, 10 });
+            pill.Padding(Thickness{ 8, 2, 8, 2 });
+            pill.VerticalAlignment(VerticalAlignment::Center);
+            pill.Background(MakeSolid(0x30, acc.R, acc.G, acc.B));
+            pill.BorderBrush(MakeSolid(0x88, acc.R, acc.G, acc.B));
+            pill.BorderThickness(Thickness{ 1, 1, 1, 1 });
+            auto pillTxt = MakeLabel(L"Customize here", 11, true);
+            pill.Child(pillTxt);
+            hdrRow.Children().Append(pill);
+            customPanel.Children().Append(hdrRow);
+        } else {
+            customWrap.Background(MakeSolid(0x00, 0, 0, 0));
+            customWrap.BorderThickness(Thickness{ 0, 0, 0, 0 });
+            customPanel.Children().Append(MakeHeading(L"Custom Backdrop & Colors"));
+        }
+
+        AddColorRow(customPanel,  L"Background Tint", L"topBarBackgroundColor");
+        AddSliderRow(customPanel, L"Tint Opacity", L"topBarBackgroundOpacity", 0, 100,
                      L"", 1, [scheduleAppearancePreview](int value) {
                          g_settings.topBarBackgroundOpacity = std::clamp(value, 0, 100);
                          scheduleAppearancePreview(1 | 8);
                      });
-        AddSliderRow(p, L"Global Blur Amount", L"globalBlurAmount", 0, 100,
+        AddSliderRow(customPanel, L"Global Blur Amount", L"globalBlurAmount", 0, 100,
                      L"",
                      1, [scheduleAppearancePreview](int value) {
                          g_settings.globalBlurAmount = std::clamp(value, 0, 100);
                          scheduleAppearancePreview(1 | 8);
                      });
-        AddSliderRow(p, L"Blur Saturation", L"globalBlurSaturation", 0, 400,
+        AddSliderRow(customPanel, L"Blur Saturation", L"globalBlurSaturation", 0, 400,
                      L"100% is normal.",
                      1, [scheduleAppearancePreview](int value) {
                          g_settings.globalBlurSaturation = std::clamp(value, 0, 400);
                          scheduleAppearancePreview(1 | 8);
                      });
-        AddColorRow(p,  L"Font Color", L"fontColor");
-        AddColorRow(p,  L"Icon Color", L"iconColor");
+        AddColorRow(customPanel,  L"Font Color", L"fontColor");
+        AddColorRow(customPanel,  L"Icon Color", L"iconColor");
+        customWrap.Child(customPanel);
+        s_customBackdropHighlightBorder = customWrap;
+        p.Children().Append(customWrap);
+    } else {
+        s_customBackdropHighlightBorder = nullptr;
     }
 
     p.Children().Append(MakeHeading(L"Font")); 
@@ -50688,6 +50769,11 @@ static std::wstring BuildSettingsJson() {
     addStr(L"trayOrder");
     addStr(L"trayFlyoutView");
     addStr(L"trayFlyoutOrder");
+    addInt(L"topBarAutoHideSpeed");
+    addInt(L"notificationPopupDelay");
+    addInt(L"notificationPopupMaxCount");
+    addInt(L"thumbPreviewMaxWidth");
+    addInt(L"thumbPreviewMaxHeight");
 
     return std::wstring(obj.Stringify());
 }
@@ -50872,7 +50958,11 @@ static void ApplySettingsPairs(
         const std::vector<std::pair<std::wstring, std::wstring>>& pairs) {
     static const std::set<std::wstring> kAllowedKeys = {
         L"topBarScaleMode", L"topBarScale", L"barHeight", L"topBarCornerRadius", L"topBarButtonsCornerRadius", L"flyoutsCornerRadius",
-        L"topBarBackgroundColor", L"topBarBackgroundOpacity",
+        L"topBarThemeMode", L"topBarBackgroundColor", L"topBarBackgroundOpacity",
+        L"topBarLightBackgroundColor", L"topBarLightBackgroundOpacity", L"globalLightBlurSaturation",
+        L"showEthernetButton", L"showVirtualDesktopButton",
+        L"topBarAutoHideSpeed", L"notificationPopupDelay", L"notificationPopupMaxCount",
+        L"thumbPreviewMaxWidth", L"thumbPreviewMaxHeight",
         L"iconColor", L"lightIconColor", L"fontColor", L"lightFontColor", L"fontFamily", L"fontBold",
         L"boldIntensity", L"showNetworkButton", L"showSpeedTestButton", L"powerButtonAction",
         L"globalBlurAmount", L"globalBlurSaturation",
@@ -50880,7 +50970,7 @@ static void ApplySettingsPairs(
         L"centerContent", L"taskButtonWidth", L"taskIconSize",
         L"showTaskButtonLabels", L"taskLabelsScope", L"taskLabelsType", L"taskLabelsHideWhen", L"taskButtonContent", L"showDisplayButton", L"showSoundButton",
         L"showWifiButton", L"showBluetoothButton", L"showBatteryButton",
-        L"showControlCenterButton",
+        L"showControlCenterButton", L"showResourceButton",
         L"showSettingsButton", L"showWeatherButton", L"showRecycleBinButton",
         L"showTrayIconButton", L"showNotificationsButton",
         L"disableTitleBarBleed",
@@ -50915,9 +51005,18 @@ static void ApplySettingsPairs(
         { L"topBarCornerRadius",        {   0,  30 } },
         { L"topBarButtonsCornerRadius", {   0,  30 } },
         { L"flyoutsCornerRadius",       {   0,  30 } },
-        { L"topBarBackgroundOpacity",   {   0, 100 } },
-        { L"globalBlurAmount",          {   0, 100 } },
-        { L"globalBlurSaturation",      {   0, 400 } },
+        { L"topBarBackgroundOpacity",      {   0, 100 } },
+        { L"topBarLightBackgroundOpacity", {   0, 100 } },
+        { L"globalBlurAmount",             {   0, 100 } },
+        { L"globalBlurSaturation",         {   0, 400 } },
+        { L"globalLightBlurSaturation",    {   0, 400 } },
+        { L"showEthernetButton",           {   0,   1 } },
+        { L"showVirtualDesktopButton",     {   0,   1 } },
+        { L"topBarAutoHideSpeed",          {   0,   5 } },
+        { L"notificationPopupDelay",       {   1,  60 } },
+        { L"notificationPopupMaxCount",    {   1,  10 } },
+        { L"thumbPreviewMaxWidth",         { 150, 900 } },
+        { L"thumbPreviewMaxHeight",        { 100, 700 } },
         { L"taskButtonWidth",           {  40, 250 } },
         { L"taskIconSize",              {  12,  40 } },
         { L"showStartButton",           {   0,   1 } },
@@ -50999,7 +51098,13 @@ static void ApplySettingsPairs(
         }
         Wh_SetStringValue(kv.first.c_str(), value.c_str());
     }
+    std::wstring importedMode = GetStringSettingCopy(L"topBarThemeMode");
+    if (importedMode != L"light" && importedMode != L"auto" && importedMode != L"custom") {
+        importedMode = L"dark";
+    }
+    g_settings.topBarThemeMode = importedMode;
     ScheduleReload();
+    try { ApplySettingsWindowThemeLive(); } catch (...) {}
 }
 
 static const CLSID kCLSID_FileSaveDialog = {
@@ -52462,38 +52567,52 @@ wuxc::Grid BuildWindowContent() {
                     L"TopBar Settings",
                     MB_YESNO | MB_ICONWARNING) != IDYES) return;
             const wchar_t* keys[] = {
-                L"barHeight", L"topBarCornerRadius", L"topBarButtonsCornerRadius", L"flyoutsCornerRadius", L"topBarBackgroundColor",
-                L"topBarBackgroundOpacity", L"topBarLightBackgroundColor", L"topBarLightBackgroundOpacity", L"globalLightBlurSaturation", L"topBarThemeMode", L"iconColor", L"lightIconColor", L"fontColor", L"lightFontColor", L"fontFamily", L"fontBold",
+                L"barHeight", L"topBarScaleMode", L"topBarScale",
+                L"topBarCornerRadius", L"topBarButtonsCornerRadius", L"flyoutsCornerRadius",
+                L"topBarThemeMode", L"topBarBackgroundColor", L"topBarBackgroundOpacity",
+                L"topBarLightBackgroundColor", L"topBarLightBackgroundOpacity", L"globalLightBlurSaturation",
+                L"iconColor", L"lightIconColor", L"fontColor", L"lightFontColor", L"fontFamily", L"fontBold",
                 L"globalBlurAmount", L"globalBlurSaturation",
-                L"topBarBackdrop", L"flyoutBackdrop",
-                L"boldIntensity", L"showNetworkButton", L"showSpeedTestButton", L"powerButtonAction",
+                L"topBarBackdrop", L"flyoutBackdrop", L"disableTitleBarBleed",
+                L"boldIntensity", L"showNetworkButton", L"showNetworkDownload", L"showNetworkUpload",
+                L"showSpeedTestButton", L"powerButtonAction",
                 L"timeFormat", L"dateFormat", L"showClock", L"showDate",
                 L"leftItems", L"centerItems", L"rightItems",
                 L"taskButtonWidth", L"taskIconSize", L"showTaskButtonLabels", L"taskLabelsScope", L"taskLabelsType", L"taskLabelsHideWhen",
                 L"centerContent", L"showStartButton", L"showSearchButton",
-                L"showDisplayButton", L"showSoundButton", L"showWifiButton",
+                L"showDisplayButton", L"showSoundButton", L"showEthernetButton", L"showWifiButton",
                 L"showBluetoothButton", L"showBatteryButton",
-                L"showControlCenterButton", L"showResourceButton",
+                L"showControlCenterButton", L"showResourceButton", L"showSettingsButton",
                 L"showWeatherButton", L"showRecycleBinButton",
-                L"showTrayIconButton", L"showNotificationsButton",
+                L"showTrayIconButton", L"showNotificationsButton", L"showVirtualDesktopButton",
                 L"defaultStartMenu", L"defaultSearch",
                 L"searchButtonAction",
-        L"showPinnedSection", L"showRecentAppsSection", L"searchQuickControls", L"startSearchAlignment", L"startFolderExplorer", L"startFolderDocuments", L"startFolderDownloads", L"startFolderSettings",
-        L"startFolderPictures", L"startFolderMusic", L"startFolderVideos", L"startFolderNetwork",
+                L"showPinnedSection", L"showRecentAppsSection", L"searchQuickControls", L"startSearchAlignment",
+                L"startFolderExplorer", L"startFolderDocuments", L"startFolderDownloads", L"startFolderSettings",
+                L"startFolderPictures", L"startFolderMusic", L"startFolderVideos", L"startFolderNetwork",
                 L"showCpuUsage", L"showRamUsage", L"showGpuUsage", L"showDiskUsage",
                 L"labelCpu", L"labelRam", L"labelGpu", L"labelDisk",
                 L"showOptimizerButton", L"optimizerSkipRamConfirm",
                 L"optimizerSkipCpuConfirm", L"optimizerSkipDiskConfirm",
-        L"optimizerSkipCpuConfirm", L"optimizerSkipDiskConfirm",
                 L"showMediaButton", L"showMediaVisualizer",
                 L"mediaButtonShowIcon", L"mediaButtonShowName",
                 L"mediaButtonShowControls", L"mediaButtonShowVisualizer",
-                L"weatherUnit", L"showWallpaperButton", L"wallpaperFolder",
+                L"weatherUnit", L"weatherLocationName", L"weatherLatitude", L"weatherLongitude",
+                L"showWallpaperButton", L"wallpaperFolder",
                 L"showAppTitleButton", L"showResourceLabels",
-                L"trayFlyoutView", L"trayFlyoutOrder",
+                L"topBarBehaviour", L"topBarShowTrigger", L"topBarAutoHideMs", L"topBarAutoHideSpeed",
+                L"topBarRevealDelayMs", L"topBarHideDelayMs", L"flyoutAnimation",
+                L"activationPillHeight", L"activationPillWidth", L"activationPillVerticalOffset", L"activationPillColor",
+                L"thumbPreviewEnabled", L"thumbShowPin", L"thumbShowMinimize", L"thumbShowMaximize", L"thumbShowClose",
+                L"thumbPreviewScale", L"thumbPreviewMaxWidth", L"thumbPreviewMaxHeight",
+                L"notificationPopupDelay", L"notificationPopupMaxCount",
+                L"shortcutSettingsEnabled", L"shortcutReloadEnabled", L"customShortcuts",
+                L"trayOrder", L"trayFlyoutView", L"trayFlyoutOrder",
             };
             for (auto* k : keys) Wh_SetStringValue(k, L"");
+            g_settings.topBarThemeMode = L"dark";
             ScheduleReload();
+            try { ApplySettingsWindowThemeLive(); } catch (...) {}
         });
         footer.Children().Append(resetBtn);
 
@@ -53129,6 +53248,61 @@ void OpenTopBarSettingsToNotifications() {
     });
 }
 
+void OpenTopBarSettingsToCustomAppearance() {
+    RunOnUiThread([] {
+        topbar_settings_window::s_pendingScrollToCustomBackdrop = true;
+        topbar_settings_window::s_highlightCustomBackdrop = true;
+        topbar_settings_window::CreateWindowOnCurrentThread();
+        topbar_settings_window::s_settingsSearchQuery.clear();
+        if (topbar_settings_window::s_selectNavPage) {
+            topbar_settings_window::s_selectNavPage(0, false);
+        } else {
+            topbar_settings_window::ShowPage(0);
+        }
+        static DispatcherTimer s_customScrollTimer{ nullptr };
+        if (!s_customScrollTimer) {
+            s_customScrollTimer = DispatcherTimer();
+            s_customScrollTimer.Interval(std::chrono::milliseconds(90));
+            s_customScrollTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                try { s_customScrollTimer.Stop(); } catch (...) {}
+                if (!topbar_settings_window::s_pendingScrollToCustomBackdrop) return;
+                topbar_settings_window::s_pendingScrollToCustomBackdrop = false;
+                try {
+                    auto sv = topbar_settings_window::s_contentScrollViewer;
+                    auto box = topbar_settings_window::s_customBackdropHighlightBorder;
+                    auto panel = topbar_settings_window::s_contentPanel;
+                    if (sv && box && panel) {
+                        panel.UpdateLayout();
+                        auto t = box.TransformToVisual(panel);
+                        auto pt = t.TransformPoint({ 0.0f, 0.0f });
+                        sv.ChangeView(nullptr, std::max(0.0, static_cast<double>(pt.Y) - 12.0), nullptr, false);
+                    }
+                } catch (...) {}
+            });
+        }
+        s_customScrollTimer.Stop();
+        s_customScrollTimer.Start();
+
+        static DispatcherTimer s_customFadeTimer{ nullptr };
+        if (!s_customFadeTimer) {
+            s_customFadeTimer = DispatcherTimer();
+            s_customFadeTimer.Interval(std::chrono::seconds(5));
+            s_customFadeTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                try { s_customFadeTimer.Stop(); } catch (...) {}
+                topbar_settings_window::s_highlightCustomBackdrop = false;
+                try {
+                    if (auto box = topbar_settings_window::s_customBackdropHighlightBorder) {
+                        box.Background(MakeBrush(0x00, 0, 0, 0));
+                        box.BorderThickness(Thickness{ 0, 0, 0, 0 });
+                    }
+                } catch (...) {}
+            });
+        }
+        s_customFadeTimer.Stop();
+        s_customFadeTimer.Start();
+    });
+}
+
 void CloseTopBarSettingsWindow() {
     if (topbar_settings_window::s_hwnd &&
         IsWindow(topbar_settings_window::s_hwnd)) {
@@ -53413,6 +53587,307 @@ static void ShowPromptIfNeededOnUiThread() {
 }
 
 } // namespace win10_fluent_prompt
+
+namespace theme_mode_prompt {
+static HWND s_hwnd = nullptr;
+static HWND s_islandHwnd = nullptr;
+[[clang::no_destroy]] static wuxh::DesktopWindowXamlSource s_xamlSource{ nullptr };
+static const wchar_t* kPromptClassName = L"TopBarThemeModePromptWnd";
+[[clang::no_destroy]] static std::wstring s_originalMode = L"dark";
+[[clang::no_destroy]] static std::wstring s_previewMode;
+static bool s_committed = false;
+
+static void ApplyThemeModeLiveOnly(const std::wstring& mode) {
+    g_settings.topBarThemeMode = mode;
+    try { topbar_settings_window::ApplyTopBarBackgroundNow(); } catch (...) {}
+    try { RefreshFlyoutBackdropBrushes(); } catch (...) {}
+    try { RebuildAllLiveBlurBrushes(); } catch (...) {}
+    try { ApplyAllControlStyles(); } catch (...) {}
+    try { UpdateClockText(); } catch (...) {}
+    try { RefreshWeatherButtonContent(); } catch (...) {}
+    try { UpdateTaskButtonActivePills(); } catch (...) {}
+}
+
+static LRESULT CALLBACK PromptWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+        case WM_SIZE:
+            if (s_islandHwnd) MoveWindow(s_islandHwnd, 0, 0, LOWORD(l), HIWORD(l), TRUE);
+            return 0;
+        case WM_KEYDOWN:
+            if (w == VK_ESCAPE) {
+                PostMessageW(h, WM_CLOSE, 0, 0);
+                return 0;
+            }
+            break;
+        case WM_CLOSE:
+            if (!s_committed) {
+                Wh_SetStringValue(L"themeModePromptShown", L"1");
+                if (!s_previewMode.empty() && s_previewMode != s_originalMode) {
+                    ApplyThemeModeLiveOnly(s_originalMode);
+                }
+            }
+            DestroyWindow(h);
+            return 0;
+        case WM_DESTROY:
+            try { if (s_xamlSource) s_xamlSource.Close(); } catch (...) {}
+            s_xamlSource = nullptr;
+            s_islandHwnd = nullptr;
+            s_hwnd = nullptr;
+            s_previewMode.clear();
+            return 0;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+
+static void DestroyPromptWindowNow() {
+    if (s_hwnd && IsWindow(s_hwnd)) {
+        s_committed = true;
+        DestroyWindow(s_hwnd);
+    }
+    if (g_modModule) {
+        UnregisterClassW(kPromptClassName, g_modModule);
+    }
+}
+
+static void ShowPromptIfNeededOnUiThread() {
+    if (IsSecondaryMonitorInstance()) return;
+    if (ReadIntSetting(L"themeModePromptShown", 0) != 0) return;
+    if (s_hwnd && IsWindow(s_hwnd)) return;
+
+    s_originalMode = g_settings.topBarThemeMode;
+    if (s_originalMode != L"light" && s_originalMode != L"auto" && s_originalMode != L"custom") {
+        s_originalMode = L"dark";
+    }
+    s_previewMode.clear();
+    s_committed = false;
+
+    WNDCLASSEXW wc{ sizeof(wc) };
+    wc.lpfnWndProc = PromptWndProc;
+    wc.hInstance = g_modModule ? g_modModule : GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = kPromptClassName;
+    RegisterClassExW(&wc);
+
+    RECT mr = GetBarMonitorRect();
+    double dpi = GetBarDpiScale();
+    if (dpi <= 0.0) dpi = 1.0;
+    int W = static_cast<int>(510 * dpi + 0.5);
+    int H = static_cast<int>(390 * dpi + 0.5);
+    int x = mr.left + ((mr.right - mr.left) - W) / 2;
+    int y = mr.top + ((mr.bottom - mr.top) - H) / 2;
+
+    s_hwnd = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+        kPromptClassName, L"Choose TopBar Theme Mode",
+        WS_POPUP | WS_BORDER,
+        x, y, W, H,
+        nullptr, nullptr, wc.hInstance, nullptr);
+    if (!s_hwnd) return;
+
+    DWORD cornerPref = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(s_hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPref, sizeof(cornerPref));
+
+    try {
+        s_xamlSource = wuxh::DesktopWindowXamlSource();
+        auto native = s_xamlSource.as<IDesktopWindowXamlSourceNative>();
+        winrt::check_hresult(native->AttachToWindow(s_hwnd));
+        winrt::check_hresult(native->get_WindowHandle(&s_islandHwnd));
+        RECT rc{};
+        GetClientRect(s_hwnd, &rc);
+        SetWindowPos(s_islandHwnd, nullptr, 0, 0, rc.right, rc.bottom,
+                     SWP_SHOWWINDOW | SWP_NOZORDER | SWP_NOACTIVATE);
+
+        const wui::Color acc = GetSystemAccentColor();
+        const double lum = 0.2126 * (acc.R / 255.0) + 0.7152 * (acc.G / 255.0) + 0.0722 * (acc.B / 255.0);
+        const uint8_t accFg = lum > 0.55 ? 0x10 : 0xFF;
+
+        wuxc::Border root;
+        root.RequestedTheme(ElementTheme::Dark);
+        root.Background(MakeBrush(0xFF, 0x1E, 0x1E, 0x22));
+        root.BorderBrush(MakeBrush(0x30, 0xFF, 0xFF, 0xFF));
+        root.BorderThickness(Thickness{ 1, 1, 1, 1 });
+        root.Padding(Thickness{ 20, 18, 20, 18 });
+
+        wuxc::StackPanel main;
+        main.Spacing(10);
+
+        // Header row with title + close button
+        wuxc::Grid header;
+        {
+            wuxc::ColumnDefinition c0, c1;
+            c0.Width(GridLength{ 1, GridUnitType::Star });
+            c1.Width(GridLength{ 0, GridUnitType::Auto });
+            header.ColumnDefinitions().Append(c0);
+            header.ColumnDefinitions().Append(c1);
+        }
+        wuxc::StackPanel titleCol;
+        titleCol.Spacing(2);
+        wuxc::TextBlock title;
+        title.Text(L"Choose your TopBar theme");
+        title.FontSize(17.0);
+        title.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+        title.Foreground(MakeBrush(0xFF, 0xFF, 0xFF, 0xFF));
+        titleCol.Children().Append(title);
+
+        wuxc::TextBlock subtitle;
+        subtitle.Text(L"Preview any mode live on the TopBar, then click Select to apply.");
+        subtitle.FontSize(12.0);
+        subtitle.Foreground(MakeBrush(0xB0, 0xFF, 0xFF, 0xFF));
+        titleCol.Children().Append(subtitle);
+        wuxc::Grid::SetColumn(titleCol, 0);
+        header.Children().Append(titleCol);
+
+        wuxc::Button closeBtn;
+        closeBtn.Content(iconpacks::MakeInlineGlyph(L"", 12.0, MakeBrush(0xCC, 0xFF, 0xFF, 0xFF)));
+        closeBtn.Width(30);
+        closeBtn.Height(30);
+        closeBtn.Padding(Thickness{ 0, 0, 0, 0 });
+        closeBtn.CornerRadius(MakeCorner(6));
+        closeBtn.Background(MakeBrush(0x00, 0, 0, 0));
+        closeBtn.BorderThickness(Thickness{ 0, 0, 0, 0 });
+        closeBtn.VerticalAlignment(VerticalAlignment::Top);
+        closeBtn.Click([](auto&&, auto&&) {
+            if (s_hwnd && IsWindow(s_hwnd)) PostMessageW(s_hwnd, WM_CLOSE, 0, 0);
+        });
+        wuxc::Grid::SetColumn(closeBtn, 1);
+        header.Children().Append(closeBtn);
+        main.Children().Append(header);
+
+        struct ThemeOption {
+            const wchar_t* key;
+            const wchar_t* glyph;
+            const wchar_t* label;
+            const wchar_t* desc;
+        };
+        const ThemeOption options[] = {
+            { L"dark",   L"", L"Dark Mode",     L"Dark frosted glass with white text and icons" },
+            { L"light",  L"", L"Light Mode",    L"Light frosted glass with dark text and icons" },
+            { L"auto",   L"", L"Follow System", L"Matches your Windows light and dark app theme" },
+            { L"custom", L"", L"Custom",        L"Use your own blur, tint, opacity, and colors" },
+        };
+
+        auto cardList = std::make_shared<std::vector<std::pair<std::wstring, wuxc::Border>>>();
+        auto previewBtns = std::make_shared<std::vector<std::pair<std::wstring, wuxc::Button>>>();
+
+        auto updatePreviewHighlight = [cardList, previewBtns, acc](const std::wstring& activeKey) {
+            for (auto& kv : *cardList) {
+                bool isCur = (kv.first == activeKey);
+                kv.second.BorderBrush(isCur ? MakeBrush(0xD0, acc.R, acc.G, acc.B)
+                                            : MakeBrush(0x20, 0xFF, 0xFF, 0xFF));
+                kv.second.Background(isCur ? MakeBrush(0x1C, acc.R, acc.G, acc.B)
+                                           : MakeBrush(0x10, 0xFF, 0xFF, 0xFF));
+            }
+            for (auto& kv : *previewBtns) {
+                bool isCur = (kv.first == activeKey);
+                kv.second.Content(winrt::box_value(winrt::hstring(isCur ? L"Previewing" : L"Preview")));
+            }
+        };
+
+        for (const auto& opt : options) {
+            std::wstring key(opt.key);
+            wuxc::Border card;
+            card.CornerRadius(MakeCorner(8));
+            card.Background(MakeBrush(0x10, 0xFF, 0xFF, 0xFF));
+            card.BorderBrush(MakeBrush(0x20, 0xFF, 0xFF, 0xFF));
+            card.BorderThickness(Thickness{ 1, 1, 1, 1 });
+            card.Padding(Thickness{ 12, 10, 12, 10 });
+
+            wuxc::Grid row;
+            row.ColumnSpacing(12);
+            {
+                wuxc::ColumnDefinition c0, c1, c2;
+                c0.Width(GridLength{ 0, GridUnitType::Auto });
+                c1.Width(GridLength{ 1, GridUnitType::Star });
+                c2.Width(GridLength{ 0, GridUnitType::Auto });
+                row.ColumnDefinitions().Append(c0);
+                row.ColumnDefinitions().Append(c1);
+                row.ColumnDefinitions().Append(c2);
+            }
+
+            auto icon = iconpacks::MakeInlineGlyph(opt.glyph, 18.0, MakeBrush(0xEE, 0xFF, 0xFF, 0xFF));
+            icon.VerticalAlignment(VerticalAlignment::Center);
+            wuxc::Grid::SetColumn(icon, 0);
+            row.Children().Append(icon);
+
+            wuxc::StackPanel textCol;
+            textCol.Spacing(2);
+            textCol.VerticalAlignment(VerticalAlignment::Center);
+            wuxc::TextBlock nameTb;
+            nameTb.Text(opt.label);
+            nameTb.FontSize(13.5);
+            nameTb.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+            nameTb.Foreground(MakeBrush(0xFF, 0xFF, 0xFF, 0xFF));
+            textCol.Children().Append(nameTb);
+
+            wuxc::TextBlock descTb;
+            descTb.Text(opt.desc);
+            descTb.FontSize(11.5);
+            descTb.Foreground(MakeBrush(0xA6, 0xFF, 0xFF, 0xFF));
+            textCol.Children().Append(descTb);
+            wuxc::Grid::SetColumn(textCol, 1);
+            row.Children().Append(textCol);
+
+            wuxc::StackPanel btnCol;
+            btnCol.Orientation(wuxc::Orientation::Horizontal);
+            btnCol.Spacing(6);
+            btnCol.VerticalAlignment(VerticalAlignment::Center);
+
+            wuxc::Button previewBtn;
+            previewBtn.Content(winrt::box_value(winrt::hstring(L"Preview")));
+            previewBtn.FontSize(12.0);
+            previewBtn.CornerRadius(MakeCorner(6));
+            previewBtn.Padding(Thickness{ 10, 5, 10, 5 });
+            previewBtn.Background(MakeBrush(0x18, 0xFF, 0xFF, 0xFF));
+            previewBtn.Foreground(MakeBrush(0xEE, 0xFF, 0xFF, 0xFF));
+            previewBtn.BorderBrush(MakeBrush(0x28, 0xFF, 0xFF, 0xFF));
+            previewBtn.BorderThickness(Thickness{ 1, 1, 1, 1 });
+            previewBtn.Click([key, updatePreviewHighlight](auto&&, auto&&) {
+                s_previewMode = key;
+                ApplyThemeModeLiveOnly(key);
+                updatePreviewHighlight(key);
+            });
+
+            wuxc::Button selectBtn;
+            selectBtn.Content(winrt::box_value(winrt::hstring(L"Select")));
+            selectBtn.FontSize(12.0);
+            selectBtn.CornerRadius(MakeCorner(6));
+            selectBtn.Padding(Thickness{ 12, 5, 12, 5 });
+            selectBtn.Background(MakeBrush(0xFF, acc.R, acc.G, acc.B));
+            selectBtn.Foreground(MakeBrush(0xFF, accFg, accFg, accFg));
+            selectBtn.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+            selectBtn.BorderThickness(Thickness{ 0, 0, 0, 0 });
+            selectBtn.Click([key](auto&&, auto&&) {
+                s_committed = true;
+                Wh_SetStringValue(L"topBarThemeMode", key.c_str());
+                Wh_SetStringValue(L"themeModePromptShown", L"1");
+                ApplyThemeModeLiveOnly(key);
+                if (s_hwnd && IsWindow(s_hwnd)) PostMessageW(s_hwnd, WM_CLOSE, 0, 0);
+                if (key == L"custom") {
+                    OpenTopBarSettingsToCustomAppearance();
+                }
+            });
+
+            btnCol.Children().Append(previewBtn);
+            btnCol.Children().Append(selectBtn);
+            wuxc::Grid::SetColumn(btnCol, 2);
+            row.Children().Append(btnCol);
+
+            card.Child(row);
+            cardList->emplace_back(key, card);
+            previewBtns->emplace_back(key, previewBtn);
+            main.Children().Append(card);
+        }
+
+        root.Child(main);
+        s_xamlSource.Content(root);
+        ShowWindow(s_hwnd, SW_SHOW);
+        UpdateWindow(s_hwnd);
+    } catch (...) {
+        DestroyPromptWindowNow();
+    }
+}
+
+} // namespace theme_mode_prompt
 
 namespace topbar_about_pc_window {
 namespace wux  = winrt::Windows::UI::Xaml;
@@ -59063,7 +59538,7 @@ static ULONGLONG ReadNotificationDbStamp() {
 }
 
 // ---------------------------------------------------------------------------
-// Transparent XAML Popup Host (Xaml_WindowedPopupClass — zero black square!)
+// Transparent XAML Popup Host (Xaml_WindowedPopupClass - zero black square!)
 // ---------------------------------------------------------------------------
 [[clang::no_destroy]] static wuxc::Primitives::Popup g_notifPopup{ nullptr };
 [[clang::no_destroy]] static wuxc::Border g_popupRoot{ nullptr };
@@ -67006,17 +67481,26 @@ void ReloadTopBarFully() {
 }
 
 void RegisterAppBar(HWND hwnd) {
+    if (!hwnd) return;
     APPBARDATA data{};
     data.cbSize = sizeof(data);
     data.hWnd = hwnd;
     data.uCallbackMessage = WM_APPBAR_CALLBACK;
     if (SHAppBarMessage(ABM_NEW, &data)) {
         g_appBarRegistered = true;
+        return;
+    }
+    // If the window was already registered with the shell (e.g. after TaskbarCreated),
+    // remove the stale registration first and re-register cleanly.
+    SHAppBarMessage(ABM_REMOVE, &data);
+    if (SHAppBarMessage(ABM_NEW, &data)) {
+        g_appBarRegistered = true;
     }
 }
 
 void UnregisterAppBar(HWND hwnd) {
-    if (!g_appBarRegistered) {
+    if (!hwnd) {
+        g_appBarRegistered = false;
         return;
     }
     APPBARDATA data{};
@@ -67154,7 +67638,7 @@ wuxm::Brush CreateBackdropMaterialBrush(UIElement const& element,
     // Mica reads as a heavy, low-contrast blur of the wallpaper; acrylic is a
     // lighter blur with a stronger tint. Both sample what is behind the window.
     float blur = 30.0f;
-    float sat = static_cast<float>(g_settings.globalBlurSaturation) / 100.0f;
+    float sat = static_cast<float>(GetEffectiveGlobalBlurSaturation()) / 100.0f;
     wui::Color tint = wui::ColorHelper::FromArgb(0, 0, 0, 0);
     if (mode == TopBarBackdropMode::Mica) {
         blur = 60.0f;
@@ -67178,11 +67662,11 @@ wuxm::Brush CreateBackdropMaterialBrush(UIElement const& element,
     // brush samples what is behind its visual, so that layer could end up
     // showing the wallpaper instead of the material beneath it. A single brush
     // guarantees Blur / Saturation / Tint keep working with every material.
-    const float userBlur = static_cast<float>(g_settings.globalBlurAmount);
+    const float userBlur = static_cast<float>(GetEffectiveGlobalBlurAmount());
     if (std::isfinite(userBlur) && userBlur > blur) blur = userBlur;
     wui::Color userTint{};
-    if (ParseBarColor(g_settings.topBarBackgroundColor,
-                      g_settings.topBarBackgroundOpacity, &userTint) &&
+    if (ParseBarColor(GetEffectiveGlobalBackgroundColor(),
+                      GetEffectiveGlobalBackgroundOpacity(), &userTint) &&
         userTint.A > 0) {
         // Source-over: the user's tint sits on top of the material tint.
         const float a = userTint.A / 255.0f;
@@ -69082,7 +69566,7 @@ LRESULT CALLBACK TopBarWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lP
     if (message == g_taskbarCreatedMsg && g_taskbarCreatedMsg != 0) {
         g_shellStartHookReady = false;
         SendTrayHello();
-        g_appBarRegistered = false;
+        UnregisterAppBar(hwnd);
         RegisterAppBar(hwnd);
         PositionAppBar(hwnd, g_barHeightPx);
         g_taskbarButtonRectsValid = false;
@@ -70063,6 +70547,11 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
 
         RunInBackground([] {
             if (WaitForSingleObject(g_stopEvent, 1800) == WAIT_OBJECT_0) return;
+            if (!IsSecondaryMonitorInstance() && ReadIntSetting(L"themeModePromptShown", 0) == 0) {
+                RunOnUiThread([] {
+                    try { theme_mode_prompt::ShowPromptIfNeededOnUiThread(); } catch (...) {}
+                });
+            }
             if (GetWindowsBuildNumber() < 22000 && !iconpacks::HasSegoeFluentIcons()) {
                 RunOnUiThread([] {
                     try { win10_fluent_prompt::ShowPromptIfNeededOnUiThread(); } catch (...) {}
@@ -70741,6 +71230,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
 
         topbar_settings_window::DestroySettingsWindowNow();
         win10_fluent_prompt::DestroyPromptWindowNow();
+        theme_mode_prompt::DestroyPromptWindowNow();
         DestroyAboutPcWindowNow();
         DestroyCpuTempSetupWindowNow();
         DestroyTrayClientWindow();
@@ -71569,7 +72059,7 @@ void LoadSettings() {
     g_settings.globalBlurAmount = ReadIntSetting(L"globalBlurAmount", 60);
     if (g_settings.globalBlurAmount < 0) g_settings.globalBlurAmount = 0;
     if (g_settings.globalBlurAmount > 100) g_settings.globalBlurAmount = 100;
-    g_settings.globalBlurSaturation = ReadIntSetting(L"globalBlurSaturation", 200);
+    g_settings.globalBlurSaturation = ReadIntSetting(L"globalBlurSaturation", 100);
     g_settings.globalBlurSaturation =
         std::clamp(g_settings.globalBlurSaturation, 0, 400);
     g_settings.flyoutAnimation = GetStringSettingCopy(L"flyoutAnimation");
@@ -72794,7 +73284,7 @@ void WhTool_ModUninit() {
 #if TOPBAR_HAS_MEDIA_CONTROL
     try { media::StopWatcher(); } catch (...) {}
 #endif
-    if (g_topBarHwnd && g_appBarRegistered) {
+    if (g_topBarHwnd) {
         APPBARDATA data{};
         data.cbSize = sizeof(data);
         data.hWnd = g_topBarHwnd;
@@ -72822,6 +73312,15 @@ void WhTool_ModUninit() {
                 try { if (g_networkTimer) g_networkTimer.Stop(); } catch (...) {}
                 try { if (g_mediaStateTimer) g_mediaStateTimer.Stop(); } catch (...) {}
                 try { if (g_mediaVisualizerTimer) g_mediaVisualizerTimer.Stop(); } catch (...) {}
+                try { if (g_mediaProgressTimer) g_mediaProgressTimer.Stop(); } catch (...) {}
+                try { if (g_resourceFlyoutTimer) g_resourceFlyoutTimer.Stop(); } catch (...) {}
+                try { if (g_bleedTimer) g_bleedTimer.Stop(); } catch (...) {}
+                try { if (g_topBarAutoHideTimer) g_topBarAutoHideTimer.Stop(); } catch (...) {}
+                try { if (live_notif_popup::g_notifDbWatchTimer) live_notif_popup::g_notifDbWatchTimer.Stop(); } catch (...) {}
+                try { if (g_wifiAutoRefreshTimer) g_wifiAutoRefreshTimer.Stop(); } catch (...) {}
+                try { if (g_bluetoothAutoRefreshTimer) g_bluetoothAutoRefreshTimer.Stop(); } catch (...) {}
+                try { if (g_netFlyoutTimer) g_netFlyoutTimer.Stop(); } catch (...) {}
+                try { if (g_thumbLivenessTimer) g_thumbLivenessTimer.Stop(); } catch (...) {}
             });
         }
     } catch (...) {}
@@ -72838,26 +73337,38 @@ void WhTool_ModUninit() {
         PostThreadMessage(g_hookThreadId, WM_QUIT, 0, 0);
     }
 
-    if (g_searchKeyHook) {
-        g_searchKeyHook = nullptr;
-    }
-    if (g_childFlyoutMouseHook) {
-        g_childFlyoutMouseHook = nullptr;
-    }
     if (g_hookThread) {
+        WaitForSingleObject(g_hookThread, 300);
         CloseHandle(g_hookThread);
         g_hookThread = nullptr;
         g_hookThreadId = 0;
     }
+    if (g_searchKeyHook) {
+        UnhookWindowsHookEx(g_searchKeyHook);
+        g_searchKeyHook = nullptr;
+    }
+    if (g_childFlyoutMouseHook) {
+        UnhookWindowsHookEx(g_childFlyoutMouseHook);
+        g_childFlyoutMouseHook = nullptr;
+    }
     if (g_topBarThread) {
+        WaitForSingleObject(g_topBarThread, 400);
         CloseHandle(g_topBarThread);
         g_topBarThread = nullptr;
     }
 
+    std::vector<HANDLE> workerHandles;
     {
         std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
-        for (HANDLE h : g_workerThreads) CloseHandle(h);
-        g_workerThreads.clear();
+        workerHandles.swap(g_workerThreads);
+    }
+    if (!workerHandles.empty()) {
+        for (size_t off = 0; off < workerHandles.size(); off += MAXIMUM_WAIT_OBJECTS) {
+            DWORD count = static_cast<DWORD>(
+                std::min<size_t>(MAXIMUM_WAIT_OBJECTS, workerHandles.size() - off));
+            WaitForMultipleObjects(count, workerHandles.data() + off, TRUE, 300);
+        }
+        for (HANDLE h : workerHandles) CloseHandle(h);
     }
 
     if (g_stopEvent) {
