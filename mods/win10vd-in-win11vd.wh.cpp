@@ -322,12 +322,12 @@ bool ResolveDwm(HMODULE dwm) {
     auto flush = GetProcAddress(dwm, "DwmFlush");
     if (!begin || !window || !end || !flush) return false;
     void *namedBegin = nullptr, *namedWindow = nullptr, *namedEnd = nullptr;
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK dwmapiDllHooks[] = {
         {{L"DwmpBeginTransitionRequestWithGUID"}, &namedBegin, nullptr},
         {{L"DwmpTransitionWindow"}, &namedWindow, nullptr},
         {{L"DwmpEndTransitionRequest"}, &namedEnd, nullptr},
     };
-    if (!WindhawkUtils::HookSymbols(dwm, hooks, ARRAYSIZE(hooks)) ||
+    if (!WindhawkUtils::HookSymbols(dwm, dwmapiDllHooks, ARRAYSIZE(dwmapiDllHooks)) ||
         namedBegin != reinterpret_cast<void*>(begin) ||
         namedWindow != reinterpret_cast<void*>(window) ||
         namedEnd != reinterpret_cast<void*>(end)) {
@@ -355,7 +355,7 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
     PopupOldFn popupOld = nullptr;
     PreferenceFn preference = nullptr;
 
-    WindhawkUtils::SYMBOL_HOOK shellHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
         {{L"private: long __cdecl CVirtualDesktopHotkeyHandler::_CycleInDirection(enum VirtualDesktopSwitchDirection)"}, reinterpret_cast<void**>(&cycle), nullptr},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::SwitchDesktopWithAnimation(struct IVirtualDesktop *)"}, reinterpret_cast<void**>(&animated), nullptr, true},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::SwitchDesktop(struct IVirtualDesktop *)"}, reinterpret_cast<void**>(&g_switch), nullptr, true},
@@ -367,7 +367,7 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
         {{L"public: virtual long __cdecl CVirtualDesktopManager::GetAdjacentDesktop(struct IVirtualDesktop *,unsigned int,struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&adjacent), nullptr, true},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::GetAdjacentDesktopInternal(struct IVirtualDesktop *,unsigned int,struct IVirtualDesktop * *)"}, reinterpret_cast<void**>(&adjacentInternal), nullptr, true},
     };
-    if (!WindhawkUtils::HookSymbols(shell, shellHooks, ARRAYSIZE(shellHooks))) return false;
+    if (!WindhawkUtils::HookSymbols(shell, twinuiPcshellHooks, ARRAYSIZE(twinuiPcshellHooks))) return false;
 
     if (!g_switch || animated == g_switch) animated = nullptr;
     if (!g_switchMonitor || animatedMonitor == g_switchMonitor) animatedMonitor = nullptr;
@@ -376,13 +376,13 @@ bool InstallHooks(HMODULE shell, HMODULE twin) {
         reinterpret_cast<void*>(animated) == reinterpret_cast<void*>(animatedMonitor)) return false;
 
     if (twin) {
-        WindhawkUtils::SYMBOL_HOOK twinHooks[] = {
+        WindhawkUtils::SYMBOL_HOOK twinuiDllHooks[] = {
         {{L"public: virtual long __cdecl CAudioFlyoutController::VirtualDesktopSwitched(struct IVirtualDesktop *)"}, reinterpret_cast<void**>(&popupOld), nullptr, true},
         {{L"public: virtual long __cdecl CAudioFlyoutController::VirtualDesktopSwitched(struct IVirtualDesktop *,enum VirtualDesktopSwitchType)"}, reinterpret_cast<void**>(&popup), nullptr, true},
         {{L"public: virtual bool __cdecl CSwitchThumbnailDeviceManager::AnimationsEnabled(void)"}, reinterpret_cast<void**>(&preference), nullptr, true},
         {{L"private: long __cdecl CDCompAbstractThumbnail::_AddTransition(unsigned int,unsigned int,struct TA_TIMINGFUNCTION *,struct IUIAnimationStoryboard2 *,struct IUIAnimationVariable2 *,double * const,unsigned int,bool)"}, reinterpret_cast<void**>(&timing), nullptr, true},
         };
-        if (!WindhawkUtils::HookSymbols(twin, twinHooks, ARRAYSIZE(twinHooks))) {
+        if (!WindhawkUtils::HookSymbols(twin, twinuiDllHooks, ARRAYSIZE(twinuiDllHooks))) {
             popup = nullptr;
             popupOld = nullptr;
             preference = nullptr;
