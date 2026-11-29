@@ -2,7 +2,7 @@
 // @id              mosaik
 // @name            Mosaik
 // @description     Arrange all open windows across all monitors with one hotkey, sized by how much you use each app
-// @version         2.1.0
+// @version         3.0.0
 // @author          laurensanp
 // @github          https://github.com/laurensanp
 // @homepage        https://github.com/laurensanp/mosaik
@@ -18,8 +18,7 @@
 Arranges all your open app windows across all monitors with one hotkey, sized
 by how much you use each app. Press **Ctrl+Alt+W** to arrange, **Ctrl+Alt+R**
 to put every window back where it was. Windows only move when you press a
-hotkey, plus two optional helpers: dock memory and the screen-share guard
-(below).
+hotkey, plus one optional helper: dock memory (below).
 
 ![Five apps arranged by Mosaik on one
 monitor](https://raw.githubusercontent.com/laurensanp/mosaik/95335922cbbccc911ff82c0f7f17bb88e7aae497/windhawk/screenshot.png)
@@ -50,27 +49,6 @@ monitor](https://raw.githubusercontent.com/laurensanp/mosaik/95335922cbbccc911ff
   those monitors comes back, or a new one if there is none yet. Only after
   you used the tile hotkey since Windhawk started; can be turned off
   (Follow monitor changes).
-* **Screen-share guard:** while Discord, Teams, Slack... share your screen,
-  chats and mail (WhatsApp, Telegram, Signal, Outlook, Thunderbird) leave the
-  main monitor for another one, or are minimized if you have only one. They
-  come back when sharing ends. Both lists are in the settings; an empty
-  Private apps list turns it off.
-
-## How screen sharing is detected
-
-Windows records in your user registry when an app captures the screen with
-Windows.Graphics.Capture, the way Discord, Teams and browsers share a screen
-or window. The guard counts an app from **Screen sharing apps** as sharing
-from that record's start until its stop, checked every 2 seconds, without
-admin rights. Limits:
-
-* Apps that capture another way (older Zoom versions, OBS with display
-  capture set to DXGI or BitBlt) leave no record and aren't noticed.
-* Windows doesn't say which monitor is shared, so the **main monitor** is
-  assumed. Share a window or the main monitor to be safe.
-* Google Meet and other meetings in the browser count only if you add the
-  browser (e.g. `chrome`) to Screen sharing apps; then any capture by the
-  browser counts.
 
 ## How it differs from other tiling mods
 
@@ -226,18 +204,6 @@ Also available as a standalone PowerShell version:
     things settle: the last layout used with that set of monitors comes back if
     there is one, else a new one. Only after you used the tile hotkey since
     Windhawk started.
-- streamApps: [Discord, ms-teams, msteams, Teams, Zoom, slack, obs64]
-  $name: Screen sharing apps
-  $description: >-
-    Call and streaming apps. While one of them shares the screen (as Windows
-    records it, see the readme), private apps leave the main monitor.
-- privateApps: [WhatsApp, WhatsApp.Root, Telegram, Signal, OUTLOOK, olk,
-    thunderbird]
-  $name: Private apps
-  $description: >-
-    Chats and mail that shouldn't be seen while sharing: moved to another
-    monitor (minimized if there is only one) and put back when sharing ends.
-    Leave empty to turn the screen-share guard off.
 */
 // ==/WindhawkModSettings==
 
@@ -246,7 +212,6 @@ Also available as a standalone PowerShell version:
 #include <dwmapi.h>
 #include <sddl.h>
 #include <shellapi.h>
-#include <tlhelp32.h>
 #include <windhawk_utils.h>
 
 #include <algorithm>
@@ -282,8 +247,6 @@ struct Settings {
     std::vector<std::wstring> gameFolders;
     bool learnWeights = false;
     bool followMonitors = true;
-    std::vector<std::wstring> streamApps;
-    std::vector<std::wstring> privateApps;
     // Both directions: "code" -> "chrome" and "chrome" -> "code".
     std::map<std::wstring, std::wstring> partners;
 };
@@ -499,8 +462,6 @@ std::shared_ptr<Settings> LoadSettings() {
     s->gameFolders = ReadListSetting(L"gameFolders");
     s->learnWeights = Wh_GetIntSetting(L"learnWeights") != 0;
     s->followMonitors = Wh_GetIntSetting(L"followMonitors") != 0;
-    s->streamApps = ReadListSetting(L"streamApps");
-    s->privateApps = ReadListSetting(L"privateApps");
     if (s->learnWeights) {
         // Suggestions the user accepted.
         for (const auto& [app, weight] :
@@ -532,15 +493,6 @@ std::shared_ptr<Settings> LoadSettings() {
 bool Contains(const std::vector<std::wstring>& list,
               const std::wstring& value) {
     return std::find(list.begin(), list.end(), value) != list.end();
-}
-
-// The stream app sharing the screen now, "" = none (screen-share guard).
-std::wstring g_sharingApp;
-
-// While sharing, private apps stay where the guard put them: tiling, dock
-// memory and undo leave them out (all on the hotkey thread, no lock needed).
-bool HeldByGuard(const Settings& settings, const std::wstring& name) {
-    return !g_sharingApp.empty() && Contains(settings.privateApps, name);
 }
 
 // "Ctrl+Alt+W" -> modifiers and virtual key. Supports Ctrl, Alt, Shift, Win
@@ -1255,23 +1207,6 @@ std::wstring AppNameFromPath(const std::wstring& path) {
     return file;
 }
 
-// The app of a capture record in the registry: a desktop app's path with #
-// for \ ("C:#...#Discord.exe" -> "discord"), or a store app's package
-// ("MSTeams_8wekyb3d8bbwe" -> "msteams").
-std::wstring ConsentAppName(std::wstring key, bool packaged) {
-    if (!packaged) {
-        std::replace(key.begin(), key.end(), L'#', L'\\');
-        return AppNameFromPath(key);
-    }
-    key = key.substr(0, key.find(L'_'));
-    return ToLower(key.substr(key.find_last_of(L'.') + 1));
-}
-
-// Capturing now: started and not stopped since.
-bool CaptureInUse(ULONGLONG start, ULONGLONG stop) {
-    return start && stop < start;
-}
-
 // Which saved window each open window takes: the next unused one of the same
 // app, in order (-1 = none, it stays where it is).
 std::vector<int> MatchSaved(const std::vector<std::wstring>& names,
@@ -1596,7 +1531,7 @@ TilePlan PlanTiling(const Settings& settings) {
     std::vector<Item> items;
     for (HWND hwnd : GetAppWindows()) {
         AppInfo app = GetAppInfo(hwnd, settings);
-        if (app.w <= 0 || !CanMove(hwnd) || HeldByGuard(settings, app.name)) {
+        if (app.w <= 0 || !CanMove(hwnd)) {
             continue;
         }
         Item item;
@@ -1760,7 +1695,7 @@ void RestoreSavedLayout(const std::vector<SavedWindow>& saved,
     std::vector<std::wstring> names;
     for (HWND hwnd : GetAppWindows()) {
         AppInfo app = GetAppInfo(hwnd, settings);
-        if (app.w > 0 && !HeldByGuard(settings, app.name)) {
+        if (app.w > 0) {
             items.push_back({.hwnd = hwnd});
             names.push_back(app.name);
         }
@@ -1845,158 +1780,11 @@ void RestorePlacement(HWND hwnd, WINDOWPLACEMENT wp) {
     }
 }
 
-void RestoreWindows(const Settings& settings) {
+void RestoreWindows() {
     HWND focus = GetForegroundWindow();
     for (auto it = g_undo.begin(); it != g_undo.end();) {
-        // Held by the screen-share guard: stays saved for a later undo.
-        if (IsWindow(it->first) &&
-            HeldByGuard(settings, GetAppInfo(it->first, settings).name)) {
-            ++it;
-            continue;
-        }
         RestorePlacement(it->first, it->second);
         it = g_undo.erase(it);
-    }
-    Refocus(focus);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Screen-share guard (polled every 2 seconds)
-
-// Windows notes in the user's registry when an app captures the screen with
-// Windows.Graphics.Capture (what Discord, Teams and browsers use to share a
-// screen or window): LastUsedTimeStart, and LastUsedTimeStop once it ends.
-constexpr const wchar_t* kCaptureKeys[] = {
-    L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\"
-    L"ConsentStore\\graphicsCaptureProgrammatic",
-    L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\"
-    L"ConsentStore\\graphicsCaptureWithoutBorder",
-};
-
-// Process names (lowercase, no .exe) that are running.
-std::vector<std::wstring> GetRunningApps() {
-    std::vector<std::wstring> names;
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) {
-        return names;
-    }
-    PROCESSENTRY32 pe{sizeof(pe)};
-    for (BOOL ok = Process32First(snap, &pe); ok;
-         ok = Process32Next(snap, &pe)) {
-        names.push_back(AppNameFromPath(pe.szExeFile));
-    }
-    CloseHandle(snap);
-    return names;
-}
-
-// The stream app that is capturing the screen right now, or "".
-std::wstring GetSharingApp(const Settings& settings) {
-    std::vector<std::wstring> running;
-    for (const wchar_t* path : kCaptureKeys) {
-        for (bool packaged : {true, false}) {
-            std::wstring keyPath = path;
-            if (!packaged) {
-                keyPath += L"\\NonPackaged";
-            }
-            HKEY key;
-            if (RegOpenKeyEx(HKEY_CURRENT_USER, keyPath.c_str(), 0, KEY_READ,
-                             &key) != ERROR_SUCCESS) {
-                continue;
-            }
-            WCHAR sub[1024];
-            for (DWORD i = 0;; i++) {
-                DWORD len = ARRAYSIZE(sub);
-                if (RegEnumKeyEx(key, i, sub, &len, nullptr, nullptr, nullptr,
-                                 nullptr) != ERROR_SUCCESS) {
-                    break;
-                }
-                std::wstring app = ConsentAppName(sub, packaged);
-                if (!Contains(settings.streamApps, app)) {
-                    continue;
-                }
-                ULONGLONG start = 0;
-                ULONGLONG stop = 0;
-                DWORD size = sizeof(start);
-                RegGetValue(key, sub, L"LastUsedTimeStart", RRF_RT_QWORD,
-                            nullptr, &start, &size);
-                size = sizeof(stop);
-                RegGetValue(key, sub, L"LastUsedTimeStop", RRF_RT_QWORD,
-                            nullptr, &stop, &size);
-                if (!CaptureInUse(start, stop)) {
-                    continue;
-                }
-                // A crashed app never writes the stop time: it must still run
-                // (packaged apps run under another name, so they aren't
-                // checked).
-                if (!packaged) {
-                    if (running.empty()) {
-                        running = GetRunningApps();
-                    }
-                    if (!Contains(running, app)) {
-                        continue;
-                    }
-                }
-                RegCloseKey(key);
-                return app;
-            }
-            RegCloseKey(key);
-        }
-    }
-    return L"";
-}
-
-// Private app windows moved away while sharing, and how they were before.
-std::map<HWND, WINDOWPLACEMENT> g_guarded;
-
-void EndShareGuard() {
-    for (const auto& [hwnd, wp] : g_guarded) {
-        RestorePlacement(hwnd, wp);
-    }
-    g_guarded.clear();
-}
-
-// While a stream app shares the screen, private apps (chats, mail) leave the
-// main monitor (assumed to be the shared one) for the next one, or are
-// minimized if there is only one. They come back when sharing ends.
-void GuardScreenShare(const Settings& settings) {
-    std::wstring sharing =
-        settings.privateApps.empty() ? L"" : GetSharingApp(settings);
-    if (sharing != g_sharingApp) {
-        Wh_Log(L"Screen sharing: %s",
-               sharing.empty() ? L"ended" : sharing.c_str());
-        g_sharingApp = sharing;
-    }
-    if (sharing.empty()) {
-        EndShareGuard();
-        return;
-    }
-    std::vector<Screen> screens = GetScreens();
-    if (screens.empty()) {
-        return;
-    }
-    HWND focus = GetForegroundWindow();
-    for (HWND hwnd : GetAppWindows()) {
-        if (IsIconic(hwnd) ||
-            MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) !=
-                screens[0].monitor ||
-            !Contains(settings.privateApps, GetAppInfo(hwnd, settings).name)) {
-            continue;
-        }
-        WINDOWPLACEMENT wp{sizeof(wp)};
-        if (!g_guarded.contains(hwnd) && GetWindowPlacement(hwnd, &wp)) {
-            g_guarded[hwnd] = wp;
-        }
-        if (screens.size() == 1) {
-            ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
-            continue;
-        }
-        // Same size (at most the other monitor's), centred there.
-        RECT v = GetVisibleRect(hwnd);
-        const RECT& a = screens[1].work;
-        int w = (int)std::min(v.right - v.left, a.right - a.left);
-        int h = (int)std::min(v.bottom - v.top, a.bottom - a.top);
-        PlaceWindow(hwnd, a.left + (a.right - a.left - w) / 2,
-                    a.top + (a.bottom - a.top - h) / 2, w, h);
     }
     Refocus(focus);
 }
@@ -2220,6 +2008,8 @@ Usage LoadRecentUsage() {
 void ForgetUsage() {
     for (int i = 0; i < kUsageDays; i++) {
         Wh_DeleteValue(UsageValueName(i).c_str());
+        // Unprefixed values of the 2.0.x dev builds.
+        Wh_DeleteValue((L"usage" + std::to_wstring(i)).c_str());
     }
     g_usageToday = {};
     g_usageDirty = false;
@@ -2576,7 +2366,6 @@ DWORD WINAPI HotkeyThread(void* readyEvent) {
             SampleUsage(*settings);
             if (!g_hold.timer) {
                 CheckMonitorSet(*settings);
-                GuardScreenShare(*settings);
             }
         } else if (msg.message == WM_TIMER && msg.wParam == g_hold.timer) {
             OnHoldTimer();
@@ -2592,7 +2381,7 @@ DWORD WINAPI HotkeyThread(void* readyEvent) {
             if (g_hold.timer) {
                 EndHold(false);
             }
-            RestoreWindows(*GetSettings());
+            RestoreWindows();
         } else if (msg.message == kMsgReloadSettings) {
             RegisterHotkeys(*GetSettings());
             if (!GetSettings()->learnWeights) {
@@ -2605,8 +2394,6 @@ DWORD WINAPI HotkeyThread(void* readyEvent) {
     }
     KillTimer(nullptr, tick);
     SaveUsage();
-    // Turned off while sharing: private apps come back.
-    EndShareGuard();
     UnregisterHotKey(nullptr, kHotkeyTile);
     UnregisterHotKey(nullptr, kHotkeyRestore);
     return 0;
