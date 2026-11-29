@@ -606,6 +606,9 @@ LRESULT CALLBACK MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             SetTimer(hWnd, TIMER_CONNECT, 1000, nullptr);
             return 0;
 
+        case WM_CLOSE:
+            return 0;
+
         case WM_DESTROY:
             KillTimer(hWnd, TIMER_CONNECT);
             g_hWndMsg = nullptr;
