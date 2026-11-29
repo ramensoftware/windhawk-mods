@@ -15,6 +15,20 @@
 
 Adds a customizable barrier ("stickiness") between multiple monitors so the mouse cursor does not accidentally drift onto an adjacent display.
 
+## Mod authorship
+
+If this pull request introduces a new mod, please complete the section below.
+
+This mod was created by:
+
+- - [ ] The submitter, without AI assistance
+- - [ ] The submitter, with AI assistance
+- - [ ] Claude
+- - [ ] ChatGPT
+- - [ ] Gemini
+- - [ ] Another AI (please specify): 
+- - [ ] Other (please specify): 
+
 ## Features
 * **Adjustable resistance:** Set how many pixels you need to push against a monitor edge before crossing over.
 * **Hard lock mode:** Completely block crossing between displays unless a bypass key (`Ctrl`, `Shift`, or `Alt`) is held.
