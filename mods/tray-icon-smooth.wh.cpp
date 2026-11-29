@@ -5,7 +5,7 @@
 // @description     Fixes jagged tray icons by downscaling oversized icons with a high-quality filter (Lanczos 3 / Lanczos 2 / Mitchell / Area)
 // @description:pt  Corrige ícones serrilhados na bandeja reduzindo ícones grandes com filtro de alta qualidade (Lanczos 3 / Lanczos 2 / Mitchell / Area)
 // @version         1.0.0
-// @author          frank
+// @author          frankinyu_SKETCH
 // @github          https://github.com/franKinyuSKETCH
 // @include         explorer.exe
 // @compilerOptions -lcomctl32 -lgdi32 -luser32
