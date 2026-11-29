@@ -52,7 +52,7 @@ At the start of autoscroll, the pointer indicates vertical, horizontal, or both 
 ### Additional features
 
 - **Smoothing** softens the edges of autoscroll and selection pointers.
-- **Transparency** adjusts the visibility of recognized pointers while using the mouse and after a pause.
+- **Transparency** adjusts the visibility of recognized pointers, including the mod’s replacements, during active use and while idle.
 
 The interface is available in English, Russian, Spanish, German, Brazilian Portuguese, and Simplified Chinese.
 
