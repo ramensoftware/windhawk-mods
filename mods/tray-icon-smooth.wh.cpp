@@ -7,21 +7,8 @@
 // @version         1.0.0
 // @author          frank
 // @github          https://github.com/franKinyuSKETCH
-// @include         *
-// @exclude         explorer.exe
-// @exclude         windhawk.exe
-// @exclude         dwm.exe
-// @exclude         csrss.exe
-// @exclude         smss.exe
-// @exclude         lsass.exe
-// @exclude         services.exe
-// @exclude         wininit.exe
-// @exclude         winlogon.exe
-// @exclude         svchost.exe
-// @exclude         conhost.exe
-// @exclude         fontdrvhost.exe
-// @exclude         MsMpEng.exe
-// @compilerOptions -lgdi32 -lshell32 -luser32 -lole32 -lwindowscodecs
+// @include         explorer.exe
+// @compilerOptions -lcomctl32 -lgdi32 -luser32 -lole32 -lwindowscodecs
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -32,9 +19,10 @@ Many apps hand the notification area (system tray) an icon that is bigger than
 the tray slot, such as a 32x32 icon for a 16x16 or 20x20 slot. Windows then
 shrinks it with a basic filter, and the icon looks jagged.
 
-This mod hooks `Shell_NotifyIconW` / `Shell_NotifyIconA` in each app, and
-before the icon reaches the taskbar it resizes it to the exact tray size for
-the current DPI with a high-quality filter.
+This mod runs only in `explorer.exe`. When an app adds or updates a tray icon,
+the request reaches the taskbar window, and the mod resizes the icon to the
+exact tray size for the current DPI with a high-quality filter before the
+taskbar uses it. Apps themselves are never injected.
 
 ![Before and after, zoomed in](https://raw.githubusercontent.com/franKinyuSKETCH/windhawk-mod-images/main/tray-icon-smooth/before-after.png)
 
@@ -66,8 +54,8 @@ the current DPI with a high-quality filter.
 
 ## Notes
 
-* Apps update their tray icon when they start, so restart an app (or sign
-  out) to see the effect on icons that were already in the tray.
+* Apps send their tray icon when they start, so restart an app (or sign out)
+  to see the effect on icons that were already in the tray.
 * The tray size is read from the taskbar's DPI (16x16 at 100%, 20x20 at 125%,
   24x24 at 150%, 32x32 at 200%).
 */
@@ -104,8 +92,10 @@ the current DPI with a high-quality filter.
 
 #include <windows.h>
 #include <shellapi.h>
+#include <windhawk_utils.h>
 #include <wincodec.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -144,7 +134,6 @@ struct ModSettings {
 
 std::mutex g_mutex;
 ModSettings g_settings;
-std::wstring g_processName;
 
 using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
 using GetSystemMetricsForDpi_t = int(WINAPI*)(int, UINT);
@@ -686,8 +675,8 @@ HICON CreateHIconFromBGRA(const std::vector<uint8_t>& pixels, int width, int hei
 
 // ==================== PROCESSAMENTO PRINCIPAL ====================
 
-void GetTargetTraySize(int& outW, int& outH, UINT& outDpi) {
-    HWND hTray = FindWindowW(L"Shell_TrayWnd", nullptr);
+
+void GetTargetTraySize(HWND hTray, int& outW, int& outH, UINT& outDpi) {
     outDpi = 96;
     if (hTray && pGetDpiForWindow) {
         UINT d = pGetDpiForWindow(hTray);
@@ -703,12 +692,36 @@ void GetTargetTraySize(int& outW, int& outH, UINT& outDpi) {
     if (outH <= 0) outH = 16;
 }
 
-HICON ProcessTrayIcon(HICON origIcon) {
+// Returns the executable name (e.g. "Discord.exe") of the process that owns
+// the given window, or "<unknown>".
+std::wstring GetWindowProcessName(HWND hWnd) {
+    DWORD pid = 0;
+    if (!hWnd || !GetWindowThreadProcessId(hWnd, &pid) || !pid) {
+        return L"<unknown>";
+    }
+
+    HANDLE hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProcess) {
+        return L"<unknown>";
+    }
+
+    wchar_t path[MAX_PATH] = {};
+    DWORD size = ARRAYSIZE(path);
+    std::wstring name = L"<unknown>";
+    if (QueryFullProcessImageNameW(hProcess, 0, path, &size)) {
+        const wchar_t* slash = wcsrchr(path, L'\\');
+        name = slash ? (slash + 1) : path;
+    }
+    CloseHandle(hProcess);
+    return name;
+}
+
+HICON ProcessTrayIcon(HICON origIcon, HWND hTray, const std::wstring& processName) {
     if (!origIcon) return origIcon;
 
     int dstW = 16, dstH = 16;
     UINT trayDpi = 96;
-    GetTargetTraySize(dstW, dstH, trayDpi);
+    GetTargetTraySize(hTray, dstW, dstH, trayDpi);
 
     ImageBGRA src;
     if (!ExtractHIconBGRA(origIcon, src)) {
@@ -726,7 +739,7 @@ HICON ProcessTrayIcon(HICON origIcon) {
         logOnce = g_settings.logOncePerIcon;
 
         for (const auto& rule : g_settings.customIcons) {
-            if (EqualsIgnoreCase(rule.processName, g_processName)) {
+            if (EqualsIgnoreCase(rule.processName, processName)) {
                 if (!rule.hasHashFilter || rule.onlyIfHash == src.hash) {
                     customPath = rule.iconPath;
                     break;
@@ -751,7 +764,7 @@ HICON ProcessTrayIcon(HICON origIcon) {
     if (!isCustom && src.width == dstW && src.height == dstH) {
         if (shouldLog) {
             Wh_Log(L"[%s] HICON=%dx%d == Tray=%dx%d (DPI=%u) | hash=0x%016llX | Kept original",
-                   g_processName.c_str(), src.width, src.height, dstW, dstH, trayDpi,
+                   processName.c_str(), src.width, src.height, dstW, dstH, trayDpi,
                    static_cast<unsigned long long>(src.hash));
         }
         return origIcon;
@@ -761,7 +774,7 @@ HICON ProcessTrayIcon(HICON origIcon) {
     if (!isCustom && src.width < dstW && src.height < dstH) {
         if (shouldLog) {
             Wh_Log(L"[%s] HICON=%dx%d < Tray=%dx%d (DPI=%u) | hash=0x%016llX | Smaller than the tray (use customIcons to replace it)",
-                   g_processName.c_str(), src.width, src.height, dstW, dstH, trayDpi,
+                   processName.c_str(), src.width, src.height, dstW, dstH, trayDpi,
                    static_cast<unsigned long long>(src.hash));
         }
         return origIcon;
@@ -782,7 +795,7 @@ HICON ProcessTrayIcon(HICON origIcon) {
         if (!LoadImageFileBGRA(customPath, toResample)) {
             if (shouldLog) {
                 Wh_Log(L"[%s] Failed to load custom icon: %s",
-                       g_processName.c_str(), customPath.c_str());
+                       processName.c_str(), customPath.c_str());
             }
             return origIcon;
         }
@@ -803,7 +816,7 @@ HICON ProcessTrayIcon(HICON origIcon) {
 
     if (shouldLog) {
         Wh_Log(L"[%s] %s %dx%d -> %dx%d (DPI=%u) | hash=0x%016llX",
-               g_processName.c_str(),
+               processName.c_str(),
                isCustom ? L"CUSTOM" : L"SMOOTH",
                toResample.width, toResample.height,
                dstW, dstH, trayDpi,
@@ -813,59 +826,133 @@ HICON ProcessTrayIcon(HICON origIcon) {
     return newIcon;
 }
 
-// ==================== HOOKS ====================
+// ==================== TASKBAR WINDOW HOOK ====================
 
-using Shell_NotifyIconW_t = decltype(&Shell_NotifyIconW);
-Shell_NotifyIconW_t Shell_NotifyIconW_Original = nullptr;
+// Shell_NotifyIcon (shell32) sends each tray request to the Shell_TrayWnd
+// window as WM_COPYDATA with dwData == 1. The payload layout is the same for
+// 32-bit and 64-bit callers: window and icon handles are stored as 32-bit
+// values (user handles fit in 32 bits).
+constexpr ULONG_PTR kCopyDataNotifyIcon = 1;
+constexpr DWORD kTrayNotifySignature = 0x34753423;
 
-BOOL WINAPI Shell_NotifyIconW_Hook(DWORD dwMessage, PNOTIFYICONDATAW lpData) {
-    if (lpData && (dwMessage == NIM_ADD || dwMessage == NIM_MODIFY) &&
-        (lpData->uFlags & NIF_ICON) && lpData->hIcon &&
-        lpData->cbSize >= offsetof(NOTIFYICONDATAW, hIcon) + sizeof(HICON)) {
-        HICON orig = lpData->hIcon;
-        HICON smooth = ProcessTrayIcon(orig);
-        if (smooth && smooth != orig) {
-            NOTIFYICONDATAW copy = {};
-            size_t copySize = std::min<size_t>(lpData->cbSize, sizeof(NOTIFYICONDATAW));
-            memcpy(&copy, lpData, copySize);
-            copy.hIcon = smooth;
-            return Shell_NotifyIconW_Original(dwMessage, &copy);
+struct NotifyIconData32 {
+    DWORD cbSize;
+    DWORD hWnd;
+    UINT uID;
+    UINT uFlags;
+    UINT uCallbackMessage;
+    DWORD hIcon;
+    // The rest of the structure isn't used by the mod.
+};
+
+struct TrayNotifyData {
+    DWORD dwSignature;
+    DWORD dwMessage;
+    NotifyIconData32 nid;
+};
+
+std::atomic<HWND> g_trayWnd{nullptr};
+std::atomic<bool> g_loggedFirstMessage{false};
+
+LRESULT CALLBACK TrayWndSubclassProc(HWND hWnd,
+                                     UINT uMsg,
+                                     WPARAM wParam,
+                                     LPARAM lParam,
+                                     DWORD_PTR dwRefData) {
+    if (uMsg == WM_COPYDATA && lParam) {
+        auto* cds = reinterpret_cast<const COPYDATASTRUCT*>(lParam);
+        if (cds->dwData == kCopyDataNotifyIcon && cds->lpData &&
+            cds->cbData >= sizeof(TrayNotifyData)) {
+            auto* tnd = static_cast<const TrayNotifyData*>(cds->lpData);
+
+            if (!g_loggedFirstMessage.exchange(true)) {
+                Wh_Log(L"First tray message received (signature=0x%08X)",
+                       tnd->dwSignature);
+            }
+
+            if (tnd->dwSignature == kTrayNotifySignature &&
+                (tnd->dwMessage == NIM_ADD || tnd->dwMessage == NIM_MODIFY) &&
+                (tnd->nid.uFlags & NIF_ICON) && tnd->nid.hIcon) {
+                HICON orig = reinterpret_cast<HICON>(
+                    static_cast<ULONG_PTR>(tnd->nid.hIcon));
+                HWND appWnd = reinterpret_cast<HWND>(
+                    static_cast<ULONG_PTR>(tnd->nid.hWnd));
+
+                HICON smooth =
+                    ProcessTrayIcon(orig, hWnd, GetWindowProcessName(appWnd));
+                if (smooth && smooth != orig) {
+                    // Pass a modified copy of the payload to the taskbar.
+                    const BYTE* begin = static_cast<const BYTE*>(cds->lpData);
+                    std::vector<BYTE> data(begin, begin + cds->cbData);
+                    auto* newTnd = reinterpret_cast<TrayNotifyData*>(data.data());
+                    newTnd->nid.hIcon =
+                        static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(smooth));
+
+                    COPYDATASTRUCT newCds = *cds;
+                    newCds.lpData = data.data();
+                    return DefSubclassProc(hWnd, uMsg, wParam,
+                                           reinterpret_cast<LPARAM>(&newCds));
+                }
+            }
         }
     }
-    return Shell_NotifyIconW_Original(dwMessage, lpData);
+
+    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
 
-using Shell_NotifyIconA_t = decltype(&Shell_NotifyIconA);
-Shell_NotifyIconA_t Shell_NotifyIconA_Original = nullptr;
+bool IsTrayWindowOfThisProcess(HWND hWnd) {
+    if (!hWnd) return false;
 
-BOOL WINAPI Shell_NotifyIconA_Hook(DWORD dwMessage, PNOTIFYICONDATAA lpData) {
-    if (lpData && (dwMessage == NIM_ADD || dwMessage == NIM_MODIFY) &&
-        (lpData->uFlags & NIF_ICON) && lpData->hIcon &&
-        lpData->cbSize >= offsetof(NOTIFYICONDATAA, hIcon) + sizeof(HICON)) {
-        HICON orig = lpData->hIcon;
-        HICON smooth = ProcessTrayIcon(orig);
-        if (smooth && smooth != orig) {
-            NOTIFYICONDATAA copy = {};
-            size_t copySize = std::min<size_t>(lpData->cbSize, sizeof(NOTIFYICONDATAA));
-            memcpy(&copy, lpData, copySize);
-            copy.hIcon = smooth;
-            return Shell_NotifyIconA_Original(dwMessage, &copy);
-        }
+    wchar_t className[32] = {};
+    if (!GetClassNameW(hWnd, className, ARRAYSIZE(className)) ||
+        _wcsicmp(className, L"Shell_TrayWnd") != 0) {
+        return false;
     }
-    return Shell_NotifyIconA_Original(dwMessage, lpData);
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    return pid == GetCurrentProcessId();
+}
+
+void SubclassTrayWindow(HWND hWnd) {
+    if (WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, TrayWndSubclassProc, 0)) {
+        g_trayWnd = hWnd;
+        Wh_Log(L"Subclassed Shell_TrayWnd %p", hWnd);
+    } else {
+        Wh_Log(L"Failed to subclass Shell_TrayWnd %p", hWnd);
+    }
+}
+
+using CreateWindowExW_t = decltype(&CreateWindowExW);
+CreateWindowExW_t CreateWindowExW_Original = nullptr;
+
+HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
+                                 LPCWSTR lpClassName,
+                                 LPCWSTR lpWindowName,
+                                 DWORD dwStyle,
+                                 int X,
+                                 int Y,
+                                 int nWidth,
+                                 int nHeight,
+                                 HWND hWndParent,
+                                 HMENU hMenu,
+                                 HINSTANCE hInstance,
+                                 LPVOID lpParam) {
+    HWND hWnd = CreateWindowExW_Original(dwExStyle, lpClassName, lpWindowName,
+                                         dwStyle, X, Y, nWidth, nHeight,
+                                         hWndParent, hMenu, hInstance, lpParam);
+
+    // The taskbar was created, e.g. when Explorer starts.
+    if (hWnd && !hWndParent && IsTrayWindowOfThisProcess(hWnd)) {
+        SubclassTrayWindow(hWnd);
+    }
+
+    return hWnd;
 }
 
 } // namespace
 
 BOOL Wh_ModInit() {
-    wchar_t path[MAX_PATH] = {};
-    if (GetModuleFileNameW(nullptr, path, MAX_PATH)) {
-        const wchar_t* slash = wcsrchr(path, L'\\');
-        g_processName = slash ? (slash + 1) : path;
-    } else {
-        g_processName = L"<unknown>";
-    }
-
     HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
     if (hUser32) {
         pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
@@ -877,21 +964,31 @@ BOOL Wh_ModInit() {
     LoadSettings();
 
     Wh_SetFunctionHook(
-        reinterpret_cast<void*>(Shell_NotifyIconW),
-        reinterpret_cast<void*>(Shell_NotifyIconW_Hook),
-        reinterpret_cast<void**>(&Shell_NotifyIconW_Original)
-    );
-    Wh_SetFunctionHook(
-        reinterpret_cast<void*>(Shell_NotifyIconA),
-        reinterpret_cast<void*>(Shell_NotifyIconA_Hook),
-        reinterpret_cast<void**>(&Shell_NotifyIconA_Original)
+        reinterpret_cast<void*>(CreateWindowExW),
+        reinterpret_cast<void*>(CreateWindowExW_Hook),
+        reinterpret_cast<void**>(&CreateWindowExW_Original)
     );
 
     return TRUE;
 }
 
+void Wh_ModAfterInit() {
+    // The mod was enabled while Explorer is already running.
+    HWND hWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (IsTrayWindowOfThisProcess(hWnd)) {
+        SubclassTrayWindow(hWnd);
+    }
+}
+
 void Wh_ModSettingsChanged() {
     LoadSettings();
+}
+
+void Wh_ModBeforeUninit() {
+    HWND hWnd = g_trayWnd.exchange(nullptr);
+    if (hWnd) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, TrayWndSubclassProc);
+    }
 }
 
 void Wh_ModUninit() {
