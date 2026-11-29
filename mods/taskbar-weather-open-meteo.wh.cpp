@@ -6,7 +6,7 @@
 // @author          SH4DOWSIX
 // @github          https://github.com/SH4DOWSIX
 // @include         explorer.exe
-// @compilerOptions -ld2d1 -ldwrite -ldwmapi -lgdi32 -lole32 -lshlwapi -luuid
+// @compilerOptions -ld2d1 -ldwrite -ldwmapi -lgdi32 -lshlwapi -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -70,6 +70,38 @@ numbered left to right: 1 is the leftmost, 2 the next one, and so on.
 
 Temperature, wind speed, precipitation and pressure units can each be chosen
 independently.
+
+## Privacy and network use
+
+The mod needs internet access and only contacts Open-Meteo:
+
+* `geocoding-api.open-meteo.com` receives the city name from the Location
+  setting (the part before any comma) to look up its coordinates. This happens
+  once when the mod starts and again when you change the location. It's
+  skipped when latitude and longitude are set.
+* `api.open-meteo.com` (forecast) and `air-quality-api.open-meteo.com` (air
+  quality) receive the coordinates, rounded to two decimals (about 1 km), and
+  your chosen units. The air quality request is skipped while the flyout's
+  Air quality section is turned off.
+
+Requests are made when the taskbar first appears, at each refresh interval,
+after a failed request (retrying after 1, 2, 4... minutes, up to the refresh
+interval), shortly after the PC wakes from sleep, when you change the
+location, units or turn Air quality back on, when you choose "Refresh now" or
+the flyout's refresh button, and when you open the flyout before any weather
+has loaded. If the location can't be found, nothing more is sent until you
+change it or refresh by hand. Open-Meteo also sees your IP address. Nothing
+else is sent. To stop all requests, clear the location, latitude and
+longitude.
+
+## Other weather mods
+
+[Taskbar Weather](https://windhawk.net/mods/taskbar-weather) also shows the
+current weather on the taskbar using Open-Meteo, and is a good lighter choice
+if that's all you need. This mod is built around the forecast flyout (next
+24 hours, 7 days, air quality and more details), looks up your location from
+a city name, and can show on the right side or on every monitor's taskbar. If
+you run both, give them different positions or offsets so they don't overlap.
 
 ## Credits
 
@@ -191,12 +223,12 @@ Milius (MIT License).
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -662,6 +694,9 @@ struct WeatherData {
 
 struct FetchResult {
     bool ok = false;
+    // The error can't be fixed by retrying (no location, invalid
+    // coordinates, place not found): wait for a settings change instead.
+    bool permanent = false;
     std::wstring error;
     std::shared_ptr<WeatherData> data;
 };
@@ -702,13 +737,17 @@ static Settings g_settings;
 static HWND g_hwndFlyout;
 static std::shared_ptr<WeatherData> g_data;
 static std::wstring g_lastError;
+// True from StartFetch until OnDataArrived has handled the result.
 static bool g_fetching;
 static bool g_fetchQueued;
+// Minutes until the next retry after a failed request (doubles up to the
+// refresh interval), and whether the last error was permanent.
+static int g_retryMinutes;
+static bool g_errorPermanent;
 static bool g_fetchStarted;  // first fetch kicked off (taskbar found)
 
 // Fetch thread state.
 static HANDLE g_fetchThread;
-static std::atomic<bool> g_fetchDone{true};
 static std::mutex g_pendingMutex;
 static std::unique_ptr<FetchResult> g_pending;
 
@@ -1283,11 +1322,13 @@ static bool GetJson(const std::wstring& url, json::Value& root,
 }
 
 static bool ResolveLocation(const Settings& s, double& lat, double& lon,
-                            std::wstring& name, std::wstring& error) {
+                            std::wstring& name, std::wstring& error,
+                            bool& permanent) {
     if (!s.latitude.empty() && !s.longitude.empty()) {
         if (!ParseDouble(s.latitude, lat) || !ParseDouble(s.longitude, lon) ||
             lat < -90 || lat > 90 || lon < -180 || lon > 180) {
             error = L"Latitude/longitude in the settings aren't valid.";
+            permanent = true;
             return false;
         }
         name = !s.location.empty()
@@ -1298,6 +1339,7 @@ static bool ResolveLocation(const Settings& s, double& lat, double& lon,
 
     if (s.location.empty()) {
         error = L"Set a location in the mod settings.";
+        permanent = true;
         return false;
     }
 
@@ -1325,6 +1367,7 @@ static bool ResolveLocation(const Settings& s, double& lat, double& lon,
     const json::Value& results = root["results"];
     if (results.size() == 0) {
         error = L"Couldn't find \"" + s.location + L"\". Try another name.";
+        permanent = true;
         return false;
     }
 
@@ -1367,11 +1410,16 @@ static std::unique_ptr<FetchResult> DoFetch(const Settings& s) {
 
     double lat = 0, lon = 0;
     std::wstring name;
-    if (!ResolveLocation(s, lat, lon, name, result->error)) return result;
+    if (!ResolveLocation(s, lat, lon, name, result->error, result->permanent))
+        return result;
+
+    // Send coordinates rounded to 2 decimals (about 1 km): the forecast grid
+    // is coarser than that, so the weather is the same and less is revealed.
+    const std::wstring coords =
+        L"latitude=" + FormatFixed(lat, 2) + L"&longitude=" + FormatFixed(lon, 2);
 
     std::wstring url =
-        L"https://api.open-meteo.com/v1/forecast?latitude=" +
-        FormatFixed(lat, 4) + L"&longitude=" + FormatFixed(lon, 4) +
+        L"https://api.open-meteo.com/v1/forecast?" + coords +
         L"&current=temperature_2m,relative_humidity_2m,apparent_temperature,"
         L"is_day,precipitation,weather_code,cloud_cover,pressure_msl,"
         L"wind_speed_10m,wind_direction_10m,wind_gusts_10m"
@@ -1449,14 +1497,16 @@ static std::unique_ptr<FetchResult> DoFetch(const Settings& s) {
     d->timezone = root["timezone"].s;
 
     // Air quality is a separate API and optional: if it fails, the weather
-    // still shows and the flyout says the air quality is unavailable.
+    // still shows and the flyout says the air quality is unavailable. It's
+    // only requested while the flyout's air quality section is shown.
     std::wstring airUrl =
-        L"https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" +
-        FormatFixed(lat, 4) + L"&longitude=" + FormatFixed(lon, 4) +
+        L"https://air-quality-api.open-meteo.com/v1/air-quality?" + coords +
         L"&current=european_aqi,us_aqi,pm2_5,pm10&timezone=auto";
     json::Value airRoot;
     std::wstring airError;
-    if (GetJson(airUrl, airRoot, airError)) {
+    if (!s.showAirQuality) {
+        // Not requested.
+    } else if (GetJson(airUrl, airRoot, airError)) {
         const json::Value& a = airRoot["current"];
         d->air.europeanAqi = a["european_aqi"].num();
         d->air.usAqi = a["us_aqi"].num();
@@ -1491,7 +1541,6 @@ static DWORD WINAPI FetchThreadProc(LPVOID param) {
         std::lock_guard<std::mutex> lock(g_pendingMutex);
         g_pending = std::move(r);
     }
-    g_fetchDone = true;
     if (!g_exiting) {
         HWND h = g_hwndCtl;
         if (h) PostMessage(h, WM_APP_DATA, 0, 0);
@@ -1500,23 +1549,23 @@ static DWORD WINAPI FetchThreadProc(LPVOID param) {
 }
 
 static void StartFetch() {
-    if (g_fetchThread) {
-        if (!g_fetchDone) {
-            g_fetchQueued = true;
-            return;
-        }
-        JoinThread(g_fetchThread);
+    // A fetch thread is running, or its result hasn't been handled yet:
+    // OnDataArrived joins it and then starts the queued fetch. (Deciding by
+    // whether the thread has finished would let a pending WM_APP_DATA join
+    // the next, still-running thread and block this thread on the network.)
+    if (g_fetching) {
+        g_fetchQueued = true;
+        return;
     }
+    JoinThread(g_fetchThread);  // already joined by OnDataArrived; no-op
     g_fetchQueued = false;
     g_fetching = true;
-    g_fetchDone = false;
     Settings* s = new Settings(g_settings);
     g_fetchThread = CreateThread(nullptr, 0, FetchThreadProc, s, 0, nullptr);
     if (!g_fetchThread) {
         Wh_Log(L"Failed to start fetch thread: %u", GetLastError());
         delete s;
         g_fetching = false;
-        g_fetchDone = true;
         HWND h = g_hwndCtl;
         if (h) SetTimer(h, TIMER_RETRY, 60 * 1000, nullptr);
     }
@@ -2246,7 +2295,24 @@ static void ApplyFlyoutBackdrop(HWND h) {
 
 static void UpdateWidget(Widget& w, bool redraw);
 
+static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
+                                  LONG idObject, LONG idChild, DWORD, DWORD);
+
+// The system-wide foreground hook (which closes the flyout when another window
+// is activated) is only installed while the flyout is open.
+static void SetForegroundHook(bool on) {
+    if (on && !g_w.hookForeground) {
+        g_w.hookForeground = SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+            WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+    } else if (!on && g_w.hookForeground) {
+        UnhookWinEvent(g_w.hookForeground);
+        g_w.hookForeground = nullptr;
+    }
+}
+
 static void HideFlyout() {
+    SetForegroundHook(false);
     if (g_hwndFlyout && IsWindowVisible(g_hwndFlyout)) {
         ShowWindow(g_hwndFlyout, SW_HIDE);
         g_f.hiddenAt = GetTickCount64();
@@ -2298,6 +2364,7 @@ static void ShowFlyout(Widget* anchor) {
     if (!g_data && !g_fetching) StartFetch();
     LayoutFlyout();
     g_f.shownAt = GetTickCount64();
+    SetForegroundHook(true);
     ShowWindow(g_hwndFlyout, SW_SHOW);
     SetForegroundWindow(g_hwndFlyout);
 }
@@ -3005,11 +3072,26 @@ static void OnDataArrived() {
     if (r && r->ok) {
         g_data = r->data;
         g_lastError.clear();
+        g_retryMinutes = 0;
+        g_errorPermanent = false;
         KillTimer(ctl, TIMER_RETRY);
     } else {
         g_lastError = r ? r->error : L"Unknown error";
         Wh_Log(L"Weather fetch failed: %s", g_lastError.c_str());
-        SetTimer(ctl, TIMER_RETRY, 60 * 1000, nullptr);
+        g_errorPermanent = r && r->permanent;
+        if (g_errorPermanent) {
+            // Retrying can't help; the next settings change, manual refresh
+            // or flyout open tries again.
+            g_retryMinutes = 0;
+            KillTimer(ctl, TIMER_RETRY);
+        } else {
+            // Back off: 1, 2, 4... minutes, up to the refresh interval.
+            g_retryMinutes =
+                g_retryMinutes
+                    ? std::min(g_retryMinutes * 2, g_settings.refreshMinutes)
+                    : 1;
+            SetTimer(ctl, TIMER_RETRY, g_retryMinutes * 60 * 1000, nullptr);
+        }
     }
     if (g_fetchQueued) StartFetch();
 
@@ -3028,7 +3110,8 @@ static void OnSettingsChanged() {
     bool refetch = old.location != g_settings.location ||
                    old.latitude != g_settings.latitude ||
                    old.longitude != g_settings.longitude ||
-                   !old.units.SameApiUnits(g_settings.units);
+                   !old.units.SameApiUnits(g_settings.units) ||
+                   (g_settings.showAirQuality && !old.showAirQuality);
     if (refetch && g_fetchStarted) StartFetch();
     ResetRefreshTimer();
     UpdateAll(true);
@@ -3087,7 +3170,7 @@ static LRESULT CALLBACK ControllerProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     UpdateAll(false);
                     break;
                 case TIMER_REFRESH:
-                    StartFetch();
+                    if (!g_errorPermanent) StartFetch();
                     break;
                 case TIMER_RETRY:
                 case TIMER_RESUME:
@@ -3202,9 +3285,6 @@ static void UiThread() {
 
     if (ctl) {
         SetTimer(ctl, TIMER_POSITION, 1000, nullptr);
-        g_w.hookForeground = SetWinEventHook(
-            EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
-            WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         UpdateAll(true);
 
         MSG msg;
@@ -3269,7 +3349,10 @@ BOOL Wh_ModInit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
-    if (g_readyEvent) WaitForSingleObject(g_readyEvent, 10000);
+    // No timeout: UiThread sets the event on every path, after assigning
+    // g_hwndCtl. Giving up early would leave no window to post WM_APP_EXIT to,
+    // and JoinThread below would then wait forever.
+    if (g_readyEvent) WaitForSingleObject(g_readyEvent, INFINITE);
     HWND h = g_hwndCtl;
     if (h) PostMessage(h, WM_APP_EXIT, 0, 0);
     JoinThread(g_uiThread);
