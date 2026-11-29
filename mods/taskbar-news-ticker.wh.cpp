@@ -5,8 +5,8 @@
 // @version         1.0
 // @author          DineroOne
 // @github          https://github.com/DineroOne
-// @include         explorer.exe
-// @compilerOptions -lwinhttp -lgdiplus -lgdi32 -lshell32 -lole32 -ladvapi32 -ldwmapi -loleaut32
+// @include         windhawk.exe
+// @compilerOptions -lwinhttp -lgdiplus -lgdi32 -lshell32 -lole32 -ladvapi32 -ldwmapi -loleaut32 -lwtsapi32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -33,8 +33,19 @@ sources, each with any number of RSS feed URLs, label texts and label colors.
 Every round takes one headline from each feed. **Shuffle** mixes the order of
 the feeds randomly in every round. Headlines can be limited to the last N hours.
 
-The mod downloads only the RSS feeds listed in the settings. Headlines belong
-to their publishers.
+Headlines belong to their publishers.
+
+## Network access
+The mod requests every RSS feed URL listed in the settings. By default that is
+12 feeds on 4 hosts: `feeds.bbci.co.uk`, `www.aljazeera.com`,
+`www.france24.com` and `rss.dw.com` (redirects are followed).
+
+Requests are made when the mod starts (including after a settings change), every
+**Refresh interval** minutes (5 by default), every 30 seconds while no feed
+returns any headline, and on middle click. Each request reveals your IP address
+to the host, with the user agent `TaskbarNewsTicker/1.0`, which identifies this
+mod. No other data is sent. To stop requests to a host, remove its feeds or
+disable the mod.
 
 ## Notes
 - Only the primary taskbar is supported.
@@ -144,12 +155,14 @@ to their publishers.
 #include <winhttp.h>
 #include <shellapi.h>
 #include <dwmapi.h>
+#include <wtsapi32.h>
 #include <uiautomation.h>
 #include <algorithm>
 using std::max;
 using std::min;
 #include <gdiplus.h>
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <random>
 #include <string>
@@ -262,6 +275,7 @@ static std::vector<Entry> ParseRss(const std::string& xml, size_t limit) {
         Entry e{TagText(item, "title"), TagText(item, "link")};
         std::wstring date = TagText(item, "pubDate");
         e.time = ParseDate(date.empty() ? TagText(item, "dc:date") : date);
+        if (e.title.size() > 300) e.title = e.title.substr(0, 300) + L"\u2026";
         if (!e.title.empty()) result.push_back(e);
         pos = b + 7;
     }
@@ -279,6 +293,7 @@ struct News {
     size_t feed;
     Entry entry;
     float labelW = 0, titleW = 0, width = 0;
+    std::shared_ptr<Gdiplus::Bitmap> image;  // drawn once, while on screen
 };
 
 static struct {
@@ -291,12 +306,20 @@ static struct {
 static HANDLE g_stop, g_refresh, g_uiThread;
 static std::atomic<int> g_iconsRight;  // screen x of the last taskbar icon, 0 = unknown
 static std::atomic<HWND> g_taskbar;
+static std::atomic<bool> g_suspended;  // session locked or display off
 static bool g_autoLeft;
 static std::mutex g_mutex;
 static std::vector<News> g_pending;
 static bool g_hasPending, g_loaded;
 
 // Used by the UI thread only.
+static bool g_locked, g_displayOff, g_lightTheme;
+static bool g_redraw;  // something other than the scroll position changed
+static HDC g_dc;       // back buffer, kept between frames
+static HBITMAP g_bitmap;
+static HGDIOBJ g_oldBitmap;
+static void* g_bits;
+static SIZE g_bufferSize;
 static std::vector<News> g_news;
 static float g_offset, g_total, g_scale = 1;
 static int g_width, g_height;
@@ -508,7 +531,8 @@ static DWORD WINAPI FetchThread(void*) {
 
 // Right edge of the rightmost button left of the tray. UI Automation covers both
 // the classic and the Windows 11 XAML taskbar.
-static int FindIconsRight(IUIAutomation* uia, IUIAutomationCondition* buttons, HWND taskbar) {
+static int FindIconsRight(IUIAutomation* uia, IUIAutomationCondition* buttons,
+                          IUIAutomationCacheRequest* cache, HWND taskbar) {
     RECT tb, tr;
     GetWindowRect(taskbar, &tb);
     HWND tray = FindWindowExW(taskbar, nullptr, L"TrayNotifyWnd", nullptr);
@@ -517,7 +541,7 @@ static int FindIconsRight(IUIAutomation* uia, IUIAutomationCondition* buttons, H
     IUIAutomationElementArray* found = nullptr;
     int result = 0, count = 0;
     if (SUCCEEDED(uia->ElementFromHandle(taskbar, &root)) && root &&
-        SUCCEEDED(root->FindAll(TreeScope_Descendants, buttons, &found)) && found) {
+        SUCCEEDED(root->FindAllBuildCache(TreeScope_Descendants, buttons, cache, &found)) && found) {
         found->get_Length(&count);
     }
     for (int i = 0; i < count; i++) {
@@ -526,9 +550,9 @@ static int FindIconsRight(IUIAutomation* uia, IUIAutomationCondition* buttons, H
         RECT r = {};
         BOOL offscreen = FALSE;
         BSTR id = nullptr;
-        e->get_CurrentBoundingRectangle(&r);
-        e->get_CurrentIsOffscreen(&offscreen);
-        e->get_CurrentAutomationId(&id);
+        e->get_CachedBoundingRectangle(&r);
+        e->get_CachedIsOffscreen(&offscreen);
+        e->get_CachedAutomationId(&id);
         // The widgets button can sit apart from the icons.
         bool widgets = id && !wcscmp(id, L"WidgetsButton");
         if (!offscreen && !widgets && r.right > r.left && r.left >= tb.left && r.right <= limit &&
@@ -545,20 +569,28 @@ static int FindIconsRight(IUIAutomation* uia, IUIAutomationCondition* buttons, H
 
 // Separate thread: UI Automation is slow and must not stall the animation.
 static DWORD WINAPI IconThread(void*) {
+    // Physical coordinates, whatever the DPI awareness of the host process.
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 0;
     IUIAutomation* uia = nullptr;
     IUIAutomationCondition* buttons = nullptr;
+    IUIAutomationCacheRequest* cache = nullptr;
     VARIANT type = {};
     type.vt = VT_I4;
     type.lVal = UIA_ButtonControlTypeId;
     if (SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER,
                                    __uuidof(IUIAutomation), (void**)&uia)) &&
-        SUCCEEDED(uia->CreatePropertyCondition(UIA_ControlTypePropertyId, type, &buttons))) {
+        SUCCEEDED(uia->CreatePropertyCondition(UIA_ControlTypePropertyId, type, &buttons)) &&
+        SUCCEEDED(uia->CreateCacheRequest(&cache))) {
+        cache->AddProperty(UIA_BoundingRectanglePropertyId);
+        cache->AddProperty(UIA_IsOffscreenPropertyId);
+        cache->AddProperty(UIA_AutomationIdPropertyId);
         do {
             HWND taskbar = g_taskbar;
-            if (taskbar) g_iconsRight = FindIconsRight(uia, buttons, taskbar);
+            if (taskbar && !g_suspended) g_iconsRight = FindIconsRight(uia, buttons, cache, taskbar);
         } while (WaitForSingleObject(g_stop, 1000) == WAIT_TIMEOUT);
     }
+    if (cache) cache->Release();
     if (buttons) buttons->Release();
     if (uia) uia->Release();
     CoUninitialize();
@@ -567,7 +599,7 @@ static DWORD WINAPI IconThread(void*) {
 
 // ---------------- Drawing ----------------
 
-static bool LightTaskbar() {
+static bool ReadLightTheme() {
     DWORD v = 0, size = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER,
                  L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -579,148 +611,202 @@ static Gdiplus::Color ToColor(COLORREF c) {
     return Gdiplus::Color(255, GetRValue(c), GetGValue(c), GetBValue(c));
 }
 
-static void Render(HWND hwnd, POINT pos) {
+static Gdiplus::Color TextColor() {
+    return ToColor(ParseColor(g_cfg.textColor, g_lightTheme ? RGB(25, 25, 25) : RGB(240, 240, 240)));
+}
+
+static void SetupFormat(Gdiplus::StringFormat& fmt) {
     using namespace Gdiplus;
+    fmt.SetFormatFlags(fmt.GetFormatFlags() | StringFormatFlagsMeasureTrailingSpaces |
+                       StringFormatFlagsNoWrap);
+    fmt.SetLineAlignment(StringAlignmentCenter);
+}
+
+static void Measure(Gdiplus::Graphics& g) {
+    using namespace Gdiplus;
+    float label = g_scale * g_cfg.labelSize / 100.0f;
+    Font font(g_cfg.fontName.c_str(), g_cfg.fontSize * g_scale, FontStyleRegular, UnitPixel);
+    Font bold(g_cfg.fontName.c_str(), 12 * label, FontStyleBold, UnitPixel);
+    StringFormat fmt(StringFormat::GenericTypographic());
+    SetupFormat(fmt);
+    // Whole pixels everywhere, otherwise glyphs shimmer while moving.
+    float spacing = roundf(g_cfg.newsSpacing * g_scale);
+    g_total = 0;
+    for (News& n : g_news) {
+        RectF box;
+        g.MeasureString(g_cfg.feeds[n.feed].label.c_str(), -1, &bold, PointF(0, 0), &fmt, &box);
+        n.labelW = ceilf(box.Width) + roundf(8 * label) * 2;
+        g.MeasureString(n.entry.title.c_str(), -1, &font, PointF(0, 0), &fmt, &box);
+        n.titleW = ceilf(box.Width) + 2;
+        n.width = n.labelW + roundf(8 * g_scale) + n.titleW + spacing;
+        n.image.reset();
+        g_total += n.width;
+    }
+}
+
+// Label and headline of one item, rendered once and then only copied.
+static std::shared_ptr<Gdiplus::Bitmap> DrawItem(const News& n) {
+    using namespace Gdiplus;
+    float gap = roundf(8 * g_scale);
+    auto image = std::shared_ptr<Bitmap>(
+        new Bitmap((INT)(n.labelW + gap + n.titleW), g_height, PixelFormat32bppPARGB));
+    Graphics g(image.get());
+    g.Clear(Color(0, 0, 0, 0));
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+
+    float label = g_scale * g_cfg.labelSize / 100.0f;
+    Font font(g_cfg.fontName.c_str(), g_cfg.fontSize * g_scale, FontStyleRegular, UnitPixel);
+    Font bold(g_cfg.fontName.c_str(), 12 * label, FontStyleBold, UnitPixel);
+    StringFormat fmt(StringFormat::GenericTypographic());
+    SetupFormat(fmt);
+    StringFormat center(&fmt);
+    center.SetAlignment(StringAlignmentCenter);
+
+    const Feed& f = g_cfg.feeds[n.feed];
+    float h = roundf(23 * label), r = 6 * label, y = g_height / 2.0f - h / 2;
+    GraphicsPath pill;
+    pill.AddArc(0.0f, y, r, r, 180, 90);
+    pill.AddArc(n.labelW - r, y, r, r, 270, 90);
+    pill.AddArc(n.labelW - r, y + h - r, r, r, 0, 90);
+    pill.AddArc(0.0f, y + h - r, r, r, 90, 90);
+    pill.CloseFigure();
+    SolidBrush fill(ToColor(f.color)), white(Color(255, 255, 255, 255)), text(TextColor());
+    g.FillPath(&fill, &pill);
+    g.DrawString(f.label.c_str(), -1, &bold, RectF(0, y, n.labelW, h), &center, &white);
+    g.DrawString(n.entry.title.c_str(), -1, &font, RectF(n.labelW + gap, 0, n.titleW, (float)g_height),
+                 &fmt, &text);
+    return image;
+}
+
+static void FreeBuffer() {
+    if (g_bitmap) {
+        SelectObject(g_dc, g_oldBitmap);
+        DeleteObject(g_bitmap);
+        g_bitmap = nullptr;
+    }
+    if (g_dc) {
+        DeleteDC(g_dc);
+        g_dc = nullptr;
+    }
+    g_bufferSize = {};
+}
+
+static bool EnsureBuffer() {
+    if (g_bitmap && g_bufferSize.cx == g_width && g_bufferSize.cy == g_height) return true;
+    FreeBuffer();
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
     bi.bmiHeader.biWidth = g_width;
     bi.bmiHeader.biHeight = -g_height;
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    HDC screen = GetDC(nullptr);
-    HDC dc = CreateCompatibleDC(screen);
-    HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (bmp) {
-        HGDIOBJ old = SelectObject(dc, bmp);
-        {
-            Bitmap surface(g_width, g_height, g_width * 4, PixelFormat32bppPARGB, (BYTE*)bits);
-            Graphics g(&surface);
-            // Alpha 1: invisible, but the window still receives the mouse.
-            g.Clear(Color(1, 0, 0, 0));
-            g.SetSmoothingMode(SmoothingModeAntiAlias);
-            g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
-
-            Font font(g_cfg.fontName.c_str(), g_cfg.fontSize * g_scale, FontStyleRegular, UnitPixel);
-            float label = g_scale * g_cfg.labelSize / 100.0f;
-            Font bold(g_cfg.fontName.c_str(), 12 * label, FontStyleBold, UnitPixel);
-            StringFormat fmt(StringFormat::GenericTypographic());
-            fmt.SetFormatFlags(fmt.GetFormatFlags() | StringFormatFlagsMeasureTrailingSpaces |
-                               StringFormatFlagsNoWrap);
-            fmt.SetLineAlignment(StringAlignmentCenter);
-            StringFormat center(&fmt);
-            center.SetAlignment(StringAlignmentCenter);
-
-            // Whole pixels everywhere, otherwise glyphs shimmer while moving.
-            float pad = roundf(8 * g_scale), spacing = roundf(g_cfg.newsSpacing * g_scale);
-            if (g_measure) {
-                g_total = 0;
-                for (News& n : g_news) {
-                    RectF box;
-                    g.MeasureString(g_cfg.feeds[n.feed].label.c_str(), -1, &bold, PointF(0, 0), &fmt, &box);
-                    n.labelW = ceilf(box.Width) + roundf(8 * label) * 2;
-                    g.MeasureString(n.entry.title.c_str(), -1, &font, PointF(0, 0), &fmt, &box);
-                    n.titleW = ceilf(box.Width) + 2;
-                    n.width = n.labelW + roundf(8 * g_scale) + n.titleW + spacing;
-                    g_total += n.width;
-                }
-                g_measure = false;
-                // shortcut: if that headline left the feeds, start over; try its neighbours if this annoys.
-                float start = 0;
-                bool found = false;
-                for (const News& n : g_news) {
-                    if (n.entry.title == g_anchor) {
-                        g_offset = start + g_anchorDelta;
-                        found = true;
-                        break;
-                    }
-                    start += n.width;
-                }
-                g_anchor.clear();
-                if (!found) {  // starting from the first headline
-                    g_offset = -Lead();
-                    g_pause = (float)g_cfg.edgeDelay;
-                }
-            }
-
-            Color text = ToColor(ParseColor(g_cfg.textColor,
-                                            LightTaskbar() ? RGB(25, 25, 25) : RGB(240, 240, 240)));
-            SolidBrush textBrush(text), white(Color(255, 255, 255, 255));
-            float mid = g_height / 2.0f;
-            float h = roundf(23 * label);
-
-            if (g_news.empty()) {
-                g.DrawString(g_loaded ? L"No news for this period" : L"Loading news\u2026", -1, &font, RectF(pad + ButtonWidth(), 0, (float)g_width, (float)g_height),
-                             &fmt, &textBrush);
-            } else if (g_total > 0) {
-                float x = FirstX();
-                for (size_t i = 0; x < g_width; i = (i + 1) % g_news.size()) {
-                    const News& n = g_news[i];
-                    if (x + n.width > 0) {
-                        const Feed& f = g_cfg.feeds[n.feed];
-                        float r = 6 * label, y = mid - h / 2;
-                        GraphicsPath pill;
-                        pill.AddArc(x, y, r, r, 180, 90);
-                        pill.AddArc(x + n.labelW - r, y, r, r, 270, 90);
-                        pill.AddArc(x + n.labelW - r, y + h - r, r, r, 0, 90);
-                        pill.AddArc(x, y + h - r, r, r, 90, 90);
-                        pill.CloseFigure();
-                        SolidBrush fill(ToColor(f.color));
-                        g.FillPath(&fill, &pill);
-                        g.DrawString(f.label.c_str(), -1, &bold, RectF(x, y, n.labelW, h), &center, &white);
-                        float tx = x + n.labelW + roundf(8 * g_scale);
-                        g.DrawString(n.entry.title.c_str(), -1, &font,
-                                     RectF(tx, 0, n.titleW, (float)g_height), &fmt, &textBrush);
-                    }
-                    x += n.width;
-                }
-            }
-        }
-        GdiFlush();
-        // Fade both edges (premultiplied alpha: scale all four channels). On
-        // hover the button areas empty out gradually; alpha 1 keeps them clickable.
-        int button = (int)ButtonWidth();
-        int fade = max(1, min(g_width / 4, (int)(24 * g_scale)));
-        BYTE* p = (BYTE*)bits;
-        for (int y = 0; y < g_height; y++) {
-            for (int x = 0; x < min(g_width / 2, button + fade); x++) {
-                BYTE* left = p + (y * g_width + x) * 4;
-                BYTE* right = p + (y * g_width + g_width - 1 - x) * 4;
-                // Without hover only the plain edge fade remains.
-                float plain = min(1.0f, (float)x / fade);
-                float hovered = min(1.0f, max(0.0f, (float)(x - button) / fade));
-                float k = plain + (hovered - plain) * g_buttonAlpha;
-                for (int c = 0; c < 4; c++) {
-                    left[c] = (BYTE)max(c == 3 ? 1 : 0, (int)(left[c] * k));
-                    right[c] = (BYTE)max(c == 3 ? 1 : 0, (int)(right[c] * k));
-                }
-            }
-        }
-        {
-            Bitmap surface(g_width, g_height, g_width * 4, PixelFormat32bppPARGB, (BYTE*)bits);
-            Graphics g(&surface);
-            g.SetSmoothingMode(SmoothingModeAntiAlias);
-            Color c = ToColor(ParseColor(g_cfg.textColor,
-                                         LightTaskbar() ? RGB(25, 25, 25) : RGB(240, 240, 240)));
-            Pen pen(Color((BYTE)(255 * g_buttonAlpha), c.GetR(), c.GetG(), c.GetB()), 1.6f * g_scale);
-            float mid = g_height / 2.0f, w = 3 * g_scale, h = 5 * g_scale;
-            for (int side : {-1, 1}) {
-                float cx = side < 0 ? button / 2.0f : g_width - button / 2.0f;
-                PointF arrow[] = {PointF(cx - side * w, mid - h), PointF(cx + side * w, mid),
-                                  PointF(cx - side * w, mid + h)};
-                g.DrawLines(&pen, arrow, 3);
-            }
-        }
-        GdiFlush();
-        SIZE size = {g_width, g_height};
-        POINT src = {0, 0};
-        BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        UpdateLayeredWindow(hwnd, screen, &pos, &size, dc, &src, 0, &blend, ULW_ALPHA);
-        SelectObject(dc, old);
-        DeleteObject(bmp);
+    g_dc = CreateCompatibleDC(nullptr);
+    if (!g_dc) return false;
+    g_bitmap = CreateDIBSection(g_dc, &bi, DIB_RGB_COLORS, &g_bits, nullptr, 0);
+    if (!g_bitmap) {
+        FreeBuffer();
+        return false;
     }
-    DeleteDC(dc);
-    ReleaseDC(nullptr, screen);
+    g_oldBitmap = SelectObject(g_dc, g_bitmap);
+    g_bufferSize = {g_width, g_height};
+    return true;
+}
+
+static void Render(HWND hwnd, POINT pos) {
+    using namespace Gdiplus;
+    if (!EnsureBuffer()) return;
+    {
+        Bitmap surface(g_width, g_height, g_width * 4, PixelFormat32bppPARGB, (BYTE*)g_bits);
+        Graphics g(&surface);
+        // Alpha 1: invisible, but the window still receives the mouse.
+        g.Clear(Color(1, 0, 0, 0));
+        if (g_measure) {
+            Measure(g);
+            g_measure = false;
+            // shortcut: if that headline left the feeds, start over; try its neighbours if this annoys.
+            float start = 0;
+            bool found = false;
+            for (const News& n : g_news) {
+                if (n.entry.title == g_anchor) {
+                    g_offset = start + g_anchorDelta;
+                    found = true;
+                    break;
+                }
+                start += n.width;
+            }
+            g_anchor.clear();
+            if (!found) {  // starting from the first headline
+                g_offset = -Lead();
+                g_pause = (float)g_cfg.edgeDelay;
+            }
+        }
+
+        if (g_news.empty()) {
+            g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+            Font font(g_cfg.fontName.c_str(), g_cfg.fontSize * g_scale, FontStyleRegular, UnitPixel);
+            StringFormat fmt(StringFormat::GenericTypographic());
+            SetupFormat(fmt);
+            SolidBrush text(TextColor());
+            g.DrawString(g_loaded ? L"No news for this period" : L"Loading news…", -1, &font,
+                         RectF(roundf(8 * g_scale) + ButtonWidth(), 0, (float)g_width, (float)g_height),
+                         &fmt, &text);
+        } else if (g_total > 0) {
+            std::vector<bool> visible(g_news.size());
+            float x = FirstX();
+            for (size_t i = 0; x < g_width; i = (i + 1) % g_news.size()) {
+                News& n = g_news[i];
+                if (x + n.width > 0) {
+                    if (!n.image) n.image = DrawItem(n);
+                    g.DrawImage(n.image.get(), (INT)x, 0, (INT)n.image->GetWidth(), g_height);
+                    visible[i] = true;
+                }
+                x += n.width;
+            }
+            for (size_t i = 0; i < g_news.size(); i++) {
+                if (!visible[i]) g_news[i].image.reset();
+            }
+        }
+    }
+    GdiFlush();
+    // Fade both edges (premultiplied alpha: scale all four channels). On
+    // hover the button areas empty out gradually; alpha 1 keeps them clickable.
+    int button = (int)ButtonWidth();
+    int fade = max(1, min(g_width / 4, (int)(24 * g_scale)));
+    BYTE* p = (BYTE*)g_bits;
+    for (int y = 0; y < g_height; y++) {
+        for (int x = 0; x < min(g_width / 2, button + fade); x++) {
+            BYTE* left = p + (y * g_width + x) * 4;
+            BYTE* right = p + (y * g_width + g_width - 1 - x) * 4;
+            // Without hover only the plain edge fade remains.
+            float plain = min(1.0f, (float)x / fade);
+            float hovered = min(1.0f, max(0.0f, (float)(x - button) / fade));
+            float k = plain + (hovered - plain) * g_buttonAlpha;
+            for (int c = 0; c < 4; c++) {
+                left[c] = (BYTE)max(c == 3 ? 1 : 0, (int)(left[c] * k));
+                right[c] = (BYTE)max(c == 3 ? 1 : 0, (int)(right[c] * k));
+            }
+        }
+    }
+    {
+        Bitmap surface(g_width, g_height, g_width * 4, PixelFormat32bppPARGB, (BYTE*)g_bits);
+        Graphics g(&surface);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        Color c = TextColor();
+        Pen pen(Color((BYTE)(255 * g_buttonAlpha), c.GetR(), c.GetG(), c.GetB()), 1.6f * g_scale);
+        float mid = g_height / 2.0f, w = 3 * g_scale, h = 5 * g_scale;
+        for (int side : {-1, 1}) {
+            float cx = side < 0 ? button / 2.0f : g_width - button / 2.0f;
+            PointF arrow[] = {PointF(cx - side * w, mid - h), PointF(cx + side * w, mid),
+                              PointF(cx - side * w, mid + h)};
+            g.DrawLines(&pen, arrow, 3);
+        }
+    }
+    GdiFlush();
+    SIZE size = {g_width, g_height};
+    POINT src = {0, 0};
+    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(hwnd, nullptr, &pos, &size, g_dc, &src, 0, &blend, ULW_ALPHA);
 }
 
 // ---------------- Window ----------------
@@ -742,12 +828,24 @@ static bool FullscreenAppOnTop(HMONITOR monitor) {
            r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
 }
 
-static void Tick(HWND hwnd, HWND taskbar) {
+// Keeps the unowned window above the taskbar when the shell raises the latter.
+static void StayAbove(HWND hwnd, HWND taskbar) {
+    for (HWND w = GetWindow(hwnd, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
+        if (w == taskbar) {
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            break;
+        }
+    }
+}
+
+// Returns true while something moves, so the caller paces by the monitor.
+static bool Tick(HWND hwnd, HWND taskbar) {
     static LARGE_INTEGER freq, last;
     LARGE_INTEGER now;
     if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&now);
-    float dt = min(0.1f, (float)(now.QuadPart - last.QuadPart) / freq.QuadPart);
+    float dt = min(0.15f, (float)(now.QuadPart - last.QuadPart) / freq.QuadPart);
+    static bool wasAnimating;
     last = now;
 
     {
@@ -768,6 +866,7 @@ static void Tick(HWND hwnd, HWND taskbar) {
             g_hasPending = false;
             g_loaded = true;
             g_measure = true;
+            g_redraw = true;
             g_offset = 0;
             g_rewind = -1;
         }
@@ -786,6 +885,7 @@ static void Tick(HWND hwnd, HWND taskbar) {
     if (scale != g_scale) {
         g_scale = scale;
         g_measure = true;
+        g_redraw = true;
     }
     int icons = g_iconsRight;
     int left = g_autoLeft && icons > tb.left ? icons + (int)(12 * g_scale)
@@ -806,7 +906,8 @@ static void Tick(HWND hwnd, HWND taskbar) {
     }
     if (hide) {
         ShowWindow(hwnd, SW_HIDE);
-        return;
+        wasAnimating = false;
+        return false;
     }
     float fadeStep = dt / 0.25f;
     g_buttonAlpha = g_hover ? min(1.0f, g_buttonAlpha + fadeStep) : max(0.0f, g_buttonAlpha - fadeStep);
@@ -821,7 +922,8 @@ static void Tick(HWND hwnd, HWND taskbar) {
     } else if (g_pause > 0) {
         g_pause -= dt;
     } else if (!g_hover && !g_measure && !g_news.empty() && g_total > 0) {
-        float next = g_offset + g_cfg.speed * g_scale * dt;
+        // No jump on the first frame after standing still.
+        float next = g_offset + g_cfg.speed * g_scale * (wasAnimating ? dt : min(dt, 0.016f));
         // Offsets that put the first or the last headline right after the left fade.
         float first = g_total - Lead();
         float lastOne = first - g_news.back().width;
@@ -839,16 +941,30 @@ static void Tick(HWND hwnd, HWND taskbar) {
         while (g_offset >= g_total) g_offset -= g_total;
         while (g_offset < -Lead()) g_offset += g_total;
     }
-    Render(hwnd, POINT{left, tb.top});
-    if (!IsWindowVisible(hwnd)) ShowWindow(hwnd, SW_SHOWNA);
-    // The shell can raise the taskbar above its owned window (e.g. with thumbnail previews).
-    for (HWND w = GetWindow(hwnd, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
-        if (w == taskbar) {
-            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            Wh_Log(L"raised above the taskbar");
-            break;
+    // Draw only when the picture or its position differs from the last one.
+    static RECT drawnAt;
+    static int drawnOffset, drawnAlpha;
+    RECT at = {left, tb.top, left + g_width, tb.top + g_height};
+    int offset = (int)floorf(g_offset), alpha = (int)(g_buttonAlpha * 255);
+    if (!EqualRect(&at, &drawnAt)) {
+        if (at.bottom - at.top != drawnAt.bottom - drawnAt.top) {
+            for (News& n : g_news) n.image.reset();
         }
+        g_redraw = true;
     }
+    if (g_redraw || g_measure || offset != drawnOffset || alpha != drawnAlpha) {
+        Render(hwnd, POINT{left, tb.top});
+        drawnAt = at;
+        drawnOffset = (int)floorf(g_offset);
+        drawnAlpha = alpha;
+        g_redraw = false;
+    }
+    if (!IsWindowVisible(hwnd)) ShowWindow(hwnd, SW_SHOWNA);
+    StayAbove(hwnd, taskbar);
+
+    bool scrolling = !g_hover && g_pause <= 0 && g_cfg.speed > 0 && g_total > 0 && !g_news.empty();
+    wasAnimating = g_rewind >= 0 || g_buttonAlpha != (g_hover ? 1.0f : 0.0f) || scrolling;
+    return wasAnimating;
 }
 
 static void OpenAt(int mouseX) {
@@ -869,6 +985,26 @@ static void OpenAt(int mouseX) {
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
+        case WM_SETTINGCHANGE:
+            if (lp && !wcscmp((PCWSTR)lp, L"ImmersiveColorSet")) {
+                g_lightTheme = ReadLightTheme();
+                for (News& n : g_news) n.image.reset();
+                g_redraw = true;
+            }
+            break;
+        case WM_WTSSESSION_CHANGE:
+            if (wp == WTS_SESSION_LOCK) g_locked = true;
+            if (wp == WTS_SESSION_UNLOCK) g_locked = false;
+            g_suspended = g_locked || g_displayOff;
+            return 0;
+        case WM_POWERBROADCAST:
+            if (wp == PBT_POWERSETTINGCHANGE) {
+                auto* setting = (const POWERBROADCAST_SETTING*)lp;
+                // Data: 0 = off, 1 = on, 2 = dimmed. Only one setting is registered.
+                g_displayOff = setting->Data[0] == 0;
+                g_suspended = g_locked || g_displayOff;
+            }
+            return TRUE;
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_MOUSEMOVE: {
@@ -902,16 +1038,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-static HWND FindOwnTaskbar() {
-    HWND h = FindWindowW(L"Shell_TrayWnd", nullptr);
-    DWORD pid = 0;
-    if (h) GetWindowThreadProcessId(h, &pid);
-    return pid == GetCurrentProcessId() ? h : nullptr;
-}
-
 static DWORD WINAPI UiThread(void*) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    g_lightTheme = ReadLightTheme();
+
     HWND taskbar;
-    while (!(taskbar = FindOwnTaskbar())) {
+    while (!(taskbar = FindWindowW(L"Shell_TrayWnd", nullptr))) {
         if (WaitForSingleObject(g_stop, 1000) == WAIT_OBJECT_0) return 0;
     }
 
@@ -934,10 +1066,15 @@ static DWORD WINAPI UiThread(void*) {
     HANDLE fetch = CreateThread(nullptr, 0, FetchThread, nullptr, 0, nullptr);
     HANDLE iconThread = g_autoLeft ? CreateThread(nullptr, 0, IconThread, nullptr, 0, nullptr) : nullptr;
     HWND hwnd = nullptr;
-    // shortcut: redraws the whole strip ~60 times a second; cache it in a bitmap if CPU use is noticeable.
+    HPOWERNOTIFY power = nullptr;
+    // GUID_CONSOLE_DISPLAY_STATE
+    static const GUID displayState = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
+    bool animating = false;
     while (WaitForSingleObject(g_stop, 0) == WAIT_TIMEOUT) {
-        // One frame per monitor refresh; idle slowly while hidden.
-        if (!hwnd || !IsWindowVisible(hwnd)) {
+        // One frame per monitor refresh while moving; otherwise wait for input or a slow poll.
+        if (g_suspended) {
+            MsgWaitForMultipleObjects(1, &g_stop, FALSE, INFINITE, QS_ALLINPUT);
+        } else if (!animating) {
             MsgWaitForMultipleObjects(1, &g_stop, FALSE, 100, QS_ALLINPUT);
         } else if (FAILED(DwmFlush())) {
             Sleep(15);
@@ -947,27 +1084,35 @@ static DWORD WINAPI UiThread(void*) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        if (!IsWindow(taskbar)) taskbar = FindOwnTaskbar();
+        if (g_suspended) continue;
+        if (!IsWindow(taskbar)) taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
         g_taskbar = taskbar;
         if (!taskbar) {
-            Sleep(500);
+            animating = false;
+            if (IsWindow(hwnd)) ShowWindow(hwnd, SW_HIDE);
             continue;
         }
         if (!IsWindow(hwnd)) {
-            // Owned by the taskbar, so it stays above it.
-            hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
-                                   L"", WS_POPUP, 0, 0, 1, 1, taskbar, nullptr, instance, nullptr);
+            // No owner: owning another process' window would attach the input queues.
+            hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+                                   wc.lpszClassName, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+                                   instance, nullptr);
             if (!hwnd) {
-                Sleep(500);
+                animating = false;
                 continue;
             }
             // Hovering a thumbnail starts Aero Peek, which hides all windows not excluded.
             BOOL exclude = TRUE;
             DwmSetWindowAttribute(hwnd, DWMWA_EXCLUDED_FROM_PEEK, &exclude, sizeof(exclude));
+            WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
+            power = RegisterPowerSettingNotification(hwnd, &displayState, DEVICE_NOTIFY_WINDOW_HANDLE);
+            g_redraw = true;
         }
-        Tick(hwnd, taskbar);
+        animating = Tick(hwnd, taskbar);
     }
 
+    if (power) UnregisterPowerSettingNotification(power);
+    if (IsWindow(hwnd)) WTSUnRegisterSessionNotification(hwnd);
     if (IsWindow(hwnd)) DestroyWindow(hwnd);
     UnregisterClassW(wc.lpszClassName, instance);
     if (fetch) {
@@ -978,6 +1123,9 @@ static DWORD WINAPI UiThread(void*) {
         WaitForSingleObject(iconThread, INFINITE);
         CloseHandle(iconThread);
     }
+    // GDI+ objects must go before GDI+ does.
+    g_news.clear();
+    FreeBuffer();
     Gdiplus::GdiplusShutdown(token);
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
@@ -985,9 +1133,9 @@ static DWORD WINAPI UiThread(void*) {
 
 static void Start() {
     LoadSettings();
-    g_news.clear();
     g_pending.clear();
     g_hasPending = g_loaded = g_hover = false;
+    g_locked = g_displayOff = g_suspended = false;
     g_offset = g_total = g_pause = g_buttonAlpha = 0;
     g_anchor.clear();
     g_measure = false;
@@ -1008,7 +1156,7 @@ static void Stop() {
     }
 }
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_refresh = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!g_stop || !g_refresh) return FALSE;
@@ -1016,13 +1164,192 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     Stop();
     Start();
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     Stop();
     CloseHandle(g_stop);
     CloseHandle(g_refresh);
+}
+
+////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
