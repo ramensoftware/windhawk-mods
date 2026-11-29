@@ -46,7 +46,7 @@ in the `dl` folder and to a file placed there by hand, so a file that did not co
 or loaded. `ComputerDefaults.exe` is checked in the same way, and again right before it is launched. If the
 executable is unavailable or does not match, the original link is used instead.
 
-**When the downloads happen.** The setup runs on a background thread when the mod loads (every `explorer.exe`
+**When the downloads happen.** The setup and symbol resolution run on a background thread after the mod loads (every `explorer.exe`
 start) and every time the mod's settings change. A file is requested only if it is missing from `dl` or does not
 match; up to 3 attempts are made per file. With *Keep downloaded files when the mod is disabled* turned off, `dl` is
 deleted whenever the mod is unloaded, so the files are downloaded again after every disable, update or reload.
@@ -69,7 +69,7 @@ manually. Without the required files the Windows page stays in place; connect to
   WinClassic 1607 fix. The hooks require symbols for Windows components and the private page. Windhawk may
   download matching symbols when they are not cached; an internet connection may be needed after installation
   or a Windows update. If symbols are unavailable, some compatibility fixes may not work.
-- **Program access and computer defaults.** When available, the verified 1607 executable is used for this link.
+- **Program access and computer defaults.** When available, the verified 1607 executable is used for this link in every display language. Its separate dialog may remain in English because its matching language resources are not included.
 - **Associations.** When you save an association, the mod computes the Windows association hash and directly
   replaces the current user's `UserChoice` key with the selected ProgID and hash. The old key is deleted first;
   this is a persistent registry change and is not undone when the mod is disabled. If a later step fails, the
@@ -3252,6 +3252,8 @@ bool Generate(const Bytes& src, const StringTable& table, bool isPage, const std
 std::atomic<bool> g_stopping{false};
 HANDLE g_stopEvent = nullptr;
 HANDLE g_setupThread = nullptr;
+SRWLOCK g_setupLock = SRWLOCK_INIT;
+std::atomic<bool> g_afterInit{false};
 std::atomic<HINTERNET> g_request{nullptr};
 std::atomic<bool> g_keepFiles{true};
 std::atomic<int> g_languageSetting{0};      // 0 automatic, 1 English, 2 Italian, 3 German, 4 Spanish, 5 French, 6 Brazilian Portuguese, 7 Russian
@@ -4835,13 +4837,14 @@ void InstallSystemHooks()
 }
 
 // The hooks inside the private copy of sud.dll.
-void HookPrivateSud(HMODULE page)
+bool HookPrivateSud(HMODULE page)
 {
     if (WindhawkUtils::HookSymbols(page, sudDllHooks, ARRAYSIZE(sudDllHooks))) {
-        Wh_ApplyHookOperations();
-        Wh_Log(L"Hooked the page (_AsyncRestoreAppDefaults, _AsyncSetAppAssoc, BuildAppConfig, FillListViewWithMapiHandler)");
+        Wh_Log(L"Resolved page hooks (_AsyncRestoreAppDefaults, _AsyncSetAppAssoc, BuildAppConfig, FillListViewWithMapiHandler)");
+        return true;
     } else {
-        Wh_Log(L"WARNING: Could not hook the page: saving associations and the programs list may not work");
+        Wh_Log(L"WARNING: Could not hook the page: the Windows page stays in place");
+        return false;
     }
 }
 
@@ -5117,7 +5120,20 @@ void RunSetup() {
     SystemPageStrings systemStrings;
     const StringTable table = systemStrings.Build(SudTable(CurrentLanguage()));
     const std::wstring duiPath = binDir + L"\\" + kPrivateDuiName;
-    const std::wstring pagePath = binDir + L"\\sud7." + table.tag + L".dll";
+    // The same locale may have different system MUI strings across users or
+    // updates. Hash the actual generated string blocks, not the page, since the
+    // page definition embeds its own filename.
+    std::vector<std::pair<uint32_t, Bytes>> stringBlocks;
+    gen::BuildStringBlocks(table, stringBlocks);
+    Bytes fingerprint;
+    for (const auto& block : stringBlocks) {
+        for (int shift = 0; shift < 32; shift += 8)
+            fingerprint.push_back(uint8_t(block.first >> shift));
+        fingerprint.insert(fingerprint.end(), block.second.begin(), block.second.end());
+    }
+    const std::string digest = Sha256Hex(fingerprint);
+    const std::wstring hash(digest.begin(), digest.begin() + 20);
+    const std::wstring pagePath = binDir + L"\\sud7." + table.tag + L"." + hash + L".dll";
     if (pagePath.size() >= MAX_PATH - 1) { Wh_Log(L"Setup: the storage path is too long"); return; }
     Bytes page, dui;
     std::string error;
@@ -5188,8 +5204,20 @@ void RunSetup() {
         g_pageModule = pageModule;
     }
     g_getClassObject.store(getClassObject);
-    // The fixes inside the private copy (symbols: Windhawk downloads them the first time).
-    compat::HookPrivateSud(pageModule);
+    // Symbol downloads can be slow: run them only on this worker, after
+    // Wh_ModInit returned. On unload the worker is joined before hooks vanish.
+    if (g_stopping.load()) return;
+    compat::InstallSystemHooks();
+    if (g_stopping.load()) return;
+    const bool pageHooksOk = compat::HookPrivateSud(pageModule);
+    if (g_stopping.load()) return;
+    // Apply even if HookSymbols partially failed; never publish a page whose
+    // required private hooks or queued hook operations did not succeed.
+    const bool applied = Wh_ApplyHookOperations();
+    if (!pageHooksOk || !applied || g_stopping.load()) {
+        Wh_Log(L"[DP-DIAG] Hooks incomplete or stopping; Windows page stays in place");
+        return;
+    }
     g_pageReady.store(true);
     Wh_Log(L"Ready: %s", pagePath.c_str());
 }
@@ -5205,6 +5233,8 @@ DWORD WINAPI SetupThread(LPVOID) {
 }
 
 void StartSetup() {
+    ExclusiveLock lock(g_setupLock);
+    if (g_stopping.load() || !g_afterInit.load()) return;
     if (g_setupThread) {
         if (WaitForSingleObject(g_setupThread, 0) != WAIT_OBJECT_0) return;      // still running
         CloseHandle(g_setupThread);
@@ -5439,14 +5469,15 @@ BOOL Wh_ModInit() {
     void* exec = shell ? reinterpret_cast<void*>(GetProcAddress(shell, MAKEINTRESOURCEA(265))) : nullptr;
     bool spadHook = exec && Wh_SetFunctionHook(exec, reinterpret_cast<void*>(ShellExecCmdLine_Hook), reinterpret_cast<void**>(&ShellExecCmdLine_Orig));
     Wh_Log(L"[DP-SPAD] optional ShellExecCmdLine hook=%d", spadHook);
-    compat::InstallSystemHooks();
     if (!g_stopEvent) g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (g_stopEvent) ResetEvent(g_stopEvent);
     else { Wh_Log(L"[DP-DIAG] stop event creation failed error=%lu", GetLastError()); return FALSE; }
-    // Download, verification, generation and loading happen on a worker thread: Explorer never waits for them. Until
-    // they are done (or if they fail) the redirection hooks change nothing.
-    StartSetup();
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    g_afterInit.store(true);
+    StartSetup();
 }
 
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
@@ -5462,14 +5493,16 @@ void Wh_ModBeforeUninit() {
     g_stopping.store(true);
     if (g_stopEvent) SetEvent(g_stopEvent);
     CancelDownload();
-    if (g_setupThread) WaitForSingleObject(g_setupThread, INFINITE);
+    HANDLE thread;
+    { ExclusiveLock lock(g_setupLock); thread = g_setupThread; }
+    // HookSymbols may wait on the symbol server and cannot be cancelled here.
+    if (thread) WaitForSingleObject(thread, INFINITE);
 }
 
 void Wh_ModUninit() {
     if (g_setupThread) {
         CancelDownload();
-        // No time limit: every wait in the thread is on g_stopEvent, a download is cancelled and the loops check
-        // g_stopping, so it ends promptly, and the mod's code must not be unmapped under it.
+        // The worker was joined before hook removal. Symbol downloads may have delayed the join.
         WaitForSingleObject(g_setupThread, INFINITE);
         CloseHandle(g_setupThread);
         g_setupThread = nullptr;
