@@ -20,6 +20,8 @@ state—implementing TranslucentTB's window-state, rule, and visual-chrome workf
 natively inside `explorer.exe` with no separate background process and smooth
 animated transitions.
 
+![Demo](https://raw.githubusesrcontent.com/KnoxFury/RawUserContent/master/2026-11-26%2004-29-01%20-%20Trim.mp4)
+
 ## Features
 
 ### Per-monitor dynamic states
@@ -62,7 +64,11 @@ background thread:
 ## Compatibility notes
 - Exit or uninstall **TranslucentTB**, and do not use this mod simultaneously with **Dynamic Taskbar Transparency**, **Taskbar Background Helper**, or **Windows 11 Taskbar Styler** background themes (otherwise both will fight over `BackgroundFill` / `BackgroundStroke`).
 - Cleanly restores all original XAML values and detaches its hooks on mod disable/unload.
-- Designed for **Windows 11 (x86-64)**.
+- Designed for **Windows 11 (`x86-64` and `ARM64`)**.
+
+## Credits
+- **Taskbar XAML host lookup** (`CTaskBand::GetTaskbarHost` / `CSecondaryTaskBand::GetTaskbarHost` and `TaskbarHost::FrameHeight` offset detection): Adapted from the MIT-licensed implementation in **EDM115**'s [**Taskbar multi-tray**](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-multi-tray.wh.cpp), originally discovered in **m417z**'s Windhawk taskbar mods.
+- Inspired by [**TranslucentTB**](https://github.com/TranslucentTB/TranslucentTB) for the window-state, rule, and taskbar chrome feature set (clean-room MIT implementation using Direct2D Composition effects).
 */
 // ==/WindhawkModReadme==
 
@@ -204,7 +210,6 @@ background thread:
 #include <cmath>
 #include <cstdlib>
 #include <cwctype>
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -776,20 +781,10 @@ TrayUI_StartTaskbar_t TrayUI_StartTaskbar_Original = nullptr;
 using CSecondaryTray_InitModelAndHost_t = void(WINAPI*)(void* pThis, void* taskbarModel);
 CSecondaryTray_InitModelAndHost_t CSecondaryTray_InitModelAndHost_Original = nullptr;
 
-using InternalGetWindowText_t = int(WINAPI*)(HWND, LPWSTR, int);
-InternalGetWindowText_t g_internalGetWindowText = nullptr;
-
 void ReadWindowTitleSafe(HWND hwnd, wchar_t* buf, int cchMax) {
     if (!buf || cchMax <= 0) return;
     buf[0] = L'\0';
-    if (g_internalGetWindowText) {
-        g_internalGetWindowText(hwnd, buf, cchMax);
-        return;
-    }
-    DWORD pid = 0;
-    if (GetWindowThreadProcessId(hwnd, &pid) && pid != GetCurrentProcessId()) {
-        GetWindowTextW(hwnd, buf, cchMax);
-    }
+    InternalGetWindowText(hwnd, buf, cchMax);
 }
 
 bool IsTaskbarWindow(HWND hWnd) {
@@ -858,9 +853,43 @@ std::vector<HWND> FindAllTaskbarWindows() {
 
 size_t ResolveTaskbarElementOffset() {
     static const size_t resolved = []() -> size_t {
+        if (!TaskbarHost_FrameHeight_Original) {
+            return 0x10;
+        }
+#if defined(_M_ARM64) || defined(__aarch64__)
+        // pacibsp; stp fp, lr, [sp, #-0x10]!; mov fp, sp; ldr x8, [x0, #imm]!
+        const DWORD* insns =
+            static_cast<const DWORD*>(TaskbarHost_FrameHeight_Original);
+        if (insns[0] == 0xD503237F &&
+            (insns[1] & 0xFFC07FFF) == 0xA9807BFD &&
+            insns[2] == 0x910003FD &&
+            (insns[3] & 0xFFF00FE0) == 0xF8400C00) {
+            return static_cast<size_t>((insns[3] >> 12) & 0xFF);
+        }
         const BYTE* code =
             static_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
-        for (int i = 0; code && i < 6; i++) {
+        for (int i = 0; i < 8; i++) {
+            WH_DISASM_RESULT dis{};
+            if (!Wh_Disasm(const_cast<BYTE*>(code), &dis)) break;
+            code += dis.length;
+            std::string_view text(dis.text);
+            if (text == "ret") break;
+            if (auto pos = text.find("[x0, #0x");
+                pos != std::string_view::npos) {
+                size_t val = static_cast<size_t>(
+                    std::strtoull(dis.text + pos + 8, nullptr, 16));
+                if (val > 0 && val <= 0x200) return val;
+            }
+            if (text.starts_with("add x0, x0, #0x")) {
+                size_t val = static_cast<size_t>(
+                    std::strtoull(dis.text + 15, nullptr, 16));
+                if (val > 0 && val <= 0x200) return val;
+            }
+        }
+#else
+        const BYTE* code =
+            static_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
+        for (int i = 0; i < 6; i++) {
             WH_DISASM_RESULT dis{};
             if (!Wh_Disasm(const_cast<BYTE*>(code), &dis)) break;
             code += dis.length;
@@ -877,9 +906,25 @@ size_t ResolveTaskbarElementOffset() {
                 if (val > 0 && val <= 0x200) return val;
             }
         }
+#endif
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight signature; using 0x10 fallback");
         return 0x10;
     }();
     return resolved;
+}
+
+void* FindTaskBandSiteInterface(HWND bandWnd, const void* targetVftable) {
+    if (!bandWnd) return nullptr;
+    void* taskBand = reinterpret_cast<void*>(GetWindowLongPtrW(bandWnd, 0));
+    if (!taskBand) return nullptr;
+
+    void** slot = reinterpret_cast<void**>(taskBand);
+    for (int i = 0; i < 20; i++, slot++) {
+        if (*slot == targetVftable) {
+            return slot;
+        }
+    }
+    return nullptr;
 }
 
 XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
@@ -911,18 +956,9 @@ XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
 XamlRoot GetPrimaryTaskbarXamlRoot(HWND taskbarWnd) {
     HWND taskSwWnd =
         reinterpret_cast<HWND>(GetPropW(taskbarWnd, L"TaskbandHWND"));
-    if (!taskSwWnd) return nullptr;
-
-    void* taskBand = reinterpret_cast<void*>(GetWindowLongPtrW(taskSwWnd, 0));
-    if (!taskBand) return nullptr;
-
-    void* slot = taskBand;
-    for (int i = 0; *reinterpret_cast<void**>(slot) !=
-                    CTaskBand_ITaskListWndSite_vftable;
-         i++) {
-        if (i == 20) return nullptr;
-        slot = reinterpret_cast<void**>(slot) + 1;
-    }
+    void* slot =
+        FindTaskBandSiteInterface(taskSwWnd, CTaskBand_ITaskListWndSite_vftable);
+    if (!slot) return nullptr;
 
     void* sharedPtr[2]{};
     CTaskBand_GetTaskbarHost_Original(slot, sharedPtr);
@@ -932,18 +968,9 @@ XamlRoot GetPrimaryTaskbarXamlRoot(HWND taskbarWnd) {
 XamlRoot GetSecondaryTaskbarXamlRoot(HWND secondaryTaskbarWnd) {
     HWND workerWnd =
         FindWindowExW(secondaryTaskbarWnd, nullptr, L"WorkerW", nullptr);
-    if (!workerWnd) return nullptr;
-
-    void* taskBand = reinterpret_cast<void*>(GetWindowLongPtrW(workerWnd, 0));
-    if (!taskBand) return nullptr;
-
-    void* slot = taskBand;
-    for (int i = 0; *reinterpret_cast<void**>(slot) !=
-                    CSecondaryTaskBand_ITaskListWndSite_vftable;
-         i++) {
-        if (i == 20) return nullptr;
-        slot = reinterpret_cast<void**>(slot) + 1;
-    }
+    void* slot = FindTaskBandSiteInterface(
+        workerWnd, CSecondaryTaskBand_ITaskListWndSite_vftable);
+    if (!slot) return nullptr;
 
     void* sharedPtr[2]{};
     CSecondaryTaskBand_GetTaskbarHost_Original(slot, sharedPtr);
@@ -974,8 +1001,7 @@ struct WindowMetadata {
 };
 
 // Accessed only on Explorer's taskbar thread.
-[[clang::no_destroy]] std::optional<std::unordered_map<DWORD, std::wstring>>
-    g_pidProcessCache{std::in_place};
+std::unordered_map<DWORD, std::wstring> g_pidProcessCache;
 
 bool IsBuiltInIgnoredClass(std::wstring_view cls) {
     return cls == L"progman" ||
@@ -989,11 +1015,14 @@ bool IsBuiltInIgnoredClass(std::wstring_view cls) {
            cls == L"shell_inputswitchtoplevelwindow" ||
            cls == L"toplevelwindowforoverflowxamlisland" ||
            cls == L"notifyiconoverflowwindow" ||
+           cls == L"tasklistthumbnailwnd" ||
+           cls == L"xaml_windowedpopupclass" ||
            cls == L"#32768" ||
            cls == L"tooltips_class32" ||
            cls == L"multitaskingviewframe" ||
            cls == L"xamlexplorerhostwindow" ||
            cls == L"xamlexplorerhostislandwindow" ||
+           cls == L"xamlexplorerhostislandwindow_wasdk" ||
            cls == L"applicationmanager_desktopshellwindow";
 }
 
@@ -1017,11 +1046,8 @@ std::wstring GetWindowProcessNameLowerCached(
     if (!GetWindowThreadProcessId(hwnd, &pid) || !pid) return {};
     seenPids.insert(pid);
 
-    if (g_pidProcessCache) {
-        if (auto it = g_pidProcessCache->find(pid);
-            it != g_pidProcessCache->end()) {
-            return it->second;
-        }
+    if (auto it = g_pidProcessCache.find(pid); it != g_pidProcessCache.end()) {
+        return it->second;
     }
 
     HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
@@ -1033,65 +1059,70 @@ std::wstring GetWindowProcessNameLowerCached(
     if (!ok || len == 0) return {};
 
     std::wstring name = ToLowerTrimmed(PathFindFileNameW(path));
-    if (g_pidProcessCache) {
-        (*g_pidProcessCache)[pid] = name;
-    }
+    g_pidProcessCache[pid] = name;
     return name;
 }
 
 bool IsTaskViewOpen() {
-    struct Ctx {
-        bool open = false;
-    } ctx;
+    HWND fg = GetForegroundWindow();
+    if (HWND root = fg ? GetAncestor(fg, GA_ROOT) : nullptr) {
+        fg = root;
+    }
+    if (!fg || !IsWindowVisible(fg)) return false;
 
-    EnumWindows(
-        [](HWND hwnd, LPARAM lp) -> BOOL {
-            if (!IsWindowVisible(hwnd)) return TRUE;
-            BOOL cloaked = FALSE;
-            if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked,
-                                                sizeof(cloaked))) &&
-                cloaked) {
-                return TRUE;
-            }
-            wchar_t cls[128]{};
-            if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls))) return TRUE;
-            if (_wcsicmp(cls, L"MultitaskingViewFrame") == 0) {
-                reinterpret_cast<Ctx*>(lp)->open = true;
-                return FALSE;
-            }
-            if (_wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0 ||
-                _wcsicmp(cls, L"XamlExplorerHostWindow") == 0 ||
-                _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-                wchar_t title[128]{};
-                ReadWindowTitleSafe(hwnd, title, ARRAYSIZE(title));
-                if (_wcsicmp(title, L"Task View") == 0) {
-                    reinterpret_cast<Ctx*>(lp)->open = true;
-                    return FALSE;
-                }
-                // Non-English fallback: Task View spans the full monitor while
-                // Alt+Tab in XamlExplorerHostIslandWindow is smaller.
-                if (_wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0) {
-                    RECT rc{};
-                    HMONITOR mon =
-                        MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
-                    MONITORINFO mi{};
-                    mi.cbSize = sizeof(mi);
-                    if (mon && GetMonitorInfoW(mon, &mi) &&
-                        GetWindowRect(hwnd, &rc)) {
-                        if ((rc.right - rc.left) >=
-                                (mi.rcMonitor.right - mi.rcMonitor.left - 4) &&
-                            (rc.bottom - rc.top) >=
-                                (mi.rcMonitor.bottom - mi.rcMonitor.top - 4)) {
-                            reinterpret_cast<Ctx*>(lp)->open = true;
-                            return FALSE;
-                        }
-                    }
-                }
-            }
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&ctx));
-    return ctx.open;
+    // Explorer keeps a click-through (WS_EX_TRANSPARENT) composition island
+    // uncloaked across hover/flyouts; interactive Task View is never click-through.
+    LONG_PTR exStyle = GetWindowLongPtrW(fg, GWL_EXSTYLE);
+    if (exStyle & WS_EX_TRANSPARENT) return false;
+
+    BOOL cloaked = FALSE;
+    if (SUCCEEDED(DwmGetWindowAttribute(fg, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) &&
+        cloaked) {
+        return false;
+    }
+
+    wchar_t cls[128]{};
+    if (!GetClassNameW(fg, cls, ARRAYSIZE(cls))) return false;
+
+    if (_wcsicmp(cls, L"MultitaskingViewFrame") == 0) {
+        return true;
+    }
+    if (_wcsicmp(cls, L"XamlExplorerHostWindow") == 0 ||
+        _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
+        wchar_t title[128]{};
+        ReadWindowTitleSafe(fg, title, ARRAYSIZE(title));
+        return _wcsicmp(title, L"Task View") == 0;
+    }
+    if (_wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0) {
+        DWORD pid = 0;
+        if (!GetWindowThreadProcessId(fg, &pid) ||
+            pid != GetCurrentProcessId()) {
+            return false;
+        }
+        wchar_t title[128]{};
+        ReadWindowTitleSafe(fg, title, ARRAYSIZE(title));
+        if (_wcsicmp(title, L"Task View") == 0) {
+            return true;
+        }
+        // Non-English / titleless Windows 11 Task View fallback: only treat
+        // Explorer's foreground, full-monitor, non-Alt+Tab island as Task View
+        // (never Start, Quick Settings, Snap Assist, or taskbar hover flyouts).
+        if (_wcsicmp(title, L"Task Switching") == 0) {
+            return false;
+        }
+        RECT rc{};
+        HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        if (mon && GetMonitorInfoW(mon, &mi) && GetWindowRect(fg, &rc)) {
+            return (rc.right - rc.left) >=
+                       (mi.rcMonitor.right - mi.rcMonitor.left - 4) &&
+                   (rc.bottom - rc.top) >=
+                       (mi.rcMonitor.bottom - mi.rcMonitor.top - 4);
+        }
+    }
+    return false;
 }
 
 bool MatchesIgnoreList(const WindowMetadata& wm,
@@ -1198,14 +1229,11 @@ std::vector<WindowMetadata> CollectActiveWindows(const ModSettings& settings) {
         reinterpret_cast<LPARAM>(&ctx));
 
     // Prune closed PIDs so recycled PIDs never return stale process names.
-    if (g_pidProcessCache) {
-        for (auto it = g_pidProcessCache->begin();
-             it != g_pidProcessCache->end();) {
-            if (ctx.seenPids.find(it->first) == ctx.seenPids.end()) {
-                it = g_pidProcessCache->erase(it);
-            } else {
-                ++it;
-            }
+    for (auto it = g_pidProcessCache.begin(); it != g_pidProcessCache.end();) {
+        if (ctx.seenPids.find(it->first) == ctx.seenPids.end()) {
+            it = g_pidProcessCache.erase(it);
+        } else {
+            ++it;
         }
     }
 
@@ -1320,6 +1348,7 @@ struct TrackedFillElement {
     wf::IInspectable originalLocalOpacity{nullptr};
     bool originalCaptured = false;
     int64_t propToken = 0;
+    int64_t opacityPropToken = 0;
 };
 
 struct TrackedVisibilityElement {
@@ -1379,6 +1408,7 @@ UINT g_msgScheduleEval = 0;
 std::atomic<bool> g_evalPosted{false};
 
 // Dedicated WinEvent hook thread state.
+SRWLOCK g_winEventLifecycleLock = SRWLOCK_INIT;
 HANDLE g_winEventThread = nullptr;
 std::atomic<DWORD> g_winEventThreadId{0};
 UINT g_msgUpdateEventHooks = 0;
@@ -1526,14 +1556,24 @@ bool EnsureFadeOverlay(TaskbarVisualState& state) {
 
 void DetachCallbacksFromState(TaskbarVisualState& state) {
     for (auto& f : state.fills) {
-        if (auto sh = f.shape.get(); sh && f.propToken) {
-            try {
-                sh.UnregisterPropertyChangedCallback(
-                    Shapes::Shape::FillProperty(), f.propToken);
-            } catch (...) {
+        if (auto sh = f.shape.get()) {
+            if (f.propToken) {
+                try {
+                    sh.UnregisterPropertyChangedCallback(
+                        Shapes::Shape::FillProperty(), f.propToken);
+                } catch (...) {
+                }
+            }
+            if (f.opacityPropToken) {
+                try {
+                    sh.UnregisterPropertyChangedCallback(
+                        UIElement::OpacityProperty(), f.opacityPropToken);
+                } catch (...) {
+                }
             }
         }
         f.propToken = 0;
+        f.opacityPropToken = 0;
     }
     for (auto& s : state.strokes) {
         if (auto el = s.elem.get(); el && s.propToken) {
@@ -1560,6 +1600,8 @@ void DetachCallbacksFromState(TaskbarVisualState& state) {
 void RestoreStateToNative(TaskbarVisualState& state) {
     state.applying = true;
     state.animating = false;
+    state.hasLastApplied = false;
+    DetachCallbacksFromState(state);
     RemoveFadeOverlay(state);
     auto unsetSentinel = DependencyProperty::UnsetValue();
 
@@ -1621,43 +1663,74 @@ void RestoreStateToNative(TaskbarVisualState& state) {
         }
     }
 
-    state.applying = false;
-    DetachCallbacksFromState(state);
     state.currentBrush = nullptr;
     state.lerpBrush = nullptr;
-    state.hasLastApplied = false;
+    state.applying = false;
 }
 
 void RegisterPropertyWatchers(HWND taskbarWnd, TaskbarVisualState& state) {
     for (auto& f : state.fills) {
         auto sh = f.shape.get();
-        if (!sh || f.propToken) continue;
-        f.propToken = sh.RegisterPropertyChangedCallback(
-            Shapes::Shape::FillProperty(),
-            [taskbarWnd](DependencyObject const&, DependencyProperty const&) {
-                if (g_modUnloading.load(std::memory_order_acquire) ||
-                    !g_taskbarStates) {
-                    return;
-                }
-                auto it = g_taskbarStates->find(taskbarWnd);
-                if (it == g_taskbarStates->end() || it->second.applying) return;
-                auto& st = it->second;
-                if (st.hasLastApplied && !st.activeFillIsNative &&
-                    !st.animating && st.currentBrush) {
-                    st.applying = true;
-                    for (auto& item : st.fills) {
-                        if (auto s = item.shape.get()) {
-                            try {
-                                if (s.Fill() != st.currentBrush) {
-                                    s.Fill(st.currentBrush);
+        if (!sh) continue;
+        if (!f.propToken) {
+            f.propToken = sh.RegisterPropertyChangedCallback(
+                Shapes::Shape::FillProperty(),
+                [taskbarWnd](DependencyObject const&, DependencyProperty const&) {
+                    if (g_modUnloading.load(std::memory_order_acquire) ||
+                        !g_taskbarStates) {
+                        return;
+                    }
+                    auto it = g_taskbarStates->find(taskbarWnd);
+                    if (it == g_taskbarStates->end() || it->second.applying) {
+                        return;
+                    }
+                    auto& st = it->second;
+                    if (st.hasLastApplied && !st.activeFillIsNative &&
+                        !st.animating && st.currentBrush) {
+                        st.applying = true;
+                        for (auto& item : st.fills) {
+                            if (auto s = item.shape.get()) {
+                                try {
+                                    if (s.Fill() != st.currentBrush) {
+                                        s.Fill(st.currentBrush);
+                                    }
+                                } catch (...) {
                                 }
-                            } catch (...) {
                             }
                         }
+                        st.applying = false;
                     }
-                    st.applying = false;
-                }
-            });
+                });
+        }
+        if (!f.opacityPropToken) {
+            f.opacityPropToken = sh.RegisterPropertyChangedCallback(
+                UIElement::OpacityProperty(),
+                [taskbarWnd](DependencyObject const&, DependencyProperty const&) {
+                    if (g_modUnloading.load(std::memory_order_acquire) ||
+                        !g_taskbarStates) {
+                        return;
+                    }
+                    auto it = g_taskbarStates->find(taskbarWnd);
+                    if (it == g_taskbarStates->end() || it->second.applying) {
+                        return;
+                    }
+                    auto& st = it->second;
+                    if (st.hasLastApplied && !st.animating) {
+                        st.applying = true;
+                        for (auto& item : st.fills) {
+                            if (auto s = item.shape.get()) {
+                                try {
+                                    if (std::abs(s.Opacity() - 1.0) > 0.001) {
+                                        s.Opacity(1.0);
+                                    }
+                                } catch (...) {
+                                }
+                            }
+                        }
+                        st.applying = false;
+                    }
+                });
+        }
     }
 
     for (auto& s : state.strokes) {
@@ -2263,7 +2336,9 @@ void CALLBACK WinEventProc(HWINEVENTHOOK,
     if (!primary || !g_msgScheduleEval) return;
 
     if (!g_evalPosted.exchange(true, std::memory_order_acq_rel)) {
-        PostMessageW(primary, g_msgScheduleEval, 0, 0);
+        if (!PostMessageW(primary, g_msgScheduleEval, 0, 0)) {
+            g_evalPosted.store(false, std::memory_order_release);
+        }
     }
 }
 
@@ -2278,7 +2353,20 @@ void SyncTitleEventHook(WinEventThreadHooks& hooks, bool needTitleHook) {
     }
 }
 
-DWORD WINAPI WinEventThreadProc(LPVOID) {
+DWORD WINAPI WinEventThreadProc(LPVOID param) {
+    HANDLE readyEvent = static_cast<HANDLE>(param);
+
+    // Ensure this thread's message queue exists before StartWinEventThread returns.
+    MSG msg;
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
+    if (readyEvent) {
+        SetEvent(readyEvent);
+    }
+
+    if (g_modUnloading.load(std::memory_order_acquire)) {
+        return 0;
+    }
+
     WinEventThreadHooks hooks;
     hooks.foreground = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
@@ -2302,17 +2390,15 @@ DWORD WINAPI WinEventThreadProc(LPVOID) {
     ModSettings s = SnapshotSettings();
     SyncTitleEventHook(hooks, s.hasTitleFilters);
 
-    MSG msg;
-    // Force message queue creation before signaling ready via PeekMessage.
-    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
-
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == g_msgUpdateEventHooks) {
-            ModSettings cur = SnapshotSettings();
-            SyncTitleEventHook(hooks, cur.hasTitleFilters);
+    if (!g_modUnloading.load(std::memory_order_acquire)) {
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            if (msg.message == g_msgUpdateEventHooks) {
+                ModSettings cur = SnapshotSettings();
+                SyncTitleEventHook(hooks, cur.hasTitleFilters);
+            }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
         }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
     }
 
     if (hooks.foreground) UnhookWinEvent(hooks.foreground);
@@ -2326,27 +2412,41 @@ DWORD WINAPI WinEventThreadProc(LPVOID) {
 }
 
 void StartWinEventThread() {
-    if (g_winEventThread) return;
+    AcquireSRWLockExclusive(&g_winEventLifecycleLock);
+    if (g_winEventThread || g_modUnloading.load(std::memory_order_acquire)) {
+        ReleaseSRWLockExclusive(&g_winEventLifecycleLock);
+        return;
+    }
+    HANDLE readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!readyEvent) {
+        ReleaseSRWLockExclusive(&g_winEventLifecycleLock);
+        return;
+    }
     DWORD tid = 0;
-    g_winEventThread =
-        CreateThread(nullptr, 0, WinEventThreadProc, nullptr, 0, &tid);
-    if (g_winEventThread) {
+    HANDLE thread =
+        CreateThread(nullptr, 0, WinEventThreadProc, readyEvent, 0, &tid);
+    if (thread) {
+        WaitForSingleObject(readyEvent, INFINITE);
+        g_winEventThread = thread;
         g_winEventThreadId.store(tid, std::memory_order_release);
     }
+    CloseHandle(readyEvent);
+    ReleaseSRWLockExclusive(&g_winEventLifecycleLock);
 }
 
 void StopWinEventThread() {
+    AcquireSRWLockExclusive(&g_winEventLifecycleLock);
     DWORD tid = g_winEventThreadId.exchange(0, std::memory_order_acq_rel);
+    HANDLE thread = g_winEventThread;
+    g_winEventThread = nullptr;
+    ReleaseSRWLockExclusive(&g_winEventLifecycleLock);
+
     if (tid) {
-        // Retry briefly in case the worker queue wasn't created yet.
-        for (int i = 0; i < 20 && !PostThreadMessageW(tid, WM_QUIT, 0, 0); i++) {
-            Sleep(5);
-        }
+        PostThreadMessageW(tid, WM_QUIT, 0, 0);
     }
-    if (g_winEventThread) {
-        WaitForSingleObject(g_winEventThread, 2000);
-        CloseHandle(g_winEventThread);
-        g_winEventThread = nullptr;
+    if (thread) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
     }
 }
 
@@ -2370,7 +2470,7 @@ LRESULT CALLBACK PrimaryTaskbarSubclassProc(
             }
             g_taskbarStates.reset();
         }
-        g_pidProcessCache.reset();
+        g_pidProcessCache.clear();
         return 0;
     }
 
@@ -2550,10 +2650,6 @@ bool HookTaskbarDllSymbols() {
 
 BOOL Wh_ModInit() {
     g_modUnloading.store(false, std::memory_order_release);
-    if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
-        g_internalGetWindowText = reinterpret_cast<InternalGetWindowText_t>(
-            GetProcAddress(user32, "InternalGetWindowText"));
-    }
 
     g_msgSetup = RegisterWindowMessageW(L"Windhawk_DTT_Setup_" WH_MOD_ID);
     g_msgReapply = RegisterWindowMessageW(L"Windhawk_DTT_Reapply_" WH_MOD_ID);
