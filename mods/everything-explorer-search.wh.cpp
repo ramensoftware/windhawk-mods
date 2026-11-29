@@ -6,7 +6,8 @@
 // @author          Frixed
 // @github          https://github.com/frixed
 // @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -lshell32 -lshlwapi -lcomctl32 -luuid -lpropsys -ladvapi32 -lgdi32 -ldwmapi -luser32
+// @architecture    x86-64
+// @compilerOptions -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lpropsys -ladvapi32 -luser32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -101,9 +102,6 @@ If you enjoy using this mod and would like to support its development, you can m
 - translateSyntax: true
   $name: Translate Windows search keywords
   $description: Converts the most common Windows search keywords (kind:, datemodified:, datecreated:, dateaccessed:, AND, OR, NOT) to Everything syntax. Anything else is passed through unchanged.
-- debugLog: false
-  $name: Debug logging
-  $description: Writes details of every search to the Windhawk log.
 - restoreSearchFocus: true
   $name: Keep the keyboard focus in the search box
   $description: Explorer gives the focus to the file list after it shows the results. With this on, the focus goes back to the search box so you can keep typing.
@@ -168,13 +166,7 @@ static std::atomic<DWORD> g_searchDelay{300};
 static std::atomic<size_t> g_minLiveChars{2};
 static std::atomic<bool> g_restoreFocus{true};
 static std::atomic<bool> g_translateSyntax{true};
-static std::atomic<bool> g_debug{false};
-// Set to true to log everything whatever the "Debug logging" setting says (diagnostic build).
-static const bool kForceDebug = false;
-#define DBG(...)                                    \
-    do {                                            \
-        if (kForceDebug || g_debug) Wh_Log(__VA_ARGS__); \
-    } while (0)
+
 static HMODULE g_self = nullptr;
 static std::atomic<bool> g_disableIndexWarning{true};
 
@@ -226,7 +218,6 @@ static void LoadSettings() {
     g_searchDelay = d >= 0 && d <= 5000 ? (DWORD)d : 300;
     g_restoreFocus = Wh_GetIntSetting(L"restoreSearchFocus") != 0;
     g_translateSyntax = Wh_GetIntSetting(L"translateSyntax") != 0;
-    g_debug = Wh_GetIntSetting(L"debugLog") != 0;
     g_disableIndexWarning = Wh_GetIntSetting(L"disableIndexWarning") != 0;
 }
 
@@ -1543,6 +1534,13 @@ static bool HookRegistry() {
 static std::wstring g_lastScope;
 static std::mutex g_scopeMutex;  // each Explorer window runs on its own thread
 
+static IShellBrowser* FindShellBrowser(HWND frame, HWND tab);
+
+// Browser of a tab of a window that runs on the current thread. FindShellBrowser asks every
+// Explorer window through ShellWindows (cross-thread COM calls that wait for the other
+// windows), so the result is cached per tab; see AcquireBrowser.
+static IShellBrowser* AcquireBrowser(HWND frame, HWND tab);
+
 static IShellBrowser* FindShellBrowser(HWND frame, HWND tab) {
     IShellWindows* psw = nullptr;
     if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&psw)))) return nullptr;
@@ -1786,7 +1784,7 @@ static bool NavigateSearch(HWND frame, HWND tab, const std::wstring& q, bool fal
     if (q.empty()) return false;
     bool ev = EvAvailable();
     if (!ev && !fallback) return false;
-    IShellBrowser* sb = FindShellBrowser(frame, tab);
+    IShellBrowser* sb = AcquireBrowser(frame, tab);
     if (!sb) return false;
     PIDLIST_ABSOLUTE root = GetRootPidl();
     if (!root) {
@@ -1816,7 +1814,7 @@ static bool NavigateSearch(HWND frame, HWND tab, const std::wstring& q, bool fal
         }
     }
     if (!ok && ev && fallback) {
-        DBG(L"the Everything results could not be shown, using Windows Search");
+        Wh_Log(L"the Everything results could not be shown, using Windows Search");
         ok = NavigateWindowsSearch(sb, scope, q);
     }
     ILFree(root);
@@ -1902,7 +1900,7 @@ static HWND FindActiveTab(HWND frame) {
 }
 
 static bool IsControlPanelTab(HWND frame, HWND tab) {
-    IShellBrowser* sb = FindShellBrowser(frame, tab ? tab : FindActiveTab(frame));
+    IShellBrowser* sb = AcquireBrowser(frame, tab ? tab : FindActiveTab(frame));
     if (!sb) return false;
     bool cpl = false;
     if (PIDLIST_ABSOLUTE cur = CurrentFolder(sb)) {
@@ -1949,6 +1947,7 @@ struct ClearRoute {
     int which = -1;  // 0 NavBarViewAdapter::SetSearchText, 1 controller SetSearchText, 2 controller SetText
     void* self = nullptr;
     int flags = 0;
+    HWND tab = nullptr;  // the active tab when Explorer used it: the pointer is only used while it still is
 };
 
 struct WindowState {
@@ -1970,8 +1969,18 @@ struct WindowState {
     ULONGLONG emptiedTick = 0;  // when the user emptied the search box (0 = it has text)
     bool sawResults = false;    // the tab was seen showing the results of the last navigation
     UINT_PTR timers[TK_COUNT] = {};
-    void* adapter = nullptr;  // NavBarViewAdapter (the XAML bar) of the window
-    ClearRoute clearRoute;    // how Explorer last emptied the search box of this window
+    HWND seriesTab = nullptr;  // the tab where the current series of searches runs
+
+    // Pointers that Explorer passed to its own functions. No reference is held on them, so they
+    // are saved together with the tab that was active and used only while that tab exists and
+    // is still the active one.
+    void* adapter = nullptr;  // NavBarViewAdapter (the XAML bar)
+    HWND adapterTab = nullptr;
+    ULONGLONG adapterTick = 0;
+    ClearRoute clearRoute;  // how Explorer last emptied the search box
+
+    IShellBrowser* browser = nullptr;  // cached browser of browserTab (valid while that window exists)
+    HWND browserTab = nullptr;
 };
 
 static std::mutex g_stateMutex;
@@ -2004,6 +2013,47 @@ static bool NativeFrameOk(HWND fg) {
            GetClassNameW(fg, cls, ARRAYSIZE(cls)) && !_wcsicmp(cls, L"CabinetWClass");
 }
 
+static BOOL CALLBACK ThreadFrameProc(HWND h, LPARAM lp) {
+    WCHAR cls[64];
+    if (GetClassNameW(h, cls, ARRAYSIZE(cls)) && !_wcsicmp(cls, L"CabinetWClass")) {
+        *(HWND*)lp = h;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+// The active tab of the Explorer window that runs on the current thread.
+static HWND ThreadActiveTab() {
+    HWND frame = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), ThreadFrameProc, (LPARAM)&frame);
+    return frame ? FindActiveTab(frame) : nullptr;
+}
+
+// Was the pointer saved while `tab` was the active tab, and is that still true?
+// While the view is switching the active tab can not be found: that counts as "still the same".
+static bool SavedPointerUsable(HWND tab) {
+    if (!tab || !IsWindow(tab)) return false;
+    HWND active = ThreadActiveTab();
+    return !active || active == tab;
+}
+
+// The browser of a tab is looked up through ShellWindows once and then kept: it lives on this
+// thread and as long as its tab window, so the raw pointer is checked with IsWindow and no
+// reference is held (a reference could not be released from here if the window is gone).
+static IShellBrowser* AcquireBrowser(HWND frame, HWND tab) {
+    if (!tab || !frame || GetWindowThreadProcessId(frame, nullptr) != GetCurrentThreadId())
+        return FindShellBrowser(frame, tab);
+    WindowState& st = WinState();
+    if (st.browser && st.browserTab == tab && IsWindow(tab)) {
+        st.browser->AddRef();
+        return st.browser;
+    }
+    IShellBrowser* sb = FindShellBrowser(frame, tab);
+    st.browser = sb;
+    st.browserTab = sb ? tab : nullptr;
+    return sb;  // the caller releases its own reference
+}
+
 // Timers of the mod belong to the thread of the window that created them and must be
 // removed there before the mod is unloaded: their callback lives in this DLL.
 // kind < 0: all the timers of the current thread.
@@ -2032,6 +2082,12 @@ static void NativeCancelAll() {
     st.pending.clear();
     st.inSeries = false;
     st.lastNavTick = 0;
+    st.seriesTab = nullptr;
+    st.adapter = nullptr;
+    st.adapterTab = nullptr;
+    st.clearRoute = ClearRoute();
+    st.browser = nullptr;
+    st.browserTab = nullptr;
     st.ForgetOrigin();
     DisarmTimer(-1);
 }
@@ -2057,7 +2113,7 @@ static NavBarState_t NavBarSetNavigationState_Original;
 static int TabResultsState(HWND frame) {
     if (!NativeFrameOk(frame)) return -1;
     int state = -1;
-    if (IShellBrowser* sb = FindShellBrowser(frame, FindActiveTab(frame))) {
+    if (IShellBrowser* sb = AcquireBrowser(frame, FindActiveTab(frame))) {
         if (PIDLIST_ABSOLUTE root = GetRootPidl()) {
             if (PIDLIST_ABSOLUTE cur = CurrentFolder(sb)) {
                 state = IsInsideRoot(root, cur) ? 1 : 0;
@@ -2088,9 +2144,22 @@ static const UINT kEmptyDecisionMs = 200;
 static const ULONGLONG kClearWindowMs = 5000;
 
 // Did the user leave the results the mod showed? Only after the tab was seen showing them.
+// False only when the series is known to belong to a tab that is gone or that is not the
+// active one. If the tab was not found when the series started, or cannot be found right now
+// (the view is switching), it is assumed to be the active one.
+static bool SeriesTabActive(const WindowState& st) {
+    if (!st.seriesTab) return true;
+    if (!IsWindow(st.seriesTab)) return false;
+    HWND active = ThreadActiveTab();
+    return !active || active == st.seriesTab;
+}
+
 static bool NavLeftResults(WindowState& st) {
     if (st.lastNavTick == 0) return false;
-    int state = TabResultsState(GetForegroundWindow());
+    if (st.seriesTab && !IsWindow(st.seriesTab)) return true;  // the tab with the results was closed
+    HWND fg = GetForegroundWindow();
+    if (st.seriesTab && NativeFrameOk(fg) && FindActiveTab(fg) != st.seriesTab) return false;  // another tab is active
+    int state = TabResultsState(fg);
     if (state < 0) return false;
     if (state == 1) {
         st.sawResults = true;
@@ -2104,6 +2173,10 @@ static bool IsClearAfterOurNavigation(const wchar_t* text) {
     if (!g_active || (text && *text)) return false;  // there is text: not a clear
     WindowState& st = WinState();
     if (st.lastNavTick == 0 || GetTickCount64() - st.lastNavTick >= kClearWindowMs) return false;
+    if (!SeriesTabActive(st)) {  // the order is about another tab
+        Wh_Log(L"clear order not discarded: the tab of the results is not the active one");
+        return false;
+    }
     return !NavLeftResults(st);  // if the user already went elsewhere, Explorer empties the box
 }
 
@@ -2111,6 +2184,16 @@ static bool IsClearAfterOurNavigation(const wchar_t* text) {
 // When it finishes navigating, Explorer gives the focus to the file list and what you keep
 // typing no longer reaches the box. NavBarViewAdapter is the XAML bar of each window: its
 // pointer is noted when Explorer calls it and then it is asked for the focus.
+
+// Frequent calls (IsSearchBoxFocused) do not enumerate the windows every time.
+static void RememberAdapter(void* self) {
+    WindowState& st = WinState();
+    ULONGLONG now = GetTickCount64();
+    if (st.adapter == self && st.adapterTab && now - st.adapterTick < 250) return;
+    st.adapter = self;
+    st.adapterTab = ThreadActiveTab();
+    st.adapterTick = now;
+}
 
 // The focus may leave all the text selected: End moves the cursor to the end so the next
 // letter is appended. Skipped while a modifier key is held.
@@ -2133,12 +2216,16 @@ static VOID CALLBACK FocusFixTimerProc(HWND, UINT, UINT_PTR, DWORD) {
     WindowState& st = WinState();
     if (NavLeftResults(st)) return;
     if (!st.adapter || !NavBarSetSearchFocus_Original || !NavBarIsSearchBoxFocused_Original) {
-        DBG(L"search focus: no search bar captured for this window yet");
+        Wh_Log(L"search focus: no search bar captured for this window yet");
+        return;
+    }
+    if (!SavedPointerUsable(st.adapterTab)) {
+        Wh_Log(L"search focus: the saved search bar was seen in another tab, not using it");
         return;
     }
     int focused = 0;
     if (FAILED(NavBarIsSearchBoxFocused_Original(st.adapter, &focused)) || focused) return;
-    DBG(L"search focus: the box lost the focus after the results, restoring it");
+    Wh_Log(L"search focus: the box lost the focus after the results, restoring it");
     NavBarSetSearchFocus_Original(st.adapter);
     ArmTimer(TK_END, 60, EndKeyTimerProc);
 }
@@ -2158,13 +2245,19 @@ static void ClearSearchBoxText(const WindowState& st) {
                          : r.which == 2 ? ControllerSetText_Original
                                         : nullptr;
     if (!fn || !r.self) {
-        DBG(L"search box: could not clear it, Explorer has not shown how yet");
+        Wh_Log(L"search box: could not clear it, Explorer has not shown how yet");
         return;
     }
-    DBG(L"search box: clearing the text after leaving the results");
+    if (!SavedPointerUsable(r.tab)) {  // another tab is active now (or it was closed): its box is not ours
+        Wh_Log(L"search box: the tab of the results is not the active one, leaving the box alone");
+        return;
+    }
+    Wh_Log(L"search box: clearing the text after leaving the results");
     fn(r.self, L"", r.flags);
 }
 
+// Polls while the results are on screen. With the browser cached, each check only makes calls
+// on this thread (no other Explorer window is involved), so a busy window cannot block it.
 static VOID CALLBACK WatchTimerProc(HWND, UINT, UINT_PTR, DWORD) {
     DisarmTimer(TK_WATCH);
     if (!g_active) return;
@@ -2174,7 +2267,7 @@ static VOID CALLBACK WatchTimerProc(HWND, UINT, UINT_PTR, DWORD) {
         ArmTimer(TK_WATCH, 500, WatchTimerProc);
         return;
     }
-    DBG(L"left the results");
+    Wh_Log(L"left the results");
     st.lastNavTick = 0;  // nothing is discarded or restored any more
     st.inSeries = false;
     st.ForgetOrigin();
@@ -2189,22 +2282,24 @@ static void NativeNavigate(HWND fg, const std::wstring& q) {
     bool inResults = TabShowsResults(fg, false) ||
                      (st.inSeries && !st.sawResults && st.lastNavTick && GetTickCount64() - st.lastNavTick < kNavGiveUpMs);
     UINT extra = inResults ? SBSP_WRITENOHISTORY : 0;
+    HWND tab = FindActiveTab(fg);
     if (!inResults) {  // a new series of searches: remember the folder it starts from
-        if (IShellBrowser* sb = FindShellBrowser(fg, FindActiveTab(fg))) {
+        if (IShellBrowser* sb = AcquireBrowser(fg, tab)) {
             st.ForgetOrigin();
             st.origin = CurrentFolder(sb);
             sb->Release();
         }
     }
-    DBG(L"navigating to the Everything results for \"%s\" (%s)", q.substr(0, 60).c_str(),
+    Wh_Log(L"navigating to the Everything results for \"%s\" (%s)", q.substr(0, 60).c_str(),
         extra ? L"replacing the previous results" : L"new entry in the history");
     st.sawResults = false;
+    st.seriesTab = tab;
     st.lastNavTick = GetTickCount64();
-    if (NavigateSearch(fg, FindActiveTab(fg), q, true, extra)) {
+    if (NavigateSearch(fg, tab, q, true, extra)) {
         st.inSeries = true;
-        DBG(L"navigation done (inSeries=1)");
+        Wh_Log(L"navigation done (inSeries=1)");
     } else {
-        DBG(L"could not show any results for \"%s\"", q.substr(0, 60).c_str());
+        Wh_Log(L"could not show any results for \"%s\"", q.substr(0, 60).c_str());
     }
     st.lastNavTick = GetTickCount64();
     ScheduleFocusFix();
@@ -2218,13 +2313,13 @@ static void NativeGoBack(HWND fg) {
     WindowState& st = WinState();
     st.emptiedTick = 0;
     bool shows = TabShowsResults(fg, false);
-    DBG(L"going back: inSeries=%d showsResults=%d origin=%d", st.inSeries ? 1 : 0, shows ? 1 : 0, st.origin ? 1 : 0);
-    if (!st.inSeries || !shows) return;
+    Wh_Log(L"going back: inSeries=%d showsResults=%d origin=%d", st.inSeries ? 1 : 0, shows ? 1 : 0, st.origin ? 1 : 0);
+    if (!st.inSeries || !shows || !SeriesTabActive(st)) return;
     st.inSeries = false;
     st.lastNavTick = 0;
     NativeCancelPending();
     DisarmTimer(TK_WATCH);
-    if (IShellBrowser* sb = FindShellBrowser(fg, FindActiveTab(fg))) {
+    if (IShellBrowser* sb = AcquireBrowser(fg, FindActiveTab(fg))) {
         if (st.origin)
             sb->BrowseObject(st.origin, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
         else
@@ -2335,7 +2430,7 @@ static void InstallMsgHook(DWORD tid) {
             break;
         }
     }
-    if (HHOOK gm = SetWindowsHookExW(WH_GETMESSAGE, GetMsgProc, g_self, tid)) g_msgHooks.push_back({tid, gm});
+    if (HHOOK gm = SetWindowsHookExW(WH_GETMESSAGE, GetMsgProc, nullptr, tid)) g_msgHooks.push_back({tid, gm});
 }
 
 static bool ThreadHasMsgHook(DWORD tid) {
@@ -2462,25 +2557,25 @@ static bool NativeRedirect(const wchar_t* text, bool live) {
         why = L"this thread has no message hook";
     else if (!EvAvailable())
         why = L"Everything is not available";
-    else if (IsControlPanelTab(fg, nullptr))
+    else if (!(WinState().inSeries && SeriesTabActive(WinState())) && IsControlPanelTab(fg, nullptr))
         why = L"control panel tab";
     if (!why && live && q.size() < g_minLiveChars) {
         // Too short to search while typing: the notification stays with the mod, so Windows
         // Search does not start either, and a pending search of a longer text is dropped.
         NativeCancelPending();
-        DBG(L"text \"%s\" is shorter than the minimum, not searched yet", q.c_str());
+        Wh_Log(L"text \"%s\" is shorter than the minimum, not searched yet", q.c_str());
         return true;
     }
     if (!why) {
         std::wstring* s = new std::wstring(q);
         if (PostThreadMessageW(tid, g_msgNativeNav, live ? NAV_LIVE : NAV_ENTER, (LPARAM)s)) {
-            DBG(L"search \"%s\" taken by the mod (%s)", q.substr(0, 60).c_str(), live ? L"typing" : L"Enter");
+            Wh_Log(L"search \"%s\" taken by the mod (%s)", q.substr(0, 60).c_str(), live ? L"typing" : L"Enter");
             return true;
         }
         delete s;
         why = L"PostThreadMessage failed";
     }
-    DBG(L"Windows Search keeps this search (%s)", why);
+    Wh_Log(L"Windows Search keeps this search (%s)", why);
     return false;
 }
 
@@ -2492,8 +2587,8 @@ static void NativeOnBoxEmptied() {
     NativeCancelPending();
     WindowState& st = WinState();
     st.emptiedTick = GetTickCount64();
-    DBG(L"search box emptied by the user (inSeries=%d, route=%d)", st.inSeries ? 1 : 0, st.clearRoute.which);
-    if (!g_active || !st.inSeries || !NativeFrameOk(GetForegroundWindow())) return;
+    Wh_Log(L"search box emptied by the user (inSeries=%d, route=%d)", st.inSeries ? 1 : 0, st.clearRoute.which);
+    if (!g_active || !st.inSeries || !SeriesTabActive(st) || !NativeFrameOk(GetForegroundWindow())) return;
     // When Explorer navigates to the mod's results it empties the box with an order that the
     // mod discards (no empty text is notified); an empty text that arrives is the user's.
     // Explorer reacts to it by asking the bar to set an empty text too: that order is discarded
@@ -2507,13 +2602,13 @@ static void NativeOnBoxEmptied() {
 // The box keeps what was typed: Explorer tries to empty it when it finishes navigating.
 static void KeepSearchText(int which, void* self, int flags, const wchar_t* via) {
     WindowState& st = WinState();
-    st.clearRoute = {which, self, flags};
-    DBG(L"search box text kept (%s, flags=0x%X)", via, flags);
+    st.clearRoute = {which, self, flags, ThreadActiveTab()};
+    Wh_Log(L"search box text kept (%s, flags=0x%X)", via, flags);
     ScheduleFocusFix();
 }
 
 static long __cdecl NavBarSetSearchText_Hook(void* self, const wchar_t* t, int flags) {
-    WinState().adapter = self;
+    RememberAdapter(self);
     if (IsClearAfterOurNavigation(t)) {
         KeepSearchText(0, self, flags, L"NavBarViewAdapter::SetSearchText");
         return S_OK;
@@ -2539,23 +2634,23 @@ static long __cdecl ControllerSetText_Hook(void* self, const wchar_t* t, int fla
 
 // These only note the XAML bar of the window; everything else goes to Explorer unchanged.
 static long __cdecl NavBarSetSearchFocus_Hook(void* self) {
-    WinState().adapter = self;
+    RememberAdapter(self);
     return NavBarSetSearchFocus_Original(self);
 }
 
 static long __cdecl NavBarIsSearchBoxFocused_Hook(void* self, int* out) {
-    WinState().adapter = self;
+    RememberAdapter(self);
     return NavBarIsSearchBoxFocused_Original(self, out);
 }
 
 static long __cdecl NavBarSetNavigationState_Hook(void* self, unsigned long state) {
-    WinState().adapter = self;
+    RememberAdapter(self);
     return NavBarSetNavigationState_Original(self, state);
 }
 
 // Enter (if Explorer sends it through here).
 static long __cdecl TabSearch_Hook(void* self, const wchar_t* text, unsigned long flags) {
-    DBG(L"Search(\"%s\", 0x%lX)", TextOf(text).c_str(), flags);
+    Wh_Log(L"Search(\"%s\", 0x%lX)", TextOf(text).c_str(), flags);
     if (NativeRedirect(text, false)) return S_OK;
     return TabSearch_Original(self, text, flags);
 }
@@ -2563,15 +2658,15 @@ static long __cdecl TabSearch_Hook(void* self, const wchar_t* text, unsigned lon
 // One call per key while typing.
 static long __cdecl TabNotify_Hook(void* self, const wchar_t* a, const wchar_t* b, int what) {
     if (what != kNotifyTextChanged) {
-        DBG(L"search notify %d (\"%s\", \"%s\")", what, TextOf(a).c_str(), TextOf(b).c_str());
+        Wh_Log(L"search notify %d (\"%s\", \"%s\")", what, TextOf(a).c_str(), TextOf(b).c_str());
     } else if (!a || !*a) {
         // When the clear hooks work, Explorer's own clear never gets here, so an empty text
         // is the user's. Only while Explorer has not shown how it clears the box yet, an
         // empty text right after a navigation of the mod is taken as Explorer's own.
         const WindowState& cur = WinState();
-        DBG(L"search notify: empty text (route=%d, inSeries=%d)", cur.clearRoute.which, cur.inSeries ? 1 : 0);
+        Wh_Log(L"search notify: empty text (route=%d, inSeries=%d)", cur.clearRoute.which, cur.inSeries ? 1 : 0);
         if (WinState().clearRoute.which < 0 && IsClearAfterOurNavigation(a)) {
-            DBG(L"Explorer emptied the search box after the results (no hook caught the clear)");
+            Wh_Log(L"Explorer emptied the search box after the results (no hook caught the clear)");
             ScheduleFocusFix();
         } else {
             NativeOnBoxEmptied();
@@ -2636,6 +2731,12 @@ BOOL Wh_ModInit() {
     LoadSettings();
     g_msgEvacuate = RegisterWindowMessageW(L"EverythingExplorerSearch_Evacuate");
     g_msgNativeNav = RegisterWindowMessageW(L"EverythingExplorerSearch_NativeNav");
+    // Without the search box functions the mod has nothing to do: do not hook Explorer for
+    // nothing (Windhawk tries again when the settings change).
+    if (!HookNativeSearch()) {
+        Wh_Log(L"ExplorerFrame.dll search symbols not found: this Windows build is not supported");
+        return FALSE;
+    }
     LoadEverything();
     // Without the hive or the read hooks Explorer would not find the results folder:
     // the search falls back to Windows Search and the rest of the mod keeps going.
@@ -2643,9 +2744,7 @@ BOOL Wh_ModInit() {
     HookCom();
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original);
     EnumWindows(EnumExplorerProc, 0);  // windows that were already open
-    if (!HookNativeSearch()) Wh_Log(L"ExplorerFrame.dll search symbols not found: Windows Search stays in use");
     g_active = true;
-    Wh_Log(L"Everything Explorer Search started (debug logging: %s)", (kForceDebug || g_debug) ? L"on" : L"off");
     return TRUE;
 }
 
