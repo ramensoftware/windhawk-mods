@@ -46,7 +46,7 @@ so place more specific rules before general ones.
 /*
 - detectConnectedDevices: false
   $name: 'Detect and Copy Connected Audio Devices'
-  $description: 'Turn this on and click Save. The mod will detect active audio devices, copy their names and suggested keywords to your clipboard, and show a confirmation popup.'
+  $description: 'Turn this on and click Save to scan active playback devices in the background and copy their names and suggested rule keywords to your clipboard (check the mod log for status). Switch this option off and save before running detection again.'
 
 - defaultVolume: 30
   $name: 'Default Volume (%)'
@@ -116,6 +116,7 @@ static std::vector<std::wstring> g_pendingDeviceIds;
 
 // COM & Worker Thread handles
 static HANDLE g_hWorkerThread = NULL;
+static HANDLE g_hExportThread = NULL;
 static HANDLE g_hStopEvent = NULL;
 static IMMDeviceEnumerator *g_pEnumerator = NULL;
 
@@ -238,102 +239,163 @@ static DWORD WINAPI ExportDevicesThread(LPVOID /*lpParam*/) {
   IMMDeviceEnumerator *pEnum = NULL;
   HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), NULL, CLSCTX_ALL,
                                 __uuidof(IMMDeviceEnumerator), (void **)&pEnum);
-  if (SUCCEEDED(hr) && pEnum) {
-    IMMDeviceCollection *pCollection = NULL;
-    hr = pEnum->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &pCollection);
-    if (SUCCEEDED(hr) && pCollection) {
-      UINT count = 0;
-      pCollection->GetCount(&count);
-
-      std::wstring clipText;
-      clipText += L"=== Safe Device Volume Presets: Connected Playback Devices ===\r\n\r\n";
-
-      for (UINT i = 0; i < count; i++) {
-        IMMDevice *pDev = NULL;
-        if (SUCCEEDED(pCollection->Item(i, &pDev)) && pDev) {
-          WCHAR szName[256] = L"Unknown Device";
-          IPropertyStore *pProps = NULL;
-          if (SUCCEEDED(pDev->OpenPropertyStore(STGM_READ, &pProps)) && pProps) {
-            PROPVARIANT var;
-            PropVariantInit(&var);
-            if (SUCCEEDED(pProps->GetValue(PKEY_Device_FriendlyName, &var))) {
-              if (var.vt == VT_LPWSTR && var.pwszVal) {
-                wcsncpy_s(szName, var.pwszVal, _TRUNCATE);
-              }
-              PropVariantClear(&var);
-            }
-            pProps->Release();
-          }
-
-          float fVol = 0.0f;
-          IAudioEndpointVolume *pEndpointVol = NULL;
-          if (SUCCEEDED(pDev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL,
-                                       NULL, (void **)&pEndpointVol))) {
-            pEndpointVol->GetMasterVolumeLevelScalar(&fVol);
-            pEndpointVol->Release();
-          }
-
-          std::wstring keyword = GetSuggestedKeyword(szName);
-          int volPercent = (int)(fVol * 100.0f + 0.5f);
-
-          clipText += L"Device " + std::to_wstring(i + 1) + L": " + szName + L"\r\n";
-          clipText += L"  Current Volume: " + std::to_wstring(volPercent) + L"%\r\n";
-          clipText += L"  Suggested Rule Keyword: " + keyword + L"\r\n\r\n";
-
-          pDev->Release();
-        }
-      }
-
-      clipText += L"==============================================================\r\n";
-      clipText += L"Instructions:\r\n";
-      clipText += L"Copy any 'Suggested Rule Keyword' or device name above,\r\n";
-      clipText += L"then paste it into 'Custom Device Presets' in Windhawk mod settings.\r\n";
-
-      // Copy text to Windows clipboard
-      bool clipboardOpened = false;
-      for (int retry = 0; retry < 5; retry++) {
-        if (OpenClipboard(NULL)) {
-          clipboardOpened = true;
-          break;
-        }
-        Sleep(50);
-      }
-
-      if (clipboardOpened) {
-        EmptyClipboard();
-        size_t bytes = (clipText.length() + 1) * sizeof(wchar_t);
-        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-        if (hMem) {
-          void *pMem = GlobalLock(hMem);
-          if (pMem) {
-            memcpy(pMem, clipText.c_str(), bytes);
-            GlobalUnlock(hMem);
-            SetClipboardData(CF_UNICODETEXT, hMem);
-          }
-        }
-        CloseClipboard();
-      }
-
-      Wh_Log(L"ExportDevicesThread: Successfully copied %u device(s) to clipboard.", count);
-
-
-      pCollection->Release();
-    }
-    pEnum->Release();
+  if (FAILED(hr) || !pEnum) {
+    Wh_Log(L"ExportDevicesThread: CoCreateInstance MMDeviceEnumerator failed: 0x%08X", hr);
+    CoUninitialize();
+    return 1;
   }
 
+  IMMDeviceCollection *pCollection = NULL;
+  hr = pEnum->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &pCollection);
+  if (FAILED(hr) || !pCollection) {
+    Wh_Log(L"ExportDevicesThread: EnumAudioEndpoints failed: 0x%08X", hr);
+    pEnum->Release();
+    CoUninitialize();
+    return 1;
+  }
+
+  UINT count = 0;
+  hr = pCollection->GetCount(&count);
+  if (FAILED(hr)) {
+    Wh_Log(L"ExportDevicesThread: GetCount failed: 0x%08X", hr);
+    pCollection->Release();
+    pEnum->Release();
+    CoUninitialize();
+    return 1;
+  }
+
+  std::wstring clipText;
+  clipText += L"=== Safe Device Volume Presets: Connected Playback Devices ===\r\n\r\n";
+
+  for (UINT i = 0; i < count; i++) {
+    IMMDevice *pDev = NULL;
+    if (SUCCEEDED(pCollection->Item(i, &pDev)) && pDev) {
+      WCHAR szName[256] = L"Unknown Device";
+      IPropertyStore *pProps = NULL;
+      if (SUCCEEDED(pDev->OpenPropertyStore(STGM_READ, &pProps)) && pProps) {
+        PROPVARIANT var;
+        PropVariantInit(&var);
+        if (SUCCEEDED(pProps->GetValue(PKEY_Device_FriendlyName, &var))) {
+          if (var.vt == VT_LPWSTR && var.pwszVal) {
+            wcsncpy_s(szName, var.pwszVal, _TRUNCATE);
+          }
+          PropVariantClear(&var);
+        }
+        pProps->Release();
+      }
+
+      float fVol = 0.0f;
+      IAudioEndpointVolume *pEndpointVol = NULL;
+      if (SUCCEEDED(pDev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL,
+                                   NULL, (void **)&pEndpointVol))) {
+        pEndpointVol->GetMasterVolumeLevelScalar(&fVol);
+        pEndpointVol->Release();
+      }
+
+      std::wstring keyword = GetSuggestedKeyword(szName);
+      int volPercent = (int)(fVol * 100.0f + 0.5f);
+
+      Wh_Log(L"ExportDevicesThread: Device #%u: \"%s\" (Current Volume: %d%%, Suggested Rule Keyword: \"%s\")",
+             i + 1, szName, volPercent, keyword.c_str());
+
+      clipText += L"Device " + std::to_wstring(i + 1) + L": " + szName + L"\r\n";
+      clipText += L"  Current Volume: " + std::to_wstring(volPercent) + L"%\r\n";
+      clipText += L"  Suggested Rule Keyword: " + keyword + L"\r\n\r\n";
+
+      pDev->Release();
+    }
+  }
+
+  clipText += L"==============================================================\r\n";
+  clipText += L"Instructions:\r\n";
+  clipText += L"Copy any 'Suggested Rule Keyword' or device name above,\r\n";
+  clipText += L"then paste it into 'Custom Device Presets' in Windhawk mod settings.\r\n";
+
+  pCollection->Release();
+  pEnum->Release();
   CoUninitialize();
-  return 0;
+
+  // Create a temporary message-only owner window so EmptyClipboard/SetClipboardData
+  // always operate with a valid HWND rather than NULL.
+  HWND hwndClip = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0,
+                                  HWND_MESSAGE, NULL, NULL, NULL);
+
+  bool clipboardOpened = false;
+  DWORD clipErr = 0;
+  for (int retry = 0; retry < 5; retry++) {
+    if (OpenClipboard(hwndClip)) {
+      clipboardOpened = true;
+      break;
+    }
+    clipErr = GetLastError();
+    DWORD waitRes = g_hStopEvent ? WaitForSingleObject(g_hStopEvent, 50) : WAIT_TIMEOUT;
+    if (waitRes == WAIT_OBJECT_0) {
+      break;
+    }
+    if (!g_hStopEvent) {
+      Sleep(50);
+    }
+  }
+
+  bool copied = false;
+  if (clipboardOpened) {
+    if (EmptyClipboard()) {
+      size_t bytes = (clipText.length() + 1) * sizeof(wchar_t);
+      HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+      if (hMem) {
+        void *pMem = GlobalLock(hMem);
+        if (pMem) {
+          memcpy(pMem, clipText.c_str(), bytes);
+          GlobalUnlock(hMem);
+          if (SetClipboardData(CF_UNICODETEXT, hMem)) {
+            copied = true;
+          } else {
+            clipErr = GetLastError();
+            GlobalFree(hMem);
+          }
+        } else {
+          clipErr = GetLastError();
+          GlobalFree(hMem);
+        }
+      } else {
+        clipErr = GetLastError();
+      }
+    } else {
+      clipErr = GetLastError();
+    }
+    CloseClipboard();
+  }
+
+  if (hwndClip) {
+    DestroyWindow(hwndClip);
+  }
+
+  if (copied) {
+    Wh_Log(L"ExportDevicesThread: Successfully copied %u device(s) to clipboard.", count);
+  } else if (!clipboardOpened) {
+    Wh_Log(L"ExportDevicesThread: Failed to open clipboard (error=%lu). See detected device list logged above.",
+           clipErr);
+  } else {
+    Wh_Log(L"ExportDevicesThread: Failed to copy %u device(s) to clipboard (error=%lu). See detected device list logged above.",
+           count, clipErr);
+  }
+
+  return copied ? 0 : 1;
 }
 
 static BOOL s_prevDetectSetting = FALSE;
 
-static void LoadSettings() {
+static void LoadSettings(bool settingsChanged) {
   BOOL detectDevices = Wh_GetIntSetting(L"detectConnectedDevices");
-  if (detectDevices && !s_prevDetectSetting) {
-    HANDLE hThread = CreateThread(NULL, 0, ExportDevicesThread, NULL, 0, NULL);
-    if (hThread) {
-      CloseHandle(hThread);
+  if (settingsChanged && detectDevices && !s_prevDetectSetting) {
+    if (g_hExportThread) {
+      WaitForSingleObject(g_hExportThread, INFINITE);
+      CloseHandle(g_hExportThread);
+      g_hExportThread = NULL;
+    }
+    g_hExportThread = CreateThread(NULL, 0, ExportDevicesThread, NULL, 0, NULL);
+    if (!g_hExportThread) {
+      Wh_Log(L"CreateThread failed for ExportDevicesThread: %lu", GetLastError());
     }
   }
   s_prevDetectSetting = detectDevices;
@@ -748,9 +810,9 @@ static DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
 }
 
 BOOL WhTool_ModInit() {
-  Wh_Log(L"Audio Hardware Volume Preset tool mod initializing...");
+  Wh_Log(L"Safe Device Volume Presets tool mod initializing...");
 
-  LoadSettings();
+  LoadSettings(false);
 
   g_hStopEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
   if (!g_hStopEvent) {
@@ -776,12 +838,12 @@ BOOL WhTool_ModInit() {
     return FALSE;
   }
 
-  Wh_Log(L"Audio Hardware Volume Preset tool mod initialized successfully.");
+  Wh_Log(L"Safe Device Volume Presets tool mod initialized successfully.");
   return TRUE;
 }
 
 void WhTool_ModUninit() {
-  Wh_Log(L"Audio Hardware Volume Preset tool mod uninitializing...");
+  Wh_Log(L"Safe Device Volume Presets tool mod uninitializing...");
 
   if (g_hStopEvent) {
     SetEvent(g_hStopEvent);
@@ -791,6 +853,12 @@ void WhTool_ModUninit() {
     WaitForSingleObject(g_hWorkerThread, INFINITE);
     CloseHandle(g_hWorkerThread);
     g_hWorkerThread = NULL;
+  }
+
+  if (g_hExportThread) {
+    WaitForSingleObject(g_hExportThread, INFINITE);
+    CloseHandle(g_hExportThread);
+    g_hExportThread = NULL;
   }
 
   if (g_hStopEvent) {
@@ -803,12 +871,12 @@ void WhTool_ModUninit() {
     g_hWorkEvent = NULL;
   }
 
-  Wh_Log(L"Audio Hardware Volume Preset tool mod uninitialized.");
+  Wh_Log(L"Safe Device Volume Presets tool mod uninitialized.");
 }
 
 void WhTool_ModSettingsChanged() {
   Wh_Log(L"Settings changed notification received.");
-  LoadSettings();
+  LoadSettings(true);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -955,10 +1023,10 @@ void Wh_ModAfterInit() {
     return;
   }
 
-  STARTUPINFO si;
-  ZeroMemory(&si, sizeof(si));
-  si.cb = sizeof(STARTUPINFO);
-  si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+  STARTUPINFO si{
+      .cb = sizeof(STARTUPINFO),
+      .dwFlags = STARTF_FORCEOFFFEEDBACK,
+  };
   PROCESS_INFORMATION pi;
   if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
