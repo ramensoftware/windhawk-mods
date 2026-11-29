@@ -7,7 +7,7 @@
 // @github          https://github.com/armaninyow
 // @include         notepad.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ladvapi32 -ldwmapi -luxtheme -lshell32 -lole32 -loleaut32
+// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ladvapi32 -ldwmapi -luxtheme -lshell32 -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -127,10 +127,6 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <richedit.h>
 #include <dwmapi.h>
 #include <shellapi.h>  // [keep] ShellExecuteW linked directly
-#include <ocidl.h>
-#include <inspectable.h>
-#include <oleauto.h>
-#include <hstring.h>
 #include <wchar.h>
 #include <uxtheme.h>  // [keep] SetWindowTheme linked directly
 
@@ -147,7 +143,6 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <thread>
 #include <cwctype>  // [keep] include <cwctype> directly
 #include <mutex>
 #include <string>
@@ -155,6 +150,23 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+
+#include <Unknwn.h>
+#undef GetCurrentTime
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Documents.h>
+#include <winrt/Microsoft.UI.Xaml.Input.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <winrt/Microsoft.UI.Xaml.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.UI.h>
+#include <winrt/base.h>
+
+namespace mux = winrt::Microsoft::UI::Xaml;
+namespace muxc = winrt::Microsoft::UI::Xaml::Controls;
+namespace muxd = winrt::Microsoft::UI::Xaml::Documents;
+namespace muxm = winrt::Microsoft::UI::Xaml::Media;
 
 #include <windhawk_utils.h>  // [keep] typed hook / string-setting helpers
 
@@ -227,7 +239,6 @@ std::atomic<int> g_themeEpoch{0};
 std::atomic<int> g_highlightStyle{0};
 std::atomic<bool> g_unloading{false};
 UINT g_runMsg = 0;
-UINT g_postMsg = 0;
 std::atomic<HWND> g_statusEdit{nullptr};
 
 // [keep] classes use the mod's own module; windows are skipped if registration failed
@@ -351,13 +362,6 @@ struct PvData {
     std::vector<PvToggle> toggles;
 };
 
-struct SbPost {
-    std::atomic<int> state{0};
-    int dip = 0;
-    ULONGLONG at = 0;
-    unsigned long long bar = 0;
-};
-
 struct EditorCtx {
     HWND edit = nullptr;
     HWND gutter = nullptr;
@@ -416,13 +420,8 @@ struct EditorCtx {
     int sbOff = 0;
     bool sbOffOk = false;
     ULONGLONG sbSettleAt = 0;
-    int sbDip = -1;
-    ULONGLONG sbTryAt = 0;
-    ULONGLONG sbAgain = 0;
-    std::shared_ptr<SbPost> sbPost;
     bool wrapGap = false;
     bool wrapOn = false;
-    unsigned long long sbBar = 0;
     int sbSetW = 0;
 
     HWND minimap = nullptr;
@@ -5278,7 +5277,6 @@ static int PaneEdge(EditorCtx* c, const RECT& cr) {
     if (!c->pvActive) return -1;
     if (c->mmActive && (c->pvDiffMode || g_mmBeforePreview.load()))
         return (int)cr.right - c->pvW - (c->pvDiffMode ? c->mmW : 0);
-    // Scenario E: the native vertical scrollbar sits at the left edge of Preview
     if (c->mmActive) return (int)cr.right - c->mmW - c->pvW;
     return (int)cr.right - c->pvW;
 }
@@ -5295,7 +5293,6 @@ static void MinimapReposition(EditorCtx* c, const RECT& cr) {
     POINT p{0, 0};
     int spanR = 0, spanB = 0;
     PaneSpan(c, parent, cr, p, spanR, spanB);
-    // Scenarios D, E & F: the minimap stops at the horizontal scrollbar row instead of reaching the status bar
     spanB = 0;
     int right = cr.right;
     if (c->pvActive) {
@@ -5304,7 +5301,6 @@ static void MinimapReposition(EditorCtx* c, const RECT& cr) {
     }
     if (right != (int)cr.right) spanR = 0;
     int shift = PaneShift(c, cr, right - c->mmW);
-    // Scenario E: the minimap sits after Preview, so it needs no room for the native vertical scrollbar
     if (c->pvActive && !c->pvDiffMode && !g_mmBeforePreview.load()) shift = 0;
     RECT want = {p.x + right - c->mmW + shift, p.y, p.x + right + spanR, p.y + (int)cr.bottom + spanB};
     bool visible = IsWindowVisible(c->minimap);
@@ -5468,7 +5464,6 @@ static void SyncScrollBars(EditorCtx* c) {
     if (split) split = edgeX > (int)er.left + 60 && edgeX < (int)er.right - 20;
     int bound = 0;
     if (split) {
-        // Scenarios D & F: the horizontal scrollbar runs under the minimap up to the native vertical scrollbar
         bound = edgeX;
     }
 
@@ -9381,414 +9376,133 @@ static void DfMmTick(EditorCtx* c, const RECT& cr) {
 
 namespace xu {
 
-typedef unsigned long long Handle;
-enum MutationType : int { MutAdd = 0, MutRemove = 1 };
-enum ElementState : int { StateErrorResolved = 0, StateErrorResourceNotFound = 1, StateErrorInvalidResource = 2 };
+// [keep] XAML is reached in-process on the UI thread with VisualTreeHelper: no XAML Diagnostics, no TAP DLL, no DLL pin
 
-struct SourceInfo {
-    BSTR FileName;
-    unsigned int LineNumber;
-    unsigned int ColumnNumber;
-    unsigned int CharPosition;
-    BSTR Hash;
-};
-struct ParentChildRelation {
-    Handle Parent;
-    Handle Child;
-    unsigned int ChildIndex;
-};
-struct VisualElement {
-    Handle Handle_;
-    SourceInfo SrcInfo;
-    BSTR Type;
-    BSTR Name;
-    unsigned int NumChildren;
-};
-struct PropertyChainSource {
-    Handle Handle_;
-    BSTR TargetType;
-    BSTR Name;
-    int Source;
-    SourceInfo SrcInfo;
-};
-struct PropertyChainValue {
-    unsigned int Index;
-    BSTR Type;
-    BSTR DeclaringType;
-    BSTR ValueType;
-    BSTR ItemType;
-    BSTR Value;
-    BOOL Overridden;
-    long long MetadataBits;
-    BSTR PropertyName;
-    unsigned int PropertyChainIndex;
-};
-struct EnumType {
-    BSTR Name;
-    SAFEARRAY* ValueInts;
-    SAFEARRAY* ValueStrings;
-};
-struct CollectionElementValue {
-    unsigned int Index;
-    BSTR ValueType;
-    BSTR Value;
-    long long MetadataBits;
-};
+using Part = std::pair<std::wstring, int>;
 
-static const GUID kIidUnknown = {0x00000000, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-static const GUID kIidClassFactory = {0x00000001, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-static const GUID kIidObjectWithSite = {0xFC4801A3, 0x2BA9, 0x11CF, {0xA2, 0x29, 0x00, 0xAA, 0x00, 0x3D, 0x73, 0x52}};
-static const GUID kIidCallback = {0xAA7A8931, 0x80E4, 0x4FEC, {0x8F, 0x3B, 0x55, 0x3F, 0x87, 0xB4, 0x96, 0x6E}};
-static const GUID kIidCallback2 = {0xBAD9EB88, 0xAE77, 0x4397, {0xB9, 0x48, 0x5F, 0xA2, 0xDB, 0x0A, 0x19, 0xEA}};
-static const GUID kIidTreeService = {0xA593B11A, 0xD17F, 0x48BB, {0x8F, 0x66, 0x83, 0x91, 0x07, 0x31, 0xC8, 0xA5}};
-static const GUID kIidDiagnostics = {0x18C9E2B6, 0x3F43, 0x4116, {0x9F, 0x2B, 0xFF, 0x93, 0x5D, 0x77, 0x70, 0xD2}};
-static const CLSID kClsidTap = {0x7B1D3C5A, 0x2F64, 0x4C8E, {0x9D, 0x41, 0x6A, 0x0B, 0x8E, 0x2F, 0x5C, 0x13}};
-
-struct ICallback : public IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element,
-                                                         MutationType mutationType) = 0;
-};
-struct ICallback2 : public ICallback {
-    virtual HRESULT STDMETHODCALLTYPE OnElementStateChanged(Handle element, ElementState elementState,
-                                                            LPCWSTR context) = 0;
-};
-struct ITreeService : public IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE AdviseVisualTreeChange(ICallback* pCallback) = 0;
-    virtual HRESULT STDMETHODCALLTYPE UnadviseVisualTreeChange(ICallback* pCallback) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetEnums(unsigned int* pCount, EnumType** ppEnums) = 0;
-    virtual HRESULT STDMETHODCALLTYPE CreateInstance(BSTR typeName, BSTR value, Handle* pInstanceHandle) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetPropertyValuesChain(Handle instanceHandle, unsigned int* pSourceCount,
-                                                             PropertyChainSource** ppPropertySources,
-                                                             unsigned int* pPropertyCount,
-                                                             PropertyChainValue** ppPropertyValues) = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetProperty(Handle instanceHandle, Handle value, unsigned int propertyIndex) = 0;
-    virtual HRESULT STDMETHODCALLTYPE ClearProperty(Handle instanceHandle, unsigned int propertyIndex) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetCollectionCount(Handle instanceHandle, unsigned int* pCollectionSize) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetCollectionElements(Handle instanceHandle, unsigned int startIndex,
-                                                            unsigned int* pElementCount,
-                                                            CollectionElementValue** ppElementValues) = 0;
-    virtual HRESULT STDMETHODCALLTYPE AddChild(Handle parent, Handle child, unsigned int index) = 0;
-    virtual HRESULT STDMETHODCALLTYPE RemoveChild(Handle parent, unsigned int index) = 0;
-    virtual HRESULT STDMETHODCALLTYPE ClearChildren(Handle parent) = 0;
-};
-struct IDiagnostics : public IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE GetDispatcher(IInspectable** ppDispatcher) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetUiLayer(IInspectable** ppLayer) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetApplication(IInspectable** ppApplication) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetIInspectableFromHandle(Handle instanceHandle, IInspectable** ppInstance) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetHandleFromIInspectable(IInspectable* pInstance, Handle* pHandle) = 0;
-    virtual HRESULT STDMETHODCALLTYPE HitTest(RECT rect, unsigned int* pCount, Handle** ppInstanceHandles) = 0;
-    virtual HRESULT STDMETHODCALLTYPE RegisterInstance(IInspectable* pInstance, Handle* pInstanceHandle) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetInitializationData(BSTR* pInitializationData) = 0;
-};
-
-struct PropInfo {
-    bool found = false;
-    unsigned int index = 0;
-    std::wstring valueType, value;
-};
-
-struct ElementInfo {
-    std::wstring type, name;
-    Handle parent = 0;
-};
-
-struct Ctx {
-    ITreeService* tree = nullptr;
-    IDiagnostics* diag = nullptr;
-    DWORD uiThread = 0;
-    HWND top = nullptr;
-    std::mutex mu;
-    std::unordered_map<Handle, ElementInfo> info;
-    std::unordered_map<Handle, std::vector<Handle>> kids;
-    Handle statusBar = 0, root = 0;
-    Handle tb = 0, tbRoot = 0, tbInlines = 0;
+struct State {
+    muxc::Grid grid{nullptr};
+    muxc::TextBlock tb{nullptr};
     bool shown = false, shownKnown = false;
     std::wstring key;
     ULONGLONG retryAt = 0, fitAt = 0;
     LONG fitW = -1;
-    Handle bar = 0;
-    std::unordered_map<Handle, std::wstring> barMargins;
-    std::unordered_map<std::wstring, PropInfo> propCache;
-    std::atomic<bool> pending{false};
 };
 
-std::mutex g_mu;
-std::unordered_map<DWORD, std::shared_ptr<Ctx>> g_ctx;
-std::atomic<bool> g_stop{false};
-std::atomic<bool> g_wanted{false};
-std::atomic<bool> g_threadStarted{false};
-std::thread* g_thread = nullptr;
+// Plain pointer on purpose: no thread-exit destructor can point into an unloaded image.
+// It is created and deleted on the UI thread (XamlStatusRemove, called from DetachEditor).
+thread_local State* t_st = nullptr;
 
-BOOL CALLBACK PickTop(HWND h, LPARAM p) {
-    HWND* out = (HWND*)p;
-    WCHAR cls[32] = {};
-    GetClassNameW(h, cls, 32);
-    if (!*out || _wcsicmp(cls, L"Notepad") == 0) *out = h;
-    return TRUE;
+mux::FrameworkElement FindName(mux::DependencyObject const& root, wchar_t const* name, int depth = 0) {
+    if (depth > 24) return nullptr;
+    int n = muxm::VisualTreeHelper::GetChildrenCount(root);
+    for (int i = 0; i < n; i++) {
+        auto child = muxm::VisualTreeHelper::GetChild(root, i);
+        if (auto fe = child.try_as<mux::FrameworkElement>())
+            if (fe.Name() == name) return fe;
+        if (auto f = FindName(child, name, depth + 1)) return f;
+    }
+    return nullptr;
 }
 
-HWND ThreadWindow(DWORD tid) {
-    HWND h = nullptr;
-    EnumThreadWindows(tid, PickTop, (LPARAM)&h);
-    return h;
-}
-
-std::shared_ptr<Ctx> Find(DWORD tid, HWND edit) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    auto it = g_ctx.find(tid);
-    if (it != g_ctx.end()) return it->second;
-    HWND top = edit ? GetAncestor(edit, GA_ROOT) : nullptr;
-    for (auto& e : g_ctx)
-        if (e.second->top && (e.second->top == top || IsChild(e.second->top, edit))) return e.second;
-    return g_ctx.size() == 1 ? g_ctx.begin()->second : nullptr;
-}
-
-std::wstring Str(BSTR b) { return b ? std::wstring(b, SysStringLen(b)) : std::wstring(); }
-
-bool ParseHandle(const std::wstring& s, Handle& out) {
-    if (s.empty()) return false;
-    for (wchar_t ch : s)
-        if (ch < L'0' || ch > L'9') return false;
-    out = _wcstoui64(s.c_str(), nullptr, 10);
-    return out != 0;
-}
-
-PropInfo FindProp(Ctx& x, Handle h, const wchar_t* name) {
-    PropInfo out;
-    unsigned int srcCount = 0, propCount = 0;
-    PropertyChainSource* src = nullptr;
-    PropertyChainValue* vals = nullptr;
-    if (FAILED(x.tree->GetPropertyValuesChain(h, &srcCount, &src, &propCount, &vals))) return out;
-    const std::wstring want = name;
-    for (unsigned int i = 0; i < propCount && !out.found; i++) {
-        std::wstring pn = Str(vals[i].PropertyName);
-        bool match = pn == want;
-        if (!match && pn.size() > want.size() + 1 && pn.compare(pn.size() - want.size(), want.size(), want) == 0 &&
-            pn[pn.size() - want.size() - 1] == L'.')
-            match = true;
-        if (match) {
-            out.found = true;
-            out.index = vals[i].Index;
-            out.valueType = Str(vals[i].ValueType);
-            out.value = Str(vals[i].Value);
+muxc::Grid FindStatusGrid(mux::DependencyObject const& root, int depth = 0) {
+    if (depth > 24) return nullptr;
+    int n = muxm::VisualTreeHelper::GetChildrenCount(root);
+    for (int i = 0; i < n; i++) {
+        auto child = muxm::VisualTreeHelper::GetChild(root, i);
+        if (auto g = child.try_as<muxc::Grid>()) {
+            if (g.Name() == L"RootGrid") {
+                auto p = muxm::VisualTreeHelper::GetParent(g);
+                auto gp = p ? muxm::VisualTreeHelper::GetParent(p) : nullptr;
+                if (gp && winrt::get_class_name(gp) == L"NotepadXamlUI.StatusBar") return g;
+            }
         }
+        if (auto f = FindStatusGrid(child, depth + 1)) return f;
     }
-    for (unsigned int i = 0; i < propCount; i++) {
-        SysFreeString(vals[i].Type);
-        SysFreeString(vals[i].DeclaringType);
-        SysFreeString(vals[i].ValueType);
-        SysFreeString(vals[i].ItemType);
-        SysFreeString(vals[i].Value);
-        SysFreeString(vals[i].PropertyName);
+    return nullptr;
+}
+
+// The only way into the tree without XAML Diagnostics: the focused element, then up to the root.
+// So the grid is found once XAML has had focus (tab bar, menu); it is cached after that.
+muxc::Grid DiscoverStatusGrid() {
+    auto focused = mux::Input::FocusManager::GetFocusedElement();
+    mux::DependencyObject cur = focused ? focused.try_as<mux::DependencyObject>() : nullptr;
+    if (!cur) return nullptr;
+    for (int i = 0; i < 256; i++) {
+        auto p = muxm::VisualTreeHelper::GetParent(cur);
+        if (!p) break;
+        cur = p;
     }
-    for (unsigned int i = 0; i < srcCount; i++) {
-        SysFreeString(src[i].TargetType);
-        SysFreeString(src[i].Name);
-        SysFreeString(src[i].SrcInfo.FileName);
-        SysFreeString(src[i].SrcInfo.Hash);
-    }
-    CoTaskMemFree(src);
-    CoTaskMemFree(vals);
-    return out;
+    return FindStatusGrid(cur);
 }
 
-PropInfo Lookup(Ctx& x, Handle h, const wchar_t* typeKey, const wchar_t* name) {
-    const std::wstring key = std::wstring(typeKey) + L"|" + name;
-    auto it = x.propCache.find(key);
-    if (it != x.propCache.end()) return it->second;
-    PropInfo p = FindProp(x, h, name);
-    if (p.found) {
-        p.value.clear();
-        x.propCache[key] = p;
-    }
-    return p;
+bool Alive(State& x) { return x.grid && muxm::VisualTreeHelper::GetParent(x.grid); }
+
+void SetColor(muxd::Run const& r, int role, bool dark) {
+    static const uint32_t darkC[3] = {0xFFE5B84B, 0xFF5FD07A, 0xFFFF7B72};
+    static const uint32_t lightC[3] = {0xFFA06A00, 0xFF1A7F37, 0xFFCF222E};
+    uint32_t v = (dark ? darkC : lightC)[role < 0 || role > 2 ? 0 : role];
+    winrt::Windows::UI::Color c;
+    c.A = (uint8_t)(v >> 24);
+    c.R = (uint8_t)(v >> 16);
+    c.G = (uint8_t)(v >> 8);
+    c.B = (uint8_t)v;
+    r.Foreground(muxm::SolidColorBrush(c));
 }
 
-Handle CollectionOf(Ctx& x, Handle owner, const wchar_t* name) {
-    PropInfo p = FindProp(x, owner, name);
-    Handle h = 0;
-    return (p.found && ParseHandle(p.value, h)) ? h : 0;
-}
-
-Handle CreateObj(Ctx& x, const wchar_t* type) {
-    for (const wchar_t* value : {(const wchar_t*)nullptr, L""}) {
-        BSTR t = SysAllocString(type);
-        BSTR v = value ? SysAllocString(value) : nullptr;
-        Handle h = 0;
-        HRESULT hr = x.tree->CreateInstance(t, v, &h);
-        SysFreeString(t);
-        SysFreeString(v);
-        if (SUCCEEDED(hr) && h) return h;
-    }
-    HMODULE combase = GetModuleHandleW(L"combase.dll");
-    using RoActivateInstance_t = HRESULT(WINAPI*)(HSTRING, IInspectable**);
-    using WindowsCreateString_t = HRESULT(WINAPI*)(PCNZWCH, UINT32, HSTRING*);
-    using WindowsDeleteString_t = HRESULT(WINAPI*)(HSTRING);
-    auto roActivate = combase ? (RoActivateInstance_t)GetProcAddress(combase, "RoActivateInstance") : nullptr;
-    auto createStr = combase ? (WindowsCreateString_t)GetProcAddress(combase, "WindowsCreateString") : nullptr;
-    auto deleteStr = combase ? (WindowsDeleteString_t)GetProcAddress(combase, "WindowsDeleteString") : nullptr;
-    if (!roActivate || !createStr || !deleteStr) return 0;
-    HSTRING hs = nullptr;
-    if (FAILED(createStr(type, (UINT32)wcslen(type), &hs))) return 0;
-    IInspectable* obj = nullptr;
-    HRESULT ra = roActivate(hs, &obj);
-    deleteStr(hs);
-    if (FAILED(ra) || !obj) return 0;
-    Handle h = 0;
-    if (FAILED(x.diag->RegisterInstance(obj, &h))) h = 0;
-    return h;
-}
-
-bool SetPropValue(Ctx& x, Handle h, const wchar_t* typeKey, const wchar_t* name, const wchar_t* valueType,
-                  const wchar_t* text) {
-    PropInfo p = Lookup(x, h, typeKey, name);
-    if (!p.found) return false;
-    BSTR t = SysAllocString(valueType ? valueType : p.valueType.c_str());
-    BSTR v = SysAllocString(text);
-    Handle vh = 0;
-    HRESULT hr = x.tree->CreateInstance(t, v, &vh);
-    SysFreeString(t);
-    SysFreeString(v);
-    if (FAILED(hr) || !vh) return false;
-    return SUCCEEDED(x.tree->SetProperty(h, vh, p.index));
-}
-
-bool SetPropAny(Ctx& x, Handle h, const wchar_t* typeKey, const wchar_t* name,
-                std::initializer_list<const wchar_t*> texts, const wchar_t* valueType = nullptr) {
-    for (const wchar_t* t : texts)
-        if (SetPropValue(x, h, typeKey, name, valueType, t)) return true;
-    return false;
-}
-
-bool SetColor(Ctx& x, Handle h, const wchar_t* typeKey, int role, bool dark) {
-    static const wchar_t* const darkC[3][2] = {{L"#FFE5B84B", L"Orange"}, {L"#FF5FD07A", L"LimeGreen"}, {L"#FFFF7B72", L"Tomato"}};
-    static const wchar_t* const lightC[3][2] = {{L"#FFA06A00", L"DarkGoldenrod"}, {L"#FF1A7F37", L"ForestGreen"}, {L"#FFCF222E", L"Firebrick"}};
-    const wchar_t* const* c = (dark ? darkC : lightC)[role < 0 || role > 2 ? 0 : role];
-    for (int i = 0; i < 2; i++)
-        if (SetPropValue(x, h, typeKey, L"Foreground", L"Microsoft.UI.Xaml.Media.SolidColorBrush", c[i])) return true;
-    return false;
-}
-
-void SetShown(Ctx& x, bool show) {
+void SetShown(State& x, bool show) {
     if (!x.tb || (x.shownKnown && x.shown == show)) return;
-    bool ok = show ? SetPropAny(x, x.tb, L"TextBlock", L"Visibility", {L"Visible", L"0"})
-                   : SetPropAny(x, x.tb, L"TextBlock", L"Visibility", {L"Collapsed", L"1"});
-    if (ok) {
-        x.shown = show;
-        x.shownKnown = true;
+    x.tb.Visibility(show ? mux::Visibility::Visible : mux::Visibility::Collapsed);
+    x.shown = show;
+    x.shownKnown = true;
+}
+
+void ApplyText(State& x, const std::vector<Part>& parts, bool dark) {
+    auto inlines = x.tb.Inlines();
+    inlines.Clear();
+    for (const auto& p : parts) {
+        muxd::Run r;
+        r.Text(p.first);
+        SetColor(r, p.second, dark);
+        inlines.Append(r);
     }
 }
 
-using Part = std::pair<std::wstring, int>;
-
-void ApplyText(Ctx& x, const std::vector<Part>& parts, bool dark) {
-    std::wstring all;
-    for (const auto& p : parts) all += p.first;
-    bool runs = false;
-    if (x.tbInlines) {
-        x.tree->ClearChildren(x.tbInlines);
-        runs = true;
-        unsigned int idx = 0;
-        for (const auto& p : parts) {
-            Handle r = CreateObj(x, L"Microsoft.UI.Xaml.Documents.Run");
-            if (!r || !SetPropValue(x, r, L"Run", L"Text", nullptr, p.first.c_str())) {
-                runs = false;
-                break;
-            }
-            SetColor(x, r, L"Run", p.second, dark);
-            if (FAILED(x.tree->AddChild(x.tbInlines, r, idx))) {
-                runs = false;
-                break;
-            }
-            idx++;
-        }
-    }
-    if (!runs) {
-        SetPropValue(x, x.tb, L"TextBlock", L"Text", nullptr, all.c_str());
-        SetColor(x, x.tb, L"TextBlock", 0, dark);
-    }
-}
-
-size_t RootKidCount(Ctx& x, Handle root) {
-    std::lock_guard<std::mutex> lk(x.mu);
-    auto it = x.kids.find(root);
-    return it == x.kids.end() ? 0 : it->second.size();
-}
-
-Handle ChildNamed(Ctx& x, Handle root, const wchar_t* name) {
-    std::lock_guard<std::mutex> lk(x.mu);
-    auto it = x.kids.find(root);
-    if (it == x.kids.end()) return 0;
-    for (Handle k : it->second) {
-        auto e = x.info.find(k);
-        if (e != x.info.end() && e->second.name == name) return k;
-    }
-    return 0;
-}
-
-bool Inject(Ctx& x, Handle root) {
-    Handle tb = CreateObj(x, L"Microsoft.UI.Xaml.Controls.TextBlock");
-    if (!tb) {
-        Wh_Log(L"Unsaved Changes status text: could not create a TextBlock");
-        return false;
-    }
-    bool added = false;
-    Handle coll = CollectionOf(x, root, L"Children");
-    if (coll) {
-        unsigned int n = 0;
-        x.tree->GetCollectionCount(coll, &n);
-        added = SUCCEEDED(x.tree->AddChild(coll, tb, n));
-    }
-    if (!added) added = SUCCEEDED(x.tree->AddChild(root, tb, (unsigned int)RootKidCount(x, root)));
-    if (!added) {
-        Wh_Log(L"Unsaved Changes status text: could not add the TextBlock to the status bar");
-        return false;
-    }
-    SetPropAny(x, tb, L"TextBlock", L"Grid.Column", {L"4"});
-    SetPropAny(x, tb, L"TextBlock", L"Grid.ColumnSpan", {L"3"});
-    SetPropAny(x, tb, L"TextBlock", L"HorizontalAlignment", {L"Right", L"2"});
-    SetPropAny(x, tb, L"TextBlock", L"VerticalAlignment", {L"Center", L"1"});
-    SetPropAny(x, tb, L"TextBlock", L"Margin", {L"0,0,8,0"});
-    SetPropAny(x, tb, L"TextBlock", L"IsHitTestVisible", {L"False"});
-    SetPropAny(x, tb, L"TextBlock", L"FontSize", {L"12"});
+bool Inject(State& x) {
+    muxc::TextBlock tb;
+    muxc::Grid::SetColumn(tb, 4);
+    muxc::Grid::SetColumnSpan(tb, 3);
+    tb.HorizontalAlignment(mux::HorizontalAlignment::Right);
+    tb.VerticalAlignment(mux::VerticalAlignment::Center);
+    tb.Margin(mux::Thickness{0, 0, 8, 0});
+    tb.IsHitTestVisible(false);
+    tb.FontSize(12);
+    x.grid.Children().Append(tb);
     x.tb = tb;
-    x.tbRoot = root;
-    x.tbInlines = CollectionOf(x, tb, L"Inlines");
     x.shown = true;
     x.shownKnown = true;
     x.key.clear();
     return true;
 }
 
-void Remove(Ctx& x) {
-    if (!x.tb) return;
-    bool removed = false;
-    Handle coll = CollectionOf(x, x.tbRoot ? x.tbRoot : x.root, L"Children");
-    unsigned int n = 0;
-    CollectionElementValue* vals = nullptr;
-    if (coll && SUCCEEDED(x.tree->GetCollectionCount(coll, &n)) && n > 0 &&
-        SUCCEEDED(x.tree->GetCollectionElements(coll, 0, &n, &vals)) && vals) {
-        unsigned int at = n;
-        for (unsigned int i = 0; i < n; i++) {
-            Handle h = 0;
-            if (at == n && ParseHandle(Str(vals[i].Value), h) && h == x.tb) at = i;
-            SysFreeString(vals[i].ValueType);
-            SysFreeString(vals[i].Value);
+void Remove(State& x) {
+    if (x.tb) {
+        try {
+            uint32_t at = 0;
+            if (x.grid) {
+                auto kids = x.grid.Children();
+                if (kids.IndexOf(x.tb, at)) kids.RemoveAt(at);
+            } else {
+                x.tb.Visibility(mux::Visibility::Collapsed);
+            }
+        } catch (...) {
+            Wh_Log(L"Unsaved Changes status text: remove failed %08X", winrt::to_hresult().value);
         }
-        CoTaskMemFree(vals);
-        if (at < n) removed = SUCCEEDED(x.tree->RemoveChild(coll, at));
     }
-    if (!removed) SetShown(x, false);
-    x.tb = x.tbRoot = x.tbInlines = 0;
+    x.tb = nullptr;
+    x.grid = nullptr;
     x.shownKnown = false;
     x.key.clear();
-}
-
-double ReadNumber(Ctx& x, Handle h, const wchar_t* name, bool& ok) {
-    PropInfo p = FindProp(x, h, name);
-    ok = p.found && !p.value.empty();
-    return ok ? wcstod(p.value.c_str(), nullptr) : 0.0;
 }
 
 double TextWidth(const std::wstring& text) {
@@ -9805,543 +9519,102 @@ double TextWidth(const std::wstring& text) {
     return (double)sz.cx;
 }
 
-bool Fits(Ctx& x, Handle root, double textW) {
+bool Fits(State& x, double textW) {
     const double need = textW + 8 + 12;
-    double w[3] = {0, 0, 0};
-    bool good = false;
-    Handle cd = CollectionOf(x, root, L"ColumnDefinitions");
-    unsigned int n = 0;
-    CollectionElementValue* vals = nullptr;
-    if (cd && SUCCEEDED(x.tree->GetCollectionCount(cd, &n)) && n >= 7 &&
-        SUCCEEDED(x.tree->GetCollectionElements(cd, 0, &n, &vals)) && vals) {
-        Handle hs[3] = {0, 0, 0};
-        good = n >= 7;
-        for (int k = 0; k < 3 && good; k++) good = ParseHandle(Str(vals[4 + k].Value), hs[k]);
-        for (unsigned int i = 0; i < n; i++) {
-            SysFreeString(vals[i].ValueType);
-            SysFreeString(vals[i].Value);
-        }
-        CoTaskMemFree(vals);
-        for (int k = 0; k < 3 && good; k++) {
-            bool ok = false;
-            w[k] = ReadNumber(x, hs[k], L"ActualWidth", ok);
-            good = ok;
-        }
-    }
     double formatting = 65;
-    Handle fi = ChildNamed(x, root, L"FormattingItem");
-    if (fi) {
-        bool ok = false;
-        double v = ReadNumber(x, fi, L"ActualWidth", ok);
-        if (ok) formatting = v;
+    if (auto fi = FindName(x.grid, L"FormattingItem")) {
+        double v = fi.ActualWidth();
+        if (v > 0) formatting = v;
     }
-    if (good) return w[0] + w[1] + w[2] - formatting >= need;
-    bool ok = false;
-    double total = ReadNumber(x, root, L"ActualWidth", ok);
-    return ok && (total - 868) + (200 - formatting) >= need;
+    auto cols = x.grid.ColumnDefinitions();
+    if (cols.Size() >= 7) {
+        double w = cols.GetAt(4).ActualWidth() + cols.GetAt(5).ActualWidth() + cols.GetAt(6).ActualWidth();
+        if (w > 0) return w - formatting >= need;
+    }
+    double total = x.grid.ActualWidth();
+    return total > 0 && (total - 868) + (200 - formatting) >= need;
 }
 
-Handle NearestHBar(Ctx& x) {
-    std::vector<Handle> cands;
-    {
-        std::lock_guard<std::mutex> lk(x.mu);
-        for (const auto& kv : x.info)
-            if (kv.second.type.find(L"Primitives.ScrollBar") != std::wstring::npos) cands.push_back(kv.first);
-    }
-    Handle best = 0;
-    double bestW = 0;
-    for (Handle h : cands) {
-        bool ok = false;
-        double w = ReadNumber(x, h, L"ActualWidth", ok);
-        if (!ok || w <= bestW || w < 60) continue;
-        double ht = ReadNumber(x, h, L"ActualHeight", ok);
-        if (!ok || w <= ht) continue;
-        bestW = w;
-        best = h;
-    }
-    return best;
-}
+}  // namespace xu
 
-void PurgeLocked(Ctx& x, Handle h) {
-    std::vector<Handle> stack{h};
-    while (!stack.empty()) {
-        Handle cur = stack.back();
-        stack.pop_back();
-        auto kit = x.kids.find(cur);
-        if (kit != x.kids.end()) {
-            for (Handle k : kit->second) stack.push_back(k);
-            x.kids.erase(kit);
-        }
-        auto iit = x.info.find(cur);
-        if (iit != x.info.end()) {
-            auto pit = x.kids.find(iit->second.parent);
-            if (pit != x.kids.end()) {
-                auto& v = pit->second;
-                v.erase(std::remove(v.begin(), v.end(), cur), v.end());
-            }
-            x.info.erase(iit);
-        }
-        if (cur == x.root) x.root = 0;
-        if (cur == x.statusBar) x.statusBar = 0;
-        if (cur == x.tb || cur == x.tbRoot) {
-            x.tb = x.tbRoot = x.tbInlines = 0;
-            x.shownKnown = false;
-            x.key.clear();
-        }
-        if (cur == x.tbInlines) x.tbInlines = 0;
-        x.barMargins.erase(cur);
-        if (cur == x.bar) x.bar = 0;
-    }
-}
-
-class Watcher : public ICallback2 {
-   public:
-    explicit Watcher(std::shared_ptr<Ctx> ctx) : m_ctx(std::move(ctx)) {}
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_ref; }
-    ULONG STDMETHODCALLTYPE Release() override {
-        ULONG r = --m_ref;
-        if (!r) delete this;
-        return r;
-    }
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-        if (!ppv) return E_POINTER;
-        if (IsEqualIID(riid, kIidUnknown) || IsEqualIID(riid, kIidCallback) || IsEqualIID(riid, kIidCallback2)) {
-            *ppv = static_cast<ICallback2*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *ppv = nullptr;
-        return E_NOINTERFACE;
-    }
-    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element,
-                                                 MutationType mutationType) override {
-        Ctx& x = *m_ctx;
-        std::lock_guard<std::mutex> lk(x.mu);
-        if (mutationType == MutRemove) {
-            PurgeLocked(x, element.Handle_);
-            return S_OK;
-        }
-        ElementInfo ei;
-        ei.type = Str(element.Type);
-        ei.name = Str(element.Name);
-        ei.parent = relation.Parent;
-        x.info[element.Handle_] = ei;
-        x.kids[relation.Parent].push_back(element.Handle_);
-        if (ei.type == L"NotepadXamlUI.StatusBar") {
-            x.statusBar = element.Handle_;
-            x.root = 0;
-        }
-        if (ei.name == L"RootGrid" && ei.type == L"Microsoft.UI.Xaml.Controls.Grid") {
-            auto p = x.info.find(ei.parent);
-            if (p != x.info.end()) {
-                auto gp = x.info.find(p->second.parent);
-                if (gp != x.info.end() && gp->second.type == L"NotepadXamlUI.StatusBar") x.root = element.Handle_;
-            }
-        }
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE OnElementStateChanged(Handle, ElementState, LPCWSTR) override { return S_OK; }
-
-   private:
-    std::atomic<ULONG> m_ref{1};
-    std::shared_ptr<Ctx> m_ctx;
-};
-
-class Tap : public IObjectWithSite {
-   public:
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_ref; }
-    ULONG STDMETHODCALLTYPE Release() override {
-        ULONG r = --m_ref;
-        if (!r) delete this;
-        return r;
-    }
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-        if (!ppv) return E_POINTER;
-        if (IsEqualIID(riid, kIidUnknown) || IsEqualIID(riid, kIidObjectWithSite)) {
-            *ppv = static_cast<IObjectWithSite*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *ppv = nullptr;
-        return E_NOINTERFACE;
-    }
-    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** ppvSite) override {
-        if (!m_site) {
-            if (ppvSite) *ppvSite = nullptr;
-            return E_FAIL;
-        }
-        return m_site->QueryInterface(riid, ppvSite);
-    }
-    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* site) override {
-        if (!site) return S_OK;
-        m_site = site;
-        m_site->AddRef();
-        ITreeService* tree = nullptr;
-        IDiagnostics* diag = nullptr;
-        if (FAILED(site->QueryInterface(kIidTreeService, (void**)&tree)) ||
-            FAILED(site->QueryInterface(kIidDiagnostics, (void**)&diag))) {
-            if (tree) tree->Release();
-            if (diag) diag->Release();
-            return S_OK;
-        }
-        auto x = std::make_shared<Ctx>();
-        x->tree = tree;
-        x->diag = diag;
-        x->uiThread = GetCurrentThreadId();
-        x->top = ThreadWindow(x->uiThread);
-        {
-            std::lock_guard<std::mutex> lk(g_mu);
-            g_ctx[x->uiThread] = x;
-        }
-        Watcher* w = new Watcher(x);
-        std::thread([tree, w]() {
-            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-            tree->AdviseVisualTreeChange(w);
-        }).detach();
-        return S_OK;
-    }
-
-   private:
-    std::atomic<ULONG> m_ref{1};
-    IUnknown* m_site = nullptr;
-};
-
-class TapFactory : public IClassFactory {
-   public:
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_ref; }
-    ULONG STDMETHODCALLTYPE Release() override {
-        ULONG r = --m_ref;
-        if (!r) delete this;
-        return r;
-    }
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-        if (!ppv) return E_POINTER;
-        if (IsEqualIID(riid, kIidUnknown) || IsEqualIID(riid, kIidClassFactory)) {
-            *ppv = static_cast<IClassFactory*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *ppv = nullptr;
-        return E_NOINTERFACE;
-    }
-    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override {
-        if (outer) return CLASS_E_NOAGGREGATION;
-        Tap* t = new Tap();
-        HRESULT hr = t->QueryInterface(riid, ppv);
-        t->Release();
-        return hr;
-    }
-    HRESULT STDMETHODCALLTYPE LockServer(BOOL) override { return S_OK; }
-
-   private:
-    std::atomic<ULONG> m_ref{1};
-};
-
-using InitializeXamlDiagnosticsEx_t = HRESULT(WINAPI*)(LPCWSTR, DWORD, LPCWSTR, LPCWSTR, CLSID, LPCWSTR);
-
-void ConnectLoop() {
-    InitializeXamlDiagnosticsEx_t init = nullptr;
-    wchar_t path[MAX_PATH] = {};
-    int rounds = 0;
-    while (!g_stop.load()) {
-        if (g_wanted.exchange(false)) {
-            if (!init) {
-                for (const wchar_t* m : {L"Microsoft.Internal.FrameworkUdk.dll", L"Microsoft.UI.Xaml.dll"}) {
-                    HMODULE h = GetModuleHandleW(m);
-                    if (h) init = (InitializeXamlDiagnosticsEx_t)GetProcAddress(h, "InitializeXamlDiagnosticsEx");
-                    if (init) break;
-                }
-                if (init) {
-                    HMODULE pinned = nullptr;
-                    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                                       (LPCWSTR)&ConnectLoop, &pinned);
-                    GetModuleFileNameW(pinned, path, MAX_PATH);
-                } else {
-                    Wh_Log(L"Unsaved Changes status text: XAML Diagnostics was not found in Notepad");
-                }
-            }
-            if (init)
-                for (int i = 1; i <= 32; i++) {
-                    wchar_t name[64];
-                    wsprintfW(name, L"WinUIVisualDiagConnection%d", i);
-                    init(name, GetCurrentProcessId(), L"Microsoft.UI.Xaml.dll", path, kClsidTap, nullptr);
-                }
-            rounds++;
-        }
-        const int waits = rounds > 20 ? 50 : 5;
-        for (int w = 0; w < waits && !g_stop.load(); w++) Sleep(100);
-    }
-}
-
-void RequestConnect() {
-    g_wanted = true;
-    if (!g_threadStarted.exchange(true)) g_thread = new std::thread(ConnectLoop);
-}
-
-void StopConnector() {
-    g_stop = true;
-    if (g_thread) {
-        if (g_thread->joinable()) g_thread->join();
-        delete g_thread;
-        g_thread = nullptr;
-    }
-}
-
-std::mutex g_postMu;
-std::unordered_map<DWORD, HHOOK> g_postHooks;
-
-LRESULT CALLBACK PostHookProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && wParam == PM_REMOVE) {
-        MSG* m = (MSG*)lParam;
-        if (m->message == g_postMsg && m->lParam) {
-            auto* fn = (std::function<void()>*)m->lParam;
-            m->message = WM_NULL;
-            m->lParam = 0;
-            if (!g_unloading.load()) (*fn)();
-            delete fn;
-        }
-    }
-    return CallNextHookEx(nullptr, code, wParam, lParam);
-}
-
-bool EnsurePostHook(DWORD tid) {
-    std::lock_guard<std::mutex> lk(g_postMu);
-    if (g_postHooks.count(tid)) return true;
-    HHOOK h = SetWindowsHookExW(WH_GETMESSAGE, PostHookProc, nullptr, tid);
-    if (!h) return false;
-    g_postHooks[tid] = h;
-    return true;
-}
-
-bool OnXamlThread(Ctx& x) {
-    if (!x.top || !IsWindow(x.top)) x.top = ThreadWindow(x.uiThread);
-    return x.top && GetWindowThreadProcessId(x.top, nullptr) == GetCurrentThreadId();
-}
-
-bool PostToXamlThread(Ctx& x, std::function<void()> fn) {
-    if (!g_postMsg || !x.top || !IsWindow(x.top)) return false;
-    DWORD tid = GetWindowThreadProcessId(x.top, nullptr);
-    if (!tid || !EnsurePostHook(tid)) return false;
-    auto* job = new std::function<void()>(std::move(fn));
-    if (!PostMessageW(x.top, g_postMsg, 0, (LPARAM)job)) {
-        delete job;
-        return false;
-    }
-    return true;
-}
-
-void StopPostHooks() {
-    std::lock_guard<std::mutex> lk(g_postMu);
-    for (auto& kv : g_postHooks) UnhookWindowsHookEx(kv.second);
-    g_postHooks.clear();
-}
-
-struct Act {
-    std::shared_ptr<Ctx> ctx;
-    std::vector<Part> parts;
-    std::wstring key;
-    bool want = false, fit = false, dark = false;
-    LONG width = 0;
-    double textW = 0;
-};
-
-void RunOnXamlThread(Ctx& x, void (*proc)(void*), void* arg) {
-    if (!x.top || !IsWindow(x.top)) x.top = ThreadWindow(x.uiThread);
-    if (!x.top) return;
-    DWORD owner = GetWindowThreadProcessId(x.top, nullptr);
-    if (!owner || owner != GetCurrentThreadId()) return;
-    RunFromWindowThread(x.top, proc, arg);
-}
-
-void ApplyAct(void* p) {
-    Act& a = *(Act*)p;
-    Ctx& x = *a.ctx;
-    Handle root = 0;
-    {
-        std::lock_guard<std::mutex> lk(x.mu);
-        root = x.root;
-    }
-    if (!root) return;
-    if (x.tb && x.tbRoot != root) {
-        x.tb = x.tbRoot = x.tbInlines = 0;
-        x.shownKnown = false;
-        x.key.clear();
-    }
-    if (!a.want) {
-        SetShown(x, false);
-        x.fitAt = 0;
-        return;
-    }
-    if (!x.tb && !Inject(x, root)) return;
-    if (a.key != x.key) {
-        ApplyText(x, a.parts, a.dark);
-        x.key = a.key;
-        a.fit = true;
-    }
-    if (a.fit) {
-        x.fitAt = GetTickCount64();
-        x.fitW = a.width;
-        SetShown(x, Fits(x, root, a.textW));
-    }
-}
-
-}
-
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE NpDllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv)
-    __asm__("DllGetClassObject");
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE NpDllCanUnloadNow() __asm__("DllCanUnloadNow");
-
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE NpDllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv) {
-    if (!ppv) return E_POINTER;
-    *ppv = nullptr;
-    if (!IsEqualCLSID(rclsid, xu::kClsidTap)) return CLASS_E_CLASSNOTAVAILABLE;
-    auto* f = new xu::TapFactory();
-    HRESULT hr = f->QueryInterface(riid, ppv);
-    f->Release();
-    return hr;
-}
-
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE NpDllCanUnloadNow() { return S_FALSE; }
-
-static std::shared_ptr<xu::Ctx> XamlOf(EditorCtx* c) {
-    return xu::Find(GetWindowThreadProcessId(c->edit, nullptr), c->edit);
-}
-
-static void XamlHideProc(void* p) {
-    xu::SetShown(*(xu::Ctx*)p, false);
-    ((xu::Ctx*)p)->fitAt = 0;
-}
-
-static void XamlRemoveProc(void* p) { xu::Remove(*(xu::Ctx*)p); }
+static bool OnUiThread(EditorCtx* c) { return GetWindowThreadProcessId(c->edit, nullptr) == GetCurrentThreadId(); }
 
 static void XamlStatusTick(EditorCtx* c, ULONGLONG now) {
-    if (!IsWindowVisible(c->edit) || !IsStatusOwner(c)) return;
+    if (!IsWindowVisible(c->edit) || !IsStatusOwner(c) || !OnUiThread(c)) return;
     const bool want = c->pvActive && c->pvDiffMode && !c->pv.df.msg;
-    auto xp = XamlOf(c);
-    if (!xp) {
-        if (want) xu::RequestConnect();
-        return;
-    }
-    xu::Ctx& x = *xp;
-    HWND top = GetAncestor(c->edit, GA_ROOT);
-    RECT tc{};
-    if (top) GetClientRect(top, &tc);
-    xu::Handle root = 0;
-    {
-        std::lock_guard<std::mutex> lk(x.mu);
-        root = x.root;
-    }
-    const bool rebuilt = x.tb && x.tbRoot != root;
-    xu::Act a;
-    a.ctx = xp;
-    a.want = want;
-    a.dark = c->pvDark;
-    a.width = tc.right;
-    if (!want) {
-        if (!x.tb || (x.shownKnown && !x.shown)) return;
-    } else {
+    xu::State* x = xu::t_st;
+    if (!want && (!x || !x->tb || (x->shownKnown && !x->shown))) return;
+    try {
+        if (!x) x = xu::t_st = new xu::State();
+        if (x->grid && !xu::Alive(*x)) {  // Notepad rebuilt its status bar
+            x->grid = nullptr;
+            x->tb = nullptr;
+            x->shownKnown = false;
+            x->key.clear();
+        }
+        if (!want) {
+            xu::SetShown(*x, false);
+            x->fitAt = 0;
+            return;
+        }
+        if (!x->grid) {
+            if (now < x->retryAt) return;
+            x->retryAt = now + 500;
+            x->grid = xu::DiscoverStatusGrid();
+            if (!x->grid) return;
+        }
+        HWND top = GetAncestor(c->edit, GA_ROOT);
+        RECT tc{};
+        if (top) GetClientRect(top, &tc);
         const DfData& f = c->pv.df;
+        std::vector<xu::Part> parts;
         if (f.added || f.removed) {
-            a.parts.push_back({L"Unsaved changes: ", 0});
-            a.parts.push_back({L"+" + std::to_wstring(f.added), 1});
-            a.parts.push_back({L" / ", 0});
-            a.parts.push_back({L"-" + std::to_wstring(f.removed), 2});
-            a.parts.push_back({L" lines", 0});
+            parts.push_back({L"Unsaved changes: ", 0});
+            parts.push_back({L"+" + std::to_wstring(f.added), 1});
+            parts.push_back({L" / ", 0});
+            parts.push_back({L"-" + std::to_wstring(f.removed), 2});
+            parts.push_back({L" lines", 0});
         } else {
-            a.parts.push_back({L"No unsaved changes", 0});
+            parts.push_back({L"No unsaved changes", 0});
         }
         std::wstring text;
-        for (const auto& p : a.parts) text += p.first;
-        a.key = text + (c->pvDark ? L"|d" : L"|l");
-        a.fit = a.key != x.key || x.fitAt == 0 || tc.right != x.fitW || now - x.fitAt >= 1500;
-        if (!a.fit && !rebuilt && x.tb) return;
-        if (!x.tb) {
-            if (now < x.retryAt) return;
-            x.retryAt = now + 3000;
+        for (const auto& p : parts) text += p.first;
+        const std::wstring key = text + (c->pvDark ? L"|d" : L"|l");
+        bool fit = key != x->key || x->fitAt == 0 || tc.right != x->fitW || now - x->fitAt >= 1500;
+        if (!fit && x->tb) return;
+        if (!x->tb) xu::Inject(*x);
+        if (key != x->key) {
+            xu::ApplyText(*x, parts, c->pvDark);
+            x->key = key;
+            fit = true;
         }
-        if (a.fit) a.textW = xu::TextWidth(text);
+        if (fit) {
+            x->fitAt = now;
+            x->fitW = tc.right;
+            xu::SetShown(*x, xu::Fits(*x, xu::TextWidth(text)));
+        }
+    } catch (...) {
+        Wh_Log(L"Unsaved Changes status text failed %08X", winrt::to_hresult().value);
     }
-    if (xu::OnXamlThread(x)) {
-        xu::RunOnXamlThread(x, xu::ApplyAct, &a);
-        return;
-    }
-    if (x.pending.exchange(true)) return;
-    if (!xu::PostToXamlThread(x, [a]() mutable {
-            xu::ApplyAct(&a);
-            a.ctx->pending = false;
-        }))
-        x.pending = false;
 }
 
 static void XamlStatusHide(EditorCtx* c) {
-    auto xp = XamlOf(c);
-    if (!xp || !IsStatusOwner(c)) return;
-    if (xu::OnXamlThread(*xp)) {
-        xu::RunOnXamlThread(*xp, XamlHideProc, xp.get());
-        return;
+    xu::State* x = xu::t_st;
+    if (!x || !x->tb || !IsStatusOwner(c) || !OnUiThread(c)) return;
+    try {
+        xu::SetShown(*x, false);
+        x->fitAt = 0;
+    } catch (...) {
+        Wh_Log(L"Unsaved Changes status text hide failed %08X", winrt::to_hresult().value);
     }
-    if (!xp->tb || (xp->shownKnown && !xp->shown)) return;
-    if (xp->pending.exchange(true)) return;
-    if (!xu::PostToXamlThread(*xp, [xp]() {
-            xu::SetShown(*xp, false);
-            xp->fitAt = 0;
-            xp->pending = false;
-        }))
-        xp->pending = false;
 }
 
 static void XamlStatusRemove(EditorCtx* c) {
-    auto xp = XamlOf(c);
-    if (!xp) return;
-    if (xu::OnXamlThread(*xp)) {
-        xu::RunOnXamlThread(*xp, XamlRemoveProc, xp.get());
-        return;
-    }
-    if (!xp->tb) return;
-    if (xp->pending.exchange(true)) return;
-    if (!xu::PostToXamlThread(*xp, [xp]() {
-            xu::Remove(*xp);
-            xp->pending = false;
-        }))
-        xp->pending = false;
-}
-
-struct SbBarAct {
-    std::shared_ptr<xu::Ctx> ctx;
-    int dip = 0;
-    bool ok = false;
-    xu::Handle bar = 0;
-};
-
-static void SbBarProc(void* p) {
-    SbBarAct& a = *(SbBarAct*)p;
-    xu::Ctx& x = *a.ctx;
-    xu::Handle h = a.bar;
-    // Scenarios J & L: each tab keeps its own scrollbar, found while that tab was showing
-    if (h) {
-        std::lock_guard<std::mutex> lk(x.mu);
-        if (!x.info.count(h)) h = 0;
-    }
-    if (!h) h = xu::NearestHBar(x);
-    a.bar = h;
-    if (!h) return;
-    std::wstring want;
-    std::wstring& base = x.barMargins[h];
-    if (a.dip > 0) {
-        if (base.empty()) {
-            xu::PropInfo mp = xu::FindProp(x, h, L"Margin");
-            base = mp.found && !mp.value.empty() ? mp.value : L"0,0,0,0";
-        }
-        want = L"0,0," + std::to_wstring(a.dip) + L",0";
-    } else {
-        if (base.empty()) {
-            a.ok = true;
-            return;
-        }
-        want = base;
-    }
-    a.ok = xu::SetPropAny(x, h, L"ScrollBar", L"Margin", {want.c_str()});
-    if (!a.ok) a.bar = 0;
+    xu::State* x = xu::t_st;
+    if (!x || !OnUiThread(c)) return;
+    xu::Remove(*x);
+    delete x;
+    xu::t_st = nullptr;
 }
 
 static void SbBarFit(EditorCtx* c, bool split, int bound) {
@@ -10353,8 +9626,8 @@ static void SbBarFit(EditorCtx* c, bool split, int bound) {
     int edW = GetWindowRect(c->edit, &er) ? (int)(er.right - er.left) : 0;
     ULONGLONG now = GetTickCount64();
     const bool barShown = IsWindowVisible(c->sbHorz) != 0;
-    // Scenarios B to F: the native width follows the editor width, so learn the gap only from widths Notepad set itself
-    if (edW > 0 && ((c->sbShrink == 0 && c->sbDip <= 0 && now >= c->sbSettleAt) || (barShown && curW != c->sbSetW))) {
+    // the native width follows the editor width, so learn the gap only from widths Notepad set itself
+    if (edW > 0 && ((c->sbShrink == 0 && now >= c->sbSettleAt) || (barShown && curW != c->sbSetW))) {
         c->sbOff = curW - edW;
         c->sbOffOk = true;
     }
@@ -10365,94 +9638,19 @@ static void SbBarFit(EditorCtx* c, bool split, int bound) {
         want = (int)r.left + fullW - (bound + 2);
         if (want > fullW - 40 || want < 4) want = 0;
     }
-    int dpi = (int)GetDpiForWindow(c->edit);
-    if (dpi <= 0) dpi = 96;
-    int dip = want > 0 ? MulDiv(want, 96, dpi) : 0;
-    bool needMargin = dip != c->sbDip || (dip > 0 && now >= c->sbAgain);
-    if (!needMargin && curW == fullW - want) {
+    if (curW == fullW - want) {
         c->sbShrink = want;
         return;
     }
-    if (now < c->sbTryAt) {
-        return;
-    }
-    if (needMargin) {
-        auto xp = XamlOf(c);
-        if (!xp) {
-            c->sbTryAt = now + 500;
-            xu::RequestConnect();
-            return;
-        }
-        if (!xu::OnXamlThread(*xp)) {
-            if (!c->sbPost) {
-                auto post = std::make_shared<SbPost>();
-                post->dip = dip;
-                post->at = now;
-                post->bar = c->sbBar;
-                if (!xu::PostToXamlThread(*xp, [xp, post, dip]() {
-                        SbBarAct a;
-                        a.ctx = xp;
-                        a.dip = dip;
-                        a.bar = (xu::Handle)post->bar;
-                        SbBarProc(&a);
-                        post->bar = a.bar;
-                        post->state = a.ok ? 1 : 2;
-                    })) {
-                    c->sbTryAt = now + 1000;
-                    return;
-                }
-                c->sbPost = post;
-                return;
-            }
-            int st = c->sbPost->state.load();
-            if (st == 0) {
-                if (now - c->sbPost->at > 3000) {
-                    c->sbPost.reset();
-                    c->sbTryAt = now + 2000;
-                }
-                return;
-            }
-            int pd = c->sbPost->dip;
-            c->sbBar = c->sbPost->bar;
-            c->sbPost.reset();
-            if (st != 1) {
-                c->sbTryAt = now + 1000;
-                return;
-            }
-            if (pd != dip) {
-                return;
-            }
-            c->sbDip = dip;
-            c->sbAgain = now + 3000;
-            c->sbSettleAt = now + 600;
-        } else {
-            SbBarAct a;
-            a.ctx = xp;
-            a.dip = dip;
-            a.bar = (xu::Handle)c->sbBar;
-            xu::RunOnXamlThread(*xp, SbBarProc, &a);
-            c->sbBar = a.bar;
-            if (!a.ok) {
-                c->sbTryAt = now + 1000;
-                return;
-            }
-            c->sbDip = dip;
-            c->sbAgain = now + 3000;
-            c->sbSettleAt = now + 600;
-        }
-    }
-    if (curW != fullW - want) {
-        HWND parent = GetParent(c->sbHorz);
-        POINT pt = {r.left, r.top};
-        if (parent) ScreenToClient(parent, &pt);
-        c->sbSettleAt = now + 600;
-        c->sbSetW = fullW - want;
-        UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING;
-        if (GetWindowThreadProcessId(c->sbHorz, nullptr) != GetCurrentThreadId()) flags |= SWP_ASYNCWINDOWPOS;
-        SetWindowPos(c->sbHorz, nullptr, pt.x, pt.y, fullW - want, (int)(r.bottom - r.top), flags);
-    }
+    HWND parent = GetParent(c->sbHorz);
+    POINT pt = {r.left, r.top};
+    if (parent) ScreenToClient(parent, &pt);
+    c->sbSettleAt = now + 600;
+    c->sbSetW = fullW - want;
+    UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING;
+    if (GetWindowThreadProcessId(c->sbHorz, nullptr) != GetCurrentThreadId()) flags |= SWP_ASYNCWINDOWPOS;
+    SetWindowPos(c->sbHorz, nullptr, pt.x, pt.y, fullW - want, (int)(r.bottom - r.top), flags);
     c->sbShrink = want;
-    c->sbTryAt = 0;
 }
 
 static LRESULT CALLBACK DiffProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -10739,7 +9937,6 @@ static void PreviewReposition(EditorCtx* c, const RECT& cr) {
     int right = cr.right;
     if (c->mmActive && !c->pvDiffMode && !g_mmBeforePreview.load()) right -= c->mmW;
     if (right != (int)cr.right) spanR = 0;
-    // Scenario F: the Unsaved pane is wider by one minimap, which sits inside it next to its scrollbar
     int paneW = c->pvW + (c->pvDiffMode && c->mmActive ? c->mmW : 0);
     int shift = PaneShift(c, cr, right - paneW);
     RECT want = {p.x + right - paneW + shift, p.y, p.x + right + spanR, p.y + (int)cr.bottom + spanB};
@@ -10908,24 +10105,9 @@ static BOOL CALLBACK DiscoverProc(HWND h, LPARAM) {
     return TRUE;
 }
 
-static void ResetSbRetry(HWND top) {
-    std::lock_guard<std::mutex> lk(g_mutex);
-    for (EditorCtx* e : g_editors) {
-        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
-        e->sbTryAt = 0;
-        e->sbAgain = 0;
-    }
-}
-
 static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                         UINT_PTR, DWORD_PTR ref) {
     auto* t = (TopCtx*)ref;
-    if (g_postMsg && msg == g_postMsg && lParam) {
-        auto* fn = (std::function<void()>*)lParam;
-        if (!g_unloading.load()) (*fn)();
-        delete fn;
-        return 0;
-    }
     switch (msg) {
         case WM_INITMENUPOPUP: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
@@ -10964,12 +10146,10 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
                 t->iconic = true;
             } else if (t->iconic) {
                 t->iconic = false;
-                ResetSbRetry(h);
             }
             break;
         case WM_ACTIVATE:
             if (LOWORD(wParam) != WA_INACTIVE) {
-                ResetSbRetry(h);
                 g_enabled = Wh_GetIntValue(L"Enabled", 1) != 0;
                 g_minimapEnabled = Wh_GetIntValue(L"MinimapEnabled", 1) != 0;
                 LoadPaneFlags();
@@ -11113,7 +10293,6 @@ static void TickNow(EditorCtx* c) {
 static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR, DWORD_PTR ref) {
     auto* c = (EditorCtx*)ref;
-    // Scenarios J & L: input only reaches the tab that is showing, so that tab takes charge of the shared scrollbars
     if (msg == WM_KEYDOWN || msg == WM_CHAR || msg == WM_MOUSEWHEEL || msg == WM_LBUTTONDOWN) g_statusEdit.store(h);
     switch (msg) {
         case WM_NCDESTROY: {
@@ -11879,7 +11058,6 @@ BOOL Wh_ModInit() {
     g_minimapEnabled = Wh_GetIntValue(L"MinimapEnabled", 1) != 0;
     LoadPaneFlags();
     g_runMsg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
-    g_postMsg = RegisterWindowMessageW(L"Windhawk_PostToWindowThread_" WH_MOD_ID);
 
     // [keep] register classes with the mod's module and remember success; falls back to the exe's handle
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -11987,8 +11165,6 @@ void Wh_ModUninit() {
                 },
                 h);
     }
-    xu::StopPostHooks();
-    xu::StopConnector();
     // [keep] unregister only the classes this instance registered, with the same module handle
     if (g_gutterClassOk.load()) UnregisterClassW(kGutterClass, g_hInst);
     if (g_minimapClassOk.load()) UnregisterClassW(kMinimapClass, g_hInst);
