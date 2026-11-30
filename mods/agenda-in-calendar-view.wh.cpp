@@ -248,7 +248,6 @@ For an iCloud calendar that updates automatically:
 
 
 
-#include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Globalization.h>
@@ -274,7 +273,6 @@ namespace wf = winrt::Windows::Foundation;
 namespace ws = winrt::Windows::System;
 namespace wsup = winrt::Windows::System::UserProfile;
 namespace wg = winrt::Windows::Globalization;
-namespace wadt = winrt::Windows::ApplicationModel::DataTransfer;
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxc = winrt::Windows::UI::Xaml::Controls;
 namespace wuxd = winrt::Windows::UI::Xaml::Documents;
@@ -300,15 +298,6 @@ inline void NormalizeSystemTime(SYSTEMTIME& st) {
     if (SystemTimeToFileTime(&st, &ft)) {
         FileTimeToSystemTime(&ft, &st);
     }
-}
-
-inline void CopyTextToClipboard(const std::wstring& text) {
-    if (text.empty()) return;
-    try {
-        wadt::DataPackage package;
-        package.SetText(text);
-        wadt::Clipboard::SetContent(package);
-    } catch (...) {}
 }
 
 inline SYSTEMTIME ShiftLocalDate(const SYSTEMTIME& stLocal, int deltaDays) {
@@ -1343,51 +1332,36 @@ std::wstring UnescapeIcsText(const std::wstring& str) {
     return result;
 }
 
-std::wstring FindUrlInText(const std::wstring& text) {
-    if (text.empty()) return L"";
+bool StartsWithIgnoreCase(std::wstring_view text, std::wstring_view prefix) {
+    return text.size() >= prefix.size() &&
+           _wcsnicmp(text.data(), prefix.data(), prefix.size()) == 0;
+}
 
-    const std::wstring schemes[] = { L"https://", L"http://" };
-    size_t bestPos = std::wstring::npos;
-    for (const auto& scheme : schemes) {
-        for (size_t i = 0; i + scheme.size() <= text.size(); ++i) {
-            bool match = true;
-            for (size_t j = 0; j < scheme.size(); ++j) {
-                if (towlower(text[i + j]) != scheme[j]) {
-                    match = false;
-                    break;
-                }
-            }
-            if (match) {
-                if (bestPos == std::wstring::npos || i < bestPos) {
-                    bestPos = i;
-                }
-                break;
-            }
+size_t HttpSchemeLength(std::wstring_view text) {
+    if (StartsWithIgnoreCase(text, L"https://")) return 8;
+    if (StartsWithIgnoreCase(text, L"http://")) return 7;
+    return 0;
+}
+
+std::wstring_view FindUrlInText(std::wstring_view text) {
+    for (size_t start = 0; start < text.size(); ++start) {
+        const size_t schemeLength = HttpSchemeLength(text.substr(start));
+        if (schemeLength == 0) continue;
+
+        const size_t host = start + schemeLength;
+        size_t end = host;
+        while (end < text.size()) {
+            const wchar_t c = text[end];
+            if (std::iswspace(c) || std::wstring_view(L"\"'<>()[]{}").find(c) != std::wstring_view::npos) break;
+            ++end;
         }
-    }
 
-    if (bestPos == std::wstring::npos) return L"";
-
-    size_t endPos = bestPos;
-    while (endPos < text.size()) {
-        wchar_t c = text[endPos];
-        if (iswspace(c) || c == L'"' || c == L'\'' || c == L'<' || c == L'>' ||
-            c == L'(' || c == L')' || c == L'[' || c == L']' || c == L'{' || c == L'}') {
-            break;
+        while (end > host && std::wstring_view(L".,;:?!").find(text[end - 1]) != std::wstring_view::npos) {
+            --end;
         }
-        ++endPos;
+        if (end > host) return text.substr(start, end - start);
     }
-
-    while (endPos > bestPos) {
-        wchar_t c = text[endPos - 1];
-        if (c == L'.' || c == L',' || c == L';' || c == L':' || c == L'?' || c == L'!') {
-            --endPos;
-        } else {
-            break;
-        }
-    }
-
-    return text.substr(bestPos, endPos - bestPos);
+    return {};
 }
 
 std::vector<CalendarEvent> ParseIcs(const std::wstring& icsContent) {
@@ -1468,12 +1442,6 @@ std::vector<CalendarEvent> ParseIcs(const std::wstring& icsContent) {
         }
         if (line == L"END:VEVENT") {
             if (inEvent) {
-                if (currentEvent.url.empty()) {
-                    currentEvent.url = FindUrlInText(currentEvent.location);
-                    if (currentEvent.url.empty()) {
-                        currentEvent.url = FindUrlInText(currentEvent.notes);
-                    }
-                }
                 events.push_back(currentEvent);
                 inEvent = false;
             }
@@ -1527,8 +1495,7 @@ std::vector<CalendarEvent> ParseIcs(const std::wstring& icsContent) {
             }
         } else if (key == L"URL") {
             std::wstring u = TrimW(valPart);
-            if (_wcsnicmp(u.c_str(), L"http://", 7) == 0 ||
-                _wcsnicmp(u.c_str(), L"https://", 8) == 0) {
+            if (HttpSchemeLength(u) != 0) {
                 currentEvent.url = u;
             }
         } else if (key == L"X-MICROSOFT-CDO-ALLDAYEVENT" ||
@@ -2399,9 +2366,186 @@ namespace {
 constexpr double kDescriptionOpacity = 0.7;
 constexpr wchar_t kShowMoreLabel[] = L"Show\u00A0more";
 
-wuxd::Hyperlink MakeDescriptionLink(PCWSTR labelText) {
+struct DescriptionLink {
+    size_t offset;
+    size_t length;
+    std::wstring url;
+};
+
+struct DescriptionContent {
+    std::wstring text;
+    std::vector<DescriptionLink> links;
+};
+
+std::wstring DecodeDescriptionEntities(std::wstring_view text) {
+    std::wstring decoded;
+    decoded.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == L'&') {
+            const size_t end = text.substr(i, 12).find(L';');
+            if (end != std::wstring_view::npos) {
+                const auto entity = text.substr(i + 1, end - 1);
+                constexpr std::wstring_view names[] = {L"amp", L"lt", L"gt", L"quot", L"apos", L"nbsp"};
+                constexpr wchar_t values[] = {L'&', L'<', L'>', L'"', L'\'', L'\u00A0'};
+                unsigned int code = 0;
+                if (entity.starts_with(L'#')) {
+                    auto digits = entity.substr(1);
+                    const bool hex = StartsWithIgnoreCase(digits, L"x");
+                    if (hex) digits.remove_prefix(1);
+                    constexpr std::wstring_view hexDigits = L"0123456789abcdef";
+                    for (wchar_t c : digits) {
+                        const auto digit = hexDigits.find(std::towlower(c));
+                        const unsigned int base = hex ? 16 : 10;
+                        if (digit >= base || code > (0x10FFFF - digit) / base) {
+                            code = 0;
+                            break;
+                        }
+                        code = code * base + static_cast<unsigned int>(digit);
+                    }
+                } else {
+                    for (size_t j = 0; j < ARRAYSIZE(names); ++j) {
+                        if (entity == names[j]) {
+                            code = values[j];
+                            break;
+                        }
+                    }
+                }
+                if (code != 0 && (code < 0xD800 || code > 0xDFFF)) {
+                    if (code >= 0x10000) {
+                        code -= 0x10000;
+                        decoded += static_cast<wchar_t>(0xD800 + (code >> 10));
+                        code = 0xDC00 + (code & 0x3FF);
+                    }
+                    decoded += static_cast<wchar_t>(code);
+                    i += end;
+                    continue;
+                }
+            }
+        }
+        decoded += text[i];
+    }
+    return decoded;
+}
+
+std::wstring_view DescriptionHref(std::wstring_view attributes) {
+    while (!attributes.empty()) {
+        const size_t nameStart = attributes.find_first_not_of(L" \t\r\n\f");
+        if (nameStart == std::wstring_view::npos) break;
+        attributes.remove_prefix(nameStart);
+        const size_t nameEnd = attributes.find_first_of(L" \t\r\n\f=");
+        if (nameEnd == std::wstring_view::npos) break;
+        const auto name = attributes.substr(0, nameEnd);
+        attributes.remove_prefix(nameEnd);
+        const size_t equals = attributes.find_first_not_of(L" \t\r\n\f");
+        if (equals == std::wstring_view::npos) break;
+        attributes.remove_prefix(equals);
+        if (!attributes.starts_with(L'=')) continue;
+        attributes.remove_prefix(1);
+
+        const size_t valueStart = attributes.find_first_not_of(L" \t\r\n\f");
+        if (valueStart == std::wstring_view::npos) break;
+        attributes.remove_prefix(valueStart);
+        const wchar_t quote = attributes.front();
+        const bool quoted = quote == L'\'' || quote == L'"';
+        if (quoted) attributes.remove_prefix(1);
+        const size_t valueEnd = quoted ? attributes.find(quote) : attributes.find_first_of(L" \t\r\n\f");
+        if (name.size() == 4 && StartsWithIgnoreCase(name, L"href")) {
+            return attributes.substr(0, valueEnd);
+        }
+        if (valueEnd == std::wstring_view::npos) break;
+        attributes.remove_prefix(valueEnd + (quoted ? 1 : 0));
+    }
+    return {};
+}
+
+void AppendDescriptionText(DescriptionContent& content, std::wstring_view text) {
+    const size_t offset = content.text.size();
+    content.text += text;
+    auto remaining = text;
+    for (auto url = FindUrlInText(remaining); !url.empty(); url = FindUrlInText(remaining)) {
+        const size_t start = static_cast<size_t>(url.data() - text.data());
+        content.links.push_back({offset + start, url.size(), std::wstring(url)});
+        remaining = text.substr(start + url.size());
+    }
+}
+
+DescriptionContent ParseDescription(std::wstring_view raw, std::wstring_view eventUrl) {
+    DescriptionContent content;
+    std::optional<DescriptionLink> anchor;
+    auto appendText = [&](std::wstring_view text) {
+        auto decoded = DecodeDescriptionEntities(text);
+        if (anchor) {
+            content.text += decoded;
+        } else {
+            AppendDescriptionText(content, decoded);
+        }
+    };
+    auto closeAnchor = [&]() {
+        if (anchor && HttpSchemeLength(anchor->url) != 0) {
+            if (anchor->offset == content.text.size()) content.text += anchor->url;
+            anchor->length = content.text.size() - anchor->offset;
+            content.links.push_back(std::move(*anchor));
+        }
+        anchor.reset();
+    };
+
+    // Recognize the HTML tags commonly exported in calendar descriptions.
+    size_t textStart = 0;
+    for (size_t pos = raw.find(L'<'); pos != std::wstring_view::npos; pos = raw.find(L'<', pos + 1)) {
+        auto tag = raw.substr(pos + 1);
+        const bool closing = tag.starts_with(L'/');
+        if (closing) tag.remove_prefix(1);
+        const auto name = tag.substr(0, tag.find_first_of(L" \t\r\n\f/<>"));
+        auto hasName = [&](std::wstring_view value) {
+            return name.size() == value.size() && StartsWithIgnoreCase(name, value);
+        };
+        const bool isAnchor = hasName(L"a");
+        const bool isBreak = hasName(L"br");
+        const bool isParagraph = hasName(L"p") || hasName(L"div");
+        if (!isAnchor && !isBreak && !isParagraph && !hasName(L"span") &&
+            !hasName(L"b") && !hasName(L"strong") && !hasName(L"i") && !hasName(L"em")) continue;
+        size_t end = name.size();
+        wchar_t quote = 0;
+        for (; end < tag.size(); ++end) {
+            const wchar_t c = tag[end];
+            if (c == L'<' || (c == L'>' && quote == 0)) break;
+            if (quote == c) {
+                quote = 0;
+            } else if (quote == 0 && (c == L'"' || c == L'\'')) {
+                quote = c;
+            }
+        }
+        if (end == tag.size() || tag[end] != L'>') continue;
+
+        appendText(raw.substr(textStart, pos - textStart));
+        if (isAnchor) {
+            closeAnchor();
+            if (!closing) {
+                const auto href = DescriptionHref(tag.substr(name.size(), end - name.size()));
+                anchor.emplace(DescriptionLink{content.text.size(), 0, TrimW(DecodeDescriptionEntities(href))});
+            }
+        } else if (isBreak || (isParagraph && !content.text.empty() && content.text.back() != L'\n')) {
+            content.text += L'\n';
+        }
+        pos += end + (closing ? 2 : 1);
+        textStart = pos + 1;
+    }
+    appendText(raw.substr(textStart));
+    closeAnchor();
+
+    if (HttpSchemeLength(eventUrl) != 0 &&
+        std::none_of(content.links.begin(), content.links.end(),
+                     [eventUrl](auto const& link) { return link.url == eventUrl; })) {
+        if (!content.text.empty() && !std::iswspace(content.text.back())) content.text += L' ';
+        content.links.push_back({content.text.size(), eventUrl.size(), std::wstring(eventUrl)});
+        content.text += eventUrl;
+    }
+    return content;
+}
+
+wuxd::Hyperlink MakeDescriptionLink(std::wstring_view labelText) {
     auto label = wuxd::Run();
-    label.Text(labelText);
+    label.Text(winrt::hstring(labelText));
     auto link = wuxd::Hyperlink();
     // XAML supplies the theme foreground for normal, hover and pressed states.
     link.UnderlineStyle(wuxd::UnderlineStyle::None);
@@ -2420,18 +2564,56 @@ wuxd::Run MakeDescriptionRun(wuxc::TextBlock const& text, winrt::hstring const& 
     return run;
 }
 
-std::wstring DescriptionPreview(std::wstring_view description, size_t length) {
+void SetDescriptionInlines(wuxc::TextBlock const& text, DescriptionContent const& content,
+                           size_t length, bool setNavigateUri = true) {
+    auto inlines = text.Inlines();
+    inlines.Clear();
+    const std::wstring_view description = content.text;
+    auto appendText = [&](size_t offset, size_t count) {
+        if (count != 0) {
+            inlines.Append(MakeDescriptionRun(text, winrt::hstring(description.substr(offset, count))));
+        }
+    };
+    size_t offset = 0;
+    for (const auto& link : content.links) {
+        if (link.offset >= length) break;
+        appendText(offset, link.offset - offset);
+        const size_t count = std::min(link.length, length - link.offset);
+        auto hyperlink = MakeDescriptionLink(description.substr(link.offset, count));
+        if (setNavigateUri) {
+            try {
+                hyperlink.NavigateUri(wf::Uri(winrt::hstring(link.url)));
+            } catch (...) {
+                appendText(link.offset, count);
+                offset = link.offset + count;
+                continue;
+            }
+        }
+        inlines.Append(hyperlink);
+        offset = link.offset + count;
+    }
+    appendText(offset, length - offset);
+}
+
+void ShowFullDescription(wuxc::TextBlock const& text, DescriptionContent const& content) {
+    if (content.links.empty()) {
+        text.Inlines().Clear();
+        text.Opacity(kDescriptionOpacity);
+        text.Text(winrt::hstring(content.text));
+    } else {
+        text.Opacity(1);
+        SetDescriptionInlines(text, content, content.text.size());
+    }
+}
+
+size_t DescriptionPrefixLength(std::wstring_view description, size_t length) {
     // Keep a UTF-16 surrogate pair together and put the link after visible text.
     while (length > 0 &&
            (std::iswspace(description[length - 1]) ||
             (description[length - 1] >= 0xD800 && description[length - 1] <= 0xDBFF))) {
         --length;
     }
-    std::wstring preview(description.substr(0, length));
-    if (!preview.empty()) {
-        preview += L"\u2060\u2026\u00A0";
-    }
-    return preview;
+    return length;
 }
 
 bool FitsDescriptionLines(wuxc::TextBlock const& probe, wf::Size available, int maxLines) {
@@ -2450,30 +2632,22 @@ struct EventDescription {
     wux::FrameworkElement::SizeChanged_revoker resizeRevoker;
     wuxd::Hyperlink::Click_revoker showMoreRevoker;
     wuxd::Hyperlink::Click_revoker showLessRevoker;
-    std::wstring fullText;
+    DescriptionContent content;
     int maxLines{};
     float lastWidth{};
     bool expanded{};
-
-    void ShowPlainText() {
-        text.Inlines().Clear();
-        text.Opacity(kDescriptionOpacity);
-        text.Text(winrt::hstring(fullText));
-    }
 
     void ToggleExpanded() {
         expanded = !expanded;
         if (expanded) {
             text.MaxLines(0);
             text.Opacity(1);
+            SetDescriptionInlines(text, content, content.text.size());
             auto inlines = text.Inlines();
-            inlines.Clear();
-            inlines.Append(MakeDescriptionRun(text, winrt::hstring(fullText)));
             inlines.Append(wuxd::LineBreak());
             inlines.Append(showLess);
         } else {
             text.MaxLines(maxLines);
-            ShowPlainText();
             lastWidth = 0;
             UpdatePreview(static_cast<float>(text.ActualWidth()));
         }
@@ -2483,7 +2657,7 @@ struct EventDescription {
         if (expanded || width <= 0 || width == lastWidth) return;
         lastWidth = width;
 
-        // Measure both plain and linked text with the card's actual typography and width.
+        // Measure the rendered description with the card's actual typography and width.
         auto probe = wuxc::TextBlock();
         probe.FontFamily(text.FontFamily());
         probe.FontSize(text.FontSize());
@@ -2499,23 +2673,30 @@ struct EventDescription {
         probe.TextWrapping(text.TextWrapping());
 
         const wf::Size available{width, std::numeric_limits<float>::infinity()};
-        probe.Text(winrt::hstring(fullText));
+        SetDescriptionInlines(probe, content, content.text.size(), false);
         if (FitsDescriptionLines(probe, available, maxLines)) {
-            ShowPlainText();
+            ShowFullDescription(text, content);
             return;
         }
 
-        auto prefix = wuxd::Run();
-        probe.Inlines().Clear();
-        probe.Inlines().Append(prefix);
-        probe.Inlines().Append(MakeDescriptionLink(kShowMoreLabel));
+        auto probeShowMore = MakeDescriptionLink(kShowMoreLabel);
+        auto setPreview = [&](wuxc::TextBlock const& target, size_t length,
+                              wuxd::Hyperlink const& toggle, bool setNavigateUri) {
+            const size_t prefixLength = DescriptionPrefixLength(content.text, length);
+            SetDescriptionInlines(target, content, prefixLength, setNavigateUri);
+            auto inlines = target.Inlines();
+            if (prefixLength != 0) {
+                inlines.Append(MakeDescriptionRun(target, L"\u2060\u2026\u00A0"));
+            }
+            inlines.Append(toggle);
+        };
 
         // Find a prefix whose last visible line can also hold the inline link.
         size_t first = 0;
-        size_t last = fullText.size() - 1;
+        size_t last = content.text.size() - 1;
         while (first < last) {
             const size_t middle = first + (last - first + 1) / 2;
-            prefix.Text(winrt::hstring(DescriptionPreview(fullText, middle)));
+            setPreview(probe, middle, probeShowMore, false);
             if (FitsDescriptionLines(probe, available, maxLines)) {
                 first = middle;
             } else {
@@ -2524,21 +2705,17 @@ struct EventDescription {
         }
 
         text.Opacity(1);
-        auto inlines = text.Inlines();
-        inlines.Clear();
-        inlines.Append(MakeDescriptionRun(text, winrt::hstring(DescriptionPreview(fullText, first))));
-        inlines.Append(showMore);
+        setPreview(text, first, showMore, true);
     }
 };
 
 [[clang::no_destroy]] std::optional<std::vector<std::shared_ptr<EventDescription>>> g_eventDescriptions;
 
-wuxc::TextBlock CreateEventDescription(std::wstring fullText, int maxLines) {
+wuxc::TextBlock CreateEventDescription(DescriptionContent content, int maxLines) {
     auto text = wuxc::TextBlock();
-    text.Opacity(kDescriptionOpacity);
     text.TextWrapping(wux::TextWrapping::Wrap);
     text.IsTextSelectionEnabled(true);
-    text.Text(winrt::hstring(fullText));
+    ShowFullDescription(text, content);
     if (maxLines <= 0) return text;
 
     text.MaxLines(maxLines);
@@ -2546,7 +2723,7 @@ wuxc::TextBlock CreateEventDescription(std::wstring fullText, int maxLines) {
     description->text = text;
     description->showMore = MakeDescriptionLink(kShowMoreLabel);
     description->showLess = MakeDescriptionLink(L"Show less");
-    description->fullText = std::move(fullText);
+    description->content = std::move(content);
     description->maxLines = maxLines;
     std::weak_ptr<EventDescription> weakDescription = description;
     description->resizeRevoker = text.SizeChanged(winrt::auto_revoke,
@@ -2802,64 +2979,13 @@ void PopulateItemsControl(std::vector<CalendarEvent> const& events) {
         nameTb.IsTextSelectionEnabled(true);
         detailsColumn.Children().Append(nameTb);
 
-        std::wstring displayLocation = ev.location;
-        if (!ev.url.empty() && displayLocation == ev.url) {
-            displayLocation.clear();
-        }
-
-        std::wstring detailsText;
-        if (!displayLocation.empty() && !ev.notes.empty()) {
-            detailsText = displayLocation + L" - " + ev.notes;
-        } else if (!displayLocation.empty()) {
-            detailsText = displayLocation;
-        } else if (!ev.notes.empty()) {
-            detailsText = ev.notes;
-        }
-
-        auto createLinkButton = [](const std::wstring& url) {
-            auto linkBtn = wuxc::HyperlinkButton();
-            linkBtn.Padding(wux::Thickness{0, 0, 0, 0});
-            linkBtn.HorizontalAlignment(wux::HorizontalAlignment::Left);
-            linkBtn.VerticalAlignment(wux::VerticalAlignment::Center);
-
-            auto urlTb = wuxc::TextBlock();
-            urlTb.Text(winrt::hstring(url));
-            urlTb.TextWrapping(wux::TextWrapping::Wrap);
-            linkBtn.Content(urlTb);
-
-            try {
-                linkBtn.NavigateUri(winrt::Windows::Foundation::Uri{url});
-            } catch (...) {}
-
-            wuxc::ToolTipService::SetToolTip(linkBtn, winrt::box_value(winrt::hstring(url)));
-
-            auto flyout = wuxc::MenuFlyout();
-            auto copyItem = wuxc::MenuFlyoutItem();
-            copyItem.Text(L"Copy");
-            try {
-                copyItem.Icon(wuxc::SymbolIcon(wuxc::Symbol::Copy));
-            } catch (...) {}
-            copyItem.Click([url](wf::IInspectable const&, wux::RoutedEventArgs const&) {
-                CopyTextToClipboard(url);
-            });
-            flyout.Items().Append(copyItem);
-            linkBtn.ContextFlyout(flyout);
-
-            return linkBtn;
-        };
-
-        const bool hasDetails = !detailsText.empty();
-        if (hasDetails) {
+        std::wstring detailsText = ev.location;
+        if (!detailsText.empty() && !ev.notes.empty()) detailsText += L" - ";
+        detailsText += ev.notes;
+        auto description = ParseDescription(detailsText, ev.url);
+        if (!description.text.empty()) {
             detailsColumn.Children().Append(
-                CreateEventDescription(std::move(detailsText), g_settings.maxDescriptionLines));
-        }
-
-        if (!ev.url.empty()) {
-            auto linkBtn = createLinkButton(ev.url);
-            if (hasDetails) {
-                linkBtn.Margin(wux::Thickness{0, 2, 0, 0});
-            }
-            detailsColumn.Children().Append(linkBtn);
+                CreateEventDescription(std::move(description), g_settings.maxDescriptionLines));
         }
 
         border.Child(eventGrid);
