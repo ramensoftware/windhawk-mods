@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              desktop-binary-clock
 // @name            Desktop Binary Clock Widget
-// @description     Renders a customizable BCD binary clock sitting on the desktop behind icons and open windows, with sun and moon indicators, optional solid background, scheduled audio cues, and single-instance protection.
-// @version         1.1.0
+// @description     Renders a customizable BCD binary clock sitting on the desktop behind icons and open windows, with sun and moon indicators, optional solid background, and scheduled audio cues.
+// @version         1.1.1
 // @author          OnlyGhoul
 // @github          https://github.com/OnlyGhoul
 // @include         explorer.exe
@@ -185,8 +185,7 @@ struct ClockSettings {
 };
 
 static ClockSettings g_settings;
-static HANDLE g_hSingleInstanceMutex = NULL;
-static std::atomic<bool> g_isPrimaryOwner{false};
+static std::atomic<bool> g_isShellProcess{false};
 static HANDLE g_hThread = NULL;
 static HWND g_hClockWnd = NULL;
 static std::atomic<bool> g_running{false};
@@ -196,7 +195,15 @@ static int g_lastCueSecOfDay = -1;
 constexpr UINT WM_APP_UPDATE_SETTINGS = WM_APP + 1;
 constexpr UINT_PTR TIMER_ID = 1001;
 constexpr wchar_t WND_CLASS_NAME[] = L"WindhawkDesktopBinaryClockWnd";
-constexpr wchar_t SINGLE_INSTANCE_MUTEX_NAME[] = L"Local\\WindhawkDesktopBinaryClockSingleInstance";
+
+bool IsCurrentProcessExplorerShell() {
+    HWND hShell = GetShellWindow();
+    if (!hShell) return false;
+
+    DWORD shellPid = 0;
+    GetWindowThreadProcessId(hShell, &shellPid);
+    return shellPid != 0 && shellPid == GetCurrentProcessId();
+}
 
 std::wstring TrimWhitespace(const std::wstring& s) {
     size_t start = s.find_first_not_of(L" \t\r\n");
@@ -889,6 +896,11 @@ LRESULT CALLBACK ClockWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
         case WM_TIMER:
             if (wParam == TIMER_ID) {
+                if (!g_running.load()) {
+                    KillTimer(hWnd, TIMER_ID);
+                    DestroyWindow(hWnd);
+                    return 0;
+                }
                 RenderClock(hWnd);
             }
             return 0;
@@ -901,6 +913,11 @@ LRESULT CALLBACK ClockWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
             RenderClock(hWnd);
             return 0;
         }
+
+        case WM_CLOSE:
+            KillTimer(hWnd, TIMER_ID);
+            DestroyWindow(hWnd);
+            return 0;
 
         case WM_DESTROY:
             KillTimer(hWnd, TIMER_ID);
@@ -947,7 +964,7 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
         RenderClock(hWnd);
 
         MSG msg;
-        while (g_running && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        while (g_running.load() && GetMessageW(&msg, nullptr, 0, 0) > 0) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -963,53 +980,54 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
 }
 
 BOOL Wh_ModInit() {
-    g_hSingleInstanceMutex = CreateMutexW(nullptr, FALSE, SINGLE_INSTANCE_MUTEX_NAME);
-    if (!g_hSingleInstanceMutex) {
+    if (!IsCurrentProcessExplorerShell()) {
+        g_isShellProcess = false;
         return TRUE;
     }
 
-    DWORD waitRes = WaitForSingleObject(g_hSingleInstanceMutex, 0);
-    if (waitRes != WAIT_OBJECT_0 && waitRes != WAIT_ABANDONED) {
-        // Another explorer.exe instance already owns the clock widget
-        g_isPrimaryOwner = false;
-        return TRUE;
-    }
-
-    g_isPrimaryOwner = true;
+    g_isShellProcess = true;
     LoadSettings();
     g_running = true;
     g_hThread = CreateThread(nullptr, 0, ClockThreadProc, nullptr, 0, nullptr);
     if (!g_hThread) {
         g_running = false;
-        g_isPrimaryOwner = false;
-        ReleaseMutex(g_hSingleInstanceMutex);
-        CloseHandle(g_hSingleInstanceMutex);
-        g_hSingleInstanceMutex = NULL;
+        g_isShellProcess = false;
     }
     return TRUE;
 }
 
 void Wh_ModUninit() {
     g_running = false;
-    if (g_hClockWnd) {
-        PostMessageW(g_hClockWnd, WM_CLOSE, 0, 0);
+
+    HWND hWnd = g_hClockWnd;
+    if (hWnd && IsWindow(hWnd)) {
+        PostMessageW(hWnd, WM_CLOSE, 0, 0);
     }
-    if (g_hThread) {
-        WaitForSingleObject(g_hThread, 3000);
-        CloseHandle(g_hThread);
+
+    HANDLE hThread = g_hThread;
+    if (hThread) {
+        // Wait indefinitely until the thread handle signals completion and is no longer active
+        while (true) {
+            DWORD waitRes = WaitForSingleObject(hThread, 100);
+            if (waitRes == WAIT_OBJECT_0) {
+                DWORD exitCode = 0;
+                if (!GetExitCodeThread(hThread, &exitCode) || exitCode != STILL_ACTIVE) {
+                    break;
+                }
+            }
+            if (hWnd && IsWindow(hWnd)) {
+                PostMessageW(hWnd, WM_CLOSE, 0, 0);
+            }
+        }
+        CloseHandle(hThread);
         g_hThread = NULL;
     }
-    if (g_hSingleInstanceMutex) {
-        if (g_isPrimaryOwner.exchange(false)) {
-            ReleaseMutex(g_hSingleInstanceMutex);
-        }
-        CloseHandle(g_hSingleInstanceMutex);
-        g_hSingleInstanceMutex = NULL;
-    }
+
+    g_isShellProcess = false;
 }
 
 void Wh_ModSettingsChanged() {
-    if (!g_isPrimaryOwner.load()) return;
+    if (!g_isShellProcess.load()) return;
     LoadSettings();
     if (g_hClockWnd) {
         PostMessageW(g_hClockWnd, WM_APP_UPDATE_SETTINGS, 0, 0);
