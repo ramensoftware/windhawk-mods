@@ -20,7 +20,7 @@
 // @include         *
 // @include         windhawk.exe
 // @exclude         audiodg.exe
-// @compilerOptions -lole32 -lcomdlg32 -lshell32 -luuid -ldwmapi -ld2d1 -ldwrite -ladvapi32 -luser32 -lgdi32
+// @compilerOptions -lole32 -lshell32 -luuid -ladvapi32 -luser32 -lgdi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -170,6 +170,7 @@ struct Shared {
     Band param[MAXP];
     int nFile;
     Band file[MAXF];
+    float peakDb;  // peak boost of the whole cascade, computed by the tray
 };
 
 static Shared* g_sh;
@@ -369,19 +370,10 @@ static void Refresh(Stream& st) {
     if (m != st.n)
         memset(st.z, 0, sizeof st.z);
     st.n = m;
-    if (st.f.kind >= 2 && m) {
-        // Integer formats hard-clip: lower the preamp so the whole cascade
-        // (curve + manual EQ) never boosts above 0 dBFS.
-        double peak = -99;
-        for (int k = 0; k < 120; k++) {
-            double f = 20 * pow(1000.0, k / 119.0), r = 0;
-            for (int j = 0; j < m; j++)
-                r += MagDb(st.bq[j], f, st.f.rate);
-            peak = r > peak ? r : peak;
-        }
-        if (pre + peak > 0)
-            pre = (float)-peak;
-    }
+    // Integer formats hard-clip: lower the preamp so the whole cascade (curve +
+    // manual EQ, peak published by the tray) never boosts above 0 dBFS.
+    if (st.f.kind >= 2 && pre + snap.peakDb > 0)
+        pre = -snap.peakDb;
     st.pre = powf(10.f, pre / 20);
     st.ver = v1;
 }
@@ -573,33 +565,23 @@ static void ForgetKey(void* key) {
 #else
 #define THISCALL __thiscall
 #endif
-typedef void(THISCALL* ThisCallVoid_t)(void*);
-static ThisCallVoid_t ACDtor_o;
+// The scalar deleting destructor is the one entry point every `delete` goes
+// through, whether or not the plain destructor is a separate symbol (it is
+// inlined on x86). Do not hook CAudioRenderClient::Cleanup instead: it also
+// runs on quiesce, app-state change and stream disconnection, while the app
+// keeps using the object.
+typedef void*(THISCALL* Del_t)(void*, unsigned);
+static Del_t ACDel_o, RCDel_o;
 
-static void THISCALL ACDtor_h(void* obj) {
+static void* THISCALL ACDel_h(void* obj, unsigned flags) {
     ForgetKey((char*)obj + sizeof(void*));
-    ACDtor_o(obj);
+    return ACDel_o(obj, flags);
 }
 
-// CAudioRenderClient::~CAudioRenderClient exists as a symbol on x64 only; on
-// x86 it is inlined into the scalar deleting destructor. Do not hook
-// CAudioRenderClient::Cleanup instead: it also runs on quiesce, app-state
-// change and stream disconnection, while the app keeps using the object.
-#ifdef _WIN64
-typedef void(THISCALL* RCKill_t)(void*);
-static RCKill_t RCKill_o;
-static void THISCALL RCKill_h(void* obj) {
+static void* THISCALL RCDel_h(void* obj, unsigned flags) {
     ForgetKey((char*)obj + 2 * sizeof(void*));
-    RCKill_o(obj);
+    return RCDel_o(obj, flags);
 }
-#else
-typedef void*(THISCALL* RCKill_t)(void*, unsigned);
-static RCKill_t RCKill_o;
-static void* THISCALL RCKill_h(void* obj, unsigned flags) {
-    ForgetKey((char*)obj + 2 * sizeof(void*));
-    return RCKill_o(obj, flags);
-}
-#endif
 
 // The WASAPI implementation classes of AudioSes.dll, resolved by symbol. Each
 // entry lists the x64 name and the x86 name (the one that exists is used).
@@ -631,10 +613,12 @@ static bool HookAudioSes(HMODULE audioSes) {
           L"CAudioRenderClient::ReleaseBuffer(unsigned int,unsigned long)"},
          &RB_o,
          RB_h},
-        {{L"protected: virtual __cdecl CAudioClient::~CAudioClient(void)",
-          L"protected: virtual __thiscall CAudioClient::~CAudioClient(void)"},
-         &ACDtor_o,
-         ACDtor_h,
+        {{L"protected: virtual void * __cdecl CAudioClient::`scalar deleting "
+          L"destructor'(unsigned int)",
+          L"protected: virtual void * __thiscall CAudioClient::`scalar "
+          L"deleting destructor'(unsigned int)"},
+         &ACDel_o,
+         ACDel_h,
          true},
         {{L"public: virtual long __cdecl "
           L"CAudioClient::InitializeSharedAudioStream(unsigned long,unsigned "
@@ -645,20 +629,17 @@ static bool HookAudioSes(HMODULE audioSes) {
          &InitShared_o,
          InitShared_h,
          true},
-#ifdef _WIN64
-        {{L"public: virtual __cdecl "
-          L"CAudioRenderClient::~CAudioRenderClient(void)"},
-#else
-        {{L"public: virtual void * __thiscall "
-          L"CAudioRenderClient::`scalar deleting destructor'(unsigned int)"},
-#endif
-         &RCKill_o,
-         RCKill_h,
+        {{L"public: virtual void * __cdecl CAudioRenderClient::`scalar "
+          L"deleting destructor'(unsigned int)",
+          L"public: virtual void * __thiscall CAudioRenderClient::`scalar "
+          L"deleting destructor'(unsigned int)"},
+         &RCDel_o,
+         RCDel_h,
          true},
     };
     bool ok = WindhawkUtils::HookSymbols(audioSes, audioSesDllHooks,
                                          ARRAYSIZE(audioSesDllHooks));
-    if (ok && (!ACDtor_o || !RCKill_o))
+    if (ok && (!ACDel_o || !RCDel_o))
         Wh_Log(L"AudioSes cleanup hooks missing: per-stream state will leak");
     return ok;
 }
@@ -1067,9 +1048,29 @@ static void Sanitize(Shared& s) {
         SanBand(i < MAXP ? s.param[i] : s.file[i - MAXP]);
 }
 
+static float ChainPeakDb(const Shared& s) {
+    Band ch[64];
+    float pre;
+    int n = BuildChain(s, ch, &pre);
+    Bq q[64];
+    int m = 0;
+    for (int i = 0; i < n; i++)
+        if (Coef(ch[i], 48000, q[m]))
+            m++;
+    double peak = 0;
+    for (int k = 0; k < 120; k++) {
+        double f = 20 * pow(1000.0, k / 119.0), r = 0;
+        for (int j = 0; j < m; j++)
+            r += MagDb(q[j], f, 48000);
+        peak = r > peak ? r : peak;
+    }
+    return (float)peak;
+}
+
 static void Publish() {
     if (!g_sh)
         return;
+    g_cfg.peakDb = ChainPeakDb(g_cfg);
     const size_t off = offsetof(Shared, magic);
     InterlockedIncrement(&g_sh->version);
     memcpy((char*)g_sh + off, (char*)&g_cfg + off, sizeof(Shared) - off);
@@ -1448,16 +1449,30 @@ static void Commit() {
     }
 }
 
+// d2d1/dwrite/comdlg32/dwmapi are loaded on demand in the tool process only,
+// so no injected process maps them.
+static FARPROC SysProc(const wchar_t* dll, const char* fn) {
+    HMODULE m = LoadLibraryExW(dll, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    return m ? GetProcAddress(m, fn) : nullptr;
+}
+
 static void ApplyDwm() {
+    using SetAttr_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+    using Extend_t = HRESULT(WINAPI*)(HWND, const MARGINS*);
+    auto pSetAttr =
+        (SetAttr_t)SysProc(L"dwmapi.dll", "DwmSetWindowAttribute");
+    auto pExtend =
+        (Extend_t)SysProc(L"dwmapi.dll", "DwmExtendFrameIntoClientArea");
+    if (!pSetAttr || !pExtend)
+        return;
     BOOL d = g_dark;
     int bd = g_backdrop ? DWMSBT_MAINWINDOW : DWMSBT_TRANSIENTWINDOW,
         cr = DWMWCP_ROUND;
-    DwmSetWindowAttribute(g_hFly, DWMWA_USE_IMMERSIVE_DARK_MODE, &d, sizeof d);
-    DwmSetWindowAttribute(g_hFly, DWMWA_SYSTEMBACKDROP_TYPE, &bd, sizeof bd);
-    DwmSetWindowAttribute(g_hFly, DWMWA_WINDOW_CORNER_PREFERENCE, &cr,
-                          sizeof cr);
+    pSetAttr(g_hFly, DWMWA_USE_IMMERSIVE_DARK_MODE, &d, sizeof d);
+    pSetAttr(g_hFly, DWMWA_SYSTEMBACKDROP_TYPE, &bd, sizeof bd);
+    pSetAttr(g_hFly, DWMWA_WINDOW_CORNER_PREFERENCE, &cr, sizeof cr);
     MARGINS m = {-1, -1, -1, -1};
-    DwmExtendFrameIntoClientArea(g_hFly, &m);
+    pExtend(g_hFly, &m);
 }
 
 static void ReleaseRT() {
@@ -1496,7 +1511,9 @@ static void PickFile() {
     o.Flags =
         OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER;
     g_modal = true;
-    BOOL ok = GetOpenFileNameW(&o);
+    auto pOpen = (BOOL(WINAPI*)(LPOPENFILENAMEW))SysProc(L"comdlg32.dll",
+                                                         "GetOpenFileNameW");
+    BOOL ok = pOpen && pOpen(&o);
     g_modal = false;
     if (ok)
         SetCurve(buf);
@@ -2836,9 +2853,15 @@ static IDWriteTextFormat* MakeTF(
 
 static DWORD WINAPI TrayThread(LPVOID) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &g_d2d);
-    DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                        (IUnknown**)&g_dw);
+    using D2DCreate_t = HRESULT(WINAPI*)(D2D1_FACTORY_TYPE, REFIID,
+                                         const D2D1_FACTORY_OPTIONS*, void**);
+    using DWCreate_t = HRESULT(WINAPI*)(DWRITE_FACTORY_TYPE, REFIID, IUnknown**);
+    if (auto pD2D = (D2DCreate_t)SysProc(L"d2d1.dll", "D2D1CreateFactory"))
+        pD2D(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory), nullptr,
+             (void**)&g_d2d);
+    if (auto pDW = (DWCreate_t)SysProc(L"dwrite.dll", "DWriteCreateFactory"))
+        pDW(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+            (IUnknown**)&g_dw);
     if (!g_d2d || !g_dw) {
         Wh_Log(L"D2D/DWrite init failed");
         if (g_dw)
@@ -2990,14 +3013,204 @@ void WhTool_ModUninit() {
 }
 
 // ---------------------------------------------------------------- mod entry
-// Hybrid: every process that plays audio hooks WASAPI; the dedicated process
-// (-tool-mod) runs the UI; the plain windhawk.exe only launches it.
-enum Role { kNormal, kLauncher, kTool };
-static Role g_role = kNormal;
-static HANDLE g_toolMutex;
+// Each process is routed in the Wh_Mod* callbacks below: windhawk.exe and any
+// process started with -tool-mod go to the tool-mod part (the wiki snippet,
+// unchanged except for its entry-point names), which launches or runs the
+// dedicated process holding the tray and the UI; every other process gets the
+// WASAPI hooks.
 
-static void WINAPI ToolEntryPoint_Hook() {
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
     ExitThread(0);
+}
+
+BOOL ToolMod_Init() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void ToolMod_AfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void ToolMod_SettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void ToolMod_Uninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
+}
+
+
+bool g_inToolModPart;
+
+bool HasToolModArg() {
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv)
+        return false;
+    bool found = false;
+    for (int i = 1; i < argc && !found; i++)
+        found = wcscmp(argv[i], L"-tool-mod") == 0;
+    LocalFree(argv);
+    return found;
 }
 
 static bool ExeIsWindhawk() {
@@ -3008,54 +3221,9 @@ static bool ExeIsWindhawk() {
 }
 
 BOOL Wh_ModInit() {
-    DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
-        sessionId == 0)
-        return FALSE;
-
-    bool isToolProcess = false, isOurToolProcess = false;
-    int argc;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) {
-        Wh_Log(L"CommandLineToArgvW failed");
-        return FALSE;
-    }
-    for (int i = 1; i < argc; i++)
-        if (!wcscmp(argv[i], L"-service") ||
-            !wcscmp(argv[i], L"-service-start") ||
-            !wcscmp(argv[i], L"-service-stop")) {
-            LocalFree(argv);
-            return FALSE;
-        }
-    for (int i = 1; i < argc - 1; i++)
-        if (!wcscmp(argv[i], L"-tool-mod")) {
-            isToolProcess = true;
-            isOurToolProcess = !wcscmp(argv[i + 1], WH_MOD_ID);
-            break;
-        }
-    LocalFree(argv);
-
-    if (isOurToolProcess) {
-        g_toolMutex =
-            CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
-            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
-            ExitProcess(1);
-        }
-        g_role = kTool;
-        if (!WhTool_ModInit())
-            ExitProcess(1);
-        IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)GetModuleHandleW(nullptr);
-        IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)((BYTE*)dos + dos->e_lfanew);
-        void* entry = (BYTE*)dos + nt->OptionalHeader.AddressOfEntryPoint;
-        Wh_SetFunctionHook(entry, (void*)ToolEntryPoint_Hook, nullptr);
-        return TRUE;
-    }
-    if (isToolProcess)
-        return FALSE;  // another mod's dedicated process
-    if (ExeIsWindhawk()) {
-        g_role = kLauncher;
-        return TRUE;
+    if (ExeIsWindhawk() || HasToolModArg()) {
+        g_inToolModPart = true;
+        return ToolMod_Init();
     }
 
     if (!OpenShared(false))
@@ -3075,54 +3243,19 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-static void LaunchToolProcess() {
-    WCHAR exe[MAX_PATH];
-    DWORD n = GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
-    if (!n || n == ARRAYSIZE(exe)) {
-        Wh_Log(L"GetModuleFileName failed");
-        return;
-    }
-    WCHAR cmd[MAX_PATH + 64];
-    swprintf_s(cmd, L"\"%s\" -tool-mod \"%s\"", exe, WH_MOD_ID);
-    HMODULE k = GetModuleHandleW(L"kernelbase.dll");
-    if (!k)
-        k = GetModuleHandleW(L"kernel32.dll");
-    using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
-        WINBOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION,
-        PHANDLE);
-    auto create = k ? (CreateProcessInternalW_t)GetProcAddress(
-                          k, "CreateProcessInternalW")
-                    : nullptr;
-    if (!create) {
-        Wh_Log(L"No CreateProcessInternalW");
-        return;
-    }
-    STARTUPINFOW si = {sizeof si};
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION pi;
-    if (!create(nullptr, exe, cmd, nullptr, nullptr, FALSE,
-                NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr)) {
-        Wh_Log(L"CreateProcess failed");
-        return;
-    }
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
-}
-
 void Wh_ModAfterInit() {
-    if (g_role == kLauncher) {
-        LaunchToolProcess();
-    } else if (g_role == kNormal) {
-        AcquireSRWLockExclusive(&g_hookLock);
-        g_hookAllowed = true;
-        ReleaseSRWLockExclusive(&g_hookLock);
-        HookAudioSesIfLoaded(true);  // AudioSes.dll may have loaded during init
+    if (g_inToolModPart) {
+        ToolMod_AfterInit();
+        return;
     }
+    AcquireSRWLockExclusive(&g_hookLock);
+    g_hookAllowed = true;
+    ReleaseSRWLockExclusive(&g_hookLock);
+    HookAudioSesIfLoaded(true);  // AudioSes.dll may have loaded during init
 }
 
 void Wh_ModBeforeUninit() {
-    if (g_role != kNormal)
+    if (g_inToolModPart)
         return;
     AcquireSRWLockExclusive(&g_hookLock);
     g_hookAllowed = false;
@@ -3130,17 +3263,15 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModSettingsChanged() {
-    if (g_role == kTool)
-        WhTool_ModSettingsChanged();
+    if (g_inToolModPart)
+        ToolMod_SettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (g_role == kTool) {
-        WhTool_ModUninit();
-        ExitProcess(0);
-    }
-    if (g_role == kLauncher)
+    if (g_inToolModPart) {
+        ToolMod_Uninit();
         return;
+    }
     AcquireSRWLockExclusive(&g_lk);
     g_streams.clear();
     g_clients.clear();
