@@ -330,6 +330,7 @@ Cambios principales respecto al mod original:
 #include <chrono>
 #include <algorithm>
 #include <cwchar>
+#include <string_view>
 #include <vector>
 
 // ============================================================
@@ -1447,21 +1448,40 @@ static int CustomMenuCornerRadius(DWM_WINDOW_CORNER_PREFERENCE corners)
                 return RegGetValueW(key, L"Settings", name, RRF_SUBKEY_WOW6464KEY | RRF_RT_REG_SZ,
                                     nullptr, &first, &bytes);
             };
-            bool hasExclusions = false;
-            for (unsigned i = 0; !hasExclusions; ++i)
+            // As exclusões do mod comparam o caminho e o nome do processo em
+            // maiúsculas, até a primeira entrada vazia.
+            wchar_t path[MAX_PATH * 4];
+            DWORD pathLength = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+            if (pathLength >= ARRAYSIZE(path))
+                pathLength = 0;
+            LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE, path, static_cast<int>(pathLength), path,
+                          static_cast<int>(pathLength), nullptr, nullptr, 0);
+            const std::wstring_view processPath(path, pathLength);
+            const size_t slash = processPath.rfind(L'\\');
+            const std::wstring_view fileName = slash == std::wstring_view::npos ? processPath : processPath.substr(slash + 1);
+            bool excluded = false;
+            for (unsigned i = 0; !excluded; ++i)
             {
                 wchar_t name[32];
                 swprintf(name, ARRAYSIZE(name), L"excludedPrograms[%u]", i);
-                wchar_t first{};
-                const LSTATUS status = readText(name, first);
-                if (status != ERROR_SUCCESS && status != ERROR_MORE_DATA)
+                wchar_t program[MAX_PATH * 4];
+                DWORD bytes = sizeof(program);
+                const LSTATUS status = RegGetValueW(key, L"Settings", name, RRF_SUBKEY_WOW6464KEY | RRF_RT_REG_SZ,
+                                                    nullptr, program, &bytes);
+                if (status == ERROR_MORE_DATA)
+                    continue;
+                if (status != ERROR_SUCCESS || program[0] == L'\0')
                     break;
-                hasExclusions = status == ERROR_MORE_DATA || first != L'\0';
+                const int length = static_cast<int>(wcslen(program));
+                LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE, program, length, program, length,
+                              nullptr, nullptr, 0);
+                const std::wstring_view entry(program, length);
+                excluded = pathLength && (entry == processPath || entry == fileName);
             }
             wchar_t first{};
             const LSTATUS status = readText(L"perCornerRadius", first);
             const bool perCorner = status == ERROR_MORE_DATA || (status == ERROR_SUCCESS && first != L'\0');
-            if (!hasExclusions && (corners == DWMWCP_ROUNDSMALL || !perCorner))
+            if (!excluded && (corners == DWMWCP_ROUNDSMALL || !perCorner))
             {
                 const PCWSTR name = corners == DWMWCP_ROUNDSMALL ? L"smallRadius" : L"radius";
                 size = sizeof(radius);
