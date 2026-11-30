@@ -63,14 +63,14 @@
     },
     "alembiq-weather-desktop-overlay": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795874809603,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795874809603,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "alembiq",
@@ -153,14 +153,14 @@
     },
     "chrome-acrylic-titlebar": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795720052111,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -219,14 +219,14 @@
     },
     "classic-charging-animation": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795929209212,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795929209212,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "mamt104",
@@ -309,6 +309,35 @@
       "source": {
         "sha256": "613216c9975de48546a79ef46909bf453378d8830c566222d1bb1c8af65ff7ff",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/db8842f6699931bdde1c9190c16b0b94d5670362/mods/desktop-app-groups.wh.cpp"
+      }
+    },
+    "desktop-calendar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796017839748,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796017839748,
+        "users": 0
+      },
+      "metadata": {
+        "author": "SharkIT-sys",
+        "compilerOptions": "-lgdi32 -luser32 -lwinhttp -lshell32",
+        "description": "Calendars and events on your desktop",
+        "github": "https://github.com/SharkIT-sys",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Desktop Calendar",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8095",
+      "source": {
+        "sha256": "46302eba5d349e1f8a92920f4ba2f39d0014d559e08156134a80d11c0762df2c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/eda855003aaba513bc62592a80dfad880785a66f/mods/desktop-calendar.wh.cpp"
       }
     },
     "desktop-media-glass-mod": {
@@ -497,14 +526,14 @@
     },
     "drag-n-drop-enhanced": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795874809603,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795874809603,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "caotu2005",
@@ -949,6 +978,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/edf77445e10b8bf406a53f4e0fa8bec4402c9289/mods/new-menu.wh.cpp"
       }
     },
+    "nvidia-control-panel-dark-mode": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796017839748,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796017839748,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "nghtwre-crypto",
+        "compilerOptions": "-lgdi32 -ldwmapi -lcomctl32 -luxtheme",
+        "description": "Gives the classic NVIDIA Control Panel a dark interface, including its settings pages, menu bar, and tooltips.",
+        "github": "https://github.com/nghtwre-crypto",
+        "include": [
+          "nvcplui.exe"
+        ],
+        "license": "MIT",
+        "name": "Dark Mode for NVIDIA Control Panel",
+        "version": "1.6"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8132",
+      "source": {
+        "sha256": "d0f87526cfe500c4486355671a1207278f808b77294b45e37d97596dfa5fe88e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b0925d262eacab56fb1a5827e7b13bdd71e75b73/mods/nvidia-control-panel-dark-mode.wh.cpp"
+      }
+    },
     "start-orb": {
       "details": {
         "defaultSorting": 0,
@@ -1238,14 +1299,14 @@
     },
     "taskbar-notification-bell-badge": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795198139947,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795198139947,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "caotu2005",
@@ -1476,16 +1537,50 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
-    "tray-icon-smooth": {
+    "tray-eq": {
       "details": {
         "defaultSorting": 0,
+        "published": 1796017839748,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796017839748,
+        "users": 0
+      },
+      "metadata": {
+        "author": "bacoinz",
+        "compilerOptions": "-lole32 -lcomdlg32 -lshell32 -luuid -ldwmapi -ld2d1 -ldwrite -ladvapi32 -luser32 -lgdi32",
+        "description": "System-wide equalizer with tray icon, monitor-correction file and a Windows 11 acrylic flyout",
+        "exclude": [
+          "audiodg.exe",
+          "windhawk.exe"
+        ],
+        "github": "https://github.com/bacoinz",
+        "homepage": "https://github.com/bacoinz/Windhawk-Tray-EQ",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "Tray EQ",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8033",
+      "source": {
+        "sha256": "6012a9067606f0a6c6ef547a17e28ababc36460f3a2712096cb1a2671f132bd9",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cf79d9c2f763b321d472727c8f7c2989d2b988d0/mods/tray-eq.wh.cpp"
+      }
+    },
+    "tray-icon-smooth": {
+      "details": {
+        "defaultSorting": 27,
         "published": 1795929209212,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795950389005,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "author": "frankinyu_SKETCH",
@@ -1565,14 +1660,14 @@
     },
     "virtual-desktop-wallpaper-switch": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795964762295,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795964762295,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Dev-StudioCode",
@@ -1595,14 +1690,14 @@
     },
     "visible-wallpaper-without-explorer-exe": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1795820832381,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795820832381,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "author": "RandomGuy5747",
@@ -1653,14 +1748,14 @@
     },
     "win7-biometric-devices-restorer": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795745205097,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795745205097,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1687,14 +1782,14 @@
     },
     "win7-default-programs-applet-restorer": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1795730697920,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795990015705,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "architecture": [
