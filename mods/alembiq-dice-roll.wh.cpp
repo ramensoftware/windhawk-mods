@@ -32,6 +32,20 @@
 */
 // ==/WindhawkModSettings==
 
+// ==WindhawkModReadme==
+/*
+# Desktop Solar Dice 3D
+
+Adds interactive 3D physical 6-sided dice to your Windows desktop with Solar System gravity presets and fun facts.
+
+## Features
+- Drag and throw dice with your mouse or roll them with a button.
+- Choose from 10 Solar System gravity presets (Mercury to Pluto + Moon) with matching color themes and facts.
+- Draggable floating menu button with persistent position.
+- Supports single-monitor or multi-monitor setups.
+*/
+// ==/WindhawkModReadme==
+
 #include <windows.h>
 #include <windowsx.h>
 #include <d2d1.h>
