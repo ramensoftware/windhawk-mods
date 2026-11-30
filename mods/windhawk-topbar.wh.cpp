@@ -69,7 +69,7 @@ there too and are off by default.
 Pages:
 
 - **Appearance:** bar height, corner radius, global tint color & opacity,
-  global blur saturation & amount, icon color, font family / size / color / weight, clock
+  global blur saturation & amount, icon color, font family / color / weight, clock
   & date format.
 - **Customizations:** app-title button mode (application name / task list /
   none), task button size & content, media player options, resource monitor
@@ -2467,7 +2467,7 @@ namespace resource {
                     uint32_t szRead = hdr->sizeOfReadingElement;
                     uint32_t numRead = hdr->numReadingElements;
                     UnmapViewOfFile(hdr);
-                    if (szRead >= 288 && numRead > 0 && numRead < 8192 && totalSz < (32 * 1024 * 1024)) {
+                    if (szRead >= 292 && numRead > 0 && numRead < 8192 && totalSz < (32 * 1024 * 1024)) {
                         if (auto* base = static_cast<const uint8_t*>(MapViewOfFile(hHw, FILE_MAP_READ, 0, 0, totalSz))) {
                             int bestPri = 0;
                             double bestTemp = -1.0;
@@ -2901,10 +2901,20 @@ SwitchContextData* FindSwitchContextData() {
     auto shim = *reinterpret_cast<uint8_t**>(reinterpret_cast<uintptr_t>(peb) + shimOffset);
     if (!shim) return nullptr;
 
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (VirtualQuery(shim, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
+        return nullptr;
+    }
+    const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    const uintptr_t shimAddr = reinterpret_cast<uintptr_t>(shim);
+    if (regionEnd <= shimAddr) return nullptr;
+    const size_t maxScan = (std::min)(static_cast<size_t>(0x1000), static_cast<size_t>(regionEnd - shimAddr));
+
     // The shim layout differs between releases, so locate the switch context by
     // its platform GUID instead of trusting a fixed offset.
     constexpr auto kPlatformOffset = FIELD_OFFSET(SwitchContextData, Platform);
-    for (size_t off = 0; off + sizeof(GUID) <= 0x1000; off++) {
+    for (size_t off = kPlatformOffset; off + sizeof(GUID) <= maxScan; off++) {
         auto candidate = reinterpret_cast<const GUID*>(shim + off);
         if (IsEqualGUID(*candidate, kWindows10PlatformId)) {
             return reinterpret_cast<SwitchContextData*>(shim + off - kPlatformOffset);
@@ -2914,6 +2924,7 @@ SwitchContextData* FindSwitchContextData() {
 }
 
 bool EnsureXamlIslandManifestCompatibility() {
+    if (GetWindowsBuildNumber() >= 22000) return true;
     auto data = FindSwitchContextData();
     if (!data) return false;
 
@@ -3198,10 +3209,23 @@ std::wstring ReadTrayOrder();
 void SetTopBarContent(FrameworkElement content);
 void RepositionTopBarPopup();
 void EnsureTopBarPopupShown();
+static const std::wstring& SystemShutdownExePath() {
+    static const std::wstring s_path = []() -> std::wstring {
+        wchar_t sysDir[MAX_PATH]{};
+        UINT len = GetSystemDirectoryW(sysDir, ARRAYSIZE(sysDir));
+        if (len > 0 && len < ARRAYSIZE(sysDir)) {
+            return std::wstring(sysDir, len) + L"\\shutdown.exe";
+        }
+        return L"C:\\Windows\\System32\\shutdown.exe";
+    }();
+    return s_path;
+}
+
 void ReloadTopBarFully();
 namespace multi_monitor_mirror {
 bool IsMirrorHwnd(HWND hwnd);
 void DestroyAll();
+void UnregisterClassIfNeeded();
 void UpdateVisibility(bool visible);
 void Sync();
 }
@@ -3300,8 +3324,6 @@ bool PreTranslateAboutPcMessage(MSG* msg);
 void OpenCpuTempSetupWindow();
 void DestroyCpuTempSetupWindowNow();
 bool PreTranslateCpuTempSetupMessage(MSG* msg);
-int g_cliMonitorIndex = 0;
-static inline bool IsSecondaryMonitorInstance() { return g_cliMonitorIndex > 1; }
 void WhTool_ModUninit();
 static std::atomic<bool> g_btDeviceEventPending{false};
 bool IsAboutPcWindow(HWND hwnd);
@@ -5750,6 +5772,16 @@ std::vector<TreeElementMatcher> ParseTargetChain(std::wstring_view target) {
     return result;
 }
 
+thread_local std::vector<std::function<void()>> g_tlsXamlCleanups;
+static void RegisterTlsXamlCleanup(std::function<void()> fn) {
+    g_tlsXamlCleanups.push_back(std::move(fn));
+}
+static void ClearThreadLocalXamlCaches() {
+    for (auto& fn : g_tlsXamlCleanups) {
+        try { if (fn) fn(); } catch (...) {}
+    }
+    g_tlsXamlCleanups.clear();
+}
 thread_local std::map<std::pair<std::wstring, std::wstring>, DependencyProperty> g_propNameCache;
 
 DependencyProperty ResolvePropertyByName(std::wstring const& shortTypeName,
@@ -8367,10 +8399,6 @@ static void ReplaceGlyphTextBlockWithFresh(wuxc::TextBlock const& tb, wuxm::Brus
         tb.InvalidateMeasure();
         tb.InvalidateArrange();
     } catch (...) {}
-}
-
-static void SetGlyphTextBlockForegroundSafe(wuxc::TextBlock const& tb, wuxm::Brush const& brush) {
-    ReplaceGlyphTextBlockWithFresh(tb, brush);
 }
 
 static void ApplyGlobalTextAndIconResourcesToTree(DependencyObject const& root) {
@@ -14853,7 +14881,6 @@ static wuxc::Button CreatePinnedTaskAppButton(const PinnedTaskAppEntry& entry) {
             }, L"\uE8A7"));
             menu.Items().Append(MakeMenuItem(L"Open file location", [exe] {
                 RunInBackground([exe] {
-                    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
                     PIDLIST_ABSOLUTE pidl = nullptr;
                     if (SUCCEEDED(SHParseDisplayName(exe.c_str(), nullptr, &pidl, 0, nullptr)) && pidl) {
                         SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
@@ -19946,6 +19973,8 @@ void UpdateTrayIconRotation() {
 
 Style GetWinUI3ToolTipStyle() {
     static thread_local Style s_style{nullptr};
+    static thread_local bool s_styleReg = false;
+    if (!s_styleReg) { s_styleReg = true; RegisterTlsXamlCleanup([] { s_style = nullptr; s_styleReg = false; }); }
     if (s_style) return s_style;
     try {
         static const wchar_t* kToolTipTpl = LR"XAML(
@@ -20002,6 +20031,8 @@ Style GetWinUI3ToolTipStyle() {
 
 Style GetWinUI3ScrollBarStyle() {
     static thread_local Style s_style{nullptr};
+    static thread_local bool s_styleReg = false;
+    if (!s_styleReg) { s_styleReg = true; RegisterTlsXamlCleanup([] { s_style = nullptr; s_styleReg = false; }); }
     if (s_style) return s_style;
     try {
         static const wchar_t* kThumbTplV = LR"XAML(
@@ -20194,6 +20225,8 @@ void ApplyWinUI3ScrollViewerStyle(wuxc::ScrollViewer const& sv) {
     if (!sv) return;
     try {
         static thread_local wuxc::ControlTemplate s_svTpl{nullptr};
+    static thread_local bool s_svTplReg = false;
+    if (!s_svTplReg) { s_svTplReg = true; RegisterTlsXamlCleanup([] { s_svTpl = nullptr; s_svTplReg = false; }); }
         if (!s_svTpl) {
             static const wchar_t* kSvTpl = LR"XAML(
 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -20326,6 +20359,8 @@ void ApplyWinUI3ComboBoxStyle(wuxc::ComboBox const& cb, bool allowWindowedPopup)
 
         static thread_local uint32_t s_cachedAccRgb = 0;
         static thread_local Style s_itemStyle{nullptr};
+    static thread_local bool s_itemStyleReg = false;
+    if (!s_itemStyleReg) { s_itemStyleReg = true; RegisterTlsXamlCleanup([] { s_itemStyle = nullptr; s_itemStyleReg = false; }); }
         uint32_t accKey = (uint32_t(acc.R) << 16) | (uint32_t(acc.G) << 8) | uint32_t(acc.B) | (isLt ? 0x1000000u : 0u);
         if (!s_itemStyle || s_cachedAccRgb != accKey) {
             wchar_t hexBuf[16]{};
@@ -22093,6 +22128,8 @@ void ApplyWinUI3SliderStyle(wuxc::Slider const& slider, bool /*lightSurface*/,
 
         static thread_local wuxc::ControlTemplate s_sliderTplDark{nullptr};
         static thread_local wuxc::ControlTemplate s_sliderTplLight{nullptr};
+        static thread_local bool s_sliderTplReg = false;
+        if (!s_sliderTplReg) { s_sliderTplReg = true; RegisterTlsXamlCleanup([] { s_sliderTplDark = nullptr; s_sliderTplLight = nullptr; s_sliderTplReg = false; }); }
         wuxc::ControlTemplate& s_sliderTpl = isLt ? s_sliderTplLight : s_sliderTplDark;
         if (!s_sliderTpl) {
             const std::wstring thumbRingAttr = isLt
@@ -24015,7 +24052,7 @@ struct Snapshot {
     bool repeatActive = false;
 };
 
-[[clang::no_destroy]] std::mutex g_mediaMgrMutex;
+std::mutex g_mediaMgrMutex;
 [[clang::no_destroy]] GlobalSystemMediaTransportControlsSessionManager g_cachedManager{nullptr};
 [[clang::no_destroy]] GlobalSystemMediaTransportControlsSession g_watchedSession{nullptr};
 winrt::event_token g_currentSessionToken{};
@@ -24027,11 +24064,11 @@ std::atomic<ULONGLONG> g_lastMediaCommandTick{0};
 std::atomic<bool> g_mediaEventRefreshQueued{false};
 std::atomic<bool> g_mediaEventForceThumb{false};
 
-[[clang::no_destroy]] std::mutex g_thumbCacheMutex;
-[[clang::no_destroy]] std::wstring g_thumbCacheKey;
-[[clang::no_destroy]] std::wstring g_lastKnownTitle;
-[[clang::no_destroy]] std::wstring g_lastKnownArtist;
-[[clang::no_destroy]] std::vector<uint8_t> g_thumbCacheBytes;
+std::mutex g_thumbCacheMutex;
+std::wstring g_thumbCacheKey;
+std::wstring g_lastKnownTitle;
+std::wstring g_lastKnownArtist;
+std::vector<uint8_t> g_thumbCacheBytes;
 
 GlobalSystemMediaTransportControlsSessionManager GetManager() {
     {
@@ -27688,7 +27725,7 @@ Info QueryInfo() {
     Info out;
     using GetAdaptersAddresses_t = ULONG(WINAPI*)(ULONG, ULONG, PVOID, PIP_ADAPTER_ADDRESSES, PULONG);
     static GetAdaptersAddresses_t s_fn = []() -> GetAdaptersAddresses_t {
-        HMODULE h = LoadLibraryW(L"iphlpapi.dll");
+        HMODULE h = LoadLibraryExW(L"iphlpapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         return h ? reinterpret_cast<GetAdaptersAddresses_t>(GetProcAddress(h, "GetAdaptersAddresses")) : nullptr;
     }();
     if (!s_fn) return out;
@@ -30930,8 +30967,7 @@ static std::vector<AppResourceEntry> SampleTopApps(Tab tab) {
         if (Process32FirstW(snap, &pe)) {
             do {
                 if (pe.th32ProcessID <= 4) continue;
-                HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, pe.th32ProcessID);
-                if (!h) h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+                HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
                 if (!h) continue;
                 PidSnap ps;
                 ps.exe = pe.szExeFile;
@@ -38284,6 +38320,8 @@ wuxm::Brush CreateWinUI3MenuBlurBrush(UIElement const& element) {
 wuxc::ControlTemplate GetWinUI3MenuItemTemplate(bool hasIcon) {
     static thread_local wuxc::ControlTemplate s_tplIconWin{nullptr};
     static thread_local wuxc::ControlTemplate s_tplPlainWin{nullptr};
+    static thread_local bool s_menuTplCleanupReg = false;
+    if (!s_menuTplCleanupReg) { s_menuTplCleanupReg = true; RegisterTlsXamlCleanup([] { s_tplIconWin = nullptr; s_tplPlainWin = nullptr; s_menuTplCleanupReg = false; }); }
     wuxc::ControlTemplate& slot = hasIcon ? s_tplIconWin : s_tplPlainWin;
     if (slot) return slot;
 
@@ -38351,6 +38389,8 @@ wuxc::ControlTemplate GetWinUI3MenuItemTemplate(bool hasIcon) {
 wuxc::ControlTemplate GetWinUI3MenuSubItemTemplate(bool hasIcon) {
     static thread_local wuxc::ControlTemplate s_tplIconWin{nullptr};
     static thread_local wuxc::ControlTemplate s_tplPlainWin{nullptr};
+    static thread_local bool s_menuTplCleanupReg = false;
+    if (!s_menuTplCleanupReg) { s_menuTplCleanupReg = true; RegisterTlsXamlCleanup([] { s_tplIconWin = nullptr; s_tplPlainWin = nullptr; s_menuTplCleanupReg = false; }); }
     wuxc::ControlTemplate& slot = hasIcon ? s_tplIconWin : s_tplPlainWin;
     if (slot) return slot;
 
@@ -38428,6 +38468,8 @@ wuxc::ControlTemplate GetWinUI3MenuSubItemTemplate(bool hasIcon) {
 
 wuxc::ControlTemplate GetWinUI3MenuSeparatorTemplate() {
     static thread_local wuxc::ControlTemplate s_tplSep{nullptr};
+    static thread_local bool s_tplSepReg = false;
+    if (!s_tplSepReg) { s_tplSepReg = true; RegisterTlsXamlCleanup([] { s_tplSep = nullptr; s_tplSepReg = false; }); }
     if (s_tplSep) return s_tplSep;
     static const wchar_t* kXaml = LR"XAML(
 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -39114,11 +39156,11 @@ void PerformPowerButtonAction(const std::wstring& action) {
     if (action == L"sleep") {
         SuspendSystem();
     } else if (action == L"shutdown") {
-        RunShellCommand(L"shutdown.exe", L"/s /t 0", true);
+        RunShellCommand(SystemShutdownExePath().c_str(), L"/s /t 0", true);
     } else if (action == L"restart") {
-        RunShellCommand(L"shutdown.exe", L"/r /t 0", true);
+        RunShellCommand(SystemShutdownExePath().c_str(), L"/r /t 0", true);
     } else if (action == L"signout") {
-        RunShellCommand(L"shutdown.exe", L"/l", true);
+        RunShellCommand(SystemShutdownExePath().c_str(), L"/l", true);
     } else if (action == L"lock") {
         LockWorkStation();
     }
@@ -44338,12 +44380,12 @@ void BuildStartMenuFlyoutContent() {
         powerMenu.Items().Append(MakeMenuItem(L"Sleep",
             [] { SuspendSystem(); }, L"\uE708"));
         powerMenu.Items().Append(MakeMenuItem(L"Shut down",
-            [] { RunShellCommand(L"shutdown.exe", L"/s /t 0", true); }, L"\uE7E8"));
+            [] { RunShellCommand(SystemShutdownExePath().c_str(), L"/s /t 0", true); }, L"\uE7E8"));
         powerMenu.Items().Append(MakeMenuItem(L"Restart",
-            [] { RunShellCommand(L"shutdown.exe", L"/r /t 0", true); }, L"\uE72C"));
+            [] { RunShellCommand(SystemShutdownExePath().c_str(), L"/r /t 0", true); }, L"\uE72C"));
         powerMenu.Items().Append(MakeMenuSeparator());
         powerMenu.Items().Append(MakeMenuItem(L"Sign out",
-            [] { RunShellCommand(L"shutdown.exe", L"/l", true); }, L"\uF3B1"));
+            [] { RunShellCommand(SystemShutdownExePath().c_str(), L"/l", true); }, L"\uF3B1"));
         powerMenu.Items().Append(MakeMenuItem(L"Lock",
             [] { LockWorkStation(); }, L"\uE72E"));
         // "Power button action" can replace the menu with a direct action.
@@ -44477,7 +44519,7 @@ void BuildStartMenuFlyoutContent() {
         accountPanel.Children().Append(mkRow(L"\uE72E", L"Lock",
             [] { LockWorkStation(); }));
         accountPanel.Children().Append(mkRow(L"\uF3B1", L"Sign out",
-            [] { RunShellCommand(L"shutdown.exe", L"/l", true); }));
+            [] { RunShellCommand(SystemShutdownExePath().c_str(), L"/l", true); }));
 
         g_startAccountFlyout = wuxc::Flyout();
         const double acctCorner = EffectiveFlyoutCorner();
@@ -45623,13 +45665,13 @@ void BuildStartContextMenu() {
     auto powerItem = MakeMenuSubItem(L"Shut down or sign out", L"\uE7E8");
     auto powerItems = powerItem.Items();
     powerItems.Append(MakeMenuItem(
-        L"Sign out", [] { RunShellCommand(L"shutdown.exe", L"/l", true); }, L"\uF3B1"));
+        L"Sign out", [] { RunShellCommand(SystemShutdownExePath().c_str(), L"/l", true); }, L"\uF3B1"));
     powerItems.Append(MakeMenuItem(L"Sleep", [] { SuspendSystem(); }, L"\uE708"));
     powerItems.Append(MakeMenuItem(
-        L"Shut down", [] { RunShellCommand(L"shutdown.exe", L"/s /t 0", true); },
+        L"Shut down", [] { RunShellCommand(SystemShutdownExePath().c_str(), L"/s /t 0", true); },
         L"\uE7E8"));
     powerItems.Append(MakeMenuItem(
-        L"Restart", [] { RunShellCommand(L"shutdown.exe", L"/r /t 0", true); },
+        L"Restart", [] { RunShellCommand(SystemShutdownExePath().c_str(), L"/r /t 0", true); },
         L"\uE72C"));
     items.Append(powerItem);
 
@@ -48305,7 +48347,7 @@ static bool TryApplySettingLive(PCWSTR key) {
         return true;
     }
     if (keyEq(L"enableHotkeys")) {
-        g_settings.enableHotkeys = Wh_GetIntSetting(key) != 0;
+        g_settings.enableHotkeys = ReadIntSetting(key, 0) != 0;
         return true;
     }
     if (keyEq(L"flyoutAnimation")) {
@@ -50007,7 +50049,7 @@ void BuildAppearancePage(wuxc::StackPanel& p) {
         maxHeight = std::max(maxHeight, g_topbarHeightFromStyles);
     }
     AddSliderRow(p, L"TopBar height (px)", L"barHeight", 30, maxHeight, L"", 1, nullptr, nullptr, heightEnabled, heightWarning);
-    static DispatcherTimer s_appearanceDebounceTimer{ nullptr };
+    [[clang::no_destroy]] static DispatcherTimer s_appearanceDebounceTimer{ nullptr };
     static uint32_t s_appearancePendingFlags = 0;
     auto scheduleAppearancePreview = [](uint32_t flags) {
         s_appearancePendingFlags |= flags;
@@ -53673,7 +53715,7 @@ void OpenTopBarSettingsToNotifications() {
         } else {
             topbar_settings_window::ShowPage(2);
         }
-        static DispatcherTimer s_scrollDelayTimer{ nullptr };
+        [[clang::no_destroy]] static DispatcherTimer s_scrollDelayTimer{ nullptr };
         if (!s_scrollDelayTimer) {
             s_scrollDelayTimer = DispatcherTimer();
             s_scrollDelayTimer.Interval(std::chrono::milliseconds(80));
@@ -53710,7 +53752,7 @@ void OpenTopBarSettingsToCustomAppearance() {
         } else {
             topbar_settings_window::ShowPage(0);
         }
-        static DispatcherTimer s_customScrollTimer{ nullptr };
+        [[clang::no_destroy]] static DispatcherTimer s_customScrollTimer{ nullptr };
         if (!s_customScrollTimer) {
             s_customScrollTimer = DispatcherTimer();
             s_customScrollTimer.Interval(std::chrono::milliseconds(90));
@@ -53734,7 +53776,7 @@ void OpenTopBarSettingsToCustomAppearance() {
         s_customScrollTimer.Stop();
         s_customScrollTimer.Start();
 
-        static DispatcherTimer s_customFadeTimer{ nullptr };
+        [[clang::no_destroy]] static DispatcherTimer s_customFadeTimer{ nullptr };
         if (!s_customFadeTimer) {
             s_customFadeTimer = DispatcherTimer();
             s_customFadeTimer.Interval(std::chrono::seconds(5));
@@ -54044,8 +54086,8 @@ static HWND s_hwnd = nullptr;
 static HWND s_islandHwnd = nullptr;
 [[clang::no_destroy]] static wuxh::DesktopWindowXamlSource s_xamlSource{ nullptr };
 static const wchar_t* kPromptClassName = L"TopBarThemeModePromptWnd";
-[[clang::no_destroy]] static std::wstring s_originalMode = L"dark";
-[[clang::no_destroy]] static std::wstring s_previewMode;
+static std::wstring s_originalMode = L"dark";
+static std::wstring s_previewMode;
 static bool s_committed = false;
 
 static void ApplyThemeModeLiveOnly(const std::wstring& mode) {
@@ -54101,7 +54143,6 @@ static void DestroyPromptWindowNow() {
 }
 
 static void ShowPromptIfNeededOnUiThread() {
-    if (IsSecondaryMonitorInstance()) return;
     if (ReadIntSetting(L"themeModePromptShown", 0) != 0) return;
     if (s_hwnd && IsWindow(s_hwnd)) return;
 
@@ -61174,7 +61215,6 @@ void DismissLiveNotificationPopup(bool immediate) {
 }
 
 void PollNotificationsForLivePopup() {
-    if (IsSecondaryMonitorInstance()) return;
     if (!g_settings.enableNotificationPopup && !g_settings.showNotificationsButton) return;
     if (live_notif_popup::g_pollInFlight.exchange(true)) return;
     windows_notifications::RefreshAsync([] {
@@ -62097,7 +62137,18 @@ struct MirrorEntry {
 static std::mutex g_mirrorMutex;
 static std::vector<MirrorEntry> g_mirrors;
 static ATOM g_mirrorClassAtom = 0;
+static HMODULE g_mirrorModInstance = nullptr;
 static const wchar_t* kMirrorClassName = L"TopBarMonitorMirrorWnd";
+
+static HMODULE GetMirrorModuleHandle() {
+    if (!g_mirrorModInstance) {
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(&GetMirrorModuleHandle),
+            &g_mirrorModInstance);
+    }
+    return g_mirrorModInstance ? g_mirrorModInstance : GetModuleHandleW(nullptr);
+}
 
 bool IsMirrorHwnd(HWND hwnd) {
     if (!hwnd) return false;
@@ -62159,6 +62210,13 @@ void DestroyAll() {
     }
 }
 
+void UnregisterClassIfNeeded() {
+    if (g_mirrorClassAtom) {
+        UnregisterClassW(kMirrorClassName, GetMirrorModuleHandle());
+        g_mirrorClassAtom = 0;
+    }
+}
+
 void UpdateVisibility(bool visible) {
     std::vector<HWND> hwnds;
     {
@@ -62185,7 +62243,7 @@ void Sync() {
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = MirrorWndProc;
-        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hInstance = GetMirrorModuleHandle();
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wc.hbrBackground = nullptr;
         wc.lpszClassName = kMirrorClassName;
@@ -62224,7 +62282,7 @@ void Sync() {
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             kMirrorClassName, L"", WS_POPUP,
             info.rc.left, info.rc.top, monW, barH,
-            nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+            nullptr, nullptr, GetMirrorModuleHandle(), nullptr);
         if (!hwnd) continue;
 
         MARGINS margins = {-1, -1, -1, -1};
@@ -62558,11 +62616,13 @@ FrameworkElement BuildTopBarContent() {
         root.CornerRadius(MakeCorner(r));
         ApplyRoundedClip(root, r);
     }
-    root.Loaded([root](wf::IInspectable const&, RoutedEventArgs const&) {
+    root.Loaded([](wf::IInspectable const& sender, RoutedEventArgs const&) {
+        auto r = sender.try_as<wuxc::Grid>();
+        if (!r) return;
         try { StripInheritedIslandBackgrounds(); } catch (...) {}
         // The bar carries the user's Windhawk Blur / Saturation / Tint unless overridden by YAML controlStyles.
-        if (root.Background() == nullptr && !ThemeOrUserStylesSetProperty(root, L"Background")) {
-            root.Background(CreateGlobalBlurBrush(root.as<UIElement>()));
+        if (r.Background() == nullptr && !ThemeOrUserStylesSetProperty(r, L"Background")) {
+            r.Background(CreateGlobalBlurBrush(r.as<UIElement>()));
         }
     });
 
@@ -64137,9 +64197,7 @@ BOOL CALLBACK MonitorEnumProc(HMONITOR monitor, HDC, LPRECT, LPARAM lParam) {
 }
 
 HMONITOR GetBarMonitor() {
-    int effectiveIndex = (g_cliMonitorIndex > 0)
-        ? g_cliMonitorIndex
-        : (g_settings.showOnAllMonitors ? 1 : g_settings.monitorIndex);
+    int effectiveIndex = g_settings.showOnAllMonitors ? 1 : g_settings.monitorIndex;
     if (effectiveIndex > 1) {
         std::vector<MonitorSortEntry> monitors;
         EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc,
@@ -64400,7 +64458,7 @@ static std::mutex g_childPopupMutex;
 static std::map<HWND, RECT> g_childPopupTargets;
 static std::set<HWND> g_childPopupSubclassed;
 
-static constexpr UINT kWmSyncPopupInputOrigin = WM_APP + 0x41F;
+static const UINT kWmSyncPopupInputOrigin = RegisterWindowMessageW(L"WindhawkTopBar_SyncPopupInputOrigin");
 static std::set<HWND> g_childPopupSyncPending;
 
 LRESULT CALLBACK ChildFlyoutPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass) {
@@ -65695,7 +65753,6 @@ static void SearchBoxAppendChar(wchar_t ch) {
         box.Text(winrt::hstring(text));
         box.SelectionStart(start + 1);
         box.SelectionLength(0);
-        Wh_Log(L"[Search] AppendChar '%c' -> '%s'", ch, text.c_str());
     } catch (...) {}
 }
 
@@ -66502,7 +66559,6 @@ void KillNativeShellHostIfOursOpen(HWND hwnd) {
 }
 
 void HideAllNativeShellHostWindows() {
-    if (IsSecondaryMonitorInstance()) return;
     bool replaceStart  = g_settings.defaultStartMenu;
     bool replaceSearch = g_settings.defaultSearch;
     if (!replaceStart && !replaceSearch) return;
@@ -70413,21 +70469,6 @@ LRESULT CALLBACK TopBarWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lP
                          std::abs(curRect.bottom - g_lastBarMonitorRect.bottom) > 2);
                     bool scaleChanged = g_lastOsScale > 0.0 &&
                         std::abs(curScale - g_lastOsScale) > 0.005;
-                    if (IsSecondaryMonitorInstance()) {
-                        int monCount = 0;
-                        EnumDisplayMonitors(nullptr, nullptr,
-                            [](HMONITOR, HDC, LPRECT, LPARAM lp) -> BOOL {
-                                ++(*reinterpret_cast<int*>(lp));
-                                return TRUE;
-                            }, reinterpret_cast<LPARAM>(&monCount));
-                        if (g_cliMonitorIndex > monCount) {
-                            std::thread([] {
-                                try { WhTool_ModUninit(); } catch (...) {}
-                                ExitProcess(0);
-                            }).detach();
-                            return;
-                        }
-                    }
                     if (!rectChanged && !scaleChanged) {
                         // Spurious boot-time / driver WM_DISPLAYCHANGE with identical
                         // monitor rect and DPI: repin cleanly without destroying TopBar.
@@ -71268,7 +71309,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
 
         RunInBackground([] {
             if (WaitForSingleObject(g_stopEvent, 1800) == WAIT_OBJECT_0) return;
-            if (!IsSecondaryMonitorInstance() && ReadIntSetting(L"themeModePromptShown", 0) == 0) {
+            if (ReadIntSetting(L"themeModePromptShown", 0) == 0) {
                 RunOnUiThread([] {
                     try { theme_mode_prompt::ShowPromptIfNeededOnUiThread(); } catch (...) {}
                 });
@@ -72174,6 +72215,9 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
             } catch (...) {}
             g_desktopSource = nullptr;
         }
+        try { multi_monitor_mirror::DestroyAll(); } catch (...) {}
+        try { multi_monitor_mirror::UnregisterClassIfNeeded(); } catch (...) {}
+        try { g_propNameCache.clear(); ClearThreadLocalXamlCaches(); } catch (...) {}
         g_xamlManager = nullptr;
         g_uiDispatcherQueue = nullptr;
         g_taskListPanel = nullptr;
@@ -72691,7 +72735,7 @@ void LoadSettings() {
     if (g_settings.labelGpu.empty()) g_settings.labelGpu = L"GPU:";
     g_settings.labelDisk = GetStringSettingCopy(L"labelDisk");
     if (g_settings.labelDisk.empty()) g_settings.labelDisk = L"Disk:";
-    g_settings.enableHotkeys = Wh_GetIntSetting(L"enableHotkeys") != 0;
+    g_settings.enableHotkeys = ReadIntSetting(L"enableHotkeys", 0) != 0;
     g_settings.disableFlyoutAutoClose = Wh_GetIntSetting(L"disableFlyoutAutoClose") != 0;
     g_settings.enableNotificationPopup = ReadIntSetting(L"enableNotificationPopup", 1) != 0;
     g_settings.notificationPopupAlign = GetStringSettingCopy(L"notificationPopupAlign");
@@ -73488,7 +73532,13 @@ LRESULT CALLBACK ShellTraySubclassProc(HWND hWnd, UINT msg, WPARAM wParam,
     if (g_msgAllowNativeStart && msg == g_msgAllowNativeStart) {
         g_allowNativeStartUntil = GetTickCount64() + 3000;
         if (wParam == 1) {
-            AllowSetForegroundWindow(ASFW_ANY);
+            DWORD clientPid = 0;
+            if (g_shellTrayClientHwnd && IsWindow(g_shellTrayClientHwnd)) {
+                GetWindowThreadProcessId(g_shellTrayClientHwnd, &clientPid);
+            }
+            if (clientPid != 0) {
+                AllowSetForegroundWindow(clientPid);
+            }
             SetForegroundWindow(hWnd);
             PostMessageW(hWnd, WM_SYSCOMMAND, SC_TASKLIST, 0);
         }
@@ -73882,28 +73932,28 @@ static void InstallProcessTransparencyBlock() {
 
     HMODULE dwmapi = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (dwmapi) {
-        if (auto proc = GetProcAddress(dwmapi, "DwmSetWindowAttribute")) {
-            if (Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                                   reinterpret_cast<void*>(TopBarDwmSetWindowAttribute_Hook),
-                                   reinterpret_cast<void**>(&TopBarDwmSetWindowAttribute_Original))) {
+        if (auto proc = reinterpret_cast<decltype(TopBarDwmSetWindowAttribute_Original)>(
+                GetProcAddress(dwmapi, "DwmSetWindowAttribute"))) {
+            if (WindhawkUtils::SetFunctionHook(proc, TopBarDwmSetWindowAttribute_Hook,
+                                               &TopBarDwmSetWindowAttribute_Original)) {
                 Wh_Log(L"TopBar: DwmSetWindowAttribute block installed");
             } else {
                 Wh_Log(L"TopBar: DwmSetWindowAttribute hook FAILED");
             }
         }
-        if (auto proc = GetProcAddress(dwmapi, "DwmExtendFrameIntoClientArea")) {
-            if (Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                                   reinterpret_cast<void*>(TopBarDwmExtendFrameIntoClientArea_Hook),
-                                   reinterpret_cast<void**>(&TopBarDwmExtendFrameIntoClientArea_Original))) {
+        if (auto proc = reinterpret_cast<decltype(TopBarDwmExtendFrameIntoClientArea_Original)>(
+                GetProcAddress(dwmapi, "DwmExtendFrameIntoClientArea"))) {
+            if (WindhawkUtils::SetFunctionHook(proc, TopBarDwmExtendFrameIntoClientArea_Hook,
+                                               &TopBarDwmExtendFrameIntoClientArea_Original)) {
                 Wh_Log(L"TopBar: DwmExtendFrameIntoClientArea block installed");
             } else {
                 Wh_Log(L"TopBar: DwmExtendFrameIntoClientArea hook FAILED");
             }
         }
-        if (auto proc = GetProcAddress(dwmapi, "DwmEnableBlurBehindWindow")) {
-            if (Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                                   reinterpret_cast<void*>(TopBarDwmEnableBlurBehindWindow_Hook),
-                                   reinterpret_cast<void**>(&TopBarDwmEnableBlurBehindWindow_Original))) {
+        if (auto proc = reinterpret_cast<decltype(TopBarDwmEnableBlurBehindWindow_Original)>(
+                GetProcAddress(dwmapi, "DwmEnableBlurBehindWindow"))) {
+            if (WindhawkUtils::SetFunctionHook(proc, TopBarDwmEnableBlurBehindWindow_Hook,
+                                               &TopBarDwmEnableBlurBehindWindow_Original)) {
                 Wh_Log(L"TopBar: DwmEnableBlurBehindWindow block installed");
             } else {
                 Wh_Log(L"TopBar: DwmEnableBlurBehindWindow hook FAILED");
@@ -73913,64 +73963,64 @@ static void InstallProcessTransparencyBlock() {
 
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
     if (user32) {
-        if (auto proc = GetProcAddress(user32, "ShowWindow")) {
-            if (Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                                   reinterpret_cast<void*>(TopBarShowWindow_Hook),
-                                   reinterpret_cast<void**>(&TopBarShowWindow_Original))) {
+        if (auto proc = reinterpret_cast<decltype(TopBarShowWindow_Original)>(
+                GetProcAddress(user32, "ShowWindow"))) {
+            if (WindhawkUtils::SetFunctionHook(proc, TopBarShowWindow_Hook,
+                                               &TopBarShowWindow_Original)) {
                 Wh_Log(L"TopBar: ShowWindow block installed");
             } else {
                 Wh_Log(L"TopBar: ShowWindow hook FAILED");
             }
         }
-        if (auto proc = GetProcAddress(user32, "SetWindowPos")) {
-            if (Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                                   reinterpret_cast<void*>(TopBarSetWindowPos_Hook),
-                                   reinterpret_cast<void**>(&TopBarSetWindowPos_Original))) {
+        if (auto proc = reinterpret_cast<decltype(TopBarSetWindowPos_Original)>(
+                GetProcAddress(user32, "SetWindowPos"))) {
+            if (WindhawkUtils::SetFunctionHook(proc, TopBarSetWindowPos_Hook,
+                                               &TopBarSetWindowPos_Original)) {
                 Wh_Log(L"TopBar: SetWindowPos block installed");
             } else {
                 Wh_Log(L"TopBar: SetWindowPos hook FAILED");
             }
         }
-        if (auto proc = GetProcAddress(user32, "SetWindowCompositionAttribute")) {
-            if (Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                                   reinterpret_cast<void*>(TopBarSetWindowCompositionAttribute_Hook),
-                                   reinterpret_cast<void**>(&TopBarSetWindowCompositionAttribute_Original))) {
+        if (auto proc = reinterpret_cast<decltype(TopBarSetWindowCompositionAttribute_Original)>(
+                GetProcAddress(user32, "SetWindowCompositionAttribute"))) {
+            if (WindhawkUtils::SetFunctionHook(proc, TopBarSetWindowCompositionAttribute_Hook,
+                                               &TopBarSetWindowCompositionAttribute_Original)) {
                 Wh_Log(L"TopBar: SetWindowCompositionAttribute block installed");
             } else {
                 Wh_Log(L"TopBar: SetWindowCompositionAttribute hook FAILED");
             }
         }
-        if (auto proc = GetProcAddress(user32, "CreateWindowExW")) {
-            if (Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                                   reinterpret_cast<void*>(TopBarCreateWindowExW_Hook),
-                                   reinterpret_cast<void**>(&TopBarCreateWindowExW_Original))) {
+        if (auto proc = reinterpret_cast<decltype(TopBarCreateWindowExW_Original)>(
+                GetProcAddress(user32, "CreateWindowExW"))) {
+            if (WindhawkUtils::SetFunctionHook(proc, TopBarCreateWindowExW_Hook,
+                                               &TopBarCreateWindowExW_Original)) {
                 Wh_Log(L"TopBar: CreateWindowExW block installed");
             } else {
                 Wh_Log(L"TopBar: CreateWindowExW hook FAILED");
             }
         }
-        if (auto proc = GetProcAddress(user32, "MessageBeep")) {
-            Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                               reinterpret_cast<void*>(TopBarMessageBeep_Hook),
-                               reinterpret_cast<void**>(&TopBarMessageBeep_Original));
+        if (auto proc = reinterpret_cast<decltype(TopBarMessageBeep_Original)>(
+                GetProcAddress(user32, "MessageBeep"))) {
+            WindhawkUtils::SetFunctionHook(proc, TopBarMessageBeep_Hook,
+                                           &TopBarMessageBeep_Original);
         }
     }
 
     if (HMODULE winmm = LoadLibraryExW(L"winmm.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        if (auto proc = GetProcAddress(winmm, "PlaySoundW")) {
-            Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                               reinterpret_cast<void*>(TopBarPlaySoundW_Hook),
-                               reinterpret_cast<void**>(&TopBarPlaySoundW_Original));
+        if (auto proc = reinterpret_cast<decltype(TopBarPlaySoundW_Original)>(
+                GetProcAddress(winmm, "PlaySoundW"))) {
+            WindhawkUtils::SetFunctionHook(proc, TopBarPlaySoundW_Hook,
+                                           &TopBarPlaySoundW_Original);
         }
-        if (auto proc = GetProcAddress(winmm, "PlaySoundA")) {
-            Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                               reinterpret_cast<void*>(TopBarPlaySoundA_Hook),
-                               reinterpret_cast<void**>(&TopBarPlaySoundA_Original));
+        if (auto proc = reinterpret_cast<decltype(TopBarPlaySoundA_Original)>(
+                GetProcAddress(winmm, "PlaySoundA"))) {
+            WindhawkUtils::SetFunctionHook(proc, TopBarPlaySoundA_Hook,
+                                           &TopBarPlaySoundA_Original);
         }
-        if (auto proc = GetProcAddress(winmm, "sndPlaySoundW")) {
-            Wh_SetFunctionHook(reinterpret_cast<void*>(proc),
-                               reinterpret_cast<void*>(TopBarSndPlaySoundW_Hook),
-                               reinterpret_cast<void**>(&TopBarSndPlaySoundW_Original));
+        if (auto proc = reinterpret_cast<decltype(TopBarSndPlaySoundW_Original)>(
+                GetProcAddress(winmm, "sndPlaySoundW"))) {
+            WindhawkUtils::SetFunctionHook(proc, TopBarSndPlaySoundW_Hook,
+                                           &TopBarSndPlaySoundW_Original);
         }
     }
 }
@@ -73987,16 +74037,12 @@ BOOL WhTool_ModInit() {
     g_prevDefaultStartMenu = g_settings.defaultStartMenu;
     g_prevDefaultSearch = g_settings.defaultSearch;
 
-    if (!IsSecondaryMonitorInstance()) {
-        RestorePersistedShellHosts();
-    }
+    RestorePersistedShellHosts();
     LoadPinnedThumbState();
 
     g_taskbarCreatedMsg = RegisterWindowMessage(L"TaskbarCreated");
 
-    if (!IsSecondaryMonitorInstance()) {
-        StartHookThread();
-    }
+    StartHookThread();
 
     g_stopEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
 
@@ -74029,16 +74075,13 @@ void WhTool_ModUninit() {
     if (InterlockedExchange(&g_shuttingDown, 1) != 0) return;
     g_allowHide = true;
 
-    if (!IsSecondaryMonitorInstance()) {
-        try { RestoreNativeShellHostWindows(true, true); } catch (...) {}
-    }
+    try { RestoreNativeShellHostWindows(true, true); } catch (...) {}
     try { optimizer::RestoreThrottledProcesses(); } catch (...) {}
     try { live_notif_popup::Cleanup(); } catch (...) {}
     try { HidePinnedTaskTooltip(true); } catch (...) {}
 #if TOPBAR_HAS_MEDIA_CONTROL
     try { media::StopWatcher(); } catch (...) {}
 #endif
-    try { multi_monitor_mirror::DestroyAll(); } catch (...) {}
     if (g_topBarHwnd) {
         APPBARDATA data{};
         data.cbSize = sizeof(data);
