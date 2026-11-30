@@ -184,39 +184,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/309903fc5b347f3e2c235a9e2e188da82530b4a3/mods/chrome-mru-ctrl-tab.wh.cpp"
       }
     },
-    "chrome-pip-customizer": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795795623555,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795795623555,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "DanRotaru",
-        "compilerOptions": "-lshell32 -lcomctl32 -ldwmapi",
-        "description": "Customize Chrome's video picture-in-picture window: remove the hover dimming, restyle and move the playback controls, pin the window, click the video to play/pause, double-click for full screen, and hide any button",
-        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
-        "github": "https://github.com/DanRotaru",
-        "homepage": "https://dan13.me/",
-        "include": [
-          "chrome.exe"
-        ],
-        "name": "Chrome PiP Customizer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8028",
-      "source": {
-        "sha256": "03c21f5722e4053a8a2d01017d4c65360d89e4094c4e8fec26283261dad1565a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c46642032f14b2366af2d2c916bce1fc57a54027/mods/chrome-pip-customizer.wh.cpp"
-      }
-    },
     "classic-charging-animation": {
       "details": {
         "defaultSorting": 9,
@@ -644,33 +611,6 @@
       "source": {
         "sha256": "2b5ebef75668c8ba89f237e5c3897c8f282edfb54c20275c8f6868777e0c0984",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2fd5e45b708558da3c131c8de2d123c367720241/mods/fast-wallpaper-switcher.wh.cpp"
-      }
-    },
-    "google-drive-icon-refresh-fix": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795720052111,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795720052111,
-        "users": 0
-      },
-      "metadata": {
-        "author": "osmanonurkoc",
-        "description": "Prevents Google Drive for Desktop from periodically refreshing Windows desktop icons and resetting the icon cache.",
-        "github": "https://github.com/osmanonurkoc",
-        "include": [
-          "GoogleDriveFS.exe"
-        ],
-        "name": "Fix Google Drive Desktop Icon Refresh",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8004",
-      "source": {
-        "sha256": "4195d06b27c6527b96a086d330d2afeca57968bc498b4c21385dd7a168a35ff8",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d50d7a66ae00b94cceabe11df1289e7c34905f71/mods/google-drive-icon-refresh-fix.wh.cpp"
       }
     },
     "lockscreen-background": {

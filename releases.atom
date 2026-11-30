@@ -2,12 +2,107 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-11-30T10:02:24.000Z</updated>
+    <updated>2026-11-30T11:04:28.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Chrome PiP Customizer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/chrome-pip-customizer#064999b80d888f3f18741f91ede262b36663385e</id>
+        <link href="https://windhawk.net/mods/chrome-pip-customizer"/>
+        <updated>2026-11-30T11:04:28.000Z</updated>
+        <content type="html"><![CDATA[<h1>Chrome PiP Customizer</h1>
+<p>Customizes the video picture-in-picture (PiP) window of Google Chrome.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/chrome-pip-customizer/screenshots/main.webp" alt="Chrome PiP Customizer"></p>
+<ul>
+<li><strong>Hover shading</strong>: remove the dark overlay that dims the video while the
+pointer is over the window, and the dark gradients at the top and bottom.</li>
+<li><strong>Playback controls position</strong>: keep the 10-second back, play/pause and
+10-second forward buttons in the center, move them to the bottom left,
+bottom center or bottom right, or put them left or right of the progress
+bar. Everything can also go on one row with the progress bar.</li>
+<li><strong>Play/pause button style</strong>: transparent with a light circle on hover (like
+the close button), a subtle or dark circle, or Chrome's own style.</li>
+<li><strong>Full screen button</strong>: left of the volume button, like double-clicking the
+video.</li>
+<li><strong>Pin button</strong>: keeps the window above other windows, or lets them cover it.
+Every PiP window opens pinned.</li>
+<li><strong>Mouse</strong>: click the video to play/pause (dragging still moves the window),
+double-click for full screen (a pinned window is unpinned until full screen
+ends), and close the window with a middle click or Ctrl+click.</li>
+<li><strong>When closing</strong>: one behavior for every way of closing the window: pause
+the video, keep it playing, or go back to its tab.</li>
+<li><strong>Remove the size limits</strong> of the window.</li>
+<li><strong>Full screen without border</strong>: optionally remove the window's 1 px border
+and rounded corners while in full screen.</li>
+<li><strong>Crop button</strong>: in full screen, enlarges the video to fill the screen,
+cutting off its edges, so there are no black bars.</li>
+<li><strong>Site name</strong>: show or hide the site name and its icon in the top left
+corner, or show the tab title instead.</li>
+<li><strong>Hide controls</strong>: hide the minimize, back to tab, close, volume, live
+caption, play/pause, seek, previous/next track buttons, the progress bar and
+the time.</li>
+</ul>
+<h2>Notes</h2>
+<p>Changes apply the next time the pointer moves over an open PiP window. After
+turning off the pin button or disabling the mod, reopen the PiP window to get
+Chrome's minimize button and layout back.</p>
+<p>Only the video PiP window is changed (the one opened by Chrome's own
+picture-in-picture button). Document PiP windows that websites build
+themselves are regular web pages and are not affected.</p>
+<p>The mod hooks functions in <code>chrome.dll</code> by their debug symbols. The first
+start on a new Chrome version downloads <code>chrome.dll.pdb</code> (several GB) from
+Google's Chromium symbol server,
+<code>chromium-browser-symsrv.commondatastorage.googleapis.com</code>, unless Windhawk's
+online symbol cache already has it. This can take a while; later starts use
+Windhawk's cache.</p>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Fix Google Drive Desktop Icon Refresh 1.0.0]]></title>
+        <id>https://windhawk.net/mods/google-drive-icon-refresh-fix#b46ac7d512c0d6b0cd777d1212b2bb30201e9bb2</id>
+        <link href="https://windhawk.net/mods/google-drive-icon-refresh-fix"/>
+        <updated>2026-11-30T11:04:21.000Z</updated>
+        <content type="html"><![CDATA[<h2>Motivation: Stopping the Icon Flicker</h2>
+<p>Google Drive for Desktop (<code>GoogleDriveFS.exe</code>) has a recurring quirk on Windows 11 where it periodically triggers system-wide Explorer shell refreshes every 30–40 seconds, causing desktop icons to flicker and reload—even when Desktop or User folders are not synced and Stream mode is used.</p>
+<p>Common workarounds such as blocking <code>drivefsext.dll</code> shell extensions or locking <code>HKCU</code> registry permissions either fail to stop the refresh loop or break Drive's context menu (such as the &quot;Available offline&quot; toggle). This mod stops the refresh directly at the source.</p>
+<h2>How it Works</h2>
+<p>Instead of modifying the Windows Registry or disabling shell extensions, this mod intercepts the Win32 Shell notification API that forces Explorer to redraw the desktop:</p>
+<ol>
+<li><strong>Targeted Injection:</strong> Injects exclusively into <code>GoogleDriveFS.exe</code>, leaving <code>explorer.exe</code> and all other system processes untouched.</li>
+<li><strong>API Hooking:</strong> Resolves <code>SHChangeNotify</code> from <code>shell32.dll</code> and installs a lightweight hook via Windhawk.</li>
+<li><strong>Configurable Filtering:</strong> Inspects the <code>wEventId</code> bitmask on every call against a live atomic mask controlled by the mod's settings. Enabled flags (<code>SHCNE_ASSOCCHANGED</code> and/or <code>SHCNE_UPDATEIMAGE</code>) are stripped; if no other event flags remain, the call is dropped, while all other shell notifications pass through normally.</li>
+</ol>
+<h2>Key Features</h2>
+<ul>
+<li><strong>Stops Desktop Flickering:</strong> Eliminates the periodic 30–40 second desktop icon refresh loop.</li>
+<li><strong>Live Toggleable Filters:</strong> Enable or disable <code>SHCNE_ASSOCCHANGED</code> and <code>SHCNE_UPDATEIMAGE</code> filtering individually from the Settings tab without restarting Google Drive.</li>
+<li><strong>Non-Destructive:</strong> Requires no registry hacks, ACL locks, or shell extension blocking.</li>
+<li><strong>Full Drive Functionality:</strong> Preserves Google Drive context menus (&quot;Available offline&quot;), virtual drive access, and sync status overlay badges.</li>
+<li><strong>Zero Explorer Overhead:</strong> Hooks only <code>GoogleDriveFS.exe</code>, keeping <code>explorer.exe</code> clean.</li>
+</ul>
+<h2>Compatibility</h2>
+<ul>
+<li>Works on Windows 10 and Windows 11 (x86, x64, and ARM64).</li>
+<li>Tested with Google Drive for Desktop in Stream mode (with or without offline folders).</li>
+</ul>
+<h2>Limitations</h2>
+<ul>
+<li><strong>Icon Association Updates:</strong> While <code>SHCNE_ASSOCCHANGED</code> and <code>SHCNE_UPDATEIMAGE</code> calls from <code>GoogleDriveFS.exe</code> are suppressed, icon updates for Google file types (<code>.gdoc</code>, <code>.gsheet</code>, etc.) after a major Drive update may require restarting Explorer or temporarily toggling the settings off.</li>
+<li><strong>Scope:</strong> Only intercepts notifications originating from <code>GoogleDriveFS.exe</code>. Icon refreshes caused by other cloud clients or third-party shell extensions are not affected.</li>
+</ul>
+]]></content>
+        <author>
+            <name>osmanonurkoc</name>
+            <uri>https://github.com/osmanonurkoc</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Native Audio Router 0.0.7]]></title>
         <id>https://windhawk.net/mods/native-audio-router#b80f844c774623af733124656ac5db82d97830fb</id>
@@ -1299,67 +1394,6 @@ DirectUI, in the thread &quot;Secure restoration of Control Panel applets in Win
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Uninstall Here 1.0.0]]></title>
-        <id>https://windhawk.net/mods/uninstall-here#44e2f253e00c07eeba6ec5de7c111d1600850018</id>
-        <link href="https://windhawk.net/mods/uninstall-here"/>
-        <updated>2026-11-26T22:02:28.000Z</updated>
-        <content type="html"><![CDATA[<h1>Uninstall Here</h1>
-<p>Open a desktop app's own uninstaller from the Windows 11 Start menu. Uninstall Here saves you a trip through <strong>Installed apps</strong> when it can identify the app's uninstaller.</p>
-<h2>How to use</h2>
-<p><strong>Start → All apps → right-click the app → Uninstall</strong></p>
-<p>Confirm the product name before its uninstaller opens. MSI products open Windows Installer in uninstall mode. Follow any subsequent prompts from the uninstaller or Windows.</p>
-<p>This mod targets 64-bit Windows 11. The <strong>All apps</strong> flow was tested on x64 build <code>26300.10075</code>.</p>
-<h2>If Installed apps still opens</h2>
-<p>Windows handles packaged apps and desktop apps without one identifiable registered installation.</p>
-<p>If you expected the app to work, enable logging for <strong>Uninstall Here</strong> in Windhawk and repeat the click. Include the app version, Windows build, and the mod's log entries in your report. <a href="https://github.com/luizbizzio/uninstall-here/issues">Report an issue</a></p>
-<h2>Screenshot</h2>
-<p><img src="https://raw.githubusercontent.com/luizbizzio/uninstall-here/main/assets/uninstall-here-cover.png" alt="The Uninstall command highlighted in the Windows 11 Start menu"></p>
-<p><a href="https://github.com/luizbizzio/uninstall-here">Project on GitHub</a></p>
-]]></content>
-        <author>
-            <name>Luiz Bizzio</name>
-            <uri>https://github.com/luizbizzio</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Clock & Weather 1.0.7]]></title>
-        <id>https://windhawk.net/mods/desktop-clock-weather#9e30cde12c8838f10f8bca0cf40b5b213ec1ed54</id>
-        <link href="https://windhawk.net/mods/desktop-clock-weather"/>
-        <updated>2026-11-26T08:04:27.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop Clock &amp; Weather</h1>
-<p><img src="https://raw.githubusercontent.com/DineroOne/windhawk-desktop-clock-weather/main/screenshot-small.png" alt="Illustration of the widget"></p>
-<p>The widget is drawn directly on the desktop: <strong>above the wallpaper but below icons and folders</strong>,
-so it never intercepts clicks.</p>
-<p>Shows time, weekday, date and a 3-7 day weather forecast.
-Weather comes from <a href="https://open-meteo.com">Open-Meteo</a> (free, no API key needed).
-Set the city name in the settings; coordinates are found automatically.</p>
-<p>Everything (position, size, font, colors, shadow, background, date format, etc.) is configurable in the settings tab.</p>
-<p>The optional <strong>Adjust font color to wallpaper</strong> switch picks a light or a dark text color automatically.
-It first samples the pixels visible behind the widget, when the desktop is unobstructed. If screen capture
-is unavailable, it estimates brightness from the wallpaper file and Windows wallpaper layout settings.
-This processing is local; no wallpaper data is sent anywhere.</p>
-<h2>Why this is a separate mod</h2>
-<p><a href="https://windhawk.net/mods/desktop-live-overlay">Desktop Live Overlay</a> is a general-purpose overlay built from free-form text patterns and system metrics.
-This mod does one narrower thing: a structured 3-7 day forecast grid (weekday, icon, high/low, precipitation chance, as a row or a column)
-with an independent font, size and color for the time, weekday, date and weather, an element order, an overall scale and a text color that follows the wallpaper.
-It uses Open-Meteo instead of wttr.in. If the maintainer prefers, the forecast part can instead be offered to the author of Desktop Live Overlay as a contribution.</p>
-<h2>Network use</h2>
-<p>Weather is the only feature that uses the network. Requests are made only when <strong>Show weather</strong> is on,
-a city is configured, and <code>weather</code> is included in the <strong>Order of elements</strong> setting.
-The mod sends HTTPS requests to two Open-Meteo hosts:</p>
-<ul>
-<li><code>geocoding-api.open-meteo.com</code> - once each time the mod loads (for example at every Explorer start) and when the city or the date/weekday language changes, to turn the city name into coordinates (the city name and language code are sent).</li>
-<li><code>api.open-meteo.com</code> - at startup and then every N minutes (30 by default, see <strong>Update weather every</strong>), to get the forecast (the coordinates are sent). Failed requests are retried after about one minute.</li>
-</ul>
-<p>Like any web server, Open-Meteo can see your IP address. No API key or account is required.
-No weather requests are made while the city is empty, <strong>Show weather</strong> is off, or <code>weather</code> is omitted from the element order.</p>
-]]></content>
-        <author>
-            <name>DineroOne</name>
-            <uri>https://github.com/DineroOne</uri>
         </author>
     </entry>
 </feed>
