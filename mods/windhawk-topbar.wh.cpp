@@ -20,27 +20,25 @@ Spotlight-style search and more. It runs in its own `explorer.exe` tool process,
 ## Note: 
 ### Settings(Except Themes) for this mod can be accessed either by settings icon ⚙ in the topbar, OR from the context menus. 
 
-## Top Bar Preview:
-### Normal:
-![normal](https://i.imgur.com/ovQlcC7.gif)
-### Auto Hide:
-![autohide](https://i.imgur.com/spkndgp.gif)
-### Smart Auto Hide:
-![smartautohide](https://i.imgur.com/FPP68QD.gif)
+## TopBar Previews
+### Dark Mode
+![Dark Mode](https://i.imgur.com/TRSWOW6.png)
+### Light Mode
+![Light Mode](https://i.imgur.com/TD7uQut.png)
 
 ## Flyout Previews
 
 | Start Menu | Search | Weather | Wallpaper Picker |
 | :---: | :---: | :---: | :---: |
-| ![Start Menu](https://i.imgur.com/0YUUdIB.png) | ![Search](https://i.imgur.com/qRylylZ.png) | ![Weather](https://i.imgur.com/qQUGeqp.png) | ![Wallpaper Picker](https://i.imgur.com/e3Yz9x2.png) |
+| ![Start Menu](https://i.imgur.com/0YUUdIB.png) | ![Search](https://i.imgur.com/4XSCT9i.png) | ![Weather](https://i.imgur.com/qQUGeqp.png) | ![Wallpaper Picker](https://i.imgur.com/M6O6JtK.png) |
 
 | Control Center | Display | Sound | Notifications |
 | :---: | :---: | :---: | :---: |
-| ![Control Center](https://i.imgur.com/6Q5N9av.png) | ![Display](https://i.imgur.com/RR8GWxo.png) | ![Sound](https://i.imgur.com/PgqRvq3.png) | ![Notifications](https://i.imgur.com/5RwYYc6.png) |
+| ![Control Center](https://i.imgur.com/uIBApwy.png) | ![Display](https://i.imgur.com/RR8GWxo.png) | ![Sound](https://i.imgur.com/3fRQ1yo.png) | ![Notifications](https://i.imgur.com/5RwYYc6.png) |
 | **Resource Monitor** | **System Optimizer** | **Network Monitor** | **About This PC** |
-| ![Resource Monitor](https://i.imgur.com/K4jIkGB.png) | ![System Optimizer](https://i.imgur.com/ahXh8uv.png) | ![Network Monitor](https://i.imgur.com/WTg8aPl.png) | ![About This PC](https://i.imgur.com/hm8DXkw.png) |
+| ![Resource Monitor](https://i.imgur.com/K4jIkGB.png) | ![System Optimizer](https://i.imgur.com/LEMe3mq.png) | ![Network Monitor](https://i.imgur.com/WTg8aPl.png) | ![About This PC](https://i.imgur.com/xyykc1T.png) |
 | **Wi-Fi** | **Bluetooth** | **SpeedTest** | **System Tray** |
-| ![Wi-Fi](https://i.imgur.com/LQ9le3c.png) | ![Bluetooth](https://i.imgur.com/tjXVJzw.png) | ![SpeedTest](https://i.imgur.com/0sUi7pV.png) | ![System Tray](https://i.imgur.com/pRyMDi0.png) |
+| ![Wi-Fi](https://i.imgur.com/zdBQvOD.png) | ![Bluetooth](https://i.imgur.com/tjXVJzw.png) | ![SpeedTest](https://i.imgur.com/r7wdImM.png) | ![System Tray](https://i.imgur.com/pRyMDi0.png) |
 
 # Support my Work:
 [![Patreon](https://i.imgur.com/JJ0TluA.png)](https://www.patreon.com/WasiXGamer/join)
@@ -8206,6 +8204,168 @@ static bool IsAccentPrimaryNode(DependencyObject const& node) {
 void ApplyWinUI3ComboBoxStyle(wuxc::ComboBox const& cb, bool allowWindowedPopup = true);
 void ApplyWinUI3SliderStyle(wuxc::Slider const& slider, bool lightSurface = false, std::function<std::wstring(double)> tooltipFormatter = nullptr);
 
+static void SetFontIconForegroundSafe(wuxc::FontIcon const& fi, wuxm::Brush const& brush) {
+    if (!fi || !brush) return;
+    try {
+        auto origGlyph = fi.Glyph();
+        fi.Foreground(brush);
+        if (!origGlyph.empty()) {
+            fi.Glyph(L"");
+            fi.Glyph(origGlyph);
+        }
+        int fn = wuxm::VisualTreeHelper::GetChildrenCount(fi);
+        for (int i = 0; i < fn; ++i) {
+            if (auto ch = wuxm::VisualTreeHelper::GetChild(fi, i)) {
+                if (auto tb = ch.try_as<wuxc::TextBlock>()) {
+                    tb.Foreground(brush);
+                    tb.InvalidateArrange();
+                }
+            }
+        }
+        fi.InvalidateMeasure();
+        fi.InvalidateArrange();
+    } catch (...) {}
+}
+
+static bool IsDescendantOfTopBarRoot(DependencyObject const& node) {
+    if (!node || !g_rootElement) return false;
+    void* rootAbi = winrt::get_abi(g_rootElement);
+    DependencyObject cur = node;
+    for (int depth = 0; depth < 32 && cur; ++depth) {
+        if (winrt::get_abi(cur) == rootAbi) return true;
+        DependencyObject next = nullptr;
+        try { next = wuxm::VisualTreeHelper::GetParent(cur); } catch (...) {}
+        if (!next) {
+            if (auto fe = cur.try_as<FrameworkElement>()) {
+                try { next = fe.Parent(); } catch (...) {}
+            }
+        }
+        cur = next;
+    }
+    return false;
+}
+
+static void ReplaceGlyphTextBlockWithFresh(wuxc::TextBlock const& tb, wuxm::Brush const& brush) {
+    if (!tb || !brush) return;
+    try {
+        if (!IsDescendantOfTopBarRoot(tb)) {
+            tb.Foreground(brush);
+            tb.InvalidateArrange();
+            return;
+        }
+        // Never swap a TextBlock inside a FontIcon's internal template; SetFontIconForegroundSafe handles FontIcon.
+        if (auto p = tb.Parent(); p && p.try_as<wuxc::FontIcon>()) {
+            tb.Foreground(brush);
+            tb.InvalidateArrange();
+            return;
+        }
+        if (auto vp = wuxm::VisualTreeHelper::GetParent(tb); vp && vp.try_as<wuxc::FontIcon>()) {
+            tb.Foreground(brush);
+            tb.InvalidateArrange();
+            return;
+        }
+
+        auto makeFresh = [&]() -> wuxc::TextBlock {
+            wuxc::TextBlock fresh;
+            std::wstring nm(tb.Name());
+            if (!nm.empty()) fresh.Name(winrt::hstring(nm));
+            fresh.Text(tb.Text());
+            fresh.FontFamily(tb.FontFamily());
+            fresh.FontSize(tb.FontSize());
+            fresh.FontWeight(tb.FontWeight());
+            fresh.Foreground(brush);
+            try { fresh.IsColorFontEnabled(false); } catch (...) {}
+            fresh.Margin(tb.Margin());
+            fresh.Padding(tb.Padding());
+            fresh.Opacity(tb.Opacity());
+            fresh.Visibility(tb.Visibility());
+            fresh.HorizontalAlignment(tb.HorizontalAlignment());
+            fresh.VerticalAlignment(tb.VerticalAlignment());
+            fresh.UseLayoutRounding(tb.UseLayoutRounding());
+            double w = tb.Width();
+            if (!std::isnan(w)) fresh.Width(w);
+            double h = tb.Height();
+            if (!std::isnan(h)) fresh.Height(h);
+            double mw = tb.MinWidth();
+            if (mw > 0.0) fresh.MinWidth(mw);
+            double mh = tb.MinHeight();
+            if (mh > 0.0) fresh.MinHeight(mh);
+            try {
+                if (auto rt = tb.RenderTransform()) {
+                    tb.RenderTransform(nullptr);
+                    fresh.RenderTransform(rt);
+                    fresh.RenderTransformOrigin(tb.RenderTransformOrigin());
+                }
+            } catch (...) {}
+            try {
+                int r = wuxc::Grid::GetRow(tb);
+                int c = wuxc::Grid::GetColumn(tb);
+                int rs = wuxc::Grid::GetRowSpan(tb);
+                int cs = wuxc::Grid::GetColumnSpan(tb);
+                if (r > 0) wuxc::Grid::SetRow(fresh, r);
+                if (c > 0) wuxc::Grid::SetColumn(fresh, c);
+                if (rs > 1) wuxc::Grid::SetRowSpan(fresh, rs);
+                if (cs > 1) wuxc::Grid::SetColumnSpan(fresh, cs);
+            } catch (...) {}
+            if (!nm.empty()) {
+                g_namedElements.insert_or_assign(nm, fresh);
+            }
+            return fresh;
+        };
+
+        DependencyObject parent = nullptr;
+        try { parent = tb.Parent(); } catch (...) {}
+        if (parent) {
+            if (auto panel = parent.try_as<wuxc::Panel>()) {
+                uint32_t idx = 0;
+                if (panel.Children().IndexOf(tb, idx)) {
+                    panel.Children().SetAt(idx, makeFresh());
+                    return;
+                }
+            } else if (auto cc = parent.try_as<wuxc::ContentControl>()) {
+                if (auto cur = cc.Content().try_as<wuxc::TextBlock>();
+                    cur && winrt::get_abi(cur) == winrt::get_abi(tb)) {
+                    cc.Content(makeFresh());
+                    return;
+                }
+            } else if (auto b = parent.try_as<wuxc::Border>()) {
+                if (auto cur = b.Child().try_as<wuxc::TextBlock>();
+                    cur && winrt::get_abi(cur) == winrt::get_abi(tb)) {
+                    b.Child(makeFresh());
+                    return;
+                }
+            } else if (auto vb = parent.try_as<wuxc::Viewbox>()) {
+                if (auto cur = vb.Child().try_as<wuxc::TextBlock>();
+                    cur && winrt::get_abi(cur) == winrt::get_abi(tb)) {
+                    vb.Child(makeFresh());
+                    return;
+                }
+            }
+        }
+
+        // Fallback via visual parent (e.g. ContentPresenter from Content:= replacement)
+        DependencyObject vparent = nullptr;
+        try { vparent = wuxm::VisualTreeHelper::GetParent(tb); } catch (...) {}
+        if (vparent) {
+            if (auto cp = vparent.try_as<wuxc::ContentPresenter>()) {
+                if (auto cur = cp.Content().try_as<wuxc::TextBlock>();
+                    cur && winrt::get_abi(cur) == winrt::get_abi(tb)) {
+                    cp.Content(makeFresh());
+                    return;
+                }
+            }
+        }
+
+        tb.Foreground(brush);
+        tb.InvalidateMeasure();
+        tb.InvalidateArrange();
+    } catch (...) {}
+}
+
+static void SetGlyphTextBlockForegroundSafe(wuxc::TextBlock const& tb, wuxm::Brush const& brush) {
+    ReplaceGlyphTextBlockWithFresh(tb, brush);
+}
+
 static void ApplyGlobalTextAndIconResourcesToTree(DependencyObject const& root) {
     if (!root) return;
     if (auto fe = root.try_as<FrameworkElement>(); fe && IsStandaloneUtilityWindowRoot(fe)) return;
@@ -8257,6 +8417,7 @@ static void ApplyGlobalTextAndIconResourcesToTree(DependencyObject const& root) 
     }
 
     std::unordered_set<void*> visited;
+    std::vector<std::pair<wuxc::TextBlock, wuxm::Brush>> pendingGlyphSwaps;
     std::function<void(DependencyObject)> walk = [&](DependencyObject node) {
         if (!node) return;
         void* key = winrt::get_abi(node);
@@ -8276,8 +8437,9 @@ static void ApplyGlobalTextAndIconResourcesToTree(DependencyObject const& root) 
                 } catch (...) {}
                 auto tbFe = tb.as<FrameworkElement>();
                 if (isGlyph) {
-                    if (resIconColor && (explicitResIconColor || (!ThemeOrUserStylesSetProperty(tbFe, L"Foreground") && !ThemeOrUserStylesSetProperty(tbFe, L"IconColor")))) {
-                        tb.Foreground(MakeBrush(resIconColor->A, resIconColor->R, resIconColor->G, resIconColor->B));
+                    if (tb.Name() != L"BtBatteryLowIcon" &&
+                        resIconColor && (explicitResIconColor || (!ThemeOrUserStylesSetProperty(tbFe, L"Foreground") && !ThemeOrUserStylesSetProperty(tbFe, L"IconColor")))) {
+                        pendingGlyphSwaps.emplace_back(tb, MakeBrush(resIconColor->A, resIconColor->R, resIconColor->G, resIconColor->B));
                     }
                 } else {
                     if (resFont && !resFont->empty()) tb.FontFamily(wuxm::FontFamily(winrt::hstring(*resFont)));
@@ -8298,7 +8460,7 @@ static void ApplyGlobalTextAndIconResourcesToTree(DependencyObject const& root) 
             } else if (auto fi = node.try_as<wuxc::FontIcon>()) {
                 auto fiFe = fi.as<FrameworkElement>();
                 if (resIconColor && (explicitResIconColor || (!ThemeOrUserStylesSetProperty(fiFe, L"Foreground") && !ThemeOrUserStylesSetProperty(fiFe, L"IconColor")))) {
-                    fi.Foreground(MakeBrush(resIconColor->A, resIconColor->R, resIconColor->G, resIconColor->B));
+                    SetFontIconForegroundSafe(fi, MakeBrush(resIconColor->A, resIconColor->R, resIconColor->G, resIconColor->B));
                 }
             } else if (auto cb = node.try_as<wuxc::ComboBox>()) {
                 try { cb.RequestedTheme(IsTopBarLightMode() ? ElementTheme::Light : ElementTheme::Dark); } catch (...) {}
@@ -8372,12 +8534,17 @@ static void ApplyGlobalTextAndIconResourcesToTree(DependencyObject const& root) 
                 if (auto ch = border.Child()) walk(ch);
             } else if (auto vb = node.try_as<wuxc::Viewbox>()) {
                 if (auto ch = vb.Child()) walk(ch);
+            } else if (auto cp = node.try_as<wuxc::ContentPresenter>()) {
+                if (auto ch = cp.Content().try_as<DependencyObject>()) walk(ch);
             } else if (auto cc = node.try_as<wuxc::ContentControl>()) {
                 if (auto ch = cc.Content().try_as<DependencyObject>()) walk(ch);
             }
         } catch (...) {}
     };
     walk(root);
+    for (auto const& kv : pendingGlyphSwaps) {
+        ReplaceGlyphTextBlockWithFresh(kv.first, kv.second);
+    }
 }
 
 void ApplyControlStylesToPopupRoot(FrameworkElement const& root) {
@@ -8967,6 +9134,7 @@ void ApplyAllControlStyles() {
         }
         if (postIconCol && g_rootElement) {
             std::unordered_set<void*> visitedGlyphs;
+            std::vector<std::pair<wuxc::TextBlock, wuxm::Brush>> pendingPostGlyphSwaps;
             std::function<void(DependencyObject)> walkCustomGlyphs = [&](DependencyObject node) {
                 if (!node || IsAccentPrimaryNode(node)) return;
                 if (!visitedGlyphs.insert(winrt::get_abi(node)).second) return;
@@ -8976,39 +9144,16 @@ void ApplyAllControlStyles() {
                         if (!ThemeOrUserStylesSetProperty(fe, L"Foreground") &&
                             !ThemeOrUserStylesSetProperty(fe, L"IconColor")) {
                             auto b = MakeBrush(postIconCol->A, postIconCol->R, postIconCol->G, postIconCol->B);
-                            fi.Foreground(b);
-                            double origSz = fi.FontSize();
-                            if (origSz > 0.0) fi.FontSize(origSz + 0.01);
-                            auto weakFi = winrt::make_weak(fi);
-                            RunOnUiThread([weakFi, origSz] {
-                                if (auto f = weakFi.get()) {
-                                    try {
-                                        auto curFg = f.Foreground();
-                                        if (origSz > 0.0) f.FontSize(origSz);
-                                        if (curFg) {
-                                            int fn = wuxm::VisualTreeHelper::GetChildrenCount(f);
-                                            for (int k = 0; k < fn; ++k) {
-                                                if (auto ch = wuxm::VisualTreeHelper::GetChild(f, k)) {
-                                                    if (auto tb = ch.try_as<wuxc::TextBlock>()) {
-                                                        tb.Foreground(curFg);
-                                                        tb.InvalidateArrange();
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        f.InvalidateMeasure();
-                                        f.InvalidateArrange();
-                                    } catch (...) {}
-                                }
-                            });
+                            SetFontIconForegroundSafe(fi, b);
                         }
                     } else if (auto tb = node.try_as<wuxc::TextBlock>()) {
                         auto s = std::wstring(tb.FontFamily().Source());
                         if (s.find(L"Fluent") != std::wstring::npos || s.find(L"MDL2") != std::wstring::npos || s.find(L"Symbol") != std::wstring::npos) {
                             auto fe = tb.as<FrameworkElement>();
-                            if (!ThemeOrUserStylesSetProperty(fe, L"Foreground") &&
+                            if (tb.Name() != L"BtBatteryLowIcon" &&
+                                !ThemeOrUserStylesSetProperty(fe, L"Foreground") &&
                                 !ThemeOrUserStylesSetProperty(fe, L"IconColor")) {
-                                tb.Foreground(MakeBrush(postIconCol->A, postIconCol->R, postIconCol->G, postIconCol->B));
+                                pendingPostGlyphSwaps.emplace_back(tb, MakeBrush(postIconCol->A, postIconCol->R, postIconCol->G, postIconCol->B));
                             }
                         }
                     }
@@ -9028,6 +9173,9 @@ void ApplyAllControlStyles() {
                 } catch (...) {}
             };
             walkCustomGlyphs(g_rootElement);
+            for (auto const& kv : pendingPostGlyphSwaps) {
+                ReplaceGlyphTextBlockWithFresh(kv.first, kv.second);
+            }
         }
     } catch (...) {}
 
@@ -11012,17 +11160,18 @@ inline PCWSTR ResolveGlyphForOs(PCWSTR glyph) {
 
 FrameworkElement MakeInlineGlyph(PCWSTR glyph, double fontSize, wuxm::Brush const& fgBrush = nullptr) {
     wuxm::Brush brush = fgBrush ? fgBrush : IconColorBrush();
-    wuxc::FontIcon fi;
+    wuxc::TextBlock tb;
     try {
-        fi.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
+        tb.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
     } catch (...) {}
     PCWSTR resolved = ResolveGlyphForOs(glyph);
-    if (resolved && *resolved) fi.Glyph(winrt::hstring(resolved));
-    fi.FontSize(fontSize);
-    fi.Foreground(brush);
-    fi.HorizontalAlignment(HorizontalAlignment::Center);
-    fi.VerticalAlignment(VerticalAlignment::Center);
-    return fi;
+    if (resolved && *resolved) tb.Text(winrt::hstring(resolved));
+    tb.FontSize(fontSize);
+    tb.Foreground(brush);
+    try { tb.IsColorFontEnabled(false); } catch (...) {}
+    tb.HorizontalAlignment(HorizontalAlignment::Center);
+    tb.VerticalAlignment(VerticalAlignment::Center);
+    return tb;
 }
 
 FrameworkElement Glyph(PCWSTR glyph, double displaySize, PCWSTR colorHexOverride = nullptr) {
@@ -11035,28 +11184,17 @@ FrameworkElement Glyph(PCWSTR glyph, double displaySize, PCWSTR colorHexOverride
     }
     wuxm::Brush brush = haveColor ? MakeBrush(c.A, c.R, c.G, c.B) : IconColorBrush();
 
-    wuxc::FontIcon fi;
-    fi.Glyph(winrt::hstring(ResolveGlyphForOs(glyph)));
-    fi.FontSize(32);
+    wuxc::TextBlock tb;
+    tb.Text(winrt::hstring(ResolveGlyphForOs(glyph)));
+    tb.FontSize(std::max(10.0, displaySize * 0.88));
     try {
-        fi.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
+        tb.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
     } catch (...) {}
-    fi.Foreground(brush);
-    fi.HorizontalAlignment(HorizontalAlignment::Center);
-    fi.VerticalAlignment(VerticalAlignment::Center);
-
-    wuxc::Grid grid;
-    grid.MinWidth(32);
-    grid.MinHeight(32);
-    grid.Padding(Thickness{2, 2, 2, 2});
-    grid.Children().Append(fi);
-
-    wuxc::Viewbox vb;
-    vb.Stretch(wuxm::Stretch::Uniform);
-    vb.Width(displaySize);
-    vb.Height(displaySize);
-    vb.Child(grid);
-    return vb;
+    tb.Foreground(brush);
+    try { tb.IsColorFontEnabled(false); } catch (...) {}
+    tb.HorizontalAlignment(HorizontalAlignment::Center);
+    tb.VerticalAlignment(VerticalAlignment::Center);
+    return tb;
 }
 
 FrameworkElement SearchIcon() {
@@ -18825,6 +18963,7 @@ void ApplyIconColorToElement(FrameworkElement element, const std::wstring& value
     using namespace winrt::Windows::UI::Xaml::Shapes;
 
     std::unordered_set<void*> visited;
+    std::vector<wuxc::TextBlock> pendingGlyphTbs;
     std::function<void(DependencyObject)> walk = [&](DependencyObject node) {
         if (!node) return;
         if (!visited.insert(winrt::get_abi(node)).second) return;
@@ -18863,40 +19002,7 @@ void ApplyIconColorToElement(FrameworkElement element, const std::wstring& value
                 if (isOpaqueOrVisible(shape.Fill())) shape.Fill(brush);
                 if (isOpaqueOrVisible(shape.Stroke())) shape.Stroke(brush);
             } else if (auto fi = node.try_as<wuxc::FontIcon>()) {
-                fi.Foreground(brush);
-                int fn = wuxm::VisualTreeHelper::GetChildrenCount(fi);
-                for (int i = 0; i < fn; i++) {
-                    if (auto ch = wuxm::VisualTreeHelper::GetChild(fi, i)) {
-                        if (auto tb = ch.try_as<wuxc::TextBlock>()) {
-                            tb.Foreground(brush);
-                            tb.InvalidateArrange();
-                        }
-                    }
-                }
-                double origSz = fi.FontSize();
-                if (origSz > 0.0) fi.FontSize(origSz + 0.01);
-                auto weakFi = winrt::make_weak(fi);
-                RunOnUiThread([weakFi, origSz] {
-                    if (auto f = weakFi.get()) {
-                        try {
-                            auto curFg = f.Foreground();
-                            if (origSz > 0.0) f.FontSize(origSz);
-                            if (curFg) {
-                                int cfn = wuxm::VisualTreeHelper::GetChildrenCount(f);
-                                for (int k = 0; k < cfn; ++k) {
-                                    if (auto ch = wuxm::VisualTreeHelper::GetChild(f, k)) {
-                                        if (auto tb = ch.try_as<wuxc::TextBlock>()) {
-                                            tb.Foreground(curFg);
-                                            tb.InvalidateArrange();
-                                        }
-                                    }
-                                }
-                            }
-                            f.InvalidateMeasure();
-                            f.InvalidateArrange();
-                        } catch (...) {}
-                    }
-                });
+                SetFontIconForegroundSafe(fi, brush);
             } else if (auto pi = node.try_as<wuxc::PathIcon>()) {
                 pi.Foreground(brush);
             } else if (auto si = node.try_as<wuxc::SymbolIcon>()) {
@@ -18916,7 +19022,7 @@ void ApplyIconColorToElement(FrameworkElement element, const std::wstring& value
                     }
                 }
                 if (isGlyphTb) {
-                    text.Foreground(brush);
+                    pendingGlyphTbs.push_back(text);
                 }
             }
             int n = wuxm::VisualTreeHelper::GetChildrenCount(node);
@@ -18937,6 +19043,9 @@ void ApplyIconColorToElement(FrameworkElement element, const std::wstring& value
         } catch (...) {}
     };
     walk(element);
+    for (auto const& tb : pendingGlyphTbs) {
+        ReplaceGlyphTextBlockWithFresh(tb, brush);
+    }
 }
 
 constexpr double kPanelWidth = 340.0;
@@ -20568,7 +20677,8 @@ wuxc::Flyout MakeControlFlyout(PCWSTR name, wuxc::StackPanel& contentOut,
                                              : MakeBrush(0x28, 0xFF, 0xFF, 0xFF));
     blurHost.BorderThickness(Thickness{1, 1, 1, 1});
     try { blurHost.BackgroundSizing(wuxc::BackgroundSizing::InnerBorderEdge); } catch (...) {}
-    blurHost.Padding(Thickness{12, 12, 10, 12});
+    const double flyoutPad = std::max(12.0, std::ceil(flyoutCorner * 0.6));
+    blurHost.Padding(Thickness{flyoutPad, flyoutPad, std::max(10.0, flyoutPad - 2.0), flyoutPad});
     blurHost.Width(panelWidth);
     blurHost.HorizontalAlignment(HorizontalAlignment::Left);
     blurHost.VerticalAlignment(VerticalAlignment::Top);
@@ -22738,27 +22848,34 @@ Expander MakeExpander(std::wstring_view title,
         }
     });
 
-    auto header = MakeGhostButton(L"ExpanderHeader", EffectiveRowCorner());
-    header.HorizontalAlignment(HorizontalAlignment::Stretch);
-    header.CornerRadius(*expandedFlag
-        ? CornerRadius{6, 6, 0, 0}
-        : CornerRadius{6, 6, 6, 6});
     const bool isLtExp = IsTopBarLightMode();
-    header.Background(isLtExp ? MakeBrush(0x66, 0xFF, 0xFF, 0xFF) : MakeBrush(0x0F, 0xFF, 0xFF, 0xFF));
-    header.BorderBrush(isLtExp ? MakeBrush(0x1A, 0x00, 0x00, 0x00) : MakeBrush(0x1A, 0xFF, 0xFF, 0xFF));
-    header.BorderThickness(Thickness{1, 1, 1, 1});
+    wuxc::Border outerCard;
+    outerCard.CornerRadius(CornerRadius{6, 6, 6, 6});
+    outerCard.Background(isLtExp ? MakeBrush(0x66, 0xFF, 0xFF, 0xFF) : MakeBrush(0x0F, 0xFF, 0xFF, 0xFF));
+    outerCard.BorderBrush(isLtExp ? MakeBrush(0x1A, 0x00, 0x00, 0x00) : MakeBrush(0x1A, 0xFF, 0xFF, 0xFF));
+    outerCard.BorderThickness(Thickness{1, 1, 1, 1});
+    try { outerCard.BackgroundSizing(wuxc::BackgroundSizing::InnerBorderEdge); } catch (...) {}
+
+    wuxc::StackPanel cardStack;
+    cardStack.Spacing(0);
+
+    auto header = MakeGhostButton(L"ExpanderHeader", 6.0);
+    header.HorizontalAlignment(HorizontalAlignment::Stretch);
+    header.CornerRadius(CornerRadius{6, 6, 6, 6});
+    header.Background(MakeBrush(0x00, 0x00, 0x00, 0x00));
+    header.BorderThickness(Thickness{0, 0, 0, 0});
     header.Padding(Thickness{12, 10, 12, 10});
     header.Content(MakeRowContent(nullptr, title, subtitle, fi));
-    root.Children().Append(header);
+    cardStack.Children().Append(header);
 
     wuxc::StackPanel body;
     body.Spacing(4);
 
     wuxc::Border bodyCard;
-    bodyCard.CornerRadius(CornerRadius{0, 0, 6, 6});
-    bodyCard.Background(isLtExp ? MakeBrush(0x45, 0xFF, 0xFF, 0xFF) : MakeBrush(0x08, 0xFF, 0xFF, 0xFF));
-    bodyCard.BorderBrush(isLtExp ? MakeBrush(0x16, 0x00, 0x00, 0x00) : MakeBrush(0x16, 0xFF, 0xFF, 0xFF));
-    bodyCard.BorderThickness(Thickness{1, 0, 1, 1});
+    bodyCard.CornerRadius(CornerRadius{0, 0, 5, 5});
+    bodyCard.Background(isLtExp ? MakeBrush(0x28, 0xFF, 0xFF, 0xFF) : MakeBrush(0x18, 0x00, 0x00, 0x00));
+    bodyCard.BorderBrush(isLtExp ? MakeBrush(0x14, 0x00, 0x00, 0x00) : MakeBrush(0x16, 0xFF, 0xFF, 0xFF));
+    bodyCard.BorderThickness(Thickness{0, 1, 0, 0});
     try { bodyCard.BackgroundSizing(wuxc::BackgroundSizing::InnerBorderEdge); } catch (...) {}
     bodyCard.Padding(Thickness{10, 8, 10, 8});
     bodyCard.Visibility(*expandedFlag ? Visibility::Visible : Visibility::Collapsed);
@@ -22768,7 +22885,9 @@ Expander MakeExpander(std::wstring_view title,
         bcVis.Clip(bcVis.Compositor().CreateInsetClip());
         wuxh::ElementCompositionPreview::SetIsTranslationEnabled(body, true);
     } catch (...) {}
-    root.Children().Append(bodyCard);
+    cardStack.Children().Append(bodyCard);
+    outerCard.Child(cardStack);
+    root.Children().Append(outerCard);
 
     struct ExpanderAnimState {
         wuxa::Storyboard activeSb{nullptr};
@@ -22786,7 +22905,7 @@ Expander MakeExpander(std::wstring_view title,
         auto fi = weakFi.get();
         auto bodyCard = weakBodyCard.get();
         auto body = weakBody.get();
-        if (!header || !fi || !bodyCard || !body) return;
+        if (!header || !bodyCard || !body) return;
         *expandedFlag = !*expandedFlag;
         const bool open = *expandedFlag;
         const uint64_t myGen = ++animState->gen;
@@ -22797,19 +22916,20 @@ Expander MakeExpander(std::wstring_view title,
         }
 
         try {
-            header.CornerRadius(open ? CornerRadius{6, 6, 0, 0} : CornerRadius{6, 6, 6, 6});
-            auto vis = wuxh::ElementCompositionPreview::GetElementVisual(fi);
-            double cw = fi.ActualWidth() > 1.0 ? fi.ActualWidth() : 12.0;
-            double ch = fi.ActualHeight() > 1.0 ? fi.ActualHeight() : 12.0;
-            vis.CenterPoint({static_cast<float>(cw * 0.5), static_cast<float>(ch * 0.5), 0.0f});
-            auto comp = vis.Compositor();
-            auto ease = comp.CreateCubicBezierEasingFunction(
-                winrt::Windows::Foundation::Numerics::float2{0.1f, 0.9f},
-                winrt::Windows::Foundation::Numerics::float2{0.2f, 1.0f});
-            auto rot = comp.CreateScalarKeyFrameAnimation();
-            rot.InsertKeyFrame(1.0f, open ? 180.0f : 0.0f, ease);
-            rot.Duration(std::chrono::milliseconds(38));
-            vis.StartAnimation(L"RotationAngleInDegrees", rot);
+            if (fi) {
+                auto vis = wuxh::ElementCompositionPreview::GetElementVisual(fi);
+                double cw = fi.ActualWidth() > 1.0 ? fi.ActualWidth() : 12.0;
+                double ch = fi.ActualHeight() > 1.0 ? fi.ActualHeight() : 12.0;
+                vis.CenterPoint({static_cast<float>(cw * 0.5), static_cast<float>(ch * 0.5), 0.0f});
+                auto comp = vis.Compositor();
+                auto ease = comp.CreateCubicBezierEasingFunction(
+                    winrt::Windows::Foundation::Numerics::float2{0.1f, 0.9f},
+                    winrt::Windows::Foundation::Numerics::float2{0.2f, 1.0f});
+                auto rot = comp.CreateScalarKeyFrameAnimation();
+                rot.InsertKeyFrame(1.0f, open ? 180.0f : 0.0f, ease);
+                rot.Duration(std::chrono::milliseconds(38));
+                vis.StartAnimation(L"RotationAngleInDegrees", rot);
+            }
         } catch (...) {}
 
         if (open) {
@@ -26296,13 +26416,14 @@ void RefreshBluetoothButtonIcon() {
     if (radioOn && connectedBattery >= 0 && btIcon) {
         int levelIdx = std::clamp((connectedBattery + 5) / 10, 0, 10);
         wchar_t battGlyph[2] = { static_cast<wchar_t>(0xF5F2 + levelIdx), L'\0' };
-        wuxc::FontIcon battIcon;
+        wuxc::TextBlock battIcon;
         if (connectedBattery <= 20) {
             battIcon.Name(L"BtBatteryLowIcon");
         }
         battIcon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
-        battIcon.Glyph(battGlyph);
+        battIcon.Text(battGlyph);
         battIcon.FontSize(15);
+        try { battIcon.IsColorFontEnabled(false); } catch (...) {}
         battIcon.UseLayoutRounding(true);
         battIcon.VerticalAlignment(VerticalAlignment::Center);
         battIcon.HorizontalAlignment(HorizontalAlignment::Center);
@@ -28643,8 +28764,16 @@ void AdaptNetworkButtonDensity() {
                                         ? (availH >= 26.0 ? Thickness{0, -3, 0, 2} : Thickness{0, -2, 0, 1})
                                         : (availH >= 26.0 ? Thickness{0, 2, 0, -3} : Thickness{0, 1, 0, -2}));
                                 } else if (auto txt = child.try_as<wuxc::TextBlock>()) {
-                                    txt.FontSize(fontSize);
-                                    txt.LineHeight(lineH);
+                                    auto ff = std::wstring(txt.FontFamily().Source());
+                                    if (ff.find(L"Fluent") != std::wstring::npos || ff.find(L"MDL2") != std::wstring::npos) {
+                                        txt.FontSize(iconSize);
+                                        txt.Margin(isUp
+                                            ? (availH >= 26.0 ? Thickness{0, -3, 0, 2} : Thickness{0, -2, 0, 1})
+                                            : (availH >= 26.0 ? Thickness{0, 2, 0, -3} : Thickness{0, 1, 0, -2}));
+                                    } else {
+                                        txt.FontSize(fontSize);
+                                        txt.LineHeight(lineH);
+                                    }
                                 }
                             }
                         }
@@ -36787,8 +36916,11 @@ void PopulateControlCenterPanel_New() {
             circle.Background(newOn ? circleOn : circleOff);
             if (auto child = circle.Child().try_as<FrameworkElement>()) {
                 if (auto fi = child.try_as<wuxc::FontIcon>()) {
-                    fi.Foreground(newOn ? fgActive : fgInactive);
+                    SetFontIconForegroundSafe(fi, newOn ? fgActive : fgInactive);
                     if (newGlyph && *newGlyph) fi.Glyph(newGlyph);
+                } else if (auto tb = child.try_as<wuxc::TextBlock>()) {
+                    tb.Foreground(newOn ? fgActive : fgInactive);
+                    if (newGlyph && *newGlyph) tb.Text(newGlyph);
                 } else {
                     ApplyIconColorToElement(child, newOn ? L"#000000" : L"#FFFFFF");
                 }
@@ -40947,7 +41079,32 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                 g_topBarPressedMediaSubIdx = -1;
             }
             const uint64_t relGen = g_topBarPressGen.load();
-            auto doReleaseOnUi = [relMediaIdx, relName, relGen]() {
+
+            // Check whether the cursor was released still inside the pressed button's bounds.
+            // If dragged outside, cancel activation and only spring-release the button.
+            RECT targetRect{};
+            {
+                std::lock_guard<std::mutex> lock(g_topBarMenuBoundsMutex);
+                if (relMediaIdx >= 0 && relMediaIdx < 3) {
+                    targetRect = g_mediaSubButtonRects[relMediaIdx];
+                } else if (relName == L"StartButton") {
+                    targetRect = g_topBarStartButtonBounds;
+                } else if (relName == L"SearchButton") {
+                    targetRect = g_topBarSearchButtonBounds;
+                } else if (!relName.empty()) {
+                    for (int i = 0; i < kTopBarFlyoutButtonCount; ++i) {
+                        if (relName == kTopBarFlyoutButtons[i]) {
+                            targetRect = g_topBarFlyoutButtonRects[i];
+                            break;
+                        }
+                    }
+                }
+            }
+            const bool releasedInside =
+                (targetRect.right > targetRect.left && targetRect.bottom > targetRect.top) &&
+                (PtInRect(&targetRect, point) != FALSE);
+
+            auto doReleaseOnUi = [relMediaIdx, relName, relGen, releasedInside]() {
                 if (g_topBarPressGen.load() != relGen) return;
                 bool anyPopupOpen = false;
                 try {
@@ -40978,6 +41135,16 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                             ApplyButtonHoverForState(sb, st);
                         }
                     } catch (...) {}
+                    if (releasedInside) {
+                        RunInBackground([relMediaIdx] {
+                            if (relMediaIdx == 0) media::Send(media::Command::Previous);
+                            else if (relMediaIdx == 1) media::Send(media::Command::PlayPause);
+                            else media::Send(media::Command::Next);
+                            Sleep(350);
+                            auto s = media::Read();
+                            RunOnUiThread([s] { try { ApplyMediaSnapshot(s); } catch (...) {} });
+                        });
+                    }
                 } else if (!relName.empty()) {
                     RECT br{};
                     {
@@ -40995,7 +41162,7 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                             }
                         }
                     }
-                    std::wstring st = releaseStateForRect(br);
+                    std::wstring st = releasedInside ? L"Normal" : releaseStateForRect(br);
                     try {
                         if (relName == L"StartButton") {
                             bool animatedStartIcon = false;
@@ -41020,26 +41187,50 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                             }
                         }
                     } catch (...) {}
+
+                    if (releasedInside) {
+                        if (relName == L"StartButton") {
+                            g_flyoutOpeningGraceUntil.store(GetTickCount64() + 1200);
+                            bool startWasOpen = g_startMenuKeyboardActive.load() ||
+                                (g_startMenuFlyout && g_startMenuFlyout.IsOpen());
+                            if (startWasOpen) {
+                                HideTopBarMenu(g_startMenuFlyout);
+                            } else {
+                                CloseAnyOpenChildFlyout();
+                                ShowStartMenuFlyout(false);
+                            }
+                        } else if (relName == L"SearchButton") {
+                            g_flyoutOpeningGraceUntil.store(GetTickCount64() + 1200);
+                            bool searchWasOpen = g_searchKeyboardActive.load() ||
+                                (g_searchFlyout && g_searchFlyout.IsOpen());
+                            if (searchWasOpen) {
+                                HideTopBarMenu(g_searchFlyout);
+                            } else {
+                                CloseAnyOpenChildFlyout();
+                                if (!g_searchButtonUsesWindows.load()) {
+                                    ShowSearchFlyout();
+                                } else {
+                                    RunInBackground([] {
+                                        INPUT in[4]{};
+                                        for (auto& e : in) e.type = INPUT_KEYBOARD;
+                                        in[0].ki.wVk = VK_LWIN;
+                                        in[1].ki.wVk = 'S';
+                                        in[2].ki.wVk = 'S'; in[2].ki.dwFlags = KEYEVENTF_KEYUP;
+                                        in[3].ki.wVk = VK_LWIN; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
+                                        SendInput(4, in, sizeof(INPUT));
+                                    });
+                                }
+                            }
+                        } else {
+                            try { ActivateTopBarFlyoutButton(relName); } catch (...) {}
+                        }
+                    }
                 }
             };
             if ((relMediaIdx >= 0 && relMediaIdx < 3) || !relName.empty()) {
                 RunOnUiThread([doReleaseOnUi, relGen] {
                     if (g_topBarPressGen.load() != relGen) return;
-                    const ULONGLONG downTick = g_topBarPressDownTick.load();
-                    const ULONGLONG elapsed = (downTick > 0) ? (GetTickCount64() - downTick) : 999;
-                    constexpr ULONGLONG kMinPressHoldMs = 75;
-                    if (elapsed < kMinPressHoldMs) {
-                        const DWORD waitMs = static_cast<DWORD>(kMinPressHoldMs - elapsed);
-                        RunInBackground([doReleaseOnUi, relGen, waitMs] {
-                            if (WaitForSingleObject(g_stopEvent, waitMs) == WAIT_OBJECT_0) return;
-                            RunOnUiThread([doReleaseOnUi, relGen] {
-                                if (g_topBarPressGen.load() != relGen) return;
-                                doReleaseOnUi();
-                            });
-                        });
-                    } else {
-                        doReleaseOnUi();
-                    }
+                    doReleaseOnUi();
                 });
             }
             return true;
@@ -41076,9 +41267,7 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
         }
     }
 
-    // Media transport sub-buttons (Prev / Play-Pause / Next) inside MediaButton:
-    // animate ONLY the pressed sub-button (not the whole MediaButton) and send
-    // the media command directly without opening the Media flyout.
+    // Media transport sub-buttons: press-down only on WM_LBUTTONDOWN; command fires on WM_LBUTTONUP inside bounds.
     if (mediaSubIdx >= 0) {
         g_topBarMenuMouseTick = nowTick;
         g_topBarMenuMouseConsumed = true;
@@ -41096,14 +41285,6 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                     ApplyButtonHoverForState(sb, L"Pressed");
                 }
             } catch (...) {}
-            RunInBackground([mediaSubIdx] {
-                if (mediaSubIdx == 0) media::Send(media::Command::Previous);
-                else if (mediaSubIdx == 1) media::Send(media::Command::PlayPause);
-                else media::Send(media::Command::Next);
-                Sleep(350);
-                auto s = media::Read();
-                RunOnUiThread([s] { try { ApplyMediaSnapshot(s); } catch (...) {} });
-            });
         });
         return true;
     }
@@ -41111,13 +41292,10 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
     const bool hitStartRaw = PtInRect(&start, point) != FALSE;
     const bool hitSearchRaw = !hitStartRaw && PtInRect(&search, point) != FALSE;
 
-    // Flyout buttons (Display, Sound, Wi-Fi, Bluetooth, Battery, Control Center,
-    // Clock, Weather ...): Frame 0 immediately starts the 83ms Fluent press-down
-    // animation (held until WM_LBUTTONUP spring release); Frame 1 opens/toggles
-    // the flyout right after the press frame commits (~4-8ms).
+    // Flyout buttons: press-down animation on WM_LBUTTONDOWN; flyout activates on WM_LBUTTONUP inside bounds.
     if (buttonIndex >= 0) {
         g_topBarMenuMouseTick = nowTick;
-        g_topBarMenuMouseConsumed = true;   // also swallows the matching button-up
+        g_topBarMenuMouseConsumed = true;
         g_topBarPressGen.fetch_add(1);
         const std::wstring buttonName = kTopBarFlyoutButtons[buttonIndex];
         {
@@ -41137,22 +41315,13 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                     }
                 }
             } catch (...) {}
-            // Yield ~1 compositor frame so DWM commits and begins rendering the
-            // GPU press-down animation before synchronous flyout ShowAt/Populate runs.
-            RunInBackground([buttonName] {
-                if (WaitForSingleObject(g_stopEvent, 16) == WAIT_OBJECT_0) return;
-                RunOnUiThread([buttonName] {
-                    try { ActivateTopBarFlyoutButton(buttonName); } catch (...) {}
-                });
-            });
         });
         return true;
     }
 
     if (!hitStartRaw && !hitSearchRaw) return false;
 
-    // Start & Search: same synced Frame 0 (83ms press-down) -> Frame 1 (toggle),
-    // with spring release on WM_LBUTTONUP.
+    // Start & Search: press-down animation on WM_LBUTTONDOWN; menu activates on WM_LBUTTONUP inside bounds.
     g_topBarMenuMouseTick = nowTick;
     g_topBarMenuMouseConsumed = true;
     g_topBarPressGen.fetch_add(1);
@@ -41185,43 +41354,6 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                 }
             }
         } catch (...) {}
-        RunInBackground([hitStart] {
-            if (WaitForSingleObject(g_stopEvent, 16) == WAIT_OBJECT_0) return;
-            RunOnUiThread([hitStart] {
-                g_flyoutOpeningGraceUntil.store(GetTickCount64() + 1200);
-                if (hitStart) {
-                    bool startWasOpen = g_startMenuKeyboardActive.load() ||
-                        (g_startMenuFlyout && g_startMenuFlyout.IsOpen());
-                    if (startWasOpen) {
-                        HideTopBarMenu(g_startMenuFlyout);
-                    } else {
-                        CloseAnyOpenChildFlyout();
-                        ShowStartMenuFlyout(false);
-                    }
-                } else {
-                    bool searchWasOpen = g_searchKeyboardActive.load() ||
-                        (g_searchFlyout && g_searchFlyout.IsOpen());
-                    if (searchWasOpen) {
-                        HideTopBarMenu(g_searchFlyout);
-                    } else {
-                        CloseAnyOpenChildFlyout();
-                        if (!g_searchButtonUsesWindows.load()) {
-                            ShowSearchFlyout();
-                        } else {
-                            RunInBackground([] {
-                                INPUT in[4]{};
-                                for (auto& e : in) e.type = INPUT_KEYBOARD;
-                                in[0].ki.wVk = VK_LWIN;
-                                in[1].ki.wVk = 'S';
-                                in[2].ki.wVk = 'S'; in[2].ki.dwFlags = KEYEVENTF_KEYUP;
-                                in[3].ki.wVk = VK_LWIN; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
-                                SendInput(4, in, sizeof(INPUT));
-                            });
-                        }
-                    }
-                }
-            });
-        });
     });
     return true;
 }
@@ -47655,6 +47787,12 @@ static void ApplyFlyoutCornersToTree(DependencyObject const& node, double r) {
                 nm == L"NotificationPopupCard" ||
                 nm == L"NotificationPopupCardBlurHost") {
                 SetElementCornerAndClip(fe, r, false);
+                if (nm == L"FlyoutBlurHost") {
+                    if (auto b = fe.try_as<wuxc::Border>()) {
+                        double pad = std::max(12.0, std::ceil(r * 0.6));
+                        b.Padding(Thickness{pad, pad, std::max(10.0, pad - 2.0), pad});
+                    }
+                }
                 if (nm == L"PART_BackgroundBorder") {
                     // Also round its ContentPresenter child (OS26 / OS27 GoldenGate target)
                     int nc = wuxm::VisualTreeHelper::GetChildrenCount(fe);
@@ -47686,16 +47824,30 @@ void ApplyUserFlyoutCornerOverrides(FrameworkElement const& scope) {
         // Walk up ancestors (ContentPresenter -> Border#PART_BackgroundBorder -> Grid -> FlyoutPresenter)
         try {
             DependencyObject cur = scope;
-            for (int depth = 0; depth < 8 && cur; ++depth) {
+            for (int depth = 0; depth < 16 && cur; ++depth) {
                 cur = wuxm::VisualTreeHelper::GetParent(cur);
                 if (!cur) break;
                 if (auto fe = cur.try_as<FrameworkElement>()) {
                     std::wstring nm(fe.Name());
+                    bool isFlyoutTemplateCp = false;
+                    if (fe.try_as<wuxc::ContentPresenter>() && !fe.try_as<wuxc::ScrollContentPresenter>()) {
+                        if (auto vp = wuxm::VisualTreeHelper::GetParent(fe).try_as<FrameworkElement>();
+                            vp && vp.Name() == L"PART_BackgroundBorder") {
+                            isFlyoutTemplateCp = true;
+                        }
+                    }
                     if (fe.try_as<wuxc::FlyoutPresenter>() ||
                         fe.try_as<wuxc::MenuFlyoutPresenter>() ||
-                        fe.try_as<wuxc::ContentPresenter>() ||
-                        nm == L"PART_BackgroundBorder") {
+                        isFlyoutTemplateCp ||
+                        nm == L"PART_BackgroundBorder" ||
+                        nm == L"FlyoutBlurHost") {
                         SetElementCornerAndClip(fe, r, false);
+                        if (nm == L"FlyoutBlurHost") {
+                            if (auto b = fe.try_as<wuxc::Border>()) {
+                                double pad = std::max(12.0, std::ceil(r * 0.6));
+                                b.Padding(Thickness{pad, pad, std::max(10.0, pad - 2.0), pad});
+                            }
+                        }
                     }
                 }
             }
@@ -47714,16 +47866,30 @@ void ApplyUserFlyoutCornerOverrides(FrameworkElement const& scope) {
             // Walk up to FlyoutPresenter / PART_BackgroundBorder if currently open
             try {
                 DependencyObject cur = strong;
-                for (int depth = 0; depth < 8 && cur; ++depth) {
+                for (int depth = 0; depth < 16 && cur; ++depth) {
                     cur = wuxm::VisualTreeHelper::GetParent(cur);
                     if (!cur) break;
                     if (auto fe = cur.try_as<FrameworkElement>()) {
                         std::wstring nm(fe.Name());
+                        bool isFlyoutTemplateCp = false;
+                        if (fe.try_as<wuxc::ContentPresenter>() && !fe.try_as<wuxc::ScrollContentPresenter>()) {
+                            if (auto vp = wuxm::VisualTreeHelper::GetParent(fe).try_as<FrameworkElement>();
+                                vp && vp.Name() == L"PART_BackgroundBorder") {
+                                isFlyoutTemplateCp = true;
+                            }
+                        }
                         if (fe.try_as<wuxc::FlyoutPresenter>() ||
                             fe.try_as<wuxc::MenuFlyoutPresenter>() ||
-                            fe.try_as<wuxc::ContentPresenter>() ||
-                            nm == L"PART_BackgroundBorder") {
+                            isFlyoutTemplateCp ||
+                            nm == L"PART_BackgroundBorder" ||
+                            nm == L"FlyoutBlurHost") {
                             SetElementCornerAndClip(fe, r, false);
+                            if (nm == L"FlyoutBlurHost") {
+                                if (auto b = fe.try_as<wuxc::Border>()) {
+                                    double pad = std::max(12.0, std::ceil(r * 0.6));
+                                    b.Padding(Thickness{pad, pad, std::max(10.0, pad - 2.0), pad});
+                                }
+                            }
                         }
                     }
                 }
@@ -48068,9 +48234,10 @@ static bool TryApplySettingLive(PCWSTR key) {
         return true;
     }
 
-    // TopBar height change: run the exact same full reload as Context Menu > Reload TopBar
-    // so the XAML popup host, AppBar work area, and clipping region never get clipped.
-    if (keyEq(L"barHeight")) {
+    // TopBar height or custom scaling change: run the exact same full reload as
+    // Context Menu > Reload TopBar so the XAML popup host, AppBar work area, and
+    // clipping region never get clipped.
+    if (keyEq(L"barHeight") || keyEq(L"topBarScale") || keyEq(L"topBarScaleMode")) {
         RunOnUiThread([] {
             try {
                 const std::wstring previous = g_settings.topBarBehaviour;
@@ -48120,65 +48287,6 @@ static bool TryApplySettingLive(PCWSTR key) {
         return true;
     }
 
-    // Live scale geometry
-    if (keyEq(L"topBarScale") || keyEq(L"topBarScaleMode")) {
-        g_settings.topBarScaleMode = GetStringSettingCopy(L"topBarScaleMode");
-        if (g_settings.topBarScaleMode != L"custom") g_settings.topBarScaleMode = L"auto";
-        if (g_settings.topBarScaleMode == L"auto") {
-            g_settings.topBarScale = GetAutoTopBarScale();
-        } else {
-            g_settings.topBarScale = ReadIntSetting(L"topBarScale", 0);
-            if (g_settings.topBarScale < 50 || g_settings.topBarScale > 300) {
-                g_settings.topBarScale = GetAutoTopBarScale();
-            }
-        }
-        g_settings.barHeightDip = std::max(
-            30, g_topbarHeightFromStyles > 0 ? g_topbarHeightFromStyles : ReadIntSetting(L"barHeight", 40));
-        g_dpiScale = g_settings.topBarScale / 100.0;
-        if (!std::isfinite(g_dpiScale) || g_dpiScale <= 0.0) g_dpiScale = 1.0;
-        g_barHeightPx = static_cast<int>(g_settings.barHeightDip * g_dpiScale + 0.5);
-
-        RECT monitorRect = GetBarMonitorRect();
-        double osScale = GetBarDpiScale();
-        if (!std::isfinite(osScale) || osScale <= 0.0) osScale = 1.0;
-        double widthDip = (monitorRect.right - monitorRect.left) / g_dpiScale;
-        double heightDip = static_cast<double>(g_settings.barHeightDip);
-        double scalerDipW = static_cast<double>(monitorRect.right - monitorRect.left) / osScale;
-        double scalerDipH = heightDip * g_dpiScale / osScale;
-        if (scalerDipW < 1.0) scalerDipW = 1.0;
-        if (scalerDipH < 1.0) scalerDipH = 1.0;
-
-        if (g_topBarPopupCanvas) {
-            try { g_topBarPopupCanvas.Width(scalerDipW); g_topBarPopupCanvas.Height(scalerDipH); } catch (...) {}
-        }
-        if (g_topBarPopup) {
-            try {
-                if (auto scaler = g_topBarPopup.Content().try_as<wuxc::Viewbox>()) {
-                    scaler.Width(scalerDipW);
-                    scaler.Height(scalerDipH);
-                    if (auto barContent = scaler.Child().try_as<FrameworkElement>()) {
-                        barContent.Width(widthDip);
-                        barContent.Height(heightDip);
-                    }
-                }
-            } catch (...) {}
-        }
-        PositionAppBar(g_topBarHwnd, g_barHeightPx);
-        if (g_topBarPopupHwnd && IsWindow(g_topBarPopupHwnd)) {
-            SetWindowPos(g_topBarPopupHwnd, nullptr, 0, 0,
-                         monitorRect.right - monitorRect.left, g_barHeightPx,
-                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-        }
-        if (g_rootElement) {
-            try { g_rootElement.UpdateLayout(); } catch (...) {}
-        }
-        AdaptTopBarHeightDensity();
-        AdaptNetworkButtonDensity();
-        ApplyAllControlStyles();
-        AdjustTaskButtonWidths();
-        UpdateCenterPanelAlignment();
-        return true;
-    }
 
     // Direct behavior flags
     if (keyEq(L"disableFlyoutAutoClose")) {
@@ -49886,7 +49994,7 @@ void BuildAppearancePage(wuxc::StackPanel& p) {
     }, L"", [] { ShowPage(s_currentPage); });
 
     if (scaleMode == L"custom") {
-        AddSliderRow(p, L"TopBar scale (%)", L"topBarScale", 50, 300, L"", 10);
+        AddSliderRow(p, L"TopBar scale (%)", L"topBarScale", 50, 300, L"", 5);
     }
 
     std::wstring heightWarning;
@@ -50372,21 +50480,33 @@ void BuildLayoutPage(wuxc::StackPanel& p) {
         auto btns = std::make_shared<std::vector<std::pair<std::wstring, wuxc::Button>>>();
         auto paintBtns = std::make_shared<std::function<void()>>();
         *paintBtns = [btns, curAlign] {
+            const bool isLt = IsTopBarLightMode();
             auto acc = GetSystemAccentColor();
             const double lum = 0.2126 * (acc.R / 255.0) + 0.7152 * (acc.G / 255.0) + 0.0722 * (acc.B / 255.0);
             uint8_t fg = lum > 0.55 ? 0x10 : 0xFF;
+            auto unselBg      = isLt ? MakeSolid(0x10, 0x00, 0x00, 0x00) : MakeSolid(0x16, 0xFF, 0xFF, 0xFF);
+            auto unselHover   = isLt ? MakeSolid(0x1A, 0x00, 0x00, 0x00) : MakeSolid(0x28, 0xFF, 0xFF, 0xFF);
+            auto unselPressed = isLt ? MakeSolid(0x24, 0x00, 0x00, 0x00) : MakeSolid(0x36, 0xFF, 0xFF, 0xFF);
+            auto unselBorder  = isLt ? MakeSolid(0x22, 0x00, 0x00, 0x00) : MakeSolid(0x22, 0xFF, 0xFF, 0xFF);
+            auto unselFg      = isLt ? MakeSolid(0xE6, 0x14, 0x14, 0x14) : MakeSolid(0xEA, 0xFF, 0xFF, 0xFF);
             for (auto& [id, b] : *btns) {
                 bool sel = (*curAlign == id);
-                b.Background(sel ? MakeSolid(0xFF, acc.R, acc.G, acc.B) : MakeSolid(0x16, 0xFF, 0xFF, 0xFF));
-                b.BorderBrush(sel ? MakeSolid(0x00, 0, 0, 0) : MakeSolid(0x22, 0xFF, 0xFF, 0xFF));
+                b.Tag(sel ? winrt::box_value(winrt::hstring(L"AccentPrimaryButton")) : nullptr);
+                b.Background(sel ? MakeSolid(0xFF, acc.R, acc.G, acc.B) : unselBg);
+                b.BorderBrush(sel ? MakeSolid(0x00, 0, 0, 0) : unselBorder);
                 b.BorderThickness(sel ? Thickness{ 0, 0, 0, 0 } : Thickness{ 1, 1, 1, 1 });
                 b.Resources().Insert(winrt::box_value(winrt::hstring(L"ButtonBackground")), b.Background());
                 b.Resources().Insert(winrt::box_value(winrt::hstring(L"ButtonBackgroundPointerOver")),
-                    sel ? MakeSolid(0xFF, acc.R, acc.G, acc.B) : MakeSolid(0x28, 0xFF, 0xFF, 0xFF));
+                    sel ? MakeSolid(0xFF, acc.R, acc.G, acc.B) : unselHover);
                 b.Resources().Insert(winrt::box_value(winrt::hstring(L"ButtonBackgroundPressed")),
-                    sel ? MakeSolid(0xE0, acc.R, acc.G, acc.B) : MakeSolid(0x36, 0xFF, 0xFF, 0xFF));
+                    sel ? MakeSolid(0xE0, acc.R, acc.G, acc.B) : unselPressed);
+                auto fgBrush = sel ? MakeSolid(0xFF, fg, fg, fg) : unselFg;
+                b.Foreground(fgBrush);
+                b.Resources().Insert(winrt::box_value(winrt::hstring(L"ButtonForeground")), fgBrush);
+                b.Resources().Insert(winrt::box_value(winrt::hstring(L"ButtonForegroundPointerOver")), fgBrush);
+                b.Resources().Insert(winrt::box_value(winrt::hstring(L"ButtonForegroundPressed")), fgBrush);
                 if (auto tb = b.Content().try_as<wuxc::TextBlock>()) {
-                    tb.Foreground(sel ? MakeSolid(0xFF, fg, fg, fg) : MakeSolid(0xEA, 0xFF, 0xFF, 0xFF));
+                    tb.Foreground(fgBrush);
                 }
             }
         };
@@ -51205,10 +51325,16 @@ void BuildUiAlignmentPage(wuxc::StackPanel& p) {
             btn.Padding(Thickness{ 0, 6, 0, 6 });
             btn.Margin(Thickness{ 4, 0, 0, 0 });
             btn.HorizontalContentAlignment(HorizontalAlignment::Center);
-            btn.Content(MakeLabel(btnLabels[i], 12, true));
+            auto btnLbl = MakeLabel(btnLabels[i], 12, true);
+            btn.Content(btnLbl);
             if (current == btnIds[i]) {
                 auto a = GetSystemAccentColor();
+                const double lum = 0.2126 * (a.R / 255.0) + 0.7152 * (a.G / 255.0) + 0.0722 * (a.B / 255.0);
+                uint8_t fg = lum > 0.55 ? 0x10 : 0xFF;
+                auto fgB = MakeSolid(0xFF, fg, fg, fg);
                 btn.Background(MakeSolid(0xFF, a.R, a.G, a.B));
+                btn.Foreground(fgB);
+                btnLbl.Foreground(fgB);
                 btn.Tag(winrt::box_value(winrt::hstring(L"AccentPrimaryButton")));
             } else {
                 const bool isLtBtn = IsTopBarLightMode();
@@ -62643,10 +62769,13 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
     {
         bool ethConn = ethernet::IsConnected(true);
         g_ethernetConnected.store(ethConn);
-        wuxc::FontIcon ethIcon;
+        wuxc::TextBlock ethIcon;
         ethIcon.Name(L"EthernetIcon");
-        ethIcon.Glyph(L"\uE839");
+        ethIcon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
+        ethIcon.Text(L"\uE839");
         ethIcon.FontSize(15);
+        ethIcon.Foreground(IconColorBrush());
+        try { ethIcon.IsColorFontEnabled(false); } catch (...) {}
         ethIcon.VerticalAlignment(VerticalAlignment::Center);
         ethIcon.HorizontalAlignment(HorizontalAlignment::Center);
         g_ethernetButton = MakeControlButton(
