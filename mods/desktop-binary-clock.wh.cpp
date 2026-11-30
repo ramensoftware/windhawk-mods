@@ -1,12 +1,11 @@
 // ==WindhawkMod==
 // @id              desktop-binary-clock
 // @name            Desktop Binary Clock Widget
-// @description     Renders a customizable BCD binary clock sitting on the desktop behind icons and open windows, with sun and moon indicators and optional solid background.
-// @version         1.0.8
-// @author          OnlyGhoul
-// @github          https://github.com/OnlyGhoul
+// @description     Renders a customizable BCD binary clock sitting on the desktop behind icons and open windows, with sun and moon indicators, optional solid background, scheduled audio cues, and single-instance protection.
+// @version         1.1.0
+// @author          Gemini
 // @include         explorer.exe
-// @compilerOptions -lgdi32 -luser32
+// @compilerOptions -lgdi32 -luser32 -lwinmm
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -32,6 +31,7 @@ Open the **Settings** tab to adjust:
 * **Background Style:** Choose **None** or **Solid**, along with background color, opacity, corner radius, padding, and border
 * **Appearance:** Dot size, spacing, shape (Circle or Rounded Square), active/inactive colors, and opacity
 * **Time & Icons:** 12-hour vs. 24-hour mode and Sun/Moon toggle
+* **Audio Cues:** Play a system chime or a custom `.wav` file at specific times (`HH:MM` or `HH:MM:SS`, comma-separated)
 */
 // ==/WindhawkModReadme==
 
@@ -111,19 +111,47 @@ Open the **Settings** tab to adjust:
   $name: Use 12-Hour Format
 - showSunMoon: true
   $name: Show Sun (AM) / Moon (PM) Icon by Seconds
+- enableAudioCues: false
+  $name: Enable Audio Cues
+  $description: Play an audio cue at configured times.
+- cueTimes: "09:00, 12:00, 17:00"
+  $name: Cue Times (24h HH:MM or HH:MM:SS)
+  $description: Comma-separated times in 24-hour format (e.g., "09:00, 13:30" or "08:00:00, 18:15:30").
+- audioSource: chime
+  $name: Audio Cue Source
+  $description: Use a built-in system chime or play a custom WAV file.
+  $options:
+    - chime: System Chime
+    - wav: Custom WAV File
+- wavFilePath: ""
+  $name: Custom WAV File Path
+  $description: Full path to a .wav audio file (used when Audio Cue Source is set to Custom WAV File).
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <mmsystem.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <sstream>
 #include <string>
 #include <vector>
 
 enum class BackgroundMode {
     None,
     Solid
+};
+
+enum class AudioCueSource {
+    Chime,
+    WavFile
+};
+
+struct ScheduledCueTime {
+    int hour = 0;
+    int minute = 0;
+    int second = 0;
 };
 
 struct ClockSettings {
@@ -149,16 +177,74 @@ struct ClockSettings {
     BYTE inactiveAlpha = 70;
     bool use12Hour = true;
     bool showSunMoon = true;
+    bool enableAudioCues = false;
+    std::vector<ScheduledCueTime> cueTimes;
+    AudioCueSource audioSource = AudioCueSource::Chime;
+    std::wstring wavFilePath;
 };
 
 static ClockSettings g_settings;
+static HANDLE g_hSingleInstanceMutex = NULL;
+static std::atomic<bool> g_isPrimaryOwner{false};
 static HANDLE g_hThread = NULL;
 static HWND g_hClockWnd = NULL;
 static std::atomic<bool> g_running{false};
+static int g_lastCueDay = -1;
+static int g_lastCueSecOfDay = -1;
 
 constexpr UINT WM_APP_UPDATE_SETTINGS = WM_APP + 1;
 constexpr UINT_PTR TIMER_ID = 1001;
 constexpr wchar_t WND_CLASS_NAME[] = L"WindhawkDesktopBinaryClockWnd";
+constexpr wchar_t SINGLE_INSTANCE_MUTEX_NAME[] = L"Local\\WindhawkDesktopBinaryClockSingleInstance";
+
+std::wstring TrimWhitespace(const std::wstring& s) {
+    size_t start = s.find_first_not_of(L" \t\r\n");
+    if (start == std::wstring::npos) return L"";
+    size_t end = s.find_last_not_of(L" \t\r\n");
+    return s.substr(start, end - start + 1);
+}
+
+bool ParseSingleTimeToken(const std::wstring& token, ScheduledCueTime& outTime) {
+    std::wstring clean = TrimWhitespace(token);
+    if (clean.empty()) return false;
+
+    std::vector<int> parts;
+    std::wstringstream ss(clean);
+    std::wstring item;
+    while (std::getline(ss, item, L':')) {
+        std::wstring p = TrimWhitespace(item);
+        if (p.empty()) return false;
+        for (wchar_t ch : p) {
+            if (!iswdigit(ch)) return false;
+        }
+        parts.push_back(_wtoi(p.c_str()));
+    }
+
+    if (parts.size() != 2 && parts.size() != 3) return false;
+    int h = parts[0];
+    int m = parts[1];
+    int s = (parts.size() == 3) ? parts[2] : 0;
+
+    if (h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) return false;
+
+    outTime = ScheduledCueTime{h, m, s};
+    return true;
+}
+
+std::vector<ScheduledCueTime> ParseCueTimesList(PCWSTR rawStr) {
+    std::vector<ScheduledCueTime> result;
+    if (!rawStr) return result;
+
+    std::wstringstream ss(rawStr);
+    std::wstring token;
+    while (std::getline(ss, token, L',')) {
+        ScheduledCueTime parsed;
+        if (ParseSingleTimeToken(token, parsed)) {
+            result.push_back(parsed);
+        }
+    }
+    return result;
+}
 
 COLORREF ParseHexColor(PCWSTR hexStr, COLORREF fallback) {
     if (!hexStr) return fallback;
@@ -188,6 +274,12 @@ BackgroundMode ParseBackgroundMode(PCWSTR modeStr) {
     if (!modeStr) return BackgroundMode::None;
     if (wcscmp(modeStr, L"solid") == 0) return BackgroundMode::Solid;
     return BackgroundMode::None;
+}
+
+AudioCueSource ParseAudioCueSource(PCWSTR srcStr) {
+    if (!srcStr) return AudioCueSource::Chime;
+    if (wcscmp(srcStr, L"wav") == 0) return AudioCueSource::WavFile;
+    return AudioCueSource::Chime;
 }
 
 void LoadSettings() {
@@ -239,6 +331,49 @@ void LoadSettings() {
     g_settings.inactiveAlpha = ClampByte(Wh_GetIntSetting(L"inactiveAlpha"));
     g_settings.use12Hour = Wh_GetIntSetting(L"use12Hour") != 0;
     g_settings.showSunMoon = Wh_GetIntSetting(L"showSunMoon") != 0;
+
+    g_settings.enableAudioCues = Wh_GetIntSetting(L"enableAudioCues") != 0;
+
+    PCWSTR cueTimesStr = Wh_GetStringSetting(L"cueTimes");
+    g_settings.cueTimes = ParseCueTimesList(cueTimesStr);
+    Wh_FreeStringSetting(cueTimesStr);
+
+    PCWSTR audioSrcStr = Wh_GetStringSetting(L"audioSource");
+    g_settings.audioSource = ParseAudioCueSource(audioSrcStr);
+    Wh_FreeStringSetting(audioSrcStr);
+
+    PCWSTR wavPathStr = Wh_GetStringSetting(L"wavFilePath");
+    g_settings.wavFilePath = wavPathStr ? TrimWhitespace(wavPathStr) : L"";
+    Wh_FreeStringSetting(wavPathStr);
+}
+
+void PlayAudioCue() {
+    if (g_settings.audioSource == AudioCueSource::WavFile && !g_settings.wavFilePath.empty()) {
+        if (PlaySoundW(g_settings.wavFilePath.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT)) {
+            return;
+        }
+    }
+    MessageBeep(MB_OK);
+}
+
+void CheckAndTriggerAudioCues(const SYSTEMTIME& st) {
+    if (!g_settings.enableAudioCues || g_settings.cueTimes.empty()) return;
+
+    int dayKey = st.wYear * 10000 + st.wMonth * 100 + st.wDay;
+    int secOfDay = (st.wHour * 3600) + (st.wMinute * 60) + st.wSecond;
+
+    if (dayKey == g_lastCueDay && secOfDay == g_lastCueSecOfDay) {
+        return;
+    }
+
+    for (const auto& cue : g_settings.cueTimes) {
+        if (cue.hour == st.wHour && cue.minute == st.wMinute && cue.second == st.wSecond) {
+            g_lastCueDay = dayKey;
+            g_lastCueSecOfDay = secOfDay;
+            PlayAudioCue();
+            break;
+        }
+    }
 }
 
 int GetSideIndicatorWidth() {
@@ -643,6 +778,7 @@ void RenderClock(HWND hWnd) {
 
     SYSTEMTIME st;
     GetLocalTime(&st);
+    CheckAndTriggerAudioCues(st);
 
     bool isPM = st.wHour >= 12;
     int hour = st.wHour;
@@ -826,10 +962,30 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
 }
 
 BOOL Wh_ModInit() {
+    g_hSingleInstanceMutex = CreateMutexW(nullptr, FALSE, SINGLE_INSTANCE_MUTEX_NAME);
+    if (!g_hSingleInstanceMutex) {
+        return TRUE;
+    }
+
+    DWORD waitRes = WaitForSingleObject(g_hSingleInstanceMutex, 0);
+    if (waitRes != WAIT_OBJECT_0 && waitRes != WAIT_ABANDONED) {
+        // Another explorer.exe instance already owns the clock widget
+        g_isPrimaryOwner = false;
+        return TRUE;
+    }
+
+    g_isPrimaryOwner = true;
     LoadSettings();
     g_running = true;
     g_hThread = CreateThread(nullptr, 0, ClockThreadProc, nullptr, 0, nullptr);
-    return g_hThread != nullptr;
+    if (!g_hThread) {
+        g_running = false;
+        g_isPrimaryOwner = false;
+        ReleaseMutex(g_hSingleInstanceMutex);
+        CloseHandle(g_hSingleInstanceMutex);
+        g_hSingleInstanceMutex = NULL;
+    }
+    return TRUE;
 }
 
 void Wh_ModUninit() {
@@ -842,9 +998,17 @@ void Wh_ModUninit() {
         CloseHandle(g_hThread);
         g_hThread = NULL;
     }
+    if (g_hSingleInstanceMutex) {
+        if (g_isPrimaryOwner.exchange(false)) {
+            ReleaseMutex(g_hSingleInstanceMutex);
+        }
+        CloseHandle(g_hSingleInstanceMutex);
+        g_hSingleInstanceMutex = NULL;
+    }
 }
 
 void Wh_ModSettingsChanged() {
+    if (!g_isPrimaryOwner.load()) return;
     LoadSettings();
     if (g_hClockWnd) {
         PostMessageW(g_hClockWnd, WM_APP_UPDATE_SETTINGS, 0, 0);
