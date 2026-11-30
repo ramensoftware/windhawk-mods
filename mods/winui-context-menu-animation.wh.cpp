@@ -10,7 +10,7 @@
 // @author          crazyboyybs
 // @github          https://github.com/crazyboyybs
 // @include         *
-// @compilerOptions -lgdi32 -lcomctl32 -lmsimg32 -ldwmapi -ldcomp -ld2d1
+// @compilerOptions -fms-extensions -lgdi32 -lcomctl32 -lmsimg32 -ldwmapi -ldcomp -ld2d1
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -79,8 +79,8 @@
 
 // ==WindhawkModReadme==
 /*
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Menu%20de%20Contexto%20com%20Anima%C3%A7%C3%A3o%20WinUI.gif)
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Menu%20de%20Contexto%202%20com%20Anima%C3%A7%C3%A3o%20WinUI.gif)
+![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20Menus.gif)
+![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20ComboBox.gif)
 # WinUI Context Menu Animation
 
 ## English
