@@ -4,7 +4,7 @@
 // @name:zh-CN      流光启动台
 // @description     A fullscreen Start replacement with expanded groups, free group layout, manual and web entries, themes, bilingual UI and instant search
 // @description:zh-CN 全屏应用启动器：展开分组、自由分组布局、手动与网址入口、主题、中英双语与即时搜索
-// @version         1.5.11
+// @version         1.5.12
 // @author          Fangyu Guo (ryjs)
 // @github          https://github.com/ryjs140
 // @homepage        https://github.com/ryjs140/ryjs-launchpad
@@ -54,7 +54,7 @@ saved in the built-in window. Use either page, not both for the same setting.
 - Add entry accepts programs, shortcuts, Remote Desktop files, Store apps
   and web addresses. Edit entry saves aliases, arguments and working folders.
   Rename/Restore original name change only the Lumiflow display name.
-  Website icons are fetched when missing or manually refreshed and cached locally.
+  Website icons are fetched when you save or refresh an entry and cached locally.
   Pictures you choose are saved inside the mod's storage.
 - Launcher labels and menus use white text with independently adjustable shadow and outline.
   New discoveries never insert themselves into an existing arrangement.
@@ -126,7 +126,7 @@ of a macOS app grid, with instant search and a blurred background.
   drag, open or remove them together.
 - **Entries beyond Start.** Add programs, shortcuts, Remote Desktop files,
   Store apps and web addresses, with your own name, arguments, working folder
-  and icon. Website icons are fetched once and cached locally.
+  and icon. Website icons are fetched when you save or refresh an entry and cached locally.
 - **Right-click menu.** Open, run as administrator, open the file location
   or the shortcut location, change the icon, pin or unpin, or remove an app
   from the grid.
@@ -224,15 +224,15 @@ Clicking outside the icons or switching to another window closes it.
 ## Data and network
 - No telemetry and no analytics. Lumiflow does not send anything anywhere except
   the requests described next.
-- Website icon requests run after an app-list load whenever the launcher finds a
-  web entry without a cached icon, including the first automatic load after
-  Explorer starts and even if you never open the launcher. This includes direct
-  web entries and eligible `.url` / browser-shortcut entries discovered on the
-  Desktop and Public Desktop. Saving or manually refreshing an entry also
-  requests its icon. **Background website icon download**, on the Grid page of
-  the built-in settings window (Website icons group) and on Windhawk's settings
-  page, turns the automatic app-list requests off; saving and manual refresh
-  still download, and cached icons still work. The default is on.
+- Website icons are requested when you save an entry or choose Refresh website
+  icon / Restore original icon. In addition, **Background website icon
+  download** (off by default), on the Grid page of the built-in settings window
+  (Website icons group) and on Windhawk's settings page, lets each app-list load
+  request missing icons for web entries, including the first automatic load
+  after Explorer starts and even if you never open the launcher. That includes
+  direct web entries and eligible `.url` / browser-shortcut entries discovered
+  on the Desktop and Public Desktop. Saving and manual refresh still download
+  with the option off, and cached icons still work.
   The page is read to find its declared icon, with `/favicon.ico` as the
   fallback. Declared icons can be hosted on a different server than the page
   you entered (a CDN, a third party, or a private/intranet host). Requests have
@@ -882,12 +882,13 @@ SOFTWARE.
     pointer moves away from the icon centre. At 80, a small movement lights the facing edge.
   $name:zh-CN: 光效触发距离
   $description:zh-CN: 设置指针在应用图标外多远仍可触发光效，以及离开图标中心时边缘的响应速度。调到 80 后，稍微移动指针即可点亮对应方向的边缘。
-- webIconBackgroundFetch: true
+- webIconBackgroundFetch: false
   $name: Background website icon download
-  $description: Fetch missing icons for websites and desktop URL shortcuts after the app list loads. Turn off to
-    allow downloads only when you save or manually refresh an entry; cached icons still work.
+  $description: Fetch missing icons for websites and desktop URL shortcuts after the app list loads. Off by default;
+    turn it on to let an app-list load request them, or leave it off to download only when you save or manually
+    refresh an entry. Cached icons still work.
   $name:zh-CN: 后台下载网站图标
-  $description:zh-CN: 应用列表加载后，为网站及桌面 URL 快捷方式获取缺失图标。关闭后仅在保存条目或手动刷新时联网下载；已缓存图标仍可使用。
+  $description:zh-CN: 应用列表加载后，为网站及桌面 URL 快捷方式获取缺失图标。默认关闭；开启后应用列表加载时会自动联网，关闭时仅在保存条目或手动刷新时下载；已缓存图标仍可使用。
 */
 // ==/WindhawkModSettings==
 
@@ -1111,7 +1112,7 @@ inline constexpr Resource resources[] = {
     {L"Export layout file", L"导出当前布局文件"},
     {L"Export material", L"导出材质"},
     {L"Export…", L"导出…"},
-    {L"Fetch missing icons for websites and desktop URL shortcuts after the app list loads. Turn off to allow downloads only when you save or manually refresh an entry; cached icons still work.", L"应用列表加载后，为网站及桌面 URL 快捷方式获取缺失图标。关闭后仅在保存条目或手动刷新时联网下载；已缓存图标仍可使用。"},
+    {L"Fetch missing icons for websites and desktop URL shortcuts after the app list loads. Off by default; turn it on to let an app-list load request them, or leave it off to download only when you save or manually refresh an entry. Cached icons still work.", L"应用列表加载后，为网站及桌面 URL 快捷方式获取缺失图标。默认关闭；开启后应用列表加载时会自动联网，关闭时仅在保存条目或手动刷新时下载；已缓存图标仍可使用。"},
     {L"File or web address", L"文件路径或网址"},
     {L"Fill small icons", L"放大小图标"},
     {L"Fills the controls below with a tuned starting point. Custom keeps them as they are.", L"只填充下面的模糊、透明度与质感，不改着色颜色；选“自定义”则保持当前值。"},
@@ -3215,7 +3216,7 @@ struct Settings {
     AppSource source = AppSource::AllApps;
     std::wstring monitor = L"mouse";
     std::wstring program;
-    bool webIconBackgroundFetch = true;
+    bool webIconBackgroundFetch = false;
     bool powerBar = true;
     bool powerShown[std::size(kPower)] = {true, true, true, true, true, true};  // By action ID.
     PowerOrder powerOrder = DefaultPowerOrder();
@@ -3373,7 +3374,7 @@ void LoadSettings() {
                                      : AppSource::AllApps;
     s.monitor = GetStringSetting(L"monitor");
     s.program = GetStringSetting(L"program");
-    s.webIconBackgroundFetch = IntSetting(L"webIconBackgroundFetch", 1) != 0;
+    s.webIconBackgroundFetch = IntSetting(L"webIconBackgroundFetch", 0) != 0;
     s.powerBar = IntSetting(L"powerBar", 1) != 0;
     s.powerOrder = ParsePowerOrder(GetStringSetting(L"powerOrder"));
     for (int i : DefaultPowerOrder()) {
@@ -12342,7 +12343,7 @@ static std::vector<SetField> Set_MakeFields() {
 {K::Number, L"powerShadowOpacity", L"Power icon shadow opacity", L"Shadow strength behind the power dock glyphs. It is separate from the text shadow.", L"72", {}, 0, 100, 3, L"Power icon shadow"},
 {K::Number, L"powerShadowBlur", L"Power icon shadow blur", L"Blur radius for the power dock glyphs, at 100% display scaling.", L"2", {}, 0, 6, 3, L"Power icon shadow"},
 {K::Number, L"glowDistance", L"Glow trigger distance", L"Sets how far the nearest app icon reacts outside its bounds and how quickly its rim lights as the pointer moves away from the icon centre. At 80, a small movement lights the facing edge.", L"24", {}, 0, 80, 2, L"Appearance"},
-{K::Check, L"webIconBackgroundFetch", L"Background website icon download", L"Fetch missing icons for websites and desktop URL shortcuts after the app list loads. Turn off to allow downloads only when you save or manually refresh an entry; cached icons still work.", L"1", {}, 0, 100, 1, L"Website icons"},
+{K::Check, L"webIconBackgroundFetch", L"Background website icon download", L"Fetch missing icons for websites and desktop URL shortcuts after the app list loads. Off by default; turn it on to let an app-list load request them, or leave it off to download only when you save or manually refresh an entry. Cached icons still work.", L"0", {}, 0, 100, 1, L"Website icons"},
 // Custom settings end
 {K::Choice, L"interfaceLanguage", L"Interface language", L"Follow Windows display language. Save to apply; app names stay unchanged.", L"auto", {{L"auto", L"Automatic (Windows)"}, {L"zh-CN", L"Simplified Chinese"}, {L"en", L"English"}}, 0, 100, 2, L"Language"},
 {K::Choice, L"uiFont", L"Interface font", L"Choose a locally installed font. Applies to text only; symbol icons use their own font.", L"auto", {{L"auto", L"Automatic (language default)"}}, 0, 100, 2, L"Typography"},
@@ -18661,7 +18662,7 @@ try {
 }
 [IO.File]::WriteAllText((Join-Path $work 'result.ini'),$resultText,[Text.Encoding]::Unicode)
 )RYJS_BACKUP";
-constexpr wchar_t kFullBackupDefaults[] = LR"RYJS_DEFAULTS({"interfaceLanguage": "auto", "uiFont": "auto", "winKeyAction": "grid", "shiftWinKeyAction": "start", "startButtonAction": "grid", "program": "", "monitor": "mouse", "appSource": "allApps", "gridLayout": "groups", "gridColumns": "0", "globalColumns": "0", "coverScreen": "0", "gridIconSize": "56", "showLabels": "1", "normalizeIcons": "1", "blurMode": "custom", "blurAmount": "60", "backgroundOpacity": "30", "tintColor": "#000000", "glowStrength": "60", "chromeOpacity": "90", "powerBar": "1", "dockAlignment": "center", "powerButtons.lock": "1", "powerButtons.signOut": "1", "powerButtons.sleep": "1", "powerButtons.hibernate": "1", "powerButtons.restart": "1", "powerButtons.shutDown": "1", "powerNoConfirm": "0", "powerWarning": "1", "powerWarningActions.lock": "0", "powerWarningActions.signOut": "1", "powerWarningActions.sleep": "0", "powerWarningActions.hibernate": "0", "powerWarningActions.restart": "1", "powerWarningActions.shutDown": "1", "powerWarningFollow": "mouse", "powerWarningColor": "#A91223", "powerWarningStrength": "78", "powerWarningSpread": "100", "powerWarningEdge": "65", "powerWarningBleed": "15", "wiggle": "1", "holdTime": "420", "animations": "1", "settingsGlass": "1", "nativeSettingsTitleBar": "0", "settingsTrayIcon": "1", "gpuPresenter": "1", "performanceLogging": "0", "frameRateLimit": "0", "openDuration": "280", "closeDuration": "180", "animationEasing": "settle", "reducedMotion": "0", "labelFontSize": "13", "horizontalSpacing": "56", "verticalSpacing": "16", "groupWidth": "0", "groupSpacing": "32", "groupFlow": "columns", "groupNavigation": "scroll", "folderDuration": "180", "themeMode": "custom", "backgroundDim": "0", "launchpadAnimation": "iconFlyIn", "powerOrder": "lock,signOut,sleep,hibernate,restart,shutDown", "textShadowOpacity": "72", "textShadowBlur": "2", "textOutlineOpacity": "75", "textOutlineWidth": "1", "materialPreset": "Default", "materialPresetName": "", "materialUserPresets": "", "materialBlur": "36", "materialSaturation": "100", "materialBrightness": "100", "materialContrast": "100", "materialLuminosity": "0", "materialNoise": "0", "materialNoiseScale": "100", "powerShadowOpacity": "72", "powerShadowBlur": "2", "glowDistance": "24", "webIconBackgroundFetch": "1"})RYJS_DEFAULTS";
+constexpr wchar_t kFullBackupDefaults[] = LR"RYJS_DEFAULTS({"interfaceLanguage": "auto", "uiFont": "auto", "winKeyAction": "grid", "shiftWinKeyAction": "start", "startButtonAction": "grid", "program": "", "monitor": "mouse", "appSource": "allApps", "gridLayout": "groups", "gridColumns": "0", "globalColumns": "0", "coverScreen": "0", "gridIconSize": "56", "showLabels": "1", "normalizeIcons": "1", "blurMode": "custom", "blurAmount": "60", "backgroundOpacity": "30", "tintColor": "#000000", "glowStrength": "60", "chromeOpacity": "90", "powerBar": "1", "dockAlignment": "center", "powerButtons.lock": "1", "powerButtons.signOut": "1", "powerButtons.sleep": "1", "powerButtons.hibernate": "1", "powerButtons.restart": "1", "powerButtons.shutDown": "1", "powerNoConfirm": "0", "powerWarning": "1", "powerWarningActions.lock": "0", "powerWarningActions.signOut": "1", "powerWarningActions.sleep": "0", "powerWarningActions.hibernate": "0", "powerWarningActions.restart": "1", "powerWarningActions.shutDown": "1", "powerWarningFollow": "mouse", "powerWarningColor": "#A91223", "powerWarningStrength": "78", "powerWarningSpread": "100", "powerWarningEdge": "65", "powerWarningBleed": "15", "wiggle": "1", "holdTime": "420", "animations": "1", "settingsGlass": "1", "nativeSettingsTitleBar": "0", "settingsTrayIcon": "1", "gpuPresenter": "1", "performanceLogging": "0", "frameRateLimit": "0", "openDuration": "280", "closeDuration": "180", "animationEasing": "settle", "reducedMotion": "0", "labelFontSize": "13", "horizontalSpacing": "56", "verticalSpacing": "16", "groupWidth": "0", "groupSpacing": "32", "groupFlow": "columns", "groupNavigation": "scroll", "folderDuration": "180", "themeMode": "custom", "backgroundDim": "0", "launchpadAnimation": "iconFlyIn", "powerOrder": "lock,signOut,sleep,hibernate,restart,shutDown", "textShadowOpacity": "72", "textShadowBlur": "2", "textOutlineOpacity": "75", "textOutlineWidth": "1", "materialPreset": "Default", "materialPresetName": "", "materialUserPresets": "", "materialBlur": "36", "materialSaturation": "100", "materialBrightness": "100", "materialContrast": "100", "materialLuminosity": "0", "materialNoise": "0", "materialNoiseScale": "100", "powerShadowOpacity": "72", "powerShadowBlur": "2", "glowDistance": "24", "webIconBackgroundFetch": "0"})RYJS_DEFAULTS";
 std::wstring_view DeclaredSettingDefault(std::wstring_view key) {
     static constexpr std::pair<std::wstring_view, std::wstring_view> defaults[] = {
         {L"animationEasing", L"settle"},
@@ -18747,7 +18748,7 @@ std::wstring_view DeclaredSettingDefault(std::wstring_view key) {
         {L"tintColor", L"#000000"},
         {L"uiFont", L"auto"},
         {L"verticalSpacing", L"16"},
-        {L"webIconBackgroundFetch", L"1"},
+        {L"webIconBackgroundFetch", L"0"},
         {L"wiggle", L"1"},
         {L"winKeyAction", L"grid"},
     };
@@ -19626,9 +19627,9 @@ bool IsKeyboardShow(int showMethod, int showFlags) {
 // Windhawk calls Wh_ModInit on Explorer's initial thread, before the shell
 // creates Shell_TrayWnd or the XAML taskbar. Blocking there delays the desktop
 // and the taskbar, and after a Windows update a twinui.pcshell.dll symbol
-// download can take minutes. All of that work therefore runs on this one
-// worker thread: the storage check and one-time migration, symbol resolution,
-// hook application, and the launcher and keyboard threads.
+// download can take minutes. Wh_ModInit therefore only creates handles; the
+// worker that does the slow work is started from Wh_ModAfterInit, after the
+// engine's implicit hook apply, so every explicit apply is legal.
 //
 // Until the worker reports ready, the mod installs no hook, creates no window
 // and starts no thread of its own, so the native Start menu keeps working and
@@ -21471,7 +21472,7 @@ void StartupFail(PCWSTR reason) {
     STARTUP_LOG(L"failed reason=%s; native Start stays available", reason);
 }
 
-// Runs on the startup worker created by Wh_ModInit. Order matters: storage
+// Runs on the startup worker created by Wh_ModAfterInit. Order matters: storage
 // first (settings and the launcher need it), then the symbol that decides
 // whether Start can be replaced at all, then the hook application, then the UI
 // threads. Everything that can block lives here, off Explorer's startup path.
@@ -21522,8 +21523,15 @@ DWORD WINAPI StartupThread(void*) {
 
     StartupSetPhase(StartupPhase::kInstallingHooks);
     step = GetTickCount64();
-    // HookSymbols only queues hooks; the engine applies them when Wh_ModInit
-    // returns, which has long happened, so apply them explicitly here.
+    // HookSymbols only queues hooks. The worker itself starts in
+    // Wh_ModAfterInit, after the engine's implicit apply, so every explicit
+    // apply below is inside the window the API allows. Check the abort flag
+    // immediately before each apply: Wh_ModBeforeUninit has already returned
+    // by the time this can race with unload, and no hook may be applied then.
+    if (g_startupAbort.load()) {
+        STARTUP_LOG(L"aborted before apply");
+        return 0;
+    }
     const bool applied = Wh_ApplyHookOperations();
     STARTUP_LOG(L"show-startview hook applied=%d elapsed=%llu ms", applied,
                 GetTickCount64() - step);
@@ -21540,8 +21548,13 @@ DWORD WINAPI StartupThread(void*) {
     step = GetTickCount64();
     auto hadLoadHook = g_xamlLoadLibraryOriginal;
     const bool xamlHooks = HookXamlStartVisibility();
-    if (xamlHooks || (!hadLoadHook && g_xamlLoadLibraryOriginal))
+    if (xamlHooks || (!hadLoadHook && g_xamlLoadLibraryOriginal)) {
+        if (g_startupAbort.load()) {
+            STARTUP_LOG(L"aborted before xaml apply");
+            return 0;
+        }
         Wh_ApplyHookOperations();
+    }
     STARTUP_LOG(
         L"xaml-start hooks=%d toggle=%d visibility=%d loader=%d elapsed=%llu ms",
         xamlHooks, g_xamlStartToggleOriginal != nullptr,
@@ -21563,7 +21576,14 @@ DWORD WINAPI StartupThread(void*) {
         CreateThread(nullptr, 0, KeyThread, nullptr, 0, &g_keyThreadId);
     if (!g_keyThread)
         STARTUP_LOG(L"keyboard thread failed error=%lu", GetLastError());
-    const DWORD uiWait = WaitForSingleObject(g_readyEvent, 15000);
+    // Wake on the abort event as well: unload must not wait out the full
+    // launcher timeout while this worker is only waiting for its window.
+    HANDLE uiWaits[2] = {g_readyEvent, g_startupAbortEvent};
+    const DWORD uiWait = WaitForMultipleObjects(2, uiWaits, FALSE, 15000);
+    if (uiWait == WAIT_OBJECT_0 + 1 || g_startupAbort.load()) {
+        STARTUP_LOG(L"aborted while waiting for launcher");
+        return 0;
+    }
     if (uiWait == WAIT_OBJECT_0 && g_wnd == nullptr) {
         // The launcher thread ran and could not create its window. The hook is
         // installed but g_wnd stays null, so every Start request passes
@@ -21589,7 +21609,7 @@ DWORD WINAPI StartupThread(void*) {
         if (!g_startupXamlPending.exchange(false)) continue;
         const ULONGLONG xamlStart = GetTickCount64();
         const bool hooked = HookXamlStartVisibility();
-        if (hooked) Wh_ApplyHookOperations();
+        if (hooked && !g_startupAbort.load()) Wh_ApplyHookOperations();
         STARTUP_LOG(
             L"xaml-start hooks late hooked=%d toggle=%d visibility=%d elapsed=%llu ms",
             hooked, g_xamlStartToggleOriginal != nullptr,
@@ -21623,13 +21643,13 @@ BOOL Wh_ModInit() {
         g_integrationLease = nullptr;
         return FALSE;
     }
-    // Everything below only creates handles and one worker thread. This
-    // function runs on Explorer's initial thread, before the shell creates
-    // Shell_TrayWnd or the XAML taskbar, so the storage check and its possible
-    // migration, symbol resolution, hook application and the UI threads all
-    // live on the worker: a slow symbol download must never hold the desktop
-    // or the taskbar back. Until the worker reports ready there is no hook and
-    // no window, so the native Start menu answers every request.
+    // Wh_ModInit runs on Explorer's initial thread, before the shell creates
+    // Shell_TrayWnd or the XAML taskbar. It only creates handles: the storage
+    // check and its possible migration, symbol resolution, hook application
+    // and the UI threads all live on a worker started by Wh_ModAfterInit. That
+    // callback runs after the engine's implicit apply, so every explicit apply
+    // on the worker is legal. Until the worker reports ready there is no hook
+    // and no window, so the native Start menu answers every request.
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_startupWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_startupAbortEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -21641,17 +21661,33 @@ BOOL Wh_ModInit() {
         CloseHandle(g_integrationLease); g_integrationLease = nullptr;
         return FALSE;
     }
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    Wh_Log(L">");
+
+    // Per the Windhawk lifetime contract this runs after the implicit apply,
+    // on the same thread that called Wh_ModInit at process start, or on the
+    // engine thread for a mod loaded later. Creating the worker here, rather
+    // than in Wh_ModInit, means its first Wh_ApplyHookOperations() can never
+    // run before Wh_ModInit has returned.
     g_startupThread =
         CreateThread(nullptr, 0, StartupThread, nullptr, 0, &g_startupThreadId);
     if (!g_startupThread) {
-        Wh_Log(L"Couldn't create the startup thread");
-        CloseHandle(g_readyEvent); g_readyEvent = nullptr;
-        CloseHandle(g_startupWake); g_startupWake = nullptr;
-        CloseHandle(g_startupAbortEvent); g_startupAbortEvent = nullptr;
-        CloseHandle(g_integrationLease); g_integrationLease = nullptr;
-        return FALSE;
+        const DWORD error = GetLastError();
+        Wh_Log(L"Couldn't create the startup thread: %lu", error);
+        STARTUP_LOG(L"startup thread create failed error=%lu", error);
+        StartupSetPhase(StartupPhase::kFailed);
+        g_startupAbort.store(true);
+        if (g_readyEvent) { CloseHandle(g_readyEvent); g_readyEvent = nullptr; }
+        if (g_startupWake) { CloseHandle(g_startupWake); g_startupWake = nullptr; }
+        if (g_startupAbortEvent) { CloseHandle(g_startupAbortEvent); g_startupAbortEvent = nullptr; }
+        if (g_integrationLease) {
+            CloseHandle(g_integrationLease);
+            g_integrationLease = nullptr;
+        }
     }
-    return TRUE;
 }
 
 void Wh_ModBeforeUninit() {
@@ -21662,6 +21698,22 @@ void Wh_ModBeforeUninit() {
     g_startupAbort.store(true);
     if (g_startupAbortEvent) SetEvent(g_startupAbortEvent);
     if (g_startupWake) SetEvent(g_startupWake);
+
+    // The engine calls this callback before it takes its hook-operations lock
+    // and sets m_uninitializing (LoadedMod::BeforeUninit in the Windhawk
+    // engine). Waiting here therefore cannot deadlock against a worker that is
+    // inside Wh_SetFunctionHook or Wh_ApplyHookOperations: this thread holds no
+    // engine lock yet, and the worker's own call finishes before the join
+    // returns. Windhawk also polls a long symbol operation for abort, so a
+    // disable or update during a download ends it in about a second.
+    if (g_startupThread) {
+        if (WaitForSingleObject(g_startupThread, 10000) != WAIT_OBJECT_0) {
+            STARTUP_LOG(L"before-uninit still waiting for the startup worker");
+            WaitForSingleObject(g_startupThread, INFINITE);
+        }
+        CloseHandle(g_startupThread);
+        g_startupThread = nullptr;
+    }
 
     // Hooks still exist here. Closing the gate and synchronously removing the
     // subclass prevents any new reset from entering module code. Removal joins
@@ -21680,10 +21732,11 @@ void Wh_ModUninit() {
     if (g_startupWake) SetEvent(g_startupWake);
     STARTUP_LOG(L"unload begin phase=%d", g_startupPhase.load());
     if (g_startupThread) {
-        // The worker can be inside HookSymbols. Windhawk aborts a long symbol
-        // operation once the mod is uninitializing (in about a second), so the
-        // first wait is short in practice; the second one is there so an
-        // engine-side stall can never free this image under a live thread.
+        // Defensive: Wh_ModBeforeUninit normally joined the worker already. If
+        // a future path reaches here first, keep the same guarantee: the image
+        // is never freed under a live thread. Windhawk aborts a long symbol
+        // operation once the mod stops loading, so the first wait is short in
+        // practice; the second one covers an engine-side stall.
         if (WaitForSingleObject(g_startupThread, 10000) != WAIT_OBJECT_0) {
             STARTUP_LOG(L"unload still waiting for the startup worker");
             WaitForSingleObject(g_startupThread, INFINITE);
@@ -21736,7 +21789,25 @@ void Wh_ModUninit() {
 }
 
 void Wh_ModSettingsChanged() {
+    // Compatibility with Windhawk versions that only look for the old
+    // signature. It cannot request a reload, which those versions reload on
+    // their own; the BOOL* form below is the one current engines prefer.
+    Wh_ModSettingsChanged(nullptr);
+}
+
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
     Wh_Log(L">");
+    if (bReload) *bReload = FALSE;
+
+    // A startup that reached a terminal failure left the native Start menu in
+    // place and no worker behind. Ask the engine to reload the mod once on the
+    // next settings change, so the user can retry without restarting Explorer.
+    // Nothing here retries on its own, and a successful startup never reloads.
+    if (g_startupPhase.load() == (int)StartupPhase::kFailed) {
+        STARTUP_LOG(L"settings change retries a failed startup");
+        if (bReload) *bReload = TRUE;
+        return TRUE;
+    }
 
     if (HWND wnd = g_wnd) {
         PostMessageW(wnd, WM_APP_RELOAD, 0, 0);
@@ -21744,5 +21815,6 @@ void Wh_ModSettingsChanged() {
     if (HWND wnd = g_settingsWnd) {
         PostMessageW(wnd, WM_APP_SETTINGS_RELOAD, 0, 0);
     }
+    return TRUE;
 }
 
