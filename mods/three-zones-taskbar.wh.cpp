@@ -2,12 +2,12 @@
 // @id              three-zones-taskbar
 // @name            TriZone Taskbar
 // @description     Split the Windows 11 taskbar into pinned apps, open windows, and a fixed System Info area. Works with Multirow.
-// @version         0.3.2
+// @version         0.3.3
 // @author          DLOO
 // @github          https://github.com/5t8nw7twyh-source
 // @include         explorer.exe
 // @architecture    amd64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdi32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdi32 -lcomctl32
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
@@ -39,8 +39,8 @@ Drag the thin vertical divider to adjust how much space the pinned apps get. Tri
 
 ## Setup
 
-1. Install and enable [Multirow taskbar for Windows 11](https://windhawk.net/mods/taskbar-multirow). Set the row count there; two rows are a good starting point.
-2. Enable TriZone Taskbar. To adjust the left zone, drag the divider.
+1. For multiple rows, install and enable [Multirow taskbar for Windows 11](https://windhawk.net/mods/taskbar-multirow). Set the row count there; two rows are a good starting point.
+2. Enable TriZone Taskbar. Both the pinned and open-window zones follow the number of rows available in the taskbar. Without Multirow they use one row. To adjust the left zone, drag the divider.
 3. To show CPU, GPU, memory or other stats on the right, install the original [Taskbar System Info](https://windhawk.net/mods/taskbar-system-info). Set its display options in that mod, not in TriZone. It is not required for the three-zone layout.
 
 ![Test window buttons fill two rows in the middle zone](https://raw.githubusercontent.com/5t8nw7twyh-source/windhawk-mods/13ee3eca67ed6d5c01d85681f4f05b77fdd2b8ef/trizone-taskbar-02-multirow.png)
@@ -56,6 +56,18 @@ Drag the thin vertical divider to adjust how much space the pinned apps get. Tri
 ![The final window button is in the same position; the stats area is empty](https://raw.githubusercontent.com/5t8nw7twyh-source/windhawk-mods/13ee3eca67ed6d5c01d85681f4f05b77fdd2b8ef/trizone-taskbar-04-system-info-off.png)
 
 *These matching crops show that the right-hand space stays reserved with the widget on or off.*
+
+## Why a separate mod?
+
+Taskbar Split separates running apps from closed pins. Taskbar Zones lets you
+assign apps to sides manually. TriZone instead keeps all pins on the left
+even while running, gives that zone a draggable boundary, and groups other
+windows only when the middle fills. It works alongside the original Multirow
+and System Info mods; don't combine it with Taskbar Split or Taskbar Zones,
+which reposition the same buttons.
+
+While the layout is enabled, TriZone requests left alignment and uncombined
+native buttons so it can place and group them by zone.
 
 ## Compatibility
 
@@ -78,6 +90,7 @@ TriZone Taskbar is licensed under GPL-3.0.
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
+#include <commctrl.h>
 #include <inspectable.h>
 #include <winstring.h>
 
@@ -96,46 +109,20 @@ TriZone Taskbar is licensed under GPL-3.0.
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.UI.Input.h>
-#include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
+#include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
-#include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/base.h>
-
-
-
-#include <algorithm>
 #include <cstddef>
-#include <optional>
+#include <limits>
 #include <string>
-#include <unordered_map>
 #include <utility>
-#include <vector>
 
 namespace taskbar_zones {
 
 inline constexpr int kLockedSystemInfoWidth = 512;
-
-struct ZoneWidths {
-    int pinned;
-    int windows;
-    int systemInfo;
-};
-
-inline std::optional<ZoneWidths> SplitZones(int available, int requestedPinned,
-                                          int minPinned, int minWindows) {
-    if (minPinned < 0 || minWindows < 0 || available < kLockedSystemInfoWidth ||
-        minPinned > available - kLockedSystemInfoWidth ||
-        minWindows > available - kLockedSystemInfoWidth - minPinned) {
-        return std::nullopt;
-    }
-    const int usable = available - kLockedSystemInfoWidth;
-    const int pinned = std::clamp(requestedPinned, minPinned, usable - minWindows);
-    return ZoneWidths{pinned, usable - pinned, kLockedSystemInfoWidth};
-}
 
 struct Button {
     std::string appId;
@@ -300,11 +287,6 @@ inline ButtonLayout ArrangeOpen(const std::vector<Button>& buttons, int width,
 
 using namespace winrt::Windows::UI::Xaml;
 
-// A vertical taskbar lays items out in a single column instead of a single row.
-// It's handled the same way with the axes swapped, so its columns are called
-// rows here. The length of an element is its size along a row, and its
-// thickness is its size across rows.
-
 namespace taskbar_zones {
 
 // Match the companion host: 500 DIPs plus 6 DIPs of clearance on each side.
@@ -407,7 +389,7 @@ HRESULT ReadTaskGroupProperty(IInspectable* group, int slot, void** value) {
 }
 
 void RememberTaskModel(ViewModelAccess& access, void* self, HSTRING key,
-                       bool groupModel) {
+                       bool groupModel) try {
     if (!key || !access.getTaskGroup || !g_settings.experimentalPinnedZones ||
         g_unloading) return;
 
@@ -445,6 +427,8 @@ void RememberTaskModel(ViewModelAccess& access, void* self, HSTRING key,
         std::wstring(text, length),
         TaskModel{std::move(appIdText), winrt::make_weak(group),
                   window ? winrt::make_weak(window) : WeakItem{}, groupModel});
+} catch (...) {
+    Wh_Log(L"Could not cache task model");
 }
 
 void EnsureLayoutWatcher();
@@ -543,11 +527,6 @@ using TaskListButtonInvoke = bool(WINAPI*)(void*, void const*, UINT64);
 TaskListButtonInvoke g_invokeButtonOriginal;
 // Indexed by the same model key that the binding gave the real XAML button.
 thread_local std::unordered_map<std::wstring, std::vector<WeakItem>> g_centerGroups;
-struct GroupTarget {
-    std::wstring key;
-    int row, x, width;
-};
-thread_local std::vector<GroupTarget> g_groupTargets;
 bool ShowWindowGroup(const std::wstring& key, POINT anchor);
 thread_local std::optional<std::vector<std::string>> g_pinnedOrder;
 struct PinnedTarget {
@@ -558,10 +537,25 @@ struct PinnedTarget {
 };
 thread_local std::vector<PinnedTarget> g_pinnedTargets;
 
+std::wstring OrderKey(int bank, int index) {
+    return L"pin" + std::to_wstring(bank) + L"_" + std::to_wstring(index);
+}
+
 const std::vector<std::string>& PinnedOrder() {
     if (!g_pinnedOrder) {
         g_pinnedOrder.emplace();
         std::wstring list(32768, L'\0');
+        const int bank = Wh_GetIntValue(L"pinBank", -1);
+        if (bank == 0 || bank == 1) {
+            const int count = Wh_GetIntValue(OrderKey(bank, -1).c_str(), 0);
+            for (int i = 0; i < count; ++i) {
+                const auto length = Wh_GetStringValue(OrderKey(bank, i).c_str(),
+                                                        list.data(), list.size());
+                if (!length) break;
+                g_pinnedOrder->push_back(winrt::to_string(std::wstring_view(list.data(), length)));
+            }
+            return *g_pinnedOrder;
+        }
         list.resize(Wh_GetStringValue(L"pinnedOrder", list.data(), list.size()));
         std::size_t start = 0;
         while (start < list.size()) {
@@ -591,12 +585,13 @@ void MovePinnedApp(const std::string& appId, int row, float position,
         insert = std::next(entry);
     }
     order.insert(insert, appId);
-    std::wstring serialized;
-    for (const auto& id : order) {
-        serialized += winrt::to_hstring(id);
-        serialized += L'\n';
+    // Publish the new list only after every entry was saved successfully.
+    const int bank = Wh_GetIntValue(L"pinBank", -1) == 0 ? 1 : 0;
+    for (size_t i = 0; i < order.size(); ++i) {
+        if (!Wh_SetStringValue(OrderKey(bank, i).c_str(), winrt::to_hstring(order[i]).c_str())) return;
     }
-    Wh_SetStringValue(L"pinnedOrder", serialized.c_str());
+    if (!Wh_SetIntValue(OrderKey(bank, -1).c_str(), order.size()) ||
+        !Wh_SetIntValue(L"pinBank", bank)) return;
     g_pinnedOrder = std::move(order);
 }
 
@@ -641,32 +636,27 @@ constexpr int kMinimumOpenZoneWidth = 160;
 constexpr int kDividerWidth = 8;
 constexpr int kPinnedButtonWidth = 44;
 constexpr wchar_t kDividerClass[] = L"Windhawk_TaskbarZones_PinnedDivider";
-constexpr UINT kPinnedDrop = WM_APP + 11;
-constexpr UINT kResizeStart = WM_APP + 12;
-constexpr UINT kResizeMove = WM_APP + 13;
-constexpr UINT kResizeEnd = WM_APP + 14;
-constexpr UINT kOpenWindowGroup = WM_APP + 15;
+constexpr UINT kShowGroupMenu = WM_APP + 15;
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+std::atomic<bool> menuActive;
 
 thread_local struct {
     HWND hwnd = nullptr;
-    HHOOK pinMouseHook = nullptr;
+    bool registered = false;
+    HWND owner = nullptr;
+    int clientX = 0;
     float width = kInitialPinnedZoneWidth;
     float availableWidth = 0;
     float minimumWidth = kMinimumPinnedZoneWidth;
     int anchorScreenX = 0;
     float anchorWidth = 0;
     bool dragging = false;
-    bool dividerPointerDown = false;
-    HWND precedingForeground = nullptr;
     POINT repeaterOrigin{};
     float scale = 1;
     float rowHeight = 1;
-    POINT pinDragOrigin{};
+    std::wstring pendingGroup;
+    POINT pendingAnchor{};
     std::string draggedPin;
-    std::string droppedPin;
-    std::wstring clickedGroup;
-    std::wstring groupToOpen;
-    POINT groupOrigin{};
     winrt::weak_ref<FrameworkElement> repeater;
 } g_divider;
 
@@ -679,17 +669,34 @@ float PinnedBoundary(float availableWidth) {
                       maximum);
 }
 
+LRESULT CALLBACK TaskbarPositionProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+                                    UINT_PTR id, DWORD_PTR) {
+    if (msg == WM_WINDOWPOSCHANGED && g_divider.hwnd) {
+        POINT origin{g_divider.clientX, 0};
+        if (ClientToScreen(hwnd, &origin)) {
+            SetWindowPos(g_divider.hwnd, nullptr, origin.x, origin.y, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(hwnd, TaskbarPositionProc, id);
+        g_divider.owner = nullptr;
+    }
+    return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
 void RemovePinnedDivider() {
-    if (g_divider.pinMouseHook) {
-        UnhookWindowsHookEx(g_divider.pinMouseHook);
-        g_divider.pinMouseHook = nullptr;
+    if (g_divider.owner) {
+        RemoveWindowSubclass(g_divider.owner, TaskbarPositionProc, 1);
+        g_divider.owner = nullptr;
     }
     if (g_divider.hwnd) DestroyWindow(g_divider.hwnd);
-    UnregisterClass(kDividerClass, GetModuleHandle(nullptr));
+    if (g_divider.registered && UnregisterClass(kDividerClass, reinterpret_cast<HINSTANCE>(&__ImageBase)))
+        g_divider.registered = false;
 }
 
 void DropPinnedButton(POINT point) {
-    auto app = std::exchange(g_divider.droppedPin, {});
+    auto app = std::exchange(g_divider.draggedPin, {});
     if (app.empty() || !(g_divider.scale > 0) ||
         (GetAsyncKeyState(VK_ESCAPE) & 0x8000)) return;
     const float x = (point.x - g_divider.repeaterOrigin.x) / g_divider.scale;
@@ -705,126 +712,35 @@ void DropPinnedButton(POINT point) {
     }
 }
 
-LRESULT CALLBACK PinnedDragMouseHook(int code, WPARAM message, LPARAM lParam) {
-    if (code == HC_ACTION && g_divider.hwnd && g_divider.scale > 0) {
-        const auto& event = *reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
-        if (message == WM_LBUTTONDOWN) {
-            g_divider.draggedPin.clear();
-            g_divider.clickedGroup.clear();
-            RECT dividerBounds{};
-            if (GetWindowRect(g_divider.hwnd, &dividerBounds) &&
-                PtInRect(&dividerBounds, event.pt) &&
-                WindowFromPoint(event.pt) == g_divider.hwnd) {
-                g_divider.dividerPointerDown = true;
-                PostMessage(g_divider.hwnd, kResizeStart, 0, event.pt.x);
-                return 1;
-            }
-            const float x = (event.pt.x - g_divider.repeaterOrigin.x) / g_divider.scale;
-            const float y = (event.pt.y - g_divider.repeaterOrigin.y) / g_divider.scale;
-            if (y >= 0 && y < g_settings.rows * g_divider.rowHeight) {
-                const int row = static_cast<int>(y / g_divider.rowHeight);
-                HWND owner = GetWindow(g_divider.hwnd, GW_OWNER);
-                RECT taskbar{};
-                if (!IsWindowVisible(owner) || !GetWindowRect(owner, &taskbar) ||
-                    !PtInRect(&taskbar, event.pt)) {
-                    return CallNextHookEx(nullptr, code, message, lParam);
-                }
-                HWND hit = WindowFromPoint(event.pt);
-                DWORD hitProcess = 0;
-                GetWindowThreadProcessId(hit, &hitProcess);
-                if (hitProcess != GetCurrentProcessId()) {
-                    RECT top{};
-                    if (GetWindowRect(GetAncestor(hit, GA_ROOT), &top) &&
-                        top.top < taskbar.top && top.bottom >= taskbar.bottom) {
-                        return CallNextHookEx(nullptr, code, message, lParam);
-                    }
-                }
-                for (const auto& target : g_groupTargets) {
-                    if (target.row == row && x >= target.x && x < target.x + target.width) {
-                        g_divider.clickedGroup = target.key;
-                        g_divider.groupOrigin = event.pt;
-                        return 1;
-                    }
-                }
-                for (const auto& target : g_pinnedTargets) {
-                    if (target.row == row &&
-                        std::abs(x - target.center) <= target.width / 2.0f) {
-                        g_divider.draggedPin = target.appId;
-                        g_divider.pinDragOrigin = event.pt;
-                        break;
-                    }
-                }
-            }
-        } else if (g_divider.dividerPointerDown) {
-            if (message == WM_MOUSEMOVE) {
-                PostMessage(g_divider.hwnd, kResizeMove, 0, event.pt.x);
-            }
-            if (message == WM_LBUTTONUP) {
-                g_divider.dividerPointerDown = false;
-                PostMessage(g_divider.hwnd, kResizeEnd, 0, event.pt.x);
-                return 1;
-            }
-        } else if (message == WM_LBUTTONUP && !g_divider.clickedGroup.empty()) {
-            if (std::abs(event.pt.x - g_divider.groupOrigin.x) < GetSystemMetrics(SM_CXDRAG) &&
-                std::abs(event.pt.y - g_divider.groupOrigin.y) < GetSystemMetrics(SM_CYDRAG)) {
-                g_divider.groupToOpen = std::move(g_divider.clickedGroup);
-                PostMessage(g_divider.hwnd, kOpenWindowGroup, event.pt.x, event.pt.y);
-            }
-            g_divider.clickedGroup.clear();
-            return 1;
-        } else if (message == WM_LBUTTONUP && !g_divider.draggedPin.empty()) {
-            if (std::abs(event.pt.x - g_divider.pinDragOrigin.x) >= GetSystemMetrics(SM_CXDRAG) ||
-                std::abs(event.pt.y - g_divider.pinDragOrigin.y) >= GetSystemMetrics(SM_CYDRAG)) {
-                g_divider.droppedPin = std::move(g_divider.draggedPin);
-                PostMessage(g_divider.hwnd, kPinnedDrop, event.pt.x, event.pt.y);
-            }
-            g_divider.draggedPin.clear();
-        }
-    }
-    return CallNextHookEx(nullptr, code, message, lParam);
-}
-
 LRESULT CALLBACK PinnedDividerProc(HWND hwnd, UINT message,
                                   WPARAM wParam, LPARAM lParam) {
     switch (message) {
-        case kPinnedDrop:
-            DropPinnedButton({static_cast<LONG>(wParam), static_cast<LONG>(lParam)});
-            return 0;
-        case kOpenWindowGroup:
-            ShowWindowGroup(std::exchange(g_divider.groupToOpen, {}),
-                            {static_cast<LONG>(wParam), static_cast<LONG>(lParam)});
+        case kShowGroupMenu:
+            ShowWindowGroup(std::exchange(g_divider.pendingGroup, {}), g_divider.pendingAnchor);
             return 0;
         case WM_NCHITTEST:
             return HTCLIENT;
         case WM_MOUSEACTIVATE:
-            g_divider.precedingForeground = GetForegroundWindow();
-            return MA_ACTIVATE;
+            return MA_NOACTIVATE;
         case WM_SETCURSOR:
             SetCursor(LoadCursor(nullptr, IDC_SIZEWE));
             return TRUE;
-        case kResizeStart:
         case WM_LBUTTONDOWN: {
             POINT cursor{};
             GetCursorPos(&cursor);
-            g_divider.anchorScreenX = message == kResizeStart
-                                         ? static_cast<LONG>(lParam) : cursor.x;
+            g_divider.anchorScreenX = cursor.x;
             g_divider.anchorWidth = PinnedBoundary(g_divider.availableWidth);
             g_divider.dragging = true;
-            if (message == WM_LBUTTONDOWN) SetCapture(hwnd);
+            SetCapture(hwnd);
             return 0;
         }
-        case kResizeMove:
-        case kResizeEnd:
         case WM_MOUSEMOVE:
         case WM_LBUTTONUP:
             if (g_divider.dragging) {
                 POINT cursor{};
                 GetCursorPos(&cursor);
-                if (message == kResizeMove) {
-                    cursor.x = static_cast<LONG>(lParam);
-                }
                 const float scale = GetDpiForWindow(hwnd) / 96.0f;
-                if (scale > 0 && message != kResizeEnd) {
+                if (scale > 0) {
                     const float before = PinnedBoundary(g_divider.availableWidth);
                     g_divider.width = g_divider.anchorWidth +
                         (cursor.x - g_divider.anchorScreenX) / scale;
@@ -836,16 +752,12 @@ LRESULT CALLBACK PinnedDividerProc(HWND hwnd, UINT message,
                         }
                     }
                 }
-                if (message == WM_LBUTTONUP || message == kResizeEnd) {
+                if (message == WM_LBUTTONUP) {
                     g_divider.dragging = false;
                     if (GetCapture() == hwnd) ReleaseCapture();
                     if (g_divider.width != g_divider.anchorWidth) {
                         Wh_SetIntValue(L"pinnedZoneWidth",
                                        static_cast<int>(std::lround(g_divider.width)));
-                    }
-                    if (IsWindow(g_divider.precedingForeground) &&
-                        GetForegroundWindow() == hwnd) {
-                        SetForegroundWindow(g_divider.precedingForeground);
                     }
                 }
             }
@@ -861,11 +773,7 @@ LRESULT CALLBACK PinnedDividerProc(HWND hwnd, UINT message,
             g_divider.hwnd = nullptr;
             g_divider.repeater = {};
             g_divider.dragging = false;
-            g_divider.dividerPointerDown = false;
             g_divider.draggedPin.clear();
-            g_divider.droppedPin.clear();
-            g_divider.clickedGroup.clear();
-            g_divider.groupToOpen.clear();
             break;
     }
     return DefWindowProc(hwnd, message, wParam, lParam);
@@ -921,31 +829,26 @@ void UpdatePinnedDivider(FrameworkElement repeater, FrameworkElement root,
     if (scale <= 0 || !GetClientRect(taskbar, &client)) return;
 
     if (!g_divider.hwnd) {
-        HINSTANCE instance = GetModuleHandle(nullptr);
+        HINSTANCE instance = reinterpret_cast<HINSTANCE>(&__ImageBase);
         WNDCLASS wc{};
         wc.lpfnWndProc = PinnedDividerProc;
         wc.hInstance = instance;
         wc.lpszClassName = kDividerClass;
-        if (!RegisterClass(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            return;
+        if (!g_divider.registered) {
+            if (!RegisterClass(&wc)) return;
+            g_divider.registered = true;
         }
         const int storedWidth = Wh_GetIntValue(L"pinnedZoneWidth", kInitialPinnedZoneWidth);
         g_divider.width = static_cast<float>(storedWidth);
         // A real owned window receives pointer events before the Explorer
         // XAML island; a child window is visually present but input goes to
         // the island instead.
-        g_divider.hwnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+        g_divider.hwnd = CreateWindowEx(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
                                         kDividerClass, L"Resize pinned apps zone", WS_POPUP,
                                         0, 0, 0, 0, taskbar, nullptr,
                                         instance, nullptr);
         if (!g_divider.hwnd) return;
-        HMODULE module;
-        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                                   GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                               reinterpret_cast<PCWSTR>(&PinnedDragMouseHook), &module)) {
-            g_divider.pinMouseHook =
-                SetWindowsHookExW(WH_MOUSE_LL, PinnedDragMouseHook, module, 0);
-        }
+        if (SetWindowSubclass(taskbar, TaskbarPositionProc, 1, 0)) g_divider.owner = taskbar;
     }
 
     g_divider.repeater = winrt::make_weak(repeater);
@@ -953,6 +856,7 @@ void UpdatePinnedDivider(FrameworkElement repeater, FrameworkElement root,
     const auto edge = PinnedBoundary(availableWidth);
     const int x = static_cast<int>(std::lround((offset.X + edge - kDividerWidth / 2.0f) * scale));
     const int width = static_cast<int>(std::lround(kDividerWidth * scale));
+    g_divider.clientX = x;
     POINT screen{x, 0};
     if (!ClientToScreen(taskbar, &screen)) return;
     g_divider.scale = scale;
@@ -1219,7 +1123,6 @@ void PlanTaskZones(const FrameworkElement& repeater, float availableWidth,
         PinnedBoundary(availableWidth) - pinnedStart - kDividerWidth / 2.0f));
     const auto pinnedLayout = taskbar_zones::ArrangePinned(pinnedButtons, pinnedWidth, g_settings.rows);
     g_centerGroups.clear();
-    g_groupTargets.clear();
     g_pinnedTargets.clear();
     if (pinnedLayout.overflow.empty()) {
         g_zonePass.usePinnedSlots = true;
@@ -1231,7 +1134,6 @@ void PlanTaskZones(const FrameworkElement& repeater, float availableWidth,
             if (slot.buttons.size() > 1) {
                 auto& group = g_centerGroups[task->key];
                 for (auto index : slot.buttons) group.push_back(pinnedTasks[index]->window);
-                g_groupTargets.push_back({task->key, slot.row, static_cast<int>(pinnedStart) + slot.x, slot.width});
             }
             g_pinnedTargets.push_back(
                 {task->entry.appId, slot.row, pinnedStart + slot.x + slot.width / 2.0f,
@@ -1266,9 +1168,6 @@ void PlanTaskZones(const FrameworkElement& repeater, float availableWidth,
             ArrangementPass::OpenSlot{slot.x, slot.row, slot.width, slot.iconOnly,
                                       slot.width < representative->width});
         if (slot.buttons.size() > 1) {
-            const int x = static_cast<int>(std::lround(PinnedBoundary(availableWidth))) +
-                          kDividerWidth / 2 + slot.x;
-            g_groupTargets.push_back({representative->key, slot.row, x, slot.width});
             auto& group = g_centerGroups[representative->key];
             for (const auto index : slot.buttons) {
                 group.push_back(openTasks[index]->window);
@@ -1317,20 +1216,6 @@ bool IsVerticalTaskbarFrame(FrameworkElement taskbarFrameElement) {
 
 double GetElementLength(FrameworkElement element, bool vertical) {
     return vertical ? element.ActualHeight() : element.ActualWidth();
-}
-
-double GetElementThickness(FrameworkElement element, bool vertical) {
-    return vertical ? element.ActualWidth() : element.ActualHeight();
-}
-
-// Lets a rect of a vertical taskbar be handled like a rect of a horizontal one,
-// and the other way around.
-winrt::Windows::Foundation::Rect SwapAxesIfVertical(
-    winrt::Windows::Foundation::Rect rect,
-    bool vertical) {
-    return vertical ? winrt::Windows::Foundation::Rect{rect.Y, rect.X,
-                                                       rect.Height, rect.Width}
-                    : rect;
 }
 
 // The taskbar frame doesn't always have an explicit length, in which case the
@@ -1524,16 +1409,11 @@ void ApplyZoneVisual(const FrameworkElement& button,
 
 void* CTaskBand_ITaskListWndSite_vftable;
 
-void* CSecondaryTaskBand_ITaskListWndSite_vftable;
 
 using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
 CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original;
 
 void* TaskbarHost_FrameHeight_Original;
-
-using CSecondaryTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis,
-                                                           void** result);
-CSecondaryTaskBand_GetTaskbarHost_t CSecondaryTaskBand_GetTaskbarHost_Original;
 
 using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
 std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
@@ -1691,6 +1571,27 @@ void OffsetButton(const FrameworkElement& button, double x, double y, double lim
     const auto maxWidth = std::min(state.maxWidth, limit);
     if (button.MaxWidth() != maxWidth) button.MaxWidth(maxWidth);
 }
+int DetectTaskbarRows(const FrameworkElement& repeater) {
+    const double fullHeight = repeater.ActualHeight();
+    int rows = 1;
+    EnumChildElements(repeater, [&](FrameworkElement button) {
+        if (button.Name() != L"TaskListButton") return false;
+        const auto slot = Controls::Primitives::LayoutInformation::GetLayoutSlot(button);
+        if (slot.Width <= 0 || slot.Height <= 0 || slot.X < 0) return false;
+
+        // Multirow divides each native slot's height by the row count.
+        // TriZone's render transforms do not change these layout slots.
+        const double ratio = fullHeight / slot.Height;
+        const double rounded = std::round(ratio);
+        if (rounded >= 2 && rounded <= 100 && std::abs(ratio - rounded) < 0.1) {
+            rows = static_cast<int>(rounded);
+            return true;
+        }
+        return false;
+    });
+    return rows;
+}
+
 void RefineLayout(const FrameworkElement& repeater) {
     static thread_local bool busy;
     if (busy || g_unloading || !g_settings.experimentalPinnedZones) return;
@@ -1734,6 +1635,18 @@ void RefineLayout(const FrameworkElement& repeater) {
         SeedTaskModels(frame);
         g_seededTaskRoot = winrt::make_weak(repeater.XamlRoot());
     }
+    g_settings.rows = DetectTaskbarRows(repeater);
+    std::erase_if(g_taskModels, [](const auto& entry) {
+        const auto& model = entry.second;
+        return !model.group.get() || (!model.groupModel && !model.window.get());
+    });
+    std::unordered_set<std::string> activePins;
+    for (const auto& [key, model] : g_taskModels) {
+        if (model.groupModel) activePins.insert(model.appId);
+    }
+    std::erase_if(g_nativePinnedOrder, [&](const auto& entry) {
+        return !activePins.contains(entry.first);
+    });
     PlanTaskZones(repeater, width, 0);
     if (g_zonePass.buttonZones.empty()) return;
     UpdatePinnedDivider(repeater, root, width);
@@ -1758,22 +1671,47 @@ void RefineLayout(const FrameworkElement& repeater) {
     std::erase_if(g_zoneVisuals, [](const auto& p){return !p.second.button.get();});
 }
 
+POINT ButtonMenuAnchor(FrameworkElement button);
+thread_local winrt::event_token groupTapToken{};
+
+void DetachRepeater() {
+    if (auto repeater = watchedRepeater.get()) {
+        repeater.LayoutUpdated(layoutToken);
+        if (groupTapToken.value) repeater.Tapped(groupTapToken);
+        repeater.InvalidateMeasure();
+        repeater.InvalidateArrange();
+    }
+    groupTapToken = {};
+    watchedRepeater = {};
+}
+
 void RefreshCompanion() {
-    DWORD rows = 2, size = sizeof(rows), disabled = 0;
-    constexpr auto mod = LR"(SOFTWARE\Windhawk\Engine\Mods\taskbar-multirow)";
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, mod, L"Disabled", RRF_RT_REG_DWORD,
-                     nullptr, &disabled, &size) == ERROR_SUCCESS && disabled) rows = 1;
-    else RegGetValueW(HKEY_LOCAL_MACHINE, LR"(SOFTWARE\Windhawk\Engine\Mods\taskbar-multirow\Settings)",
-                      L"rows", RRF_RT_REG_DWORD, nullptr, &rows, &size);
-    g_settings.rows = static_cast<int>(std::max(1UL, rows));
     auto hwnd = FindCurrentProcessTaskbarWnd();
     auto xaml = hwnd ? GetTaskbarXamlRoot(hwnd) : nullptr;
     if (!xaml) return;
     auto repeater = FindTaskbarFrameRepeater(xaml.Content().as<FrameworkElement>());
     if (!repeater) return;
     if (watchedRepeater.get() != repeater) {
-        if (auto previous = watchedRepeater.get()) previous.LayoutUpdated(layoutToken);
+        DetachRepeater();
         watchedRepeater = winrt::make_weak(repeater);
+        groupTapToken = repeater.Tapped([](const Inspectable&, const Input::TappedRoutedEventArgs& args) {
+            if (g_unloading || !g_divider.hwnd || menuActive) return;
+            auto source = args.OriginalSource().try_as<DependencyObject>();
+            while (source) {
+                auto button = source.try_as<FrameworkElement>();
+                if (button && button.Name() == L"TaskListButton") {
+                    auto key = std::wstring(GetButtonKey(button));
+                    if (g_centerGroups.contains(key)) {
+                        g_divider.pendingGroup = std::move(key);
+                        g_divider.pendingAnchor = ButtonMenuAnchor(button);
+                        args.Handled(true);
+                        PostMessageW(g_divider.hwnd, kShowGroupMenu, 0, 0);
+                    }
+                    break;
+                }
+                source = Media::VisualTreeHelper::GetParent(source);
+            }
+        });
         layoutToken = repeater.LayoutUpdated([](auto&&, auto&&) {
             // A second Arrange inside LayoutUpdated can cause a XAML layout
             // cycle. Coalesce notifications and update transforms after dispatch.
@@ -1809,18 +1747,21 @@ void ApplySettingsFromTaskbarThread() {
     } else {
         if (refreshTimer) KillTimer(nullptr, std::exchange(refreshTimer, 0));
         if (layoutTimer) KillTimer(nullptr, std::exchange(layoutTimer, 0));
-        if (auto r = watchedRepeater.get()) {
-            r.LayoutUpdated(layoutToken);
-            r.InvalidateMeasure();
-            r.InvalidateArrange();
-        }
+        DetachRepeater();
         for (auto& [key, offset] : offsets) ResetOffset(offset);
-        offsets.clear();
-        watchedRepeater = {};
+        if (menuActive) EndMenu();
+        decltype(offsets){}.swap(offsets);
         RestoreWidget();
         RemovePinnedDivider();
         for (auto& [key, visual] : g_zoneVisuals) RestoreZoneVisual(visual);
-        g_zoneVisuals.clear();
+        decltype(g_zoneVisuals){}.swap(g_zoneVisuals);
+        decltype(g_taskModels){}.swap(g_taskModels);
+        decltype(g_nativePinnedOrder){}.swap(g_nativePinnedOrder);
+        decltype(g_centerGroups){}.swap(g_centerGroups);
+        decltype(g_pinnedTargets){}.swap(g_pinnedTargets);
+        g_pinnedOrder.reset();
+        g_zonePass = {};
+        g_seededTaskRoot = {};
     }
     // Touch a registry value to trigger a watcher for the settings.
     constexpr WCHAR kTempValueName[] = L"_temp_windhawk_" WH_MOD_ID;
@@ -1881,6 +1822,7 @@ bool ShowWindowGroup(const std::wstring& key, POINT anchor) {
         return false;
     }
     SetForegroundWindow(taskbar);
+    menuActive = true;
     const auto choice = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY |
                                                TPM_BOTTOMALIGN | TPM_LEFTALIGN,
                                          anchor.x, anchor.y, taskbar, nullptr);
@@ -1892,15 +1834,49 @@ bool ShowWindowGroup(const std::wstring& key, POINT anchor) {
             SetForegroundWindow(window);
         }
     }
+    menuActive = false;
     return true;
+}
+
+using DragStarted = void(WINAPI*)(void*, winrt::Windows::Foundation::Point);
+using DragCompleted = void(WINAPI*)(void*);
+DragStarted dragStartedOriginal;
+DragCompleted dragCompletedOriginal;
+
+void WINAPI DragStartedHook(void* self, winrt::Windows::Foundation::Point point) {
+    g_divider.draggedPin.clear();
+    if (!g_unloading && g_divider.hwnd) {
+        if (auto element = TaskListButtonElement(self)) {
+            auto key = std::wstring(GetButtonKey(element));
+            if (g_zonePass.pinnedSlots.contains(key)) {
+                auto model = g_taskModels.find(key);
+                if (model != g_taskModels.end()) g_divider.draggedPin = model->second.appId;
+            }
+        }
+    }
+    dragStartedOriginal(self, point);
+}
+
+void WINAPI DragCompletedHook(void* self) {
+    POINT point{};
+    if (!g_unloading && g_divider.hwnd && GetCursorPos(&point)) DropPinnedButton(point);
+    dragCompletedOriginal(self);
+}
+
+POINT ButtonMenuAnchor(FrameworkElement button) {
+    auto root = button.XamlRoot();
+    auto origin = button.TransformToVisual(root.Content()).TransformPoint({0, 0});
+    const double scale = root.RasterizationScale();
+    POINT pt{static_cast<LONG>(std::lround((origin.X + button.ActualWidth() / 2) * scale)),
+             static_cast<LONG>(std::lround(origin.Y * scale))};
+    if (auto tray = FindCurrentProcessTaskbarWnd()) ClientToScreen(tray, &pt);
+    return pt;
 }
 
 bool WINAPI TaskListButtonInvokeHook(void* self, void const* point, UINT64 key) {
     if (!g_centerGroups.empty() && g_settings.experimentalPinnedZones && !g_unloading) {
         if (auto element = TaskListButtonElement(self)) {
-            POINT cursor{};
-            GetCursorPos(&cursor);
-            if (ShowWindowGroup(std::wstring(GetButtonKey(element)), cursor)) return true;
+            if (ShowWindowGroup(std::wstring(GetButtonKey(element)), ButtonMenuAnchor(element))) return true;
         }
     }
     return g_invokeButtonOriginal(self, point, key);
@@ -1926,7 +1902,7 @@ LONG WINAPI RegGetValueW_Hook(HKEY hkey,
         lpValue &&
         dwFlags == RRF_RT_REG_DWORD && pvData && pcbData &&
         *pcbData == sizeof(DWORD)) {
-        const bool alignment = _wcsicmp(lpValue, L"TaskbarAl") == 0;
+        const bool alignment = g_settings.experimentalPinnedZones && _wcsicmp(lpValue, L"TaskbarAl") == 0;
         const bool groupMode = g_settings.experimentalPinnedZones && g_invokeButtonOriginal &&
                                _wcsicmp(lpValue, L"TaskbarGlomLevel") == 0;
         if (!g_unloading && (alignment || groupMode)) {
@@ -1957,20 +1933,12 @@ bool HookTaskbarDllSymbols() {
             &CTaskBand_ITaskListWndSite_vftable,
         },
         {
-            {LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
-            &CSecondaryTaskBand_ITaskListWndSite_vftable,
-        },
-        {
             {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
             &CTaskBand_GetTaskbarHost_Original,
         },
         {
             {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
             &TaskbarHost_FrameHeight_Original,
-        },
-        {
-            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
-            &CSecondaryTaskBand_GetTaskbarHost_Original,
         },
         {
             {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
@@ -1987,9 +1955,17 @@ bool HookTaskbarDllSymbols() {
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module) {
-    // Taskbar.View.dll
+    // Taskbar.View.dll or ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] =  //
         {
+            {
+                {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::OnDragStartedGesture(struct winrt::Windows::Foundation::Point))"},
+                &dragStartedOriginal, DragStartedHook,
+            },
+            {
+                {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::OnDragCompletedGesture(void))"},
+                &dragCompletedOriginal, DragCompletedHook,
+            },
             {
                 {LR"(public: bool __cdecl winrt::Taskbar::implementation::TaskListButton::Invoke(struct winrt::Windows::UI::Input::PointerPoint const &,class std::optional<enum winrt::Windows::System::VirtualKey>))"},
                 &g_invokeButtonOriginal, TaskListButtonInvokeHook, true,
@@ -2162,9 +2138,14 @@ void Wh_ModBeforeUninit() {
     if (hTaskbarWnd) {
         ApplySettings(hTaskbarWnd);
     }
+    if (menuActive) {
+        while (menuActive) Sleep(10);
+        if (IsWindow(hTaskbarWnd)) SendMessageW(hTaskbarWnd, WM_NULL, 0, 0);
+    }
 }
 
 void Wh_ModUninit() {
+    UnregisterClass(kDividerClass, reinterpret_cast<HINSTANCE>(&__ImageBase));
     Wh_Log(L">");
 }
 
