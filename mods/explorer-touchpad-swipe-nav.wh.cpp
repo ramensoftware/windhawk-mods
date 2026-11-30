@@ -34,6 +34,7 @@ The swipe only works over File Explorer windows. Other programs, such as browser
 * **Number of fingers**: 2 (default), 3 or 4. For 3 or 4 fingers, set the matching swipe in *Settings → Bluetooth & devices → Touchpad* to **Nothing**, otherwise Windows reacts to it as well.
 * **Swipe distance**: how far the fingers must travel sideways, as a percentage of the touchpad width. Lower is more sensitive. Default: 15.
 * **Invert direction**: swap Back and Forward.
+
 ## Requirements
 
 * A **precision touchpad** (check in *Settings → Bluetooth & devices → Touchpad*).
@@ -45,7 +46,8 @@ The mod runs in its own dedicated process and reads the touchpad as raw HID inpu
 
 ## Notes
 
-* The regular two-finger scrolling of Windows is not blocked, but File Explorer rarely scrolls sideways, so it normally goes unnoticed.
+* The regular two-finger scrolling of Windows is not blocked. In File Explorer's **List** view (and in Details views wider than the window), a sideways scroll is also a swipe and will navigate to the previous or next folder. If you use those views, set *Number of fingers* to 3.
+* If you also use the "GPU-accelerated Explorer view" mod with its touchpad swipe navigation option enabled, keep only one of the two on, otherwise a single swipe may navigate twice.
 * If nothing happens, open the mod's *Advanced* tab in Windhawk, set *Debug logging* to *Detailed debug logs*, and check the log. You should see `Listening to the touchpad` and `Fingers down: 2` when you touch the touchpad. If you do, try a lower swipe distance.
 */
 // ==/WindhawkModReadme==
@@ -94,6 +96,7 @@ constexpr USAGE kUsageY = 0x31;
 constexpr USAGE kPageDigitizer = 0x0D;
 constexpr USAGE kUsageTouchPad = 0x05;
 constexpr USAGE kUsageTipSwitch = 0x42;
+constexpr USAGE kUsageConfidence = 0x47;
 constexpr USAGE kUsageContactId = 0x51;
 constexpr USAGE kUsageContactCount = 0x54;
 
@@ -110,6 +113,8 @@ struct Device {
     std::vector<USHORT> fingerCollections;
     bool hasContactCount;
     USHORT contactCountCollection;
+    // Whether the device reports the Confidence usage (palm/thumb rejection).
+    bool hasConfidence;
     double rangeX;
     double rangeY;
     double physX;
@@ -325,12 +330,32 @@ const Device* GetDevice(HANDLE hDevice) {
         }
     }
 
+    // Confidence is a one-bit usage, so it shows up in the button caps. Only
+    // filter on it when the device declares it, so touchpads that don't report
+    // it keep working.
+    USHORT buttonCapsCount = caps.NumberInputButtonCaps;
+    std::vector<HIDP_BUTTON_CAPS> buttonCaps(buttonCapsCount);
+    if (buttonCapsCount &&
+        HidP_GetButtonCaps(HidP_Input, buttonCaps.data(), &buttonCapsCount,
+                           preparsed) == HIDP_STATUS_SUCCESS) {
+        for (USHORT i = 0; i < buttonCapsCount; i++) {
+            const HIDP_BUTTON_CAPS& bc = buttonCaps[i];
+            USAGE lo = bc.IsRange ? bc.Range.UsageMin : bc.NotRange.Usage;
+            USAGE hi = bc.IsRange ? bc.Range.UsageMax : bc.NotRange.Usage;
+            if (bc.UsagePage == kPageDigitizer && kUsageConfidence >= lo &&
+                kUsageConfidence <= hi) {
+                dev.hasConfidence = true;
+            }
+        }
+    }
+
     dev.valid =
         !dev.fingerCollections.empty() && dev.rangeX > 0 && dev.rangeY > 0;
 
-    Wh_Log(L"Touchpad device %p: valid=%d, slots=%u, contact count=%d", hDevice,
-           dev.valid, (UINT)dev.fingerCollections.size(),
-           dev.hasContactCount);
+    Wh_Log(L"Touchpad device %p: valid=%d, slots=%u, contact count=%d, "
+           L"confidence=%d",
+           hDevice, dev.valid, (UINT)dev.fingerCollections.size(),
+           dev.hasContactCount, dev.hasConfidence);
 
     return dev.valid ? &dev : nullptr;
 }
@@ -376,8 +401,14 @@ void OnReport(const Device& dev, PCHAR report, ULONG length) {
         if (HidP_GetUsages(HidP_Input, kPageDigitizer, collection, usages,
                            &usageCount, preparsed, report,
                            length) == HIDP_STATUS_SUCCESS) {
-            tip = std::find(usages, usages + usageCount, kUsageTipSwitch) !=
-                  usages + usageCount;
+            USAGE* end = usages + usageCount;
+            tip = std::find(usages, end, kUsageTipSwitch) != end;
+
+            // Palms and other non-finger contacts have Tip Switch set but
+            // Confidence cleared. Windows ignores them, so do the same.
+            if (tip && dev.hasConfidence) {
+                tip = std::find(usages, end, kUsageConfidence) != end;
+            }
         }
 
         g_frame.push_back({id, (LONG)x, (LONG)y, tip});
