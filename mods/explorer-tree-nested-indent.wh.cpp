@@ -96,26 +96,13 @@ std::unordered_map<UINT64, int> g_cachedSpaceIndent;
 thread_local int g_paintingShiftX = 0;
 thread_local bool g_hasActiveMouseOrigX = false;
 thread_local int g_activeMouseOrigX = 0;
+thread_local bool g_internalHitTest = false;
 thread_local PaintCycleCache g_paintCache = {};
-
-using SendMessageW_t = decltype(&SendMessageW);
-SendMessageW_t SendMessageW_Original;
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
 
-using GdiAlphaBlend_t = BOOL(WINAPI*)(
-    HDC hdcDest,
-    int xoriginDest,
-    int yoriginDest,
-    int wDest,
-    int hDest,
-    HDC hdcSrc,
-    int xoriginSrc,
-    int yoriginSrc,
-    int wSrc,
-    int hSrc,
-    BLENDFUNCTION ftn);
+using GdiAlphaBlend_t = decltype(&GdiAlphaBlend);
 GdiAlphaBlend_t GdiAlphaBlend_Original;
 
 // ============================================================================
@@ -196,7 +183,7 @@ bool IsNavigationTreeView(HWND hWnd) {
 
 HTREEITEM GetParentTreeItem(HWND hTree, HTREEITEM hItem) {
     return reinterpret_cast<HTREEITEM>(
-        SendMessageW_Original(hTree, TVM_GETNEXTITEM, TVGN_PARENT, reinterpret_cast<LPARAM>(hItem)));
+        SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_PARENT, reinterpret_cast<LPARAM>(hItem)));
 }
 
 bool IsHiddenRootItem(HWND hTree, HTREEITEM hItem) {
@@ -208,7 +195,7 @@ bool IsHiddenRootItem(HWND hTree, HTREEITEM hItem) {
     }
     RECT rc = {};
     *reinterpret_cast<HTREEITEM*>(&rc) = hItem;
-    LRESULT res = SendMessageW_Original(hTree, TVM_GETITEMRECT, FALSE, reinterpret_cast<LPARAM>(&rc));
+    LRESULT res = SendMessageW(hTree, TVM_GETITEMRECT, FALSE, reinterpret_cast<LPARAM>(&rc));
     return (!res || rc.bottom <= rc.top);
 }
 
@@ -234,8 +221,11 @@ int GetItemLevel(HWND hTree, HTREEITEM hItem) {
 HTREEITEM HitTestItemAtY(HWND hTree, int y) {
     TVHITTESTINFO probe = {};
     probe.pt = {1, y};
-    return reinterpret_cast<HTREEITEM>(
-        SendMessageW_Original(hTree, TVM_HITTEST, 0, reinterpret_cast<LPARAM>(&probe)));
+    g_internalHitTest = true;
+    HTREEITEM hItem = reinterpret_cast<HTREEITEM>(
+        SendMessageW(hTree, TVM_HITTEST, 0, reinterpret_cast<LPARAM>(&probe)));
+    g_internalHitTest = false;
+    return hItem;
 }
 
 // ============================================================================
@@ -243,7 +233,7 @@ HTREEITEM HitTestItemAtY(HWND hTree, int y) {
 // ============================================================================
 
 int QueryDefaultIndent(HWND hTree, UINT dpi) {
-    int indent = static_cast<int>(SendMessageW_Original(hTree, TVM_GETINDENT, 0, 0));
+    int indent = static_cast<int>(SendMessageW(hTree, TVM_GETINDENT, 0, 0));
     if (indent <= 0) {
         indent = CalcFallbackDefaultIndentPx(dpi);
     }
@@ -256,7 +246,7 @@ int QueryIndentWidthPx(HWND hTree, UINT dpi) {
         return 0;
     }
 
-    HFONT hFont = reinterpret_cast<HFONT>(SendMessageW_Original(hTree, WM_GETFONT, 0, 0));
+    HFONT hFont = reinterpret_cast<HFONT>(SendMessageW(hTree, WM_GETFONT, 0, 0));
     UINT64 cacheKey = (static_cast<UINT64>(reinterpret_cast<uintptr_t>(hFont)) << 16) ^ static_cast<UINT64>(dpi);
 
     {
@@ -378,7 +368,7 @@ void DrawIndentLines(HWND hTree, HDC hdc, HTREEITEM hItem, const RECT& rcRow) {
 
         RECT rcButton = {};
         TVGETITEMPARTRECTINFO partInfo = {hAncestor, &rcButton, TVGIPR_BUTTON};
-        bool hasButtonRect = SendMessageW_Original(
+        bool hasButtonRect = SendMessageW(
             hTree, TVM_GETITEMPARTRECT, 0, reinterpret_cast<LPARAM>(&partInfo)) != 0;
 
         int lineX = CalcGuideLineX(k, metrics.defaultIndentPx, metrics.customIndentPx, hasButtonRect, rcButton.left);
@@ -450,6 +440,33 @@ LRESULT HandleNavigationTreeCustomDraw(
     }
 }
 
+LRESULT HandleTreeGetItemRect(HWND hTree, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    RECT* pRc = reinterpret_cast<RECT*>(lParam);
+    HTREEITEM hItem = *reinterpret_cast<HTREEITEM*>(pRc);
+    LRESULT res = DefSubclassProc(hTree, uMsg, wParam, lParam);
+    if (res) {
+        int dx = GetExtraShiftForItem(hTree, hItem) - g_paintingShiftX;
+        if (dx != 0) {
+            OffsetRect(pRc, dx, 0);
+        }
+    }
+    return res;
+}
+
+LRESULT HandleTreeHitTest(HWND hTree, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    LPTVHITTESTINFO pHt = reinterpret_cast<LPTVHITTESTINFO>(lParam);
+    int origX = pHt->pt.x;
+
+    int dx = GetExtraShiftAtY(hTree, pHt->pt.y);
+    if (dx != 0 && (!g_hasActiveMouseOrigX || origX == g_activeMouseOrigX)) {
+        pHt->pt.x = origX - dx;
+        LRESULT res = DefSubclassProc(hTree, uMsg, wParam, lParam);
+        pHt->pt.x = origX;
+        return res;
+    }
+    return DefSubclassProc(hTree, uMsg, wParam, lParam);
+}
+
 LRESULT CALLBACK ParentSubclassProc(
     HWND hWnd,
     UINT uMsg,
@@ -477,6 +494,18 @@ LRESULT CALLBACK TreeViewSubclassProc(
     LPARAM lParam,
     DWORD_PTR dwRefData) {
     switch (uMsg) {
+        case TVM_GETITEMRECT: {
+            if (wParam != FALSE && lParam) {
+                return HandleTreeGetItemRect(hWnd, uMsg, wParam, lParam);
+            }
+            break;
+        }
+        case TVM_HITTEST: {
+            if (!g_internalHitTest && lParam) {
+                return HandleTreeHitTest(hWnd, uMsg, wParam, lParam);
+            }
+            break;
+        }
         case WM_MOUSEMOVE:
         case WM_LBUTTONDOWN:
         case WM_LBUTTONUP:
@@ -510,12 +539,6 @@ LRESULT CALLBACK TreeViewSubclassProc(
             g_paintingShiftX = 0;
             return res;
         }
-        case WM_DPICHANGED:
-        case WM_SETTINGCHANGE: {
-            std::lock_guard<std::mutex> lock(g_cacheMutex);
-            g_cachedSpaceIndent.clear();
-            break;
-        }
         case WM_NCDESTROY: {
             std::lock_guard<std::mutex> lock(g_treesMutex);
             g_subclassedTrees.erase(hWnd);
@@ -527,14 +550,12 @@ LRESULT CALLBACK TreeViewSubclassProc(
 }
 
 void EnsureTreeSubclassed(HWND hWnd) {
-    if (g_unloading.load(std::memory_order_acquire)) {
-        return;
-    }
-
-    // so re-entrant SendMessageW calls do not recurse infinitely.
     bool needTreeSubclass = false;
     {
         std::lock_guard<std::mutex> lock(g_treesMutex);
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return;
+        }
         needTreeSubclass = g_subclassedTrees.insert(hWnd).second;
     }
     if (needTreeSubclass &&
@@ -545,10 +566,12 @@ void EnsureTreeSubclassed(HWND hWnd) {
 
     HWND hParent = GetParent(hWnd);
     if (hParent) {
-        // [CHANGED] Insert hParent into g_subclassedParents BEFORE calling SetWindowSubclassFromAnyThread
         bool needParentSubclass = false;
         {
             std::lock_guard<std::mutex> lock(g_treesMutex);
+            if (g_unloading.load(std::memory_order_acquire)) {
+                return;
+            }
             needParentSubclass = g_subclassedParents.insert(hParent).second;
         }
         if (needParentSubclass &&
@@ -560,12 +583,11 @@ void EnsureTreeSubclassed(HWND hWnd) {
 }
 
 void RemoveAllTreeSubclasses() {
-    g_unloading.store(true, std::memory_order_release);
-
     std::vector<HWND> trees;
     std::vector<HWND> parents;
     {
         std::lock_guard<std::mutex> lock(g_treesMutex);
+        g_unloading.store(true, std::memory_order_release);
         trees.assign(g_subclassedTrees.begin(), g_subclassedTrees.end());
         parents.assign(g_subclassedParents.begin(), g_subclassedParents.end());
         g_subclassedTrees.clear();
@@ -587,48 +609,6 @@ void RemoveAllTreeSubclasses() {
 // ============================================================================
 // Win32 API hooks and mod lifecycle
 // ============================================================================
-
-LRESULT HandleTreeGetItemRect(HWND hTree, WPARAM wParam, LPARAM lParam) {
-    RECT* pRc = reinterpret_cast<RECT*>(lParam);
-    HTREEITEM hItem = *reinterpret_cast<HTREEITEM*>(pRc);
-    LRESULT res = SendMessageW_Original(hTree, TVM_GETITEMRECT, wParam, lParam);
-    if (res) {
-        int dx = GetExtraShiftForItem(hTree, hItem) - g_paintingShiftX;
-        if (dx != 0) {
-            OffsetRect(pRc, dx, 0);
-        }
-    }
-    return res;
-}
-
-LRESULT HandleTreeHitTest(HWND hTree, WPARAM wParam, LPARAM lParam) {
-    LPTVHITTESTINFO pHt = reinterpret_cast<LPTVHITTESTINFO>(lParam);
-    int origX = pHt->pt.x;
-
-    int dx = GetExtraShiftAtY(hTree, pHt->pt.y);
-    if (dx != 0 && (!g_hasActiveMouseOrigX || origX == g_activeMouseOrigX)) {
-        pHt->pt.x = origX - dx;
-        LRESULT res = SendMessageW_Original(hTree, TVM_HITTEST, wParam, lParam);
-        pHt->pt.x = origX;
-        return res;
-    }
-    return SendMessageW_Original(hTree, TVM_HITTEST, wParam, lParam);
-}
-
-LRESULT WINAPI SendMessageW_Hook(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam) {
-    if (!g_unloading.load(std::memory_order_acquire) &&
-        Msg != WM_NULL && Msg < 0xC000 &&
-        IsNavigationTreeView(hWnd)) {
-        EnsureTreeSubclassed(hWnd);
-
-        if (Msg == TVM_GETITEMRECT && wParam != FALSE && lParam) {
-            return HandleTreeGetItemRect(hWnd, wParam, lParam);
-        } else if (Msg == TVM_HITTEST && lParam) {
-            return HandleTreeHitTest(hWnd, wParam, lParam);
-        }
-    }
-    return SendMessageW_Original(hWnd, Msg, wParam, lParam);
-}
 
 HWND WINAPI CreateWindowExW_Hook(
     DWORD dwExStyle,
@@ -718,20 +698,10 @@ BOOL Wh_ModInit() {
     g_unloading.store(false, std::memory_order_release);
     LoadSettings();
 
-    if (!WindhawkUtils::SetFunctionHook(SendMessageW, SendMessageW_Hook, &SendMessageW_Original)) {
-        return FALSE;
-    }
     if (!WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original)) {
         return FALSE;
     }
-
-    HMODULE hGdi32 = GetModuleHandleW(L"gdi32.dll");
-    if (hGdi32) {
-        auto pGdiAlphaBlend = reinterpret_cast<GdiAlphaBlend_t>(GetProcAddress(hGdi32, "GdiAlphaBlend"));
-        if (pGdiAlphaBlend) {
-            WindhawkUtils::SetFunctionHook(pGdiAlphaBlend, GdiAlphaBlend_Hook, &GdiAlphaBlend_Original);
-        }
-    }
+    WindhawkUtils::SetFunctionHook(GdiAlphaBlend, GdiAlphaBlend_Hook, &GdiAlphaBlend_Original);
 
     return TRUE;
 }
