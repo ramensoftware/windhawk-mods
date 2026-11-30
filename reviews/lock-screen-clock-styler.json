@@ -18,6 +18,24 @@
       "parentId": null,
       "timestamp": 1795404453,
       "votes": 0
+    },
+    {
+      "authorName": "Ali Ozdas",
+      "content": "Thank you so much for the kind words!\n\nUnfortunately, adding a desktop widget isn't feasible within this mod, because it specifically targets LockApp.exe and injects directly into the Windows 11 lock screen's XAML tree. A desktop widget would require a completely different architecture (rendering on the desktop layer via Explorer or a separate overlay window).\n\nThat said, creating a standalone desktop clock widget mod is a really cool idea—I might look into it as a separate project in the future. Also, if you haven't updated yet, check out the v3.x releases for lots of new styles and customization options!",
+      "id": 174,
+      "modVersion": "3.0.0",
+      "parentId": 91,
+      "timestamp": 1796040767,
+      "votes": 0
+    },
+    {
+      "authorName": "Ali Ozdas",
+      "content": "Thanks for the feedback! Since v0.6.0, the mod has received huge updates (now on v3.x). There are now 12 distinct clock styles including Retro Pixel, 3 Vertical Stack styles, ANSI Shadow, Modern & Classic Flip Clocks, Minimalist Sonoma, 3 Apple Liquid Glass styles, and Cyberpunk Sci-Fi HUD—along with per-theme color palettes, fonts, and Liquid Glass blur controls.\n\nPlease update to the latest version and give the new styles a try! If you have a specific style in mind, feel free to suggest it on the GitHub repo.",
+      "id": 175,
+      "modVersion": "3.0.0",
+      "parentId": 149,
+      "timestamp": 1796040791,
+      "votes": 0
     }
   ]
 }

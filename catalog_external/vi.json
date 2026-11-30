@@ -581,6 +581,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
+    "explorer-touchpad-swipe-nav": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796048218286,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796048218286,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Megz",
+        "compilerOptions": "-lhid",
+        "description": "Swipe left/right on the precision touchpad to go Back / Forward in File Explorer",
+        "github": "https://github.com/mmmmegzzzzz",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Explorer Touchpad Swipe Navigation",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8149",
+      "source": {
+        "sha256": "e4484468ee224f689fee02f0e4d6766c50728827bee8288a558dce55b2a81467",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/897579aa69a5a82449fe93de14672d13f95c2f4e/mods/explorer-touchpad-swipe-nav.wh.cpp"
+      }
+    },
     "fast-wallpaper-switcher": {
       "details": {
         "defaultSorting": 0,
@@ -1604,7 +1632,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795820832381,
+        "updated": 1796048218286,
         "users": 3
       },
       "metadata": {
@@ -1620,8 +1648,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8038",
       "source": {
-        "sha256": "472e6589f4bf607bd54a74ad384c9e8d9f78b7aea0bbd959125078abaf0c0021",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7c9717f5bc0a05f3646a785b08c916c538101688/mods/visible-wallpaper-without-explorer-exe.wh.cpp"
+        "sha256": "c5aac06bec8abceffb4ecb6632784f9b05ff7ab2a9d4501f9117523201922b5d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97aa5b97ae1c9e2dd5f11a0dc0965518637f1f24/mods/visible-wallpaper-without-explorer-exe.wh.cpp"
       }
     },
     "win10vd-in-win11vd": {
