@@ -2,8 +2,8 @@
 // @id              desktop-binary-clock
 // @name            Desktop Binary Clock Widget
 // @description     Renders a customizable BCD binary clock sitting on the desktop behind icons and open windows, with sun and moon indicators, optional solid background, and scheduled audio cues.
-// @version         1.1.1
-// @author          OnlyGhoul
+// @version         1.1.2
+// @author          onlyGhoul
 // @github          https://github.com/OnlyGhoul
 // @include         explorer.exe
 // @compilerOptions -lgdi32 -luser32 -lwinmm
@@ -15,6 +15,8 @@
 
 Displays a sleek **Binary-Coded Decimal (BCD)** clock on your desktop—positioned **underneath open windows** and desktop icons.
 
+It automatically targets the active `explorer.exe` desktop shell process so it starts at Windows sign-in and recovers cleanly when File Explorer (`explorer.exe`) restarts without spawning duplicate overlapping clocks.
+
 ## How to Read It
 The grid has **6 columns** representing `HH : MM : SS` (Hours, Minutes, Seconds):
 * **Column 1 & 2:** Hours (Tens & Ones)
@@ -25,6 +27,16 @@ Each row from **top to bottom** represents the binary values **8, 4, 2, 1**. Add
 
 In the bottom-right corner by the seconds, a **sun** indicates **AM** and a **moon** indicates **PM**.
 
+## Audio Cues
+You can play an audio cue at specific times of day—useful for hourly chimes, break reminders, or schedule alerts:
+* **Enable Audio Cues:** Turns scheduled playback on or off.
+* **Cue Times:** Enter one or more times in **24-hour format**, separated by commas. Both `HH:MM` (triggers at `:00` seconds of that minute) and `HH:MM:SS` (triggers on the exact second) are supported.
+  * Example: `09:00, 12:30, 17:00` or `08:00:00, 13:15:30, 22:00:00`
+* **Audio Cue Source:**
+  * **System Chime:** Uses Windows' built-in notification/chime sound (`MessageBeep`) with no extra files required.
+  * **Custom WAV File:** Plays an uncompressed PCM `.wav` file asynchronously (`PlaySoundW`) via **Custom WAV File Path** so playback never blocks the clock render or timer loop. If the file path is empty or cannot be played, it falls back to the system chime.
+* **Duplicate Prevention:** Each scheduled time fires once per matching second per calendar day.
+
 ## Customization
 Open the **Settings** tab to adjust:
 * **Screen Position & Offsets:** Snap to corners, edges, or center, then fine-tune with X/Y pixel offsets
@@ -32,7 +44,7 @@ Open the **Settings** tab to adjust:
 * **Background Style:** Choose **None** or **Solid**, along with background color, opacity, corner radius, padding, and border
 * **Appearance:** Dot size, spacing, shape (Circle or Rounded Square), active/inactive colors, and opacity
 * **Time & Icons:** 12-hour vs. 24-hour mode and Sun/Moon toggle
-* **Audio Cues:** Play a system chime or a custom `.wav` file at specific times (`HH:MM` or `HH:MM:SS`, comma-separated)
+* **Audio Cues:** Enable cues, set `HH:MM` or `HH:MM:SS` trigger times, and choose System Chime or a `.wav` file
 */
 // ==/WindhawkModReadme==
 
@@ -186,9 +198,11 @@ struct ClockSettings {
 
 static ClockSettings g_settings;
 static std::atomic<bool> g_isShellProcess{false};
+static HANDLE g_hInitWaitThread = NULL;
 static HANDLE g_hThread = NULL;
 static HWND g_hClockWnd = NULL;
 static std::atomic<bool> g_running{false};
+static std::atomic<bool> g_modUnloading{false};
 static int g_lastCueDay = -1;
 static int g_lastCueSecOfDay = -1;
 
@@ -196,12 +210,20 @@ constexpr UINT WM_APP_UPDATE_SETTINGS = WM_APP + 1;
 constexpr UINT_PTR TIMER_ID = 1001;
 constexpr wchar_t WND_CLASS_NAME[] = L"WindhawkDesktopBinaryClockWnd";
 
-bool IsCurrentProcessExplorerShell() {
+DWORD GetExplorerShellProcessId() {
     HWND hShell = GetShellWindow();
-    if (!hShell) return false;
+    if (!hShell) {
+        hShell = FindWindowW(L"Progman", nullptr);
+    }
+    if (!hShell) return 0;
 
     DWORD shellPid = 0;
     GetWindowThreadProcessId(hShell, &shellPid);
+    return shellPid;
+}
+
+bool IsCurrentProcessExplorerShell() {
+    DWORD shellPid = GetExplorerShellProcessId();
     return shellPid != 0 && shellPid == GetCurrentProcessId();
 }
 
@@ -979,11 +1001,9 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
     return 0;
 }
 
-BOOL Wh_ModInit() {
-    if (!IsCurrentProcessExplorerShell()) {
-        g_isShellProcess = false;
-        return TRUE;
-    }
+void StartClockRenderThreadIfShell() {
+    if (g_modUnloading.load() || g_hThread != NULL) return;
+    if (!IsCurrentProcessExplorerShell()) return;
 
     g_isShellProcess = true;
     LoadSettings();
@@ -993,11 +1013,57 @@ BOOL Wh_ModInit() {
         g_running = false;
         g_isShellProcess = false;
     }
+}
+
+DWORD WINAPI ShellReadyWaitThreadProc(LPVOID) {
+    while (!g_modUnloading.load()) {
+        DWORD shellPid = GetExplorerShellProcessId();
+        if (shellPid != 0) {
+            if (shellPid == GetCurrentProcessId()) {
+                StartClockRenderThreadIfShell();
+            }
+            break;
+        }
+        Sleep(150);
+    }
+    return 0;
+}
+
+BOOL Wh_ModInit() {
+    g_modUnloading = false;
+    g_isShellProcess = false;
+
+    if (IsCurrentProcessExplorerShell()) {
+        StartClockRenderThreadIfShell();
+        return TRUE;
+    }
+
+    if (GetExplorerShellProcessId() == 0) {
+        // Shell window may still be initializing during sign-in or explorer restart
+        g_hInitWaitThread = CreateThread(nullptr, 0, ShellReadyWaitThreadProc, nullptr, 0, nullptr);
+    }
+
     return TRUE;
 }
 
 void Wh_ModUninit() {
+    g_modUnloading = true;
     g_running = false;
+
+    HANDLE hWaitThread = g_hInitWaitThread;
+    if (hWaitThread) {
+        while (true) {
+            DWORD waitRes = WaitForSingleObject(hWaitThread, 100);
+            if (waitRes == WAIT_OBJECT_0) {
+                DWORD exitCode = 0;
+                if (!GetExitCodeThread(hWaitThread, &exitCode) || exitCode != STILL_ACTIVE) {
+                    break;
+                }
+            }
+        }
+        CloseHandle(hWaitThread);
+        g_hInitWaitThread = NULL;
+    }
 
     HWND hWnd = g_hClockWnd;
     if (hWnd && IsWindow(hWnd)) {
@@ -1006,7 +1072,6 @@ void Wh_ModUninit() {
 
     HANDLE hThread = g_hThread;
     if (hThread) {
-        // Wait indefinitely until the thread handle signals completion and is no longer active
         while (true) {
             DWORD waitRes = WaitForSingleObject(hThread, 100);
             if (waitRes == WAIT_OBJECT_0) {
