@@ -7477,60 +7477,6 @@ bool HookTwinuiPcshellSymbols() {
         return false;
     }
 
-    WH_HOOK_SYMBOLS_OPTIONS lookup{sizeof(lookup)};
-#ifdef _M_ARM64
-    // Shared code ranges need architecture-qualified names that the catalog symbol extractor cannot parse
-    // Decorated lookup selects the native entries in a single pass on hybrid and native modules
-    lookup.noUndecoratedSymbols = TRUE;
-    // twinui.pcshell.dll
-    WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
-        {
-            {L"??4MonitorInformation@KeyboardHosting@@QEAAAEAU01@AEBU01@@Z"},
-            &CopyKeyboardMonitor_Original,
-            CopyKeyboardMonitor_Hook,
-            true,
-        },
-        {
-            {L"?GetCurrentScaleFactor@TabTipAdapterPolicy@KeyboardHosting@@UEAAJPEAI@Z"},
-            &KeyboardCurrentScale_Original,
-            KeyboardCurrentScale_Hook,
-            true,
-        },
-        {
-            {L"?SetPrimaryViewId@TabTipAdapterPolicy@KeyboardHosting@@UEAAJI@Z"},
-            &SetPrimaryKeyboardView_Original,
-            SetPrimaryKeyboardView_Hook,
-            true,
-        },
-        {{L"?OnInputAppRequestedShow@TabTipAdapter@KeyboardHosting@@AEAAJPEAUICoreKeyboardManager@Core@Text@Internal@UI@Windows@@PEAUICoreKeyboardManagerInputAppRequestedShowEventArgs@45678@@Z"}, &InputAppRequestedShow_Original, InputAppRequestedShow_Hook, true},
-        {{L"?ProcessShowRequest@TabTipAdapter@KeyboardHosting@@AEAAJW4CoreKeyboardViewType@Core@Text@Internal@UI@Windows@@PEA_N@Z"}, &ProcessKeyboardShow_Original, ProcessKeyboardShow_Hook, true},
-        {{L"?ProcessShowRequestWithStoredData@TabTipAdapter@KeyboardHosting@@AEAAJV?$ComPtr@U?$IVectorView@UCoreKeyboardPositionAndSizeOption@Core@Text@Internal@UI@Windows@@@Collections@Foundation@Windows@@@WRL@Microsoft@@W4CoreKeyboardViewType@Core@Text@Internal@UI@Windows@@W4CoreKeyboardModality@789UI@Windows@@@Z"}, &ProcessStoredKeyboardShow_Original, ProcessStoredKeyboardShow_Hook, true},
-        {{L"?SetOverrideMonitorSizeForSIP@TabTipAdapter@KeyboardHosting@@QEAAJXZ"}, &PublishKeyboardScale, nullptr, true},
-        {{L"?OnPrimaryViewShowingResponse@TabTipAdapter@KeyboardHosting@@AEAAJPEAUICoreKeyboardManager@Core@Text@Internal@UI@Windows@@PEAUICoreKeyboardManagerPrimaryViewShowingResponseEventArgs@45678@@Z"}, &PrimaryKeyboardShowingResponse, nullptr, true},
-        {{L"?GetOcclusionKind@TabTipAdapterPolicy@KeyboardHosting@@UEAAJIPEAW4CoreInputViewOcclusionKind@Core@ViewManagement@UI@Windows@@@Z"}, &KeyboardOcclusionKind, nullptr, true},
-        {{L"?HandleEditControlFocusChanged@TabTipAdapterPolicy@KeyboardHosting@@UEAAJEPEAW4ShellRequestType@2Shell@Internal@Windows@@@Z"}, &KeyboardEditFocus_Original, KeyboardEditFocus_Hook, true},
-        {{L"?GetShellState@TabTipAdapterPolicy@KeyboardHosting@@UEAAJW4CoreKeyboardViewType@Core@Text@Internal@UI@Windows@@PEAE1PEAW4CoreKeyboardModality@45678@PEAPEAU?$IVectorView@UCoreKeyboardPositionAndSizeOption@Core@Text@Internal@UI@Windows@@@Collections@Foundation@8@@Z"}, &KeyboardShellState_Original, KeyboardShellState_Hook, true},
-        {{L"?GetPositionAndSizeOptions@TabTipAdapterPolicy@KeyboardHosting@@AEAAJPEAPEAU?$IVectorView@UCoreKeyboardPositionAndSizeOption@Core@Text@Internal@UI@Windows@@@Collections@Foundation@Windows@@@Z"}, &KeyboardSizeOptions, nullptr, true},
-        {{L"?SetMonitor@MonitorInformation@KeyboardHosting@@QEAAXPEAUHMONITOR__@@@Z"}, &SetKeyboardMonitor, nullptr, true},
-        {{L"?VerifyInputAppRequestedResize@TabTipAdapterPolicy@KeyboardHosting@@UEAAJIUSize@Foundation@Windows@@URect@45@EPEAU645@PEAE@Z"}, &VerifyKeyboardResize_Original, VerifyKeyboardResize_Hook, true},
-        {{L"?VerifyInputAppRequestedHide@TabTipAdapterPolicy@KeyboardHosting@@UEAAJIPEAIPEAE@Z"}, &VerifyKeyboardHide_Original, VerifyKeyboardHide_Hook, true},
-        {{L"?OnViewDestroyed@TabTipAdapterPolicy@KeyboardHosting@@UEAAJI@Z"}, &KeyboardViewDestroyed_Original, KeyboardViewDestroyed_Hook, true},
-        {{L"?HandleDragEnded@TabTipAdapterPolicy@KeyboardHosting@@UEAAJIURect@Foundation@Windows@@PEAW4MoveAnimationType@2Shell@Internal@5@PEAIPEAU345@PEAW4ShellRequestType@2785@@Z"}, &KeyboardDragEnded_Original, KeyboardDragEnded_Hook, true},
-        {{L"?VerifyInputAppRequestedShow@TabTipAdapterPolicy@KeyboardHosting@@UEAAJUCoreKeyboardPositionAndSizeRequest@Core@Text@Internal@UI@Windows@@IEPEAIPEAURect@Foundation@8@PEAE@Z"}, &VerifyInputPanelShow_Original, VerifyInputPanelShow_Hook, true},
-        {
-            {L"?ConnectToMonitor@ImmersiveMonitorHelper@@QEAA_NPEAUHWND__@@UtagPOINT@@@Z"},
-            &ImmersiveMonitorHelper_ConnectToMonitor_Original,
-            ImmersiveMonitorHelper_ConnectToMonitor_Hook,
-            true,
-        },
-        {
-            {L"?AdjustMonitorConnectedIfNeeded@ImmersiveMonitorHelper@@QEAAJXZ"},
-            &ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Original,
-            ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Hook,
-            true,
-        },
-    };
-#else
     // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
         {
@@ -7579,9 +7525,8 @@ bool HookTwinuiPcshellSymbols() {
             true,
         },
     };
-#endif
 
-    if (!HookSymbols(module, twinuiPcshellHooks, ARRAYSIZE(twinuiPcshellHooks), &lookup)) {
+    if (!HookSymbols(module, twinuiPcshellHooks, ARRAYSIZE(twinuiPcshellHooks))) {
         Wh_Log(L"failed to hook twinui.pcshell.dll symbols");
 
         return false;
