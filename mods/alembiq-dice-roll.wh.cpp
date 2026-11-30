@@ -1,13 +1,32 @@
 // ==WindhawkMod==
 // @id              alembiq-dice-roll
 // @name            Dice rolling overlay with gravity & styling choices
-// @description     3D physical 6-sided dice on the desktop with Solar System gravity presets, vector planet icons, and fun facts
-// @version         1.2.1
+// @description     3D physical dice to roll on the desktop with different slyle & gravity presets
+// @version         1.3
 // @author          alembiq
 // @github          https://github.com/alembiqspace
-// @include         explorer.exe
-// @compilerOptions -ld2d1 -ldwrite -lgdi32 -luser32 -ladvapi32
+// @include         windhawk.exe
+// @compilerOptions -ld2d1 -ldwrite -lgdi32 -luser32 -lshell32
 // ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+# Solar Dice 3D
+
+Adds interactive 3D physical dices (classic 6-sided) to your Windows desktop. Use them for randomizing and games
+
+![Solar Dice 3D Demo](https://i.imgur.com/REPLACE_WITH_YOUR_GIF.gif)
+![Desktop Weather & Particles Overlay preview](https://raw.githubusercontent.com/alembiqspace/alembiq-dice-roll/blob/main/preview.png)
+
+
+## Features
+- **Interactive 3D Physics:** Grab and throw dice with your mouse or roll them from the menu.
+- **10 Solar System Presets:** Switch between Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto and the Moon — each with accurate relative gravity, custom dice colors and fact cards.
+- **Draggable Floating Button:** Move the floating button anywhere on the primary monitor; its position is automatically remembered.
+- **0% CPU When Idle:** Rendering and physics automatically pause once all dice settle.
+- **Multi-Monitor & High-DPI Support:** Works seamlessly on single or multi-monitor setups and scaled displays.
+*/
+// ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
@@ -18,11 +37,11 @@
   - primary: Primary monitor only
   - all: All monitors
 - diceSize: 64
-  $name: Dice Size (px)
-  $description: Edge length of a die in pixels (32 to 128)
+  $name: Dice Size (px at 100% DPI)
+  $description: Edge length of a die in logical pixels (32 to 128)
 - buttonSize: 48
-  $name: Button Size (px)
-  $description: Diameter of the floating menu button in pixels (32 to 96)
+  $name: Button Size (px at 100% DPI)
+  $description: Diameter of the floating menu button in logical pixels (32 to 96)
 - buttonPosX: 96
   $name: Default Button X (%)
   $description: Horizontal position on the primary monitor (0 to 100%)
@@ -32,31 +51,23 @@
 */
 // ==/WindhawkModSettings==
 
-// ==WindhawkModReadme==
-/*
-# Desktop Solar Dice 3D
-
-Adds interactive 3D physical 6-sided dice to your Windows desktop with Solar System gravity presets and fun facts.
-
-## Features
-- Drag and throw dice with your mouse or roll them with a button.
-- Choose from 10 Solar System gravity presets (Mercury to Pluto + Moon) with matching color themes and facts.
-- Draggable floating menu button with persistent position.
-- Supports single-monitor or multi-monitor setups.
-*/
-// ==/WindhawkModReadme==
-
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <windowsx.h>
+#include <shellapi.h>
 #include <d2d1.h>
 #include <dwrite.h>
+#include <wrl/client.h>
 #include <cmath>
 #include <vector>
-#include <string>
 #include <algorithm>
 #include <random>
 #include <cstdint>
 #include <atomic>
+
+using Microsoft::WRL::ComPtr;
+
+constexpr UINT WM_APP_RELOAD_SETTINGS = WM_APP + 1;
 
 // ============================================================================
 // 1. 3D MATH (Vec3, Quat)
@@ -152,7 +163,7 @@ struct Quat {
 };
 
 // ============================================================================
-// 2. PLANETS, THEMES & FACTS (English)
+// 2. PLANETS, THEMES & FACTS
 // ============================================================================
 
 enum class CardStyle { Text, Parchment, Neon, Blood, Badge, Runic, Void };
@@ -223,7 +234,7 @@ static const PlanetTheme kPlanets[] = {
 constexpr int kPlanetCount = sizeof(kPlanets) / sizeof(kPlanets[0]);
 
 // ============================================================================
-// 3. SIMULATION STATE & REGISTRY PERSISTENCE
+// 3. SIMULATION STATE & WINDHAWK STORAGE
 // ============================================================================
 
 struct DiceBody {
@@ -237,6 +248,7 @@ struct DiceBody {
     bool sleeping = false;
     bool settling = false;
     float sleepTimer = 0.0f;
+    float lowEnergyTimer = 0.0f;
     bool onGround = false;
 
     void UpdateInertia() {
@@ -249,6 +261,7 @@ struct DiceBody {
         sleeping = false;
         settling = false;
         sleepTimer = 0.0f;
+        lowEnergyTimer = 0.0f;
     }
 };
 
@@ -259,10 +272,15 @@ struct MouseSample {
 
 struct AppState {
     bool allMonitors = false;
-    float diceSize = 64.0f;
-    float buttonSize = 48.0f;
+    float baseDiceSize = 64.0f;
+    float baseButtonSize = 48.0f;
+    float dpiScale = 1.0f;
+    float fontDpiScale = 0.0f;
+
     float fabPctX = 96.0f;
     float fabPctY = 94.0f;
+    int lastCfgPosX = -1;
+    int lastCfgPosY = -1;
 
     int selectedPlanet = 2; // Earth default
     bool menuOpen = false;
@@ -290,51 +308,59 @@ struct AppState {
     D2D1_RECT_F planetBtns[kPlanetCount];
 
     std::mt19937 rng{std::random_device{}()};
+
+    float ScaledDiceSize() const { return baseDiceSize * dpiScale; }
+    float ScaledButtonSize() const { return baseButtonSize * dpiScale; }
 };
 
 static AppState g_app;
 static std::atomic<bool> g_running{false};
+static std::atomic<DWORD> g_threadId{0};
 static HANDLE g_thread = nullptr;
 static HWND g_hwnd = nullptr;
 
-static ID2D1Factory* g_d2dFactory = nullptr;
-static IDWriteFactory* g_dwriteFactory = nullptr;
-static ID2D1DCRenderTarget* g_rt = nullptr;
-static IDWriteTextFormat* g_fontTitle = nullptr;
-static IDWriteTextFormat* g_fontSmall = nullptr;
-static IDWriteTextFormat* g_fontCenter = nullptr;
-static IDWriteTextFormat* g_fontLeft = nullptr;
+// Direct2D / DirectWrite resources (managed by ComPtr)
+static ComPtr<ID2D1Factory> g_d2dFactory;
+static ComPtr<IDWriteFactory> g_dwriteFactory;
+static ComPtr<ID2D1DCRenderTarget> g_rt;
+static ComPtr<IDWriteTextFormat> g_fontTitle;
+static ComPtr<IDWriteTextFormat> g_fontSmall;
+static ComPtr<IDWriteTextFormat> g_fontCenter;
+static ComPtr<IDWriteTextFormat> g_fontLeft;
 
 static HDC g_memDC = nullptr;
 static HBITMAP g_dib = nullptr;
 static HBITMAP g_oldBmp = nullptr;
 static int g_winW = 0, g_winH = 0;
 
-static const wchar_t* kRegSubKey = L"Software\\WindhawkSolarDice";
-
-static void SaveFabPositionToRegistry(float pctX, float pctY) {
-    HKEY hKey = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kRegSubKey, 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
-        DWORD ix = (DWORD)std::lround(pctX * 100.0f);
-        DWORD iy = (DWORD)std::lround(pctY * 100.0f);
-        RegSetValueExW(hKey, L"FabPctX", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&ix), sizeof(ix));
-        RegSetValueExW(hKey, L"FabPctY", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&iy), sizeof(iy));
-        RegCloseKey(hKey);
-    }
+static void SaveFabPosition(float pctX, float pctY) {
+    Wh_SetIntValue(L"FabPctX", (int)std::lround(pctX * 100.0f));
+    Wh_SetIntValue(L"FabPctY", (int)std::lround(pctY * 100.0f));
 }
 
-static bool LoadFabPositionFromRegistry(float& pctX, float& pctY) {
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kRegSubKey, 0, KEY_READ, &hKey) != ERROR_SUCCESS) return false;
-    DWORD ix = 0, iy = 0, sz = sizeof(DWORD);
-    bool ok = (RegQueryValueExW(hKey, L"FabPctX", nullptr, nullptr, reinterpret_cast<BYTE*>(&ix), &sz) == ERROR_SUCCESS) &&
-              (RegQueryValueExW(hKey, L"FabPctY", nullptr, nullptr, reinterpret_cast<BYTE*>(&iy), &sz) == ERROR_SUCCESS);
-    RegCloseKey(hKey);
-    if (ok) {
+static bool LoadFabPosition(float& pctX, float& pctY) {
+    int ix = Wh_GetIntValue(L"FabPctX", -1);
+    int iy = Wh_GetIntValue(L"FabPctY", -1);
+    if (ix >= 0 && iy >= 0) {
         pctX = std::clamp(ix / 100.0f, 0.0f, 100.0f);
         pctY = std::clamp(iy / 100.0f, 0.0f, 100.0f);
+        return true;
     }
-    return ok;
+    return false;
+}
+
+static float QueryDpiScale(HWND hwnd) {
+    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
+    static auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+    if (hwnd && pGetDpiForWindow) {
+        UINT dpi = pGetDpiForWindow(hwnd);
+        if (dpi >= 96) return dpi / 96.0f;
+    }
+    HDC hdc = GetDC(nullptr);
+    int dpi = hdc ? GetDeviceCaps(hdc, LOGPIXELSX) : 96;
+    if (hdc) ReleaseDC(nullptr, hdc);
+    return std::max(1.0f, dpi / 96.0f);
 }
 
 inline D2D1_COLOR_F HexColor(uint32_t rgb, float a = 1.0f) {
@@ -365,8 +391,66 @@ inline D2D1_COLOR_F IconColor(uint32_t rgb, bool selected, float alpha = 1.0f) {
 }
 
 // ============================================================================
-// 4. MONITORS & SMART UI LAYOUT
+// 4. MONITORS, DPI FONTS & SURFACE REBUILD
 // ============================================================================
+
+static void CreateScaledFonts(float scale) {
+    if (!g_dwriteFactory || std::fabs(g_app.fontDpiScale - scale) < 0.01f) return;
+    g_app.fontDpiScale = scale;
+
+    g_fontTitle.Reset();
+    g_fontSmall.Reset();
+    g_fontCenter.Reset();
+    g_fontLeft.Reset();
+
+    g_dwriteFactory->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_BOLD,
+        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 16.0f * scale, L"en-us", &g_fontTitle);
+    g_dwriteFactory->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 11.5f * scale, L"en-us", &g_fontSmall);
+    g_dwriteFactory->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 13.0f * scale, L"en-us", &g_fontCenter);
+    g_dwriteFactory->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 13.0f * scale, L"en-us", &g_fontLeft);
+
+    if (g_fontCenter) {
+        g_fontCenter->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        g_fontCenter->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    }
+    if (g_fontLeft) {
+        g_fontLeft->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        g_fontLeft->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    }
+    if (g_fontTitle) {
+        g_fontTitle->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    }
+}
+
+static bool RecreateDIB(int w, int h) {
+    if (!g_memDC || w <= 0 || h <= 0) return false;
+    if (g_dib) {
+        SelectObject(g_memDC, g_oldBmp);
+        DeleteObject(g_dib);
+        g_dib = nullptr;
+        g_oldBmp = nullptr;
+    }
+
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = w;
+    bmi.bmiHeader.biHeight = -h; // Top-down
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = nullptr;
+    g_dib = CreateDIBSection(g_memDC, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!g_dib) return false;
+
+    g_oldBmp = (HBITMAP)SelectObject(g_memDC, g_dib);
+    g_winW = w;
+    g_winH = h;
+    return true;
+}
 
 static BOOL CALLBACK MonitorEnumProc(HMONITOR hMon, HDC, LPRECT, LPARAM lParam) {
     MONITORINFO mi{sizeof(mi)};
@@ -378,37 +462,39 @@ static BOOL CALLBACK MonitorEnumProc(HMONITOR hMon, HDC, LPRECT, LPARAM lParam) 
 }
 
 static void UpdateUILayout() {
+    float s = g_app.dpiScale;
     float pLeft   = (float)(g_app.primaryWorkArea.left - g_app.virtualBounds.left);
     float pTop    = (float)(g_app.primaryWorkArea.top - g_app.virtualBounds.top);
     float pWidth  = (float)(g_app.primaryWorkArea.right - g_app.primaryWorkArea.left);
     float pHeight = (float)(g_app.primaryWorkArea.bottom - g_app.primaryWorkArea.top);
 
-    float rad = g_app.buttonSize * 0.5f;
-    float cx = pLeft + rad + (pWidth - g_app.buttonSize) * (g_app.fabPctX / 100.0f);
-    float cy = pTop  + rad + (pHeight - g_app.buttonSize) * (g_app.fabPctY / 100.0f);
+    float btnSz = g_app.ScaledButtonSize();
+    float rad = btnSz * 0.5f;
+    float cx = pLeft + rad + std::max(0.0f, pWidth - btnSz) * (g_app.fabPctX / 100.0f);
+    float cy = pTop  + rad + std::max(0.0f, pHeight - btnSz) * (g_app.fabPctY / 100.0f);
     g_app.fabButton = {{cx, cy}, rad, rad};
 
-    float wW = 356.0f, wH = 472.0f;
+    float wW = 356.0f * s, wH = 472.0f * s;
     float wx = (cx > pLeft + pWidth * 0.5f) ? (cx - wW + rad) : (cx - rad);
-    float wy = (cy > pTop + pHeight * 0.5f) ? (cy - wH - rad - 12.0f) : (cy + rad + 12.0f);
+    float wy = (cy > pTop + pHeight * 0.5f) ? (cy - wH - rad - 12.0f * s) : (cy + rad + 12.0f * s);
 
-    wx = std::clamp(wx, pLeft + 8.0f, pLeft + pWidth - wW - 8.0f);
-    wy = std::clamp(wy, pTop + 8.0f, pTop + pHeight - wH - 8.0f);
+    wx = std::clamp(wx, pLeft + 8.0f * s, std::max(pLeft + 8.0f * s, pLeft + pWidth - wW - 8.0f * s));
+    wy = std::clamp(wy, pTop + 8.0f * s,  std::max(pTop + 8.0f * s,  pTop + pHeight - wH - 8.0f * s));
     g_app.widgetRect = D2D1::RectF(wx, wy, wx + wW, wy + wH);
 
-    g_app.btnMinus = D2D1::RectF(wx + 16,  wy + 44, wx + 46,  wy + 76);
-    g_app.btnPlus  = D2D1::RectF(wx + 76,  wy + 44, wx + 106, wy + 76);
-    g_app.btnRoll  = D2D1::RectF(wx + 116, wy + 44, wx + 236, wy + 76);
-    g_app.btnClear = D2D1::RectF(wx + 244, wy + 44, wx + 340, wy + 76);
+    g_app.btnMinus = D2D1::RectF(wx + 16 * s,  wy + 44 * s, wx + 46 * s,  wy + 76 * s);
+    g_app.btnPlus  = D2D1::RectF(wx + 76 * s,  wy + 44 * s, wx + 106 * s, wy + 76 * s);
+    g_app.btnRoll  = D2D1::RectF(wx + 116 * s, wy + 44 * s, wx + 236 * s, wy + 76 * s);
+    g_app.btnClear = D2D1::RectF(wx + 244 * s, wy + 44 * s, wx + 340 * s, wy + 76 * s);
 
-    float startY = wy + 92.0f;
-    float colW = (wW - 40.0f) * 0.5f;
-    float rowH = 34.0f;
+    float startY = wy + 92.0f * s;
+    float colW = (wW - 40.0f * s) * 0.5f;
+    float rowH = 34.0f * s;
     for (int i = 0; i < kPlanetCount; ++i) {
         int col = i % 2;
         int row = i / 2;
-        float bx = wx + 16.0f + col * (colW + 8.0f);
-        float by = startY + row * (rowH + 6.0f);
+        float bx = wx + 16.0f * s + col * (colW + 8.0f * s);
+        float by = startY + row * (rowH + 6.0f * s);
         g_app.planetBtns[i] = D2D1::RectF(bx, by, bx + colW, by + rowH);
     }
     g_app.needsRedraw = true;
@@ -467,24 +553,65 @@ static RECT GetLocalBoundsForPoint(float localX, float localY) {
     };
 }
 
+// Runs strictly on the overlay thread: updates DPI, monitors, DIB, window size, and clamps dice
+static void RebuildSurface() {
+    RECT oldBounds = g_app.virtualBounds;
+    g_app.dpiScale = QueryDpiScale(g_hwnd);
+    CreateScaledFonts(g_app.dpiScale);
+    RefreshMonitors();
+
+    int newW = g_app.virtualBounds.right - g_app.virtualBounds.left;
+    int newH = g_app.virtualBounds.bottom - g_app.virtualBounds.top;
+    if (newW != g_winW || newH != g_winH || !g_dib) {
+        RecreateDIB(newW, newH);
+    }
+
+    if (g_hwnd) {
+        SetWindowPos(g_hwnd, HWND_BOTTOM,
+            g_app.virtualBounds.left, g_app.virtualBounds.top,
+            g_winW, g_winH, SWP_NOACTIVATE);
+    }
+
+    // Preserve screen positions when origin shifts, resize for DPI, and clamp inside bounds
+    float shiftX = (float)(oldBounds.left - g_app.virtualBounds.left);
+    float shiftY = (float)(oldBounds.top - g_app.virtualBounds.top);
+    float halfSz = g_app.ScaledDiceSize() * 0.5f;
+
+    for (auto& d : g_app.dice) {
+        d.halfSize = halfSz;
+        d.UpdateInertia();
+        d.pos.x += shiftX;
+        d.pos.y += shiftY;
+
+        RECT b = GetLocalBoundsForPoint(d.pos.x, d.pos.y);
+        d.pos.x = std::clamp(d.pos.x, (float)b.left + halfSz, std::max((float)b.left + halfSz, (float)b.right - halfSz));
+        d.pos.y = std::clamp(d.pos.y, (float)b.top + halfSz,  std::max((float)b.top + halfSz,  (float)b.bottom - halfSz));
+        d.Wake();
+    }
+    g_app.needsRedraw = true;
+}
+
 // ============================================================================
 // 5. SPAWN, ROLL & CLEAR
 // ============================================================================
 
 static void SpawnDie() {
     if (g_app.dice.size() >= 12) return;
-    std::uniform_real_distribution<float> distX(150.0f, std::max(200.0f, (float)(g_app.primaryWorkArea.right - g_app.primaryWorkArea.left) - 150.0f));
+    float s = g_app.dpiScale;
+    float pW = (float)(g_app.primaryWorkArea.right - g_app.primaryWorkArea.left);
+    float margin = 150.0f * s;
+    std::uniform_real_distribution<float> distX(margin, std::max(margin + 50.0f, pW - margin));
     std::uniform_real_distribution<float> distSpin(-8.0f, 8.0f);
 
     DiceBody d;
-    d.halfSize = g_app.diceSize * 0.5f;
+    d.halfSize = g_app.ScaledDiceSize() * 0.5f;
     d.UpdateInertia();
     d.pos = {
         (float)(g_app.primaryWorkArea.left - g_app.virtualBounds.left) + distX(g_app.rng),
-        (float)(g_app.primaryWorkArea.top - g_app.virtualBounds.top) + 120.0f,
+        (float)(g_app.primaryWorkArea.top - g_app.virtualBounds.top) + 120.0f * s,
         0.0f
     };
-    d.vel = {distSpin(g_app.rng) * 30.0f, -150.0f, distSpin(g_app.rng) * 10.0f};
+    d.vel = {distSpin(g_app.rng) * 30.0f * s, -150.0f * s, distSpin(g_app.rng) * 10.0f * s};
     d.omega = {distSpin(g_app.rng), distSpin(g_app.rng), distSpin(g_app.rng)};
     g_app.dice.push_back(d);
     g_app.needsRedraw = true;
@@ -493,9 +620,10 @@ static void SpawnDie() {
 static void RollAllDice() {
     if (g_app.dice.empty()) SpawnDie();
 
-    std::uniform_real_distribution<float> distVx(-700.0f, 700.0f);
-    std::uniform_real_distribution<float> distVy(-1100.0f, -650.0f);
-    std::uniform_real_distribution<float> distVz(-120.0f, 120.0f);
+    float s = g_app.dpiScale;
+    std::uniform_real_distribution<float> distVx(-700.0f * s, 700.0f * s);
+    std::uniform_real_distribution<float> distVy(-1100.0f * s, -650.0f * s);
+    std::uniform_real_distribution<float> distVz(-120.0f * s, 120.0f * s);
     std::uniform_real_distribution<float> distW(-14.0f, 14.0f);
 
     float gRatio = std::sqrt(kPlanets[g_app.selectedPlanet].gravityMs2 / 9.8f);
@@ -518,11 +646,11 @@ static void ClearAllDice() {
 }
 
 // ============================================================================
-// 6. PHYSICS SOLVER v2.2 (Dry Friction + Micro-Contact Cutoff + Settling Phase)
+// 6. PHYSICS SOLVER (Dry Friction + Micro-Contact Cutoff + Settling + Fallback)
 // ============================================================================
 
-static void ApplyPlaneImpulse(DiceBody& d, const Vec3& contactPt, const Vec3& normal, float penetration, float restitution, float friction) {
-    const float slop = 0.25f;
+static void ApplyPlaneImpulse(DiceBody& d, const Vec3& contactPt, const Vec3& normal, float penetration, float restitution, float friction, float s) {
+    const float slop = 0.25f * s;
     if (penetration > slop) {
         d.pos += normal * ((penetration - slop) * 0.85f);
     }
@@ -532,8 +660,7 @@ static void ApplyPlaneImpulse(DiceBody& d, const Vec3& contactPt, const Vec3& no
     float vn = Dot(velAtPoint, normal);
     if (vn >= 0.0f) return;
 
-    // Micro-contact cutoff: weak contacts cancel linear fall without injecting phantom spin
-    if (std::fabs(vn) < 45.0f || d.settling) {
+    if (std::fabs(vn) < 45.0f * s || d.settling) {
         float linJ = -vn * d.mass;
         d.vel += normal * (linJ / d.mass);
         return;
@@ -541,7 +668,7 @@ static void ApplyPlaneImpulse(DiceBody& d, const Vec3& contactPt, const Vec3& no
 
     Vec3 rCrossN = Cross(r, normal);
     float denom = (1.0f / d.mass) + Dot(rCrossN, rCrossN) * d.invInertia;
-    float e = (vn < -95.0f) ? restitution : 0.0f;
+    float e = (vn < -95.0f * s) ? restitution : 0.0f;
     float j = -(1.0f + e) * vn / denom;
 
     Vec3 impulse = normal * j;
@@ -564,7 +691,7 @@ static void ApplyPlaneImpulse(DiceBody& d, const Vec3& contactPt, const Vec3& no
     }
 }
 
-static bool ResolvePlaneManifold(DiceBody& d, const Vec3 wVerts[8], const Vec3& normal, float planeDist, float restitution, float friction) {
+static bool ResolvePlaneManifold(DiceBody& d, const Vec3 wVerts[8], const Vec3& normal, float planeDist, float restitution, float friction, float s) {
     float maxPen = 0.0f;
     float pens[8];
     for (int v = 0; v < 8; ++v) {
@@ -577,14 +704,14 @@ static bool ResolvePlaneManifold(DiceBody& d, const Vec3 wVerts[8], const Vec3& 
     Vec3 avgPt{0, 0, 0};
     int count = 0;
     for (int v = 0; v < 8; ++v) {
-        if (pens[v] >= maxPen - 2.0f && pens[v] > 0.0f) {
+        if (pens[v] >= maxPen - 2.0f * s && pens[v] > 0.0f) {
             avgPt += wVerts[v];
             count++;
         }
     }
     if (count > 0) {
         avgPt *= (1.0f / (float)count);
-        ApplyPlaneImpulse(d, avgPt, normal, maxPen, restitution, friction);
+        ApplyPlaneImpulse(d, avgPt, normal, maxPen, restitution, friction, s);
     }
     return true;
 }
@@ -598,11 +725,12 @@ static bool AnyDiceAwake() {
 }
 
 static void StepPhysics(float dt) {
-    const float gravity = kPlanets[g_app.selectedPlanet].gravityMs2 * 265.0f;
+    const float s = g_app.dpiScale;
+    const float gravity = kPlanets[g_app.selectedPlanet].gravityMs2 * 265.0f * s;
     const float restitution = 0.45f;
     const float friction = 0.38f;
-    const float maxSpeed = 3500.0f;
-    const float zBound = g_app.diceSize * 1.25f;
+    const float maxSpeed = 3500.0f * s;
+    const float zBound = g_app.ScaledDiceSize() * 1.25f;
 
     static const Vec3 localVerts[8] = {
         {-1,-1,-1}, { 1,-1,-1}, { 1, 1,-1}, {-1, 1,-1},
@@ -612,7 +740,6 @@ static void StepPhysics(float dt) {
         {0,0,1}, {0,0,-1}, {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}
     };
 
-    // 1. Integration
     for (int i = 0; i < (int)g_app.dice.size(); ++i) {
         auto& d = g_app.dice[i];
         d.onGround = false;
@@ -639,7 +766,6 @@ static void StepPhysics(float dt) {
         d.rot.Integrate(d.omega, dt);
     }
 
-    // 2. Contact resolution
     for (int iter = 0; iter < 5; ++iter) {
         for (int i = 0; i < (int)g_app.dice.size(); ++i) {
             auto& d = g_app.dice[i];
@@ -649,17 +775,16 @@ static void StepPhysics(float dt) {
             Vec3 wVerts[8];
             for (int v = 0; v < 8; ++v) wVerts[v] = d.pos + d.rot.Rotate(localVerts[v] * d.halfSize);
 
-            if (ResolvePlaneManifold(d, wVerts, {0, -1, 0}, -(float)b.bottom, restitution, friction)) {
+            if (ResolvePlaneManifold(d, wVerts, {0, -1, 0}, -(float)b.bottom, restitution, friction, s)) {
                 d.onGround = true;
             }
-            ResolvePlaneManifold(d, wVerts, {0, 1, 0}, (float)b.top, restitution, friction);
-            ResolvePlaneManifold(d, wVerts, {1, 0, 0}, (float)b.left, restitution, friction);
-            ResolvePlaneManifold(d, wVerts, {-1, 0, 0}, -(float)b.right, restitution, friction);
-            ResolvePlaneManifold(d, wVerts, {0, 0, 1}, -zBound, restitution, friction);
-            ResolvePlaneManifold(d, wVerts, {0, 0, -1}, -zBound, restitution, friction);
+            ResolvePlaneManifold(d, wVerts, {0, 1, 0}, (float)b.top, restitution, friction, s);
+            ResolvePlaneManifold(d, wVerts, {1, 0, 0}, (float)b.left, restitution, friction, s);
+            ResolvePlaneManifold(d, wVerts, {-1, 0, 0}, -(float)b.right, restitution, friction, s);
+            ResolvePlaneManifold(d, wVerts, {0, 0, 1}, -zBound, restitution, friction, s);
+            ResolvePlaneManifold(d, wVerts, {0, 0, -1}, -zBound, restitution, friction, s);
         }
 
-        // Dice-to-Dice with wake threshold
         for (int i = 0; i < (int)g_app.dice.size(); ++i) {
             for (int j = i + 1; j < (int)g_app.dice.size(); ++j) {
                 auto& a = g_app.dice[i];
@@ -674,7 +799,6 @@ static void StepPhysics(float dt) {
                     Vec3 n = diff * (1.0f / dist);
                     float pen = minDist - dist;
 
-                    // Soft positional separation
                     if (a.sleeping) b.pos += n * pen;
                     else if (b.sleeping) a.pos -= n * pen;
                     else { a.pos -= n * (pen * 0.5f); b.pos += n * (pen * 0.5f); }
@@ -685,8 +809,7 @@ static void StepPhysics(float dt) {
                     Vec3 rv = (b.vel + Cross(b.omega, rb)) - (a.vel + Cross(a.omega, ra));
                     float vn = Dot(rv, n);
 
-                    // Only wake & transfer spin on real impacts (prevents resting dice from endlessly poking each other)
-                    if (vn < -35.0f) {
+                    if (vn < -35.0f * s) {
                         a.Wake(); b.Wake();
                         float jImp = -(1.0f + restitution) * vn / ((1.0f / a.mass) + (1.0f / b.mass));
                         Vec3 imp = n * jImp;
@@ -700,30 +823,31 @@ static void StepPhysics(float dt) {
         }
     }
 
-    // 3. Dry friction dampers + explicit Settling Phase
     for (int i = 0; i < (int)g_app.dice.size(); ++i) {
         auto& d = g_app.dice[i];
         if (d.sleeping || i == g_app.draggedIndex) continue;
 
+        float vLen = Len(d.vel);
+        float wLen = Len(d.omega);
+
         if (d.onGround || d.settling) {
-            // Sliding & rolling dry friction on the floor
+            d.lowEnergyTimer = 0.0f;
+
             Vec3 horizVel{d.vel.x, 0.0f, d.vel.z};
-            ApplyDryFriction(horizVel, d.settling ? 950.0f : 420.0f, dt);
+            ApplyDryFriction(horizVel, (d.settling ? 950.0f : 420.0f) * s, dt);
             d.vel.x = horizVel.x;
             d.vel.z = horizVel.z;
             ApplyDryFriction(d.omega, d.settling ? 18.0f : 7.5f, dt);
 
-            float vLen = Len(d.vel);
-            float wLen = Len(d.omega);
+            vLen = Len(d.vel);
+            wLen = Len(d.omega);
 
-            // Enter settling phase once bouncing stops and energy is low
-            if (!d.settling && std::fabs(d.vel.y) < 55.0f && vLen < 160.0f && wLen < 4.5f) {
+            if (!d.settling && std::fabs(d.vel.y) < 55.0f * s && vLen < 160.0f * s && wLen < 4.5f) {
                 d.settling = true;
                 d.vel.y = 0.0f;
             }
 
             if (d.settling) {
-                // Find closest face normal to Up (0, -1, 0)
                 Vec3 bestN{0, -1, 0};
                 float bestDot = -2.0f;
                 for (const auto& fn : faceNormals) {
@@ -732,13 +856,11 @@ static void StepPhysics(float dt) {
                     if (dp > bestDot) { bestDot = dp; bestN = wn; }
                 }
 
-                // Direct smooth quaternion slerp onto flat face
                 Quat fixQ = Quat::FromTo(bestN, {0, -1, 0});
                 Quat targetRot = fixQ * d.rot;
                 targetRot.Normalize();
                 d.rot = Quat::Nlerp(d.rot, targetRot, std::clamp(16.0f * dt, 0.0f, 1.0f));
 
-                // Pin pos.y to the lowest vertex so rotating doesn't poke into the floor
                 RECT b = GetLocalBoundsForPoint(d.pos.x, d.pos.y);
                 float maxY = -1e9f;
                 for (int v = 0; v < 8; ++v) {
@@ -748,7 +870,7 @@ static void StepPhysics(float dt) {
                 d.pos.y += ((float)b.bottom - maxY);
                 d.vel.y = 0.0f;
 
-                if (bestDot > 0.998f && vLen < 12.0f && wLen < 0.25f) {
+                if (bestDot > 0.998f && vLen < 12.0f * s && wLen < 0.25f) {
                     d.sleepTimer += dt;
                     if (d.sleepTimer > 0.12f) {
                         d.rot = targetRot;
@@ -764,6 +886,17 @@ static void StepPhysics(float dt) {
             }
         } else {
             d.sleepTimer = 0.0f;
+            // Fallback sleep for a die propped on another die or wedged in a corner
+            if (vLen < 18.0f * s && wLen < 0.4f) {
+                d.lowEnergyTimer += dt;
+                if (d.lowEnergyTimer > 2.5f) {
+                    d.vel = {0, 0, 0};
+                    d.omega = {0, 0, 0};
+                    d.sleeping = true;
+                }
+            } else {
+                d.lowEnergyTimer = 0.0f;
+            }
         }
     }
 }
@@ -774,10 +907,11 @@ static void StepPhysics(float dt) {
 
 static void DrawPlanetIcon(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* brush, int idx, float cx, float cy, float r, bool sel) {
     D2D1_ELLIPSE sphere = D2D1::Ellipse(D2D1::Point2F(cx, cy), r, r);
+    float stroke = std::max(1.0f, r * 0.11f);
 
     auto drawOutline = [&]() {
         brush->SetColor(IconColor(0x111318, sel, 0.85f));
-        rt->DrawEllipse(sphere, brush, 1.2f);
+        rt->DrawEllipse(sphere, brush, stroke);
     };
 
     switch (idx) {
@@ -839,7 +973,7 @@ static void DrawPlanetIcon(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* brush, i
             brush->SetColor(IconColor(0xE5B54D, sel));
             rt->FillEllipse(sSphere, brush);
             brush->SetColor(IconColor(0x111318, sel, 0.85f));
-            rt->DrawEllipse(sSphere, brush, 1.0f);
+            rt->DrawEllipse(sSphere, brush, stroke);
 
             D2D1_MATRIX_3X2_F oldT;
             rt->GetTransform(&oldT);
@@ -914,7 +1048,7 @@ static const FaceDef kCubeFaces[6] = {
 };
 
 static D2D1_POINT_2F ProjectPoint(const Vec3& p, const Vec3& center) {
-    float fov = 600.0f;
+    float fov = 600.0f * g_app.dpiScale;
     float scale = fov / (fov - (p.z - center.z));
     return D2D1::Point2F(
         center.x + (p.x - center.x) * scale,
@@ -950,13 +1084,13 @@ static void DrawPips(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* brush, const D
 
 static void DrawDice(ID2D1RenderTarget* rt) {
     const auto& theme = kPlanets[g_app.selectedPlanet];
+    float s = g_app.dpiScale;
     D2D1_COLOR_F baseBg = HexColor(theme.bgColor, 0.96f);
     D2D1_COLOR_F glowCol = HexColor(theme.glowColor, 0.95f);
     D2D1_COLOR_F pipCol = HexColor(theme.textColor, 0.95f);
 
-    ID2D1SolidColorBrush* brush = nullptr;
-    rt->CreateSolidColorBrush(baseBg, &brush);
-    if (!brush) return;
+    ComPtr<ID2D1SolidColorBrush> brush;
+    if (FAILED(rt->CreateSolidColorBrush(baseBg, &brush))) return;
 
     std::vector<int> order(g_app.dice.size());
     for (size_t i = 0; i < order.size(); ++i) order[i] = (int)i;
@@ -975,11 +1109,11 @@ static void DrawDice(ID2D1RenderTarget* rt) {
 
         RECT b = GetLocalBoundsForPoint(d.pos.x, d.pos.y);
         float heightAboveFloor = std::max(0.0f, (float)b.bottom - (d.pos.y + d.halfSize));
-        float shadowScale = std::clamp(1.0f - heightAboveFloor / 500.0f, 0.2f, 1.0f);
+        float shadowScale = std::clamp(1.0f - heightAboveFloor / (500.0f * s), 0.2f, 1.0f);
         brush->SetColor(D2D1::ColorF(0, 0, 0, 0.28f * shadowScale));
         rt->FillEllipse(
-            D2D1::Ellipse(D2D1::Point2F(d.pos.x, (float)b.bottom - 4.0f), d.halfSize * 1.1f * shadowScale, d.halfSize * 0.28f * shadowScale),
-            brush
+            D2D1::Ellipse(D2D1::Point2F(d.pos.x, (float)b.bottom - 4.0f * s), d.halfSize * 1.05f * shadowScale, d.halfSize * 0.24f * shadowScale),
+            brush.Get()
         );
 
         Vec3 wVerts[8];
@@ -990,8 +1124,8 @@ static void DrawDice(ID2D1RenderTarget* rt) {
             Vec3 wn = d.rot.Rotate(f.normal);
             if (wn.z <= 0.0f) continue;
 
-            ID2D1PathGeometry* path = nullptr;
-            ID2D1GeometrySink* sink = nullptr;
+            ComPtr<ID2D1PathGeometry> path;
+            ComPtr<ID2D1GeometrySink> sink;
             if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(&path)) && SUCCEEDED(path->Open(&sink))) {
                 sink->BeginFigure(ProjectPoint(wVerts[f.v[0]], d.pos), D2D1_FIGURE_BEGIN_FILLED);
                 for (int k = 1; k < 4; ++k) sink->AddLine(ProjectPoint(wVerts[f.v[k]], d.pos));
@@ -1000,24 +1134,21 @@ static void DrawDice(ID2D1RenderTarget* rt) {
 
                 float shade = 0.55f + 0.45f * std::max(0.0f, Dot(wn, lightDir));
                 brush->SetColor(ShadeColor(baseBg, shade));
-                rt->FillGeometry(path, brush);
+                rt->FillGeometry(path.Get(), brush.Get());
 
                 brush->SetColor(glowCol);
-                rt->DrawGeometry(path, brush, 1.8f);
+                rt->DrawGeometry(path.Get(), brush.Get(), 1.8f * s);
 
                 brush->SetColor(pipCol);
-                DrawPips(rt, brush, d, f);
-
-                sink->Release();
-                path->Release();
+                DrawPips(rt, brush.Get(), d, f);
             }
         }
     }
-    brush->Release();
 }
 
 static void DrawFactCard(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* brush, const D2D1_RECT_F& rect, const PlanetTheme& p) {
-    D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(rect, 10.0f, 10.0f);
+    float s = g_app.dpiScale;
+    D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(rect, 10.0f * s, 10.0f * s);
     D2D1_COLOR_F bg = HexColor(p.bgColor, 0.88f);
     D2D1_COLOR_F glow = HexColor(p.glowColor, 0.95f);
     D2D1_COLOR_F txt = HexColor(p.textColor, 1.0f);
@@ -1031,108 +1162,111 @@ static void DrawFactCard(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* brush, con
             brush->SetColor(bg);
             rt->FillRoundedRectangle(rr, brush);
             brush->SetColor(HexColor(p.glowColor, 0.28f));
-            rt->DrawRoundedRectangle(rr, brush, 6.0f);
+            rt->DrawRoundedRectangle(rr, brush, 6.0f * s);
             brush->SetColor(glow);
-            rt->DrawRoundedRectangle(rr, brush, 1.5f);
+            rt->DrawRoundedRectangle(rr, brush, 1.5f * s);
             break;
         case CardStyle::Parchment: {
             brush->SetColor(bg);
             rt->FillRoundedRectangle(rr, brush);
             brush->SetColor(glow);
-            rt->DrawRoundedRectangle(rr, brush, 2.0f);
-            D2D1_RECT_F inner = D2D1::RectF(rect.left + 4, rect.top + 4, rect.right - 4, rect.bottom - 4);
-            rt->DrawRoundedRectangle(D2D1::RoundedRect(inner, 7.0f, 7.0f), brush, 0.8f);
+            rt->DrawRoundedRectangle(rr, brush, 2.0f * s);
+            D2D1_RECT_F inner = D2D1::RectF(rect.left + 4 * s, rect.top + 4 * s, rect.right - 4 * s, rect.bottom - 4 * s);
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(inner, 7.0f * s, 7.0f * s), brush, 0.8f * s);
             break;
         }
         case CardStyle::Runic:
             brush->SetColor(bg);
             rt->FillRoundedRectangle(rr, brush);
             brush->SetColor(glow);
-            rt->DrawRoundedRectangle(rr, brush, 1.5f);
-            rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(rect.right - 14, rect.top + 14), 7, 3), brush, 1.2f);
+            rt->DrawRoundedRectangle(rr, brush, 1.5f * s);
+            rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(rect.right - 14 * s, rect.top + 14 * s), 7 * s, 3 * s), brush, 1.2f * s);
             break;
         case CardStyle::Blood:
             brush->SetColor(bg);
             rt->FillRoundedRectangle(rr, brush);
             brush->SetColor(glow);
-            rt->DrawRoundedRectangle(rr, brush, 2.0f);
-            rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left + 32, rect.bottom + 2), 3, 5), brush);
-            rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left + 44, rect.bottom + 4), 2, 7), brush);
+            rt->DrawRoundedRectangle(rr, brush, 2.0f * s);
+            rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left + 32 * s, rect.bottom + 2 * s), 3 * s, 5 * s), brush);
+            rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(rect.left + 44 * s, rect.bottom + 4 * s), 2 * s, 7 * s), brush);
             break;
         case CardStyle::Void:
             brush->SetColor(D2D1::ColorF(0.02f, 0.02f, 0.04f, 0.94f));
             rt->FillRoundedRectangle(rr, brush);
             brush->SetColor(HexColor(p.glowColor, 0.25f));
-            rt->DrawRoundedRectangle(rr, brush, 5.0f);
+            rt->DrawRoundedRectangle(rr, brush, 5.0f * s);
             brush->SetColor(glow);
-            rt->DrawRoundedRectangle(rr, brush, 1.2f);
+            rt->DrawRoundedRectangle(rr, brush, 1.2f * s);
             break;
         case CardStyle::Badge:
         default:
             brush->SetColor(bg);
             rt->FillRoundedRectangle(rr, brush);
             brush->SetColor(glow);
-            rt->DrawRoundedRectangle(rr, brush, 2.0f);
+            rt->DrawRoundedRectangle(rr, brush, 2.0f * s);
             break;
     }
 
-    wchar_t header[160];
-    swprintf_s(header, L"%s  |  g = %.2f m/s²\n%s", p.name, p.gravityMs2, p.hint);
-    brush->SetColor(glow);
-    D2D1_RECT_F hRect = D2D1::RectF(rect.left + 10, rect.top + 8, rect.right - 10, rect.top + 44);
-    rt->DrawTextW(header, (UINT32)wcslen(header), g_fontSmall, hRect, brush);
+    if (g_fontSmall) {
+        wchar_t header[160];
+        swprintf_s(header, L"%s  |  g = %.2f m/s²\n%s", p.name, p.gravityMs2, p.hint);
+        brush->SetColor(glow);
+        D2D1_RECT_F hRect = D2D1::RectF(rect.left + 10 * s, rect.top + 8 * s, rect.right - 10 * s, rect.top + 44 * s);
+        rt->DrawTextW(header, (UINT32)wcslen(header), g_fontSmall.Get(), hRect, brush);
 
-    brush->SetColor(txt);
-    D2D1_RECT_F fRect = D2D1::RectF(rect.left + 10, rect.top + 46, rect.right - 10, rect.bottom - 8);
-    rt->DrawTextW(p.fact, (UINT32)wcslen(p.fact), g_fontSmall, fRect, brush);
+        brush->SetColor(txt);
+        D2D1_RECT_F fRect = D2D1::RectF(rect.left + 10 * s, rect.top + 46 * s, rect.right - 10 * s, rect.bottom - 8 * s);
+        rt->DrawTextW(p.fact, (UINT32)wcslen(p.fact), g_fontSmall.Get(), fRect, brush);
+    }
 }
 
 static void DrawUI(ID2D1RenderTarget* rt) {
     const auto& theme = kPlanets[g_app.selectedPlanet];
-    ID2D1SolidColorBrush* brush = nullptr;
-    rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1), &brush);
-    if (!brush) return;
+    float s = g_app.dpiScale;
+    ComPtr<ID2D1SolidColorBrush> brush;
+    if (FAILED(rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1), &brush))) return;
 
     // 1. Draggable Floating Action Button (FAB)
     brush->SetColor(HexColor(theme.bgColor, 0.92f));
-    rt->FillEllipse(g_app.fabButton, brush);
+    rt->FillEllipse(g_app.fabButton, brush.Get());
     brush->SetColor(HexColor(theme.glowColor, 1.0f));
-    rt->DrawEllipse(g_app.fabButton, brush, 2.2f);
+    rt->DrawEllipse(g_app.fabButton, brush.Get(), 2.2f * s);
 
     if (!g_app.menuOpen) {
-        DrawPlanetIcon(rt, brush, g_app.selectedPlanet, g_app.fabButton.point.x, g_app.fabButton.point.y, g_app.fabButton.radiusX * 0.62f, true);
+        DrawPlanetIcon(rt, brush.Get(), g_app.selectedPlanet, g_app.fabButton.point.x, g_app.fabButton.point.y, g_app.fabButton.radiusX * 0.62f, true);
     } else {
         brush->SetColor(HexColor(theme.textColor, 1.0f));
         float r = g_app.fabButton.radiusX * 0.35f;
         float cx = g_app.fabButton.point.x, cy = g_app.fabButton.point.y;
-        rt->DrawLine(D2D1::Point2F(cx - r, cy - r), D2D1::Point2F(cx + r, cy + r), brush, 2.2f);
-        rt->DrawLine(D2D1::Point2F(cx + r, cy - r), D2D1::Point2F(cx - r, cy + r), brush, 2.2f);
+        rt->DrawLine(D2D1::Point2F(cx - r, cy - r), D2D1::Point2F(cx + r, cy + r), brush.Get(), 2.2f * s);
+        rt->DrawLine(D2D1::Point2F(cx + r, cy - r), D2D1::Point2F(cx - r, cy + r), brush.Get(), 2.2f * s);
     }
 
-    if (!g_app.menuOpen) {
-        brush->Release();
-        return;
-    }
+    if (!g_app.menuOpen) return;
 
     // 2. Settings Widget
-    D2D1_ROUNDED_RECT wr = D2D1::RoundedRect(g_app.widgetRect, 14.0f, 14.0f);
+    D2D1_ROUNDED_RECT wr = D2D1::RoundedRect(g_app.widgetRect, 14.0f * s, 14.0f * s);
     brush->SetColor(D2D1::ColorF(0.08f, 0.09f, 0.12f, 0.92f));
-    rt->FillRoundedRectangle(wr, brush);
+    rt->FillRoundedRectangle(wr, brush.Get());
     brush->SetColor(HexColor(theme.glowColor, 0.6f));
-    rt->DrawRoundedRectangle(wr, brush, 1.5f);
+    rt->DrawRoundedRectangle(wr, brush.Get(), 1.5f * s);
 
-    brush->SetColor(D2D1::ColorF(1, 1, 1, 0.95f));
-    D2D1_RECT_F tRect = D2D1::RectF(g_app.widgetRect.left + 16, g_app.widgetRect.top + 12, g_app.widgetRect.right - 16, g_app.widgetRect.top + 36);
-    const wchar_t* title = L"Solar Dice 3D";
-    rt->DrawTextW(title, (UINT32)wcslen(title), g_fontTitle, tRect, brush);
+    if (g_fontTitle) {
+        brush->SetColor(D2D1::ColorF(1, 1, 1, 0.95f));
+        D2D1_RECT_F tRect = D2D1::RectF(g_app.widgetRect.left + 16 * s, g_app.widgetRect.top + 12 * s, g_app.widgetRect.right - 16 * s, g_app.widgetRect.top + 36 * s);
+        const wchar_t* title = L"Solar Dice 3D";
+        rt->DrawTextW(title, (UINT32)wcslen(title), g_fontTitle.Get(), tRect, brush.Get());
+    }
 
     auto drawBtn = [&](const D2D1_RECT_F& r, const wchar_t* label, uint32_t bgHex, uint32_t borderHex) {
         brush->SetColor(HexColor(bgHex, 0.9f));
-        rt->FillRoundedRectangle(D2D1::RoundedRect(r, 6, 6), brush);
+        rt->FillRoundedRectangle(D2D1::RoundedRect(r, 6 * s, 6 * s), brush.Get());
         brush->SetColor(HexColor(borderHex, 0.85f));
-        rt->DrawRoundedRectangle(D2D1::RoundedRect(r, 6, 6), brush, 1.2f);
-        brush->SetColor(D2D1::ColorF(1, 1, 1, 1));
-        rt->DrawTextW(label, (UINT32)wcslen(label), g_fontCenter, r, brush);
+        rt->DrawRoundedRectangle(D2D1::RoundedRect(r, 6 * s, 6 * s), brush.Get(), 1.2f * s);
+        if (g_fontCenter) {
+            brush->SetColor(D2D1::ColorF(1, 1, 1, 1));
+            rt->DrawTextW(label, (UINT32)wcslen(label), g_fontCenter.Get(), r, brush.Get());
+        }
     };
 
     drawBtn(g_app.btnMinus, L"−",     0x222630, theme.glowColor);
@@ -1140,11 +1274,13 @@ static void DrawUI(ID2D1RenderTarget* rt) {
     drawBtn(g_app.btnRoll,  L"Roll",  theme.bgColor, theme.glowColor);
     drawBtn(g_app.btnClear, L"Clear", 0x2B2024, 0xC0392B);
 
-    wchar_t countBuf[16];
-    swprintf_s(countBuf, L"%d", (int)g_app.dice.size());
-    D2D1_RECT_F cRect = D2D1::RectF(g_app.btnMinus.right, g_app.btnMinus.top, g_app.btnPlus.left, g_app.btnMinus.bottom);
-    brush->SetColor(D2D1::ColorF(1, 1, 1, 1));
-    rt->DrawTextW(countBuf, (UINT32)wcslen(countBuf), g_fontCenter, cRect, brush);
+    if (g_fontCenter) {
+        wchar_t countBuf[16];
+        swprintf_s(countBuf, L"%d", (int)g_app.dice.size());
+        D2D1_RECT_F cRect = D2D1::RectF(g_app.btnMinus.right, g_app.btnMinus.top, g_app.btnPlus.left, g_app.btnMinus.bottom);
+        brush->SetColor(D2D1::ColorF(1, 1, 1, 1));
+        rt->DrawTextW(countBuf, (UINT32)wcslen(countBuf), g_fontCenter.Get(), cRect, brush.Get());
+    }
 
     for (int i = 0; i < kPlanetCount; ++i) {
         bool sel = (i == g_app.selectedPlanet);
@@ -1152,41 +1288,41 @@ static void DrawUI(ID2D1RenderTarget* rt) {
         const auto& r = g_app.planetBtns[i];
 
         brush->SetColor(sel ? HexColor(pl.bgColor, 0.95f) : D2D1::ColorF(0.14f, 0.16f, 0.20f, 0.55f));
-        rt->FillRoundedRectangle(D2D1::RoundedRect(r, 7, 7), brush);
+        rt->FillRoundedRectangle(D2D1::RoundedRect(r, 7 * s, 7 * s), brush.Get());
 
         if (sel) {
             brush->SetColor(HexColor(pl.glowColor, 1.0f));
-            rt->DrawRoundedRectangle(D2D1::RoundedRect(r, 7, 7), brush, 2.0f);
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(r, 7 * s, 7 * s), brush.Get(), 2.0f * s);
         }
 
-        DrawPlanetIcon(rt, brush, i, r.left + 18.0f, (r.top + r.bottom) * 0.5f, 10.5f, sel);
+        DrawPlanetIcon(rt, brush.Get(), i, r.left + 18.0f * s, (r.top + r.bottom) * 0.5f, 10.5f * s, sel);
 
-        D2D1_RECT_F txtRect = D2D1::RectF(r.left + 36.0f, r.top, r.right - 6.0f, r.bottom);
-        brush->SetColor(sel ? HexColor(pl.textColor, 1.0f) : D2D1::ColorF(0.75f, 0.78f, 0.82f, 0.50f));
-        rt->DrawTextW(pl.name, (UINT32)wcslen(pl.name), g_fontLeft, txtRect, brush);
+        if (g_fontLeft) {
+            D2D1_RECT_F txtRect = D2D1::RectF(r.left + 36.0f * s, r.top, r.right - 6.0f * s, r.bottom);
+            brush->SetColor(sel ? HexColor(pl.textColor, 1.0f) : D2D1::ColorF(0.75f, 0.78f, 0.82f, 0.50f));
+            rt->DrawTextW(pl.name, (UINT32)wcslen(pl.name), g_fontLeft.Get(), txtRect, brush.Get());
+        }
     }
 
     D2D1_RECT_F factRect = D2D1::RectF(
-        g_app.widgetRect.left + 16,
-        g_app.widgetRect.top + 300,
-        g_app.widgetRect.right - 16,
-        g_app.widgetRect.bottom - 14
+        g_app.widgetRect.left + 16 * s,
+        g_app.widgetRect.top + 300 * s,
+        g_app.widgetRect.right - 16 * s,
+        g_app.widgetRect.bottom - 14 * s
     );
-    DrawFactCard(rt, brush, factRect, theme);
-
-    brush->Release();
+    DrawFactCard(rt, brush.Get(), factRect, theme);
 }
 
 static void RenderFrame() {
-    if (!g_hwnd || !g_rt || !g_memDC) return;
+    if (!g_hwnd || !g_rt || !g_memDC || !g_dib) return;
 
     RECT rc = {0, 0, g_winW, g_winH};
     g_rt->BindDC(g_memDC, &rc);
     g_rt->BeginDraw();
     g_rt->Clear(D2D1::ColorF(0, 0, 0, 0));
 
-    DrawDice(g_rt);
-    DrawUI(g_rt);
+    DrawDice(g_rt.Get());
+    DrawUI(g_rt.Get());
 
     g_rt->EndDraw();
 
@@ -1217,7 +1353,7 @@ static int HitTestDice(float x, float y) {
         const auto& d = g_app.dice[i];
         float dx = x - d.pos.x;
         float dy = y - d.pos.y;
-        float r = d.halfSize * 1.35f;
+        float r = d.halfSize * 1.15f;
         if (dx * dx + dy * dy <= r * r) return i;
     }
     return -1;
@@ -1238,6 +1374,17 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             if (g_app.menuOpen && PtInRectF(g_app.widgetRect, fx, fy)) return HTCLIENT;
             if (HitTestDice(fx, fy) >= 0) return HTCLIENT;
             return HTTRANSPARENT;
+        }
+        case WM_CAPTURECHANGED: {
+            if (g_app.draggingFab) {
+                g_app.draggingFab = false;
+                if (g_app.fabMoved) SaveFabPosition(g_app.fabPctX, g_app.fabPctY);
+            }
+            if (g_app.draggedIndex >= 0) {
+                g_app.draggedIndex = -1;
+            }
+            g_app.needsRedraw = true;
+            return 0;
         }
         case WM_LBUTTONDOWN: {
             float fx = (float)GET_X_LPARAM(lParam);
@@ -1292,7 +1439,8 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             if (g_app.draggingFab) {
                 float dx = fx - g_app.fabDragStartX;
                 float dy = fy - g_app.fabDragStartY;
-                if (!g_app.fabMoved && (dx * dx + dy * dy > 25.0f)) {
+                float thresh = 5.0f * g_app.dpiScale;
+                if (!g_app.fabMoved && (dx * dx + dy * dy > thresh * thresh)) {
                     g_app.fabMoved = true;
                 }
                 if (g_app.fabMoved) {
@@ -1300,10 +1448,11 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                     float pTop    = (float)(g_app.primaryWorkArea.top - g_app.virtualBounds.top);
                     float pWidth  = (float)(g_app.primaryWorkArea.right - g_app.primaryWorkArea.left);
                     float pHeight = (float)(g_app.primaryWorkArea.bottom - g_app.primaryWorkArea.top);
-                    float rad = g_app.buttonSize * 0.5f;
+                    float btnSz   = g_app.ScaledButtonSize();
+                    float rad     = btnSz * 0.5f;
 
-                    float availW = std::max(1.0f, pWidth - g_app.buttonSize);
-                    float availH = std::max(1.0f, pHeight - g_app.buttonSize);
+                    float availW = std::max(1.0f, pWidth - btnSz);
+                    float availH = std::max(1.0f, pHeight - btnSz);
                     g_app.fabPctX = std::clamp(((fx - pLeft - rad) / availW) * 100.0f, 0.0f, 100.0f);
                     g_app.fabPctY = std::clamp(((fy - pTop - rad) / availH) * 100.0f, 0.0f, 100.0f);
                     UpdateUILayout();
@@ -1327,7 +1476,7 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                     g_app.menuOpen = !g_app.menuOpen;
                     g_app.needsRedraw = true;
                 } else {
-                    SaveFabPositionToRegistry(g_app.fabPctX, g_app.fabPctY);
+                    SaveFabPosition(g_app.fabPctX, g_app.fabPctY);
                 }
                 return 0;
             }
@@ -1338,9 +1487,11 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                     const auto& first = g_app.mouseHistory.front();
                     const auto& last = g_app.mouseHistory.back();
                     float dt = std::max(0.016f, (last.time - first.time) / 1000.0f);
-                    d.vel.x = std::clamp((last.x - first.x) / dt, -2200.0f, 2200.0f);
-                    d.vel.y = std::clamp((last.y - first.y) / dt, -2200.0f, 2200.0f);
-                    d.omega = {d.vel.y * 0.015f, -d.vel.x * 0.015f, (d.vel.x - d.vel.y) * 0.005f};
+                    float maxThrow = 2200.0f * g_app.dpiScale;
+                    d.vel.x = std::clamp((last.x - first.x) / dt, -maxThrow, maxThrow);
+                    d.vel.y = std::clamp((last.y - first.y) / dt, -maxThrow, maxThrow);
+                    float invS = 1.0f / g_app.dpiScale;
+                    d.omega = {d.vel.y * 0.015f * invS, -d.vel.x * 0.015f * invS, (d.vel.x - d.vel.y) * 0.005f * invS};
                 }
                 g_app.draggedIndex = -1;
                 ReleaseCapture();
@@ -1348,8 +1499,15 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             }
             return 0;
         }
-        case WM_DISPLAYCHANGE: {
-            RefreshMonitors();
+        case WM_DISPLAYCHANGE:
+        case WM_DPICHANGED: {
+            RebuildSurface();
+            return 0;
+        }
+        case WM_SETTINGCHANGE: {
+            if (wParam == SPI_SETWORKAREA) {
+                RebuildSurface();
+            }
             return 0;
         }
         case WM_DESTROY:
@@ -1360,93 +1518,145 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 }
 
 // ============================================================================
-// 10. RENDER THREAD & WINDHAWK ENTRY POINTS
+// 10. GRAPHICS, SETTINGS & OVERLAY THREAD
 // ============================================================================
-
-static bool InitGraphics() {
-    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &g_d2dFactory))) return false;
-    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(&g_dwriteFactory)))) return false;
-
-    D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_DEFAULT,
-        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)
-    );
-    if (FAILED(g_d2dFactory->CreateDCRenderTarget(&props, &g_rt))) return false;
-    g_rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-
-    g_dwriteFactory->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 16.0f, L"en-us", &g_fontTitle);
-    g_dwriteFactory->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 11.5f, L"en-us", &g_fontSmall);
-    g_dwriteFactory->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 13.0f, L"en-us", &g_fontCenter);
-    g_dwriteFactory->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 13.0f, L"en-us", &g_fontLeft);
-
-    if (g_fontCenter) {
-        g_fontCenter->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-        g_fontCenter->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    }
-    if (g_fontLeft) {
-        g_fontLeft->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-        g_fontLeft->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    }
-    if (g_fontTitle) {
-        g_fontTitle->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    }
-
-    g_winW = g_app.virtualBounds.right - g_app.virtualBounds.left;
-    g_winH = g_app.virtualBounds.bottom - g_app.virtualBounds.top;
-
-    BITMAPINFO bmi{};
-    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth = g_winW;
-    bmi.bmiHeader.biHeight = -g_winH;
-    bmi.bmiHeader.biPlanes = 1;
-    bmi.bmiHeader.biBitCount = 32;
-    bmi.bmiHeader.biCompression = BI_RGB;
-
-    g_memDC = CreateCompatibleDC(nullptr);
-    void* bits = nullptr;
-    g_dib = CreateDIBSection(g_memDC, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    g_oldBmp = (HBITMAP)SelectObject(g_memDC, g_dib);
-    return g_dib != nullptr;
-}
 
 static void CleanupGraphics() {
     if (g_memDC) {
-        SelectObject(g_memDC, g_oldBmp);
-        DeleteObject(g_dib);
+        if (g_dib) {
+            SelectObject(g_memDC, g_oldBmp);
+            DeleteObject(g_dib);
+            g_dib = nullptr;
+            g_oldBmp = nullptr;
+        }
         DeleteDC(g_memDC);
         g_memDC = nullptr;
     }
-    if (g_fontTitle) { g_fontTitle->Release(); g_fontTitle = nullptr; }
-    if (g_fontSmall) { g_fontSmall->Release(); g_fontSmall = nullptr; }
-    if (g_fontCenter) { g_fontCenter->Release(); g_fontCenter = nullptr; }
-    if (g_fontLeft) { g_fontLeft->Release(); g_fontLeft = nullptr; }
-    if (g_rt) { g_rt->Release(); g_rt = nullptr; }
-    if (g_dwriteFactory) { g_dwriteFactory->Release(); g_dwriteFactory = nullptr; }
-    if (g_d2dFactory) { g_d2dFactory->Release(); g_d2dFactory = nullptr; }
+    g_fontTitle.Reset();
+    g_fontSmall.Reset();
+    g_fontCenter.Reset();
+    g_fontLeft.Reset();
+    g_rt.Reset();
+    g_dwriteFactory.Reset();
+    g_d2dFactory.Reset();
+    g_app.fontDpiScale = 0.0f;
+}
+
+static bool InitGraphics() {
+    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, g_d2dFactory.GetAddressOf()))) {
+        CleanupGraphics();
+        return false;
+    }
+    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                                   reinterpret_cast<IUnknown**>(g_dwriteFactory.GetAddressOf())))) {
+        CleanupGraphics();
+        return false;
+    }
+
+    // Explicit 96 DPI so 1 DIP == 1 physical pixel (we scale sizes manually by dpiScale)
+    D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+        96.0f, 96.0f
+    );
+    if (FAILED(g_d2dFactory->CreateDCRenderTarget(&props, g_rt.GetAddressOf()))) {
+        CleanupGraphics();
+        return false;
+    }
+    g_rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+
+    g_memDC = CreateCompatibleDC(nullptr);
+    if (!g_memDC) {
+        CleanupGraphics();
+        return false;
+    }
+    return true;
+}
+
+// Always called on the overlay thread (no data races)
+static void LoadSettingsOnOverlayThread(bool isInit) {
+    auto mode = WindhawkUtils::StringSetting::make(L"monitorMode");
+    g_app.allMonitors = (wcscmp(mode.get(), L"all") == 0);
+
+    g_app.baseDiceSize = (float)std::clamp(Wh_GetIntSetting(L"diceSize"), 32, 128);
+    g_app.baseButtonSize = (float)std::clamp(Wh_GetIntSetting(L"buttonSize"), 32, 96);
+
+    int cfgX = std::clamp(Wh_GetIntSetting(L"buttonPosX"), 0, 100);
+    int cfgY = std::clamp(Wh_GetIntSetting(L"buttonPosY"), 0, 100);
+
+    if (isInit) {
+        g_app.lastCfgPosX = cfgX;
+        g_app.lastCfgPosY = cfgY;
+        if (!LoadFabPosition(g_app.fabPctX, g_app.fabPctY)) {
+            g_app.fabPctX = (float)cfgX;
+            g_app.fabPctY = (float)cfgY;
+        }
+    } else if (cfgX != g_app.lastCfgPosX || cfgY != g_app.lastCfgPosY) {
+        // Only reset dragged position if the user actually changed Default Button X/Y
+        g_app.lastCfgPosX = cfgX;
+        g_app.lastCfgPosY = cfgY;
+        g_app.fabPctX = (float)cfgX;
+        g_app.fabPctY = (float)cfgY;
+        SaveFabPosition(g_app.fabPctX, g_app.fabPctY);
+    }
+}
+
+static HMODULE GetCurrentModModule() {
+    HMODULE hMod = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&OverlayWndProc),
+        &hMod
+    );
+    return hMod;
 }
 
 static DWORD WINAPI OverlayThread(LPVOID) {
-    RefreshMonitors();
+    // Force message queue creation before publishing threadId
+    MSG initMsg;
+    PeekMessageW(&initMsg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    g_threadId.store(GetCurrentThreadId());
+
     if (!InitGraphics()) return 1;
 
+    LoadSettingsOnOverlayThread(true);
+    g_app.dpiScale = QueryDpiScale(nullptr);
+    CreateScaledFonts(g_app.dpiScale);
+    RefreshMonitors();
+
+    int initW = g_app.virtualBounds.right - g_app.virtualBounds.left;
+    int initH = g_app.virtualBounds.bottom - g_app.virtualBounds.top;
+    if (!RecreateDIB(initW, initH)) {
+        CleanupGraphics();
+        return 1;
+    }
+
+    HMODULE hMod = GetCurrentModModule();
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = OverlayWndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = hMod;
     wc.lpszClassName = L"WindhawkSolarDiceOverlay";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassExW(&wc);
+
+    if (!RegisterClassExW(&wc)) {
+        CleanupGraphics();
+        return 1;
+    }
 
     g_hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         wc.lpszClassName, L"SolarDice", WS_POPUP,
         g_app.virtualBounds.left, g_app.virtualBounds.top, g_winW, g_winH,
-        nullptr, nullptr, wc.hInstance, nullptr
+        nullptr, nullptr, hMod, nullptr
     );
     if (!g_hwnd) {
+        UnregisterClassW(wc.lpszClassName, hMod);
         CleanupGraphics();
         return 1;
     }
 
+    // Re-query exact per-monitor DPI now that HWND exists
+    RebuildSurface();
     SetWindowPos(g_hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
 
     g_app.dice.clear();
@@ -1462,7 +1672,15 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     MSG msg;
     while (g_running) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) { g_running = false; break; }
+            if (msg.message == WM_QUIT) {
+                g_running = false;
+                break;
+            }
+            if (msg.message == WM_APP_RELOAD_SETTINGS) {
+                LoadSettingsOnOverlayThread(false);
+                RebuildSurface();
+                continue;
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -1494,62 +1712,212 @@ static DWORD WINAPI OverlayThread(LPVOID) {
 
     DestroyWindow(g_hwnd);
     g_hwnd = nullptr;
-    UnregisterClassW(wc.lpszClassName, wc.hInstance);
+    UnregisterClassW(wc.lpszClassName, hMod);
     CleanupGraphics();
+    g_threadId.store(0);
     return 0;
 }
 
-static void LoadSettings(bool isInit) {
-    PCWSTR mode = Wh_GetStringSetting(L"monitorMode");
-    g_app.allMonitors = (wcscmp(mode, L"all") == 0);
-    Wh_FreeStringSetting(mode);
+// ============================================================================
+// 11. TOOL MOD CALLBACKS (Global Namespace)
+// ============================================================================
 
-    int sz = Wh_GetIntSetting(L"diceSize");
-    g_app.diceSize = (float)std::clamp(sz, 32, 128);
-    for (auto& d : g_app.dice) {
-        d.halfSize = g_app.diceSize * 0.5f;
-        d.UpdateInertia();
-        d.Wake();
-    }
-
-    int bsz = Wh_GetIntSetting(L"buttonSize");
-    g_app.buttonSize = (float)std::clamp(bsz, 32, 96);
-
-    float cfgX = (float)std::clamp(Wh_GetIntSetting(L"buttonPosX"), 0, 100);
-    float cfgY = (float)std::clamp(Wh_GetIntSetting(L"buttonPosY"), 0, 100);
-
-    if (isInit) {
-        if (!LoadFabPositionFromRegistry(g_app.fabPctX, g_app.fabPctY)) {
-            g_app.fabPctX = cfgX;
-            g_app.fabPctY = cfgY;
-        }
-    } else {
-        g_app.fabPctX = cfgX;
-        g_app.fabPctY = cfgY;
-        SaveFabPositionToRegistry(cfgX, cfgY);
-    }
-    g_app.needsRedraw = true;
-}
-
-BOOL Wh_ModInit() {
-    LoadSettings(true);
+BOOL WhTool_ModInit() {
     g_running = true;
+    g_threadId.store(0);
     g_thread = CreateThread(nullptr, 0, OverlayThread, nullptr, 0, nullptr);
     return g_thread != nullptr;
 }
 
-void Wh_ModUninit() {
+void WhTool_ModSettingsChanged() {
+    DWORD tid = g_threadId.load();
+    if (tid != 0) {
+        PostThreadMessageW(tid, WM_APP_RELOAD_SETTINGS, 0, 0);
+    }
+}
+
+void WhTool_ModUninit() {
     g_running = false;
-    if (g_hwnd) PostMessageW(g_hwnd, WM_QUIT, 0, 0);
+    DWORD tid = g_threadId.load();
+    if (tid != 0) {
+        PostThreadMessageW(tid, WM_QUIT, 0, 0);
+    }
     if (g_thread) {
-        WaitForSingleObject(g_thread, 2000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Development:-Mods-as-tools
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s), exiting", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR commandLine[MAX_PATH + 2 +
+                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) -
+                      1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, BOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcessInternalW failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
 void Wh_ModSettingsChanged() {
-    LoadSettings(false);
-    RefreshMonitors();
-    if (g_hwnd) PostMessageW(g_hwnd, WM_NULL, 0, 0);
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
