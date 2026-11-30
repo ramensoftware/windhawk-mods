@@ -192,6 +192,9 @@ navigation can change the selection while the UI remains hidden.
   [Custom Window Corner Radius](https://windhawk.net/mods/custom-corner-radius)
   mod on regular and portable Windhawk installs. Elements set to **Follow Corner
   Preference** inherit the full switcher shape.
+- When Custom Window Corner Radius publishes its radii, the switcher uses those
+  global values for the corners it draws. If the producer excludes the switcher
+  process, Windows can still draw the native frame with its original corners.
 - The switcher, task border, close button, thumbnails, group indicator, and
   Badge icon background each offer **Custom Uniform** and **Custom Per-Corner**.
   Enter four values from 0 to 32 clockwise from the top-left corner, such as
@@ -1243,6 +1246,7 @@ static int TabHotkeyId(UINT modifiers, UINT vk) {
 #define SWS_TOUCHPAD_TARGET_FOCUS_RETRY_TIMER_ID 112
 #define SWS_WINDOW_LIST_RECONCILE_TIMER_ID 120
 #define SWS_SHELL_INVOCATION_TIMER_ID 121
+#define SWS_STICKY_KEYBOARD_FOCUS_TIMER_ID 122
 #define SWS_WINDOW_LIST_RECONCILE_TIMEOUT_MS 3000u
 #define SWS_BACKDROP_RETRY_TIMER_ID 117
 // Marker expiry never extends the invisible foreground shield's lifetime.
@@ -1415,8 +1419,15 @@ struct ItemTransitionMotion {
     float scaleTo = 1.0f;
 };
 
+struct IconRaster {
+    std::vector<DWORD> pixels;
+    bool nativeAlpha = false;
+};
+
 struct OwnedWindowIcon {
     HICON handle;
+    // Populated by the switcher UI after the worker publishes the icon.
+    std::map<int, IconRaster> rasters;
     explicit OwnedWindowIcon(HICON icon) : handle(icon) {}
     ~OwnedWindowIcon() { if (handle) DestroyIcon(handle); }
 };
@@ -3261,27 +3272,55 @@ static CornerRadii ResolveCornerModShape(const CornerModRaw& raw, int nativeRadi
     return {corners[0], corners[1], corners[2], corners[3]};
 }
 
-static CornerRadii ResolvePublishedCornerModShape(
-    int publishedRadius, const CornerModRaw* settings, int nativeRadius) {
-    if (settings) {
-        CornerRadii shape = ResolveCornerModShape(*settings, nativeRadius);
-        if (shape.Max() == publishedRadius) return shape;
-    }
-    return CornerRadii::Uniform(publishedRadius);
-}
-
 static bool DetectSystemDwmCornerRadiusValues(CornerRadii& corners, int& small) {
     constexpr WCHAR kPublishedRadiiProp[] = L"Windhawk_CustomCornerRadius_Radii";
+    constexpr WCHAR kPublishedCornersProp[] = L"Windhawk_CustomCornerRadius_PerCornerRadii";
+    constexpr DWORD kPublishedFlag = 0x80000000u;
+    const bool win11 = IsWin11OrGreater();
+    const int nativeRadius = win11 ? 8 : 0;
+    const int nativeSmall = win11 ? 4 : 0;
+
     HWND hDwm = FindWindowW(L"Dwm", nullptr);
-    ULONG_PTR radii = hDwm ? reinterpret_cast<ULONG_PTR>(
-                               GetPropW(hDwm, kPublishedRadiiProp))
-                         : 0;
-    // Each word is a radius in DIPs plus one. Zero radius is valid.
-    const bool published = LOWORD(radii) != 0 && HIWORD(radii) != 0;
-    const int nativeRadius = IsWin11OrGreater() ? 8 : 0;
-    const int nativeSmall = IsWin11OrGreater() ? 4 : 0;
-    CornerModRaw settings;
-    int enabledSources = 0;
+    auto getPublished = [hDwm](PCWSTR name) {
+        return hDwm ? static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(GetPropW(hDwm, name)))
+                    : 0u;
+    };
+    const DWORD radii = getPublished(kPublishedRadiiProp);
+    const DWORD tuple = getPublished(kPublishedCornersProp);
+    if (radii || tuple) {
+        const bool flaggedPair = (radii & kPublishedFlag) != 0;
+        const bool legacyPair = !flaggedPair && LOWORD(radii) != 0 && HIWORD(radii) != 0;
+        const bool validPair = flaggedPair || legacyPair;
+        const int windowRadius = flaggedPair ? LOWORD(radii)
+                                 : legacyPair ? LOWORD(radii) - 1 : nativeRadius;
+        corners = CornerRadii::Uniform(windowRadius);
+        small = flaggedPair ? HIWORD(radii & ~kPublishedFlag)
+                : legacyPair ? HIWORD(radii) - 1 : nativeSmall;
+
+        // In the old format each byte stored the radius plus one. A valid old
+        // pair disambiguates its tuple when the top byte sets the high bit.
+        const bool flaggedTuple = !legacyPair && (tuple & kPublishedFlag) != 0;
+        if (tuple && (!flaggedPair || flaggedTuple)) {
+            const DWORD packed = flaggedTuple ? tuple & ~kPublishedFlag : tuple;
+            const int bias = flaggedTuple ? 0 : 1;
+            const CornerRadii shape{
+                .topLeft = static_cast<int>(packed & 0xFF) - bias,
+                .topRight = static_cast<int>((packed >> 8) & 0xFF) - bias,
+                .bottomRight = static_cast<int>(packed >> 24) - bias,
+                .bottomLeft = static_cast<int>((packed >> 16) & 0xFF) - bias,
+            };
+            const int cap = flaggedTuple ? 127 : 254;
+            if (shape.topLeft >= 0 && shape.topRight >= 0 &&
+                shape.bottomRight >= 0 && shape.bottomLeft >= 0 &&
+                shape.Max() <= cap &&
+                (!validPair || shape.Max() == (std::min)(windowRadius, cap))) {
+                corners = shape;
+                return true;
+            }
+        }
+        return validPair;
+    }
+
     const CornerModStorage& storage = GetCornerModStorage();
     const WCHAR* modIds[] = {L"custom-corner-radius",
                              L"local@custom-corner-radius"};
@@ -3292,29 +3331,18 @@ static bool DetectSystemDwmCornerRadiusValues(CornerRadii& corners, int& small) 
                          ? ReadCornerModFromIni(storage, modId, &raw)
                          : ReadCornerModFromRegistry(storage, modId, &raw);
         if (!found || raw.disabled) continue;
-        if (++enabledSources == 1) settings = raw;
-        if (!published) break;
-    }
-
-    if (!settings.excludesThisProcess) {
-        if (published) {
-            // The pair does not identify which producer published it.
-            const CornerModRaw* shapeSource = enabledSources == 1 ? &settings : nullptr;
-            corners = ResolvePublishedCornerModShape(LOWORD(radii) - 1, shapeSource, nativeRadius);
-            small = HIWORD(radii) - 1;
-            return true;
-        }
-        if (enabledSources) {
-            corners = ResolveCornerModShape(settings, nativeRadius);
+        if (!raw.excludesThisProcess) {
+            corners = ResolveCornerModShape(raw, nativeRadius);
             // Very old producer versions did not have a small radius setting.
-            small = settings.smallRadius;
-            if (!settings.hasSmallRadius) {
-                small = settings.hasRadius && settings.radius >= 0
+            small = raw.smallRadius;
+            if (!raw.hasSmallRadius) {
+                small = raw.hasRadius && raw.radius >= 0
                             ? (corners.Max() + 1) / 2 : 6;
             }
             small = small < 0 ? nativeSmall : (std::min)(small, 65534);
             return true;
         }
+        break;
     }
 
     corners = CornerRadii::Uniform(nativeRadius);
@@ -9485,6 +9513,8 @@ struct ActivationWindow {
     }
 };
 
+static ActivationWindow s_stickyKeyboardFocusSource;
+
 // Win10 legacy shell flyouts can keep foreground while the tool reveals. The
 // Explorer thread receiving the shortcut can first activate a tool window.
 static constexpr WCHAR kLegacyShellStageProp[] = L"WindhawkSWS_LegacyShellStage";
@@ -12347,13 +12377,7 @@ static Gdiplus::Bitmap* CreateIconShadowBitmap(HICON hIcon, int width, int heigh
 
 // (s_iconAlphaScratch is defined above, near FreeCachedBuffers.)
 
-static void DrawIconWithAlpha(HDC hdc, int x, int y, HICON hIcon, int size, float alpha) {
-    if (!hIcon || size <= 0 || alpha <= 0.001f) return;
-    if (alpha >= 0.999f) {
-        DrawIconEx(hdc, x, y, hIcon, size, size, 0, NULL, DI_NORMAL);
-        return;
-    }
-
+static const IconAlphaScratch* GetIconAlphaScratch(HDC hdc, int size) {
     auto it = s_iconAlphaScratch.find(size);
     if (it == s_iconAlphaScratch.end()) {
         BITMAPINFO bmi = {};
@@ -12370,19 +12394,29 @@ static void DrawIconWithAlpha(HDC hdc, int x, int y, HICON hIcon, int size, floa
         if (!s.hdc || !s.dib || !s.bits) {
             if (s.dib) DeleteObject(s.dib);
             if (s.hdc) DeleteDC(s.hdc);
-            return;
+            return nullptr;
         }
         HGDIOBJ oldBitmap = SelectObject(s.hdc, s.dib);
         if (!oldBitmap || oldBitmap == HGDI_ERROR) {
             DeleteObject(s.dib);
             DeleteDC(s.hdc);
-            return;
+            return nullptr;
         }
         s.oldBitmap = (HBITMAP)oldBitmap;
         it = s_iconAlphaScratch.emplace(size, s).first;
     }
 
-    const IconAlphaScratch& s = it->second;
+    return &it->second;
+}
+
+static void DrawIconWithAlpha(HDC hdc, int x, int y, HICON hIcon, int size, float alpha) {
+    if (alpha >= 0.99f) {
+        DrawIconEx(hdc, x, y, hIcon, size, size, 0, NULL, DI_NORMAL);
+        return;
+    }
+    auto scratch = GetIconAlphaScratch(hdc, size);
+    if (!scratch) return;
+    const auto& s = *scratch;
     GdiFlush();
     ZeroMemory(s.bits, (size_t)size * size * 4);
     DrawIconEx(s.hdc, 0, 0, hIcon, size, size, 0, NULL, DI_NORMAL);
@@ -12399,6 +12433,94 @@ static void DrawIconWithAlpha(HDC hdc, int x, int y, HICON hIcon, int size, floa
     AlphaBlend(hdc, x, y, size, size, s.hdc, 0, 0, size, size, bf);
     // Intentionally not deleting hdc/dib: cached for reuse, freed in
     // FreeCachedBuffers().
+}
+
+static bool ReadIconRaster(const IconAlphaScratch& scratch, HICON icon, int size,
+                           IconRaster& raster) {
+    const size_t count = static_cast<size_t>(size) * size;
+    auto bits = static_cast<DWORD*>(scratch.bits);
+    GdiFlush();
+    std::fill_n(bits, count, 0);
+    if (!DrawIconEx(scratch.hdc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL)) return false;
+    GdiFlush();
+    raster.pixels.assign(bits, bits + count);
+    std::fill_n(bits, count, 0xFFFFFFFFu);
+    if (!DrawIconEx(scratch.hdc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL)) return false;
+    GdiFlush();
+
+    // The two backgrounds distinguish opaque black from a transparent pixel.
+    // Legacy AND/XOR pixels that depend on the destination use the native draw.
+    raster.nativeAlpha = true;
+    for (size_t i = 0; i < count; ++i) {
+        const DWORD original = raster.pixels[i];
+        const DWORD dark = original & 0x00FFFFFF;
+        const DWORD light = bits[i] & 0x00FFFFFF;
+        DWORD result = original;
+        const int alpha = static_cast<int>(original >> 24);
+        bool sourceOver = alpha > 0;
+        for (int shift = 0; shift < 24 && sourceOver; shift += 8) {
+            const int c = (dark >> shift) & 255;
+            const int w = (light >> shift) & 255;
+            sourceOver = c <= alpha && abs(w - (c + 255 - alpha)) <= 2;
+        }
+        if (!sourceOver) {
+            if (dark == light) {
+                result = dark | 0xFF000000;
+            } else if (dark == 0 && light == 0x00FFFFFF) {
+                result = 0;
+            } else {
+                raster.pixels.clear();
+                raster.nativeAlpha = false;
+                return true;
+            }
+        }
+        raster.nativeAlpha &= result == original;
+        raster.pixels[i] = result;
+    }
+    return true;
+}
+
+static void DrawSwitcherIcon(HDC hdc, int x, int y, HICON icon, int size, float alpha,
+                             std::shared_ptr<OwnedWindowIcon> owner) {
+    if (!icon || size <= 0 || alpha <= 0.001f) return;
+    const bool opaque = alpha >= 0.99f;
+    // Both layered surfaces and native backdrop paint buffers carry alpha.
+    if (!owner || owner->handle != icon) {
+        DrawIconWithAlpha(hdc, x, y, icon, size, alpha);
+        return;
+    }
+
+    auto found = owner->rasters.find(size);
+    if (found == owner->rasters.end()) {
+        IconRaster raster;
+        auto scratch = GetIconAlphaScratch(hdc, size);
+        if (!scratch || !ReadIconRaster(*scratch, icon, size, raster)) {
+            DrawIconWithAlpha(hdc, x, y, icon, size, alpha);
+            return;
+        }
+        if (owner->rasters.size() >= 4) owner->rasters.erase(owner->rasters.begin());
+        found = owner->rasters.emplace(size, std::move(raster)).first;
+    }
+
+    const auto& raster = found->second;
+    if (raster.pixels.empty() || (opaque && raster.nativeAlpha)) {
+        DrawIconWithAlpha(hdc, x, y, icon, size, alpha);
+        return;
+    }
+    auto scratch = GetIconAlphaScratch(hdc, size);
+    if (!scratch) {
+        DrawIconWithAlpha(hdc, x, y, icon, size, alpha);
+        return;
+    }
+    GdiFlush();
+    memcpy(scratch->bits, raster.pixels.data(), raster.pixels.size() * sizeof(DWORD));
+    BLENDFUNCTION blend = {AC_SRC_OVER, 0,
+                           static_cast<BYTE>(opaque ? 255 : roundf(alpha * 255.0f)), AC_SRC_ALPHA};
+    AlphaBlend(hdc, x, y, size, size, scratch->hdc, 0, 0, size, size, blend);
+}
+
+static std::shared_ptr<OwnedWindowIcon> EntryIconOwner(const WindowEntry& entry) {
+    return entry.iconCell ? entry.iconCell->icon : nullptr;
 }
 
 // (s_iconShadowCache is defined above, near FreeCachedBuffers.)
@@ -13217,11 +13339,8 @@ static void DrawTaskEntry(HDC hdc, WindowEntry& e, int padLeft, int rowTitleH, i
             iconAlpha *= minDim;
         }
 
-        if (iconAlpha < 0.99f) {
-            DrawIconWithAlpha(hdc, iconX, iconY, e.hIcon, iconSz, iconAlpha);
-        } else {
-            DrawIconEx(hdc, iconX, iconY, e.hIcon, iconSz, iconSz, 0, NULL, DI_NORMAL);
-        }
+        DrawSwitcherIcon(hdc, iconX, iconY, e.hIcon, iconSz, iconAlpha,
+                         EntryIconOwner(e));
 
         if (isMin && MinimizedStyleUsesBadge()) {
             int badgeSz = DpiScale(12, g_dpiX);
@@ -13317,11 +13436,8 @@ static void DrawDockEntryIcon(HDC hdc, const WindowEntry& e, int iconX,
         itemAlpha *= minDim;
     }
 
-    if (itemAlpha < 0.99f) {
-        DrawIconWithAlpha(hdc, iconX, iconY, e.hIcon, iconSz, itemAlpha);
-    } else {
-        DrawIconEx(hdc, iconX, iconY, e.hIcon, iconSz, iconSz, 0, NULL, DI_NORMAL);
-    }
+    DrawSwitcherIcon(hdc, iconX, iconY, e.hIcon, iconSz, itemAlpha,
+                     EntryIconOwner(e));
 
     if (isMin && MinimizedStyleUsesBadge()) {
         int badgeSz = DpiScale(14, g_dpiX);
@@ -13390,6 +13506,7 @@ static void DrawDockIconStrip(HDC hdc) {
             entry.hWnd = snap.hWnd;
             entry.isDesktopItem = snap.isDesktopItem;
             entry.hIcon = snap.hIcon;
+            entry.iconCell = snap.iconCell;
             entry.groupWindows = snap.groupWindows;
             RECT cell = snap.rcCell;
             if (!HasLayoutRect(cell)) continue;
@@ -13433,8 +13550,8 @@ static void DrawDockIconStrip(HDC hdc) {
                                                   *paintSpace)
                              : DockLegacyIcon(dep.rcCellCurrent, iconSz, offX,
                                               0);
-            DrawIconWithAlpha(hdc, icon.x, icon.y, dep.hIcon, iconSz,
-                              dep.alpha);
+            DrawSwitcherIcon(hdc, icon.x, icon.y, dep.hIcon, iconSz, dep.alpha,
+                             dep.iconCell ? dep.iconCell->icon : nullptr);
         }
     }
     RestoreDC(hdc, saved);
@@ -13600,6 +13717,7 @@ static void DrawSwitcherContentInner(HDC hdc, bool fillBg, HWND hWnd, bool inclu
             e.rcThumbActual = dep.rcThumbCurrent;
             e.rcThumbSlot = dep.rcThumbCurrent;
             e.hIcon = dep.hIcon;
+            e.iconCell = dep.iconCell;
             wcsncpy_s(e.title, dep.title, _TRUNCATE);
             DrawTaskEntry(hdc, e, padLeft, rowTitleH, iconSz, thumbnailCorners, closeBtnReserve, false, dep.alpha);
         }
@@ -13750,11 +13868,6 @@ static void DrawBadgeIconOverlay(HDC hdc, const RECT& rcThumbActual, HICON hIcon
         } else {
             gfx.FillRectangle(&bgBrush, bgX, bgY, bgSize, bgSize);
         }
-        if (iconDim * motionAlpha < 0.99f) {
-            DrawIconWithAlpha(hdc, bIconX, bIconY, hIcon, iconSz, iconDim * motionAlpha);
-        } else {
-            DrawIconEx(hdc, bIconX, bIconY, hIcon, iconSz, iconSz, 0, NULL, DI_NORMAL);
-        }
     } else {
         bool drawShadow = IsWin11OrGreater() || g_settings.showThumbnailShadow;
         if (drawShadow) {
@@ -13786,12 +13899,8 @@ static void DrawBadgeIconOverlay(HDC hdc, const RECT& rcThumbActual, HICON hIcon
                 // draw, even if a nested UI callback removes its cache entry.
             }
         }
-        if (iconDim * motionAlpha < 0.99f) {
-            DrawIconWithAlpha(hdc, bIconX, bIconY, hIcon, iconSz, iconDim * motionAlpha);
-        } else {
-            DrawIconEx(hdc, bIconX, bIconY, hIcon, iconSz, iconSz, 0, NULL, DI_NORMAL);
-        }
     }
+    DrawSwitcherIcon(hdc, bIconX, bIconY, hIcon, iconSz, iconDim * motionAlpha, iconOwner);
 
     if (isMin && MinimizedStyleUsesBadge()) {
         int badgeSz = DpiScale(12, g_dpiX);
@@ -14894,7 +15003,45 @@ static void PaintSwitcher() {
 
 // Switcher Show / Hide / Switch
 
+static void StopStickyKeyboardFocusHandoff() {
+    if (!s_stickyKeyboardFocusSource.window) return;
+    s_stickyKeyboardFocusSource = {};
+    KillTimer(g_hSwitcher, SWS_STICKY_KEYBOARD_FOCUS_TIMER_ID);
+}
+
+static void ArmStickyKeyboardFocusHandoff(ActivationWindow source) {
+    if (!g_isSticky || !s_altSessionOwner || s_sessionShell.window ||
+        g_touchpadInvocation || g_isTouchpadGestureActive || s_rawSessionOwned ||
+        !source.Matches(GetForegroundWindow()) || !s_switchAnimationSource ||
+        CanonicalAltTabWindow(source.window) != s_switchAnimationSource) return;
+    if (SetTimer(g_hSwitcher, SWS_STICKY_KEYBOARD_FOCUS_TIMER_ID, 40, nullptr)) {
+        s_stickyKeyboardFocusSource = source;
+    }
+}
+
+static void PollStickyKeyboardFocusHandoff() {
+    const auto source = s_stickyKeyboardFocusSource;
+    if (!g_isVisible || !g_isSticky || !s_altSessionOwner || g_animExitActive ||
+        s_sessionShell.window || g_touchpadInvocation || g_isTouchpadGestureActive ||
+        s_rawSessionOwned || ExplicitShellInputDown() ||
+        (GetAsyncKeyState(VK_ESCAPE) & 0x8000) ||
+        !source.Matches(GetForegroundWindow())) {
+        StopStickyKeyboardFocusHandoff();
+        return;
+    }
+    if ((GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_CONTROL) |
+         GetAsyncKeyState(VK_SHIFT)) & 0x8000) return;
+
+    // A denied reveal can leave Enter and Space going to the previous app.
+    // Give the visible sticky session one handoff after the chord is released.
+    StopStickyKeyboardFocusHandoff();
+    TapUnassignedKeyForForeground();
+    if (source.Matches(GetForegroundWindow())) SetForegroundWindow(g_hSwitcher);
+    if (source.Matches(GetForegroundWindow())) SwitchToThisWindow(g_hSwitcher, TRUE);
+}
+
 static void CancelPendingShow() {
+    StopStickyKeyboardFocusHandoff();
     if (g_hSwitcher) {
         KillTimer(g_hSwitcher, SWS_SHOW_DELAY_TIMER_ID);
         KillTimer(g_hSwitcher, SWS_ALT_POLL_TIMER_ID);
@@ -15907,11 +16054,14 @@ static void PresentSwitcherWindows() {
         }
     }
     if (!s_sessionShell.window) {
+        const auto stickyFocusSource = g_isSticky && s_altSessionOwner && !touchpadPresentation
+            ? ActivationWindow::Capture(GetForegroundWindow()) : ActivationWindow{};
         if (GetForegroundWindow() != g_hSwitcher) SetForegroundWindow(g_hSwitcher);
         if ((touchpadPresentation || g_keyboardPendingForegroundHandoff) &&
             GetForegroundWindow() != g_hSwitcher) {
             SwitchToThisWindow(g_hSwitcher, TRUE);
         }
+        ArmStickyKeyboardFocusHandoff(stickyFocusSource);
     }
     if (touchpadPresentation && !s_sessionShell.window) {
         const bool active = GetForegroundWindow() == g_hSwitcher;
@@ -17087,20 +17237,48 @@ static bool ShellDismissInputDown() {
     return ExplicitShellInputDown();
 }
 
+static bool IsWindows11ShellExperienceCoreWindow(HWND window) {
+    if (!IsWin11OrGreater()) return false;
+    WCHAR cls[64]{};
+    if (!GetClassNameW(window, cls, ARRAYSIZE(cls)) ||
+        wcscmp(cls, L"Windows.UI.Core.CoreWindow") != 0) return false;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, s_sessionShell.process);
+    if (!process) return false;
+    WCHAR path[MAX_PATH]{};
+    DWORD length = ARRAYSIZE(path);
+    const bool matches = QueryFullProcessImageNameW(process, 0, path, &length) &&
+        _wcsicmp(PathFindFileNameW(path), L"ShellExperienceHost.exe") == 0;
+    CloseHandle(process);
+    return matches;
+}
+
 static void PostEscapeToSessionShellFocus() {
     if (!(GetAsyncKeyState(VK_MENU) & 0x8000) ||
-        (GetAsyncKeyState(VK_CONTROL) & 0x8000) ||
-        (GetAsyncKeyState(VK_SHIFT) & 0x8000) ||
         (GetAsyncKeyState(VK_ESCAPE) & 0x8000) ||
-        ExplicitShellInputDown() || !SessionShellHoldsForeground()) return;
+        (GetAsyncKeyState(VK_LBUTTON) & 0x8000) ||
+        (GetAsyncKeyState(VK_RBUTTON) & 0x8000) ||
+        (GetAsyncKeyState(VK_MBUTTON) & 0x8000) ||
+        !SessionShellHoldsForeground()) return;
+
+    const bool winDown = (GetAsyncKeyState(VK_LWIN) & 0x8000) ||
+                         (GetAsyncKeyState(VK_RWIN) & 0x8000);
+    // The all-monitor shortcut itself holds Win while the switcher reveals.
+    if (winDown && !g_showAllMonitors) return;
 
     GUITHREADINFO info{sizeof(info)};
     if (!GetGUIThreadInfo(s_sessionShell.thread, &info) || !info.hwndFocus ||
-        info.hwndFocus == s_sessionShell.window ||
         GetAncestor(info.hwndFocus, GA_ROOT) != s_sessionShell.window) return;
 
-    // Windowless XAML handles Escape in its focused input window. Posting
-    // directly lets it dismiss the flyout without injecting system Alt+Esc.
+    if (info.hwndFocus == s_sessionShell.window) {
+        // Windows 11 Notification Center can own focus on its CoreWindow.
+        if (!IsWindows11ShellExperienceCoreWindow(info.hwndFocus)) return;
+    } else if (!s_forwardedAltTabShellSession || winDown ||
+               (GetAsyncKeyState(VK_CONTROL) & 0x8000) ||
+               (GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
+        return;
+    }
+
+    // Post to the focused shell input window without injecting system Alt+Esc.
     DWORD pid = 0;
     if (!GetWindowThreadProcessId(info.hwndFocus, &pid) || pid != s_sessionShell.process ||
         !SessionShellHoldsForeground()) return;
@@ -17286,7 +17464,7 @@ static void TryShellInvocationHandoff(ShellInvocationPhase phase) {
             Wh_Log(L"SWS: shell invocation cancel mode post failed source=%p error=%u",
                    shell, GetLastError());
         }
-        if (phase == ShellInvocationPhase::Reveal && s_forwardedAltTabShellSession) {
+        if (phase == ShellInvocationPhase::Reveal && !g_touchpadInvocation) {
             PostEscapeToSessionShellFocus();
         }
     }
@@ -17497,6 +17675,7 @@ static void ShowDesktop() {
 
 static void StartExitAnimation(bool activateSelectedWindow) {
     if ((!g_isVisible && !g_isPendingShow) || g_animExitActive) return;
+    StopStickyKeyboardFocusHandoff();
     SWS_SetStickyEscapeHotkey(false);
     StopShellInvocationHandoff();
     g_backdropPresentationClosing = true;
@@ -19711,6 +19890,14 @@ static bool IsTaskViewWindow(HWND hWnd) {
     return true;
 }
 
+static bool IsVisibleTaskViewForeground(HWND foreground) {
+    HWND root = GetAncestor(foreground, GA_ROOT);
+    if (!root || !IsWindowVisible(root) || !IsTaskViewWindow(root)) return false;
+    DWORD cloaked = 0;
+    return FAILED(DwmGetWindowAttribute(root, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) ||
+           !cloaked;
+}
+
 static void QueueSwsFocusRecovery(HWND target, bool focusLost = false,
                                   bool unspecifiedFocus = false,
                                   bool shellRecovery = false) {
@@ -21288,6 +21475,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
         wParam &= 0xFF;
         for (const auto& chord : kTabHotkeys) {
             if (wParam == static_cast<WPARAM>(chord.id)) {
+                if (IsVisibleTaskViewForeground(GetForegroundWindow())) return 0;
                 uMsg = WM_HOTKEY;
                 break;
             }
@@ -21591,6 +21779,10 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             return 0;
         }
 
+        if (wParam == SWS_STICKY_KEYBOARD_FOCUS_TIMER_ID) {
+            PollStickyKeyboardFocusHandoff();
+            return 0;
+        }
         if (wParam == SWS_SHELL_INVOCATION_TIMER_ID) {
             if (!s_shellInvocationDeadline || g_animExitActive || (!g_isVisible && !g_isPendingShow)) {
                 StopShellInvocationHandoff();
@@ -22067,9 +22259,13 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             }
         } else {
             if (isCtrl) {
+                const bool becomingSticky = !g_isSticky;
                 g_isSticky = true;
                 KillTimer(g_hSwitcher, SWS_ALT_POLL_TIMER_ID);
                 RefreshTouchpadGestureKinds();
+                if (becomingSticky && g_isVisible && !g_animExitActive) {
+                    ArmStickyKeyboardFocusHandoff(ActivationWindow::Capture(GetForegroundWindow()));
+                }
             }
 
             CycleLinear(isBackward ? -1 : 1);
@@ -23600,9 +23796,9 @@ static LRESULT CALLBACK ExplorerHotkeyGetMessage(int code, WPARAM wParam, LPARAM
             message->message = WM_NULL;
         }
         if (message->message == WM_HOTKEY) {
-            int id = TabHotkeyId(LOWORD(message->lParam), HIWORD(message->lParam));
-            const int backtickId = id ? 0 : ExplorerBacktickId(*message);
-            if (backtickId) id = backtickId;
+            const int tabId = TabHotkeyId(LOWORD(message->lParam), HIWORD(message->lParam));
+            const int backtickId = tabId ? 0 : ExplorerBacktickId(*message);
+            const int id = tabId ? tabId : backtickId;
             if (id && ShellProcessId() == GetCurrentProcessId()) {
                 HWND endpoint = FindWindowW(SWS_CLASSNAME, SWS_MAIN_WINDOW_TITLE);
                 ULONG_PTR policy = endpoint ? reinterpret_cast<ULONG_PTR>(
@@ -23611,8 +23807,11 @@ static LRESULT CALLBACK ExplorerHotkeyGetMessage(int code, WPARAM wParam, LPARAM
                     (!backtickId || s_backtickEndpoint.Matches(endpoint)) &&
                     (!(policy & kHotkeyExcludeXbox) || !IsXboxModeOrForeground())) {
                     DWORD pid = 0;
-                    if (GetWindowThreadProcessId(endpoint, &pid) && pid) {
-                        HWND foreground = GetForegroundWindow();
+                    HWND foreground = GetForegroundWindow();
+                    // While native Task View owns foreground, leave the Tab
+                    // chord in Explorer's queue for Windows to handle.
+                    if (GetWindowThreadProcessId(endpoint, &pid) && pid &&
+                        (!tabId || !IsVisibleTaskViewForeground(foreground))) {
                         DWORD assistToken = (policy & kHotkeyShellAssist)
                                                 ? RecordExplorerShellAssist(endpoint, foreground) : 0;
                         const HWND source = GetAncestor(foreground, GA_ROOT);
