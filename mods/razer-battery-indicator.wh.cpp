@@ -1,4 +1,3 @@
-
 // ==WindhawkMod==
 // @id razer-battery-indicator
 // @name Razer Mouse Control
@@ -2597,7 +2596,7 @@ bool ResolveTaskbarSymbols() {
     if (!g_taskbarModule)
         return false;
 
-    WindhawkUtils::SYMBOL_HOOK symbols[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {
                 LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"
@@ -2626,8 +2625,8 @@ bool ResolveTaskbarSymbols() {
 
     if (!WindhawkUtils::HookSymbols(
             g_taskbarModule,
-            symbols,
-            ARRAYSIZE(symbols))) {
+            taskbarDllHooks,
+            ARRAYSIZE(taskbarDllHooks))) {
 
         Wh_Log(L"Taskbar symbol resolution failed");
 
