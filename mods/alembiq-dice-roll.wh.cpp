@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              alembiq-dice-roll
-// @name            Dice rolling overlay with gravity & styling choices
-// @description     3D physical dice to roll on the desktop with different slyle & gravity presets
-// @version         1.3
+// @name            Dice roll
+// @description     3D physical dice to roll on the desktop with different style & gravity presets
+// @version         1.3.2
 // @author          alembiq
 // @github          https://github.com/alembiqspace
 // @include         windhawk.exe
@@ -11,11 +11,11 @@
 
 // ==WindhawkModReadme==
 /*
-# Solar Dice 3D
+# Dice roll
 
-Adds interactive 3D physical dices (classic 6-sided) to your Windows desktop. Use them for randomizing and games
+Adds interactive 3D physical dice (classic 6-sided) to your Windows desktop. Use them for randomizing and games.
 
-![Solar Dice 3D Demo](https://raw.githubusercontent.com/alembiqspace/alembiq-dice-roll/main/preview.png)
+![Dice roll Demo](https://raw.githubusercontent.com/alembiqspace/alembiq-dice-roll/main/preview.png)
 
 ## Features
 - **Interactive 3D Physics:** Grab and throw dice with your mouse or roll them from the menu.
@@ -1252,7 +1252,7 @@ static void DrawUI(ID2D1RenderTarget* rt) {
     if (g_fontTitle) {
         brush->SetColor(D2D1::ColorF(1, 1, 1, 0.95f));
         D2D1_RECT_F tRect = D2D1::RectF(g_app.widgetRect.left + 16 * s, g_app.widgetRect.top + 12 * s, g_app.widgetRect.right - 16 * s, g_app.widgetRect.top + 36 * s);
-        const wchar_t* title = L"Solar Dice 3D";
+        const wchar_t* title = L"Dice roll";
         rt->DrawTextW(title, (UINT32)wcslen(title), g_fontTitle.Get(), tRect, brush.Get());
     }
 
@@ -1399,6 +1399,7 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             if (g_app.menuOpen && PtInRectF(g_app.widgetRect, fx, fy)) {
                 if (PtInRectF(g_app.btnMinus, fx, fy) && !g_app.dice.empty()) {
                     g_app.dice.pop_back();
+                    for (auto& d : g_app.dice) d.Wake();
                     g_app.needsRedraw = true;
                 } else if (PtInRectF(g_app.btnPlus, fx, fy)) {
                     SpawnDie();
@@ -1421,6 +1422,7 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
             int hit = HitTestDice(fx, fy);
             if (hit >= 0) {
+                for (auto& d : g_app.dice) d.Wake();
                 g_app.draggedIndex = hit;
                 g_app.dragTarget = {fx, fy, 0.0f};
                 g_app.mouseHistory.clear();
@@ -1615,7 +1617,14 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     PeekMessageW(&initMsg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
     g_threadId.store(GetCurrentThreadId());
 
-    if (!InitGraphics()) return 1;
+    struct ThreadIdReset {
+        ~ThreadIdReset() { g_threadId.store(0); }
+    } threadIdReset;
+
+    if (!InitGraphics()) {
+        Wh_Log(L"InitGraphics failed");
+        return 1;
+    }
 
     LoadSettingsOnOverlayThread(true);
     g_app.dpiScale = QueryDpiScale(nullptr);
@@ -1625,6 +1634,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     int initW = g_app.virtualBounds.right - g_app.virtualBounds.left;
     int initH = g_app.virtualBounds.bottom - g_app.virtualBounds.top;
     if (!RecreateDIB(initW, initH)) {
+        Wh_Log(L"RecreateDIB failed (%dx%d)", initW, initH);
         CleanupGraphics();
         return 1;
     }
@@ -1637,17 +1647,19 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
 
     if (!RegisterClassExW(&wc)) {
+        Wh_Log(L"RegisterClassExW failed (%u)", GetLastError());
         CleanupGraphics();
         return 1;
     }
 
     g_hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-        wc.lpszClassName, L"SolarDice", WS_POPUP,
+        wc.lpszClassName, L"Dice roll", WS_POPUP,
         g_app.virtualBounds.left, g_app.virtualBounds.top, g_winW, g_winH,
         nullptr, nullptr, hMod, nullptr
     );
     if (!g_hwnd) {
+        Wh_Log(L"CreateWindowExW failed (%u)", GetLastError());
         UnregisterClassW(wc.lpszClassName, hMod);
         CleanupGraphics();
         return 1;
@@ -1712,7 +1724,6 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     g_hwnd = nullptr;
     UnregisterClassW(wc.lpszClassName, hMod);
     CleanupGraphics();
-    g_threadId.store(0);
     return 0;
 }
 
@@ -1750,7 +1761,7 @@ void WhTool_ModUninit() {
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
-// https://github.com/ramensoftware/windhawk/wiki/Development:-Mods-as-tools
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
 // The mod will load and run in a dedicated windhawk.exe process.
 //
@@ -1770,6 +1781,12 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
     bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
