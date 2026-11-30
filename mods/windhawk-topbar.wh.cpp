@@ -8236,10 +8236,10 @@ static void SetFontIconForegroundSafe(wuxc::FontIcon const& fi, wuxm::Brush cons
 
 static bool IsDescendantOfTopBarRoot(DependencyObject const& node) {
     if (!node || !g_rootElement) return false;
-    void* rootAbi = winrt::get_abi(g_rootElement);
+    DependencyObject rootDep = g_rootElement;
     DependencyObject cur = node;
     for (int depth = 0; depth < 32 && cur; ++depth) {
-        if (winrt::get_abi(cur) == rootAbi) return true;
+        if (cur == rootDep) return true;
         DependencyObject next = nullptr;
         try { next = wuxm::VisualTreeHelper::GetParent(cur); } catch (...) {}
         if (!next) {
@@ -70754,52 +70754,17 @@ void CALLBACK NativeShellShowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                                        LONG idObject, LONG idChild, DWORD, DWORD) {
     if (event != EVENT_OBJECT_SHOW || !hwnd || idObject != OBJID_WINDOW ||
         idChild != CHILDID_SELF) return;
-    // Suppress native Windows shell toast banners (language-independent: matches
-    // ShellExperienceHost.exe CoreWindow with toast banner dimensions, not just
-    // English title "New notification") whenever TopBar popups suppress native toasts.
+    // Fallback: suppress native Windows shell toast banners ("New notification" CoreWindow)
+    // that slip past Focus Assist (AlarmsOnly). Keep strictly to the exact toast title so
+    // other ShellExperienceHost surfaces (Calendar, Quick Settings, tray flyouts) are never hidden.
     if (g_settings.enableNotificationPopup &&
         (g_settings.hideWindowsNotifications || g_settings.topBarNotificationDnd)) {
         wchar_t cls[64]{};
         if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) &&
             wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-            bool isToastBanner = false;
             wchar_t title[64]{};
             if (GetWindowTextW(hwnd, title, ARRAYSIZE(title)) > 0 &&
                 _wcsicmp(title, L"New notification") == 0) {
-                isToastBanner = true;
-            } else {
-                DWORD pid = 0;
-                GetWindowThreadProcessId(hwnd, &pid);
-                if (pid != 0 && pid != GetCurrentProcessId()) {
-                    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-                    if (hProc) {
-                        wchar_t exePath[MAX_PATH]{};
-                        DWORD exeLen = ARRAYSIZE(exePath);
-                        bool isShellExp = false;
-                        if (QueryFullProcessImageNameW(hProc, 0, exePath, &exeLen)) {
-                            const wchar_t* base = wcsrchr(exePath, L'\\');
-                            base = base ? base + 1 : exePath;
-                            isShellExp = (_wcsicmp(base, L"ShellExperienceHost.exe") == 0);
-                        }
-                        CloseHandle(hProc);
-                        if (isShellExp) {
-                            RECT rc{};
-                            if (GetWindowRect(hwnd, &rc)) {
-                                LONG w = rc.right - rc.left;
-                                LONG h = rc.bottom - rc.top;
-                                double dpi = GetBarDpiScale();
-                                if (dpi < 1.0) dpi = 1.0;
-                                // Toast banners are compact (<=560x340 DIP), unlike Action Center / Quick Settings.
-                                if (w >= static_cast<LONG>(180 * dpi) && w <= static_cast<LONG>(560 * dpi) &&
-                                    h >= static_cast<LONG>(48 * dpi) && h <= static_cast<LONG>(340 * dpi)) {
-                                    isToastBanner = true;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (isToastBanner) {
                 ShowWindow(hwnd, SW_HIDE);
                 return;
             }
@@ -74268,11 +74233,7 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) {
-        return;
-    }
-
+static void ExplorerModAfterInit() {
     RunInBackground([] {
         for (int i = 0; i < 240; i++) {
             if (g_shellTrayPushShutdown.load()) return;
@@ -74293,6 +74254,78 @@ void Wh_ModAfterInit() {
         }
         Wh_Log(L"TopBar tray: gave up looking for own Shell_TrayWnd");
     });
+}
+
+static void ExplorerModBeforeUninit() {
+    g_shellTrayPushShutdown = true;
+    std::vector<HANDLE> workers;
+    {
+        std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
+        for (HANDLE thread : g_workerThreads) {
+            HANDLE copy = nullptr;
+            if (DuplicateHandle(GetCurrentProcess(), thread, GetCurrentProcess(), &copy,
+                                0, FALSE, DUPLICATE_SAME_ACCESS)) workers.push_back(copy);
+        }
+    }
+    for (HANDLE thread : workers) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+    }
+}
+
+static void ExplorerModUninit() {
+    g_shellTrayPushShutdown.store(true);
+    g_shellTrayPushPending.store(false);
+    if (g_shellTrayPushWake) SetEvent(g_shellTrayPushWake);
+
+    {
+        std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
+        for (HANDLE h : g_workerThreads) {
+            WaitForSingleObject(h, 3000);
+            CloseHandle(h);
+        }
+        g_workerThreads.clear();
+    }
+
+    if (g_isShellTrayHost) {
+        if (g_shellTrayHwnd && IsWindow(g_shellTrayHwnd)) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+                g_shellTrayHwnd, ShellTraySubclassProc);
+            g_shellTrayHwnd = nullptr;
+        }
+    }
+
+    if (g_shellTrayPushThread) {
+        if (g_shellTrayPushWake) SetEvent(g_shellTrayPushWake);
+        WaitForSingleObject(g_shellTrayPushThread, INFINITE);
+        CloseHandle(g_shellTrayPushThread);
+        g_shellTrayPushThread = nullptr;
+    }
+    if (g_shellTrayPushWake) {
+        CloseHandle(g_shellTrayPushWake);
+        g_shellTrayPushWake = nullptr;
+    }
+
+    if (g_isShellTrayHost) {
+        std::lock_guard<std::mutex> lock(g_shellTrayMutex);
+        for (auto& rec : g_shellTrayIcons) {
+            if (rec.icon) {
+                DestroyIcon(rec.icon);
+                rec.icon = nullptr;
+            }
+        }
+        g_shellTrayIcons.clear();
+        g_shellTrayClientHwnd = nullptr;
+        g_isShellTrayHost = false;
+    }
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    ExplorerModAfterInit();
 
     WCHAR currentProcessPath[MAX_PATH];
     switch (GetModuleFileName(nullptr, currentProcessPath,
@@ -74304,7 +74337,7 @@ void Wh_ModAfterInit() {
     }
 
     WCHAR commandLine[MAX_PATH + 2 +
-                      (sizeof(L" -tool-mod "" WH_MOD_ID """) / sizeof(WCHAR)) -
+                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) -
                       1];
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"",
                currentProcessPath, WH_MOD_ID);
@@ -74359,69 +74392,14 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModBeforeUninit() {
-    if (!g_isToolModProcessLauncher) return;
-    g_shellTrayPushShutdown = true;
-    std::vector<HANDLE> workers;
-    {
-        std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
-        for (HANDLE thread : g_workerThreads) {
-            HANDLE copy = nullptr;
-            if (DuplicateHandle(GetCurrentProcess(), thread, GetCurrentProcess(), &copy,
-                                0, FALSE, DUPLICATE_SAME_ACCESS)) workers.push_back(copy);
-        }
-    }
-    for (HANDLE thread : workers) {
-        WaitForSingleObject(thread, INFINITE);
-        CloseHandle(thread);
+    if (g_isToolModProcessLauncher) {
+        ExplorerModBeforeUninit();
     }
 }
 
 void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
-        g_shellTrayPushShutdown.store(true);
-        g_shellTrayPushPending.store(false);
-        if (g_shellTrayPushWake) SetEvent(g_shellTrayPushWake);
-
-        {
-            std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
-            for (HANDLE h : g_workerThreads) {
-                WaitForSingleObject(h, 3000);
-                CloseHandle(h);
-            }
-            g_workerThreads.clear();
-        }
-
-        if (g_isShellTrayHost) {
-            if (g_shellTrayHwnd && IsWindow(g_shellTrayHwnd)) {
-                WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-                    g_shellTrayHwnd, ShellTraySubclassProc);
-                g_shellTrayHwnd = nullptr;
-            }
-        }
-
-        if (g_shellTrayPushThread) {
-            if (g_shellTrayPushWake) SetEvent(g_shellTrayPushWake);
-            WaitForSingleObject(g_shellTrayPushThread, INFINITE);
-            CloseHandle(g_shellTrayPushThread);
-            g_shellTrayPushThread = nullptr;
-        }
-        if (g_shellTrayPushWake) {
-            CloseHandle(g_shellTrayPushWake);
-            g_shellTrayPushWake = nullptr;
-        }
-
-        if (g_isShellTrayHost) {
-            std::lock_guard<std::mutex> lock(g_shellTrayMutex);
-            for (auto& rec : g_shellTrayIcons) {
-                if (rec.icon) {
-                    DestroyIcon(rec.icon);
-                    rec.icon = nullptr;
-                }
-            }
-            g_shellTrayIcons.clear();
-            g_shellTrayClientHwnd = nullptr;
-            g_isShellTrayHost = false;
-        }
+        ExplorerModUninit();
         return;
     }
 
