@@ -8,7 +8,7 @@
 // @twitter         https://twitter.com/NoobieNoodle89
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwininet
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwininet -lshcore -lshlwapi
 // @license         GPL-3.0-only
 // ==/WindhawkMod==
 
@@ -225,6 +225,8 @@ For crisp results, use a square image with transparency. Keep animated GIFs reas
 #include <windhawk_utils.h>
 
 #include <commctrl.h>
+#include <shcore.h>
+#include <shlwapi.h>
 #include <wininet.h>
 
 #include <algorithm>
@@ -3187,17 +3189,22 @@ std::optional<std::vector<uint8_t>> DownloadGif(const std::wstring& url,
     return data;
 }
 
-// Returns an in-memory stream holding data. Can throw.
+// Returns an in-memory stream holding a copy of data. Can throw.
 wss::IRandomAccessStream CreateGifStream(const std::vector<uint8_t>& data) {
-    wss::InMemoryRandomAccessStream stream;
-    wss::DataWriter writer(stream);
+    winrt::com_ptr<IStream> stream;
+    stream.attach(
+        SHCreateMemStream(data.data(), static_cast<UINT>(data.size())));
 
-    writer.WriteBytes(data);
-    writer.StoreAsync().get();
-    writer.DetachStream();
-    stream.Seek(0);
+    if (!stream) {
+        winrt::throw_hresult(E_OUTOFMEMORY);
+    }
 
-    return stream;
+    wss::IRandomAccessStream result{nullptr};
+    winrt::check_hresult(CreateRandomAccessStreamOverStream(
+        stream.get(), BSOS_DEFAULT,
+        winrt::guid_of<wss::IRandomAccessStream>(), winrt::put_abi(result)));
+
+    return result;
 }
 
 // A load handed back to its taskbar thread.
