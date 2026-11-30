@@ -2,7 +2,7 @@
 // @id              file-dialog-explorer-folders
 // @name            Explorer Folders in File Dialogs
 // @description     Shows the folders you have open in File Explorer next to every Open/Save dialog, so you can jump to them with one click
-// @version         1.5
+// @version         1.6
 // @author          Mulhamx4
 // @github          https://github.com/Mulhamx4
 // @homepage        https://github.com/Mulhamx4/windhawk-file-dialog-explorer-folders
@@ -46,7 +46,7 @@ expand it. The folder the dialog is showing right now is marked with a bar.
 * **Quick Access:** also list the folders pinned or frequent in File
   Explorer's Quick Access.
 * **Excluded programs:** programs where the mod stays off, for example
-  `photoshop.exe`. Restart the program after changing this list. (Windhawk's
+  `photoshop.exe`. Changes apply right away. (Windhawk's
   own process exclusion list, in the mod's *Advanced* tab, works too.)
 * Light/dark theme (or follow Windows), English/Arabic interface, panel width,
   and number of recent folders.
@@ -355,6 +355,7 @@ int g_fadeAlpha = 255;
 int g_nonFileDialogTicks;  // Watch() ticks with a non-file #32770 in front
 std::wstring g_exeName;                  // lower case, e.g. "notepad.exe"
 std::vector<std::wstring> g_quickAccess;  // read once per dialog
+std::vector<std::wstring> g_lastOpenFolders;  // Explorer folders at the last refresh
 std::wstring g_autoNavTarget;            // chosen when the dialog appears
 std::wstring g_lastRecordedFolder;
 HWND g_tooltip;
@@ -716,8 +717,37 @@ std::wstring CountKey(PCWSTR key) {
     return std::wstring(key) + L"Count";
 }
 
+// Every save writes a new "storageVersion". The lists are kept in memory and
+// re-read only when that value changes, so a refresh costs one storage read
+// instead of one per entry. Other processes' saves change it too.
+constexpr PCWSTR kStorageVersionKey = L"storageVersion";
+
+struct ListCache {
+    bool valid = false;
+    int version = 0;
+    std::vector<std::wstring> list;  // as stored, in order
+};
+std::unordered_map<std::wstring, ListCache> g_listCache;  // worker thread only
+
+int ReadStorageVersion() {
+    return Wh_GetIntValue(kStorageVersionKey, 0);
+}
+
+// A new version value, different from |current|. It mixes the process id, a
+// counter and the time, so two processes saving at once don't pick the same.
+int NewStorageVersion(int current) {
+    static unsigned s_counter = 0;
+    unsigned mixed = (GetCurrentProcessId() * 2654435761u) ^ (++s_counter * 40503u) ^
+                     static_cast<unsigned>(GetTickCount64());
+    int version = static_cast<int>(mixed & 0x7FFFFFFF);
+    if (version == 0 || version == current) {
+        version = (current % 0x7FFFFFFE) + 1;
+    }
+    return version;
+}
+
 // A list is stored as "<key>Count" plus one value per entry ("<key>0"...).
-std::vector<std::wstring> LoadList(PCWSTR key) {
+std::vector<std::wstring> ReadListFromStorage(PCWSTR key) {
     std::vector<std::wstring> list;
     int count = std::clamp(Wh_GetIntValue(CountKey(key).c_str(), 0), 0, kMaxStoredEntries);
     for (int i = 0; i < count; i++) {
@@ -729,16 +759,46 @@ std::vector<std::wstring> LoadList(PCWSTR key) {
     return list;
 }
 
+std::vector<std::wstring> LoadList(PCWSTR key) {
+    int version = ReadStorageVersion();
+    ListCache& cache = g_listCache[key];
+    if (!cache.valid || cache.version != version) {
+        cache.list = ReadListFromStorage(key);
+        cache.version = version;
+        cache.valid = true;
+    }
+    return cache.list;
+}
+
+// Writes only the entries that changed.
 void SaveList(PCWSTR key, const std::vector<std::wstring>& list) {
-    int oldCount = std::clamp(Wh_GetIntValue(CountKey(key).c_str(), 0), 0, kMaxStoredEntries);
-    size_t count = std::min(list.size(), static_cast<size_t>(kMaxStoredEntries));
+    const std::vector<std::wstring> old = LoadList(key);
+    const int storedCount = std::clamp(Wh_GetIntValue(CountKey(key).c_str(), 0), 0, kMaxStoredEntries);
+    const size_t count = std::min(list.size(), static_cast<size_t>(kMaxStoredEntries));
+    bool changed = false;
     for (size_t i = 0; i < count; i++) {
-        Wh_SetStringValue(EntryKey(key, i).c_str(), list[i].c_str());
+        if (i >= old.size() || old[i] != list[i]) {
+            Wh_SetStringValue(EntryKey(key, i).c_str(), list[i].c_str());
+            changed = true;
+        }
     }
-    Wh_SetIntValue(CountKey(key).c_str(), static_cast<int>(count));
-    for (size_t i = count; i < static_cast<size_t>(oldCount); i++) {
-        Wh_SetStringValue(EntryKey(key, i).c_str(), L"");  // clear entries beyond the new end
+    if (static_cast<int>(count) != storedCount) {
+        Wh_SetIntValue(CountKey(key).c_str(), static_cast<int>(count));
+        changed = true;
     }
+    for (size_t i = count; i < static_cast<size_t>(std::max(storedCount, static_cast<int>(old.size()))); i++) {
+        Wh_DeleteValue(EntryKey(key, i).c_str());  // entries beyond the new end
+        changed = true;
+    }
+    if (!changed) {
+        return;
+    }
+    int version = NewStorageVersion(ReadStorageVersion());
+    Wh_SetIntValue(kStorageVersionKey, version);
+    ListCache& cache = g_listCache[key];
+    cache.list.assign(list.begin(), list.begin() + count);
+    cache.version = version;
+    cache.valid = true;
 }
 
 // Moves a newline-separated list from 1.4 and earlier to the new format,
@@ -757,7 +817,7 @@ void MigrateLegacyList(PCWSTR legacyKey, PCWSTR key, wchar_t (*convert)(wchar_t)
         }
         SaveList(key, list);
     }
-    Wh_SetStringValue(legacyKey, L"");
+    Wh_DeleteValue(legacyKey);
 }
 
 void MigrateLegacyStorage() {
@@ -853,12 +913,20 @@ void SaveProgramFolder(const std::wstring& exe, const std::wstring& path) {
     }
     std::vector<std::wstring> lines = LoadList(kProgramFoldersKey);
     const std::wstring prefix = exe + L"|";
-    lines.erase(std::remove_if(lines.begin(), lines.end(),
-                               [&](const std::wstring& l) { return l.compare(0, prefix.size(), prefix) == 0; }),
-                lines.end());
-    lines.insert(lines.begin(), prefix + path);
-    if (lines.size() > kMaxProgramFolders) {
-        lines.resize(kMaxProgramFolders);
+    const std::wstring entry = prefix + path;
+    auto it = std::find_if(lines.begin(), lines.end(),
+                           [&](const std::wstring& l) { return l.compare(0, prefix.size(), prefix) == 0; });
+    if (it != lines.end()) {
+        if (*it == entry) {
+            return;
+        }
+        *it = entry;  // in place, so only this one value is written
+    } else {
+        // A new program goes first; the oldest additions drop off the end.
+        lines.insert(lines.begin(), entry);
+        if (lines.size() > kMaxProgramFolders) {
+            lines.resize(kMaxProgramFolders);
+        }
     }
     SaveList(kProgramFoldersKey, lines);
 }
@@ -1312,7 +1380,16 @@ void DisambiguateNames(std::vector<Item>& items) {
 
 void RefreshItems(bool force) {
     std::vector<std::wstring> open = GetOpenExplorerFolders();
-    RememberFolders(open);
+    // Record only folders that weren't open at the last refresh. Switching
+    // between Explorer windows reorders |open| but saves nothing.
+    std::vector<std::wstring> newlyOpen;
+    for (const auto& p : open) {
+        if (!ContainsPath(g_lastOpenFolders, p)) {
+            newlyOpen.push_back(p);
+        }
+    }
+    RememberFolders(newlyOpen);
+    g_lastOpenFolders = open;
 
     std::vector<std::wstring> pinned;
     for (const auto& p : LoadPinned()) {
@@ -2316,6 +2393,12 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
     g_winEventHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_DIALOGSTART, nullptr, WinEventProc,
                                      GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
+    // When loading comdlg32 for a dialog is what started this worker, that
+    // dialog may already be in front: its foreground event can fire before
+    // the hook above existed. Check once, as if the event had arrived.
+    if (HWND fg = GetForegroundWindow(); fg && IsOwnProcessWindow(fg)) {
+        WinEventProc(g_winEventHook, EVENT_SYSTEM_FOREGROUND, fg, OBJID_WINDOW, CHILDID_SELF, 0, 0);
+    }
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
