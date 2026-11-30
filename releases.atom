@@ -2,12 +2,154 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-11-30T08:03:48.000Z</updated>
+    <updated>2026-11-30T10:02:24.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Native Audio Router 0.0.7]]></title>
+        <id>https://windhawk.net/mods/native-audio-router#b80f844c774623af733124656ac5db82d97830fb</id>
+        <link href="https://windhawk.net/mods/native-audio-router"/>
+        <updated>2026-11-30T10:02:24.000Z</updated>
+        <content type="html"><![CDATA[<h1>Native Audio Router</h1>
+<p>Adds an output-device menu to application volume rows in Windows 11 Quick
+Settings. Use a row's arrow to select a device or follow the system default.
+Each pick is the same per-application output setting as Settings &gt; System &gt;
+Sound &gt; Volume mixer: Windows saves it for the current user, and it keeps
+working after the mod is disabled or removed.</p>
+<p>The mod does not route audio and keeps no copy of the selection. It only adds
+a shortcut to the Windows setting, so there is nothing to restore on unload.
+To change a choice, use the same arrow or the Volume mixer page; choose
+&quot;Default&quot; there to follow the system default again. Apps that retain their
+original audio stream may need playback restarted.</p>
+<p><img src="https://raw.githubusercontent.com/KKKKeybird/native-audio-router/main/docs/images/taskbar-output-menu.png" alt="Output device menu in Windows 11 Quick Settings"></p>
+<p>Tested on Windows 11 x64 build 26300.9974 with Windhawk 1.7.3. Windhawk also
+builds this mod for ARM64, but that build has not been run or verified. Not
+tested together with Refined Quick Settings and Sound, which changes the same
+volume rows.</p>
+<h2>中文</h2>
+<p>在任务栏快捷设置的「声音输出」页中，为应用音量行加入设备菜单。通过行尾
+箭头选择设备或跟随系统默认。每次选择写入的就是 Windows 自身的逐应用输出
+设置（与「设置 &gt; 系统 &gt; 声音 &gt; 音量合成器」相同），由 Windows 按当前用户
+保存，模块停用或移除后仍然有效。</p>
+<p>模块不接管音频，也不另存一份选择状态，只是为 Windows 设置提供一个等价的
+快捷入口，因此卸载时没有需要还原的内容。要修改选择，用同一个箭头，或到
+「设置 &gt; 系统 &gt; 声音 &gt; 音量合成器」操作；在那里选择「默认」即可重新跟随
+系统默认。部分应用需要重新开始播放，才能切换现有音频流。</p>
+<p>已在 Windows 11 x64 构建 26300.9974 与 Windhawk 1.7.3 上测试。Windhawk 也会
+为 ARM64 原生构建本模块，但尚未在 ARM64 上运行或验证。未与 Refined Quick
+Settings and Sound 联合测试，该模块会修改同一批音量行。</p>
+<p>See the <a href="https://github.com/KKKKeybird/native-audio-router">project repository</a>
+for source and test status.</p>
+]]></content>
+        <author>
+            <name>KKKKeybird</name>
+            <uri>https://github.com/KKKKeybird</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Disable USB Scan and Fix Dialog Windows 11 1.4]]></title>
+        <id>https://windhawk.net/mods/disable-usb-scan-fix#86f841f4e47eff3b27a0c7e1dcbced1e4c014631</id>
+        <link href="https://windhawk.net/mods/disable-usb-scan-fix"/>
+        <updated>2026-11-30T10:02:18.000Z</updated>
+        <content type="html"><![CDATA[<h1>Disable USB Scan and Fix Dialog Windows 11</h1>
+<p>Suppresses matching USB drive scan and repair notifications without globally
+disabling AutoPlay.</p>
+<p><img src="https://raw.githubusercontent.com/d-p4d-67/Disable-USB-Scan-and-Fix-Dialog-Windows-11/main/Disk_Check_dialog.png" alt="USB Scan and Fix dialog"></p>
+<h2>Features</h2>
+<ul>
+<li>Automatically loads localized warning text from Windows system resources
+(<code>twinui.dll</code>, string ID 9995).</li>
+<li>No manual translation is needed when the corresponding resource is available.</li>
+<li>English and Russian text patterns provide fallback matching.</li>
+<li>Prevents scan dialogs from being opened through suppressed notifications.</li>
+<li>Non-matching notifications are passed through.</li>
+<li>Suppressing the warning may also skip the AutoPlay action for that insertion.</li>
+</ul>
+<h2>Testing</h2>
+<p>Version 1.4 was tested on Windows 11 with Russian, German and French (Luxembourg) language
+settings, including after a Windows restart. On the tested USB drive, the
+warning notification, its associated dialog and automatic opening of File
+Explorer were suppressed. Other notifications continued to work.
+Version 1.4 uses notification filtering only.</p>
+<p><strong>Warning:</strong> This mod hides warnings. It does not repair filesystem errors
+or prevent data loss. Back up important files and check drives manually when needed.</p>
+<hr>
+<h1>Отключение предупреждений о проверке USB-накопителей в Windows 11</h1>
+<p>Мод блокирует соответствующие предупреждения о проверке и исправлении
+USB-накопителей без глобального отключения автозапуска.</p>
+<h2>Возможности</h2>
+<ul>
+<li>Автоматическая загрузка локализованного текста из системных ресурсов Windows
+(<code>twinui.dll</code>, идентификатор строки 9995).</li>
+<li>Ручной перевод не требуется, если соответствующий ресурс доступен.</li>
+<li>Русские и английские шаблоны служат резервом.</li>
+<li>Предотвращает открытие окон проверки через заблокированные уведомления.</li>
+<li>Уведомления, не соответствующие фильтру, пропускаются.</li>
+<li>Блокировка предупреждения может также отменить действие автозапуска при данном подключении.</li>
+</ul>
+<h2>Тестирование</h2>
+<p>Версия 1.4 проверена на Windows 11 с русскими, немецкими и французскими (Люксембург)
+языковыми настройками, в том числе после перезагрузки Windows. На проверенном
+USB-накопителе не появлялись предупреждение, связанное диалоговое окно и
+автоматическое открытие Проводника. Остальные уведомления продолжали работать.
+Версия 1.4 использует только фильтрацию уведомлений.</p>
+<p><strong>Важно:</strong> мод скрывает предупреждения, но не исправляет ошибки файловой
+системы и не предотвращает потерю данных. Сохраняйте резервные копии и при
+необходимости проверяйте накопители вручную.</p>
+]]></content>
+        <author>
+            <name>d-p4d-67</name>
+            <uri>https://github.com/d-p4d-67</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Lock Screen Splashes 0.4.6]]></title>
+        <id>https://windhawk.net/mods/lock-screen-splashes#2f10bfd0a84dc0f8ec3c87871065ff9bc22c42ad</id>
+        <link href="https://windhawk.net/mods/lock-screen-splashes"/>
+        <updated>2026-11-30T10:02:12.000Z</updated>
+        <content type="html"><![CDATA[<h1>Lock Screen Splashes</h1>
+<p><img src="https://raw.githubusercontent.com/4tubborn/lock-screen-splashes/main/images/screenshot.png" alt="Screenshot"></p>
+<p>Adds Minecraft-style animated splash texts to the Windows lock screen.</p>
+<h2>Features</h2>
+<ul>
+<li>Randomized splash texts</li>
+<li>Custom splash text list</li>
+<li>External UTF-8 splash text file</li>
+<li>Custom fonts and fallback fonts</li>
+<li>Customizable text color, shadow, rotation, and position</li>
+<li>Configurable pulse animation</li>
+<li>Automatic splash refresh when locking the screen</li>
+</ul>
+<p>The mod preserves the original Windows clock and date.</p>
+<h3>External splash file</h3>
+<p>Since LockApp.exe runs in an AppContainer, it may not
+have permission to read arbitrary files.</p>
+<p>Ensure that the splash file is accessible to the lock
+screen process. Otherwise, the mod will fall back to
+the configured splash text list.</p>
+<p>The file is checked on startup, when settings are saved, and each time the
+lock screen becomes visible. Unchanged files reuse cached splash texts.</p>
+<h2>Compatibility</h2>
+<p>Tested on Windows 11 25H2 (x64).</p>
+<p>After installing new fonts, you may need to sign out of Windows
+and sign back in for them to become available on the lock screen.</p>
+<h2>Credits</h2>
+<p>Developed by 4tubborn with assistance from ChatGPT.</p>
+<p>The implementation is based in part on the following mods:</p>
+<ul>
+<li><a href="https://windhawk.net/mods/lockscreen-datetime-format">Lock Screen Date and Time Format</a> by grn15RenS</li>
+<li><a href="https://windhawk.net/mods/lock-screen-clock-styler">Lock Screen Clock Styler</a> by ali0zdas</li>
+</ul>
+<p>Licensed under GPL-3.0-or-later.</p>
+]]></content>
+        <author>
+            <name>4tubborn</name>
+            <uri>https://github.com/4tubborn</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.0.0]]></title>
         <id>https://windhawk.net/mods/chrome-acrylic-titlebar#dd8b4574aa7a29152f00022068d3512b54ad8723</id>
@@ -1218,175 +1360,6 @@ No weather requests are made while the city is empty, <strong>Show weather</stro
         <author>
             <name>DineroOne</name>
             <uri>https://github.com/DineroOne</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Adaptive Tray Contrast 0.3.16]]></title>
-        <id>https://windhawk.net/mods/adaptive-tray-contrast#dd2b0cad4fd0a38e53c19fa604468577ef4f663a</id>
-        <link href="https://windhawk.net/mods/adaptive-tray-contrast"/>
-        <updated>2026-11-26T07:02:38.000Z</updated>
-        <content type="html"><![CDATA[<h1>Adaptive Tray Contrast</h1>
-<p>On a transparent Windows 11 taskbar, a light window can sit behind half the date while the other half is over dark wallpaper. This Windhawk mod chooses black or white for each clock and date character according to the background behind it.</p>
-<p>Supported monochrome tray icons and the Chinese/English input indicator adapt independently. Start, Search, Task View, Widgets and app buttons can switch button themes. For packaged apps that provide both light and dark icon variants, the mod uses the variant that suits each button's background. Colored tray icons and the colored part of the battery keep their original colors. A packaged app's themed icon can cover its own dynamic artwork.</p>
-<p>In 0.3.16, clicking the Chinese/English input indicator hides the previous tinted glyph while the new one is captured. When the native glyph already has the desired color, the mod displays it directly.</p>
-<h2>中文说明</h2>
-<p>在 Windows 11 的透明任务栏上，如果浅色窗口的边缘刚好穿过日期，同一行里，压在浅色窗口上的数字可以变黑，留在深色壁纸上的数字可以保持白色。时间和日期分别逐字符判断。</p>
-<p>模组也会分别调整受支持的单色托盘图标和中英文输入法指示器，切换开始、搜索、任务视图、小组件及应用按钮的深浅主题。打包应用如果自带深浅两套图标，模组会按每个按钮背后的画面选用对应图标。彩色托盘图标和电池的彩色部分保留原色；应用自带的动态图案可能被深浅版图标覆盖。</p>
-<p>从 0.3.16 起，点击“中／英”时会先撤下旧字的着色层，再用新字着色，减少切换瞬间的重影。如果系统原字已经是需要的颜色，就直接显示原字。</p>
-<h2>Demos · 实机演示</h2>
-<h3>App icons · 应用图标</h3>
-<p><strong>Drag a window · 缓慢拖动窗口</strong><br>
-Watch each supported app icon as the window edge passes behind its button.<br>
-窗口边缘扫过不同按钮时，各应用图标分别切换深浅版本。</p>
-<p><img src="https://raw.githubusercontent.com/StillDialing/adaptive-tray-contrast/74698893e81b32dd0d73b301024dc384c16dd2fe/images/app-icons-window-drag.gif" alt="App icons as a window edge moves behind the taskbar"></p>
-<p><strong>Switch between full-screen apps · 切换全屏应用</strong><br>
-Compare the app icons as you switch apps and reveal the taskbar.<br>
-切换全屏应用，观察任务栏显示时应用图标的变化。</p>
-<p><img src="https://raw.githubusercontent.com/StillDialing/adaptive-tray-contrast/74698893e81b32dd0d73b301024dc384c16dd2fe/images/app-icons-window-switch.gif" alt="App icons when switching between full-screen apps"></p>
-<h3>System tray, clock and date · 右侧托盘、时间和日期</h3>
-<p><strong>Drag a window · 缓慢拖动窗口</strong><br>
-Follow the window edge across the tray icons and individual clock and date characters.<br>
-留意窗口边缘经过右侧托盘和日期时，哪些图标、哪些数字先变色。</p>
-<p><img src="https://raw.githubusercontent.com/StillDialing/adaptive-tray-contrast/74698893e81b32dd0d73b301024dc384c16dd2fe/images/tray-window-drag.gif" alt="Tray icons and individual characters as a window moves"></p>
-<p><strong>Switch between full-screen apps · 切换全屏应用</strong><br>
-Compare the right side of the taskbar against the different backgrounds.<br>
-切换全屏应用后，对比不同背景下右侧托盘、时间和日期的颜色。</p>
-<p><img src="https://raw.githubusercontent.com/StillDialing/adaptive-tray-contrast/74698893e81b32dd0d73b301024dc384c16dd2fe/images/tray-window-switch.gif" alt="System tray, clock and date when switching between full-screen apps"></p>
-<h2>Settings · 设置</h2>
-<p>The default sampling interval is 80 ms (adjustable from 40 to 2000 ms). A longer interval samples less often and responds more slowly. Sharp background boundaries can cause brief flicker.</p>
-<p>默认每 80 毫秒采样一次，可在设置中调整为 40 至 2000 毫秒。间隔越长，采样越少，响应也越慢。图标恰好位于深浅交界处时可能短暂闪烁。</p>
-]]></content>
-        <author>
-            <name>StillDialing</name>
-            <uri>https://github.com/StillDialing</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Same-App Window Cycler (Alt+`) 0.1.4]]></title>
-        <id>https://windhawk.net/mods/same-app-window-cycler#a9a990a6a8bf04a18e3c7e40c93300a7b284512c</id>
-        <link href="https://windhawk.net/mods/same-app-window-cycler"/>
-        <updated>2026-11-26T07:02:33.000Z</updated>
-        <content type="html"><![CDATA[<h1>Same-App Window Cycler</h1>
-<p>Brings the macOS <strong>Cmd+`</strong> behavior to Windows. While an app has several
-windows open, press <strong>Alt+`</strong> to jump to its next window, or <strong>Alt+Shift+`</strong>
-to go to the previous one. Repeated presses walk through all of the app's
-windows, and Alt+Shift+` walks through them in the opposite order.</p>
-<p>The shortcut uses the physical key left of <code>1</code>. The key is mapped when the mod
-starts, so it follows the keyboard layout that is active at that time.</p>
-<h2>How it differs from the existing switcher mods</h2>
-<p>Simple Window Switcher, ClassicWindowSwitcher and Windows 7/8.1 Alt+Tab
-Recreation also offer an Alt+` &quot;windows of the current app&quot; mode, but all of
-them replace the native Alt+Tab and show their own switcher UI. This mod leaves
-Alt+Tab untouched and switches windows directly, with no UI. If you already use
-one of those mods for Alt+`, you don't need this one.</p>
-<h2>Conflicts</h2>
-<p>Alt+` is registered as a global hotkey, and only one program can own it.</p>
-<ul>
-<li>Simple Window Switcher registers Alt+` by default (<code>altBacktickBehavior: backward</code>), so if both mods are enabled, whichever registers first gets the
-key and the other one only logs a failure. Set its Alt+` behavior to &quot;none&quot;,
-or don't enable both.</li>
-<li>Windows 7/8.1 Alt+Tab Recreation catches Alt+` with a low-level keyboard hook
-and swallows it. With its <code>onlyThisAppHotkey</code> option on, that mod gets the key
-no matter which one registers first, and this mod's hotkey never fires.</li>
-<li>The same applies to other tools that use Alt+`, such as AutoHotkey scripts.</li>
-<li>Apps that have their own Alt+` or Alt+Shift+` shortcut stop receiving it
-while this mod is on.</li>
-</ul>
-<h2>How it works</h2>
-<p>The mod runs as a tool mod in a dedicated <code>windhawk.exe</code> process and registers a
-global hotkey. When pressed, it takes the foreground window, finds all other
-switchable top-level windows that belong to the same executable on the current
-virtual desktop, and activates the next one.</p>
-<h2>Limitations</h2>
-<ul>
-<li>Windows are grouped by executable path. UWP apps hosted by
-ApplicationFrameHost.exe are all treated as one &quot;app&quot;.</li>
-<li>Windows of elevated (administrator) apps may only flash instead of coming to
-the front.</li>
-<li>&quot;Always on top&quot; windows (such as Picture-in-Picture) are skipped while
-cycling, unless one of them is the current window.</li>
-<li>If you switch keyboard layouts and the key left of <code>1</code> produces a different
-virtual key, the hotkey stays on the key it was registered with. Disable and
-re-enable the mod after changing layouts.</li>
-</ul>
-]]></content>
-        <author>
-            <name>mdozkanji</name>
-            <uri>https://github.com/mdozkanji</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.2.0]]></title>
-        <id>https://windhawk.net/mods/alttabs#e2c26c23a2cca579ddfcb2072037bd790ae78f37</id>
-        <link href="https://windhawk.net/mods/alttabs"/>
-        <updated>2026-11-26T07:02:27.000Z</updated>
-        <content type="html"><![CDATA[<h1>AltTabs - Browser Tab Switcher HUD</h1>
-<p>Press <strong>Alt+Q</strong> while a Chrome, Edge or Brave window is focused to open a
-searchable list of the tabs in that window. Type to filter, pick a tab with
-the arrow keys, and press <strong>Enter</strong> to switch to it.</p>
-<p><img src="https://raw.githubusercontent.com/Dszae/AltTabs/8fdb2c819e758ff60a8b6b35ea9a46135c42e632/assets/hud.png" alt="AltTabs"></p>
-<h2>Keys</h2>
-<table>
-<thead>
-<tr>
-<th>Key</th>
-<th>Action</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Alt+Q</strong> or <strong>Alt+`</strong></td>
-<td>Open the list, with the tab after the current one selected. While it's open, press again to move down, or with Shift to move up.</td>
-</tr>
-<tr>
-<td>Typing</td>
-<td>Filter the tabs. Several words match tabs that contain all of them.</td>
-</tr>
-<tr>
-<td><strong>↑</strong> <strong>↓</strong>, <strong>Tab</strong>, <strong>Shift+Tab</strong></td>
-<td>Move the selection</td>
-</tr>
-<tr>
-<td><strong>Page Up</strong>, <strong>Page Down</strong></td>
-<td>Move the selection by a page</td>
-</tr>
-<tr>
-<td><strong>Enter</strong> or click</td>
-<td>Switch to the selected tab</td>
-</tr>
-<tr>
-<td><strong>Backspace</strong>, <strong>Ctrl+Backspace</strong></td>
-<td>Delete a character, clear the filter</td>
-</tr>
-<tr>
-<td><strong>Esc</strong></td>
-<td>Close the list</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Alt+`</strong> is the key above Tab on US keyboard layouts. The hotkeys are only
-taken over while a window of an enabled browser is focused. In other apps
-they work as usual.</p>
-<h2>Notes</h2>
-<ul>
-<li>Only the tabs of the focused browser window are listed. The current tab is
-marked with a blue bar.</li>
-<li>Tab titles are read with Windows UI Automation. Browsers don't expose tab
-addresses this way, so the site name next to a tab is taken from the end of
-its title, for example &quot;YouTube&quot; in &quot;Some video - YouTube&quot;. Tabs whose title
-doesn't end with a site name have no label.</li>
-<li>Opera should work too, but hasn't been tested. Vivaldi isn't supported, its
-tab bar is part of a web page.</li>
-<li>The first time the list is opened, the browser turns on its accessibility
-support, as it does for screen readers. This uses some extra CPU and memory
-in the browser while it's on.</li>
-<li>The mod runs in its own Windhawk process. It doesn't inject code into the
-browser or into Explorer.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dszae</name>
-            <uri>https://github.com/Dszae</uri>
         </author>
     </entry>
 </feed>

@@ -5788,6 +5788,34 @@
         "version": "1.0.0"
       }
     },
+    "disable-usb-scan-fix": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796032938000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796032938000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "d-p4d-67",
+        "compilerOptions": "-lruntimeobject -lole32 -loleaut32",
+        "description": "Blocks matching USB drive scan and repair notifications",
+        "github": "https://github.com/d-p4d-67",
+        "homepage": "https://github.com/d-p4d-67/Disable-USB-Scan-and-Fix-Dialog-Windows-11",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Disable USB Scan and Fix Dialog Windows 11",
+        "version": "1.4"
+      }
+    },
     "disable-virtual-desktop-transition": {
       "details": {
         "defaultSorting": 12015,
@@ -11596,6 +11624,34 @@
         "version": "1.1.0"
       }
     },
+    "lock-screen-splashes": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796032932000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796032932000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "4tubborn",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Minecraft-style animated splash texts below the lock screen date.",
+        "github": "https://github.com/4tubborn",
+        "include": [
+          "LockApp.exe"
+        ],
+        "license": "GPL-3.0-or-later",
+        "name": "Lock Screen Splashes",
+        "version": "0.4.6"
+      }
+    },
     "lockscreen-datetime-format": {
       "details": {
         "defaultSorting": 23490,
@@ -13058,6 +13114,35 @@
         ],
         "name": "Mutelith",
         "version": "1.0"
+      }
+    },
+    "native-audio-router": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796032944000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796032944000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "KKKKeybird",
+        "compilerOptions": "-lruntimeobject -loleaut32 -lole32",
+        "description": "Choose a Windows output device from each Quick Settings mixer row",
+        "github": "https://github.com/KKKKeybird",
+        "homepage": "https://github.com/KKKKeybird/native-audio-router",
+        "include": [
+          "ShellHost.exe"
+        ],
+        "license": "MIT",
+        "name": "Native Audio Router",
+        "version": "0.0.7"
       }
     },
     "native-brightness": {
@@ -22313,7 +22398,7 @@
         "ratingUsers": 9,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795719662000,
+        "updated": 1796032949000,
         "users": 93
       },
       "metadata": {
@@ -22327,7 +22412,7 @@
         ],
         "license": "MIT",
         "name": "Twinkle Brightness",
-        "version": "1.2.0"
+        "version": "1.3.0"
       }
     },
     "two-sided-snapping": {

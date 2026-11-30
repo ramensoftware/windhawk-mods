@@ -151,6 +151,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
+    "chrome-mru-ctrl-tab": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796033227983,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796033227983,
+        "users": 0
+      },
+      "metadata": {
+        "author": "isousluer",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lshell32",
+        "description": "Ctrl+Tab in Chrome switches to the most recently used tab (like Firefox) instead of the next tab in order",
+        "github": "https://github.com/isousluer",
+        "homepage": "https://github.com/isousluer/chrome-recent-tab-switcher",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Chrome MRU Ctrl+Tab",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8141",
+      "source": {
+        "sha256": "ccd214d863fc7489933e9aad28c7e9330a59607a331333f0a0b77feff6e032bd",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/309903fc5b347f3e2c235a9e2e188da82530b4a3/mods/chrome-mru-ctrl-tab.wh.cpp"
+      }
+    },
     "chrome-pip-customizer": {
       "details": {
         "defaultSorting": 0,
@@ -459,38 +489,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4398b4841ab98d76e16b35d93af4f2e561e62ea3/mods/desktop-window-keys.wh.cpp"
       }
     },
-    "disable-usb-scan-fix": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795626308581,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795720052111,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "d-p4d-67",
-        "compilerOptions": "-lruntimeobject -lole32 -loleaut32",
-        "description": "Blocks matching USB drive scan and repair notifications",
-        "github": "https://github.com/d-p4d-67",
-        "homepage": "https://github.com/d-p4d-67/Disable-USB-Scan-and-Fix-Dialog-Windows-11",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Disable USB Scan and Fix Dialog Windows 11",
-        "version": "1.4"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7943",
-      "source": {
-        "sha256": "08016e6bfebd86e4ff0bd16150a1798677bc6ffca509cb4eb17e7fdca5d44b43",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b5ff8c1c5e3932db133fce85e2a99b34db5602f3/mods/disable-usb-scan-fix.wh.cpp"
-      }
-    },
     "drag-n-drop-enhanced": {
       "details": {
         "defaultSorting": 9,
@@ -671,38 +669,6 @@
       "source": {
         "sha256": "4195d06b27c6527b96a086d330d2afeca57968bc498b4c21385dd7a168a35ff8",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d50d7a66ae00b94cceabe11df1289e7c34905f71/mods/google-drive-icon-refresh-fix.wh.cpp"
-      }
-    },
-    "lock-screen-splashes": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795720052111,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795720052111,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "4tubborn",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
-        "description": "Minecraft-style animated splash texts below the lock screen date.",
-        "github": "https://github.com/4tubborn",
-        "include": [
-          "LockApp.exe"
-        ],
-        "license": "GPL-3.0-or-later",
-        "name": "Lock Screen Splashes",
-        "version": "0.4.6"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7940",
-      "source": {
-        "sha256": "1dc2ae51466e5e3968a66047a4769cee16010ffc7c4f3e07f9231d6664b67fd3",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/65f2f582f73e985387add8945734aa334f08a13b/mods/lock-screen-splashes.wh.cpp"
       }
     },
     "lockscreen-background": {
@@ -886,7 +852,7 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a75d216fbc6e16e9619b93aa27a360556b378c47/mods/minimal-pattern-wallpapers.wh.cpp"
       }
     },
-    "native-audio-router": {
+    "mosaik": {
       "details": {
         "defaultSorting": 0,
         "published": 1795720052111,
@@ -894,29 +860,26 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795720052111,
+        "updated": 1796033227983,
         "users": 0
       },
       "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "KKKKeybird",
-        "compilerOptions": "-lruntimeobject -loleaut32 -lole32",
-        "description": "Choose a Windows output device from each Quick Settings mixer row",
-        "github": "https://github.com/KKKKeybird",
-        "homepage": "https://github.com/KKKKeybird/native-audio-router",
+        "author": "laurensanp",
+        "compilerOptions": "-ldwmapi -lshell32 -lgdi32 -ladvapi32",
+        "description": "Arrange all open windows across all monitors with one hotkey, sized by how much you use each app",
+        "github": "https://github.com/laurensanp",
+        "homepage": "https://github.com/laurensanp/mosaik",
         "include": [
-          "ShellHost.exe"
+          "windhawk.exe"
         ],
         "license": "MIT",
-        "name": "Native Audio Router",
-        "version": "0.0.7"
+        "name": "Mosaik",
+        "version": "3.0.1"
       },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7988",
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7987",
       "source": {
-        "sha256": "b7de54c92f8676fca8ff0bbe93c978bdd357c969d3406c7551774e6c8fe150df",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6dbedd5cbee58eb9afcc1bd2b9bb671fd1aa6fb2/mods/native-audio-router.wh.cpp"
+        "sha256": "92bc5d277f174b224f3a532a754e07fe64997a8a1551fc4c62a5e01ebf206276",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/236e0fefff45fa05fcec69a8463ec97d9dd61b9a/mods/mosaik.wh.cpp"
       }
     },
     "new-menu": {
@@ -979,6 +942,37 @@
       "source": {
         "sha256": "d0f87526cfe500c4486355671a1207278f808b77294b45e37d97596dfa5fe88e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b0925d262eacab56fb1a5827e7b13bdd71e75b73/mods/nvidia-control-panel-dark-mode.wh.cpp"
+      }
+    },
+    "quick-settings-tall-pages": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796033227983,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796033227983,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "ceeprus",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Makes Quick Settings sub-pages such as the volume mixer (Win+Ctrl+V) taller, without changing the main panel",
+        "github": "https://github.com/ceeprus",
+        "include": [
+          "ShellHost.exe"
+        ],
+        "name": "Quick Settings Tall Pages",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8090",
+      "source": {
+        "sha256": "3a56fe6681f7d5b68ef33669c2237da02d683c59f7d51cd61836ef579426637c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d0d56fa1c98aa004fc7ba1b55a925f9297746bd4/mods/quick-settings-tall-pages.wh.cpp"
       }
     },
     "start-orb": {
@@ -1268,6 +1262,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/220067a9480d3ceb66acb3910114c21f6ac8e90b/mods/taskbar-live-hud-radar-fork.wh.cpp"
       }
     },
+    "taskbar-news-ticker": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796033227983,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796033227983,
+        "users": 0
+      },
+      "metadata": {
+        "author": "DineroOne",
+        "compilerOptions": "-lwinhttp -lgdiplus -lgdi32 -lshell32 -lole32 -ladvapi32 -ldwmapi -loleaut32 -lwtsapi32",
+        "description": "Scrolling news headlines from RSS feeds (BBC, Al Jazeera, France 24, DW) right on the taskbar",
+        "github": "https://github.com/DineroOne",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar News Ticker",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8107",
+      "source": {
+        "sha256": "83d81937bddee4c5c146c7d442ba2cae99ba5f8a45e03e75735038a8b7297ec1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6e06e6b8442bc3dd6775499958464171f9091c2/mods/taskbar-news-ticker.wh.cpp"
+      }
+    },
     "taskbar-notification-bell-badge": {
       "details": {
         "defaultSorting": 9,
@@ -1419,36 +1442,6 @@
       "source": {
         "sha256": "e9ec05fa7d3938cbad13c7441e7db94b12f3e610e1f633af315233f51fc37dd0",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5d03db9cf39a2833f192b71f7c0054ea08863297/mods/taskbar-wireless-battery-widget.wh.cpp"
-      }
-    },
-    "tile-windows": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795720052111,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795720052111,
-        "users": 0
-      },
-      "metadata": {
-        "author": "laurensanp",
-        "compilerOptions": "-ldwmapi -lshell32",
-        "description": "Arrange all open windows across all monitors with one hotkey, sized by how much you use each app",
-        "github": "https://github.com/laurensanp",
-        "homepage": "https://github.com/laurensanp/tile-windows",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Tile Windows",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7987",
-      "source": {
-        "sha256": "b0d45406c6730953b647efd693cbc21163edb1e3cdedf2f23bc6b90ebd0ac7aa",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/87c5e395892e9a4ea5b9cb085a792dab07eb74da/mods/tile-windows.wh.cpp"
       }
     },
     "titlebar-opacity-button": {

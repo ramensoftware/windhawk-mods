@@ -1,3 +1,10 @@
+## 1.3.0 ([Nov 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4518a79f6bdb423a720d369ed2f80c573ed8f376/mods/twinkle-brightness.wh.cpp))
+
+* New hotkey action "Cycle through levels": each press goes to the next level of a list such as `20, 50, 100`, and after the last one back to the first. Combined with the hotkey's display setting, it gives one hotkey per monitor, for example on Stream Deck buttons.
+* Turn off a single monitor: from the new "Turn off a display" submenu of the tray menu, or with a "Turn off displays" hotkey whose display setting is filled in. Choosing it again turns the monitor on. It works for DDC/CI monitors, not laptop screens.
+* Optional: scroll the mouse wheel over the tray icon to change the brightness. Off by default; set a step in the settings to turn it on.
+* Fixed: a hotkey step that waits for fresh monitor levels could run early when a monitor that didn't answer at startup was found.
+
 ## 1.2.0 ([Nov 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e54cd77948e634febaae4ccb6647c9080b546712/mods/twinkle-brightness.wh.cpp))
 
 * Type an exact level: double-click a display's level in the panel, or press F2 or Enter on the focused row.
