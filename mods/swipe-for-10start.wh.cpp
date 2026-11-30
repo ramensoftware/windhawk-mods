@@ -4,14 +4,14 @@
 // @name:zh-CN      Swipe for 10Start
 // @description     Touch and pen swipe gestures for ExplorerPatcher's legacy Windows 10 Start menu: pull it out with your finger, drag it back to close, with the same animation on the Windows key.
 // @description:zh-CN 为 ExplorerPatcher 恢复的 Windows 10 经典开始菜单加上触摸与手写笔滑动：手指拉出、拖回关闭，Win 键开合播放同一套动画。
-// @version         0.9.1
+// @version         0.9.2
 // @author          Zhanyuanium
 // @github          https://github.com/Zhanyuanium
 // @license         MIT
 // @homepage        https://github.com/Zhanyuanium/swipe-for-10start
 // @include         explorer.exe
 // @include         StartMenuExperienceHost.exe
-// @architecture    x86-64
+// @architecture    amd64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -luser32 -lhid -lshell32 -ladvapi32 -ldwmapi -lwinmm
 // ==/WindhawkMod==
 
@@ -42,7 +42,8 @@ By Zhanyuanium, distributed as a Windhawk mod.
   and Windows handles opening and closing Start as usual.
   After switching ExplorerPatcher to the Windows 10 Start, restart Explorer and
   StartMenuExperienceHost, or sign out and back in, so the mod can load.
-- **x86-64.** ARM64 is not supported; the mod stays inactive at load.
+- **x86-64.** ARM64 is not supported. Windhawk skips the mod on ARM64
+  (`amd64` metadata); the init check is a backstop.
 - **Windhawk**.
 - A touchscreen or pen. (The mouse is deliberately not used for these
   gestures.)
@@ -174,7 +175,7 @@ ExplorerPatcher 在 Windows 11 上恢复了经典的 Windows 10 开始菜单；�
 
 - **Windows 11**，且 **ExplorerPatcher** 已设置为 Windows 10（经典）开始菜单（`Start_ShowClassicMode=1`）。已在 Windows 11 build 26300.10075（`twinui.pcshell.dll` 10.0.26100.10068）和
   ExplorerPatcher 26100.9711 上验证。Explorer 半边通过公开符号名解析 `twinui.pcshell.dll`，并在运行时用 `Wh_Disasm` 提取私有启动器的成员偏移。只要这些内部结构保持兼容，模组就能在 Windows 更新后继续工作。如果更新导致符号无法解析或运行时布局校验失败，模组会退回原生行为：菜单不再跟随手指，由 Windows 照常处理开合。切换到 Windows 10 开始菜单后，请重启 Explorer 和 StartMenuExperienceHost，或注销后重新登录，模组才会加载。
-- **x86-64**。不支持 ARM64；模组在该架构上加载时不会启用。
+- **x86-64**。不支持 ARM64；Windhawk 根据 `amd64` 元数据跳过该模组，初始化检查作为兜底。
 - **Windhawk**。
 - 触摸屏或手写笔。（本模组刻意不响应鼠标拖动。）
 
@@ -1310,15 +1311,12 @@ bool SwipeCloseIntentAllowed(uint32_t method) {
            method == kSwipeDismissMethodClickAwayEvidence;
 }
 
-constexpr wchar_t kModVersion[] = L"0.9.1";
+constexpr wchar_t kModVersion[] = L"0.9.2";
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
-constexpr DWORD kUnloadUiWaitMs = 2000;
 
 bool SendUnloadMessage(HWND window, UINT message, WPARAM magic) {
-    return SendMessageTimeoutW(window, message, magic, 0,
-                               SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT,
-                               kUnloadUiWaitMs, nullptr) != 0;
+    return SendMessageW(window, message, magic, 0) != 0;
 }
 
 bool LogUnloadFailure(const wchar_t* reason) {
@@ -1328,16 +1326,8 @@ bool LogUnloadFailure(const wchar_t* reason) {
 
 class UnloadAdmission {
   public:
-    UnloadAdmission(SRWLOCK& lock, bool retry) : lock_(lock) {
-        const uint64_t deadline = GetTickCount64() + kUnloadUiWaitMs;
-        for (;;) {
-            held_ = TryAcquireSRWLockExclusive(&lock_) != 0;
-            if (held_ || !retry || GetTickCount64() >= deadline) {
-                return;
-            }
-            Sleep(1);
-        }
-    }
+    explicit UnloadAdmission(SRWLOCK& lock)
+        : lock_(lock), held_(TryAcquireSRWLockExclusive(&lock_) != 0) {}
     ~UnloadAdmission() {
         if (held_) {
             ReleaseSRWLockExclusive(&lock_);
@@ -1626,31 +1616,21 @@ bool g_initialised = false;
 uint64_t g_unloadStartTick = 0;
 
 HANDLE g_moduleEntriesGone = nullptr;
-SRWLOCK g_moduleEntrySignalLock = SRWLOCK_INIT;
+SRWLOCK g_uiCallbackSignalLock = SRWLOCK_INIT;
 
 std::atomic<int> g_moduleEntryCount{0};
 
 std::atomic<bool> g_uiTurnEverUsed{false};
 
 std::atomic<int> g_uiOwnerDepth{0};
-std::atomic<bool> g_uiTeardownPending{false};
 HANDLE g_uiTeardownAck = nullptr;
 
 SRWLOCK g_rootAdmissionLock = SRWLOCK_INIT;
 
 class RootAdmissionShared {
   public:
-    RootAdmissionShared() {
-        if (TryAcquireSRWLockShared(&g_rootAdmissionLock)) {
-            held_ = true;
-            return;
-        }
-
-        if (!g_unloading.load(std::memory_order_relaxed)) {
-            AcquireSRWLockShared(&g_rootAdmissionLock);
-            held_ = true;
-        }
-    }
+    RootAdmissionShared()
+        : held_(TryAcquireSRWLockShared(&g_rootAdmissionLock) != 0) {}
     ~RootAdmissionShared() {
         if (held_) {
             ReleaseSRWLockShared(&g_rootAdmissionLock);
@@ -1658,6 +1638,7 @@ class RootAdmissionShared {
     }
     RootAdmissionShared(const RootAdmissionShared&) = delete;
     RootAdmissionShared& operator=(const RootAdmissionShared&) = delete;
+    bool held() const { return held_; }
 
   private:
     bool held_ = false;
@@ -1672,39 +1653,22 @@ class ModuleEntryLease {
         g_moduleEntryCount.fetch_add(1, std::memory_order_seq_cst);
     }
     ~ModuleEntryLease() {
-        AcquireSRWLockShared(&g_moduleEntrySignalLock);
+        AcquireSRWLockShared(&g_uiCallbackSignalLock);
         if (g_moduleEntryCount.fetch_sub(1, std::memory_order_acq_rel) == 1 &&
             g_moduleEntriesGone) {
             SetEvent(g_moduleEntriesGone);
         }
-        ReleaseSRWLockShared(&g_moduleEntrySignalLock);
+        ReleaseSRWLockShared(&g_uiCallbackSignalLock);
     }
 
     ModuleEntryLease(const ModuleEntryLease&) = delete;
     ModuleEntryLease& operator=(const ModuleEntryLease&) = delete;
 };
 
-void TeardownUi();
-
-constexpr UINT kUiTeardownMessage = WM_APP + 0x62;
-constexpr WPARAM kUiTeardownMagic = 0x53575455;
-extern std::atomic<HWND> g_uiRendezvousHwnd;
-
 class UiDepthGuard {
   public:
     UiDepthGuard() { ++g_uiOwnerDepth; }
-    ~UiDepthGuard() {
-        if (--g_uiOwnerDepth > 0 || !g_uiTeardownPending.exchange(false)) {
-            return;
-        }
-        const HWND hwnd = g_uiRendezvousHwnd.load(std::memory_order_acquire);
-        if (!hwnd ||
-            !PostMessageW(hwnd, kUiTeardownMessage, kUiTeardownMagic, 0)) {
-            TraceLog(L"ui deferred teardown post failed; unload will retry "
-                     L"hwnd=%p err=%u", hwnd,
-                    hwnd ? GetLastError() : 0);
-        }
-    }
+    ~UiDepthGuard() { --g_uiOwnerDepth; }
 
     UiDepthGuard(const UiDepthGuard&) = delete;
     UiDepthGuard& operator=(const UiDepthGuard&) = delete;
@@ -2183,7 +2147,6 @@ std::atomic<bool> g_measureDeferred{false};
 void RevokeHandlers();
 void ResetComposition();
 void ResetRenderer();
-void TeardownUi();
 void RefreshTaskbarAppBarCache();
 HWND FindStartCoreWindow();
 
@@ -2945,11 +2908,10 @@ struct DismissCloseResult {
 DismissCloseResult BeginDismissSettle(float from, float velocity) {
     DismissCloseResult result;
     wuc::CompositionScopedBatch batch{nullptr};
-    winrt::event_token batchToken{};
     uint32_t serial = 0;
-    bool handlerRegistered = false;
 
-    RevokeDismissBatch();
+    // A failed revoke leaves a tracked handler; do not replace its owner.
+    const bool observerAvailable = RevokeDismissBatch();
 
     try {
         {
@@ -2975,6 +2937,11 @@ DismissCloseResult BeginDismissSettle(float from, float velocity) {
         }
 
         result.start = DismissClose::StartedUnobserved;
+        if (!observerAvailable) {
+            TraceLog(L"close observer lost kind=dismiss");
+            batch.End();
+            return result;
+        }
 
         std::shared_ptr<ModuleEntryLease> lease;
         try {
@@ -3002,7 +2969,7 @@ DismissCloseResult BeginDismissSettle(float from, float velocity) {
             return result;
         }
 
-        batchToken = batch.Completed(
+        const winrt::event_token batchToken = batch.Completed(
             [serial, lease](
                 winrt::Windows::Foundation::IInspectable const&,
                 wuc::CompositionBatchCompletedEventArgs const&) {
@@ -3030,51 +2997,40 @@ DismissCloseResult BeginDismissSettle(float from, float velocity) {
                     g_dismissSettling.store(false, std::memory_order_relaxed);
                 }
             });
-        handlerRegistered = batchToken.value != 0;
+        if (batchToken.value) {
+            // Retain the token even if End or a later revoke fails.
+            std::lock_guard lock(g_compositionMutex);
+            g_dismissBatch = batch;
+            g_dismissBatchToken = batchToken;
+            g_settleLease = lease;
+        }
 
         batch.End();
 
-        bool keepHandler = false;
         {
             std::lock_guard lock(g_compositionMutex);
-            if (handlerRegistered &&
-                serial == g_dismissSerial.load(std::memory_order_relaxed)) {
-                g_dismissBatch = batch;
-                g_dismissBatchToken = batchToken;
-                g_settleLease = lease;
-                keepHandler = true;
+            if (batch && g_dismissBatch == batch) {
+                if (serial == g_dismissSerial.load(std::memory_order_relaxed)) {
+                    result.start = DismissClose::Started;
+                    return result;
+                }
+                RevokeDismissBatchLocked();
             }
-        }
-        if (keepHandler) {
-            result.start = DismissClose::Started;
-            return result;
-        }
-
-        if (handlerRegistered) {
-            RevokeCompositionCompleted(batch, batchToken);
         }
         TraceLog(L"close observer lost kind=dismiss");
         return result;
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"Dismiss animation failed: %08X %s", e.code(),
-               e.message().c_str());
-        if (batch && batchToken.value) {
-            RevokeCompositionCompleted(batch, batchToken);
-        }
-        std::lock_guard lock(g_compositionMutex);
-        InvalidateDismissBatchLocked();
-
-        return result;
+                e.message().c_str());
     } catch (...) {
         Wh_Log(L"Dismiss animation failed with an unknown exception");
-        if (batch && batchToken.value) {
-            RevokeCompositionCompleted(batch, batchToken);
-        }
-        std::lock_guard lock(g_compositionMutex);
-        InvalidateDismissBatchLocked();
-
-        return result;
     }
+    std::lock_guard lock(g_compositionMutex);
+    if (batch && g_dismissBatch == batch) {
+        RevokeDismissBatchLocked();
+    }
+    InvalidateDismissBatchLocked();
+    return result;
 }
 
 uint32_t g_ipcOpenTickLow = 0;
@@ -3170,9 +3126,10 @@ ExecProcess ExecProcessProbe(uint32_t pid) {
     const uint32_t epoch = g_peerEpoch;
     ExecProcess answer = ExecProcess::Unknown;
     AcquireSRWLockExclusive(&g_execProcessLock);
-    if (g_execProcessEpoch != 0 &&
-        (g_execProcessEpoch != epoch || g_execProcessPid != pid)) {
+    if (g_execProcessEpoch != epoch || g_execProcessPid != pid) {
         CloseExecProcessLocked();
+        g_execProcessPid = pid;
+        g_execProcessEpoch = epoch;
     }
     const uint64_t now = GetTickCount64();
     if (g_execProcessDeadPid == pid &&
@@ -3209,15 +3166,10 @@ ExecProcess ExecProcessProbe(uint32_t pid) {
         g_execProcessFailedPid = 0;
         g_execProcessFailedTick = 0;
         g_execProcess = process;
-        g_execProcessPid = pid;
-        g_execProcessEpoch = epoch;
     }
+    // Keep a signalled handle so the old Explorer's PID cannot be recycled
+    // while the channel still advertises its capability.
     const DWORD wait = WaitForSingleObject(g_execProcess, 0);
-    if (wait == WAIT_OBJECT_0) {
-        CloseExecProcessLocked();
-        g_execProcessDeadPid = pid;
-        g_execProcessDeadTick = now;
-    }
     answer = wait == WAIT_OBJECT_0
                  ? ExecProcess::Dead
                  : (wait == WAIT_TIMEOUT ? ExecProcess::Alive
@@ -3523,6 +3475,7 @@ struct HidDevice {
 HidDevice g_hidDevices[kMaxHidDevices];
 int g_hidDeviceCount = 0;
 bool g_hidCacheFullLogged = false;
+std::vector<HANDLE> g_axisRangeFailuresLogged;
 
 void CopyDevicePath(HANDLE handle, WCHAR* out, size_t outCount) {
     out[0] = L'\0';
@@ -3782,6 +3735,7 @@ void FreeHidDevices() {
         g_hidDevices[i] = HidDevice{};
     }
     g_hidDeviceCount = 0;
+    g_axisRangeFailuresLogged.clear();
 }
 
 enum class HidField : uint8_t { Ok, Absent, Error };
@@ -3826,15 +3780,14 @@ HidField ReadUsageValue(const HidDevice& device, USAGE usagePage,
 }
 
 struct HidAxisRange {
-    long min = 0;
-    long max = 0;
+    int64_t min = 0;
+    int64_t max = 0;
+    int64_t valueCount = 0;
     bool valid = false;
 };
 
 HidAxisRange FindAxisRange(const HidDevice& device, USAGE usage,
                            USHORT reportId, USHORT collection) {
-    HidAxisRange range;
-
     for (const HIDP_VALUE_CAPS& cap : device.valueCaps) {
         if (cap.UsagePage != kUsagePageGeneric ||
             cap.LinkCollection != collection) {
@@ -3852,17 +3805,27 @@ HidAxisRange FindAxisRange(const HidDevice& device, USAGE usage,
                                 : cap.ReportID != 0) {
             continue;
         }
-        if (cap.LogicalMax <= cap.LogicalMin) {
+        if (cap.BitSize == 0 || cap.BitSize > 32) {
             continue;
         }
 
-        range.min = cap.LogicalMin;
-        range.max = cap.LogicalMax;
-        range.valid = true;
-        break;
+        const int64_t valueCount = int64_t{1} << cap.BitSize;
+        const int64_t min = cap.LogicalMin;
+        int64_t max = cap.LogicalMax;
+        // HID's Logical Minimum determines the sign of the Logical Maximum.
+        // Recover an unsigned bound from a signed Windows capability within
+        // the report field's width (e.g. sign-extended 0xffff on a 16-bit axis).
+        if (min >= 0 && max < 0) {
+            max = static_cast<uint32_t>(cap.LogicalMax) & (valueCount - 1);
+        }
+        const int64_t upperLimit = min < 0 ? valueCount / 2 - 1 : valueCount - 1;
+        if (max <= min || max > upperLimit || min < -valueCount / 2) {
+            continue;
+        }
+        return {min, max, valueCount, true};
     }
 
-    return range;
+    return {};
 }
 
 struct HidContactButtons {
@@ -3941,8 +3904,8 @@ struct HidContactSlot {
     bool declared = false;
     bool hasPosition = false;
     bool atOrigin = false;
-    long rawX = 0;
-    long rawY = 0;
+    ULONG rawX = 0;
+    ULONG rawY = 0;
 
     bool hasIdentifier = false;
     ULONG identifier = 0;
@@ -3972,8 +3935,8 @@ bool DecodeContactSlot(const HidDevice& device, USHORT collection,
 
     slot.hasPosition = xField == HidField::Ok && yField == HidField::Ok;
     slot.atOrigin = slot.hasPosition && x == 0 && y == 0;
-    slot.rawX = static_cast<long>(x);
-    slot.rawY = static_cast<long>(y);
+    slot.rawX = x;
+    slot.rawY = y;
 
     if (device.hasContactIdentifier) {
         ULONG identifier = 0;
@@ -4015,25 +3978,15 @@ HidContactState SlotContactState(const HidContactSlot& slot) {
     return HidContactState::Unknown;
 }
 
-int32_t ToScreenPixel(long raw, const HidAxisRange& range, int screenSize) {
-    if (!range.valid || screenSize <= 1) {
-        return static_cast<int32_t>(raw);
+int32_t ToScreenPixel(ULONG raw, const HidAxisRange& range, int screenSize) {
+    int64_t value = raw;
+    // HidP_GetUsageValue returns the report bits without sign extension.
+    if (range.min < 0 && value >= range.valueCount / 2) {
+        value -= range.valueCount;
     }
-
-    const int64_t span = static_cast<int64_t>(range.max) - range.min;
-    if (span <= 0) {
-        return static_cast<int32_t>(raw);
-    }
-
-    const int64_t value = static_cast<int64_t>(raw) - range.min;
-    int64_t pixel = value * (screenSize - 1) / span;
-    if (pixel < 0) {
-        pixel = 0;
-    }
-    if (pixel > screenSize - 1) {
-        pixel = screenSize - 1;
-    }
-    return static_cast<int32_t>(pixel);
+    const int64_t offset = std::clamp(value, range.min, range.max) - range.min;
+    return static_cast<int32_t>(offset * (screenSize - 1) /
+                                (range.max - range.min));
 }
 
 HWND FindStartCoreWindow() {
@@ -4105,11 +4058,12 @@ LRESULT CALLBACK RunFromWindowThreadHook(int code, WPARAM wParam,
     }
 
     const LRESULT result = CallNextHookEx(nullptr, code, wParam, lParam);
-    if (g_startAttachFrames.load(std::memory_order_acquire) == 1 &&
+    AcquireSRWLockShared(&g_uiCallbackSignalLock);
+    if (g_startAttachFrames.fetch_sub(1, std::memory_order_acq_rel) == 1 &&
         g_startAttachIdle) {
         SetEvent(g_startAttachIdle);
     }
-    g_startAttachFrames.fetch_sub(1, std::memory_order_acq_rel);
+    ReleaseSRWLockShared(&g_uiCallbackSignalLock);
     return result;
 }
 
@@ -4153,8 +4107,6 @@ bool RunFromWindowThread(HWND hwnd, RunFromWindowThreadProc proc,
     return true;
 }
 
-constexpr DWORD kHookFrameWaitMs = 200;
-
 bool WaitForStartAttachFrames() {
 
     if (g_startAttachFrames.load(std::memory_order_acquire) != 0 &&
@@ -4167,14 +4119,8 @@ bool WaitForStartAttachFrames() {
     if (!g_startAttachIdle) {
         return LogUnloadFailure(L"attach hook frame event missing");
     }
-    const uint64_t deadline = GetTickCount64() + kUnloadUiWaitMs;
     while (g_startAttachFrames.load(std::memory_order_acquire) != 0) {
-        if (GetTickCount64() >= deadline) {
-            return LogUnloadFailure(L"attach hook frame wait timed out");
-        }
-        const DWORD wait =
-            WaitForSingleObject(g_startAttachIdle, kHookFrameWaitMs);
-        if (wait != WAIT_OBJECT_0 && wait != WAIT_TIMEOUT) {
+        if (WaitForSingleObject(g_startAttachIdle, INFINITE) != WAIT_OBJECT_0) {
             return LogUnloadFailure(L"attach hook frame wait failed");
         }
     }
@@ -4263,8 +4209,8 @@ float HidDpiScale() {
 struct HidGestureSession {
     bool active = false;
     bool suppress = false;
-    long lastRawX = 0;
-    long lastRawY = 0;
+    ULONG lastRawX = 0;
+    ULONG lastRawY = 0;
     float startX = 0.0f;
     float startY = 0.0f;
 
@@ -7535,7 +7481,7 @@ void NoteContactAlive(uint64_t tickMs) {
     }
 }
 
-void FeedContactPoint(HidDevice& device, long rawX, long rawY, USHORT reportId,
+void FeedContactPoint(HidDevice& device, ULONG rawX, ULONG rawY, USHORT reportId,
                       USHORT collection, uint64_t tickMs) {
 
     PublishPeerTick(tickMs);
@@ -7551,6 +7497,20 @@ void FeedContactPoint(HidDevice& device, long rawX, long rawY, USHORT reportId,
         FindAxisRange(device, kUsageX, reportId, collection);
     const HidAxisRange yRange =
         FindAxisRange(device, kUsageY, reportId, collection);
+    if (!xRange.valid || !yRange.valid) {
+        // Track this across device-cache evictions for this input session.
+        if (std::find(g_axisRangeFailuresLogged.begin(),
+                      g_axisRangeFailuresLogged.end(), device.handle) ==
+            g_axisRangeFailuresLogged.end()) {
+            g_axisRangeFailuresLogged.push_back(device.handle);
+            TraceLog(L"hid sample dropped reason=invalid-axis-range dev=%s "
+                     L"reportid=%u collection=%u x=%d y=%d",
+                     device.path, static_cast<unsigned>(reportId),
+                     static_cast<unsigned>(collection), xRange.valid,
+                     yRange.valid);
+        }
+        return;
+    }
     const float dpiScale = HidDpiScale();
 
     const int32_t pixelX = ToScreenPixel(rawX, xRange, screenWidth);
@@ -7805,9 +7765,9 @@ void FeedHidReport(HidDevice& device, const BYTE* report,
 
         int nonZero = 0;
         int chosen = -1;
-        long chosenX = 0;
-        long chosenY = 0;
-        long bestDistance = 0;
+        ULONG chosenX = 0;
+        ULONG chosenY = 0;
+        int64_t bestDistance = 0;
         for (int i = 0; i < slotCount; ++i) {
             if (!slots[i].hasPosition || slots[i].atOrigin) {
                 continue;
@@ -7821,9 +7781,9 @@ void FeedHidReport(HidDevice& device, const BYTE* report,
                 }
                 continue;
             }
-            const long dx = slots[i].rawX - g_hidSession.lastRawX;
-            const long dy = slots[i].rawY - g_hidSession.lastRawY;
-            const long distance = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+            const int64_t dx = int64_t{slots[i].rawX} - g_hidSession.lastRawX;
+            const int64_t dy = int64_t{slots[i].rawY} - g_hidSession.lastRawY;
+            const int64_t distance = std::abs(dx) + std::abs(dy);
             if (chosen < 0 || distance < bestDistance) {
                 chosen = i;
                 chosenX = slots[i].rawX;
@@ -7862,7 +7822,7 @@ void FeedHidReport(HidDevice& device, const BYTE* report,
 
     int realContacts = 0;
     int chosen = -1;
-    long bestDistance = 0;
+    int64_t bestDistance = 0;
     for (int i = 0; i < slotCount; ++i) {
         if (SlotContactState(slots[i]) != HidContactState::Contact) {
             continue;
@@ -7871,9 +7831,9 @@ void FeedHidReport(HidDevice& device, const BYTE* report,
         if (!slots[i].hasPosition) {
             continue;
         }
-        const long dx = slots[i].rawX - g_hidSession.lastRawX;
-        const long dy = slots[i].rawY - g_hidSession.lastRawY;
-        const long distance = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+        const int64_t dx = int64_t{slots[i].rawX} - g_hidSession.lastRawX;
+        const int64_t dy = int64_t{slots[i].rawY} - g_hidSession.lastRawY;
+        const int64_t distance = std::abs(dx) + std::abs(dy);
         if (chosen < 0 || distance < bestDistance) {
             chosen = i;
             bestDistance = distance;
@@ -8000,8 +7960,6 @@ LRESULT CALLBACK HidWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
                 false);
             return 0;
         case WM_CLOSE:
-        case WM_DESTROY:
-        case WM_QUIT:
             return 0;
         case kInputWakeMessage:
 
@@ -10382,7 +10340,7 @@ void AttachRootElement(wux::FrameworkElement const& root, bool replaceExisting);
 void* PrepareRootElement_Hook(void* frame, void* perFrameData, bool flag) {
     UiDepthGuard depth;
     RootAdmissionShared admission;
-    if (g_unloading.load(std::memory_order_relaxed) ||
+    if (!admission.held() || g_unloading.load(std::memory_order_acquire) ||
         !g_rootHookReady.load(std::memory_order_acquire)) {
 
         return PrepareRootElement_Original
@@ -10740,11 +10698,8 @@ void RevokeHandlers() {
 }
 
 void ResetComposition() {
-
-    const bool batchRevoked = RevokeDismissBatch();
-
     std::lock_guard lock(g_compositionMutex);
-
+    RevokeDismissBatchLocked();
     InvalidateDismissBatchLocked();
     g_panel.frames = 0;
     g_panel.durationMs = 0;
@@ -10766,11 +10721,6 @@ void ResetComposition() {
     } catch (...) {
     }
 
-    if (batchRevoked) {
-        g_dismissBatch = nullptr;
-        g_dismissBatchToken = {};
-        g_settleLease.reset();
-    }
     g_translationExpression = nullptr;
     g_compositor = nullptr;
     g_state = nullptr;
@@ -10798,55 +10748,57 @@ void ResetRenderer() {
     ResetComposition();
 }
 
-void TeardownUi() {
+bool RevokeUiHandlersForUnload() {
     try {
         RevokeHandlers();
-        if (g_uiRegistrationCount.load(std::memory_order_acquire) != 0) {
-            RevokeHandlers();
-        }
     } catch (...) {
         LogUnloadFailure(L"xaml handler cleanup threw");
     }
+    if (g_uiRegistrationCount.load(std::memory_order_acquire) != 0) {
+        return false;
+    }
+    g_scrollerWatches.reset();
+    return true;
+}
+
+void TeardownUi() {
+    RevokeUiHandlersForUnload();
     try {
-        if (!RevokeDismissBatch()) {
-            LogUnloadFailure(L"composition completed revoke failed");
-        }
         ResetComposition();
     } catch (...) {
         LogUnloadFailure(L"composition cleanup threw");
     }
-    g_scrollerWatches.reset();
-    g_root = nullptr;
-    g_loadedRoot = nullptr;
-    g_sizeRoot = nullptr;
-    g_layoutRoot = nullptr;
-    g_dispatcher = nullptr;
     ClearPeerUiThread();
-    std::lock_guard lock(g_compositionMutex);
-    g_dismissBatch = nullptr;
-    g_dismissBatchToken = {};
-    g_settleLease.reset();
 }
 
 constexpr wchar_t kUiRendezvousClassName[] =
     L"WindhawkLegacyStartSwipeUiRendezvous";
+constexpr UINT kUiTeardownMessage = WM_APP + 0x62;
 constexpr UINT kUiDestroyMessage = WM_APP + 0x63;
 constexpr UINT kUiDrainMessage = WM_APP + 0x64;
+constexpr WPARAM kUiTeardownMagic = 0x53575455;
 constexpr WPARAM kUiDestroyMagic = 0x53575458;
 constexpr WPARAM kUiDrainMagic = 0x53575452;
-constexpr int kUiDrainRetries = 8;
 
 bool g_uiRendezvousClassRegistered = false;
 HINSTANCE g_uiRendezvousClassInstance = nullptr;
+thread_local bool t_uiDestroyingWindow = false;
 
-// The unload handshakes carry no pointer: a same-user process can reach the
-// message-only window, and these flags are the whole answer.
-bool g_uiTeardownComplete = false;
-std::atomic<bool> g_uiDrainServed{false};
+bool CompleteUiTeardown() {
+    UiDepthGuard depth;
+    static bool resetDone = false;
+    if (!resetDone) {
+        TeardownUi();
+        resetDone = true;
+    }
+    // This handler holds a module entry lease, so its revoke must succeed
+    // before the unload thread can wait for the entry count to reach zero.
+    return RevokeDismissBatch();
+}
 
 LRESULT CALLBACK UiRendezvousProc(HWND hwnd, UINT message, WPARAM wParam,
                                   LPARAM lParam) {
-    if (message == WM_CLOSE || message == WM_DESTROY || message == WM_QUIT) {
+    if (message == WM_CLOSE) {
         return 0;
     }
     if (message == kUiTeardownMessage) {
@@ -10857,24 +10809,16 @@ LRESULT CALLBACK UiRendezvousProc(HWND hwnd, UINT message, WPARAM wParam,
             return 0;
         }
         if (g_uiOwnerDepth > 0) {
-
-            g_uiTeardownPending = true;
             TraceLog(L"ui teardown deferred depth=%d",
-                    g_uiOwnerDepth.load(std::memory_order_relaxed));
+                     g_uiOwnerDepth.load(std::memory_order_relaxed));
             return 0;
         }
-        g_uiTeardownPending = false;
-        if (!g_uiTeardownComplete) {
-            UiDepthGuard depth;
-            TeardownUi();
-            g_uiTeardownComplete = true;
-        }
-        if (g_uiTeardownAck) {
-            SetEvent(g_uiTeardownAck);
+        if (!CompleteUiTeardown() || !SetEvent(g_uiTeardownAck)) {
+            return 0;
         }
 
         TraceLog(L"ui teardown served hwnd=%p", hwnd);
-        return 0;
+        return 1;
     }
     if (message == kUiDrainMessage) {
         if (wParam != kUiDrainMagic ||
@@ -10883,22 +10827,34 @@ LRESULT CALLBACK UiRendezvousProc(HWND hwnd, UINT message, WPARAM wParam,
             TraceLog(L"ui rendezvous drain ignored hwnd=%p", hwnd);
             return 0;
         }
-        g_uiDrainServed.store(true, std::memory_order_release);
-        return 0;
+        return 1;
     }
     if (message == kUiDestroyMessage) {
         if (wParam != kUiDestroyMagic ||
-            !g_unloading.load(std::memory_order_acquire) || g_uiOwnerDepth > 0 ||
+            !g_unloading.load(std::memory_order_acquire) ||
+            g_uiOwnerDepth > 0 || t_uiDestroyingWindow ||
             hwnd != g_uiRendezvousHwnd.load(std::memory_order_acquire)) {
             TraceLog(L"ui rendezvous destroy ignored hwnd=%p", hwnd);
             return 0;
         }
-        if (!DestroyWindow(hwnd)) {
+        if (g_uiRegistrationCount.load(std::memory_order_acquire) != 0) {
+            UiDepthGuard depth;
+            if (!RevokeUiHandlersForUnload()) {
+                return 0;
+            }
+        }
+        t_uiDestroyingWindow = true;
+        const bool destroyed = DestroyWindow(hwnd) != FALSE;
+        t_uiDestroyingWindow = false;
+        if (!destroyed) {
             TraceLog(L"ui rendezvous destroy failed err=%u", GetLastError());
         }
-        return 0;
+        return destroyed;
     }
     if (message == WM_NCDESTROY) {
+        if (!t_uiDestroyingWindow) {
+            return 0;
+        }
         if (g_uiRendezvousHwnd.load(std::memory_order_acquire) == hwnd) {
             g_uiRendezvousHwnd.store(nullptr, std::memory_order_release);
         }
@@ -10951,7 +10907,7 @@ void AttachToRunningStartHost() {
     const bool posted = RunFromWindowThread(coreWindow, [](PVOID) {
         UiDepthGuard depth;
         RootAdmissionShared admission;
-        if (g_unloading.load(std::memory_order_relaxed)) {
+        if (!admission.held() || g_unloading.load(std::memory_order_acquire)) {
             TraceLog(L"attach existing host: unloading");
             return;
         }
@@ -11016,20 +10972,27 @@ bool UnregisterUiRendezvousClass() {
 bool DestroyUiRendezvousWindow() {
     HWND hwnd = g_uiRendezvousHwnd.load(std::memory_order_acquire);
     if (hwnd) {
-        if (IsWindow(hwnd)) {
-            SendUnloadMessage(hwnd, kUiDestroyMessage, kUiDestroyMagic);
+        if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId() &&
+            g_uiOwnerDepth > 0) {
+            return LogUnloadFailure(L"destroy while ui handler is on the stack");
+        }
+        while (IsWindow(hwnd)) {
+            if (SendUnloadMessage(hwnd, kUiDestroyMessage, kUiDestroyMagic)) {
+                break;
+            }
+            Sleep(1);
         }
         if (g_uiRendezvousHwnd.load(std::memory_order_acquire) == hwnd) {
-            if (!IsWindow(hwnd)) {
-                g_uiRendezvousHwnd.store(nullptr, std::memory_order_release);
-                TraceLog(L"ui rendezvous gone without destroy hwnd=%p", hwnd);
-            } else {
-                return LogUnloadFailure(L"ui rendezvous window still alive");
-            }
+            g_uiRendezvousHwnd.store(nullptr, std::memory_order_release);
+            TraceLog(L"ui rendezvous gone without destroy hwnd=%p", hwnd);
         }
     }
-    UnregisterUiRendezvousClass();
-    return true;
+    if (g_uiRegistrationCount.load(std::memory_order_acquire) != 0) {
+        LogUnloadFailure(L"xaml revokes remain without a UI window");
+        UnregisterUiRendezvousClass();
+        return false;
+    }
+    return UnregisterUiRendezvousClass();
 }
 
 bool TeardownUiOnUiThread(HWND& drainedWindow) {
@@ -11039,14 +11002,15 @@ bool TeardownUiOnUiThread(HWND& drainedWindow) {
 
             return LogUnloadFailure(L"teardown while ui handler is on the stack");
         }
-        TeardownUi();
+        while (!CompleteUiTeardown()) {
+            Sleep(1);
+        }
         return true;
     }
 
     if (uiThread == 0 &&
         g_uiRegistrationCount.load(std::memory_order_acquire) == 0) {
-        TeardownUi();
-        return true;
+        return CompleteUiTeardown();
     }
 
     HWND hwnd = g_uiRendezvousHwnd.load(std::memory_order_acquire);
@@ -11060,49 +11024,33 @@ bool TeardownUiOnUiThread(HWND& drainedWindow) {
     }
 
     drainedWindow = hwnd;
-    if (!g_uiTeardownAck) {
-        SendUnloadMessage(hwnd, kUiTeardownMessage, kUiTeardownMagic);
-        return LogUnloadFailure(L"UI teardown acknowledgement event missing");
-    }
-    ResetEvent(g_uiTeardownAck);
-    for (int attempt = 0; attempt < 2 && IsWindow(hwnd); ++attempt) {
-        SendUnloadMessage(hwnd, kUiTeardownMessage, kUiTeardownMagic);
-        TraceLog(L"unload teardown wait hwnd=%p depth=%d", hwnd,
-                g_uiOwnerDepth.load(std::memory_order_relaxed));
-        if (WaitForSingleObject(g_uiTeardownAck, kUnloadUiWaitMs) ==
-            WAIT_OBJECT_0) {
+    while (IsWindow(hwnd)) {
+        // A reentrant send can reach the WndProc while a UI handler has the
+        // stack. Retry the send, rather than wait on an event it did not set.
+        if (SendUnloadMessage(hwnd, kUiTeardownMessage, kUiTeardownMagic) &&
+            WaitForSingleObject(g_uiTeardownAck, INFINITE) == WAIT_OBJECT_0) {
             return true;
         }
+        Sleep(1);
     }
     return LogUnloadFailure(L"UI teardown acknowledgement failed");
 }
 
 bool WaitForModuleEntriesOnly() {
-    const bool haveEvent = g_moduleEntriesGone != nullptr;
-    const uint64_t deadline = GetTickCount64() + kUnloadUiWaitMs;
-    for (;;) {
-        if (g_moduleEntryCount.load(std::memory_order_acquire) == 0) {
-            return true;
-        }
-        if (!haveEvent) {
+    int pending;
+    while ((pending = g_moduleEntryCount.load(std::memory_order_acquire)) != 0) {
+        if (!g_moduleEntriesGone) {
             return LogUnloadFailure(L"module entry event missing");
         }
-        const int pending = g_moduleEntryCount.load(std::memory_order_acquire);
         TraceLog(L"unload waiting for ui turns count=%d", pending);
-        const uint64_t now = GetTickCount64();
-        if (now >= deadline ||
-            WaitForSingleObject(g_moduleEntriesGone,
-                                static_cast<DWORD>(deadline - now)) !=
-                WAIT_OBJECT_0) {
-            return LogUnloadFailure(L"module entry wait failed or timed out");
+        if (WaitForSingleObject(g_moduleEntriesGone, INFINITE) != WAIT_OBJECT_0) {
+            return LogUnloadFailure(L"module entry wait failed");
         }
     }
+    return true;
 }
 
 bool RequireNoModuleEntries(bool waitForEntries) {
-    if (g_uiRegistrationCount.load(std::memory_order_acquire) != 0) {
-        LogUnloadFailure(L"xaml revokes remain");
-    }
     if (waitForEntries) {
         return WaitForModuleEntriesOnly();
     }
@@ -11133,18 +11081,8 @@ bool WaitForAttachFramesThenDrainUi(HWND hwnd) {
         // does not prove that no frame enters after the image is freed.
         return LogUnloadFailure(L"ui drain window gone");
     }
-    for (int attempt = 0; attempt < kUiDrainRetries; ++attempt) {
-        if (!IsWindow(hwnd)) {
-            if (g_startAttachFrames.load(std::memory_order_acquire) != 0) {
-                return LogUnloadFailure(L"attach hook frames without a window");
-            }
-            return LogUnloadFailure(L"ui drain window gone");
-        }
-        g_uiDrainServed.store(false, std::memory_order_release);
+    while (IsWindow(hwnd)) {
         if (!SendUnloadMessage(hwnd, kUiDrainMessage, kUiDrainMagic)) {
-            return LogUnloadFailure(L"ui drain message failed");
-        }
-        if (!g_uiDrainServed.load(std::memory_order_acquire)) {
             Sleep(1);
             continue;
         }
@@ -11152,15 +11090,14 @@ bool WaitForAttachFramesThenDrainUi(HWND hwnd) {
             return false;
         }
         if (g_startAttachFrames.load(std::memory_order_acquire) == 0) {
-            TraceLog(L"unload ui drained ack=1 attempt=%d", attempt + 1);
+            TraceLog(L"unload ui drained ack=1");
             return true;
         }
         if (!WaitForStartAttachFrames()) {
             return false;
         }
     }
-    return LogUnloadFailure(
-        L"ui drain not acknowledged or attach frames remain");
+    return LogUnloadFailure(L"ui drain window gone");
 }
 
 BOOL RoleInit() {
@@ -11306,7 +11243,7 @@ void RoleUninit() {
     g_stopDismissCallback = true;
 
     const bool attachHookRemoved = RemoveStartAttachHook();
-    const bool attachIdle = WaitForStartAttachFrames();
+    WaitForStartAttachFrames();
 
     PublishPeerGone(L"uninit");
     const bool hidJoined = JoinHidThread();
@@ -11314,17 +11251,19 @@ void RoleUninit() {
     const DWORD uiOwner = g_uiThreadId.load(std::memory_order_relaxed);
     const bool inlineUnload = uiOwner != 0 && uiOwner == GetCurrentThreadId();
     HWND uiWindow = g_uiRendezvousHwnd.load(std::memory_order_acquire);
-    bool uiTeardownComplete = false;
+    bool uiTeardownComplete;
     {
-        const bool inlineUiFrame = inlineUnload && g_uiOwnerDepth > 0;
-        UnloadAdmission admission(g_rootAdmissionLock,
-                                  attachIdle && !inlineUiFrame);
-        if (admission.held() && hidJoined) {
+        UnloadAdmission admission(g_rootAdmissionLock);
+        if (admission.held()) {
             TraceLog(L"unload root admission exclusive");
-            uiTeardownComplete = TeardownUiOnUiThread(uiWindow);
-        } else {
-            LogUnloadFailure(L"root attach or input still using UI state");
+        } else if (!inlineUnload) {
+            // A root attach can be on the stack before it publishes the HWND.
+            while (!g_uiRendezvousHwnd.load(std::memory_order_acquire) &&
+                   g_uiOwnerDepth > 0) {
+                Sleep(1);
+            }
         }
+        uiTeardownComplete = TeardownUiOnUiThread(uiWindow);
     }
 
     const bool entriesIdle = RequireNoModuleEntries(!inlineUnload);
@@ -11344,12 +11283,7 @@ void RoleUninit() {
     }
     const bool windowDestroyed = DestroyUiRendezvousWindow();
 
-    if (attachHookRemoved && uiDrained && g_startAttachIdle) {
-        CloseHandle(g_startAttachIdle);
-        g_startAttachIdle = nullptr;
-    }
-
-    if (hidJoined && uiTeardownComplete && uiDrained) {
+    if (hidJoined && uiTeardownComplete && uiDrained && windowDestroyed) {
         ClearScrollerRetry();
         SwipeIpcClose(&g_ipc);
         ReleaseExecProcess();
@@ -11367,12 +11301,16 @@ void RoleUninit() {
         g_uiTeardownAck = nullptr;
     }
     if (uiDrained) {
-        AcquireSRWLockExclusive(&g_moduleEntrySignalLock);
+        AcquireSRWLockExclusive(&g_uiCallbackSignalLock);
+        if (attachHookRemoved && g_startAttachIdle) {
+            CloseHandle(g_startAttachIdle);
+            g_startAttachIdle = nullptr;
+        }
         if (g_moduleEntriesGone) {
             CloseHandle(g_moduleEntriesGone);
             g_moduleEntriesGone = nullptr;
         }
-        ReleaseSRWLockExclusive(&g_moduleEntrySignalLock);
+        ReleaseSRWLockExclusive(&g_uiCallbackSignalLock);
     }
 
     TraceLog(L"unload done elapsed=%llums",
@@ -11997,7 +11935,6 @@ HANDLE g_execStopEvent = nullptr;
 
 HANDLE g_execTeardownAck = nullptr;
 int g_execOwnerDepth = 0;
-bool g_execTeardownPending = false;
 
 bool g_execRetirePending = false;
 
@@ -12009,8 +11946,6 @@ std::atomic<DWORD> g_execThreadHookTarget{0};
 std::atomic<int> g_execHookFrames{0};
 HANDLE g_execHookIdle = nullptr;
 
-void StopExecutorTeardown(HWND window);
-void RetireExecutorTeardown(HWND window);
 bool RemoveExecutorThreadHook();
 
 constexpr UINT kExecTeardownMessage = WM_APP + 0x5B;
@@ -12021,39 +11956,12 @@ constexpr WPARAM kExecRetireMagic = 0x53575252;
 
 constexpr UINT kExecDrainMessage = WM_APP + 0x60;
 constexpr WPARAM kExecDrainMagic = 0x53575244;
-constexpr int kExecDrainRetries = 8;
-
-// The unload handshakes carry no pointer: a same-user process can reach this
-// window, and these flags are the whole answer.
-std::atomic<bool> g_execDrainServed{false};
-std::atomic<bool> g_execDestroyServed{false};
 
 class ExecDepthGuard {
   public:
     ExecDepthGuard() { ++g_execOwnerDepth; }
     ~ExecDepthGuard() {
         if (--g_execOwnerDepth > 0) {
-            return;
-        }
-        if (g_execTeardownPending) {
-            g_execTeardownPending = false;
-            const HWND window = g_execWindow.load(std::memory_order_acquire);
-            if (!window) {
-                TraceLog(L"exec teardown post skipped hwnd=null; acknowledging");
-                if (g_execTeardownAck) {
-                    SetEvent(g_execTeardownAck);
-                }
-                return;
-            }
-
-            if (!PostMessageW(window, kExecTeardownMessage, kExecTeardownMagic,
-                              0)) {
-                TraceLog(L"exec teardown post failed hwnd=%p err=%u; "
-                         L"stopping timers inline", window, GetLastError());
-                StopExecutorTeardown(window);
-                return;
-            }
-            TraceLog(L"exec teardown posted hwnd=%p", window);
             return;
         }
         if (g_execRetirePending) {
@@ -12114,7 +12022,6 @@ constexpr UINT kExecDestroyMessage = WM_APP + 0x5E;
 constexpr WPARAM kExecLatchMagic = 0x53574C41;
 constexpr WPARAM kExecIntentAckMagic = 0x53574141;
 constexpr WPARAM kExecDestroyMagic = 0x53574458;
-constexpr int kExecDestroyRetries = 1000;
 
 constexpr UINT_PTR kExecDismissTimer = 0x5358;
 constexpr UINT_PTR kExecProbeTimer = 0x5359;
@@ -15634,8 +15541,7 @@ void ExecutePendingCommand() {
     }
 }
 
-void StopExecutorTeardown(HWND window) {
-    g_execTeardownPending = false;
+bool StopExecutorTeardown(HWND window) {
     g_execRetirePending = false;
     KillTimer(window, kExecDismissTimer);
     KillTimer(window, kExecProbeTimer);
@@ -15645,13 +15551,10 @@ void StopExecutorTeardown(HWND window) {
     KillTimer(window, kPressOpenGenTimer);
     g_execReady.store(false, std::memory_order_release);
     PublishExecutorCapability(L"teardown");
-    if (g_execTeardownAck) {
-        SetEvent(g_execTeardownAck);
-    }
+    return SetEvent(g_execTeardownAck) != FALSE;
 }
 
 void RetireExecutorTeardown(HWND window) {
-    g_execTeardownPending = false;
     g_execRetirePending = false;
     KillTimer(window, kExecDismissTimer);
     KillTimer(window, kExecProbeTimer);
@@ -15663,9 +15566,24 @@ void RetireExecutorTeardown(HWND window) {
     PublishExecutorCapability(L"retire");
 }
 
+thread_local bool t_execDestroyingWindow = false;
+
+bool DestroyExecutorOwnedWindow(HWND window) {
+    if (t_execDestroyingWindow) {
+        return false;
+    }
+    t_execDestroyingWindow = true;
+    const bool destroyed = DestroyWindow(window) != FALSE;
+    t_execDestroyingWindow = false;
+    if (!destroyed) {
+        TraceLog(L"exec window destroy failed err=%u", GetLastError());
+    }
+    return destroyed;
+}
+
 LRESULT CALLBACK ExecutorWindowProc(HWND window, UINT message, WPARAM wParam,
                                     LPARAM lParam) {
-    if (message == WM_CLOSE || message == WM_DESTROY || message == WM_QUIT) {
+    if (message == WM_CLOSE) {
         return 0;
     }
     if (message == kExecDrainMessage) {
@@ -15675,8 +15593,7 @@ LRESULT CALLBACK ExecutorWindowProc(HWND window, UINT message, WPARAM wParam,
             window != g_execWindow.load(std::memory_order_acquire)) {
             return 0;
         }
-        g_execDrainServed.store(true, std::memory_order_release);
-        return 0;
+        return 1;
     }
     if (message == kExecRetireMessage) {
 
@@ -15692,9 +15609,9 @@ LRESULT CALLBACK ExecutorWindowProc(HWND window, UINT message, WPARAM wParam,
             return 0;
         }
         TraceLog(L"exec window retire served hwnd=%p tid=%u", window,
-                GetCurrentThreadId());
+                 GetCurrentThreadId());
         RetireExecutorTeardown(window);
-        DestroyWindow(window);
+        DestroyExecutorOwnedWindow(window);
         return 0;
     }
     if (message == kExecTeardownMessage) {
@@ -15705,16 +15622,13 @@ LRESULT CALLBACK ExecutorWindowProc(HWND window, UINT message, WPARAM wParam,
             TraceLog(L"exec teardown ignored hwnd=%p", window);
             return 0;
         }
-        if (g_execOwnerDepth > 0) {
-
-            g_execTeardownPending = true;
+        if (g_execOwnerDepth > 0 || t_execDestroyingWindow) {
             TraceLog(L"exec teardown deferred depth=%d", g_execOwnerDepth);
             return 0;
         }
         TraceLog(L"exec teardown served hwnd=%p tid=%u", window,
                 GetCurrentThreadId());
-        StopExecutorTeardown(window);
-        return 0;
+        return StopExecutorTeardown(window);
     }
     if (message == kExecDestroyMessage) {
         if (wParam != kExecDestroyMagic ||
@@ -15727,16 +15641,12 @@ LRESULT CALLBACK ExecutorWindowProc(HWND window, UINT message, WPARAM wParam,
         }
         TraceLog(L"exec destroy served hwnd=%p tid=%u", window,
                  GetCurrentThreadId());
-        if (DestroyWindow(window)) {
-            g_execDestroyServed.store(true, std::memory_order_release);
-        } else {
-            TraceLog(L"exec window destroy failed err=%u", GetLastError());
-        }
-        return 0;
+        return DestroyExecutorOwnedWindow(window);
     }
-    ExecDepthGuard depth;
     if (message == WM_NCDESTROY) {
-
+        if (!t_execDestroyingWindow) {
+            return 0;
+        }
         const bool identified =
             g_execWindow.load(std::memory_order_acquire) == window;
         if (identified) {
@@ -15745,12 +15655,10 @@ LRESULT CALLBACK ExecutorWindowProc(HWND window, UINT message, WPARAM wParam,
         PublishExecutorCapability(L"window-gone");
         TraceLog(L"exec window gone hwnd=%p identified=%d tid=%u", window,
                 identified ? 1 : 0, GetCurrentThreadId());
-        if (g_execTeardownAck) {
-            SetEvent(g_execTeardownAck);
-        }
-        return 0;
+        return DefWindowProcW(window, message, wParam, lParam);
     }
 
+    ExecDepthGuard depth;
     if (window != g_execWindow.load(std::memory_order_acquire)) {
         return DefWindowProcW(window, message, wParam, lParam);
     }
@@ -15917,7 +15825,7 @@ void ReplaceLauncherThread(const wchar_t* source, DWORD previous) {
 
         if (g_execOwnerDepth == 0) {
             RetireExecutorTeardown(window);
-            DestroyWindow(window);
+            DestroyExecutorOwnedWindow(window);
         } else {
             g_execRetirePending = true;
         }
@@ -16187,11 +16095,12 @@ LRESULT CALLBACK ExecutorThreadHook(int code, WPARAM wParam, LPARAM lParam) {
     }
 
     const LRESULT result = CallNextHookEx(nullptr, code, wParam, lParam);
-    if (g_execHookFrames.load(std::memory_order_acquire) == 1 &&
+    AcquireSRWLockShared(&g_execThreadHookLock);
+    if (g_execHookFrames.fetch_sub(1, std::memory_order_acq_rel) == 1 &&
         g_execHookIdle) {
         SetEvent(g_execHookIdle);
     }
-    g_execHookFrames.fetch_sub(1, std::memory_order_acq_rel);
+    ReleaseSRWLockShared(&g_execThreadHookLock);
     return result;
 }
 
@@ -16358,8 +16267,6 @@ bool JoinExecutorWorker() {
     return true;
 }
 
-constexpr DWORD kHookFrameWaitMs = 200;
-
 bool WaitForExecutorHookFrames() {
 
     if (g_execHookFrames.load(std::memory_order_acquire) != 0 &&
@@ -16372,13 +16279,8 @@ bool WaitForExecutorHookFrames() {
     if (!g_execHookIdle) {
         return LogUnloadFailure(L"executor hook frame event missing");
     }
-    const uint64_t deadline = GetTickCount64() + kUnloadUiWaitMs;
     while (g_execHookFrames.load(std::memory_order_acquire) != 0) {
-        if (GetTickCount64() >= deadline) {
-            return LogUnloadFailure(L"executor hook frame wait timed out");
-        }
-        const DWORD wait = WaitForSingleObject(g_execHookIdle, kHookFrameWaitMs);
-        if (wait != WAIT_OBJECT_0 && wait != WAIT_TIMEOUT) {
+        if (WaitForSingleObject(g_execHookIdle, INFINITE) != WAIT_OBJECT_0) {
             return LogUnloadFailure(L"executor hook frame wait failed");
         }
     }
@@ -16390,50 +16292,29 @@ bool DrainExecutorThread(HWND window) {
     if (!WaitForExecutorHookFrames()) {
         return false;
     }
-    if (!window) {
-
-        if (g_execHookFrames.load(std::memory_order_acquire) != 0) {
-            return LogUnloadFailure(L"executor hook frames without a window");
-        }
-        TraceLog(L"unload exec drain skipped reason=no-window");
-        return true;
+    if (window && g_execThreadId == GetCurrentThreadId() &&
+        g_execOwnerDepth > 0) {
+        return LogUnloadFailure(L"drain while an executor frame is on the stack");
     }
-    for (int attempt = 0; attempt < kExecDrainRetries; ++attempt) {
-        if (!IsWindow(window)) {
-            if (g_execHookFrames.load(std::memory_order_acquire) != 0) {
-                return LogUnloadFailure(L"executor hook frames without a window");
-            }
-            TraceLog(L"unload exec drain skipped reason=window-gone");
-            return true;
-        }
-        g_execDrainServed.store(false, std::memory_order_release);
+    while (window && IsWindow(window)) {
         if (!SendUnloadMessage(window, kExecDrainMessage, kExecDrainMagic)) {
-            if (IsWindow(window)) {
-                return LogUnloadFailure(L"executor drain not served");
-            }
-            if (g_execHookFrames.load(std::memory_order_acquire) != 0) {
-                return LogUnloadFailure(L"executor hook frames without a window");
-            }
-            TraceLog(L"unload exec drain skipped reason=window-gone-during-send "
-                    L"hwnd=%p",
-                    window);
-            return true;
-        }
-        if (!g_execDrainServed.load(std::memory_order_acquire)) {
             Sleep(1);
             continue;
         }
         if (g_execHookFrames.load(std::memory_order_acquire) == 0) {
-            TraceLog(L"unload exec drain served hwnd=%p attempt=%d", window,
-                    attempt + 1);
+            TraceLog(L"unload exec drain served hwnd=%p", window);
             return true;
         }
         if (!WaitForExecutorHookFrames()) {
             return false;
         }
     }
-    return LogUnloadFailure(
-        L"executor drain not acknowledged or hook frames remain");
+    if (g_execHookFrames.load(std::memory_order_acquire) != 0) {
+        return LogUnloadFailure(L"executor hook frames without a window");
+    }
+    TraceLog(L"unload exec drain skipped reason=%s",
+             window ? L"window-gone" : L"no-window");
+    return true;
 }
 
 bool DestroyExecutorWindow() {
@@ -16441,58 +16322,28 @@ bool DestroyExecutorWindow() {
     if (!window) {
         return true;
     }
-    if (g_execThreadId == GetCurrentThreadId()) {
-        if (g_execOwnerDepth > 0) {
-            return LogUnloadFailure(
-                L"executor teardown while a module frame is active");
+    if (g_execThreadId == GetCurrentThreadId() && g_execOwnerDepth > 0) {
+        return LogUnloadFailure(
+            L"executor teardown while a module frame is active");
+    }
+
+    bool teardownAcknowledged = false;
+    while (IsWindow(window)) {
+        if (!teardownAcknowledged) {
+            teardownAcknowledged =
+                SendUnloadMessage(window, kExecTeardownMessage,
+                                  kExecTeardownMagic) &&
+                WaitForSingleObject(g_execTeardownAck, INFINITE) == WAIT_OBJECT_0;
         }
-        StopExecutorTeardown(window);
-        if (!DestroyWindow(window)) {
-            return LogUnloadFailure(L"executor window destroy failed");
+        if (teardownAcknowledged &&
+            SendUnloadMessage(window, kExecDestroyMessage, kExecDestroyMagic)) {
+            break;
         }
-    } else {
-        if (g_execTeardownAck) {
-            ResetEvent(g_execTeardownAck);
-        } else {
-            LogUnloadFailure(L"executor teardown event missing");
-        }
-        TraceLog(L"exec window teardown send hwnd=%p tid=%u", window,
-                 static_cast<unsigned>(g_execThreadId));
-        SendUnloadMessage(window, kExecTeardownMessage, kExecTeardownMagic);
-        if (IsWindow(window) && g_execTeardownAck &&
-            WaitForSingleObject(g_execTeardownAck, kUnloadUiWaitMs) !=
-                WAIT_OBJECT_0) {
-            LogUnloadFailure(L"executor teardown acknowledgement failed");
-        }
-        bool destroyed = false;
-        for (int attempt = 0; attempt < kExecDestroyRetries; ++attempt) {
-            if (!IsWindow(window)) {
-                break;
-            }
-            g_execDestroyServed.store(false, std::memory_order_release);
-            const bool sent = SendUnloadMessage(window, kExecDestroyMessage,
-                                                kExecDestroyMagic);
-            if (g_execDestroyServed.load(std::memory_order_acquire)) {
-                destroyed = true;
-                break;
-            }
-            if (!sent) {
-                break;
-            }
-            Sleep(1);
-        }
-        if (!destroyed && IsWindow(window)) {
-            return LogUnloadFailure(L"executor destroy not served");
-        }
+        Sleep(1);
     }
     if (g_execWindow.load(std::memory_order_acquire) == window) {
-        if (!IsWindow(window)) {
-
-            g_execWindow.store(nullptr, std::memory_order_release);
-            TraceLog(L"exec window gone without teardown hwnd=%p", window);
-        } else {
-            return LogUnloadFailure(L"executor window still published");
-        }
+        g_execWindow.store(nullptr, std::memory_order_release);
+        TraceLog(L"exec window gone without teardown hwnd=%p", window);
     }
     TraceLog(L"exec window destroyed tid=%u",
              static_cast<unsigned>(g_execThreadId));
@@ -16586,7 +16437,6 @@ constexpr DWORD kShellOwnerWaitStepMs = 250;
 constexpr ULONGLONG kShellOwnerWaitMs = 120000;
 
 HANDLE g_shellElectThread = nullptr;
-DWORD g_shellElectThreadId = 0;
 HANDLE g_shellElectStop = nullptr;
 
 // The bridge body: the events, the channel, the executor pid and capability
@@ -16637,7 +16487,6 @@ void InitialiseBridge() {
     }
 
     g_execOwnerDepth = 0;
-    g_execTeardownPending = false;
     g_execRetirePending = false;
     g_execDispatchClosed.store(false, std::memory_order_release);
 
@@ -16719,7 +16568,7 @@ void RoleAfterInit() {
         return;
     }
     g_shellElectThread = CreateThread(nullptr, 0, ShellOwnerElectionProc,
-                                      nullptr, 0, &g_shellElectThreadId);
+                                      nullptr, 0, nullptr);
     if (!g_shellElectThread) {
         TraceLog(L"bridge election thread failed err=%u", GetLastError());
         CloseHandle(g_shellElectStop);
@@ -16741,7 +16590,8 @@ bool StopShellOwnerElection() {
     if (g_shellElectStop) {
         SetEvent(g_shellElectStop);
     }
-    if (g_shellElectThreadId == GetCurrentThreadId()) {
+    if (WaitForSingleObject(g_shellElectThread, 0) != WAIT_OBJECT_0 &&
+        GetThreadId(g_shellElectThread) == GetCurrentThreadId()) {
         return LogUnloadFailure(L"bridge election join on its own thread");
     }
     if (WaitForSingleObject(g_shellElectThread, INFINITE) != WAIT_OBJECT_0) {
@@ -16749,7 +16599,6 @@ bool StopShellOwnerElection() {
     }
     CloseHandle(g_shellElectThread);
     g_shellElectThread = nullptr;
-    g_shellElectThreadId = 0;
     if (g_shellElectStop) {
         CloseHandle(g_shellElectStop);
         g_shellElectStop = nullptr;
@@ -16809,25 +16658,24 @@ void RoleUninit() {
     const bool execDrained =
         DrainExecutorThread(g_execWindow.load(std::memory_order_acquire));
 
-    bool windowDestroyed = false;
+    bool windowDestroyed;
     {
-        UnloadAdmission admission(g_execAdmissionLock,
-                                  workerJoined && execDrained);
+        UnloadAdmission admission(g_execAdmissionLock);
         if (admission.held()) {
             TraceLog(L"exec unload admission exclusive");
-            windowDestroyed = DestroyExecutorWindow();
-            if (windowDestroyed) {
-                UnregisterExecutorClass();
-            }
-        } else {
-            LogUnloadFailure(L"executor window creation still active");
+        }
+        windowDestroyed = DestroyExecutorWindow();
+        if (windowDestroyed) {
+            UnregisterExecutorClass();
         }
     }
 
     // Every hook frame has returned, so a zero count means no later SetEvent.
     if (hookRemoved && execDrained && g_execHookIdle) {
+        AcquireSRWLockExclusive(&g_execThreadHookLock);
         CloseHandle(g_execHookIdle);
         g_execHookIdle = nullptr;
+        ReleaseSRWLockExclusive(&g_execThreadHookLock);
     }
 
     const bool workerStopped = electionJoined && workerJoined;
