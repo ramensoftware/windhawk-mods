@@ -2,7 +2,7 @@
 // @id              mosaik
 // @name            Mosaik
 // @description     Arrange all open windows across all monitors with one hotkey, sized by how much you use each app
-// @version         3.0.0
+// @version         3.0.1
 // @author          laurensanp
 // @github          https://github.com/laurensanp
 // @homepage        https://github.com/laurensanp/mosaik
@@ -2008,8 +2008,6 @@ Usage LoadRecentUsage() {
 void ForgetUsage() {
     for (int i = 0; i < kUsageDays; i++) {
         Wh_DeleteValue(UsageValueName(i).c_str());
-        // Unprefixed values of the 2.0.x dev builds.
-        Wh_DeleteValue((L"usage" + std::to_wstring(i)).c_str());
     }
     g_usageToday = {};
     g_usageDirty = false;
