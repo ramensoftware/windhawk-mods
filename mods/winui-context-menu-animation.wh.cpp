@@ -10,7 +10,7 @@
 // @author          crazyboyybs
 // @github          https://github.com/crazyboyybs
 // @include         *
-// @compilerOptions -fms-extensions -lgdi32 -lcomctl32 -lmsimg32 -ldwmapi -ldcomp -ld2d1
+// @compilerOptions -lgdi32 -lcomctl32 -lmsimg32 -ldwmapi -ldcomp -ld2d1
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -318,7 +318,6 @@ Cambios principales respecto al mod original:
 #include <dcomp.h>
 #include <d2d1_1.h>
 #include <d2d1effects.h>
-#include <wil/resource.h>
 #include <wrl/client.h>
 #include <cmath>
 #include <cstring>
@@ -331,7 +330,62 @@ Cambios principales respecto al mod original:
 #include <algorithm>
 #include <cwchar>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+// Donos de handles: o WIL exige -fms-extensions, que o windhawk_utils.h do
+// Windhawk 1.6 não compila.
+template <typename T, auto Close>
+class UniqueHandle
+{
+public:
+    UniqueHandle() = default;
+    explicit UniqueHandle(T handle) : m_handle(handle) {}
+    UniqueHandle(UniqueHandle&& other) noexcept : m_handle(other.release()) {}
+    UniqueHandle& operator=(UniqueHandle&& other) noexcept
+    {
+        if (this != &other)
+            reset(other.release());
+        return *this;
+    }
+    UniqueHandle(const UniqueHandle&) = delete;
+    UniqueHandle& operator=(const UniqueHandle&) = delete;
+    ~UniqueHandle() { reset(); }
+
+    T get() const { return m_handle; }
+    explicit operator bool() const { return m_handle != nullptr; }
+    T release() { return std::exchange(m_handle, nullptr); }
+    void reset(T handle = nullptr)
+    {
+        if (T old = std::exchange(m_handle, handle))
+            Close(old);
+    }
+    T* put()
+    {
+        reset();
+        return &m_handle;
+    }
+
+private:
+    T m_handle = nullptr;
+};
+
+using UniqueHwnd = UniqueHandle<HWND, DestroyWindow>;
+using UniqueHdc = UniqueHandle<HDC, DeleteDC>;
+using UniqueHbitmap = UniqueHandle<HBITMAP, DeleteObject>;
+
+template <typename F>
+class ScopeExit
+{
+public:
+    explicit ScopeExit(F f) : m_f(std::move(f)) {}
+    ScopeExit(const ScopeExit&) = delete;
+    ScopeExit& operator=(const ScopeExit&) = delete;
+    ~ScopeExit() { m_f(); }
+
+private:
+    F m_f;
+};
 
 // ============================================================
 //  Parâmetros do sistema
@@ -614,7 +668,7 @@ struct MaterialPresentation
 {
     HWND window = nullptr;
     HWND backdropWindow = nullptr;
-    wil::unique_hwnd outlineWindow;
+    UniqueHwnd outlineWindow;
     HTHUMBNAIL backdropThumbnail = nullptr;
     HTHUMBNAIL menuThumbnail = nullptr;
     ComPtr<IDCompositionDesktopDevice> device;
@@ -1632,15 +1686,15 @@ static bool RenderDwmMenuShadow(const MenuShadow& shadow, int width, int height)
     const float inner = std::max(2.0f * inset, extent);
     const int side = static_cast<int>(std::ceil(2.0f * extent + inner));
     const RECT bounds{0, 0, side, side};
-    wil::unique_hdc dc(CreateCompatibleDC(nullptr));
+    UniqueHdc dc(CreateCompatibleDC(nullptr));
     void* bits = nullptr;
-    wil::unique_hbitmap bitmap(dc ? CreateMenuDib(dc.get(), side, side, &bits) : nullptr);
+    UniqueHbitmap bitmap(dc ? CreateMenuDib(dc.get(), side, side, &bits) : nullptr);
     if (!bitmap || !bits)
         return false;
     HGDIOBJ old = SelectObject(dc.get(), bitmap.get());
     if (!old)
         return false;
-    const auto restore = wil::scope_exit([&] { SelectObject(dc.get(), old); });
+    const auto restore = ScopeExit([&] { SelectObject(dc.get(), old); });
     if (!DrawDwmShadowAtlas(dc.get(), bounds, inner, shadow))
         return false;
     GdiFlush();
@@ -2037,15 +2091,15 @@ static bool StartMenuFadeOutJob(std::unique_ptr<MenuFadeOut>& fade)
 // Fora do arredondamento, a tela mostra o que está atrás dele.
 static HWND CreateScreenCopy(const MNANIMATEINFO& info)
 {
-    wil::unique_hdc memory(CreateCompatibleDC(nullptr));
+    UniqueHdc memory(CreateCompatibleDC(nullptr));
     void* bits = nullptr;
-    wil::unique_hbitmap bitmap(memory ? CreateMenuDib(memory.get(), info.cxAni, info.cyAni, &bits) : nullptr);
+    UniqueHbitmap bitmap(memory ? CreateMenuDib(memory.get(), info.cxAni, info.cyAni, &bits) : nullptr);
     if (!bitmap || !bits)
         return nullptr;
     HGDIOBJ old = SelectObject(memory.get(), bitmap.get());
     if (!old)
         return nullptr;
-    const auto restore = wil::scope_exit([&] { SelectObject(memory.get(), old); });
+    const auto restore = ScopeExit([&] { SelectObject(memory.get(), old); });
     HDC screen = GetDC(nullptr);
     const bool captured = screen && BitBlt(memory.get(), 0, 0, info.cxAni, info.cyAni, screen, info.origin.x,
                                            info.origin.y, SRCCOPY | CAPTUREBLT);
@@ -2071,7 +2125,7 @@ static HWND CreateScreenCopy(const MNANIMATEINFO& info)
     }
 
     const WINDOWPOS pos{nullptr, nullptr, info.origin.x, info.origin.y, info.cxAni, info.cyAni, 0};
-    wil::unique_hwnd window(CreateAnimationPopup(pos, WS_EX_LAYERED));
+    UniqueHwnd window(CreateAnimationPopup(pos, WS_EX_LAYERED));
     POINT dest{info.origin.x, info.origin.y};
     POINT source{};
     SIZE size{info.cxAni, info.cyAni};
@@ -2102,7 +2156,7 @@ static void StartHandoffCover(const MNANIMATEINFO& opening)
     info.cornerRadius = opening.cornerRadius;
     // A captura precisa do último quadro da cópia já composto.
     DwmFlush();
-    wil::unique_hwnd window(CreateScreenCopy(info));
+    UniqueHwnd window(CreateScreenCopy(info));
     if (!window)
         return;
     ShowWindow(window.get(), SW_SHOWNOACTIVATE);
@@ -2145,7 +2199,7 @@ static void StopHandoffCovers(HWND source)
 static void StartPopupFadeOut(HWND hwnd, DWM_WINDOW_CORNER_PREFERENCE cornerPreference)
 {
     // A cobertura da troca sai com o popup; a captura do fade já a traz.
-    const auto stopCovers = wil::scope_exit([hwnd] { StopHandoffCovers(hwnd); });
+    const auto stopCovers = ScopeExit([hwnd] { StopHandoffCovers(hwnd); });
     RECT bounds{};
     if (g_unloading.load(std::memory_order_acquire) || !IsWindowVisible(hwnd) || !GetWindowRect(hwnd, &bounds) ||
         IsRectEmpty(&bounds))
@@ -2165,7 +2219,7 @@ static void StartPopupFadeOut(HWND hwnd, DWM_WINDOW_CORNER_PREFERENCE cornerPref
     info.cyAni = bounds.bottom - bounds.top;
     info.cornerPreference = cornerPreference;
     info.cornerRadius = MenuCornerRadius(info);
-    wil::unique_hwnd window(CreateScreenCopy(info));
+    UniqueHwnd window(CreateScreenCopy(info));
     if (!window)
         return;
 
@@ -2194,7 +2248,7 @@ static void StartPopupFadeOut(HWND hwnd, DWM_WINDOW_CORNER_PREFERENCE cornerPref
     if (!SetWindowPos(window.get(), above ? above : HWND_TOPMOST, 0, 0, 0, 0,
                       SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW))
         ShowWindow(window.get(), SW_SHOWNOACTIVATE);
-    wil::unique_hwnd shadowWindow;
+    UniqueHwnd shadowWindow;
     if (shadow && shadow->Present(window.get(), shadowAlpha))
         std::swap(shadow->window, *shadowWindow.put());
     shadow.reset();
@@ -2252,15 +2306,15 @@ static void StopMenuFadeOuts()
 static ComPtr<IDCompositionVisual2> CreateAcrylicOutline(MaterialPresentation& visual, HWND menu,
                                                         const WINDOWPOS& pos, float radius, DWORD knownColor)
 {
-    wil::unique_hdc dc(CreateCompatibleDC(nullptr));
+    UniqueHdc dc(CreateCompatibleDC(nullptr));
     void* bits = nullptr;
-    wil::unique_hbitmap bitmap(dc ? CreateMenuDib(dc.get(), pos.cx, pos.cy, &bits) : nullptr);
+    UniqueHbitmap bitmap(dc ? CreateMenuDib(dc.get(), pos.cx, pos.cy, &bits) : nullptr);
     if (!bitmap || !bits)
         return {};
     HGDIOBJ old = SelectObject(dc.get(), bitmap.get());
     if (!old)
         return {};
-    const auto restore = wil::scope_exit([&] { SelectObject(dc.get(), old); });
+    const auto restore = ScopeExit([&] { SelectObject(dc.get(), old); });
 
     auto* pixels = static_cast<DWORD*>(bits);
     DWORD color = knownColor;
@@ -2294,7 +2348,7 @@ static ComPtr<IDCompositionVisual2> CreateAcrylicOutline(MaterialPresentation& v
         }
     }
 
-    wil::unique_hwnd window(CreateAnimationPopup(pos, WS_EX_LAYERED));
+    UniqueHwnd window(CreateAnimationPopup(pos, WS_EX_LAYERED));
     const BOOL cloak = TRUE;
     if (!window || FAILED(DwmSetWindowAttribute(window.get(), DWMWA_CLOAK, &cloak, sizeof(cloak))))
         return {};
@@ -3271,7 +3325,7 @@ LRESULT CALLBACK   name##_hook  defArgs                  \
     if (!GeneratesContextMenu(uMsg, wParam))             \
         return name##_orig callArgs;                     \
     ++g_contextMenuSource;                               \
-    const auto restore = wil::scope_exit([] { --g_contextMenuSource; }); \
+    const auto restore = ScopeExit([] { --g_contextMenuSource; }); \
     return name##_orig callArgs;                         \
 }
 
@@ -3320,7 +3374,7 @@ BOOL WINAPI TrackPopupMenu_hook(
 {
     const auto previous = g_menuInvocation;
     g_menuInvocation = RecordMenuInvocation(hMenu, x, y, false);
-    const auto restore = wil::scope_exit([&] { g_menuInvocation = previous; });
+    const auto restore = ScopeExit([&] { g_menuInvocation = previous; });
     return TrackPopupMenu_orig(hMenu, uFlags, x, y, nReserved, hWnd, prcRect);
 }
 
@@ -3331,7 +3385,7 @@ BOOL WINAPI TrackPopupMenuEx_hook(
     const bool excludesRect = lptpm && lptpm->cbSize >= sizeof(TPMPARAMS) && !IsRectEmpty(&lptpm->rcExclude);
     const auto previous = g_menuInvocation;
     g_menuInvocation = RecordMenuInvocation(hMenu, x, y, excludesRect);
-    const auto restore = wil::scope_exit([&] { g_menuInvocation = previous; });
+    const auto restore = ScopeExit([&] { g_menuInvocation = previous; });
     return TrackPopupMenuEx_orig(hMenu, uFlags, x, y, hwnd, lptpm);
 }
 
@@ -3343,7 +3397,7 @@ LRESULT WINAPI name##_hook(const MSG* msg)                                   \
     if (!msg || msg->message != WM_CONTEXTMENU)                              \
         return name##_orig(msg);                                             \
     ++g_contextMenuSource;                                                   \
-    const auto restore = wil::scope_exit([] { --g_contextMenuSource; });     \
+    const auto restore = ScopeExit([] { --g_contextMenuSource; });     \
     return name##_orig(msg);                                                 \
 }
 
@@ -3912,14 +3966,14 @@ BOOL WINAPI AnimateWindow_hook(HWND hwnd, DWORD dwTime, DWORD dwFlags)
 // O operador # gera uma string estreita (char); L#func não é válido em C/C++.
 // A solução é passar por um macro intermediário que força a expansão antes
 // de concatenar o prefixo L.
-#define WH_WIDEN2(x) L ## x
-#define WH_WIDEN(x)  WH_WIDEN2(x)
+#define WIDEN2(x) L ## x
+#define WIDEN(x)  WIDEN2(x)
 
 // WindhawkUtils::SetFunctionHook em vez de casts manuais para (void*)/(void**):
 // o compilador verifica que func, func##_hook e &func##_orig têm o mesmo tipo.
 #define HOOK(func)                                                                               \
     if (!WindhawkUtils::SetFunctionHook(func, func##_hook, &func##_orig)) {                     \
-        Wh_Log(L"Falha ao hookar %s", WH_WIDEN(#func));                                        \
+        Wh_Log(L"Falha ao hookar %s", WIDEN(#func));                                        \
         return FALSE;                                                                            \
     }
 
