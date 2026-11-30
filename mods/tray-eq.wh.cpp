@@ -2959,7 +2959,7 @@ static BOOL CALLBACK CloseThreadWnd(HWND h, LPARAM) {
 // ---------------------------------------------------------------- tool side
 // The tray, flyout and spectrum run in a dedicated windhawk.exe process
 // (https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process).
-static BOOL WhTool_ModInit() {
+BOOL WhTool_ModInit() {
     LoadSettings();
     if (!OpenShared(true))
         Wh_Log(L"shared memory failed");
@@ -2967,13 +2967,13 @@ static BOOL WhTool_ModInit() {
     return g_trayThread != nullptr;
 }
 
-static void WhTool_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     LoadSettings();
     if (g_hTray)
         PostMessageW(g_hTray, WM_SETCH, 0, 0);
 }
 
-static void WhTool_ModUninit() {
+void WhTool_ModUninit() {
     if (g_trayThread) {
         // No mod code may run after this returns: keep asking (the window may
         // not exist yet, or a modal dialog may be open) until the thread ends.
