@@ -63,7 +63,8 @@ Windhawk controls whether log entries are emitted. The mod logs settings, taskba
 This section is the technical map of the mod, following the architecture from injection to pixels.
 
 ### Process and hook layout
-The mod is injected into `explorer.exe` (owner of every taskbar window and its XAML island) and `ShellHost.exe` (host of the `Win+A` control center and several flyouts on Windows 11 24H2+), `GetTargetProcess` picks the role at init. Explorer gets the `taskbar.dll` symbol hooks (`TrayUI::StartTaskbar`, `TrayUI::_SetStuckMonitor`, `CSecondaryTray::InitModelAndHost`, plus the `CTaskBand`/`CSecondaryTaskBand` accessors used to reach the XAML), resolved in a single `HookSymbols` pass so one drifted symbol fails the whole load instead of half-loading. Both processes get the user32 hooks (`MonitorFromPoint/Rect/Window`, `SetWindowPos`, `MoveWindow`, `SetWindowPlacement`, `DeferWindowPos`, `EnumDisplayDevicesW`, `DispatchMessageW`). ShellHost additionally hooks `twinui.pcshell.dll`'s `ImmersiveMonitorHelper` (optional, placement degrades gracefully without it). Explorer also hooks a few `SystemTray.dll` functions (`Taskbar.View.dll` before 2604.x) : the tray icon click/bounds conversions, `GetScreenRectFromXamlElement` and the geometry helpers of the tray drag/drop manager. They are optional and resolved once the module loads (through a `LoadLibraryExW` hook when the mod loads before the taskbar), so a drifted symbol only loses that one fix.  
+Explorer owns the taskbars. Its required `taskbar.dll` hooks locate each XAML island and handle tray creation. Optional hooks in `SystemTray.dll` (`Taskbar.View.dll` on older builds) map icon and drag coordinates, identify system-icon clicks and supply the anchor to `TryShowAsync`. `InputSwitch.dll` anchors the language picker. Explorer checks for both modules at startup and when loading other DLLs.  
+Explorer and `ShellHost.exe` both install the `twinui.pcshell.dll` hooks for `ImmersiveMonitorHelper` and `KeyboardHosting`. Both also intercept monitor queries, display enumeration, input dispatch, `ShowWindow` and window placement. ShellHost alone intercepts `GetMonitorInfoW` for Quick Settings layout.  
 The two processes coordinate through a `.shared` PE section (`SharedProxyState`) guarded by a seqlock : writers flip a generation counter odd before touching the data and even after, readers retry until a stable even generation brackets their copy. The hooks are hot (every monitor query and window placement in two processes), so the no-context case is settled by a cheap shared-monitor read before any seqlock snapshot is taken and each active-context hook works from one coherent stack copy instead of a mutable process-local mirror. Settings are immutable snapshots swapped atomically (`GetSettings`/`PublishSettings`), so hooks on any thread read coherent values without locks. Monitor numbers are one-based `EnumDisplayMonitors` positions for the current session, cached behind a short-TTL reader/writer snapshot that display changes invalidate eagerly.
 
 ### Reaching the taskbar XAML
@@ -98,6 +99,9 @@ The per-glyph network/volume/battery menus were the 1.0.7 crash saga and each of
 1. **Menu ownership follows the pointer**. The per-item context-menu state binds to whichever copy of a shared surface attached its `ItemsSource` most recently and a right press over any other island kills Explorer inside the island's input processing, before the taskbar window receives a single message. The mod therefore re-attaches the hovered surface's items source while no button is down (mouse-move/pointer-update seen in the `DispatchMessageW` hook, `WM_SETCURSOR` forwarded to the subclassed taskbar), with the right-press dispatch itself as a last resort. Mid-press input never re-attaches, that would eat the active click.
 2. **`ShowAt` is intercepted through regular function hooks**. The menus are flyouts created lazily on first open and cached inside Windows' view-model, reachable through no tree walk and no public API (`Popup.AssociatedFlyout` is WinUI-only, system XAML tops out at `IPopup4`). Throwaway `MenuFlyout`/`Flyout` instances expose the class vtables shared by every instance and their `IFlyoutBase::ShowAt` (slot 14) and `IFlyoutBase5::ShowAt` (slot 12) entries are read to find the concrete implementation functions. Windhawk regular function hooks are installed on those functions, the ABI vtables are never patched. The hook is a pure pass-through unless the placement target sits inside a `ControlCenterButton`, `MainStack` or `NonActivatableStack` subtree.
 3. **Per-island proxies beat the XamlRoot lock**. A flyout's `XamlRoot` is settable only before its first show, afterwards it is locked to its first island forever and showing it anchored to another island is the exact crashing call. The mod keeps one proxy `MenuFlyout` per island, created with its `XamlRoot` set before first use. When a locked cached menu is asked to open on a foreign island, its items, which carry the native command handlers, are moved into that island's proxy, the proxy is shown at the original target and the crashy native `ShowAt` is suppressed (`S_OK` without showing). Borrowed items are handed back to their home menu at the start of the next shared-menu interaction and on unload, with a guard against duplicating a menu Windows rebuilt in the meantime.
+
+### Integration with other mods
+Send the registered message `Windhawk.TaskbarMultiTray.HitTest.v1` to a managed `Shell_SecondaryTrayWnd`. Pass signed screen coordinates (X in `wParam`, Y in `lParam`). The reply is `0` when unavailable (including the primary taskbar), `1` outside the measured tray, `2` inside the tray or `3` over the volume glyph.
 
 ### What stays native
 The notification/date-time button and the secondary-taskbar clock are untouched, apart from placing the control center before that clock : Windows gives every taskbar its own items for them and already opens that flyout on the clicked monitor. Tray icon right clicks travel the notify-icon message pipeline to the owning apps, which is island-safe, with the anchor mapped from the clicked island. ShellHost surfaces outside an armed flyout context, including Windows Search, keep their native placement.
@@ -1267,6 +1271,7 @@ bool TryGetStickyPlacement(StickyPopup kind, HWND popupWnd, ProxyFlyoutContext* 
 
 /// Only the immersive helper used to open Quick Settings may reconnect it after the click expires
 std::atomic<void*> g_controlCenterMonitorHelper{nullptr};
+std::atomic<bool> g_hasStickyControlCenter{false};
 
 HMONITOR GetImmersiveFlyoutMonitor(void* helper) {
     if (IsActiveFlyoutRedirectionSuppressed()) {
@@ -1330,6 +1335,10 @@ ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Hook(void* pThis) {
         return ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Original(pThis);
     };
 
+    if (!ImmersiveMonitorHelper_ConnectToMonitor_Original) {
+        return original();
+    }
+
     HMONITOR monitor = GetImmersiveFlyoutMonitor(pThis);
 
     if (!monitor) {
@@ -1359,6 +1368,11 @@ ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Hook(void* pThis) {
 
 bool TryGetControlCenterLayoutContext(void* caller, ProxyFlyoutContext* context) {
     if (g_targetProcess != TargetProcess::ShellHost || IsActiveFlyoutRedirectionSuppressed()) {
+        return false;
+    }
+
+    // TryGetStickyPlacement validates the monitor through GetMonitorInfoW, so keep the caller check ahead of that lookup
+    if (!g_sharedProxyState.proxyFlyoutMonitor.load(std::memory_order_acquire) && !g_hasStickyControlCenter.load()) {
         return false;
     }
 
@@ -1675,6 +1689,10 @@ StickyPopup GetStickyPopupKind(PCWSTR className) {
 void StoreStickyPlacement(StickyPopup kind, HWND popupWnd, const ProxyFlyoutContext& context) {
     AcquireSRWLockExclusive(&g_stickyPlacementLock);
     g_stickyPlacements[static_cast<size_t>(kind)] = {popupWnd, context};
+    if (kind == StickyPopup::ControlCenter || kind == StickyPopup::WindowedPopup) {
+        g_hasStickyControlCenter.store(true);
+    }
+
     ReleaseSRWLockExclusive(&g_stickyPlacementLock);
 }
 
@@ -1692,6 +1710,7 @@ void ClearStickyPlacement(HWND popupWnd) {
     if ((!popupWnd || clearedControlCenter) && !g_stickyPlacements[static_cast<size_t>(StickyPopup::ControlCenter)].popupWnd &&
         !g_stickyPlacements[static_cast<size_t>(StickyPopup::WindowedPopup)].popupWnd) {
         g_controlCenterMonitorHelper = nullptr;
+        g_hasStickyControlCenter.store(false);
     }
 
     ReleaseSRWLockExclusive(&g_stickyPlacementLock);
@@ -6698,6 +6717,10 @@ bool HookSystemTrayViewSymbols(HMODULE module) {
             DragDropManager_HitTestChevron_Hook,
             true,
         },
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::EmojiAndMoreSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"}, &SystemPanelClick<InputPanelKind::Emoji>::original, SystemPanelClick<InputPanelKind::Emoji>::Hook, true},
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::TouchKeyboardSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"}, &SystemPanelClick<InputPanelKind::Keyboard>::original, SystemPanelClick<InputPanelKind::Keyboard>::Hook, true},
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::LanguageSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"}, &SystemPanelClick<InputPanelKind::Language>::original, SystemPanelClick<InputPanelKind::Language>::Hook, true},
+        {{LR"(public: __cdecl winrt::impl::consume_WindowsUdk_UI_Shell_IShellViewCoordinator<struct winrt::WindowsUdk::UI::Shell::IShellViewCoordinator>::TryShowAsync(struct winrt::WindowsUdk::UI::Shell::ShowShellViewOptions const &)const )"}, &ShellViewTryShowAsync_Original, ShellViewTryShowAsync_Hook, true},
     };
 
     if (!HookSymbols(module, systemTrayHooks, ARRAYSIZE(systemTrayHooks))) {
@@ -6706,14 +6729,6 @@ bool HookSystemTrayViewSymbols(HMODULE module) {
         return false;
     }
 
-    // SystemTray.dll, Taskbar.View.dll
-    WindhawkUtils::SYMBOL_HOOK shellViewHooks[] = {
-        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::EmojiAndMoreSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"}, &SystemPanelClick<InputPanelKind::Emoji>::original, SystemPanelClick<InputPanelKind::Emoji>::Hook, true},
-        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::TouchKeyboardSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"}, &SystemPanelClick<InputPanelKind::Keyboard>::original, SystemPanelClick<InputPanelKind::Keyboard>::Hook, true},
-        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::LanguageSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"}, &SystemPanelClick<InputPanelKind::Language>::original, SystemPanelClick<InputPanelKind::Language>::Hook, true},
-        {{LR"(public: __cdecl winrt::impl::consume_WindowsUdk_UI_Shell_IShellViewCoordinator<struct winrt::WindowsUdk::UI::Shell::IShellViewCoordinator>::TryShowAsync(struct winrt::WindowsUdk::UI::Shell::ShowShellViewOptions const &)const )"}, &ShellViewTryShowAsync_Original, ShellViewTryShowAsync_Hook, true},
-    };
-    HookSymbols(module, shellViewHooks, ARRAYSIZE(shellViewHooks));
     Wh_Log(L"system panel hooks launch=%d keyboard=%d language=%d emoji=%d", !!ShellViewTryShowAsync_Original, !!SystemPanelClick<InputPanelKind::Keyboard>::original, !!SystemPanelClick<InputPanelKind::Language>::original, !!SystemPanelClick<InputPanelKind::Emoji>::original);
 
     Wh_Log(
@@ -6790,19 +6805,17 @@ LoadLibraryExW_t LoadLibraryExW_Original;
 HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR libFileName, HANDLE file, DWORD flags) {
     HMODULE module = LoadLibraryExW_Original(libFileName, file, flags);
 
-    if (
-        module && !IsModUnloading() && !g_systemTrayViewSymbolsHooked.load(std::memory_order_acquire)
-        && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE))
-        && module == GetSystemTrayViewModule()
-        && HookSystemTrayViewSymbols(module)
-    ) {
-        Wh_ApplyHookOperations();
-    }
+    if (module && !IsModUnloading() && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE | DONT_RESOLVE_DLL_REFERENCES))) {
+        // Either component can arrive as a dependency of the requested DLL
+        bool queued = !g_systemTrayViewSymbolsHooked.load() && HookSystemTrayViewSymbols(GetSystemTrayViewModule());
 
-    if (module && !IsModUnloading() && !g_inputSwitchSymbolsHooked.load() &&
-        !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) &&
-        module == GetModuleHandleW(L"InputSwitch.dll") && HookInputSwitchSymbols(module)) {
-        Wh_ApplyHookOperations();
+        if (!g_inputSwitchSymbolsHooked.load() && HookInputSwitchSymbols(GetModuleHandleW(L"InputSwitch.dll"))) {
+            queued = true;
+        }
+
+        if (queued) {
+            Wh_ApplyHookOperations();
+        }
     }
 
     return module;
@@ -7464,26 +7477,80 @@ bool HookTwinuiPcshellSymbols() {
         return false;
     }
 
-#ifdef _M_ARM64
-    // These native symbols can share ARM64EC code ranges in hybrid twinui.pcshell.dll. Their decorated names still identify the native entry on either layout
-    // twinui.pcshell.dll
-    WindhawkUtils::SYMBOL_HOOK sharedKeyboardHooks[] = {
-        {{L"??4MonitorInformation@KeyboardHosting@@QEAAAEAU01@AEBU01@@Z"}, &CopyKeyboardMonitor_Original, CopyKeyboardMonitor_Hook, true},
-        {{L"?GetCurrentScaleFactor@TabTipAdapterPolicy@KeyboardHosting@@UEAAJPEAI@Z"}, &KeyboardCurrentScale_Original, KeyboardCurrentScale_Hook, true},
-        {{L"?SetPrimaryViewId@TabTipAdapterPolicy@KeyboardHosting@@UEAAJI@Z"}, &SetPrimaryKeyboardView_Original, SetPrimaryKeyboardView_Hook, true},
-    };
     WH_HOOK_SYMBOLS_OPTIONS lookup{sizeof(lookup)};
+#ifdef _M_ARM64
+    // Shared code ranges need architecture-qualified names that the catalog symbol extractor cannot parse
+    // Decorated lookup selects the native entries in a single pass on hybrid and native modules
     lookup.noUndecoratedSymbols = TRUE;
-    HookSymbols(module, sharedKeyboardHooks, ARRAYSIZE(sharedKeyboardHooks), &lookup);
-#endif
-
     // twinui.pcshell.dll
-    WindhawkUtils::SYMBOL_HOOK inputPanelHooks[] = {
-#ifndef _M_ARM64
-        {{LR"(public: struct KeyboardHosting::MonitorInformation & __cdecl KeyboardHosting::MonitorInformation::operator=(struct KeyboardHosting::MonitorInformation const &))"}, &CopyKeyboardMonitor_Original, CopyKeyboardMonitor_Hook, true},
-        {{LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::GetCurrentScaleFactor(unsigned int *))"}, &KeyboardCurrentScale_Original, KeyboardCurrentScale_Hook, true},
-        {{LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::SetPrimaryViewId(unsigned int))"}, &SetPrimaryKeyboardView_Original, SetPrimaryKeyboardView_Hook, true},
-#endif
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
+        {
+            {L"??4MonitorInformation@KeyboardHosting@@QEAAAEAU01@AEBU01@@Z"},
+            &CopyKeyboardMonitor_Original,
+            CopyKeyboardMonitor_Hook,
+            true,
+        },
+        {
+            {L"?GetCurrentScaleFactor@TabTipAdapterPolicy@KeyboardHosting@@UEAAJPEAI@Z"},
+            &KeyboardCurrentScale_Original,
+            KeyboardCurrentScale_Hook,
+            true,
+        },
+        {
+            {L"?SetPrimaryViewId@TabTipAdapterPolicy@KeyboardHosting@@UEAAJI@Z"},
+            &SetPrimaryKeyboardView_Original,
+            SetPrimaryKeyboardView_Hook,
+            true,
+        },
+        {{L"?OnInputAppRequestedShow@TabTipAdapter@KeyboardHosting@@AEAAJPEAUICoreKeyboardManager@Core@Text@Internal@UI@Windows@@PEAUICoreKeyboardManagerInputAppRequestedShowEventArgs@45678@@Z"}, &InputAppRequestedShow_Original, InputAppRequestedShow_Hook, true},
+        {{L"?ProcessShowRequest@TabTipAdapter@KeyboardHosting@@AEAAJW4CoreKeyboardViewType@Core@Text@Internal@UI@Windows@@PEA_N@Z"}, &ProcessKeyboardShow_Original, ProcessKeyboardShow_Hook, true},
+        {{L"?ProcessShowRequestWithStoredData@TabTipAdapter@KeyboardHosting@@AEAAJV?$ComPtr@U?$IVectorView@UCoreKeyboardPositionAndSizeOption@Core@Text@Internal@UI@Windows@@@Collections@Foundation@Windows@@@WRL@Microsoft@@W4CoreKeyboardViewType@Core@Text@Internal@UI@Windows@@W4CoreKeyboardModality@789UI@Windows@@@Z"}, &ProcessStoredKeyboardShow_Original, ProcessStoredKeyboardShow_Hook, true},
+        {{L"?SetOverrideMonitorSizeForSIP@TabTipAdapter@KeyboardHosting@@QEAAJXZ"}, &PublishKeyboardScale, nullptr, true},
+        {{L"?OnPrimaryViewShowingResponse@TabTipAdapter@KeyboardHosting@@AEAAJPEAUICoreKeyboardManager@Core@Text@Internal@UI@Windows@@PEAUICoreKeyboardManagerPrimaryViewShowingResponseEventArgs@45678@@Z"}, &PrimaryKeyboardShowingResponse, nullptr, true},
+        {{L"?GetOcclusionKind@TabTipAdapterPolicy@KeyboardHosting@@UEAAJIPEAW4CoreInputViewOcclusionKind@Core@ViewManagement@UI@Windows@@@Z"}, &KeyboardOcclusionKind, nullptr, true},
+        {{L"?HandleEditControlFocusChanged@TabTipAdapterPolicy@KeyboardHosting@@UEAAJEPEAW4ShellRequestType@2Shell@Internal@Windows@@@Z"}, &KeyboardEditFocus_Original, KeyboardEditFocus_Hook, true},
+        {{L"?GetShellState@TabTipAdapterPolicy@KeyboardHosting@@UEAAJW4CoreKeyboardViewType@Core@Text@Internal@UI@Windows@@PEAE1PEAW4CoreKeyboardModality@45678@PEAPEAU?$IVectorView@UCoreKeyboardPositionAndSizeOption@Core@Text@Internal@UI@Windows@@@Collections@Foundation@8@@Z"}, &KeyboardShellState_Original, KeyboardShellState_Hook, true},
+        {{L"?GetPositionAndSizeOptions@TabTipAdapterPolicy@KeyboardHosting@@AEAAJPEAPEAU?$IVectorView@UCoreKeyboardPositionAndSizeOption@Core@Text@Internal@UI@Windows@@@Collections@Foundation@Windows@@@Z"}, &KeyboardSizeOptions, nullptr, true},
+        {{L"?SetMonitor@MonitorInformation@KeyboardHosting@@QEAAXPEAUHMONITOR__@@@Z"}, &SetKeyboardMonitor, nullptr, true},
+        {{L"?VerifyInputAppRequestedResize@TabTipAdapterPolicy@KeyboardHosting@@UEAAJIUSize@Foundation@Windows@@URect@45@EPEAU645@PEAE@Z"}, &VerifyKeyboardResize_Original, VerifyKeyboardResize_Hook, true},
+        {{L"?VerifyInputAppRequestedHide@TabTipAdapterPolicy@KeyboardHosting@@UEAAJIPEAIPEAE@Z"}, &VerifyKeyboardHide_Original, VerifyKeyboardHide_Hook, true},
+        {{L"?OnViewDestroyed@TabTipAdapterPolicy@KeyboardHosting@@UEAAJI@Z"}, &KeyboardViewDestroyed_Original, KeyboardViewDestroyed_Hook, true},
+        {{L"?HandleDragEnded@TabTipAdapterPolicy@KeyboardHosting@@UEAAJIURect@Foundation@Windows@@PEAW4MoveAnimationType@2Shell@Internal@5@PEAIPEAU345@PEAW4ShellRequestType@2785@@Z"}, &KeyboardDragEnded_Original, KeyboardDragEnded_Hook, true},
+        {{L"?VerifyInputAppRequestedShow@TabTipAdapterPolicy@KeyboardHosting@@UEAAJUCoreKeyboardPositionAndSizeRequest@Core@Text@Internal@UI@Windows@@IEPEAIPEAURect@Foundation@8@PEAE@Z"}, &VerifyInputPanelShow_Original, VerifyInputPanelShow_Hook, true},
+        {
+            {L"?ConnectToMonitor@ImmersiveMonitorHelper@@QEAA_NPEAUHWND__@@UtagPOINT@@@Z"},
+            &ImmersiveMonitorHelper_ConnectToMonitor_Original,
+            ImmersiveMonitorHelper_ConnectToMonitor_Hook,
+            true,
+        },
+        {
+            {L"?AdjustMonitorConnectedIfNeeded@ImmersiveMonitorHelper@@QEAAJXZ"},
+            &ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Original,
+            ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Hook,
+            true,
+        },
+    };
+#else
+    // twinui.pcshell.dll
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
+        {
+            {LR"(public: struct KeyboardHosting::MonitorInformation & __cdecl KeyboardHosting::MonitorInformation::operator=(struct KeyboardHosting::MonitorInformation const &))"},
+            &CopyKeyboardMonitor_Original,
+            CopyKeyboardMonitor_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::GetCurrentScaleFactor(unsigned int *))"},
+            &KeyboardCurrentScale_Original,
+            KeyboardCurrentScale_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::SetPrimaryViewId(unsigned int))"},
+            &SetPrimaryKeyboardView_Original,
+            SetPrimaryKeyboardView_Hook,
+            true,
+        },
         {{LR"(private: long __cdecl KeyboardHosting::TabTipAdapter::OnInputAppRequestedShow(struct Windows::UI::Internal::Text::Core::ICoreKeyboardManager *,struct Windows::UI::Internal::Text::Core::ICoreKeyboardManagerInputAppRequestedShowEventArgs *))"}, &InputAppRequestedShow_Original, InputAppRequestedShow_Hook, true},
         {{LR"(private: long __cdecl KeyboardHosting::TabTipAdapter::ProcessShowRequest(enum Windows::UI::Internal::Text::Core::CoreKeyboardViewType,bool *))"}, &ProcessKeyboardShow_Original, ProcessKeyboardShow_Hook, true},
         {{LR"(private: long __cdecl KeyboardHosting::TabTipAdapter::ProcessShowRequestWithStoredData(class Microsoft::WRL::ComPtr<struct Windows::Foundation::Collections::IVectorView<struct Windows::UI::Internal::Text::Core::CoreKeyboardPositionAndSizeOption> >,enum Windows::UI::Internal::Text::Core::CoreKeyboardViewType,enum Windows::UI::Internal::Text::Core::CoreKeyboardModality))"}, &ProcessStoredKeyboardShow_Original, ProcessStoredKeyboardShow_Hook, true},
@@ -7499,27 +7566,30 @@ bool HookTwinuiPcshellSymbols() {
         {{LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::OnViewDestroyed(unsigned int))"}, &KeyboardViewDestroyed_Original, KeyboardViewDestroyed_Hook, true},
         {{LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::HandleDragEnded(unsigned int,struct Windows::Foundation::Rect,enum Windows::Internal::Shell::KeyboardHosting::MoveAnimationType *,unsigned int *,struct Windows::Foundation::Rect *,enum Windows::Internal::Shell::KeyboardHosting::ShellRequestType *))"}, &KeyboardDragEnded_Original, KeyboardDragEnded_Hook, true},
         {{LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::VerifyInputAppRequestedShow(struct Windows::UI::Internal::Text::Core::CoreKeyboardPositionAndSizeRequest,unsigned int,unsigned char,unsigned int *,struct Windows::Foundation::Rect *,unsigned char *))"}, &VerifyInputPanelShow_Original, VerifyInputPanelShow_Hook, true},
-    };
-    HookSymbols(module, inputPanelHooks, ARRAYSIZE(inputPanelHooks));
-    Wh_Log(L"keyboard mode=%d sizing=%d focus=%d input panel placement show=%d resize=%d hide=%d destroy=%d drag=%d", !!KeyboardOcclusionKind, !!(KeyboardShellState_Original && KeyboardSizeOptions && CopyKeyboardMonitor_Original && SetKeyboardMonitor), !!KeyboardEditFocus_Original, !!VerifyInputPanelShow_Original, !!VerifyKeyboardResize_Original, !!VerifyKeyboardHide_Original, !!KeyboardViewDestroyed_Original, !!KeyboardDragEnded_Original);
-
-    // twinui.pcshell.dll
-    WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
         {
             {LR"(public: bool __cdecl ImmersiveMonitorHelper::ConnectToMonitor(struct HWND__ *,struct tagPOINT))"},
             &ImmersiveMonitorHelper_ConnectToMonitor_Original,
             ImmersiveMonitorHelper_ConnectToMonitor_Hook,
+            true,
         },
         {
             {LR"(public: long __cdecl ImmersiveMonitorHelper::AdjustMonitorConnectedIfNeeded(void))"},
             &ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Original,
             ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Hook,
+            true,
         },
     };
+#endif
 
-    if (!HookSymbols(module, twinuiPcshellHooks, ARRAYSIZE(twinuiPcshellHooks))) {
+    if (!HookSymbols(module, twinuiPcshellHooks, ARRAYSIZE(twinuiPcshellHooks), &lookup)) {
         Wh_Log(L"failed to hook twinui.pcshell.dll symbols");
 
+        return false;
+    }
+
+    Wh_Log(L"keyboard mode=%d sizing=%d focus=%d input panel placement show=%d resize=%d hide=%d destroy=%d drag=%d", !!KeyboardOcclusionKind, !!(KeyboardShellState_Original && KeyboardSizeOptions && CopyKeyboardMonitor_Original && SetKeyboardMonitor), !!KeyboardEditFocus_Original, !!VerifyInputPanelShow_Original, !!VerifyKeyboardResize_Original, !!VerifyKeyboardHide_Original, !!KeyboardViewDestroyed_Original, !!KeyboardDragEnded_Original);
+
+    if (!ImmersiveMonitorHelper_ConnectToMonitor_Original || !ImmersiveMonitorHelper_AdjustMonitorConnectedIfNeeded_Original) {
         return false;
     }
 
