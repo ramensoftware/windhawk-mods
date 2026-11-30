@@ -10,7 +10,7 @@
 // @author          crazyboyybs
 // @github          https://github.com/crazyboyybs
 // @include         *
-// @compilerOptions -lgdi32 -lcomctl32 -lmsimg32 -ldwmapi -ldcomp -ld2d1
+// @compilerOptions -lgdi32 -lcomctl32 -ldwmapi -ldcomp -ld2d1
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -74,6 +74,32 @@
   $name: "— ComboBox Dropdowns —"
   $name:pt: "— Dropdowns de ComboBox —"
   $name:es: "— Dropdowns de ComboBox —"
+
+- cornerRadius:
+    - enabled: false
+      $name: Use a custom corner radius
+      $name:pt: Usar raio personalizado
+      $name:es: Usar radio personalizado
+      $description: "Turn on only if you use a mod that changes the corner radius of windows, such as Custom Window Corner Radius, and enter the same values here. This radius only applies during the animations, to the copy of the menu or list that is animated; it doesn't change the corners of the menus themselves. When off, the animations use the Windows default corners."
+      $description:pt: "Ative só se você usa um mod que muda o arredondamento das janelas, como o Custom Window Corner Radius, e use aqui os mesmos valores. Este raio só vale durante as animações, na cópia do menu ou da lista que é animada; ele não muda o arredondamento dos menus em si. Desativado, as animações usam os cantos padrão do Windows."
+      $description:es: "Actívalo solo si usas un mod que cambia el redondeo de las ventanas, como Custom Window Corner Radius, y usa aquí los mismos valores. Este radio solo se aplica durante las animaciones, a la copia del menú o de la lista que se anima; no cambia el redondeo de los menús en sí. Desactivado, las animaciones usan las esquinas predeterminadas de Windows."
+    - smallRadius: 4
+      $name: Small corner radius (px)
+      $name:pt: Raio pequeno (px)
+      $name:es: Radio pequeño (px)
+      $description: "Used by menus and lists. Windows default: 4."
+      $description:pt: "Usado pelos menus e pelas listas. Padrão do Windows: 4."
+      $description:es: "Usado por los menús y las listas. Predeterminado de Windows: 4."
+    - radius: 8
+      $name: Corner radius (px)
+      $name:pt: Raio normal (px)
+      $name:es: Radio normal (px)
+      $description: "Used by popups with large corners. Windows default: 8."
+      $description:pt: "Usado pelos popups com cantos grandes. Padrão do Windows: 8."
+      $description:es: "Usado por las ventanas emergentes con esquinas grandes. Predeterminado de Windows: 8."
+  $name: "— Rounded Corners —"
+  $name:pt: "— Cantos Arredondados —"
+  $name:es: "— Esquinas Redondeadas —"
 */
 // ==/WindhawkModSettings==
 
@@ -99,25 +125,25 @@ with how Windows naturally flips menus near screen edges.
 
 ### Features
 
-• WinUI-style vertical slide with the exact easing curve, cubic-bezier(0, 0, 0, 1)
-• 83 ms fade-out when a menu closes, like the WinUI MenuFlyout
-• WinUI-like shadow that fades in after the slide
-• Optional CommandBarFlyout-style opening: context menus fade in place, like in File Explorer
-• Configurable animation and fade times
-• Independent direction detection for menus and submenus
-• Compatible with context menus, menu bars, and nested submenus
-• Follows the DWM corner preference and the Custom Corner Radius mod
-• Frames paced on the compositor clock
+• WinUI-style vertical slide with the exact easing curve, cubic-bezier(0, 0, 0, 1)  
+• 83 ms fade-out when a menu closes, like the WinUI MenuFlyout  
+• WinUI-like shadow that fades in after the slide  
+• Optional CommandBarFlyout-style opening: context menus fade in place, like in File Explorer  
+• Configurable animation and fade times  
+• Independent direction detection for menus and submenus  
+• Compatible with context menus, menu bars, and nested submenus  
+• Follows the DWM corner preference, with an optional custom radius for corner mods  
+• Frames paced on the compositor clock  
 • Automatic support for transparency mods
 
 ### ComboBox dropdowns (optional)
 
 Turned on with **Enable WinUI ComboBox animation**:
 
-• ComboBox lists and Auto-Suggest dropdowns (such as the File Explorer address bar) open like the WinUI ComboBox: the list starts at half its height and grows from where it opens
-• The list of a non-editable ComboBox opens with the selected item over the box, like in WinUI (**Open over the selected item**)
-• The File Explorer view slider grows from its middle
-• The date picker calendar opens like the WinUI CalendarDatePicker, sliding in from its box in 367 ms
+• ComboBox lists and Auto-Suggest dropdowns (such as the File Explorer address bar) open like the WinUI ComboBox: the list starts at half its height and grows from where it opens  
+• The list of a non-editable ComboBox opens with the selected item over the box, like in WinUI (**Open over the selected item**)  
+• The File Explorer view slider grows from its middle  
+• The date picker calendar opens like the WinUI CalendarDatePicker, sliding in from its box in 367 ms  
 • All of them fade out in 83 ms when they close
 
 ### Compatibility with transparency mods
@@ -135,6 +161,20 @@ material of **Win32 UI Modernizer**, **Translucent Windows** or
 
 TranslucentFlyouts has its own menu animation; turn it off to use this one.
 
+### Rounded corners
+
+The animations use the Windows default corners. If a mod such as **Custom
+Window Corner Radius** changes the corner radius, turn on **Use a custom corner
+radius** and enter the same values. This radius only applies to the animated
+copy, not to the menus themselves, and it applies to every program, so programs
+excluded in the other mod show the Windows radius only once the animation ends.
+
+### Windows settings
+
+While the mod runs, it turns off the Windows menu animation for the current session,
+so that only this animation plays. Your own choices in Performance Options are
+kept: they are read when needed and restored when the mod is disabled.
+
 ### Credits
 
 This mod is based on the excellent work by **aubymori**:
@@ -150,10 +190,10 @@ original; the animation, the composition and the ComboBox support were rewritten
 
 Changes from the original mod:
 
-• Replacing the classic animation with a WinUI-style vertical easing motion
-• Removing tooltip animation logic
-• Removing horizontal animation
-• Improving submenu direction detection
+• Replacing the classic animation with a WinUI-style vertical easing motion  
+• Removing tooltip animation logic  
+• Removing horizontal animation  
+• Improving submenu direction detection  
 • Implementing an accurate cubic-bezier solver for smooth motion
 
 ---
@@ -174,25 +214,25 @@ natural quando o menu precisa inverter sua direção próximo às bordas da tela
 
 ### Recursos
 
-• Deslizamento vertical no estilo WinUI com a curva de easing exata, cubic-bezier(0, 0, 0, 1)
-• Fade-out de 83 ms ao fechar o menu, como no MenuFlyout do WinUI
-• Sombra semelhante à do WinUI, que surge depois do deslizamento
-• Abertura opcional como CommandBarFlyout: os menus de contexto surgem no lugar com um fade, como no Explorador de Arquivos
-• Tempo de animação e fade configuráveis
-• Detecção independente de direção para menus e submenus
-• Compatível com menus de contexto, barras de menu e submenus aninhados
-• Segue a preferência de cantos do DWM e o mod Custom Corner Radius
-• Quadros no ritmo do relógio do compositor
+• Deslizamento vertical no estilo WinUI com a curva de easing exata, cubic-bezier(0, 0, 0, 1)  
+• Fade-out de 83 ms ao fechar o menu, como no MenuFlyout do WinUI  
+• Sombra semelhante à do WinUI, que surge depois do deslizamento  
+• Abertura opcional como CommandBarFlyout: os menus de contexto surgem no lugar com um fade, como no Explorador de Arquivos  
+• Tempo de animação e fade configuráveis  
+• Detecção independente de direção para menus e submenus  
+• Compatível com menus de contexto, barras de menu e submenus aninhados  
+• Segue a preferência de cantos do DWM, com um raio personalizado opcional para mods de cantos  
+• Quadros no ritmo do relógio do compositor  
 • Suporte automático a mods de transparência
 
 ### Listas de ComboBox (opcional)
 
 Ativadas com **Ativar animação de ComboBox estilo WinUI**:
 
-• As listas de ComboBox e de Auto-Suggest (como a da barra de endereço do Explorador de Arquivos) abrem como o ComboBox do WinUI: a lista começa com metade da altura e cresce a partir de onde abre
-• A lista de uma combobox não editável abre com o item selecionado sobre a caixa, como no WinUI (**Abrir sobre o item selecionado**)
-• O seletor de exibição do Explorador de Arquivos cresce a partir do meio
-• O calendário dos seletores de data abre como o CalendarDatePicker do WinUI, deslizando a partir da caixa em 367 ms
+• As listas de ComboBox e de Auto-Suggest (como a da barra de endereço do Explorador de Arquivos) abrem como o ComboBox do WinUI: a lista começa com metade da altura e cresce a partir de onde abre  
+• A lista de uma combobox não editável abre com o item selecionado sobre a caixa, como no WinUI (**Abrir sobre o item selecionado**)  
+• O seletor de exibição do Explorador de Arquivos cresce a partir do meio  
+• O calendário dos seletores de data abre como o CalendarDatePicker do WinUI, deslizando a partir da caixa em 367 ms  
 • Todos somem com um fade de 83 ms ao fechar
 
 ### Compatibilidade com mods de transparência
@@ -210,6 +250,21 @@ com o material do **Win32 UI Modernizer**, do **Translucent Windows** ou do
 
 O TranslucentFlyouts tem animação própria de menus; desative-a para usar esta.
 
+### Cantos arredondados
+
+As animações usam os cantos padrão do Windows. Se um mod como o **Custom Window
+Corner Radius** muda o arredondamento, ative **Usar raio personalizado** e use
+os mesmos valores. Esse raio só vale para a cópia animada, não para os menus em
+si, e vale para todos os programas, então os programas excluídos no outro mod só
+mostram o raio do Windows quando a animação termina.
+
+### Configurações do Windows
+
+Enquanto o mod roda, ele desliga a animação de menus do Windows na sessão
+atual, para que só esta animação apareça. As suas escolhas nas Opções de
+desempenho são mantidas: elas são lidas quando necessário e restauradas quando o
+mod é desativado.
+
 ### Créditos
 
 Este mod é baseado no trabalho de **aubymori**:
@@ -226,10 +281,10 @@ ComboBox foram reescritos.
 
 Principais mudanças em relação ao mod original:
 
-• Substituição da animação clássica por movimento vertical estilo WinUI
-• Remoção da animação de tooltips
-• Remoção da animação horizontal
-• Melhoria na detecção de direção de submenus
+• Substituição da animação clássica por movimento vertical estilo WinUI  
+• Remoção da animação de tooltips  
+• Remoção da animação horizontal  
+• Melhoria na detecção de direção de submenus  
 • Implementação de um solver cubic-bezier preciso para animação suave
 
 ---
@@ -250,25 +305,25 @@ comportamiento natural cuando Windows invierte la dirección cerca de los bordes
 
 ### Características
 
-• Deslizamiento vertical al estilo WinUI con la curva de easing exacta, cubic-bezier(0, 0, 0, 1)
-• Desvanecimiento de 83 ms al cerrar el menú, como en el MenuFlyout de WinUI
-• Sombra similar a la de WinUI, que aparece después del deslizamiento
-• Apertura opcional al estilo CommandBarFlyout: los menús contextuales aparecen en su lugar con un fade, como en el Explorador de archivos
-• Tiempos de animación y desvanecimiento configurables
-• Detección independiente de dirección para menús y submenús
-• Compatible con menús de contexto, barras de menú y submenús anidados
-• Sigue la preferencia de esquinas del DWM y el mod Custom Corner Radius
-• Fotogramas al ritmo del reloj del compositor
+• Deslizamiento vertical al estilo WinUI con la curva de easing exacta, cubic-bezier(0, 0, 0, 1)  
+• Desvanecimiento de 83 ms al cerrar el menú, como en el MenuFlyout de WinUI  
+• Sombra similar a la de WinUI, que aparece después del deslizamiento  
+• Apertura opcional al estilo CommandBarFlyout: los menús contextuales aparecen en su lugar con un fade, como en el Explorador de archivos  
+• Tiempos de animación y desvanecimiento configurables  
+• Detección independiente de dirección para menús y submenús  
+• Compatible con menús de contexto, barras de menú y submenús anidados  
+• Sigue la preferencia de esquinas del DWM, con un radio personalizado opcional para mods de esquinas  
+• Fotogramas al ritmo del reloj del compositor  
 • Soporte automático para mods de transparencia
 
 ### Listas de ComboBox (opcional)
 
 Se activan con **Activar animación de ComboBox estilo WinUI**:
 
-• Las listas de ComboBox y de Auto-Suggest (como la de la barra de direcciones del Explorador de archivos) se abren como el ComboBox de WinUI: la lista empieza con la mitad de su altura y crece desde donde se abre
-• La lista de un ComboBox no editable se abre con el elemento seleccionado sobre el cuadro, como en WinUI (**Abrir sobre el elemento seleccionado**)
-• El selector de vista del Explorador de archivos crece desde su centro
-• El calendario de los selectores de fecha se abre como el CalendarDatePicker de WinUI, deslizándose desde su cuadro en 367 ms
+• Las listas de ComboBox y de Auto-Suggest (como la de la barra de direcciones del Explorador de archivos) se abren como el ComboBox de WinUI: la lista empieza con la mitad de su altura y crece desde donde se abre  
+• La lista de un ComboBox no editable se abre con el elemento seleccionado sobre el cuadro, como en WinUI (**Abrir sobre el elemento seleccionado**)  
+• El selector de vista del Explorador de archivos crece desde su centro  
+• El calendario de los selectores de fecha se abre como el CalendarDatePicker de WinUI, deslizándose desde su cuadro en 367 ms  
 • Todos desaparecen con un desvanecimiento de 83 ms al cerrarse
 
 ### Compatibilidad con mods de transparencia
@@ -286,6 +341,22 @@ Los menús con el material de **Win32 UI Modernizer**, **Translucent Windows** o
 
 TranslucentFlyouts tiene su propia animación de menús; desactívala para usar esta.
 
+### Esquinas redondeadas
+
+Las animaciones usan las esquinas predeterminadas de Windows. Si un mod como
+**Custom Window Corner Radius** cambia el redondeo, activa **Usar radio
+personalizado** y usa los mismos valores. Ese radio solo se aplica a la copia
+animada, no a los menús en sí, y se aplica a todos los programas, así que los
+programas excluidos en el otro mod solo muestran el radio de Windows cuando
+termina la animación.
+
+### Configuración de Windows
+
+Mientras el mod se ejecuta, desactiva la animación de menús de Windows en la
+sesión actual, para que solo se vea esta animación. Tus propias opciones de
+Opciones de rendimiento se conservan: se leen cuando hace falta y se restauran
+cuando se desactiva el mod.
+
 ### Créditos
 
 Este mod está basado en el trabajo de **aubymori**:
@@ -302,10 +373,10 @@ y el soporte de ComboBox se reescribieron.
 
 Cambios principales respecto al mod original:
 
-• Reemplazo de la animación clásica por movimiento vertical estilo WinUI
-• Eliminación de la animación de tooltips
-• Eliminación de la animación horizontal
-• Mejora en la detección de dirección de submenús
+• Reemplazo de la animación clásica por movimiento vertical estilo WinUI  
+• Eliminación de la animación de tooltips  
+• Eliminación de la animación horizontal  
+• Mejora en la detección de dirección de submenús  
 • Implementación precisa de la curva cubic-bezier
 */
 // ==/WindhawkModReadme==
@@ -329,7 +400,7 @@ Cambios principales respecto al mod original:
 #include <chrono>
 #include <algorithm>
 #include <cwchar>
-#include <string_view>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -398,14 +469,35 @@ static inline bool UIEffectsEnabled()
     return v != FALSE;
 }
 
+// O mod muda essas configurações só na sessão. O fade de seleção do usuário fica no
+// UserPreferencesMask; a animação de menus fica no armazenamento do mod, porque o
+// hook da 1.0.1, enquanto ainda roda em processos antigos, grava "desligada" no perfil.
+// Bit = (SPI_GETxxx - 0x1000) / 2.
+static constexpr DWORD kPrefMenuAnimation = 1u << ((SPI_GETMENUANIMATION - 0x1000) / 2);
+static constexpr DWORD kPrefMenuFade = 1u << ((SPI_GETMENUFADE - 0x1000) / 2);
+static constexpr DWORD kPrefSelectionFade = 1u << ((SPI_GETSELECTIONFADE - 0x1000) / 2);
+
+static DWORD UserPreferenceBits()
+{
+    BYTE mask[64]{};
+    DWORD size = sizeof(mask);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Desktop", L"UserPreferencesMask", RRF_RT_REG_BINARY,
+                     nullptr, mask, &size) != ERROR_SUCCESS || size < sizeof(DWORD))
+        return kPrefMenuAnimation | kPrefMenuFade | kPrefSelectionFade;  // Padrões do Windows.
+    DWORD bits;
+    memcpy(&bits, mask, sizeof(bits));
+    return bits;
+}
+
+// O mod substitui tanto o deslizamento quanto o fade dos menus.
 static inline bool MenuAnimationEnabled()
 {
-    return Wh_GetIntValue(L"AnimateMenus", 1) != 0;
+    return Wh_GetIntValue(L"UserMenuAnimation", 1) != 0;
 }
 
 static inline bool MenuFadeEnabled()
 {
-    return Wh_GetIntValue(L"FadeMenus", 0) != 0;
+    return (UserPreferenceBits() & kPrefMenuFade) != 0;
 }
 
 using SystemParametersInfo_t = decltype(&SystemParametersInfoW);
@@ -413,40 +505,60 @@ SystemParametersInfo_t SystemParametersInfoW_orig;
 SystemParametersInfo_t SystemParametersInfoA_orig;
 
 #define USPF_ININIT     0x1   // Chamado em Wh_ModInit   (usa SPI real, sem hook)
-#define USPF_INUNINIT   0x2   // Chamado em Wh_ModUninit (restaura estado salvo)
+#define USPF_INUNINIT   0x2   // Chamado em Wh_ModUninit (restaura as escolhas do usuário)
 
-// Declarado aqui pois e usado em UpdateSystemParameters e HandleSPICall,
-// ambos definidos antes do bloco principal de parametros configuráveis.
 // atomic: lido em hooks chamados de threads arbitrarias, escrito em
-// Wh_ModSettingsChanged (potencialmente outra thread) — sem isso seria
-// uma leitura/escrita nao sincronizada de estado compartilhado.
+// Wh_ModSettingsChanged (potencialmente outra thread).
 static std::atomic<bool> g_bSuppressSelFade{false};
 
+// Sem SPIF_UPDATEINIFILE: só a sessão muda, e um logoff desfaz o que sobrar
+// de um unload interrompido.
 static void UpdateSystemParameters(DWORD dwFlags)
 {
     SystemParametersInfo_t pfnSPI = (dwFlags & (USPF_ININIT | USPF_INUNINIT))
         ? SystemParametersInfoW
         : SystemParametersInfoW_orig;
+    if (!pfnSPI)
+        return;
 
-    bool fAnimEnabled = (dwFlags & USPF_INUNINIT)
-        ? (Wh_GetIntValue(L"AnimateMenus", 0) != 0)
-        : (MenuAnimationEnabled() && MenuFadeEnabled());
+    const DWORD bits = UserPreferenceBits();
+    const bool fSelFade = bits & kPrefSelectionFade;
+    if (dwFlags & USPF_INUNINIT)
+    {
+        pfnSPI(SPI_SETMENUANIMATION, 0, (LPVOID)(UINT_PTR)(BOOL)MenuAnimationEnabled(), 0);
+        pfnSPI(SPI_SETMENUFADE, 0, (LPVOID)(UINT_PTR)(BOOL)((bits & kPrefMenuFade) != 0), 0);
+        pfnSPI(SPI_SETSELECTIONFADE, 0, (LPVOID)(UINT_PTR)(BOOL)fSelFade, 0);
+        return;
+    }
 
-    pfnSPI(SPI_SETMENUANIMATION, 0, (LPVOID)(UINT_PTR)(BOOL)fAnimEnabled, SPIF_UPDATEINIFILE);
-    pfnSPI(SPI_SETMENUFADE, 0, (LPVOID)(UINT_PTR)(BOOL)TRUE, SPIF_UPDATEINIFILE);
-
-    // Suprime o selection fade se configurado; restaura o valor salvo no uninit
-    // ou quando a supressao e desactivada (transicao TRUE->FALSE).
-    // Quando nao suprimindo, restaura o valor original guardado em Wh_ModInit
-    // em vez de forcar TRUE — o mod nao deve alterar a preferencia do utilizador.
-    bool fSelFade = (dwFlags & USPF_INUNINIT)
-        ? (Wh_GetIntValue(L"SelectionFade", 1) != 0)
-        : (g_bSuppressSelFade.load(std::memory_order_relaxed)
-            ? false : (Wh_GetIntValue(L"SelectionFade", 1) != 0));
-    pfnSPI(SPI_SETSELECTIONFADE, 0, (LPVOID)(UINT_PTR)(BOOL)fSelFade, SPIF_UPDATEINIFILE);
+    // A animação nativa sai e este mod anima no lugar dela.
+    pfnSPI(SPI_SETMENUANIMATION, 0, (LPVOID)(UINT_PTR)(BOOL)FALSE, 0);
+    pfnSPI(SPI_SETMENUFADE, 0, (LPVOID)(UINT_PTR)(BOOL)TRUE, 0);
+    const bool fSelFadeNow = !g_bSuppressSelFade.load(std::memory_order_relaxed) && fSelFade;
+    pfnSPI(SPI_SETSELECTIONFADE, 0, (LPVOID)(UINT_PTR)(BOOL)fSelFadeNow, 0);
 }
 
-static bool HandleSPICall(UINT uiAction, LPVOID pvParam, UINT fWinIni, BOOL *pfResult)
+// Guarda a escolha do usuário uma vez. A 1.0.1 deixava "desligada" no perfil e a
+// escolha em AnimateMenus, que fica para o uninit dela em processos antigos.
+static void InitUserMenuAnimation()
+{
+    int enabled = Wh_GetIntValue(L"UserMenuAnimation", -1);
+    if (enabled < 0)
+    {
+        const int previous = Wh_GetIntValue(L"AnimateMenus", -1);
+        enabled = previous < 0 ? (UserPreferenceBits() & kPrefMenuAnimation) != 0 : previous != 0;
+        Wh_SetIntValue(L"UserMenuAnimation", enabled);
+        // O SelectionFade das versões de desenvolvimento podia ser o do próprio mod.
+        Wh_DeleteValue(L"SelectionFade");
+    }
+    // Devolve ao perfil a escolha que a 1.0.1 trocou por "desligada", inclusive a
+    // gravada depois por instâncias dela que ainda rodavam.
+    if (((UserPreferenceBits() & kPrefMenuAnimation) != 0) != (enabled != 0))
+        SystemParametersInfoW(SPI_SETMENUANIMATION, 0, (LPVOID)(UINT_PTR)(BOOL)(enabled != 0), SPIF_UPDATEINIFILE);
+}
+
+static bool HandleSPICall(SystemParametersInfo_t original, UINT uiAction, UINT uiParam, LPVOID pvParam,
+                          UINT fWinIni, BOOL *pfResult)
 {
     switch (uiAction)
     {
@@ -454,66 +566,31 @@ static bool HandleSPICall(UINT uiAction, LPVOID pvParam, UINT fWinIni, BOOL *pfR
         case SPI_GETMENUFADE:
         case SPI_GETSELECTIONFADE:
         {
+            // Os apps veem as escolhas do usuário, não os valores da sessão.
             if (!pvParam) { *pfResult = FALSE; return true; }
-            BOOL value;
-            if (uiAction == SPI_GETSELECTIONFADE)
-                value = UIEffectsEnabled()
-                    ? (g_bSuppressSelFade.load(std::memory_order_relaxed) ? FALSE
-                       : (BOOL)(Wh_GetIntValue(L"SelectionFade", 1) != 0))
-                    : FALSE;
-            else
-                value = UIEffectsEnabled()
-                    ? (uiAction == SPI_GETMENUANIMATION ? MenuAnimationEnabled() : MenuFadeEnabled())
-                    : FALSE;
+            BOOL value = FALSE;
+            if (UIEffectsEnabled())
+            {
+                if (uiAction == SPI_GETSELECTIONFADE)
+                    value = !g_bSuppressSelFade.load(std::memory_order_relaxed) &&
+                            (UserPreferenceBits() & kPrefSelectionFade);
+                else
+                    value = uiAction == SPI_GETMENUANIMATION ? MenuAnimationEnabled() : MenuFadeEnabled();
+            }
             *(BOOL *)pvParam = value;
             *pfResult = TRUE;
             return true;
         }
-        case SPI_SETSELECTIONFADE:
-        {
-            // Intercepta tentativas externas de alterar o selection fade.
-            // Se o mod quer suprimir, ignora pedidos de activar; caso contrario
-            // deixa passar para o estado guardado.
-            if (!g_bSuppressSelFade.load(std::memory_order_relaxed))
-            {
-                Wh_SetIntValue(L"SelectionFade", pvParam != 0);
-                UpdateSystemParameters(0);
-            }
-            if (fWinIni & SPIF_SENDCHANGE)
-            {
-                ULONG_PTR r;
-                SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE,
-                    uiAction, (LPARAM)L"", SMTO_NORMAL, 100, &r);
-            }
-            *pfResult = TRUE;
-            return true;
-        }
         case SPI_SETMENUANIMATION:
-        {
-            Wh_SetIntValue(L"AnimateMenus", pvParam != 0);
-            UpdateSystemParameters(0);
-            if (fWinIni & SPIF_SENDCHANGE)
-            {
-                ULONG_PTR r;
-                SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE,
-                    uiAction, (LPARAM)L"", SMTO_NORMAL, 100, &r);
-            }
-            *pfResult = TRUE;
-            return true;
-        }
         case SPI_SETMENUFADE:
-        {
-            Wh_SetIntValue(L"FadeMenus", pvParam != 0);
+        case SPI_SETSELECTIONFADE:
+            // A escolha vai para o perfil como o app pediu; depois a sessão
+            // volta aos valores de que o mod precisa.
+            *pfResult = original(uiAction, uiParam, pvParam, fWinIni);
+            if (uiAction == SPI_SETMENUANIMATION && *pfResult && (fWinIni & SPIF_UPDATEINIFILE))
+                Wh_SetIntValue(L"UserMenuAnimation", pvParam != nullptr);
             UpdateSystemParameters(0);
-            if (fWinIni & SPIF_SENDCHANGE)
-            {
-                ULONG_PTR r;
-                SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE,
-                    uiAction, (LPARAM)L"", SMTO_NORMAL, 100, &r);
-            }
-            *pfResult = TRUE;
             return true;
-        }
         default:
             return false;
     }
@@ -522,7 +599,7 @@ static bool HandleSPICall(UINT uiAction, LPVOID pvParam, UINT fWinIni, BOOL *pfR
 BOOL WINAPI SystemParametersInfoW_hook(UINT uiAction, UINT uiParam, LPVOID pvParam, UINT fWinIni)
 {
     BOOL fResult = FALSE;
-    if (HandleSPICall(uiAction, pvParam, fWinIni, &fResult))
+    if (HandleSPICall(SystemParametersInfoW_orig, uiAction, uiParam, pvParam, fWinIni, &fResult))
         return fResult;
     return SystemParametersInfoW_orig(uiAction, uiParam, pvParam, fWinIni);
 }
@@ -530,7 +607,7 @@ BOOL WINAPI SystemParametersInfoW_hook(UINT uiAction, UINT uiParam, LPVOID pvPar
 BOOL WINAPI SystemParametersInfoA_hook(UINT uiAction, UINT uiParam, LPVOID pvParam, UINT fWinIni)
 {
     BOOL fResult = FALSE;
-    if (HandleSPICall(uiAction, pvParam, fWinIni, &fResult))
+    if (HandleSPICall(SystemParametersInfoA_orig, uiAction, uiParam, pvParam, fWinIni, &fResult))
         return fResult;
     return SystemParametersInfoA_orig(uiAction, uiParam, pvParam, fWinIni);
 }
@@ -1476,78 +1553,16 @@ static DWM_WINDOW_CORNER_PREFERENCE MenuCornerPreference(HWND hwnd)
     return DWMWCP_ROUNDSMALL;
 }
 
+static std::atomic<bool> g_bCustomCornerRadius{false};
+static std::atomic<int>  g_iSmallCornerRadius{4};
+static std::atomic<int>  g_iCornerRadius{8};
+
+// O DWM não expõe o raio que um mod de cantos aplica; o usuário o repete nas configurações.
 static int CustomMenuCornerRadius(DWM_WINDOW_CORNER_PREFERENCE corners)
 {
-    // O DWM expõe a preferência, mas o Custom Window Corner Radius altera o
-    // raio dentro do compositor. Espelha a configuração uniforme do mod ativo.
-    constexpr PCWSTR keys[]{
-        LR"(SOFTWARE\Windhawk\Engine\Mods\local@custom-corner-radius)",
-        LR"(SOFTWARE\Windhawk\Engine\Mods\custom-corner-radius)",
-    };
-    constexpr DWORD flags = RRF_SUBKEY_WOW6464KEY | RRF_RT_REG_DWORD;
-    for (PCWSTR keyPath : keys)
-    {
-        HKEY key = nullptr;
-        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, keyPath, 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS)
-            continue;
-        DWORD disabled = 1;
-        DWORD size = sizeof(disabled);
-        const bool enabled = RegGetValueW(key, nullptr, L"Disabled", RRF_RT_REG_DWORD, nullptr, &disabled, &size) == ERROR_SUCCESS &&
-                             !disabled;
-        DWORD radius = MAXDWORD;
-        if (enabled)
-        {
-            const auto readText = [key](PCWSTR name, wchar_t& first) {
-                DWORD bytes = sizeof(first);
-                return RegGetValueW(key, L"Settings", name, RRF_SUBKEY_WOW6464KEY | RRF_RT_REG_SZ,
-                                    nullptr, &first, &bytes);
-            };
-            // As exclusões do mod comparam o caminho e o nome do processo em
-            // maiúsculas, até a primeira entrada vazia.
-            wchar_t path[MAX_PATH * 4];
-            DWORD pathLength = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-            if (pathLength >= ARRAYSIZE(path))
-                pathLength = 0;
-            LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE, path, static_cast<int>(pathLength), path,
-                          static_cast<int>(pathLength), nullptr, nullptr, 0);
-            const std::wstring_view processPath(path, pathLength);
-            const size_t slash = processPath.rfind(L'\\');
-            const std::wstring_view fileName = slash == std::wstring_view::npos ? processPath : processPath.substr(slash + 1);
-            bool excluded = false;
-            for (unsigned i = 0; !excluded; ++i)
-            {
-                wchar_t name[32];
-                swprintf(name, ARRAYSIZE(name), L"excludedPrograms[%u]", i);
-                wchar_t program[MAX_PATH * 4];
-                DWORD bytes = sizeof(program);
-                const LSTATUS status = RegGetValueW(key, L"Settings", name, RRF_SUBKEY_WOW6464KEY | RRF_RT_REG_SZ,
-                                                    nullptr, program, &bytes);
-                if (status == ERROR_MORE_DATA)
-                    continue;
-                if (status != ERROR_SUCCESS || program[0] == L'\0')
-                    break;
-                const int length = static_cast<int>(wcslen(program));
-                LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE, program, length, program, length,
-                              nullptr, nullptr, 0);
-                const std::wstring_view entry(program, length);
-                excluded = pathLength && (entry == processPath || entry == fileName);
-            }
-            wchar_t first{};
-            const LSTATUS status = readText(L"perCornerRadius", first);
-            const bool perCorner = status == ERROR_MORE_DATA || (status == ERROR_SUCCESS && first != L'\0');
-            if (!excluded && (corners == DWMWCP_ROUNDSMALL || !perCorner))
-            {
-                const PCWSTR name = corners == DWMWCP_ROUNDSMALL ? L"smallRadius" : L"radius";
-                size = sizeof(radius);
-                if (RegGetValueW(key, L"Settings", name, flags, nullptr, &radius, &size) != ERROR_SUCCESS)
-                    radius = MAXDWORD;
-            }
-        }
-        RegCloseKey(key);
-        if (enabled)
-            return radius <= INT_MAX ? static_cast<int>(radius) : -1;
-    }
-    return -1;
+    if (!g_bCustomCornerRadius.load(std::memory_order_relaxed))
+        return -1;
+    return (corners == DWMWCP_ROUNDSMALL ? g_iSmallCornerRadius : g_iCornerRadius).load(std::memory_order_relaxed);
 }
 
 static float MenuCornerRadius(const MNANIMATEINFO& info)
@@ -2002,7 +2017,8 @@ struct MenuFadeOut
 };
 
 static SRWLOCK g_menuFadeOutLock = SRWLOCK_INIT;
-static std::vector<std::unique_ptr<MenuFadeOut>> g_menuFadeOuts;
+// Sem destrutor global: no fim do processo ele faria join das threads sob o loader lock.
+[[clang::no_destroy]] static std::optional<std::vector<std::unique_ptr<MenuFadeOut>>> g_menuFadeOuts{std::in_place};
 
 // As janelas pertencem à UI thread do menu; esta thread só muda o alfa e pede o fechamento.
 static void RunMenuFadeOut(MenuFadeOut* fade)
@@ -2051,7 +2067,7 @@ static void RunMenuFadeOut(MenuFadeOut* fade)
 // Chamado com g_menuFadeOutLock exclusivo.
 static void ReapMenuFadeOuts()
 {
-    std::erase_if(g_menuFadeOuts, [](const std::unique_ptr<MenuFadeOut>& fade) {
+    std::erase_if(*g_menuFadeOuts, [](const std::unique_ptr<MenuFadeOut>& fade) {
         return fade->done.load(std::memory_order_acquire);
     });
 }
@@ -2060,7 +2076,7 @@ static bool MenuFadeOutsFull()
 {
     AcquireSRWLockExclusive(&g_menuFadeOutLock);
     ReapMenuFadeOuts();
-    const bool full = g_menuFadeOuts.size() >= kMaxMenuFadeOuts;
+    const bool full = g_menuFadeOuts->size() >= kMaxMenuFadeOuts;
     ReleaseSRWLockExclusive(&g_menuFadeOutLock);
     return full;
 }
@@ -2076,7 +2092,7 @@ static bool StartMenuFadeOutJob(std::unique_ptr<MenuFadeOut>& fade)
         try
         {
             fade->thread = std::thread(RunMenuFadeOut, fade.get());
-            g_menuFadeOuts.push_back(std::move(fade));
+            g_menuFadeOuts->push_back(std::move(fade));
             started = true;
         }
         catch (const std::exception&)
@@ -2178,7 +2194,7 @@ static void StopHandoffCovers(HWND source)
 {
     std::vector<HWND> windows;
     AcquireSRWLockExclusive(&g_menuFadeOutLock);
-    for (const auto& fade : g_menuFadeOuts)
+    for (const auto& fade : *g_menuFadeOuts)
     {
         if (fade->source != source || !fade->window)
             continue;
@@ -2269,7 +2285,7 @@ static void StartPopupFadeOut(HWND hwnd, DWM_WINDOW_CORNER_PREFERENCE cornerPref
 
 static void StartMenuFadeOut(HWND hwnd)
 {
-    if (UIEffectsEnabled() && MenuAnimationEnabled() && !MenuFadeEnabled())
+    if (UIEffectsEnabled() && MenuAnimationEnabled())
         StartPopupFadeOut(hwnd, MenuCornerPreference(hwnd));
 }
 
@@ -2289,7 +2305,7 @@ static void StopMenuFadeOuts()
 {
     std::vector<std::unique_ptr<MenuFadeOut>> fades;
     AcquireSRWLockExclusive(&g_menuFadeOutLock);
-    fades.swap(g_menuFadeOuts);
+    fades.swap(*g_menuFadeOuts);
     ReleaseSRWLockExclusive(&g_menuFadeOutLock);
     for (const auto& fade : fades)
     {
@@ -2912,7 +2928,7 @@ LRESULT CALLBACK MenuSubclassProc(
         }
         if (!(pwpC->flags & SWP_SHOWWINDOW) || g_unloading.load(std::memory_order_acquire))
             goto DWP;
-        if (!UIEffectsEnabled() || !MenuAnimationEnabled() || MenuFadeEnabled())
+        if (!UIEffectsEnabled() || !MenuAnimationEnabled())
             goto DWP;
 
         PrepareMenuWindow(hwnd);
@@ -3061,7 +3077,7 @@ LRESULT CALLBACK MenuSubclassProc(
         if (!preparation)
             goto DWP;
         if (g_unloading.load(std::memory_order_acquire) ||
-            !UIEffectsEnabled() || !MenuAnimationEnabled() || MenuFadeEnabled())
+            !UIEffectsEnabled() || !MenuAnimationEnabled())
         {
             RestoreMenuWindow(hwnd);
             goto DWP;
@@ -3270,7 +3286,7 @@ static void SlideAnimWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     if (uMsg != WM_UAHINITMENU || g_unloading.load(std::memory_order_acquire))
         return;
 
-    if (!UIEffectsEnabled() || !MenuAnimationEnabled() || MenuFadeEnabled())
+    if (!UIEffectsEnabled() || !MenuAnimationEnabled())
         return;
 
     PUAHMENU puim = (PUAHMENU)lParam;
@@ -3417,21 +3433,21 @@ using AnimateWindow_t = BOOL(WINAPI*)(HWND, DWORD, DWORD);
 AnimateWindow_t AnimateWindow_orig;
 
 // Atom cache: evita GetClassNameW em janelas que nao sao ComboLBox.
-static ATOM g_awAtomComboLBox   = 0;
-static ATOM g_awAtomAutoSuggest = 0;
+static std::atomic<ATOM> g_awAtomComboLBox{0};
+static std::atomic<ATOM> g_awAtomAutoSuggest{0};
 
 static bool IsComboPopup(HWND hwnd)
 {
     ATOM cls = (ATOM)GetClassLongW(hwnd, GCW_ATOM);
     if (!cls) return false;
-    if (g_awAtomComboLBox   && cls == g_awAtomComboLBox)   return true;
-    if (g_awAtomAutoSuggest && cls == g_awAtomAutoSuggest) return true;
+    if (cls == g_awAtomComboLBox.load(std::memory_order_relaxed))   return true;
+    if (cls == g_awAtomAutoSuggest.load(std::memory_order_relaxed)) return true;
     WCHAR name[32] = {};
     GetClassNameW(hwnd, name, ARRAYSIZE(name));
     if (_wcsicmp(name, L"ComboLBox") == 0)
-        { g_awAtomComboLBox = cls; return true; }
+        { g_awAtomComboLBox.store(cls, std::memory_order_relaxed); return true; }
     if (_wcsicmp(name, L"Auto-Suggest Dropdown") == 0)
-        { g_awAtomAutoSuggest = cls; return true; }
+        { g_awAtomAutoSuggest.store(cls, std::memory_order_relaxed); return true; }
     return false;
 }
 
@@ -3494,7 +3510,7 @@ static bool ShellPopupAnimates(PopupKind kind)
     if (!g_createSharedThumbnail || g_unloading.load(std::memory_order_acquire) || !UIEffectsEnabled())
         return false;
     if (kind == kShellDropDown)
-        return MenuAnimationEnabled() && !MenuFadeEnabled();
+        return MenuAnimationEnabled();
     return (kind == kViewSlider || kind == kDateCalendar) && g_bComboEnabled.load(std::memory_order_relaxed);
 }
 
@@ -3979,7 +3995,7 @@ BOOL WINAPI AnimateWindow_hook(HWND hwnd, DWORD dwTime, DWORD dwFlags)
 
 #define HOOK_A_W(func) HOOK(func##A) HOOK(func##W)
 
-void Wh_ModSettingsChanged()
+static void LoadSettings()
 {
     // Invalida o cache de taxa de atualizacao — pode ter mudado se o utilizador
     // alterou a resolucao ou ligou/desligou um monitor entre chamadas.
@@ -4005,6 +4021,17 @@ void Wh_ModSettingsChanged()
 
     int iComboDuration = Wh_GetIntSetting(L"comboBox.animationDuration");
     g_uComboAnimDuration.store((iComboDuration > 0) ? (DWORD)iComboDuration : 0, std::memory_order_relaxed);
+
+    // -- Cantos --
+    g_bCustomCornerRadius.store(Wh_GetIntSetting(L"cornerRadius.enabled") != 0, std::memory_order_relaxed);
+    g_iSmallCornerRadius.store(std::max(Wh_GetIntSetting(L"cornerRadius.smallRadius"), 0), std::memory_order_relaxed);
+    g_iCornerRadius.store(std::max(Wh_GetIntSetting(L"cornerRadius.radius"), 0), std::memory_order_relaxed);
+}
+
+void Wh_ModSettingsChanged()
+{
+    LoadSettings();
+    UpdateSystemParameters(0);
 }
 
 BOOL Wh_ModInit()
@@ -4018,17 +4045,8 @@ BOOL Wh_ModInit()
     g_waitForCompositorClock = reinterpret_cast<WaitForCompositorClock_t>(
         GetProcAddress(GetModuleHandleW(L"dcomp.dll"), "DCompositionWaitForCompositorClock"));
 
-    Wh_ModSettingsChanged();
-
-    // Salva o estado atual de animacao e selection fade para restaurar no uninit
-    BOOL fEnabled = FALSE;
-    if (SystemParametersInfoW(SPI_GETMENUANIMATION, 0, &fEnabled, 0) && fEnabled)
-        Wh_SetIntValue(L"AnimateMenus", 1);
-
-    BOOL fSelFade = TRUE;
-    if (SystemParametersInfoW(SPI_GETSELECTIONFADE, 0, &fSelFade, 0))
-        Wh_SetIntValue(L"SelectionFade", fSelFade ? 1 : 0);
-
+    LoadSettings();
+    InitUserMenuAnimation();
     UpdateSystemParameters(USPF_ININIT);
 
     HOOK_A_W(DefWindowProc)
