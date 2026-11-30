@@ -43,8 +43,10 @@ the Home page already uses.
 
 **Classic context menu.** The mod detects the known Windows registry
 overrides for classic menus automatically. Use **Always use the classic
-context menu** only if another program forces classic menus without those
-registry overrides and the drive cards still show the modern menu.
+context menu** only if another tool, such as the
+[Classic context menu on Windows 11](https://windhawk.net/mods/explorer-context-menu-classic)
+mod, forces classic menus without those registry overrides and the drive
+cards still show the modern menu.
 
 **A quick technical note:** the mod reads Explorer's own WinUI page and
 inserts the section directly into it, without relying on XAML Diagnostics,
@@ -91,8 +93,10 @@ construída com o mesmo WinUI que o resto da Página Inicial já usa.
 
 **Menu de contexto clássico.** O mod detecta automaticamente os ajustes
 conhecidos do Registro que ativam o menu clássico. Use **Sempre usar o menu
-de contexto clássico** só se outro programa ativar o menu clássico por
-outro meio e os cards das unidades ainda mostrarem o menu moderno.
+de contexto clássico** só se outra ferramenta, como o mod
+[Classic context menu on Windows 11](https://windhawk.net/mods/explorer-context-menu-classic),
+ativar o menu clássico por outro meio e os cards das unidades ainda
+mostrarem o menu moderno.
 
 **Um detalhe técnico rápido:** o mod lê a própria página WinUI do Explorador
 e insere a seção diretamente nela, sem depender do XAML Diagnostics, então
@@ -140,8 +144,10 @@ construida con el mismo WinUI que ya usa el resto de la página de Inicio.
 
 **Menú contextual clásico.** El mod detecta automáticamente los ajustes
 conocidos del Registro que activan el menú clásico. Usa **Usar siempre el
-menú contextual clásico** solo si otro programa activa el menú clásico por
-otra vía y las tarjetas de las unidades aún muestran el menú moderno.
+menú contextual clásico** solo si otra herramienta, como el mod
+[Classic context menu on Windows 11](https://windhawk.net/mods/explorer-context-menu-classic),
+activa el menú clásico por otra vía y las tarjetas de las unidades aún
+muestran el menú moderno.
 
 **Un detalle técnico rápido:** el mod lee la propia página WinUI del
 Explorador e inserta la sección directamente en ella, sin depender de XAML
@@ -170,9 +176,9 @@ Shell.
   $name: Always use the classic context menu
   $name:pt: Sempre usar o menu de contexto clássico
   $name:es: Usar siempre el menú contextual clásico
-  $description: Enable only if another tool forces classic menus without the registry override and drive cards still show the modern menu.
-  $description:pt: Ative só se outra ferramenta força o menu clássico sem usar o Registro e os cards das unidades ainda mostram o menu moderno.
-  $description:es: Activa esta opción solo si otra herramienta fuerza el menú clásico sin usar el Registro y las tarjetas aún muestran el menú moderno.
+  $description: Enable only if a tool such as the "Classic context menu on Windows 11" mod forces classic menus without the registry override and drive cards still show the modern menu.
+  $description:pt: Ative só se uma ferramenta como o mod "Classic context menu on Windows 11" força o menu clássico sem usar o Registro e os cards das unidades ainda mostram o menu moderno.
+  $description:es: Activa esta opción solo si una herramienta como el mod "Classic context menu on Windows 11" fuerza el menú clásico sin usar el Registro y las tarjetas aún muestran el menú moderno.
 */
 // ==/WindhawkModSettings==
 
@@ -2835,8 +2841,9 @@ bool ShouldUseClassicDriveContextMenu() {
         return true;
     }
 
-    // An empty per-user COM server path is the classic-menu registry tweak.
-    // Recognize both modern menu handlers used by Explorer.
+    // The registry tweak masks Windows.UI.FileExplorer.dll COM registrations
+    // with empty per-user server paths. The second CLSID comes from the
+    // two-key workaround for the redesigned menu on newer Windows 11 builds.
     constexpr PCWSTR serverKeys[] = {
         LR"(Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32)",
         LR"(Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}\InprocServer32)",
