@@ -15,9 +15,7 @@
 
 Adds interactive 3D physical dices (classic 6-sided) to your Windows desktop. Use them for randomizing and games
 
-![Solar Dice 3D Demo](https://i.imgur.com/REPLACE_WITH_YOUR_GIF.gif)
-![Desktop Weather & Particles Overlay preview](https://raw.githubusercontent.com/alembiqspace/alembiq-dice-roll/blob/main/preview.png)
-
+![Solar Dice 3D Demo](https://raw.githubusercontent.com/alembiqspace/alembiq-dice-roll/main/preview.png)
 
 ## Features
 - **Interactive 3D Physics:** Grab and throw dice with your mouse or roll them from the menu.
