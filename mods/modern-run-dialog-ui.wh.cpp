@@ -740,7 +740,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:nl-NL: "Kleur in de indeling #RRGGBB, bijvoorbeeld #1E1E24. Leeg gebruikt de themakleur"
     $description:tr-TR: "#RRGGBB biçiminde bir renk, örneğin #1E1E24. Boş bırakılırsa tema rengi kullanılır"
     $description:hi-IN: "#RRGGBB फ़ॉर्मैट में रंग, जैसे #1E1E24। फ़ील्ड खाली होने पर थीम का रंग इस्तेमाल होगा"
-    $description:ar: "لون بالتنسيق ‎#RRGGBB‎، مثل ‎#1E1E24‎. يُستخدم لون النسق إذا تُرك الحقل فارغًا"
+    $description:ar: "لون بالتنسيق #RRGGBB، مثل #1E1E24. يُستخدم لون النسق إذا تُرك الحقل فارغًا"
   - customCornerRadius: -1
     $name: "Outer Corner Radius"
     $name:ru-RU: "Радиус внешних углов"
@@ -773,17 +773,17 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:th-TH: "ตั้งได้ตั้งแต่ -1 ถึง 28 px โดย -1 ใช้ค่าของธีม, 0 เป็นมุมฉาก, 14 เป็นมุมแบบ Windows และ 27 เป็นทรงแคปซูล"
     $description:id-ID: "Antara -1 dan 28 px. -1 mengikuti tema, 0 untuk sudut siku-siku, 14 untuk sudut gaya Windows, dan 27 untuk bentuk kapsul"
     $description:ms-MY: "Antara -1 hingga 28 px. -1 mengikut tema, 0 untuk sudut segi empat, 14 untuk sudut gaya Windows dan 27 untuk bentuk kapsul"
-    $description:fr-FR: "De -1 à 28 px. -1 suit le thème, 0 donne des angles droits, 14 reprend le style Windows et 27 donne une forme de capsule"
-    $description:de-DE: "Von -1 bis 28 px. -1 übernimmt das Design, 0 ergibt rechte Winkel, 14 entspricht dem Windows-Stil und 27 ergibt eine Kapselform"
-    $description:es-ES: "De -1 a 28 px. -1 sigue el tema, 0 da esquinas rectas, 14 usa el estilo de Windows y 27 da forma de cápsula"
-    $description:pt-BR: "De -1 a 28 px. -1 segue o tema, 0 deixa os cantos retos, 14 usa o estilo do Windows e 27 dá formato de cápsula"
-    $description:it-IT: "Da -1 a 28 px. -1 segue il tema, 0 lascia gli angoli retti, 14 usa lo stile di Windows e 27 crea una forma a capsula"
+    $description:fr-FR: "De -1 à 28 px. -1 suit le thème, 0 donne des angles droits, 14 reprend le style Windows et 27 donne une forme de capsule"
+    $description:de-DE: "Von -1 bis 28 px. -1 übernimmt das Design, 0 ergibt rechte Winkel, 14 entspricht dem Windows-Stil und 27 ergibt eine Kapselform"
+    $description:es-ES: "De -1 a 28 px. -1 sigue el tema, 0 da esquinas rectas, 14 usa el estilo de Windows y 27 da forma de cápsula"
+    $description:pt-BR: "De -1 a 28 px. -1 segue o tema, 0 deixa os cantos retos, 14 usa o estilo do Windows e 27 dá formato de cápsula"
+    $description:it-IT: "Da -1 a 28 px. -1 segue il tema, 0 lascia gli angoli retti, 14 usa lo stile di Windows e 27 crea una forma a capsula"
     $description:uk-UA: "Від -1 до 28 px. -1 — як у темі, 0 — прямі кути, 14 — як у Windows, 27 — капсула"
-    $description:pl-PL: "Od -1 do 28 px. -1 używa ustawienia motywu, 0 daje ostre narożniki, 14 odpowiada stylowi systemu Windows, a 27 nadaje kształt kapsuły"
-    $description:nl-NL: "Van -1 tot 28 px. -1 volgt het thema, 0 geeft rechte hoeken, 14 gebruikt de Windows-stijl en 27 geeft een capsulevorm"
+    $description:pl-PL: "Od -1 do 28 px. -1 używa ustawienia motywu, 0 daje ostre narożniki, 14 odpowiada stylowi systemu Windows, a 27 nadaje kształt kapsuły"
+    $description:nl-NL: "Van -1 tot 28 px. -1 volgt het thema, 0 geeft rechte hoeken, 14 gebruikt de Windows-stijl en 27 geeft een capsulevorm"
     $description:tr-TR: "-1 ile 28 px arası. -1 temayı izler, 0 köşeleri dik bırakır, 14 Windows köşelerini kullanır, 27 kapsül şekli verir"
     $description:hi-IN: "-1 से 28 px। -1 थीम के अनुसार, 0 चौकोर कोने, 14 Windows जैसे कोने और 27 कैप्सूल का आकार"
-    $description:ar: "من ‎-1‎ إلى ‎28 px‎. ‎-1‎ لتطبيق إعداد النسق، و0 لزوايا مربعة، و14 لزوايا بنمط Windows، و27 لشكل كبسولة"
+    $description:ar: "من -1 إلى 28 px. -1 لتطبيق إعداد النسق، و0 لزوايا مربعة، و14 لزوايا بنمط Windows، و27 لشكل كبسولة"
   - innerCornerRadius: "-1"
     $name: "Inner Corner Radius"
     $name:ru-RU: "Радиус внутренних углов"
@@ -816,17 +816,17 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:th-TH: "ความโค้งของมุมแถวที่ไฮไลต์ในประวัติ รายการแนะนำ และเมนูบริบท ตั้งได้ตั้งแต่ -1 ถึง 28 px"
     $description:id-ID: "Sudut baris yang disorot pada riwayat, saran, dan menu konteks. Antara -1 dan 28 px"
     $description:ms-MY: "Sudut baris yang diserlahkan dalam sejarah, cadangan dan menu konteks. Antara -1 hingga 28 px"
-    $description:fr-FR: "Angles des lignes mises en évidence dans l’historique, les suggestions et le menu contextuel. De -1 à 28 px"
-    $description:de-DE: "Ecken der hervorgehobenen Zeilen im Verlauf, in Vorschlägen und im Kontextmenü. Von -1 bis 28 px"
-    $description:es-ES: "Esquinas de las filas resaltadas en el historial, las sugerencias y el menú contextual. De -1 a 28 px"
-    $description:pt-BR: "Cantos das linhas realçadas no histórico, nas sugestões e no menu de contexto. De -1 a 28 px"
-    $description:it-IT: "Angoli delle righe evidenziate nella cronologia, nei suggerimenti e nel menu di scelta rapida. Da -1 a 28 px"
+    $description:fr-FR: "Angles des lignes mises en évidence dans l’historique, les suggestions et le menu contextuel. De -1 à 28 px"
+    $description:de-DE: "Ecken der hervorgehobenen Zeilen im Verlauf, in Vorschlägen und im Kontextmenü. Von -1 bis 28 px"
+    $description:es-ES: "Esquinas de las filas resaltadas en el historial, las sugerencias y el menú contextual. De -1 a 28 px"
+    $description:pt-BR: "Cantos das linhas realçadas no histórico, nas sugestões e no menu de contexto. De -1 a 28 px"
+    $description:it-IT: "Angoli delle righe evidenziate nella cronologia, nei suggerimenti e nel menu di scelta rapida. Da -1 a 28 px"
     $description:uk-UA: "Заокруглення виділених рядків у журналі, підказках і контекстному меню. Від -1 до 28 px"
-    $description:pl-PL: "Narożniki wyróżnionych wierszy w historii, sugestiach i menu kontekstowym. Od -1 do 28 px"
-    $description:nl-NL: "Hoeken van gemarkeerde rijen in de geschiedenis, suggesties en het snelmenu. Van -1 tot 28 px"
+    $description:pl-PL: "Narożniki wyróżnionych wierszy w historii, sugestiach i menu kontekstowym. Od -1 do 28 px"
+    $description:nl-NL: "Hoeken van gemarkeerde rijen in de geschiedenis, suggesties en het snelmenu. Van -1 tot 28 px"
     $description:tr-TR: "Geçmişte, önerilerde ve bağlam menüsünde vurgulanan satırların köşeleri. -1 ile 28 px arası"
     $description:hi-IN: "इतिहास, सुझावों और संदर्भ मेनू में हाइलाइट की गई पंक्तियों के कोने। -1 से 28 px"
-    $description:ar: "زوايا الصفوف المميزة في السجل والاقتراحات وقائمة السياق. من ‎-1‎ إلى ‎28 px‎"
+    $description:ar: "زوايا الصفوف المميزة في السجل والاقتراحات وقائمة السياق. من -1 إلى 28 px"
   - customBackgroundPath: ""
     $name: "Background Image"
     $name:ru-RU: "Фоновое изображение"
@@ -902,9 +902,9 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:th-TH: "ปรับความทึบของรูปภาพและพื้นหลังหน้าต่าง แม้ไม่ได้ตั้งรูปภาพพื้นหลัง ตั้งได้ 12–100% (ค่าเริ่มต้น 84%)"
     $description:id-ID: "Opasitas gambar dan latar belakang jendela, termasuk saat gambar belum dipilih. 12–100% (default 60%)"
     $description:ms-MY: "Kelegapan imej dan latar belakang tetingkap, walaupun tiada imej dipilih. 12–100% (lalai 84%)"
-    $description:fr-FR: "Opacité de l’image et du fond de la fenêtre, même sans image. 12–100 % (84 % par défaut)"
-    $description:de-DE: "Deckkraft von Bild und Fensterhintergrund, auch ohne Bild. 12–100 % (Standard: 84 %)"
-    $description:es-ES: "Opacidad de la imagen y del fondo de la ventana, incluso si no se ha elegido una imagen. 12–100 % (84 % de forma predeterminada)"
+    $description:fr-FR: "Opacité de l’image et du fond de la fenêtre, même sans image. 12–100 % (84 % par défaut)"
+    $description:de-DE: "Deckkraft von Bild und Fensterhintergrund, auch ohne Bild. 12–100 % (Standard: 84 %)"
+    $description:es-ES: "Opacidad de la imagen y del fondo de la ventana, incluso si no se ha elegido una imagen. 12–100 % (84 % de forma predeterminada)"
     $description:pt-BR: "Opacidade da imagem e do fundo da janela, mesmo sem imagem. 12–100% (padrão: 84%)"
     $description:it-IT: "Opacità dell’immagine e dello sfondo della finestra, anche senza immagine. 12–100% (84% per impostazione predefinita)"
     $description:uk-UA: "Непрозорість зображення й фону вікна, зокрема без зображення. 12–100% (за замовчуванням 84%)"
@@ -1483,7 +1483,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:nl-NL: "Randkleur in de standaardmodus. Gebruik #RRGGBB, bijvoorbeeld #4C566A. Leeg gebruikt de themakleur"
     $description:tr-TR: "Varsayılan moddaki kenarlık rengi. #RRGGBB biçimini kullanın, örneğin #4C566A. Boş bırakılırsa tema rengi kullanılır"
     $description:hi-IN: "डिफ़ॉल्ट मोड में बॉर्डर का रंग। #RRGGBB फ़ॉर्मैट इस्तेमाल करें, जैसे #4C566A। फ़ील्ड खाली होने पर थीम का रंग इस्तेमाल होगा"
-    $description:ar: "لون الإطار في الوضع الافتراضي. استخدم التنسيق ‎#RRGGBB‎، مثل ‎#4C566A‎. يُستخدم لون النسق إذا تُرك الحقل فارغًا"
+    $description:ar: "لون الإطار في الوضع الافتراضي. استخدم التنسيق #RRGGBB، مثل #4C566A. يُستخدم لون النسق إذا تُرك الحقل فارغًا"
   - windowBorderMode: default
     $name: "Window Borders"
     $name:ru-RU: "Рамки окон"
@@ -2449,17 +2449,17 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:th-TH: "ตั้งได้ตั้งแต่ 360 ถึง 1200 px หากตั้งเป็น 0 จะใช้ค่าตามอัตราส่วนอินเทอร์เฟซ"
     $description:id-ID: "Antara 360 dan 1200 px. Nilai 0 mengikuti skala antarmuka"
     $description:ms-MY: "Antara 360 hingga 1200 px. Nilai 0 mengikut skala antara muka"
-    $description:fr-FR: "De 360 à 1200 px. À 0, suit l’échelle de l’interface"
-    $description:de-DE: "Von 360 bis 1200 px. Bei 0 gilt die Skalierung der Oberfläche"
-    $description:es-ES: "De 360 a 1200 px. Con 0, se usa la escala de la interfaz"
-    $description:pt-BR: "De 360 a 1200 px. O valor 0 segue a escala da interface"
-    $description:it-IT: "Da 360 a 1200 px. Con 0 segue il ridimensionamento dell’interfaccia"
+    $description:fr-FR: "De 360 à 1200 px. À 0, suit l’échelle de l’interface"
+    $description:de-DE: "Von 360 bis 1200 px. Bei 0 gilt die Skalierung der Oberfläche"
+    $description:es-ES: "De 360 a 1200 px. Con 0, se usa la escala de la interfaz"
+    $description:pt-BR: "De 360 a 1200 px. O valor 0 segue a escala da interface"
+    $description:it-IT: "Da 360 a 1200 px. Con 0 segue il ridimensionamento dell’interfaccia"
     $description:uk-UA: "Від 360 до 1200 px. За значення 0 діє масштаб інтерфейсу"
-    $description:pl-PL: "Od 360 do 1200 px. Przy wartości 0 obowiązuje skala interfejsu"
-    $description:nl-NL: "Van 360 tot 1200 px. Bij 0 geldt de schaal van de interface"
+    $description:pl-PL: "Od 360 do 1200 px. Przy wartości 0 obowiązuje skala interfejsu"
+    $description:nl-NL: "Van 360 tot 1200 px. Bij 0 geldt de schaal van de interface"
     $description:tr-TR: "360 ile 1200 px arası. 0 seçilirse arayüz ölçeği kullanılır"
     $description:hi-IN: "360 से 1200 px। 0 होने पर इंटरफ़ेस का स्केल लागू होता है"
-    $description:ar: "من 360 إلى ‎1200 px‎. عند تعيين 0، يُستخدم مقياس الواجهة"
+    $description:ar: "من 360 إلى 1200 px. عند تعيين 0، يُستخدم مقياس الواجهة"
   - customBarHeight: 0
     $name: "Input Field Height"
     $name:ru-RU: "Высота поля ввода"
@@ -2492,17 +2492,17 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:th-TH: "ตั้งได้ตั้งแต่ 36 ถึง 96 px หากตั้งเป็น 0 จะใช้ค่าตามอัตราส่วนอินเทอร์เฟซ"
     $description:id-ID: "Antara 36 dan 96 px. Nilai 0 mengikuti skala antarmuka"
     $description:ms-MY: "Antara 36 hingga 96 px. Nilai 0 mengikut skala antara muka"
-    $description:fr-FR: "De 36 à 96 px. À 0, suit l’échelle de l’interface"
-    $description:de-DE: "Von 36 bis 96 px. Bei 0 gilt die Skalierung der Oberfläche"
-    $description:es-ES: "De 36 a 96 px. Con 0, se usa la escala de la interfaz"
-    $description:pt-BR: "De 36 a 96 px. O valor 0 segue a escala da interface"
-    $description:it-IT: "Da 36 a 96 px. Con 0 segue il ridimensionamento dell’interfaccia"
+    $description:fr-FR: "De 36 à 96 px. À 0, suit l’échelle de l’interface"
+    $description:de-DE: "Von 36 bis 96 px. Bei 0 gilt die Skalierung der Oberfläche"
+    $description:es-ES: "De 36 a 96 px. Con 0, se usa la escala de la interfaz"
+    $description:pt-BR: "De 36 a 96 px. O valor 0 segue a escala da interface"
+    $description:it-IT: "Da 36 a 96 px. Con 0 segue il ridimensionamento dell’interfaccia"
     $description:uk-UA: "Від 36 до 96 px. За значення 0 діє масштаб інтерфейсу"
-    $description:pl-PL: "Od 36 do 96 px. Przy wartości 0 obowiązuje skala interfejsu"
-    $description:nl-NL: "Van 36 tot 96 px. Bij 0 geldt de schaal van de interface"
+    $description:pl-PL: "Od 36 do 96 px. Przy wartości 0 obowiązuje skala interfejsu"
+    $description:nl-NL: "Van 36 tot 96 px. Bij 0 geldt de schaal van de interface"
     $description:tr-TR: "36 ile 96 px arası. 0 seçilirse arayüz ölçeği kullanılır"
     $description:hi-IN: "36 से 96 px। 0 होने पर इंटरफ़ेस का स्केल लागू होता है"
-    $description:ar: "من 36 إلى ‎96 px‎. عند تعيين 0، يُستخدم مقياس الواجهة"
+    $description:ar: "من 36 إلى 96 px. عند تعيين 0، يُستخدم مقياس الواجهة"
   - customFontSize: 0
     $name: "Font Size"
     $name:ru-RU: "Размер шрифта"
@@ -5744,7 +5744,7 @@ const RunSupplementalStrings& GetRunSupplementalStrings(std::wstring lang) {
             L"Ouvrir l’emplacement du fichier",
             L"Supprimer de l’historique",
             L"Saisir un mot-clé pour lancer une recherche Google dans le navigateur par défaut",
-            L"Rechercher sur Google : \"",
+            L"Rechercher sur Google : \"",
             L"La commande dépasse la longueur maximale.",
         }},
         {L"de", {
@@ -13649,17 +13649,17 @@ CornerRadiusStrings GetCornerRadiusStrings(const std::wstring& rawLang) {
     if (code == L"th") return { L"รัศมีมุมด้านนอก", L"รัศมีมุมด้านใน", L"ความโค้งของมุมแถวที่ไฮไลต์ในประวัติ รายการแนะนำ และเมนูบริบท ตั้งได้ตั้งแต่ -1 ถึง 28 px" };
     if (code == L"id") return { L"Radius sudut luar", L"Radius sudut dalam", L"Sudut baris yang disorot pada riwayat, saran, dan menu konteks. Antara -1 dan 28 px" };
     if (code == L"ms") return { L"Jejari sudut luar", L"Jejari sudut dalam", L"Sudut baris yang diserlahkan dalam sejarah, cadangan dan menu konteks. Antara -1 hingga 28 px" };
-    if (code == L"fr") return { L"Rayon des angles extérieurs", L"Rayon des angles intérieurs", L"Angles des lignes mises en évidence dans l’historique, les suggestions et le menu contextuel. De -1 à 28 px" };
-    if (code == L"de") return { L"Äußerer Eckenradius", L"Innerer Eckenradius", L"Ecken der hervorgehobenen Zeilen im Verlauf, in Vorschlägen und im Kontextmenü. Von -1 bis 28 px" };
-    if (code == L"es") return { L"Radio de las esquinas exteriores", L"Radio de las esquinas interiores", L"Esquinas de las filas resaltadas en el historial, las sugerencias y el menú contextual. De -1 a 28 px" };
-    if (code == L"pt") return { L"Raio dos cantos externos", L"Raio dos cantos internos", L"Cantos das linhas realçadas no histórico, nas sugestões e no menu de contexto. De -1 a 28 px" };
-    if (code == L"it") return { L"Raggio degli angoli esterni", L"Raggio degli angoli interni", L"Angoli delle righe evidenziate nella cronologia, nei suggerimenti e nel menu di scelta rapida. Da -1 a 28 px" };
+    if (code == L"fr") return { L"Rayon des angles extérieurs", L"Rayon des angles intérieurs", L"Angles des lignes mises en évidence dans l’historique, les suggestions et le menu contextuel. De -1 à 28 px" };
+    if (code == L"de") return { L"Äußerer Eckenradius", L"Innerer Eckenradius", L"Ecken der hervorgehobenen Zeilen im Verlauf, in Vorschlägen und im Kontextmenü. Von -1 bis 28 px" };
+    if (code == L"es") return { L"Radio de las esquinas exteriores", L"Radio de las esquinas interiores", L"Esquinas de las filas resaltadas en el historial, las sugerencias y el menú contextual. De -1 a 28 px" };
+    if (code == L"pt") return { L"Raio dos cantos externos", L"Raio dos cantos internos", L"Cantos das linhas realçadas no histórico, nas sugestões e no menu de contexto. De -1 a 28 px" };
+    if (code == L"it") return { L"Raggio degli angoli esterni", L"Raggio degli angoli interni", L"Angoli delle righe evidenziate nella cronologia, nei suggerimenti e nel menu di scelta rapida. Da -1 a 28 px" };
     if (code == L"uk") return { L"Радіус зовнішніх кутів", L"Радіус внутрішніх кутів", L"Заокруглення виділених рядків у журналі, підказках і контекстному меню. Від -1 до 28 px" };
-    if (code == L"pl") return { L"Promień narożników zewnętrznych", L"Promień narożników wewnętrznych", L"Narożniki wyróżnionych wierszy w historii, sugestiach i menu kontekstowym. Od -1 do 28 px" };
-    if (code == L"nl") return { L"Radius van buitenhoeken", L"Radius van binnenhoeken", L"Hoeken van gemarkeerde rijen in de geschiedenis, suggesties en het snelmenu. Van -1 tot 28 px" };
+    if (code == L"pl") return { L"Promień narożników zewnętrznych", L"Promień narożników wewnętrznych", L"Narożniki wyróżnionych wierszy w historii, sugestiach i menu kontekstowym. Od -1 do 28 px" };
+    if (code == L"nl") return { L"Radius van buitenhoeken", L"Radius van binnenhoeken", L"Hoeken van gemarkeerde rijen in de geschiedenis, suggesties en het snelmenu. Van -1 tot 28 px" };
     if (code == L"tr") return { L"Dış köşe yarıçapı", L"İç köşe yarıçapı", L"Geçmişte, önerilerde ve bağlam menüsünde vurgulanan satırların köşeleri. -1 ile 28 px arası" };
     if (code == L"hi") return { L"बाहरी कोनों की गोलाई", L"भीतरी कोनों की गोलाई", L"इतिहास, सुझावों और संदर्भ मेनू में हाइलाइट की गई पंक्तियों के कोने। -1 से 28 px" };
-    if (code == L"ar") return { L"نصف قطر الزوايا الخارجية", L"نصف قطر الزوايا الداخلية", L"زوايا الصفوف المميزة في السجل والاقتراحات وقائمة السياق. من ‎-1‎ إلى ‎28 px‎" };
+    if (code == L"ar") return { L"نصف قطر الزوايا الخارجية", L"نصف قطر الزوايا الداخلية", L"زوايا الصفوف المميزة في السجل والاقتراحات وقائمة السياق. من -1 إلى 28 px" };
     return { L"Outer Corner Radius", L"Inner Corner Radius", L"Corners of highlighted rows in history, suggestions, and the context menu. From -1 to 28 px" };
 }
 
@@ -14385,8 +14385,8 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Ensemble prédéfini de couleurs, de fond et d’arrondis", L"Mode de couleur", L"Suit les paramètres de Windows ou utilise le mode sélectionné",
         L"Couleurs, arrière-plan et angles", L"", L"Couleur d’arrière-plan",
         L"Couleur au format #RRGGBB, par exemple #1E1E24. Si le champ est vide, utilise la couleur du thème", L"Couleur de bordure", L"Couleur de bordure dans le mode par défaut. Utilisez le format #RRGGBB, par exemple #4C566A. Si le champ est vide, utilise la couleur du thème",
-        L"De -1 à 28 px. -1 suit le thème, 0 donne des angles droits, 14 reprend le style Windows et 27 donne une forme de capsule", L"Image d’arrière-plan", L"PNG, JPG, BMP, WebP ou GIF, jusqu’à 25 Mo",
-        L"En cours : ", L"Opacité de l’arrière-plan", L"Opacité de l’image et du fond de la fenêtre, même sans image. 12–100 % (84 % par défaut)",
+        L"De -1 à 28 px. -1 suit le thème, 0 donne des angles droits, 14 reprend le style Windows et 27 donne une forme de capsule", L"Image d’arrière-plan", L"PNG, JPG, BMP, WebP ou GIF, jusqu’à 25 Mo",
+        L"En cours : ", L"Opacité de l’arrière-plan", L"Opacité de l’image et du fond de la fenêtre, même sans image. 12–100 % (84 % par défaut)",
         L"Disposition et position", L"", L"Position de la fenêtre",
         L"En mode automatique, la disposition détermine la position", L"Mémoriser la position de la fenêtre", L"Rouvre la fenêtre à la dernière position enregistrée. Ctrl + 0 la réinitialise",
         L"Échelle de l’interface", L"Taille de la fenêtre, des éléments d’interface et du texte", L"Historique et fermeture",
@@ -14412,8 +14412,8 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Voreinstellung für Farben, Hintergrund und Eckenradius", L"Farbmodus", L"Übernimmt die Windows-Einstellungen oder den ausgewählten Modus",
         L"Farben, Hintergrund und Ecken", L"", L"Hintergrundfarbe",
         L"Farbe im Format #RRGGBB, zum Beispiel #1E1E24. Ein leeres Feld übernimmt die Designfarbe", L"Rahmenfarbe", L"Rahmenfarbe im Standardmodus. Format #RRGGBB, zum Beispiel #4C566A. Ein leeres Feld übernimmt die Designfarbe",
-        L"Von -1 bis 28 px. -1 übernimmt das Design, 0 ergibt rechte Winkel, 14 entspricht dem Windows-Stil und 27 ergibt eine Kapselform", L"Hintergrundbild", L"PNG, JPG, BMP, WebP oder GIF bis 25 MB",
-        L"Aktiv: ", L"Deckkraft des Hintergrunds", L"Deckkraft von Bild und Fensterhintergrund, auch ohne Bild. 12–100 % (Standard: 84 %)",
+        L"Von -1 bis 28 px. -1 übernimmt das Design, 0 ergibt rechte Winkel, 14 entspricht dem Windows-Stil und 27 ergibt eine Kapselform", L"Hintergrundbild", L"PNG, JPG, BMP, WebP oder GIF bis 25 MB",
+        L"Aktiv: ", L"Deckkraft des Hintergrunds", L"Deckkraft von Bild und Fensterhintergrund, auch ohne Bild. 12–100 % (Standard: 84 %)",
         L"Layout und Position", L"", L"Fensterposition",
         L"Im automatischen Modus bestimmt das Layout die Position", L"Fensterposition speichern", L"Öffnet das Fenster an der zuletzt gespeicherten Position. Strg + 0 setzt sie zurück",
         L"Skalierung der Oberfläche", L"Größe von Fenster, Steuerelementen und Text", L"Verlauf und Schließen",
@@ -14439,8 +14439,8 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Combinación predefinida de colores, fondo y redondeo de esquinas", L"Modo de color", L"Sigue la configuración de Windows o usa el modo seleccionado",
         L"Colores, fondo y esquinas", L"", L"Color de fondo",
         L"Color en formato #RRGGBB, por ejemplo #1E1E24. Si se deja vacío, se usa el color del tema", L"Color del borde", L"Color del borde en el modo predeterminado. Usa el formato #RRGGBB, por ejemplo #4C566A. Si se deja vacío, se usa el color del tema",
-        L"De -1 a 28 px. -1 sigue el tema, 0 da esquinas rectas, 14 usa el estilo de Windows y 27 da forma de cápsula", L"Imagen de fondo", L"PNG, JPG, BMP, WebP o GIF de hasta 25 MB",
-        L"Activo: ", L"Opacidad del fondo", L"Opacidad de la imagen y del fondo de la ventana, incluso si no se ha elegido una imagen. 12–100 % (84 % de forma predeterminada)",
+        L"De -1 a 28 px. -1 sigue el tema, 0 da esquinas rectas, 14 usa el estilo de Windows y 27 da forma de cápsula", L"Imagen de fondo", L"PNG, JPG, BMP, WebP o GIF de hasta 25 MB",
+        L"Activo: ", L"Opacidad del fondo", L"Opacidad de la imagen y del fondo de la ventana, incluso si no se ha elegido una imagen. 12–100 % (84 % de forma predeterminada)",
         L"Distribución y posición", L"", L"Posición de la ventana",
         L"En el modo automático, la distribución determina la posición", L"Recordar la posición de la ventana", L"Abre la ventana en la última posición guardada. Ctrl + 0 la restablece",
         L"Escala de la interfaz", L"Tamaño de la ventana, los controles y el texto", L"Historial y cierre",
@@ -14466,7 +14466,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Combinação predefinida de cores, fundo e arredondamento dos cantos", L"Modo de cor", L"Segue as configurações do Windows ou usa o modo selecionado",
         L"Cores, fundo e cantos", L"", L"Cor de fundo",
         L"Cor no formato #RRGGBB, por exemplo #1E1E24. Se o campo estiver vazio, usa a cor do tema", L"Cor da borda", L"Cor da borda no modo padrão. Use o formato #RRGGBB, por exemplo #4C566A. Se o campo estiver vazio, usa a cor do tema",
-        L"De -1 a 28 px. -1 segue o tema, 0 deixa os cantos retos, 14 usa o estilo do Windows e 27 dá formato de cápsula", L"Imagem de fundo", L"PNG, JPG, BMP, WebP ou GIF de até 25 MB",
+        L"De -1 a 28 px. -1 segue o tema, 0 deixa os cantos retos, 14 usa o estilo do Windows e 27 dá formato de cápsula", L"Imagem de fundo", L"PNG, JPG, BMP, WebP ou GIF de até 25 MB",
         L"Em uso: ", L"Opacidade do fundo", L"Opacidade da imagem e do fundo da janela, mesmo sem imagem. 12–100% (padrão: 84%)",
         L"Layout e posição", L"", L"Posição da janela",
         L"No modo automático, o layout determina a posição", L"Lembrar a posição da janela", L"Abre a janela na última posição salva. Ctrl + 0 a redefine",
@@ -14493,7 +14493,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Combinazione predefinita di colori, sfondo e arrotondamento degli angoli", L"Modalità colore", L"Usa le impostazioni di Windows o la modalità selezionata",
         L"Colori, sfondo e angoli", L"", L"Colore di sfondo",
         L"Colore in formato #RRGGBB, ad esempio #1E1E24. Lasciare vuoto per usare il colore del tema", L"Colore del bordo", L"Colore del bordo nella modalità predefinita. Usare il formato #RRGGBB, ad esempio #4C566A. Lasciare vuoto per usare il colore del tema",
-        L"Da -1 a 28 px. -1 segue il tema, 0 lascia gli angoli retti, 14 usa lo stile di Windows e 27 crea una forma a capsula", L"Immagine di sfondo", L"PNG, JPG, BMP, WebP o GIF fino a 25 MB",
+        L"Da -1 a 28 px. -1 segue il tema, 0 lascia gli angoli retti, 14 usa lo stile di Windows e 27 crea una forma a capsula", L"Immagine di sfondo", L"PNG, JPG, BMP, WebP o GIF fino a 25 MB",
         L"In uso: ", L"Opacità dello sfondo", L"Opacità dell’immagine e dello sfondo della finestra, anche senza immagine. 12–100% (84% per impostazione predefinita)",
         L"Layout e posizione", L"", L"Posizione della finestra",
         L"In modalità automatica, il layout determina la posizione", L"Memorizza la posizione della finestra", L"Apre la finestra nell’ultima posizione salvata. Ctrl + 0 la ripristina",
@@ -14547,7 +14547,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Zestaw kolorów, tła i zaokrągleń narożników", L"Tryb kolorów", L"Zgodnie z ustawieniami systemu Windows lub wybranym trybem",
         L"Kolory, tło i narożniki", L"", L"Kolor tła",
         L"Kolor w formacie #RRGGBB, np. #1E1E24. Puste pole oznacza kolor motywu", L"Kolor obramowania", L"Kolor obramowania w trybie domyślnym. Format #RRGGBB, np. #4C566A. Puste pole oznacza kolor motywu",
-        L"Od -1 do 28 px. -1 używa ustawienia motywu, 0 daje ostre narożniki, 14 odpowiada stylowi systemu Windows, a 27 nadaje kształt kapsuły", L"Obraz tła", L"PNG, JPG, BMP, WebP lub GIF do 25 MB",
+        L"Od -1 do 28 px. -1 używa ustawienia motywu, 0 daje ostre narożniki, 14 odpowiada stylowi systemu Windows, a 27 nadaje kształt kapsuły", L"Obraz tła", L"PNG, JPG, BMP, WebP lub GIF do 25 MB",
         L"Aktywny plik: ", L"Krycie tła", L"Krycie obrazu i tła okna, także bez obrazu. 12–100% (domyślnie 84%)",
         L"Układ i położenie", L"", L"Położenie okna",
         L"W trybie automatycznym położenie zależy od układu", L"Zapamiętaj położenie okna", L"Otwiera okno w ostatnim zapisanym położeniu. Ctrl + 0 przywraca położenie domyślne",
@@ -14574,7 +14574,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Voorinstelling voor kleuren, achtergrond en hoekafronding", L"Kleurmodus", L"Volgt de Windows-instellingen of gebruikt de gekozen modus",
         L"Kleuren, achtergrond en hoeken", L"", L"Achtergrondkleur",
         L"Kleur in de indeling #RRGGBB, bijvoorbeeld #1E1E24. Leeg gebruikt de themakleur", L"Randkleur", L"Randkleur in de standaardmodus. Gebruik #RRGGBB, bijvoorbeeld #4C566A. Leeg gebruikt de themakleur",
-        L"Van -1 tot 28 px. -1 volgt het thema, 0 geeft rechte hoeken, 14 gebruikt de Windows-stijl en 27 geeft een capsulevorm", L"Achtergrondafbeelding", L"PNG, JPG, BMP, WebP of GIF tot 25 MB",
+        L"Van -1 tot 28 px. -1 volgt het thema, 0 geeft rechte hoeken, 14 gebruikt de Windows-stijl en 27 geeft een capsulevorm", L"Achtergrondafbeelding", L"PNG, JPG, BMP, WebP of GIF tot 25 MB",
         L"Actief: ", L"Dekking van de achtergrond", L"Dekking van de afbeelding en de vensterachtergrond, ook zonder afbeelding. 12–100% (standaard 84%)",
         L"Indeling en positie", L"", L"Vensterpositie",
         L"In de automatische modus bepaalt de indeling de positie", L"Vensterpositie onthouden", L"Opent het venster op de laatst opgeslagen positie. Ctrl + 0 zet deze terug",
@@ -14654,8 +14654,8 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"النسق والأيقونات", L"", L"النسق",
         L"مجموعة جاهزة من الألوان والخلفية واستدارة الزوايا", L"وضع الألوان", L"يتبع إعدادات Windows أو الوضع المحدد يدويًا",
         L"الألوان والخلفية والزوايا", L"", L"لون الخلفية",
-        L"لون بالتنسيق ‎#RRGGBB‎، مثل ‎#1E1E24‎. يُستخدم لون النسق إذا تُرك الحقل فارغًا", L"لون الإطار", L"لون الإطار في الوضع الافتراضي. استخدم التنسيق ‎#RRGGBB‎، مثل ‎#4C566A‎. يُستخدم لون النسق إذا تُرك الحقل فارغًا",
-        L"من ‎-1‎ إلى ‎28 px‎. ‎-1‎ لتطبيق إعداد النسق، و0 لزوايا مربعة، و14 لزوايا بنمط Windows، و27 لشكل كبسولة", L"صورة الخلفية", L"ملف PNG أو JPG أو BMP أو WebP أو GIF بحجم يصل إلى 25 ميغابايت",
+        L"لون بالتنسيق #RRGGBB، مثل #1E1E24. يُستخدم لون النسق إذا تُرك الحقل فارغًا", L"لون الإطار", L"لون الإطار في الوضع الافتراضي. استخدم التنسيق #RRGGBB، مثل #4C566A. يُستخدم لون النسق إذا تُرك الحقل فارغًا",
+        L"من -1 إلى 28 px. -1 لتطبيق إعداد النسق، و0 لزوايا مربعة، و14 لزوايا بنمط Windows، و27 لشكل كبسولة", L"صورة الخلفية", L"ملف PNG أو JPG أو BMP أو WebP أو GIF بحجم يصل إلى 25 ميغابايت",
         L"الملف الحالي: ", L"عتامة الخلفية", L"عتامة الصورة وخلفية النافذة حتى عند عدم تعيين صورة. من 12٪ إلى 100٪ (الافتراضي 84٪)",
         L"التخطيط والموضع", L"", L"موضع النافذة",
         L"يحدد التخطيط موضع النافذة في الوضع التلقائي", L"تذكّر موضع النافذة", L"تُفتح النافذة في آخر موضع محفوظ. يعيد Ctrl + 0 تعيين الموضع",
