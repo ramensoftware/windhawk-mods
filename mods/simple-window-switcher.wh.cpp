@@ -9672,6 +9672,7 @@ struct SwsOwnerRestoreRequest {
     DWORD token{};
     ULONGLONG submittedAt{};
     bool nativeFallback{};
+    bool genie{};
 };
 // At most the selected root and its active popup need an owner handoff.
 static SwsOwnerRestoreRequest s_ownerRestoreRequests[2]{};
@@ -17160,6 +17161,38 @@ static bool HasShellNativeRestoreRequest(HWND hWnd) {
                        [hWnd](const ActivationWindow& request) { return request.Matches(hWnd); });
 }
 
+static BOOL CALLBACK FindWinMacGenieDock(HWND window, LPARAM parameter) {
+    if (!GetPropW(window, L"WinMac.Dock.GenieLookup.v3")) return TRUE;
+    *reinterpret_cast<bool*>(parameter) = true;
+    return FALSE;
+}
+
+static bool QueueWinMacGenieRestore(HWND hWnd, DWORD token) {
+    // The published lookup identifies a Dock with the v3 integration. The
+    // selected application must independently opt in to the restore command.
+    if (!token || !GlobalFindAtomW(L"WinMac.Dock.GenieLookup.v3")) return false;
+    bool dockFound = false;
+    EnumWindows(FindWinMacGenieDock, reinterpret_cast<LPARAM>(&dockFound));
+    if (!dockFound) return false;
+
+    for (auto& request : s_ownerRestoreRequests) {
+        if (request.window) continue;
+        const auto target = ActivationWindow::Capture(hWnd);
+        if (!target.window) return false;
+        static const UINT query = RegisterWindowMessageW(L"WinMac.Dock.GenieCanAnimate.v3");
+        DWORD_PTR supported = 0;
+        if (!query || !SendMessageTimeoutW(hWnd, query, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                                           40, &supported) || !supported ||
+            !target.Matches(hWnd) || !IsIconic(hWnd) ||
+            !PostMessageW(hWnd, WM_SYSCOMMAND, SC_RESTORE, 0)) {
+            return false;
+        }
+        request = {hWnd, target.process, target.thread, token, GetTickCount64(), false, true};
+        return true;
+    }
+    return false;
+}
+
 // A queued restore is not proof of activation. During a shell handoff wait
 // for Windows to process it before issuing any separate activation request.
 static bool RestoreWindowIfIconic(HWND hWnd) {
@@ -17184,6 +17217,12 @@ static bool RestoreWindowIfIconic(HWND hWnd) {
         const bool ownerRestoreActive = ownerActive == request.token;
         const bool animationActive = GetPropW(
             hWnd, SwsSelectionProtocol::OwnerAnimationProp) != nullptr;
+        if (request.genie && !IsIconic(hWnd)) {
+            DWORD cloaked = 0;
+            return GetTickCount64() - request.submittedAt < 1000 &&
+                   SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
+                   (cloaked & DWM_CLOAKED_APP);
+        }
         if (IsIconic(hWnd) &&
             GetTickCount64() - request.submittedAt >= 1000 &&
             !ownerRestoreActive && !animationActive) {
@@ -17220,7 +17259,8 @@ static bool RestoreWindowIfIconic(HWND hWnd) {
         }
     }
 
-    return QueueNativeWindowRestore(hWnd);
+    return (s_switchAnimationRestoring && QueueWinMacGenieRestore(hWnd, token)) ||
+           QueueNativeWindowRestore(hWnd);
 }
 
 // Only dismiss the flyout from this invocation, even if another shell surface
