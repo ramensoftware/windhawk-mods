@@ -29,7 +29,6 @@
 // @include         explorer.exe
 // @include         Taskmgr.exe
 // @include         windhawk.exe
-// @include         windhawk-mod.exe
 // @compilerOptions -ldwmapi -lgdi32 -luser32 -lshell32 -lshlwapi -lcomctl32 -lversion -limm32 -lcomdlg32 -ld2d1 -ldwrite -ladvapi32 -lole32 -luuid -lwindowscodecs -lruntimeobject -loleaut32
 // ==/WindhawkMod==
 // Build: 72
@@ -73,14 +72,14 @@ Shared options are available in both Modern Run Settings and Windhawk. In-app se
 
 ### Personalization
 
-- Choose a built-in theme, follow the Windows color mode or pick light or dark, and select the default icons or **Windows (Fluent)**.
+- Choose a built-in theme and follow the Windows color mode or pick light or dark.
 - Adjust the background color, opacity, and corner radii for panels and highlighted rows. Use a PNG, JPEG, BMP, WebP, or animated GIF as the background (up to 25 MB).
-- Set the border color. Window borders can use the theme, follow Windows, or be turned off. The standard context menu also has its own border setting and can inherit the window border.
+- Set the border color. Window borders can use the theme, follow Windows, or be turned off.
 
 ### Layout and position
 
 - Choose a layout, set the window position, and optionally remember it. Width can follow the layout or use **Narrow**, **Wide**, or a custom value. Adjust the window height, font size, and interface scale separately.
-- Hide **Browse**, **Run**, **Close**, or **Settings** in any layout. Hidden actions move to the right-click menu, which has **Standard** and **Windows (Fluent)** styles.
+- Hide **Browse**, **Run**, **Close**, or **Settings** in any layout. Hidden actions move to the right-click menu.
 
 ### Behavior
 
@@ -592,112 +591,6 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - auto: تلقائي
     - dark: داكن
     - light: فاتح
-  - iconSet: windows_fluent
-    $name: "Icons"
-    $name:ru-RU: "Иконки"
-    $name:vi-VN: "Bộ biểu tượng"
-    $name:zh-CN: "图标"
-    $name:zh-TW: "圖示"
-    $name:ja-JP: "アイコン"
-    $name:ko-KR: "아이콘"
-    $name:th-TH: "ไอคอน"
-    $name:id-ID: "Ikon"
-    $name:ms-MY: "Ikon"
-    $name:fr-FR: "Icônes"
-    $name:de-DE: "Symbole"
-    $name:es-ES: "Iconos"
-    $name:pt-BR: "Ícones"
-    $name:it-IT: "Icone"
-    $name:uk-UA: "Піктограми"
-    $name:pl-PL: "Ikony"
-    $name:nl-NL: "Pictogrammen"
-    $name:tr-TR: "Simgeler"
-    $name:hi-IN: "आइकन"
-    $name:ar: "الأيقونات"
-    $description: "Icon set for the window and context menu"
-    $description:ru-RU: "Набор значков для окна и контекстного меню"
-    $description:vi-VN: "Chọn bộ biểu tượng cho hộp thoại Run và menu chuột phải"
-    $description:zh-CN: "窗口和上下文菜单的图标组"
-    $description:zh-TW: "視窗與快顯功能表使用的圖示組"
-    $description:ja-JP: "ウィンドウとコンテキスト メニューで使用するアイコン"
-    $description:ko-KR: "창과 상황에 맞는 메뉴에 사용할 아이콘 모음"
-    $description:th-TH: "ชุดไอคอนสำหรับหน้าต่างและเมนูบริบท"
-    $description:id-ID: "Set ikon untuk jendela dan menu konteks"
-    $description:ms-MY: "Set ikon untuk tetingkap dan menu konteks"
-    $description:fr-FR: "Jeu d’icônes de la fenêtre et du menu contextuel"
-    $description:de-DE: "Symbolsatz für Fenster und Kontextmenü"
-    $description:es-ES: "Conjunto de iconos de la ventana y del menú contextual"
-    $description:pt-BR: "Conjunto de ícones da janela e do menu de contexto"
-    $description:it-IT: "Set di icone per la finestra e il menu di scelta rapida"
-    $description:uk-UA: "Набір піктограм для вікна й контекстного меню"
-    $description:pl-PL: "Zestaw ikon okna i menu kontekstowego"
-    $description:nl-NL: "Pictogrammenset voor het venster en het snelmenu"
-    $description:tr-TR: "Pencere ve bağlam menüsü simgeleri"
-    $description:hi-IN: "विंडो और संदर्भ मेनू के आइकन"
-    $description:ar: "مجموعة أيقونات النافذة وقائمة السياق"
-    $options:
-    - default: Default
-    - windows_fluent: Windows (Fluent)
-    $options:ru-RU:
-    - default: По умолчанию
-    - windows_fluent: Windows (Fluent)
-    $options:vi-VN:
-    - default: Mặc định
-    - windows_fluent: Windows (Fluent)
-    $options:zh-CN:
-    - default: 默认
-    - windows_fluent: Windows (Fluent)
-    $options:zh-TW:
-    - default: 預設
-    - windows_fluent: Windows (Fluent)
-    $options:ja-JP:
-    - default: 既定
-    - windows_fluent: Windows (Fluent)
-    $options:ko-KR:
-    - default: 기본값
-    - windows_fluent: Windows (Fluent)
-    $options:th-TH:
-    - default: ค่าเริ่มต้น
-    - windows_fluent: Windows (Fluent)
-    $options:id-ID:
-    - default: Default
-    - windows_fluent: Windows (Fluent)
-    $options:ms-MY:
-    - default: Lalai
-    - windows_fluent: Windows (Fluent)
-    $options:fr-FR:
-    - default: Par défaut
-    - windows_fluent: Windows (Fluent)
-    $options:de-DE:
-    - default: Standard
-    - windows_fluent: Windows (Fluent)
-    $options:es-ES:
-    - default: Predeterminado
-    - windows_fluent: Windows (Fluent)
-    $options:pt-BR:
-    - default: Padrão
-    - windows_fluent: Windows (Fluent)
-    $options:it-IT:
-    - default: Predefinito
-    - windows_fluent: Windows (Fluent)
-    $options:uk-UA:
-    - default: За замовчуванням
-    - windows_fluent: Windows (Fluent)
-    $options:pl-PL:
-    - default: Domyślne
-    - windows_fluent: Windows (Fluent)
-    $options:nl-NL:
-    - default: Standaard
-    - windows_fluent: Windows (Fluent)
-    $options:tr-TR:
-    - default: Varsayılan
-    - windows_fluent: Windows (Fluent)
-    $options:hi-IN:
-    - default: डिफ़ॉल्ट
-    - windows_fluent: Windows (Fluent)
-    $options:ar:
-    - default: افتراضي
-    - windows_fluent: Windows (Fluent)
   - customBgColor: ""
     $name: "Background Color"
     $name:ru-RU: "Цвет фона"
@@ -806,27 +699,27 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $name:tr-TR: "İç köşe yarıçapı"
     $name:hi-IN: "भीतरी कोनों की गोलाई"
     $name:ar: "نصف قطر الزوايا الداخلية"
-    $description: "Corners of highlighted rows in history, suggestions, and the context menu. From -1 to 28 px"
-    $description:ru-RU: "Углы выделения строк в истории, подсказках и контекстном меню; от -1 до 28 px"
-    $description:vi-VN: "Độ bo góc của các dòng được chọn trong lịch sử, gợi ý và menu chuột phải (-1 đến 28 px)"
-    $description:zh-CN: "历史记录、建议列表和上下文菜单中高亮行的圆角。范围为 -1 至 28 px"
-    $description:zh-TW: "歷程記錄、建議清單與快顯功能表中醒目提示列的圓角。範圍為 -1 至 28 px"
-    $description:ja-JP: "履歴、候補一覧、コンテキスト メニューの強調表示行の角の丸み。範囲は -1 ～ 28 px"
-    $description:ko-KR: "기록, 추천 목록 및 상황에 맞는 메뉴에서 강조 표시되는 행의 모서리입니다. 범위는 -1~28 px입니다"
-    $description:th-TH: "ความโค้งของมุมแถวที่ไฮไลต์ในประวัติ รายการแนะนำ และเมนูบริบท ตั้งได้ตั้งแต่ -1 ถึง 28 px"
-    $description:id-ID: "Sudut baris yang disorot pada riwayat, saran, dan menu konteks. Antara -1 dan 28 px"
-    $description:ms-MY: "Sudut baris yang diserlahkan dalam sejarah, cadangan dan menu konteks. Antara -1 hingga 28 px"
-    $description:fr-FR: "Angles des lignes mises en évidence dans l’historique, les suggestions et le menu contextuel. De -1 à 28 px"
-    $description:de-DE: "Ecken der hervorgehobenen Zeilen im Verlauf, in Vorschlägen und im Kontextmenü. Von -1 bis 28 px"
-    $description:es-ES: "Esquinas de las filas resaltadas en el historial, las sugerencias y el menú contextual. De -1 a 28 px"
-    $description:pt-BR: "Cantos das linhas realçadas no histórico, nas sugestões e no menu de contexto. De -1 a 28 px"
-    $description:it-IT: "Angoli delle righe evidenziate nella cronologia, nei suggerimenti e nel menu di scelta rapida. Da -1 a 28 px"
-    $description:uk-UA: "Заокруглення виділених рядків у журналі, підказках і контекстному меню. Від -1 до 28 px"
-    $description:pl-PL: "Narożniki wyróżnionych wierszy w historii, sugestiach i menu kontekstowym. Od -1 do 28 px"
-    $description:nl-NL: "Hoeken van gemarkeerde rijen in de geschiedenis, suggesties en het snelmenu. Van -1 tot 28 px"
-    $description:tr-TR: "Geçmişte, önerilerde ve bağlam menüsünde vurgulanan satırların köşeleri. -1 ile 28 px arası"
-    $description:hi-IN: "इतिहास, सुझावों और संदर्भ मेनू में हाइलाइट की गई पंक्तियों के कोने। -1 से 28 px"
-    $description:ar: "زوايا الصفوف المميزة في السجل والاقتراحات وقائمة السياق. من -1 إلى 28 px"
+    $description: "Corners of highlighted rows in history and suggestions. From -1 to 28 px"
+    $description:ru-RU: "Углы выделения строк в истории и подсказках; от -1 до 28 px"
+    $description:vi-VN: "Độ bo góc của các dòng được chọn trong lịch sử và gợi ý (-1 đến 28 px)"
+    $description:zh-CN: "历史记录和建议列表中高亮行的圆角。范围为 -1 至 28 px"
+    $description:zh-TW: "歷程記錄與建議清單中醒目提示列的圓角。範圍為 -1 至 28 px"
+    $description:ja-JP: "履歴および候補一覧の強調表示行の角の丸み。範囲は -1 ～ 28 px"
+    $description:ko-KR: "기록 및 추천 목록에서 강조 표시되는 행의 모서리입니다. 범위는 -1~28 px입니다"
+    $description:th-TH: "ความโค้งของมุมแถวที่ไฮไลต์ในประวัติและรายการแนะนำ ตั้งได้ตั้งแต่ -1 ถึง 28 px"
+    $description:id-ID: "Sudut baris yang disorot pada riwayat dan saran. Antara -1 dan 28 px"
+    $description:ms-MY: "Sudut baris yang diserlahkan dalam sejarah dan cadangan. Antara -1 hingga 28 px"
+    $description:fr-FR: "Angles des lignes mises en évidence dans l’historique et les suggestions. De -1 à 28 px"
+    $description:de-DE: "Ecken der hervorgehobenen Zeilen im Verlauf und in Vorschlägen. Von -1 bis 28 px"
+    $description:es-ES: "Esquinas de las filas resaltadas en el historial y las sugerencias. De -1 a 28 px"
+    $description:pt-BR: "Cantos das linhas realçadas no histórico e nas sugestões. De -1 a 28 px"
+    $description:it-IT: "Angoli delle righe evidenziate nella cronologia e nei suggerimenti. Da -1 a 28 px"
+    $description:uk-UA: "Заокруглення виділених рядків у журналі й підказках. Від -1 до 28 px"
+    $description:pl-PL: "Narożniki wyróżnionych wierszy w historii i sugestiach. Od -1 do 28 px"
+    $description:nl-NL: "Hoeken van gemarkeerde rijen in de geschiedenis en suggesties. Van -1 tot 28 px"
+    $description:tr-TR: "Geçmişte ve önerilerde vurgulanan satırların köşeleri. -1 ile 28 px arası"
+    $description:hi-IN: "इतिहास और सुझावों में हाइलाइट की गई पंक्तियों के कोने। -1 से 28 px"
+    $description:ar: "زوايا الصفوف المميزة في السجل والاقتراحات. من -1 إلى 28 px"
   - customBackgroundPath: ""
     $name: "Background Image"
     $name:ru-RU: "Фоновое изображение"
@@ -1611,176 +1504,6 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - default: افتراضي
     - windows: حسب Windows
     - off: إيقاف
-  - menuBorderMode: default
-    $name: "Menu Borders"
-    $name:ru-RU: "Рамки меню"
-    $name:vi-VN: "Viền menu chuột phải"
-    $name:zh-CN: "菜单边框"
-    $name:zh-TW: "功能表邊框"
-    $name:ja-JP: "メニューの枠線"
-    $name:ko-KR: "메뉴 테두리"
-    $name:th-TH: "เส้นขอบเมนู"
-    $name:id-ID: "Bingkai menu"
-    $name:ms-MY: "Sempadan menu"
-    $name:fr-FR: "Bordures du menu"
-    $name:de-DE: "Menürahmen"
-    $name:es-ES: "Bordes del menú"
-    $name:pt-BR: "Bordas do menu"
-    $name:it-IT: "Bordi del menu"
-    $name:uk-UA: "Рамка меню"
-    $name:pl-PL: "Obramowanie menu"
-    $name:nl-NL: "Menuranden"
-    $name:tr-TR: "Menü kenarlığı"
-    $name:hi-IN: "मेनू का बॉर्डर"
-    $name:ar: "إطار القائمة"
-    $description: "Color and visibility of the context menu border"
-    $description:ru-RU: "Цвет и видимость рамки контекстного меню"
-    $description:vi-VN: "Màu và chế độ hiển thị viền của menu chuột phải"
-    $description:zh-CN: "上下文菜单边框的颜色和显示方式"
-    $description:zh-TW: "快顯功能表邊框的色彩與顯示方式"
-    $description:ja-JP: "コンテキスト メニューの枠線の色と表示設定"
-    $description:ko-KR: "상황에 맞는 메뉴의 테두리 색 및 표시 여부"
-    $description:th-TH: "สีและการแสดงเส้นขอบของเมนูบริบท"
-    $description:id-ID: "Warna dan visibilitas bingkai menu konteks"
-    $description:ms-MY: "Warna dan keterlihatan sempadan menu konteks"
-    $description:fr-FR: "Couleur et visibilité de la bordure du menu contextuel"
-    $description:de-DE: "Farbe und Sichtbarkeit des Kontextmenürahmens"
-    $description:es-ES: "Color y visibilidad del borde del menú contextual"
-    $description:pt-BR: "Cor e visibilidade da borda do menu de contexto"
-    $description:it-IT: "Colore e visibilità del bordo del menu di scelta rapida"
-    $description:uk-UA: "Колір і видимість рамки контекстного меню"
-    $description:pl-PL: "Kolor i widoczność obramowania menu kontekstowego"
-    $description:nl-NL: "Kleur en zichtbaarheid van de rand van het snelmenu"
-    $description:tr-TR: "Bağlam menüsü kenarlığının rengi ve görünürlüğü"
-    $description:hi-IN: "संदर्भ मेनू के बॉर्डर का रंग और दृश्यता"
-    $description:ar: "لون إطار قائمة السياق وظهوره"
-    $options:
-    - default: Default
-    - window: Same as window
-    - windows: Windows-defined
-    - off: Off
-    $options:ru-RU:
-    - default: По умолчанию
-    - window: Как у окна
-    - windows: Определено Windows
-    - off: Отключены
-    $options:vi-VN:
-    - default: Mặc định
-    - window: Giống cửa sổ
-    - windows: Theo Windows
-    - off: Tắt
-    $options:zh-CN:
-    - default: 默认
-    - window: 与窗口相同
-    - windows: 由 Windows 决定
-    - off: 关闭
-    $options:zh-TW:
-    - default: 預設
-    - window: 與視窗相同
-    - windows: 依 Windows 設定
-    - off: 關閉
-    $options:ja-JP:
-    - default: 既定
-    - window: ウィンドウと同じ
-    - windows: Windows に従う
-    - off: オフ
-    $options:ko-KR:
-    - default: 기본값
-    - window: 창과 동일
-    - windows: Windows 설정 따르기
-    - off: 끔
-    $options:th-TH:
-    - default: ค่าเริ่มต้น
-    - window: เหมือนหน้าต่าง
-    - windows: ตาม Windows
-    - off: ปิด
-    $options:id-ID:
-    - default: Default
-    - window: Sama seperti jendela
-    - windows: Mengikuti Windows
-    - off: Nonaktif
-    $options:ms-MY:
-    - default: Lalai
-    - window: Sama seperti tetingkap
-    - windows: Mengikut Windows
-    - off: Mati
-    $options:fr-FR:
-    - default: Par défaut
-    - window: Comme la fenêtre
-    - windows: Définies par Windows
-    - off: Désactivées
-    $options:de-DE:
-    - default: Standard
-    - window: Wie beim Fenster
-    - windows: Von Windows festgelegt
-    - off: Aus
-    $options:es-ES:
-    - default: Predeterminado
-    - window: Igual que la ventana
-    - windows: Según Windows
-    - off: Desactivados
-    $options:pt-BR:
-    - default: Padrão
-    - window: Igual à janela
-    - windows: Definidas pelo Windows
-    - off: Desativadas
-    $options:it-IT:
-    - default: Predefinito
-    - window: Come per la finestra
-    - windows: Definiti da Windows
-    - off: Disattivati
-    $options:uk-UA:
-    - default: За замовчуванням
-    - window: Як у вікна
-    - windows: За параметрами Windows
-    - off: Вимкнено
-    $options:pl-PL:
-    - default: Domyślne
-    - window: Tak jak w oknie
-    - windows: Według ustawień systemu Windows
-    - off: Wyłączone
-    $options:nl-NL:
-    - default: Standaard
-    - window: Zoals bij het venster
-    - windows: Volgens Windows
-    - off: Uit
-    $options:tr-TR:
-    - default: Varsayılan
-    - window: Pencereyle aynı
-    - windows: Windows’a göre
-    - off: Kapalı
-    $options:hi-IN:
-    - default: डिफ़ॉल्ट
-    - window: विंडो जैसा
-    - windows: Windows के अनुसार
-    - off: बंद
-    $options:ar:
-    - default: افتراضي
-    - window: مثل النافذة
-    - windows: حسب Windows
-    - off: إيقاف
-  $name: "Borders"
-  $name:ru-RU: "Рамки"
-  $name:vi-VN: "Viền"
-  $name:zh-CN: "边框"
-  $name:zh-TW: "邊框"
-  $name:ja-JP: "枠線"
-  $name:ko-KR: "테두리"
-  $name:th-TH: "เส้นขอบ"
-  $name:id-ID: "Bingkai"
-  $name:ms-MY: "Sempadan"
-  $name:fr-FR: "Bordures"
-  $name:de-DE: "Rahmen"
-  $name:es-ES: "Bordes"
-  $name:pt-BR: "Bordas"
-  $name:it-IT: "Bordi"
-  $name:uk-UA: "Рамки"
-  $name:pl-PL: "Obramowanie"
-  $name:nl-NL: "Randen"
-  $name:tr-TR: "Kenarlıklar"
-  $name:hi-IN: "बॉर्डर"
-  $name:ar: "الإطارات"
-
 - layoutGroup:
   - dialogPosition: auto
     $name: "Window Position"
@@ -2184,112 +1907,6 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - classic: كلاسيكي
     - pill: مدمج (كبسولة)
     - fluent: Fluent
-  - contextMenuStyle: windows_fluent
-    $name: "Context Menu Style"
-    $name:ru-RU: "Стиль контекстного меню"
-    $name:vi-VN: "Kiểu menu chuột phải"
-    $name:zh-CN: "上下文菜单样式"
-    $name:zh-TW: "快顯功能表樣式"
-    $name:ja-JP: "コンテキスト メニューのスタイル"
-    $name:ko-KR: "상황에 맞는 메뉴 스타일"
-    $name:th-TH: "รูปแบบเมนูบริบท"
-    $name:id-ID: "Gaya menu konteks"
-    $name:ms-MY: "Gaya menu konteks"
-    $name:fr-FR: "Style du menu contextuel"
-    $name:de-DE: "Kontextmenüstil"
-    $name:es-ES: "Estilo del menú contextual"
-    $name:pt-BR: "Estilo do menu de contexto"
-    $name:it-IT: "Stile del menu di scelta rapida"
-    $name:uk-UA: "Стиль контекстного меню"
-    $name:pl-PL: "Styl menu kontekstowego"
-    $name:nl-NL: "Stijl van het snelmenu"
-    $name:tr-TR: "Bağlam menüsü stili"
-    $name:hi-IN: "संदर्भ मेनू की शैली"
-    $name:ar: "نمط قائمة السياق"
-    $description: "Appearance of the right-click menu"
-    $description:ru-RU: "Оформление меню при нажатии правой кнопки мыши"
-    $description:vi-VN: "Giao diện hiển thị của menu khi bấm chuột phải"
-    $description:zh-CN: "右键菜单的外观"
-    $description:zh-TW: "按右鍵時顯示的功能表外觀"
-    $description:ja-JP: "右クリック メニューの外観"
-    $description:ko-KR: "마우스 오른쪽 단추 메뉴의 모양"
-    $description:th-TH: "ลักษณะของเมนูที่เปิดด้วยการคลิกขวา"
-    $description:id-ID: "Tampilan menu klik kanan"
-    $description:ms-MY: "Rupa menu klik kanan"
-    $description:fr-FR: "Apparence du menu qui s’ouvre avec le clic droit"
-    $description:de-DE: "Darstellung des Menüs beim Rechtsklick"
-    $description:es-ES: "Apariencia del menú que se abre con el botón derecho"
-    $description:pt-BR: "Aparência do menu que abre com o botão direito"
-    $description:it-IT: "Aspetto del menu che si apre con il pulsante destro"
-    $description:uk-UA: "Вигляд меню, що відкривається правою кнопкою миші"
-    $description:pl-PL: "Wygląd menu otwieranego prawym przyciskiem myszy"
-    $description:nl-NL: "Uiterlijk van het snelmenu bij rechtsklikken"
-    $description:tr-TR: "Sağ tıklama menüsünün görünümü"
-    $description:hi-IN: "राइट-क्लिक मेनू का रूप"
-    $description:ar: "مظهر قائمة النقر بزر الماوس الأيمن"
-    $options:
-    - standard: Standard
-    - windows_fluent: Windows (Fluent)
-    $options:ru-RU:
-    - standard: Обычный
-    - windows_fluent: Windows (Fluent)
-    $options:vi-VN:
-    - standard: Tiêu chuẩn
-    - windows_fluent: Windows (Fluent)
-    $options:zh-CN:
-    - standard: 标准
-    - windows_fluent: Windows (Fluent)
-    $options:zh-TW:
-    - standard: 標準
-    - windows_fluent: Windows (Fluent)
-    $options:ja-JP:
-    - standard: 標準
-    - windows_fluent: Windows (Fluent)
-    $options:ko-KR:
-    - standard: 표준
-    - windows_fluent: Windows (Fluent)
-    $options:th-TH:
-    - standard: มาตรฐาน
-    - windows_fluent: Windows (Fluent)
-    $options:id-ID:
-    - standard: Standar
-    - windows_fluent: Windows (Fluent)
-    $options:ms-MY:
-    - standard: Standard
-    - windows_fluent: Windows (Fluent)
-    $options:fr-FR:
-    - standard: Standard
-    - windows_fluent: Windows (Fluent)
-    $options:de-DE:
-    - standard: Standard
-    - windows_fluent: Windows (Fluent)
-    $options:es-ES:
-    - standard: Estándar
-    - windows_fluent: Windows (Fluent)
-    $options:pt-BR:
-    - standard: Padrão
-    - windows_fluent: Windows (Fluent)
-    $options:it-IT:
-    - standard: Standard
-    - windows_fluent: Windows (Fluent)
-    $options:uk-UA:
-    - standard: Стандартний
-    - windows_fluent: Windows (Fluent)
-    $options:pl-PL:
-    - standard: Standardowy
-    - windows_fluent: Windows (Fluent)
-    $options:nl-NL:
-    - standard: Standaard
-    - windows_fluent: Windows (Fluent)
-    $options:tr-TR:
-    - standard: Standart
-    - windows_fluent: Windows (Fluent)
-    $options:hi-IN:
-    - standard: मानक
-    - windows_fluent: Windows (Fluent)
-    $options:ar:
-    - standard: قياسي
-    - windows_fluent: Windows (Fluent)
   - dialogWidthPreset: default
     $name: "Window Width"
     $name:ru-RU: "Ширина окна"
@@ -4018,7 +3635,6 @@ bool g_glassCpuSupported = false;
 
 enum class SurfaceTheme { Glass, Blur, Solid };
 enum class ColorMode { Auto, Dark, Light };
-enum class IconSet { Default, WindowsFluent };
 
 struct LocalizedStrings {
     const wchar_t* placeholder;
@@ -4077,25 +3693,9 @@ constexpr int GetLayoutWidthDip(DialogLayout layout, DialogWidthPreset preset) {
 constexpr int FitDialogWidth(int requested, int controlWidth, int scaledInputMinimum) {
     return (std::max)(requested, controlWidth + (std::max)(100, scaledInputMinimum));
 }
-enum class ContextMenuStyle { Standard, WindowsFluent };
 enum class WindowBorderMode { Default, Windows, Off };
-enum class ContextMenuBorderMode { Default, Window, Windows, Off };
 
 constexpr std::array<const wchar_t*, 3> kWindowBorderModeValues{L"default", L"windows", L"off"};
-constexpr std::array<const wchar_t*, 4> kContextMenuBorderModeValues{
-    L"default", L"window", L"windows", L"off"
-};
-
-constexpr std::optional<WindowBorderMode> ResolveContextMenuWindowBorderMode(
-    ContextMenuBorderMode mode, WindowBorderMode windowMode) {
-    switch (mode) {
-        case ContextMenuBorderMode::Window: return windowMode;
-        case ContextMenuBorderMode::Windows: return WindowBorderMode::Windows;
-        case ContextMenuBorderMode::Off: return WindowBorderMode::Off;
-        case ContextMenuBorderMode::Default: return std::nullopt;
-    }
-    return std::nullopt;
-}
 
 constexpr WindowBorderMode ResolveWindowBorderMode(WindowBorderMode mode, bool highContrast) {
     return highContrast && mode == WindowBorderMode::Default ? WindowBorderMode::Off : mode;
@@ -4141,7 +3741,6 @@ struct ModSettings {
     std::wstring themePreset = L"windows_blur";
     SurfaceTheme surfaceTheme = SurfaceTheme::Blur;
     ColorMode colorMode = ColorMode::Auto;
-    IconSet iconSet = IconSet::WindowsFluent;
     std::wstring customBgColor;
     std::wstring customBorderColor;
     WindowBorderMode windowBorderMode = WindowBorderMode::Default;
@@ -4150,8 +3749,6 @@ struct ModSettings {
     std::wstring dialogPosition = L"auto";
     DialogLayout dialogLayout = DialogLayout::Classic;
     DialogWidthPreset dialogWidthPreset = DialogWidthPreset::Default;
-    ContextMenuStyle contextMenuStyle = ContextMenuStyle::WindowsFluent;
-    ContextMenuBorderMode menuBorderMode = ContextMenuBorderMode::Default;
     HiddenActions hiddenActions{};
     bool rememberPosition = false;
     int uiScalePercent = 100;
@@ -4350,13 +3947,9 @@ bool g_isTaskManagerProcess = false;
 UINT g_msgOpenSettings = 0;
 static constexpr const wchar_t* kSettingsHostClassName  = L"WindhawkModernRunSettingsHost_v7";
 static constexpr const wchar_t* kWin11SettingsClassName = L"WindhawkModernRunWin11Settings_v6";
-constexpr UINT kCheckSettingsHostIdle = WM_APP + 0x61;
-constexpr UINT_PTR kTimerSettingsHostIdle = 1;
-constexpr UINT kSettingsStartupTimeoutMs = 8000;
 bool g_settingsHostClassRegistered = false;
 bool g_win11SettingsClassRegistered = false;
 std::atomic<HWND> g_hSettingsHostWnd{nullptr};
-bool g_isPersistentToolHost = false;
 std::atomic<HWND> g_hWin11SettingsWnd{nullptr};
 HANDLE g_hSettingsHostThread = nullptr;
 DWORD g_settingsHostThreadId = 0;
@@ -4430,7 +4023,6 @@ constexpr float descriptionSize = 11.5f;
 constexpr UINT_PTR kTimerCaret              = 9010;
 constexpr UINT_PTR kTimerLuminance          = 9011;
 constexpr UINT_PTR kTimerOpenAnim           = 9014;
-constexpr UINT_PTR kTimerOpenSettings       = 9016;
 constexpr UINT_PTR kTimerBgMedia            = 9012;
 constexpr int kModernEditId         = 9901;
 constexpr size_t kMaxMruEntries     = kMaxHistoryItems;
@@ -6355,10 +5947,7 @@ struct WindhawkRawSnapshot {
     int backgroundOpacityPercent = kDefaultBackgroundOpacityPercent;
     std::wstring dialogPosition;
     std::wstring colorMode;
-    std::wstring iconSet;
     DialogLayout dialogLayout = DialogLayout::Classic;
-    std::wstring contextMenuStyle;
-    std::wstring menuBorderMode;
     HiddenActions hiddenActions{};
     std::wstring uiScalePercent;
     std::wstring dialogWidthPreset;
@@ -6502,10 +6091,6 @@ void LoadSettings(bool fromSettingsChanged = false) {
     curWh.backgroundOpacityPercent = opacity != 0 ? opacity : kDefaultBackgroundOpacityPercent;
     curWh.dialogPosition          = ReadGroupedStringSetting(L"layoutGroup.dialogPosition", L"dialogPosition", L"auto");
     curWh.colorMode               = ReadGroupedStringSetting(L"appearanceGroup.colorMode", L"colorMode", L"auto");
-    curWh.iconSet = ReadGroupedStringSetting(L"appearanceGroup.iconSet", nullptr, L"windows_fluent");
-    curWh.contextMenuStyle = ReadGroupedStringSetting(L"layoutGroup.contextMenuStyle", nullptr, L"windows_fluent");
-    curWh.menuBorderMode = ReadGroupedStringSetting(
-        L"windowBordersGroup.menuBorderMode", nullptr, L"default");
     curWh.dialogLayout = ParseDialogLayout(ReadGroupedStringSetting(L"layoutGroup.dialogLayout", nullptr, L"classic"));
     for (size_t i = 0; i < kRunActionCount; ++i) {
         curWh.hiddenActions[i] = Wh_GetIntSetting(L"actionButtonsGroup.%s", kHiddenActionKeys[i]) != 0;
@@ -6556,9 +6141,6 @@ void LoadSettings(bool fromSettingsChanged = false) {
             dropIfChanged(curWh.backgroundOpacityPercent != g_lastWhSnapshot.backgroundOpacityPercent, L"backgroundOpacityPercent");
             dropIfChanged(curWh.dialogPosition != g_lastWhSnapshot.dialogPosition, L"dialogPosition");
             dropIfChanged(curWh.colorMode != g_lastWhSnapshot.colorMode, L"colorMode");
-            dropIfChanged(curWh.iconSet != g_lastWhSnapshot.iconSet, L"iconSet");
-            dropIfChanged(curWh.contextMenuStyle != g_lastWhSnapshot.contextMenuStyle, L"contextMenuStyle");
-            dropIfChanged(curWh.menuBorderMode != g_lastWhSnapshot.menuBorderMode, L"menuBorderMode");
             dropIfChanged(curWh.dialogLayout != g_lastWhSnapshot.dialogLayout, L"dialogLayout");
             for (size_t i = 0; i < kRunActionCount; ++i) {
                 dropIfChanged(curWh.hiddenActions[i] != g_lastWhSnapshot.hiddenActions[i], kHiddenActionKeys[i]);
@@ -6678,34 +6260,9 @@ void LoadSettings(bool fromSettingsChanged = false) {
         newSettings.colorMode = ColorMode::Auto;
     }
 
-    wchar_t iconSetOverride[24]{};
-    Wh_GetStringValue(GetUserOverrideKey(L"iconSet").c_str(), iconSetOverride, ARRAYSIZE(iconSetOverride));
-    const std::wstring_view iconSet = iconSetOverride[0]
-        ? std::wstring_view(iconSetOverride) : std::wstring_view(curWh.iconSet);
-    (void)iconSet;
-    newSettings.iconSet = IconSet::WindowsFluent;
-
     wchar_t layoutOverride[16]{};
     Wh_GetStringValue(GetUserOverrideKey(L"dialogLayout").c_str(), layoutOverride, ARRAYSIZE(layoutOverride));
     newSettings.dialogLayout = layoutOverride[0] ? ParseDialogLayout(layoutOverride) : curWh.dialogLayout;
-    const auto menuStyleOverrideKey = GetUserOverrideKey(L"contextMenuStyle");
-    wchar_t menuStyleOverride[32]{};
-    Wh_GetStringValue(menuStyleOverrideKey.c_str(), menuStyleOverride, ARRAYSIZE(menuStyleOverride));
-    const std::wstring_view contextMenuStyle = menuStyleOverride[0]
-        ? std::wstring_view(menuStyleOverride) : std::wstring_view(curWh.contextMenuStyle);
-    (void)contextMenuStyle;
-    newSettings.contextMenuStyle = ContextMenuStyle::WindowsFluent;
-    wchar_t menuBorderOverride[24]{};
-    const auto menuBorderKey = GetUserOverrideKey(L"menuBorderMode");
-    Wh_GetStringValue(menuBorderKey.c_str(), menuBorderOverride, ARRAYSIZE(menuBorderOverride));
-    const std::wstring_view menuBorder = menuBorderOverride[0]
-        ? std::wstring_view(menuBorderOverride) : std::wstring_view(curWh.menuBorderMode);
-    const auto menuBorderSetting = std::find(kContextMenuBorderModeValues.begin(), kContextMenuBorderModeValues.end(),
-                                                 menuBorder);
-    if (menuBorderSetting != kContextMenuBorderModeValues.end()) {
-        newSettings.menuBorderMode = static_cast<ContextMenuBorderMode>(
-            menuBorderSetting - kContextMenuBorderModeValues.begin());
-    }
     for (size_t i = 0; i < kRunActionCount; ++i) {
         int value = Wh_GetIntValue(GetUserOverrideKey(kHiddenActionKeys[i]).c_str(), -1);
         newSettings.hiddenActions[i] = value < 0 ? curWh.hiddenActions[i] : value != 0;
@@ -6833,13 +6390,6 @@ void LoadSettings(bool fromSettingsChanged = false) {
         }
     } else {
         newSettings.customAliases = curWh.customAliases;
-        if (newSettings.customAliases.empty()) {
-            newSettings.customAliases.push_back({
-                L"hosts",
-                L"notepad C:\\Windows\\System32\\drivers\\etc\\hosts",
-                true
-            });
-        }
     }
 
     bool clearRequested = (Wh_GetIntSetting(L"historyBehaviorGroup.clearStoredHistory") != 0) ||
@@ -8167,11 +7717,6 @@ struct RunDialogState {
     mutable std::array<int, 3> actionWidthsAt96Dpi{};
     RunEnterAction enterPreview = RunEnterAction::Normal;
     HWND hAdminCheck = nullptr;
-    ULONGLONG settingsOpenDeadline = 0;
-    HANDLE hSettingsLaunchProcess = nullptr;
-    HWND hRequestedSettingsHost = nullptr;
-    DWORD requestedSettingsHostPid = 0;
-    int settingsLaunchAttempts = 0;
 
     HFONT hFontEditCtl = nullptr;
     HICON hRunIcon = nullptr;
@@ -12308,10 +11853,10 @@ winrt::com_ptr<IDWriteTextFormat> CreateUiIconFormat(float size) {
 }
 
 void DrawRunUiIcon(ID2D1RenderTarget* target, ID2D1Brush* brush, ID2D1StrokeStyle* stroke,
-                   IconSet set, FluentMenuIcon icon, float x, float y, UINT dpi,
+                   FluentMenuIcon icon, float x, float y, UINT dpi,
                    IDWriteTextFormat* format, float modScale = 1.0f) {
     if (!brush) return;
-    if (set == IconSet::WindowsFluent && format && *SystemMenuGlyph(icon)) {
+    if (format && *SystemMenuGlyph(icon)) {
         const float half = format->GetFontSize() * 0.75f;
         DrawCenteredText(target, SystemMenuGlyph(icon), 1, format,
                          D2D1::RectF(x - half, y - half, x + half, y + half), brush);
@@ -12564,10 +12109,7 @@ void PaintFluentMenu(HWND hWnd, FluentMenuSession* s) {
                 float rimInset = DpiScaleF(0.75f, dpi);
                 D2D1_RECT_F rcMenuCard = D2D1::RectF(rimInset, rimInset, (float)w - rimInset, (float)h - rimInset);
                 const auto& settings = s->dlgState->settings;
-                const auto preferredBorder = settings.contextMenuStyle == ContextMenuStyle::Standard
-                    ? ResolveContextMenuWindowBorderMode(settings.menuBorderMode, settings.windowBorderMode)
-                    : std::nullopt;
-                const auto borderMode = ResolveWindowBorderMode(preferredBorder.value_or(WindowBorderMode::Default), highContrast);
+                const auto borderMode = ResolveWindowBorderMode(WindowBorderMode::Default, highContrast);
                 const bool glassEdgeHighlight = borderMode == WindowBorderMode::Default;
                 const float menuRadiusPx = settings.customCornerRadius >= 0
                     ? DpiScaleF(static_cast<float>(settings.customCornerRadius), dpi) : -1.0f;
@@ -12626,8 +12168,7 @@ void PaintFluentMenu(HWND hWnd, FluentMenuSession* s) {
                 D2D1_STROKE_STYLE_PROPERTIES strokeProps = D2D1::StrokeStyleProperties(
                     D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND);
                 g_pD2DFactory->CreateStrokeStyle(strokeProps, nullptr, 0, &pRoundStroke);
-                const auto iconFormat = s->dlgState->settings.iconSet == IconSet::WindowsFluent
-                    ? CreateUiIconFormat(DpiScaleF(kMenuIconSize, dpi)) : nullptr;
+                const auto iconFormat = CreateUiIconFormat(DpiScaleF(kMenuIconSize, dpi));
 
                 IDWriteTextFormat* pFmtItem = nullptr;
                 g_pDWriteFactory->CreateTextFormat(
@@ -12709,7 +12250,7 @@ void PaintFluentMenu(HWND hWnd, FluentMenuSession* s) {
                     float iconCy = curY + rowH * 0.5f;
 
                     if (item.icon != FluentMenuIcon::None && pBrIcon) {
-                        DrawRunUiIcon(pRT, pBrIcon, pRoundStroke, s->dlgState->settings.iconSet,
+                        DrawRunUiIcon(pRT, pBrIcon, pRoundStroke,
                                       item.icon, iconCx, iconCy, dpi, iconFormat.get());
                     }
 
@@ -12726,17 +12267,14 @@ void PaintFluentMenu(HWND hWnd, FluentMenuSession* s) {
                 }
 
                 if (borderMode != WindowBorderMode::Off) {
-                    const auto visuals = ResolveEffectiveThemeVisuals(settings, isLight);
-                    if (borderMode == WindowBorderMode::Default && (!preferredBorder || !visuals.hasCustomBorder)) {
-                        DrawD2DGlassRim(pRT, rcMenuCard, menuCornerR, dpi, isLight, preferredBorder ? 1.25f : 1.35f);
+                    if (borderMode == WindowBorderMode::Default) {
+                        DrawD2DGlassRim(pRT, rcMenuCard, menuCornerR, dpi, isLight, 1.35f);
                     } else {
-                        const auto outline = borderMode == WindowBorderMode::Default ? visuals.borderColor
-                            : GetWindowsBorderColor(highContrast, s->wasForeground, isLight, /*isFlyout=*/true);
+                        const auto outline = GetWindowsBorderColor(highContrast, s->wasForeground, isLight, /*isFlyout=*/true);
                         ID2D1SolidColorBrush* brush = nullptr;
                         if (SUCCEEDED(pRT->CreateSolidColorBrush(outline, &brush))) {
-                            const float width = borderMode == WindowBorderMode::Default ? 1.25f : 1.0f;
                             pRT->DrawRoundedRectangle(D2D1::RoundedRect(rcMenuCard, menuCornerR, menuCornerR),
-                                                      brush, DpiScaleF(width, dpi));
+                                                      brush, DpiScaleF(1.0f, dpi));
                             brush->Release();
                         }
                     }
@@ -12892,172 +12430,18 @@ LRESULT CALLBACK FluentMenuWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
 
 namespace WindowsMenu = winrt::Windows::UI::Xaml;
 
-// Transfer the existing Direct2D contours to a native PathIcon, so XAML
-// supplies the foreground color for the selected theme and interaction state.
-struct MenuIconPathSink : winrt::implements<MenuIconPathSink, ID2D1SimplifiedGeometrySink> {
-    WindowsMenu::Media::PathGeometry path;
-    WindowsMenu::Media::PathFigure figure{nullptr};
-    HRESULT result = S_OK;
-
-    void STDMETHODCALLTYPE SetFillMode(D2D1_FILL_MODE mode) noexcept override try {
-        path.FillRule(mode == D2D1_FILL_MODE_ALTERNATE
-            ? WindowsMenu::Media::FillRule::EvenOdd : WindowsMenu::Media::FillRule::Nonzero);
-    } catch (...) {
-        result = winrt::to_hresult();
-    }
-    void STDMETHODCALLTYPE SetSegmentFlags(D2D1_PATH_SEGMENT) noexcept override {}
-
-    void STDMETHODCALLTYPE BeginFigure(D2D1_POINT_2F start, D2D1_FIGURE_BEGIN mode) noexcept override try {
-        figure = WindowsMenu::Media::PathFigure();
-        figure.StartPoint({start.x, start.y});
-        figure.IsFilled(mode == D2D1_FIGURE_BEGIN_FILLED);
-    } catch (...) {
-        result = winrt::to_hresult();
-    }
-
-    void STDMETHODCALLTYPE AddLines(const D2D1_POINT_2F* points, UINT count) noexcept override try {
-        if (FAILED(result)) return;
-        WindowsMenu::Media::PolyLineSegment segment;
-        for (UINT i = 0; i < count; ++i) segment.Points().Append({points[i].x, points[i].y});
-        figure.Segments().Append(segment);
-    } catch (...) {
-        result = winrt::to_hresult();
-    }
-
-    void STDMETHODCALLTYPE AddBeziers(const D2D1_BEZIER_SEGMENT* curves, UINT count) noexcept override try {
-        if (FAILED(result)) return;
-        for (UINT i = 0; i < count; ++i) {
-            const auto& curve = curves[i];
-            WindowsMenu::Media::BezierSegment segment;
-            segment.Point1({curve.point1.x, curve.point1.y});
-            segment.Point2({curve.point2.x, curve.point2.y});
-            segment.Point3({curve.point3.x, curve.point3.y});
-            figure.Segments().Append(segment);
-        }
-    } catch (...) {
-        result = winrt::to_hresult();
-    }
-
-    void STDMETHODCALLTYPE EndFigure(D2D1_FIGURE_END mode) noexcept override try {
-        if (FAILED(result)) return;
-        figure.IsClosed(mode == D2D1_FIGURE_END_CLOSED);
-        path.Figures().Append(figure);
-        figure = nullptr;
-    } catch (...) {
-        result = winrt::to_hresult();
-    }
-
-    HRESULT STDMETHODCALLTYPE Close() noexcept override { return result; }
-};
-
-struct MenuIconGeometryTarget {
-    ID2D1Factory* factory;
-    winrt::com_ptr<ID2D1Geometry> outline;
-
-    void Append(ID2D1Geometry* shape) {
-        if (!outline) {
-            outline.copy_from(shape);
-            return;
-        }
-        winrt::com_ptr<ID2D1PathGeometry> combined;
-        winrt::com_ptr<ID2D1GeometrySink> sink;
-        winrt::check_hresult(factory->CreatePathGeometry(combined.put()));
-        winrt::check_hresult(combined->Open(sink.put()));
-        winrt::check_hresult(outline->CombineWithGeometry(shape, D2D1_COMBINE_MODE_UNION, nullptr, 0.05f, sink.get()));
-        winrt::check_hresult(sink->Close());
-        outline = std::move(combined);
-    }
-
-    void GetFactory(ID2D1Factory** value) const {
-        *value = factory;
-        factory->AddRef();
-    }
-
-    void DrawGeometry(ID2D1Geometry* shape, ID2D1Brush*, float width, ID2D1StrokeStyle* stroke) {
-        winrt::com_ptr<ID2D1PathGeometry> contour;
-        winrt::com_ptr<ID2D1GeometrySink> sink;
-        winrt::check_hresult(factory->CreatePathGeometry(contour.put()));
-        winrt::check_hresult(contour->Open(sink.put()));
-        winrt::check_hresult(shape->Widen(width, stroke, nullptr, 0.05f, sink.get()));
-        winrt::check_hresult(sink->Close());
-        Append(contour.get());
-    }
-
-    void DrawLine(D2D1_POINT_2F start, D2D1_POINT_2F end, ID2D1Brush* brush,
-                  float width, ID2D1StrokeStyle* stroke) {
-        winrt::com_ptr<ID2D1PathGeometry> shape;
-        winrt::com_ptr<ID2D1GeometrySink> line;
-        winrt::check_hresult(factory->CreatePathGeometry(shape.put()));
-        winrt::check_hresult(shape->Open(line.put()));
-        line->BeginFigure(start, D2D1_FIGURE_BEGIN_HOLLOW);
-        line->AddLine(end);
-        line->EndFigure(D2D1_FIGURE_END_OPEN);
-        winrt::check_hresult(line->Close());
-        DrawGeometry(shape.get(), brush, width, stroke);
-    }
-
-    void DrawEllipse(const D2D1_ELLIPSE& ellipse, ID2D1Brush* brush,
-                     float width, ID2D1StrokeStyle* stroke) {
-        winrt::com_ptr<ID2D1EllipseGeometry> shape;
-        winrt::check_hresult(factory->CreateEllipseGeometry(ellipse, shape.put()));
-        DrawGeometry(shape.get(), brush, width, stroke);
-    }
-
-    void DrawRoundedRectangle(const D2D1_ROUNDED_RECT& rect, ID2D1Brush* brush,
-                              float width, ID2D1StrokeStyle* stroke) {
-        winrt::com_ptr<ID2D1RoundedRectangleGeometry> shape;
-        winrt::check_hresult(factory->CreateRoundedRectangleGeometry(rect, shape.put()));
-        DrawGeometry(shape.get(), brush, width, stroke);
-    }
-
-    void FillEllipse(const D2D1_ELLIPSE& ellipse, ID2D1Brush*) {
-        winrt::com_ptr<ID2D1EllipseGeometry> shape;
-        winrt::check_hresult(factory->CreateEllipseGeometry(ellipse, shape.put()));
-        Append(shape.get());
-    }
-
-    void FillRoundedRectangle(const D2D1_ROUNDED_RECT& rect, ID2D1Brush*) {
-        winrt::com_ptr<ID2D1RoundedRectangleGeometry> shape;
-        winrt::check_hresult(factory->CreateRoundedRectangleGeometry(rect, shape.put()));
-        Append(shape.get());
-    }
-};
-
-WindowsMenu::Controls::IconElement MakeWindowsMenuIcon(IconSet set, FluentMenuIcon icon) {
+WindowsMenu::Controls::IconElement MakeWindowsMenuIcon(FluentMenuIcon icon) {
     if (icon == FluentMenuIcon::None) return nullptr;
-    if (set == IconSet::WindowsFluent) {
-        WindowsMenu::Controls::FontIcon result;
-        result.FontFamily(WindowsMenu::Media::FontFamily(GetWindowsIconFontFamily()));
-        result.FontSize(kMenuIconSize);
-        result.Glyph(SystemMenuGlyph(icon));
-        return result;
-    }
-
-    // This flyout has its own GUI thread and therefore its own Direct2D factory.
-    winrt::com_ptr<ID2D1Factory> factory;
-    winrt::com_ptr<ID2D1StrokeStyle> stroke;
-    winrt::check_hresult(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, factory.put()));
-    winrt::check_hresult(factory->CreateStrokeStyle(D2D1::StrokeStyleProperties(
-        D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND),
-        nullptr, 0, stroke.put()));
-    MenuIconGeometryTarget target{factory.get()};
-    DrawD2DFluentMenuIcon(&target, nullptr, stroke.get(), icon, kMenuIconSize * 0.5f, kMenuIconSize * 0.5f, 96);
-    if (!target.outline) return nullptr;
-    auto sink = winrt::make_self<MenuIconPathSink>();
-    winrt::check_hresult(target.outline->Simplify(D2D1_GEOMETRY_SIMPLIFICATION_OPTION_CUBICS_AND_LINES,
-                                                 nullptr, 0.05f, sink.get()));
-    winrt::check_hresult(sink->Close());
-    WindowsMenu::Controls::PathIcon result;
-    result.Width(kMenuIconSize);
-    result.Height(kMenuIconSize);
-    result.Data(sink->path);
+    WindowsMenu::Controls::FontIcon result;
+    result.FontFamily(WindowsMenu::Media::FontFamily(GetWindowsIconFontFamily()));
+    result.FontSize(kMenuIconSize);
+    result.Glyph(SystemMenuGlyph(icon));
     return result;
 }
 
 struct WindowsFluentMenuRequest {
     HWND owner;
     bool isLight;
-    IconSet iconSet;
     const std::vector<FluentMenuItem>& items;
     POINT anchorPoint;
     HANDLE done;
@@ -13138,7 +12522,7 @@ struct WindowsFluentMenuHost {
             leaf.Margin(WindowsMenu::Thickness{});
             leaf.Padding(WindowsMenu::Thickness{12, 4, 12, 4});
             if (item.shortcut) leaf.KeyboardAcceleratorTextOverride(item.shortcut);
-            if (const auto icon = MakeWindowsMenuIcon(request.iconSet, item.icon)) {
+            if (const auto icon = MakeWindowsMenuIcon(item.icon)) {
                 leaf.Icon(icon);
             }
             clicks.push_back(leaf.Click(winrt::auto_revoke, [&, id = item.id](auto&&, auto&&) {
@@ -13236,7 +12620,7 @@ DWORD WINAPI WindowsFluentMenuThreadProc(void* readyEvent) {
     return 0;
 }
 
-std::optional<UINT> RunWindowsFluentMenu(HWND owner, bool isLight, IconSet iconSet,
+std::optional<UINT> RunWindowsFluentMenu(HWND owner, bool isLight,
                                         const std::vector<FluentMenuItem>& items,
                                         POINT anchorPoint) {
     if (g_windowsFluentMenuActive.exchange(true)) return 0;
@@ -13245,7 +12629,7 @@ std::optional<UINT> RunWindowsFluentMenu(HWND owner, bool isLight, IconSet iconS
     } activeMenu;
     winrt::handle done(CreateEventW(nullptr, FALSE, FALSE, nullptr));
     if (!done) return std::nullopt;
-    WindowsFluentMenuRequest request{owner, isLight, iconSet, items, anchorPoint, done.get()};
+    WindowsFluentMenuRequest request{owner, isLight, items, anchorPoint, done.get()};
     winrt::handle thread;
     {
         std::lock_guard<std::mutex> lock(g_windowsFluentMenuThreadMutex);
@@ -13473,101 +12857,6 @@ struct ActionButtonStrings {
     const wchar_t* labels[kRunActionCount];
     const wchar_t* shortcuts[kRunActionCount];
 };
-
-struct ContextMenuStyleStrings {
-    const wchar_t* title;
-    const wchar_t* description;
-    const wchar_t* modLabel;
-};
-
-constexpr wchar_t kWindowsFluentMenuLabel[] = L"Windows (Fluent)";
-constexpr int kIconSetControl = 2101;
-
-struct IconSetStrings {
-    const wchar_t* title;
-    const wchar_t* modLabel;
-};
-
-IconSetStrings GetIconSetStrings(const std::wstring& language) {
-    const auto code = ResolveEffectiveLanguageCode(language);
-    if (code == L"ru") return { L"Иконки", L"По умолчанию" };
-    if (code == L"vi") return { L"Bộ biểu tượng", L"Mặc định" };
-    if (code == L"zh_cn") return { L"图标", L"默认" };
-    if (code == L"zh_tw") return { L"圖示", L"預設" };
-    if (code == L"ja") return { L"アイコン", L"既定" };
-    if (code == L"ko") return { L"아이콘", L"기본값" };
-    if (code == L"th") return { L"ไอคอน", L"ค่าเริ่มต้น" };
-    if (code == L"id") return { L"Ikon", L"Default" };
-    if (code == L"ms") return { L"Ikon", L"Lalai" };
-    if (code == L"fr") return { L"Icônes", L"Par défaut" };
-    if (code == L"de") return { L"Symbole", L"Standard" };
-    if (code == L"es") return { L"Iconos", L"Predeterminado" };
-    if (code == L"pt") return { L"Ícones", L"Padrão" };
-    if (code == L"it") return { L"Icone", L"Predefinito" };
-    if (code == L"uk") return { L"Піктограми", L"За замовчуванням" };
-    if (code == L"pl") return { L"Ikony", L"Domyślne" };
-    if (code == L"nl") return { L"Pictogrammen", L"Standaard" };
-    if (code == L"tr") return { L"Simgeler", L"Varsayılan" };
-    if (code == L"hi") return { L"आइकन", L"डिफ़ॉल्ट" };
-    if (code == L"ar") return { L"الأيقونات", L"افتراضي" };
-    return { L"Icons", L"Default" };
-}
-
-ContextMenuStyleStrings GetContextMenuStyleStrings(const std::wstring& rawLang) {
-    const auto code = ResolveEffectiveLanguageCode(rawLang);
-    if (code == L"ru") return { L"Стиль контекстного меню", L"Оформление меню при нажатии правой кнопки мыши", L"Обычный" };
-    if (code == L"vi") return { L"Kiểu menu chuột phải", L"Giao diện hiển thị của menu khi bấm chuột phải", L"Tiêu chuẩn" };
-    if (code == L"zh_cn") return { L"上下文菜单样式", L"右键菜单的外观", L"标准" };
-    if (code == L"zh_tw") return { L"快顯功能表樣式", L"按右鍵時顯示的功能表外觀", L"標準" };
-    if (code == L"ja") return { L"コンテキスト メニューのスタイル", L"右クリック メニューの外観", L"標準" };
-    if (code == L"ko") return { L"상황에 맞는 메뉴 스타일", L"마우스 오른쪽 단추 메뉴의 모양", L"표준" };
-    if (code == L"th") return { L"รูปแบบเมนูบริบท", L"ลักษณะของเมนูที่เปิดด้วยการคลิกขวา", L"มาตรฐาน" };
-    if (code == L"id") return { L"Gaya menu konteks", L"Tampilan menu klik kanan", L"Standar" };
-    if (code == L"ms") return { L"Gaya menu konteks", L"Rupa menu klik kanan", L"Standard" };
-    if (code == L"fr") return { L"Style du menu contextuel", L"Apparence du menu qui s’ouvre avec le clic droit", L"Standard" };
-    if (code == L"de") return { L"Kontextmenüstil", L"Darstellung des Menüs beim Rechtsklick", L"Standard" };
-    if (code == L"es") return { L"Estilo del menú contextual", L"Apariencia del menú que se abre con el botón derecho", L"Estándar" };
-    if (code == L"pt") return { L"Estilo do menu de contexto", L"Aparência do menu que abre com o botão direito", L"Padrão" };
-    if (code == L"it") return { L"Stile del menu di scelta rapida", L"Aspetto del menu che si apre con il pulsante destro", L"Standard" };
-    if (code == L"uk") return { L"Стиль контекстного меню", L"Вигляд меню, що відкривається правою кнопкою миші", L"Стандартний" };
-    if (code == L"pl") return { L"Styl menu kontekstowego", L"Wygląd menu otwieranego prawym przyciskiem myszy", L"Standardowy" };
-    if (code == L"nl") return { L"Stijl van het snelmenu", L"Uiterlijk van het snelmenu bij rechtsklikken", L"Standaard" };
-    if (code == L"tr") return { L"Bağlam menüsü stili", L"Sağ tıklama menüsünün görünümü", L"Standart" };
-    if (code == L"hi") return { L"संदर्भ मेनू की शैली", L"राइट-क्लिक मेनू का रूप", L"मानक" };
-    if (code == L"ar") return { L"نمط قائمة السياق", L"مظهر قائمة النقر بزر الماوس الأيمن", L"قياسي" };
-    return { L"Context Menu Style", L"Appearance of the right-click menu", L"Standard" };
-}
-
-struct ContextMenuBorderStrings {
-    const wchar_t* title;
-    const wchar_t* description;
-    const wchar_t* labels[kContextMenuBorderModeValues.size()];
-};
-
-ContextMenuBorderStrings GetContextMenuBorderStrings(const std::wstring& rawLang) {
-    const auto code = ResolveEffectiveLanguageCode(rawLang);
-    if (code == L"ru") return { L"Рамки меню", L"Цвет и видимость рамки контекстного меню", { L"По умолчанию", L"Как у окна", L"Определено Windows", L"Отключены" } };
-    if (code == L"vi") return { L"Viền menu chuột phải", L"Màu và chế độ hiển thị viền của menu chuột phải", { L"Mặc định", L"Giống cửa sổ", L"Theo Windows", L"Tắt" } };
-    if (code == L"zh_cn") return { L"菜单边框", L"上下文菜单边框的颜色和显示方式", { L"默认", L"与窗口相同", L"由 Windows 决定", L"关闭" } };
-    if (code == L"zh_tw") return { L"功能表邊框", L"快顯功能表邊框的色彩與顯示方式", { L"預設", L"與視窗相同", L"依 Windows 設定", L"關閉" } };
-    if (code == L"ja") return { L"メニューの枠線", L"コンテキスト メニューの枠線の色と表示設定", { L"既定", L"ウィンドウと同じ", L"Windows に従う", L"オフ" } };
-    if (code == L"ko") return { L"메뉴 테두리", L"상황에 맞는 메뉴의 테두리 색 및 표시 여부", { L"기본값", L"창과 동일", L"Windows 설정 따르기", L"끔" } };
-    if (code == L"th") return { L"เส้นขอบเมนู", L"สีและการแสดงเส้นขอบของเมนูบริบท", { L"ค่าเริ่มต้น", L"เหมือนหน้าต่าง", L"ตาม Windows", L"ปิด" } };
-    if (code == L"id") return { L"Bingkai menu", L"Warna dan visibilitas bingkai menu konteks", { L"Default", L"Sama seperti jendela", L"Mengikuti Windows", L"Nonaktif" } };
-    if (code == L"ms") return { L"Sempadan menu", L"Warna dan keterlihatan sempadan menu konteks", { L"Lalai", L"Sama seperti tetingkap", L"Mengikut Windows", L"Mati" } };
-    if (code == L"fr") return { L"Bordures du menu", L"Couleur et visibilité de la bordure du menu contextuel", { L"Par défaut", L"Comme la fenêtre", L"Définies par Windows", L"Désactivées" } };
-    if (code == L"de") return { L"Menürahmen", L"Farbe und Sichtbarkeit des Kontextmenürahmens", { L"Standard", L"Wie beim Fenster", L"Von Windows festgelegt", L"Aus" } };
-    if (code == L"es") return { L"Bordes del menú", L"Color y visibilidad del borde del menú contextual", { L"Predeterminado", L"Igual que la ventana", L"Según Windows", L"Desactivados" } };
-    if (code == L"pt") return { L"Bordas do menu", L"Cor e visibilidade da borda do menu de contexto", { L"Padrão", L"Igual à janela", L"Definidas pelo Windows", L"Desativadas" } };
-    if (code == L"it") return { L"Bordi del menu", L"Colore e visibilità del bordo del menu di scelta rapida", { L"Predefinito", L"Come per la finestra", L"Definiti da Windows", L"Disattivati" } };
-    if (code == L"uk") return { L"Рамка меню", L"Колір і видимість рамки контекстного меню", { L"За замовчуванням", L"Як у вікна", L"За параметрами Windows", L"Вимкнено" } };
-    if (code == L"pl") return { L"Obramowanie menu", L"Kolor i widoczność obramowania menu kontekstowego", { L"Domyślne", L"Tak jak w oknie", L"Według ustawień systemu Windows", L"Wyłączone" } };
-    if (code == L"nl") return { L"Menuranden", L"Kleur en zichtbaarheid van de rand van het snelmenu", { L"Standaard", L"Zoals bij het venster", L"Volgens Windows", L"Uit" } };
-    if (code == L"tr") return { L"Menü kenarlığı", L"Bağlam menüsü kenarlığının rengi ve görünürlüğü", { L"Varsayılan", L"Pencereyle aynı", L"Windows’a göre", L"Kapalı" } };
-    if (code == L"hi") return { L"मेनू का बॉर्डर", L"संदर्भ मेनू के बॉर्डर का रंग और दृश्यता", { L"डिफ़ॉल्ट", L"विंडो जैसा", L"Windows के अनुसार", L"बंद" } };
-    if (code == L"ar") return { L"إطار القائمة", L"لون إطار قائمة السياق وظهوره", { L"افتراضي", L"مثل النافذة", L"حسب Windows", L"إيقاف" } };
-    return { L"Menu Borders", L"Color and visibility of the context menu border", { L"Default", L"Same as window", L"Windows-defined", L"Off" } };
-}
 
 struct WindowBorderStrings {
     const wchar_t* groupTitle;
@@ -16455,20 +15744,13 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
                 }
             }
             const auto borders = GetWindowBorderStrings(st->settings.language);
-            const bool showMenuBorder = st->settings.contextMenuStyle == ContextMenuStyle::Standard;
             auto [borderGroup, borderY, bordersExpanded] = beginGroupCard(SettingsGroup::Borders,
-                borders.groupTitle, L"", (showMenuBorder ? 3 : 2) * rH);
+                borders.groupTitle, L"", 2 * rH);
             if (bordersExpanded) {
                 drawColorRowInGroup(borderGroup, borderY, rH, 2203, 2204, L"\uED66",
                     ls.bdColTitle, ls.bdColSub, st->settings.customBorderColor);
                 drawDropdownRowInGroup(borderGroup, borderY + rH, rH, 2230, L"\uE739",
                     borders.modeTitle, borders.description, borders.labels[static_cast<int>(st->settings.windowBorderMode)]);
-                if (showMenuBorder) {
-                    const auto borderStrings = GetContextMenuBorderStrings(st->settings.language);
-                    drawDropdownRowInGroup(borderGroup, borderY + rH * 2, rH, 2111, L"\uEDE3",
-                        borderStrings.title, borderStrings.description,
-                        borderStrings.labels[static_cast<int>(st->settings.menuBorderMode)]);
-                }
             }
         } else if (st->activeTab == 1) {
             const auto layoutStrings = GetLayoutLocalizedStrings(st->settings.language);
@@ -17577,40 +16859,6 @@ LRESULT CALLBACK Win11SettingsWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
                         Wh_SetStringValue(GetUserOverrideKey(L"colorMode").c_str(), kC[sel]);
                         changed = true;
                     }
-                } else if (id == kIconSetControl) {
-                    const auto& strings = GetIconSetStrings(st->settings.language);
-                    const std::vector<std::pair<int, std::wstring>> options = {
-                        {1, strings.modLabel}, {2, kWindowsFluentMenuLabel}
-                    };
-                    const int current = st->settings.iconSet == IconSet::WindowsFluent ? 2 : 1;
-                    const int selected = ShowWinUI3ComboFlyout(hWnd, hit.rc, options, current, st->isLight, st->dpi, rtl);
-                    if (selected >= 1 && selected <= 2 && selected != current) {
-                        changed = Wh_SetStringValue(GetUserOverrideKey(L"iconSet").c_str(),
-                                                   selected == 2 ? L"windows_fluent" : L"default");
-                    }
-                } else if (id == 2110) {
-                    const auto strings = GetContextMenuStyleStrings(st->settings.language);
-                    std::vector<std::pair<int, std::wstring>> opts = {
-                        { 1, strings.modLabel }, { 2, kWindowsFluentMenuLabel }
-                    };
-                    int current = st->settings.contextMenuStyle == ContextMenuStyle::WindowsFluent ? 2 : 1;
-                    int sel = ShowWinUI3ComboFlyout(hWnd, hit.rc, opts, current, st->isLight, st->dpi, rtl);
-                    if (sel >= 1 && sel <= 2 && sel != current) {
-                        changed = Wh_SetStringValue(GetUserOverrideKey(L"contextMenuStyle").c_str(),
-                                                    sel == 2 ? L"windows_fluent" : L"standard");
-                    }
-                } else if (id == 2111) {
-                    const auto strings = GetContextMenuBorderStrings(st->settings.language);
-                    std::vector<std::pair<int, std::wstring>> options;
-                    for (int i = 0; i < static_cast<int>(kContextMenuBorderModeValues.size()); ++i) {
-                        options.emplace_back(i + 1, strings.labels[i]);
-                    }
-                    const int current = static_cast<int>(st->settings.menuBorderMode) + 1;
-                    const int sel = ShowWinUI3ComboFlyout(hWnd, hit.rc, options, current, st->isLight, st->dpi, rtl);
-                    if (sel >= 1 && sel <= static_cast<int>(kContextMenuBorderModeValues.size()) && sel != current) {
-                        changed = Wh_SetStringValue(GetUserOverrideKey(L"menuBorderMode").c_str(),
-                                                    kContextMenuBorderModeValues[sel - 1]);
-                    }
                 } else if (id == 2201) {
                     COLORREF initRgb = RGB(30, 30, 36);
                     TryParseHexColor(st->settings.customBgColor, &initRgb);
@@ -17952,9 +17200,6 @@ LRESULT CALLBACK Win11SettingsWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
             }
             if (wasSettingsWindow) {
                 delete st;
-                if (HWND hHost = g_hSettingsHostWnd.load()) {
-                    PostMessageW(hHost, kCheckSettingsHostIdle, 0, 0);
-                }
             }
             SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
             return 0;
@@ -18041,9 +17286,6 @@ void ShowOrFocusWin11SettingsWindow(int initialTab = 0) {
 LRESULT CALLBACK SettingsHostWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     if (uMsg == g_msgOpenSettings && g_msgOpenSettings != 0) {
         ShowOrFocusWin11SettingsWindow();
-        if (g_hWin11SettingsWnd.load()) {
-            KillTimer(hWnd, kTimerSettingsHostIdle);
-        }
         return 1;
     }
     if (uMsg == kRestartSettingsWindow) {
@@ -18052,17 +17294,7 @@ LRESULT CALLBACK SettingsHostWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
             DestroyWindow(hSet);
         }
         ShowOrFocusWin11SettingsWindow(targetTab);
-        if (g_hWin11SettingsWnd.load()) {
-            KillTimer(hWnd, kTimerSettingsHostIdle);
-        }
         return 1;
-    }
-    if (uMsg == kCheckSettingsHostIdle ||
-        (uMsg == WM_TIMER && wParam == kTimerSettingsHostIdle)) {
-        if (!g_isPersistentToolHost && !g_hWin11SettingsWnd.load()) {
-            DestroyWindow(hWnd);
-        }
-        return 0;
     }
     if (uMsg == WM_CLOSE) {
         if (HWND hSet = g_hWin11SettingsWnd.load(); hSet && IsWindow(hSet)) {
@@ -18122,17 +17354,8 @@ DWORD WINAPI SettingsHostThreadProc(LPVOID) {
     }
 
     if (hHost) {
-        // Task Manager can start the host elevated. Only the argument-free open
-        // request may cross from the unelevated Explorer process.
+        // Allow open-settings messages even if Windhawk runs elevated (e.g., portable mode).
         ChangeWindowMessageFilterEx(hHost, g_msgOpenSettings, MSGFLT_ALLOW, nullptr);
-        if (!g_isPersistentToolHost &&
-            !SetTimer(hHost, kTimerSettingsHostIdle, kSettingsStartupTimeoutMs, nullptr)) {
-            Wh_Log(L"Could not start the settings host idle timer (err=%lu)", GetLastError());
-            DestroyWindow(hHost);
-            hHost = nullptr;
-        }
-    }
-    if (hHost) {
         g_hSettingsHostWnd.store(hHost);
         MSG msg = {};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -18148,131 +17371,23 @@ DWORD WINAPI SettingsHostThreadProc(LPVOID) {
     if (SUCCEEDED(com)) {
         CoUninitialize();
     }
-    if (!g_unloading.load()) {
-        ExitProcess(hHost ? 0 : 1);
-    }
     return 0;
 }
 
-std::wstring GetSettingsToolExecutablePath() {
-    HMODULE engine = GetModuleHandleW(L"windhawk.dll");
-    if (!engine) return {};
-
-    std::wstring path(32768, L'\0');
-    const DWORD size = GetModuleFileNameW(engine, path.data(), static_cast<DWORD>(path.size()));
-    if (size == 0 || size >= path.size()) return {};
-    path.resize(size);
-
-    auto fileExists = [](const std::wstring& candidate) {
-        const DWORD attributes = GetFileAttributesW(candidate.c_str());
-        return attributes != INVALID_FILE_ATTRIBUTES &&
-               !(attributes & FILE_ATTRIBUTE_DIRECTORY);
-    };
-
-    // Walk up from <Windhawk>/Engine/<version>/<arch>/windhawk.dll (up to 5 levels).
-    // Prefer windhawk-mod.exe (Windhawk 2.0+) and fall back to windhawk.exe (Windhawk 1.x).
-    std::wstring dir = path;
-    std::wstring fallbackWindhawkExe;
-    for (int level = 0; level < 5; ++level) {
-        const auto separator = dir.find_last_of(L"\\/");
-        if (separator == std::wstring::npos) break;
-        dir.resize(separator);
-
-        const std::wstring modHost = dir + L"\\windhawk-mod.exe";
-        if (fileExists(modHost)) {
-            return modHost;
-        }
-        if (fallbackWindhawkExe.empty()) {
-            const std::wstring legacyExe = dir + L"\\windhawk.exe";
-            if (fileExists(legacyExe)) {
-                fallbackWindhawkExe = legacyExe;
-            }
-        }
-    }
-    return fallbackWindhawkExe;
-}
-
-HANDLE LaunchSettingsTool() {
-    const std::wstring executable = GetSettingsToolExecutablePath();
-    if (executable.empty()) {
-        Wh_Log(L"Could not locate windhawk.exe next to the loaded Windhawk engine");
-        return nullptr;
-    }
-    std::wstring command = L"\"" + executable + L"\" -tool-mod \"" WH_MOD_ID L"\"";
-    STARTUPINFOW startup{sizeof(startup)};
-    startup.dwFlags = STARTF_USESHOWWINDOW | STARTF_FORCEOFFFEEDBACK;
-    startup.wShowWindow = SW_HIDE;
-    PROCESS_INFORMATION process{};
-    if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0,
-                        nullptr, nullptr, &startup, &process)) {
-        Wh_Log(L"Could not start the Modern Run Settings tool (err=%lu)", GetLastError());
-        return nullptr;
-    }
-    CloseHandle(process.hThread);
-    return process.hProcess;
-}
-
-void FinishSettingsOpenRequest(RunDialogState* state) {
-    KillTimer(state->hDlg, kTimerOpenSettings);
-    if (state->hSettingsLaunchProcess) {
-        CloseHandle(state->hSettingsLaunchProcess);
-        state->hSettingsLaunchProcess = nullptr;
-    }
-    state->settingsOpenDeadline = 0;
-    state->hRequestedSettingsHost = nullptr;
-    state->requestedSettingsHostPid = 0;
-    state->settingsLaunchAttempts = 0;
-}
-
-void AdvanceSettingsOpenRequest(RunDialogState* state) {
-    if (!state->settingsOpenDeadline) return;
-    if (GetTickCount64() >= state->settingsOpenDeadline || g_unloading.load()) {
-        Wh_Log(L"Modern Run Settings did not open before the request expired");
-        FinishSettingsOpenRequest(state);
-        return;
-    }
-
-    if (HWND hHost = FindWindowW(kSettingsHostClassName, nullptr)) {
-        DWORD pid = 0;
-        if (!GetWindowThreadProcessId(hHost, &pid)) return;
-
-        if (hHost != state->hRequestedSettingsHost || pid != state->requestedSettingsHostPid) {
-            AllowSetForegroundWindow(pid);
-            if (!PostMessageW(hHost, g_msgOpenSettings, 0, 0)) return;
-            state->hRequestedSettingsHost = hHost;
-            state->requestedSettingsHostPid = pid;
-        }
-
-        HWND hSettings = FindWindowW(kWin11SettingsClassName, nullptr);
-        DWORD settingsPid = 0;
-        if (hSettings && GetWindowThreadProcessId(hSettings, &settingsPid) &&
-            settingsPid == pid && IsWindowVisible(hSettings) && !IsIconic(hSettings)) {
-            FinishSettingsOpenRequest(state);
-            CloseRunDialog(state->hDlg);
-        }
-        return;
-    }
-
-    if (state->hSettingsLaunchProcess) {
-        if (WaitForSingleObject(state->hSettingsLaunchProcess, 0) == WAIT_TIMEOUT) return;
-        CloseHandle(state->hSettingsLaunchProcess);
-        state->hSettingsLaunchProcess = nullptr;
-    }
-    // The previous host may be finishing while a new request arrives.
-    if (state->settingsLaunchAttempts < 2) {
-        ++state->settingsLaunchAttempts;
-        state->hSettingsLaunchProcess = LaunchSettingsTool();
-    }
-}
-
 void OpenModernSettingsApp(RunDialogState* state) {
-    if (!state || g_unloading.load() || !g_msgOpenSettings || state->settingsOpenDeadline) return;
-    if (!SetTimer(state->hDlg, kTimerOpenSettings, 60, nullptr)) {
-        Wh_Log(L"Could not schedule the Modern Run Settings request (err=%lu)", GetLastError());
+    if (!state || g_unloading.load() || !g_msgOpenSettings) return;
+    HWND hHost = FindWindowW(kSettingsHostClassName, nullptr);
+    if (!hHost) {
+        Wh_Log(L"Modern Run Settings host window not found");
         return;
     }
-    state->settingsOpenDeadline = GetTickCount64() + kSettingsStartupTimeoutMs;
-    AdvanceSettingsOpenRequest(state);
+    DWORD pid = 0;
+    if (GetWindowThreadProcessId(hHost, &pid) && pid != 0) {
+        AllowSetForegroundWindow(pid);
+    }
+    if (PostMessageW(hHost, g_msgOpenSettings, 0, 0)) {
+        CloseRunDialog(state->hDlg);
+    }
 }
 void SetRunTaskbarButtonVisible(RunDialogState* state, bool visible) {
     const HRESULT apartment = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -18817,7 +17932,6 @@ void DetachDialogState(HWND hWnd, RunDialogState* state, bool restoreIcons) {
     }
     if (const HWND tooltip = std::exchange(state->hAdminTooltip, nullptr)) DestroyWindow(tooltip);
     if (state->taskbarButtonManuallyAdded) SetRunTaskbarButtonVisible(state, false);
-    FinishSettingsOpenRequest(state);
     CloseActiveGearMenu();
     KillTimer(hWnd, kTimerCaret);
     KillTimer(hWnd, kTimerLuminance);
@@ -19261,9 +18375,7 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                         D2D1_STROKE_STYLE_PROPERTIES strokeProps = D2D1::StrokeStyleProperties(
                             D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND);
                         g_pD2DFactory->CreateStrokeStyle(strokeProps, nullptr, 0, &pRoundStroke);
-                        const auto iconSet = state->settings.iconSet;
-                        const auto iconFormat = iconSet == IconSet::WindowsFluent
-                            ? CreateUiIconFormat(DpiScaleF(16.0f, effectiveDpi)) : nullptr;
+                        const auto iconFormat = CreateUiIconFormat(DpiScaleF(16.0f, effectiveDpi));
 
                         // 3. Create DirectWrite Text Formats using Fluent Variable Typography (Image 1)
                         const wchar_t* fluentFont = GetPreferredFluentFontFamily();
@@ -19398,12 +18510,12 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                             ? D2D1::ColorF(0.82f, 0.45f, 0.05f, 0.95f)
                                             : D2D1::ColorF(1.00f, 0.78f, 0.28f, 0.95f);
                                         if (SUCCEEDED(pRT->CreateSolidColorBrush(pinCol, &pPinBr))) {
-                                            DrawRunUiIcon(pRT, pPinBr, pRoundStroke, iconSet, FluentMenuIcon::Pin,
+                                            DrawRunUiIcon(pRT, pPinBr, pRoundStroke, FluentMenuIcon::Pin,
                                                           statusX, rowCenter, effectiveDpi, iconFormat.get());
                                             pPinBr->Release();
                                         }
                                     } else {
-                                        DrawRunUiIcon(pRT, pBrTime, pRoundStroke, iconSet, FluentMenuIcon::History,
+                                        DrawRunUiIcon(pRT, pBrTime, pRoundStroke, FluentMenuIcon::History,
                                                       statusX, rowCenter, effectiveDpi, iconFormat.get());
                                     }
                                 } else if (!rowItem.isSuggestion && rowItem.isPinned && pRoundStroke) {
@@ -19413,13 +18525,13 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                         ? D2D1::ColorF(0.82f, 0.45f, 0.05f, 0.95f)
                                         : D2D1::ColorF(1.00f, 0.78f, 0.28f, 0.95f);
                                     if (SUCCEEDED(pRT->CreateSolidColorBrush(pinCol, &pPinBr))) {
-                                        DrawRunUiIcon(pRT, pPinBr, pRoundStroke, iconSet, FluentMenuIcon::Pin,
+                                        DrawRunUiIcon(pRT, pPinBr, pRoundStroke, FluentMenuIcon::Pin,
                                                       statusX, rowCenter, effectiveDpi, iconFormat.get());
                                         pPinBr->Release();
                                     }
                                 } else if (rowItem.isSuggestion && pBrTime && pRoundStroke) {
                                     rightLimit = statusX - DpiScaleSF(13.0f, state);
-                                    DrawRunUiIcon(pRT, pBrTime, pRoundStroke, iconSet, FluentMenuIcon::RunArrow,
+                                    DrawRunUiIcon(pRT, pBrTime, pRoundStroke, FluentMenuIcon::RunArrow,
                                                   statusX, rowCenter, effectiveDpi, iconFormat.get());
                                 }
 
@@ -19714,7 +18826,7 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                 const auto icon = kind == ActionBtnKind::Gear ? FluentMenuIcon::Settings
                                     : kind == ActionBtnKind::Browse ? FluentMenuIcon::FolderPick
                                     : kind == ActionBtnKind::Run ? FluentMenuIcon::RunArrow : FluentMenuIcon::Close;
-                                DrawRunUiIcon(pRT, pContentBr, pRoundStroke, iconSet, icon,
+                                DrawRunUiIcon(pRT, pContentBr, pRoundStroke, icon,
                                               iconCx, iconCy, effectiveDpi, iconFormat.get());
 
                                 pContentBr->Release();
@@ -19740,7 +18852,7 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                             if (SUCCEEDED(pRT->CreateSolidColorBrush(indicatorColor, indicatorBrush.put()))) {
                                 const auto& box = layout.rcModifierIndicator;
                                 const auto glyph = terminalPreview ? FluentMenuIcon::Terminal : FluentMenuIcon::AdminShield;
-                                DrawRunUiIcon(pRT, indicatorBrush.get(), pRoundStroke, iconSet, glyph,
+                                DrawRunUiIcon(pRT, indicatorBrush.get(), pRoundStroke, glyph,
                                     (box.left + box.right) * 0.5f, (box.top + box.bottom) * 0.5f, effectiveDpi, iconFormat.get());
                             }
                         }
@@ -19829,8 +18941,8 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                         groupStartX = (std::max)(rcAdminPill.left + pillInnerPadX, groupStartX);
                                         float centerY = (rcAdminPill.top + rcAdminPill.bottom) * 0.5f;
 
-                                        const float iconCenter = iconSet == IconSet::WindowsFluent ? 8.0f : 6.0f;
-                                        DrawRunUiIcon(pRT, pBrAmberBanner, pRoundStroke, iconSet, FluentMenuIcon::AdminShield,
+                                        const float iconCenter = 8.0f;
+                                        DrawRunUiIcon(pRT, pBrAmberBanner, pRoundStroke, FluentMenuIcon::AdminShield,
                                                       groupStartX + DpiScaleSF(iconCenter, state), centerY, effectiveDpi,
                                                       iconFormat.get(), 0.90f);
                                         const float textLeft = groupStartX + iconSlotW;
@@ -20315,10 +19427,6 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
             return 0;
 
         case WM_TIMER: {
-            if (wParam == kTimerOpenSettings && state) {
-                AdvanceSettingsOpenRequest(state);
-                return 0;
-            }
             if (wParam == kTimerCaret && state) {
                 if (!IsIconic(hWnd)) {
                     state->caretVisible = !state->caretVisible;
@@ -20851,10 +19959,7 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
             }
             state->isBrowsingFile = true;
             g_isBrowsingFile.store(true);
-            std::optional<UINT> nativeCommand;
-            if (state->settings.contextMenuStyle == ContextMenuStyle::WindowsFluent) {
-                nativeCommand = RunWindowsFluentMenu(hWnd, state->isLightMode, state->settings.iconSet, ctxItems, ptScreen);
-            }
+            std::optional<UINT> nativeCommand = RunWindowsFluentMenu(hWnd, state->isLightMode, ctxItems, ptScreen);
             UINT cmd = nativeCommand.value_or(0);
             if (!nativeCommand && CanContinueRunDialog(state)) {
                 cmd = RunFluentPopupMenu(state, std::move(ctxItems), ptScreen);
@@ -21529,7 +20634,13 @@ BOOL WhTool_ModInit() {
     LoadSettings(false);
     g_msgToggle       = RegisterWindowMessageW(L"Windhawk_Toggle_" WH_MOD_ID);
     g_msgOpenSettings = RegisterWindowMessageW(L"Windhawk_OpenRunSettings_" WH_MOD_ID);
-    return g_msgOpenSettings != 0;
+    if (!g_msgOpenSettings) return FALSE;
+    g_hSettingsHostThread = CreateThread(nullptr, 0, SettingsHostThreadProc, nullptr, 0, &g_settingsHostThreadId);
+    if (!g_hSettingsHostThread) {
+        Wh_Log(L"Could not start the Modern Run Settings host thread (err=%lu)", GetLastError());
+        return FALSE;
+    }
+    return TRUE;
 }
 
 void WhTool_ModSettingsChanged() {
@@ -21551,48 +20662,25 @@ void Wh_ModBeforeUninit() {
     }
 }
 
-// Use Windhawk's dedicated tool mode without starting the host in ordinary
-// windhawk.exe processes.
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
-HANDLE g_toolModProcessMutex = nullptr;
-
-bool IsWindhawkModHostProcess() {
-    wchar_t exePath[MAX_PATH] = {};
-    if (GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath)) == 0) {
-        return false;
-    }
-    const wchar_t* exeName = PathFindFileNameW(exePath);
-    if (!exeName) return false;
-    return _wcsicmp(exeName, L"windhawk-mod.exe") == 0 ||
-           _wcsicmp(exeName, L"windhawk-mod-uiaccess.exe") == 0 ||
-           _wcsicmp(exeName, L"windhawk-mod-elevated.exe") == 0;
-}
-
-bool IsSettingsToolInvocation(int argc, const wchar_t* const* argv, bool isModHostExe) {
-    bool isToolModProcess = false;
-    bool isCurrentToolModProcess = false;
-    for (int i = 1; i < argc; ++i) {
-        if (_wcsicmp(argv[i], L"-service") == 0 ||
-            _wcsicmp(argv[i], L"-service-start") == 0 ||
-            _wcsicmp(argv[i], L"-service-stop") == 0) {
-            return false;
-        }
-        if (i + 1 < argc && _wcsicmp(argv[i], L"-tool-mod") == 0) {
-            isToolModProcess = true;
-            if (std::wstring_view(argv[i + 1]) == WH_MOD_ID) {
-                isCurrentToolModProcess = true;
-            }
-        }
-    }
-    if (isCurrentToolModProcess) return true;
-    if (isToolModProcess) return false;
-    // Windhawk 2.0 launches a dedicated windhawk-mod.exe host per tool mod;
-    // accept it even if its command line omits or changes -tool-mod flags.
-    return isModHostExe;
-}
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
 
 void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
     ExitThread(0);
 }
 
@@ -21602,37 +20690,81 @@ BOOL Wh_ModInit() {
         return RunDialogModInit();
     }
 
-    DWORD sessionId = 0;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) || sessionId == 0) {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
 
-    const bool isModHostExe = IsWindhawkModHostProcess();
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return FALSE;
-    const bool isSettingsTool = IsSettingsToolInvocation(argc, argv, isModHostExe);
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
     LocalFree(argv);
-    if (!isSettingsTool) return FALSE;
 
-    g_isPersistentToolHost = isModHostExe;
-
-    g_toolModProcessMutex = CreateMutexW(nullptr, FALSE, L"windhawk-tool-mod-settings-v7_" WH_MOD_ID);
-    if (!g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
-        ExitProcess(1);
+    if (isExcluded) {
+        return FALSE;
     }
 
-    if (!WhTool_ModInit()) {
-        ExitProcess(1);
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
     }
 
-    auto* exeBase = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
-    auto* dosHeader = reinterpret_cast<IMAGE_DOS_HEADER*>(exeBase);
-    auto* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(exeBase + dosHeader->e_lfanew);
-    void* entryPoint = exeBase + ntHeaders->OptionalHeader.AddressOfEntryPoint;
-    if (!Wh_SetFunctionHook(entryPoint, reinterpret_cast<void*>(EntryPoint_Hook), nullptr)) {
-        ExitProcess(1);
+    if (isToolModProcess) {
+        return FALSE;
     }
+
+    g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
@@ -21642,24 +20774,85 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    g_hSettingsHostThread = CreateThread(nullptr, 0, SettingsHostThreadProc, nullptr, 0, &g_settingsHostThreadId);
-    if (!g_hSettingsHostThread) {
-        Wh_Log(L"Could not start the Modern Run Settings host thread (err=%lu)", GetLastError());
-        ExitProcess(1);
+    if (!g_isToolModProcessLauncher) {
+        return;
     }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo, LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
     if (g_isExplorerOrTaskmgr) {
         RunDialogModSettingsChanged();
-    } else {
-        WhTool_ModSettingsChanged();
+        return;
     }
+
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
     if (g_isExplorerOrTaskmgr) {
         RunDialogModUninit();
+        return;
+    }
+
+    if (g_isToolModProcessLauncher) {
         return;
     }
 
