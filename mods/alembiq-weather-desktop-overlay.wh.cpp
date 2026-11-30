@@ -2,7 +2,7 @@
 // @id              alembiq-weather-desktop-overlay
 // @name            Desktop Weather & Particles Overlay
 // @description     Atmospheric effects and live weather forecast visualization for the Windows desktop (Direct2D overlay)
-// @version         3.4
+// @version         3.5
 // @author          alembiq
 // @github          https://github.com/alembiqspace
 // @include         windhawk.exe
@@ -11,20 +11,21 @@
 
 // ==WindhawkModReadme==
 /*
-A lightweight **Direct2D** weather, astronomy, and atmosphere overlay for the Windows desktop. It drives live precipitation (`drizzle`, `rain`, `downpour`, `sleet`, `snow`, `blizzard`, `hail`), procedural clouds, sun/moon arcs with real lunar phase, and distinct atmospheric effects from real-time weather & space-weather forecasts, paired with an interactive visual-card HUD (`Meteo` / `Astro` / `Actio`).
+A lightweight **Direct2D** weather, astronomy and atmosphere overlay for the Windows desktop. It drives live weather conditions (temperature, pressure, humidity, precipitation, clouds, air quality, pollen, etc.) and astronomy events (sun/moon movement, lunar phase, stars and constellations on the sky) with distinct atmospheric effects from real-time space-weather forecasts, paired with an interactive visual-card HUD.
 
 ### Preview
-![Desktop Weather & Particles Overlay preview](https://raw.githubusercontent.com/alembiqspace/alembiq-weather-desktop-overlay/main/preview.gif)
+![Desktop Overlay Panel preview](https://raw.githubusercontent.com/alembiqspace/alembiq-weather-desktop-overlay/main/preview.gif)
+![Desktop Overlay Effects preview](https://raw.githubusercontent.com/alembiqspace/alembiq-weather-desktop-overlay/main/preview-effects.gif)
 
 ### How it differs from similar mods
-Unlike **Desktop Weather** (manual particle effects) or **Desktop Clock & Weather** / **Desktop Live Overlay** (text/widget-only weather displays), this mod combines a **live forecast-driven multi-layer atmosphere engine** (precipitation with wind-reactive fall angles and window collision, procedural clouds, UV-reactive sun, real-phase moon, fog, dust, smog, aurora, frost/heat, AQI, pollen) with an **interactive 3-tab visual HUD** (`Meteo`, `Astro` with visible constellations, and `Actio` with health/sport/clothing indices) in a single tool mod.
+Unlike [Taskbar Weather](https://windhawk.net/mods/taskbar-weather), [Desktop Clock & Weather](https://windhawk.net/mods/desktop-clock-weather) and [Desktop Live Overlay](https://windhawk.net/mods/desktop-live-overlay) blends weather and astrophysical data from over a dozen sources with algorithms to help plan daily activities, sports, fishing, sightseeing, stargazing, and more. Unlike [Desktop Weather (desktop-snowfall)](https://windhawk.net/mods/desktop-snowfall) this mod combines a **live forecast-driven multi-layer atmosphere engine** (precipitation with wind-reactive fall angles and window collision, procedural clouds, UV-reactive sun, real-phase moon, fog, dust, smog, aurora, frost/heat, AQI, pollen) with an **interactive 3-tab visual HUD** (`Meteo`, `Astro` with visible constellations, and `Actio` with health/sport/clothing indices) in a single tool mod. However, current mod does not provide particles like petals and leaves focusing on real atmpspheric events with **auto-sync with a forecast**.
 
 ### Features
-- **Under-Icons Desktop Layering:** Places the click-through full-screen overlay behind desktop icons (`SHELLDLL_DefView`) via `WorkerW` so effects never cover icons, normal windows, or the Start menu.
+- **Under-Icons Desktop Layering:** Places the click-through top-level layered overlay behind desktop icons (`SHELLDLL_DefView` / `Progman`) in Z-order so effects never cover icons, normal windows, or the Start menu.
 - **Per-Category Multi-Monitor Controls (`[System]`):** Choose `primary` or `all` monitors independently for Clouds, Sun & Moon, Precipitation, and Atmospheric Effects.
 - **Adaptive Frame Rate (`low`, `medium`, `high`, `custom`):** Uses `targetFps` (30/60) only for falling precipitation, lightning, open HUD, dragging, or hover transitions; ~18 FPS (`55 ms`) for drifting clouds, animated sun rays, and moving effects; ~3 FPS (`300 ms`) for static layers.
 - **Forecast + Algorithmic Estimates (`~`):** Toggle `useAlgorithmicEstimates` to choose between strict API-only values (`--` when missing) or forecast data enriched with local algorithmic estimates (marked with `~`).
-- **Interactive 3-Tab Visual HUD (`[HUD]`):** `Meteo` (`Now` / `Hours` / `Days`), `Astro` (solar/lunar arcs, UV/EMI, upcoming events, and 24-constellation live sky visibility), and `Actio` (ARI risk, meteo-stress, driving/car wash, sports, fishing, sightseeing/stargazing, and clothing advice).
+- **Interactive 3-Tab Visual HUD (`[HUD]`):** `Meteo` (`Now` / `Hours` / `Days`), `Astro` (solar/lunar arcs, UV/EMI, upcoming events, and 24-constellation live sky visibility), and `Actio` (ARI risk, meteo-stress, driving/car wash, sports, fishing, sightseeing/stargazing, and clothing advice; all `Actio` readouts are local heuristic estimates marked with `~` for informational use only, not medical or road-safety advice).
 
 ### Network & Privacy
 - **Off by default:** `coords` and `nasaApiKey` are empty (`""`) by default. No network requests are made until you enter valid `lat/lon` coordinates, configure `customApiUrl` / `localWeatherPath`, or select a NASA source. Setting `primarySource` to `off` disables all network fetching (including astronomy).
@@ -82,9 +83,9 @@ Unlike **Desktop Weather** (manual particle effects) or **Desktop Clock & Weathe
   $description: "Top edge plays a brief hit animation and despawns the particle; side edges deflect particles downward. Default: true."
 - layerAttachMode: auto
   $name: "[System] Layer attach mode"
-  $description: "Controls placement of the full-screen weather overlay. auto = attached to background WorkerW strictly under desktop icons; progman_direct = behind Progman; desktop_bottom = HWND_BOTTOM."
+  $description: "Controls Z-order placement of the top-level full-screen weather overlay. auto = behind desktop icons host (SHELLDLL_DefView / Progman); progman_direct = behind Progman; desktop_bottom = HWND_BOTTOM."
   $options:
-    - auto: Auto (under desktop icons via WorkerW)
+    - auto: Auto (behind desktop icons host)
     - progman_direct: Progman reference
     - desktop_bottom: Bottom of Z-order (HWND_BOTTOM)
 - performanceMode: high
@@ -949,7 +950,6 @@ double g_lastFetchedLat = 0.0;
 double g_lastFetchedLon = 0.0;
 
 HWND g_overlayHwnd = nullptr;
-HWND g_overlayParentWorkerW = nullptr;
 HWND g_hudHwnd = nullptr;
 HANDLE g_weatherWakeEvent = nullptr;
 [[clang::no_destroy]] std::optional<std::thread> g_renderThread;
@@ -1941,11 +1941,9 @@ double ComputeStrictWindowProgress(double nowH, double startH, double endH, doub
 }
 
 // Meteorological wind direction is where the wind comes FROM:
-// East wind (90 deg) pushes particles LEFT (-1); West wind (270 deg) pushes RIGHT (+1).
+// East wind (90 deg, sin > 0) pushes particles LEFT (-1); West wind (270 deg, sin < 0) pushes RIGHT (+1).
 int WindDegToSign(double deg) {
-    double norm = std::fmod(deg, 360.0);
-    if (norm < 0.0) norm += 360.0;
-    return (norm >= 45.0 && norm < 225.0) ? -1 : 1;
+    return (std::sin(deg * kPi / 180.0) > 0.0) ? -1 : 1;
 }
 
 const wchar_t* WindDegToCompass16(double deg) {
@@ -2441,6 +2439,24 @@ int64_t ParseIsoLocalToEpochSec(const std::string& iso) {
     return (res > 0) ? static_cast<int64_t>(res) : GetNowEpochSec();
 }
 
+int64_t ParseIsoUtcToEpochSec(const std::string& iso) {
+    if (iso.size() < 10) return GetNowEpochSec();
+    tm t = {};
+    t.tm_year = std::atoi(iso.substr(0, 4).c_str()) - 1900;
+    t.tm_mon = std::atoi(iso.substr(5, 2).c_str()) - 1;
+    t.tm_mday = std::atoi(iso.substr(8, 2).c_str());
+    size_t tPos = iso.find('T');
+    if (tPos != std::string::npos && tPos + 5 <= iso.size()) {
+        t.tm_hour = std::atoi(iso.substr(tPos + 1, 2).c_str());
+        t.tm_min = std::atoi(iso.substr(tPos + 4, 2).c_str());
+        if (tPos + 8 <= iso.size() && iso[tPos + 6] == ':') {
+            t.tm_sec = std::atoi(iso.substr(tPos + 7, 2).c_str());
+        }
+    }
+    time_t res = _mkgmtime(&t);
+    return (res > 0) ? static_cast<int64_t>(res) : GetNowEpochSec();
+}
+
 void ParseOpenMeteoSeriesArrays(const std::string& json, ForecastSnapshot& outSnap) {
     size_t hPos = json.find("\"hourly\":");
     if (hPos != std::string::npos) {
@@ -2760,26 +2776,7 @@ std::vector<std::wstring> SplitCommaList(const std::wstring& raw) {
     return out;
 }
 
-void SavePersistedHudRuntimeState(const Settings& cur) {
-    WritePersistedStringValue(L"hud_astroPrimarySource", cur.astroPrimarySource);
-    WritePersistedStringValue(L"hud_primarySource", cur.primarySource);
-    WritePersistedStringValue(L"hud_meteoOrder", JoinCommaList(cur.meteoOrder));
-    WritePersistedStringValue(L"hud_astroOrder", JoinCommaList(cur.astroOrder));
-    std::vector<std::wstring> disVec(cur.disabledProviders.begin(), cur.disabledProviders.end());
-    WritePersistedStringValue(L"hud_disabledProviders", JoinCommaList(disVec));
-
-    if (cur.hasCustomBtnPos) {
-        wchar_t posBuf[64] = {};
-        swprintf_s(posBuf, L"%.4f/%.4f", cur.hudBtnRelX, cur.hudBtnRelY);
-        std::wstring posStr(posBuf);
-        for (wchar_t& c : posStr) {
-            if (c == L',') c = L'.';
-        }
-        WritePersistedStringValue(L"hud_btnRelPos", posStr);
-    } else {
-        WritePersistedStringValue(L"hud_btnRelPos", L"");
-    }
-
+std::wstring PackQuickToggles(const Settings& cur) {
     auto triToStr = [](TriStateMode m) -> const wchar_t* {
         if (m == TriStateMode::On) return L"on";
         if (m == TriStateMode::Off) return L"off";
@@ -2804,47 +2801,109 @@ void SavePersistedHudRuntimeState(const Settings& cur) {
     if (cur.precipitationMode == PrecipMode::Off) precipStr = L"off";
     else if (cur.precipitationMode != PrecipMode::Auto) precipStr = ToLower(PrecipKindToLabel(PrecipModeToKind(cur.precipitationMode)));
 
-    std::wstring packed =
-        std::wstring(triToStr(cur.cloudsMode)) + L"|" +
-        (cur.topCloudCoverEnabled ? L"1" : L"0") + L"|" +
-        (cur.skyAmbientTintEnabled ? L"1" : L"0") + L"|" +
-        triToStr(cur.sunMode) + L"|" +
-        triToStr(cur.moonMode) + L"|" +
-        (cur.celestialInFrontOfClouds ? L"1" : L"0") + L"|" +
-        precipStr + L"|" +
-        dirStr + L"|" +
-        (cur.precipSpeedMode == PrecipSpeedMode::Custom ? L"custom" : L"auto") + L"|" +
-        (cur.windowBounceEnabled ? L"1" : L"0") + L"|" +
-        triToStr(cur.effectDust) + L"|" +
-        triToStr(cur.effectFogForecast) + L"|" +
-        triToStr(cur.effectFogAlgo) + L"|" +
-        triToStr(cur.effectSmog) + L"|" +
-        triToStr(cur.effectThunderstorm) + L"|" +
-        triToStr(cur.effectAurora) + L"|" +
-        triToStr(cur.effectMirage) + L"|" +
-        triToStr(cur.effectThermal) + L"|" +
-        triToStr(cur.effectNightStars) + L"|" +
-        triToStr(cur.effectAirQuality) + L"|" +
-        triToStr(cur.effectPollen) + L"|" +
-        perfStr + L"|" +
-        tierToStr(cur.perfClouds) + L"|" +
-        tierToStr(cur.perfCelestial) + L"|" +
-        tierToStr(cur.perfPrecip) + L"|" +
-        tierToStr(cur.perfEffects);
-    WritePersistedStringValue(L"hud_quickToggles", packed);
+    return std::wstring(triToStr(cur.cloudsMode)) + L"|" +
+           (cur.topCloudCoverEnabled ? L"1" : L"0") + L"|" +
+           (cur.skyAmbientTintEnabled ? L"1" : L"0") + L"|" +
+           triToStr(cur.sunMode) + L"|" +
+           triToStr(cur.moonMode) + L"|" +
+           (cur.celestialInFrontOfClouds ? L"1" : L"0") + L"|" +
+           precipStr + L"|" +
+           dirStr + L"|" +
+           (cur.precipSpeedMode == PrecipSpeedMode::Custom ? L"custom" : L"auto") + L"|" +
+           (cur.windowBounceEnabled ? L"1" : L"0") + L"|" +
+           triToStr(cur.effectDust) + L"|" +
+           triToStr(cur.effectFogForecast) + L"|" +
+           triToStr(cur.effectFogAlgo) + L"|" +
+           triToStr(cur.effectSmog) + L"|" +
+           triToStr(cur.effectThunderstorm) + L"|" +
+           triToStr(cur.effectAurora) + L"|" +
+           triToStr(cur.effectMirage) + L"|" +
+           triToStr(cur.effectThermal) + L"|" +
+           triToStr(cur.effectNightStars) + L"|" +
+           triToStr(cur.effectAirQuality) + L"|" +
+           triToStr(cur.effectPollen) + L"|" +
+           perfStr + L"|" +
+           tierToStr(cur.perfClouds) + L"|" +
+           tierToStr(cur.perfCelestial) + L"|" +
+           tierToStr(cur.perfPrecip) + L"|" +
+           tierToStr(cur.perfEffects);
+}
+
+void UnpackQuickToggles(const std::wstring& packed, Settings& dst) {
+    if (packed.empty()) return;
+    std::vector<std::wstring> tok;
+    std::wstringstream ss(packed);
+    std::wstring item;
+    while (std::getline(ss, item, L'|')) tok.push_back(Trim(item));
+    if (tok.size() < 26) return;
+
+    dst.cloudsMode = ParseTriState(tok[0]);
+    dst.topCloudCoverEnabled = (tok[1] == L"1");
+    dst.skyAmbientTintEnabled = (tok[2] == L"1");
+    dst.sunMode = ParseTriState(tok[3]);
+    dst.moonMode = ParseTriState(tok[4]);
+    dst.celestialInFrontOfClouds = (tok[5] == L"1");
+    dst.precipitationMode = ParsePrecipMode(tok[6]);
+    dst.precipFallDirection = ParseFallDir(tok[7]);
+    dst.precipSpeedMode = ParsePrecipSpeedMode(tok[8]);
+    dst.windowBounceEnabled = (tok[9] == L"1");
+    dst.effectDust = ParseTriState(tok[10]);
+    dst.effectFogForecast = ParseTriState(tok[11]);
+    dst.effectFogAlgo = ParseTriState(tok[12]);
+    dst.effectSmog = ParseTriState(tok[13]);
+    dst.effectThunderstorm = ParseTriState(tok[14]);
+    dst.effectAurora = ParseTriState(tok[15]);
+    dst.effectMirage = ParseTriState(tok[16]);
+    dst.effectThermal = ParseTriState(tok[17]);
+    dst.effectNightStars = ParseTriState(tok[18]);
+    dst.effectAirQuality = ParseTriState(tok[19]);
+    dst.effectPollen = ParseTriState(tok[20]);
+    dst.performanceMode = ParsePerformanceMode(tok[21]);
+    dst.perfClouds = ParseQualityTier(tok[22]);
+    dst.perfCelestial = ParseQualityTier(tok[23]);
+    dst.perfPrecip = ParseQualityTier(tok[24]);
+    dst.perfEffects = ParseQualityTier(tok[25]);
+}
+
+void SavePersistedHudRuntimeState(const Settings& cur) {
+    WritePersistedStringValue(L"hud_astroPrimarySource", cur.astroPrimarySource);
+    WritePersistedStringValue(L"hud_primarySource", cur.primarySource);
+    WritePersistedStringValue(L"hud_meteoOrder", JoinCommaList(cur.meteoOrder));
+    WritePersistedStringValue(L"hud_astroOrder", JoinCommaList(cur.astroOrder));
+    std::vector<std::wstring> disVec(cur.disabledProviders.begin(), cur.disabledProviders.end());
+    WritePersistedStringValue(L"hud_disabledProviders", JoinCommaList(disVec));
+
+    if (cur.hasCustomBtnPos) {
+        wchar_t posBuf[64] = {};
+        swprintf_s(posBuf, L"%.4f/%.4f", cur.hudBtnRelX, cur.hudBtnRelY);
+        std::wstring posStr(posBuf);
+        for (wchar_t& c : posStr) {
+            if (c == L',') c = L'.';
+        }
+        WritePersistedStringValue(L"hud_btnRelPos", posStr);
+    } else {
+        WritePersistedStringValue(L"hud_btnRelPos", L"");
+    }
+
+    WritePersistedStringValue(L"hud_quickToggles", PackQuickToggles(cur));
 }
 
 void ClearPersistedHudRuntimeState() {
     WritePersistedStringValue(L"hud_astroPrimarySource", L"");
     WritePersistedStringValue(L"hud_primarySource", L"");
+    WritePersistedStringValue(L"hud_basePrimarySource", L"");
     WritePersistedStringValue(L"hud_meteoOrder", L"");
     WritePersistedStringValue(L"hud_astroOrder", L"");
     WritePersistedStringValue(L"hud_disabledProviders", L"");
     WritePersistedStringValue(L"hud_btnRelPos", L"");
     WritePersistedStringValue(L"hud_quickToggles", L"");
+    WritePersistedStringValue(L"hud_baseQuickToggles", L"");
 }
 
-void ApplyPersistedHudRuntimeState(Settings& dst, bool isInitialLoad) {
+void ApplyPersistedHudRuntimeState(Settings& dst, bool /*isInitialLoad*/) {
+    std::wstring settingsPrimary = dst.primarySource;
+    std::wstring settingsQuick = PackQuickToggles(dst);
+
     std::wstring persistedAstro = ToLower(ReadPersistedStringValue(L"hud_astroPrimarySource"));
     if (!persistedAstro.empty()) dst.astroPrimarySource = persistedAstro;
 
@@ -2886,45 +2945,26 @@ void ApplyPersistedHudRuntimeState(Settings& dst, bool isInitialLoad) {
         }
     }
 
-    if (!isInitialLoad) return;
-
+    // Settings-page primarySource always wins when changed (or when set to "off").
+    // HUD primarySource is restored only if the settings-page value has not changed since last save.
+    std::wstring basePrimary = ToLower(ReadPersistedStringValue(L"hud_basePrimarySource"));
     std::wstring persistedPrimary = ToLower(ReadPersistedStringValue(L"hud_primarySource"));
-    if (!persistedPrimary.empty()) dst.primarySource = persistedPrimary;
+    if (settingsPrimary != L"off" && !basePrimary.empty() && basePrimary == settingsPrimary && !persistedPrimary.empty()) {
+        dst.primarySource = persistedPrimary;
+    } else {
+        WritePersistedStringValue(L"hud_basePrimarySource", settingsPrimary);
+        WritePersistedStringValue(L"hud_primarySource", settingsPrimary);
+    }
 
-    std::wstring packed = ReadPersistedStringValue(L"hud_quickToggles");
-    if (packed.empty()) return;
-    std::vector<std::wstring> tok;
-    std::wstringstream ss(packed);
-    std::wstring item;
-    while (std::getline(ss, item, L'|')) tok.push_back(Trim(item));
-    if (tok.size() < 26) return;
-
-    dst.cloudsMode = ParseTriState(tok[0]);
-    dst.topCloudCoverEnabled = (tok[1] == L"1");
-    dst.skyAmbientTintEnabled = (tok[2] == L"1");
-    dst.sunMode = ParseTriState(tok[3]);
-    dst.moonMode = ParseTriState(tok[4]);
-    dst.celestialInFrontOfClouds = (tok[5] == L"1");
-    dst.precipitationMode = ParsePrecipMode(tok[6]);
-    dst.precipFallDirection = ParseFallDir(tok[7]);
-    dst.precipSpeedMode = ParsePrecipSpeedMode(tok[8]);
-    dst.windowBounceEnabled = (tok[9] == L"1");
-    dst.effectDust = ParseTriState(tok[10]);
-    dst.effectFogForecast = ParseTriState(tok[11]);
-    dst.effectFogAlgo = ParseTriState(tok[12]);
-    dst.effectSmog = ParseTriState(tok[13]);
-    dst.effectThunderstorm = ParseTriState(tok[14]);
-    dst.effectAurora = ParseTriState(tok[15]);
-    dst.effectMirage = ParseTriState(tok[16]);
-    dst.effectThermal = ParseTriState(tok[17]);
-    dst.effectNightStars = ParseTriState(tok[18]);
-    dst.effectAirQuality = ParseTriState(tok[19]);
-    dst.effectPollen = ParseTriState(tok[20]);
-    dst.performanceMode = ParsePerformanceMode(tok[21]);
-    dst.perfClouds = ParseQualityTier(tok[22]);
-    dst.perfCelestial = ParseQualityTier(tok[23]);
-    dst.perfPrecip = ParseQualityTier(tok[24]);
-    dst.perfEffects = ParseQualityTier(tok[25]);
+    // Apply HUD quick toggles only if the settings-page quick toggles have not changed since last save.
+    std::wstring baseQuick = ReadPersistedStringValue(L"hud_baseQuickToggles");
+    std::wstring persistedQuick = ReadPersistedStringValue(L"hud_quickToggles");
+    if (!baseQuick.empty() && baseQuick == settingsQuick && !persistedQuick.empty()) {
+        UnpackQuickToggles(persistedQuick, dst);
+    } else {
+        WritePersistedStringValue(L"hud_baseQuickToggles", settingsQuick);
+        WritePersistedStringValue(L"hud_quickToggles", settingsQuick);
+    }
 }
 
 void LoadSettingsFromWh(bool isInitialLoad = false, bool skipPersisted = false) {
@@ -3045,7 +3085,9 @@ void LoadSettingsFromWh(bool isInitialLoad = false, bool skipPersisted = false) 
 
     if (!skipPersisted) {
         ApplyPersistedHudRuntimeState(next, isInitialLoad);
-        if (!isInitialLoad) SavePersistedHudRuntimeState(next);
+    } else {
+        WritePersistedStringValue(L"hud_basePrimarySource", next.primarySource);
+        WritePersistedStringValue(L"hud_baseQuickToggles", PackQuickToggles(next));
     }
 
     bool wakeWeather = false;
@@ -3302,9 +3344,9 @@ void CycleSettingOption(const std::wstring& actionId) {
         } else if (actionId == L"forecast_refresh") {
             g_forecastDirty = true;
             wakeWeather = true;
-            Wh_Log(L"SYNC requested: primary=%s, astro=%s, coordsValid=%d (%.4f/%.4f)",
+            Wh_Log(L"SYNC requested: primary=%s, astro=%s, coordsValid=%d",
                    cur.primarySource.c_str(), cur.astroPrimarySource.c_str(),
-                   cur.hasValidCoords ? 1 : 0, cur.latitude, cur.longitude);
+                   cur.hasValidCoords ? 1 : 0);
         } else if (actionId == L"forecast_reset") {
             g_forecast = ForecastSnapshot{};
             g_lastFetchedSource.clear();
@@ -4002,17 +4044,19 @@ bool ParseMetNorwayJson(const std::string& json, ForecastSnapshot& outSnap, doub
                 if (!sc.empty()) hCode = MetNorwaySymbolToWmo(sc);
             }
 
+            bool isUtc = (!iso.empty() && (iso.back() == 'Z' || iso.back() == 'z'));
+            int64_t ep = isUtc ? ParseIsoUtcToEpochSec(iso) : ParseIsoLocalToEpochSec(iso);
+            time_t tt = static_cast<time_t>(ep);
+            tm locTm = {};
+            localtime_s(&locTm, &tt);
+
             if (outSnap.hourly.size() < 24) {
                 HourlyPoint hp;
-                size_t tp = iso.find('T');
-                if (tp != std::string::npos && tp + 5 <= iso.size()) {
-                    std::string hhmm = iso.substr(tp + 1, 5);
-                    hp.timeLabel.assign(hhmm.begin(), hhmm.end());
-                    hp.hourOfDay = std::atoi(iso.substr(tp + 1, 2).c_str());
-                } else {
-                    hp.timeLabel = L"+1h";
-                }
-                hp.epochSec = ParseIsoLocalToEpochSec(iso);
+                wchar_t hLbl[16] = {};
+                swprintf_s(hLbl, L"%02d:%02d", locTm.tm_hour, locTm.tm_min);
+                hp.timeLabel = hLbl;
+                hp.hourOfDay = locTm.tm_hour;
+                hp.epochSec = ep;
                 hp.tempC = hTemp;
                 hp.tempMinC = hTemp;
                 hp.tempMaxC = hTemp;
@@ -4026,13 +4070,12 @@ bool ParseMetNorwayJson(const std::string& json, ForecastSnapshot& outSnap, doub
             }
 
             if (iso.size() >= 10) {
-                std::string dayKey = iso.substr(0, 10);
+                char localDayBuf[16] = {};
+                snprintf(localDayBuf, sizeof(localDayBuf), "%04d-%02d-%02d",
+                         locTm.tm_year + 1900, locTm.tm_mon + 1, locTm.tm_mday);
+                std::string dayKey(localDayBuf);
                 auto it = dayBuckets.find(dayKey);
                 if (it == dayBuckets.end() && dayOrder.size() < 10) {
-                    int64_t ep = ParseIsoLocalToEpochSec(iso);
-                    time_t tt = static_cast<time_t>(ep);
-                    tm locTm = {};
-                    localtime_s(&locTm, &tt);
                     wchar_t dLbl[24] = {};
                     swprintf_s(dLbl, L"%s, %d", wdays[std::clamp(locTm.tm_wday, 0, 6)], locTm.tm_mday);
 
@@ -4107,7 +4150,7 @@ double SevenTimerWindSpeedCatToKmh(int cat) {
 }
 
 int SevenTimerWeatherToWmo(const std::string& weatherStr) {
-    if (weatherStr.find("tsrain") != std::string::npos || weatherStr.find("tstorm") != std::string::npos) return 95;
+    if (weatherStr.rfind("ts", 0) == 0 || weatherStr.find("tstorm") != std::string::npos) return 95;
     if (weatherStr.find("snow") != std::string::npos) return 71;
     if (weatherStr.find("rain") != std::string::npos || weatherStr.find("shower") != std::string::npos) return 61;
     if (weatherStr.find("pcloudy") != std::string::npos || weatherStr.find("mcloudy") != std::string::npos) return 2;
@@ -4894,8 +4937,8 @@ void WeatherWorkerLoop() {
             needFetch = g_forecastDirty;
             if (needFetch) {
                 if (!HasAnyForecastConsumer(cfg)) {
-                    Wh_Log(L"Fetch skipped: no active forecast consumer or missing coords (primary=%s, coords='%s')",
-                           cfg.primarySource.c_str(), cfg.coordsRaw.c_str());
+                    Wh_Log(L"Fetch skipped: no active forecast consumer or missing coords (primary=%s, coordsValid=%d)",
+                           cfg.primarySource.c_str(), cfg.hasValidCoords ? 1 : 0);
                     g_forecastDirty = false;
                     needFetch = false;
                 } else {
@@ -5207,10 +5250,6 @@ HWND FindDesktopInsertAfter(const std::wstring& mode, HWND overlay) {
 
 void PositionDesktopOverlay(HWND overlay, const std::wstring& mode, bool forceShow) {
     if (!overlay) return;
-    if (GetParent(overlay) != nullptr) {
-        SetParent(overlay, nullptr);
-        g_overlayParentWorkerW = nullptr;
-    }
     HWND insertAfter = FindDesktopInsertAfter(mode, overlay);
     UINT flags = SWP_NOACTIVATE | (forceShow ? SWP_SHOWWINDOW : 0);
     SetWindowPos(overlay, insertAfter, g_canvasLeft, g_canvasTop, g_canvasWidth, g_canvasHeight, flags);
@@ -5328,13 +5367,15 @@ LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         float dx = static_cast<float>(relX) - btnCx;
         float dy = static_cast<float>(relY) - btnCy;
         if (btnR > 2.0f && (dx * dx + dy * dy) <= (btnR * btnR)) {
-            std::lock_guard<std::mutex> lock(g_hudUiMutex);
-            g_draggingHudBtn = true;
-            g_movedDuringDrag = false;
-            g_dragStartScreenX = g_canvasLeft + relX;
-            g_dragStartScreenY = g_canvasTop + relY;
-            g_dragStartBtnCx = btnCx;
-            g_dragStartBtnCy = btnCy;
+            {
+                std::lock_guard<std::mutex> lock(g_hudUiMutex);
+                g_draggingHudBtn = true;
+                g_movedDuringDrag = false;
+                g_dragStartScreenX = g_canvasLeft + relX;
+                g_dragStartScreenY = g_canvasTop + relY;
+                g_dragStartBtnCx = btnCx;
+                g_dragStartBtnCy = btnCy;
+            }
             SetCapture(hwnd);
             return 0;
         }
@@ -5846,13 +5887,6 @@ bool EnsureSurface(CachedSurface& surf, int width, int height, D2D1_COLOR_F snow
 void PresentSurfaceAt(HWND hwnd, CachedSurface& surf, int dstLeft, int dstTop, int width, int height) {
     if (!hwnd || !IsWindow(hwnd) || !surf.memDC || width <= 0 || height <= 0) return;
     POINT ptDst = {dstLeft, dstTop};
-    if (GetParent(hwnd) != nullptr) {
-        RECT pRect = {};
-        if (GetWindowRect(GetParent(hwnd), &pRect)) {
-            ptDst.x = dstLeft - pRect.left;
-            ptDst.y = dstTop - pRect.top;
-        }
-    }
     POINT ptSrc = {0, 0};
     SIZE sizeWnd = {width, height};
     BLENDFUNCTION blend = {};
@@ -8931,14 +8965,25 @@ void DrawHudActioTab(ID2D1DCRenderTarget* rt, ID2D1SolidColorBrush* brush,
     brush->SetColor(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.12f));
     rt->DrawRoundedRectangle(D2D1::RoundedRect(aBar, 10.0f, 10.0f), brush, 1.0f);
 
-    std::wstring actioHdr = cfg.useAlgorithmicEstimates
-        ? L"ACTIVITY & COMFORT INDICES (local algorithms ~)"
-        : L"ACTIVITY INDICES DISABLED (enable algorithmic estimates in settings)";
-    brush->SetColor(cfg.colorHudText);
     g_hudTitleFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-    rt->DrawTextW(actioHdr.c_str(), static_cast<UINT32>(actioHdr.size()), g_hudTitleFormat,
-                  D2D1::RectF(aBar.left + 8.0f, aBar.top + (m.subBarH - lineH) * 0.5f, aBar.right - 8.0f, aBar.bottom),
-                  brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    if (cfg.useAlgorithmicEstimates) {
+        const wchar_t* actioHdr = L"ACTIVITY & COMFORT ESTIMATES (~)";
+        const wchar_t* actioDisc = L"Heuristic estimates only – not medical or road-safety advice";
+        brush->SetColor(cfg.colorHudText);
+        rt->DrawTextW(actioHdr, static_cast<UINT32>(wcslen(actioHdr)), g_hudTitleFormat,
+                      D2D1::RectF(aBar.left + 8.0f, aBar.top + 3.0f, aBar.right - 8.0f, aBar.top + m.subBarH * 0.56f),
+                      brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        brush->SetColor(D2D1::ColorF(cfg.colorHudText.r, cfg.colorHudText.g, cfg.colorHudText.b, 0.70f));
+        rt->DrawTextW(actioDisc, static_cast<UINT32>(wcslen(actioDisc)), g_hudPillFormat,
+                      D2D1::RectF(aBar.left + 8.0f, aBar.top + m.subBarH * 0.48f, aBar.right - 8.0f, aBar.bottom - 2.0f),
+                      brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    } else {
+        const wchar_t* actioOff = L"ACTIVITY INDICES DISABLED (enable algorithmic estimates in settings)";
+        brush->SetColor(cfg.colorHudText);
+        rt->DrawTextW(actioOff, static_cast<UINT32>(wcslen(actioOff)), g_hudTitleFormat,
+                      D2D1::RectF(aBar.left + 8.0f, aBar.top + (m.subBarH - lineH) * 0.5f, aBar.right - 8.0f, aBar.bottom),
+                      brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    }
     g_hudTitleFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
     curY += m.subBarH + 10.0f;
 
@@ -10627,8 +10672,6 @@ void RenderWorkerLoop() {
                 EnsureOverlayZOrder(g_overlayHwnd, cfg.layerAttachMode);
             }
         } else if (g_overlayHwnd) {
-            SetParent(g_overlayHwnd, nullptr);
-            g_overlayParentWorkerW = nullptr;
             DestroyWindow(g_overlayHwnd);
             g_overlayHwnd = nullptr;
             CleanupSurface(g_surface);
@@ -10926,8 +10969,6 @@ void RenderWorkerLoop() {
     }
 
     if (g_overlayHwnd) {
-        SetParent(g_overlayHwnd, nullptr);
-        g_overlayParentWorkerW = nullptr;
         DestroyWindow(g_overlayHwnd);
         g_overlayHwnd = nullptr;
     }
@@ -10977,7 +11018,7 @@ void WhTool_ModUninit() {
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
-// https://github.com/ramensoftware/windhawk/wiki/Creating-a-tool-mod
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
 // The mod will load and run in a dedicated windhawk.exe process.
 //
@@ -11047,7 +11088,7 @@ BOOL Wh_ModInit() {
         }
 
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
-            Wh_Log(L"Tool mod process is already running");
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
 
