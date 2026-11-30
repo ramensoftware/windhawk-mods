@@ -3713,9 +3713,7 @@ GetSeparatorAnchorHintPlacement(const FrameworkElement& element) {
     try {
         if (auto group = FindTaskbarDockingStates(element)) {
             auto state = group.CurrentState();
-            std::wstring_view name =
-                state ? std::wstring_view(state.Name())
-                      : std::wstring_view();
+            const auto name = state ? state.Name() : winrt::hstring{};
             if (name == L"DockedLeft") {
                 return PopupPlacementMode::Right;
             }
