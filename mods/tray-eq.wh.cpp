@@ -155,7 +155,7 @@ struct Band {
     int on = 1;
 };
 enum { T_PK, T_LS, T_HS, T_LP, T_HP };
-const int MAXP = 8, MAXF = 30, NG = 10, kMagic = 0x51455702;
+const int MAXP = 8, MAXF = 30, NG = 10, kMagic = 0x51455703;
 static const float kGfx[NG] = {31.25f, 62.5f, 125,  250,  500,
                                1000,   2000,  4000, 8000, 16000};
 static const double kPi = 3.14159265358979323846;
@@ -177,7 +177,7 @@ static Shared* g_sh;
 static HANDLE g_map;
 
 static bool OpenShared(bool rw) {
-    const wchar_t* name = L"Local\\WindhawkTrayEQ_v2";
+    const wchar_t* name = L"Local\\WindhawkTrayEQ_v3";
     if (!rw)
         g_map = OpenFileMappingW(FILE_MAP_READ, FALSE, name);
     if (!g_map) {
@@ -1459,9 +1459,9 @@ static FARPROC SysProc(const wchar_t* dll, const char* fn) {
 static void ApplyDwm() {
     using SetAttr_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
     using Extend_t = HRESULT(WINAPI*)(HWND, const MARGINS*);
-    auto pSetAttr =
+    static auto pSetAttr =
         (SetAttr_t)SysProc(L"dwmapi.dll", "DwmSetWindowAttribute");
-    auto pExtend =
+    static auto pExtend =
         (Extend_t)SysProc(L"dwmapi.dll", "DwmExtendFrameIntoClientArea");
     if (!pSetAttr || !pExtend)
         return;
@@ -1511,7 +1511,7 @@ static void PickFile() {
     o.Flags =
         OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER;
     g_modal = true;
-    auto pOpen = (BOOL(WINAPI*)(LPOPENFILENAMEW))SysProc(L"comdlg32.dll",
+    static auto pOpen = (BOOL(WINAPI*)(LPOPENFILENAMEW))SysProc(L"comdlg32.dll",
                                                          "GetOpenFileNameW");
     BOOL ok = pOpen && pOpen(&o);
     g_modal = false;
