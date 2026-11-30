@@ -1,4 +1,3 @@
-
 // ==WindhawkMod==
 // @id              pause-on-audio
 // @name            Pause on Audio
