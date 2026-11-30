@@ -41,7 +41,7 @@ Drag the thin vertical divider to adjust how much space the pinned apps get. Tri
 
 1. For multiple rows, install and enable [Multirow taskbar for Windows 11](https://windhawk.net/mods/taskbar-multirow). Set the row count there; two rows are a good starting point.
 2. Enable TriZone Taskbar. Both the pinned and open-window zones follow the number of rows available in the taskbar. Without Multirow they use one row. To adjust the left zone, drag the divider.
-3. To show CPU, GPU, memory or other stats on the right, install the original [Taskbar System Info](https://windhawk.net/mods/taskbar-system-info). Set its display options in that mod, not in TriZone. It is not required for the three-zone layout.
+3. To show CPU, GPU, memory or other stats on the right, install the original [Taskbar System Info](https://windhawk.net/mods/taskbar-system-info). Set its display options in that mod, not in TriZone. TriZone fixes the widget's position and width, so System Info's own drag-to-move and adaptive sizing do not apply while TriZone is enabled. It is not required for the three-zone layout.
 
 ![Test window buttons fill two rows in the middle zone](https://raw.githubusercontent.com/5t8nw7twyh-source/windhawk-mods/13ee3eca67ed6d5c01d85681f4f05b77fdd2b8ef/trizone-taskbar-02-multirow.png)
 
@@ -1955,7 +1955,7 @@ bool HookTaskbarDllSymbols() {
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module) {
-    // Taskbar.View.dll or ExplorerExtensions.dll
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] =  //
         {
             {
