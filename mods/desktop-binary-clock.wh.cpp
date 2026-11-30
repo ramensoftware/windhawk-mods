@@ -3,7 +3,8 @@
 // @name            Desktop Binary Clock Widget
 // @description     Renders a customizable BCD binary clock sitting on the desktop behind icons and open windows, with sun and moon indicators, optional solid background, scheduled audio cues, and single-instance protection.
 // @version         1.1.0
-// @author          Gemini
+// @author          OnlyGhoul
+// @github          https://github.com/OnlyGhoul
 // @include         explorer.exe
 // @compilerOptions -lgdi32 -luser32 -lwinmm
 // ==/WindhawkMod==
