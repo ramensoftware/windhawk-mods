@@ -7479,20 +7479,30 @@ bool HookTwinuiPcshellSymbols() {
 
     // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
+        // Native ARM64 callers can share these three implementations with ARM64EC callers on hybrid builds
         {
-            {LR"(public: struct KeyboardHosting::MonitorInformation & __cdecl KeyboardHosting::MonitorInformation::operator=(struct KeyboardHosting::MonitorInformation const &))"},
+            {
+                LR"(public: struct KeyboardHosting::MonitorInformation & __cdecl KeyboardHosting::MonitorInformation::operator=(struct KeyboardHosting::MonitorInformation const &))",
+                LR"(arch=ARM64EC\public: struct KeyboardHosting::MonitorInformation & __cdecl KeyboardHosting::MonitorInformation::operator=(struct KeyboardHosting::MonitorInformation const &))",
+            },
             &CopyKeyboardMonitor_Original,
             CopyKeyboardMonitor_Hook,
             true,
         },
         {
-            {LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::GetCurrentScaleFactor(unsigned int *))"},
+            {
+                LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::GetCurrentScaleFactor(unsigned int *))",
+                LR"(arch=ARM64EC\public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::GetCurrentScaleFactor(unsigned int *))",
+            },
             &KeyboardCurrentScale_Original,
             KeyboardCurrentScale_Hook,
             true,
         },
         {
-            {LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::SetPrimaryViewId(unsigned int))"},
+            {
+                LR"(public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::SetPrimaryViewId(unsigned int))",
+                LR"(arch=ARM64EC\public: virtual long __cdecl KeyboardHosting::TabTipAdapterPolicy::SetPrimaryViewId(unsigned int))",
+            },
             &SetPrimaryKeyboardView_Original,
             SetPrimaryKeyboardView_Hook,
             true,
