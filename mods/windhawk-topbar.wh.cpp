@@ -74,8 +74,8 @@ Pages:
 - **Customizations:** app-title button mode (application name / task list /
   none), task button size & content, media player options, resource monitor
   metrics & labels (CPU / RAM / GPU / Disk), weather units, system tray layout,
-  and notification popups (toggle, alignment, native toast suppression, auto-hide
-  delay, and disabled-notification apps list).
+  and notification popups (toggle, alignment, turning on Windows Do Not Disturb
+  (Alarms only) while TopBar popups are on, auto-hide delay, and muted apps list).
 - **UI Alignment:** move any button between the Left, Center and Right panels.
 - **Start Menu & Search:** default menu replacements, Search button action,
   pinned apps, folder shortcuts, nine-position alignment and search quick controls.
@@ -134,6 +134,7 @@ Control Center and related flyouts also change real system settings, including l
 Night light, Energy saver and power plan, display brightness, audio volume/mute and
 output device, Wi-Fi/Bluetooth controls, plus:
 - **Desktop wallpaper (`WallpaperButton`):** Clicking a wallpaper thumbnail sets the Windows desktop wallpaper (`SPI_SETDESKWALLPAPER` with `SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE`).
+- **Windows Do Not Disturb while TopBar popups are on:** When enabled (on by default alongside TopBar notification popups), TopBar switches Windows Focus Assist / Do Not Disturb to **Alarms only** to prevent duplicate native banners, persists your previous profile (`Unrestricted` or `Priority only`), and restores it when turned off or when the mod unloads (unless you manually changed it).
 - **Audio device enable/disable (`SoundButton`):** Enabling or disabling an audio endpoint uses `IPolicyConfig::SetEndpointVisibility`, which changes device visibility system-wide.
 - **Bluetooth profile services (`BluetoothButton`):** Connecting or disconnecting a Bluetooth device toggles its profile services via `BluetoothSetServiceState` (connecting enables all installed services for that device).
 
@@ -3198,6 +3199,12 @@ void SetTopBarContent(FrameworkElement content);
 void RepositionTopBarPopup();
 void EnsureTopBarPopupShown();
 void ReloadTopBarFully();
+namespace multi_monitor_mirror {
+bool IsMirrorHwnd(HWND hwnd);
+void DestroyAll();
+void UpdateVisibility(bool visible);
+void Sync();
+}
 void SlideTopBarXaml(bool show, bool animate);
 void ForceXamlPopupInputRefresh();
 void StartAutoHideBootDelay();
@@ -48488,13 +48495,6 @@ void ScheduleReload() {
             }
             Wh_Log(L"Reload: post-shellhost");
             {
-                if (IsSecondaryMonitorInstance() && !g_settings.showOnAllMonitors) {
-                    std::thread([] {
-                        try { WhTool_ModUninit(); } catch (...) {}
-                        ExitProcess(0);
-                    }).detach();
-                    return;
-                }
                 static bool g_prevShowOnAllMonitors = false;
                 bool monitorChanged =
                     (g_prevMonitorIndex != g_settings.monitorIndex) ||
@@ -48510,6 +48510,7 @@ void ScheduleReload() {
                     g_wideFlyoutTargetX = -1;
                     g_wideFlyoutTargetY = -1;
                     ClearChildPopupTargets();
+                    multi_monitor_mirror::Sync();
                 }
             }
             g_dpiScale = g_settings.topBarScale / 100.0;
@@ -50562,9 +50563,9 @@ void BuildLayoutPage(wuxc::StackPanel& p) {
         *hideWinToggleRef = ts;
         card.Opacity(popupOn ? 1.0 : 0.45);
         *hideWinRowWrap = card;
-        const std::wstring hideDesc = L"Suppress native Windows notification banners so duplicate popups do not appear.";
-        card.Child(MakeRowShell(L"Hide Windows notifications", ts, hideDesc));
-        TagSearchableCard(card, L"Hide Windows notifications", L"hideWindowsNotifications", hideDesc);
+        const std::wstring hideDesc = L"Switches Windows Do Not Disturb / Focus Assist to Alarms only while TopBar popups are on so duplicate native banners do not appear, and restores your previous profile when turned off or unloaded.";
+        card.Child(MakeRowShell(L"Turn on Windows Do Not Disturb (Alarms only) while TopBar popups are on", ts, hideDesc));
+        TagSearchableCard(card, L"Turn on Windows Do Not Disturb (Alarms only) while TopBar popups are on", L"hideWindowsNotifications", hideDesc);
         p.Children().Append(card);
     }
 
@@ -58094,6 +58095,7 @@ static int ReadTopBarAutoHideDurationMs() {
 }
 
 void SlideTopBarXaml(bool show, bool animate) {
+    multi_monitor_mirror::UpdateVisibility(show);
     if (!g_topBarAutoHideHost) return;
     try {
         static std::atomic<uint64_t> s_animationGeneration{0};
@@ -60992,11 +60994,11 @@ static void PushNewNotifications(const std::vector<windows_notifications::Item>&
     EnsureAutoHideTimerRunning();
 }
 
+void RestoreOwnedWindowsDndIfUnchanged();
+
 static void Cleanup() {
     try { if (g_notifDbWatchTimer) g_notifDbWatchTimer.Stop(); } catch (...) {}
-    if (g_weEnabledWindowsDnd.exchange(false)) {
-        try { ccd::Set(false); } catch (...) {}
-    }
+    try { RestoreOwnedWindowsDndIfUnchanged(); } catch (...) {}
     try { if (g_popupAutoHideTimer) g_popupAutoHideTimer.Stop(); } catch (...) {}
     try { if (g_popupSlideTimer) g_popupSlideTimer.Stop(); } catch (...) {}
     FinishHideImmediate();
@@ -61011,36 +61013,71 @@ static void Cleanup() {
 static std::mutex g_savedQuietHoursMutex;
 static std::wstring g_savedQuietHoursProfile;
 
+void live_notif_popup::RestoreOwnedWindowsDndIfUnchanged() {
+    bool owned = live_notif_popup::g_weEnabledWindowsDnd.exchange(false);
+    if (!owned) {
+        std::wstring persistedOwned = GetStringSettingCopy(L"dndOwnedByMod");
+        if (persistedOwned == L"1") owned = true;
+    }
+    if (!owned) return;
+
+    std::wstring restore;
+    {
+        std::lock_guard<std::mutex> lock(g_savedQuietHoursMutex);
+        restore = g_savedQuietHoursProfile;
+        g_savedQuietHoursProfile.clear();
+    }
+    if (restore.empty()) {
+        restore = GetStringSettingCopy(L"dndSavedProfile");
+    }
+    if (restore.empty() || restore == L"Microsoft.QuietHoursProfile.AlarmsOnly") {
+        restore = L"Microsoft.QuietHoursProfile.Unrestricted";
+    }
+
+    // Only revert if Windows is still on AlarmsOnly (preserve any manual change made by the user).
+    std::wstring cur = ccd::GetProfile();
+    if (cur == L"Microsoft.QuietHoursProfile.AlarmsOnly") {
+        ccd::SetProfile(restore.c_str());
+    }
+    Wh_SetStringValue(L"dndOwnedByMod", L"");
+    Wh_SetStringValue(L"dndSavedProfile", L"");
+}
+
 void SyncNativeToastSuppression() {
-    if (IsSecondaryMonitorInstance()) return;
     bool shouldSuppress = (g_settings.enableNotificationPopup && g_settings.hideWindowsNotifications) ||
                           (g_settings.enableNotificationPopup && g_settings.topBarNotificationDnd);
     RunInBackground([shouldSuppress] {
         try {
             if (shouldSuppress) {
+                std::wstring persistedOwned = GetStringSettingCopy(L"dndOwnedByMod");
+                if (persistedOwned == L"1") {
+                    live_notif_popup::g_weEnabledWindowsDnd.store(true);
+                    std::wstring persistedProfile = GetStringSettingCopy(L"dndSavedProfile");
+                    if (!persistedProfile.empty()) {
+                        std::lock_guard<std::mutex> lock(g_savedQuietHoursMutex);
+                        if (g_savedQuietHoursProfile.empty()) {
+                            g_savedQuietHoursProfile = persistedProfile;
+                        }
+                    }
+                }
                 std::wstring cur = ccd::GetProfile();
                 if (cur != L"Microsoft.QuietHoursProfile.AlarmsOnly") {
                     if (!live_notif_popup::g_weEnabledWindowsDnd.load()) {
-                        std::lock_guard<std::mutex> lock(g_savedQuietHoursMutex);
-                        g_savedQuietHoursProfile = cur.empty()
+                        std::wstring toSave = cur.empty()
                             ? L"Microsoft.QuietHoursProfile.Unrestricted" : cur;
+                        {
+                            std::lock_guard<std::mutex> lock(g_savedQuietHoursMutex);
+                            g_savedQuietHoursProfile = toSave;
+                        }
+                        Wh_SetStringValue(L"dndSavedProfile", toSave.c_str());
                     }
                     if (ccd::SetProfile(L"Microsoft.QuietHoursProfile.AlarmsOnly")) {
                         live_notif_popup::g_weEnabledWindowsDnd.store(true);
+                        Wh_SetStringValue(L"dndOwnedByMod", L"1");
                     }
                 }
             } else {
-                if (live_notif_popup::g_weEnabledWindowsDnd.exchange(false)) {
-                    std::wstring restore;
-                    {
-                        std::lock_guard<std::mutex> lock(g_savedQuietHoursMutex);
-                        restore = g_savedQuietHoursProfile;
-                        g_savedQuietHoursProfile.clear();
-                    }
-                    ccd::SetProfile(restore.empty()
-                        ? L"Microsoft.QuietHoursProfile.Unrestricted"
-                        : restore.c_str());
-                }
+                live_notif_popup::RestoreOwnedWindowsDndIfUnchanged();
             }
         } catch (...) {}
     });
@@ -61287,8 +61324,9 @@ void PopulateWindowsNotificationPanel(wuxc::StackPanel const& panel,
     dndButton.Content(dndGlyph);
     wuxc::ToolTipService::SetToolTip(dndButton, winrt::box_value(
         dndControlsPopups
-            ? (dndOn ? L"TopBar popups muted (click to resume)" : L"Mute TopBar notification popups")
-            : (dndOn ? L"Windows Do Not Disturb: On" : L"Windows Do Not Disturb: Off")));
+            ? (dndOn ? L"TopBar popups muted; Windows Do Not Disturb (Alarms only) is on (click to resume)"
+                     : L"Mute TopBar notification popups (also turns on Windows Do Not Disturb: Alarms only)")
+            : (dndOn ? L"Windows Do Not Disturb (Alarms only): On" : L"Windows Do Not Disturb: Off")));
     dndButton.Click([panel, flyout, dndOn, dndControlsPopups](auto&&, auto&&) {
         if (dndControlsPopups) {
             g_settings.topBarNotificationDnd = !dndOn;
@@ -62039,6 +62077,210 @@ void BleedApply(bool active, wuxm::Brush brush, int leftPx = 0, int widthPx = 0)
 
 HMONITOR GetBarMonitor();
 
+
+// ============================================================================
+// Single-process GPU-composited multi-monitor mirroring (DwmRegisterThumbnail)
+// Mirrors g_topBarPopupHwnd to all secondary monitors inside the single tool
+// process with zero extra XAML islands, zero extra timers, and minimal RAM/CPU.
+// ============================================================================
+namespace multi_monitor_mirror {
+
+struct MirrorEntry {
+    HMONITOR hmon = nullptr;
+    HWND hwnd = nullptr;
+    HTHUMBNAIL thumb = nullptr;
+    RECT monRect{};
+    int heightPx = 0;
+    bool appBarRegistered = false;
+};
+
+static std::mutex g_mirrorMutex;
+static std::vector<MirrorEntry> g_mirrors;
+static ATOM g_mirrorClassAtom = 0;
+static const wchar_t* kMirrorClassName = L"TopBarMonitorMirrorWnd";
+
+bool IsMirrorHwnd(HWND hwnd) {
+    if (!hwnd) return false;
+    std::lock_guard<std::mutex> lock(g_mirrorMutex);
+    for (const auto& m : g_mirrors) {
+        if (m.hwnd == hwnd) return true;
+    }
+    return false;
+}
+
+static LRESULT CALLBACK MirrorWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_ERASEBKGND) {
+        return 1;
+    }
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP) {
+        RECT mirrorRc{};
+        RECT primaryRc{};
+        if (g_topBarPopupHwnd && IsWindow(g_topBarPopupHwnd) &&
+            GetWindowRect(hwnd, &mirrorRc) && GetWindowRect(g_topBarPopupHwnd, &primaryRc)) {
+            int mw = (std::max)(1, static_cast<int>(mirrorRc.right - mirrorRc.left));
+            int mh = (std::max)(1, static_cast<int>(mirrorRc.bottom - mirrorRc.top));
+            int pw = (std::max)(1, static_cast<int>(primaryRc.right - primaryRc.left));
+            int ph = (std::max)(1, static_cast<int>(primaryRc.bottom - primaryRc.top));
+            int lx = static_cast<int>(static_cast<short>(LOWORD(lParam)));
+            int ly = static_cast<int>(static_cast<short>(HIWORD(lParam)));
+            POINT mapped{};
+            mapped.x = primaryRc.left + (lx * pw) / mw;
+            mapped.y = primaryRc.top + (ly * ph) / mh;
+            ConsumeTopBarMenuToggleMouse(msg, mapped);
+            return 0;
+        }
+    }
+    if (msg == WM_MOUSEACTIVATE) {
+        return MA_NOACTIVATE;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void DestroyAll() {
+    std::vector<MirrorEntry> toDestroy;
+    {
+        std::lock_guard<std::mutex> lock(g_mirrorMutex);
+        toDestroy.swap(g_mirrors);
+    }
+    for (auto& m : toDestroy) {
+        if (m.thumb) {
+            try { DwmUnregisterThumbnail(m.thumb); } catch (...) {}
+            m.thumb = nullptr;
+        }
+        if (m.hwnd && IsWindow(m.hwnd)) {
+            if (m.appBarRegistered) {
+                APPBARDATA abd{};
+                abd.cbSize = sizeof(abd);
+                abd.hWnd = m.hwnd;
+                SHAppBarMessage(ABM_REMOVE, &abd);
+            }
+            DestroyWindow(m.hwnd);
+        }
+    }
+}
+
+void UpdateVisibility(bool visible) {
+    std::vector<HWND> hwnds;
+    {
+        std::lock_guard<std::mutex> lock(g_mirrorMutex);
+        for (const auto& m : g_mirrors) {
+            if (m.hwnd && IsWindow(m.hwnd)) hwnds.push_back(m.hwnd);
+        }
+    }
+    for (HWND h : hwnds) {
+        ShowWindow(h, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+        if (visible) {
+            SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+}
+
+void Sync() {
+    DestroyAll();
+    if (!g_settings.showOnAllMonitors) return;
+    if (!g_topBarPopupHwnd || !IsWindow(g_topBarPopupHwnd)) return;
+
+    if (!g_mirrorClassAtom) {
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = MirrorWndProc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.hbrBackground = nullptr;
+        wc.lpszClassName = kMirrorClassName;
+        g_mirrorClassAtom = RegisterClassExW(&wc);
+    }
+
+    HMONITOR primaryMon = GetBarMonitor();
+    struct MonInfo { HMONITOR hmon; RECT rc; };
+    std::vector<MonInfo> secondaryMons;
+    EnumDisplayMonitors(nullptr, nullptr,
+        [](HMONITOR hMon, HDC, LPRECT lprc, LPARAM lp) -> BOOL {
+            auto* list = reinterpret_cast<std::vector<MonInfo>*>(lp);
+            if (lprc) list->push_back({hMon, *lprc});
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&secondaryMons));
+
+    const bool reserveWorkArea = (g_settings.topBarBehaviour == L"default");
+    const bool startVisible = !g_topBarAutoHidden.load() && !g_fullScreenAppActive;
+
+    std::vector<MirrorEntry> created;
+    for (const auto& info : secondaryMons) {
+        if (info.hmon == primaryMon) continue;
+        int monW = info.rc.right - info.rc.left;
+        if (monW <= 0) continue;
+
+        double monScale = g_dpiScale;
+        if (g_settings.topBarScaleMode == L"auto") {
+            UINT dx = 96, dy = 96;
+            if (SUCCEEDED(GetDpiForMonitor(info.hmon, MDT_EFFECTIVE_DPI, &dx, &dy)) && dx > 0) {
+                monScale = static_cast<double>(dx) / 96.0;
+            }
+        }
+        int barH = (std::max)(24, static_cast<int>(g_settings.barHeightDip * monScale + 0.5));
+
+        HWND hwnd = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            kMirrorClassName, L"", WS_POPUP,
+            info.rc.left, info.rc.top, monW, barH,
+            nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!hwnd) continue;
+
+        MARGINS margins = {-1, -1, -1, -1};
+        DwmExtendFrameIntoClientArea(hwnd, &margins);
+
+        bool abReg = false;
+        if (reserveWorkArea) {
+            APPBARDATA abd{};
+            abd.cbSize = sizeof(abd);
+            abd.hWnd = hwnd;
+            abd.uCallbackMessage = WM_APP + 77;
+            if (SHAppBarMessage(ABM_NEW, &abd)) {
+                abReg = true;
+                abd.uEdge = ABE_TOP;
+                abd.rc = {info.rc.left, info.rc.top, info.rc.right, info.rc.top + barH};
+                SHAppBarMessage(ABM_QUERYPOS, &abd);
+                abd.rc.bottom = abd.rc.top + barH;
+                SHAppBarMessage(ABM_SETPOS, &abd);
+                SetWindowPos(hwnd, HWND_TOPMOST, abd.rc.left, abd.rc.top,
+                             abd.rc.right - abd.rc.left, abd.rc.bottom - abd.rc.top,
+                             SWP_NOACTIVATE);
+            }
+        }
+
+        HTHUMBNAIL thumb = nullptr;
+        if (SUCCEEDED(DwmRegisterThumbnail(hwnd, g_topBarPopupHwnd, &thumb)) && thumb) {
+            DWM_THUMBNAIL_PROPERTIES props{};
+            props.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE |
+                            DWM_TNP_SOURCECLIENTAREAONLY | DWM_TNP_OPACITY;
+            props.rcDestination = {0, 0, monW, barH};
+            props.fVisible = TRUE;
+            props.fSourceClientAreaOnly = TRUE;
+            props.opacity = 255;
+            DwmUpdateThumbnailProperties(thumb, &props);
+        }
+
+        if (startVisible) {
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+
+        MirrorEntry entry;
+        entry.hmon = info.hmon;
+        entry.hwnd = hwnd;
+        entry.thumb = thumb;
+        entry.monRect = info.rc;
+        entry.heightPx = barH;
+        entry.appBarRegistered = abReg;
+        created.push_back(entry);
+    }
+
+    std::lock_guard<std::mutex> lock(g_mirrorMutex);
+    g_mirrors = std::move(created);
+}
+
+} // namespace multi_monitor_mirror
+
 static bool HasOpenTopBarPopupWindow() {
     if (g_openMenuFlyoutCount.load() > 0) return true;
     for (auto const& fb : g_openPopups) {
@@ -62049,7 +62291,7 @@ static bool HasOpenTopBarPopupWindow() {
     struct Ctx { DWORD pid; bool found; } ctx{ GetCurrentProcessId(), false };
     EnumWindows([](HWND h, LPARAM lp) -> BOOL {
         auto* c = reinterpret_cast<Ctx*>(lp);
-        if (h == g_topBarPopupHwnd || h == g_topBarHwnd || h == g_islandHwnd || h == g_activationPillHwnd) return TRUE;
+        if (h == g_topBarPopupHwnd || h == g_topBarHwnd || h == g_islandHwnd || h == g_activationPillHwnd || multi_monitor_mirror::IsMirrorHwnd(h)) return TRUE;
         if (!IsWindowVisible(h)) return TRUE;
         DWORD cloaked = 0;
         if (SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) {
@@ -69762,6 +70004,9 @@ void InstallChildPopupSubclassForTintKill(HWND hwnd) {
     if (g_creatingTopBarPopup.load()) {
         if (!g_topBarPopupHwnd || !IsWindow(g_topBarPopupHwnd)) {
             g_topBarPopupHwnd = hwnd;
+            if (g_settings.showOnAllMonitors) {
+                RunOnUiThread([] { multi_monitor_mirror::Sync(); });
+            }
         }
         InstallPopupSubclass(hwnd);
         return;
@@ -70187,6 +70432,7 @@ LRESULT CALLBACK TopBarWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lP
                         // Spurious boot-time / driver WM_DISPLAYCHANGE with identical
                         // monitor rect and DPI: repin cleanly without destroying TopBar.
                         Wh_Log(L"Restore: WM_DISPLAYCHANGE unchanged; repinning without restart");
+                    if (g_settings.showOnAllMonitors) { multi_monitor_mirror::Sync(); }
                         if (g_topBarHwnd && IsWindow(g_topBarHwnd)) {
                             PositionAppBar(g_topBarHwnd, g_barHeightPx);
                         }
@@ -70476,6 +70722,9 @@ void CALLBACK SelfProcessWindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, 
     if (g_creatingTopBarPopup.load()) {
         if (!g_topBarPopupHwnd || !IsWindow(g_topBarPopupHwnd)) {
             g_topBarPopupHwnd = hwnd;
+            if (g_settings.showOnAllMonitors) {
+                RunOnUiThread([] { multi_monitor_mirror::Sync(); });
+            }
         }
         InstallPopupSubclass(hwnd);
         return;
@@ -70505,16 +70754,52 @@ void CALLBACK NativeShellShowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                                        LONG idObject, LONG idChild, DWORD, DWORD) {
     if (event != EVENT_OBJECT_SHOW || !hwnd || idObject != OBJID_WINDOW ||
         idChild != CHILDID_SELF) return;
-    // Suppress native Windows shell toast banners ("New notification" CoreWindow)
-    // whenever TopBar is hiding native Windows notifications or DND is active.
+    // Suppress native Windows shell toast banners (language-independent: matches
+    // ShellExperienceHost.exe CoreWindow with toast banner dimensions, not just
+    // English title "New notification") whenever TopBar popups suppress native toasts.
     if (g_settings.enableNotificationPopup &&
         (g_settings.hideWindowsNotifications || g_settings.topBarNotificationDnd)) {
         wchar_t cls[64]{};
         if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) &&
             wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
+            bool isToastBanner = false;
             wchar_t title[64]{};
             if (GetWindowTextW(hwnd, title, ARRAYSIZE(title)) > 0 &&
                 _wcsicmp(title, L"New notification") == 0) {
+                isToastBanner = true;
+            } else {
+                DWORD pid = 0;
+                GetWindowThreadProcessId(hwnd, &pid);
+                if (pid != 0 && pid != GetCurrentProcessId()) {
+                    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+                    if (hProc) {
+                        wchar_t exePath[MAX_PATH]{};
+                        DWORD exeLen = ARRAYSIZE(exePath);
+                        bool isShellExp = false;
+                        if (QueryFullProcessImageNameW(hProc, 0, exePath, &exeLen)) {
+                            const wchar_t* base = wcsrchr(exePath, L'\\');
+                            base = base ? base + 1 : exePath;
+                            isShellExp = (_wcsicmp(base, L"ShellExperienceHost.exe") == 0);
+                        }
+                        CloseHandle(hProc);
+                        if (isShellExp) {
+                            RECT rc{};
+                            if (GetWindowRect(hwnd, &rc)) {
+                                LONG w = rc.right - rc.left;
+                                LONG h = rc.bottom - rc.top;
+                                double dpi = GetBarDpiScale();
+                                if (dpi < 1.0) dpi = 1.0;
+                                // Toast banners are compact (<=560x340 DIP), unlike Action Center / Quick Settings.
+                                if (w >= static_cast<LONG>(180 * dpi) && w <= static_cast<LONG>(560 * dpi) &&
+                                    h >= static_cast<LONG>(48 * dpi) && h <= static_cast<LONG>(340 * dpi)) {
+                                    isToastBanner = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (isToastBanner) {
                 ShowWindow(hwnd, SW_HIDE);
                 return;
             }
@@ -73788,6 +74073,7 @@ void WhTool_ModUninit() {
 #if TOPBAR_HAS_MEDIA_CONTROL
     try { media::StopWatcher(); } catch (...) {}
 #endif
+    try { multi_monitor_mirror::DestroyAll(); } catch (...) {}
     if (g_topBarHwnd) {
         APPBARDATA data{};
         data.cbSize = sizeof(data);
@@ -73935,11 +74221,7 @@ BOOL Wh_ModInit() {
             if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
                 isCurrentToolModProcess = true;
             }
-        } else if (wcscmp(argv[i], L"-topbar-monitor") == 0) {
-            int parsed = _wtoi(argv[i + 1]);
-            if (parsed > 0 && parsed <= 16) {
-                g_cliMonitorIndex = parsed;
-            }
+            break;
         }
     }
 
@@ -73950,14 +74232,8 @@ BOOL Wh_ModInit() {
     }
 
     if (isCurrentToolModProcess) {
-        wchar_t mutexName[128]{};
-        if (g_cliMonitorIndex > 1) {
-            swprintf_s(mutexName, L"windhawk-tool-mod_%s_mon_%d", WH_MOD_ID, g_cliMonitorIndex);
-        } else {
-            swprintf_s(mutexName, L"windhawk-tool-mod_%s", WH_MOD_ID);
-        }
         g_toolModProcessMutex =
-            CreateMutex(nullptr, TRUE, mutexName);
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
             Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
@@ -73992,109 +74268,9 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-static HANDLE g_toolWatchdogStopEvent = nullptr;
-
-static void FormatToolModMutexName(int monitorIdx, wchar_t* outBuf, size_t outCount) {
-    if (monitorIdx > 1) {
-        swprintf_s(outBuf, outCount, L"windhawk-tool-mod_%s_mon_%d", WH_MOD_ID, monitorIdx);
-    } else {
-        swprintf_s(outBuf, outCount, L"windhawk-tool-mod_%s", WH_MOD_ID);
-    }
-}
-
-static bool IsToolModInstanceRunning(int monitorIdx) {
-    wchar_t mutexName[128]{};
-    FormatToolModMutexName(monitorIdx, mutexName, ARRAYSIZE(mutexName));
-    HANDLE existing = OpenMutexW(SYNCHRONIZE, FALSE, mutexName);
-    if (existing) {
-        CloseHandle(existing);
-        return true;
-    }
-    return false;
-}
-
-static bool SpawnToolModIfNotRunning(int monitorIdx) {
-    if (IsToolModInstanceRunning(monitorIdx)) {
-        return false;
-    }
-
-    WCHAR currentProcessPath[MAX_PATH];
-    switch (GetModuleFileName(nullptr, currentProcessPath,
-                              ARRAYSIZE(currentProcessPath))) {
-        case 0:
-        case ARRAYSIZE(currentProcessPath):
-            Wh_Log(L"GetModuleFileName failed");
-            return false;
-    }
-
-    WCHAR commandLine[MAX_PATH + 128];
-    if (monitorIdx > 1) {
-        swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\" -topbar-monitor %d",
-                   currentProcessPath, WH_MOD_ID, monitorIdx);
-    } else {
-        swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"",
-                   currentProcessPath, WH_MOD_ID);
-    }
-
-    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
-    if (!kernelModule) {
-        kernelModule = GetModuleHandle(L"kernel32.dll");
-        if (!kernelModule) {
-            Wh_Log(L"No kernelbase.dll/kernel32.dll");
-            return false;
-        }
-    }
-
-    using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
-        LPSECURITY_ATTRIBUTES lpProcessAttributes,
-        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
-        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
-        LPSTARTUPINFOW lpStartupInfo,
-        LPPROCESS_INFORMATION lpProcessInformation,
-        PHANDLE hRestrictedUserToken);
-    CreateProcessInternalW_t pCreateProcessInternalW =
-        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
-                                                 "CreateProcessInternalW");
-    if (!pCreateProcessInternalW) {
-        Wh_Log(L"No CreateProcessInternalW");
-        return false;
-    }
-
-    STARTUPINFO si{
-        .cb = sizeof(STARTUPINFO),
-        .dwFlags = STARTF_FORCEOFFFEEDBACK,
-    };
-    PROCESS_INFORMATION pi{};
-    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
-                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-                                 nullptr, nullptr, &si, &pi, nullptr)) {
-        Wh_Log(L"CreateProcess failed");
-        return false;
-    }
-
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
-    return true;
-}
-
-static int GetConnectedMonitorCount() {
-    int monCount = 0;
-    EnumDisplayMonitors(nullptr, nullptr,
-        [](HMONITOR, HDC, LPRECT, LPARAM lp) -> BOOL {
-            ++(*reinterpret_cast<int*>(lp));
-            return TRUE;
-        }, reinterpret_cast<LPARAM>(&monCount));
-    return monCount;
-}
-
 void Wh_ModAfterInit() {
     if (!g_isToolModProcessLauncher) {
         return;
-    }
-
-    if (!g_toolWatchdogStopEvent) {
-        g_toolWatchdogStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     }
 
     RunInBackground([] {
@@ -74118,89 +74294,64 @@ void Wh_ModAfterInit() {
         Wh_Log(L"TopBar tray: gave up looking for own Shell_TrayWnd");
     });
 
-    SpawnToolModIfNotRunning(0);
-    if (Wh_GetIntSetting(L"showOnAllMonitors") != 0) {
-        int monCount = GetConnectedMonitorCount();
-        for (int m = 2; m <= monCount; ++m) {
-            SpawnToolModIfNotRunning(m);
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR commandLine[MAX_PATH + 2 +
+                      (sizeof(L" -tool-mod "" WH_MOD_ID """) / sizeof(WCHAR)) -
+                      1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"",
+               currentProcessPath, WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
         }
     }
 
-    // Crash-recovery & hot-plug monitor watchdog in the Explorer launcher.
-    // Automatically restarts the tool process if it exits unexpectedly, with
-    // exponential backoff and a 5-restarts-per-minute circuit breaker.
-    RunInBackground([] {
-        struct RestartState {
-            int recentRestarts = 0;
-            ULONGLONG lastRestartTick = 0;
-        };
-        std::map<int, RestartState> states;
-        static constexpr DWORD kBackoffMs[] = { 1500, 3000, 6000, 10000, 15000 };
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
 
-        auto waitInterruptible = [](DWORD ms) -> bool {
-            if (g_shellTrayPushShutdown.load()) return false;
-            if (g_toolWatchdogStopEvent) {
-                return WaitForSingleObject(g_toolWatchdogStopEvent, ms) == WAIT_TIMEOUT &&
-                       !g_shellTrayPushShutdown.load();
-            }
-            Sleep(ms);
-            return !g_shellTrayPushShutdown.load();
-        };
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi{};
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
 
-        // Initial grace period for startup before monitoring
-        if (!waitInterruptible(5000)) return;
-
-        while (waitInterruptible(3000)) {
-            std::vector<int> expected;
-            expected.push_back(0);
-            if (Wh_GetIntSetting(L"showOnAllMonitors") != 0) {
-                int monCount = GetConnectedMonitorCount();
-                for (int m = 2; m <= monCount; ++m) {
-                    expected.push_back(m);
-                }
-            }
-
-            ULONGLONG now = GetTickCount64();
-            for (int m : expected) {
-                if (g_shellTrayPushShutdown.load()) return;
-                auto& st = states[m];
-                if (IsToolModInstanceRunning(m)) {
-                    if (st.recentRestarts > 0 && now - st.lastRestartTick >= 60000) {
-                        st.recentRestarts = 0;
-                    }
-                    continue;
-                }
-
-                // Circuit breaker: pause for 60s after 5 rapid restarts in a row
-                if (st.recentRestarts >= 5 && now - st.lastRestartTick < 60000) {
-                    continue;
-                }
-                if (st.recentRestarts >= 5 && now - st.lastRestartTick >= 60000) {
-                    st.recentRestarts = 0;
-                }
-
-                DWORD delay = kBackoffMs[std::min(st.recentRestarts, 4)];
-                if (!waitInterruptible(delay)) return;
-                if (IsToolModInstanceRunning(m)) continue;
-
-                st.recentRestarts++;
-                st.lastRestartTick = GetTickCount64();
-                Wh_Log(L"TopBar watchdog: restarting tool process for monitor %d (attempt %d)",
-                       m, st.recentRestarts);
-                SpawnToolModIfNotRunning(m);
-            }
-        }
-    });
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
     if (g_isToolModProcessLauncher) {
-        if (Wh_GetIntSetting(L"showOnAllMonitors") != 0) {
-            int monCount = GetConnectedMonitorCount();
-            for (int m = 2; m <= monCount; ++m) {
-                SpawnToolModIfNotRunning(m);
-            }
-        }
         return;
     }
 
@@ -74210,7 +74361,6 @@ void Wh_ModSettingsChanged() {
 void Wh_ModBeforeUninit() {
     if (!g_isToolModProcessLauncher) return;
     g_shellTrayPushShutdown = true;
-    if (g_toolWatchdogStopEvent) SetEvent(g_toolWatchdogStopEvent);
     std::vector<HANDLE> workers;
     {
         std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
@@ -74254,11 +74404,6 @@ void Wh_ModUninit() {
             WaitForSingleObject(g_shellTrayPushThread, INFINITE);
             CloseHandle(g_shellTrayPushThread);
             g_shellTrayPushThread = nullptr;
-        }
-        if (g_toolWatchdogStopEvent) {
-            SetEvent(g_toolWatchdogStopEvent);
-            CloseHandle(g_toolWatchdogStopEvent);
-            g_toolWatchdogStopEvent = nullptr;
         }
         if (g_shellTrayPushWake) {
             CloseHandle(g_shellTrayPushWake);
