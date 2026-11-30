@@ -143,6 +143,7 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <functional>
 #include <cwctype>  // [keep] include <cwctype> directly
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -9441,7 +9442,8 @@ struct Win {
 std::mutex g_mu;
 std::unordered_map<void*, HWND> g_seen;  // [keep] source -> top-level window
 std::unordered_map<HWND, Island> g_islands;  // [keep] by island window
-std::unordered_map<HWND, Win> g_wins;  // [keep] by top-level window
+// [keep] by top-level window; strong XAML refs, so never destroyed at exit (DropWindow releases them, Shutdown resets it)
+[[clang::no_destroy]] std::optional<std::unordered_map<HWND, Win>> g_wins{std::in_place};
 std::atomic<int> g_hookState{0};  // [keep] 0 not tried, 1 hooked, 2 failed, 3 hooking
 
 using GetPtr_t = HRESULT(STDMETHODCALLTYPE*)(void*, void**);
@@ -9525,10 +9527,10 @@ void Post(HWND top, Win& w) {
 
 void RequestStatus(HWND top, Status s, ULONGLONG now) {
     std::lock_guard<std::mutex> lk(g_mu);
-    auto it = g_wins.find(top);
-    if (it == g_wins.end()) {
+    auto it = g_wins->find(top);
+    if (it == g_wins->end()) {
         if (!s.want) return;
-        it = g_wins.try_emplace(top).first;
+        it = g_wins->try_emplace(top).first;
     }
     Win& w = it->second;
     // [keep] while shown, the window rechecks the fit every 1.5 s
@@ -9543,10 +9545,10 @@ void RequestBarMargin(HWND island, int dip) {
     HWND top = GetAncestor(island, GA_ROOT);
     if (!top) return;
     std::lock_guard<std::mutex> lk(g_mu);
-    auto it = g_wins.find(top);
-    if (it == g_wins.end()) {
+    auto it = g_wins->find(top);
+    if (it == g_wins->end()) {
         if (dip <= 0) return;
-        it = g_wins.try_emplace(top).first;
+        it = g_wins->try_emplace(top).first;
     }
     it->second.barDip[island] = dip;
     Post(top, it->second);
@@ -9738,8 +9740,8 @@ void Sync(HWND top) {
     std::unordered_map<HWND, int> dips;
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        auto it = g_wins.find(top);
-        if (it == g_wins.end()) return;
+        auto it = g_wins->find(top);
+        if (it == g_wins->end()) return;
         wp = &it->second;
         wp->posted = false;
         s = wp->req;
@@ -9770,10 +9772,10 @@ void DropWindow(HWND top, bool restore) {
     bool found = false;
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        auto it = g_wins.find(top);
-        if (it != g_wins.end()) {
+        auto it = g_wins->find(top);
+        if (it != g_wins->end()) {
             w = std::move(it->second);
-            g_wins.erase(it);
+            g_wins->erase(it);
             found = true;
         }
         for (auto i = g_islands.begin(); i != g_islands.end();) i = i->second.top == top ? g_islands.erase(i) : std::next(i);
@@ -9793,12 +9795,12 @@ void Shutdown() {
     std::vector<HWND> tops;
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        for (auto& kv : g_wins) tops.push_back(kv.first);
+        for (auto& kv : *g_wins) tops.push_back(kv.first);
     }
     for (HWND top : tops)
         if (IsWindow(top)) RunFromWindowThread(top, [](void* p) { DropWindow((HWND)p, true); }, top);
     std::lock_guard<std::mutex> lk(g_mu);
-    g_wins.clear();
+    g_wins.reset();
     g_islands.clear();
     g_seen.clear();
 }
