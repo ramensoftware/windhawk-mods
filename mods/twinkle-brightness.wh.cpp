@@ -4268,7 +4268,10 @@ void Shutdown() {
 
 LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == g_taskbarCreatedMsg && g_taskbarCreatedMsg) {
-        g_trayAdded = false;
+        // The broadcast can arrive while the icon is already in the new
+        // tray, for example when it was added without its GUID just before.
+        // After an Explorer restart the old icon is gone and this fails.
+        RemoveTrayIcon();
         g_trayRetries = 0;
         AddTrayIcon();
         return 0;
