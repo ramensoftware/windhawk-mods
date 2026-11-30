@@ -34,8 +34,6 @@ The swipe only works over File Explorer windows. Other programs, such as browser
 * **Number of fingers**: 2 (default), 3 or 4. For 3 or 4 fingers, set the matching swipe in *Settings → Bluetooth & devices → Touchpad* to **Nothing**, otherwise Windows reacts to it as well.
 * **Swipe distance**: how far the fingers must travel sideways, as a percentage of the touchpad width. Lower is more sensitive. Default: 15.
 * **Invert direction**: swap Back and Forward.
-* **Debug log**: log finger counts and swipes to Windhawk's log output, useful if something doesn't work.
-
 ## Requirements
 
 * A **precision touchpad** (check in *Settings → Bluetooth & devices → Touchpad*).
@@ -48,7 +46,7 @@ The mod runs in its own dedicated process and reads the touchpad as raw HID inpu
 ## Notes
 
 * The regular two-finger scrolling of Windows is not blocked, but File Explorer rarely scrolls sideways, so it normally goes unnoticed.
-* If nothing happens, turn on the debug log. You should see `Listening to the touchpad` and `Fingers down: 2` when you touch the touchpad. If you do, try a lower swipe distance.
+* If nothing happens, open the mod's *Advanced* tab in Windhawk, set *Debug logging* to *Detailed debug logs*, and check the log. You should see `Listening to the touchpad` and `Fingers down: 2` when you touch the touchpad. If you do, try a lower swipe distance.
 */
 // ==/WindhawkModReadme==
 
@@ -63,9 +61,6 @@ The mod runs in its own dedicated process and reads the touchpad as raw HID inpu
 - invert: false
   $name: Invert direction
   $description: By default, fingers moving right = Back (like browsers).
-- debug: true
-  $name: Debug log
-  $description: Log finger counts and swipes (see Log output in Windhawk).
 */
 // ==/WindhawkModSettings==
 
@@ -89,7 +84,6 @@ struct {
     std::atomic<int> fingers{2};
     std::atomic<int> distance{15};
     std::atomic<bool> invert{false};
-    std::atomic<bool> debug{true};
 } g_settings;
 
 constexpr int kMaxFingers = 4;
@@ -138,7 +132,6 @@ void LoadSettings() {
     g_settings.fingers = std::clamp(Wh_GetIntSetting(L"fingers"), 2, 4);
     g_settings.distance = std::clamp(Wh_GetIntSetting(L"distance"), 3, 90);
     g_settings.invert = Wh_GetIntSetting(L"invert") != 0;
-    g_settings.debug = Wh_GetIntSetting(L"debug") != 0;
 }
 
 // The swipe itself.
@@ -161,10 +154,8 @@ void TriggerSwipe(bool fingersMovedRight) {
         GetClassName(hRootWnd, className, ARRAYSIZE(className));
     }
 
-    if (g_settings.debug) {
-        Wh_Log(L"Swipe %s over window of class %s", back ? L"BACK" : L"FORWARD",
-               className);
-    }
+    Wh_Log(L"Swipe %s over window of class %s", back ? L"BACK" : L"FORWARD",
+           className);
 
     if (!hRootWnd || wcscmp(className, L"CabinetWClass") != 0) {
         return;
@@ -185,7 +176,7 @@ void OnFrame(int count, DWORD idsKey, double u, double v) {
     static double startV;
     static int lastCount = -1;
 
-    if (g_settings.debug && count != lastCount) {
+    if (count != lastCount) {
         Wh_Log(L"Fingers down: %d", count);
     }
     lastCount = count;
@@ -447,8 +438,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 }
 
 DWORD WINAPI WorkerThread(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-
     HINSTANCE hInstance = nullptr;
     GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -506,7 +495,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
 }
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"Explorer touchpad swipe nav v3 starting");
     LoadSettings();
 
     g_readyEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
@@ -551,6 +539,13 @@ void WhTool_ModUninit() {
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
 // The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
