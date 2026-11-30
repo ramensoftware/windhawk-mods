@@ -4,7 +4,7 @@
 // @name:zh-CN      流光启动台
 // @description     A fullscreen Start replacement with expanded groups, free group layout, manual and web entries, themes, bilingual UI and instant search
 // @description:zh-CN 全屏应用启动器：展开分组、自由分组布局、手动与网址入口、主题、中英双语与即时搜索
-// @version         1.5.10
+// @version         1.5.11
 // @author          Fangyu Guo (ryjs)
 // @github          https://github.com/ryjs140
 // @homepage        https://github.com/ryjs140/ryjs-launchpad
@@ -19619,6 +19619,154 @@ bool IsKeyboardShow(int showMethod, int showFlags) {
     return showMethod == kShowMethodKeyboard && (showFlags & kShowFlagKeyboard);
 }
 
+
+
+// Startup sequencing for everything that can be slow.
+//
+// Windhawk calls Wh_ModInit on Explorer's initial thread, before the shell
+// creates Shell_TrayWnd or the XAML taskbar. Blocking there delays the desktop
+// and the taskbar, and after a Windows update a twinui.pcshell.dll symbol
+// download can take minutes. All of that work therefore runs on this one
+// worker thread: the storage check and one-time migration, symbol resolution,
+// hook application, and the launcher and keyboard threads.
+//
+// Until the worker reports ready, the mod installs no hook, creates no window
+// and starts no thread of its own, so the native Start menu keeps working and
+// an unresolved or missing symbol set can never take Start away.
+
+enum class StartupPhase : int {
+    kStarting = 0,
+    kResolvingSymbols = 1,
+    kInstallingHooks = 2,
+    kStartingUi = 3,
+    kReady = 4,
+    kFailed = 5,
+};
+
+std::atomic<int> g_startupPhase{(int)StartupPhase::kStarting};
+std::atomic<bool> g_startupAbort{false};
+// True once the ShowStartView hook is applied. The low-level keyboard hook
+// checks it so a Win tap cannot open the grid while Windows would still open
+// its own Start menu for the same tap.
+std::atomic<bool> g_startupShowStartViewHooked{false};
+// Set from the LoadLibraryExW hook when Taskbar.View/ExplorerExtensions
+// arrives; the worker resolves its symbols, never the loading thread.
+std::atomic<bool> g_startupXamlPending{false};
+HANDLE g_startupThread = nullptr;
+DWORD g_startupThreadId = 0;
+HANDLE g_startupWake = nullptr;        // auto-reset: work is pending
+HANDLE g_startupAbortEvent = nullptr;  // auto-reset: unload began
+ULONGLONG g_startupInitTick = 0;
+
+bool StartupShowStartViewHooked() {
+    return g_startupShowStartViewHooked.load();
+}
+
+// Safe from any thread, including the one that calls LoadLibraryExW. This only
+// wakes the worker: resolving symbols here would run a PDB download on the
+// shell's startup thread.
+void RequestXamlStartSymbols() {
+    g_startupXamlPending.store(true);
+    if (g_startupWake) SetEvent(g_startupWake);
+}
+
+// ---------------------------------------------------------------------------
+// Startup log
+//
+// One small file in the mod's storage folder, capped at 64 KiB with a single
+// rotated copy, so a startup that ends in a hard power-off still leaves the
+// last stage on disk. Every write happens on the startup worker or during
+// unload, never on the shell's startup thread, and a failed write changes
+// nothing else: no log line may affect the launcher's behavior.
+
+constexpr DWORD kStartupLogLimitBytes = 64 * 1024;
+SRWLOCK g_startupLogLock = SRWLOCK_INIT;
+std::wstring g_startupLogFile;
+bool g_startupLogFileResolved = false;
+
+void StartupLogWrite(const std::wstring& text) {
+    if (!g_startupLogFileResolved) {
+        g_startupLogFileResolved = true;
+        WCHAR storage[32768];
+        if (Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) {
+            SHCreateDirectoryExW(nullptr, storage, nullptr);
+            g_startupLogFile = std::wstring(storage) + L"\\startup.log";
+        }
+    }
+    if (g_startupLogFile.empty()) return;
+    HANDLE file = CreateFileW(g_startupLogFile.c_str(), FILE_APPEND_DATA,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                              OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(file, &size) || size.QuadPart > kStartupLogLimitBytes) {
+        CloseHandle(file);
+        MoveFileExW(g_startupLogFile.c_str(),
+                    (g_startupLogFile + L".1").c_str(),
+                    MOVEFILE_REPLACE_EXISTING);
+        file = CreateFileW(g_startupLogFile.c_str(), FILE_APPEND_DATA,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                           OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return;
+    }
+    const int bytes =
+        WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr,
+                            0, nullptr, nullptr);
+    if (bytes > 0) {
+        std::string utf8((size_t)bytes, '\0');
+        WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                            utf8.data(), bytes, nullptr, nullptr);
+        DWORD written = 0;
+        WriteFile(file, utf8.data(), (DWORD)utf8.size(), &written, nullptr);
+    }
+    CloseHandle(file);
+}
+
+void StartupLogLine(PCWSTR message) {
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    WCHAR stamp[96];
+    if (swprintf_s(stamp,
+                   L"%04u-%02u-%02u %02u:%02u:%02u.%03u pid=%lu tid=%lu ",
+                   now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
+                   now.wSecond, now.wMilliseconds, GetCurrentProcessId(),
+                   GetCurrentThreadId()) < 0)
+        return;
+    std::wstring text(stamp);
+    text += message;
+    text += L"\r\n";
+    AcquireSRWLockExclusive(&g_startupLogLock);
+    StartupLogWrite(text);
+    ReleaseSRWLockExclusive(&g_startupLogLock);
+}
+
+#define STARTUP_LOG(...)                        \
+    do {                                        \
+        WCHAR startupLogText[352];              \
+        swprintf_s(startupLogText, __VA_ARGS__); \
+        StartupLogLine(startupLogText);         \
+    } while (0)
+
+void StartupSetPhase(StartupPhase phase) {
+    g_startupPhase.store((int)phase);
+}
+
+// The PE identity Windhawk keys its symbol cache by. Logging it makes a later
+// "the cache was for a different build" conclusion checkable instead of guessed.
+bool StartupModuleIdentity(HMODULE module, DWORD* stamp, DWORD* imageSize) {
+    if (!module) return false;
+    auto base = reinterpret_cast<const BYTE*>(module);
+    auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
+    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+    *stamp = nt->FileHeader.TimeDateStamp;
+    *imageSize = nt->OptionalHeader.SizeOfImage;
+    return true;
+}
+
+
+
 // Shift + Windows key
 //
 // Windows doesn't open Start for the Windows key pressed with Shift, so
@@ -19658,10 +19806,15 @@ LRESULT CALLBACK KeyboardHook(int code, WPARAM wParam, LPARAM lParam) {
             } else if (up && winDown) {
                 winDown = false;
                 HWND wnd = g_wnd;
+                // StartupShowStartViewHooked: while the ShowStartView hook is
+                // not installed, Windows answers a Win tap with its own Start
+                // menu. Opening the grid here as well would show both.
                 if (!otherKey && withShift && wnd &&
+                    StartupShowStartViewHooked() &&
                     !FindWindowW(kHelperClass, nullptr)) {
                     PostMessageW(wnd, WM_APP_SHIFT_WIN, 0, 0);
                 } else if (!otherKey && !withShift && wnd &&
+                           StartupShowStartViewHooked() &&
                            g_winKeyAction.load() == KeyAction::Grid) {
                     // A plain tap: Windows would open Start here, and the mod
                     // answers that in the ShowStartView hook. A second tap never
@@ -20085,7 +20238,10 @@ HMODULE WINAPI XamlTaskbarLoadHook(LPCWSTR name,HANDLE file,DWORD flags) {
     auto module=g_xamlLoadLibraryOriginal(name,file,flags);
     if(module&&
        (module==GetModuleHandleW(L"Taskbar.View.dll")||module==GetModuleHandleW(L"ExplorerExtensions.dll"))) {
-        if(HookXamlStartVisibility())Wh_ApplyHookOperations();
+        // Never resolve here: this runs on every LoadLibraryExW caller, and
+        // during sign-in that is a shell startup thread. Resolving a 50 MB PDB
+        // there delays the desktop; the worker does it off this thread.
+        RequestXamlStartSymbols();
     }
     return module;
 }
@@ -20122,9 +20278,9 @@ bool HookXamlStartVisibility() {
             ?reinterpret_cast<XamlLoadLibrary_t>(GetProcAddress(kernelbase,"LoadLibraryExW"))
             :nullptr;
         if(loadLibrary&&!g_xamlLoadLibraryOriginal){
-            // Registered here; Windhawk applies queued hooks when Wh_ModInit
-            // returns, so no explicit apply is needed (and during init the API
-            // refuses one anyway).
+            // Registered only. The caller (the startup worker) applies queued
+            // hooks explicitly: this no longer runs inside Wh_ModInit, so the
+            // implicit apply after init is not available.
             WindhawkUtils::SetFunctionHook(loadLibrary,XamlTaskbarLoadHook,
                                            &g_xamlLoadLibraryOriginal);
         }
@@ -20160,16 +20316,14 @@ bool HookXamlStartVisibility() {
 
 // The ExperienceToggleButton hooks install when the taskbar's XAML module is
 // already mapped, or from the kernelbase LoadLibraryExW hook when it loads
-// later. A ShowStartView request runs the same check as a last-resort
-// self-heal, so no polling timer is needed.
+// later. Both only wake the startup worker: resolving symbols on this thread
+// would run a PDB download on the taskbar's UI thread, which is where this is
+// called from.
 void EnsureXamlStartHooks() {
     if (!GetModuleHandleW(L"Taskbar.View.dll") &&
         !GetModuleHandleW(L"ExplorerExtensions.dll"))
         return;
-    if (HookXamlStartVisibility()) {
-        const bool applied = Wh_ApplyHookOperations();
-        Wh_Log(L"Deferred Start button hook application succeeded=%d", applied);
-    }
+    RequestXamlStartSymbols();
 }
 
 using XamlLauncher_ShowStartView_t = HRESULT(WINAPI*)(void* pThis,
@@ -21278,9 +21432,18 @@ bool HookShowStartView() {
         const DWORD error = GetLastError();
         Wh_Log(L"Couldn't load twinui.pcshell.dll: error=%lu elapsed=%llu ms",
                error, GetTickCount64() - started);
+        STARTUP_LOG(L"twinui load failed error=%lu elapsed=%llu ms", error,
+                    GetTickCount64() - started);
         return false;
     }
     Wh_Log(L"Loaded twinui.pcshell.dll in %llu ms", GetTickCount64() - started);
+    // The same TimeDateStamp-SizeOfImage pair Windhawk keys its symbol cache
+    // by: a later "the cache was stale" conclusion stays checkable.
+    DWORD stamp = 0, imageSize = 0;
+    if (StartupModuleIdentity(module, &stamp, &imageSize)) {
+        STARTUP_LOG(L"twinui.pcshell.dll stamp=%08X size=%u load=%llu ms",
+                    stamp, imageSize, GetTickCount64() - started);
+    }
     // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {
@@ -21297,10 +21460,150 @@ bool HookShowStartView() {
     return resolved;
 }
 
+// A failed step leaves every hook uninstalled (or, past the apply, installed
+// with no window, which the hook passes through) and every window uncreated:
+// that is exactly the native-shell fallback. Nothing here tries to recover by
+// retrying, because Windhawk throttles a failed symbol lookup for hours and a
+// retry loop would only add load.
+void StartupFail(PCWSTR reason) {
+    StartupSetPhase(StartupPhase::kFailed);
+    g_startupAbort.store(true);
+    STARTUP_LOG(L"failed reason=%s; native Start stays available", reason);
+}
+
+// Runs on the startup worker created by Wh_ModInit. Order matters: storage
+// first (settings and the launcher need it), then the symbol that decides
+// whether Start can be replaced at all, then the hook application, then the UI
+// threads. Everything that can block lives here, off Explorer's startup path.
+DWORD WINAPI StartupThread(void*) {
+    const ULONGLONG started = GetTickCount64();
+    STARTUP_LOG(L"begin version=%s build=%S windows=%d init-latency=%llu ms",
+                WH_MOD_VERSION, __DATE__ " " __TIME__, WindowsBuildNumber(),
+                started - g_startupInitTick);
+
+    ULONGLONG step = GetTickCount64();
+    bool storageReady = false;
+    try { storageReady = PrepareStorage(); } catch (...) { }
+    if (!storageReady) {
+        if (DataRoot().empty()) {
+            StartupFail(L"storage-unavailable");
+            return 0;
+        }
+        // A damaged or unsupported data folder must not take Start away for
+        // good: open what can be read and keep every write disabled, so the
+        // user can still restore a backup from the settings window.
+        g_dataReadOnly = true;
+        g_layoutReadOnly = true;
+        STARTUP_LOG(L"storage read-only elapsed=%llu ms",
+                    GetTickCount64() - step);
+    } else {
+        STARTUP_LOG(L"storage ready elapsed=%llu ms", GetTickCount64() - step);
+    }
+    LoadSettings();
+    if (g_startupAbort.load()) {
+        STARTUP_LOG(L"aborted before symbols");
+        return 0;
+    }
+
+    StartupSetPhase(StartupPhase::kResolvingSymbols);
+    step = GetTickCount64();
+    STARTUP_LOG(L"symbols begin dll=twinui.pcshell.dll");
+    const bool symbols = HookShowStartView();
+    STARTUP_LOG(L"symbols end ok=%d elapsed=%llu ms", symbols,
+                GetTickCount64() - step);
+    if (!symbols) {
+        StartupFail(L"twinui-symbols");
+        return 0;
+    }
+    if (g_startupAbort.load()) {
+        STARTUP_LOG(L"aborted after symbols");
+        return 0;
+    }
+
+    StartupSetPhase(StartupPhase::kInstallingHooks);
+    step = GetTickCount64();
+    // HookSymbols only queues hooks; the engine applies them when Wh_ModInit
+    // returns, which has long happened, so apply them explicitly here.
+    const bool applied = Wh_ApplyHookOperations();
+    STARTUP_LOG(L"show-startview hook applied=%d elapsed=%llu ms", applied,
+                GetTickCount64() - step);
+    if (!applied) {
+        StartupFail(L"apply-show-startview");
+        return 0;
+    }
+    g_startupShowStartViewHooked.store(true);
+
+    // The Start button hooks are optional: without them the menu still opens,
+    // it only keeps a latched button. Resolve them here if the taskbar's XAML
+    // module is already mapped; otherwise this registers the LoadLibraryExW
+    // hook, which asks this thread again when the module arrives.
+    step = GetTickCount64();
+    auto hadLoadHook = g_xamlLoadLibraryOriginal;
+    const bool xamlHooks = HookXamlStartVisibility();
+    if (xamlHooks || (!hadLoadHook && g_xamlLoadLibraryOriginal))
+        Wh_ApplyHookOperations();
+    STARTUP_LOG(
+        L"xaml-start hooks=%d toggle=%d visibility=%d loader=%d elapsed=%llu ms",
+        xamlHooks, g_xamlStartToggleOriginal != nullptr,
+        g_xamlStartVisibleOriginal != nullptr,
+        g_xamlLoadLibraryOriginal != nullptr, GetTickCount64() - step);
+
+    if (g_startupAbort.load()) {
+        STARTUP_LOG(L"aborted before ui");
+        return 0;
+    }
+    StartupSetPhase(StartupPhase::kStartingUi);
+    step = GetTickCount64();
+    g_thread = CreateThread(nullptr, 0, StartThread, nullptr, 0, nullptr);
+    if (!g_thread) {
+        StartupFail(L"launcher-thread");
+        return 0;
+    }
+    g_keyThread =
+        CreateThread(nullptr, 0, KeyThread, nullptr, 0, &g_keyThreadId);
+    if (!g_keyThread)
+        STARTUP_LOG(L"keyboard thread failed error=%lu", GetLastError());
+    const DWORD uiWait = WaitForSingleObject(g_readyEvent, 15000);
+    if (uiWait == WAIT_OBJECT_0 && g_wnd == nullptr) {
+        // The launcher thread ran and could not create its window. The hook is
+        // installed but g_wnd stays null, so every Start request passes
+        // through to the native menu; say so and stop.
+        StartupFail(L"launcher-window");
+        return 0;
+    }
+    if (uiWait == WAIT_TIMEOUT)
+        STARTUP_LOG(L"launcher still initializing after 15 s; hook passes through until its window exists");
+    STARTUP_LOG(L"launcher wait=%lu elapsed=%llu ms", uiWait,
+                GetTickCount64() - step);
+
+    StartupSetPhase(StartupPhase::kReady);
+    STARTUP_LOG(L"ready total=%llu ms", GetTickCount64() - started);
+
+    // Service later Taskbar.View/ExplorerExtensions loads. Waiting on an event
+    // keeps this thread at zero CPU; the abort event ends it during unload.
+    HANDLE waits[2] = {g_startupWake, g_startupAbortEvent};
+    for (;;) {
+        const DWORD woke = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+        if (woke == WAIT_OBJECT_0 + 1 || g_startupAbort.load()) break;
+        if (woke != WAIT_OBJECT_0) break;
+        if (!g_startupXamlPending.exchange(false)) continue;
+        const ULONGLONG xamlStart = GetTickCount64();
+        const bool hooked = HookXamlStartVisibility();
+        if (hooked) Wh_ApplyHookOperations();
+        STARTUP_LOG(
+            L"xaml-start hooks late hooked=%d toggle=%d visibility=%d elapsed=%llu ms",
+            hooked, g_xamlStartToggleOriginal != nullptr,
+            g_xamlStartVisibleOriginal != nullptr,
+            GetTickCount64() - xamlStart);
+    }
+    return 0;
+}
+
 }  // namespace
 
 BOOL Wh_ModInit() {
     Wh_Log(L">");
+    g_startupInitTick = GetTickCount64();
 
     if (IsFolderWindowsProcess()) {
         Wh_Log(L"Folder windows process; Start stays in the taskbar's one");
@@ -21320,48 +21623,45 @@ BOOL Wh_ModInit() {
         g_integrationLease = nullptr;
         return FALSE;
     }
-    bool storageReady = false;
-    try { storageReady = PrepareStorage(); } catch (...) { }
-    if (!storageReady) {
-        if (DataRoot().empty()) {
-            Wh_Log(L"Lumiflow storage path is unavailable; no hooks installed.");
-            CloseHandle(g_integrationLease); g_integrationLease = nullptr;
-            return FALSE;
-        }
-        // A damaged or unsupported data folder must not take Start away for
-        // good: open what can be read and keep every write disabled, so the
-        // user can still restore a backup from the settings window.
-        g_dataReadOnly = true;
-        g_layoutReadOnly = true;
-        Wh_Log(L"Lumiflow storage is damaged or unsupported; opening read-only.");
-    }
-    LoadSettings();
-    // The Start-latch subclass is installed on demand, by ClearStartButtonLatch,
-    // when the first reset is requested. Wh_ModInit runs before Explorer creates
-    // Shell_TrayWnd, so requiring the window here would refuse to load on every
-    // sign-in and Explorer restart, not only in a race.
-    if (!HookShowStartView()) {
-        RemoveStartLatchSubclass();
-        CloseHandle(g_integrationLease); g_integrationLease = nullptr;
-        return FALSE;
-    }
-    HookXamlStartVisibility();
+    // Everything below only creates handles and one worker thread. This
+    // function runs on Explorer's initial thread, before the shell creates
+    // Shell_TrayWnd or the XAML taskbar, so the storage check and its possible
+    // migration, symbol resolution, hook application and the UI threads all
+    // live on the worker: a slow symbol download must never hold the desktop
+    // or the taskbar back. Until the worker reports ready there is no hook and
+    // no window, so the native Start menu answers every request.
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_thread = CreateThread(nullptr, 0, StartThread, nullptr, 0, nullptr);
-    if (!g_thread) {
-        CloseHandle(g_readyEvent);
-        g_readyEvent = nullptr;
-        RemoveStartLatchSubclass();
+    g_startupWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_startupAbortEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_readyEvent || !g_startupWake || !g_startupAbortEvent) {
+        Wh_Log(L"Couldn't create the startup events");
+        if (g_readyEvent) { CloseHandle(g_readyEvent); g_readyEvent = nullptr; }
+        if (g_startupWake) { CloseHandle(g_startupWake); g_startupWake = nullptr; }
+        if (g_startupAbortEvent) { CloseHandle(g_startupAbortEvent); g_startupAbortEvent = nullptr; }
         CloseHandle(g_integrationLease); g_integrationLease = nullptr;
         return FALSE;
     }
-    g_keyThread =
-        CreateThread(nullptr, 0, KeyThread, nullptr, 0, &g_keyThreadId);
+    g_startupThread =
+        CreateThread(nullptr, 0, StartupThread, nullptr, 0, &g_startupThreadId);
+    if (!g_startupThread) {
+        Wh_Log(L"Couldn't create the startup thread");
+        CloseHandle(g_readyEvent); g_readyEvent = nullptr;
+        CloseHandle(g_startupWake); g_startupWake = nullptr;
+        CloseHandle(g_startupAbortEvent); g_startupAbortEvent = nullptr;
+        CloseHandle(g_integrationLease); g_integrationLease = nullptr;
+        return FALSE;
+    }
     return TRUE;
 }
 
 void Wh_ModBeforeUninit() {
     Wh_Log(L">");
+
+    // Stop the startup worker while the hooks still exist: it must not install
+    // a hook or create a window while the mod is going away.
+    g_startupAbort.store(true);
+    if (g_startupAbortEvent) SetEvent(g_startupAbortEvent);
+    if (g_startupWake) SetEvent(g_startupWake);
 
     // Hooks still exist here. Closing the gate and synchronously removing the
     // subclass prevents any new reset from entering module code. Removal joins
@@ -21375,11 +21675,24 @@ void Wh_ModUninit() {
     // Defensive: Wh_ModBeforeUninit normally removed this already. This call is
     // synchronous and leaves neither a queued module callback nor a module pin.
     RemoveStartLatchSubclass();
-    if (!g_thread) {
-        CloseSettingsWindow();
-        if (g_integrationLease) { CloseHandle(g_integrationLease); g_integrationLease = nullptr; }
-        return;
+    g_startupAbort.store(true);
+    if (g_startupAbortEvent) SetEvent(g_startupAbortEvent);
+    if (g_startupWake) SetEvent(g_startupWake);
+    STARTUP_LOG(L"unload begin phase=%d", g_startupPhase.load());
+    if (g_startupThread) {
+        // The worker can be inside HookSymbols. Windhawk aborts a long symbol
+        // operation once the mod is uninitializing (in about a second), so the
+        // first wait is short in practice; the second one is there so an
+        // engine-side stall can never free this image under a live thread.
+        if (WaitForSingleObject(g_startupThread, 10000) != WAIT_OBJECT_0) {
+            STARTUP_LOG(L"unload still waiting for the startup worker");
+            WaitForSingleObject(g_startupThread, INFINITE);
+        }
+        CloseHandle(g_startupThread);
+        g_startupThread = nullptr;
     }
+    if (g_startupWake) { CloseHandle(g_startupWake); g_startupWake = nullptr; }
+    if (g_startupAbortEvent) { CloseHandle(g_startupAbortEvent); g_startupAbortEvent = nullptr; }
     if (g_keyThread) {
         // Repeated: the thread may not have its message queue yet.
         do {
@@ -21388,24 +21701,25 @@ void Wh_ModUninit() {
         CloseHandle(g_keyThread);
         g_keyThread = nullptr;
     }
-    WaitForSingleObject(g_readyEvent, INFINITE);
-    if (HWND wnd = g_wnd) {
-        PostMessageW(wnd, WM_APP_QUIT, 0, 0);
+    if (g_thread) {
+        WaitForSingleObject(g_readyEvent, INFINITE);
+        if (HWND wnd = g_wnd) {
+            PostMessageW(wnd, WM_APP_QUIT, 0, 0);
+        }
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+        // A HideNow that passed the stopping gate just before it closed could
+        // still have reinstalled the subclass after RemoveStartLatchSubclass,
+        // leaving Explorer to call into this image once it is unloaded. The
+        // launcher thread is joined now, so nothing can request a reset any
+        // more: look the taskbar up again and remove the subclass a last time.
+        // Removing one that is not installed does nothing.
+        if (HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr))
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(taskbar, StartLatchSubclassProc);
+        g_startLatchWindow = nullptr;
     }
-    WaitForSingleObject(g_thread, INFINITE);
-    CloseHandle(g_thread);
-    g_thread = nullptr;
-    // A HideNow that passed the stopping gate just before it closed could still
-    // have reinstalled the subclass after RemoveStartLatchSubclass, leaving
-    // Explorer to call into this image once it is unloaded. The launcher thread
-    // is joined now, so nothing can request a reset any more: look the taskbar
-    // up again and remove the subclass a last time. Removing one that is not
-    // installed does nothing.
-    if (HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr))
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(taskbar, StartLatchSubclassProc);
-    g_startLatchWindow = nullptr;
-    CloseHandle(g_readyEvent);
-    g_readyEvent = nullptr;
+    if (g_readyEvent) { CloseHandle(g_readyEvent); g_readyEvent = nullptr; }
     // All module callbacks are joined: hooks were removed by Windhawk, the
     // taskbar subclass was synchronously removed, and the launcher is joined.
     // Sleep and hibernate return only after the PC wakes; every other action
@@ -21418,6 +21732,7 @@ void Wh_ModUninit() {
     // Last: until the grid's thread ends, its "..." menu can open the window.
     CloseSettingsWindow();
     if (g_integrationLease) { CloseHandle(g_integrationLease); g_integrationLease = nullptr; }
+    STARTUP_LOG(L"unload end");
 }
 
 void Wh_ModSettingsChanged() {
