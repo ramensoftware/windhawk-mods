@@ -18,8 +18,8 @@
 // @homepage        https://github.com/bacoinz/Windhawk-Tray-EQ
 // @license         MIT
 // @include         *
+// @include         windhawk.exe
 // @exclude         audiodg.exe
-// @exclude         windhawk.exe
 // @compilerOptions -lole32 -lcomdlg32 -lshell32 -luuid -ldwmapi -ld2d1 -ldwrite -ladvapi32 -luser32 -lgdi32
 // ==/WindhawkMod==
 
@@ -28,10 +28,12 @@
 # Tray EQ
 A lightweight, free alternative to room/monitor-correction software.
 
+![Tray EQ flyout](https://raw.githubusercontent.com/bacoinz/Windhawk-Tray-EQ/main/docs/flyout.png)
+
 Equalizer applied inside every process that plays audio through WASAPI shared mode
 (audiodg.exe cannot be injected, so the EQ runs per app, before the Windows mixer).
 
-* Tray icon (shown by the tray host process, default `explorer.exe`):
+* Tray icon (shown by a dedicated Windhawk process, not by `explorer.exe`):
   left click = EQ flyout, right click = menu, **middle click = turn the EQ on/off**.
 * Manual EQ: 10-band graphic **or** parametric (drag nodes; wheel = Q; double click = new node; right click = remove).
 * Monitor correction file (Equalizer APO / AutoEQ / REW text: `Preamp: -6 dB`,
@@ -45,7 +47,6 @@ Limitations:
 * Designed for Windows 11 (Mica/Acrylic backdrop, Segoe UI Variable). On Windows 10 the flyout works but without the backdrop, with fallback fonts.
 * Packaged (AppContainer) apps may not be reached by the shared settings block; this is untested.
 * Mod storage (`cfg`, presets, curve name) is machine-wide: several signed-in users share it.
-* By default the flyout, file dialog and loopback capture run inside `explorer.exe`; use the *Process that shows the tray icon* setting to move them elsewhere.
 * Not supported in correction files: `GraphicEQ:` lines, `Channel:` sections (filters are merged), more than 30 filters (extra ones are ignored).
 */
 // ==/WindhawkModReadme==
@@ -75,19 +76,6 @@ Limitations:
   $description:ja-JP: フルパス。省略可能で、トレイのフライアウトから読み込むこともできます。
   $description:ko-KR: 전체 경로입니다. 선택 사항이며 트레이 플라이아웃에서도 불러올 수 있습니다.
   $description:zh-CN: 完整路径。可选，也可以从托盘弹出窗口加载。
-- trayHost: explorer.exe
-  $name: Process that shows the tray icon
-  $description: Executable name, e.g. explorer.exe. The tray icon and flyout run inside this process.
-  $name:pt-PT: Processo que mostra o ícone da bandeja
-  $name:pt-BR: Processo que exibe o ícone da bandeja
-  $name:es-ES: Proceso que muestra el icono de la bandeja
-  $name:fr-FR: Processus qui affiche l'icône de notification
-  $name:de-DE: Prozess, der das Tray-Symbol anzeigt
-  $name:it-IT: Processo che mostra l'icona nell'area di notifica
-  $name:ru-RU: Процесс, показывающий значок в трее
-  $name:ja-JP: トレイアイコンを表示するプロセス
-  $name:ko-KR: 트레이 아이콘을 표시하는 프로세스
-  $name:zh-CN: 显示托盘图标的进程
 - backdrop: acrylic
   $name: Flyout backdrop
   $name:pt-PT: Fundo do flyout
@@ -711,7 +699,7 @@ static HMODULE WINAPI LoadLibraryExW_h(LPCWSTR name, HANDLE f, DWORD fl) {
 // config
 static Shared g_cfg;
 static std::wstring g_curveName, g_curveMsg,
-    g_trayHost = L"explorer.exe", g_lastSettingFile;
+    g_lastSettingFile;
 static int g_backdrop;  // 0 acrylic, 1 mica
 
 // ---------------------------------------------------------------- localization
@@ -1317,7 +1305,7 @@ static const float W = 400, H = 530, PX = 20, PW = 360;
 
 static volatile HWND g_hTray;
 static HWND g_hFly;
-static HANDLE g_trayThread, g_trayMutex;
+static HANDLE g_trayThread;
 static DWORD g_trayTid;
 static ID2D1Factory* g_d2d;
 static IDWriteFactory* g_dw;
@@ -2847,13 +2835,6 @@ static IDWriteTextFormat* MakeTF(
 }
 
 static DWORD WINAPI TrayThread(LPVOID) {
-    g_trayMutex = CreateMutexW(nullptr, TRUE, L"Local\\WindhawkTrayEQ_Tray");
-    if (!g_trayMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (g_trayMutex)
-            CloseHandle(g_trayMutex);
-        g_trayMutex = nullptr;
-        return 0;
-    }
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &g_d2d);
     DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
@@ -2867,9 +2848,6 @@ static DWORD WINAPI TrayThread(LPVOID) {
         g_dw = nullptr;
         g_d2d = nullptr;
         CoUninitialize();
-        ReleaseMutex(g_trayMutex);
-        CloseHandle(g_trayMutex);
-        g_trayMutex = nullptr;
         return 0;
     }
     g_tfL =
@@ -2963,32 +2941,124 @@ static DWORD WINAPI TrayThread(LPVOID) {
     g_dw->Release();
     g_d2d->Release();
     CoUninitialize();
-    ReleaseMutex(g_trayMutex);
-    CloseHandle(g_trayMutex);
-    g_trayMutex = nullptr;
     return 0;
 }
 
 // ---------------------------------------------------------------- mod entry
 // points
 static void LoadSettings() {
-    auto h = WindhawkUtils::StringSetting::make(L"trayHost");
-    g_trayHost = *h.get() ? h.get() : L"explorer.exe";
-    g_backdrop = !wcscmp(WindhawkUtils::StringSetting::make(L"backdrop").get(), L"mica");
+    g_backdrop =
+        !wcscmp(WindhawkUtils::StringSetting::make(L"backdrop").get(), L"mica");
 }
 
-static bool IsTrayHost() {
+static BOOL CALLBACK CloseThreadWnd(HWND h, LPARAM) {
+    PostMessageW(h, WM_CLOSE, 0, 0);
+    return TRUE;
+}
+
+// ---------------------------------------------------------------- tool side
+// The tray, flyout and spectrum run in a dedicated windhawk.exe process
+// (https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process).
+static BOOL WhTool_ModInit() {
+    LoadSettings();
+    if (!OpenShared(true))
+        Wh_Log(L"shared memory failed");
+    g_trayThread = CreateThread(nullptr, 0, TrayThread, nullptr, 0, &g_trayTid);
+    return g_trayThread != nullptr;
+}
+
+static void WhTool_ModSettingsChanged() {
+    LoadSettings();
+    if (g_hTray)
+        PostMessageW(g_hTray, WM_SETCH, 0, 0);
+}
+
+static void WhTool_ModUninit() {
+    if (g_trayThread) {
+        // No mod code may run after this returns: keep asking (the window may
+        // not exist yet, or a modal dialog may be open) until the thread ends.
+        while (WaitForSingleObject(g_trayThread, 100) == WAIT_TIMEOUT)
+            EnumThreadWindows(g_trayTid, CloseThreadWnd, 0);
+        CloseHandle(g_trayThread);
+        g_trayThread = nullptr;
+    }
+    SpecStop();
+    if (g_sh)
+        UnmapViewOfFile(g_sh);
+    if (g_map)
+        CloseHandle(g_map);
+}
+
+// ---------------------------------------------------------------- mod entry
+// Hybrid: every process that plays audio hooks WASAPI; the dedicated process
+// (-tool-mod) runs the UI; the plain windhawk.exe only launches it.
+enum Role { kNormal, kLauncher, kTool };
+static Role g_role = kNormal;
+static HANDLE g_toolMutex;
+
+static void WINAPI ToolEntryPoint_Hook() {
+    ExitThread(0);
+}
+
+static bool ExeIsWindhawk() {
     wchar_t p[MAX_PATH];
     GetModuleFileNameW(nullptr, p, MAX_PATH);
     const wchar_t* n = wcsrchr(p, L'\\');
-    n = n ? n + 1 : p;
-    return _wcsicmp(n, g_trayHost.c_str()) == 0;
+    return _wcsicmp(n ? n + 1 : p, L"windhawk.exe") == 0;
 }
 
 BOOL Wh_ModInit() {
-    LoadSettings();
-    bool tray = IsTrayHost();
-    if (!OpenShared(tray))
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0)
+        return FALSE;
+
+    bool isToolProcess = false, isOurToolProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+    for (int i = 1; i < argc; i++)
+        if (!wcscmp(argv[i], L"-service") ||
+            !wcscmp(argv[i], L"-service-start") ||
+            !wcscmp(argv[i], L"-service-stop")) {
+            LocalFree(argv);
+            return FALSE;
+        }
+    for (int i = 1; i < argc - 1; i++)
+        if (!wcscmp(argv[i], L"-tool-mod")) {
+            isToolProcess = true;
+            isOurToolProcess = !wcscmp(argv[i + 1], WH_MOD_ID);
+            break;
+        }
+    LocalFree(argv);
+
+    if (isOurToolProcess) {
+        g_toolMutex =
+            CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+        g_role = kTool;
+        if (!WhTool_ModInit())
+            ExitProcess(1);
+        IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)GetModuleHandleW(nullptr);
+        IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)((BYTE*)dos + dos->e_lfanew);
+        void* entry = (BYTE*)dos + nt->OptionalHeader.AddressOfEntryPoint;
+        Wh_SetFunctionHook(entry, (void*)ToolEntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+    if (isToolProcess)
+        return FALSE;  // another mod's dedicated process
+    if (ExeIsWindhawk()) {
+        g_role = kLauncher;
+        return TRUE;
+    }
+
+    if (!OpenShared(false))
         Wh_Log(L"shared memory failed");
 
     // Only processes that use audio pay for the symbol lookup.
@@ -3002,52 +3072,75 @@ BOOL Wh_ModInit() {
             WindhawkUtils::SetFunctionHook((LoadLibraryExW_t)ll, LoadLibraryExW_h,
                                            &LoadLibraryExW_o);
     }
-    if (tray)
-        g_trayThread =
-            CreateThread(nullptr, 0, TrayThread, nullptr, 0, &g_trayTid);
     return TRUE;
 }
 
+static void LaunchToolProcess() {
+    WCHAR exe[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
+    if (!n || n == ARRAYSIZE(exe)) {
+        Wh_Log(L"GetModuleFileName failed");
+        return;
+    }
+    WCHAR cmd[MAX_PATH + 64];
+    swprintf_s(cmd, L"\"%s\" -tool-mod \"%s\"", exe, WH_MOD_ID);
+    HMODULE k = GetModuleHandleW(L"kernelbase.dll");
+    if (!k)
+        k = GetModuleHandleW(L"kernel32.dll");
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
+        WINBOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION,
+        PHANDLE);
+    auto create = k ? (CreateProcessInternalW_t)GetProcAddress(
+                          k, "CreateProcessInternalW")
+                    : nullptr;
+    if (!create) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+    STARTUPINFOW si = {sizeof si};
+    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    PROCESS_INFORMATION pi;
+    if (!create(nullptr, exe, cmd, nullptr, nullptr, FALSE,
+                NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
 void Wh_ModAfterInit() {
-    AcquireSRWLockExclusive(&g_hookLock);
-    g_hookAllowed = true;
-    ReleaseSRWLockExclusive(&g_hookLock);
-    HookAudioSesIfLoaded(true);  // AudioSes.dll may have loaded during init
+    if (g_role == kLauncher) {
+        LaunchToolProcess();
+    } else if (g_role == kNormal) {
+        AcquireSRWLockExclusive(&g_hookLock);
+        g_hookAllowed = true;
+        ReleaseSRWLockExclusive(&g_hookLock);
+        HookAudioSesIfLoaded(true);  // AudioSes.dll may have loaded during init
+    }
 }
 
 void Wh_ModBeforeUninit() {
+    if (g_role != kNormal)
+        return;
     AcquireSRWLockExclusive(&g_hookLock);
     g_hookAllowed = false;
     ReleaseSRWLockExclusive(&g_hookLock);
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    std::wstring oldHost = g_trayHost;
-    LoadSettings();
-    if (_wcsicmp(oldHost.c_str(), g_trayHost.c_str()) != 0) {
-        *bReload = TRUE;  // the tray host is decided at load time
-        return TRUE;
-    }
-    if (g_hTray)
-        PostMessageW(g_hTray, WM_SETCH, 0, 0);
-    return TRUE;
-}
-
-static BOOL CALLBACK CloseThreadWnd(HWND h, LPARAM) {
-    PostMessageW(h, WM_CLOSE, 0, 0);
-    return TRUE;
+void Wh_ModSettingsChanged() {
+    if (g_role == kTool)
+        WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (g_trayThread) {
-        // No mod code may run after this returns: keep asking (the window may
-        // not exist yet, or a modal dialog may be open) until the thread ends.
-        while (WaitForSingleObject(g_trayThread, 100) == WAIT_TIMEOUT)
-            EnumThreadWindows(g_trayTid, CloseThreadWnd, 0);
-        CloseHandle(g_trayThread);
-        g_trayThread = nullptr;
+    if (g_role == kTool) {
+        WhTool_ModUninit();
+        ExitProcess(0);
     }
-    SpecStop();
+    if (g_role == kLauncher)
+        return;
     AcquireSRWLockExclusive(&g_lk);
     g_streams.clear();
     g_clients.clear();
