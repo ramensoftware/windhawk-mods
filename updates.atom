@@ -2,12 +2,118 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-11-30T07:01:53.000Z</updated>
+    <updated>2026-11-30T08:03:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.0.0]]></title>
+        <id>https://windhawk.net/mods/chrome-acrylic-titlebar#dd8b4574aa7a29152f00022068d3512b54ad8723</id>
+        <link href="https://windhawk.net/mods/chrome-acrylic-titlebar"/>
+        <updated>2026-11-30T08:03:48.000Z</updated>
+        <content type="html"><![CDATA[<h1>Chrome Acrylic Titlebar</h1>
+<p>Lets the Windows 11 Acrylic effect show through the top of Google Chrome.
+The tab strip and the toolbar become see-through and blurred, like the rest of
+a Windows 11 style desktop, while web pages stay exactly as they are.</p>
+<p><img src="https://raw.githubusercontent.com/shiinamachi/wh-chrome-acrylic-titlebar/refs/heads/main/images/chrome-normal.webp" alt="Chrome with Chrome Acrylic Titlebar"></p>
+<p>Incognito windows get a darker tint, so you can still tell them apart:</p>
+<p><img src="https://raw.githubusercontent.com/shiinamachi/wh-chrome-acrylic-titlebar/refs/heads/main/images/chrome-incognito.webp" alt="An incognito window with Chrome Acrylic Titlebar"></p>
+<h2>Requirements</h2>
+<ul>
+<li>Windows 11 22H2 or later, with <strong>Transparency effects</strong> turned on
+(Settings &gt; Personalization &gt; Colors).</li>
+<li>Google Chrome, 64-bit. Tested with Chrome 158.</li>
+</ul>
+<h2>Getting started</h2>
+<p>To find the parts of Chrome it changes, the mod needs Chrome's debug symbols.
+The first time, Windhawk downloads them from Google's symbol server,
+<code>chromium-browser-symsrv.commondatastorage.googleapis.com</code>, which takes a
+while. The request tells the server which Chrome version is installed. You can
+turn this off with the <strong>Download symbols from Google</strong> setting.</p>
+<ol>
+<li>Enable the mod and start Chrome. Chrome opens normally, without the
+effect, while the symbols download in the background (about 1.1 GB).</li>
+<li>Wait a few minutes for the download to finish.</li>
+<li>Fully exit Chrome, including any instance running in the background, and
+start it again. The effect is now applied.</li>
+</ol>
+<p>Later starts apply the effect right away. After each Chrome update, the
+symbols for the new version are downloaded once more, so repeat these steps.</p>
+<p>The symbols take about 6 GB on disk for each Chrome version and are kept in
+Windhawk's Symbols folder (<code>C:\ProgramData\Windhawk\Engine\Symbols</code> for a
+regular install). Symbols for old Chrome versions aren't removed
+automatically; delete their folders to free disk space.</p>
+<p>While the symbols for your Chrome version aren't downloaded yet, Chrome may
+take up to 4 extra seconds to start. If you turn the mod off or update it
+during that first download, Windhawk waits until the download finishes.</p>
+<h2>Settings</h2>
+<h3>Backdrop</h3>
+<p>Default: Acrylic</p>
+<p>The Windows effect shown behind the tab strip. Applies right away.</p>
+<ul>
+<li><strong>Acrylic</strong>: a strong blur of whatever is behind the window.</li>
+<li><strong>Mica Alt</strong>: a darker, subtle tint taken from your wallpaper.</li>
+<li><strong>Mica</strong>: a lighter, subtle tint taken from your wallpaper.</li>
+</ul>
+<h3>Transparent inactive tabs</h3>
+<p>Default: on</p>
+<p>Tabs you're not viewing don't get a background of their own, so the effect
+shows behind them too. The current tab and the tab under the mouse are still
+highlighted. Applies to windows opened after the change.</p>
+<h3>Transparent toolbar</h3>
+<p>Default: on</p>
+<p>Extends the effect to the row with the address bar and to the bookmarks bar.
+Turn it off to keep that row solid. Applies right away.</p>
+<h3>Translucent controls</h3>
+<p>Default: on</p>
+<p>Restyles the controls on top of the effect:</p>
+<ul>
+<li>the address bar becomes translucent, and its site info icon sits on it
+without a separate background;</li>
+<li>the current tab is shown as a soft, light rounded highlight;</li>
+<li>the lines between tabs and the divider next to your profile picture are
+hidden;</li>
+<li>the tab search and new tab buttons only show a background while you hover
+them;</li>
+<li>the &quot;Incognito&quot; label gets the same soft highlight as the current tab.</li>
+</ul>
+<p>While you type in the address bar, it stays solid so it matches the list of
+suggestions below it. Restart Chrome to apply.</p>
+<h3>Incognito tint</h3>
+<p>Default: on</p>
+<p>Adds a dark tint behind the tab strip and toolbar of incognito windows.</p>
+<h3>Hide duplicate Windows caption buttons</h3>
+<p>Default: on</p>
+<p>Once the tab strip is see-through, Windows' own minimize, maximize and close
+buttons would show up behind Chrome's. This hides them. As a side effect, the
+Alt+Space window menu may not open in Chrome windows.</p>
+<h3>Download symbols from Google</h3>
+<p>Default: on</p>
+<p>Lets Windhawk download Chrome's symbols when they aren't on your PC yet. If you
+turn it off, the mod only works with symbols that were already downloaded.
+Restart Chrome to apply.</p>
+<h2>Good to know</h2>
+<ul>
+<li>When a Chrome window isn't focused, Windows shows the backdrop as a plain
+color. It returns when you click the window.</li>
+<li>The tint follows the Windows light or dark mode.</li>
+<li>If you use a Chrome theme with a background image, the image isn't shown
+behind the tab strip; the Windows effect is shown there instead.</li>
+<li>If something looks wrong, disable the mod and restart Chrome to get the
+original look back.</li>
+</ul>
+<h2>Credits</h2>
+<p>Hiding the duplicate caption buttons and loading symbols in the background are
+adapted from <a href="https://windhawk.net/mods/brave-acrylic">Brave Acrylic</a> by
+bardelyne (MIT).</p>
+]]></content>
+        <author>
+            <name>shiinamachi</name>
+            <uri>https://github.com/kentakang</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[MultiWM Companion 0.4.0]]></title>
         <id>https://windhawk.net/mods/multiwm-companion#a5a8fc93846c9f3049104f839ec9bc0bf7825568</id>
@@ -399,21 +505,6 @@ Disabling the option restores the opacity value from the settings.</li>
         <author>
             <name>Alessandro-Vecchio</name>
             <uri>https://github.com/Alessandro-Vecchio</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Floating Taskbar 2.1.16]]></title>
-        <id>https://windhawk.net/mods/floating-taskbar#3c8f043569ef635470b94b8c7be3ea34b767d6f1</id>
-        <link href="https://windhawk.net/mods/floating-taskbar"/>
-        <updated>2026-11-28T14:02:31.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix partial or clipped taskbar rendering after restarting Windows Explorer by synchronizing click-through regions after XAML layout and handling initial bottom-anchored taskbar sizing.</li>
-<li>Fix taskbar area height adjustments not taking effect by restoring the taskbar window height when Explorer recalculates the taskbar frame height, and by re-running height calibration while the taskbar window or its XAML island is still shorter than the configured height.</li>
-</ul>
-]]></content>
-        <author>
-            <name>chaochenzhudian</name>
-            <uri>https://github.com/chaochenzhudian</uri>
         </author>
     </entry>
 </feed>

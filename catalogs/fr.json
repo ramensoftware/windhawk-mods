@@ -2230,6 +2230,35 @@
         "version": "1.0.4"
       }
     },
+    "chrome-acrylic-titlebar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796025828000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796025828000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "shiinamachi",
+        "compilerOptions": "-ldwmapi -lshell32",
+        "description": "Show the Windows Acrylic backdrop behind Chrome's tab strip and toolbar",
+        "github": "https://github.com/kentakang",
+        "homepage": "https://github.com/shiinamachi",
+        "include": [
+          "chrome.exe"
+        ],
+        "license": "MIT",
+        "name": "Chrome Acrylic Titlebar",
+        "version": "1.0.0"
+      }
+    },
     "chrome-clear-on-exit-keep-sites": {
       "details": {
         "defaultSorting": 140,

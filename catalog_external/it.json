@@ -151,39 +151,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
-    "chrome-acrylic-titlebar": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1795720052111,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795720052111,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "shiinamachi",
-        "compilerOptions": "-ldwmapi -lshell32",
-        "description": "Show the Windows Acrylic backdrop behind Chrome's tab strip and toolbar",
-        "github": "https://github.com/kentakang",
-        "homepage": "https://github.com/shiinamachi",
-        "include": [
-          "chrome.exe"
-        ],
-        "license": "MIT",
-        "name": "Chrome Acrylic Titlebar",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7984",
-      "source": {
-        "sha256": "efe857cb5798b2d9833493cf9e8bfaec3549598823baeb733480499e9ac817a6",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0a602a269829e0c5c0194daa662efa1aa8ee646e/mods/chrome-acrylic-titlebar.wh.cpp"
-      }
-    },
     "chrome-pip-customizer": {
       "details": {
         "defaultSorting": 0,
@@ -289,7 +256,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1794910106518,
+        "updated": 1796026296723,
         "users": 0
       },
       "metadata": {
@@ -313,8 +280,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7173",
       "source": {
-        "sha256": "613216c9975de48546a79ef46909bf453378d8830c566222d1bb1c8af65ff7ff",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/db8842f6699931bdde1c9190c16b0b94d5670362/mods/desktop-app-groups.wh.cpp"
+        "sha256": "019f7d6becc20de8c078dc371dcff7bef7e945d17645e9835ee929285e634508",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6a898d17f9df4a932665f0d0fd1eff508f423c64/mods/desktop-app-groups.wh.cpp"
       }
     },
     "desktop-calendar": {
