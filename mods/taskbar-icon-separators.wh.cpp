@@ -2,48 +2,63 @@
 // @id              taskbar-icon-separators
 // @name            Taskbar Icon Separators
 // @description     Create tracked icon separators with configurable padding on the taskbar.
-// @version         1.0.33
+// @version         1.0.34
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @license         GPL-3.0
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -lshell32 -lpropsys -lshlwapi -lwindowscodecs
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -lshell32 -lpropsys -lshlwapi -lwindowscodecs -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Taskbar Icon Separators
 
-Create tracked icon separators with configurable padding on the taskbar.
+Add separators between taskbar icons to group them.
 
 ![Screenshot](https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/taskbar-icon-separators/SEP2.png)
 _Example for creating separators on the taskbar_
 
-Another mod offers similar functionality; this implementation takes on a more native-first spin.
+Another mod offers similar separators. This one adds them as real taskbar buttons,
+so they can be dragged and stay in place like pinned apps. Clicking one does
+nothing, and it shows no tooltip.
 
-This mod uses private COM APIs to insert a genuine taskbar button, styles its width and centering, and keeps activation/tooltip behavior inert. 
-Separators remain genuine, can be manually reordered, and can also be created from the taskbar context menu.
+## Usage
 
+- **Add:** right-click empty taskbar space and choose **Add separator**.
+- **Move:** drag the separator where you want it. Its position is saved when you
+  drop it. A new separator shows a "Drag to anchor this separator" hint until you
+  drag it once.
+- **Remove:** right-click the separator and choose **Remove separator**.
 
-Note: The mod creates pinned shortcuts targeting Windows `systray.exe` (with fallback) and reorders the persisted taskbar pin list. 
-Cleanup is best-effort; in the worst failure case, manual taskbar unpinning and reordering may be required.
+If another program replaces the taskbar's right-click menu, set **Add/remove
+interaction** to **Middle click**: middle-click empty taskbar space to add a
+separator, and middle-click a separator to remove it.
 
-By default, add separators from the taskbar context menu and drag them into place;
-positions are saved automatically. Right-click a separator to remove it. If another
-shell replaces the Windows taskbar context menu, switch interaction mode to
-"Middle click": middle-click empty taskbar space to add and middle-click a separator
-to remove it.
+Win+1 through Win+0 skip separators, so the numbers still match your apps.
 
-A newly added, unanchored separator keeps a small "Drag to anchor this separator"
-guide on the desktop side of the taskbar until it is moved once. Win+1 through Win+0
-skips live separator buttons when selecting numbered apps. Windhawk settings also
-provide a single global separator width plus arbitrary icon rotation, brightness, alpha,
-and an optional custom icon. Anchor-guide placement follows the detected taskbar geometry.
+## Settings
 
-Custom icon source support incorporates the contribution by **phntsm**.
+- Separator width
+- Icon rotation, brightness and alpha (transparency)
+- A custom `.ico` file instead of the built-in icon
+
+## Notes
+
+- Each separator is a pinned shortcut to Windows' `systray.exe`, which does
+  nothing when run.
+- Separators stay on the taskbar across Explorer restarts and reboots. They're
+  unpinned when the mod is disabled. If that can't happen (for example, the mod
+  is removed while Explorer isn't running), unpin them by hand.
+- Windows keeps its own copy of each pinned shortcut. The mod deletes such a copy
+  only if it was made from one of its separators and Windows reports that no pin
+  uses it anymore.
 
 Windows 11 only.
+
+Custom icon support was contributed by **phntsm**. Anchoring a separator that's
+dropped back in place is based on a patch by **franKinyuSKETCH**.
 */
 // ==/WindhawkModReadme==
 
@@ -82,6 +97,7 @@ Windows 11 only.
 #undef GetCurrentTime
 
 #include <windows.h>
+#include <sddl.h>
 #include <shlobj.h>
 #include <shellapi.h>
 #include <shobjidl.h>
@@ -276,6 +292,13 @@ static std::atomic<bool> g_backendHasConverged = false;
 // handled generation so a reconstruction that arrives during a convergence
 // pass can never be lost by a boolean clear.
 static std::atomic<unsigned long long> g_taskbarRefreshGeneration = 0;
+// Between TrayUI::StartTaskbar and the first backend pass, the taskbar is still
+// loading its persisted pin list. Task list buttons seen meanwhile tell the
+// backend when that load has caught up, so it doesn't edit the list mid-load.
+static std::atomic<bool> g_awaitingTaskbarPinLoad = false;
+static std::atomic<bool> g_taskbarButtonSeenDuringPinLoad = false;
+static std::mutex g_pinLoadSeparatorsSeenMutex;
+static std::vector<std::wstring> g_pinLoadSeparatorsSeen;
 static HANDLE g_backendThread = nullptr;
 static HANDLE g_backendStopEvent = nullptr;
 static HANDLE g_backendWakeEvent = nullptr;
@@ -3123,10 +3146,22 @@ using TaskListButton_OnDragCompletedGesture_t =
 static TaskListButton_OnDragCompletedGesture_t
     g_taskListButtonOnDragCompletedGestureOriginal;
 
+// Windows commits a taskbar drag at the drop, with exactly one synchronous
+// CTaskListWnd::TryMoveGroup call made from inside OnDragCompletedGesture.
+static thread_local int g_dragCompletedGestureDepth = 0;
+
 static void WINAPI TaskListButton_OnDragCompletedGesture_Hook(
     void* pThis) {
-    g_taskListButtonOnDragCompletedGestureOriginal(
-        pThis);
+    struct DragCompletedGestureScope {
+        DragCompletedGestureScope() { g_dragCompletedGestureDepth++; }
+        ~DragCompletedGestureScope() { g_dragCompletedGestureDepth--; }
+    };
+
+    {
+        DragCompletedGestureScope dragScope;
+        g_taskListButtonOnDragCompletedGestureOriginal(
+            pThis);
+    }
 
     if (!g_unloading) {
         bool stateDirty = false;
@@ -5092,6 +5127,22 @@ static void WINAPI TaskListButton_UpdateVisualStates_Hook(
             element,
             &separator);
 
+    if (element &&
+        g_awaitingTaskbarPinLoad.load(std::memory_order_acquire)) {
+        if (isSeparator) {
+            std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+            if (std::find(
+                    g_pinLoadSeparatorsSeen.begin(),
+                    g_pinLoadSeparatorsSeen.end(),
+                    separator.identity) == g_pinLoadSeparatorsSeen.end()) {
+                g_pinLoadSeparatorsSeen.push_back(separator.identity);
+            }
+        }
+        g_taskbarButtonSeenDuringPinLoad.store(
+            true,
+            std::memory_order_release);
+    }
+
     PruneExpiredSeparatorVisualStates();
     auto stateIt = FindSeparatorVisualState(pThis);
 
@@ -6131,6 +6182,64 @@ static void RecordNativePinnedMove(
     }
 }
 
+// A dropped drag that leaves the item where it was still reaches TryMoveGroup,
+// which then returns false and reports the same relative order before and
+// after. For an unanchored separator (targetIndex -1) that drop is the user
+// choosing its current place, so record that place as its anchor.
+static void RecordNativePinnedAnchorInPlace(
+    std::wstring_view movedAppId,
+    int index) {
+    if (index < 0) {
+        return;
+    }
+
+    std::lock_guard<std::mutex> mutationLock(
+        g_settingsMutationMutex);
+
+    {
+        std::unique_lock lock(g_settingsMutex);
+
+        SeparatorSetting* separator = nullptr;
+        for (auto& candidate : g_settings.separators) {
+            if (candidate.identity == movedAppId) {
+                separator = &candidate;
+                break;
+            }
+        }
+
+        if (!separator || separator->targetIndex >= 0) {
+            return;
+        }
+
+        separator->targetIndex = index;
+
+        // Windows already has the item at this index; keep the applied and
+        // stored snapshots in step so the backend doesn't move it again.
+        for (auto& applied : g_appliedSettings.separators) {
+            if (applied.identity == movedAppId) {
+                applied.targetIndex = index;
+            }
+        }
+        for (auto& stored : g_storedSeparatorSettings) {
+            if (stored.identity == movedAppId) {
+                stored.targetIndex = index;
+            }
+        }
+
+        g_separatorStateDirty = true;
+    }
+
+    Wh_Log(
+        L"[NATIVE-MOVE] anchored separator in place appId='%s' index=%d",
+        std::wstring(movedAppId).c_str(),
+        index);
+
+    if (!g_taskbarViewDllHooked.load(std::memory_order_acquire) ||
+        !g_taskListButtonOnDragCompletedGestureOriginal) {
+        QueueBackendWork();
+    }
+}
+
 static bool RunTryMoveGroupObserver(
     TaskListWnd_TryMoveGroup_t original,
     TaskListWnd_IsPinned_t isPinnedFunction,
@@ -6201,6 +6310,19 @@ static bool RunTryMoveGroupObserver(
         RecordNativePinnedMove(
             appId,
             oldIndex,
+            newIndex);
+    } else if (
+        !g_unloading &&
+        outer &&
+        pinned &&
+        !appId.empty() &&
+        newIndex >= 0 &&
+        oldIndex == newIndex &&
+        g_dragCompletedGestureDepth > 0) {
+        // Deliberately ignores `result`: a drop in place returns false.
+        // Only the user's drop, never another TryMoveGroup caller, anchors.
+        RecordNativePinnedAnchorInPlace(
+            appId,
             newIndex);
     }
 
@@ -6342,13 +6464,22 @@ static TrayUI_StartTaskbar_t
     g_trayUIStartTaskbarOriginal;
 
 static void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
+    if (!g_unloading) {
+        std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+        g_pinLoadSeparatorsSeen.clear();
+        g_taskbarButtonSeenDuringPinLoad.store(false);
+        g_awaitingTaskbarPinLoad.store(true);
+    }
+
     g_trayUIStartTaskbarOriginal(pThis);
 
     if (g_unloading) {
+        g_awaitingTaskbarPinLoad.store(false);
         return;
     }
 
     Wh_Log(L"[LIFECYCLE] TrayUI::StartTaskbar completed");
+
     // A repeated TrayUI::StartTaskbar is an in-process reconstruction and must
     // force one lifecycle refresh even when the persistent backend is running.
     StartBackendWorker(true);
@@ -6787,6 +6918,317 @@ static bool UnpinAndDeleteShortcut(
     return true;
 }
 
+// -----------------------------------------------------------------------------
+// Windows' copies of pinned separators.
+//
+// Pinning a shortcut that lives outside the per-user taskbar pin folder makes
+// Windows copy it into "User Pinned\TaskBar" and pin that copy. Unpinning
+// removes the pin-list entry and deletes the entry's own copy. A copy can
+// outlive its entry (for example after an interrupted unpin), and every later
+// pin of the same separator then gets another "<name> (N).lnk" copy beside it.
+// -----------------------------------------------------------------------------
+
+struct PinnedSeparatorCopy {
+    std::wstring path;
+    std::wstring identity;
+};
+
+static std::wstring GetTaskbarPinFolderPath() {
+    PWSTR userPinned = nullptr;
+    HRESULT hr = SHGetKnownFolderPath(
+        FOLDERID_UserPinned,
+        KF_FLAG_DONT_VERIFY,
+        nullptr,
+        &userPinned);
+
+    std::wstring path;
+    if (SUCCEEDED(hr) && userPinned && *userPinned) {
+        path = JoinPath(userPinned, L"TaskBar");
+    }
+
+    CoTaskMemFree(userPinned);
+    return path;
+}
+
+static bool GetShortcutAppUserModelId(
+    const std::wstring& shortcutPath,
+    std::wstring* appIdOut) {
+    appIdOut->clear();
+
+    IShellLinkW* shellLink = nullptr;
+    HRESULT hr = CoCreateInstance(
+        CLSID_ShellLink,
+        nullptr,
+        CLSCTX_INPROC_SERVER,
+        IID_PPV_ARGS(&shellLink));
+    if (FAILED(hr) || !shellLink) {
+        return false;
+    }
+
+    IPersistFile* persistFile = nullptr;
+    hr = shellLink->QueryInterface(
+        IID_PPV_ARGS(&persistFile));
+    if (SUCCEEDED(hr) && persistFile) {
+        hr = persistFile->Load(
+            shortcutPath.c_str(),
+            STGM_READ);
+        persistFile->Release();
+    }
+
+    IPropertyStore* propertyStore = nullptr;
+    if (SUCCEEDED(hr)) {
+        hr = shellLink->QueryInterface(
+            IID_PPV_ARGS(&propertyStore));
+    }
+
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    if (SUCCEEDED(hr) && propertyStore) {
+        hr = propertyStore->GetValue(
+            PKEY_AppUserModel_ID,
+            &value);
+        propertyStore->Release();
+    }
+
+    shellLink->Release();
+
+    const bool found =
+        SUCCEEDED(hr) &&
+        value.vt == VT_LPWSTR &&
+        value.pwszVal &&
+        *value.pwszVal;
+    if (found) {
+        *appIdOut = value.pwszVal;
+    }
+
+    PropVariantClear(&value);
+    return found;
+}
+
+// A copy counts as this mod's only if all of these hold: Windows named it after
+// one of our shortcuts ("<identity>.lnk" or "<identity> (N).lnk"), it carries an
+// AppUserModelID in this mod's private separator namespace, and its icon lives
+// in this mod's storage directory. Nothing else in the folder is ever touched.
+static std::vector<PinnedSeparatorCopy> EnumerateOwnedPinnedSeparatorCopies() {
+    std::vector<PinnedSeparatorCopy> copies;
+
+    const std::wstring folder = GetTaskbarPinFolderPath();
+    std::wstring storageDirectory = g_storagePath;
+    while (!storageDirectory.empty() &&
+           (storageDirectory.back() == L'\\' ||
+            storageDirectory.back() == L'/')) {
+        storageDirectory.pop_back();
+    }
+
+    if (folder.empty() || storageDirectory.empty()) {
+        return copies;
+    }
+
+    WIN32_FIND_DATAW findData = {};
+    HANDLE find = FindFirstFileW(
+        JoinPath(
+            folder,
+            std::wstring(kSeparatorIdentifierPrefix) + L".*.lnk")
+            .c_str(),
+        &findData);
+    if (find == INVALID_HANDLE_VALUE) {
+        return copies;
+    }
+
+    do {
+        if (findData.dwFileAttributes &
+            (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) {
+            continue;
+        }
+
+        std::wstring path = JoinPath(folder, findData.cFileName);
+
+        std::wstring identity;
+        if (!GetShortcutAppUserModelId(path, &identity) ||
+            !ExtractStableIdFromSeparatorIdentity(identity).has_value()) {
+            continue;
+        }
+
+        std::wstring_view fileName(findData.cFileName);
+        if (fileName.size() <= identity.size() ||
+            identity.size() > INT_MAX ||
+            CompareStringOrdinal(
+                fileName.data(),
+                static_cast<int>(identity.size()),
+                identity.data(),
+                static_cast<int>(identity.size()),
+                TRUE) != CSTR_EQUAL) {
+            continue;
+        }
+
+        std::wstring iconPath;
+        int iconIndex = 0;
+        if (!GetShortcutIconLocation(path, &iconPath, &iconIndex)) {
+            continue;
+        }
+
+        const size_t iconDirectoryEnd = iconPath.find_last_of(L"\\/");
+        if (iconDirectoryEnd == std::wstring::npos ||
+            !PathsEqualOrdinalIgnoreCase(
+                std::wstring_view(iconPath).substr(0, iconDirectoryEnd),
+                storageDirectory)) {
+            continue;
+        }
+
+        copies.push_back({
+            .path = std::move(path),
+            .identity = std::move(identity),
+        });
+    } while (FindNextFileW(find, &findData));
+
+    FindClose(find);
+    return copies;
+}
+
+static bool HasPinnedSeparatorCopy(
+    const std::vector<PinnedSeparatorCopy>& copies,
+    std::wstring_view identity) {
+    return std::any_of(
+        copies.begin(),
+        copies.end(),
+        [identity](const PinnedSeparatorCopy& copy) {
+            return std::wstring_view(copy.identity) == identity;
+        });
+}
+
+// Unpins and removes owned copies whose separator must not stay pinned.
+// `keepPinned` lists separators that stay; nullptr means none (unload).
+//
+// A copy is deleted only after Windows' own pin-list lookup reported that no
+// entry references it: UnpinTaskbarItem matches the exact item first, then
+// the AppUserModelID, and returns ERROR_NOT_FOUND when neither is pinned.
+// Copies of separators that stay are never probed this way, because the
+// AppUserModelID fallback would unpin the live separator; they're cleaned up
+// once that separator is removed or the mod unloads.
+static bool PruneUnneededPinnedSeparatorCopies(
+    IPinManagerInterop3* pinManager,
+    const Settings* keepPinned,
+    const wchar_t* logCategory) {
+    constexpr int kMaxUnpinsPerCopy = 4;
+    constexpr HRESULT kNotPinned = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+
+    bool success = true;
+
+    for (const auto& copy : EnumerateOwnedPinnedSeparatorCopies()) {
+        if (keepPinned &&
+            IsIdentityInSettings(*keepPinned, copy.identity)) {
+            continue;
+        }
+
+        HRESULT unpinHr = S_OK;
+        for (int attempt = 0;
+             attempt < kMaxUnpinsPerCopy && FileExists(copy.path);
+             attempt++) {
+            PIDLIST_ABSOLUTE pidl = nullptr;
+            HRESULT hr = GetPidlForPath(copy.path, &pidl);
+            if (FAILED(hr) || !pidl) {
+                unpinHr = FAILED(hr) ? hr : E_FAIL;
+                break;
+            }
+
+            unpinHr = pinManager->UnpinTaskbarItem(
+                pidl,
+                PMC_JUMPVIEWBROKER);
+            CoTaskMemFree(pidl);
+
+            if (FAILED(unpinHr)) {
+                break;
+            }
+
+            Wh_Log(
+                L"[%s] Unpinned leftover separator pin '%s'",
+                logCategory,
+                copy.identity.c_str());
+        }
+
+        // Unpinning the entry that referenced this copy deleted it already.
+        if (!FileExists(copy.path)) {
+            continue;
+        }
+
+        if (unpinHr != kNotPinned) {
+            Wh_Log(
+                L"[%s] Keeping separator pin copy '%s' hr=0x%08X",
+                logCategory,
+                copy.path.c_str(),
+                static_cast<unsigned int>(unpinHr));
+            success = false;
+            continue;
+        }
+
+        if (!DeleteFileIfPresent(copy.path)) {
+            success = false;
+            continue;
+        }
+
+        SHChangeNotify(
+            SHCNE_DELETE,
+            SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+            copy.path.c_str(),
+            nullptr);
+        Wh_Log(
+            L"[%s] Deleted unreferenced separator pin copy '%s'",
+            logCategory,
+            copy.path.c_str());
+    }
+
+    return success;
+}
+
+// Whether this user's pin list still holds the separators, kept across Explorer
+// restarts. Set once a reconciliation converges and cleared before unload
+// cleanup unpins them, so a killed or crashed Explorer leaves it set. Mod
+// storage can be shared by all users while pin lists are per user, so the
+// value name includes the user's SID.
+static const std::wstring& GetSeparatorPinsHeldValueName() {
+    static const std::wstring valueName = [] {
+        HANDLE token;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            DWORD tokenUserSize = 0;
+            GetTokenInformation(token, TokenUser, nullptr, 0, &tokenUserSize);
+            std::vector<BYTE> tokenUserBuffer(tokenUserSize);
+            const bool tokenUserRead =
+                tokenUserSize != 0 &&
+                GetTokenInformation(
+                    token,
+                    TokenUser,
+                    tokenUserBuffer.data(),
+                    tokenUserSize,
+                    &tokenUserSize);
+            CloseHandle(token);
+
+            if (tokenUserRead) {
+                const auto* tokenUser =
+                    reinterpret_cast<const TOKEN_USER*>(tokenUserBuffer.data());
+                LPWSTR sidString;
+                if (ConvertSidToStringSidW(tokenUser->User.Sid, &sidString)) {
+                    std::wstring name = L"separatorPinsHeld-";
+                    name += sidString;
+                    LocalFree(sidString);
+                    return name;
+                }
+            }
+        }
+
+        Wh_Log(L"[PIN] Failed to get current user SID for separator pin marker");
+        return std::wstring{};
+    }();
+
+    return valueName;
+}
+
+static void SetSeparatorPinsHeld(bool held) {
+    const std::wstring& valueName = GetSeparatorPinsHeldValueName();
+    if (!valueName.empty()) {
+        Wh_SetIntValue(valueName.c_str(), held ? 1 : 0);
+    }
+}
+
 static bool CleanupStaleSeparatorShortcuts(
     IPinManagerInterop3* pinManager,
     const Settings& settings) {
@@ -6842,30 +7284,38 @@ static bool CleanupStaleSeparatorShortcuts(
         }
     }
 
-    if (stalePaths.empty()) {
-        return true;
+    bool success = true;
+
+    if (!stalePaths.empty()) {
+        Wh_Log(
+            L"[SYNC] Recycling %zu shortcut(s): staleIdentity=%zu staleIcon=%zu",
+            stalePaths.size(),
+            staleIdentityCount,
+            staleIconCount);
+
+        for (auto it = stalePaths.rbegin();
+             it != stalePaths.rend();
+             ++it) {
+            if (IsBackendPassSuperseded()) {
+                return false;
+            }
+
+            if (!UnpinAndDeleteShortcut(
+                    pinManager,
+                    *it,
+                    L"SYNC")) {
+                success = false;
+            }
+        }
     }
 
-    Wh_Log(
-        L"[SYNC] Recycling %zu shortcut(s): staleIdentity=%zu staleIcon=%zu",
-        stalePaths.size(),
-        staleIdentityCount,
-        staleIconCount);
-
-    bool success = true;
-    for (auto it = stalePaths.rbegin();
-         it != stalePaths.rend();
-         ++it) {
-        if (IsBackendPassSuperseded()) {
-            return false;
-        }
-
-        if (!UnpinAndDeleteShortcut(
-                pinManager,
-                *it,
-                L"SYNC")) {
-            success = false;
-        }
+    // Leftover copies are housekeeping: a copy that can't be proven unreferenced
+    // is kept and retried later, without failing this reconciliation.
+    if (success && !IsBackendPassSuperseded()) {
+        PruneUnneededPinnedSeparatorCopies(
+            pinManager,
+            &settings,
+            L"SYNC");
     }
 
     return success;
@@ -6880,6 +7330,7 @@ static bool PrepareSeparatorFiles(
     const Settings& appliedSettings,
     const SeparatorSetting& refreshPulse,
     bool lifecycleRefreshRequested,
+    const std::vector<std::wstring>* pinLoadSeparatorsSeen,
     std::vector<std::wstring>* identitiesToPin,
     bool* recoveryDetected) {
     if (IsBackendPassSuperseded()) {
@@ -6915,6 +7366,19 @@ static bool PrepareSeparatorFiles(
             g_bundledIconPath.c_str(),
             nullptr);
     }
+
+    // Avoid re-pinning separators carried over from the previous session.
+    // When startup was observed, also require a taskbar button.
+    const std::wstring& valueName = GetSeparatorPinsHeldValueName();
+    const bool previousPinsHeld =
+        appliedSettings.separators.empty() &&
+        !valueName.empty() &&
+        Wh_GetIntValue(valueName.c_str(), 0) != 0;
+    const std::vector<PinnedSeparatorCopy> pinnedCopies =
+        previousPinsHeld
+            ? EnumerateOwnedPinnedSeparatorCopies()
+            : std::vector<PinnedSeparatorCopy>{};
+    std::vector<int> separatorsMissingTaskbarButtons;
 
     // Shortcut/AUMID identity includes the appearance generation. Within one
     // generation, surviving shortcuts remain immutable; across generations the
@@ -6954,7 +7418,32 @@ static bool PrepareSeparatorFiles(
                 appliedSettings,
                 separator.stableId);
 
-        if (shortcutCreated ||
+        const bool hasPreviousPinCopy =
+            previousPinsHeld &&
+            HasPinnedSeparatorCopy(pinnedCopies, separator.identity);
+        const bool missingTaskbarButton =
+            hasPreviousPinCopy &&
+            pinLoadSeparatorsSeen &&
+            std::find(
+                pinLoadSeparatorsSeen->begin(),
+                pinLoadSeparatorsSeen->end(),
+                separator.identity) == pinLoadSeparatorsSeen->end();
+        const bool stillPinnedFromPreviousSession =
+            !shortcutCreated &&
+            !appliedSeparator &&
+            hasPreviousPinCopy &&
+            !missingTaskbarButton;
+
+        if (missingTaskbarButton) {
+            separatorsMissingTaskbarButtons.push_back(separator.ordinal);
+        }
+
+        if (stillPinnedFromPreviousSession) {
+            Wh_Log(
+                L"[PIN] Separator #%d is still pinned from the previous session",
+                separator.ordinal);
+        } else if (
+            shortcutCreated ||
             !appliedSeparator ||
             appliedSeparator->identity != separator.identity) {
             identitiesToPin->push_back(
@@ -6991,6 +7480,13 @@ static bool PrepareSeparatorFiles(
                 static_cast<unsigned int>(refreshHr));
             return false;
         }
+    }
+
+    // Log only after preparation succeeds, so retries don't repeat it.
+    for (int ordinal : separatorsMissingTaskbarButtons) {
+        Wh_Log(
+            L"[PIN] Separator #%d has a pin copy but no taskbar button; pinning it",
+            ordinal);
     }
 
     return true;
@@ -7251,7 +7747,8 @@ static bool ConvergeSeparatorPins(
     const Settings& settings,
     const Settings& appliedSettings,
     const SeparatorSetting& refreshPulse,
-    bool lifecycleRefreshRequested) {
+    bool lifecycleRefreshRequested,
+    const std::vector<std::wstring>* pinLoadSeparatorsSeen) {
     if (settings.separators.empty() &&
         EnumerateSeparatorShortcuts().empty()) {
         DeleteAllBundledIconArtifacts();
@@ -7313,6 +7810,7 @@ static bool ConvergeSeparatorPins(
                         appliedSettings,
                         refreshPulse,
                         lifecycleRefreshRequested,
+                        pinLoadSeparatorsSeen,
                         &identitiesToPin,
                         &recoveryDetected);
                 filesReady = filesPrepared;
@@ -7380,6 +7878,8 @@ static bool ConvergeSeparatorPins(
                 Wh_Log(
                     L"[ICON] Some obsolete separator icon artifacts couldn't be deleted; keeping converged pin state");
             }
+
+            SetSeparatorPinsHeld(!settings.separators.empty());
 
             Wh_Log(
                 L"[SYNC] Separator state converged on attempt %d",
@@ -7456,6 +7956,10 @@ static bool UnpinAndDeleteSeparators(bool recoverMissingPins) {
         return false;
     }
 
+    // Cleared first: if this pass is interrupted, the next load pins every
+    // separator again instead of trusting a half-cleared pin list.
+    SetSeparatorPinsHeld(false);
+
     bool allUnpinned = true;
 
     // Storage is authoritative: remove current separators, stale settings
@@ -7470,6 +7974,16 @@ static bool UnpinAndDeleteSeparators(bool recoverMissingPins) {
                 recoverMissingPins)) {
             allUnpinned = false;
         }
+    }
+
+    // No separator stays pinned after unload, so every remaining copy is either
+    // unpinned now or proven unreferenced. A copy that has to be kept may still
+    // reference the generated icon, so icon files are kept with it.
+    if (!PruneUnneededPinnedSeparatorCopies(
+            pinManager,
+            nullptr,
+            L"CLEANUP")) {
+        allUnpinned = false;
     }
 
     pinManager->Release();
@@ -7488,6 +8002,60 @@ static bool UnpinAndDeleteSeparators(bool recoverMissingPins) {
 // -----------------------------------------------------------------------------
 // Windhawk lifetime.
 // -----------------------------------------------------------------------------
+
+// Waits, bounded, until the taskbar has shown a button for every separator
+// that is still pinned from before this start, which means its persisted pin
+// list has been loaded. Returns false only when the backend is stopping.
+static bool WaitForTaskbarPinLoad(
+    const Settings& settings,
+    HANDLE stopEvent) {
+    constexpr DWORD kTimeoutMs = 10000;
+    constexpr DWORD kPollMs = 100;
+
+    std::vector<std::wstring> expected;
+    for (const auto& copy : EnumerateOwnedPinnedSeparatorCopies()) {
+        if (IsIdentityInSettings(settings, copy.identity) &&
+            std::find(
+                expected.begin(),
+                expected.end(),
+                copy.identity) == expected.end()) {
+            expected.push_back(copy.identity);
+        }
+    }
+
+    const ULONGLONG start = GetTickCount64();
+    for (;;) {
+        bool loaded =
+            g_taskbarButtonSeenDuringPinLoad.load(std::memory_order_acquire);
+        if (loaded) {
+            std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+            loaded = std::all_of(
+                expected.begin(),
+                expected.end(),
+                [](const std::wstring& identity) {
+                    return std::find(
+                               g_pinLoadSeparatorsSeen.begin(),
+                               g_pinLoadSeparatorsSeen.end(),
+                               identity) != g_pinLoadSeparatorsSeen.end();
+                });
+        }
+
+        const ULONGLONG elapsed = GetTickCount64() - start;
+        if (loaded || elapsed >= kTimeoutMs) {
+            Wh_Log(
+                L"[LIFECYCLE] Taskbar pin list %s after %llu ms "
+                L"(%zu pinned separator(s) expected)",
+                loaded ? L"loaded" : L"not confirmed; continuing",
+                elapsed,
+                expected.size());
+            return true;
+        }
+
+        if (WaitForSingleObject(stopEvent, kPollMs) == WAIT_OBJECT_0) {
+            return false;
+        }
+    }
+}
 
 static HWND FindCurrentProcessTaskbarWnd();
 
@@ -7614,6 +8182,23 @@ static DWORD WINAPI BackendThreadProc(void* parameter) {
                 appliedSettings,
                 settings);
 
+        // The startup pass (pins, anchoring moves, the pulse) edits the
+        // persisted pin list, so let the taskbar finish loading it first.
+        std::optional<std::vector<std::wstring>> pinLoadSeparatorsSeen;
+        if (stateReady && needsReconcile && lifecycleRefreshRequested &&
+            g_awaitingTaskbarPinLoad.load(std::memory_order_acquire)) {
+            const bool runPinLoadWait = !settings.separators.empty();
+            if (runPinLoadWait && !WaitForTaskbarPinLoad(settings, stopEvent)) {
+                break;
+            }
+
+            std::lock_guard<std::mutex> lock(g_pinLoadSeparatorsSeenMutex);
+            if (runPinLoadWait) {
+                pinLoadSeparatorsSeen.emplace(g_pinLoadSeparatorsSeen);
+            }
+            g_awaitingTaskbarPinLoad.store(false, std::memory_order_release);
+        }
+
         bool success = stateReady;
         if (stateReady && needsReconcile) {
             success =
@@ -7621,7 +8206,8 @@ static DWORD WINAPI BackendThreadProc(void* parameter) {
                     settings,
                     appliedSettings,
                     refreshPulse,
-                    lifecycleRefreshRequested);
+                    lifecycleRefreshRequested,
+                    pinLoadSeparatorsSeen ? &*pinLoadSeparatorsSeen : nullptr);
 
             if (success) {
                 {
