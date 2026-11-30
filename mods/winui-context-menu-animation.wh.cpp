@@ -1694,29 +1694,97 @@ static bool DrawDwmShadowAtlas(HDC dc, const RECT& bounds, float inner, const Me
     return SUCCEEDED(context->EndDraw());
 }
 
+// O atlas só depende do canto, da escala e do tema, e o render em software custa
+// ~16 ms. Guarda os últimos, para aberturas e fechamentos seguidos.
+struct ShadowAtlas
+{
+    float scale = 0.0f;
+    float radius = 0.0f;
+    bool small = false;
+    bool dark = false;
+    int side = 0;
+    std::shared_ptr<const std::vector<BYTE>> alpha;
+};
+static constexpr size_t kMaxShadowAtlases = 8;
+static SRWLOCK g_shadowAtlasLock = SRWLOCK_INIT;
+static ShadowAtlas g_shadowAtlases[kMaxShadowAtlases];
+static size_t g_nextShadowAtlas = 0;
+
+static std::shared_ptr<const std::vector<BYTE>> DwmShadowAtlas(const MenuShadow& shadow, int side, float inner)
+{
+    const bool small = shadow.cornerPreference == DWMWCP_ROUNDSMALL;
+    // O tema só muda as camadas do canto grande.
+    const bool dark = !small && shadow.darkFrame;
+    AcquireSRWLockShared(&g_shadowAtlasLock);
+    std::shared_ptr<const std::vector<BYTE>> cached;
+    for (const ShadowAtlas& atlas : g_shadowAtlases)
+    {
+        if (atlas.alpha && atlas.scale == shadow.scale && atlas.radius == shadow.radius && atlas.small == small &&
+            atlas.dark == dark && atlas.side == side)
+        {
+            cached = atlas.alpha;
+            break;
+        }
+    }
+    ReleaseSRWLockShared(&g_shadowAtlasLock);
+    if (cached)
+        return cached;
+
+    const RECT bounds{0, 0, side, side};
+    UniqueHdc dc(CreateCompatibleDC(nullptr));
+    void* bits = nullptr;
+    UniqueHbitmap bitmap(dc ? CreateMenuDib(dc.get(), side, side, &bits) : nullptr);
+    if (!bitmap || !bits)
+        return nullptr;
+    HGDIOBJ old = SelectObject(dc.get(), bitmap.get());
+    if (!old)
+        return nullptr;
+    const auto restore = ScopeExit([&] { SelectObject(dc.get(), old); });
+    if (!DrawDwmShadowAtlas(dc.get(), bounds, inner, shadow))
+        return nullptr;
+    GdiFlush();
+    std::shared_ptr<std::vector<BYTE>> alpha;
+    try
+    {
+        alpha = std::make_shared<std::vector<BYTE>>(static_cast<size_t>(side) * side);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return nullptr;
+    }
+    const auto* pixels = static_cast<const DWORD*>(bits);
+    for (size_t i = 0; i < alpha->size(); ++i)
+        (*alpha)[i] = static_cast<BYTE>(pixels[i] >> 24);
+
+    AcquireSRWLockExclusive(&g_shadowAtlasLock);
+    ShadowAtlas& slot = g_shadowAtlases[g_nextShadowAtlas];
+    g_nextShadowAtlas = (g_nextShadowAtlas + 1) % kMaxShadowAtlases;
+    slot = {shadow.scale, shadow.radius, small, dark, side, alpha};
+    ReleaseSRWLockExclusive(&g_shadowAtlasLock);
+    return alpha;
+}
+
+static void ClearShadowAtlases()
+{
+    AcquireSRWLockExclusive(&g_shadowAtlasLock);
+    for (ShadowAtlas& atlas : g_shadowAtlases)
+        atlas = {};
+    ReleaseSRWLockExclusive(&g_shadowAtlasLock);
+}
+
 static bool RenderDwmMenuShadow(const MenuShadow& shadow, int width, int height)
 {
     const float extent = DwmMenuShadowExtent(shadow);
     const float inset = shadow.radius + 2.0f;
     const float inner = std::max(2.0f * inset, extent);
     const int side = static_cast<int>(std::ceil(2.0f * extent + inner));
-    const RECT bounds{0, 0, side, side};
-    UniqueHdc dc(CreateCompatibleDC(nullptr));
-    void* bits = nullptr;
-    UniqueHbitmap bitmap(dc ? CreateMenuDib(dc.get(), side, side, &bits) : nullptr);
-    if (!bitmap || !bits)
+    const auto atlasAlpha = DwmShadowAtlas(shadow, side, inner);
+    if (!atlasAlpha)
         return false;
-    HGDIOBJ old = SelectObject(dc.get(), bitmap.get());
-    if (!old)
-        return false;
-    const auto restore = ScopeExit([&] { SelectObject(dc.get(), old); });
-    if (!DrawDwmShadowAtlas(dc.get(), bounds, inner, shadow))
-        return false;
-    GdiFlush();
 
     // Preserva os cantos da textura e estende as faixas centrais até o
     // tamanho real do popup. Só os pixels fora do cartão recebem sombra.
-    const auto* atlas = static_cast<const DWORD*>(bits);
+    const BYTE* atlas = atlasAlpha->data();
     const int stride = width + 2 * shadow.padding;
     for (int row = 0; row < height + 2 * shadow.padding; ++row)
     {
@@ -1729,7 +1797,7 @@ static bool RenderDwmMenuShadow(const MenuShadow& shadow, int width, int height)
             std::fill_n(line, stride, 0);
             continue;
         }
-        const auto* atlasLine = atlas + static_cast<size_t>(srcY) * side;
+        const BYTE* atlasLine = atlas + static_cast<size_t>(srcY) * side;
         for (int column = 0; column < stride; ++column)
         {
             const float x = column - shadow.padding + 0.5f;
@@ -1744,7 +1812,7 @@ static bool RenderDwmMenuShadow(const MenuShadow& shadow, int width, int height)
             const float srcX = ShadowAtlasPosition(x, width, inner, inset) + extent;
             const float distance = MenuEdgeDistance(edgeX, edgeY, shadow.radius);
             const float outside = std::clamp(distance + 0.5f, 0.0f, 1.0f);
-            const DWORD alpha = srcX >= 0.0f && srcX < side ? atlasLine[static_cast<size_t>(srcX)] >> 24 : 0;
+            const DWORD alpha = srcX >= 0.0f && srcX < side ? atlasLine[static_cast<size_t>(srcX)] : 0;
             line[column] = static_cast<DWORD>(outside * alpha + 0.5f) << 24;
         }
     }
@@ -4108,4 +4176,5 @@ void Wh_ModBeforeUninit()
 void Wh_ModUninit()
 {
     UpdateSystemParameters(USPF_INUNINIT);
+    ClearShadowAtlases();
 }
