@@ -3,7 +3,7 @@
 // @name            Twinkle Brightness
 // @description     Brightness sliders for every display in the system tray, with hotkeys, an on-screen indicator, time-based schedules, and idle dimming
 // @description:tr-TR Sistem tepsisinde her ekran için parlaklık sürgüleri; kısayol tuşları, ekran göstergesi, zamanlama ve boşta karartma
-// @version         1.3.0
+// @version         1.3.1
 // @author          isousluer
 // @github          https://github.com/isousluer
 // @homepage        https://github.com/isousluer/twinkle-brightness
@@ -327,11 +327,15 @@ constexpr UINT_PTR TIMER_TOOLTIP = 5;
 constexpr UINT_PTR TIMER_MONITOR_OFF = 7;
 constexpr UINT_PTR TIMER_AUTO_REENUM = 8;
 constexpr UINT_PTR TIMER_HOTKEY_WAIT = 9;
+constexpr UINT_PTR TIMER_TRAY_RETRY = 10;
 
 constexpr UINT_PTR TIMER_OSD_HIDE = 1;
 constexpr UINT_PTR TIMER_OSD_FADE = 2;
 
-constexpr UINT TRAY_ICON_ID = 1;
+// The icon is added from windhawk.exe, like Windhawk's own tray icon, which
+// uses ID 1. Windows tells the two apart by the GUID; this ID only matters if
+// the icon has to be added without it.
+constexpr UINT TRAY_ICON_ID = 0x5442;
 // {7A3C9E52-4B1D-4F8A-9C6E-2D5B8F1A0E37}
 constexpr GUID TRAY_ICON_GUID = {
     0x7a3c9e52,
@@ -1828,8 +1832,12 @@ std::wstring g_storagePrefix;
 
 UINT g_taskbarCreatedMsg;
 HICON g_trayIcon;
+// Whether the tray icon may use its GUID at all (the test harness turns it
+// off), and whether the icon that is added now uses it.
 bool g_trayUseGuid = true;
+bool g_trayGuidActive;
 bool g_trayAdded;
+int g_trayRetries;
 
 HWND g_hwndPanel;
 HWND g_hwndOsd;
@@ -2262,7 +2270,7 @@ NOTIFYICONDATAW BaseNotifyIconData() {
     nid.cbSize = sizeof(nid);
     nid.hWnd = g_hwndMain;
     nid.uID = TRAY_ICON_ID;
-    if (g_trayUseGuid) {
+    if (g_trayGuidActive) {
         nid.uFlags |= NIF_GUID;
         nid.guidItem = TRAY_ICON_GUID;
     }
@@ -2333,6 +2341,10 @@ void AddTrayIcon() {
     }
     g_trayIcon = CreateSunIcon();
 
+    // Windows remembers whether the icon is kept visible by its GUID, so try
+    // it on every add: an earlier add may have failed only because the
+    // taskbar wasn't ready yet, for example at sign-in.
+    g_trayGuidActive = g_trayUseGuid;
     NOTIFYICONDATAW nid = BaseNotifyIconData();
     nid.uFlags |= NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
     nid.uCallbackMessage = WM_APP_TRAY;
@@ -2340,21 +2352,33 @@ void AddTrayIcon() {
     wcsncpy_s(nid.szTip, BuildTrayTip().c_str(), _TRUNCATE);
 
     g_trayAdded = Shell_NotifyIconW(NIM_ADD, &nid);
-    if (!g_trayAdded && g_trayUseGuid) {
-        // A stale icon with the same GUID may still be registered, or the
-        // GUID may be bound to another executable path.
+    if (!g_trayAdded && g_trayGuidActive) {
+        // A stale icon with the same GUID may still be registered.
         Shell_NotifyIconW(NIM_DELETE, &nid);
         g_trayAdded = Shell_NotifyIconW(NIM_ADD, &nid);
         if (!g_trayAdded) {
-            g_trayUseGuid = false;
+            // The GUID may be bound to another executable path, for example
+            // after Windhawk was moved. Use the icon without it for now.
             nid.uFlags &= ~NIF_GUID;
             g_trayAdded = Shell_NotifyIconW(NIM_ADD, &nid);
+            if (g_trayAdded) {
+                g_trayGuidActive = false;
+                Wh_Log(L"Added the tray icon without its GUID");
+            }
         }
     }
     if (!g_trayAdded) {
+        // The taskbar isn't ready. Explorer's TaskbarCreated broadcast adds
+        // the icon once it is; retry meanwhile in case it was missed.
         Wh_Log(L"Shell_NotifyIcon(NIM_ADD) failed");
+        if (g_trayRetries < 30) {
+            g_trayRetries++;
+            SetTimer(g_hwndMain, TIMER_TRAY_RETRY, 2000, nullptr);
+        }
         return;
     }
+    g_trayRetries = 0;
+    KillTimer(g_hwndMain, TIMER_TRAY_RETRY);
 
     nid.uVersion = NOTIFYICON_VERSION_4;
     Shell_NotifyIconW(NIM_SETVERSION, &nid);
@@ -2405,7 +2429,7 @@ bool GetTrayIconRect(RECT* rect) {
     nii.cbSize = sizeof(nii);
     nii.hWnd = g_hwndMain;
     nii.uID = TRAY_ICON_ID;
-    if (g_trayUseGuid) {
+    if (g_trayGuidActive) {
         nii.guidItem = TRAY_ICON_GUID;
     }
     return SUCCEEDED(Shell_NotifyIconGetRect(&nii, rect));
@@ -4245,6 +4269,7 @@ void Shutdown() {
 LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == g_taskbarCreatedMsg && g_taskbarCreatedMsg) {
         g_trayAdded = false;
+        g_trayRetries = 0;
         AddTrayIcon();
         return 0;
     }
@@ -4356,6 +4381,12 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     break;
                 case TIMER_HOTKEY_WAIT:
                     RunDeferredHotkeys();
+                    break;
+                case TIMER_TRAY_RETRY:
+                    KillTimer(hwnd, TIMER_TRAY_RETRY);
+                    if (!g_trayAdded) {
+                        AddTrayIcon();
+                    }
                     break;
                 case TIMER_AUTO_REENUM:
                     KillTimer(hwnd, TIMER_AUTO_REENUM);
