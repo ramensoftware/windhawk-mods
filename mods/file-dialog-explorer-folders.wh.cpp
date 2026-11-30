@@ -2,7 +2,7 @@
 // @id              file-dialog-explorer-folders
 // @name            Explorer Folders in File Dialogs
 // @description     Shows the folders you have open in File Explorer next to every Open/Save dialog, so you can jump to them with one click
-// @version         1.4
+// @version         1.5
 // @author          Mulhamx4
 // @github          https://github.com/Mulhamx4
 // @homepage        https://github.com/Mulhamx4/windhawk-file-dialog-explorer-folders
@@ -17,6 +17,9 @@
 
 When an **Open** or **Save As** dialog appears in any program, a small panel
 shows up next to it with:
+
+![The panel next to Notepad's Save As dialog](https://raw.githubusercontent.com/Mulhamx4/windhawk-file-dialog-explorer-folders/cd60b23b0d17d0002532d78cd717a221a05796aa/images/screenshot.png)
+
 
 * **The folders open in File Explorer right now.** The most recently used
   window comes first, and Windows 11 Explorer tabs are supported.
@@ -43,7 +46,8 @@ expand it. The folder the dialog is showing right now is marked with a bar.
 * **Quick Access:** also list the folders pinned or frequent in File
   Explorer's Quick Access.
 * **Excluded programs:** programs where the mod stays off, for example
-  `photoshop.exe`.
+  `photoshop.exe`. Restart the program after changing this list. (Windhawk's
+  own process exclusion list, in the mod's *Advanced* tab, works too.)
 * Light/dark theme (or follow Windows), English/Arabic interface, panel width,
   and number of recent folders.
 
@@ -56,6 +60,20 @@ expand it. The folder the dialog is showing right now is marked with a bar.
   Open. In a "Select folder" dialog, press *Select Folder* yourself.
 * Microsoft Office shows its own Save/Open page first. Click *Browse* (or
   *More options*) to get the Windows dialog, and the panel appears.
+* The mod stays idle until a program loads the Windows file dialog library
+  (comdlg32.dll), and it only acts on dialogs that belong to that library.
+
+## How is this different from Quick Explorer Switcher?
+[Quick Explorer Switcher](https://windhawk.net/mods/quick-explorer-switcher)
+adds the open File Explorer folders *into* the dialog's navigation pane. This
+mod doesn't change the dialog at all: it shows a separate panel next to it.
+Both can be installed together. This mod also:
+* works with the older Explorer-style dialogs, which Quick Explorer
+  Switcher doesn't support;
+* adds pinned, Quick Access and recent folders, which are useful when File
+  Explorer isn't open;
+* has number shortcuts (`Alt+1` … `Alt+9`) and `Ctrl+G`;
+* can open each program's dialogs in the last folder used in that program.
 
 ---
 
@@ -111,9 +129,6 @@ expand it. The folder the dialog is showing right now is marked with a bar.
   - auto: Follow Windows
   - en: English
   - ar: العربية (Arabic)
-- verboseLog: false
-  $name: Detailed logging
-  $description: Write more lines to the Windhawk log (dialogs found, folders, navigation). Turn on only when reporting a problem
 */
 // ==/WindhawkModSettings==
 
@@ -178,6 +193,7 @@ class ComPtr {
 // Constants and state
 // ---------------------------------------------------------------------------
 constexpr wchar_t kPanelClass[] = L"WhFileDialogExplorerFoldersPanel";
+constexpr wchar_t kMessageClass[] = L"WhFileDialogExplorerFoldersMessages";
 constexpr UINT WM_APP_HOTKEY = WM_APP + 1;
 constexpr UINT WM_APP_SETTINGS = WM_APP + 2;
 constexpr UINT_PTR TIMER_WATCH = 1;
@@ -189,10 +205,17 @@ constexpr WPARAM kNavMagic = 0x46444546;  // guards our registered message
 constexpr int kHotkeyLastExplorer = 100;  // Ctrl+G; Alt+digit sends 0..8
 constexpr size_t kMaxStoredRecent = 30;
 constexpr size_t kMaxPinned = 20;
-constexpr PCWSTR kRecentKey = L"recentFolders";
-constexpr PCWSTR kPinnedKey = L"pinnedFolders";
+// Stored lists: "<key>Count" plus one value per entry, "<key>0", "<key>1"...
+// (one value per entry works with portable Windhawk, whose INI storage can't
+// hold line breaks). Keys from 1.4 and earlier held all entries in one
+// newline-separated value; they are migrated once.
+constexpr PCWSTR kRecentKey = L"recent";
+constexpr PCWSTR kPinnedKey = L"pinned";
+constexpr PCWSTR kProgramFoldersKey = L"program";  // entries are "app.exe|path"
+constexpr PCWSTR kLegacyRecentKey = L"recentFolders";
+constexpr PCWSTR kLegacyPinnedKey = L"pinnedFolders";
+constexpr PCWSTR kLegacyProgramFoldersKey = L"programFolders";  // "app.exe\tpath" lines
 constexpr PCWSTR kCollapsedKey = L"panelCollapsed";
-constexpr PCWSTR kProgramFoldersKey = L"programFolders";  // "app.exe\tpath" lines
 constexpr size_t kMaxProgramFolders = 60;
 constexpr int kMaxQuickAccess = 8;
 
@@ -222,7 +245,6 @@ struct Settings {
     int panelWidth = 320;
     Theme theme = Theme::Auto;
     bool arabic = false;
-    bool verboseLog = false;
 };
 
 // To add a language: add a Strings table, then pick it in Str() and in the
@@ -296,21 +318,20 @@ struct Colors {
 HANDLE g_thread;
 HANDLE g_readyEvent;
 DWORD g_threadId;
+std::atomic<bool> g_workerStarted{false};
 UINT g_navMsg;
+std::atomic<HWND> g_msgWindow{nullptr};  // the worker's message-only window
 std::atomic<HWND> g_curDlg{nullptr};
 std::atomic<bool> g_hotkeysEnabled{true};
+// Calls of our hook procedures still running on other threads. The worker
+// waits for zero before it exits, so the mod isn't unloaded under them.
+std::atomic<int> g_activeHookCalls{0};
+// Sequence number of the dialog request currently allowed to run, so a
+// request whose sender timed out can't run late.
+std::atomic<unsigned> g_activeRequestSeq{0};
 
 // Owned by the worker thread.
 Settings g_settings;
-
-// Extra log lines, only with the "Detailed logging" setting on. Errors are
-// always logged with Wh_Log.
-#define LOG_VERBOSE(...)               \
-    do {                               \
-        if (g_settings.verboseLog) {   \
-            Wh_Log(__VA_ARGS__);       \
-        }                              \
-    } while (0)
 HWND g_panel;
 bool g_classRegistered;
 HWINEVENTHOOK g_winEventHook;
@@ -331,6 +352,7 @@ bool g_pressedTitle;
 bool g_collapsed;
 bool g_menuOpen;
 int g_fadeAlpha = 255;
+int g_nonFileDialogTicks;  // Watch() ticks with a non-file #32770 in front
 std::wstring g_exeName;                  // lower case, e.g. "notepad.exe"
 std::vector<std::wstring> g_quickAccess;  // read once per dialog
 std::wstring g_autoNavTarget;            // chosen when the dialog appears
@@ -350,6 +372,15 @@ struct DialogRequest {
     DialogOp op;
     std::wstring path;  // in for Navigate, out for GetFolder
     bool done = false;
+    unsigned seq = 0;
+};
+
+// Counts a hook procedure call for as long as the object lives.
+struct HookCallScope {
+    HookCallScope() { g_activeHookCalls++; }
+    ~HookCallScope() { g_activeHookCalls--; }
+    HookCallScope(const HookCallScope&) = delete;
+    HookCallScope& operator=(const HookCallScope&) = delete;
 };
 
 void HideTooltip();
@@ -387,8 +418,21 @@ bool IsUncPath(const std::wstring& p) {
     return p.size() >= 2 && p[0] == L'\\' && p[1] == L'\\';
 }
 
-bool DirExistsQuick(const std::wstring& p) {
+// UNC paths and mapped network drives. Touching them can block for a long
+// time when the server is offline, so they're never checked.
+bool IsRemotePath(const std::wstring& p) {
     if (IsUncPath(p)) {
+        return true;
+    }
+    if (p.size() >= 2 && p[1] == L':') {
+        wchar_t root[] = {p[0], L':', L'\\', L'\0'};
+        return GetDriveTypeW(root) == DRIVE_REMOTE;
+    }
+    return false;
+}
+
+bool DirExistsQuick(const std::wstring& p) {
+    if (IsRemotePath(p)) {
         return true;  // don't block on network paths
     }
     DWORD attr = GetFileAttributesW(p.c_str());
@@ -401,14 +445,39 @@ bool IsOwnProcessWindow(HWND hwnd) {
     return pid == GetCurrentProcessId();
 }
 
-UINT GetWindowDpi(HWND hwnd) {
-    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
-    static auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
-        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow")));
-    if (pGetDpiForWindow) {
-        UINT dpi = pGetDpiForWindow(hwnd);
-        if (dpi) {
-            return dpi;
+// The worker thread is per-monitor DPI aware (see WorkerThread), so all
+// coordinates it handles are physical pixels, whatever the host program's
+// own DPI awareness is.
+void MakeThreadPerMonitorDpiAware() {
+    // DPI_AWARENESS_CONTEXT values, written out so this doesn't depend on the
+    // WINVER the headers are compiled with.
+    const HANDLE kPerMonitorAwareV2 = reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4));
+    const HANDLE kPerMonitorAware = reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-3));
+    using SetThreadDpiAwarenessContext_t = HANDLE(WINAPI*)(HANDLE);
+    auto set = reinterpret_cast<SetThreadDpiAwarenessContext_t>(reinterpret_cast<void*>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext")));
+    if (set) {  // Windows 10 1607 and later
+        if (!set(kPerMonitorAwareV2)) {
+            set(kPerMonitorAware);
+        }
+    }
+}
+
+// The effective DPI of the monitor that shows |rc| (physical coordinates).
+UINT GetMonitorDpi(const RECT& rc) {
+    using GetDpiForMonitor_t = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static auto getDpiForMonitor = [] {
+        HMODULE shcore = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return shcore ? reinterpret_cast<GetDpiForMonitor_t>(
+                            reinterpret_cast<void*>(GetProcAddress(shcore, "GetDpiForMonitor")))
+                      : nullptr;
+    }();
+    if (getDpiForMonitor) {
+        UINT dpiX = 0;
+        UINT dpiY = 0;
+        HMONITOR monitor = MonitorFromRect(&rc, MONITOR_DEFAULTTONEAREST);
+        if (SUCCEEDED(getDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, &dpiX, &dpiY)) && dpiY) {
+            return dpiY;
         }
     }
     HDC dc = GetDC(nullptr);
@@ -494,8 +563,26 @@ HWND FindFileNameEdit(HWND dlg) {
     return FindDescendant(dlg, PredFileNameEdit, dlg);
 }
 
+// True when the dialog's procedure lives in comdlg32.dll. Both the
+// IFileDialog (Vista and later) dialogs and the legacy GetOpenFileName /
+// GetSaveFileName dialogs use comdlg32's dialog procedure (checked on
+// Windows 11, x64 and x86), while message boxes and programs' own dialogs
+// don't. Messages such as CWM_GETISHELLBROWSER are only sent to these.
+bool IsCommonDialog(HWND hwnd) {
+    HMODULE comdlg = GetModuleHandleW(L"comdlg32.dll");
+    if (!comdlg) {
+        return false;
+    }
+    LONG_PTR proc = GetWindowLongPtrW(hwnd, DWLP_DLGPROC);
+    HMODULE owner = nullptr;
+    return proc &&
+           GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              reinterpret_cast<LPCWSTR>(proc), &owner) &&
+           owner == comdlg;
+}
+
 bool IsFileDialog(HWND hwnd) {
-    if (!hwnd || !IsWindowVisible(hwnd) || GetClassStr(hwnd) != L"#32770") {
+    if (!hwnd || !IsWindowVisible(hwnd) || GetClassStr(hwnd) != L"#32770" || !IsCommonDialog(hwnd)) {
         return false;
     }
     return FindDescendant(hwnd, PredClassIs, L"SHELLDLL_DefView") && FindFileNameEdit(hwnd);
@@ -523,19 +610,24 @@ std::wstring GetExeName() {
     return ToLower(slash == std::wstring::npos ? s : s.substr(slash + 1));
 }
 
-bool IsExcludedProgram() {
-    // Arrays are read by index; a missing index reads as "".
+bool IsExcludedProgram(const std::wstring& exeName) {
+    // Arrays are read by index; a missing index reads as "". The first entry
+    // may be the empty default, so the list ends at the first empty entry
+    // after it.
     for (int i = 0; i < 64; i++) {
         PCWSTR value = Wh_GetStringSetting(L"excludedPrograms[%d]", i);
-        std::wstring name = value ? value : L"";
+        std::wstring name = value;
         Wh_FreeStringSetting(value);
+        if (name.empty() && i > 0) {
+            break;
+        }
         name.erase(0, name.find_first_not_of(L" \t\""));
         name.erase(name.find_last_not_of(L" \t\"") + 1);
         size_t slash = name.find_last_of(L"\\/");  // accept full paths too
         if (slash != std::wstring::npos) {
             name = name.substr(slash + 1);
         }
-        if (!name.empty() && ToLower(name) == g_exeName) {
+        if (!name.empty() && ToLower(name) == exeName) {
             return true;
         }
     }
@@ -547,8 +639,7 @@ void LoadSettings() {
     s.showPanel = Wh_GetIntSetting(L"showPanel") != 0;
     s.autoNavigate = Wh_GetIntSetting(L"autoNavigate") != 0;
     s.showQuickAccess = Wh_GetIntSetting(L"showQuickAccess") != 0;
-    s.verboseLog = Wh_GetIntSetting(L"verboseLog") != 0;
-    s.excluded = IsExcludedProgram();
+    s.excluded = IsExcludedProgram(g_exeName);
     PCWSTR target = Wh_GetStringSetting(L"autoNavigateTarget");
     if (wcscmp(target, L"program") == 0) {
         s.autoTarget = AutoTarget::Program;
@@ -582,7 +673,8 @@ void LoadSettings() {
     g_collapsed = LoadCollapsed();
 }
 
-// Lists are stored as newline-separated paths, shared by all processes.
+// Newline-separated lists: the storage format of 1.4 and earlier, read only
+// to migrate it.
 std::vector<std::wstring> SplitLines(const std::wstring& all) {
     std::vector<std::wstring> list;
     size_t start = 0;
@@ -609,17 +701,71 @@ std::wstring JoinLines(const std::vector<std::wstring>& list) {
 }
 
 std::wstring LoadStoredString(PCWSTR key) {
-    std::vector<wchar_t> buf(32768);
+    std::vector<wchar_t> buf(32768);  // one path per value, so this always fits
     size_t n = Wh_GetStringValue(key, buf.data(), buf.size());
     return std::wstring(buf.data(), std::min(n, buf.size()));
 }
 
+constexpr int kMaxStoredEntries = 200;
+
+std::wstring EntryKey(PCWSTR key, size_t index) {
+    return std::wstring(key) + std::to_wstring(index);
+}
+
+std::wstring CountKey(PCWSTR key) {
+    return std::wstring(key) + L"Count";
+}
+
+// A list is stored as "<key>Count" plus one value per entry ("<key>0"...).
 std::vector<std::wstring> LoadList(PCWSTR key) {
-    return SplitLines(LoadStoredString(key));
+    std::vector<std::wstring> list;
+    int count = std::clamp(Wh_GetIntValue(CountKey(key).c_str(), 0), 0, kMaxStoredEntries);
+    for (int i = 0; i < count; i++) {
+        std::wstring value = LoadStoredString(EntryKey(key, i).c_str());
+        if (!value.empty()) {
+            list.push_back(std::move(value));
+        }
+    }
+    return list;
 }
 
 void SaveList(PCWSTR key, const std::vector<std::wstring>& list) {
-    Wh_SetStringValue(key, JoinLines(list).c_str());
+    int oldCount = std::clamp(Wh_GetIntValue(CountKey(key).c_str(), 0), 0, kMaxStoredEntries);
+    size_t count = std::min(list.size(), static_cast<size_t>(kMaxStoredEntries));
+    for (size_t i = 0; i < count; i++) {
+        Wh_SetStringValue(EntryKey(key, i).c_str(), list[i].c_str());
+    }
+    Wh_SetIntValue(CountKey(key).c_str(), static_cast<int>(count));
+    for (size_t i = count; i < static_cast<size_t>(oldCount); i++) {
+        Wh_SetStringValue(EntryKey(key, i).c_str(), L"");  // clear entries beyond the new end
+    }
+}
+
+// Moves a newline-separated list from 1.4 and earlier to the new format,
+// once. |convert| adjusts each entry.
+void MigrateLegacyList(PCWSTR legacyKey, PCWSTR key, wchar_t (*convert)(wchar_t) = nullptr) {
+    std::wstring legacy = LoadStoredString(legacyKey);
+    if (legacy.empty()) {
+        return;
+    }
+    if (Wh_GetIntValue(CountKey(key).c_str(), -1) < 0) {
+        std::vector<std::wstring> list = SplitLines(legacy);
+        if (convert) {
+            for (auto& entry : list) {
+                std::transform(entry.begin(), entry.end(), entry.begin(), convert);
+            }
+        }
+        SaveList(key, list);
+    }
+    Wh_SetStringValue(legacyKey, L"");
+}
+
+void MigrateLegacyStorage() {
+    MigrateLegacyList(kLegacyRecentKey, kRecentKey);
+    MigrateLegacyList(kLegacyPinnedKey, kPinnedKey);
+    // "app.exe<TAB>path" becomes "app.exe|path".
+    MigrateLegacyList(kLegacyProgramFoldersKey, kProgramFoldersKey,
+                      [](wchar_t c) { return c == L'\t' ? L'|' : c; });
 }
 
 bool ContainsPath(const std::vector<std::wstring>& list, const std::wstring& path) {
@@ -689,13 +835,13 @@ void SaveCollapsed(bool collapsed) {
     Wh_SetStringValue(kCollapsedKey, collapsed ? L"1" : L"0");
 }
 
-// The last folder a dialog showed in each program ("app.exe\tpath" lines,
-// most recent first).
+// The last folder a dialog showed in each program ("app.exe|path" entries,
+// most recent first; "|" can't appear in file names or paths).
 std::wstring LoadProgramFolder(const std::wstring& exe) {
     for (const auto& line : LoadList(kProgramFoldersKey)) {
-        size_t tab = line.find(L'\t');
-        if (tab != std::wstring::npos && line.compare(0, tab, exe) == 0) {
-            return line.substr(tab + 1);
+        size_t bar = line.find(L'|');
+        if (bar != std::wstring::npos && line.compare(0, bar, exe) == 0) {
+            return line.substr(bar + 1);
         }
     }
     return {};
@@ -706,7 +852,7 @@ void SaveProgramFolder(const std::wstring& exe, const std::wstring& path) {
         return;
     }
     std::vector<std::wstring> lines = LoadList(kProgramFoldersKey);
-    const std::wstring prefix = exe + L"\t";
+    const std::wstring prefix = exe + L"|";
     lines.erase(std::remove_if(lines.begin(), lines.end(),
                                [&](const std::wstring& l) { return l.compare(0, prefix.size(), prefix) == 0; }),
                 lines.end());
@@ -912,18 +1058,29 @@ void HandleOnDialogThread(DialogRequest* req) {
 }
 
 LRESULT CALLBACK DialogCallWndProc(int code, WPARAM wParam, LPARAM lParam) {
+    HookCallScope scope;
     if (code == HC_ACTION) {
         auto* cwp = reinterpret_cast<CWPSTRUCT*>(lParam);
         if (cwp->message == g_navMsg && cwp->wParam == kNavMagic && cwp->lParam) {
-            HandleOnDialogThread(reinterpret_cast<DialogRequest*>(cwp->lParam));
+            auto* req = reinterpret_cast<DialogRequest*>(cwp->lParam);
+            // A request whose sender already gave up is stale; skip it.
+            if (req->seq != 0 && req->seq == g_activeRequestSeq.load()) {
+                HandleOnDialogThread(req);
+            }
         }
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
 // Runs |req| on the dialog's thread. Returns false if it could not run; the
-// request is then leaked on purpose, as the dialog thread may still use it.
+// request is then leaked on purpose, as the dialog thread may still hold it
+// (it won't act on it: its sequence number is no longer the active one).
 bool RunOnDialogThread(DialogRequest* req, UINT timeoutMs) {
+    static unsigned s_nextSeq = 0;
+    if (++s_nextSeq == 0) {
+        ++s_nextSeq;  // 0 means "none"
+    }
+    req->seq = s_nextSeq;
     DWORD tid = GetWindowThreadProcessId(req->dlg, nullptr);
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, DialogCallWndProc, nullptr, tid);
     if (!hook) {
@@ -931,9 +1088,11 @@ bool RunOnDialogThread(DialogRequest* req, UINT timeoutMs) {
         delete req;
         return false;
     }
+    g_activeRequestSeq = req->seq;
     DWORD_PTR result = 0;
     LRESULT sent = SendMessageTimeoutW(req->dlg, g_navMsg, kNavMagic, reinterpret_cast<LPARAM>(req),
                                        SMTO_NORMAL | SMTO_ABORTIFHUNG, timeoutMs, &result);
+    g_activeRequestSeq = 0;
     UnhookWindowsHookEx(hook);
     if (!sent) {
         Wh_Log(L"Dialog thread did not answer");
@@ -959,7 +1118,7 @@ bool NavigateDialog(HWND dlg, const std::wstring& path) {
     if (done) {
         RememberFolders({path});
     }
-    LOG_VERBOSE(L"Navigate to %s: %s", path.c_str(), done ? L"done" : L"failed");
+    Wh_Log(L"Navigate to %s: %s", path.c_str(), done ? L"done" : L"failed");
     return done;
 }
 
@@ -991,6 +1150,7 @@ void SendMaskKey() {
 }
 
 LRESULT CALLBACK KeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
+    HookCallScope scope;
     bool keyDown = !(lParam & 0x80000000);
     if (code == HC_ACTION && keyDown && g_hotkeysEnabled) {
         HWND dlg = g_curDlg.load();
@@ -1011,7 +1171,11 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
                     if (alt) {
                         SendMaskKey();
                     }
-                    PostThreadMessageW(g_threadId, WM_APP_HOTKEY, index, reinterpret_cast<LPARAM>(dlg));
+                    // To a window, not the thread: thread messages are lost
+                    // while a modal loop (such as a menu) runs.
+                    if (HWND target = g_msgWindow.load()) {
+                        PostMessageW(target, WM_APP_HOTKEY, index, reinterpret_cast<LPARAM>(dlg));
+                    }
                 }
                 return 1;
             }
@@ -1050,7 +1214,7 @@ const FolderInfo& GetFolderInfo(const std::wstring& path) {
     FolderInfo info;
     SHFILEINFOW sfi = {};
     UINT flags = SHGFI_ICON | SHGFI_LARGEICON | SHGFI_DISPLAYNAME;
-    if (IsUncPath(path)) {
+    if (IsRemotePath(path)) {
         flags |= SHGFI_USEFILEATTRIBUTES;  // don't touch the network
     }
     if (SHGetFileInfoW(path.c_str(), FILE_ATTRIBUTE_DIRECTORY, &sfi, sizeof(sfi), flags)) {
@@ -1616,7 +1780,9 @@ void PlacePanel(bool force) {
     }
     g_lastDlgRect = d;
 
-    UINT dpi = GetWindowDpi(dlg);
+    // Scale for the monitor the dialog is on. (GetDpiForWindow would return
+    // 96 for a DPI-unaware dialog, even on a 150% monitor.)
+    UINT dpi = GetMonitorDpi(d);
     if (dpi != g_dpi) {
         g_dpi = dpi;
         LayoutItems();
@@ -1702,11 +1868,16 @@ void Watch() {
             g_curDlg = nullptr;
             RemoveKeyboardHook();
         }
-        if (!cur && !(fgOurs && GetClassStr(fg) == L"#32770")) {
+        // A #32770 in front may be a file dialog still building its controls,
+        // so keep checking it for a few seconds. A message box or property
+        // sheet never becomes one, so stop after that.
+        bool maybeLoading = fgOurs && GetClassStr(fg) == L"#32770" && g_nonFileDialogTicks++ < 20;
+        if (!cur && !maybeLoading) {
             KillTimer(g_panel, TIMER_WATCH);  // nothing to watch until the next dialog
         }
         return;
     }
+    g_nonFileDialogTicks = 0;
 
     if (fg != cur) {
         // A new Open/Save dialog.
@@ -1722,7 +1893,7 @@ void Watch() {
         g_quickAccess = g_settings.showQuickAccess ? GetQuickAccessFolders(kMaxQuickAccess)
                                                    : std::vector<std::wstring>();
         RefreshItems(true);
-        LOG_VERBOSE(L"Dialog found in %s: %d items, %d Quick Access folders, program folder '%s'",
+        Wh_Log(L"Dialog found in %s: %d items, %d Quick Access folders, program folder '%s'",
                     g_exeName.c_str(), static_cast<int>(g_items.size()), static_cast<int>(g_quickAccess.size()),
                     g_autoNavTarget.c_str());
         if (g_settings.autoNavigate) {
@@ -2060,6 +2231,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         case EVENT_SYSTEM_FOREGROUND:
         case EVENT_SYSTEM_DIALOGSTART:
             if (!g_settings.excluded && GetClassStr(hwnd) == L"#32770" && EnsurePanel()) {
+                g_nonFileDialogTicks = 0;
                 SetTimer(g_panel, TIMER_WATCH, 150, nullptr);
                 Watch();
             }
@@ -2070,9 +2242,10 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
 // ---------------------------------------------------------------------------
 // Worker thread
 // ---------------------------------------------------------------------------
+constexpr UINT WM_APP_QUIT = WM_APP + 3;
+
 void OnSettingsChanged() {
     LoadSettings();
-    LOG_VERBOSE(L"Settings changed; %s is %s", g_exeName.c_str(), g_settings.excluded ? L"excluded" : L"included");
     g_signature.clear();
     if (!g_panel) {
         return;
@@ -2090,30 +2263,61 @@ void OnSettingsChanged() {
     }
 }
 
+// Receives the hotkey, settings and quit requests. A window is used instead
+// of thread messages, which are lost while a modal loop (a menu) runs.
+LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_APP_HOTKEY:
+            OnHotkey(static_cast<int>(wParam), reinterpret_cast<HWND>(lParam));
+            return 0;
+        case WM_APP_SETTINGS:
+            OnSettingsChanged();
+            return 0;
+        case WM_APP_QUIT:
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+HWND CreateMessageWindow() {
+    WNDCLASSEXW wc = {sizeof(wc)};
+    wc.lpfnWndProc = MessageWndProc;
+    wc.hInstance = ModuleInstance();
+    wc.lpszClassName = kMessageClass;
+    if (!RegisterClassExW(&wc)) {
+        Wh_Log(L"RegisterClassEx (messages) failed: %u", GetLastError());
+        return nullptr;
+    }
+    HWND hwnd = CreateWindowExW(0, kMessageClass, nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance,
+                                nullptr);
+    if (!hwnd) {
+        Wh_Log(L"CreateWindowEx (messages) failed: %u", GetLastError());
+        UnregisterClassW(kMessageClass, wc.hInstance);
+    }
+    return hwnd;
+}
+
 DWORD WINAPI WorkerThread(LPVOID) {
+    // Physical pixels everywhere on this thread, whatever the host program's
+    // DPI awareness is. Must come before any window is created.
+    MakeThreadPerMonitorDpiAware();
+
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // create the message queue
-    SetEvent(g_readyEvent);
 
     HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     g_navMsg = RegisterWindowMessageW(L"WhFileDialogExplorerFolders.Navigate");
-    g_exeName = GetExeName();
+    MigrateLegacyStorage();
     LoadSettings();
+    HWND msgWindow = CreateMessageWindow();
+    g_msgWindow = msgWindow;
+    SetEvent(g_readyEvent);
 
     g_winEventHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_DIALOGSTART, nullptr, WinEventProc,
                                      GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (!msg.hwnd) {
-            if (msg.message == WM_APP_HOTKEY) {
-                OnHotkey(static_cast<int>(msg.wParam), reinterpret_cast<HWND>(msg.lParam));
-                continue;
-            }
-            if (msg.message == WM_APP_SETTINGS) {
-                OnSettingsChanged();
-                continue;
-            }
-        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
@@ -2128,9 +2332,20 @@ DWORD WINAPI WorkerThread(LPVOID) {
         g_panel = nullptr;
         g_tooltip = nullptr;
     }
+    g_msgWindow = nullptr;
+    if (msgWindow) {
+        DestroyWindow(msgWindow);
+        UnregisterClassW(kMessageClass, ModuleInstance());
+    }
     if (g_classRegistered) {
         UnregisterClassW(kPanelClass, ModuleInstance());
         g_classRegistered = false;
+    }
+    // Our hooks are removed, but a call that started before may still run on
+    // a dialog thread (UnhookWindowsHookEx doesn't wait for it). Wait for it
+    // to return before the mod can be unloaded.
+    while (g_activeHookCalls.load() > 0) {
+        Sleep(10);
     }
     g_items.clear();
     ClearFolderCache();
@@ -2142,28 +2357,77 @@ DWORD WINAPI WorkerThread(LPVOID) {
 }
 
 // ---------------------------------------------------------------------------
+// Starting the worker only once a program can show a file dialog
+// ---------------------------------------------------------------------------
+// Both dialog kinds (IFileDialog and GetOpenFileName/GetSaveFileName) live in
+// comdlg32.dll. Programs that never load it (services, console tools, most
+// background processes) get no thread, no COM and no hook from this mod.
+SRWLOCK g_startLock = SRWLOCK_INIT;
+bool g_unloading;
+
+void StartWorkerOnce() {
+    AcquireSRWLockExclusive(&g_startLock);
+    if (!g_unloading && !g_workerStarted) {
+        g_thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, &g_threadId);
+        if (g_thread) {
+            g_workerStarted = true;
+        } else {
+            Wh_Log(L"CreateThread failed: %u", GetLastError());
+        }
+    }
+    ReleaseSRWLockExclusive(&g_startLock);
+}
+
+using LoadLibraryExW_t = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
+LoadLibraryExW_t LoadLibraryExW_Original;
+
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR fileName, HANDLE file, DWORD flags) {
+    HMODULE module = LoadLibraryExW_Original(fileName, file, flags);
+    if (module && !g_workerStarted && GetModuleHandleW(L"comdlg32.dll")) {
+        StartWorkerOnce();
+    }
+    return module;
+}
+
+// ---------------------------------------------------------------------------
 // Windhawk entry points
 // ---------------------------------------------------------------------------
 BOOL Wh_ModInit() {
-    Wh_Log(L"Init");
+    g_exeName = GetExeName();
+    if (IsExcludedProgram(g_exeName)) {
+        Wh_Log(L"%s is excluded in the settings", g_exeName.c_str());
+        return FALSE;
+    }
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_readyEvent) {
         return FALSE;
     }
-    g_thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, &g_threadId);
-    if (!g_thread) {
-        CloseHandle(g_readyEvent);
-        g_readyEvent = nullptr;
-        return FALSE;
+    if (GetModuleHandleW(L"comdlg32.dll")) {
+        StartWorkerOnce();
+        return TRUE;
+    }
+    HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
+    void* target = kernelBase ? reinterpret_cast<void*>(GetProcAddress(kernelBase, "LoadLibraryExW")) : nullptr;
+    if (!target || !Wh_SetFunctionHook(target, reinterpret_cast<void*>(LoadLibraryExW_Hook),
+                                       reinterpret_cast<void**>(&LoadLibraryExW_Original))) {
+        Wh_Log(L"Couldn't hook LoadLibraryExW; starting now");
+        StartWorkerOnce();
     }
     return TRUE;
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"Uninit");
-    if (g_thread) {
+    AcquireSRWLockExclusive(&g_startLock);
+    g_unloading = true;  // no worker can start after this
+    ReleaseSRWLockExclusive(&g_startLock);
+
+    if (g_workerStarted && g_thread) {
         WaitForSingleObject(g_readyEvent, INFINITE);
-        PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
+        if (HWND msgWindow = g_msgWindow.load()) {
+            PostMessageW(msgWindow, WM_APP_QUIT, 0, 0);
+        } else {
+            PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
+        }
         WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
@@ -2175,8 +2439,7 @@ void Wh_ModUninit() {
 }
 
 void Wh_ModSettingsChanged() {
-    Wh_Log(L"SettingsChanged");
-    if (g_threadId) {
-        PostThreadMessageW(g_threadId, WM_APP_SETTINGS, 0, 0);
+    if (HWND msgWindow = g_msgWindow.load()) {
+        PostMessageW(msgWindow, WM_APP_SETTINGS, 0, 0);
     }
 }
