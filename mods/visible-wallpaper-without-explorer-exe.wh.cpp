@@ -16,6 +16,7 @@
 This mod restores the behavior of Windows 7 and prior where the wallpaper will still be shown even without explorer.exe. I don't know why somebody needs a mod like this, maybe for transformations or something similar.
 
 Screenshot:
+
 ![preview](https://raw.githubusercontent.com/RandomGuy5747/windhawk-preview/refs/heads/main/preview2.PNG)
 */
 // ==/WindhawkModReadme==
