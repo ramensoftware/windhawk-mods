@@ -25,7 +25,8 @@ monitor stays exactly as it was.
 
 ## Settings
 
-- **Transition**: fade, fade + zoom (the window grows into place), or instant.- **Fade-in / fade-out duration** in milliseconds.
+- **Transition**: fade, fade + zoom (the window grows into place), or instant.
+- **Fade-in / fade-out duration** in milliseconds.
 - **Easing**: the speed curve of the fade.
 - **Delay before showing**: extra wait before the peek appears, so brushing
   past thumbnails doesn't flash it.
@@ -35,13 +36,22 @@ Transitions are instant when Windows' "Animation effects" setting is off.
 
 ## Notes
 
-- Only window peeks from taskbar thumbnails are changed. Other peeks, such as
-  hovering the "Show desktop" button, and windows on other virtual desktops,
-  work as before.
+- Every peek of a window that Explorer starts is limited to that window's
+  monitor. That's mainly hovering taskbar thumbnails, but also includes other
+  mods that peek windows the same way. Peeks without a window, such as hovering
+  the "Show desktop" button, and windows on other virtual desktops work as
+  before.
 - The peeked window is a live view: video keeps playing and text keeps updating.
   Like Windows' own Peek, it can't be clicked.
 - While you hover the taskbar, the peeked window isn't the active window, so its
   title bar is drawn in the inactive style. This matches Windows' own Peek.
+- Always-on-top windows that sit above the taskbar (for example a
+  picture-in-picture player) stay visible during the peek.
+- A window spanning two monitors only gets the peek on the monitor that holds
+  most of it.
+- Tested on Windows 11 24H2 and later. On older versions the desktop can be
+  split into several windows, and the "Live desktop" background may miss the
+  icons or the wallpaper; if so, choose "Wallpaper only".
 
 ## How it works
 
@@ -87,6 +97,8 @@ taskbar and the thumbnail popup so both stay visible.
   - black: Black
 */
 // ==/WindhawkModSettings==
+
+#include <windhawk_utils.h>
 
 #include <atomic>
 
@@ -219,11 +231,10 @@ public:
     HWND Window() const { return m_hwnd; }
     HMONITOR Monitor() const { return m_monitor; }
     void SetBackground(Background bg) { m_bg = bg; }  // applies on next Show()
-    void SetStyle(const Style& s) { m_style = s; }    // applies on next Show()
+    void SetStyle(const Style& s) { m_style = s; }    // takes effect immediately
 
-    // The module this code lives in (the .exe for the prototype, the mod DLL
-    // inside Explorer). The window class must belong to it so it can be
-    // unregistered before the DLL unloads.
+    // The module this code lives in. The window class must belong to it so it
+    // can be unregistered before the module unloads.
     static HINSTANCE ThisModule() {
         HMODULE h = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -231,7 +242,19 @@ public:
                            reinterpret_cast<LPCWSTR>(&Overlay::WndProc), &h);
         return h;
     }
-    // Call after every Overlay is destroyed (e.g. in Wh_ModUninit).
+    // Call once before creating any Overlay. Fails if the class already exists
+    // (e.g. a stale registration whose window procedure may no longer be valid),
+    // in which case no Overlay may be used.
+    static bool RegisterWindowClass() {
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = WndProc;
+        wc.hInstance = ThisModule();
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.lpszClassName = kClassName;
+        return RegisterClassExW(&wc) != 0;
+    }
+    // Call after every Overlay is destroyed.
     static void UnregisterWindowClass() { UnregisterClassW(kClassName, ThisModule()); }
 
 private:
@@ -298,17 +321,13 @@ private:
 
     bool EnsureWindow() {
         if (m_hwnd) return true;
-        HINSTANCE hinst = ThisModule();
-        WNDCLASSEXW wc{};
-        wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = WndProc;
-        wc.hInstance = hinst;
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.lpszClassName = kClassName;
-        RegisterClassExW(&wc);  // fails harmlessly if already registered
-        m_hwnd = CreateWindowExW(
-            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, kClassName,
-            L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, hinst, this);
+        // The class is registered by RegisterWindowClass(). Layered + transparent
+        // makes the cover click-through (e.g. clicks during the fade-out reach
+        // the window underneath).
+        m_hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+                                     WS_EX_LAYERED | WS_EX_TRANSPARENT,
+                                 kClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+                                 ThisModule(), this);
         if (!m_hwnd) return false;
         SetAlpha(0);
         // A window covering a whole monitor counts as a "rude" full-screen app,
@@ -523,7 +542,8 @@ private:
             }
             case WM_TIMER:
                 if (self && wp == kSyncTimer) self->Sync();
-                if (self && wp == kFadeTimer) self->FadeStep();                if (self && wp == kDelayTimer) {
+                if (self && wp == kFadeTimer) self->FadeStep();
+                if (self && wp == kDelayTimer) {
                     HWND target = self->m_pendingTarget, after = self->m_pendingInsertAfter;
                     self->CancelPending();
                     self->ShowNow(target, after);
@@ -567,10 +587,9 @@ namespace {
 
 // dwmapi.dll ordinal 113. Undocumented; signature as used by Explorer on
 // Windows 10/11: (on, window to peek, window to keep in front, type, reserved).
-using DwmpActivateLivePreview_t = HRESULT(WINAPI*)(BOOL on, HWND peekWindow,
-                                                   HWND keepInFront, UINT type,
-                                                   UINT_PTR reserved);
-DwmpActivateLivePreview_t DwmpActivateLivePreview_Original;
+using DwmpActivateLivePreview_t = HRESULT WINAPI(BOOL on, HWND peekWindow, HWND keepInFront,
+                                                 UINT type, UINT_PTR reserved);
+DwmpActivateLivePreview_t* DwmpActivateLivePreview_Original;
 
 constexpr UINT WM_APP_SHOW = WM_APP + 1;  // wParam = target, lParam = keepInFront
 constexpr UINT WM_APP_HIDE = WM_APP + 2;
@@ -585,30 +604,30 @@ std::atomic<bool> g_passedThrough{false};  // a system (non-redirected) peek is 
 
 UINT ClampMs(int v) { return UINT(v < 0 ? 0 : v > 5000 ? 5000 : v); }
 
-bool SettingIs(PCWSTR name, PCWSTR value) {
-    PCWSTR v = Wh_GetStringSetting(name);
-    bool eq = wcscmp(v, value) == 0;
-    Wh_FreeStringSetting(v);
-    return eq;
-}
-
 peek::Background ReadBackgroundSetting() {
-    if (SettingIs(L"background", L"wallpaper")) return peek::Background::Wallpaper;
-    if (SettingIs(L"background", L"black")) return peek::Background::Black;
+    auto v = WindhawkUtils::StringSetting::make(L"background");
+    if (!wcscmp(v, L"wallpaper")) return peek::Background::Wallpaper;
+    if (!wcscmp(v, L"black")) return peek::Background::Black;
     return peek::Background::Desktop;
 }
 
 peek::Style ReadStyleSettings() {
     peek::Style s;
-    s.transition = SettingIs(L"transition", L"zoom")   ? peek::Transition::FadeZoom
-                   : SettingIs(L"transition", L"none") ? peek::Transition::None
-                                                       : peek::Transition::Fade;
-    s.easing = SettingIs(L"easing", L"linear")      ? peek::Easing::Linear
-               : SettingIs(L"easing", L"easeInOut") ? peek::Easing::EaseInOut
-                                                    : peek::Easing::EaseOut;
+
+    auto transition = WindhawkUtils::StringSetting::make(L"transition");
+    if (!wcscmp(transition, L"zoom")) s.transition = peek::Transition::FadeZoom;
+    else if (!wcscmp(transition, L"none")) s.transition = peek::Transition::None;
+    else s.transition = peek::Transition::Fade;
+
+    auto easing = WindhawkUtils::StringSetting::make(L"easing");
+    if (!wcscmp(easing, L"linear")) s.easing = peek::Easing::Linear;
+    else if (!wcscmp(easing, L"easeInOut")) s.easing = peek::Easing::EaseInOut;
+    else s.easing = peek::Easing::EaseOut;
+
     s.fadeInMs = ClampMs(Wh_GetIntSetting(L"fadeInMs"));
     s.fadeOutMs = ClampMs(Wh_GetIntSetting(L"fadeOutMs"));
-    s.delayMs = ClampMs(Wh_GetIntSetting(L"delayMs"));    return s;
+    s.delayMs = ClampMs(Wh_GetIntSetting(L"delayMs"));
+    return s;
 }
 
 // Window peeks we handle ourselves; anything else goes to DWM as usual.
@@ -676,17 +695,31 @@ LRESULT CALLBACK ControlWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 // (or can block) Explorer's taskbar thread.
 DWORD WINAPI OverlayThread(LPVOID) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HINSTANCE hinst = peek::Overlay::ThisModule();
+
+    // Register both classes up front and stop if either fails: a class left
+    // over from an earlier load could point at code that is no longer loaded.
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = ControlWndProc;
+    wc.hInstance = hinst;
+    wc.lpszClassName = kControlClass;
+    if (!RegisterClassExW(&wc)) {
+        Wh_Log(L"RegisterClassExW failed: %u", GetLastError());
+        SetEvent(g_ready);  // g_control stays null, so Wh_ModInit returns FALSE
+        return 0;
+    }
+    if (!peek::Overlay::RegisterWindowClass()) {
+        Wh_Log(L"RegisterClassExW failed: %u", GetLastError());
+        UnregisterClassW(kControlClass, hinst);
+        SetEvent(g_ready);
+        return 0;
+    }
+
     {
         peek::Overlay overlay{ReadBackgroundSetting(), ReadStyleSettings()};
-
-        WNDCLASSEXW wc{};
-        wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = ControlWndProc;
-        wc.hInstance = peek::Overlay::ThisModule();
-        wc.lpszClassName = kControlClass;
-        RegisterClassExW(&wc);
         HWND control = CreateWindowExW(0, kControlClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
-                                       nullptr, wc.hInstance, &overlay);
+                                       nullptr, hinst, &overlay);
         g_control = control;
         SetEvent(g_ready);
 
@@ -700,7 +733,7 @@ DWORD WINAPI OverlayThread(LPVOID) {
         g_control = nullptr;
     }  // ~Overlay destroys the overlay window on this thread
 
-    UnregisterClassW(kControlClass, peek::Overlay::ThisModule());
+    UnregisterClassW(kControlClass, hinst);
     peek::Overlay::UnregisterWindowClass();
     return 0;
 }
@@ -724,8 +757,11 @@ void StopOverlayThread() {
 
 BOOL Wh_ModInit() {
     Wh_Log(L"init");
-    HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll");
-    void* target = dwmapi ? (void*)GetProcAddress(dwmapi, MAKEINTRESOURCEA(113)) : nullptr;
+    // Already loaded: the mod imports from dwmapi.dll.
+    HMODULE dwmapi = GetModuleHandleW(L"dwmapi.dll");
+    auto* target = dwmapi ? reinterpret_cast<DwmpActivateLivePreview_t*>(
+                                GetProcAddress(dwmapi, MAKEINTRESOURCEA(113)))
+                          : nullptr;
     if (!target) {
         Wh_Log(L"dwmapi ordinal 113 not found");
         return FALSE;
@@ -740,8 +776,8 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    if (!Wh_SetFunctionHook(target, (void*)DwmpActivateLivePreview_Hook,
-                            (void**)&DwmpActivateLivePreview_Original)) {
+    if (!WindhawkUtils::SetFunctionHook(target, DwmpActivateLivePreview_Hook,
+                                        &DwmpActivateLivePreview_Original)) {
         Wh_Log(L"hooking DwmpActivateLivePreview failed");
         StopOverlayThread();
         return FALSE;
