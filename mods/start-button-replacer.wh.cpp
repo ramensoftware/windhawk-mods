@@ -2,13 +2,13 @@
 // @id              start-button-replacer
 // @name            Start Button Replacer
 // @description     Replace the Windows 11 Start button icon with a custom SVG, PNG, JPG or GIF image
-// @version         1.0.0
+// @version         1.0.1
 // @author          Ender
 // @github          https://github.com/EnderDragonEP
 // @twitter         https://twitter.com/NoobieNoodle89
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lcomctl32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwininet
 // @license         GPL-3.0-only
 // ==/WindhawkMod==
 
@@ -62,6 +62,8 @@ Use a local `.svg` file or an HTTP/HTTPS URL whose path ends in `.svg` (query st
 - Hover
 - Pressed
 - Stopped
+
+A GIF file can limit how many times its animation plays. With **Always**, a GIF used as a normal image, in light or dark mode, ignores that limit and loops forever, including when a state image uses the same file. This works for local files, files on network drives and URLs. A GIF over 16 MB, or one the mod can't download, keeps its limit. Turn on **Respect GIF loop count** to keep the limit.
 
 ## Effects
 
@@ -146,6 +148,10 @@ For crisp results, use a square image with transparency. Keep animated GIFs reas
     - hover: Only while hovering
     - pressed: Only while pressed
     - stopped: Never / first frame
+  - respectGifLoopCount: false
+    $name: Respect GIF loop count
+    $description: >-
+      Stop a GIF after the number of loops set in its file. When off, a GIF used as a normal image loops forever while GIF playback is set to Always.
   - hoverFadeDuration: 120
     $name: Hover crossfade duration
     $description: >-
@@ -219,14 +225,17 @@ For crisp results, use a square image with transparency. Keep animated GIFs reas
 #include <windhawk_utils.h>
 
 #include <commctrl.h>
+#include <wininet.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <cwctype>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -238,6 +247,7 @@ For crisp results, use a square image with transparency. Keep animated GIFs reas
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Xaml.Automation.Peers.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
@@ -250,6 +260,8 @@ For crisp results, use a square image with transparency. Keep animated GIFs reas
 #include <winrt/Windows.UI.Xaml.h>
 
 namespace wf = winrt::Windows::Foundation;
+
+namespace wss = winrt::Windows::Storage::Streams;
 
 namespace wuc = winrt::Windows::UI::Composition;
 
@@ -319,6 +331,7 @@ struct ModSettings {
     int iconSize = 34;
 
     GifPlaybackMode gifPlayback = GifPlaybackMode::Hover;
+    bool respectGifLoopCount = false;
 
     double hoverScale = 1.15;
     double hoverRotation = 4.0;
@@ -378,6 +391,16 @@ struct ImageResource {
     // The source as configured, and as the URI passed to XAML.
     std::wstring configuredSource;
     std::wstring resolvedUri;
+
+    // The expanded path of a file source; empty for a URL.
+    std::wstring localPath;
+
+    // Whether a GIF is loaded to loop forever; see LoadImages.
+    bool loopGifForever = false;
+
+    // The looping GIF load whose data the bitmap waits for, or 0; see
+    // QueueLoopingGifLoad.
+    uint64_t loopingGifLoadId = 0;
 
     bool opened = false;
     bool failed = false;
@@ -595,6 +618,9 @@ ModSettings LoadSettings() {
     } else {
         settings.gifPlayback = GifPlaybackMode::Always;
     }
+
+    settings.respectGifLoopCount =
+        Wh_GetIntSetting(L"imageAnimation.respectGifLoopCount") != 0;
 
     settings.hoverScale =
         std::clamp(Wh_GetIntSetting(L"hoverEffects.hoverScale"), 10, 500) /
@@ -2249,6 +2275,7 @@ void DetachInstance(const std::shared_ptr<StartIconInstance>& instance) {
         resource.bitmap = nullptr;
         resource.retiredBitmap = nullptr;
         resource.svg = nullptr;
+        resource.loopingGifLoadId = 0;
         resource.opened = false;
         resource.failed = false;
     }
@@ -2776,12 +2803,651 @@ void OnImageFailed(const std::weak_ptr<StartIconInstance>& weakInstance,
     MaybeShowImageFailureMessage(instance);
 }
 
+// XAML plays an animated GIF as many times as its file sets, or once if the
+// file doesn't set it, and then leaves it on its last frame. IsPlaying stays
+// true, and Play() doesn't restart it. To keep the normal image playing with
+// GIF playback set to always, its GIF is loaded from memory with the loop
+// count set to forever (see LoadImages). A file on a network drive or a URL
+// can take long to read, so GIFs are read on a thread of their own and handed
+// back to the taskbar thread (see QueueLoopingGifLoad).
+
+// Skips GIF data sub-blocks up to and including the terminating empty block.
+// Returns false if the data ends first.
+bool SkipGifSubBlocks(const std::vector<uint8_t>& data, size_t& pos) {
+    while (pos < data.size()) {
+        uint8_t length = data[pos++];
+
+        if (length == 0) {
+            return true;
+        }
+
+        pos += length;
+    }
+
+    return false;
+}
+
+// Sets the loop count of GIF data to 0, which means forever, adding the loop
+// extension if the data has none. loopCount receives the original loop count,
+// or -1 without a loop extension. Returns false for data which isn't a GIF.
+bool MakeGifLoopForever(std::vector<uint8_t>& data, int& loopCount) {
+    loopCount = -1;
+
+    // Header and logical screen descriptor.
+    constexpr size_t kScreenDescriptorEnd = 13;
+
+    if (data.size() < kScreenDescriptorEnd ||
+        memcmp(data.data(), "GIF89a", 6) != 0) {
+        return false;
+    }
+
+    size_t pos = kScreenDescriptorEnd;
+    uint8_t screenFlags = data[10];
+
+    if (screenFlags & 0x80) {
+        // Global color table.
+        pos += 3 * (size_t{2} << (screenFlags & 0x07));
+    }
+
+    if (pos > data.size()) {
+        return false;
+    }
+
+    // The loop extension belongs right after the global color table.
+    size_t loopExtensionPos = pos;
+    bool loopExtensionFound = false;
+
+    // Update every loop extension. Stop at the trailer, or wherever a damaged
+    // file stops making sense, and leave the rest for XAML to handle.
+    while (pos < data.size()) {
+        uint8_t introducer = data[pos++];
+
+        if (introducer == 0x21 && pos < data.size()) {
+            // Extension. An application extension starts with an 11-byte
+            // identifier sub-block, and a loop extension continues with a
+            // sub-block holding 1 and the 16-bit loop count.
+            uint8_t label = data[pos++];
+
+            if (label == 0xFF && pos + 16 <= data.size() && data[pos] == 11 &&
+                (memcmp(&data[pos + 1], "NETSCAPE2.0", 11) == 0 ||
+                 memcmp(&data[pos + 1], "ANIMEXTS1.0", 11) == 0) &&
+                data[pos + 12] >= 3 && data[pos + 13] == 1) {
+                if (!loopExtensionFound) {
+                    loopCount = data[pos + 14] | (data[pos + 15] << 8);
+                }
+
+                data[pos + 14] = 0;
+                data[pos + 15] = 0;
+                loopExtensionFound = true;
+            }
+
+            if (!SkipGifSubBlocks(data, pos)) {
+                break;
+            }
+        } else if (introducer == 0x2C && pos + 9 <= data.size()) {
+            // Image descriptor, optional local color table, LZW minimum code
+            // size and the image data.
+            uint8_t imageFlags = data[pos + 8];
+            pos += 9;
+
+            if (imageFlags & 0x80) {
+                pos += 3 * (size_t{2} << (imageFlags & 0x07));
+            }
+
+            pos++;
+
+            if (!SkipGifSubBlocks(data, pos)) {
+                break;
+            }
+        } else {
+            // The trailer, or damaged data.
+            break;
+        }
+    }
+
+    if (!loopExtensionFound) {
+        static constexpr uint8_t kLoopForeverExtension[] = {
+            0x21, 0xFF, 0x0B, 'N',  'E',  'T',  'S',  'C',  'A',  'P',
+            'E',  '2',  '.',  '0',  0x03, 0x01, 0x00, 0x00, 0x00,
+        };
+
+        data.insert(data.begin() + loopExtensionPos,
+                    std::begin(kLoopForeverExtension),
+                    std::end(kLoopForeverExtension));
+    }
+
+    return true;
+}
+
+// The largest GIF which is loaded to loop forever. Larger ones keep their loop
+// count.
+constexpr size_t kMaxLoopingGifSize = 16 * 1024 * 1024;
+
+// Reads a GIF file. Returns nothing, and sets error, for a file which isn't a
+// GIF or can't be read. Runs on the looping GIF thread.
+std::optional<std::vector<uint8_t>> ReadGifFile(const std::wstring& path,
+                                                std::wstring& error) {
+    winrt::file_handle file{CreateFileW(
+        path.c_str(), GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+
+    if (!file) {
+        error = L"opening the file failed with error " +
+                std::to_wstring(GetLastError());
+        return std::nullopt;
+    }
+
+    char signature[6];
+    LARGE_INTEGER size;
+    DWORD read = 0;
+
+    if (!GetFileSizeEx(file.get(), &size) ||
+        (size.QuadPart >= static_cast<LONGLONG>(sizeof(signature)) &&
+         !ReadFile(file.get(), signature, sizeof(signature), &read,
+                   nullptr))) {
+        error = L"reading the file failed with error " +
+                std::to_wstring(GetLastError());
+        return std::nullopt;
+    }
+
+    if (read != sizeof(signature) ||
+        memcmp(signature, "GIF89a", sizeof(signature)) != 0) {
+        error = L"it isn't a GIF89a file";
+        return std::nullopt;
+    }
+
+    if (size.QuadPart > static_cast<LONGLONG>(kMaxLoopingGifSize)) {
+        error = L"it's larger than 16 MB";
+        return std::nullopt;
+    }
+
+    std::vector<uint8_t> data(static_cast<size_t>(size.QuadPart));
+    memcpy(data.data(), signature, sizeof(signature));
+
+    DWORD remaining = static_cast<DWORD>(data.size() - sizeof(signature));
+
+    if (!ReadFile(file.get(), data.data() + sizeof(signature), remaining,
+                  &read, nullptr)) {
+        error = L"reading the file failed with error " +
+                std::to_wstring(GetLastError());
+        return std::nullopt;
+    }
+
+    if (read != remaining) {
+        error = L"the file changed while it was read";
+        return std::nullopt;
+    }
+
+    return data;
+}
+
+// A GIF of a resource to read on the looping GIF thread.
+struct LoopingGifLoad {
+    // Locked only on the instance's taskbar thread, which owns its XAML
+    // objects.
+    std::weak_ptr<StartIconInstance> instance;
+    DWORD threadId = 0;
+    size_t slotIndex = 0;
+    uint64_t id = 0;
+    uint64_t settingsGeneration = 0;
+
+    // The file to read, or else the URL to download.
+    std::wstring path;
+    std::wstring url;
+};
+
+// The looping GIF thread and its queue, guarded by g_loopingGifMutex.
+std::mutex g_loopingGifMutex;
+std::condition_variable g_loopingGifCondition;
+std::deque<LoopingGifLoad> g_loopingGifQueue;
+uint64_t g_lastLoopingGifLoadId = 0;
+HANDLE g_loopingGifThread = nullptr;
+bool g_loopingGifThreadStopping = false;
+
+// The WinINet handles of the download in flight, guarded by g_loopingGifMutex.
+// Closing them makes the blocking WinINet call which uses them return at once.
+HINTERNET g_loopingGifInternetHandle = nullptr;
+HINTERNET g_loopingGifUrlHandle = nullptr;
+
+// Whether a load is no longer needed, since the mod is unloading or the
+// settings changed after the load was queued.
+bool LoopingGifLoadOutdated(uint64_t settingsGeneration) {
+    return g_unloading ||
+           settingsGeneration !=
+               g_settingsGeneration.load(std::memory_order_relaxed);
+}
+
+// Requires g_loopingGifMutex to be held.
+void CloseLoopingGifDownloadHandles() {
+    if (g_loopingGifUrlHandle) {
+        InternetCloseHandle(g_loopingGifUrlHandle);
+        g_loopingGifUrlHandle = nullptr;
+    }
+
+    if (g_loopingGifInternetHandle) {
+        InternetCloseHandle(g_loopingGifInternetHandle);
+        g_loopingGifInternetHandle = nullptr;
+    }
+}
+
+// The scope of a download. Its handles live in globals where
+// CancelLoopingGifLoads and StopLoopingGifThread can close them. Based on
+// UrlRequestScope of the Taskbar Clock Customization mod.
+struct LoopingGifDownloadScope {
+    explicit LoopingGifDownloadScope(uint64_t settingsGeneration)
+        : settingsGeneration(settingsGeneration) {}
+
+    LoopingGifDownloadScope(const LoopingGifDownloadScope&) = delete;
+    LoopingGifDownloadScope& operator=(const LoopingGifDownloadScope&) = delete;
+
+    ~LoopingGifDownloadScope() {
+        std::lock_guard<std::mutex> lock(g_loopingGifMutex);
+        CloseLoopingGifDownloadHandles();
+    }
+
+    // Hands the handle over to the globals. Returns false if the download is
+    // outdated, in which case the handle is closed and must not be used.
+    bool Publish(HINTERNET* slot, HINTERNET handle) {
+        std::lock_guard<std::mutex> lock(g_loopingGifMutex);
+
+        if (LoopingGifLoadOutdated(settingsGeneration)) {
+            InternetCloseHandle(handle);
+            return false;
+        }
+
+        *slot = handle;
+        return true;
+    }
+
+    uint64_t settingsGeneration;
+};
+
+// The WinINet defaults are minutes long. A download holds up the loads queued
+// after it, and a GIF which fails to download is only loaded as is after that.
+constexpr DWORD kGifDownloadTimeoutMs = 30 * 1000;
+
+// Downloads a GIF. Returns nothing for a GIF which can't be downloaded, and
+// sets error unless the download was canceled. Runs on the looping GIF thread.
+std::optional<std::vector<uint8_t>> DownloadGif(const std::wstring& url,
+                                                uint64_t settingsGeneration,
+                                                std::wstring& error) {
+    LoopingGifDownloadScope scope(settingsGeneration);
+
+    // A canceled download fails too, which isn't worth reporting.
+    auto downloadFailed = [&] {
+        DWORD lastError = GetLastError();
+
+        if (!LoopingGifLoadOutdated(settingsGeneration)) {
+            error = L"the download failed with error " +
+                    std::to_wstring(lastError);
+        }
+
+        return std::nullopt;
+    };
+
+    HINTERNET internetHandle = InternetOpenW(
+        L"WindhawkMod", INTERNET_OPEN_TYPE_PRECONFIG, nullptr, nullptr, 0);
+
+    if (!internetHandle) {
+        return downloadFailed();
+    }
+
+    if (!scope.Publish(&g_loopingGifInternetHandle, internetHandle)) {
+        return std::nullopt;
+    }
+
+    DWORD timeout = kGifDownloadTimeoutMs;
+    InternetSetOptionW(internetHandle, INTERNET_OPTION_CONNECT_TIMEOUT,
+                       &timeout, sizeof(timeout));
+    InternetSetOptionW(internetHandle, INTERNET_OPTION_SEND_TIMEOUT, &timeout,
+                       sizeof(timeout));
+    InternetSetOptionW(internetHandle, INTERNET_OPTION_RECEIVE_TIMEOUT,
+                       &timeout, sizeof(timeout));
+
+    HINTERNET urlHandle = InternetOpenUrlW(
+        internetHandle, url.c_str(), nullptr, 0,
+        INTERNET_FLAG_NO_AUTH | INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_NO_UI,
+        0);
+
+    if (!urlHandle) {
+        return downloadFailed();
+    }
+
+    if (!scope.Publish(&g_loopingGifUrlHandle, urlHandle)) {
+        return std::nullopt;
+    }
+
+    DWORD status = 0;
+    DWORD statusSize = sizeof(status);
+
+    if (!HttpQueryInfoW(urlHandle,
+                        HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER,
+                        &status, &statusSize, nullptr)) {
+        return downloadFailed();
+    }
+
+    if (status != HTTP_STATUS_OK) {
+        error = L"the server answered with HTTP status " +
+                std::to_wstring(status);
+        return std::nullopt;
+    }
+
+    DWORD contentLength = 0;
+    DWORD contentLengthSize = sizeof(contentLength);
+
+    if (HttpQueryInfoW(urlHandle,
+                       HTTP_QUERY_CONTENT_LENGTH | HTTP_QUERY_FLAG_NUMBER,
+                       &contentLength, &contentLengthSize, nullptr) &&
+        contentLength > kMaxLoopingGifSize) {
+        error = L"it's larger than 16 MB";
+        return std::nullopt;
+    }
+
+    std::vector<uint8_t> data;
+    data.reserve(contentLength);
+
+    uint8_t buffer[16 * 1024];
+    bool signatureChecked = false;
+
+    while (true) {
+        DWORD read = 0;
+
+        if (!InternetReadFile(urlHandle, buffer, sizeof(buffer), &read)) {
+            return downloadFailed();
+        }
+
+        if (read == 0) {
+            break;
+        }
+
+        if (read > kMaxLoopingGifSize - data.size()) {
+            error = L"it's larger than 16 MB";
+            return std::nullopt;
+        }
+
+        data.insert(data.end(), buffer, buffer + read);
+
+        // Stop downloading a file which isn't a GIF.
+        if (!signatureChecked && data.size() >= 6) {
+            if (memcmp(data.data(), "GIF89a", 6) != 0) {
+                error = L"it isn't a GIF89a file";
+                return std::nullopt;
+            }
+
+            signatureChecked = true;
+        }
+    }
+
+    if (!signatureChecked) {
+        error = L"it isn't a GIF89a file";
+        return std::nullopt;
+    }
+
+    return data;
+}
+
+// Returns an in-memory stream holding data. Can throw.
+wss::IRandomAccessStream CreateGifStream(const std::vector<uint8_t>& data) {
+    wss::InMemoryRandomAccessStream stream;
+    wss::DataWriter writer(stream);
+
+    writer.WriteBytes(data);
+    writer.StoreAsync().get();
+    writer.DetachStream();
+    stream.Seek(0);
+
+    return stream;
+}
+
+// A load handed back to its taskbar thread.
+struct LoopingGifDelivery {
+    const LoopingGifLoad* load = nullptr;
+
+    // The GIF set to loop forever, or nothing to load it as is.
+    std::optional<std::vector<uint8_t>> data;
+};
+
+// Sets the source of the bitmap which a load was queued for. Runs on the
+// instance's taskbar thread.
+void WINAPI ApplyLoopingGifProc(void* parameter) {
+    const auto& delivery = *static_cast<const LoopingGifDelivery*>(parameter);
+    const LoopingGifLoad& load = *delivery.load;
+
+    auto instance = load.instance.lock();
+
+    if (!instance || instance->detached || g_unloading) {
+        return;
+    }
+
+    auto& resource = instance->imageResources[load.slotIndex];
+
+    if (resource.loopingGifLoadId != load.id || !resource.bitmap) {
+        return;
+    }
+
+    resource.loopingGifLoadId = 0;
+
+    if (delivery.data) {
+        try {
+            resource.bitmap.SetSourceAsync(CreateGifStream(*delivery.data));
+            return;
+        } catch (const winrt::hresult_error& e) {
+            Wh_Log(L"Loading the %s GIF to loop forever failed: 0x%08X %s; "
+                   L"loading it as is",
+                   ImageSlotName(load.slotIndex), e.code().value,
+                   e.message().c_str());
+        } catch (...) {
+            Wh_Log(L"Loading the %s GIF to loop forever failed; loading it as "
+                   L"is",
+                   ImageSlotName(load.slotIndex));
+        }
+    }
+
+    try {
+        resource.bitmap.UriSource(wf::Uri(resource.resolvedUri));
+    } catch (const winrt::hresult_error& e) {
+        // XAML doesn't report a source it never got.
+        OnImageFailed(instance, load.slotIndex, e.message().c_str());
+    } catch (...) {
+        OnImageFailed(instance, load.slotIndex, L"unknown error");
+    }
+}
+
+using RunFromWindowThreadProc_t = void(WINAPI*)(void* parameter);
+
+bool RunOnThread(DWORD threadId,
+                 RunFromWindowThreadProc_t proc,
+                 void* procParam);
+
+// Reads the GIF of a load, unless the load is outdated, and hands the result
+// to the load's taskbar thread. Runs on the looping GIF thread.
+void ProcessLoopingGifLoad(const LoopingGifLoad& load) noexcept {
+    LoopingGifDelivery delivery{.load = &load};
+
+    try {
+        if (!LoopingGifLoadOutdated(load.settingsGeneration)) {
+            std::wstring error;
+            auto data =
+                load.url.empty()
+                    ? ReadGifFile(load.path, error)
+                    : DownloadGif(load.url, load.settingsGeneration, error);
+            int loopCount = 0;
+
+            if (data && !MakeGifLoopForever(*data, loopCount)) {
+                data.reset();
+                error = L"it isn't a GIF89a file";
+            }
+
+            if (data) {
+                if (loopCount != 0) {
+                    Wh_Log(L"The %s GIF is set to play %d time(s); looping it "
+                           L"forever",
+                           ImageSlotName(load.slotIndex),
+                           loopCount < 0 ? 1 : loopCount);
+                }
+
+                delivery.data = std::move(data);
+            } else if (!error.empty()) {
+                Wh_Log(L"The %s image can't loop forever: %s; loading it as is",
+                       ImageSlotName(load.slotIndex), error.c_str());
+            }
+        }
+    } catch (...) {
+        delivery.data.reset();
+        Wh_Log(L"Reading the %s GIF failed; loading it as is",
+               ImageSlotName(load.slotIndex));
+    }
+
+    // The instances are detached while the mod unloads.
+    if (g_unloading) {
+        return;
+    }
+
+    RunOnThread(load.threadId, ApplyLoopingGifProc, &delivery);
+}
+
+DWORD WINAPI LoopingGifThreadProc(void*) {
+    while (true) {
+        LoopingGifLoad load;
+
+        {
+            std::unique_lock<std::mutex> lock(g_loopingGifMutex);
+
+            g_loopingGifCondition.wait(lock, [] {
+                return g_loopingGifThreadStopping || !g_loopingGifQueue.empty();
+            });
+
+            if (g_loopingGifThreadStopping) {
+                return 0;
+            }
+
+            load = std::move(g_loopingGifQueue.front());
+            g_loopingGifQueue.pop_front();
+        }
+
+        ProcessLoopingGifLoad(load);
+    }
+}
+
+// Queues reading the GIF of a resource which loops forever. Its bitmap gets
+// its source once the GIF is read (see ApplyLoopingGifProc). Returns false if
+// the resource is to be loaded as is instead. Runs on the instance's taskbar
+// thread.
+bool QueueLoopingGifLoad(const std::shared_ptr<StartIconInstance>& instance,
+                         size_t slotIndex,
+                         const wf::Uri& uri) noexcept {
+    auto& resource = instance->imageResources[slotIndex];
+
+    try {
+        // Other known image types aren't GIFs.
+        if (IsKnownBitmapSource(resource.configuredSource) &&
+            GetSourceExtension(resource.configuredSource) != L"gif") {
+            return false;
+        }
+
+        LoopingGifLoad load{
+            .instance = instance,
+            .threadId = instance->threadId,
+            .slotIndex = slotIndex,
+            .settingsGeneration = instance->settingsGeneration,
+        };
+
+        if (!resource.localPath.empty()) {
+            load.path = resource.localPath;
+        } else {
+            // The URL as XAML would request it.
+            load.url = uri.AbsoluteUri().c_str();
+        }
+
+        std::lock_guard<std::mutex> lock(g_loopingGifMutex);
+
+        if (g_unloading || g_loopingGifThreadStopping) {
+            return false;
+        }
+
+        if (!g_loopingGifThread) {
+            g_loopingGifThread = CreateThread(nullptr, 0, LoopingGifThreadProc,
+                                              nullptr, 0, nullptr);
+
+            if (!g_loopingGifThread) {
+                Wh_Log(L"Creating the looping GIF thread failed: %u",
+                       GetLastError());
+                return false;
+            }
+        }
+
+        load.id = ++g_lastLoopingGifLoadId;
+        resource.loopingGifLoadId = load.id;
+        g_loopingGifQueue.push_back(std::move(load));
+    } catch (...) {
+        resource.loopingGifLoadId = 0;
+        return false;
+    }
+
+    g_loopingGifCondition.notify_one();
+    return true;
+}
+
+// Cancels reading the GIF in flight. Called after the settings change, which
+// makes every queued load outdated, so the looping GIF thread answers them
+// without reading anything.
+void CancelLoopingGifLoads() {
+    std::lock_guard<std::mutex> lock(g_loopingGifMutex);
+
+    CloseLoopingGifDownloadHandles();
+
+    if (g_loopingGifThread) {
+        // Opening a file on an unreachable network drive can take long.
+        CancelSynchronousIo(g_loopingGifThread);
+    }
+}
+
+// Stops the looping GIF thread, which runs code of this module.
+void StopLoopingGifThread() {
+    HANDLE thread = nullptr;
+
+    {
+        std::lock_guard<std::mutex> lock(g_loopingGifMutex);
+
+        g_loopingGifThreadStopping = true;
+        g_loopingGifQueue.clear();
+        CloseLoopingGifDownloadHandles();
+
+        thread = g_loopingGifThread;
+        g_loopingGifThread = nullptr;
+    }
+
+    g_loopingGifCondition.notify_all();
+
+    if (!thread) {
+        return;
+    }
+
+    // Opening a file on an unreachable network drive can take long. Cancel it
+    // until the thread exits, in case it starts after a cancellation.
+    DWORD waitResult;
+
+    do {
+        CancelSynchronousIo(thread);
+        waitResult = WaitForSingleObject(thread, 100);
+    } while (waitResult == WAIT_TIMEOUT);
+
+    if (waitResult == WAIT_FAILED) {
+        Wh_Log(L"Waiting for the looping GIF thread failed: %u",
+               GetLastError());
+    }
+
+    CloseHandle(thread);
+}
+
 bool RetryImageAsSvg(const std::weak_ptr<StartIconInstance>& weakInstance,
                      size_t slotIndex,
                      const wchar_t* bitmapError);
 
 // Creates the XAML image source of a resource and starts loading
-// resource.resolvedUri. Completion is reported by OnImageOpened or
+// resource.resolvedUri. A GIF which loops forever gets its source once it's
+// read (see QueueLoopingGifLoad). Completion is reported by OnImageOpened or
 // OnImageFailed. Can throw.
 void BeginImageLoad(const std::shared_ptr<StartIconInstance>& instance,
                     size_t slotIndex,
@@ -2853,7 +3519,16 @@ void BeginImageLoad(const std::shared_ptr<StartIconInstance>& instance,
             OnImageFailed(weakInstance, slotIndex, error.c_str());
         });
 
-    bitmap.UriSource(wf::Uri(resource.resolvedUri));
+    // Creating the URI fails for a malformed source, which is reported to the
+    // user, so do it before queueing a looping GIF load.
+    wf::Uri uri(resource.resolvedUri);
+
+    if (resource.loopGifForever &&
+        QueueLoopingGifLoad(instance, slotIndex, uri)) {
+        return;
+    }
+
+    bitmap.UriSource(uri);
 }
 
 // An SVG which isn't recognizable by its extension, such as one served from a
@@ -2912,6 +3587,8 @@ bool LoadImageResource(const std::shared_ptr<StartIconInstance>& instance,
     bool sourceUriConstructionInProgress = false;
 
     resource.configuredSource = source;
+    resource.localPath.clear();
+    resource.loopingGifLoadId = 0;
     resource.opened = false;
     resource.failed = false;
     resource.reportableFailure = false;
@@ -2937,6 +3614,7 @@ bool LoadImageResource(const std::shared_ptr<StartIconInstance>& instance,
             }
 
             resource.resolvedUri = MakeFileUri(expandedSource);
+            resource.localPath = expandedSource;
         }
 
         if (resource.resolvedUri.empty()) {
@@ -3021,6 +3699,21 @@ bool LoadImages(const std::shared_ptr<StartIconInstance>& instance) {
     }
 
     size_t normalSlot = ImageSlotIndex(false, IconState::Normal);
+    size_t darkNormalSlot = ImageSlotIndex(true, IconState::Normal);
+
+    // With GIF playback set to always, the normal image can play for as long
+    // as the taskbar is shown, so unless the loop count is respected, a GIF
+    // file used as a normal image is loaded to loop forever, also for the
+    // other states which share its resource. GIFs shown only for other states
+    // start from their first frame whenever their state is entered, so they
+    // keep the loop count set in their file.
+    for (size_t i = 0; i < kImageSlotCount; i++) {
+        instance->imageResources[i].loopGifForever =
+            instance->settings.gifPlayback == GifPlaybackMode::Always &&
+            !instance->settings.respectGifLoopCount &&
+            (ImageSourcesEqual(sources[i], sources[normalSlot]) ||
+             ImageSourcesEqual(sources[i], sources[darkNormalSlot]));
+    }
 
     if (!LoadImageResource(instance, normalSlot, sources[normalSlot])) {
         instance->imageLoadingSetupComplete = true;
@@ -3816,8 +4509,6 @@ wux::XamlRoot GetSecondaryTaskbarXamlRoot(HWND secondaryTaskbarWnd) {
 // Run code on taskbar UI thread
 // -----------------------------------------------------------------------------
 
-using RunFromWindowThreadProc_t = void(WINAPI*)(void* parameter);
-
 bool RunFromWindowThread(HWND window,
                          RunFromWindowThreadProc_t proc,
                          void* procParam) {
@@ -3827,6 +4518,10 @@ bool RunFromWindowThread(HWND window,
     struct RunParam {
         RunFromWindowThreadProc_t proc;
         void* param;
+        // Every hook on the thread sees the message of every call. With calls
+        // from two threads at once, such as the looping GIF thread and a
+        // Windhawk callback, only the first hook runs the callback.
+        std::atomic<bool> claimed{false};
         std::atomic<bool> invoked{false};
         std::atomic<bool> succeeded{false};
     };
@@ -3861,18 +4556,20 @@ bool RunFromWindowThread(HWND window,
                 if (cwp->message == registeredMessage) {
                     auto* parameter = reinterpret_cast<RunParam*>(cwp->lParam);
 
-                    try {
-                        parameter->proc(parameter->param);
-                        parameter->succeeded.store(true);
-                    } catch (const winrt::hresult_error& e) {
-                        Wh_Log(L"Taskbar-thread callback failed: 0x%08X %s",
-                               e.code().value, e.message().c_str());
-                    } catch (...) {
-                        Wh_Log(L"Taskbar-thread callback failed with an "
-                               L"unknown exception");
-                    }
+                    if (!parameter->claimed.exchange(true)) {
+                        try {
+                            parameter->proc(parameter->param);
+                            parameter->succeeded.store(true);
+                        } catch (const winrt::hresult_error& e) {
+                            Wh_Log(L"Taskbar-thread callback failed: 0x%08X %s",
+                                   e.code().value, e.message().c_str());
+                        } catch (...) {
+                            Wh_Log(L"Taskbar-thread callback failed with an "
+                                   L"unknown exception");
+                        }
 
-                    parameter->invoked.store(true);
+                        parameter->invoked.store(true);
+                    }
                 }
             }
 
@@ -3978,33 +4675,33 @@ std::vector<HWND> FindWindowsOnThread(DWORD threadId) {
     return result;
 }
 
+// Runs proc on a thread through any of its windows.
+bool RunOnThread(DWORD threadId,
+                 RunFromWindowThreadProc_t proc,
+                 void* procParam) {
+    auto windows = FindWindowsOnThread(threadId);
+
+    if (windows.empty()) {
+        Wh_Log(L"No windows were found on taskbar thread %lu", threadId);
+        return false;
+    }
+
+    for (HWND window : windows) {
+        if (RunFromWindowThread(window, proc, procParam)) {
+            return true;
+        }
+    }
+
+    Wh_Log(L"Running code on taskbar thread %lu failed", threadId);
+    return false;
+}
+
 bool RunOnTrackedInstanceThreads(RunFromWindowThreadProc_t proc,
                                  void* procParam) {
-    auto threadIds = GetTrackedInstanceThreadIds();
     bool allSucceeded = true;
 
-    for (DWORD threadId : threadIds) {
-        auto windows = FindWindowsOnThread(threadId);
-
-        if (windows.empty()) {
-            Wh_Log(L"No windows were found on tracked taskbar thread %lu",
-                   threadId);
-            allSucceeded = false;
-            continue;
-        }
-
-        bool succeeded = false;
-
-        for (HWND window : windows) {
-            if (RunFromWindowThread(window, proc, procParam)) {
-                succeeded = true;
-                break;
-            }
-        }
-
-        if (!succeeded) {
-            Wh_Log(L"Running code on tracked taskbar thread %lu failed",
-                   threadId);
+    for (DWORD threadId : GetTrackedInstanceThreadIds()) {
+        if (!RunOnThread(threadId, proc, procParam)) {
             allSucceeded = false;
         }
     }
@@ -4392,6 +5089,9 @@ void Wh_ModBeforeUninit() {
     // worker before Windhawk can unload the module.
     StopImageFailureMessageThread();
 
+    // The same goes for the thread which reads looping GIFs.
+    StopLoopingGifThread();
+
     // Drive cleanup from the instances themselves instead of rediscovering
     // taskbar window classes. RunFromWindowThread is synchronous, so every
     // callback and XAML reference is gone before controlled unload continues.
@@ -4438,6 +5138,9 @@ void Wh_ModSettingsChanged() {
 
     uint64_t settingsGeneration = StoreSettings(LoadSettings());
     ResetReportedImageFailures(settingsGeneration);
+
+    // Looping GIFs read for the old settings are no longer needed.
+    CancelLoopingGifLoads();
 
     RunOnAllTaskbarThreads(RebuildAllTaskbarsProc, nullptr);
 }
