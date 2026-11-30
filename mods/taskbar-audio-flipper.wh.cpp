@@ -2695,7 +2695,7 @@ public:
             double room = work.bottom - work.top;
             RECT bar{};
             MONITORINFO monitor{sizeof(monitor)};
-            if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+            if (HWND tray = OwnTaskbar();
                 tray && GetWindowRect(tray, &bar) && GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY), &monitor) &&
                 bar.top > monitor.rcMonitor.top) {
                 room = std::min(room, (double)(bar.top - monitor.rcMonitor.top));
