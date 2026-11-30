@@ -4,7 +4,7 @@
 // @name:zh-CN      Swipe for 10Start
 // @description     Touch and pen swipe gestures for ExplorerPatcher's legacy Windows 10 Start menu: pull it out with your finger, drag it back to close, with the same animation on the Windows key.
 // @description:zh-CN 为 ExplorerPatcher 恢复的 Windows 10 经典开始菜单加上触摸与手写笔滑动：手指拉出、拖回关闭，Win 键开合播放同一套动画。
-// @version         0.8.6
+// @version         0.9.0
 // @author          Zhanyuanium
 // @github          https://github.com/Zhanyuanium
 // @license         MIT
@@ -12,7 +12,7 @@
 // @include         explorer.exe
 // @include         StartMenuExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luser32 -lhid -lshell32 -ladvapi32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luser32 -lhid -lshell32 -ladvapi32 -ldwmapi -lwinmm
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -33,12 +33,13 @@ By Zhanyuanium, distributed as a Windhawk mod.
 
 - **Windows 11** with **ExplorerPatcher** set to the Windows 10 (legacy) Start
   menu (`Start_ShowClassicMode=1`). Verified on Windows 11 build 26300.10075
-  (`twinui.pcshell.dll` fixed 10.0.26100.10068) and ExplorerPatcher 26100.9711.
-  The Explorer half enables its private launcher calls only on that exact
-  `twinui.pcshell.dll` build. After a Windows update changes it, the mod is
-  inactive until a release supports the new image: no gesture follows your
-  finger in either half, and the shell's Start opens and closes exactly as if
-  the mod were not installed.
+  (`twinui.pcshell.dll` 10.0.26100.10068) and ExplorerPatcher 26100.9711.
+  The Explorer half resolves its `twinui.pcshell.dll` hooks by public symbol
+  names and derives the private launcher offsets at runtime with `Wh_Disasm`.
+  This lets it keep working across Windows updates as long as those internals
+  keep the same shape. If an update breaks symbol resolution or runtime layout
+  verification, the mod steps aside: the menu no longer follows your finger,
+  and Windows handles opening and closing Start as usual.
   After switching ExplorerPatcher to the Windows 10 Start, restart Explorer and
   StartMenuExperienceHost, or sign out and back in, so the mod can load.
 - **Windhawk**.
@@ -59,9 +60,9 @@ screen: the close stops where it is and the panel reverses. A close that has
 already landed is final for that finger; the next open needs a new touch.
 Win+Tab, the lock screen and a display change pass through untouched.
 
-If Explorer's half cannot run on this build, the mod is inactive: no gesture
-follows your finger in either half, and the shell's Start behaves exactly as if
-the mod were not installed, until a release supports the new image.
+If Explorer's half cannot resolve its symbols or verify the launcher layout on
+this build, the mod is inactive: no gesture follows your finger in either half,
+and the shell's Start behaves exactly as if the mod were not installed.
 
 ## Install
 
@@ -170,8 +171,8 @@ ExplorerPatcher 在 Windows 11 上恢复了经典的 Windows 10 开始菜单；�
 
 ## 你需要什么
 
-- **Windows 11**，且 **ExplorerPatcher** 已设置为 Windows 10（经典）开始菜单（`Start_ShowClassicMode=1`）。已在 Windows 11 build 26300.10075（`twinui.pcshell.dll` 固定版本 10.0.26100.10068）和
-  ExplorerPatcher 26100.9711 上验证。Explorer 半边只在这个精确的 `twinui.pcshell.dll` 版本上启用私有启动器调用；Windows 更新改变该文件后，模组整体不生效：两边的触摸和手写笔手势都不会跟随手指，系统开始菜单与未安装本模组时完全一致，直到新版本支持该镜像。切换到 Windows 10 开始菜单后，请重启 Explorer 和 StartMenuExperienceHost，或注销后重新登录，模组才会加载。
+- **Windows 11**，且 **ExplorerPatcher** 已设置为 Windows 10（经典）开始菜单（`Start_ShowClassicMode=1`）。已在 Windows 11 build 26300.10075（`twinui.pcshell.dll` 10.0.26100.10068）和
+  ExplorerPatcher 26100.9711 上验证。Explorer 半边通过公开符号名解析 `twinui.pcshell.dll`，并在运行时用 `Wh_Disasm` 提取私有启动器的成员偏移。只要这些内部结构保持兼容，模组就能在 Windows 更新后继续工作。如果更新导致符号无法解析或运行时布局校验失败，模组会退回原生行为：菜单不再跟随手指，由 Windows 照常处理开合。切换到 Windows 10 开始菜单后，请重启 Explorer 和 StartMenuExperienceHost，或注销后重新登录，模组才会加载。
 - **Windhawk**。
 - 触摸屏或手写笔。（本模组刻意不响应鼠标拖动。）
 
@@ -183,7 +184,7 @@ ExplorerPatcher 在 Windows 11 上恢复了经典的 Windows 10 开始菜单；�
 
 关闭过程中再按一次或再拉一次，只要窗口还在屏幕上，就会取消这次关闭，并从当前位置反向回弹；已经落地的关闭不会被同一根手指重新打开，下一次打开需要新的触摸。Win+Tab、锁屏和显示变化直接透传。
 
-如果 Explorer 的半边在当前系统版本上无法运行，模组整体不生效：两边的触摸和手写笔手势都不会跟随手指，系统开始菜单与未安装本模组时完全一致，直到新版本支持该镜像。
+如果 Explorer 的半边在当前系统版本上无法解析符号或通过运行时布局校验，模组整体不生效：两边的触摸和手写笔手势都不会跟随手指，系统开始菜单与未安装本模组时完全一致。
 
 ## 安装
 
@@ -268,16 +269,19 @@ ExplorerPatcher 在 Windows 11 上恢复了经典的 Windows 10 开始菜单；�
 // Input gesture, Progress, settles, the close record and the gates. explorer.exe
 // runs the executor: the launcher call and the Win/Start-button/click-away triggers.
 // The halves talk over mods/swipe_ipc_shared.h (Local\SwipeFor10Start_SingleMod6_*).
-// The launcher layout is pinned to twinui.pcshell.dll 10.0.26100.10068.
+// Symbol resolution is address-only; the bridge checks the launcher layout
+// before registering hooks and revokes capability if a live check fails.
+// When an unload proof fails, the image is pinned and cleanup stops.
 
 #include <windhawk_utils.h>
 #include <windows.h>
 #undef GetCurrentTime
 
-#include <shellapi.h>
+#include <dwmapi.h>
 #include <hidusage.h>
 #include <hidpi.h>
-#include <winver.h>
+#include <mmsystem.h>
+#include <shellapi.h>
 
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
@@ -1122,6 +1126,7 @@ inline uint32_t SwipeIpcExecPid(SwipeIpcChannel* channel) {
 }
 #pragma clang diagnostic pop
 // ---- end swipe_ipc_shared.h ----
+
 #if defined(__clang__)
 #define NO_DESTROY [[clang::no_destroy]]
 #else
@@ -1302,7 +1307,26 @@ bool SwipeCloseIntentAllowed(uint32_t method) {
            method == kSwipeDismissMethodClickAwayEvidence;
 }
 
-constexpr wchar_t kModVersion[] = L"0.8.6";
+constexpr wchar_t kModVersion[] = L"0.9.0";
+
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+std::atomic<bool> g_unloadCleanupAborted{false};
+
+bool PinModuleAfterUnloadFailure(const wchar_t* reason) {
+    static const bool pinnedImage = [] {
+        HMODULE pinned = nullptr;
+        return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                      GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                  reinterpret_cast<LPCWSTR>(&__ImageBase),
+                                  &pinned) != FALSE;
+    }();
+    g_unloadCleanupAborted.store(true, std::memory_order_release);
+    TraceLog(L"unload cleanup aborted reason=%s pinned=%d", reason,
+             pinnedImage ? 1 : 0);
+    Wh_Log(L"Unload cleanup aborted: %s; module pin %s", reason,
+           pinnedImage ? L"succeeded" : L"failed");
+    return false;
+}
 
 namespace start {
 
@@ -1315,7 +1339,6 @@ namespace wuxh = winrt::Windows::UI::Xaml::Hosting;
 using winrt::Windows::Foundation::Numerics::float2;
 using winrt::Windows::Foundation::Numerics::float3;
 
-constexpr uintptr_t kPrepareRootElementExpectedRva = 0xAD730;
 constexpr wchar_t kStartUIModuleName[] = L"StartUI_.dll";
 
 constexpr double kWin10SpringDamping = 0.9;
@@ -1439,16 +1462,9 @@ constexpr GUID kCoreWindowInteropIid = {
     {0xB4, 0x98, 0x57, 0x81, 0xD2, 0x98, 0xCB, 0x4F}};
 using GetCoreWindowHandleAbi = HRESULT(STDMETHODCALLTYPE*)(void*, HWND*);
 
-constexpr DWORD kDwmwaCloaked = 14;
-using DwmGetWindowAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
-
 constexpr UINT kContactTimerPeriodMs = 1;
-using TimePeriod_t = UINT(WINAPI*)(UINT);
 
 constexpr DWORD kCreateWaitableTimerHighResolution = 0x00000002;
-
-std::atomic<TimePeriod_t> g_timeBeginPeriod{nullptr};
-std::atomic<TimePeriod_t> g_timeEndPeriod{nullptr};
 
 std::atomic<bool> g_highResolutionDeadlineTimer{false};
 
@@ -1460,10 +1476,7 @@ void BeginContactTiming() {
         return;
     }
 
-    const TimePeriod_t begin =
-        g_timeBeginPeriod.load(std::memory_order_relaxed);
-    if (!begin || begin(kContactTimerPeriodMs) != 0) {
-
+    if (timeBeginPeriod(kContactTimerPeriodMs) != TIMERR_NOERROR) {
         return;
     }
 
@@ -1476,10 +1489,7 @@ void EndContactTiming() {
     }
 
     g_timerPeriodHeld = false;
-    const TimePeriod_t end = g_timeEndPeriod.load(std::memory_order_relaxed);
-    if (end) {
-        end(kContactTimerPeriodMs);
-    }
+    timeEndPeriod(kContactTimerPeriodMs);
 }
 
 HANDLE CreateDeadlineTimer() {
@@ -1899,8 +1909,6 @@ void ScheduleCloseTap(CloseKind kind, uint64_t delayMs) {
 std::atomic<HWND> g_coreHwnd{nullptr};
 
 std::atomic<HWND> g_uiRendezvousHwnd{nullptr};
-
-std::atomic<DwmGetWindowAttribute_t> g_dwmGetWindowAttribute{nullptr};
 
 std::atomic<HANDLE> g_cloakEvent{nullptr};
 HWINEVENTHOOK g_cloakHook = nullptr;
@@ -3099,6 +3107,10 @@ SRWLOCK g_execProcessLock = SRWLOCK_INIT;
 HANDLE g_execProcess = nullptr;
 uint32_t g_execProcessPid = 0;
 uint32_t g_execProcessEpoch = 0;
+uint32_t g_execProcessDeadPid = 0;
+uint32_t g_execProcessFailedPid = 0;
+uint64_t g_execProcessFailedTick = 0;
+constexpr uint64_t kExecProcessRetryBackoffMs = 1000;
 
 void CloseExecProcessLocked() {
     if (g_execProcess) {
@@ -3107,6 +3119,9 @@ void CloseExecProcessLocked() {
     }
     g_execProcessPid = 0;
     g_execProcessEpoch = 0;
+    g_execProcessDeadPid = 0;
+    g_execProcessFailedPid = 0;
+    g_execProcessFailedTick = 0;
 }
 
 // The probe keeps the handle across reads, so the Start unload is the one place
@@ -3131,16 +3146,40 @@ ExecProcess ExecProcessProbe(uint32_t pid) {
         (g_execProcessEpoch != epoch || g_execProcessPid != pid)) {
         CloseExecProcessLocked();
     }
+    if (g_execProcessDeadPid != 0 && g_execProcessDeadPid != pid) {
+        g_execProcessDeadPid = 0;
+    }
+    if (g_execProcessDeadPid == pid) {
+        ReleaseSRWLockExclusive(&g_execProcessLock);
+        return ExecProcess::Dead;
+    }
     if (!g_execProcess) {
+        const uint64_t now = GetTickCount64();
+        if (g_execProcessFailedPid == pid &&
+            now >= g_execProcessFailedTick &&
+            now - g_execProcessFailedTick < kExecProcessRetryBackoffMs) {
+            ReleaseSRWLockExclusive(&g_execProcessLock);
+            return ExecProcess::Unknown;
+        }
         HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid);
         if (!process) {
             const DWORD error = GetLastError();
+            if (error == ERROR_INVALID_PARAMETER) {
+                g_execProcessDeadPid = pid;
+                g_execProcessFailedPid = 0;
+                g_execProcessFailedTick = 0;
+            } else {
+                g_execProcessFailedPid = pid;
+                g_execProcessFailedTick = now;
+            }
             TraceLog(L"exec process open failed pid=%u epoch=%u err=%u", pid,
                     epoch, error);
             ReleaseSRWLockExclusive(&g_execProcessLock);
             return error == ERROR_INVALID_PARAMETER ? ExecProcess::Dead
                                                     : ExecProcess::Unknown;
         }
+        g_execProcessFailedPid = 0;
+        g_execProcessFailedTick = 0;
         g_execProcess = process;
         g_execProcessPid = pid;
         g_execProcessEpoch = epoch;
@@ -3246,10 +3285,15 @@ void OpenIpcChannel() {
 
     SwipeIpcSetPeerPid(&g_ipc, GetCurrentProcessId());
     SwipeIpcSetPeerUiThread(&g_ipc, 0);
-    g_peerEpoch = SwipeIpcBeginPeerActivation(&g_ipc);
 
+    // Cancel any unread command from a previous controller before bumping the
+    // epoch, so a dispatch racing with attach never labels an old show with the
+    // new epoch.
     if (g_ipc.state) {
         SwipeIpcPublishExec(&g_ipc, kSwipeExecCancel, 0, 0, 0, 0, 0);
+    }
+    g_peerEpoch = SwipeIpcBeginPeerActivation(&g_ipc);
+    if (g_ipc.state) {
         TraceLog(L"exec cancel request target=0 reason=attach epoch=%u",
                 g_peerEpoch);
     }
@@ -3366,24 +3410,6 @@ LONG64 CancelPendingDismiss(const wchar_t* reason) {
     const LONG64 target =
         g_pendingDismissExec.exchange(0, std::memory_order_relaxed);
     g_pendingDismissExecAt.store(0, std::memory_order_relaxed);
-    if (target == 0) {
-        return 0;
-    }
-    if (g_ipc.state) {
-        SwipeIpcPublishExec(&g_ipc, kSwipeExecCancel, 0, 0, 0, 0, target);
-    }
-    TraceLog(L"exec cancel request target=%lld reason=%s",
-            static_cast<long long>(target), reason);
-    return target;
-}
-
-// A show the executor has not dispatched still opens the menu it was published
-// for. An external takeover cancels it on the same record the dismiss path
-// uses, so the executor answers it superseded instead of running it.
-LONG64 CancelPendingShow(const wchar_t* reason) {
-    const LONG64 target =
-        g_pendingShowExec.exchange(0, std::memory_order_relaxed);
-    g_pendingShowUntil.store(0, std::memory_order_relaxed);
     if (target == 0) {
         return 0;
     }
@@ -4092,30 +4118,31 @@ void RemoveStartAttachHook() {
     }
 }
 
-[[noreturn]] void BlockUnload(const wchar_t* reason);
+bool BlockUnload(const wchar_t* reason);
 
 constexpr DWORD kHookFrameWaitMs = 200;
 
-void WaitForStartAttachFrames() {
+bool WaitForStartAttachFrames() {
 
     if (g_startAttachFrames.load(std::memory_order_acquire) != 0 &&
         g_uiThreadId.load(std::memory_order_relaxed) == GetCurrentThreadId()) {
-        BlockUnload(L"own hook frame");
+        return BlockUnload(L"own hook frame");
     }
     if (g_startAttachFrames.load(std::memory_order_acquire) == 0) {
-        return;
+        return true;
     }
     if (!g_startAttachIdle) {
-        BlockUnload(L"attach hook frame event missing");
+        return BlockUnload(L"attach hook frame event missing");
     }
     while (g_startAttachFrames.load(std::memory_order_acquire) != 0) {
         const DWORD wait =
             WaitForSingleObject(g_startAttachIdle, kHookFrameWaitMs);
         if (wait != WAIT_OBJECT_0 && wait != WAIT_TIMEOUT) {
-            BlockUnload(L"attach hook frame wait failed");
+            return BlockUnload(L"attach hook frame wait failed");
         }
     }
     TraceLog(L"unload attach hook frames drained");
+    return true;
 }
 
 bool g_openCheckValid = false;
@@ -4130,15 +4157,9 @@ CloakState ReadCloakState() {
         return CloakState::Unknown;
     }
 
-    DwmGetWindowAttribute_t dwmGetWindowAttribute =
-        g_dwmGetWindowAttribute.load(std::memory_order_relaxed);
-    if (!dwmGetWindowAttribute) {
-        return CloakState::Unknown;
-    }
-
     DWORD cloaked = 0;
     const HRESULT hr =
-        dwmGetWindowAttribute(hwnd, kDwmwaCloaked, &cloaked, sizeof(cloaked));
+        DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
     if (hr != S_OK) {
         return CloakState::Unknown;
     }
@@ -5870,6 +5891,7 @@ void AbortHidSession(const GestureGeometry& geometry) {
 
     LogHidRelease(session, velocity, false, releaseQpc, L"abort");
     session.active = false;
+    session.suppress = g_contactDown;
     EndContactTiming();
     ShowAtRest();
 }
@@ -6249,6 +6271,11 @@ void RunPendingCloseTap(uint64_t tickMs) {
                 static_cast<unsigned long long>(openGeneration));
         EndClose(L"menu-changed");
         ReleaseExecutorOwnership();
+        if (!g_reveal.active && !g_hidSession.active &&
+            !ProgressMotionActive()) {
+            ShowAtRest();
+            g_commitNeedsProgressReset = false;
+        }
         return;
     }
 
@@ -6521,9 +6548,29 @@ void ApplyBridgeIntentRecord(const SwipeIpcIntent& intent) {
     HRESULT ackHr = S_OK;
 
     if (intent.kind == kSwipeIntentExternal) {
-
-        const CloseScheduleCancel dropped = CancelCloseSchedules(L"external");
-        const LONG64 show = CancelPendingShow(L"external");
+        // Clear both pending dismiss and pending show without overwriting a
+        // targeted cancel in the single-slot exec record: when both exist, one
+        // Cancel(target=0) withdraws both cleanly.
+        const bool hadSlot = g_pendingTapTick != 0;
+        g_pendingTapTick = 0;
+        g_pendingTapKind = CloseKind::None;
+        g_pendingTapPull = 0;
+        g_pendingTapSerial = 0;
+        const LONG64 dismiss =
+            g_pendingDismissExec.exchange(0, std::memory_order_relaxed);
+        g_pendingDismissExecAt.store(0, std::memory_order_relaxed);
+        const LONG64 show =
+            g_pendingShowExec.exchange(0, std::memory_order_relaxed);
+        g_pendingShowUntil.store(0, std::memory_order_relaxed);
+        if (g_ipc.state && (dismiss != 0 || show != 0)) {
+            const LONG64 cancelTarget =
+                (dismiss != 0 && show != 0) ? 0
+                                            : (dismiss != 0 ? dismiss : show);
+            SwipeIpcPublishExec(&g_ipc, kSwipeExecCancel, 0, 0, 0, 0,
+                                cancelTarget);
+            TraceLog(L"exec cancel request target=%lld reason=external",
+                    static_cast<long long>(cancelTarget));
+        }
         RetireShowWatch(L"external");
         g_controllerShowSeq = 0;
         g_unconfirmedRepairUntil = 0;
@@ -6535,6 +6582,7 @@ void ApplyBridgeIntentRecord(const SwipeIpcIntent& intent) {
             g_hidSession.active = false;
             EndContactTiming();
         }
+        g_hidSession.suppress = g_contactDown;
         g_reveal = HidRevealSession{};
         g_contactOrigin = HidContactOrigin{};
         g_lateRelease = RevealLateRelease{};
@@ -6545,7 +6593,7 @@ void ApplyBridgeIntentRecord(const SwipeIpcIntent& intent) {
         NoteVisibilityTransition(kVisibilityWantClosed);
         TraceLog(L"intent external drop trigger=%s slot=%d command=%d "
                 L"show=%lld",
-                trigger, dropped.slot ? 1 : 0, dropped.command ? 1 : 0,
+                trigger, hadSlot ? 1 : 0, dismiss != 0 ? 1 : 0,
                 static_cast<long long>(show));
     } else if (intent.kind == kSwipeIntentOpen) {
         const GestureGeometry geometry = ReadGestureGeometry();
@@ -7113,10 +7161,13 @@ bool ServiceRootVisibility(uint64_t tickMs, bool viaFallback) {
         tickMs <= g_unconfirmedRepairUntil;
     if (unconfirmedRepair) {
         g_unconfirmedRepairUntil = 0;
-        ShowAtRest();
-        g_commitNeedsProgressReset = false;
-        TraceLog(L"win open repair unconfirmed progress=%.3f",
-                PeekProgressNow());
+        if (!CloseInFlight() && !ProgressMotionActive() && !g_reveal.active &&
+            !g_hidSession.active) {
+            ShowAtRest();
+            g_commitNeedsProgressReset = false;
+            TraceLog(L"win open repair unconfirmed progress=%.3f",
+                    PeekProgressNow());
+        }
     }
     const bool wasOpen = g_rootWasOpen;
 
@@ -7969,21 +8020,18 @@ void MaybeAttachToRunningStartHost() {
     AttachToRunningStartHost();
 }
 
-[[noreturn]] void BlockUnload(const wchar_t* reason);
-
-extern "C" IMAGE_DOS_HEADER __ImageBase;
-void UnregisterHidWindowClass(HINSTANCE instance) {
+bool UnregisterHidWindowClass(HINSTANCE instance) {
     if (UnregisterClassW(kHidWindowClass, instance)) {
         TraceLog(L"hid window class unregistered");
-        return;
+        return true;
     }
     const DWORD error = GetLastError();
     if (error == ERROR_CLASS_DOES_NOT_EXIST) {
         TraceLog(L"hid window class already gone");
-        return;
+        return true;
     }
 
-    BlockUnload(L"hid window class unregister failed");
+    return BlockUnload(L"hid window class unregister failed");
 }
 
 DWORD WINAPI HidInputThread(LPVOID) {
@@ -8008,7 +8056,9 @@ DWORD WINAPI HidInputThread(LPVOID) {
     if (!hwnd) {
         TraceLog(L"hid window create failed err=%u",
                 static_cast<unsigned>(GetLastError()));
-        UnregisterHidWindowClass(windowClass.hInstance);
+        if (UnregisterHidWindowClass(windowClass.hInstance)) {
+            g_hidThreadId.store(0, std::memory_order_relaxed);
+        }
         return 0;
     }
 
@@ -8048,8 +8098,8 @@ DWORD WINAPI HidInputThread(LPVOID) {
     if (g_hidStopEvent) {
         waits[waitCount++] = g_hidStopEvent;
     }
-    if (deadlineTimer) {
-        waits[waitCount++] = deadlineTimer;
+    if (cloakEvent) {
+        waits[waitCount++] = cloakEvent;
     }
     if (g_ipc.intentEvent) {
         waits[waitCount++] = g_ipc.intentEvent;
@@ -8063,8 +8113,8 @@ DWORD WINAPI HidInputThread(LPVOID) {
     if (g_rendererEvent) {
         waits[waitCount++] = g_rendererEvent;
     }
-    if (cloakEvent) {
-        waits[waitCount++] = cloakEvent;
+    if (deadlineTimer) {
+        waits[waitCount++] = deadlineTimer;
     }
 
     MSG msg;
@@ -8204,6 +8254,16 @@ DWORD WINAPI HidInputThread(LPVOID) {
         const DWORD wait =
             MsgWaitForMultipleObjects(waitCount, waits, FALSE, waitMs,
                                       QS_ALLINPUT);
+        auto drainBeforeDeadline = [&]() {
+            if (cloakEvent &&
+                WaitForSingleObject(cloakEvent, 0) == WAIT_OBJECT_0) {
+                ServiceRootVisibility(GetTickCount64(), false);
+            }
+            while (PeekMessageW(&msg, nullptr, WM_INPUT, WM_INPUT, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        };
         if (wait == WAIT_TIMEOUT) {
             if (g_hidStopEvent &&
                 WaitForSingleObject(g_hidStopEvent, 0) == WAIT_OBJECT_0) {
@@ -8211,6 +8271,7 @@ DWORD WINAPI HidInputThread(LPVOID) {
                 continue;
             }
 
+            drainBeforeDeadline();
             ServiceDeadlineWork(GetTickCount64());
             continue;
         }
@@ -8236,6 +8297,7 @@ DWORD WINAPI HidInputThread(LPVOID) {
                 continue;
             }
             if (signalled == deadlineTimer) {
+                drainBeforeDeadline();
                 ServiceDeadlineWork(GetTickCount64());
                 continue;
             }
@@ -8309,11 +8371,14 @@ DWORD WINAPI HidInputThread(LPVOID) {
     FreeHidDevices();
 
     EndContactTiming();
-    if (IsWindow(hwnd)) {
-        DestroyWindow(hwnd);
+    if (IsWindow(hwnd) && !DestroyWindow(hwnd)) {
+        BlockUnload(L"hid window destroy failed");
+        return 0;
     }
     g_hidHwnd.store(nullptr, std::memory_order_relaxed);
-    UnregisterHidWindowClass(windowClass.hInstance);
+    if (!UnregisterHidWindowClass(windowClass.hInstance)) {
+        return 0;
+    }
     g_hidThreadId.store(0, std::memory_order_relaxed);
     return 0;
 }
@@ -10271,7 +10336,8 @@ void AttachRootElement(wux::FrameworkElement const& root, bool replaceExisting);
 void* PrepareRootElement_Hook(void* frame, void* perFrameData, bool flag) {
 
     RootAdmissionShared admission;
-    if (g_unloading.load(std::memory_order_relaxed)) {
+    if (g_unloading.load(std::memory_order_relaxed) ||
+        !g_rootHookReady.load(std::memory_order_acquire)) {
 
         return PrepareRootElement_Original
                    ? PrepareRootElement_Original(frame, perFrameData, flag)
@@ -10435,66 +10501,63 @@ bool InstallStartUIHooks(HMODULE module) {
     }
 
     AcquireSRWLockExclusive(&g_startUIHookLock);
-
     HMODULE expected = nullptr;
-    if (!g_startUIHookModule.compare_exchange_strong(expected, module)) {
-        ReleaseSRWLockExclusive(&g_startUIHookLock);
-        return false;
-    }
-    if (g_disabled.load(std::memory_order_relaxed)) {
-
-        ReleaseSRWLockExclusive(&g_startUIHookLock);
+    const bool claimed = !g_disabled.load(std::memory_order_relaxed) &&
+                         g_startUIHookModule.compare_exchange_strong(expected,
+                                                                     module);
+    ReleaseSRWLockExclusive(&g_startUIHookLock);
+    if (!claimed) {
         return false;
     }
     TraceLog(L"root install begin module=%p", module);
 
+    void* targetPrepareRootElement = nullptr;
     WindhawkUtils::SYMBOL_HOOK startuiDllHooks[] = {
         {
             {L"private: static class Windows::UI::Xaml::UIElement ^ __cdecl "
              L"StartUI::App::PrepareRootElement(class Windows::UI::Xaml::"
              L"Controls::Frame ^,class StartUI::PerFrameData ^,bool)"},
-            &PrepareRootElement_Original,
-            &PrepareRootElement_Hook,
+            &targetPrepareRootElement,
+            nullptr,
         },
     };
-    const uintptr_t base = reinterpret_cast<uintptr_t>(module);
-    const bool hooked = WindhawkUtils::HookSymbols(
-        module, startuiDllHooks, ARRAYSIZE(startuiDllHooks));
-    const uintptr_t resolved =
-        reinterpret_cast<uintptr_t>(PrepareRootElement_Original);
-    if (!hooked || !resolved) {
-
-        g_startUIHookModule.store(nullptr, std::memory_order_release);
-        ReleaseSRWLockExclusive(&g_startUIHookLock);
+    if (!WindhawkUtils::HookSymbols(module, startuiDllHooks,
+                                   ARRAYSIZE(startuiDllHooks)) ||
+        !targetPrepareRootElement) {
         return false;
     }
 
-    const uintptr_t rva = resolved - base;
-    g_rootHookReady.store(true, std::memory_order_release);
+    AcquireSRWLockExclusive(&g_startUIHookLock);
+    if (g_disabled.load(std::memory_order_relaxed) ||
+        g_unloading.load(std::memory_order_relaxed)) {
+        ReleaseSRWLockExclusive(&g_startUIHookLock);
+        return false;
+    }
+    if (!Wh_SetFunctionHook(
+            targetPrepareRootElement,
+            reinterpret_cast<void*>(&PrepareRootElement_Hook),
+            reinterpret_cast<void**>(&PrepareRootElement_Original))) {
+        ReleaseSRWLockExclusive(&g_startUIHookLock);
+        TraceLog(L"root install refused reason=hook-register");
+        return false;
+    }
+    if (!Wh_ApplyHookOperations()) {
+        const bool removed = Wh_RemoveFunctionHook(targetPrepareRootElement) &&
+                             Wh_ApplyHookOperations();
+        ReleaseSRWLockExclusive(&g_startUIHookLock);
+        TraceLog(L"root install refused reason=hook-apply rollback=%d",
+                 removed ? 1 : 0);
+        return false;
+    }
 
-    Wh_ApplyHookOperations();
-    TraceLog(L"root install applied tid=%u", GetCurrentThreadId());
+    g_rootHookReady.store(true, std::memory_order_release);
     ReleaseSRWLockExclusive(&g_startUIHookLock);
 
-    TraceLog(L"startui root symbol resolved base=0x%llX at=0x%llX rva=0x%llX "
-            L"expected=0x%llX match=%d",
-            static_cast<unsigned long long>(base),
-            static_cast<unsigned long long>(resolved),
-            static_cast<unsigned long long>(rva),
-            static_cast<unsigned long long>(kPrepareRootElementExpectedRva),
-            rva == kPrepareRootElementExpectedRva ? 1 : 0);
-    if (rva == kPrepareRootElementExpectedRva) {
-        Wh_Log(L"StartUI::App::PrepareRootElement resolved at %p "
-               L"(module+0x%llX, the reference address)",
-               reinterpret_cast<void*>(resolved),
-               static_cast<unsigned long long>(rva));
-    } else {
-        Wh_Log(L"StartUI::App::PrepareRootElement resolved at %p "
-               L"(module+0x%llX; the reference is module+0x%llX)",
-               reinterpret_cast<void*>(resolved),
-               static_cast<unsigned long long>(rva),
-               static_cast<unsigned long long>(kPrepareRootElementExpectedRva));
-    }
+    const uintptr_t rva = reinterpret_cast<uintptr_t>(targetPrepareRootElement) -
+                          reinterpret_cast<uintptr_t>(module);
+    TraceLog(L"root install applied tid=%u", GetCurrentThreadId());
+    TraceLog(L"startui root symbol resolved rva=0x%llX",
+             static_cast<unsigned long long>(rva));
     return true;
 }
 
@@ -10702,12 +10765,8 @@ void TeardownUi() {
     g_settleLease.reset();
 }
 
-[[noreturn]] void BlockUnload(const wchar_t* reason) {
-    TraceLog(L"unload blocked reason=%s", reason);
-    Wh_Log(L"Unload blocked: %s; the module image cannot be freed safely",
-           reason);
-    Sleep(INFINITE);
-    __builtin_unreachable();
+bool BlockUnload(const wchar_t* reason) {
+    return PinModuleAfterUnloadFailure(reason);
 }
 
 constexpr wchar_t kUiRendezvousClassName[] =
@@ -10895,9 +10954,9 @@ void AttachToRunningStartHost() {
     TraceLog(L"attach existing host posted=%d", posted ? 1 : 0);
 }
 
-void UnregisterUiRendezvousClass() {
+bool UnregisterUiRendezvousClass() {
     if (!g_uiRendezvousClassRegistered) {
-        return;
+        return true;
     }
     if (UnregisterClassW(kUiRendezvousClassName, g_uiRendezvousClassInstance)) {
         TraceLog(L"ui rendezvous class unregistered");
@@ -10907,14 +10966,15 @@ void UnregisterUiRendezvousClass() {
             TraceLog(L"ui rendezvous class already gone");
         } else {
 
-            BlockUnload(L"ui rendezvous class unregister failed");
+            return BlockUnload(L"ui rendezvous class unregister failed");
         }
     }
     g_uiRendezvousClassRegistered = false;
     g_uiRendezvousClassInstance = nullptr;
+    return true;
 }
 
-void DestroyUiRendezvousWindow() {
+bool DestroyUiRendezvousWindow() {
     HWND hwnd = g_uiRendezvousHwnd.load(std::memory_order_acquire);
     if (hwnd) {
         if (IsWindow(hwnd)) {
@@ -10925,28 +10985,28 @@ void DestroyUiRendezvousWindow() {
                 g_uiRendezvousHwnd.store(nullptr, std::memory_order_release);
                 TraceLog(L"ui rendezvous gone without destroy hwnd=%p", hwnd);
             } else {
-                BlockUnload(L"ui rendezvous window still alive");
+                return BlockUnload(L"ui rendezvous window still alive");
             }
         }
     }
-    UnregisterUiRendezvousClass();
+    return UnregisterUiRendezvousClass();
 }
 
-HWND TeardownUiOnUiThread() {
+bool TeardownUiOnUiThread(HWND& drainedWindow) {
     const DWORD uiThread = g_uiThreadId.load(std::memory_order_relaxed);
     if (uiThread != 0 && uiThread == GetCurrentThreadId()) {
         if (g_uiOwnerDepth > 0) {
 
-            BlockUnload(L"teardown while ui handler is on the stack");
+            return BlockUnload(L"teardown while ui handler is on the stack");
         }
         TeardownUi();
-        return nullptr;
+        return true;
     }
 
     if (uiThread == 0 &&
         g_uiRegistrationCount.load(std::memory_order_acquire) == 0) {
         TeardownUi();
-        return nullptr;
+        return true;
     }
 
     HWND hwnd = g_uiRendezvousHwnd.load(std::memory_order_acquire);
@@ -10954,13 +11014,13 @@ HWND TeardownUiOnUiThread() {
         if (g_uiRegistrationCount.load(std::memory_order_acquire) == 0) {
 
             TraceLog(L"unload teardown without a UI window");
-            return nullptr;
+            return true;
         }
-        BlockUnload(L"teardown has no UI window");
+        return BlockUnload(L"teardown has no UI window");
     }
 
     if (!g_uiTeardownAck) {
-        BlockUnload(L"UI teardown acknowledgement event missing");
+        return BlockUnload(L"UI teardown acknowledgement event missing");
     }
     ResetEvent(g_uiTeardownAck);
     g_uiTeardownPending = false;
@@ -10972,51 +11032,57 @@ HWND TeardownUiOnUiThread() {
         TraceLog(L"unload teardown wait hwnd=%p depth=%d", hwnd,
                 g_uiOwnerDepth.load(std::memory_order_relaxed));
         if (WaitForSingleObject(g_uiTeardownAck, INFINITE) != WAIT_OBJECT_0) {
-            BlockUnload(L"UI teardown acknowledgement failed");
+            return BlockUnload(L"UI teardown acknowledgement failed");
         }
-        return hwnd;
+        drainedWindow = hwnd;
+        return true;
     }
     if (IsWindow(hwnd)) {
-        BlockUnload(L"teardown message refused");
+        return BlockUnload(L"teardown message refused");
     }
 
     TraceLog(L"unload teardown window gone");
-    return nullptr;
+    return true;
 }
 
-void WaitForModuleEntriesOnly() {
+bool WaitForModuleEntriesOnly() {
     const bool haveEvent = g_moduleEntriesGone != nullptr;
     for (;;) {
         if (g_moduleEntryCount.load(std::memory_order_acquire) == 0) {
-            return;
+            return true;
         }
         if (!haveEvent) {
-            BlockUnload(L"module entry event missing");
+            return BlockUnload(L"module entry event missing");
         }
         const int pending = g_moduleEntryCount.load(std::memory_order_acquire);
         TraceLog(L"unload waiting for ui turns count=%d", pending);
-        WaitForSingleObject(g_moduleEntriesGone, INFINITE);
+        if (WaitForSingleObject(g_moduleEntriesGone, INFINITE) != WAIT_OBJECT_0) {
+            return BlockUnload(L"module entry wait failed");
+        }
     }
 }
 
-void RequireNoModuleCallbacks(bool waitForEntries) {
+bool RequireNoModuleCallbacks(bool waitForEntries) {
     if (waitForEntries) {
-        WaitForModuleEntriesOnly();
+        if (!WaitForModuleEntriesOnly()) {
+            return false;
+        }
     } else if (g_moduleEntryCount.load(std::memory_order_acquire) != 0) {
-        BlockUnload(L"unload on ui thread with pending entries");
+        return BlockUnload(L"unload on ui thread with pending entries");
     }
     if (g_uiRegistrationCount.load(std::memory_order_acquire) != 0) {
-        BlockUnload(L"xaml revokes remain");
+        return BlockUnload(L"xaml revokes remain");
     }
+    return true;
 }
 
-void RequireNoInlineUiTurns() {
+bool RequireNoInlineUiTurns() {
     if (g_moduleEntryCount.load(std::memory_order_acquire) == 0 &&
         g_uiRegistrationCount.load(std::memory_order_acquire) == 0 &&
         g_uiOwnerDepth.load(std::memory_order_acquire) == 0) {
-        return;
+        return true;
     }
-    BlockUnload(L"inline unload left a ui turn");
+    return BlockUnload(L"inline unload left a ui turn");
 }
 
 bool DrainUiThread(HWND hwnd) {
@@ -11028,38 +11094,47 @@ bool DrainUiThread(HWND hwnd) {
             SendMessageW(hwnd, kUiDrainMessage, kUiDrainMagic, 0);
         }
     }
-    RequireNoModuleCallbacks(true);
-    return g_uiDrainServed.load(std::memory_order_acquire);
+    if (!RequireNoModuleCallbacks(true)) {
+        return false;
+    }
+    if (!g_uiDrainServed.load(std::memory_order_acquire)) {
+        return BlockUnload(L"ui drain not acknowledged");
+    }
+    return true;
 }
 
-void WaitForAttachFramesThenDrainUi(HWND hwnd) {
-    WaitForStartAttachFrames();
+bool WaitForAttachFramesThenDrainUi(HWND hwnd) {
+    if (!WaitForStartAttachFrames()) {
+        return false;
+    }
     if (!hwnd) {
 
         if (g_startAttachFrames.load(std::memory_order_acquire) != 0) {
-            BlockUnload(L"attach hook frames without a window");
+            return BlockUnload(L"attach hook frames without a window");
         }
         // No drain message means no acknowledgement. A zero frame count now
         // does not prove that no frame enters after the image is freed.
-        BlockUnload(L"ui drain window gone");
+        return BlockUnload(L"ui drain window gone");
     }
     for (int attempt = 0; attempt < kUiDrainRetries; ++attempt) {
         if (!IsWindow(hwnd)) {
             if (g_startAttachFrames.load(std::memory_order_acquire) != 0) {
-                BlockUnload(L"attach hook frames without a window");
+                return BlockUnload(L"attach hook frames without a window");
             }
-            BlockUnload(L"ui drain window gone");
+            return BlockUnload(L"ui drain window gone");
         }
         if (!DrainUiThread(hwnd)) {
-            BlockUnload(L"ui drain not acknowledged");
+            return false;
         }
         if (g_startAttachFrames.load(std::memory_order_acquire) == 0) {
             TraceLog(L"unload ui drained ack=1 attempt=%d", attempt + 1);
-            return;
+            return true;
         }
-        WaitForStartAttachFrames();
+        if (!WaitForStartAttachFrames()) {
+            return false;
+        }
     }
-    BlockUnload(L"attach hook frames after drain");
+    return BlockUnload(L"attach hook frames after drain");
 }
 
 BOOL RoleInit() {
@@ -11124,33 +11199,6 @@ BOOL RoleInit() {
     TraceLog(L"settle spring win10 zeta=%.2f", kWin10SpringDamping);
     TraceLog(L"settle spring win11 zeta=%.2f", kWin11SpringDamping);
 
-    HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll");
-    if (dwmapi) {
-        g_dwmGetWindowAttribute.store(
-            reinterpret_cast<DwmGetWindowAttribute_t>(
-                GetProcAddress(dwmapi, "DwmGetWindowAttribute")),
-            std::memory_order_relaxed);
-    }
-    if (!g_dwmGetWindowAttribute.load(std::memory_order_relaxed)) {
-        Wh_Log(L"DwmGetWindowAttribute not resolved; gestures stay disabled");
-    }
-
-    HMODULE winmm = LoadLibraryW(L"winmm.dll");
-    if (winmm) {
-        g_timeBeginPeriod.store(
-            reinterpret_cast<TimePeriod_t>(
-                GetProcAddress(winmm, "timeBeginPeriod")),
-            std::memory_order_relaxed);
-        g_timeEndPeriod.store(
-            reinterpret_cast<TimePeriod_t>(GetProcAddress(winmm, "timeEndPeriod")),
-            std::memory_order_relaxed);
-    }
-    if (!g_timeBeginPeriod.load(std::memory_order_relaxed) ||
-        !g_timeEndPeriod.load(std::memory_order_relaxed)) {
-        Wh_Log(L"timeBeginPeriod not resolved; release keeps the default timer "
-               L"quantum");
-    }
-
     RecordLoadedStartUIModule();
 
     g_initialised = true;
@@ -11187,8 +11235,8 @@ void RoleBeforeUninit() {
 
     AcquireSRWLockExclusive(&g_startUIHookLock);
     g_disabled = true;
-    ReleaseSRWLockExclusive(&g_startUIHookLock);
     g_unloading = true;
+    ReleaseSRWLockExclusive(&g_startUIHookLock);
 
     RemoveStartAttachHook();
 
@@ -11208,30 +11256,34 @@ void RoleBeforeUninit() {
     if (g_hidThread) {
         if (GetCurrentThreadId() ==
             g_hidThreadId.load(std::memory_order_relaxed)) {
-            TraceLog(L"unload hid thread join refused: called on that thread");
-        } else if (WaitForSingleObject(g_hidThread, INFINITE) ==
-                   WAIT_OBJECT_0) {
-            CloseHandle(g_hidThread);
-            g_hidThread = nullptr;
-            TraceLog(L"unload hid thread joined");
-        } else {
-
-            BlockUnload(L"hid thread join failed");
+            BlockUnload(L"hid thread join on its own thread");
+            return;
         }
-    } else {
-        TraceLog(L"unload hid thread joined");
+        if (WaitForSingleObject(g_hidThread, INFINITE) != WAIT_OBJECT_0) {
+            BlockUnload(L"hid thread join failed");
+            return;
+        }
+        CloseHandle(g_hidThread);
+        g_hidThread = nullptr;
     }
+    TraceLog(L"unload hid thread joined");
 }
 
 void RoleUninit() {
-    if (!g_initialised) {
+    if (!g_initialised ||
+        g_unloadCleanupAborted.load(std::memory_order_acquire)) {
         return;
     }
 
+    AcquireSRWLockExclusive(&g_startUIHookLock);
+    g_disabled = true;
     g_unloading = true;
+    ReleaseSRWLockExclusive(&g_startUIHookLock);
 
     RemoveStartAttachHook();
-    WaitForStartAttachFrames();
+    if (!WaitForStartAttachFrames()) {
+        return;
+    }
 
     PublishPeerGone(L"uninit");
 
@@ -11239,13 +11291,21 @@ void RoleUninit() {
         if (g_hidStopEvent) {
             SetEvent(g_hidStopEvent);
         }
-        if (WaitForSingleObject(g_hidThread, INFINITE) == WAIT_OBJECT_0) {
-            CloseHandle(g_hidThread);
-            g_hidThread = nullptr;
-            TraceLog(L"unload hid thread joined (uninit)");
-        } else {
-            BlockUnload(L"hid thread join failed (uninit)");
+        if (GetCurrentThreadId() ==
+            g_hidThreadId.load(std::memory_order_relaxed)) {
+            BlockUnload(L"hid thread join on its own thread (uninit)");
+            return;
         }
+        if (WaitForSingleObject(g_hidThread, INFINITE) != WAIT_OBJECT_0) {
+            BlockUnload(L"hid thread join failed (uninit)");
+            return;
+        }
+        CloseHandle(g_hidThread);
+        g_hidThread = nullptr;
+        TraceLog(L"unload hid thread joined (uninit)");
+    }
+    if (g_unloadCleanupAborted.load(std::memory_order_acquire)) {
+        return;
     }
 
     DWORD uiOwner = 0;
@@ -11262,37 +11322,42 @@ void RoleUninit() {
                     g_moduleEntryCount.load(std::memory_order_acquire));
         }
 
-        uiWindow = TeardownUiOnUiThread();
+        if (!TeardownUiOnUiThread(uiWindow)) {
+            return;
+        }
     }
 
-    if (inlineUnload) {
-        RequireNoInlineUiTurns();
+    if (inlineUnload && !RequireNoInlineUiTurns()) {
+        return;
     }
 
     if (!inlineUnload && !uiWindow &&
         g_uiTurnEverUsed.load(std::memory_order_acquire)) {
         BlockUnload(L"no window to drain module entries");
+        return;
     }
 
-    RequireNoModuleCallbacks(!inlineUnload);
-
-    if (inlineUnload) {
-
-        WaitForStartAttachFrames();
-    } else if (uiWindow) {
-        WaitForAttachFramesThenDrainUi(uiWindow);
-    } else {
-
-        WaitForStartAttachFrames();
+    if (!RequireNoModuleCallbacks(!inlineUnload)) {
+        return;
+    }
+    if (!inlineUnload && uiWindow) {
+        if (!WaitForAttachFramesThenDrainUi(uiWindow)) {
+            return;
+        }
+    } else if (!WaitForStartAttachFrames()) {
+        return;
+    } else if (!inlineUnload) {
         TraceLog(L"unload teardown without a window; no ui turn");
+    }
+
+    if (!DestroyUiRendezvousWindow()) {
+        return;
     }
 
     if (g_startAttachIdle) {
         CloseHandle(g_startAttachIdle);
         g_startAttachIdle = nullptr;
     }
-
-    DestroyUiRendezvousWindow();
 
     ClearScrollerRetry();
     SwipeIpcClose(&g_ipc);
@@ -11352,65 +11417,549 @@ LONG64 PublishBridgeIntent(int32_t kind, int32_t trigger, uint32_t method,
                            uint32_t flags);
 void CancelArmedDismissForNativeShow();
 
-constexpr uintptr_t kRvaShow = 0x2516B0;
-constexpr uintptr_t kRvaHideStartAndCortana = 0x2485E0;
-constexpr uintptr_t kRvaOnStartShown = 0xF71C0;
-constexpr uintptr_t kRvaOnStartHidden = 0x692B0;
-constexpr uintptr_t kRvaOnHotkeyInvoke = 0xF6D2C;
-constexpr uintptr_t kRvaOnStartButtonPressed = 0x4934E0;
-constexpr uintptr_t kRvaDismiss = 0x25A060;
-constexpr uintptr_t kRvaShowStartView = 0xF6EC0;
-constexpr uintptr_t kRvaLauncherSlot = 0x95F0E8;
-constexpr uintptr_t kRvaLauncherIsVisible = 0x1F6790;
-constexpr uintptr_t kRvaDismissStartAndCortana = 0x499A10;
-constexpr uintptr_t kRvaDismissSynchronously = 0x48FF20;
-constexpr uintptr_t kRvaActiveZBand = 0x24C550;
-
-constexpr uint64_t kTwinuiReferenceVersion =
-    (static_cast<uint64_t>(10) << 48) |
-    (static_cast<uint64_t>(26100) << 16) | 10068;
 std::atomic<bool> g_launcherLayoutVerified{false};
 
-uint64_t ModuleFixedFileVersion(HMODULE module) {
-    using Query_t = BOOL(WINAPI*)(LPCVOID, LPCWSTR, LPVOID*, PUINT);
-    static HMODULE versionDll = LoadLibraryW(L"version.dll");
-    static Query_t query =
-        versionDll ? reinterpret_cast<Query_t>(
-                         GetProcAddress(versionDll, "VerQueryValueW"))
-                   : nullptr;
-    if (!module || !query) {
-        return 0;
+// Dynamically resolved private layout of XamlLauncher / XamlLauncherState in
+// twinui.pcshell.dll. Written once by InstallExplorerHooks on the executor
+// worker before g_launcherLayoutVerified is released; hooks and executor only
+// read them after observing g_launcherLayoutVerified == true.
+uintptr_t g_launcherStatePointerOffset = 0;
+uintptr_t g_hotkeyLauncherOffset = 0;
+uintptr_t g_hotkeyShellOpenFlagOffset = 0;
+uintptr_t g_launcherInternalStateOffset = 0;
+
+using StateIsStartWindowVisibleFn = bool (*)(void*);
+using StateIsStartVisibleFn = bool (*)(void*);
+
+StateIsStartWindowVisibleFn g_stateIsStartWindowVisible = nullptr;
+StateIsStartVisibleFn g_stateIsStartVisible = nullptr;
+std::atomic<int> g_stateWindowVisibleSlot{-1};
+std::atomic<bool> g_internalStateSanityChecked{false};
+
+bool ModuleImageBounds(HMODULE module, uintptr_t* baseOut, uintptr_t* endOut) {
+    if (!module || !baseOut || !endOut) {
+        return false;
     }
-    const HRSRC resource = FindResourceW(
-        module, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION);
-    if (!resource) {
-        return 0;
+    const auto base = reinterpret_cast<uintptr_t>(module);
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) {
+        return false;
     }
-    const HGLOBAL loaded = LoadResource(module, resource);
-    if (!loaded) {
-        return 0;
+    const auto* nt =
+        reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE ||
+        nt->OptionalHeader.SizeOfImage == 0) {
+        return false;
     }
-    const void* data = LockResource(loaded);
-    if (!data) {
-        return 0;
-    }
-    VS_FIXEDFILEINFO* info = nullptr;
-    UINT length = 0;
-    if (!query(data, L"\\", reinterpret_cast<void**>(&info), &length) ||
-        !info || length < sizeof(VS_FIXEDFILEINFO) ||
-        info->dwSignature != 0xFEEF04BD) {
-        return 0;
-    }
-    return (static_cast<uint64_t>(info->dwFileVersionMS) << 32) |
-           info->dwFileVersionLS;
+    *baseOut = base;
+    *endOut = base + nt->OptionalHeader.SizeOfImage;
+    return true;
 }
 
-constexpr uintptr_t kLauncherStatePointerOffset = 0x160;
-constexpr uintptr_t kHotkeyLauncherOffset = 0x18;
+const uint8_t* FunctionEndBound(const uint8_t* start, uintptr_t moduleBase,
+                                uintptr_t moduleEnd, size_t maxBytes,
+                                size_t minRuntimeFunctionBytes = 0) {
+    const auto addr = reinterpret_cast<uintptr_t>(start);
+    if (addr < moduleBase || addr >= moduleEnd) {
+        return start;
+    }
+    DWORD64 imageBase = 0;
+    const RUNTIME_FUNCTION* rf =
+        RtlLookupFunctionEntry(static_cast<DWORD64>(addr), &imageBase, nullptr);
+    uintptr_t bound = addr + maxBytes;
+    if (rf && imageBase == moduleBase && rf->EndAddress > rf->BeginAddress &&
+        rf->EndAddress - rf->BeginAddress >= minRuntimeFunctionBytes) {
+        const uintptr_t pdataEnd = moduleBase + rf->EndAddress;
+        if (pdataEnd > addr && pdataEnd < bound) {
+            bound = pdataEnd;
+        }
+    }
+    if (bound > moduleEnd) {
+        bound = moduleEnd;
+    }
+    return reinterpret_cast<const uint8_t*>(bound);
+}
 
-constexpr uintptr_t kHotkeyShellOpenFlagOffset = 0x161;
+bool SplitDisasmText(const char* text, char* mnemonic, size_t mnemonicCap,
+                     char* op1, size_t op1Cap, char* op2, size_t op2Cap) {
+    mnemonic[0] = '\0';
+    op1[0] = '\0';
+    op2[0] = '\0';
+    if (!text) {
+        return false;
+    }
+    const char* p = text;
+    while (*p == ' ' || *p == '\t') {
+        ++p;
+    }
+    size_t i = 0;
+    while (*p && *p != ' ' && *p != '\t') {
+        if (i + 1 < mnemonicCap) {
+            mnemonic[i++] = static_cast<char>(
+                (*p >= 'A' && *p <= 'Z') ? (*p - 'A' + 'a') : *p);
+        }
+        ++p;
+    }
+    mnemonic[i] = '\0';
+    if (i == 0) {
+        return false;
+    }
+    while (*p == ' ' || *p == '\t') {
+        ++p;
+    }
+    if (!*p) {
+        return true;
+    }
+    const char* comma = strchr(p, ',');
+    const char* op1End = comma ? comma : p + strlen(p);
+    while (op1End > p && (op1End[-1] == ' ' || op1End[-1] == '\t')) {
+        --op1End;
+    }
+    const size_t len1 = static_cast<size_t>(op1End - p);
+    const size_t copy1 = len1 + 1 < op1Cap ? len1 : op1Cap - 1;
+    for (size_t k = 0; k < copy1; ++k) {
+        const char c = p[k];
+        op1[k] = static_cast<char>((c >= 'A' && c <= 'Z') ? (c - 'A' + 'a') : c);
+    }
+    op1[copy1] = '\0';
+    if (!comma) {
+        return true;
+    }
+    p = comma + 1;
+    while (*p == ' ' || *p == '\t') {
+        ++p;
+    }
+    const char* op2End = p + strlen(p);
+    while (op2End > p && (op2End[-1] == ' ' || op2End[-1] == '\t')) {
+        --op2End;
+    }
+    const size_t len2 = static_cast<size_t>(op2End - p);
+    const size_t copy2 = len2 + 1 < op2Cap ? len2 : op2Cap - 1;
+    for (size_t k = 0; k < copy2; ++k) {
+        const char c = p[k];
+        op2[k] = static_cast<char>((c >= 'A' && c <= 'Z') ? (c - 'A' + 'a') : c);
+    }
+    op2[copy2] = '\0';
+    return true;
+}
 
-constexpr uintptr_t kLauncherInternalStateOffset = 0x28;
+struct GprNames {
+    const char* qword;
+    const char* dword;
+    const char* word;
+    const char* lowByte;
+    const char* highByte = "";
+    bool volatileOnCall = false;
+};
+
+constexpr GprNames kGprNames[] = {
+    {"rax", "eax", "ax", "al", "ah", true},
+    {"rcx", "ecx", "cx", "cl", "ch", true},
+    {"rdx", "edx", "dx", "dl", "dh", true},
+    {"rbx", "ebx", "bx", "bl", "bh"},
+    {"rbp", "ebp", "bp", "bpl"},
+    {"rsi", "esi", "si", "sil"},
+    {"rdi", "edi", "di", "dil"},
+    {"r8", "r8d", "r8w", "r8b", "", true},
+    {"r9", "r9d", "r9w", "r9b", "", true},
+    {"r10", "r10d", "r10w", "r10b", "", true},
+    {"r11", "r11d", "r11w", "r11b", "", true},
+    {"r12", "r12d", "r12w", "r12b"},
+    {"r13", "r13d", "r13w", "r13b"},
+    {"r14", "r14d", "r14w", "r14b"},
+    {"r15", "r15d", "r15w", "r15b"},
+};
+
+const GprNames* FindGpr(const char* operand) {
+    if (*operand) {
+        for (const auto& names : kGprNames) {
+            if (strcmp(operand, names.qword) == 0 ||
+                strcmp(operand, names.dword) == 0 ||
+                strcmp(operand, names.word) == 0 ||
+                strcmp(operand, names.lowByte) == 0 ||
+                strcmp(operand, names.highByte) == 0) {
+                return &names;
+            }
+        }
+    }
+    return nullptr;
+}
+
+bool WritesFirstGprOperand(const char* mnemonic) {
+    // Ignore common read-only uses. Treat other instructions conservatively
+    // as writes when their first operand names a tracked register.
+    return strcmp(mnemonic, "cmp") != 0 && strcmp(mnemonic, "test") != 0 &&
+           strcmp(mnemonic, "push") != 0 && strcmp(mnemonic, "jmp") != 0;
+}
+
+bool IsGpr64(const char* reg) {
+    const GprNames* names = FindGpr(reg);
+    return names && strcmp(reg, names->qword) == 0;
+}
+
+bool IsGpr32(const char* reg) {
+    const GprNames* names = FindGpr(reg);
+    return names && strcmp(reg, names->dword) == 0;
+}
+
+bool IsZeroImmediate(const char* operand) {
+    if (!operand || !*operand) {
+        return false;
+    }
+    char* end = nullptr;
+    const unsigned long long val = strtoull(operand, &end, 0);
+    return end != operand && *end == '\0' && val == 0;
+}
+
+bool ParseMemBaseDisp(const char* operand, const char* expectedBase,
+                      uintptr_t* dispOut) {
+    if (!operand || !expectedBase || !expectedBase[0] || !dispOut) {
+        return false;
+    }
+    const char* lbrack = strchr(operand, '[');
+    if (!lbrack) {
+        return false;
+    }
+    const char* p = lbrack + 1;
+    while (*p == ' ') {
+        ++p;
+    }
+    const size_t baseLen = strlen(expectedBase);
+    if (strncmp(p, expectedBase, baseLen) != 0) {
+        return false;
+    }
+    p += baseLen;
+    while (*p == ' ') {
+        ++p;
+    }
+    if (*p != '+') {
+        return false;
+    }
+    ++p;
+    while (*p == ' ') {
+        ++p;
+    }
+    char* end = nullptr;
+    const unsigned long long disp = strtoull(p, &end, 0);
+    if (end == p) {
+        return false;
+    }
+    while (*end == ' ') {
+        ++end;
+    }
+    if (*end != ']') {
+        return false;
+    }
+    *dispOut = static_cast<uintptr_t>(disp);
+    return true;
+}
+
+bool ExtractStatePointerOffset(void* fn, uintptr_t moduleBase,
+                               uintptr_t moduleEnd, uintptr_t* offsetOut) {
+    if (!fn || !offsetOut) {
+        return false;
+    }
+    const auto* p = reinterpret_cast<const uint8_t*>(fn);
+    const uint8_t* bound = FunctionEndBound(p, moduleBase, moduleEnd, 0x80);
+    for (int step = 0; step < 20 && p < bound; ++step) {
+        if (bound - p >= 2 && p[0] == 0xCC && p[1] == 0xCC) {
+            break;
+        }
+        WH_DISASM_RESULT disasm{};
+        if (!Wh_Disasm(const_cast<uint8_t*>(p), &disasm) ||
+            disasm.length == 0 ||
+            disasm.length > static_cast<size_t>(bound - p)) {
+            return false;
+        }
+        char mnem[24], op1[48], op2[48];
+        if (SplitDisasmText(disasm.text, mnem, sizeof(mnem), op1, sizeof(op1),
+                            op2, sizeof(op2))) {
+            if (strcmp(mnem, "ret") == 0 || strcmp(mnem, "call") == 0) {
+                break;
+            }
+            uintptr_t disp = 0;
+            if (strcmp(mnem, "mov") == 0 && IsGpr64(op1) &&
+                ParseMemBaseDisp(op2, "rcx", &disp) && disp >= 0x10 &&
+                disp <= 0x1000 && (disp % sizeof(void*)) == 0) {
+                *offsetOut = disp;
+                return true;
+            }
+            // A load can use the original rcx even when it writes rcx itself.
+            const GprNames* dest = FindGpr(op1);
+            if (dest && strcmp(dest->qword, "rcx") == 0 &&
+                WritesFirstGprOperand(mnem)) {
+                break;
+            }
+        }
+        p += disasm.length;
+    }
+    return false;
+}
+
+bool ExtractInternalStateOffset(void* fn, uintptr_t moduleBase,
+                                uintptr_t moduleEnd, uintptr_t* offsetOut) {
+    if (!fn || !offsetOut) {
+        return false;
+    }
+    const auto* p = reinterpret_cast<const uint8_t*>(fn);
+    const uint8_t* bound = FunctionEndBound(p, moduleBase, moduleEnd, 0x60);
+    for (int step = 0; step < 12 && p < bound; ++step) {
+        if (bound - p >= 2 && p[0] == 0xCC && p[1] == 0xCC) {
+            break;
+        }
+        WH_DISASM_RESULT disasm{};
+        if (!Wh_Disasm(const_cast<uint8_t*>(p), &disasm) ||
+            disasm.length == 0 ||
+            disasm.length > static_cast<size_t>(bound - p)) {
+            return false;
+        }
+        char mnem[24], op1[48], op2[48];
+        if (SplitDisasmText(disasm.text, mnem, sizeof(mnem), op1, sizeof(op1),
+                            op2, sizeof(op2))) {
+            if (strcmp(mnem, "ret") == 0) {
+                break;
+            }
+            uintptr_t disp = 0;
+            if (strcmp(mnem, "mov") == 0 && IsGpr32(op1) &&
+                ParseMemBaseDisp(op2, "rcx", &disp) && disp >= 0x08 &&
+                disp <= 0x400 && (disp % sizeof(uint32_t)) == 0) {
+                *offsetOut = disp;
+                return true;
+            }
+        }
+        p += disasm.length;
+    }
+    return false;
+}
+
+const uint8_t* ForwardBranchTarget(const uint8_t* instruction, size_t length,
+                                   const uint8_t* bound) {
+    int32_t displacement = 0;
+    const uint8_t opcode = instruction[0];
+    if (length == 2 && (opcode == 0xEB || (opcode >= 0x70 && opcode <= 0x7F))) {
+        displacement = static_cast<int8_t>(instruction[1]);
+    } else if ((length == 5 && opcode == 0xE9) ||
+               (length == 6 && opcode == 0x0F && instruction[1] >= 0x80 &&
+                instruction[1] <= 0x8F)) {
+        memcpy(&displacement, instruction + length - sizeof(displacement),
+               sizeof(displacement));
+    } else {
+        return nullptr;
+    }
+    const uint8_t* next = instruction + length;
+    return displacement >= 0 && displacement < bound - next
+               ? next + displacement
+               : nullptr;
+}
+
+struct HotkeyScanState {
+    const GprNames* savedThis = nullptr;
+    bool rcxClobbered = false;
+    std::array<uint8_t, ARRAYSIZE(kGprNames)> zeroedBytes{};
+    uintptr_t pendingFlagDisp = 0;
+    int flagCmpDeadline = 0;
+
+    void Merge(const HotkeyScanState& other) {
+        if (savedThis != other.savedThis) {
+            savedThis = nullptr;
+        }
+        rcxClobbered |= other.rcxClobbered;
+        for (size_t i = 0; i < zeroedBytes.size(); ++i) {
+            zeroedBytes[i] &= other.zeroedBytes[i];
+        }
+        if (!savedThis || pendingFlagDisp != other.pendingFlagDisp) {
+            pendingFlagDisp = 0;
+        }
+        flagCmpDeadline = std::min(flagCmpDeadline, other.flagCmpDeadline);
+    }
+};
+
+bool ExtractHotkeyOffsets(void* fn, uintptr_t moduleBase, uintptr_t moduleEnd,
+                          uintptr_t statePtrOffset, uintptr_t* launcherOffsetOut,
+                          uintptr_t* shellOpenFlagOffsetOut) {
+    if (!fn || !launcherOffsetOut || !shellOpenFlagOffsetOut) {
+        return false;
+    }
+    constexpr size_t kMaxHotkeyBytes = 0x400;
+    const auto* start = reinterpret_cast<const uint8_t*>(fn);
+    // Short chained runtime entries may cover only the first block.
+    const uint8_t* bound =
+        FunctionEndBound(start, moduleBase, moduleEnd, kMaxHotkeyBytes, 0x180);
+
+    // One bounded forward scan. A write on one branch cannot erase a saved
+    // this pointer on a branch which jumped over it (or prove a register zero
+    // at a join where another path did not).
+    std::array<std::optional<HotkeyScanState>, kMaxHotkeyBytes> incoming{};
+    std::optional<HotkeyScanState> scan{std::in_place};
+    constexpr uint8_t kLowByteZero = 1;
+    constexpr uint8_t kHighByteZero = 2;
+    bool haveOuterState = false;
+    uintptr_t outerStateOffset = 0;
+    bool haveLauncher = false;
+    uintptr_t launcherOffset = 0;
+    bool haveFlag = false;
+    uintptr_t flagOffset = 0;
+
+    const uint8_t* p = start;
+    for (int step = 0; step < 256 && p < bound; ++step) {
+        if (bound - p >= 2 && p[0] == 0xCC && p[1] == 0xCC) {
+            break;
+        }
+        WH_DISASM_RESULT disasm{};
+        if (!Wh_Disasm(const_cast<uint8_t*>(p), &disasm) ||
+            disasm.length == 0 ||
+            disasm.length > static_cast<size_t>(bound - p)) {
+            return false;
+        }
+        if (const auto& branch = incoming[p - start]; branch) {
+            if (scan) {
+                scan->Merge(*branch);
+            } else {
+                scan = branch;
+            }
+        }
+        if (!scan) {
+            p += disasm.length;
+            continue;
+        }
+        char mnem[24], op1[48], op2[48];
+        if (SplitDisasmText(disasm.text, mnem, sizeof(mnem), op1, sizeof(op1),
+                            op2, sizeof(op2))) {
+            auto& [savedThis, rcxClobbered, zeroedBytes, pendingFlagDisp,
+                   flagCmpDeadline] = *scan;
+            const GprNames* dest = FindGpr(op1);
+            const GprNames* source = FindGpr(op2);
+            const bool mov = strcmp(mnem, "mov") == 0;
+            const bool call = strcmp(mnem, "call") == 0;
+
+            uintptr_t disp = 0;
+            if (!haveOuterState && mov && IsGpr64(op1)) {
+                const bool fromRcx =
+                    !rcxClobbered && ParseMemBaseDisp(op2, "rcx", &disp);
+                const bool fromSaved =
+                    !fromRcx && savedThis &&
+                    ParseMemBaseDisp(op2, savedThis->qword, &disp);
+                if ((fromRcx || fromSaved) && disp >= statePtrOffset &&
+                    disp <= 0x1000 && (disp % sizeof(void*)) == 0) {
+                    haveOuterState = true;
+                    outerStateOffset = disp;
+                }
+            }
+
+            if (!haveLauncher && strcmp(mnem, "lea") == 0 &&
+                strcmp(op1, "rcx") == 0) {
+                const bool fromSaved =
+                    savedThis && ParseMemBaseDisp(op2, savedThis->qword, &disp);
+                const bool fromRcx =
+                    !fromSaved && !rcxClobbered &&
+                    ParseMemBaseDisp(op2, "rcx", &disp);
+                if ((fromSaved || fromRcx) && disp > 0 && disp <= 0x200 &&
+                    (disp % sizeof(void*)) == 0) {
+                    haveLauncher = true;
+                    launcherOffset = disp;
+                }
+            }
+
+            if (savedThis && !haveFlag) {
+                if (pendingFlagDisp && step <= flagCmpDeadline && mov &&
+                    strstr(op1, "byte ptr") &&
+                    ParseMemBaseDisp(op1, savedThis->qword, &disp) &&
+                    disp == pendingFlagDisp) {
+                    uint8_t sourceByte = 0;
+                    if (source && strcmp(op2, source->lowByte) == 0) {
+                        sourceByte = kLowByteZero;
+                    } else if (source && strcmp(op2, source->highByte) == 0) {
+                        sourceByte = kHighByteZero;
+                    }
+                    const bool sourceZero =
+                        sourceByte && (zeroedBytes[source - kGprNames] &
+                                       sourceByte);
+                    if (IsZeroImmediate(op2) || sourceZero) {
+                        haveFlag = true;
+                        flagOffset = disp;
+                    }
+                }
+                if (!haveFlag && strcmp(mnem, "cmp") == 0 &&
+                    strstr(op1, "byte ptr") != nullptr &&
+                    ParseMemBaseDisp(op1, savedThis->qword, &disp) &&
+                    IsZeroImmediate(op2) && disp >= 0x10 && disp <= 0x400) {
+                    pendingFlagDisp = disp;
+                    flagCmpDeadline = step + 4;
+                }
+            }
+
+            const bool writesDest = dest && WritesFirstGprOperand(mnem);
+            const bool savesThis = !rcxClobbered && !savedThis && mov &&
+                                   strcmp(op2, "rcx") == 0 && IsGpr64(op1) &&
+                                   strcmp(op1, "rcx") != 0;
+            const bool writesSource = source && strcmp(mnem, "xchg") == 0;
+            if (savedThis &&
+                ((writesDest && dest == savedThis) ||
+                 (writesSource && source == savedThis) ||
+                (call && savedThis->volatileOnCall))) {
+                savedThis = nullptr;
+                pendingFlagDisp = 0;
+            }
+            if (savesThis) {
+                savedThis = dest;
+            }
+            if (writesDest) {
+                uint8_t& knownZero = zeroedBytes[dest - kGprNames];
+                knownZero = 0;
+                if (strcmp(mnem, "xor") == 0 && strcmp(op1, op2) == 0) {
+                    if (strcmp(op1, dest->highByte) == 0) {
+                        knownZero = kHighByteZero;
+                    } else if (strcmp(op1, dest->lowByte) == 0) {
+                        knownZero = kLowByteZero;
+                    } else {
+                        knownZero = kLowByteZero | kHighByteZero;
+                    }
+                }
+            }
+            if (writesSource) {
+                zeroedBytes[source - kGprNames] = 0;
+            }
+            if (call) {
+                for (const auto& reg : kGprNames) {
+                    if (reg.volatileOnCall) {
+                        zeroedBytes[&reg - kGprNames] = 0;
+                    }
+                }
+            }
+            if (call || (writesDest && strcmp(dest->qword, "rcx") == 0) ||
+                (writesSource && strcmp(source->qword, "rcx") == 0)) {
+                rcxClobbered = true;
+            }
+            if (haveOuterState && haveLauncher && haveFlag) {
+                break;
+            }
+            if (const auto* target =
+                    ForwardBranchTarget(p, disasm.length, bound)) {
+                auto& branch = incoming[target - start];
+                if (branch) {
+                    branch->Merge(*scan);
+                } else {
+                    branch = scan;
+                }
+            }
+            if (strcmp(mnem, "jmp") == 0 || strcmp(mnem, "ret") == 0 ||
+                strcmp(mnem, "int3") == 0) {
+                scan.reset();
+            }
+        }
+        p += disasm.length;
+    }
+
+    if (!haveOuterState || !haveLauncher || !haveFlag) {
+        return false;
+    }
+    if (outerStateOffset != launcherOffset + statePtrOffset) {
+        return false;
+    }
+    *launcherOffsetOut = launcherOffset;
+    *shellOpenFlagOffsetOut = flagOffset;
+    return true;
+}
 
 constexpr wchar_t kTwinuiModuleName[] = L"twinui.pcshell.dll";
 
@@ -11527,7 +12076,6 @@ class ExecDepthGuard {
 HANDLE g_execWorker = nullptr;
 DWORD g_execWorkerId = 0;
 
-extern "C" IMAGE_DOS_HEADER __ImageBase;
 constexpr wchar_t kExecClassName[] = L"WindhawkSwipeFor10Start.Executor";
 bool g_execClassRegistered = false;
 HINSTANCE g_execClassInstance = nullptr;
@@ -11768,38 +12316,119 @@ bool OwnTakeExternalForward(uint32_t method) {
 }
 
 void* OwnStateOf(void* launcher) {
-    if (!launcher) {
+    if (!launcher || g_launcherStatePointerOffset == 0) {
         return nullptr;
     }
     return *reinterpret_cast<void* const*>(
-        static_cast<const uint8_t*>(launcher) + kLauncherStatePointerOffset);
+        static_cast<const uint8_t*>(launcher) + g_launcherStatePointerOffset);
 }
 
 bool LauncherStateReady(uint64_t state) {
     return state > kLauncherStateReadyFloor;
 }
 
+void PublishExecutorCapability(const wchar_t* reason);
+
+void SetLauncherHookGates(bool enabled) {
+    g_closeHookEnabled.store(enabled, std::memory_order_relaxed);
+    g_ownPrimitivesEnabled.store(enabled, std::memory_order_relaxed);
+    g_ownWinEnabled.store(enabled, std::memory_order_relaxed);
+    g_ownButtonEnabled.store(enabled, std::memory_order_relaxed);
+    g_ownEventsEnabled.store(enabled, std::memory_order_relaxed);
+    g_callersVerified.store(enabled, std::memory_order_relaxed);
+}
+
+void RevokeLauncherLayout(const wchar_t* reason) {
+    const bool wasVerified =
+        g_launcherLayoutVerified.exchange(false, std::memory_order_acq_rel);
+    SetLauncherHookGates(false);
+    if (wasVerified) {
+        TraceLog(L"exec launcher layout unverified reason=%s native=1", reason);
+        PublishExecutorCapability(reason);
+    }
+}
+
+int EnsureStateVtableVerified(void* state) {
+    if (!g_launcherLayoutVerified.load(std::memory_order_acquire) ||
+        !LauncherStateReady(reinterpret_cast<uintptr_t>(state))) {
+        return -1;
+    }
+    const int cachedSlot =
+        g_stateWindowVisibleSlot.load(std::memory_order_acquire);
+    if (cachedSlot >= 0) {
+        return cachedSlot;
+    }
+
+    void** vtable = nullptr;
+    void* entries[32]{};
+    if (!ReadProcessMemory(GetCurrentProcess(), state, &vtable, sizeof(vtable),
+                           nullptr) ||
+        !vtable ||
+        !ReadProcessMemory(GetCurrentProcess(), vtable, entries, sizeof(entries),
+                           nullptr)) {
+        RevokeLauncherLayout(L"vtable-mismatch");
+        return -1;
+    }
+
+    int windowVisibleSlot = -1;
+    bool stateVisibleFound = false;
+    for (int i = 0; i < static_cast<int>(ARRAYSIZE(entries)); ++i) {
+        if (entries[i] == reinterpret_cast<void*>(g_stateIsStartWindowVisible)) {
+            if (windowVisibleSlot >= 0) {
+                RevokeLauncherLayout(L"vtable-mismatch");
+                return -1;
+            }
+            windowVisibleSlot = i;
+        }
+        stateVisibleFound |=
+            entries[i] == reinterpret_cast<void*>(g_stateIsStartVisible);
+    }
+    if (windowVisibleSlot < 0 || !stateVisibleFound) {
+        RevokeLauncherLayout(L"vtable-mismatch");
+        return -1;
+    }
+    int expectedSlot = -1;
+    if (!g_stateWindowVisibleSlot.compare_exchange_strong(expectedSlot,
+                                                          windowVisibleSlot) &&
+        expectedSlot != windowVisibleSlot) {
+        RevokeLauncherLayout(L"vtable-mismatch");
+        return -1;
+    }
+    return windowVisibleSlot;
+}
+
 bool OwnIsVisible(void* state) {
-    if (!LauncherStateReady(
-            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(state)))) {
+    const int slot = EnsureStateVtableVerified(state);
+    if (slot < 0 || !g_launcherLayoutVerified.load(std::memory_order_acquire)) {
         return false;
     }
     void** vtable = *reinterpret_cast<void***>(state);
-    if (!vtable) {
+    if (!vtable ||
+        vtable[slot] != reinterpret_cast<void*>(g_stateIsStartWindowVisible)) {
+        RevokeLauncherLayout(L"vtable-mismatch");
         return false;
     }
-    const auto fn =
-        reinterpret_cast<bool (*)(void*)>(vtable[0x70 / sizeof(void*)]);
-    return fn && fn(state);
+    return reinterpret_cast<StateIsStartWindowVisibleFn>(vtable[slot])(state);
 }
 
-uint32_t OwnInternalState(void* state) {
-    if (!LauncherStateReady(
-            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(state)))) {
-        return 0;
+std::optional<uint32_t> OwnInternalState(void* state) {
+    if (EnsureStateVtableVerified(state) < 0) {
+        return std::nullopt;
     }
-    return *reinterpret_cast<const volatile uint32_t*>(
-        static_cast<const uint8_t*>(state) + kLauncherInternalStateOffset);
+    const auto* address =
+        static_cast<const uint8_t*>(state) + g_launcherInternalStateOffset;
+    if (g_internalStateSanityChecked.load(std::memory_order_acquire)) {
+        return *reinterpret_cast<const volatile uint32_t*>(address);
+    }
+    uint32_t value = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), address, &value, sizeof(value),
+                           nullptr) ||
+        value > 31) {
+        RevokeLauncherLayout(L"runtime-sanity");
+        return std::nullopt;
+    }
+    g_internalStateSanityChecked.store(true, std::memory_order_release);
+    return value;
 }
 
 OwnCaller OwnCallerNow() {
@@ -11816,13 +12445,14 @@ struct OwnSnapshot {
 };
 
 OwnSnapshot OwnSyncState(void* state) {
-    const uint64_t raw =
-        static_cast<uint64_t>(reinterpret_cast<uintptr_t>(state));
-    if (!LauncherStateReady(raw)) {
+    const auto internal = OwnInternalState(state);
+    if (!internal) {
         return OwnSnapshot{false, false, 0};
     }
     const bool shellOpen = OwnIsVisible(state);
-    const uint32_t internal = OwnInternalState(state);
+    if (!g_launcherLayoutVerified.load(std::memory_order_acquire)) {
+        return OwnSnapshot{false, false, 0};
+    }
 
     bool resync = false;
     {
@@ -11838,7 +12468,7 @@ OwnSnapshot OwnSyncState(void* state) {
         TraceLog(L"own state resync cached=%d shell=%d", shellOpen ? 0 : 1,
                 shellOpen ? 1 : 0);
     }
-    return OwnSnapshot{true, shellOpen, internal};
+    return OwnSnapshot{true, shellOpen, *internal};
 }
 
 OwnSnapshot OwnSync(void* launcher) {
@@ -11859,6 +12489,9 @@ void OwnResyncFromState(void* state) {
         return;
     }
     const bool shellOpen = OwnIsVisible(state);
+    if (!g_launcherLayoutVerified.load(std::memory_order_acquire)) {
+        return;
+    }
     bool resync = false;
     {
         AcquireSRWLockExclusive(&g_ownLock);
@@ -12010,6 +12643,7 @@ bool ExecutorCapabilityNow() {
     if (!ExecutorWorkerReady() ||
         g_execDispatchClosed.load(std::memory_order_acquire) ||
         !g_launcherProven.load(std::memory_order_acquire) ||
+        !g_explorerSymbolsReady.load(std::memory_order_acquire) ||
         !g_launcherLayoutVerified.load(std::memory_order_acquire)) {
         return false;
     }
@@ -12232,15 +12866,19 @@ bool ClickAwayReopensNow() {
         return false;
     }
 
-    // Only the menu's own window or the desktop can reverse a close; a click on
-    // another app keeps its close.
+    // Only the menu's own window or the shell Explorer's desktop can reverse a
+    // close; a click on another app keeps its close.
     DWORD pid = 0;
     GetWindowThreadProcessId(root, &pid);
     if (pid != 0 && pid == SwipeIpcPeerPid(&g_ipc)) {
         return true;
     }
-    return root == GetShellWindow() || wcscmp(className, L"Progman") == 0 ||
-           wcscmp(className, L"WorkerW") == 0;
+    if (root == GetShellWindow()) {
+        return true;
+    }
+    return pid == GetCurrentProcessId() &&
+           (wcscmp(className, L"Progman") == 0 ||
+            wcscmp(className, L"WorkerW") == 0);
 }
 
 void HideStartAndCortana_Hook(void* self, uint32_t method) {
@@ -12260,7 +12898,12 @@ void HideStartAndCortana_Hook(void* self, uint32_t method) {
         ProveLauncherEntry(L"clickaway");
     }
     if (t_execCall > 0) {
-        const uint32_t execState = OwnInternalState(self);
+        const auto internal = OwnInternalState(self);
+        if (!internal) {
+            callOriginal();
+            return;
+        }
+        const uint32_t execState = *internal;
         const OwnCaller execCaller = OwnCallerNow();
 
         if (method == kDismissMethodClickAway &&
@@ -12350,7 +12993,12 @@ void HideStartAndCortana_Hook(void* self, uint32_t method) {
         return;
     }
 
-    const uint32_t currentState = OwnInternalState(self);
+    const auto internal = OwnInternalState(self);
+    if (!internal) {
+        callOriginal();
+        return;
+    }
+    const uint32_t currentState = *internal;
 
     if (caller == OwnCaller::ClickAway &&
         method == kDismissMethodClickAway &&
@@ -13803,7 +14451,16 @@ OnHotkeyInvoke_t OnHotkeyInvoke_Original = nullptr;
 HRESULT OnHotkeyInvoke_Hook(void* self, uint32_t flags) {
     uint32_t admittingEpoch = 0;
     if (!g_ownWinEnabled.load(std::memory_order_relaxed) ||
-        g_disabled.load(std::memory_order_relaxed)) {
+        g_disabled.load(std::memory_order_relaxed) ||
+        !g_launcherLayoutVerified.load(std::memory_order_acquire)) {
+        return OnHotkeyInvoke_Original ? OnHotkeyInvoke_Original(self, flags)
+                                       : S_OK;
+    }
+
+    const uint8_t shellOpenFlag =
+        static_cast<const uint8_t*>(self)[g_hotkeyShellOpenFlagOffset];
+    if (shellOpenFlag > 1) {
+        RevokeLauncherLayout(L"runtime-sanity");
         return OnHotkeyInvoke_Original ? OnHotkeyInvoke_Original(self, flags)
                                        : S_OK;
     }
@@ -13816,7 +14473,7 @@ HRESULT OnHotkeyInvoke_Hook(void* self, uint32_t flags) {
                                        : S_OK;
     }
 
-    void* launcher = static_cast<uint8_t*>(self) + kHotkeyLauncherOffset;
+    void* launcher = static_cast<uint8_t*>(self) + g_hotkeyLauncherOffset;
     const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     const bool control = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
     const bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
@@ -13851,7 +14508,7 @@ HRESULT OnHotkeyInvoke_Hook(void* self, uint32_t flags) {
                                        : S_OK;
     }
 
-    if (static_cast<const uint8_t*>(self)[kHotkeyShellOpenFlagOffset] != 0) {
+    if (shellOpenFlag != 0) {
 
         TraceLog(L"own win pass reason=shell-open-flag");
         return OnHotkeyInvoke_Original ? OnHotkeyInvoke_Original(self, flags)
@@ -14132,209 +14789,265 @@ HRESULT ActiveZBand_Hook(void* self, unsigned long a, unsigned long b,
                                 : E_FAIL;
 }
 
-enum class ExplorerHookOutcome {
-    Settled,
-    VersionRefused,
-    Unresolved,
-};
-
-ExplorerHookOutcome InstallExplorerHooks(HMODULE module) {
+void InstallExplorerHooks(HMODULE module) {
     if (!module) {
-        return ExplorerHookOutcome::Unresolved;
+        return;
     }
 
     AcquireSRWLockExclusive(&g_explorerSymbolLock);
     HMODULE expected = nullptr;
-    if (!g_explorerSymbolClaim.compare_exchange_strong(expected, module)) {
-        ReleaseSRWLockExclusive(&g_explorerSymbolLock);
-        return ExplorerHookOutcome::Unresolved;
-    }
-    if (g_disabled.load(std::memory_order_relaxed)) {
-        ReleaseSRWLockExclusive(&g_explorerSymbolLock);
-        return ExplorerHookOutcome::Unresolved;
+    const bool claimed = !g_disabled.load(std::memory_order_relaxed) &&
+                         g_explorerSymbolClaim.compare_exchange_strong(
+                             expected, module);
+    ReleaseSRWLockExclusive(&g_explorerSymbolLock);
+    if (!claimed) {
+        return;
     }
 
-    const uint64_t version = ModuleFixedFileVersion(module);
-    if (version != kTwinuiReferenceVersion) {
-        g_launcherLayoutVerified.store(false, std::memory_order_release);
-        g_explorerSymbolsRefused.store(true, std::memory_order_release);
-        TraceLog(L"exec launcher layout unverified version=%u.%u.%u.%u matches=0 "
-                L"native=1 reason=version skipped=version",
-                static_cast<unsigned>((version >> 48) & 0xFFFF),
-                static_cast<unsigned>((version >> 32) & 0xFFFF),
-                static_cast<unsigned>((version >> 16) & 0xFFFF),
-                static_cast<unsigned>(version & 0xFFFF));
-        Wh_Log(L"twinui.pcshell.dll fixed version %u.%u.%u.%u is not the "
-               L"verified reference %u.%u.%u.%u; symbols were not requested and "
-               L"every press stays native",
-               static_cast<unsigned>((version >> 48) & 0xFFFF),
-               static_cast<unsigned>((version >> 32) & 0xFFFF),
-               static_cast<unsigned>((version >> 16) & 0xFFFF),
-               static_cast<unsigned>(version & 0xFFFF),
-               static_cast<unsigned>((kTwinuiReferenceVersion >> 48) & 0xFFFF),
-               static_cast<unsigned>((kTwinuiReferenceVersion >> 32) & 0xFFFF),
-               static_cast<unsigned>((kTwinuiReferenceVersion >> 16) & 0xFFFF),
-               static_cast<unsigned>(kTwinuiReferenceVersion & 0xFFFF));
-        ReleaseSRWLockExclusive(&g_explorerSymbolLock);
-        PublishExecutorCapability(L"symbols-refused");
-        return ExplorerHookOutcome::VersionRefused;
-    }
     TraceLog(L"exec launcher symbols begin module=%p", module);
+
+    void* targetShow = nullptr;
+    void* targetHideStartAndCortana = nullptr;
+    void* targetOnStartShown = nullptr;
+    void* targetOnStartHidden = nullptr;
+    void* targetOnHotkeyInvoke = nullptr;
+    void* targetOnStartButtonPressed = nullptr;
+    void* targetDismiss = nullptr;
+    void* targetShowStartView = nullptr;
+    void* targetDismissStartAndCortana = nullptr;
+    void* targetDismissSynchronously = nullptr;
+    void* targetActiveZBand = nullptr;
 
     // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {{L"public: virtual long __cdecl "
           L"CStartExperienceManager::Show(unsigned char,unsigned char,"
           L"unsigned int)"},
-         &Show_Original, &Show_Hook},
+         &targetShow, nullptr},
         {{L"public: virtual void __cdecl "
           L"XamlLauncherState::HideStartAndCortana(enum "
           L"IMMERSIVELAUNCHERDISMISSMETHOD)"},
-         &HideStartAndCortana_Original, &HideStartAndCortana_Hook},
+         &targetHideStartAndCortana, nullptr},
         {{L"public: long __cdecl XamlLauncherState::OnStartShown(struct "
           L"Windows::Internal::Shell::Experience::IStartExperienceManager *,"
           L"struct IInspectable *)"},
-         &OnStartShown_Original, &OnStartShown_Hook},
+         &targetOnStartShown, nullptr},
         {{L"public: long __cdecl XamlLauncherState::OnStartHidden(struct "
           L"Windows::Internal::Shell::Experience::IStartExperienceManager *,"
           L"struct IInspectable *)"},
-         &OnStartHidden_Original, &OnStartHidden_Hook},
+         &targetOnStartHidden, nullptr},
         {{L"private: long __cdecl XamlLauncher::OnHotkeyInvoke(enum "
           L"IMMERSIVELAUNCHERSHOWFLAGS)"},
-         &OnHotkeyInvoke_Original, &OnHotkeyInvoke_Hook},
+         &targetOnHotkeyInvoke, nullptr},
         {{L"public: virtual long __cdecl "
           L"XamlLauncher::OnStartButtonPressed(enum "
           L"IMMERSIVELAUNCHERSHOWMETHOD,enum IMMERSIVELAUNCHERDISMISSMETHOD)"},
-         &OnStartButtonPressed_Original, &OnStartButtonPressed_Hook},
+         &targetOnStartButtonPressed, nullptr},
         {{L"public: virtual long __cdecl XamlLauncher::Dismiss(enum "
           L"IMMERSIVELAUNCHERDISMISSMETHOD)"},
-         &Dismiss_Original, &Dismiss_Hook},
+         &targetDismiss, nullptr},
         {{L"public: virtual long __cdecl XamlLauncher::ShowStartView(enum "
           L"IMMERSIVELAUNCHERSHOWMETHOD,enum IMMERSIVELAUNCHERSHOWFLAGS)"},
-         &ShowStartView_Original, &ShowStartView_Hook},
+         &targetShowStartView, nullptr},
         {{L"public: virtual void __cdecl "
           L"XamlLauncherState::DismissStartAndCortana(enum "
           L"IMMERSIVELAUNCHERDISMISSMETHOD)"},
-         &DismissStartAndCortana_Original, &DismissStartAndCortana_Hook},
+         &targetDismissStartAndCortana, nullptr},
         {{L"public: virtual long __cdecl "
           L"XamlLauncher::DismissSynchronouslyWithoutTransition(void)"},
-         &DismissSynchronously_Original, &DismissSynchronously_Hook},
+         &targetDismissSynchronously, nullptr},
         {{L"public: virtual long __cdecl "
           L"ImmersiveMonitorHelper::ActiveZBandChangedForMonitor(unsigned "
           L"long,unsigned long,struct IImmersiveMonitor *,"
           L"enum MODE_CHANGE_REASON)"},
-         &ActiveZBand_Original, &ActiveZBand_Hook},
+         &targetActiveZBand, nullptr},
         {{L"private: static class XamlLauncher * XamlLauncher::s_pLauncher"},
          &g_launcherSlot, nullptr},
         {{L"public: virtual long __cdecl XamlLauncher::IsVisible(int *)"},
          &g_launcherIsVisible, nullptr},
+        {{L"public: virtual bool __cdecl "
+          L"XamlLauncherState::IsStartWindowVisible(void)"},
+         &g_stateIsStartWindowVisible, nullptr},
+        {{L"public: virtual bool __cdecl "
+          L"XamlLauncherState::IsStartVisible(void)"},
+         &g_stateIsStartVisible, nullptr},
     };
-    const bool hooked =
+    const bool resolved =
         WindhawkUtils::HookSymbols(module, symbolHooks, ARRAYSIZE(symbolHooks));
 
-    if (!hooked || !Show_Original || !HideStartAndCortana_Original ||
-        !OnStartShown_Original || !OnStartHidden_Original ||
-        !OnHotkeyInvoke_Original || !OnStartButtonPressed_Original ||
-        !Dismiss_Original || !ShowStartView_Original ||
-        !DismissStartAndCortana_Original || !DismissSynchronously_Original ||
-        !ActiveZBand_Original || !g_launcherSlot || !g_launcherIsVisible) {
-        g_explorerSymbolClaim.store(nullptr, std::memory_order_release);
+    if (!resolved || !targetShow || !targetHideStartAndCortana ||
+        !targetOnStartShown || !targetOnStartHidden || !targetOnHotkeyInvoke ||
+        !targetOnStartButtonPressed || !targetDismiss || !targetShowStartView ||
+        !targetDismissStartAndCortana || !targetDismissSynchronously ||
+        !targetActiveZBand || !g_launcherSlot || !g_launcherIsVisible ||
+        !g_stateIsStartWindowVisible || !g_stateIsStartVisible) {
+        g_launcherLayoutVerified.store(false, std::memory_order_release);
+        g_explorerSymbolsRefused.store(true, std::memory_order_release);
+        TraceLog(L"exec launcher symbols unresolved attempts=1 "
+                 L"name=twinui.pcshell.dll native=1 hooks=0");
+        PublishExecutorCapability(L"symbols-refused");
+        return;
+    }
+
+    uintptr_t moduleBase = 0;
+    uintptr_t moduleEnd = 0;
+    uintptr_t stateOffDismiss = 0;
+    uintptr_t stateOffVisible = 0;
+    uintptr_t hotkeyLauncherOff = 0;
+    uintptr_t hotkeyFlagOff = 0;
+    uintptr_t internalStateOff = 0;
+    const wchar_t* layoutReason = L"none";
+
+    const bool boundsOk = ModuleImageBounds(module, &moduleBase, &moduleEnd);
+    const bool stateDismissOk =
+        boundsOk &&
+        ExtractStatePointerOffset(targetDismiss, moduleBase, moduleEnd,
+                                  &stateOffDismiss);
+    const bool stateVisibleOk =
+        boundsOk &&
+        ExtractStatePointerOffset(reinterpret_cast<void*>(g_launcherIsVisible),
+                                  moduleBase, moduleEnd, &stateOffVisible);
+    const bool stateMatch =
+        stateDismissOk && stateVisibleOk && stateOffDismiss == stateOffVisible;
+    const bool hotkeyOk =
+        stateMatch &&
+        ExtractHotkeyOffsets(targetOnHotkeyInvoke, moduleBase, moduleEnd,
+                             stateOffDismiss,
+                             &hotkeyLauncherOff, &hotkeyFlagOff);
+    const bool internalOk =
+        boundsOk &&
+        ExtractInternalStateOffset(
+            reinterpret_cast<void*>(g_stateIsStartVisible), moduleBase,
+            moduleEnd, &internalStateOff);
+
+    const bool layoutVerified = stateMatch && hotkeyOk && internalOk;
+    if (!layoutVerified) {
+        if (!boundsOk) {
+            layoutReason = L"pe-bounds";
+        } else if (!stateDismissOk || !stateVisibleOk) {
+            layoutReason = L"state-offset";
+        } else if (!stateMatch) {
+            layoutReason = L"state-mismatch";
+        } else if (!hotkeyOk) {
+            layoutReason = L"hotkey-offsets";
+        } else {
+            layoutReason = L"internal-state";
+        }
+        g_launcherLayoutVerified.store(false, std::memory_order_release);
+        g_explorerSymbolsRefused.store(true, std::memory_order_release);
+        TraceLog(L"exec launcher layout unverified native=1 reason=%s "
+                L"state_d=0x%llX state_v=0x%llX hotkey=0x%llX flag=0x%llX "
+                L"internal=0x%llX",
+                layoutReason, static_cast<unsigned long long>(stateOffDismiss),
+                static_cast<unsigned long long>(stateOffVisible),
+                static_cast<unsigned long long>(hotkeyLauncherOff),
+                static_cast<unsigned long long>(hotkeyFlagOff),
+                static_cast<unsigned long long>(internalStateOff));
+        Wh_Log(L"twinui.pcshell.dll runtime layout probe failed (%s); no "
+               L"hooks were registered and every press stays native",
+               layoutReason);
+        PublishExecutorCapability(L"layout-refused");
+        return;
+    }
+
+    struct FunctionHook {
+        void* target;
+        void* detour;
+        void** original;
+    };
+    const FunctionHook hooks[] = {
+        {targetShow, reinterpret_cast<void*>(&Show_Hook),
+         reinterpret_cast<void**>(&Show_Original)},
+        {targetHideStartAndCortana,
+         reinterpret_cast<void*>(&HideStartAndCortana_Hook),
+         reinterpret_cast<void**>(&HideStartAndCortana_Original)},
+        {targetOnStartShown, reinterpret_cast<void*>(&OnStartShown_Hook),
+         reinterpret_cast<void**>(&OnStartShown_Original)},
+        {targetOnStartHidden, reinterpret_cast<void*>(&OnStartHidden_Hook),
+         reinterpret_cast<void**>(&OnStartHidden_Original)},
+        {targetOnHotkeyInvoke, reinterpret_cast<void*>(&OnHotkeyInvoke_Hook),
+         reinterpret_cast<void**>(&OnHotkeyInvoke_Original)},
+        {targetOnStartButtonPressed,
+         reinterpret_cast<void*>(&OnStartButtonPressed_Hook),
+         reinterpret_cast<void**>(&OnStartButtonPressed_Original)},
+        {targetDismiss, reinterpret_cast<void*>(&Dismiss_Hook),
+         reinterpret_cast<void**>(&Dismiss_Original)},
+        {targetShowStartView, reinterpret_cast<void*>(&ShowStartView_Hook),
+         reinterpret_cast<void**>(&ShowStartView_Original)},
+        {targetDismissStartAndCortana,
+         reinterpret_cast<void*>(&DismissStartAndCortana_Hook),
+         reinterpret_cast<void**>(&DismissStartAndCortana_Original)},
+        {targetDismissSynchronously,
+         reinterpret_cast<void*>(&DismissSynchronously_Hook),
+         reinterpret_cast<void**>(&DismissSynchronously_Original)},
+        {targetActiveZBand, reinterpret_cast<void*>(&ActiveZBand_Hook),
+         reinterpret_cast<void**>(&ActiveZBand_Original)},
+    };
+
+    AcquireSRWLockExclusive(&g_explorerSymbolLock);
+    if (g_disabled.load(std::memory_order_relaxed)) {
         ReleaseSRWLockExclusive(&g_explorerSymbolLock);
-        return ExplorerHookOutcome::Unresolved;
+        return;
+    }
+    g_launcherStatePointerOffset = stateOffDismiss;
+    g_hotkeyLauncherOffset = hotkeyLauncherOff;
+    g_hotkeyShellOpenFlagOffset = hotkeyFlagOff;
+    g_launcherInternalStateOffset = internalStateOff;
+    g_launcherLayoutVerified.store(true, std::memory_order_release);
+
+    size_t registered = 0;
+    for (const auto& hook : hooks) {
+        if (!Wh_SetFunctionHook(hook.target, hook.detour, hook.original)) {
+            break;
+        }
+        ++registered;
+    }
+    const bool fullyRegistered = registered == ARRAYSIZE(hooks);
+    if (fullyRegistered) {
+        g_dismiss = Dismiss_Original;
+        g_showStartView = ShowStartView_Original;
+        SetLauncherHookGates(true);
+    }
+    if (!fullyRegistered || !Wh_ApplyHookOperations()) {
+        g_launcherLayoutVerified.store(false, std::memory_order_release);
+        SetLauncherHookGates(false);
+        g_explorerSymbolsRefused.store(true, std::memory_order_release);
+        bool rollbackOk = true;
+        for (size_t i = 0; i < registered; ++i) {
+            if (!Wh_RemoveFunctionHook(hooks[i].target)) {
+                rollbackOk = false;
+            }
+        }
+        if (fullyRegistered && !Wh_ApplyHookOperations()) {
+            rollbackOk = false;
+        }
+        ReleaseSRWLockExclusive(&g_explorerSymbolLock);
+        TraceLog(L"exec launcher hooks refused reason=%s registered=%u "
+                 L"rollback=%d native=1",
+                 fullyRegistered ? L"hook-apply" : L"hook-register",
+                 static_cast<unsigned>(registered), rollbackOk ? 1 : 0);
+        PublishExecutorCapability(L"hooks-refused");
+        return;
     }
 
-    const uintptr_t base = reinterpret_cast<uintptr_t>(module);
-    struct ResolvedSymbol {
-        const wchar_t* label;
-        const void* address;
-        uintptr_t expectedRva;
-    };
-    const ResolvedSymbol resolved[] = {
-        {L"show", reinterpret_cast<const void*>(Show_Original), kRvaShow},
-        {L"hide", reinterpret_cast<const void*>(HideStartAndCortana_Original),
-         kRvaHideStartAndCortana},
-        {L"shown", reinterpret_cast<const void*>(OnStartShown_Original),
-         kRvaOnStartShown},
-        {L"hidden", reinterpret_cast<const void*>(OnStartHidden_Original),
-         kRvaOnStartHidden},
-        {L"win", reinterpret_cast<const void*>(OnHotkeyInvoke_Original),
-         kRvaOnHotkeyInvoke},
-        {L"button", reinterpret_cast<const void*>(OnStartButtonPressed_Original),
-         kRvaOnStartButtonPressed},
-        {L"dismiss", reinterpret_cast<const void*>(Dismiss_Original),
-         kRvaDismiss},
-        {L"showview", reinterpret_cast<const void*>(ShowStartView_Original),
-         kRvaShowStartView},
-        {L"ordinary", reinterpret_cast<const void*>(DismissStartAndCortana_Original),
-         kRvaDismissStartAndCortana},
-        {L"lock", reinterpret_cast<const void*>(DismissSynchronously_Original),
-         kRvaDismissSynchronously},
-        {L"clickaway", reinterpret_cast<const void*>(ActiveZBand_Original),
-         kRvaActiveZBand},
-        {L"slot", reinterpret_cast<const void*>(g_launcherSlot),
-         kRvaLauncherSlot},
-        {L"visible", reinterpret_cast<const void*>(g_launcherIsVisible),
-         kRvaLauncherIsVisible},
-    };
-
-    int matches = 0;
-    for (const ResolvedSymbol& symbol : resolved) {
-        const uintptr_t rva =
-            reinterpret_cast<uintptr_t>(symbol.address) - base;
-        matches += rva == symbol.expectedRva ? 1 : 0;
-    }
-    const bool layoutVerified =
-        matches == static_cast<int>(ARRAYSIZE(resolved)) &&
-        version == kTwinuiReferenceVersion;
-    g_launcherLayoutVerified.store(layoutVerified, std::memory_order_release);
-
-    g_dismiss = Dismiss_Original;
-    g_showStartView = ShowStartView_Original;
-    g_closeHookEnabled.store(layoutVerified, std::memory_order_relaxed);
-    g_ownPrimitivesEnabled.store(layoutVerified, std::memory_order_relaxed);
-    g_ownWinEnabled.store(layoutVerified, std::memory_order_relaxed);
-    g_ownButtonEnabled.store(layoutVerified, std::memory_order_relaxed);
-    g_ownEventsEnabled.store(layoutVerified, std::memory_order_relaxed);
-    g_callersVerified.store(layoutVerified, std::memory_order_relaxed);
     g_explorerSymbolsReady.store(true, std::memory_order_release);
-
-    Wh_ApplyHookOperations();
     TraceLog(L"exec launcher hooks applied tid=%u", GetCurrentThreadId());
     PublishExecutorCapability(L"symbols");
     ReleaseSRWLockExclusive(&g_explorerSymbolLock);
 
-    for (const ResolvedSymbol& symbol : resolved) {
-        const uintptr_t rva =
-            reinterpret_cast<uintptr_t>(symbol.address) - base;
-        TraceLog(L"exec launcher symbol label=%s rva=0x%llX expected=0x%llX "
-                L"match=%d",
-                symbol.label, static_cast<unsigned long long>(rva),
-                static_cast<unsigned long long>(symbol.expectedRva),
-                rva == symbol.expectedRva ? 1 : 0);
-    }
-    TraceLog(L"exec launcher symbols resolved base=0x%llX count=%d matches=%d "
-            L"match=%d",
-            static_cast<unsigned long long>(base),
-            static_cast<int>(ARRAYSIZE(resolved)), matches,
-            matches == static_cast<int>(ARRAYSIZE(resolved)) ? 1 : 0);
-
-    TraceLog(L"exec launcher layout %s version=%u.%u.%u.%u matches=%d "
-            L"native=%d reason=%s",
-            layoutVerified ? L"verified" : L"unverified",
-            static_cast<unsigned>((version >> 48) & 0xFFFF),
-            static_cast<unsigned>((version >> 32) & 0xFFFF),
-            static_cast<unsigned>((version >> 16) & 0xFFFF),
-            static_cast<unsigned>(version & 0xFFFF), matches,
-            layoutVerified ? 0 : 1,
-            version != kTwinuiReferenceVersion
-                ? L"version"
-                : (matches != static_cast<int>(ARRAYSIZE(resolved)) ? L"rva"
-                                                                    : L"none"));
-    Wh_Log(L"twinui.pcshell.dll symbols resolved at %p (%d/%d at the reference "
-           L"RVAs); launcher hooks installed layout=%d",
-           reinterpret_cast<void*>(base), matches,
-           static_cast<int>(ARRAYSIZE(resolved)), layoutVerified ? 1 : 0);
-    return ExplorerHookOutcome::Settled;
+    TraceLog(L"exec launcher layout verified native=0 state=0x%llX "
+            L"hotkey=0x%llX flag=0x%llX internal=0x%llX",
+            static_cast<unsigned long long>(g_launcherStatePointerOffset),
+            static_cast<unsigned long long>(g_hotkeyLauncherOffset),
+            static_cast<unsigned long long>(g_hotkeyShellOpenFlagOffset),
+            static_cast<unsigned long long>(g_launcherInternalStateOffset));
+    Wh_Log(L"twinui.pcshell.dll symbols and runtime layout verified at %p "
+           L"(state=+0x%llX hotkey=+0x%llX flag=+0x%llX internal=+0x%llX)",
+           reinterpret_cast<void*>(moduleBase),
+           static_cast<unsigned long long>(g_launcherStatePointerOffset),
+           static_cast<unsigned long long>(g_hotkeyLauncherOffset),
+           static_cast<unsigned long long>(g_hotkeyShellOpenFlagOffset),
+           static_cast<unsigned long long>(g_launcherInternalStateOffset));
 }
 
 void ProbeExplorerSymbolsFromWorker() {
@@ -14355,21 +15068,7 @@ void ProbeExplorerSymbolsFromWorker() {
     }
 
     g_explorerSymbolAttempted.store(true, std::memory_order_release);
-    const ExplorerHookOutcome outcome = InstallExplorerHooks(module);
-    if (outcome != ExplorerHookOutcome::Unresolved) {
-
-        return;
-    }
-    if (g_disabled.load(std::memory_order_relaxed)) {
-        return;
-    }
-    g_explorerSymbolsRefused.store(true, std::memory_order_release);
-    PublishExecutorCapability(L"symbols-refused");
-    TraceLog(L"exec launcher symbols unresolved attempts=1 "
-            L"name=twinui.pcshell.dll (symbol, signature or hook refused)");
-    Wh_Log(L"twinui.pcshell.dll symbols could not be resolved on the one "
-           L"attempt this session makes; no launcher hook is installed and "
-           L"every press stays native");
+    InstallExplorerHooks(module);
 }
 
 void* LauncherNow(uint64_t* stateOut, void** outerOut) {
@@ -14380,7 +15079,8 @@ void* LauncherNow(uint64_t* stateOut, void** outerOut) {
         *outerOut = nullptr;
     }
 
-    if (!g_launcherLayoutVerified.load(std::memory_order_acquire)) {
+    if (!g_explorerSymbolsReady.load(std::memory_order_acquire) ||
+        !g_launcherLayoutVerified.load(std::memory_order_acquire)) {
         return nullptr;
     }
     if (!g_launcherSlot) {
@@ -14394,9 +15094,9 @@ void* LauncherNow(uint64_t* stateOut, void** outerOut) {
     if (!outer) {
         return nullptr;
     }
-    void* launcher = static_cast<uint8_t*>(outer) + kHotkeyLauncherOffset;
+    void* launcher = static_cast<uint8_t*>(outer) + g_hotkeyLauncherOffset;
     const uint64_t state = *reinterpret_cast<uint64_t*>(
-        static_cast<uint8_t*>(launcher) + kLauncherStatePointerOffset);
+        static_cast<uint8_t*>(launcher) + g_launcherStatePointerOffset);
     if (stateOut) {
         *stateOut = state;
     }
@@ -14437,7 +15137,8 @@ const wchar_t* ProbeVisibilityName(ProbeVisibility value) {
 }
 
 ProbeVisibility LauncherVisibleNow(void* launcher) {
-    if (!launcher || !g_launcherIsVisible) {
+    if (!launcher || !g_launcherIsVisible ||
+        !g_launcherLayoutVerified.load(std::memory_order_acquire)) {
         return ProbeVisibility::Unknown;
     }
     BOOL visible = FALSE;
@@ -15047,12 +15748,14 @@ LRESULT CALLBACK ExecutorWindowProc(HWND window, UINT message, WPARAM wParam,
     }
     if (message == WM_TIMER && wParam == kExecProbeTimer) {
         KillTimer(window, kExecProbeTimer);
+        const LONG64 seq = g_pendingShowSeq;
+        g_pendingShowSeq = 0;
         uint64_t state = 0;
         void* outer = nullptr;
         void* launcher = LauncherNow(&state, &outer);
         const ProbeVisibility visible = LauncherVisibleNow(launcher);
         TraceLog(L"exec visible seq=%lld launcher=%p state=0x%llX visible=%s",
-                static_cast<long long>(g_pendingShowSeq), launcher,
+                static_cast<long long>(seq), launcher,
                 static_cast<unsigned long long>(state),
                 ProbeVisibilityName(visible));
         return 0;
@@ -15600,101 +16303,112 @@ void StartExecutorWorker() {
     TraceLog(L"exec worker started tid=%u", g_execWorkerId);
 }
 
-[[noreturn]] void BlockBridgeUnload(const wchar_t* reason);
-
-void JoinExecutorWorker() {
-    if (!g_execWorker) {
-        return;
-    }
-    if (WaitForSingleObject(g_execWorker, INFINITE) == WAIT_OBJECT_0) {
-        CloseHandle(g_execWorker);
-        g_execWorker = nullptr;
-        TraceLog(L"exec worker joined tid=%u", g_execWorkerId);
-        g_execWorkerId = 0;
-        return;
-    }
-    BlockBridgeUnload(L"executor worker join failed");
+bool BlockBridgeUnload(const wchar_t* reason) {
+    return PinModuleAfterUnloadFailure(reason);
 }
 
-[[noreturn]] void BlockBridgeUnload(const wchar_t* reason) {
-    TraceLog(L"unload blocked reason=%s", reason);
-    Wh_Log(L"Unload blocked: %s; the module image cannot be freed safely",
-           reason);
-    Sleep(INFINITE);
-    __builtin_unreachable();
+bool JoinExecutorWorker() {
+    if (!g_execWorker) {
+        return true;
+    }
+    if (g_execWorkerId == GetCurrentThreadId()) {
+        return BlockBridgeUnload(L"executor worker join on its own thread");
+    }
+    if (WaitForSingleObject(g_execWorker, INFINITE) != WAIT_OBJECT_0) {
+        return BlockBridgeUnload(L"executor worker join failed");
+    }
+    CloseHandle(g_execWorker);
+    g_execWorker = nullptr;
+    TraceLog(L"exec worker joined tid=%u", g_execWorkerId);
+    g_execWorkerId = 0;
+    return true;
 }
 
 constexpr DWORD kHookFrameWaitMs = 200;
 
-void WaitForExecutorHookFrames() {
+bool WaitForExecutorHookFrames() {
 
     if (g_execHookFrames.load(std::memory_order_acquire) != 0 &&
         g_execThreadId == GetCurrentThreadId()) {
-        BlockBridgeUnload(L"own hook frame");
+        return BlockBridgeUnload(L"own hook frame");
     }
     if (g_execHookFrames.load(std::memory_order_acquire) == 0) {
-        return;
+        return true;
     }
     if (!g_execHookIdle) {
-        BlockBridgeUnload(L"executor hook frame event missing");
+        return BlockBridgeUnload(L"executor hook frame event missing");
     }
     while (g_execHookFrames.load(std::memory_order_acquire) != 0) {
         const DWORD wait = WaitForSingleObject(g_execHookIdle, kHookFrameWaitMs);
         if (wait != WAIT_OBJECT_0 && wait != WAIT_TIMEOUT) {
-            BlockBridgeUnload(L"executor hook frame wait failed");
+            return BlockBridgeUnload(L"executor hook frame wait failed");
         }
     }
     TraceLog(L"unload executor hook frames drained");
+    return true;
 }
 
-void DrainExecutorThread(HWND window) {
-    WaitForExecutorHookFrames();
+bool DrainExecutorThread(HWND window) {
+    if (!WaitForExecutorHookFrames()) {
+        return false;
+    }
     if (!window) {
 
         if (g_execHookFrames.load(std::memory_order_acquire) != 0) {
-            BlockBridgeUnload(L"executor hook frames without a window");
+            return BlockBridgeUnload(L"executor hook frames without a window");
         }
         TraceLog(L"unload exec drain skipped reason=no-window");
-        return;
+        return true;
     }
     for (int attempt = 0; attempt < kExecDrainRetries; ++attempt) {
         if (!IsWindow(window)) {
             if (g_execHookFrames.load(std::memory_order_acquire) != 0) {
-                BlockBridgeUnload(L"executor hook frames without a window");
+                return BlockBridgeUnload(L"executor hook frames without a window");
             }
             TraceLog(L"unload exec drain skipped reason=window-gone");
-            return;
+            return true;
         }
         g_execDrainServed.store(false, std::memory_order_release);
         SendMessageW(window, kExecDrainMessage, kExecDrainMagic, 0);
         if (!g_execDrainServed.load(std::memory_order_acquire)) {
-            TraceLog(L"unload exec drain not served hwnd=%p", window);
-            return;
+            if (IsWindow(window)) {
+                return BlockBridgeUnload(L"executor drain not served");
+            }
+            if (g_execHookFrames.load(std::memory_order_acquire) != 0) {
+                return BlockBridgeUnload(L"executor hook frames without a window");
+            }
+            TraceLog(L"unload exec drain skipped reason=window-gone-during-send "
+                    L"hwnd=%p",
+                    window);
+            return true;
         }
         if (g_execHookFrames.load(std::memory_order_acquire) == 0) {
             TraceLog(L"unload exec drain served hwnd=%p attempt=%d", window,
                     attempt + 1);
-            return;
+            return true;
         }
-        WaitForExecutorHookFrames();
+        if (!WaitForExecutorHookFrames()) {
+            return false;
+        }
     }
-    BlockBridgeUnload(L"executor hook frames after drain");
+    return BlockBridgeUnload(L"executor hook frames after drain");
 }
 
-void DestroyExecutorWindow() {
+bool DestroyExecutorWindow() {
     HWND window = g_execWindow.load(std::memory_order_acquire);
     if (!window) {
-        return;
+        return true;
     }
     if (g_execThreadId == GetCurrentThreadId()) {
         if (g_execOwnerDepth > 0) {
-            BlockBridgeUnload(L"executor teardown while a module frame is active");
+            return BlockBridgeUnload(
+                L"executor teardown while a module frame is active");
         }
         StopExecutorTeardown(window);
         DestroyWindow(window);
     } else {
         if (!g_execTeardownAck) {
-            BlockBridgeUnload(L"executor teardown event missing");
+            return BlockBridgeUnload(L"executor teardown event missing");
         }
         ResetEvent(g_execTeardownAck);
         TraceLog(L"exec window teardown send hwnd=%p tid=%u", window,
@@ -15712,7 +16426,7 @@ void DestroyExecutorWindow() {
             }
         } else if (WaitForSingleObject(g_execTeardownAck, INFINITE) !=
                    WAIT_OBJECT_0) {
-            BlockBridgeUnload(L"executor teardown acknowledgement failed");
+            return BlockBridgeUnload(L"executor teardown acknowledgement failed");
         }
         bool destroyed = false;
         for (int attempt = 0; attempt < kExecDestroyRetries; ++attempt) {
@@ -15728,7 +16442,7 @@ void DestroyExecutorWindow() {
             Sleep(1);
         }
         if (!destroyed && IsWindow(window)) {
-            BlockBridgeUnload(L"executor destroy not served");
+            return BlockBridgeUnload(L"executor destroy not served");
         }
     }
     if (g_execWindow.load(std::memory_order_acquire) == window) {
@@ -15737,16 +16451,17 @@ void DestroyExecutorWindow() {
             g_execWindow.store(nullptr, std::memory_order_release);
             TraceLog(L"exec window gone without teardown hwnd=%p", window);
         } else {
-            BlockBridgeUnload(L"executor window still published");
+            return BlockBridgeUnload(L"executor window still published");
         }
     }
     TraceLog(L"exec window destroyed tid=%u",
-            static_cast<unsigned>(g_execThreadId));
+             static_cast<unsigned>(g_execThreadId));
+    return true;
 }
 
-void UnregisterExecutorClass() {
+bool UnregisterExecutorClass() {
     if (!g_execClassRegistered) {
-        return;
+        return true;
     }
     if (UnregisterClassW(kExecClassName, g_execClassInstance)) {
         TraceLog(L"exec window class unregistered");
@@ -15756,11 +16471,12 @@ void UnregisterExecutorClass() {
             TraceLog(L"exec window class already gone");
         } else {
 
-            BlockBridgeUnload(L"executor class unregister failed");
+            return BlockBridgeUnload(L"executor class unregister failed");
         }
     }
     g_execClassRegistered = false;
     g_execClassInstance = nullptr;
+    return true;
 }
 
 LONG64 PublishBridgeIntent(int32_t kind, int32_t trigger, uint32_t method,
@@ -15974,22 +16690,22 @@ void RoleAfterInit() {
 // Signals a pending election and proves it gone before the bridge teardown.
 // An election inside the init body is allowed to finish; the join then hands
 // its g_initialised write to this thread.
-void StopShellOwnerElection() {
+bool StopShellOwnerElection() {
     if (!g_shellElectThread) {
         if (g_shellElectStop) {
             CloseHandle(g_shellElectStop);
             g_shellElectStop = nullptr;
         }
-        return;
+        return true;
     }
     if (g_shellElectStop) {
         SetEvent(g_shellElectStop);
     }
     if (g_shellElectThreadId == GetCurrentThreadId()) {
-        BlockBridgeUnload(L"bridge election join on its own thread");
+        return BlockBridgeUnload(L"bridge election join on its own thread");
     }
     if (WaitForSingleObject(g_shellElectThread, INFINITE) != WAIT_OBJECT_0) {
-        BlockBridgeUnload(L"bridge election join failed");
+        return BlockBridgeUnload(L"bridge election join failed");
     }
     CloseHandle(g_shellElectThread);
     g_shellElectThread = nullptr;
@@ -15999,20 +16715,21 @@ void StopShellOwnerElection() {
         g_shellElectStop = nullptr;
     }
     TraceLog(L"bridge election joined elected=%d",
-            g_initialised.load(std::memory_order_acquire) ? 1 : 0);
+             g_initialised.load(std::memory_order_acquire) ? 1 : 0);
+    return true;
 }
 
 void RoleBeforeUninit() {
-    StopShellOwnerElection();
-    if (!g_initialised.load(std::memory_order_acquire)) {
+    AcquireSRWLockExclusive(&g_explorerSymbolLock);
+    g_disabled = true;
+    ReleaseSRWLockExclusive(&g_explorerSymbolLock);
+
+    if (!StopShellOwnerElection() ||
+        !g_initialised.load(std::memory_order_acquire)) {
         return;
     }
     g_unloadStartTick = GetTickCount64();
     TraceLog(L"unload begin tid=%u", GetCurrentThreadId());
-
-    AcquireSRWLockExclusive(&g_explorerSymbolLock);
-    g_disabled = true;
-    ReleaseSRWLockExclusive(&g_explorerSymbolLock);
 
     g_execReady.store(false, std::memory_order_release);
     PublishExecutorCapability(L"unload");
@@ -16020,44 +16737,60 @@ void RoleBeforeUninit() {
         SetEvent(g_execStopEvent);
     }
 
-    JoinExecutorWorker();
+    if (!JoinExecutorWorker()) {
+        return;
+    }
 
-    RemoveExecutorThreadHook();
+    if (!RemoveExecutorThreadHook()) {
+        BlockBridgeUnload(L"executor thread hook removal failed");
+        return;
+    }
     WaitForExecutorHookFrames();
 }
 
 void RoleUninit() {
-    StopShellOwnerElection();
-    if (!g_initialised.load(std::memory_order_acquire)) {
+    if (g_unloadCleanupAborted.load(std::memory_order_acquire)) {
         return;
     }
 
+    AcquireSRWLockExclusive(&g_explorerSymbolLock);
     g_disabled = true;
+    ReleaseSRWLockExclusive(&g_explorerSymbolLock);
+
+    if (!StopShellOwnerElection() ||
+        !g_initialised.load(std::memory_order_acquire)) {
+        return;
+    }
 
     g_execReady.store(false, std::memory_order_release);
     if (g_execStopEvent) {
         SetEvent(g_execStopEvent);
     }
-    JoinExecutorWorker();
+    if (!JoinExecutorWorker()) {
+        return;
+    }
 
     if (!RemoveExecutorThreadHook()) {
         BlockBridgeUnload(L"executor thread hook removal failed");
+        return;
     }
-    DrainExecutorThread(g_execWindow.load(std::memory_order_acquire));
+    if (!DrainExecutorThread(g_execWindow.load(std::memory_order_acquire))) {
+        return;
+    }
+
+    {
+        ExecAdmissionExclusive admission;
+        TraceLog(L"exec unload admission exclusive");
+        if (!DestroyExecutorWindow() || !UnregisterExecutorClass()) {
+            return;
+        }
+    }
 
     // Every hook frame has returned, so a zero count means no later SetEvent.
     HANDLE hookIdle = g_execHookIdle;
     g_execHookIdle = nullptr;
     if (hookIdle) {
         CloseHandle(hookIdle);
-    }
-
-    {
-        ExecAdmissionExclusive admission;
-        TraceLog(L"exec unload admission exclusive");
-        DestroyExecutorWindow();
-
-        UnregisterExecutorClass();
     }
 
     if (g_explorerModuleRef) {
