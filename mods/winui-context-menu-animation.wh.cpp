@@ -385,6 +385,7 @@ Cambios principales respecto al mod original:
 #include <windhawk_utils.h>
 #include <commctrl.h>
 #include <dwmapi.h>
+#include <sddl.h>
 #include <initguid.h>
 #include <dcomp.h>
 #include <d2d1_1.h>
@@ -469,10 +470,8 @@ static inline bool UIEffectsEnabled()
     return v != FALSE;
 }
 
-// O mod muda essas configurações só na sessão. O fade de seleção do usuário fica no
-// UserPreferencesMask; a animação de menus fica no armazenamento do mod, porque o
-// hook da 1.0.1, enquanto ainda roda em processos antigos, grava "desligada" no perfil.
-// Bit = (SPI_GETxxx - 0x1000) / 2.
+// O mod muda essas configurações só na sessão; as escolhas do usuário ficam no
+// UserPreferencesMask do perfil dele. Bit = (SPI_GETxxx - 0x1000) / 2.
 static constexpr DWORD kPrefMenuAnimation = 1u << ((SPI_GETMENUANIMATION - 0x1000) / 2);
 static constexpr DWORD kPrefMenuFade = 1u << ((SPI_GETMENUFADE - 0x1000) / 2);
 static constexpr DWORD kPrefSelectionFade = 1u << ((SPI_GETSELECTIONFADE - 0x1000) / 2);
@@ -492,12 +491,7 @@ static DWORD UserPreferenceBits()
 // O mod substitui tanto o deslizamento quanto o fade dos menus.
 static inline bool MenuAnimationEnabled()
 {
-    return Wh_GetIntValue(L"UserMenuAnimation", 1) != 0;
-}
-
-static inline bool MenuFadeEnabled()
-{
-    return (UserPreferenceBits() & kPrefMenuFade) != 0;
+    return (UserPreferenceBits() & kPrefMenuAnimation) != 0;
 }
 
 using SystemParametersInfo_t = decltype(&SystemParametersInfoW);
@@ -525,7 +519,7 @@ static void UpdateSystemParameters(DWORD dwFlags)
     const bool fSelFade = bits & kPrefSelectionFade;
     if (dwFlags & USPF_INUNINIT)
     {
-        pfnSPI(SPI_SETMENUANIMATION, 0, (LPVOID)(UINT_PTR)(BOOL)MenuAnimationEnabled(), 0);
+        pfnSPI(SPI_SETMENUANIMATION, 0, (LPVOID)(UINT_PTR)(BOOL)((bits & kPrefMenuAnimation) != 0), 0);
         pfnSPI(SPI_SETMENUFADE, 0, (LPVOID)(UINT_PTR)(BOOL)((bits & kPrefMenuFade) != 0), 0);
         pfnSPI(SPI_SETSELECTIONFADE, 0, (LPVOID)(UINT_PTR)(BOOL)fSelFade, 0);
         return;
@@ -538,23 +532,36 @@ static void UpdateSystemParameters(DWORD dwFlags)
     pfnSPI(SPI_SETSELECTIONFADE, 0, (LPVOID)(UINT_PTR)(BOOL)fSelFadeNow, 0);
 }
 
-// Guarda a escolha do usuário uma vez. A 1.0.1 deixava "desligada" no perfil e a
-// escolha em AnimateMenus, que fica para o uninit dela em processos antigos.
-static void InitUserMenuAnimation()
+// A 1.0.1 gravava "animação desligada" no perfil de cada usuário e a escolha em
+// AnimateMenus, compartilhado pela máquina. Devolve a escolha uma vez por usuário;
+// AnimateMenus fica para o uninit da 1.0.1 em processos que ainda a rodam.
+static void MigrateSavedSystemParameters()
 {
-    int enabled = Wh_GetIntValue(L"UserMenuAnimation", -1);
-    if (enabled < 0)
-    {
-        const int previous = Wh_GetIntValue(L"AnimateMenus", -1);
-        enabled = previous < 0 ? (UserPreferenceBits() & kPrefMenuAnimation) != 0 : previous != 0;
-        Wh_SetIntValue(L"UserMenuAnimation", enabled);
-        // O SelectionFade das versões de desenvolvimento podia ser o do próprio mod.
-        Wh_DeleteValue(L"SelectionFade");
-    }
-    // Devolve ao perfil a escolha que a 1.0.1 trocou por "desligada", inclusive a
-    // gravada depois por instâncias dela que ainda rodavam.
-    if (((UserPreferenceBits() & kPrefMenuAnimation) != 0) != (enabled != 0))
-        SystemParametersInfoW(SPI_SETMENUANIMATION, 0, (LPVOID)(UINT_PTR)(BOOL)(enabled != 0), SPIF_UPDATEINIFILE);
+    wchar_t valueName[200] = L"Migrated101_";
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return;
+    alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size = 0;
+    PWSTR sid = nullptr;
+    const bool haveSid = GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size) &&
+                         ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &sid);
+    CloseHandle(token);
+    if (!haveSid)
+        return;
+    const bool fits = wcslen(valueName) + wcslen(sid) < ARRAYSIZE(valueName);
+    if (fits)
+        wcscat(valueName, sid);
+    LocalFree(sid);
+    if (!fits || Wh_GetIntValue(valueName, 0))
+        return;
+    if (Wh_GetIntValue(L"AnimateMenus", 0) && !MenuAnimationEnabled())
+        SystemParametersInfoW(SPI_SETMENUANIMATION, 0, (LPVOID)(UINT_PTR)TRUE, SPIF_UPDATEINIFILE);
+    Wh_SetIntValue(valueName, 1);
+    // Valores sem uso; o SelectionFade das versões de desenvolvimento podia ser o do próprio mod.
+    Wh_DeleteValue(L"FadeMenus");
+    Wh_DeleteValue(L"SelectionFade");
+    Wh_DeleteValue(L"UserMenuAnimation");
 }
 
 static bool HandleSPICall(SystemParametersInfo_t original, UINT uiAction, UINT uiParam, LPVOID pvParam,
@@ -566,18 +573,13 @@ static bool HandleSPICall(SystemParametersInfo_t original, UINT uiAction, UINT u
         case SPI_GETMENUFADE:
         case SPI_GETSELECTIONFADE:
         {
-            // Os apps veem as escolhas do usuário, não os valores da sessão.
+            // Os apps veem as escolhas do usuário, não os valores da sessão: as
+            // Opções de desempenho gravam de volta o que leem.
             if (!pvParam) { *pfResult = FALSE; return true; }
-            BOOL value = FALSE;
-            if (UIEffectsEnabled())
-            {
-                if (uiAction == SPI_GETSELECTIONFADE)
-                    value = !g_bSuppressSelFade.load(std::memory_order_relaxed) &&
-                            (UserPreferenceBits() & kPrefSelectionFade);
-                else
-                    value = uiAction == SPI_GETMENUANIMATION ? MenuAnimationEnabled() : MenuFadeEnabled();
-            }
-            *(BOOL *)pvParam = value;
+            const DWORD bit = uiAction == SPI_GETMENUANIMATION ? kPrefMenuAnimation
+                            : uiAction == SPI_GETMENUFADE      ? kPrefMenuFade
+                                                               : kPrefSelectionFade;
+            *(BOOL *)pvParam = UIEffectsEnabled() && (UserPreferenceBits() & bit);
             *pfResult = TRUE;
             return true;
         }
@@ -587,8 +589,6 @@ static bool HandleSPICall(SystemParametersInfo_t original, UINT uiAction, UINT u
             // A escolha vai para o perfil como o app pediu; depois a sessão
             // volta aos valores de que o mod precisa.
             *pfResult = original(uiAction, uiParam, pvParam, fWinIni);
-            if (uiAction == SPI_SETMENUANIMATION && *pfResult && (fWinIni & SPIF_UPDATEINIFILE))
-                Wh_SetIntValue(L"UserMenuAnimation", pvParam != nullptr);
             UpdateSystemParameters(0);
             return true;
         default:
@@ -4046,7 +4046,7 @@ BOOL Wh_ModInit()
         GetProcAddress(GetModuleHandleW(L"dcomp.dll"), "DCompositionWaitForCompositorClock"));
 
     LoadSettings();
-    InitUserMenuAnimation();
+    MigrateSavedSystemParameters();
     UpdateSystemParameters(USPF_ININIT);
 
     HOOK_A_W(DefWindowProc)
