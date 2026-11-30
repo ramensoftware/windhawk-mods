@@ -1,3 +1,32 @@
+## 1.17.0 ([Nov 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7eeec825a6a705f2e9a24f52a4bf6e8fc10d6dea/mods/multiwm.wh.cpp))
+
+**Compatibility note**
+- **Update MultiWM Companion to 0.4.0 together with this version.** The two mods
+  share data in a new format; an older companion gives no placement hints.
+
+**New**
+- **Resize hotkeys work on any window.** Alt+= and Alt+- also grow and shrink
+  windows MultiWM doesn't manage, and Alt+0 gives them the default floating
+  size, centered.
+
+**Changes**
+- **BSP tries every tile before giving up.** A new window that doesn't fit the
+  tile it splits now tries each other tile, nearest the focused tile first (or
+  biggest first), in both directions. If none fits, it goes to Overflow like in
+  the other layouts, following the Overflow settings, instead of floating.
+- When a window floats because no tile can hold it, the toast says whether no
+  tile was wide enough or tall enough.
+- A hotkey pressed while you drag or resize a window ends that drag if the
+  hotkey moves the window's tile, so the change isn't applied twice.
+
+**Fixes and improvements**
+- A window moved to a desktop that uses the Floating layout returns to its
+  floating frame, even when the desktop switch lands after the move (for
+  example, Virtual Desktop Helper's animated move with Follow Moved Window). It
+  used to keep the tile it had on the other desktop.
+- Fewer shell queries while windows appear and desktops switch.
+- Minor bug fixes and improvements.
+
 ## 1.16.1 ([Nov 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a0a4a5b54e1b5e87f118e46f69058c0b699343cb/mods/multiwm.wh.cpp))
 
 **Functionality note**

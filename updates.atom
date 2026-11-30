@@ -2,12 +2,112 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-11-29T22:02:30.000Z</updated>
+    <updated>2026-11-30T07:01:53.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[MultiWM Companion 0.4.0]]></title>
+        <id>https://windhawk.net/mods/multiwm-companion#a5a8fc93846c9f3049104f839ec9bc0bf7825568</id>
+        <link href="https://windhawk.net/mods/multiwm-companion"/>
+        <updated>2026-11-30T07:01:53.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
+<ul>
+<li><strong>Requires MultiWM 1.17.0.</strong> Update both mods together; Companion 0.3.2
+works only with MultiWM 1.16.1. See the version chart in the mod's readme.</li>
+</ul>
+<p><strong>Changes</strong></p>
+<ul>
+<li><strong>BSP:</strong> new windows open in the right tile across every tile MultiWM tries
+for them, not only the first few. A window that fits none of them is left
+where the app puts it, and MultiWM then moves it.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Touchpad desktop swipes and Ctrl+Win+Arrow switches are no longer slowed down
+by the companion.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[MultiWM 1.17.0]]></title>
+        <id>https://windhawk.net/mods/multiwm#7eeec825a6a705f2e9a24f52a4bf6e8fc10d6dea</id>
+        <link href="https://windhawk.net/mods/multiwm"/>
+        <updated>2026-11-30T07:01:48.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
+<ul>
+<li><strong>Update MultiWM Companion to 0.4.0 together with this version.</strong> The two mods
+share data in a new format; an older companion gives no placement hints.</li>
+</ul>
+<p><strong>New</strong></p>
+<ul>
+<li><strong>Resize hotkeys work on any window.</strong> Alt+= and Alt+- also grow and shrink
+windows MultiWM doesn't manage, and Alt+0 gives them the default floating
+size, centered.</li>
+</ul>
+<p><strong>Changes</strong></p>
+<ul>
+<li><strong>BSP tries every tile before giving up.</strong> A new window that doesn't fit the
+tile it splits now tries each other tile, nearest the focused tile first (or
+biggest first), in both directions. If none fits, it goes to Overflow like in
+the other layouts, following the Overflow settings, instead of floating.</li>
+<li>When a window floats because no tile can hold it, the toast says whether no
+tile was wide enough or tall enough.</li>
+<li>A hotkey pressed while you drag or resize a window ends that drag if the
+hotkey moves the window's tile, so the change isn't applied twice.</li>
+</ul>
+<p><strong>Fixes and improvements</strong></p>
+<ul>
+<li>A window moved to a desktop that uses the Floating layout returns to its
+floating frame, even when the desktop switch lands after the move (for
+example, Virtual Desktop Helper's animated move with Follow Moved Window). It
+used to keep the tile it had on the other desktop.</li>
+<li>Fewer shell queries while windows appear and desktops switch.</li>
+<li>Minor bug fixes and improvements.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Icon Separators 1.0.34]]></title>
+        <id>https://windhawk.net/mods/taskbar-icon-separators#20cc58a8cc48e5c4ccdd586652b3dc03de9221cf</id>
+        <link href="https://windhawk.net/mods/taskbar-icon-separators"/>
+        <updated>2026-11-30T07:01:41.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Separators that are still pinned after Explorer restarts or crashes are no longer pinned again at startup, and the startup pass now waits until the taskbar has loaded its pins.</li>
+<li>Leftover copies of separator shortcuts that Windows no longer uses are removed from the taskbar pin folder. A copy is removed only if it was made from one of the mod's separators and Windows reports that no pin uses it.</li>
+<li>A newly added separator that is dragged and dropped back in place is now anchored there, so its &quot;Drag to anchor&quot; guide closes (#8088, thanks @franKinyuSKETCH).</li>
+<li>The README is shorter and explains how separators persist and how to remove them.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Borderless Fullscreen 1.3.0]]></title>
+        <id>https://windhawk.net/mods/borderless-fullscreen#60f420b3e6cd027755dbc61b6387cf02f4ec709d</id>
+        <link href="https://windhawk.net/mods/borderless-fullscreen"/>
+        <updated>2026-11-30T07:01:36.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New: App/game names can be copied using a keyboard shortcut (customizable)</li>
+</ul>
+]]></content>
+        <author>
+            <name>TomberWolf</name>
+            <uri>https://github.com/TomberWolf</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9]]></title>
         <id>https://windhawk.net/mods/taskbar-thumbnail-stats#95d58252e5f678acb6b6f2facbc71ef159d2a147</id>
@@ -314,78 +414,6 @@ Disabling the option restores the opacity value from the settings.</li>
         <author>
             <name>chaochenzhudian</name>
             <uri>https://github.com/chaochenzhudian</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Helper 2.6.0]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-helper#83e88597e526b16fe12f18d0b553726550070ad1</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-helper"/>
-        <updated>2026-11-28T14:02:26.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Move window to previous/next desktop:</strong> new hotkeys with wrap-around, sharing the Move Window modifier and the Maximum Desktops limit. If the current desktop is beyond that limit, Next goes to desktop 1 and Previous goes to the last desktop in range. Follow Moved Window is respected; the keys are unassigned by default.</li>
-<li><strong>Separate pin/unpin:</strong> new optional Unpin key. When set, Pin only pins and Unpin only unpins; when blank, Pin keeps the existing toggle behavior. If the unpin hotkey cannot be registered, Pin keeps toggling.</li>
-<li><strong>Explorer restart recovery:</strong> pin and move operations reconnect to the shell after Explorer restarts.</li>
-<li><strong>Windows 11 23H2 .3085+ support:</strong> added the new interface entry; desktop switching stays instant on this build.</li>
-<li><strong>Desktop switch animation:</strong> new &quot;Animate Desktop Switch&quot; setting (on by default) for Windows 11 24H2/25H2, ignored when Windows animation effects are off. Focus and tracking are restored after the slide finishes.</li>
-<li><strong>Windows version check:</strong> the mod logs a warning when the selected version entry does not match the detected build.</li>
-</ul>
-]]></content>
-        <author>
-            <name>u2x1</name>
-            <uri>https://github.com/u2x1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Text Capitalization 0.3.13]]></title>
-        <id>https://windhawk.net/mods/text-capitalization#99a0b0a78541f096b8e192e843447571e8fe4cb7</id>
-        <link href="https://windhawk.net/mods/text-capitalization"/>
-        <updated>2026-11-28T14:02:21.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Shortcuts now accept a letter (A-Z), a digit, F1-F24, or a numeric VK code (decimal or hex).</li>
-<li>Improved Title Case (minor words) and Sentence Case.</li>
-<li>Picker is now more reliable (reused window, no stuck state).</li>
-<li>AltGr no longer triggers shortcuts; missed key-ups no longer leave modifiers stuck.</li>
-<li>Full clipboard snapshot and restore; the pasted text is kept out of clipboard history.</li>
-<li>Console/terminal windows are ignored.</li>
-<li>The four picker-key settings (PreviousModeHotkey, NextModeHotkey, ConfirmModeHotkey, CancelPickerHotkey) were removed; picker keys are now fixed to Up/Down/Enter/Esc.</li>
-</ul>
-]]></content>
-        <author>
-            <name>rockinggreninja-bot</name>
-            <uri>https://github.com/rockinggreninja-bot</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Zones 1.0.3]]></title>
-        <id>https://windhawk.net/mods/taskbar-zones#00422e32d01f864fef912325685e5a880c5f3455</id>
-        <link href="https://windhawk.net/mods/taskbar-zones"/>
-        <updated>2026-11-27T23:04:05.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed compatibility with newer Windows 11 builds where the mod stopped working (tested on build 26300).</li>
-<li>Fixed drag and drop never settling after a drop.</li>
-<li>Fixed apps changing zones when used with &quot;Disable grouping on the taskbar&quot;.</li>
-<li>Windows of the same app now stay next to each other and move together between positions and zones.</li>
-<li>Improved handling of app IDs that change or are briefly unavailable.</li>
-<li>Added separate icon spacing settings for the left and right zones. The default (0) keeps the standard spacing.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Luiz Bizzio</name>
-            <uri>https://github.com/luizbizzio</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Clock & Weather 1.0.8]]></title>
-        <id>https://windhawk.net/mods/desktop-clock-weather#b7f94ea816d96ae84e77b656a5a741838ab908d4</id>
-        <link href="https://windhawk.net/mods/desktop-clock-weather"/>
-        <updated>2026-11-27T18:03:33.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>README: note that the mod was tested on Windows 10</li>
-</ul>
-]]></content>
-        <author>
-            <name>DineroOne</name>
-            <uri>https://github.com/DineroOne</uri>
         </author>
     </entry>
 </feed>
