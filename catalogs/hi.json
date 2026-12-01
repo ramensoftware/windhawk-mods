@@ -2336,6 +2336,32 @@
         "version": "1.1"
       }
     },
+    "chrome-mru-ctrl-tab": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796123089000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796123089000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "isousluer",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lshell32",
+        "description": "Ctrl+Tab in Chrome switches to the most recently used tab (like Firefox) instead of the next tab in order",
+        "github": "https://github.com/isousluer",
+        "homepage": "https://github.com/isousluer/chrome-recent-tab-switcher",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Chrome MRU Ctrl+Tab",
+        "version": "1.0.0"
+      }
+    },
     "chrome-native-ui-tweaks": {
       "details": {
         "defaultSorting": 1116,
@@ -14193,6 +14219,34 @@
         "version": "1.0.0"
       }
     },
+    "nvidia-control-panel-dark-mode": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796123083000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796123083000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "nghtwre-crypto",
+        "compilerOptions": "-lgdi32 -ldwmapi -lcomctl32 -luxtheme",
+        "description": "Gives the classic NVIDIA Control Panel a dark interface, including its settings pages, menu bar, and tooltips.",
+        "github": "https://github.com/nghtwre-crypto",
+        "include": [
+          "nvcplui.exe"
+        ],
+        "license": "MIT",
+        "name": "Dark Mode for NVIDIA Control Panel",
+        "version": "1.6"
+      }
+    },
     "nvidia-control-panel-missing-dialog-hider": {
       "details": {
         "defaultSorting": 630,
@@ -15647,6 +15701,33 @@
         "license": "GPL-3.0-only",
         "name": "Quick Settings Media Progress Bar",
         "version": "1.2.12"
+      }
+    },
+    "quick-settings-tall-pages": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796123077000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796123077000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "ceeprus",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Makes Quick Settings sub-pages such as the volume mixer (Win+Ctrl+V) taller, without changing the main panel",
+        "github": "https://github.com/ceeprus",
+        "include": [
+          "ShellHost.exe"
+        ],
+        "name": "Quick Settings Tall Pages",
+        "version": "1.0"
       }
     },
     "quick-share-flyout": {
@@ -26974,13 +27055,13 @@
         "ratingUsers": 1,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795377673000,
+        "updated": 1796123096000,
         "users": 9
       },
       "metadata": {
         "author": "Dev-StudioCode",
         "compilerOptions": "-ladvapi32 -luser32",
-        "description": "Spoof timezone and local time for specific apps without altering the Windows system clock.",
+        "description": "Spoof timezone and local time for Wallpaper Engine without altering your Windows PC clock.",
         "github": "https://github.com/Dev-StudioCode",
         "homepage": "https://github.com/Dev-StudioCode/ZoneShift",
         "include": [
@@ -26994,7 +27075,7 @@
           "wallpaperui.exe"
         ],
         "name": "ZoneShift - Per-App Timezone Spoofer",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "zoomit": {

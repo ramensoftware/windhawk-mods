@@ -2,12 +2,103 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-01T09:00:42.000Z</updated>
+    <updated>2026-12-01T11:04:49.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Chrome MRU Ctrl+Tab 1.0.0]]></title>
+        <id>https://windhawk.net/mods/chrome-mru-ctrl-tab#3c8fdd079c1f78a4c7a84b36f24a071f9dd2ceff</id>
+        <link href="https://windhawk.net/mods/chrome-mru-ctrl-tab"/>
+        <updated>2026-12-01T11:04:49.000Z</updated>
+        <content type="html"><![CDATA[<h1>Chrome MRU Ctrl+Tab</h1>
+<p>Makes <strong>Ctrl+Tab</strong> in Google Chrome behave like Firefox's &quot;Ctrl+Tab cycles
+through tabs in recently used order&quot;:</p>
+<ul>
+<li><strong>Ctrl+Tab</strong> (quick press &amp; release) jumps back to the previously active
+tab. Pressing it again jumps back again, so you can toggle between your two
+latest tabs (e.g. 2 ⇄ 3).</li>
+<li><strong>Hold Ctrl and press Tab repeatedly</strong> to go further back in history
+(3 → 2 → 1 …). Releasing Ctrl makes the chosen tab the most recent one.</li>
+<li><strong>Ctrl+Shift+Tab</strong> walks the same list in the opposite direction.</li>
+</ul>
+<p>History is kept per browser window.</p>
+<h2>How it works</h2>
+<p>The mod runs in its own Windhawk process and isn't injected into the browser.
+A low-level keyboard hook intercepts Ctrl+Tab while a browser window is in the
+foreground. Tabs are read and activated through Windows UI Automation. The
+active tab is sampled whenever the window title changes (Chrome shows the
+active tab's title there), with periodic polling as a fallback.</p>
+<p>If the tab strip can't be read (e.g. DevTools or app windows), the original
+Ctrl+Tab is passed through, so the browser's default behavior is kept there.</p>
+<h2>Other browsers</h2>
+<p>Chrome is the only browser enabled by default. Other Chromium-based browsers
+(<code>msedge.exe</code>, <code>brave.exe</code>, <code>vivaldi.exe</code>…) can be added in the settings,
+but they haven't been tested.</p>
+<h2>Notes</h2>
+<ul>
+<li>Using UI Automation makes the browser enable its accessibility support,
+which can cost extra CPU and memory, especially on heavy pages.</li>
+</ul>
+]]></content>
+        <author>
+            <name>isousluer</name>
+            <uri>https://github.com/isousluer</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Dark Mode for NVIDIA Control Panel 1.6]]></title>
+        <id>https://windhawk.net/mods/nvidia-control-panel-dark-mode#b196eb962d97189576743a9d19a161facf6e210a</id>
+        <link href="https://windhawk.net/mods/nvidia-control-panel-dark-mode"/>
+        <updated>2026-12-01T11:04:43.000Z</updated>
+        <content type="html"><![CDATA[<h1>Dark Mode for NVIDIA Control Panel</h1>
+<p>Applies a dark palette to the classic NVIDIA Control Panel. The home page,
+navigation tree, menu bar, settings lists, sliders, scroll bars, and tooltips
+use dark backgrounds. The mod preserves the reference image on the desktop
+color settings page and the 3D preview.</p>
+<p><img src="https://raw.githubusercontent.com/nghtwre-crypto/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png" alt="Manage Display Mode in the dark NVIDIA Control Panel"></p>
+<p>Enable the mod and open NVIDIA Control Panel. If the panel was already open,
+close and reopen it if a page still uses its old colors. To return to the
+original appearance, disable the mod and reopen the panel.</p>
+<p>Tested with the English interface of NVIDIA Control Panel 8.1.969.0 on
+Windows 11 x64. Other versions and languages may render some controls
+differently. This is a community project. Ongoing support is not guaranteed.</p>
+]]></content>
+        <author>
+            <name>nghtwre-crypto</name>
+            <uri>https://github.com/nghtwre-crypto</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Quick Settings Tall Pages 1.0]]></title>
+        <id>https://windhawk.net/mods/quick-settings-tall-pages#0168542183550fb5d979d7a1b8a64ca2fb87e045</id>
+        <link href="https://windhawk.net/mods/quick-settings-tall-pages"/>
+        <updated>2026-12-01T11:04:37.000Z</updated>
+        <content type="html"><![CDATA[<h1>Quick Settings Tall Pages</h1>
+<p>The Quick Settings sub-pages (the Sound output volume mixer, Wi-Fi, Bluetooth
+and others) are about 400 px tall, so a mixer with many apps needs scrolling.
+Windows sets that height again on every page switch, and a fixed height from a
+styler mod also stretches the main panel.</p>
+<p>This mod resizes the Quick Settings box (<code>ControlCenterRegion</code>) only while a
+sub-page is open. Going back to the main panel restores the height Windows
+chose.</p>
+<p><img src="https://raw.githubusercontent.com/ceeprus/windhawk-mods/assets/quick-settings-tall-pages/volume-mixer.png" alt="The volume mixer sub-page with the mod enabled"></p>
+<p>A sub-page that is already open when the mod is enabled keeps its old
+height until you open it again.</p>
+<p>Set the height under Settings. The default is 1300. The value is in effective
+pixels, so at 150% display scale 1300 covers 1950 physical pixels. The mod
+keeps the box at least 40 px shorter than the screen, and the lowest value it
+accepts is 200.</p>
+<p>Requires Windows 11 24H2 or later, where Quick Settings runs in ShellHost.exe.
+Tested on build 26200.</p>
+]]></content>
+        <author>
+            <name>ceeprus</name>
+            <uri>https://github.com/ceeprus</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Wireless Quick Settings 1.0.0]]></title>
         <id>https://windhawk.net/mods/wireless-quick-settings#db1db74a295403c4835e3ff7face8b8c0e6b3182</id>
@@ -1196,219 +1287,6 @@ shown as the standard menu instead. Inside a submenu such items show as
         <author>
             <name>Johhannas Reyn</name>
             <uri>https://github.com/JohhannasReyn</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Aleph - Infinite Window Canvas 1.8.0]]></title>
-        <id>https://windhawk.net/mods/aleph-canvas#16f5f613eb52da98b99f6822accd8eca90cb20f1</id>
-        <link href="https://windhawk.net/mods/aleph-canvas"/>
-        <updated>2026-11-27T05:03:25.000Z</updated>
-        <content type="html"><![CDATA[<h1>Aleph - Infinite Window Canvas</h1>
-<p>Aleph presents eligible application windows on a navigable canvas. Live
-windows use DWM thumbnails; minimized and other-desktop windows use icon cards.
-Drag cards to arrange them without moving the real desktop windows.</p>
-<p><a href="https://imgur.com/a/qpERhgR"><img src="https://raw.githubusercontent.com/CYoJkoY/Yoko-Windhawk-Mods/main/mods/aleph-canvas/doc/assets/aleph-canvas-demo.gif" alt="Aleph Canvas demo"></a></p>
-<h2>Controls</h2>
-<ul>
-<li><code>Ctrl+Alt+Shift+F12</code>: toggle the canvas. Leave the setting empty to disable
-the hotkey. If the hotkey does
-nothing, another program may already use it; pick a different combination.</li>
-<li>Mouse wheel: zoom around the pointer.</li>
-<li>Alt+wheel over a stacked card: cycle the stack; plain wheel still zooms.</li>
-<li>The card header carries up to three buttons: pin, group (windows of the same
-application only), and close. Hovering a button shows its localized label.</li>
-<li>Group joins the windows of one application into a stack; pressing it again
-splits the stack into a row. The grouped state is saved with the layout.</li>
-<li>Hold Alt and drag a card onto another one to make a stack of your own, even
-across different applications; a drop only counts when the cards overlap
-solidly. Hold Alt and drag a member out to release just that window. A plain
-drop never groups anything. Custom stacks are saved with the layout.</li>
-<li>Close sends <code>WM_CLOSE</code> to the real window, so the application closes; the
-card leaves the canvas once the next scan reports the window gone.</li>
-<li>Middle mouse drag: pan the canvas.</li>
-<li>Hold Space and drag empty canvas: pan.</li>
-<li>Drag a card: arrange it; nearby edges snap into alignment.</li>
-<li>Shift+click a stacked card: bring the next window of the same app to the front.</li>
-<li>Double-click a card or press Enter: focus the window; for an other-desktop window, first try to move it here.</li>
-<li>Tab / Shift+Tab: select a card; arrow keys pan; Home fits all cards; Escape hides the canvas.</li>
-<li>Click or drag the minimap: navigate the canvas.</li>
-<li>The canvas hides when another window takes input focus.</li>
-</ul>
-<h2>Notes</h2>
-<p>Card positions are saved in the Windhawk mod storage directory as
-<code>layout-&lt;user-SID&gt;.json</code>.
-Canvas coordinates use physical pixels relative to the virtual desktop origin.
-Card badges and the empty-canvas hint follow the interface language setting.
-<code>Auto</code> uses the system UI language and falls back to English when that language
-is not one of the thirteen supported ones.
-Icon cards ask the shell for the largest available icon (256 px when the jumbo
-image list exists) and fall back to smaller lists, then to the window icon.
-Arranging cards never moves real application windows. Activating an
-other-desktop card asks the documented <code>IVirtualDesktopManager</code> interface to
-move that window onto the desktop displaying the canvas. Windows can reject
-requests for windows owned by another process. A failed move is logged and
-the mod still attempts normal foreground activation, which can also fail.</p>
-]]></content>
-        <author>
-            <name>CYoJkoY</name>
-            <uri>https://github.com/CYoJkoY</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Badge Control 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-badge-control#c7a91b1ab37fdedb5a2859d187e6ece9ac09b037</id>
-        <link href="https://windhawk.net/mods/taskbar-badge-control"/>
-        <updated>2026-11-27T04:01:57.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Badge Control</h1>
-<p>This mod lets you show or hide taskbar badges per application, instead of
-turning them all on or off through Windows. It's useful for apps that don't
-offer their own setting to disable taskbar badges.</p>
-<p><img src="https://i.imgur.com/x45aKkt.jpeg" alt="Taskbar before and after selectively hiding application badges"></p>
-<h2>Usage</h2>
-<p>Use the filtering mode to <strong>show badges by default</strong> or <strong>hide badges by
-default</strong>, then populate <strong>Applications</strong> with the apps that should behave
-differently.</p>
-<p>Add process names (<code>process.exe</code>), full executable paths, or AppUserModelIDs
-under <strong>Applications</strong>. Entries are case-insensitive exact matches; wildcards
-are not supported.</p>
-<h2>Required Windows setting</h2>
-<p>Enable <strong>Show badges on taskbar apps</strong> under <strong>Settings → Personalization →
-Taskbar → Taskbar behaviors</strong>.</p>
-<p>If this setting is disabled, Windows hides all taskbar badges regardless of the
-mod's rules. The mod cannot show badges for allowed applications while the
-global setting is off.</p>
-<p><img src="https://i.imgur.com/dBVwbWE.jpeg" alt="Windows taskbar settings with Show badges on taskbar apps enabled"></p>
-<h2>Limits</h2>
-<ul>
-<li>Only the native Windows 11 taskbar is supported (x64 and ARM64).</li>
-<li>Badges drawn into an application's base icon cannot be removed.</li>
-<li>Applications whose identity cannot be resolved keep their badges.</li>
-</ul>
-]]></content>
-        <author>
-            <name>mobeigi</name>
-            <uri>https://github.com/mobeigi</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Native Windows Screen Recorder 2.0.4]]></title>
-        <id>https://windhawk.net/mods/native-screen-recorder#9a25265d3328d9b1fe994490d1a4e8e7677c3d15</id>
-        <link href="https://windhawk.net/mods/native-screen-recorder"/>
-        <updated>2026-11-27T04:01:52.000Z</updated>
-        <content type="html"><![CDATA[<h1>Native Windows Screen Recorder</h1>
-<blockquote>
-<p>ℹ️ <strong>Compatibility Note (Smart App Control) / Lưu ý tương thích:</strong></p>
-<ul>
-<li><strong>🌐 English:</strong> Like all Windhawk mods, this mod is compiled locally into an unsigned <code>.dll</code> file. It runs in a dedicated Windhawk tool process. If Windows <strong>Smart App Control</strong> is active on your PC, Windows will block the compiled <code>.dll</code> and the mod will not load.</li>
-<li><strong>🇻🇳 Tiếng Việt:</strong> Giống như mọi bản mod trên Windhawk, mod này được biên dịch cục bộ thành tệp <code>.dll</code> không có chữ ký số và chạy trong một tiến trình công cụ độc lập của Windhawk. Nếu máy đang bật <strong>Smart App Control (Kiểm soát Ứng dụng Thông minh)</strong>, Windows sẽ chặn tệp <code>.dll</code> này khiến mod không thể hoạt động.</li>
-</ul>
-</blockquote>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/nativerecord/main.jpg" alt="Native Windows Screen Recorder Preview (Floating Pill Bar)"></p>
-<p><em>Floating Pill Bar (13 Themes &amp; Windows 11 Blur / Liquid Glass)</em></p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/nativerecord/record.jpg" alt="Native Windows Screen Recorder Preview (Active Recording HUD)"></p>
-<p><em>Active Recording HUD</em></p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/nativerecord/drawscreen.jpg" alt="Native Windows Screen Recorder Preview (Live Screen Drawing)"></p>
-<p><em>Live Screen Drawing / Annotation Toolbar &amp; Esc Hint Pill</em></p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/nativerecord/settingsui.jpg" alt="Native Windows Screen Recorder Preview (WinUI 3 Settings Window)"></p>
-<p><em>Dedicated WinUI 3 Settings Window (Hosted in <code>windhawk.exe</code>)</em></p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/nativerecord/monitor.jpg" alt="Native Windows Screen Recorder Preview (Multi-Monitor Layout Arranger)"></p>
-<p><em>Interactive Multi-Monitor Custom Layout Arranger</em></p>
-<hr>
-<h2>🌐 English</h2>
-<p>A lightweight, native Windows screen recorder running in an isolated Windhawk tool process (<code>windhawk.exe</code> / <code>windhawk-mod.exe</code> — never injecting into <code>explorer.exe</code>) with <strong>13 built-in visual themes</strong>, a <strong>dedicated WinUI 3 Settings window</strong>, <strong>hardware-capped resolution &amp; active refresh-rate FPS selector</strong>, <strong>live screen drawing/annotation toolbar</strong>, <strong>multi-monitor custom layout arranger</strong>, and <strong>21-language support</strong> — no third-party apps required.</p>
-<h3>Key Features</h3>
-<ul>
-<li>
-<p><strong>Dedicated WinUI 3 Settings Window &amp; Isolated Tool Process:</strong></p>
-<ul>
-<li>The entire recorder runs in its own isolated Windhawk tool process (<code>windhawk.exe</code> / <code>windhawk-mod.exe</code>), keeping <code>explorer.exe</code> completely untouched. Clicking <code>⚙️</code> on the floating pill bar opens the built-in <strong>Windows 11 Settings–style</strong> window for themes, resolution, FPS, monitor layout, audio, and language.</li>
-<li>Built end-to-end with Direct2D WinUI 3 controls: grouped SettingsExpander cards, WinUI 3 ComboBox flyouts with vertical accent indicators, and a native-style WinUI 3 HSV ColorPicker with 16 Fluent swatches. Changes apply immediately to the live pill bar.</li>
-</ul>
-</li>
-<li>
-<p><strong>13 Built-In Themes &amp; Full Visual Customization:</strong></p>
-<ul>
-<li>Defaults to <strong>Windows 11 Blur</strong> (authentic frosted Fluent Acrylic), with <strong>Liquid Glass</strong> (refractive 3D glass pill) and 11 more curated themes (<strong>Windows 11 Mica</strong>, <strong>Fluent Solid</strong>, <strong>Classic Win11</strong>, <strong>Midnight OLED</strong>, <strong>Nord Frost</strong>, <strong>Catppuccin Mocha</strong>, <strong>Dracula Velvet</strong>, <strong>Rosé Pine</strong>, <strong>Emerald Slate</strong>, <strong>Warm Paper</strong>, and <strong>Custom</strong>).</li>
-<li>Customize <strong>Background Color</strong>, <strong>Border Color</strong>, and <strong>Corner Radius (<code>0–28 px</code>)</strong> across the pill bar, drawing toolbar, and layout arranger, excluded from recorded video via <code>WDA_EXCLUDEFROMCAPTURE</code>.</li>
-</ul>
-</li>
-<li>
-<p><strong>Hardware-Capped Resolution &amp; Active Refresh-Rate FPS:</strong></p>
-<ul>
-<li>Automatically detects each monitor's native hardware resolution and active Windows display refresh rate (<code>ENUM_CURRENT_SETTINGS</code>), only exposing presets up to your current hardware limits (e.g., 60 Hz caps at 60 FPS; 144 Hz unlocks up to 144 FPS; 240 Hz unlocks up to 240 FPS) with automatic GPU H.264 encoder step-down fallback.</li>
-</ul>
-</li>
-<li>
-<p><strong>Multi-Monitor Capture &amp; Interactive Custom Layout Arranger:</strong></p>
-<ul>
-<li>Record the monitor under your cursor, pick any individual monitor (<code>Monitor 1</code>, <code>Monitor 2</code>, ...), record <strong>All Monitors Combined</strong>, or open the <strong>Custom Monitor Layout</strong> arranger directly from Settings to drag, snap, resize, and toggle monitors into any corner or Picture-in-Picture layout.</li>
-</ul>
-</li>
-<li>
-<p><strong>Live Screen Drawing / Annotation (<code>✏️</code>), WASAPI Audio &amp; 21 Languages:</strong></p>
-<ul>
-<li>Toggleable from the Idle Pill Bar or Active Recording HUD with <strong>Pen</strong>, <strong>Highlighter</strong>, <strong>Line</strong>, <strong>Arrow</strong>, <strong>Rectangle</strong>, <strong>Ellipse</strong>, <strong>Eraser</strong>, <strong>Mouse Pass-through</strong>, <strong>7 colors</strong>, <strong>3 sizes</strong>, <strong>Undo / Redo</strong>, <strong>Clear All</strong>, and a <code>&quot;Press Esc to exit&quot;</code> hint pill.</li>
-<li>DXGI Desktop Duplication with automatic GDI fallback, Media Foundation H.264 + AAC (192 kbps) direct MP4 encoding, WASAPI System Audio Loopback + Microphone mixing, automatic Explorer reveal on finish, and <strong>21 built-in languages</strong>.</li>
-</ul>
-</li>
-</ul>
-<h3>Default Hotkeys</h3>
-<ul>
-<li><strong>Ctrl + Alt + R:</strong> Open / Close the floating Pill Launcher bar (or Stop if currently recording)</li>
-<li><strong>Ctrl + Alt + S:</strong> Drag-select a custom screen region and start recording</li>
-<li><strong>Ctrl + Alt + P:</strong> Pause / Resume active recording</li>
-<li><strong>Esc:</strong> Exit Live Screen Drawing mode (or cancel region selection)</li>
-</ul>
-<hr>
-<h2>🇻🇳 Tiếng Việt</h2>
-<p>Trình quay màn hình native gọn nhẹ cho Windows chạy trong tiến trình công cụ độc lập của Windhawk (<code>windhawk.exe</code> / <code>windhawk-mod.exe</code>, không can thiệp vào <code>explorer.exe</code>) với <strong>13 chủ đề giao diện</strong>, <strong>cửa sổ Cài đặt WinUI 3 tích hợp</strong>, <strong>tùy chỉnh độ phân giải &amp; FPS giới hạn theo tần số quét thực tế của phần cứng</strong>, <strong>bộ công cụ vẽ trực tiếp lên màn hình khi quay</strong>, <strong>trình tự bố trí đa màn hình trực quan</strong> và <strong>hỗ trợ 21 ngôn ngữ</strong> — không cần cài thêm phần mềm bên thứ 3.</p>
-<h3>Tính năng chính</h3>
-<ul>
-<li>
-<p><strong>Cửa sổ Cài đặt WinUI 3 &amp; Tiến Trình Công Cụ Độc Lập:</strong></p>
-<ul>
-<li>Toàn bộ trình quay màn hình chạy tách biệt hoàn toàn trong tiến trình công cụ của Windhawk (<code>windhawk.exe</code> / <code>windhawk-mod.exe</code>), an toàn tuyệt đối cho <code>explorer.exe</code>. Bấm nút <code>⚙️</code> trên thanh viên thuốc để mở cửa sổ <strong>Cài đặt Quay Màn Hình</strong> phong cách Windows 11.</li>
-<li>Thiết kế đồng bộ chuẩn WinUI 3 với thẻ nhóm SettingsExpander, menu thả xuống ComboBox Flyout có thanh nhấn dọc và bảng chọn màu WinUI 3 ColorPicker 16 ô màu nhanh Fluent — mọi thay đổi áp dụng tức thì lên thanh viên thuốc.</li>
-</ul>
-</li>
-<li>
-<p><strong>13 Chủ Đề Giao Diện &amp; Tùy Chỉnh Màu Sắc, Bo Góc:</strong></p>
-<ul>
-<li>Mặc định <strong>Windows 11 Blur</strong> (Acrylic mờ dịu mắt chuẩn Windows 11), kèm <strong>Liquid Glass</strong> (kính trong suốt khúc xạ 3D) và 11 chủ đề tinh chọn khác (<strong>Windows 11 Mica</strong>, <strong>Fluent Solid</strong>, <strong>Classic Win11</strong>, <strong>Midnight OLED</strong>, <strong>Nord Frost</strong>, <strong>Catppuccin Mocha</strong>, <strong>Dracula Velvet</strong>, <strong>Rosé Pine</strong>, <strong>Emerald Slate</strong>, <strong>Warm Paper</strong> và <strong>Tự tùy chỉnh</strong>).</li>
-<li>Tự do đổi <strong>Màu nền</strong>, <strong>Màu viền</strong> và <strong>Bán kính bo góc (<code>0–28 px</code>)</strong> đồng bộ trên toàn bộ thanh viên thuốc, thanh vẽ và trình bố trí màn hình, tự ẩn khỏi video quay nhờ <code>WDA_EXCLUDEFROMCAPTURE</code>.</li>
-</ul>
-</li>
-<li>
-<p><strong>Độ Phân Giải &amp; FPS Giới Hạn Thông Minh Theo Phần Cứng:</strong></p>
-<ul>
-<li>Tự động nhận diện độ phân giải gốc và tần số quét Windows đang thiết lập (<code>ENUM_CURRENT_SETTINGS</code>), chỉ mở khóa mức FPS tương ứng (60Hz tối đa 60 FPS; 144Hz mở lên 144 FPS; 240Hz mở lên 240 FPS) kèm cơ chế tự hạ bậc an toàn theo bộ mã hóa H.264 của GPU.</li>
-</ul>
-</li>
-<li>
-<p><strong>Quay Đa Màn Hình &amp; Tự Bố Trí Màn Hình Trực Quan:</strong></p>
-<ul>
-<li>Chọn màn hình chứa con trỏ, từng màn hình riêng lẻ (<code>Màn hình 1</code>, <code>Màn hình 2</code>, ...), <strong>quay tất cả màn hình cùng lúc</strong>, hoặc mở trình <strong>Tự bố trí màn hình</strong> ngay từ cửa sổ Cài đặt để kéo thả, phóng to/thu nhỏ và sắp xếp các màn hình (Xếp ngang, Xếp dọc, Góc PiP).</li>
-</ul>
-</li>
-<li>
-<p><strong>Vẽ Trực Tiếp Lên Màn Hình (<code>✏️</code>), Thu Âm WASAPI &amp; 21 Ngôn Ngữ:</strong></p>
-<ul>
-<li>Trang bị đầy đủ <strong>Bút vẽ</strong>, <strong>Dạ quang</strong>, <strong>Đường thẳng</strong>, <strong>Mũi tên</strong>, <strong>Hình chữ nhật</strong>, <strong>Elip</strong>, <strong>Tẩy</strong>, <strong>Xuyên chuột</strong>, <strong>7 màu</strong>, <strong>3 cỡ nét</strong>, <strong>Hoàn tác / Làm lại</strong>, <strong>Xóa hết</strong> kèm viên thuốc nhắc <code>&quot;Đang vẽ • Ấn Esc để thoát&quot;</code>.</li>
-<li>Ghi hình DXGI Desktop Duplication (tự chuyển GDI dự phòng), xuất MP4 H.264 + AAC (192 kbps), thu âm thanh hệ thống &amp; Micro, tự mở thư mục chọn tệp video khi xong và hỗ trợ <strong>21 ngôn ngữ phổ biến</strong>.</li>
-</ul>
-</li>
-</ul>
-<h3>Phím tắt mặc định</h3>
-<ul>
-<li><strong>Ctrl + Alt + R:</strong> Mở / Ẩn thanh viên thuốc quay màn hình (hoặc Dừng nếu đang quay)</li>
-<li><strong>Ctrl + Alt + S:</strong> Kéo chuột chọn vùng màn hình và quay ngay</li>
-<li><strong>Ctrl + Alt + P:</strong> Tạm dừng / Tiếp tục quay</li>
-<li><strong>Esc:</strong> Thoát chế độ vẽ lên màn hình (hoặc hủy chọn vùng)</li>
-</ul>
-]]></content>
-        <author>
-            <name>caotu2005</name>
-            <uri>https://github.com/caotu2005</uri>
         </author>
     </entry>
 </feed>

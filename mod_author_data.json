@@ -472,6 +472,12 @@
     "githubId": 30674270,
     "homepages": []
   },
+  "https://github.com/ceeprus": {
+    "author": "ceeprus",
+    "github": "https://github.com/ceeprus",
+    "githubId": 58228910,
+    "homepages": []
+  },
   "https://github.com/cesarkali": {
     "author": "caliberda",
     "github": "https://github.com/cesarkali",
@@ -1285,6 +1291,7 @@
     "github": "https://github.com/isousluer",
     "githubId": 3187103,
     "homepages": [
+      "https://github.com/isousluer/chrome-recent-tab-switcher",
       "https://github.com/isousluer/twinkle-brightness"
     ]
   },
@@ -2003,6 +2010,12 @@
     "homepages": [
       "https://nerdworld.de/"
     ]
+  },
+  "https://github.com/nghtwre-crypto": {
+    "author": "nghtwre-crypto",
+    "github": "https://github.com/nghtwre-crypto",
+    "githubId": 258880426,
+    "homepages": []
   },
   "https://github.com/nh4700-ai": {
     "author": "Hamid",

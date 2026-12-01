@@ -93,6 +93,7 @@
     "chrome-clear-on-exit-keep-sites": "0.4.1",
     "chrome-context-menu-items": "1.1.0",
     "chrome-middle-click-new-tab": "1.1",
+    "chrome-mru-ctrl-tab": "1.0.0",
     "chrome-native-ui-tweaks": "1.1",
     "chrome-pip-alt-tab-window-hider": "1.0.0",
     "chrome-pip-customizer": "1.0.0",
@@ -550,6 +551,7 @@
     "numbered-taskbar": "1.0.0",
     "numlock-lockdown": "1.1.9",
     "numpad-disabler": "1.0.0",
+    "nvidia-control-panel-dark-mode": "1.6",
     "nvidia-control-panel-missing-dialog-hider": "1.1.2",
     "octagonal-windows": "1.0.1",
     "office-fix-account-disp-name": "1.0.0",
@@ -604,6 +606,7 @@
     "quick-link-menu": "1.2.2",
     "quick-look": "1.1.0",
     "quick-settings-media-progress-bar": "1.2.12",
+    "quick-settings-tall-pages": "1.0",
     "quick-share-flyout": "1.1.0",
     "quick-share-tile": "1.0.0",
     "quick-translator-layout-switcher": "1.0.1",
@@ -1020,7 +1023,7 @@
     "yandex-music-transparency": "1.2.9",
     "zen-desktop-toggle-icons": "3.4.0",
     "zen-duplicate-titlebar-fix-win-10": "1.0.0",
-    "zoneshift": "1.0.0",
+    "zoneshift": "1.0.1",
     "zoomit": "1.3.0"
   }
 }

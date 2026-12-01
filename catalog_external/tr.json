@@ -179,39 +179,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
-    "chrome-mru-ctrl-tab": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796033227983,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796033227983,
-        "users": 0
-      },
-      "metadata": {
-        "author": "isousluer",
-        "compilerOptions": "-lole32 -loleaut32 -luuid -lshell32",
-        "description": "Chrome'da Ctrl+Tab sekmeleri sırayla değil, Firefox'taki gibi en son kullanılan sırayla gezer",
-        "github": "https://github.com/isousluer",
-        "homepage": "https://github.com/isousluer/chrome-recent-tab-switcher",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Chrome MRU Ctrl+Tab",
-        "version": "1.0.0"
-      },
-      "metadataEnglish": {
-        "description": "Ctrl+Tab in Chrome switches to the most recently used tab (like Firefox) instead of the next tab in order"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8141",
-      "source": {
-        "sha256": "ccd214d863fc7489933e9aad28c7e9330a59607a331333f0a0b77feff6e032bd",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/309903fc5b347f3e2c235a9e2e188da82530b4a3/mods/chrome-mru-ctrl-tab.wh.cpp"
-      }
-    },
     "classic-charging-animation": {
       "details": {
         "defaultSorting": 27,
@@ -300,6 +267,34 @@
       "source": {
         "sha256": "46302eba5d349e1f8a92920f4ba2f39d0014d559e08156134a80d11c0762df2c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/eda855003aaba513bc62592a80dfad880785a66f/mods/desktop-calendar.wh.cpp"
+      }
+    },
+    "desktop-festive-lights": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796123461641,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796123461641,
+        "users": 0
+      },
+      "metadata": {
+        "author": "mwalker212",
+        "compilerOptions": "-ld2d1 -ld3d11 -ldcomp -ldwmapi -luser32 -lshell32 -lwtsapi32 -lshcore",
+        "description": "Animated festive lights around all monitors, sitting behind desktop icons or on top of all windows.",
+        "github": "https://github.com/mwalker212",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Desktop Festive Lights",
+        "version": "1.0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8192",
+      "source": {
+        "sha256": "4f9147499a217453ff0a847685839ce64b690ab38709acb47f361f4f32945973",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1f58962566271c562bbf4ec24c4bdb5131c3ce4d/mods/desktop-festive-lights.wh.cpp"
       }
     },
     "desktop-media-glass-mod": {
@@ -974,38 +969,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/edf77445e10b8bf406a53f4e0fa8bec4402c9289/mods/new-menu.wh.cpp"
       }
     },
-    "nvidia-control-panel-dark-mode": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1796017839748,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796017839748,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "nghtwre-crypto",
-        "compilerOptions": "-lgdi32 -ldwmapi -lcomctl32 -luxtheme",
-        "description": "Gives the classic NVIDIA Control Panel a dark interface, including its settings pages, menu bar, and tooltips.",
-        "github": "https://github.com/nghtwre-crypto",
-        "include": [
-          "nvcplui.exe"
-        ],
-        "license": "MIT",
-        "name": "Dark Mode for NVIDIA Control Panel",
-        "version": "1.6"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8132",
-      "source": {
-        "sha256": "d0f87526cfe500c4486355671a1207278f808b77294b45e37d97596dfa5fe88e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b0925d262eacab56fb1a5827e7b13bdd71e75b73/mods/nvidia-control-panel-dark-mode.wh.cpp"
-      }
-    },
     "per-monitor-taskbar-peek": {
       "details": {
         "defaultSorting": 0,
@@ -1038,35 +1001,33 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7f1c9c5e016d3e149de42bffac7c8d1f2a0dcef4/mods/per-monitor-taskbar-peek.wh.cpp"
       }
     },
-    "quick-settings-tall-pages": {
+    "power-plans-tray": {
       "details": {
-        "defaultSorting": 9,
-        "published": 1796033227983,
+        "defaultSorting": 0,
+        "published": 1796123461641,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796033227983,
-        "users": 1
+        "updated": 1796123461641,
+        "users": 0
       },
       "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "ceeprus",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
-        "description": "Makes Quick Settings sub-pages such as the volume mixer (Win+Ctrl+V) taller, without changing the main panel",
-        "github": "https://github.com/ceeprus",
+        "author": "Malice",
+        "compilerOptions": "-lpowrprof -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32",
+        "description": "Switch Windows power plans from the system tray.",
+        "github": "https://github.com/malicexp",
         "include": [
-          "ShellHost.exe"
+          "windhawk.exe"
         ],
-        "name": "Quick Settings Tall Pages",
-        "version": "1.0"
+        "license": "MIT",
+        "name": "Power Plans Tray",
+        "version": "1.4.4"
       },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8090",
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8193",
       "source": {
-        "sha256": "3a56fe6681f7d5b68ef33669c2237da02d683c59f7d51cd61836ef579426637c",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d0d56fa1c98aa004fc7ba1b55a925f9297746bd4/mods/quick-settings-tall-pages.wh.cpp"
+        "sha256": "551323037ce4d5e781fb08f18fc8a32dd9b958f23551b153f07bbf4d1c52394e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/16532b401093e8db716c4928f2cbcf2b8b71b914/mods/power-plans-tray.wh.cpp"
       }
     },
     "start-orb": {

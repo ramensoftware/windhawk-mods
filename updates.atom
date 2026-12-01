@@ -2,12 +2,117 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-01T09:00:42.000Z</updated>
+    <updated>2026-12-01T11:04:56.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[ZoneShift - Per-App Timezone Spoofer 1.0.1]]></title>
+        <id>https://windhawk.net/mods/zoneshift#16114a389ea1d264cbe3f46d7e7bbfd1c0ff79ee</id>
+        <link href="https://windhawk.net/mods/zoneshift"/>
+        <updated>2026-12-01T11:04:56.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Optimize description and in-mod documentation for Wallpaper Engine live clocks and day/night cycles.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Chrome MRU Ctrl+Tab 1.0.0]]></title>
+        <id>https://windhawk.net/mods/chrome-mru-ctrl-tab#3c8fdd079c1f78a4c7a84b36f24a071f9dd2ceff</id>
+        <link href="https://windhawk.net/mods/chrome-mru-ctrl-tab"/>
+        <updated>2026-12-01T11:04:49.000Z</updated>
+        <content type="html"><![CDATA[<h1>Chrome MRU Ctrl+Tab</h1>
+<p>Makes <strong>Ctrl+Tab</strong> in Google Chrome behave like Firefox's &quot;Ctrl+Tab cycles
+through tabs in recently used order&quot;:</p>
+<ul>
+<li><strong>Ctrl+Tab</strong> (quick press &amp; release) jumps back to the previously active
+tab. Pressing it again jumps back again, so you can toggle between your two
+latest tabs (e.g. 2 ⇄ 3).</li>
+<li><strong>Hold Ctrl and press Tab repeatedly</strong> to go further back in history
+(3 → 2 → 1 …). Releasing Ctrl makes the chosen tab the most recent one.</li>
+<li><strong>Ctrl+Shift+Tab</strong> walks the same list in the opposite direction.</li>
+</ul>
+<p>History is kept per browser window.</p>
+<h2>How it works</h2>
+<p>The mod runs in its own Windhawk process and isn't injected into the browser.
+A low-level keyboard hook intercepts Ctrl+Tab while a browser window is in the
+foreground. Tabs are read and activated through Windows UI Automation. The
+active tab is sampled whenever the window title changes (Chrome shows the
+active tab's title there), with periodic polling as a fallback.</p>
+<p>If the tab strip can't be read (e.g. DevTools or app windows), the original
+Ctrl+Tab is passed through, so the browser's default behavior is kept there.</p>
+<h2>Other browsers</h2>
+<p>Chrome is the only browser enabled by default. Other Chromium-based browsers
+(<code>msedge.exe</code>, <code>brave.exe</code>, <code>vivaldi.exe</code>…) can be added in the settings,
+but they haven't been tested.</p>
+<h2>Notes</h2>
+<ul>
+<li>Using UI Automation makes the browser enable its accessibility support,
+which can cost extra CPU and memory, especially on heavy pages.</li>
+</ul>
+]]></content>
+        <author>
+            <name>isousluer</name>
+            <uri>https://github.com/isousluer</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Dark Mode for NVIDIA Control Panel 1.6]]></title>
+        <id>https://windhawk.net/mods/nvidia-control-panel-dark-mode#b196eb962d97189576743a9d19a161facf6e210a</id>
+        <link href="https://windhawk.net/mods/nvidia-control-panel-dark-mode"/>
+        <updated>2026-12-01T11:04:43.000Z</updated>
+        <content type="html"><![CDATA[<h1>Dark Mode for NVIDIA Control Panel</h1>
+<p>Applies a dark palette to the classic NVIDIA Control Panel. The home page,
+navigation tree, menu bar, settings lists, sliders, scroll bars, and tooltips
+use dark backgrounds. The mod preserves the reference image on the desktop
+color settings page and the 3D preview.</p>
+<p><img src="https://raw.githubusercontent.com/nghtwre-crypto/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png" alt="Manage Display Mode in the dark NVIDIA Control Panel"></p>
+<p>Enable the mod and open NVIDIA Control Panel. If the panel was already open,
+close and reopen it if a page still uses its old colors. To return to the
+original appearance, disable the mod and reopen the panel.</p>
+<p>Tested with the English interface of NVIDIA Control Panel 8.1.969.0 on
+Windows 11 x64. Other versions and languages may render some controls
+differently. This is a community project. Ongoing support is not guaranteed.</p>
+]]></content>
+        <author>
+            <name>nghtwre-crypto</name>
+            <uri>https://github.com/nghtwre-crypto</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Quick Settings Tall Pages 1.0]]></title>
+        <id>https://windhawk.net/mods/quick-settings-tall-pages#0168542183550fb5d979d7a1b8a64ca2fb87e045</id>
+        <link href="https://windhawk.net/mods/quick-settings-tall-pages"/>
+        <updated>2026-12-01T11:04:37.000Z</updated>
+        <content type="html"><![CDATA[<h1>Quick Settings Tall Pages</h1>
+<p>The Quick Settings sub-pages (the Sound output volume mixer, Wi-Fi, Bluetooth
+and others) are about 400 px tall, so a mixer with many apps needs scrolling.
+Windows sets that height again on every page switch, and a fixed height from a
+styler mod also stretches the main panel.</p>
+<p>This mod resizes the Quick Settings box (<code>ControlCenterRegion</code>) only while a
+sub-page is open. Going back to the main panel restores the height Windows
+chose.</p>
+<p><img src="https://raw.githubusercontent.com/ceeprus/windhawk-mods/assets/quick-settings-tall-pages/volume-mixer.png" alt="The volume mixer sub-page with the mod enabled"></p>
+<p>A sub-page that is already open when the mod is enabled keeps its old
+height until you open it again.</p>
+<p>Set the height under Settings. The default is 1300. The value is in effective
+pixels, so at 150% display scale 1300 covers 1950 physical pixels. The mod
+keeps the box at least 40 px shorter than the screen, and the lowest value it
+accepts is 200.</p>
+<p>Requires Windows 11 24H2 or later, where Quick Settings runs in ShellHost.exe.
+Tested on build 26200.</p>
+]]></content>
+        <author>
+            <name>ceeprus</name>
+            <uri>https://github.com/ceeprus</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Wireless Quick Settings 1.0.0]]></title>
         <id>https://windhawk.net/mods/wireless-quick-settings#db1db74a295403c4835e3ff7face8b8c0e6b3182</id>
@@ -644,254 +749,6 @@ Windhawk's cache.</p>
         <author>
             <name>isousluer</name>
             <uri>https://github.com/isousluer</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Native Audio Router 0.0.7]]></title>
-        <id>https://windhawk.net/mods/native-audio-router#b80f844c774623af733124656ac5db82d97830fb</id>
-        <link href="https://windhawk.net/mods/native-audio-router"/>
-        <updated>2026-11-30T10:02:24.000Z</updated>
-        <content type="html"><![CDATA[<h1>Native Audio Router</h1>
-<p>Adds an output-device menu to application volume rows in Windows 11 Quick
-Settings. Use a row's arrow to select a device or follow the system default.
-Each pick is the same per-application output setting as Settings &gt; System &gt;
-Sound &gt; Volume mixer: Windows saves it for the current user, and it keeps
-working after the mod is disabled or removed.</p>
-<p>The mod does not route audio and keeps no copy of the selection. It only adds
-a shortcut to the Windows setting, so there is nothing to restore on unload.
-To change a choice, use the same arrow or the Volume mixer page; choose
-&quot;Default&quot; there to follow the system default again. Apps that retain their
-original audio stream may need playback restarted.</p>
-<p><img src="https://raw.githubusercontent.com/KKKKeybird/native-audio-router/main/docs/images/taskbar-output-menu.png" alt="Output device menu in Windows 11 Quick Settings"></p>
-<p>Tested on Windows 11 x64 build 26300.9974 with Windhawk 1.7.3. Windhawk also
-builds this mod for ARM64, but that build has not been run or verified. Not
-tested together with Refined Quick Settings and Sound, which changes the same
-volume rows.</p>
-<h2>中文</h2>
-<p>在任务栏快捷设置的「声音输出」页中，为应用音量行加入设备菜单。通过行尾
-箭头选择设备或跟随系统默认。每次选择写入的就是 Windows 自身的逐应用输出
-设置（与「设置 &gt; 系统 &gt; 声音 &gt; 音量合成器」相同），由 Windows 按当前用户
-保存，模块停用或移除后仍然有效。</p>
-<p>模块不接管音频，也不另存一份选择状态，只是为 Windows 设置提供一个等价的
-快捷入口，因此卸载时没有需要还原的内容。要修改选择，用同一个箭头，或到
-「设置 &gt; 系统 &gt; 声音 &gt; 音量合成器」操作；在那里选择「默认」即可重新跟随
-系统默认。部分应用需要重新开始播放，才能切换现有音频流。</p>
-<p>已在 Windows 11 x64 构建 26300.9974 与 Windhawk 1.7.3 上测试。Windhawk 也会
-为 ARM64 原生构建本模块，但尚未在 ARM64 上运行或验证。未与 Refined Quick
-Settings and Sound 联合测试，该模块会修改同一批音量行。</p>
-<p>See the <a href="https://github.com/KKKKeybird/native-audio-router">project repository</a>
-for source and test status.</p>
-]]></content>
-        <author>
-            <name>KKKKeybird</name>
-            <uri>https://github.com/KKKKeybird</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Disable USB Scan and Fix Dialog Windows 11 1.4]]></title>
-        <id>https://windhawk.net/mods/disable-usb-scan-fix#86f841f4e47eff3b27a0c7e1dcbced1e4c014631</id>
-        <link href="https://windhawk.net/mods/disable-usb-scan-fix"/>
-        <updated>2026-11-30T10:02:18.000Z</updated>
-        <content type="html"><![CDATA[<h1>Disable USB Scan and Fix Dialog Windows 11</h1>
-<p>Suppresses matching USB drive scan and repair notifications without globally
-disabling AutoPlay.</p>
-<p><img src="https://raw.githubusercontent.com/d-p4d-67/Disable-USB-Scan-and-Fix-Dialog-Windows-11/main/Disk_Check_dialog.png" alt="USB Scan and Fix dialog"></p>
-<h2>Features</h2>
-<ul>
-<li>Automatically loads localized warning text from Windows system resources
-(<code>twinui.dll</code>, string ID 9995).</li>
-<li>No manual translation is needed when the corresponding resource is available.</li>
-<li>English and Russian text patterns provide fallback matching.</li>
-<li>Prevents scan dialogs from being opened through suppressed notifications.</li>
-<li>Non-matching notifications are passed through.</li>
-<li>Suppressing the warning may also skip the AutoPlay action for that insertion.</li>
-</ul>
-<h2>Testing</h2>
-<p>Version 1.4 was tested on Windows 11 with Russian, German and French (Luxembourg) language
-settings, including after a Windows restart. On the tested USB drive, the
-warning notification, its associated dialog and automatic opening of File
-Explorer were suppressed. Other notifications continued to work.
-Version 1.4 uses notification filtering only.</p>
-<p><strong>Warning:</strong> This mod hides warnings. It does not repair filesystem errors
-or prevent data loss. Back up important files and check drives manually when needed.</p>
-<hr>
-<h1>Отключение предупреждений о проверке USB-накопителей в Windows 11</h1>
-<p>Мод блокирует соответствующие предупреждения о проверке и исправлении
-USB-накопителей без глобального отключения автозапуска.</p>
-<h2>Возможности</h2>
-<ul>
-<li>Автоматическая загрузка локализованного текста из системных ресурсов Windows
-(<code>twinui.dll</code>, идентификатор строки 9995).</li>
-<li>Ручной перевод не требуется, если соответствующий ресурс доступен.</li>
-<li>Русские и английские шаблоны служат резервом.</li>
-<li>Предотвращает открытие окон проверки через заблокированные уведомления.</li>
-<li>Уведомления, не соответствующие фильтру, пропускаются.</li>
-<li>Блокировка предупреждения может также отменить действие автозапуска при данном подключении.</li>
-</ul>
-<h2>Тестирование</h2>
-<p>Версия 1.4 проверена на Windows 11 с русскими, немецкими и французскими (Люксембург)
-языковыми настройками, в том числе после перезагрузки Windows. На проверенном
-USB-накопителе не появлялись предупреждение, связанное диалоговое окно и
-автоматическое открытие Проводника. Остальные уведомления продолжали работать.
-Версия 1.4 использует только фильтрацию уведомлений.</p>
-<p><strong>Важно:</strong> мод скрывает предупреждения, но не исправляет ошибки файловой
-системы и не предотвращает потерю данных. Сохраняйте резервные копии и при
-необходимости проверяйте накопители вручную.</p>
-]]></content>
-        <author>
-            <name>d-p4d-67</name>
-            <uri>https://github.com/d-p4d-67</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Lock Screen Splashes 0.4.6]]></title>
-        <id>https://windhawk.net/mods/lock-screen-splashes#2f10bfd0a84dc0f8ec3c87871065ff9bc22c42ad</id>
-        <link href="https://windhawk.net/mods/lock-screen-splashes"/>
-        <updated>2026-11-30T10:02:12.000Z</updated>
-        <content type="html"><![CDATA[<h1>Lock Screen Splashes</h1>
-<p><img src="https://raw.githubusercontent.com/4tubborn/lock-screen-splashes/main/images/screenshot.png" alt="Screenshot"></p>
-<p>Adds Minecraft-style animated splash texts to the Windows lock screen.</p>
-<h2>Features</h2>
-<ul>
-<li>Randomized splash texts</li>
-<li>Custom splash text list</li>
-<li>External UTF-8 splash text file</li>
-<li>Custom fonts and fallback fonts</li>
-<li>Customizable text color, shadow, rotation, and position</li>
-<li>Configurable pulse animation</li>
-<li>Automatic splash refresh when locking the screen</li>
-</ul>
-<p>The mod preserves the original Windows clock and date.</p>
-<h3>External splash file</h3>
-<p>Since LockApp.exe runs in an AppContainer, it may not
-have permission to read arbitrary files.</p>
-<p>Ensure that the splash file is accessible to the lock
-screen process. Otherwise, the mod will fall back to
-the configured splash text list.</p>
-<p>The file is checked on startup, when settings are saved, and each time the
-lock screen becomes visible. Unchanged files reuse cached splash texts.</p>
-<h2>Compatibility</h2>
-<p>Tested on Windows 11 25H2 (x64).</p>
-<p>After installing new fonts, you may need to sign out of Windows
-and sign back in for them to become available on the lock screen.</p>
-<h2>Credits</h2>
-<p>Developed by 4tubborn with assistance from ChatGPT.</p>
-<p>The implementation is based in part on the following mods:</p>
-<ul>
-<li><a href="https://windhawk.net/mods/lockscreen-datetime-format">Lock Screen Date and Time Format</a> by grn15RenS</li>
-<li><a href="https://windhawk.net/mods/lock-screen-clock-styler">Lock Screen Clock Styler</a> by ali0zdas</li>
-</ul>
-<p>Licensed under GPL-3.0-or-later.</p>
-]]></content>
-        <author>
-            <name>4tubborn</name>
-            <uri>https://github.com/4tubborn</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.0.0]]></title>
-        <id>https://windhawk.net/mods/chrome-acrylic-titlebar#dd8b4574aa7a29152f00022068d3512b54ad8723</id>
-        <link href="https://windhawk.net/mods/chrome-acrylic-titlebar"/>
-        <updated>2026-11-30T08:03:48.000Z</updated>
-        <content type="html"><![CDATA[<h1>Chrome Acrylic Titlebar</h1>
-<p>Lets the Windows 11 Acrylic effect show through the top of Google Chrome.
-The tab strip and the toolbar become see-through and blurred, like the rest of
-a Windows 11 style desktop, while web pages stay exactly as they are.</p>
-<p><img src="https://raw.githubusercontent.com/shiinamachi/wh-chrome-acrylic-titlebar/refs/heads/main/images/chrome-normal.webp" alt="Chrome with Chrome Acrylic Titlebar"></p>
-<p>Incognito windows get a darker tint, so you can still tell them apart:</p>
-<p><img src="https://raw.githubusercontent.com/shiinamachi/wh-chrome-acrylic-titlebar/refs/heads/main/images/chrome-incognito.webp" alt="An incognito window with Chrome Acrylic Titlebar"></p>
-<h2>Requirements</h2>
-<ul>
-<li>Windows 11 22H2 or later, with <strong>Transparency effects</strong> turned on
-(Settings &gt; Personalization &gt; Colors).</li>
-<li>Google Chrome, 64-bit. Tested with Chrome 158.</li>
-</ul>
-<h2>Getting started</h2>
-<p>To find the parts of Chrome it changes, the mod needs Chrome's debug symbols.
-The first time, Windhawk downloads them from Google's symbol server,
-<code>chromium-browser-symsrv.commondatastorage.googleapis.com</code>, which takes a
-while. The request tells the server which Chrome version is installed. You can
-turn this off with the <strong>Download symbols from Google</strong> setting.</p>
-<ol>
-<li>Enable the mod and start Chrome. Chrome opens normally, without the
-effect, while the symbols download in the background (about 1.1 GB).</li>
-<li>Wait a few minutes for the download to finish.</li>
-<li>Fully exit Chrome, including any instance running in the background, and
-start it again. The effect is now applied.</li>
-</ol>
-<p>Later starts apply the effect right away. After each Chrome update, the
-symbols for the new version are downloaded once more, so repeat these steps.</p>
-<p>The symbols take about 6 GB on disk for each Chrome version and are kept in
-Windhawk's Symbols folder (<code>C:\ProgramData\Windhawk\Engine\Symbols</code> for a
-regular install). Symbols for old Chrome versions aren't removed
-automatically; delete their folders to free disk space.</p>
-<p>While the symbols for your Chrome version aren't downloaded yet, Chrome may
-take up to 4 extra seconds to start. If you turn the mod off or update it
-during that first download, Windhawk waits until the download finishes.</p>
-<h2>Settings</h2>
-<h3>Backdrop</h3>
-<p>Default: Acrylic</p>
-<p>The Windows effect shown behind the tab strip. Applies right away.</p>
-<ul>
-<li><strong>Acrylic</strong>: a strong blur of whatever is behind the window.</li>
-<li><strong>Mica Alt</strong>: a darker, subtle tint taken from your wallpaper.</li>
-<li><strong>Mica</strong>: a lighter, subtle tint taken from your wallpaper.</li>
-</ul>
-<h3>Transparent inactive tabs</h3>
-<p>Default: on</p>
-<p>Tabs you're not viewing don't get a background of their own, so the effect
-shows behind them too. The current tab and the tab under the mouse are still
-highlighted. Applies to windows opened after the change.</p>
-<h3>Transparent toolbar</h3>
-<p>Default: on</p>
-<p>Extends the effect to the row with the address bar and to the bookmarks bar.
-Turn it off to keep that row solid. Applies right away.</p>
-<h3>Translucent controls</h3>
-<p>Default: on</p>
-<p>Restyles the controls on top of the effect:</p>
-<ul>
-<li>the address bar becomes translucent, and its site info icon sits on it
-without a separate background;</li>
-<li>the current tab is shown as a soft, light rounded highlight;</li>
-<li>the lines between tabs and the divider next to your profile picture are
-hidden;</li>
-<li>the tab search and new tab buttons only show a background while you hover
-them;</li>
-<li>the &quot;Incognito&quot; label gets the same soft highlight as the current tab.</li>
-</ul>
-<p>While you type in the address bar, it stays solid so it matches the list of
-suggestions below it. Restart Chrome to apply.</p>
-<h3>Incognito tint</h3>
-<p>Default: on</p>
-<p>Adds a dark tint behind the tab strip and toolbar of incognito windows.</p>
-<h3>Hide duplicate Windows caption buttons</h3>
-<p>Default: on</p>
-<p>Once the tab strip is see-through, Windows' own minimize, maximize and close
-buttons would show up behind Chrome's. This hides them. As a side effect, the
-Alt+Space window menu may not open in Chrome windows.</p>
-<h3>Download symbols from Google</h3>
-<p>Default: on</p>
-<p>Lets Windhawk download Chrome's symbols when they aren't on your PC yet. If you
-turn it off, the mod only works with symbols that were already downloaded.
-Restart Chrome to apply.</p>
-<h2>Good to know</h2>
-<ul>
-<li>When a Chrome window isn't focused, Windows shows the backdrop as a plain
-color. It returns when you click the window.</li>
-<li>The tint follows the Windows light or dark mode.</li>
-<li>If you use a Chrome theme with a background image, the image isn't shown
-behind the tab strip; the Windows effect is shown there instead.</li>
-<li>If something looks wrong, disable the mod and restart Chrome to get the
-original look back.</li>
-</ul>
-<h2>Credits</h2>
-<p>Hiding the duplicate caption buttons and loading symbols in the background are
-adapted from <a href="https://windhawk.net/mods/brave-acrylic">Brave Acrylic</a> by
-bardelyne (MIT).</p>
-]]></content>
-        <author>
-            <name>shiinamachi</name>
-            <uri>https://github.com/kentakang</uri>
         </author>
     </entry>
 </feed>
