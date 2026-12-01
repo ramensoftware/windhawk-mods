@@ -1,3 +1,14 @@
+## 1.4 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c972590cfcdda566543a32c2e972e0b5f57a0fcb/mods/agenda-in-calendar-view.wh.cpp))
+
+* Add instructions on how to add Apple Calendar (#7709)
+* Hide all-day tag (#6393)
+* Add "None" colour option to allow hiding sources from event counter in date picker (#6401)
+* Remember calendar state across restarts (#6345)
+* Add collapse button for notification area (#5730)
+* Add option to limit length of description (by specifying maximum number of lines to show)
+* Fix agenda causing the entire notification flyout to get cut off (when event list is long)
+* Added note to README that the mod downloads only the .ics URLs the user enters as sources, nothing else is sent, and it's unchanged from v1.3.
+
 ## 1.3 ([Oct 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/13f85eac68330eb852c85b4da897c19306ac5ba2/mods/agenda-in-calendar-view.wh.cpp))
 
 * ⚠️ WARNING: Existing calendar sources will show as empty text in the mod settings, but will still work! This is due to the colour option being added. You can mitigate this by re-uploading your calendar source. 

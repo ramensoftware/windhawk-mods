@@ -2,12 +2,162 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-11-30T11:04:28.000Z</updated>
+    <updated>2026-12-01T01:05:21.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Devices and drives in Explorer Home 1.0.1]]></title>
+        <id>https://windhawk.net/mods/explorer-home-devices#c96bf5d1b4e2b26bde357541374fa13f46c1e7f7</id>
+        <link href="https://windhawk.net/mods/explorer-home-devices"/>
+        <updated>2026-12-01T01:05:21.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix the missing Devices and drives section when Home shows Recommendations.</li>
+<li>Honor known Windows registry overrides for classic context menus and add a manual fallback for other tools.</li>
+<li>Fix a possible File Explorer crash while locating the Home page.</li>
+</ul>
+]]></content>
+        <author>
+            <name>crazyboyybs</name>
+            <uri>https://github.com/crazyboyybs</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Agenda in Calendar View 1.4]]></title>
+        <id>https://windhawk.net/mods/agenda-in-calendar-view#c972590cfcdda566543a32c2e972e0b5f57a0fcb</id>
+        <link href="https://windhawk.net/mods/agenda-in-calendar-view"/>
+        <updated>2026-12-01T01:05:16.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add instructions on how to add Apple Calendar (#7709)</li>
+<li>Hide all-day tag (#6393)</li>
+<li>Add &quot;None&quot; colour option to allow hiding sources from event counter in date picker (#6401)</li>
+<li>Remember calendar state across restarts (#6345)</li>
+<li>Add collapse button for notification area (#5730)</li>
+<li>Add option to limit length of description (by specifying maximum number of lines to show)</li>
+<li>Fix agenda causing the entire notification flyout to get cut off (when event list is long)</li>
+<li>Added note to README that the mod downloads only the .ics URLs the user enters as sources, nothing else is sent, and it's unchanged from v1.3.</li>
+</ul>
+]]></content>
+        <author>
+            <name>lonfro</name>
+            <uri>https://github.com/lonfro</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Drag n Drop Enhanced for Windows 10 and 11 2.0.1.0]]></title>
+        <id>https://windhawk.net/mods/drag-n-drop-enhanced#1d75f445b2f4e14e93ba42dda002dc34209a1bd9</id>
+        <link href="https://windhawk.net/mods/drag-n-drop-enhanced"/>
+        <updated>2026-12-01T01:05:10.000Z</updated>
+        <content type="html"><![CDATA[<h1>Drag n Drop Enhanced for Windows 10 and 11</h1>
+<p>A lightweight, native Direct2D + WIC + OLE2 <strong>Drag &amp; Drop Shelf &amp; Optional <code>Win + V</code> Clipboard Hub</strong> for <strong>Windows 10 and Windows 11</strong>, featuring <strong>both macOS (Dropover / Yoink / Notch)</strong> and <strong>Windows Fluent</strong> visual themes. Runs as an isolated <strong>Windhawk Tool Mod</strong> (<code>windhawk.exe</code>) with zero hooks into <code>explorer.exe</code>.</p>
+<blockquote>
+<p>ℹ️ <strong>Compatibility Note (Smart App Control) / Lưu ý tương thích:</strong></p>
+<ul>
+<li><strong>🌐 English:</strong> Like all Windhawk mods, this mod is compiled locally into an unsigned <code>.dll</code> file and loaded into <code>windhawk.exe</code>. If Windows <strong>Smart App Control</strong> is active on your PC, Windows will block the compiled <code>.dll</code> and the mod will not load.</li>
+<li><strong>🇻🇳 Tiếng Việt:</strong> Giống như mọi bản mod trên Windhawk, mod này được biên dịch cục bộ thành tệp <code>.dll</code> không có chữ ký số để nạp vào <code>windhawk.exe</code>. Nếu máy đang bật <strong>Smart App Control (Kiểm soát Ứng dụng Thông minh)</strong>, Windows sẽ chặn tệp <code>.dll</code> này khiến mod không thể hoạt động.</li>
+</ul>
+</blockquote>
+<h2>📸 Screenshots &amp; Demo / Hình minh họa &amp; Video Demo</h2>
+<p><strong>🎬 Demo:</strong></p>
+<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/dragndrop/videodemo.gif" alt="Drag n Drop Enhanced Demo"></p>
+<p><strong>Drop Shelf &amp; Quick Look Image Preview (macOS / Windows Fluent):</strong></p>
+<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/dragndrop/dragndrop.png" alt="Drag n Drop Shelf &amp; Quick Look Preview"></p>
+<p><strong>Top-Center Animated Mini Bar:</strong></p>
+<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/dragndrop/topcenterminibar.png" alt="Top-Center Mini Bar"></p>
+<p><strong>Live Copy / Cut / Paste Alert Island:</strong></p>
+<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/dragndrop/copypaste.png" alt="Copy Paste Alert Island"></p>
+<hr>
+<h2>🌐 Features (English)</h2>
+<ul>
+<li><strong>Isolated Tool Mod Architecture:</strong>
+<ul>
+<li>Runs in a dedicated <code>windhawk.exe</code> tool process instead of injecting into <code>explorer.exe</code>, keeping the Windows shell stable and preserving staged items across Explorer restarts.</li>
+</ul>
+</li>
+<li><strong>Dual Native Themes (macOS &amp; Windows Fluent):</strong>
+<ul>
+<li><strong>macOS Style:</strong> Frosted vibrancy glass, macOS System Blue (<code>#0A84FF</code>), and left-side <strong>traffic-light dots</strong> (Red = Clear &amp; Close, Yellow = Minimize to Top Mini Bar, Green/Amber = Pin).</li>
+<li><strong>Windows Fluent Style:</strong> Adaptive Windows accent color, crisp Fluent corners, and right-side <strong>Windows caption buttons</strong> (Pin, Minimize <code>—</code>, Close <code>✕</code> with red hover).</li>
+<li>Mix and match the <strong>Window Button Style</strong> independently (Auto / macOS / Windows).</li>
+</ul>
+</li>
+<li><strong>Minimize to Animated Top-Center Mini Bar:</strong>
+<ul>
+<li>Click <strong>Minimize</strong> when items are staged to collapse the shelf into a compact animated mini bar at the top edge of the work area (automatically avoiding a top taskbar).</li>
+<li><strong>Click</strong> to restore the shelf, <strong>drag straight out</strong> to drop all staged items without reopening, or <strong>drop new items directly onto the bar</strong>. Automatically hides once all Drag &amp; Drop items are dragged out.</li>
+</ul>
+</li>
+<li><strong>Drag &amp; Drop Anything (Files, Folders, Images, Text &amp; URLs):</strong>
+<ul>
+<li><strong>Files &amp; Folders (<code>CF_HDROP</code>):</strong> Stage single or multiple files/folders with native shell icons, category filters, reveal-in-Explorer, and inline audio playback.</li>
+<li><strong>Browser &amp; App Images (<code>FileContents</code> / <code>PNG</code> / <code>CF_DIB</code>):</strong> Drag images directly from Chrome, Edge, Firefox, Paint, or Word with WIC rounded thumbnails and Quick Look preview (with fullscreen lightbox); dragging out exposes <code>CF_HDROP</code> + <code>PNG</code> + <code>CF_DIB</code> simultaneously.</li>
+<li><strong>Selected Text &amp; Web Links (<code>CF_UNICODETEXT</code> / <code>UniformResourceLocatorW</code>):</strong> Stage text snippets or URLs and drop them into any editor, browser, or chat app.</li>
+<li><strong>Live Copy / Cut / Paste Alerts:</strong> Non-blocking toast notifications for Copy, Cut, and Paste actions, respecting both <code>ExcludeClipboardContentFromMonitorProcessing</code> and <code>CanIncludeInClipboardHistory = 0</code> so protected/password content is never previewed.</li>
+</ul>
+</li>
+<li><strong>Optional <code>Win + V</code> Clipboard History Replacement (Off by Default):</strong>
+<ul>
+<li>Enable <strong>Replace <code>Win + V</code></strong> in settings to intercept <code>Win + V</code> cleanly and open the <strong>Clipboard History</strong> tab right beside your cursor (with 10–100 configurable history slots and category filters).</li>
+<li><strong>Storage Note:</strong> Staged browser/app images, virtual files, and images saved in Clipboard History (while <code>Replace Win + V</code> is enabled) are temporarily stored as files inside this mod's Windhawk storage folder (<code>staged/&lt;UserSID&gt;/</code>) while they remain on the shelf or in history, and are automatically cleared when removed, unloaded, or on next startup.</li>
+</ul>
+</li>
+<li><strong>30 Global Languages:</strong> Automatically detects your Windows display language across 30 major languages (including English, Vietnamese, Chinese, Spanish, French, German, Japanese, Korean, Portuguese, Russian, Arabic, Hindi, Indonesian, Turkish, and more), or select any language manually in Settings.</li>
+<li><strong>Flexible Triggers:</strong>
+<ul>
+<li><strong>Auto-Summon on File Drag</strong>, <strong>Shake-to-Summon</strong> near cursor, <strong>Screen Edge-Bump</strong> while dragging text/images, and an optional <strong><code>Alt + Shift + D</code></strong> global toggle hotkey (<strong>off by default</strong> so it does not override <code>Alt + Shift + D</code> in apps such as Microsoft Word).</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2>🇻🇳 Tính năng chính (Tiếng Việt)</h2>
+<ul>
+<li><strong>Chạy độc lập dạng Tool Mod:</strong>
+<ul>
+<li>Chạy trong tiến trình <code>windhawk.exe</code> riêng biệt thay vì chèn vào <code>explorer.exe</code>, giúp Explorer luôn ổn định và không mất tệp đang ghim khi khởi động lại Explorer.</li>
+</ul>
+</li>
+<li><strong>Giao diện kép macOS &amp; Thuần Windows Fluent:</strong>
+<ul>
+<li><strong>Phong cách macOS:</strong> Kính mờ Vibrancy, xanh dương macOS (<code>#0A84FF</code>) và bộ <strong>nút đèn giao thông bên trái</strong> (Đỏ = Xóa &amp; Đóng, Vàng = Thu gọn lên thanh mini bar, Cam/Ghim = Ghim kệ).</li>
+<li><strong>Phong cách Windows Fluent:</strong> Tự động lấy màu nhấn (Accent Color) thật của Windows, bo góc Fluent sắc nét và bộ <strong>nút đóng mở chuẩn Windows bên phải</strong> (Ghim, Thu gọn <code>—</code>, Đóng <code>✕</code> đỏ khi rê chuột).</li>
+<li>Có thể chọn riêng kiểu nút đóng/mở (Tự động / Kiểu macOS / Kiểu Windows).</li>
+</ul>
+</li>
+<li><strong>Thu gọn thành Thanh Mini Bar Động ở Mép Trên:</strong>
+<ul>
+<li>Bấm <strong>Thu gọn</strong> khi có mục trên kệ để biến kệ thành thanh trạng thái nhỏ gọn ở giữa mép trên vùng làm việc (tự né Taskbar trên).</li>
+<li><strong>Bấm</strong> để mở lại kệ, <strong>kéo thẳng ra ngoài</strong> để thả toàn bộ mục mà không cần mở lại, hoặc <strong>thả thêm tệp/ảnh trực tiếp lên thanh</strong>. Tự động trượt ẩn khi không còn mục nào trong Drag &amp; Drop.</li>
+</ul>
+</li>
+<li><strong>Kéo thả mọi nội dung &amp; Thông báo Sao chép / Dán:</strong>
+<ul>
+<li>Hỗ trợ tệp/thư mục (<code>CF_HDROP</code>), hình ảnh từ trình duyệt/ứng dụng (<code>FileContents</code> / <code>PNG</code> / <code>CF_DIB</code>), văn bản, URL, lọc theo loại (<code>Tất cả / Văn bản / Ảnh / Tệp / Nhạc</code>), xem trước ảnh toàn màn hình, mở thư mục chứa tệp và phát nhạc trực tiếp.</li>
+<li>Thông báo nổi khi Sao chép / Cắt / Dán tự động bỏ qua nội dung bảo mật (<code>ExcludeClipboardContentFromMonitorProcessing</code> và <code>CanIncludeInClipboardHistory = 0</code>).</li>
+</ul>
+</li>
+<li><strong>Tùy chọn thay thế <code>Win + V</code> (Mặc định tắt):</strong>
+<ul>
+<li>Bật <strong>Thay thế <code>Win + V</code></strong> trong Cài đặt để dùng tab <strong>Lịch sử Clipboard</strong> tích hợp (lưu 10–100 mục).</li>
+<li><strong>Lưu ý lưu trữ:</strong> Hình ảnh kéo từ trình duyệt/ứng dụng, tệp ảo và hình ảnh trong Lịch sử Clipboard (khi bật <code>Thay thế Win + V</code>) được lưu tạm dạng tệp trong thư mục lưu trữ riêng của mod (<code>staged/&lt;UserSID&gt;/</code>), và tự động xóa khi gỡ mục, tắt mod hoặc lần khởi chạy kế tiếp.</li>
+</ul>
+</li>
+<li><strong>Hỗ trợ 30 ngôn ngữ toàn cầu:</strong> Tự động nhận diện ngôn ngữ Windows trên 30 ngôn ngữ thông dụng nhất (mặc định đầy đủ Tiếng Việt, Tiếng Anh cùng Trung, Nhật, Hàn, Pháp, Đức, Tây Ban Nha, Nga, Ả Rập, Hindi, Thái, Indonesia...) hoặc chọn thủ công trong Cài đặt.</li>
+<li><strong>Gọi kệ linh hoạt:</strong> Tự hiện khi kéo tệp, <strong>Lắc chuột để gọi</strong>, <strong>Chạm mép màn hình (Edge-Bump)</strong>, và tùy chọn phím tắt toàn cục <strong><code>Alt + Shift + D</code></strong> (<strong>mặc định tắt</strong> để tránh trùng phím chèn ngày trong Microsoft Word).</li>
+</ul>
+<hr>
+<h2>🤝 Credits</h2>
+<ul>
+<li>Author: <a href="https://github.com/caotu2005">caotu2005</a></li>
+<li>Extracted &amp; evolved from the Mini Drop Shelf architecture in <strong>Modern Taskbar for Windows 11 (Dynamic Taskbar)</strong>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>caotu2005</name>
+            <uri>https://github.com/caotu2005</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Chrome PiP Customizer 1.0.0]]></title>
         <id>https://windhawk.net/mods/chrome-pip-customizer#064999b80d888f3f18741f91ede262b36663385e</id>
@@ -562,57 +712,6 @@ when Alt is up.</p>
         <author>
             <name>chaochenzhudian</name>
             <uri>https://github.com/chaochenzhudian</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Yandex Music Transparency 1.2.9]]></title>
-        <id>https://windhawk.net/mods/yandex-music-transparency#434b0a12aea0e87b1fabfd1e466393c253253aa6</id>
-        <link href="https://windhawk.net/mods/yandex-music-transparency"/>
-        <updated>2026-11-29T15:00:52.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added idle fade: the window smoothly fades after a configurable period of
-inactivity (<code>IdleFadeTimeout</code>, <code>IdleFadeAlpha</code>).</li>
-<li>Added mouse wheel opacity: hold Ctrl and scroll over the window to adjust
-transparency on the fly (<code>WheelOpacityEnabled</code>, <code>WheelOpacityStep</code>).
-Disabling the option restores the opacity value from the settings.</li>
-</ul>
-]]></content>
-        <author>
-            <name>NIKTO</name>
-            <uri>https://github.com/NIKTO-2</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Magic Pointer 1.0.5]]></title>
-        <id>https://windhawk.net/mods/magic-pointer#25b7dafe8ff6f9513b381d42bbf234a4d20fdfdb</id>
-        <link href="https://windhawk.net/mods/magic-pointer"/>
-        <updated>2026-11-29T11:02:01.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added Save image beside Copy image. PNGs save to the Windows Screenshots folder by default, with a configurable folder in settings and unique filenames.</li>
-<li>Added formatted Markdown, tables, clickable links, common LaTeX math and chemistry expressions, horizontal rules, and multiline and nested blockquotes.</li>
-<li>Added dedicated code block copy buttons that preserve the original code.</li>
-<li>Added a stop button during generation and a retry button that preserves the question, attachments, and unsent draft.</li>
-<li>Added multiline input that starts at one line and expands with content, supports Shift+Enter and pasted line breaks, and scrolls vertically for longer drafts.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Rono</name>
-            <uri>https://github.com/rono-zeroseven</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Live HUD 1.2.3]]></title>
-        <id>https://windhawk.net/mods/taskbar-live-hud-radar#2608ba3f04cbe3fa9018db447326d98e23f43852</id>
-        <link href="https://windhawk.net/mods/taskbar-live-hud-radar"/>
-        <updated>2026-11-29T09:03:48.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added the <strong>Keep Widget Width Stationary</strong> (<code>stationaryWidth</code>) option to lock the widget width to maximum value widths with evenly distributed spacing between metrics.</li>
-<li>Fixed Windows 11 corner rounding and border artifacts by disabling DWM rounding/border (<code>DWMWCP_DONOTROUND</code>, <code>DWMWA_COLOR_NONE</code>) and drawing the border inset cleanly via <code>AddRoundedRectF</code>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lemon</name>
-            <uri>https://github.com/its-lemon</uri>
         </author>
     </entry>
 </feed>
