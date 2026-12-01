@@ -2,12 +2,62 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-01T01:05:21.000Z</updated>
+    <updated>2026-12-01T06:04:19.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Ookla Speed Test for Network Menu 1.1]]></title>
+        <id>https://windhawk.net/mods/system-tray-network-speedtest#e6e9d8a839eb83ea4732cd4d32059d48db98ccf8</id>
+        <link href="https://windhawk.net/mods/system-tray-network-speedtest"/>
+        <updated>2026-12-01T06:04:19.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The flyout now finds the Speedtest CLI on its own: the path in the settings, a file you select, or winget's package folder. Each candidate must answer <code>--version</code> as Ookla's CLI.</li>
+<li>New setup card when the CLI is missing: install it with winget (per user, no admin), select speedtest.exe, or download it manually. After that, the first test follows the &quot;Start the test automatically&quot; setting.</li>
+<li>Screen readers now reach every control of the flyout.</li>
+<li>Numbers, the history and the CLI output no longer depend on the process locale.</li>
+<li>Fixed a possible crash when the mod was disabled while a previous test was still finishing.</li>
+</ul>
+]]></content>
+        <author>
+            <name>joaomgabaldi</name>
+            <uri>https://github.com/joaomgabaldi</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Cursor Scheme Extension 1.2.15]]></title>
+        <id>https://windhawk.net/mods/cursor-scheme-extension#0f2b500cd5fec556479e1cad177addb4e94e7c8d</id>
+        <link href="https://windhawk.net/mods/cursor-scheme-extension"/>
+        <updated>2026-12-01T06:04:14.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added separate transparency levels for active and idle pointers, with a configurable idle delay and adjustable transitions in both directions. The feature is off by default.</li>
+<li>Added transparency controls for six pointer categories. Existing application exclusions apply to both transparency levels.</li>
+<li>Fixed cursor selection in child windows when the parent lets Windows choose the cursor.</li>
+<li>Reduced cursor processing when cursor replacements are disabled.</li>
+</ul>
+]]></content>
+        <author>
+            <name>CTravkin</name>
+            <uri>https://github.com/CTravkin</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Safe Device Volume Presets 1.4.0]]></title>
+        <id>https://windhawk.net/mods/audio-hardware-volume-preset#52098f853b46d6f66318479c20c8a5770c840c8a</id>
+        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
+        <updated>2026-12-01T06:04:08.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added one-click connected device detection with clipboard export of friendly names and suggested rule keywords.</li>
+<li>Renamed mod display title to Safe Device Volume Presets for clearer catalog identification.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Devices and drives in Explorer Home 1.0.1]]></title>
         <id>https://windhawk.net/mods/explorer-home-devices#c96bf5d1b4e2b26bde357541374fa13f46c1e7f7</id>
@@ -664,54 +714,6 @@ when Alt is up.</p>
         <author>
             <name>ElektroGvozd</name>
             <uri>https://github.com/ElektroGvozd</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Adjustable tray icons padding for Win10 taskbar 2.1]]></title>
-        <id>https://windhawk.net/mods/dense-tray-icons-padding-old-taskbar#4e7e7dbefd77d1ec769f0d6223f3448c3e763340</id>
-        <link href="https://windhawk.net/mods/dense-tray-icons-padding-old-taskbar"/>
-        <updated>2026-11-29T21:00:39.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix hidden-icons popup showing icons under the wrong tooltips after tray icons change.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Anixx</name>
-            <uri>https://github.com/Anixx</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Mini Folders 1.2.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-mini-folders#417a6af67ecbc1283ea71b8d9b06f77b923ee5a9</id>
-        <link href="https://windhawk.net/mods/taskbar-mini-folders"/>
-        <updated>2026-11-29T15:01:02.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New option: add every folder from <code>%USERPROFILE%\TaskbarFolders</code> automatically. Empty folders are left out, and new folders show up right away.</li>
-<li>A folder inside a mini folder now opens in the same panel, with a back button.</li>
-<li>The panel scrolls when there are more items than fit on the screen.</li>
-<li>A folder with its own icon shows that icon on the tile (can be turned off).</li>
-<li>Safer startup: fixed code that could make Explorer hang while the taskbar was being created.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sanekx Arcs</name>
-            <uri>https://github.com/SanekxArcs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Floating Taskbar 2.1.17]]></title>
-        <id>https://windhawk.net/mods/floating-taskbar#ff073cf10d2ae59487a29d276676b470b2ebad68</id>
-        <link href="https://windhawk.net/mods/floating-taskbar"/>
-        <updated>2026-11-29T15:00:57.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Hide the Start button focus rectangle on the taskbar and restore its original focus visual properties when unloading or restoring.</li>
-<li>Remove the forced vertical-center alignment override on left taskbar hover background elements.</li>
-<li>Update default floating bar dimensions, corner radii, and background/gradient presets, and reorganize the English and Chinese README documentation.</li>
-</ul>
-]]></content>
-        <author>
-            <name>chaochenzhudian</name>
-            <uri>https://github.com/chaochenzhudian</uri>
         </author>
     </entry>
 </feed>
