@@ -2,7 +2,7 @@
 // @id minimize-everywhere
 // @name Minimize everywhere
 // @description Create invisible, configurable click zones around your taskbar to show the desktop and restore your windows.
-// @version 1.1
+// @version 1.2
 // @author alisonrsrs
 // @github https://github.com/alisonrsrs
 // @homepage https://github.com/alisonrsrs/minimize-everywhere
@@ -17,7 +17,7 @@
 
 Turn empty space around your taskbar into invisible shortcuts for **Show desktop**. Click inside a selected area to minimize your windows and reveal the desktop. Click again to restore them.
 
-This mod was designed for [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) themes that leave empty space around a floating dock. With **Click-through taskbar** enabled in Taskbar Styler, you can use the wallpaper on either side of the dock as a shortcut.
+This mod was designed to be used with [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) themes that crop the taskbar into a floating dock, leaving empty space around it, but it does not require Taskbar Styler. Enable **Independent taskbar buttons** to use selected empty taskbar areas without another mod or a click-through setting. If you already use **Click-through taskbar** in Taskbar Styler, wallpaper-only handling remains available as an alternative.
 
 ![Minimize everywhere demonstration](https://raw.githubusercontent.com/alisonrsrs/minimize-everywhere/main/assets/demo.gif)
 
@@ -40,24 +40,24 @@ This mod was designed for [Windows 11 Taskbar Styler](https://windhawk.net/mods/
 
 ## How to use
 
-1. Enable **Click-through taskbar** in [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) when using transparent space around a dock.
+1. Enable **Independent taskbar buttons** to use selected empty taskbar areas without another mod. On first use, the selector opens and the buttons remain inactive until you confirm the areas. Keep your selections away from taskbar icons, Start, search, the clock, and other controls: invisible buttons receive clicks inside their rectangles. Alternatively, enable **Click-through taskbar** in [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) for wallpaper-only handling.
 2. Move the pointer to the monitor you want to configure and press **Ctrl + Alt + F8** to open the area selector.
 3. Drag a rectangle over each empty area you want to use. A thin white frame marks the taskbar bounds, and blue outlines show the selected areas.
 4. Click **Confirm** to save, or **Cancel** to discard the current edits. **Reset** clears the draft selection. **Backspace** removes the last rectangle.
 5. Click empty wallpaper inside a saved area to show the desktop. Click again to restore the windows.
 6. Press **Ctrl + Alt + F7** to preview the saved areas. Press it again to hide the preview early.
 
-A fresh installation is inactive until at least one area is selected and confirmed. Resetting and confirming an empty selection disables the click action. Enable **Use the whole wallpaper** explicitly to activate all empty wallpaper. Desktop icons and taskbar controls retain their own actions. Dragging a selection rectangle does not trigger Show desktop.
+A fresh installation is inactive until at least one area is selected and confirmed. Resetting and confirming an empty selection disables the click action. Enable **Use the whole wallpaper** explicitly to activate all empty wallpaper. In wallpaper-only mode, desktop icons and taskbar controls retain their own actions. Independent taskbar buttons intercept clicks inside their selected rectangles, so select empty taskbar space only. Dragging a selection rectangle does not trigger Show desktop.
 
 In **Clicked monitor only** mode, the mod restores the windows minimized by its previous click on that monitor. Windows that were already minimized are excluded.
 
 ## Related mods
 
-[Click on empty taskbar space](https://windhawk.net/mods/taskbar-empty-space-clicks) configures actions on the taskbar window. Minimize everywhere receives clicks on the desktop wallpaper, including wallpaper exposed by Click-through taskbar. Its visual editor supports multiple arbitrary, resolution-aware regions across monitors and a configurable preview. These desktop regions and their editor are the reason for this separate mod.
+[Click on empty taskbar space](https://windhawk.net/mods/taskbar-empty-space-clicks) configures actions on the taskbar window. Minimize everywhere receives clicks on selected desktop wallpaper and optionally uses its own invisible taskbar buttons. The latter work with click-through disabled and do not alter taskbar input windows or clipping. Its visual editor supports multiple arbitrary, resolution-aware regions across monitors and a configurable preview. This submission keeps a focused Show desktop action with a region editor, stored monitor-relative layouts, previews, and optional owned invisible taskbar buttons. Adding this to the existing multi-action mod would introduce that separate configuration and persistence workflow. Such an extension is technically possible; keeping this focused workflow separate is a scope and maintenance proposal for the maintainer to assess.
 
 [Win+D per monitor](https://windhawk.net/mods/win-d-per-monitor) provides a keyboard-based, per-monitor desktop action. The clicked-monitor setting here applies that scope to the user-defined wallpaper click areas.
 
-Taskbar hit testing remains the responsibility of the taskbar and its styling mods. If a transparent area still belongs to the taskbar window, desktop clicks cannot reach this mod.
+Independent taskbar buttons are owned by this mod and do not modify the taskbar region, subclass InputHost windows, or read another mod's settings. They implement Show desktop shortcuts, not general click-through to other applications. They hide while editing or while fullscreen protection is active, and follow confirmed areas after monitor layout changes. With this option off, taskbar click-through remains the responsibility of the taskbar and its styling mods.
 
 ## Configuration
 
@@ -66,6 +66,7 @@ Change these options in the mod's **Settings** tab and click **Save** to apply t
 | Setting | Default | Description |
 | --- | --- | --- |
 | Open area selector | Ctrl + Alt + F8 | Opens the visual selection menu. Use Ctrl, Alt, Shift, or Win with F1 through F12. |
+| Independent taskbar buttons | Off | Invisible buttons over selected taskbar areas; works without Styler or click-through. Confirm areas in the selector on first use. Select empty space only, since these buttons intercept clicks. Whole-wallpaper activation does not create buttons. |
 | Use the whole wallpaper | Off | Explicitly enables all empty wallpaper. Otherwise, only selected areas are active. |
 | Monitor scope | All monitors | Uses Windows Show desktop across all monitors. Choose Clicked monitor only to minimize and restore app windows assigned to the clicked monitor. |
 | Allow activation with fullscreen apps | Off | Overrides fullscreen protection. **Warning: enabling this may cause problems in some games, including FPS games.** |
@@ -91,6 +92,9 @@ MIT. See [LICENSE](https://github.com/alisonrsrs/minimize-everywhere/blob/main/L
 - selectionHotkey: Ctrl+Alt+F8
   $name: Open area selector
   $description: "Enter a shortcut, such as Ctrl+Alt+F8 or Ctrl+Shift+F9, then save. Use Ctrl, Alt, Shift or Win with F1 through F12."
+- taskbarButtons: false
+  $name: Independent taskbar buttons
+  $description: Create invisible buttons over your selected taskbar areas. Works without Taskbar Styler or click-through. On first use, confirm the areas in the selector. Select empty space only; these buttons intercept clicks and can cover taskbar controls if your selection overlaps them. Whole-wallpaper activation does not create taskbar buttons.
 - wholeWallpaper: false
   $name: Use the whole wallpaper
   $description: Enable explicitly to accept clicks on any empty wallpaper. When disabled, only confirmed selection areas are active. A fresh installation stays inactive until you select an area.
@@ -165,6 +169,7 @@ static std::wstring SettingText(PCWSTR key) {
 
 struct Options {
     bool wholeWallpaper = false;
+    bool taskbarButtons = false;
     bool clickedMonitor = false, allowFullscreen = false, rightClick = false,
          previewAlwaysVisible = false;
     UINT modifier = 0;
@@ -193,6 +198,7 @@ static bool ParseHexColor(const std::wstring& value, COLORREF& color) {
 static void LoadOptions() {
     options = Options{};
     options.wholeWallpaper = Wh_GetIntSetting(L"wholeWallpaper") != 0;
+    options.taskbarButtons = Wh_GetIntSetting(L"taskbarButtons") != 0;
     options.clickedMonitor = SettingText(L"monitorScope") == L"clicked";
     options.allowFullscreen = Wh_GetIntSetting(L"allowFullscreen") != 0;
     options.rightClick = SettingText(L"mouseButton") == L"right";
@@ -230,6 +236,9 @@ struct Area {
     RECT basis, bounds;
 };
 static std::vector<Area> areas, draft;
+static bool taskbarButtonAreasConfirmed = false;
+static void RefreshTaskbarButtons();
+static void ClearTaskbarButtons();
 struct ClickConfiguration {
     Options options;
     std::vector<Area> areas;
@@ -442,6 +451,15 @@ static bool SaveDraft() {
     if (!Store(draft))
         return false;
     areas = draft;
+    if (options.taskbarButtons) {
+        taskbarButtonAreasConfirmed =
+            Wh_SetIntValue(L"taskbarButtonAreasConfirmed", 1) != FALSE;
+        if (!taskbarButtonAreasConfirmed)
+            return false;
+    } else {
+        taskbarButtonAreasConfirmed = false;
+        Wh_SetIntValue(L"taskbarButtonAreasConfirmed", 0);
+    }
     PublishClickConfiguration();
     return true;
 }
@@ -731,6 +749,7 @@ static int GetDeviceCapsForHud() {
     return dpi;
 }
 static void OpenPicker() {
+    ClearTaskbarButtons();
     if (hud) {
         DestroyWindow(hud);
         return;
@@ -863,6 +882,199 @@ static bool MatchingModifier(UINT expected) {
     return held == expected;
 }
 
+static constexpr wchar_t taskbarButtonClass[] =
+    L"MinimizeEverywhere.TaskbarButton";
+struct TaskbarButton {
+    HWND window = nullptr;
+    RECT bounds{};
+    POINT origin{};
+    bool tracking = false;
+};
+static std::vector<std::unique_ptr<TaskbarButton>> taskbarButtons;
+static bool taskbarButtonClassRegistered = false;
+
+static LRESULT CALLBACK TaskbarButtonProc(HWND w,
+                                          UINT msg,
+                                          WPARAM wp,
+                                          LPARAM lp) {
+    auto* button =
+        reinterpret_cast<TaskbarButton*>(GetWindowLongPtrW(w, GWLP_USERDATA));
+    if (msg == WM_NCCREATE) {
+        button = static_cast<TaskbarButton*>(
+            reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
+        SetWindowLongPtrW(w, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(button));
+    }
+    if (!button)
+        return DefWindowProcW(w, msg, wp, lp);
+    switch (msg) {
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT paint{};
+            HDC dc = BeginPaint(w, &paint);
+            FillRect(dc, &paint.rcPaint,
+                     static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+            EndPaint(w, &paint);
+            return 0;
+        }
+        case WM_LBUTTONDOWN:
+        case WM_RBUTTONDOWN: {
+            POINT point{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+            ClientToScreen(w, &point);
+            button->tracking =
+                !hud.load() && options.taskbarButtons &&
+                (msg == WM_RBUTTONDOWN) == options.rightClick &&
+                MatchingModifier(options.modifier) && InArea(point) &&
+                (options.allowFullscreen || !FullscreenVisible());
+            button->origin = point;
+            if (button->tracking)
+                SetCapture(w);
+            return 0;
+        }
+        case WM_MOUSEMOVE: {
+            if (button->tracking) {
+                POINT point{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+                ClientToScreen(w, &point);
+                if (abs(point.x - button->origin.x) >
+                        GetSystemMetrics(SM_CXDRAG) / 2 ||
+                    abs(point.y - button->origin.y) >
+                        GetSystemMetrics(SM_CYDRAG) / 2)
+                    button->tracking = false;
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP:
+        case WM_RBUTTONUP: {
+            POINT point{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+            ClientToScreen(w, &point);
+            bool activate = button->tracking && !hud.load() &&
+                            options.taskbarButtons &&
+                            (msg == WM_RBUTTONUP) == options.rightClick &&
+                            PtInRect(&button->bounds, point) && InArea(point) &&
+                            MatchingModifier(options.modifier);
+            button->tracking = false;
+            if (GetCapture() == w)
+                ReleaseCapture();
+            if (activate)
+                PostThreadMessageW(workerThreadId.load(), toggleMessage,
+                                   point.x, point.y);
+            return 0;
+        }
+        case WM_CANCELMODE:
+            button->tracking = false;
+            if (GetCapture() == w)
+                ReleaseCapture();
+            return 0;
+        case WM_CAPTURECHANGED:
+            button->tracking = false;
+            return 0;
+        case WM_NCDESTROY:
+            button->window = nullptr;
+            button->tracking = false;
+            SetWindowLongPtrW(w, GWLP_USERDATA, 0);
+            break;
+    }
+    return DefWindowProcW(w, msg, wp, lp);
+}
+
+static void ClearTaskbarButtons() {
+    for (const auto& button : taskbarButtons)
+        if (button->window)
+            DestroyWindow(button->window);
+    taskbarButtons.clear();
+}
+
+static BOOL CALLBACK CollectTaskbarButtonRects(HWND bar, LPARAM data) {
+    if (!ClassIs(bar, L"Shell_TrayWnd") &&
+        !ClassIs(bar, L"Shell_SecondaryTrayWnd"))
+        return TRUE;
+    RECT barRect{}, visible{};
+    MONITORINFOEXW monitor{sizeof(monitor)};
+    if (!IsWindowVisible(bar) || !GetWindowRect(bar, &barRect) ||
+        !GetMonitorInfoW(MonitorFromWindow(bar, MONITOR_DEFAULTTONULL),
+                         &monitor) ||
+        !IntersectRect(&visible, &barRect, &monitor.rcMonitor))
+        return TRUE;
+    // A folded/auto-hidden taskbar must retain its reveal edge.
+    if (visible.bottom - visible.top <= 2 || visible.right - visible.left <= 2)
+        return TRUE;
+    auto& rects = *reinterpret_cast<std::vector<RECT>*>(data);
+    for (const auto& area : areas) {
+        if (area.display != monitor.szDevice)
+            continue;
+        RECT mapped = MapBounds(area, monitor), intersection{};
+        if (IntersectRect(&intersection, &mapped, &visible))
+            rects.push_back(intersection);
+    }
+    return TRUE;
+}
+
+static void RaiseTaskbarButtons() {
+    for (const auto& button : taskbarButtons) {
+        if (!button->window)
+            continue;
+        const auto& rect = button->bounds;
+        POINT center{rect.left + (rect.right - rect.left) / 2,
+                     rect.top + (rect.bottom - rect.top) / 2};
+        if (!IsWindowVisible(button->window) || IsIconic(button->window) ||
+            WindowFromPoint(center) != button->window) {
+            ShowWindow(button->window, SW_SHOWNOACTIVATE);
+            SetWindowPos(
+                button->window, HWND_TOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+    }
+}
+
+static void RefreshTaskbarButtons() {
+    if (!options.taskbarButtons || !taskbarButtonAreasConfirmed ||
+        !taskbarButtonClassRegistered || hud.load() || areas.empty() ||
+        (!options.allowFullscreen && FullscreenVisible())) {
+        ClearTaskbarButtons();
+        return;
+    }
+    std::vector<RECT> rects;
+    EnumWindows(CollectTaskbarButtonRects, reinterpret_cast<LPARAM>(&rects));
+    bool same = rects.size() == taskbarButtons.size();
+    for (size_t i = 0; same && i < rects.size(); ++i)
+        same = EqualRect(&rects[i], &taskbarButtons[i]->bounds) &&
+               IsWindow(taskbarButtons[i]->window);
+    if (same) {
+        RaiseTaskbarButtons();
+        return;
+    }
+    ClearTaskbarButtons();
+    std::vector<std::unique_ptr<TaskbarButton>> next;
+    for (const auto& rect : rects) {
+        auto button = std::make_unique<TaskbarButton>();
+        button->bounds = rect;
+        HWND window = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
+            taskbarButtonClass, L"Minimize everywhere click area", WS_POPUP,
+            rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+            nullptr, nullptr, instance, button.get());
+        if (!window)
+            break;
+        button->window = window;
+        // Alpha 1 is visually imperceptible but still participates in hit testing.
+        if (!SetLayeredWindowAttributes(window, 0, 1, LWA_ALPHA)) {
+            DestroyWindow(window);
+            break;
+        }
+        next.push_back(std::move(button));
+    }
+    if (next.size() != rects.size()) {
+        for (const auto& button : next)
+            DestroyWindow(button->window);
+        return;
+    }
+    taskbarButtons = std::move(next);
+    for (const auto& button : taskbarButtons)
+        ShowWindow(button->window, SW_SHOWNOACTIVATE);
+}
+
 struct DesktopWindow {
     HWND window;
     std::atomic<bool> alive{true};
@@ -893,10 +1105,33 @@ DesktopSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR data) {
         state.alive = false;
         return DefSubclassProc(w, msg, wp, lp);
     }
-    if (msg == WM_CAPTURECHANGED || msg == WM_CANCELMODE) {
+    if (msg == WM_CANCELMODE) {
         state.tracking = false;
         return DefSubclassProc(w, msg, wp, lp);
     }
+    // The list view can consume the release in its internal tracking loop.
+    // Its parent receives NM_CLICK only once a native click is completed.
+    if (msg == WM_NOTIFY && lp) {
+        const auto* header = reinterpret_cast<const NMHDR*>(lp);
+        if (header->code == NM_CLICK &&
+            ClassIs(header->hwndFrom, L"SysListView32")) {
+            const auto* click = reinterpret_cast<const NMITEMACTIVATE*>(lp);
+            POINT client = click->ptAction;
+            POINT screen = client;
+            ClientToScreen(header->hwndFrom, &screen);
+            auto config = std::atomic_load(&clickConfiguration);
+            if (click->iItem == -1 && config && !config->options.rightClick &&
+                !hud.load() && MatchingModifier(config->options.modifier) &&
+                InConfiguredArea(screen, *config) &&
+                EmptyDesktopPoint(header->hwndFrom, client))
+                PostThreadMessageW(workerThreadId.load(), toggleMessage,
+                                   screen.x, screen.y);
+        }
+        return DefSubclassProc(w, msg, wp, lp);
+    }
+    if (ClassIs(w, L"SysListView32") &&
+        (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP))
+        return DefSubclassProc(w, msg, wp, lp);
     if (msg != WM_LBUTTONDOWN && msg != WM_RBUTTONDOWN && msg != WM_LBUTTONUP &&
         msg != WM_RBUTTONUP && msg != WM_MOUSEMOVE)
         return DefSubclassProc(w, msg, wp, lp);
@@ -1063,6 +1298,8 @@ static DWORD WINAPI Run(void*) {
     instance = module;
     workerThreadId = GetCurrentThreadId();
     LoadAreas();
+    taskbarButtonAreasConfirmed =
+        Wh_GetIntValue(L"taskbarButtonAreasConfirmed", 0) != 0;
     LoadOptions();
     PublishClickConfiguration();
     fullscreenBlocked = !options.allowFullscreen && FullscreenVisible();
@@ -1075,7 +1312,14 @@ static DWORD WINAPI Run(void*) {
     cls.lpszClassName = hudClass;
     cls.hCursor = LoadCursorW(nullptr, IDC_CROSS);
     bool registered = RegisterClassW(&cls) != 0;
+    WNDCLASSW buttonClass{};
+    buttonClass.lpfnWndProc = TaskbarButtonProc;
+    buttonClass.hInstance = module;
+    buttonClass.lpszClassName = taskbarButtonClass;
+    buttonClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    taskbarButtonClassRegistered = RegisterClassW(&buttonClass) != 0;
     RefreshDesktopWindows();
+    RefreshTaskbarButtons();
     UINT modifiers = 0, shortcutKey = 0;
     ReadShortcut(modifiers, shortcutKey);
     bool hotkey = registered &&
@@ -1089,8 +1333,10 @@ static DWORD WINAPI Run(void*) {
         RegisterHotKey(nullptr, previewHotkeyId, previewModifiers, previewKey);
     if (registered && !previewRegistered)
         Wh_Log(L"Preview shortcut unavailable: %lu", GetLastError());
-    UINT_PTR dockTimer = registered ? SetTimer(nullptr, 0, 500, nullptr) : 0;
-    if (registered && options.previewAlwaysVisible)
+    UINT_PTR refreshTimer = registered ? SetTimer(nullptr, 0, 500, nullptr) : 0;
+    if (registered && options.taskbarButtons && !taskbarButtonAreasConfirmed)
+        OpenPicker();
+    else if (registered && options.previewAlwaysVisible)
         ShowPreview();
     HANDLE events[]{stopEvent, settingsEvent};
     while (registered) {
@@ -1101,6 +1347,11 @@ static DWORD WINAPI Run(void*) {
         if (wait == WAIT_OBJECT_0 + 1) {
             LoadOptions();
             PublishClickConfiguration();
+            ClearTaskbarButtons();
+            if (options.taskbarButtons && !taskbarButtonAreasConfirmed &&
+                !hud.load())
+                OpenPicker();
+            RefreshTaskbarButtons();
             fullscreenBlocked = !options.allowFullscreen && FullscreenVisible();
             HidePreview();
             UINT nextPreviewModifiers = 0, nextPreviewKey = 0;
@@ -1145,10 +1396,12 @@ static DWORD WINAPI Run(void*) {
             continue;
         }
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
-            if (!m.hwnd && m.message == WM_TIMER && dockTimer &&
-                m.wParam == dockTimer) {
+            if (!m.hwnd && m.message == WM_TIMER && refreshTimer &&
+                m.wParam == refreshTimer) {
                 RefreshDesktopWindows();
+                RefreshTaskbarButtons();
                 fullscreenBlocked =
+                    (previewWindow || options.previewAlwaysVisible) &&
                     !options.allowFullscreen && FullscreenVisible();
                 if (previewWindow && (fullscreenBlocked || hud ||
                                       (!options.previewAlwaysVisible &&
@@ -1200,6 +1453,7 @@ static DWORD WINAPI Run(void*) {
                     HRESULT hr = shell->ToggleDesktop();
                     Wh_Log(L"ToggleDesktop: %08X", static_cast<UINT>(hr));
                     shell->Release();
+                    RaiseTaskbarButtons();
                 }
             } else {
                 TranslateMessage(&m);
@@ -1207,8 +1461,13 @@ static DWORD WINAPI Run(void*) {
             }
         }
     }
-    if (dockTimer)
-        KillTimer(nullptr, dockTimer);
+    if (refreshTimer)
+        KillTimer(nullptr, refreshTimer);
+    ClearTaskbarButtons();
+    if (taskbarButtonClassRegistered) {
+        UnregisterClassW(taskbarButtonClass, module);
+        taskbarButtonClassRegistered = false;
+    }
     HidePreview();
     if (hud)
         DestroyWindow(hud);
