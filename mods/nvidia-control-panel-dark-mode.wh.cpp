@@ -3,8 +3,8 @@
 // @name            Dark Mode for NVIDIA Control Panel
 // @description     Gives the classic NVIDIA Control Panel a dark interface, including its settings pages, menu bar, and tooltips.
 // @version         1.7
-// @author          nghtwre-crypto
-// @github          https://github.com/nghtwre-crypto
+// @author          Nottstalgic
+// @github          https://github.com/Nottstalgic
 // @license         MIT
 // @include         nvcplui.exe
 // @architecture    x86-64
@@ -20,7 +20,7 @@ navigation tree, menu bar, settings lists, sliders, scroll bars, and tooltips
 use dark backgrounds. The mod preserves the reference image on the desktop
 color settings page and the 3D preview.
 
-![Manage Display Mode in the dark NVIDIA Control Panel](https://raw.githubusercontent.com/nghtwre-crypto/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png)
+![Manage Display Mode in the dark NVIDIA Control Panel](https://raw.githubusercontent.com/Nottstalgic/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png)
 
 Enable or disable the mod to switch the theme while the panel is open.
 
