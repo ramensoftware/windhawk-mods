@@ -24,6 +24,8 @@ Adds two columns to File Explorer's details view:
 * **Resolution** – for example `3840 × 2160`, `1080 × 1920`, `6000 × 4000`
 * **Aspect ratio** – for example `16:9`, `2.39:1`, `9:16`, `4:5`, `1.43:1`
 
+![Resolution and Aspect ratio columns in Explorer](https://i.imgur.com/nNX4if4.png)
+
 ## How to use
 
 Enable the mod. Folders that are mostly videos or images get the columns
