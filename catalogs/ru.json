@@ -12646,13 +12646,13 @@
         "ratingUsers": 141,
         "reviews": 0,
         "trendingSorting": 7.133707350133024,
-        "updated": 1795662277000,
+        "updated": 1796112198000,
         "users": 6200
       },
       "metadata": {
         "author": "caotu2005",
-        "compilerOptions": "-ldwmapi -lgdi32 -luser32 -lshell32 -lshlwapi -lcomctl32 -lversion -limm32 -lcomdlg32 -ld2d1 -ldwrite -ladvapi32 -lole32 -luuid -lwindowscodecs",
-        "description": "Replaces the Win + R and Task Manager \"Run new task\" dialogs with a modern launcher: 13 themes, a Settings window, custom colors and GIF backgrounds, Compact mode, pinning, aliases, a calculator and app suggestions.",
+        "compilerOptions": "-ldwmapi -lgdi32 -luser32 -lshell32 -lshlwapi -lcomctl32 -lversion -limm32 -lcomdlg32 -ld2d1 -ldwrite -ladvapi32 -lole32 -luuid -lwindowscodecs -lruntimeobject -loleaut32",
+        "description": "Заменяет окно «Выполнить» (Win + R) и диалог запуска новой задачи в Диспетчере задач, добавляя темы, историю, подсказки и собственные команды",
         "github": "https://github.com/caotu2005",
         "include": [
           "explorer.exe",
@@ -12660,7 +12660,10 @@
           "windhawk.exe"
         ],
         "name": "Modern Run Dialog UI For Windows 10 & 11",
-        "version": "6.0.2.0"
+        "version": "7.0.1.0"
+      },
+      "metadataEnglish": {
+        "description": "Replaces Run (Win + R) and the Run new task dialog in Task Manager, adding themes, history, suggestions, and custom commands"
       }
     },
     "modernize-folder-picker-dialog": {
@@ -17882,7 +17885,7 @@
         "ratingUsers": 112,
         "reviews": 0,
         "trendingSorting": 2.8903241841483425,
-        "updated": 1794765744000,
+        "updated": 1796112193000,
         "users": 3653
       },
       "metadata": {
@@ -17890,7 +17893,7 @@
           "x86-64"
         ],
         "author": "Ender",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lcomctl32",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwininet -lshcore -lshlwapi",
         "description": "Replace the Windows 11 Start button icon with a custom SVG, PNG, JPG or GIF image",
         "github": "https://github.com/EnderDragonEP",
         "include": [
@@ -17899,7 +17902,7 @@
         "license": "GPL-3.0-only",
         "name": "Start Button Replacer",
         "twitter": "https://twitter.com/NoobieNoodle89",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "start-everything": {
@@ -20023,7 +20026,7 @@
         "ratingUsers": 109,
         "reviews": 0,
         "trendingSorting": 0.14305544846027224,
-        "updated": 1796022101000,
+        "updated": 1796112204000,
         "users": 4113
       },
       "metadata": {
@@ -20039,7 +20042,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Icon Separators",
-        "version": "1.0.34"
+        "version": "1.0.35"
       }
     },
     "taskbar-icon-size": {
@@ -22839,6 +22842,32 @@
         "license": "MIT",
         "name": "URL Blocker",
         "version": "0.1"
+      }
+    },
+    "usb-tray-icon-visibility-override": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796112187000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796112187000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Kitsune",
+        "description": "Always shows or hides the \"Safely Remove Hardware and Eject Media\" icon in the system tray",
+        "github": "https://github.com/AromaKitsune",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Always Show/Hide USB Tray Icon",
+        "version": "1.0"
       }
     },
     "uwp-assets-redirect": {

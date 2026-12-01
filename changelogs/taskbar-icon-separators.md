@@ -1,3 +1,9 @@
+## 1.0.35 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0aa4e5d65a73e273d7b1e2e26cd138eac4ee3604/mods/taskbar-icon-separators.wh.cpp))
+
+* Add support for vertical taskbars. Separators rotate automatically, and the Separator Width setting controls their height.
+* Show the "Drag to anchor" guide beside the taskbar containing the separator. The guide follows changes to the taskbar orientation and light or dark theme.
+* Prevent duplicate anchor guides for separator buttons in the overflow flyout or hidden by the taskbar.
+
 ## 1.0.34 ([Nov 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/20cc58a8cc48e5c4ccdd586652b3dc03de9221cf/mods/taskbar-icon-separators.wh.cpp))
 
 * Separators that are still pinned after Explorer restarts or crashes are no longer pinned again at startup, and the startup pass now waits until the taskbar has loaded its pins.

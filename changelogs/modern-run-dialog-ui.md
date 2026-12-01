@@ -1,3 +1,18 @@
+## 7.0.1.0 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4b3f222a89197b5b3210ff8f417332b02061ff63/mods/modern-run-dialog-ui.wh.cpp))
+
+* **New Fluent layout & width presets:** Added a third **Fluent** layout inspired by Microsoft's updated Run dialog (action buttons to the right of the input, history and suggestions opening above), along with **Narrow** and **Wide** width presets for all three layouts.
+* **Windows (Fluent) UI defaults & borders:** Added a **Windows (Fluent)** context menu style and **Windows (Fluent)** icon set (now enabled by default). Added separate **Outer** and **Inner Corner Radius** controls, border mode options (**Default**, **Windows-defined**, **Off**) for both windows and context menus, and switched **Background Opacity** to a 12–100% scale (default 60%).
+* **Customizable action buttons & elevation:** **Browse**, **Run**, **Close**, and **Settings** can now be individually hidden in any layout; hidden actions move to the right-click menu with their icons and keyboard shortcuts (`Ctrl + O`, `Enter`, `Esc`, `Ctrl + ,`). Added an **Inline indicator** option for elevation status and an optional **Ctrl + Enter** shortcut to switch privileges.
+* **History & custom commands:** Raised the configurable history limit from 20 to 50 (default remains 20), added editing for existing custom commands in Modern Run Settings, and formatted history timestamps using Windows regional short date/time formats.
+* **Experimental macOS 27 UI Style:** Added an optional **Experimental** tab featuring a macOS 27 UI mode with traffic-light controls, **macOS 27 Default** and **macOS 27 Liquid Glass** themes (with a 0–100 Clear-to-Tinted slider), and **San Francisco (SF Pro)** font detection.
+* **Bug fixes:**
+  * Open Run dialogs now apply live changes from Modern Run Settings immediately.
+  * Fixed Start Menu shortcuts in history to retain full paths, and made pressing `Delete` on a pinned entry remove both the entry and its pin.
+  * Fixed silent truncation of long commands, quoted path and environment variable handling, repeat launch prevention, and UAC cancel fallthrough.
+  * Fixed text/icon alignment across layouts, transparent icon gray backgrounds, solid theme contrast in Auto mode, and keyboard navigation (`↑`/`↓`/`Tab`/`Enter`) behavior.
+  * Preserved existing layout, opacity, and border color settings when upgrading from previous catalog versions.
+* **Localization & optimization:** Completed UI and settings translations for all 21 supported languages, updated the README with Vietnamese and Russian links, and refactored the settings process to launch on demand and exit when closed.
+
 ## 6.0.2.0 ([Nov 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7628a658eb94c96fd7c44415780ae2a80aaea6fc/mods/modern-run-dialog-ui.wh.cpp))
 
 * **Fixed dialog position drift when typing (#7877):** Fixed an issue where the Run dialog would jump or shift away from fixed positions (such as Bottom Left) as suggestions expanded or shrank, especially in Compact Mini-Pill Mode. Resizing now atomically preserves the configured anchor.

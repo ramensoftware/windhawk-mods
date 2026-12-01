@@ -2,12 +2,113 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-01T07:01:04.000Z</updated>
+    <updated>2026-12-01T08:03:24.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Icon Separators 1.0.35]]></title>
+        <id>https://windhawk.net/mods/taskbar-icon-separators#0aa4e5d65a73e273d7b1e2e26cd138eac4ee3604</id>
+        <link href="https://windhawk.net/mods/taskbar-icon-separators"/>
+        <updated>2026-12-01T08:03:24.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add support for vertical taskbars. Separators rotate automatically, and the Separator Width setting controls their height.</li>
+<li>Show the &quot;Drag to anchor&quot; guide beside the taskbar containing the separator. The guide follows changes to the taskbar orientation and light or dark theme.</li>
+<li>Prevent duplicate anchor guides for separator buttons in the overflow flyout or hidden by the taskbar.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Modern Run Dialog UI For Windows 10 & 11 7.0.1.0]]></title>
+        <id>https://windhawk.net/mods/modern-run-dialog-ui#4b3f222a89197b5b3210ff8f417332b02061ff63</id>
+        <link href="https://windhawk.net/mods/modern-run-dialog-ui"/>
+        <updated>2026-12-01T08:03:18.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>New Fluent layout &amp; width presets:</strong> Added a third <strong>Fluent</strong> layout inspired by Microsoft's updated Run dialog (action buttons to the right of the input, history and suggestions opening above), along with <strong>Narrow</strong> and <strong>Wide</strong> width presets for all three layouts.</li>
+<li><strong>Windows (Fluent) UI defaults &amp; borders:</strong> Added a <strong>Windows (Fluent)</strong> context menu style and <strong>Windows (Fluent)</strong> icon set (now enabled by default). Added separate <strong>Outer</strong> and <strong>Inner Corner Radius</strong> controls, border mode options (<strong>Default</strong>, <strong>Windows-defined</strong>, <strong>Off</strong>) for both windows and context menus, and switched <strong>Background Opacity</strong> to a 12–100% scale (default 60%).</li>
+<li><strong>Customizable action buttons &amp; elevation:</strong> <strong>Browse</strong>, <strong>Run</strong>, <strong>Close</strong>, and <strong>Settings</strong> can now be individually hidden in any layout; hidden actions move to the right-click menu with their icons and keyboard shortcuts (<code>Ctrl + O</code>, <code>Enter</code>, <code>Esc</code>, <code>Ctrl + ,</code>). Added an <strong>Inline indicator</strong> option for elevation status and an optional <strong>Ctrl + Enter</strong> shortcut to switch privileges.</li>
+<li><strong>History &amp; custom commands:</strong> Raised the configurable history limit from 20 to 50 (default remains 20), added editing for existing custom commands in Modern Run Settings, and formatted history timestamps using Windows regional short date/time formats.</li>
+<li><strong>Experimental macOS 27 UI Style:</strong> Added an optional <strong>Experimental</strong> tab featuring a macOS 27 UI mode with traffic-light controls, <strong>macOS 27 Default</strong> and <strong>macOS 27 Liquid Glass</strong> themes (with a 0–100 Clear-to-Tinted slider), and <strong>San Francisco (SF Pro)</strong> font detection.</li>
+<li><strong>Bug fixes:</strong>
+<ul>
+<li>Open Run dialogs now apply live changes from Modern Run Settings immediately.</li>
+<li>Fixed Start Menu shortcuts in history to retain full paths, and made pressing <code>Delete</code> on a pinned entry remove both the entry and its pin.</li>
+<li>Fixed silent truncation of long commands, quoted path and environment variable handling, repeat launch prevention, and UAC cancel fallthrough.</li>
+<li>Fixed text/icon alignment across layouts, transparent icon gray backgrounds, solid theme contrast in Auto mode, and keyboard navigation (<code>↑</code>/<code>↓</code>/<code>Tab</code>/<code>Enter</code>) behavior.</li>
+<li>Preserved existing layout, opacity, and border color settings when upgrading from previous catalog versions.</li>
+</ul>
+</li>
+<li><strong>Localization &amp; optimization:</strong> Completed UI and settings translations for all 21 supported languages, updated the README with Vietnamese and Russian links, and refactored the settings process to launch on demand and exit when closed.</li>
+</ul>
+]]></content>
+        <author>
+            <name>caotu2005</name>
+            <uri>https://github.com/caotu2005</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Start Button Replacer 1.0.1]]></title>
+        <id>https://windhawk.net/mods/start-button-replacer#201f399eea394cc01b556b71365d70834d662e84</id>
+        <link href="https://windhawk.net/mods/start-button-replacer"/>
+        <updated>2026-12-01T08:03:13.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed animated GIFs stopping after the number of loops set in the GIF file when GIF playback is set to Always.</li>
+<li>Added a &quot;Respect GIF loop count&quot; option to keep the loop limit set in the GIF file.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ender</name>
+            <uri>https://github.com/EnderDragonEP</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Always Show/Hide USB Tray Icon 1.0]]></title>
+        <id>https://windhawk.net/mods/usb-tray-icon-visibility-override#68f23cba0b893d4236778df7c9ffaab9e1193049</id>
+        <link href="https://windhawk.net/mods/usb-tray-icon-visibility-override"/>
+        <updated>2026-12-01T08:03:07.000Z</updated>
+        <content type="html"><![CDATA[<h1>Always Show/Hide USB Tray Icon</h1>
+<p>By default, the &quot;Safely Remove Hardware and Eject Media&quot; icon in the system tray
+is shown when any removable devices are plugged into the PC, and completely
+hidden when none are plugged in.</p>
+<p>This mod allows you to override the default visibility of this tray icon: always
+show it to keep the &quot;Open Devices and Printers&quot; menu item accessible, or always
+hide it completely to declutter the system tray.</p>
+<p><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/usb-tray-icon-visibility-override.png" alt=""> <br>
+<em>USB tray icon always shown even when no removable devices are plugged in</em></p>
+<p>Looking to declutter the system tray even further? Check out these mods:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Mod</th>
+<th style="text-align:left">Author</th>
+<th style="text-align:left">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><a href="https://windhawk.net/mods/taskbar-tray-system-icon-tweaks">Taskbar tray system icon tweaks</a></td>
+<td style="text-align:left">m417z</td>
+<td style="text-align:left">Hides system icons: volume, network, battery, etc. (Windows 11 only)</td>
+</tr>
+<tr>
+<td style="text-align:left"><a href="https://windhawk.net/mods/disable-tray-icons">Disable Tray Icons</a></td>
+<td style="text-align:left">aubymori</td>
+<td style="text-align:left">Disables all tray icons for specific apps</td>
+</tr>
+</tbody>
+</table>
+]]></content>
+        <author>
+            <name>Kitsune</name>
+            <uri>https://github.com/AromaKitsune</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop App Groups 1.0]]></title>
         <id>https://windhawk.net/mods/desktop-app-groups#73d4da63a09bbfdeeee1393f1885858f8f8aebe6</id>
@@ -770,66 +871,6 @@ used to keep the tile it had on the other desktop.</li>
         <author>
             <name>meteoni</name>
             <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Icon Separators 1.0.34]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-separators#20cc58a8cc48e5c4ccdd586652b3dc03de9221cf</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-separators"/>
-        <updated>2026-11-30T07:01:41.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Separators that are still pinned after Explorer restarts or crashes are no longer pinned again at startup, and the startup pass now waits until the taskbar has loaded its pins.</li>
-<li>Leftover copies of separator shortcuts that Windows no longer uses are removed from the taskbar pin folder. A copy is removed only if it was made from one of the mod's separators and Windows reports that no pin uses it.</li>
-<li>A newly added separator that is dragged and dropped back in place is now anchored there, so its &quot;Drag to anchor&quot; guide closes (#8088, thanks @franKinyuSKETCH).</li>
-<li>The README is shorter and explains how separators persist and how to remove them.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Borderless Fullscreen 1.3.0]]></title>
-        <id>https://windhawk.net/mods/borderless-fullscreen#60f420b3e6cd027755dbc61b6387cf02f4ec709d</id>
-        <link href="https://windhawk.net/mods/borderless-fullscreen"/>
-        <updated>2026-11-30T07:01:36.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New: App/game names can be copied using a keyboard shortcut (customizable)</li>
-</ul>
-]]></content>
-        <author>
-            <name>TomberWolf</name>
-            <uri>https://github.com/TomberWolf</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9]]></title>
-        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#95d58252e5f678acb6b6f2facbc71ef159d2a147</id>
-        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
-        <updated>2026-11-29T22:02:30.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>the stats line now appears immediately when moving between taskbar items with the thumbnail animations of newer Windows builds (feature 60511437), instead of after up to a second</li>
-</ul>
-]]></content>
-        <author>
-            <name>HaVeN80</name>
-            <uri>https://github.com/haven80</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Better Volume Mixer 1.6.6]]></title>
-        <id>https://windhawk.net/mods/better-volume-mixer#2071634212c6ed5a6a5ac771f4ddac0e4185a160</id>
-        <link href="https://windhawk.net/mods/better-volume-mixer"/>
-        <updated>2026-11-29T22:02:25.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added an option to also switch the communication device (used for calls) when you choose an output. By <a href="https://github.com/KeyErr0r">KeyErr0r</a></li>
-<li>Added an option to use the accent color as the mixer's background when &quot;Show accent color on Start and taskbar&quot; is turned on in Windows, so the mixer matches the taskbar</li>
-</ul>
-]]></content>
-        <author>
-            <name>0Allu</name>
-            <uri>https://github.com/0Allu</uri>
         </author>
     </entry>
 </feed>

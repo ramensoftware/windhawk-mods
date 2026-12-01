@@ -2,12 +2,54 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-01T07:01:04.000Z</updated>
+    <updated>2026-12-01T08:03:07.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Always Show/Hide USB Tray Icon 1.0]]></title>
+        <id>https://windhawk.net/mods/usb-tray-icon-visibility-override#68f23cba0b893d4236778df7c9ffaab9e1193049</id>
+        <link href="https://windhawk.net/mods/usb-tray-icon-visibility-override"/>
+        <updated>2026-12-01T08:03:07.000Z</updated>
+        <content type="html"><![CDATA[<h1>Always Show/Hide USB Tray Icon</h1>
+<p>By default, the &quot;Safely Remove Hardware and Eject Media&quot; icon in the system tray
+is shown when any removable devices are plugged into the PC, and completely
+hidden when none are plugged in.</p>
+<p>This mod allows you to override the default visibility of this tray icon: always
+show it to keep the &quot;Open Devices and Printers&quot; menu item accessible, or always
+hide it completely to declutter the system tray.</p>
+<p><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/usb-tray-icon-visibility-override.png" alt=""> <br>
+<em>USB tray icon always shown even when no removable devices are plugged in</em></p>
+<p>Looking to declutter the system tray even further? Check out these mods:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Mod</th>
+<th style="text-align:left">Author</th>
+<th style="text-align:left">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><a href="https://windhawk.net/mods/taskbar-tray-system-icon-tweaks">Taskbar tray system icon tweaks</a></td>
+<td style="text-align:left">m417z</td>
+<td style="text-align:left">Hides system icons: volume, network, battery, etc. (Windows 11 only)</td>
+</tr>
+<tr>
+<td style="text-align:left"><a href="https://windhawk.net/mods/disable-tray-icons">Disable Tray Icons</a></td>
+<td style="text-align:left">aubymori</td>
+<td style="text-align:left">Disables all tray icons for specific apps</td>
+</tr>
+</tbody>
+</table>
+]]></content>
+        <author>
+            <name>Kitsune</name>
+            <uri>https://github.com/AromaKitsune</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop App Groups 1.0]]></title>
         <id>https://windhawk.net/mods/desktop-app-groups#73d4da63a09bbfdeeee1393f1885858f8f8aebe6</id>
@@ -1378,62 +1420,6 @@ already own it. Turn on logging in the mod's Advanced tab to see why.</p>
         <author>
             <name>Ingan121</name>
             <uri>https://github.com/Ingan121</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Now Playing... 1.0.0]]></title>
-        <id>https://windhawk.net/mods/now-playing-windhawk#44e701832ef526b8fdec5e46bf1fc23222ff7ff8</id>
-        <link href="https://windhawk.net/mods/now-playing-windhawk"/>
-        <updated>2026-11-27T03:00:23.000Z</updated>
-        <content type="html"><![CDATA[<h1>Now Playing...</h1>
-<p>Push your mouse to the top of your screen and a now-playing bar drops down,
-kind of like the taskbar popping up but upside down. It shows whatever you're
-listening to: Spotify, SoundCloud, YouTube in your browser, Apple Music, VLC,
-pretty much anything that shows up in Windows' media controls.</p>
-<p><img src="https://raw.githubusercontent.com/sultansaad-dev/now-playing-windhawk/main/screenshots/showcase.png" alt="Now Playing... close-ups"></p>
-<p><img src="https://raw.githubusercontent.com/sultansaad-dev/now-playing-windhawk/main/screenshots/desktop-youtube.png" alt="On the desktop"></p>
-<p><img src="https://raw.githubusercontent.com/sultansaad-dev/now-playing-windhawk/main/screenshots/in-game-fortnite.png" alt="In Fortnite"></p>
-<h2>What's on it</h2>
-<ul>
-<li>The album art or video thumbnail, with the app's icon in the corner</li>
-<li>Song title and artist (fancy fonts in names show up properly, no boxes)</li>
-<li>A little button next to the artist that jumps you straight to the app</li>
-<li>Play/pause, plus 10 second skip back and forward</li>
-<li>A progress line you can click or drag to jump anywhere</li>
-<li>Previous and next, but only when the app actually lets you skip</li>
-<li>A wave line that moves with the music</li>
-</ul>
-<h2>Stuff you can change</h2>
-<ul>
-<li>Put it top center, top left or top right, on any monitor</li>
-<li>Background: auto (takes its colour from the album art), translucent, a solid
-colour from the list, or light</li>
-<li>The drip, which is the little liquid neck that makes it look like it's
-hanging off the top of your screen</li>
-<li><strong>Persistent mode:</strong> press Ctrl + Shift + ? and the bar pops up instantly
-and stays up, even in games. Press it again to hide it</li>
-<li>It can peek for a few seconds when a new song starts</li>
-</ul>
-<p>It stays hidden over full screen stuff by default so it won't get in the way
-of your games or videos (use <strong>Persistent mode</strong> if you want it in a game).</p>
-<p>There's a lot more in the <strong>Settings</strong> tab to play around with: size, width,
-corner roundness, animation speed, hover delays, colours, the visualizer
-style and more. Tweak it however you like, everything applies straight away.</p>
-<h2>Good to know</h2>
-<ul>
-<li>Some players, like YouTube in a browser, don't let Windows move the position
-or toggle playback. For those, the skip buttons, the progress bar and
-play/pause send the player's own keyboard shortcuts (J/K/L and number keys on
-YouTube, arrows and space elsewhere) to that app's window in the background,
-only when you click them.</li>
-<li>Similar mods: Dynamic Island Media Player, Dynamic Island for Windows, SMTC
-Now Playing Desktop Widgets and Island Media Controls. This one is different
-because it stays fully hidden until you hover the top edge, then drops down.</li>
-</ul>
-]]></content>
-        <author>
-            <name>sultansaad-dev</name>
-            <uri>https://github.com/sultansaad-dev</uri>
         </author>
     </entry>
 </feed>
