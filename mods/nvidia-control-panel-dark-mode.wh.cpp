@@ -923,7 +923,7 @@ static bool hook(T target, T replacement, T& original) {
                               reinterpret_cast<void*>(replacement),
                               reinterpret_cast<void**>(&original));
 }
-__declspec(dllexport) BOOL Wh_ModInit() {
+BOOL Wh_ModInit() {
     background = CreateSolidBrush(bg);
     fieldBrush = CreateSolidBrush(field);
     return background && fieldBrush && hook(EndPaint, end, originalEndPaint) &&
@@ -946,11 +946,11 @@ static BOOL CALLBACK existingPanel(HWND h,LPARAM) {
     paletteReady=true;
     return FALSE;
 }
-__declspec(dllexport) void Wh_ModAfterInit() {
+void Wh_ModAfterInit() {
     EnumWindows(existingPanel,0);
     if(paletteReady) EnumWindows(refresh, 1);
 }
-__declspec(dllexport) void Wh_ModUninit() {
+void Wh_ModUninit() {
     paletteReady=false;
     releaseStartup(startupFrame);
     EnumWindows(refresh, 0);
