@@ -5,7 +5,7 @@
 // @version         1.0.0
 // @author          angelgcastillocode
 // @github          https://github.com/angelgcastillocode
-// @include         explorer.exe
+// @include         windhawk.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -luser32 -ldwmapi -ladvapi32
 // ==/WindhawkMod==
@@ -14,7 +14,7 @@
 /*
 # Hyprland Tiling WM
 
-Dynamic **Master-Stack** and **Monocle** tiling window manager for Windows 11 (`explorer.exe`) with configurable inner/outer gaps, DWM invisible border compensation, reversible per-desktop `Alt + Tab` isolation, keyboard window controls, and mouse drag-to-swap/resize.
+Dynamic **Master-Stack** and **Monocle** tiling window manager for Windows 11 (running as a single-instance Windhawk tool mod in `windhawk.exe`) with configurable inner/outer gaps, DWM invisible border compensation, reversible per-desktop `Alt + Tab` isolation, keyboard window controls, and mouse drag-to-swap/resize.
 
 ## Features
 
@@ -25,7 +25,7 @@ Dynamic **Master-Stack** and **Monocle** tiling window manager for Windows 11 (`
   - **Drag-to-Swap:** Drag a tiled window onto another tiled window on the same monitor and release to swap their slots.
   - **Drag-to-Resize:** Drag the right edge of the Master window or the left edge of a Stack window to dynamically update that monitor's `masterRatio` (clamped `10%..90%`).
 - **Native Title Bars Preserved (`WS_CAPTION`):** Deliberately retains `WS_CAPTION` so modern Windows 11 apps using Client-Side Decorations (Chrome/Edge, Windows Terminal, Electron/Antigravity, File Explorer tabs) keep working tabs, controls, and rounded corners.
-- **Shell-Safe & Zero Global Keyboard Hooks:** Runs on a dedicated STA worker thread (`HWND_MESSAGE`) with `SWP_ASYNCWINDOWPOS`, 9-stage eligibility filtering (excluding cloaked, other-desktop, modal, blacklisted, UWP, and UIPI elevated windows), and no `WH_KEYBOARD_LL`.
+- **Tool Mod Architecture (`windhawk.exe`):** Runs as a single-instance Windhawk tool mod on a dedicated STA worker thread (`HWND_MESSAGE`) with `SWP_ASYNCWINDOWPOS`, 9-stage eligibility filtering (excluding cloaked, other-desktop, modal, blacklisted, UWP, and UIPI elevated windows), and zero `WH_KEYBOARD_LL` hooks — never risking `explorer.exe` stability or spawning duplicate tilers.
 
 ## Hotkeys
 
@@ -52,7 +52,7 @@ Dynamic **Master-Stack** and **Monocle** tiling window manager for Windows 11 (`
   $description: Set VirtualDesktopAltTabFilter=1 while active so native Alt+Tab only shows windows on the current virtual desktop (restores previous setting on unload).
 - closeWindowHotkey: "Win+Shift+Q"
   $name: Close active window hotkey
-  $description: Shortcut to send WM_CLOSE to the focused non-shell window (uses RegisterHotKey with DispatchMessageW fallback if reserved by Explorer).
+  $description: Shortcut to send WM_CLOSE to the focused non-shell window (registered via RegisterHotKey on HWND_MESSAGE).
 - innerGap: 8
   $name: Inner gap (px)
   $description: Space in pixels between adjacent tiled windows (0-64).
@@ -354,9 +354,6 @@ std::atomic<HWND> g_msgHwnd{nullptr};
 HANDLE g_workerThread = nullptr;
 HANDLE g_workerReadyEvent = nullptr;
 std::atomic<bool> g_workerInitOk{false};
-
-using DispatchMessageW_t = LRESULT(WINAPI*)(const MSG* lpMsg);
-DispatchMessageW_t DispatchMessageW_Original = nullptr;
 
 // -----------------------------------------------------------------------------
 // String & Parsing Utilities
@@ -2345,38 +2342,6 @@ DWORD WINAPI WorkerThreadProc(LPVOID /*lpParam*/) {
     return 0;
 }
 
-// -----------------------------------------------------------------------------
-// DispatchMessageW Fallback Hook (Active ONLY if closeWindowHotkey is taken by Shell)
-// -----------------------------------------------------------------------------
-
-LRESULT WINAPI DispatchMessageW_Hook(const MSG* lpMsg) {
-    if (!g_interceptCloseInShell.load(std::memory_order_acquire) || !lpMsg ||
-        lpMsg->message != WM_HOTKEY) {
-        return DispatchMessageW_Original(lpMsg);
-    }
-
-    const HWND workerHwnd = g_msgHwnd.load(std::memory_order_acquire);
-    if (!workerHwnd || lpMsg->hwnd == workerHwnd ||
-        g_shuttingDown.load(std::memory_order_acquire)) {
-        return DispatchMessageW_Original(lpMsg);
-    }
-
-    const UINT modifiers = LOWORD(lpMsg->lParam) & ~MOD_NOREPEAT;
-    const UINT vk = HIWORD(lpMsg->lParam);
-
-    if (modifiers == g_interceptCloseMods.load(std::memory_order_relaxed) &&
-        vk == g_interceptCloseVk.load(std::memory_order_relaxed)) {
-        if (g_debugLogging.load(std::memory_order_relaxed)) {
-            Wh_Log(L"[hypr-tiling-wm] Intercepted Shell WM_HOTKEY for closeWindowHotkey (mods=0x%X, vk=0x%X)",
-                   modifiers, vk);
-        }
-        PostMessageW(workerHwnd, WM_APP_CLOSE_ACTIVE, 0, 0);
-        return 0;
-    }
-
-    return DispatchMessageW_Original(lpMsg);
-}
-
 }  // namespace
 
 // -----------------------------------------------------------------------------
@@ -2395,17 +2360,7 @@ BOOL Wh_ModInit() {
     // 1. Reversible per-desktop Alt+Tab isolation
     ApplyAltTabIsolation(initialSettings.isolateAltTabPerDesktop);
 
-    // 2. Install DispatchMessageW fallback hook (zero-cost fast-path unless needed)
-    if (!Wh_SetFunctionHook(
-            reinterpret_cast<void*>(DispatchMessageW),
-            reinterpret_cast<void*>(DispatchMessageW_Hook),
-            reinterpret_cast<void**>(&DispatchMessageW_Original))) {
-        Wh_Log(L"[hypr-tiling-wm] Failed to hook user32.dll!DispatchMessageW");
-        RestoreAltTabIsolation();
-        return FALSE;
-    }
-
-    // 3. Spawn dedicated STA worker thread and wait for HWND_MESSAGE initialization
+    // 2. Spawn dedicated STA worker thread and wait for HWND_MESSAGE initialization
     g_workerReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_workerReadyEvent) {
         Wh_Log(L"[hypr-tiling-wm] CreateEventW failed (err=%lu)",
