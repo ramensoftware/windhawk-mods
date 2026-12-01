@@ -20,7 +20,7 @@ which will show on top of open windows but won't interfere with any mouse action
 Tested on Windows 11 26H2 build 26300.10075.
 
 ## Credits
-Desktop wallpaper layer discovery and DirectComposition multi-monitor overlay architecture inspired by [Desktop Weather](https://github.com/mikybuilds/desktop-weather) by [mikybuilds](https://github.com/mikybuilds).
+Desktop wallpaper layer discovery and DirectComposition multi-monitor overlay architecture inspired by [Desktop Weather](https://github.com/mikybuilds/desktop-snowfall) by [mikybuilds](https://github.com/mikybuilds).
 */
 // ==/WindhawkModReadme==
 // ==WindhawkModSettings==
