@@ -4,7 +4,7 @@
 // @name:zh-CN      Swipe for 10Start
 // @description     Touch and pen swipe gestures for ExplorerPatcher's legacy Windows 10 Start menu: pull it out with your finger, drag it back to close, with the same animation on the Windows key.
 // @description:zh-CN 为 ExplorerPatcher 恢复的 Windows 10 经典开始菜单加上触摸与手写笔滑动：手指拉出、拖回关闭，Win 键开合播放同一套动画。
-// @version         0.9.2
+// @version         0.9.3
 // @author          Zhanyuanium
 // @github          https://github.com/Zhanyuanium
 // @license         MIT
@@ -274,8 +274,9 @@ ExplorerPatcher 在 Windows 11 上恢复了经典的 Windows 10 开始菜单；�
 // The halves talk over mods/swipe_ipc_shared.h (Local\SwipeFor10Start_SingleMod6_*).
 // Init requires x86-64. The bridge derives the launcher layout before installing
 // hooks and withdraws capability if a live vtable or sanity check fails.
-// Unload joins owned threads, bounds UI handshakes, and logs failed proofs
-// while continuing the cleanup that can still run safely.
+// Unload joins owned threads and waits for owner-thread handshakes without
+// timeouts. Admission to attach or create is try-only. Failed proofs are logged
+// and only the releases that depend on them are skipped.
 
 #include <windhawk_utils.h>
 #include <windows.h>
@@ -1311,7 +1312,7 @@ bool SwipeCloseIntentAllowed(uint32_t method) {
            method == kSwipeDismissMethodClickAwayEvidence;
 }
 
-constexpr wchar_t kModVersion[] = L"0.9.2";
+constexpr wchar_t kModVersion[] = L"0.9.3";
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
@@ -1336,6 +1337,16 @@ class UnloadAdmission {
     UnloadAdmission(const UnloadAdmission&) = delete;
     UnloadAdmission& operator=(const UnloadAdmission&) = delete;
     bool held() const { return held_; }
+
+    void wait() {
+        if (held_) {
+            return;
+        }
+        while (!TryAcquireSRWLockExclusive(&lock_)) {
+            Sleep(1);
+        }
+        held_ = true;
+    }
 
   private:
     SRWLOCK& lock_;
@@ -3126,6 +3137,10 @@ ExecProcess ExecProcessProbe(uint32_t pid) {
     const uint32_t epoch = g_peerEpoch;
     ExecProcess answer = ExecProcess::Unknown;
     AcquireSRWLockExclusive(&g_execProcessLock);
+    if (g_unloading.load(std::memory_order_acquire)) {
+        ReleaseSRWLockExclusive(&g_execProcessLock);
+        return ExecProcess::Unknown;
+    }
     if (g_execProcessEpoch != epoch || g_execProcessPid != pid) {
         CloseExecProcessLocked();
         g_execProcessPid = pid;
@@ -3818,8 +3833,9 @@ HidAxisRange FindAxisRange(const HidDevice& device, USAGE usage,
         if (min >= 0 && max < 0) {
             max = static_cast<uint32_t>(cap.LogicalMax) & (valueCount - 1);
         }
-        const int64_t upperLimit = min < 0 ? valueCount / 2 - 1 : valueCount - 1;
-        if (max <= min || max > upperLimit || min < -valueCount / 2) {
+        // Only the recovered bound is constrained by the field mask. Direct
+        // bounds can describe a larger scale (e.g. 0..4096 for a 12-bit axis).
+        if (max <= min) {
             continue;
         }
         return {min, max, valueCount, true};
@@ -4020,18 +4036,26 @@ std::atomic<int> g_startAttachFrames{0};
 HANDLE g_startAttachIdle = nullptr;
 
 bool RemoveStartAttachHook() {
-    HHOOK hook = g_startAttachHook.exchange(nullptr, std::memory_order_acq_rel);
-    if (!hook || UnhookWindowsHookEx(hook)) {
-        return true;
+    AcquireSRWLockExclusive(&g_uiCallbackSignalLock);
+    HHOOK hook = g_startAttachHook.load(std::memory_order_acquire);
+    const bool unhooked = !hook || UnhookWindowsHookEx(hook);
+    const DWORD error = unhooked ? ERROR_SUCCESS : GetLastError();
+    const bool removed = unhooked || error == ERROR_INVALID_HOOK_HANDLE;
+    if (removed) {
+        g_startAttachHook.store(nullptr, std::memory_order_release);
     }
-    const DWORD error = GetLastError();
-    if (error == ERROR_INVALID_HOOK_HANDLE) {
-        return true;
+    ReleaseSRWLockExclusive(&g_uiCallbackSignalLock);
+    if (!removed) {
+        TraceLog(L"start attach hook remove failed err=%u (kept for retry)",
+                 error);
     }
-    HHOOK empty = nullptr;
-    g_startAttachHook.compare_exchange_strong(empty, hook);
-    TraceLog(L"start attach hook remove failed err=%u", error);
-    return false;
+    return removed;
+}
+
+void RemoveStartAttachHookForUnload() {
+    while (!RemoveStartAttachHook()) {
+        Sleep(1);
+    }
 }
 
 UINT RunFromWindowThreadMessage() {
@@ -4089,15 +4113,23 @@ bool RunFromWindowThread(HWND hwnd, RunFromWindowThreadProc proc,
         proc(param);
         return true;
     }
+    AcquireSRWLockExclusive(&g_uiCallbackSignalLock);
+    if (g_unloading.load(std::memory_order_acquire)) {
+        ReleaseSRWLockExclusive(&g_uiCallbackSignalLock);
+        return false;
+    }
     HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, RunFromWindowThreadHook,
-                                   nullptr, threadId);
+                                  nullptr, threadId);
     if (!hook) {
+        const DWORD error = GetLastError();
+        ReleaseSRWLockExclusive(&g_uiCallbackSignalLock);
         TraceLog(L"run on window thread: hook failed tid=%u err=%u", threadId,
-                GetLastError());
+                 error);
         return false;
     }
     g_attachCall = RunFromWindowThreadParam{proc, param, false};
     g_startAttachHook.store(hook, std::memory_order_release);
+    ReleaseSRWLockExclusive(&g_uiCallbackSignalLock);
     if (!PostMessageW(hwnd, message, kRunFromWindowThreadMagic,
                       reinterpret_cast<LPARAM>(&g_attachCall))) {
         RemoveStartAttachHook();
@@ -7482,7 +7514,8 @@ void NoteContactAlive(uint64_t tickMs) {
 }
 
 void FeedContactPoint(HidDevice& device, ULONG rawX, ULONG rawY, USHORT reportId,
-                      USHORT collection, uint64_t tickMs) {
+                      USHORT collection, uint64_t tickMs,
+                      HidContactTrack contact) {
 
     PublishPeerTick(tickMs);
 
@@ -7521,6 +7554,8 @@ void FeedContactPoint(HidDevice& device, ULONG rawX, ULONG rawY, USHORT reportId
     g_screenDipWidth = static_cast<float>(screenWidth) / dpiScale;
     g_screenDipHeight = static_cast<float>(screenHeight) / dpiScale;
 
+    contact.lastEvidenceTick = tickMs;
+    g_trackedContact = contact;
     OnHidSample(1, xDip, yDip, tickMs);
 
     g_hidSession.lastRawX = rawX;
@@ -7750,9 +7785,8 @@ void FeedHidReport(HidDevice& device, const BYTE* report,
                 return;
             }
 
-            g_trackedContact.lastEvidenceTick = tickMs;
             FeedContactPoint(device, slot.rawX, slot.rawY, reportId,
-                             collections[trackedSlot], tickMs);
+                             collections[trackedSlot], tickMs, g_trackedContact);
             return;
         } while (false);
     }
@@ -7810,13 +7844,8 @@ void FeedHidReport(HidDevice& device, const BYTE* report,
             return;
         }
 
-        g_trackedContact.device = device.handle;
-        g_trackedContact.slot = chosen;
-        g_trackedContact.hasIdentifier = false;
-        g_trackedContact.identifier = 0;
-        g_trackedContact.lastEvidenceTick = tickMs;
         FeedContactPoint(device, chosenX, chosenY, reportId, collections[chosen],
-                         tickMs);
+                         tickMs, {device.handle, chosen});
         return;
     }
 
@@ -7854,13 +7883,10 @@ void FeedHidReport(HidDevice& device, const BYTE* report,
         return;
     }
 
-    g_trackedContact.device = device.handle;
-    g_trackedContact.slot = chosen;
-    g_trackedContact.hasIdentifier = slots[chosen].hasIdentifier;
-    g_trackedContact.identifier = slots[chosen].identifier;
-    g_trackedContact.lastEvidenceTick = tickMs;
-    FeedContactPoint(device, slots[chosen].rawX, slots[chosen].rawY, reportId,
-                     collections[chosen], tickMs);
+    const HidContactSlot& slot = slots[chosen];
+    FeedContactPoint(device, slot.rawX, slot.rawY, reportId, collections[chosen],
+                     tickMs,
+                     {device.handle, chosen, slot.hasIdentifier, slot.identifier});
 }
 
 void HandleHidInput(const RAWINPUT* raw) {
@@ -10333,7 +10359,8 @@ bool Setup(wux::FrameworkElement const& root) {
 using PrepareRootElement_t = void* (*)(void*, void*, bool);
 PrepareRootElement_t PrepareRootElement_Original = nullptr;
 
-bool EnsureUiRendezvousWindow();
+enum class UiRendezvous { Ready, Unavailable, WrongThread };
+UiRendezvous EnsureUiRendezvousWindow();
 
 void AttachRootElement(wux::FrameworkElement const& root, bool replaceExisting);
 
@@ -10354,9 +10381,11 @@ void* PrepareRootElement_Hook(void* frame, void* perFrameData, bool flag) {
         return result;
     }
 
-    RecordPeerUiThread();
-    CaptureCoreWindowHandle();
-    if (!EnsureUiRendezvousWindow()) {
+    const UiRendezvous rendezvous = EnsureUiRendezvousWindow();
+    if (rendezvous == UiRendezvous::WrongThread) {
+        return result;
+    }
+    if (rendezvous != UiRendezvous::Ready) {
 
         const bool hadRenderer = g_root || g_dispatcher || RendererReady();
         if (hadRenderer) {
@@ -10862,15 +10891,29 @@ LRESULT CALLBACK UiRendezvousProc(HWND hwnd, UINT message, WPARAM wParam,
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
-bool EnsureUiRendezvousWindow() {
+UiRendezvous EnsureUiRendezvousWindow() {
 
     const DWORD uiThread = GetCurrentThreadId();
     HWND existing = g_uiRendezvousHwnd.load(std::memory_order_acquire);
     if (existing) {
-        if (IsWindow(existing)) {
-            return true;
+        const DWORD owner = GetWindowThreadProcessId(existing, nullptr);
+        if (owner != 0 && owner != uiThread) {
+            // The existing XAML registrations still belong to this window's
+            // thread. The unload messages cannot migrate them to a new one.
+            TraceLog(L"ui rendezvous attach refused hwnd=%p owner=%u tid=%u",
+                     existing, owner, uiThread);
+            return UiRendezvous::WrongThread;
         }
-        g_uiRendezvousHwnd.store(nullptr, std::memory_order_release);
+        if (owner == 0) {
+            g_uiRendezvousHwnd.store(nullptr, std::memory_order_release);
+            existing = nullptr;
+        }
+    }
+    // Start unload waits for the HWND to be published by this UI thread.
+    RecordPeerUiThread();
+    CaptureCoreWindowHandle();
+    if (existing) {
+        return UiRendezvous::Ready;
     }
     if (!g_uiRendezvousClassRegistered) {
         WNDCLASSEXW windowClass{};
@@ -10880,7 +10923,7 @@ bool EnsureUiRendezvousWindow() {
         windowClass.lpszClassName = kUiRendezvousClassName;
         if (!RegisterClassExW(&windowClass)) {
             TraceLog(L"ui rendezvous class failed err=%u", GetLastError());
-            return false;
+            return UiRendezvous::Unavailable;
         }
         g_uiRendezvousClassRegistered = true;
         g_uiRendezvousClassInstance = windowClass.hInstance;
@@ -10890,12 +10933,12 @@ bool EnsureUiRendezvousWindow() {
                                   g_uiRendezvousClassInstance, nullptr);
     if (!window) {
         TraceLog(L"ui rendezvous create failed err=%u", GetLastError());
-        return false;
+        return UiRendezvous::Unavailable;
     }
     g_uiRendezvousHwnd.store(window, std::memory_order_release);
     TraceLog(L"ui rendezvous hwnd=%p tid=%u", window,
             static_cast<unsigned>(uiThread));
-    return true;
+    return UiRendezvous::Ready;
 }
 
 void AttachToRunningStartHost() {
@@ -10911,9 +10954,7 @@ void AttachToRunningStartHost() {
             TraceLog(L"attach existing host: unloading");
             return;
         }
-        RecordPeerUiThread();
-        CaptureCoreWindowHandle();
-        if (!EnsureUiRendezvousWindow()) {
+        if (EnsureUiRendezvousWindow() != UiRendezvous::Ready) {
             TraceLog(L"attach existing host: no rendezvous window");
             return;
         }
@@ -11223,7 +11264,7 @@ void RoleBeforeUninit() {
     g_unloading = true;
     ReleaseSRWLockExclusive(&g_startUIHookLock);
 
-    RemoveStartAttachHook();
+    RemoveStartAttachHookForUnload();
 
     g_stopDismissCallback = true;
 
@@ -11242,7 +11283,7 @@ void RoleUninit() {
     ReleaseSRWLockExclusive(&g_startUIHookLock);
     g_stopDismissCallback = true;
 
-    const bool attachHookRemoved = RemoveStartAttachHook();
+    RemoveStartAttachHookForUnload();
     WaitForStartAttachFrames();
 
     PublishPeerGone(L"uninit");
@@ -11283,10 +11324,10 @@ void RoleUninit() {
     }
     const bool windowDestroyed = DestroyUiRendezvousWindow();
 
+    ReleaseExecProcess();
     if (hidJoined && uiTeardownComplete && uiDrained && windowDestroyed) {
         ClearScrollerRetry();
         SwipeIpcClose(&g_ipc);
-        ReleaseExecProcess();
         if (g_rendererEvent) {
             CloseHandle(g_rendererEvent);
             g_rendererEvent = nullptr;
@@ -11302,7 +11343,7 @@ void RoleUninit() {
     }
     if (uiDrained) {
         AcquireSRWLockExclusive(&g_uiCallbackSignalLock);
-        if (attachHookRemoved && g_startAttachIdle) {
+        if (g_startAttachIdle) {
             CloseHandle(g_startAttachIdle);
             g_startAttachIdle = nullptr;
         }
@@ -15922,6 +15963,12 @@ bool RemoveExecutorThreadHook() {
     return removed;
 }
 
+void RemoveExecutorThreadHookForUnload() {
+    while (!RemoveExecutorThreadHook()) {
+        Sleep(1);
+    }
+}
+
 void RemoveExecutorThreadHookIfCurrent(HHOOK serviced) {
     AcquireSRWLockExclusive(&g_execThreadHookLock);
     if (serviced &&
@@ -15954,7 +16001,7 @@ bool RetireSupersededWindow(const wchar_t* source) {
             TraceLog(L"exec window retire retry source=%s hwnd=%p tid=%u", source,
                     window, g_execThreadId);
             RetireExecutorTeardown(window);
-            DestroyWindow(window);
+            DestroyExecutorOwnedWindow(window);
         } else {
             g_execRetirePending = true;
         }
@@ -16628,9 +16675,7 @@ void RoleBeforeUninit() {
 
     JoinExecutorWorker();
 
-    if (!RemoveExecutorThreadHook()) {
-        LogUnloadFailure(L"executor thread hook removal failed");
-    }
+    RemoveExecutorThreadHookForUnload();
     WaitForExecutorHookFrames();
 }
 
@@ -16651,19 +16696,19 @@ void RoleUninit() {
     }
     const bool workerJoined = JoinExecutorWorker();
 
-    const bool hookRemoved = RemoveExecutorThreadHook();
-    if (!hookRemoved) {
-        LogUnloadFailure(L"executor thread hook removal failed");
-    }
-    const bool execDrained =
-        DrainExecutorThread(g_execWindow.load(std::memory_order_acquire));
+    RemoveExecutorThreadHookForUnload();
 
+    bool execDrained;
     bool windowDestroyed;
     {
+        // Window creation's shared admission is try-only and its owner has
+        // no wait on this thread. Let any in-flight publication finish before
+        // taking the HWND snapshot for drain and destruction.
         UnloadAdmission admission(g_execAdmissionLock);
-        if (admission.held()) {
-            TraceLog(L"exec unload admission exclusive");
-        }
+        admission.wait();
+        TraceLog(L"exec unload admission exclusive");
+        execDrained =
+            DrainExecutorThread(g_execWindow.load(std::memory_order_acquire));
         windowDestroyed = DestroyExecutorWindow();
         if (windowDestroyed) {
             UnregisterExecutorClass();
@@ -16671,7 +16716,7 @@ void RoleUninit() {
     }
 
     // Every hook frame has returned, so a zero count means no later SetEvent.
-    if (hookRemoved && execDrained && g_execHookIdle) {
+    if (execDrained && g_execHookIdle) {
         AcquireSRWLockExclusive(&g_execThreadHookLock);
         CloseHandle(g_execHookIdle);
         g_execHookIdle = nullptr;
