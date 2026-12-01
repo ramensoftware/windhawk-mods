@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              virtual-desktop-hotkeys
 // @name            Virtual Desktop Hotkeys (Hyprland Style)
-// @description     Switch and move windows between Windows 11 virtual desktops using Win+[1-9] and Win+Shift+[1-9].
+// @description     Switch and move windows between Windows 11 virtual desktops using Win+[1-9] and Win+Shift+[1-9] without restarting Explorer.
 // @version         1.0.1
 // @author          angelgcastillocode
 // @github          https://github.com/angelgcastillocode
@@ -14,15 +14,13 @@
 /*
 # Virtual Desktop Hotkeys (Hyprland Style)
 
-Replicates Hyprland-style direct workspace switching and window movement on Windows 11 (`explorer.exe`).
-
-Unlike external tools that install system-wide low-level keyboard hooks (`WH_KEYBOARD_LL`), this mod hooks `DispatchMessageW` directly inside `explorer.exe` to intercept `WM_HOTKEY` messages. This avoids global input latency, works immediately on hot-reload without restarting Explorer, and prevents conflicts with anti-cheat software.
+Switch directly between Windows 11 virtual desktops and move the active window across desktops using `Win + [1-9]` and `Win + Shift + [1-9]`, replacing the taskbar's default pinned-app shortcuts immediately on load (no Explorer restart required).
 
 ## Hotkeys
 
 | Shortcut | Action |
 | :--- | :--- |
-| `Win + [1-9]` | Switch directly to virtual desktop `1..9` (overrides pinned taskbar app launch). |
+| `Win + [1-9]` | Switch directly to virtual desktop `1..9` (auto-creates missing desktops if enabled). |
 | `Win + Shift + [1-9]` | Move the active foreground window to virtual desktop `1..9`. |
 
 Other native shortcuts such as `Win + Ctrl + [1-9]`, `Win + Alt + [1-9]`, `Win + E`, `Win + D`, and `Win + Tab` remain untouched.
@@ -31,11 +29,14 @@ Other native shortcuts such as `Win + Ctrl + [1-9]`, `Win + Alt + [1-9]`, `Win +
 
 - **Auto-create missing virtual desktops** (`autoCreateDesktops`, default: `true`): Automatically creates virtual desktops up to target `N` if fewer than `N` desktops currently exist.
 - **Follow window after moving** (`switchFollowsWindow`, default: `true`): Switches to the target virtual desktop immediately after moving the active window with `Win + Shift + [1-9]`.
-- **Enable diagnostic logging** (`debugLogging`, default: `false`): Logs `WM_HOTKEY` interception details and COM virtual desktop resolution steps to Windhawk's log output.
+- **Enable diagnostic logging** (`debugLogging`, default: `false`): Logs hotkey interception and virtual desktop resolution details to Windhawk's log output.
+
+## How This Differs from Existing Mods
+
+- **Compared to `Virtual Desktop Helper` + `Disable Windows Shortcuts`:** `Virtual Desktop Helper` runs as an external tool mod using `RegisterHotKey`, which conflicts with the taskbar's `Win + [1-9]` shortcuts unless paired with `Disable Windows Shortcuts` and an Explorer restart. This mod intercepts Explorer's own `Win + [1-9]` and `Win + Shift + [1-9]` directly in a single mod with instant hot-reload (no Explorer restart) and automatically creates missing virtual desktops on demand.
 
 ## Supported Windows 11 Builds
 
-- Windows 11 **21H2** (`22000`) & **22H2 Early** (`22621` UBR `< 2215`)
 - Windows 11 **22H2** (`22621` UBR `>= 2215`) & **23H2** (`22631`)
 - Windows 11 **24H2 / 25H2 / 26H2** (`26100+` / `26300+`)
 */
@@ -166,39 +167,27 @@ constexpr GUID kIID_IApplicationViewCollection = {
     0x1841C6D7, 0x4F9D, 0x42C0, {0xAF, 0x41, 0x87, 0x47, 0x53, 0x8F, 0x10, 0xE5}
 };
 
-// IVirtualDesktopManagerInternal candidate IIDs across Windows 11 builds
+// IVirtualDesktopManagerInternal IIDs (each IID uniquely determines its vtable layout)
+// 53F5CA0B: Win11 22H2/23H2 (.3085+) and 24H2/25H2/26H2 (26100+ / 26300+)
 constexpr GUID kIID_VDMI_53F5CA0B = {
     0x53F5CA0B, 0x158F, 0x4124, {0x90, 0x0C, 0x05, 0x71, 0x58, 0x06, 0x0B, 0x27}
 };
 
+// A3175F2D: Win11 22H2 (.2215+) and early 23H2 (before .3085)
 constexpr GUID kIID_VDMI_A3175F2D = {
     0xA3175F2D, 0x239C, 0x4BD2, {0x8A, 0xA0, 0xEE, 0xBA, 0x8B, 0x0B, 0x13, 0x8E}
 };
 
-constexpr GUID kIID_VDMI_F31574D6 = {
-    0xF31574D6, 0xB682, 0x4CDC, {0xBD, 0x56, 0x18, 0x27, 0x86, 0x0A, 0xBE, 0xC6}
-};
-
-constexpr GUID kIID_VDMI_B2F925B9 = {
-    0xB2F925B9, 0x5A0F, 0x4D2E, {0x9F, 0x4D, 0x2B, 0x15, 0x07, 0x59, 0x3C, 0x10}
-};
-
-// IVirtualDesktop candidate IIDs
+// IVirtualDesktop IID paired with 53F5CA0B and A3175F2D
 constexpr GUID kIID_IVirtualDesktop_3F07F4BE = {
     0x3F07F4BE, 0xB107, 0x441A, {0xAF, 0x0F, 0x39, 0xD8, 0x25, 0x29, 0x07, 0x2C}
 };
 
-constexpr GUID kIID_IVirtualDesktop_536D3495 = {
-    0x536D3495, 0xB208, 0x4CC9, {0xAE, 0x26, 0xDE, 0x81, 0x11, 0x27, 0x5B, 0xF8}
-};
-
 // -----------------------------------------------------------------------------
-// Undocumented Shell COM Interfaces (exact vtable slot layouts)
+// Undocumented Shell COM Interfaces (exact vtable slot layouts per IID)
 // -----------------------------------------------------------------------------
 
-struct IApplicationView : public IUnknown {
-    // Opaque COM object passed between IApplicationViewCollection and IVirtualDesktopManagerInternal.
-};
+struct IApplicationView : public IUnknown {};
 
 struct IApplicationViewCollection : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetViews(IObjectArray** array) = 0;
@@ -214,30 +203,11 @@ struct IApplicationViewCollection : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE UnregisterForApplicationViewChanges(DWORD cookie) = 0;
 };
 
-struct IVirtualDesktop : public IUnknown {
-    // Opaque COM object retrieved via IObjectArray::GetAt and passed to SwitchDesktop / MoveViewToDesktop.
-};
+struct IVirtualDesktop : public IUnknown {};
 
-// Vtable layout for Win11 21H2 (22000) & early 22H2 (22621 < 2215) with HMONITOR parameter
-struct IVirtualDesktopManagerInternal_WithMon : public IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE GetCount(HMONITOR hMon, UINT* pCount) = 0;
-    virtual HRESULT STDMETHODCALLTYPE MoveViewToDesktop(IApplicationView* pView, IVirtualDesktop* pDesktop) = 0;
-    virtual HRESULT STDMETHODCALLTYPE CanViewMoveDesktops(IApplicationView* pView, BOOL* pfCanViewMoveDesktops) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetCurrentDesktop(HMONITOR hMon, IVirtualDesktop** ppDesktop) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetAllCurrentDesktops(IObjectArray** ppDesktops) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetDesktops(HMONITOR hMon, IObjectArray** ppDesktops) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetAdjacentDesktop(IVirtualDesktop* pDesktopReference,
-                                                         int uDirection,
-                                                         IVirtualDesktop** ppAdjacentDesktop) = 0;
-    virtual HRESULT STDMETHODCALLTYPE SwitchDesktop(HMONITOR hMon, IVirtualDesktop* pDesktop) = 0;
-    virtual HRESULT STDMETHODCALLTYPE CreateVirtualDesktop(HMONITOR hMon, IVirtualDesktop** ppNewDesktop) = 0;
-    virtual HRESULT STDMETHODCALLTYPE MoveDesktop(IVirtualDesktop* pDesktop, HMONITOR hMon, int nIndex) = 0;
-    virtual HRESULT STDMETHODCALLTYPE RemoveDesktop(IVirtualDesktop* pRemove, IVirtualDesktop* pFallbackDesktop) = 0;
-    virtual HRESULT STDMETHODCALLTYPE FindDesktop(GUID* desktopId, IVirtualDesktop** ppDesktop) = 0;
-};
-
-// Vtable layout for Win11 22H2 (22621.2215+) & 23H2 (22631) without HMONITOR
-struct IVirtualDesktopManagerInternal_NoMon : public IUnknown {
+// Vtable layout for IID A3175F2D (Win11 22H2 .2215+ / early 23H2 before .3085):
+// CreateVirtualDesktop is at slot 10.
+struct IVirtualDesktopManagerInternal_A3175F2D : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetCount(UINT* pCount) = 0;
     virtual HRESULT STDMETHODCALLTYPE MoveViewToDesktop(IApplicationView* pView, IVirtualDesktop* pDesktop) = 0;
     virtual HRESULT STDMETHODCALLTYPE CanViewMoveDesktops(IApplicationView* pView, BOOL* pfCanViewMoveDesktops) = 0;
@@ -253,10 +223,9 @@ struct IVirtualDesktopManagerInternal_NoMon : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE FindDesktop(GUID* desktopId, IVirtualDesktop** ppDesktop) = 0;
 };
 
-// Vtable layout for Win11 24H2 / 25H2 / 26H2 (build >= 26100, including 26300.9974):
-// Same IID (53F5CA0B-...) as 23H2, but inserts SwitchDesktopAndMoveForegroundView at slot 10,
-// shifting CreateVirtualDesktop to slot 11.
-struct IVirtualDesktopManagerInternal_NoMon24H2 : public IUnknown {
+// Vtable layout for IID 53F5CA0B (Win11 22H2/23H2 .3085+ and 24H2/25H2/26H2):
+// SwitchDesktopAndMoveForegroundView is at slot 10; CreateVirtualDesktop is at slot 11.
+struct IVirtualDesktopManagerInternal_53F5CA0B : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetCount(UINT* pCount) = 0;
     virtual HRESULT STDMETHODCALLTYPE MoveViewToDesktop(IApplicationView* pView, IVirtualDesktop* pDesktop) = 0;
     virtual HRESULT STDMETHODCALLTYPE CanViewMoveDesktops(IApplicationView* pView, BOOL* pfCanViewMoveDesktops) = 0;
@@ -274,14 +243,13 @@ struct IVirtualDesktopManagerInternal_NoMon24H2 : public IUnknown {
 };
 
 // -----------------------------------------------------------------------------
-// Build / UBR detection & COM Profile State
+// COM Profile State (layout selected strictly by accepted IID)
 // -----------------------------------------------------------------------------
 
 enum class VtableLayout {
     Unsupported,
-    WithMonitor,
-    NoMonitor,
-    NoMonitor24H2,
+    Layout_A3175F2D,
+    Layout_53F5CA0B,
 };
 
 struct ComProfile {
@@ -294,6 +262,7 @@ struct ComProfile {
 struct CandidateEntry {
     VtableLayout layout;
     GUID iidManagerInternal;
+    GUID iidDesktop;
     const wchar_t* name;
 };
 
@@ -319,7 +288,7 @@ void LoadSettings() {
     g_debugLogging.store(Wh_GetIntSetting(L"debugLogging") != 0, std::memory_order_relaxed);
 }
 
-bool ReadWindowsBuildAndUbr(uint32_t* outBuild, uint32_t* outUbr) {
+void ReadWindowsBuildAndUbrForLog(uint32_t* outBuild, uint32_t* outUbr) {
     *outBuild = 0;
     *outUbr = 0;
 
@@ -327,41 +296,21 @@ bool ReadWindowsBuildAndUbr(uint32_t* outBuild, uint32_t* outUbr) {
 
     wchar_t buildBuf[32] = {};
     DWORD buildSize = sizeof(buildBuf);
-    LSTATUS status = RegGetValueW(
-        HKEY_LOCAL_MACHINE,
-        kSubKey,
-        L"CurrentBuildNumber",
-        RRF_RT_REG_SZ,
-        nullptr,
-        buildBuf,
-        &buildSize
-    );
-    if (status != ERROR_SUCCESS) {
-        return false;
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, kSubKey, L"CurrentBuildNumber",
+                     RRF_RT_REG_SZ, nullptr, buildBuf, &buildSize) == ERROR_SUCCESS) {
+        *outBuild = static_cast<uint32_t>(std::wcstoul(buildBuf, nullptr, 10));
     }
-
-    *outBuild = static_cast<uint32_t>(std::wcstoul(buildBuf, nullptr, 10));
 
     DWORD ubrVal = 0;
     DWORD ubrSize = sizeof(ubrVal);
-    status = RegGetValueW(
-        HKEY_LOCAL_MACHINE,
-        kSubKey,
-        L"UBR",
-        RRF_RT_REG_DWORD,
-        nullptr,
-        &ubrVal,
-        &ubrSize
-    );
-    if (status == ERROR_SUCCESS) {
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, kSubKey, L"UBR",
+                     RRF_RT_REG_DWORD, nullptr, &ubrVal, &ubrSize) == ERROR_SUCCESS) {
         *outUbr = static_cast<uint32_t>(ubrVal);
     }
-
-    return *outBuild > 0;
 }
 
 // -----------------------------------------------------------------------------
-// Uniform wrapper over V1 (WithMonitor) and V2/V3 (NoMonitor) COM calls
+// Uniform wrapper over IID-specific COM layouts
 // -----------------------------------------------------------------------------
 
 class VirtualDesktopSession {
@@ -382,100 +331,75 @@ class VirtualDesktopSession {
         );
         if (FAILED(hr) || !spServiceProvider_) {
             if (g_debugLogging.load(std::memory_order_relaxed)) {
-                Wh_Log(L"[virtual-desktop-hotkeys] CoCreateInstance(CLSID_ImmersiveShell) failed: hr=0x%08X", hr);
+                Wh_Log(L"CoCreateInstance(CLSID_ImmersiveShell) failed: hr=0x%08X", hr);
             }
             return false;
         }
 
-        if (profile_.layout == VtableLayout::NoMonitor24H2) {
+        if (profile_.layout == VtableLayout::Layout_53F5CA0B) {
             hr = spServiceProvider_->QueryService(
                 kCLSID_VirtualDesktopManagerInternal,
                 profile_.iidManagerInternal,
-                spMgrNoMon24H2_.PutVoid()
+                spMgr53F5_.PutVoid()
             );
-            if (FAILED(hr) || !spMgrNoMon24H2_) {
+            if (FAILED(hr) || !spMgr53F5_) {
                 if (g_debugLogging.load(std::memory_order_relaxed)) {
-                    Wh_Log(L"[virtual-desktop-hotkeys] QueryService(VDMI NoMon24H2) failed: hr=0x%08X", hr);
+                    Wh_Log(L"QueryService(VDMI 53F5CA0B) failed: hr=0x%08X", hr);
                 }
                 return false;
             }
-        } else if (profile_.layout == VtableLayout::NoMonitor) {
+        } else if (profile_.layout == VtableLayout::Layout_A3175F2D) {
             hr = spServiceProvider_->QueryService(
                 kCLSID_VirtualDesktopManagerInternal,
                 profile_.iidManagerInternal,
-                spMgrNoMon_.PutVoid()
+                spMgrA317_.PutVoid()
             );
-            if (FAILED(hr) || !spMgrNoMon_) {
+            if (FAILED(hr) || !spMgrA317_) {
                 if (g_debugLogging.load(std::memory_order_relaxed)) {
-                    Wh_Log(L"[virtual-desktop-hotkeys] QueryService(VDMI NoMon) failed: hr=0x%08X", hr);
+                    Wh_Log(L"QueryService(VDMI A3175F2D) failed: hr=0x%08X", hr);
                 }
                 return false;
             }
         } else {
-            hr = spServiceProvider_->QueryService(
-                kCLSID_VirtualDesktopManagerInternal,
-                profile_.iidManagerInternal,
-                spMgrWithMon_.PutVoid()
-            );
-            if (FAILED(hr) || !spMgrWithMon_) {
-                if (g_debugLogging.load(std::memory_order_relaxed)) {
-                    Wh_Log(L"[virtual-desktop-hotkeys] QueryService(VDMI WithMon) failed: hr=0x%08X", hr);
-                }
-                return false;
-            }
+            return false;
         }
 
         return true;
     }
 
     HRESULT GetCount(UINT* pCount) const {
-        if (profile_.layout == VtableLayout::NoMonitor24H2) {
-            return spMgrNoMon24H2_->GetCount(pCount);
+        if (profile_.layout == VtableLayout::Layout_53F5CA0B) {
+            return spMgr53F5_->GetCount(pCount);
         }
-        if (profile_.layout == VtableLayout::NoMonitor) {
-            return spMgrNoMon_->GetCount(pCount);
-        }
-        return spMgrWithMon_->GetCount(nullptr, pCount);
+        return spMgrA317_->GetCount(pCount);
     }
 
     HRESULT GetDesktops(IObjectArray** ppDesktops) const {
-        if (profile_.layout == VtableLayout::NoMonitor24H2) {
-            return spMgrNoMon24H2_->GetDesktops(ppDesktops);
+        if (profile_.layout == VtableLayout::Layout_53F5CA0B) {
+            return spMgr53F5_->GetDesktops(ppDesktops);
         }
-        if (profile_.layout == VtableLayout::NoMonitor) {
-            return spMgrNoMon_->GetDesktops(ppDesktops);
-        }
-        return spMgrWithMon_->GetDesktops(nullptr, ppDesktops);
+        return spMgrA317_->GetDesktops(ppDesktops);
     }
 
     HRESULT CreateVirtualDesktop(IVirtualDesktop** ppNewDesktop) const {
-        if (profile_.layout == VtableLayout::NoMonitor24H2) {
-            return spMgrNoMon24H2_->CreateVirtualDesktop(ppNewDesktop);
+        if (profile_.layout == VtableLayout::Layout_53F5CA0B) {
+            return spMgr53F5_->CreateVirtualDesktop(ppNewDesktop);
         }
-        if (profile_.layout == VtableLayout::NoMonitor) {
-            return spMgrNoMon_->CreateVirtualDesktop(ppNewDesktop);
-        }
-        return spMgrWithMon_->CreateVirtualDesktop(nullptr, ppNewDesktop);
+        return spMgrA317_->CreateVirtualDesktop(ppNewDesktop);
     }
 
     HRESULT SwitchDesktop(IVirtualDesktop* pDesktop) const {
-        if (profile_.layout == VtableLayout::NoMonitor24H2) {
-            return spMgrNoMon24H2_->SwitchDesktop(pDesktop);
+        if (profile_.layout == VtableLayout::Layout_53F5CA0B) {
+            return spMgr53F5_->SwitchDesktop(pDesktop);
         }
-        if (profile_.layout == VtableLayout::NoMonitor) {
-            return spMgrNoMon_->SwitchDesktop(pDesktop);
-        }
-        return spMgrWithMon_->SwitchDesktop(nullptr, pDesktop);
+        return spMgrA317_->SwitchDesktop(pDesktop);
     }
 
     HRESULT MoveViewToDesktop(IApplicationView* pView, IVirtualDesktop* pDesktop) const {
-        if (profile_.layout == VtableLayout::NoMonitor24H2) {
-            return spMgrNoMon24H2_->MoveViewToDesktop(pView, pDesktop);
+        if (profile_.layout == VtableLayout::Layout_53F5CA0B) {
+            return spMgr53F5_->MoveViewToDesktop(pView, pDesktop);
         }
-        if (profile_.layout == VtableLayout::NoMonitor) {
-            return spMgrNoMon_->MoveViewToDesktop(pView, pDesktop);
-        }
-        return spMgrWithMon_->MoveViewToDesktop(pView, pDesktop);
+        return spMgrA317_->MoveViewToDesktop(pView, pDesktop);
     }
 
     HRESULT GetApplicationViewCollection(IApplicationViewCollection** ppCollection) const {
@@ -491,19 +415,17 @@ class VirtualDesktopSession {
    private:
     ComProfile profile_{};
     ComPtr<IServiceProvider> spServiceProvider_;
-    ComPtr<IVirtualDesktopManagerInternal_NoMon24H2> spMgrNoMon24H2_;
-    ComPtr<IVirtualDesktopManagerInternal_NoMon> spMgrNoMon_;
-    ComPtr<IVirtualDesktopManagerInternal_WithMon> spMgrWithMon_;
+    ComPtr<IVirtualDesktopManagerInternal_53F5CA0B> spMgr53F5_;
+    ComPtr<IVirtualDesktopManagerInternal_A3175F2D> spMgrA317_;
 };
 
 bool TryProbeCandidate(const CandidateEntry& entry,
-                       const GUID* desktopIids,
-                       size_t desktopIidCount,
                        ComProfile* outProfile,
                        UINT* outDesktopCount) {
     ComProfile trial{};
     trial.layout = entry.layout;
     trial.iidManagerInternal = entry.iidManagerInternal;
+    trial.iidDesktop = entry.iidDesktop;
     trial.name = entry.name;
 
     VirtualDesktopSession session;
@@ -514,7 +436,7 @@ bool TryProbeCandidate(const CandidateEntry& entry,
     UINT count = 0;
     HRESULT hr = session.GetCount(&count);
     if (FAILED(hr) || count < 1 || count > 256) {
-        Wh_Log(L"[virtual-desktop-hotkeys] Probe %s: GetCount failed or out of range (hr=0x%08X, count=%u)",
+        Wh_Log(L"Probe %s: GetCount failed or out of range (hr=0x%08X, count=%u)",
                entry.name, hr, count);
         return false;
     }
@@ -522,23 +444,20 @@ bool TryProbeCandidate(const CandidateEntry& entry,
     ComPtr<IObjectArray> spDesktops;
     hr = session.GetDesktops(spDesktops.Put());
     if (FAILED(hr) || !spDesktops) {
-        Wh_Log(L"[virtual-desktop-hotkeys] Probe %s: GetDesktops failed (hr=0x%08X)", entry.name, hr);
+        Wh_Log(L"Probe %s: GetDesktops failed (hr=0x%08X)", entry.name, hr);
         return false;
     }
 
-    for (size_t i = 0; i < desktopIidCount; ++i) {
-        ComPtr<IVirtualDesktop> spFirstDesktop;
-        hr = spDesktops->GetAt(0, desktopIids[i], spFirstDesktop.PutVoid());
-        if (SUCCEEDED(hr) && spFirstDesktop) {
-            trial.iidDesktop = desktopIids[i];
-            *outProfile = trial;
-            *outDesktopCount = count;
-            return true;
-        }
+    ComPtr<IVirtualDesktop> spFirstDesktop;
+    hr = spDesktops->GetAt(0, entry.iidDesktop, spFirstDesktop.PutVoid());
+    if (SUCCEEDED(hr) && spFirstDesktop) {
+        *outProfile = trial;
+        *outDesktopCount = count;
+        return true;
     }
 
-    Wh_Log(L"[virtual-desktop-hotkeys] Probe %s: GetDesktops succeeded (count=%u) but no IVirtualDesktop IID matched",
-           entry.name, count);
+    Wh_Log(L"Probe %s: GetDesktops succeeded (count=%u) but IVirtualDesktop IID mismatch (hr=0x%08X)",
+           entry.name, count, hr);
     return false;
 }
 
@@ -546,67 +465,25 @@ ComProfile DetectAndProbeComProfile(uint32_t* outBuild, uint32_t* outUbr, UINT* 
     ComProfile result{};
     *outInitialCount = 0;
 
-    if (!ReadWindowsBuildAndUbr(outBuild, outUbr)) {
-        Wh_Log(L"[virtual-desktop-hotkeys] Failed to read Windows Build/UBR from Registry");
-        return result;
-    }
+    ReadWindowsBuildAndUbrForLog(outBuild, outUbr);
 
     ScopedComInit comInit;
     if (!comInit.IsReady()) {
-        Wh_Log(L"[virtual-desktop-hotkeys] CoInitializeEx failed during probe: hr=0x%08X", comInit.Result());
+        Wh_Log(L"CoInitializeEx failed during probe: hr=0x%08X", comInit.Result());
         return result;
     }
 
-    const uint32_t build = *outBuild;
-    const uint32_t ubr = *outUbr;
-
-    // Candidate IVirtualDesktop IIDs (modern first for 22H2.2215+/23H2/24H2/26H2, legacy first for V1)
-    constexpr GUID kModernDesktopIids[] = {
-        kIID_IVirtualDesktop_3F07F4BE,
-        kIID_IVirtualDesktop_536D3495,
-    };
-    constexpr GUID kLegacyDesktopIids[] = {
-        kIID_IVirtualDesktop_536D3495,
-        kIID_IVirtualDesktop_3F07F4BE,
+    // Select vtable layout strictly by which IID QueryService accepts.
+    constexpr CandidateEntry kCandidates[] = {
+        {VtableLayout::Layout_53F5CA0B, kIID_VDMI_53F5CA0B, kIID_IVirtualDesktop_3F07F4BE,
+         L"53F5CA0B (Win11 22H2/23H2 .3085+, 24H2/25H2/26H2)"},
+        {VtableLayout::Layout_A3175F2D, kIID_VDMI_A3175F2D, kIID_IVirtualDesktop_3F07F4BE,
+         L"A3175F2D (Win11 22H2 .2215+ / early 23H2)"},
     };
 
-    if (build >= 26100) {
-        // Profile V3: Windows 11 24H2 / 25H2 / 26H2 (including 26300.9974)
-        // Uses NoMonitor24H2 layout (SwitchDesktopAndMoveForegroundView at slot 10, CreateVirtualDesktop at slot 11).
-        constexpr CandidateEntry kV3Candidates[] = {
-            {VtableLayout::NoMonitor24H2, kIID_VDMI_53F5CA0B, L"V3-24H2+ (Build 26100+, IID 53F5CA0B)"},
-            {VtableLayout::NoMonitor24H2, kIID_VDMI_A3175F2D, L"V3-24H2+ (Build 26100+, IID A3175F2D)"},
-            {VtableLayout::NoMonitor24H2, kIID_VDMI_F31574D6, L"V3-24H2+ (Build 26100+, IID F31574D6)"},
-        };
-
-        for (const auto& candidate : kV3Candidates) {
-            if (TryProbeCandidate(candidate, kModernDesktopIids, 2, &result, outInitialCount)) {
-                return result;
-            }
-        }
-    } else if ((build == 22621 && ubr >= 2215) || build >= 22631) {
-        // Profile V2: Windows 11 22H2 UBR 2215+ / 23H2
-        constexpr CandidateEntry kV2Candidates[] = {
-            {VtableLayout::NoMonitor, kIID_VDMI_53F5CA0B, L"V2 (22H2.2215+/23H2, IID 53F5CA0B)"},
-            {VtableLayout::NoMonitor, kIID_VDMI_A3175F2D, L"V2 (22H2.2215+/23H2, IID A3175F2D)"},
-            {VtableLayout::NoMonitor, kIID_VDMI_F31574D6, L"V2 (22H2.2215+/23H2, IID F31574D6)"},
-        };
-
-        for (const auto& candidate : kV2Candidates) {
-            if (TryProbeCandidate(candidate, kModernDesktopIids, 2, &result, outInitialCount)) {
-                return result;
-            }
-        }
-    } else if (build >= 22000) {
-        // Profile V1: Windows 11 21H2 / early 22H2 (< 22621.2215)
-        constexpr CandidateEntry kV1Candidates[] = {
-            {VtableLayout::WithMonitor, kIID_VDMI_B2F925B9, L"V1 (21H2/22H2-Early, IID B2F925B9)"},
-        };
-
-        for (const auto& candidate : kV1Candidates) {
-            if (TryProbeCandidate(candidate, kLegacyDesktopIids, 2, &result, outInitialCount)) {
-                return result;
-            }
+    for (const auto& candidate : kCandidates) {
+        if (TryProbeCandidate(candidate, &result, outInitialCount)) {
+            return result;
         }
     }
 
@@ -651,14 +528,14 @@ bool EnsureTargetDesktop(const VirtualDesktopSession& session,
     UINT count = 0;
     HRESULT hr = session.GetCount(&count);
     if (FAILED(hr) || count < 1 || count > 256) {
-        Wh_Log(L"[virtual-desktop-hotkeys] GetCount failed: hr=0x%08X, count=%u", hr, count);
+        Wh_Log(L"GetCount failed: hr=0x%08X, count=%u", hr, count);
         return false;
     }
 
     if (targetIndex >= count) {
         if (!g_autoCreateDesktops.load(std::memory_order_relaxed)) {
             if (g_debugLogging.load(std::memory_order_relaxed)) {
-                Wh_Log(L"[virtual-desktop-hotkeys] Target desktop %u exceeds count %u (autoCreate=false), ignoring",
+                Wh_Log(L"Target desktop %u exceeds count %u (autoCreate=false), ignoring",
                        targetIndex + 1, count);
             }
             return false;
@@ -671,14 +548,14 @@ bool EnsureTargetDesktop(const VirtualDesktopSession& session,
             ComPtr<IVirtualDesktop> spNewDesktop;
             hr = session.CreateVirtualDesktop(spNewDesktop.Put());
             if (FAILED(hr)) {
-                Wh_Log(L"[virtual-desktop-hotkeys] CreateVirtualDesktop failed: hr=0x%08X", hr);
+                Wh_Log(L"CreateVirtualDesktop failed: hr=0x%08X", hr);
                 return false;
             }
 
             UINT updatedCount = 0;
             hr = session.GetCount(&updatedCount);
             if (FAILED(hr) || updatedCount <= count) {
-                Wh_Log(L"[virtual-desktop-hotkeys] Desktop count did not advance after creation (prev=%u, curr=%u, hr=0x%08X)",
+                Wh_Log(L"Desktop count did not advance after creation (prev=%u, curr=%u, hr=0x%08X)",
                        count, updatedCount, hr);
                 return false;
             }
@@ -693,21 +570,21 @@ bool EnsureTargetDesktop(const VirtualDesktopSession& session,
     ComPtr<IObjectArray> spDesktops;
     hr = session.GetDesktops(spDesktops.Put());
     if (FAILED(hr) || !spDesktops) {
-        Wh_Log(L"[virtual-desktop-hotkeys] GetDesktops failed: hr=0x%08X", hr);
+        Wh_Log(L"GetDesktops failed: hr=0x%08X", hr);
         return false;
     }
 
     UINT arrayCount = 0;
     hr = spDesktops->GetCount(&arrayCount);
     if (FAILED(hr) || targetIndex >= arrayCount) {
-        Wh_Log(L"[virtual-desktop-hotkeys] Target index %u out of IObjectArray bounds (%u, hr=0x%08X)",
+        Wh_Log(L"Target index %u out of IObjectArray bounds (%u, hr=0x%08X)",
                targetIndex, arrayCount, hr);
         return false;
     }
 
     hr = spDesktops->GetAt(targetIndex, session.DesktopIid(), outTargetDesktop->PutVoid());
     if (FAILED(hr) || !(*outTargetDesktop)) {
-        Wh_Log(L"[virtual-desktop-hotkeys] IObjectArray::GetAt(%u) failed: hr=0x%08X", targetIndex, hr);
+        Wh_Log(L"IObjectArray::GetAt(%u) failed: hr=0x%08X", targetIndex, hr);
         return false;
     }
 
@@ -736,14 +613,14 @@ ComProfile GetOrProbeActiveProfile(bool forceReprobe, const wchar_t* triggerLabe
 
     if (g_activeProfile.layout == VtableLayout::Unsupported) {
         Wh_Log(
-            L"[virtual-desktop-hotkeys] [%s] Windows 11 Build %u.%u -> COM service not ready or unsupported (will retry lazily on hotkey)",
+            L"[%s] Windows 11 Build %u.%u -> COM service not ready or unsupported (will retry lazily on hotkey)",
             triggerLabel,
             build,
             ubr
         );
     } else {
         Wh_Log(
-            L"[virtual-desktop-hotkeys] [%s] Detected Windows 11 Build %u.%u -> Active COM Profile: %s (current desktops: %u)",
+            L"[%s] Detected Windows 11 Build %u.%u -> Active COM Profile: %s (current desktops: %u)",
             triggerLabel,
             build,
             ubr,
@@ -758,7 +635,7 @@ ComProfile GetOrProbeActiveProfile(bool forceReprobe, const wchar_t* triggerLabe
 bool HandleVirtualDesktopAction(uint32_t targetIndex, bool moveWindow) {
     ScopedComInit comInit;
     if (!comInit.IsReady()) {
-        Wh_Log(L"[virtual-desktop-hotkeys] COM not ready in DispatchMessageW thread: hr=0x%08X", comInit.Result());
+        Wh_Log(L"COM not ready in DispatchMessageW thread: hr=0x%08X", comInit.Result());
         return false;
     }
 
@@ -769,10 +646,10 @@ bool HandleVirtualDesktopAction(uint32_t targetIndex, bool moveWindow) {
 
     VirtualDesktopSession session;
     if (!session.Connect(profile)) {
-        Wh_Log(L"[virtual-desktop-hotkeys] ImmersiveShell COM connection failed; attempting automatic re-probe");
+        Wh_Log(L"ImmersiveShell COM connection failed; attempting automatic re-probe");
         profile = GetOrProbeActiveProfile(true, L"AutoRecover");
         if (profile.layout == VtableLayout::Unsupported || !session.Connect(profile)) {
-            Wh_Log(L"[virtual-desktop-hotkeys] Failed to reconnect to ImmersiveShell COM session");
+            Wh_Log(L"Failed to reconnect to ImmersiveShell COM session");
             return false;
         }
     }
@@ -785,9 +662,9 @@ bool HandleVirtualDesktopAction(uint32_t targetIndex, bool moveWindow) {
 
         const HRESULT hr = session.SwitchDesktop(spTargetDesktop.Get());
         if (FAILED(hr)) {
-            Wh_Log(L"[virtual-desktop-hotkeys] SwitchDesktop(%u) failed: hr=0x%08X", targetIndex + 1, hr);
+            Wh_Log(L"SwitchDesktop(%u) failed: hr=0x%08X", targetIndex + 1, hr);
         } else if (g_debugLogging.load(std::memory_order_relaxed)) {
-            Wh_Log(L"[virtual-desktop-hotkeys] Switched to desktop %u", targetIndex + 1);
+            Wh_Log(L"Switched to desktop %u", targetIndex + 1);
         }
         return true;
     }
@@ -795,7 +672,7 @@ bool HandleVirtualDesktopAction(uint32_t targetIndex, bool moveWindow) {
     // Move foreground window (Win + Shift + [1-9])
     HWND fgHwnd = GetForegroundWindow();
     if (IsShellProtectedWindow(fgHwnd)) {
-        Wh_Log(L"[virtual-desktop-hotkeys] Foreground HWND (%p) is shell/invalid window, skipping move",
+        Wh_Log(L"Foreground HWND (%p) is shell/invalid window, skipping move",
                static_cast<const void*>(fgHwnd));
         return true;
     }
@@ -808,34 +685,34 @@ bool HandleVirtualDesktopAction(uint32_t targetIndex, bool moveWindow) {
     ComPtr<IApplicationViewCollection> spViewCollection;
     HRESULT hr = session.GetApplicationViewCollection(spViewCollection.Put());
     if (FAILED(hr) || !spViewCollection) {
-        Wh_Log(L"[virtual-desktop-hotkeys] QueryService(IApplicationViewCollection) failed: hr=0x%08X", hr);
+        Wh_Log(L"QueryService(IApplicationViewCollection) failed: hr=0x%08X", hr);
         return true;
     }
 
     ComPtr<IApplicationView> spAppView;
     hr = spViewCollection->GetViewForHwnd(fgHwnd, spAppView.Put());
     if (FAILED(hr) || !spAppView) {
-        Wh_Log(L"[virtual-desktop-hotkeys] GetViewForHwnd(%p) failed: hr=0x%08X",
+        Wh_Log(L"GetViewForHwnd(%p) failed: hr=0x%08X",
                static_cast<const void*>(fgHwnd), hr);
         return true;
     }
 
     hr = session.MoveViewToDesktop(spAppView.Get(), spTargetDesktop.Get());
     if (FAILED(hr)) {
-        Wh_Log(L"[virtual-desktop-hotkeys] MoveViewToDesktop(%p -> desktop %u) failed: hr=0x%08X",
+        Wh_Log(L"MoveViewToDesktop(%p -> desktop %u) failed: hr=0x%08X",
                static_cast<const void*>(fgHwnd), targetIndex + 1, hr);
         return true;
     }
 
     if (g_debugLogging.load(std::memory_order_relaxed)) {
-        Wh_Log(L"[virtual-desktop-hotkeys] Moved HWND %p to desktop %u",
+        Wh_Log(L"Moved HWND %p to desktop %u",
                static_cast<const void*>(fgHwnd), targetIndex + 1);
     }
 
     if (g_switchFollowsWindow.load(std::memory_order_relaxed)) {
         hr = session.SwitchDesktop(spTargetDesktop.Get());
         if (FAILED(hr)) {
-            Wh_Log(L"[virtual-desktop-hotkeys] Follow SwitchDesktop(%u) failed: hr=0x%08X", targetIndex + 1, hr);
+            Wh_Log(L"Follow SwitchDesktop(%u) failed: hr=0x%08X", targetIndex + 1, hr);
         }
     }
     return true;
@@ -855,7 +732,7 @@ LRESULT WINAPI DispatchMessageW_Hook(const MSG* lpMsg) {
 
     if (g_debugLogging.load(std::memory_order_relaxed)) {
         Wh_Log(
-            L"[virtual-desktop-hotkeys] WM_HOTKEY observed: hwnd=%p, wParam=%llu, modifiers=0x%X, vk=0x%X",
+            L"WM_HOTKEY observed: hwnd=%p, wParam=%llu, modifiers=0x%X, vk=0x%X",
             static_cast<const void*>(lpMsg->hwnd),
             static_cast<unsigned long long>(lpMsg->wParam),
             modifiers,
@@ -872,20 +749,17 @@ LRESULT WINAPI DispatchMessageW_Hook(const MSG* lpMsg) {
 
         if (g_debugLogging.load(std::memory_order_relaxed)) {
             Wh_Log(
-                L"[virtual-desktop-hotkeys] Intercepted WM_HOTKEY: vk='%c' (desktop %u), moveWindow=%d",
+                L"Intercepted WM_HOTKEY: vk='%c' (desktop %u), moveWindow=%d",
                 static_cast<wchar_t>(vk),
                 targetIndex + 1,
                 moveWindow ? 1 : 0
             );
         }
 
-        // Handle action with lazy COM probing & auto-recovery.
-        // Only delegate to native taskbar launch if the OS build is genuinely unsupported.
         if (!HandleVirtualDesktopAction(targetIndex, moveWindow)) {
             return DispatchMessageW_Original(lpMsg);
         }
 
-        // Consume the hotkey message so explorer.exe does not launch pinned taskbar apps.
         return 0;
     }
 
@@ -895,30 +769,28 @@ LRESULT WINAPI DispatchMessageW_Hook(const MSG* lpMsg) {
 }  // namespace
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"[virtual-desktop-hotkeys] Initializing (v1.0.1)");
+    Wh_Log(L"Initializing (v1.0.1)");
     LoadSettings();
 
-    // Initial COM probe (if Explorer is still booting and ImmersiveShell is not ready yet,
-    // HandleVirtualDesktopAction will lazily re-probe on the first Win+[1-9] hotkey).
     GetOrProbeActiveProfile(true, L"ModInit");
 
     if (!Wh_SetFunctionHook(
             reinterpret_cast<void*>(DispatchMessageW),
             reinterpret_cast<void*>(DispatchMessageW_Hook),
             reinterpret_cast<void**>(&DispatchMessageW_Original))) {
-        Wh_Log(L"[virtual-desktop-hotkeys] Failed to hook user32.dll!DispatchMessageW");
+        Wh_Log(L"Failed to hook user32.dll!DispatchMessageW");
         return FALSE;
     }
 
-    Wh_Log(L"[virtual-desktop-hotkeys] Hooked user32.dll!DispatchMessageW successfully");
+    Wh_Log(L"Hooked user32.dll!DispatchMessageW successfully");
     return TRUE;
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"[virtual-desktop-hotkeys] Uninitializing");
+    Wh_Log(L"Uninitializing");
 }
 
 void Wh_ModSettingsChanged() {
-    Wh_Log(L"[virtual-desktop-hotkeys] Settings changed, reloading");
+    Wh_Log(L"Settings changed, reloading");
     LoadSettings();
 }
