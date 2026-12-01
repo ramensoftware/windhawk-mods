@@ -16,11 +16,14 @@
 Right-click the power button inside Start for the shutdown timers and Cancel
 shutdown. Lock, Shut down, Restart, and Sign out appear below the timers.
 Configure the four timer slots independently in Settings, from 15 minutes to
-8 hours in 15-minute steps. Selecting a timer replaces a pending shutdown.
+8 hours in 15-minute steps. Selecting a timer, Shut down, or Restart replaces a pending shutdown.
+Shut down supports Fast Startup.
 
 Windows may forcibly close apps when a shutdown timer expires, so save your
 work. Windows continues to count down after the mod is disabled. To cancel
 the shutdown in that case, run `shutdown /a` in a terminal.
+
+Screenshot: https://imgur.com/a/jBS0Fu9
 */
 // ==/WindhawkModReadme==
 
@@ -96,6 +99,7 @@ the shutdown in that case, run `shutdown /a` in a terminal.
 #include <array>
 #include <atomic>
 #include <cwchar>
+#include <mutex>
 #include <string>
 
 namespace {
@@ -158,7 +162,7 @@ std::wstring PipeName() {
     if (!ProcessIdToSessionId(GetCurrentProcessId(), &session)) {
         return {};
     }
-    return L"\\\\.\\pipe\\Windhawk.StartShutdownTimers.v4." + std::to_wstring(session);
+    return L"\\\\.\\pipe\\Windhawk.StartShutdownTimers.v5." + std::to_wstring(session);
 }
 
 std::wstring SidString(PSID sid) {
@@ -198,8 +202,8 @@ winrt::handle CreateShutdownPipe() {
         return {};
     }
 
-    // The user runs the server. The Start package can only write a choice.
-    const std::wstring sddl = L"D:P(A;;GA;;;" + user + L")(A;;0x100002;;;" +
+    // The Start package can send a choice and read its result.
+    const std::wstring sddl = L"D:P(A;;GA;;;" + user + L")(A;;0x100003;;;" +
                               package + L")S:(ML;;NW;;;LW)";
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -208,9 +212,9 @@ winrt::handle CreateShutdownPipe() {
     }
     SECURITY_ATTRIBUTES attributes{sizeof(attributes), descriptor, FALSE};
     HANDLE pipe = CreateNamedPipeW(
-        name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
+        name.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
         PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS,
-        PIPE_UNLIMITED_INSTANCES, 0, 32, 0, &attributes);
+        PIPE_UNLIMITED_INSTANCES, sizeof(DWORD), 32, 0, &attributes);
     LocalFree(descriptor);
     return winrt::handle{pipe == INVALID_HANDLE_VALUE ? nullptr : pipe};
 }
@@ -238,7 +242,9 @@ winrt::handle g_stop;
 winrt::handle g_pipe;
 winrt::handle g_worker;
 winrt::handle g_powerActionMutex;
-
+constexpr DWORD kCommandTimeout = 5000;
+constexpr DWORD kTransferTimeout = 1500;
+constexpr DWORD kReplyTimeout = 3 * kCommandTimeout + 2000;
 DWORD RunShutdownCommand(const std::wstring& args) {
     wchar_t system[MAX_PATH];
     const UINT length = GetSystemDirectoryW(system, ARRAYSIZE(system));
@@ -259,7 +265,7 @@ DWORD RunShutdownCommand(const std::wstring& args) {
     CloseHandle(info.hThread);
     winrt::handle process{info.hProcess};
     HANDLE events[]{g_stop.get(), process.get()};
-    switch (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, 5000)) {
+    switch (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, kCommandTimeout)) {
         case WAIT_OBJECT_0:
             return ERROR_OPERATION_ABORTED;
         case WAIT_OBJECT_0 + 1: {
@@ -273,64 +279,95 @@ DWORD RunShutdownCommand(const std::wstring& args) {
     }
 }
 
+DWORD RunReplacingPendingShutdown(const std::wstring& args) {
+    const DWORD result = RunShutdownCommand(args);
+    if (result != ERROR_SHUTDOWN_IS_SCHEDULED) {
+        return result;
+    }
+
+    const DWORD cancelResult = RunShutdownCommand(L"/a");
+    if (cancelResult == ERROR_SUCCESS || cancelResult == ERROR_NO_SHUTDOWN_IN_PROGRESS) {
+        return RunShutdownCommand(args);
+    }
+    return cancelResult;
+}
+
 DWORD RunPowerAction(BYTE choice) {
     switch (choice) {
         case kLock:
             return LockWorkStation() ? ERROR_SUCCESS : GetLastError();
         case kShutDown:
-            return RunShutdownCommand(L"/s /t 0");
+            return RunReplacingPendingShutdown(L"/s /hybrid /t 0");
         case kRestart:
-            return RunShutdownCommand(L"/r /t 0");
+            return RunReplacingPendingShutdown(L"/r /t 0");
         case kSignOut:
             return RunShutdownCommand(L"/l");
         case kCancelShutdown: {
             const DWORD result = RunShutdownCommand(L"/a");
             return result == ERROR_NO_SHUTDOWN_IN_PROGRESS ? ERROR_SUCCESS : result;
         }
-        default: {
-            const std::wstring args = L"/s /t " +
-                                      std::to_wstring(choice * kMinutesPerStep * 60);
-            const DWORD result = RunShutdownCommand(args);
-            if (result != ERROR_SHUTDOWN_IS_SCHEDULED) {
-                return result;
-            }
-            const DWORD cancelResult = RunShutdownCommand(L"/a");
-            if (cancelResult == ERROR_SUCCESS || cancelResult == ERROR_NO_SHUTDOWN_IN_PROGRESS) {
-                return RunShutdownCommand(args);
-            }
-            return cancelResult;
-        }
+        default:
+            return RunReplacingPendingShutdown(
+                L"/s /t " + std::to_wstring(choice * kMinutesPerStep * 60));
     }
 }
 
-void HandlePowerRequest(BYTE choice) {
+DWORD HandlePowerRequest(BYTE choice) {
     // Explorer can have multiple listeners. Keep each cancel-and-reschedule together.
     HANDLE events[]{g_stop.get(), g_powerActionMutex.get()};
     const DWORD wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE);
-    if (wait == WAIT_OBJECT_0 + 1 || wait == WAIT_ABANDONED_0 + 1) {
-        try {
-            if (WaitForSingleObject(g_stop.get(), 0) == WAIT_TIMEOUT) {
-                const DWORD result = RunPowerAction(choice);
-                if (result != ERROR_SUCCESS && result != ERROR_OPERATION_ABORTED) {
-                    Wh_Log(L"Power request failed. Windows error %lu", result);
-                }
-            }
-        } catch (...) {
-            Wh_Log(L"Could not process the power request");
-        }
-        ReleaseMutex(g_powerActionMutex.get());
+    if (wait != WAIT_OBJECT_0 + 1 && wait != WAIT_ABANDONED_0 + 1) {
+        return wait == WAIT_FAILED ? GetLastError() : ERROR_OPERATION_ABORTED;
     }
+
+    DWORD result = ERROR_OPERATION_ABORTED;
+    try {
+        if (WaitForSingleObject(g_stop.get(), 0) == WAIT_TIMEOUT) {
+            result = RunPowerAction(choice);
+        }
+    } catch (...) {
+        result = ERROR_GEN_FAILURE;
+    }
+    ReleaseMutex(g_powerActionMutex.get());
+    return result;
 }
 
-bool FinishPipeOperation(OVERLAPPED& operation, DWORD& bytes, DWORD timeout) {
+DWORD FinishPipeOperation(HANDLE pipe, OVERLAPPED& operation, DWORD& bytes, DWORD timeout) {
     HANDLE events[]{g_stop.get(), operation.hEvent};
-    const bool finished = WaitForMultipleObjects(ARRAYSIZE(events), events,
-                                                  FALSE, timeout) == WAIT_OBJECT_0 + 1;
-    if (!finished) {
-        CancelIoEx(g_pipe.get(), &operation);
+    const DWORD wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, timeout);
+    if (wait == WAIT_OBJECT_0 + 1) {
+        return GetOverlappedResult(pipe, &operation, &bytes, FALSE) ? ERROR_SUCCESS : GetLastError();
     }
+
+    const DWORD result = wait == WAIT_TIMEOUT ? ERROR_TIMEOUT :
+                         wait == WAIT_FAILED ? GetLastError() : ERROR_OPERATION_ABORTED;
     // Drain canceled I/O before the OVERLAPPED structure goes out of scope.
-    return GetOverlappedResult(g_pipe.get(), &operation, &bytes, TRUE) && finished;
+    CancelIoEx(pipe, &operation);
+    GetOverlappedResult(pipe, &operation, &bytes, TRUE);
+    return result;
+}
+
+template <typename Transfer>
+DWORD TransferPipeData(Transfer transfer, HANDLE pipe, HANDLE ready, void* buffer,
+                       DWORD size, DWORD timeout) {
+    ResetEvent(ready);
+    OVERLAPPED operation{};
+    operation.hEvent = ready;
+    DWORD bytes = 0;
+
+    if (!transfer(pipe, buffer, size, nullptr, &operation)) {
+        const DWORD error = GetLastError();
+        if (error != ERROR_IO_PENDING) {
+            return error;
+        }
+        const DWORD result = FinishPipeOperation(pipe, operation, bytes, timeout);
+        if (result != ERROR_SUCCESS) {
+            return result;
+        }
+    } else if (!GetOverlappedResult(pipe, &operation, &bytes, FALSE)) {
+        return GetLastError();
+    }
+    return bytes == size ? ERROR_SUCCESS : ERROR_BAD_LENGTH;
 }
 
 DWORD WINAPI ListenForShutdown(void*) {
@@ -338,70 +375,84 @@ DWORD WINAPI ListenForShutdown(void*) {
     if (!ready) {
         return 1;
     }
+
     const HANDLE pipe = g_pipe.get();
     while (WaitForSingleObject(g_stop.get(), 0) == WAIT_TIMEOUT) {
+        ResetEvent(ready.get());
         OVERLAPPED connect{};
         connect.hEvent = ready.get();
         DWORD bytes = 0;
+
         if (!ConnectNamedPipe(pipe, &connect)) {
             const DWORD error = GetLastError();
             if (error != ERROR_PIPE_CONNECTED &&
                 (error != ERROR_IO_PENDING ||
-                 !FinishPipeOperation(connect, bytes, INFINITE))) {
+                 FinishPipeOperation(pipe, connect, bytes, INFINITE) != ERROR_SUCCESS)) {
                 break;
             }
         }
 
         BYTE choice = 0;
-        bool received = false;
-        if (IsStartMenuClient(pipe)) {
-            OVERLAPPED read{};
-            read.hEvent = ready.get();
-            received = ReadFile(pipe, &choice, sizeof(choice), &bytes, &read) ||
-                       (GetLastError() == ERROR_IO_PENDING &&
-                        FinishPipeOperation(read, bytes, 1500));
+        if (IsStartMenuClient(pipe) &&
+            TransferPipeData(ReadFile, pipe, ready.get(), &choice, sizeof(choice),
+                             kTransferTimeout) == ERROR_SUCCESS &&
+            choice <= kSignOut) {
+            DWORD result = HandlePowerRequest(choice);
+            if (result != ERROR_SUCCESS && result != ERROR_OPERATION_ABORTED) {
+                Wh_Log(L"Power request failed. Windows error %lu", result);
+            }
+            if (TransferPipeData(WriteFile, pipe, ready.get(), &result, sizeof(result),
+                                 kTransferTimeout) == ERROR_SUCCESS) {
+                // DisconnectNamedPipe discards unread data. Give the client time to
+                // read the reply and close its end before disconnecting.
+                TransferPipeData(ReadFile, pipe, ready.get(), &choice, sizeof(choice),
+                                 kTransferTimeout);
+            }
         }
         DisconnectNamedPipe(pipe);
-        if (received && bytes == sizeof(choice) && choice <= kSignOut) {
-            HandlePowerRequest(choice);
-        }
     }
     return 0;
 }
 
-bool RequestShutdown(BYTE choice) {
+DWORD RequestShutdown(BYTE choice) {
     const auto name = PipeName();
     if (name.empty()) {
-        Wh_Log(L"Could not determine the shutdown pipe name");
-        return false;
+        return ERROR_INVALID_NAME;
     }
+
     const auto openPipe = [&name] {
-        return CreateFileW(name.c_str(), FILE_WRITE_DATA | SYNCHRONIZE,
+        return CreateFileW(name.c_str(), FILE_READ_DATA | FILE_WRITE_DATA | SYNCHRONIZE,
                            0, nullptr, OPEN_EXISTING,
-                           SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
+                           FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT |
+                               SECURITY_IDENTIFICATION, nullptr);
     };
+
     HANDLE handle = openPipe();
     if (handle == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PIPE_BUSY &&
         WaitNamedPipeW(name.c_str(), 150)) {
         handle = openPipe();
     }
     if (handle == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"Could not open the shutdown pipe. Windows error %lu", GetLastError());
-        return false;
+        return GetLastError();
     }
-    winrt::handle pipe{handle};
-    DWORD written = 0;
-    if (!WriteFile(pipe.get(), &choice, sizeof(choice), &written, nullptr)) {
-        Wh_Log(L"Could not write to the shutdown pipe. Windows error %lu", GetLastError());
-        return false;
-    }
-    if (written != sizeof(choice)) {
-        Wh_Log(L"The shutdown request was not written in full");
-        return false;
-    }
-    return true;
-}
 
+    winrt::handle pipe{handle};
+    winrt::handle ready{CreateEventW(nullptr, TRUE, FALSE, nullptr)};
+    if (!ready) {
+        return GetLastError();
+    }
+
+    const DWORD write = TransferPipeData(WriteFile, pipe.get(), ready.get(), &choice,
+                                         sizeof(choice), kTransferTimeout);
+    if (write != ERROR_SUCCESS) {
+        return write;
+    }
+
+    DWORD result = ERROR_SUCCESS;
+    const DWORD read = TransferPipeData(ReadFile, pipe.get(), ready.get(), &result,
+                                        sizeof(result), kReplyTimeout);
+    return read == ERROR_SUCCESS ? result : read;
+}
 std::atomic<bool> g_unloading{false};
 std::atomic<HWND> g_coreWindow;
 
@@ -438,8 +489,48 @@ thread_local bool g_rightPressed;
 bool g_showQueued;
 bool g_flyoutHooksInstalled;
 
-bool PostStartWindowCommand(HWND hwnd, StartWindowCommand command) {
-    return PostMessageW(hwnd, g_startWindowMessage, static_cast<WPARAM>(command), 0) != FALSE;
+std::mutex g_requestMutex;
+
+bool PostStartWindowCommand(HWND hwnd, StartWindowCommand command, LPARAM data = 0) {
+    return PostMessageW(hwnd, g_startWindowMessage, static_cast<WPARAM>(command), data) != FALSE;
+}
+
+void ReportPowerRequestError(DWORD error) {
+    if (g_unloading.load()) {
+        return;
+    }
+    Wh_Log(L"Could not complete the power request. Windows error %lu", error);
+    if (const HWND hwnd = g_coreWindow.load()) {
+        PostStartWindowCommand(hwnd, StartWindowCommand::ShowRequestError, error);
+    }
+}
+
+DWORD WINAPI RequestPowerOnWorker(void* argument) {
+    const BYTE choice = static_cast<BYTE>(reinterpret_cast<UINT_PTR>(argument));
+    DWORD result = ERROR_GEN_FAILURE;
+    try {
+        result = RequestShutdown(choice);
+    } catch (...) {
+        Wh_Log(L"Could not send the power request");
+    }
+    if (result != ERROR_SUCCESS) {
+        ReportPowerRequestError(result);
+    }
+    return 0;
+}
+
+DWORD QueuePowerRequest(BYTE choice) {
+    const std::lock_guard guard(g_requestMutex);
+    if (g_unloading.load()) {
+        return ERROR_OPERATION_ABORTED;
+    }
+    if (g_worker && WaitForSingleObject(g_worker.get(), 0) != WAIT_OBJECT_0) {
+        return ERROR_BUSY;
+    }
+    g_worker.close();
+    g_worker.attach(CreateThread(nullptr, 0, RequestPowerOnWorker,
+        reinterpret_cast<void*>(static_cast<UINT_PTR>(choice)), 0, nullptr));
+    return g_worker ? ERROR_SUCCESS : GetLastError();
 }
 
 bool IsReplacingPowerMenu() {
@@ -647,10 +738,9 @@ void AppendShutdownAction(unsigned slot, const winrt::hstring& label, BYTE actio
     item.Text(label);
     g_clicks[slot] = item.Click(winrt::auto_revoke, [action](
         const IInspectable&, const RoutedEventArgs&) {
-        if (!g_unloading.load() && !RequestShutdown(action)) {
-            if (const HWND hwnd = g_coreWindow.load()) {
-                PostStartWindowCommand(hwnd, StartWindowCommand::ShowRequestError);
-            }
+        const DWORD result = QueuePowerRequest(action);
+        if (result != ERROR_SUCCESS) {
+            ReportPowerRequestError(result);
         }
     });
     g_flyout.Items().Append(item);
@@ -675,7 +765,7 @@ void PopulateShutdownMenu() {
     }
 }
 
-void ShowRequestError() {
+void ShowRequestError(DWORD error) {
     const auto button = g_button.get();
     if (!button || !IsUsablePowerButton(button)) {
         return;
@@ -685,14 +775,26 @@ void ShowRequestError() {
     }
     if (!g_requestError) {
         TextBlock text;
-        text.Text(L"Could not send the power request. Try again.");
         text.TextWrapping(TextWrapping::Wrap);
         text.MaxWidth(240);
+
         Flyout notice;
         notice.Content(text);
         notice.Placement(Primitives::FlyoutPlacementMode::Top);
         g_requestError = notice;
     }
+
+    std::wstring message;
+    if (error == ERROR_TIMEOUT) {
+        message = L"Windows did not confirm the power request. It may still complete.";
+    } else if (error == ERROR_BUSY) {
+        message = L"A power request is still running. Try again in a moment.";
+    } else {
+        message = L"Could not complete the power request. Windows error " +
+                  std::to_wstring(error) + L".";
+    }
+
+    g_requestError.Content().as<TextBlock>().Text(winrt::hstring(message));
     if (!g_requestError.IsOpen()) {
         g_requestError.ShowAt(button);
     }
@@ -910,7 +1012,7 @@ LRESULT CALLBACK CoreWindowSubclass(HWND hwnd, UINT message, WPARAM wParam,
                         ShowTimersAfterClick();
                         break;
                     case StartWindowCommand::ShowRequestError:
-                        ShowRequestError();
+                        ShowRequestError(static_cast<DWORD>(lParam));
                         break;
                     case StartWindowCommand::Detach:
                         break;
@@ -1034,7 +1136,11 @@ BOOL Wh_ModInit() {
             reinterpret_cast<CreateWindowInBand<DWORD>>(address),
             CreateWindowHook<DWORD>, &g_createWindow<DWORD>);
     }
-    return hooked;
+        if (!hooked) {
+        return FALSE;
+    }
+    g_stop.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    return !!g_stop;
 }
 
 void Wh_ModAfterInit() {
@@ -1051,6 +1157,7 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModBeforeUninit() {
+    const std::lock_guard guard(g_requestMutex);
     g_unloading.store(true);
 }
 
@@ -1059,10 +1166,11 @@ void Wh_ModUninit() {
         SetEvent(g_stop.get());
         WaitForSingleObject(g_worker.get(), INFINITE);
         g_worker.close();
-        g_pipe.close();
-        g_powerActionMutex.close();
-        g_stop.close();
     }
+    g_pipe.close();
+    g_powerActionMutex.close();
+    g_stop.close();
+
     if (const HWND hwnd = g_coreWindow.load()) {
         SendMessageW(hwnd, g_startWindowMessage,
                      static_cast<WPARAM>(StartWindowCommand::Detach), 0);
