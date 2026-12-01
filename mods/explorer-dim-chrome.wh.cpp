@@ -2,7 +2,7 @@
 // @id              explorer-dim-chrome
 // @name            Explorer Dim Chrome
 // @description     A calmer dark Windows 11: quieter File Explorer, no borders on windows, taskbar flyouts, Start, Search and context menus, compact tray
-// @version         2.9
+// @version         2.10
 // @author          nebx11
 // @github          https://github.com/nebx11
 // @include         explorer.exe
@@ -778,7 +778,6 @@ constexpr DWORD kTextColor = 36;     // DWMWA_TEXT_COLOR
 constexpr DWORD kColorNone = 0xFFFFFFFE;
 constexpr DWORD kColorDefault = 0xFFFFFFFF;
 constexpr COLORREF kLightCaptionText = RGB(0xFF, 0xFF, 0xFF);
-constexpr UINT kMsgReapply = WM_APP + 1;
 
 std::atomic<bool> g_started;
 HANDLE g_thread;
@@ -786,7 +785,10 @@ DWORD g_threadId;
 
 // Frame thread only.
 bool g_dark = true;
-std::unordered_set<HWND> g_touched;  // windows the mod changed
+// What the mod set on each window, so it only ever resets its own values and
+// leaves colours that apps set themselves alone.
+enum : BYTE { kSetBorder = 1, kSetCaption = 2 };
+std::unordered_map<HWND, BYTE> g_touched;
 
 // Explorer's own popups (WinUI 3 context menus) set their border colour each
 // time they open; keep it at "none" while border removal is on.
@@ -809,14 +811,31 @@ HRESULT SetAttribute(HWND hwnd, DWORD attr, DWORD value) {
 
 void Apply(HWND hwnd) {
     bool caption = g_settings.captionColorRef != kColorDefault && g_dark;
-    if (!g_settings.removeBorders && !caption && !g_touched.contains(hwnd)) {
-        return;
+    auto it = g_touched.find(hwnd);
+    BYTE set = it != g_touched.end() ? it->second : 0;
+    BYTE was = set;
+
+    if (g_settings.removeBorders) {
+        SetAttribute(hwnd, kBorderColor, kColorNone);
+        set |= kSetBorder;
     }
-    SetAttribute(hwnd, kBorderColor, g_settings.removeBorders ? kColorNone : kColorDefault);
-    SetAttribute(hwnd, kCaptionColor, caption ? g_settings.captionColorRef : kColorDefault);
-    // Apps without dark title bars keep dark caption text; make it readable.
-    SetAttribute(hwnd, kTextColor, caption ? kLightCaptionText : kColorDefault);
-    g_touched.insert(hwnd);
+    if (caption) {
+        SetAttribute(hwnd, kCaptionColor, g_settings.captionColorRef);
+        // Apps without dark title bars keep dark caption text; make it readable.
+        SetAttribute(hwnd, kTextColor, kLightCaptionText);
+        set |= kSetCaption;
+    } else if (set & kSetCaption) {
+        // Back to light mode: undo only what the mod set.
+        SetAttribute(hwnd, kCaptionColor, kColorDefault);
+        SetAttribute(hwnd, kTextColor, kColorDefault);
+        set &= ~kSetCaption;
+    }
+
+    if (set) {
+        g_touched[hwnd] = set;
+    } else if (was) {
+        g_touched.erase(hwnd);
+    }
 }
 
 void ApplyAll() {
@@ -830,16 +849,20 @@ void ApplyAll() {
 
 // Puts back the defaults on the windows the mod changed (and that still exist).
 void RestoreTouched() {
-    for (HWND hwnd : g_touched) {
-        if (IsWindow(hwnd)) {
+    for (auto [hwnd, set] : g_touched) {
+        if (!IsWindow(hwnd)) {
+            continue;
+        }
+        if (set & kSetBorder) {
             SetAttribute(hwnd, kBorderColor, kColorDefault);
+        }
+        if (set & kSetCaption) {
             SetAttribute(hwnd, kCaptionColor, kColorDefault);
             SetAttribute(hwnd, kTextColor, kColorDefault);
         }
     }
     g_touched.clear();
 }
-
 void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, LONG, DWORD, DWORD) {
     if (idObject != OBJID_WINDOW || !hwnd) {
         return;
@@ -901,11 +924,7 @@ DWORD WINAPI ThreadProc(LPVOID readyEvent) {
                 quit = true;
                 break;
             }
-            if (msg.message == kMsgReapply && !msg.hwnd) {
-                g_dark = ReadDarkMode();
-                ApplyAll();
-                continue;
-            }
+
             TranslateMessage(&msg);
             DispatchMessage(&msg);
         }
@@ -927,6 +946,10 @@ DWORD WINAPI ThreadProc(LPVOID readyEvent) {
 // Called in the shell process once the taskbar window exists (from
 // Wh_ModAfterInit, or when Explorer creates the taskbar after the mod loaded).
 void Start() {
+    // Nothing to do with both features off.
+    if (!g_settings.removeBorders && g_settings.captionColorRef == kColorDefault) {
+        return;
+    }
     if (g_started.exchange(true)) {
         return;
     }
@@ -941,11 +964,6 @@ void Start() {
     CloseHandle(ready);
 }
 
-void Reapply() {
-    if (g_thread) {
-        PostThreadMessage(g_threadId, kMsgReapply, 0, 0);
-    }
-}
 
 void Stop() {
     g_guardBorders = false;
@@ -1045,6 +1063,33 @@ struct IXamlDiagnosticsTestHooks : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE TryGetDispatcherQueueForObject(InstanceHandle, void**) = 0;
 };
 
+// Runs proc synchronously on the window's thread.
+void RunOnWindowThread(HWND hwnd, void (*proc)()) {
+    static const UINT msg = RegisterWindowMessage(L"Windhawk_RunOnWindowThread_" WH_MOD_ID);
+    DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
+    if (!tid) {
+        return;
+    }
+    if (tid == GetCurrentThreadId()) {
+        proc();
+        return;
+    }
+    HHOOK hook = SetWindowsHookEx(
+        WH_CALLWNDPROC,
+        [](int code, WPARAM wp, LPARAM lp) -> LRESULT {
+            auto cwp = (const CWPSTRUCT*)lp;
+            if (code == HC_ACTION && cwp->message == msg) {
+                ((void (*)())cwp->lParam)();
+            }
+            return CallNextHookEx(nullptr, code, wp, lp);
+        },
+        nullptr, tid);
+    if (hook) {
+        SendMessage(hwnd, msg, 0, (LPARAM)proc);
+        UnhookWindowsHookEx(hook);
+    }
+}
+
 template <class Traits>
 class VisualTreeWatcher;
 
@@ -1076,18 +1121,73 @@ struct XamlHook {
     [[clang::no_destroy]] static inline std::vector<EnabledThread> enabledThreads;
     static inline SRWLOCK enabledThreadsLock = SRWLOCK_INIT;
 
-    static void RegisterCurrentThread() {
-        EnabledThread entry{GetCurrentThreadId(), OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId())};
+    static typename Traits::DispatcherQueue CurrentQueue() {
         try {
-            entry.queue = Traits::DispatcherQueue::GetForCurrentThread();
+            return Traits::DispatcherQueue::GetForCurrentThread();
         } catch (...) {
+            return nullptr;
         }
-        if (!entry.queue) {
-            Wh_Log(L"No dispatcher queue on thread %u", entry.id);
-        }
+    }
+
+    // The queue may not exist yet when a thread is enabled (the desktop thread
+    // gets WinUI 3 content only with its first context menu). Teardown falls
+    // back to the thread's windows if it never appears.
+    static void RegisterCurrentThread() {
+        EnabledThread entry{GetCurrentThreadId(), OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId()),
+                            CurrentQueue()};
         AcquireSRWLockExclusive(&enabledThreadsLock);
+        // Forget threads that have exited (each File Explorer window has one).
+        std::erase_if(enabledThreads, [](EnabledThread& t) {
+            if (!t.handle || WaitForSingleObject(t.handle, 0) != WAIT_OBJECT_0) {
+                return false;
+            }
+            CloseHandle(t.handle);
+            return true;
+        });
         enabledThreads.push_back(std::move(entry));
         ReleaseSRWLockExclusive(&enabledThreadsLock);
+    }
+
+    // Called on enabled threads as reports arrive, to pick up a queue that
+    // didn't exist when the thread was registered.
+    static inline thread_local bool threadQueueKnown;
+    static void UpdateCurrentThreadQueue() {
+        if (threadQueueKnown) {
+            return;
+        }
+        auto queue = CurrentQueue();
+        if (!queue) {
+            return;
+        }
+        threadQueueKnown = true;
+        DWORD id = GetCurrentThreadId();
+        AcquireSRWLockExclusive(&enabledThreadsLock);
+        for (auto& t : enabledThreads) {
+            if (t.id == id && !t.queue) {
+                t.queue = queue;
+            }
+        }
+        ReleaseSRWLockExclusive(&enabledThreadsLock);
+    }
+
+    // Fallback teardown for a thread without a queue: through one of its
+    // windows, if it still has any.
+    static void TeardownThroughWindow(DWORD threadId) {
+        HWND hwnd = nullptr;
+        EnumThreadWindows(
+            threadId,
+            [](HWND w, LPARAM lp) -> BOOL {
+                *reinterpret_cast<HWND*>(lp) = w;
+                return FALSE;
+            },
+            reinterpret_cast<LPARAM>(&hwnd));
+        if (hwnd) {
+            RunOnWindowThread(hwnd, [] {
+                if (threadEnabled) {
+                    TeardownCurrentThread();
+                }
+            });
+        }
     }
 
     static winrt::com_ptr<Watcher> GetWatcher() {
@@ -1188,11 +1288,16 @@ struct XamlHook {
 
     // Enables the current thread and makes sure the TAP is attached.
     static void EnableCurrentThread() {
-        if (stopping || threadEnabled) {
+        if (stopping) {
             return;
         }
-        threadEnabled = true;
-        RegisterCurrentThread();
+        if (!threadEnabled) {
+            threadEnabled = true;
+            threadQueueKnown = false;
+            RegisterCurrentThread();
+        }
+        // Even on an enabled thread: a new window there may come after the
+        // retries have run out.
         if (tapInjected.exchange(true)) {
             return;
         }
@@ -1237,7 +1342,9 @@ struct XamlHook {
         for (auto& thread : threads) {
             if (thread.id == GetCurrentThreadId()) {
                 TeardownCurrentThread();
-            } else if (thread.queue && thread.handle) {
+            } else if (!thread.queue) {
+                TeardownThroughWindow(thread.id);
+            } else if (thread.handle) {
                 HANDLE done = CreateEvent(nullptr, TRUE, FALSE, nullptr);
                 bool queued = false;
                 try {
@@ -1254,6 +1361,8 @@ struct XamlHook {
                     // everything it held) is gone.
                     HANDLE waits[] = {done, thread.handle};
                     WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+                } else {
+                    TeardownThroughWindow(thread.id);
                 }
                 if (done) {
                     CloseHandle(done);
@@ -1336,6 +1445,7 @@ class VisualTreeWatcher
         if (!Hook::threadEnabled) {
             return S_OK;
         }
+        Hook::UpdateCurrentThreadQueue();
         if (mutation == Add) {
             try {
                 wf::IInspectable obj;
@@ -1508,33 +1618,6 @@ struct AppliedValues {
     }
 };
 // ---------------------------------------------------------------- window helpers
-
-// Runs proc synchronously on the window's thread.
-void RunOnWindowThread(HWND hwnd, void (*proc)()) {
-    static const UINT msg = RegisterWindowMessage(L"Windhawk_RunOnWindowThread_" WH_MOD_ID);
-    DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
-    if (!tid) {
-        return;
-    }
-    if (tid == GetCurrentThreadId()) {
-        proc();
-        return;
-    }
-    HHOOK hook = SetWindowsHookEx(
-        WH_CALLWNDPROC,
-        [](int code, WPARAM wp, LPARAM lp) -> LRESULT {
-            auto cwp = (const CWPSTRUCT*)lp;
-            if (code == HC_ACTION && cwp->message == msg) {
-                ((void (*)())cwp->lParam)();
-            }
-            return CallNextHookEx(nullptr, code, wp, lp);
-        },
-        nullptr, tid);
-    if (hook) {
-        SendMessage(hwnd, msg, 0, (LPARAM)proc);
-        UnhookWindowsHookEx(hook);
-    }
-}
 
 template <class Pred>
 std::vector<HWND> ProcessWindows(Pred pred) {
@@ -1947,12 +2030,13 @@ void AttachLater(HWND hwnd) {
             },
             hwnd, &g_delayEnv);
     }
-    ReleaseSRWLockExclusive(&g_delayLock);
+    // Armed under the lock: CancelDelayedAttaches can't close it in between.
     if (timer) {
         FILETIME due = {};
         *(LONGLONG*)&due = -1000 * 10000LL;  // 1 s
         SetThreadpoolTimer(timer, &due, 0, 0);
     }
+    ReleaseSRWLockExclusive(&g_delayLock);
 }
 
 void CancelDelayedAttaches() {
