@@ -30,7 +30,7 @@ Release Alt or the arrow key to start automatic deceleration.
 /*
 - ScrollAmount: 120
   $name: Scrolling speed
-  $description: Higher values produce faster continuous scrolling.
+  $description: Higher values produce faster continuous scrolling. Minimum = 30 , Maximum = 600
 
 - EnableHorizontalScroll: true
   $name: Enable horizontal scrolling
@@ -59,11 +59,11 @@ namespace
     DWORD g_threadId = 0;
     UINT_PTR g_timerId = 0;
 
-    volatile LONG g_shuttingDown = 0;
-    volatile LONG g_threadReady = 0;
+    std::atomic<int> g_shuttingDown{0};
+    std::atomic<int> g_threadReady{0};
 
-    volatile LONG g_scrollAmount = 120;
-    volatile LONG g_horizontalEnabled = 1;
+    std::atomic<int> g_scrollAmount{120};
+    std::atomic<bool> g_horizontalEnabled{true};
 
     // Scrolling state is accessed only on the message thread.
     int g_activeDirection = 0;
@@ -76,11 +76,6 @@ namespace
 
     bool g_consumedKeys[256] = {};
 
-    LONG ReadAtomic(volatile LONG* value)
-    {
-        return InterlockedCompareExchange(value, 0, 0);
-    }
-
     void LoadSettings()
     {
         LONG speed = Wh_GetIntSetting(L"ScrollAmount");
@@ -91,17 +86,14 @@ namespace
         if (speed > 600)
             speed = 600;
 
-        InterlockedExchange(&g_scrollAmount, speed);
+        g_scrollAmount = speed;
 
-        InterlockedExchange(
-            &g_horizontalEnabled,
-            Wh_GetIntSetting(L"EnableHorizontalScroll") ? 1 : 0
-        );
+        g_horizontalEnabled = Wh_GetIntSetting(L"EnableHorizontalScroll") != 0;
 
         Wh_Log(
             L"Settings loaded: speed=%d, horizontal=%d",
             speed,
-            ReadAtomic(&g_horizontalEnabled)
+            g_horizontalEnabled.load()
         );
     }
 
@@ -218,7 +210,7 @@ namespace
         {
             // Read the latest speed setting on every tick.
             const double speed =
-                static_cast<double>(ReadAtomic(&g_scrollAmount));
+                static_cast<double>(g_scrollAmount.load());
 
             // Continuous scrolling speed.
             g_velocity = speed * 10.0;
@@ -256,7 +248,7 @@ namespace
 
         const bool horizontal = IsHorizontal(direction);
 
-        if (horizontal && !ReadAtomic(&g_horizontalEnabled))
+        if (horizontal && !g_horizontalEnabled.load())
         {
             g_activeDirection = 0;
             ClearMomentum();
@@ -285,7 +277,7 @@ namespace
         LPARAM lParam)
     {
         if (code != HC_ACTION ||
-            ReadAtomic(&g_shuttingDown))
+            g_shuttingDown.load())
         {
             return CallNextHookEx(
                 g_keyboardHook,
@@ -376,7 +368,7 @@ namespace
         if (keyDown && IsAltOnlyPressed(key))
         {
             if (IsHorizontal(direction) &&
-                !ReadAtomic(&g_horizontalEnabled))
+                !g_horizontalEnabled.load())
             {
                 return CallNextHookEx(
                     g_keyboardHook,
@@ -437,12 +429,12 @@ namespace
 
         if (!g_keyboardHook)
         {
-            InterlockedExchange(&g_threadReady, -1);
+            g_threadReady = -1;
             SetEvent(g_readyEvent);
             return 0;
         }
 
-        InterlockedExchange(&g_threadReady, 1);
+        g_threadReady = 1;
         SetEvent(g_readyEvent);
 
         while (true)
@@ -504,8 +496,8 @@ BOOL WhTool_ModInit()
 {
     LoadSettings();
 
-    InterlockedExchange(&g_shuttingDown, 0);
-    InterlockedExchange(&g_threadReady, 0);
+    g_shuttingDown = 0;
+    g_threadReady = 0;
 
     g_readyEvent = CreateEventW(
         nullptr,
@@ -535,9 +527,9 @@ BOOL WhTool_ModInit()
 
     WaitForSingleObject(g_readyEvent, INFINITE);
 
-    if (ReadAtomic(&g_threadReady) != 1)
+    if (g_threadReady.load() != 1)
     {
-        InterlockedExchange(&g_shuttingDown, 1);
+        g_shuttingDown = 1;
 
         WaitForSingleObject(g_thread, INFINITE);
 
@@ -563,7 +555,7 @@ void WhTool_ModSettingsChanged()
 
 void WhTool_ModUninit()
 {
-    InterlockedExchange(&g_shuttingDown, 1);
+    g_shuttingDown = 1;
 
     if (g_threadId)
     {
