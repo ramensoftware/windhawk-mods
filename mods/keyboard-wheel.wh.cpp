@@ -30,7 +30,7 @@ Release Alt or the arrow key to start automatic deceleration.
 /*
 - ScrollAmount: 120
   $name: Scrolling speed
-  $description: Higher values produce faster continuous scrolling. Minimum = 30 , Maximum = 600
+  $description: Higher values produce faster continuous scrolling (30-600).
 
 - EnableHorizontalScroll: true
   $name: Enable horizontal scrolling
@@ -42,7 +42,6 @@ Release Alt or the arrow key to start automatic deceleration.
 #include <cmath>
 #include <atomic>
 #include <cwchar>
-#include <cstring>
 
 namespace
 {
@@ -584,6 +583,14 @@ void WhTool_ModUninit()
 
     Wh_Log(L"Keyboard Wheel stopped.");
 }
+
+///////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
 
 // Paste the code below as part of the mod code, and use these callbacks:
 // * WhTool_ModInit
