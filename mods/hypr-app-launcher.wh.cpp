@@ -5,7 +5,7 @@
 // @version         1.0.0
 // @author          angelgcastillocode
 // @github          https://github.com/angelgcastillocode
-// @include         explorer.exe
+// @include         windhawk.exe
 // @architecture    x86-64
 // @compilerOptions -luser32 -lshell32 -ldwmapi -ladvapi32
 // ==/WindhawkMod==
@@ -247,9 +247,6 @@ std::atomic<HWND> g_launcherMsgHwnd{nullptr};
 HANDLE g_launcherThread = nullptr;
 HANDLE g_launcherReadyEvent = nullptr;
 std::atomic<bool> g_launcherInitOk{false};
-
-using DispatchMessageW_t = LRESULT(WINAPI*)(const MSG* lpMsg);
-DispatchMessageW_t DispatchMessageW_Original = nullptr;
 
 // -----------------------------------------------------------------------------
 // String, Parsing & Path Resolution Utilities
@@ -805,7 +802,7 @@ void ExecuteSmartToggleForSlot(const LauncherWorkerState* state, size_t slotIdx)
 }
 
 // -----------------------------------------------------------------------------
-// Hybrid Hotkey Registration (RegisterHotKey + DispatchMessageW Fallback)
+// Worker Window Procedure & Thread Entrypoint
 // -----------------------------------------------------------------------------
 
 void UnregisterAllSlotHotkeys(LauncherWorkerState* state) {
@@ -1030,53 +1027,6 @@ DWORD WINAPI LauncherThreadProc(LPVOID /*lpParam*/) {
     return 0;
 }
 
-// -----------------------------------------------------------------------------
-// DispatchMessageW Fallback Hook (Active ONLY for Shell-Reserved Slot Hotkeys)
-// -----------------------------------------------------------------------------
-
-LRESULT WINAPI DispatchMessageW_Hook(const MSG* lpMsg) {
-    if (!g_hasShellIntercepts.load(std::memory_order_relaxed) || !lpMsg ||
-        lpMsg->message != WM_HOTKEY) {
-        return DispatchMessageW_Original(lpMsg);
-    }
-
-    const HWND workerHwnd = g_launcherMsgHwnd.load(std::memory_order_acquire);
-    if (!workerHwnd || lpMsg->hwnd == workerHwnd ||
-        g_shuttingDown.load(std::memory_order_acquire)) {
-        return DispatchMessageW_Original(lpMsg);
-    }
-
-    const UINT modifiers = LOWORD(lpMsg->lParam) & ~MOD_NOREPEAT;
-    const UINT vk = HIWORD(lpMsg->lParam);
-
-    bool matched = false;
-    size_t matchedSlotIdx = 0;
-    {
-        std::lock_guard<std::mutex> lock(g_interceptsMutex);
-        for (const auto& entry : g_shellIntercepts) {
-            if (entry.modifiers == modifiers && entry.vk == vk) {
-                matched = true;
-                matchedSlotIdx = entry.slotIdx;
-                break;
-            }
-        }
-    }
-
-    if (matched) {
-        if (g_debugLogging.load(std::memory_order_relaxed)) {
-            Wh_Log(L"[hypr-app-launcher] Intercepted Shell WM_HOTKEY for Slot %llu (mods=0x%X, vk=0x%X)",
-                   static_cast<unsigned long long>(matchedSlotIdx + 1),
-                   modifiers,
-                   vk);
-        }
-        AllowSetForegroundWindow(GetCurrentProcessId());
-        PostMessageW(workerHwnd, WM_APP_TRIGGER_SLOT, static_cast<WPARAM>(matchedSlotIdx), 0);
-        return 0;
-    }
-
-    return DispatchMessageW_Original(lpMsg);
-}
-
 }  // namespace
 
 // -----------------------------------------------------------------------------
@@ -1091,14 +1041,6 @@ BOOL Wh_ModInit() {
     g_launcherInitOk.store(false, std::memory_order_release);
 
     LoadSettingsFromWindhawk();
-
-    if (!Wh_SetFunctionHook(
-            reinterpret_cast<void*>(DispatchMessageW),
-            reinterpret_cast<void*>(DispatchMessageW_Hook),
-            reinterpret_cast<void**>(&DispatchMessageW_Original))) {
-        Wh_Log(L"[hypr-app-launcher] Failed to hook user32.dll!DispatchMessageW");
-        return FALSE;
-    }
 
     g_launcherReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_launcherReadyEvent) {
@@ -1116,7 +1058,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    const DWORD readyWait = WaitForSingleObject(g_launcherReadyEvent, 5000);
+    const DWORD readyWait = WaitForSingleObject(g_launcherReadyEvent, INFINITE);
     if (readyWait != WAIT_OBJECT_0 || !g_launcherInitOk.load(std::memory_order_acquire)) {
         Wh_Log(L"[hypr-app-launcher] Worker thread failed to initialize (wait=%lu)",
                static_cast<unsigned long>(readyWait));
@@ -1125,7 +1067,7 @@ BOOL Wh_ModInit() {
         if (hwndMsg) {
             PostMessageW(hwndMsg, WM_APP_SHUTDOWN, 0, 0);
         }
-        WaitForSingleObject(g_launcherThread, 3000);
+        WaitForSingleObject(g_launcherThread, INFINITE);
         CloseHandle(g_launcherThread);
         g_launcherThread = nullptr;
         CloseHandle(g_launcherReadyEvent);
@@ -1150,7 +1092,7 @@ void Wh_ModUninit() {
             PostThreadMessageW(GetThreadId(g_launcherThread), WM_QUIT, 0, 0);
         }
 
-        const DWORD waitRes = WaitForSingleObject(g_launcherThread, 3000);
+        const DWORD waitRes = WaitForSingleObject(g_launcherThread, INFINITE);
         CloseHandle(g_launcherThread);
         g_launcherThread = nullptr;
 
