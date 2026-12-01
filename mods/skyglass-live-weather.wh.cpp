@@ -1710,7 +1710,7 @@ __CRT_UUID_DECL(SkyInterop::ICompositionGraphicsDeviceInterop, 0xA116FF71, 0xF8B
 // explicitly in Wh_ModUninit after all threads are joined (ReleaseSharedGraphics).
 [[clang::no_destroy]] static com_ptr<ID2D1Factory1> g_d2dFactory;
 [[clang::no_destroy]] static com_ptr<IDWriteFactory> g_dwFactory;
-[[clang::no_destroy]] static std::mutex g_factoryMutex;
+static std::mutex g_factoryMutex;
 
 static bool EnsureFactories() {
     std::lock_guard lock(g_factoryMutex);
@@ -1899,7 +1899,7 @@ struct TextCaches {
     std::map<TextKey, std::vector<std::pair<float, float>>> boxes;
     std::map<std::tuple<IDWriteTextFormat*, std::wstring, float>, com_ptr<IDWriteTextLayout>> trimmed;  // with "…"
 };
-[[clang::no_destroy]] static std::mutex g_textCacheMutex;
+static std::mutex g_textCacheMutex;
 [[clang::no_destroy]] static std::map<DWORD, std::unique_ptr<TextCaches>> g_textCaches;
 
 static TextCaches& MyTextCaches() {
@@ -3594,7 +3594,8 @@ static void DrawOn(SurfaceHost& h, F&& draw) {
     dc->PushAxisAlignedClip(&clear, D2D1_ANTIALIAS_MODE_ALIASED);
     dc->Clear(D2D1::ColorF(0, 0, 0, 0));
     dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-    draw(dc.get());
+    // The shared solid brush is created once; if that fails, skip the frame.
+    if (g_tb.brushes.Get(dc.get(), D2D1::ColorF(0, 0, 0, 0))) draw(dc.get());
     dc->PopAxisAlignedClip();
     interop->EndDraw();
 }
@@ -4128,6 +4129,9 @@ static void RemoveInjected() {
         s.timer.Stop();
         s.timer = nullptr;
     }
+    // Re-injection creates a new graphics device: drop the old handler (also on unload).
+    if (s.graphics && s.deviceReplacedToken) s.graphics.RenderingDeviceReplaced(s.deviceReplacedToken);
+    s.deviceReplacedToken = {};
     for (auto* h : {&s.cap, &s.sky}) {
         Guard(L"remove", [&] {
             if (h->grid) {
@@ -4342,7 +4346,6 @@ static void StopInjector() {
             Guard(L"RemoveInjected", [] { RemoveInjected(); });
             Guard(L"release", [] {
                 auto& s = g_tb;
-                if (s.graphics && s.deviceReplacedToken) s.graphics.RenderingDeviceReplaced(s.deviceReplacedToken);
                 s.gfx.Reset();
                 s = TaskbarState{};  // everything else, here on the taskbar thread
                 ClearTextCaches();
@@ -4469,7 +4472,7 @@ static com_ptr<ID2D1PathGeometry> ParseSvgPath(const wchar_t* d, bool filled) {
 
 // Shared D2D factory resources (paths, stroke styles), see g_d2dFactory.
 
-[[clang::no_destroy]] static std::mutex g_geoMutex;
+static std::mutex g_geoMutex;
 [[clang::no_destroy]] static std::map<std::pair<std::wstring, bool>, com_ptr<ID2D1PathGeometry>> g_svgCache;
 [[clang::no_destroy]] static com_ptr<ID2D1StrokeStyle> g_strokeRound;
 [[clang::no_destroy]] static com_ptr<ID2D1StrokeStyle> g_strokeDash;
@@ -5782,6 +5785,9 @@ static void PanelFrame() {
         p.heroPxH = hh;
     }
     if (!p.heroBmp) return;
+    // The shared solid brush is created once; if that fails, skip the frame
+    // (every drawing call below relies on it).
+    if (!p.b.Get(p.dc.get(), D2D1::ColorF(0, 0, 0, 0))) return;
     p.dc->SetTarget(p.heroBmp.get());
     p.dc->BeginDraw();
     p.dc->Clear(D2D1::ColorF(0, 0, 0, 0));
@@ -6069,6 +6075,15 @@ static void PanelThread() {
     PanelReleaseGraphics();
     p.hero = SkyScene{};
     p.heroLeaving = SkyScene{};
+    // PanelState has no destructor ([[clang::no_destroy]]): free what it holds.
+    p.data = WeatherData{};
+    p.amb = decltype(p.amb){};
+    p.glass = decltype(p.glass){};
+    p.hourT = {};
+    p.dayLo = {};
+    p.dayHi = {};
+    p.barA = {};
+    p.barB = {};
     p.gfx.formats.clear();
     ClearTextCaches();
     p.hwnd = nullptr;
