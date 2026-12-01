@@ -1,7 +1,8 @@
 // ==WindhawkMod==
-// @id macos-dock-animation
+// @id macos-dock-animation.wh.cpp
 // @name MacOS Dock Animation
 // @description Gives The Windows 11 Taskbar a MacOS Style Dock Animation When Hovering The Cursor Over Apps
+// @github https://github.com/Jvwk855
 // @version 1.0.0
 // @author Jvwk85
 // @include explorer.exe
