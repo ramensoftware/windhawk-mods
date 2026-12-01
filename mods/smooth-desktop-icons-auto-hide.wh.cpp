@@ -2,13 +2,13 @@
 // @id              smooth-desktop-icons-auto-hide
 // @name            Smooth Desktop Icons Auto-Hide
 // @description     Smoothly auto-hide Windows desktop icons with click-to-show, double-click-to-hide, drag reveal and configurable fade animation.
-// @version         0.14.2
+// @version         0.15.0
 // @author          HeyOkay
 // @github           https://github.com/HeyOkay
 // @license          MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -luxtheme -lwinmm
+// @compilerOptions -lcomctl32 -lgdi32 -luxtheme -lwinmm -ld3d11 -ld2d1 -ldcomp -ldxgi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -24,27 +24,30 @@ Automatically hides desktop icons when you're not using the desktop and smoothly
 ## Features
 
 - **Auto-hide.** Icons fade out a few seconds after you leave the desktop. The countdown is paused while the desktop is the active surface, so icons never disappear while you're looking at them.
-- **Click to show.** A single click on empty desktop reveals the icons. Mouse movement alone never does.
+- **Click to show.** Choose a single or double left click to reveal hidden icons (single by default). Invisible icon positions do not obstruct the gesture. Mouse movement alone never reveals icons.
 - **Double-click to hide.** Double-click empty desktop to hide the icons right away.
 - **Drag & drop.** Dragging a file onto the desktop reveals the icons before you drop it.
-- **Win+D and Show desktop.** Showing the desktop with `Win+D`, the taskbar's **Show desktop** button, or by minimizing the last window reveals the icons; leaving it starts a fresh countdown.
+- **Reveal on desktop activation.** A separate option controls reveal when using `Win+D`, the taskbar's **Show desktop** button, or minimizing the last window. It is enabled by default and never blocks these Windows actions. Manual clicks, drag and keyboard reveal work independently.
 - **Smooth fade.** Configurable duration, no wallpaper dimming, works on all Virtual Desktops.
 - **Safe while hidden.** Hidden icons can't be clicked and are deselected. Pressing a key on the desktop (including Delete, F2, Ctrl+A) reveals them instead of acting on invisible files.
+- **Frame while hidden.** Holding the left button and dragging draws a frame without revealing icons or selecting invisible files. A click reveals only after release; ordinary selection and file dragging remain native when icons are visible.
 
 ## How this differs from similar mods
 
-- **[ZenDesktop: Desktop Icon Toggle and Auto-Hide](https://windhawk.net/mods/zen-desktop-toggle-icons)** toggles icons by double-click and hides them after N seconds without any input anywhere in the system (`GetLastInputInfo()`), restoring them on any input. This mod instead ties auto-hide to the desktop itself: the countdown starts when the desktop stops being the active surface and is paused while you're on it. It also adds a smooth fade, reveals the icons with a *single* click on empty desktop, and reveals them when a file is dragged onto the desktop.
-- **[Desktop Icon Section Auto-Hide & Fluent Hover Reveal](https://windhawk.net/mods/desktop-icon-section-autohide)** reveals icons on hover and offers modes, per-app pinning and click-and-hold peek. This mod deliberately does **not** react to mouse movement: icons appear only on an explicit action (click, drag, desktop activation) and stay while the desktop is in use. It has no modes or whitelist and only three settings.
+- **[ZenDesktop: Desktop Icon Toggle and Auto-Hide](https://windhawk.net/mods/zen-desktop-toggle-icons)** toggles icons by double-click and hides them after N seconds without any input anywhere in the system (`GetLastInputInfo()`), restoring them on any input. This mod instead ties auto-hide to the desktop itself: the countdown starts when the desktop stops being the active surface and is paused while you're on it. It also adds a smooth fade, reveals the icons with a configurable single or double left click, and reveals them when a file is dragged onto the desktop.
+- **[Desktop Icon Section Auto-Hide & Fluent Hover Reveal](https://windhawk.net/mods/desktop-icon-section-autohide)** reveals icons on hover and offers modes, per-app pinning and click-and-hold peek. This mod deliberately does **not** react to mouse movement: icons appear on clicks, drag, keyboard input or optional desktop activation, and stay while the desktop is in use. Settings cover hide timing, animation and reveal behavior.
 
 ## How it works
 
-The desktop icon list is never hidden or made transparent as a window. Instead, the mod blends the icons, labels and selection highlights onto the wallpaper with the current opacity while Explorer paints them. Showing and hiding react to events (clicks, drag & drop, the desktop becoming the active window) rather than constant polling, so the mod does nothing while idle. When the mod is disabled, everything is restored to Explorer's normal state.
+The desktop icon list remains the native Explorer control and handles clicks, selection, editing and drag & drop. Its icon image is refreshed when Explorer repaints changed content. Windows DirectComposition animates that transparent image independently of Explorer's message queue. The desktop window is never made layered, and the wallpaper is not part of the fading image. Showing and hiding react to events rather than constant polling. Disabling the mod releases the composition target and restores normal Explorer painting. If composition cannot be initialized, native paint-time fading is kept as a fallback.
 
 ## Settings
 
 - **Enable Auto-hide** — hide icons automatically after leaving the desktop. When off, icons start visible and are hidden only by double-clicking empty desktop.
 - **Hide after seconds** — delay before icons are hidden (1–60, default 5).
 - **Animation duration (ms)** — fade duration (50–1000, default 250).
+- **Left clicks to show** — single or double, default single.
+- **Reveal on desktop activation** — reveal on Win+D, the taskbar Show desktop button, and minimizing the last window (default enabled).
 
 ## Credits
 
@@ -64,6 +67,15 @@ The desktop icon list is never hidden or made transparent as a window. Instead, 
 - animationDuration: 250
   $name: Animation duration (ms)
   $description: "Fade duration. Range: 50-1000 ms."
+- clicksToShow: single
+  $name: Left clicks to show
+  $description: "Choose one or two left clicks to reveal hidden desktop icons."
+  $options:
+  - single: Single click
+  - double: Double click
+- showOnDesktopActivation: true
+  $name: Reveal on desktop activation
+  $description: "Reveal icons on Win+D, the taskbar Show desktop button, or minimizing the last window. Windows actions still work when disabled. Click, drag and keyboard reveal remain independent."
 */
 // ==/WindhawkModSettings==
 
@@ -74,7 +86,573 @@ The desktop icon list is never hidden or made transparent as a window. Instead, 
 #include <uxtheme.h>
 #include <mmsystem.h>
 #include <atomic>
+// Shared press/drag policy (embedded).
+#include <cstdint>
+
+namespace MarqueeGesture {
+enum class Release { None, Click, Drag };
+struct Press {
+    bool active = false, dragging = false, startedHidden = false;
+    int32_t anchorX = 0, anchorY = 0;
+    void Begin(int32_t x, int32_t y, bool hidden) {
+        active = true; dragging = false; startedHidden = hidden;
+        anchorX = x; anchorY = y;
+    }
+    bool Move(int32_t x, int32_t y, int32_t width, int32_t height) {
+        if (!active) return false;
+        if (width < 1) width = 1;
+        if (height < 1) height = 1;
+        const int64_t dx = static_cast<int64_t>(x) - anchorX;
+        const int64_t dy = static_cast<int64_t>(y) - anchorY;
+        const int64_t left = -(width / 2), top = -(height / 2);
+        if (dx < left || dx >= left + width || dy < top || dy >= top + height)
+            dragging = true;
+        return dragging;
+    }
+    Release End() {
+        if (!active) return Release::None;
+        const auto result = dragging ? Release::Drag : Release::Click;
+        Reset();
+        return result;
+    }
+    Release EndAt(int32_t x, int32_t y, int32_t width, int32_t height) {
+        Move(x, y, width, height);
+        return End();
+    }
+    bool CanReplayNative(bool nowVisible, bool physicalLeftHeld) const {
+        return active && dragging && !startedHidden && nowVisible && physicalLeftHeld;
+    }
+    void Reset() { *this = {}; }
+};
+inline bool RevealOnRelease(Release result, bool deferredReveal) {
+    return result == Release::Click && deferredReveal;
+}
+} // namespace MarqueeGesture
+
+// Shared reveal policy (embedded for standalone Windhawk editing).
+#include <cstdint>
+
+namespace RevealControls {
+enum class ClickAction { Pass, Consume, Reveal, Hide };
+
+// Message timestamps, rather than handler wall-clock time, preserve the OS
+// gesture interval even when Explorer processes input after a busy paint.
+struct LeftClicks {
+    bool armed = false, beganHidden = false, beganEmpty = false;
+    bool consumeUp = false;
+    uint32_t firstTime = 0;
+    int32_t firstX = 0, firstY = 0;
+    void Reset() { *this = {}; }
+    ClickAction Down(bool hidden, bool empty, bool doubleToReveal,
+                     uint32_t time, int32_t x, int32_t y,
+                     uint32_t interval, int32_t halfWidth, int32_t halfHeight) {
+        const int64_t dx = static_cast<int64_t>(x) - firstX;
+        const int64_t dy = static_cast<int64_t>(y) - firstY;
+        const bool second = armed && static_cast<uint32_t>(time - firstTime) <= interval &&
+            dx >= -halfWidth && dx <= halfWidth && dy >= -halfHeight && dy <= halfHeight;
+        if (second) {
+            const bool revealSequence = beganHidden;
+            const bool hideSequence = !beganHidden && beganEmpty && empty;
+            armed = false;
+            consumeUp = revealSequence || hideSequence;
+            if (revealSequence) return doubleToReveal ? ClickAction::Reveal : ClickAction::Consume;
+            return hideSequence ? ClickAction::Hide : ClickAction::Pass;
+        }
+        armed = true; beganHidden = hidden; beganEmpty = empty;
+        firstTime = time; firstX = x; firstY = y;
+        consumeUp = hidden;
+        if (hidden) return doubleToReveal ? ClickAction::Consume : ClickAction::Reveal;
+        return ClickAction::Pass;
+    }
+    bool Up() { const bool result = consumeUp; consumeUp = false; return result; }
+};
+
+enum class RevealSource { Explicit, DesktopActivation };
+inline bool ShouldReveal(RevealSource source, bool mouseAwaitingDouble,
+                         bool showOnDesktopActivation) {
+    return source == RevealSource::Explicit ||
+        (!mouseAwaitingDouble && showOnDesktopActivation);
+}
+} // namespace RevealControls
+
 #include <windhawk_utils.h>
+// Internal implementation: composition-renderer.h
+
+#include <windows.h>
+#include <d3d11.h>
+#include <d2d1_1.h>
+#include <dcomp.h>
+#include <wrl/client.h>
+#include <cmath>
+#include <cstdint>
+#include <climits>
+#include <cwchar>
+#include <limits>
+
+// Windhawk's bundled MinGW header omits this Windows 8 export declaration.
+extern "C" HRESULT WINAPI D2D1CreateDevice(IDXGIDevice*,
+    const D2D1_CREATION_PROPERTIES*, ID2D1Device**);
+
+// All calls, including destruction, belong to the parent's UI thread. This
+// object only presents an already captured, top-down premultiplied BGRA image;
+// it never subclasses, paints, changes styles, or suppresses paint on parent.
+// Caller must suppress native icon paint while presenting and handle fallback
+// on ANY failing HRESULT. Shutdown removes only resources owned by this object.
+class CompositionRenderer final {
+    template <typename T> using Ptr = Microsoft::WRL::ComPtr<T>;
+public:
+    CompositionRenderer() = default;
+    CompositionRenderer(const CompositionRenderer&) = delete;
+    CompositionRenderer& operator=(const CompositionRenderer&) = delete;
+    ~CompositionRenderer() { Shutdown(); }
+
+    HRESULT Init(HWND parentListView) noexcept {
+        return InitInternal(parentListView, true);
+    }
+
+    // Explicit alternative: claim only the below-children composition target
+    // slot on this window. If occupied, initialization fails without touching
+    // that target. The caller must guarantee HWND lifetime until Shutdown.
+    // No child window/class is created and Shutdown never destroys this HWND.
+    HRESULT InitOnExistingWindow(HWND parentListView) noexcept {
+        return InitInternal(parentListView, false);
+    }
+
+private:
+    HRESULT InitInternal(HWND parentListView, bool ownWindow) noexcept {
+        if (m_thread) return HRESULT_FROM_WIN32(ERROR_ALREADY_INITIALIZED);
+        DWORD process = 0;
+        const DWORD thread = GetWindowThreadProcessId(parentListView, &process);
+        if (!thread || process != GetCurrentProcessId()) return E_INVALIDARG;
+        if (thread != GetCurrentThreadId()) return RPC_E_WRONG_THREAD;
+        m_thread = thread;
+        m_ownWindow = ownWindow;
+        HRESULT hr = Initialize(parentListView);
+        if (FAILED(hr)) Shutdown();
+        return hr;
+    }
+
+public:
+
+    HRESULT Upload(const uint32_t* pixels, UINT width, UINT height) noexcept {
+        HRESULT hr = Ready();
+        if (FAILED(hr)) return hr;
+        if (!pixels || !ValidSize(width, height)) return E_INVALIDARG;
+        hr = Resize(width, height);
+        if (FAILED(hr)) return hr;
+        IDCompositionSurface* const drawingSurface = m_pendingSurface ?
+            m_pendingSurface.Get() : m_surface.Get();
+        Ptr<ID2D1DeviceContext> context;
+        POINT offset{};
+        hr = drawingSurface->BeginDraw(nullptr, IID_PPV_ARGS(context.GetAddressOf()), &offset);
+        if (FAILED(hr)) return hr;
+        // The DComp surface owns BeginDraw/EndDraw. Never call those methods
+        // on this returned D2D context. Offset is in pixels: fix DPI at 96.
+        context->SetDpi(96.0f, 96.0f);
+        context->SetTransform(D2D1::Matrix3x2F::Identity());
+        const D2D1_RECT_F destination = D2D1::RectF(
+            static_cast<float>(offset.x), static_cast<float>(offset.y),
+            static_cast<float>(offset.x) + width, static_cast<float>(offset.y) + height);
+        context->PushAxisAlignedClip(destination, D2D1_ANTIALIAS_MODE_ALIASED);
+        context->Clear(D2D1::ColorF(0, 0.0f));
+        Ptr<ID2D1Bitmap1> bitmap;
+        const auto properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+            96.0f, 96.0f);
+        hr = context->CreateBitmap(D2D1::SizeU(width, height), pixels, width * 4,
+                                   properties, bitmap.GetAddressOf());
+        if (SUCCEEDED(hr)) {
+            context->DrawBitmap(bitmap.Get(), &destination, 1.0f,
+                D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, nullptr, nullptr);
+        }
+        context->PopAxisAlignedClip();
+        const HRESULT end = drawingSurface->EndDraw();
+        if (FAILED(hr)) return hr;
+        if (FAILED(end)) return end;
+        if (m_pendingSurface) {
+            // Only publish replacement content after all of its pixels have
+            // been drawn successfully. Resize/opacity commits never attach an
+            // uninitialized pending surface or alter the displayed geometry.
+            hr = m_visual->SetContent(m_pendingSurface.Get());
+            if (FAILED(hr)) return hr;
+            if (m_ownWindow && !SetWindowPos(m_window, HWND_BOTTOM, 0, 0, width, height,
+                SWP_NOACTIVATE | SWP_NOOWNERZORDER)) {
+                const HRESULT error = LastError();
+                m_visual->SetContent(m_surface.Get());
+                return error;
+            }
+        }
+        hr = m_composition->Commit();
+        if (FAILED(hr)) {
+            if (m_pendingSurface) m_visual->SetContent(m_surface.Get());
+            return hr;
+        }
+        if (m_pendingSurface) {
+            m_surface = m_pendingSurface;
+            m_pendingSurface.Reset();
+            m_width = width;
+            m_height = height;
+            m_pendingWidth = m_pendingHeight = 0;
+        }
+        return S_OK;
+    }
+
+    HRESULT Upload(const DWORD* pixels, int width, int height) noexcept {
+        if (width <= 0 || height <= 0) return E_INVALIDARG;
+        return Upload(reinterpret_cast<const uint32_t*>(pixels),
+                      static_cast<UINT>(width), static_cast<UINT>(height));
+    }
+
+    HRESULT SetOpacity(float opacity) noexcept {
+        HRESULT hr = Ready();
+        if (FAILED(hr)) return hr;
+        if (!ValidOpacity(opacity)) return E_INVALIDARG;
+        hr = m_opacity->SetOpacity(opacity);
+        return FAILED(hr) ? hr : m_composition->Commit();
+    }
+
+    // Client-pixel coordinates, independent of icon opacity/animation. nullptr,
+    // inverted, and sub-two-pixel rectangles hide feedback. The first show
+    // creates two initialized 1px textures; movement only changes transforms
+    // and clipping. A color change redraws those same two retained textures.
+    HRESULT SetMarquee(const RECT* rectangle, COLORREF color, UINT dpi = 96) noexcept {
+        HRESULT hr = Ready();
+        if (FAILED(hr)) return hr;
+        if (!dpi) return E_INVALIDARG;
+        if (!rectangle || static_cast<double>(rectangle->right) - rectangle->left < 2.0 ||
+            static_cast<double>(rectangle->bottom) - rectangle->top < 2.0) {
+            if (!m_marqueeAttached) return S_OK;
+            hr = m_root->RemoveVisual(m_marquee.Get());
+            if (FAILED(hr)) return hr;
+            m_marqueeAttached = false;
+            return m_composition->Commit();
+        }
+        RECT client{};
+        if (!GetClientRect(m_window, &client)) return LastError();
+        if (!m_marquee) {
+            hr = InitializeMarquee();
+            if (FAILED(hr)) return hr;
+        }
+        if (!m_marqueeColorValid || m_marqueeColor != color) {
+            hr = PaintMarqueeTexture(m_marqueeBorder.Get(), color, 1.0f);
+            if (SUCCEEDED(hr)) hr = PaintMarqueeTexture(m_marqueeFill.Get(), color, 0.20f);
+            if (FAILED(hr)) return hr;
+            // Both textures have completed EndDraw before any initial attachment.
+            for (unsigned i = 0; i < 5; ++i) {
+                hr = m_marqueeParts[i]->SetContent(i ? m_marqueeBorder.Get() : m_marqueeFill.Get());
+                if (FAILED(hr)) return hr;
+            }
+            m_marqueeColor = color;
+            m_marqueeColorValid = true;
+        }
+        hr = m_marquee->SetClip(D2D1::RectF(static_cast<float>(client.left),
+            static_cast<float>(client.top), static_cast<float>(client.right),
+            static_cast<float>(client.bottom)));
+        if (FAILED(hr)) return hr;
+        const float left = static_cast<float>(rectangle->left);
+        const float top = static_cast<float>(rectangle->top);
+        const float width = static_cast<float>(static_cast<double>(rectangle->right) - rectangle->left);
+        const float height = static_cast<float>(static_cast<double>(rectangle->bottom) - rectangle->top);
+        float border = static_cast<float>(std::floor(static_cast<double>(dpi) / 96.0 + 0.5));
+        if (border < 1.0f) border = 1.0f;
+        if (border > width * 0.5f) border = width * 0.5f;
+        if (border > height * 0.5f) border = height * 0.5f;
+        const D2D_MATRIX_3X2_F matrices[5] = {
+            D2D1::Matrix3x2F(width, 0, 0, height, left, top),
+            D2D1::Matrix3x2F(width, 0, 0, border, left, top),
+            D2D1::Matrix3x2F(width, 0, 0, border, left, top + height - border),
+            D2D1::Matrix3x2F(border, 0, 0, height, left, top),
+            D2D1::Matrix3x2F(border, 0, 0, height, left + width - border, top)
+        };
+        for (unsigned i = 0; i < 5; ++i) {
+            hr = m_marqueeParts[i]->SetTransform(matrices[i]);
+            if (FAILED(hr)) return hr;
+        }
+        if (!m_marqueeAttached) {
+            // Explicit reference avoids ambiguity of null-reference insertion.
+            hr = m_root->AddVisual(m_marquee.Get(), TRUE, m_visual.Get());
+            if (FAILED(hr)) return hr;
+            m_marqueeAttached = true;
+        }
+        return m_composition->Commit();
+    }
+
+    // Smoothstep: from + (to-from)*(3u^2-2u^3), u=t/seconds.
+    // No timer, UI messages, or per-frame CPU upload. The caller tracks time
+    // when it needs a current value for interruption/reversal.
+    HRESULT Animate(float from, float to, double seconds) noexcept {
+        HRESULT hr = Ready();
+        if (FAILED(hr)) return hr;
+        if (!ValidOpacity(from) || !ValidOpacity(to) || !std::isfinite(seconds) ||
+            seconds < 0.0) return E_INVALIDARG;
+        if (seconds == 0.0 || from == to) return SetOpacity(to);
+        const double delta = static_cast<double>(to) - from;
+        const double quadratic = 3.0 * delta / (seconds * seconds);
+        const double cubic = -2.0 * delta / (seconds * seconds * seconds);
+        if (!std::isfinite(quadratic) || !std::isfinite(cubic) ||
+            std::abs(quadratic) > (std::numeric_limits<float>::max)() ||
+            std::abs(cubic) > (std::numeric_limits<float>::max)()) return E_INVALIDARG;
+        Ptr<IDCompositionAnimation> animation;
+        hr = m_composition->CreateAnimation(animation.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = animation->AddCubic(0.0, from, 0.0f,
+            static_cast<float>(quadratic), static_cast<float>(cubic));
+        if (SUCCEEDED(hr)) hr = animation->End(seconds, to);
+        if (SUCCEEDED(hr)) hr = m_opacity->SetOpacity(animation.Get());
+        return FAILED(hr) ? hr : m_composition->Commit();
+    }
+
+    // Prepare replacement storage only. Published surface and host dimensions
+    // remain unchanged until Upload succeeds and commits the initialized image.
+    HRESULT Resize(UINT width, UINT height) noexcept {
+        HRESULT hr = Ready();
+        if (FAILED(hr)) return hr;
+        if (!ValidSize(width, height)) return E_INVALIDARG;
+        if (width == m_width && height == m_height) {
+            m_pendingSurface.Reset();
+            m_pendingWidth = m_pendingHeight = 0;
+            return S_OK;
+        }
+        if (m_pendingSurface && width == m_pendingWidth && height == m_pendingHeight)
+            return S_OK;
+        Ptr<IDCompositionSurface> surface;
+        hr = m_composition->CreateSurface(width, height, DXGI_FORMAT_B8G8R8A8_UNORM,
+            DXGI_ALPHA_MODE_PREMULTIPLIED, surface.GetAddressOf());
+        if (FAILED(hr)) return hr;
+        m_pendingSurface = surface;
+        m_pendingWidth = width;
+        m_pendingHeight = height;
+        return S_OK;
+    }
+
+    HRESULT Shutdown() noexcept {
+        if (m_thread && m_thread != GetCurrentThreadId()) return RPC_E_WRONG_THREAD;
+        HRESULT result = S_OK;
+        if (m_target) {
+            result = m_target->SetRoot(nullptr);
+            const HRESULT commit = m_composition->Commit();
+            if (SUCCEEDED(result)) result = commit;
+        }
+        m_pendingSurface.Reset(); m_surface.Reset(); m_opacity.Reset(); m_visual.Reset(); m_target.Reset();
+        for (auto& part : m_marqueeParts) part.Reset();
+        m_marquee.Reset(); m_marqueeBorder.Reset(); m_marqueeFill.Reset(); m_root.Reset();
+        m_marqueeAttached = m_marqueeColorValid = false;
+        m_composition.Reset(); m_d2d.Reset(); m_dxgi.Reset(); m_d3d.Reset();
+        if (m_ownWindow && m_window && !DestroyWindow(m_window) && SUCCEEDED(result)) result = LastError();
+        m_window = nullptr;
+        if (m_atom && !UnregisterClassW(MAKEINTATOM(m_atom), m_module) && SUCCEEDED(result))
+            result = LastError();
+        m_atom = 0; m_thread = 0; m_width = m_height = 0; m_module = nullptr;
+        m_pendingWidth = m_pendingHeight = 0;
+        m_ownWindow = false;
+        return result;
+    }
+
+    HWND Window() const noexcept { return m_window; }
+    HWND HostWindow() const noexcept { return m_window; }
+
+private:
+    HRESULT PaintMarqueeTexture(IDCompositionSurface* surface, COLORREF color,
+                                float alpha) noexcept {
+        Ptr<ID2D1DeviceContext> context;
+        POINT offset{};
+        HRESULT hr = surface->BeginDraw(nullptr, IID_PPV_ARGS(context.GetAddressOf()), &offset);
+        if (FAILED(hr)) return hr;
+        context->SetDpi(96.0f, 96.0f);
+        context->SetTransform(D2D1::Matrix3x2F::Identity());
+        context->PushAxisAlignedClip(D2D1::RectF(static_cast<float>(offset.x),
+            static_cast<float>(offset.y), static_cast<float>(offset.x) + 1.0f,
+            static_cast<float>(offset.y) + 1.0f), D2D1_ANTIALIAS_MODE_ALIASED);
+        // Clear takes straight-alpha color and stores premultiplied BGRA.
+        context->Clear(D2D1::ColorF(GetRValue(color) / 255.0f,
+            GetGValue(color) / 255.0f, GetBValue(color) / 255.0f, alpha));
+        context->PopAxisAlignedClip();
+        return surface->EndDraw();
+    }
+    HRESULT InitializeMarquee() noexcept {
+        HRESULT hr = m_composition->CreateVisual(m_marquee.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = m_composition->CreateSurface(1, 1,
+            DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED, m_marqueeBorder.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = m_composition->CreateSurface(1, 1,
+            DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED, m_marqueeFill.GetAddressOf());
+        for (unsigned i = 0; SUCCEEDED(hr) && i < 5; ++i) {
+            hr = m_composition->CreateVisual(m_marqueeParts[i].GetAddressOf());
+            if (SUCCEEDED(hr)) hr = m_marqueeParts[i]->SetBitmapInterpolationMode(
+                DCOMPOSITION_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+            if (SUCCEEDED(hr)) hr = m_marquee->AddVisual(m_marqueeParts[i].Get(), TRUE,
+                i ? m_marqueeParts[0].Get() : nullptr);
+        }
+        if (FAILED(hr)) {
+            for (auto& part : m_marqueeParts) part.Reset();
+            m_marquee.Reset(); m_marqueeBorder.Reset(); m_marqueeFill.Reset();
+        }
+        return hr;
+    }
+    static HRESULT LastError() noexcept {
+        const DWORD error = GetLastError();
+        return error ? HRESULT_FROM_WIN32(error) : E_FAIL;
+    }
+    static bool ValidSize(UINT width, UINT height) noexcept {
+        return width && height && width <= UINT_MAX / 4 &&
+            width <= INT_MAX && height <= INT_MAX;
+    }
+    static bool ValidOpacity(float value) noexcept {
+        return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
+    }
+    HRESULT Ready() const noexcept {
+        if (!m_thread || !m_composition || !m_window) return E_UNEXPECTED;
+        if (m_thread != GetCurrentThreadId()) return RPC_E_WRONG_THREAD;
+        return m_d3d->GetDeviceRemovedReason();
+    }
+    static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam,
+                                       LPARAM lParam) noexcept {
+        if (message == WM_NCCREATE) {
+            const auto create = reinterpret_cast<CREATESTRUCTW*>(lParam);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+        } else if (message == WM_NCDESTROY) {
+            auto* self = reinterpret_cast<CompositionRenderer*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+            if (self) self->m_window = nullptr;
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        } else if (message == WM_NCHITTEST) {
+            return HTTRANSPARENT;
+        } else if (message == WM_MOUSEACTIVATE) {
+            return MA_NOACTIVATEANDEAT;
+        } else if (message == WM_ERASEBKGND) {
+            return 1;
+        }
+        return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
+    HRESULT Initialize(HWND parent) noexcept {
+        HRESULT hr;
+        if (m_ownWindow) {
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(&WindowProc), &m_module)) return LastError();
+        wchar_t name[96];
+        swprintf_s(name, L"SmoothDesktopComposition_%lu_%p", GetCurrentProcessId(), this);
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = WindowProc;
+        wc.hInstance = m_module;
+        wc.lpszClassName = name;
+        m_atom = RegisterClassExW(&wc);
+        if (!m_atom) return LastError();
+        m_window = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT |
+            WS_EX_NOACTIVATE, MAKEINTATOM(m_atom), L"", WS_CHILD | WS_VISIBLE,
+            0, 0, 1, 1, parent, nullptr, m_module, this);
+        if (!m_window) return LastError();
+        if (!SetWindowPos(m_window, HWND_BOTTOM, 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER)) return LastError();
+        } else {
+            m_window = parent;
+        }
+        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
+            m_d3d.GetAddressOf(), nullptr, nullptr);
+        if (FAILED(hr)) hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr,
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
+            m_d3d.GetAddressOf(), nullptr, nullptr);
+        if (SUCCEEDED(hr)) hr = m_d3d.As(&m_dxgi);
+        if (SUCCEEDED(hr)) hr = D2D1CreateDevice(m_dxgi.Get(), nullptr, m_d2d.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = DCompositionCreateDevice2(m_d2d.Get(),
+            IID_PPV_ARGS(m_composition.GetAddressOf()));
+        // Existing-window mode is opt-in. The API fails if another owner
+        // already occupies the requested slot; never obtain/replace its root.
+        if (SUCCEEDED(hr)) hr = m_composition->CreateTargetForHwnd(m_window,
+            m_ownWindow ? TRUE : FALSE, m_target.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = m_composition->CreateVisual(m_visual.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = m_composition->CreateVisual(m_root.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = m_composition->CreateEffectGroup(m_opacity.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = m_opacity->SetOpacity(1.0f);
+        if (SUCCEEDED(hr)) hr = m_visual->SetEffect(m_opacity.Get());
+        if (SUCCEEDED(hr)) hr = m_root->AddVisual(m_visual.Get(), TRUE, nullptr);
+        if (SUCCEEDED(hr)) hr = m_target->SetRoot(m_root.Get());
+        if (SUCCEEDED(hr)) hr = m_composition->Commit();
+        return hr;
+    }
+
+    DWORD m_thread = 0;
+    HMODULE m_module = nullptr;
+    ATOM m_atom = 0;
+    HWND m_window = nullptr;
+    bool m_ownWindow = false;
+    UINT m_width = 0, m_height = 0;
+    UINT m_pendingWidth = 0, m_pendingHeight = 0;
+    Ptr<ID3D11Device> m_d3d;
+    Ptr<IDXGIDevice> m_dxgi;
+    Ptr<ID2D1Device> m_d2d;
+    Ptr<IDCompositionDesktopDevice> m_composition;
+    Ptr<IDCompositionTarget> m_target;
+    Ptr<IDCompositionVisual2> m_visual;
+    Ptr<IDCompositionVisual2> m_root;
+    Ptr<IDCompositionVisual2> m_marquee;
+    Ptr<IDCompositionVisual2> m_marqueeParts[5];
+    Ptr<IDCompositionSurface> m_marqueeBorder, m_marqueeFill;
+    bool m_marqueeAttached = false, m_marqueeColorValid = false;
+    COLORREF m_marqueeColor = 0;
+    Ptr<IDCompositionEffectGroup> m_opacity;
+    Ptr<IDCompositionSurface> m_surface;
+    Ptr<IDCompositionSurface> m_pendingSurface;
+};
+
+// Internal implementation: retained-bitmap.h
+
+// CPU backing store for native ListView rendering. Transparent premultiplied
+// BGRA content is uploaded when content changes, never once per fade frame.
+struct RetainedBitmap {
+    HDC dc = nullptr;
+    HBITMAP bitmap = nullptr;
+    HGDIOBJ original = nullptr;
+    DWORD* pixels = nullptr;
+    int width = 0, height = 0;
+    bool ready = false;
+
+    void Reset() {
+        if (dc) {
+            if (original && original != HGDI_ERROR) SelectObject(dc, original);
+            if (bitmap) DeleteObject(bitmap);
+            DeleteDC(dc);
+        }
+        dc = nullptr; bitmap = nullptr; original = nullptr; pixels = nullptr;
+        width = height = 0; ready = false;
+    }
+    bool Ensure(int w, int h) {
+        if (w == width && h == height && dc && pixels) return true;
+        Reset();
+        if (w <= 0 || h <= 0 || static_cast<unsigned long long>(w) * h > 16000000)
+            return false;
+        dc = CreateCompatibleDC(nullptr);
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth = w;
+        info.bmiHeader.biHeight = -h;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+        bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS,
+            reinterpret_cast<void**>(&pixels), nullptr, 0);
+        if (!dc || !bitmap || !pixels) { Reset(); return false; }
+        original = SelectObject(dc, bitmap);
+        if (!original || original == HGDI_ERROR) { Reset(); return false; }
+        width = w; height = h;
+        return true;
+    }
+    bool IsPremultipliedAndTransparent() const {
+        bool transparentBorder = false;
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const DWORD pixel = pixels[static_cast<size_t>(y) * width + x];
+                const DWORD alpha = pixel >> 24;
+                if ((pixel & 255) > alpha || ((pixel >> 8) & 255) > alpha ||
+                    ((pixel >> 16) & 255) > alpha) return false;
+                if ((!x || !y || x == width - 1 || y == height - 1) && !alpha)
+                    transparentBorder = true;
+            }
+        }
+        return transparentBorder;
+    }
+};
+
+#include <new>
 
 static constexpr UINT_PTR kTimerAutoHide = 0x53444901;
 static constexpr UINT_PTR kTimerAnimation = 0x53444902;
@@ -97,11 +675,16 @@ static UINT g_msgHide = 0;
 static UINT g_msgUninit = 0;
 static UINT g_msgDragEnter = 0;
 static UINT g_msgDragLeave = 0;
+static UINT g_msgWarmComposition = 0;
+static UINT g_msgCompositionStatus = 0;
+static UINT g_msgMouseActivationOrigin = 0;
 
 struct Settings {
     bool autoHideEnabled = true;
     int autoHideDelay = 5;
     int animationDuration = 250;
+    std::atomic<bool> doubleClickToShow{false};
+    std::atomic<bool> showOnDesktopActivation{true};
 } g_settings;
 
 enum class IconState {
@@ -114,6 +697,15 @@ enum class IconState {
 struct DesktopState {
     HWND shell = nullptr;
     HWND list = nullptr;
+    HWND inputRoot = nullptr;
+    RevealControls::LeftClicks leftClicks{};
+    bool leftMouseActivationPending = false;
+    MarqueeGesture::Press ownedPress{};
+    RevealControls::ClickAction deferredClick = RevealControls::ClickAction::Consume;
+    HWND ownedCapture = nullptr;
+    WPARAM pressModifiers = 0;
+    bool nativePressReplay = false;
+    bool marqueeVisible = false;
 
     IconState state = IconState::Hidden;
 
@@ -124,6 +716,10 @@ struct DesktopState {
     LONGLONG animStart = 0;
     float animDurationMs = 0.0f;
     bool precisionHeld = false;
+    CompositionRenderer* compositor = nullptr;
+    RetainedBitmap retained{};
+    bool compositionFailed = false;
+    bool compositionPainting = false;
 
     bool dragActive = false;
     bool interactionActive = false;
@@ -153,10 +749,6 @@ struct DesktopState {
 
     // Manual double-click fallback for window classes that don't advertise
     // CS_DBLCLKS (notably some SHELLDLL_DefView configurations).
-    bool manualDoubleClickArmed = false;
-    DWORD manualClickTime = 0;
-    POINT manualClickPoint{};
-    HWND manualClickWindow = nullptr;
 
 };
 
@@ -173,10 +765,12 @@ static void CancelAutoHide(DesktopState* state);
 static void StartAutoHide(DesktopState* state);
 static void ShowIcons(DesktopState* state);
 static void HideIcons(DesktopState* state);
-static void RequestShowIcons(DesktopState* state, bool focusList = false);
+static void RequestShowIcons(DesktopState* state, bool focusList = false,
+    RevealControls::RevealSource source = RevealControls::RevealSource::Explicit);
 static void RequestHideIcons(DesktopState* state);
 static bool IsEmptyListPoint(HWND list, LPARAM lParam);
 static bool IsEmptyDesktopPoint(DesktopState* state, LPARAM shellLParam);
+static void CancelOwnedPress(DesktopState* state);
 
 static DesktopState* FindStateByShell(HWND shell) {
     if (!shell)
@@ -263,95 +857,11 @@ static bool IsExpectedDesktopShell(HWND shell) {
            IsClass(shell, L"SHELLDLL_DefView");
 }
 
-static bool SupportsNativeDoubleClick(HWND hwnd) {
-    if (!hwnd || !IsWindow(hwnd))
-        return false;
-
-    const ULONG_PTR classStyle =
-        static_cast<ULONG_PTR>(
-            GetClassLongPtrW(
-                hwnd,
-                GCL_STYLE));
-
-    return (classStyle & CS_DBLCLKS) != 0;
-}
-
-static bool IsManualDoubleClick(
-    DesktopState* state,
-    HWND hwnd,
-    LPARAM lParam,
-    bool pointIsShellCoordinates) {
-
-    if (!state || !hwnd)
-        return false;
-
-    // Native WM_LBUTTONDBLCLK is preferred whenever the class supports it.
-    if (SupportsNativeDoubleClick(hwnd)) {
-        if (state->manualClickWindow == hwnd)
-            state->manualDoubleClickArmed = false;
-        return false;
-    }
-
-    const bool emptyPoint =
-        pointIsShellCoordinates
-            ? IsEmptyDesktopPoint(state, lParam)
-            : IsEmptyListPoint(hwnd, lParam);
-
-    if (!emptyPoint) {
-        state->manualDoubleClickArmed = false;
-        state->manualClickWindow = nullptr;
-        return false;
-    }
-
-    POINT screenPoint{
-        GET_X_LPARAM(lParam),
-        GET_Y_LPARAM(lParam)
-    };
-
-    if (!ClientToScreen(hwnd, &screenPoint)) {
-        state->manualDoubleClickArmed = false;
-        state->manualClickWindow = nullptr;
-        return false;
-    }
-
-    const DWORD now = GetTickCount();
-    const DWORD elapsed = now - state->manualClickTime;
-    const int maxDx = GetSystemMetrics(SM_CXDOUBLECLK) / 2;
-    const int maxDy = GetSystemMetrics(SM_CYDOUBLECLK) / 2;
-
-    int deltaX =
-        screenPoint.x -
-        state->manualClickPoint.x;
-    if (deltaX < 0)
-        deltaX = -deltaX;
-
-    int deltaY =
-        screenPoint.y -
-        state->manualClickPoint.y;
-    if (deltaY < 0)
-        deltaY = -deltaY;
-
-    const bool isDoubleClick =
-        state->manualDoubleClickArmed &&
-        state->manualClickWindow == hwnd &&
-        elapsed <= GetDoubleClickTime() &&
-        deltaX <= maxDx &&
-        deltaY <= maxDy;
-
-    if (isDoubleClick) {
-        state->manualDoubleClickArmed = false;
-        state->manualClickWindow = nullptr;
-        return true;
-    }
-
-    state->manualDoubleClickArmed = true;
-    state->manualClickTime = now;
-    state->manualClickPoint = screenPoint;
-    state->manualClickWindow = hwnd;
-    return false;
-}
-
 static void LoadSettings() {
+    const wchar_t* clicks = Wh_GetStringSetting(L"clicksToShow");
+    g_settings.doubleClickToShow = clicks && wcscmp(clicks, L"double") == 0;
+    Wh_FreeStringSetting(clicks);
+    g_settings.showOnDesktopActivation = Wh_GetIntSetting(L"showOnDesktopActivation") != 0;
     g_settings.autoHideEnabled =
         Wh_GetIntSetting(L"autoHideEnabled") != 0;
 
@@ -814,10 +1324,33 @@ static bool InstallGdiHooks() {
     return ok;
 }
 
-static void RepaintList(DesktopState* state) {
-    if (!state || !state->list || !IsWindow(state->list))
-        return;
+static void StopComposition(DesktopState* state) {
+    CancelOwnedPress(state);
+    auto* renderer = state->compositor;
+    state->compositor = nullptr;
+    if (renderer) { renderer->Shutdown(); delete renderer; }
+    state->retained.Reset();
+}
 
+static bool InitializeComposition(DesktopState* state) {
+    if (state->compositor) return true;
+    if (state->compositionFailed || !state->list || g_unloading) return false;
+    auto* renderer = new (std::nothrow) CompositionRenderer;
+    HRESULT hr = renderer ? renderer->InitOnExistingWindow(state->list) : E_OUTOFMEMORY;
+    if (SUCCEEDED(hr)) hr = renderer->SetOpacity(state->alpha / 255.0f);
+    if (FAILED(hr)) {
+        if (renderer) delete renderer;
+        state->compositionFailed = true;
+        Wh_Log(L"Composition initialization failed: %08X; native rendering kept", hr);
+        return false;
+    }
+    state->compositor = renderer;
+    Wh_Log(L"Composition initialized for ListView %p", state->list);
+    return true;
+}
+
+static void RepaintList(DesktopState* state) {
+    if (!state || !state->list || !IsWindow(state->list)) return;
     InvalidateRect(state->list, nullptr, FALSE);
     UpdateWindow(state->list);
 }
@@ -865,9 +1398,17 @@ static void SetAlpha(
     if (!state || !state->list)
         return;
 
-    if (state->alpha == alpha)
-        return;
-
+    bool forceNativeRepaint = false;
+    if (state->compositor && state->retained.ready) {
+        // Equal rounded alpha must still cancel an older GPU animation.
+        const HRESULT hr = state->compositor->SetOpacity(alpha / 255.0f);
+        if (SUCCEEDED(hr)) { state->alpha = alpha; return; }
+        Wh_Log(L"Composition opacity failed: %08X; restoring native rendering", hr);
+        StopComposition(state);
+        state->compositionFailed = true;
+        forceNativeRepaint = true;
+    }
+    if (state->alpha == alpha && !forceNativeRepaint) return;
     state->alpha = alpha;
     RepaintList(state);
 }
@@ -943,7 +1484,8 @@ static void TickAnimation(
     if (!state || !state->list)
         return;
 
-    const double elapsed = QpcToMs(QpcNow() - state->animStart);
+    const LONGLONG now = QpcNow();
+    const double elapsed = QpcToMs(now - state->animStart);
     const float progress =
         state->animDurationMs > 0.0f
             ? static_cast<float>(elapsed / state->animDurationMs)
@@ -969,9 +1511,18 @@ static void AnimateTo(
     if (!state || !state->list)
         return;
 
+    // Sample the running GPU animation before replacing it, so reversal
+    // starts from the same opacity that is currently being presented.
+    if (state->compositor &&
+        (state->state == IconState::Showing || state->state == IconState::Hiding)) {
+        const float t = state->animDurationMs > 0
+            ? static_cast<float>(QpcToMs(QpcNow() - state->animStart) / state->animDurationMs) : 1;
+        state->alpha = EaseAlpha(state->animFrom, state->animTo, t);
+    }
     KillTimer(
         state->shell,
         kTimerAnimation);
+
 
     if (targetAlpha == state->alpha) {
         // Already there (possibly an interrupted fade that just reached the
@@ -1001,6 +1552,20 @@ static void AnimateTo(
             ? IconState::Showing
             : IconState::Hiding;
 
+    if (state->compositor && state->retained.ready) {
+        const HRESULT hr = state->compositor->Animate(state->animFrom / 255.0f,
+            state->animTo / 255.0f, state->animDurationMs / 1000.0);
+        if (SUCCEEDED(hr)) {
+            // This timer settles the input state only. The animation itself
+            // is evaluated by Windows composition, independent of this queue.
+            SetTimer(state->shell, kTimerAnimation,
+                static_cast<UINT>(state->animDurationMs + 1), nullptr);
+            return;
+        }
+        Wh_Log(L"Composition animation failed: %08X; restoring native fade", hr);
+        StopComposition(state);
+        state->compositionFailed = true;
+    }
     BeginTimerPrecision(state);
     SetTimer(
         state->shell,
@@ -1015,6 +1580,7 @@ static void ShowIcons(
     if (!state || !state->list)
         return;
 
+    state->leftMouseActivationPending = false;
     CancelAutoHide(state);
 
     if (state->state == IconState::Visible ||
@@ -1053,15 +1619,21 @@ static void HideIcons(
 
 static void RequestShowIcons(
     DesktopState* state,
-    bool focusList) {
+    bool focusList,
+    RevealControls::RevealSource source) {
 
     if (!state ||
         !state->shell ||
         !IsWindow(state->shell))
         return;
 
+    if (!RevealControls::ShouldReveal(source, state->leftMouseActivationPending,
+            g_settings.showOnDesktopActivation)) return;
+
     if (focusList)
         state->focusListAfterShow = true;
+
+    state->leftMouseActivationPending = false;
 
     PostMessageW(
         state->shell,
@@ -1221,9 +1793,8 @@ static void UpdateDesktopFocusState(DesktopState* state) {
             // Win+D can activate the desktop without sending a mouse message
             // to SHELLDLL_DefView, so desktop activation itself can request a
             // show when the ListView is hidden.
-            if (state->state == IconState::Hidden ||
-                state->state == IconState::Hiding) {
-                RequestShowIcons(state);
+            if (state->state == IconState::Hidden || state->state == IconState::Hiding) {
+                RequestShowIcons(state, false, RevealControls::RevealSource::DesktopActivation);
             }
         }
         return;
@@ -1312,6 +1883,11 @@ static void OnForegroundChanged(DesktopState* state, HWND foreground) {
         return;
 
     const bool desktopNow = IsDesktopFocusStillActive(state);
+    if (!desktopNow) {
+        CancelOwnedPress(state);
+        state->leftMouseActivationPending = false;
+        state->leftClicks.Reset();
+    }
 
     // Switching *to* the desktop from another window is a deliberate
     // activation (Win+D, the taskbar's Show desktop button, minimizing the
@@ -1589,6 +2165,236 @@ static bool IsModifierKey(WPARAM vk) {
     return false;
 }
 
+static bool IsHiddenForInput(const DesktopState* state) {
+    return state->state == IconState::Hidden ||
+        (state->compositor && state->state == IconState::Hiding &&
+         QpcToMs(QpcNow() - state->animStart) >= state->animDurationMs);
+}
+
+static void RecordLeftMouseActivation(DesktopState* state) {
+    if (state->state == IconState::Hidden || state->state == IconState::Hiding)
+        state->leftMouseActivationPending = true;
+}
+
+// This procedure can run on a different Explorer UI thread. Its reference
+// data is only an HWND. Never access DesktopState/g_states from this callback.
+static LRESULT CALLBACK DesktopInputRootSubclassProc(HWND hwnd, UINT message,
+        WPARAM wParam, LPARAM lParam, DWORD_PTR reference) {
+    if (((message == WM_MOUSEACTIVATE && HIWORD(lParam) == WM_LBUTTONDOWN) ||
+            message == WM_NCDESTROY) && !g_unloading) {
+        const HWND shell = reinterpret_cast<HWND>(reference);
+        DWORD_PTR ignored = 0;
+        if (IsWindow(shell)) SendMessageTimeoutW(shell, g_msgMouseActivationOrigin,
+            message == WM_NCDESTROY ? 1 : 0, reinterpret_cast<LPARAM>(hwnd),
+            SMTO_ABORTIFHUNG, 100, &ignored);
+    }
+    return DefSubclassProc(hwnd, message, wParam, lParam);
+}
+
+static void RemoveMouseOriginObserver(DesktopState* state) {
+    CancelOwnedPress(state);
+    if (state->inputRoot && IsWindow(state->inputRoot))
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(state->inputRoot, DesktopInputRootSubclassProc);
+    state->inputRoot = nullptr;
+    state->leftMouseActivationPending = false;
+    state->leftClicks.Reset();
+}
+
+static void SyncMouseOriginObserver(DesktopState* state) {
+    const HWND root = state->shell ? GetAncestor(state->shell, GA_ROOT) : nullptr;
+    if (state->inputRoot && state->inputRoot != root)
+        RemoveMouseOriginObserver(state);
+    if (!state->inputRoot && root && root != state->shell &&
+        IsWindowOwnedByCurrentProcess(root)) {
+        if (WindhawkUtils::SetWindowSubclassFromAnyThread(root, DesktopInputRootSubclassProc,
+                reinterpret_cast<DWORD_PTR>(state->shell))) state->inputRoot = root;
+        else Wh_Log(L"Mouse activation observer installation failed");
+    }
+}
+
+static void ClearMarquee(DesktopState* state) {
+    if (state->marqueeVisible && state->compositor)
+        state->compositor->SetMarquee(nullptr, 0);
+    state->marqueeVisible = false;
+}
+
+static void ReleaseOwnedCapture(DesktopState* state) {
+    const HWND capture = state->ownedCapture;
+    state->ownedCapture = nullptr;
+    if (capture && GetCapture() == capture) ReleaseCapture();
+}
+
+static void CancelOwnedPress(DesktopState* state) {
+    const bool active = state->ownedPress.active;
+    state->ownedPress.Reset();
+    state->deferredClick = RevealControls::ClickAction::Consume;
+    state->leftClicks.Reset();
+    ClearMarquee(state);
+    ReleaseOwnedCapture(state);
+    if (active) {
+        state->interactionActive = false;
+        state->desktopFocusActive = IsDesktopFocusStillActive(state);
+        if (!state->desktopFocusActive) {
+            state->leftMouseActivationPending = false;
+            // Preserve the inactivity countdown when cancellation reconciles
+            // focus before the foreground callback observes the departure.
+            if (!g_unloading && state->state != IconState::Hidden) StartAutoHide(state);
+        }
+    }
+    // Keep mouse-origin suppression until a completed explicit click or a
+    // desktop departure: queued foreground callbacks must not reveal a band drag.
+}
+
+static bool DrawOwnedMarquee(DesktopState* state, POINT screen) {
+    if (!state->compositor || !state->list) return false;
+    POINT anchor{state->ownedPress.anchorX, state->ownedPress.anchorY};
+    if (!ScreenToClient(state->list, &anchor) || !ScreenToClient(state->list, &screen)) return false;
+    RECT rectangle{(std::min)(anchor.x, screen.x), (std::min)(anchor.y, screen.y),
+        (std::max)(anchor.x, screen.x), (std::max)(anchor.y, screen.y)};
+    const HRESULT hr = state->compositor->SetMarquee(&rectangle,
+        GetSysColor(COLOR_HIGHLIGHT), GetDpiForWindow(state->list));
+    if (FAILED(hr)) return false;
+    state->marqueeVisible = true;
+    return true;
+}
+
+static bool HandleOwnedPressInput(DesktopState* state, HWND source, UINT message,
+        WPARAM modifiers, LPARAM position) {
+    if ((message == WM_CANCELMODE || message == WM_CAPTURECHANGED) &&
+        (state->ownedPress.active || state->ownedCapture)) {
+        CancelOwnedPress(state);
+        return false; // Preserve native cancellation/capture notifications.
+    }
+    if ((message == WM_RBUTTONDOWN || message == WM_KILLFOCUS ||
+         message == WM_SIZE || message == WM_DPICHANGED || message == WM_THEMECHANGED ||
+         message == WM_DISPLAYCHANGE) && state->ownedPress.active) {
+        CancelOwnedPress(state);
+        return false;
+    }
+    if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) &&
+        modifiers == VK_ESCAPE && state->ownedPress.active) {
+        CancelOwnedPress(state);
+        return true;
+    }
+    if (!state->ownedPress.active) return false;
+    if (message == WM_MOUSEMOVE) {
+        if (!(modifiers & MK_LBUTTON)) { CancelOwnedPress(state); return true; }
+        POINT current{GET_X_LPARAM(position), GET_Y_LPARAM(position)};
+        if (!ClientToScreen(source, &current)) { CancelOwnedPress(state); return true; }
+        if (!state->ownedPress.Move(current.x, current.y,
+                GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG))) return true;
+        state->leftClicks.Reset();
+        state->leftMouseActivationPending = true;
+        // A consumed second click after reveal can resume native background
+        // selection or visible-file drag, NEVER a press begun over hidden files.
+        POINT anchor{state->ownedPress.anchorX, state->ownedPress.anchorY};
+        POINT latest = current;
+        const bool physicalLeftHeld = (GetKeyState(VK_LBUTTON) & 0x8000) &&
+            (GetAsyncKeyState(VK_LBUTTON) & 0x8000) && IsDesktopFocusStillActive(state);
+        const bool canReplay = state->ownedPress.CanReplayNative(
+            state->state != IconState::Hidden && state->state != IconState::Hiding, physicalLeftHeld) &&
+            state->list && ScreenToClient(state->list, &anchor) &&
+            ScreenToClient(state->list, &latest);
+        if (canReplay && PostMessageW(state->list, WM_MOUSEMOVE,
+                modifiers | MK_LBUTTON, MAKELPARAM(latest.x, latest.y))) {
+            const WPARAM originalModifiers = state->pressModifiers | MK_LBUTTON;
+            const HWND list = state->list;
+            state->ownedPress.Reset();
+            ClearMarquee(state);
+            ReleaseOwnedCapture(state);
+            state->nativePressReplay = true;
+            // The queued current move is available to comctl32's modal mouse
+            // loop before it waits for another physical event. No fake UP is sent.
+            SendMessageW(list, WM_LBUTTONDOWN, originalModifiers, MAKELPARAM(anchor.x, anchor.y));
+            state->nativePressReplay = false;
+            state->interactionActive = false;
+            StartAutoHide(state);
+            return true;
+        }
+        DrawOwnedMarquee(state, current);
+        return true;
+    }
+    if (message == WM_LBUTTONUP) {
+        POINT up{GET_X_LPARAM(position), GET_Y_LPARAM(position)};
+        if (!ClientToScreen(source, &up)) { CancelOwnedPress(state); return true; }
+        const auto result = state->ownedPress.EndAt(up.x, up.y,
+            GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG));
+        const auto action = state->deferredClick;
+        state->deferredClick = RevealControls::ClickAction::Consume;
+        ClearMarquee(state);
+        ReleaseOwnedCapture(state);
+        state->leftClicks.Up();
+        state->interactionActive = false;
+        if (result == MarqueeGesture::Release::Drag) {
+            state->leftClicks.Reset();
+            state->leftMouseActivationPending = true;
+        } else if (MarqueeGesture::RevealOnRelease(result,
+                   action == RevealControls::ClickAction::Reveal)) {
+            state->leftMouseActivationPending = false;
+            RequestShowIcons(state, true);
+        }
+        // Posted background probes do not activate the desktop. For real
+        // clicks WM_MOUSEACTIVATE has already done so before button-down;
+        // preserve their origin latch even if the WinEvent callback is late.
+        state->desktopFocusActive = IsDesktopFocusStillActive(state);
+        if (!state->desktopFocusActive) state->leftMouseActivationPending = false;
+        StartAutoHide(state);
+        return true;
+    }
+    return false;
+}
+
+// Both WM_LBUTTONDBLCLK and the second WM_LBUTTONDOWN (for classes lacking
+// CS_DBLCLKS) enter this same policy. Screen coordinates also preserve the
+// sequence when revealing icons changes the target from ShellView to ListView.
+static bool HandleLeftClickDown(DesktopState* state, HWND source, LPARAM position,
+        bool shellCoordinates, WPARAM modifiers) {
+    if (state->nativePressReplay) return false;
+    if (state->ownedPress.active) CancelOwnedPress(state);
+    const bool hidden = state->state == IconState::Hidden || state->state == IconState::Hiding;
+    const bool doubleToReveal = g_settings.doubleClickToShow;
+    if (hidden) state->leftMouseActivationPending = true;
+    POINT screen{GET_X_LPARAM(position), GET_Y_LPARAM(position)};
+    if (!ClientToScreen(source, &screen)) { state->leftClicks.Reset(); return hidden; }
+    const bool nativeEmpty = shellCoordinates ? IsEmptyDesktopPoint(state, position) :
+                                                IsEmptyListPoint(source, position);
+    const bool empty = hidden || nativeEmpty;
+    const auto action = state->leftClicks.Down(hidden, empty, doubleToReveal,
+        static_cast<DWORD>(GetMessageTime()), screen.x, screen.y, GetDoubleClickTime(),
+        GetSystemMetrics(SM_CXDOUBLECLK) / 2, GetSystemMetrics(SM_CYDOUBLECLK) / 2);
+    state->interactionActive = true;
+    CancelAutoHide(state);
+    if (action == RevealControls::ClickAction::Hide) {
+        // A foreground event generated by the first click may arrive after
+        // this deliberate hide. Do not let it immediately undo the gesture.
+        state->leftMouseActivationPending = true;
+        state->contextMenuActive = false;
+        state->interactionActive = false;
+        state->dragActive = false;
+        state->suppressDesktopFocusUntilClick = true;
+        state->desktopFocusActive = false;
+        RequestHideIcons(state);
+        return true;
+    }
+    state->suppressDesktopFocusUntilClick = false;
+    state->desktopFocusActive = true;
+    if (action == RevealControls::ClickAction::Reveal ||
+        action == RevealControls::ClickAction::Consume) {
+        // Resolve clicks only on release: a held press may become a marquee.
+        state->ownedPress.Begin(screen.x, screen.y, hidden);
+        state->pressModifiers = modifiers;
+        state->deferredClick = action;
+        // Posted/headless probes must never steal the user's real capture.
+        if ((GetKeyState(VK_LBUTTON) & 0x8000) && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) &&
+            IsDesktopFocusStillActive(state) && !GetCapture()) {
+            SetCapture(source);
+            if (GetCapture() == source) state->ownedCapture = source;
+        }
+        return true;
+    }
+    return false;
+}
+
 LRESULT CALLBACK DesktopListSubclassProc(
     HWND hWnd,
     UINT uMsg,
@@ -1600,11 +2406,77 @@ LRESULT CALLBACK DesktopListSubclassProc(
     if (!state)
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 
+    if (!g_unloading && HandleOwnedPressInput(state, hWnd, uMsg, wParam, lParam)) return 0;
+
+    if (uMsg == WM_PAINT && state->compositor && !g_unloading &&
+        !state->compositionPainting) {
+        state->compositionPainting = true;
+        HRGN damage = CreateRectRgn(0, 0, 0, 0);
+        const int damageType = damage ? GetUpdateRgn(hWnd, damage, FALSE) : ERROR;
+        RECT client{};
+        const bool geometry = GetClientRect(hWnd, &client) &&
+            client.right > 0 && client.bottom > 0;
+        const bool wasReady = state->retained.ready;
+        const bool sameSize = client.right == state->retained.width &&
+            client.bottom == state->retained.height;
+        const bool allocated = geometry && state->retained.Ensure(client.right, client.bottom);
+        PAINTSTRUCT ps{};
+        HDC target = BeginPaint(hWnd, &ps);
+        HRESULT hr = allocated && target ? S_OK : E_FAIL;
+        const int previousAlpha = tl_paintAlpha;
+        if (SUCCEEDED(hr)) {
+            const bool full = !wasReady || !sameSize || damageType == ERROR || damageType == NULLREGION;
+            SelectClipRgn(state->retained.dc, full ? nullptr : damage);
+            PatBlt(state->retained.dc, 0, 0, client.right, client.bottom, BLACKNESS);
+            tl_paintAlpha = -1;
+            DefSubclassProc(hWnd, WM_PRINTCLIENT,
+                reinterpret_cast<WPARAM>(state->retained.dc), PRF_CLIENT | PRF_ERASEBKGND);
+            SelectClipRgn(state->retained.dc, nullptr);
+            GdiFlush();
+            if (!state->retained.IsPremultipliedAndTransparent()) hr = E_INVALIDARG;
+            if (SUCCEEDED(hr)) hr = state->compositor->Upload(state->retained.pixels,
+                static_cast<UINT>(client.right), static_cast<UINT>(client.bottom));
+            if (SUCCEEDED(hr)) {
+                // Clear only the native GDI plane; the retained visual above
+                // it preserves each icon pixel's alpha over the wallpaper.
+                PatBlt(target, 0, 0, client.right, client.bottom, BLACKNESS);
+                tl_paintAlpha = 0;
+                DefSubclassProc(hWnd, WM_ERASEBKGND,
+                    reinterpret_cast<WPARAM>(target), 0);
+                tl_paintAlpha = previousAlpha;
+                state->retained.ready = true;
+            }
+        }
+        tl_paintAlpha = previousAlpha;
+        if (FAILED(hr)) {
+            Wh_Log(L"Composition capture failed: %08X; restoring native paint", hr);
+            StopComposition(state);
+            state->compositionFailed = true;
+            if (target) {
+                tl_paintAlpha = state->alpha < 255 ? state->alpha : -1;
+                DefSubclassProc(hWnd, WM_PRINTCLIENT,
+                    reinterpret_cast<WPARAM>(target), PRF_CLIENT | PRF_ERASEBKGND);
+                tl_paintAlpha = previousAlpha;
+            }
+            if (state->state == IconState::Showing || state->state == IconState::Hiding) {
+                BeginTimerPrecision(state);
+                SetTimer(state->shell, kTimerAnimation, kAnimFrameMs, nullptr);
+            }
+        }
+        if (target) EndPaint(hWnd, &ps);
+        if (damage) DeleteObject(damage);
+        state->compositionPainting = false;
+        return 0;
+    }
+
     switch (uMsg) {
+    case WM_MOUSEACTIVATE:
+        if (HIWORD(lParam) == WM_LBUTTONDOWN) RecordLeftMouseActivation(state);
+        break;
     case WM_NCHITTEST:
         // Hidden icons must not be clickable: let the click fall through to
         // SHELLDLL_DefView, exactly as if the ListView were hidden.
-        if (state->state == IconState::Hidden && !g_unloading)
+        if (IsHiddenForInput(state) && !g_unloading)
             return HTTRANSPARENT;
         break;
 
@@ -1627,7 +2499,7 @@ LRESULT CALLBACK DesktopListSubclassProc(
         // of acting on invisible items (type-to-select, Enter, Delete, F2,
         // Alt+Enter...). Modifier keys alone pass through, so shortcuts like
         // Alt+Tab or Win+D keep working.
-        if (state->state == IconState::Hidden && !g_unloading) {
+        if (IsHiddenForInput(state) && !g_unloading) {
             // Alt+F4 doesn't act on any item; let it open the shutdown
             // dialog on the first press.
             if (IsModifierKey(wParam) ||
@@ -1643,32 +2515,25 @@ LRESULT CALLBACK DesktopListSubclassProc(
     case WM_SYSKEYUP:
     case WM_CHAR:
     case WM_SYSCHAR:
-        if (state->state == IconState::Hidden && !g_unloading &&
+        if (IsHiddenForInput(state) && !g_unloading &&
             !((uMsg == WM_KEYUP || uMsg == WM_SYSKEYUP) &&
               (IsModifierKey(wParam) || wParam == VK_F4)))
             return 0;
         break;
 
     case WM_LBUTTONDOWN:
-        // A click while the icons are fading out brings them back.
-        if (state->state == IconState::Hiding)
-            RequestShowIcons(state);
-
-        // A real left-click is the explicit signal that the user resumed
-        // interacting with the desktop after a context menu/double-click.
-        state->suppressDesktopFocusUntilClick = false;
-        state->desktopFocusActive = true;
-        state->interactionActive = true;
-        CancelAutoHide(state);
+        if (HandleLeftClickDown(state, hWnd, lParam, false, wParam)) return 0;
         break;
 
     case WM_LBUTTONUP:
         state->interactionActive = false;
         state->dragActive = false;
         StartAutoHide(state);
+        if (state->leftClicks.Up()) return 0;
         break;
 
     case WM_RBUTTONDOWN:
+        state->leftClicks.Reset();
         state->interactionActive = true;
         // Opening the desktop context menu ends the active-desktop state.
         // Keep focus reconciliation suppressed until the next real desktop
@@ -1703,22 +2568,7 @@ LRESULT CALLBACK DesktopListSubclassProc(
         break;
 
     case WM_LBUTTONDBLCLK:
-        // Prefer the native double-click message when the window class
-        // advertises CS_DBLCLKS.
-        if (SupportsNativeDoubleClick(hWnd) &&
-            IsEmptyListPoint(hWnd, lParam)) {
-            // WM_LBUTTONDOWN arrives immediately before WM_LBUTTONDBLCLK and
-            // marks the interaction as active. Clear that transient flag (and
-            // any stale menu state) so the deliberate double-click can hide
-            // the icons.
-            state->contextMenuActive = false;
-            state->interactionActive = false;
-            state->dragActive = false;
-            state->suppressDesktopFocusUntilClick = true;
-            state->desktopFocusActive = false;
-            RequestHideIcons(state);
-            return 0;
-        }
+        if (HandleLeftClickDown(state, hWnd, lParam, false, wParam)) return 0;
         break;
 
     case WM_KILLFOCUS:
@@ -1730,6 +2580,8 @@ LRESULT CALLBACK DesktopListSubclassProc(
     case WM_NCDESTROY:
         // The ListView is going away; forget it so nothing touches a dead
         // HWND. A new one is picked up through CreateWindowExW.
+        StopComposition(state);
+        RemoveMouseOriginObserver(state);
         state->list = nullptr;
         break;
     }
@@ -1753,10 +2605,41 @@ LRESULT CALLBACK DesktopShellSubclassProc(
     if (!state)
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 
+    if (!g_unloading && HandleOwnedPressInput(state, hWnd, uMsg, wParam, lParam)) return 0;
+
+    if (uMsg == g_msgMouseActivationOrigin) {
+        if (wParam == 1) {
+            if (state->inputRoot == reinterpret_cast<HWND>(lParam)) {
+                CancelOwnedPress(state);
+                state->inputRoot = nullptr;
+                state->leftMouseActivationPending = false;
+                state->leftClicks.Reset();
+            }
+        } else RecordLeftMouseActivation(state);
+        return 0;
+    }
+    if (uMsg == g_msgCompositionStatus) {
+        return (state->compositor ? 1 : 0) | (state->retained.ready ? 2 : 0) |
+            (state->compositionFailed ? 4 : 0) |
+            ((state->state == IconState::Showing || state->state == IconState::Hiding) ? 8 : 0) |
+            (g_settings.doubleClickToShow ? 16 : 0) | (state->inputRoot ? 32 : 0) |
+            (state->leftMouseActivationPending ? 64 : 0) |
+            (g_settings.showOnDesktopActivation ? 128 : 0) |
+            (state->marqueeVisible ? 256 : 0) | (state->ownedPress.active ? 512 : 0);
+    }
+    if (uMsg == g_msgWarmComposition) {
+        if (InitializeComposition(state) && !state->retained.ready) RepaintList(state);
+        return 0;
+    }
+
     if (uMsg == g_msgRefresh && wParam == 1) {
         // Settings changed: keep the current visual state, only restart the
         // auto-hide countdown with the new delay.
         CancelAutoHide(state);
+        CancelOwnedPress(state);
+        state->leftClicks.Reset();
+        state->leftMouseActivationPending = false;
+        SyncMouseOriginObserver(state);
         if (!g_settings.autoHideEnabled && state->state != IconState::Visible &&
             state->state != IconState::Showing)
             RequestShowIcons(state);
@@ -1769,6 +2652,7 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         // Hooks that need live desktop objects, applied after Wh_ModInit.
         HookComctl32For(state->list, true);
         EnsureDropTargetHook(state, true);
+        PostMessageW(hWnd, g_msgWarmComposition, 0, 0);
         return 0;
     }
 
@@ -1792,14 +2676,22 @@ LRESULT CALLBACK DesktopShellSubclassProc(
     if (uMsg == g_msgRefresh) {
         HWND newList = FindDesktopList(hWnd);
         if (newList && newList != state->list) {
+            StopComposition(state);
+            state->compositionFailed = false;
             state->list = newList;
             WindhawkUtils::SetWindowSubclassFromAnyThread(
                 state->list, DesktopListSubclassProc, 0);
         } else if (!newList) {
+            StopComposition(state);
+            RemoveMouseOriginObserver(state);
             state->list = nullptr;
         }
 
         if (state->list) {
+            CancelOwnedPress(state);
+            state->leftClicks.Reset();
+            state->leftMouseActivationPending = false;
+            SyncMouseOriginObserver(state);
             KillTimer(hWnd, kTimerAutoHide);
             KillTimer(hWnd, kTimerAnimation);
             KillTimer(hWnd, kTimerMenuCheck);
@@ -1828,6 +2720,7 @@ LRESULT CALLBACK DesktopShellSubclassProc(
                 SetAlpha(state, 0);
                 state->state = IconState::Hidden;
             } else {
+                SetAlpha(state, 255);
                 RepaintList(state);
                 state->state = IconState::Visible;
             }
@@ -1838,12 +2731,9 @@ LRESULT CALLBACK DesktopShellSubclassProc(
             state->desktopFocusActive = false;
             state->autoHideTimerArmed = false;
             state->focusListAfterShow = false;
-            state->manualDoubleClickArmed = false;
-            state->manualClickTime = 0;
-            state->manualClickPoint = {};
-            state->manualClickWindow = nullptr;
             state->menuStartTick = 0;
             state->lastForegroundDesktop = IsDesktopFocusStillActive(state);
+            if (g_initDone) PostMessageW(hWnd, g_msgWarmComposition, 0, 0);
         }
 
         return 0;
@@ -1878,6 +2768,7 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         KillTimer(hWnd, kTimerMenuCheck);
         EndTimerPrecision(state);
         RemoveForegroundHook(state);
+        RemoveMouseOriginObserver(state);
         g_desktopDropTarget = nullptr;
         g_desktopShell = nullptr;
 
@@ -1890,6 +2781,7 @@ LRESULT CALLBACK DesktopShellSubclassProc(
             InvalidateRect(state->list, nullptr, TRUE);
         }
 
+        StopComposition(state);
         FreeOffscreen();
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hWnd, DesktopShellSubclassProc);
@@ -1899,6 +2791,9 @@ LRESULT CALLBACK DesktopShellSubclassProc(
     }
 
     switch (uMsg) {
+    case WM_MOUSEACTIVATE:
+        if (HIWORD(lParam) == WM_LBUTTONDOWN) RecordLeftMouseActivation(state);
+        break;
     case WM_COMMAND:
         // Keyboard accelerators (Ctrl+A, Ctrl+X, Delete, F2, ...) are
         // translated by the desktop's message loop and sent to the view as
@@ -1906,7 +2801,7 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         // While hidden, reveal the icons instead of running the command on
         // items the user can't see.
         if (HIWORD(wParam) == 1 && lParam == 0 &&
-            state->state == IconState::Hidden && !g_unloading) {
+            IsHiddenForInput(state) && !g_unloading) {
             RequestShowIcons(state);
             return 0;
         }
@@ -1917,57 +2812,21 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         break;
 
     case WM_LBUTTONDBLCLK:
-        // Use the native path only when the class actually supports
-        // WM_LBUTTONDBLCLK generation; otherwise WM_LBUTTONDOWN uses the
-        // interval/distance fallback above.
-        if (SupportsNativeDoubleClick(hWnd) &&
-            state->list &&
-            IsEmptyDesktopPoint(state, lParam)) {
-            state->interactionActive = false;
-            state->dragActive = false;
-            state->suppressDesktopFocusUntilClick = true;
-            state->desktopFocusActive = false;
-            RequestHideIcons(state);
-            return 0;
-        }
+        if (HandleLeftClickDown(state, hWnd, lParam, true, wParam)) return 0;
         break;
 
     case WM_LBUTTONDOWN:
-        if (IsManualDoubleClick(state, hWnd, lParam, true) &&
-            (state->state == IconState::Visible ||
-             state->state == IconState::Showing)) {
-            state->interactionActive = false;
-            state->dragActive = false;
-            state->suppressDesktopFocusUntilClick = true;
-            state->desktopFocusActive = false;
-            RequestHideIcons(state);
-            return 0;
-        }
-
-        // A real left-click is the explicit signal that the user resumed
-        // interacting with the desktop after a context menu/double-click.
-        state->suppressDesktopFocusUntilClick = false;
-        state->desktopFocusActive = true;
-        // When SysListView32 is hidden, SHELLDLL_DefView receives the click.
-        // A single click reveals the icons. The next click of a double-click
-        // is then handled by SysListView32 and can hide them again.
-        if (state->state == IconState::Hidden ||
-            state->state == IconState::Hiding) {
-            // The actual show is queued so the current Explorer mouse-message
-            // stack can finish first. Focus is applied from g_msgShow after
-            // the ListView has become visible.
-            RequestShowIcons(state, true);
-        }
-        state->interactionActive = true;
-        CancelAutoHide(state);
+        if (HandleLeftClickDown(state, hWnd, lParam, true, wParam)) return 0;
         break;
 
     case WM_LBUTTONUP:
         state->interactionActive = false;
         StartAutoHide(state);
+        if (state->leftClicks.Up()) return 0;
         break;
 
     case WM_RBUTTONDOWN:
+        state->leftClicks.Reset();
         state->interactionActive = true;
         // Opening the desktop context menu ends the active-desktop state.
         // Keep focus reconciliation suppressed until the next real desktop
@@ -2009,6 +2868,8 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         break;
 
     case WM_NCDESTROY:
+        StopComposition(state);
+        RemoveMouseOriginObserver(state);
         KillTimer(hWnd, kTimerAnimation);
         KillTimer(hWnd, kTimerAutoHide);
         KillTimer(hWnd, kTimerMenuCheck);
@@ -2226,13 +3087,16 @@ BOOL Wh_ModInit() {
     g_msgDragLeave =
         RegisterWindowMessageW(
             L"Windhawk.SmoothDesktop.DragLeave");
+    g_msgWarmComposition = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.WarmComposition");
+    g_msgCompositionStatus = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.CompositionStatus");
+    g_msgMouseActivationOrigin = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.MouseActivationOrigin");
 
     if (!g_msgRefresh ||
         !g_msgShow ||
         !g_msgHide ||
         !g_msgUninit ||
         !g_msgDragEnter ||
-        !g_msgDragLeave) {
+        !g_msgDragLeave || !g_msgWarmComposition || !g_msgCompositionStatus || !g_msgMouseActivationOrigin) {
 
         Wh_Log(
             L"Failed to register messages");
