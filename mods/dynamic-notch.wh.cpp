@@ -13,7 +13,12 @@
 // ==WindhawkModReadme==
 /*
 # Dynamic Notch
-![Dynamic Notch](https://imgur.com/a/UBKOHza)
+
+![Media Tab](https://i.imgur.com/yYu4UhR.png)
+![Audio Tab](https://i.imgur.com/FrwW9pS.png)
+![Shelf Tab](https://i.imgur.com/hGCaFEr.png)
+![Calendar Tab](https://i.imgur.com/1wNEDL7.png)
+![System Tab](https://i.imgur.com/ncwjvD9.png)
 
 A native Windows 11 Dynamic Notch / Dynamic Island tool mod running in a
 dedicated process with hardware-accelerated rounded Acrylic Gaussian blur
