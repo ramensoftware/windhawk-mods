@@ -2,11 +2,11 @@
 // @id              desktop-festive-lights
 // @name            Desktop Festive Lights
 // @description     Animated festive lights around all monitors, sitting behind desktop icons or on top of all windows.
-// @version         1.0
+// @version         1.0.1
 // @author          mwalker212
 // @github          https://github.com/mwalker212
 // @include         windhawk.exe
-// @compilerOptions -ld2d1 -ld3d11 -ldcomp -ldwmapi -luser32 -lole32 -lshell32 -lwtsapi32
+// @compilerOptions -ld2d1 -ld3d11 -ldcomp -ldwmapi -luser32 -lshell32 -lwtsapi32 -lshcore
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
@@ -19,6 +19,8 @@ which will show on top of open windows but won't interfere with any mouse action
 
 Tested on Windows 11 26H2 build 26300.10075.
 
+## Credits
+Desktop wallpaper layer discovery and DirectComposition multi-monitor overlay architecture inspired by [Desktop Weather](https://github.com/mikybuilds/desktop-weather) by [mikybuilds](https://github.com/mikybuilds).
 */
 // ==/WindhawkModReadme==
 // ==WindhawkModSettings==
@@ -44,15 +46,18 @@ Tested on Windows 11 26H2 build 26300.10075.
 - frequency: 50
   $name: Animation Speed / Frequency (%)
   $description: Controls how fast the twinkle or wave animation runs (1 to 100).
-- bulbSpacing: 48
+- bulbSpacing: 80
   $name: Bulb Spacing (px)
-  $description: Distance in pixels between each light bulb along monitor edges.
+  $description: Distance in pixels between each light bulb along monitor edges (24 to 150).
 - showShadowReflection: true
   $name: Wallpaper Shadow & Reflection
   $description: Casts a subtle wire shadow and soft colored glow onto the background.
-- reflectionIntensity: 35
+- reflectionIntensity: 80
   $name: Reflection Intensity (%)
   $description: Subtlety of the colored light reflection (5 to 100).
+- avoidTaskbar: true
+  $name: Avoid Taskbar
+  $description: Keep the light string inside the desktop work area so no edge is hidden behind or drawn over the taskbar.
 */
 // ==/WindhawkModSettings==
 
@@ -64,9 +69,11 @@ Tested on Windows 11 26H2 build 26300.10075.
 #include <dwmapi.h>
 #include <dxgi1_3.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #include <wtsapi32.h>
 #include <wrl/client.h>
 
+#include <windhawk_utils.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -80,10 +87,11 @@ struct {
     std::atomic<int> opacity{90};
     std::atomic<int> pattern{1};
     std::atomic<int> frequency{50};
-    std::atomic<int> bulbSpacing{48};
+    std::atomic<int> bulbSpacing{80};
     std::atomic<bool> showShadowReflection{true};
-    std::atomic<int> reflectionIntensity{35};
+    std::atomic<int> reflectionIntensity{80};
     std::atomic<int> settingsVersion{0};
+    std::atomic<bool> avoidTaskbar{true};
 } g_settings;
 
 static HANDLE g_stopEvent = nullptr;
@@ -113,27 +121,22 @@ static const ColorRGB kBulbPalette[] = {
 static const int kPaletteCount = sizeof(kBulbPalette) / sizeof(kBulbPalette[0]);
 
 void LoadSettings() {
-    PCWSTR layerStr = Wh_GetStringSetting(L"displayLayer");
-    if (layerStr) {
-        g_settings.alwaysOnTop = (wcscmp(layerStr, L"topmost") == 0);
-        Wh_FreeStringSetting(layerStr);
-    }
+    auto layerStr = WindhawkUtils::StringSetting::make(L"displayLayer");
+    g_settings.alwaysOnTop = (wcscmp(layerStr.get(), L"topmost") == 0);
 
     g_settings.opacity = std::clamp(Wh_GetIntSetting(L"opacity"), 10, 100);
     g_settings.frequency = std::clamp(Wh_GetIntSetting(L"frequency"), 1, 100);
     g_settings.bulbSpacing = std::clamp(Wh_GetIntSetting(L"bulbSpacing"), 24, 150);
     g_settings.showShadowReflection = (Wh_GetIntSetting(L"showShadowReflection") != 0);
     g_settings.reflectionIntensity = std::clamp(Wh_GetIntSetting(L"reflectionIntensity"), 5, 100);
+    g_settings.avoidTaskbar = (Wh_GetIntSetting(L"avoidTaskbar") != 0);
 
-    PCWSTR patternStr = Wh_GetStringSetting(L"pattern");
-    if (patternStr) {
-        if (wcscmp(patternStr, L"steady") == 0) g_settings.pattern = 0;
-        else if (wcscmp(patternStr, L"wave") == 0) g_settings.pattern = 2;
-        else if (wcscmp(patternStr, L"alternate") == 0) g_settings.pattern = 3;
-        else if (wcscmp(patternStr, L"sparkle") == 0) g_settings.pattern = 4;
-        else g_settings.pattern = 1;
-        Wh_FreeStringSetting(patternStr);
-    }
+    auto patternStr = WindhawkUtils::StringSetting::make(L"pattern");
+    if (wcscmp(patternStr.get(), L"steady") == 0) g_settings.pattern = 0;
+    else if (wcscmp(patternStr.get(), L"wave") == 0) g_settings.pattern = 2;
+    else if (wcscmp(patternStr.get(), L"alternate") == 0) g_settings.pattern = 3;
+    else if (wcscmp(patternStr.get(), L"sparkle") == 0) g_settings.pattern = 4;
+    else g_settings.pattern = 1;
 
     g_settings.settingsVersion++;
 }
@@ -145,7 +148,10 @@ struct DesktopLayer {
 
 static bool FindDesktopLayer(DesktopLayer* layer) {
     HWND progman = FindWindowW(L"Progman", nullptr);
-    if (!progman) return false;
+    if (!progman) {
+        Wh_Log(L"FindDesktopLayer: Progman window not found");
+        return false;
+    }
 
     SendMessageTimeoutW(progman, 0x052C, 0xD, 0x1, SMTO_ABORTIFHUNG, 1000, nullptr);
     SendMessageTimeoutW(progman, 0x052C, 0, 0, SMTO_ABORTIFHUNG, 1000, nullptr);
@@ -168,7 +174,10 @@ static bool FindDesktopLayer(DesktopLayer* layer) {
         reinterpret_cast<LPARAM>(&wallpaper)
     );
 
-    if (!wallpaper) return false;
+    if (!wallpaper) {
+        Wh_Log(L"FindDesktopLayer: WorkerW wallpaper layer not found; falling back to popup window");
+        return false;
+    }
     *layer = { wallpaper, nullptr };
     return true;
 }
@@ -186,8 +195,8 @@ struct Bulb {
 
 class MonitorLightsOverlay {
 public:
-    MonitorLightsOverlay(const RECT& area, HANDLE stopEvent)
-        : m_area(area), m_stop(stopEvent) {}
+    MonitorLightsOverlay(HMONITOR monitor, const RECT& area, const RECT& work, HANDLE stopEvent)
+        : m_monitor(monitor), m_area(area), m_work(work), m_stop(stopEvent) {}
     ~MonitorLightsOverlay() {
         ReleaseDeviceResources();
         if (m_hwnd && IsWindow(m_hwnd)) {
@@ -205,20 +214,30 @@ private:
     bool BuildSprites();
     void RebuildBulbs();
     void Restack();
+    void UpdateRefreshRate();
+    UINT SyncIntervalFor30Fps() const;
+    bool IsMonitorOccluded() const;
     float ComputeBrightness(const Bulb& b, int index, double timeSec) const;
-    bool Render(double timeSec);
+    bool Render(double timeSec, UINT syncInterval);
 
+    HMONITOR m_monitor;
     RECT m_area;
+    RECT m_work;
     HANDLE m_stop;
     int m_width = 0;
     int m_height = 0;
+    float m_scale = 1.0f;
+    double m_refreshRate = 60.0;
 
     HWND m_hwnd = nullptr;
     bool m_topmost = false;
     bool m_behind = false;
+    bool m_visible = true;
     DesktopLayer m_layer = {};
 
     int m_lastSpacing = -1;
+    bool m_lastAvoidTaskbar = true;
+    int m_renderedVersion = -1;
     std::vector<Bulb> m_bulbs;
     ComPtr<ID2D1PathGeometry> m_wireGeometry;
 
@@ -240,10 +259,122 @@ private:
     ComPtr<ID2D1SolidColorBrush> m_shadowBrush;
 };
 
+void MonitorLightsOverlay::UpdateRefreshRate() {
+    MONITORINFOEXW mi = {};
+    mi.cbSize = sizeof(mi);
+    DEVMODEW dm = {};
+    dm.dmSize = sizeof(dm);
+    if (GetMonitorInfoW(m_monitor, &mi) &&
+        EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) &&
+        dm.dmDisplayFrequency > 1) {
+        m_refreshRate = static_cast<double>(dm.dmDisplayFrequency);
+    }
+}
+
+UINT MonitorLightsOverlay::SyncIntervalFor30Fps() const {
+    int interval = static_cast<int>(std::lround(m_refreshRate / 30.0));
+    return static_cast<UINT>(std::clamp(interval, 1, 4));
+}
+
+bool MonitorLightsOverlay::IsMonitorOccluded() const {
+    MONITORINFO mi = { sizeof(mi) };
+    if (!GetMonitorInfoW(m_monitor, &mi)) return false;
+
+    auto covers = [](const RECT& a, const RECT& b) {
+        return a.left <= b.left && a.top <= b.top &&
+               a.right >= b.right && a.bottom >= b.bottom;
+    };
+
+    HWND fg = GetForegroundWindow();
+    if (fg && !IsIconic(fg) && MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == m_monitor) {
+        wchar_t cls[64];
+        RECT rc;
+        if (GetClassNameW(fg, cls, ARRAYSIZE(cls)) &&
+            wcscmp(cls, kOverlayClass) != 0 &&
+            wcscmp(cls, L"Progman") != 0 &&
+            wcscmp(cls, L"WorkerW") != 0 &&
+            wcscmp(cls, L"Shell_TrayWnd") != 0 &&
+            wcscmp(cls, L"Shell_SecondaryTrayWnd") != 0 &&
+            GetWindowRect(fg, &rc) && covers(rc, mi.rcMonitor)) {
+            LONG style = GetWindowLongW(fg, GWL_STYLE);
+            bool standardMaximized = IsZoomed(fg) && ((style & WS_CAPTION) == WS_CAPTION);
+            if (!standardMaximized) {
+                QUERY_USER_NOTIFICATION_STATE state;
+                if (SUCCEEDED(SHQueryUserNotificationState(&state)) &&
+                    (state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN)) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    struct Search {
+        RECT monitor;
+        RECT work;
+        bool checkMaximized;
+        bool occluded;
+    } search = { mi.rcMonitor, mi.rcWork, !m_topmost, false };
+
+    EnumWindows(
+        [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
+            auto* s = reinterpret_cast<Search*>(lParam);
+            if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
+
+            wchar_t cls[64];
+            if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) ||
+                wcscmp(cls, kOverlayClass) == 0 ||
+                wcscmp(cls, L"Progman") == 0 ||
+                wcscmp(cls, L"WorkerW") == 0 ||
+                wcscmp(cls, L"Shell_TrayWnd") == 0 ||
+                wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
+                return TRUE;
+            }
+
+            LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            if (exStyle & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) {
+                return TRUE;
+            }
+
+            DWORD cloaked = 0;
+            if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) {
+                return TRUE;
+            }
+
+            RECT rc;
+            if (!GetWindowRect(hwnd, &rc)) return TRUE;
+
+            if (rc.left <= s->monitor.left && rc.top <= s->monitor.top &&
+                rc.right >= s->monitor.right && rc.bottom >= s->monitor.bottom) {
+                LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+                bool zoomed = IsZoomed(hwnd) && ((style & WS_CAPTION) == WS_CAPTION);
+                s->occluded = zoomed ? s->checkMaximized : true;
+                return FALSE;
+            }
+
+            if (s->checkMaximized && IsZoomed(hwnd) &&
+                rc.left <= s->work.left && rc.top <= s->work.top &&
+                rc.right >= s->work.right && rc.bottom >= s->work.bottom) {
+                s->occluded = true;
+                return FALSE;
+            }
+
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&search)
+    );
+
+    return search.occluded;
+}
+
 bool MonitorLightsOverlay::Create() {
     m_width = m_area.right - m_area.left;
     m_height = m_area.bottom - m_area.top;
     if (m_width <= 0 || m_height <= 0) return false;
+
+    UINT dpiX = 96, dpiY = 96;
+    if (SUCCEEDED(GetDpiForMonitor(m_monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY))) {
+        m_scale = std::max(dpiX, 96u) / 96.0f;
+    }
 
     HINSTANCE instance = GetModuleHandleW(nullptr);
     m_topmost = g_settings.alwaysOnTop.load();
@@ -285,30 +416,107 @@ bool MonitorLightsOverlay::Create() {
         }
     }
 
-    if (!m_hwnd || !CreateDeviceResources()) {
+    if (!m_hwnd) {
+        Wh_Log(L"CreateWindowExW failed (behind=%d, err=%lu)", m_behind, GetLastError());
+        return false;
+    }
+    if (!CreateDeviceResources()) {
         return false;
     }
 
+    UpdateRefreshRate();
     RebuildBulbs();
     ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
     Restack();
+    m_visible = true;
     return true;
 }
 
+static HWND LowestOpenPopup(HWND excludeHwnd) {
+    struct Search {
+        HWND exclude;
+        HWND lowest;
+    } search = { excludeHwnd, nullptr };
+
+    EnumWindows(
+        [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
+            auto* s = reinterpret_cast<Search*>(lParam);
+            if (hwnd == s->exclude || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
+                return TRUE;
+            }
+
+            LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            if (!(exStyle & WS_EX_TOPMOST)) {
+                // Topmost windows precede non-topmost windows in EnumWindows order
+                return FALSE;
+            }
+
+            wchar_t cls[64];
+            if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) ||
+                wcscmp(cls, kOverlayClass) == 0 ||
+                wcscmp(cls, L"Shell_TrayWnd") == 0 ||
+                wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
+                return TRUE;
+            }
+
+            LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+            bool isMenuOrTooltip = (wcscmp(cls, L"#32768") == 0) ||
+                                   (wcscmp(cls, L"tooltips_class32") == 0) ||
+                                   (wcsstr(cls, L"Xaml_WindowedPopupClass") != nullptr);
+            bool isPopup = ((style & WS_POPUP) != 0) &&
+                           ((exStyle & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0);
+
+            if (isMenuOrTooltip || isPopup) {
+                s->lowest = hwnd;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&search)
+    );
+
+    return search.lowest;
+}
+
+static HWND WindowAboveOverlay(HWND hwnd) {
+    wchar_t cls[64];
+    for (HWND cur = GetWindow(hwnd, GW_HWNDPREV); cur; cur = GetWindow(cur, GW_HWNDPREV)) {
+        if (GetClassNameW(cur, cls, ARRAYSIZE(cls)) && wcscmp(cls, kOverlayClass) == 0) {
+            continue;
+        }
+        return cur;
+    }
+    return nullptr;
+}
+
 void MonitorLightsOverlay::Restack() {
-    if (!m_hwnd) return;
+    if (!m_hwnd || !m_visible) return;
+
     if (m_behind) {
         HWND after = m_layer.icons ? m_layer.icons : HWND_TOP;
-        if (GetWindow(m_hwnd, GW_HWNDPREV) != after) {
+        HWND above = WindowAboveOverlay(m_hwnd);
+        bool correctlyPlaced = m_layer.icons ? (above == m_layer.icons) : (above == nullptr);
+        if (!correctlyPlaced) {
             SetWindowPos(m_hwnd, after, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         }
     } else if (m_topmost) {
-        SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        HWND popup = LowestOpenPopup(m_hwnd);
+        HWND above = WindowAboveOverlay(m_hwnd);
+        if (popup) {
+            if (above != popup) {
+                SetWindowPos(m_hwnd, popup, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+        } else {
+            LONG exStyle = GetWindowLongW(m_hwnd, GWL_EXSTYLE);
+            if (!(exStyle & WS_EX_TOPMOST) || above != nullptr) {
+                SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+        }
     } else {
         HWND progman = FindWindowW(L"Progman", nullptr);
-        if (progman) {
+        if (progman && WindowAboveOverlay(m_hwnd) != progman) {
             SetWindowPos(m_hwnd, progman, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
@@ -321,27 +529,33 @@ bool MonitorLightsOverlay::CreateDeviceResources() {
                                    flags, nullptr, 0, D3D11_SDK_VERSION,
                                    &m_d3dDevice, nullptr, nullptr);
     if (FAILED(hr)) {
+        Wh_Log(L"Hardware D3D11CreateDevice failed (0x%08X), trying WARP", hr);
         hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags,
                                nullptr, 0, D3D11_SDK_VERSION, &m_d3dDevice,
                                nullptr, nullptr);
     }
-    if (FAILED(hr)) return false;
+    if (FAILED(hr)) {
+        Wh_Log(L"WARP D3D11CreateDevice failed (0x%08X)", hr);
+        return false;
+    }
 
     ComPtr<IDXGIDevice> dxgiDevice;
     ComPtr<IDXGIAdapter> adapter;
     ComPtr<IDXGIFactory2> dxgiFactory;
-    if (FAILED(m_d3dDevice.As(&dxgiDevice)) ||
-        FAILED(dxgiDevice->GetAdapter(&adapter)) ||
-        FAILED(adapter->GetParent(IID_PPV_ARGS(&dxgiFactory)))) {
+    if (FAILED(hr = m_d3dDevice.As(&dxgiDevice)) ||
+        FAILED(hr = dxgiDevice->GetAdapter(&adapter)) ||
+        FAILED(hr = adapter->GetParent(IID_PPV_ARGS(&dxgiFactory)))) {
+        Wh_Log(L"DXGI factory acquisition failed (0x%08X)", hr);
         return false;
     }
 
     D2D1_FACTORY_OPTIONS options = {};
-    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,
-                                 __uuidof(ID2D1Factory1), &options,
-                                 reinterpret_cast<void**>(m_d2dFactory.GetAddressOf()))) ||
-        FAILED(m_d2dFactory->CreateDevice(dxgiDevice.Get(), &m_d2dDevice)) ||
-        FAILED(m_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &m_ctx))) {
+    if (FAILED(hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,
+                                      __uuidof(ID2D1Factory1), &options,
+                                      reinterpret_cast<void**>(m_d2dFactory.GetAddressOf()))) ||
+        FAILED(hr = m_d2dFactory->CreateDevice(dxgiDevice.Get(), &m_d2dDevice)) ||
+        FAILED(hr = m_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &m_ctx))) {
+        Wh_Log(L"Direct2D device context creation failed (0x%08X)", hr);
         return false;
     }
 
@@ -356,7 +570,9 @@ bool MonitorLightsOverlay::CreateDeviceResources() {
     desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
     desc.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
 
-    if (FAILED(dxgiFactory->CreateSwapChainForComposition(m_d3dDevice.Get(), &desc, nullptr, &m_swapChain))) {
+    hr = dxgiFactory->CreateSwapChainForComposition(m_d3dDevice.Get(), &desc, nullptr, &m_swapChain);
+    if (FAILED(hr)) {
+        Wh_Log(L"CreateSwapChainForComposition failed (0x%08X)", hr);
         return false;
     }
 
@@ -366,32 +582,43 @@ bool MonitorLightsOverlay::CreateDeviceResources() {
         m_frameWait = swapChain2->GetFrameLatencyWaitableObject();
     }
 
-    if (FAILED(DCompositionCreateDevice(dxgiDevice.Get(), IID_PPV_ARGS(&m_dcompDevice))) ||
-        FAILED(m_dcompDevice->CreateTargetForHwnd(m_hwnd, TRUE, &m_dcompTarget)) ||
-        FAILED(m_dcompDevice->CreateVisual(&m_dcompVisual)) ||
-        FAILED(m_dcompVisual->SetContent(m_swapChain.Get())) ||
-        FAILED(m_dcompTarget->SetRoot(m_dcompVisual.Get())) ||
-        FAILED(m_dcompDevice->Commit())) {
+    if (FAILED(hr = DCompositionCreateDevice(dxgiDevice.Get(), IID_PPV_ARGS(&m_dcompDevice))) ||
+        FAILED(hr = m_dcompDevice->CreateTargetForHwnd(m_hwnd, TRUE, &m_dcompTarget)) ||
+        FAILED(hr = m_dcompDevice->CreateVisual(&m_dcompVisual)) ||
+        FAILED(hr = m_dcompVisual->SetContent(m_swapChain.Get())) ||
+        FAILED(hr = m_dcompTarget->SetRoot(m_dcompVisual.Get())) ||
+        FAILED(hr = m_dcompDevice->Commit())) {
+        Wh_Log(L"DirectComposition initialization failed (0x%08X)", hr);
         return false;
     }
 
     ComPtr<IDXGISurface> surface;
-    if (FAILED(m_swapChain->GetBuffer(0, IID_PPV_ARGS(&surface)))) return false;
+    if (FAILED(hr = m_swapChain->GetBuffer(0, IID_PPV_ARGS(&surface)))) {
+        Wh_Log(L"SwapChain GetBuffer failed (0x%08X)", hr);
+        return false;
+    }
 
     D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
         D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)
     );
-    if (FAILED(m_ctx->CreateBitmapFromDxgiSurface(surface.Get(), &props, &m_targetBitmap))) {
+    if (FAILED(hr = m_ctx->CreateBitmapFromDxgiSurface(surface.Get(), &props, &m_targetBitmap))) {
+        Wh_Log(L"CreateBitmapFromDxgiSurface failed (0x%08X)", hr);
         return false;
     }
 
-    if (FAILED(m_ctx->CreateSolidColorBrush(D2D1::ColorF(0.09f, 0.21f, 0.12f, 0.92f), &m_wireBrush)) ||
-        FAILED(m_ctx->CreateSolidColorBrush(D2D1::ColorF(0.03f, 0.04f, 0.06f, 0.22f), &m_shadowBrush))) {
+    if (FAILED(hr = m_ctx->CreateSolidColorBrush(D2D1::ColorF(0.09f, 0.21f, 0.12f, 0.92f), &m_wireBrush)) ||
+        FAILED(hr = m_ctx->CreateSolidColorBrush(D2D1::ColorF(0.03f, 0.04f, 0.06f, 0.22f), &m_shadowBrush))) {
+        Wh_Log(L"CreateSolidColorBrush failed (0x%08X)", hr);
         return false;
     }
 
-    return BuildSprites();
+    if (!BuildSprites()) {
+        Wh_Log(L"BuildSprites failed");
+        return false;
+    }
+
+    return true;
 }
 
 void MonitorLightsOverlay::ReleaseDeviceResources() {
@@ -418,6 +645,7 @@ void MonitorLightsOverlay::ReleaseDeviceResources() {
     m_d3dDevice.Reset();
 }
 
+// Rasterizes cached halo and bulb bitmaps at the monitor's physical DPI scale
 bool MonitorLightsOverlay::BuildSprites() {
     D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
         D2D1_BITMAP_OPTIONS_TARGET,
@@ -427,11 +655,16 @@ bool MonitorLightsOverlay::BuildSprites() {
     ComPtr<ID2D1SolidColorBrush> brush;
     if (FAILED(m_ctx->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &brush))) return false;
 
+    const float s = m_scale;
+    const UINT32 haloPx = static_cast<UINT32>(std::lround(64.0f * s));
+    const float haloHalf = haloPx / 2.0f;
+    const UINT32 bulbW = static_cast<UINT32>(std::lround(32.0f * s));
+    const UINT32 bulbH = static_cast<UINT32>(std::lround(24.0f * s));
+
     for (int i = 0; i < kPaletteCount; i++) {
         ColorRGB col = kBulbPalette[i];
 
-        constexpr UINT32 kHaloSize = 64;
-        if (FAILED(m_ctx->CreateBitmap(D2D1::SizeU(kHaloSize, kHaloSize), nullptr, 0, &props, &m_haloSprites[i]))) {
+        if (FAILED(m_ctx->CreateBitmap(D2D1::SizeU(haloPx, haloPx), nullptr, 0, &props, &m_haloSprites[i]))) {
             return false;
         }
         D2D1_GRADIENT_STOP stops[] = {
@@ -443,35 +676,35 @@ bool MonitorLightsOverlay::BuildSprites() {
         ComPtr<ID2D1RadialGradientBrush> radBrush;
         if (FAILED(m_ctx->CreateGradientStopCollection(stops, 3, &stopColl)) ||
             FAILED(m_ctx->CreateRadialGradientBrush(
-                D2D1::RadialGradientBrushProperties({32.0f, 32.0f}, {0, 0}, 32.0f, 32.0f),
+                D2D1::RadialGradientBrushProperties({haloHalf, haloHalf}, {0, 0}, haloHalf, haloHalf),
                 stopColl.Get(), &radBrush))) {
             return false;
         }
         m_ctx->SetTarget(m_haloSprites[i].Get());
         m_ctx->BeginDraw();
         m_ctx->Clear(D2D1::ColorF(0, 0, 0, 0));
-        m_ctx->FillRectangle(D2D1::RectF(0, 0, 64, 64), radBrush.Get());
+        m_ctx->FillRectangle(D2D1::RectF(0, 0, static_cast<float>(haloPx), static_cast<float>(haloPx)), radBrush.Get());
         if (FAILED(m_ctx->EndDraw())) return false;
 
         auto renderBulbSprite = [&](ComPtr<ID2D1Bitmap1>& outBmp, bool lit) -> bool {
-            if (FAILED(m_ctx->CreateBitmap(D2D1::SizeU(32, 24), nullptr, 0, &props, &outBmp))) return false;
+            if (FAILED(m_ctx->CreateBitmap(D2D1::SizeU(bulbW, bulbH), nullptr, 0, &props, &outBmp))) return false;
             m_ctx->SetTarget(outBmp.Get());
             m_ctx->BeginDraw();
             m_ctx->Clear(D2D1::ColorF(0, 0, 0, 0));
 
             brush->SetColor(D2D1::ColorF(0.11f, 0.23f, 0.14f, 0.96f));
-            m_ctx->FillRectangle(D2D1::RectF(4.0f, 8.5f, 10.0f, 15.5f), brush.Get());
+            m_ctx->FillRectangle(D2D1::RectF(4.0f * s, 8.5f * s, 10.0f * s, 15.5f * s), brush.Get());
 
             brush->SetColor(D2D1::ColorF(col.r, col.g, col.b, lit ? 0.98f : 0.42f));
-            m_ctx->FillEllipse(D2D1::Ellipse({16.5f, 12.0f}, 7.5f, 5.0f), brush.Get());
+            m_ctx->FillEllipse(D2D1::Ellipse({16.5f * s, 12.0f * s}, 7.5f * s, 5.0f * s), brush.Get());
 
             if (lit) {
                 brush->SetColor(D2D1::ColorF(1.0f, 0.98f, 0.92f, 0.92f));
-                m_ctx->FillEllipse(D2D1::Ellipse({16.5f, 12.0f}, 4.2f, 2.2f), brush.Get());
+                m_ctx->FillEllipse(D2D1::Ellipse({16.5f * s, 12.0f * s}, 4.2f * s, 2.2f * s), brush.Get());
             }
 
             brush->SetColor(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.45f));
-            m_ctx->FillEllipse(D2D1::Ellipse({14.5f, 9.4f}, 3.0f, 1.0f), brush.Get());
+            m_ctx->FillEllipse(D2D1::Ellipse({14.5f * s, 9.4f * s}, 3.0f * s, 1.0f * s), brush.Get());
 
             return SUCCEEDED(m_ctx->EndDraw());
         };
@@ -490,19 +723,24 @@ void MonitorLightsOverlay::RebuildBulbs() {
     m_bulbs.clear();
     m_wireGeometry.Reset();
 
+    const float s = m_scale;
     int spacingVal = g_settings.bulbSpacing.load();
+    bool avoidTaskbar = g_settings.avoidTaskbar.load();
     m_lastSpacing = spacingVal;
-    float spacing = static_cast<float>(spacingVal);
+    m_lastAvoidTaskbar = avoidTaskbar;
+    float spacing = spacingVal * s;
 
     std::mt19937 rng(1337 ^ static_cast<uint32_t>(m_area.left * 31 + m_area.top));
     std::uniform_real_distribution<float> phaseDist(0.0f, 6.28318f);
     std::uniform_real_distribution<float> speedDist(0.75f, 1.35f);
 
-    float left = 0.0f;
-    float top = 0.0f;
-    float right = static_cast<float>(m_width);
-    float bottom = static_cast<float>(m_height);
-    float margin = 12.0f;
+    float left = avoidTaskbar ? static_cast<float>(m_work.left - m_area.left) : 0.0f;
+    float top = avoidTaskbar ? static_cast<float>(m_work.top - m_area.top) : 0.0f;
+    float right = avoidTaskbar ? static_cast<float>(m_work.right - m_area.left) : static_cast<float>(m_width);
+    float bottom = avoidTaskbar ? static_cast<float>(m_work.bottom - m_area.top) : static_cast<float>(m_height);
+    float margin = 12.0f * s;
+    float sagAmp = 5.0f * s;
+    float waveLen = 240.0f * s;
     int colorIdx = 0;
 
     auto addEdge = [&](float x1, float y1, float x2, float y2, float baseRad) {
@@ -512,7 +750,7 @@ void MonitorLightsOverlay::RebuildBulbs() {
         int count = std::max(1, static_cast<int>(len / spacing));
         for (int i = 0; i < count; i++) {
             float t = (i + 0.5f) / count;
-            float sag = std::sin(t * 3.14159f * std::max(1.0f, len / 240.0f)) * 5.0f;
+            float sag = std::sin(t * 3.14159f * std::max(1.0f, len / waveLen)) * sagAmp;
             Bulb b;
             b.x = x1 + dx * t + (baseRad == 0.0f ? sag : (baseRad == 3.14159f ? -sag : 0.0f));
             b.y = y1 + dy * t + (baseRad == 1.5708f ? sag : (baseRad == -1.5708f ? -sag : 0.0f));
@@ -572,11 +810,15 @@ float MonitorLightsOverlay::ComputeBrightness(const Bulb& b, int index, double t
     }
 }
 
-bool MonitorLightsOverlay::Render(double timeSec) {
-    if (g_settings.bulbSpacing.load() != m_lastSpacing) {
+bool MonitorLightsOverlay::Render(double timeSec, UINT syncInterval) {
+    if (g_settings.bulbSpacing.load() != m_lastSpacing ||
+        g_settings.avoidTaskbar.load() != m_lastAvoidTaskbar) {
         RebuildBulbs();
     }
 
+    const float s = m_scale;
+    const float bulbW = static_cast<float>(std::lround(32.0f * s));
+    const float bulbH = static_cast<float>(std::lround(24.0f * s));
     float masterAlpha = g_settings.opacity.load() / 100.0f;
     bool showRefl = g_settings.showShadowReflection.load();
     float reflScale = g_settings.reflectionIntensity.load() / 100.0f;
@@ -589,20 +831,19 @@ bool MonitorLightsOverlay::Render(double timeSec) {
     // 1. Subtle wire drop shadow
     if (showRefl && m_wireGeometry) {
         m_shadowBrush->SetOpacity(masterAlpha);
-        m_ctx->SetTransform(D2D1::Matrix3x2F::Translation(3.0f, 4.5f));
-        m_ctx->DrawGeometry(m_wireGeometry.Get(), m_shadowBrush.Get(), 3.2f);
+        m_ctx->SetTransform(D2D1::Matrix3x2F::Translation(3.0f * s, 4.5f * s));
+        m_ctx->DrawGeometry(m_wireGeometry.Get(), m_shadowBrush.Get(), 3.2f * s);
         m_ctx->SetTransform(D2D1::Matrix3x2F::Identity());
     }
 
     // 2. Green cable wire
     if (m_wireGeometry) {
         m_wireBrush->SetOpacity(masterAlpha);
-        m_ctx->DrawGeometry(m_wireGeometry.Get(), m_wireBrush.Get(), 2.4f);
+        m_ctx->DrawGeometry(m_wireGeometry.Get(), m_wireBrush.Get(), 2.4f * s);
     }
 
-    // 3. Stamp cached GPU sprites for halos & bulbs
+    // 3. Stamp cached DPI-scaled GPU sprites for halos & bulbs
     for (size_t i = 0; i < m_bulbs.size(); i++) {
-        // Reset transform before drawing each halo so previous bulb's rotation does not leak
         m_ctx->SetTransform(D2D1::Matrix3x2F::Identity());
 
         const Bulb& b = m_bulbs[i];
@@ -610,9 +851,9 @@ bool MonitorLightsOverlay::Render(double timeSec) {
 
         // Subtle wallpaper reflection halo centered on the glass bulb tip
         if (showRefl && brightness > 0.20f) {
-            float radius = 15.0f + brightness * 8.0f;
-            float hx = b.x + b.cosA * 12.5f;
-            float hy = b.y + b.sinA * 12.5f;
+            float radius = (15.0f + brightness * 8.0f) * s;
+            float hx = b.x + b.cosA * (12.5f * s);
+            float hy = b.y + b.sinA * (12.5f * s);
             float haloAlpha = std::min(1.0f, brightness * reflScale * 2.0f) * masterAlpha;
             if (haloAlpha > 0.01f) {
                 m_ctx->DrawBitmap(
@@ -623,33 +864,42 @@ bool MonitorLightsOverlay::Render(double timeSec) {
             }
         }
 
-        // Rotate around socket base (4, 12) in sprite space and translate to (b.x, b.y)
+        // Rotate around scaled socket base (4 * s, 12 * s) in sprite space and translate to (b.x, b.y)
         m_ctx->SetTransform(
-            D2D1::Matrix3x2F::Translation(-4.0f, -12.0f) *
+            D2D1::Matrix3x2F::Translation(-4.0f * s, -12.0f * s) *
             D2D1::Matrix3x2F::Rotation(b.angleDeg) *
             D2D1::Matrix3x2F::Translation(b.x, b.y)
         );
 
         m_ctx->DrawBitmap(
             m_bulbDimSprites[b.colorIndex].Get(),
-            D2D1::RectF(0, 0, 32.0f, 24.0f),
+            D2D1::RectF(0, 0, bulbW, bulbH),
             masterAlpha, D2D1_INTERPOLATION_MODE_LINEAR
         );
 
         if (brightness > 0.05f) {
             m_ctx->DrawBitmap(
                 m_bulbLitSprites[b.colorIndex].Get(),
-                D2D1::RectF(0, 0, 32.0f, 24.0f),
+                D2D1::RectF(0, 0, bulbW, bulbH),
                 brightness * masterAlpha, D2D1_INTERPOLATION_MODE_LINEAR
             );
         }
     }
 
     m_ctx->SetTransform(D2D1::Matrix3x2F::Identity());
-    if (FAILED(m_ctx->EndDraw())) return false;
+    HRESULT hr = m_ctx->EndDraw();
+    if (FAILED(hr)) {
+        Wh_Log(L"ID2D1DeviceContext::EndDraw failed (0x%08X)", hr);
+        return false;
+    }
 
-    HRESULT hr = m_swapChain->Present(2, 0);
-    return SUCCEEDED(hr) || hr == DXGI_STATUS_OCCLUDED;
+    hr = m_swapChain->Present(syncInterval, 0);
+    if (FAILED(hr)) {
+        Wh_Log(L"IDXGISwapChain::Present failed (0x%08X)", hr);
+        return false;
+    }
+
+    return true;
 }
 
 int MonitorLightsOverlay::Run() {
@@ -658,57 +908,102 @@ int MonitorLightsOverlay::Run() {
     QueryPerformanceCounter(&start);
 
     double nextCheck = 0.0;
+    double nextLayerSearch = 5.0;
+    double nextFrameTime = 0.0;
     bool waitingForFrame = false;
+    bool occluded = false;
+
+    auto waitAndPump = [&](HANDLE extraHandle, DWORD timeoutMs) -> bool {
+        HANDLE handles[2] = { m_stop, extraHandle };
+        DWORD count = extraHandle ? 2 : 1;
+        DWORD res = MsgWaitForMultipleObjects(count, handles, FALSE, timeoutMs, QS_ALLINPUT);
+        if (res == WAIT_OBJECT_0) return false;
+        if (extraHandle && (res == WAIT_OBJECT_0 + 1 || res == WAIT_TIMEOUT)) {
+            waitingForFrame = false;
+        }
+
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        return true;
+    };
 
     for (;;) {
         QueryPerformanceCounter(&now);
         double elapsed = static_cast<double>(now.QuadPart - start.QuadPart) / freq.QuadPart;
 
         if (waitingForFrame) {
-            HANDLE handles[2] = { m_stop, m_frameWait };
-            DWORD res = MsgWaitForMultipleObjects(2, handles, FALSE, 100, QS_ALLINPUT);
-            if (res == WAIT_OBJECT_0) return 0;
-            waitingForFrame = false;
-
-            MSG msg;
-            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
+            if (!waitAndPump(m_frameWait, 100)) return 0;
             continue;
         }
 
         if (elapsed >= nextCheck) {
             nextCheck = elapsed + 1.0;
             if (!IsWindow(m_hwnd) || (m_behind && !IsWindow(m_layer.parent))) {
+                Wh_Log(L"Overlay or desktop parent window closed; recreating");
                 return 2;
             }
             if (g_settings.alwaysOnTop.load() != m_topmost) {
                 return 1;
             }
-            if (!m_topmost && !m_behind) {
+            if (!m_topmost && !m_behind && elapsed >= nextLayerSearch) {
+                nextLayerSearch = elapsed + 5.0;
                 DesktopLayer test;
                 if (FindDesktopLayer(&test)) return 1;
             }
+            UpdateRefreshRate();
+            occluded = IsMonitorOccluded();
             Restack();
         }
 
-        if (g_locked.load() || g_displayOff.load()) {
-            if (WaitForSingleObject(m_stop, 250) == WAIT_OBJECT_0) return 0;
+        bool paused = g_locked.load() || g_displayOff.load() || occluded;
+        if (paused != !m_visible) {
+            m_visible = !paused;
+            ShowWindow(m_hwnd, m_visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+            if (m_visible) {
+                m_renderedVersion = -1;
+                Restack();
+            }
+        }
+        if (!m_visible) {
+            if (!waitAndPump(nullptr, 250)) return 0;
             continue;
         }
 
-        if (!Render(elapsed)) {
+        int currentVersion = g_settings.settingsVersion.load();
+        bool isSteady = (g_settings.pattern.load() == 0);
+        if (isSteady && m_renderedVersion == currentVersion) {
+            // Static image: DirectComposition keeps displaying the last presented frame
+            if (!waitAndPump(nullptr, 200)) return 0;
+            continue;
+        }
+
+        if (!isSteady && elapsed < nextFrameTime) {
+            DWORD waitMs = static_cast<DWORD>(std::max(1.0, (nextFrameTime - elapsed) * 1000.0));
+            if (!waitAndPump(nullptr, waitMs)) return 0;
+            continue;
+        }
+
+        UINT sync = SyncIntervalFor30Fps();
+        if (!Render(elapsed, sync)) {
+            Wh_Log(L"Render failed; recreating device resources");
             ReleaseDeviceResources();
             if (!CreateDeviceResources()) return 2;
             RebuildBulbs();
+            m_renderedVersion = -1;
             continue;
         }
 
+        m_renderedVersion = currentVersion;
+        if (!isSteady) {
+            nextFrameTime = elapsed + (1.0 / 30.0) - 0.002;
+        }
         if (m_frameWait) {
             waitingForFrame = true;
         } else {
-            if (WaitForSingleObject(m_stop, 33) == WAIT_OBJECT_0) return 0;
+            if (!waitAndPump(nullptr, 33)) return 0;
         }
     }
 }
@@ -740,6 +1035,8 @@ LRESULT CALLBACK ListenerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
 struct MonitorInfoItem {
     HMONITOR monitor;
     RECT area;
+    RECT work;
+    UINT dpi;
     HANDLE stop;
 };
 
@@ -751,7 +1048,9 @@ static std::vector<MonitorInfoItem> ListMonitors() {
             auto* out = reinterpret_cast<std::vector<MonitorInfoItem>*>(lParam);
             MONITORINFO mi = { sizeof(mi) };
             if (GetMonitorInfoW(hMon, &mi)) {
-                out->push_back({ hMon, mi.rcMonitor, nullptr });
+                UINT dpiX = 96, dpiY = 96;
+                GetDpiForMonitor(hMon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
+                out->push_back({ hMon, mi.rcMonitor, mi.rcWork, dpiX, nullptr });
             }
             return TRUE;
         },
@@ -763,7 +1062,12 @@ static std::vector<MonitorInfoItem> ListMonitors() {
 static bool SameMonitors(const std::vector<MonitorInfoItem>& a, const std::vector<MonitorInfoItem>& b) {
     if (a.size() != b.size()) return false;
     for (size_t i = 0; i < a.size(); i++) {
-        if (a[i].monitor != b[i].monitor || !EqualRect(&a[i].area, &b[i].area)) return false;
+        if (a[i].monitor != b[i].monitor ||
+            !EqualRect(&a[i].area, &b[i].area) ||
+            !EqualRect(&a[i].work, &b[i].work) ||
+            a[i].dpi != b[i].dpi) {
+            return false;
+        }
     }
     return true;
 }
@@ -773,7 +1077,7 @@ DWORD WINAPI MonitorWorkerThread(LPVOID param) {
     for (;;) {
         int res = 2;
         {
-            MonitorLightsOverlay overlay(item.area, item.stop);
+            MonitorLightsOverlay overlay(item.monitor, item.area, item.work, item.stop);
             if (overlay.Create()) {
                 res = overlay.Run();
             }
@@ -813,10 +1117,12 @@ DWORD WINAPI MainSupervisorThread(LPVOID) {
         HANDLE batchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         std::vector<HANDLE> threads;
 
-        for (auto& m : monitors) {
-            m.stop = batchStop;
-            if (HANDLE th = CreateThread(nullptr, 0, MonitorWorkerThread, &m, 0, nullptr)) {
-                threads.push_back(th);
+        if (batchStop) {
+            for (auto& m : monitors) {
+                m.stop = batchStop;
+                if (HANDLE th = CreateThread(nullptr, 0, MonitorWorkerThread, &m, 0, nullptr)) {
+                    threads.push_back(th);
+                }
             }
         }
 
@@ -863,13 +1169,6 @@ DWORD WINAPI MainSupervisorThread(LPVOID) {
 // ============================================================================
 // Windhawk Tool Mod Boilerplate
 // ============================================================================
-bool g_isToolModProcessLauncher = false;
-HANDLE g_toolModProcessMutex = nullptr;
-
-void WINAPI EntryPoint_Hook() {
-    ExitThread(0);
-}
-
 BOOL WhTool_ModInit() {
     LoadSettings();
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -897,9 +1196,32 @@ void WhTool_ModUninit() {
     g_stopEvent = nullptr;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
 BOOL Wh_ModInit() {
     DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
 
@@ -907,8 +1229,11 @@ BOOL Wh_ModInit() {
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
     int argc;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return FALSE;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
 
     for (int i = 1; i < argc; i++) {
         if (wcscmp(argv[i], L"-service") == 0 ||
@@ -928,66 +1253,124 @@ BOOL Wh_ModInit() {
             break;
         }
     }
+
     LocalFree(argv);
 
-    if (isExcluded) return FALSE;
+    if (isExcluded) {
+        return FALSE;
+    }
 
     if (isCurrentToolModProcess) {
-        g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
         if (!WhTool_ModInit()) {
             ExitProcess(1);
         }
 
-        IMAGE_DOS_HEADER* dosHeader = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
-        IMAGE_NT_HEADERS* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
-        void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) + ntHeaders->OptionalHeader.AddressOfEntryPoint;
-        Wh_SetFunctionHook(entryPoint, reinterpret_cast<void*>(EntryPoint_Hook), nullptr);
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
-    if (isToolModProcess) return FALSE;
+    if (isToolModProcess) {
+        return FALSE;
+    }
 
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) return;
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
 
     WCHAR currentProcessPath[MAX_PATH];
-    DWORD len = GetModuleFileNameW(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath));
-    if (len == 0 || len == ARRAYSIZE(currentProcessPath)) return;
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
 
-    WCHAR commandLine[MAX_PATH + 128];
-    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
 
     using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
-        BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto pCreateProcessInternalW = reinterpret_cast<CreateProcessInternalW_t>(
-        GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "CreateProcessInternalW"));
-    if (!pCreateProcessInternalW) return;
-
-    STARTUPINFOW si = { sizeof(si) };
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION pi;
-    if (pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr,
-                                FALSE, NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr)) {
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
     }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    if (!g_isToolModProcessLauncher) WhTool_ModSettingsChanged();
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (!g_isToolModProcessLauncher) {
-        WhTool_ModUninit();
-        ExitProcess(0);
+    if (g_isToolModProcessLauncher) {
+        return;
     }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
