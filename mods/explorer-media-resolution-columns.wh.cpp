@@ -1945,7 +1945,7 @@ bool HookWindowsStorageSymbols() {
     }
 
     // clang-format off
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK windowsStorageDllHooks[] = {
         {
             {LR"(public: virtual long __cdecl CFSFolder::MapColumnToSCID(unsigned int,struct _tagpropertykey *))"},
             &CFSFolder_MapColumnToSCID_Original,
@@ -1981,7 +1981,8 @@ bool HookWindowsStorageSymbols() {
     };
     // clang-format on
 
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+    return WindhawkUtils::HookSymbols(module, windowsStorageDllHooks,
+                                     ARRAYSIZE(windowsStorageDllHooks));
 }
 
 bool HookPropsys() {
