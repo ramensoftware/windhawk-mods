@@ -2,12 +2,52 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-01T14:01:51.000Z</updated>
+    <updated>2026-12-01T15:04:06.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Touchpad Swipe Navigation 1.0]]></title>
+        <id>https://windhawk.net/mods/explorer-touchpad-swipe-nav#f01f981cfc126e4b40faffa469e48c9ebe62e27b</id>
+        <link href="https://windhawk.net/mods/explorer-touchpad-swipe-nav"/>
+        <updated>2026-12-01T15:04:06.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer Touchpad Swipe Navigation</h1>
+<p>Swipe sideways on your precision touchpad to go <strong>Back</strong> and <strong>Forward</strong> in File Explorer, just like in Chrome, Edge and macOS.</p>
+<p>Windows has no built-in two-finger swipe for this in File Explorer, and the three-finger one needs a gesture you may already use for something else. This mod adds it.</p>
+<h2>Usage</h2>
+<p>Place the mouse pointer over a File Explorer window and swipe sideways with two fingers:</p>
+<ul>
+<li>Fingers moving <strong>right</strong> → <strong>Back</strong></li>
+<li>Fingers moving <strong>left</strong> → <strong>Forward</strong></li>
+</ul>
+<p>The swipe only works over File Explorer windows. Other programs, such as browsers, keep handling their own gestures.</p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Number of fingers</strong>: 2 (default), 3 or 4. For 3 or 4 fingers, set the matching swipe in <em>Settings → Bluetooth &amp; devices → Touchpad</em> to <strong>Nothing</strong>, otherwise Windows reacts to it as well.</li>
+<li><strong>Swipe distance</strong>: how far the fingers must travel sideways, as a percentage of the touchpad width. Lower is more sensitive. Default: 15.</li>
+<li><strong>Invert direction</strong>: swap Back and Forward.</li>
+</ul>
+<h2>Requirements</h2>
+<ul>
+<li>A <strong>precision touchpad</strong> (check in <em>Settings → Bluetooth &amp; devices → Touchpad</em>).</li>
+<li>A recent version of Windhawk, since this is a tool mod.</li>
+</ul>
+<h2>How it works</h2>
+<p>The mod runs in its own dedicated process and reads the touchpad as raw HID input, so it doesn't inject into Explorer or depend on how Explorer receives the touchpad. When a swipe is detected over a File Explorer window, that window is sent the standard browser Back/Forward command, the same one the mouse side buttons and <code>Alt+Left</code> / <code>Alt+Right</code> trigger.</p>
+<h2>Notes</h2>
+<ul>
+<li>The regular two-finger scrolling of Windows is not blocked. In File Explorer's <strong>List</strong> view (and in Details views wider than the window), a sideways scroll is also a swipe and will navigate to the previous or next folder. If you use those views, set <em>Number of fingers</em> to 3.</li>
+<li>If you also use the &quot;GPU-accelerated Explorer view&quot; mod with its touchpad swipe navigation option enabled, keep only one of the two on, otherwise a single swipe may navigate twice.</li>
+<li>If nothing happens, open the mod's <em>Advanced</em> tab in Windhawk, set <em>Debug logging</em> to <em>Detailed debug logs</em>, and check the log. You should see <code>Listening to the touchpad</code> and <code>Fingers down: 2</code> when you touch the touchpad. If you do, try a lower swipe distance.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Megz</name>
+            <uri>https://github.com/mmmmegzzzzz</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Visible Wallpaper without explorer.exe 1.0]]></title>
         <id>https://windhawk.net/mods/visible-wallpaper-without-explorer-exe#f939465a6e9ead534a9cc62b5d69ef5e3f74bc4b</id>
@@ -1183,59 +1223,6 @@ Shell.</p>
         <author>
             <name>crazyboyybs</name>
             <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Edge Stop 1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-edge-stop#620480ee3ce4410815b02ebf9301c629e7a63fec</id>
-        <link href="https://windhawk.net/mods/taskbar-edge-stop"/>
-        <updated>2026-11-27T05:03:35.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Edge Stop</h1>
-<p><strong>The problem:</strong> with two monitors, you move the mouse to the taskbar and it slips
-right past it onto the other monitor. With a small or auto-hidden taskbar this
-happens all the time.</p>
-<p><strong>The fix:</strong> the taskbar becomes a &quot;stopper&quot;. The mouse stops on it, so you can
-click your icons without overshooting.</p>
-<p><img src="https://raw.githubusercontent.com/voide61/taskbar-edge-stop/main/demo.gif" alt="Demo"></p>
-<h2>How it works</h2>
-<ul>
-<li>Moving to the taskbar, the mouse <strong>stops on it</strong> (and an auto-hidden taskbar shows up).</li>
-<li>Want to go to the other monitor? <strong>Keep pushing</strong> the mouse a little more.</li>
-<li>Over the taskbar <strong>icons</strong>, you can make it <strong>never cross</strong>, no matter how hard
-you push (option below). Cross through the empty part of the taskbar instead.</li>
-<li>Coming from the other monitor straight onto the taskbar, the way is <strong>free</strong>.</li>
-<li>Moving <strong>sideways</strong> into the taskbar strip of a neighboring monitor (monitors side
-by side) is also stopped, so the mouse doesn't slide onto the wrong taskbar.</li>
-<li>Nothing changes anywhere else on the screen.</li>
-</ul>
-<h2>Works with</h2>
-<ul>
-<li>Monitors stacked vertically or side by side, any size (ultrawide included).</li>
-<li>Small taskbars (other Windhawk mods), auto-hide, and taskbars on any screen edge.</li>
-<li>Plugging in, unplugging or rearranging monitors, and Explorer restarts: the mod
-adapts within a second.</li>
-</ul>
-<h2>Limitations</h2>
-<ul>
-<li>Injected mouse input is ignored, so the mod does nothing in Remote Desktop
-sessions, in virtual machines with guest tools, and with some tablets or
-touchpads that report their movement as injected input.</li>
-<li>Other mods that also act on the mouse crossing between monitors with a low-level
-mouse hook (for example <em>Proportional cursor between monitors</em>) may conflict:
-whichever hook was installed last decides.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Extra height above the taskbar:</strong> increase it if the mouse still slips through.
-It follows each monitor's scale, so it looks the same on a 100% and a 200% monitor.</li>
-<li><strong>Push force to cross:</strong> how much to push against the taskbar to cross (0 = never).</li>
-<li><strong>Never cross over the icons:</strong> over the app icons, Start and the system tray icons,
-the mouse never crosses, even when pushing.</li>
-</ul>
-]]></content>
-        <author>
-            <name>voide61</name>
-            <uri>https://github.com/voide61</uri>
         </author>
     </entry>
 </feed>

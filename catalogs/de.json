@@ -8533,6 +8533,30 @@
         "version": "1.0.0"
       }
     },
+    "explorer-touchpad-swipe-nav": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796137446000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796137446000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Megz",
+        "compilerOptions": "-lhid",
+        "description": "Swipe left/right on the precision touchpad to go Back / Forward in File Explorer",
+        "github": "https://github.com/mmmmegzzzzz",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Explorer Touchpad Swipe Navigation",
+        "version": "1.0"
+      }
+    },
     "explorer-translucent-menus": {
       "details": {
         "defaultSorting": 9063,

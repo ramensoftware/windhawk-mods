@@ -2,12 +2,52 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-01T14:01:58.000Z</updated>
+    <updated>2026-12-01T15:04:06.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Touchpad Swipe Navigation 1.0]]></title>
+        <id>https://windhawk.net/mods/explorer-touchpad-swipe-nav#f01f981cfc126e4b40faffa469e48c9ebe62e27b</id>
+        <link href="https://windhawk.net/mods/explorer-touchpad-swipe-nav"/>
+        <updated>2026-12-01T15:04:06.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer Touchpad Swipe Navigation</h1>
+<p>Swipe sideways on your precision touchpad to go <strong>Back</strong> and <strong>Forward</strong> in File Explorer, just like in Chrome, Edge and macOS.</p>
+<p>Windows has no built-in two-finger swipe for this in File Explorer, and the three-finger one needs a gesture you may already use for something else. This mod adds it.</p>
+<h2>Usage</h2>
+<p>Place the mouse pointer over a File Explorer window and swipe sideways with two fingers:</p>
+<ul>
+<li>Fingers moving <strong>right</strong> → <strong>Back</strong></li>
+<li>Fingers moving <strong>left</strong> → <strong>Forward</strong></li>
+</ul>
+<p>The swipe only works over File Explorer windows. Other programs, such as browsers, keep handling their own gestures.</p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Number of fingers</strong>: 2 (default), 3 or 4. For 3 or 4 fingers, set the matching swipe in <em>Settings → Bluetooth &amp; devices → Touchpad</em> to <strong>Nothing</strong>, otherwise Windows reacts to it as well.</li>
+<li><strong>Swipe distance</strong>: how far the fingers must travel sideways, as a percentage of the touchpad width. Lower is more sensitive. Default: 15.</li>
+<li><strong>Invert direction</strong>: swap Back and Forward.</li>
+</ul>
+<h2>Requirements</h2>
+<ul>
+<li>A <strong>precision touchpad</strong> (check in <em>Settings → Bluetooth &amp; devices → Touchpad</em>).</li>
+<li>A recent version of Windhawk, since this is a tool mod.</li>
+</ul>
+<h2>How it works</h2>
+<p>The mod runs in its own dedicated process and reads the touchpad as raw HID input, so it doesn't inject into Explorer or depend on how Explorer receives the touchpad. When a swipe is detected over a File Explorer window, that window is sent the standard browser Back/Forward command, the same one the mouse side buttons and <code>Alt+Left</code> / <code>Alt+Right</code> trigger.</p>
+<h2>Notes</h2>
+<ul>
+<li>The regular two-finger scrolling of Windows is not blocked. In File Explorer's <strong>List</strong> view (and in Details views wider than the window), a sideways scroll is also a swipe and will navigate to the previous or next folder. If you use those views, set <em>Number of fingers</em> to 3.</li>
+<li>If you also use the &quot;GPU-accelerated Explorer view&quot; mod with its touchpad swipe navigation option enabled, keep only one of the two on, otherwise a single swipe may navigate twice.</li>
+<li>If nothing happens, open the mod's <em>Advanced</em> tab in Windhawk, set <em>Debug logging</em> to <em>Detailed debug logs</em>, and check the log. You should see <code>Listening to the touchpad</code> and <code>Fingers down: 2</code> when you touch the touchpad. If you do, try a lower swipe distance.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Megz</name>
+            <uri>https://github.com/mmmmegzzzzz</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Twinkle Brightness 1.3.1]]></title>
         <id>https://windhawk.net/mods/twinkle-brightness#f4e22d29f39357eaf22c4631924c7456b6f8be45</id>
@@ -573,119 +613,6 @@ want your groups to stay groups everywhere.</li>
         <author>
             <name>lonfro</name>
             <uri>https://github.com/lonfro</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Drag n Drop Enhanced for Windows 10 and 11 2.0.1.0]]></title>
-        <id>https://windhawk.net/mods/drag-n-drop-enhanced#1d75f445b2f4e14e93ba42dda002dc34209a1bd9</id>
-        <link href="https://windhawk.net/mods/drag-n-drop-enhanced"/>
-        <updated>2026-12-01T01:05:10.000Z</updated>
-        <content type="html"><![CDATA[<h1>Drag n Drop Enhanced for Windows 10 and 11</h1>
-<p>A lightweight, native Direct2D + WIC + OLE2 <strong>Drag &amp; Drop Shelf &amp; Optional <code>Win + V</code> Clipboard Hub</strong> for <strong>Windows 10 and Windows 11</strong>, featuring <strong>both macOS (Dropover / Yoink / Notch)</strong> and <strong>Windows Fluent</strong> visual themes. Runs as an isolated <strong>Windhawk Tool Mod</strong> (<code>windhawk.exe</code>) with zero hooks into <code>explorer.exe</code>.</p>
-<blockquote>
-<p>ℹ️ <strong>Compatibility Note (Smart App Control) / Lưu ý tương thích:</strong></p>
-<ul>
-<li><strong>🌐 English:</strong> Like all Windhawk mods, this mod is compiled locally into an unsigned <code>.dll</code> file and loaded into <code>windhawk.exe</code>. If Windows <strong>Smart App Control</strong> is active on your PC, Windows will block the compiled <code>.dll</code> and the mod will not load.</li>
-<li><strong>🇻🇳 Tiếng Việt:</strong> Giống như mọi bản mod trên Windhawk, mod này được biên dịch cục bộ thành tệp <code>.dll</code> không có chữ ký số để nạp vào <code>windhawk.exe</code>. Nếu máy đang bật <strong>Smart App Control (Kiểm soát Ứng dụng Thông minh)</strong>, Windows sẽ chặn tệp <code>.dll</code> này khiến mod không thể hoạt động.</li>
-</ul>
-</blockquote>
-<h2>📸 Screenshots &amp; Demo / Hình minh họa &amp; Video Demo</h2>
-<p><strong>🎬 Demo:</strong></p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/dragndrop/videodemo.gif" alt="Drag n Drop Enhanced Demo"></p>
-<p><strong>Drop Shelf &amp; Quick Look Image Preview (macOS / Windows Fluent):</strong></p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/dragndrop/dragndrop.png" alt="Drag n Drop Shelf &amp; Quick Look Preview"></p>
-<p><strong>Top-Center Animated Mini Bar:</strong></p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/dragndrop/topcenterminibar.png" alt="Top-Center Mini Bar"></p>
-<p><strong>Live Copy / Cut / Paste Alert Island:</strong></p>
-<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/dragndrop/copypaste.png" alt="Copy Paste Alert Island"></p>
-<hr>
-<h2>🌐 Features (English)</h2>
-<ul>
-<li><strong>Isolated Tool Mod Architecture:</strong>
-<ul>
-<li>Runs in a dedicated <code>windhawk.exe</code> tool process instead of injecting into <code>explorer.exe</code>, keeping the Windows shell stable and preserving staged items across Explorer restarts.</li>
-</ul>
-</li>
-<li><strong>Dual Native Themes (macOS &amp; Windows Fluent):</strong>
-<ul>
-<li><strong>macOS Style:</strong> Frosted vibrancy glass, macOS System Blue (<code>#0A84FF</code>), and left-side <strong>traffic-light dots</strong> (Red = Clear &amp; Close, Yellow = Minimize to Top Mini Bar, Green/Amber = Pin).</li>
-<li><strong>Windows Fluent Style:</strong> Adaptive Windows accent color, crisp Fluent corners, and right-side <strong>Windows caption buttons</strong> (Pin, Minimize <code>—</code>, Close <code>✕</code> with red hover).</li>
-<li>Mix and match the <strong>Window Button Style</strong> independently (Auto / macOS / Windows).</li>
-</ul>
-</li>
-<li><strong>Minimize to Animated Top-Center Mini Bar:</strong>
-<ul>
-<li>Click <strong>Minimize</strong> when items are staged to collapse the shelf into a compact animated mini bar at the top edge of the work area (automatically avoiding a top taskbar).</li>
-<li><strong>Click</strong> to restore the shelf, <strong>drag straight out</strong> to drop all staged items without reopening, or <strong>drop new items directly onto the bar</strong>. Automatically hides once all Drag &amp; Drop items are dragged out.</li>
-</ul>
-</li>
-<li><strong>Drag &amp; Drop Anything (Files, Folders, Images, Text &amp; URLs):</strong>
-<ul>
-<li><strong>Files &amp; Folders (<code>CF_HDROP</code>):</strong> Stage single or multiple files/folders with native shell icons, category filters, reveal-in-Explorer, and inline audio playback.</li>
-<li><strong>Browser &amp; App Images (<code>FileContents</code> / <code>PNG</code> / <code>CF_DIB</code>):</strong> Drag images directly from Chrome, Edge, Firefox, Paint, or Word with WIC rounded thumbnails and Quick Look preview (with fullscreen lightbox); dragging out exposes <code>CF_HDROP</code> + <code>PNG</code> + <code>CF_DIB</code> simultaneously.</li>
-<li><strong>Selected Text &amp; Web Links (<code>CF_UNICODETEXT</code> / <code>UniformResourceLocatorW</code>):</strong> Stage text snippets or URLs and drop them into any editor, browser, or chat app.</li>
-<li><strong>Live Copy / Cut / Paste Alerts:</strong> Non-blocking toast notifications for Copy, Cut, and Paste actions, respecting both <code>ExcludeClipboardContentFromMonitorProcessing</code> and <code>CanIncludeInClipboardHistory = 0</code> so protected/password content is never previewed.</li>
-</ul>
-</li>
-<li><strong>Optional <code>Win + V</code> Clipboard History Replacement (Off by Default):</strong>
-<ul>
-<li>Enable <strong>Replace <code>Win + V</code></strong> in settings to intercept <code>Win + V</code> cleanly and open the <strong>Clipboard History</strong> tab right beside your cursor (with 10–100 configurable history slots and category filters).</li>
-<li><strong>Storage Note:</strong> Staged browser/app images, virtual files, and images saved in Clipboard History (while <code>Replace Win + V</code> is enabled) are temporarily stored as files inside this mod's Windhawk storage folder (<code>staged/&lt;UserSID&gt;/</code>) while they remain on the shelf or in history, and are automatically cleared when removed, unloaded, or on next startup.</li>
-</ul>
-</li>
-<li><strong>30 Global Languages:</strong> Automatically detects your Windows display language across 30 major languages (including English, Vietnamese, Chinese, Spanish, French, German, Japanese, Korean, Portuguese, Russian, Arabic, Hindi, Indonesian, Turkish, and more), or select any language manually in Settings.</li>
-<li><strong>Flexible Triggers:</strong>
-<ul>
-<li><strong>Auto-Summon on File Drag</strong>, <strong>Shake-to-Summon</strong> near cursor, <strong>Screen Edge-Bump</strong> while dragging text/images, and an optional <strong><code>Alt + Shift + D</code></strong> global toggle hotkey (<strong>off by default</strong> so it does not override <code>Alt + Shift + D</code> in apps such as Microsoft Word).</li>
-</ul>
-</li>
-</ul>
-<hr>
-<h2>🇻🇳 Tính năng chính (Tiếng Việt)</h2>
-<ul>
-<li><strong>Chạy độc lập dạng Tool Mod:</strong>
-<ul>
-<li>Chạy trong tiến trình <code>windhawk.exe</code> riêng biệt thay vì chèn vào <code>explorer.exe</code>, giúp Explorer luôn ổn định và không mất tệp đang ghim khi khởi động lại Explorer.</li>
-</ul>
-</li>
-<li><strong>Giao diện kép macOS &amp; Thuần Windows Fluent:</strong>
-<ul>
-<li><strong>Phong cách macOS:</strong> Kính mờ Vibrancy, xanh dương macOS (<code>#0A84FF</code>) và bộ <strong>nút đèn giao thông bên trái</strong> (Đỏ = Xóa &amp; Đóng, Vàng = Thu gọn lên thanh mini bar, Cam/Ghim = Ghim kệ).</li>
-<li><strong>Phong cách Windows Fluent:</strong> Tự động lấy màu nhấn (Accent Color) thật của Windows, bo góc Fluent sắc nét và bộ <strong>nút đóng mở chuẩn Windows bên phải</strong> (Ghim, Thu gọn <code>—</code>, Đóng <code>✕</code> đỏ khi rê chuột).</li>
-<li>Có thể chọn riêng kiểu nút đóng/mở (Tự động / Kiểu macOS / Kiểu Windows).</li>
-</ul>
-</li>
-<li><strong>Thu gọn thành Thanh Mini Bar Động ở Mép Trên:</strong>
-<ul>
-<li>Bấm <strong>Thu gọn</strong> khi có mục trên kệ để biến kệ thành thanh trạng thái nhỏ gọn ở giữa mép trên vùng làm việc (tự né Taskbar trên).</li>
-<li><strong>Bấm</strong> để mở lại kệ, <strong>kéo thẳng ra ngoài</strong> để thả toàn bộ mục mà không cần mở lại, hoặc <strong>thả thêm tệp/ảnh trực tiếp lên thanh</strong>. Tự động trượt ẩn khi không còn mục nào trong Drag &amp; Drop.</li>
-</ul>
-</li>
-<li><strong>Kéo thả mọi nội dung &amp; Thông báo Sao chép / Dán:</strong>
-<ul>
-<li>Hỗ trợ tệp/thư mục (<code>CF_HDROP</code>), hình ảnh từ trình duyệt/ứng dụng (<code>FileContents</code> / <code>PNG</code> / <code>CF_DIB</code>), văn bản, URL, lọc theo loại (<code>Tất cả / Văn bản / Ảnh / Tệp / Nhạc</code>), xem trước ảnh toàn màn hình, mở thư mục chứa tệp và phát nhạc trực tiếp.</li>
-<li>Thông báo nổi khi Sao chép / Cắt / Dán tự động bỏ qua nội dung bảo mật (<code>ExcludeClipboardContentFromMonitorProcessing</code> và <code>CanIncludeInClipboardHistory = 0</code>).</li>
-</ul>
-</li>
-<li><strong>Tùy chọn thay thế <code>Win + V</code> (Mặc định tắt):</strong>
-<ul>
-<li>Bật <strong>Thay thế <code>Win + V</code></strong> trong Cài đặt để dùng tab <strong>Lịch sử Clipboard</strong> tích hợp (lưu 10–100 mục).</li>
-<li><strong>Lưu ý lưu trữ:</strong> Hình ảnh kéo từ trình duyệt/ứng dụng, tệp ảo và hình ảnh trong Lịch sử Clipboard (khi bật <code>Thay thế Win + V</code>) được lưu tạm dạng tệp trong thư mục lưu trữ riêng của mod (<code>staged/&lt;UserSID&gt;/</code>), và tự động xóa khi gỡ mục, tắt mod hoặc lần khởi chạy kế tiếp.</li>
-</ul>
-</li>
-<li><strong>Hỗ trợ 30 ngôn ngữ toàn cầu:</strong> Tự động nhận diện ngôn ngữ Windows trên 30 ngôn ngữ thông dụng nhất (mặc định đầy đủ Tiếng Việt, Tiếng Anh cùng Trung, Nhật, Hàn, Pháp, Đức, Tây Ban Nha, Nga, Ả Rập, Hindi, Thái, Indonesia...) hoặc chọn thủ công trong Cài đặt.</li>
-<li><strong>Gọi kệ linh hoạt:</strong> Tự hiện khi kéo tệp, <strong>Lắc chuột để gọi</strong>, <strong>Chạm mép màn hình (Edge-Bump)</strong>, và tùy chọn phím tắt toàn cục <strong><code>Alt + Shift + D</code></strong> (<strong>mặc định tắt</strong> để tránh trùng phím chèn ngày trong Microsoft Word).</li>
-</ul>
-<hr>
-<h2>🤝 Credits</h2>
-<ul>
-<li>Author: <a href="https://github.com/caotu2005">caotu2005</a></li>
-<li>Extracted &amp; evolved from the Mini Drop Shelf architecture in <strong>Modern Taskbar for Windows 11 (Dynamic Taskbar)</strong>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>caotu2005</name>
-            <uri>https://github.com/caotu2005</uri>
         </author>
     </entry>
 </feed>

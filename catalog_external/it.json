@@ -67,7 +67,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795986232245,
+        "updated": 1796138164003,
         "users": 0
       },
       "metadata": {
@@ -87,8 +87,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8015",
       "source": {
-        "sha256": "c59904e3bf10b0b283a3d2ca500ffac3a6435f4fab246db04db7e3a18a4fef0a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5af07750d2d95be16afd79d98b91c30c574b5047/mods/ai-balance-manager.wh.cpp"
+        "sha256": "b842484f68e1dd1f3b3bb645138b95f480ef458a1014e9507d8e7c03d8effe22",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/11f78445c54830bd09e552971e102e04e4928794/mods/ai-balance-manager.wh.cpp"
       }
     },
     "alembiq-dice-roll": {
@@ -330,6 +330,37 @@
       "source": {
         "sha256": "a47ac75c9c0ac1088ee86e9279e822dec50a6ba80a2336b0a60791f21aa3ff9c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cc30580c68137c7e7b924b07ea68339e8c9772cc/mods/desktop-calendar.wh.cpp"
+      }
+    },
+    "desktop-column-anchor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796138164003,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796138164003,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "chaochenzhudian",
+        "compilerOptions": "-lole32 -lshell32 -lshlwapi -luuid -lcomctl32",
+        "description": "Anchors newly created desktop files from external apps to a customizable column with overflow direction control, while leaving desktop right-click \"New\" and drag-and-drop placements untouched.",
+        "github": "https://github.com/chaochenzhudian",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Desktop Column Anchor",
+        "version": "1.3.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8150",
+      "source": {
+        "sha256": "84e961a6c53aa7151cfaaca77023e789154a3a35a27734bf55eb96f495f31ed0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4501889a1f06726dc7e0d6238893b1eb7aa08782/mods/desktop-column-anchor.wh.cpp"
       }
     },
     "desktop-festive-lights": {
@@ -664,34 +695,6 @@
       "source": {
         "sha256": "d74c36ed835d1263befe2cf77bc9c83a7c2a787fd41b119005237bd6b1af8192",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
-      }
-    },
-    "explorer-touchpad-swipe-nav": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796048218286,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796048218286,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Megz",
-        "compilerOptions": "-lhid",
-        "description": "Swipe left/right on the precision touchpad to go Back / Forward in File Explorer",
-        "github": "https://github.com/mmmmegzzzzz",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Explorer Touchpad Swipe Navigation",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8149",
-      "source": {
-        "sha256": "e4484468ee224f689fee02f0e4d6766c50728827bee8288a558dce55b2a81467",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/897579aa69a5a82449fe93de14672d13f95c2f4e/mods/explorer-touchpad-swipe-nav.wh.cpp"
       }
     },
     "explorer-tree-nested-indent": {
@@ -1784,21 +1787,21 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796017839748,
+        "updated": 1796138164003,
         "users": 1
       },
       "metadata": {
         "author": "bacoinz",
-        "compilerOptions": "-lole32 -lcomdlg32 -lshell32 -luuid -ldwmapi -ld2d1 -ldwrite -ladvapi32 -luser32 -lgdi32",
+        "compilerOptions": "-lole32 -lshell32 -luuid -ladvapi32 -luser32 -lgdi32",
         "description": "Equalizzatore di sistema con icona nell'area di notifica, file di correzione del monitor e flyout acrilico su Windows 11",
         "exclude": [
-          "audiodg.exe",
-          "windhawk.exe"
+          "audiodg.exe"
         ],
         "github": "https://github.com/bacoinz",
         "homepage": "https://github.com/bacoinz/Windhawk-Tray-EQ",
         "include": [
-          "*"
+          "*",
+          "windhawk.exe"
         ],
         "license": "MIT",
         "name": "Tray EQ",
@@ -1809,8 +1812,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8033",
       "source": {
-        "sha256": "6012a9067606f0a6c6ef547a17e28ababc36460f3a2712096cb1a2671f132bd9",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cf79d9c2f763b321d472727c8f7c2989d2b988d0/mods/tray-eq.wh.cpp"
+        "sha256": "80c069aeb3afd26e020ce6b4b002295e7dbb01da651b56c0d9b36b746ae412f5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1fa6365083a17805f67818ae97f8c1fe756e815d/mods/tray-eq.wh.cpp"
       }
     },
     "ultimate-minimize-animation": {
