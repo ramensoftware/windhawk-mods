@@ -2,7 +2,7 @@
 // @id minimize-everywhere
 // @name Minimize everywhere
 // @description Create invisible, configurable click zones around your taskbar to show the desktop and restore your windows.
-// @version 1.5
+// @version 1.6
 // @author alisonrsrs
 // @github https://github.com/alisonrsrs
 // @homepage https://github.com/alisonrsrs/minimize-everywhere
