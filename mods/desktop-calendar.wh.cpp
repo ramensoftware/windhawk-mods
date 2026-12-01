@@ -52,7 +52,20 @@ public iCloud link can read its events. Keep private calendar links secret.
 Switch between Compact, Month, Week, Day and Year using the tabs. Select a
 date to see its agenda, use the wheel to scroll events, and drag the title
 to move the panel. Settings control the initial view, dimensions, opacity,
-colors and header clock. The full month and year follow the period being viewed.
+colors and the header. Today's weather, date and local time share one row,
+from left to right. Clock, date and weather sizes are independent and fitted to
+the available space, with extra panel height reserved for the calendar.
+Date format is editable: `dddd, d MMMM yyyy`, `dd/MM/yyyy`, or for Spanish
+`dddd, d 'de' MMMM 'de' yyyy`. Quote literal text with single quotes. Month and
+weekday names follow Windows regional settings. The viewed period stays on a
+separate line; navigation never changes today's header date or weather.
+Clock color and Date color each accept `auto` or `#RRGGBB`, independently of
+the weather. Automatic colors follow the theme accent and text respectively;
+custom colors adapt their contrast without overwriting the saved values.
+Short date formats leave more room in narrow panels; long text uses an ellipsis.
+Choose a saved Theme: Original (keeps your custom colors), Original light,
+Google Calendar light/dark or Apple Calendar light/dark. The Google and Apple
+options are visual inspirations adapted to the five views, not integrations.
 Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
 control stays available and the state is remembered after restarting.
 
@@ -60,6 +73,15 @@ Compact view shows colored event dots; Month view shows event labels.
 Both use +N for events that do not fit. The refresh icon rotates during a
 refresh. Failed downloads retain the last valid data in memory for that source.
 Import issues and download failures are logged in Windhawk.
+
+In Weather, enter valid latitude and longitude (decimal degrees with a dot).
+Choose a place name, metric/imperial units, update interval, font, size and color.
+`auto` follows the calendar theme; `#RRGGBB` is adapted for readable contrast.
+Hover for feels-like temperature, today's high/low, humidity, wind and reading
+age; click to refresh when unlocked. Failed weather requests keep the last valid
+reading in memory for those coordinates and units. An asterisk marks failure or
+data older than 30 minutes or twice the interval, whichever is longer.
+Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 In Holidays, enter a five-digit Spanish INE municipality code (not a postal
 code), or an alternative holiday iCalendar URL. Published holidays and Sundays
@@ -69,7 +91,7 @@ under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 ## Network access
 
 Network access is off by default: all calendar URLs, the alternative holiday
-URL and the municipality code are empty. When configured, the widget sends
+URL, municipality code and weather coordinates are empty. When configured, the widget sends
 HTTPS GET requests to each calendar URL and the alternative holiday URL.
 Otherwise, a valid municipality code enables three requests per refresh to
 `https://festivos.io/v1/<year>/municipio/<INE-code>.ics`, for the previous,
@@ -79,8 +101,18 @@ and query, including any private access token. Requests happen on load, after
 settings changes, on manual refresh and every 15 minutes by default (minimum 5).
 WinHTTP uses automatic proxy detection, disables cookies and authentication,
 and identifies itself as `desktop-calendar/1.0`. Each response is limited to
-8 MiB of iCalendar text, parsed for display and never executed. Clear all
-subscription URLs and the municipality code to stop further network access.
+8 MiB of iCalendar text, parsed for display and never executed.
+
+Enabled weather with two valid coordinates sends HTTPS GET requests to
+`https://api.open-meteo.com/v1/forecast`, with coordinates rounded to three
+decimals, selected units and requested weather variables. Open-Meteo also sees
+the connection's IP address. Place names and calendar data are not sent to it.
+Weather uses the same WinHTTP policy above, with a 64 KiB JSON response limit.
+It refreshes on load, settings changes, every 10 minutes by default (5–60),
+after one minute on failure, on weather/refresh clicks, resume, time changes
+and local date changes. Results for changed coordinates or units are discarded.
+To stop all subsequent requests, clear subscription URLs and the municipality
+code, and clear either weather coordinate or disable weather.
 
 See the [project README](https://github.com/SharkIT-sys/calendar_desktop#readme)
 for supported recurrence rules, exception handling and import limits.
@@ -117,10 +149,28 @@ las pestañas Compacta, Mes, Semana, Día y Año. Pulsa una fecha para consultar
 su agenda y arrastra el título para mover el panel. Bloqueo impide los cambios
 con clics, rueda o arrastre y permite desbloquearlo con el mismo selector.
 Los meses y días siguen la configuración regional de Windows.
+En Tema puedes elegir Original, Original claro, Google Calendar claro/oscuro
+o Apple Calendar claro/oscuro. La elección se guarda; Original conserva tus
+colores personalizados y los demás temas no sobrescriben esos ajustes.
+El tiempo de hoy, la fecha y la hora comparten la misma fila, de izquierda a derecha.
+Hora, fecha y tiempo tienen tamaños independientes; el panel reserva espacio
+para evitar solapamientos y conservar el estilo de los temas.
+Color de la hora y Color de la fecha admiten `auto` o `#RRGGBB`, por separado.
+En automático siguen el acento y el texto del tema, respectivamente. Los colores
+personalizados adaptan su contraste sin sobrescribir el valor guardado.
+Formato de la fecha permite elegir su contenido y orden, por ejemplo
+`dddd, d 'de' MMMM 'de' yyyy`, `dd/MM/yyyy` o `'Hoy: 'dddd d`.
+El periodo consultado se muestra aparte, sin cambiar la fecha actual.
+En Tiempo meteorológico configura las coordenadas, unidades, intervalo,
+fuente, tamaño y color (`auto` o `#RRGGBB`, con contraste adaptado al tema).
+Pasa el ratón para ver los detalles; pulsa para actualizar si está desbloqueado.
+Un asterisco avisa de fallo o datos antiguos; se conserva la última lectura
+válida en memoria para esas coordenadas y unidades.
 
 ### Acceso a la red
 
-Desactivado por defecto. Al configurar suscripciones, se envían peticiones
+Desactivado por defecto, incluidas las coordenadas meteorológicas vacías.
+Al configurar suscripciones, se envían peticiones
 HTTPS a sus enlaces, incluidos los tokens privados que contengan. Un código
 INE válido sin enlace alternativo genera tres peticiones a festivos.io por
 actualización: año anterior, actual y siguiente. El código y el año se envían
@@ -128,8 +178,17 @@ a ese servicio y revelan la ubicación aproximada. Se consulta al cargar,
 guardar ajustes, pulsar actualizar y cada 15 minutos por defecto (mínimo 5).
 Se usa detección automática de proxy, sin cookies ni autenticación, con el
 agente `desktop-calendar/1.0`. Cada respuesta admite hasta 8 MiB de texto
-iCalendar, que solo se analiza para mostrarlo y nunca se ejecuta. Vacía todos
-los enlaces y el código municipal para detener el acceso posterior a la red.
+iCalendar, que solo se analiza para mostrarlo y nunca se ejecuta.
+Con el tiempo activado y ambas coordenadas válidas se consulta por HTTPS
+`api.open-meteo.com/v1/forecast`. Se envían las coordenadas redondeadas a tres
+decimales, unidades y variables solicitadas; el servicio también recibe la IP.
+El nombre del lugar y los calendarios no se envían a Open-Meteo.
+La consulta es independiente: al cargar, guardar ajustes, cada 10 minutos por
+defecto (5–60), al minuto si falla, al pulsar el tiempo o actualizar, al reanudar
+el equipo y al cambiar la hora o el día local. Respuestas JSON de hasta 64 KiB,
+con la misma política WinHTTP anterior. Datos de Open-Meteo bajo CC BY 4.0.
+Vacía los enlaces y el código municipal, y desactiva el tiempo o vacía una de
+sus coordenadas para detener todas las consultas posteriores.
 */
 // ==/WindhawkModReadme==
 
@@ -156,8 +215,83 @@ los enlaces y el código municipal para detener el acceso posterior a la red.
 - showClock: true
   $name: Show clock in the header
   $name:es-ES: Mostrar reloj en la cabecera
-  $description: Show local time with the full month and year being viewed, in the selection color.
-  $description:es-ES: Muestra la hora local junto al mes completo y año de la vista consultada, en el color de selección.
+  $description: Show local time in the upper-right corner. The date and viewed period remain visible.
+  $description:es-ES: Muestra la hora local en la esquina superior derecha. La fecha y el periodo consultado siguen visibles.
+- clockSize: 28
+  $name: Clock size (px at 96 DPI)
+  $name:es-ES: Tamaño de la hora (px a 96 DPI)
+  $description: 12–48. Automatically fits the available width without overlapping the weather.
+  $description:es-ES: 12–48. Se adapta al espacio disponible sin solaparse con el tiempo.
+- clockColor: auto
+  $name: Clock color
+  $name:es-ES: Color de la hora
+  $description: auto follows the theme accent, or enter #RRGGBB. Contrast adapts to the theme without changing the saved color.
+  $description:es-ES: auto sigue el acento del tema; también admite #RRGGBB. El contraste se adapta al tema sin cambiar el color guardado.
+- dateSize: 16
+  $name: Date size (px at 96 DPI)
+  $name:es-ES: Tamaño de la fecha (px a 96 DPI)
+  $description: 10–28. Today's weekday, day, month and year. Independent of the clock.
+  $description:es-ES: 10–28. Día de la semana, día, mes y año de hoy. Independiente de la hora.
+- dateColor: auto
+  $name: Date color
+  $name:es-ES: Color de la fecha
+  $description: auto follows the theme text, or enter #RRGGBB. Independent of the clock and weather colors, with contrast adapted to the theme.
+  $description:es-ES: auto sigue el texto del tema; también admite #RRGGBB. Independiente de la hora y del tiempo, con contraste adaptado al tema.
+- dateFormat: "dddd, d MMMM yyyy"
+  $name: Date format
+  $name:es-ES: Formato de la fecha
+  $description: "Windows date format. d = day, ddd/dddd = weekday, M/MM = month number, MMM/MMMM = month name, yy/yyyy = year. Quote literal text with single quotes. Example: dddd, d 'of' MMMM yyyy."
+  $description:es-ES: "Formato de fecha de Windows. d = día, ddd/dddd = día de la semana, M/MM = mes numérico, MMM/MMMM = nombre del mes, yy/yyyy = año. Texto literal entre comillas simples. Ejemplo: dddd, d 'de' MMMM 'de' yyyy."
+- weather:
+    - enabled: true
+      $name: Show today's weather
+      $name:es-ES: Mostrar el tiempo de hoy
+      $description: No requests until both coordinates are valid. Hover for details; click to refresh.
+      $description:es-ES: Sin consultas hasta configurar ambas coordenadas válidas. Pasa el ratón para ver detalles; pulsa para actualizar.
+    - latitude: ""
+      $name: Latitude
+      $name:es-ES: Latitud
+      $description: Decimal degrees with a dot, −90 to 90. Sent to Open-Meteo rounded to three decimals.
+      $description:es-ES: Grados decimales con punto, de −90 a 90. Se envía a Open-Meteo redondeada a tres decimales.
+    - longitude: ""
+      $name: Longitude
+      $name:es-ES: Longitud
+      $description: Decimal degrees with a dot, −180 to 180. Clear either coordinate to stop weather requests.
+      $description:es-ES: Grados decimales con punto, de −180 a 180. Vacía cualquiera de las coordenadas para detener las consultas.
+    - placeName: ""
+      $name: Place name
+      $name:es-ES: Nombre del lugar
+      $description: Optional label, kept locally and never sent to the weather service.
+      $description:es-ES: Etiqueta opcional, guardada localmente y nunca enviada al servicio meteorológico.
+    - units: metric
+      $name: Units
+      $name:es-ES: Unidades
+      $options:
+        - metric: Celsius and km/h
+        - imperial: Fahrenheit and mph
+      $options:es-ES:
+        - metric: Celsius y km/h
+        - imperial: Fahrenheit y mph
+    - updateMinutes: 10
+      $name: Update interval (minutes)
+      $name:es-ES: Intervalo de actualización (minutos)
+      $description: 5–60. Independent of calendar refresh. Failed requests retry after one minute.
+      $description:es-ES: 5–60. Independiente de los calendarios. Los fallos se reintentan al minuto.
+    - fontSize: 14
+      $name: Weather size (px at 96 DPI)
+      $name:es-ES: Tamaño del tiempo (px a 96 DPI)
+      $description: 10–28. Text and icon scale together; the header reserves space automatically.
+      $description:es-ES: 10–28. Texto e icono se escalan juntos; la cabecera reserva el espacio automáticamente.
+    - fontFamily: Segoe UI
+      $name: Weather font
+      $name:es-ES: Fuente del tiempo
+    - color: auto
+      $name: Weather color
+      $name:es-ES: Color del tiempo
+      $description: auto follows the calendar theme, or enter #RRGGBB. Contrast is adapted to each theme without changing the saved color.
+      $description:es-ES: auto sigue el tema del calendario; también admite #RRGGBB. Se adapta el contraste de cada tema sin cambiar el color guardado.
+  $name: Weather
+  $name:es-ES: Tiempo meteorológico
 - initialView: compact
   $name: Initial view
   $name:es-ES: Vista inicial
@@ -173,15 +307,40 @@ los enlaces y el código municipal para detener el acceso posterior a la red.
     - week: Semanal
     - day: Diaria
     - year: Anual
+- theme: original
+  $name: Theme
+  $name:es-ES: Tema
+  $description: Original preserves your custom colors. Other themes change the panel style without overwriting your colors, opacity or calendar settings. Save to remember the choice.
+  $description:es-ES: Original conserva tus colores personalizados. Los demás temas cambian el estilo sin sobrescribir los colores, la opacidad ni los calendarios. Guarda para recordar la elección.
+  $options:
+    - original: Original (customizable, dark by default)
+    - original-light: Original light
+    - google-light: Google Calendar light
+    - google-dark: Google Calendar dark
+    - apple-light: Apple Calendar light
+    - apple-dark: Apple Calendar dark
+  $options:es-ES:
+    - original: Original (personalizable, oscuro por defecto)
+    - original-light: Original claro
+    - google-light: Google Calendar claro
+    - google-dark: Google Calendar oscuro
+    - apple-light: Apple Calendar claro
+    - apple-dark: Apple Calendar oscuro
 - background: "#171D29"
   $name: Background color
   $name:es-ES: Color de fondo
+  $description: Custom background for the Original theme. Saved when using other themes.
+  $description:es-ES: Fondo personalizado del tema Original. Se conserva al usar otros temas.
 - text: "#EEF4FF"
   $name: Text color
   $name:es-ES: Color del texto
+  $description: Custom text for the Original theme. Saved when using other themes.
+  $description:es-ES: Texto personalizado del tema Original. Se conserva al usar otros temas.
 - accent: "#82D9CD"
   $name: Selection color
   $name:es-ES: Color de selección
+  $description: Custom accent for Original and Original light (adapted for contrast).
+  $description:es-ES: Acento personalizado de Original y Original claro (adaptado al contraste).
 - refresh: 15
   $name: Refresh interval (minutes)
   $name:es-ES: Intervalo de actualización (minutos)
@@ -236,6 +395,8 @@ los enlaces y el código municipal para detener el acceso posterior a la red.
 #include <cmath>
 #include <cstdio>
 #include <cwchar>
+#include <charconv>
+#include <cctype>
 #include <map>
 #include <mutex>
 #include <set>
@@ -255,6 +416,12 @@ struct Source {
     int holidayYear = 0;
 };
 enum class Mode { Compact, Month, Week, Day, Year };
+enum class Theme { Original, OriginalLight, GoogleLight, GoogleDark, AppleLight, AppleDark };
+struct WeatherSettings {
+    bool enabled = true, imperial = false;
+    std::wstring latitude, longitude, place, font = L"Segoe UI", color = L"auto";
+    int interval = 10, size = 14;
+};
 struct Settings {
     int opacity, width, height, refresh;
     Mode initialView;
@@ -265,6 +432,18 @@ struct Settings {
     bool transparentBackground;
     bool markSundays;
     bool showClock;
+    Theme theme = Theme::Original;
+    int clockSize = 28, dateSize = 16;
+    std::wstring dateFormat = L"dddd, d MMMM yyyy";
+    std::wstring clockColor = L"auto", dateColor = L"auto";
+    WeatherSettings weather;
+};
+struct WeatherReading {
+    std::wstring key;
+    double temperature = 0, feels = 0, humidity = 0, wind = 0, high = 0, low = 0;
+    int code = 0;
+    bool valid = false, failed = false, day = true, details = false, daily = false;
+    system_clock::time_point fetched{};
 };
 struct Event {
     sys_days start, end;
@@ -288,18 +467,20 @@ struct Feed {
 
 constexpr UINT SettingsMessage = WM_APP + 1;
 constexpr UINT RefreshMessage = WM_APP + 2;
+constexpr UINT WeatherMessage = WM_APP + 3;
 constexpr UINT_PTR ClockTimerId = 1;
 constexpr UINT_PTR RefreshAnimationTimerId = 2;
 constexpr UINT RefreshAnimationInterval = 80;
 constexpr unsigned RefreshAnimationFrames = 24;
 constexpr size_t MaxEvents = 25000;
 constexpr wchar_t WindowClass[] = L"Windhawk.DesktopCalendar";
-HANDLE stopEvent, wakeEvent, readyEvent, uiThread, fetchThread;
+HANDLE stopEvent, wakeEvent, readyEvent, uiThread, fetchThread, weatherThread, weatherWakeEvent;
 std::atomic<HWND> widget;
 std::atomic<bool> refreshing;
 std::mutex dataMutex;
 Settings pending;
 std::vector<Feed> feeds;
+WeatherReading weatherReading;
 
 bool StopRequested() {
     return stopEvent && WaitForSingleObject(stopEvent, 0) != WAIT_TIMEOUT;
@@ -326,6 +507,31 @@ bool ValidMunicipality(std::wstring_view code) {
     return code.size() == 5 && code.find_first_not_of(L"0123456789") == code.npos;
 }
 
+std::wstring Coordinate(std::wstring value, double bound) {
+    value = Trim(std::move(value));
+    if (value.empty() || value.find_first_not_of(L"0123456789.+-") != value.npos) return {};
+    std::string ascii(value.begin(), value.end());
+    if (ascii.front() == '+') ascii.erase(0, 1);
+    double number = 0;
+    const auto parsed = std::from_chars(ascii.data(), ascii.data() + ascii.size(), number);
+    if (parsed.ec != std::errc{} || parsed.ptr != ascii.data() + ascii.size() ||
+        !std::isfinite(number) || std::abs(number) > bound) return {};
+    if (std::abs(number) < 0.0005) number = 0;
+    char normalized[32]{};
+    const auto result = std::to_chars(normalized, normalized + sizeof(normalized), number,
+                                      std::chars_format::fixed, 3);
+    return result.ec == std::errc{} ? std::wstring(normalized, result.ptr) : std::wstring{};
+}
+
+bool WeatherConfigured(const WeatherSettings& config) {
+    return config.enabled && !config.latitude.empty() && !config.longitude.empty();
+}
+
+std::wstring WeatherKey(const WeatherSettings& config) {
+    return WeatherConfigured(config) ? config.latitude + L"," + config.longitude +
+        (config.imperial ? L",imperial" : L",metric") : L"";
+}
+
 std::vector<Source> SourcesForYear(const Settings& config, int currentYear) {
     auto sources = config.sources;
     if (!config.holidayUrl.empty()) {
@@ -347,6 +553,101 @@ COLORREF Color(std::wstring value, COLORREF fallback) {
         return fallback;
     auto rgb = std::wcstoul(value.c_str(), nullptr, 16);
     return RGB(rgb >> 16, rgb >> 8, rgb);
+}
+
+Theme ParseTheme(std::wstring_view value) {
+    if (value == L"original-light") return Theme::OriginalLight;
+    if (value == L"google-light") return Theme::GoogleLight;
+    if (value == L"google-dark") return Theme::GoogleDark;
+    if (value == L"apple-light") return Theme::AppleLight;
+    if (value == L"apple-dark") return Theme::AppleDark;
+    // Missing settings in an older installation keep the original appearance.
+    return Theme::Original;
+}
+
+COLORREF MixColor(COLORREF base, COLORREF color, int percent) {
+    auto channel = [percent](int a, int b) { return (a * (100 - percent) + b * percent) / 100; };
+    return RGB(channel(GetRValue(base), GetRValue(color)),
+               channel(GetGValue(base), GetGValue(color)),
+               channel(GetBValue(base), GetBValue(color)));
+}
+
+double Luminance(COLORREF color) {
+    auto channel = [](int value) {
+        const double srgb = value / 255.0;
+        return srgb <= 0.04045 ? srgb / 12.92 : std::pow((srgb + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(GetRValue(color)) + 0.7152 * channel(GetGValue(color)) +
+           0.0722 * channel(GetBValue(color));
+}
+
+double ContrastRatio(COLORREF first, COLORREF second) {
+    const auto a = Luminance(first), b = Luminance(second);
+    return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+}
+
+COLORREF ContrastText(COLORREF background) {
+    return ContrastRatio(RGB(0, 0, 0), background) >= ContrastRatio(RGB(255, 255, 255), background)
+        ? RGB(0, 0, 0) : RGB(255, 255, 255);
+}
+
+COLORREF ReadableColor(COLORREF color, COLORREF background, double minimum = 4.5) {
+    if (ContrastRatio(color, background) >= minimum) return color;
+    const auto target = ContrastText(background);
+    for (int percent = 5; percent <= 100; percent += 5) {
+        const auto candidate = MixColor(color, target, percent);
+        if (ContrastRatio(candidate, background) >= minimum) return candidate;
+    }
+    return target;
+}
+
+COLORREF HeaderColor(const std::wstring& value, COLORREF themeColor, COLORREF background) {
+    return ReadableColor(Color(value, themeColor), background);
+}
+
+struct ThemePalette {
+    COLORREF background, text, accent, holiday, muted, divider, chrome, activeTab;
+    bool google = false, apple = false;
+};
+
+ThemePalette PaletteFor(const Settings& config) {
+    // Resolve appearance at paint time; never replace the user's saved colors.
+    ThemePalette palette{config.background, config.text, config.accent, config.holidayColor};
+    switch (config.theme) {
+        case Theme::OriginalLight:
+            palette.background = RGB(241, 245, 252);
+            palette.text = RGB(30, 41, 59);
+            palette.accent = ReadableColor(config.accent, palette.background);
+            break;
+        case Theme::GoogleLight:
+            palette = {RGB(255, 255, 255), RGB(60, 64, 67), RGB(26, 115, 232), config.holidayColor,
+                RGB(95, 99, 104), RGB(218, 220, 224), RGB(248, 250, 253), RGB(211, 227, 253), true};
+            break;
+        case Theme::GoogleDark:
+            palette = {RGB(31, 31, 31), RGB(227, 227, 227), RGB(168, 199, 250), config.holidayColor,
+                RGB(180, 184, 189), RGB(68, 71, 70), RGB(41, 42, 45), RGB(8, 66, 160), true};
+            break;
+        case Theme::AppleLight:
+            palette = {RGB(255, 255, 255), RGB(29, 29, 31), RGB(215, 0, 21), config.holidayColor,
+                RGB(98, 98, 104), RGB(209, 209, 214), RGB(242, 242, 247), RGB(255, 255, 255), false, true};
+            break;
+        case Theme::AppleDark:
+            palette = {RGB(28, 28, 30), RGB(245, 245, 247), RGB(255, 105, 97), config.holidayColor,
+                RGB(174, 174, 178), RGB(72, 72, 74), RGB(44, 44, 46), RGB(99, 99, 102), false, true};
+            break;
+        default:
+            break;
+    }
+    if (!palette.google && !palette.apple) {
+        palette.muted = MixColor(palette.background, palette.text, 60);
+        palette.divider = MixColor(palette.background, palette.text, 22);
+        palette.chrome = palette.activeTab = palette.background;
+    }
+    if (config.theme != Theme::Original) {
+        palette.holiday = ReadableColor(config.holidayColor, palette.background);
+        palette.muted = ReadableColor(palette.muted, palette.background);
+    }
+    return palette;
 }
 
 void LoadSettings() {
@@ -373,7 +674,31 @@ void LoadSettings() {
         Setting(L"opacityMode") != L"total",
         Wh_GetIntSetting(L"holidays.markSundays") != 0,
         Wh_GetIntSetting(L"showClock") != 0,
+        ParseTheme(Setting(L"theme")),
     };
+    const auto size = [](PCWSTR key, int fallback, int minimum, int maximum) {
+        const int value = Wh_GetIntSetting(key);
+        return std::clamp(value ? value : fallback, minimum, maximum);
+    };
+    next.clockSize = size(L"clockSize", 28, 12, 48);
+    next.dateSize = size(L"dateSize", 16, 10, 28);
+    next.clockColor = Trim(Setting(L"clockColor"));
+    next.dateColor = Trim(Setting(L"dateColor"));
+    if (next.clockColor.empty()) next.clockColor = L"auto";
+    if (next.dateColor.empty()) next.dateColor = L"auto";
+    auto dateFormat = Trim(Setting(L"dateFormat"));
+    if (!dateFormat.empty() && dateFormat.size() <= 128) next.dateFormat = std::move(dateFormat);
+    auto& weather = next.weather;
+    weather.enabled = Wh_GetIntSetting(L"weather.enabled") != 0;
+    weather.latitude = Coordinate(Setting(L"weather.latitude"), 90);
+    weather.longitude = Coordinate(Setting(L"weather.longitude"), 180);
+    weather.place = Trim(Setting(L"weather.placeName")).substr(0, 80);
+    weather.imperial = Setting(L"weather.units") == L"imperial";
+    weather.interval = size(L"weather.updateMinutes", 10, 5, 60);
+    weather.size = size(L"weather.fontSize", 14, 10, 28);
+    auto font = Trim(Setting(L"weather.fontFamily"));
+    if (!font.empty()) weather.font = font.substr(0, LF_FACESIZE - 1);
+    weather.color = Trim(Setting(L"weather.color"));
     for (int index = 0; index < 16; ++index) {
         auto prefix = L"sources[" + std::to_wstring(index) + L"].";
         auto url = Trim(Setting((prefix + L"url").c_str()));
@@ -392,7 +717,7 @@ struct InternetHandle {
     ~InternetHandle() { if (value) WinHttpCloseHandle(value); }
 };
 
-bool Download(std::wstring url, std::string& body) {
+bool Download(std::wstring url, std::string& body, size_t limit = 8 * 1024 * 1024) {
     if (url.starts_with(L"webcal://")) url.replace(0, 9, L"https://");
     if (!url.starts_with(L"https://") || url.size() > 8192) return false;
     url.resize(url.find(L'#') == url.npos ? url.size() : url.find(L'#'));
@@ -431,10 +756,242 @@ bool Download(std::wstring url, std::string& body) {
         DWORD read = 0;
         if (!WinHttpReadData(request.value, buffer.data(), buffer.size(), &read)) return false;
         if (!read) return true;
-        if (body.size() + read > 8 * 1024 * 1024) return false;
+        if (body.size() + read > limit) return false;
         body.append(buffer.data(), read);
     }
     return false;
+}
+
+// Small, bounded JSON reader for Open-Meteo responses. Object scope is retained
+// so unit strings, null values and similarly named fields cannot become readings.
+struct WeatherJson {
+    enum Kind { Other, Number, Boolean, Object, Array } kind = Other;
+    double number = 0;
+    std::map<std::string, WeatherJson, std::less<>> object;
+    std::vector<WeatherJson> array;
+    const WeatherJson& At(std::string_view key) const {
+        static const WeatherJson missing;
+        const auto found = object.find(key);
+        return found == object.end() ? missing : found->second;
+    }
+    bool Numeric(double& value) const {
+        if (kind != Number) return false;
+        value = number;
+        return true;
+    }
+};
+
+struct WeatherJsonReader {
+    std::string_view input;
+    size_t position = 0, nodes = 0;
+    void Space() { while (position < input.size() &&
+        (input[position] == ' ' || input[position] == '\r' || input[position] == '\n' || input[position] == '\t')) ++position; }
+    bool Take(char ch) { Space(); if (position == input.size() || input[position] != ch) return false; ++position; return true; }
+    bool String(std::string& value) {
+        if (!Take('"')) return false;
+        while (position < input.size()) {
+            unsigned char ch = input[position++];
+            if (ch == '"') return true;
+            if (ch < 32) return false;
+            if (ch == '\\') {
+                if (position == input.size()) return false;
+                ch = input[position++];
+                if (ch == 'u') {
+                    unsigned code = 0;
+                    for (int digit = 0; digit < 4; ++digit) {
+                        if (position == input.size()) return false;
+                        const char hex = input[position++];
+                        const auto found = std::string_view("0123456789abcdef").find(char(std::tolower(static_cast<unsigned char>(hex))));
+                        if (found == std::string_view::npos) return false;
+                        code = code * 16 + unsigned(found);
+                    }
+                    ch = code < 128 ? static_cast<unsigned char>(code) : '?';
+                } else if (std::string_view("\"\\/bfnrt").find(char(ch)) == std::string_view::npos) return false;
+            }
+            value += char(ch);
+        }
+        return false;
+    }
+    bool Value(WeatherJson& result, int depth = 0) {
+        Space();
+        if (position == input.size() || depth > 16 || ++nodes > 4096) return false;
+        if (input[position] == '{') {
+            ++position; result.kind = WeatherJson::Object;
+            if (Take('}')) return true;
+            do {
+                std::string name;
+                WeatherJson child;
+                if (!String(name) || !Take(':') || !Value(child, depth + 1) || result.object.contains(name)) return false;
+                result.object.emplace(std::move(name), std::move(child));
+                if (Take('}')) return true;
+            } while (Take(','));
+            return false;
+        }
+        if (input[position] == '[') {
+            ++position; result.kind = WeatherJson::Array;
+            if (Take(']')) return true;
+            do {
+                WeatherJson child;
+                if (!Value(child, depth + 1)) return false;
+                result.array.push_back(std::move(child));
+                if (Take(']')) return true;
+            } while (Take(','));
+            return false;
+        }
+        if (input[position] == '"') { std::string ignored; return String(ignored); }
+        for (auto literal : {std::string_view("true"), std::string_view("false"), std::string_view("null")}) {
+            if (input.substr(position).starts_with(literal)) {
+                position += literal.size();
+                if (literal != "null") { result.kind = WeatherJson::Boolean; result.number = literal == "true"; }
+                return true;
+            }
+        }
+        const size_t start = position;
+        if (input[position] == '-') ++position;
+        if (position == input.size()) return false;
+        if (input[position] == '0') ++position;
+        else {
+            if (input[position] < '1' || input[position] > '9') return false;
+            while (position < input.size() && input[position] >= '0' && input[position] <= '9') ++position;
+        }
+        if (position < input.size() && input[position] == '.') {
+            const auto digits = ++position;
+            while (position < input.size() && input[position] >= '0' && input[position] <= '9') ++position;
+            if (position == digits) return false;
+        }
+        if (position < input.size() && (input[position] == 'e' || input[position] == 'E')) {
+            ++position;
+            if (position < input.size() && (input[position] == '+' || input[position] == '-')) ++position;
+            const auto digits = position;
+            while (position < input.size() && input[position] >= '0' && input[position] <= '9') ++position;
+            if (position == digits) return false;
+        }
+        const auto parsed = std::from_chars(input.data() + start, input.data() + position, result.number);
+        result.kind = WeatherJson::Number;
+        return parsed.ec == std::errc{} && parsed.ptr == input.data() + position && std::isfinite(result.number);
+    }
+};
+
+bool ParseWeather(std::string_view body, WeatherReading& result) {
+    if (body.size() > 65536) return false;
+    WeatherJson root;
+    WeatherJsonReader reader{body};
+    if (!reader.Value(root)) return false;
+    reader.Space();
+    if (reader.position != body.size() || root.kind != WeatherJson::Object) return false;
+    const auto& current = root.At("current");
+    double code = 0, daylight = 0;
+    WeatherReading next;
+    if (!current.At("temperature_2m").Numeric(next.temperature) ||
+        !current.At("weather_code").Numeric(code) || !current.At("is_day").Numeric(daylight) ||
+        std::abs(next.temperature) > 200 || code != std::floor(code) ||
+        (daylight != 0 && daylight != 1)) return false;
+    constexpr int codes[] = {0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65,
+        66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99};
+    if (std::ranges::find(codes, code) == std::end(codes)) return false;
+    next.code = int(code); next.day = daylight != 0;
+    next.details = current.At("apparent_temperature").Numeric(next.feels) &&
+        current.At("relative_humidity_2m").Numeric(next.humidity) &&
+        current.At("wind_speed_10m").Numeric(next.wind) &&
+        std::abs(next.feels) <= 250 && next.humidity >= 0 && next.humidity <= 100 && next.wind >= 0 && next.wind <= 500;
+    const auto dailyNumber = [&](std::string_view name, double& value) {
+        const auto& item = root.At("daily").At(name);
+        return item.kind == WeatherJson::Array && item.array.size() == 1 && item.array[0].Numeric(value) && std::abs(value) <= 200;
+    };
+    next.daily = dailyNumber("temperature_2m_max", next.high) &&
+        dailyNumber("temperature_2m_min", next.low) && next.low <= next.high;
+    next.valid = true;
+    next.fetched = system_clock::now();
+    result = std::move(next);
+    return true;
+}
+
+std::wstring WeatherUrl(const WeatherSettings& config) {
+    if (!WeatherConfigured(config)) return {};
+    auto url = L"https://api.open-meteo.com/v1/forecast?latitude=" + config.latitude +
+        L"&longitude=" + config.longitude +
+        L"&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m"
+        L"&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto";
+    if (config.imperial) url += L"&temperature_unit=fahrenheit&wind_speed_unit=mph";
+    return url;
+}
+
+WeatherReading WeatherFor(const WeatherSettings& config) {
+    std::lock_guard lock(dataMutex);
+    return !WeatherKey(config).empty() && WeatherKey(config) == weatherReading.key ? weatherReading : WeatherReading{};
+}
+
+bool PublishWeather(std::wstring_view key, WeatherReading next, bool ok) {
+    std::lock_guard lock(dataMutex);
+    if (key.empty() || WeatherKey(pending.weather) != key) return false;
+    if (ok) { next.key = key; weatherReading = std::move(next); }
+    else {
+        if (weatherReading.key != key) weatherReading = {};
+        weatherReading.key = key;
+        weatherReading.failed = true;
+    }
+    return true;
+}
+
+DWORD WINAPI WeatherLoop(void*) {
+    HANDLE handles[] = {stopEvent, weatherWakeEvent};
+    DWORD delay = 0;
+    for (;;) {
+        const DWORD signal = WaitForMultipleObjects(2, handles, FALSE, delay);
+        if (signal != WAIT_TIMEOUT && signal != WAIT_OBJECT_0 + 1) break;
+        WeatherSettings config;
+        {
+            std::lock_guard lock(dataMutex);
+            config = pending.weather;
+            if (weatherReading.key != WeatherKey(config)) weatherReading = {};
+        }
+        const auto key = WeatherKey(config);
+        if (key.empty()) { delay = INFINITE; continue; }
+        WeatherReading next;
+        std::string body;
+        const bool ok = Download(WeatherUrl(config), body, 65536) && ParseWeather(body, next);
+        if (StopRequested()) break;
+        PublishWeather(key, std::move(next), ok);
+        if (!ok) Wh_Log(L"Could not refresh weather from Open-Meteo");
+        PostMessageW(widget.load(), WeatherMessage, 0, 0);
+        delay = ok ? config.interval * 60000 : 60000;
+    }
+    return 0;
+}
+
+PCWSTR WeatherCondition(int code) {
+    switch (code) {
+        case 0: return UiText(L"Clear", L"Despejado");
+        case 1: return UiText(L"Mostly clear", L"Poco nuboso");
+        case 2: return UiText(L"Partly cloudy", L"Parcialmente nuboso");
+        case 3: return UiText(L"Cloudy", L"Nublado");
+        case 45: case 48: return UiText(L"Fog", L"Niebla");
+        case 51: case 53: case 55: case 56: case 57: return UiText(L"Drizzle", L"Llovizna");
+        case 61: case 63: case 65: case 66: case 67: return UiText(L"Rain", L"Lluvia");
+        case 71: case 73: case 75: case 77: return UiText(L"Snow", L"Nieve");
+        case 80: case 81: case 82: return UiText(L"Rain showers", L"Chubascos");
+        case 85: case 86: return UiText(L"Snow showers", L"Chubascos de nieve");
+        case 95: case 96: case 99: return UiText(L"Thunderstorms", L"Tormentas");
+        default: return UiText(L"Weather", L"Tiempo");
+    }
+}
+
+PCWSTR WeatherIcon(const WeatherReading& reading) {
+    if (!reading.valid) return L"☁";
+    if (reading.code >= 95) return L"ϟ";
+    if ((reading.code >= 71 && reading.code <= 77) || reading.code == 85 || reading.code == 86) return L"❄";
+    if (reading.code >= 51) return L"☂";
+    if (reading.code >= 2) return L"☁";
+    return reading.day ? L"☀" : L"☾";
+}
+
+std::wstring WeatherNumber(double value) { return std::to_wstring(int(std::lround(value))); }
+std::wstring Temperature(double value, const WeatherSettings& config) {
+    return WeatherNumber(value) + (config.imperial ? L" °F" : L" °C");
+}
+bool WeatherStale(const WeatherReading& reading, const WeatherSettings& config) {
+    const auto age = system_clock::now() - reading.fetched;
+    return reading.valid && (age < 0s || age > minutes(std::max(30, 2 * config.interval)));
 }
 
 sys_days Today() {
@@ -919,10 +1476,42 @@ DWORD WINAPI FetchLoop(void*) {
     return 0;
 }
 
-constexpr int GridTop = 88;
+constexpr int GridTop = 122;
 constexpr int Margin = 16;
-constexpr int ToolbarTop = 48;
+constexpr int ToolbarTop = 82;
 constexpr int ToolbarHeight = 24;
+struct HeaderLayout {
+    RECT weather{}, clock{}, date{}, period{};
+    int toolbarTop = ToolbarTop, gridTop = GridTop;
+};
+
+HeaderLayout LayoutHeader(const Settings& config, int width) {
+    HeaderLayout layout;
+    const bool weather = config.weather.enabled;
+    const auto lineHeight = [](int size) { return size * 3 / 2 + 2; };
+    const int row = std::max({config.showClock ? lineHeight(config.clockSize) : 0,
+        weather ? lineHeight(config.weather.size + 8) : 0, lineHeight(config.dateSize)});
+    const int available = std::max(1, width - 2 * Margin);
+    const int gap = width < 360 ? 6 : 8;
+    // Reserve a single row: weather on the left, date in the middle and clock
+    // on the right. Capped side columns always leave room for the editable date.
+    const int clockWidth = config.showClock ? std::min(config.clockSize * 5 / 2 + 6, available * 28 / 100) : 0;
+    const int weatherWidth = weather ? std::min(config.weather.size * 18 + 40, available * 27 / 100) : 0;
+    layout.weather = {Margin, 8, Margin + weatherWidth, 8 + row};
+    layout.clock = {width - Margin - clockWidth, 8, width - Margin, 8 + row};
+    layout.date = {Margin + weatherWidth + (weather ? gap : 0), 8,
+        layout.clock.left - (config.showClock ? gap : 0), 8 + row};
+    int top = layout.date.bottom + 4;
+    layout.period = {Margin, top, width - Margin, top + 20};
+    layout.toolbarTop = layout.period.bottom + 6;
+    layout.gridTop = layout.toolbarTop + ToolbarHeight + 16;
+    return layout;
+}
+
+int PanelHeight(const Settings& config, int width) {
+    // Keep room for six calendar rows and an agenda when header fonts grow.
+    return std::max(config.height, LayoutHeader(config, width).gridTop + 322);
+}
 template<size_t N>
 std::array<std::wstring, N> LocaleNames(LCTYPE first, const PCWSTR (&fallback)[N],
                                        PCWSTR locale = LOCALE_NAME_USER_DEFAULT) {
@@ -948,16 +1537,16 @@ const PCWSTR ShortModeNames[] = {L"Cmp", UiText(L"Mon", L"Mes"), UiText(L"Wk", L
     UiText(L"Day", L"Día"), UiText(L"Yr", L"Año")};
 
 struct ToolbarLayout {
-    int tabsRight;
+    int tabsRight, top;
     RECT previous, today, next, refresh, lock;
     RECT Tab(int index) const {
         const int available = tabsRight - Margin;
-        return {Margin + index * available / 5, ToolbarTop,
-                Margin + (index + 1) * available / 5, ToolbarTop + ToolbarHeight};
+        return {Margin + index * available / 5, top,
+                Margin + (index + 1) * available / 5, top + ToolbarHeight};
     }
 };
 
-ToolbarLayout LayoutToolbar(int width) {
+ToolbarLayout LayoutToolbar(int width, int top = ToolbarTop) {
     const bool narrow = width < 420;
     const int arrowWidth = narrow ? 18 : 22;
     const int todayWidth = narrow ? 32 : 40;
@@ -966,9 +1555,10 @@ ToolbarLayout LayoutToolbar(int width) {
     const int right = width - Margin;
     int left = right - lockWidth - 6 - refreshWidth - 2 * arrowWidth - todayWidth;
     ToolbarLayout layout{};
+    layout.top = top;
     layout.tabsRight = left - 6;
     auto take = [&](int size) {
-        const RECT area{left, ToolbarTop, left + size, ToolbarTop + ToolbarHeight};
+        const RECT area{left, top, left + size, top + ToolbarHeight};
         left += size;
         return area;
     };
@@ -981,9 +1571,9 @@ ToolbarLayout LayoutToolbar(int width) {
     return layout;
 }
 
-int CompactRowHeight(int height) {
+int CompactRowHeight(int height, int gridTop = GridTop) {
     // Preserve space for the selected day's title and at least one agenda item.
-    return std::clamp((height - Margin - GridTop - 23 - 66) / 6, 27, 36);
+    return std::clamp((height - Margin - gridTop - 23 - 66) / 6, 14, 36);
 }
 
 struct CompactIndicatorLayout {
@@ -1004,7 +1594,7 @@ sys_days MondayOf(sys_days date) {
 }
 
 struct View {
-    Settings config;
+    Settings config{};
     sys_days selected = Today();
     year_month month = year_month_day(selected).year() / year_month_day(selected).month();
     int agendaOffset = 0;
@@ -1018,6 +1608,7 @@ struct View {
     bool positioned = false;
     bool interactionLocked = false;
     bool refreshAnimating = false;
+    bool weatherHovered = false;
     unsigned refreshFrame = 0;
     struct DayTarget { RECT area; sys_days day; };
     std::vector<DayTarget> dayTargets;
@@ -1088,24 +1679,33 @@ DWORD ClockStamp(const SYSTEMTIME& local) {
     return (DWORD(local.wDay) * 24 + local.wHour) * 60 + local.wMinute;
 }
 
-std::wstring HeaderClock(const SYSTEMTIME& local, year_month displayedMonth) {
+std::wstring HeaderClock(const SYSTEMTIME& local) {
     wchar_t clock[48]{};
-    swprintf(clock, std::size(clock), L"%02u:%02u %ls %04d", unsigned(local.wHour),
-        unsigned(local.wMinute), MonthNames[unsigned(displayedMonth.month()) - 1].c_str(),
-        int(displayedMonth.year()));
+    swprintf(clock, std::size(clock), L"%02u:%02u", unsigned(local.wHour), unsigned(local.wMinute));
     return clock;
 }
 
-HFONT CreateHeaderFont(HDC dc, std::wstring_view caption, int pixelWidth, int dpi) {
-    for (int size = 24; size >= 8; --size) {
-        HFONT font = CreateFontW(-MulDiv(size, dpi, 96), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0,
-            DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+std::wstring HeaderDate(const SYSTEMTIME& local, const Settings& config,
+                        PCWSTR locale = LOCALE_NAME_USER_DEFAULT) {
+    wchar_t buffer[512]{};
+    if (GetDateFormatEx(locale, 0, &local, config.dateFormat.c_str(), buffer, int(std::size(buffer)), nullptr)) return buffer;
+    if (GetDateFormatEx(locale, 0, &local, L"dddd, d MMMM yyyy", buffer, int(std::size(buffer)), nullptr)) return buffer;
+    swprintf(buffer, std::size(buffer), L"%02u/%02u/%04u", unsigned(local.wDay), unsigned(local.wMonth), unsigned(local.wYear));
+    return buffer;
+}
+
+HFONT CreateHeaderFont(HDC dc, std::wstring_view caption, int pixelWidth, int dpi,
+                        int preferred = 24, int weight = FW_SEMIBOLD, PCWSTR family = L"Segoe UI",
+                        int pixelHeight = INT_MAX, int minimum = 8) {
+    for (int size = preferred; size >= minimum; --size) {
+        HFONT font = CreateFontW(-MulDiv(size, dpi, 96), 0, 0, 0, weight, 0, 0, 0,
+            DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, family);
         if (!font) continue;
         const auto previous = SelectObject(dc, font);
         SIZE extent{};
         const bool measured = GetTextExtentPoint32W(dc, caption.data(), int(caption.size()), &extent);
         SelectObject(dc, previous);
-        if ((measured && extent.cx <= pixelWidth) || size == 8) return font;
+        if ((measured && extent.cx <= pixelWidth && extent.cy <= pixelHeight) || size == minimum) return font;
         DeleteObject(font);
     }
     return nullptr;
@@ -1133,7 +1733,7 @@ void ApplyAppearance(HWND window, View& view) {
     RECT position{};
     GetWindowRect(window, &position);
     view.width = std::min(view.config.width, MulDiv(area.right - area.left, 96, view.dpi));
-    view.height = std::min(view.config.height, MulDiv(area.bottom - area.top, 96, view.dpi));
+    view.height = std::min(PanelHeight(view.config, view.width), MulDiv(area.bottom - area.top, 96, view.dpi));
     int width = view.Scale(view.width), height = view.Scale(view.height);
     int x = view.positioned ? position.left : area.right - width - view.Scale(24);
     int y = view.positioned ? position.top : area.top + view.Scale(24);
@@ -1215,6 +1815,8 @@ void Paint(HWND window, View& view) {
     HDC maskDc = backgroundOnly ? mask.dc : nullptr;
     auto scale = [&](int value) { return view.Scale(value); };
     int width = view.width, height = view.height;
+    const auto header = LayoutHeader(view.config, width);
+    const int gridTop = header.gridTop, toolbarTop = header.toolbarTop;
     auto fill = [&](int x, int y, int w, int h, COLORREF color, int rounding = 0) {
         RECT rect{scale(x), scale(y), scale(x + w), scale(y + h)};
         HBRUSH brush = CreateSolidBrush(color);
@@ -1249,29 +1851,27 @@ void Paint(HWND window, View& view) {
     HGDIOBJ oldFont = SelectObject(dc, normal);
     HGDIOBJ oldMaskFont = maskDc ? SelectObject(maskDc, normal) : nullptr;
     auto label = [&](std::wstring_view text, int x, int y, int w, int h,
-                     COLORREF color, HFONT font, bool center = false) {
+                     COLORREF color, HFONT font, bool center = false, bool right = false) {
         RECT rect{scale(x), scale(y), scale(x + w), scale(y + h)};
         SelectObject(dc, font);
         SetTextColor(dc, color);
         UINT format = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX |
-                      (center ? DT_CENTER : DT_LEFT);
+                      (center ? DT_CENTER : right ? DT_RIGHT : DT_LEFT);
         DrawTextW(dc, text.data(), int(text.size()), &rect, format);
         if (maskDc) {
             SelectObject(maskDc, font);
             DrawTextW(maskDc, text.data(), int(text.size()), &rect, format);
         }
     };
-    const auto background = view.config.background, foreground = view.config.text;
-    const auto accent = view.config.accent, holidayColor = view.config.holidayColor;
-    auto mutedChannel = [](int a, int b) { return (a * 6 + b * 4) / 10; };
-    auto muted = RGB(mutedChannel(GetRValue(foreground), GetRValue(background)),
-                     mutedChannel(GetGValue(foreground), GetGValue(background)),
-                     mutedChannel(GetBValue(foreground), GetBValue(background)));
-    auto mix = [](COLORREF base, COLORREF color, int percent) {
-        auto channel = [percent](int a, int b) { return (a * (100 - percent) + b * percent) / 100; };
-        return RGB(channel(GetRValue(base), GetRValue(color)),
-                   channel(GetGValue(base), GetGValue(color)),
-                   channel(GetBValue(base), GetBValue(color)));
+    const auto palette = PaletteFor(view.config);
+    const auto background = palette.background, foreground = palette.text;
+    const auto accent = palette.accent, holidayColor = palette.holiday;
+    const auto muted = palette.muted;
+    const bool original = view.config.theme == Theme::Original;
+    const bool styled = palette.google || palette.apple;
+    auto selectionText = [&](COLORREF color) { return original ? background : ContrastText(color); };
+    auto indicatorColor = [&](COLORREF color, COLORREF base) {
+        return original ? color : ReadableColor(color, base, 3.0);
     };
     HBRUSH panelBrush = CreateSolidBrush(background);
     FillRect(dc, &area, panelBrush);
@@ -1300,15 +1900,73 @@ void Paint(HWND window, View& view) {
     SYSTEMTIME local{};
     GetLocalTime(&local);
     view.clockStamp = ClockStamp(local);
-    if (view.config.showClock) caption = HeaderClock(local, view.month);
-    HFONT captionFont = CreateHeaderFont(dc, caption, scale(width - 2 * Margin), view.dpi);
-    label(caption, Margin, 6, width - 2 * Margin, 36, accent, captionFont ? captionFont : normal, true);
+    auto fittedLabel = [&](std::wstring_view text, const RECT& rect, COLORREF color,
+                            int size, bool center = false, bool right = false,
+                            int weight = FW_SEMIBOLD, PCWSTR family = L"Segoe UI", int minimum = 8) {
+        HFONT font = CreateHeaderFont(dc, text, scale(rect.right - rect.left), view.dpi, size, weight, family,
+                                      scale(rect.bottom - rect.top), minimum);
+        label(text, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+              color, font ? font : normal, center, right);
+        SelectObject(dc, normal);
+        if (maskDc) SelectObject(maskDc, normal);
+        if (font) DeleteObject(font);
+    };
+    if (view.config.showClock)
+        fittedLabel(HeaderClock(local), header.clock, HeaderColor(view.config.clockColor, accent, background),
+                    view.config.clockSize, false, true);
+    fittedLabel(HeaderDate(local, view.config), header.date, HeaderColor(view.config.dateColor, foreground, background),
+                view.config.dateSize, true, false, FW_SEMIBOLD, L"Segoe UI", 10);
+    fittedLabel(caption, header.period, muted, 14, true, false, FW_NORMAL);
+    const auto& weatherConfig = view.config.weather;
+    const auto reading = WeatherFor(weatherConfig);
+    const auto weatherColor = ReadableColor(Color(weatherConfig.color, foreground), background);
+    if (weatherConfig.enabled) {
+        const auto& rect = header.weather;
+        const int iconWidth = std::min(weatherConfig.size + 14, int(rect.right - rect.left) / 3);
+        const RECT icon{rect.left, rect.top, rect.left + iconWidth, rect.bottom};
+        fittedLabel(WeatherIcon(reading), icon, weatherConfig.color == L"auto" || weatherConfig.color.empty()
+            ? ReadableColor(accent, background) : weatherColor, weatherConfig.size + 8, true, false, FW_NORMAL, L"Segoe UI Symbol");
+        const int textLeft = icon.right + 4;
+        const RECT textArea{textLeft, rect.top, rect.right, rect.bottom};
+        auto title = !WeatherConfigured(weatherConfig) ? std::wstring(UiText(L"Location", L"Ubicación")) :
+            reading.valid ? Temperature(reading.temperature, weatherConfig) :
+            std::wstring(reading.failed ? UiText(L"Unavailable", L"Sin datos") : UiText(L"Loading…", L"Cargando…"));
+        if (reading.failed || WeatherStale(reading, weatherConfig)) title += L" *";
+        if (reading.valid) {
+            const auto full = title + L"  " + WeatherCondition(reading.code);
+            HFONT font = CreateHeaderFont(dc, full, INT_MAX, view.dpi, weatherConfig.size,
+                                          FW_SEMIBOLD, weatherConfig.font.c_str());
+            if (font) {
+                const auto old = SelectObject(dc, font);
+                SIZE extent{};
+                if (GetTextExtentPoint32W(dc, full.data(), int(full.size()), &extent) &&
+                    extent.cx <= scale(textArea.right - textArea.left)) title = full;
+                SelectObject(dc, old);
+                DeleteObject(font);
+            }
+        }
+        // In narrow panels the full condition remains available in the hover
+        // card; the temperature shares one line with the date and clock.
+        fittedLabel(title, textArea, weatherColor, weatherConfig.size, false, false,
+                    FW_SEMIBOLD, weatherConfig.font.c_str());
+    }
 
-    const auto toolbar = LayoutToolbar(width);
+    const auto toolbar = LayoutToolbar(width, toolbarTop);
+    if (palette.apple) {
+        const auto firstTab = toolbar.Tab(0), lastTab = toolbar.Tab(4);
+        fill(firstTab.left, firstTab.top + 1, lastTab.right - firstTab.left,
+             ToolbarHeight - 2, palette.chrome, 8);
+    }
+    if (palette.google) {
+        fill(toolbar.today.left, toolbarTop + 2, toolbar.today.right - toolbar.today.left,
+             ToolbarHeight - 4, palette.divider, 10);
+        fill(toolbar.today.left + 1, toolbarTop + 3, toolbar.today.right - toolbar.today.left - 2,
+             ToolbarHeight - 6, background, 8);
+    }
     auto toolbarLabel = [&](std::wstring_view text, const RECT& area, COLORREF color, HFONT font) {
         label(text, area.left, area.top, area.right - area.left, area.bottom - area.top, color, font, true);
     };
-    const auto controlsColor = view.interactionLocked ? muted : foreground;
+    const auto controlsColor = view.interactionLocked ? muted : palette.apple ? accent : foreground;
     toolbarLabel(L"‹", toolbar.previous, controlsColor, heading);
     toolbarLabel(UiText(L"Today", L"Hoy"), toolbar.today, view.interactionLocked ? muted : accent,
                  width < 420 ? tiny : small);
@@ -1320,22 +1978,29 @@ void Paint(HWND window, View& view) {
                     heading, busy ? view.refreshFrame : 0);
     const int checkX = toolbar.lock.right - 14;
     const auto lockColor = view.interactionLocked ? accent : muted;
-    label(width < 420 ? UiText(L"Lock", L"Bloq.") : UiText(L"Lock", L"Bloqueo"), toolbar.lock.left, ToolbarTop,
+    label(width < 420 ? UiText(L"Lock", L"Bloq.") : UiText(L"Lock", L"Bloqueo"), toolbar.lock.left, toolbarTop,
           checkX - toolbar.lock.left - 2, ToolbarHeight, lockColor, width < 420 ? tiny : small);
-    fill(checkX, ToolbarTop + 5, 14, 14, lockColor, 2);
+    fill(checkX, toolbarTop + 5, 14, 14, lockColor, 2);
     if (view.interactionLocked)
-        label(L"✓", checkX, ToolbarTop + 3, 14, 18, background, tiny, true);
-    else fill(checkX + 1, ToolbarTop + 6, 12, 12, background, 1);
+        label(L"✓", checkX, toolbarTop + 3, 14, 18, selectionText(lockColor), tiny, true);
+    else fill(checkX + 1, toolbarTop + 6, 12, 12, background, 1);
     for (int index = 0; index < 5; ++index) {
         const auto area = toolbar.Tab(index);
         bool active = view.mode == Mode(index);
-        if (active) fill(area.left + 2, ToolbarTop + ToolbarHeight, area.right - area.left - 4, 2, accent);
+        if (active) {
+            if (styled)
+                fill(area.left + 1, area.top + 2, area.right - area.left - 2,
+                     ToolbarHeight - 4, palette.activeTab, palette.google ? 20 : 6);
+            else fill(area.left + 2, toolbarTop + ToolbarHeight, area.right - area.left - 4, 2, accent);
+        }
         SIZE extent{};
         SelectObject(dc, small);
         GetTextExtentPoint32W(dc, ModeNames[index], int(std::wcslen(ModeNames[index])), &extent);
         const bool full = extent.cx <= scale(area.right - area.left - 2);
-        toolbarLabel(full ? ModeNames[index] : ShortModeNames[index], area,
-                     active ? accent : muted, full ? small : tiny);
+        const auto tabColor = active && styled
+            ? ReadableColor(palette.apple ? foreground : accent, palette.activeTab)
+            : active ? accent : muted;
+        toolbarLabel(full ? ModeNames[index] : ShortModeNames[index], area, tabColor, full ? small : tiny);
     }
 
     struct AgendaRow { int minute; std::wstring title, source; COLORREF color; bool holiday; };
@@ -1370,11 +2035,11 @@ void Paint(HWND window, View& view) {
     std::vector<AgendaRow> agenda;
     const int bodyBottom = height - Margin;
     const bool hasAgenda = view.mode == Mode::Compact || view.mode == Mode::Week || view.mode == Mode::Day;
-    const int compactRowHeight = CompactRowHeight(height);
+    const int compactRowHeight = CompactRowHeight(height, gridTop);
     const auto compactCapacity = LayoutCompactIndicators((width - 2 * Margin) / 7, compactRowHeight, 0);
     const int gridHeight = view.mode == Mode::Compact ? 6 * compactRowHeight :
-        view.mode == Mode::Week ? std::max(62, (bodyBottom - GridTop - 23) / 2) :
-        std::max(0, bodyBottom - GridTop - 23);
+        view.mode == Mode::Week ? std::max(62, (bodyBottom - gridTop - 23) / 2) :
+        std::max(0, bodyBottom - gridTop - 23);
     constexpr int EventRowHeight = 16;
     const int eventSlots = std::max(0,
         ((eventMonth ? gridHeight / (dayCount / 7) : gridHeight) - 22) / EventRowHeight);
@@ -1434,16 +2099,16 @@ void Paint(HWND window, View& view) {
     if (view.mode == Mode::Year) {
         constexpr int columns = 3, rows = 4, gap = 8;
         const int cardWidth = (gridWidth - gap * (columns - 1)) / columns;
-        const int cardHeight = (bodyBottom - GridTop - gap * (rows - 1)) / rows;
+        const int cardHeight = (bodyBottom - gridTop - gap * (rows - 1)) / rows;
         for (int index = 0; index < 12; ++index) {
             auto month = view.month.year() / std::chrono::month(index + 1);
             int left = Margin + (index % columns) * (cardWidth + gap);
-            int top = GridTop + (index / columns) * (cardHeight + gap);
+            int top = gridTop + (index / columns) * (cardHeight + gap);
             int titleHeight = std::clamp(cardHeight / 5, 10, 21);
             auto title = std::wstring_view(MonthNames[index]);
             if (cardWidth < 105) title = title.substr(0, 3);
-            label(title, left, top, cardWidth, titleHeight, foreground, small);
-            fill(left, top + titleHeight, cardWidth, 1, muted);
+            label(title, left, top, cardWidth, titleHeight, palette.apple ? accent : foreground, small);
+            fill(left, top + titleHeight, cardWidth, 1, styled ? palette.divider : muted);
             auto firstCell = MondayOf(sys_days(month / 1));
             const int gridY = top + titleHeight + 2;
             const int rowsHeight = cardHeight - titleHeight - 2;
@@ -1457,9 +2122,10 @@ void Paint(HWND window, View& view) {
                 int right = left + (dayIndex % 7 + 1) * cardWidth / 7;
                 int y = gridY + (dayIndex / 7) * rowsHeight / 6;
                 int bottom = gridY + (dayIndex / 7 + 1) * rowsHeight / 6;
-                if (day == view.selected) fill(x, y, right - x, bottom - y, dayColor(day, cell.holiday, accent));
+                const auto selection = dayColor(day, cell.holiday, accent);
+                if (day == view.selected) fill(x, y, right - x, bottom - y, selection, styled ? 16 : 0);
                 label(std::to_wstring(unsigned(date.day())), x, y, right - x, bottom - y,
-                      day == view.selected ? background : dayColor(day, cell.holiday, foreground), tiny, true);
+                      day == view.selected ? selectionText(selection) : dayColor(day, cell.holiday, foreground), tiny, true);
                 if (cell.count && day != view.selected && bottom - y >= 10)
                     fill(x + (right - x) / 2 - 1, bottom - 1, 3, 1, cell.holiday ? holidayColor : accent);
                 view.dayTargets.push_back({{x, y, right, bottom}, day});
@@ -1469,14 +2135,20 @@ void Paint(HWND window, View& view) {
         for (int col = 0; col < 7; ++col) {
             int x = Margin + col * gridWidth / 7;
             int right = Margin + (col + 1) * gridWidth / 7;
-            label(WeekdayNames[col], x, GridTop, right - x, 21,
+            label(WeekdayNames[col], x, gridTop, right - x, 21,
                   col == 6 && view.config.markSundays ? holidayColor : muted, small, true);
         }
         const int rows = dayCount / 7;
         if (eventMonth) {
-            auto divider = mix(background, foreground, 22);
+            auto divider = palette.divider;
             for (int row = 0; row < rows; ++row)
-                fill(Margin, GridTop + 23 + row * gridHeight / rows, gridWidth, 1, divider);
+                fill(Margin, gridTop + 23 + row * gridHeight / rows, gridWidth, 1, divider);
+            if (styled) {
+                for (int column = 0; column <= 7; ++column)
+                    fill(std::min(width - Margin - 1, Margin + column * gridWidth / 7),
+                         gridTop + 23, 1, gridHeight, divider);
+                fill(Margin, gridTop + 23 + gridHeight - 1, gridWidth, 1, divider);
+            }
         }
         for (int index = 0; index < dayCount; ++index) {
             auto day = first + days(index);
@@ -1485,16 +2157,21 @@ void Paint(HWND window, View& view) {
             const auto& cell = calendar[index];
             int x = Margin + (index % 7) * gridWidth / 7;
             int right = Margin + (index % 7 + 1) * gridWidth / 7;
-            int y = GridTop + 23 + (index / 7) * gridHeight / rows;
-            int bottom = GridTop + 23 + (index / 7 + 1) * gridHeight / rows;
+            int y = gridTop + 23 + (index / 7) * gridHeight / rows;
+            int bottom = gridTop + 23 + (index / 7 + 1) * gridHeight / rows;
             const int cellWidth = right - x;
             auto number = dayColor(day, cell.holiday,
                 date.month() == view.month.month() || view.mode == Mode::Week ? foreground : muted);
             if (view.mode == Mode::Compact) {
                 auto selectionColor = dayColor(day, cell.holiday, accent);
-                if (day == view.selected) fill(x + 2, y, cellWidth - 4, bottom - y - 1, selectionColor);
+                if (day == view.selected) {
+                    if (styled) {
+                        fill(x + 2, y, cellWidth - 4, bottom - y - 1, palette.chrome, 10);
+                        fill(x + (cellWidth - 22) / 2, y, 22, 22, selectionColor, 22);
+                    } else fill(x + 2, y, cellWidth - 4, bottom - y - 1, selectionColor);
+                }
                 label(std::to_wstring(unsigned(date.day())), x, y, cellWidth, 22,
-                      day == view.selected ? background : number, normal, true);
+                      day == view.selected ? selectionText(selectionColor) : number, normal, true);
                 auto indicators = LayoutCompactIndicators((width - 2 * Margin) / 7,
                     bottom - y, cell.eventCount);
                 std::wstring more;
@@ -1518,23 +2195,25 @@ void Paint(HWND window, View& view) {
                     if (!slots) continue;
                     int dotX = x + (cellWidth - slots * 7 + 3) / 2;
                     for (int column = 0; column < count; ++column) {
-                        const auto color = cell.colors[row * indicators.columns + column];
+                        const auto base = day == view.selected ? styled ? palette.chrome : selectionColor : background;
+                        const auto color = indicatorColor(cell.colors[row * indicators.columns + column], base);
                         fill(dotX, y + 22 + row * 6, 4, 3,
-                             day == view.selected && color == selectionColor ? background : color);
+                             original && day == view.selected && color == selectionColor ? background : color);
                         dotX += 7;
                     }
                     if (badge) {
                         const int badgeY = y + 20 + row * 6;
                         label(more, dotX, badgeY, indicators.badgeSlots * 7 - 3,
-                              std::min(10, bottom - badgeY), day == view.selected ? background : muted,
+                              std::min(10, bottom - badgeY), day == view.selected && !styled ? selectionText(selectionColor) : muted,
                               counterSmall, true);
                     }
                 }
             } else {
                 if (!eventMonth) {
-                    fill(x, y, cellWidth, 1, muted);
-                    fill(x, y, 1, bottom - y, muted);
-                    if (index % 7 == 6) fill(right - 1, y, 1, bottom - y, muted);
+                    const auto divider = styled ? palette.divider : muted;
+                    fill(x, y, cellWidth, 1, divider);
+                    fill(x, y, 1, bottom - y, divider);
+                    if (index % 7 == 6) fill(right - 1, y, 1, bottom - y, divider);
                 }
                 const int stored = int(cell.entries.size());
                 SIZE counterSize{};
@@ -1551,13 +2230,13 @@ void Paint(HWND window, View& view) {
                 const int dateX = eventMonth &&
                     (!layout.hidden || layout.counterOnOwnRow || counterFitsCentered)
                     ? centeredDateX : x + 3;
+                const auto selection = dayColor(day, cell.holiday, accent);
                 if (day == view.selected) {
-                    auto selection = dayColor(day, cell.holiday, accent);
                     if (eventMonth) fill(dateX, y + 2, 20, 20, selection, 20);
-                    else fill(dateX, y + 3, 22, 17, selection);
+                    else fill(dateX, y + 3, 22, 17, selection, styled ? 17 : 0);
                 }
                 label(std::to_wstring(unsigned(date.day())), dateX, y + 2, eventMonth ? 20 : 22, 19,
-                      day == view.selected ? background : number, eventMonth ? normal : small, true);
+                      day == view.selected ? selectionText(selection) : number, eventMonth ? normal : small, true);
                 if (layout.hidden) {
                     const auto text = L"+" + std::to_wstring(layout.hidden);
                     const int badgeX = layout.counterOnOwnRow ? x + 3 : dateX + 22;
@@ -1576,10 +2255,18 @@ void Paint(HWND window, View& view) {
                     auto time = timeText(entry.minute);
                     // Leave room for part of the title in compact columns.
                     auto text = time.empty() || cellWidth < 70 ? entry.title : time + L" " + entry.title;
-                    auto eventBackground = eventMonth ? mix(background, entry.color, 30) : entry.color;
+                    auto eventBackground = eventMonth ? MixColor(background, entry.color, 30) : entry.color;
                     auto contrast = barText(eventBackground);
-                    auto eventText = eventMonth ? mix(entry.color, contrast, 70) : contrast;
-                    fill(x + 3, barY, cellWidth - 6, EventRowHeight - 2, eventBackground, eventMonth ? 10 : 0);
+                    auto eventText = eventMonth ? MixColor(entry.color, contrast, 70) : contrast;
+                    if (!original) {
+                        if (palette.google) eventBackground = entry.color;
+                        else if (palette.apple) eventBackground = MixColor(background, entry.color, 18);
+                        eventText = palette.apple ? ReadableColor(entry.color, eventBackground) : ContrastText(eventBackground);
+                    }
+                    fill(x + 3, barY, cellWidth - 6, EventRowHeight - 2, eventBackground,
+                         palette.google ? 8 : palette.apple ? 4 : eventMonth ? 10 : 0);
+                    if (palette.apple)
+                        fill(x + 3, barY + 1, 2, EventRowHeight - 4, indicatorColor(entry.color, eventBackground));
                     label(text, x + 6, barY, cellWidth - 12, EventRowHeight - 2, eventText, small);
                 }
             }
@@ -1592,11 +2279,11 @@ void Paint(HWND window, View& view) {
     view.agendaCount = int(agenda.size());
     if (hasAgenda) {
         std::ranges::stable_sort(agenda, earlier);
-        const int top = view.mode == Mode::Day ? GridTop : GridTop + 23 + gridHeight + 2;
+        const int top = view.mode == Mode::Day ? gridTop : gridTop + 23 + gridHeight + 2;
         view.agendaTop = top;
         view.agendaPage = std::max(1, (bodyBottom - top - 28) / 36);
         view.agendaOffset = std::clamp(view.agendaOffset, 0, std::max(0, view.agendaCount - view.agendaPage));
-        fill(Margin, top, gridWidth, 1, muted);
+        fill(Margin, top, gridWidth, 1, styled ? palette.divider : muted);
         auto title = std::to_wstring(unsigned(selected.day())) + L" " +
                      MonthNames[unsigned(selected.month()) - 1];
         const auto& selectedCell = calendar[(view.selected - first).count()];
@@ -1614,17 +2301,53 @@ void Paint(HWND window, View& view) {
         for (int index = view.agendaOffset; index < end; ++index) {
             const auto& row = agenda[index];
             int y = top + 28 + (index - view.agendaOffset) * 36;
-            fill(19, y + 4, 3, 26, row.color);
-            label(row.title, 29, y, width - 48, 20, row.holiday ? row.color : foreground, normal);
+            const auto rowColor = original ? row.color : ReadableColor(row.color, background);
+            if (palette.google) fill(19, y + 10, 6, 6, indicatorColor(row.color, background), 6);
+            else fill(19, y + 4, 3, 26, indicatorColor(row.color, background));
+            label(row.title, 29, y, width - 48, 20, row.holiday ? rowColor : foreground, normal);
             auto detail = timeText(row.minute);
             if (detail.empty()) detail = UiText(L"All day / ongoing", L"Todo el día / en curso");
             label(detail + L"  ·  " + row.source, 29, y + 18, width - 48, 16, muted, small);
         }
     }
+    if (view.weatherHovered && weatherConfig.enabled) {
+        const int left = Margin, top = gridTop - 6;
+        const int cardWidth = std::min(330, width - 2 * Margin);
+        const int cardHeight = std::min(194, height - top - Margin);
+        fill(left, top, cardWidth, cardHeight, palette.divider, 14);
+        fill(left + 1, top + 1, cardWidth - 2, cardHeight - 2, palette.chrome, 12);
+        const auto textColor = ReadableColor(foreground, palette.chrome);
+        const auto detailColor = ReadableColor(muted, palette.chrome);
+        auto cardLine = [&](std::wstring_view text, int row, bool secondary = false) {
+            label(text, left + 12, top + 8 + row * 22, cardWidth - 24, 21,
+                secondary ? detailColor : textColor, secondary ? small : normal);
+        };
+        cardLine(weatherConfig.place.empty() ? UiText(L"Today's weather", L"Tiempo de hoy") : weatherConfig.place, 0);
+        if (reading.valid) {
+            cardLine(Temperature(reading.temperature, weatherConfig) + L" · " + WeatherCondition(reading.code), 1);
+            cardLine(reading.details ? std::wstring(UiText(L"Feels like: ", L"Sensación: ")) + Temperature(reading.feels, weatherConfig) :
+                UiText(L"Feels like: unavailable", L"Sensación: no disponible"), 2);
+            cardLine(reading.daily ? std::wstring(UiText(L"High: ", L"Máx.: ")) + Temperature(reading.high, weatherConfig) +
+                UiText(L"  Low: ", L"  Mín.: ") + Temperature(reading.low, weatherConfig) :
+                UiText(L"High/low: unavailable", L"Máxima/mínima: no disponibles"), 3);
+            cardLine(reading.details ? std::wstring(UiText(L"Humidity: ", L"Humedad: ")) + WeatherNumber(reading.humidity) + L" %  ·  " +
+                WeatherNumber(reading.wind) + (weatherConfig.imperial ? L" mph" : L" km/h") :
+                UiText(L"Humidity/wind: unavailable", L"Humedad/viento: no disponibles"), 4);
+            const auto age = duration_cast<minutes>(system_clock::now() - reading.fetched).count();
+            cardLine(std::wstring(UiText(L"Fetched ", L"Consultado hace ")) + std::to_wstring(std::max<decltype(age)>(0, age)) + L" min", 5, true);
+            cardLine(reading.failed || WeatherStale(reading, weatherConfig) ?
+                UiText(L"Previous reading · click to retry", L"Lectura anterior · pulsa para reintentar") :
+                UiText(L"Click to refresh", L"Pulsa para actualizar"), 6, true);
+        } else {
+            cardLine(!WeatherConfigured(weatherConfig) ? UiText(L"Set latitude and longitude in Settings.", L"Configura latitud y longitud en Ajustes.") :
+                reading.failed ? UiText(L"Weather unavailable · click to retry", L"Tiempo no disponible · pulsa para reintentar") :
+                UiText(L"Loading weather…", L"Consultando el tiempo…"), 2);
+        }
+        cardLine(L"Open-Meteo.com · CC BY 4.0", 7, true);
+    }
     SelectObject(dc, oldFont);
     if (maskDc) SelectObject(maskDc, oldMaskFont);
     DeleteObject(heading);
-    if (captionFont) DeleteObject(captionFont);
     DeleteObject(tiny);
     DeleteObject(counterSmall);
     DeleteObject(small);
@@ -1661,6 +2384,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 view->config = pending;
             }
             if (previousMode != view->config.initialView) view->ChangeMode(view->config.initialView);
+            view->weatherHovered = false;
             ApplyAppearance(window, *view);
             [[fallthrough]];
         }
@@ -1668,12 +2392,15 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             SyncRefreshAnimation(window, *view);
             InvalidateRect(window, nullptr, FALSE);
             return 0;
+        case WeatherMessage:
+            InvalidateRect(window, nullptr, FALSE);
+            return 0;
         case WM_TIMER: {
             if (wParam == RefreshAnimationTimerId) {
                 SyncRefreshAnimation(window, *view);
                 if (view->refreshAnimating)
                     view->refreshFrame = (view->refreshFrame + 1) % RefreshAnimationFrames;
-                const auto area = LayoutToolbar(view->width).refresh;
+                const auto area = LayoutToolbar(view->width, LayoutHeader(view->config, view->width).toolbarTop).refresh;
                 const RECT pixels{view->Scale(area.left), view->Scale(area.top),
                     view->Scale(area.right), view->Scale(area.bottom)};
                 InvalidateRect(window, &pixels, FALSE);
@@ -1683,13 +2410,18 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             GetLocalTime(&local);
             if (ClockStamp(local) != view->clockStamp &&
                 (view->config.showClock || ClockStamp(local) / 1440 != view->clockStamp / 1440)) {
+                if (ClockStamp(local) / 1440 != view->clockStamp / 1440 && weatherWakeEvent) SetEvent(weatherWakeEvent);
                 InvalidateRect(window, nullptr, FALSE);
             }
             return 0;
         }
         case WM_TIMECHANGE:
+            if (weatherWakeEvent) SetEvent(weatherWakeEvent);
             InvalidateRect(window, nullptr, FALSE);
             return 0;
+        case WM_POWERBROADCAST:
+            if (wParam == PBT_APMRESUMEAUTOMATIC && weatherWakeEvent) SetEvent(weatherWakeEvent);
+            return TRUE;
         case WM_PAINT:
             Paint(window, *view);
             return 0;
@@ -1706,15 +2438,40 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         case WM_NCHITTEST: {
             POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             ScreenToClient(window, &point);
-            if (!view->interactionLocked && point.y >= 0 && point.y < view->Scale(ToolbarTop))
+            const auto header = LayoutHeader(view->config, view->width);
+            const POINT logical{MulDiv(point.x, 96, view->dpi), MulDiv(point.y, 96, view->dpi)};
+            if (view->config.weather.enabled && PtInRect(&header.weather, logical)) return HTCLIENT;
+            if (!view->interactionLocked && point.y >= 0 && point.y < view->Scale(header.toolbarTop))
                 return HTCAPTION;
             return HTCLIENT;
         }
+        case WM_MOUSEMOVE: {
+            const POINT point{MulDiv(GET_X_LPARAM(lParam), 96, view->dpi), MulDiv(GET_Y_LPARAM(lParam), 96, view->dpi)};
+            const auto header = LayoutHeader(view->config, view->width);
+            const bool hovered = view->config.weather.enabled && PtInRect(&header.weather, point);
+            if (hovered != view->weatherHovered) {
+                view->weatherHovered = hovered;
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            if (hovered) {
+                TRACKMOUSEEVENT tracking{sizeof(tracking), TME_LEAVE, window, 0};
+                TrackMouseEvent(&tracking);
+            }
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+        case WM_NCMOUSEMOVE:
+            if (view->weatherHovered) {
+                view->weatherHovered = false;
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            return 0;
         case WM_LBUTTONUP: {
             int x = MulDiv(GET_X_LPARAM(lParam), 96, view->dpi);
             int y = MulDiv(GET_Y_LPARAM(lParam), 96, view->dpi);
             int width = view->width;
-            const auto toolbar = LayoutToolbar(width);
+            const auto header = LayoutHeader(view->config, width);
+            const auto toolbar = LayoutToolbar(width, header.toolbarTop);
             const POINT point{x, y};
             if (PtInRect(&toolbar.lock, point)) {
                 view->interactionLocked = !view->interactionLocked;
@@ -1723,6 +2480,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 return 0;
             }
             if (view->interactionLocked) return 0;
+            if (view->config.weather.enabled && PtInRect(&header.weather, point)) {
+                if (weatherWakeEvent) SetEvent(weatherWakeEvent);
+                return 0;
+            }
             for (int index = 0; index < 5; ++index) {
                 const auto area = toolbar.Tab(index);
                 if (PtInRect(&area, point)) {
@@ -1734,7 +2495,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             if (PtInRect(&toolbar.previous, point)) view->Navigate(-1);
             else if (PtInRect(&toolbar.today, point)) view->Select(Today());
             else if (PtInRect(&toolbar.next, point)) view->Navigate(1);
-            else if (PtInRect(&toolbar.refresh, point)) SetEvent(wakeEvent);
+            else if (PtInRect(&toolbar.refresh, point)) {
+                SetEvent(wakeEvent);
+                if (weatherWakeEvent) SetEvent(weatherWakeEvent);
+            }
             else if (view->agendaTop && y >= view->agendaTop && y < view->agendaTop + 27) {
                 if (x >= width - 114 && x < width - 93)
                     view->ScrollAgenda(-1);
@@ -1823,12 +2587,14 @@ DWORD WINAPI UiLoop(void*) {
 
 void Stop() {
     if (stopEvent) SetEvent(stopEvent);
-    for (HANDLE thread : {fetchThread, uiThread})
+    for (HANDLE thread : {fetchThread, weatherThread, uiThread})
         if (thread) WaitForSingleObject(thread, INFINITE);
-    for (HANDLE handle : {fetchThread, uiThread, stopEvent, wakeEvent, readyEvent})
+    for (HANDLE handle : {fetchThread, weatherThread, uiThread, stopEvent, wakeEvent, weatherWakeEvent, readyEvent})
         if (handle) CloseHandle(handle);
     fetchThread = uiThread = stopEvent = wakeEvent = readyEvent = nullptr;
+    weatherThread = weatherWakeEvent = nullptr;
     feeds.clear();
+    weatherReading = {};
 }
 }  // namespace
 
@@ -1836,14 +2602,18 @@ BOOL WhTool_ModInit() {
     LoadSettings();
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    weatherWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!stopEvent || !wakeEvent || !readyEvent) { Stop(); return FALSE; }
+    if (!stopEvent || !wakeEvent || !weatherWakeEvent || !readyEvent) { Stop(); return FALSE; }
     uiThread = CreateThread(nullptr, 0, UiLoop, nullptr, 0, nullptr);
     if (uiThread) {
         WaitForSingleObject(readyEvent, INFINITE);
-        if (widget) fetchThread = CreateThread(nullptr, 0, FetchLoop, nullptr, 0, nullptr);
+        if (widget) {
+            fetchThread = CreateThread(nullptr, 0, FetchLoop, nullptr, 0, nullptr);
+            weatherThread = CreateThread(nullptr, 0, WeatherLoop, nullptr, 0, nullptr);
+        }
     }
-    if (!widget || !fetchThread) {
+    if (!widget || !fetchThread || !weatherThread) {
         Wh_Log(L"Could not start the desktop calendar");
         Stop();
         return FALSE;
@@ -1856,6 +2626,7 @@ void WhTool_ModSettingsChanged() {
     LoadSettings();
     PostMessageW(widget.load(), SettingsMessage, 0, 0);
     SetEvent(wakeEvent);
+    SetEvent(weatherWakeEvent);
 }
 
 void WhTool_ModUninit() {
