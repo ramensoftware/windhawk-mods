@@ -1,8 +1,8 @@
 // ==WindhawkMod==
-// @id              power-modes-tray
-// @name            Power Modes Tray
-// @description     Switch power profiles from the system tray.
-// @version         1.4.3
+// @id              power-plans-tray
+// @name            Power Plans Tray
+// @description     Switch Windows power plans from the system tray.
+// @version         1.4.4
 // @author          Malice
 // @github          https://github.com/malicexp
 // @include         windhawk.exe
@@ -12,14 +12,19 @@
 
 // ==WindhawkModReadme==
 /*
-# Power Modes Tray
+# Power Plans Tray
 
 Left-click the tray icon to cycle through visible power plans. Right-click
 to select a plan, show or hide plans, assign icons, or open power settings.
 Hover over the icon to see the active plan, power source, and battery level.
 
 This switches classic power plans, not the separate Windows 11 Power mode
-setting. Some PCs only have the Balanced plan.
+setting. Some PCs only have the Balanced plan. The selected plan remains
+active after the mod is disabled or removed.
+
+Unlike [Power Options Button](https://windhawk.net/mods/power-options-button),
+this mod lists custom and OEM plans, cycles on left-click without a
+system-wide mouse hook, and lets you choose which plans and icons to show.
 
 ## Start with Windows
 
@@ -72,8 +77,14 @@ static constexpr UINT kFirstRetryMs = 1000;
 
 static const GUID kTrayIconGuid =
     {0xc4a3c8ec, 0x72bf, 0x4ce8, {0x96, 0x0d, 0x8c, 0x4b, 0x29, 0x1a, 0x62, 0xe1}};
+static const GUID kPowerSaverPlan =
+    {0xa1841308, 0x3541, 0x4fab, {0xbc, 0x81, 0xf7, 0x15, 0x56, 0xf2, 0x0b, 0x4a}};
 static const GUID kBalancedPlan =
     {0x381b4222, 0xf694, 0x41f0, {0x96, 0x85, 0xff, 0x5b, 0xb2, 0x60, 0xdf, 0x2e}};
+static const GUID kHighPerformancePlan =
+    {0x8c5e7fda, 0xe8bf, 0x4a96, {0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c}};
+static const GUID kUltimatePerformancePlan =
+    {0xe9a42b02, 0xd5df, 0x448d, {0xaa, 0x00, 0x03, 0xf1, 0x47, 0x49, 0xeb, 0x61}};
 static const GUID kPowerSourceSetting =
     {0x5d3e9a59, 0xe9d5, 0x4b00, {0xa6, 0xbd, 0xff, 0x34, 0xff, 0x51, 0x65, 0x48}};
 static const GUID kBatteryChargeSetting =
@@ -107,6 +118,8 @@ static HICON g_icons[3]{};
 static int g_iconPixels = 0;
 static COLORREF g_iconColor = CLR_INVALID;
 static bool g_iconAdded = false;
+static bool g_useIconGuid = true;
+static bool g_guidEstablished = false;
 static bool g_visualsDirty = true;
 static UINT g_retryMs = kFirstRetryMs;
 static bool g_retryPending = false;
@@ -145,12 +158,15 @@ static bool ProfileVisible(const GUID& guid) {
 }
 
 static int DefaultProfileIcon(const GUID& guid, const std::wstring& name) {
+    if (IsEqualGUID(guid, kPowerSaverPlan)) return 0;
+    if (IsEqualGUID(guid, kBalancedPlan)) return 1;
+    if (IsEqualGUID(guid, kHighPerformancePlan) ||
+        IsEqualGUID(guid, kUltimatePerformancePlan)) return 2;
     if (_wcsicmp(name.c_str(), L"Mode: Normal") == 0 ||
         _wcsicmp(name.c_str(), L"Normal") == 0) return 1;
     if (_wcsicmp(name.c_str(), L"Mode: Turbo") == 0 ||
         _wcsicmp(name.c_str(), L"Turbo") == 0) return 2;
-    if (IsEqualGUID(guid, kBalancedPlan) || _wcsicmp(name.c_str(), L"Balanced") == 0)
-        return 0;
+    if (_wcsicmp(name.c_str(), L"Balanced") == 0) return 1;
     DWORD hash = 2166136261u;
     const auto* bytes = reinterpret_cast<const BYTE*>(&guid);
     for (size_t i = 0; i < sizeof(guid); ++i) hash = (hash ^ bytes[i]) * 16777619u;
@@ -391,9 +407,9 @@ static HICON CreateSpeedIcon(int pixels, int index, COLORREF color) {
             }
             const DWORD alpha = (covered * 255 + samples * samples / 2) / (samples * samples);
             data[y * pixels + x] = (alpha << 24) |
-                                  ((GetRValue(color) * alpha / 255) << 16) |
-                                  ((GetGValue(color) * alpha / 255) << 8) |
-                                  (GetBValue(color) * alpha / 255);
+                                  (GetRValue(color) << 16) |
+                                  (GetGValue(color) << 8) |
+                                  GetBValue(color);
         }
     }
 
@@ -422,7 +438,7 @@ static void ShowWin32Error(const wchar_t* action, DWORD error) {
     if (!g_window || WaitForSingleObject(g_uiStop, 0) == WAIT_OBJECT_0) return;
     wchar_t text[320];
     swprintf_s(text, L"%s failed (Windows error %lu).", action, error);
-    MessageBoxW(g_window, text, L"Power Modes Tray", MB_OK | MB_ICONERROR);
+    MessageBoxW(g_window, text, L"Power Plans Tray", MB_OK | MB_ICONERROR);
 }
 
 static void ClearRenderedIcons() {
@@ -467,8 +483,9 @@ static bool PublishTray() {
     data.cbSize = sizeof(data);
     data.hWnd = g_window;
     data.uID = kIconId;
-    data.guidItem = kTrayIconGuid;
-    data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_GUID | NIF_SHOWTIP;
+    if (g_useIconGuid) data.guidItem = kTrayIconGuid;
+    data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+    if (g_useIconGuid) data.uFlags |= NIF_GUID;
     data.uCallbackMessage = kTrayMessage;
     data.hIcon = icon;
     wcscpy_s(data.szTip, tip.c_str());
@@ -476,8 +493,22 @@ static bool PublishTray() {
     if (g_iconAdded && !Shell_NotifyIconW(NIM_MODIFY, &data)) g_iconAdded = false;
     if (!g_iconAdded) {
         // A DPI change can broadcast TaskbarCreated without removing the icon.
-        if (!Shell_NotifyIconW(NIM_ADD, &data) && !Shell_NotifyIconW(NIM_MODIFY, &data))
+        bool registered = Shell_NotifyIconW(NIM_ADD, &data) ||
+                          Shell_NotifyIconW(NIM_MODIFY, &data);
+        // A GUID can be tied to a different windhawk.exe path.
+        if (!registered && g_useIconGuid && !g_guidEstablished) {
+            data.uFlags &= ~NIF_GUID;
+            data.guidItem = {};
+            registered = Shell_NotifyIconW(NIM_ADD, &data) ||
+                         Shell_NotifyIconW(NIM_MODIFY, &data);
+            if (registered) {
+                g_useIconGuid = false;
+                Wh_Log(L"Tray icon registered without a GUID");
+            }
+        }
+        if (!registered)
             return false;
+        if (g_useIconGuid) g_guidEstablished = true;
         g_iconAdded = true;
         data.uVersion = NOTIFYICON_VERSION_4;
         if (!Shell_NotifyIconW(NIM_SETVERSION, &data))
@@ -542,7 +573,7 @@ static UINT TrackTrayMenu(HMENU menu) {
     identifier.cbSize = sizeof(identifier);
     identifier.hWnd = g_window;
     identifier.uID = kIconId;
-    identifier.guidItem = kTrayIconGuid;
+    if (g_useIconGuid) identifier.guidItem = kTrayIconGuid;
     RECT iconRect{};
     if (SUCCEEDED(Shell_NotifyIconGetRect(&identifier, &iconRect))) {
         point.x = (iconRect.left + iconRect.right) / 2;
@@ -674,7 +705,8 @@ static void ShowTrayMenu() {
         AppendMenuW(menu, MF_STRING | MF_GRAYED, 0,
                     ShowClassic() ? L"No profiles shown" : L"Profile list disabled in mod settings");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kManageProfiles, L"Show/hide profiles...");
+    if (ShowClassic())
+        AppendMenuW(menu, MF_STRING, kManageProfiles, L"Show/hide profiles...");
     AppendMenuW(menu, MF_STRING, kAssignIcons, L"Assign profile icons...");
     AppendMenuW(menu, MF_STRING, kOpenSettings, L"Open Windows power settings...");
     UINT selection = TrackTrayMenu(menu);
@@ -836,7 +868,7 @@ static DWORD WINAPI TrayThreadProc(void*) {
         Wh_Log(L"SetThreadDpiAwarenessContext failed: %lu", GetLastError());
     g_taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     if (!g_taskbarCreated) Wh_Log(L"Cannot register TaskbarCreated: %lu", GetLastError());
-    const wchar_t* className = L"WindhawkWin11PowerModesTray_2";
+    const wchar_t* className = L"WindhawkPowerPlansTray";
     HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSW wc{};
     wc.lpfnWndProc = TrayWindowProc;
@@ -847,7 +879,7 @@ static DWORD WINAPI TrayThreadProc(void*) {
         ExitProcess(1); // Dedicated tool process only.
     }
     // TaskbarCreated is broadcast to top-level windows.
-    g_window = CreateWindowExW(0, className, L"Windhawk Power Modes Tray",
+    g_window = CreateWindowExW(0, className, L"Windhawk Power Plans Tray",
                                WS_OVERLAPPED, 0, 0, 0, 0,
                                nullptr, nullptr, instance, nullptr);
     if (!g_window) {
@@ -878,7 +910,7 @@ static DWORD WINAPI TrayThreadProc(void*) {
 }
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"Starting isolated power modes tray helper (pid=%lu)", GetCurrentProcessId());
+    Wh_Log(L"Starting isolated power plans tray helper (pid=%lu)", GetCurrentProcessId());
     ReadSettings();
     g_uiStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_uiStop) {
@@ -915,147 +947,181 @@ void WhTool_ModUninit() {
 }
 
 
-// Windhawk tool-mod bootstrap:
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
-static bool g_isToolModProcessLauncher = false;
-static HANDLE g_toolModProcessMutex = nullptr;
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
 
-static void WINAPI EntryPoint_Hook() {
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
     ExitThread(0);
 }
 
 BOOL Wh_ModInit() {
     DWORD sessionId;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &sessionId)) {
-        Wh_Log(L"Cannot identify the Windhawk process session: %lu", GetLastError());
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
-    if (sessionId == 0) return FALSE;
 
-    bool excluded = false;
-    bool anyToolProcess = false;
-    bool currentToolProcess = false;
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
-        Wh_Log(L"Cannot parse the Windhawk command line: %lu", GetLastError());
+        Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
     }
 
-    for (int i = 1; i < argc; ++i) {
+    for (int i = 1; i < argc; i++) {
         if (wcscmp(argv[i], L"-service") == 0 ||
             wcscmp(argv[i], L"-service-start") == 0 ||
             wcscmp(argv[i], L"-service-stop") == 0) {
-            excluded = true;
+            isExcluded = true;
             break;
         }
     }
-    for (int i = 1; i < argc; ++i) {
+
+    for (int i = 1; i < argc - 1; i++) {
         if (wcscmp(argv[i], L"-tool-mod") == 0) {
-            anyToolProcess = true;
-            currentToolProcess = i + 1 < argc && wcscmp(argv[i + 1], WH_MOD_ID) == 0;
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
             break;
         }
     }
+
     LocalFree(argv);
-    if (excluded) return FALSE;
 
-    if (currentToolProcess) {
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
         g_toolModProcessMutex =
-            CreateMutexW(nullptr, FALSE, L"windhawk-tool-mod_" WH_MOD_ID);
-        DWORD mutexError = GetLastError();
-        if (!g_toolModProcessMutex || mutexError == ERROR_ALREADY_EXISTS) {
-            if (!g_toolModProcessMutex)
-                Wh_Log(L"Cannot create tool process mutex: %lu", mutexError);
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
 
-        auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
-        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(
-            reinterpret_cast<BYTE*>(dos) + dos->e_lfanew);
-        void* entry = reinterpret_cast<BYTE*>(dos) +
-                      nt->OptionalHeader.AddressOfEntryPoint;
-        if (!Wh_SetFunctionHook(entry, reinterpret_cast<void*>(EntryPoint_Hook), nullptr)) {
-            Wh_Log(L"Cannot set the Windhawk tool process entry point");
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
-        if (!WhTool_ModInit()) ExitProcess(1);
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
-    if (anyToolProcess) return FALSE;
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) return;
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
 
-    constexpr size_t maxCommandLine = 32767;
-    std::wstring processPath(MAX_PATH, L'\0');
-    for (;;) {
-        DWORD length = GetModuleFileNameW(
-            nullptr, processPath.data(), static_cast<DWORD>(processPath.size()));
-        if (!length) {
-            Wh_Log(L"Cannot find windhawk.exe path: %lu", GetLastError());
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
             return;
         }
-        if (length < processPath.size()) {
-            processPath.resize(length);
-            break;
-        }
-        if (processPath.size() == maxCommandLine) {
-            Wh_Log(L"Windhawk executable path is too long");
-            return;
-        }
-        processPath.resize((std::min)(processPath.size() * 2, maxCommandLine));
     }
 
-    std::wstring commandLine = L"\"" + processPath + L"\" -tool-mod \"" WH_MOD_ID L"\"";
-    if (commandLine.size() >= maxCommandLine) {
-        Wh_Log(L"Windhawk tool process command line is too long");
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
         return;
     }
 
-    HMODULE kernel = GetModuleHandleW(L"kernelbase.dll");
-    if (!kernel) kernel = GetModuleHandleW(L"kernel32.dll");
-    if (!kernel) {
-        Wh_Log(L"Cannot find the Win32 process launcher module");
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
         return;
     }
 
-    using CreateProcessInternalWFn = BOOL(WINAPI*)(
-        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES,
-        LPSECURITY_ATTRIBUTES, WINBOOL, DWORD, LPVOID, LPCWSTR,
-        LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto createProcessInternal = reinterpret_cast<CreateProcessInternalWFn>(
-        GetProcAddress(kernel, "CreateProcessInternalW"));
-    if (!createProcessInternal) {
-        Wh_Log(L"CreateProcessInternalW not found");
-        return;
-    }
-
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION process{};
-    if (!createProcessInternal(nullptr, processPath.c_str(), commandLine.data(),
-                               nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-                               nullptr, nullptr, &startup, &process, nullptr)) {
-        Wh_Log(L"Failed to start isolated tray process: %lu", GetLastError());
-        return;
-    }
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    if (!g_isToolModProcessLauncher) WhTool_ModSettingsChanged();
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (g_isToolModProcessLauncher) return;
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
     WhTool_ModUninit();
-    ExitProcess(0); // Dedicated tool process only.
+    ExitProcess(0);
 }
