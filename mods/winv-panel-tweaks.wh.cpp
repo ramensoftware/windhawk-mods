@@ -46,6 +46,8 @@ with the panel" off, the items keep the size chosen here when the panel is
 resized. With it on, panel scaling applies first, then this percentage. At
 100%, this setting leaves the panel's content scale unchanged.
 
+![Win+V clipboard items shown at a reduced scale](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/df1dfefe33c1e842d7098e8d8058b8ae5ed7fe1d/images/winv-panel-tweaks-clipboard-item-scaling.png)
+
 ## Private browser copies
 
 Chrome Incognito and Edge InPrivate mark copied content to keep it out of local
@@ -59,7 +61,7 @@ turned off or the mod is disabled; remove them from clipboard history
 separately.
 
 This is narrower than the `forceIncludeAll` setting in
-[Expanded Clipboard (Win+V)](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/expanded-clipboard.wh.cpp),
+[Expanded Clipboard (Win+V)](https://windhawk.net/mods/expanded-clipboard),
 which forces the clipboard-history service to include every item it checks.
 This setting changes only Chrome/Edge's local-history marker, leaving other
 apps' excluded items and the separate cloud-sync and confidential-content
@@ -1667,24 +1669,31 @@ void Wh_ModAfterInit() {
     CloseHandle(pi.hThread);
 }
 
-void Wh_ModSettingsChanged() {
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
+    *bReload = FALSE;
+
     // TextInputHost.exe part.
     if (g_isPanelProcess) {
         PanelModSettingsChanged();
-        return;
+        return TRUE;
     }
 
     if (g_isBrowserProcess) {
-        g_includePrivateBrowserClipboard =
-            IsBrowserClipboardHistoryOverrideEnabled();
-        return;
+        bool enabled = IsBrowserClipboardHistoryOverrideEnabled();
+        g_includePrivateBrowserClipboard = enabled;
+        if (!enabled) {
+            // Remove the browser hook as soon as the user turns the option off.
+            *bReload = TRUE;
+        }
+        return TRUE;
     }
 
     if (g_isToolModProcessLauncher) {
-        return;
+        return TRUE;
     }
 
     WhTool_ModSettingsChanged();
+    return TRUE;
 }
 
 void Wh_ModUninit() {
