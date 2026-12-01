@@ -4,11 +4,11 @@
 // @description     Right-click the Windows 11 Start menu power button to schedule a shutdown.
 // @author          DoubleCrunch
 // @github          https://github.com/Double-Crunch
-// @version         1.5
+// @version         1.9
 // @include         StartMenuExperienceHost.exe
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ladvapi32 -lcomctl32 -lole32 -loleaut32 -lruntimeobject -luserenv
+// @compilerOptions -ladvapi32 -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -luserenv
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -16,14 +16,19 @@
 Right-click the power button inside Start for the shutdown timers and Cancel
 shutdown. Lock, Shut down, Restart, and Sign out appear below the timers.
 Configure the four timer slots independently in Settings, from 15 minutes to
-8 hours in 15-minute steps. Selecting a timer, Shut down, or Restart replaces a pending shutdown.
-Shut down supports Fast Startup.
+8 hours in 15-minute steps. Selecting a timer, Shut down, or Restart replaces
+a pending shutdown. Shut down supports Fast Startup.
 
-Windows may forcibly close apps when a shutdown timer expires, so save your
-work. Windows continues to count down after the mod is disabled. To cancel
-the shutdown in that case, run `shutdown /a` in a terminal.
+The mod confirms the selected duration when it starts a countdown. It also
+sends a reminder about 10 minutes before shutdown unless the reminder is
+disabled in Settings. Cancel shutdown stops the countdown and confirms the
+result. A pending timer survives an Explorer restart in the same sign-in.
+The mod resumes the countdown when re-enabled, including an overdue timer.
+Cancel it before disabling the mod if you want to discard it.
 
-Screenshot: https://imgur.com/a/jBS0Fu9
+Windows may forcibly close apps when the timer expires, so save your work.
+
+![Shutdown timer options in the Windows Start menu](https://i.imgur.com/Wp8wLDY.png)
 */
 // ==/WindhawkModReadme==
 
@@ -81,10 +86,17 @@ Screenshot: https://imgur.com/a/jBS0Fu9
 - Timer4Minutes: "120"
   $name: Timer 4 duration
   $options: *durations
+- Disable10MinuteReminder: false
+  $name: Disable 10-minute reminder notification
+  $description: Turn off the reminder before shutdown. Timer confirmations still appear.
+- HideOriginalPowerOptions: false
+  $name: Hide original power options on right-click
+  $description: Hide Lock, Shut down, Restart, and Sign out from the shutdown timer menu.
 */
 // ==/WindhawkModSettings==
 
 #include <sddl.h>
+#include <shellapi.h>
 #include <userenv.h>
 #include <windhawk_utils.h>
 #undef GetCurrentTime
@@ -162,7 +174,7 @@ std::wstring PipeName() {
     if (!ProcessIdToSessionId(GetCurrentProcessId(), &session)) {
         return {};
     }
-    return L"\\\\.\\pipe\\Windhawk.StartShutdownTimers.v5." + std::to_wstring(session);
+    return L"\\\\.\\pipe\\Windhawk.StartShutdownTimers.v6." + std::to_wstring(session);
 }
 
 std::wstring SidString(PSID sid) {
@@ -245,6 +257,7 @@ winrt::handle g_powerActionMutex;
 constexpr DWORD kCommandTimeout = 5000;
 constexpr DWORD kTransferTimeout = 1500;
 constexpr DWORD kReplyTimeout = 3 * kCommandTimeout + 2000;
+
 DWORD RunShutdownCommand(const std::wstring& args) {
     wchar_t system[MAX_PATH];
     const UINT length = GetSystemDirectoryW(system, ARRAYSIZE(system));
@@ -292,30 +305,127 @@ DWORD RunReplacingPendingShutdown(const std::wstring& args) {
     return cancelResult;
 }
 
-DWORD RunPowerAction(BYTE choice) {
+constexpr ULONGLONG kMinuteMs = 60000;
+constexpr ULONGLONG kReminderMs = 10 * kMinuteMs;
+constexpr ULONGLONG kReminderRetryMs = 5000;
+constexpr ULONGLONG kReminderSent = 1;
+constexpr DWORD kCountdownPollMs = 1000;
+
+struct Countdown {
+    ULONGLONG deadline;
+    // Zero before the first attempt, one after delivery, or the next retry tick.
+    ULONGLONG reminder;
+};
+
+const std::wstring& CountdownKeyName() {
+    static const auto name = []() -> std::wstring {
+        DWORD session = 0;
+        winrt::handle token;
+        TOKEN_STATISTICS statistics{};
+        DWORD size = 0;
+        if (!ProcessIdToSessionId(GetCurrentProcessId(), &session) ||
+            !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, token.put()) ||
+            !GetTokenInformation(token.get(), TokenStatistics, &statistics,
+                                 sizeof(statistics), &size)) {
+            return {};
+        }
+        const auto& logon = statistics.AuthenticationId;
+        return L"Software\\Windhawk.StartShutdownTimers." + std::to_wstring(session) +
+               L"." + std::to_wstring(logon.HighPart) + L"." + std::to_wstring(logon.LowPart);
+    }();
+    return name;
+}
+
+DWORD ReadCountdown(Countdown& countdown) {
+    const auto& name = CountdownKeyName();
+    if (name.empty()) {
+        return ERROR_INVALID_NAME;
+    }
+    DWORD size = sizeof(countdown);
+    const LSTATUS result = RegGetValueW(HKEY_CURRENT_USER, name.c_str(), L"Countdown",
+        RRF_RT_REG_BINARY, nullptr, &countdown, &size);
+    if (result == ERROR_FILE_NOT_FOUND) {
+        countdown = {};
+        return ERROR_SUCCESS;
+    }
+    if (result != ERROR_SUCCESS) {
+        return result;
+    }
+    return size == sizeof(countdown) ? ERROR_SUCCESS : ERROR_INVALID_DATA;
+}
+
+DWORD WriteCountdown(const Countdown& countdown) {
+    const auto& name = CountdownKeyName();
+    if (name.empty()) {
+        return ERROR_INVALID_NAME;
+    }
+    HKEY key = nullptr;
+    const LSTATUS opened = RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr,
+        REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr, &key, nullptr);
+    if (opened != ERROR_SUCCESS) {
+        return opened;
+    }
+    const LSTATUS result = RegSetValueExW(key, L"Countdown", 0, REG_BINARY,
+        reinterpret_cast<const BYTE*>(&countdown), sizeof(countdown));
+    RegCloseKey(key);
+    return result;
+}
+
+DWORD CancelNativeShutdown(bool* cancelled = nullptr) {
+    const DWORD result = RunShutdownCommand(L"/a");
+    if (cancelled) {
+        *cancelled = result == ERROR_SUCCESS;
+    }
+    return result == ERROR_NO_SHUTDOWN_IN_PROGRESS ? ERROR_SUCCESS : result;
+}
+
+DWORD RunPowerAction(BYTE choice, ULONGLONG& scheduledDeadline, bool& cancelled) {
     switch (choice) {
         case kLock:
             return LockWorkStation() ? ERROR_SUCCESS : GetLastError();
         case kShutDown:
-            return RunReplacingPendingShutdown(L"/s /hybrid /t 0");
-        case kRestart:
-            return RunReplacingPendingShutdown(L"/r /t 0");
+        case kRestart: {
+            const DWORD result = RunReplacingPendingShutdown(
+                choice == kRestart ? L"/r /t 0" : L"/s /hybrid /t 0");
+            if (result == ERROR_SUCCESS) {
+                WriteCountdown({});
+            }
+            return result;
+        }
         case kSignOut:
             return RunShutdownCommand(L"/l");
         case kCancelShutdown: {
-            const DWORD result = RunShutdownCommand(L"/a");
-            return result == ERROR_NO_SHUTDOWN_IN_PROGRESS ? ERROR_SUCCESS : result;
+            Countdown timer{};
+            const bool hadTimer = ReadCountdown(timer) == ERROR_SUCCESS && timer.deadline != 0;
+            const DWORD result = WriteCountdown({});
+            if (result != ERROR_SUCCESS) {
+                return result;
+            }
+            const DWORD status = CancelNativeShutdown(&cancelled);
+            cancelled = cancelled || hadTimer;
+            return status;
         }
-        default:
-            return RunReplacingPendingShutdown(
-                L"/s /t " + std::to_wstring(choice * kMinutesPerStep * 60));
+        default: {
+            const DWORD result = CancelNativeShutdown();
+            if (result != ERROR_SUCCESS) {
+                return result;
+            }
+            const ULONGLONG duration = choice * kMinutesPerStep * kMinuteMs;
+            const ULONGLONG deadline = GetTickCount64() + duration;
+            const DWORD saved = WriteCountdown({deadline, 0});
+            if (saved == ERROR_SUCCESS) {
+                scheduledDeadline = deadline;
+            }
+            return saved;
+        }
     }
 }
 
-DWORD HandlePowerRequest(BYTE choice) {
-    // Explorer can have multiple listeners. Keep each cancel-and-reschedule together.
+template <typename Action>
+DWORD WithPowerActionLock(Action action, DWORD timeout) {
+    // Multiple Explorer processes can serve requests. The timer is shared.
     HANDLE events[]{g_stop.get(), g_powerActionMutex.get()};
-    const DWORD wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE);
+    const DWORD wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, timeout);
     if (wait != WAIT_OBJECT_0 + 1 && wait != WAIT_ABANDONED_0 + 1) {
         return wait == WAIT_FAILED ? GetLastError() : ERROR_OPERATION_ABORTED;
     }
@@ -323,7 +433,7 @@ DWORD HandlePowerRequest(BYTE choice) {
     DWORD result = ERROR_OPERATION_ABORTED;
     try {
         if (WaitForSingleObject(g_stop.get(), 0) == WAIT_TIMEOUT) {
-            result = RunPowerAction(choice);
+            result = action();
         }
     } catch (...) {
         result = ERROR_GEN_FAILURE;
@@ -332,9 +442,122 @@ DWORD HandlePowerRequest(BYTE choice) {
     return result;
 }
 
-DWORD FinishPipeOperation(HANDLE pipe, OVERLAPPED& operation, DWORD& bytes, DWORD timeout) {
+struct CountdownNotice {
+    HWND window{};
+    ULONGLONG deadline{};
+    ULONGLONG removeAt{};
+
+    void Close() {
+        if (window) {
+            NOTIFYICONDATAW icon{sizeof(icon)};
+            icon.hWnd = window;
+            icon.uID = 1;
+            Shell_NotifyIconW(NIM_DELETE, &icon);
+            DestroyWindow(window);
+            window = nullptr;
+        }
+    }
+
+    ~CountdownNotice() {
+        Close();
+    }
+
+    bool Show(ULONGLONG timerDeadline, ULONGLONG minutes, PCWSTR title) {
+        wchar_t text[128];
+        std::swprintf(text, ARRAYSIZE(text),
+                      L"Your computer will shut down in %llu minute%ls.",
+                      static_cast<unsigned long long>(minutes), minutes == 1 ? L"" : L"s");
+        return Show(timerDeadline, title, text);
+    }
+
+    bool Show(ULONGLONG timerDeadline, PCWSTR title, PCWSTR text) {
+        Close();
+        window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"",
+            WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!window) {
+            Wh_Log(L"Creating the shutdown notification window failed: %lu", GetLastError());
+            return false;
+        }
+        NOTIFYICONDATAW icon{sizeof(icon)};
+        icon.hWnd = window;
+        icon.uID = 1;
+        icon.uFlags = NIF_ICON | NIF_TIP;
+        icon.hIcon = LoadIconW(nullptr, IDI_INFORMATION);
+        wcscpy_s(icon.szTip, ARRAYSIZE(icon.szTip), L"Start Menu Shutdown Timers");
+        if (!Shell_NotifyIconW(NIM_ADD, &icon)) {
+            Wh_Log(L"Adding the shutdown notification icon failed");
+            Close();
+            return false;
+        }
+        icon.uFlags = NIF_INFO | NIF_REALTIME;
+        icon.dwInfoFlags = NIIF_INFO;
+        wcscpy_s(icon.szInfoTitle, ARRAYSIZE(icon.szInfoTitle), title);
+        wcscpy_s(icon.szInfo, ARRAYSIZE(icon.szInfo), text);
+        if (!Shell_NotifyIconW(NIM_MODIFY, &icon)) {
+            Wh_Log(L"Showing the shutdown notification failed");
+            Close();
+            return false;
+        }
+        deadline = timerDeadline;
+        removeAt = GetTickCount64() + 30000;
+        return true;
+    }
+};
+
+void CheckCountdown(CountdownNotice& notice) {
+    WithPowerActionLock([&] {
+        Countdown timer{};
+        const DWORD read = ReadCountdown(timer);
+        const ULONGLONG now = GetTickCount64();
+        if (notice.window && (now >= notice.removeAt || timer.deadline != notice.deadline)) {
+            notice.Close();
+        }
+        if (read != ERROR_SUCCESS || timer.deadline == 0) {
+            return read;
+        }
+        if (now >= timer.deadline) {
+            const DWORD cleared = WriteCountdown({});
+            if (cleared == ERROR_SUCCESS) {
+                const DWORD result = RunReplacingPendingShutdown(L"/s /f /t 0");
+                if (result != ERROR_SUCCESS && result != ERROR_OPERATION_ABORTED) {
+                    Wh_Log(L"Scheduled shutdown failed. Windows error %lu", result);
+                }
+                return result;
+            }
+            return cleared;
+        }
+        if (timer.reminder != kReminderSent && now >= timer.reminder &&
+            timer.deadline - now <= kReminderMs &&
+            !Wh_GetIntSetting(L"Disable10MinuteReminder")) {
+            timer.reminder = now + kReminderRetryMs;
+            const auto minutes = (timer.deadline - now + kMinuteMs - 1) / kMinuteMs;
+            if (WriteCountdown(timer) == ERROR_SUCCESS &&
+                notice.Show(timer.deadline, minutes, L"Scheduled shutdown")) {
+                timer.reminder = kReminderSent;
+                WriteCountdown(timer);
+            }
+        }
+        return DWORD{ERROR_SUCCESS};
+    }, 0);
+
+    if (notice.window) {
+        MSG message;
+        while (PeekMessageW(&message, notice.window, 0, 0, PM_REMOVE)) {
+            DispatchMessageW(&message);
+        }
+    }
+}
+
+DWORD FinishPipeOperation(HANDLE pipe, OVERLAPPED& operation, DWORD& bytes, DWORD timeout,
+                          CountdownNotice* notice = nullptr) {
     HANDLE events[]{g_stop.get(), operation.hEvent};
-    const DWORD wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, timeout);
+    DWORD wait;
+    do {
+        wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, timeout);
+        if (wait == WAIT_TIMEOUT && notice) {
+            CheckCountdown(*notice);
+        }
+    } while (wait == WAIT_TIMEOUT && notice);
     if (wait == WAIT_OBJECT_0 + 1) {
         return GetOverlappedResult(pipe, &operation, &bytes, FALSE) ? ERROR_SUCCESS : GetLastError();
     }
@@ -376,8 +599,10 @@ DWORD WINAPI ListenForShutdown(void*) {
         return 1;
     }
 
+    CountdownNotice notice;
     const HANDLE pipe = g_pipe.get();
     while (WaitForSingleObject(g_stop.get(), 0) == WAIT_TIMEOUT) {
+        CheckCountdown(notice);
         ResetEvent(ready.get());
         OVERLAPPED connect{};
         connect.hEvent = ready.get();
@@ -387,7 +612,7 @@ DWORD WINAPI ListenForShutdown(void*) {
             const DWORD error = GetLastError();
             if (error != ERROR_PIPE_CONNECTED &&
                 (error != ERROR_IO_PENDING ||
-                 FinishPipeOperation(pipe, connect, bytes, INFINITE) != ERROR_SUCCESS)) {
+                 FinishPipeOperation(pipe, connect, bytes, kCountdownPollMs, &notice) != ERROR_SUCCESS)) {
                 break;
             }
         }
@@ -397,7 +622,22 @@ DWORD WINAPI ListenForShutdown(void*) {
             TransferPipeData(ReadFile, pipe, ready.get(), &choice, sizeof(choice),
                              kTransferTimeout) == ERROR_SUCCESS &&
             choice <= kSignOut) {
-            DWORD result = HandlePowerRequest(choice);
+            DWORD result = WithPowerActionLock([&] {
+                ULONGLONG scheduledDeadline = 0;
+                bool cancelled = false;
+                const DWORD status = RunPowerAction(choice, scheduledDeadline, cancelled);
+                if (scheduledDeadline) {
+                    notice.Show(scheduledDeadline, choice * kMinutesPerStep,
+                                L"Shutdown timer set");
+                } else if (choice == kCancelShutdown && status == ERROR_SUCCESS) {
+                    if (cancelled) {
+                        notice.Show(0, L"Shutdown cancelled", L"Your computer will stay on.");
+                    } else {
+                        notice.Show(0, L"Shutdown timers", L"No shutdown was scheduled.");
+                    }
+                }
+                return status;
+            }, INFINITE);
             if (result != ERROR_SUCCESS && result != ERROR_OPERATION_ABORTED) {
                 Wh_Log(L"Power request failed. Windows error %lu", result);
             }
@@ -453,6 +693,7 @@ DWORD RequestShutdown(BYTE choice) {
                                         sizeof(result), kReplyTimeout);
     return read == ERROR_SUCCESS ? result : read;
 }
+
 std::atomic<bool> g_unloading{false};
 std::atomic<HWND> g_coreWindow;
 
@@ -758,6 +999,9 @@ void PopulateShutdownMenu() {
         }
     }
     AppendShutdownAction(kDefaultMinutes.size(), L"Cancel shutdown", kCancelShutdown);
+        if (Wh_GetIntSetting(L"HideOriginalPowerOptions")) {
+        return;
+    }
     g_flyout.Items().Append(MenuFlyoutSeparator());
     unsigned slot = kDefaultMinutes.size() + 1;
     for (const auto& option : kPowerMenuOptions) {
@@ -1136,7 +1380,7 @@ BOOL Wh_ModInit() {
             reinterpret_cast<CreateWindowInBand<DWORD>>(address),
             CreateWindowHook<DWORD>, &g_createWindow<DWORD>);
     }
-        if (!hooked) {
+    if (!hooked) {
         return FALSE;
     }
     g_stop.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
