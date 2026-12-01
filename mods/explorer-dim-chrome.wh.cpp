@@ -1118,7 +1118,9 @@ struct XamlHook {
         HANDLE handle;  // SYNCHRONIZE, to notice the thread exiting
         typename Traits::DispatcherQueue queue{nullptr};
     };
-    [[clang::no_destroy]] static inline std::vector<EnabledThread> enabledThreads;
+    // The elements hold DispatcherQueue references that mustn't be released at
+    // process exit; TeardownAllThreads releases them explicitly with reset().
+    [[clang::no_destroy]] static inline std::optional<std::vector<EnabledThread>> enabledThreads{std::in_place};
     static inline SRWLOCK enabledThreadsLock = SRWLOCK_INIT;
 
     static typename Traits::DispatcherQueue CurrentQueue() {
@@ -1136,15 +1138,22 @@ struct XamlHook {
         EnabledThread entry{GetCurrentThreadId(), OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId()),
                             CurrentQueue()};
         AcquireSRWLockExclusive(&enabledThreadsLock);
+        if (!enabledThreads) {  // torn down
+            ReleaseSRWLockExclusive(&enabledThreadsLock);
+            if (entry.handle) {
+                CloseHandle(entry.handle);
+            }
+            return;
+        }
         // Forget threads that have exited (each File Explorer window has one).
-        std::erase_if(enabledThreads, [](EnabledThread& t) {
+        std::erase_if(*enabledThreads, [](EnabledThread& t) {
             if (!t.handle || WaitForSingleObject(t.handle, 0) != WAIT_OBJECT_0) {
                 return false;
             }
             CloseHandle(t.handle);
             return true;
         });
-        enabledThreads.push_back(std::move(entry));
+        enabledThreads->push_back(std::move(entry));
         ReleaseSRWLockExclusive(&enabledThreadsLock);
     }
 
@@ -1162,9 +1171,11 @@ struct XamlHook {
         threadQueueKnown = true;
         DWORD id = GetCurrentThreadId();
         AcquireSRWLockExclusive(&enabledThreadsLock);
-        for (auto& t : enabledThreads) {
-            if (t.id == id && !t.queue) {
-                t.queue = queue;
+        if (enabledThreads) {
+            for (auto& t : *enabledThreads) {
+                if (t.id == id && !t.queue) {
+                    t.queue = queue;
+                }
             }
         }
         ReleaseSRWLockExclusive(&enabledThreadsLock);
@@ -1335,8 +1346,11 @@ struct XamlHook {
     // through its dispatcher queue, and waits for each one.
     static void TeardownAllThreads() {
         AcquireSRWLockExclusive(&enabledThreadsLock);
-        auto threads = std::move(enabledThreads);
-        enabledThreads.clear();
+        std::vector<EnabledThread> threads;
+        if (enabledThreads) {
+            threads = std::move(*enabledThreads);
+            enabledThreads.reset();
+        }
         ReleaseSRWLockExclusive(&enabledThreadsLock);
 
         for (auto& thread : threads) {
