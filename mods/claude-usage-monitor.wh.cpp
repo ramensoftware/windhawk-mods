@@ -1,22 +1,23 @@
 // ==WindhawkMod==
 // @id              claude-usage-monitor
 // @name            Claude Usage Monitor
-// @description     Displays your Claude account usage directly on the Windows 11 taskbar, next to the Start button.
+// @description     Shows Claude usage for up to 16 Claude accounts (Free, Pro or Max) on the Windows 11 taskbar, using data from its companion Chrome extension.
 // @version         1.0.0
 // @author          Ran
 // @github          https://github.com/RanR112
 // @license         MIT
 // @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -lgdi32 -luser32 -luiautomationcore -lshell32 -lgdiplus -ldwmapi
+// @architecture    x86-64
+// @compilerOptions -lole32 -lgdi32 -luser32 -lshell32 -lgdiplus -ldwmapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Claude Usage Monitor
 
-Displays your Claude account usage directly on the Windows 11 taskbar, next to the Start button.
+Shows how much of your Claude usage quota is left, for up to 16 Claude accounts (Free, Pro or Max), directly on the Windows 11 taskbar.
 
-**! Important: This mod requires Claude Usage Monitor to be installed and configured first.** The Windhawk mod alone cannot collect or retrieve Claude usage data.
+**! Important: This mod requires Claude Usage Monitor to be installed and configured first.** The Windhawk mod alone cannot collect or retrieve Claude usage data. The companion Chrome extension reads the usage from Claude tabs that are already signed in (no extra sign-in), and the Claude Usage Bridge writes it to local files that this mod displays.
 
 ## Prerequisites
 
@@ -44,9 +45,11 @@ multiple Claude accounts directly from the Windows taskbar.
 
 ### Taskbar Indicator
 
-Displays Claude usage information directly on the Windows taskbar.
+Shows the session and weekly usage of up to 3 accounts on the Windows taskbar.
 
 ![Taskbar Indicator](https://i.imgur.com/DoPyqnq.png)
+
+The indicator is placed at the **Dock left margin** offset (in DIPs) from the left edge of the taskbar. It is not attached to the Start button: on a taskbar with the default centered alignment this leaves it in the empty area left of the icons, while on a left-aligned taskbar you may need to adjust the margin so it does not cover the Start, Search or app buttons.
 
 ### Usage Popup
 
@@ -57,10 +60,22 @@ including session usage, weekly usage, and reset times.
 
 ### Additional Features
 
-- Supports up to 16 Claude accounts.
+- Supports Claude accounts on the Free, Pro and Max plans.
+- Supports up to 16 Claude accounts, one Chrome profile per account.
 - Displays up to 3 accounts in the taskbar indicator.
 - Supports multiple visual themes.
 - Opens the corresponding Claude account in its Chrome profile.
+- Ping prepares a message in that account's profile (it is never sent automatically).
+
+## Similar mods
+
+The Windhawk catalog already has two taskbar mods that show Claude usage: [Taskbar AI Usage Quota](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-ai-quota.wh.cpp) and [Taskbar AI Usage](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-ai-usage.wh.cpp). This mod is a different tool, not a replacement:
+
+- It is the taskbar display layer of [Claude Usage Monitor](https://github.com/RanR112/multi-claude-usage-monitor). It never signs in and makes no network requests. The companion Chrome extension reads the usage from Claude tabs that are already signed in, and the Claude Usage Bridge writes it to local files. That works for Free accounts too, and for up to 16 accounts (one Chrome profile per account).
+- Each account is tied to a Chrome profile, so clicking an account opens claude.ai in that exact profile, and Ping prepares a message in that profile.
+- It draws its own themed overlay above the taskbar instead of injecting elements into the taskbar's XAML tree.
+
+If you want a mod that signs in to Claude on its own, or tiles integrated into the taskbar, one of the mods above is the better fit.
 
 ## Requirements
 
@@ -73,7 +88,7 @@ including session usage, weekly usage, and reset times.
 ## Settings
 
 - **Theme** – Choose between Window Acrylic, Midnight Solid, Frosted Light, Claude Warm, Neon Cyber, and Mono Flat.
-- **Dock left margin** – Adjust the horizontal position of the indicator relative to the left edge of the taskbar dock.
+- **Dock left margin** – Horizontal offset of the indicator from the left edge of the taskbar, in DIPs. Defaults to `100`.
 - **Ping message** – Customize the message prepared when clicking the Ping button. Defaults to `hi`.
 
 ## Installation
@@ -122,9 +137,9 @@ Install and configure the companion application before using this mod.
   - claudeWarm: Claude Warm
   - neonCyber: Neon Cyber
   - monoFlat: Mono Flat
-- DOCK_LEFT_MARGIN: 170
+- DOCK_LEFT_MARGIN: 100
   $name: Dock left margin
-  $description: Horizontal offset from the left edge of the taskbar dock, in DIPs.
+  $description: Horizontal offset from the left edge of the taskbar, in DIPs. Adjust it if the indicator covers taskbar buttons on your layout.
 - PING_MESSAGE: "hi"
   $name: Ping message
   $description: Message to prepare when clicking the Ping button.
@@ -141,7 +156,6 @@ using std::max;
 #include <windows.h>
 #include <windowsx.h>
 #include <shellapi.h>
-#include <UIAutomation.h>
 #include <ole2.h>
 #include <strsafe.h>
 #include <stdint.h>
@@ -151,15 +165,12 @@ using std::max;
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include <atomic>
 #include <gdiplus.h>
 #include <dwmapi.h>
+#include <windhawk_utils.h>
 
 using namespace Gdiplus;
-
-EXTERN_C const CLSID CLSID_CUIAutomation = {
-    0xFF48DBA4, 0x60EF, 0x4201,
-    { 0xAA, 0x87, 0x54, 0x10, 0x3E, 0xEF, 0x59, 0x4E }
-};
 
 // ------------------------------------------------------------
 // Configuration
@@ -168,22 +179,19 @@ EXTERN_C const CLSID CLSID_CUIAutomation = {
 static const wchar_t* kIndicatorClass = L"ClaudeUsageMonitorIndicator";
 static const wchar_t* kPopupClass = L"ClaudeUsageMonitorPopup";
 
-// Jumlah akun maksimum yang dibaca (account-1.json .. account-N.json).
+// Maximum number of accounts read (account-1.json .. account-N.json).
 static constexpr int MAX_ACCOUNTS = 16;
-// Jumlah akun maksimum yang tampil di indikator taskbar. Sisanya hanya di popup.
+// Maximum number of accounts shown in the taskbar indicator. The rest only appear in the popup.
 static constexpr int INDICATOR_MAX_VISIBLE = 3;
 
-// Susunan indikator: [logo] [A1 A2 A3] [...]
+// Indicator layout: [logo] [A1 A2 A3] [...]
 static constexpr int INDICATOR_WIDTH = 224;
-static constexpr int INDICATOR_LOGO_AREA = 32; // lebar area logo di kiri
-static constexpr int INDICATOR_DOTS_AREA = 28; // lebar area titik tiga di kanan
+static constexpr int INDICATOR_LOGO_AREA = 32; // logo area width on the left
+static constexpr int INDICATOR_DOTS_AREA = 28; // overflow dots width on the right
 static constexpr int INDICATOR_HEIGHT = 30;
-// Left edge of the dock = Taskbar.TaskbarFrame left margin set in Taskbar Styler
-// (in DIPs, scaled by DPI at runtime). Keep in sync with Margin=120,0,$DockMargin,0
+// Horizontal offset of the indicator from the left edge of the taskbar, in DIPs.
 // Updated atomically when the Windhawk setting changes.
-static volatile LONG g_dockLeftMargin = 170;
-// Space between the dock's left edge and the indicator
-static constexpr int DOCK_INNER_PAD = 25;
+static volatile LONG g_dockLeftMargin = 100;
 static constexpr int POPUP_WIDTH = 344;
 static constexpr int POPUP_HEIGHT = 372;
 
@@ -191,40 +199,49 @@ static constexpr UINT POSITION_TIMER = 1001;
 static constexpr UINT DATABASE_TIMER = 1002;
 static constexpr UINT ZORDER_TIMER = 1003;
 static constexpr UINT ANIM_TIMER = 1004;
+static constexpr UINT RETRY_TIMER = 1005;
+static constexpr UINT DIR_CHANGE_TIMER = 1006;
 static constexpr UINT POSITION_INTERVAL_MS = 1000;
-static constexpr UINT DATABASE_INTERVAL_MS = 2000;
+// File changes are delivered by a change notification; this timer only refreshes
+// the reset countdowns and retries the watcher if it could not be created.
+static constexpr UINT DATABASE_INTERVAL_MS = 60000;
 static constexpr UINT ZORDER_INTERVAL_MS = 200;
 static constexpr UINT ANIM_INTERVAL_MS = 16; // ~60 fps
+// The bridge writes several files in a row, so wait briefly before reading them.
+static constexpr UINT DIR_CHANGE_DEBOUNCE_MS = 150;
+// A file that is still being written can fail to parse; retry a few times.
+static constexpr UINT RETRY_DELAY_MS = 500;
+static constexpr int MAX_RETRIES = 3;
 
-// ---- Pengaturan animasi (detik) ----
-static constexpr float HOVER_DURATION = 0.16f;       // fade highlight hover indikator
-static constexpr float PRESS_DURATION = 0.08f;       // efek tekan indikator
-static constexpr float APPEAR_DURATION = 0.40f;      // indikator muncul (fade + slide)
-static constexpr float POPUP_OPEN_DURATION = 0.24f;  // popup buka
-static constexpr float POPUP_CLOSE_DURATION = 0.14f; // popup tutup
-static constexpr float POPUP_SLIDE_DISTANCE = 14.0f; // jarak slide popup (px)
-static constexpr float ROW_HOVER_DURATION = 0.15f;   // highlight baris di popup
-static constexpr float VALUE_SMOOTH_RATE = 9.0f;     // makin besar makin cepat (bar/angka)
-static constexpr float ROW_STAGGER_DELAY = 0.07f;    // jeda antar baris akun saat popup buka
-static constexpr float POPUP_ENTRANCE_TOTAL = 0.90f; // setelah ini entrance dianggap selesai
+// ---- Animation timing (seconds) ----
+static constexpr float HOVER_DURATION = 0.16f;       // indicator hover highlight fade
+static constexpr float PRESS_DURATION = 0.08f;       // indicator press effect
+static constexpr float APPEAR_DURATION = 0.40f;      // indicator appear (fade + slide)
+static constexpr float POPUP_OPEN_DURATION = 0.24f;  // popup opening
+static constexpr float POPUP_CLOSE_DURATION = 0.14f; // popup closing
+static constexpr float POPUP_SLIDE_DISTANCE = 14.0f; // popup slide distance (DIPs)
+static constexpr float ROW_HOVER_DURATION = 0.15f;   // popup row highlight
+static constexpr float VALUE_SMOOTH_RATE = 9.0f;     // higher is faster (bars/numbers)
+static constexpr float ROW_STAGGER_DELAY = 0.07f;    // delay between account rows when the popup opens
+static constexpr float POPUP_ENTRANCE_TOTAL = 0.90f; // after this the entrance is considered done
 
-static HWND g_indicatorWindow = nullptr;
-static HWND g_popupWindow = nullptr;
+static std::atomic<HWND> g_indicatorWindow{nullptr};
+static std::atomic<HWND> g_popupWindow{nullptr};
 static HANDLE g_uiThread = nullptr;
 static HANDLE g_stopEvent = nullptr;
+static HANDLE g_dirChange = nullptr;
+static HMODULE g_modModule = nullptr;
 static ULONGLONG g_popupClosedTick = 0;
 static ULONG_PTR g_gdiplusToken = 0;
 
 // true while a fullscreen app/game is in front: indicator + popup are hidden
 static bool g_hiddenForFullscreen = false;
-// true once the Start button was found and the indicator got a real position
+// true once the indicator got a real position for the first time
 static bool g_hasPosition = false;
 // true while the mouse is over the indicator (shows a faint background)
 static bool g_indicatorHover = false;
 // true while the left mouse button is held on the indicator
 static bool g_indicatorPressed = false;
-
-static IUIAutomation* g_automation = nullptr;
 
 struct AccountUsage {
     int session;
@@ -232,55 +249,54 @@ struct AccountUsage {
     long long sessionResetTime;
     long long weeklyResetTime;
     long long updatedAt;
-    bool ready;
     bool hasData;
-    bool present; // file account-N.json ada
-    char email[96]; // chromeEmail: email akun Google yang login di profil Chrome
+    bool present; // account-N.json exists
+    char email[96]; // chromeEmail: Google account signed in to the Chrome profile
 };
 
 static AccountUsage g_accounts[MAX_ACCOUNTS] = {};
 static int g_missCount[MAX_ACCOUNTS] = {};
 
-// Daftar akun yang punya file (urut nomor), dipakai indikator & popup.
+// Accounts that have a file, in account-number order; used by the indicator and the popup.
 static int g_order[MAX_ACCOUNTS] = {};
 static int g_visibleCount = 0;
 
 // ------------------------------------------------------------
-// State animasi
+// Animation state
 // ------------------------------------------------------------
 
 static bool g_animRunning = false;
 static ULONGLONG g_lastAnimTick = 0;
 
-// Indikator
+// Indicator
 static float g_hoverT = 0.0f;     // 0..1
 static float g_pressT = 0.0f;     // 0..1
 static float g_appearT = 0.0f;    // 0..1
-static float g_dispSession[MAX_ACCOUNTS] = {}; // nilai persen yang ditampilkan (bergerak mulus)
+static float g_dispSession[MAX_ACCOUNTS] = {}; // displayed percentage (smoothly animated)
 
 // Popup
-static float g_popupT = 0.0f;       // 0 = tertutup, 1 = terbuka penuh
-static bool g_popupClosing = false;
-static float g_popupElapsed = 0.0f; // detik sejak popup dibuka (untuk stagger)
-static float g_popupDispS[MAX_ACCOUNTS] = {}; // diindeks nomor slot akun
+static float g_popupT = 0.0f;       // 0 = closed, 1 = fully open
+static std::atomic<bool> g_popupClosing{false};
+static float g_popupElapsed = 0.0f; // seconds since the popup opened (for staggering)
+static float g_popupDispS[MAX_ACCOUNTS] = {}; // indexed by account slot number
 static float g_popupDispW[MAX_ACCOUNTS] = {};
-static float g_rowHoverT[MAX_ACCOUNTS] = {};   // diindeks posisi baris
-static int g_hoverLink = -1;                   // baris yang link "Account N"-nya di-hover
-static float g_linkHoverT[MAX_ACCOUNTS] = {};  // animasi hover link, per baris
-static float g_linkHitW[MAX_ACCOUNTS] = {};    // lebar area klik link (diisi saat menggambar)
-static int g_hoverPing = -1;                   // baris yang ikon Ping-nya di-hover
-static float g_pingHoverT[MAX_ACCOUNTS] = {};  // animasi hover ikon Ping, per baris
-static float g_pingHitLeft[MAX_ACCOUNTS] = {}; // tepi kiri area klik Ping (diisi saat menggambar)
+static float g_rowHoverT[MAX_ACCOUNTS] = {};   // indexed by row position
+static int g_hoverLink = -1;                   // row whose "Account N" link is hovered
+static float g_linkHoverT[MAX_ACCOUNTS] = {};  // link hover animation, per row
+static float g_linkHitW[MAX_ACCOUNTS] = {};    // clickable link width (filled while painting)
+static int g_hoverPing = -1;                   // row whose Ping icon is hovered
+static float g_pingHoverT[MAX_ACCOUNTS] = {};  // Ping icon hover animation, per row
+static float g_pingHitLeft[MAX_ACCOUNTS] = {}; // left edge of the Ping click area (filled while painting)
 
-// Tooltip tombol open-link / Ping
-static constexpr float TOOLTIP_DELAY = 0.45f; // detik hover sebelum tooltip muncul
-static int g_tipWhich = 0;    // 0 = tidak ada, 1 = open-link, 2 = Ping
-static int g_tipRow = -1;     // baris yang tooltip-nya aktif
+// Open-link / Ping tooltip
+static constexpr float TOOLTIP_DELAY = 0.45f; // seconds of hover before the tooltip appears
+static int g_tipWhich = 0;    // 0 = none, 1 = open-link, 2 = Ping
+static int g_tipRow = -1;     // row whose tooltip is active
 static float g_tipWait = 0.0f;
-static float g_tipT = 0.0f;   // 0..1 fade tooltip
-static float g_scrollCur = 0.0f;    // offset scroll yang digambar (px)
-static float g_scrollTarget = 0.0f; // offset scroll tujuan (px)
-static float g_scrollShow = 0.0f;   // 0..1 visibilitas scrollbar (memudar)
+static float g_tipT = 0.0f;   // 0..1 tooltip fade
+static float g_scrollCur = 0.0f;    // drawn scroll offset (DIPs)
+static float g_scrollTarget = 0.0f; // target scroll offset (DIPs)
+static float g_scrollShow = 0.0f;   // 0..1 scrollbar visibility (fades out)
 static int g_mouseX = 0;
 static int g_mouseY = 0;
 static bool g_mouseIn = false;
@@ -290,10 +306,29 @@ static bool g_hoverClose = false;
 static bool g_popupTracking = false;
 static int g_popupBaseX = 0;
 static int g_popupBaseY = 0;
-static int g_popupSlideDir = 1;     // +1: popup di atas indikator (slide naik)
+static int g_popupSlideDir = 1;     // +1: popup above the indicator (slides up)
 
-// Pengali alpha untuk semua gambar teks/isian (dipakai untuk fade per elemen)
+// Alpha multiplier for all text/fill drawing (used for per-element fades)
 static float g_alphaScale = 1.0f;
+
+// Physical pixels per DIP, taken from the taskbar's DPI. All layout constants
+// are in DIPs; RenderLayered applies this scale once.
+static float g_uiScale = 1.0f;
+
+static float GetDpiScale(HWND hwnd) {
+    UINT dpi = hwnd ? GetDpiForWindow(hwnd) : 96;
+    if (!dpi) dpi = 96;
+    return (float)dpi / 96.0f;
+}
+
+static int Dip(int value) {
+    return (int)lroundf((float)value * g_uiScale);
+}
+
+static int PxToDip(int value) {
+    if (g_uiScale <= 0.0f) return value;
+    return (int)lroundf((float)value / g_uiScale);
+}
 
 // ---- Helper easing ----
 static float Clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
@@ -306,13 +341,13 @@ static float EaseOutBack(float t) {
     return 1.0f + c3 * u * u * u + c1 * u * u;
 }
 
-// Bergerak linear menuju target sebesar `step`.
+// Moves linearly toward the target by `step`.
 static float Approach(float cur, float target, float step) {
     if (cur < target) return min(cur + step, target);
     return max(cur - step, target);
 }
 
-// Pergerakan eksponensial (cepat di awal, melambat di akhir). true = masih bergerak.
+// Exponential movement (fast at first, slowing down). true = still moving.
 static bool SmoothTo(float& cur, float target, float dt, float rate) {
     float d = target - cur;
     if (fabsf(d) < 0.05f) {
@@ -323,8 +358,8 @@ static bool SmoothTo(float& cur, float target, float dt, float rate) {
     return true;
 }
 
-// Menyalakan timer animasi (aman dipanggil berulang). Timer berhenti sendiri
-// saat semua animasi sudah selesai.
+// Starts the animation timer (safe to call repeatedly). The timer stops itself
+// when every animation has finished.
 static void StartAnim() {
     if (g_animRunning || !g_indicatorWindow || !IsWindow(g_indicatorWindow)) return;
     g_lastAnimTick = GetTickCount64();
@@ -333,7 +368,7 @@ static void StartAnim() {
     }
 }
 
-// ---- Layout baris akun & area scroll popup ----
+// ---- Account row layout & popup scroll area ----
 static constexpr float ROW_TOP = 56.0f;
 static constexpr float ROW_PITCH = 98.0f;
 static constexpr float ROW_HEIGHT = 95.0f;
@@ -341,19 +376,15 @@ static bool g_dragging = false;
 static bool g_dragMoved = false;
 static int g_dragStartY = 0;
 static float g_dragStartScroll = 0.0f;
-static ULONGLONG g_lastHookTick = 0;
-static int g_dbgRaw = 0;
-static int g_dbgHookAny = 0, g_dbgInputAny = 0, g_dbgPtr = 0, g_dbgScrl = 0;
-static UINT g_dbgLastW = 0, g_dbgLastF = 0;
-// Area baris terlihat di popup: dari ROW_TOP sampai di atas teks status
+// Visible row area in the popup: from ROW_TOP to just above the status text
 static constexpr float VIEW_BOTTOM = (float)POPUP_HEIGHT - 30.0f;
 static constexpr float VIEW_HEIGHT = VIEW_BOTTOM - ROW_TOP;
-static constexpr float SCROLL_WHEEL_STEP = 60.0f; // px per notch roda mouse
+static constexpr float SCROLL_WHEEL_STEP = 60.0f; // DIPs per mouse wheel notch
 static constexpr float SCROLL_KEY_STEP = 40.0f;
 static constexpr float SCROLL_SMOOTH_RATE = 16.0f;
 static constexpr float SCROLLBAR_FADE_SEC = 1.2f;
 
-// Tinggi total isi daftar akun. Dengan 3 akun pas muat (tanpa scroll).
+// Total height of the account list. Three accounts fit without scrolling.
 static float ContentHeight() {
     if (g_visibleCount <= 0) return 0.0f;
     return (g_visibleCount - 1) * ROW_PITCH + (ROW_HEIGHT - 6.0f);
@@ -372,14 +403,14 @@ static void ClampScroll() {
     if (g_scrollCur < 0.0f) g_scrollCur = 0.0f;
 }
 
-// Posisi baris (indeks daftar) di bawah koordinat y popup, atau -1.
+// List row index under popup coordinate y, or -1.
 static int RowAtY(int y) {
     if (y < ROW_TOP || y >= VIEW_BOTTOM) return -1;
     int k = (int)((y - ROW_TOP + g_scrollCur) / ROW_PITCH);
     return (k >= 0 && k < g_visibleCount) ? k : -1;
 }
 
-// Baris yang link "Account N"-nya ada di bawah koordinat (x, y) popup, atau -1.
+// Row whose "Account N" link is under popup coordinate (x, y), or -1.
 static int LinkAt(int x, int y) {
     int k = RowAtY(y);
     if (k < 0) return -1;
@@ -389,27 +420,22 @@ static int LinkAt(int x, int y) {
     return k;
 }
 
-// Baris yang ikon Ping-nya ada di bawah koordinat (x, y) popup, atau -1.
+// Row whose Ping icon is under popup coordinate (x, y), or -1.
 static int PingAt(int x, int y) {
     int k = RowAtY(y);
     if (k < 0) return -1;
     float top = ROW_TOP + k * ROW_PITCH - g_scrollCur;
     if (y < top + 6.0f || y > top + 32.0f) return -1;
     float left = g_pingHitLeft[k];
-    if (left <= 0.0f) return -1; // belum pernah digambar
+    if (left <= 0.0f) return -1; // never painted
     if (x < left || x > left + 22.0f) return -1;
     return k;
 }
 
-// Logging trace dinonaktifkan pada versi rilis. Pemanggilan Trace dipertahankan
-// sebagai no-op supaya bagian lain dari kode tidak perlu diubah.
-static void Trace(const wchar_t* fmt, ...) {
-    (void)fmt;
-}
-
 static wchar_t g_status[160] = L"Not read yet";
 
-// Simpan status terakhir (tampil di popup) dan catat ke file kalau berubah.
+// Store the last status (shown in the popup) and log it when it changes.
+// Windhawk owns the log; the mod does not write any file of its own.
 static void SetStatus(const wchar_t* fmt, ...) {
     wchar_t buf[160];
     va_list args;
@@ -422,42 +448,7 @@ static void SetStatus(const wchar_t* fmt, ...) {
     }
 
     StringCchCopyW(g_status, ARRAYSIZE(g_status), buf);
-
-    WCHAR base[MAX_PATH] = {};
-    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, ARRAYSIZE(base))) {
-        return;
-    }
-
-    WCHAR path[MAX_PATH] = {};
-    StringCchPrintfW(path, ARRAYSIZE(path),
-        L"%s\\Claude Usage Monitor\\mod.log", base);
-
-    HANDLE file = CreateFileW(
-        path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
-        nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr
-    );
-
-    if (file == INVALID_HANDLE_VALUE) {
-        return;
-    }
-
-    SYSTEMTIME st;
-    GetLocalTime(&st);
-
-    wchar_t line[256];
-    StringCchPrintfW(line, ARRAYSIZE(line), L"%02d:%02d:%02d %s\r\n",
-        st.wHour, st.wMinute, st.wSecond, buf);
-
-    char utf8[1024];
-    int n = WideCharToMultiByte(CP_UTF8, 0, line, -1,
-        utf8, sizeof(utf8), nullptr, nullptr);
-
-    if (n > 1) {
-        DWORD written;
-        WriteFile(file, utf8, n - 1, &written, nullptr);
-    }
-
-    CloseHandle(file);
+    Wh_Log(L"%s", buf);
 }
 
 // ------------------------------------------------------------
@@ -477,20 +468,18 @@ static void ResolveBandApis() {
 
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
     if (!user32) {
-        Trace(L"band: user32 tidak ada");
+        Wh_Log(L"band: user32 not found");
         return;
     }
 
     g_getWindowBand = (GetWindowBand_t)GetProcAddress(user32, "GetWindowBand");
     g_setWindowBand = (SetWindowBand_t)GetProcAddress(user32, "SetWindowBand");
 
-    Trace(L"band: GetWindowBand=%p SetWindowBand=%p",
+    Wh_Log(L"band: GetWindowBand=%p SetWindowBand=%p",
         (void*)g_getWindowBand, (void*)g_setWindowBand);
-    SetStatus(L"Band API: get=%d set=%d",
-        g_getWindowBand ? 1 : 0, g_setWindowBand ? 1 : 0);
 }
 
-// Samakan band window `target` dengan band taskbar. Aman dipanggil berulang.
+// Matches the z-order band of `target` to the taskbar's. Safe to call repeatedly.
 static void SyncBandWithTaskbar(HWND target) {
     if (!target || !IsWindow(target)) return;
 
@@ -508,7 +497,7 @@ static void SyncBandWithTaskbar(HWND target) {
     static DWORD lastTaskbarBand = 0xFFFFFFFE;
     static DWORD lastMyBand = 0xFFFFFFFE;
     if (taskbarBand != lastTaskbarBand || myBand != lastMyBand) {
-        Trace(L"band: taskbar=%lu indikator=%lu", taskbarBand, myBand);
+        Wh_Log(L"band: taskbar=%lu indicator=%lu", taskbarBand, myBand);
         lastTaskbarBand = taskbarBand;
         lastMyBand = myBand;
     }
@@ -525,43 +514,43 @@ static void SyncBandWithTaskbar(HWND target) {
     static int failLogs = 0;
     if ((!ok || after != taskbarBand) && failLogs < 20) {
         failLogs++;
-        Trace(L"band: SetWindowBand(%lu) ok=%d err=%lu sesudah=%lu",
+        Wh_Log(L"band: SetWindowBand(%lu) ok=%d err=%lu after=%lu",
             taskbarBand, ok ? 1 : 0, err, after);
     }
 }
 
 // ------------------------------------------------------------
-// Tema (akrilik + Fluent), digambar dengan GDI+ ke layered window
+// Theme (acrylic + Fluent), drawn with GDI+ into a layered window
 // ------------------------------------------------------------
 
 static void RenderIndicator();
 static void RenderPopup();
 
-// ---- Sistem tema ----
+// ---- Theme system ----
 struct Theme {
-    const wchar_t* id;       // harus sama dengan key di $options
-    bool blur;               // blur akrilik DWM di belakang popup
+    const wchar_t* id;       // must match the key in $options
+    bool blur;               // DWM acrylic blur behind the popup
     DWORD acrylicTint;       // AABBGGRR
-    Color panelFill;         // isian popup (ARGB)
-    int sheen;               // kilap atas (0 = mati)
-    int rim;                 // alpha border popup
-    Color glow;              // cahaya sudut kanan-bawah (alpha 0 = mati)
-    int popupDiameter;       // diameter sudut popup (px)
-    int indicatorDiameter;   // diameter sudut indikator (px)
-    int cornerPref;          // DWM: 1 = persegi, 2 = bulat, 3 = bulat kecil
-    Color indicatorIdle;     // latar indikator saat idle (alpha dipakai)
-    int hoverAlpha;          // tambahan alpha latar indikator saat hover
+    Color panelFill;         // popup fill (ARGB)
+    int sheen;               // top sheen (0 = off)
+    int rim;                 // popup border alpha
+    Color glow;              // bottom-right corner glow (alpha 0 = off)
+    int popupDiameter;       // popup corner diameter (DIPs)
+    int indicatorDiameter;   // indicator corner diameter (DIPs)
+    int cornerPref;          // DWM: 1 = square, 2 = round, 3 = round small
+    Color indicatorIdle;     // indicator background when idle (alpha is used)
+    int hoverAlpha;          // extra indicator background alpha on hover
     Color textPrimary, textSecondary, textDim;
-    Color accent;            // warna aksen (link & logo cadangan)
-    Color track;             // track bar progres
-    Color sep;               // RGB pemisah / border / scrollbar
-    Color hoverFill;         // RGB highlight hover
+    Color accent;            // accent color (link & logo fallback)
+    Color track;             // progress bar track
+    Color sep;               // separator / border / scrollbar RGB
+    Color hoverFill;         // hover highlight RGB
     Color usageLow, usageMid, usageHigh;
-    float barRound;          // 1 = bar bulat penuh, 0 = persegi
+    float barRound;          // 1 = fully rounded bar, 0 = square
 };
 
 static const Theme kThemes[] = {
-    // 0. Window Acrylic - tema asli, nilai TIDAK diubah
+    // 0. Window Acrylic - the original theme, values unchanged
     { L"windowsAcrylic", true, 0x1A2E1F18, Color(34, 14, 22, 38), 0, 46,
       Color(0, 217, 119, 87), 16, 20, 2,
       Color(2, 255, 255, 255), 20,
@@ -571,7 +560,7 @@ static const Theme kThemes[] = {
       Color(255, 76, 201, 130), Color(255, 245, 178, 56), Color(255, 239, 83, 80),
       1.0f },
 
-    // 1. Midnight Solid - gelap pekat, tanpa blur, aksen biru
+    // 1. Midnight Solid - deep dark, no blur, blue accent
     { L"midnightSolid", false, 0, Color(238, 16, 18, 28), 10, 40,
       Color(0, 0, 0, 0), 16, 20, 2,
       Color(120, 16, 18, 28), 60,
@@ -581,7 +570,7 @@ static const Theme kThemes[] = {
       Color(255, 80, 200, 140), Color(255, 240, 185, 70), Color(255, 240, 90, 100),
       1.0f },
 
-    // 2. Frosted Light - akrilik terang, teks gelap
+    // 2. Frosted Light - light acrylic, dark text
     { L"frostedLight", true, 0x80F2F2F2, Color(40, 255, 255, 255), 70, 28,
       Color(0, 0, 0, 0), 16, 20, 2,
       Color(205, 245, 245, 247), 40,
@@ -591,7 +580,7 @@ static const Theme kThemes[] = {
       Color(255, 34, 150, 86), Color(255, 205, 130, 10), Color(255, 214, 50, 50),
       1.0f },
 
-    // 3. Claude Warm - cokelat hangat + cahaya oranye
+    // 3. Claude Warm - warm brown with an orange glow
     { L"claudeWarm", true, 0x40121C2E, Color(60, 48, 26, 16), 14, 50,
       Color(34, 217, 119, 87), 16, 20, 2,
       Color(2, 255, 235, 220), 26,
@@ -601,7 +590,7 @@ static const Theme kThemes[] = {
       Color(255, 140, 204, 120), Color(255, 242, 176, 60), Color(255, 232, 86, 70),
       1.0f },
 
-    // 4. Neon Cyber - ungu gelap, border cyan, aksen magenta, sudut tajam
+    // 4. Neon Cyber - dark purple, cyan border, magenta accent, sharp corners
     { L"neonCyber", true, 0x701A060C, Color(70, 10, 6, 24), 0, 110,
       Color(40, 255, 0, 200), 6, 6, 3,
       Color(70, 10, 6, 24), 60,
@@ -611,7 +600,7 @@ static const Theme kThemes[] = {
       Color(255, 0, 255, 170), Color(255, 255, 230, 0), Color(255, 255, 40, 120),
       0.3f },
 
-    // 5. Mono Flat - hitam datar, sudut persegi, hampir tanpa warna
+    // 5. Mono Flat - flat black, square corners, almost no color
     { L"monoFlat", false, 0, Color(250, 18, 18, 18), 0, 40,
       Color(0, 0, 0, 0), 0, 0, 1,
       Color(235, 18, 18, 18), 20,
@@ -639,12 +628,12 @@ static Color WithA(const Color& c, int a) {
 
 static int ReadThemeSetting() {
     int idx = 0;
-    PCWSTR s = Wh_GetStringSetting(L"THEME");
-    if (s) {
-        for (int i = 0; i < (int)ARRAYSIZE(kThemes); i++) {
-            if (wcscmp(s, kThemes[i].id) == 0) { idx = i; break; }
+    auto value = WindhawkUtils::StringSetting::make(L"THEME");
+    for (int i = 0; i < (int)ARRAYSIZE(kThemes); i++) {
+        if (wcscmp(value.get(), kThemes[i].id) == 0) {
+            idx = i;
+            break;
         }
-        Wh_FreeStringSetting(s);
     }
     return idx;
 }
@@ -656,7 +645,7 @@ static void ApplyRoundedRegion(HWND hwnd, int width, int height, int diameter) {
     }
 }
 
-// SetWindowCompositionAttribute (undocumented) untuk blur akrilik di belakang window.
+// SetWindowCompositionAttribute (undocumented) for acrylic blur behind a window.
 struct GlassAccentPolicy {
     int accentState;
     int accentFlags;
@@ -680,7 +669,7 @@ static void EnableGlassBlur(HWND hwnd, DWORD tint) {
     auto fn = (SetWindowCompositionAttribute_t)GetProcAddress(
         user32, "SetWindowCompositionAttribute");
     if (!fn) {
-        Trace(L"blur: SetWindowCompositionAttribute tidak ada");
+        Wh_Log(L"blur: SetWindowCompositionAttribute not available");
         return;
     }
 
@@ -695,24 +684,24 @@ static void EnableGlassBlur(HWND hwnd, DWORD tint) {
     data.dataSize = sizeof(accent);
 
     BOOL ok = fn(hwnd, &data);
-    Trace(L"blur: hwnd=%p ok=%d", (void*)hwnd, ok ? 1 : 0);
+    Wh_Log(L"blur: hwnd=%p ok=%d", (void*)hwnd, ok ? 1 : 0);
 }
 
 static void ApplyGlassShape(HWND hwnd, int w, int h) {
     const Theme& t = *g_theme;
     if (!t.blur) return;
 
-    // Akrilik mengisi seluruh persegi window dan mengabaikan SetWindowRgn.
-    // Solusinya: minta DWM membulatkan sudut window dan matikan border bawaan DWM.
+    // Acrylic fills the whole window rectangle and ignores SetWindowRgn, so ask
+    // DWM to round the window corners and remove its default border instead.
     int cornerPref = t.cornerPref;
     HRESULT hr = DwmSetWindowAttribute(hwnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/,
         &cornerPref, sizeof(cornerPref));
     DWORD noBorder = 0xFFFFFFFE;   // DWMWA_COLOR_NONE
     DwmSetWindowAttribute(hwnd, 34 /*DWMWA_BORDER_COLOR*/, &noBorder, sizeof(noBorder));
 
-    // Windows 10 / build lama tidak mendukung atribut di atas: pakai region.
+    // Older Windows builds do not support the attributes above: use a region.
     if (FAILED(hr)) {
-        ApplyRoundedRegion(hwnd, w, h, t.popupDiameter);
+        ApplyRoundedRegion(hwnd, w, h, Dip(t.popupDiameter));
     }
     EnableGlassBlur(hwnd, t.acrylicTint);
 }
@@ -726,7 +715,7 @@ static Color LerpColor(const Color& a, const Color& b, float t) {
         (BYTE)Lerp((float)a.GetB(), (float)b.GetB(), t));
 }
 
-// Warna sesuai tingkat pemakaian, berpindah mulus antar level (rendah -> sedang -> tinggi).
+// Color by usage level, blending smoothly between levels (low -> medium -> high).
 static Color UsageColorF(float pct) {
     const Color green = g_theme->usageLow;
     const Color amber = g_theme->usageMid;
@@ -744,7 +733,7 @@ static Color Lighten(const Color& c, float amount) {
     return Color(c.GetA(), up(c.GetR()), up(c.GetG()), up(c.GetB()));
 }
 
-// Menerapkan g_alphaScale ke sebuah warna.
+// Applies g_alphaScale to a color.
 static Color ScaleAlpha(const Color& c) {
     if (g_alphaScale >= 0.999f) return c;
     return Color((BYTE)(c.GetA() * Clamp01(g_alphaScale) + 0.5f),
@@ -771,7 +760,7 @@ static void FillRound(Graphics& g, RectF r, float d, const Color& color) {
     g.FillPath(&brush, &path);
 }
 
-// Font Windows 11 (Segoe UI Variable) dengan cadangan Segoe UI.
+// Windows 11 font (Segoe UI Variable) with a Segoe UI fallback.
 static const wchar_t* UiFontName() {
     static const wchar_t* name = nullptr;
     if (!name) {
@@ -781,8 +770,8 @@ static const wchar_t* UiFontName() {
     return name;
 }
 
-// Cache font & format teks. Dengan animasi 60 fps, membuat Font/StringFormat baru
-// di setiap DrawTxt terlalu boros, jadi dibuat sekali lalu dipakai ulang.
+// Font & text format cache. With 60 fps animation, creating a new Font/StringFormat
+// in every DrawTxt call is too expensive, so they are created once and reused.
 struct FontCacheEntry {
     float size;
     bool bold;
@@ -811,7 +800,7 @@ static Font* GetCachedFont(float size, bool bold) {
     if (g_fontCount < (int)ARRAYSIZE(g_fontCache)) {
         g_fontCache[g_fontCount++] = { size, bold, font };
     } else {
-        // Cache penuh: ganti entri pertama (jarang terjadi)
+        // Cache full: replace the first entry (rare)
         delete g_fontCache[0].font;
         g_fontCache[0] = { size, bold, font };
     }
@@ -831,7 +820,7 @@ static StringFormat* GetCachedFormat(int align) {
     return g_formats[align];
 }
 
-// Harus dipanggil SEBELUM GdiplusShutdown.
+// Must be called BEFORE GdiplusShutdown.
 static void FreeTextCache() {
     for (int i = 0; i < g_fontCount; i++) {
         delete g_fontCache[i].font;
@@ -848,7 +837,7 @@ static void FreeTextCache() {
     g_fontFamily = nullptr;
 }
 
-// align: 0 = kiri, 1 = tengah, 2 = kanan (vertikal selalu tengah)
+// align: 0 = left, 1 = center, 2 = right (vertical alignment is always centered)
 static void DrawTxt(
     Graphics& g, const wchar_t* text, float x, float y, float w, float h,
     const Color& color, float size, bool bold, int align
@@ -860,14 +849,19 @@ static void DrawTxt(
 }
 
 static float MeasureTxtWidth(Graphics& g, const wchar_t* text, float size, bool bold) {
+    // Measure without the DPI transform applied by RenderLayered, so the result
+    // is always in DIPs and matches the coordinates used for layout.
+    GraphicsState state = g.Save();
+    g.ResetTransform();
     RectF box;
     g.MeasureString(text, -1, GetCachedFont(size, bold),
         RectF(0, 0, 1000, 40), GetCachedFormat(0), &box);
+    g.Restore(state);
     return box.Width;
 }
 
-// Permukaan Fluent: isian tint transparan + kilap tipis di atas (opsional cahaya hangat)
-// + border 1px yang lebih terang di atas dan redup di bawah (stroke permukaan Win11).
+// Fluent surface: transparent tint fill + thin sheen on top (optional warm glow)
+// + a 1px border that is brighter on top and dimmer at the bottom (Win11 strokes).
 static void DrawGlassPanel(
     Graphics& g, RectF r, float d, const Color& tint,
     int sheen, int rim, bool warmGlow
@@ -881,7 +875,7 @@ static void DrawGlassPanel(
     GraphicsState state = g.Save();
     g.SetClip(&shape, CombineModeIntersect);
 
-    // Kilap lembut dari atas
+    // Soft sheen from the top
     if (sheen > 0) {
         LinearGradientBrush b(
             PointF(r.X, r.Y), PointF(r.X, r.Y + r.Height),
@@ -890,7 +884,7 @@ static void DrawGlassPanel(
         g.FillRectangle(&b, r);
     }
 
-    // Cahaya sudut kanan bawah (opsional, warna dari tema)
+    // Bottom-right corner glow (optional, color from the theme)
     if (warmGlow) {
         GraphicsPath glow;
         glow.AddEllipse(RectF(r.X + r.Width * 0.35f, r.Y + r.Height * 0.45f,
@@ -905,7 +899,7 @@ static void DrawGlassPanel(
 
     g.Restore(state);
 
-    // Border 1px: terang di atas, redup di bawah
+    // 1px border: bright on top, dim at the bottom
     if (rim > 0) {
         const Color& rc = g_theme->sep;
         LinearGradientBrush rb(
@@ -920,8 +914,8 @@ static void DrawGlassPanel(
     }
 }
 
-// Bar progres: track tipis transparan, isi warna solid. Kebulatan mengikuti tema.
-// `pct` berupa float supaya bisa digambar di nilai antara (animasi).
+// Progress bar: thin transparent track, solid colored fill. Rounding follows the theme.
+// `pct` is a float so it can be drawn at intermediate values (animation).
 static void DrawBar(Graphics& g, float x, float y, float w, float h, float pct, const Color& color) {
     float rad = h * g_theme->barRound;
     FillRound(g, RectF(x, y, w, h), rad, g_theme->track);
@@ -933,68 +927,113 @@ static void DrawBar(Graphics& g, float x, float y, float w, float h, float pct, 
     FillRound(g, RectF(x, y, fillWidth, h), rad, color);
 }
 
-// Menggambar lewat `paint` ke bitmap ARGB (premultiplied) lalu menampilkannya
-// sebagai window layered. Window harus punya WS_EX_LAYERED.
-// `dst`   : posisi window di layar (nullptr = biarkan posisi window apa adanya).
-// `alpha` : opasitas seluruh window (0-255), dipakai untuk fade in/out.
+// Cached GDI surface for one layered window. Recreating the memory DC and the
+// DIB section on every frame is unnecessary; only the size (DPI) changes.
+struct LayeredSurface {
+    HDC mem = nullptr;
+    HBITMAP dib = nullptr;
+    HGDIOBJ oldBitmap = nullptr;
+    void* bits = nullptr;
+    int width = 0;
+    int height = 0;
+
+    bool Ensure(HDC screen, int w, int h) {
+        if (mem && dib && width == w && height == h) return true;
+        Release();
+
+        mem = CreateCompatibleDC(screen);
+        if (!mem) return false;
+
+        BITMAPINFO bi = {};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = w;
+        bi.bmiHeader.biHeight = -h; // top-down
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+
+        dib = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!dib || !bits) {
+            Release();
+            return false;
+        }
+
+        HGDIOBJ previous = SelectObject(mem, dib);
+        oldBitmap = (previous && previous != HGDI_ERROR) ? previous : nullptr;
+        width = w;
+        height = h;
+        return true;
+    }
+
+    void Release() {
+        if (mem && oldBitmap) SelectObject(mem, oldBitmap);
+        oldBitmap = nullptr;
+        if (dib) DeleteObject(dib);
+        dib = nullptr;
+        bits = nullptr;
+        if (mem) DeleteDC(mem);
+        mem = nullptr;
+        width = 0;
+        height = 0;
+    }
+};
+
+static LayeredSurface g_indicatorSurface;
+static LayeredSurface g_popupSurface;
+
+// Paints through `paint` into a pre-multiplied ARGB DIB and presents it as a
+// layered window. The window must have WS_EX_LAYERED. `paint` receives DIP
+// dimensions; a single transform scales all drawing to physical pixels.
+// `dst` is the window position on screen (nullptr = keep the current position).
+// `alpha` is the whole-window opacity (0-255), used for fade in/out.
 static void RenderLayered(
-    HWND hwnd, int w, int h, void (*paint)(Graphics&, int, int),
+    HWND hwnd, LayeredSurface& surface, int dipWidth, int dipHeight,
+    void (*paint)(Graphics&, int, int),
     const POINT* dst = nullptr, BYTE alpha = 255
 ) {
+    int w = Dip(dipWidth);
+    int h = Dip(dipHeight);
     if (!hwnd || !IsWindow(hwnd) || w <= 0 || h <= 0) return;
 
     HDC screen = GetDC(nullptr);
     if (!screen) return;
-    HDC mem = CreateCompatibleDC(screen);
 
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h; // top-down
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
-
-    void* bits = nullptr;
-    HBITMAP dib = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-
-    if (mem && dib && bits) {
-        memset(bits, 0, (size_t)w * h * 4);
-        HGDIOBJ old = SelectObject(mem, dib);
-
-        {
-            Bitmap bitmap(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits);
-            Graphics g(&bitmap);
-            g.Clear(Color(0, 0, 0, 0));
-            g.SetSmoothingMode(SmoothingModeAntiAlias);
-            g.SetTextRenderingHint(TextRenderingHintAntiAlias);
-            g_alphaScale = 1.0f;
-            paint(g, w, h);
-            g_alphaScale = 1.0f;
-        }
-
-        POINT src = { 0, 0 };
-        SIZE size = { w, h };
-        POINT dstCopy = {};
-        if (dst) dstCopy = *dst;
-        BLENDFUNCTION blend = { AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA };
-        UpdateLayeredWindow(hwnd, screen, dst ? &dstCopy : nullptr, &size,
-            mem, &src, 0, &blend, ULW_ALPHA);
-
-        SelectObject(mem, old);
+    if (!surface.Ensure(screen, w, h)) {
+        ReleaseDC(nullptr, screen);
+        return;
     }
 
-    if (dib) DeleteObject(dib);
-    if (mem) DeleteDC(mem);
+    memset(surface.bits, 0, (size_t)w * h * 4);
+
+    {
+        Bitmap bitmap(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)surface.bits);
+        Graphics g(&bitmap);
+        g.Clear(Color(0, 0, 0, 0));
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        g.SetTextRenderingHint(TextRenderingHintAntiAlias);
+        g.ScaleTransform(g_uiScale, g_uiScale);
+        g_alphaScale = 1.0f;
+        paint(g, dipWidth, dipHeight);
+        g_alphaScale = 1.0f;
+    }
+
+    POINT src = { 0, 0 };
+    SIZE size = { w, h };
+    POINT dstCopy = {};
+    if (dst) dstCopy = *dst;
+    BLENDFUNCTION blend = { AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA };
+    UpdateLayeredWindow(hwnd, screen, dst ? &dstCopy : nullptr, &size,
+        surface.mem, &src, 0, &blend, ULW_ALPHA);
+
     ReleaseDC(nullptr, screen);
 }
 
 // ------------------------------------------------------------
-// Logo Claude (PNG transparan, disematkan di kode)
+// Claude logo (transparent PNG embedded in the source)
 // ------------------------------------------------------------
-// PNG 64x64, tanpa background (alpha 0 di luar bentuk logo), titik pusat burst
-// sudah tepat di tengah gambar sehingga bisa diputar tanpa "goyang".
-// Disematkan langsung karena mod Windhawk hanya satu file (tanpa resource).
+// 64x64 PNG, no background (alpha 0 outside the logo), with the burst center
+// exactly in the middle so it can be rotated without wobbling. Embedded
+// directly because a Windhawk mod is a single file (no resources).
 
 static const unsigned char kClaudeLogoPng[] = {
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
@@ -1201,8 +1240,8 @@ static constexpr int LOGO_PX = 64;
 static Bitmap* g_logo = nullptr;
 static bool g_logoTried = false;
 
-// Decode PNG dari memori, lalu salin ke bitmap PARGB milik sendiri supaya
-// stream sumber bisa langsung dilepas.
+// Decode the PNG from memory, then copy it into an owned PARGB bitmap so the
+// source stream can be released right away.
 static Bitmap* LoadLogoBitmap() {
     HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, sizeof(kClaudeLogoPng));
     if (!mem) return nullptr;
@@ -1228,7 +1267,7 @@ static Bitmap* LoadLogoBitmap() {
             out = new Bitmap(LOGO_PX, LOGO_PX, PixelFormat32bppPARGB);
             if (out->GetLastStatus() == Ok) {
                 Graphics g(out);
-                g.Clear(Color(0, 0, 0, 0)); // pastikan latar benar-benar transparan
+                g.Clear(Color(0, 0, 0, 0)); // make sure the background is fully transparent
                 g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
                 g.SetPixelOffsetMode(PixelOffsetModeHalf);
                 g.DrawImage(&src, RectF(0, 0, (REAL)LOGO_PX, (REAL)LOGO_PX),
@@ -1240,7 +1279,7 @@ static Bitmap* LoadLogoBitmap() {
         }
     }
 
-    stream->Release(); // melepas HGLOBAL juga (fDeleteOnRelease = TRUE)
+    stream->Release(); // also releases the HGLOBAL (fDeleteOnRelease = TRUE)
     return out;
 }
 
@@ -1248,27 +1287,27 @@ static Bitmap* GetLogo() {
     if (!g_logo && !g_logoTried) {
         g_logoTried = true;
         g_logo = LoadLogoBitmap();
-        if (!g_logo) Trace(L"logo gagal dimuat");
+        if (!g_logo) Wh_Log(L"logo failed to load");
     }
     return g_logo;
 }
 
-// Harus dipanggil SEBELUM GdiplusShutdown.
+// Must be called BEFORE GdiplusShutdown.
 static void FreeLogo() {
     delete g_logo;
     g_logo = nullptr;
     g_logoTried = false;
 }
 
-// Menggambar logo berpusat di (cx, cy) dengan ukuran `size` px.
-// angleDeg: rotasi (derajat), scale: pengali ukuran. Ikut g_alphaScale untuk fade.
+// Draws the logo centered at (cx, cy) with size `size` DIPs.
+// angleDeg: rotation (degrees), scale: size multiplier. Follows g_alphaScale for fades.
 static void DrawLogo(Graphics& g, float cx, float cy, float size, float angleDeg, float scale) {
     float s = size * scale;
     if (s <= 0.5f) return;
 
     Bitmap* logo = GetLogo();
     if (!logo) {
-        // Cadangan bila decode gagal: titik aksen
+        // Fallback if decoding failed: accent dot
         FillRound(g, RectF(cx - s * 0.22f, cy - s * 0.22f, s * 0.44f, s * 0.44f),
             s * 0.44f, kClaudeOrange);
         return;
@@ -1388,7 +1427,7 @@ static const char* FindJsonValue(const char* start, const char* end, const char*
     return position;
 }
 
-// Membaca nilai string sederhana (tanpa escape unicode). false bila kosong/tidak ada.
+// Reads a simple string value (no unicode escapes). false if missing/empty.
 static bool JsonGetString(
     const char* start, const char* end, const char* key, char* out, size_t count
 ) {
@@ -1437,11 +1476,11 @@ static bool ReadUsageFromSnapshot(
     const char* weeklyEnd = nullptr;
 
     if (!FindJsonObject(json, "session", &sessionStart, &sessionEnd)) {
-        *reason = "object session tidak ada";
+        *reason = "missing session object";
         return false;
     }
     if (!FindJsonObject(json, "weekly", &weeklyStart, &weeklyEnd)) {
-        *reason = "object weekly tidak ada";
+        *reason = "missing weekly object";
         return false;
     }
 
@@ -1449,11 +1488,11 @@ static bool ReadUsageFromSnapshot(
     double sessionReset = 0, weeklyReset = 0;
 
     if (!JsonGetNumber(sessionStart, sessionEnd, "percentage", &sessionPercentage)) {
-        *reason = "session.percentage bukan angka";
+        *reason = "session.percentage is not a number";
         return false;
     }
     if (!JsonGetNumber(weeklyStart, weeklyEnd, "percentage", &weeklyPercentage)) {
-        *reason = "weekly.percentage bukan angka";
+        *reason = "weekly.percentage is not a number";
         return false;
     }
 
@@ -1462,7 +1501,7 @@ static bool ReadUsageFromSnapshot(
 
     if (sessionPercentage < 0 || sessionPercentage > 100 ||
         weeklyPercentage < 0 || weeklyPercentage > 100) {
-        *reason = "percentage di luar 0-100";
+        *reason = "percentage out of range 0-100";
         return false;
     }
 
@@ -1470,26 +1509,50 @@ static bool ReadUsageFromSnapshot(
     output->weekly = (int)(weeklyPercentage + 0.5);
     output->sessionResetTime = (long long)sessionReset;
     output->weeklyResetTime = (long long)weeklyReset;
-    output->ready = true;
     output->hasData = true;
     return true;
 }
 
-static char g_fileBuffer[65536];
+// Large enough for one account snapshot; the bridge writes a few KB per file.
+static char g_fileBuffer[128 * 1024];
+// Consecutive refresh attempts made after a read/parse failure. Reset whenever a
+// new file notification arrives, so a later write always gets fresh retries.
+static int g_retryCount = 0;
 
-// Membaca %LOCALAPPDATA%\\Claude Usage Monitor\\account-N.json (ditulis oleh bridge).
-// Nama fungsi dipertahankan agar pemanggil di timer tidak berubah.
-static bool RefreshUsageFromDatabase() {
+static bool GetDataDirectory(wchar_t* out, size_t count) {
     WCHAR localAppData[MAX_PATH] = {};
     DWORD length = GetEnvironmentVariableW(
         L"LOCALAPPDATA", localAppData, ARRAYSIZE(localAppData));
+    if (!length || length >= ARRAYSIZE(localAppData)) return false;
+    return SUCCEEDED(StringCchPrintfW(out, count,
+        L"%s\\Claude Usage Monitor", localAppData));
+}
 
-    if (!length || length >= ARRAYSIZE(localAppData)) {
+// Watches the data directory instead of polling it. The bridge usually writes
+// account-N.json files in quick succession, so notifications are coalesced by a
+// short debounce timer before the UI thread reads the files. Returns nullptr if
+// the directory does not exist yet; the database timer retries.
+static HANDLE CreateDataDirectoryWatcher() {
+    wchar_t dataDir[MAX_PATH] = {};
+    if (!GetDataDirectory(dataDir, ARRAYSIZE(dataDir))) return nullptr;
+    HANDLE change = FindFirstChangeNotificationW(
+        dataDir, FALSE,
+        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE |
+            FILE_NOTIFY_CHANGE_SIZE);
+    if (change == INVALID_HANDLE_VALUE) return nullptr;
+    return change;
+}
+
+// Reads %LOCALAPPDATA%\\Claude Usage Monitor\\account-N.json (written by the bridge).
+static bool RefreshUsageFromDatabase() {
+    WCHAR dataDir[MAX_PATH] = {};
+    if (!GetDataDirectory(dataDir, ARRAYSIZE(dataDir))) {
         SetStatus(L"LOCALAPPDATA was not found");
         return false;
     }
 
     bool changed = false;
+    bool needRetry = false;
     int found = 0;
     int parsed = 0;
     wchar_t lastError[96] = L"";
@@ -1497,7 +1560,7 @@ static bool RefreshUsageFromDatabase() {
     for (int i = 0; i < MAX_ACCOUNTS; i++) {
         WCHAR path[MAX_PATH] = {};
         StringCchPrintfW(path, ARRAYSIZE(path),
-            L"%s\\Claude Usage Monitor\\account-%d.json", localAppData, i + 1);
+            L"%s\\account-%d.json", dataDir, i + 1);
 
         HANDLE file = CreateFileW(
             path, GENERIC_READ,
@@ -1505,8 +1568,8 @@ static bool RefreshUsageFromDatabase() {
             nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
         if (file == INVALID_HANDLE_VALUE) {
-            // File hilang: akun dihapus dari daftar setelah 3x gagal berturut-turut
-            // (toleransi bila bridge sedang menulis ulang file).
+            // Missing file: drop the account after 3 consecutive failures (tolerates
+            // the bridge rewriting the file).
             if (g_accounts[i].present && ++g_missCount[i] >= 3) {
                 g_accounts[i] = {};
                 g_dispSession[i] = 0.0f;
@@ -1518,10 +1581,6 @@ static bool RefreshUsageFromDatabase() {
 
         g_missCount[i] = 0;
         found++;
-        if (!g_accounts[i].present) {
-            g_accounts[i].present = true;
-            changed = true;
-        }
 
         DWORD size = GetFileSize(file, nullptr);
         DWORD bytesRead = 0;
@@ -1531,8 +1590,11 @@ static bool RefreshUsageFromDatabase() {
         CloseHandle(file);
 
         if (!ok) {
+            // The bridge may still be writing this file; retry shortly instead of
+            // showing an empty row or waiting for the next notification.
+            needRetry = true;
             StringCchPrintfW(lastError, ARRAYSIZE(lastError),
-                L"account-%d.json tidak terbaca", i + 1);
+                L"account-%d.json could not be read", i + 1);
             continue;
         }
 
@@ -1542,6 +1604,9 @@ static bool RefreshUsageFromDatabase() {
         const char* reason = "";
 
         if (!ReadUsageFromSnapshot(g_fileBuffer, &newUsage, &reason)) {
+            // Could be a partially written snapshot (or a corrupt file). Retry a
+            // few times; an account only becomes visible once it parses.
+            needRetry = true;
             StringCchPrintfW(lastError, ARRAYSIZE(lastError),
                 L"account-%d: %S", i + 1, reason);
             continue;
@@ -1559,7 +1624,8 @@ static bool RefreshUsageFromDatabase() {
         parsed++;
 
         const AccountUsage& old = g_accounts[i];
-        if (!old.hasData ||
+        if (!old.present ||
+            !old.hasData ||
             old.session != newUsage.session ||
             old.weekly != newUsage.weekly ||
             old.updatedAt != newUsage.updatedAt) {
@@ -1570,7 +1636,7 @@ static bool RefreshUsageFromDatabase() {
         g_accounts[i] = newUsage;
     }
 
-    // Susun ulang daftar akun yang punya file
+    // Rebuild the list of accounts that have a file
     g_visibleCount = 0;
     for (int i = 0; i < MAX_ACCOUNTS; i++) {
         if (g_accounts[i].present) g_order[g_visibleCount++] = i;
@@ -1587,8 +1653,22 @@ static bool RefreshUsageFromDatabase() {
         SetStatus(L"OK: %d account(s) loaded", parsed);
     }
 
+    // Retry shortly if a snapshot was unreadable or incomplete (the bridge may
+    // still be writing it). The counter is reset on the next file notification,
+    // and capped so a permanently corrupt file cannot cause a busy retry loop.
+    HWND indicator = g_indicatorWindow;
+    if (!needRetry) {
+        g_retryCount = 0;
+        if (indicator) KillTimer(indicator, RETRY_TIMER);
+    } else if (g_retryCount < MAX_RETRIES) {
+        g_retryCount++;
+        if (indicator) SetTimer(indicator, RETRY_TIMER, RETRY_DELAY_MS, nullptr);
+    } else if (indicator) {
+        KillTimer(indicator, RETRY_TIMER);
+    }
+
     if (changed) {
-        // Nilai baru dianimasikan oleh timer animasi (bar & angka bergerak mulus).
+        // New values are animated by the animation timer (bars and numbers move smoothly).
         StartAnim();
     }
 
@@ -1596,10 +1676,10 @@ static bool RefreshUsageFromDatabase() {
 }
 
 // ------------------------------------------------------------
-// Waktu reset
+// Reset time
 // ------------------------------------------------------------
 
-// Waktu sekarang dalam milidetik sejak 1970 (sama dengan resetTime dari ekstensi).
+// Current time in milliseconds since 1970 (same unit as resetTime from the extension).
 static long long NowMs() {
     FILETIME ft;
     GetSystemTimeAsFileTime(&ft);
@@ -1611,7 +1691,7 @@ static long long NowMs() {
     return (long long)((value.QuadPart - 116444736000000000ULL) / 10000ULL);
 }
 
-// Persentase efektif: jika waktu reset sudah lewat, pemakaian dianggap 0%.
+// Effective percentage: once the reset time has passed, usage is treated as 0%.
 static bool IsResetPassed(long long resetMs) {
     return resetMs > 0 && resetMs <= NowMs();
 }
@@ -1624,7 +1704,7 @@ static int EffectiveWeekly(const AccountUsage& a) {
     return IsResetPassed(a.weeklyResetTime) ? 0 : a.weekly;
 }
 
-// Contoh hasil: "2d 3h" (hari, jam), "1h 12m" (jam, menit), "35m", "<1m".
+// Example output: "2d 3h" (days, hours), "1h 12m" (hours, minutes), "35m", "<1m".
 static void FormatRemaining(long long resetMs, wchar_t* out, size_t count) {
     if (resetMs <= 0) {
         StringCchCopyW(out, count, L"--");
@@ -1634,7 +1714,7 @@ static void FormatRemaining(long long resetMs, wchar_t* out, size_t count) {
     long long diffMs = resetMs - NowMs();
 
     if (diffMs <= 0) {
-        // Reset sudah lewat: kosongkan teks (pemakaian ditampilkan 0%)
+        // Reset already passed: clear the text (usage is shown as 0%)
         out[0] = L'\0';
         return;
     }
@@ -1656,11 +1736,11 @@ static void FormatRemaining(long long resetMs, wchar_t* out, size_t count) {
 }
 
 // ------------------------------------------------------------
-// Buka claude.ai di profil Chrome yang sesuai
+// Open claude.ai in the matching Chrome profile
 // ------------------------------------------------------------
 
-// Mencari di "profile.info_cache" (Local State) folder profil yang user_name-nya
-// (email akun Google yang login di Chrome) sama dengan `email`.
+// Looks in "profile.info_cache" (Local State) for the profile folder whose
+// user_name (the Google account signed in to Chrome) matches `email`.
 static bool FindProfileForEmail(
     const char* json, const char* email, char* outDir, size_t outCount
 ) {
@@ -1672,7 +1752,7 @@ static bool FindProfileForEmail(
     while (p < oe) {
         if (*p != '"') { p++; continue; }
 
-        // Nama kunci = nama folder profil ("Default", "Profile 1", ...)
+        // Key name = profile folder name ("Default", "Profile 1", ...)
         const char* ks = p + 1;
         const char* ke = ks;
         while (ke < oe && *ke != '"') {
@@ -1686,7 +1766,7 @@ static bool FindProfileForEmail(
         p = SkipSpaces(p + 1);
         if (*p != '{') continue;
 
-        // Cari akhir objek profil
+        // Find the end of the profile object
         const char* q = p;
         int depth = 0;
         bool inString = false;
@@ -1763,8 +1843,8 @@ static bool LookupChromeProfile(const char* email, wchar_t* out, size_t count) {
     return found;
 }
 
-// Percent-encode string UTF-16 (via UTF-8) agar aman dipakai sebagai nilai
-// parameter query URL. false bila input terlalu panjang / gagal dikonversi.
+// Percent-encode a UTF-16 string (via UTF-8) so it is safe as a URL query value.
+// false if the input is too long / cannot be converted.
 static bool UrlEncodeWide(
     const wchar_t* input,
     wchar_t* output,
@@ -1816,11 +1896,11 @@ static bool UrlEncodeWide(
     return true;
 }
 
-// Membuka claude.ai/new di profil Chrome yang cocok dengan chromeEmail akun.
-// Bila email/profil tidak ditemukan, dibuka di profil Chrome terakhir yang aktif.
-// ping = true: URL membawa pesan Ping (setting PING_MESSAGE, default "hi") dan
-// penanda cum_ping=1 supaya Chrome extension mengatur model/effort. Pesan
-// tidak pernah dikirim otomatis.
+// Opens claude.ai/new in the Chrome profile that matches the account's chromeEmail.
+// If the email/profile is not found, it opens in the last active Chrome profile.
+// ping = true: the URL carries the Ping message (PING_MESSAGE setting, default "hi")
+// and the cum_ping=1 marker so the Chrome extension configures model/effort. The
+// message is never sent automatically.
 static void OpenClaudeForAccount(int slot, bool ping = false) {
     if (slot < 0 || slot >= MAX_ACCOUNTS) return;
 
@@ -1835,14 +1915,9 @@ static void OpenClaudeForAccount(int slot, bool ping = false) {
     if (ping) {
         wchar_t message[512] = L"hi";
 
-        PCWSTR configured = Wh_GetStringSetting(L"PING_MESSAGE");
-
-        if (configured && configured[0]) {
-            StringCchCopyW(message, ARRAYSIZE(message), configured);
-        }
-
-        if (configured) {
-            Wh_FreeStringSetting(configured);
+        auto configured = WindhawkUtils::StringSetting::make(L"PING_MESSAGE");
+        if (*configured.get()) {
+            StringCchCopyW(message, ARRAYSIZE(message), configured.get());
         }
 
         wchar_t encoded[6144] = {};
@@ -1852,8 +1927,7 @@ static void OpenClaudeForAccount(int slot, bool ping = false) {
         }
 
         StringCchPrintfW(url, ARRAYSIZE(url),
-            L"https://claude.ai/new?q=%s"
-            L"&model=claude-haiku-5-5&cum_ping=1",
+            L"https://claude.ai/new?q=%s&cum_ping=1",
             encoded);
     }
 
@@ -1866,13 +1940,13 @@ static void OpenClaudeForAccount(int slot, bool ping = false) {
         StringCchPrintfW(params, ARRAYSIZE(params), L"\"%s\"", url);
     }
 
-    Trace(L"buka claude: akun=%d cocok=%d ping=%d profil=[%s]",
+    Wh_Log(L"open claude: account=%d matched=%d ping=%d profile=[%s]",
         slot + 1, matched ? 1 : 0, ping ? 1 : 0, profile);
 
     HINSTANCE result = ShellExecuteW(nullptr, L"open", L"chrome.exe", params,
         nullptr, SW_SHOWNORMAL);
     if ((INT_PTR)result <= 32) {
-        // Chrome tidak ditemukan: pakai browser default
+        // Chrome not found: use the default browser
         ShellExecuteW(nullptr, L"open", url, nullptr,
             nullptr, SW_SHOWNORMAL);
     }
@@ -1886,143 +1960,19 @@ static bool IsCloseHit(int x, int y) {
     return x >= POPUP_WIDTH - 48 && x <= POPUP_WIDTH - 8 && y >= 6 && y <= 46;
 }
 
-// ---- Hook roda mouse ----
-// WM_MOUSEWHEEL hanya dikirim ke window yang punya keyboard focus. Popup berada
-// di band z-order taskbar sehingga SetForegroundWindow sering tidak memberi focus,
-// dan roda mouse tidak pernah sampai ke PopupWndProc. Hook low-level ini
-// menangkap roda mouse selama popup terbuka tanpa bergantung pada focus.
-static void EnablePerMonitorDpi(); // forward declaration (didefinisikan di bawah)
-
+// ---- Mouse wheel hook ----
+// WM_MOUSEWHEEL is only delivered to the window with keyboard focus. The popup
+// lives in the taskbar's z-order band, so SetForegroundWindow often does not give
+// it focus and wheel events never reach PopupWndProc. This low-level hook catches
+// the wheel while the popup is open, regardless of focus.
 static HHOOK g_mouseHook = nullptr;
 static HANDLE g_hookThread = nullptr;
 static DWORD g_hookThreadId = 0;
 
 static constexpr UINT WM_POPUP_WHEEL = WM_APP + 1;
 
-// Windows 11 Precision Touchpad API. API ini diekspor User32 berdasarkan ordinal
-// 2689 (RegisterTouchpadCapableWindow), sehingga resolve secara dinamis agar
-// kompatibel dengan toolchain/Windows SDK yang belum memiliki deklarasinya.
-using RegisterTouchpadCapableWindow_t = BOOL(WINAPI*)(HWND, BOOL);
-static RegisterTouchpadCapableWindow_t g_registerTouchpadWindow = nullptr;
-static bool g_popupTouchpadRegistered = false;
-
-static bool SetPopupTouchpadCapability(HWND hwnd, bool enable) {
-    if (!g_registerTouchpadWindow) {
-        HMODULE user32 = GetModuleHandleW(L"user32.dll");
-        if (user32) {
-            g_registerTouchpadWindow =
-                (RegisterTouchpadCapableWindow_t)GetProcAddress(
-                    user32, MAKEINTRESOURCEA(2689));
-        }
-    }
-
-    if (!g_registerTouchpadWindow || !hwnd || !IsWindow(hwnd)) {
-        Trace(L"touchpad capability: API/window tidak tersedia");
-        return false;
-    }
-
-    BOOL ok = g_registerTouchpadWindow(hwnd, enable ? TRUE : FALSE);
-    DWORD err = ok ? 0 : GetLastError();
-    Trace(L"touchpad capability: enable=%d ok=%d err=%lu",
-        enable ? 1 : 0, ok ? 1 : 0, err);
-
-    if (ok) g_popupTouchpadRegistered = enable;
-    return ok != FALSE;
-}
-static int g_dbgHook = 0, g_dbgIn = 0, g_dbgMsg = 0, g_dbgNative = 0;
-
-// Touchpad pointer memakai koordinat himetric relatif terhadap permukaan.
-// ptPixelLocation tetap pada posisi kursor saat gesture dimulai, jadi tidak
-// dapat dipakai untuk menghitung perpindahan jari.
-using GetPointerTouchpadInfo_t = BOOL(WINAPI*)(UINT32, POINTER_TOUCH_INFO*);
-static GetPointerTouchpadInfo_t g_getPointerTouchpadInfo = nullptr;
-
-struct TouchpadPointerState {
-    UINT32 id = 0;
-    LONG lastHimetricY = 0;
-    bool hasLast = false;
-    bool active = false;
-};
-static TouchpadPointerState g_touchpadPointers[8] = {};
-static constexpr float TOUCHPAD_SCROLL_SCALE = 0.30f;
-
-static GetPointerTouchpadInfo_t ResolveGetPointerTouchpadInfo() {
-    if (!g_getPointerTouchpadInfo) {
-        HMODULE user32 = GetModuleHandleW(L"user32.dll");
-        if (user32) {
-            // Ordinal 2691: GetPointerTouchpadInfo (Windows 11).
-            g_getPointerTouchpadInfo = (GetPointerTouchpadInfo_t)
-                GetProcAddress(user32, MAKEINTRESOURCEA(2691));
-        }
-    }
-    return g_getPointerTouchpadInfo;
-}
-
-static TouchpadPointerState* FindTouchpadPointer(UINT32 id, bool create) {
-    TouchpadPointerState* freeSlot = nullptr;
-    for (auto& state : g_touchpadPointers) {
-        if (state.active && state.id == id) return &state;
-        if (!state.active && !freeSlot) freeSlot = &state;
-    }
-    if (create && freeSlot) {
-        freeSlot->id = id;
-        freeSlot->lastHimetricY = 0;
-        freeSlot->hasLast = false;
-        freeSlot->active = true;
-        return freeSlot;
-    }
-    return nullptr;
-}
-
-static void ResetTouchpadPointer(UINT32 id) {
-    if (auto* state = FindTouchpadPointer(id, false)) state->active = false;
-}
-
-static bool HandleTouchpadPointer(UINT message, WPARAM wParam) {
-    const UINT32 id = (UINT32)(wParam & 0xFFFF);
-    if (!id) return false;
-    if (message == WM_POINTERUP) {
-        const bool wasTracked = FindTouchpadPointer(id, false) != nullptr;
-        ResetTouchpadPointer(id);
-        return wasTracked;
-    }
-
-    auto getTouchpadInfo = ResolveGetPointerTouchpadInfo();
-    if (!getTouchpadInfo) return false;
-
-    POINTER_TOUCH_INFO touchInfo = {};
-    if (!getTouchpadInfo(id, &touchInfo)) return false;
-
-    // ptHimetricLocation berubah mengikuti kontak jari pada touchpad.
-    const LONG currentY = touchInfo.pointerInfo.ptHimetricLocation.y;
-    TouchpadPointerState* state = FindTouchpadPointer(id, true);
-    if (!state) return true;
-
-    if (message == WM_POINTERDOWN || !state->hasLast) {
-        state->lastHimetricY = currentY;
-        state->hasLast = true;
-        Trace(L"TOUCHPAD begin id=%u hmY=%ld", id, currentY);
-        return true;
-    }
-
-    if (message == WM_POINTERUPDATE) {
-        const LONG deltaY = currentY - state->lastHimetricY;
-        state->lastHimetricY = currentY;
-        Trace(L"TOUCHPAD move id=%u hmY=%ld delta=%ld", id, currentY, deltaY);
-        if (deltaY != 0 && !g_popupClosing && MaxScroll() > 0.0f) {
-            // Setiap pointer menyumbang setengah delta agar dua jari dihitung
-            // sebagai gerakan rata-rata, bukan dua kali lebih cepat.
-            g_scrollTarget -= (float)deltaY * TOUCHPAD_SCROLL_SCALE * 0.5f;
-            ClampScroll();
-            g_scrollShow = 1.0f;
-            StartAnim();
-        }
-    }
-    return true;
-}
-
-// Satu pintu untuk semua sumber roda (mouse & touchpad). Delta kecil dari touchpad
-// presisi tetap halus karena dihitung sebagai pecahan notch.
+// Single entry point for all wheel sources (mouse and touchpad). Small deltas
+// from a precision touchpad stay smooth because they count as a wheel fraction.
 static void ApplyWheel(int delta) {
     if (g_popupClosing || MaxScroll() <= 0.0f) return;
     g_scrollTarget -= ((float)delta / (float)WHEEL_DELTA) * SCROLL_WHEEL_STEP;
@@ -2032,22 +1982,16 @@ static void ApplyWheel(int delta) {
 }
 
 static LRESULT CALLBACK PopupMouseHook(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION) {
-        g_dbgHookAny++;
-        if (wParam != WM_MOUSEMOVE) g_dbgLastW = (UINT)wParam;
-    }
     if (code == HC_ACTION && wParam == WM_MOUSEWHEEL) {
-        g_dbgHook++;
-        g_lastHookTick = GetTickCount64();
-        if (g_popupWindow && IsWindow(g_popupWindow) && !g_popupClosing) {
+        HWND popup = g_popupWindow;
+        if (popup && IsWindow(popup) && !g_popupClosing) {
             const MSLLHOOKSTRUCT* ms = (const MSLLHOOKSTRUCT*)lParam;
             POINT pt = {};
             GetCursorPos(&pt);
             RECT rc = {};
-            GetWindowRect(g_popupWindow, &rc);
+            GetWindowRect(popup, &rc);
             if (PtInRect(&rc, pt)) {
-                g_dbgIn++;
-                PostMessageW(g_popupWindow, WM_POPUP_WHEEL,
+                PostMessageW(popup, WM_POPUP_WHEEL,
                     (WPARAM)(int)(short)HIWORD(ms->mouseData), 0);
                 return 1;
             }
@@ -2058,21 +2002,14 @@ static LRESULT CALLBACK PopupMouseHook(int code, WPARAM wParam, LPARAM lParam) {
 
 static DWORD WINAPI HookThreadProc(void* param) {
     HANDLE ready = (HANDLE)param;
-    EnablePerMonitorDpi();
 
     MSG msg;
-    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // buat message queue
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // create the message queue
 
-    HMODULE self = nullptr;
-    GetModuleHandleExW(
-        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        (LPCWSTR)&PopupMouseHook, &self);
-
-    HHOOK hook = SetWindowsHookExW(WH_MOUSE_LL, PopupMouseHook, self, 0);
+    HHOOK hook = SetWindowsHookExW(WH_MOUSE_LL, PopupMouseHook, g_modModule, 0);
     g_mouseHook = hook;
-    Trace(L"hook thread: self=%p hook=%p err=%lu",
-        (void*)self, (void*)hook, hook ? 0 : GetLastError());
+    Wh_Log(L"hook thread: module=%p hook=%p err=%lu",
+        (void*)g_modModule, (void*)hook, hook ? 0 : GetLastError());
     SetEvent(ready);
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -2088,27 +2025,38 @@ static DWORD WINAPI HookThreadProc(void* param) {
 static void InstallPopupMouseHook() {
     if (g_hookThread) return;
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) return;
+    g_hookThreadId = 0;
     g_hookThread = CreateThread(nullptr, 0, HookThreadProc, ready, 0, &g_hookThreadId);
-    if (g_hookThread) WaitForSingleObject(ready, 1000);
+    // Wait for the thread to create its message queue: RemovePopupMouseHook relies
+    // on PostThreadMessageW(WM_QUIT) landing in an existing queue.
+    if (g_hookThread) WaitForSingleObject(ready, INFINITE);
     CloseHandle(ready);
 }
 
 static void RemovePopupMouseHook() {
     if (!g_hookThread) return;
-    PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
-    WaitForSingleObject(g_hookThread, 1000);
+
+    if (g_hookThreadId) {
+        if (!PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0)) {
+            Wh_Log(L"hook thread: PostThreadMessageW(WM_QUIT) failed (%lu)",
+                GetLastError());
+        }
+    }
+
+    // The hook thread never waits on the UI thread, so an infinite wait cannot
+    // deadlock. Returning before the thread exits would let Windhawk unload the
+    // DLL while the hook is still running.
+    WaitForSingleObject(g_hookThread, INFINITE);
     CloseHandle(g_hookThread);
     g_hookThread = nullptr;
     g_hookThreadId = 0;
 }
 
 static void PaintPopupContent(Graphics& g, int w, int h) {
-    // Radius sudut mengikuti DPI agar sama dengan pembulatan DWM
-    UINT popupDpi = g_popupWindow ? GetDpiForWindow(g_popupWindow) : 96;
-    if (!popupDpi) popupDpi = 96;
-    float popupDiameter = g_theme->popupDiameter * (float)popupDpi / 96.0f;
+    float popupDiameter = (float)g_theme->popupDiameter;
 
-    // Badan panel (tint transparan sesuai tema)
+    // Panel body (transparent tint from the theme)
     DrawGlassPanel(g, RectF(0, 0, (REAL)w, (REAL)h), popupDiameter,
         g_theme->panelFill, g_theme->sheen, g_theme->rim,
         g_theme->glow.GetA() > 0);
@@ -2118,7 +2066,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
     // ---- Header ----
     float headerP = EaseOutCubic(el / 0.25f);
 
-    // Logo Claude: muncul dengan "pop" (overshoot) sambil berputar sedikit
+    // Claude logo: appears with an overshoot "pop" and a slight rotation
     {
         float t = (el - 0.05f) / 0.40f;
         g_alphaScale = Clamp01(t * 2.5f);
@@ -2130,7 +2078,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
     g_alphaScale = headerP;
     DrawTxt(g, L"Claude Usage", 48, 10, 200, 28, kTextPrimary, 14, true, 0);
 
-    // Tombol tutup: lingkaran highlight saat hover + glyph X
+    // Close button: highlight circle on hover + X glyph
     {
         float cx = w - 26.0f, cy = 24.0f, s = 4.5f;
         float ch = EaseOutCubic(g_closeHoverT);
@@ -2150,7 +2098,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         g.DrawLine(&pen, cx - s, cy + s, cx + s, cy - s);
     }
 
-    // Garis pemisah header
+    // Header separator line
     {
         Pen sep(WithA(g_theme->sep, (int)(30 * headerP)), 1.0f);
         g.DrawLine(&sep, 16.0f, 47.0f, (REAL)w - 16.0f, 47.0f);
@@ -2164,7 +2112,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         g_alphaScale = 1.0f;
     }
 
-    // Baris akun digambar di dalam area scroll (dipotong di atas & bawah)
+    // Account rows are drawn inside the scroll area (clipped at the top & bottom)
     g.SetClip(RectF(0.0f, ROW_TOP - 6.0f, (REAL)w, VIEW_BOTTOM - ROW_TOP + 6.0f));
 
     for (int k = 0; k < g_visibleCount; k++) {
@@ -2172,28 +2120,31 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         float top = ROW_TOP + k * ROW_PITCH - g_scrollCur;
         const AccountUsage& a = g_accounts[slot];
 
-        // Baris di luar area terlihat tidak perlu digambar
+        // Rows fully outside the visible area do not need to be drawn
         if (top + ROW_HEIGHT < ROW_TOP - 6.0f || top > VIEW_BOTTOM) continue;
 
         wchar_t accountName[24];
         StringCchPrintfW(accountName, ARRAYSIZE(accountName), L"Account %d", slot + 1);
 
-        // Entrance bertahap: tiap baris fade + naik sedikit (stagger maks. 3 baris)
+        // Staggered entrance: each row fades in and moves up slightly (max. 3 rows of stagger)
         int stagger = k < 3 ? k : 3;
         float p = EaseOutCubic((el - 0.06f - stagger * ROW_STAGGER_DELAY) / 0.30f);
         float offsetY = (1.0f - p) * 10.0f;
 
+        // Save/Restore instead of ResetTransform: resetting would also drop the
+        // DPI scale that RenderLayered installed before calling this function.
+        GraphicsState rowState = g.Save();
         g.TranslateTransform(0.0f, offsetY);
         g_alphaScale = p;
 
-        // Highlight hover baris (seperti item list di Start menu)
+        // Row hover highlight (like list items in the Start menu)
         float rh = EaseOutCubic(g_rowHoverT[k]);
         if (rh > 0.01f) {
             FillRound(g, RectF(10.0f, top + 2.0f, (REAL)w - 20.0f, ROW_HEIGHT - 6.0f), 12,
                 WithA(g_theme->hoverFill, (int)(16 * rh)));
         }
 
-        // Tanpa kotak kartu: tiap akun dipisah garis tipis, seperti daftar di Start menu
+        // No card box: accounts are separated by thin lines, like a Start menu list
         if (k < g_visibleCount - 1) {
             Pen sep(WithA(g_theme->sep, (int)(26 * p)), 1.0f);
             g.DrawLine(&sep, 20.0f, top + 95.0f, (REAL)w - 20.0f, top + 95.0f);
@@ -2202,8 +2153,8 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         float left = 22.0f;
         float inner = (REAL)w - 44.0f;
 
-        // Nama akun + ikon open-link. Bisa diklik: membuka claude.ai/new di profil
-        // Chrome yang sesuai. Di sebelahnya ada ikon Ping (pesan siap kirim).
+        // Account name + open-link icon. Clickable: opens claude.ai/new in the
+        // matching Chrome profile. The Ping icon (prepared message) is next to it.
         {
             float lh = EaseOutCubic(g_linkHoverT[k]);
             Color linkColor = Lighten(kClaudeOrange, 0.25f);
@@ -2213,7 +2164,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
             DrawTxt(g, accountName, left, top + 8, 160, 24,
                 LerpColor(kTextPrimary, linkColor, lh), 14, true, 0);
 
-            // Ikon: kotak terbuka di kanan-atas + panah diagonal
+            // Icon: open square at the top-right + diagonal arrow
             float s = 4.5f + 0.4f * lh;
             float ix = left + nameW + 10.0f;
             float iy = top + 20.0f;
@@ -2235,7 +2186,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
             g.DrawLines(&iconPen, head, 3);
             g.DrawLine(&iconPen, ix - 1.0f, iy + 1.0f, ix + s + 1.0f, iy - s - 1.0f);
 
-            // Tombol Ping: lingkaran dengan tanda seru.
+            // Ping button: circle with an exclamation mark.
             {
                 float ph = EaseOutCubic(g_pingHoverT[k]);
 
@@ -2300,7 +2251,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
             DrawTxt(g, L"Waiting for account data...", left, top + 58, inner, 20,
                 kTextDim, 12, false, 0);
 
-            g.ResetTransform();
+            g.Restore(rowState);
             g_alphaScale = 1.0f;
             continue;
         }
@@ -2317,12 +2268,12 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         FormatRemaining(a.sessionResetTime, sessionReset, ARRAYSIZE(sessionReset));
         FormatRemaining(a.weeklyResetTime, weeklyReset, ARRAYSIZE(weeklyReset));
 
-        // Persentase sesi (besar, berwarna, count-up)
+        // Session percentage (large, colored, count-up)
         wchar_t big[16];
         StringCchPrintfW(big, ARRAYSIZE(big), L"%d%%", sessionShown);
         DrawTxt(g, big, left, top + 6, inner, 28, Lighten(sessionColor, 0.15f), 22, true, 2);
 
-        // Baris sesi
+        // Session row
         wchar_t line[64];
         DrawTxt(g, L"Session", left, top + 34, 90, 16, kTextSecondary, 12, false, 0);
         if (sessionReset[0]) {
@@ -2331,7 +2282,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         }
         DrawBar(g, left, top + 52, inner, 4, sessionVal, sessionColor);
 
-        // Baris mingguan
+        // Weekly row
         StringCchPrintfW(line, ARRAYSIZE(line), L"Weekly  %d%%", weeklyShown);
         DrawTxt(g, line, left, top + 62, 140, 16, kTextSecondary, 12, false, 0);
         if (weeklyReset[0]) {
@@ -2340,17 +2291,17 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         }
         DrawBar(g, left, top + 80, inner, 4, weeklyVal, weeklyColor);
 
-        g.ResetTransform();
+        g.Restore(rowState);
         g_alphaScale = 1.0f;
     }
 
     g.ResetClip();
 
-    // Tooltip untuk ikon open-link dan Ping (digambar di atas semua baris)
+    // Tooltip for the open-link and Ping icons (drawn above all rows)
     if (g_tipWhich != 0 && g_tipT > 0.01f &&
         g_tipRow >= 0 && g_tipRow < g_visibleCount) {
         const wchar_t* tipText = (g_tipWhich == 2)
-            ? L"Open Claude with a prepared message (Haiku 5.5, Low)"
+            ? L"Open Claude with the prepared Ping message"
             : L"Open Claude in the matching Chrome profile";
 
         float tp = EaseOutCubic(g_tipT);
@@ -2365,13 +2316,13 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         if (bx + boxW > (float)w - 10.0f) bx = (float)w - 10.0f - boxW;
         if (bx < 10.0f) bx = 10.0f;
 
-        // Tooltip di ATAS ikon supaya tidak tertutup kursor.
+        // Tooltip ABOVE the icon so the cursor does not cover it.
         float by = rowTop - boxH + (1.0f - tp) * 4.0f;
 
         if (by > 4.0f && by + boxH < (float)h - 6.0f) {
             int lum = ((int)kTextPrimary.GetR() + (int)kTextPrimary.GetG() +
                        (int)kTextPrimary.GetB()) / 3;
-            // Teks terang (tema gelap) -> latar gelap; teks gelap -> latar terang.
+            // Light text (dark theme) -> dark background; dark text -> light background.
             Color tipBg = lum > 128 ? Color(246, 30, 30, 36)
                                     : Color(248, 250, 250, 252);
 
@@ -2392,7 +2343,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
         }
     }
 
-    // Scrollbar tipis di kanan (hanya bila daftar bisa di-scroll), memudar saat idle
+    // Thin scrollbar on the right (only when the list can scroll), fading when idle
     float maxScroll = MaxScroll();
     if (maxScroll > 0.0f && g_scrollShow > 0.01f) {
         float trackH = VIEW_HEIGHT - 8.0f;
@@ -2402,7 +2353,7 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
             WithA(g_theme->sep, (int)(90 * Clamp01(g_scrollShow))));
     }
 
-    // Status di bawah
+    // Status at the bottom
     g_alphaScale = EaseOutCubic((el - 0.30f) / 0.30f);
     DrawTxt(g, g_status, 16, (REAL)h - 26, (REAL)w - 32, 18, kTextDim, 11, false, 1);
     g_alphaScale = 1.0f;
@@ -2411,20 +2362,21 @@ static void PaintPopupContent(Graphics& g, int w, int h) {
 static void RenderPopup() {
     if (!g_popupWindow || !IsWindow(g_popupWindow)) return;
 
-    // EaseOutCubic dipakai di kedua arah: saat menutup otomatis terasa seperti ease-in.
+    // EaseOutCubic works in both directions: when closing it feels like an ease-in.
     float p = EaseOutCubic(g_popupT);
 
     POINT pt = {
         g_popupBaseX,
-        g_popupBaseY + (int)((1.0f - p) * POPUP_SLIDE_DISTANCE * g_popupSlideDir + 0.5f)
+        g_popupBaseY + (int)((1.0f - p) * POPUP_SLIDE_DISTANCE * g_uiScale *
+            g_popupSlideDir + 0.5f)
     };
 
-    RenderLayered(g_popupWindow, POPUP_WIDTH, POPUP_HEIGHT, PaintPopupContent,
-        &pt, (BYTE)(p * 255.0f + 0.5f));
+    RenderLayered(g_popupWindow, g_popupSurface, POPUP_WIDTH, POPUP_HEIGHT,
+        PaintPopupContent, &pt, (BYTE)(p * 255.0f + 0.5f));
 }
 
-// Menutup popup dengan animasi fade-out. Window baru dihancurkan oleh timer
-// animasi setelah selesai memudar.
+// Closes the popup with a fade-out animation. The window is destroyed by the
+// animation timer once the fade has finished.
 static void RequestClosePopup() {
     if (!g_popupWindow || !IsWindow(g_popupWindow) || g_popupClosing) return;
     g_popupClosing = true;
@@ -2453,10 +2405,6 @@ static LRESULT CALLBACK PopupWndProc(
         return 0;
 
     case WM_DESTROY:
-    {
-        RAWINPUTDEVICE rid = { 0x01, 0x02, RIDEV_REMOVE, nullptr };
-        RegisterRawInputDevices(&rid, 1, sizeof(rid));
-    }
         RemovePopupMouseHook();
         if (g_popupWindow == hwnd) {
             g_popupWindow = nullptr;
@@ -2476,8 +2424,9 @@ static LRESULT CALLBACK PopupWndProc(
         return 0;
 
     case WM_MOUSEMOVE: {
-        int x = GET_X_LPARAM(lParam);
-        int y = GET_Y_LPARAM(lParam);
+        // Window messages carry physical pixels; the layout and hit tests use DIPs.
+        int x = PxToDip(GET_X_LPARAM(lParam));
+        int y = PxToDip(GET_Y_LPARAM(lParam));
 
         if (g_dragging && (wParam & MK_LBUTTON)) {
             int dy = y - g_dragStartY;
@@ -2518,43 +2467,11 @@ static LRESULT CALLBACK PopupWndProc(
         }
         break;
 
-    case WM_INPUT: {
-        g_dbgInputAny++;
-        UINT size = 0;
-        GetRawInputData((HRAWINPUT)lParam, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER));
-        if (size > 0 && size <= 256) {
-            BYTE buf[256];
-            if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, buf, &size,
-                    sizeof(RAWINPUTHEADER)) == size) {
-                RAWINPUT* ri = (RAWINPUT*)buf;
-                if (ri->header.dwType == RIM_TYPEMOUSE &&
-                    ri->data.mouse.usButtonFlags != 0) {
-                    g_dbgLastF = ri->data.mouse.usButtonFlags;
-                }
-                if (ri->header.dwType == RIM_TYPEMOUSE &&
-                    (ri->data.mouse.usButtonFlags & RI_MOUSE_WHEEL)) {
-                    g_dbgRaw++;
-                    POINT pt = {};
-                    GetCursorPos(&pt);
-                    RECT rc = {};
-                    GetWindowRect(hwnd, &rc);
-                    // Lewati bila hook sudah menangani event yang sama
-                    if (PtInRect(&rc, pt) && GetTickCount64() - g_lastHookTick > 100) {
-                        ApplyWheel((int)(short)ri->data.mouse.usButtonData);
-                    }
-                }
-            }
-        }
-        return DefWindowProcW(hwnd, message, wParam, lParam); // wajib untuk WM_INPUT
-    }
-
     case WM_POPUP_WHEEL:
-        g_dbgMsg++;
         ApplyWheel((int)(short)wParam);
         return 0;
 
     case WM_VSCROLL: {
-        g_dbgScrl++;
         float step = 0.0f;
         switch (LOWORD(wParam)) {
         case SB_LINEUP:   step = -SCROLL_KEY_STEP; break;
@@ -2571,23 +2488,11 @@ static LRESULT CALLBACK PopupWndProc(
         return 0;
     }
 
-    case WM_POINTERDOWN:
-    case WM_POINTERUPDATE:
-    case WM_POINTERUP:
-        if (HandleTouchpadPointer(message, wParam)) {
-            // Konsumsi semua pesan dalam stream touchpad yang kita proses agar
-            // DefWindowProc tidak mengubahnya lagi menjadi mouse-wheel kedua.
-            return 0;
-        }
-        return DefWindowProcW(hwnd, message, wParam, lParam);
-
-    case 0x024E: // WM_POINTERWHEEL (roda lewat pointer message, mis. touchpad presisi)
-        g_dbgPtr++;
+    case 0x024E: // WM_POINTERWHEEL (wheel delivered through pointer messages)
         ApplyWheel((int)GET_WHEEL_DELTA_WPARAM(wParam));
         return 0;
 
     case WM_MOUSEWHEEL:
-        g_dbgNative++;
         ApplyWheel((int)GET_WHEEL_DELTA_WPARAM(wParam));
         return 0;
 
@@ -2606,9 +2511,9 @@ static LRESULT CALLBACK PopupWndProc(
         g_dragging = false;
         g_dragMoved = false;
         if (GetCapture() == hwnd) ReleaseCapture();
-        if (wasDrag) return 0; // jangan anggap sebagai klik link/tombol tutup
-        int x = GET_X_LPARAM(lParam);
-        int y = GET_Y_LPARAM(lParam);
+        if (wasDrag) return 0; // do not treat it as a link/close click
+        int x = PxToDip(GET_X_LPARAM(lParam));
+        int y = PxToDip(GET_Y_LPARAM(lParam));
         if (IsCloseHit(x, y)) {
             RequestClosePopup();
         } else if (!g_popupClosing) {
@@ -2632,7 +2537,7 @@ static LRESULT CALLBACK PopupWndProc(
     case WM_LBUTTONDOWN:
         g_dragging = true;
         g_dragMoved = false;
-        g_dragStartY = GET_Y_LPARAM(lParam);
+        g_dragStartY = PxToDip(GET_Y_LPARAM(lParam));
         g_dragStartScroll = g_scrollTarget;
         SetFocus(hwnd);
         SetCapture(hwnd);
@@ -2673,7 +2578,7 @@ static LRESULT CALLBACK PopupWndProc(
 
 static void ShowPopup() {
     if (g_popupWindow && IsWindow(g_popupWindow)) {
-        // Sedang menutup? Balikkan animasinya (buka lagi dari posisi sekarang).
+        // Closing? Reverse the animation (reopen from the current position).
         g_popupClosing = false;
         ShowWindow(g_popupWindow, SW_SHOWNORMAL);
         SetForegroundWindow(g_popupWindow);
@@ -2686,30 +2591,36 @@ static void ShowPopup() {
     RECT indicatorRect = {};
     GetWindowRect(g_indicatorWindow, &indicatorRect);
 
-    // Jarak 12px dari taskbar, seperti flyout Windows 11
+    int popupW = Dip(POPUP_WIDTH);
+    int popupH = Dip(POPUP_HEIGHT);
+    int gap = Dip(12); // 12 DIPs from the taskbar, like a Windows 11 flyout
+
     int x = indicatorRect.left;
-    int y = indicatorRect.top - POPUP_HEIGHT - 12;
-    g_popupSlideDir = 1; // popup di atas indikator: slide naik dari bawah
+    int y = indicatorRect.top - popupH - gap;
+    g_popupSlideDir = 1; // popup above the indicator: slides up from below
     if (y < 0) {
-        y = indicatorRect.bottom + 12;
-        g_popupSlideDir = -1; // popup di bawah indikator: slide turun dari atas
+        y = indicatorRect.bottom + gap;
+        g_popupSlideDir = -1; // popup below the indicator: slides down from above
     }
 
-    // Jaga agar tidak keluar layar secara horizontal
+    // Keep it on screen horizontally
     {
         HMONITOR mon = MonitorFromWindow(g_indicatorWindow, MONITOR_DEFAULTTONEAREST);
         MONITORINFO mi = {};
         mi.cbSize = sizeof(mi);
         if (GetMonitorInfoW(mon, &mi)) {
-            if (x + POPUP_WIDTH > mi.rcMonitor.right - 8) x = mi.rcMonitor.right - 8 - POPUP_WIDTH;
-            if (x < mi.rcMonitor.left + 8) x = mi.rcMonitor.left + 8;
+            int margin = Dip(8);
+            if (x + popupW > mi.rcMonitor.right - margin) {
+                x = mi.rcMonitor.right - margin - popupW;
+            }
+            if (x < mi.rcMonitor.left + margin) x = mi.rcMonitor.left + margin;
         }
     }
 
     g_popupBaseX = x;
     g_popupBaseY = y;
 
-    // Reset state animasi popup: mulai dari 0 supaya bar terisi saat dibuka
+    // Reset popup animation state: start at 0 so the bars fill in when it opens
     g_popupT = 0.0f;
     g_popupClosing = false;
     g_popupElapsed = 0.0f;
@@ -2731,6 +2642,7 @@ static void ShowPopup() {
     g_dragMoved = false;
     for (int i = 0; i < MAX_ACCOUNTS; i++) {
         g_linkHoverT[i] = 0.0f;
+        g_linkHitW[i] = 0.0f;
         g_pingHoverT[i] = 0.0f;
         g_pingHitLeft[i] = 0.0f;
         g_popupDispS[i] = 0.0f;
@@ -2741,8 +2653,8 @@ static void ShowPopup() {
     g_popupWindow = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
         kPopupClass, L"Claude Usage Monitor", WS_POPUP,
-        x, y, POPUP_WIDTH, POPUP_HEIGHT,
-        g_indicatorWindow, nullptr, GetModuleHandleW(nullptr), nullptr
+        x, y, popupW, popupH,
+        g_indicatorWindow, nullptr, g_modModule, nullptr
     );
 
     if (!g_popupWindow) {
@@ -2750,22 +2662,9 @@ static void ShowPopup() {
         return;
     }
 
-    memset(g_touchpadPointers, 0, sizeof(g_touchpadPointers));
+    ApplyGlassShape(g_popupWindow, popupW, popupH);
 
-    // Opt-in ke Windows Precision Touchpad: gesture scroll dua jari akan
-    // diteruskan sebagai WM_POINTER ke popup ini.
-    if (!SetPopupTouchpadCapability(g_popupWindow, true)) {
-        Trace(L"touchpad capability gagal; fallback mouse-wheel tetap aktif");
-    }
-
-    ApplyGlassShape(g_popupWindow, POPUP_WIDTH, POPUP_HEIGHT);
-
-    RAWINPUTDEVICE rid = { 0x01, 0x02, RIDEV_INPUTSINK, g_popupWindow };
-    BOOL rok = RegisterRawInputDevices(&rid, 1, sizeof(rid));
-    Trace(L"rawinput reg=%d err=%lu", rok ? 1 : 0, rok ? 0 : GetLastError());
-
-    // Frame pertama digambar dengan alpha 0 (tak terlihat), lalu timer animasi
-    // yang memunculkannya.
+    // The first frame is drawn with alpha 0 (invisible); the animation timer reveals it.
     RenderPopup();
     ShowWindow(g_popupWindow, SW_SHOWNORMAL);
     SyncBandWithTaskbar(g_popupWindow);
@@ -2777,66 +2676,10 @@ static void ShowPopup() {
 
 
 // ------------------------------------------------------------
-// Start button lookup (UI Automation)
-// ------------------------------------------------------------
-
-static bool GetStartButtonRect(RECT* outputRect) {
-    if (!outputRect || !g_automation) {
-        return false;
-    }
-
-    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!taskbar) {
-        return false;
-    }
-
-    IUIAutomationElement* taskbarElement = nullptr;
-    HRESULT hr = g_automation->ElementFromHandle(taskbar, &taskbarElement);
-    if (FAILED(hr) || !taskbarElement) {
-        return false;
-    }
-
-    VARIANT value;
-    VariantInit(&value);
-    value.vt = VT_BSTR;
-    value.bstrVal = SysAllocString(L"StartButton");
-
-    IUIAutomationCondition* condition = nullptr;
-    hr = g_automation->CreatePropertyCondition(
-        UIA_AutomationIdPropertyId, value, &condition);
-    VariantClear(&value);
-
-    if (FAILED(hr) || !condition) {
-        taskbarElement->Release();
-        return false;
-    }
-
-    IUIAutomationElement* startElement = nullptr;
-    hr = taskbarElement->FindFirst((TreeScope)7, condition, &startElement);
-    condition->Release();
-    taskbarElement->Release();
-
-    if (FAILED(hr) || !startElement) {
-        return false;
-    }
-
-    RECT bounds = {};
-    hr = startElement->get_CurrentBoundingRectangle(&bounds);
-    startElement->Release();
-
-    if (FAILED(hr) || bounds.right <= bounds.left || bounds.bottom <= bounds.top) {
-        return false;
-    }
-
-    *outputRect = bounds;
-    return true;
-}
-
-// ------------------------------------------------------------
 // Fullscreen detection
 // ------------------------------------------------------------
 
-// Nama file exe dari proses pemilik window (kosong jika gagal).
+// Executable file name of the process that owns the window (empty on failure).
 static void GetWindowProcessName(HWND hwnd, wchar_t* out, size_t count) {
     out[0] = L'\0';
 
@@ -2858,8 +2701,8 @@ static void GetWindowProcessName(HWND hwnd, wchar_t* out, size_t count) {
     StringCchCopyW(out, count, name);
 }
 
-// Window milik shell Windows (Start, Quick Settings, Notifikasi/Kalender, Search, dll)
-// sering berukuran sama dengan monitor tetapi BUKAN aplikasi fullscreen.
+// Windows shell windows (Start, Quick Settings, notification/calendar, Search,
+// ...) are often the same size as the monitor but are NOT fullscreen apps.
 static bool IsShellProcessWindow(HWND hwnd) {
     wchar_t name[MAX_PATH] = {};
     GetWindowProcessName(hwnd, name, ARRAYSIZE(name));
@@ -2875,7 +2718,6 @@ static bool IsShellProcessWindow(HWND hwnd) {
         L"TextInputHost.exe",
         L"LockApp.exe",
         L"SystemSettings.exe",
-        L"ApplicationFrameHost.exe",
         L"dwm.exe",
     };
 
@@ -2895,21 +2737,23 @@ static bool IsForegroundFullscreen() {
     }
 
     HWND fg = GetForegroundWindow();
-    if (!fg || fg == g_indicatorWindow || fg == g_popupWindow) {
+    HWND indicator = g_indicatorWindow;
+    HWND popup = g_popupWindow;
+    if (!fg || fg == indicator || fg == popup) {
         return false;
     }
     if (!IsWindowVisible(fg) || IsIconic(fg)) {
         return false;
     }
 
-    // Window UWP yang "cloaked" tampak visible tetapi sebenarnya tersembunyi
+    // UWP windows that are "cloaked" look visible but are actually hidden
     BOOL cloaked = FALSE;
     if (SUCCEEDED(DwmGetWindowAttribute(fg, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
         cloaked) {
         return false;
     }
 
-    // Shell windows (desktop, taskbar, panel-panel shell)
+    // Shell windows (desktop, taskbar, shell panels)
     wchar_t cls[96] = {};
     GetClassNameW(fg, cls, ARRAYSIZE(cls));
     static const wchar_t* kIgnoredClasses[] = {
@@ -2931,12 +2775,12 @@ static bool IsForegroundFullscreen() {
         if (wcscmp(cls, ignored) == 0) return false;
     }
 
-    // Window milik proses shell tidak dianggap aplikasi fullscreen
+    // Windows owned by shell processes are not treated as fullscreen apps
     if (IsShellProcessWindow(fg)) {
         return false;
     }
 
-    // Hanya monitor yang menampung taskbar
+    // Only the monitor that hosts the taskbar
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     HMONITOR taskbarMonitor = taskbar
         ? MonitorFromWindow(taskbar, MONITOR_DEFAULTTOPRIMARY)
@@ -2964,42 +2808,17 @@ static bool UpdateFullscreenState() {
         return false;
     }
 
-    // Debounce: sembunyikan hanya jika fullscreen terdeteksi 2x berturut-turut,
-    // supaya transisi singkat (animasi panel, dll) tidak membuat indikator berkedip.
+    // Debounce: hide only after fullscreen is detected twice in a row, so short
+    // transitions (panel animations, ...) do not make the indicator flicker.
     static int fullscreenStreak = 0;
     bool raw = IsForegroundFullscreen();
     fullscreenStreak = raw ? fullscreenStreak + 1 : 0;
 
     bool fullscreen = g_hiddenForFullscreen ? raw : (fullscreenStreak >= 2);
 
-    // Diagnostik: catat setiap kali window foreground atau visibilitas indikator berubah.
-    {
-        static HWND lastFg = nullptr;
-        static int lastVis = -1;
-        static int lastHidden = -1;
-
-        HWND fg = GetForegroundWindow();
-        int vis = IsWindowVisible(g_indicatorWindow) ? 1 : 0;
-        int hidden = fullscreen ? 1 : 0;
-
-        if (fg != lastFg || vis != lastVis || hidden != lastHidden) {
-            wchar_t cls[64] = {};
-            wchar_t exe[64] = {};
-            if (fg) {
-                GetClassNameW(fg, cls, ARRAYSIZE(cls));
-                GetWindowProcessName(fg, exe, ARRAYSIZE(exe));
-            }
-            Trace(L"fg cls=[%s] exe=[%s] raw=%d hidden=%d indicatorVisible=%d",
-                cls, exe, raw ? 1 : 0, hidden, vis);
-            lastFg = fg;
-            lastVis = vis;
-            lastHidden = hidden;
-        }
-    }
-
     if (fullscreen && !g_hiddenForFullscreen) {
         g_hiddenForFullscreen = true;
-        g_appearT = 0.0f; // saat kembali, indikator akan fade-in lagi
+        g_appearT = 0.0f; // fade in again when it comes back
         if (g_popupWindow && IsWindow(g_popupWindow)) {
             DestroyWindow(g_popupWindow);
         }
@@ -3008,7 +2827,7 @@ static bool UpdateFullscreenState() {
         g_hiddenForFullscreen = false;
         g_appearT = 0.0f;
         if (g_hasPosition) {
-            RenderIndicator(); // frame transparan dulu supaya tidak "kedip" penuh
+            RenderIndicator(); // transparent frame first, so it does not flash fully opaque
             SetWindowPos(g_indicatorWindow, HWND_TOPMOST, 0, 0, 0, 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             StartAnim();
@@ -3027,48 +2846,44 @@ static void PositionIndicator() {
         return;
     }
 
-    static int lastX = INT_MIN;
-    static int lastY = INT_MIN;
-
-    // The Start button is looked up through UI Automation, which can fail
-    // briefly (e.g. while the taskbar context menu is open). Keep using the
-    // last known good position instead of jumping somewhere else.
-    static RECT cachedStart = {};
-    static bool haveCachedStart = false;
-
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     RECT taskbarRect = {};
-
     if (!taskbar || !GetWindowRect(taskbar, &taskbarRect)) {
         return;
     }
 
-    // The Start button is only used to find the vertical center, because it moves
-    // sideways whenever apps open or close.
-    RECT startRect = {};
-    if (GetStartButtonRect(&startRect)) {
-        cachedStart = startRect;
-        haveCachedStart = true;
-    } else if (haveCachedStart) {
-        startRect = cachedStart;
+    static int lastX = INT_MIN;
+    static int lastY = INT_MIN;
+
+    // All layout constants are DIPs; the taskbar DPI is the reference. On a DPI
+    // change (or a move to another monitor) recreate the surfaces and the popup
+    // at the new physical size.
+    float scale = GetDpiScale(taskbar);
+    if (fabsf(scale - g_uiScale) > 0.001f) {
+        g_uiScale = scale;
+        g_indicatorSurface.Release();
+        g_popupSurface.Release();
+        if (g_popupWindow && IsWindow(g_popupWindow)) {
+            DestroyWindow(g_popupWindow);
+        }
+        g_hasPosition = false;
+        lastX = INT_MIN;
+        lastY = INT_MIN;
     }
 
-    int y;
-    if (haveCachedStart) {
-        y = startRect.top +
-            ((startRect.bottom - startRect.top - INDICATOR_HEIGHT) / 2);
-    } else {
-        y = taskbarRect.top +
-            ((taskbarRect.bottom - taskbarRect.top - INDICATOR_HEIGHT) / 2);
-    }
+    // Vertical center of the taskbar. The Start button uses the same center, so
+    // this matches it within a few pixels without UI Automation.
+    int taskbarHeight = taskbarRect.bottom - taskbarRect.top;
+    int heightPx = Dip(INDICATOR_HEIGHT);
+    int y = taskbarRect.top + (taskbarHeight - heightPx) / 2;
 
-    // Anchored to the left end of the dock, independent of the icons.
-    UINT dpi = GetDpiForWindow(taskbar);
-    if (!dpi) dpi = 96;
-    int dockLeftMargin = (int)InterlockedCompareExchange(&g_dockLeftMargin, 0, 0);
-    int x = taskbarRect.left + MulDiv(dockLeftMargin, dpi, 96) + DOCK_INNER_PAD;
+    int marginDip = (int)InterlockedCompareExchange(&g_dockLeftMargin, 0, 0);
+    if (marginDip < 0) marginDip = 0;
+    if (marginDip > 4000) marginDip = 4000;
 
-    // Posisi pertama kali ditemukan: mulai animasi muncul (fade + slide)
+    int x = taskbarRect.left + Dip(marginDip);
+
+    // First time a position is known: start the appear animation (fade + slide).
     if (!g_hasPosition) {
         g_hasPosition = true;
         g_appearT = 0.0f;
@@ -3077,7 +2892,7 @@ static void PositionIndicator() {
 
     if (x != lastX || y != lastY) {
         SetWindowPos(g_indicatorWindow, HWND_TOPMOST,
-            x, y, INDICATOR_WIDTH, INDICATOR_HEIGHT,
+            x, y, Dip(INDICATOR_WIDTH), heightPx,
             SWP_NOACTIVATE | SWP_SHOWWINDOW);
         lastX = x;
         lastY = y;
@@ -3098,31 +2913,31 @@ static void PaintIndicatorContent(Graphics& g, int w, int h) {
     float press = Clamp01(g_pressT);
     float appear = EaseOutCubic(g_appearT);
 
-    // Transformasi seluruh isi: slide masuk saat muncul + sedikit mengecil saat ditekan.
-    // (urutan: translate(-pusat) -> scale -> translate(+pusat))
+    // Transform the whole content: slide in on appear + shrink slightly on press.
+    // (order: translate(-center) -> scale -> translate(+center))
     float scale = 1.0f - 0.03f * press;
     g.TranslateTransform(w / 2.0f, h / 2.0f + (1.0f - appear) * 6.0f);
     g.ScaleTransform(scale, scale);
     g.TranslateTransform(-w / 2.0f, -h / 2.0f);
 
-    // Latar mengikuti tema. Alpha minimal 2 supaya seluruh area tetap bisa
-    // di-hover/diklik (piksel alpha 0 pada window layered tembus klik).
+    // Background follows the theme. Alpha of at least 2 keeps the whole area
+    // hoverable/clickable (alpha-0 pixels of a layered window are click-through).
     int bgAlpha = (int)g_theme->indicatorIdle.GetA()
         + (int)((float)g_theme->hoverAlpha * hover) - (int)(8.0f * press);
     if (bgAlpha < 2) bgAlpha = 2;
     DrawGlassPanel(g, RectF(0, 0, (REAL)w, (REAL)h), (float)g_theme->indicatorDiameter,
         WithA(g_theme->indicatorIdle, bgAlpha), 0, (int)(40.0f * hover), false);
 
-    // Area akun berada di antara logo (kiri) dan titik tiga (kanan)
+    // The account area sits between the logo (left) and the dots (right)
     float accountsLeft = (REAL)INDICATOR_LOGO_AREA;
     float accountsWidth = (REAL)(w - INDICATOR_LOGO_AREA - INDICATOR_DOTS_AREA);
-    // Maksimal 3 akun di indikator (sisanya hanya di popup). Tanpa akun: 1 kolom kosong.
+    // At most 3 accounts in the indicator (the rest only in the popup). With no account: 1 empty column.
     int cols = g_visibleCount > INDICATOR_MAX_VISIBLE ? INDICATOR_MAX_VISIBLE : g_visibleCount;
     if (cols < 1) cols = 1;
     float colWidth = accountsWidth / (float)cols;
     static const AccountUsage kNoAccount = {};
 
-    // Pemisah vertikal yang memudar di ujung
+    // Vertical separator that fades out at both ends
     auto drawSeparator = [&](float sx) {
         const Color& s = g_theme->sep;
         LinearGradientBrush sepBrush(
@@ -3135,11 +2950,11 @@ static void PaintIndicatorContent(Graphics& g, int w, int h) {
         g.DrawLine(&sep, sx, 6.0f, sx, (REAL)h - 6.0f);
     };
 
-    // ---- Logo Claude (kiri): tanpa rotasi, hanya sedikit membesar saat hover ----
+    // ---- Claude logo (left): no rotation, just a small grow on hover ----
     DrawLogo(g, 17.0f, h / 2.0f, 18.0f, 0.0f, 1.0f + 0.08f * hover);
     drawSeparator(accountsLeft - 2.0f);
 
-    // Bar sedikit menebal saat hover
+    // The bar thickens slightly on hover
     float barHeight = 3.0f + hover;
 
     for (int i = 0; i < cols; i++) {
@@ -3159,14 +2974,14 @@ static void PaintIndicatorContent(Graphics& g, int w, int h) {
 
         wchar_t label[8];
         StringCchPrintfW(label, ARRAYSIZE(label), L"A%d", slot >= 0 ? slot + 1 : 1);
-        float labelW = slot >= 9 ? 25.0f : 18.0f; // "A10" dst. butuh ruang lebih
+        float labelW = slot >= 9 ? 25.0f : 18.0f; // "A10" and up need more room
         DrawTxt(g, label, x + 2, 2, labelW, 18, kTextSecondary, 10, false, 0);
         DrawTxt(g, pct, x + labelW, 2, colWidth - labelW - 2, 18, kTextPrimary, 12, true, 0);
 
         DrawBar(g, x + 8, (REAL)h - 9.0f - 0.5f * hover, colWidth - 16, barHeight, value, color);
     }
 
-    // ---- Tiga titik horizontal (kanan): penanda masih ada akun lain di popup ----
+    // ---- Horizontal three dots (right): more accounts exist in the popup ----
     drawSeparator((REAL)(w - INDICATOR_DOTS_AREA));
     {
         float cx = (REAL)w - INDICATOR_DOTS_AREA / 2.0f - 1.0f;
@@ -3186,22 +3001,22 @@ static void PaintIndicatorContent(Graphics& g, int w, int h) {
 
 static void RenderIndicator() {
     BYTE alpha = (BYTE)(EaseOutCubic(g_appearT) * 255.0f + 0.5f);
-    RenderLayered(g_indicatorWindow, INDICATOR_WIDTH, INDICATOR_HEIGHT,
+    RenderLayered(g_indicatorWindow, g_indicatorSurface, INDICATOR_WIDTH, INDICATOR_HEIGHT,
         PaintIndicatorContent, nullptr, alpha);
 }
 
-// Satu langkah animasi (dipanggil ANIM_TIMER). Menggambar ulang indikator & popup,
-// lalu mematikan timer sendiri kalau semuanya sudah diam.
+// One animation step (called by ANIM_TIMER). Redraws the indicator and popup,
+// then stops the timer itself once everything has settled.
 static void AnimTick() {
     ULONGLONG now = GetTickCount64();
     float dt = (float)(now - g_lastAnimTick) / 1000.0f;
     g_lastAnimTick = now;
     if (dt < 0.0f) dt = 0.0f;
-    if (dt > 0.05f) dt = 0.05f; // cegah lompatan besar bila thread sempat tertahan
+    if (dt > 0.05f) dt = 0.05f; // avoid a big jump if the thread was stalled
 
     bool active = false;
 
-    // ---- Indikator ----
+    // ---- Indicator ----
     g_hoverT = Approach(g_hoverT, g_indicatorHover ? 1.0f : 0.0f, dt / HOVER_DURATION);
     if (g_hoverT != (g_indicatorHover ? 1.0f : 0.0f)) active = true;
 
@@ -3235,7 +3050,7 @@ static void AnimTick() {
             if (g_popupElapsed < POPUP_ENTRANCE_TOTAL) active = true;
         }
 
-        // Scroll halus menuju target + scrollbar memudar
+        // Smooth scroll toward the target + fading scrollbar
         ClampScroll();
         if (SmoothTo(g_scrollCur, g_scrollTarget, dt, SCROLL_SMOOTH_RATE)) active = true;
         if (g_scrollShow > 0.0f) {
@@ -3245,7 +3060,7 @@ static void AnimTick() {
             if (g_scrollShow > 0.0f) active = true;
         }
 
-        // Baris di bawah kursor ikut berubah saat isi bergeser karena scroll
+        // The row under the cursor changes when the content scrolls
         if (g_mouseIn && !g_popupClosing) {
             g_hoverRow = RowAtY(g_mouseY);
             g_hoverLink = LinkAt(g_mouseX, g_mouseY);
@@ -3253,7 +3068,7 @@ static void AnimTick() {
             g_hoverClose = IsCloseHit(g_mouseX, g_mouseY);
         }
 
-        // Tooltip: muncul setelah kursor diam sebentar di atas ikon
+        // Tooltip: appears after the cursor rests on the icon for a moment
         {
             int tipWhich = 0;
             int tipRow = -1;
@@ -3288,7 +3103,7 @@ static void AnimTick() {
             int slot = g_order[k];
             const AccountUsage& a = g_accounts[slot];
 
-            // Bar baru mulai terisi saat barisnya sudah muncul (sinkron dengan stagger)
+            // Bars only start filling once their row has appeared (synced with the stagger)
             int stagger = k < 3 ? k : 3;
             bool barsOn = g_popupElapsed > 0.10f + stagger * ROW_STAGGER_DELAY;
             float ts = (a.hasData && barsOn) ? (float)EffectiveSession(a) : 0.0f;
@@ -3320,7 +3135,7 @@ static void AnimTick() {
 
         RenderPopup();
 
-        // Selesai memudar -> hancurkan window
+        // Fade finished -> destroy the window
         if (g_popupClosing && g_popupT <= 0.0f) {
             DestroyWindow(g_popupWindow);
         }
@@ -3356,7 +3171,7 @@ static LRESULT CALLBACK IndicatorWndProc(
 
         if (wasPressed && inside) {
             if (g_popupWindow && IsWindow(g_popupWindow)) {
-                // Sedang menutup: abaikan. Kalau terbuka: tutup dengan animasi.
+                // Closing: ignore. Open: close with an animation.
                 RequestClosePopup();
             } else if (GetTickCount64() - g_popupClosedTick > 400) {
                 ShowPopup();
@@ -3393,14 +3208,30 @@ static LRESULT CALLBACK IndicatorWndProc(
         } else if (wParam == POSITION_TIMER) {
             PositionIndicator();
         } else if (wParam == DATABASE_TIMER) {
+            // Retry the watcher if it could not be created earlier (the directory
+            // may not have existed yet).
+            if (!g_dirChange) {
+                g_dirChange = CreateDataDirectoryWatcher();
+            }
+            g_retryCount = 0;
             RefreshUsageFromDatabase();
-            // Reset bisa lewat kapan saja (usage jadi 0%) dan hitung mundur di popup
-            // ikut berubah, jadi minta satu putaran animasi/gambar ulang.
+            // A reset can pass at any time (usage becomes 0%) and the countdown in
+            // the popup changes, so request one animation/repaint pass.
+            StartAnim();
+        } else if (wParam == RETRY_TIMER) {
+            KillTimer(hwnd, RETRY_TIMER);
+            RefreshUsageFromDatabase();
+            StartAnim();
+        } else if (wParam == DIR_CHANGE_TIMER) {
+            // Debounce elapsed: the bridge has finished its burst of writes.
+            KillTimer(hwnd, DIR_CHANGE_TIMER);
+            g_retryCount = 0;
+            RefreshUsageFromDatabase();
             StartAnim();
         } else if (wParam == ZORDER_TIMER) {
             if (!UpdateFullscreenState() && g_hasPosition) {
-                // Ikuti band taskbar (berubah saat Start / Quick Settings dibuka),
-                // lalu paksa topmost + tampil.
+                // Follow the taskbar's band (it changes when Start / Quick Settings
+                // opens), then force topmost + visible.
                 SyncBandWithTaskbar(hwnd);
                 SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -3415,7 +3246,7 @@ static LRESULT CALLBACK IndicatorWndProc(
         LONG idx = InterlockedCompareExchange(&g_themeIndex, 0, 0);
         if (idx < 0 || idx >= (LONG)ARRAYSIZE(kThemes)) idx = 0;
         g_theme = &kThemes[idx];
-        // Popup dibuat ulang dengan tema baru saat dibuka lagi
+        // The popup is recreated with the new theme the next time it opens
         if (g_popupWindow && IsWindow(g_popupWindow)) {
             DestroyWindow(g_popupWindow);
         }
@@ -3436,27 +3267,11 @@ static LRESULT CALLBACK IndicatorWndProc(
 // UI thread
 // ------------------------------------------------------------
 
-static void EnablePerMonitorDpi() {
-    using Fn = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
-
-    HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    if (!user32) {
-        return;
-    }
-
-    auto setContext = (Fn)GetProcAddress(user32, "SetThreadDpiAwarenessContext");
-    if (setContext) {
-        setContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    }
-}
-
 static void ReleaseUiResources() {
-    if (g_automation) {
-        g_automation->Release();
-        g_automation = nullptr;
-    }
+    g_indicatorSurface.Release();
+    g_popupSurface.Release();
 
-    // Objek GDI+ (font/format) harus dibebaskan sebelum GdiplusShutdown
+    // GDI+ objects (fonts/formats) must be freed before GdiplusShutdown
     FreeTextCache();
     FreeLogo();
 
@@ -3464,8 +3279,17 @@ static void ReleaseUiResources() {
         GdiplusShutdown(g_gdiplusToken);
         g_gdiplusToken = 0;
     }
+}
 
-    CoUninitialize();
+// Registers a window class, replacing a stale registration left behind by a
+// previous mod instance (for example after a crash).
+static ATOM RegisterClassChecked(WNDCLASSEXW& wc) {
+    ATOM atom = RegisterClassExW(&wc);
+    if (!atom && GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
+        UnregisterClassW(wc.lpszClassName, wc.hInstance);
+        atom = RegisterClassExW(&wc);
+    }
+    return atom;
 }
 
 static void ResetAnimationState() {
@@ -3501,10 +3325,10 @@ static void ResetAnimationState() {
 }
 
 static DWORD WINAPI UiThreadProc(void*) {
-    Trace(L"UiThread mulai");
+    Wh_Log(L"UI thread started (explorer, pid=%lu)", GetCurrentProcessId());
 
-    // explorer.exe bisa punya lebih dari satu proses. Hanya proses yang memiliki
-    // taskbar (Shell_TrayWnd) yang boleh menampilkan indikator.
+    // explorer.exe can have more than one process. Only the process that owns the
+    // taskbar (Shell_TrayWnd) may display the indicator.
     HWND taskbarParent = nullptr;
     bool ownsTaskbar = false;
     for (int i = 0; i < 300; i++) {
@@ -3521,93 +3345,104 @@ static DWORD WINAPI UiThreadProc(void*) {
     }
 
     if (!ownsTaskbar) {
-        Trace(L"bukan proses taskbar, thread selesai");
+        Wh_Log(L"not the taskbar process, thread ends");
         return 0;
     }
 
-    SetStatus(L"UI thread started (explorer)");
-    EnablePerMonitorDpi();
     ResetAnimationState();
-
-    HRESULT comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(comResult)) {
-        SetStatus(L"CoInitializeEx failed: 0x%08X", (unsigned)comResult);
-        return 1;
-    }
-
-    Trace(L"COM ok");
+    g_uiScale = GetDpiScale(taskbarParent);
 
     GdiplusStartupInput gdiplusInput;
     if (GdiplusStartup(&g_gdiplusToken, &gdiplusInput, nullptr) != Ok) {
         SetStatus(L"Failed to initialize GDI+");
-        CoUninitialize();
         return 4;
     }
 
-    Trace(L"GDI+ ok");
-
-    HRESULT uiResult = CoCreateInstance(
-        CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
-        IID_PPV_ARGS(&g_automation));
-
-    if (FAILED(uiResult) || !g_automation) {
-        SetStatus(L"UI Automation failed: 0x%08X", (unsigned)uiResult);
-        GdiplusShutdown(g_gdiplusToken);
-        g_gdiplusToken = 0;
-        CoUninitialize();
-        return 2;
-    }
-
-    Trace(L"UIA ok");
     WNDCLASSEXW indicatorClass = {};
     indicatorClass.cbSize = sizeof(indicatorClass);
     indicatorClass.lpfnWndProc = IndicatorWndProc;
-    indicatorClass.hInstance = GetModuleHandleW(nullptr);
+    indicatorClass.hInstance = g_modModule;
     indicatorClass.lpszClassName = kIndicatorClass;
     indicatorClass.hCursor = LoadCursorW(nullptr, IDC_HAND);
-    RegisterClassExW(&indicatorClass);
+    if (!RegisterClassChecked(indicatorClass)) {
+        SetStatus(L"Failed to register indicator class (%lu)", GetLastError());
+        ReleaseUiResources();
+        return 5;
+    }
 
     WNDCLASSEXW popupClass = {};
     popupClass.cbSize = sizeof(popupClass);
     popupClass.lpfnWndProc = PopupWndProc;
-    popupClass.hInstance = GetModuleHandleW(nullptr);
+    popupClass.hInstance = g_modModule;
     popupClass.lpszClassName = kPopupClass;
     popupClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassExW(&popupClass);
+    if (!RegisterClassChecked(popupClass)) {
+        SetStatus(L"Failed to register popup class (%lu)", GetLastError());
+        UnregisterClassW(kIndicatorClass, g_modModule);
+        ReleaseUiResources();
+        return 5;
+    }
 
     g_indicatorWindow = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
         kIndicatorClass, L"Claude Usage Monitor", WS_POPUP,
-        0, 0, INDICATOR_WIDTH, INDICATOR_HEIGHT,
-        nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        0, 0, Dip(INDICATOR_WIDTH), Dip(INDICATOR_HEIGHT),
+        nullptr, nullptr, g_modModule, nullptr);
 
     if (!g_indicatorWindow) {
         SetStatus(L"Failed to create indicator (%lu)", GetLastError());
-        UnregisterClassW(kIndicatorClass, GetModuleHandleW(nullptr));
-        UnregisterClassW(kPopupClass, GetModuleHandleW(nullptr));
+        UnregisterClassW(kIndicatorClass, g_modModule);
+        UnregisterClassW(kPopupClass, g_modModule);
         ReleaseUiResources();
         return 3;
     }
 
-    Trace(L"Indikator dibuat");
-    RenderIndicator(); // alpha 0 dulu; fade-in dimulai setelah posisi ditemukan
+    RenderIndicator(); // alpha 0 first; the fade-in starts once a position is known
 
     SetTimer(g_indicatorWindow, POSITION_TIMER, POSITION_INTERVAL_MS, nullptr);
     SetTimer(g_indicatorWindow, DATABASE_TIMER, DATABASE_INTERVAL_MS, nullptr);
     SetTimer(g_indicatorWindow, ZORDER_TIMER, ZORDER_INTERVAL_MS, nullptr);
 
     PositionIndicator();
-    Trace(L"posisi awal selesai");
+    g_dirChange = CreateDataDirectoryWatcher();
+    if (!g_dirChange) {
+        Wh_Log(L"data directory watcher could not be created (%lu)", GetLastError());
+    }
+
+    // Load the snapshots immediately instead of waiting for the first file
+    // notification or the 60 s fallback timer.
+    RefreshUsageFromDatabase();
+    StartAnim();
 
     MSG msg;
     bool running = true;
 
     while (running) {
+        HANDLE handles[2] = { g_stopEvent, g_dirChange };
+        DWORD count = g_dirChange ? 2 : 1;
         DWORD wait = MsgWaitForMultipleObjects(
-            1, &g_stopEvent, FALSE, INFINITE, QS_ALLINPUT);
+            count, handles, FALSE, INFINITE, QS_ALLINPUT);
+
+        if (wait == WAIT_FAILED) {
+            Wh_Log(L"message loop wait failed (%lu)", GetLastError());
+            break;
+        }
 
         if (wait == WAIT_OBJECT_0) {
             break;
+        }
+
+        // A file in the data directory changed (account written or removed).
+        // Coalesce the bridge's burst of writes: reading immediately can catch a
+        // half-written file, and the next notification may not arrive.
+        if (g_dirChange && wait == WAIT_OBJECT_0 + 1) {
+            if (!FindNextChangeNotification(g_dirChange)) {
+                FindCloseChangeNotification(g_dirChange);
+                g_dirChange = nullptr;
+            }
+            SetTimer(g_indicatorWindow, DIR_CHANGE_TIMER,
+                DIR_CHANGE_DEBOUNCE_MS, nullptr);
+            continue;
         }
 
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -3620,8 +3455,13 @@ static DWORD WINAPI UiThreadProc(void*) {
         }
     }
 
-    // Lepas hook mouse sebelum window dihancurkan
+    // Release the mouse hook before the windows are destroyed
     RemovePopupMouseHook();
+
+    if (g_dirChange) {
+        FindCloseChangeNotification(g_dirChange);
+        g_dirChange = nullptr;
+    }
 
     if (g_popupWindow) {
         DestroyWindow(g_popupWindow);
@@ -3633,28 +3473,49 @@ static DWORD WINAPI UiThreadProc(void*) {
         KillTimer(g_indicatorWindow, DATABASE_TIMER);
         KillTimer(g_indicatorWindow, ZORDER_TIMER);
         KillTimer(g_indicatorWindow, ANIM_TIMER);
+        KillTimer(g_indicatorWindow, RETRY_TIMER);
+        KillTimer(g_indicatorWindow, DIR_CHANGE_TIMER);
         g_animRunning = false;
         DestroyWindow(g_indicatorWindow);
         g_indicatorWindow = nullptr;
     }
 
-    // Wajib di explorer.exe: class dan window harus bersih agar mod bisa
-    // di-enable ulang tanpa restart explorer.
-    UnregisterClassW(kIndicatorClass, GetModuleHandleW(nullptr));
-    UnregisterClassW(kPopupClass, GetModuleHandleW(nullptr));
+    // Required in explorer.exe: the classes and windows must be cleaned up so the
+    // mod can be enabled again without restarting explorer.
+    UnregisterClassW(kIndicatorClass, g_modModule);
+    UnregisterClassW(kPopupClass, g_modModule);
 
     ReleaseUiResources();
     return 0;
 }
 
 // ------------------------------------------------------------
-// Windhawk mod callbacks (berjalan langsung di explorer.exe)
+// Windhawk mod callbacks (run directly inside explorer.exe)
 // ------------------------------------------------------------
 
-BOOL Wh_ModInit() {
-    Trace(L"Wh_ModInit (explorer)");
+static int ReadDockLeftMargin() {
+    int margin = Wh_GetIntSetting(L"DOCK_LEFT_MARGIN");
+    if (margin < 0) margin = 0;
+    if (margin > 4000) margin = 4000;
+    return margin;
+}
 
-    InterlockedExchange(&g_dockLeftMargin, Wh_GetIntSetting(L"DOCK_LEFT_MARGIN"));
+BOOL Wh_ModInit() {
+    Wh_Log(L"Wh_ModInit (explorer)");
+
+    // The mod's own HMODULE is needed to register classes and to install the
+    // hook. GetModuleHandleW(nullptr) would return explorer.exe.
+    g_modModule = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        (LPCWSTR)&Wh_ModInit, &g_modModule);
+    if (!g_modModule) {
+        Wh_Log(L"failed to resolve the mod module (%lu)", GetLastError());
+        return FALSE;
+    }
+
+    InterlockedExchange(&g_dockLeftMargin, ReadDockLeftMargin());
     InterlockedExchange(&g_themeIndex, ReadThemeSetting());
     g_theme = &kThemes[g_themeIndex];
 
@@ -3674,7 +3535,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    InterlockedExchange(&g_dockLeftMargin, Wh_GetIntSetting(L"DOCK_LEFT_MARGIN"));
+    InterlockedExchange(&g_dockLeftMargin, ReadDockLeftMargin());
     InterlockedExchange(&g_themeIndex, ReadThemeSetting());
     if (g_indicatorWindow && IsWindow(g_indicatorWindow)) {
         PostMessageW(g_indicatorWindow, WM_APPLY_THEME, 0, 0);
@@ -3682,14 +3543,17 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
-    Trace(L"Wh_ModUninit");
+    Wh_Log(L"Wh_ModUninit");
 
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
     }
 
+    // The UI thread only waits on g_stopEvent and message queues, so an infinite
+    // wait cannot deadlock. Returning early would let Windhawk unload the DLL
+    // while our windows and hook still exist.
     if (g_uiThread) {
-        WaitForSingleObject(g_uiThread, 3000);
+        WaitForSingleObject(g_uiThread, INFINITE);
         CloseHandle(g_uiThread);
         g_uiThread = nullptr;
     }
