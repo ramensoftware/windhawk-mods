@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              desktop-column-anchor
-// @name            DesktopColumnAnchor
+// @name            Desktop Column Anchor
 // @name:zh-CN      桌面列锚
 // @description     Anchors newly created desktop files from external apps to a customizable column with overflow direction control, while leaving desktop right-click "New" and drag-and-drop placements untouched.
 // @description:zh-CN 当其他软件向桌面新增文件时，自动将其锚定到自定义列位置（支持正向/反向列计数与列满扩展方向），同时保留桌面右键“新建”和拖拽到桌面的原始落点。
@@ -9,12 +9,12 @@
 // @author          chaochenzhudian
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lcomctl32
+// @compilerOptions -lole32 -lshell32 -lshlwapi -luuid -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# DesktopColumnAnchor（桌面列锚）
+# Desktop Column Anchor（桌面列锚）
 
 Anchor newly added desktop files (saved, downloaded, copied, or created by
 external software) to a specific desktop column, without interfering with items
@@ -22,6 +22,18 @@ created via the desktop right-click **New** menu or files dragged and dropped
 onto the desktop.
 
 当外部软件向桌面保存、下载、复制或创建新文件时，自动将其锚定到指定的桌面列，同时不干扰桌面右键 **新建** 菜单创建的项目以及直接拖拽到桌面的文件。
+
+## Prerequisites / 使用前提
+
+- Right-click the desktop and uncheck **View > Auto arrange icons** so custom
+  icon positions can take effect. While Auto Arrange is enabled, this mod skips
+  relocating icons.
+
+  请先在桌面右键菜单中取消勾选 **查看 > 自动排列图标**，否则自定义列定位不会生效（检测到“自动排列图标”开启时，本 Mod 会自动跳过锚定）。
+- On multi-monitor setups, anchoring targets the **primary monitor's** desktop
+  work area (e.g. `-1` is the rightmost column of the primary monitor).
+
+  在多显示器环境下，列锚定默认作用于**主显示器**工作区（例如 `-1` 表示主显示器最右侧第 1 列）。
 
 ## Features / 功能特性
 
@@ -48,11 +60,6 @@ onto the desktop.
     slots, the mod falls back to the opposite direction.
 
     边缘列规则：当目标列为从左数第 1 列时默认向右寻找；当目标列为从右数第 1 列时默认向左寻找。若首选方向直到屏幕边缘都已满，将自动回退向反方向寻找。
-- **First-load Auto Arrange disable / 首次加载自动关闭“自动排列图标”**：
-  - Automatically clears `FWF_AUTOARRANGE` on the desktop folder view upon first
-    load so custom column placement takes effect, while preserving Snap to Grid.
-
-    首次加载时自动清除桌面文件夹视图的 `FWF_AUTOARRANGE` 标志以关闭“自动排列图标”，使自定义列定位生效，同时保留“将图标与网格对齐”。
 - **Smart source filtering / 精准排除右键新建与拖拽**：
   - Leaves desktop right-click **New** items and files dragged/dropped onto the
     desktop at their native positions.
@@ -62,6 +69,21 @@ onto the desktop.
     etc.) until renamed to their final filename.
 
     自动忽略常见临时下载文件（`.crdownload`、`.part`、`.tmp` 等），待其重命名为正式文件后再执行列锚定。
+
+## Relation to Desktop Icon Arrangement / 与 Desktop Icon Arrangement 的区别
+
+If you only need a lightweight tool mod that repositions newly added desktop
+items into a left-counted column after they appear, consider using **Desktop
+Icon Arrangement**.
+
+This mod takes a different, in-process architecture inside `explorer.exe`
+(COM/OLE hooks, view subclassing, and pre-paint positioning) to place new items
+before their first paint without visible jumping, while preserving the native
+positions of right-click **New** items and dragged/dropped files, ignoring
+temporary download files until finalized, and adding right-to-left column
+indexing, per-column capacity, and overflow direction control.
+
+如果你只需要一个轻量的外置工具型 Mod 在新图标出现后将其归位到从左计数的指定列，可以使用 **Desktop Icon Arrangement**。本 Mod 采用 `explorer.exe` 进程内 Hook、视图子类化与绘制前定位架构，实现无可见跳变的重定位，并额外支持保留右键新建/拖放原位、忽略临时下载文件、从右向左列计数、单列容量及溢出方向控制。
 */
 // ==/WindhawkModReadme==
 
@@ -126,17 +148,6 @@ onto the desktop.
   $description:zh-CN: >-
     忽略常见下载或编辑临时文件（如 .tmp、.crdownload、.part、.partial、.download、~$ 开头文件），
     待其下载完成并重命名为正式文件后再执行列锚定。
-- disableAutoArrangeOnEveryLoad: true
-  $name: Disable "Auto arrange icons" on every load
-  $name:zh-CN: 每次加载时均关闭“自动排列图标”
-  $description: >-
-    By default, the mod disables desktop "Auto arrange icons" once on first
-    load. Enable this option to also disable it on every subsequent mod reload
-    or Explorer restart. (Precisely positioning desktop icons with this mod
-    generally only works when "Auto arrange icons" is disabled.)
-  $description:zh-CN: >-
-    默认仅在 mod 首次加载时自动关闭桌面“自动排列图标”。
-    开启此项后，每次重新加载 mod 或重启资源管理器时都会再次检查并关闭该选项。（通过这个mod来精确设置桌面图标的位置，通常只有在“自动排列图标”被禁用的情况下才能生效）
 */
 // ==/WindhawkModSettings==
 
@@ -154,31 +165,37 @@ onto the desktop.
 
 #include <algorithm>
 #include <atomic>
-#include <cmath>
+#include <cstdlib>
 #include <cwctype>
 #include <map>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
 namespace {
+
+HINSTANCE GetModInstance() {
+    return reinterpret_cast<HINSTANCE>(&__ImageBase);
+}
 
 // ============================================================================
 // Constants & Settings
 // ============================================================================
 
 constexpr PCWSTR kMsgWindowClassName = L"Windhawk_DesktopColumnAnchor_MsgWnd";
-constexpr PCWSTR kFirstLoadValueName = L"AutoArrangeDisabledOnce";
 
 constexpr UINT_PTR kTimerSyncDesktop = 1;
 constexpr UINT_PTR kTimerRetryInit = 2;
 constexpr UINT_PTR kTimerPendingFlush = 3;
 constexpr UINT_PTR kTimerGuardCheck = 4;
+constexpr UINT_PTR kTimerReeditFallback = 5;
+constexpr UINT_PTR kTimerReattachDesktop = 6;
 
 constexpr ULONGLONG kDropExcludeTtlMs = 60000;
 constexpr ULONGLONG kDropBurstWindowMs = 3000;
@@ -188,28 +205,32 @@ constexpr ULONGLONG kShellExplicitExcludeTtlMs = 20000;
 constexpr ULONGLONG kContextMenuWindowMs = 2500;
 constexpr ULONGLONG kContextMenuOpenMaxMs = 60000;
 constexpr ULONGLONG kLabelEditExcludeTtlMs = 20000;
-constexpr ULONGLONG kPendingViewItemTtlMs = 2000;
-constexpr ULONGLONG kRecentRemovedKnownTtlMs = 350;
-constexpr ULONGLONG kAnchoredGuardTtlMs = 1500;
+constexpr ULONGLONG kPendingViewItemTtlMs = 5000;
+constexpr ULONGLONG kRecentRemovedKnownTtlMs = 2000;
+constexpr ULONGLONG kAnchoredGuardTtlMs = 4000;
 constexpr ULONGLONG kViewRefreshWindowMs = 2000;
 constexpr ULONGLONG kViewIncompleteDeferMaxMs = 1500;
-constexpr UINT kPendingFlushIntervalMs = 25;
+constexpr UINT kPendingFlushIntervalMs = 250;
 constexpr UINT kGuardCheckIntervalMs = 80;
 constexpr UINT kViewRefreshRetryMs = 150;
-constexpr int kAnchoredGuardMaxReasserts = 4;
+constexpr int kAnchoredGuardMaxReasserts = 10;
+constexpr int kMaxReattachRetries = 60;
 
 constexpr UINT WM_APP_SHCHANGE = WM_APP + 101;
 constexpr UINT WM_APP_SETTINGS_CHANGED = WM_APP + 103;
 constexpr UINT WM_APP_CLEANUP = WM_APP + 104;
 constexpr UINT WM_APP_SYNC_NOW = WM_APP + 105;
+constexpr UINT WM_APP_REEDIT_ITEM = WM_APP + 106;
 
 // Verified COM vtable indices (0-based) against Windows SDK / MinGW headers:
 // - IDropTarget (oleidl.h): QueryInterface(0), AddRef(1), Release(2),
 //   DragEnter(3), DragOver(4), DragLeave(5), Drop(6)
 constexpr size_t kVtblIdx_IDropTarget_Drop = 6;
 // - IShellView (shobjidl.h): IUnknown(0..2), IOleWindow(3..4),
-//   TranslateAccelerator(5), EnableModeless(6), UIActivate(7), Refresh(8)
+//   TranslateAccelerator(5), EnableModeless(6), UIActivate(7), Refresh(8),
+//   CreateViewWindow(9)..SaveViewState(13), SelectItem(14), GetItemObject(15)
 constexpr size_t kVtblIdx_IShellView_Refresh = 8;
+constexpr size_t kVtblIdx_IShellView_SelectItem = 14;
 // - IShellView2 (shobjidl.h): IUnknown(0..2), IOleWindow(3..4),
 //   IShellView(5..15), GetView(16), CreateViewWindow2(17), HandleRename(18),
 //   SelectAndPositionItem(19)
@@ -224,7 +245,6 @@ struct ModSettings {
     int columnCapacity = 0;     // 0 = auto (gridRows)
     int anchorDelayMs = 350;
     bool ignoreTempFiles = true;
-    bool disableAutoArrangeOnEveryLoad = true;
 };
 
 struct ExcludeEntry {
@@ -249,7 +269,6 @@ struct FsEvent {
     FsEventType type = FsEventType::Added;
     std::wstring name1;  // Lowercase filename (or old name for Renamed)
     std::wstring name2;  // Lowercase new filename for Renamed
-    ULONGLONG tick = 0;
 };
 
 struct AnchoredGuard {
@@ -269,7 +288,17 @@ struct DesktopItemInfo {
     POINT pos{};
     bool hasPos = false;
     bool isFileSystem = true; // False for virtual shell items (This PC, Recycle Bin, etc.)
+    bool isDirectory = false; // True for filesystem directories (not .zip archives)
+    int viewIndex = -1;       // 0-based index in IFolderView2
     PITEMID_CHILD pidl = nullptr;  // Owned, freed via CoTaskMemFree
+};
+
+struct CachedPidlMeta {
+    std::wstring key;
+    std::wstring displayName;
+    std::wstring fullPath;
+    bool isFileSystem = true;
+    bool isDirectory = false;
 };
 
 struct DesktopGridMetrics {
@@ -367,10 +396,12 @@ std::mutex g_settingsMutex;
 ModSettings g_settings;
 
 std::atomic<bool> g_unloading{false};
-std::atomic<bool> g_desktopReady{false};
 std::atomic<bool> g_comHooksInstalled{false};
 std::atomic<bool> g_hasDesktopViewDropHook{false};
 std::atomic<bool> g_baselineLoaded{false};
+std::atomic<bool> g_syncQueued{false};
+std::atomic<int> g_lastGridCellW{0};
+std::atomic<int> g_lastGridCellH{0};
 
 std::atomic<HWND> g_hDefView{nullptr};
 std::atomic<HWND> g_hListView{nullptr};
@@ -380,6 +411,7 @@ std::atomic<void*> g_desktopDropTargetPtr{nullptr};
 std::atomic<void*> g_lvDropTargetPtr{nullptr};
 std::atomic<void*> g_defViewDropTargetPtr{nullptr};
 
+bool g_msgWndClassRegistered = false;
 HANDLE g_initThread = nullptr;
 HANDLE g_fsWatchThread = nullptr;
 HANDLE g_stopEvent = nullptr;
@@ -399,17 +431,32 @@ bool g_listViewSubclassed = false;
 int g_lastObservedLvCount = -1;
 bool g_pendingFlushTimerActive = false;
 bool g_guardCheckTimerActive = false;
-ComPtr<IFolderView2> g_cachedFolderView2;
-ComPtr<IShellFolder> g_cachedDesktopFolder;
+[[clang::no_destroy]] ComPtr<IFolderView2> g_cachedFolderView2;
+[[clang::no_destroy]] ComPtr<IShellFolder> g_cachedDesktopFolder;
 std::unordered_set<std::wstring> g_knownItems;
 std::unordered_map<std::wstring, std::wstring> g_knownItemPaths;
+std::unordered_set<std::wstring> g_knownDirectories;
 std::unordered_set<std::wstring> g_knownVirtualItems;
+std::unordered_map<std::string, CachedPidlMeta> g_pidlMetaCache;
 std::unordered_map<std::wstring, ULONGLONG> g_pendingViewItems;
 std::unordered_map<std::wstring, ULONGLONG> g_recentlyRemovedKnown;
 std::vector<AnchoredGuard> g_recentAnchoredGuards;
 ULONGLONG g_lastViewRefreshTick = 0;
 ULONGLONG g_viewIncompleteStartTick = 0;
 bool g_inViewRefresh = false;
+bool g_labelEditShouldExclude = false;
+bool g_editingNewItemToAnchor = false;
+std::wstring g_labelEditOrigExtLower;
+std::wstring g_editingItemKeyLower;
+std::wstring g_pendingReeditItemKeyLower;
+ULONGLONG g_pendingReeditExpireTick = 0;
+PITEMID_CHILD g_pendingReeditPidl = nullptr;  // Owned via ILCloneChild
+PITEMID_CHILD g_pendingReeditFallbackPidl = nullptr;  // Owned via IFolderView2::Item
+POINT g_pendingReeditPos{};
+bool g_pendingReeditHasPos = false;
+std::wstring g_reeditSuppressKeyLower;
+ULONGLONG g_reeditSuppressExpireTick = 0;
+int g_reattachRetryCount = 0;
 std::wstring g_desktopUserDirLower;
 std::wstring g_desktopPublicDirLower;
 
@@ -437,6 +484,10 @@ using DropFn = HRESULT(STDMETHODCALLTYPE*)(IDropTarget* pThis,
                                            POINTL pt,
                                            DWORD* pdwEffect);
 using ShellViewRefreshFn = HRESULT(STDMETHODCALLTYPE*)(IShellView* pThis);
+using ShellViewSelectItemFn = HRESULT(STDMETHODCALLTYPE*)(
+    IShellView* pThis,
+    PCUITEMID_CHILD pidlItem,
+    SVSIF uFlags);
 using SelectAndPositionItemsFn =
     HRESULT(STDMETHODCALLTYPE*)(IFolderView* pThis,
                                 UINT cidl,
@@ -465,13 +516,30 @@ bool g_dropHookIsDesktopView[kMaxDropHookSlots] = {};
 size_t g_dropHookSlotCount = 0;
 
 ShellViewRefreshFn g_origShellViewRefresh = nullptr;
+ShellViewSelectItemFn g_origShellViewSelectItem = nullptr;
 SelectAndPositionItemsFn g_origSelectAndPositionItems = nullptr;
 SelectAndPositionItemFn g_origSelectAndPositionItem = nullptr;
 DoDragDropFn g_origDoDragDrop = nullptr;
 SHDoDragDropFn g_origSHDoDragDrop = nullptr;
 
 void ClearAnchoredGuards();
+void ExtendAnchoredGuardsForRefresh();
+void ScheduleDesktopSync(UINT delayMs);
 void MarkDesktopViewRefresh();
+void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false);
+void ScheduleDesktopReattach();
+
+void SyncNewItemsBeforeInlineEdit() {
+    if (g_unloading.load() || g_inPrePaintSync || g_inSelfPositioning ||
+        g_inViewRefresh || !g_baselineLoaded.load()) {
+        return;
+    }
+    struct ScopedEditSyncGuard {
+        ScopedEditSyncGuard() { g_inPrePaintSync = true; }
+        ~ScopedEditSyncGuard() { g_inPrePaintSync = false; }
+    } guard;
+    SyncDesktopAndAnchorNewItems(/*fromPrePaint=*/true);
+}
 
 // ============================================================================
 // String & Path Helpers
@@ -588,6 +656,37 @@ bool IsDirectChildOfDesktop(const std::wstring& fullPathLower,
     return false;
 }
 
+int ScalePxByDesktopDpi(int px96, HWND hWnd) {
+    using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+    using GetDpiForSystemFn = UINT(WINAPI*)();
+    static auto pGetDpiForWindow = []() -> GetDpiForWindowFn {
+        HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
+        return hUser32 ? reinterpret_cast<GetDpiForWindowFn>(
+                             GetProcAddress(hUser32, "GetDpiForWindow"))
+                       : nullptr;
+    }();
+    static auto pGetDpiForSystem = []() -> GetDpiForSystemFn {
+        HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
+        return hUser32 ? reinterpret_cast<GetDpiForSystemFn>(
+                             GetProcAddress(hUser32, "GetDpiForSystem"))
+                       : nullptr;
+    }();
+
+    UINT dpi = 96;
+    if (pGetDpiForWindow && hWnd) {
+        UINT d = pGetDpiForWindow(hWnd);
+        if (d > 0) {
+            dpi = d;
+        }
+    } else if (pGetDpiForSystem) {
+        UINT d = pGetDpiForSystem();
+        if (d > 0) {
+            dpi = d;
+        }
+    }
+    return MulDiv(px96, static_cast<int>(dpi), 96);
+}
+
 // ============================================================================
 // Settings Loading
 // ============================================================================
@@ -606,13 +705,8 @@ void LoadSettings() {
     }
 
     auto overflowStr = WindhawkUtils::StringSetting::make(L"overflowDirection");
-    if (overflowStr && overflowStr[0] != L'\0') {
-        int parsed = _wtoi(overflowStr.get());
-        loaded.overflowDirection = (parsed > 0) ? 1 : -1;
-    } else {
-        int raw = Wh_GetIntSetting(L"overflowDirection");
-        loaded.overflowDirection = (raw > 0) ? 1 : -1;
-    }
+    int parsed = (overflowStr[0] != L'\0') ? _wtoi(overflowStr.get()) : -1;
+    loaded.overflowDirection = (parsed > 0) ? 1 : -1;
 
     loaded.columnCapacity = Wh_GetIntSetting(L"columnCapacity");
     if (loaded.columnCapacity < 0) {
@@ -627,8 +721,6 @@ void LoadSettings() {
     }
 
     loaded.ignoreTempFiles = Wh_GetIntSetting(L"ignoreTempFiles") != 0;
-    loaded.disableAutoArrangeOnEveryLoad =
-        Wh_GetIntSetting(L"disableAutoArrangeOnEveryLoad") != 0;
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -637,11 +729,9 @@ void LoadSettings() {
 
     Wh_Log(
         L"Settings loaded: anchorColumn=%d, overflowDirection=%d, "
-        L"columnCapacity=%d, anchorDelayMs=%d, ignoreTempFiles=%d, "
-        L"disableAutoArrangeOnEveryLoad=%d",
+        L"columnCapacity=%d, anchorDelayMs=%d, ignoreTempFiles=%d",
         loaded.anchorColumn, loaded.overflowDirection, loaded.columnCapacity,
-        loaded.anchorDelayMs, loaded.ignoreTempFiles ? 1 : 0,
-        loaded.disableAutoArrangeOnEveryLoad ? 1 : 0);
+        loaded.anchorDelayMs, loaded.ignoreTempFiles ? 1 : 0);
 }
 
 // ============================================================================
@@ -775,8 +865,9 @@ bool IsItemExcluded(const std::wstring& keyLower,
         isSelectedOrEditing) {
         int dx = std::abs(currentPos.x - g_lastContextMenuClientPt.x);
         int dy = std::abs(currentPos.y - g_lastContextMenuClientPt.y);
-        int threshX = std::max(grid.cellW * 2, 160);
-        int threshY = std::max(grid.cellH * 2, 160);
+        int minThresh = ScalePxByDesktopDpi(160, g_hListView.load());
+        int threshX = std::max(grid.cellW * 2, minThresh);
+        int threshY = std::max(grid.cellH * 2, minThresh);
         if (dx <= threshX && dy <= threshY) {
             if (outReason) {
                 *outReason = L"RecentContextMenuNearby";
@@ -788,29 +879,119 @@ bool IsItemExcluded(const std::wstring& keyLower,
     return false;
 }
 
-bool ShouldExcludeExplicitShellPosition(const POINT* apt) {
+bool IsRecentBackgroundContextMenuActiveLocked(ULONGLONG now) {
+    return g_lastContextMenuOnBackground && g_lastContextMenuTick != 0 &&
+           now >= g_lastContextMenuTick &&
+           (now - g_lastContextMenuTick) <= kExplicitPosBgMenuWindowMs;
+}
+
+bool IsRecentBackgroundContextMenuActive() {
+    ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(g_excludeMutex);
+    return IsRecentBackgroundContextMenuActiveLocked(now);
+}
+
+bool MatchesInFlightDragNameLocked(const std::wstring& keyLower) {
+    if (keyLower.empty() || g_inFlightDragNames.empty()) {
+        return false;
+    }
+    if (g_inFlightDragNames.find(keyLower) != g_inFlightDragNames.end()) {
+        return true;
+    }
+    std::wstring stem = ExtractStemLower(keyLower);
+    std::wstring ext = ExtractExtensionLower(keyLower);
+    if (stem.empty()) {
+        return false;
+    }
+    for (const auto& [dragKey, refCount] : g_inFlightDragNames) {
+        if (refCount <= 0) {
+            continue;
+        }
+        if (ExtractExtensionLower(dragKey) != ext) {
+            continue;
+        }
+        std::wstring dragStem = ExtractStemLower(dragKey);
+        if (dragStem.empty()) {
+            continue;
+        }
+        if (stem == dragStem) {
+            return true;
+        }
+        if (stem.size() > dragStem.size() + 2 &&
+            stem.rfind(dragStem, 0) == 0) {
+            wchar_t nextCh = stem[dragStem.size()];
+            if (nextCh == L' ' || nextCh == L'(' || nextCh == L'-') {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool MatchesDropExclusionLocked(const std::wstring& keyLower) {
+    if (keyLower.empty()) {
+        return false;
+    }
+    if (g_excludedNames.find(keyLower) != g_excludedNames.end()) {
+        return true;
+    }
+    if (!g_recentDropStems.empty()) {
+        std::wstring stem = ExtractStemLower(keyLower);
+        std::wstring ext = ExtractExtensionLower(keyLower);
+        for (const auto& entry : g_recentDropStems) {
+            if (!entry.matchAnyExt && ext != entry.extLower) {
+                continue;
+            }
+            if (stem == entry.stemLower) {
+                return true;
+            }
+            if (!entry.matchAnyExt &&
+                stem.size() > entry.stemLower.size() + 2 &&
+                stem.rfind(entry.stemLower, 0) == 0) {
+                wchar_t nextCh = stem[entry.stemLower.size()];
+                if (nextCh == L' ' || nextCh == L'(' || nextCh == L'-') {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool ShouldExcludeExplicitShellPosition(const POINT* apt,
+                                        const std::wstring& itemNameLower) {
     ULONGLONG now = GetTickCount64();
     std::lock_guard<std::mutex> lock(g_excludeMutex);
     PruneExclusionsLocked(now);
 
-    // 1. Active drag-and-drop or recent desktop drop placement.
-    if (!g_inFlightDragNames.empty()) {
+    // 1. Active drag-and-drop matching this item, or recent desktop drop
+    //    placement (scoped to matched drop names unless the drop was opaque,
+    //    so extracting an archive shortly after dropping it is not excluded).
+    if (MatchesInFlightDragNameLocked(itemNameLower)) {
         return true;
     }
     if (g_lastAnyDesktopDropTick != 0 && now >= g_lastAnyDesktopDropTick &&
         (now - g_lastAnyDesktopDropTick) <= kExplicitPosDropWindowMs) {
-        return true;
+        bool recentOpaque =
+            g_lastOpaqueDropTick != 0 && now >= g_lastOpaqueDropTick &&
+            (now - g_lastOpaqueDropTick) <= kExplicitPosDropWindowMs;
+        if (recentOpaque || MatchesDropExclusionLocked(itemNameLower)) {
+            return true;
+        }
     }
 
     // 2. Desktop background right-click "New" placement (e.g. New -> Shortcut
     //    wizard finishing without SVSI_EDIT) near the right-click point.
-    if (g_lastContextMenuOnBackground && g_hasContextMenuPt &&
-        g_lastContextMenuTick != 0 && now >= g_lastContextMenuTick &&
-        (now - g_lastContextMenuTick) <= kExplicitPosBgMenuWindowMs &&
+    if (IsRecentBackgroundContextMenuActiveLocked(now) && g_hasContextMenuPt &&
         apt != nullptr) {
         int dx = std::abs(apt->x - g_lastContextMenuClientPt.x);
         int dy = std::abs(apt->y - g_lastContextMenuClientPt.y);
-        if (dx <= 240 && dy <= 240) {
+        int cellW = g_lastGridCellW.load(std::memory_order_relaxed);
+        int cellH = g_lastGridCellH.load(std::memory_order_relaxed);
+        HWND hLV = g_hListView.load();
+        int threshX = (cellW > 0) ? (cellW * 3) : ScalePxByDesktopDpi(240, hLV);
+        int threshY = (cellH > 0) ? (cellH * 3) : ScalePxByDesktopDpi(240, hLV);
+        if (dx <= threshX && dy <= threshY) {
             return true;
         }
     }
@@ -1019,6 +1200,7 @@ HRESULT AcquireDesktopFolderView2(ComPtr<IFolderView2>& outFolderView2) {
 void ResetDesktopComCache() {
     g_cachedDesktopFolder.Reset();
     g_cachedFolderView2.Reset();
+    g_pidlMetaCache.clear();
 }
 
 IFolderView2* GetDesktopFolderView2Cached() {
@@ -1195,7 +1377,9 @@ bool IsDesktopDropInvocation(size_t slot, IDropTarget* pThis, POINTL pt) {
     if (!GetCursorPos(&curPt)) {
         return false;
     }
-    if (std::abs(curPt.x - pt.x) > 96 || std::abs(curPt.y - pt.y) > 96) {
+    int maxDelta = ScalePxByDesktopDpi(96, g_hListView.load());
+    if (std::abs(curPt.x - pt.x) > maxDelta ||
+        std::abs(curPt.y - pt.y) > maxDelta) {
         return false;
     }
     return IsPointOverDesktop(POINT{pt.x, pt.y});
@@ -1206,7 +1390,8 @@ bool IsDesktopDropInvocation(size_t slot, IDropTarget* pThis, POINTL pt) {
 // ============================================================================
 
 void ExtractNamesFromDataObject(IDataObject* pDataObj,
-                                std::vector<std::wstring>& outNames) {
+                                std::vector<std::wstring>& outNames,
+                                bool allowHdrop = true) {
     outNames.clear();
     if (!pDataObj) {
         return;
@@ -1219,34 +1404,7 @@ void ExtractNamesFromDataObject(IDataObject* pDataObj,
         }
     };
 
-    // 1. Standard CF_HDROP (Explorer folder drag & drop).
-    FORMATETC fmtHdrop{};
-    fmtHdrop.cfFormat = CF_HDROP;
-    fmtHdrop.ptd = nullptr;
-    fmtHdrop.dwAspect = DVASPECT_CONTENT;
-    fmtHdrop.lindex = -1;
-    fmtHdrop.tymed = TYMED_HGLOBAL;
-
-    STGMEDIUM stg{};
-    if (SUCCEEDED(pDataObj->GetData(&fmtHdrop, &stg))) {
-        if (stg.tymed == TYMED_HGLOBAL && stg.hGlobal) {
-            auto hDrop = static_cast<HDROP>(stg.hGlobal);
-            UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
-            for (UINT i = 0; i < count; ++i) {
-                UINT len = DragQueryFileW(hDrop, i, nullptr, 0);
-                if (len > 0) {
-                    std::wstring path(len + 1, L'\0');
-                    if (DragQueryFileW(hDrop, i, path.data(), len + 1) > 0) {
-                        path.resize(len);
-                        addName(path);
-                    }
-                }
-            }
-        }
-        ReleaseStgMedium(&stg);
-    }
-
-    // 2. CFSTR_SHELLIDLIST (HIDA - native Explorer shell item list).
+    // 1. CFSTR_SHELLIDLIST (HIDA - lightweight native Explorer shell item list).
     static UINT cfShellIdList = RegisterClipboardFormatW(CFSTR_SHELLIDLIST);
     if (cfShellIdList != 0) {
         FORMATETC fmtIda{};
@@ -1293,10 +1451,13 @@ void ExtractNamesFromDataObject(IDataObject* pDataObj,
                 }
             }
             ReleaseStgMedium(&stgIda);
+            if (!outNames.empty()) {
+                return;
+            }
         }
     }
 
-    // 3. CFSTR_FILEDESCRIPTORW (drag & drop from archives / virtual folders).
+    // 2. CFSTR_FILEDESCRIPTORW (lightweight metadata for archives / virtual folders).
     static UINT cfFileDescW = RegisterClipboardFormatW(CFSTR_FILEDESCRIPTORW);
     if (cfFileDescW != 0) {
         FORMATETC fmtDesc{};
@@ -1321,7 +1482,41 @@ void ExtractNamesFromDataObject(IDataObject* pDataObj,
                 }
             }
             ReleaseStgMedium(&stgDesc);
+            if (!outNames.empty()) {
+                return;
+            }
         }
+    }
+
+    // 3. Standard CF_HDROP fallback (only requested on actual desktop drop to
+    //    avoid materializing virtual sources such as archives/MTP/FTP on drag start).
+    if (!allowHdrop) {
+        return;
+    }
+    FORMATETC fmtHdrop{};
+    fmtHdrop.cfFormat = CF_HDROP;
+    fmtHdrop.ptd = nullptr;
+    fmtHdrop.dwAspect = DVASPECT_CONTENT;
+    fmtHdrop.lindex = -1;
+    fmtHdrop.tymed = TYMED_HGLOBAL;
+
+    STGMEDIUM stg{};
+    if (SUCCEEDED(pDataObj->GetData(&fmtHdrop, &stg))) {
+        if (stg.tymed == TYMED_HGLOBAL && stg.hGlobal) {
+            auto hDrop = static_cast<HDROP>(stg.hGlobal);
+            UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
+            for (UINT i = 0; i < count; ++i) {
+                UINT len = DragQueryFileW(hDrop, i, nullptr, 0);
+                if (len > 0) {
+                    std::wstring path(len + 1, L'\0');
+                    if (DragQueryFileW(hDrop, i, path.data(), len + 1) > 0) {
+                        path.resize(len);
+                        addName(path);
+                    }
+                }
+            }
+        }
+        ReleaseStgMedium(&stg);
     }
 }
 
@@ -1436,7 +1631,7 @@ class InFlightDragScope {
         if (g_unloading.load() || !pDataObj) {
             return;
         }
-        ExtractNamesFromDataObject(pDataObj, rawNames_);
+        ExtractNamesFromDataObject(pDataObj, rawNames_, /*allowHdrop=*/false);
         if (rawNames_.empty()) {
             return;
         }
@@ -1467,7 +1662,10 @@ class InFlightDragScope {
     }
 
     void CommitDropped(bool droppedOnDesktop, PCWSTR sourceLabel) const {
-        if (droppedOnDesktop) {
+        if (!droppedOnDesktop) {
+            return;
+        }
+        {
             ULONGLONG now = GetTickCount64();
             std::lock_guard<std::mutex> lock(g_excludeMutex);
             g_lastAnyDesktopDropTick = now;
@@ -1475,9 +1673,8 @@ class InFlightDragScope {
                 g_lastOpaqueDropTick = now;
             }
         }
-        ULONGLONG ttl = droppedOnDesktop ? kDropExcludeTtlMs : 8000;
         for (const auto& name : rawNames_) {
-            MarkNameExcluded(name, ttl, sourceLabel, true);
+            MarkNameExcluded(name, kDropExcludeTtlMs, sourceLabel, true);
         }
     }
 
@@ -1545,12 +1742,28 @@ void InstallProcessDragDropHooks() {
     }
 }
 
+bool ShouldExcludeShellEditItem(const std::wstring& rawName) {
+    if (IsRecentBackgroundContextMenuActive()) {
+        return true;
+    }
+    DWORD desktopTid = g_desktopThreadId.load();
+    if (desktopTid != 0 && GetCurrentThreadId() == desktopTid) {
+        std::wstring key = ToLower(ExtractFileNameFromPath(rawName));
+        if (!key.empty() && g_knownItems.find(key) != g_knownItems.end()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 HRESULT STDMETHODCALLTYPE SelectAndPositionItems_Hook(
     IFolderView* pThis,
     UINT cidl,
     PCUITEMID_CHILD_ARRAY apidl,
     POINT* apt,
     DWORD dwFlags) {
+    bool anchorBeforeEdit = false;
+    bool stripPositionFlag = false;
     if (!g_unloading.load() && !g_inSelfPositioning &&
         IsDesktopComObject(pThis)) {
         bool isShellEdit = (dwFlags & SVSI_EDIT) != 0;
@@ -1560,20 +1773,44 @@ HRESULT STDMETHODCALLTYPE SelectAndPositionItems_Hook(
             ComPtr<IShellFolder> spFolder;
             if (SUCCEEDED(pThis->GetFolder(IID_PPV_ARGS(spFolder.Put()))) &&
                 spFolder) {
+                bool anyExcludedPos = false;
                 for (UINT i = 0; i < cidl; ++i) {
-                    if (!isShellEdit &&
-                        !ShouldExcludeExplicitShellPosition(&apt[i])) {
+                    std::wstring name = GetPidlItemName(spFolder.Get(), apidl[i]);
+                    if (name.empty()) {
                         continue;
                     }
-                    std::wstring name = GetPidlItemName(spFolder.Get(), apidl[i]);
-                    if (!name.empty()) {
+                    std::wstring keyLower = ToLower(ExtractFileNameFromPath(name));
+                    bool excludeExplicit =
+                        isExplicitPos &&
+                        ShouldExcludeExplicitShellPosition(&apt[i], keyLower);
+                    if (excludeExplicit) {
+                        anyExcludedPos = true;
+                    }
+                    if (!isShellEdit && !excludeExplicit) {
+                        continue;
+                    }
+                    bool excludeEdit =
+                        isShellEdit && ShouldExcludeShellEditItem(name);
+                    if (excludeEdit || excludeExplicit) {
                         MarkNameExcluded(
                             name, kShellExplicitExcludeTtlMs,
-                            isShellEdit ? L"SelectAndPositionItems(SVSI_EDIT)"
+                            excludeEdit ? L"SelectAndPositionItems(SVSI_EDIT)"
                                         : L"SelectAndPositionItems(ExplicitPos)");
+                    } else if (isShellEdit) {
+                        anchorBeforeEdit = true;
                     }
                 }
+                if (anchorBeforeEdit && isExplicitPos && !anyExcludedPos) {
+                    stripPositionFlag = true;
+                }
             }
+        }
+    }
+    if (anchorBeforeEdit) {
+        SyncNewItemsBeforeInlineEdit();
+        if (stripPositionFlag) {
+            dwFlags &= ~static_cast<DWORD>(SVSI_POSITIONITEM);
+            apt = nullptr;
         }
     }
     return g_origSelectAndPositionItems(pThis, cidl, apidl, apt, dwFlags);
@@ -1583,14 +1820,14 @@ HRESULT STDMETHODCALLTYPE SelectAndPositionItem_Hook(IShellView2* pThis,
                                                      PCUITEMID_CHILD pidlItem,
                                                      UINT uFlags,
                                                      POINT* ppt) {
+    bool anchorBeforeEdit = false;
+    bool stripPositionFlag = false;
     if (!g_unloading.load() && !g_inSelfPositioning &&
         IsDesktopComObject(pThis)) {
         bool isShellEdit = (uFlags & SVSI_EDIT) != 0;
         bool isExplicitPos =
             ((uFlags & SVSI_POSITIONITEM) != 0) && (ppt != nullptr);
-        if ((isShellEdit ||
-             (isExplicitPos && ShouldExcludeExplicitShellPosition(ppt))) &&
-            pidlItem != nullptr) {
+        if ((isShellEdit || isExplicitPos) && pidlItem != nullptr) {
             ComPtr<IFolderView> spFv;
             ComPtr<IShellFolder> spFolder;
             if (SUCCEEDED(pThis->QueryInterface(IID_PPV_ARGS(spFv.Put()))) &&
@@ -1599,21 +1836,162 @@ HRESULT STDMETHODCALLTYPE SelectAndPositionItem_Hook(IShellView2* pThis,
                 spFolder) {
                 std::wstring name = GetPidlItemName(spFolder.Get(), pidlItem);
                 if (!name.empty()) {
-                    MarkNameExcluded(
-                        name, kShellExplicitExcludeTtlMs,
-                        isShellEdit ? L"SelectAndPositionItem(SVSI_EDIT)"
-                                    : L"SelectAndPositionItem(ExplicitPos)");
+                    std::wstring keyLower =
+                        ToLower(ExtractFileNameFromPath(name));
+                    bool excludeExplicit =
+                        isExplicitPos &&
+                        ShouldExcludeExplicitShellPosition(ppt, keyLower);
+                    bool excludeEdit =
+                        isShellEdit && ShouldExcludeShellEditItem(name);
+                    if (excludeEdit || excludeExplicit) {
+                        MarkNameExcluded(
+                            name, kShellExplicitExcludeTtlMs,
+                            excludeEdit ? L"SelectAndPositionItem(SVSI_EDIT)"
+                                        : L"SelectAndPositionItem(ExplicitPos)");
+                    } else if (isShellEdit) {
+                        anchorBeforeEdit = true;
+                        if (isExplicitPos) {
+                            stripPositionFlag = true;
+                        }
+                    }
                 }
             }
+        }
+    }
+    if (anchorBeforeEdit) {
+        SyncNewItemsBeforeInlineEdit();
+        if (stripPositionFlag) {
+            uFlags &= ~static_cast<UINT>(SVSI_POSITIONITEM);
+            ppt = nullptr;
         }
     }
     return g_origSelectAndPositionItem(pThis, pidlItem, uFlags, ppt);
 }
 
+void ClearPendingReedit() {
+    HWND hMsg = g_hMsgWnd.load();
+    if (hMsg) {
+        KillTimer(hMsg, kTimerReeditFallback);
+    }
+    if (g_pendingReeditPidl) {
+        CoTaskMemFree(g_pendingReeditPidl);
+        g_pendingReeditPidl = nullptr;
+    }
+    if (g_pendingReeditFallbackPidl) {
+        CoTaskMemFree(g_pendingReeditFallbackPidl);
+        g_pendingReeditFallbackPidl = nullptr;
+    }
+    g_pendingReeditPos = {};
+    g_pendingReeditHasPos = false;
+    g_pendingReeditItemKeyLower.clear();
+    g_pendingReeditExpireTick = 0;
+}
+
+void TriggerPendingReedit(PCUITEMID_CHILD pidl,
+                          const std::wstring& keyLower,
+                          bool hasPos,
+                          POINT targetPos) {
+    if (!pidl || g_unloading.load()) {
+        ClearPendingReedit();
+        return;
+    }
+    PITEMID_CHILD cloned = ILCloneChild(pidl);
+    if (!cloned) {
+        ClearPendingReedit();
+        return;
+    }
+    std::wstring keyCopy = keyLower;
+    ClearPendingReedit();
+
+    HWND hMsg = g_hMsgWnd.load();
+    if (!hMsg || g_unloading.load()) {
+        CoTaskMemFree(cloned);
+        return;
+    }
+
+    g_pendingReeditPidl = cloned;
+    g_pendingReeditPos = targetPos;
+    g_pendingReeditHasPos = hasPos;
+    g_reeditSuppressKeyLower = std::move(keyCopy);
+    g_reeditSuppressExpireTick = GetTickCount64() + 2000;
+    if (!PostMessageW(hMsg, WM_APP_REEDIT_ITEM, 0, 0)) {
+        CoTaskMemFree(g_pendingReeditPidl);
+        g_pendingReeditPidl = nullptr;
+        g_pendingReeditPos = {};
+        g_pendingReeditHasPos = false;
+    }
+}
+
+void TriggerPendingReeditFallbackIfActive() {
+    if (g_pendingReeditItemKeyLower.empty()) {
+        return;
+    }
+    PITEMID_CHILD fallbackPidl = g_pendingReeditFallbackPidl;
+    g_pendingReeditFallbackPidl = nullptr;
+    std::wstring keyCopy = g_pendingReeditItemKeyLower;
+    ClearPendingReedit();
+
+    if (!fallbackPidl || g_unloading.load()) {
+        if (fallbackPidl) {
+            CoTaskMemFree(fallbackPidl);
+        }
+        return;
+    }
+
+    HWND hMsg = g_hMsgWnd.load();
+    if (!hMsg) {
+        CoTaskMemFree(fallbackPidl);
+        return;
+    }
+
+    g_pendingReeditPidl = fallbackPidl;
+    g_pendingReeditPos = {};
+    g_pendingReeditHasPos = false;
+    g_reeditSuppressKeyLower = keyCopy;
+    g_reeditSuppressExpireTick = GetTickCount64() + 2000;
+    Wh_Log(L"Re-opening label edit in place for [%ls] (fallback)",
+           keyCopy.c_str());
+    if (!PostMessageW(hMsg, WM_APP_REEDIT_ITEM, 0, 0)) {
+        CoTaskMemFree(g_pendingReeditPidl);
+        g_pendingReeditPidl = nullptr;
+    }
+}
+
+HRESULT STDMETHODCALLTYPE ShellViewSelectItem_Hook(IShellView* pThis,
+                                                   PCUITEMID_CHILD pidlItem,
+                                                   SVSIF uFlags) {
+    bool anchorBeforeEdit = false;
+    if (!g_unloading.load() && !g_inSelfPositioning &&
+        IsDesktopComObject(pThis) && ((uFlags & SVSI_EDIT) != 0) &&
+        pidlItem != nullptr) {
+        ComPtr<IFolderView> spFv;
+        ComPtr<IShellFolder> spFolder;
+        if (SUCCEEDED(pThis->QueryInterface(IID_PPV_ARGS(spFv.Put()))) &&
+            spFv &&
+            SUCCEEDED(spFv->GetFolder(IID_PPV_ARGS(spFolder.Put()))) &&
+            spFolder) {
+            std::wstring name = GetPidlItemName(spFolder.Get(), pidlItem);
+            if (!name.empty()) {
+                if (ShouldExcludeShellEditItem(name)) {
+                    MarkNameExcluded(name, kShellExplicitExcludeTtlMs,
+                                     L"IShellView::SelectItem(SVSI_EDIT)");
+                } else {
+                    anchorBeforeEdit = true;
+                }
+            }
+        }
+    }
+    if (anchorBeforeEdit) {
+        SyncNewItemsBeforeInlineEdit();
+    }
+    return g_origShellViewSelectItem(pThis, pidlItem, uFlags);
+}
+
 HRESULT STDMETHODCALLTYPE ShellViewRefresh_Hook(IShellView* pThis) {
     if (!g_unloading.load() && IsDesktopComObject(pThis)) {
         Wh_Log(L"Desktop IShellView::Refresh intercepted");
-        ClearAnchoredGuards();
+        ExtendAnchoredGuardsForRefresh();
+        g_pidlMetaCache.clear();
         MarkDesktopViewRefresh();
         struct ScopedRefreshFlag {
             bool prev = false;
@@ -1623,6 +2001,9 @@ HRESULT STDMETHODCALLTYPE ShellViewRefresh_Hook(IShellView* pThis) {
             ~ScopedRefreshFlag() {
                 g_inViewRefresh = prev;
                 MarkDesktopViewRefresh();
+                if (!g_recentAnchoredGuards.empty()) {
+                    ScheduleDesktopSync(kViewRefreshRetryMs);
+                }
             }
         } guard;
         return g_origShellViewRefresh(pThis);
@@ -1630,12 +2011,15 @@ HRESULT STDMETHODCALLTYPE ShellViewRefresh_Hook(IShellView* pThis) {
     return g_origShellViewRefresh(pThis);
 }
 
-bool InstallDesktopComHooks(IShellView* pView, HWND hDefView, HWND hListView) {
-    if (g_comHooksInstalled.load()) {
-        return true;
+bool InstallDesktopComHooks(IShellView* pView,
+                            HWND hDefView,
+                            HWND hListView,
+                            bool allowRebind = false) {
+    if (!allowRebind && g_comHooksInstalled.load()) {
+        return false;
     }
 
-    bool anyHookRegistered = false;
+    bool anyNewHookRegistered = false;
 
     // 1. Direct in-process IDropTarget registered on desktop SysListView32
     //    (e.g. CListViewHost) and SHELLDLL_DefView via RegisterDragDrop.
@@ -1646,7 +2030,7 @@ bool InstallDesktopComHooks(IShellView* pView, HWND hDefView, HWND hListView) {
             g_lvDropTargetPtr.store(pLvDrop);
             if (RegisterUniqueDropHook(pLvDrop, L"SysListView32.OleDropTarget",
                                        /*isDesktopViewDrop=*/true)) {
-                anyHookRegistered = true;
+                anyNewHookRegistered = true;
             }
         }
     }
@@ -1657,7 +2041,7 @@ bool InstallDesktopComHooks(IShellView* pView, HWND hDefView, HWND hListView) {
             g_defViewDropTargetPtr.store(pDefDrop);
             if (RegisterUniqueDropHook(pDefDrop, L"DefView.OleDropTarget",
                                        /*isDesktopViewDrop=*/true)) {
-                anyHookRegistered = true;
+                anyNewHookRegistered = true;
             }
         }
     }
@@ -1671,7 +2055,7 @@ bool InstallDesktopComHooks(IShellView* pView, HWND hDefView, HWND hListView) {
             if (RegisterUniqueDropHook(spDropTarget.Get(),
                                        L"DesktopView.IDropTarget",
                                        /*isDesktopViewDrop=*/true)) {
-                anyHookRegistered = true;
+                anyNewHookRegistered = true;
             }
         }
     }
@@ -1689,59 +2073,68 @@ bool InstallDesktopComHooks(IShellView* pView, HWND hDefView, HWND hListView) {
                 if (RegisterUniqueDropHook(spFolderDrop.Get(),
                                            L"DesktopFolder.CreateViewObject",
                                            /*isDesktopViewDrop=*/false)) {
-                    anyHookRegistered = true;
+                    anyNewHookRegistered = true;
                 }
             }
         }
     }
 
     if (pView) {
-
         // 4. IFolderView::SelectAndPositionItems (skip COM proxy stubs).
-        ComPtr<IFolderView> spFolderView;
-        if (SUCCEEDED(pView->QueryInterface(IID_PPV_ARGS(spFolderView.Put()))) &&
-            spFolderView) {
-            void** vtbl = *reinterpret_cast<void***>(spFolderView.Get());
-            void* targetAddr = vtbl[kVtblIdx_IFolderView_SelectAndPositionItems];
-            std::wstring modName;
-            if (targetAddr && !IsAddressInComProxyModule(targetAddr, &modName)) {
-                auto targetPosItems =
-                    reinterpret_cast<SelectAndPositionItemsFn>(targetAddr);
-                if (WindhawkUtils::SetFunctionHook(
-                        targetPosItems, SelectAndPositionItems_Hook,
-                        &g_origSelectAndPositionItems)) {
-                    Wh_Log(
-                        L"Hooked IFolderView::SelectAndPositionItems in %ls at "
-                        L"%p",
-                        modName.c_str(), targetAddr);
-                    anyHookRegistered = true;
+        if (!g_origSelectAndPositionItems) {
+            ComPtr<IFolderView> spFolderView;
+            if (SUCCEEDED(
+                    pView->QueryInterface(IID_PPV_ARGS(spFolderView.Put()))) &&
+                spFolderView) {
+                void** vtbl = *reinterpret_cast<void***>(spFolderView.Get());
+                void* targetAddr =
+                    vtbl[kVtblIdx_IFolderView_SelectAndPositionItems];
+                std::wstring modName;
+                if (targetAddr &&
+                    !IsAddressInComProxyModule(targetAddr, &modName)) {
+                    auto targetPosItems =
+                        reinterpret_cast<SelectAndPositionItemsFn>(targetAddr);
+                    if (WindhawkUtils::SetFunctionHook(
+                            targetPosItems, SelectAndPositionItems_Hook,
+                            &g_origSelectAndPositionItems)) {
+                        Wh_Log(
+                            L"Hooked IFolderView::SelectAndPositionItems in "
+                            L"%ls at %p",
+                            modName.c_str(), targetAddr);
+                        anyNewHookRegistered = true;
+                    }
                 }
             }
         }
 
         // 5. IShellView2::SelectAndPositionItem (skip COM proxy stubs).
-        ComPtr<IShellView2> spShellView2;
-        if (SUCCEEDED(pView->QueryInterface(IID_PPV_ARGS(spShellView2.Put()))) &&
-            spShellView2) {
-            void** vtbl = *reinterpret_cast<void***>(spShellView2.Get());
-            void* targetAddr = vtbl[kVtblIdx_IShellView2_SelectAndPositionItem];
-            std::wstring modName;
-            if (targetAddr && !IsAddressInComProxyModule(targetAddr, &modName)) {
-                auto targetPosItem =
-                    reinterpret_cast<SelectAndPositionItemFn>(targetAddr);
-                if (WindhawkUtils::SetFunctionHook(
-                        targetPosItem, SelectAndPositionItem_Hook,
-                        &g_origSelectAndPositionItem)) {
-                    Wh_Log(
-                        L"Hooked IShellView2::SelectAndPositionItem in %ls at "
-                        L"%p",
-                        modName.c_str(), targetAddr);
-                    anyHookRegistered = true;
+        if (!g_origSelectAndPositionItem) {
+            ComPtr<IShellView2> spShellView2;
+            if (SUCCEEDED(
+                    pView->QueryInterface(IID_PPV_ARGS(spShellView2.Put()))) &&
+                spShellView2) {
+                void** vtbl = *reinterpret_cast<void***>(spShellView2.Get());
+                void* targetAddr =
+                    vtbl[kVtblIdx_IShellView2_SelectAndPositionItem];
+                std::wstring modName;
+                if (targetAddr &&
+                    !IsAddressInComProxyModule(targetAddr, &modName)) {
+                    auto targetPosItem =
+                        reinterpret_cast<SelectAndPositionItemFn>(targetAddr);
+                    if (WindhawkUtils::SetFunctionHook(
+                            targetPosItem, SelectAndPositionItem_Hook,
+                            &g_origSelectAndPositionItem)) {
+                        Wh_Log(
+                            L"Hooked IShellView2::SelectAndPositionItem in %ls "
+                            L"at %p",
+                            modName.c_str(), targetAddr);
+                        anyNewHookRegistered = true;
+                    }
                 }
             }
         }
         // 6. IShellView::Refresh (detect right-click Refresh / F5 view resets).
-        {
+        if (!g_origShellViewRefresh) {
             void** vtbl = *reinterpret_cast<void***>(pView);
             void* targetAddr =
                 vtbl ? vtbl[kVtblIdx_IShellView_Refresh] : nullptr;
@@ -1754,52 +2147,35 @@ bool InstallDesktopComHooks(IShellView* pView, HWND hDefView, HWND hListView) {
                                                    &g_origShellViewRefresh)) {
                     Wh_Log(L"Hooked IShellView::Refresh in %ls at %p",
                            modName.c_str(), targetAddr);
-                    anyHookRegistered = true;
+                    anyNewHookRegistered = true;
+                }
+            }
+        }
+        // 7. IShellView::SelectItem (intercept SVSI_EDIT invoked via
+        //    IShellView directly, e.g. Win11 Compress / SendTo zipfldr).
+        if (!g_origShellViewSelectItem) {
+            void** vtbl = *reinterpret_cast<void***>(pView);
+            void* targetAddr =
+                vtbl ? vtbl[kVtblIdx_IShellView_SelectItem] : nullptr;
+            std::wstring modName;
+            if (targetAddr && !IsAddressInComProxyModule(targetAddr, &modName)) {
+                auto targetSelectItem =
+                    reinterpret_cast<ShellViewSelectItemFn>(targetAddr);
+                if (WindhawkUtils::SetFunctionHook(
+                        targetSelectItem, ShellViewSelectItem_Hook,
+                        &g_origShellViewSelectItem)) {
+                    Wh_Log(L"Hooked IShellView::SelectItem in %ls at %p",
+                           modName.c_str(), targetAddr);
+                    anyNewHookRegistered = true;
                 }
             }
         }
     }
 
-    g_comHooksInstalled.store(anyHookRegistered);
-    return anyHookRegistered;
-}
-
-// ============================================================================
-// Auto-Arrange Control (Requirement 4)
-// ============================================================================
-
-void EnsureAutoArrangeDisabledIfNeeded(IFolderView2* pFolderView2) {
-    if (!pFolderView2) {
-        return;
+    if (anyNewHookRegistered) {
+        g_comHooksInstalled.store(true);
     }
-    ModSettings settings = GetSettingsCopy();
-    int alreadyDone = Wh_GetIntValue(kFirstLoadValueName, 0);
-    if (alreadyDone != 0 && !settings.disableAutoArrangeOnEveryLoad) {
-        return;
-    }
-
-    DWORD flags = 0;
-    HRESULT hr = pFolderView2->GetCurrentFolderFlags(&flags);
-    if (FAILED(hr)) {
-        Wh_Log(L"GetCurrentFolderFlags failed: 0x%08lX", hr);
-        return;
-    }
-
-    if ((flags & FWF_AUTOARRANGE) != 0) {
-        hr = pFolderView2->SetCurrentFolderFlags(FWF_AUTOARRANGE, 0);
-        if (SUCCEEDED(hr)) {
-            Wh_Log(L"Disabled desktop Auto Arrange (FWF_AUTOARRANGE cleared)");
-            Wh_SetIntValue(kFirstLoadValueName, 1);
-        } else {
-            Wh_Log(L"SetCurrentFolderFlags(FWF_AUTOARRANGE, 0) failed: 0x%08lX",
-                   hr);
-        }
-    } else {
-        Wh_Log(L"Desktop Auto Arrange is already disabled");
-        if (alreadyDone == 0) {
-            Wh_SetIntValue(kFirstLoadValueName, 1);
-        }
-    }
+    return anyNewHookRegistered;
 }
 
 // ============================================================================
@@ -1814,6 +2190,17 @@ void FreeDesktopItems(std::vector<DesktopItemInfo>& items) {
         }
     }
     items.clear();
+}
+
+std::string MakePidlCacheKey(PCUITEMID_CHILD pidl) {
+    if (!pidl) {
+        return {};
+    }
+    UINT size = ILGetSize(pidl);
+    if (size <= sizeof(USHORT)) {
+        return {};
+    }
+    return std::string(reinterpret_cast<const char*>(pidl), size);
 }
 
 bool EnumerateDesktopItems(IFolderView2* pFolderView2,
@@ -1846,21 +2233,46 @@ bool EnumerateDesktopItems(IFolderView2* pFolderView2,
         if (FAILED(pFolderView2->Item(i, &pidl)) || !pidl) {
             continue;
         }
+
+        POINT pt{};
+        bool hasPos = SUCCEEDED(pFolderView2->GetItemPosition(pidl, &pt));
+
+        std::string pidlKey = MakePidlCacheKey(pidl);
+        auto cacheIt =
+            !pidlKey.empty() ? g_pidlMetaCache.find(pidlKey) : g_pidlMetaCache.end();
+
+        if (cacheIt != g_pidlMetaCache.end()) {
+            const CachedPidlMeta& meta = cacheIt->second;
+            DesktopItemInfo info;
+            info.key = meta.key;
+            info.displayName = meta.displayName;
+            info.fullPath = meta.fullPath;
+            info.pos = pt;
+            info.hasPos = hasPos;
+            info.isFileSystem = meta.isFileSystem;
+            info.isDirectory = meta.isDirectory;
+            info.viewIndex = i;
+            info.pidl = pidl;
+            outItems.push_back(std::move(info));
+            continue;
+        }
+
         std::wstring name = GetPidlItemName(pFolder, pidl);
         if (name.empty()) {
             CoTaskMemFree(pidl);
             continue;
         }
-        POINT pt{};
-        bool hasPos = SUCCEEDED(pFolderView2->GetItemPosition(pidl, &pt));
         std::wstring key = ToLower(name);
 
-        SFGAOF attrs = SFGAO_FILESYSTEM;
+        SFGAOF attrs = SFGAO_FILESYSTEM | SFGAO_FOLDER | SFGAO_STREAM;
         PCUITEMID_CHILD pidlConst = pidl;
         bool isFs = (key.rfind(L"::{", 0) != 0);
+        bool isDir = false;
         if (isFs &&
             SUCCEEDED(pFolder->GetAttributesOf(1, &pidlConst, &attrs))) {
             isFs = (attrs & SFGAO_FILESYSTEM) != 0;
+            isDir = isFs && ((attrs & SFGAO_FOLDER) != 0) &&
+                    ((attrs & SFGAO_STREAM) == 0);
         }
 
         std::wstring fullPath;
@@ -1877,6 +2289,12 @@ bool EnumerateDesktopItems(IFolderView2* pFolderView2,
             }
         }
 
+        if (!pidlKey.empty()) {
+            g_pidlMetaCache.emplace(
+                std::move(pidlKey),
+                CachedPidlMeta{key, name, fullPath, isFs, isDir});
+        }
+
         DesktopItemInfo info;
         info.key = std::move(key);
         info.displayName = std::move(name);
@@ -1884,9 +2302,28 @@ bool EnumerateDesktopItems(IFolderView2* pFolderView2,
         info.pos = pt;
         info.hasPos = hasPos;
         info.isFileSystem = isFs;
+        info.isDirectory = isDir;
+        info.viewIndex = i;
         info.pidl = pidl;
         outItems.push_back(std::move(info));
     }
+
+    // Periodically prune stale entries from deleted/renamed PIDLs.
+    if (g_pidlMetaCache.size() > outItems.size() * 2 + 64) {
+        std::unordered_map<std::string, CachedPidlMeta> compacted;
+        compacted.reserve(outItems.size());
+        for (const auto& item : outItems) {
+            std::string pidlKey = MakePidlCacheKey(item.pidl);
+            if (!pidlKey.empty()) {
+                auto it = g_pidlMetaCache.find(pidlKey);
+                if (it != g_pidlMetaCache.end()) {
+                    compacted.emplace(std::move(pidlKey), std::move(it->second));
+                }
+            }
+        }
+        g_pidlMetaCache.swap(compacted);
+    }
+
     return true;
 }
 
@@ -1953,7 +2390,7 @@ RECT GetPrimaryDesktopWorkAreaInListViewCoords(HWND hListView) {
 DesktopGridMetrics ComputeDesktopGridMetrics(
     IFolderView2* pFolderView2,
     HWND hListView,
-    const std::vector<DesktopItemInfo>& existingItems) {
+    const std::vector<POINT>& calibrationPositions) {
     DesktopGridMetrics grid{};
     if (!pFolderView2) {
         return grid;
@@ -1979,6 +2416,8 @@ DesktopGridMetrics ComputeDesktopGridMetrics(
 
     grid.cellW = spacing.x;
     grid.cellH = spacing.y;
+    g_lastGridCellW.store(grid.cellW, std::memory_order_relaxed);
+    g_lastGridCellH.store(grid.cellH, std::memory_order_relaxed);
     grid.workArea = GetPrimaryDesktopWorkAreaInListViewCoords(hListView);
 
     long workW = grid.workArea.right - grid.workArea.left;
@@ -1994,15 +2433,13 @@ DesktopGridMetrics ComputeDesktopGridMetrics(
     // inside this work area using modal modulo offset.
     std::map<int, int> remXFreq;
     std::map<int, int> remYFreq;
-    for (const auto& item : existingItems) {
-        if (!item.hasPos || item.pos.x < grid.workArea.left ||
-            item.pos.x >= grid.workArea.right ||
-            item.pos.y < grid.workArea.top ||
-            item.pos.y >= grid.workArea.bottom) {
+    for (const POINT& pos : calibrationPositions) {
+        if (pos.x < grid.workArea.left || pos.x >= grid.workArea.right ||
+            pos.y < grid.workArea.top || pos.y >= grid.workArea.bottom) {
             continue;
         }
-        int rx = static_cast<int>(item.pos.x - grid.workArea.left) % grid.cellW;
-        int ry = static_cast<int>(item.pos.y - grid.workArea.top) % grid.cellH;
+        int rx = static_cast<int>(pos.x - grid.workArea.left) % grid.cellW;
+        int ry = static_cast<int>(pos.y - grid.workArea.top) % grid.cellH;
         if (rx < 0) rx += grid.cellW;
         if (ry < 0) ry += grid.cellH;
         remXFreq[rx]++;
@@ -2105,8 +2542,9 @@ std::optional<POINT> FindNextAvailableSlot(
         return std::nullopt;
     }
 
+    bool hasCapLimit = settings.columnCapacity > 0;
     int effectiveRows = grid.gridRows;
-    if (settings.columnCapacity > 0) {
+    if (hasCapLimit) {
         effectiveRows = std::min(settings.columnCapacity, grid.gridRows);
     }
     if (effectiveRows < 1) {
@@ -2121,7 +2559,30 @@ std::optional<POINT> FindNextAvailableSlot(
 
     for (int col : colOrder) {
         int slotX = grid.originX + col * grid.cellW;
-        for (int row = 0; row < effectiveRows; ++row) {
+        if (!hasCapLimit) {
+            for (int row = 0; row < effectiveRows; ++row) {
+                int slotY = grid.originY + row * grid.cellH;
+                bool occupied = false;
+                for (const POINT& pt : occupiedPositions) {
+                    if (std::abs(pt.x - slotX) < collideThreshX &&
+                        std::abs(pt.y - slotY) < collideThreshY) {
+                        occupied = true;
+                        break;
+                    }
+                }
+                if (!occupied) {
+                    return POINT{slotX, slotY};
+                }
+            }
+            continue;
+        }
+
+        // Enforce both: (1) total occupied slots across the entire column
+        // stays below effectiveRows, and (2) newly anchored items land within
+        // rows [0, effectiveRows).
+        int colOccupiedSlots = 0;
+        std::optional<POINT> firstFreeSlot;
+        for (int row = 0; row < grid.gridRows; ++row) {
             int slotY = grid.originY + row * grid.cellH;
             bool occupied = false;
             for (const POINT& pt : occupiedPositions) {
@@ -2131,9 +2592,17 @@ std::optional<POINT> FindNextAvailableSlot(
                     break;
                 }
             }
-            if (!occupied) {
-                return POINT{slotX, slotY};
+            if (occupied) {
+                colOccupiedSlots++;
+                if (colOccupiedSlots >= effectiveRows) {
+                    break;
+                }
+            } else if (row < effectiveRows && !firstFreeSlot.has_value()) {
+                firstFreeSlot = POINT{slotX, slotY};
             }
+        }
+        if (colOccupiedSlots < effectiveRows && firstFreeSlot.has_value()) {
+            return *firstFreeSlot;
         }
     }
 
@@ -2155,10 +2624,13 @@ void ScheduleDesktopSync(UINT delayMs) {
 void PostImmediateDesktopSync() {
     g_pendingAnchorCheck.store(true, std::memory_order_release);
     HWND hMsg = g_hMsgWnd.load();
-    if (!hMsg || g_unloading.load()) {
+    if (!hMsg || g_unloading.load() ||
+        g_syncQueued.exchange(true, std::memory_order_acq_rel)) {
         return;
     }
-    PostMessageW(hMsg, WM_APP_SYNC_NOW, 0, 0);
+    if (!PostMessageW(hMsg, WM_APP_SYNC_NOW, 0, 0)) {
+        g_syncQueued.store(false, std::memory_order_release);
+    }
 }
 
 void SetPendingFlushTimer(bool enable) {
@@ -2208,6 +2680,119 @@ void ClearAnchoredGuards() {
     }
     g_recentAnchoredGuards.clear();
     SetGuardCheckTimer(false);
+}
+
+void ExtendAnchoredGuardsForRefresh() {
+    if (g_recentAnchoredGuards.empty()) {
+        return;
+    }
+    ULONGLONG minExpire = GetTickCount64() + kViewRefreshWindowMs + 1500;
+    for (auto& g : g_recentAnchoredGuards) {
+        if (g.expireTick < minExpire) {
+            g.expireTick = minExpire;
+        }
+        g.reassertCount = 0;
+    }
+    SetGuardCheckTimer(true);
+}
+
+void RemoveAnchoredGuardByKey(const std::wstring& keyLower) {
+    if (keyLower.empty() || g_recentAnchoredGuards.empty()) {
+        return;
+    }
+    for (auto it = g_recentAnchoredGuards.begin();
+         it != g_recentAnchoredGuards.end();) {
+        if (it->key == keyLower) {
+            if (it->pidl) {
+                CoTaskMemFree(it->pidl);
+            }
+            it = g_recentAnchoredGuards.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (g_recentAnchoredGuards.empty()) {
+        SetGuardCheckTimer(false);
+    }
+}
+
+PITEMID_CHILD FindCurrentPidlByKey(IFolderView2* pFolderView2,
+                                   const std::wstring& keyLower) {
+    if (!pFolderView2 || keyLower.empty()) {
+        return nullptr;
+    }
+    IShellFolder* pFolder = nullptr;
+    ComPtr<IShellFolder> spFolderLocal;
+    if (pFolderView2 == g_cachedFolderView2.Get() && g_cachedDesktopFolder) {
+        pFolder = g_cachedDesktopFolder.Get();
+    } else if (SUCCEEDED(pFolderView2->GetFolder(
+                   IID_PPV_ARGS(spFolderLocal.Put()))) &&
+               spFolderLocal) {
+        pFolder = spFolderLocal.Get();
+    }
+    if (!pFolder) {
+        return nullptr;
+    }
+
+    int count = 0;
+    if (FAILED(pFolderView2->ItemCount(SVGIO_ALLVIEW, &count)) || count <= 0) {
+        return nullptr;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        PITEMID_CHILD pidl = nullptr;
+        if (FAILED(pFolderView2->Item(i, &pidl)) || !pidl) {
+            continue;
+        }
+        std::wstring itemKey;
+        std::string pidlKey = MakePidlCacheKey(pidl);
+        if (!pidlKey.empty()) {
+            auto cacheIt = g_pidlMetaCache.find(pidlKey);
+            if (cacheIt != g_pidlMetaCache.end()) {
+                itemKey = cacheIt->second.key;
+            }
+        }
+        if (itemKey.empty()) {
+            itemKey = ToLower(GetPidlItemName(pFolder, pidl));
+        }
+        if (itemKey == keyLower) {
+            return pidl;
+        }
+        CoTaskMemFree(pidl);
+    }
+    return nullptr;
+}
+
+void ClearAnchoredGuardAtClientPoint(HWND hListView, POINT clientPt) {
+    if (g_recentAnchoredGuards.empty() || !hListView || !IsWindow(hListView)) {
+        return;
+    }
+    LVHITTESTINFO hti{};
+    hti.pt = clientPt;
+    int hit = static_cast<int>(
+        SendMessageW(hListView, LVM_HITTEST, 0, reinterpret_cast<LPARAM>(&hti)));
+    if (hit < 0 || (hti.flags & LVHT_ONITEM) == 0) {
+        return;
+    }
+    if (IFolderView2* pFv2 = GetDesktopFolderView2Cached()) {
+        IShellFolder* pFolder = g_cachedDesktopFolder.Get();
+        ComPtr<IShellFolder> spFolderLocal;
+        if (!pFolder &&
+            SUCCEEDED(pFv2->GetFolder(IID_PPV_ARGS(spFolderLocal.Put()))) &&
+            spFolderLocal) {
+            pFolder = spFolderLocal.Get();
+        }
+        PITEMID_CHILD pidl = nullptr;
+        if (pFolder && SUCCEEDED(pFv2->Item(hit, &pidl)) && pidl) {
+            std::wstring key = ToLower(GetPidlItemName(pFolder, pidl));
+            CoTaskMemFree(pidl);
+            if (!key.empty()) {
+                RemoveAnchoredGuardByKey(key);
+                return;
+            }
+        }
+    }
+    ClearAnchoredGuards();
 }
 
 enum class DiskPresence {
@@ -2358,11 +2943,12 @@ void InvalidateIconSlotRect(HWND hListView,
 
 void CheckAnchoredGuardsBeforePaint(HWND hListView, IFolderView2* pFolderView2) {
     if (g_recentAnchoredGuards.empty() || !pFolderView2 ||
-        g_inSelfPositioning) {
+        g_inSelfPositioning || g_inViewRefresh) {
         return;
     }
 
     ULONGLONG now = GetTickCount64();
+    bool refreshActive = IsDesktopViewRefreshActive(now);
 
     // If user enabled Auto Arrange, release all guards immediately.
     DWORD folderFlags = 0;
@@ -2390,10 +2976,28 @@ void CheckAnchoredGuardsBeforePaint(HWND hListView, IFolderView2* pFolderView2) 
 
         POINT curPos{};
         if (FAILED(pFolderView2->GetItemPosition(g.pidl, &curPos))) {
-            CoTaskMemFree(g.pidl);
-            g_recentAnchoredGuards.erase(g_recentAnchoredGuards.begin() +
-                                         static_cast<ptrdiff_t>(i));
-            continue;
+            // PIDL may have changed after extraction finished writing metadata
+            // or after a desktop view refresh: look up the current PIDL by key.
+            PITEMID_CHILD refreshed = FindCurrentPidlByKey(pFolderView2, g.key);
+            if (refreshed &&
+                SUCCEEDED(pFolderView2->GetItemPosition(refreshed, &curPos))) {
+                CoTaskMemFree(g.pidl);
+                g.pidl = refreshed;
+            } else {
+                if (refreshed) {
+                    CoTaskMemFree(refreshed);
+                }
+                if (refreshActive ||
+                    CheckKnownDesktopItemOnDisk(g.key) !=
+                        DiskPresence::NotFound) {
+                    ++i;
+                    continue;
+                }
+                CoTaskMemFree(g.pidl);
+                g_recentAnchoredGuards.erase(g_recentAnchoredGuards.begin() +
+                                             static_cast<ptrdiff_t>(i));
+                continue;
+            }
         }
 
         if (std::abs(curPos.x - g.targetPos.x) > g.tolX ||
@@ -2466,7 +3070,9 @@ void ConsumeFsEventsOnDesktopThread(const ModSettings& settings, ULONGLONG now) 
             case FsEventType::Removed: {
                 if (!ev.name1.empty()) {
                     g_pendingViewItems.erase(ev.name1);
-                    if (g_knownItems.find(ev.name1) != g_knownItems.end()) {
+                    bool wasDir = (g_knownDirectories.erase(ev.name1) > 0);
+                    if (!wasDir &&
+                        g_knownItems.find(ev.name1) != g_knownItems.end()) {
                         g_recentlyRemovedKnown[ev.name1] =
                             now + kRecentRemovedKnownTtlMs;
                     }
@@ -2480,15 +3086,23 @@ void ConsumeFsEventsOnDesktopThread(const ModSettings& settings, ULONGLONG now) 
                 bool oldWasKnown =
                     (g_knownItems.find(ev.name1) != g_knownItems.end());
                 if (oldWasKnown) {
+                    bool wasDir = (g_knownDirectories.erase(ev.name1) > 0);
                     g_knownItems.erase(ev.name1);
                     g_knownItemPaths.erase(ev.name1);
-                    if (settings.ignoreTempFiles &&
-                        IsTemporaryFileName(ev.name2)) {
-                        // Likely atomic ReplaceFile moving original to temp.
+                    // Record old name for files regardless of whether ev.name2
+                    // looks temporary (e.g. .bak / .orig backups during atomic
+                    // save). Skip for directories so re-extracting a deleted or
+                    // renamed folder is never mistaken for an atomic overwrite.
+                    if (!wasDir) {
                         g_recentlyRemovedKnown[ev.name1] =
                             now + kRecentRemovedKnownTtlMs;
-                    } else {
+                    }
+                    if (!settings.ignoreTempFiles ||
+                        !IsTemporaryFileName(ev.name2)) {
                         g_knownItems.insert(ev.name2);
+                        if (wasDir) {
+                            g_knownDirectories.insert(ev.name2);
+                        }
                         g_pendingViewItems.erase(ev.name2);
                         Wh_Log(L"FS rename tracked (existing): [%ls] -> [%ls]",
                                ev.name1.c_str(), ev.name2.c_str());
@@ -2589,7 +3203,37 @@ bool IsListViewItemSelectedOrEditing(HWND hListView,
     return false;
 }
 
-void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
+void AddDiskEntriesToBaseline(const std::wstring& dirLower,
+                              bool ignoreTempFiles) {
+    if (dirLower.empty()) {
+        return;
+    }
+    WIN32_FIND_DATAW fd{};
+    HANDLE hFind = FindFirstFileExW((dirLower + L"\\*").c_str(), FindExInfoBasic,
+                                    &fd, FindExSearchNameMatch, nullptr, 0);
+    if (hFind == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 ||
+            wcscmp(fd.cFileName, L"..") == 0 ||
+            _wcsicmp(fd.cFileName, L"desktop.ini") == 0) {
+            continue;
+        }
+        std::wstring key = ToLower(fd.cFileName);
+        if (ignoreTempFiles && IsTemporaryFileName(key)) {
+            continue;
+        }
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            g_knownDirectories.insert(key);
+        }
+        g_knownItemPaths.try_emplace(key, dirLower + L"\\" + key);
+        g_knownItems.insert(std::move(key));
+    } while (FindNextFileW(hFind, &fd));
+    FindClose(hFind);
+}
+
+void SyncDesktopAndAnchorNewItems(bool fromPrePaint) {
     if (g_unloading.load() || g_inViewRefresh) {
         return;
     }
@@ -2599,10 +3243,6 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
     if (!pFolderView2) {
         Wh_Log(L"GetDesktopFolderView2Cached failed");
         return;
-    }
-
-    if (!g_baselineLoaded.load()) {
-        EnsureAutoArrangeDisabledIfNeeded(pFolderView2);
     }
 
     ModSettings settings = GetSettingsCopy();
@@ -2629,29 +3269,43 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
             SendMessageW(hListView, LVM_GETITEMCOUNT, 0, 0));
     }
 
-    // Initial baseline snapshot: record existing items without moving anything.
+    // Initial baseline snapshot: record existing items from both the view and
+    // the desktop folders on disk without moving anything, so icons that finish
+    // loading later (or hidden files shown later) are never treated as new.
     if (!g_baselineLoaded.load()) {
         g_knownItems.clear();
         g_knownItemPaths.clear();
+        g_knownDirectories.clear();
         g_knownVirtualItems.clear();
         for (const auto& item : allItems) {
+            if (item.isFileSystem && settings.ignoreTempFiles &&
+                IsTemporaryFileName(item.key)) {
+                continue;
+            }
             g_knownItems.insert(item.key);
             if (item.isFileSystem) {
                 if (!item.fullPath.empty()) {
                     g_knownItemPaths[item.key] = item.fullPath;
                 }
+                if (item.isDirectory) {
+                    g_knownDirectories.insert(item.key);
+                }
             } else {
                 g_knownVirtualItems.insert(item.key);
             }
         }
+        AddDiskEntriesToBaseline(g_desktopUserDirLower,
+                                 settings.ignoreTempFiles);
+        AddDiskEntriesToBaseline(g_desktopPublicDirLower,
+                                 settings.ignoreTempFiles);
         g_lastObservedLvCount =
             (curLvCount >= 0) ? curLvCount : static_cast<int>(allItems.size());
         g_pendingViewItems.clear();
         g_viewIncompleteStartTick = 0;
         g_pendingAnchorCheck.store(false, std::memory_order_release);
         g_baselineLoaded.store(true);
-        Wh_Log(L"Initial desktop baseline captured: %zu items",
-               g_knownItems.size());
+        Wh_Log(L"Initial desktop baseline captured: %zu items (view=%zu)",
+               g_knownItems.size(), allItems.size());
         FreeDesktopItems(allItems);
         return;
     }
@@ -2670,8 +3324,14 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
             if (!item.fullPath.empty()) {
                 g_knownItemPaths[item.key] = item.fullPath;
             }
+            if (item.isDirectory) {
+                g_knownDirectories.insert(item.key);
+            } else {
+                g_knownDirectories.erase(item.key);
+            }
             g_knownVirtualItems.erase(item.key);
         } else {
+            g_knownDirectories.erase(item.key);
             g_knownVirtualItems.insert(item.key);
         }
 
@@ -2731,7 +3391,10 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
                 continue;
             }
 
-            g_recentlyRemovedKnown[*it] = now + kRecentRemovedKnownTtlMs;
+            bool wasDir = (g_knownDirectories.erase(*it) > 0);
+            if (!wasDir) {
+                g_recentlyRemovedKnown[*it] = now + kRecentRemovedKnownTtlMs;
+            }
             g_knownItemPaths.erase(*it);
             it = g_knownItems.erase(it);
         } else {
@@ -2755,7 +3418,17 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
         g_lastObservedLvCount = curLvCount;
     }
 
+    if (!g_pendingReeditItemKeyLower.empty() &&
+        now > g_pendingReeditExpireTick) {
+        TriggerPendingReeditFallbackIfActive();
+    }
+
     if (newItemIndices.empty()) {
+        if (!g_pendingReeditItemKeyLower.empty() &&
+            g_knownItems.find(g_pendingReeditItemKeyLower) !=
+                g_knownItems.end()) {
+            TriggerPendingReeditFallbackIfActive();
+        }
         // Still verify any recently anchored items in case the shell's async
         // layout engine tried to snap them back before painting.
         CheckAnchoredGuardsBeforePaint(hListView, pFolderView2);
@@ -2801,13 +3474,14 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
     // Collect existing (already known) items for grid calibration and occupancy.
     std::unordered_set<size_t> newIndexSet(newItemIndices.begin(),
                                            newItemIndices.end());
-    std::vector<DesktopItemInfo> calibrationItems;
+    std::vector<POINT> calibrationPositions;
     std::vector<POINT> occupiedPositions;
+    calibrationPositions.reserve(allItems.size());
     occupiedPositions.reserve(allItems.size());
 
     for (size_t i = 0; i < allItems.size(); ++i) {
         if (newIndexSet.find(i) == newIndexSet.end() && allItems[i].hasPos) {
-            calibrationItems.push_back(allItems[i]);  // Non-owning copy of pos
+            calibrationPositions.push_back(allItems[i].pos);
             occupiedPositions.push_back(allItems[i].pos);
         }
     }
@@ -2817,9 +3491,16 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
         }
     }
 
+    if (calibrationPositions.empty()) {
+        for (const auto& item : allItems) {
+            if (item.hasPos) {
+                calibrationPositions.push_back(item.pos);
+            }
+        }
+    }
+
     DesktopGridMetrics grid = ComputeDesktopGridMetrics(
-        pFolderView2, hListView,
-        calibrationItems.empty() ? allItems : calibrationItems);
+        pFolderView2, hListView, calibrationPositions);
 
     if (grid.valid) {
         Wh_Log(
@@ -2832,7 +3513,7 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
     }
 
     ULONGLONG contextGraceMs =
-        static_cast<ULONGLONG>(std::max(settings.anchorDelayMs, 250));
+        static_cast<ULONGLONG>(settings.anchorDelayMs);
     bool inContextMenuGrace =
         IsDesktopContextMenuGraceActive(now, contextGraceMs);
 
@@ -2855,6 +3536,9 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
 
         if (autoArrangeOn) {
             g_knownItems.insert(item.key);
+            if (item.key == g_pendingReeditItemKeyLower) {
+                TriggerPendingReeditFallbackIfActive();
+            }
             Wh_Log(L"Skip [%ls]: Auto Arrange is currently enabled",
                    item.displayName.c_str());
             if (item.hasPos) {
@@ -2869,18 +3553,28 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
             ListView_GetEditControl(hListView) != nullptr) {
             int focusedIdx = -1;
             if (SUCCEEDED(pFolderView2->GetFocusedItem(&focusedIdx)) &&
-                focusedIdx >= 0 &&
-                static_cast<size_t>(focusedIdx) < allItems.size()) {
-                if (allItems[static_cast<size_t>(focusedIdx)].key == item.key) {
-                    isEditingThis = true;
-                }
+                focusedIdx >= 0 && item.viewIndex == focusedIdx) {
+                isEditingThis = true;
             }
         }
 
         if (isEditingThis) {
-            g_knownItems.insert(item.key);
-            Wh_Log(L"Skip [%ls]: item is in inline label edit mode",
-                   item.displayName.c_str());
+            std::wstring editExcludeReason;
+            if (IsRecentBackgroundContextMenuActive() ||
+                IsItemExcluded(item.key, item.pos, /*isSelectedOrEditing=*/true,
+                               grid, &editExcludeReason)) {
+                g_knownItems.insert(item.key);
+                Wh_Log(L"Skip [%ls]: excluded item in inline label edit mode",
+                       item.displayName.c_str());
+            } else {
+                // Newly created item (e.g. archive created via right-click
+                // Compress) entered inline rename: wait until editing finishes
+                // before anchoring so we do not disrupt the user's rename box.
+                g_editingNewItemToAnchor = true;
+                g_labelEditShouldExclude = false;
+                Wh_Log(L"Defer [%ls]: new item in inline label edit mode",
+                       item.displayName.c_str());
+            }
             if (item.hasPos) {
                 occupiedPositions.push_back(item.pos);
             }
@@ -2894,6 +3588,9 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
         if (IsItemExcluded(item.key, item.pos, isSelected, grid,
                            &excludeReason)) {
             g_knownItems.insert(item.key);
+            if (item.key == g_pendingReeditItemKeyLower) {
+                TriggerPendingReeditFallbackIfActive();
+            }
             Wh_Log(L"Skip [%ls]: excluded by [%ls]", item.displayName.c_str(),
                    excludeReason.c_str());
             if (item.hasPos) {
@@ -2919,6 +3616,9 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
         auto slot = FindNextAvailableSlot(grid, settings, occupiedPositions);
         if (!slot.has_value()) {
             g_knownItems.insert(item.key);
+            if (item.key == g_pendingReeditItemKeyLower) {
+                TriggerPendingReeditFallbackIfActive();
+            }
             Wh_Log(L"Skip [%ls]: no available grid slot on desktop",
                    item.displayName.c_str());
             if (item.hasPos) {
@@ -2940,6 +3640,16 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
             batchPts.data(), SVSI_POSITIONITEM);
         g_inSelfPositioning = false;
 
+        auto scheduleReeditIfNeeded = [&](const DesktopItemInfo& item,
+                                          POINT targetPt) {
+            if (!g_pendingReeditItemKeyLower.empty() &&
+                now <= g_pendingReeditExpireTick &&
+                item.key == g_pendingReeditItemKeyLower && item.pidl) {
+                TriggerPendingReedit(item.pidl, item.key, /*hasPos=*/true,
+                                     targetPt);
+            }
+        };
+
         if (SUCCEEDED(batchHr)) {
             for (const auto& op : batchOps) {
                 const auto& item = allItems[op.itemIndex];
@@ -2957,6 +3667,7 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
                        item.displayName.c_str(),
                        fromPrePaint ? L"pre-paint" : L"sync", item.pos.x,
                        item.pos.y, op.targetPt.x, op.targetPt.y);
+                scheduleReeditIfNeeded(item, op.targetPt);
             }
         } else {
             // Fallback to per-item positioning if batch call fails.
@@ -2984,7 +3695,11 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
                            item.displayName.c_str(),
                            fromPrePaint ? L"pre-paint" : L"sync", item.pos.x,
                            item.pos.y, onePt.x, onePt.y);
+                    scheduleReeditIfNeeded(item, onePt);
                 } else {
+                    if (item.key == g_pendingReeditItemKeyLower) {
+                        TriggerPendingReeditFallbackIfActive();
+                    }
                     Wh_Log(L"SelectAndPositionItems failed for [%ls]: 0x%08lX",
                            item.displayName.c_str(), posHr);
                     retryAny = true;
@@ -3008,10 +3723,6 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint = false) {
         SetPendingFlushTimer(false);
     }
 
-    // Clear non-owning pidl copies in calibrationItems before freeing allItems.
-    for (auto& c : calibrationItems) {
-        c.pidl = nullptr;
-    }
     FreeDesktopItems(allItems);
 }
 
@@ -3023,6 +3734,29 @@ void RecordLabelEditByListViewIndex(HWND hListView, int iItem) {
     if (!hListView || iItem < 0) {
         return;
     }
+
+    // Prefer exact parsing name (including extension) via IFolderView2 so
+    // hidden-extension display names (e.g. "foo" for "foo.zip") cannot collide
+    // with an existing folder or file of the same stem (e.g. "foo").
+    std::wstring fullName;
+    if (IFolderView2* pFv2 = GetDesktopFolderView2Cached()) {
+        IShellFolder* pFolder = g_cachedDesktopFolder.Get();
+        ComPtr<IShellFolder> spFolderLocal;
+        if (!pFolder &&
+            SUCCEEDED(pFv2->GetFolder(IID_PPV_ARGS(spFolderLocal.Put()))) &&
+            spFolderLocal) {
+            pFolder = spFolderLocal.Get();
+        }
+        if (pFolder) {
+            PITEMID_CHILD pidl = nullptr;
+            if (SUCCEEDED(pFv2->Item(iItem, &pidl)) && pidl) {
+                fullName = GetPidlItemName(pFolder, pidl);
+                CoTaskMemFree(pidl);
+            }
+        }
+    }
+
+    std::wstring textName;
     WCHAR text[MAX_PATH] = {};
     LVITEMW lvi{};
     lvi.mask = LVIF_TEXT;
@@ -3032,29 +3766,43 @@ void RecordLabelEditByListViewIndex(HWND hListView, int iItem) {
     if (SendMessageW(hListView, LVM_GETITEMTEXTW, static_cast<WPARAM>(iItem),
                      reinterpret_cast<LPARAM>(&lvi)) > 0 &&
         text[0] != L'\0') {
-        MarkNameExcluded(text, kLabelEditExcludeTtlMs, L"LabelEdit");
+        textName = text;
     }
 
-    // Also resolve exact parsing name (including extension) via IFolderView2.
-    ComPtr<IFolderView2> spFv2;
-    ComPtr<IShellFolder> spFolder;
-    if (SUCCEEDED(AcquireDesktopFolderView2(spFv2)) && spFv2 &&
-        SUCCEEDED(spFv2->GetFolder(IID_PPV_ARGS(spFolder.Put()))) && spFolder) {
-        PITEMID_CHILD pidl = nullptr;
-        if (SUCCEEDED(spFv2->Item(iItem, &pidl)) && pidl) {
-            std::wstring fullName = GetPidlItemName(spFolder.Get(), pidl);
-            CoTaskMemFree(pidl);
-            if (!fullName.empty()) {
-                MarkNameExcluded(fullName, kLabelEditExcludeTtlMs,
-                                 L"LabelEdit(ParsingName)");
-            }
+    const std::wstring& primaryName = !fullName.empty() ? fullName : textName;
+    std::wstring keyLower = ToLower(ExtractFileNameFromPath(primaryName));
+    g_editingItemKeyLower = keyLower;
+
+    bool isKnownExisting =
+        !keyLower.empty() && g_knownItems.find(keyLower) != g_knownItems.end();
+    bool isBgContextNew = IsRecentBackgroundContextMenuActive();
+
+    if (isKnownExisting || isBgContextNew) {
+        g_labelEditShouldExclude = true;
+        g_editingNewItemToAnchor = false;
+        g_labelEditOrigExtLower = ExtractExtensionLower(keyLower);
+        if (!fullName.empty()) {
+            MarkNameExcluded(fullName, kLabelEditExcludeTtlMs,
+                             L"LabelEdit(ParsingName)");
+        } else if (!textName.empty()) {
+            MarkNameExcluded(textName, kLabelEditExcludeTtlMs, L"LabelEdit");
         }
+    } else {
+        // Non-background new item entering inline rename (e.g. right-click
+        // Compress to ZIP/7z/TAR): do NOT exclude it; wait until rename ends
+        // and then anchor it to the target column.
+        g_labelEditShouldExclude = false;
+        g_editingNewItemToAnchor = true;
+        g_labelEditOrigExtLower.clear();
+        Wh_Log(L"Inline edit on new item [%ls] will anchor after edit finishes",
+               primaryName.c_str());
     }
 }
 
 void RecordContextMenuPoint(HWND hListView,
                             POINT screenPt,
-                            bool fromKeyboard) {
+                            bool fromKeyboard,
+                            bool fromContextMenuMsg = false) {
     if (!hListView || !IsWindow(hListView)) {
         return;
     }
@@ -3064,6 +3812,12 @@ void RecordContextMenuPoint(HWND hListView,
     bool onBackground = false;
     if (fromKeyboard) {
         onBackground = (ListView_GetSelectedCount(hListView) == 0);
+    } else if (fromContextMenuMsg &&
+               ListView_GetSelectedCount(hListView) > 0) {
+        // By the time WM_CONTEXTMENU fires, SysListView32 has already updated
+        // selection for the right-click: any active selection means an item
+        // context menu (e.g. Extract All / 7-Zip), never the desktop background.
+        onBackground = false;
     } else {
         LVHITTESTINFO hti{};
         hti.pt = clientPt;
@@ -3103,14 +3857,47 @@ void RecordContextMenuPoint(HWND hListView,
     }
 }
 
-void RecordEndLabelEditName(PCWSTR newText) {
+void HandleEndLabelEdit(PCWSTR newText) {
+    bool shouldExclude = g_labelEditShouldExclude;
+    bool shouldAnchorAfterEdit = g_editingNewItemToAnchor;
+    std::wstring origExtLower = std::move(g_labelEditOrigExtLower);
+
+    g_labelEditShouldExclude = false;
+    g_editingNewItemToAnchor = false;
+    g_labelEditOrigExtLower.clear();
+
+    if (shouldAnchorAfterEdit && !shouldExclude) {
+        // Inline edit on a new item (e.g. right-click Compress archive) ended:
+        // trigger sync right after the edit control closes and rename commits.
+        PostImmediateDesktopSync();
+        ScheduleDesktopSync(150);
+        return;
+    }
+
     if (!newText || newText[0] == L'\0') {
         return;
     }
-    MarkNameExcluded(newText, kLabelEditExcludeTtlMs, L"EndLabelEdit");
-    // Also record stem for cases where Windows hides known file extensions.
+    if (!shouldExclude && !IsRecentBackgroundContextMenuActive()) {
+        return;
+    }
+
     std::wstring lower = ToLower(ExtractFileNameFromPath(newText));
-    if (!lower.empty()) {
+    if (lower.empty()) {
+        return;
+    }
+
+    std::wstring newExt = ExtractExtensionLower(lower);
+    if (newExt.empty() && !origExtLower.empty()) {
+        // Windows hides known file extensions in the label editor: reconstruct
+        // exact filename with the original extension instead of matching all
+        // extensions (so compressing "foo.txt" -> "foo.zip" isn't excluded).
+        MarkNameExcluded(lower + origExtLower, kLabelEditExcludeTtlMs,
+                         L"EndLabelEdit");
+        return;
+    }
+
+    MarkNameExcluded(newText, kLabelEditExcludeTtlMs, L"EndLabelEdit");
+    if (newExt.empty() && origExtLower.empty()) {
         std::lock_guard<std::mutex> lock(g_excludeMutex);
         g_recentDropStems.push_back(DropStemEntry{ExtractStemLower(lower),
                                                   ExtractExtensionLower(lower),
@@ -3169,14 +3956,14 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd,
                 break;
             }
             case LVM_DELETEALLITEMS: {
-                ClearAnchoredGuards();
+                ExtendAnchoredGuardsForRefresh();
                 MarkDesktopViewRefresh();
                 break;
             }
             case LVM_SETITEMCOUNT: {
                 LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
                 if (wParam == 0) {
-                    ClearAnchoredGuards();
+                    ExtendAnchoredGuardsForRefresh();
                     MarkDesktopViewRefresh();
                 } else {
                     PostImmediateDesktopSync();
@@ -3192,38 +3979,49 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd,
             }
             case LVM_EDITLABELW:
             case LVM_EDITLABELA: {
-                ClearAnchoredGuards();
                 int iItem = static_cast<int>(wParam);
                 if (iItem >= 0) {
                     RecordLabelEditByListViewIndex(hWnd, iItem);
+                    if (g_editingNewItemToAnchor) {
+                        // Anchor the newly created item (e.g. archive from
+                        // right-click Compress) to the target column BEFORE
+                        // SysListView32 creates the inline edit box, so the
+                        // rename box opens directly on the target column.
+                        SyncNewItemsBeforeInlineEdit();
+                        RecordLabelEditByListViewIndex(hWnd, iItem);
+                    }
                 }
                 break;
             }
             case WM_LBUTTONDOWN:
             case WM_MBUTTONDOWN: {
-                ClearAnchoredGuards();
+                POINT pt{static_cast<short>(LOWORD(lParam)),
+                         static_cast<short>(HIWORD(lParam))};
+                ClearAnchoredGuardAtClientPoint(hWnd, pt);
                 break;
             }
             case WM_KEYDOWN: {
-                ClearAnchoredGuards();
                 if (wParam == VK_F5) {
+                    ExtendAnchoredGuardsForRefresh();
                     MarkDesktopViewRefresh();
+                } else {
+                    ClearAnchoredGuards();
                 }
                 break;
             }
             case WM_RBUTTONDOWN: {
-                ClearAnchoredGuards();
+                POINT pt{static_cast<short>(LOWORD(lParam)),
+                         static_cast<short>(HIWORD(lParam))};
+                ClearAnchoredGuardAtClientPoint(hWnd, pt);
                 break;
             }
             case WM_RBUTTONUP: {
-                ClearAnchoredGuards();
                 POINT pt{};
                 GetCursorPos(&pt);
                 RecordContextMenuPoint(hWnd, pt, /*fromKeyboard=*/false);
                 break;
             }
             case WM_CONTEXTMENU: {
-                ClearAnchoredGuards();
                 POINT pt{};
                 bool fromKeyboard = (lParam == static_cast<LPARAM>(-1));
                 if (!fromKeyboard) {
@@ -3232,7 +4030,8 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd,
                 } else {
                     GetCursorPos(&pt);
                 }
-                RecordContextMenuPoint(hWnd, pt, fromKeyboard);
+                RecordContextMenuPoint(hWnd, pt, fromKeyboard,
+                                       /*fromContextMenuMsg=*/true);
                 break;
             }
             case WM_SETFOCUS: {
@@ -3250,9 +4049,12 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd,
             }
             case WM_NCDESTROY: {
                 ClearAnchoredGuards();
+                ClearPendingReedit();
                 ResetDesktopComCache();
                 g_listViewSubclassed = false;
                 g_hListView.store(nullptr);
+                g_lvDropTargetPtr.store(nullptr);
+                ScheduleDesktopReattach();
                 break;
             }
             default:
@@ -3270,7 +4072,6 @@ LRESULT CALLBACK DesktopDefViewSubclassProc(HWND hWnd,
     if (!g_unloading.load()) {
         switch (uMsg) {
             case WM_ENTERMENULOOP: {
-                ClearAnchoredGuards();
                 std::lock_guard<std::mutex> lock(g_excludeMutex);
                 if (g_lastContextMenuOnBackground) {
                     g_inDesktopContextMenu = true;
@@ -3292,7 +4093,6 @@ LRESULT CALLBACK DesktopDefViewSubclassProc(HWND hWnd,
                 break;
             }
             case WM_CONTEXTMENU: {
-                ClearAnchoredGuards();
                 HWND hLV = g_hListView.load();
                 POINT pt{};
                 bool fromKeyboard = (lParam == static_cast<LPARAM>(-1));
@@ -3302,7 +4102,8 @@ LRESULT CALLBACK DesktopDefViewSubclassProc(HWND hWnd,
                 } else {
                     GetCursorPos(&pt);
                 }
-                RecordContextMenuPoint(hLV, pt, fromKeyboard);
+                RecordContextMenuPoint(hLV, pt, fromKeyboard,
+                                       /*fromContextMenuMsg=*/true);
                 break;
             }
             case WM_NOTIFY: {
@@ -3310,17 +4111,66 @@ LRESULT CALLBACK DesktopDefViewSubclassProc(HWND hWnd,
                 if (nmhdr && nmhdr->hwndFrom == g_hListView.load()) {
                     if (nmhdr->code == LVN_BEGINLABELEDITW ||
                         nmhdr->code == LVN_BEGINLABELEDITA) {
-                        ClearAnchoredGuards();
                         auto* disp =
                             reinterpret_cast<const NMLVDISPINFOW*>(lParam);
                         RecordLabelEditByListViewIndex(nmhdr->hwndFrom,
                                                        disp->item.iItem);
+                        ULONGLONG now = GetTickCount64();
+                        bool suppressReeditCancel =
+                            g_inSelfPositioning ||
+                            (!g_reeditSuppressKeyLower.empty() &&
+                             now <= g_reeditSuppressExpireTick &&
+                             g_editingItemKeyLower == g_reeditSuppressKeyLower);
+                        if (!suppressReeditCancel && g_editingNewItemToAnchor &&
+                            !g_editingItemKeyLower.empty()) {
+                            // A newly created non-excluded item (e.g. archive
+                            // from right-click Compress) bypassed LVM_EDITLABEL
+                            // via internal IListView::EditLabel and is about to
+                            // open a rename box at the default slot. Cancel
+                            // this default-slot edit only when Auto Arrange is
+                            // off and we can keep a fallback PIDL to re-open
+                            // rename even if anchoring does not proceed.
+                            IFolderView2* pFv2 = GetDesktopFolderView2Cached();
+                            DWORD folderFlags = 0;
+                            bool autoArrangeOn =
+                                pFv2 &&
+                                SUCCEEDED(pFv2->GetCurrentFolderFlags(
+                                    &folderFlags)) &&
+                                ((folderFlags & FWF_AUTOARRANGE) != 0);
+                            PITEMID_CHILD fallbackPidl = nullptr;
+                            if (!autoArrangeOn && pFv2 &&
+                                disp->item.iItem >= 0 &&
+                                SUCCEEDED(
+                                    pFv2->Item(disp->item.iItem,
+                                               &fallbackPidl)) &&
+                                fallbackPidl) {
+                                ClearPendingReedit();
+                                g_pendingReeditItemKeyLower =
+                                    g_editingItemKeyLower;
+                                g_pendingReeditFallbackPidl = fallbackPidl;
+                                g_pendingReeditExpireTick = now + 2000;
+                                g_editingNewItemToAnchor = false;
+                                g_labelEditShouldExclude = false;
+                                HWND hMsg = g_hMsgWnd.load();
+                                if (hMsg && !g_unloading.load()) {
+                                    SetTimer(hMsg, kTimerReeditFallback, 1500,
+                                             nullptr);
+                                }
+                                PostImmediateDesktopSync();
+                                Wh_Log(L"Canceled default-slot label edit for "
+                                       L"[%ls]; anchoring to target column "
+                                       L"first",
+                                       g_pendingReeditItemKeyLower.c_str());
+                                return TRUE;
+                            }
+                            if (fallbackPidl) {
+                                CoTaskMemFree(fallbackPidl);
+                            }
+                        }
                     } else if (nmhdr->code == LVN_ENDLABELEDITW) {
                         auto* disp =
                             reinterpret_cast<const NMLVDISPINFOW*>(lParam);
-                        if (disp && disp->item.pszText) {
-                            RecordEndLabelEditName(disp->item.pszText);
-                        }
+                        HandleEndLabelEdit(disp ? disp->item.pszText : nullptr);
                     } else if (nmhdr->code == LVN_ENDLABELEDITA) {
                         auto* disp =
                             reinterpret_cast<const NMLVDISPINFOA*>(lParam);
@@ -3330,8 +4180,12 @@ LRESULT CALLBACK DesktopDefViewSubclassProc(HWND hWnd,
                             if (MultiByteToWideChar(
                                     CP_ACP, 0, disp->item.pszText, -1, wideBuf,
                                     ARRAYSIZE(wideBuf)) > 0) {
-                                RecordEndLabelEditName(wideBuf);
+                                HandleEndLabelEdit(wideBuf);
+                            } else {
+                                HandleEndLabelEdit(nullptr);
                             }
+                        } else {
+                            HandleEndLabelEdit(nullptr);
                         }
                     } else if (nmhdr->code == LVN_BEGINDRAG ||
                                nmhdr->code == LVN_BEGINRDRAG) {
@@ -3342,9 +4196,13 @@ LRESULT CALLBACK DesktopDefViewSubclassProc(HWND hWnd,
             }
             case WM_NCDESTROY: {
                 ClearAnchoredGuards();
+                ClearPendingReedit();
                 ResetDesktopComCache();
                 g_defViewSubclassed = false;
                 g_hDefView.store(nullptr);
+                g_defViewDropTargetPtr.store(nullptr);
+                g_desktopDropTargetPtr.store(nullptr);
+                ScheduleDesktopReattach();
                 break;
             }
             default:
@@ -3395,8 +4253,16 @@ void HandleShellChangeNotify(WPARAM wParam, LPARAM lParam) {
             if (g_knownItems.find(oldNameLower) != g_knownItems.end()) {
                 // Existing desktop item renamed by user (e.g. F2 or finishing
                 // right-click New rename): update baseline without moving it.
+                bool wasDir = ((event & SHCNE_RENAMEFOLDER) != 0) ||
+                              (g_knownDirectories.erase(oldNameLower) > 0);
                 g_knownItems.erase(oldNameLower);
                 g_knownItemPaths.erase(oldNameLower);
+                if (!wasDir) {
+                    g_recentlyRemovedKnown[oldNameLower] =
+                        GetTickCount64() + kRecentRemovedKnownTtlMs;
+                } else {
+                    g_knownDirectories.insert(newNameLower);
+                }
                 g_knownItems.insert(newNameLower);
                 Wh_Log(L"Desktop rename tracked: [%ls] -> [%ls]",
                        oldNameLower.c_str(), newNameLower.c_str());
@@ -3417,6 +4283,7 @@ void HandleShellChangeNotify(WPARAM wParam, LPARAM lParam) {
         } else if (oldOnDesktop) {
             g_knownItems.erase(oldNameLower);
             g_knownItemPaths.erase(oldNameLower);
+            g_knownDirectories.erase(oldNameLower);
         }
     } else if (event & (SHCNE_CREATE | SHCNE_MKDIR)) {
         std::wstring nameLower;
@@ -3427,7 +4294,9 @@ void HandleShellChangeNotify(WPARAM wParam, LPARAM lParam) {
     } else if (event & (SHCNE_DELETE | SHCNE_RMDIR)) {
         std::wstring nameLower;
         if (IsDirectChildOfDesktop(path1, &nameLower)) {
-            if (g_knownItems.find(nameLower) != g_knownItems.end()) {
+            bool wasDir = ((event & SHCNE_RMDIR) != 0) ||
+                          (g_knownDirectories.erase(nameLower) > 0);
+            if (!wasDir && g_knownItems.find(nameLower) != g_knownItems.end()) {
                 g_recentlyRemovedKnown[nameLower] =
                     GetTickCount64() + kRecentRemovedKnownTtlMs;
             }
@@ -3494,8 +4363,9 @@ bool ArmDirWatchSlot(DirWatchSlot& slot) {
     BOOL ok = ReadDirectoryChangesW(
         slot.hDir, slot.buffer, static_cast<DWORD>(sizeof(slot.buffer)),
         /*bWatchSubtree=*/FALSE,
-        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME, nullptr,
-        &slot.ov, nullptr);
+        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME |
+            FILE_NOTIFY_CHANGE_ATTRIBUTES,
+        nullptr, &slot.ov, nullptr);
     if (!ok && GetLastError() != ERROR_IO_PENDING) {
         slot.pendingIo = false;
         return false;
@@ -3511,7 +4381,6 @@ void ProcessDirWatchBuffer(DirWatchSlot& slot, DWORD bytesTransferred) {
         return;
     }
 
-    ULONGLONG now = GetTickCount64();
     std::vector<FsEvent> localEvents;
     bool shouldNotify = false;
 
@@ -3538,14 +4407,14 @@ void ProcessDirWatchBuffer(DirWatchSlot& slot, DWORD bytesTransferred) {
                     case FILE_ACTION_ADDED: {
                         if (!isHiddenOrSystem()) {
                             localEvents.push_back(
-                                FsEvent{FsEventType::Added, lower, {}, now});
+                                FsEvent{FsEventType::Added, lower, {}});
                             shouldNotify = true;
                         }
                         break;
                     }
                     case FILE_ACTION_REMOVED: {
                         localEvents.push_back(
-                            FsEvent{FsEventType::Removed, lower, {}, now});
+                            FsEvent{FsEventType::Removed, lower, {}});
                         break;
                     }
                     case FILE_ACTION_RENAMED_OLD_NAME: {
@@ -3557,14 +4426,24 @@ void ProcessDirWatchBuffer(DirWatchSlot& slot, DWORD bytesTransferred) {
                             localEvents.push_back(
                                 FsEvent{FsEventType::Renamed,
                                         std::move(slot.pendingRenameOldLower),
-                                        lower, now});
+                                        lower});
                             slot.pendingRenameOldLower.clear();
                             if (!isHiddenOrSystem()) {
                                 shouldNotify = true;
                             }
                         } else if (!isHiddenOrSystem()) {
                             localEvents.push_back(
-                                FsEvent{FsEventType::Added, lower, {}, now});
+                                FsEvent{FsEventType::Added, lower, {}});
+                            shouldNotify = true;
+                        }
+                        break;
+                    }
+                    case FILE_ACTION_MODIFIED: {
+                        // Catch archives/extractors that create a target file
+                        // or folder hidden and unhide it once extraction ends.
+                        if (!isHiddenOrSystem()) {
+                            localEvents.push_back(
+                                FsEvent{FsEventType::Added, lower, {}});
                             shouldNotify = true;
                         }
                         break;
@@ -3716,15 +4595,106 @@ ULONG RegisterDesktopFolderNotify(HWND hMsgWnd, REFKNOWNFOLDERID rfid) {
         WM_APP_SHCHANGE, 1, &entry);
 }
 
+void ScheduleDesktopReattach() {
+    if (g_unloading.load()) {
+        return;
+    }
+    HWND hMsg = g_hMsgWnd.load();
+    if (hMsg && IsWindow(hMsg)) {
+        g_reattachRetryCount = 0;
+        SetTimer(hMsg, kTimerReattachDesktop, 500, nullptr);
+    }
+}
+
+bool TryReattachDesktopOnCurrentThread(HWND hMsgWnd) {
+    HWND hDefView = nullptr;
+    HWND hListView = nullptr;
+    if (!FindDesktopWindows(&hDefView, &hListView) || !IsWindow(hDefView) ||
+        !IsWindow(hListView)) {
+        g_reattachRetryCount++;
+        if (g_reattachRetryCount >= kMaxReattachRetries) {
+            KillTimer(hMsgWnd, kTimerReattachDesktop);
+            Wh_Log(L"Stopped waiting to reattach desktop view after %d attempts",
+                   g_reattachRetryCount);
+        }
+        return false;
+    }
+
+    if (GetWindowThreadProcessId(hDefView, nullptr) != GetCurrentThreadId()) {
+        KillTimer(hMsgWnd, kTimerReattachDesktop);
+        Wh_Log(L"Recreated desktop view belongs to a different thread; "
+               L"stopping reattach timer");
+        return false;
+    }
+
+    HWND oldDef = g_hDefView.load();
+    if (g_defViewSubclassed && oldDef && oldDef != hDefView &&
+        IsWindow(oldDef)) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+            oldDef, DesktopDefViewSubclassProc);
+        g_defViewSubclassed = false;
+    }
+    HWND oldLV = g_hListView.load();
+    if (g_listViewSubclassed && oldLV && oldLV != hListView &&
+        IsWindow(oldLV)) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+            oldLV, DesktopListViewSubclassProc);
+        g_listViewSubclassed = false;
+    }
+
+    g_hDefView.store(hDefView);
+    g_hListView.store(hListView);
+    g_desktopThreadId.store(GetCurrentThreadId());
+
+    ResetDesktopComCache();
+
+    if (!g_defViewSubclassed &&
+        WindhawkUtils::SetWindowSubclassFromAnyThread(
+            hDefView, DesktopDefViewSubclassProc, 0)) {
+        g_defViewSubclassed = true;
+    }
+    if (!g_listViewSubclassed &&
+        WindhawkUtils::SetWindowSubclassFromAnyThread(
+            hListView, DesktopListViewSubclassProc, 0)) {
+        g_listViewSubclassed = true;
+    }
+
+    ComPtr<IShellView> spView;
+    AcquireDesktopShellView(spView);
+    if (InstallDesktopComHooks(spView.Get(), hDefView, hListView,
+                               /*allowRebind=*/true) &&
+        !g_unloading.load()) {
+        Wh_ApplyHookOperations();
+    }
+
+    ClearAnchoredGuards();
+    ClearPendingReedit();
+    g_lastObservedLvCount = -1;
+    g_baselineLoaded.store(false);
+    SyncDesktopAndAnchorNewItems(/*fromPrePaint=*/false);
+    if (!g_baselineLoaded.load()) {
+        SetTimer(hMsgWnd, kTimerRetryInit, 1000, nullptr);
+    }
+
+    KillTimer(hMsgWnd, kTimerReattachDesktop);
+    g_reattachRetryCount = 0;
+    Wh_Log(L"Reattached to recreated desktop view (DefView=%p, ListView=%p)",
+           hDefView, hListView);
+    return true;
+}
+
 void CleanupOnDesktopThread(HWND hMsgWnd) {
     if (hMsgWnd) {
         KillTimer(hMsgWnd, kTimerSyncDesktop);
         KillTimer(hMsgWnd, kTimerRetryInit);
         KillTimer(hMsgWnd, kTimerPendingFlush);
         KillTimer(hMsgWnd, kTimerGuardCheck);
+        KillTimer(hMsgWnd, kTimerReeditFallback);
+        KillTimer(hMsgWnd, kTimerReattachDesktop);
     }
     g_pendingFlushTimerActive = false;
     g_guardCheckTimerActive = false;
+    g_reattachRetryCount = 0;
 
     if (g_shNotifyUser) {
         SHChangeNotifyDeregister(g_shNotifyUser);
@@ -3754,16 +4724,27 @@ void CleanupOnDesktopThread(HWND hMsgWnd) {
 
     g_knownItems.clear();
     g_knownItemPaths.clear();
+    g_knownDirectories.clear();
     g_knownVirtualItems.clear();
     g_pendingViewItems.clear();
     g_recentlyRemovedKnown.clear();
     g_lastViewRefreshTick = 0;
     g_viewIncompleteStartTick = 0;
     g_inViewRefresh = false;
+    g_labelEditShouldExclude = false;
+    g_editingNewItemToAnchor = false;
+    g_labelEditOrigExtLower.clear();
+    g_editingItemKeyLower.clear();
+    ClearPendingReedit();
+    g_reeditSuppressKeyLower.clear();
+    g_reeditSuppressExpireTick = 0;
+    g_lvDropTargetPtr.store(nullptr);
+    g_defViewDropTargetPtr.store(nullptr);
+    g_desktopDropTargetPtr.store(nullptr);
     g_lastObservedLvCount = -1;
     g_pendingAnchorCheck.store(false, std::memory_order_release);
+    g_syncQueued.store(false, std::memory_order_release);
     g_baselineLoaded.store(false);
-    g_desktopReady.store(false);
 
     if (hMsgWnd) {
         DestroyWindow(hMsgWnd);
@@ -3780,8 +4761,34 @@ LRESULT CALLBACK MsgWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
             return 0;
 
         case WM_APP_SYNC_NOW:
+            g_syncQueued.store(false, std::memory_order_release);
             if (!g_unloading.load()) {
                 SyncDesktopAndAnchorNewItems(/*fromPrePaint=*/false);
+            }
+            return 0;
+
+        case WM_APP_REEDIT_ITEM:
+            if (!g_unloading.load() && g_pendingReeditPidl) {
+                PITEMID_CHILD pidl = g_pendingReeditPidl;
+                POINT pos = g_pendingReeditPos;
+                bool hasPos = g_pendingReeditHasPos;
+                g_pendingReeditPidl = nullptr;
+                g_pendingReeditPos = {};
+                g_pendingReeditHasPos = false;
+                if (IFolderView2* pFv2 = GetDesktopFolderView2Cached()) {
+                    PCUITEMID_CHILD onePidl[1] = {pidl};
+                    POINT onePt = pos;
+                    DWORD flags = SVSI_SELECT | SVSI_DESELECTOTHERS |
+                                  SVSI_ENSUREVISIBLE | SVSI_EDIT;
+                    if (hasPos) {
+                        flags |= SVSI_POSITIONITEM;
+                    }
+                    g_inSelfPositioning = true;
+                    pFv2->SelectAndPositionItems(
+                        1, onePidl, hasPos ? &onePt : nullptr, flags);
+                    g_inSelfPositioning = false;
+                }
+                CoTaskMemFree(pidl);
             }
             return 0;
 
@@ -3789,10 +4796,6 @@ LRESULT CALLBACK MsgWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
             if (!g_unloading.load()) {
                 ClearAnchoredGuards();
                 LoadSettings();
-                IFolderView2* pFv2 = GetDesktopFolderView2Cached();
-                if (pFv2) {
-                    EnsureAutoArrangeDisabledIfNeeded(pFv2);
-                }
             }
             return 0;
 
@@ -3838,6 +4841,21 @@ LRESULT CALLBACK MsgWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                 if (g_baselineLoaded.load()) {
                     KillTimer(hWnd, kTimerRetryInit);
                 }
+                return 0;
+            }
+            if (wParam == kTimerReeditFallback) {
+                KillTimer(hWnd, kTimerReeditFallback);
+                if (!g_unloading.load()) {
+                    TriggerPendingReeditFallbackIfActive();
+                }
+                return 0;
+            }
+            if (wParam == kTimerReattachDesktop) {
+                if (g_unloading.load()) {
+                    KillTimer(hWnd, kTimerReattachDesktop);
+                    return 0;
+                }
+                TryReattachDesktopOnCurrentThread(hWnd);
                 return 0;
             }
             break;
@@ -3928,16 +4946,10 @@ void AttachOnDesktopThread(void* rawCtx) {
     g_desktopUserDirLower = GetDesktopKnownFolderLower(FOLDERID_Desktop);
     g_desktopPublicDirLower = GetDesktopKnownFolderLower(FOLDERID_PublicDesktop);
 
-    // Register message-only window owned by the desktop thread.
-    WNDCLASSW wc{};
-    wc.lpfnWndProc = MsgWndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = kMsgWindowClassName;
-    RegisterClassW(&wc);
-
+    // Create message-only window owned by the desktop thread.
     HWND hMsg = CreateWindowExW(0, kMsgWindowClassName, L"", 0, 0, 0, 0, 0,
-                                HWND_MESSAGE, nullptr,
-                                GetModuleHandleW(nullptr), nullptr);
+                                HWND_MESSAGE, nullptr, GetModInstance(),
+                                nullptr);
     if (!hMsg) {
         Wh_Log(L"CreateWindowExW for message window failed: %lu",
                GetLastError());
@@ -3948,9 +4960,8 @@ void AttachOnDesktopThread(void* rawCtx) {
     // Install COM hooks on desktop drop targets and IShellView.
     ComPtr<IShellView> spView;
     AcquireDesktopShellView(spView);
-    bool wasInstalled = g_comHooksInstalled.load();
     if (InstallDesktopComHooks(spView.Get(), hDefView, hListView) &&
-        !wasInstalled && !ctx->calledFromModInit) {
+        !ctx->calledFromModInit) {
         ctx->hooksNeedApply = true;
     }
 
@@ -3970,13 +4981,12 @@ void AttachOnDesktopThread(void* rawCtx) {
     Wh_Log(L"SHChangeNotifyRegister user=%lu public=%lu", g_shNotifyUser,
            g_shNotifyPublic);
 
-    // Capture initial desktop baseline & disable Auto Arrange on first load.
+    // Capture initial desktop baseline.
     SyncDesktopAndAnchorNewItems();
     if (!g_baselineLoaded.load()) {
         SetTimer(hMsg, kTimerRetryInit, 1000, nullptr);
     }
 
-    g_desktopReady.store(true);
     ctx->succeeded = true;
 }
 
@@ -4006,7 +5016,7 @@ bool TryAttachDesktop(bool calledFromModInit) {
 
 DWORD WINAPI DelayedInitThreadProc(LPVOID) {
     Wh_Log(L"Desktop not ready during Wh_ModInit; waiting for desktop view...");
-    for (int attempt = 0; attempt < 60 && !g_unloading.load(); ++attempt) {
+    for (int attempt = 0; attempt < 240 && !g_unloading.load(); ++attempt) {
         if (TryAttachDesktop(/*calledFromModInit=*/false)) {
             Wh_Log(L"Delayed desktop attachment succeeded on attempt %d",
                    attempt + 1);
@@ -4028,14 +5038,26 @@ DWORD WINAPI DelayedInitThreadProc(LPVOID) {
 // ============================================================================
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"DesktopColumnAnchor (桌面列锚) initializing...");
+    Wh_Log(L"Desktop Column Anchor (桌面列锚) initializing...");
 
     g_unloading.store(false);
-    g_desktopReady.store(false);
     g_comHooksInstalled.store(false);
     g_hasDesktopViewDropHook.store(false);
     g_baselineLoaded.store(false);
     g_pendingAnchorCheck.store(false);
+    g_syncQueued.store(false);
+    g_lastGridCellW.store(0);
+    g_lastGridCellH.store(0);
+
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = MsgWndProc;
+    wc.hInstance = GetModInstance();
+    wc.lpszClassName = kMsgWindowClassName;
+    if (!RegisterClassW(&wc)) {
+        Wh_Log(L"RegisterClassW failed: %lu", GetLastError());
+        return FALSE;
+    }
+    g_msgWndClassRegistered = true;
 
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
@@ -4079,12 +5101,12 @@ void Wh_ModBeforeUninit() {
         SetEvent(g_stopEvent);
     }
     if (g_initThread) {
-        WaitForSingleObject(g_initThread, 5000);
+        WaitForSingleObject(g_initThread, INFINITE);
         CloseHandle(g_initThread);
         g_initThread = nullptr;
     }
     if (g_fsWatchThread) {
-        WaitForSingleObject(g_fsWatchThread, 5000);
+        WaitForSingleObject(g_fsWatchThread, INFINITE);
         CloseHandle(g_fsWatchThread);
         g_fsWatchThread = nullptr;
     }
@@ -4100,6 +5122,9 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"DesktopColumnAnchor (桌面列锚) uninitialized");
-    UnregisterClassW(kMsgWindowClassName, GetModuleHandleW(nullptr));
+    Wh_Log(L"Desktop Column Anchor (桌面列锚) uninitialized");
+    if (g_msgWndClassRegistered) {
+        UnregisterClassW(kMsgWindowClassName, GetModInstance());
+        g_msgWndClassRegistered = false;
+    }
 }
