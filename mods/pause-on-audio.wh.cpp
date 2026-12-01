@@ -2,7 +2,7 @@
 // @id              pause-on-audio
 // @name            Pause on Audio
 // @description     Automatically pauses your music player when other applications play audio.
-// @version         1.0.1
+// @version         1.0.2
 // @author          pochtaaaa
 // @include         windhawk.exe
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32
@@ -16,6 +16,8 @@
 
 Automatically pauses your selected music player when another application produces audible sound, then resumes playback when that sound stops.
 
+The mod waits for external audio to remain audible for about 500 ms before pausing, helping filter out short notification sounds. The default resume delay is 3 seconds.
+
 ## Features
 - Configurable music players.
 - Custom application exclusions.
@@ -25,6 +27,7 @@ Automatically pauses your selected music player when another application produce
 - Configurable detection interval and resume delay.
 - Protection against self-triggering.
 - Peak-level detection to ignore silent active sessions.
+- Brief-audio filtering to avoid reacting to short notification sounds.
 
 ## Music players
 
@@ -56,11 +59,11 @@ completely whenever any non-excluded application produces audible sound.
 
 ## Detection
 
-The mod checks Core Audio peak levels, so active but silent sessions are normally ignored. Audio session managers are retained between scans and refreshed periodically rather than recreated on every poll.
+The mod checks Core Audio peak levels, so active but silent sessions are normally ignored. External audio must remain audible for about 500 ms before it triggers a pause. Audio session managers are retained between scans and refreshed periodically rather than recreated on every poll.
 
 ## Limitations
 
-Some audio drivers do not expose peak-meter data; in that case, session-state detection is used as a fallback.
+Some audio drivers do not expose peak-meter data; in that case, session-state detection is used as a fallback. The confirmation period helps filter brief sounds, but the fallback may be less precise than peak-level detection.
 
 Only players exposing Windows media controls can be controlled.
 
@@ -91,7 +94,7 @@ while the player is already paused by this mod cannot be distinguished.
   $name: Detection interval
   $description: "Detection frequency in milliseconds (100-1000)."
 
-- StopDelayMs: 1200
+- StopDelayMs: 3000
   $name: Resume delay
   $description: "Time without external audio before resuming (200-5000)."
 */
@@ -99,7 +102,6 @@ while the player is already paused by this mod cannot be distinguished.
 
 #include <windows.h>
 #include <shellapi.h>
-#include <tlhelp32.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
 #include <endpointvolume.h>
@@ -110,7 +112,6 @@ while the player is already paused by this mod cannot be distinguished.
 
 #include <string>
 #include <vector>
-#include <unordered_map>
 #include <unordered_set>
 #include <algorithm>
 #include <cwctype>
@@ -138,6 +139,7 @@ static const GUID IID_IAudioMeterInformation_Local = {
     0xC02216F6, 0x8C67, 0x4B5B, {0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64}
 };
 static constexpr float kPeakThreshold = 0.01f;
+static constexpr ULONGLONG kExternalAudioConfirmMs = 500;
 static constexpr ULONGLONG kDeviceManagerRefreshMs = 5000;
 
 // ============================================================
@@ -180,7 +182,7 @@ public:
 struct ModSettings {
     bool autoResume = true;
     int pollIntervalMs = 300;
-    int stopDelayMs = 1200;
+    int stopDelayMs = 3000;
 
     std::vector<std::wstring> targetPlayers;
     std::vector<std::wstring> targetPlayerProcesses;
@@ -278,10 +280,6 @@ std::vector<std::wstring> ReadStringArray(
             format.c_str(),
             i
         );
-
-        if (!raw) {
-            break;
-        }
 
         std::wstring value = NormalizeToken(raw);
 
@@ -666,6 +664,7 @@ DWORD WINAPI MonitorThread(LPVOID) {
         ULONGLONG mediaRetry = 0;
 
         ULONGLONG lastExternalTime = 0;
+        ULONGLONG externalAudioStartTime = 0;
         ULONGLONG pauseTime = 0;
         ULONGLONG lastPauseAttempt = 0;
 
@@ -754,11 +753,26 @@ DWORD WINAPI MonitorThread(LPVOID) {
 
             if (scanOk) {
                 if (rawExternalAudio) {
+                    if (externalAudioStartTime == 0) {
+                        externalAudioStartTime = now;
+                    }
+                }
+                else {
+                    externalAudioStartTime = 0;
+                }
+
+                const bool confirmedExternalAudio =
+                    rawExternalAudio &&
+                    externalAudioStartTime != 0 &&
+                    now - externalAudioStartTime >=
+                        kExternalAudioConfirmMs;
+
+                if (confirmedExternalAudio) {
                     lastExternalTime = now;
                 }
 
                 const bool externalActive =
-                    rawExternalAudio ||
+                    confirmedExternalAudio ||
                     (
                         externalWasActive &&
                         now - lastExternalTime <
@@ -774,7 +788,7 @@ DWORD WINAPI MonitorThread(LPVOID) {
                 MediaSession playerSession{nullptr};
                 bool playerPlaying = false;
 
-                if (mediaManager) {
+                if (mediaManager && (externalActive || externalWasActive)) {
                     FindMusicPlayer(
                         mediaManager,
                         settings,
@@ -894,6 +908,10 @@ DWORD WINAPI MonitorThread(LPVOID) {
                 }
 
                 externalWasActive = externalActive;
+            }
+            else {
+                // Do not count time spent in a failed scan toward confirmation.
+                externalAudioStartTime = 0;
             }
 
             if (
@@ -1023,6 +1041,7 @@ BOOL Wh_ModInit() {
         sessionId == 0) {
         return FALSE;
     }
+
     bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
@@ -1053,6 +1072,7 @@ BOOL Wh_ModInit() {
     }
 
     LocalFree(argv);
+
     if (isExcluded) {
         return FALSE;
     }
@@ -1113,6 +1133,7 @@ void Wh_ModAfterInit() {
                 (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
                WH_MOD_ID);
+
     HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
     if (!kernelModule) {
         kernelModule = GetModuleHandle(L"kernel32.dll");
@@ -1166,6 +1187,7 @@ void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
         return;
     }
+
     WhTool_ModUninit();
     ExitProcess(0);
 }
