@@ -1,53 +1,80 @@
 // ==WindhawkMod==
 // @id              dynamic-notch
 // @name            Dynamic Notch
-// @description     Rounded Acrylic Dynamic Notch & Capsule overlay with VSync spring motion, Media, Audio, Calendar, and System Monitor
+// @description     Rounded Acrylic Dynamic Notch & Capsule overlay with VSync spring motion, Media, Audio, Shelf, Calendar, and System Monitor
 // @version         1.0.0
 // @author          Zizie
 // @github          https://github.com/Conk999
 // @license         MIT
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -luser32 -lgdi32 -ldwmapi -lcoremessaging -ld3d11 -ld2d1 -ldwrite -lole32 -loleaut32 -lruntimeobject -lwindowsapp -lshcore -lwinhttp -lwindowscodecs -lshell32 -lpropsys
+// @include         windhawk.exe
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -luser32 -ldwmapi -lcoremessaging -ld3d11 -ld2d1 -ldwrite -lole32 -lwindowsapp -lwinhttp -lwindowscodecs -lshell32 -liphlpapi -lcomdlg32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Dynamic Notch
 
-A native Windows 11 Dynamic Notch / Dynamic Island overlay running inside
-`explorer.exe` with hardware-accelerated rounded Acrylic Gaussian blur
-(`Windows.UI.Composition` + `Direct2D`) and DWM VSync-locked spring physics.
+A native Windows 11 Dynamic Notch / Dynamic Island tool mod running in a
+dedicated process with hardware-accelerated rounded Acrylic Gaussian blur
+(`Windows.UI.Composition` `HostBackdropBrush` + `CompositionGeometricClip`) and
+DWM VSync-locked dual-axis spring physics.
 
 ## Features
-- **True Rounded Acrylic Glass**: Real desktop Gaussian blur clipped with
-  pixel-exact `CompositionGeometricClip` (floating Capsule pill or top-attached
-  curved Notch with no boxy blur edges).
-- **Acrylic Themes**: **Acrylic Smoke** (dark smoked glass), **Acrylic
-  Obsidian**, and **Acrylic Frost** (light frosted glass), with live blur and
-  tint opacity settings.
+- **True Rounded Liquid Glass & Acrylic**: Real desktop Gaussian blur + color
+  vibrance (`Windows.UI.Composition` `HostBackdropBrush` + `ColorMatrixEffect`
+  with active DWM backdrop attributes and zero legacy GDI window regions)
+  clipped to the exact Capsule pill or curved Notch silhouette.
+- **4 Glass Themes**: **Liquid Glass** (crystal-clear optical glass with
+  diagonal refractive rims and top lens sheen), **Acrylic Smoke**, **Acrylic
+  Obsidian**, and **Acrylic Frost**.
 - **VSync Spring Motion**: Locked 1:1 to your monitor refresh rate
-  (60/120/144/165/240Hz) with dual-axis spring physics and zero idle CPU usage.
-- **Media (SMTC)**: Live now-playing title, artist, album art, timeline
-  progress bar, animated compact equalizer, and Prev / Play-Pause / Next
+  (60/120/144/165/240Hz) with smooth sliding hover/click tab transitions and
+  low idle CPU.
+- **Media (SMTC)**: Live now-playing title, artist, album art, clickable
+  seekable timeline bar, compact equalizer, and Prev / Play-Pause / Next
   controls.
 - **Audio (Input & Output + Mute / Deafen)**: Switch default Speaker &
   Microphone directly from the notch, drag live volume sliders (or scroll the
   mouse wheel on the compact pill), and toggle **Mute Mic** & Discord-style
   **Deafen**.
+- **File Shelf & Clipboard History**: Drag & drop files directly onto the notch
+  (or click **+ Add**) to pin quick-access files, drag pinned files right back
+  out into any app (Explorer, Chrome, Discord, Desktop) or click to copy for
+  instant `Ctrl+V`, and browse automatically captured text clipboard history.
 - **Calendar & Schedule (ICS / Google Calendar)**: Side-by-side monthly
-  calendar and daily agenda with recurring event (`RRULE` + `EXDATE`) support
-  and clickable **Join** buttons for Google Meet, Zoom, and Teams links.
-- **System Monitor**: Live CPU, RAM, and Battery status plus quick
-  **Capsule / Notch** and **Theme** toggles.
+  calendar and daily agenda with recurring event (`RRULE` + `EXDATE`) support,
+  one-click **Paste ICS**, and allowlisted **Join** buttons for Google Meet,
+  Zoom, and Microsoft Teams links.
+- **System Monitor**: Live CPU, RAM, Battery/Power, and Network download/upload
+  rates plus quick **Capsule / Notch**, **Theme**, and **Blur** toggles.
 
 ## Adding Google Calendar (ICS)
 1. Open Google Calendar -> **Settings** -> pick your calendar -> **Integrate
    calendar**.
 2. Copy the **Secret address in iCal format**
    (`https://calendar.google.com/calendar/ical/.../basic.ics`).
-3. Paste it into **ICS Calendar URLs** in this mod's Windhawk Settings
-   (supports multiple URLs, `webcal://`, and local `.ics` file paths).
+3. Click **Paste ICS** inside the Calendar tab (or paste it into **ICS Calendar
+   URLs** in this mod's Windhawk Settings).
+
+## Network access
+- **Offline by default**: No external server is contacted until you add one or
+  more ICS calendar URLs.
+- **What is sent/received**: Only an HTTPS `GET` request (with user agent
+  `WindhawkDynamicNotch/1.0`, `webcal://` rewritten to `https://`) is sent to
+  the host(s) you configure, receiving up to 4 MB of ICS calendar text.
+- **When**: At startup, whenever your URL list changes, periodically every
+  `calendarSyncMinutes` (default 15 minutes), and when clicking **Sync**.
+  Removing all URLs stops all network activity.
+
+## Why a separate mod?
+Unlike existing island/dock mods that rely on rectangular `WCA_ACCENT_POLICY` or
+layered GDI windows, **Dynamic Notch** is built around a `Windows.UI.Composition`
+`HostBackdropBrush` + `ColorMatrixEffect` optical **Liquid Glass** pipeline
+clipped directly to both a rounded Capsule and a curved Bezier Notch via
+`CompositionGeometricClip` with VSync-locked (`DwmFlush`) dual-axis spring
+physics, bidirectional OLE drag-in & drag-out **File Shelf** + clipboard
+history, CoreAudio Input & Output endpoint switching + Discord-style **Deafen**
+(restored on unload), and allowlisted 1-click **Join** links for Meet/Zoom/Teams.
 */
 // ==/WindhawkModReadme==
 
@@ -59,9 +86,10 @@ A native Windows 11 Dynamic Notch / Dynamic Island overlay running inside
   $options:
   - capsule: Capsule (Dynamic Island pill)
   - notch: Notch (Top-attached curved notch)
-- theme: smoke
-  $name: Acrylic theme
+- theme: liquid
+  $name: Glass theme
   $options:
+  - liquid: Liquid Glass (Crystal refractive glass)
   - smoke: Acrylic Smoke (Dark smoked glass)
   - obsidian: Acrylic Obsidian (Deep dark glass)
   - frost: Acrylic Frost (Light frosted glass)
@@ -75,12 +103,12 @@ A native Windows 11 Dynamic Notch / Dynamic Island overlay running inside
   $name: Expanded height (px)
 - topOffset: 8
   $name: Top margin in Capsule mode (px)
-- blurAmount: 26
+- blurAmount: 36
   $name: Acrylic blur strength (sigma)
-  $description: Gaussian blur radius (0 to 60).
-- tintOpacity: 58
+  $description: Gaussian blur radius (0 to 60). 32-40 gives a deep, silky File Explorer-style frosted blur.
+- tintOpacity: 36
   $name: Glass tint opacity (%)
-  $description: Frosted glass tint opacity (15 to 95).
+  $description: Smoked glass tint opacity (10 to 90). Lower values let more desktop blur shine through.
 - animationFeel: spring
   $name: Animation feel
   $options:
@@ -92,6 +120,9 @@ A native Windows 11 Dynamic Notch / Dynamic Island overlay running inside
   $description: Speed multiplier (50 to 200).
 - expandOnHover: true
   $name: Expand on hover
+- switchTabOnHover: true
+  $name: Switch tabs on hover
+  $description: Automatically switch between Media, Audio, Shelf, Calendar, and System when hovering over a tab (clicking still works).
 - hideOnFullscreen: true
   $name: Auto-hide in fullscreen apps
 - icsUrls:
@@ -105,6 +136,7 @@ A native Windows 11 Dynamic Notch / Dynamic Island overlay running inside
 
 #include <windows.h>
 #include <windowsx.h>
+#include <ole2.h>
 #include <dwmapi.h>
 #include <dispatcherqueue.h>
 #include <d3d11.h>
@@ -113,9 +145,12 @@ A native Windows 11 Dynamic Notch / Dynamic Island overlay running inside
 #include <d2d1effects.h>
 #include <dwrite.h>
 #include <wincodec.h>
-#include <shellscalingapi.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <commdlg.h>
 #include <winhttp.h>
+#include <ws2tcpip.h>
+#include <iphlpapi.h>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <propidl.h>
@@ -135,6 +170,7 @@ A native Windows 11 Dynamic Notch / Dynamic Island overlay running inside
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -142,7 +178,6 @@ A native Windows 11 Dynamic Notch / Dynamic Island overlay running inside
 #include <cwchar>
 #include <cwctype>
 #include <deque>
-#include <fstream>
 #include <mutex>
 #include <set>
 #include <sstream>
@@ -236,12 +271,18 @@ namespace {
 // Inline standard COM CLSIDs/IIDs to avoid any MinGW libdxguid/propsys link issues
 constexpr GUID kClsidD2D1GaussianBlur = {
     0x1feb6d69, 0x2fe6, 0x4ac9, {0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5}};
+constexpr GUID kClsidD2D1ColorMatrix = {
+    0x921f03d6, 0x641c, 0x47df, {0x85, 0x2d, 0xb4, 0xbb, 0x61, 0x53, 0xae, 0x11}};
 constexpr GUID kClsidMMDeviceEnumerator = {
     0xbcde0395, 0xe52f, 0x467c, {0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e}};
 constexpr GUID kIidIMMDeviceEnumerator = {
     0xa95664d2, 0x9614, 0x4f35, {0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6}};
+constexpr GUID kIidIMMNotificationClient = {
+    0x7991eec9, 0x7e89, 0x4d85, {0x83, 0x90, 0x6c, 0x70, 0x3c, 0xec, 0x60, 0xc0}};
 constexpr GUID kIidIAudioEndpointVolume = {
     0x5cdf2c82, 0x841e, 0x4546, {0x97, 0x22, 0x0c, 0xf7, 0x40, 0x78, 0x22, 0x9a}};
+constexpr GUID kIidIAudioEndpointVolumeCallback = {
+    0x657804fa, 0xd6ad, 0x4496, {0x8a, 0x60, 0x35, 0x27, 0x52, 0xaf, 0x4f, 0x89}};
 constexpr GUID kClsidPolicyConfigClient = {
     0x870af99c, 0x171d, 0x4f9e, {0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9}};
 constexpr GUID kIidIPolicyConfig = {
@@ -345,6 +386,111 @@ struct GaussianBlurEffect
     }
 };
 
+struct ColorMatrixEffect
+    : winrt::implements<
+          ColorMatrixEffect,
+          winrt::Windows::Graphics::Effects::IGraphicsEffect,
+          winrt::Windows::Graphics::Effects::IGraphicsEffectSource,
+          IGraphicsEffectD2D1Interop> {
+    winrt::hstring m_name{L"Saturation"};
+    winrt::Windows::Graphics::Effects::IGraphicsEffectSource m_source{nullptr};
+    float m_matrix[20] = {
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1,
+        0, 0, 0, 0,
+    };
+
+    void SetSaturation(float s) {
+        constexpr float kr = 0.2126f, kg = 0.7152f, kb = 0.0722f;
+        float inv = 1.0f - s;
+        m_matrix[0] = inv * kr + s; m_matrix[1] = inv * kr;     m_matrix[2] = inv * kr;     m_matrix[3] = 0.0f;
+        m_matrix[4] = inv * kg;     m_matrix[5] = inv * kg + s; m_matrix[6] = inv * kg;     m_matrix[7] = 0.0f;
+        m_matrix[8] = inv * kb;     m_matrix[9] = inv * kb;     m_matrix[10] = inv * kb + s; m_matrix[11] = 0.0f;
+    }
+
+    winrt::hstring Name() const { return m_name; }
+    void Name(winrt::hstring const& name) { m_name = name; }
+
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) return E_POINTER;
+        *id = kClsidD2D1ColorMatrix;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name,
+        UINT* index,
+        GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!name || !index || !mapping) return E_POINTER;
+        if (_wcsicmp(name, L"ColorMatrix") == 0) {
+            *index = 0;  // D2D1_COLORMATRIX_PROP_COLOR_MATRIX
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        if (_wcsicmp(name, L"AlphaMode") == 0) {
+            *index = 1;  // D2D1_COLORMATRIX_PROP_ALPHA_MODE
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        if (_wcsicmp(name, L"ClampOutput") == 0) {
+            *index = 2;  // D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) return E_POINTER;
+        *count = 3;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, void** value) noexcept override {
+        if (!value) return E_POINTER;
+        *value = nullptr;
+        try {
+            winrt::Windows::Foundation::IInspectable prop{nullptr};
+            switch (index) {
+                case 0:
+                    prop = winrt::Windows::Foundation::PropertyValue::CreateSingleArray(
+                        winrt::array_view<const float>(m_matrix, m_matrix + 20));
+                    break;
+                case 1:
+                    prop = winrt::Windows::Foundation::PropertyValue::CreateUInt32(1u);  // Premultiplied
+                    break;
+                case 2:
+                    prop = winrt::Windows::Foundation::PropertyValue::CreateBoolean(false);
+                    break;
+                default:
+                    return E_INVALIDARG;
+            }
+            auto pv = prop.as<winrt::Windows::Foundation::IPropertyValue>();
+            *value = winrt::detach_abi(pv);
+            return S_OK;
+        } catch (...) {
+            return E_FAIL;
+        }
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index, void** source) noexcept override {
+        if (!source) return E_POINTER;
+        *source = nullptr;
+        if (index != 0 || !m_source) return E_INVALIDARG;
+        auto copy = m_source;
+        *source = winrt::detach_abi(copy);
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) return E_POINTER;
+        *count = m_source ? 1 : 0;
+        return S_OK;
+    }
+};
+
 struct D2DGeometrySource
     : winrt::implements<
           D2DGeometrySource,
@@ -379,9 +525,10 @@ enum class NotchStyle {
 };
 
 enum class AcrylicThemeId {
-    Smoke = 0,
-    Obsidian = 1,
-    Frost = 2,
+    Liquid = 0,
+    Smoke = 1,
+    Obsidian = 2,
+    Frost = 3,
 };
 
 enum class AnimationFeel {
@@ -393,14 +540,18 @@ enum class AnimationFeel {
 enum class ActiveTab {
     Media = 0,
     Audio = 1,
-    Calendar = 2,
-    System = 3,
+    Shelf = 2,
+    Calendar = 3,
+    System = 4,
 };
 
 struct ThemePalette {
     D2D1_COLOR_F glassTop;
     D2D1_COLOR_F glassBottom;
+    D2D1_COLOR_F sheenTop;
     D2D1_COLOR_F border;
+    D2D1_COLOR_F borderMid;
+    D2D1_COLOR_F borderEnd;
     D2D1_COLOR_F cardBg;
     D2D1_COLOR_F cardBorder;
     D2D1_COLOR_F pillBg;
@@ -415,70 +566,109 @@ struct ThemePalette {
     D2D1_COLOR_F dangerBg;
     D2D1_COLOR_F sliderTrack;
     bool isLight = false;
+    bool isLiquid = false;
 };
 
 ThemePalette GetThemePalette(AcrylicThemeId theme, float tintOpacity) {
     ThemePalette p{};
-    float topA = std::clamp(tintOpacity + 0.08f, 0.15f, 0.96f);
-    float botA = std::clamp(tintOpacity, 0.15f, 0.94f);
+    float baseA = std::clamp(tintOpacity, 0.10f, 0.90f);
+
+    if (theme == AcrylicThemeId::Liquid) {
+        p.isLight = false;
+        p.isLiquid = true;
+        // Crystal-clear optical Liquid Glass: stays ultra-translucent even if tintOpacity slider was high
+        float liqA = std::clamp(baseA * 0.44f, 0.12f, 0.34f);
+        p.glassTop = D2D1::ColorF(0.09f, 0.11f, 0.15f, liqA * 0.86f);
+        p.glassBottom = D2D1::ColorF(0.04f, 0.05f, 0.08f, liqA * 1.12f);
+        p.sheenTop = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.16f);
+        p.border = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.64f);
+        p.borderMid = D2D1::ColorF(0.76f, 0.90f, 1.0f, 0.12f);
+        p.borderEnd = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.44f);
+        p.cardBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.075f);
+        p.cardBorder = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.24f);
+        p.pillBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.105f);
+        p.pillHover = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.20f);
+        p.pillActive = D2D1::ColorF(0.52f, 0.82f, 1.0f, 0.26f);
+        p.textPrimary = D2D1::ColorF(0.99f, 0.995f, 1.0f, 0.99f);
+        p.textSecondary = D2D1::ColorF(0.86f, 0.90f, 0.96f, 0.88f);
+        p.textMuted = D2D1::ColorF(0.72f, 0.77f, 0.86f, 0.76f);
+        p.accent = D2D1::ColorF(0.46f, 0.84f, 1.0f, 1.0f);
+        p.accentSoft = D2D1::ColorF(0.46f, 0.84f, 1.0f, 0.22f);
+        p.danger = D2D1::ColorF(1.0f, 0.40f, 0.44f, 1.0f);
+        p.dangerBg = D2D1::ColorF(0.96f, 0.26f, 0.30f, 0.28f);
+        p.sliderTrack = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.20f);
+        return p;
+    }
 
     if (theme == AcrylicThemeId::Frost) {
         p.isLight = true;
-        p.glassTop = D2D1::ColorF(0.95f, 0.96f, 0.99f, std::min(0.92f, topA + 0.08f));
-        p.glassBottom = D2D1::ColorF(0.88f, 0.90f, 0.95f, std::min(0.88f, botA + 0.05f));
-        p.border = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.65f);
-        p.cardBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.44f);
-        p.cardBorder = D2D1::ColorF(0.08f, 0.10f, 0.15f, 0.10f);
-        p.pillBg = D2D1::ColorF(0.08f, 0.10f, 0.15f, 0.07f);
-        p.pillHover = D2D1::ColorF(0.08f, 0.10f, 0.15f, 0.13f);
+        // Translucent frosted light glass so desktop blur visibly glows through
+        float frostA = std::clamp(baseA * 0.78f, 0.18f, 0.62f);
+        p.glassTop = D2D1::ColorF(0.96f, 0.97f, 1.0f, frostA);
+        p.glassBottom = D2D1::ColorF(0.88f, 0.91f, 0.96f, frostA * 0.92f);
+        p.sheenTop = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.22f);
+        p.border = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.78f);
+        p.borderMid = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.38f);
+        p.borderEnd = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.64f);
+        p.cardBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.30f);
+        p.cardBorder = D2D1::ColorF(0.08f, 0.10f, 0.15f, 0.12f);
+        p.pillBg = D2D1::ColorF(0.08f, 0.10f, 0.15f, 0.08f);
+        p.pillHover = D2D1::ColorF(0.08f, 0.10f, 0.15f, 0.15f);
         p.pillActive = D2D1::ColorF(0.14f, 0.46f, 0.92f, 0.22f);
-        p.textPrimary = D2D1::ColorF(0.08f, 0.10f, 0.14f, 0.96f);
-        p.textSecondary = D2D1::ColorF(0.22f, 0.25f, 0.32f, 0.85f);
-        p.textMuted = D2D1::ColorF(0.36f, 0.40f, 0.48f, 0.72f);
-        p.accent = D2D1::ColorF(0.11f, 0.47f, 0.92f, 1.0f);
-        p.accentSoft = D2D1::ColorF(0.11f, 0.47f, 0.92f, 0.20f);
-        p.danger = D2D1::ColorF(0.86f, 0.20f, 0.24f, 1.0f);
-        p.dangerBg = D2D1::ColorF(0.88f, 0.22f, 0.26f, 0.18f);
-        p.sliderTrack = D2D1::ColorF(0.08f, 0.10f, 0.15f, 0.14f);
+        p.textPrimary = D2D1::ColorF(0.06f, 0.08f, 0.12f, 0.96f);
+        p.textSecondary = D2D1::ColorF(0.18f, 0.22f, 0.28f, 0.88f);
+        p.textMuted = D2D1::ColorF(0.30f, 0.35f, 0.44f, 0.78f);
+        p.accent = D2D1::ColorF(0.10f, 0.46f, 0.92f, 1.0f);
+        p.accentSoft = D2D1::ColorF(0.10f, 0.46f, 0.92f, 0.20f);
+        p.danger = D2D1::ColorF(0.86f, 0.18f, 0.22f, 1.0f);
+        p.dangerBg = D2D1::ColorF(0.88f, 0.22f, 0.26f, 0.20f);
+        p.sliderTrack = D2D1::ColorF(0.08f, 0.10f, 0.15f, 0.16f);
         return p;
     }
 
     if (theme == AcrylicThemeId::Obsidian) {
         p.isLight = false;
-        p.glassTop = D2D1::ColorF(0.08f, 0.09f, 0.11f, std::min(0.96f, topA + 0.12f));
-        p.glassBottom = D2D1::ColorF(0.03f, 0.03f, 0.05f, std::min(0.95f, botA + 0.12f));
-        p.border = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.14f);
-        p.cardBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.055f);
-        p.cardBorder = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.09f);
-        p.pillBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.08f);
-        p.pillHover = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.16f);
-        p.pillActive = D2D1::ColorF(0.30f, 0.68f, 1.0f, 0.28f);
-        p.textPrimary = D2D1::ColorF(0.98f, 0.98f, 1.0f, 0.98f);
-        p.textSecondary = D2D1::ColorF(0.80f, 0.83f, 0.90f, 0.84f);
-        p.textMuted = D2D1::ColorF(0.60f, 0.64f, 0.72f, 0.70f);
+        p.glassTop = D2D1::ColorF(0.06f, 0.07f, 0.10f, std::min(0.78f, baseA + 0.08f));
+        p.glassBottom = D2D1::ColorF(0.03f, 0.03f, 0.05f, std::min(0.74f, baseA + 0.04f));
+        p.sheenTop = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.07f);
+        p.border = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.20f);
+        p.borderMid = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.08f);
+        p.borderEnd = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.14f);
+        p.cardBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.06f);
+        p.cardBorder = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.10f);
+        p.pillBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.09f);
+        p.pillHover = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.18f);
+        p.pillActive = D2D1::ColorF(0.30f, 0.68f, 1.0f, 0.30f);
+        p.textPrimary = D2D1::ColorF(0.98f, 0.99f, 1.0f, 0.98f);
+        p.textSecondary = D2D1::ColorF(0.82f, 0.85f, 0.92f, 0.86f);
+        p.textMuted = D2D1::ColorF(0.64f, 0.68f, 0.76f, 0.74f);
         p.accent = D2D1::ColorF(0.36f, 0.76f, 1.0f, 1.0f);
-        p.accentSoft = D2D1::ColorF(0.36f, 0.76f, 1.0f, 0.24f);
+        p.accentSoft = D2D1::ColorF(0.36f, 0.76f, 1.0f, 0.25f);
         p.danger = D2D1::ColorF(1.0f, 0.36f, 0.38f, 1.0f);
-        p.dangerBg = D2D1::ColorF(0.95f, 0.24f, 0.28f, 0.28f);
-        p.sliderTrack = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.16f);
+        p.dangerBg = D2D1::ColorF(0.95f, 0.24f, 0.28f, 0.30f);
+        p.sliderTrack = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.18f);
         return p;
     }
 
-    // Default: Acrylic Smoke (Windows 11 Notepad smoked dark glass)
+    // Acrylic Smoke (silky neutral dark smoked glass matching Win11 Translucent Explorer)
     p.isLight = false;
-    p.glassTop = D2D1::ColorF(0.18f, 0.19f, 0.23f, topA);
-    p.glassBottom = D2D1::ColorF(0.09f, 0.10f, 0.13f, botA);
-    p.border = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.20f);
-    p.cardBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.075f);
+    float smokeA = std::clamp(baseA * 0.75f, 0.16f, 0.62f);
+    p.glassTop = D2D1::ColorF(0.08f, 0.08f, 0.09f, smokeA);
+    p.glassBottom = D2D1::ColorF(0.04f, 0.04f, 0.05f, smokeA * 0.96f);
+    p.sheenTop = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.09f);
+    p.border = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.22f);
+    p.borderMid = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.09f);
+    p.borderEnd = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.16f);
+    p.cardBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.065f);
     p.cardBorder = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.11f);
-    p.pillBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.10f);
-    p.pillHover = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.19f);
-    p.pillActive = D2D1::ColorF(0.30f, 0.78f, 0.64f, 0.28f);
-    p.textPrimary = D2D1::ColorF(0.97f, 0.98f, 1.0f, 0.97f);
-    p.textSecondary = D2D1::ColorF(0.82f, 0.85f, 0.92f, 0.84f);
-    p.textMuted = D2D1::ColorF(0.66f, 0.70f, 0.78f, 0.70f);
+    p.pillBg = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.085f);
+    p.pillHover = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.17f);
+    p.pillActive = D2D1::ColorF(0.30f, 0.78f, 0.64f, 0.30f);
+    p.textPrimary = D2D1::ColorF(0.98f, 0.99f, 1.0f, 0.98f);
+    p.textSecondary = D2D1::ColorF(0.84f, 0.86f, 0.90f, 0.86f);
+    p.textMuted = D2D1::ColorF(0.68f, 0.70f, 0.76f, 0.74f);
     p.accent = D2D1::ColorF(0.32f, 0.86f, 0.66f, 1.0f);
-    p.accentSoft = D2D1::ColorF(0.32f, 0.86f, 0.66f, 0.24f);
+    p.accentSoft = D2D1::ColorF(0.32f, 0.86f, 0.66f, 0.25f);
     p.danger = D2D1::ColorF(1.0f, 0.38f, 0.40f, 1.0f);
     p.dangerBg = D2D1::ColorF(0.95f, 0.24f, 0.28f, 0.30f);
     p.sliderTrack = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.18f);
@@ -487,7 +677,7 @@ ThemePalette GetThemePalette(AcrylicThemeId theme, float tintOpacity) {
 
 struct ModSettings {
     NotchStyle style = NotchStyle::Capsule;
-    AcrylicThemeId theme = AcrylicThemeId::Smoke;
+    AcrylicThemeId theme = AcrylicThemeId::Liquid;
     AnimationFeel animFeel = AnimationFeel::Spring;
     float animSpeed = 1.0f;
     int compactWidth = 224;
@@ -495,9 +685,10 @@ struct ModSettings {
     int expandedWidth = 456;
     int expandedHeight = 216;
     int topOffset = 8;
-    float blurAmount = 26.0f;
-    float tintOpacity = 0.58f;
+    float blurAmount = 36.0f;
+    float tintOpacity = 0.36f;
     bool expandOnHover = true;
+    bool switchTabOnHover = true;
     bool hideOnFullscreen = true;
     std::vector<std::wstring> icsUrls;
     int calendarSyncMinutes = 15;
@@ -565,12 +756,16 @@ struct SystemSnapshot {
     int batteryPercent = -1;  // -1 = no battery / desktop
     bool batteryCharging = false;
     bool onAcPower = true;
+    bool energySaver = false;
+    double netDownBps = 0.0;
+    double netUpBps = 0.0;
 };
 
 enum class WorkerCmdType {
     MediaPlayPause,
     MediaPrev,
     MediaNext,
+    MediaSeek,
     AudioToggleMute,
     AudioToggleDeafen,
     AudioSetOutputVol,
@@ -592,6 +787,7 @@ constexpr UINT WM_APP_VSYNC = WM_APP + 2;
 constexpr UINT WM_APP_DATA_UPDATED = WM_APP + 3;
 constexpr UINT_PTR kTimerClock = 2;
 constexpr UINT_PTR kTimerCollapseDelay = 3;
+constexpr UINT_PTR kTimerEqualizer = 4;
 
 std::mutex g_settingsMutex;
 ModSettings g_settings;
@@ -604,12 +800,36 @@ SystemSnapshot g_systemData;
 
 std::mutex g_cmdMutex;
 std::deque<WorkerCommand> g_cmdQueue;
-HANDLE g_workerWakeEvent = nullptr;
+std::atomic<HANDLE> g_workerWakeEvent{nullptr};
+std::atomic<HANDLE> g_calWakeEvent{nullptr};
+std::atomic<bool> g_calSyncRequested{false};
+std::atomic<bool> g_audioDirty{true};
+std::atomic<bool> g_mediaDirty{true};
+std::atomic<bool> g_notchExpanded{false};
+
+std::mutex g_httpMutex;
+HINTERNET g_activeHttpSession = nullptr;
 
 std::atomic<bool> g_stopRequested{false};
 std::atomic<HWND> g_hwnd{nullptr};
 HANDLE g_uiThread = nullptr;
 HANDLE g_workerThread = nullptr;
+HANDLE g_calThread = nullptr;
+
+void SignalWorkerWake() {
+    if (HANDLE ev = g_workerWakeEvent.load()) {
+        SetEvent(ev);
+    }
+}
+
+void SignalCalendarWake(bool forceNow = false) {
+    if (forceNow) {
+        g_calSyncRequested.store(true);
+    }
+    if (HANDLE ev = g_calWakeEvent.load()) {
+        SetEvent(ev);
+    }
+}
 
 ModSettings GetSettingsSnapshot() {
     std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -617,6 +837,10 @@ ModSettings GetSettingsSnapshot() {
 }
 
 void EnqueueWorkerCommand(WorkerCmdType type, float value = 0.0f) {
+    if (type == WorkerCmdType::CalendarSyncNow) {
+        SignalCalendarWake(true);
+        return;
+    }
     {
         std::lock_guard<std::mutex> lock(g_cmdMutex);
         // Coalesce consecutive volume drag commands for crisp responsiveness
@@ -627,13 +851,11 @@ void EnqueueWorkerCommand(WorkerCmdType type, float value = 0.0f) {
             g_cmdQueue.push_back(WorkerCommand{type, value});
         }
     }
-    if (g_workerWakeEvent) {
-        SetEvent(g_workerWakeEvent);
-    }
+    SignalWorkerWake();
 }
 
 void NotifyUiDataUpdated() {
-    HWND hwnd = g_hwnd.load(std::memory_order_acquire);
+    HWND hwnd = g_hwnd.load();
     if (hwnd) {
         PostMessageW(hwnd, WM_APP_DATA_UPDATED, 0, 0);
     }
@@ -643,7 +865,7 @@ void LoadModSettings() {
     ModSettings s;
     auto readStr = [](PCWSTR name) -> std::wstring {
         PCWSTR raw = Wh_GetStringSetting(name);
-        std::wstring out = raw ? raw : L"";
+        std::wstring out(raw);
         Wh_FreeStringSetting(raw);
         return out;
     };
@@ -652,9 +874,10 @@ void LoadModSettings() {
     s.style = (_wcsicmp(styleStr.c_str(), L"notch") == 0) ? NotchStyle::Notch : NotchStyle::Capsule;
 
     std::wstring themeStr = readStr(L"theme");
-    if (_wcsicmp(themeStr.c_str(), L"obsidian") == 0) s.theme = AcrylicThemeId::Obsidian;
+    if (_wcsicmp(themeStr.c_str(), L"smoke") == 0) s.theme = AcrylicThemeId::Smoke;
+    else if (_wcsicmp(themeStr.c_str(), L"obsidian") == 0) s.theme = AcrylicThemeId::Obsidian;
     else if (_wcsicmp(themeStr.c_str(), L"frost") == 0) s.theme = AcrylicThemeId::Frost;
-    else s.theme = AcrylicThemeId::Smoke;
+    else s.theme = AcrylicThemeId::Liquid;
 
     std::wstring animStr = readStr(L"animationFeel");
     if (_wcsicmp(animStr.c_str(), L"smooth") == 0) s.animFeel = AnimationFeel::Smooth;
@@ -664,20 +887,21 @@ void LoadModSettings() {
     s.animSpeed = static_cast<float>(std::clamp(Wh_GetIntSetting(L"animationSpeed"), 50, 200)) / 100.0f;
     s.compactWidth = std::clamp(Wh_GetIntSetting(L"compactWidth"), 140, 420);
     s.compactHeight = std::clamp(Wh_GetIntSetting(L"compactHeight"), 26, 56);
-    s.expandedWidth = std::clamp(Wh_GetIntSetting(L"expandedWidth"), 360, 680);
-    s.expandedHeight = std::clamp(Wh_GetIntSetting(L"expandedHeight"), 184, 340);
+    s.expandedWidth = std::clamp(Wh_GetIntSetting(L"expandedWidth"), 400, 680);
+    s.expandedHeight = std::clamp(Wh_GetIntSetting(L"expandedHeight"), 204, 360);
     s.topOffset = std::clamp(Wh_GetIntSetting(L"topOffset"), 0, 40);
     s.blurAmount = static_cast<float>(std::clamp(Wh_GetIntSetting(L"blurAmount"), 0, 60));
-    s.tintOpacity = static_cast<float>(std::clamp(Wh_GetIntSetting(L"tintOpacity"), 15, 95)) / 100.0f;
+    s.tintOpacity = static_cast<float>(std::clamp(Wh_GetIntSetting(L"tintOpacity"), 10, 90)) / 100.0f;
     s.expandOnHover = Wh_GetIntSetting(L"expandOnHover") != 0;
+    s.switchTabOnHover = Wh_GetIntSetting(L"switchTabOnHover") != 0;
     s.hideOnFullscreen = Wh_GetIntSetting(L"hideOnFullscreen") != 0;
     s.calendarSyncMinutes = std::clamp(Wh_GetIntSetting(L"calendarSyncMinutes"), 1, 120);
 
     for (int i = 0; i < 16; ++i) {
         PCWSTR url = Wh_GetStringSetting(L"icsUrls[%d]", i);
-        if (!url) break;
-        std::wstring u = url;
+        std::wstring u(url);
         Wh_FreeStringSetting(url);
+        if (u.empty()) break;
         while (!u.empty() && iswspace(u.front())) u.erase(u.begin());
         while (!u.empty() && iswspace(u.back())) u.pop_back();
         if (!u.empty()) {
@@ -700,6 +924,79 @@ std::wstring Utf8ToWide(std::string const& utf8) {
     std::wstring out(static_cast<size_t>(len), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), out.data(), len);
     return out;
+}
+
+std::string WideToUtf8(std::wstring const& wide) {
+    if (wide.empty()) return "";
+    int len = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
+                                  nullptr, 0, nullptr, nullptr);
+    if (len <= 0) return "";
+    std::string out(static_cast<size_t>(len), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
+                        out.data(), len, nullptr, nullptr);
+    return out;
+}
+
+std::wstring GetModDataDir() {
+    wchar_t storagePath[MAX_PATH]{};
+    if (Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath)) > 0 && storagePath[0] != L'\0') {
+        CreateDirectoryW(storagePath, nullptr);
+        return storagePath;
+    }
+    wchar_t base[MAX_PATH]{};
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, ARRAYSIZE(base));
+    if (n == 0 || n >= ARRAYSIZE(base)) return L"";
+    std::wstring dir = std::wstring(base) + L"\\WindhawkDynamicNotch";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
+}
+
+std::vector<std::wstring> LoadLinesFromDataFile(const wchar_t* fileName) {
+    std::vector<std::wstring> out;
+    std::wstring dir = GetModDataDir();
+    if (dir.empty()) return out;
+    std::wstring path = dir + L"\\" + fileName;
+    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) return out;
+    LARGE_INTEGER sz{};
+    std::string raw;
+    if (GetFileSizeEx(hFile, &sz) && sz.QuadPart > 0 && sz.QuadPart < 2 * 1024 * 1024) {
+        raw.resize(static_cast<size_t>(sz.QuadPart));
+        DWORD read = 0;
+        if (ReadFile(hFile, raw.data(), static_cast<DWORD>(raw.size()), &read, nullptr)) {
+            raw.resize(read);
+        } else {
+            raw.clear();
+        }
+    }
+    CloseHandle(hFile);
+    std::stringstream ss(raw);
+    std::string line;
+    while (std::getline(ss, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!line.empty()) out.push_back(Utf8ToWide(line));
+    }
+    return out;
+}
+
+void SaveLinesToDataFile(const wchar_t* fileName, std::vector<std::wstring> const& lines) {
+    std::wstring dir = GetModDataDir();
+    if (dir.empty()) return;
+    std::wstring path = dir + L"\\" + fileName;
+    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
+                               nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) return;
+    std::string data;
+    for (auto const& l : lines) {
+        data += WideToUtf8(l);
+        data += "\r\n";
+    }
+    DWORD written = 0;
+    if (!data.empty()) {
+        WriteFile(hFile, data.data(), static_cast<DWORD>(data.size()), &written, nullptr);
+    }
+    CloseHandle(hFile);
 }
 
 std::wstring PrettifyAppName(std::wstring const& raw) {
@@ -767,33 +1064,120 @@ SYSTEMTIME EpochSecToLocalSystemTime(int64_t epochSec) {
 }
 
 // ============================================================================
-// Backend Module 1: CoreAudio Input/Output + Mute & Deafen
+// Backend Module 1: Event-Driven CoreAudio Input/Output + Mute & Deafen
 // ============================================================================
+
+class AudioChangeListener final : public IMMNotificationClient, public IAudioEndpointVolumeCallback {
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        if (riid == __uuidof(IUnknown) || riid == kIidIMMNotificationClient) {
+            *ppv = static_cast<IMMNotificationClient*>(this);
+            AddRef();
+            return S_OK;
+        }
+        if (riid == kIidIAudioEndpointVolumeCallback) {
+            *ppv = static_cast<IAudioEndpointVolumeCallback*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return static_cast<ULONG>(InterlockedIncrement(&m_refCount));
+    }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG ref = static_cast<ULONG>(InterlockedDecrement(&m_refCount));
+        if (ref == 0) delete this;
+        return ref;
+    }
+
+    // IMMNotificationClient
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override {
+        FlagDirty();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override {
+        FlagDirty();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override {
+        FlagDirty();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override {
+        FlagDirty();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override {
+        return S_OK;
+    }
+
+    // IAudioEndpointVolumeCallback
+    HRESULT STDMETHODCALLTYPE OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA) override {
+        FlagDirty();
+        return S_OK;
+    }
+
+private:
+    static void FlagDirty() {
+        g_audioDirty.store(true);
+        SignalWorkerWake();
+    }
+    LONG m_refCount = 1;
+};
 
 class AudioController {
 public:
     void Poll(AudioSnapshot& out) {
-        winrt::com_ptr<IMMDeviceEnumerator> enumerator;
-        HRESULT hr = CoCreateInstance(
-            kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL,
-            kIidIMMDeviceEnumerator, enumerator.put_void());
-        if (FAILED(hr) || !enumerator) return;
+        if (!EnsureEnumerator()) return;
 
-        out.outputDevices = EnumerateDevices(enumerator.get(), eRender);
-        out.inputDevices = EnumerateDevices(enumerator.get(), eCapture);
+        out.outputDevices = EnumerateDevices(m_enumerator.get(), eRender);
+        out.inputDevices = EnumerateDevices(m_enumerator.get(), eCapture);
 
-        ReadDefaultEndpoint(enumerator.get(), eRender,
+        ReadDefaultEndpoint(m_enumerator.get(), eRender,
                             out.defaultOutputId, out.defaultOutputName,
-                            out.outputVolume, out.outputMuted);
-        ReadDefaultEndpoint(enumerator.get(), eCapture,
+                            out.outputVolume, out.outputMuted,
+                            m_outVolSub, m_outSubId, m_listener);
+        ReadDefaultEndpoint(m_enumerator.get(), eCapture,
                             out.defaultInputId, out.defaultInputName,
-                            out.inputVolume, out.inputMuted);
+                            out.inputVolume, out.inputMuted,
+                            m_inVolSub, m_inSubId, m_listener);
 
         // Keep deafened state coherent with actual Windows mute states
         if (m_deafened && (!out.outputMuted || !out.inputMuted)) {
             m_deafened = false;
         }
         out.deafened = m_deafened;
+    }
+
+    void RestoreOnUninit() {
+        if (m_deafened) {
+            m_deafened = false;
+            SetEndpointMute(eRender, false);
+            SetEndpointMute(eCapture, m_preDeafenMicMuted);
+        }
+        if (m_outVolSub && m_listener) {
+            m_outVolSub->UnregisterControlChangeNotify(m_listener);
+        }
+        m_outVolSub = nullptr;
+        m_outSubId.clear();
+
+        if (m_inVolSub && m_listener) {
+            m_inVolSub->UnregisterControlChangeNotify(m_listener);
+        }
+        m_inVolSub = nullptr;
+        m_inSubId.clear();
+
+        if (m_enumerator && m_listener) {
+            m_enumerator->UnregisterEndpointNotificationCallback(m_listener);
+        }
+        if (m_listener) {
+            m_listener->Release();
+            m_listener = nullptr;
+        }
+        m_enumerator = nullptr;
     }
 
     void ToggleMute(AudioSnapshot& snap) {
@@ -824,13 +1208,9 @@ public:
 
     void SetVolume(EDataFlow flow, float level, AudioSnapshot& snap) {
         level = std::clamp(level, 0.0f, 1.0f);
-        winrt::com_ptr<IMMDeviceEnumerator> enumerator;
-        if (FAILED(CoCreateInstance(kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL,
-                                    kIidIMMDeviceEnumerator, enumerator.put_void())) || !enumerator) {
-            return;
-        }
+        if (!EnsureEnumerator()) return;
         winrt::com_ptr<IMMDevice> dev;
-        if (FAILED(enumerator->GetDefaultAudioEndpoint(flow, eConsole, dev.put())) || !dev) return;
+        if (FAILED(m_enumerator->GetDefaultAudioEndpoint(flow, eConsole, dev.put())) || !dev) return;
 
         winrt::com_ptr<IAudioEndpointVolume> vol;
         if (FAILED(dev->Activate(kIidIAudioEndpointVolume, CLSCTX_ALL, nullptr, vol.put_void())) || !vol) return;
@@ -917,9 +1297,15 @@ private:
                                     std::wstring& outId,
                                     std::wstring& outName,
                                     float& outVol,
-                                    bool& outMuted) {
+                                    bool& outMuted,
+                                    winrt::com_ptr<IAudioEndpointVolume>& subVol,
+                                    std::wstring& subId,
+                                    AudioChangeListener* listener) {
         winrt::com_ptr<IMMDevice> dev;
         if (FAILED(enumerator->GetDefaultAudioEndpoint(flow, eConsole, dev.put())) || !dev) {
+            if (subVol && listener) subVol->UnregisterControlChangeNotify(listener);
+            subVol = nullptr;
+            subId.clear();
             outId.clear();
             outName = (flow == eRender) ? L"No Speaker" : L"No Microphone";
             outVol = 0.0f;
@@ -939,17 +1325,20 @@ private:
             BOOL muted = FALSE;
             if (SUCCEEDED(vol->GetMasterVolumeLevelScalar(&scalar))) outVol = scalar;
             if (SUCCEEDED(vol->GetMute(&muted))) outMuted = (muted != FALSE);
+
+            if (listener && outId != subId) {
+                if (subVol) subVol->UnregisterControlChangeNotify(listener);
+                subVol = vol;
+                subId = outId;
+                subVol->RegisterControlChangeNotify(listener);
+            }
         }
     }
 
-    static void SetEndpointMute(EDataFlow flow, bool mute) {
-        winrt::com_ptr<IMMDeviceEnumerator> enumerator;
-        if (FAILED(CoCreateInstance(kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL,
-                                    kIidIMMDeviceEnumerator, enumerator.put_void())) || !enumerator) {
-            return;
-        }
+    void SetEndpointMute(EDataFlow flow, bool mute) {
+        if (!EnsureEnumerator()) return;
         winrt::com_ptr<IMMDevice> dev;
-        if (FAILED(enumerator->GetDefaultAudioEndpoint(flow, eConsole, dev.put())) || !dev) return;
+        if (FAILED(m_enumerator->GetDefaultAudioEndpoint(flow, eConsole, dev.put())) || !dev) return;
 
         winrt::com_ptr<IAudioEndpointVolume> vol;
         if (SUCCEEDED(dev->Activate(kIidIAudioEndpointVolume, CLSCTX_ALL, nullptr, vol.put_void())) && vol) {
@@ -957,21 +1346,72 @@ private:
         }
     }
 
+    bool EnsureEnumerator() {
+        if (m_enumerator) return true;
+        HRESULT hr = CoCreateInstance(
+            kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL,
+            kIidIMMDeviceEnumerator, m_enumerator.put_void());
+        if (SUCCEEDED(hr) && m_enumerator) {
+            if (!m_listener) m_listener = new AudioChangeListener();
+            m_enumerator->RegisterEndpointNotificationCallback(m_listener);
+            return true;
+        }
+        return false;
+    }
+
+    winrt::com_ptr<IMMDeviceEnumerator> m_enumerator;
+    winrt::com_ptr<IAudioEndpointVolume> m_outVolSub;
+    winrt::com_ptr<IAudioEndpointVolume> m_inVolSub;
+    std::wstring m_outSubId;
+    std::wstring m_inSubId;
+    AudioChangeListener* m_listener = nullptr;
     bool m_deafened = false;
     bool m_preDeafenMicMuted = false;
 };
 
 // ============================================================================
-// Backend Module 2: SMTC Media Controller (WinRT MTA)
+// Backend Module 2: SMTC Media Controller (WinRT MTA with Stoppable Timeouts)
 // ============================================================================
+
+template <typename TAsync>
+bool WaitForWinRtAsync(TAsync const& op, int timeoutMs) {
+    int waited = 0;
+    while (waited < timeoutMs) {
+        if (g_stopRequested.load()) {
+            try { op.Cancel(); } catch (...) {}
+            return false;
+        }
+        auto status = op.wait_for(std::chrono::milliseconds(50));
+        if (status == winrt::Windows::Foundation::AsyncStatus::Completed) {
+            return true;
+        }
+        if (status != winrt::Windows::Foundation::AsyncStatus::Started) {
+            return false;
+        }
+        waited += 50;
+    }
+    try { op.Cancel(); } catch (...) {}
+    return false;
+}
 
 class MediaController {
 public:
     void Poll(MediaSnapshot& out) {
+        if (g_stopRequested.load()) return;
         try {
             if (!m_manager) {
-                m_manager = winrt::Windows::Media::Control::
-                    GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
+                auto req = winrt::Windows::Media::Control::
+                    GlobalSystemMediaTransportControlsSessionManager::RequestAsync();
+                if (!WaitForWinRtAsync(req, 1500)) return;
+                m_manager = req.GetResults();
+                if (m_manager) {
+                    auto onMgrChanged = [](auto&&, auto&&) {
+                        g_mediaDirty.store(true);
+                        SignalWorkerWake();
+                    };
+                    m_sessionsToken = m_manager.SessionsChanged(onMgrChanged);
+                    m_curSessionToken = m_manager.CurrentSessionChanged(onMgrChanged);
+                }
             }
             if (!m_manager) {
                 out.hasSession = false;
@@ -980,6 +1420,7 @@ public:
             }
 
             auto session = PickActiveSession();
+            AttachSessionEvents(session);
             if (!session) {
                 out.hasSession = false;
                 out.isPlaying = false;
@@ -994,7 +1435,10 @@ public:
             bool playing = (pbInfo.PlaybackStatus() ==
                 winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing);
 
-            auto props = session.TryGetMediaPropertiesAsync().get();
+            auto propsOp = session.TryGetMediaPropertiesAsync();
+            if (!WaitForWinRtAsync(propsOp, 1000)) return;
+            auto props = propsOp.GetResults();
+
             std::wstring title = props ? std::wstring(props.Title().c_str()) : L"";
             std::wstring artist = props ? std::wstring(props.Artist().c_str()) : L"";
             std::wstring appName = PrettifyAppName(std::wstring(session.SourceAppUserModelId().c_str()));
@@ -1025,24 +1469,52 @@ public:
                 out.artVersion = ++m_artVersion;
             }
         } catch (...) {
-            m_manager = nullptr;
+            Shutdown();
         }
     }
 
-    void ExecuteCommand(WorkerCmdType cmd) {
+    void Shutdown() {
+        DetachSessionEvents();
+        if (m_manager) {
+            try {
+                if (m_sessionsToken.value) m_manager.SessionsChanged(m_sessionsToken);
+                if (m_curSessionToken.value) m_manager.CurrentSessionChanged(m_curSessionToken);
+            } catch (...) {}
+        }
+        m_sessionsToken = {};
+        m_curSessionToken = {};
+        m_manager = nullptr;
+    }
+
+    void ExecuteCommand(WorkerCmdType cmd, float value = 0.0f) {
+        if (g_stopRequested.load()) return;
         try {
             if (!m_manager) {
-                m_manager = winrt::Windows::Media::Control::
-                    GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
+                auto req = winrt::Windows::Media::Control::
+                    GlobalSystemMediaTransportControlsSessionManager::RequestAsync();
+                if (!WaitForWinRtAsync(req, 1200)) return;
+                m_manager = req.GetResults();
             }
             auto session = PickActiveSession();
             if (!session) return;
             if (cmd == WorkerCmdType::MediaPlayPause) {
-                session.TryTogglePlayPauseAsync().get();
+                auto op = session.TryTogglePlayPauseAsync();
+                WaitForWinRtAsync(op, 800);
             } else if (cmd == WorkerCmdType::MediaPrev) {
-                session.TrySkipPreviousAsync().get();
+                auto op = session.TrySkipPreviousAsync();
+                WaitForWinRtAsync(op, 800);
             } else if (cmd == WorkerCmdType::MediaNext) {
-                session.TrySkipNextAsync().get();
+                auto op = session.TrySkipNextAsync();
+                WaitForWinRtAsync(op, 800);
+            } else if (cmd == WorkerCmdType::MediaSeek) {
+                auto tl = session.GetTimelineProperties();
+                int64_t endTicks = tl.EndTime().count();
+                if (endTicks > 0) {
+                    int64_t targetTicks = static_cast<int64_t>(
+                        static_cast<double>(endTicks) * std::clamp(value, 0.0f, 1.0f));
+                    auto op = session.TryChangePlaybackPositionAsync(targetTicks);
+                    WaitForWinRtAsync(op, 800);
+                }
             }
         } catch (...) {
         }
@@ -1059,7 +1531,6 @@ private:
                 return cur;
             }
         }
-        // Check if another session is actively playing
         auto sessions = m_manager.GetSessions();
         for (uint32_t i = 0; i < sessions.Size(); ++i) {
             auto s = sessions.GetAt(i);
@@ -1076,12 +1547,16 @@ private:
         winrt::Windows::Storage::Streams::IRandomAccessStreamReference const& thumbRef,
         std::vector<uint8_t>& outBytes) {
         try {
-            auto stream = thumbRef.OpenReadAsync().get();
+            auto openOp = thumbRef.OpenReadAsync();
+            if (!WaitForWinRtAsync(openOp, 1000)) return;
+            auto stream = openOp.GetResults();
             if (!stream) return;
             uint64_t sz = stream.Size();
             if (sz == 0 || sz > 4 * 1024 * 1024) return;
             winrt::Windows::Storage::Streams::DataReader reader(stream);
-            uint32_t loaded = reader.LoadAsync(static_cast<uint32_t>(sz)).get();
+            auto loadOp = reader.LoadAsync(static_cast<uint32_t>(sz));
+            if (!WaitForWinRtAsync(loadOp, 1000)) return;
+            uint32_t loaded = loadOp.GetResults();
             if (loaded == 0) return;
             outBytes.resize(loaded);
             reader.ReadBytes(outBytes);
@@ -1091,7 +1566,46 @@ private:
         }
     }
 
+    void DetachSessionEvents() {
+        if (m_watchedSession) {
+            try {
+                if (m_propToken.value) m_watchedSession.MediaPropertiesChanged(m_propToken);
+                if (m_pbToken.value) m_watchedSession.PlaybackInfoChanged(m_pbToken);
+                if (m_tlToken.value) m_watchedSession.TimelinePropertiesChanged(m_tlToken);
+            } catch (...) {}
+        }
+        m_propToken = {};
+        m_pbToken = {};
+        m_tlToken = {};
+        m_watchedSession = nullptr;
+    }
+
+    void AttachSessionEvents(
+        winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession const& session) {
+        if (winrt::get_abi(session) == winrt::get_abi(m_watchedSession)) return;
+        DetachSessionEvents();
+        if (!session) return;
+        try {
+            auto onChanged = [](auto&&, auto&&) {
+                g_mediaDirty.store(true);
+                SignalWorkerWake();
+            };
+            m_propToken = session.MediaPropertiesChanged(onChanged);
+            m_pbToken = session.PlaybackInfoChanged(onChanged);
+            m_tlToken = session.TimelinePropertiesChanged(onChanged);
+            m_watchedSession = session;
+        } catch (...) {
+            DetachSessionEvents();
+        }
+    }
+
     winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager m_manager{nullptr};
+    winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession m_watchedSession{nullptr};
+    winrt::event_token m_sessionsToken{};
+    winrt::event_token m_curSessionToken{};
+    winrt::event_token m_propToken{};
+    winrt::event_token m_pbToken{};
+    winrt::event_token m_tlToken{};
     std::wstring m_lastTrackKey;
     uint32_t m_artVersion = 0;
 };
@@ -1118,6 +1632,29 @@ std::string UnescapeText(std::string const& s) {
     return out;
 }
 
+bool IsAllowedMeetingUrl(std::wstring const& url) {
+    if (_wcsnicmp(url.c_str(), L"https://", 8) != 0) return false;
+    URL_COMPONENTS uc{};
+    uc.dwStructSize = sizeof(uc);
+    wchar_t host[256]{};
+    uc.lpszHostName = host;
+    uc.dwHostNameLength = ARRAYSIZE(host);
+    if (!WinHttpCrackUrl(url.c_str(), static_cast<DWORD>(url.size()), 0, &uc)) {
+        return false;
+    }
+    if (uc.nScheme != INTERNET_SCHEME_HTTPS) return false;
+    std::wstring h = host;
+    for (auto& c : h) c = towlower(c);
+    if (h == L"meet.google.com" || h == L"teams.microsoft.com" || h == L"zoom.us") {
+        return true;
+    }
+    constexpr wchar_t kZoomSuffix[] = L".zoom.us";
+    if (h.size() > 8 && h.compare(h.size() - 8, 8, kZoomSuffix) == 0) {
+        return true;
+    }
+    return false;
+}
+
 std::wstring ExtractMeetingLink(std::string const& text) {
     static const char* kPatterns[] = {
         "https://meet.google.com/",
@@ -1128,12 +1665,14 @@ std::wstring ExtractMeetingLink(std::string const& text) {
     for (const char* pat : kPatterns) {
         size_t pos = text.find(pat);
         if (pos == std::string::npos) continue;
-        // Walk back to https:// if matched zoom.us/j/
         size_t start = pos;
+        bool prependHttps = false;
         if (strncmp(pat, "https://", 8) != 0) {
             size_t httpPos = text.rfind("https://", pos);
             if (httpPos != std::string::npos && pos - httpPos < 40) {
                 start = httpPos;
+            } else {
+                prependHttps = true;
             }
         }
         size_t end = start;
@@ -1143,7 +1682,11 @@ std::wstring ExtractMeetingLink(std::string const& text) {
             ++end;
         }
         if (end > start + 10) {
-            return Utf8ToWide(text.substr(start, end - start));
+            std::wstring candidate = (prependHttps ? L"https://" : L"") +
+                                     Utf8ToWide(text.substr(start, end - start));
+            if (IsAllowedMeetingUrl(candidate)) {
+                return candidate;
+            }
         }
     }
     return L"";
@@ -1214,9 +1757,13 @@ int WeekdayCodeToMon0(std::string const& code) {
 }
 
 std::string DownloadHttps(std::wstring const& rawUrl) {
+    if (g_stopRequested.load()) return "";
     std::wstring url = rawUrl;
     if (_wcsnicmp(url.c_str(), L"webcal://", 9) == 0) {
         url = L"https://" + url.substr(9);
+    }
+    if (_wcsnicmp(url.c_str(), L"https://", 8) != 0) {
+        return "";  // HTTPS only
     }
 
     URL_COMPONENTS uc{};
@@ -1230,6 +1777,7 @@ std::string DownloadHttps(std::wstring const& rawUrl) {
     if (!WinHttpCrackUrl(url.c_str(), static_cast<DWORD>(url.size()), 0, &uc)) {
         return "";
     }
+    if (uc.nScheme != INTERNET_SCHEME_HTTPS) return "";
 
     HINTERNET hSession = WinHttpOpen(
         L"WindhawkDynamicNotch/1.0",
@@ -1238,42 +1786,61 @@ std::string DownloadHttps(std::wstring const& rawUrl) {
         WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) return "";
 
-    WinHttpSetTimeouts(hSession, 6000, 6000, 6000, 10000);
-    HINTERNET hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
-    if (!hConnect) {
-        WinHttpCloseHandle(hSession);
-        return "";
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        if (g_stopRequested.load()) {
+            WinHttpCloseHandle(hSession);
+            return "";
+        }
+        g_activeHttpSession = hSession;
     }
 
-    DWORD flags = (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
-    HINTERNET hRequest = WinHttpOpenRequest(
-        hConnect, L"GET", path, nullptr, WINHTTP_NO_REFERER,
-        WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+    WinHttpSetTimeouts(hSession, 3000, 3000, 3000, 4000);
+    HINTERNET hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
     std::string body;
-    if (hRequest) {
-        if (WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-                               WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-            WinHttpReceiveResponse(hRequest, nullptr)) {
-            DWORD statusCode = 0;
-            DWORD sz = sizeof(statusCode);
-            WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                                WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &sz, WINHTTP_NO_HEADER_INDEX);
-            if (statusCode >= 200 && statusCode < 300) {
-                DWORD avail = 0;
-                while (WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0 && body.size() < 4 * 1024 * 1024) {
-                    size_t oldSz = body.size();
-                    body.resize(oldSz + avail);
-                    DWORD read = 0;
-                    if (!WinHttpReadData(hRequest, body.data() + oldSz, avail, &read)) break;
-                    body.resize(oldSz + read);
+    if (hConnect) {
+        HINTERNET hRequest = WinHttpOpenRequest(
+            hConnect, L"GET", path, nullptr, WINHTTP_NO_REFERER,
+            WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+        if (hRequest) {
+            DWORD redirectPolicy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+            WinHttpSetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &redirectPolicy, sizeof(redirectPolicy));
+            if (!g_stopRequested.load() &&
+                WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                                   WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+                WinHttpReceiveResponse(hRequest, nullptr)) {
+                DWORD statusCode = 0;
+                DWORD sz = sizeof(statusCode);
+                WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                    WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &sz, WINHTTP_NO_HEADER_INDEX);
+                if (statusCode >= 200 && statusCode < 300) {
+                    DWORD avail = 0;
+                    while (!g_stopRequested.load() &&
+                           WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0 &&
+                           body.size() < 4 * 1024 * 1024) {
+                        size_t oldSz = body.size();
+                        body.resize(oldSz + avail);
+                        DWORD read = 0;
+                        if (!WinHttpReadData(hRequest, body.data() + oldSz, avail, &read)) break;
+                        body.resize(oldSz + read);
+                    }
                 }
             }
+            WinHttpCloseHandle(hRequest);
         }
-        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
     }
-    WinHttpCloseHandle(hConnect);
-    WinHttpCloseHandle(hSession);
-    return body;
+
+    HINTERNET toClose = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        if (g_activeHttpSession == hSession) {
+            toClose = g_activeHttpSession;
+            g_activeHttpSession = nullptr;
+        }
+    }
+    if (toClose) WinHttpCloseHandle(toClose);
+    return g_stopRequested.load() ? "" : body;
 }
 
 std::string ReadLocalFile(std::wstring const& path) {
@@ -1412,9 +1979,15 @@ void ParseIcsContent(std::string const& content,
         }
 
         int emitted = 0;
+        bool hasExplicitCount = (rrule.find("COUNT=") != std::string::npos);
         if (freq == "DAILY") {
             int64_t step = static_cast<int64_t>(interval) * 86400;
-            for (int64_t cur = startSec; cur <= untilSec && emitted < maxCount; cur += step) {
+            int64_t cur = startSec;
+            if (!hasExplicitCount && cur + durSec < windowStartSec) {
+                int64_t skip = (windowStartSec - durSec - cur) / step;
+                if (skip > 0) cur += skip * step;
+            }
+            for (; cur <= untilSec && (!hasExplicitCount || emitted < maxCount) && emitted < 400; cur += step) {
                 emitInstance(cur);
                 ++emitted;
             }
@@ -1425,26 +1998,55 @@ void ParseIcsContent(std::string const& content,
             std::sort(byDays.begin(), byDays.end());
             int startWd = DayOfWeekMon0(startSt.wYear, startSt.wMonth, startSt.wDay);
             int64_t weekMonSec = startSec - static_cast<int64_t>(startWd) * 86400;
-            for (int w = 0; w < 260 && emitted < maxCount; w += interval) {
-                int64_t baseWeek = weekMonSec + static_cast<int64_t>(w) * 7 * 86400;
+            int64_t weekStep = static_cast<int64_t>(interval) * 7 * 86400;
+            int64_t baseWeek = weekMonSec;
+            if (!hasExplicitCount && baseWeek + 7 * 86400 + durSec < windowStartSec) {
+                int64_t skip = (windowStartSec - durSec - baseWeek - 7 * 86400) / weekStep;
+                if (skip > 0) baseWeek += skip * weekStep;
+            }
+            for (int w = 0; w < 260 && (!hasExplicitCount || emitted < maxCount); ++w, baseWeek += weekStep) {
                 if (baseWeek > untilSec + 7 * 86400) break;
                 for (int wd : byDays) {
                     int64_t cand = baseWeek + static_cast<int64_t>(wd) * 86400;
                     if (cand < startSec) continue;
-                    if (cand > untilSec || emitted >= maxCount) break;
+                    if (cand > untilSec || (hasExplicitCount && emitted >= maxCount)) break;
                     emitInstance(cand);
                     ++emitted;
                 }
             }
         } else if (freq == "MONTHLY") {
-            for (int m = 0; m < 60 && emitted < maxCount; m += interval) {
-                int totalM = (startSt.wYear * 12 + (startSt.wMonth - 1)) + m;
+            int startTotalM = startSt.wYear * 12 + (startSt.wMonth - 1);
+            SYSTEMTIME winSt = EpochSecToLocalSystemTime(windowStartSec);
+            int winTotalM = winSt.wYear * 12 + (winSt.wMonth - 1);
+            int m = 0;
+            if (!hasExplicitCount && winTotalM > startTotalM + interval) {
+                m = ((winTotalM - startTotalM) / interval) * interval;
+            }
+            for (; m < 600 && (!hasExplicitCount || emitted < maxCount); m += interval) {
+                int totalM = startTotalM + m;
                 int y = totalM / 12;
                 int mo = (totalM % 12) + 1;
                 int d = std::min<int>(startSt.wDay, DaysInMonth(y, mo));
                 SYSTEMTIME st = startSt;
                 st.wYear = static_cast<WORD>(y);
                 st.wMonth = static_cast<WORD>(mo);
+                st.wDay = static_cast<WORD>(d);
+                int64_t cand = LocalSystemTimeToEpochSec(st);
+                if (cand > untilSec) break;
+                emitInstance(cand);
+                ++emitted;
+            }
+        } else if (freq == "YEARLY") {
+            SYSTEMTIME winSt = EpochSecToLocalSystemTime(windowStartSec);
+            int yOff = 0;
+            if (!hasExplicitCount && winSt.wYear > startSt.wYear + interval) {
+                yOff = ((winSt.wYear - startSt.wYear) / interval) * interval;
+            }
+            for (; yOff < 200 && (!hasExplicitCount || emitted < maxCount); yOff += interval) {
+                int y = startSt.wYear + yOff;
+                int d = std::min<int>(startSt.wDay, DaysInMonth(y, startSt.wMonth));
+                SYSTEMTIME st = startSt;
+                st.wYear = static_cast<WORD>(y);
                 st.wDay = static_cast<WORD>(d);
                 int64_t cand = LocalSystemTimeToEpochSec(st);
                 if (cand > untilSec) break;
@@ -1533,12 +2135,12 @@ void SyncCalendars(std::vector<std::wstring> const& urls, CalendarSnapshot& out)
 
     int okCount = 0;
     for (auto const& u : urls) {
+        if (g_stopRequested.load()) return;
         std::string raw;
-        if (_wcsnicmp(u.c_str(), L"http://", 7) == 0 ||
-            _wcsnicmp(u.c_str(), L"https://", 8) == 0 ||
+        if (_wcsnicmp(u.c_str(), L"https://", 8) == 0 ||
             _wcsnicmp(u.c_str(), L"webcal://", 9) == 0) {
             raw = DownloadHttps(u);
-        } else {
+        } else if (_wcsnicmp(u.c_str(), L"http://", 7) != 0) {
             raw = ReadLocalFile(u);
         }
         if (!raw.empty()) {
@@ -1601,10 +2203,12 @@ public:
             out.ramUsedGb = static_cast<double>(ms.ullTotalPhys - ms.ullAvailPhys) / (1024.0 * 1024.0 * 1024.0);
         }
 
-        // Battery
+        // Battery & Windows 11 Energy Saver state (which pauses DWM HostBackdrop blur)
         SYSTEM_POWER_STATUS sps{};
+        bool saver = false;
         if (GetSystemPowerStatus(&sps)) {
             out.onAcPower = (sps.ACLineStatus == 1);
+            saver = (sps.SystemStatusFlag != 0);
             if (sps.BatteryFlag == 128 || sps.BatteryLifePercent == 255) {
                 out.batteryPercent = -1;
                 out.batteryCharging = false;
@@ -1612,6 +2216,39 @@ public:
                 out.batteryPercent = static_cast<int>(sps.BatteryLifePercent);
                 out.batteryCharging = ((sps.BatteryFlag & 8) != 0);
             }
+        }
+        DWORD regSaver = 0;
+        DWORD regSz = sizeof(regSaver);
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Power",
+                         L"EnergySaverState", RRF_RT_REG_DWORD, nullptr, &regSaver, &regSz) == ERROR_SUCCESS) {
+            if (regSaver >= 2) saver = true;
+        }
+        out.energySaver = saver;
+
+        // Live Network Throughput (Down / Up bytes/sec)
+        PMIB_IF_TABLE2 table = nullptr;
+        if (GetIfTable2(&table) == NO_ERROR && table) {
+            uint64_t totalIn = 0;
+            uint64_t totalOut = 0;
+            for (ULONG i = 0; i < table->NumEntries; ++i) {
+                auto const& row = table->Table[i];
+                if (row.OperStatus != IfOperStatusUp) continue;
+                if (row.Type == IF_TYPE_SOFTWARE_LOOPBACK || row.Type == IF_TYPE_TUNNEL) continue;
+                if (row.InterfaceAndOperStatusFlags.FilterInterface) continue;
+                totalIn += row.InOctets;
+                totalOut += row.OutOctets;
+            }
+            FreeMibTable(table);
+            ULONGLONG nowMs = GetTickCount64();
+            if (m_hasPrevNet && nowMs > m_prevNetMs && totalIn >= m_prevInBytes && totalOut >= m_prevOutBytes) {
+                double sec = static_cast<double>(nowMs - m_prevNetMs) / 1000.0;
+                out.netDownBps = static_cast<double>(totalIn - m_prevInBytes) / sec;
+                out.netUpBps = static_cast<double>(totalOut - m_prevOutBytes) / sec;
+            }
+            m_prevInBytes = totalIn;
+            m_prevOutBytes = totalOut;
+            m_prevNetMs = nowMs;
+            m_hasPrevNet = true;
         }
     }
 
@@ -1623,11 +2260,80 @@ private:
     uint64_t m_prevIdle = 0;
     uint64_t m_prevKernel = 0;
     uint64_t m_prevUser = 0;
+    bool m_hasPrevNet = false;
+    uint64_t m_prevInBytes = 0;
+    uint64_t m_prevOutBytes = 0;
+    ULONGLONG m_prevNetMs = 0;
 };
 
 // ============================================================================
-// Background MTA Worker Thread (SMTC + CoreAudio + Calendar ICS + System)
+// Background Threads: Dedicated Calendar Sync + Event-Driven Audio/Media/System
 // ============================================================================
+
+DWORD WINAPI CalendarSyncProc(LPVOID) {
+    CalendarSnapshot localCal{};
+    ULONGLONG lastCalSync = 0;
+    bool initialSynced = false;
+    std::vector<std::wstring> lastIcsUrls;
+
+    while (!g_stopRequested.load()) {
+        bool forceNow = g_calSyncRequested.exchange(false);
+        ULONGLONG now = GetTickCount64();
+
+        ModSettings s = GetSettingsSnapshot();
+        std::vector<std::wstring> mergedUrls = s.icsUrls;
+        for (auto const& extra : LoadLinesFromDataFile(L"ics_urls.txt")) {
+            if (std::find(mergedUrls.begin(), mergedUrls.end(), extra) == mergedUrls.end()) {
+                mergedUrls.push_back(extra);
+            }
+        }
+        if (mergedUrls != lastIcsUrls) {
+            lastIcsUrls = mergedUrls;
+            forceNow = true;
+        }
+
+        ULONGLONG syncIntervalMs = static_cast<ULONGLONG>(std::max(1, s.calendarSyncMinutes)) * 60000ULL;
+        bool updated = false;
+        if (!g_stopRequested.load() &&
+            (forceNow || !initialSynced || (now - lastCalSync >= syncIntervalMs))) {
+            initialSynced = true;
+            lastCalSync = now;
+            {
+                std::lock_guard<std::mutex> lock(g_dataMutex);
+                g_calendarData.syncing = true;
+                g_calendarData.hasUrls = !mergedUrls.empty();
+                g_calendarData.statusText = mergedUrls.empty() ? L"No ICS URL set" : L"Syncing...";
+            }
+            NotifyUiDataUpdated();
+
+            Ics::SyncCalendars(mergedUrls, localCal);
+            localCal.syncing = false;
+            updated = true;
+        } else {
+            int prevIdx = localCal.upcomingIndex;
+            int prevMin = localCal.upcomingInMinutes;
+            Ics::UpdateUpcomingIndex(localCal);
+            if (localCal.upcomingIndex != prevIdx || localCal.upcomingInMinutes != prevMin) {
+                updated = true;
+            }
+        }
+
+        if (updated && !g_stopRequested.load()) {
+            {
+                std::lock_guard<std::mutex> lock(g_dataMutex);
+                g_calendarData = localCal;
+            }
+            NotifyUiDataUpdated();
+        }
+
+        if (HANDLE ev = g_calWakeEvent.load()) {
+            WaitForSingleObject(ev, 30000);
+        } else {
+            Sleep(1000);
+        }
+    }
+    return 0;
+}
 
 DWORD WINAPI BackendWorkerProc(LPVOID) {
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -1638,25 +2344,20 @@ DWORD WINAPI BackendWorkerProc(LPVOID) {
 
     AudioSnapshot localAudio{};
     MediaSnapshot localMedia{};
-    CalendarSnapshot localCal{};
     SystemSnapshot localSys{};
 
     ULONGLONG lastAudioPoll = 0;
     ULONGLONG lastMediaPoll = 0;
     ULONGLONG lastSysPoll = 0;
-    ULONGLONG lastCalSync = 0;
-    bool initialCalSynced = false;
-    std::vector<std::wstring> lastIcsUrls;
 
-    while (!g_stopRequested.load(std::memory_order_acquire)) {
-        // 1. Drain any pending UI commands immediately
+    while (!g_stopRequested.load()) {
+        // 1. Drain any pending UI commands immediately (never blocked by calendar sync)
         std::deque<WorkerCommand> cmds;
         {
             std::lock_guard<std::mutex> lock(g_cmdMutex);
             cmds.swap(g_cmdQueue);
         }
 
-        bool needCalSyncNow = false;
         bool updated = false;
 
         for (auto const& c : cmds) {
@@ -1664,103 +2365,143 @@ DWORD WINAPI BackendWorkerProc(LPVOID) {
                 case WorkerCmdType::MediaPlayPause:
                 case WorkerCmdType::MediaPrev:
                 case WorkerCmdType::MediaNext:
-                    media.ExecuteCommand(c.type);
-                    Sleep(60);
+                case WorkerCmdType::MediaSeek:
+                    media.ExecuteCommand(c.type, c.value);
+                    Sleep(50);
                     media.Poll(localMedia);
+                    lastMediaPoll = GetTickCount64();
                     updated = true;
                     break;
                 case WorkerCmdType::AudioToggleMute:
                     audio.ToggleMute(localAudio);
+                    lastAudioPoll = GetTickCount64();
                     updated = true;
                     break;
                 case WorkerCmdType::AudioToggleDeafen:
                     audio.ToggleDeafen(localAudio);
+                    lastAudioPoll = GetTickCount64();
                     updated = true;
                     break;
                 case WorkerCmdType::AudioSetOutputVol:
                     audio.SetVolume(eRender, c.value, localAudio);
+                    lastAudioPoll = GetTickCount64();
                     updated = true;
                     break;
                 case WorkerCmdType::AudioSetInputVol:
                     audio.SetVolume(eCapture, c.value, localAudio);
+                    lastAudioPoll = GetTickCount64();
                     updated = true;
                     break;
                 case WorkerCmdType::AudioAdjustOutputVol:
                     audio.Poll(localAudio);
                     audio.SetVolume(eRender, localAudio.outputVolume + c.value, localAudio);
+                    lastAudioPoll = GetTickCount64();
                     updated = true;
                     break;
                 case WorkerCmdType::AudioCycleOutput:
                     audio.CycleDevice(eRender, localAudio);
+                    lastAudioPoll = GetTickCount64();
                     updated = true;
                     break;
                 case WorkerCmdType::AudioCycleInput:
                     audio.CycleDevice(eCapture, localAudio);
+                    lastAudioPoll = GetTickCount64();
                     updated = true;
                     break;
                 case WorkerCmdType::CalendarSyncNow:
-                    needCalSyncNow = true;
+                    SignalCalendarWake(true);
                     break;
             }
         }
 
         ULONGLONG now = GetTickCount64();
+        bool expanded = g_notchExpanded.load();
 
-        if (now - lastAudioPoll >= 1000 || lastAudioPoll == 0) {
-            audio.Poll(localAudio);
+        auto audioChanged = [](AudioSnapshot const& a, AudioSnapshot const& b) {
+            return a.defaultOutputId != b.defaultOutputId ||
+                   a.defaultInputId != b.defaultInputId ||
+                   a.outputMuted != b.outputMuted ||
+                   a.inputMuted != b.inputMuted ||
+                   a.deafened != b.deafened ||
+                   a.outputDevices.size() != b.outputDevices.size() ||
+                   a.inputDevices.size() != b.inputDevices.size() ||
+                   std::fabs(a.outputVolume - b.outputVolume) > 0.004f ||
+                   std::fabs(a.inputVolume - b.inputVolume) > 0.004f;
+        };
+        auto mediaChanged = [](MediaSnapshot const& a, MediaSnapshot const& b) {
+            return a.hasSession != b.hasSession ||
+                   a.isPlaying != b.isPlaying ||
+                   a.title != b.title ||
+                   a.artist != b.artist ||
+                   a.appName != b.appName ||
+                   a.artVersion != b.artVersion ||
+                   std::fabs(a.durationSec - b.durationSec) > 0.5 ||
+                   (a.isPlaying && std::fabs(a.positionSec - b.positionSec) > 0.9);
+        };
+        auto sysChanged = [](SystemSnapshot const& a, SystemSnapshot const& b) {
+            return a.cpuPercent != b.cpuPercent ||
+                   a.ramPercent != b.ramPercent ||
+                   a.batteryPercent != b.batteryPercent ||
+                   a.batteryCharging != b.batteryCharging ||
+                   a.onAcPower != b.onAcPower ||
+                   a.energySaver != b.energySaver ||
+                   std::fabs(a.netDownBps - b.netDownBps) > 512.0 ||
+                   std::fabs(a.netUpBps - b.netUpBps) > 512.0;
+        };
+
+        // Event-driven CoreAudio refresh (only on callback dirty flag or 30s safety fallback)
+        if (g_audioDirty.exchange(false) || lastAudioPoll == 0 || (now - lastAudioPoll >= 30000)) {
+            AudioSnapshot nextAudio = localAudio;
+            audio.Poll(nextAudio);
             lastAudioPoll = now;
-            updated = true;
-        }
-        if (now - lastMediaPoll >= 850 || lastMediaPoll == 0) {
-            media.Poll(localMedia);
-            lastMediaPoll = now;
-            updated = true;
-        }
-        if (now - lastSysPoll >= 1500 || lastSysPoll == 0) {
-            sysMon.Poll(localSys);
-            lastSysPoll = now;
-            updated = true;
-        }
-
-        ModSettings s = GetSettingsSnapshot();
-        if (s.icsUrls != lastIcsUrls) {
-            lastIcsUrls = s.icsUrls;
-            needCalSyncNow = true;
-        }
-        ULONGLONG syncIntervalMs = static_cast<ULONGLONG>(std::max(1, s.calendarSyncMinutes)) * 60000ULL;
-        if (needCalSyncNow || !initialCalSynced || (now - lastCalSync >= syncIntervalMs)) {
-            initialCalSynced = true;
-            lastCalSync = now;
-            if (!s.icsUrls.empty()) {
-                {
-                    std::lock_guard<std::mutex> lock(g_dataMutex);
-                    g_calendarData.syncing = true;
-                    g_calendarData.hasUrls = true;
-                }
-                NotifyUiDataUpdated();
+            if (audioChanged(localAudio, nextAudio)) {
+                localAudio = std::move(nextAudio);
+                updated = true;
             }
-            Ics::SyncCalendars(s.icsUrls, localCal);
-            localCal.syncing = false;
-            updated = true;
-        } else {
-            Ics::UpdateUpcomingIndex(localCal);
         }
 
-        if (updated) {
+        // Event-driven SMTC refresh (only on callback dirty flag or 15s timeline sync)
+        if (g_mediaDirty.exchange(false) || lastMediaPoll == 0 || (now - lastMediaPoll >= 15000)) {
+            MediaSnapshot nextMedia = localMedia;
+            media.Poll(nextMedia);
+            lastMediaPoll = now;
+            if (mediaChanged(localMedia, nextMedia)) {
+                localMedia = std::move(nextMedia);
+                updated = true;
+            }
+        }
+
+        // System stats: 1.5s live updates when expanded, quiet 20s battery/saver check when compact
+        ULONGLONG sysInterval = expanded ? 1500ULL : 20000ULL;
+        if (lastSysPoll == 0 || (now - lastSysPoll >= sysInterval)) {
+            SystemSnapshot nextSys = localSys;
+            sysMon.Poll(nextSys);
+            lastSysPoll = now;
+            if (sysChanged(localSys, nextSys)) {
+                localSys = nextSys;
+                updated = true;
+            }
+        }
+
+        if (updated && !g_stopRequested.load()) {
             {
                 std::lock_guard<std::mutex> lock(g_dataMutex);
                 g_audioData = localAudio;
                 g_mediaData = localMedia;
-                g_calendarData = localCal;
                 g_systemData = localSys;
             }
             NotifyUiDataUpdated();
         }
 
-        WaitForSingleObject(g_workerWakeEvent, 450);
-        ResetEvent(g_workerWakeEvent);
+        if (HANDLE ev = g_workerWakeEvent.load()) {
+            WaitForSingleObject(ev, expanded ? 1500 : 5000);
+        } else {
+            Sleep(500);
+        }
     }
 
+    media.Shutdown();
+    audio.RestoreOnUninit();
     if (SUCCEEDED(hrCo)) CoUninitialize();
     return 0;
 }
@@ -1776,6 +2517,8 @@ public:
         m_settings = GetSettingsSnapshot();
         m_activeStyle = m_settings.style;
         m_activeTheme = m_settings.theme;
+        m_activeBlur = m_settings.blurAmount;
+        m_shelfFiles = LoadLinesFromDataFile(L"shelf.txt");
 
         SYSTEMTIME st{};
         GetLocalTime(&st);
@@ -1792,10 +2535,26 @@ public:
         if (!InitComposition()) return false;
         if (!StartVsyncThread()) return false;
 
+        DragAcceptFiles(m_hwnd, TRUE);
+        // Allow drag-and-drop messages even if source and target integrity differ
+        ChangeWindowMessageFilterEx(m_hwnd, WM_DROPFILES, MSGFLT_ALLOW, nullptr);
+        ChangeWindowMessageFilterEx(m_hwnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
+        ChangeWindowMessageFilterEx(m_hwnd, 0x0049 /* WM_COPYGLOBALDATA */, MSGFLT_ALLOW, nullptr);
+
+        m_dropTarget = new NotchDropTarget(this);
+        if (FAILED(RegisterDragDrop(m_hwnd, m_dropTarget))) {
+            m_dropTarget->Release();
+            m_dropTarget = nullptr;
+        }
+
+        AddClipboardFormatListener(m_hwnd);
+        CaptureClipboardText();
+
         UpdateWindowGeometry(true);
         RenderFrame();
 
         ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
+        ConfigureWindowBackdrop();
         SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         SetTimer(m_hwnd, kTimerClock, 1000, nullptr);
@@ -1805,8 +2564,16 @@ public:
     void Shutdown() {
         StopVsyncThread();
         if (m_hwnd) {
+            if (m_dropTarget) {
+                RevokeDragDrop(m_hwnd);
+                m_dropTarget->Detach();
+                m_dropTarget->Release();
+                m_dropTarget = nullptr;
+            }
+            RemoveClipboardFormatListener(m_hwnd);
             KillTimer(m_hwnd, kTimerClock);
             KillTimer(m_hwnd, kTimerCollapseDelay);
+            KillTimer(m_hwnd, kTimerEqualizer);
         }
 
         m_artBitmap = nullptr;
@@ -1829,15 +2596,12 @@ public:
         m_fmtCompact = nullptr;
         m_fmtSmall = nullptr;
         m_fmtSmallBold = nullptr;
-        m_fmtBody = nullptr;
         m_fmtBodyBold = nullptr;
         m_fmtTitle = nullptr;
         m_fmtCalDay = nullptr;
-        m_fmtIcon = nullptr;
         m_dwriteFactory = nullptr;
         m_d2dDevice = nullptr;
         m_d2dFactory = nullptr;
-        m_d3dContext = nullptr;
         m_d3dDevice = nullptr;
 
         if (m_hwnd) {
@@ -1863,8 +2627,14 @@ public:
         bool blurChanged = (std::fabs(next.blurAmount - m_settings.blurAmount) > 0.1f);
         m_settings = next;
         if (styleChanged) m_activeStyle = next.style;
-        if (themeChanged) m_activeTheme = next.theme;
-        if (blurChanged) RebuildBlurBrush();
+        if (themeChanged) {
+            m_activeTheme = next.theme;
+            ConfigureWindowBackdrop();
+        }
+        if (blurChanged || themeChanged) {
+            m_activeBlur = next.blurAmount;
+            RebuildBlurBrush();
+        }
         UpdateWindowGeometry(true);
         RenderFrame();
     }
@@ -1885,14 +2655,16 @@ private:
         kHitNone = 0,
         kHitTabMedia = 1,
         kHitTabAudio = 2,
-        kHitTabCalendar = 3,
-        kHitTabSystem = 4,
+        kHitTabShelf = 3,
+        kHitTabCalendar = 4,
+        kHitTabSystem = 5,
         kHitHeaderMute = 10,
         kHitHeaderDeafen = 11,
         kHitHeaderPin = 12,
         kHitMediaPrev = 20,
         kHitMediaPlayPause = 21,
         kHitMediaNext = 22,
+        kHitMediaSeek = 23,
         kHitAudioOutSlider = 30,
         kHitAudioInSlider = 31,
         kHitAudioOutSwitch = 32,
@@ -1905,15 +2677,24 @@ private:
         kHitCalSync = 43,
         kHitCalDay = 44,
         kHitCalJoin = 45,
+        kHitCalPasteIcs = 46,
         kHitSysToggleStyle = 50,
         kHitSysCycleTheme = 51,
+        kHitSysCycleBlur = 52,
+        kHitShelfAdd = 60,
+        kHitShelfClear = 61,
+        kHitShelfItem = 62,
+        kHitShelfOpen = 63,
+        kHitShelfDel = 64,
+        kHitClipClear = 65,
+        kHitClipItem = 66,
     };
 
     bool StartVsyncThread() {
-        m_vsyncStop.store(false, std::memory_order_release);
-        m_animActive.store(false, std::memory_order_release);
-        m_vsyncPosted.store(false, std::memory_order_release);
-        m_vsyncWakeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        m_vsyncStop.store(false);
+        m_animActive.store(false);
+        m_vsyncPosted.store(false);
+        m_vsyncWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);  // auto-reset prevents race
         if (!m_vsyncWakeEvent) return false;
 
         m_vsyncThread = CreateThread(nullptr, 0, VsyncThreadProc, this, 0, nullptr);
@@ -1922,16 +2703,15 @@ private:
             m_vsyncWakeEvent = nullptr;
             return false;
         }
-        SetThreadPriority(m_vsyncThread, THREAD_PRIORITY_ABOVE_NORMAL);
         return true;
     }
 
     void StopVsyncThread() {
-        m_vsyncStop.store(true, std::memory_order_release);
-        m_animActive.store(false, std::memory_order_release);
+        m_vsyncStop.store(true);
+        m_animActive.store(false);
         if (m_vsyncWakeEvent) SetEvent(m_vsyncWakeEvent);
         if (m_vsyncThread) {
-            WaitForSingleObject(m_vsyncThread, 2000);
+            WaitForSingleObject(m_vsyncThread, INFINITE);
             CloseHandle(m_vsyncThread);
             m_vsyncThread = nullptr;
         }
@@ -1943,22 +2723,21 @@ private:
 
     static DWORD WINAPI VsyncThreadProc(LPVOID param) {
         auto* self = reinterpret_cast<NotchOverlay*>(param);
-        while (!self->m_vsyncStop.load(std::memory_order_acquire)) {
-            WaitForSingleObject(self->m_vsyncWakeEvent, INFINITE);
-            if (self->m_vsyncStop.load(std::memory_order_acquire)) break;
-            if (!self->m_animActive.load(std::memory_order_acquire)) {
-                ResetEvent(self->m_vsyncWakeEvent);
-                continue;
+        while (!self->m_vsyncStop.load()) {
+            if (!self->m_animActive.load()) {
+                WaitForSingleObject(self->m_vsyncWakeEvent, INFINITE);
+                if (self->m_vsyncStop.load()) break;
+                if (!self->m_animActive.load()) continue;
             }
             if (FAILED(DwmFlush())) Sleep(8);
-            if (self->m_vsyncStop.load(std::memory_order_acquire)) break;
-            if (!self->m_animActive.load(std::memory_order_acquire)) continue;
+            if (self->m_vsyncStop.load()) break;
+            if (!self->m_animActive.load()) continue;
 
-            if (!self->m_vsyncPosted.exchange(true, std::memory_order_acq_rel)) {
+            if (!self->m_vsyncPosted.exchange(true)) {
                 if (self->m_hwnd) {
                     PostMessageW(self->m_hwnd, WM_APP_VSYNC, 0, 0);
                 } else {
-                    self->m_vsyncPosted.store(false, std::memory_order_release);
+                    self->m_vsyncPosted.store(false);
                 }
             }
         }
@@ -1986,6 +2765,53 @@ private:
         return true;
     }
 
+    void ConfigureWindowBackdrop() {
+        if (!m_hwnd) return;
+
+        MARGINS margins{-1, -1, -1, -1};
+        DwmExtendFrameIntoClientArea(m_hwnd, &margins);
+
+        BOOL dark = (m_activeTheme != AcrylicThemeId::Frost) ? TRUE : FALSE;
+        DwmSetWindowAttribute(m_hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+
+        COLORREF noBorder = 0xFFFFFFFE;  // DWMWA_COLOR_NONE
+        DwmSetWindowAttribute(m_hwnd, 34 /* DWMWA_BORDER_COLOR */, &noBorder, sizeof(noBorder));
+
+        BOOL useHostBackdrop = TRUE;
+        DwmSetWindowAttribute(m_hwnd, 17 /* DWMWA_USE_HOSTBACKDROPBRUSH */,
+                              &useHostBackdrop, sizeof(useHostBackdrop));
+
+        // Critical for WS_EX_NOACTIVATE + Win32 WS_POPUP overlays on Windows 11:
+        // 1) WCA_FORCE_ACTIVEWINDOW_APPEARANCE (15) prevents DWM from turning off HostBackdrop
+        //    blur when another app holds foreground focus.
+        // 2) WCA_ACCENT_POLICY (19) with ACCENT_ENABLE_HOSTBACKDROP (5) instructs DWM to feed
+        //    live desktop + background window pixels into Compositor::CreateHostBackdropBrush().
+        struct AccentPolicy {
+            int state;
+            int flags;
+            DWORD gradientColor;
+            int animationId;
+        };
+        struct WinCompAttrData {
+            DWORD attrib;
+            PVOID pvData;
+            SIZE_T cbData;
+        };
+        using SetWcaFn = BOOL(WINAPI*)(HWND, WinCompAttrData*);
+        static auto setWca = reinterpret_cast<SetWcaFn>(reinterpret_cast<void*>(
+            GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute")));
+        if (setWca) {
+            BOOL forceActive = TRUE;
+            WinCompAttrData activeData{15 /* WCA_FORCE_ACTIVEWINDOW_APPEARANCE */,
+                                       &forceActive, sizeof(forceActive)};
+            setWca(m_hwnd, &activeData);
+
+            AccentPolicy ap{5 /* ACCENT_ENABLE_HOSTBACKDROP */, 0, 0, 0};
+            WinCompAttrData accentData{19 /* WCA_ACCENT_POLICY */, &ap, sizeof(ap)};
+            setWca(m_hwnd, &accentData);
+        }
+    }
+
     bool CreateOverlayWindow(HINSTANCE hInst) {
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof(wc);
@@ -1993,14 +2819,19 @@ private:
         wc.hInstance = hInst;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wc.lpszClassName = kWindowClassName;
-        RegisterClassExW(&wc);
+        if (!RegisterClassExW(&wc)) {
+            return false;
+        }
 
         DWORD exStyle = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST |
                         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         m_hwnd = CreateWindowExW(
-            exStyle, kWindowClassName, L"Dynamic Notch Acrylic", WS_POPUP,
-            0, 0, 560, 280, nullptr, nullptr, hInst, this);
+            exStyle, kWindowClassName, L"Dynamic Notch Liquid Glass", WS_POPUP,
+            0, 0, 260, 44, nullptr, nullptr, hInst, this);
         if (!m_hwnd) return false;
+
+        ConfigureWindowBackdrop();
+
         g_hwnd.store(m_hwnd);
         return true;
     }
@@ -2014,12 +2845,12 @@ private:
         HRESULT hr = D3D11CreateDevice(
             nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
             levels, ARRAYSIZE(levels), D3D11_SDK_VERSION,
-            m_d3dDevice.put(), nullptr, m_d3dContext.put());
+            m_d3dDevice.put(), nullptr, nullptr);
         if (FAILED(hr)) {
             hr = D3D11CreateDevice(
                 nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags,
                 levels, ARRAYSIZE(levels), D3D11_SDK_VERSION,
-                m_d3dDevice.put(), nullptr, m_d3dContext.put());
+                m_d3dDevice.put(), nullptr, nullptr);
         }
         if (FAILED(hr)) return false;
 
@@ -2068,11 +2899,9 @@ private:
         makeFmt(L"Segoe UI Variable Text", 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING, m_fmtCompact);
         makeFmt(L"Segoe UI Variable Text", 10.5f, DWRITE_FONT_WEIGHT_REGULAR, DWRITE_TEXT_ALIGNMENT_LEADING, m_fmtSmall);
         makeFmt(L"Segoe UI Variable Text", 10.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER, m_fmtSmallBold);
-        makeFmt(L"Segoe UI Variable Text", 12.0f, DWRITE_FONT_WEIGHT_REGULAR, DWRITE_TEXT_ALIGNMENT_LEADING, m_fmtBody);
         makeFmt(L"Segoe UI Variable Text", 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING, m_fmtBodyBold);
         makeFmt(L"Segoe UI Variable Display", 17.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING, m_fmtTitle);
         makeFmt(L"Segoe UI Variable Text", 10.0f, DWRITE_FONT_WEIGHT_MEDIUM, DWRITE_TEXT_ALIGNMENT_CENTER, m_fmtCalDay);
-        makeFmt(L"Segoe Fluent Icons", 13.0f, DWRITE_FONT_WEIGHT_REGULAR, DWRITE_TEXT_ALIGNMENT_CENTER, m_fmtIcon);
     }
 
     bool InitComposition() {
@@ -2116,21 +2945,38 @@ private:
     void RebuildBlurBrush() {
         try {
             if (!m_compositor || !m_backdropBrush) return;
-            if (m_settings.blurAmount <= 0.5f) {
+            if (m_activeBlur <= 0.5f) {
                 m_blurBrush = nullptr;
                 m_backdropVisual.Brush(m_backdropBrush);
                 return;
             }
             auto blurEffect = winrt::make_self<GaussianBlurEffect>();
-            blurEffect->m_blurAmount = m_settings.blurAmount;
+            blurEffect->m_blurAmount = m_activeBlur;
             blurEffect->m_source = winrt::Windows::UI::Composition::CompositionEffectSourceParameter(L"Backdrop");
-            auto factory = m_compositor.CreateEffectFactory(*blurEffect);
+
+            // Optical vibrance boost so blurred colors behind Liquid Glass glow vividly
+            auto satEffect = winrt::make_self<ColorMatrixEffect>();
+            satEffect->m_source = *blurEffect;
+            satEffect->SetSaturation(m_activeTheme == AcrylicThemeId::Liquid ? 1.42f : 1.18f);
+
+            auto factory = m_compositor.CreateEffectFactory(*satEffect);
             auto brush = factory.CreateBrush();
             brush.SetSourceParameter(L"Backdrop", m_backdropBrush);
             m_blurBrush = brush;
             m_backdropVisual.Brush(m_blurBrush);
         } catch (...) {
-            m_backdropVisual.Brush(m_backdropBrush);
+            try {
+                auto blurEffect = winrt::make_self<GaussianBlurEffect>();
+                blurEffect->m_blurAmount = m_activeBlur;
+                blurEffect->m_source = winrt::Windows::UI::Composition::CompositionEffectSourceParameter(L"Backdrop");
+                auto factory = m_compositor.CreateEffectFactory(*blurEffect);
+                auto brush = factory.CreateBrush();
+                brush.SetSourceParameter(L"Backdrop", m_backdropBrush);
+                m_blurBrush = brush;
+                m_backdropVisual.Brush(m_blurBrush);
+            } catch (...) {
+                m_backdropVisual.Brush(m_backdropBrush);
+            }
         }
     }
 
@@ -2180,8 +3026,6 @@ private:
             m_winH = nextWinH;
             m_winX = x;
             m_winY = y;
-            SetWindowPos(m_hwnd, HWND_TOPMOST, m_winX, m_winY, m_winW, m_winH,
-                         SWP_NOACTIVATE | SWP_NOOWNERZORDER);
             EnsureDrawingSurface(m_winW, m_winH);
             if (m_rootVisual) {
                 winrt::Windows::Foundation::Numerics::float2 sz{
@@ -2190,6 +3034,8 @@ private:
                 m_backdropVisual.Size(sz);
                 m_overlayVisual.Size(sz);
             }
+            m_lastViewport = RECT{0, 0, 0, 0};
+            SyncWindowViewport(ComputeCurrentMetrics(), true);
         }
     }
 
@@ -2275,7 +3121,240 @@ private:
         return path;
     }
 
+    void SyncWindowViewport(ShapeMetrics const& m, bool force = false) {
+        if (!m_hwnd || m_winW <= 0 || m_winH <= 0) return;
+        // Resize HWND tightly to the active shape bounds (ZERO SetWindowRgn!) so:
+        // 1) DWM HostBackdropBrush stays 100% hardware-accelerated without GDI region conflicts,
+        // 2) Clicks outside the active pill/notch natively pass through to windows underneath.
+        float earPad = m.isNotch ? m.ear : 0.0f;
+        int vl = std::max(0, static_cast<int>(std::floor(m.left - earPad - 1.0f)));
+        int vt = std::max(0, static_cast<int>(std::floor(m.top)));
+        int vr = std::min(m_winW, static_cast<int>(std::ceil(m.left + m.width + earPad + 1.0f)));
+        int vb = std::min(m_winH, static_cast<int>(std::ceil(m.top + m.height + 1.0f)));
+        if (vr <= vl) vr = vl + 1;
+        if (vb <= vt) vb = vt + 1;
+
+        if (!force && vl == m_lastViewport.left && vt == m_lastViewport.top &&
+            vr == m_lastViewport.right && vb == m_lastViewport.bottom) {
+            return;
+        }
+        m_lastViewport = RECT{vl, vt, vr, vb};
+        m_viewLeft = vl;
+        m_viewTop = vt;
+
+        if (m_rootVisual) {
+            m_rootVisual.Offset({-static_cast<float>(vl), -static_cast<float>(vt), 0.0f});
+        }
+        SetWindowPos(m_hwnd, HWND_TOPMOST,
+                     m_winX + vl, m_winY + vt, vr - vl, vb - vt,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOCOPYBITS);
+    }
+
+    class NotchDropTarget final : public IDropTarget {
+    public:
+        explicit NotchDropTarget(NotchOverlay* owner) : m_owner(owner) {}
+        void Detach() { m_owner = nullptr; }
+
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+            if (!ppv) return E_POINTER;
+            if (riid == __uuidof(IUnknown) || riid == __uuidof(IDropTarget)) {
+                *ppv = static_cast<IDropTarget*>(this);
+                AddRef();
+                return S_OK;
+            }
+            *ppv = nullptr;
+            return E_NOINTERFACE;
+        }
+        ULONG STDMETHODCALLTYPE AddRef() override {
+            return static_cast<ULONG>(InterlockedIncrement(&m_refCount));
+        }
+        ULONG STDMETHODCALLTYPE Release() override {
+            ULONG ref = static_cast<ULONG>(InterlockedDecrement(&m_refCount));
+            if (ref == 0) delete this;
+            return ref;
+        }
+
+        HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* pDataObj, DWORD /*grfKeyState*/,
+                                            POINTL /*pt*/, DWORD* pdwEffect) override {
+            bool isSelfDrag = (m_owner && m_owner->m_draggingOutFile);
+            m_accepts = !isSelfDrag && HasFileDrop(pDataObj);
+            if (pdwEffect) *pdwEffect = m_accepts ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+            if (m_accepts && m_owner) {
+                m_owner->OnFileDragEnter();
+            }
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE DragOver(DWORD /*grfKeyState*/, POINTL /*pt*/,
+                                           DWORD* pdwEffect) override {
+            if (pdwEffect) *pdwEffect = m_accepts ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE DragLeave() override {
+            m_accepts = false;
+            if (m_owner) {
+                m_owner->OnFileDragLeave();
+            }
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE Drop(IDataObject* pDataObj, DWORD /*grfKeyState*/,
+                                       POINTL /*pt*/, DWORD* pdwEffect) override {
+            m_accepts = false;
+            std::vector<std::wstring> paths;
+            if (pDataObj) {
+                FORMATETC fmt{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+                STGMEDIUM stg{};
+                if (SUCCEEDED(pDataObj->GetData(&fmt, &stg)) && stg.tymed == TYMED_HGLOBAL && stg.hGlobal) {
+                    HDROP hDrop = reinterpret_cast<HDROP>(GlobalLock(stg.hGlobal));
+                    if (hDrop) {
+                        UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
+                        for (UINT i = 0; i < count && i < 16; ++i) {
+                            wchar_t buf[MAX_PATH]{};
+                            if (DragQueryFileW(hDrop, i, buf, ARRAYSIZE(buf)) > 0) {
+                                paths.emplace_back(buf);
+                            }
+                        }
+                        GlobalUnlock(stg.hGlobal);
+                    }
+                    ReleaseStgMedium(&stg);
+                }
+            }
+            if (pdwEffect) *pdwEffect = paths.empty() ? DROPEFFECT_NONE : DROPEFFECT_COPY;
+            if (m_owner) {
+                m_owner->OnFileDrop(paths);
+            }
+            return S_OK;
+        }
+
+    private:
+        static bool HasFileDrop(IDataObject* pDataObj) {
+            if (!pDataObj) return false;
+            FORMATETC fmt{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+            return SUCCEEDED(pDataObj->QueryGetData(&fmt));
+        }
+
+        LONG m_refCount = 1;
+        NotchOverlay* m_owner = nullptr;
+        bool m_accepts = false;
+    };
+
+    class NotchDropSource final : public IDropSource {
+    public:
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+            if (!ppv) return E_POINTER;
+            if (riid == __uuidof(IUnknown) || riid == __uuidof(IDropSource)) {
+                *ppv = static_cast<IDropSource*>(this);
+                AddRef();
+                return S_OK;
+            }
+            *ppv = nullptr;
+            return E_NOINTERFACE;
+        }
+        ULONG STDMETHODCALLTYPE AddRef() override {
+            return static_cast<ULONG>(InterlockedIncrement(&m_refCount));
+        }
+        ULONG STDMETHODCALLTYPE Release() override {
+            ULONG ref = static_cast<ULONG>(InterlockedDecrement(&m_refCount));
+            if (ref == 0) delete this;
+            return ref;
+        }
+        HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL fEscapePressed, DWORD grfKeyState) override {
+            if (fEscapePressed || g_stopRequested.load()) return DRAGDROP_S_CANCEL;
+            if (!(grfKeyState & MK_LBUTTON)) return DRAGDROP_S_DROP;
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD /*dwEffect*/) override {
+            return DRAGDROP_S_USEDEFAULTCURSORS;
+        }
+
+    private:
+        LONG m_refCount = 1;
+    };
+
+    void StartFileDragOut(std::wstring const& path) {
+        if (path.empty()) return;
+        PIDLIST_ABSOLUTE pidl = nullptr;
+        if (FAILED(SHParseDisplayName(path.c_str(), nullptr, &pidl, 0, nullptr)) || !pidl) {
+            ShowToast(L"File not found on disk");
+            return;
+        }
+
+        winrt::com_ptr<IShellFolder> parentFolder;
+        PCUITEMID_CHILD childPidl = nullptr;
+        winrt::com_ptr<IDataObject> dataObj;
+        if (SUCCEEDED(SHBindToParent(pidl, __uuidof(IShellFolder), parentFolder.put_void(), &childPidl)) &&
+            parentFolder && childPidl) {
+            parentFolder->GetUIObjectOf(
+                m_hwnd, 1, &childPidl, __uuidof(IDataObject), nullptr, dataObj.put_void());
+        }
+        CoTaskMemFree(pidl);
+
+        if (!dataObj) return;
+
+        if (GetCapture() == m_hwnd) {
+            ReleaseCapture();
+        }
+
+        auto* dropSource = new NotchDropSource();
+        m_draggingOutFile = true;
+        DWORD dwEffect = DROPEFFECT_NONE;
+        DoDragDrop(dataObj.get(), dropSource, DROPEFFECT_COPY | DROPEFFECT_LINK, &dwEffect);
+        m_draggingOutFile = false;
+        dropSource->Release();
+
+        if (dwEffect != DROPEFFECT_NONE) {
+            ShowToast(L"Dropped file!");
+        }
+
+        // Collapse gracefully if cursor ended up outside the notch after drag-out
+        if (!m_pinned) {
+            POINT pt{};
+            if (GetCursorPos(&pt)) {
+                ScreenToClient(m_hwnd, &pt);
+                if (!PointInShape(pt.x, pt.y)) {
+                    m_trackingMouse = false;
+                    SetTimer(m_hwnd, kTimerCollapseDelay, 320, nullptr);
+                }
+            }
+        }
+    }
+
+    void OnFileDragEnter() {
+        m_dragHoverFiles = true;
+        KillTimer(m_hwnd, kTimerCollapseDelay);
+        SetTargetExpanded(true);
+        SwitchTab(ActiveTab::Shelf);
+        RenderFrame();
+    }
+
+    void OnFileDragLeave() {
+        m_dragHoverFiles = false;
+        if (!m_pinned) {
+            SetTimer(m_hwnd, kTimerCollapseDelay, 320, nullptr);
+        }
+        RenderFrame();
+    }
+
+    void OnFileDrop(std::vector<std::wstring> const& paths) {
+        m_dragHoverFiles = false;
+        for (auto const& p : paths) {
+            AddShelfFilePath(p);
+        }
+        if (!paths.empty()) {
+            m_pinned = true;
+            SetTargetExpanded(true);
+            SwitchTab(ActiveTab::Shelf);
+            ShowToast(L"Saved " + std::to_wstring(paths.size()) +
+                      (paths.size() == 1 ? L" file to Shelf!" : L" files to Shelf!"));
+        } else {
+            RenderFrame();
+        }
+    }
+
     void ApplyGeometricClip(ShapeMetrics const& m, ID2D1PathGeometry* notchPath) {
+        SyncWindowViewport(m, false);
         if (!m_clip) return;
         if (m.isNotch && notchPath) {
             winrt::com_ptr<ID2D1Geometry> geom;
@@ -2342,9 +3421,29 @@ private:
             if (b) dc->FillRoundedRectangle(rr, b.get());
         }
         if (border.a > 0.002f && borderWidth > 0.0f) {
-            winrt::com_ptr<ID2D1SolidColorBrush> b;
-            dc->CreateSolidColorBrush(border, b.put());
-            if (b) dc->DrawRoundedRectangle(rr, b.get(), borderWidth * m_scale);
+            if (m_activeTheme == AcrylicThemeId::Liquid) {
+                // Optical Liquid Glass diagonal refractive rim (#FFFFFF top-left & bottom-right catch-lights)
+                D2D1_GRADIENT_STOP rimStops[3] = {
+                    {0.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, std::min(0.82f, border.a * 1.95f))},
+                    {0.55f, D2D1::ColorF(border.r, border.g, border.b, border.a * 0.36f)},
+                    {1.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, std::min(0.68f, border.a * 1.45f))},
+                };
+                winrt::com_ptr<ID2D1GradientStopCollection> sc;
+                dc->CreateGradientStopCollection(rimStops, 3, sc.put());
+                winrt::com_ptr<ID2D1LinearGradientBrush> gb;
+                if (sc) {
+                    dc->CreateLinearGradientBrush(
+                        D2D1::LinearGradientBrushProperties(
+                            D2D1::Point2F(r.left, r.top),
+                            D2D1::Point2F(r.right, r.bottom)),
+                        sc.get(), gb.put());
+                }
+                if (gb) dc->DrawRoundedRectangle(rr, gb.get(), borderWidth * m_scale);
+            } else {
+                winrt::com_ptr<ID2D1SolidColorBrush> b;
+                dc->CreateSolidColorBrush(border, b.put());
+                if (b) dc->DrawRoundedRectangle(rr, b.get(), borderWidth * m_scale);
+            }
         }
     }
 
@@ -2374,9 +3473,42 @@ private:
         m_uiSystem = g_systemData;
     }
 
-    bool NeedsContinuousVisualAnim() const {
-        // Animate compact equalizer gently when media is playing & notch is compact and visible
-        return !m_hiddenForFullscreen && m_uiMedia.isPlaying && (m_widthPos < 0.35f);
+    void UpdateEqualizerTimer() {
+        bool wantEq = !m_hiddenForFullscreen && m_uiMedia.isPlaying && (m_widthPos < 0.35f);
+        if (wantEq != m_eqTimerRunning && m_hwnd) {
+            m_eqTimerRunning = wantEq;
+            if (wantEq) {
+                SetTimer(m_hwnd, kTimerEqualizer, 65, nullptr);  // ~15fps low-CPU equalizer
+            } else {
+                KillTimer(m_hwnd, kTimerEqualizer);
+            }
+        }
+    }
+
+    void HandleDeviceLost() {
+        m_artBitmap = nullptr;
+        m_decodedArtVersion = 0;
+        m_surfaceBrush = nullptr;
+        m_drawingSurface = nullptr;
+        m_surfaceW = m_surfaceH = 0;
+        m_compGraphics = nullptr;
+        m_blurBrush = nullptr;
+        m_backdropBrush = nullptr;
+        m_overlayVisual = nullptr;
+        m_backdropVisual = nullptr;
+        m_roundedGeom = nullptr;
+        m_pathGeom = nullptr;
+        m_clip = nullptr;
+        m_rootVisual = nullptr;
+        m_target = nullptr;
+        m_compositor = nullptr;
+        m_d2dDevice = nullptr;
+        m_d3dDevice = nullptr;
+
+        if (InitD3DAndD2D() && InitComposition()) {
+            m_winW = m_winH = 0;
+            UpdateWindowGeometry(true);
+        }
     }
 
     void RenderFrame() {
@@ -2397,7 +3529,13 @@ private:
         auto interop = m_drawingSurface.as<ICompositionDrawingSurfaceInterop>();
         winrt::com_ptr<ID2D1DeviceContext> dc;
         POINT offset{};
-        if (FAILED(interop->BeginDraw(nullptr, __uuidof(ID2D1DeviceContext), dc.put_void(), &offset)) || !dc) {
+        HRESULT hrBegin = interop->BeginDraw(nullptr, __uuidof(ID2D1DeviceContext), dc.put_void(), &offset);
+        if (hrBegin == DXGI_ERROR_DEVICE_REMOVED || hrBegin == DXGI_ERROR_DEVICE_RESET ||
+            hrBegin == D2DERR_RECREATE_TARGET) {
+            HandleDeviceLost();
+            return;
+        }
+        if (FAILED(hrBegin) || !dc) {
             return;
         }
 
@@ -2410,7 +3548,7 @@ private:
         dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         dc->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
 
-        // Smoked Acrylic gradient tint + subtle top specular glass sheen
+        // Base glass tint + curved optical top sheen + diagonal refractive rim
         D2D1_GRADIENT_STOP stops[2] = {
             {0.0f, pal.glassTop},
             {1.0f, pal.glassBottom},
@@ -2427,19 +3565,52 @@ private:
                 stopCollection.get(), fillBrush.put());
         }
 
-        winrt::com_ptr<ID2D1SolidColorBrush> borderBrush;
-        dc->CreateSolidColorBrush(pal.border, borderBrush.put());
+        // Top curved lens specular highlight fade (signature Liquid Glass optical depth)
+        D2D1_GRADIENT_STOP sheenStops[2] = {
+            {0.0f, pal.sheenTop},
+            {1.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.0f)},
+        };
+        winrt::com_ptr<ID2D1GradientStopCollection> sheenCollection;
+        dc->CreateGradientStopCollection(sheenStops, 2, sheenCollection.put());
+        winrt::com_ptr<ID2D1LinearGradientBrush> sheenBrush;
+        if (sheenCollection) {
+            dc->CreateLinearGradientBrush(
+                D2D1::LinearGradientBrushProperties(
+                    D2D1::Point2F(0.0f, m.top),
+                    D2D1::Point2F(0.0f, m.top + m.height * 0.42f)),
+                sheenCollection.get(), sheenBrush.put());
+        }
 
+        // 3-stop diagonal refractive crystal rim brush (top-left & bottom-right catch-lights)
+        D2D1_GRADIENT_STOP borderStops[3] = {
+            {0.0f, pal.border},
+            {0.52f, pal.borderMid},
+            {1.0f, pal.borderEnd},
+        };
+        winrt::com_ptr<ID2D1GradientStopCollection> borderCollection;
+        dc->CreateGradientStopCollection(borderStops, 3, borderCollection.put());
+        winrt::com_ptr<ID2D1LinearGradientBrush> borderBrush;
+        if (borderCollection) {
+            dc->CreateLinearGradientBrush(
+                D2D1::LinearGradientBrushProperties(
+                    D2D1::Point2F(m.left, m.top),
+                    D2D1::Point2F(m.left + m.width, m.top + m.height)),
+                borderCollection.get(), borderBrush.put());
+        }
+
+        float rimW = (pal.isLiquid ? 1.15f : 1.0f) * m_scale;
         if (m.isNotch && notchClipPath) {
             if (fillBrush) dc->FillGeometry(notchClipPath.get(), fillBrush.get());
+            if (sheenBrush) dc->FillGeometry(notchClipPath.get(), sheenBrush.get());
             if (borderBrush && notchStrokePath) {
-                dc->DrawGeometry(notchStrokePath.get(), borderBrush.get(), 1.0f * m_scale);
+                dc->DrawGeometry(notchStrokePath.get(), borderBrush.get(), rimW);
             }
         } else {
             D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(
                 D2D1::RectF(m.left, m.top, m.left + m.width, m.top + m.height),
                 m.radius, m.radius);
             if (fillBrush) dc->FillRoundedRectangle(rr, fillBrush.get());
+            if (sheenBrush) dc->FillRoundedRectangle(rr, sheenBrush.get());
 
             float inset = 0.6f * m_scale;
             D2D1_ROUNDED_RECT rrBorder = D2D1::RoundedRect(
@@ -2447,7 +3618,7 @@ private:
                             m.left + m.width - inset, m.top + m.height - inset),
                 std::max(1.0f, m.radius - inset),
                 std::max(1.0f, m.radius - inset));
-            if (borderBrush) dc->DrawRoundedRectangle(rrBorder, borderBrush.get(), 1.0f * m_scale);
+            if (borderBrush) dc->DrawRoundedRectangle(rrBorder, borderBrush.get(), rimW);
         }
 
         m_hits.clear();
@@ -2563,13 +3734,9 @@ private:
                    m_uiCalendar.upcomingIndex < static_cast<int>(m_uiCalendar.events.size())) {
             auto const& ev = m_uiCalendar.events[static_cast<size_t>(m_uiCalendar.upcomingIndex)];
             dotColor = D2D1::ColorF(1.0f, 0.72f, 0.24f, 1.0f);
-            wchar_t mbuf[96];
-            if (m_uiCalendar.upcomingInMinutes <= 0) {
-                swprintf_s(mbuf, L"Now: %ls", ev.title.c_str());
-            } else {
-                swprintf_s(mbuf, L"%dm: %ls", m_uiCalendar.upcomingInMinutes, ev.title.c_str());
-            }
-            statusLabel = mbuf;
+            statusLabel = (m_uiCalendar.upcomingInMinutes <= 0)
+                ? (L"Now: " + ev.title)
+                : (std::to_wstring(m_uiCalendar.upcomingInMinutes) + L"m: " + ev.title);
         }
 
         winrt::com_ptr<ID2D1SolidColorBrush> dotBrush;
@@ -2587,54 +3754,83 @@ private:
 
     void DrawExpandedView(ID2D1DeviceContext* dc, ShapeMetrics const& m, ThemePalette const& pal, float alpha) {
         float padX = 14.0f * m_scale;
-        float padTop = 12.0f * m_scale;
-        float headerH = 26.0f * m_scale;
-        float gap = 4.0f * m_scale;
-        float centerGap = 10.0f * m_scale;
+        float padTop = 11.0f * m_scale;
+        float headerH = 25.0f * m_scale;
+        float gap = 3.5f * m_scale;
+        float centerGap = 8.0f * m_scale;
         float availW = std::max(100.0f * m_scale, m.width - padX * 2.0f);
 
-        // Responsive header bar: auto-scales pill widths so tabs & quick controls NEVER overlap
+        // 5 Responsive Tabs + Spring-Animated Sliding Active Pill Indicator
         struct TabDef { ActiveTab tab; int hitId; const wchar_t* label; const wchar_t* shortLabel; float w; };
         TabDef tabs[] = {
-            {ActiveTab::Media, kHitTabMedia, L"Media", L"Media", 50.0f},
-            {ActiveTab::Audio, kHitTabAudio, L"Audio", L"Audio", 48.0f},
-            {ActiveTab::Calendar, kHitTabCalendar, L"Calendar", L"Cal", 62.0f},
-            {ActiveTab::System, kHitTabSystem, L"System", L"Sys", 52.0f},
+            {ActiveTab::Media, kHitTabMedia, L"Media", L"Media", 46.0f},
+            {ActiveTab::Audio, kHitTabAudio, L"Audio", L"Audio", 44.0f},
+            {ActiveTab::Shelf, kHitTabShelf, L"Shelf", L"Shelf", 44.0f},
+            {ActiveTab::Calendar, kHitTabCalendar, L"Calendar", L"Cal", 58.0f},
+            {ActiveTab::System, kHitTabSystem, L"System", L"Sys", 48.0f},
         };
 
-        float pinWBase = m_pinned ? 44.0f : 34.0f;
-        float deafWBase = 38.0f;
-        float micWBase = 34.0f;
+        float pinWBase = m_pinned ? 42.0f : 32.0f;
+        float deafWBase = 36.0f;
+        float micWBase = 32.0f;
 
-        float tabsDesired = (50.0f + 48.0f + 62.0f + 52.0f) * m_scale + 3.0f * gap;
-        float quickDesired = (pinWBase + deafWBase + micWBase) * m_scale + 2.0f * gap;
-        float totalDesired = tabsDesired + quickDesired + centerGap;
+        float tabsWBase = 46.0f + 44.0f + 44.0f + 58.0f + 48.0f;
+        float quickWBase = pinWBase + deafWBase + micWBase;
+        float fixedGaps = 6.0f * gap + centerGap;
+        float totalDesired = (tabsWBase + quickWBase) * m_scale + fixedGaps;
 
         float fitScale = 1.0f;
         bool useCompactLabels = false;
         if (availW < totalDesired) {
-            float fixedGaps = 5.0f * gap + centerGap;
             float pillSpaceAvail = std::max(80.0f * m_scale, availW - fixedGaps);
-            float pillSpaceWanted = (50.0f + 48.0f + 62.0f + 52.0f + pinWBase + deafWBase + micWBase) * m_scale;
-            fitScale = std::clamp(pillSpaceAvail / pillSpaceWanted, 0.65f, 1.0f);
-            useCompactLabels = (fitScale < 0.88f);
+            fitScale = std::clamp(pillSpaceAvail / ((tabsWBase + quickWBase) * m_scale), 0.62f, 1.0f);
+            useCompactLabels = (fitScale < 0.90f);
         }
 
+        // Precompute tab rects + target for sliding spring indicator
+        D2D1_RECT_F tabRects[5]{};
         float x = m.left + padX;
         float y = m.top + padTop;
-        for (auto const& td : tabs) {
-            float w = td.w * m_scale * fitScale;
-            D2D1_RECT_F r = D2D1::RectF(x, y, x + w, y + headerH);
-            bool active = (m_activeTab == td.tab);
-            bool hovered = (m_hoverHitId == td.hitId);
-            D2D1_COLOR_F bg = active ? pal.pillActive : (hovered ? pal.pillHover : pal.pillBg);
-            D2D1_COLOR_F bd = active ? WithAlpha(pal.accent, 0.45f) : pal.cardBorder;
-            DrawRoundedBox(dc, r, headerH * 0.5f, WithAlpha(bg, alpha), WithAlpha(bd, alpha), 1.0f);
-            DrawLabel(dc, useCompactLabels ? td.shortLabel : td.label, m_fmtSmallBold.get(), r,
-                      WithAlpha(active ? pal.textPrimary : pal.textSecondary, alpha),
-                      DWRITE_TEXT_ALIGNMENT_CENTER);
-            AddHit(td.hitId, r);
+        int activeIdx = static_cast<int>(m_activeTab);
+        for (int i = 0; i < 5; ++i) {
+            float w = tabs[i].w * m_scale * fitScale;
+            tabRects[i] = D2D1::RectF(x, y, x + w, y + headerH);
             x += w + gap;
+        }
+
+        float targetPillX = tabRects[activeIdx].left - m.left;
+        float targetPillW = tabRects[activeIdx].right - tabRects[activeIdx].left;
+        if (!m_tabPillInit) {
+            m_tabPillX = targetPillX;
+            m_tabPillW = targetPillW;
+            m_tabPillInit = true;
+        }
+        m_tabPillTargetX = targetPillX;
+        m_tabPillTargetW = targetPillW;
+
+        // Draw background pills for inactive tabs
+        for (int i = 0; i < 5; ++i) {
+            bool hovered = (m_hoverHitId == tabs[i].hitId);
+            DrawRoundedBox(dc, tabRects[i], headerH * 0.5f,
+                           WithAlpha(hovered ? pal.pillHover : pal.pillBg, alpha),
+                           WithAlpha(pal.cardBorder, 0.7f * alpha), 1.0f);
+            AddHit(tabs[i].hitId, tabRects[i]);
+        }
+
+        // Draw gliding spring active tab pill indicator!
+        D2D1_RECT_F activePillR = D2D1::RectF(
+            m.left + m_tabPillX, y,
+            m.left + m_tabPillX + m_tabPillW, y + headerH);
+        DrawRoundedBox(dc, activePillR, headerH * 0.5f,
+                       WithAlpha(pal.pillActive, alpha),
+                       WithAlpha(pal.accent, 0.55f * alpha), 1.0f);
+
+        // Draw tab labels crisp on top of gliding pill
+        for (int i = 0; i < 5; ++i) {
+            bool active = (i == activeIdx);
+            DrawLabel(dc, useCompactLabels ? tabs[i].shortLabel : tabs[i].label, m_fmtSmallBold.get(),
+                      tabRects[i], WithAlpha(active ? pal.textPrimary : pal.textSecondary, alpha),
+                      DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
         // Right-side Quick Pills: Pin, Deafen, Mic Mute (right-to-left)
@@ -2662,26 +3858,54 @@ private:
         drawQuickPill(kHitHeaderDeafen, L"Deaf", deafWBase, m_uiAudio.deafened, true);
         drawQuickPill(kHitHeaderMute, L"Mic", micWBase, m_uiAudio.inputMuted || m_uiAudio.deafened, true);
 
-        // Body content rect
+        // Body content rect with smooth directional slide + fade on tab switch
         D2D1_RECT_F body = D2D1::RectF(
             m.left + padX,
-            y + headerH + 10.0f * m_scale,
+            y + headerH + 9.0f * m_scale,
             m.left + m.width - padX,
-            m.top + m.height - 14.0f * m_scale);
+            m.top + m.height - 13.0f * m_scale);
 
+        float tt = std::clamp(m_tabTrans, 0.0f, 1.0f);
+        float ease = 1.0f - (1.0f - tt) * (1.0f - tt) * (1.0f - tt);
+        float slideDx = (1.0f - ease) * 16.0f * m_scale * static_cast<float>(m_tabSlideDir);
+        float contentAlpha = alpha * (0.20f + 0.80f * ease);
+
+        D2D1_RECT_F shiftedBody = D2D1::RectF(
+            body.left + slideDx, body.top, body.right + slideDx, body.bottom);
+
+        dc->PushAxisAlignedClip(body, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         switch (m_activeTab) {
             case ActiveTab::Media:
-                DrawMediaTab(dc, body, pal, alpha);
+                DrawMediaTab(dc, shiftedBody, pal, contentAlpha);
                 break;
             case ActiveTab::Audio:
-                DrawAudioTab(dc, body, pal, alpha);
+                DrawAudioTab(dc, shiftedBody, pal, contentAlpha);
+                break;
+            case ActiveTab::Shelf:
+                DrawShelfTab(dc, shiftedBody, pal, contentAlpha);
                 break;
             case ActiveTab::Calendar:
-                DrawCalendarTab(dc, body, pal, alpha);
+                DrawCalendarTab(dc, shiftedBody, pal, contentAlpha);
                 break;
             case ActiveTab::System:
-                DrawSystemTab(dc, body, pal, alpha);
+                DrawSystemTab(dc, shiftedBody, pal, contentAlpha);
                 break;
+        }
+        dc->PopAxisAlignedClip();
+
+        // Optional toast pill at bottom-center when user copies / pastes / syncs
+        if (GetTickCount64() < m_toastUntilMs && !m_toastText.empty()) {
+            float tw = 164.0f * m_scale;
+            float th = 22.0f * m_scale;
+            float cx = (body.left + body.right) * 0.5f;
+            D2D1_RECT_F tr = D2D1::RectF(cx - tw * 0.5f, body.bottom - th - 4.0f * m_scale,
+                                         cx + tw * 0.5f, body.bottom - 4.0f * m_scale);
+            DrawRoundedBox(dc, tr, th * 0.5f,
+                           WithAlpha(pal.isLight ? D2D1::ColorF(0.10f, 0.12f, 0.16f, 0.90f)
+                                                 : D2D1::ColorF(0.08f, 0.12f, 0.16f, 0.92f), alpha),
+                           WithAlpha(pal.accent, 0.70f * alpha), 1.0f);
+            DrawLabel(dc, m_toastText, m_fmtSmallBold.get(), tr,
+                      D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.98f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
 
@@ -2750,8 +3974,12 @@ private:
         float ratio = (dur > 1.0) ? static_cast<float>(std::clamp(pos / dur, 0.0, 1.0)) : 0.0f;
 
         float barY = body.top + 60.0f * m_scale;
-        float barH = 4.5f * m_scale;
+        float barH = 5.0f * m_scale;
         D2D1_RECT_F trackR = D2D1::RectF(infoL, barY, infoR, barY + barH);
+        m_mediaSeekRect = trackR;
+        if (dur > 1.0) {
+            AddHit(kHitMediaSeek, D2D1::RectF(infoL, barY - 7.0f * m_scale, infoR, barY + barH + 7.0f * m_scale));
+        }
         DrawRoundedBox(dc, trackR, barH * 0.5f, WithAlpha(pal.sliderTrack, alpha), D2D1::ColorF(0, 0, 0, 0), 0);
         if (ratio > 0.005f) {
             float fw = std::max(barH, (infoR - infoL) * ratio);
@@ -2759,9 +3987,9 @@ private:
                            barH * 0.5f, WithAlpha(pal.accent, alpha), D2D1::ColorF(0, 0, 0, 0), 0);
         }
 
-        // Format mm:ss timestamps
+        // Format mm:ss timestamps safely (clamped against live-stream INT64_MAX durations)
         auto fmtSec = [](double sec) -> std::wstring {
-            int s = std::max(0, static_cast<int>(sec));
+            int s = static_cast<int>(std::clamp(sec, 0.0, 359999.0));
             wchar_t b[16];
             swprintf_s(b, L"%d:%02d", s / 60, s % 60);
             return b;
@@ -2775,33 +4003,129 @@ private:
                       WithAlpha(pal.textMuted, alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
         }
 
-        // Transport Controls: Prev / Play-Pause / Next
-        float btnH = 30.0f * m_scale;
-        float btnY = body.bottom - pad - btnH;
+        // Sleek Minimal Vector Transport Controls (Prev / Play-Pause / Next)
+        float playD = 32.0f * m_scale;
+        float sideD = 28.0f * m_scale;
+        float btnCy = body.bottom - pad - playD * 0.5f + 2.0f * m_scale;
         float center = (infoL + infoR) * 0.5f;
-        float mainW = 68.0f * m_scale;
-        float sideW = 46.0f * m_scale;
-        float gap = 10.0f * m_scale;
+        float gap = 14.0f * m_scale;
 
-        D2D1_RECT_F playR = D2D1::RectF(center - mainW * 0.5f, btnY, center + mainW * 0.5f, btnY + btnH);
-        D2D1_RECT_F prevR = D2D1::RectF(playR.left - gap - sideW, btnY, playR.left - gap, btnY + btnH);
-        D2D1_RECT_F nextR = D2D1::RectF(playR.right + gap, btnY, playR.right + gap + sideW, btnY + btnH);
+        D2D1_RECT_F playR = D2D1::RectF(center - playD * 0.5f, btnCy - playD * 0.5f,
+                                        center + playD * 0.5f, btnCy + playD * 0.5f);
+        D2D1_RECT_F prevR = D2D1::RectF(playR.left - gap - sideD, btnCy - sideD * 0.5f,
+                                        playR.left - gap, btnCy + sideD * 0.5f);
+        D2D1_RECT_F nextR = D2D1::RectF(playR.right + gap, btnCy - sideD * 0.5f,
+                                        playR.right + gap + sideD, btnCy + sideD * 0.5f);
 
-        auto drawTransport = [&](int id, D2D1_RECT_F const& r, const wchar_t* label, bool primary) {
+        winrt::com_ptr<ID2D1StrokeStyle> roundStroke;
+        if (m_d2dFactory) {
+            D2D1_STROKE_STYLE_PROPERTIES ssp = D2D1::StrokeStyleProperties(
+                D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
+                D2D1_LINE_JOIN_ROUND, 2.0f);
+            m_d2dFactory->CreateStrokeStyle(ssp, nullptr, 0, roundStroke.put());
+        }
+
+        auto drawFilledTri = [&](D2D1_POINT_2F p0, D2D1_POINT_2F p1, D2D1_POINT_2F p2,
+                                 ID2D1Brush* br, float roundW) {
+            winrt::com_ptr<ID2D1PathGeometry> tri;
+            if (FAILED(m_d2dFactory->CreatePathGeometry(tri.put()))) return;
+            winrt::com_ptr<ID2D1GeometrySink> sink;
+            if (SUCCEEDED(tri->Open(sink.put()))) {
+                sink->BeginFigure(p0, D2D1_FIGURE_BEGIN_FILLED);
+                sink->AddLine(p1);
+                sink->AddLine(p2);
+                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                sink->Close();
+                dc->FillGeometry(tri.get(), br);
+                if (roundStroke && roundW > 0.0f) {
+                    dc->DrawGeometry(tri.get(), br, roundW, roundStroke.get());
+                }
+            }
+        };
+
+        auto drawTransportBtn = [&](int id, D2D1_RECT_F const& r, bool primary) {
             bool hov = (m_hoverHitId == id);
-            D2D1_COLOR_F bg = primary
-                ? (hov ? WithAlpha(pal.accent, 0.42f) : pal.pillActive)
-                : (hov ? pal.pillHover : pal.pillBg);
-            D2D1_COLOR_F bd = primary ? WithAlpha(pal.accent, 0.55f) : pal.cardBorder;
-            DrawRoundedBox(dc, r, btnH * 0.5f, WithAlpha(bg, alpha), WithAlpha(bd, alpha), 1.0f);
-            DrawLabel(dc, label, m_fmtBodyBold.get(), r, WithAlpha(pal.textPrimary, alpha),
-                      DWRITE_TEXT_ALIGNMENT_CENTER);
+            float rad = (r.bottom - r.top) * 0.5f;
+            if (primary) {
+                D2D1_COLOR_F bg = hov
+                    ? WithAlpha(pal.accent, 0.36f)
+                    : (pal.isLiquid ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.16f) : pal.pillActive);
+                D2D1_COLOR_F bd = pal.isLiquid
+                    ? D2D1::ColorF(1.0f, 1.0f, 1.0f, hov ? 0.44f : 0.28f)
+                    : WithAlpha(pal.accent, hov ? 0.70f : 0.45f);
+                DrawRoundedBox(dc, r, rad, WithAlpha(bg, alpha), WithAlpha(bd, alpha), 1.0f);
+            } else if (hov) {
+                // Ghost minimal circle on hover only — ultra clean at rest
+                DrawRoundedBox(dc, r, rad, WithAlpha(pal.pillHover, alpha),
+                               WithAlpha(pal.cardBorder, 0.7f * alpha), 1.0f);
+            }
+
+            winrt::com_ptr<ID2D1SolidColorBrush> iconBr;
+            D2D1_COLOR_F iconCol = (primary || hov) ? pal.textPrimary : pal.textSecondary;
+            dc->CreateSolidColorBrush(WithAlpha(iconCol, alpha), iconBr.put());
+            if (iconBr) {
+                float cx = (r.left + r.right) * 0.5f;
+                float cy = (r.top + r.bottom) * 0.5f;
+                float s = m_scale;
+                if (id == kHitMediaPlayPause) {
+                    if (m_uiMedia.isPlaying) {
+                        // Crisp double rounded capsule Pause bars
+                        float bw = 2.8f * s;
+                        float bh = 10.8f * s;
+                        float bgap = 3.6f * s;
+                        dc->FillRoundedRectangle(
+                            D2D1::RoundedRect(D2D1::RectF(cx - bgap * 0.5f - bw, cy - bh * 0.5f,
+                                                          cx - bgap * 0.5f, cy + bh * 0.5f),
+                                              bw * 0.5f, bw * 0.5f),
+                            iconBr.get());
+                        dc->FillRoundedRectangle(
+                            D2D1::RoundedRect(D2D1::RectF(cx + bgap * 0.5f, cy - bh * 0.5f,
+                                                          cx + bgap * 0.5f + bw, cy + bh * 0.5f),
+                                              bw * 0.5f, bw * 0.5f),
+                            iconBr.get());
+                    } else {
+                        // Optically centered sleek rounded-join Play triangle
+                        float ox = cx + 1.1f * s;
+                        drawFilledTri(
+                            D2D1::Point2F(ox - 4.0f * s, cy - 5.2f * s),
+                            D2D1::Point2F(ox - 4.0f * s, cy + 5.2f * s),
+                            D2D1::Point2F(ox + 5.0f * s, cy),
+                            iconBr.get(), 1.5f * s);
+                    }
+                } else if (id == kHitMediaPrev) {
+                    // Minimal skip-back: crisp rounded bar + sleek triangle
+                    float bw = 1.9f * s, bh = 9.4f * s;
+                    dc->FillRoundedRectangle(
+                        D2D1::RoundedRect(D2D1::RectF(cx - 5.0f * s, cy - bh * 0.5f,
+                                                      cx - 5.0f * s + bw, cy + bh * 0.5f),
+                                          bw * 0.5f, bw * 0.5f),
+                        iconBr.get());
+                    drawFilledTri(
+                        D2D1::Point2F(cx + 4.4f * s, cy - 4.4f * s),
+                        D2D1::Point2F(cx + 4.4f * s, cy + 4.4f * s),
+                        D2D1::Point2F(cx - 2.2f * s, cy),
+                        iconBr.get(), 1.2f * s);
+                } else if (id == kHitMediaNext) {
+                    // Minimal skip-forward: sleek triangle + crisp rounded bar
+                    float bw = 1.9f * s, bh = 9.4f * s;
+                    drawFilledTri(
+                        D2D1::Point2F(cx - 4.4f * s, cy - 4.4f * s),
+                        D2D1::Point2F(cx - 4.4f * s, cy + 4.4f * s),
+                        D2D1::Point2F(cx + 2.2f * s, cy),
+                        iconBr.get(), 1.2f * s);
+                    dc->FillRoundedRectangle(
+                        D2D1::RoundedRect(D2D1::RectF(cx + 5.0f * s - bw, cy - bh * 0.5f,
+                                                      cx + 5.0f * s, cy + bh * 0.5f),
+                                          bw * 0.5f, bw * 0.5f),
+                        iconBr.get());
+                }
+            }
             AddHit(id, r);
         };
 
-        drawTransport(kHitMediaPrev, prevR, L"⏮", false);
-        drawTransport(kHitMediaPlayPause, playR, m_uiMedia.isPlaying ? L"⏸" : L"▶", true);
-        drawTransport(kHitMediaNext, nextR, L"⏭", false);
+        drawTransportBtn(kHitMediaPrev, prevR, false);
+        drawTransportBtn(kHitMediaPlayPause, playR, true);
+        drawTransportBtn(kHitMediaNext, nextR, false);
     }
 
     void DrawAudioTab(ID2D1DeviceContext* dc, D2D1_RECT_F const& body, ThemePalette const& pal, float alpha) {
@@ -2818,19 +4142,20 @@ private:
                            WithAlpha(pal.cardBorder, alpha), 1.0f);
 
             float px = 11.0f * m_scale;
-            float topRowY = card.top + 6.0f * m_scale;
-            float topRowH = 20.0f * m_scale;
+            float topRowY = card.top + 4.5f * m_scale;
+            float topRowH = 17.5f * m_scale;
 
-            // Switch device button on right
-            float swW = 66.0f * m_scale;
+            // Switch device button on right (cleanly above slider row — zero overlap)
+            float swW = (devCount > 1 ? 68.0f : 52.0f) * m_scale;
             D2D1_RECT_F swR = D2D1::RectF(card.right - px - swW, topRowY, card.right - px, topRowY + topRowH);
             bool swHov = (m_hoverHitId == switchHitId);
             DrawRoundedBox(dc, swR, topRowH * 0.5f,
                            WithAlpha(swHov ? pal.pillHover : pal.pillBg, alpha),
                            WithAlpha(pal.cardBorder, alpha), 1.0f);
             wchar_t swLbl[32];
-            swprintf_s(swLbl, devCount > 1 ? L"Switch ↻" : L"Default");
-            DrawLabel(dc, swLbl, m_fmtSmallBold.get(), swR,
+            if (devCount > 1) swprintf_s(swLbl, L"Switch (%zu)", devCount);
+            else swprintf_s(swLbl, L"Default");
+            DrawLabel(dc, swLbl, m_fmtCalDay.get(), swR,
                       WithAlpha(devCount > 1 ? pal.textPrimary : pal.textMuted, alpha),
                       DWRITE_TEXT_ALIGNMENT_CENTER);
             if (devCount > 1) AddHit(switchHitId, swR);
@@ -2841,15 +4166,15 @@ private:
                       D2D1::RectF(card.left + px, topRowY, swR.left - 8.0f * m_scale, topRowY + topRowH),
                       WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
 
-            // Draggable volume slider
-            float slY = card.bottom - 14.0f * m_scale;
-            float slH = 6.0f * m_scale;
-            float pctW = 36.0f * m_scale;
+            // Draggable volume slider cleanly positioned in lower half of card
+            float slY = std::max(topRowY + topRowH + 10.0f * m_scale, card.bottom - 11.5f * m_scale);
+            float slH = 5.5f * m_scale;
+            float pctW = 38.0f * m_scale;
             D2D1_RECT_F track = D2D1::RectF(card.left + px, slY - slH * 0.5f,
                                             card.right - px - pctW - 6.0f * m_scale, slY + slH * 0.5f);
             outSliderRect = track;
-            D2D1_RECT_F hitTrack = D2D1::RectF(track.left - 4.0f * m_scale, slY - 11.0f * m_scale,
-                                               track.right + 4.0f * m_scale, slY + 11.0f * m_scale);
+            D2D1_RECT_F hitTrack = D2D1::RectF(track.left - 4.0f * m_scale, slY - 9.0f * m_scale,
+                                               track.right + 4.0f * m_scale, slY + 9.0f * m_scale);
             AddHit(sliderHitId, hitTrack);
 
             DrawRoundedBox(dc, track, slH * 0.5f, WithAlpha(pal.sliderTrack, alpha), D2D1::ColorF(0, 0, 0, 0), 0);
@@ -2864,16 +4189,16 @@ private:
             dc->CreateSolidColorBrush(WithAlpha(pal.textPrimary, alpha), thumbB.put());
             if (thumbB) {
                 float tx = track.left + (track.right - track.left) * clampedVol;
-                dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(tx, slY), 5.2f * m_scale, 5.2f * m_scale),
+                dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(tx, slY), 4.8f * m_scale, 4.8f * m_scale),
                                 thumbB.get());
             }
 
             wchar_t pctBuf[16];
             if (muted) swprintf_s(pctBuf, L"MUTE");
             else swprintf_s(pctBuf, L"%d%%", static_cast<int>(std::round(clampedVol * 100.0f)));
-            DrawLabel(dc, pctBuf, m_fmtSmallBold.get(),
-                      D2D1::RectF(track.right + 4.0f * m_scale, slY - 9.0f * m_scale,
-                                  card.right - px, slY + 9.0f * m_scale),
+            DrawLabel(dc, pctBuf, m_fmtCalDay.get(),
+                      D2D1::RectF(track.right + 4.0f * m_scale, slY - 8.0f * m_scale,
+                                  card.right - px, slY + 8.0f * m_scale),
                       WithAlpha(muted ? pal.danger : pal.textSecondary, alpha),
                       DWRITE_TEXT_ALIGNMENT_TRAILING);
         };
@@ -2915,6 +4240,187 @@ private:
                   WithAlpha(deaf ? pal.danger : pal.textPrimary, alpha),
                   DWRITE_TEXT_ALIGNMENT_CENTER);
         AddHit(kHitAudioDeafenBtn, deafR);
+    }
+
+    static std::wstring FileBaseName(std::wstring const& path) {
+        size_t pos = path.find_last_of(L"\\/");
+        return (pos != std::wstring::npos && pos + 1 < path.size()) ? path.substr(pos + 1) : path;
+    }
+
+    static std::wstring FileExtBadge(std::wstring const& path) {
+        std::wstring base = FileBaseName(path);
+        size_t dot = base.find_last_of(L'.');
+        if (dot == std::wstring::npos || dot + 1 >= base.size()) return L"FILE";
+        std::wstring ext = base.substr(dot + 1);
+        for (auto& ch : ext) ch = towupper(ch);
+        if (ext.size() > 4) ext.resize(4);
+        return ext;
+    }
+
+    void DrawShelfTab(ID2D1DeviceContext* dc, D2D1_RECT_F const& body, ThemePalette const& pal, float alpha) {
+        float gap = 8.0f * m_scale;
+        float leftW = (body.right - body.left - gap) * 0.50f;
+        D2D1_RECT_F shelfCard = D2D1::RectF(body.left, body.top, body.left + leftW, body.bottom);
+        D2D1_RECT_F clipCard = D2D1::RectF(shelfCard.right + gap, body.top, body.right, body.bottom);
+
+        DrawRoundedBox(dc, shelfCard, 12.0f * m_scale,
+                       WithAlpha(m_dragHoverFiles ? pal.accentSoft : pal.cardBg, alpha),
+                       WithAlpha(m_dragHoverFiles ? pal.accent : pal.cardBorder, alpha),
+                       m_dragHoverFiles ? 1.8f : 1.0f);
+        DrawRoundedBox(dc, clipCard, 12.0f * m_scale, WithAlpha(pal.cardBg, alpha),
+                       WithAlpha(pal.cardBorder, alpha), 1.0f);
+
+        if (m_dragHoverFiles) {
+            DrawLabel(dc, L"Drop files here to save", m_fmtBodyBold.get(),
+                      D2D1::RectF(shelfCard.left + 8.0f * m_scale, shelfCard.top + 42.0f * m_scale,
+                                  shelfCard.right - 8.0f * m_scale, shelfCard.top + 68.0f * m_scale),
+                      WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawLabel(dc, L"Release to pin into File Shelf", m_fmtSmall.get(),
+                      D2D1::RectF(shelfCard.left + 8.0f * m_scale, shelfCard.top + 68.0f * m_scale,
+                                  shelfCard.right - 8.0f * m_scale, shelfCard.top + 88.0f * m_scale),
+                      WithAlpha(pal.accent, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+
+        // --- LEFT: File Shelf (Drag in/out or + Add, click to Copy File) ---
+        float pad = 8.0f * m_scale;
+        float hdrY = shelfCard.top + 5.0f * m_scale;
+        float hdrH = 18.0f * m_scale;
+        float listY = hdrY + hdrH + 5.0f * m_scale;
+
+        if (!m_dragHoverFiles) {
+            D2D1_RECT_F clrShelfR = D2D1::RectF(shelfCard.right - pad - 34.0f * m_scale, hdrY,
+                                                shelfCard.right - pad, hdrY + hdrH);
+            D2D1_RECT_F addShelfR = D2D1::RectF(clrShelfR.left - 4.0f * m_scale - 38.0f * m_scale, hdrY,
+                                                clrShelfR.left - 4.0f * m_scale, hdrY + hdrH);
+
+            DrawRoundedBox(dc, addShelfR, hdrH * 0.5f,
+                           WithAlpha(m_hoverHitId == kHitShelfAdd ? pal.pillHover : pal.pillActive, alpha),
+                           WithAlpha(pal.accent, 0.45f * alpha), 1.0f);
+            DrawLabel(dc, L"+ Add", m_fmtCalDay.get(), addShelfR,
+                      WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            AddHit(kHitShelfAdd, addShelfR);
+
+            DrawRoundedBox(dc, clrShelfR, hdrH * 0.5f,
+                           WithAlpha(m_hoverHitId == kHitShelfClear ? pal.pillHover : pal.pillBg, alpha),
+                           WithAlpha(pal.cardBorder, alpha), 1.0f);
+            DrawLabel(dc, L"Clear", m_fmtCalDay.get(), clrShelfR,
+                      WithAlpha(pal.textSecondary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            AddHit(kHitShelfClear, clrShelfR);
+
+            wchar_t shelfHdr[32];
+            swprintf_s(shelfHdr, L"Files (%zu)", m_shelfFiles.size());
+            DrawLabel(dc, shelfHdr, m_fmtSmallBold.get(),
+                      D2D1::RectF(shelfCard.left + pad, hdrY, addShelfR.left - 4.0f * m_scale, hdrY + hdrH),
+                      WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
+
+            if (m_shelfFiles.empty()) {
+                DrawLabel(dc, L"Drag files onto notch", m_fmtSmallBold.get(),
+                          D2D1::RectF(shelfCard.left + pad, listY + 18.0f * m_scale,
+                                      shelfCard.right - pad, listY + 36.0f * m_scale),
+                          WithAlpha(pal.textSecondary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+                DrawLabel(dc, L"or click + Add to pin", m_fmtSmall.get(),
+                          D2D1::RectF(shelfCard.left + pad, listY + 36.0f * m_scale,
+                                      shelfCard.right - pad, listY + 52.0f * m_scale),
+                          WithAlpha(pal.textMuted, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            } else {
+                float rowH = 26.0f * m_scale;
+                float rowGap = 3.5f * m_scale;
+                int total = static_cast<int>(m_shelfFiles.size());
+                m_shelfScroll = std::clamp(m_shelfScroll, 0, std::max(0, total - 3));
+                for (int row = 0; row < 4; ++row) {
+                    int idx = m_shelfScroll + row;
+                    if (idx >= total) break;
+                    float ry = listY + row * (rowH + rowGap);
+                    if (ry + rowH > shelfCard.bottom - 4.0f * m_scale) break;
+
+                    D2D1_RECT_F rr = D2D1::RectF(shelfCard.left + pad, ry, shelfCard.right - pad, ry + rowH);
+                    DrawRoundedBox(dc, rr, 7.0f * m_scale, WithAlpha(pal.pillBg, alpha),
+                                   WithAlpha(pal.cardBorder, 0.7f * alpha), 1.0f);
+
+                    float bw = 30.0f * m_scale;
+                    D2D1_RECT_F br = D2D1::RectF(rr.left + 4.0f * m_scale, rr.top + 4.0f * m_scale,
+                                                 rr.left + 4.0f * m_scale + bw, rr.bottom - 4.0f * m_scale);
+                    DrawRoundedBox(dc, br, 5.0f * m_scale, WithAlpha(pal.accentSoft, alpha),
+                                   WithAlpha(pal.accent, 0.35f * alpha), 1.0f);
+                    DrawLabel(dc, FileExtBadge(m_shelfFiles[static_cast<size_t>(idx)]), m_fmtCalDay.get(),
+                              br, WithAlpha(pal.accent, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+
+                    float delW = 16.0f * m_scale;
+                    float openW = 18.0f * m_scale;
+                    D2D1_RECT_F delR = D2D1::RectF(rr.right - 3.0f * m_scale - delW, rr.top + 4.0f * m_scale,
+                                                   rr.right - 3.0f * m_scale, rr.bottom - 4.0f * m_scale);
+                    D2D1_RECT_F openR = D2D1::RectF(delR.left - 2.0f * m_scale - openW, rr.top + 4.0f * m_scale,
+                                                    delR.left - 2.0f * m_scale, rr.bottom - 4.0f * m_scale);
+                    D2D1_RECT_F dragCopyArea = D2D1::RectF(rr.left, rr.top, openR.left, rr.bottom);
+
+                    AddHit(kHitShelfItem, dragCopyArea, m_shelfFiles[static_cast<size_t>(idx)], idx);
+                    AddHit(kHitShelfOpen, openR, m_shelfFiles[static_cast<size_t>(idx)], idx);
+                    AddHit(kHitShelfDel, delR, L"", idx);
+
+                    DrawLabel(dc, FileBaseName(m_shelfFiles[static_cast<size_t>(idx)]), m_fmtSmall.get(),
+                              D2D1::RectF(br.right + 5.0f * m_scale, rr.top, openR.left - 3.0f * m_scale, rr.bottom),
+                              WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
+                    DrawLabel(dc, L"↗", m_fmtCalDay.get(), openR, WithAlpha(pal.textSecondary, alpha),
+                              DWRITE_TEXT_ALIGNMENT_CENTER);
+                    DrawLabel(dc, L"×", m_fmtCalDay.get(), delR, WithAlpha(pal.danger, 0.85f * alpha),
+                              DWRITE_TEXT_ALIGNMENT_CENTER);
+                }
+            }
+        }
+
+        // --- RIGHT: Clipboard History (auto-captured, click to copy back) ---
+        D2D1_RECT_F clrClipR = D2D1::RectF(clipCard.right - pad - 36.0f * m_scale, hdrY,
+                                           clipCard.right - pad, hdrY + hdrH);
+        DrawRoundedBox(dc, clrClipR, hdrH * 0.5f,
+                       WithAlpha(m_hoverHitId == kHitClipClear ? pal.pillHover : pal.pillBg, alpha),
+                       WithAlpha(pal.cardBorder, alpha), 1.0f);
+        DrawLabel(dc, L"Clear", m_fmtCalDay.get(), clrClipR,
+                  WithAlpha(pal.textSecondary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        AddHit(kHitClipClear, clrClipR);
+
+        wchar_t clipHdr[32];
+        swprintf_s(clipHdr, L"Clipboard (%zu)", m_clipHistory.size());
+        DrawLabel(dc, clipHdr, m_fmtSmallBold.get(),
+                  D2D1::RectF(clipCard.left + pad, hdrY, clrClipR.left - 4.0f * m_scale, hdrY + hdrH),
+                  WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
+
+        if (m_clipHistory.empty()) {
+            DrawLabel(dc, L"Copy any text (Ctrl+C)", m_fmtSmallBold.get(),
+                      D2D1::RectF(clipCard.left + pad, listY + 18.0f * m_scale,
+                                  clipCard.right - pad, listY + 36.0f * m_scale),
+                      WithAlpha(pal.textSecondary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawLabel(dc, L"History appears here", m_fmtSmall.get(),
+                      D2D1::RectF(clipCard.left + pad, listY + 36.0f * m_scale,
+                                  clipCard.right - pad, listY + 52.0f * m_scale),
+                      WithAlpha(pal.textMuted, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else {
+            float rowH = 26.0f * m_scale;
+            float rowGap = 3.5f * m_scale;
+            int total = static_cast<int>(m_clipHistory.size());
+            m_clipScroll = std::clamp(m_clipScroll, 0, std::max(0, total - 3));
+            for (int row = 0; row < 4; ++row) {
+                int idx = m_clipScroll + row;
+                if (idx >= total) break;
+                float ry = listY + row * (rowH + rowGap);
+                if (ry + rowH > clipCard.bottom - 4.0f * m_scale) break;
+
+                D2D1_RECT_F rr = D2D1::RectF(clipCard.left + pad, ry, clipCard.right - pad, ry + rowH);
+                DrawRoundedBox(dc, rr, 7.0f * m_scale, WithAlpha(pal.pillBg, alpha),
+                               WithAlpha(pal.cardBorder, 0.7f * alpha), 1.0f);
+
+                // Clean single-line preview
+                std::wstring preview = m_clipHistory[static_cast<size_t>(idx)];
+                for (auto& ch : preview) {
+                    if (ch == L'\r' || ch == L'\n' || ch == L'\t') ch = L' ';
+                }
+                if (preview.size() > 64) preview.resize(64);
+
+                DrawLabel(dc, preview, m_fmtSmall.get(),
+                          D2D1::RectF(rr.left + 7.0f * m_scale, rr.top, rr.right - 7.0f * m_scale, rr.bottom),
+                          WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
+                AddHit(kHitClipItem, rr, m_clipHistory[static_cast<size_t>(idx)], idx);
+            }
+        }
     }
 
     void DrawCalendarTab(ID2D1DeviceContext* dc, D2D1_RECT_F const& body, ThemePalette const& pal, float alpha) {
@@ -3028,24 +4534,34 @@ private:
             AddHit(kHitCalDay, cr, L"", m_calViewYear, m_calViewMonth, d);
         }
 
-        // --- RIGHT: Selected Date Jadwal / Agenda ---
-        float aPad = 9.0f * m_scale;
+        // --- RIGHT: Selected Date Schedule / Agenda ---
+        float aPad = 8.0f * m_scale;
         float aHdrY = agendaCard.top + 5.0f * m_scale;
         float aHdrH = 18.0f * m_scale;
 
-        D2D1_RECT_F syncR = D2D1::RectF(agendaCard.right - aPad - 44.0f * m_scale, aHdrY,
+        D2D1_RECT_F syncR = D2D1::RectF(agendaCard.right - aPad - 38.0f * m_scale, aHdrY,
                                         agendaCard.right - aPad, aHdrY + aHdrH);
+        D2D1_RECT_F pasteR = D2D1::RectF(syncR.left - 4.0f * m_scale - 52.0f * m_scale, aHdrY,
+                                         syncR.left - 4.0f * m_scale, aHdrY + aHdrH);
+
+        DrawRoundedBox(dc, pasteR, aHdrH * 0.5f,
+                       WithAlpha(m_hoverHitId == kHitCalPasteIcs ? pal.pillHover : pal.pillActive, alpha),
+                       WithAlpha(pal.accent, 0.45f * alpha), 1.0f);
+        DrawLabel(dc, L"Paste ICS", m_fmtCalDay.get(), pasteR,
+                  WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        AddHit(kHitCalPasteIcs, pasteR);
+
         DrawRoundedBox(dc, syncR, aHdrH * 0.5f,
                        WithAlpha(m_hoverHitId == kHitCalSync ? pal.pillHover : pal.pillBg, alpha),
                        WithAlpha(pal.cardBorder, alpha), 1.0f);
-        DrawLabel(dc, m_uiCalendar.syncing ? L"..." : L"Sync", m_fmtSmallBold.get(), syncR,
+        DrawLabel(dc, m_uiCalendar.syncing ? L"..." : L"Sync", m_fmtCalDay.get(), syncR,
                   WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         AddHit(kHitCalSync, syncR);
 
         wchar_t selHdr[48];
-        swprintf_s(selHdr, L"Schedule • %d %ls", m_calSelDay, kMonths[std::clamp(m_calSelMonth, 1, 12)]);
+        swprintf_s(selHdr, L"%d %ls", m_calSelDay, kMonths[std::clamp(m_calSelMonth, 1, 12)]);
         DrawLabel(dc, selHdr, m_fmtSmallBold.get(),
-                  D2D1::RectF(agendaCard.left + aPad, aHdrY, syncR.left - 4.0f * m_scale, aHdrY + aHdrH),
+                  D2D1::RectF(agendaCard.left + aPad, aHdrY, pasteR.left - 4.0f * m_scale, aHdrY + aHdrH),
                   WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
 
         // Collect events for selected day
@@ -3058,26 +4574,41 @@ private:
 
         float listY = aHdrY + aHdrH + 6.0f * m_scale;
         if (!m_uiCalendar.hasUrls) {
-            DrawLabel(dc, L"Add Google Calendar ICS URL", m_fmtSmallBold.get(),
+            DrawLabel(dc, L"Copy Google Calendar ICS URL", m_fmtSmallBold.get(),
+                      D2D1::RectF(agendaCard.left + aPad, listY + 14.0f * m_scale,
+                                  agendaCard.right - aPad, listY + 32.0f * m_scale),
+                      WithAlpha(pal.textSecondary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawLabel(dc, L"then click Paste ICS above", m_fmtSmall.get(),
+                      D2D1::RectF(agendaCard.left + aPad, listY + 32.0f * m_scale,
+                                  agendaCard.right - aPad, listY + 48.0f * m_scale),
+                      WithAlpha(pal.textMuted, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (!m_uiCalendar.statusText.empty()) {
+                DrawLabel(dc, m_uiCalendar.statusText, m_fmtCalDay.get(),
+                          D2D1::RectF(agendaCard.left + aPad, listY + 54.0f * m_scale,
+                                      agendaCard.right - aPad, listY + 70.0f * m_scale),
+                          WithAlpha(pal.accent, 0.9f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+        } else if (dayEvents.empty()) {
+            DrawLabel(dc, L"No events on this day", m_fmtSmall.get(),
                       D2D1::RectF(agendaCard.left + aPad, listY + 18.0f * m_scale,
                                   agendaCard.right - aPad, listY + 36.0f * m_scale),
-                      WithAlpha(pal.textSecondary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
-            DrawLabel(dc, L"in Windhawk Mod Settings", m_fmtSmall.get(),
-                      D2D1::RectF(agendaCard.left + aPad, listY + 36.0f * m_scale,
-                                  agendaCard.right - aPad, listY + 54.0f * m_scale),
                       WithAlpha(pal.textMuted, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
-        } else if (dayEvents.empty()) {
-            DrawLabel(dc, L"No events scheduled", m_fmtSmall.get(),
-                      D2D1::RectF(agendaCard.left + aPad, listY + 24.0f * m_scale,
-                                  agendaCard.right - aPad, listY + 46.0f * m_scale),
-                      WithAlpha(pal.textMuted, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (!m_uiCalendar.statusText.empty()) {
+                DrawLabel(dc, m_uiCalendar.statusText, m_fmtCalDay.get(),
+                          D2D1::RectF(agendaCard.left + aPad, listY + 38.0f * m_scale,
+                                      agendaCard.right - aPad, listY + 54.0f * m_scale),
+                          WithAlpha(pal.accent, 0.85f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
         } else {
-            float rowH = 31.0f * m_scale;
+            float rowH = 30.0f * m_scale;
             float rowGap = 4.0f * m_scale;
-            int maxRows = std::min<int>(static_cast<int>(dayEvents.size()), 3);
-            for (int i = 0; i < maxRows; ++i) {
-                auto const* ev = dayEvents[static_cast<size_t>(i)];
-                float ry = listY + i * (rowH + rowGap);
+            int totalEv = static_cast<int>(dayEvents.size());
+            m_calScroll = std::clamp(m_calScroll, 0, std::max(0, totalEv - 3));
+            for (int row = 0; row < 3; ++row) {
+                int idx = m_calScroll + row;
+                if (idx >= totalEv) break;
+                auto const* ev = dayEvents[static_cast<size_t>(idx)];
+                float ry = listY + row * (rowH + rowGap);
                 if (ry + rowH > agendaCard.bottom - 4.0f * m_scale) break;
 
                 D2D1_RECT_F er = D2D1::RectF(agendaCard.left + aPad, ry, agendaCard.right - aPad, ry + rowH);
@@ -3124,32 +4655,44 @@ private:
         }
     }
 
+    static std::wstring FormatRate(double bps) {
+        wchar_t buf[32];
+        if (bps >= 1024.0 * 1024.0) {
+            swprintf_s(buf, L"%.1fM", bps / (1024.0 * 1024.0));
+        } else if (bps >= 1024.0) {
+            swprintf_s(buf, L"%.0fK", bps / 1024.0);
+        } else {
+            swprintf_s(buf, L"%.0fB", bps);
+        }
+        return buf;
+    }
+
     void DrawSystemTab(ID2D1DeviceContext* dc, D2D1_RECT_F const& body, ThemePalette const& pal, float alpha) {
-        float gap = 8.0f * m_scale;
-        float ctrlH = 30.0f * m_scale;
+        float gap = 6.0f * m_scale;
+        float ctrlH = 28.0f * m_scale;
         float tileH = (body.bottom - body.top) - ctrlH - gap;
-        float tileW = (body.right - body.left - gap * 2.0f) / 3.0f;
+        float tileW = (body.right - body.left - gap * 3.0f) / 4.0f;
 
         auto drawMetricTile = [&](int idx, const wchar_t* label, std::wstring const& bigVal,
                                   std::wstring const& subVal, float ratio, D2D1_COLOR_F barColor) {
             float lx = body.left + idx * (tileW + gap);
             D2D1_RECT_F r = D2D1::RectF(lx, body.top, lx + tileW, body.top + tileH);
-            DrawRoundedBox(dc, r, 12.0f * m_scale, WithAlpha(pal.cardBg, alpha),
+            DrawRoundedBox(dc, r, 11.0f * m_scale, WithAlpha(pal.cardBg, alpha),
                            WithAlpha(pal.cardBorder, alpha), 1.0f);
 
-            float px = 10.0f * m_scale;
-            DrawLabel(dc, label, m_fmtSmall.get(),
-                      D2D1::RectF(r.left + px, r.top + 8.0f * m_scale, r.right - px, r.top + 24.0f * m_scale),
+            float px = 8.0f * m_scale;
+            DrawLabel(dc, label, m_fmtCalDay.get(),
+                      D2D1::RectF(r.left + px, r.top + 6.0f * m_scale, r.right - px, r.top + 20.0f * m_scale),
                       WithAlpha(pal.textMuted, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
             DrawLabel(dc, bigVal, m_fmtTitle.get(),
-                      D2D1::RectF(r.left + px, r.top + 26.0f * m_scale, r.right - px, r.top + 54.0f * m_scale),
+                      D2D1::RectF(r.left + px, r.top + 22.0f * m_scale, r.right - px, r.top + 48.0f * m_scale),
                       WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
-            DrawLabel(dc, subVal, m_fmtSmall.get(),
-                      D2D1::RectF(r.left + px, r.top + 56.0f * m_scale, r.right - px, r.top + 72.0f * m_scale),
+            DrawLabel(dc, subVal, m_fmtCalDay.get(),
+                      D2D1::RectF(r.left + px, r.top + 50.0f * m_scale, r.right - px, r.top + 66.0f * m_scale),
                       WithAlpha(pal.textSecondary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
 
-            float barY = r.bottom - 14.0f * m_scale;
-            float barH = 4.5f * m_scale;
+            float barY = r.bottom - 12.0f * m_scale;
+            float barH = 4.0f * m_scale;
             D2D1_RECT_F tr = D2D1::RectF(r.left + px, barY, r.right - px, barY + barH);
             DrawRoundedBox(dc, tr, barH * 0.5f, WithAlpha(pal.sliderTrack, alpha), D2D1::ColorF(0, 0, 0, 0), 0);
             float fw = std::max(barH, (tr.right - tr.left) * std::clamp(ratio, 0.0f, 1.0f));
@@ -3160,64 +4703,88 @@ private:
         wchar_t cpuVal[16], ramVal[16], ramSub[32], batVal[16], batSub[32];
         swprintf_s(cpuVal, L"%d%%", m_uiSystem.cpuPercent);
         swprintf_s(ramVal, L"%d%%", m_uiSystem.ramPercent);
-        swprintf_s(ramSub, L"%.1f / %.0f GB", m_uiSystem.ramUsedGb, m_uiSystem.ramTotalGb);
+        swprintf_s(ramSub, L"%.1f/%.0fG", m_uiSystem.ramUsedGb, m_uiSystem.ramTotalGb);
         if (m_uiSystem.batteryPercent >= 0) {
             swprintf_s(batVal, L"%d%%", m_uiSystem.batteryPercent);
-            swprintf_s(batSub, m_uiSystem.batteryCharging ? L"Charging"
-                               : (m_uiSystem.onAcPower ? L"Plugged in" : L"On battery"));
+            if (m_uiSystem.energySaver) swprintf_s(batSub, L"Saver (No Blur)");
+            else if (m_uiSystem.batteryCharging) swprintf_s(batSub, L"Charging");
+            else if (m_uiSystem.onAcPower) swprintf_s(batSub, L"Plugged");
+            else swprintf_s(batSub, L"Battery");
         } else {
             swprintf_s(batVal, L"AC");
-            swprintf_s(batSub, L"Desktop Power");
+            swprintf_s(batSub, m_uiSystem.energySaver ? L"Saver (No Blur)" : L"Desktop");
         }
 
-        drawMetricTile(0, L"CPU", cpuVal, L"Processor",
+        std::wstring netVal = L"↓" + FormatRate(m_uiSystem.netDownBps);
+        std::wstring netSub = L"↑ " + FormatRate(m_uiSystem.netUpBps) + L"/s";
+        float netRatio = static_cast<float>(std::clamp(m_uiSystem.netDownBps / (10.0 * 1024.0 * 1024.0), 0.05, 1.0));
+
+        drawMetricTile(0, L"CPU", cpuVal, L"Usage",
                        m_uiSystem.cpuPercent / 100.0f,
                        m_uiSystem.cpuPercent > 80 ? pal.danger : pal.accent);
-        drawMetricTile(1, L"Memory", ramVal, ramSub,
+        drawMetricTile(1, L"RAM", ramVal, ramSub,
                        m_uiSystem.ramPercent / 100.0f,
                        m_uiSystem.ramPercent > 85 ? pal.danger : D2D1::ColorF(0.36f, 0.72f, 1.0f, 1.0f));
         drawMetricTile(2, L"Power", batVal, batSub,
                        m_uiSystem.batteryPercent >= 0 ? (m_uiSystem.batteryPercent / 100.0f) : 1.0f,
                        (m_uiSystem.batteryPercent >= 0 && m_uiSystem.batteryPercent < 20)
                            ? pal.danger : D2D1::ColorF(0.32f, 0.86f, 0.56f, 1.0f));
+        drawMetricTile(3, L"Network", netVal, netSub,
+                       netRatio, D2D1::ColorF(0.66f, 0.52f, 1.0f, 1.0f));
 
-        // Bottom controls: Style toggle + Theme cycle + Clock (responsive widths)
+        // Bottom controls: Shape + Theme + Live Blur + Clock (responsive)
         float cy = body.bottom - ctrlH;
         float bodyW = body.right - body.left;
-        float clockW = std::min(126.0f * m_scale, bodyW * 0.30f);
-        float btnW = std::max(72.0f * m_scale, (bodyW - clockW - gap * 2.0f) * 0.5f);
+        float clockW = std::min(74.0f * m_scale, bodyW * 0.22f);
+        float btnW = std::max(60.0f * m_scale, (bodyW - clockW - gap * 3.0f) / 3.0f);
         D2D1_RECT_F styleR = D2D1::RectF(body.left, cy, body.left + btnW, body.bottom);
         D2D1_RECT_F themeR = D2D1::RectF(styleR.right + gap, cy, styleR.right + gap + btnW, body.bottom);
-        D2D1_RECT_F clockR = D2D1::RectF(themeR.right + gap, cy, body.right, body.bottom);
+        D2D1_RECT_F blurR = D2D1::RectF(themeR.right + gap, cy, themeR.right + gap + btnW, body.bottom);
+        D2D1_RECT_F clockR = D2D1::RectF(blurR.right + gap, cy, body.right, body.bottom);
 
         DrawRoundedBox(dc, styleR, ctrlH * 0.5f,
                        WithAlpha(m_hoverHitId == kHitSysToggleStyle ? pal.pillHover : pal.pillBg, alpha),
                        WithAlpha(pal.cardBorder, alpha), 1.0f);
         DrawLabel(dc, m_activeStyle == NotchStyle::Notch ? L"Notch ↻" : L"Capsule ↻",
-                  m_fmtSmallBold.get(), styleR, WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+                  m_fmtCalDay.get(), styleR, WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         AddHit(kHitSysToggleStyle, styleR);
 
-        const wchar_t* themeName = (m_activeTheme == AcrylicThemeId::Frost) ? L"Frost ↻"
+        const wchar_t* themeName = (m_activeTheme == AcrylicThemeId::Liquid) ? L"Liquid ↻"
+                                 : (m_activeTheme == AcrylicThemeId::Frost) ? L"Frost ↻"
                                  : (m_activeTheme == AcrylicThemeId::Obsidian) ? L"Obsidian ↻"
                                  : L"Smoke ↻";
         DrawRoundedBox(dc, themeR, ctrlH * 0.5f,
                        WithAlpha(m_hoverHitId == kHitSysCycleTheme ? pal.pillHover : pal.pillBg, alpha),
                        WithAlpha(pal.cardBorder, alpha), 1.0f);
-        DrawLabel(dc, themeName, m_fmtSmallBold.get(), themeR,
+        DrawLabel(dc, themeName, m_fmtCalDay.get(), themeR,
                   WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         AddHit(kHitSysCycleTheme, themeR);
 
-        DrawLabel(dc, std::wstring(m_cachedTime) + L" • " + m_cachedDate, m_fmtSmall.get(), clockR,
+        wchar_t blurLbl[24];
+        if (m_activeBlur <= 0.5f) swprintf_s(blurLbl, L"Blur: Off");
+        else swprintf_s(blurLbl, L"Blur: %.0f", m_activeBlur);
+        DrawRoundedBox(dc, blurR, ctrlH * 0.5f,
+                       WithAlpha(m_hoverHitId == kHitSysCycleBlur ? pal.pillHover : pal.pillBg, alpha),
+                       WithAlpha(pal.cardBorder, alpha), 1.0f);
+        DrawLabel(dc, blurLbl, m_fmtCalDay.get(), blurR,
+                  WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        AddHit(kHitSysCycleBlur, blurR);
+
+        DrawLabel(dc, m_cachedTime, m_fmtSmallBold.get(), clockR,
                   WithAlpha(pal.textSecondary, alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
+
+    D2D1_POINT_2F ClientToCanvas(int clientX, int clientY) const {
+        return D2D1::Point2F(static_cast<float>(clientX + m_viewLeft),
+                             static_cast<float>(clientY + m_viewTop));
     }
 
     bool PointInShape(int clientX, int clientY) const {
         ShapeMetrics m = ComputeCurrentMetrics();
-        float x = static_cast<float>(clientX);
-        float y = static_cast<float>(clientY);
+        D2D1_POINT_2F pt = ClientToCanvas(clientX, clientY);
         float padLeft = m.isNotch ? m.ear : 0.0f;
-        return x >= (m.left - padLeft) && x <= (m.left + m.width + padLeft) &&
-               y >= m.top && y <= (m.top + m.height);
+        return pt.x >= (m.left - padLeft) && pt.x <= (m.left + m.width + padLeft) &&
+               pt.y >= m.top && pt.y <= (m.top + m.height);
     }
 
     HitRegion const* FindHit(float x, float y) const {
@@ -3231,6 +4798,8 @@ private:
     }
 
     void SetTargetExpanded(bool expanded) {
+        g_notchExpanded.store(expanded);
+        if (expanded) SignalWorkerWake();
         float nextTarget = expanded ? 1.0f : 0.0f;
         if (std::fabs(nextTarget - m_targetExpand) > 0.001f ||
             std::fabs(m_widthPos - nextTarget) > 0.001f ||
@@ -3264,6 +4833,176 @@ private:
             pos += vel * step;
             remaining -= step;
         }
+    }
+
+    void ShowToast(std::wstring const& msg, ULONGLONG durationMs = 1500) {
+        m_toastText = msg;
+        m_toastUntilMs = GetTickCount64() + durationMs;
+        RenderFrame();
+    }
+
+    void SwitchTab(ActiveTab next) {
+        if (next == m_activeTab) return;
+        m_tabSlideDir = (static_cast<int>(next) > static_cast<int>(m_activeTab)) ? 1 : -1;
+        m_activeTab = next;
+        m_tabTrans = 0.0f;
+        StartAnimLoop();
+        RenderFrame();
+    }
+
+    bool CopyTextToClipboard(std::wstring const& text) {
+        if (!OpenClipboard(m_hwnd)) return false;
+        EmptyClipboard();
+        size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if (hMem) {
+            void* ptr = GlobalLock(hMem);
+            if (ptr) {
+                memcpy(ptr, text.c_str(), bytes);
+                GlobalUnlock(hMem);
+                m_ignoreNextClipboard = true;
+                SetClipboardData(CF_UNICODETEXT, hMem);
+            } else {
+                GlobalFree(hMem);
+            }
+        }
+        CloseClipboard();
+        return true;
+    }
+
+    bool CopyFileToClipboard(std::wstring const& path) {
+        if (path.empty() || !OpenClipboard(m_hwnd)) return false;
+        EmptyClipboard();
+        size_t pathBytes = (path.size() + 2) * sizeof(wchar_t);  // double null-terminated
+        size_t totalBytes = sizeof(DROPFILES) + pathBytes;
+        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, totalBytes);
+        if (hMem) {
+            auto* df = reinterpret_cast<DROPFILES*>(GlobalLock(hMem));
+            if (df) {
+                df->pFiles = sizeof(DROPFILES);
+                df->fWide = TRUE;
+                wchar_t* dst = reinterpret_cast<wchar_t*>(reinterpret_cast<BYTE*>(df) + sizeof(DROPFILES));
+                memcpy(dst, path.c_str(), path.size() * sizeof(wchar_t));
+                dst[path.size()] = L'\0';
+                dst[path.size() + 1] = L'\0';
+                GlobalUnlock(hMem);
+                m_ignoreNextClipboard = true;
+                SetClipboardData(CF_HDROP, hMem);
+            } else {
+                GlobalFree(hMem);
+            }
+        }
+        CloseClipboard();
+        return true;
+    }
+
+    std::wstring ReadClipboardText() {
+        std::wstring result;
+        if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) return result;
+        if (!OpenClipboard(m_hwnd)) return result;
+        HANDLE hData = GetClipboardData(CF_UNICODETEXT);
+        if (hData) {
+            const wchar_t* txt = reinterpret_cast<const wchar_t*>(GlobalLock(hData));
+            if (txt) {
+                size_t len = wcsnlen(txt, 16384);
+                result.assign(txt, len);
+                GlobalUnlock(hData);
+            }
+        }
+        CloseClipboard();
+        return result;
+    }
+
+    void CaptureClipboardText() {
+        if (m_ignoreNextClipboard) {
+            m_ignoreNextClipboard = false;
+            return;
+        }
+        std::wstring txt = ReadClipboardText();
+        while (!txt.empty() && iswspace(txt.front())) txt.erase(txt.begin());
+        while (!txt.empty() && iswspace(txt.back())) txt.pop_back();
+        if (txt.empty() || txt.size() > 8192) return;
+
+        auto it = std::find(m_clipHistory.begin(), m_clipHistory.end(), txt);
+        if (it != m_clipHistory.end()) {
+            m_clipHistory.erase(it);
+        }
+        m_clipHistory.insert(m_clipHistory.begin(), std::move(txt));
+        if (m_clipHistory.size() > 14) {
+            m_clipHistory.resize(14);
+        }
+        m_clipScroll = 0;
+    }
+
+    void AddShelfFilePath(std::wstring const& path) {
+        if (path.empty()) return;
+        if (std::find(m_shelfFiles.begin(), m_shelfFiles.end(), path) == m_shelfFiles.end()) {
+            m_shelfFiles.insert(m_shelfFiles.begin(), path);
+            if (m_shelfFiles.size() > 24) m_shelfFiles.resize(24);
+            SaveLinesToDataFile(L"shelf.txt", m_shelfFiles);
+            m_shelfScroll = 0;
+        }
+    }
+
+    void HandleAddShelfButton() {
+        // First check if user currently has files copied on the clipboard (CF_HDROP)
+        bool addedFromClip = false;
+        if (IsClipboardFormatAvailable(CF_HDROP) && OpenClipboard(m_hwnd)) {
+            HDROP hDrop = reinterpret_cast<HDROP>(GetClipboardData(CF_HDROP));
+            if (hDrop) {
+                UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
+                for (UINT i = 0; i < count && i < 10; ++i) {
+                    wchar_t buf[MAX_PATH]{};
+                    if (DragQueryFileW(hDrop, i, buf, ARRAYSIZE(buf)) > 0) {
+                        AddShelfFilePath(buf);
+                        addedFromClip = true;
+                    }
+                }
+            }
+            CloseClipboard();
+        }
+        if (addedFromClip) {
+            ShowToast(L"Pinned from clipboard!");
+            return;
+        }
+
+        // Otherwise open standard file picker
+        wchar_t fileBuf[MAX_PATH]{};
+        OPENFILENAMEW ofn{};
+        ofn.lStructSize = sizeof(ofn);
+        ofn.hwndOwner = m_hwnd;
+        ofn.lpstrFilter = L"All Files\0*.*\0";
+        ofn.lpstrFile = fileBuf;
+        ofn.nMaxFile = ARRAYSIZE(fileBuf);
+        ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (GetOpenFileNameW(&ofn) && fileBuf[0] != L'\0') {
+            AddShelfFilePath(fileBuf);
+            ShowToast(L"File pinned to Shelf!");
+        }
+    }
+
+    void HandlePasteIcsFromClipboard() {
+        std::wstring url = ReadClipboardText();
+        while (!url.empty() && iswspace(url.front())) url.erase(url.begin());
+        while (!url.empty() && iswspace(url.back())) url.pop_back();
+
+        bool looksValid =
+            (_wcsnicmp(url.c_str(), L"https://", 8) == 0) ||
+            (_wcsnicmp(url.c_str(), L"webcal://", 9) == 0) ||
+            (url.size() > 4 && _wcsicmp(url.c_str() + url.size() - 4, L".ics") == 0);
+
+        if (!looksValid) {
+            ShowToast(L"Copy an https:// .ics URL", 2000);
+            return;
+        }
+
+        auto urls = LoadLinesFromDataFile(L"ics_urls.txt");
+        if (std::find(urls.begin(), urls.end(), url) == urls.end()) {
+            urls.push_back(url);
+            SaveLinesToDataFile(L"ics_urls.txt", urls);
+        }
+        ShowToast(L"ICS URL saved, syncing...", 2000);
+        EnqueueWorkerCommand(WorkerCmdType::CalendarSyncNow);
     }
 
     void StepAnimation() {
@@ -3306,20 +5045,46 @@ private:
         StepSpring(m_widthPos, m_widthVel, m_targetExpand, wStiff, wDamp, dt);
         StepSpring(m_heightPos, m_heightVel, m_targetExpand, hStiff, hDamp, dt);
 
-        bool springSettled =
+        // Smooth sliding tab pill spring + directional content transition
+        if (m_tabPillInit) {
+            StepSpring(m_tabPillX, m_tabPillVelX, m_tabPillTargetX, 460.0f, 34.0f, dt);
+            StepSpring(m_tabPillW, m_tabPillVelW, m_tabPillTargetW, 460.0f, 34.0f, dt);
+        }
+        if (m_tabTrans < 1.0f) {
+            m_tabTrans = std::min(1.0f, m_tabTrans + dt * 5.2f);
+        }
+
+        bool sizeSettled =
             std::fabs(m_widthPos - m_targetExpand) < 0.0008f &&
             std::fabs(m_heightPos - m_targetExpand) < 0.0008f &&
             std::fabs(m_widthVel) < 0.002f &&
             std::fabs(m_heightVel) < 0.002f;
 
-        if (springSettled) {
+        bool tabSettled =
+            (m_tabTrans >= 0.999f) &&
+            (!m_tabPillInit ||
+             (std::fabs(m_tabPillX - m_tabPillTargetX) < 0.25f &&
+              std::fabs(m_tabPillW - m_tabPillTargetW) < 0.25f &&
+              std::fabs(m_tabPillVelX) < 0.5f &&
+              std::fabs(m_tabPillVelW) < 0.5f));
+
+        if (sizeSettled) {
             m_widthPos = m_targetExpand;
             m_heightPos = m_targetExpand;
             m_widthVel = 0.0f;
             m_heightVel = 0.0f;
-            if (!NeedsContinuousVisualAnim()) {
-                m_animActive.store(false, std::memory_order_release);
-            }
+        }
+        if (tabSettled && m_tabPillInit) {
+            m_tabPillX = m_tabPillTargetX;
+            m_tabPillW = m_tabPillTargetW;
+            m_tabPillVelX = 0.0f;
+            m_tabPillVelW = 0.0f;
+            m_tabTrans = 1.0f;
+        }
+
+        if (sizeSettled && tabSettled) {
+            m_animActive.store(false);
+            UpdateEqualizerTimer();
         }
 
         RenderFrame();
@@ -3378,7 +5143,12 @@ private:
         if (isFullscreen != m_hiddenForFullscreen) {
             m_hiddenForFullscreen = isFullscreen;
             ShowWindow(m_hwnd, isFullscreen ? SW_HIDE : SW_SHOWNOACTIVATE);
-            if (!isFullscreen && NeedsContinuousVisualAnim()) StartAnimLoop();
+            if (!isFullscreen) {
+                ConfigureWindowBackdrop();
+                SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            UpdateEqualizerTimer();
         }
     }
 
@@ -3401,12 +5171,25 @@ private:
                 }
                 KillTimer(m_hwnd, kTimerCollapseDelay);
 
-                float x = static_cast<float>(GET_X_LPARAM(lParam));
-                float y = static_cast<float>(GET_Y_LPARAM(lParam));
+                D2D1_POINT_2F cPt = ClientToCanvas(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+                float x = cPt.x;
+                float y = cPt.y;
 
                 if (m_draggingSlider != 0) {
                     ApplySliderDrag(x);
                     return 0;
+                }
+
+                if (m_pendingDragActive && (wParam & MK_LBUTTON)) {
+                    float dx = x - m_pendingDragX;
+                    float dy = y - m_pendingDragY;
+                    if (dx * dx + dy * dy >= 25.0f) {
+                        std::wstring dragPath = m_pendingDragPath;
+                        m_pendingDragActive = false;
+                        m_pendingDragPath.clear();
+                        StartFileDragOut(dragPath);
+                        return 0;
+                    }
                 }
 
                 if (m_settings.expandOnHover) {
@@ -3417,7 +5200,15 @@ private:
                 int nextHover = hit ? hit->id : kHitNone;
                 if (nextHover != m_hoverHitId) {
                     m_hoverHitId = nextHover;
-                    if (!m_animActive.load(std::memory_order_acquire)) RenderFrame();
+                    // Switch tabs smoothly on hover while keeping click working too
+                    if (m_settings.switchTabOnHover && m_widthPos > 0.55f) {
+                        if (nextHover == kHitTabMedia) SwitchTab(ActiveTab::Media);
+                        else if (nextHover == kHitTabAudio) SwitchTab(ActiveTab::Audio);
+                        else if (nextHover == kHitTabShelf) SwitchTab(ActiveTab::Shelf);
+                        else if (nextHover == kHitTabCalendar) SwitchTab(ActiveTab::Calendar);
+                        else if (nextHover == kHitTabSystem) SwitchTab(ActiveTab::System);
+                    }
+                    if (!m_animActive.load()) RenderFrame();
                 }
                 return 0;
             }
@@ -3428,15 +5219,27 @@ private:
                     m_hoverHitId = kHitNone;
                     if (!m_animActive.load(std::memory_order_acquire)) RenderFrame();
                 }
-                if (!m_pinned && m_draggingSlider == 0) {
+                if (!m_pinned && m_draggingSlider == 0 && !m_pendingDragActive && !m_draggingOutFile) {
                     SetTimer(m_hwnd, kTimerCollapseDelay, 280, nullptr);
                 }
                 return 0;
             }
 
+            case WM_CAPTURECHANGED: {
+                if (m_pendingDragActive) {
+                    m_pendingDragActive = false;
+                    m_pendingDragPath.clear();
+                }
+                if (m_draggingSlider != 0) {
+                    m_draggingSlider = 0;
+                }
+                return 0;
+            }
+
             case WM_LBUTTONDOWN: {
-                float x = static_cast<float>(GET_X_LPARAM(lParam));
-                float y = static_cast<float>(GET_Y_LPARAM(lParam));
+                D2D1_POINT_2F cPt = ClientToCanvas(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+                float x = cPt.x;
+                float y = cPt.y;
                 HitRegion const* hit = FindHit(x, y);
                 if (hit && (hit->id == kHitAudioOutSlider || hit->id == kHitAudioInSlider)) {
                     m_draggingSlider = hit->id;
@@ -3444,26 +5247,42 @@ private:
                     ApplySliderDrag(x);
                     return 0;
                 }
+                if (hit && hit->id == kHitShelfItem && !hit->payload.empty()) {
+                    m_pendingDragActive = true;
+                    m_pendingDragX = x;
+                    m_pendingDragY = y;
+                    m_pendingDragPath = hit->payload;
+                    SetCapture(m_hwnd);
+                    return 0;
+                }
                 return 0;
             }
 
             case WM_LBUTTONUP: {
+                bool hadPendingDrag = m_pendingDragActive;
+                m_pendingDragActive = false;
+                m_pendingDragPath.clear();
+                if (hadPendingDrag && GetCapture() == m_hwnd) {
+                    ReleaseCapture();
+                }
                 if (m_draggingSlider != 0) {
                     m_draggingSlider = 0;
                     ReleaseCapture();
                     return 0;
                 }
 
-                float x = static_cast<float>(GET_X_LPARAM(lParam));
-                float y = static_cast<float>(GET_Y_LPARAM(lParam));
+                D2D1_POINT_2F cPt = ClientToCanvas(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+                float x = cPt.x;
+                float y = cPt.y;
                 HitRegion const* hit = FindHit(x, y);
 
                 if (hit) {
                     switch (hit->id) {
-                        case kHitTabMedia: m_activeTab = ActiveTab::Media; RenderFrame(); return 0;
-                        case kHitTabAudio: m_activeTab = ActiveTab::Audio; RenderFrame(); return 0;
-                        case kHitTabCalendar: m_activeTab = ActiveTab::Calendar; RenderFrame(); return 0;
-                        case kHitTabSystem: m_activeTab = ActiveTab::System; RenderFrame(); return 0;
+                        case kHitTabMedia: SwitchTab(ActiveTab::Media); return 0;
+                        case kHitTabAudio: SwitchTab(ActiveTab::Audio); return 0;
+                        case kHitTabShelf: SwitchTab(ActiveTab::Shelf); return 0;
+                        case kHitTabCalendar: SwitchTab(ActiveTab::Calendar); return 0;
+                        case kHitTabSystem: SwitchTab(ActiveTab::System); return 0;
 
                         case kHitHeaderMute:
                         case kHitAudioMuteBtn:
@@ -3488,12 +5307,59 @@ private:
                         case kHitMediaNext:
                             EnqueueWorkerCommand(WorkerCmdType::MediaNext);
                             return 0;
+                        case kHitMediaSeek:
+                            if (m_mediaSeekRect.right > m_mediaSeekRect.left) {
+                                float ratio = std::clamp((x - m_mediaSeekRect.left) /
+                                    (m_mediaSeekRect.right - m_mediaSeekRect.left), 0.0f, 1.0f);
+                                EnqueueWorkerCommand(WorkerCmdType::MediaSeek, ratio);
+                            }
+                            return 0;
 
                         case kHitAudioOutSwitch:
                             EnqueueWorkerCommand(WorkerCmdType::AudioCycleOutput);
+                            ShowToast(L"Switched speaker");
                             return 0;
                         case kHitAudioInSwitch:
                             EnqueueWorkerCommand(WorkerCmdType::AudioCycleInput);
+                            ShowToast(L"Switched microphone");
+                            return 0;
+
+                        case kHitShelfAdd:
+                            HandleAddShelfButton();
+                            return 0;
+                        case kHitShelfClear:
+                            m_shelfFiles.clear();
+                            SaveLinesToDataFile(L"shelf.txt", m_shelfFiles);
+                            m_shelfScroll = 0;
+                            ShowToast(L"File shelf cleared");
+                            return 0;
+                        case kHitShelfItem:
+                            if (CopyFileToClipboard(hit->payload)) {
+                                ShowToast(L"File copied! Press Ctrl+V");
+                            }
+                            return 0;
+                        case kHitShelfOpen:
+                            if (!hit->payload.empty()) {
+                                ShellExecuteW(nullptr, L"open", hit->payload.c_str(),
+                                              nullptr, nullptr, SW_SHOWNORMAL);
+                            }
+                            return 0;
+                        case kHitShelfDel:
+                            if (hit->extraA >= 0 && hit->extraA < static_cast<int>(m_shelfFiles.size())) {
+                                m_shelfFiles.erase(m_shelfFiles.begin() + hit->extraA);
+                                SaveLinesToDataFile(L"shelf.txt", m_shelfFiles);
+                                RenderFrame();
+                            }
+                            return 0;
+                        case kHitClipClear:
+                            m_clipHistory.clear();
+                            m_clipScroll = 0;
+                            ShowToast(L"Clipboard cleared");
+                            return 0;
+                        case kHitClipItem:
+                            if (CopyTextToClipboard(hit->payload)) {
+                                ShowToast(L"Copied to clipboard!");
+                            }
                             return 0;
 
                         case kHitCalPrevMonth:
@@ -3510,20 +5376,26 @@ private:
                             m_calViewYear = m_calSelYear = st.wYear;
                             m_calViewMonth = m_calSelMonth = st.wMonth;
                             m_calSelDay = st.wDay;
+                            m_calScroll = 0;
                             RenderFrame();
                             return 0;
                         }
+                        case kHitCalPasteIcs:
+                            HandlePasteIcsFromClipboard();
+                            return 0;
                         case kHitCalSync:
+                            ShowToast(m_uiCalendar.hasUrls ? L"Syncing calendar..." : L"No URL — click Paste ICS", 1800);
                             EnqueueWorkerCommand(WorkerCmdType::CalendarSyncNow);
                             return 0;
                         case kHitCalDay:
                             m_calSelYear = hit->extraA;
                             m_calSelMonth = hit->extraB;
                             m_calSelDay = hit->extraC;
+                            m_calScroll = 0;
                             RenderFrame();
                             return 0;
                         case kHitCalJoin:
-                            if (!hit->payload.empty()) {
+                            if (Ics::IsAllowedMeetingUrl(hit->payload)) {
                                 ShellExecuteW(nullptr, L"open", hit->payload.c_str(),
                                               nullptr, nullptr, SW_SHOWNORMAL);
                             }
@@ -3536,9 +5408,24 @@ private:
                             RenderFrame();
                             return 0;
                         case kHitSysCycleTheme:
-                            if (m_activeTheme == AcrylicThemeId::Smoke) m_activeTheme = AcrylicThemeId::Obsidian;
+                            if (m_activeTheme == AcrylicThemeId::Liquid) m_activeTheme = AcrylicThemeId::Smoke;
+                            else if (m_activeTheme == AcrylicThemeId::Smoke) m_activeTheme = AcrylicThemeId::Obsidian;
                             else if (m_activeTheme == AcrylicThemeId::Obsidian) m_activeTheme = AcrylicThemeId::Frost;
-                            else m_activeTheme = AcrylicThemeId::Smoke;
+                            else m_activeTheme = AcrylicThemeId::Liquid;
+                            ConfigureWindowBackdrop();
+                            RebuildBlurBrush();
+                            ShowToast(m_activeTheme == AcrylicThemeId::Liquid ? L"Theme: Liquid Glass"
+                                    : m_activeTheme == AcrylicThemeId::Smoke ? L"Theme: Acrylic Smoke"
+                                    : m_activeTheme == AcrylicThemeId::Obsidian ? L"Theme: Obsidian"
+                                    : L"Theme: Acrylic Frost", 1300);
+                            return 0;
+                        case kHitSysCycleBlur:
+                            if (m_activeBlur < 1.0f) m_activeBlur = 18.0f;
+                            else if (m_activeBlur < 24.0f) m_activeBlur = 28.0f;
+                            else if (m_activeBlur < 34.0f) m_activeBlur = 36.0f;
+                            else if (m_activeBlur < 44.0f) m_activeBlur = 48.0f;
+                            else m_activeBlur = 0.0f;
+                            RebuildBlurBrush();
                             RenderFrame();
                             return 0;
                     }
@@ -3563,8 +5450,53 @@ private:
                 return 0;
             }
 
+            case WM_DROPFILES: {
+                HDROP hDrop = reinterpret_cast<HDROP>(wParam);
+                UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
+                UINT added = 0;
+                for (UINT i = 0; i < count && i < 12; ++i) {
+                    wchar_t pathBuf[MAX_PATH]{};
+                    if (DragQueryFileW(hDrop, i, pathBuf, ARRAYSIZE(pathBuf)) > 0) {
+                        AddShelfFilePath(pathBuf);
+                        ++added;
+                    }
+                }
+                DragFinish(hDrop);
+                if (added > 0) {
+                    m_pinned = true;
+                    SetTargetExpanded(true);
+                    SwitchTab(ActiveTab::Shelf);
+                    ShowToast(L"Dropped to File Shelf!");
+                }
+                return 0;
+            }
+
+            case WM_CLIPBOARDUPDATE: {
+                CaptureClipboardText();
+                if (m_activeTab == ActiveTab::Shelf && m_targetExpand > 0.5f &&
+                    !m_animActive.load(std::memory_order_acquire)) {
+                    RenderFrame();
+                }
+                return 0;
+            }
+
             case WM_MOUSEWHEEL: {
                 int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+                int dir = (delta > 0) ? -1 : 1;
+                if (m_targetExpand > 0.5f && m_activeTab == ActiveTab::Shelf) {
+                    POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                    ScreenToClient(m_hwnd, &pt);
+                    D2D1_POINT_2F cPt = ClientToCanvas(pt.x, pt.y);
+                    if (cPt.x < m_winW * 0.5f) m_shelfScroll = std::max(0, m_shelfScroll + dir);
+                    else m_clipScroll = std::max(0, m_clipScroll + dir);
+                    RenderFrame();
+                    return 0;
+                }
+                if (m_targetExpand > 0.5f && m_activeTab == ActiveTab::Calendar) {
+                    m_calScroll = std::max(0, m_calScroll + dir);
+                    RenderFrame();
+                    return 0;
+                }
                 float step = (delta > 0) ? 0.04f : -0.04f;
                 m_uiAudio.outputVolume = std::clamp(m_uiAudio.outputVolume + step, 0.0f, 1.0f);
                 m_volHudUntilMs = GetTickCount64() + 1400;
@@ -3574,8 +5506,8 @@ private:
             }
 
             case WM_APP_VSYNC: {
-                m_vsyncPosted.store(false, std::memory_order_release);
-                if (m_animActive.load(std::memory_order_acquire)) {
+                m_vsyncPosted.store(false);
+                if (m_animActive.load()) {
                     StepAnimation();
                 }
                 return 0;
@@ -3583,19 +5515,25 @@ private:
 
             case WM_APP_DATA_UPDATED: {
                 SyncUiDataFromGlobals();
-                if (NeedsContinuousVisualAnim()) {
-                    StartAnimLoop();
-                } else if (!m_animActive.load(std::memory_order_acquire) && !m_hiddenForFullscreen) {
+                UpdateEqualizerTimer();
+                if (!m_animActive.load() && !m_hiddenForFullscreen) {
                     RenderFrame();
                 }
                 return 0;
             }
 
             case WM_TIMER: {
-                if (wParam == kTimerClock) {
+                if (wParam == kTimerEqualizer) {
+                    if (!m_hiddenForFullscreen && !m_animActive.load() &&
+                        m_uiMedia.isPlaying && m_widthPos < 0.35f) {
+                        RenderFrame();
+                    } else {
+                        UpdateEqualizerTimer();
+                    }
+                } else if (wParam == kTimerClock) {
                     RefreshClockStrings();
                     CheckFullscreenHide();
-                    if (!m_hiddenForFullscreen && !m_animActive.load(std::memory_order_acquire)) {
+                    if (!m_hiddenForFullscreen && !m_animActive.load()) {
                         RenderFrame();
                     }
                 } else if (wParam == kTimerCollapseDelay) {
@@ -3604,6 +5542,13 @@ private:
                         SetTargetExpanded(false);
                     }
                 }
+                return 0;
+            }
+
+            case WM_DWMCOMPOSITIONCHANGED:
+            case WM_SETTINGCHANGE: {
+                ConfigureWindowBackdrop();
+                RenderFrame();
                 return 0;
             }
 
@@ -3616,7 +5561,8 @@ private:
 
             case WM_APP_RELOAD_SETTINGS: {
                 ReloadSettings();
-                if (g_workerWakeEvent) SetEvent(g_workerWakeEvent);
+                SignalWorkerWake();
+                SignalCalendarWake();
                 return 0;
             }
 
@@ -3644,17 +5590,25 @@ private:
 
     ModSettings m_settings{};
     NotchStyle m_activeStyle = NotchStyle::Capsule;
-    AcrylicThemeId m_activeTheme = AcrylicThemeId::Smoke;
+    AcrylicThemeId m_activeTheme = AcrylicThemeId::Liquid;
     ActiveTab m_activeTab = ActiveTab::Media;
+    float m_activeBlur = 36.0f;
 
     HWND m_hwnd = nullptr;
     float m_scale = 1.0f;
     int m_winX = 0, m_winY = 0, m_winW = 0, m_winH = 0;
+    int m_viewLeft = 0, m_viewTop = 0;
     int m_surfaceW = 0, m_surfaceH = 0;
+    RECT m_lastViewport{};
 
     float m_widthPos = 0.0f, m_widthVel = 0.0f;
     float m_heightPos = 0.0f, m_heightVel = 0.0f;
     float m_targetExpand = 0.0f;
+    bool m_tabPillInit = false;
+    float m_tabPillX = 0.0f, m_tabPillVelX = 0.0f, m_tabPillTargetX = 0.0f;
+    float m_tabPillW = 0.0f, m_tabPillVelW = 0.0f, m_tabPillTargetW = 0.0f;
+    float m_tabTrans = 1.0f;
+    int m_tabSlideDir = 1;
     LARGE_INTEGER m_qpcFreq{};
     LARGE_INTEGER m_lastQpc{};
 
@@ -3667,15 +5621,32 @@ private:
     bool m_trackingMouse = false;
     bool m_pinned = false;
     bool m_hiddenForFullscreen = false;
+    bool m_eqTimerRunning = false;
+    bool m_dragHoverFiles = false;
+    bool m_draggingOutFile = false;
+    bool m_pendingDragActive = false;
+    float m_pendingDragX = 0.0f;
+    float m_pendingDragY = 0.0f;
+    std::wstring m_pendingDragPath;
+    NotchDropTarget* m_dropTarget = nullptr;
     int m_hoverHitId = kHitNone;
     int m_draggingSlider = 0;
     ULONGLONG m_volHudUntilMs = 0;
+    std::wstring m_toastText;
+    ULONGLONG m_toastUntilMs = 0;
 
     int m_calViewYear = 2026, m_calViewMonth = 1;
     int m_calSelYear = 2026, m_calSelMonth = 1, m_calSelDay = 1;
+    int m_calScroll = 0;
+    int m_shelfScroll = 0;
+    int m_clipScroll = 0;
+    bool m_ignoreNextClipboard = false;
+    std::vector<std::wstring> m_shelfFiles;
+    std::vector<std::wstring> m_clipHistory;
 
     D2D1_RECT_F m_outSliderRect{};
     D2D1_RECT_F m_inSliderRect{};
+    D2D1_RECT_F m_mediaSeekRect{};
     std::vector<HitRegion> m_hits;
 
     wchar_t m_cachedTime[16]{};
@@ -3706,85 +5677,96 @@ private:
     winrt::Windows::UI::Composition::CompositionSurfaceBrush m_surfaceBrush{nullptr};
 
     winrt::com_ptr<ID3D11Device> m_d3dDevice;
-    winrt::com_ptr<ID3D11DeviceContext> m_d3dContext;
     winrt::com_ptr<ID2D1Factory1> m_d2dFactory;
     winrt::com_ptr<ID2D1Device> m_d2dDevice;
     winrt::com_ptr<IDWriteFactory> m_dwriteFactory;
     winrt::com_ptr<IDWriteTextFormat> m_fmtCompact;
     winrt::com_ptr<IDWriteTextFormat> m_fmtSmall;
     winrt::com_ptr<IDWriteTextFormat> m_fmtSmallBold;
-    winrt::com_ptr<IDWriteTextFormat> m_fmtBody;
     winrt::com_ptr<IDWriteTextFormat> m_fmtBodyBold;
     winrt::com_ptr<IDWriteTextFormat> m_fmtTitle;
     winrt::com_ptr<IDWriteTextFormat> m_fmtCalDay;
-    winrt::com_ptr<IDWriteTextFormat> m_fmtIcon;
 };
 
-bool IsMainShellExplorerProcess() {
-    DWORD currentPid = GetCurrentProcessId();
-    for (int attempt = 0; attempt < 25 && !g_stopRequested.load(); ++attempt) {
-        HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (taskbar) {
-            DWORD taskbarPid = 0;
-            GetWindowThreadProcessId(taskbar, &taskbarPid);
-            return taskbarPid == currentPid;
-        }
-        Sleep(200);
+void AbortActiveHttpRequest() {
+    HINTERNET toClose = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        toClose = g_activeHttpSession;
+        g_activeHttpSession = nullptr;
     }
-    return false;
+    if (toClose) {
+        WinHttpCloseHandle(toClose);
+    }
 }
 
 DWORD WINAPI OverlayThreadProc(LPVOID param) {
     HINSTANCE hInst = reinterpret_cast<HINSTANCE>(param);
 
-    if (!IsMainShellExplorerProcess()) {
-        Wh_Log(L"Skipping non-shell explorer.exe process");
-        return 0;
-    }
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-    HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(hrCo) && hrCo != RPC_E_CHANGED_MODE) return 1;
+    // OleInitialize (STA + OLE Drag & Drop for RegisterDragDrop)
+    HRESULT hrOle = OleInitialize(nullptr);
+    if (FAILED(hrOle) && hrOle != RPC_E_CHANGED_MODE) return 1;
 
-    g_workerWakeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    // Auto-reset events prevent lost-wakeup races
+    HANDLE workerEv = CreateEventW(nullptr, FALSE, TRUE, nullptr);
+    HANDLE calEv = CreateEventW(nullptr, FALSE, TRUE, nullptr);
+    g_workerWakeEvent.store(workerEv);
+    g_calWakeEvent.store(calEv);
+
     g_workerThread = CreateThread(nullptr, 0, BackendWorkerProc, nullptr, 0, nullptr);
+    g_calThread = CreateThread(nullptr, 0, CalendarSyncProc, nullptr, 0, nullptr);
 
     {
         NotchOverlay overlay;
-        if (overlay.Init(hInst)) {
-            Wh_Log(L"Dynamic Notch (Acrylic Island) v1.0.0 ready!");
+        if (overlay.Init(hInst) && !g_stopRequested.load()) {
+            Wh_Log(L"Dynamic Notch v%s ready!", WH_MOD_VERSION);
             overlay.RunMessageLoop();
         }
         overlay.Shutdown();
     }
 
-    g_stopRequested.store(true, std::memory_order_release);
-    if (g_workerWakeEvent) SetEvent(g_workerWakeEvent);
+    g_stopRequested.store(true);
+    AbortActiveHttpRequest();
+    SignalWorkerWake();
+    SignalCalendarWake();
+
     if (g_workerThread) {
-        WaitForSingleObject(g_workerThread, 3000);
+        WaitForSingleObject(g_workerThread, INFINITE);
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
     }
-    if (g_workerWakeEvent) {
-        CloseHandle(g_workerWakeEvent);
-        g_workerWakeEvent = nullptr;
+    if (g_calThread) {
+        WaitForSingleObject(g_calThread, INFINITE);
+        CloseHandle(g_calThread);
+        g_calThread = nullptr;
     }
 
+    g_workerWakeEvent.store(nullptr);
+    g_calWakeEvent.store(nullptr);
+    if (workerEv) CloseHandle(workerEv);
+    if (calEv) CloseHandle(calEv);
+
     UnregisterClassW(kWindowClassName, hInst);
-    if (SUCCEEDED(hrCo)) CoUninitialize();
+    if (SUCCEEDED(hrOle)) OleUninitialize();
     return 0;
 }
 
 }  // namespace
 
-BOOL Wh_ModInit() {
-    Wh_Log(L"Dynamic Notch (Acrylic Island): Init");
-    g_stopRequested.store(false, std::memory_order_release);
+BOOL WhTool_ModInit() {
+    Wh_Log(L"Dynamic Notch v%s: Init", WH_MOD_VERSION);
+    g_stopRequested.store(false);
+    g_audioDirty.store(true);
+    g_mediaDirty.store(true);
+    g_notchExpanded.store(false);
     LoadModSettings();
 
     HMODULE hMod = nullptr;
     GetModuleHandleExW(
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        reinterpret_cast<LPCWSTR>(&Wh_ModInit),
+        reinterpret_cast<LPCWSTR>(&WhTool_ModInit),
         &hMod);
 
     g_uiThread = CreateThread(nullptr, 0, OverlayThreadProc, hMod, 0, nullptr);
@@ -3792,29 +5774,212 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"Dynamic Notch (Acrylic Island): Uninit");
-    g_stopRequested.store(true, std::memory_order_release);
-
-    HWND hwnd = g_hwnd.load(std::memory_order_acquire);
+void WhTool_ModSettingsChanged() {
+    Wh_Log(L"Dynamic Notch: SettingsChanged");
+    LoadModSettings();
+    HWND hwnd = g_hwnd.load();
     if (hwnd) {
+        PostMessageW(hwnd, WM_APP_RELOAD_SETTINGS, 0, 0);
+    }
+}
+
+void WhTool_ModUninit() {
+    Wh_Log(L"Dynamic Notch: Uninit");
+    g_stopRequested.store(true);
+    AbortActiveHttpRequest();
+
+    HWND hwnd = g_hwnd.load();
+    if (hwnd) {
+        HWND popup = GetLastActivePopup(hwnd);
+        if (popup && popup != hwnd) {
+            PostMessageW(popup, WM_CLOSE, 0, 0);
+        }
         PostMessageW(hwnd, WM_CLOSE, 0, 0);
     }
-    if (g_workerWakeEvent) {
-        SetEvent(g_workerWakeEvent);
-    }
+    SignalWorkerWake();
+    SignalCalendarWake();
     if (g_uiThread) {
-        WaitForSingleObject(g_uiThread, 4000);
+        WaitForSingleObject(g_uiThread, INFINITE);
         CloseHandle(g_uiThread);
         g_uiThread = nullptr;
     }
 }
 
-void Wh_ModSettingsChanged() {
-    Wh_Log(L"Dynamic Notch (Acrylic Island): SettingsChanged");
-    LoadModSettings();
-    HWND hwnd = g_hwnd.load(std::memory_order_acquire);
-    if (hwnd) {
-        PostMessageW(hwnd, WM_APP_RELOAD_SETTINGS, 0, 0);
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
     }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
