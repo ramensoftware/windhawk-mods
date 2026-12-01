@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              explorer-media-resolution-columns
 // @name            Resolution and aspect ratio columns in Explorer
-// @description     Adds "Resolution" and "Aspect ratio" columns to File Explorer's details view for videos and images, shown automatically in media folders
+// @description     Adds "Resolution" and "Aspect ratio" columns to File Explorer's details view for videos and images, optionally added automatically to media folders
 // @version         1.0.0
 // @author          Alchimistje
 // @github          https://github.com/Alchimistje
@@ -28,12 +28,12 @@ Adds two columns to File Explorer's details view:
 
 ## How to use
 
-Enable the mod. Folders that are mostly videos or images get the columns
-automatically (see below); switch the folder to **Details** view
-(Ctrl+Shift+6) to see them.
+1. Enable the mod.
+2. Open a folder in **Details** view (Ctrl+Shift+6).
+3. Right-click a column header, click **More...** and tick **Resolution**
+   and/or **Aspect ratio**.
 
-In any other folder, right-click a column header, click **More...** and tick
-**Resolution** and/or **Aspect ratio**.
+Or let the mod add them to video and photo folders for you (see below).
 
 ## Where the values come from
 
@@ -56,19 +56,25 @@ as a decimal, for example `1.43:1` or `1:1.43`.
 
 ## Showing the columns automatically
 
-With **Add the columns to video and photo folders** on (the default), the mod
-checks each folder you open. If at least half of its files are videos or
-images, Resolution and Aspect ratio are added to the folder's columns a moment
-after it opens, just as if you had ticked them under **More...**. This works
-for any folder, whatever folder type Windows picked for it (also *General
-items*). Explorer saves them with the folder's view as usual.
-
-If the folder contains videos, Windows' own **Length** column is added too
-(setting: **Also add Length in folders with videos**).
+Off by default. With **Add the columns to video and photo folders
+automatically** on, the mod checks each folder you open. If at least half of
+its files are videos or images, Resolution and Aspect ratio are added to the
+folder's columns a moment after it opens, just as if you had ticked them under
+**More...**. This works for any folder, whatever folder type Windows picked for
+it (also *General items*). If the folder contains videos, Windows' own
+**Length** column is added too (setting: **Also add Length in folders with
+videos**).
 
 The columns are added to a folder only once. If you remove them, they stay
-removed for that folder. Folders keep their view mode: if a folder opens in
-icon view, switch to Details (Ctrl+Shift+6) to see the columns.
+removed for that folder. Folders keep their view mode and column widths: if a
+folder opens in icon view, switch to Details (Ctrl+Shift+6) to see the
+columns.
+
+Explorer saves these columns with the folder's view, like any column you add
+yourself, so they stay after you disable the mod: Length keeps working (it's a
+Windows column), and the Resolution / Aspect ratio entries show nothing until
+you remove them or reset the folder's view (Folder Options > View > **Reset
+Folders** resets all folders).
 
 ## Speed and network shares
 
@@ -87,10 +93,6 @@ sorting is always complete.
 
 * The columns are available in regular file system folders (local drives and
   network shares), not in Libraries, search results or the Gallery.
-* After disabling the mod, the columns disappear right away, but its code
-  stays loaded in Explorer (inactive) until Explorer restarts or you sign out.
-  Explorer keeps the column descriptions the mod gave it, so unloading
-  earlier could crash Explorer.
 */
 // ==/WindhawkModReadme==
 
@@ -110,16 +112,18 @@ sorting is always complete.
   $name: Show values for videos
 - images: true
   $name: Show values for images
-- autoColumns: true
-  $name: Add the columns to video and photo folders
+- autoColumns: false
+  $name: Add the columns to video and photo folders automatically
   $description: >-
     When at least half of the files in a folder are videos or images, adds
-    both columns to that folder's view once. Removing them afterwards sticks.
+    both columns to that folder's saved view once. This changes the folder's
+    saved view, and the columns stay in it after the mod is disabled; see the
+    readme.
 - autoLength: true
   $name: Also add Length in folders with videos
   $description: >-
-    Adds Windows' own Length column too when the folder contains videos.
-    Added once per folder, like the other columns.
+    With automatic columns on, also adds Windows' own Length column when the
+    folder contains videos. Added once per folder, like the other columns.
 */
 // ==/WindhawkModSettings==
 
@@ -265,16 +269,23 @@ struct {
     bool autoLength;
 } g_settings;
 
-// Our own property keys. They are not registered with the property system;
-// the hooks below supply the column title and the values.
-// FMTID {7F9F37E0-F93B-48C8-9E1E-75D50B7B6E51}
-constexpr GUID kFmtMediaColumns = {
-    0x7F9F37E0,
-    0xF93B,
-    0x48C8,
-    {0x9E, 0x1E, 0x75, 0xD5, 0x0B, 0x7B, 0x6E, 0x51}};
-constexpr PROPERTYKEY kPKEY_Resolution = {kFmtMediaColumns, 2};
-constexpr PROPERTYKEY kPKEY_AspectRatio = {kFmtMediaColumns, 3};
+// The columns use two properties Windows registers but hides (no label, not
+// offered as columns): VT_UI8 numbers that only Windows' activity history
+// uses, never file items. Because they are registered, Explorer has its own
+// property descriptions for them, so saved columns persist without the mod
+// providing any COM objects. The hooks below supply the column titles, the
+// values and their display text. Same approach as "Size on disk column"
+// (System.FileAllocationSize).
+// FMTID {C5043536-932E-219E-5FB9-1C2807D7B03E}
+constexpr GUID kFmtActivityHistory = {
+    0xC5043536,
+    0x932E,
+    0x219E,
+    {0x5F, 0xB9, 0x1C, 0x28, 0x07, 0xD7, 0xB0, 0x3E}};
+// System.ActivityHistory.Importance
+constexpr PROPERTYKEY kPKEY_Resolution = {kFmtActivityHistory, 637};
+// System.ActivityHistory.ActiveDuration
+constexpr PROPERTYKEY kPKEY_AspectRatio = {kFmtActivityHistory, 609};
 
 constexpr PROPERTYKEY kPKEY_VideoWidth = {
     {0x64440491, 0x4C8B, 0x11D1, {0x8B, 0x70, 0x08, 0x00, 0x36, 0xB1, 0x1A, 0x03}},
@@ -292,13 +303,10 @@ constexpr PROPERTYKEY kPKEY_ImageHeight = {
 enum class Column { None, Resolution, AspectRatio };
 
 Column ColumnFromKey(const PROPERTYKEY& key) {
-    if (key.fmtid != kFmtMediaColumns) {
-        return Column::None;
-    }
-    if (key.pid == kPKEY_Resolution.pid) {
+    if (IsEqualPropertyKey(key, kPKEY_Resolution)) {
         return Column::Resolution;
     }
-    if (key.pid == kPKEY_AspectRatio.pid) {
+    if (IsEqualPropertyKey(key, kPKEY_AspectRatio)) {
         return Column::AspectRatio;
     }
     return Column::None;
@@ -400,17 +408,17 @@ Column AppendedColumn(void* pThis, UINT column) {
 HRESULT WINAPI CFSFolder_MapColumnToSCID_Hook(void* pThis,
                                               UINT column,
                                               PROPERTYKEY* key) {
+    auto scope = HookRefCountScope();
+
     HRESULT hr = CFSFolder_MapColumnToSCID_Original(pThis, column, key);
     if (SUCCEEDED(hr) || !key || g_inOurLookup) {
         return hr;
     }
 
-    auto scope = HookRefCountScope();
     Column c = AppendedColumn(pThis, column);
     if (c == Column::None) {
         return hr;
     }
-
 
     *key = KeyFromColumn(c);
     return S_OK;
@@ -894,14 +902,13 @@ HRESULT WINAPI CFSFolder_GetDetailsEx_Hook(void* pThis,
                                            PCUITEMID_CHILD pidl,
                                            const PROPERTYKEY* key,
                                            VARIANT* value) {
+    auto scope = HookRefCountScope();
+
     Column column;
     if (!pidl || !key || !value || g_inOurLookup ||
         (column = ColumnFromKey(*key)) == Column::None) {
         return CFSFolder_GetDetailsEx_Original(pThis, pidl, key, value);
     }
-
-    auto scope = HookRefCountScope();
-
 
     VariantInit(value);
     Dims dims = GetDims(pThis, pidl, ReadMode::AsyncOnNetwork);
@@ -930,14 +937,13 @@ HRESULT WINAPI CFSFolder_GetDetailsOf_Hook(void* pThis,
                                            PCUITEMID_CHILD pidl,
                                            UINT column,
                                            SHELLDETAILS* details) {
+    auto scope = HookRefCountScope();
+
     Column c;
     if (!details || g_inOurLookup ||
         (c = ColumnFromIndex(pThis, column)) == Column::None) {
         return CFSFolder_GetDetailsOf_Original(pThis, pidl, column, details);
     }
-
-    auto scope = HookRefCountScope();
-
 
     details->fmt = LVCFMT_LEFT;
     details->cxChar = c == Column::Resolution ? 14 : 10;
@@ -959,6 +965,8 @@ CFSFolder_GetDefaultColumnState_t CFSFolder_GetDefaultColumnState_Original;
 HRESULT WINAPI CFSFolder_GetDefaultColumnState_Hook(void* pThis,
                                                     UINT column,
                                                     SHCOLSTATEF* flags) {
+    auto scope = HookRefCountScope();
+
     if (!flags || g_inOurLookup ||
         ColumnFromIndex(pThis, column) == Column::None) {
         return CFSFolder_GetDefaultColumnState_Original(pThis, column, flags);
@@ -966,7 +974,7 @@ HRESULT WINAPI CFSFolder_GetDefaultColumnState_Hook(void* pThis,
 
     // SLOW asks the view to fetch values on a background thread, so reading
     // metadata (e.g. on a network share) never blocks the UI thread.
-    *flags = SHCOLSTATE_TYPE_STR | SHCOLSTATE_SLOW;
+    *flags = SHCOLSTATE_TYPE_INT | SHCOLSTATE_SLOW;
     return S_OK;
 }
 
@@ -979,6 +987,8 @@ HRESULT WINAPI CFSFolder_CompareIDs_Hook(void* pThis,
                                          LPARAM lParam,
                                          PCUIDLIST_RELATIVE pidl1,
                                          PCUIDLIST_RELATIVE pidl2) {
+    auto scope = HookRefCountScope();
+
     auto original = [=]() {
         return CFSFolder_CompareIDs_Original(pThis, lParam, pidl1, pidl2);
     };
@@ -997,9 +1007,6 @@ HRESULT WINAPI CFSFolder_CompareIDs_Hook(void* pThis,
     if (!ILIsEmpty(ILNext(pidl1)) || !ILIsEmpty(ILNext(pidl2))) {
         return original();
     }
-
-    auto scope = HookRefCountScope();
-
 
     // A sort is a burst of comparisons on one thread. Treat a gap of more
     // than 250 ms as the start of a new sort and snapshot the cache position,
@@ -1167,6 +1174,8 @@ HRESULT WINAPI CDefCollection__GetItemProperty_Hook(void* pThis,
                                                     const PROPERTYKEY* key,
                                                     int* dirty,
                                                     PROPVARIANT* propVariant) {
+    auto scope = HookRefCountScope();
+
     auto original = [&]() {
         return CDefCollection__GetItemProperty_Original(
             pThis, itemStore, itemKey, gipType, key, dirty, propVariant);
@@ -1178,7 +1187,6 @@ HRESULT WINAPI CDefCollection__GetItemProperty_Hook(void* pThis,
         return original();
     }
 
-    auto scope = HookRefCountScope();
     ReentrancyGuard guard;
 
     std::optional<ItemIdentity> id;
@@ -1223,8 +1231,8 @@ HRESULT WINAPI CDefCollection__GetItemProperty_Hook(void* pThis,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// propsys.dll hooks. Our keys aren't registered, so propsys can't format
-// them; the values are already display strings.
+// propsys.dll hooks. The system descriptions of our keys would show the raw
+// encoded numbers; Explorer formats cell values through these functions.
 
 using PSFormatForDisplayAlloc_t = decltype(&PSFormatForDisplayAlloc);
 PSFormatForDisplayAlloc_t PSFormatForDisplayAlloc_Original;
@@ -1232,14 +1240,13 @@ HRESULT WINAPI PSFormatForDisplayAlloc_Hook(const PROPERTYKEY& key,
                                             const PROPVARIANT& value,
                                             PROPDESC_FORMAT_FLAGS flags,
                                             PWSTR* display) {
-    if (ColumnFromKey(key) == Column::None || !display) {
-        return PSFormatForDisplayAlloc_Original(key, value, flags, display);
-    }
-
     auto scope = HookRefCountScope();
 
-
-    return SHStrDupW(FormatValue(ColumnFromKey(key), value).c_str(), display);
+    Column column = ColumnFromKey(key);
+    if (column == Column::None || !display) {
+        return PSFormatForDisplayAlloc_Original(key, value, flags, display);
+    }
+    return SHStrDupW(FormatValue(column, value).c_str(), display);
 }
 
 using PSFormatForDisplay_t = decltype(&PSFormatForDisplay);
@@ -1249,310 +1256,13 @@ HRESULT WINAPI PSFormatForDisplay_Hook(const PROPERTYKEY& key,
                                        PROPDESC_FORMAT_FLAGS flags,
                                        LPWSTR text,
                                        DWORD textLength) {
-    if (ColumnFromKey(key) == Column::None || !text || textLength == 0) {
-        return PSFormatForDisplay_Original(key, value, flags, text, textLength);
-    }
-
     auto scope = HookRefCountScope();
 
-
-    return StringCchCopyW(text, textLength,
-                          FormatValue(ColumnFromKey(key), value).c_str());
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Property descriptions. Our keys aren't registered with the property system,
-// and Explorer drops saved columns it can't get a description for, so a folder
-// forgot our columns when reopened. propsys lookups for our keys are answered
-// with this in-process description instead.
-
-constexpr WCHAR kCanonicalResolution[] = L"MediaColumns.Resolution";
-constexpr WCHAR kCanonicalAspectRatio[] = L"MediaColumns.AspectRatio";
-
-PCWSTR CanonicalName(Column column) {
-    return column == Column::Resolution ? kCanonicalResolution
-                                        : kCanonicalAspectRatio;
-}
-
-Column ColumnFromCanonicalName(PCWSTR name) {
-    if (!name) {
-        return Column::None;
-    }
-    if (_wcsicmp(name, kCanonicalResolution) == 0) {
-        return Column::Resolution;
-    }
-    if (_wcsicmp(name, kCanonicalAspectRatio) == 0) {
-        return Column::AspectRatio;
-    }
-    return Column::None;
-}
-
-// Explorer can keep descriptions for as long as it runs, and view timers call
-// back into the mod, so once either is handed out, the mod's DLL is pinned: after the mod is disabled its code
-// stays loaded (inactive) until Explorer restarts, instead of Explorer calling
-// into unloaded code.
-void PinModuleOnce() {
-    static std::atomic<bool> pinned;
-    if (pinned.exchange(true)) {
-        return;
-    }
-    HMODULE module = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<LPCWSTR>(&PinModuleOnce), &module);
-    Wh_Log(L"Pinned module");
-}
-
-class MediaPropertyDescription final : public IPropertyDescription {
-   public:
-    explicit MediaPropertyDescription(Column column) : m_column(column) {}
-
-    // IUnknown
-    IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
-        if (!ppv) {
-            return E_POINTER;
-        }
-        if (riid == IID_IUnknown || riid == IID_IPropertyDescription) {
-            *ppv = static_cast<IPropertyDescription*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *ppv = nullptr;
-        return E_NOINTERFACE;
-    }
-    IFACEMETHODIMP_(ULONG) AddRef() override {
-        return InterlockedIncrement(&m_refCount);
-    }
-    IFACEMETHODIMP_(ULONG) Release() override {
-        ULONG count = InterlockedDecrement(&m_refCount);
-        if (count == 0) {
-            delete this;
-        }
-        return count;
-    }
-
-    // IPropertyDescription
-    IFACEMETHODIMP GetPropertyKey(PROPERTYKEY* key) override {
-        if (!key) {
-            return E_POINTER;
-        }
-        *key = KeyFromColumn(m_column);
-        return S_OK;
-    }
-    IFACEMETHODIMP GetCanonicalName(LPWSTR* name) override {
-        return DupOut(CanonicalName(m_column), name);
-    }
-    IFACEMETHODIMP GetPropertyType(VARTYPE* vt) override {
-        if (!vt) {
-            return E_POINTER;
-        }
-        *vt = VT_UI8;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetDisplayName(LPWSTR* name) override {
-        return DupOut(m_column == Column::Resolution ? L"Resolution"
-                                                     : L"Aspect ratio",
-                      name);
-    }
-    IFACEMETHODIMP GetEditInvitation(LPWSTR* text) override {
-        return DupOut(L"", text);
-    }
-    IFACEMETHODIMP GetTypeFlags(PROPDESC_TYPE_FLAGS mask,
-                                PROPDESC_TYPE_FLAGS* flags) override {
-        if (!flags) {
-            return E_POINTER;
-        }
-        *flags = (PROPDESC_TYPE_FLAGS)(
-            (PDTF_ISVIEWABLE | PDTF_CANGROUPBY | PDTF_CANSTACKBY) & mask);
-        return S_OK;
-    }
-    IFACEMETHODIMP GetViewFlags(PROPDESC_VIEW_FLAGS* flags) override {
-        if (!flags) {
-            return E_POINTER;
-        }
-        *flags = PDVF_DEFAULT;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetDefaultColumnWidth(UINT* chars) override {
-        if (!chars) {
-            return E_POINTER;
-        }
-        *chars = m_column == Column::Resolution ? 14 : 10;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetDisplayType(PROPDESC_DISPLAYTYPE* type) override {
-        if (!type) {
-            return E_POINTER;
-        }
-        *type = PDDT_NUMBER;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetColumnState(SHCOLSTATEF* state) override {
-        if (!state) {
-            return E_POINTER;
-        }
-        *state = SHCOLSTATE_TYPE_INT | SHCOLSTATE_SLOW;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetGroupingRange(PROPDESC_GROUPING_RANGE* range) override {
-        if (!range) {
-            return E_POINTER;
-        }
-        *range = PDGR_DISCRETE;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetRelativeDescriptionType(
-        PROPDESC_RELATIVEDESCRIPTION_TYPE* type) override {
-        if (!type) {
-            return E_POINTER;
-        }
-        *type = PDRDT_GENERAL;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetRelativeDescription(REFPROPVARIANT,
-                                          REFPROPVARIANT,
-                                          LPWSTR* desc1,
-                                          LPWSTR* desc2) override {
-        if (desc1) {
-            *desc1 = nullptr;
-        }
-        if (desc2) {
-            *desc2 = nullptr;
-        }
-        return E_NOTIMPL;
-    }
-    IFACEMETHODIMP GetSortDescription(PROPDESC_SORTDESCRIPTION* sort) override {
-        if (!sort) {
-            return E_POINTER;
-        }
-        *sort = PDSD_GENERAL;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetSortDescriptionLabel(BOOL descending,
-                                           LPWSTR* label) override {
-        return DupOut(descending ? L"Descending" : L"Ascending", label);
-    }
-    IFACEMETHODIMP GetAggregationType(PROPDESC_AGGREGATION_TYPE* type) override {
-        if (!type) {
-            return E_POINTER;
-        }
-        *type = PDAT_DEFAULT;
-        return S_OK;
-    }
-    IFACEMETHODIMP GetConditionType(PROPDESC_CONDITION_TYPE* type,
-                                    CONDITION_OPERATION* op) override {
-        if (type) {
-            *type = PDCOT_NONE;
-        }
-        if (op) {
-            *op = COP_EQUAL;
-        }
-        return S_OK;
-    }
-    IFACEMETHODIMP GetEnumTypeList(REFIID, void** ppv) override {
-        if (ppv) {
-            *ppv = nullptr;
-        }
-        return E_NOTIMPL;
-    }
-    IFACEMETHODIMP CoerceToCanonicalValue(PROPVARIANT* value) override {
-        if (!value) {
-            return E_POINTER;
-        }
-        if (value->vt == VT_EMPTY || value->vt == VT_UI8) {
-            return S_OK;
-        }
-        ULONGLONG number = 0;
-        if (SUCCEEDED(PropVariantToUInt64(*value, &number))) {
-            PropVariantClear(value);
-            InitPropVariantFromUInt64(number, value);
-            return S_OK;
-        }
-        PropVariantClear(value);
-        return INPLACE_S_TRUNCATED;
-    }
-    IFACEMETHODIMP FormatForDisplay(REFPROPVARIANT value,
-                                    PROPDESC_FORMAT_FLAGS,
-                                    LPWSTR* display) override {
-        return DupOut(FormatValue(m_column, value).c_str(), display);
-    }
-    IFACEMETHODIMP IsValueCanonical(REFPROPVARIANT value) override {
-        return value.vt == VT_EMPTY || value.vt == VT_UI8 ? S_OK : S_FALSE;
-    }
-
-   private:
-    static HRESULT DupOut(PCWSTR text, LPWSTR* out) {
-        if (!out) {
-            return E_POINTER;
-        }
-        return SHStrDupW(text, out);
-    }
-
-    LONG m_refCount = 1;
-    Column m_column;
-};
-
-HRESULT CreateDescription(Column column, REFIID riid, void** ppv) {
-    if (!ppv) {
-        return E_POINTER;
-    }
-    *ppv = nullptr;
-    auto* description = new (std::nothrow) MediaPropertyDescription(column);
-    if (!description) {
-        return E_OUTOFMEMORY;
-    }
-    PinModuleOnce();
-    HRESULT hr = description->QueryInterface(riid, ppv);
-    description->Release();
-    return hr;
-}
-
-using PSGetPropertyDescription_t = decltype(&PSGetPropertyDescription);
-PSGetPropertyDescription_t PSGetPropertyDescription_Original;
-HRESULT WINAPI PSGetPropertyDescription_Hook(REFPROPERTYKEY key,
-                                             REFIID riid,
-                                             void** ppv) {
     Column column = ColumnFromKey(key);
-    if (column == Column::None) {
-        return PSGetPropertyDescription_Original(key, riid, ppv);
+    if (column == Column::None || !text || textLength == 0) {
+        return PSFormatForDisplay_Original(key, value, flags, text, textLength);
     }
-
-    return CreateDescription(column, riid, ppv);
-}
-
-using PSGetPropertyDescriptionByName_t =
-    decltype(&PSGetPropertyDescriptionByName);
-PSGetPropertyDescriptionByName_t PSGetPropertyDescriptionByName_Original;
-HRESULT WINAPI PSGetPropertyDescriptionByName_Hook(LPCWSTR name,
-                                                   REFIID riid,
-                                                   void** ppv) {
-    Column column = ColumnFromCanonicalName(name);
-    if (column == Column::None) {
-        return PSGetPropertyDescriptionByName_Original(name, riid, ppv);
-    }
-    return CreateDescription(column, riid, ppv);
-}
-
-using PSGetNameFromPropertyKey_t = decltype(&PSGetNameFromPropertyKey);
-PSGetNameFromPropertyKey_t PSGetNameFromPropertyKey_Original;
-HRESULT WINAPI PSGetNameFromPropertyKey_Hook(REFPROPERTYKEY key,
-                                             PWSTR* name) {
-    Column column = ColumnFromKey(key);
-    if (column == Column::None || !name) {
-        return PSGetNameFromPropertyKey_Original(key, name);
-    }
-    return SHStrDupW(CanonicalName(column), name);
-}
-
-using PSGetPropertyKeyFromName_t = decltype(&PSGetPropertyKeyFromName);
-PSGetPropertyKeyFromName_t PSGetPropertyKeyFromName_Original;
-HRESULT WINAPI PSGetPropertyKeyFromName_Hook(PCWSTR name, PROPERTYKEY* key) {
-    Column column = ColumnFromCanonicalName(name);
-    if (column == Column::None || !key) {
-        return PSGetPropertyKeyFromName_Original(name, key);
-    }
-    *key = KeyFromColumn(column);
-    return S_OK;
+    return StringCchCopyW(text, textLength, FormatValue(column, value).c_str());
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1637,7 +1347,7 @@ std::wstring AutoStorageName(const std::wstring& folderPath) {
         hash *= 0x100000001b3ull;
     }
     WCHAR name[32];
-    StringCchPrintfW(name, ARRAYSIZE(name), L"auto-%016llx", hash);
+    StringCchPrintfW(name, ARRAYSIZE(name), L"columns-%016llx", hash);
     return name;
 }
 
@@ -1826,7 +1536,23 @@ AutoResult CheckViewForAutoColumns(HWND viewWindow, AutoViewState& state) {
         newColumns.push_back(kPKEY_MediaDuration);
         newAdded |= kAutoAddedLength;
     }
+    // SetColumns resets the widths of the existing columns to their defaults,
+    // so keep the widths the user set.
+    std::vector<std::pair<PROPERTYKEY, UINT>> keptWidths;
+    for (const PROPERTYKEY& key : visible) {
+        CM_COLUMNINFO info = {sizeof(info), CM_MASK_WIDTH};
+        if (SUCCEEDED(columns->GetColumnInfo(key, &info)) && info.uWidth) {
+            keptWidths.push_back({key, info.uWidth});
+        }
+    }
     hr = columns->SetColumns(newColumns.data(), (UINT)newColumns.size());
+    if (SUCCEEDED(hr)) {
+        for (const auto& [key, width] : keptWidths) {
+            CM_COLUMNINFO info = {sizeof(info), CM_MASK_WIDTH};
+            info.uWidth = width;
+            columns->SetColumnInfo(key, &info);
+        }
+    }
     Wh_Log(L"Auto columns: %s (%lu of %lu files are media, %lu videos), "
            L"media=%d length=%d -> 0x%08X",
            folderPath, media, files, videos, mayAddMedia, addLength, hr);
@@ -1839,13 +1565,14 @@ AutoResult CheckViewForAutoColumns(HWND viewWindow, AutoViewState& state) {
 }
 
 void CALLBACK AutoColumnsTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
+    auto scope = HookRefCountScope();
+
     KillTimer(hwnd, id);
     if (g_stopping || !g_settings.autoColumns) {
         std::lock_guard lock(g_autoMutex);
         g_autoViews.erase(hwnd);
         return;
     }
-    auto scope = HookRefCountScope();
 
     AutoViewState state;
     {
@@ -1864,8 +1591,11 @@ void CALLBACK AutoColumnsTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     }
 
     state.attempt++;
+    // g_stopping is checked under the lock, so once StopAutoColumns has
+    // collected the windows, no timer is re-armed.
     std::lock_guard lock(g_autoMutex);
-    if (result == AutoResult::Retry && state.attempt < (int)ARRAYSIZE(kAutoDelaysMs) &&
+    if (!g_stopping && result == AutoResult::Retry &&
+        state.attempt < (int)ARRAYSIZE(kAutoDelaysMs) &&
         SetTimer(hwnd, kAutoTimerId, kAutoDelaysMs[state.attempt],
                  AutoColumnsTimerProc)) {
         g_autoViews[hwnd] = state;
@@ -1884,9 +1614,10 @@ bool IsDefViewWindow(HWND hwnd, LPCWSTR className) {
 }
 
 void WatchNewView(HWND hwnd) {
-    // The timer calls into this module; keep it loaded (see PinModuleOnce).
-    PinModuleOnce();
     std::lock_guard lock(g_autoMutex);
+    if (g_stopping) {
+        return;
+    }
     // Window handles are reused; drop entries of windows that are gone.
     if (g_autoViews.size() > 256) {
         std::erase_if(g_autoViews,
@@ -1911,18 +1642,95 @@ HWND WINAPI CreateWindowExW_Hook(DWORD exStyle,
                                  HMENU menu,
                                  HINSTANCE instance,
                                  LPVOID param) {
+    auto scope = HookRefCountScope();
+
     HWND hwnd = CreateWindowExW_Original(exStyle, className, windowName, style,
                                          x, y, width, height, parent, menu,
                                          instance, param);
     if (hwnd && parent && g_settings.autoColumns && !g_stopping &&
         IsDefViewWindow(hwnd, className)) {
-        auto scope = HookRefCountScope();
         try {
             WatchNewView(hwnd);
         } catch (...) {
         }
     }
     return hwnd;
+}
+
+// Runs proc on the thread that owns hwnd (window timers can only be killed
+// there). From "Taskbar Labels Customization" by m417z.
+using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
+
+bool RunFromWindowThread(HWND hWnd,
+                         RunFromWindowThreadProc_t proc,
+                         PVOID procParam) {
+    static const UINT runFromWindowThreadRegisteredMsg =
+        RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+
+    struct RUN_FROM_WINDOW_THREAD_PARAM {
+        RunFromWindowThreadProc_t proc;
+        PVOID procParam;
+    };
+
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) {
+        return false;
+    }
+
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+
+    HHOOK hook = SetWindowsHookEx(
+        WH_CALLWNDPROC,
+        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (nCode == HC_ACTION) {
+                const CWPSTRUCT* cwp = (const CWPSTRUCT*)lParam;
+                if (cwp->message == runFromWindowThreadRegisteredMsg) {
+                    RUN_FROM_WINDOW_THREAD_PARAM* param =
+                        (RUN_FROM_WINDOW_THREAD_PARAM*)cwp->lParam;
+                    param->proc(param->procParam);
+                }
+            }
+
+            return CallNextHookEx(nullptr, nCode, wParam, lParam);
+        },
+        nullptr, dwThreadId);
+    if (!hook) {
+        return false;
+    }
+
+    RUN_FROM_WINDOW_THREAD_PARAM param;
+    param.proc = proc;
+    param.procParam = procParam;
+    SendMessage(hWnd, runFromWindowThreadRegisteredMsg, 0, (LPARAM)&param);
+
+    UnhookWindowsHookEx(hook);
+
+    return true;
+}
+
+// Kills every pending view timer, so nothing can call into the mod after it
+// unloads. Call after setting g_stopping.
+void StopAutoColumns() {
+    std::vector<HWND> windows;
+    {
+        std::lock_guard lock(g_autoMutex);
+        for (const auto& entry : g_autoViews) {
+            windows.push_back(entry.first);
+        }
+        g_autoViews.clear();
+    }
+    // Not under the lock: the timer proc takes it on the window's thread.
+    for (HWND hwnd : windows) {
+        if (IsWindow(hwnd)) {
+            RunFromWindowThread(
+                hwnd,
+                [](PVOID param) { KillTimer((HWND)param, kAutoTimerId); },
+                hwnd);
+        }
+    }
 }
 
 bool HookCreateWindow() {
@@ -2006,19 +1814,8 @@ bool HookPropsys() {
     return hook("PSFormatForDisplayAlloc", (void*)PSFormatForDisplayAlloc_Hook,
                 (void**)&PSFormatForDisplayAlloc_Original) &&
            hook("PSFormatForDisplay", (void*)PSFormatForDisplay_Hook,
-                (void**)&PSFormatForDisplay_Original) &&
-           hook("PSGetPropertyDescription",
-                (void*)PSGetPropertyDescription_Hook,
-                (void**)&PSGetPropertyDescription_Original) &&
-           hook("PSGetPropertyDescriptionByName",
-                (void*)PSGetPropertyDescriptionByName_Hook,
-                (void**)&PSGetPropertyDescriptionByName_Original) &&
-           hook("PSGetNameFromPropertyKey",
-                (void*)PSGetNameFromPropertyKey_Hook,
-                (void**)&PSGetNameFromPropertyKey_Original) &&
-           hook("PSGetPropertyKeyFromName",
-                (void*)PSGetPropertyKeyFromName_Hook,
-                (void**)&PSGetPropertyKeyFromName_Original);
+                (void**)&PSFormatForDisplay_Original);
+
 }
 
 void LoadSettings() {
@@ -2074,6 +1871,7 @@ void Wh_ModUninit() {
     Wh_Log(L">");
 
     g_stopping = true;
+    StopAutoColumns();
     // Hooks are already removed; wait for calls still running in our code.
     // Reads are only queued from hooks, so none can be added after this.
     while (g_hookRefCount > 0) {
