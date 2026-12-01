@@ -2,7 +2,7 @@
 // @id              explorer-dim-chrome
 // @name            Explorer Dim Chrome
 // @description     A calmer dark Windows 11: quieter File Explorer, no borders on windows, taskbar flyouts, Start, Search and context menus, compact tray
-// @version         2.8
+// @version         2.9
 // @author          nebx11
 // @github          https://github.com/nebx11
 // @include         explorer.exe
@@ -68,9 +68,39 @@ Open a new File Explorer window after enabling the mod. The tab strip colour
 comes from the Windows Mica backdrop and can't be changed without covering the
 window buttons, so the other header parts are matched to it.
 
+**Why one mod, and credits**
+
+The parts are bundled on purpose: the calm, borderless look only works when
+every surface changes together and shares the same few tones (#191919 body,
+#202020 header, #262626 lines). Some parts overlap with existing mods, which
+are great choices if you only want one piece:
+
+- Tray icon layout: the code is from
+  [Taskbar tray icon spacing and grid](https://windhawk.net/mods/taskbar-notification-icon-spacing)
+  by m417z (GPL-3.0), included with credit.
+- XAML styling approach: the Windows 11
+  [File Explorer](https://windhawk.net/mods/windows-11-file-explorer-styler),
+  [Taskbar](https://windhawk.net/mods/windows-11-taskbar-styler),
+  [Start Menu](https://windhawk.net/mods/windows-11-start-menu-styler) and
+  [Notification Center](https://windhawk.net/mods/windows-11-notification-center-styler)
+  Styler mods by m417z.
+- Shell and window borders:
+  [Windows Border Switch](https://windhawk.net/mods/windows-border-switch) by
+  CTravkin and [Invisible Window Borders](https://windhawk.net/mods/invisible-borders)
+  by Bo0ii.
+- Title bar colours:
+  [Windows 11 Custom Title Bar Colours](https://windhawk.net/mods/win11-custom-title-bar-colours)
+  by Th3Fanbus and
+  [Auto Custom Titlebar Colors](https://windhawk.net/mods/auto-custom-titlebar-colors)
+  by Lone.
+
+New in this mod: the dimming of File Explorer's Win32 parts (scrollbars, tree
+chevrons, pins, separators, hover and selection highlights) and matching the
+File Explorer header to the window body.
 Don't run this together with Windows 11 File Explorer Styler, Windows 11 Taskbar
-Styler, Windows 11 Start Menu Styler or Windows 11 Notification Center Styler:
-only one mod at a time can attach to a XAML framework in a process. This mod
+Styler, Windows 11 Start Menu Styler, Windows 11 Notification Center Styler,
+UWPSpy or TranslucentTB: they all use XAML diagnostics, and only one of them can
+attach to a XAML framework in a process. This mod
 also includes the tray layout from "Taskbar tray icon spacing and grid", so turn
 that one off too.
 
@@ -162,6 +192,7 @@ Source, screenshots and a one-click installer:
 
 #include <algorithm>
 #include <atomic>
+#include <limits>
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -204,44 +235,6 @@ HMODULE GetCurrentModuleHandle() {
     return module;
 }
 
-// Diagnostic log to %TEMP%\explorer-dim-chrome.log (debug builds only).
-#ifndef DIMCHROME_DEBUG_LOG
-#define DIMCHROME_DEBUG_LOG 0
-#endif
-void DbgLog(const wchar_t* fmt, ...) {
-    if (!DIMCHROME_DEBUG_LOG) {
-        return;
-    }
-    wchar_t msg[512];
-    va_list args;
-    va_start(args, fmt);
-    int len = _vsnwprintf_s(msg, _TRUNCATE, fmt, args);
-    va_end(args);
-    if (len < 0) {
-        len = (int)wcslen(msg);
-    }
-    wchar_t exe[MAX_PATH] = L"?";
-    GetModuleFileName(nullptr, exe, MAX_PATH);
-    const wchar_t* exeName = wcsrchr(exe, L'\\') ? wcsrchr(exe, L'\\') + 1 : exe;
-    wchar_t line[700];
-    int n = swprintf_s(line, L"[%s %u/%u] %s\r\n", exeName, GetCurrentProcessId(), GetCurrentThreadId(), msg);
-    wchar_t path[MAX_PATH];
-    DWORD p = GetTempPath(MAX_PATH, path);
-    if (!p || p > MAX_PATH - 32) {
-        return;
-    }
-    wcscat_s(path, L"explorer-dim-chrome.log");
-    HANDLE f = CreateFile(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
-                          FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) {
-        return;
-    }
-    char utf8[2100];
-    int bytes = WideCharToMultiByte(CP_UTF8, 0, line, n, utf8, sizeof(utf8), nullptr, nullptr);
-    DWORD written;
-    WriteFile(f, utf8, bytes, &written, nullptr);
-    CloseHandle(f);
-}
 // ============================================================================
 // Explorer Dim Chrome additions
 //
@@ -281,18 +274,15 @@ void LoadSettings() {
     g_settings.removeBorders = Wh_GetIntSetting(L"removeWindowBorders");
 
     g_settings.captionColorRef = 0xFFFFFFFF;
-    PCWSTR color = Wh_GetStringSetting(L"darkTitleBarColor");
-    if (color) {
-        PCWSTR hex = color[0] == L'#' ? color + 1 : color;
-        if (wcslen(hex) == 6) {
-            wchar_t* end = nullptr;
-            unsigned long rgb = wcstoul(hex, &end, 16);
-            if (end && *end == 0) {
-                g_settings.captionColorRef =
-                    RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
-            }
+    auto color = WindhawkUtils::StringSetting::make(L"darkTitleBarColor");
+    PCWSTR hex = color.get()[0] == L'#' ? color.get() + 1 : color.get();
+    if (wcslen(hex) == 6) {
+        wchar_t* end = nullptr;
+        unsigned long rgb = wcstoul(hex, &end, 16);
+        if (end && *end == 0) {
+            g_settings.captionColorRef =
+                RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
         }
-        Wh_FreeStringSetting(color);
     }
 }
 
@@ -352,15 +342,42 @@ constexpr COLORREF kDarkPaneBackground = RGB(0x19, 0x19, 0x19);
 
 enum class Kind { Other, TreeView, ScrollBar };
 
+// What the mod needs to know about a theme handle, worked out once when the
+// handle is opened (or first drawn with) instead of on every paint.
+struct ThemeInfo {
+    Kind kind = Kind::Other;
+    bool listView = false;     // LVP_LISTITEM highlights
+    bool previewPane = false;  // pane splitter
+    bool probed = false;       // class unknown, identified by its parts
+};
+
 SRWLOCK g_themeLock = SRWLOCK_INIT;
-std::unordered_map<HTHEME, std::wstring> g_themeClass;
+std::unordered_map<HTHEME, ThemeInfo> g_themes;
+
+ThemeInfo InfoFromClassList(LPCWSTR classList) {
+    std::wstring_view cls = classList;
+    ThemeInfo info;
+    info.kind = ContainsNoCase(cls, L"TreeView")    ? Kind::TreeView
+                : ContainsNoCase(cls, L"ScrollBar") ? Kind::ScrollBar
+                                                    : Kind::Other;
+    info.listView = ContainsNoCase(cls, L"ListView");
+    info.previewPane = ContainsNoCase(cls, L"PreviewPane");
+    return info;
+}
 
 void RememberTheme(HTHEME h, LPCWSTR classList) {
     if (!h || !classList) {
         return;
     }
+    ThemeInfo info = InfoFromClassList(classList);
     AcquireSRWLockExclusive(&g_themeLock);
-    g_themeClass[h] = classList;
+    g_themes[h] = info;
+    ReleaseSRWLockExclusive(&g_themeLock);
+}
+
+void ForgetTheme(HTHEME h) {
+    AcquireSRWLockExclusive(&g_themeLock);
+    g_themes.erase(h);
     ReleaseSRWLockExclusive(&g_themeLock);
 }
 
@@ -379,37 +396,22 @@ Kind ProbeKind(HTHEME th) {
     return Kind::Other;
 }
 
-Kind KindOfName(std::wstring_view cls) {
-    if (ContainsNoCase(cls, L"TreeView")) {
-        return Kind::TreeView;
-    }
-    if (ContainsNoCase(cls, L"ScrollBar")) {
-        return Kind::ScrollBar;
-    }
-    return Kind::Other;
-}
-
-// Returns the class name (real, or "?Probed" for unknown handles).
-Kind KindOf(HTHEME th, std::wstring* nameOut) {
-    std::wstring cls;
+ThemeInfo InfoOf(HTHEME th) {
     AcquireSRWLockShared(&g_themeLock);
-    auto it = g_themeClass.find(th);
-    if (it != g_themeClass.end()) {
-        cls = it->second;
-    }
+    auto it = g_themes.find(th);
+    bool found = it != g_themes.end();
+    ThemeInfo info = found ? it->second : ThemeInfo{};
     ReleaseSRWLockShared(&g_themeLock);
-
-    if (cls.empty()) {
-        Kind k = ProbeKind(th);
-        cls = k == Kind::ScrollBar  ? L"?ScrollBar"
-              : k == Kind::TreeView ? L"?TreeView"
-                                    : L"?other";
-        AcquireSRWLockExclusive(&g_themeLock);
-        g_themeClass[th] = cls;
-        ReleaseSRWLockExclusive(&g_themeLock);
+    if (found) {
+        return info;
     }
-    *nameOut = cls;
-    return KindOfName(cls);
+
+    info.kind = ProbeKind(th);
+    info.probed = true;
+    AcquireSRWLockExclusive(&g_themeLock);
+    g_themes[th] = info;
+    ReleaseSRWLockExclusive(&g_themeLock);
+    return info;
 }
 
 using OpenThemeData_t = HTHEME(WINAPI*)(HWND, LPCWSTR);
@@ -436,34 +438,39 @@ HTHEME WINAPI OpenThemeDataForDpi_Hook(HWND hwnd, LPCWSTR cls, UINT dpi) {
     return h;
 }
 
+// A closed handle value can be reused for another class.
+using CloseThemeData_t = decltype(&CloseThemeData);
+CloseThemeData_t CloseThemeData_Orig;
+HRESULT WINAPI CloseThemeData_Hook(HTHEME h) {
+    ForgetTheme(h);
+    return CloseThemeData_Orig(h);
+}
 // ---------------------------------------------------------------- dim levels
 
 // Hover/selection backgrounds of tree items (nav pane) and list items (file
 // list). These fade toward transparent so the pane background shows through.
-int HighlightLevel(Kind kind, std::wstring_view cls, int part, int state) {
+int HighlightLevel(ThemeInfo const& info, int part, int state) {
     if (g_settings.highlightStrength >= 100 || part != 1 || state <= 1) {
         return -1;
     }
-    if (kind == Kind::TreeView) {  // TVP_TREEITEM
-        return g_settings.highlightStrength;
-    }
-    if (ContainsNoCase(cls, L"ListView")) {  // LVP_LISTITEM
+    if (info.kind == Kind::TreeView || info.listView) {  // TVP_TREEITEM, LVP_LISTITEM
         return g_settings.highlightStrength;
     }
     return -1;
 }
 
 // Brightness (0..100) to draw a part at, or -1 to leave it untouched.
-int DimLevel(Kind kind, std::wstring_view cls, int part, int state, LPCRECT rc) {
-    int normal = g_settings.strength, hover = g_settings.hoverStrength;
+int DimLevel(ThemeInfo const& info, int part, int state, LPCRECT rc) {
+    int normal = g_settings.strength;
+    int hover = g_settings.hoverStrength;
+    Kind kind = info.kind;
 
     // Vertical pane splitters (PreviewPane class, parts 3/4: a few px wide,
     // full height). The class is often unknown, so also match by shape.
     if (g_settings.dimSeparators && (part == 3 || part == 4)) {
         int w = rc->right - rc->left, h = rc->bottom - rc->top;
         bool shape = w > 0 && w <= 4 && h >= 100;
-        if (ContainsNoCase(cls, L"PreviewPane") ||
-            (shape && !cls.empty() && cls[0] == L'?' && kind == Kind::Other)) {
+        if (info.previewPane || (shape && info.probed && kind == Kind::Other)) {
             return normal;
         }
     }
@@ -568,15 +575,29 @@ bool DrawFaded(HDC hdc, RECT r, int level, bool transparentBase, DrawFn draw) {
             }
         }
 
+        // The dominant colour. Theme parts use only a few colours, so a few
+        // slots are enough; anti-aliased edge pixels don't win anyway.
         DWORD base = 0;
         if (!transparentBase) {
-            std::unordered_map<DWORD, int> counts;
+            constexpr int kSlots = 8;
+            DWORD colors[kSlots];
+            int counts[kSlots] = {};
+            int used = 0;
             int best = -1;
             for (size_t i = 0; i < n; ++i) {
-                int c = ++counts[px[i]];
-                if (c > best) {
-                    best = c;
-                    base = px[i];
+                int slot = 0;
+                while (slot < used && colors[slot] != px[i]) {
+                    ++slot;
+                }
+                if (slot == used) {
+                    if (used == kSlots) {
+                        continue;
+                    }
+                    colors[used++] = px[i];
+                }
+                if (++counts[slot] > best) {
+                    best = counts[slot];
+                    base = colors[slot];
                 }
             }
         }
@@ -618,12 +639,11 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME th,
                                         LPCRECT rc,
                                         LPCRECT clip) {
     if (rc) {
-        std::wstring cls;
-        Kind kind = KindOf(th, &cls);
-        int level = HighlightLevel(kind, cls, part, state);
+        ThemeInfo info = InfoOf(th);
+        int level = HighlightLevel(info, part, state);
         bool toTransparent = level >= 0;
         if (!toTransparent) {
-            level = DimLevel(kind, cls, part, state, rc);
+            level = DimLevel(info, part, state, rc);
         }
         if (level >= 0 && level < 100) {
             RECT r = *rc;
@@ -650,12 +670,11 @@ HRESULT WINAPI DrawThemeBackgroundEx_Hook(HTHEME th,
                                           LPCRECT rc,
                                           const DTBGOPTS* opts) {
     if (rc) {
-        std::wstring cls;
-        Kind kind = KindOf(th, &cls);
-        int level = HighlightLevel(kind, cls, part, state);
+        ThemeInfo info = InfoOf(th);
+        int level = HighlightLevel(info, part, state);
         bool toTransparent = level >= 0;
         if (!toTransparent) {
-            level = DimLevel(kind, cls, part, state, rc);
+            level = DimLevel(info, part, state, rc);
         }
         if (level >= 0 && level < 100) {
             RECT r = *rc;
@@ -733,7 +752,7 @@ BOOL WINAPI GdiAlphaBlend_Hook(HDC d,
                                int sh,
                                BLENDFUNCTION bf) {
     if (g_settings.dimPins && g_settings.strength < 100 &&
-        (bf.AlphaFormat & AC_SRC_ALPHA) && w <= 48 && h <= 48) {
+        (bf.AlphaFormat & AC_SRC_ALPHA) && w <= 48 && h <= 48 && IsDarkMode()) {
         BITMAP bm = {};
         HGDIOBJ src = GetCurrentObject(s, OBJ_BITMAP);
         if (src && GetObjectW(src, sizeof(bm), &bm) && bm.bmBitsPixel == 32 &&
@@ -748,20 +767,26 @@ BOOL WINAPI GdiAlphaBlend_Hook(HDC d,
 
 // ---------------------------------------------------------------- window frames
 // Removes the 1px DWM border and sets a dark-mode title bar colour on every
-// top-level window. Runs on its own thread in one explorer.exe process only.
+// top-level window. Runs on its own thread in the explorer.exe process that
+// owns the taskbar (the shell process), started when the taskbar exists.
 
 namespace frame {
 
-constexpr int kBorderColor = 34;   // DWMWA_BORDER_COLOR
-constexpr int kCaptionColor = 35;  // DWMWA_CAPTION_COLOR
+constexpr DWORD kBorderColor = 34;   // DWMWA_BORDER_COLOR
+constexpr DWORD kCaptionColor = 35;  // DWMWA_CAPTION_COLOR
+constexpr DWORD kTextColor = 36;     // DWMWA_TEXT_COLOR
 constexpr DWORD kColorNone = 0xFFFFFFFE;
 constexpr DWORD kColorDefault = 0xFFFFFFFF;
+constexpr COLORREF kLightCaptionText = RGB(0xFF, 0xFF, 0xFF);
 constexpr UINT kMsgReapply = WM_APP + 1;
 
-HANDLE g_mutex;
+std::atomic<bool> g_started;
 HANDLE g_thread;
 DWORD g_threadId;
-std::atomic<bool> g_lastDark{true};
+
+// Frame thread only.
+bool g_dark = true;
+std::unordered_set<HWND> g_touched;  // windows the mod changed
 
 // Explorer's own popups (WinUI 3 context menus) set their border colour each
 // time they open; keep it at "none" while border removal is on.
@@ -769,7 +794,7 @@ std::atomic<bool> g_guardBorders{false};
 using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
 DwmSetWindowAttribute_t DwmSetWindowAttribute_Orig;
 HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD attr, LPCVOID value, DWORD size) {
-    if (attr == (DWORD)kBorderColor && g_guardBorders && value && size == sizeof(DWORD) &&
+    if (attr == kBorderColor && g_guardBorders && value && size == sizeof(DWORD) &&
         *(const DWORD*)value != kColorNone) {
         DWORD none = kColorNone;
         return DwmSetWindowAttribute_Orig(hwnd, attr, &none, sizeof(none));
@@ -777,92 +802,143 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD attr, LPCVOID value, 
     return DwmSetWindowAttribute_Orig(hwnd, attr, value, size);
 }
 
-void Apply(HWND hwnd, bool restore) {
-    DWORD border =
-        (!restore && g_settings.removeBorders) ? kColorNone : kColorDefault;
-    DWORD caption = kColorDefault;
-    if (!restore && g_settings.captionColorRef != kColorDefault &&
-        g_lastDark) {
-        caption = g_settings.captionColorRef;
-    }
-    DwmSetWindowAttribute(hwnd, kBorderColor, &border, sizeof(border));
-    DwmSetWindowAttribute(hwnd, kCaptionColor, &caption, sizeof(caption));
+HRESULT SetAttribute(HWND hwnd, DWORD attr, DWORD value) {
+    auto set = DwmSetWindowAttribute_Orig ? DwmSetWindowAttribute_Orig : DwmSetWindowAttribute;
+    return set(hwnd, attr, &value, sizeof(value));
 }
 
-void ApplyAll(bool restore) {
+void Apply(HWND hwnd) {
+    bool caption = g_settings.captionColorRef != kColorDefault && g_dark;
+    if (!g_settings.removeBorders && !caption && !g_touched.contains(hwnd)) {
+        return;
+    }
+    SetAttribute(hwnd, kBorderColor, g_settings.removeBorders ? kColorNone : kColorDefault);
+    SetAttribute(hwnd, kCaptionColor, caption ? g_settings.captionColorRef : kColorDefault);
+    // Apps without dark title bars keep dark caption text; make it readable.
+    SetAttribute(hwnd, kTextColor, caption ? kLightCaptionText : kColorDefault);
+    g_touched.insert(hwnd);
+}
+
+void ApplyAll() {
     EnumWindows(
-        [](HWND hwnd, LPARAM lParam) -> BOOL {
-            Apply(hwnd, lParam != 0);
+        [](HWND hwnd, LPARAM) -> BOOL {
+            Apply(hwnd);
             return TRUE;
         },
-        restore);
+        0);
 }
 
-void CALLBACK OnWinEvent(HWINEVENTHOOK,
-                         DWORD,
-                         HWND hwnd,
-                         LONG idObject,
-                         LONG,
-                         DWORD,
-                         DWORD) {
-    if (idObject == OBJID_WINDOW && hwnd && GetAncestor(hwnd, GA_ROOT) == hwnd) {
-        Apply(hwnd, false);
+// Puts back the defaults on the windows the mod changed (and that still exist).
+void RestoreTouched() {
+    for (HWND hwnd : g_touched) {
+        if (IsWindow(hwnd)) {
+            SetAttribute(hwnd, kBorderColor, kColorDefault);
+            SetAttribute(hwnd, kCaptionColor, kColorDefault);
+            SetAttribute(hwnd, kTextColor, kColorDefault);
+        }
+    }
+    g_touched.clear();
+}
+
+void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, LONG, DWORD, DWORD) {
+    if (idObject != OBJID_WINDOW || !hwnd) {
+        return;
+    }
+    if (event == EVENT_OBJECT_DESTROY) {
+        g_touched.erase(hwnd);
+    } else if (GetAncestor(hwnd, GA_ROOT) == hwnd) {
+        Apply(hwnd);
     }
 }
 
-DWORD WINAPI ThreadProc(LPVOID) {
+bool ReadDarkMode() {
+    DWORD v = 1;
+    DWORD size = sizeof(v);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                 L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &size);
+    return v == 0;
+}
+
+DWORD WINAPI ThreadProc(LPVOID readyEvent) {
     MSG msg;
-    // make sure the thread has a message queue before signalling readiness
+    // Create the message queue before Start() returns, so that a WM_QUIT
+    // posted by Stop() can't be lost.
     PeekMessage(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    SetEvent((HANDLE)readyEvent);
 
-    g_lastDark = IsDarkMode();
-    ApplyAll(false);
+    // Dark mode changes are signalled through the Personalize key.
+    HKEY key = nullptr;
+    HANDLE changed = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+    RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", 0,
+                  KEY_NOTIFY, &key);
+    auto watch = [&] {
+        if (key && changed) {
+            RegNotifyChangeKeyValue(key, FALSE, REG_NOTIFY_CHANGE_LAST_SET, changed, TRUE);
+        }
+    };
+    watch();
 
-    HWINEVENTHOOK hook =
-        SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, nullptr,
-                        OnWinEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
-    UINT_PTR timer = SetTimer(nullptr, 0, 2000, nullptr);
+    g_dark = ReadDarkMode();
+    ApplyAll();
+    HWINEVENTHOOK hookShow =
+        SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, nullptr, OnWinEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
 
-    while (GetMessage(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == WM_TIMER && msg.hwnd == nullptr) {
-            bool dark = IsDarkMode();
-            if (dark != g_lastDark) {
-                g_lastDark = dark;
-                ApplyAll(false);
+    bool quit = false;
+    while (!quit) {
+        DWORD count = changed ? 1 : 0;
+        DWORD r = MsgWaitForMultipleObjects(count, &changed, FALSE, INFINITE, QS_ALLINPUT);
+        if (count && r == WAIT_OBJECT_0) {
+            watch();
+            bool dark = ReadDarkMode();
+            if (dark != g_dark) {
+                g_dark = dark;
+                ApplyAll();
             }
             continue;
         }
-        if (msg.message == kMsgReapply) {
-            g_lastDark = IsDarkMode();
-            ApplyAll(false);
-            continue;
+        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                quit = true;
+                break;
+            }
+            if (msg.message == kMsgReapply && !msg.hwnd) {
+                g_dark = ReadDarkMode();
+                ApplyAll();
+                continue;
+            }
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
         }
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
     }
 
-    if (timer) {
-        KillTimer(nullptr, timer);
+    if (hookShow) {
+        UnhookWinEvent(hookShow);
     }
-    if (hook) {
-        UnhookWinEvent(hook);
+    RestoreTouched();
+    if (key) {
+        RegCloseKey(key);
     }
-    ApplyAll(true);
+    if (changed) {
+        CloseHandle(changed);
+    }
     return 0;
 }
 
+// Called in the shell process once the taskbar window exists (from
+// Wh_ModAfterInit, or when Explorer creates the taskbar after the mod loaded).
 void Start() {
-    // explorer.exe can run as several processes; only one should do this.
-    g_mutex = CreateMutex(nullptr, FALSE, L"Local\\WindhawkExplorerDimChromeFrames");
-    if (!g_mutex) {
+    if (g_started.exchange(true)) {
         return;
     }
-    if (WaitForSingleObject(g_mutex, 0) != WAIT_OBJECT_0) {
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
+    HANDLE ready = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) {
         return;
     }
-    g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadId);
+    g_thread = CreateThread(nullptr, 0, ThreadProc, ready, 0, &g_threadId);
+    if (g_thread) {
+        WaitForSingleObject(ready, INFINITE);
+    }
+    CloseHandle(ready);
 }
 
 void Reapply() {
@@ -875,15 +951,16 @@ void Stop() {
     g_guardBorders = false;
     if (g_thread) {
         PostThreadMessage(g_threadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_thread, 5000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
-    if (g_mutex) {
-        ReleaseMutex(g_mutex);
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
-    }
+}
+
+bool IsShellProcess() {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(FindWindow(L"Shell_TrayWnd", nullptr), &pid);
+    return pid == GetCurrentProcessId();
 }
 
 }  // namespace frame
@@ -892,9 +969,9 @@ void Stop() {
 
 template <typename T>
 void HookExport(HMODULE module, const char* name, T hook, T* original) {
-    void* target = module ? (void*)GetProcAddress(module, name) : nullptr;
+    auto target = module ? reinterpret_cast<T>(GetProcAddress(module, name)) : nullptr;
     if (target) {
-        Wh_SetFunctionHook(target, (void*)hook, (void**)original);
+        WindhawkUtils::SetFunctionHook(target, hook, original);
     } else {
         Wh_Log(L"Missing export %S", name);
     }
@@ -902,21 +979,16 @@ void HookExport(HMODULE module, const char* name, T hook, T* original) {
 
 // Explorer-only hooks (called from Wh_ModInit in explorer.exe).
 void Init() {
-    HMODULE ux = LoadLibraryEx(L"uxtheme.dll", nullptr,
-                               LOAD_LIBRARY_SEARCH_SYSTEM32);
-    HookExport(ux, "DrawThemeBackground", DrawThemeBackground_Hook,
-               &DrawThemeBackground_Next);
-    HookExport(ux, "DrawThemeBackgroundEx", DrawThemeBackgroundEx_Hook,
-               &DrawThemeBackgroundEx_Next);
-    HookExport(GetModuleHandle(L"gdi32.dll"), "Polyline", Polyline_Hook,
-               &Polyline_Next);
+    HMODULE ux = LoadLibraryEx(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE gdi = GetModuleHandle(L"gdi32.dll");
+    HookExport(ux, "DrawThemeBackground", DrawThemeBackground_Hook, &DrawThemeBackground_Next);
+    HookExport(ux, "DrawThemeBackgroundEx", DrawThemeBackgroundEx_Hook, &DrawThemeBackgroundEx_Next);
+    HookExport(gdi, "Polyline", Polyline_Hook, &Polyline_Next);
     HookExport(ux, "OpenThemeData", OpenThemeData_Hook, &OpenThemeData_Orig);
-    HookExport(ux, "OpenThemeDataEx", OpenThemeDataEx_Hook,
-               &OpenThemeDataEx_Orig);
-    HookExport(ux, "OpenThemeDataForDpi", OpenThemeDataForDpi_Hook,
-               &OpenThemeDataForDpi_Orig);
-    HookExport(GetModuleHandle(L"gdi32.dll"), "GdiAlphaBlend",
-               GdiAlphaBlend_Hook, &GdiAlphaBlend_Orig);
+    HookExport(ux, "OpenThemeDataEx", OpenThemeDataEx_Hook, &OpenThemeDataEx_Orig);
+    HookExport(ux, "OpenThemeDataForDpi", OpenThemeDataForDpi_Hook, &OpenThemeDataForDpi_Orig);
+    HookExport(ux, "CloseThemeData", CloseThemeData_Hook, &CloseThemeData_Orig);
+    HookExport(gdi, "GdiAlphaBlend", GdiAlphaBlend_Hook, &GdiAlphaBlend_Orig);
     if (g_settings.removeBorders) {
         frame::g_guardBorders = true;
         HookExport(LoadLibraryEx(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "DwmSetWindowAttribute",
@@ -925,6 +997,13 @@ void Init() {
 }
 
 void AfterInit() {
+    if (frame::IsShellProcess()) {
+        frame::Start();
+    }
+}
+
+// The taskbar was just created on this thread: this is the shell process.
+void OnTaskbarCreated() {
     frame::Start();
 }
 
@@ -932,12 +1011,7 @@ void Uninit() {
     frame::Stop();
 }
 
-void SettingsChanged() {
-    frame::Reapply();
-}
-
 }  // namespace dimchrome
-
 // ============================================================================
 // Generic XAML attach (TAP) for one XAML framework
 //
@@ -988,8 +1062,33 @@ struct XamlHook {
     [[clang::no_destroy]] static inline winrt::com_ptr<Watcher> watcher;
     static inline SRWLOCK watcherLock = SRWLOCK_INIT;
     static inline std::atomic<bool> tapInjected;
+    static inline std::atomic<bool> stopping;  // set by Detach(); no new work after it
     static inline PTP_TIMER retryTimer;
     static inline std::atomic<int> retriesLeft;
+
+    // Every thread that was ever enabled, so uninit reaches it even after the
+    // window that enabled it has closed.
+    struct EnabledThread {
+        DWORD id;
+        HANDLE handle;  // SYNCHRONIZE, to notice the thread exiting
+        typename Traits::DispatcherQueue queue{nullptr};
+    };
+    [[clang::no_destroy]] static inline std::vector<EnabledThread> enabledThreads;
+    static inline SRWLOCK enabledThreadsLock = SRWLOCK_INIT;
+
+    static void RegisterCurrentThread() {
+        EnabledThread entry{GetCurrentThreadId(), OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId())};
+        try {
+            entry.queue = Traits::DispatcherQueue::GetForCurrentThread();
+        } catch (...) {
+        }
+        if (!entry.queue) {
+            Wh_Log(L"No dispatcher queue on thread %u", entry.id);
+        }
+        AcquireSRWLockExclusive(&enabledThreadsLock);
+        enabledThreads.push_back(std::move(entry));
+        ReleaseSRWLockExclusive(&enabledThreadsLock);
+    }
 
     static winrt::com_ptr<Watcher> GetWatcher() {
         AcquireSRWLockShared(&watcherLock);
@@ -1040,7 +1139,6 @@ struct XamlHook {
         }
         HMODULE diag = Traits::DiagnosticsModule();
         if (!diag) {
-            DbgLog(L"InjectTAP %s: diagnostics module not loaded", Traits::kConnectionPrefix);
             return HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND);
         }
         auto ixde = reinterpret_cast<decltype(&InitializeXamlDiagnosticsEx)>(
@@ -1055,7 +1153,7 @@ struct XamlHook {
             wsprintf(conn, L"%s%d", Traits::kConnectionPrefix, i);
             hr = ixde(conn, GetCurrentProcessId(), L"", location, Traits::kClsid, nullptr);
             if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
-                DbgLog(L"InjectTAP %s%d -> %08X", Traits::kConnectionPrefix, i, hr);
+                Wh_Log(L"InjectTAP %s%d -> %08X", Traits::kConnectionPrefix, i, hr);
                 break;
             }
         }
@@ -1063,11 +1161,14 @@ struct XamlHook {
     }
 
     static void ScheduleRetry() {
+        if (stopping) {
+            return;
+        }
         if (!retryTimer) {
             retriesLeft = 20;
             retryTimer = CreateThreadpoolTimer(
                 [](PTP_CALLBACK_INSTANCE, PVOID, PTP_TIMER) {
-                    if (tapInjected || --retriesLeft < 0) {
+                    if (stopping || tapInjected || --retriesLeft < 0) {
                         return;
                     }
                     tapInjected = true;
@@ -1087,8 +1188,11 @@ struct XamlHook {
 
     // Enables the current thread and makes sure the TAP is attached.
     static void EnableCurrentThread() {
-        DbgLog(L"EnableCurrentThread %s (already injected: %d)", Traits::kConnectionPrefix, (int)tapInjected.load());
+        if (stopping || threadEnabled) {
+            return;
+        }
         threadEnabled = true;
+        RegisterCurrentThread();
         if (tapInjected.exchange(true)) {
             return;
         }
@@ -1122,8 +1226,48 @@ struct XamlHook {
         threadEnabled = false;
     }
 
-    // Call after every enabled thread was torn down.
+    // Runs TeardownCurrentThread on every enabled thread that still exists,
+    // through its dispatcher queue, and waits for each one.
+    static void TeardownAllThreads() {
+        AcquireSRWLockExclusive(&enabledThreadsLock);
+        auto threads = std::move(enabledThreads);
+        enabledThreads.clear();
+        ReleaseSRWLockExclusive(&enabledThreadsLock);
+
+        for (auto& thread : threads) {
+            if (thread.id == GetCurrentThreadId()) {
+                TeardownCurrentThread();
+            } else if (thread.queue && thread.handle) {
+                HANDLE done = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+                bool queued = false;
+                try {
+                    queued = done && thread.queue.TryEnqueue([done] {
+                        if (threadEnabled) {
+                            TeardownCurrentThread();
+                        }
+                        SetEvent(done);
+                    });
+                } catch (...) {
+                }
+                if (queued) {
+                    // Either the teardown ran, or the thread (and with it
+                    // everything it held) is gone.
+                    HANDLE waits[] = {done, thread.handle};
+                    WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+                }
+                if (done) {
+                    CloseHandle(done);
+                }
+            }
+            if (thread.handle) {
+                CloseHandle(thread.handle);
+            }
+        }
+    }
+
+    // Call after TeardownAllThreads.
     static void Detach() {
+        stopping = true;
         if (retryTimer) {
             SetThreadpoolTimer(retryTimer, nullptr, 0, 0);
             WaitForThreadpoolTimerCallbacks(retryTimer, TRUE);
@@ -1131,6 +1275,7 @@ struct XamlHook {
             retryTimer = nullptr;
         }
         if (auto w = ExchangeWatcher(nullptr)) {
+            w->WaitForAdviseThread();
             w->Unadvise();
         }
     }
@@ -1144,9 +1289,10 @@ class VisualTreeWatcher
    public:
     explicit VisualTreeWatcher(winrt::com_ptr<IUnknown> site) : m_diag(site.as<IXamlDiagnostics>()) {
         m_diag->QueryInterface(IID_IXamlDiagnosticsTestHooks, m_testHooks.put_void());
-        // AdviseVisualTreeChange can hang when called from this thread.
+        // AdviseVisualTreeChange can hang when called from this thread. The
+        // handle is kept so that Detach() can wait for the call to return.
         this->AddRef();
-        HANDLE thread = CreateThread(
+        m_adviseThread = CreateThread(
             nullptr, 0,
             [](LPVOID p) -> DWORD {
                 auto self = reinterpret_cast<VisualTreeWatcher*>(p);
@@ -1158,10 +1304,20 @@ class VisualTreeWatcher
                 return 0;
             },
             this, 0, nullptr);
-        if (thread) {
-            CloseHandle(thread);
-        } else {
+        if (!m_adviseThread) {
             this->Release();
+        }
+    }
+
+    ~VisualTreeWatcher() {
+        if (m_adviseThread) {
+            CloseHandle(m_adviseThread);
+        }
+    }
+
+    void WaitForAdviseThread() {
+        if (m_adviseThread) {
+            WaitForSingleObject(m_adviseThread, INFINITE);
         }
     }
 
@@ -1177,10 +1333,6 @@ class VisualTreeWatcher
     HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation,
                                                  VisualElement element,
                                                  VisualMutationType mutation) override try {
-        static thread_local int reports;
-        if (++reports <= 3 || reports % 500 == 0) {
-            DbgLog(L"%s report #%d on thread, enabled=%d type=%s", Traits::kConnectionPrefix, reports, (int)Hook::threadEnabled, element.Type ? element.Type : L"?");
-        }
         if (!Hook::threadEnabled) {
             return S_OK;
         }
@@ -1211,6 +1363,7 @@ class VisualTreeWatcher
 
     winrt::com_ptr<IXamlDiagnostics> m_diag;
     winrt::com_ptr<IXamlDiagnosticsTestHooks> m_testHooks;
+    HANDLE m_adviseThread = nullptr;
 };
 
 template <class Traits>
@@ -1240,7 +1393,6 @@ class TAP : public winrt::implements<TAP<Traits>, IObjectWithSite, winrt::non_ag
             previous->Unadvise();
         }
         m_site.copy_from(site);
-        DbgLog(L"SetSite %s site=%p", Traits::kConnectionPrefix, site);
         if (m_site) {
             // Undo the reference InitializeXamlDiagnosticsEx took on our DLL.
             FreeLibrary(GetCurrentModuleHandle());
@@ -1304,6 +1456,8 @@ struct AppliedValues {
     void Set(DependencyObject const& d, DependencyProperty const& dp, wf::IInspectable const& value) {
         Entry* entry = Find(d, dp);
         if (!entry) {
+            // Elements that were destroyed can't call back; forget them.
+            std::erase_if(entries, [](Entry const& e) { return !e.element.get(); });
             entries.push_back({winrt::make_weak(d), dp, d.ReadLocalValue(dp), value, 0});
             entry = &entries.back();
             entry->token = d.RegisterPropertyChangedCallback(
@@ -1312,7 +1466,6 @@ struct AppliedValues {
                         return;
                     }
                     if (Entry* e = Find(sender, prop); e && sender.ReadLocalValue(prop) != e->value) {
-                        DbgLog(L"property changed back by the app, re-applying");
                         reapplying = true;
                         try {
                             sender.SetValue(prop, e->value);
@@ -1437,7 +1590,11 @@ bool g_enabled = true;       // "Style the File Explorer header" setting
 bool g_noMenuBorder = true;  // "Remove context menu borders" setting
 
 thread_local xaml::AppliedValues<mux::DependencyObject, mux::DependencyProperty> g_applied;
-thread_local std::vector<mux::FrameworkElement::ActualThemeChanged_revoker> g_themeRevokers;
+struct ThemeWatch {
+    winrt::weak_ref<mux::FrameworkElement> element;
+    mux::FrameworkElement::ActualThemeChanged_revoker revoker;
+};
+thread_local std::vector<ThemeWatch> g_themeWatches;
 
 enum class Tone { Body, Header, Line };
 
@@ -1499,48 +1656,27 @@ bool ApplyToElement(mux::FrameworkElement const& fe, bool watchTheme) {
     }
 
     if (themed && watchTheme) {
-        // Re-pick colours when the element switches between light and dark.
-        g_themeRevokers.push_back(fe.ActualThemeChanged(
-            winrt::auto_revoke, [](mux::FrameworkElement const& sender, wf::IInspectable const&) {
-                try {
-                    ApplyToElement(sender, false);
-                } catch (...) {
-                }
-            }));
+        // Drop handlers of destroyed elements, and don't watch one twice (popup
+        // content is reused, so the same element can be reported again).
+        std::erase_if(g_themeWatches, [](ThemeWatch const& w) { return !w.element.get(); });
+        bool watched = std::any_of(g_themeWatches.begin(), g_themeWatches.end(),
+                                   [&](ThemeWatch const& w) { return w.element.get() == fe; });
+        if (!watched) {
+            // Re-pick colours when the element switches between light and dark.
+            g_themeWatches.push_back(
+                {winrt::make_weak(fe),
+                 fe.ActualThemeChanged(winrt::auto_revoke,
+                                       [](mux::FrameworkElement const& sender, wf::IInspectable const&) {
+                                           try {
+                                               ApplyToElement(sender, false);
+                                           } catch (...) {
+                                           }
+                                       })});
+        }
     }
     return true;
 }
 
-#if DIMCHROME_DEBUG_LOG
-// Debug: log elements that draw a border, with their parent chain, to find
-// what outlines a menu.
-void DumpBordered(mux::FrameworkElement const& fe) {
-    mux::Thickness th{};
-    mux::Media::Brush brush{nullptr};
-    if (auto c = fe.try_as<mux::Controls::Control>()) { th = c.BorderThickness(); brush = c.BorderBrush(); }
-    else if (auto b = fe.try_as<mux::Controls::Border>()) { th = b.BorderThickness(); brush = b.BorderBrush(); }
-    else if (auto g = fe.try_as<mux::Controls::Grid>()) { th = g.BorderThickness(); brush = g.BorderBrush(); }
-    else if (auto s = fe.try_as<mux::Controls::StackPanel>()) { th = s.BorderThickness(); brush = s.BorderBrush(); }
-    bool shape = false;
-    if (auto sh = fe.try_as<mux::Shapes::Shape>()) { th.Left = sh.StrokeThickness(); brush = sh.Stroke(); shape = true; }
-    std::wstring type = ClassOf(fe);
-    bool menuish = type.find(L"Menu") != std::wstring::npos || type.find(L"Flyout") != std::wstring::npos ||
-                   type.find(L"ContextMenu") != std::wstring::npos;
-    if (!menuish && (!brush || (th.Left == 0 && th.Top == 0))) return;
-    std::wstring col = L"-";
-    if (auto sc = brush.try_as<mux::Media::SolidColorBrush>()) {
-        auto c = sc.Color(); wchar_t b[24]; swprintf_s(b, L"#%02X%02X%02X%02X", c.A, c.R, c.G, c.B); col = b;
-    } else if (brush) col = winrt::get_class_name(brush).c_str();
-    std::wstring chain;
-    mux::DependencyObject d = fe;
-    for (int i = 0; i < 6 && (d = ParentOf(d)); ++i) {
-        chain += L" < " + ClassOf(d);
-        if (auto pf = d.try_as<mux::FrameworkElement>(); pf && !pf.Name().empty()) chain += L"#" + std::wstring(pf.Name());
-    }
-    DbgLog(L"BD %s#%s th=%.1f,%.1f %s%s %.0fx%.0f%s", type.c_str(), fe.Name().c_str(), th.Left, th.Top,
-           shape ? L"stroke=" : L"brush=", col.c_str(), fe.ActualWidth(), fe.ActualHeight(), chain.c_str());
-}
-#endif
 
 // Right-click menus are CommandBarFlyouts: a row of icon buttons
 // (PrimaryItemsRoot) above a list (SecondaryItemsControl). Each draws its own
@@ -1580,12 +1716,7 @@ struct Traits {
         if (!fe) {
             return false;
         }
-#if DIMCHROME_DEBUG_LOG
-        try {
-            DumpBordered(fe);
-        } catch (...) {
-        }
-#endif
+
         // Desktop and File Explorer right-click menus (and Explorer's own
         // dropdown menus) are WinUI 3 menu flyouts in windowed popups.
         if (g_noMenuBorder) {
@@ -1595,7 +1726,7 @@ struct Traits {
             }
         }
         if (g_noMenuBorder && xaml::EndsWith(ClassOf(fe), L"FlyoutPresenter")) {
-            DbgLog(L"exui menu presenter %s", ClassOf(fe).c_str());
+
             g_applied.Set(fe, mux::Controls::Control::BorderThicknessProperty(),
                           winrt::box_value(mux::Thickness{0, 0, 0, 0}));
             return true;
@@ -1604,7 +1735,7 @@ struct Traits {
     }
 
     static void RestoreAllForCurrentThread() {
-        g_themeRevokers.clear();
+        g_themeWatches.clear();
         g_applied.RestoreAll([] { return mux::DependencyProperty::UnsetValue(); });
     }
 };
@@ -1640,13 +1771,7 @@ void AfterInit() {
 }
 
 void Uninit() {
-    for (HWND hwnd : xaml::ProcessWindows([](HWND h) { return IsFileExplorerWindow(h) || IsMenuHostWindow(h); })) {
-        xaml::RunOnWindowThread(hwnd, [] {
-            if (Hook::threadEnabled) {
-                Hook::TeardownCurrentThread();
-            }
-        });
-    }
+    Hook::TeardownAllThreads();
     Hook::Detach();
 }
 
@@ -1677,74 +1802,6 @@ bool g_evenStartBackground = true;  // hide the Start menu's lighter top overlay
 
 thread_local xaml::AppliedValues<wux::DependencyObject, wux::DependencyProperty> g_applied;
 
-#if DIMCHROME_DEBUG_LOG
-// Debug: log elements that draw an outline, with their parent chain.
-void DumpBordered(wux::FrameworkElement const& fe, std::wstring const& type, std::wstring const& name) {
-    static thread_local std::unordered_set<std::wstring> seen;
-    wux::Thickness th{};
-    wux::Media::Brush brush{nullptr};
-    if (auto c = fe.try_as<wux::Controls::Control>()) { th = c.BorderThickness(); brush = c.BorderBrush(); }
-    else if (auto b = fe.try_as<wux::Controls::Border>()) { th = b.BorderThickness(); brush = b.BorderBrush(); }
-    else if (auto g = fe.try_as<wux::Controls::Grid>()) { th = g.BorderThickness(); brush = g.BorderBrush(); }
-    else if (auto s = fe.try_as<wux::Controls::StackPanel>()) { th = s.BorderThickness(); brush = s.BorderBrush(); }
-    if (!brush || (th.Left == 0 && th.Top == 0 && th.Right == 0 && th.Bottom == 0)) return;
-    std::wstring col;
-    if (auto sc = brush.try_as<wux::Media::SolidColorBrush>()) {
-        auto c = sc.Color(); wchar_t b[24]; swprintf_s(b, L"#%02X%02X%02X%02X", c.A, c.R, c.G, c.B); col = b;
-        if (c.A == 0) return;  // invisible
-    } else col = winrt::get_class_name(brush).c_str();
-    std::wstring chain;
-    wux::DependencyObject d = fe;
-    for (int i = 0; i < 5 && (d = wux::Media::VisualTreeHelper::GetParent(d)); ++i) {
-        chain += L" < "; chain += winrt::get_class_name(d);
-        if (auto pf = d.try_as<wux::FrameworkElement>(); pf && !pf.Name().empty()) chain += L"#" + std::wstring(pf.Name());
-    }
-    wchar_t buf[64]; swprintf_s(buf, L" th=%.1f,%.1f,%.1f,%.1f ", th.Left, th.Top, th.Right, th.Bottom);
-    std::wstring line = type + L"#" + name + buf + col + chain;
-    if (!seen.insert(line).second) return;
-    DbgLog(L"BD %s", line.c_str());
-}
-
-// Debug: log Start menu elements that paint a background (to find targets).
-[[maybe_unused]] void DumpBackground(wux::FrameworkElement const& fe, std::wstring const& type, std::wstring const& name) {
-    static thread_local std::unordered_set<std::wstring> seen;
-    wux::Media::Brush brush{nullptr};
-    if (auto p = fe.try_as<wux::Controls::Panel>()) brush = p.Background();
-    else if (auto b = fe.try_as<wux::Controls::Border>()) brush = b.Background();
-    else if (auto c = fe.try_as<wux::Controls::Control>()) brush = c.Background();
-    std::wstring extra;
-    if (auto b = fe.try_as<wux::Controls::Border>()) {
-        auto th = b.BorderThickness(); wchar_t buf[96];
-        auto bb = b.BorderBrush().try_as<wux::Media::SolidColorBrush>();
-        swprintf_s(buf, L" border=%.1f,%.1f,%.1f,%.1f", th.Left, th.Top, th.Right, th.Bottom); extra += buf;
-        if (bb) { auto c = bb.Color(); swprintf_s(buf, L" borderBrush=#%02X%02X%02X%02X", c.A, c.R, c.G, c.B); extra += buf; }
-        else if (b.BorderBrush()) { extra += L" borderBrush="; extra += winrt::get_class_name(b.BorderBrush()); }
-    }
-    if (auto s = fe.try_as<wux::Shapes::Shape>()) {
-        wchar_t buf[96]; swprintf_s(buf, L" shape %.0fx%.0f strokeTh=%.1f", fe.ActualWidth(), fe.ActualHeight(), s.StrokeThickness()); extra += buf;
-        if (auto st = s.Stroke().try_as<wux::Media::SolidColorBrush>()) { auto c = st.Color(); swprintf_s(buf, L" stroke=#%02X%02X%02X%02X", c.A, c.R, c.G, c.B); extra += buf; }
-        if (auto fl = s.Fill().try_as<wux::Media::SolidColorBrush>()) { auto c = fl.Color(); swprintf_s(buf, L" fill=#%02X%02X%02X%02X", c.A, c.R, c.G, c.B); extra += buf; }
-        brush = s.Fill();
-    }
-    if (!brush && extra.empty()) return;
-    std::wstring desc = brush ? std::wstring(winrt::get_class_name(brush)) : std::wstring(L"(no bg)");
-    if (auto s = brush.try_as<wux::Media::SolidColorBrush>()) {
-        auto c = s.Color(); wchar_t buf[40]; swprintf_s(buf, L" #%02X%02X%02X%02X op=%.2f", c.A, c.R, c.G, c.B, s.Opacity()); desc += buf;
-    } else if (auto a = brush.try_as<wux::Media::AcrylicBrush>()) {
-        auto c = a.TintColor(); auto fb = a.FallbackColor(); wchar_t buf[80];
-        swprintf_s(buf, L" tint=#%02X%02X%02X%02X tintOp=%.2f fallback=#%02X%02X%02X%02X", c.A, c.R, c.G, c.B, a.TintOpacity(), fb.A, fb.R, fb.G, fb.B); desc += buf;
-    }
-    std::wstring parent;
-    if (auto p = wux::Media::VisualTreeHelper::GetParent(fe)) {
-        parent = winrt::get_class_name(p);
-        if (auto pf = p.try_as<wux::FrameworkElement>()) parent += L"#" + std::wstring(pf.Name());
-    }
-    desc += extra;
-    std::wstring key = type + L"#" + name + L"|" + desc + L"|" + parent;
-    if (!seen.insert(key).second) return;
-    DbgLog(L"BG %s#%s  %s  parent=%s", type.c_str(), name.c_str(), desc.c_str(), parent.c_str());
-}
-#endif
 
 struct Traits {
     // {9D7C2E61-0B4A-4F8E-A6D3-5E1C8B2F7A42}
@@ -1754,7 +1811,7 @@ struct Traits {
     using DispatcherQueue = winrt::Windows::System::DispatcherQueue;
 
     static HMODULE DiagnosticsModule() {
-        return LoadLibraryEx(L"Windows.UI.Xaml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return GetModuleHandle(L"Windows.UI.Xaml.dll");
     }
 
     static bool ApplyRules(wf::IInspectable const& obj) {
@@ -1764,16 +1821,7 @@ struct Traits {
         }
         std::wstring type(winrt::get_class_name(fe));
         std::wstring name(fe.Name());
-#if DIMCHROME_DEBUG_LOG
-        try {
-            DumpBordered(fe, type, name);
-        } catch (...) {
-        }
-#endif
 
-        if (name == L"BackgroundStroke" || name == L"AcrylicBorder") {
-            DbgLog(L"tbui candidate %s#%s", type.c_str(), name.c_str());
-        }
         if (g_hideTopLine && name == L"BackgroundStroke" && xaml::EndsWith(type, L".Rectangle")) {
             // Visibility alone can be overridden by the taskbar's own state
             // animations, so also make the line fully transparent.
@@ -1781,7 +1829,6 @@ struct Traits {
             g_applied.Set(fe, wux::UIElement::OpacityProperty(), winrt::box_value(0.0));
             g_applied.Set(fe, wux::Shapes::Shape::FillProperty(),
                           wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
-            DbgLog(L"tbui hid BackgroundStroke: vis=%d op=%.2f", (int)fe.Visibility(), fe.Opacity());
             return true;
         }
         if (g_isStartMenuProcess && g_evenStartBackground && name == L"AcrylicOverlay" &&
@@ -1874,29 +1921,60 @@ bool IsTaskbarXamlWindow(HWND hwnd) {
     return false;
 }
 
-void OnWindowCreated(HWND hwnd) {
-    if (xaml::ClassIs(hwnd, L"Windows.UI.Composition.DesktopWindowContentBridge")) {
-        WCHAR pc[64] = L"";
-        GetClassName(GetParent(hwnd), pc, 64);
-        DbgLog(L"bridge created, parent=%s match=%d", pc, (int)IsTaskbarXamlWindow(hwnd));
+// Delayed attach timers (Search and the shell hosts). They belong to a cleanup
+// group, so that uninit can cancel the pending ones and wait for running ones.
+SRWLOCK g_delayLock = SRWLOCK_INIT;
+PTP_CLEANUP_GROUP g_delayGroup;
+TP_CALLBACK_ENVIRON g_delayEnv;
+std::atomic<bool> g_stopping;
+
+void AttachLater(HWND hwnd) {
+    AcquireSRWLockExclusive(&g_delayLock);
+    if (!g_stopping && !g_delayGroup) {
+        g_delayGroup = CreateThreadpoolCleanupGroup();
+        if (g_delayGroup) {
+            InitializeThreadpoolEnvironment(&g_delayEnv);
+            SetThreadpoolCallbackCleanupGroup(&g_delayEnv, g_delayGroup, nullptr);
+        }
     }
+    PTP_TIMER timer = nullptr;
+    if (!g_stopping && g_delayGroup) {
+        timer = CreateThreadpoolTimer(
+            [](PTP_CALLBACK_INSTANCE, PVOID ctx, PTP_TIMER) {
+                if (!g_stopping) {
+                    xaml::RunOnWindowThread((HWND)ctx, [] { Hook::EnableCurrentThread(); });
+                }
+            },
+            hwnd, &g_delayEnv);
+    }
+    ReleaseSRWLockExclusive(&g_delayLock);
+    if (timer) {
+        FILETIME due = {};
+        *(LONGLONG*)&due = -1000 * 10000LL;  // 1 s
+        SetThreadpoolTimer(timer, &due, 0, 0);
+    }
+}
+
+void CancelDelayedAttaches() {
+    AcquireSRWLockExclusive(&g_delayLock);
+    g_stopping = true;
+    PTP_CLEANUP_GROUP group = std::exchange(g_delayGroup, nullptr);
+    ReleaseSRWLockExclusive(&g_delayLock);
+    if (group) {
+        CloseThreadpoolCleanupGroupMembers(group, TRUE, nullptr);
+        CloseThreadpoolCleanupGroup(group);
+        DestroyThreadpoolEnvironment(&g_delayEnv);
+    }
+}
+
+void OnWindowCreated(HWND hwnd) {
     if (!Enabled() || !IsTaskbarXamlWindow(hwnd)) {
         return;
     }
     if (g_isSearchProcess || g_isShellProcess) {
-        // Search's XAML isn't ready when its window is created; attach a
+        // The XAML of these isn't ready when the window is created; attach a
         // moment later, on the window's own thread.
-        PTP_TIMER timer = CreateThreadpoolTimer(
-            [](PTP_CALLBACK_INSTANCE, PVOID ctx, PTP_TIMER t) {
-                xaml::RunOnWindowThread((HWND)ctx, [] { Hook::EnableCurrentThread(); });
-                CloseThreadpoolTimer(t);
-            },
-            hwnd, nullptr);
-        if (timer) {
-            FILETIME due = {};
-            *(LONGLONG*)&due = -1000 * 10000LL;  // 1 s
-            SetThreadpoolTimer(timer, &due, 0, 0);
-        }
+        AttachLater(hwnd);
         return;
     }
     Hook::EnableCurrentThread();
@@ -1922,20 +2000,14 @@ void AfterInit() {
         return;
     }
     auto windows = ExistingWindows();
-    DbgLog(L"tbui AfterInit: %d existing windows", (int)windows.size());
     for (HWND hwnd : windows) {
         xaml::RunOnWindowThread(hwnd, [] { Hook::EnableCurrentThread(); });
     }
 }
 
 void Uninit() {
-    for (HWND hwnd : ExistingWindows()) {
-        xaml::RunOnWindowThread(hwnd, [] {
-            if (Hook::threadEnabled) {
-                Hook::TeardownCurrentThread();
-            }
-        });
-    }
+    CancelDelayedAttaches();
+    Hook::TeardownAllThreads();
     Hook::Detach();
 }
 
@@ -1947,7 +2019,12 @@ void Uninit() {
 
 namespace xamlglue {
 
+bool g_explorerProcess = false;  // set by Wh_ModInit
+
 void OnWindowCreated(HWND hwnd) {
+    if (g_explorerProcess && xaml::ClassIs(hwnd, L"Shell_TrayWnd")) {
+        dimchrome::OnTaskbarCreated();
+    }
     exui::OnWindowCreated(hwnd);
     tbui::OnWindowCreated(hwnd);
 }
@@ -3644,8 +3721,18 @@ bool HookTaskbarDllSymbols() {
 
 // ---------------------------------------------------------------- entry points
 
+// Whether any tray hook was queued; BeforeUninit must run if so.
+bool g_hooksQueued = false;
+
+// The original mod returned FALSE from Wh_ModInit on failure, which this mod
+// can't do (the rest of it should keep working). So nothing is queued unless
+// every lookup succeeded.
 bool Init() {
     LoadSettings();
+
+    if (!HookTaskbarDllSymbols()) {
+        return false;
+    }
 
     if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
         g_systemTrayModuleHooked = true;
@@ -3664,7 +3751,8 @@ bool Init() {
                                        &LoadLibraryExW_Original);
     }
 
-    return HookTaskbarDllSymbols();
+    g_hooksQueued = true;
+    return true;
 }
 
 void AfterInit() {
@@ -3706,7 +3794,7 @@ Process DetectProcess() {
     if (name && _wcsicmp(name + 1, L"StartMenuExperienceHost.exe") == 0) {
         return Process::StartMenu;
     }
-    if (name && (_wcsicmp(name + 1, L"SearchHost.exe") == 0 || _wcsicmp(name + 1, L"SearchApp.exe") == 0)) {
+    if (name && _wcsicmp(name + 1, L"SearchHost.exe") == 0) {
         return Process::Search;
     }
     // Quick Settings, the notification centre/calendar and toasts.
@@ -3753,6 +3841,7 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
+    xamlglue::g_explorerProcess = true;
     dimchrome::LoadSettings();
     exui::g_enabled = Wh_GetIntSetting(L"styleExplorerHeader");
     exui::g_noMenuBorder = Wh_GetIntSetting(L"noContextMenuBorder");
@@ -3764,7 +3853,7 @@ BOOL Wh_ModInit() {
     xamlglue::Init();
 
     // A failure here (e.g. symbols not found after a Windows update) only
-    // disables the tray layout, not the rest of the mod.
+    // disables the tray layout: tray::Init queues no hooks unless it succeeds.
     if (g_trayEnabled && !tray::Init()) {
         Wh_Log(L"Tray layout unavailable");
         g_trayEnabled = false;
@@ -3785,7 +3874,7 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModBeforeUninit() {
-    if (g_process == Process::Explorer && g_trayEnabled) {
+    if (g_process == Process::Explorer && tray::g_hooksQueued) {
         tray::BeforeUninit();
     }
 }
