@@ -95,7 +95,6 @@ If you find this mod useful, you can support its development and maintenance:
 #include <wrl/wrappers/corewrappers.h>
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -278,94 +277,21 @@ static std::wstring_view GetStringView(const HString& str) {
     return raw ? std::wstring_view(raw, len) : std::wstring_view{};
 }
 
-struct ThreadStaticsEntry {
-    DWORD threadId{0};
-    ComPtr<IVisualTreeHelperStaticsAbi> visualTreeHelper;
-    ComPtr<IAutomationPropertiesStaticsAbi> automationProps;
-};
-
-static constexpr size_t kMaxThreadStatics = 16;
-static std::array<ThreadStaticsEntry, kMaxThreadStatics>
-    s_threadStaticsCache{};
-static size_t s_threadStaticsCount = 0;
-static std::mutex s_threadStaticsMutex;
-
 static ComPtr<IVisualTreeHelperStaticsAbi> GetVisualTreeHelperStatics() {
-    const DWORD tid = GetCurrentThreadId();
-    {
-        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
-        for (size_t i = 0; i < s_threadStaticsCount; i++) {
-            if (s_threadStaticsCache[i].threadId == tid &&
-                s_threadStaticsCache[i].visualTreeHelper) {
-                return s_threadStaticsCache[i].visualTreeHelper;
-            }
-        }
-    }
-
     ComPtr<IVisualTreeHelperStaticsAbi> spStatics;
-    if (FAILED(RoGetActivationFactory(
-            HStringReference(L"Windows.UI.Xaml.Media.VisualTreeHelper").Get(),
-            kIID_IVisualTreeHelperStatics, &spStatics)) ||
-        !spStatics) {
-        return nullptr;
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
-        for (size_t i = 0; i < s_threadStaticsCount; i++) {
-            if (s_threadStaticsCache[i].threadId == tid) {
-                s_threadStaticsCache[i].visualTreeHelper = spStatics;
-                return spStatics;
-            }
-        }
-        if (s_threadStaticsCount < kMaxThreadStatics) {
-            s_threadStaticsCache[s_threadStaticsCount].threadId = tid;
-            s_threadStaticsCache[s_threadStaticsCount].visualTreeHelper =
-                spStatics;
-            s_threadStaticsCount++;
-        }
-    }
+    RoGetActivationFactory(
+        HStringReference(L"Windows.UI.Xaml.Media.VisualTreeHelper").Get(),
+        kIID_IVisualTreeHelperStatics, &spStatics);
     return spStatics;
 }
 
 static ComPtr<IAutomationPropertiesStaticsAbi>
 GetAutomationPropertiesStatics() {
-    const DWORD tid = GetCurrentThreadId();
-    {
-        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
-        for (size_t i = 0; i < s_threadStaticsCount; i++) {
-            if (s_threadStaticsCache[i].threadId == tid &&
-                s_threadStaticsCache[i].automationProps) {
-                return s_threadStaticsCache[i].automationProps;
-            }
-        }
-    }
-
     ComPtr<IAutomationPropertiesStaticsAbi> spStatics;
-    if (FAILED(RoGetActivationFactory(
-            HStringReference(
-                L"Windows.UI.Xaml.Automation.AutomationProperties")
-                .Get(),
-            kIID_IAutomationPropertiesStatics, &spStatics)) ||
-        !spStatics) {
-        return nullptr;
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
-        for (size_t i = 0; i < s_threadStaticsCount; i++) {
-            if (s_threadStaticsCache[i].threadId == tid) {
-                s_threadStaticsCache[i].automationProps = spStatics;
-                return spStatics;
-            }
-        }
-        if (s_threadStaticsCount < kMaxThreadStatics) {
-            s_threadStaticsCache[s_threadStaticsCount].threadId = tid;
-            s_threadStaticsCache[s_threadStaticsCount].automationProps =
-                spStatics;
-            s_threadStaticsCount++;
-        }
-    }
+    RoGetActivationFactory(
+        HStringReference(L"Windows.UI.Xaml.Automation.AutomationProperties")
+            .Get(),
+        kIID_IAutomationPropertiesStatics, &spStatics);
     return spStatics;
 }
 
@@ -497,7 +423,7 @@ static bool IsAreaSuppressed(ToolTipArea area) {
         &Settings::hideTrayOverflowTooltips, // ToolTipArea::TrayOverflow
     };
     const auto idx = static_cast<size_t>(area);
-    if (idx == 0 || idx >= std::size(kAreaSettings) || !kAreaSettings[idx]) {
+    if (idx >= std::size(kAreaSettings) || !kAreaSettings[idx]) {
         return false;
     }
     return (g_settings.*kAreaSettings[idx]).load(std::memory_order_relaxed);
@@ -621,72 +547,64 @@ static ToolTipArea InspectPlacementTargetArea(void* pIToolTip) {
     if (!pIToolTip) {
         return ToolTipArea::Unknown;
     }
-    try {
-        auto* pUnk = static_cast<IUnknown*>(pIToolTip);
-        ComPtr<IToolTipAbi> spToolTip;
-        if (FAILED(pUnk->QueryInterface(kIID_IToolTip, &spToolTip)) ||
-            !spToolTip) {
-            return ToolTipArea::Unknown;
+    auto* pUnk = static_cast<IUnknown*>(pIToolTip);
+    ComPtr<IToolTipAbi> spToolTip;
+    if (FAILED(pUnk->QueryInterface(kIID_IToolTip, &spToolTip)) || !spToolTip) {
+        return ToolTipArea::Unknown;
+    }
+
+    ComPtr<IInspectable> target;
+    if (SUCCEEDED(spToolTip->get_PlacementTarget(&target)) && target) {
+        ComPtr<IVisualTreeHelperStaticsAbi> spVisualHelper =
+            GetVisualTreeHelperStatics();
+        if (IsInNotificationAreaOverflow(spVisualHelper.Get(), target.Get())) {
+            return ToolTipArea::TrayOverflow;
         }
 
-        ComPtr<IInspectable> target;
-        if (SUCCEEDED(spToolTip->get_PlacementTarget(&target)) && target) {
-            ComPtr<IVisualTreeHelperStaticsAbi> spVisualHelper =
-                GetVisualTreeHelperStatics();
-            if (IsInNotificationAreaOverflow(spVisualHelper.Get(),
-                                             target.Get())) {
-                return ToolTipArea::TrayOverflow;
-            }
-
-            ComPtr<IInspectable> current = target;
-            for (int depth = 0; current && depth < 16; depth++) {
-                HString name = GetRuntimeClassName(current.Get());
-                std::wstring_view sv = GetStringView(name);
-                if (!sv.empty()) {
-                    if (sv.find(L"ExperienceToggleButton") !=
-                        std::wstring_view::npos) {
-                        return IsElementStartButton(current.Get())
-                                   ? ToolTipArea::StartButton
-                                   : ToolTipArea::TaskbarApp;
-                    }
-                    if (sv.find(L"TaskListButton") != std::wstring_view::npos ||
-                        sv.find(L"OverflowToggleButton") !=
-                            std::wstring_view::npos) {
-                        return ToolTipArea::TaskbarApp;
-                    }
-                    if (sv.find(L"SystemTray") != std::wstring_view::npos ||
-                        sv.find(L"Tray") != std::wstring_view::npos ||
-                        sv.find(L"Clock") != std::wstring_view::npos ||
-                        sv.find(L"StatusArea") != std::wstring_view::npos) {
-                        return ToolTipArea::SystemTray;
-                    }
-                    if (sv.find(L"Taskbar") != std::wstring_view::npos) {
-                        return ToolTipArea::TaskbarApp;
-                    }
+        ComPtr<IInspectable> current = target;
+        for (int depth = 0; current && depth < 16; depth++) {
+            HString name = GetRuntimeClassName(current.Get());
+            std::wstring_view sv = GetStringView(name);
+            if (!sv.empty()) {
+                if (sv.find(L"ExperienceToggleButton") !=
+                    std::wstring_view::npos) {
+                    return IsElementStartButton(current.Get())
+                               ? ToolTipArea::StartButton
+                               : ToolTipArea::TaskbarApp;
                 }
-                current =
-                    GetVisualTreeParent(spVisualHelper.Get(), current.Get());
-            }
-        }
-
-        // In Taskbar.View.dll, PlacementTarget() is null when CToolTipService
-        // invokes ToolTip::put_IsOpen on a timer. TaskListButton sets Content()
-        // to a StackPanel.
-        ComPtr<IContentControlAbi> spContentCtrl;
-        if (SUCCEEDED(
-                pUnk->QueryInterface(kIID_IContentControl, &spContentCtrl)) &&
-            spContentCtrl) {
-            ComPtr<IInspectable> content;
-            if (SUCCEEDED(spContentCtrl->get_Content(&content)) && content) {
-                HString contentClass = GetRuntimeClassName(content.Get());
-                std::wstring_view csv = GetStringView(contentClass);
-                if (csv == L"Windows.UI.Xaml.Controls.StackPanel") {
+                if (sv.find(L"TaskListButton") != std::wstring_view::npos ||
+                    sv.find(L"OverflowToggleButton") !=
+                        std::wstring_view::npos) {
+                    return ToolTipArea::TaskbarApp;
+                }
+                if (sv.find(L"SystemTray") != std::wstring_view::npos ||
+                    sv.find(L"Tray") != std::wstring_view::npos ||
+                    sv.find(L"Clock") != std::wstring_view::npos ||
+                    sv.find(L"StatusArea") != std::wstring_view::npos) {
+                    return ToolTipArea::SystemTray;
+                }
+                if (sv.find(L"Taskbar") != std::wstring_view::npos) {
                     return ToolTipArea::TaskbarApp;
                 }
             }
+            current = GetVisualTreeParent(spVisualHelper.Get(), current.Get());
         }
-    } catch (...) {
-        Wh_Log(L"[TOOLTIP] InspectPlacementTargetArea caught exception");
+    }
+
+    // In Taskbar.View.dll, PlacementTarget() is null when CToolTipService
+    // invokes ToolTip::put_IsOpen on a timer. TaskListButton sets Content()
+    // to a StackPanel.
+    ComPtr<IContentControlAbi> spContentCtrl;
+    if (SUCCEEDED(pUnk->QueryInterface(kIID_IContentControl, &spContentCtrl)) &&
+        spContentCtrl) {
+        ComPtr<IInspectable> content;
+        if (SUCCEEDED(spContentCtrl->get_Content(&content)) && content) {
+            HString contentClass = GetRuntimeClassName(content.Get());
+            std::wstring_view csv = GetStringView(contentClass);
+            if (csv == L"Windows.UI.Xaml.Controls.StackPanel") {
+                return ToolTipArea::TaskbarApp;
+            }
+        }
     }
     return ToolTipArea::Unknown;
 }
@@ -951,38 +869,32 @@ static bool RunFromWindowThread(HWND hWnd,
 }
 
 static void WINAPI EagerHookToolTipOnTaskbarThread(void* /*procParam*/) {
-    try {
-        ComPtr<IToolTipFactoryAbi> spFactory;
-        if (FAILED(RoGetActivationFactory(
-                HStringReference(L"Windows.UI.Xaml.Controls.ToolTip").Get(),
-                kIID_IToolTipFactory, &spFactory)) ||
-            !spFactory) {
-            return;
-        }
+    ComPtr<IToolTipFactoryAbi> spFactory;
+    if (FAILED(RoGetActivationFactory(
+            HStringReference(L"Windows.UI.Xaml.Controls.ToolTip").Get(),
+            kIID_IToolTipFactory, &spFactory)) ||
+        !spFactory) {
+        return;
+    }
 
-        ComPtr<IInspectable> spInner;
-        ComPtr<IToolTipAbi> spToolTip;
-        if (SUCCEEDED(
-                spFactory->CreateInstance(nullptr, &spInner, &spToolTip)) &&
-            spToolTip) {
-            void** vtable = *reinterpret_cast<void***>(spToolTip.Get());
-            if (vtable && vtable[9]) {
-                auto put_IsOpen =
-                    reinterpret_cast<ToolTip_put_IsOpen_t>(vtable[9]);
-                if (!g_putIsOpenHooked.exchange(true)) {
-                    WindhawkUtils::SetFunctionHook(
-                        reinterpret_cast<void*>(put_IsOpen),
-                        reinterpret_cast<void*>(ToolTip_put_IsOpen_Hook),
-                        reinterpret_cast<void**>(&g_toolTipPutIsOpenOriginal));
-                    Wh_ApplyHookOperations();
-                    Wh_Log(
-                        L"[HOOK] Hooked ToolTip::put_IsOpen eagerly on "
-                        L"Taskbar UI thread");
-                }
+    ComPtr<IInspectable> spInner;
+    ComPtr<IToolTipAbi> spToolTip;
+    if (SUCCEEDED(spFactory->CreateInstance(nullptr, &spInner, &spToolTip)) &&
+        spToolTip) {
+        void** vtable = *reinterpret_cast<void***>(spToolTip.Get());
+        if (vtable && vtable[9]) {
+            auto put_IsOpen = reinterpret_cast<ToolTip_put_IsOpen_t>(vtable[9]);
+            if (!g_putIsOpenHooked.exchange(true)) {
+                WindhawkUtils::SetFunctionHook(
+                    reinterpret_cast<void*>(put_IsOpen),
+                    reinterpret_cast<void*>(ToolTip_put_IsOpen_Hook),
+                    reinterpret_cast<void**>(&g_toolTipPutIsOpenOriginal));
+                Wh_ApplyHookOperations();
+                Wh_Log(
+                    L"[HOOK] Hooked ToolTip::put_IsOpen eagerly on "
+                    L"Taskbar UI thread");
             }
         }
-    } catch (...) {
-        Wh_Log(L"[HOOK] Eager ToolTip hook on UI thread caught exception");
     }
 }
 
@@ -1028,14 +940,9 @@ static void __cdecl PositionTaskbarTooltip_Hook(void* pToolTip,
 
     bool isOverflow = false;
     void* pITarget = pTarget ? *(reinterpret_cast<void**>(pTarget)) : nullptr;
-    if (pITarget) {
-        try {
-            if (IsInNotificationAreaOverflow(static_cast<IUnknown*>(pITarget))) {
-                isOverflow = true;
-            }
-        } catch (...) {
-            Wh_Log(L"[TOOLTIP] Target inspection caught exception");
-        }
+    if (pITarget &&
+        IsInNotificationAreaOverflow(static_cast<IUnknown*>(pITarget))) {
+        isOverflow = true;
     }
 
     ToolTipArea area =
@@ -1205,45 +1112,38 @@ static void RegisterStartButtonToolTipFromInstance(void* pThis) {
     if (!pThis) {
         return;
     }
-    try {
-        // In C++/WinRT composable classes (ExperienceToggleButton :
-        // ToggleButtonT), offset +sizeof(void*) holds m_inner (the base
-        // ToggleButton IInspectable*).
-        auto* pInner = *(reinterpret_cast<IUnknown* const*>(pThis) + 1);
-        if (!pInner || !IsElementStartButton(pInner)) {
-            return;
-        }
-        ComPtr<IInspectable> spDepObj;
-        if (FAILED(pInner->QueryInterface(kIID_IDependencyObject, &spDepObj)) ||
-            !spDepObj) {
-            return;
-        }
+    // In C++/WinRT composable classes (ExperienceToggleButton :
+    // ToggleButtonT), offset +sizeof(void*) holds m_inner (the base
+    // ToggleButton IInspectable*).
+    auto* pInner = *(reinterpret_cast<IUnknown* const*>(pThis) + 1);
+    if (!pInner || !IsElementStartButton(pInner)) {
+        return;
+    }
+    ComPtr<IInspectable> spDepObj;
+    if (FAILED(pInner->QueryInterface(kIID_IDependencyObject, &spDepObj)) ||
+        !spDepObj) {
+        return;
+    }
 
-        ComPtr<IToolTipServiceStaticsAbi> spService;
-        if (FAILED(RoGetActivationFactory(
-                HStringReference(L"Windows.UI.Xaml.Controls.ToolTipService")
-                    .Get(),
-                kIID_IToolTipServiceStatics, &spService)) ||
-            !spService) {
-            return;
-        }
+    ComPtr<IToolTipServiceStaticsAbi> spService;
+    if (FAILED(RoGetActivationFactory(
+            HStringReference(L"Windows.UI.Xaml.Controls.ToolTipService").Get(),
+            kIID_IToolTipServiceStatics, &spService)) ||
+        !spService) {
+        return;
+    }
 
-        ComPtr<IInspectable> spToolTipObj;
-        if (SUCCEEDED(spService->GetToolTip(spDepObj.Get(), &spToolTipObj)) &&
-            spToolTipObj) {
-            ComPtr<IToolTipAbi> spToolTip;
-            if (SUCCEEDED(
-                    spToolTipObj->QueryInterface(kIID_IToolTip, &spToolTip)) &&
-                spToolTip) {
-                RegisterToolTip(spToolTip.Get(), ToolTipArea::StartButton);
-                if (IsAreaSuppressed(ToolTipArea::StartButton)) {
-                    spToolTip->put_IsOpen(FALSE);
-                }
+    ComPtr<IInspectable> spToolTipObj;
+    if (SUCCEEDED(spService->GetToolTip(spDepObj.Get(), &spToolTipObj)) &&
+        spToolTipObj) {
+        ComPtr<IToolTipAbi> spToolTip;
+        if (SUCCEEDED(spToolTipObj->QueryInterface(kIID_IToolTip, &spToolTip)) &&
+            spToolTip) {
+            RegisterToolTip(spToolTip.Get(), ToolTipArea::StartButton);
+            if (IsAreaSuppressed(ToolTipArea::StartButton)) {
+                spToolTip->put_IsOpen(FALSE);
             }
         }
-    } catch (...) {
-        Wh_Log(L"[TOOLTIP] RegisterStartButtonToolTipFromInstance caught "
-               L"exception");
     }
 }
 
@@ -1508,15 +1408,6 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"[UNINIT] Uninitializing Hide Taskbar Tooltips mod");
-    {
-        std::lock_guard<std::mutex> lock(s_toolTipsMutex);
-        s_trackedToolTips.clear();
-    }
-    {
-        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
-        for (auto& entry : s_threadStaticsCache) {
-            entry = ThreadStaticsEntry{};
-        }
-        s_threadStaticsCount = 0;
-    }
+    std::lock_guard<std::mutex> lock(s_toolTipsMutex);
+    s_trackedToolTips.clear();
 }
