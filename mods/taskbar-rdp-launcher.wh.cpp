@@ -2,7 +2,7 @@
 // @id              taskbar-rdp-launcher
 // @name            Taskbar RDP Launcher
 // @description     A taskbar widget that starts Remote Desktop full screen on the number of displays you pick
-// @version         1.5.0
+// @version         1.5.1
 // @author          Lucidic15
 // @github          https://github.com/Lucidic15
 // @include         explorer.exe
@@ -81,6 +81,7 @@ too, widgets in the same position sit side by side, in that order; right-click o
   Windhawk downloads Microsoft's symbols for the taskbar, to find its way in; that can take a
   moment.
 - The widget is on the main display's taskbar only.
+- On a taskbar made shorter (with Taskbar height and icon size, say), the widget shrinks to fit.
 
 ## Settings
 
@@ -4526,8 +4527,20 @@ public:
         buttonsPanel_.Orientation(wuxc::Orientation::Horizontal);
         row_.Children().Append(buttonsPanel_);
 
+        room_ = kRoom;
         Show(content_);
-        return row_;
+        fit_ = wuxc::Viewbox();
+        fit_.StretchDirection(wuxc::StretchDirection::DownOnly);
+        fit_.Child(row_);
+        loadedRevoker_ = fit_.Loaded(winrt::auto_revoke, [this](auto const&, auto const&) { FollowFrame(); });
+        unloadedRevoker_ = fit_.Unloaded(winrt::auto_revoke, [this](auto const&, auto const&) {
+            // Only once it's out of the taskbar: moving it beside another widget (Move left or
+            // right) can raise Loaded before Unloaded.
+            if (fit_ && !wuxm::VisualTreeHelper::GetParent(fit_)) {
+                frameSizeRevoker_.revoke();
+            }
+        });
+        return fit_;
     }
 
     void Forget() override {
@@ -4535,6 +4548,10 @@ public:
         closer_.Forget();
         StopHoverTimer();
         hoverTimer_ = nullptr;
+        loadedRevoker_.revoke();
+        unloadedRevoker_.revoke();
+        frameSizeRevoker_.revoke();
+        fit_ = nullptr;
         connection_.Forget();
         buttons_.clear();
         row_ = nullptr;
@@ -4579,6 +4596,80 @@ public:
     }
 
 private:
+    // ---- The widget's height. Another mod (Taskbar height and icon size) can make the taskbar shorter
+    // than the height it measures the widget with, so the widget follows the height of the taskbar
+    // part it's in (the notification area's frame, or the taskbar's own at the left end): a taller
+    // widget would make the notification area's row taller than the taskbar, and move its icons
+    // down. The parts fill that height, as the taskbar's buttons do; on a short taskbar they give up
+    // the room above and below them first, and under kContentHeight the widget is scaled down.
+
+    static constexpr double kContentHeight = 32;  // The two lines of text.
+    static constexpr double kRoom = 4;            // Above and below the parts, on a taskbar of 40 or more.
+
+    void FollowFrame() {
+        frameSizeRevoker_.revoke();
+        wux::FrameworkElement frame{nullptr};
+        wux::FrameworkElement sized{nullptr};  // The nearest with a taskbar's height set, as the frames have.
+        for (auto parent = wuxm::VisualTreeHelper::GetParent(fit_); parent && !frame; parent = wuxm::VisualTreeHelper::GetParent(parent)) {
+            auto element = parent.try_as<wux::FrameworkElement>();
+            winrt::hstring name = winrt::get_class_name(parent);
+            if (name == L"SystemTray.SystemTrayFrame" || name == L"Taskbar.TaskbarFrame") {
+                frame = element;
+            } else if (!sized && element && element.Height() >= 16 && element.Height() <= 160) {
+                sized = element;
+            }
+        }
+        bool fixed = true;  // The widget takes the frame's height, rather than just filling its row.
+        if (!frame) {
+            frame = sized;
+        }
+        if (!frame) {
+            // Elsewhere, the slot's row: as tall as the widget makes it.
+            fixed = false;
+            frame = fit_ ? wuxm::VisualTreeHelper::GetParent(fit_).try_as<wux::FrameworkElement>() : nullptr;
+            frame = frame ? wuxm::VisualTreeHelper::GetParent(frame).try_as<wux::FrameworkElement>() : nullptr;
+            Wh_Log(L"The taskbar's frame wasn't found; the widget keeps its own height");
+        }
+        if (!frame) {
+            return;
+        }
+        frameSizeRevoker_ = frame.SizeChanged(winrt::auto_revoke, [this, fixed](auto const&, wux::SizeChangedEventArgs const& args) {
+            FitTo(args.NewSize().Height, fixed);
+        });
+        FitTo(frame.ActualHeight(), fixed);
+    }
+
+    void FitTo(double height, bool fixed) {
+        if (!fit_ || !row_ || !(height > 0) || std::isinf(height)) {
+            return;
+        }
+        room_ = std::clamp((height - kContentHeight) / 2, 0.0, kRoom);
+        SetRoom(connection_);
+        for (const auto& button : buttons_) {
+            SetRoom(button->part);
+        }
+        // In the slot's row (no frame found), the widget's own height is part of the row's, so it
+        // keeps its size there: a MinHeight from the row could only ever grow.
+        if (!fixed) {
+            return;
+        }
+        // The frame's height itself, not just a maximum: the frame can measure the widget with another
+        // height than it gives it (Taskbar height and icon size measures it with the stock 48, on a
+        // shorter or a taller taskbar), and the Viewbox would scale to that.
+        if (std::isnan(fit_.Height()) || std::abs(fit_.Height() - height) >= 0.5) {
+            fit_.Height(height);
+        }
+        if (std::abs(row_.MinHeight() - height) >= 0.5) {
+            row_.MinHeight(height);
+        }
+    }
+
+    void SetRoom(TaskbarXaml::Part& part) {
+        if (auto border = part.Border()) {
+            border.Margin(wux::ThicknessHelper::FromLengths(2, room_, 2, room_));
+        }
+    }
+
     struct DisplayButton {
         TaskbarXaml::Part part;
         wuxc::Grid icon{nullptr};
@@ -4600,6 +4691,7 @@ private:
         button->icon.Children().Append(button->number);
         auto border = button->part.Make(index + 1, button->icon, L"Connect");
         border.Width(36);
+        SetRoom(button->part);
         button->part.onHover = [this, index](bool entered) { OnButtonHover(index, entered); };
         button->part.onPress = [this]() {
             StopHoverTimer();
@@ -4839,6 +4931,11 @@ private:
 
     WidgetContent content_;
     wuxc::StackPanel row_{nullptr};
+    wuxc::Viewbox fit_{nullptr};  // Holds row_, scaling it down on a taskbar too short for it.
+    wux::FrameworkElement::Loaded_revoker loadedRevoker_;
+    wux::FrameworkElement::Unloaded_revoker unloadedRevoker_;
+    wux::FrameworkElement::SizeChanged_revoker frameSizeRevoker_;
+    double room_ = kRoom;  // Above and below the parts, for the taskbar's height.
     TaskbarXaml::Part connection_;
     wuxc::FontIcon computerIcon_{nullptr};
     wuxc::TextBlock title_{nullptr};

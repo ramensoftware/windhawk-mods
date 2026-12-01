@@ -1,3 +1,7 @@
+## 1.5.1 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d90b99749839629f45865ce2159c0fdb05dc9ef7/mods/taskbar-rdp-launcher.wh.cpp))
+
+* On a taskbar made shorter (with Taskbar height and icon size, say), the widget fits it, and no longer moves the notification area's icons down.
+
 ## 1.5.0 ([Nov 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/65ff3f1ef0c3fccd7987974b45a4fe4fba802057/mods/taskbar-rdp-launcher.wh.cpp))
 
 * **Position** in the right-click menu moves the widget, like the **Position** setting; whichever you changed last is used.

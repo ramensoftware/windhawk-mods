@@ -1,3 +1,11 @@
+## 1.6.0 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ac512658e0f99cc41c6da2b66c61ec8c125b2f6f/mods/taskbar-audio-flipper.wh.cpp))
+
+* On a taskbar made shorter (with Taskbar height and icon size, say), the widget fits it, and no longer moves the notification area's icons down.
+* **Icon size** in the right-click menu makes the icons smaller or larger.
+* **Change icons…** can give each output or input an icon of its own, which it keeps while muted, struck through. **Change device icons…** in the Output and Input submenus opens it.
+* **Change volume by scrolling** in the menu turns scrolling over the widget off.
+* The icon picker keeps its glyphs in view, and opens at the chosen icon's glyph.
+
 ## 1.5.0 ([Nov 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b84c547aa1792f8da203658b97e95ce84c60c987/mods/taskbar-audio-flipper.wh.cpp))
 
 * **Icons only** in the right-click menu shows just the icons, without the device names, volume levels and bars. Switching the output or input then shows its name in a popup for a moment.

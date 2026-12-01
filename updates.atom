@@ -2,12 +2,44 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-01T15:04:06.000Z</updated>
+    <updated>2026-12-01T18:00:47.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar RDP Launcher 1.5.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-rdp-launcher#d90b99749839629f45865ce2159c0fdb05dc9ef7</id>
+        <link href="https://windhawk.net/mods/taskbar-rdp-launcher"/>
+        <updated>2026-12-01T18:00:47.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>On a taskbar made shorter (with Taskbar height and icon size, say), the widget fits it, and no longer moves the notification area's icons down.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Lucidic15</name>
+            <uri>https://github.com/Lucidic15</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Audio Flipper 1.6.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-audio-flipper#ac512658e0f99cc41c6da2b66c61ec8c125b2f6f</id>
+        <link href="https://windhawk.net/mods/taskbar-audio-flipper"/>
+        <updated>2026-12-01T18:00:39.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>On a taskbar made shorter (with Taskbar height and icon size, say), the widget fits it, and no longer moves the notification area's icons down.</li>
+<li><strong>Icon size</strong> in the right-click menu makes the icons smaller or larger.</li>
+<li><strong>Change icons…</strong> can give each output or input an icon of its own, which it keeps while muted, struck through. <strong>Change device icons…</strong> in the Output and Input submenus opens it.</li>
+<li><strong>Change volume by scrolling</strong> in the menu turns scrolling over the widget off.</li>
+<li>The icon picker keeps its glyphs in view, and opens at the chosen icon's glyph.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Lucidic15</name>
+            <uri>https://github.com/Lucidic15</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Touchpad Swipe Navigation 1.0]]></title>
         <id>https://windhawk.net/mods/explorer-touchpad-swipe-nav#f01f981cfc126e4b40faffa469e48c9ebe62e27b</id>
@@ -576,43 +608,6 @@ want your groups to stay groups everywhere.</li>
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Devices and drives in Explorer Home 1.0.1]]></title>
-        <id>https://windhawk.net/mods/explorer-home-devices#c96bf5d1b4e2b26bde357541374fa13f46c1e7f7</id>
-        <link href="https://windhawk.net/mods/explorer-home-devices"/>
-        <updated>2026-12-01T01:05:21.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix the missing Devices and drives section when Home shows Recommendations.</li>
-<li>Honor known Windows registry overrides for classic context menus and add a manual fallback for other tools.</li>
-<li>Fix a possible File Explorer crash while locating the Home page.</li>
-</ul>
-]]></content>
-        <author>
-            <name>crazyboyybs</name>
-            <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Agenda in Calendar View 1.4]]></title>
-        <id>https://windhawk.net/mods/agenda-in-calendar-view#c972590cfcdda566543a32c2e972e0b5f57a0fcb</id>
-        <link href="https://windhawk.net/mods/agenda-in-calendar-view"/>
-        <updated>2026-12-01T01:05:16.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add instructions on how to add Apple Calendar (#7709)</li>
-<li>Hide all-day tag (#6393)</li>
-<li>Add &quot;None&quot; colour option to allow hiding sources from event counter in date picker (#6401)</li>
-<li>Remember calendar state across restarts (#6345)</li>
-<li>Add collapse button for notification area (#5730)</li>
-<li>Add option to limit length of description (by specifying maximum number of lines to show)</li>
-<li>Fix agenda causing the entire notification flyout to get cut off (when event list is long)</li>
-<li>Added note to README that the mod downloads only the .ics URLs the user enters as sources, nothing else is sent, and it's unchanged from v1.3.</li>
-</ul>
-]]></content>
-        <author>
-            <name>lonfro</name>
-            <uri>https://github.com/lonfro</uri>
         </author>
     </entry>
 </feed>

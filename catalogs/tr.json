@@ -10531,7 +10531,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 1, 2, 15],
         "ratingUsers": 18,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 0.022157223414259603,
         "updated": 1793239513000,
         "users": 263
@@ -18811,7 +18811,7 @@
         "ratingUsers": 9,
         "reviews": 0,
         "trendingSorting": 1.8633238683648783,
-        "updated": 1794589205000,
+        "updated": 1796148039000,
         "users": 180
       },
       "metadata": {
@@ -18827,7 +18827,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar Audio Flipper",
-        "version": "1.5.0"
+        "version": "1.6.0"
       }
     },
     "taskbar-auto-hide-custom-activation-area": {
@@ -20802,7 +20802,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1794589211000,
+        "updated": 1796148047000,
         "users": 23
       },
       "metadata": {
@@ -20818,7 +20818,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar RDP Launcher",
-        "version": "1.5.0"
+        "version": "1.5.1"
       }
     },
     "taskbar-recent-focus-highlight": {

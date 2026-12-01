@@ -1083,6 +1083,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/edf77445e10b8bf406a53f4e0fa8bec4402c9289/mods/new-menu.wh.cpp"
       }
     },
+    "pause-on-audio": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796148474740,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796148474740,
+        "users": 0
+      },
+      "metadata": {
+        "author": "pochtaaaa",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32",
+        "description": "Automatically pauses your music player when other applications play audio.",
+        "github": "https://github.com/pochtaaaa",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Pause on Audio",
+        "version": "1.0.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8171",
+      "source": {
+        "sha256": "acc259b95ebe99bccc9e28de1a8438c1c4b51357286116d72f89b569ed49433c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
+      }
+    },
     "per-monitor-taskbar-peek": {
       "details": {
         "defaultSorting": 0,
