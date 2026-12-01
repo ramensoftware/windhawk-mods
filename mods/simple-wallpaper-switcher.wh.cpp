@@ -53,7 +53,7 @@ Choose the monitor under the pointer, all monitors, or a single wallpaper spanni
 
 Choose an effect such as Fade, Wave, Iris, or Split Reveal, or use **Random**. If you choose another wallpaper during a transition, the animation retargets to the latest selection.
 
-The last wallpaper applied stays in Windows after you disable or remove the mod.
+The last wallpaper and any fit applied by the mod stay in Windows after you disable or remove the mod. Keep Windows setting preserves the current fit unless you choose the Span target.
 
 ## Default shortcuts
 
@@ -77,34 +77,34 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
 
 // ==WindhawkModSettings==
 /*
+- wallpaperFolder: ""
+  $name: Wallpaper folder
+  $description: Folder containing the images shown in the picker.
+- toggleHotkey: "ctrl+alt+w"
+  $name: Open picker hotkey
+  $description: Shortcut such as ctrl+alt+w, ctrl+shift+f1, or alt+space. Leave empty to disable it.
+- wallpaperTransition: random
+  $name: Wallpaper transition
+  $description: Animation used when applying a different wallpaper.
+  $options:
+    - none: None
+    - random: Random (avoid repeating the previous effect)
+    - fade: Fade
+    - iris: Iris (random opening or closing)
+    - slide: Slide
+    - zoom: Zoom
+    - wipe: Wipe (random direction)
+    - dissolve: Dissolve
+    - blur-fade: Blur Fade
+    - split-reveal: Split Reveal (random orientation)
+    - wave: Wave (random direction)
 - General:
-  - WallpaperFolder: ""
-    $name: Wallpaper folder
-    $description: Folder containing the images shown in the picker.
   - Interface: grid
     $name: Picker view
     $description: Choose a continuously browsable Gallery or Carousel. Each view keeps its own layout and material settings below.
     $options:
       - grid: Gallery
       - carousel: Carousel
-  - OpenHotkey: "ctrl+alt+w"
-    $name: Open picker hotkey
-    $description: Shortcut such as ctrl+alt+w, ctrl+shift+f1, or alt+space. Leave empty to disable it.
-  - WallpaperTransition: random
-    $name: Wallpaper transition
-    $description: Animation used when applying a different wallpaper.
-    $options:
-      - none: None
-      - random: Random (avoid repeating the previous effect)
-      - fade: Fade
-      - iris: Iris (random opening or closing)
-      - slide: Slide
-      - zoom: Zoom
-      - wipe: Wipe (random direction)
-      - dissolve: Dissolve
-      - blur-fade: Blur Fade
-      - split-reveal: Split Reveal (random orientation)
-      - wave: Wave (random direction)
 - Appearance:
   - Theme: system
     $name: Theme
@@ -141,7 +141,7 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
   - ShowNavigationHelpers: true
     $name: Show navigation helpers
     $description: Show the entire picker helper section, including navigation hints, current view and transition, and their shortcut keycaps.
-- Grid:
+- Picker:
   - Style: grid
     $name: Gallery style
     $description: Choose a regular thumbnail grid or Honeycomb. Compact Gallery keeps its fixed rectangular layout.
@@ -252,10 +252,11 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
       - monitor-under-cursor: Monitor under cursor
       - all-monitors: All monitors
       - span: Span across monitors
-  - WallpaperFit: fill
+  - WallpaperFit: keep
     $name: Wallpaper fit
     $description: Windows applies this positioning mode system-wide. Span target overrides this with Span.
     $options:
+      - keep: Keep Windows setting
       - fill: Fill
       - fit: Fit
       - stretch: Stretch
@@ -396,6 +397,7 @@ constexpr UINT kTrayWallpaperFitMenu = 2041;
 constexpr UINT kTrayTargetMonitorUnderCursor = 2042;
 constexpr UINT kTrayTargetAllMonitors = 2043;
 constexpr UINT kTrayTargetSpan = 2044;
+constexpr UINT kTrayFitKeep = 2063;
 constexpr UINT kTrayFitFill = 2045;
 constexpr UINT kTrayFitFit = 2046;
 constexpr UINT kTrayFitStretch = 2047;
@@ -454,12 +456,11 @@ const GUID kTrayIconGuid = {
 constexpr UINT kGalleryClick = WM_APP + 16;
 constexpr UINT kTrayXamlMenuClosed = WM_APP + 17;
 constexpr UINT kDismissTrayXamlMenu = WM_APP + 18;
+constexpr UINT kPickerWheel = WM_APP + 19;
 constexpr UINT_PTR kTrayFlyoutThemeTimer = 0xB74B;
 constexpr int kNoGalleryTarget = -1;
-constexpr int kGallerySearch = -2;
 constexpr int kGalleryDismiss = -3;
 int g_pressedGalleryTarget = kNoGalleryTarget;
-std::array<bool, 5> g_galleryConsumedButtons{};
 constexpr UINT kReloadSettings = WM_APP + 10;
 constexpr UINT kWallpaperChangeDone = WM_APP + 11;
 constexpr UINT kImageListReady = WM_APP + 12;
@@ -944,7 +945,6 @@ bool g_breadcrumbMenuDismissActive = false;
 bool g_breadcrumbMenuCursorEntered = false;
 POINT g_breadcrumbMenuDismissAnchor{};
 HHOOK g_breadcrumbMenuMouseHook = nullptr;
-HHOOK g_pickerMouseHook = nullptr;
 ULONGLONG g_breadcrumbMenuOutsideSince = 0;
 int g_suppressedBreadcrumbClickSegment = -1;
 ULONGLONG g_suppressBreadcrumbClickUntil = 0;
@@ -980,6 +980,7 @@ bool g_searchButtonClickHandled = false;
 bool g_folderUnavailable;
 bool g_imageScanInProgress;
 std::atomic<std::uint64_t> g_folderGeneration{0};
+std::atomic<std::uint64_t> g_scanGeneration{0};
 struct CachedThumbnailPage {
     size_t page;
     std::vector<HBITMAP> bitmaps;
@@ -1133,6 +1134,7 @@ enum class WallpaperTarget {
 };
 
 enum class WallpaperFit {
+    Keep,
     Fill,
     Fit,
     Stretch,
@@ -1141,7 +1143,7 @@ enum class WallpaperFit {
 };
 
 WallpaperTarget g_wallpaperTarget = WallpaperTarget::MonitorUnderCursor;
-WallpaperFit g_wallpaperFit = WallpaperFit::Fill;
+WallpaperFit g_wallpaperFit = WallpaperFit::Keep;
 int g_trayWallpaperTargetOverride = -1;
 int g_trayWallpaperFitOverride = -1;
 struct SlideshowInterval {
@@ -1175,7 +1177,7 @@ struct WallpaperTargetRequest {
     int splitRevealDirection = 0;
     std::uint64_t generation = 0;
     WallpaperTarget target = WallpaperTarget::MonitorUnderCursor;
-    WallpaperFit fit = WallpaperFit::Fill;
+    WallpaperFit fit = WallpaperFit::Keep;
     RECT monitor{};
 };
 SRWLOCK g_wallpaperRequestLock = SRWLOCK_INIT;
@@ -1237,8 +1239,6 @@ int HitTestGridCanvas(POINT pickerPoint);
 int HitTestGridCanvasAtCursor();
 int HoneycombPitchXForArea(const RECT& area);
 void StepRandomImage();
-void UpdatePickerMouseHook();
-void RemovePickerMouseHook();
 size_t DisplayImageCount();
 void RebuildSearchResults(bool invalidateThumbnailGeneration = true,
                           bool selectFirstResult = false);
@@ -1335,17 +1335,6 @@ std::wstring ReadConfiguredStringSetting(PCWSTR name) {
     return value;
 }
 
-std::wstring ReadConfiguredStringSetting(PCWSTR name,
-                                         PCWSTR legacyName) {
-    PCWSTR setting = Wh_GetStringSetting(name);
-    if (setting) {
-        std::wstring value(setting);
-        Wh_FreeStringSetting(setting);
-        return value;
-    }
-    return ReadConfiguredStringSetting(legacyName);
-}
-
 struct ThemeColors {
     unsigned background;
     unsigned surface;
@@ -1380,7 +1369,7 @@ COLORREF QuickEditActiveFillColor() {
     return MixThemeColors(g_background, g_accent, 42);
 }
 
-bool IsWindowsLightMode() {
+bool IsWindowsLightMode(PCWSTR valueName = L"AppsUseLightTheme") {
     HKEY key = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER,
                       L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -1390,7 +1379,7 @@ bool IsWindowsLightMode() {
     DWORD value = 0;
     DWORD valueSize = sizeof(value);
     const LONG result = RegQueryValueExW(
-        key, L"AppsUseLightTheme", nullptr, nullptr,
+        key, valueName, nullptr, nullptr,
         reinterpret_cast<BYTE*>(&value), &valueSize);
     RegCloseKey(key);
     return result == ERROR_SUCCESS && value != 0;
@@ -1589,12 +1578,9 @@ bool ParseHotkeyChord(const std::wstring& value, HotkeyBinding* binding) {
     return true;
 }
 
-HotkeyBinding ReadHotkeySetting(PCWSTR settingName, PCWSTR legacySettingName,
+HotkeyBinding ReadHotkeySetting(PCWSTR settingName,
                                 PCWSTR defaultValue, PCWSTR label) {
     PCWSTR setting = Wh_GetStringSetting(settingName);
-    if (!setting && legacySettingName) {
-        setting = Wh_GetStringSetting(legacySettingName);
-    }
     const std::wstring value = setting ? setting : defaultValue;
     if (setting) Wh_FreeStringSetting(setting);
     HotkeyBinding binding{};
@@ -1606,15 +1592,7 @@ HotkeyBinding ReadHotkeySetting(PCWSTR settingName, PCWSTR legacySettingName,
 }
 
 void LoadHotkeySetting() {
-    PCWSTR setting = Wh_GetStringSetting(L"General.OpenHotkey");
-    if (!setting) {
-        setting = Wh_GetStringSetting(L"toggleHotkey");
-    }
-    const std::wstring value = setting ? setting : L"ctrl+alt+w";
-    if (setting) {
-        Wh_FreeStringSetting(setting);
-    }
-
+    const auto value = ReadConfiguredStringSetting(L"toggleHotkey");
     HotkeyBinding openHotkey{};
     if (!ParseHotkeyChord(value, &openHotkey)) {
         Wh_Log(L"Invalid toggleHotkey setting; using Ctrl+Alt+W");
@@ -1624,31 +1602,31 @@ void LoadHotkeySetting() {
     g_hotkeyModifiers = openHotkey.modifiers;
     g_hotkeyKey = openHotkey.key;
     g_nextWallpaperHotkey = ReadHotkeySetting(
-        L"Hotkeys.NextWallpaperHotkey", L"General.NextWallpaperHotkey",
+        L"Hotkeys.NextWallpaperHotkey",
         L"ctrl+alt+n", L"Next wallpaper");
     g_previousWallpaperHotkey = ReadHotkeySetting(
-        L"Hotkeys.PreviousWallpaperHotkey", L"General.PreviousWallpaperHotkey",
+        L"Hotkeys.PreviousWallpaperHotkey",
         L"ctrl+alt+p", L"Previous wallpaper");
     g_randomWallpaperHotkey = ReadHotkeySetting(
-        L"Hotkeys.RandomWallpaperHotkey", L"General.RandomWallpaperHotkey",
+        L"Hotkeys.RandomWallpaperHotkey",
         L"ctrl+alt+r", L"Random wallpaper");
     g_pickerQuickEditHotkey = ReadHotkeySetting(
-        L"Hotkeys.QuickEdit", L"PickerHotkeys.QuickEdit",
+        L"Hotkeys.QuickEdit",
         L"ctrl+shift+e", L"Quick Edit");
     g_pickerViewHotkey = ReadHotkeySetting(
-        L"Hotkeys.View", L"PickerHotkeys.View",
+        L"Hotkeys.View",
         L"ctrl+shift+v", L"Picker view");
     g_pickerCategoryHotkey = ReadHotkeySetting(
-        L"Hotkeys.Category", L"PickerHotkeys.Category",
+        L"Hotkeys.Category",
         L"ctrl+shift+alt+v", L"Picker category");
     g_wallpaperTransitionHotkey = ReadHotkeySetting(
-        L"Hotkeys.WallpaperTransition", L"PickerHotkeys.WallpaperTransition",
+        L"Hotkeys.WallpaperTransition",
         L"ctrl+shift+t", L"Wallpaper transition");
     g_chooseFolderHotkey = ReadHotkeySetting(
-        L"Hotkeys.ChooseFolder", L"PickerHotkeys.ChooseFolder",
+        L"Hotkeys.ChooseFolder",
         L"ctrl+shift+f", L"Choose folder");
     g_openFolderHotkey = ReadHotkeySetting(
-        L"Hotkeys.OpenFolder", L"PickerHotkeys.OpenFolder",
+        L"Hotkeys.OpenFolder",
         L"ctrl+shift+o", L"Open folder");
 }
 
@@ -1721,11 +1699,11 @@ bool RegisterPickerHotkey(HWND hwnd) {
 void EnsurePickerCycleStateInitialized() {
     if (g_pickerCycleStateInitialized) return;
 
-    g_lastGridCycleStyle = ReadConfiguredStringSetting(L"Grid.Style");
+    g_lastGridCycleStyle = ReadConfiguredStringSetting(L"Picker.Style");
     if (g_lastGridCycleStyle != L"hexagons") {
         g_lastGridCycleStyle = L"grid";
     }
-    g_lastGridCycleLayout = ReadConfiguredStringSetting(L"Grid.Layout");
+    g_lastGridCycleLayout = ReadConfiguredStringSetting(L"Picker.Layout");
     if (g_lastGridCycleLayout != L"fullscreen") {
         g_lastGridCycleLayout = L"compact";
     }
@@ -1734,10 +1712,6 @@ void EnsurePickerCycleStateInitialized() {
     }
 
     g_lastCarouselCycleStyle = ReadConfiguredStringSetting(L"Carousel.Style");
-    if (g_lastCarouselCycleStyle.empty()) {
-        g_lastCarouselCycleStyle =
-            ReadConfiguredStringSetting(L"Picker.CarouselStyle");
-    }
     static constexpr std::array<PCWSTR, 7> carouselStyles = {
         L"cover-flow", L"deck", L"flow", L"strip", L"fan", L"slant",
         L"cards"};
@@ -1971,21 +1945,20 @@ bool HandlePickerUiHotkey(UINT key) {
 void LoadSettings() {
     g_showNavigationHelpers = Wh_GetIntSetting(L"Appearance.ShowNavigationHelpers") != 0;
     const std::wstring pickerInterface =
-        ReadConfiguredStringSetting(L"General.Interface",
-                                    L"Picker.Interface");
+        ReadConfiguredStringSetting(L"General.Interface");
     const std::wstring activePickerInterface =
         g_trayPickerViewOverride.empty() ? pickerInterface
                                          : g_trayPickerViewOverride;
     g_carouselInterface = activePickerInterface == L"carousel";
     const std::wstring gridLayout = g_trayGridLayoutOverride.empty()
-        ? ReadConfiguredStringSetting(L"Grid.Layout")
+        ? ReadConfiguredStringSetting(L"Picker.Layout")
         : g_trayGridLayoutOverride;
     const std::wstring gridStyle = g_trayGridStyleOverride.empty()
-        ? ReadConfiguredStringSetting(L"Grid.Style")
+        ? ReadConfiguredStringSetting(L"Picker.Style")
         : g_trayGridStyleOverride;
     g_hexagonGrid = gridStyle == L"hexagons";
     const std::wstring density = g_trayGalleryDensityOverride.empty()
-        ? ReadConfiguredStringSetting(L"Grid.FullscreenDensity")
+        ? ReadConfiguredStringSetting(L"Picker.FullscreenDensity")
         : g_trayGalleryDensityOverride;
     g_galleryColumns = 4;
     g_galleryRows = 3;
@@ -2006,12 +1979,6 @@ void LoadSettings() {
     std::wstring carouselStyle = g_trayCarouselStyleOverride.empty()
         ? ReadConfiguredStringSetting(L"Carousel.Style")
         : g_trayCarouselStyleOverride;
-    if (carouselStyle.empty()) {
-        // Keep the earlier setting path working for configurations created
-        // before the Carousel section was introduced.
-        carouselStyle =
-            ReadConfiguredStringSetting(L"Picker.CarouselStyle");
-    }
     if (carouselStyle == L"deck") {
         g_carouselStyle = CarouselStyle::Deck;
     } else if (carouselStyle == L"flow") {
@@ -2034,11 +2001,7 @@ void LoadSettings() {
         g_floatingControlPanel = true;
     } else if (g_fullscreenGrid) {
         std::wstring gridControlsLayout =
-            ReadConfiguredStringSetting(L"Grid.ControlsLayout");
-        if (gridControlsLayout.empty()) {
-            gridControlsLayout =
-                ReadConfiguredStringSetting(L"Picker.ControlsLayout");
-        }
+            ReadConfiguredStringSetting(L"Picker.ControlsLayout");
         g_floatingControlPanel = gridControlsLayout == L"floating-panel";
     } else {
         // Compact Grid has a fixed integrated layout; don't consult any of
@@ -2048,7 +2011,7 @@ void LoadSettings() {
     g_floatingPanelStyle = g_carouselInterface
         ? ReadConfiguredStringSetting(L"Carousel.FloatingPanelStyle")
         : g_fullscreenGrid
-            ? ReadConfiguredStringSetting(L"Grid.FloatingPanelStyle")
+            ? ReadConfiguredStringSetting(L"Picker.FloatingPanelStyle")
             : std::wstring(L"full");
     if (g_floatingPanelStyle != L"full" &&
         g_floatingPanelStyle != L"search-only" &&
@@ -2073,7 +2036,7 @@ void LoadSettings() {
         }
     } else {
         g_configuredMaterial =
-            ReadConfiguredStringSetting(L"Grid.PickerMaterial");
+            ReadConfiguredStringSetting(L"Picker.PickerMaterial");
         if (g_configuredMaterial.empty()) {
             // Read the legacy shared value if the Grid setting is unset.
             g_configuredMaterial =
@@ -2101,11 +2064,7 @@ void LoadSettings() {
         }
     } else if (g_fullscreenGrid) {
         g_configuredControlMaterial = ReadConfiguredStringSetting(
-            L"Grid.ControlMaterial");
-        if (g_configuredControlMaterial.empty()) {
-            g_configuredControlMaterial = ReadConfiguredStringSetting(
-                L"Appearance.ControlMaterial");
-        }
+            L"Picker.ControlMaterial");
         if (g_configuredControlMaterial.empty()) {
             g_configuredControlMaterial = L"follow-interface";
         }
@@ -2121,8 +2080,7 @@ void LoadSettings() {
         // The transparent Carousel canvas has no material to follow.
         g_configuredControlMaterial = L"solid";
     }
-    g_pickerPosition = ReadConfiguredStringSetting(L"Grid.Position",
-                                                    L"Picker.Position");
+    g_pickerPosition = ReadConfiguredStringSetting(L"Picker.Position");
     if (g_pickerPosition.empty()) {
         g_pickerPosition = L"center";
     }
@@ -2186,8 +2144,7 @@ void LoadSettings() {
     }
 
     const std::wstring configuredFolder =
-        ReadConfiguredStringSetting(L"General.WallpaperFolder",
-                                    L"wallpaperFolder");
+        ReadConfiguredStringSetting(L"wallpaperFolder");
     const std::wstring folderSnapshotKey =
         UserStorageName(L"wallpaperFolderSettingSnapshot");
     const std::wstring runtimeFolderKey = UserStorageName(L"wallpaperFolder");
@@ -2221,17 +2178,7 @@ void LoadSettings() {
     }
     g_lastSelectedPath = ReadStringSetting(selectedWallpaperKey.c_str());
     LoadHotkeySetting();
-    PCWSTR transitionSetting =
-        Wh_GetStringSetting(L"General.WallpaperTransition");
-    if (!transitionSetting) {
-        transitionSetting = Wh_GetStringSetting(L"wallpaperTransition");
-    }
-    const std::wstring transition = transitionSetting
-                                        ? transitionSetting
-                                        : L"random";
-    if (transitionSetting) {
-        Wh_FreeStringSetting(transitionSetting);
-    }
+    const auto transition = ReadConfiguredStringSetting(L"wallpaperTransition");
     int configuredTransitionMode;
     if (transition.empty() || _wcsicmp(transition.c_str(), L"random") == 0) {
         configuredTransitionMode = 8;
@@ -2265,11 +2212,7 @@ void LoadSettings() {
                            : g_trayTransitionOverride;
 
     const auto readWallpaperSetting = [](PCWSTR name) {
-        auto value = ReadConfiguredStringSetting((std::wstring(L"Wallpaper.") + name).c_str());
-        if (value.empty() || value == L"previous") {
-            return ReadConfiguredStringSetting((std::wstring(L"General.") + name).c_str());
-        }
-        return value;
+        return ReadConfiguredStringSetting((std::wstring(L"Wallpaper.") + name).c_str());
     };
     const std::wstring configuredWallpaperTarget =
         readWallpaperSetting(L"WallpaperTarget");
@@ -2286,8 +2229,10 @@ void LoadSettings() {
 
     const std::wstring configuredWallpaperFit =
         readWallpaperSetting(L"WallpaperFit");
-    int configuredWallpaperFitValue = (int)WallpaperFit::Fill;
-    if (configuredWallpaperFit == L"fit") {
+    int configuredWallpaperFitValue = (int)WallpaperFit::Keep;
+    if (configuredWallpaperFit == L"fill") {
+        configuredWallpaperFitValue = (int)WallpaperFit::Fill;
+    } else if (configuredWallpaperFit == L"fit") {
         configuredWallpaperFitValue = (int)WallpaperFit::Fit;
     } else if (configuredWallpaperFit == L"stretch") {
         configuredWallpaperFitValue = (int)WallpaperFit::Stretch;
@@ -2305,9 +2250,7 @@ void LoadSettings() {
         ? readWallpaperSetting(L"BackgroundMode") == L"slideshow"
         : g_trayBackgroundModeOverride != 0;
     const auto shuffle = ReadConfiguredStringSetting(L"Wallpaper.SlideshowShuffle");
-    const bool configuredShuffle = shuffle.empty() || shuffle == L"previous"
-        ? Wh_GetIntSetting(L"General.SlideshowShuffle") != 0
-        : shuffle == L"on";
+    const bool configuredShuffle = shuffle == L"on";
     g_slideshowShuffle = g_traySlideshowShuffleOverride < 0
         ? configuredShuffle
         : g_traySlideshowShuffleOverride != 0;
@@ -2408,7 +2351,7 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
         bool cancelled = false;
         while (!pendingFolders.empty()) {
             if (g_shuttingDown.load() ||
-                job->generation != g_folderGeneration.load()) {
+                job->generation != g_scanGeneration.load()) {
                 cancelled = true;
                 break;
             }
@@ -2439,7 +2382,7 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
             const size_t prefixLength = pattern.size() - 1;
             do {
                 if (g_shuttingDown.load() ||
-                    job->generation != g_folderGeneration.load()) {
+                    job->generation != g_scanGeneration.load()) {
                     cancelled = true;
                     break;
                 }
@@ -2479,7 +2422,7 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
     }
 
     if (g_shuttingDown.load() ||
-        job->generation != g_folderGeneration.load()) {
+        job->generation != g_scanGeneration.load()) {
         return 0;
     }
 
@@ -2796,6 +2739,7 @@ WCHAR BreadcrumbMenuItemGlyph(UINT itemId) {
         case kTrayBackgroundSlideshow:
         case kTrayBackgroundModeMenu: return 0xE786;
         case kTraySlideshowShuffle: return 0;
+        case kTrayFitKeep: return 0xE91B;
         case kTrayFitFill: return 0xF577;
         case kTrayFitFit: return 0xE73F;
         case kTrayFitStretch: return 0xE740;
@@ -4212,7 +4156,8 @@ void RestartSlideshowCountdown() {
 
 void StartImageScan() {
     RestartSlideshowCountdown();
-    const std::uint64_t generation = ++g_folderGeneration;
+    ++g_folderGeneration;
+    const std::uint64_t generation = ++g_scanGeneration;
     if (g_pickerWindow) {
         KillTimer(g_pickerWindow, kSearchFilterTimer);
         KillTimer(g_pickerWindow, kGridScrollAnimationTimer);
@@ -4586,7 +4531,7 @@ bool GetVirtualDesktopBounds(RECT* bounds) {
 
 winrt::com_ptr<IWICBitmapSource> LoadWallpaperForAllMonitors(
     IWICImagingFactory* factory, PCWSTR path, const RECT& virtualBounds,
-    WallpaperFit fit, COLORREF backgroundColor) {
+    DESKTOP_WALLPAPER_POSITION position, COLORREF backgroundColor) {
     const int width = virtualBounds.right - virtualBounds.left;
     const int height = virtualBounds.bottom - virtualBounds.top;
     constexpr std::uint64_t kMaxCompositePixels = 40000000;
@@ -4637,8 +4582,6 @@ winrt::com_ptr<IWICBitmapSource> LoadWallpaperForAllMonitors(
         }
     }
 
-    const DESKTOP_WALLPAPER_POSITION position =
-        GetWallpaperPosition(WallpaperTarget::AllMonitors, fit);
     for (const RECT& monitor : monitors) {
         const SIZE monitorSize{monitor.right - monitor.left,
                                monitor.bottom - monitor.top};
@@ -4689,24 +4632,6 @@ winrt::com_ptr<IWICBitmapSource> LoadWallpaperForAllMonitors(
     return composite.as<IWICBitmapSource>();
 }
 
-bool SetWallpaperPosition(WallpaperTarget target, WallpaperFit fit) {
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(com) && com != RPC_E_CHANGED_MODE) {
-        return false;
-    }
-    bool result = false;
-    winrt::com_ptr<IDesktopWallpaper> wallpaper;
-    if (SUCCEEDED(CoCreateInstance(CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
-                                   IID_PPV_ARGS(wallpaper.put())))) {
-        result = SUCCEEDED(
-            wallpaper->SetPosition(GetWallpaperPosition(target, fit)));
-    }
-    if (SUCCEEDED(com)) {
-        CoUninitialize();
-    }
-    return result;
-}
-
 bool SetWallpaperForTarget(const RECT& monitor, PCWSTR path,
                            WallpaperTarget target, WallpaperFit fit) {
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -4717,7 +4642,8 @@ bool SetWallpaperForTarget(const RECT& monitor, PCWSTR path,
     winrt::com_ptr<IDesktopWallpaper> wallpaper;
     if (SUCCEEDED(CoCreateInstance(CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
                                    IID_PPV_ARGS(wallpaper.put())))) {
-        const bool positionSet = SUCCEEDED(
+        const bool positionSet =
+            (fit == WallpaperFit::Keep && target != WallpaperTarget::Span) || SUCCEEDED(
             wallpaper->SetPosition(GetWallpaperPosition(target, fit)));
         if (positionSet && target != WallpaperTarget::MonitorUnderCursor) {
             result = SUCCEEDED(wallpaper->SetWallpaper(nullptr, path));
@@ -5404,14 +5330,18 @@ DWORD WINAPI WallpaperChangeThreadProc(void* parameter) {
             return false;
         }
         winrt::com_ptr<IWICBitmapSource> picture;
+        const auto targetPosition =
+            request.fit == WallpaperFit::Keep && request.target != WallpaperTarget::Span
+                ? wallpaperPosition
+                : GetWallpaperPosition(request.target, request.fit);
         if (request.target == WallpaperTarget::AllMonitors) {
             picture = LoadWallpaperForAllMonitors(
                 wic.get(), request.path.c_str(), request.monitor,
-                request.fit, backgroundColor);
+                targetPosition, backgroundColor);
             *loadedRect = {0, 0, (float)size.cx, (float)size.cy};
         } else {
             picture = LoadWallpaperPicture(
-                wic.get(), request.path.c_str(), size, wallpaperPosition,
+                wic.get(), request.path.c_str(), size, targetPosition,
                 loadedRect);
         }
         if (!picture || !canvas.Begin(size)) {
@@ -5782,11 +5712,7 @@ void StartWallpaperChange(int image) {
         Wh_Log(L"Could not identify the virtual desktop bounds");
         return;
     }
-    if (!SetWallpaperPosition(g_wallpaperTarget, g_wallpaperFit)) {
-        Wh_Log(L"Could not set the Windows wallpaper position mode");
-    }
-
-    if (!g_transitionActive &&
+    if (!g_transitionActive && g_wallpaperFit == WallpaperFit::Keep &&
         g_wallpaperTarget == WallpaperTarget::MonitorUnderCursor &&
         IsWallpaperAlreadySet(info.rcMonitor, g_images[image].c_str())) {
         g_currentImage = image;
@@ -6079,240 +6005,133 @@ void ScrollCollectionByWheel(double wheelSteps) {
 
 // A layered gallery can show a card even where Windows routes a click
 // through the picker. Resolve presses against the same visible geometry.
-int GalleryClickTarget(POINT screen) {
-    if ((!g_fullscreenGrid && !g_carouselInterface) || g_quickEditActive ||
-        GetForegroundWindow() != g_pickerWindow || GetCapture()) {
-        return kNoGalleryTarget;
-    }
-    GUITHREADINFO gui{sizeof(gui)};
-    if (!GetGUIThreadInfo(0, &gui) ||
-        (gui.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE))) {
-        return kNoGalleryTarget;
-    }
-    HWND under = WindowFromPoint(screen);
-    HWND root = GetAncestor(under, GA_ROOT);
-    if (g_carouselInterface && root && root != g_pickerWindow &&
-        root != g_pickerInputShield && root != g_pickerBackdropWindow &&
-        root != g_controlPanelBackdropWindow &&
-        root != g_statusPanelBackdropWindow) {
-        WCHAR name[32]{};
-        GetClassNameW(root, name, 32);
-        if (wcscmp(name, L"Progman") && wcscmp(name, L"WorkerW") &&
-            root != GetDesktopWindow() && root != GetShellWindow()) {
-            return kNoGalleryTarget;
-        }
-    }
-    if (under == g_searchEdit && g_searchExpanded) {
-        return kNoGalleryTarget; // Native caret placement and text selection.
-    }
-    RECT bounds{};
-    if (g_folderLabel && IsWindowVisible(g_folderLabel) &&
-        GetWindowRect(g_folderLabel, &bounds) && PtInRect(&bounds, screen)) {
-        if (!IsSearchOnlyFloatingPanel()) {
-            bounds.left = bounds.right - kBreadcrumbSearchButtonWidth -
-                (g_searchExpanded ? kBreadcrumbSearchEditWidth : 0);
-        }
-        return PtInRect(&bounds, screen) ? kGallerySearch : kNoGalleryTarget;
-    }
-    for (HWND control : {g_controlPanel, g_pageLabel}) {
-        if (control && IsWindowVisible(control) &&
-            GetWindowRect(control, &bounds) && PtInRect(&bounds, screen)) {
-            return kNoGalleryTarget;
-        }
-    }
-    if (!g_carouselView || !IsWindowVisible(g_carouselView) ||
-        !GetCarouselLayoutScreenRect(&bounds) || !PtInRect(&bounds, screen) ||
-        !ScreenToClient(g_pickerWindow, &screen)) {
-        return kGalleryDismiss;
-    }
-    const int image = g_carouselInterface
-        ? HitTestCarousel(screen) : HitTestGridCanvas(screen);
-    return image >= 0 ? image : kGalleryDismiss;
-}
+// The hook thread owns this target and only forwards vertical wheel input.
+thread_local HWND g_wheelPickerWindow = nullptr;
 
-LRESULT CALLBACK PickerMouseHookProc(int code, WPARAM message,
-                                     LPARAM lParam) {
-    // The native breadcrumb menu owns input until TrackPopupMenuEx returns.
-    // Let the menu receive the event without hit-testing the cards beneath it.
-    if (code >= 0 && g_breadcrumbMenuDismissActive) {
-        g_pressedGalleryTarget = kNoGalleryTarget;
-        g_honeycombDragActive = false;
-        g_honeycombDragMoved = false;
-        return CallNextHookEx(nullptr, code, message, lParam);
-    }
-    if (code >= 0 && g_pickerWindow && IsWindowVisible(g_pickerWindow)) {
-        const auto* mouse = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
-        if (mouse) {
-            ScopedDpiAwarenessContext dpiContext(
-                DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-            RECT pickerRect{};
-            const bool insidePicker =
-                GetWindowRect(g_pickerWindow, &pickerRect) &&
-                PtInRect(&pickerRect, mouse->pt);
-            const bool fullscreenGallery = g_fullscreenGrid &&
-                !g_carouselInterface && GetForegroundWindow() == g_pickerWindow;
-            if (fullscreenGallery) {
-                // A fully transparent pixel can route input to the app below.
-                // Preserve native input for picker controls and swallow both
-                // halves of any button press that would reach another window.
-                int button = -1;
-                bool down = false;
-                switch (message) {
-                    case WM_LBUTTONDOWN: down = true; [[fallthrough]];
-                    case WM_LBUTTONUP: button = 0; break;
-                    case WM_RBUTTONDOWN: down = true; [[fallthrough]];
-                    case WM_RBUTTONUP: button = 1; break;
-                    case WM_MBUTTONDOWN: down = true; [[fallthrough]];
-                    case WM_MBUTTONUP: button = 2; break;
-                    case WM_XBUTTONDOWN: down = true; [[fallthrough]];
-                    case WM_XBUTTONUP:
-                        button = HIWORD(mouse->mouseData) == XBUTTON1 ? 3 : 4;
-                        break;
-                }
-                if (button >= 0 && !down && g_galleryConsumedButtons[button]) {
-                    g_galleryConsumedButtons[button] = false;
-                    return 1;
-                }
-                if (insidePicker && message == WM_MOUSEHWHEEL) {
-                    return 1;
-                }
-                if (insidePicker && down && button > 0 &&
-                    GetAncestor(WindowFromPoint(mouse->pt), GA_ROOT) !=
-                        g_pickerWindow) {
-                    g_galleryConsumedButtons[button] = true;
-                    return 1;
-                }
-            }
-            if (message == WM_LBUTTONDOWN && insidePicker) {
-                g_pressedGalleryTarget = GalleryClickTarget(mouse->pt);
-                if (UsesHoneycombCanvas() && g_pressedGalleryTarget >= 0) {
-                    g_honeycombDragActive = true;
-                    g_honeycombDragMoved = false;
-                    g_honeycombDragStart = mouse->pt;
-                    ScreenToClient(g_pickerWindow, &g_honeycombDragStart);
-                    g_honeycombDragStartTarget = g_gridScrollTarget;
-                    return 1;
-                }
-                if (g_fullscreenGrid || g_carouselInterface) {
-                    Wh_Log(L"[GalleryClick] press target=%d foreground=%d capture=%d",
-                           g_pressedGalleryTarget, GetForegroundWindow() == g_pickerWindow,
-                           GetCapture() != nullptr);
-                }
-                if (g_pressedGalleryTarget != kNoGalleryTarget) return 1;
-                if (fullscreenGallery &&
-                    GetAncestor(WindowFromPoint(mouse->pt), GA_ROOT) !=
-                        g_pickerWindow) {
-                    g_galleryConsumedButtons[0] = true;
-                    return 1;
-                }
-            }
-            if (message == WM_MOUSEMOVE && g_honeycombDragActive) {
-                POINT point = mouse->pt;
-                ScreenToClient(g_pickerWindow, &point);
-                if (!g_honeycombDragMoved &&
-                    std::abs(point.x - g_honeycombDragStart.x) > 6) {
-                    g_honeycombDragMoved = true;
-                }
-                if (g_honeycombDragMoved) {
-                    RECT canvas{};
-                    if (GetWindowRect(g_carouselView, &canvas)) {
-                        MapWindowPoints(HWND_DESKTOP, g_pickerWindow,
-                                        reinterpret_cast<POINT*>(&canvas), 2);
-                        const int pitchX = HoneycombPitchXForArea(canvas);
-                        const int deltaX = point.x - g_honeycombDragStart.x;
-                        const double target = g_honeycombDragStartTarget -
-                            (double)deltaX / std::max(1, pitchX) *
-                                (double)GridScrollStep();
-                        SetGridScrollTarget(
-                            target, target >= g_gridScrollTarget ? 1 : -1);
-                    }
-                    if (insidePicker) {
-                        UpdateGridHover(HitTestGridCanvas(point));
-                    } else {
-                        UpdateGridHover(-1);
-                    }
-                    return 1;
-                }
-            }
-            if (message == WM_LBUTTONUP && g_honeycombDragActive) {
-                const int pressed = g_pressedGalleryTarget;
-                const bool moved = g_honeycombDragMoved;
-                g_honeycombDragActive = false;
-                g_honeycombDragMoved = false;
-                g_pressedGalleryTarget = kNoGalleryTarget;
-                if (!moved && pressed >= 0 && insidePicker &&
-                    GalleryClickTarget(mouse->pt) == pressed) {
-                    PostMessageW(g_pickerWindow, kGalleryClick, 0, pressed);
-                }
+LRESULT CALLBACK PickerWheelHookProc(int code, WPARAM message, LPARAM data) {
+    if (code == HC_ACTION && message == WM_MOUSEWHEEL &&
+        GetForegroundWindow() == g_wheelPickerWindow &&
+        IsWindowVisible(g_wheelPickerWindow)) {
+        GUITHREADINFO info{sizeof(info)};
+        if (GetGUIThreadInfo(0, &info) &&
+            !(info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE |
+                            GUI_SYSTEMMENUMODE))) {
+            const auto* event = reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
+            if (PostMessageW(g_wheelPickerWindow, kPickerWheel,
+                             MAKEWPARAM(0, HIWORD(event->mouseData)), 0)) {
                 return 1;
             }
-            if (message == WM_LBUTTONUP && g_pressedGalleryTarget != kNoGalleryTarget) {
-                const int pressed = g_pressedGalleryTarget;
-                g_pressedGalleryTarget = kNoGalleryTarget;
-                if (insidePicker && GalleryClickTarget(mouse->pt) == pressed) {
-                    PostMessageW(g_pickerWindow, kGalleryClick, 0, pressed);
-                }
-                return 1;
-            }
-            if (message == WM_MOUSEWHEEL && insidePicker) {
-                const SHORT wheelDelta =
-                    (SHORT)HIWORD(mouse->mouseData);
-                ScrollCollectionByWheel(-(double)wheelDelta / WHEEL_DELTA);
-                // The picker-wide hook owns wheel routing for every view.
-                // Consume the original message so child controls cannot
-                // apply the same wheel event a second time.
-                return 1;
-            }
-            if (message == WM_MOUSEMOVE && !g_carouselInterface) {
-                POINT point = mouse->pt;
-                if (insidePicker && ScreenToClient(g_pickerWindow, &point)) {
-                    UpdateGridHover(HitTestGridCanvas(point));
-                } else {
-                    UpdateGridHover(-1);
-                }
-            }
         }
     }
-    return CallNextHookEx(g_pickerMouseHook, code, message, lParam);
+    return CallNextHookEx(nullptr, code, message, data);
 }
 
-void RemovePickerMouseHook() {
-    g_galleryConsumedButtons.fill(false);
-    g_pressedGalleryTarget = kNoGalleryTarget;
-    g_honeycombDragActive = false;
-    g_honeycombDragMoved = false;
-    if (g_pickerMouseHook) {
-        UnhookWindowsHookEx(g_pickerMouseHook);
-        g_pickerMouseHook = nullptr;
-    }
-}
+struct PickerWheelThreadArgs {
+    HWND picker;
+    HANDLE stop;
+};
 
-void UpdatePickerMouseHook() {
-    if (!g_pickerWindow || !IsWindowVisible(g_pickerWindow)) {
-        RemovePickerMouseHook();
-        return;
-    }
-    if (g_pickerMouseHook) {
-        return;
-    }
-
-    HMODULE hookModule = nullptr;
+DWORD WINAPI PickerWheelThreadProc(void* parameter) {
+    const auto args = *static_cast<const PickerWheelThreadArgs*>(parameter);
+    g_wheelPickerWindow = args.picker;
+    HMODULE module = nullptr;
     if (!GetModuleHandleExW(
             GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                 GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<LPCWSTR>(&PickerMouseHookProc),
-            &hookModule)) {
-        Wh_Log(L"Unable to resolve picker mouse-hook module (error %lu)",
-               GetLastError());
-        return;
+            reinterpret_cast<LPCWSTR>(&PickerWheelHookProc), &module)) {
+        return 0;
     }
+    HHOOK hook = SetWindowsHookExW(WH_MOUSE_LL, PickerWheelHookProc, module, 0);
+    if (!hook) {
+        Wh_Log(L"Unable to install picker wheel routing (error %lu)", GetLastError());
+        return 0;
+    }
+    while (MsgWaitForMultipleObjects(1, &args.stop, FALSE, INFINITE,
+                                     QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
+        MSG message{};
+        // Retrieving messages dispatches the low-level hook callbacks.
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            DispatchMessageW(&message);
+        }
+    }
+    UnhookWindowsHookEx(hook);
+    return 0;
+}
 
-    g_pickerMouseHook = SetWindowsHookExW(
-        WH_MOUSE_LL, PickerMouseHookProc, hookModule, 0);
-    if (!g_pickerMouseHook) {
-        Wh_Log(L"Unable to install picker mouse hook (error %lu)",
-               GetLastError());
+void ResetGalleryPointer() {
+    g_pressedGalleryTarget = kNoGalleryTarget;
+    g_honeycombDragActive = false;
+    g_honeycombDragMoved = false;
+}
+
+bool HandleGalleryPointer(HWND hwnd, UINT message, LPARAM lParam) {
+    if ((!g_fullscreenGrid && !g_carouselInterface) || g_quickEditActive ||
+        g_breadcrumbMenuDismissActive) {
+        return false;
     }
+    if (message == WM_CAPTURECHANGED || message == WM_CANCELMODE) {
+        if (g_pressedGalleryTarget != kNoGalleryTarget) {
+            ResetGalleryPointer();
+            if (GetCapture() == hwnd) ReleaseCapture();
+        }
+        return false;
+    }
+    const bool pressed = message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK;
+    if (!pressed && message != WM_LBUTTONUP && message != WM_MOUSEMOVE) {
+        return false;
+    }
+    POINT point{(short)LOWORD(lParam), (short)HIWORD(lParam)};
+    MapWindowPoints(hwnd, g_pickerWindow, &point, 1);
+    auto hitTarget = [&]() {
+        HWND hit = ChildWindowFromPointEx(
+            g_pickerWindow, point, CWP_SKIPINVISIBLE | CWP_SKIPTRANSPARENT);
+        if (hit && hit != g_pickerWindow && hit != g_carouselView) {
+            return kNoGalleryTarget;
+        }
+        const int image = g_carouselInterface
+            ? HitTestCarousel(point) : HitTestGridCanvas(point);
+        return image >= 0 ? image : kGalleryDismiss;
+    };
+    if (pressed) {
+        const int target = hitTarget();
+        if (target == kNoGalleryTarget) return false;
+        g_pressedGalleryTarget = target;
+        g_honeycombDragActive = UsesHoneycombCanvas() && target >= 0;
+        g_honeycombDragMoved = false;
+        g_honeycombDragStart = point;
+        g_honeycombDragStartTarget = g_gridScrollTarget;
+        SetCapture(hwnd);
+        return true;
+    }
+    if (GetCapture() != hwnd || g_pressedGalleryTarget == kNoGalleryTarget) {
+        return false;
+    }
+    if (message == WM_MOUSEMOVE) {
+        const int dx = point.x - g_honeycombDragStart.x;
+        if (g_honeycombDragActive &&
+            (g_honeycombDragMoved || std::abs(dx) > 6)) {
+            g_honeycombDragMoved = true;
+            RECT canvas{};
+            if (GetClientRect(g_carouselView, &canvas)) {
+                MapWindowPoints(g_carouselView, g_pickerWindow,
+                                reinterpret_cast<POINT*>(&canvas), 2);
+                const int pitch = HoneycombPitchXForArea(canvas);
+                const double target = g_honeycombDragStartTarget -
+                    (double)dx / std::max(1, pitch) * GridScrollStep();
+                SetGridScrollTarget(target, target >= g_gridScrollTarget ? 1 : -1);
+            }
+        }
+        return true;
+    }
+    const int target = g_pressedGalleryTarget;
+    RECT bounds{};
+    GetClientRect(g_pickerWindow, &bounds);
+    const bool activate = !g_honeycombDragMoved &&
+                          PtInRect(&bounds, point) && hitTarget() == target;
+    ResetGalleryPointer();
+    ReleaseCapture();
+    if (activate) PostMessageW(g_pickerWindow, kGalleryClick, 0, target);
+    return true;
 }
 
 void MoveSelection(int delta) {
@@ -6521,14 +6340,6 @@ void ApplyCanvasImage(int image) {
     ApplyImageIndex(image);
 }
 
-void ApplyCanvasImageAtPickerPoint(POINT point) {
-    const int image = UsesHoneycombCanvas()
-        ? HitTestGridCanvas(point)
-        : g_carouselInterface ? HitTestCarousel(point)
-                              : HitTestGridCanvas(point);
-    ApplyCanvasImage(image);
-}
-
 LRESULT CALLBACK TileSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
                                   LPARAM lParam, UINT_PTR, DWORD_PTR) {
     if (message == WM_ERASEBKGND) {
@@ -6551,6 +6362,7 @@ LRESULT CALLBACK TileSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
     if (message == WM_KEYDOWN && HandleSearchShortcut(wParam)) {
         return 0;
     }
+    if (hwnd == g_carouselView && HandleGalleryPointer(hwnd, message, lParam)) return 0;
     const int controlId = GetDlgCtrlID(hwnd);
     if (hwnd == g_carouselView && UsesGridCanvas() &&
         message == WM_MOUSEMOVE) {
@@ -8185,6 +7997,8 @@ LRESULT CALLBACK QuickEditShieldProc(HWND hwnd, UINT message,
     if (message == WM_LBUTTONUP && g_quickEditDragging) {
         g_quickEditDragging = false;
         ReleaseCapture();
+        ScopedDpiAwarenessContext dpiContext(
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         if (g_carouselInterface) {
             POINT cursor{};
             GetCursorPos(&cursor);
@@ -8928,6 +8742,8 @@ void RestoreQuickEditStartingLayout() {
     if (g_quickEditEntryPickerRect.right > g_quickEditEntryPickerRect.left &&
         g_quickEditEntryPickerRect.bottom >
             g_quickEditEntryPickerRect.top) {
+        ScopedDpiAwarenessContext dpiContext(
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         SetWindowPos(g_pickerWindow, nullptr,
                      g_quickEditEntryPickerRect.left,
                      g_quickEditEntryPickerRect.top, 0, 0,
@@ -9066,7 +8882,7 @@ void ShowPicker() {
             SetFocus(g_tiles[slot]);
         }
     }
-    UpdatePickerMouseHook();
+
 }
 
 void TogglePicker() {
@@ -9488,7 +9304,8 @@ bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
                                      g_searchExpanded);
     }
     g_breadcrumbSearchButtonRect = {
-        searchLeft - kBreadcrumbSearchEditWidth - item->rcItem.left, 0,
+        searchLeft - (g_searchExpanded ? kBreadcrumbSearchEditWidth : 0) -
+            item->rcItem.left, 0,
         item->rcItem.right - item->rcItem.left, itemHeight};
     RECT searchButtonPaint{searchLeft, item->rcItem.top + 2,
                            item->rcItem.right - 1,
@@ -12782,6 +12599,8 @@ bool ConfigurePickerBackdrop(HWND hwnd, PCWSTR material) {
 
 LRESULT CALLBACK PickerBackdropProc(HWND hwnd, UINT message, WPARAM wParam,
                                     LPARAM lParam) {
+    if (hwnd == g_pickerInputShield &&
+        HandleGalleryPointer(hwnd, message, lParam)) return 0;
     switch (message) {
         case WM_NCHITTEST:
             return hwnd == g_pickerInputShield ? HTCLIENT : HTTRANSPARENT;
@@ -12835,7 +12654,9 @@ void HidePickerWindow(HWND hwnd) {
     if (!hwnd) {
         return;
     }
-    RemovePickerMouseHook();
+    ResetGalleryPointer();
+    if (GetCapture() == hwnd || GetCapture() == g_carouselView ||
+        GetCapture() == g_pickerInputShield) ReleaseCapture();
     if (g_quickEditActive) {
         TogglePickerQuickEdit();
     }
@@ -13569,7 +13390,13 @@ HICON CreateWallpaperTrayIcon() {
         return nullptr;
     }
     HGDIOBJ oldBitmap = SelectObject(dc, color);
-    const COLORREF tint = GetSysColor(COLOR_BTNTEXT);
+    HIGHCONTRASTW contrast{sizeof(contrast)};
+    const bool highContrast = SystemParametersInfoW(
+        SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+        (contrast.dwFlags & HCF_HIGHCONTRASTON);
+    const COLORREF tint = highContrast ? GetSysColor(COLOR_BTNTEXT)
+        : IsWindowsLightMode(L"SystemUsesLightTheme")
+              ? RGB(0, 0, 0) : RGB(255, 255, 255);
     bool drawn = false;
 
     // Rasterize the Fluent tray glyph directly into its premultiplied-alpha
@@ -13796,7 +13623,7 @@ void SetTrayPickerPresentation(const std::wstring& selectedView,
     LoadSettings();
     RememberActivePickerSubview();
     SetPickerCanvasLayered(g_fullscreenGrid || g_carouselInterface);
-    UpdatePickerMouseHook();
+
     if (g_carouselInterface && !previousCarouselInterface) {
         ResetCarouselPosition();
     } else if (g_carouselInterface &&
@@ -13853,7 +13680,7 @@ void SetTrayPickerPresentation(const std::wstring& selectedView,
                 SetFocus(g_tiles[slot]);
             }
         }
-        UpdatePickerMouseHook();
+
     }
 }
 
@@ -14094,6 +13921,8 @@ LRESULT CALLBACK TrayXamlMenuMouseHookProc(int code, WPARAM message,
         if (pressed) {
             const auto* mouse =
                 reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
+            ScopedDpiAwarenessContext dpiContext(
+                DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             const HWND hit = WindowFromPoint(mouse->pt);
             if (!IsTrayXamlFlyoutWindow(hit)) {
                 PostMessageW(g_hostWindow, kDismissTrayXamlMenu, 0, 0);
@@ -14521,6 +14350,8 @@ bool ShowTrayMenuXaml(HWND hwnd, POINT callbackPoint) {
             L"Wallpaper fit",
             BreadcrumbMenuItemGlyph(kTrayWallpaperFitMenu));
         fitMenu.Items().Append(CreateTrayXamlItem(
+            L"Keep Windows setting", kTrayFitKeep, g_wallpaperFit == WallpaperFit::Keep));
+        fitMenu.Items().Append(CreateTrayXamlItem(
             L"Fill", kTrayFitFill, g_wallpaperFit == WallpaperFit::Fill));
         fitMenu.Items().Append(CreateTrayXamlItem(
             L"Fit", kTrayFitFit, g_wallpaperFit == WallpaperFit::Fit));
@@ -14726,6 +14557,8 @@ void ShowTrayMenuNative(HWND hwnd, POINT callbackPoint) {
 
     HMENU wallpaperFitMenu = CreatePopupMenu();
     if (wallpaperFitMenu) {
+        appendOwnerDrawItem(wallpaperFitMenu, kTrayFitKeep, L"Keep Windows setting",
+                            g_wallpaperFit == WallpaperFit::Keep);
         appendOwnerDrawItem(wallpaperFitMenu, kTrayFitFill, L"Fill",
                             g_wallpaperFit == WallpaperFit::Fill);
         appendOwnerDrawItem(wallpaperFitMenu, kTrayFitFit, L"Fit",
@@ -14854,6 +14687,7 @@ bool RecreateCompactBreadcrumbLabel(HWND parent) {
 
 LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                              LPARAM lParam) {
+    if (HandleGalleryPointer(hwnd, message, lParam)) return 0;
     switch (message) {
         case WM_INITMENUPOPUP:
             if (g_breadcrumbMenuDismissActive) {
@@ -14863,19 +14697,21 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
         case kApplyTrayMenuCorners:
             if (g_breadcrumbMenuDismissActive) ApplyBreadcrumbMenuCorners();
             return 0;
+        case kPickerWheel:
+            if (IsWindowVisible(hwnd) && GetForegroundWindow() == hwnd &&
+                !g_quickEditActive && !g_breadcrumbMenuDismissActive) {
+                ScrollCollectionByWheel(
+                    -(double)GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA);
+            }
+            return 0;
         case kGalleryClick: {
             if (g_breadcrumbMenuDismissActive || !IsWindowVisible(hwnd) ||
                 g_quickEditActive ||
                 (!g_carouselInterface && !g_fullscreenGrid)) return 0;
             const int target = static_cast<int>(lParam);
             if (target == kGalleryDismiss) {
-                // The mouse hook has consumed both halves of this click.
                 HidePickerWindow(hwnd);
-            } else if (target == kGallerySearch) {
-                SetSearchExpanded(true);
-                Wh_Log(L"[GalleryClick] search focus=%d", GetFocus() == g_searchEdit);
             } else if (target >= 0 && static_cast<size_t>(target) < g_images.size()) {
-                Wh_Log(L"[GalleryClick] apply image=%d", target);
                 ApplyCanvasImage(target);
             }
             return 0;
@@ -15004,15 +14840,6 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             return 0;
         }
         case WM_COMMAND:
-            if (LOWORD(wParam) == kCarouselViewId &&
-                HIWORD(wParam) == STN_CLICKED) {
-                POINT cursor{};
-                if (g_carouselView && GetCursorPos(&cursor) &&
-                    ScreenToClient(hwnd, &cursor)) {
-                    ApplyCanvasImageAtPickerPoint(cursor);
-                }
-                return 0;
-            }
             if (LOWORD(wParam) == kSearchEditId &&
                 HIWORD(wParam) == EN_CHANGE) {
                 UpdateSearchFromEdit();
@@ -15628,7 +15455,9 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             KillTimer(hwnd, kGridScrollAnimationTimer);
             g_carouselThumbnailFadeTimerActive = false;
             g_carouselThumbnailFadeDeadline = 0;
-            RemovePickerMouseHook();
+            ResetGalleryPointer();
+            if (GetCapture() == hwnd || GetCapture() == g_carouselView ||
+                GetCapture() == g_pickerInputShield) ReleaseCapture();
             g_carouselAnimationActive = false;
             for (HWND tile : g_tiles) {
                 if (tile) {
@@ -15803,7 +15632,7 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
         case kImageListReady: {
             std::unique_ptr<ImageScanResult> result(
                 (ImageScanResult*)lParam);
-            if (result->generation == g_folderGeneration.load()) {
+            if (result->generation == g_scanGeneration.load()) {
                 g_imageScanInProgress = false;
                 g_folderUnavailable = result->folderUnavailable;
                 g_images = std::move(result->images);
@@ -15921,7 +15750,7 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
             EnsurePickerCycleStateInitialized();
             RememberActivePickerSubview();
             SetPickerCanvasLayered(g_fullscreenGrid || g_carouselInterface);
-            UpdatePickerMouseHook();
+
             const bool returningToCompactGrid = previousFullscreenGrid &&
                 !g_fullscreenGrid && !g_carouselInterface;
             if (returningToCompactGrid && g_pickerWindow) {
@@ -16208,6 +16037,10 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                         (int)WallpaperTarget::Span;
                     g_wallpaperTarget = WallpaperTarget::Span;
                     return 0;
+                case kTrayFitKeep:
+                    g_trayWallpaperFitOverride = (int)WallpaperFit::Keep;
+                    g_wallpaperFit = WallpaperFit::Keep;
+                    break;
                 case kTrayFitFill:
                     g_trayWallpaperFitOverride = (int)WallpaperFit::Fill;
                     g_wallpaperFit = WallpaperFit::Fill;
@@ -16438,6 +16271,12 @@ DWORD WINAPI UiThreadProc(void*) {
             Wh_Log(L"RegisterHotKey failed; tray icon remains available");
         }
     }
+    HANDLE wheelStop = g_pickerWindow
+        ? CreateEventW(nullptr, TRUE, FALSE, nullptr) : nullptr;
+    PickerWheelThreadArgs wheelArgs{g_pickerWindow, wheelStop};
+    HANDLE wheelThread = wheelStop
+        ? CreateThread(nullptr, 0, PickerWheelThreadProc, &wheelArgs, 0, nullptr)
+        : nullptr;
     SetEvent(g_readyEvent);
 
     MSG message{};
@@ -16458,6 +16297,12 @@ DWORD WINAPI UiThreadProc(void*) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    if (wheelThread) {
+        SetEvent(wheelStop);
+        WaitForSingleObject(wheelThread, INFINITE);
+        CloseHandle(wheelThread);
+    }
+    if (wheelStop) CloseHandle(wheelStop);
     if (g_trayXamlFlyout) {
         try {
             g_trayXamlFlyout.Hide();
