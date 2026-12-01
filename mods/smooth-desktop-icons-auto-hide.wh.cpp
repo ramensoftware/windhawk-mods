@@ -21,6 +21,10 @@ Automatically hides desktop icons when you're not using the desktop and smoothly
 
 *Ripple appearance and hiding from the center and four corners of a desktop filled with neutral Windows icons.*
 
+![Fade and drag-and-drop demo](https://raw.githubusercontent.com/HeyOkay/SmoothDesktopAutoHide/e3dbef46a6b94083301ccb6f2ba49e5b1493a516/assets/demo.gif)
+
+*Dragging a file onto the desktop reveals the icons with a smooth fade-in; they fade out once the desktop loses focus.*
+
 ## Features
 
 - **Auto-hide.** Icons fade out a few seconds after you leave the desktop. The countdown is paused while the desktop is the active surface, so icons never disappear while you're looking at them.
