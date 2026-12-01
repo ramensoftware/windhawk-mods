@@ -16216,6 +16216,7 @@ static HookStage wireView(HMODULE m) {
     Append appendItem = nullptr;
     FramePeerBounds peerBounds = nullptr;
     ShowAt menuShow = nullptr, baseShow = nullptr;
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK viewSymbolHooks[] = {
         {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::get_IsRunning(bool *))"},
          &getRunning,
