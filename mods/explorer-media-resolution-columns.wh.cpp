@@ -1945,6 +1945,7 @@ bool HookWindowsStorageSymbols() {
     }
 
     // clang-format off
+    // windows.storage.dll
     WindhawkUtils::SYMBOL_HOOK windowsStorageDllHooks[] = {
         {
             {LR"(public: virtual long __cdecl CFSFolder::MapColumnToSCID(unsigned int,struct _tagpropertykey *))"},
