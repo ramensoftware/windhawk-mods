@@ -1,14 +1,14 @@
 // ==WindhawkMod==
-// @id razer-battery-indicator
+// @id razer-mouse-control
 // @name Razer Mouse Control
-// @description Native XAML battery widget, DPI and battery OSD, and mouse controls
-// @version 0.9.7.1
+// @description Battery, DPI and polling rate controls for Razer DeathAdder V2 X HyperSpeed
+// @version 0.9.7.2
 // @author Sewo-98
 // @github https://github.com/Sewo-98
 // @license GPL-3.0-or-later
 // @include explorer.exe
-// @architecture amd64
-// @compilerOptions -lhid -lsetupapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lshell32 -lgdi32 -lgdiplus -ladvapi32 -ldwmapi -lshcore
+// @architecture x86-64
+// @compilerOptions -lhid -lsetupapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lgdiplus -ldwmapi -lshcore
 // ==/WindhawkMod==
 
 /*
@@ -64,6 +64,11 @@ Copyright (c) 2015 Tim Theede <pez2001@voyagerproject.de>;
 and uncoil (GPL-3.0-or-later), protocol documentation.
 https://github.com/openrazer/openrazer
 https://uncoil.justinthevoid.com/docs/protocol/
+ARM64 TaskbarHost instruction-layout reference: taskbar-multirow by m417z,
+version 1.2.1, published under the GNU General Public License v3.0.
+https://github.com/ramensoftware/windhawk-mods/blob/78f40bffb1abca521b5d833e58708df50bec028e/mods/taskbar-multirow.wh.cpp#L653-L681
+The ARM64 field checks here are implemented from the documented instruction
+encoding and retain the upstream attribution. Native ARM64 is untested.
 Additional attribution and provenance review:
 https://github.com/Sewo-98/razer-mouse-control/blob/main/THIRD_PARTY_NOTICES.md
 */
@@ -74,7 +79,7 @@ https://github.com/Sewo-98/razer-mouse-control/blob/main/THIRD_PARTY_NOTICES.md
 
 Monitor and control your Razer mouse directly from the Windows 11 taskbar, without requiring Razer Synapse for supported features.
 
-![Razer Mouse Control](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/hero.png)
+![Razer Mouse Control](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.2/assets/hero.png)
 
 ## Compatibility
 
@@ -82,11 +87,11 @@ Currently supported device:
 
 - Razer DeathAdder V2 X HyperSpeed
 - 2.4 GHz USB receiver (VID 1532, PID 009C)
-- Windows 11 x64
+- Windows 11 x64 (tested in earlier versions); native ARM64 (experimental, untested)
 
-Developer-reported regression tests on the supported physical mouse. Previously recorded test environment: Windows 11 Home 26H2 x64, build 26300.10075, Windhawk 1.7.3.
+Developer-reported regression tests for v0.9.7.0/0.9.7.1 on the supported physical mouse. Previously recorded test environment: Windows 11 Home 26H2 x64, build 26300.10075, Windhawk 1.7.3. The v0.9.7.2 cleanup requires a fresh runtime test.
 
-Other Razer devices, Bluetooth connections and ARM64 are not supported by this release. The taskbar host currently relies on x64-specific decoding of the private `TaskbarHost::FrameHeight` prologue; no ARM64 equivalent has been independently verified, so the mod remains amd64-only.
+Other Razer devices and Bluetooth are not supported. Native ARM64 uses an architecture-specific private taskbar decoder and is untested on physical ARM64 hardware. If the expected instruction pattern or object checks fail, the taskbar widget is not attached. Compatibility with every Windows build is not guaranteed.
 
 ## Taskbar indicator
 
@@ -99,7 +104,7 @@ Display your mouse battery level directly on the native Windows taskbar.
 - Automatic battery warning colors.
 - Configurable disconnected-device behavior.
 
-![Taskbar indicator styles](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/taskbar-styles.png)
+![Taskbar indicator styles](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.2/assets/taskbar-styles.png)
 
 ## Interactive control panel
 
@@ -111,7 +116,7 @@ Choose between three panel layouts:
 - Compact
 - Dashboard
 
-![Control panel layouts](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/panel-layouts.png)
+![Control panel layouts](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.2/assets/panel-layouts.png)
 
 ## DPI On-Screen Display
 
@@ -126,7 +131,7 @@ Choose between four OSD layouts:
 
 The DPI OSD supports customizable size, position, duration and visible information, and uses the effective DPI of the monitor nearest the cursor.
 
-![DPI OSD layouts](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/osd-layouts.png)
+![DPI OSD layouts](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.2/assets/osd-layouts.png)
 
 ## Themes and customization
 
@@ -142,7 +147,7 @@ Personalize the appearance of the control panel and OSD using seven visual theme
 
 Choose from fourteen fixed accent colors or Follow Windows, which synchronizes the accent with your current Windows settings.
 
-![Visual themes](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/themes.png)
+![Visual themes](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.2/assets/themes.png)
 
 Glass OSD corners are intentionally square. Available taskbar placements depend on Windows XAML anchors.
 
@@ -155,31 +160,31 @@ Glass OSD corners are intentionally square. Available taskbar placements depend 
 - Explicit hardware writes with readback verification.
 - Optional read-only mode.
 
-![Hardware controls](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/hardware-controls.png)
+![Hardware controls](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.2/assets/hardware-controls.png)
 
 Enable hardware changes and hardware controls to edit mouse settings. Click the pencil icon to open the DPI stage editor.
 
-Avoid simultaneous hardware configuration changes through Razer Synapse or other mouse configuration tools.
+Hardware settings written to the mouse may persist after disabling the mod. Avoid simultaneous hardware configuration changes through Razer Synapse or other mouse configuration tools.
 
 ## Battery notifications
 
 The built-in low-battery warning appears at or below the configurable threshold (15% by default). It uses the selected OSD theme and size and is scheduled to disappear after six seconds. It is re-armed by a confirmed charge recovery or confirmed disconnect/reconnect, not by each poll or settings save.
 
-![Low battery warning in three themes](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/battery-notification.png)
+![Low battery warning in three themes](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.2/assets/battery-notification.png)
 
 *Actual captures with a custom threshold to demonstrate the warning at 33%.*
 
-No new Windows notification identity is registered. On initialization, the mod attempts to remove its exact legacy AUMID registry key.
+The mod does not register a Windows notification sender or modify the notification identity registry. Low-battery warnings do not use Windows toast permissions.
 
 ## Device communication
 
-The worker retains a selected HID handle and filters VID/PID before opening candidate devices. HID arrival/removal notifications assist reconnection; periodic disconnected retries remain enabled as a fallback (default 3 seconds). The default DPI read interval is 200 ms with adaptive polling enabled; existing explicit intervals are preserved. Actual battery-life impact has not been measured.
+The worker retains a selected HID handle and filters VID/PID before opening candidate devices. HID arrival/removal notifications assist reconnection; periodic disconnected retries remain enabled as a fallback (default 3 seconds). The default DPI read interval is 200 ms with adaptive polling enabled; explicitly configured intervals within this mod ID are preserved. Actual battery-life impact has not been measured.
 
 The indicator and OSD also support dynamic battery warning colors.
 
 ## Getting started
 
-1. Enable the mod in Windhawk.
+1. Enable the mod in Windhawk. The mod ID is `razer-mouse-control`. If you installed an earlier development build, disable it first; settings under the old ID are not automatically migrated.
 2. Connect your supported mouse using its USB receiver.
 3. Click the taskbar indicator to open the control panel.
 4. Customize the appearance and behavior in the mod settings.
@@ -205,7 +210,7 @@ Created by Sewo-98 as a personal vibe coding project with ChatGPT and Codex, com
 
 HID protocol references: OpenRazer and uncoil.
 
-Taskbar host discovery approach adapted from Taskbar Media Widget by uMk0.
+Taskbar host discovery approach adapted from Taskbar Media Widget by uMk0. ARM64 instruction-layout reference: taskbar-multirow by m417z (GPLv3).
 
 Licensed under GNU GPL v3.0 or later (GPL-3.0-or-later).
 
@@ -438,7 +443,6 @@ This is an independent community project and is not affiliated with Razer.
 #include <setupapi.h>
 #include <hidsdi.h>
 #include <hidpi.h>
-#include <shellapi.h>
 #include <gdiplus.h>
 #include <dwmapi.h>
 #include <shellscalingapi.h>
@@ -674,7 +678,7 @@ HWND g_osdWindow = nullptr;
 HWND g_osdBackdrop = nullptr;
 bool g_osdGlassActive = false;
 std::wstring g_osdBackdropTheme;
-constexpr wchar_t OSD_BACKDROP_CLASS[] = L"Windhawk_RazerMouseControl_Backdrop097";
+constexpr wchar_t OSD_BACKDROP_CLASS[] = L"Windhawk_RazerMouseControl_Backdrop";
 bool g_osdBackdropClassRegistered = false;
 int g_osdPixelWidth = 0, g_osdPixelHeight = 0;
 int g_osdRenderX = 0, g_osdRenderY = 0;
@@ -697,7 +701,7 @@ ULONG_PTR g_gdiplusToken = 0;
 // ==========================================
 
 using GetTaskbarHost_t =
-    void*(WINAPI*)(void*, void*);
+    void*(WINAPI*)(void*, void**);
 
 using FrameHeight_t =
     int(WINAPI*)(void*);
@@ -716,20 +720,12 @@ HMODULE g_taskbarModule = nullptr;
 // SETTINGS HELPERS
 // ==========================================
 
-std::wstring GetStringSetting(PCWSTR name) {
-    PCWSTR value = Wh_GetStringSetting(name);
-
-    std::wstring result =
-        value ? value : L"";
-
-    if (value)
-        Wh_FreeStringSetting(value);
-
-    return result;
+std::wstring ReadStringSetting(PCWSTR name) {
+    return std::wstring(WindhawkUtils::StringSetting::make(name).get());
 }
 
 void LoadSettings() {
-    g_settings.taskbarPosition = GetStringSetting(L"taskbarPosition");
+    g_settings.taskbarPosition = ReadStringSetting(L"taskbarPosition");
     g_settings.taskbarMarginLeft = std::clamp(Wh_GetIntSetting(L"taskbarMarginLeft"), 0, 32);
     g_settings.taskbarMarginRight = std::clamp(Wh_GetIntSetting(L"taskbarMarginRight"), 0, 32);
     g_settings.taskbarVerticalOffset = std::clamp(Wh_GetIntSetting(L"taskbarVerticalOffset"), -8, 8);
@@ -765,16 +761,16 @@ void LoadSettings() {
     g_settings.notifications =
         Wh_GetIntSetting(L"notifications") != 0;
 
-    g_settings.disconnectedAppearance = GetStringSetting(L"disconnectedAppearance");
+    g_settings.disconnectedAppearance = ReadStringSetting(L"disconnectedAppearance");
     if (g_settings.disconnectedAppearance != L"text" &&
         g_settings.disconnectedAppearance != L"icon")
         g_settings.disconnectedAppearance = L"hide";
 
-    g_settings.batteryColorMode = GetStringSetting(L"batteryColorMode");
+    g_settings.batteryColorMode = ReadStringSetting(L"batteryColorMode");
     g_settings.osdShowBattery = Wh_GetIntSetting(L"osdShowBattery") != 0;
 
     auto appearance =
-        GetStringSetting(L"appearance");
+        ReadStringSetting(L"appearance");
 
     g_settings.appearance = 0;
 
@@ -784,7 +780,6 @@ void LoadSettings() {
         g_settings.appearance = 2;
     else if (appearance == L"both")
         g_settings.appearance = 3;
-    // Legacy vertical style migrates to horizontal mouse + percentage.
 
     g_settings.dpiMonitoring =
         Wh_GetIntSetting(L"dpiMonitoring") != 0;
@@ -803,16 +798,13 @@ void LoadSettings() {
         Wh_GetIntSetting(L"dpiOSDDuration"), 1, 10
     );
 
-    g_settings.osdLayout = GetStringSetting(L"osdLayout");
+    g_settings.osdLayout = ReadStringSetting(L"osdLayout");
     if (g_settings.osdLayout != L"compact" && g_settings.osdLayout != L"fluent" &&
         g_settings.osdLayout != L"minimal") g_settings.osdLayout = L"classic";
-    auto sizePreset = GetStringSetting(L"osdSize");
+    auto sizePreset = ReadStringSetting(L"osdSize");
     g_settings.dpiOSDScale = sizePreset == L"compact" ? 82 : (sizePreset == L"large" ? 120 : 100);
-    g_settings.osdTheme = GetStringSetting(L"osdTheme");
-    g_settings.panelTheme = GetStringSetting(L"panelTheme");
-    // Migrate the removed Transparent Glass preset to Tinted Glass.
-    if (g_settings.osdTheme == L"glass") g_settings.osdTheme = L"tinted";
-    if (g_settings.panelTheme == L"glass") g_settings.panelTheme = L"tinted";
+    g_settings.osdTheme = ReadStringSetting(L"osdTheme");
+    g_settings.panelTheme = ReadStringSetting(L"panelTheme");
     // Normalize unknown choices.
     auto validTheme = [](const std::wstring& theme) {
         return theme == L"tinted" || theme == L"acrylic" ||
@@ -823,7 +815,7 @@ void LoadSettings() {
     if (g_settings.panelTheme != L"match" && !validTheme(g_settings.panelTheme))
         g_settings.panelTheme = L"match";
     g_settings.osdVerticalOffset = std::clamp(Wh_GetIntSetting(L"osdVerticalOffset"), -2000, 2000);
-    g_settings.panelLayout = GetStringSetting(L"panelLayout");
+    g_settings.panelLayout = ReadStringSetting(L"panelLayout");
     if (g_settings.panelLayout != L"compact" && g_settings.panelLayout != L"dashboard")
         g_settings.panelLayout = L"modern";
     g_settings.panelShowName = Wh_GetIntSetting(L"panelShowName") != 0;
@@ -838,7 +830,7 @@ void LoadSettings() {
     g_settings.flyoutWidth = std::clamp(Wh_GetIntSetting(L"flyoutWidth"), 260, 420);
     g_settings.dpiStagesAuto = Wh_GetIntSetting(L"dpiStagesAuto") != 0;
     g_settings.dpiStages.clear();
-    std::wistringstream stageStream(GetStringSetting(L"dpiStages"));
+    std::wistringstream stageStream(ReadStringSetting(L"dpiStages"));
     std::wstring part;
     bool validStages = true;
     while (std::getline(stageStream, part, L',')) {
@@ -868,7 +860,7 @@ void LoadSettings() {
         Wh_GetIntSetting(L"dpiInTooltip") != 0;
 
     auto position =
-        GetStringSetting(L"dpiOSDPosition");
+        ReadStringSetting(L"dpiOSDPosition");
 
     g_settings.dpiOSDPosition = 0;
 
@@ -882,7 +874,7 @@ void LoadSettings() {
         g_settings.dpiOSDPosition = 4;
 
     auto color =
-        GetStringSetting(L"dpiOSDColor");
+        ReadStringSetting(L"dpiOSDColor");
 
     g_settings.dpiOSDColor = 0;
 
@@ -1104,7 +1096,7 @@ HWND g_hidNotifyWindow = nullptr;
 HDEVNOTIFY g_hidNotification = nullptr;
 HINSTANCE g_hidNotifyModule = nullptr;
 bool g_hidNotifyClassRegistered = false;
-constexpr wchar_t HID_NOTIFY_CLASS[] = L"Windhawk_RazerMouseControl_HidNotify097";
+constexpr wchar_t HID_NOTIFY_CLASS[] = L"Windhawk_RazerMouseControl_HidNotify";
 std::atomic<bool> g_hidArrivalPending{false};
 std::atomic<bool> g_hidRemovalPending{false};
 
@@ -2672,7 +2664,7 @@ WPARAM g_uiRequestSequence = 0;
 
 UINT UiMessage() {
     static UINT message = RegisterWindowMessageW(
-        L"Windhawk_RazerBattery_RunOnUiThread");
+        L"Windhawk_RazerMouseControl_RunOnUiThread");
     return message;
 }
 
@@ -2897,6 +2889,8 @@ XamlRoot GetTaskbarXamlRoot(HWND hwnd) {
     if (!host[0])
         return nullptr;
 
+    size_t offset = 0;
+#if defined(_M_X64)
     auto instructions =
         reinterpret_cast<const BYTE*>(
             g_frameHeight
@@ -2916,12 +2910,43 @@ XamlRoot GetTaskbarXamlRoot(HWND hwnd) {
         return nullptr;
     }
 
-    size_t offset = instructions[7];
+    offset = instructions[7];
+
+#elif defined(_M_ARM64)
+    // Reference for the private ARM64 prologue layout:
+    // taskbar-multirow by m417z (GPLv3), pinned in the attribution header.
+    // Decode the instruction fields rather than guessing an object offset.
+    const auto* words = reinterpret_cast<const uint32_t*>(g_frameHeight);
+    if (!IsReadable(words, 4 * sizeof(uint32_t)) ||
+        reinterpret_cast<uintptr_t>(words) % alignof(uint32_t) != 0) {
+        Wh_Log(L"Unreadable ARM64 TaskbarHost::FrameHeight");
+        return nullptr;
+    }
+    const uint32_t load = words[3];
+    // PACIBSP; STP FP,LR,[SP,#imm]!; MOV FP,SP; LDR Xt,[X0,#imm]!
+    const bool knownPrologue =
+        words[0] == 0xD503237Fu &&
+        (words[1] & 0xFFC07FFFu) == 0xA9807BFDu &&
+        words[2] == 0x910003FDu &&
+        (load & 0xFFE00FE0u) == 0xF8400C00u;
+    // LDR pre-index uses a signed imm9. Accept only nonnegative, naturally
+    // aligned offsets; a negative offset must never become a large size_t.
+    const uint32_t immediate = (load >> 12) & 0x1FFu;
+    if (!knownPrologue || (immediate & 0x100u) != 0 ||
+        immediate % alignof(void*) != 0) {
+        Wh_Log(L"Unsupported ARM64 TaskbarHost::FrameHeight layout");
+        return nullptr;
+    }
+    offset = immediate;
+#else
+#error Unsupported architecture
+#endif
 
     auto address =
         static_cast<BYTE*>(host[0]) + offset;
 
-    if (!IsReadable(address, sizeof(::IUnknown*)))
+    if (reinterpret_cast<uintptr_t>(address) % alignof(void*) != 0 ||
+        !IsReadable(address, sizeof(::IUnknown*)))
         return nullptr;
 
     auto unknown =
@@ -3630,6 +3655,14 @@ void DestroyControlPanel() {
     g_panelCharge = nullptr; g_panelRefresh = nullptr;
     g_panelChargeFilled=nullptr; g_panelChargeRest=nullptr; g_panelChargeValue=-1;
     g_panelStages.clear();
+    // These five XAML containers have no_destroy to avoid releasing WinRT
+    // objects under the loader lock at process exit. Free their backing
+    // storage explicitly here, on the owning taskbar UI thread, as well.
+    decltype(g_panelButtons){}.swap(g_panelButtons);
+    decltype(g_panelPollRateButtons){}.swap(g_panelPollRateButtons);
+    decltype(g_panelPollRateLabels){}.swap(g_panelPollRateLabels);
+    decltype(g_panelStageInputs){}.swap(g_panelStageInputs);
+    decltype(g_panelStageLabels){}.swap(g_panelStageLabels);
 }
 
 ControlTemplate CreateStablePanelButtonTemplate() {
@@ -4499,17 +4532,6 @@ bool AttachWidget(HWND hwnd) {
     return false;
 }
 
-// Remove the exact per-user AUMID key created by releases <= 0.9.6.5.
-// This version does not register a toast identity or write notification keys.
-void CleanupLegacyNotificationIdentity() {
-    constexpr wchar_t keyPath[] =
-        L"Software\\Classes\\AppUserModelId\\Windhawk.RazerMouseControl";
-    const LSTATUS result = RegDeleteTreeW(HKEY_CURRENT_USER, keyPath);
-    if (result != ERROR_SUCCESS && result != ERROR_FILE_NOT_FOUND &&
-        result != ERROR_PATH_NOT_FOUND)
-        Wh_Log(L"Legacy notification identity cleanup failed: %ld", result);
-}
-
 void CheckBatteryWarning(int battery) {
     if (battery < 0)
         return;
@@ -5001,8 +5023,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
                         g_batteryDisconnectConfirmed = false;
                     }
 
-                    // Fixed in v0.5:
-                    // Wh_Log requires a literal format.
                     if (hasConnectedBefore) {
                         Wh_Log(L"Mouse reconnected");
                     } else {
@@ -5446,7 +5466,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
 // ==========================================
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Razer Mouse Control v0.9.7.1 initializing");
+    Wh_Log(L"Razer Mouse Control v0.9.7.2 initializing");
 
     HWND shell = GetShellWindow();
 
@@ -5461,7 +5481,6 @@ BOOL Wh_ModInit() {
             return FALSE;
     }
 
-    CleanupLegacyNotificationIdentity();
 
     g_unloading = false;
     g_settingsChanged = false;
@@ -5634,9 +5653,8 @@ void Wh_ModUninit() {
     }
 
     g_taskbarWnd = nullptr;
-    CleanupLegacyNotificationIdentity();
 
     Wh_Log(
-        L"Razer Mouse Control v0.9.7.1 stopped"
+        L"Razer Mouse Control v0.9.7.2 stopped"
     );
 }
