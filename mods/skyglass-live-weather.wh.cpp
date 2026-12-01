@@ -10,7 +10,7 @@
 // @include         explorer.exe
 // @architecture    x86-64
 // @license         MIT
-// @compilerOptions -ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -loleaut32 -lruntimeobject -lwindowsapp -lshcore -luser32 -lgdi32 -lversion -lpowrprof
+// @compilerOptions -ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -81,16 +81,32 @@ Your taskbar becomes a window to the real sky outside.
 * No functions are hooked: the mod only reads the taskbar layout, so it doesn't
   interfere with mods that hook the taskbar code.
 
-## Location and privacy
+## Location, privacy and network
 
-Coordinates are rounded to ~5 km before they leave your computer. Services
-used, without any API keys:
+Coordinates are rounded to ~5 km (0.05°) before they leave your computer. No
+API keys, no accounts. While the mod is enabled it makes these requests:
 
-* [Open-Meteo](https://open-meteo.com) — weather forecast and city search (CC BY 4.0).
-* [NOAA SWPC](https://www.swpc.noaa.gov) — geomagnetic Kp index for auroras (no location sent).
-* [BigDataCloud](https://www.bigdatacloud.com) — city name for automatic location
-  (can be turned off with "Show city name").
+* [Open-Meteo](https://open-meteo.com) forecast (CC BY 4.0): sends the rounded
+  coordinates. At start, every 10 minutes, after waking from sleep, on refresh
+  (right-click menu or F5 in the panel), on a settings change and when the
+  panel is opened with data older than 5 minutes; every 2 minutes while it
+  fails. Always on — it's the weather itself.
+* [NOAA SWPC](https://www.swpc.noaa.gov) geomagnetic Kp index (for auroras):
+  sends nothing, a plain download. At most once an hour, together with a
+  forecast request. Always on.
+* [Open-Meteo](https://open-meteo.com) city search: sends the text of the
+  "City" setting and the UI language. Only in "City" mode: at start, every 30
+  minutes, on refresh, a settings change or waking from sleep.
+* [BigDataCloud](https://www.bigdatacloud.com) city name: sends the rounded
+  coordinates and the UI language. Only in "Automatic" mode with "Show city
+  name" on, when the location changes. Turn off "Show city name" to stop it.
 
+In "Automatic" mode the mod asks the Windows location service for the position
+every 30 minutes, so Windows may show the location-in-use icon and list Windows
+Explorer under recent location activity. Use "City" mode to avoid it.
+
+The forecast is cached in the mod's storage folder so that the capsule shows
+something right after Explorer starts.
 ## Languages and units
 
 English and Russian, chosen from your Windows language by default. Units
@@ -134,15 +150,22 @@ Bug reports and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/Ev
   $name: Language
   $name:ru-RU: Язык
   $options:
-  - auto: Same as Windows / Как в Windows
+  - auto: Same as Windows
+  - en: English
+  - ru: Русский
+  $options:ru-RU:
+  - auto: Как в Windows
   - en: English
   - ru: Русский
 - locationMode: auto
   $name: Location
   $name:ru-RU: Местоположение
   $options:
-  - auto: Automatic (Windows location) / Автоматически
-  - city: City from the setting below / Город из настройки ниже
+  - auto: Automatic (Windows location)
+  - city: City from the setting below
+  $options:ru-RU:
+  - auto: Автоматически (геолокация Windows)
+  - city: Город из настройки ниже
 - city: ""
   $name: City
   $name:ru-RU: Город
@@ -157,25 +180,39 @@ Bug reports and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/Ev
   $name: Temperature
   $name:ru-RU: Температура
   $options:
-  - auto: By region / По региону
+  - auto: By region
+  - c: °C
+  - f: °F
+  $options:ru-RU:
+  - auto: По региону
   - c: °C
   - f: °F
 - windUnit: auto
   $name: Wind speed
   $name:ru-RU: Скорость ветра
   $options:
-  - auto: By region / По региону
+  - auto: By region
   - ms: m/s
   - kmh: km/h
   - mph: mph
+  $options:ru-RU:
+  - auto: По региону
+  - ms: м/с
+  - kmh: км/ч
+  - mph: миль/ч
 - pressureUnit: auto
   $name: Pressure
   $name:ru-RU: Давление
   $options:
-  - auto: By region / По региону
+  - auto: By region
   - mmhg: mmHg
   - hpa: hPa
   - inhg: inHg
+  $options:ru-RU:
+  - auto: По региону
+  - mmhg: мм рт. ст.
+  - hpa: гПа
+  - inhg: дюймы рт. ст.
 - skyBehindIcons: true
   $name: Sky behind icons
   $name:ru-RU: Небо за значками
@@ -184,20 +221,26 @@ Bug reports and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/Ev
 - capsuleOffset: 6
   $name: Capsule offset from the left edge (px)
   $name:ru-RU: Отступ капсулы от левого края (пикс.)
+  $description: Preferred position. If that place is taken, the capsule moves to free space next to the system tray
+  $description:ru-RU: Желаемое место. Если оно занято, капсула переезжает на свободное место у области уведомлений
 - frameRateMode: auto
   $name: Animation frame rate
   $name:ru-RU: Частота анимации
   $description: In Windows energy saver mode the sky behind icons is hidden and only the capsule stays animated
   $description:ru-RU: В режиме энергосбережения Windows небо за значками скрывается, анимируется только капсула
   $options:
-  - auto: 60 fps on power, 30 on battery / 60 к/с от сети, 30 от батареи
-  - smooth: Always 60 fps / Всегда 60 к/с
-  - economy: Always 30 fps / Всегда 30 к/с
+  - auto: 60 fps on power, 30 on battery
+  - smooth: Always 60 fps
+  - economy: Always 30 fps
+  $options:ru-RU:
+  - auto: 60 к/с от сети, 30 от батареи
+  - smooth: Всегда 60 к/с
+  - economy: Всегда 30 к/с
 - debugLog: false
   $name: Debug log
   $name:ru-RU: Журнал отладки
-  $description: Writes skyglass.log to the mod storage folder
-  $description:ru-RU: Пишет skyglass.log в папку хранения мода
+  $description: Also writes skyglass.log to the mod storage folder, for bug reports
+  $description:ru-RU: Дополнительно пишет skyglass.log в папку хранения мода — для сообщений об ошибках
 */
 // ==/WindhawkModSettings==
 
@@ -212,7 +255,6 @@ Bug reports and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/Ev
 #include <dwrite_3.h>
 #include <dcomp.h>
 #include <dwmapi.h>
-#include <shellscalingapi.h>
 #include <powrprof.h>
 #include <windows.ui.composition.interop.h>
 
@@ -250,7 +292,6 @@ Bug reports and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/Ev
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <random>
 #include <string>
 #include <thread>
 #include <vector>
@@ -260,7 +301,7 @@ namespace wuc = winrt::Windows::UI::Composition;
 namespace wf = winrt::Windows::Foundation;
 
 // ============================================================================
-// Журнал
+// Log
 // ============================================================================
 
 static std::wstring g_storageDir;
@@ -277,7 +318,7 @@ static void LogMsg(const wchar_t* fmt, ...) {
     if (!g_debugLog || g_storageDir.empty()) return;
     std::lock_guard lock(g_logMutex);
     std::wstring path = g_storageDir + L"\\skyglass.log";
-    // Журнал не растёт бесконечно: больше 2 МБ — в skyglass.old.log.
+    // Keep the log from growing forever: past 2 MB it moves to skyglass.old.log.
     WIN32_FILE_ATTRIBUTE_DATA fa{};
     if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fa) && (fa.nFileSizeHigh || fa.nFileSizeLow > 2 * 1024 * 1024))
         MoveFileExW(path.c_str(), (g_storageDir + L"\\skyglass.old.log").c_str(), MOVEFILE_REPLACE_EXISTING);
@@ -293,14 +334,8 @@ static void LogMsg(const wchar_t* fmt, ...) {
 
 #define LOG(...) LogMsg(__VA_ARGS__)
 
-// Датчик выгрузки: пишет в журнал из деструктора (для поиска зависаний при выгрузке DLL).
-struct DetachProbe {
-    const wchar_t* msg;
-    ~DetachProbe() { LogMsg(L"%s", msg); }
-};
-static DetachProbe g_probeFirst{L"detach: static destructors done"};
 
-// Ни одно исключение не должно уйти наружу: здесь мы внутри Проводника.
+// No exception may escape: we are running inside Explorer.
 template <typename F>
 static bool Guard(const wchar_t* where, F&& fn) {
     try {
@@ -317,7 +352,7 @@ static bool Guard(const wchar_t* where, F&& fn) {
 }
 
 // ============================================================================
-// Настройки
+// Settings
 // ============================================================================
 
 struct Settings {
@@ -330,16 +365,16 @@ struct Settings {
     std::wstring pressureUnit = L"auto";
     bool skyBehindIcons = true;
     int capsuleOffset = 6;
-    int frameRate = 0;  // 0 — авто по питанию
+    int frameRate = 0;  // 0 = auto, based on the power source
     bool debugLog = false;
 };
 
 static Settings g_settings;
 static std::mutex g_settingsMutex;
+static std::atomic<bool> g_russian{false};
 
 static std::wstring ReadStr(const wchar_t* name) {
-    auto s = WindhawkUtils::StringSetting::make(name);
-    return s.get() ? std::wstring(s.get()) : std::wstring();
+    return WindhawkUtils::StringSetting::make(name).get();
 }
 
 static void LoadSettings() {
@@ -353,26 +388,27 @@ static void LoadSettings() {
     s.pressureUnit = ReadStr(L"pressureUnit");
     s.skyBehindIcons = Wh_GetIntSetting(L"skyBehindIcons") != 0;
     s.capsuleOffset = std::clamp(Wh_GetIntSetting(L"capsuleOffset"), 0, 400);
-    // auto — 60 к/с от сети, 30 от батареи; smooth — всегда 60; economy — всегда 30.
+    // auto: 60 fps on AC power, 30 on battery; smooth: always 60; economy: always 30.
     auto fr = ReadStr(L"frameRateMode");
     s.frameRate = fr == L"smooth" ? 60 : fr == L"economy" ? 30 : 0;
     s.debugLog = Wh_GetIntSetting(L"debugLog") != 0;
     if (s.language.empty()) s.language = L"auto";
     if (s.locationMode.empty()) s.locationMode = L"auto";
+    g_russian = s.language == L"ru" || (s.language != L"en" && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN);
     std::lock_guard lock(g_settingsMutex);
     g_settings = s;
     g_debugLog = s.debugLog || GetFileAttributesW((g_storageDir + L"\\debug.flag").c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
-// Отладочные переключатели: файл dev-<имя>.flag в папке хранения мода.
-// Только при включённом журнале отладки: у обычных пользователей мод не
-// проверяет файлы на диске дважды в секунду.
+// Debug switches: a dev-<name>.flag file in the mod's storage folder.
+// Only when the debug log is enabled, so for regular users the mod doesn't
+// check files on disk twice a second.
 static bool DevFlag(const wchar_t* name) {
     if (!g_debugLog || g_storageDir.empty()) return false;
     return GetFileAttributesW((g_storageDir + L"\\dev-" + name + L".flag").c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
-static bool g_perfLog = false;  // замеры кадров в журнал (флаг dev-perf)
+static bool g_perfLog = false;  // frame timings to the log (dev-perf flag)
 
 static Settings CurrentSettings() {
     std::lock_guard lock(g_settingsMutex);
@@ -380,24 +416,13 @@ static Settings CurrentSettings() {
 }
 
 // ============================================================================
-// Язык и единицы
+// Language and units
 // ============================================================================
 
-static bool IsRussian() {
-    auto s = CurrentSettings();
-    if (s.language == L"ru") return true;
-    if (s.language == L"en") return false;
-    // «Как в Windows»: язык интерфейса, а если он английский — язык региона
-    // (у многих интерфейс английский, а формат дат и чисел — русский).
-    wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
-    LANGID ui = GetUserDefaultUILanguage();
-    if (PRIMARYLANGID(ui) == LANG_RUSSIAN) return true;
-    if (GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH) > 0) {
-        return wcsncmp(name, L"ru", 2) == 0 || wcsncmp(name, L"be", 2) == 0 ||
-               wcsncmp(name, L"kk", 2) == 0 || wcsncmp(name, L"uk", 2) == 0;
-    }
-    return false;
-}
+// Computed in LoadSettings: the panel asks for every string, dozens of times
+// per frame. "Same as Windows" follows the Windows display language only;
+// anything other than Russian gets English.
+static bool IsRussian() { return g_russian; }
 
 static std::wstring RegionCountry() {
     wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
@@ -441,7 +466,7 @@ static PressUnit CurPressUnit() {
     return IsRussian() ? PressUnit::MmHg : PressUnit::HPa;
 }
 
-// Строки интерфейса: [английский, русский]
+// UI strings: [English, Russian]
 enum StrId {
     S_FEELS, S_WIND, S_HUMIDITY, S_PRESSURE, S_UV, S_VISIBILITY, S_SUN, S_HOURLY, S_WEEK,
     S_NOW, S_TODAY, S_TOMORROW, S_UPDATED, S_NO_CONNECTION, S_LOADING, S_GUSTS, S_SUNSET,
@@ -512,7 +537,7 @@ static const wchar_t* kStrings[S_COUNT][2] = {
 static const wchar_t* T(StrId id) { return kStrings[id][IsRussian() ? 1 : 0]; }
 
 // ============================================================================
-// Небо: солнце, луна, цвет (перенос sky-core.js из SkyWidget)
+// Sky: sun, moon, color (port of sky-core.js from SkyWidget)
 // ============================================================================
 
 static constexpr double PI = 3.14159265358979323846;
@@ -531,14 +556,14 @@ static D2D1_COLOR_F Col(int r, int g, int b, double a = 1) { return D2D1::ColorF
 
 static const RGBf NIGHT{24, 31, 58}, DAWN{236, 176, 180}, DAYC{150, 198, 240}, DUSK{243, 168, 120};
 
-// Миллисекунды UNIX-времени.
+// Milliseconds of UNIX time.
 static double NowMs() {
     using namespace std::chrono;
     return (double)duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
 }
 
-// Для анимации и интервалов: не прыгает, когда Windows подводит часы назад
-// (иначе анимация замирает на столько же секунд).
+// For animations and intervals: doesn't jump when Windows sets the clock back
+// (otherwise the animation would freeze for the same number of seconds).
 static double MonoMs() {
     using namespace std::chrono;
     return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
@@ -547,7 +572,7 @@ static double MonoMs() {
 struct SunTimes {
     bool polar = false;
     bool polarDay = false;
-    double rise = 0, set = 0;  // мс
+    double rise = 0, set = 0;  // ms
 };
 
 static SunTimes SunTimesAt(double nowMs, double lat, double lon) {
@@ -577,7 +602,7 @@ static SunTimes SunTimesAt(double nowMs, double lat, double lon) {
 struct SunEvent {
     bool valid = false;
     bool rise = false;
-    double minutes = 0;  // минус — ещё впереди
+    double minutes = 0;  // negative = still ahead
 };
 
 static SunEvent NearestSunEvent(double nowMs, double lat, double lon) {
@@ -607,12 +632,10 @@ static double SunElevation(double nowMs, double lat, double lon) {
     return std::asin(std::sin(lat * D2R) * std::sin(dec) + std::cos(lat * D2R) * std::cos(dec) * std::cos(hour)) / D2R;
 }
 
-// Фаза луны 0…1: 0 — новолуние, 0.5 — полнолуние. Средний синодический
-// месяц от эталонного новолуния 6 января 2000 г. 18:14 UTC (точность ~0,5 сут).
-// Фаза луны 0..1 (0 — новолуние, 0.5 — полнолуние) по элонгации Луны от
-// Солнца: главные члены теории Луны из Meeus, «Astronomical Algorithms», гл. 47.
-// Сверено с новолуниями и полнолуниями 2026 года: ошибка не больше 6 минут
-// (средний синодический месяц ошибается до 15 часов).
+// Moon phase 0..1 (0 = new moon, 0.5 = full moon) from the Moon's elongation from
+// the Sun: main terms of the lunar theory from Meeus, "Astronomical Algorithms", ch. 47.
+// Checked against the new and full moons of 2026: the error is at most 6 minutes
+// (the mean synodic month is off by up to 15 hours).
 static double MoonPhase(double nowMs) {
     auto norm = [](double d) { d = std::fmod(d, 360.0); return d < 0 ? d + 360 : d; };
     auto sn = [](double d) { return std::sin(d * PI / 180); };
@@ -631,7 +654,7 @@ struct Sky {
     bool night = true;
     RGBf color = NIGHT;
     double phase = 0;
-    std::optional<double> sun, moon;  // 0 — восход, 1 — заход
+    std::optional<double> sun, moon;  // 0 = sunrise, 1 = sunset
     double glow = 0;
     bool glowLeft = false;
     double stars = 0;
@@ -685,7 +708,7 @@ static Sky SkyAt(double nowMs, double lat, double lon) {
 }
 
 // ============================================================================
-// Погода
+// Weather
 // ============================================================================
 
 struct SkyWeather {
@@ -701,8 +724,8 @@ struct SkyWeather {
     }
 };
 
-// Тот же ли тип погоды: те же явления и облачность почти та же — тогда сцену
-// подстраиваем на ходу, иначе растворяем старое небо в новое.
+// Same kind of weather? Same phenomena and nearly the same cloud cover: then the scene
+// is adjusted on the fly; otherwise the old sky dissolves into the new one.
 static bool SameKind(const SkyWeather& a, const SkyWeather& b) {
     auto flags = [](const SkyWeather& w) {
         return std::to_string(w.rain > 0) + std::to_string(w.drizzle) + std::to_string(w.snow > 0) +
@@ -748,9 +771,9 @@ struct WeatherData {
     SkyWeather sky;
     double kp = 0;
     bool error = false;
-    double utcOffset = NAN;  // секунды от UTC у места (из ответа Open-Meteo)
-    bool noPlace = false;  // место неизвестно (геолокация выключена, город не найден)
-    // Показ эффекта
+    double utcOffset = NAN;  // the place's offset from UTC in seconds (from the Open-Meteo response)
+    bool noPlace = false;  // place unknown (geolocation off, city not found)
+    // Effect preview
     bool demo = false;
     double timeShiftMs = 0;
 };
@@ -831,7 +854,7 @@ static SkyWeather WithSkyEvents(SkyWeather w, double lat, double lon, double now
     return w;
 }
 
-// Пресеты для «Показать эффекты».
+// Presets for "Preview effects".
 static SkyWeather Preset(const std::wstring& name, int* code) {
     SkyWeather w;
     int c = 0;
@@ -850,7 +873,7 @@ static SkyWeather Preset(const std::wstring& name, int* code) {
     return w;
 }
 
-// Подписи кода погоды WMO: [кратко en, полно en, кратко ru, полно ru]
+// WMO weather code labels: [short en, full en, short ru, full ru]
 static const wchar_t* WmoText(int code, bool full) {
     struct E { int c; const wchar_t* s[4]; };
     static const E table[] = {
@@ -921,7 +944,7 @@ static const wchar_t* UvLabel(double uv) {
     return T(S_UV_EXT);
 }
 
-// «+28°», «−3°», «0°» в выбранных единицах.
+// "+28°", "−3°", "0°" in the selected units.
 static std::wstring FmtTemp(double c) {
     if (std::isnan(c)) return L"—°";
     double v = CurTempUnit() == TempUnit::F ? c * 9 / 5 + 32 : c;
@@ -950,8 +973,8 @@ static std::wstring FmtPressure(double hpa, const wchar_t** unit) {
     return b;
 }
 
-// offSec — смещение места от UTC: время города, а не часы этого ПК (город в
-// настройках может быть в другом поясе). NAN — по часам ПК.
+// offSec: the place's UTC offset, so this is the city's time, not this PC's clock (the city in
+// settings may be in another time zone). NAN = use the PC clock.
 static tm LocalTm(double ms, double offSec) {
     tm l{};
     if (std::isnan(offSec)) {
@@ -984,7 +1007,7 @@ static std::wstring DayName(double ms, int index, double offSec = NAN) {
     return Weekday(ms, offSec);
 }
 
-// 12-часовой формат времени в настройках Windows (h, а не H).
+// 12-hour time format in the Windows settings (h rather than H).
 static bool Uses12h() {
     static int v = -1;
     if (v < 0) {
@@ -995,9 +1018,9 @@ static bool Uses12h() {
     return v == 1;
 }
 
-// Подпись часа в почасовом прогнозе: «22:00» (по-английски при 12-часовом
-// формате Windows — «10 PM»), а в полночь — день недели, чтобы было видно,
-// где начинается следующий день.
+// Hour label in the hourly forecast: "22:00" (in English with the 12-hour Windows
+// format, "10 PM"); at midnight it shows the weekday instead, so you can see
+// where the next day starts.
 static std::wstring HourLabel(double ms, double offSec, bool* newDay) {
     tm l = LocalTm(ms, offSec);
     *newDay = l.tm_hour == 0;
@@ -1038,8 +1061,8 @@ static std::wstring UrlEncode(const std::wstring& w) {
     return out;
 }
 
-// Случайное число в [a, b). Без thread_local: мод выгружается, а потоки
-// Проводника живут дальше (TLS-деструкторы мода на чужих потоках вешают выгрузку).
+// Random number in [a, b). No thread_local: the mod gets unloaded while Explorer's
+// threads live on (the mod's TLS destructors on foreign threads hang the unload).
 static double Rnd(double a, double b) {
     static std::atomic<uint64_t> state{0x9E3779B97F4A7C15ull ^ (uint64_t)GetTickCount64()};
     uint64_t z = state.fetch_add(0x9E3779B97F4A7C15ull) + 0x9E3779B97F4A7C15ull;  // splitmix64
@@ -1050,10 +1073,9 @@ static double Rnd(double a, double b) {
 }
 
 
-static DetachProbe g_probe_02_data{L"detach: done with 02-data"};
 
 // ============================================================================
-// Данные: место, погода, кэш. Свой поток, сеть — через Wh_GetUrlContent.
+// Data: place, weather, cache. Own thread; network via Wh_GetUrlContent.
 // ============================================================================
 
 using winrt::Windows::Data::Json::JsonArray;
@@ -1061,15 +1083,15 @@ using winrt::Windows::Data::Json::JsonObject;
 using winrt::Windows::Data::Json::JsonValueType;
 
 static std::mutex g_dataMutex;
-static WeatherData g_data;                 // настоящая погода
+static WeatherData g_data;                 // real weather
 static std::atomic<uint32_t> g_dataVersion{0};
 static std::condition_variable g_dataWake;
 static std::atomic<bool> g_dataStop{false};
 static std::atomic<bool> g_refreshRequested{false};
 static std::atomic<bool> g_placeRefreshRequested{false};
-static std::thread g_dataThread;
+[[clang::no_destroy]] static std::thread g_dataThread;  // no destructor at process exit (would call terminate)
 
-// Показ эффекта (меню капсулы): на минуту подменяем погоду и время неба.
+// Effect preview (capsule menu): for one minute we substitute the weather and the sky time.
 static std::wstring g_demoKind;
 static double g_demoUntil = 0;
 
@@ -1103,7 +1125,7 @@ static std::wstring ArrStr(JsonArray const& a, uint32_t i) {
     return v.ValueType() == JsonValueType::String ? std::wstring(v.GetString()) : L"";
 }
 
-// «2026-11-27T03:00» в местном времени места → мс UNIX.
+// "2026-11-27T03:00" in the place's local time → UNIX ms.
 static double ParseLocalIso(const std::wstring& s, double offsetSec) {
     int y = 0, mo = 0, d = 0, h = 0, mi = 0;
     if (swscanf_s(s.c_str(), L"%d-%d-%dT%d:%d", &y, &mo, &d, &h, &mi) < 3) return 0;
@@ -1118,13 +1140,35 @@ static double ParseLocalIso(const std::wstring& s, double offsetSec) {
 
 static double Round05(double v) { return std::round(v / 0.05) * 0.05; }
 
+// The pending location request, so that unloading can cancel it instead of
+// waiting up to 15 s for it.
+static std::mutex g_geoOpMutex;
+[[clang::no_destroy]] static winrt::Windows::Foundation::IAsyncInfo g_geoOp{nullptr};
+
+static void CancelLocationRequest() {
+    std::lock_guard lk(g_geoOpMutex);
+    if (g_geoOp) Guard(L"cancel location", [] { g_geoOp.Cancel(); });
+}
+
 static std::optional<Place> WindowsLocation() {
     std::optional<Place> result;
     Guard(L"Geolocator", [&] {
         using namespace winrt::Windows::Devices::Geolocation;
         Geolocator g;
         g.DesiredAccuracy(PositionAccuracy::Default);
-        auto pos = g.GetGeopositionAsync(std::chrono::minutes(10), std::chrono::seconds(15)).get();
+        auto op = g.GetGeopositionAsync(std::chrono::minutes(10), std::chrono::seconds(15));
+        {
+            std::lock_guard lk(g_geoOpMutex);
+            g_geoOp = op;
+        }
+        struct Clear {
+            ~Clear() {
+                std::lock_guard lk(g_geoOpMutex);
+                g_geoOp = nullptr;
+            }
+        } clear;
+        if (g_dataStop) op.Cancel();
+        auto pos = op.get();
         auto p = pos.Coordinate().Point().Position();
         Place pl;
         pl.lat = Round05(p.Latitude);
@@ -1153,7 +1197,7 @@ static std::wstring ReverseName(const Place& p) {
     return name;
 }
 
-// notFound — сервис ответил, но такого города нет (в отличие от сбоя сети).
+// notFound: the service answered, but there is no such city (as opposed to a network failure).
 static std::optional<Place> GeocodeCity(const std::wstring& city, bool* notFound) {
     std::optional<Place> result;
     *notFound = false;
@@ -1177,7 +1221,7 @@ static std::optional<Place> GeocodeCity(const std::wstring& city, bool* notFound
     return result;
 }
 
-// NAN — не удалось получить.
+// NAN = could not be fetched.
 static double LatestKp() {
     double kp = NAN;
     Guard(L"Kp", [&] {
@@ -1212,7 +1256,7 @@ static double LatestKp() {
     return kp;
 }
 
-// Разбор ответа Open-Meteo → наши данные.
+// Parse the Open-Meteo response into our data.
 static bool ParseWeather(const std::string& body, const Place& place, double kp, WeatherData& out) {
     return Guard(L"ParseWeather", [&] {
         auto o = JsonObject::Parse(Utf8ToWide(body.data(), body.size()));
@@ -1259,7 +1303,7 @@ static bool ParseWeather(const std::string& body, const Place& place, double kp,
             for (uint32_t i = 0; i < times.Size(); i++) {
                 HourW hw;
                 hw.t = ParseLocalIso(ArrStr(times, i), off);
-                hw.temp = ArrNum(temps, i);  // пропуск → «—°», а не 0°
+                hw.temp = ArrNum(temps, i);  // missing value → "—°", not 0°
                 hw.code = (int)ArrNum(codes, i, 0);
                 double p = ArrNum(pops, i, -1);
                 hw.pop = std::isnan(p) ? -1 : (int)p;
@@ -1353,7 +1397,7 @@ static std::optional<Place> LoadPlace() {
         if (s.empty()) return;
         auto o = JsonObject::Parse(Utf8ToWide(s.data(), s.size()));
         Place p;
-        p.lat = Round05(o.GetNamedNumber(L"lat"));  // старые версии могли сохранить точнее
+        p.lat = Round05(o.GetNamedNumber(L"lat"));  // older versions may have saved more precise values
         p.lon = Round05(o.GetNamedNumber(L"lon"));
         p.name = o.GetNamedString(L"name").c_str();
         r = p;
@@ -1369,8 +1413,8 @@ static void Publish(const WeatherData& d) {
     g_dataVersion++;
 }
 
-// Отладка анимаций (флаг dev-cycle): каждые 12 секунд меняются температура,
-// тип погоды и показатели, чтобы проверить переходы цифр и слов.
+// Animation debugging (dev-cycle flag): every 12 seconds the temperature,
+// weather type and readings change, to test digit and word transitions.
 static bool g_devCycle = false;
 static int DevCyclePhase() { return (int)(NowMs() / 12000) % 4; }
 
@@ -1384,12 +1428,12 @@ static void ApplyDevCycle(WeatherData& d) {
     d.cur.humidity = std::clamp(d.cur.humidity - k * 17, 5.0, 100.0);
     d.cur.wind += k * 2.6;
     d.cur.pressure += k * 4;
-    if (!d.hourly.empty()) d.hourly[1].temp += dt[k];
+    if (d.hourly.size() > 1) d.hourly[1].temp += dt[k];
     for (auto& day : d.daily) { day.max += dt[k] * 0.5; day.min -= dt[k] * 0.3; }
     d.sky = WeatherFromCurrent(d.cur);
 }
 
-// Снимок для отрисовки: с подменой на время показа эффекта.
+// Snapshot for drawing, with the substitution applied during an effect preview.
 static WeatherData Snapshot() {
     WeatherData d;
     std::wstring demo;
@@ -1401,7 +1445,7 @@ static WeatherData Snapshot() {
         until = g_demoUntil;
     }
     double now = NowMs();
-    // Полночь у места или кэш со вчера: «сегодня» — первый ещё не прошедший день.
+    // Midnight at the place or a cache from yesterday: "today" is the first day that hasn't ended yet.
     while (d.daily.size() > 1 && d.daily[0].t + 12 * HOUR_MS <= now) d.daily.erase(d.daily.begin());
     if (!demo.empty() && now < until && d.valid) {
         int code = 0;
@@ -1441,8 +1485,8 @@ static void StopDemo() {
     g_dataVersion++;
 }
 
-// Флаги пробуждения меняются под этим мьютексом: иначе notify может проскочить
-// между проверкой условия и сном (+20 с к «Обновить» и к выгрузке мода).
+// Wake-up flags change under this mutex; otherwise notify could slip in
+// between the condition check and the wait (+20 s to "Refresh" and to mod unload).
 static std::mutex g_dataWakeMutex;
 
 static void RequestRefresh(bool place) {
@@ -1458,7 +1502,7 @@ static const wchar_t* kCurrentFields =
     L"temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,cloud_cover,precipitation,rain,"
     L"showers,snowfall,visibility,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index";
 
-// Погода старше — «нет связи», а не вчерашний дождь под видом текущего.
+// Weather older than this means "no connection", not yesterday's rain posing as current.
 static constexpr double kStaleMs = 3 * HOUR_MS;
 
 static void DataThread() {
@@ -1467,7 +1511,7 @@ static void DataThread() {
     Place place;
     if (auto p = LoadPlace()) place = *p;
 
-    // Сначала — кэш: капсула оживает сразу после старта, ещё до сети.
+    // Cache first: the capsule comes alive right after startup, before the network.
     if (place.valid()) {
         FILETIME ft{};
         auto body = ReadFileText(StoragePath(L"weather.json"), &ft);
@@ -1484,23 +1528,23 @@ static void DataThread() {
     std::wstring lastMode, lastCity;
     int lastRu = -1;
     while (!g_dataStop) {
-        // Исключение, вылетевшее из функции потока, — std::terminate и падение Проводника.
+        // An exception escaping a thread function means std::terminate and an Explorer crash.
         Guard(L"DataThread", [&] {
             double now = NowMs();
-            // Показ эффекта закончился — новая версия данных, иначе капсула и
-            // небо держат показанную погоду до следующей загрузки.
+            // Effect preview ended: bump the data version, otherwise the capsule and
+            // sky keep showing the preview weather until the next download.
             bool demoEnded = false;
             {
                 std::lock_guard lock(g_dataMutex);
                 if (!g_demoKind.empty() && now >= g_demoUntil) { g_demoKind.clear(); demoEnded = true; }
             }
             if (demoEnded) g_dataVersion++;
-            // Скачок времени больше 2 минут — выход из сна: обновить всё.
+            // Time jumped by more than 2 minutes: resumed from sleep, refresh everything.
             bool resumed = now - lastLoop > 120000;
             auto s = CurrentSettings();
-            // Сменился язык — название места запросим заново на новом языке.
-            // При запуске — по самому названию из кэша: кириллица при английском
-            // языке (или наоборот) значит, что его сохранили на другом языке.
+            // Language changed: request the place name again in the new language.
+            // At startup, judge by the cached name itself: Cyrillic with English
+            // selected (or vice versa) means it was saved in the other language.
             int ru = IsRussian() ? 1 : 0;
             bool cyr = std::any_of(place.name.begin(), place.name.end(), [](wchar_t c) { return c >= 0x400 && c <= 0x4FF; });
             bool langChanged = lastRu != -1 ? ru != lastRu : (!place.name.empty() && cyr != (ru == 1));
@@ -1535,8 +1579,8 @@ static void DataThread() {
                     if (moved) lastWeather = 0;
                     LOG(L"place: %.2f, %.2f %s", place.lat, place.lon, place.name.c_str());
                 } else if (notFound || noPlace || !place.valid()) {
-                    // Места нет: небо рисуем по центру часового пояса, но погоду
-                    // для выдуманной точки не показываем — просим указать город.
+                    // No place: draw the sky for the center of the time zone, but don't show
+                    // weather for a made-up point; ask the user to set a city instead.
                     TIME_ZONE_INFORMATION tz{};
                     GetTimeZoneInformation(&tz);
                     place = Place{};
@@ -1566,7 +1610,7 @@ static void DataThread() {
                 int status = 0;
                 auto body = FetchUrl(url, &status);
                 if (g_dataStop) return;
-                // Индекс Kp меняется медленно: раз в час; при сбое остаётся прежний.
+                // The Kp index changes slowly: once an hour; on failure the previous value stays.
                 if (NowMs() - lastKp > HOUR_MS) {
                     double k = LatestKp();
                     if (!std::isnan(k)) { kp = k; lastKp = NowMs(); }
@@ -1586,12 +1630,12 @@ static void DataThread() {
                         if (NowMs() - g_data.fetchedAt > kStaleMs) g_data.valid = false;
                     }
                     g_dataVersion++;
-                    lastWeather = NowMs() - 8 * 60000;  // повторить через 2 минуты
+                    lastWeather = NowMs() - 8 * 60000;  // retry in 2 minutes
                 }
             }
         });
 
-        // После сети, а не до: долгие запросы не должны выглядеть как выход из сна.
+        // After the network, not before: long requests must not look like waking from sleep.
         lastLoop = NowMs();
         std::unique_lock lk(g_dataWakeMutex);
         auto wake = [] { return g_dataStop.load() || g_refreshRequested.load(); };
@@ -1613,7 +1657,7 @@ static void DataThread() {
 static void StartDataThread() {
     g_dataStop = false;
     g_devCycle = DevFlag(L"cycle");
-    // Отладка: показ эффекта при запуске (файл dev-demo.txt с названием эффекта).
+    // Debug: effect preview at startup (dev-demo.txt file containing the effect name).
     if (!g_storageDir.empty()) {
         auto raw = ReadFileText(g_storageDir + L"\\dev-demo.txt", nullptr);
         while (!raw.empty() && (raw.back() == '\n' || raw.back() == '\r' || raw.back() == ' ')) raw.pop_back();
@@ -1628,19 +1672,19 @@ static void StopDataThread() {
         g_dataStop = true;
     }
     g_dataWake.notify_all();
+    CancelLocationRequest();
     if (g_dataThread.joinable()) g_dataThread.join();
 }
 
 
-static DetachProbe g_probe_03_gfx{L"detach: done with 03-gfx"};
 
 // ============================================================================
-// Графика: Direct2D / DirectWrite
+// Graphics: Direct2D / DirectWrite
 // ============================================================================
 
 using winrt::com_ptr;
 
-// В заголовках mingw нет этих двух интерфейсов — объявляем по Windows SDK
+// The mingw headers lack these two interfaces, so we declare them as in the Windows SDK
 // (windows.ui.composition.interop.h).
 namespace SkyInterop {
 MIDL_INTERFACE("FD04E6E3-FE0C-4C3C-AB19-A07601A576EE")
@@ -1661,13 +1705,12 @@ ICompositionGraphicsDeviceInterop : public ::IUnknown {
 __CRT_UUID_DECL(SkyInterop::ICompositionDrawingSurfaceInterop, 0xFD04E6E3, 0xFE0C, 0x4C3C, 0xAB, 0x19, 0xA0, 0x76, 0x01, 0xA5, 0x76, 0xEE)
 __CRT_UUID_DECL(SkyInterop::ICompositionGraphicsDeviceInterop, 0xA116FF71, 0xF8BF, 0x4C8A, 0x9C, 0x98, 0x70, 0x77, 0x9A, 0x32, 0xA9, 0xC8)
 
-// Общие объекты живут в куче и при выгрузке мода намеренно не освобождаются:
-// деструкторы DLL идут под блокировкой загрузчика, и освобождение фабрик D2D
-// оттуда вешало движок Windhawk (мод потом не перезагружался). Утечка —
-// раз на обновление мода, несколько мегабайт.
-static com_ptr<ID2D1Factory1>& g_d2dFactory = *new com_ptr<ID2D1Factory1>();
-static com_ptr<IDWriteFactory>& g_dwFactory = *new com_ptr<IDWriteFactory>();
-static std::mutex& g_factoryMutex = *new std::mutex();
+// Shared objects: no destructors (DLL destructors run under the loader lock,
+// where releasing D2D factories hung the Windhawk engine). They are released
+// explicitly in Wh_ModUninit after all threads are joined (ReleaseSharedGraphics).
+[[clang::no_destroy]] static com_ptr<ID2D1Factory1> g_d2dFactory;
+[[clang::no_destroy]] static com_ptr<IDWriteFactory> g_dwFactory;
+[[clang::no_destroy]] static std::mutex g_factoryMutex;
 
 static bool EnsureFactories() {
     std::lock_guard lock(g_factoryMutex);
@@ -1678,16 +1721,16 @@ static bool EnsureFactories() {
     return true;
 }
 
-// Кэш наборов цветов градиентов. Каждый набор — текстура на видеокарте;
-// создавать их на каждом кадре дорого. Цвета округляются до 1/255, позиции —
-// до 1/1000, так что плавно меняющаяся прозрачность даёт немного вариантов.
+// Cache of gradient stop collections. Each collection is a GPU texture;
+// creating them every frame is expensive. Colors are rounded to 1/255, positions
+// to 1/1000, so smoothly changing opacity yields only a few variants.
 struct GradientCache {
     std::mutex m;
     std::map<std::pair<ID2D1Device*, std::vector<int>>, com_ptr<ID2D1GradientStopCollection>> sets;
-    std::map<ID2D1Device*, com_ptr<ID2D1Device>> keep;  // устройство живо, пока в кэше его наборы
+    std::map<ID2D1Device*, com_ptr<ID2D1Device>> keep;  // the device stays alive while its collections are in the cache
 };
-static GradientCache& g_gradCache = *new GradientCache();
-static std::atomic<int> g_gradientCount{0};  // сколько наборов создано (для замеров нагрузки)
+[[clang::no_destroy]] static GradientCache g_gradCache;
+static std::atomic<int> g_gradientCount{0};  // how many collections were created (for load measurements)
 
 static void DropGradients(ID2D1Device* dev) {
     if (!dev) return;
@@ -1714,33 +1757,33 @@ static com_ptr<ID2D1GradientStopCollection> GradientStops(ID2D1DeviceContext* dc
     auto it = g_gradCache.sets.find(k);
     if (it != g_gradCache.sets.end()) return it->second;
     if (g_gradCache.sets.size() > 600) {
-        // Переполнение (например, долгая анимация прозрачности) — начинаем заново.
+        // Overflow (e.g. a long opacity animation): start over.
         g_gradCache.sets.clear();
         g_gradCache.keep.clear();
     }
-    // Набор строим из округлённых значений, чтобы он совпадал с ключом.
+    // Build the collection from the rounded values so it matches the key.
     std::vector<D2D1_GRADIENT_STOP> v;
     for (size_t i = 0; i < k.second.size(); i += 5)
         v.push_back({k.second[i] / 1000.f, D2D1::ColorF(k.second[i + 1] / 255.f, k.second[i + 2] / 255.f, k.second[i + 3] / 255.f, k.second[i + 4] / 255.f)});
     com_ptr<ID2D1GradientStopCollection> sc;
     dc->CreateGradientStopCollection(v.data(), (UINT32)v.size(), sc.put());
-    if (!sc) return nullptr;  // не кэшировать неудачу
+    if (!sc) return nullptr;  // don't cache a failure
     g_gradientCount++;
     g_gradCache.keep[dev.get()] = dev;
     g_gradCache.sets[k] = sc;
     return sc;
 }
 
-// Устройство на поток отрисовки: D3D11 → D2D. Битмапы-спрайты живут на нём.
+// Device per render thread: D3D11 → D2D. Sprite bitmaps live on it.
 struct Gfx {
     com_ptr<ID3D11Device> d3d;
     com_ptr<ID2D1Device> d2d;
-    com_ptr<ID2D1DeviceContext> dc;  // для подготовки спрайтов
+    com_ptr<ID2D1DeviceContext> dc;  // for preparing sprites
     std::map<uint32_t, com_ptr<ID2D1Bitmap1>> discs;
     std::map<std::wstring, com_ptr<IDWriteTextFormat>> formats;
 
-    // При неудаче всё обнулено: полусозданное устройство (d2d есть, dc нет)
-    // прошло бы проверку «устройство есть» и уронило отрисовку.
+    // On failure everything is reset: a half-created device (d2d present, dc missing)
+    // would pass the "device exists" check and crash rendering.
     bool Create() {
         Reset();
         if (!CreateInner()) { Reset(); return false; }
@@ -1777,7 +1820,7 @@ struct Gfx {
         d3d = nullptr;
     }
 
-    // Мягкий диск 64×64 (как softDisc в SkyWidget): облака, туман, свет.
+    // Soft 64×64 disc (like softDisc in SkyWidget): clouds, fog, light.
     ID2D1Bitmap1* Disc(int r, int g, int b, bool sharp = false) {
         uint32_t key = (r << 16) | (g << 8) | b | (sharp ? 0x1000000u : 0);
         auto it = discs.find(key);
@@ -1812,28 +1855,22 @@ struct Gfx {
         if (FAILED(g_dwFactory->CreateTextFormat(family, nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", f.put()))) {
             g_dwFactory->CreateTextFormat(L"Segoe UI", nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", f.put());
         }
+        if (!f) return nullptr;  // text is skipped (CreateTextLayout fails on a null format)
         f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         formats[key] = f;
         return f.get();
     }
 };
 
-// Текст: раскладка и метрики.
+// Text: layout and metrics.
 static com_ptr<IDWriteTextLayout> Layout(IDWriteTextFormat* f, const std::wstring& s, float maxW = 4000, float maxH = 400) {
     com_ptr<IDWriteTextLayout> l;
     g_dwFactory->CreateTextLayout(s.c_str(), (UINT32)s.size(), f, maxW, maxH, l.put());
     return l;
 }
 
-static float TextWidth(IDWriteTextFormat* f, const std::wstring& s) {
-    auto l = Layout(f, s);
-    if (!l) return 0;
-    DWRITE_TEXT_METRICS m{};
-    l->GetMetrics(&m);
-    return m.widthIncludingTrailingWhitespace;
-}
 
-// Цифры одинаковой ширины (как font-variant-numeric: tabular-nums).
+// Equal-width digits (like font-variant-numeric: tabular-nums).
 static void Tabular(IDWriteTextLayout* l) {
     com_ptr<IDWriteTypography> t;
     if (SUCCEEDED(g_dwFactory->CreateTypography(t.put()))) {
@@ -1847,23 +1884,23 @@ struct Brushes {
     ID2D1SolidColorBrush* Get(ID2D1DeviceContext* dc, D2D1_COLOR_F c) {
         if (!solid) dc->CreateSolidColorBrush(c, solid.put());
         else solid->SetColor(c);
-        solid->SetOpacity(1);
+        if (solid) solid->SetOpacity(1);
         return solid.get();
     }
 };
 
-// Кэши текста: раскладка строки и позиции букв. Текст рисуется каждый кадр, а
-// меняется редко. Кэш свой у каждого потока отрисовки (раскладки DirectWrite не
-// потокобезопасны). Не thread_local: поток панели задач чужой и переживает
-// выгрузку мода — кэши чистит ClearTextCaches() при выгрузке.
+// Text caches: string layouts and glyph positions. Text is drawn every frame but
+// rarely changes. Each render thread has its own cache (DirectWrite layouts aren't
+// thread-safe). Not thread_local: the taskbar thread isn't ours and outlives the
+// mod unload, so ClearTextCaches() clears the caches on unload.
 using TextKey = std::tuple<IDWriteTextFormat*, std::wstring, bool>;
 struct TextCaches {
     std::map<TextKey, com_ptr<IDWriteTextLayout>> layouts;
     std::map<TextKey, std::vector<std::pair<float, float>>> boxes;
-    std::map<std::tuple<IDWriteTextFormat*, std::wstring, float>, com_ptr<IDWriteTextLayout>> trimmed;  // с «…»
+    std::map<std::tuple<IDWriteTextFormat*, std::wstring, float>, com_ptr<IDWriteTextLayout>> trimmed;  // with "…"
 };
-static std::mutex& g_textCacheMutex = *new std::mutex();
-static std::map<DWORD, std::unique_ptr<TextCaches>>& g_textCaches = *new std::map<DWORD, std::unique_ptr<TextCaches>>();
+[[clang::no_destroy]] static std::mutex g_textCacheMutex;
+[[clang::no_destroy]] static std::map<DWORD, std::unique_ptr<TextCaches>> g_textCaches;
 
 static TextCaches& MyTextCaches() {
     std::lock_guard lock(g_textCacheMutex);
@@ -1872,7 +1909,7 @@ static TextCaches& MyTextCaches() {
     return *p;
 }
 
-// Кэши текущего потока — на нём же и освобождаем (при выгрузке мода).
+// Caches of the current thread; freed on that same thread (on mod unload).
 static void ClearTextCaches() {
     std::unique_ptr<TextCaches> mine;
     {
@@ -1901,7 +1938,7 @@ static IDWriteTextLayout* CachedLayout(IDWriteTextFormat* f, const std::wstring&
 static void DrawTextAt(ID2D1DeviceContext* dc, ID2D1SolidColorBrush* br, IDWriteTextFormat* f, const std::wstring& s, float x, float y,
                        D2D1_COLOR_F c, bool tabular = false) {
     auto l = CachedLayout(f, s, tabular);
-    if (!l) return;
+    if (!l || !br) return;
     br->SetColor(c);
     dc->DrawTextLayout(D2D1::Point2F(x, y), l, br, D2D1_DRAW_TEXT_OPTIONS_NONE);
 }
@@ -1923,21 +1960,21 @@ static com_ptr<ID2D1RadialGradientBrush> RadialBrush(ID2D1DeviceContext* dc, D2D
 }
 
 static void FillCircle(ID2D1DeviceContext* dc, ID2D1Brush* br, float x, float y, float r) {
+    if (!br) return;
     dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x, y), r, r), br);
 }
 
-// Луна в сегодняшней фазе (как SVG 40×40 в SkyWidget): освещённая часть диска
-// r=16 — внешняя полудуга + терминатор. angle — куда смотрит освещённый край
-// (на солнце), в радианах; 0 — вправо.
+// Moon in today's phase (like the 40×40 SVG in SkyWidget): the lit part of the disc
+// r=16 is the outer half-arc + terminator. angle: where the lit edge points
+// (toward the sun), in radians; 0 = right.
 static com_ptr<ID2D1PathGeometry> MoonGeometry(double p) {
     com_ptr<ID2D1PathGeometry> g;
-    g_d2dFactory->CreatePathGeometry(g.put());
     com_ptr<ID2D1GeometrySink> s;
-    g->Open(s.put());
+    if (FAILED(g_d2dFactory->CreatePathGeometry(g.put())) || FAILED(g->Open(s.put()))) return nullptr;
     double k = std::cos(2 * PI * p);
     bool waxing = p < 0.5;
     float rx = (float)std::max(0.01, std::abs(k) * 16);
-    bool outerCW = waxing;  // SVG sweep=1 → по часовой
+    bool outerCW = waxing;  // SVG sweep=1 → clockwise
     bool innerCW = waxing ? (k <= 0) : (k > 0);
     s->BeginFigure(D2D1::Point2F(20, 4), D2D1_FIGURE_BEGIN_FILLED);
     s->AddArc(D2D1::ArcSegment(D2D1::Point2F(20, 36), D2D1::SizeF(16, 16), 0,
@@ -1954,19 +1991,23 @@ static void DrawMoon(ID2D1DeviceContext* dc, Brushes& b, float cx, float cy, flo
     float k = size / 40;
     D2D1_MATRIX_3X2_F prev;
     dc->GetTransform(&prev);
-    // Освещённый край у растущей луны смотрит вправо (0), у убывающей — влево (π).
+    // The lit edge of a waxing moon faces right (0), of a waning one left (π).
     float base = phase < 0.5 ? 0.f : (float)PI;
     float rot = (angle - base) * 180.f / (float)PI;
     dc->SetTransform(D2D1::Matrix3x2F::Translation(-20, -20) * D2D1::Matrix3x2F::Rotation(rot) *
                      D2D1::Matrix3x2F::Scale(k, k) * D2D1::Matrix3x2F::Translation(cx, cy) * prev);
     auto br = b.Get(dc, Col(239, 238, 226, alpha * 0.14));
+    auto geo = MoonGeometry(phase);
+    if (!br || !geo) {
+        dc->SetTransform(prev);
+        return;
+    }
     FillCircle(dc, br, 20, 20, 19);
     br->SetColor(Col(239, 238, 226, alpha * 0.12));
     FillCircle(dc, br, 20, 20, 16);
-    auto geo = MoonGeometry(phase);
     br->SetColor(Col(239, 238, 226, alpha));
     dc->FillGeometry(geo.get(), br);
-    // Кратеры — только на освещённой части.
+    // Craters only on the lit part.
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), geo.get()), nullptr);
     br->SetColor(Col(201, 198, 178, alpha));
     FillCircle(dc, br, 14, 15, 3.2f);
@@ -1978,7 +2019,7 @@ static void DrawMoon(ID2D1DeviceContext* dc, Brushes& b, float cx, float cy, flo
 
 static void DrawSun(ID2D1DeviceContext* dc, Gfx& gfx, Brushes& b, float x, float y, float r, RGBf c, float alpha, float glowPx) {
     if (alpha <= 0.01f) return;
-    // Свечение — мягкий диск (вместо box-shadow / shadowBlur).
+    // Glow: a soft disc (instead of box-shadow / shadowBlur).
     auto disc = gfx.Disc((int)c.r, (int)c.g, (int)c.b);
     float g = r + glowPx * 1.6f;
     dc->DrawBitmap(disc, D2D1::RectF(x - g, y - g, x + g, y + g), alpha * 0.55f, D2D1_INTERPOLATION_MODE_LINEAR);
@@ -1988,13 +2029,12 @@ static void DrawSun(ID2D1DeviceContext* dc, Gfx& gfx, Brushes& b, float x, float
 }
 
 
-static DetachProbe g_probe_04_scene{L"detach: done with 04-scene"};
 
 // ============================================================================
-// Сцены неба (перенос scene.js / band-scene.js из SkyWidget на Direct2D)
+// Sky scenes (port of scene.js / band-scene.js from SkyWidget to Direct2D)
 // ============================================================================
 
-// CLSID_D2D1GaussianBlur (в mingw не слинкован)
+// CLSID_D2D1GaussianBlur (not linked in mingw)
 static const CLSID kGaussianBlur = {0x1feb6d69, 0x2fe6, 0x4ac9, {0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5}};
 
 static void Blit(ID2D1DeviceContext* dc, ID2D1Bitmap* bmp, float l, float t, float r, float b, float opacity) {
@@ -2008,12 +2048,15 @@ static void FillRectC(ID2D1DeviceContext* dc, Brushes& b, float l, float t, floa
     dc->FillRectangle(&rc, b.Get(dc, c));
 }
 
+static ID2D1StrokeStyle* RoundStroke(bool dashed);  // 07-panel.cpp, shared and released on unload
+
 static void FillRectBrush(ID2D1DeviceContext* dc, ID2D1Brush* br, float l, float t, float r, float b) {
+    if (!br) return;  // brush creation failed (device lost, out of memory): skip, don't crash
     D2D1_RECT_F rc = D2D1::RectF(l, t, r, b);
     dc->FillRectangle(&rc, br);
 }
 
-// Полоса «зарева» сияния и прочие спрайты, которые рисуются один раз на устройство.
+// The aurora "glow" band and other sprites drawn once per device.
 struct SceneSprites {
     com_ptr<ID2D1Bitmap1> auroraGreen, auroraRed, rainbow;
     float rainbowW = 0, rainbowH = 0, rainbowDpr = 0;
@@ -2028,7 +2071,7 @@ struct SceneSprites {
         return bmp;
     }
 
-    // Вертикальный градиент, растворяющийся по бокам (band() из SkyWidget).
+    // Vertical gradient fading out at the sides (band() from SkyWidget).
     static com_ptr<ID2D1Bitmap1> Band(ID2D1DeviceContext* dc, std::initializer_list<D2D1_GRADIENT_STOP> stops) {
         auto bmp = Target(dc, 64, 64);
         if (!bmp) return nullptr;
@@ -2050,7 +2093,7 @@ struct SceneSprites {
         return bmp;
     }
 
-    // Капля дождя: вертикальный штрих, прозрачный сверху, с мягкими краями.
+    // Raindrop: a vertical stroke, transparent at the top, with soft edges.
     ID2D1Bitmap1* Streak(ID2D1DeviceContext* dc, int r, int g, int b) {
         uint32_t key = (r << 16) | (g << 8) | b;
         auto it = streaks.find(key);
@@ -2083,8 +2126,8 @@ struct SceneSprites {
             auroraRed = Band(dc, {{0, Col(210, 60, 90, 0)}, {0.25f, Col(210, 60, 90, 1)}, {0.6f, Col(210, 60, 90, 0)}, {1, Col(210, 60, 90, 0)}});
     }
 
-    // Радуга один раз на размер: арка из-под нижнего края, с размытием.
-    // left — арка слева: радуга всегда напротив солнца.
+    // Rainbow, once per size: an arch rising from below the bottom edge, blurred.
+    // left: arch on the left side; the rainbow is always opposite the sun.
     ID2D1Bitmap1* Rainbow(ID2D1DeviceContext* dc, float W, float H, float dpr, bool header, bool left) {
         if (rainbow && rainbowW == W && rainbowH == H && rainbowDpr == dpr && rainbowLeft == left) return rainbow.get();
         rainbowDpr = dpr;
@@ -2117,7 +2160,7 @@ struct SceneSprites {
             dc->DrawEllipse(&ring, sb.get(), lw);
         }
         dc->EndDraw();
-        // Размытие один раз (как filter: blur в SkyWidget).
+        // Blur once (like filter: blur in SkyWidget).
         dc->SetTarget(rainbow.get());
         dc->BeginDraw();
         dc->Clear(D2D1::ColorF(0, 0, 0, 0));
@@ -2164,16 +2207,16 @@ class SkyScene {
     Place place;
     SkyWeather w;
     bool hasW = false;
-    bool dark = true;            // тема Windows (для полосы)
+    bool dark = true;            // Windows theme (for the band)
     double cloudAlpha = 1;
     bool floor = true;
-    std::vector<D2D1_RECT_F> rects;  // текст поверх: осадки под ним бледнее
+    std::vector<D2D1_RECT_F> rects;  // text on top: precipitation under it is paler
     std::function<void()> onLightning;
     D2D1_POINT_2F lightAt{46, 24};
     double ptr[2]{0, 0}, ptrT[2]{0, 0};
     double timeShiftMs = 0;
 
-    // Состояние
+    // State
     bool day = true;
     double k = 1, S = 1.7, t = 0, fade = 1;
     std::vector<Cloud> clouds;
@@ -2214,7 +2257,7 @@ class SkyScene {
         if (changed && hasW) Build();
     }
 
-    // true — погода сменилась по сути (сцена пересоздана, нужен переход).
+    // true = the weather really changed (scene recreated, a transition is needed).
     bool SetWeather(const SkyWeather& nw) {
         if (hasW && w == nw) return false;
         bool same = hasW && SameKind(w, nw);
@@ -2300,7 +2343,7 @@ class SkyScene {
 
     double MeteorGap() { return (-std::log(1 - Rnd(0, 0.999)) * 3600) / std::max(1.0, w.meteors); }
 
-    // Мягкая подстройка (обновление раз в 10 мин): ветер, число облаков — без сброса.
+    // Soft adjustment (update every 10 min): wind, cloud count, without a reset.
     void Adjust() {
         Wind();
         for (bool farL : {true, false}) {
@@ -2332,13 +2375,13 @@ class SkyScene {
         oy = (float)(-ptr[1] * depth * 0.5);
     }
 
-    // Дуга светила через всё небо: q 0 — восход у левого края, 1 — заход у правого.
+    // Arc of the sun/moon across the whole sky: q 0 = rising at the left edge, 1 = setting at the right.
     D2D1_POINT_2F Arc(double q, double r) const {
         double x = W * 0.08 + q * W * 0.84;
         double y = H * 0.9 - std::sin(Clamp01(q) * PI) * H * 0.62;
         if (q < 0) y += -q * 900;
         if (q > 1) y += (q - 1) * 900;
-        y += r * 0.6 * Clamp01((0.03 - std::min(q, 1 - q)) / 0.03);  // плавно, без скачка на 11 px
+        y += r * 0.6 * Clamp01((0.03 - std::min(q, 1 - q)) / 0.03);  // smoothly, without an 11 px jump
         return D2D1::Point2F((float)x, (float)y);
     }
 
@@ -2360,12 +2403,12 @@ class SkyScene {
         return c;
     }
 
-    // Оценка яркости фона под точкой (для адаптивного затемнения и цвета текста).
+    // Estimated background brightness under a point (for adaptive dimming and text color).
     double EstimateLum(double y) const {
         auto lin = [](double c) { c /= 255; return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
         RGBf base = BackgroundAt(y);
         double L = 0.2126 * lin(base.r) + 0.7152 * lin(base.g) + 0.0722 * lin(base.b);
-        // Облака, туман, дымка светлят небо.
+        // Clouds, fog and haze brighten the sky.
         double cloudL = day ? (w.rain > 0 || w.snow > 0 || w.thunder ? 0.5 : 1.0) : 0.08;
         double cov = std::min(1.0, w.cover * 1.1) * cloudAlpha * (mode == Band ? 0.55 : 0.75);
         L = L * (1 - cov) + cloudL * cov;
@@ -2394,7 +2437,7 @@ class SkyScene {
         float a = mode == Band ? 0.9f : 1.f;
         auto g = LinearBrush(dc, D2D1::Point2F(0, 0), D2D1::Point2F(0, H), {{0, Col(top, a)}, {1, Col(bottom, a)}});
         FillRectBrush(dc, g.get(), 0, 0, W, H);
-        // Заря у горизонта: рассвет слева, закат справа.
+        // Dawn/dusk glow at the horizon: sunrise on the left, sunset on the right.
         double glow = sky.glow * (1 - w.cover * 0.6);
         if (glow > 0.01) {
             if (mode == Band) {
@@ -2432,7 +2475,7 @@ class SkyScene {
         double veil = w.cover > 0.8 ? 0.3 : 1 - w.cover * 0.35;
         float ox = 0, oy = 0;
         Par(7, ox, oy);
-        // Светило за текстом панели бледнеет, чтобы не мешать читать.
+        // The sun/moon fades behind the taskbar text so it doesn't hinder reading.
         auto behindText = [&](D2D1_POINT_2F p, double r) {
             for (auto& rc : rects)
                 if (p.x + r > rc.left && p.x - r < rc.right && p.y + r > rc.top && p.y - r < rc.bottom) return true;
@@ -2461,7 +2504,7 @@ class SkyScene {
                 auto p = Arc(q, 20);
                 p.x += ox;
                 p.y += oy;
-                // Освещённый край смотрит на солнце (даже если оно под горизонтом).
+                // The lit edge faces the sun (even when it is below the horizon).
                 float angle = sunPt ? std::atan2(sunPt->y - p.y, sunPt->x - p.x) : (sky.phase < 0.5 ? 0.f : (float)PI);
                 moonDim += ((behindText(p, 18) ? 0.35 : 1.0) - moonDim) * de;
                 DrawMoon(dc, b, p.x, p.y, 44, sky.phase, (float)((sky.night ? 1 : 0.5) * veil * moonDim), angle);
@@ -2507,7 +2550,7 @@ class SkyScene {
     }
 
     void DrawAurora(ID2D1DeviceContext* dc, SceneSprites& sp) {
-        // В светлых сумерках сияния не видно: проявляется вместе со звёздами.
+        // Aurora isn't visible in bright twilight: it fades in together with the stars.
         double pulse = (0.8 + 0.2 * std::sin(t * 0.4)) * sky.stars;
         int seg = 14;
         double sw = W / seg;
@@ -2545,20 +2588,12 @@ class SkyScene {
             if (m.age > m.life) { it = meteors.erase(it); continue; }
             m.x += m.vx * dt;
             m.y += m.vy * dt;
-            double a = std::sin(PI * m.age / m.life) * sky.stars;  // в светлых сумерках не видны
+            double a = std::sin(PI * m.age / m.life) * sky.stars;  // not visible in bright twilight
             if (m.big) train.push_back({m.x, m.y, 2.6});
             float tx = (float)(m.x - m.vx * m.len), ty = (float)(m.y - m.vy * m.len);
             auto tail = LinearBrush(dc, D2D1::Point2F(tx, ty), D2D1::Point2F((float)m.x, (float)m.y),
                                     {{0, D2D1::ColorF(1, 1, 1, 0)}, {1, m.big ? Col(235, 255, 225, a) : Col(255, 255, 255, a * 0.9)}});
-            // Один на всё время: ресурс фабрики, не устройства. Намеренно не освобождается
-            // (как и сами фабрики) — освобождение при выгрузке DLL небезопасно.
-            static ID2D1StrokeStyle* round = [] {
-                ID2D1StrokeStyle* s = nullptr;
-                D2D1_STROKE_STYLE_PROPERTIES ssp = D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND);
-                g_d2dFactory->CreateStrokeStyle(&ssp, nullptr, 0, &s);
-                return s;
-            }();
-            dc->DrawLine(D2D1::Point2F(tx, ty), D2D1::Point2F((float)m.x, (float)m.y), tail.get(), (float)m.w, round);
+            if (tail) dc->DrawLine(D2D1::Point2F(tx, ty), D2D1::Point2F((float)m.x, (float)m.y), tail.get(), (float)m.w, RoundStroke(false));
             if (m.big) {
                 auto head = gfx.Disc(220, 255, 210);
                 Blit(dc, head, (float)m.x - 9, (float)m.y - 9, (float)m.x + 9, (float)m.y + 9, (float)(0.8 * a));
@@ -2654,7 +2689,7 @@ class SkyScene {
         }
         if (w.haze > 0) FillRectC(dc, b, 0, 0, W, H, day ? Col(214, 190, 150, 0.3 * w.haze) : Col(120, 100, 70, 0.2 * w.haze));
 
-        // Новая погода проявляется: всё ниже — в слое с прозрачностью.
+        // The new weather fades in: everything below goes into a layer with opacity.
         D2D1_LAYER_PARAMETERS1 lp = D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                                            D2D1::IdentityMatrix(), (float)fade, nullptr);
         bool layer = fade < 0.999;
@@ -2721,7 +2756,7 @@ class SkyScene {
 
         BeforeParticles(dc, b, dt);
 
-        // Осадки — самый ближний слой: сдвигаются за мышью сильнее всех.
+        // Precipitation is the nearest layer: it shifts with the mouse more than anything else.
         float rx = 0, ry = 0;
         Par(34, rx, ry);
         D2D1_MATRIX_3X2_F baseT;
@@ -2822,7 +2857,7 @@ class SkyScene {
         if (layer) dc->PopLayer();
     }
 
-    // Полоса на панели задач: адаптивная подложка под текст (до капель и снега).
+    // Taskbar band: adaptive backing under the text (before raindrops and snow).
     void BeforeParticles(ID2D1DeviceContext* dc, Brushes& b, double dt) {
         if (mode != Band) return;
         double bright = std::max(EstimateLum(H * 0.3), EstimateLum(H * 0.7));
@@ -2838,13 +2873,13 @@ class SkyScene {
 };
 
 // ============================================================================
-// Капсула неба (CapsuleScene из SkyWidget)
+// Sky capsule (CapsuleScene from SkyWidget)
 // ============================================================================
 
 class CapsuleScene {
    public:
-    float W = 71, HT = 28;  // логические единицы капсулы (высота 28, как в PlayHub)
-    com_ptr<ID2D1RoundedRectangleGeometry> clip;  // скругление: пересоздаём только при смене ширины
+    float W = 71, HT = 28;  // logical capsule units (height 28, as in PlayHub)
+    com_ptr<ID2D1RoundedRectangleGeometry> clip;  // rounded corners: recreated only when the width changes
     float clipW = -1;
     Sky sky;
     bool hasSky = false;
@@ -2859,7 +2894,7 @@ class CapsuleScene {
 
     void SetWeather(const SkyWeather& nw) {
         w = nw;
-        if (!drops.empty()) return;  // капли и снег продолжают лететь
+        if (!drops.empty()) return;  // raindrops and snow keep falling
         drops.clear();
         flakes.clear();
         fogs.clear();
@@ -2894,7 +2929,7 @@ class CapsuleScene {
         FillCircle(dc, br, (float)(cx + 2.5 * s), (float)(cy - 1.5 * s), (float)(2.5 * s));
     }
 
-    // Рисует капсулу в прямоугольнике (x, y, width, height) в DIP.
+    // Draws the capsule in the rectangle (x, y, width, height), in DIPs.
     void Draw(ID2D1DeviceContext* dc, Gfx& gfx, Brushes& b, float x0, float y0, float width, float height, double dt) {
         if (!hasSky) return;
         t += dt;
@@ -2907,7 +2942,7 @@ class CapsuleScene {
         bool night = sky.night;
         double cover = w ? w->cover : 0;
         double veil = cover > 0.8 ? 0.35 : 1;
-        double nk = sky.stars;  // «ночность» плавно: в закат капсула не мигает
+        double nk = sky.stars;  // smooth "nightness": the capsule doesn't flicker at sunset
         RGBf color = sky.color;
         if (cover > 0.8) color = Mix(color, Mix(RGBf{160, 170, 184}, RGBf{38, 42, 54}, nk), 0.55);
         if (w && (w->rain > 0 || w->snow > 0)) color = Mix(color, {150, 160, 176}, 0.3 * (1 - nk));
@@ -3038,13 +3073,12 @@ class CapsuleScene {
 };
 
 
-static DetachProbe g_probe_05_text{L"detach: done with 05-text"};
 
 // ============================================================================
-// Анимации текста. Цифры прокручиваются по разрядам, как часы в iOS: меняется
-// только изменившаяся цифра, с пружинкой и смазом в движении. Слова меняются
-// волной по буквам: старые буквы гаснут и уплывают вверх, новые поднимаются
-// снизу одна за другой.
+// Text animations. Digits roll per position, like the iOS clock: only the digit
+// that changed moves, with a little spring and motion blur. Words change with a
+// wave across the letters: old letters fade and drift up, new ones rise from below
+// one after another.
 // ============================================================================
 
 static double Spring(double p) {
@@ -3062,7 +3096,7 @@ static double EaseOutBack(double p) {
 
 static double EaseOutCubic(double p) { return 1 - std::pow(1 - Clamp01(p), 3); }
 
-// Позиции символов в строке (x каждого символа и ширина).
+// Character positions in a string (x of each character and its width).
 static std::vector<std::pair<float, float>> CharBoxes(IDWriteTextFormat* f, const std::wstring& s, bool tabular) {
     auto& cache = MyTextCaches().boxes;
     auto key = std::make_tuple(f, s, tabular);
@@ -3070,7 +3104,7 @@ static std::vector<std::pair<float, float>> CharBoxes(IDWriteTextFormat* f, cons
     if (cache.size() > 800) cache.clear();
     std::vector<std::pair<float, float>> r;
     auto l = CachedLayout(f, s, tabular);
-    if (!l) return r;
+    if (!l) return std::vector<std::pair<float, float>>(s.size(), {0.f, 0.f});  // callers index by character
     for (UINT32 i = 0; i < s.size(); i++) {
         float x = 0, y = 0;
         DWRITE_HIT_TEST_METRICS m{};
@@ -3098,7 +3132,7 @@ class RollingNumber {
 
     bool Animating(double now) const { return now - t0 < 1.2; }
 
-    // x — левый край, y — верх строки, lineH — высота строки (клип по ней).
+    // x = left edge, y = top of the line, lineH = line height (clipped to it).
     void Draw(ID2D1DeviceContext* dc, ID2D1SolidColorBrush* br, IDWriteTextFormat* f, float x, float y, float lineH, D2D1_COLOR_F c,
               double now, bool alignRight = false, float width = 0) {
         auto boxesNew = CharBoxes(f, cur, true);
@@ -3111,11 +3145,11 @@ class RollingNumber {
         auto boxesOld = CharBoxes(f, prev, true);
         float wOld = boxesOld.empty() ? 0 : boxesOld.back().first + boxesOld.back().second;
         float baseOld = alignRight ? x + width - wOld : x;
-        float wMax = std::max(wNew, wOld);
+
         D2D1_RECT_F clip = D2D1::RectF(std::min(baseNew, baseOld) - 4, y - 2, std::max(baseNew + wNew, baseOld + wOld) + 4, y + lineH + 2);
-        (void)wMax;
+
         dc->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-        // Сопоставляем символы с конца: «°» и единицы стоят на месте, крутятся разряды.
+        // Match characters from the end: "°" and units stay put, the digits roll.
         size_t n = std::max(cur.size(), prev.size());
         float dist = lineH * 0.95f * (up ? 1 : -1);
         for (size_t j = 0; j < n; j++) {
@@ -3126,7 +3160,7 @@ class RollingNumber {
             float xo = hasOld ? baseOld + boxesOld[prev.size() - 1 - j].first : 0;
             double p = Clamp01((now - t0 - 0.045 * j) / 0.6);
             if (hasNew && hasOld && cn == co) {
-                // Тот же символ: только доезжает на новое место, если сдвинулась ширина.
+                // Same character: it just slides to its new position if the width changed.
                 float xx = xo + (xn - xo) * (float)EaseOutCubic(p);
                 DrawTextAt(dc, br, f, std::wstring(1, cn), xx, y, c, true);
                 continue;
@@ -3138,7 +3172,7 @@ class RollingNumber {
                 co2.a = c.a * (float)Clamp01(1 - p * 1.6);
                 if (co2.a > 0.01f) {
                     DrawTextAt(dc, br, f, std::wstring(1, co), xo, y + oy, co2, true);
-                    // Смаз в движении: бледная копия чуть позади.
+                    // Motion blur: a faint copy slightly behind.
                     D2D1_COLOR_F ghost = co2;
                     ghost.a *= 0.3f * (float)(1 - p);
                     DrawTextAt(dc, br, f, std::wstring(1, co), xo, y + oy + dist * 0.12f, ghost, true);
@@ -3182,7 +3216,7 @@ class WaveText {
             return;
         }
         double el = now - t0;
-        // Старые буквы: волной слева направо гаснут, приподнимаются и сжимаются.
+        // Old letters: in a wave from left to right they fade, lift and shrink.
         auto bo = CharBoxes(f, prev, false);
         for (size_t i = 0; i < prev.size(); i++) {
             double p = Clamp01((el - 0.016 * i) / 0.26);
@@ -3191,7 +3225,7 @@ class WaveText {
             cc.a = c.a * (float)(1 - EaseOutCubic(p));
             DrawTextAt(dc, br, f, std::wstring(1, prev[i]), x + bo[i].first, y - (float)(EaseOutCubic(p) * 5), cc, false);
         }
-        // Новые буквы: поднимаются снизу с лёгким перелётом, одна за другой.
+        // New letters: rise from below with a slight overshoot, one after another.
         auto bn = CharBoxes(f, cur, false);
         for (size_t i = 0; i < cur.size(); i++) {
             double p = Clamp01((el - 0.14 - 0.028 * i) / 0.42);
@@ -3210,7 +3244,7 @@ class WaveText {
             DrawTextAt(dc, br, f, s, x, y, c);
             return;
         }
-        // Раскладка с «…» — из кэша: описание в капсуле рисуется каждый кадр.
+        // Layout with "…" comes from the cache: the capsule description is drawn every frame.
         auto& cache = MyTextCaches().trimmed;
         auto key = std::make_tuple(f, s, maxW);
         auto it = cache.find(key);
@@ -3224,16 +3258,16 @@ class WaveText {
             l->SetTrimming(&tr, ell.get());
             it = cache.emplace(key, l).first;
         }
+        if (!br) return;
         br->SetColor(c);
         dc->DrawTextLayout(D2D1::Point2F(x, y), it->second.get(), br, D2D1_DRAW_TEXT_OPTIONS_NONE);
     }
 };
 
 
-static DetachProbe g_probe_06_taskbar{L"detach: done with 06-taskbar"};
 
 // ============================================================================
-// Панель задач: поиск XAML, капсула слева, небо за значками, кадровый цикл.
+// Taskbar: finding the XAML, capsule on the left, sky behind the icons, frame loop.
 // ============================================================================
 
 namespace Controls = winrt::Windows::UI::Xaml::Controls;
@@ -3243,7 +3277,7 @@ namespace Hosting = winrt::Windows::UI::Xaml::Hosting;
 static void PanelToggle(RECT anchorPx);  // 07-panel
 static void PanelNotify();
 
-// --- Символы taskbar.dll: путь от окна панели к её XAML ---------------------
+// --- taskbar.dll symbols: path from the taskbar window to its XAML ----------
 
 using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void* taskbarHostSharedPtr);
 static CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original = nullptr;
@@ -3259,8 +3293,8 @@ static bool HookTaskbarSymbols() {
         LOG(L"taskbar.dll not loaded");
         return false;
     }
-    // Только адреса (без перехвата функций): с модами, которые хукают
-    // те же функции taskbar.dll, не конфликтуем.
+    // Addresses only (no function hooks), so no conflict with mods that hook
+    // the same taskbar.dll functions.
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &CTaskBand_ITaskListWndSite_vftable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
@@ -3302,26 +3336,45 @@ static XamlRoot GetTaskbarXamlRoot(HWND taskbar) {
         ~Release() { if (r) RefCountBase_Decref_Original(r); }
     } rel{hostPtr[1]};
     if (!hostPtr[0]) return nullptr;
-    // Смещение поля с XAML-элементом берём из кода TaskbarHost::FrameHeight
-    // (sub rsp, ..; add rcx, <смещение>).
-    const BYTE* code = (const BYTE*)TaskbarHost_FrameHeight_Original;
-    if (!(code[0] == 0x48 && code[1] == 0x83 && code[2] == 0xEC && code[4] == 0x48 && code[5] == 0x83 && code[6] == 0xC1 && code[7] <= 0x7F)) {
-        LOG(L"unsupported TaskbarHost::FrameHeight code");
+    // The offset of the taskbar element is read from TaskbarHost::FrameHeight's
+    // code (same as XamlRootFromTaskbarHostSharedPtr in taskbar-multirow).
+    size_t offset = 0;
+#if defined(_M_X64)
+    // 48:83EC XX | sub rsp,XX
+    // 48:83C1 XX | add rcx,XX
+    const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight_Original;
+    if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 && b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F)
+        offset = b[7];
+#elif defined(_M_ARM64)
+    // 7f2303d5 pacibsp
+    // fd7bbfa9 stp     fp, lr, [sp, #-0x10]!
+    // fd030091 mov     fp, sp
+    // 080c41f8 ldr     x8, [x0, #XX]!
+    const DWORD* p = (const DWORD*)TaskbarHost_FrameHeight_Original;
+    if (p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD && p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00)
+        offset = (p[3] >> 12) & 0xFF;
+#else
+#error "Unsupported architecture"
+#endif
+    if (!offset) {
+        static bool logged = false;
+        if (!logged) LOG(L"unsupported TaskbarHost::FrameHeight code");
+        logged = true;
         return nullptr;
     }
-    auto unk = *(::IUnknown**)((BYTE*)hostPtr[0] + code[7]);
+    auto unk = *(::IUnknown**)((BYTE*)hostPtr[0] + offset);
     if (!unk) return nullptr;
     FrameworkElement el{nullptr};
     unk->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(el));
     return el ? el.XamlRoot() : nullptr;
 }
 
-// Выполнить функцию на потоке окна (XAML доступен только с него).
-// Сообщение по таймауту не отменяется: Windows доставит его позже. Поэтому
-// задание лежит не на стеке вызывающего, а здесь, с номером; опоздавшее
-// сообщение со старым номером ничего не находит.
+// Run a function on the window's thread (XAML is accessible only from it).
+// A message that timed out isn't cancelled: Windows will deliver it later. So
+// the job lives here with a sequence number, not on the caller's stack; a late
+// message with an old number finds nothing.
 static UINT g_runMsg = 0;
-static std::mutex g_runCallers;  // по одному: два хука выполняли бы задание дважды
+static std::mutex g_runCallers;  // one at a time: two hooks would run the job twice
 static std::mutex g_runState;
 static std::shared_ptr<std::function<void()>> g_runJob;
 static LPARAM g_runSeq = 0;
@@ -3362,12 +3415,12 @@ static bool RunOnWindowThread(HWND hwnd, std::function<void()> fn) {
     LRESULT ok = SendMessageTimeoutW(hwnd, g_runMsg, 0, seq, SMTO_NORMAL, 4000, &res);
     UnhookWindowsHookEx(hook);
     std::lock_guard lk(g_runState);
-    bool ran = !g_runJob;  // задание забрали — выполнено (или выполняется сейчас)
+    bool ran = !g_runJob;  // job was taken = done (or running right now)
     g_runJob = nullptr;
     return ok != 0 && ran;
 }
 
-// --- Поиск элементов ----------------------------------------------------------
+// --- Finding elements ---------------------------------------------------------
 
 static FrameworkElement FindChild(DependencyObject parent, std::function<bool(FrameworkElement const&)> pred, int depth = 0) {
     if (!parent || depth > 40) return nullptr;
@@ -3391,7 +3444,7 @@ static FrameworkElement FindDirect(DependencyObject parent, const wchar_t* name)
     return nullptr;
 }
 
-// Отладка: дерево элементов панели задач в журнал (флаг dev-dumptree.flag, одноразовый).
+// Debug: dump the taskbar element tree to the log (dev-dumptree.flag, one-shot).
 static void DumpTree(FrameworkElement const& el, UIElement const& root, int depth) {
     if (!el || depth > 14 || el.Visibility() != Visibility::Visible || el.ActualWidth() < 1) return;
     wf::Point p{};
@@ -3403,11 +3456,11 @@ static void DumpTree(FrameworkElement const& el, UIElement const& root, int dept
         if (auto c = Media::VisualTreeHelper::GetChild(el, i).try_as<FrameworkElement>()) DumpTree(c, root, depth + 1);
 }
 
-// --- Состояние на потоке панели задач -----------------------------------------
+// --- State on the taskbar thread ----------------------------------------------
 
-// Слой отрисовки, прикреплённый к элементу XAML (SetElementChildVisual).
-// Капсула — свой Grid (grid == anchor); небо — визуальный слой поверх фона
-// панели задач (anchor — TaskbarBackground, своего элемента нет).
+// Render layer attached to a XAML element (SetElementChildVisual).
+// The capsule is its own Grid (grid == anchor); the sky is a visual layer above the
+// taskbar background (anchor is TaskbarBackground, no element of its own).
 struct SurfaceHost {
     Controls::Grid grid{nullptr};
     FrameworkElement anchor{nullptr};
@@ -3416,7 +3469,9 @@ struct SurfaceHost {
     float w = 0, h = 0, scale = 1;
 };
 
-static struct TaskbarState {
+// No destructor at process exit: XAML and composition objects must not be
+// released under the loader lock. They are released on the taskbar thread on unload.
+[[clang::no_destroy]] static struct TaskbarState {
     HWND taskbar = nullptr;
     bool injected = false;
     Gfx gfx;
@@ -3432,7 +3487,7 @@ static struct TaskbarState {
     DispatcherTimer timer{nullptr};
     int timerFps = 0;
     double lastFrame = 0, lastTick = 0;
-    uint32_t seenVersion = ~0u;  // «не видели ничего»: и версия 0 даст «Загрузка…»
+    uint32_t seenVersion = ~0u;  // "nothing seen yet": even version 0 shows "Loading…"
     WeatherData data;
     Sky skyNow;
     double lastSkyCalc = 0;
@@ -3447,21 +3502,22 @@ static struct TaskbarState {
     double lastLightCalc = 0;
     double appliedOffset = -1;
     double lastVisCheck = 0;
-    bool skyMissing = false;  // фона панели нет (другая сборка, другой мод) — без неба
-    bool bgHidden = false;    // фон спрятан другим модом
-    bool skyOff = false;      // неба не видно: энергосбережение или фон спрятан
+    bool skyMissing = false;  // no taskbar background (different build, another mod): no sky
+    bool bgHidden = false;    // background hidden by another mod
+    bool skyOff = false;      // sky not visible: energy saver or hidden background
     bool capShown = true;
+    winrt::event_token deviceReplacedToken{};
     double nextFrame = 0;
     bool paused = false;
-    bool saver = false;      // энергосбережение: неба за значками нет, живёт только капсула
-    bool lightText = true;   // белый текст капсулы (по теме или по яркости фона)
+    bool saver = false;      // energy saver: no sky behind the icons, only the capsule is animated
+    bool lightText = true;   // white capsule text (by theme or by background brightness)
     double lastSample = 0;
 } g_tb;
 
 static std::atomic<bool> g_unloading{false};
 
 static bool SystemUsesDarkTheme(bool apps) {
-    if (DevFlag(L"dark")) return true;  // проверка тёмной темы без смены настроек Windows
+    if (DevFlag(L"dark")) return true;  // test the dark theme without changing Windows settings
     DWORD v = 1, size = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                  apps ? L"AppsUseLightTheme" : L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &size);
@@ -3474,11 +3530,11 @@ static bool EnsureGraphics() {
     auto interop = g_tb.compositor.as<ABI::Windows::UI::Composition::ICompositorInterop>();
     winrt::check_hresult(interop->CreateGraphicsDevice(g_tb.gfx.d2d.get(),
         reinterpret_cast<ABI::Windows::UI::Composition::ICompositionGraphicsDevice**>(winrt::put_abi(g_tb.graphics))));
-    // Видеокарту «потеряли» (сон, драйвер) — пересоздаём и рисуем дальше.
-    g_tb.graphics.RenderingDeviceReplaced([](auto&&, auto&&) {
+    // GPU "lost" (sleep, driver): recreate and keep drawing.
+    g_tb.deviceReplacedToken = g_tb.graphics.RenderingDeviceReplaced([](auto&&, auto&&) {
         LOG(L"rendering device replaced");
         g_tb.sprites = SceneSprites{};
-        g_tb.brushes = Brushes{};  // кисть старого устройства на новом не рисует
+        g_tb.brushes = Brushes{};  // a brush from the old device can't draw on the new one
     });
     return true;
 }
@@ -3506,11 +3562,11 @@ static void SizeHost(SurfaceHost& h) {
     }
 }
 
-// Новое устройство после потери видеокарты (сон, обновление драйвера).
+// New device after losing the GPU (sleep, driver update).
 static bool RecreateDevice() {
     g_tb.sprites = SceneSprites{};
-    g_tb.brushes = Brushes{};  // кисть старого устройства на новом не рисует
-    if (!g_tb.gfx.Create()) return false;  // попробуем на следующем кадре
+    g_tb.brushes = Brushes{};  // a brush from the old device can't draw on the new one
+    if (!g_tb.gfx.Create()) return false;  // try again on the next frame
     auto gi = g_tb.graphics.as<SkyInterop::ICompositionGraphicsDeviceInterop>();
     gi->SetRenderingDevice(g_tb.gfx.d2d.get());
     return true;
@@ -3543,7 +3599,7 @@ static void DrawOn(SurfaceHost& h, F&& draw) {
     interop->EndDraw();
 }
 
-// --- Капсула ------------------------------------------------------------------
+// --- Capsule ------------------------------------------------------------------
 
 static const float kCapW = 182;
 
@@ -3551,7 +3607,7 @@ static void DrawCapsuleFrame(ID2D1DeviceContext* dc, double dt, double now) {
     auto& s = g_tb;
     float W = s.cap.w, H = s.cap.h;
     auto br = s.brushes.Get(dc, D2D1::ColorF(1, 1, 1, 1));
-    // Подсветка при наведении — как у кнопок панели задач.
+    // Hover highlight, like the taskbar buttons.
     s.hover += (s.hoverT - s.hover) * std::min(1.0, dt * 12);
     s.press += (s.pressT - s.press) * std::min(1.0, dt * 18);
     double bgA = s.hover * 0.075 - s.press * 0.03;
@@ -3560,7 +3616,7 @@ static void DrawCapsuleFrame(ID2D1DeviceContext* dc, double dt, double now) {
         br->SetColor(s.lightText ? D2D1::ColorF(1, 1, 1, (float)bgA) : D2D1::ColorF(0, 0, 0, (float)(bgA * 0.75)));
         dc->FillRoundedRectangle(&rr, br);
     }
-    // Капсула неба: при наведении чуть увеличивается с пружинкой.
+    // Sky capsule: grows slightly with a spring on hover.
     float ch = 26, cw = 66;
     float sc = (float)(1 + 0.06 * s.hover - 0.03 * s.press);
     float cx = 6 + cw / 2, cy = H / 2;
@@ -3571,7 +3627,7 @@ static void DrawCapsuleFrame(ID2D1DeviceContext* dc, double dt, double now) {
     }
     s.capsule.Draw(dc, s.gfx, s.brushes, cx - cw * sc / 2, cy - ch * sc / 2, cw * sc, ch * sc, dt);
 
-    // Текст: температура (прокрутка цифр) и описание (волна по буквам).
+    // Text: temperature (rolling digits) and description (letter wave).
     D2D1_COLOR_F fg = s.lightText ? D2D1::ColorF(1, 1, 1, 1) : Col(27, 27, 31);
     D2D1_COLOR_F fg2 = s.lightText ? D2D1::ColorF(1, 1, 1, 0.72f) : Col(0, 0, 0, 0.62);
     float tx = 6 + cw + 9;
@@ -3584,10 +3640,10 @@ static void DrawCapsuleFrame(ID2D1DeviceContext* dc, double dt, double now) {
     s.descText.Draw(dc, br, fDesc, tx, top + lineT - 2, fg2, now, W - tx - 6);
 }
 
-// --- Кадр ---------------------------------------------------------------------
+// --- Frame --------------------------------------------------------------------
 
-// Подсказка при наведении и имя для экранного диктора: место, погода,
-// «ощущается как», время обновления.
+// Tooltip on hover and name for Narrator: place, weather,
+// "feels like", update time.
 static void UpdateCapsuleTip(WeatherData const& d) {
     auto& g = g_tb.cap.grid;
     if (!g) return;
@@ -3613,7 +3669,7 @@ static void UpdateData(double now) {
         s.seenVersion = v;
         s.data = Snapshot();
         Guard(L"tip", [&] { UpdateCapsuleTip(s.data); });
-        if (!s.data.valid) {  // до проверки места: «Загрузка…» нужна и пока места нет
+        if (!s.data.valid) {  // before the place check: "Loading…" is needed even while there is no place
             s.tempText.Set(L"—°", now / 1000.0);
             s.descText.Set(s.data.noPlace ? T(S_SET_CITY) : s.data.error ? T(S_NO_CONNECTION) : T(S_LOADING), now / 1000.0);
         }
@@ -3621,7 +3677,7 @@ static void UpdateData(double now) {
     if (!s.data.valid && !s.data.place.valid()) return;
     if (fresh || now - s.lastSkyCalc > 30000) {
         s.lastSkyCalc = now;
-        // Показ эффекта истёк — вернуть настоящую погоду.
+        // Effect preview expired: return to the real weather.
         if (s.data.demo) {
             auto d = Snapshot();
             if (!d.demo) s.data = d;
@@ -3650,12 +3706,12 @@ static void UpdateData(double now) {
     }
 }
 
-// --- Когда не рисовать ---------------------------------------------------------
+// --- When not to draw ----------------------------------------------------------
 
-// Экран выключен — от уведомления питания (приходит на системном потоке).
+// Screen off: from a power notification (arrives on a system thread).
 static std::atomic<bool> g_displayOff{false};
 static HPOWERNOTIFY g_displayNotify = nullptr;
-// GUID_CONSOLE_DISPLAY_STATE (в библиотеках MinGW его нет).
+// GUID_CONSOLE_DISPLAY_STATE (missing from the MinGW libraries).
 static const GUID kDisplayState = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
 
 static ULONG CALLBACK OnDisplayState(PVOID, ULONG type, PVOID setting) {
@@ -3666,7 +3722,7 @@ static ULONG CALLBACK OnDisplayState(PVOID, ULONG type, PVOID setting) {
 }
 
 static void WatchDisplayState(bool on) {
-    // DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS и DEVICE_NOTIFY_CALLBACK (2) — в заголовках MinGW их нет.
+    // DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS and DEVICE_NOTIFY_CALLBACK (2) are missing from the MinGW headers.
     struct { ULONG(CALLBACK* cb)(PVOID, ULONG, PVOID); PVOID ctx; } static params{OnDisplayState, nullptr};
     if (on && !g_displayNotify)
         PowerSettingRegisterNotification(&kDisplayState, 2, (HANDLE)&params, &g_displayNotify);
@@ -3677,15 +3733,15 @@ static void WatchDisplayState(bool on) {
     }
 }
 
-// Панель задач закрыта полноэкранным окном (игра, видео, презентация, F11)
-// на её мониторе. Развёрнутое окно не считается: при автоскрытии оно тоже во
-// весь экран, а панель выезжает поверх него.
+// Taskbar covered by a fullscreen window (game, video, presentation, F11)
+// on its monitor. A maximized window doesn't count: with auto-hide it is also
+// full-screen, and the taskbar slides out over it.
 static bool TaskbarCovered(HWND taskbar) {
     HWND fg = GetForegroundWindow();
     if (!fg || fg == taskbar || IsZoomed(fg) || !IsWindowVisible(fg)) return false;
     wchar_t cls[64]{};
     GetClassNameW(fg, cls, 64);
-    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) return false;  // рабочий стол
+    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) return false;  // desktop
     HMONITOR mon = MonitorFromWindow(taskbar, MONITOR_DEFAULTTOPRIMARY);
     if (MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) != mon) return false;
     MONITORINFO mi{sizeof(mi)};
@@ -3694,7 +3750,7 @@ static bool TaskbarCovered(HWND taskbar) {
     return r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
 }
 
-// Автоскрытие: панель уехала за край экрана, видна полоска в пару пикселей.
+// Auto-hide: the taskbar has slid off the screen edge, leaving a strip of a couple of pixels.
 static bool TaskbarSlidAway(HWND taskbar) {
     RECT r{};
     MONITORINFO mi{sizeof(mi)};
@@ -3704,10 +3760,10 @@ static bool TaskbarSlidAway(HWND taskbar) {
     return vis.bottom - vis.top < 6;
 }
 
-// Частота таймера — из настроек; «авто» — 60 к/с от сети, 30 от батареи.
-// Режим энергосбережения Windows — небо за значками прячем, анимируется только
-// капсула. Панель не видна (экран выключен или закрыт полноэкранным окном) —
-// без рисования, две проверки в секунду.
+// Timer rate comes from settings; "auto" = 60 fps on AC power, 30 on battery.
+// Windows energy saver: hide the sky behind the icons, only the capsule
+// animates. Taskbar not visible (screen off or covered by a fullscreen window):
+// no drawing, two checks per second.
 static void SyncTimer() {
     auto& s = g_tb;
     SYSTEM_POWER_STATUS ps{};
@@ -3720,9 +3776,9 @@ static void SyncTimer() {
         s.saver = saver;
         LOG(L"energy saver %s", saver ? L"on: sky behind icons hidden" : L"off");
     }
-    // Фон панели спрятала тема другого мода (Taskbar Styler, док-панели): наш
-    // слой неба привязан к нему и невидим вместе с ним — не рисуем его зря, а
-    // цвет текста капсулы берём по реальному фону.
+    // Another mod's theme hid the taskbar background (Taskbar Styler, docks): our
+    // sky layer is attached to it and invisible along with it, so don't draw it for nothing,
+    // and pick the capsule text color from the actual background.
     bool bgHidden = false;
     if (s.sky.anchor)
         Guard(L"bg check", [&] {
@@ -3749,9 +3805,9 @@ static void SyncTimer() {
     if (s.timer && s.timerFps != fps) {
         if (!paused) LOG(L"taskbar animation %d fps (%s)", fps, battery ? L"battery" : L"power");
         s.timerFps = fps;
-        // Таймер Windows срабатывает шагами по 15,6 мс и округляет интервал вверх:
-        // 16 мс превращаются в 31 (32 к/с), 33 мс — в 47 (21 к/с). Поэтому тикаем
-        // вдвое чаще нужного, а рисуем, только когда прошло 0,6 периода (OnRendering).
+        // The Windows timer fires in 15.6 ms steps and rounds the interval up:
+        // 16 ms becomes 31 (32 fps), 33 ms becomes 47 (21 fps). So we tick
+        // twice as often as needed and draw only once 0.6 of the period has passed (OnRendering).
         s.timer.Interval(std::chrono::milliseconds(std::max(1, 500 / fps)));
     }
 }
@@ -3759,7 +3815,7 @@ static void SyncTimer() {
 static RECT CapsuleScreenRect();
 static void ApplyCapsuleOffset();
 
-// Средняя яркость (0..1) прямоугольника экрана — снимок нескольких пикселей.
+// Average brightness (0..1) of a screen rectangle, from a sample of a few pixels.
 static double ScreenLuma(int x, int y, int w, int h) {
     if (w < 1 || h < 1) return -1;
     HDC scr = GetDC(nullptr);
@@ -3785,10 +3841,10 @@ static double ScreenLuma(int x, int y, int w, int h) {
     return luma;
 }
 
-// Цвет текста капсулы. С небом за значками — по теме Windows (небо под неё и
-// рисуется). Без неба фон панели бывает любым (стайлеры, цвет акцента, акрил
-// поверх обоев), поэтому смотрим на реальные пиксели: полоска над капсулой,
-// где мы ничего не рисуем, раз в 2 секунды, с запасом, чтобы цвет не мигал.
+// Capsule text color. With the sky behind the icons: from the Windows theme (the sky
+// is drawn to match it). Without the sky the taskbar background can be anything (stylers, accent
+// color, acrylic over the wallpaper), so we look at actual pixels: a strip above the capsule
+// where we draw nothing, every 2 seconds, with hysteresis so the color doesn't flicker.
 static void UpdateTextColor(double now) {
     auto& s = g_tb;
     bool skyShown = s.sky.anchor && !s.skyOff;
@@ -3815,14 +3871,14 @@ static void OnRendering() {
     double now = MonoMs();
     if (now - s.lastVisCheck > 500) {
         s.lastVisCheck = now;
-        ApplyCapsuleOffset();  // и частота кадров, и место капсулы (значки и трей меняются)
+        ApplyCapsuleOffset();  // both the frame rate and the capsule position (icons and tray change)
     }
     if (s.paused) return;
     if (g_frameCount < 3)
         LOG(L"frame %d: cap %.0fx%.0f@%.2f sky %.0fx%.0f data %d", g_frameCount, s.cap.w, s.cap.h, s.cap.scale, s.sky.w, s.sky.h, (int)s.data.valid);
     g_frameCount++;
-    // Кадры по расписанию: следующий ровно через период от назначенного времени,
-    // а не от фактического — так средняя частота точная при любом шаге таймера.
+    // Scheduled frames: the next one comes exactly one period after the scheduled time,
+    // not the actual one, so the average rate is accurate at any timer granularity.
     double period = 1000.0 / std::max(1, s.timerFps);
     if (now + 2 < s.nextFrame) return;
     s.nextFrame = now - s.nextFrame > period ? now + period : s.nextFrame + period;
@@ -3867,7 +3923,7 @@ static void OnRendering() {
         SizeHost(s.cap);
         if (s.sky.anchor) SizeHost(s.sky);
 
-        // Свет на полосе — от капсулы; под капсулой осадки бледнее.
+        // Light on the band comes from the capsule; precipitation under the capsule is paler.
         if (s.sky.anchor && s.cap.grid && now - s.lastLightCalc > 1500) {
             s.lastLightCalc = now;
             Guard(L"light", [&] {
@@ -3883,7 +3939,7 @@ static void OnRendering() {
         static int partFrames = 0;
         auto qms = [] { LARGE_INTEGER c, f; QueryPerformanceCounter(&c); QueryPerformanceFrequency(&f); return c.QuadPart * 1000.0 / f.QuadPart; };
         double c0 = qms();
-        if (s.capShown) DrawOn(s.cap, [&](ID2D1DeviceContext* dc) { DrawCapsuleFrame(dc, dt, secs); });  // спрятанную не рисуем
+        if (s.capShown) DrawOn(s.cap, [&](ID2D1DeviceContext* dc) { DrawCapsuleFrame(dc, dt, secs); });  // don't draw it while hidden
         double c1 = qms();
         capMs += c1 - c0;
         struct SkyTime { double& acc; double t0; decltype(qms)& q; int& n; double& cap;
@@ -3956,7 +4012,7 @@ static RECT CapsuleScreenRect() {
         auto& c = g_tb.cap;
         auto tr = c.grid.TransformToVisual(nullptr);
         auto p = tr.TransformPoint({0, 0});
-        // Координаты XAML-острова → экран: от окна панели задач.
+        // XAML island coordinates → screen: relative to the taskbar window.
         RECT wr{};
         GetWindowRect(g_tb.taskbar, &wr);
         float s = c.scale;
@@ -3968,17 +4024,17 @@ static RECT CapsuleScreenRect() {
     return r;
 }
 
-// Один и тот же объект XAML? У разных интерфейсов одного объекта разные
-// указатели, поэтому сравниваем как IInspectable.
+// Same XAML object? Different interfaces of one object have different
+// pointers, so compare as IInspectable.
 static bool SameObj(wf::IInspectable const& a, wf::IInspectable const& b) {
     return a && b && winrt::get_abi(a.as<wf::IInspectable>()) == winrt::get_abi(b.as<wf::IInspectable>());
 }
 
-// Где поставить капсулу (DIP от левого края панели). У левого края с отступом
-// из настроек, если там свободно. Иначе (значки слева, кнопка виджетов, чужие
-// моды) — справа, вплотную перед областью уведомлений и тем, что к ней
-// примыкает: так Windows ставит виджеты при значках слева. Места нет нигде
-// (панель забита значками) — NAN: капсулу прячем, чтобы не закрывать значки.
+// Where to place the capsule (DIPs from the taskbar's left edge). At the left edge with the
+// margin from settings, if that spot is free. Otherwise (icons on the left, widgets button,
+// other mods) on the right, just before the notification area and whatever
+// adjoins it: that's where Windows puts widgets when icons are left-aligned. No room anywhere
+// (taskbar packed with icons): NAN, and the capsule is hidden so it doesn't cover icons.
 static double FindCapsuleX() {
     auto& s = g_tb;
     auto root = s.rootGrid;
@@ -3987,7 +4043,7 @@ static double FindCapsuleX() {
     auto add = [&](FrameworkElement const& e) {
         if (!e || e.Visibility() != Visibility::Visible || e.ActualWidth() < 1 || e.Opacity() < 0.01) return;
         auto p = e.TransformToVisual(root).TransformPoint({0, 0});
-        if (p.X < -1000 || p.X > W) return;  // переработанные элементы списка лежат за экраном
+        if (p.X < -1000 || p.X > W) return;  // recycled list items are parked off-screen
         busy.push_back({p.X, p.X + e.ActualWidth()});
     };
     auto kids = root.Children();
@@ -3996,22 +4052,22 @@ static double FindCapsuleX() {
         if (!e || SameObj(e, s.cap.grid)) continue;
         auto name = e.Name();
         if (name == L"BackgroundControl" || name == L"GripperControl" || name == L"ScreenEdgeStroke") continue;
-        if (name == L"TaskbarFrameRepeater") {  // значки: «Пуск», поиск, виджеты, приложения
+        if (name == L"TaskbarFrameRepeater") {  // icons: Start, Search, Widgets, apps
             int n = Media::VisualTreeHelper::GetChildrenCount(e);
             for (int j = 0; j < n; j++) add(Media::VisualTreeHelper::GetChild(e, j).try_as<FrameworkElement>());
             continue;
         }
-        add(e);  // элементы других модов
+        add(e);  // other mods' elements
     }
-    // Область уведомлений — отдельное окно поверх панели.
+    // The notification area is a separate window on top of the taskbar.
     double scale = root.XamlRoot() ? root.XamlRoot().RasterizationScale() : 1;
     RECT tr{}, wr{};
     GetWindowRect(s.taskbar, &wr);
     HWND tray = FindWindowExW(s.taskbar, nullptr, L"TrayNotifyWnd", nullptr);
     if (tray && IsWindowVisible(tray) && GetWindowRect(tray, &tr) && tr.right > tr.left)
         busy.push_back({(tr.left - wr.left) / scale, W + 1});
-    // Окна других модов поверх панели (например, Taskbar Weather) — дочерние
-    // окна Shell_TrayWnd, которых нет в XAML. Системные пропускаем.
+    // Other mods' windows on top of the taskbar (e.g. Taskbar Weather) are child
+    // windows of Shell_TrayWnd that aren't in the XAML. System ones are skipped.
     static const wchar_t* sys[] = {L"Windows.UI.Composition.DesktopWindowContentBridge", L"Windows.UI.Core.CoreWindow", L"Start",
                                    L"TrayDummySearchControl", L"TrayNotifyWnd", L"ReBarWindow32"};
     for (HWND c = nullptr; (c = FindWindowExW(s.taskbar, c, nullptr, nullptr)) != nullptr;) {
@@ -4050,14 +4106,14 @@ static void ApplyCapsuleOffset() {
     if (show != (s.cap.grid.Visibility() == Visibility::Visible)) {
         s.cap.grid.Visibility(show ? Visibility::Visible : Visibility::Collapsed);
         s.capShown = show;
-        s.hoverT = s.pressT = 0;  // спрятали под курсором — PointerExited не придёт
+        s.hoverT = s.pressT = 0;  // hidden under the cursor: PointerExited won't arrive
         LOG(L"capsule %s", show ? L"shown" : L"hidden: no free space on the taskbar");
     }
     if (show && std::abs(x - s.appliedOffset) > 0.5) {
         s.appliedOffset = x;
         s.cap.grid.Margin(ThicknessHelper::FromLengths(x, 0, 0, 0));
         s.lastLightCalc = 0;
-        s.hoverT = s.pressT = 0;  // уехала из-под курсора — PointerExited не придёт
+        s.hoverT = s.pressT = 0;  // moved out from under the cursor: PointerExited won't arrive
         LOG(L"capsule at x=%.0f", x);
     }
 }
@@ -4080,7 +4136,10 @@ static void RemoveInjected() {
                     if (parent.Children().IndexOf(h->grid, idx)) parent.Children().RemoveAt(idx);
                 }
             }
-            if (h->anchor) Hosting::ElementCompositionPreview::SetElementChildVisual(h->anchor, nullptr);
+            // Only clear the child visual if it is still ours: an element has one
+            // child visual, and another mod may have set its own since.
+            if (h->anchor && h->visual && SameObj(Hosting::ElementCompositionPreview::GetElementChildVisual(h->anchor), h->visual))
+                Hosting::ElementCompositionPreview::SetElementChildVisual(h->anchor, nullptr);
         });
         *h = SurfaceHost{};
     }
@@ -4099,14 +4158,14 @@ static bool CreateHost(SurfaceHost& h, const wchar_t* name) {
     return true;
 }
 
-// Вставить (или убедиться, что уже вставлены) капсулу и небо. Поток панели задач.
+// Insert the capsule and sky (or make sure they are already inserted). Taskbar thread.
 static void EnsureInjected() {
     auto& s = g_tb;
     if (g_unloading) return;
     HWND taskbar = FindTaskbarWindow();
     if (!taskbar) return;
-    // Вертикальная панель (мод Vertical Taskbar поворачивает её содержимое) —
-    // капсула легла бы набок: не участвуем.
+    // Vertical taskbar (the Vertical Taskbar mod rotates its content):
+    // the capsule would lie on its side, so we stay out.
     RECT tr{};
     static bool loggedVertical = false;
     if (GetWindowRect(taskbar, &tr) && tr.bottom - tr.top > tr.right - tr.left) {
@@ -4131,8 +4190,8 @@ static void EnsureInjected() {
     }
 
     auto st = CurrentSettings();
-    // Сравниваем как один и тот же объект (IInspectable): у разных интерфейсов
-    // одного объекта разные указатели, и == для Grid и DependencyObject всегда false.
+    // Compare as the same object (IInspectable): different interfaces of one object
+    // have different pointers, and == for Grid and DependencyObject is always false.
     auto same = [](wf::IInspectable const& a, wf::IInspectable const& b) {
         return a && b && winrt::get_abi(a.as<wf::IInspectable>()) == winrt::get_abi(b.as<wf::IInspectable>());
     };
@@ -4145,7 +4204,7 @@ static void EnsureInjected() {
             if (winrt::get_class_name(kids.GetAt(i)) == L"Taskbar.TaskbarBackground") bg = kids.GetAt(i).try_as<FrameworkElement>();
         return bg;
     };
-    // Фона нет — не пересобирать всё каждые 3 секунды, пока он не появится.
+    // No background: don't rebuild everything every 3 seconds until it appears.
     bool skyOk = !skyWanted ? !s.sky.anchor
                  : s.sky.anchor ? Media::VisualTreeHelper::GetParent(s.sky.anchor) != nullptr
                                 : s.skyMissing && !findBackground();
@@ -4169,9 +4228,9 @@ static void EnsureInjected() {
     s.band.cloudAlpha = 0.32;
     s.band.floor = false;
 
-    // Небо — визуальный слой поверх заливки фона панели (TaskbarBackground),
-    // под значками. Элементы в дерево панели не добавляем: любой лишний
-    // растянутый элемент в RootGrid или в шаблоне фона роняет XAML Проводника.
+    // The sky is a visual layer above the taskbar background fill (TaskbarBackground),
+    // under the icons. We don't add elements to the taskbar tree: any extra
+    // stretched element in RootGrid or in the background template crashes Explorer's XAML.
     s.skyMissing = false;
     if (skyWanted) {
         FrameworkElement bg = findBackground();
@@ -4185,7 +4244,7 @@ static void EnsureInjected() {
             LOG(L"TaskbarBackground not found");
         }
     }
-    // Капсула — слева в RootGrid, поверх.
+    // The capsule goes on the left in RootGrid, on top.
     CreateHost(s.cap, L"SkyglassCapsule");
     s.cap.grid.Width(kCapW);
     s.cap.grid.HorizontalAlignment(HorizontalAlignment::Left);
@@ -4217,26 +4276,27 @@ static void EnsureInjected() {
     s.seenVersion = ~0u;
     s.lastSkyCalc = 0;
     s.lastLightCalc = 0;
-    // Кадры — по таймеру диспетчера с частотой из настроек. Не CompositionTarget::Rendering:
-    // подписка на него заставляет XAML панели задач работать на частоте экрана
-    // (до 240 Гц), а рисуем мы через Composition и кадр XAML нам не нужен.
+    // Frames come from a dispatcher timer at the rate from settings. Not CompositionTarget::Rendering:
+    // subscribing to it makes the taskbar XAML run at the display refresh rate
+    // (up to 240 Hz), while we draw via Composition and don't need XAML frames.
     if (!s.timer) {
         s.timer = DispatcherTimer();
         s.timerFps = 0;
         s.timer.Interval(std::chrono::milliseconds(33));
-        // Исключение из обработчика XAML — падение Проводника (stowed exception).
+        // An exception from a XAML handler crashes Explorer (stowed exception).
         s.timer.Tick([](auto&&, auto&&) { Guard(L"tick", OnRendering); });
         s.timer.Start();
-        SyncTimer();  // настоящая частота — по настройке и питанию
+        SyncTimer();  // the actual rate, from settings and power source
     }
     s.injected = true;
     LOG(L"injected (sky behind icons: %d)", (int)(bool)s.sky.anchor);
 }
 
-// Сторож: каждые 3 секунды проверяет, что капсула и небо на месте.
-static std::thread g_injectorThread;
+// Watchdog: every 3 seconds checks that the capsule and sky are in place.
+[[clang::no_destroy]] static std::thread g_injectorThread;
 static std::atomic<bool> g_injectorStop{false};
 static std::condition_variable g_injectorWake;
+static std::mutex g_injectorWakeMutex;  // shared with StopInjector, so a stop signal can't be missed
 
 static void StartPanelThread();
 
@@ -4244,14 +4304,18 @@ static void InjectorThread() {
     bool started = false;
     while (!g_injectorStop) {
         if (HWND tb = FindTaskbarWindow()) {
-            // Мод грузится в каждый explorer.exe (окна папок, вызовы «открыть
-            // папку» из других программ). Погода и окно прогноза нужны только
-            // процессу, где живёт панель задач.
-            if (!started) { started = true; StartDataThread(); StartPanelThread(); }
+            // The mod loads into every explorer.exe (folder windows, "open folder"
+            // calls from other programs). Weather and the forecast window are only needed
+            // in the process that hosts the taskbar.
+            if (!started) {
+                started = true;
+                StartDataThread();
+                StartPanelThread();
+                WatchDisplayState(true);
+            }
             RunOnWindowThread(tb, [] { Guard(L"EnsureInjected", [] { EnsureInjected(); }); });
         }
-        std::mutex m;
-        std::unique_lock lk(m);
+        std::unique_lock lk(g_injectorWakeMutex);
         g_injectorWake.wait_for(lk, std::chrono::seconds(3), [] { return g_injectorStop.load(); });
     }
 }
@@ -4262,29 +4326,25 @@ static void StartInjector() {
 }
 
 static void StopInjector() {
-    g_injectorStop = true;
+    {
+        std::lock_guard lk(g_injectorWakeMutex);
+        g_injectorStop = true;
+    }
     g_injectorWake.notify_all();
     if (g_injectorThread.joinable()) g_injectorThread.join();
     if (HWND tb = FindTaskbarWindow()) {
-        // Всё, что создано на потоке панели задач, там же и освобождаем: при
-        // выгрузке DLL деструкторы идут под блокировкой загрузчика, и
-        // освобождение объектов композиции оттуда вешает движок Windhawk.
-        // Не дошло (панель задач занята) — повторить: таймер, оставленный
-        // тикать в выгруженную DLL, гарантированно уронит Проводник.
+        // Everything created on the taskbar thread is released there too: during
+        // DLL unload, destructors run under the loader lock, and releasing
+        // composition objects from there hangs the Windhawk engine.
+        // If that didn't get through (taskbar busy), retry: a timer left
+        // ticking into an unloaded DLL is guaranteed to crash Explorer.
         auto release = [] {
             Guard(L"RemoveInjected", [] { RemoveInjected(); });
             Guard(L"release", [] {
                 auto& s = g_tb;
-                s.band = SkyScene{};
-                s.bandLeaving = SkyScene{};
-                s.capsule = CapsuleScene{};
-                s.sprites = SceneSprites{};
-                s.brushes = Brushes{};
-                s.graphics = nullptr;
-                s.compositor = nullptr;
+                if (s.graphics && s.deviceReplacedToken) s.graphics.RenderingDeviceReplaced(s.deviceReplacedToken);
                 s.gfx.Reset();
-                s.gfx.formats.clear();
-                s.taskbar = nullptr;
+                s = TaskbarState{};  // everything else, here on the taskbar thread
                 ClearTextCaches();
             });
         };
@@ -4293,17 +4353,16 @@ static void StopInjector() {
 }
 
 
-static DetachProbe g_probe_07_panel{L"detach: done with 07-panel"};
 
 // ============================================================================
-// Панель прогноза: своё окно на своём потоке (DirectComposition + Direct2D),
-// акриловый фон DWM. Перенос panel.html / panel.js / ambient.js / icons.js.
+// Forecast panel: its own window on its own thread (DirectComposition + Direct2D),
+// DWM acrylic background. Port of panel.html / panel.js / ambient.js / icons.js.
 // ============================================================================
 
-// --- Контуры из SVG (значки рисуем по тем же путям, что в SkyWidget) --------
+// --- Paths from SVG (icons use the same paths as in SkyWidget) --------------
 
-// Разбор подмножества SVG path: M L H V A C S Q Z (и строчные). Дуги SVG
-// переводятся в дуги D2D один к одному.
+// Parser for a subset of SVG path: M L H V A C S Q Z (and lowercase). SVG arcs
+// map one-to-one to D2D arcs.
 static com_ptr<ID2D1PathGeometry> ParseSvgPath(const wchar_t* d, bool filled) {
     com_ptr<ID2D1PathGeometry> g;
     if (!EnsureFactories() || FAILED(g_d2dFactory->CreatePathGeometry(g.put()))) return nullptr;
@@ -4329,7 +4388,7 @@ static com_ptr<ID2D1PathGeometry> ParseSvgPath(const wchar_t* d, bool filled) {
         skip();
         return (*p >= L'0' && *p <= L'9') || *p == L'-' || *p == L'.' || *p == L'+';
     };
-    float cx = 0, cy = 0, sx = 0, sy = 0, lcx = 0, lcy = 0;  // текущая точка, начало фигуры, последняя контрольная
+    float cx = 0, cy = 0, sx = 0, sy = 0, lcx = 0, lcy = 0;  // current point, figure start, last control point
     bool open = false;
     wchar_t cmd = 0, prevCmd = 0;
     auto begin = [&](float x, float y) {
@@ -4408,12 +4467,12 @@ static com_ptr<ID2D1PathGeometry> ParseSvgPath(const wchar_t* d, bool filled) {
     return g;
 }
 
-// Общие ресурсы фабрики D2D (контуры, стили линий) — в куче, см. g_d2dFactory.
+// Shared D2D factory resources (paths, stroke styles), see g_d2dFactory.
 
-static std::mutex& g_geoMutex = *new std::mutex();
-static auto& g_svgCache = *new std::map<std::pair<std::wstring, bool>, com_ptr<ID2D1PathGeometry>>();
-static com_ptr<ID2D1StrokeStyle>& g_strokeRound = *new com_ptr<ID2D1StrokeStyle>();
-static com_ptr<ID2D1StrokeStyle>& g_strokeDash = *new com_ptr<ID2D1StrokeStyle>();
+[[clang::no_destroy]] static std::mutex g_geoMutex;
+[[clang::no_destroy]] static std::map<std::pair<std::wstring, bool>, com_ptr<ID2D1PathGeometry>> g_svgCache;
+[[clang::no_destroy]] static com_ptr<ID2D1StrokeStyle> g_strokeRound;
+[[clang::no_destroy]] static com_ptr<ID2D1StrokeStyle> g_strokeDash;
 
 static ID2D1PathGeometry* SvgPath(const wchar_t* d, bool filled) {
     auto& cache = g_svgCache;
@@ -4437,7 +4496,30 @@ static ID2D1StrokeStyle* RoundStroke(bool dashed = false) {
     return r.get();
 }
 
-// Рисование в локальных координатах значка: (x, y) — левый верхний угол, size — сторона.
+// Wh_ModUninit, after all threads are joined. The D2D factory is
+// multithreaded, so its resources may be released from this thread.
+static void ReleaseSharedGraphics() {
+    {
+        std::lock_guard lock(g_geoMutex);
+        g_svgCache.clear();
+        g_strokeRound = nullptr;
+        g_strokeDash = nullptr;
+    }
+    {
+        std::lock_guard lock(g_gradCache.m);
+        g_gradCache.sets.clear();
+        g_gradCache.keep.clear();
+    }
+    {
+        std::lock_guard lock(g_textCacheMutex);
+        g_textCaches.clear();
+    }
+    std::lock_guard lock(g_factoryMutex);
+    g_dwFactory = nullptr;
+    g_d2dFactory = nullptr;
+}
+
+// Drawing in the icon's local coordinates: (x, y) is the top-left corner, size is the side.
 struct LocalXf {
     ID2D1DeviceContext* dc;
     D2D1_MATRIX_3X2_F prev;
@@ -4448,13 +4530,13 @@ struct LocalXf {
     ~LocalXf() { dc->SetTransform(prev); }
 };
 
-// Плавные «CSS-анимации» значков: синус для покачиваний, линейные циклы для капель.
+// Smooth "CSS animations" for icons: sine for swaying, linear cycles for drops.
 static double Cyc(double t, double period, double delay = 0) {
     double v = std::fmod(t - delay, period) / period;
     return v < 0 ? v + 1 : v;
 }
 
-// --- Анимированные значки погоды (icons.js) -----------------------------------
+// --- Animated weather icons (icons.js) ----------------------------------------
 
 static void IconSun(ID2D1DeviceContext* dc, Brushes& b, float cx, float cy, float r, double t, bool rays = true) {
     if (rays) {
@@ -4471,7 +4553,7 @@ static void IconSun(ID2D1DeviceContext* dc, Brushes& b, float cx, float cy, floa
 }
 
 static void IconCloud(ID2D1DeviceContext* dc, float dx, float dy, float s, bool darkFill, double t, bool back) {
-    // Облако покачивается вбок (ease-in-out), заднее — медленнее и в другую сторону.
+    // The cloud sways sideways (ease-in-out); the back one slower and in the other direction.
     double ph = back ? -std::sin(Cyc(t, 5.5) * 2 * PI) : std::sin(Cyc(t, 4) * 2 * PI);
     float bob = (float)(0.75 * (1 + ph));
     D2D1_MATRIX_3X2_F prev;
@@ -4503,7 +4585,7 @@ static void IconFlakes(ID2D1DeviceContext* dc, Brushes& b, int n, double t) {
 }
 
 static void IconBolt(ID2D1DeviceContext* dc, Brushes& b, double t) {
-    // Вспышка: тускло, двойной проблеск, снова тускло.
+    // Flash: dim, double flicker, dim again.
     double p = Cyc(t, 3);
     double a = p < 0.08 ? 0.3 : p < 0.11 ? 1 : p < 0.14 ? 0.45 : p < 0.18 ? 1 : 0.3 + 0.7 * std::max(0.0, 1 - (p - 0.18) / 0.12);
     dc->FillGeometry(SvgPath(L"M17 19l-4 6h3.5l-2 5 5.5-7h-3.5l2-4z", true), b.Get(dc, Col(255, 213, 74, a)));
@@ -4544,7 +4626,7 @@ static void DrawWxIcon(ID2D1DeviceContext* dc, Brushes& b, Icon kind, float x, f
     }
 }
 
-// Мелкие значки показателей (24×24, обводка 2).
+// Small metric icons (24×24, stroke 2).
 enum class StatIcon { Wind, Drop, Gauge, Uv, Eye, Sun };
 
 static void DrawStatIcon(ID2D1DeviceContext* dc, ID2D1SolidColorBrush* br, StatIcon k, float x, float y, float size) {
@@ -4566,7 +4648,7 @@ static void DrawStatIcon(ID2D1DeviceContext* dc, ID2D1SolidColorBrush* br, StatI
     }
 }
 
-// --- Атмосфера на всю панель (ambient.js: AmbientSky) -------------------------
+// --- Panel-wide atmosphere (ambient.js: AmbientSky) ---------------------------
 
 class AmbientSky {
    public:
@@ -4594,12 +4676,12 @@ class AmbientSky {
     void Step(ID2D1DeviceContext* dc, Brushes& b, double dt) {
         t += dt;
         bool night = sky.night;
-        double nk = sky.stars;  // «ночность» плавно: в закат цвета не прыгают
+        double nk = sky.stars;  // smooth "nightness": colors don't jump at sunset
         double cover = hasW ? w.cover : 0;
         RGBf c = sky.color;
         if (cover > 0.8) c = Mix(c, Mix(RGBf{150, 160, 176}, RGBf{38, 42, 54}, nk), 0.55);
         if (hasW && (w.rain > 0 || w.snow > 0 || w.thunder)) c = Mix(c, Mix(RGBf{120, 132, 150}, RGBf{30, 34, 46}, nk), 0.4);
-        // Текст должен читаться: в тёмной теме небо приглушаем к тёмному, в светлой — к светлому.
+        // Text must stay readable: in the dark theme the sky is muted toward dark, in the light theme toward light.
         RGBf base = dark ? RGBf{16, 18, 26} : RGBf{244, 246, 250};
         double k = dark ? 0.55 : 0.6;
         RGBf top = Mix(Mix(c, Mix(RGBf{40, 80, 160}, RGBf{4, 6, 18}, nk), 0.3), base, k);
@@ -4649,7 +4731,7 @@ class AmbientSky {
     }
 };
 
-// --- Стекло поверх панели: капли, снег, иней, вспышка (GlassWeather) ----------
+// --- Glass over the panel: drops, snow, frost, flash (GlassWeather) -----------
 
 class GlassWeather {
    public:
@@ -4674,7 +4756,7 @@ class GlassWeather {
         cold = c;
     }
 
-    // Капля-линза один раз: тень снизу, блик сверху.
+    // Lens-like drop, made once: shadow at the bottom, highlight at the top.
     ID2D1Bitmap1* DropSprite(ID2D1DeviceContext* helper) {
         if (dropSprite) return dropSprite.get();
         dropSprite = SceneSprites::Target(helper, 64, 64);
@@ -4765,7 +4847,7 @@ class GlassWeather {
                     if (Rnd(0, 1) < dt * 14) trails.push_back({d.x + Rnd(-0.6, 0.6), d.y - d.r, Rnd(0.5, 1.1), Rnd(2, 5)});
                 }
             }
-            // Слияние: соседние капли объединяются в одну побольше.
+            // Merging: neighboring drops combine into one larger drop.
             if (drops.size() > 1 && Rnd(0, 1) < 0.5) {
                 for (int i = 0; i < 18; i++) {
                     auto& a = drops[(size_t)Rnd(0, (double)drops.size() - 0.001)];
@@ -4827,7 +4909,7 @@ class GlassWeather {
     }
 };
 
-// --- Панель -------------------------------------------------------------------
+// --- Panel --------------------------------------------------------------------
 
 namespace {
 constexpr float kPW = 420, kPad = 12, kGap = 8, kHeroH = 212, kInner = kPW - 2 * kPad;
@@ -4846,7 +4928,7 @@ static D2D1_COLOR_F LerpC(D2D1_COLOR_F a, D2D1_COLOR_F b, double k) {
     return D2D1::ColorF(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, a.a + (b.a - a.a) * f);
 }
 
-// Цвет температуры: от синего (мороз) через зелёный к красному (жара).
+// Temperature color: from blue (frost) through green to red (heat).
 static D2D1_COLOR_F TempColor(double t) {
     struct S { double t; RGBf c; };
     static const S stops[] = {{-20, {120, 140, 255}}, {0, {110, 200, 255}}, {12, {110, 220, 150}}, {22, {245, 215, 80}}, {30, {250, 150, 60}}, {38, {240, 80, 70}}};
@@ -4856,7 +4938,7 @@ static D2D1_COLOR_F TempColor(double t) {
     return Col(stops[5].c);
 }
 
-// Плавно доезжающее значение (полосы недели, прокрутка).
+// Smoothly easing value (week bars, scrolling).
 struct Tween {
     double from = 0, to = 0, t0 = -1e9, dur = 0.8;
     bool init = false;
@@ -4875,12 +4957,13 @@ struct Tween {
     }
 };
 
-static struct PanelState {
+// No destructor at process exit; the panel thread releases its objects on unload.
+[[clang::no_destroy]] static struct PanelState {
     std::thread thread;
     DWORD tid = 0;
     HWND hwnd = nullptr;
     std::atomic<bool> stop{false};
-    // Графика
+    // Graphics
     Gfx gfx;
     com_ptr<ID2D1DeviceContext> dc;
     Brushes b;
@@ -4893,11 +4976,11 @@ static struct PanelState {
     UINT pxW = 0, pxH = 0, heroPxW = 0, heroPxH = 0;
     float scale = 1.5f;
     int syncInterval = 1;
-    // Показ
+    // Visibility
     bool visible = false, activated = false, keepOpen = false;
     double shownAt = 0, hiddenAt = -1e9, openT = 0, lastFrame = 0;
     HWND fgAtShow = nullptr;
-    // Данные и сцены
+    // Data and scenes
     WeatherData data;
     uint32_t seen = 0;
     Sky sky;
@@ -4907,7 +4990,7 @@ static struct PanelState {
     AmbientSky amb;
     GlassWeather glass;
     bool dark = true;
-    // Текст
+    // Text
     RollingNumber bigTemp;
     WaveText desc, sub, place, badge, updated;
     RollingNumber statV[6];
@@ -4916,8 +4999,8 @@ static struct PanelState {
     std::vector<RollingNumber> dayLo, dayHi;
     std::vector<Tween> barA, barB;
     Tween nowDot;
-    double heroTone = 0, heroToneT = 0;  // 0 — светлый текст, 1 — тёмный
-    // Разметка и ввод
+    double heroTone = 0, heroToneT = 0;  // 0 = light text, 1 = dark
+    // Layout and input
     float contentH = 860, viewH = 860;
     double scrollY = 0, scrollYT = 0, hourScroll = 0, hourScrollT = 0;
     float mx = -1, my = -1;
@@ -4935,7 +5018,7 @@ static void PanelRequestFrame() {
     if (g_pn.hwnd) PostMessageW(g_pn.hwnd, WM_NULL, 0, 0);
 }
 
-// Где на экране капсула (физические пиксели) — панель открывается над ней.
+// Where the capsule is on screen (physical pixels): the panel opens above it.
 static RECT g_panelAnchor{};
 
 static void PanelToggle(RECT anchorPx) {
@@ -5016,7 +5099,7 @@ static bool PanelResizeSwap(UINT w, UINT h) {
     return SUCCEEDED(p.dc->CreateBitmapFromDxgiSurface(surf.get(), &bp, p.target.put()));
 }
 
-// Где панель: над панелью задач слева, по высоте содержимого, но не выше экрана.
+// Panel position: above the taskbar on the left, sized to content, but no taller than the screen.
 static RECT PanelPlace(float contentH) {
     auto& p = g_pn;
     HWND tb = FindTaskbarWindow();
@@ -5033,14 +5116,14 @@ static RECT PanelPlace(float contentH) {
     int h = std::min((int)std::lround(contentH * p.scale), maxH);
     bool top = tb && tr.top <= mi.rcMonitor.top && tr.bottom < (mi.rcMonitor.bottom + mi.rcMonitor.top) / 2;
     int x = (tb ? tr.left : mi.rcWork.left) + margin;
-    // Над капсулой: в левой половине экрана — по её левому краю, в правой — по правому.
+    // Above the capsule: in the left half of the screen aligned to its left edge, in the right half to its right.
     RECT a = g_panelAnchor;
     bool anchored = a.right > a.left;
     if (anchored) x = (a.left + a.right) / 2 > (mi.rcMonitor.left + mi.rcMonitor.right) / 2 ? a.right - w : a.left;
-    // Не std::clamp: на экране уже панели границы меняются местами (UB).
+    // Not std::clamp: on a screen narrower than the panel the bounds swap (UB).
     x = std::max((int)mi.rcWork.left + margin, std::min(x, (int)mi.rcWork.right - w - margin));
-    // Автоскрытие: рабочая область — весь экран, но панель задач выехала,
-    // и прогноз не должен её закрывать.
+    // Auto-hide: the work area is the whole screen, but the taskbar has slid out,
+    // and the forecast must not cover it.
     int bottom = anchored && !top ? std::min((int)mi.rcWork.bottom, (int)a.top) : (int)mi.rcWork.bottom;
     int topEdge = anchored && top ? std::max((int)mi.rcWork.top, (int)a.bottom) : (int)mi.rcWork.top;
     h = std::min(h, bottom - topEdge - 2 * margin);
@@ -5057,7 +5140,7 @@ static void PanelHide(const wchar_t* why) {
     ShowWindow(p.hwnd, SW_HIDE);
     p.dragging = false;
     ReleaseCapture();
-    // Закрытую панель через 2 минуты выгружаем из видеопамяти.
+    // A closed panel is released from video memory after 2 minutes.
     SetTimer(p.hwnd, 1, 120000, nullptr);
 }
 
@@ -5088,15 +5171,14 @@ static void PanelShow() {
     ShowWindow(p.hwnd, SW_SHOW);
     SetForegroundWindow(p.hwnd);
     LOG(L"panel show %ldx%ld at %ld,%ld fg=%d", r.right - r.left, r.bottom - r.top, r.left, r.top, (int)(GetForegroundWindow() == p.hwnd));
-    // Свежая погода, если открыли спустя 5+ минут.
+    // Fresh weather if opened after 5+ minutes.
     if (!p.data.valid || NowMs() - p.data.fetchedAt > 5 * 60000) RequestRefresh(false);
 }
 
 
-static DetachProbe g_probe_08_panel_ui{L"detach: done with 08-panel-ui"};
 
 // ============================================================================
-// Панель прогноза: данные, разметка, отрисовка, ввод, поток окна.
+// Forecast panel: data, layout, drawing, input, window thread.
 // ============================================================================
 
 #ifndef GET_X_LPARAM
@@ -5157,8 +5239,8 @@ static void PanelLayoutHeight() {
     p.contentH = y;
 }
 
-// Закат или рассвет при открытом окне: сцена пересобирается (облака, день/ночь),
-// поэтому старую плавно гасим поверх, как на панели задач.
+// Sunset or sunrise while the window is open: the scene is rebuilt (clouds, day/night),
+// so the old one fades out on top, as on the taskbar.
 static void PanelHeroSky(const Sky& sky, const Place& place, bool initial) {
     auto& p = g_pn;
     if (!initial && p.hero.hasSky && p.hero.hasW && p.hero.sky.night != sky.night) {
@@ -5171,7 +5253,7 @@ static void PanelHeroSky(const Sky& sky, const Place& place, bool initial) {
 static void PanelApplyData(double now, bool initial) {
     auto& p = g_pn;
     uint32_t v = g_dataVersion.load();
-    // Новый час без новых данных — почасовые температуры сдвигаются на слот.
+    // New hour without new data: hourly temperatures shift by one slot.
     static int64_t seenHour = -1;
     int64_t hour = (int64_t)(NowMs() / HOUR_MS);
     if (v == p.seen && hour == seenHour && !initial) return;
@@ -5179,7 +5261,7 @@ static void PanelApplyData(double now, bool initial) {
     seenHour = hour;
     p.data = Snapshot();
     auto& d = p.data;
-    if (!d.place.valid()) {  // ещё ничего не знаем — хотя бы «Загрузка…» / «Нет связи»
+    if (!d.place.valid()) {  // nothing known yet: show at least "Loading…" / "No connection"
         p.bigTemp.Set(L"—°", now);
         p.desc.Set(d.error ? T(S_NO_CONNECTION) : T(S_LOADING), now);
         return;
@@ -5227,7 +5309,7 @@ static void PanelApplyData(double now, bool initial) {
     std::wstring badge = d.demo ? std::wstring(T(S_PREVIEW)) + (ev.empty() ? L"" : L" · " + ev) : ev;
     p.badge.Set(badge.empty() ? L" " : badge, now);
 
-    // Показатели
+    // Readings
     const wchar_t* wu = nullptr;
     p.statV[0].Set(FmtWind(c.wind, &wu), now);
     const wchar_t* gu = nullptr;
@@ -5238,7 +5320,7 @@ static void PanelApplyData(double now, bool initial) {
     const wchar_t* pu = nullptr;
     p.statV[2].Set(FmtPressure(c.pressure, &pu), now);
     p.statS[2].Set(pu, now);
-    double uv = c.uv;  // текущий; дневной максимум ночью вводил в заблуждение
+    double uv = c.uv;  // current value; the daily maximum was misleading at night
     p.statV[3].Set(std::to_wstring(std::lround(uv)), now);
     p.statS[3].Set(UvLabel(uv), now);
     p.statV[4].Set(VisText(c.visibility), now);
@@ -5248,7 +5330,7 @@ static void PanelApplyData(double now, bool initial) {
         p.statS[5].Set(std::wstring(T(S_SUNSET)) + L" " + FmtTime(today->sunset, d.utcOffset), now);
     }
 
-    // Почасовой и неделя
+    // Hourly and week
     auto hours = PanelHours(d);
     if (p.hourT.size() != hours.size()) p.hourT.assign(hours.size(), RollingNumber{});
     for (size_t i = 0; i < hours.size(); i++) p.hourT[i].Set(FmtTemp(i == 0 ? c.temp : hours[i].temp), now);
@@ -5273,7 +5355,7 @@ static void PanelApplyData(double now, bool initial) {
     PanelLayoutHeight();
 }
 
-// Выезд секций при открытии (как .reveal в CSS): прозрачность и подъём на 10 px.
+// Section reveal on open (like .reveal in CSS): opacity and a 10 px rise.
 struct Reveal {
     ID2D1DeviceContext* dc;
     bool layer = false;
@@ -5297,6 +5379,7 @@ struct Reveal {
 };
 
 static void FillRound(ID2D1DeviceContext* dc, ID2D1Brush* br, D2D1_RECT_F r, float rad) {
+    if (!br) return;
     dc->FillRoundedRectangle(D2D1::RoundedRect(r, rad, rad), br);
 }
 
@@ -5309,14 +5392,14 @@ static void Card(ID2D1DeviceContext* dc, const PanelColors& pc, D2D1_RECT_F r, f
 
 static bool In(D2D1_RECT_F r, float x, float y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 
-// --- Небо с текстом (рисуется в отдельную картинку, чтобы наклонять её) ------
+// --- Sky with text (drawn into a separate image so it can be tilted) ---------
 
 static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
     auto& p = g_pn;
     auto& b = p.b;
     float W = kInner, H = kHeroH;
     p.hero.Resize(W, H, p.scale);
-    // Блоки текста: под ними капли и снег бледнее.
+    // Text blocks: drops and snow under them are paler.
     p.hero.rects = {D2D1::RectF(8, 6, W - 6, 42), D2D1::RectF(12, H - 132, 250, H - 10)};
     p.hero.Draw(dc, p.gfx, b, p.sprites, dt);
     if (p.leavingA > 0) {
@@ -5327,14 +5410,14 @@ static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
         p.heroLeaving.Draw(dc, p.gfx, b, p.sprites, dt);
         dc->PopLayer();
     }
-    // Блик на стекле за мышью.
+    // Glare on the glass following the mouse.
     if (p.tiltA > 0.01) {
         float gx = (float)((p.tiltY / 9 + 0.5) * W), gy = (float)((-p.tiltX / 7 + 0.5) * H);
         auto g = RadialBrush(dc, D2D1::Point2F(gx, gy), W * 0.55f, W * 0.55f, {{0, Col(255, 255, 255, 0.16 * p.tiltA)}, {1, Col(255, 255, 255, 0)}});
         FillRectBrush(dc, g.get(), 0, 0, W, H);
     }
 
-    // Цвет текста — по яркости неба под ним, с плавным переходом.
+    // Text color follows the sky brightness under it, with a smooth transition.
     double lum = std::max(p.hero.EstimateLum(H * 0.12), p.hero.EstimateLum(H * 0.75));
     p.heroToneT = lum > 0.56 ? 1 : lum < 0.48 ? 0 : p.heroToneT;
     p.heroTone += (p.heroToneT - p.heroTone) * std::min(1.0, dt * 7);
@@ -5342,7 +5425,7 @@ static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
     D2D1_COLOR_F sh = LerpC(Col(0, 0, 0, 0.3), Col(255, 255, 255, 0.45), p.heroTone);
     auto br = b.Get(dc, fg);
     auto shadowed = [&](auto&& draw) {
-        // Мягкая тень: две копии со сдвигом под текстом.
+        // Soft shadow: two offset copies under the text.
         D2D1_MATRIX_3X2_F m;
         dc->GetTransform(&m);
         dc->SetTransform(D2D1::Matrix3x2F::Translation(0, 1.2f) * m);
@@ -5352,9 +5435,9 @@ static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
         dc->SetTransform(m);
         draw(fg);
     };
-    float px = (float)(-p.hero.ptr[0] * 6), py = (float)(-p.hero.ptr[1] * 4);  // текст «ближе» неба
+    float px = (float)(-p.hero.ptr[0] * 6), py = (float)(-p.hero.ptr[1] * 4);  // text is "closer" than the sky
 
-    // Место и кнопка обновления.
+    // Place and refresh button.
     auto fPlace = PF(13, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     shadowed([&](D2D1_COLOR_F c) {
         auto bb = b.Get(dc, c);
@@ -5380,7 +5463,7 @@ static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
         dc->SetTransform(m);
     }
 
-    // Температура, описание, «ощущается как».
+    // Temperature, description, "feels like".
     float subY = H - 16 - 17 + py, descY = subY - 3 - 23, tempTop = descY - 2 - 64.6f - 12.7f;
     auto fBig = PF(68, DWRITE_FONT_WEIGHT_LIGHT, true);
     shadowed([&](D2D1_COLOR_F c) { p.bigTemp.Draw(dc, b.Get(dc, c), fBig, 16 + px, tempTop, 90, c, now); });
@@ -5389,7 +5472,7 @@ static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
     auto fSub = PF(12.5f);
     shadowed([&](D2D1_COLOR_F c) { p.sub.Draw(dc, b.Get(dc, c), fSub, 18 + px, subY, WithA(c, 0.85), now, W - 40); });
 
-    // Бейдж редкого явления / показа эффекта.
+    // Badge for a rare phenomenon / effect preview.
     if (p.badge.cur != L" " || p.badge.Animating(now)) {
         auto fB = PF(11.5f);
         std::wstring s = p.badge.cur == L" " ? p.badge.prev : p.badge.cur;
@@ -5402,7 +5485,7 @@ static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
     }
 }
 
-// --- Показатели ----------------------------------------------------------------
+// --- Readings ------------------------------------------------------------------
 
 static void DrawStats(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, double now, double dt) {
     auto& p = g_pn;
@@ -5436,12 +5519,12 @@ static void DrawStats(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, d
         }
         p.statS[i].Draw(dc, b.Get(dc, pc.fg3), fS, tx, ty + 40, pc.fg3, now, cw - 20);
         if (i == 3) {
-            // Шкала УФ: от зелёного к фиолетовому, точка — сейчас.
+            // UV scale: green to purple, the dot is the current value.
             float bx0 = tx, bx1 = r.right - 10, by = ty + 60;
             auto g = LinearBrush(dc, D2D1::Point2F(bx0, 0), D2D1::Point2F(bx1, 0),
                                  {{0, Col(78, 201, 107)}, {0.25f, Col(242, 211, 60)}, {0.5f, Col(245, 155, 56)}, {0.75f, Col(234, 75, 70)}, {1, Col(164, 87, 214)}});
             FillRound(dc, g.get(), D2D1::RectF(bx0, by, bx1, by + 4), 2);
-            double uv = p.data.valid && !std::isnan(p.data.cur.uv) ? p.data.cur.uv : 0;  // stod без данных бросал каждый кадр
+            double uv = p.data.valid && !std::isnan(p.data.cur.uv) ? p.data.cur.uv : 0;  // stod threw every frame when there was no data
             static Tween uvT;
             uvT.Set(Clamp01(uv / 11), now);
             float dx = bx0 + (float)(uvT.Get(now) * (bx1 - bx0));
@@ -5449,27 +5532,27 @@ static void DrawStats(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, d
             FillCircle(dc, b.Get(dc, Col(255, 255, 255)), dx, by + 2, 4);
         }
         if (i == 5 && !p.data.daily.empty()) {
-            // Дуга солнца: пунктир от восхода до заката, солнце — где сейчас.
+            // Sun arc: dashed from sunrise to sunset, the sun where it is now.
             auto& d0 = p.data.daily[0];
             float ax0 = tx - 4, aw = cw - 12, ay = ty + 56;
             auto px = [&](float u) { return ax0 + u / 100 * aw; };
             auto fgc = pc.fg;
             {
                 com_ptr<ID2D1PathGeometry> g;
-                g_d2dFactory->CreatePathGeometry(g.put());
                 com_ptr<ID2D1GeometrySink> s;
-                g->Open(s.put());
+                if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(g.put())) && SUCCEEDED(g->Open(s.put()))) {
                 s->BeginFigure(D2D1::Point2F(px(6), ay + 22), D2D1_FIGURE_BEGIN_HOLLOW);
                 s->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(px(50), ay - 14), D2D1::Point2F(px(94), ay + 22)));
                 s->EndFigure(D2D1_FIGURE_END_OPEN);
                 s->Close();
                 dc->DrawGeometry(g.get(), b.Get(dc, WithA(fgc, 0.25)), 1, RoundStroke(true));
+                }
             }
             dc->DrawLine(D2D1::Point2F(px(0), ay + 22), D2D1::Point2F(px(100), ay + 22), b.Get(dc, WithA(fgc, 0.2)), 1);
             double nowMs = NowMs();
             if (nowMs >= d0.sunrise && nowMs <= d0.sunset) {
                 double q = Clamp01((nowMs - d0.sunrise) / (d0.sunset - d0.sunrise));
-                // Точка на той же кривой Безье, что и пунктир.
+                // Point on the same Bezier curve as the dashes.
                 double u = 1 - q;
                 float sx = (float)(u * u * px(6) + 2 * u * q * px(50) + q * q * px(94));
                 float sy = (float)(u * u * (ay + 22) + 2 * u * q * (ay - 14) + q * q * (ay + 22));
@@ -5481,7 +5564,7 @@ static void DrawStats(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, d
     }
 }
 
-// --- Почасовой прогноз -------------------------------------------------------------
+// --- Hourly forecast ---------------------------------------------------------------
 
 static void DrawHourly(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, double now, double dt) {
     auto& p = g_pn;
@@ -5512,7 +5595,7 @@ static void DrawHourly(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, 
         auto f = i == 0 || newDay ? fHn : fH;
         auto lc = i == 0 || newDay ? pc.accent : pc.fg2;
         DrawTextAt(dc, b.Get(dc, lc), f, label, x + (kHourW - TW(f, label)) / 2, ay + 5, lc);
-        // «Сейчас» — по текущей погоде, как температура и шапка, а не по часовому прогнозу.
+        // "Now" uses the current weather, like the temperature and header, not the hourly forecast.
         auto icon = i == 0 ? WmoIcon(p.data.cur.code, p.data.cur.isDay) : WmoIcon(hours[i].code, hours[i].isDay);
         DrawWxIcon(dc, b, icon, x + 10, ay + 22, 30, now + i * 0.37, p.sky.phase);
         if (i < p.hourT.size()) {
@@ -5527,7 +5610,7 @@ static void DrawHourly(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, 
     dc->PopAxisAlignedClip();
 }
 
-// --- Неделя ---------------------------------------------------------------------------
+// --- Week -----------------------------------------------------------------------------
 
 static float DrawDaily(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, double now) {
     auto& p = g_pn;
@@ -5550,7 +5633,7 @@ static float DrawDaily(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, 
             p.dayLo[i].Draw(dc, b.Get(dc, pc.fg2), fLo, x0 + 154, cy - 9, 18, pc.fg2, now, true, 34);
             p.dayHi[i].Draw(dc, b.Get(dc, pc.fg), fHi, x0 + 338, cy - 9, 18, pc.fg, now, true, 34);
         }
-        // Полоса от минимума до максимума на общей шкале; при открытии вырастает слева.
+        // Bar from min to max on a shared scale; grows from the left on open.
         float rx = x0 + 194, ryy = cy - 2.5f;
         FillRound(dc, b.Get(dc, pc.track), D2D1::RectF(rx, ryy, rx + rangeW, ryy + 5), 2.5f);
         if (i < p.barA.size()) {
@@ -5570,9 +5653,9 @@ static float DrawDaily(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, 
     return h;
 }
 
-// --- Кадр ---------------------------------------------------------------------------
+// --- Frame --------------------------------------------------------------------------
 
-// Матрица 4×4 для наклона неба (векторы-строки, как в D2D).
+// 4×4 matrix for tilting the sky (row vectors, as in D2D).
 static D2D1_MATRIX_4X4_F M4Mul(const D2D1_MATRIX_4X4_F& a, const D2D1_MATRIX_4X4_F& b) {
     D2D1_MATRIX_4X4_F r{};
     for (int i = 0; i < 4; i++)
@@ -5616,12 +5699,12 @@ static void PanelRecover(HRESULT hr) {
     PanelReleaseGraphics();
     RECT r;
     GetWindowRect(g_pn.hwnd, &r);
-    // В локальных: PanelEnsureGraphics обнуляет pxW/pxH, и цепочка вышла бы 1×1.
+    // In locals: PanelEnsureGraphics zeroes pxW/pxH, and the swap chain would end up 1×1.
     UINT w = r.right - r.left, h = r.bottom - r.top;
     if (PanelEnsureGraphics()) PanelResizeSwap(w, h);
 }
 
-// Замеры: сколько миллисекунд процессора уходит на части кадра.
+// Measurements: how many ms of CPU time each part of the frame takes.
 struct FrameStats {
     double hero = 0, content = 0, present = 0;
     int frames = 0, gradients = 0;
@@ -5640,11 +5723,11 @@ static void PanelFrame() {
     double tA = FrameStats::Ms();
     int gr0 = g_gradientCount.load();
     double nowMs = NowMs(), now = nowMs / 1000;
-    // Часы подвели назад — dt не должен стать отрицательным (вспышки, пропавшие слои).
+    // Clock set back: dt must not go negative (flashes, vanished layers).
     double dt = p.lastFrame ? std::clamp((nowMs - p.lastFrame) / 1000, 0.0, 0.05) : 1 / 60.0;
     p.lastFrame = nowMs;
 
-    // Фокус ушёл в другое окно (клик мимо панели) — закрываемся.
+    // Focus moved to another window (click outside the panel): close.
     HWND fg = GetForegroundWindow();
     if (fg == p.hwnd) p.activated = true;
     else if (nowMs - p.shownAt > 400 && (p.activated || fg != p.fgAtShow) && !p.keepOpen) {
@@ -5659,7 +5742,7 @@ static void PanelFrame() {
     }
     PanelApplyData(now, false);
 
-    // Высота окна по содержимому.
+    // Window height from the content.
     RECT want = PanelPlace(p.contentH);
     RECT cur;
     GetWindowRect(p.hwnd, &cur);
@@ -5672,7 +5755,7 @@ static void PanelFrame() {
     p.scrollYT = std::clamp(p.scrollYT, 0.0, maxScrollY);
     p.scrollY += (p.scrollYT - p.scrollY) * std::min(1.0, dt * 14);
 
-    // Наклон неба за мышью.
+    // Sky tilt following the mouse.
     D2D1_RECT_F heroR = D2D1::RectF(kPad, kPad, kPad + kInner, kPad + kHeroH);
     float cmx = p.mx, cmy = p.my + (float)p.scrollY;
     bool overHero = p.mouseIn && !p.dragging && In(heroR, cmx, cmy);
@@ -5691,7 +5774,7 @@ static void PanelFrame() {
     p.tiltY += (ty - p.tiltY) * te;
     p.tiltA += ((overHero ? 1 : 0) - p.tiltA) * std::min(1.0, dt * 5);
 
-    // 1. Небо с текстом — в отдельную картинку.
+    // 1. Sky with text into a separate image.
     UINT hw = (UINT)std::ceil(kInner * p.scale), hh = (UINT)std::ceil(kHeroH * p.scale);
     if (!p.heroBmp || p.heroPxW != hw || p.heroPxH != hh) {
         p.heroBmp = SceneSprites::Target(p.dc.get(), hw, hh);
@@ -5715,7 +5798,7 @@ static void PanelFrame() {
     if (hr == D2DERR_RECREATE_TARGET) { PanelRecover(hr); return; }
     double tB = FrameStats::Ms();
 
-    // 2. Окно целиком.
+    // 2. The whole window.
     p.dc->SetTarget(p.target.get());
     p.dc->BeginDraw();
     p.dc->Clear(D2D1::ColorF(0, 0, 0, 0));
@@ -5731,7 +5814,7 @@ static void PanelFrame() {
         auto* dc = p.dc.get();
         {
             Reveal rv(dc, now, 0);
-            // Тень под небом: несколько мягких слоёв, смещается при наклоне.
+            // Shadow under the sky: several soft layers, shifting with the tilt.
             float sx = (float)(-p.tiltY / 9 * 14 * p.tiltA), sy = (float)(6 + (p.tiltX / 7) * 6 * p.tiltA);
             for (int k = 0; k < 8; k++) {
                 float g = 1.5f + k * 2.4f;
@@ -5765,8 +5848,8 @@ static void PanelFrame() {
     hr = p.dc->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET) { PanelRecover(hr); return; }
     double tC = FrameStats::Ms();
-    // Темп задаёт таймер потока (60 к/с); Present не ждёт кадровую развёртку:
-    // у экрана с переменной частотой (240 Гц) «каждый N-й кадр» давал 15–30 к/с.
+    // Pacing comes from the thread timer (60 fps); Present doesn't wait for vsync:
+    // on a variable-refresh display (240 Hz) "every Nth frame" gave 15–30 fps.
     hr = p.swap->Present(0, 0);
     if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) PanelRecover(hr);
     auto& st = g_pnStats;
@@ -5782,7 +5865,7 @@ static void PanelFrame() {
     }
 }
 
-// --- Окно и поток ---------------------------------------------------------------
+// --- Window and thread ----------------------------------------------------------
 
 static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     auto& p = g_pn;
@@ -5807,7 +5890,7 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 if (p.visible && NowMs() - p.shownAt > 400 && !p.keepOpen) PanelHide(L"blur");
             } else {
                 p.activated = true;
-                SetFocus(h);  // без фокуса Esc не доходит как WM_KEYDOWN
+                SetFocus(h);  // without focus, Esc doesn't arrive as WM_KEYDOWN
             }
             return 0;
         case WM_TIMER:
@@ -5825,7 +5908,7 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_KEYDOWN:
-            // ↑↓ PgUp PgDn Home End — прокрутка, ←→ — почасовой прогноз, F5 — обновить.
+            // ↑↓ PgUp PgDn Home End scroll, ←→ hourly forecast, F5 refresh.
             switch (wp) {
                 case VK_ESCAPE: PanelHide(L"esc"); break;
                 case VK_UP: p.scrollYT -= 60; break;
@@ -5833,7 +5916,7 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 case VK_PRIOR: p.scrollYT -= p.viewH * 0.85; break;
                 case VK_NEXT: p.scrollYT += p.viewH * 0.85; break;
                 case VK_HOME: p.scrollYT = 0; break;
-                case VK_END: p.scrollYT = 1e6; break;  // ограничит кадр
+                case VK_END: p.scrollYT = 1e6; break;  // the frame will clamp it
                 case VK_LEFT: p.hourScrollT -= 104; break;
                 case VK_RIGHT: p.hourScrollT += 104; break;
                 case VK_F5:
@@ -5904,8 +5987,8 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         }
         case WM_CLOSE:
-            // Alt+F4 — просто спрятать; уничтожаем окно только при выгрузке мода,
-            // иначе капсула больше не откроет прогноз.
+            // Alt+F4 just hides; the window is destroyed only on mod unload,
+            // otherwise the capsule could no longer open the forecast.
             if (!p.stop) {
                 if (p.visible) PanelHide(L"close");
                 return 0;
@@ -5928,7 +6011,10 @@ static void PanelThread() {
     wc.hInstance = mod;
     wc.lpszClassName = L"SkyglassPanel";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassExW(&wc);
+    if (!RegisterClassExW(&wc)) {
+        LOG(L"panel: RegisterClassEx failed %lu", GetLastError());
+        return;
+    }
     p.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP, wc.lpszClassName, L"Skyglass",
                              WS_POPUP | WS_CAPTION, 0, 0, 420, 860, nullptr, nullptr, mod, nullptr);
     if (!p.hwnd) {
@@ -5936,18 +6022,18 @@ static void PanelThread() {
         UnregisterClassW(wc.lpszClassName, mod);
         return;
     }
-    // Выгрузка началась, пока окно создавалось: StopPanelThread не знал hwnd.
+    // Unload started while the window was being created: StopPanelThread didn't know the hwnd.
     if (p.stop) PostMessageW(p.hwnd, WM_CLOSE, 0, 0);
-    // Акрил, скругление, без системной анимации окна (появление рисуем сами).
+    // Acrylic, rounded corners, no system window animation (we draw the appearance ourselves).
     MARGINS m{-1, -1, -1, -1};
     DwmExtendFrameIntoClientArea(p.hwnd, &m);
-    int backdrop = 3;  // DWMSBT_TRANSIENTWINDOW — акрил
+    int backdrop = 3;  // DWMSBT_TRANSIENTWINDOW: acrylic
     DwmSetWindowAttribute(p.hwnd, 38 /*DWMWA_SYSTEMBACKDROP_TYPE*/, &backdrop, sizeof(backdrop));
     int corner = 2;  // DWMWCP_ROUND
     DwmSetWindowAttribute(p.hwnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, &corner, sizeof(corner));
     BOOL noAnim = TRUE;
     DwmSetWindowAttribute(p.hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noAnim, sizeof(noAnim));
-    // Таймер высокого разрешения задаёт 60 кадров в секунду, пока панель открыта.
+    // A high-resolution timer drives 60 frames per second while the panel is open.
     HANDLE frameTimer = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /*CREATE_WAITABLE_TIMER_HIGH_RESOLUTION*/, TIMER_ALL_ACCESS);
     if (!frameTimer) frameTimer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
     p.keepOpen = DevFlag(L"keepopen");
@@ -6004,20 +6090,8 @@ static void StopPanelThread() {
 
 
 // ============================================================================
-// Точка входа мода
+// Mod entry points
 // ============================================================================
-
-static DetachProbe g_probeLast{L"detach: static destructors start"};
-
-// Выход процесса (не выгрузка мода): система уже убила наши потоки, но
-// std::thread, оставшийся joinable, в деструкторе зовёт abort(). Объявлен
-// последним — разрушается первым.
-static struct ThreadReaper {
-    ~ThreadReaper() {
-        for (std::thread* t : {&g_injectorThread, &g_dataThread, &g_pn.thread})
-            if (t->joinable()) t->detach();
-    }
-} g_threadReaper;
 
 BOOL Wh_ModInit() {
     wchar_t path[MAX_PATH]{};
@@ -6025,7 +6099,8 @@ BOOL Wh_ModInit() {
         g_storageDir = path;
         CreateDirectoryW(path, nullptr);
     }
-    // Аварийный выключатель: файл disable.flag в папке хранения мода.
+    // Development kill switch: disable.flag in the mod storage folder keeps
+    // a broken build from crash-looping Explorer while testing.
     if (!g_storageDir.empty() && GetFileAttributesW((g_storageDir + L"\\disable.flag").c_str()) != INVALID_FILE_ATTRIBUTES) {
         Wh_Log(L"disabled by disable.flag");
         return FALSE;
@@ -6043,8 +6118,9 @@ BOOL Wh_ModInit() {
 void Wh_ModAfterInit() {
     LOG(L"after init");
     g_unloading = false;
-    StartInjector();  // данные и окно прогноза запустит, когда найдёт панель задач
-    WatchDisplayState(true);
+    // The data and panel threads and the display notification start only
+    // when the taskbar is found in this process (see InjectorThread).
+    StartInjector();
 }
 
 void Wh_ModSettingsChanged() {
@@ -6054,7 +6130,7 @@ void Wh_ModSettingsChanged() {
     if (HWND tb = FindTaskbarWindow()) {
         RunOnWindowThread(tb, [] {
             Guard(L"settings", [] {
-                // Небо включили/выключили, отступ капсулы — сторож переставит элементы.
+                // Sky on/off or capsule offset changed: the injector re-applies them.
                 g_tb.appliedOffset = -1;
                 g_tb.seenVersion = ~0u;
                 if (g_tb.injected && (bool)g_tb.sky.anchor != CurrentSettings().skyBehindIcons) RemoveInjected();
@@ -6062,20 +6138,21 @@ void Wh_ModSettingsChanged() {
         });
     }
     g_injectorWake.notify_all();
-    // Окно прогноза обновится само по новым данным. PanelNotify здесь
-    // открывал прогноз при каждой смене настройки.
+    // The forecast panel picks up the new data by itself.
 }
 
 void Wh_ModBeforeUninit() {
     LOG(L"before uninit");
     g_unloading = true;
-    WatchDisplayState(false);
     StopInjector();
+    WatchDisplayState(false);  // after the injector thread, which registers it
     StopPanelThread();
 }
 
 void Wh_ModUninit() {
     StopDataThread();
-
+    // All threads are joined: release the shared Direct2D/DirectWrite objects
+    // here, not in DLL destructors (which run under the loader lock).
+    ReleaseSharedGraphics();
     LOG(L"uninit");
 }
