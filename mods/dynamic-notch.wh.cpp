@@ -13,6 +13,7 @@
 // ==WindhawkModReadme==
 /*
 # Dynamic Notch
+![Dynamic Notch](https://imgur.com/a/UBKOHza)
 
 A native Windows 11 Dynamic Notch / Dynamic Island tool mod running in a
 dedicated process with hardware-accelerated rounded Acrylic Gaussian blur
@@ -67,14 +68,11 @@ DWM VSync-locked dual-axis spring physics.
   Removing all URLs stops all network activity.
 
 ## Why a separate mod?
-Unlike existing island/dock mods that rely on rectangular `WCA_ACCENT_POLICY` or
-layered GDI windows, **Dynamic Notch** is built around a `Windows.UI.Composition`
-`HostBackdropBrush` + `ColorMatrixEffect` optical **Liquid Glass** pipeline
-clipped directly to both a rounded Capsule and a curved Bezier Notch via
-`CompositionGeometricClip` with VSync-locked (`DwmFlush`) dual-axis spring
-physics, bidirectional OLE drag-in & drag-out **File Shelf** + clipboard
-history, CoreAudio Input & Output endpoint switching + Discord-style **Deafen**
-(restored on unload), and allowlisted 1-click **Join** links for Meet/Zoom/Teams.
+**Dynamic Notch** brings together an optical **Liquid Glass** theme (saturation
+boost + diagonal refractive rims + top lens sheen), CoreAudio Input & Output
+device switching with Discord-style **Deafen** (restored on unload),
+allowlisted 1-click **Join** buttons for Meet/Zoom/Teams from ICS agendas, and
+hover-to-switch tabs inside a single VSync-paced spring overlay.
 */
 // ==/WindhawkModReadme==
 
@@ -123,6 +121,9 @@ history, CoreAudio Input & Output endpoint switching + Discord-style **Deafen**
 - switchTabOnHover: true
   $name: Switch tabs on hover
   $description: Automatically switch between Media, Audio, Shelf, Calendar, and System when hovering over a tab (clicking still works).
+- enableClipboardHistory: true
+  $name: Enable clipboard history
+  $description: Capture copied text in the Shelf tab (automatically skips password-manager entries marked private).
 - hideOnFullscreen: true
   $name: Auto-hide in fullscreen apps
 - icsUrls:
@@ -689,6 +690,7 @@ struct ModSettings {
     float tintOpacity = 0.36f;
     bool expandOnHover = true;
     bool switchTabOnHover = true;
+    bool enableClipboardHistory = true;
     bool hideOnFullscreen = true;
     std::vector<std::wstring> icsUrls;
     int calendarSyncMinutes = 15;
@@ -894,6 +896,7 @@ void LoadModSettings() {
     s.tintOpacity = static_cast<float>(std::clamp(Wh_GetIntSetting(L"tintOpacity"), 10, 90)) / 100.0f;
     s.expandOnHover = Wh_GetIntSetting(L"expandOnHover") != 0;
     s.switchTabOnHover = Wh_GetIntSetting(L"switchTabOnHover") != 0;
+    s.enableClipboardHistory = Wh_GetIntSetting(L"enableClipboardHistory") != 0;
     s.hideOnFullscreen = Wh_GetIntSetting(L"hideOnFullscreen") != 0;
     s.calendarSyncMinutes = std::clamp(Wh_GetIntSetting(L"calendarSyncMinutes"), 1, 120);
 
@@ -938,17 +941,12 @@ std::string WideToUtf8(std::wstring const& wide) {
 }
 
 std::wstring GetModDataDir() {
-    wchar_t storagePath[MAX_PATH]{};
+    wchar_t storagePath[1024]{};
     if (Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath)) > 0 && storagePath[0] != L'\0') {
         CreateDirectoryW(storagePath, nullptr);
         return storagePath;
     }
-    wchar_t base[MAX_PATH]{};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, ARRAYSIZE(base));
-    if (n == 0 || n >= ARRAYSIZE(base)) return L"";
-    std::wstring dir = std::wstring(base) + L"\\WindhawkDynamicNotch";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    return dir;
+    return L"";
 }
 
 std::vector<std::wstring> LoadLinesFromDataFile(const wchar_t* fileName) {
@@ -1803,8 +1801,7 @@ std::string DownloadHttps(std::wstring const& rawUrl) {
             hConnect, L"GET", path, nullptr, WINHTTP_NO_REFERER,
             WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
         if (hRequest) {
-            DWORD redirectPolicy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
-            WinHttpSetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &redirectPolicy, sizeof(redirectPolicy));
+            // Default WinHTTP redirect policy allows HTTPS->HTTPS and refuses HTTPS->HTTP downgrades
             if (!g_stopRequested.load() &&
                 WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
                                    WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
@@ -2519,6 +2516,7 @@ public:
         m_activeTheme = m_settings.theme;
         m_activeBlur = m_settings.blurAmount;
         m_shelfFiles = LoadLinesFromDataFile(L"shelf.txt");
+        m_hasPastedIcs = !LoadLinesFromDataFile(L"ics_urls.txt").empty();
 
         SYSTEMTIME st{};
         GetLocalTime(&st);
@@ -2536,10 +2534,6 @@ public:
         if (!StartVsyncThread()) return false;
 
         DragAcceptFiles(m_hwnd, TRUE);
-        // Allow drag-and-drop messages even if source and target integrity differ
-        ChangeWindowMessageFilterEx(m_hwnd, WM_DROPFILES, MSGFLT_ALLOW, nullptr);
-        ChangeWindowMessageFilterEx(m_hwnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
-        ChangeWindowMessageFilterEx(m_hwnd, 0x0049 /* WM_COPYGLOBALDATA */, MSGFLT_ALLOW, nullptr);
 
         m_dropTarget = new NotchDropTarget(this);
         if (FAILED(RegisterDragDrop(m_hwnd, m_dropTarget))) {
@@ -2547,8 +2541,11 @@ public:
             m_dropTarget = nullptr;
         }
 
-        AddClipboardFormatListener(m_hwnd);
-        CaptureClipboardText();
+        if (m_settings.enableClipboardHistory) {
+            AddClipboardFormatListener(m_hwnd);
+            m_clipListenerActive = true;
+            CaptureClipboardText();
+        }
 
         UpdateWindowGeometry(true);
         RenderFrame();
@@ -2570,7 +2567,10 @@ public:
                 m_dropTarget->Release();
                 m_dropTarget = nullptr;
             }
-            RemoveClipboardFormatListener(m_hwnd);
+            if (m_clipListenerActive) {
+                RemoveClipboardFormatListener(m_hwnd);
+                m_clipListenerActive = false;
+            }
             KillTimer(m_hwnd, kTimerClock);
             KillTimer(m_hwnd, kTimerCollapseDelay);
             KillTimer(m_hwnd, kTimerEqualizer);
@@ -2635,6 +2635,17 @@ public:
             m_activeBlur = next.blurAmount;
             RebuildBlurBrush();
         }
+        if (m_hwnd) {
+            if (m_settings.enableClipboardHistory && !m_clipListenerActive) {
+                AddClipboardFormatListener(m_hwnd);
+                m_clipListenerActive = true;
+            } else if (!m_settings.enableClipboardHistory && m_clipListenerActive) {
+                RemoveClipboardFormatListener(m_hwnd);
+                m_clipListenerActive = false;
+                m_clipHistory.clear();
+                m_clipScroll = 0;
+            }
+        }
         UpdateWindowGeometry(true);
         RenderFrame();
     }
@@ -2678,6 +2689,7 @@ private:
         kHitCalDay = 44,
         kHitCalJoin = 45,
         kHitCalPasteIcs = 46,
+        kHitCalClearIcs = 47,
         kHitSysToggleStyle = 50,
         kHitSysCycleTheme = 51,
         kHitSysCycleBlur = 52,
@@ -4558,10 +4570,23 @@ private:
                   WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         AddHit(kHitCalSync, syncR);
 
+        float hdrRight = pasteR.left - 4.0f * m_scale;
+        if (m_hasPastedIcs) {
+            D2D1_RECT_F clrIcsR = D2D1::RectF(pasteR.left - 4.0f * m_scale - 18.0f * m_scale, aHdrY,
+                                              pasteR.left - 4.0f * m_scale, aHdrY + aHdrH);
+            DrawRoundedBox(dc, clrIcsR, aHdrH * 0.5f,
+                           WithAlpha(m_hoverHitId == kHitCalClearIcs ? pal.dangerBg : pal.pillBg, alpha),
+                           WithAlpha(pal.cardBorder, alpha), 1.0f);
+            DrawLabel(dc, L"×", m_fmtCalDay.get(), clrIcsR,
+                      WithAlpha(pal.danger, 0.9f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            AddHit(kHitCalClearIcs, clrIcsR);
+            hdrRight = clrIcsR.left - 4.0f * m_scale;
+        }
+
         wchar_t selHdr[48];
         swprintf_s(selHdr, L"%d %ls", m_calSelDay, kMonths[std::clamp(m_calSelMonth, 1, 12)]);
         DrawLabel(dc, selHdr, m_fmtSmallBold.get(),
-                  D2D1::RectF(agendaCard.left + aPad, aHdrY, pasteR.left - 4.0f * m_scale, aHdrY + aHdrH),
+                  D2D1::RectF(agendaCard.left + aPad, aHdrY, hdrRight, aHdrY + aHdrH),
                   WithAlpha(pal.textPrimary, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
 
         // Collect events for selected day
@@ -4896,10 +4921,33 @@ private:
         return true;
     }
 
-    std::wstring ReadClipboardText() {
+    std::wstring ReadClipboardText(bool respectPrivacy = false) {
         std::wstring result;
         if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) return result;
         if (!OpenClipboard(m_hwnd)) return result;
+
+        if (respectPrivacy) {
+            static const UINT kExclude =
+                RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+            static const UINT kViewerIgnore =
+                RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
+            static const UINT kCanInclude =
+                RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
+            if (IsClipboardFormatAvailable(kExclude) || IsClipboardFormatAvailable(kViewerIgnore)) {
+                CloseClipboard();
+                return result;
+            }
+            if (HANDLE hInc = GetClipboardData(kCanInclude)) {
+                auto* p = static_cast<const DWORD*>(GlobalLock(hInc));
+                bool allowed = !p || *p != 0;
+                GlobalUnlock(hInc);
+                if (!allowed) {
+                    CloseClipboard();
+                    return result;
+                }
+            }
+        }
+
         HANDLE hData = GetClipboardData(CF_UNICODETEXT);
         if (hData) {
             const wchar_t* txt = reinterpret_cast<const wchar_t*>(GlobalLock(hData));
@@ -4914,11 +4962,12 @@ private:
     }
 
     void CaptureClipboardText() {
+        if (!m_settings.enableClipboardHistory) return;
         if (m_ignoreNextClipboard) {
             m_ignoreNextClipboard = false;
             return;
         }
-        std::wstring txt = ReadClipboardText();
+        std::wstring txt = ReadClipboardText(true);
         while (!txt.empty() && iswspace(txt.front())) txt.erase(txt.begin());
         while (!txt.empty() && iswspace(txt.back())) txt.pop_back();
         if (txt.empty() || txt.size() > 8192) return;
@@ -4982,17 +5031,24 @@ private:
     }
 
     void HandlePasteIcsFromClipboard() {
-        std::wstring url = ReadClipboardText();
+        std::wstring url = ReadClipboardText(false);
         while (!url.empty() && iswspace(url.front())) url.erase(url.begin());
         while (!url.empty() && iswspace(url.back())) url.pop_back();
 
-        bool looksValid =
-            (_wcsnicmp(url.c_str(), L"https://", 8) == 0) ||
-            (_wcsnicmp(url.c_str(), L"webcal://", 9) == 0) ||
-            (url.size() > 4 && _wcsicmp(url.c_str() + url.size() - 4, L".ics") == 0);
+        // Accept only webcal:// URLs or https:// URLs whose path ends in .ics
+        bool isWebcal = (_wcsnicmp(url.c_str(), L"webcal://", 9) == 0);
+        bool isHttpsIcs = false;
+        if (_wcsnicmp(url.c_str(), L"https://", 8) == 0) {
+            std::wstring pathPart = url;
+            size_t q = pathPart.find_first_of(L"?#");
+            if (q != std::wstring::npos) pathPart.resize(q);
+            if (pathPart.size() > 12 && _wcsicmp(pathPart.c_str() + pathPart.size() - 4, L".ics") == 0) {
+                isHttpsIcs = true;
+            }
+        }
 
-        if (!looksValid) {
-            ShowToast(L"Copy an https:// .ics URL", 2000);
+        if (!isWebcal && !isHttpsIcs) {
+            ShowToast(L"Copy a webcal:// or .ics URL", 2000);
             return;
         }
 
@@ -5001,6 +5057,7 @@ private:
             urls.push_back(url);
             SaveLinesToDataFile(L"ics_urls.txt", urls);
         }
+        m_hasPastedIcs = !urls.empty();
         ShowToast(L"ICS URL saved, syncing...", 2000);
         EnqueueWorkerCommand(WorkerCmdType::CalendarSyncNow);
     }
@@ -5383,6 +5440,12 @@ private:
                         case kHitCalPasteIcs:
                             HandlePasteIcsFromClipboard();
                             return 0;
+                        case kHitCalClearIcs:
+                            SaveLinesToDataFile(L"ics_urls.txt", {});
+                            m_hasPastedIcs = false;
+                            ShowToast(L"Cleared pasted ICS URLs", 1800);
+                            EnqueueWorkerCommand(WorkerCmdType::CalendarSyncNow);
+                            return 0;
                         case kHitCalSync:
                             ShowToast(m_uiCalendar.hasUrls ? L"Syncing calendar..." : L"No URL — click Paste ICS", 1800);
                             EnqueueWorkerCommand(WorkerCmdType::CalendarSyncNow);
@@ -5641,6 +5704,8 @@ private:
     int m_shelfScroll = 0;
     int m_clipScroll = 0;
     bool m_ignoreNextClipboard = false;
+    bool m_clipListenerActive = false;
+    bool m_hasPastedIcs = false;
     std::vector<std::wstring> m_shelfFiles;
     std::vector<std::wstring> m_clipHistory;
 
@@ -5702,8 +5767,6 @@ void AbortActiveHttpRequest() {
 
 DWORD WINAPI OverlayThreadProc(LPVOID param) {
     HINSTANCE hInst = reinterpret_cast<HINSTANCE>(param);
-
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
     // OleInitialize (STA + OLE Drag & Drop for RegisterDragDrop)
     HRESULT hrOle = OleInitialize(nullptr);
