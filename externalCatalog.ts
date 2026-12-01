@@ -21,8 +21,22 @@ const AI_REVIEWER_LOGIN = 'windhawk-reviewer[bot]';
 // The commit an AI review covers, as pr_flow.cjs reads it.
 const AI_REVIEW_MARKER_PATTERN = /^<!--\s*ai-review\s+sha=([0-9a-f]{40})\s*-->/;
 
-// A pull request with an AI review that has this section is never listed.
+// A pull request with an AI review that has this section is never listed,
+// unless that review is excluded.
 const AI_REVIEW_HARMFUL_SECTION = '<summary>Potentially misleading or harmful';
+
+// Flagged AI reviews that a maintainer excluded, by comment id.
+const EXCLUDED_FLAGGED_AI_REVIEWS = new Set([
+    6944478159, // PR 7537
+    7081644469, // PR 7831
+    7097450334, // PR 7866
+    7099468682, // PR 7866
+    7137825127, // PR 7907
+    7166960720, // PR 7954
+    7174498322, // PR 7969
+    7225006184, // PR 8003
+    7222405747, // PR 8024
+]);
 
 // Covers the time between the previous deploy's scan and its commit.
 const INCREMENTAL_SCAN_MARGIN_MS = 60 * 60 * 1000;
@@ -178,7 +192,7 @@ async function readAiReviews(prNumber: number) {
         }
 
         lastReviewedCommit = marker[1];
-        flagged ||= body.includes(AI_REVIEW_HARMFUL_SECTION);
+        flagged ||= body.includes(AI_REVIEW_HARMFUL_SECTION) && !EXCLUDED_FLAGGED_AI_REVIEWS.has(comment.id);
     }
 
     return { lastReviewedCommit, flagged };
