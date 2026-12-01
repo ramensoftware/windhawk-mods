@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              winv-panel-tweaks
 // @name            Win+V Panel Tweaks
-// @description     Resize the Win+V panel, scale clipboard items, show pinned items, and optionally include private browser copies in clipboard history
+// @description     Resize the Win+V panel, scale clipboard items, show pinned items, and optionally include Chrome/Edge copies excluded from clipboard history
 // @version         1.2.0
 // @author          jayll1303
 // @github          https://github.com/jayll1303
@@ -48,13 +48,22 @@ resized. With it on, panel scaling applies first, then this percentage. At
 
 ## Private browser copies
 
-Chrome Incognito and Edge InPrivate mark copied content to keep it out of
-Windows clipboard history. "Include private browser copies in clipboard
-history" overrides that history exclusion for Chrome and Edge, so those copies
-can appear in Win+V. It is off by default. This deliberately weakens the
-browsers' privacy protection; the mod does not override their separate
-cloud-sync exclusion. The setting also applies to any other clipboard content
-from those browsers that they mark as excluded from local history.
+Chrome Incognito and Edge InPrivate mark copied content to keep it out of local
+Windows clipboard history. "Include browser copies excluded from local history"
+overrides that marker for Chrome and Edge, so those copies can appear in Win+V.
+It is off by default. The mod does not detect private-browsing mode, so this
+also applies to any other copy from those browsers that carries the same
+marker. It does not override cloud-sync or explicit confidential-content
+exclusions. Items already in Win+V history remain there after this setting is
+turned off or the mod is disabled; remove them from clipboard history
+separately.
+
+This is narrower than the `forceIncludeAll` setting in
+[Expanded Clipboard (Win+V)](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/expanded-clipboard.wh.cpp),
+which forces the clipboard-history service to include every item it checks.
+This setting changes only Chrome/Edge's local-history marker, leaving other
+apps' excluded items and the separate cloud-sync and confidential-content
+markers alone.
 
 ## Tabs
 
@@ -98,6 +107,11 @@ windhawk.exe process the mod starts for it, because TextInputHost.exe isn't
 allowed to register one. When it's pressed, the mod presses Win+V and the
 panel that opens switches to the pinned view.
 
+When "Include browser copies excluded from local history" is enabled, the mod
+also loads into the main `chrome.exe` and `msedge.exe` processes and hooks
+`SetClipboardData` to adjust the local-history marker before the copy is
+written. Browser child processes are skipped.
+
 That page ships with Windows but Microsoft can update it separately. If it
 changes in a way the mod doesn't recognize, the mod leaves it alone and the
 panel keeps working as usual.
@@ -130,11 +144,11 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
     its width. Between 50 and 200. Applied after "Scale content with the panel";
     100% keeps that content scale unchanged.
 - includePrivateBrowserClipboard: false
-  $name: Include private browser copies in clipboard history
+  $name: Include browser copies excluded from local history
   $description: >-
-    Allow Chrome Incognito and Edge InPrivate copies to appear in the local
-    Windows clipboard history. This overrides the browser's history exclusion
-    and weakens its privacy protection. Cloud-sync exclusion is unchanged.
+    Allow Chrome and Edge copies marked to exclude them from local Windows
+    clipboard history to appear in Win+V. This also applies outside private
+    browsing. Cloud-sync and confidential-content exclusions are unchanged.
 - hideRecent: false
   $name: Hide "Most recently used" tab
 - hideEmoji: false
@@ -312,9 +326,6 @@ void LoadSettings() {
     bool keepScale = resized && !Wh_GetIntSetting(L"scaleContent");
     g_panelWidthPercent = widthPercent;
     g_panelHeightPercent = heightPercent;
-    g_includePrivateBrowserClipboard =
-        Wh_GetIntSetting(L"includePrivateBrowserClipboard") != 0;
-
     std::wstring hidden;
     for (auto const& tab : kTabSettings) {
         if (Wh_GetIntSetting(tab.settingName)) {
@@ -1062,22 +1073,11 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// The pinned view shortcut.
+// Browser processes.
 //
-// TextInputHost.exe can't have a global shortcut: RegisterHotKey fails there
-// with ERROR_ACCESS_DENIED, and a low-level keyboard hook installs but is
-// never called. So the shortcut runs in the mod's own tool process (a
-// windhawk.exe started for this mod, see the end of the file), where it is
-// registered with RegisterHotKey on a thread of its own.
-//
-// Pressing it records the time in the shared pinned view request and presses
-// Win+V for the user, which opens the panel as usual; the next TryShow in
-// TextInputHost.exe then switches the page to the pinned view. A shortcut that
-// another program or the shell has already registered can't be used, and the
-// log says so.
-
-constexpr int kHotkeyId = 1;
-constexpr UINT kReloadHotkeyMsg = WM_APP + 1;
+// Only the main Chrome/Edge process writes clipboard data; child processes
+// such as renderers and GPU processes have a --type= command-line switch. The
+// browser hook is installed only when the user enables its opt-in setting.
 
 // Chrome and Edge write this format when a page copy should not be added to
 // clipboard history. The opt-in setting changes only the local-history DWORD;
@@ -1107,6 +1107,30 @@ bool IsSupportedBrowserProcess() {
            IsModuleNamed(nullptr, L"msedge.exe");
 }
 
+bool IsBrowserMainProcess() {
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return false;
+    }
+
+    bool isMainProcess = true;
+    for (int i = 1; i < argc; i++) {
+        if (wcsncmp(argv[i], L"--type=", sizeof("--type=") - 1) == 0) {
+            isMainProcess = false;
+            break;
+        }
+    }
+
+    LocalFree(argv);
+    return isMainProcess;
+}
+
+bool IsBrowserClipboardHistoryOverrideEnabled() {
+    return Wh_GetIntSetting(L"includePrivateBrowserClipboard") != 0;
+}
+
 bool g_isBrowserProcess;
 
 BOOL BrowserModInit() {
@@ -1126,6 +1150,24 @@ BOOL BrowserModInit() {
     Wh_Log(L"Clipboard history marker hook installed for browser process");
     return TRUE;
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// The pinned view shortcut.
+//
+// TextInputHost.exe can't have a global shortcut: RegisterHotKey fails there
+// with ERROR_ACCESS_DENIED, and a low-level keyboard hook installs but is
+// never called. So the shortcut runs in the mod's own tool process (a
+// windhawk.exe started for this mod, see the end of the file), where it is
+// registered with RegisterHotKey on a thread of its own.
+//
+// Pressing it records the time in the shared pinned view request and presses
+// Win+V for the user, which opens the panel as usual; the next TryShow in
+// TextInputHost.exe then switches the page to the pinned view. A shortcut that
+// another program or the shell has already registered can't be used, and the
+// log says so.
+
+constexpr int kHotkeyId = 1;
+constexpr UINT kReloadHotkeyMsg = WM_APP + 1;
 
 std::mutex g_hotkeyThreadMutex;
 HANDLE g_hotkeyThread;
@@ -1463,9 +1505,16 @@ BOOL Wh_ModInit() {
     }
 
     if (IsSupportedBrowserProcess()) {
+        // Only the browser process writes to the clipboard. With the option
+        // off, keep the mod out of Chrome/Edge entirely; Windhawk reloads the
+        // mod when the setting changes.
+        if (!IsBrowserMainProcess() ||
+            !IsBrowserClipboardHistoryOverrideEnabled()) {
+            return FALSE;
+        }
+
         g_isBrowserProcess = true;
-        g_includePrivateBrowserClipboard =
-            Wh_GetIntSetting(L"includePrivateBrowserClipboard") != 0;
+        g_includePrivateBrowserClipboard = true;
         return BrowserModInit();
     }
 
@@ -1627,7 +1676,7 @@ void Wh_ModSettingsChanged() {
 
     if (g_isBrowserProcess) {
         g_includePrivateBrowserClipboard =
-            Wh_GetIntSetting(L"includePrivateBrowserClipboard") != 0;
+            IsBrowserClipboardHistoryOverrideEnabled();
         return;
     }
 
