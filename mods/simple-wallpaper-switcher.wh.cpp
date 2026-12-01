@@ -6003,13 +6003,23 @@ void ScrollCollectionByWheel(double wheelSteps) {
     SetGridScrollTarget(target, wheelSteps > 0.0 ? 1 : -1);
 }
 
-// A layered gallery can show a card even where Windows routes a click
-// through the picker. Resolve presses against the same visible geometry.
+// The picker UI publishes visibility. The wheel thread owns the hook.
+std::atomic<bool> g_pickerWheelEnabled{false};
+HANDLE g_pickerWheelVisibilityChanged = nullptr;
+
+void SetPickerWheelEnabled(bool enabled) {
+    if (g_pickerWheelEnabled.exchange(enabled) != enabled &&
+        g_pickerWheelVisibilityChanged) {
+        SetEvent(g_pickerWheelVisibilityChanged);
+    }
+}
+
 // The hook thread owns this target and only forwards vertical wheel input.
 thread_local HWND g_wheelPickerWindow = nullptr;
 
 LRESULT CALLBACK PickerWheelHookProc(int code, WPARAM message, LPARAM data) {
     if (code == HC_ACTION && message == WM_MOUSEWHEEL &&
+        g_pickerWheelEnabled.load() &&
         GetForegroundWindow() == g_wheelPickerWindow &&
         IsWindowVisible(g_wheelPickerWindow)) {
         GUITHREADINFO info{sizeof(info)};
@@ -6029,6 +6039,7 @@ LRESULT CALLBACK PickerWheelHookProc(int code, WPARAM message, LPARAM data) {
 struct PickerWheelThreadArgs {
     HWND picker;
     HANDLE stop;
+    HANDLE visibilityChanged;
 };
 
 DWORD WINAPI PickerWheelThreadProc(void* parameter) {
@@ -6041,20 +6052,33 @@ DWORD WINAPI PickerWheelThreadProc(void* parameter) {
             reinterpret_cast<LPCWSTR>(&PickerWheelHookProc), &module)) {
         return 0;
     }
-    HHOOK hook = SetWindowsHookExW(WH_MOUSE_LL, PickerWheelHookProc, module, 0);
-    if (!hook) {
-        Wh_Log(L"Unable to install picker wheel routing (error %lu)", GetLastError());
-        return 0;
-    }
-    while (MsgWaitForMultipleObjects(1, &args.stop, FALSE, INFINITE,
-                                     QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
-        MSG message{};
-        // Retrieving messages dispatches the low-level hook callbacks.
-        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-            DispatchMessageW(&message);
+    HHOOK hook = nullptr;
+    const HANDLE events[]{args.stop, args.visibilityChanged};
+    for (;;) {
+        const DWORD result = MsgWaitForMultipleObjects(
+            2, events, FALSE, INFINITE, QS_ALLINPUT);
+        if (result == WAIT_OBJECT_0 + 1) {
+            if (g_pickerWheelEnabled.load()) {
+                if (!hook) {
+                    hook = SetWindowsHookExW(
+                        WH_MOUSE_LL, PickerWheelHookProc, module, 0);
+                    if (!hook) {
+                        Wh_Log(L"Unable to install picker wheel routing (error %lu)",
+                               GetLastError());
+                    }
+                }
+            } else if (hook) {
+                UnhookWindowsHookEx(hook);
+                hook = nullptr;
+            }
+        } else if (result == WAIT_OBJECT_0 + 2) {
+            MSG message{};
+            PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE);
+        } else {
+            break;
         }
     }
-    UnhookWindowsHookEx(hook);
+    if (hook) UnhookWindowsHookEx(hook);
     return 0;
 }
 
@@ -8850,6 +8874,7 @@ void ShowPicker() {
         LayoutPickerChildren(g_pickerWindow);
         StartPickerSubviewEntrance();
         ShowWindow(g_pickerWindow, SW_SHOWNORMAL);
+        SetPickerWheelEnabled(IsWindowVisible(g_pickerWindow));
     }
     PositionPickerBackdrop();
     RedrawWindow(g_pickerWindow, nullptr, nullptr,
@@ -12654,6 +12679,7 @@ void HidePickerWindow(HWND hwnd) {
     if (!hwnd) {
         return;
     }
+    SetPickerWheelEnabled(false);
     ResetGalleryPointer();
     if (GetCapture() == hwnd || GetCapture() == g_carouselView ||
         GetCapture() == g_pickerInputShield) ReleaseCapture();
@@ -14947,6 +14973,7 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             return result;
         }
         case WM_SHOWWINDOW:
+            if (!wParam) SetPickerWheelEnabled(false);
             if (wParam) {
                 PositionPickerBackdrop();
             } else {
@@ -15514,6 +15541,7 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                 Gdiplus::GdiplusShutdown(g_gdiplusToken);
                 g_gdiplusToken = 0;
             }
+            SetPickerWheelEnabled(false);
             g_pickerWindow = nullptr;
             return 0;
     }
@@ -16273,8 +16301,11 @@ DWORD WINAPI UiThreadProc(void*) {
     }
     HANDLE wheelStop = g_pickerWindow
         ? CreateEventW(nullptr, TRUE, FALSE, nullptr) : nullptr;
-    PickerWheelThreadArgs wheelArgs{g_pickerWindow, wheelStop};
-    HANDLE wheelThread = wheelStop
+    g_pickerWheelVisibilityChanged = wheelStop
+        ? CreateEventW(nullptr, FALSE, FALSE, nullptr) : nullptr;
+    PickerWheelThreadArgs wheelArgs{
+        g_pickerWindow, wheelStop, g_pickerWheelVisibilityChanged};
+    HANDLE wheelThread = g_pickerWheelVisibilityChanged
         ? CreateThread(nullptr, 0, PickerWheelThreadProc, &wheelArgs, 0, nullptr)
         : nullptr;
     SetEvent(g_readyEvent);
@@ -16301,6 +16332,11 @@ DWORD WINAPI UiThreadProc(void*) {
         SetEvent(wheelStop);
         WaitForSingleObject(wheelThread, INFINITE);
         CloseHandle(wheelThread);
+    }
+    SetPickerWheelEnabled(false);
+    if (g_pickerWheelVisibilityChanged) {
+        CloseHandle(g_pickerWheelVisibilityChanged);
+        g_pickerWheelVisibilityChanged = nullptr;
     }
     if (wheelStop) CloseHandle(wheelStop);
     if (g_trayXamlFlyout) {
