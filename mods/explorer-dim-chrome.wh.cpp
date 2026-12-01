@@ -2,7 +2,7 @@
 // @id              explorer-dim-chrome
 // @name            Explorer Dim Chrome
 // @description     A calmer dark Windows 11: quieter File Explorer, no borders on windows, taskbar flyouts, Start, Search and context menus, compact tray
-// @version         2.10
+// @version         2.11
 // @author          nebx11
 // @github          https://github.com/nebx11
 // @include         explorer.exe
@@ -41,6 +41,9 @@ A quieter dark mode for Windows 11, as one small mod.
 **Navigation pane and file list**
 - Scrollbars, tree chevrons and pin icons are dimmed.
 - Separator lines and the pane splitter are dimmed.
+- In light mode, pins are drawn at 70% opacity, and thin lines (the colour of
+  the line under the command bar) separate the navigation pane from the files
+  and the status bar from the panes above it.
 - Hover and selection highlights are softer.
 
 **Taskbar**
@@ -133,8 +136,14 @@ Source, screenshots and a one-click installer:
   $name: Dim tree chevrons
 - dimPins: true
   $name: Dim pin icons
+- lightPinOpacity: 70
+  $name: Pin opacity in light mode (%)
+  $description: 100 = unchanged. Dark mode uses the dimmed brightness above.
 - dimSeparators: true
   $name: Dim separator lines and pane splitter
+- lightPaneDivider: true
+  $name: Pane divider lines in light mode
+  $description: 1px #E5E5E5 lines, like the one under the command bar, between the navigation pane and the files and above the status bar.
 - removeWindowBorders: true
   $name: Remove window borders
   $description: Removes the 1px border Windows 11 draws around every window.
@@ -253,6 +262,8 @@ struct Settings {
     bool dimChevrons = true;
     bool dimPins = true;
     bool dimSeparators = true;
+    int lightPinOpacity = 70;     // pin opacity in light mode, 0..100
+    bool lightPaneDivider = true;  // light mode: line between the panes
     bool removeBorders = true;
     DWORD captionColorRef = 0xFFFFFFFF;  // COLORREF, or 0xFFFFFFFF = default
 };
@@ -271,6 +282,8 @@ void LoadSettings() {
     g_settings.dimChevrons = Wh_GetIntSetting(L"dimChevrons");
     g_settings.dimPins = Wh_GetIntSetting(L"dimPins");
     g_settings.dimSeparators = Wh_GetIntSetting(L"dimSeparators");
+    g_settings.lightPinOpacity = Clamp100(Wh_GetIntSetting(L"lightPinOpacity"));
+    g_settings.lightPaneDivider = Wh_GetIntSetting(L"lightPaneDivider");
     g_settings.removeBorders = Wh_GetIntSetting(L"removeWindowBorders");
 
     g_settings.captionColorRef = 0xFFFFFFFF;
@@ -459,20 +472,89 @@ int HighlightLevel(ThemeInfo const& info, int part, int state) {
     return -1;
 }
 
+// Vertical pane splitters, e.g. between the navigation pane and the files
+// (PreviewPane class, parts 3/4: a few px wide, full height). The class is
+// often unknown, so also match by shape.
+bool IsPaneSplitter(ThemeInfo const& info, int part, LPCRECT rc) {
+    if (part != 3 && part != 4) {
+        return false;
+    }
+    int w = rc->right - rc->left, h = rc->bottom - rc->top;
+    bool shape = w > 0 && w <= 4 && h >= 100;
+    return info.previewPane || (shape && info.probed && info.kind == Kind::Other);
+}
+
+// In light mode the splitter is drawn almost white. Draw it as a 1px line in
+// the colour of the line under the command bar (see exui Tone::Line).
+constexpr COLORREF kLightDividerColor = RGB(0xE5, 0xE5, 0xE5);
+
+bool LightDivider(ThemeInfo const& info, int part, LPCRECT rc) {
+    return g_settings.lightPaneDivider && !IsDarkMode() && IsPaneSplitter(info, part, rc);
+}
+
+void DrawLightDivider(HDC hdc, LPCRECT rc, LPCRECT clip) {
+    int x = rc->left + (rc->right - rc->left) / 2;
+    RECT line = {x, rc->top, x + 1, rc->bottom};
+    if (clip && !IntersectRect(&line, &line, clip)) {
+        return;
+    }
+    if (HBRUSH brush = CreateSolidBrush(kLightDividerColor)) {
+        FillRect(hdc, &line, brush);
+        DeleteObject(brush);
+    }
+}
+
+// The status bar has no theme part to hook. In light mode, a line in the same
+// colour is drawn across the window above it, when the folder view (the
+// DirectUIHWND that hosts the navigation pane, files and status bar) paints.
+bool IsFolderViewHost(HWND hwnd) {
+    WCHAR cls[32];
+    if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) || wcscmp(cls, L"DirectUIHWND") != 0) {
+        return false;
+    }
+    HWND parent = GetParent(hwnd);
+    return parent && GetClassNameW(parent, cls, ARRAYSIZE(cls)) && wcscmp(cls, L"DUIViewWndClassName") == 0;
+}
+
+// Bottom edge of the files view in the host's client coordinates, or -1.
+int FilesViewBottom(HWND host) {
+    for (HWND sink = FindWindowEx(host, nullptr, L"CtrlNotifySink", nullptr); sink;
+         sink = FindWindowEx(host, sink, L"CtrlNotifySink", nullptr)) {
+        if (IsWindowVisible(sink) && FindWindowEx(sink, nullptr, L"SHELLDLL_DefView", nullptr)) {
+            RECT r;
+            GetWindowRect(sink, &r);
+            MapWindowPoints(HWND_DESKTOP, host, reinterpret_cast<POINT*>(&r), 2);
+            return r.bottom;
+        }
+    }
+    return -1;
+}
+
+decltype(&EndPaint) EndPaint_Orig;
+BOOL WINAPI EndPaint_Hook(HWND hwnd, const PAINTSTRUCT* ps) {
+    if (g_settings.lightPaneDivider && ps && ps->hdc && !IsDarkMode() && IsFolderViewHost(hwnd)) {
+        RECT client;
+        int y = FilesViewBottom(hwnd);
+        // No line when the status bar is hidden (the files view reaches the bottom).
+        if (GetClientRect(hwnd, &client) && y > 0 && y < client.bottom) {
+            RECT line = {client.left, y, client.right, y + 1};
+            if (HBRUSH brush = CreateSolidBrush(kLightDividerColor)) {
+                FillRect(ps->hdc, &line, brush);
+                DeleteObject(brush);
+            }
+        }
+    }
+    return EndPaint_Orig(hwnd, ps);
+}
+
 // Brightness (0..100) to draw a part at, or -1 to leave it untouched.
 int DimLevel(ThemeInfo const& info, int part, int state, LPCRECT rc) {
     int normal = g_settings.strength;
     int hover = g_settings.hoverStrength;
     Kind kind = info.kind;
 
-    // Vertical pane splitters (PreviewPane class, parts 3/4: a few px wide,
-    // full height). The class is often unknown, so also match by shape.
-    if (g_settings.dimSeparators && (part == 3 || part == 4)) {
-        int w = rc->right - rc->left, h = rc->bottom - rc->top;
-        bool shape = w > 0 && w <= 4 && h >= 100;
-        if (info.previewPane || (shape && info.probed && kind == Kind::Other)) {
-            return normal;
-        }
+    if (g_settings.dimSeparators && IsPaneSplitter(info, part, rc)) {
+        return normal;
     }
 
     if (kind == Kind::TreeView && g_settings.dimChevrons) {
@@ -640,6 +722,11 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME th,
                                         LPCRECT clip) {
     if (rc) {
         ThemeInfo info = InfoOf(th);
+        if (LightDivider(info, part, rc)) {
+            HRESULT hr = DrawThemeBackground_Next(th, hdc, part, state, rc, clip);
+            DrawLightDivider(hdc, rc, clip);
+            return hr;
+        }
         int level = HighlightLevel(info, part, state);
         bool toTransparent = level >= 0;
         if (!toTransparent) {
@@ -671,6 +758,12 @@ HRESULT WINAPI DrawThemeBackgroundEx_Hook(HTHEME th,
                                           const DTBGOPTS* opts) {
     if (rc) {
         ThemeInfo info = InfoOf(th);
+        if (LightDivider(info, part, rc)) {
+            HRESULT hr = DrawThemeBackgroundEx_Next(th, hdc, part, state, rc, opts);
+            bool clipped = opts && (opts->dwFlags & DTBG_CLIPRECT);
+            DrawLightDivider(hdc, rc, clipped ? &opts->rcClip : nullptr);
+            return hr;
+        }
         int level = HighlightLevel(info, part, state);
         bool toTransparent = level >= 0;
         if (!toTransparent) {
@@ -751,15 +844,15 @@ BOOL WINAPI GdiAlphaBlend_Hook(HDC d,
                                int sw,
                                int sh,
                                BLENDFUNCTION bf) {
-    if (g_settings.dimPins && g_settings.strength < 100 &&
-        (bf.AlphaFormat & AC_SRC_ALPHA) && w <= 48 && h <= 48 && IsDarkMode()) {
+    // Dark mode uses the dim strength; light mode has its own pin opacity.
+    int level = !g_settings.dimPins ? 100 : IsDarkMode() ? g_settings.strength : g_settings.lightPinOpacity;
+    if (level < 100 && (bf.AlphaFormat & AC_SRC_ALPHA) && w <= 48 && h <= 48) {
         BITMAP bm = {};
         HGDIOBJ src = GetCurrentObject(s, OBJ_BITMAP);
         if (src && GetObjectW(src, sizeof(bm), &bm) && bm.bmBitsPixel == 32 &&
             bm.bmWidth == sw && bm.bmWidth <= 48 &&
             bm.bmHeight <= bm.bmWidth * 8) {
-            bf.SourceConstantAlpha =
-                (BYTE)(bf.SourceConstantAlpha * g_settings.strength / 100);
+            bf.SourceConstantAlpha = (BYTE)(bf.SourceConstantAlpha * level / 100);
         }
     }
     return GdiAlphaBlend_Orig(d, x, y, w, h, s, sx, sy, sw, sh, bf);
@@ -1007,6 +1100,9 @@ void Init() {
     HookExport(ux, "OpenThemeDataForDpi", OpenThemeDataForDpi_Hook, &OpenThemeDataForDpi_Orig);
     HookExport(ux, "CloseThemeData", CloseThemeData_Hook, &CloseThemeData_Orig);
     HookExport(gdi, "GdiAlphaBlend", GdiAlphaBlend_Hook, &GdiAlphaBlend_Orig);
+    if (g_settings.lightPaneDivider) {
+        HookExport(GetModuleHandle(L"user32.dll"), "EndPaint", EndPaint_Hook, &EndPaint_Orig);
+    }
     if (g_settings.removeBorders) {
         frame::g_guardBorders = true;
         HookExport(LoadLibraryEx(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "DwmSetWindowAttribute",
