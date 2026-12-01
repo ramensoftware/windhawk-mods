@@ -2150,11 +2150,11 @@ struct SceneSprites {
         auto inner = RadialBrush(dc, D2D1::Point2F(cx, cy), R - lw * 5, R - lw * 5,
                                  {{0, D2D1::ColorF(1, 1, 1, 0)}, {0.8f, D2D1::ColorF(1, 1, 1, 0.35f)}, {1, D2D1::ColorF(1, 1, 1, 0)}});
         D2D1_ELLIPSE e = D2D1::Ellipse(D2D1::Point2F(cx, cy), R - lw * 5, R - lw * 5);
-        dc->FillEllipse(&e, inner.get());
+        if (inner) dc->FillEllipse(&e, inner.get());
         const int cols[7][3] = {{255, 70, 70}, {255, 150, 40}, {255, 225, 60}, {90, 200, 100}, {70, 150, 255}, {90, 90, 225}, {160, 90, 220}};
         com_ptr<ID2D1SolidColorBrush> sb;
         dc->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), sb.put());
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 7 && sb; i++) {  // no brush: an empty sprite, not a crash
             sb->SetColor(Col(cols[i][0], cols[i][1], cols[i][2]));
             D2D1_ELLIPSE ring = D2D1::Ellipse(D2D1::Point2F(cx, cy), R - i * gap, R - i * gap);
             dc->DrawEllipse(&ring, sb.get(), lw);
@@ -4775,11 +4775,11 @@ class GlassWeather {
         helper->CreateGradientStopCollection(st, 3, sc.put());
         com_ptr<ID2D1RadialGradientBrush> rb;
         helper->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties(D2D1::Point2F(32, 32), D2D1::Point2F(-9.6f, -11.2f), 32, 32), sc.get(), rb.put());
-        helper->FillEllipse(D2D1::Ellipse(D2D1::Point2F(32, 32), 29.4f, 32), rb.get());
+        if (rb) helper->FillEllipse(D2D1::Ellipse(D2D1::Point2F(32, 32), 29.4f, 32), rb.get());
         com_ptr<ID2D1SolidColorBrush> hb;
         helper->CreateSolidColorBrush(Col(255, 255, 255, 0.7), hb.put());
         helper->SetTransform(D2D1::Matrix3x2F::Rotation(-28.6f, D2D1::Point2F(21.8f, 19.8f)));
-        helper->FillEllipse(D2D1::Ellipse(D2D1::Point2F(21.8f, 19.8f), 7, 4.5f), hb.get());
+        if (hb) helper->FillEllipse(D2D1::Ellipse(D2D1::Point2F(21.8f, 19.8f), 7, 4.5f), hb.get());
         helper->SetTransform(D2D1::IdentityMatrix());
         helper->EndDraw();
         helper->SetTarget(old.get());
@@ -4808,7 +4808,7 @@ class GlassWeather {
         edge(W, 0, W - 38, 0, W - 38, 0, W, H);
         com_ptr<ID2D1SolidColorBrush> br;
         helper->CreateSolidColorBrush(Col(255, 255, 255, 0.35), br.put());
-        for (int i = 0; i < 140; i++) {
+        for (int i = 0; i < 140 && br; i++) {  // no brush: no frost lines, not a crash
             int side = i % 4;
             double px = side == 0 ? Rnd(0, W) : side == 1 ? Rnd(0, W) : side == 2 ? Rnd(0, 26) : Rnd(W - 26, W);
             double py = side == 0 ? Rnd(0, 26) : side == 1 ? Rnd(H - 34, H) : Rnd(0, H);
