@@ -1,22 +1,38 @@
 // ==WindhawkMod==
 // @id              kde-style-hot-corners
 // @name            KDE-Style Hot Corners
-// @description     Trigger actions by resting the pointer in one of the four screen corners
+// @description     Trigger actions with animated indicators by resting the pointer in screen corners, inspired by KDE Plasma
 // @version         1.5.0
 // @author          Soham
 // @github          https://github.com/Soham-Barate
+// @homepage        https://github.com/Soham-Barate/kde-style-hot-corners
 // @license         MIT
+// @include         windhawk.exe
 // @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -luser32 -lgdi32 -lshell32
+// @compilerOptions -luser32 -lgdi32 -lshell32 -lole32 -lshcore
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # KDE-Style Hot Corners
 
+![KDE-Style Hot Corners Preview](https://raw.githubusercontent.com/Soham-Barate/kde-style-hot-corners/main/images/demo.gif)
+
 Move the pointer into a screen corner and keep it there for a short delay to
 run an action, like KDE Plasma's screen edges, but **corners only**.
+
+## Why a separate mod
+
+Unlike general corner/edge managers such as *Win-X Hot Corners*, this mod is
+focused specifically on KDE Plasma-style corner dwell feedback:
+
+* **17 procedural per-pixel alpha dwell animations** (plus **Random**) rendered
+  with two-colour gradients, smooth fade-in, and smooth early-exit dissolve.
+* **Lightweight corner-only setup** with bezel/underscan tolerance (`edgeTolerance`),
+  edge inset (`edgeInset`), and built-in media/volume-step actions.
+* **Dedicated background process** (`windhawk.exe`) with cursor polling (no
+  `WH_MOUSE_LL` hook), paired with a minimal `explorer.exe` z-band host only
+  when drawing above the Windows 11 taskbar.
 
 ## Animations
 
@@ -30,23 +46,6 @@ smoothly if you leave the corner early.
   **Meteor** (streaks falling into the corner)
 * **Ripple**, **Glow**, **Ring**, **Page fold**, **Plasma**, **Pulse**, **Grow**
 * **Random** picks one of the first fifteen each time.
-
-## Changelog (1.5.0)
-* Removed the fire burst, the identical final frames shown when a corner fired,
-  and the *Remove final frames* workaround setting. The indicator now simply
-  ends when the action runs.
-* Five new animations: `spiral`, `radar`, `liquid`, `stars`, `meteor`.
-* Windowed apps no longer block corners. Fullscreen detection now ignores any
-  window that has a title bar, and trusts the shell's D3D-fullscreen flag only
-  for windows without one. The "blocked" log line names the foreground app.
-* Cleanup: table-driven style parsing, dead code removed, condensed changelog.
-
-## Earlier versions
-* **1.4:** Plasma style, overlay drawn above the taskbar (z-band), two-colour
-  gradients, smooth exit, Aurora/Neon/Orb/Orbit/Bloom.
-* **1.3:** selectable animations, corners work over the taskbar.
-* **1.2:** edge tolerance and inset, DPI hardening, diagnostics logging.
-* **1.1:** fullscreen detection fixes, per-pixel alpha indicator, DPI scaling.
 */
 // ==/WindhawkModReadme==
 
@@ -307,8 +306,12 @@ smoothly if you leave the corner early.
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
+
 #include <windows.h>
+#include <objbase.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -375,13 +378,15 @@ struct MonInfo {
     UINT dpi;
 };
 
-constexpr UINT WM_APP_ENTER  = WM_APP + 1;
-constexpr UINT WM_APP_RELOAD = WM_APP + 2;
-constexpr UINT WM_APP_QUIT   = WM_APP + 3;
+constexpr UINT WM_APP_RELOAD     = WM_APP + 2;
+constexpr UINT WM_APP_QUIT       = WM_APP + 3;
+constexpr UINT WM_APP_BAND_WATCH = WM_APP + 4;
 constexpr UINT_PTR TIMER_DWELL = 1;
 constexpr UINT_PTR TIMER_ANIM  = 2;
+constexpr UINT_PTR TIMER_POLL  = 3;
 const wchar_t kMainClass[] = L"WindhawkKdeHotCornersMsg";
 const wchar_t kIndClass[]  = L"WindhawkKdeHotCornersInd";
+const wchar_t kBandClass[] = L"WindhawkKdeHotCornersBand";
 
 constexpr LONG kFullscreenCoverTolerancePx = 2;
 
@@ -402,13 +407,26 @@ const StyleName kStyleNames[] = {
     {L"grow", IND_GROW}, {L"random", IND_RANDOM},
 };
 
+struct CornerPolar {
+    double d;
+    double ang;
+};
+
 struct State {
     HANDLE thread = nullptr;
     HANDLE ready = nullptr;
-    HANDLE mutex = nullptr;
     HWND hwnd = nullptr;
     HWND indicator = nullptr;
-    HHOOK hook = nullptr;
+    HWND bandHwnd = nullptr;
+    HWND failedBand = nullptr;
+    HWND watchedBand = nullptr;
+    HWND drawHwnd = nullptr;
+    bool drawShown = false;
+    ULONGLONG lastBandLookup = 0;
+    ULONGLONG failedBandAt = 0;
+    ULONGLONG lastTopmostTick = 0;
+    bool pollActive = false;
+    bool prevButtonDown = false;
 
     CornerCfg corners[4];
     bool blockFullscreen = true;
@@ -416,6 +434,7 @@ struct State {
     bool skipShared = true;
     bool primaryOnly = false;
     bool skipTaskbar = true;
+    bool drawAboveTaskbar = true;
     bool showIndicator = true;
     int indSize = 128;
     int indOpacity = 70;
@@ -452,6 +471,8 @@ struct State {
     void* indBits = nullptr;
     int indDibSize = 0;
     POINT indPos = {0, 0};
+    int lutSize = 0;
+    std::vector<CornerPolar> lut;
 
     ULONGLONG lastNearMissLog = 0;
 };
@@ -482,19 +503,14 @@ int GetCornerInt(PCWSTR corner, PCWSTR field) {
 }
 
 std::wstring GetCornerStr(PCWSTR corner, PCWSTR field) {
-    std::wstring k = std::wstring(corner) + L"." + field;
-    PCWSTR s = Wh_GetStringSetting(k.c_str());
-    std::wstring r = s ? s : L"";
-    Wh_FreeStringSetting(s);
-    return r;
+    return WindhawkUtils::StringSetting::make(L"%s.%s", corner, field).get();
 }
 
 void LoadList(PCWSTR fmt, std::vector<std::wstring>& out) {
     out.clear();
     for (int i = 0;; i++) {
-        PCWSTR s = Wh_GetStringSetting(fmt, i);
-        std::wstring v = s ? Trim(s) : L"";
-        Wh_FreeStringSetting(s);
+        auto s = WindhawkUtils::StringSetting::make(fmt, i);
+        std::wstring v = Trim(s.get());
         if (v.empty()) break;
         out.push_back(Lower(v));
     }
@@ -602,7 +618,7 @@ bool ModifiersHeld() {
 }
 
 bool ButtonHeld() {
-    const int keys[] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON};
+    const int keys[] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2};
     for (int k : keys) if (GetAsyncKeyState(k) & 0x8000) return true;
     return false;
 }
@@ -689,26 +705,9 @@ bool VisibleTaskbarAt(POINT pt) {
 // ---------------------------------------------------------------------------
 
 UINT MonitorDpi(HMONITOR hm) {
-    typedef HRESULT(WINAPI * GetDpiForMonitorFn)(HMONITOR, int, UINT*, UINT*);
-    static GetDpiForMonitorFn fn = []() -> GetDpiForMonitorFn {
-        HMODULE mod = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!mod) return nullptr;
-        return reinterpret_cast<GetDpiForMonitorFn>(
-            reinterpret_cast<void*>(GetProcAddress(mod, "GetDpiForMonitor")));
-    }();
-
     UINT x = 0, y = 0;
-    if (fn && SUCCEEDED(fn(hm, 0, &x, &y)) && x >= 72 && x <= 480) return x;
-
-    typedef UINT(WINAPI * GetDpiForSystemFn)();
-    static GetDpiForSystemFn sysFn = []() -> GetDpiForSystemFn {
-        HMODULE mod = GetModuleHandleW(L"user32.dll");
-        return mod ? reinterpret_cast<GetDpiForSystemFn>(
-            reinterpret_cast<void*>(GetProcAddress(mod, "GetDpiForSystem"))) : nullptr;
-    }();
-    if (sysFn) {
-        UINT dpi = sysFn();
-        if (dpi >= 72 && dpi <= 480) return dpi;
+    if (SUCCEEDED(GetDpiForMonitor(hm, MDT_EFFECTIVE_DPI, &x, &y)) && x >= 72 && x <= 480) {
+        return x;
     }
 
     HDC hdc = GetDC(nullptr);
@@ -819,6 +818,21 @@ static inline double EaseOutBack(double x) {
     return 1.0 + c3 * u * u * u + c1 * u * u;
 }
 
+void EnsureCornerLut(int size) {
+    if (G.lutSize == size && G.lut.size() == (size_t)size * size) return;
+    G.lut.resize((size_t)size * size);
+    for (int ry = 0; ry < size; ry++) {
+        const double dy = ry + 0.5;
+        CornerPolar* row = G.lut.data() + (size_t)ry * size;
+        for (int rx = 0; rx < size; rx++) {
+            const double dx = rx + 0.5;
+            row[rx].d = sqrt(dx * dx + dy * dy);
+            row[rx].ang = atan2(dy, dx);
+        }
+    }
+    G.lutSize = size;
+}
+
 // Renders one animation frame into the DIB. Everything is drawn in "corner space":
 // dx/dy are inward distances from the screen corner and `ang` runs from 0 (along the
 // horizontal edge) to PI/2 (along the vertical edge), so one formula serves all four
@@ -828,6 +842,7 @@ void RenderIndicator(int size) {
     if (size <= 0) return;
     EnsureIndicatorDib(size);
     if (!G.indBits || !G.indDC) return;
+    EnsureCornerLut(size);
 
     uint32_t* px = (uint32_t*)G.indBits;
     memset(px, 0, (size_t)size * size * 4);
@@ -855,8 +870,8 @@ void RenderIndicator(int size) {
     const double th = size * 0.07 < 2.0 ? 2.0 : size * 0.07;
     const int style = G.indStyleCur;
 
-    const double cx = (G.indCorner & 1) ? (double)size : 0.0;
-    const double cy = (G.indCorner >> 1) ? (double)size : 0.0;
+    const bool flipX = (G.indCorner & 1) != 0;
+    const bool flipY = (G.indCorner >> 1) != 0;
 
     const double r1 = GetRValue(G.indColor),  g1 = GetGValue(G.indColor),  b1 = GetBValue(G.indColor);
     const double r2 = GetRValue(G.indColor2), g2 = GetGValue(G.indColor2), b2 = GetBValue(G.indColor2);
@@ -920,13 +935,16 @@ void RenderIndicator(int size) {
     }
 
     for (int y = 0; y < size; y++) {
-        const double dy = fabs((y + 0.5) - cy);
+        const int ry = flipY ? (size - 1 - y) : y;
+        const double dy = ry + 0.5;
+        const CornerPolar* lutRow = G.lut.data() + (size_t)ry * size;
         uint32_t* row = px + (size_t)y * size;
         for (int x = 0; x < size; x++) {
-            const double dx = fabs((x + 0.5) - cx);
-            const double d = sqrt(dx * dx + dy * dy);
+            const int rx = flipX ? (size - 1 - x) : x;
+            const double dx = rx + 0.5;
+            const double d = lutRow[rx].d;
             if (d > R + 4.0 && style != IND_FOLD) continue;
-            const double ang = atan2(dy, dx);
+            const double ang = lutRow[rx].ang;
             double a = 0.0, lum = 1.0, u = 0.0;
 
             switch (style) {
@@ -1329,12 +1347,96 @@ void RenderIndicator(int size) {
     GdiFlush();
 }
 
-void PushIndicatorToScreen() {
+bool IsShellBandWindow(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) return false;
+    HWND shell = GetShellWindow();
+    if (!shell) return true;
+    DWORD owner = 0, shellPid = 0;
+    if (!GetWindowThreadProcessId(hwnd, &owner) || !owner) return false;
+    GetWindowThreadProcessId(shell, &shellPid);
+    return owner == shellPid;
+}
+
+HWND FindBandWindow() {
+    if (G.failedBand && !IsWindow(G.failedBand)) G.failedBand = nullptr;
+    if (G.watchedBand && !IsWindow(G.watchedBand)) G.watchedBand = nullptr;
+    for (HWND hwnd = FindWindowExW(nullptr, nullptr, kBandClass, nullptr);
+         hwnd; hwnd = FindWindowExW(nullptr, hwnd, kBandClass, nullptr)) {
+        if (hwnd == G.failedBand || !IsShellBandWindow(hwnd)) continue;
+        return hwnd;
+    }
+    return nullptr;
+}
+
+HWND ResolveDrawTarget() {
+    if (!G.drawAboveTaskbar) return G.indicator;
+    if (G.bandHwnd && G.bandHwnd != G.failedBand && IsShellBandWindow(G.bandHwnd)) {
+        return G.bandHwnd;
+    }
+    ULONGLONG now = GetTickCount64();
+    if (now - G.lastBandLookup < 1000) return G.indicator;
+    G.lastBandLookup = now;
+    if (G.failedBand && now - G.failedBandAt >= 30000) {
+        G.failedBand = nullptr;
+        G.failedBandAt = 0;
+    }
+    G.bandHwnd = FindBandWindow();
+    if (!G.bandHwnd) return G.indicator;
+    if (G.watchedBand != G.bandHwnd) {
+        if (PostMessageW(G.bandHwnd, WM_APP_BAND_WATCH, (WPARAM)GetCurrentProcessId(), 0)) {
+            G.watchedBand = G.bandHwnd;
+        }
+    }
+    return G.bandHwnd;
+}
+
+void ShowWindowTarget(HWND hwnd, bool show, bool raiseTopmost) {
+    if (!hwnd) return;
+    if (hwnd == G.indicator) {
+        UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                     (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW) |
+                     (raiseTopmost ? 0 : SWP_NOZORDER);
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+    } else {
+        UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS |
+                     (show ? SWP_SHOWWINDOW : (SWP_HIDEWINDOW | SWP_NOZORDER)) |
+                     (raiseTopmost ? 0 : SWP_NOZORDER);
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+    }
+}
+
+void SwitchDrawTarget(HWND target) {
+    if (!target || target == G.drawHwnd) return;
+    HWND old = G.drawHwnd;
+    G.drawHwnd = target;
+    G.drawShown = false;
+    if (old) ShowWindowTarget(old, false, false);
+}
+
+void PushIndicatorToScreen(bool raiseTopmost) {
     if (!G.indicator || !G.indDC || G.indDibSize <= 0) return;
     POINT src = {0, 0};
     SIZE sz = {G.indDibSize, G.indDibSize};
     BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    UpdateLayeredWindow(G.indicator, nullptr, &G.indPos, &sz, G.indDC, &src, 0, &bf, ULW_ALPHA);
+
+    HWND target = ResolveDrawTarget();
+    BOOL ok = target ? UpdateLayeredWindow(target, nullptr, &G.indPos, &sz, G.indDC, &src, 0, &bf, ULW_ALPHA) : FALSE;
+    if (!ok && target && target != G.indicator) {
+        Wh_Log(L"Drawing in explorer band window failed (%u), falling back to overlay", GetLastError());
+        G.failedBand = target;
+        G.failedBandAt = GetTickCount64();
+        G.bandHwnd = nullptr;
+        target = G.indicator;
+        ok = UpdateLayeredWindow(target, nullptr, &G.indPos, &sz, G.indDC, &src, 0, &bf, ULW_ALPHA);
+    }
+    if (ok && target) {
+        SwitchDrawTarget(target);
+        if (!G.drawShown || raiseTopmost) {
+            ShowWindowTarget(target, true, raiseTopmost);
+            G.drawShown = true;
+            if (raiseTopmost) G.lastTopmostTick = GetTickCount64();
+        }
+    }
 }
 
 struct IndicatorLayout { int pixelSize; LONG insetPx; };
@@ -1364,10 +1466,7 @@ void ShowIndicator(int corner, int mon) {
     G.indVisible = true;
     RenderIndicator(L.pixelSize);
     PlaceIndicator(mi, corner, L.pixelSize, L.insetPx);
-    PushIndicatorToScreen();
-    // HWND_TOPMOST re-raises the overlay above the taskbar (which also lives in the topmost band).
-    SetWindowPos(G.indicator, HWND_TOPMOST, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    PushIndicatorToScreen(true);
     SetTimer(G.hwnd, TIMER_ANIM, 15, nullptr);
 }
 
@@ -1377,14 +1476,14 @@ void UpdateIndicator() {
     IndicatorLayout L = ComputeIndicatorLayout(mi);
     PlaceIndicator(mi, G.indCorner, L.pixelSize, L.insetPx);
     RenderIndicator(L.pixelSize);
-    PushIndicatorToScreen();
-    // Keep the overlay above a taskbar that may have just slid in (auto-hide).
-    SetWindowPos(G.indicator, HWND_TOPMOST, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    const bool raiseTopmost = (GetTickCount64() - G.lastTopmostTick) >= 250;
+    PushIndicatorToScreen(raiseTopmost);
 }
 
 void HideIndicator() {
-    if (G.indicator) ShowWindow(G.indicator, SW_HIDE);
+    if (G.drawHwnd) ShowWindowTarget(G.drawHwnd, false, false);
+    if (G.indicator && G.drawHwnd != G.indicator) ShowWindowTarget(G.indicator, false, false);
+    G.drawShown = false;
     G.indVisible = false;
     G.fading = false;
 }
@@ -1636,38 +1735,10 @@ void LogNearMiss(POINT pt) {
     }
 }
 
-void OnMove(POINT pt) {
-    int c, m;
-    HitTest(pt, c, m);
-    if (c < 0) LogNearMiss(pt);
-    if (c == G.curCorner && m == G.curMon) return;
-    if (G.curCorner >= 0) CancelDwell();
-    G.curCorner = c;
-    G.curMon = m;
-    G.done = false;
-    if (c >= 0) PostMessageW(G.hwnd, WM_APP_ENTER, (WPARAM)c, (LPARAM)m);
-}
-
-LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION) {
-        switch (wParam) {
-            case WM_MOUSEMOVE:
-                OnMove(reinterpret_cast<MSLLHOOKSTRUCT*>(lParam)->pt);
-                break;
-            case WM_LBUTTONDOWN:
-            case WM_RBUTTONDOWN:
-            case WM_MBUTTONDOWN:
-            case WM_XBUTTONDOWN:
-                if (G.curCorner >= 0) { CancelDwell(); G.done = true; }
-                break;
-        }
-    }
-    return CallNextHookEx(nullptr, nCode, wParam, lParam);
-}
-
 void OnEnter(int c, int m) {
     if (c != G.curCorner || m != G.curMon || G.done) return;
     if (m < 0 || m >= (int)G.mons.size()) return;
+    G.mons[m].dpi = MonitorDpi(G.mons[m].h);
     CornerCfg& cc = G.corners[c];
     POINT pt;
     GetCursorPos(&pt);
@@ -1702,6 +1773,31 @@ void OnEnter(int c, int m) {
     }
 }
 
+void OnMove(POINT pt) {
+    int c, m;
+    HitTest(pt, c, m);
+    if (c < 0) LogNearMiss(pt);
+    if (c == G.curCorner && m == G.curMon) return;
+    if (G.curCorner >= 0) CancelDwell();
+    G.curCorner = c;
+    G.curMon = m;
+    G.done = false;
+    if (c >= 0) OnEnter(c, m);
+}
+
+void OnPollTick() {
+    bool btn = ButtonHeld();
+    if (btn && !G.prevButtonDown && G.curCorner >= 0) {
+        CancelDwell();
+        G.done = true;
+    }
+    G.prevButtonDown = btn;
+    POINT pt;
+    if (GetCursorPos(&pt)) {
+        OnMove(pt);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
@@ -1727,10 +1823,10 @@ void LoadSettings() {
     G.skipShared = Wh_GetIntSetting(L"skipSharedMonitorEdges") != 0;
     G.primaryOnly = Wh_GetIntSetting(L"primaryMonitorOnly") != 0;
     G.skipTaskbar = Wh_GetIntSetting(L"triggerOverTaskbar") == 0;
+    G.drawAboveTaskbar = Wh_GetIntSetting(L"drawAboveTaskbar") != 0;
     {
-        PCWSTR sv = Wh_GetStringSetting(L"indicatorStyle");
-        std::wstring st = Lower(sv ? sv : L"");
-        Wh_FreeStringSetting(sv);
+        auto sv = WindhawkUtils::StringSetting::make(L"indicatorStyle");
+        std::wstring st = Lower(sv.get());
         G.indStyle = IND_AURORA;
         for (const auto& sn : kStyleNames)
             if (st == sn.id) G.indStyle = sn.style;
@@ -1741,12 +1837,12 @@ void LoadSettings() {
     G.indOpacity = Clamp(Wh_GetIntSetting(L"indicatorOpacity"), 10, 100);
     G.edgeInset = Clamp(Wh_GetIntSetting(L"edgeInset"), 0, 20);
     G.edgeTolerance = Clamp(Wh_GetIntSetting(L"edgeTolerance"), 0, 100);
-    PCWSTR col = Wh_GetStringSetting(L"indicatorColor");
-    G.indColor = ParseColor(col ? col : L"", RGB(0x3D, 0xAE, 0xE9));
-    Wh_FreeStringSetting(col);
-    PCWSTR col2 = Wh_GetStringSetting(L"indicatorColor2");
-    G.indColor2 = ParseColor(col2 ? col2 : L"", RGB(0xB5, 0x8C, 0xFF));
-    Wh_FreeStringSetting(col2);
+    G.indColor = ParseColor(
+        WindhawkUtils::StringSetting::make(L"indicatorColor").get(),
+        RGB(0x3D, 0xAE, 0xE9));
+    G.indColor2 = ParseColor(
+        WindhawkUtils::StringSetting::make(L"indicatorColor2").get(),
+        RGB(0xB5, 0x8C, 0xFF));
     LoadList(L"processExclusions[%d]", G.procExcl);
     LoadList(L"classExclusions[%d]", G.classExcl);
 
@@ -1772,38 +1868,39 @@ void LoadSettings() {
                G.corners[c].delay, G.corners[c].size, G.corners[c].cooldown);
     }
     Wh_Log(L"options: blockFullscreen=%d ignoreButtons=%d skipShared=%d primaryOnly=%d "
-           L"skipTaskbar=%d showIndicator=%d indSize=%d indOpacity=%d "
+           L"skipTaskbar=%d drawAboveTaskbar=%d showIndicator=%d indSize=%d indOpacity=%d "
            L"edgeInset=%d edgeTolerance=%d style=%d",
            G.blockFullscreen, G.ignoreButtons, G.skipShared, G.primaryOnly,
-           G.skipTaskbar, G.showIndicator, G.indSize, G.indOpacity,
+           G.skipTaskbar, G.drawAboveTaskbar, G.showIndicator, G.indSize, G.indOpacity,
            G.edgeInset, G.edgeTolerance, G.indStyle);
 }
 
-void ApplyHookState() {
+void ApplyPollState() {
     bool need = false;
-    for (const auto& c : G.corners) if (c.enabled && c.action != ACT_NONE) need = true;
-    if (need && !G.hook) {
-        G.hook = SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, GetModuleHandleW(nullptr), 0);
-        if (!G.hook) Wh_Log(L"SetWindowsHookEx failed: %u", GetLastError());
-    } else if (!need && G.hook) {
-        UnhookWindowsHookEx(G.hook);
-        G.hook = nullptr;
+    for (const auto& c : G.corners) {
+        if (c.enabled && c.action != ACT_NONE) need = true;
     }
-    Wh_Log(L"mouse hook %s (need=%d, GetLastError=%u)",
-           G.hook ? L"installed" : L"NOT installed", need, G.hook ? 0u : GetLastError());
+    if (need && !G.pollActive && G.hwnd) {
+        G.prevButtonDown = ButtonHeld();
+        G.pollActive = SetTimer(G.hwnd, TIMER_POLL, 16, nullptr) != 0;
+        if (!G.pollActive) Wh_Log(L"SetTimer(TIMER_POLL) failed: %u", GetLastError());
+    } else if (!need && G.pollActive && G.hwnd) {
+        KillTimer(G.hwnd, TIMER_POLL);
+        G.pollActive = false;
+    }
+    Wh_Log(L"cursor polling %s (need=%d)", G.pollActive ? L"active" : L"inactive", need);
 }
 
 // ---------------------------------------------------------------------------
-// Worker thread
+// Worker thread (runs in dedicated windhawk.exe tool-mod process)
 // ---------------------------------------------------------------------------
 
 LRESULT CALLBACK MainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
-        case WM_APP_ENTER:
-            OnEnter((int)w, (int)l);
-            return 0;
         case WM_TIMER:
-            if (w == TIMER_DWELL) {
+            if (w == TIMER_POLL) {
+                OnPollTick();
+            } else if (w == TIMER_DWELL) {
                 KillTimer(h, TIMER_DWELL);
                 const bool fire = G.pending && G.curCorner == G.pendingCorner && !G.done;
                 G.pending = false;
@@ -1836,9 +1933,14 @@ LRESULT CALLBACK MainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             StopAllAnimations();
             int oldInd = G.indSize;
             LoadSettings();
+            if (!G.drawAboveTaskbar) {
+                G.bandHwnd = nullptr;
+                G.watchedBand = nullptr;
+                G.drawHwnd = G.indicator;
+            }
             if (oldInd != G.indSize) ReleaseIndicatorDib();
             RebuildMonitors();
-            ApplyHookState();
+            ApplyPollState();
             G.curCorner = G.curMon = -1;
             return 0;
         }
@@ -1849,57 +1951,8 @@ LRESULT CALLBACK MainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
-// The Windows 11 taskbar lives in a higher z-order "band" than ordinary windows, so a normal
-// topmost window always ends up *behind* it. This mod runs inside explorer.exe, which is allowed
-// to create windows in the shell bands, so the overlay is created in the band the taskbar itself
-// reports (falling back to the system-tools band, then to a plain window).
-typedef BOOL(WINAPI* GetWindowBandFn)(HWND, PDWORD);
-typedef HWND(WINAPI* CreateWindowInBandFn)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int,
-                                           HWND, HMENU, HINSTANCE, LPVOID, DWORD);
-
-HWND CreateIndicatorWindow(HINSTANCE hi) {
-    const DWORD ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-
-    if (Wh_GetIntSetting(L"drawAboveTaskbar") != 0) {
-        HMODULE u32 = GetModuleHandleW(L"user32.dll");
-        CreateWindowInBandFn createInBand = u32 ? reinterpret_cast<CreateWindowInBandFn>(
-            reinterpret_cast<void*>(GetProcAddress(u32, "CreateWindowInBand"))) : nullptr;
-        GetWindowBandFn getBand = u32 ? reinterpret_cast<GetWindowBandFn>(
-            reinterpret_cast<void*>(GetProcAddress(u32, "GetWindowBand"))) : nullptr;
-
-        if (createInBand) {
-            DWORD bands[3];
-            int n = 0;
-            DWORD tb = 0;
-            HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-            if (tray && getBand && getBand(tray, &tb)) {
-                Wh_Log(L"taskbar z-band = %u", (unsigned)tb);
-                if (tb > 1) bands[n++] = tb;
-            }
-            bands[n++] = 16;   // ZBID_SYSTEM_TOOLS
-            bands[n++] = 2;    // ZBID_UIACCESS
-            for (int i = 0; i < n; i++) {
-                bool dup = false;
-                for (int j = 0; j < i; j++) if (bands[j] == bands[i]) dup = true;
-                if (dup) continue;
-                HWND h = createInBand(ex, kIndClass, L"", WS_POPUP, 0, 0, 0, 0,
-                                      nullptr, nullptr, hi, nullptr, bands[i]);
-                if (h) {
-                    Wh_Log(L"indicator created in z-band %u", (unsigned)bands[i]);
-                    return h;
-                }
-                Wh_Log(L"CreateWindowInBand(%u) failed: %u", (unsigned)bands[i], GetLastError());
-            }
-        } else {
-            Wh_Log(L"CreateWindowInBand not available");
-        }
-    }
-
-    Wh_Log(L"indicator created as a normal topmost window");
-    return CreateWindowExW(ex, kIndClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, hi, nullptr);
-}
-
 DWORD WINAPI WorkerThread(LPVOID) {
+    HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HINSTANCE hi = GetModuleHandleW(nullptr);
 
@@ -1908,93 +1961,469 @@ DWORD WINAPI WorkerThread(LPVOID) {
     wc.hInstance = hi;
     wc.lpszClassName = kMainClass;
     bool mainReg = RegisterClassW(&wc) != 0;
+    if (!mainReg) Wh_Log(L"RegisterClassW(MainClass) failed: %u", GetLastError());
 
     WNDCLASSW ic = {};
     ic.lpfnWndProc = IndicatorProc;
     ic.hInstance = hi;
     ic.lpszClassName = kIndClass;
     bool indReg = RegisterClassW(&ic) != 0;
+    if (!indReg) Wh_Log(L"RegisterClassW(IndClass) failed: %u", GetLastError());
 
+    if (!mainReg || !indReg) {
+        if (indReg) UnregisterClassW(kIndClass, hi);
+        if (mainReg) UnregisterClassW(kMainClass, hi);
+        SetEvent(G.ready);
+        if (SUCCEEDED(hrCom)) CoUninitialize();
+        return 0;
+    }
+
+    const DWORD ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST |
+                     WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
     G.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kMainClass, L"", WS_POPUP, 0, 0, 0, 0,
                              nullptr, nullptr, hi, nullptr);
-    G.indicator = CreateIndicatorWindow(hi);
+    G.indicator = CreateWindowExW(ex, kIndClass, L"", WS_POPUP, 0, 0, 0, 0,
+                                  nullptr, nullptr, hi, nullptr);
+    G.drawHwnd = G.indicator;
 
     if (G.hwnd && G.indicator) {
         LoadSettings();
         RebuildMonitors();
-        ApplyHookState();
-    } else {
-        Wh_Log(L"Window creation failed: %u", GetLastError());
-    }
-    SetEvent(G.ready);
+        ApplyPollState();
+        SetEvent(G.ready);
 
-    if (G.hwnd) {
         MSG msg;
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+    } else {
+        Wh_Log(L"Window creation failed: %u", GetLastError());
+        SetEvent(G.ready);
     }
 
     StopAllAnimations();
-    if (G.hook) { UnhookWindowsHookEx(G.hook); G.hook = nullptr; }
+    if (G.pollActive && G.hwnd) {
+        KillTimer(G.hwnd, TIMER_POLL);
+        G.pollActive = false;
+    }
     if (G.indicator) { DestroyWindow(G.indicator); G.indicator = nullptr; }
     if (G.hwnd) { DestroyWindow(G.hwnd); G.hwnd = nullptr; }
+    G.drawHwnd = nullptr;
     ReleaseIndicatorDib();
+    G.lut.clear();
+    G.lutSize = 0;
     if (G.indDC) { DeleteDC(G.indDC); G.indDC = nullptr; }
-    if (indReg) UnregisterClassW(kIndClass, hi);
-    if (mainReg) UnregisterClassW(kMainClass, hi);
+    UnregisterClassW(kIndClass, hi);
+    UnregisterClassW(kMainClass, hi);
+    if (SUCCEEDED(hrCom)) CoUninitialize();
     return 0;
+}
+
+// ---------------------------------------------------------------------------
+// Explorer z-band host (only runs in shell explorer.exe when drawAboveTaskbar=1)
+// ---------------------------------------------------------------------------
+
+typedef BOOL(WINAPI* GetWindowBandFn)(HWND, PDWORD);
+typedef HWND(WINAPI* CreateWindowInBandFn)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int,
+                                           HWND, HMENU, HINSTANCE, LPVOID, DWORD);
+
+bool IsShellExplorer() {
+    if (HWND shell = GetShellWindow()) {
+        DWORD owner = 0;
+        GetWindowThreadProcessId(shell, &owner);
+        return owner == GetCurrentProcessId();
+    }
+    WCHAR cmd[1024];
+    wcsncpy_s(cmd, GetCommandLineW(), _TRUNCATE);
+    CharLowerBuffW(cmd, (DWORD)wcslen(cmd));
+    return !wcsstr(cmd, L"/factory") && !wcsstr(cmd, L"/separate") &&
+           !wcsstr(cmd, L"-embedding");
+}
+
+bool IsHotCornersOverlay(HWND hwnd) {
+    if (!(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT)) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (!pid) return false;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return false;
+    WCHAR path[MAX_PATH];
+    DWORD size = ARRAYSIZE(path);
+    BOOL ok = QueryFullProcessImageNameW(process, 0, path, &size);
+    CloseHandle(process);
+    if (!ok) return false;
+    const wchar_t* name = wcsrchr(path, L'\\');
+    name = name ? name + 1 : path;
+    return lstrcmpiW(name, L"windhawk.exe") == 0 ||
+           lstrcmpiW(name, L"windhawk-mod.exe") == 0 ||
+           lstrcmpiW(name, L"windhawk-mod-uiaccess.exe") == 0 ||
+           lstrcmpiW(name, L"windhawk-mod-elevated.exe") == 0;
+}
+
+HWND CreateExplorerBandWindow(HINSTANCE hi) {
+    const DWORD ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST |
+                     WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    HMODULE u32 = GetModuleHandleW(L"user32.dll");
+    auto createInBand = u32 ? reinterpret_cast<CreateWindowInBandFn>(
+        reinterpret_cast<void*>(GetProcAddress(u32, "CreateWindowInBand"))) : nullptr;
+    auto getBand = u32 ? reinterpret_cast<GetWindowBandFn>(
+        reinterpret_cast<void*>(GetProcAddress(u32, "GetWindowBand"))) : nullptr;
+
+    if (!createInBand) {
+        Wh_Log(L"CreateWindowInBand not available");
+        return nullptr;
+    }
+
+    DWORD bands[3];
+    int n = 0;
+    DWORD tb = 0;
+    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (tray && getBand && getBand(tray, &tb)) {
+        Wh_Log(L"taskbar z-band = %u", (unsigned)tb);
+        if (tb > 1) bands[n++] = tb;
+    }
+    bands[n++] = 16;   // ZBID_SYSTEM_TOOLS
+    bands[n++] = 2;    // ZBID_UIACCESS
+    for (int i = 0; i < n; i++) {
+        bool dup = false;
+        for (int j = 0; j < i; j++) if (bands[j] == bands[i]) dup = true;
+        if (dup) continue;
+        HWND h = createInBand(ex, kBandClass, L"", WS_POPUP, 0, 0, 1, 1,
+                              nullptr, nullptr, hi, nullptr, bands[i]);
+        if (h) {
+            Wh_Log(L"band window created in z-band %u", (unsigned)bands[i]);
+            return h;
+        }
+        Wh_Log(L"CreateWindowInBand(%u) failed: %u", (unsigned)bands[i], GetLastError());
+    }
+    return nullptr;
+}
+
+HANDLE g_bandThread = nullptr;
+DWORD g_bandThreadId = 0;
+
+DWORD WINAPI BandThread(LPVOID) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HINSTANCE hi = GetModuleHandleW(nullptr);
+
+    WNDCLASSW bc = {};
+    bc.lpfnWndProc = IndicatorProc;
+    bc.hInstance = hi;
+    bc.lpszClassName = kBandClass;
+    if (!RegisterClassW(&bc)) {
+        Wh_Log(L"RegisterClassW(BandClass) failed: %u", GetLastError());
+        return 0;
+    }
+
+    HWND hwnd = CreateExplorerBandWindow(hi);
+    HANDLE watched = nullptr;
+    for (bool quit = !hwnd; !quit;) {
+        if (MsgWaitForMultipleObjects(watched ? 1 : 0, &watched, FALSE,
+                                      INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 &&
+            watched) {
+            ShowWindow(hwnd, SW_HIDE);
+            CloseHandle(watched);
+            watched = nullptr;
+            continue;
+        }
+
+        MSG msg;
+        while (!quit && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                quit = true;
+            } else if (msg.message == WM_APP_BAND_WATCH && msg.hwnd == hwnd) {
+                DWORD pid = (DWORD)msg.wParam;
+                bool ownsOverlay = false;
+                for (HWND t = FindWindowExW(nullptr, nullptr, kIndClass, nullptr);
+                     t; t = FindWindowExW(nullptr, t, kIndClass, nullptr)) {
+                    DWORD owner = 0;
+                    if (!GetWindowThreadProcessId(t, &owner) || owner != pid) continue;
+                    if (IsHotCornersOverlay(t)) {
+                        ownsOverlay = true;
+                        break;
+                    }
+                }
+                if (ownsOverlay) {
+                    if (HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid)) {
+                        if (watched) CloseHandle(watched);
+                        watched = process;
+                    }
+                }
+            } else {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+    }
+
+    if (watched) CloseHandle(watched);
+    if (hwnd) DestroyWindow(hwnd);
+    UnregisterClassW(kBandClass, hi);
+    return 0;
+}
+
+void StopBandThread() {
+    if (!g_bandThread) return;
+    do {
+        PostThreadMessageW(g_bandThreadId, WM_QUIT, 0, 0);
+    } while (WaitForSingleObject(g_bandThread, 50) == WAIT_TIMEOUT);
+    CloseHandle(g_bandThread);
+    g_bandThread = nullptr;
+    g_bandThreadId = 0;
 }
 
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// Windhawk lifecycle
+// Tool mod callbacks & Windhawk lifecycle
 // ---------------------------------------------------------------------------
 
-BOOL Wh_ModInit() {
-    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (tray) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(tray, &pid);
-        if (pid != GetCurrentProcessId()) return TRUE;
-    }
-    G.mutex = CreateMutexW(nullptr, FALSE, L"Local\\WindhawkKdeHotCornersOwner");
-    if (!G.mutex) return TRUE;
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(G.mutex);
-        G.mutex = nullptr;
-        return TRUE;
-    }
-
+BOOL WhTool_ModInit() {
     G.ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    G.thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
-    if (!G.thread || !G.ready) {
-        Wh_Log(L"Failed to start worker thread");
-        if (G.ready) { CloseHandle(G.ready); G.ready = nullptr; }
-        if (G.thread) { CloseHandle(G.thread); G.thread = nullptr; }
-        CloseHandle(G.mutex);
-        G.mutex = nullptr;
+    if (!G.ready) {
+        Wh_Log(L"CreateEventW failed: %u", GetLastError());
         return FALSE;
     }
-    WaitForSingleObject(G.ready, 5000);
+    G.thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
+    if (!G.thread) {
+        Wh_Log(L"CreateThread failed: %u", GetLastError());
+        CloseHandle(G.ready);
+        G.ready = nullptr;
+        return FALSE;
+    }
+    WaitForSingleObject(G.ready, INFINITE);
+    if (!G.hwnd || !G.indicator) {
+        WaitForSingleObject(G.thread, INFINITE);
+        CloseHandle(G.thread);
+        G.thread = nullptr;
+        CloseHandle(G.ready);
+        G.ready = nullptr;
+        return FALSE;
+    }
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged(BOOL* bReload) {
+    bool newDrawAbove = Wh_GetIntSetting(L"drawAboveTaskbar") != 0;
+    if (bReload && newDrawAbove != G.drawAboveTaskbar) {
+        *bReload = TRUE;
+        return;
+    }
     if (G.hwnd) PostMessageW(G.hwnd, WM_APP_RELOAD, 0, 0);
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     if (G.thread) {
+        if (G.ready) WaitForSingleObject(G.ready, INFINITE);
         if (G.hwnd) PostMessageW(G.hwnd, WM_APP_QUIT, 0, 0);
-        if (WaitForSingleObject(G.thread, 5000) == WAIT_TIMEOUT) {
-            Wh_Log(L"Worker thread did not stop in time");
-        }
+        WaitForSingleObject(G.thread, INFINITE);
         CloseHandle(G.thread);
         G.thread = nullptr;
     }
-    if (G.ready) { CloseHandle(G.ready); G.ready = nullptr; }
-    if (G.mutex) { CloseHandle(G.mutex); G.mutex = nullptr; }
+    if (G.ready) {
+        CloseHandle(G.ready);
+        G.ready = nullptr;
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+bool g_isExplorer;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    WCHAR exePath[MAX_PATH];
+    if (GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath))) {
+        const WCHAR* name = wcsrchr(exePath, L'\\');
+        if (name && lstrcmpiW(name + 1, L"explorer.exe") == 0) {
+            if (!IsShellExplorer() || !Wh_GetIntSetting(L"drawAboveTaskbar")) {
+                return FALSE;
+            }
+            g_isExplorer = true;
+            g_bandThread = CreateThread(nullptr, 0, BandThread, nullptr, 0, &g_bandThreadId);
+            if (!g_bandThread) {
+                Wh_Log(L"CreateThread failed: %u", GetLastError());
+                g_isExplorer = false;
+                return FALSE;
+            }
+            return TRUE;
+        }
+    }
+
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR commandLine[MAX_PATH + 2 +
+                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    auto pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule, "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si = {};
+    si.cb = sizeof(STARTUPINFO);
+    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
+    if (bReload) {
+        *bReload = FALSE;
+    }
+
+    if (g_isExplorer) {
+        if (bReload) {
+            *bReload = !Wh_GetIntSetting(L"drawAboveTaskbar");
+        }
+        return TRUE;
+    }
+
+    if (g_isToolModProcessLauncher) {
+        return TRUE;
+    }
+
+    WhTool_ModSettingsChanged(bReload);
+    return TRUE;
+}
+
+void Wh_ModUninit() {
+    if (g_isExplorer) {
+        StopBandThread();
+        return;
+    }
+
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
