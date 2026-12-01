@@ -1,13 +1,15 @@
 // ==WindhawkMod==
 // @id              winv-panel-tweaks
 // @name            Win+V Panel Tweaks
-// @description     Resize the Win+V clipboard / Win+. emoji panel, hide the tabs you don't use, and show only pinned clipboard items with a button or Win+Alt+V
-// @version         1.1.0
+// @description     Resize the Win+V panel, scale clipboard items, show pinned items, and optionally include private browser copies in clipboard history
+// @version         1.2.0
 // @author          jayll1303
 // @github          https://github.com/jayll1303
 // @license         MIT
 // @include         TextInputHost.exe
 // @include         windhawk.exe
+// @include         chrome.exe
+// @include         msedge.exe
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32
 // ==/WindhawkMod==
 
@@ -32,6 +34,27 @@ size applies the next time the panel opens.
 By default the items keep their normal size, so a taller panel shows more
 clipboard entries and a wider one fits more emoji per row. Turn on "Scale
 content with the panel" to have the items grow with the panel instead.
+
+## Clipboard item size
+
+"Clipboard item size (%)" scales the text, buttons and height of each clipboard
+item. The item's width stays fixed. The setting applies only to clipboard
+items, including their See more, Paste as Text and Delete actions.
+
+This percentage is relative to the panel's content scale. With "Scale content
+with the panel" off, the items keep the size chosen here when the panel is
+resized. With it on, panel scaling applies first, then this percentage. At
+100%, this setting leaves the panel's content scale unchanged.
+
+## Private browser copies
+
+Chrome Incognito and Edge InPrivate mark copied content to keep it out of
+Windows clipboard history. "Include private browser copies in clipboard
+history" overrides that history exclusion for Chrome and Edge, so those copies
+can appear in Win+V. It is off by default. This deliberately weakens the
+browsers' privacy protection; the mod does not override their separate
+cloud-sync exclusion. The setting also applies to any other clipboard content
+from those browsers that they mark as excluded from local history.
 
 ## Tabs
 
@@ -100,6 +123,18 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
   $description: >-
     Off: items keep their normal size and a bigger panel shows more of them.
     On: items grow and shrink with the panel, as Windows does by default.
+- clipboardItemScale: 100
+  $name: Clipboard item size (%)
+  $description: >-
+    Scales the text, buttons and height of each clipboard item without changing
+    its width. Between 50 and 200. Applied after "Scale content with the panel";
+    100% keeps that content scale unchanged.
+- includePrivateBrowserClipboard: false
+  $name: Include private browser copies in clipboard history
+  $description: >-
+    Allow Chrome Incognito and Edge InPrivate copies to appear in the local
+    Windows clipboard history. This overrides the browser's history exclusion
+    and weakens its privacy protection. Cloud-sync exclusion is unchanged.
 - hideRecent: false
   $name: Hide "Most recently used" tab
 - hideEmoji: false
@@ -178,9 +213,18 @@ constexpr float kDefaultContentHeight = 368;
 
 constexpr int kMinPanelPercent = 50;
 constexpr int kMaxPanelPercent = 300;
+constexpr int kMinClipboardItemScalePercent = 50;
+constexpr int kMaxClipboardItemScalePercent = 200;
 
 std::atomic<int> g_panelWidthPercent = 100;
 std::atomic<int> g_panelHeightPercent = 100;
+std::atomic<bool> g_includePrivateBrowserClipboard;
+
+// Chromium-based browsers use this registered format to say that clipboard
+// data must not be saved to local clipboard history. The setting below only
+// changes a zero DWORD in this format; it leaves cloud-sync and confidential
+// clipboard formats untouched.
+UINT g_canIncludeInClipboardHistoryFormat;
 
 std::mutex g_settingsMutex;
 // The page script's configuration, as a JavaScript object literal.
@@ -195,9 +239,18 @@ int GetPanelPercentSetting(PCWSTR name) {
     return std::clamp(value, kMinPanelPercent, kMaxPanelPercent);
 }
 
+int GetClipboardItemScaleSetting() {
+    int value = Wh_GetIntSetting(L"clipboardItemScale");
+    if (value <= 0) {
+        return 100;
+    }
+    return std::clamp(value, kMinClipboardItemScalePercent,
+                      kMaxClipboardItemScalePercent);
+}
+
 // The configuration that undoes everything the script changed.
 constexpr wchar_t kRestorePageConfig[] =
-    L"{hidden:[],keepScale:false,contentWidth:0,contentHeight:0,"
+    L"{hidden:[],keepScale:false,contentWidth:0,contentHeight:0,itemScale:100,"
     L"pinnedView:false,pinnedButton:false}";
 
 // The pinned view shortcut, as MOD_* flags and a virtual-key code. A key of 0
@@ -254,10 +307,13 @@ bool ParseHotkey(std::wstring_view text, UINT* modifiers, UINT* vk) {
 void LoadSettings() {
     int widthPercent = GetPanelPercentSetting(L"panelWidth");
     int heightPercent = GetPanelPercentSetting(L"panelHeight");
+    int itemScalePercent = GetClipboardItemScaleSetting();
     bool resized = widthPercent != 100 || heightPercent != 100;
     bool keepScale = resized && !Wh_GetIntSetting(L"scaleContent");
     g_panelWidthPercent = widthPercent;
     g_panelHeightPercent = heightPercent;
+    g_includePrivateBrowserClipboard =
+        Wh_GetIntSetting(L"includePrivateBrowserClipboard") != 0;
 
     std::wstring hidden;
     for (auto const& tab : kTabSettings) {
@@ -277,7 +333,9 @@ void LoadSettings() {
                kDefaultContentHeight);
 
     std::wstring config =
-        L"{hidden:[" + hidden + L"]," + sizeConfig + L",pinnedView:true," +
+        L"{hidden:[" + hidden + L"]," + sizeConfig +
+        L",itemScale:" + std::to_wstring(itemScalePercent) +
+        L",pinnedView:true," +
         L"pinnedButton:" +
         (Wh_GetIntSetting(L"pinnedView.button") ? L"true" : L"false") + L"}";
 
@@ -326,6 +384,25 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   if (S.timer) { clearInterval(S.timer); S.timer = 0; }
   S.config = config;
   var hidden = config.hidden;
+
+  // Keep Windows' panel scale as the baseline, then vary it only for clipboard
+  // cards. The cards' inner text, actions and height all use this CSS variable;
+  // their width in the floating Win+V list is not tied to it.
+  var itemScaleStyle = document.getElementById('winv-panel-tweaks-item-scale-style');
+  if (config.itemScale && config.itemScale !== 100) {
+    if (!itemScaleStyle) {
+      itemScaleStyle = document.createElement('style');
+      itemScaleStyle.id = 'winv-panel-tweaks-item-scale-style';
+      (document.head || document.documentElement).appendChild(itemScaleStyle);
+    }
+    itemScaleStyle.textContent = [
+      'html{--winv-panel-tweaks-base-scale:var(--expanded-view-scale-ratio,1)}',
+      '.clipboard-history-items-list .clipboard-history-items-list-item{' +
+        '--expanded-view-scale-ratio:calc(var(--winv-panel-tweaks-base-scale,1) * ' + (config.itemScale / 100) + ')}'
+    ].join('\n');
+  } else if (itemScaleStyle) {
+    itemScaleStyle.parentNode.removeChild(itemScaleStyle);
+  }
 
   function baseId(id) { id = String(id || ''); var i = id.indexOf('/'); return i < 0 ? id : id.substring(0, i); }
   function isTarget(id) { return hidden.indexOf(baseId(id)) >= 0; }
@@ -565,7 +642,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     }, 200);
     return 'waiting';
   }
-  if (!hidden.length && !config.keepScale && !config.pinnedView) {
+  if (!hidden.length && !config.keepScale && !config.pinnedView &&
+      (!config.itemScale || config.itemScale === 100)) {
     // Everything was restored: drop the subscriptions and the state.
     S.subs.forEach(function (s) { s.dispose(); });
     delete window.__winvPanelTweaks;
@@ -1001,6 +1079,54 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 constexpr int kHotkeyId = 1;
 constexpr UINT kReloadHotkeyMsg = WM_APP + 1;
 
+// Chrome and Edge write this format when a page copy should not be added to
+// clipboard history. The opt-in setting changes only the local-history DWORD;
+// Chromium's separate cloud-upload format (and any explicit exclusion marker)
+// remains unchanged.
+using SetClipboardData_t = decltype(&SetClipboardData);
+SetClipboardData_t SetClipboardData_Original;
+
+HANDLE WINAPI SetClipboardData_Hook(UINT format, HANDLE data) {
+    if (g_includePrivateBrowserClipboard &&
+        format == g_canIncludeInClipboardHistoryFormat && data) {
+        void* value = GlobalLock(static_cast<HGLOBAL>(data));
+        if (value) {
+            if (GlobalSize(static_cast<HGLOBAL>(data)) >= sizeof(DWORD) &&
+                *static_cast<DWORD*>(value) == 0) {
+                *static_cast<DWORD*>(value) = 1;
+            }
+            GlobalUnlock(static_cast<HGLOBAL>(data));
+        }
+    }
+
+    return SetClipboardData_Original(format, data);
+}
+
+bool IsSupportedBrowserProcess() {
+    return IsModuleNamed(nullptr, L"chrome.exe") ||
+           IsModuleNamed(nullptr, L"msedge.exe");
+}
+
+bool g_isBrowserProcess;
+
+BOOL BrowserModInit() {
+    g_canIncludeInClipboardHistoryFormat =
+        RegisterClipboardFormat(L"CanIncludeInClipboardHistory");
+    if (!g_canIncludeInClipboardHistoryFormat) {
+        Wh_Log(L"RegisterClipboardFormat failed, error %u", GetLastError());
+        return FALSE;
+    }
+
+    if (!WindhawkUtils::SetFunctionHook(SetClipboardData,
+                                        SetClipboardData_Hook,
+                                        &SetClipboardData_Original)) {
+        Wh_Log(L"Couldn't hook SetClipboardData");
+        return FALSE;
+    }
+    Wh_Log(L"Clipboard history marker hook installed for browser process");
+    return TRUE;
+}
+
 std::mutex g_hotkeyThreadMutex;
 HANDLE g_hotkeyThread;
 DWORD g_hotkeyThreadId;
@@ -1216,9 +1342,9 @@ void RunOnPanelThread(RunFromWindowThreadProc_t proc, PVOID param) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// The mod runs in two processes: TextInputHost.exe, which draws the panel and
-// gets everything else, and its own tool process, which owns the pinned view
-// shortcut.
+// The mod runs in TextInputHost.exe for panel changes, in Chrome/Edge for the
+// optional clipboard-history setting, and in its own tool process for the
+// pinned view shortcut.
 bool g_isPanelProcess;
 
 BOOL PanelModInit() {
@@ -1336,6 +1462,13 @@ BOOL Wh_ModInit() {
         return PanelModInit();
     }
 
+    if (IsSupportedBrowserProcess()) {
+        g_isBrowserProcess = true;
+        g_includePrivateBrowserClipboard =
+            Wh_GetIntSetting(L"includePrivateBrowserClipboard") != 0;
+        return BrowserModInit();
+    }
+
     DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
         sessionId == 0) {
@@ -1421,6 +1554,10 @@ void Wh_ModAfterInit() {
         return;
     }
 
+    if (g_isBrowserProcess) {
+        return;
+    }
+
     if (!g_isToolModProcessLauncher) {
         return;
     }
@@ -1488,6 +1625,12 @@ void Wh_ModSettingsChanged() {
         return;
     }
 
+    if (g_isBrowserProcess) {
+        g_includePrivateBrowserClipboard =
+            Wh_GetIntSetting(L"includePrivateBrowserClipboard") != 0;
+        return;
+    }
+
     if (g_isToolModProcessLauncher) {
         return;
     }
@@ -1499,6 +1642,10 @@ void Wh_ModUninit() {
     // TextInputHost.exe part.
     if (g_isPanelProcess) {
         PanelModUninit();
+        return;
+    }
+
+    if (g_isBrowserProcess) {
         return;
     }
 
