@@ -2,7 +2,7 @@
 // @id              taskbar-open-window-underline
 // @name            Taskbar Open Window Underline
 // @description     Underlines the labels of taskbar buttons whose windows are shown on the desktop, so open and minimized windows can be told apart at a glance
-// @version         1.0
+// @version         3.0
 // @author          Deen-0x
 // @github          https://github.com/Deen-0x
 // @include         explorer.exe
@@ -18,6 +18,13 @@ Underlines the label of every Windows 11 taskbar button that has a window
 currently shown on the desktop. Buttons whose windows are all minimized keep a
 plain label, so you can tell at a glance which apps actually have something
 open in front of you.
+
+**Used the icon underline?** The experimental icon underline from version 2.x
+has moved to its own mod, which marks taskbar icons for open, maximized and
+minimized windows and works with hidden labels:
+[Taskbar App State Indicators](https://windhawk.net/mods/taskbar-app-state-indicators).
+If you only used the icon underline, you can disable this mod after installing
+Taskbar App State Indicators; otherwise this update turns label underlines on.
 
 ![Labels underlined](https://raw.githubusercontent.com/Deen-0x/windhawk-assets/refs/heads/main/taskbar-open-window-underline/demo.png)
 *Whole label*
@@ -35,6 +42,19 @@ Requirements:
   group is underlined when any (or, optionally, every) one of its windows is
   shown.
 
+Options:
+
+* **What to underline**: buttons with a window shown on the desktop, or the
+  opposite, buttons whose windows are all minimized.
+* **Underline style**: the whole label, or just its first letter.
+* **Buttons with several windows**, **Count the foreground window as shown**
+  and **Treat cloaked windows as not shown** fine-tune which windows count.
+* **Hide the running indicator** hides the taskbar's own indicator under
+  running buttons, so that the underline is the only cue. The same element
+  also marks the active window (the wider accent-colored line) and, on some
+  builds, attention requests, so those markers go with it.
+* **Refresh delay** sets how long window-state events are coalesced.
+
 How it works:
 
 * The taskbar's buttons live in an `ItemsRepeater`; each button's item is its
@@ -48,8 +68,10 @@ How it works:
   coalesced and every button is re-evaluated on the taskbar thread, on every
   taskbar.
 * The underline is the native `TextBlock` underline, so it follows the text
-  color, trimming and theme. It can cover the whole label or just its first
-  letter. It is removed when the mod is disabled.
+  color, trimming and theme. It is removed when the mod is disabled.
+* The running indicator is hidden through its element's composition visual,
+  so the taskbar's visual states are left untouched. It is shown again when
+  the option is turned off or the mod is disabled.
 * On builds where the view-model symbols can't be resolved, the mod falls back
   to matching label text against window titles, which is exact for "Never
   combine" but blind to combined groups.
@@ -73,8 +95,8 @@ How it works:
   $description: >-
     Applies to "Buttons with a window shown on the desktop".
   $options:
-  - any: Shown if any of the windows is shown
-  - all: Shown only if every window is shown
+  - any: Underlined if any of the windows is shown
+  - all: Underlined only if every window is shown
 - includeActive: true
   $name: Count the foreground window as shown
   $description: >-
@@ -86,6 +108,13 @@ How it works:
   $description: >-
     Cloaked windows include windows on other virtual desktops and suspended
     Store apps.
+- hideRunningIndicator: false
+  $name: Hide the running indicator
+  $description: >-
+    Hides the taskbar's own indicator under running buttons, so the underline
+    is the only cue. The same element marks the active window (the wider
+    accent-colored line) and, on some builds, attention requests, so those
+    markers disappear with it.
 - refreshDelayMs: 60
   $name: Refresh delay (ms)
   $description: >-
@@ -111,9 +140,11 @@ How it works:
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Documents.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
 
@@ -157,8 +188,13 @@ struct {
     GroupRule groupRule;
     bool includeActive;
     bool cloakedIsHidden;
+    bool hideRunningIndicator;
     int refreshDelayMs;
 } g_settings;
+
+int ClampInt(int value, int min, int max) {
+    return value < min ? min : (value > max ? max : value);
+}
 
 void LoadSettings() {
     auto mode = WindhawkUtils::StringSetting::make(L"mode");
@@ -177,14 +213,10 @@ void LoadSettings() {
 
     g_settings.includeActive = Wh_GetIntSetting(L"includeActive") != 0;
     g_settings.cloakedIsHidden = Wh_GetIntSetting(L"cloakedIsHidden") != 0;
-
-    int delay = Wh_GetIntSetting(L"refreshDelayMs");
-    if (delay < 10) {
-        delay = 10;
-    } else if (delay > 2000) {
-        delay = 2000;
-    }
-    g_settings.refreshDelayMs = delay;
+    g_settings.hideRunningIndicator =
+        Wh_GetIntSetting(L"hideRunningIndicator") != 0;
+    g_settings.refreshDelayMs =
+        ClampInt(Wh_GetIntSetting(L"refreshDelayMs"), 10, 2000);
 }
 
 // ============================================================================
@@ -222,6 +254,10 @@ struct LabelEntry {
     int64_t textChangedToken;
 };
 std::unordered_map<void*, LabelEntry> g_labels;
+
+// Every RunningIndicator element we hid, so it can be shown again when the
+// option is turned off or the mod unloads.
+std::unordered_map<void*, winrt::weak_ref<Xaml::UIElement>> g_indicators;
 
 // ============================================================================
 // Running code on the taskbar thread
@@ -929,6 +965,32 @@ Xaml::Controls::TextBlock FindLabelControl(const Xaml::DependencyObject& root,
     return nullptr;
 }
 
+// The button's running indicator (`Rectangle#RunningIndicator`, a Border on
+// some builds), found by name.
+Xaml::UIElement FindRunningIndicator(const Xaml::DependencyObject& root,
+                                     int depth = 0) {
+    if (depth > 12) {
+        return nullptr;
+    }
+
+    int count = Xaml::Media::VisualTreeHelper::GetChildrenCount(root);
+    for (int i = 0; i < count; i++) {
+        auto child = Xaml::Media::VisualTreeHelper::GetChild(root, i);
+
+        if (auto element = child.try_as<Xaml::FrameworkElement>()) {
+            if (element.Name() == L"RunningIndicator") {
+                return element;
+            }
+        }
+
+        if (auto found = FindRunningIndicator(child, depth + 1)) {
+            return found;
+        }
+    }
+
+    return nullptr;
+}
+
 // The TaskListButton that owns a LabelControl, or null.
 Xaml::FrameworkElement FindOwningTaskListButton(
     const Xaml::DependencyObject& element) {
@@ -1199,15 +1261,78 @@ void ApplyUnderline(const Xaml::Controls::TextBlock& label, bool underline) {
     SetLabelUnderline(label, underline, /*forceRebuild=*/firstSeen);
 }
 
+// ----------------------------------------------------------------------------
+// Running indicator
+// ----------------------------------------------------------------------------
+//
+// The indicator is driven by the button's visual states (color, width,
+// visibility per state), so its XAML properties aren't a safe place to hide
+// it: the next state change would put them back, and a value left behind on
+// unload could show an indicator that shouldn't be there. Its hand-off
+// composition visual is safe: XAML never touches IsVisible on it, and setting
+// it back to true hands control to XAML completely, whatever state the button
+// is in by then.
+
+void HideRunningIndicator(const Xaml::FrameworkElement& button) {
+    auto indicator = FindRunningIndicator(button);
+    if (!indicator) {
+        LogOnce(L"Running indicator not found in a TaskListButton");
+        return;
+    }
+
+    try {
+        Xaml::Hosting::ElementCompositionPreview::GetElementVisual(indicator)
+            .IsVisible(false);
+        g_indicators[winrt::get_abi(indicator)] = winrt::make_weak(indicator);
+    } catch (const winrt::hresult_error& e) {
+        static bool logged = false;
+        if (!logged) {
+            logged = true;
+            Wh_Log(L"Running indicator error: %08X",
+                   static_cast<unsigned int>(e.code()));
+        }
+    }
+}
+
+// Shows every hidden indicator again (option turned off, or unload).
+void RestoreAllRunningIndicators() {
+    int restored = 0;
+    for (auto& [key, weakIndicator] : g_indicators) {
+        try {
+            if (auto indicator = weakIndicator.get()) {
+                Xaml::Hosting::ElementCompositionPreview::GetElementVisual(
+                    indicator)
+                    .IsVisible(true);
+                restored++;
+            }
+        } catch (...) {
+            Wh_Log(L"Running indicator restore error");
+        }
+    }
+    g_indicators.clear();
+    Wh_Log(L"Running indicators restored: %d", restored);
+}
+
+// ----------------------------------------------------------------------------
+// Per-button evaluation
+// ----------------------------------------------------------------------------
+
 void ApplyToButton(const Xaml::FrameworkElement& button,
                    LazyWindowSnapshot& snapshot) {
     if (g_unloading) {
         return;
     }
 
+    // Independent of the underline decision, and re-applied on every
+    // evaluation, since the hooked state updates run right before this.
+    if (g_settings.hideRunningIndicator) {
+        HideRunningIndicator(button);
+    }
+
     // The template may not be applied yet (fresh button) or the label may
     // have been collapsed/recreated (combine setting toggled); re-finding it
-    // every time keeps us honest.
+    // every time keeps us honest. With labels hidden there is nothing to
+    // underline.
     auto label = FindLabelControl(button);
     if (!label) {
         return;
@@ -1216,7 +1341,8 @@ void ApplyToButton(const Xaml::FrameworkElement& button,
     ButtonWindows resolved = ResolveButtonWindows(button);
 
     // A recycled button isn't shown; leave it alone until the repeater reuses
-    // it (its text changes then, which re-evaluates it).
+    // it (its text changes then and its visual states are updated, both of
+    // which re-evaluate it).
     if (resolved.state == ButtonWindowsState::kUnrealized) {
         return;
     }
@@ -1329,16 +1455,27 @@ void RefreshTreesOnCurrentThread() {
             ++it;
         }
     }
+
+    for (auto it = g_indicators.begin(); it != g_indicators.end();) {
+        if (!it->second.get()) {
+            it = g_indicators.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void WINAPI RefreshTreesProc(void*) {
     RefreshTreesOnCurrentThread();
 }
 
-// Removes every label's subscription and decoration, and forgets all
-// trees. Runs synchronously on the taskbar thread while unloading, so no
-// delegate implemented by the mod stays registered afterwards.
+// Undoes everything on the taskbar thread while unloading: shows the running
+// indicators again, removes every label's subscription and decoration, and
+// forgets all trees. Runs synchronously, so no delegate implemented by the
+// mod stays registered afterwards.
 void WINAPI RestoreAndClearProc(void*) {
+    RestoreAllRunningIndicators();
+
     for (auto& [key, entry] : g_labels) {
         try {
             if (auto label = entry.label.get()) {
@@ -2061,6 +2198,9 @@ void Wh_ModUninit() {
 
 void WINAPI ReloadSettingsProc(void*) {
     LoadSettings();
+    if (!g_settings.hideRunningIndicator) {
+        RestoreAllRunningIndicators();
+    }
     RefreshTreesOnCurrentThread();
 }
 

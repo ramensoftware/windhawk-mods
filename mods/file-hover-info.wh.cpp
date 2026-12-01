@@ -2,7 +2,7 @@
 // @id              file-hover-info
 // @name            File Hover Info
 // @description     A themeable info card with size, dates and more when you hover files on the desktop or in File Explorer
-// @version         1.1.1
+// @version         1.2.0
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @include         explorer.exe
@@ -22,11 +22,11 @@ folder contents and location.
 ![File Hover Info card](https://i.imgur.com/Gk2ZcFl.png)
 
 The card follows the Windows display language (English, Italian, Spanish,
-French, German and Portuguese are included; other languages fall back to
-English), or you can pick one.
+French, German, Portuguese and Simplified Chinese are included; other
+languages fall back to English), or you can pick one.
 
-Everything is configurable: which fields to show, date style (absolute,
-relative or both), theme (follow Windows, dark, light or fully custom colors),
+Everything is configurable: which fields to show, whether file names include
+their extension, date style (absolute, relative or both), theme (follow Windows, dark, light or fully custom colors),
 solid / acrylic / blur background, accent color and bar, corner radius,
 shadow, fade-in, font, size, icon or thumbnail.
 
@@ -64,6 +64,13 @@ free space instead of being scanned.
   $name: Show on the desktop
 - showInExplorer: true
   $name: Show in File Explorer windows
+- extensions: show
+  $name: File extensions in the name
+  $description: Whether the file name on the card includes its extension (.jpg, .pdf...). Shortcuts (.lnk, .url) never show it, as in File Explorer.
+  $options:
+  - show: Always show
+  - hide: Always hide
+  - explorer: Same as File Explorer ("File name extensions" setting)
 - hideNativeTooltip: true
   $name: Hide Windows' own hover popup
   $description: Hides the built-in popup so only this card appears. The Windows setting is not changed.
@@ -77,6 +84,7 @@ free space instead of being scanned.
   - fr: Français
   - de: Deutsch
   - pt: Português
+  - zh: 简体中文 (Simplified Chinese)
 - folderSizeLimit: 10
   $name: Folder size - maximum calculation time (seconds)
   $description: Large folders are summed in the background. When the limit is hit the card shows a partial total.
@@ -276,11 +284,13 @@ static const wchar_t kCardClass[] = L"WhFileHoverInfoCard";
 // ---------------------------------------------------------------------------
 enum Theme { ThemeAuto, ThemeDark, ThemeLight, ThemeCustom };
 enum Background { BgSolid, BgAcrylic, BgBlur };
+enum Extensions { ExtShow, ExtHide, ExtExplorer };
 enum DateStyle { DateLong, DateShort, DateRelative, DateShortRelative };
 
 struct Settings {
     int delay;
     bool onDesktop, inExplorer;
+    int extensions;
     int lang;
     int folderSizeLimit;
     int dateStyle;
@@ -405,9 +415,25 @@ static const Strings kPt = {
     L"Espa\u00E7o", L"%ls livres de %ls",
     L"Pastas", L"Arquivos"};
 
+// Simplified Chinese by nekOStorm
+static const Strings kChS = {
+    L"大小", L"创建时间", L"修改时间", L"访问时间", L"属性",
+    L"尺寸", L"时长", L"版本", L"目标", L"内容",
+    L"位置",
+    L"刚刚", L"1 分钟前", L"%d 分钟前", L"1 小时前",
+    L"%d 小时前", L"昨天", L"%d 天前", L"1 个月前",
+    L"%d 个月前", L"1 年前", L"%d 年前",
+    L"1 个文件", L"%ls 个文件", L"1 个文件夹", L"%ls 个文件夹", L"空",
+    L"%ls+ 个项目", L"字节",
+    L"只读", L"隐藏", L"系统", L"已压缩", L"已加密",
+    L"链接", L"仅联机", L"始终可用",
+    L"正在计算\u2026", L"部分结果",
+    L"磁盘空间", L"%ls 可用，共 %ls",
+    L"文件夹", L"文件"};
+
 static const Strings& S() {
-    static const Strings* tables[] = {&kEn, &kIt, &kEs, &kFr, &kDe, &kPt};
-    return *tables[std::clamp(g_set.lang, 0, 5)];
+    static const Strings* tables[] = {&kEn, &kIt, &kEs, &kFr, &kDe, &kPt, &kChS};
+    return *tables[std::clamp(g_set.lang, 0, 6)];
 }
 
 static std::wstring GetStr(PCWSTR name) {
@@ -421,10 +447,16 @@ static void LoadSettings() {
     g_set.onDesktop = GetBool(L"showOnDesktop");
     g_set.inExplorer = GetBool(L"showInExplorer");
     {
-        static const wchar_t* codes[] = {L"en", L"it", L"es", L"fr", L"de", L"pt"};
+        std::wstring ext = GetStr(L"extensions");
+        g_set.extensions = ext == L"hide"       ? ExtHide
+                           : ext == L"explorer" ? ExtExplorer
+                                                : ExtShow;
+    }
+    {
+        static const wchar_t* codes[] = {L"en", L"it", L"es", L"fr", L"de", L"pt", L"zh"};
         std::wstring lang = GetStr(L"language");
         g_set.lang = -1;
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 7; i++)
             if (lang == codes[i]) g_set.lang = i;
         if (g_set.lang < 0) {  // auto: follow the Windows display language
             switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
@@ -433,6 +465,17 @@ static void LoadSettings() {
                 case LANG_FRENCH: g_set.lang = 3; break;
                 case LANG_GERMAN: g_set.lang = 4; break;
                 case LANG_PORTUGUESE: g_set.lang = 5; break;
+                case LANG_CHINESE: {
+                    // LANG_CHINESE covers both scripts: use Simplified only
+                    // for mainland China and Singapore. Traditional Chinese
+                    // (Taiwan, Hong Kong, Macau) falls back to English.
+                    WORD sub = SUBLANGID(GetUserDefaultUILanguage());
+                    g_set.lang = (sub == SUBLANG_CHINESE_SIMPLIFIED ||
+                                  sub == SUBLANG_CHINESE_SINGAPORE)
+                                     ? 6
+                                     : 0;
+                    break;
+                }
                 default: g_set.lang = 0;
             }
         }
@@ -1115,6 +1158,34 @@ static void AddRow(const wchar_t* label, const std::wstring& value) {
 
 static void LayoutCard();
 
+// True for types whose extension File Explorer never shows (shortcuts and
+// the like), marked with the NeverShowExt registry value.
+static bool IsNeverShowExt(PCWSTR ext) {
+    if (!ext || !*ext)
+        return false;
+    if (RegGetValueW(HKEY_CLASSES_ROOT, ext, L"NeverShowExt", RRF_RT_ANY,
+                     nullptr, nullptr, nullptr) == ERROR_SUCCESS)
+        return true;
+    wchar_t progId[256];
+    DWORD sz = sizeof(progId);
+    if (RegGetValueW(HKEY_CLASSES_ROOT, ext, nullptr, RRF_RT_REG_SZ, nullptr,
+                     progId, &sz) != ERROR_SUCCESS ||
+        !*progId)
+        return false;
+    return RegGetValueW(HKEY_CLASSES_ROOT, progId, L"NeverShowExt", RRF_RT_ANY,
+                        nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+}
+
+// The file name without its extension. Names that are only an extension
+// (".gitignore") are kept whole.
+static std::wstring StripExtension(const std::wstring& name) {
+    PCWSTR ext = PathFindExtensionW(name.c_str());
+    size_t pos = (size_t)(ext - name.c_str());
+    if (!*ext || pos == 0)
+        return name;
+    return name.substr(0, pos);
+}
+
 static bool BuildCard(IShellItem2* item, UINT dpi) {
     *g_card = Card();
     Card& c = *g_card;
@@ -1127,7 +1198,17 @@ static bool BuildCard(IShellItem2* item, UINT dpi) {
         CoTaskMemFree(raw);
     }
     raw = nullptr;
-    if (!path.empty() && !PathIsRootW(path.c_str())) {
+    bool isFile = false;
+    if (!path.empty()) {
+        DWORD a = GetFileAttributesW(path.c_str());
+        isFile = a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+    }
+    if (isFile && g_set.extensions != ExtExplorer) {
+        c.name = PathFindFileNameW(path.c_str());
+        if (g_set.extensions == ExtHide ||
+            IsNeverShowExt(PathFindExtensionW(c.name.c_str())))
+            c.name = StripExtension(c.name);
+    } else if (!path.empty() && !isFile && !PathIsRootW(path.c_str())) {
         c.name = PathFindFileNameW(path.c_str());
     } else if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &raw)) &&
                raw) {
