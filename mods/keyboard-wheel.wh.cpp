@@ -6,7 +6,6 @@
 // @author          rockinggreninja-bot
 // @github          https://github.com/rockinggreninja-bot
 // @include         windhawk.exe
-// @compilerOptions -luser32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -32,8 +31,6 @@ Release Alt or the arrow key to start automatic deceleration.
 - ScrollAmount: 120
   $name: Scrolling speed
   $description: Higher values produce faster continuous scrolling.
-  #! $min: 30
-  #! $max: 600
 
 - EnableHorizontalScroll: true
   $name: Enable horizontal scrolling
@@ -42,12 +39,16 @@ Release Alt or the arrow key to start automatic deceleration.
 // ==/WindhawkModSettings==
 
 #include <windows.h>
-#include <windhawk_utils.h>
 #include <cmath>
+#include <atomic>
+#include <cwchar>
+#include <cstring>
 
 namespace
 {
     constexpr UINT TIMER_INTERVAL = 16;
+    constexpr UINT WM_APP_MASK_ALT = WM_APP + 1;
+    constexpr WORD kMaskVk = 0xE8;
     constexpr double MOMENTUM_DECAY = 0.94;
     constexpr double MOMENTUM_STOP_THRESHOLD = 12.0;
 
@@ -82,7 +83,7 @@ namespace
 
     void LoadSettings()
     {
-        LONG speed = Wh_GetIntValue(L"ScrollAmount", 120);
+        LONG speed = Wh_GetIntSetting(L"ScrollAmount");
 
         if (speed < 30)
             speed = 30;
@@ -94,7 +95,7 @@ namespace
 
         InterlockedExchange(
             &g_horizontalEnabled,
-            Wh_GetIntValue(L"EnableHorizontalScroll", 1) ? 1 : 0
+            Wh_GetIntSetting(L"EnableHorizontalScroll") ? 1 : 0
         );
 
         Wh_Log(
@@ -181,6 +182,21 @@ namespace
         SendInput(1, &input, sizeof(INPUT));
     }
 
+    void StartScrollTimer()
+    {
+        if (!g_timerId)
+            g_timerId = SetTimer(nullptr, 0, TIMER_INTERVAL, nullptr);
+    }
+
+    void StopScrollTimer()
+    {
+        if (g_timerId)
+        {
+            KillTimer(nullptr, g_timerId);
+            g_timerId = 0;
+        }
+    }
+
     void ScrollTimerTick()
     {
         const ULONGLONG now = GetTickCount64();
@@ -212,7 +228,10 @@ namespace
         {
             // Always apply momentum after releasing the keys.
             if (g_lastDirection == 0 || g_velocity <= 0.0)
+            {
+                StopScrollTimer();
                 return;
+            }
 
             const double decay =
                 std::pow(MOMENTUM_DECAY, elapsed / 0.016);
@@ -222,6 +241,7 @@ namespace
             if (g_velocity < MOMENTUM_STOP_THRESHOLD)
             {
                 ClearMomentum();
+                StopScrollTimer();
                 return;
             }
         }
@@ -240,6 +260,7 @@ namespace
         {
             g_activeDirection = 0;
             ClearMomentum();
+            StopScrollTimer();
             return;
         }
 
@@ -375,6 +396,15 @@ namespace
             g_lastDirection = direction;
             g_lastTick = GetTickCount64();
 
+            StartScrollTimer();
+
+            PostThreadMessageW(
+                g_threadId,
+                WM_APP_MASK_ALT,
+                0,
+                0
+            );
+
             return 1;
         }
 
@@ -412,23 +442,6 @@ namespace
             return 0;
         }
 
-        g_timerId = SetTimer(
-            nullptr,
-            0,
-            TIMER_INTERVAL,
-            nullptr
-        );
-
-        if (!g_timerId)
-        {
-            UnhookWindowsHookEx(g_keyboardHook);
-            g_keyboardHook = nullptr;
-
-            InterlockedExchange(&g_threadReady, -1);
-            SetEvent(g_readyEvent);
-            return 0;
-        }
-
         InterlockedExchange(&g_threadReady, 1);
         SetEvent(g_readyEvent);
 
@@ -448,6 +461,18 @@ namespace
                 msg.wParam == g_timerId)
             {
                 ScrollTimerTick();
+                continue;
+            }
+
+            if (msg.message == WM_APP_MASK_ALT)
+            {
+                INPUT inputs[2] = {};
+                inputs[0].type = INPUT_KEYBOARD;
+                inputs[1].type = INPUT_KEYBOARD;
+                inputs[0].ki.wVk = kMaskVk;
+                inputs[1].ki.wVk = kMaskVk;
+                inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+                SendInput(2, inputs, sizeof(INPUT));
                 continue;
             }
 
@@ -475,21 +500,12 @@ namespace
 // Windhawk callbacks
 // ============================================================
 
-BOOL Wh_ModInit()
+BOOL WhTool_ModInit()
 {
     LoadSettings();
 
     InterlockedExchange(&g_shuttingDown, 0);
     InterlockedExchange(&g_threadReady, 0);
-
-    g_activeDirection = 0;
-    g_lastDirection = 0;
-    g_velocity = 0.0;
-    g_fractionalDelta = 0.0;
-    g_lastTick = 0;
-
-    for (int i = 0; i < 256; ++i)
-        g_consumedKeys[i] = false;
 
     g_readyEvent = CreateEventW(
         nullptr,
@@ -540,12 +556,12 @@ BOOL Wh_ModInit()
     return TRUE;
 }
 
-void Wh_ModSettingsChanged()
+void WhTool_ModSettingsChanged()
 {
     LoadSettings();
 }
 
-void Wh_ModUninit()
+void WhTool_ModUninit()
 {
     InterlockedExchange(&g_shuttingDown, 1);
 
@@ -575,4 +591,176 @@ void Wh_ModUninit()
     g_threadId = 0;
 
     Wh_Log(L"Keyboard Wheel stopped.");
+}
+
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
