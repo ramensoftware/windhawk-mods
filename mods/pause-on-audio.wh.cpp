@@ -2,20 +2,19 @@
 // @id              pause-on-audio
 // @name            Pause on Audio
 // @description     Automatically pauses your music player when other applications play audio.
-// @version         1.0
+// @version         1.0.1
 // @author          pochtaaaa
 // @include         windhawk.exe
-// @compilerOptions -std=c++20 -lole32 -loleaut32 -lruntimeobject -lshell32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32
 // @license         MIT
 // @github          https://github.com/pochtaaaa
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Smart Media Pause
+# Pause on Audio
 
-Automatically pauses your music player when another application
-starts an audio session, then resumes playback when external audio stops.
+Automatically pauses your selected music player when another application produces audible sound, then resumes playback when that sound stops.
 
 ## Features
 - Configurable music players.
@@ -25,29 +24,49 @@ starts an audio session, then resumes playback when external audio stops.
 - Multiple audio output devices.
 - Configurable detection interval and resume delay.
 - Protection against self-triggering.
+- Peak-level detection to ignore silent active sessions.
 
 ## Music players
 
-The default configuration targets Spotify.
+The default configuration targets Spotify (media session ID and Spotify.exe process).
 
 You can replace or extend the identifiers to support other
 applications, such as Yandex Music or Dotify.
 
-The player must publish a Windows media session (GSMTC).
+The player must publish a Windows media session (GSMTC). For each custom
+player, add its executable name to `TargetPlayerProcesses` as well as its
+media-session identifier to `TargetPlayers`.
 
 ## Application exclusions
 
 Discord is excluded by default to prevent voice chat from
 interrupting music.
 
-You can add any other executable name to the exclusion list.
+You can add exact executable names to the exclusion list. Process names are matched exactly, not by partial path or substring.
+
+## Difference from audio ducking mods
+
+This mod pauses and resumes a selected media player through Windows media
+controls. It does not lower per-application volume. For example, this is a
+different behavior from
+[Automatic WhatsApp Audio Ducking](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/automatic-whatsapp-audio-ducking.wh.cpp),
+which lowers and restores the volume of selected apps for configured trigger
+applications. Pause on Audio is intended for users who want playback to stop
+completely whenever any non-excluded application produces audible sound.
+
+## Detection
+
+The mod checks Core Audio peak levels, so active but silent sessions are normally ignored. Audio session managers are retained between scans and refreshed periodically rather than recreated on every poll.
 
 ## Limitations
 
-Detection is based on Windows Core Audio session states.
-An application can have an active audio session while silent.
+Some audio drivers do not expose peak-meter data; in that case, session-state detection is used as a fallback.
 
 Only players exposing Windows media controls can be controlled.
+
+Auto-resume is based on the selected player still being paused when external
+audio ends. GSMTC does not identify who initiated a pause, so a manual pause
+while the player is already paused by this mod cannot be distinguished.
 */
 // ==/WindhawkModReadme==
 
@@ -55,11 +74,15 @@ Only players exposing Windows media controls can be controlled.
 /*
 - TargetPlayers: [spotify]
   $name: Music players
-  $description: "Identifiers matching the music player's Windows media session ID. Examples: spotify, yandex, dotify."
+  $description: "Text matched against the Windows media session app ID. Examples: spotify, yandex, dotify."
+
+- TargetPlayerProcesses: [spotify.exe]
+  $name: Music player process names
+  $description: "Exact executable names. Add each custom player here so its own audio does not trigger a pause."
 
 - ExcludedApplications: [discord.exe, discordptb.exe, discordcanary.exe]
   $name: Excluded applications
-  $description: "Executable names or identifiers that must never trigger a pause."
+  $description: "Exact executable names that must never trigger a pause."
 
 - AutoResume: true
   $name: Automatically resume music
@@ -79,6 +102,7 @@ Only players exposing Windows media controls can be controlled.
 #include <tlhelp32.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
+#include <endpointvolume.h>
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -92,6 +116,7 @@ Only players exposing Windows media controls can be controlled.
 #include <cwctype>
 #include <cwchar>
 #include <mutex>
+#include <utility>
 
 namespace WMC = winrt::Windows::Media::Control;
 
@@ -101,6 +126,20 @@ using MediaManager =
 using MediaSession =
     WMC::GlobalSystemMediaTransportControlsSession;
 
+// Peak meter interface (some bundled MinGW headers only forward-declare it).
+struct IAudioMeterInformation : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetPeakValue(float* peak) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetMeteringChannelCount(UINT* count) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetChannelsPeakValues(UINT32 count, float* peaks) = 0;
+    virtual HRESULT STDMETHODCALLTYPE QueryHardwareSupport(DWORD* mask) = 0;
+};
+
+static const GUID IID_IAudioMeterInformation_Local = {
+    0xC02216F6, 0x8C67, 0x4B5B, {0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64}
+};
+static constexpr float kPeakThreshold = 0.01f;
+static constexpr ULONGLONG kDeviceManagerRefreshMs = 5000;
+
 // ============================================================
 // COM pointer
 // ============================================================
@@ -108,40 +147,30 @@ using MediaSession =
 template<typename T>
 class ComPtr {
     T* ptr = nullptr;
-
 public:
     ComPtr() = default;
-
-    ~ComPtr() {
-        Reset();
-    }
-
+    ~ComPtr() { Reset(); }
     ComPtr(const ComPtr&) = delete;
     ComPtr& operator=(const ComPtr&) = delete;
-
-    T* Get() const {
-        return ptr;
+    ComPtr(ComPtr&& other) noexcept : ptr(other.ptr) { other.ptr = nullptr; }
+    ComPtr& operator=(ComPtr&& other) noexcept {
+        if (this != &other) {
+            Reset();
+            ptr = other.ptr;
+            other.ptr = nullptr;
+        }
+        return *this;
     }
-
-    T** Put() {
-        Reset();
-        return &ptr;
-    }
-
+    T* Get() const { return ptr; }
+    T** Put() { Reset(); return &ptr; }
     void Reset() {
         if (ptr) {
             ptr->Release();
             ptr = nullptr;
         }
     }
-
-    explicit operator bool() const {
-        return ptr != nullptr;
-    }
-
-    T* operator->() const {
-        return ptr;
-    }
+    explicit operator bool() const { return ptr != nullptr; }
+    T* operator->() const { return ptr; }
 };
 
 // ============================================================
@@ -154,6 +183,7 @@ struct ModSettings {
     int stopDelayMs = 1200;
 
     std::vector<std::wstring> targetPlayers;
+    std::vector<std::wstring> targetPlayerProcesses;
     std::vector<std::wstring> excludedApplications;
 };
 
@@ -203,21 +233,31 @@ std::wstring NormalizeToken(std::wstring value) {
     return value;
 }
 
-bool MatchesAny(
-    const std::wstring& text,
+bool MatchesProcessName(
+    const std::wstring& processName,
     const std::vector<std::wstring>& identifiers
 ) {
-    const std::wstring lowered = Lower(text);
-
+    const std::wstring normalizedProcess = NormalizeToken(processName);
     for (const auto& identifier : identifiers) {
-        if (
-            !identifier.empty() &&
-            lowered.find(identifier) != std::wstring::npos
-        ) {
+        if (!identifier.empty() &&
+            normalizedProcess == NormalizeToken(identifier)) {
             return true;
         }
     }
+    return false;
+}
 
+bool MatchesMediaId(
+    const std::wstring& appId,
+    const std::vector<std::wstring>& identifiers
+) {
+    const std::wstring lowered = Lower(appId);
+    for (const auto& identifier : identifiers) {
+        if (!identifier.empty() &&
+            lowered.find(Lower(identifier)) != std::wstring::npos) {
+            return true;
+        }
+    }
     return false;
 }
 
@@ -263,19 +303,17 @@ void LoadSettings() {
     fresh.autoResume =
         Wh_GetIntSetting(L"AutoResume") != 0;
 
-    int poll =
-        Wh_GetIntSetting(L"PollIntervalMs");
-
-    if (poll < 100 || poll > 1000) {
-        poll = 300;
+    int poll = Wh_GetIntSetting(L"PollIntervalMs");
+    if (poll == 0) {
+        poll = fresh.pollIntervalMs;
     }
+    poll = (std::clamp)(poll, 100, 1000);
 
-    int delay =
-        Wh_GetIntSetting(L"StopDelayMs");
-
-    if (delay < 200 || delay > 5000) {
-        delay = 1200;
+    int delay = Wh_GetIntSetting(L"StopDelayMs");
+    if (delay == 0) {
+        delay = fresh.stopDelayMs;
     }
+    delay = (std::clamp)(delay, 200, 5000);
 
     fresh.pollIntervalMs = poll;
     fresh.stopDelayMs = delay;
@@ -283,8 +321,18 @@ void LoadSettings() {
     fresh.targetPlayers =
         ReadStringArray(L"TargetPlayers");
 
+    fresh.targetPlayerProcesses =
+        ReadStringArray(L"TargetPlayerProcesses");
+
     fresh.excludedApplications =
         ReadStringArray(L"ExcludedApplications");
+
+    const int targetPlayerCount =
+        static_cast<int>(fresh.targetPlayers.size());
+    const int targetProcessCount =
+        static_cast<int>(fresh.targetPlayerProcesses.size());
+    const int excludedApplicationCount =
+        static_cast<int>(fresh.excludedApplications.size());
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -292,14 +340,9 @@ void LoadSettings() {
     }
 
     Wh_Log(L"Settings loaded");
-    Wh_Log(
-        L"Music player identifiers: %d",
-        static_cast<int>(g_settings.targetPlayers.size())
-    );
-    Wh_Log(
-        L"Excluded applications: %d",
-        static_cast<int>(g_settings.excludedApplications.size())
-    );
+    Wh_Log(L"Music player media IDs: %d", targetPlayerCount);
+    Wh_Log(L"Music player process names: %d", targetProcessCount);
+    Wh_Log(L"Excluded applications: %d", excludedApplicationCount);
 }
 
 ModSettings GetSettingsCopy() {
@@ -308,127 +351,71 @@ ModSettings GetSettingsCopy() {
 }
 
 // ============================================================
-// Process enumeration
+// Process lookup (only for active audio sessions)
 // ============================================================
 
-bool BuildProcessMap(
-    std::unordered_map<DWORD, std::wstring>& processes
-) {
-    processes.clear();
-
-    HANDLE snapshot = CreateToolhelp32Snapshot(
-        TH32CS_SNAPPROCESS,
-        0
-    );
-
-    if (snapshot == INVALID_HANDLE_VALUE) {
+bool GetProcessName(DWORD pid, std::wstring& processName) {
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) {
         return false;
     }
 
-    PROCESSENTRY32W entry{};
-    entry.dwSize = sizeof(entry);
+    std::vector<wchar_t> path(32768);
+    DWORD length = static_cast<DWORD>(path.size());
+    const BOOL ok = QueryFullProcessImageNameW(process, 0, path.data(), &length);
+    CloseHandle(process);
 
-    if (!Process32FirstW(snapshot, &entry)) {
-        CloseHandle(snapshot);
+    if (!ok || length == 0) {
         return false;
     }
 
-    do {
-        processes[entry.th32ProcessID] =
-            entry.szExeFile;
-
-    } while (Process32NextW(snapshot, &entry));
-
-    CloseHandle(snapshot);
-
+    std::wstring fullPath(path.data(), length);
+    const size_t separator = fullPath.find_last_of(L"\\/");
+    processName = separator == std::wstring::npos
+        ? fullPath : fullPath.substr(separator + 1);
     return true;
 }
 
 // ============================================================
-// Session metadata
+// Audio session helpers and application filtering
 // ============================================================
 
-std::wstring GetSessionMetadata(
-    IAudioSessionControl* control,
-    IAudioSessionControl2* control2
-) {
-    std::wstring result;
-
-    auto append = [&](LPWSTR text) {
-        if (text) {
-            result += L" ";
-            result += text;
-            CoTaskMemFree(text);
-        }
-    };
-
-    LPWSTR text = nullptr;
-
-    if (SUCCEEDED(control->GetDisplayName(&text))) {
-        append(text);
-    }
-
-    text = nullptr;
-
-    if (SUCCEEDED(control2->GetSessionIdentifier(&text))) {
-        append(text);
-    }
-
-    text = nullptr;
-
-    if (SUCCEEDED(
-        control2->GetSessionInstanceIdentifier(&text)
-    )) {
-        append(text);
-    }
-
-    return result;
-}
-
 bool IsSystemSounds(IAudioSessionControl2* control) {
-    // S_OK means it is a system sounds session.
     return control->IsSystemSoundsSession() == S_OK;
 }
 
-// ============================================================
-// Application filtering
-// ============================================================
-
-bool IsExcludedApplication(
-    const std::wstring& processName,
-    const std::wstring& metadata,
-    const ModSettings& settings
-) {
-    // Never monitor the tool itself.
-    if (_wcsicmp(processName.c_str(), L"windhawk.exe") == 0) {
-        return true;
-        }
-    
-
-    if (
-        MatchesAny(
-            processName,
-            settings.excludedApplications
-        ) ||
-        MatchesAny(
-            metadata,
-            settings.excludedApplications
-        )
-    ) {
+bool IsActuallyAudible(IAudioSessionControl* control) {
+    ComPtr<IAudioMeterInformation> meter;
+    if (FAILED(control->QueryInterface(
+        IID_IAudioMeterInformation_Local,
+        reinterpret_cast<void**>(meter.Put())
+    ))) {
+        // Some drivers don't expose a peak meter; retain state-based fallback.
         return true;
     }
 
-    return false;
+    float peak = 0.0f;
+    if (FAILED(meter->GetPeakValue(&peak))) {
+        return true;
+    }
+    return peak >= kPeakThreshold;
 }
 
-bool IsTargetPlayer(
+bool IsExcludedApplication(
     const std::wstring& processName,
-    const std::wstring& metadata,
     const ModSettings& settings
 ) {
-    return
-        MatchesAny(processName, settings.targetPlayers) ||
-        MatchesAny(metadata, settings.targetPlayers);
+    if (_wcsicmp(processName.c_str(), L"windhawk.exe") == 0) {
+        return true;
+    }
+    return MatchesProcessName(processName, settings.excludedApplications);
+}
+
+bool IsTargetPlayerProcess(
+    const std::wstring& processName,
+    const ModSettings& settings
+) {
+    return MatchesProcessName(processName, settings.targetPlayerProcesses);
 }
 
 // ============================================================
@@ -464,177 +451,112 @@ bool CreateDeviceEnumerator(
 // External audio detection
 // ============================================================
 
-bool ScanExternalAudio(
+bool BuildAudioManagers(
     IMMDeviceEnumerator* deviceEnumerator,
+    std::vector<ComPtr<IAudioSessionManager2>>& managers
+) {
+    managers.clear();
+
+    ComPtr<IMMDeviceCollection> devices;
+    HRESULT hr = deviceEnumerator->EnumAudioEndpoints(
+        eRender, DEVICE_STATE_ACTIVE, devices.Put()
+    );
+    if (FAILED(hr)) {
+        Wh_Log(L"EnumAudioEndpoints failed: 0x%08X", hr);
+        return false;
+    }
+
+    UINT deviceCount = 0;
+    if (FAILED(devices->GetCount(&deviceCount))) {
+        return false;
+    }
+
+    for (UINT i = 0; i < deviceCount; ++i) {
+        ComPtr<IMMDevice> device;
+        if (FAILED(devices->Item(i, device.Put()))) {
+            continue;
+        }
+
+        ComPtr<IAudioSessionManager2> manager;
+        hr = device->Activate(
+            __uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr,
+            reinterpret_cast<void**>(manager.Put())
+        );
+        if (SUCCEEDED(hr)) {
+            managers.push_back(std::move(manager));
+        }
+    }
+
+    // No active render devices is a valid empty configuration. If devices
+    // exist but none could provide a session manager, force a retry instead
+    // of silently treating the system as having no external audio.
+    return deviceCount == 0 || !managers.empty();
+}
+
+bool ScanExternalAudio(
+    const std::vector<ComPtr<IAudioSessionManager2>>& managers,
     const ModSettings& settings,
     bool& externalAudio,
     std::unordered_set<DWORD>& loggedPids
 ) {
     externalAudio = false;
+    bool enumeratedAtLeastOneManager = false;
 
-    std::unordered_map<DWORD, std::wstring> processes;
-
-    if (!BuildProcessMap(processes)) {
-        Wh_Log(L"Process enumeration failed");
-        return false;
-    }
-
-    ComPtr<IMMDeviceCollection> devices;
-
-    HRESULT hr = deviceEnumerator->EnumAudioEndpoints(
-        eRender,
-        DEVICE_STATE_ACTIVE,
-        devices.Put()
-    );
-
-    if (FAILED(hr)) {
-        Wh_Log(L"EnumAudioEndpoints failed");
-        return false;
-    }
-
-    UINT deviceCount = 0;
-
-    if (FAILED(devices->GetCount(&deviceCount))) {
-        return false;
-    }
-
-    bool scannedAtLeastOneDevice = (deviceCount == 0);
-
-    for (UINT deviceIndex = 0;
-         deviceIndex < deviceCount;
-         ++deviceIndex) {
-
-        ComPtr<IMMDevice> device;
-
-        if (FAILED(
-            devices->Item(deviceIndex, device.Put())
-        )) {
-            continue;
-        }
-
-        ComPtr<IAudioSessionManager2> manager;
-
-        hr = device->Activate(
-            __uuidof(IAudioSessionManager2),
-            CLSCTX_ALL,
-            nullptr,
-            reinterpret_cast<void**>(manager.Put())
-        );
-
-        if (FAILED(hr)) {
-            continue;
-        }
+    for (const auto& manager : managers) {
+        if (!manager) continue;
 
         ComPtr<IAudioSessionEnumerator> sessions;
-
-        hr = manager->GetSessionEnumerator(
-            sessions.Put()
-        );
-
-        if (FAILED(hr)) {
-            continue;
-        }
-
-        scannedAtLeastOneDevice = true;
+        if (FAILED(manager->GetSessionEnumerator(sessions.Put()))) continue;
 
         int sessionCount = 0;
-
-        if (FAILED(sessions->GetCount(&sessionCount))) {
-            continue;
-        }
+        if (FAILED(sessions->GetCount(&sessionCount))) continue;
+        enumeratedAtLeastOneManager = true;
 
         for (int i = 0; i < sessionCount; ++i) {
             ComPtr<IAudioSessionControl> control;
+            if (FAILED(sessions->GetSession(i, control.Put()))) continue;
 
-            if (FAILED(
-                sessions->GetSession(i, control.Put())
-            )) {
-                continue;
-            }
-
-            AudioSessionState state =
-                AudioSessionStateInactive;
-
-            if (FAILED(control->GetState(&state))) {
-                continue;
-            }
-
-            if (state != AudioSessionStateActive) {
+            AudioSessionState state = AudioSessionStateInactive;
+            if (FAILED(control->GetState(&state)) ||
+                state != AudioSessionStateActive ||
+                !IsActuallyAudible(control.Get())) {
                 continue;
             }
 
             ComPtr<IAudioSessionControl2> control2;
+            if (FAILED(control->QueryInterface(
+                __uuidof(IAudioSessionControl2),
+                reinterpret_cast<void**>(control2.Put())
+            ))) continue;
 
-            if (FAILED(
-                control->QueryInterface(
-                    __uuidof(IAudioSessionControl2),
-                    reinterpret_cast<void**>(control2.Put())
-                )
-            )) {
-                continue;
-            }
-
-            if (IsSystemSounds(control2.Get())) {
-                continue;
-            }
+            if (IsSystemSounds(control2.Get())) continue;
 
             DWORD pid = 0;
-
-            if (FAILED(control2->GetProcessId(&pid))) {
+            if (FAILED(control2->GetProcessId(&pid)) ||
+                pid == 0 || pid == GetCurrentProcessId()) {
                 continue;
             }
 
-            if (pid == 0 || pid == GetCurrentProcessId()) {
-                continue;
-            }
+            std::wstring processName;
+            if (!GetProcessName(pid, processName)) continue;
 
-            auto processIt = processes.find(pid);
-
-            if (processIt == processes.end()) {
-                continue;
-            }
-
-            const std::wstring& processName =
-                processIt->second;
-
-            const std::wstring metadata =
-                GetSessionMetadata(
-                    control.Get(),
-                    control2.Get()
-                );
-
-            // Exclude the selected music players themselves.
-            if (IsTargetPlayer(
-                processName,
-                metadata,
-                settings
-            )) {
-                continue;
-            }
-
-            // Apply user's exclusions.
-            if (IsExcludedApplication(
-                processName,
-                metadata,
-                settings
-            )) {
+            if (IsTargetPlayerProcess(processName, settings) ||
+                IsExcludedApplication(processName, settings)) {
                 continue;
             }
 
             externalAudio = true;
-
             if (loggedPids.insert(pid).second) {
-                Wh_Log(
-                    L"External application detected: %s (PID %lu)",
-                    processName.c_str(),
-                    pid
-                );
+                Wh_Log(L"Audible external application detected: %s (PID %lu)",
+                       processName.c_str(), pid);
             }
         }
     }
-
-    return scannedAtLeastOneDevice;
+    // An empty manager list is valid when Windows has no active render
+    // endpoint. Otherwise, at least one manager must have been enumerable.
+    return managers.empty() || enumeratedAtLeastOneManager;
 }
+
 
 // ============================================================
 // Find configured music player
@@ -673,7 +595,7 @@ bool FindMusicPlayer(
                     );
                 }
 
-                if (!MatchesAny(
+                if (!MatchesMediaId(
                     appId,
                     settings.targetPlayers
                 )) {
@@ -729,9 +651,12 @@ DWORD WINAPI MonitorThread(LPVOID) {
     }
 
     {
-        Wh_Log(L"Smart Media Pause monitor started");
+        Wh_Log(L"Pause on Audio monitor started");
 
         ComPtr<IMMDeviceEnumerator> deviceEnumerator;
+        std::vector<ComPtr<IAudioSessionManager2>> audioManagers;
+        ULONGLONG nextManagerRefresh = 0;
+        bool audioManagersInitialized = false;
 
         MediaManager mediaManager{nullptr};
 
@@ -760,7 +685,7 @@ DWORD WINAPI MonitorThread(LPVOID) {
                 GetSettingsCopy();
 
             // -----------------------------------------------
-            // Core Audio reconnection
+            // Core Audio reconnection and session-manager refresh
             // -----------------------------------------------
 
             if (!deviceEnumerator && now >= audioRetry) {
@@ -796,19 +721,38 @@ DWORD WINAPI MonitorThread(LPVOID) {
             bool rawExternalAudio = false;
 
             if (deviceEnumerator) {
-                scanOk = ScanExternalAudio(
-                    deviceEnumerator.Get(),
-                    settings,
-                    rawExternalAudio,
-                    loggedPids
-                );
+                if (!audioManagersInitialized || now >= nextManagerRefresh) {
+                    if (BuildAudioManagers(
+                        deviceEnumerator.Get(), audioManagers
+                    )) {
+                        audioManagersInitialized = true;
+                        nextManagerRefresh = now + kDeviceManagerRefreshMs;
+                    }
+                    else {
+                        Wh_Log(L"Audio session manager refresh failed");
+                        audioManagers.clear();
+                        audioManagersInitialized = false;
+                        deviceEnumerator.Reset();
+                        audioRetry = now + 2000;
+                    }
+                }
+
+                if (deviceEnumerator && audioManagersInitialized) {
+                    scanOk = ScanExternalAudio(
+                        audioManagers, settings, rawExternalAudio, loggedPids
+                    );
+
+                    if (!scanOk) {
+                        Wh_Log(L"Audio session scan failed");
+                        audioManagers.clear();
+                        audioManagersInitialized = false;
+                        deviceEnumerator.Reset();
+                        audioRetry = now + 2000;
+                    }
+                }
             }
 
-            if (!scanOk) {
-                deviceEnumerator.Reset();
-                audioRetry = now + 2000;
-            }
-            else {
+            if (scanOk) {
                 if (rawExternalAudio) {
                     lastExternalTime = now;
                 }
@@ -966,9 +910,10 @@ DWORD WINAPI MonitorThread(LPVOID) {
 
         pausedPlayer = nullptr;
         mediaManager = nullptr;
+        audioManagers.clear();
         deviceEnumerator.Reset();
 
-        Wh_Log(L"Smart Media Pause monitor stopped");
+        Wh_Log(L"Pause on Audio monitor stopped");
     }
 
     if (apartmentReady) {
@@ -1050,89 +995,78 @@ void WhTool_ModUninit() {
     Wh_Log(L"Worker stopped");
 }
 
-// ============================================================
-// Windhawk 1.7.3 Tool Mod launcher
-// ============================================================
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
-bool g_isToolModProcessLauncher = false;
-HANDLE g_toolModProcessMutex = nullptr;
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
 
 void WINAPI EntryPoint_Hook() {
-    Wh_Log(L"Tool mod entry point");
+    Wh_Log(L">");
     ExitThread(0);
 }
 
 BOOL Wh_ModInit() {
     DWORD sessionId;
-
-    if (
-        ProcessIdToSessionId(
-            GetCurrentProcessId(),
-            &sessionId
-        ) &&
-        sessionId == 0
-    ) {
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
-
     bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
-
-    int argc = 0;
-
-    LPWSTR* argv = CommandLineToArgvW(
-        GetCommandLine(),
-        &argc
-    );
-
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
         Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
     }
 
-    for (int i = 1; i < argc; ++i) {
-        if (
-            wcscmp(argv[i], L"-service") == 0 ||
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
             wcscmp(argv[i], L"-service-start") == 0 ||
-            wcscmp(argv[i], L"-service-stop") == 0
-        ) {
+            wcscmp(argv[i], L"-service-stop") == 0) {
             isExcluded = true;
             break;
         }
     }
 
-    for (int i = 1; i < argc - 1; ++i) {
+    for (int i = 1; i < argc - 1; i++) {
         if (wcscmp(argv[i], L"-tool-mod") == 0) {
             isToolModProcess = true;
-
             if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
                 isCurrentToolModProcess = true;
             }
-
             break;
         }
     }
 
     LocalFree(argv);
-
     if (isExcluded) {
         return FALSE;
     }
 
     if (isCurrentToolModProcess) {
-        g_toolModProcessMutex = CreateMutexW(
-            nullptr,
-            TRUE,
-            L"windhawk-tool-mod_" WH_MOD_ID
-        );
-
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
             Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
 
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
 
@@ -1141,29 +1075,14 @@ BOOL Wh_ModInit() {
         }
 
         IMAGE_DOS_HEADER* dosHeader =
-            reinterpret_cast<IMAGE_DOS_HEADER*>(
-                GetModuleHandleW(nullptr)
-            );
-
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
         IMAGE_NT_HEADERS* ntHeaders =
-            reinterpret_cast<IMAGE_NT_HEADERS*>(
-                reinterpret_cast<BYTE*>(dosHeader) +
-                dosHeader->e_lfanew
-            );
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
 
-        DWORD entryPointRVA =
-            ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
 
-        void* entryPoint =
-            reinterpret_cast<BYTE*>(dosHeader) +
-            entryPointRVA;
-
-        Wh_SetFunctionHook(
-            entryPoint,
-            reinterpret_cast<void*>(EntryPoint_Hook),
-            nullptr
-        );
-
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
@@ -1172,7 +1091,6 @@ BOOL Wh_ModInit() {
     }
 
     g_isToolModProcessLauncher = true;
-
     return TRUE;
 }
 
@@ -1182,99 +1100,58 @@ void Wh_ModAfterInit() {
     }
 
     WCHAR currentProcessPath[MAX_PATH];
-
-    DWORD length = GetModuleFileNameW(
-        nullptr,
-        currentProcessPath,
-        ARRAYSIZE(currentProcessPath)
-    );
-
-    if (
-        length == 0 ||
-        length >= ARRAYSIZE(currentProcessPath)
-    ) {
-        Wh_Log(L"GetModuleFileName failed");
-        return;
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
     }
 
-    WCHAR commandLine[MAX_PATH + 128];
-
-    swprintf_s(
-        commandLine,
-        ARRAYSIZE(commandLine),
-        L"\"%s\" -tool-mod \"%s\"",
-        currentProcessPath,
-        WH_MOD_ID
-    );
-
-    HMODULE kernelModule =
-        GetModuleHandleW(L"kernelbase.dll");
-
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
     if (!kernelModule) {
-        kernelModule = GetModuleHandleW(L"kernel32.dll");
-    }
-
-    if (!kernelModule) {
-        Wh_Log(L"Kernel module not found");
-        return;
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
     }
 
     using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE,
-        LPCWSTR,
-        LPWSTR,
-        LPSECURITY_ATTRIBUTES,
-        LPSECURITY_ATTRIBUTES,
-        WINBOOL,
-        DWORD,
-        LPVOID,
-        LPCWSTR,
-        LPSTARTUPINFOW,
-        LPPROCESS_INFORMATION,
-        PHANDLE
-    );
-
-    auto createProcess =
-        reinterpret_cast<CreateProcessInternalW_t>(
-            GetProcAddress(
-                kernelModule,
-                "CreateProcessInternalW"
-            )
-        );
-
-    if (!createProcess) {
-        Wh_Log(L"CreateProcessInternalW not found");
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
         return;
     }
 
-    STARTUPINFO si{};
-    si.cb = sizeof(STARTUPINFO);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-
-    PROCESS_INFORMATION pi{};
-
-    if (!createProcess(
-        nullptr,
-        currentProcessPath,
-        commandLine,
-        nullptr,
-        nullptr,
-        FALSE,
-        NORMAL_PRIORITY_CLASS,
-        nullptr,
-        nullptr,
-        &si,
-        &pi,
-        nullptr
-    )) {
-        Wh_Log(L"Tool process launch failed");
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
         return;
     }
 
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
-
-    Wh_Log(L"Tool process launched");
 }
 
 void Wh_ModSettingsChanged() {
@@ -1289,8 +1166,6 @@ void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
         return;
     }
-
     WhTool_ModUninit();
-
     ExitProcess(0);
 }
