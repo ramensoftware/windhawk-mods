@@ -2,7 +2,7 @@
 // @id minimize-everywhere
 // @name Minimize everywhere
 // @description Create invisible, configurable click zones around your taskbar to show the desktop and restore your windows.
-// @version 1.2
+// @version 1.3
 // @author alisonrsrs
 // @github https://github.com/alisonrsrs
 // @homepage https://github.com/alisonrsrs/minimize-everywhere
@@ -17,7 +17,7 @@
 
 Turn empty space around your taskbar into invisible shortcuts for **Show desktop**. Click inside a selected area to minimize your windows and reveal the desktop. Click again to restore them.
 
-This mod was designed to be used with [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) themes that crop the taskbar into a floating dock, leaving empty space around it, but it does not require Taskbar Styler. Enable **Independent taskbar buttons** to use selected empty taskbar areas without another mod or a click-through setting. If you already use **Click-through taskbar** in Taskbar Styler, wallpaper-only handling remains available as an alternative.
+This mod was designed to be used with [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) themes that crop the taskbar into a floating dock, leaving empty space around it, but it does not require Taskbar Styler. The mod creates invisible buttons over your confirmed taskbar areas automatically, without another mod or a click-through setting. Use Windhawk's standard enable/disable control to activate or deactivate the mod.
 
 ![Minimize everywhere demonstration](https://raw.githubusercontent.com/alisonrsrs/minimize-everywhere/main/assets/demo.gif)
 
@@ -40,24 +40,24 @@ This mod was designed to be used with [Windows 11 Taskbar Styler](https://windha
 
 ## How to use
 
-1. Enable **Independent taskbar buttons** to use selected empty taskbar areas without another mod. On first use, the selector opens and the buttons remain inactive until you confirm the areas. Keep your selections away from taskbar icons, Start, search, the clock, and other controls: invisible buttons receive clicks inside their rectangles. Alternatively, enable **Click-through taskbar** in [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) for wallpaper-only handling.
+1. Enable the mod in Windhawk. On first use, the selector opens and the buttons remain inactive until you confirm the areas. No additional activation setting or click-through mod is needed. Keep your selections away from taskbar icons, Start, search, the clock, and other controls: invisible buttons receive clicks inside their rectangles.
 2. Move the pointer to the monitor you want to configure and press **Ctrl + Alt + F8** to open the area selector.
 3. Drag a rectangle over each empty area you want to use. A thin white frame marks the taskbar bounds, and blue outlines show the selected areas.
 4. Click **Confirm** to save, or **Cancel** to discard the current edits. **Reset** clears the draft selection. **Backspace** removes the last rectangle.
 5. Click empty wallpaper inside a saved area to show the desktop. Click again to restore the windows.
 6. Press **Ctrl + Alt + F7** to preview the saved areas. Press it again to hide the preview early.
 
-A fresh installation is inactive until at least one area is selected and confirmed. Resetting and confirming an empty selection disables the click action. Enable **Use the whole wallpaper** explicitly to activate all empty wallpaper. In wallpaper-only mode, desktop icons and taskbar controls retain their own actions. Independent taskbar buttons intercept clicks inside their selected rectangles, so select empty taskbar space only. Dragging a selection rectangle does not trigger Show desktop.
+A fresh installation is inactive until at least one area is selected and confirmed. Resetting and confirming an empty selection disables the click action. Enable **Enable on wallpaper** explicitly to activate all empty wallpaper. Invisible taskbar buttons intercept clicks inside their selected rectangles, so select empty taskbar space only. Outside those rectangles, taskbar controls and desktop icons retain their own actions. Whole-wallpaper activation does not create taskbar buttons without confirmed areas. Dragging a selection rectangle does not trigger Show desktop.
 
 In **Clicked monitor only** mode, the mod restores the windows minimized by its previous click on that monitor. Windows that were already minimized are excluded.
 
 ## Related mods
 
-[Click on empty taskbar space](https://windhawk.net/mods/taskbar-empty-space-clicks) configures actions on the taskbar window. Minimize everywhere receives clicks on selected desktop wallpaper and optionally uses its own invisible taskbar buttons. The latter work with click-through disabled and do not alter taskbar input windows or clipping. Its visual editor supports multiple arbitrary, resolution-aware regions across monitors and a configurable preview. This submission keeps a focused Show desktop action with a region editor, stored monitor-relative layouts, previews, and optional owned invisible taskbar buttons. Adding this to the existing multi-action mod would introduce that separate configuration and persistence workflow. Such an extension is technically possible; keeping this focused workflow separate is a scope and maintenance proposal for the maintainer to assess.
+[Click on empty taskbar space](https://windhawk.net/mods/taskbar-empty-space-clicks) configures actions on the taskbar window. Minimize everywhere receives clicks on selected desktop wallpaper and uses its own invisible buttons for selected taskbar areas. The latter work with click-through disabled and do not alter taskbar input windows or clipping. Its visual editor supports multiple arbitrary, resolution-aware regions across monitors and a configurable preview. This submission keeps a focused Show desktop action with a region editor, stored monitor-relative layouts, previews, and owned invisible taskbar buttons. Adding this to the existing multi-action mod would introduce that separate configuration and persistence workflow. Such an extension is technically possible; keeping this focused workflow separate is a scope and maintenance proposal for the maintainer to assess.
 
 [Win+D per monitor](https://windhawk.net/mods/win-d-per-monitor) provides a keyboard-based, per-monitor desktop action. The clicked-monitor setting here applies that scope to the user-defined wallpaper click areas.
 
-Independent taskbar buttons are owned by this mod and do not modify the taskbar region, subclass InputHost windows, or read another mod's settings. They implement Show desktop shortcuts, not general click-through to other applications. They hide while editing or while fullscreen protection is active, and follow confirmed areas after monitor layout changes. With this option off, taskbar click-through remains the responsibility of the taskbar and its styling mods.
+Invisible taskbar buttons are owned by this mod and do not modify the taskbar region, subclass InputHost windows, or read another mod's settings. They implement Show desktop shortcuts, not general click-through to other applications. They hide while editing or while fullscreen protection is active, and follow confirmed areas after monitor layout changes. Taskbar buttons are part of the mod's standard behavior and are removed when you disable the mod in Windhawk.
 
 ## Configuration
 
@@ -66,8 +66,7 @@ Change these options in the mod's **Settings** tab and click **Save** to apply t
 | Setting | Default | Description |
 | --- | --- | --- |
 | Open area selector | Ctrl + Alt + F8 | Opens the visual selection menu. Use Ctrl, Alt, Shift, or Win with F1 through F12. |
-| Independent taskbar buttons | Off | Invisible buttons over selected taskbar areas; works without Styler or click-through. Confirm areas in the selector on first use. Select empty space only, since these buttons intercept clicks. Whole-wallpaper activation does not create buttons. |
-| Use the whole wallpaper | Off | Explicitly enables all empty wallpaper. Otherwise, only selected areas are active. |
+| Enable on wallpaper | Off | Minimize your windows by clicking empty wallpaper on the desktop. Click again to restore them. |
 | Monitor scope | All monitors | Uses Windows Show desktop across all monitors. Choose Clicked monitor only to minimize and restore app windows assigned to the clicked monitor. |
 | Allow activation with fullscreen apps | Off | Overrides fullscreen protection. **Warning: enabling this may cause problems in some games, including FPS games.** |
 | Activation mouse button | Left click | Choose Left click or Right click. |
@@ -92,12 +91,9 @@ MIT. See [LICENSE](https://github.com/alisonrsrs/minimize-everywhere/blob/main/L
 - selectionHotkey: Ctrl+Alt+F8
   $name: Open area selector
   $description: "Enter a shortcut, such as Ctrl+Alt+F8 or Ctrl+Shift+F9, then save. Use Ctrl, Alt, Shift or Win with F1 through F12."
-- taskbarButtons: false
-  $name: Independent taskbar buttons
-  $description: Create invisible buttons over your selected taskbar areas. Works without Taskbar Styler or click-through. On first use, confirm the areas in the selector. Select empty space only; these buttons intercept clicks and can cover taskbar controls if your selection overlaps them. Whole-wallpaper activation does not create taskbar buttons.
 - wholeWallpaper: false
-  $name: Use the whole wallpaper
-  $description: Enable explicitly to accept clicks on any empty wallpaper. When disabled, only confirmed selection areas are active. A fresh installation stays inactive until you select an area.
+  $name: Enable on wallpaper
+  $description: Minimize your windows by clicking empty wallpaper on the desktop. Click again to restore them.
 - monitorScope: all
   $name: Monitor scope
   $options:
@@ -169,7 +165,6 @@ static std::wstring SettingText(PCWSTR key) {
 
 struct Options {
     bool wholeWallpaper = false;
-    bool taskbarButtons = false;
     bool clickedMonitor = false, allowFullscreen = false, rightClick = false,
          previewAlwaysVisible = false;
     UINT modifier = 0;
@@ -198,7 +193,6 @@ static bool ParseHexColor(const std::wstring& value, COLORREF& color) {
 static void LoadOptions() {
     options = Options{};
     options.wholeWallpaper = Wh_GetIntSetting(L"wholeWallpaper") != 0;
-    options.taskbarButtons = Wh_GetIntSetting(L"taskbarButtons") != 0;
     options.clickedMonitor = SettingText(L"monitorScope") == L"clicked";
     options.allowFullscreen = Wh_GetIntSetting(L"allowFullscreen") != 0;
     options.rightClick = SettingText(L"mouseButton") == L"right";
@@ -451,15 +445,10 @@ static bool SaveDraft() {
     if (!Store(draft))
         return false;
     areas = draft;
-    if (options.taskbarButtons) {
-        taskbarButtonAreasConfirmed =
-            Wh_SetIntValue(L"taskbarButtonAreasConfirmed", 1) != FALSE;
-        if (!taskbarButtonAreasConfirmed)
-            return false;
-    } else {
-        taskbarButtonAreasConfirmed = false;
-        Wh_SetIntValue(L"taskbarButtonAreasConfirmed", 0);
-    }
+    taskbarButtonAreasConfirmed =
+        Wh_SetIntValue(L"taskbarButtonAreasConfirmed", 1) != FALSE;
+    if (!taskbarButtonAreasConfirmed)
+        return false;
     PublishClickConfiguration();
     return true;
 }
@@ -924,8 +913,7 @@ static LRESULT CALLBACK TaskbarButtonProc(HWND w,
             POINT point{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ClientToScreen(w, &point);
             button->tracking =
-                !hud.load() && options.taskbarButtons &&
-                (msg == WM_RBUTTONDOWN) == options.rightClick &&
+                !hud.load() && (msg == WM_RBUTTONDOWN) == options.rightClick &&
                 MatchingModifier(options.modifier) && InArea(point) &&
                 (options.allowFullscreen || !FullscreenVisible());
             button->origin = point;
@@ -950,7 +938,7 @@ static LRESULT CALLBACK TaskbarButtonProc(HWND w,
             POINT point{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ClientToScreen(w, &point);
             bool activate = button->tracking && !hud.load() &&
-                            options.taskbarButtons &&
+
                             (msg == WM_RBUTTONUP) == options.rightClick &&
                             PtInRect(&button->bounds, point) && InArea(point) &&
                             MatchingModifier(options.modifier);
@@ -1029,8 +1017,8 @@ static void RaiseTaskbarButtons() {
 }
 
 static void RefreshTaskbarButtons() {
-    if (!options.taskbarButtons || !taskbarButtonAreasConfirmed ||
-        !taskbarButtonClassRegistered || hud.load() || areas.empty() ||
+    if (!taskbarButtonAreasConfirmed || !taskbarButtonClassRegistered ||
+        hud.load() || areas.empty() ||
         (!options.allowFullscreen && FullscreenVisible())) {
         ClearTaskbarButtons();
         return;
@@ -1334,7 +1322,7 @@ static DWORD WINAPI Run(void*) {
     if (registered && !previewRegistered)
         Wh_Log(L"Preview shortcut unavailable: %lu", GetLastError());
     UINT_PTR refreshTimer = registered ? SetTimer(nullptr, 0, 500, nullptr) : 0;
-    if (registered && options.taskbarButtons && !taskbarButtonAreasConfirmed)
+    if (registered && !taskbarButtonAreasConfirmed)
         OpenPicker();
     else if (registered && options.previewAlwaysVisible)
         ShowPreview();
@@ -1348,8 +1336,7 @@ static DWORD WINAPI Run(void*) {
             LoadOptions();
             PublishClickConfiguration();
             ClearTaskbarButtons();
-            if (options.taskbarButtons && !taskbarButtonAreasConfirmed &&
-                !hud.load())
+            if (!taskbarButtonAreasConfirmed && !hud.load())
                 OpenPicker();
             RefreshTaskbarButtons();
             fullscreenBlocked = !options.allowFullscreen && FullscreenVisible();
