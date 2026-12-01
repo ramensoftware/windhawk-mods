@@ -2,13 +2,13 @@
 // @id minimize-everywhere
 // @name Minimize everywhere
 // @description Create invisible, configurable click zones around your taskbar to show the desktop and restore your windows.
-// @version 1.0
+// @version 1.1
 // @author alisonrsrs
 // @github https://github.com/alisonrsrs
 // @homepage https://github.com/alisonrsrs/minimize-everywhere
 // @include explorer.exe
 // @architecture x86-64
-// @compilerOptions -lole32 -luuid -lgdi32 -ladvapi32 -ldwmapi
+// @compilerOptions -lole32 -luuid -lgdi32 -ldwmapi -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -20,10 +20,6 @@ Turn empty space around your taskbar into invisible shortcuts for **Show desktop
 This mod was designed for [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) themes that leave empty space around a floating dock. With **Click-through taskbar** enabled in Taskbar Styler, you can use the wallpaper on either side of the dock as a shortcut.
 
 ![Minimize everywhere demonstration](https://raw.githubusercontent.com/alisonrsrs/minimize-everywhere/main/assets/demo.gif)
-
-
-
-
 
 ### Install from Windhawk
 
@@ -51,9 +47,17 @@ This mod was designed for [Windows 11 Taskbar Styler](https://windhawk.net/mods/
 5. Click empty wallpaper inside a saved area to show the desktop. Click again to restore the windows.
 6. Press **Ctrl + Alt + F7** to preview the saved areas. Press it again to hide the preview early.
 
-Confirming an empty selection enables activation on any empty wallpaper. Desktop icons and taskbar controls retain their own actions. Dragging a selection rectangle does not trigger Show desktop.
+A fresh installation is inactive until at least one area is selected and confirmed. Resetting and confirming an empty selection disables the click action. Enable **Use the whole wallpaper** explicitly to activate all empty wallpaper. Desktop icons and taskbar controls retain their own actions. Dragging a selection rectangle does not trigger Show desktop.
 
 In **Clicked monitor only** mode, the mod restores the windows minimized by its previous click on that monitor. Windows that were already minimized are excluded.
+
+## Related mods
+
+[Click on empty taskbar space](https://windhawk.net/mods/taskbar-empty-space-clicks) configures actions on the taskbar window. Minimize everywhere receives clicks on the desktop wallpaper, including wallpaper exposed by Click-through taskbar. Its visual editor supports multiple arbitrary, resolution-aware regions across monitors and a configurable preview. These desktop regions and their editor are the reason for this separate mod.
+
+[Win+D per monitor](https://windhawk.net/mods/win-d-per-monitor) provides a keyboard-based, per-monitor desktop action. The clicked-monitor setting here applies that scope to the user-defined wallpaper click areas.
+
+Taskbar hit testing remains the responsibility of the taskbar and its styling mods. If a transparent area still belongs to the taskbar window, desktop clicks cannot reach this mod.
 
 ## Configuration
 
@@ -62,6 +66,7 @@ Change these options in the mod's **Settings** tab and click **Save** to apply t
 | Setting | Default | Description |
 | --- | --- | --- |
 | Open area selector | Ctrl + Alt + F8 | Opens the visual selection menu. Use Ctrl, Alt, Shift, or Win with F1 through F12. |
+| Use the whole wallpaper | Off | Explicitly enables all empty wallpaper. Otherwise, only selected areas are active. |
 | Monitor scope | All monitors | Uses Windows Show desktop across all monitors. Choose Clicked monitor only to minimize and restore app windows assigned to the clicked monitor. |
 | Allow activation with fullscreen apps | Off | Overrides fullscreen protection. **Warning: enabling this may cause problems in some games, including FPS games.** |
 | Activation mouse button | Left click | Choose Left click or Right click. |
@@ -76,7 +81,7 @@ Change these options in the mod's **Settings** tab and click **Save** to apply t
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/alisonrsrs/minimize-everywhere/blob/main/LICENSE).
 
 */
 // ==/WindhawkModReadme==
@@ -86,6 +91,9 @@ MIT. See [LICENSE](LICENSE).
 - selectionHotkey: Ctrl+Alt+F8
   $name: Open area selector
   $description: "Enter a shortcut, such as Ctrl+Alt+F8 or Ctrl+Shift+F9, then save. Use Ctrl, Alt, Shift or Win with F1 through F12."
+- wholeWallpaper: false
+  $name: Use the whole wallpaper
+  $description: Enable explicitly to accept clicks on any empty wallpaper. When disabled, only confirmed selection areas are active. A fresh installation stays inactive until you select an area.
 - monitorScope: all
   $name: Monitor scope
   $options:
@@ -136,8 +144,10 @@ MIT. See [LICENSE](LICENSE).
 #include <dwmapi.h>
 #include <shldisp.h>
 #include <shobjidl.h>
-#include <windows.h>
 #include <windowsx.h>
+#include <windhawk_utils.h>
+#include <atomic>
+#include <memory>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -154,6 +164,7 @@ static std::wstring SettingText(PCWSTR key) {
 }
 
 struct Options {
+    bool wholeWallpaper = false;
     bool clickedMonitor = false, allowFullscreen = false, rightClick = false,
          previewAlwaysVisible = false;
     UINT modifier = 0;
@@ -181,6 +192,7 @@ static bool ParseHexColor(const std::wstring& value, COLORREF& color) {
 
 static void LoadOptions() {
     options = Options{};
+    options.wholeWallpaper = Wh_GetIntSetting(L"wholeWallpaper") != 0;
     options.clickedMonitor = SettingText(L"monitorScope") == L"clicked";
     options.allowFullscreen = Wh_GetIntSetting(L"allowFullscreen") != 0;
     options.rightClick = SettingText(L"mouseButton") == L"right";
@@ -206,15 +218,11 @@ static void LoadOptions() {
 }
 
 static HANDLE threadHandle, stopEvent, settingsEvent;
-static HHOOK mouseHook;
-static POINT origin;
-static bool tracking;
+static std::atomic<DWORD> workerThreadId{0};
 static const UINT toggleMessage = WM_APP + 62;
-static const UINT rightToggleMessage = WM_APP + 63;
-static constexpr ULONG_PTR replayMarker = 0x4d455243;
 
 static const wchar_t hudClass[] = L"WallpaperShowDesktop.AreaPicker";
-static HWND hud;
+static std::atomic<HWND> hud{nullptr};
 static RECT box{};
 struct Area {
     std::wstring display;
@@ -222,6 +230,18 @@ struct Area {
     RECT basis, bounds;
 };
 static std::vector<Area> areas, draft;
+struct ClickConfiguration {
+    Options options;
+    std::vector<Area> areas;
+};
+static std::shared_ptr<const ClickConfiguration> clickConfiguration;
+
+static void PublishClickConfiguration() {
+    std::atomic_store(&clickConfiguration,
+                      std::make_shared<const ClickConfiguration>(
+                          ClickConfiguration{options, areas}));
+}
+
 static POINT anchor;
 static bool drawing;
 static HINSTANCE instance;
@@ -282,7 +302,7 @@ static BOOL CALLBACK CollectPreviewRects(HMONITOR monitor,
     if (!GetMonitorInfoW(monitor, &m))
         return TRUE;
     auto& rects = *reinterpret_cast<std::vector<RECT>*>(param);
-    if (areas.empty())
+    if (options.wholeWallpaper)
         rects.push_back(m.rcMonitor);
     else
         for (const auto& area : areas)
@@ -292,6 +312,8 @@ static BOOL CALLBACK CollectPreviewRects(HMONITOR monitor,
 }
 
 static void ShowPreview() {
+    if (!options.wholeWallpaper && areas.empty())
+        return;
     if (previewWindow) {
         if (!options.previewAlwaysVisible)
             HidePreview();
@@ -383,13 +405,13 @@ static void ShowPreview() {
     ReleaseDC(nullptr, dc);
 }
 
-static bool InArea(POINT p) {
-    if (areas.empty())
+static bool InConfiguredArea(POINT p, const ClickConfiguration& config) {
+    if (config.options.wholeWallpaper)
         return true;
     MONITORINFOEXW m{sizeof(m)};
     if (!GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONULL), &m))
         return false;
-    for (const auto& area : areas) {
+    for (const auto& area : config.areas) {
         if (area.display != m.szDevice)
             continue;
         RECT r = MapBounds(area, m);
@@ -397,6 +419,10 @@ static bool InArea(POINT p) {
             return true;
     }
     return false;
+}
+
+static bool InArea(POINT p) {
+    return InConfiguredArea(p, ClickConfiguration{options, areas});
 }
 
 static bool Store(const std::vector<Area>& items) {
@@ -416,6 +442,7 @@ static bool SaveDraft() {
     if (!Store(draft))
         return false;
     areas = draft;
+    PublishClickConfiguration();
     return true;
 }
 
@@ -728,7 +755,6 @@ static void OpenPicker() {
     confirmButton = {mid + 4, unit + 8, mid + 4 * unit, 2 * unit + 8};
     resetButton = {mid - 2 * unit, confirmButton.bottom + 8, mid + 2 * unit,
                    confirmButton.bottom + 8 + unit};
-    tracking = false;
     drawing = false;
     hud = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
                           hudClass, L"Wallpaper click area", WS_POPUP, r.left,
@@ -745,31 +771,6 @@ static void OpenPicker() {
 static bool ClassIs(HWND h, PCWSTR name) {
     wchar_t cls[100]{};
     return GetClassNameW(h, cls, ARRAYSIZE(cls)) && wcscmp(cls, name) == 0;
-}
-
-static bool EmptyDesktop(POINT point, bool checkIcon) {
-    HWND h = WindowFromPoint(point), root = GetAncestor(h, GA_ROOT);
-    if (!ClassIs(root, L"Progman") && !ClassIs(root, L"WorkerW"))
-        return false;
-    if (ClassIs(h, L"SysListView32")) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(h, &pid);
-        if (pid != GetCurrentProcessId())
-            return false;
-        // Taskbar side strips lie outside the desktop icon work area.
-        MONITORINFO mi{sizeof(mi)};
-        if (GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST),
-                            &mi) &&
-            !PtInRect(&mi.rcWork, point))
-            return true;
-        if (!checkIcon)
-            return true;
-        LVHITTESTINFO hit{};
-        hit.pt = point;
-        ScreenToClient(h, &hit.pt);
-        return SendMessageW(h, LVM_HITTEST, 0, (LPARAM)&hit) == -1;
-    }
-    return h == root || ClassIs(h, L"SHELLDLL_DefView");
 }
 
 static bool AppWindow(HWND w) {
@@ -849,7 +850,7 @@ static void ToggleMonitor(POINT point) {
     minimizedGroups.push_back(std::move(next));
 }
 
-static bool MatchingModifier() {
+static bool MatchingModifier(UINT expected) {
     UINT held = 0;
     if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
         held |= MOD_CONTROL;
@@ -859,94 +860,123 @@ static bool MatchingModifier() {
         held |= MOD_SHIFT;
     if ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000)
         held |= MOD_WIN;
-    return held == options.modifier;
+    return held == expected;
 }
 
-static bool swallowRightUp = false;
+struct DesktopWindow {
+    HWND window;
+    std::atomic<bool> alive{true};
+    bool tracking = false;
+    bool rightSequence = false;
+    POINT origin{};
+    std::shared_ptr<const ClickConfiguration> config;
+    explicit DesktopWindow(HWND h) : window(h) {}
+};
+static std::vector<std::unique_ptr<DesktopWindow>> desktopWindows;
 static bool fullscreenBlocked = false;
 
-static LRESULT CALLBACK Mouse(int code, WPARAM msg, LPARAM param) {
-    if (code == HC_ACTION &&
-        reinterpret_cast<MSLLHOOKSTRUCT*>(param)->dwExtraInfo == replayMarker)
-        return CallNextHookEx(nullptr, code, msg, param);
-    if (code == HC_ACTION && msg == WM_RBUTTONUP && swallowRightUp) {
-        swallowRightUp = false;
-        POINT p = ((MSLLHOOKSTRUCT*)param)->pt;
-        bool activate = tracking && !hud && !fullscreenBlocked &&
-                        MatchingModifier() && InArea(p) &&
-                        EmptyDesktop(p, false);
-        tracking = false;
-        if (activate)
-            PostThreadMessageW(GetCurrentThreadId(), rightToggleMessage, p.x,
-                               p.y);
-        return 1;
-    }
-    UINT down = options.rightClick ? WM_RBUTTONDOWN : WM_LBUTTONDOWN;
-    UINT up = options.rightClick ? WM_RBUTTONUP : WM_LBUTTONUP;
-    if (!hud && code == HC_ACTION && (msg == down || tracking)) {
-        POINT p = ((MSLLHOOKSTRUCT*)param)->pt;
-        if (msg == down) {
-            tracking = !fullscreenBlocked && MatchingModifier() && InArea(p) &&
-                       EmptyDesktop(p, false);
-            origin = p;
-            if (options.rightClick && tracking) {
-                swallowRightUp = true;
-                return 1;
-            }
-        } else if (msg == WM_MOUSEMOVE &&
-                   (abs(p.x - origin.x) > GetSystemMetrics(SM_CXDRAG) / 2 ||
-                    abs(p.y - origin.y) > GetSystemMetrics(SM_CYDRAG) / 2)) {
-            tracking = false;
-        } else if (msg == up) {
-            tracking = false;
-            if (MatchingModifier() && InArea(p) && EmptyDesktop(p, false))
-                PostThreadMessageW(GetCurrentThreadId(), toggleMessage, p.x,
-                                   p.y);
-        } else if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN ||
-                   msg == WM_MBUTTONDOWN)
-            tracking = false;
-    }
-    return CallNextHookEx(nullptr, code, msg, param);
+// Called on the desktop window's own thread. Hit testing is local to that
+// thread; expensive work is queued to the separate worker.
+static bool EmptyDesktopPoint(HWND w, POINT client) {
+    if (!ClassIs(w, L"SysListView32"))
+        return true;
+    LVHITTESTINFO hit{};
+    hit.pt = client;
+    return SendMessageW(w, LVM_HITTEST, 0, reinterpret_cast<LPARAM>(&hit)) ==
+           -1;
 }
 
-static void RefreshDockRegion() {
-    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-    RECT window{}, region{};
-    if (!tray || !GetWindowRect(tray, &window) ||
-        GetWindowRgnBox(tray, &region) != SIMPLEREGION)
-        return;
-    const LONG width = window.right - window.left,
-               height = window.bottom - window.top;
-    if (width <= height || height <= 0 || region.left || region.top ||
-        region.right != width || region.bottom != height + 1)
-        return;
-    constexpr auto key =
-        L"SOFTWARE\\Windhawk\\Engine\\Mods\\windows-11-taskbar-styler";
-    DWORD disabled = 0, bytes = sizeof(disabled);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, key, L"Disabled", RRF_RT_REG_DWORD,
-                     nullptr, &disabled, &bytes) != ERROR_SUCCESS ||
-        disabled)
-        return;
-    constexpr auto settings =
-        L"SOFTWARE\\Windhawk\\Engine\\Mods\\windows-11-taskbar-"
-        L"styler\\Settings";
-    DWORD enabled = 0;
-    bytes = sizeof(enabled);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, settings, L"clickThroughTaskbar",
-                     RRF_RT_REG_DWORD, nullptr, &enabled, &bytes) ||
-        !enabled)
-        return;
-    wchar_t theme[64]{};
-    bytes = sizeof(theme);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, settings, L"theme", RRF_RT_REG_SZ,
-                     nullptr, theme, &bytes) ||
-        wcscmp(theme, L"TaskbarXII"))
-        return;
-    // The styler can take over a full-window region but skips an oversized one.
-    HRGN full = CreateRectRgn(0, 0, width, height);
-    if (full && !SetWindowRgn(tray, full, TRUE))
-        DeleteObject(full);
+static LRESULT CALLBACK
+DesktopSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR data) {
+    auto& state = *reinterpret_cast<DesktopWindow*>(data);
+    if (msg == WM_NCDESTROY) {
+        state.alive = false;
+        return DefSubclassProc(w, msg, wp, lp);
+    }
+    if (msg == WM_CAPTURECHANGED || msg == WM_CANCELMODE) {
+        state.tracking = false;
+        return DefSubclassProc(w, msg, wp, lp);
+    }
+    if (msg != WM_LBUTTONDOWN && msg != WM_RBUTTONDOWN && msg != WM_LBUTTONUP &&
+        msg != WM_RBUTTONUP && msg != WM_MOUSEMOVE)
+        return DefSubclassProc(w, msg, wp, lp);
+    POINT client{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+    POINT screen = client;
+    ClientToScreen(w, &screen);
+    if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
+        auto config = std::atomic_load(&clickConfiguration);
+        state.tracking = false;
+        state.rightSequence = false;
+        state.config.reset();
+        bool right = msg == WM_RBUTTONDOWN;
+        if (!hud.load() && config && right == config->options.rightClick &&
+            MatchingModifier(config->options.modifier) &&
+            InConfiguredArea(screen, *config) && EmptyDesktopPoint(w, client)) {
+            state.config = config;
+            state.origin = screen;
+            state.tracking = true;
+            state.rightSequence = right;
+            if (right)
+                return 0;
+        }
+    } else if (msg == WM_MOUSEMOVE && state.tracking) {
+        if (abs(screen.x - state.origin.x) > GetSystemMetrics(SM_CXDRAG) / 2 ||
+            abs(screen.y - state.origin.y) > GetSystemMetrics(SM_CYDRAG) / 2)
+            state.tracking = false;
+    } else if (msg == WM_LBUTTONUP || msg == WM_RBUTTONUP) {
+        bool right = msg == WM_RBUTTONUP;
+        bool consume = right && state.rightSequence;
+        bool activate = state.tracking && state.config &&
+                        right == state.config->options.rightClick &&
+                        !hud.load() &&
+                        std::atomic_load(&clickConfiguration) == state.config &&
+                        MatchingModifier(state.config->options.modifier) &&
+                        InConfiguredArea(screen, *state.config) &&
+                        EmptyDesktopPoint(w, client);
+        state.tracking = false;
+        state.rightSequence = false;
+        state.config.reset();
+        if (activate)
+            PostThreadMessageW(workerThreadId.load(), toggleMessage, screen.x,
+                               screen.y);
+        if (consume)
+            return 0;
+    }
+    return DefSubclassProc(w, msg, wp, lp);
 }
+
+static void AttachDesktopWindow(HWND w) {
+    if (!w)
+        return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid != GetCurrentProcessId())
+        return;
+    for (const auto& item : desktopWindows)
+        if (item->alive && item->window == w)
+            return;
+    auto state = std::make_unique<DesktopWindow>(w);
+    if (WindhawkUtils::SetWindowSubclassFromAnyThread(
+            w, DesktopSubclass, reinterpret_cast<DWORD_PTR>(state.get())))
+        desktopWindows.push_back(std::move(state));
+}
+
+static BOOL CALLBACK FindDesktop(HWND root, LPARAM) {
+    if (!ClassIs(root, L"Progman") && !ClassIs(root, L"WorkerW"))
+        return TRUE;
+    HWND defView = FindWindowExW(root, nullptr, L"SHELLDLL_DefView", nullptr);
+    if (defView) {
+        AttachDesktopWindow(defView);
+        AttachDesktopWindow(
+            FindWindowExW(defView, nullptr, L"SysListView32", nullptr));
+    }
+    return TRUE;
+}
+
+static void RefreshDesktopWindows() {
+    EnumWindows(FindDesktop, 0);
+}
+
 static bool ParseShortcut(std::wstring text, UINT& modifiers, UINT& key) {
     text.erase(std::remove_if(text.begin(), text.end(),
                               [](wchar_t c) { return iswspace(c); }),
@@ -1014,7 +1044,7 @@ static DWORD WINAPI Run(void*) {
     HINSTANCE module = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&Mouse), &module);
+                       reinterpret_cast<LPCWSTR>(&Run), &module);
     while (WaitForSingleObject(stopEvent, 250) == WAIT_TIMEOUT) {
         HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
         DWORD owner = 0;
@@ -1022,13 +1052,19 @@ static DWORD WINAPI Run(void*) {
             GetWindowThreadProcessId(tray, &owner);
         if (!owner)
             continue;
-        if (owner == GetCurrentProcessId())
-            mouseHook = SetWindowsHookExW(WH_MOUSE_LL, Mouse, module, 0);
+        if (owner != GetCurrentProcessId()) {
+            CoUninitialize();
+            if (dpi)
+                setDpi(dpi);
+            return 0;
+        }
         break;
     }
     instance = module;
+    workerThreadId = GetCurrentThreadId();
     LoadAreas();
     LoadOptions();
+    PublishClickConfiguration();
     fullscreenBlocked = !options.allowFullscreen && FullscreenVisible();
     hudFont = CreateFontW(-MulDiv(18, GetDeviceCapsForHud(), 72), 0, 0, 0,
                           FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0,
@@ -1038,7 +1074,8 @@ static DWORD WINAPI Run(void*) {
     cls.hInstance = module;
     cls.lpszClassName = hudClass;
     cls.hCursor = LoadCursorW(nullptr, IDC_CROSS);
-    bool registered = mouseHook && RegisterClassW(&cls);
+    bool registered = RegisterClassW(&cls) != 0;
+    RefreshDesktopWindows();
     UINT modifiers = 0, shortcutKey = 0;
     ReadShortcut(modifiers, shortcutKey);
     bool hotkey = registered &&
@@ -1052,20 +1089,18 @@ static DWORD WINAPI Run(void*) {
         RegisterHotKey(nullptr, previewHotkeyId, previewModifiers, previewKey);
     if (registered && !previewRegistered)
         Wh_Log(L"Preview shortcut unavailable: %lu", GetLastError());
-    UINT_PTR dockTimer = mouseHook ? SetTimer(nullptr, 0, 500, nullptr) : 0;
-    if (mouseHook)
-        RefreshDockRegion();
-    if (mouseHook && options.previewAlwaysVisible)
+    UINT_PTR dockTimer = registered ? SetTimer(nullptr, 0, 500, nullptr) : 0;
+    if (registered && options.previewAlwaysVisible)
         ShowPreview();
     HANDLE events[]{stopEvent, settingsEvent};
-    while (mouseHook) {
+    while (registered) {
         DWORD wait =
             MsgWaitForMultipleObjects(2, events, FALSE, INFINITE, QS_ALLINPUT);
         if (wait == WAIT_OBJECT_0 || wait == WAIT_FAILED)
             break;
         if (wait == WAIT_OBJECT_0 + 1) {
-            tracking = false;
             LoadOptions();
+            PublishClickConfiguration();
             fullscreenBlocked = !options.allowFullscreen && FullscreenVisible();
             HidePreview();
             UINT nextPreviewModifiers = 0, nextPreviewKey = 0;
@@ -1112,7 +1147,7 @@ static DWORD WINAPI Run(void*) {
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
             if (!m.hwnd && m.message == WM_TIMER && dockTimer &&
                 m.wParam == dockTimer) {
-                RefreshDockRegion();
+                RefreshDesktopWindows();
                 fullscreenBlocked =
                     !options.allowFullscreen && FullscreenVisible();
                 if (previewWindow && (fullscreenBlocked || hud ||
@@ -1149,30 +1184,10 @@ static DWORD WINAPI Run(void*) {
                 ShowPreview();
                 continue;
             }
-            if ((m.message == toggleMessage ||
-                 m.message == rightToggleMessage) &&
-                !m.hwnd) {
+            if (m.message == toggleMessage && !m.hwnd) {
                 POINT release{(LONG)m.wParam, (LONG)m.lParam};
                 if (hud || !InArea(release))
                     continue;
-                if (!EmptyDesktop(release, true)) {
-                    // Return a configured right click on a desktop icon to
-                    // Explorer.
-                    POINT cursor{};
-                    GetCursorPos(&cursor);
-                    if (m.message == rightToggleMessage &&
-                        cursor.x == release.x && cursor.y == release.y) {
-                        INPUT input[2]{};
-                        for (auto& event : input) {
-                            event.type = INPUT_MOUSE;
-                            event.mi.dwExtraInfo = replayMarker;
-                        }
-                        input[0].mi.dwFlags = MOUSEEVENTF_RIGHTDOWN;
-                        input[1].mi.dwFlags = MOUSEEVENTF_RIGHTUP;
-                        SendInput(2, input, sizeof(INPUT));
-                    }
-                    continue;
-                }
                 if (!options.allowFullscreen && FullscreenVisible())
                     continue;
                 if (options.clickedMonitor) {
@@ -1205,8 +1220,14 @@ static DWORD WINAPI Run(void*) {
         UnregisterHotKey(nullptr, previewHotkeyId);
     if (registered)
         UnregisterClassW(hudClass, module);
-    if (mouseHook)
-        UnhookWindowsHookEx(mouseHook);
+    for (const auto& state : desktopWindows)
+        if (state->alive)
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(state->window,
+                                                             DesktopSubclass);
+    desktopWindows.clear();
+    std::atomic_store(&clickConfiguration,
+                      std::shared_ptr<const ClickConfiguration>{});
+    workerThreadId = 0;
     CoUninitialize();
     if (dpi)
         setDpi(dpi);
