@@ -1,3 +1,7 @@
+## 1.3.1 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f4e22d29f39357eaf22c4631924c7456b6f8be45/mods/twinkle-brightness.wh.cpp))
+
+* Fixed: the tray icon's place in the visible tray area is kept after a restart. If the taskbar wasn't ready when the mod started at sign-in, Windows mixed the icon up with Windhawk's own tray icon: they moved together, and the icon went back to the hidden icons area.
+
 ## 1.3.0 ([Nov 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4518a79f6bdb423a720d369ed2f80c573ed8f376/mods/twinkle-brightness.wh.cpp))
 
 * New hotkey action "Cycle through levels": each press goes to the next level of a list such as `20, 50, 100`, and after the last one back to the first. Combined with the hotkey's display setting, it gives one hotkey per monitor, for example on Stream Deck buttons.

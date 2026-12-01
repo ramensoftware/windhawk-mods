@@ -2,12 +2,27 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-01T11:04:49.000Z</updated>
+    <updated>2026-12-01T14:01:51.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Visible Wallpaper without explorer.exe 1.0]]></title>
+        <id>https://windhawk.net/mods/visible-wallpaper-without-explorer-exe#f939465a6e9ead534a9cc62b5d69ef5e3f74bc4b</id>
+        <link href="https://windhawk.net/mods/visible-wallpaper-without-explorer-exe"/>
+        <updated>2026-12-01T14:01:51.000Z</updated>
+        <content type="html"><![CDATA[<h1>Visible Wallpaper without explorer.exe</h1>
+<p>This mod restores the behavior of Windows 7 and prior where the wallpaper will still be shown even without explorer.exe. I don't know why somebody needs a mod like this, maybe for transformations or something similar.</p>
+<p>Screenshot:</p>
+<p><img src="https://raw.githubusercontent.com/RandomGuy5747/windhawk-preview/refs/heads/main/preview2.PNG" alt="preview"></p>
+]]></content>
+        <author>
+            <name>RandomGuy5747</name>
+            <uri>https://github.com/RandomGuy5747</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Chrome MRU Ctrl+Tab 1.0.0]]></title>
         <id>https://windhawk.net/mods/chrome-mru-ctrl-tab#3c8fdd079c1f78a4c7a84b36f24a071f9dd2ceff</id>
@@ -1221,72 +1236,6 @@ the mouse never crosses, even when pushing.</li>
         <author>
             <name>voide61</name>
             <uri>https://github.com/voide61</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Wheel Context Menu 0.1]]></title>
-        <id>https://windhawk.net/mods/wheel-context-menu#82bc0257b0da0d01b8e7c336cc0ff5531c2c979b</id>
-        <link href="https://windhawk.net/mods/wheel-context-menu"/>
-        <updated>2026-11-27T05:03:30.000Z</updated>
-        <content type="html"><![CDATA[<h1>Wheel Context Menu</h1>
-<p>Shows classic (Win32) context menus as a half wheel around the cursor. The
-item on the centre line, or the one under the cursor, is highlighted; items
-fade out toward the top and bottom of the arc.</p>
-<p><img src="https://raw.githubusercontent.com/JohhannasReyn/Wheel-Context-Menu/main/images/demo.gif" alt="Wheel Context Menu in use"></p>
-<h2>Using it</h2>
-<p><strong>Mouse</strong></p>
-<ul>
-<li>Scroll inside the wheel to step one item. Scroll outside it to dismiss.</li>
-<li>Optional &quot;Tilt to spin&quot;: move above or below the centre band to spin the
-wheel, faster the further you go.</li>
-<li>Click a label to choose it. A click on empty space inside the wheel
-chooses the highlighted item by default; that can be changed to do
-nothing, close the menu, or go back out of a submenu. Click outside to
-dismiss.</li>
-<li>Press and pull a label to rearrange. The order is remembered for that menu.</li>
-<li>Right-click inside the wheel for the standard menu.</li>
-</ul>
-<p><strong>Keyboard</strong></p>
-<ul>
-<li>Type a name to jump to it. Up / Down step, Left / Right jump to the ends.</li>
-<li>Enter chooses, Backspace goes back, Esc closes.</li>
-</ul>
-<p><strong>Shape</strong> can be changed from the wheel to a straight menu that keeps every
-feature: &quot;List&quot; is a regular box, &quot;Sliding list&quot; is the wheel straightened
-into a column.</p>
-<p><strong>Last choice note</strong> (off by default) shows what you last chose from a
-wheel, and how long ago, as a greyed entry at the top or bottom of the list
-or in the centre of the wheel. Handy after an accidental click.</p>
-<p><strong>Menu options</strong> (last entry in the menu) changes most settings on the
-spot. A change made there holds until you next change the mod's settings in
-Windhawk, which then take over again.</p>
-<h2>Windows 11</h2>
-<p>Explorer's modern context menu is not a classic menu, so the wheel only
-appears where the classic one would: after &quot;Show more options&quot;, with
-Shift + right-click, or everywhere if you restore the classic menu (for
-example with the &quot;Classic context menu on Windows 11&quot; mod).</p>
-<h2>Other programs</h2>
-<p>Only <code>explorer.exe</code> is targeted by default. Any program that shows classic
-menus through <code>TrackPopupMenu</code> can be added from the mod's Advanced tab.
-Programs that draw their own menus (browsers, Office, most Electron apps)
-are not affected. A program that is not per-monitor DPI aware may misjudge
-clicks on a scaled display.</p>
-<h2>Other context menu mods</h2>
-<p>Mods that replace the same menus, such as Custom Cached Context Menu, hook
-the same functions. With two of them enabled, whichever hook runs first
-takes the menu, so use one at a time.</p>
-<h2>Known limits</h2>
-<ul>
-<li>A menu whose top level has owner-drawn items with no readable text is
-shown as the standard menu instead. Inside a submenu such items show as
-&quot;Item N&quot;.</li>
-<li>Menu icons are not shown.</li>
-<li>Stacked submenus can run past the screen edge when a menu is deep.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Johhannas Reyn</name>
-            <uri>https://github.com/JohhannasReyn</uri>
         </author>
     </entry>
 </feed>
