@@ -2,7 +2,7 @@
 // @id minimize-everywhere
 // @name Minimize everywhere
 // @description Create invisible, configurable click zones around your taskbar to show the desktop and restore your windows.
-// @version 1.3
+// @version 1.4
 // @author alisonrsrs
 // @github https://github.com/alisonrsrs
 // @homepage https://github.com/alisonrsrs/minimize-everywhere
@@ -40,14 +40,15 @@ This mod was designed to be used with [Windows 11 Taskbar Styler](https://windha
 
 ## How to use
 
-1. Enable the mod in Windhawk. On first use, the selector opens and the buttons remain inactive until you confirm the areas. No additional activation setting or click-through mod is needed. Keep your selections away from taskbar icons, Start, search, the clock, and other controls: invisible buttons receive clicks inside their rectangles.
-2. Move the pointer to the monitor you want to configure and press **Ctrl + Alt + F8** to open the area selector.
-3. Drag a rectangle over each empty area you want to use. A thin white frame marks the taskbar bounds, and blue outlines show the selected areas.
-4. Click **Confirm** to save, or **Cancel** to discard the current edits. **Reset** clears the draft selection. **Backspace** removes the last rectangle.
-5. Click empty wallpaper inside a saved area to show the desktop. Click again to restore the windows.
-6. Press **Ctrl + Alt + F7** to preview the saved areas. Press it again to hide the preview early.
+With the mod enabled in Windhawk:
 
-A fresh installation is inactive until at least one area is selected and confirmed. Resetting and confirming an empty selection disables the click action. Enable **Enable on wallpaper** explicitly to activate all empty wallpaper. Invisible taskbar buttons intercept clicks inside their selected rectangles, so select empty taskbar space only. Outside those rectangles, taskbar controls and desktop icons retain their own actions. Whole-wallpaper activation does not create taskbar buttons without confirmed areas. Dragging a selection rectangle does not trigger Show desktop.
+1. Move the pointer to the monitor you want to configure and press **Ctrl + Alt + F8** to open the area selector. This is the default shortcut; you can change it in the mod's **Settings**.
+2. Drag a rectangle over each empty area you want to use. A thin white frame marks the taskbar bounds, and blue outlines show the selected areas. Keep your selections away from taskbar icons, Start, search, the clock, and other controls.
+3. Click **Confirm** to save and activate the selected areas, or **Cancel** to discard the current edits. **Reset** clears the draft selection. **Backspace** removes the last rectangle.
+4. Click inside a saved area to show the desktop. Click again to restore the windows.
+5. Press **Ctrl + Alt + F7** to preview the saved areas. Press it again to hide the preview early. This shortcut can also be changed in **Settings**.
+
+A fresh installation is inactive until at least one area is selected and confirmed. Resetting and confirming an empty selection disables the click action. Turn on **Enable on wallpaper** to activate all empty wallpaper. Invisible taskbar buttons intercept clicks inside their selected rectangles, so select empty taskbar space only. Outside those rectangles, taskbar controls and desktop icons retain their own actions. Whole-wallpaper activation does not create taskbar buttons without confirmed areas. Dragging a selection rectangle does not trigger Show desktop.
 
 In **Clicked monitor only** mode, the mod restores the windows minimized by its previous click on that monitor. Windows that were already minimized are excluded.
 
