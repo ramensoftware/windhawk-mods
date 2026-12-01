@@ -17,9 +17,9 @@
 
 Automatically hides desktop icons when you're not using the desktop and smoothly reveals them with a fade or ripple when you are.
 
-![Demo](https://raw.githubusercontent.com/HeyOkay/SmoothDesktopAutoHide/e3dbef46a6b94083301ccb6f2ba49e5b1493a516/assets/ripple-demo.gif)
+![Demo](https://raw.githubusercontent.com/HeyOkay/SmoothDesktopAutoHide/ce57ace13075e6360b75959a301553bb6703e25b/assets/ripple-demo-short.gif)
 
-*Ripple appearance and hiding from the center and four corners of a desktop filled with neutral Windows icons.*
+*Ripple appearance and hiding from the top-left and bottom-right corners of a desktop filled with neutral Windows icons.*
 
 ![Fade and drag-and-drop demo](https://raw.githubusercontent.com/HeyOkay/SmoothDesktopAutoHide/e3dbef46a6b94083301ccb6f2ba49e5b1493a516/assets/demo.gif)
 
@@ -47,14 +47,14 @@ The desktop icon list remains the native Explorer control and handles clicks, se
 
 ## Settings
 
-- **Enable Auto-hide** — hide icons automatically after leaving the desktop. When off, icons start visible and are hidden only by double-clicking empty desktop.
-- **Hide after seconds** — delay before icons are hidden (1–60, default 5).
-- **Animation duration (ms)** — fade or per-icon Ripple duration (50–1000, default 250).
-- **Effect** — Fade (default) or Ripple. Ripple requires DirectComposition; unsupported layouts use Fade.
-- **Ripple spread (ms)** — delay across the wave (0–1500, default 380).
-- **Ripple minimum scale (%)** — smallest icon scale (10–100, default 55).
-- **Left clicks to show** — single or double, default single.
-- **Reveal on desktop activation** — reveal on Win+D, the taskbar Show desktop button, and minimizing the last window (default enabled).
+- **Enable Auto-hide** вЂ” hide icons automatically after leaving the desktop. When off, icons start visible and are hidden only by double-clicking empty desktop.
+- **Hide after seconds** вЂ” delay before icons are hidden (1вЂ“60, default 5).
+- **Animation duration (ms)** вЂ” fade or per-icon Ripple duration (50вЂ“1000, default 250).
+- **Effect** вЂ” Fade (default) or Ripple. Ripple requires DirectComposition; unsupported layouts use Fade.
+- **Ripple spread (ms)** вЂ” delay across the wave (0вЂ“1500, default 380).
+- **Ripple minimum scale (%)** вЂ” smallest icon scale (10вЂ“100, default 55).
+- **Left clicks to show** вЂ” single or double, default single.
+- **Reveal on desktop activation** вЂ” reveal on Win+D, the taskbar Show desktop button, and minimizing the last window (default enabled).
 
 ## Credits
 
