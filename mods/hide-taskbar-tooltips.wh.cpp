@@ -2,7 +2,7 @@
 // @id              hide-taskbar-tooltips
 // @name            Hide Taskbar Tooltips
 // @description     Suppresses native Windows 11 XAML hover tooltips in Explorer, with selective area filtering and optional hover delay tuning.
-// @version         1.4.0
+// @version         1.4.1
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @include         explorer.exe
@@ -88,17 +88,19 @@ If you find this mod useful, you can support its development and maintenance:
 
 #include <inspectable.h>
 #include <roapi.h>
+#include <weakreference.h>
 #include <windows.h>
 #include <winstring.h>
 #include <wrl/client.h>
 #include <wrl/wrappers/corewrappers.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <string_view>
-#include <unordered_set>
+#include <unordered_map>
 
 using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::Wrappers::HString;
@@ -276,11 +278,94 @@ static std::wstring_view GetStringView(const HString& str) {
     return raw ? std::wstring_view(raw, len) : std::wstring_view{};
 }
 
+struct ThreadStaticsEntry {
+    DWORD threadId{0};
+    ComPtr<IVisualTreeHelperStaticsAbi> visualTreeHelper;
+    ComPtr<IAutomationPropertiesStaticsAbi> automationProps;
+};
+
+static constexpr size_t kMaxThreadStatics = 16;
+static std::array<ThreadStaticsEntry, kMaxThreadStatics>
+    s_threadStaticsCache{};
+static size_t s_threadStaticsCount = 0;
+static std::mutex s_threadStaticsMutex;
+
 static ComPtr<IVisualTreeHelperStaticsAbi> GetVisualTreeHelperStatics() {
+    const DWORD tid = GetCurrentThreadId();
+    {
+        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
+        for (size_t i = 0; i < s_threadStaticsCount; i++) {
+            if (s_threadStaticsCache[i].threadId == tid &&
+                s_threadStaticsCache[i].visualTreeHelper) {
+                return s_threadStaticsCache[i].visualTreeHelper;
+            }
+        }
+    }
+
     ComPtr<IVisualTreeHelperStaticsAbi> spStatics;
-    RoGetActivationFactory(
-        HStringReference(L"Windows.UI.Xaml.Media.VisualTreeHelper").Get(),
-        kIID_IVisualTreeHelperStatics, &spStatics);
+    if (FAILED(RoGetActivationFactory(
+            HStringReference(L"Windows.UI.Xaml.Media.VisualTreeHelper").Get(),
+            kIID_IVisualTreeHelperStatics, &spStatics)) ||
+        !spStatics) {
+        return nullptr;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
+        for (size_t i = 0; i < s_threadStaticsCount; i++) {
+            if (s_threadStaticsCache[i].threadId == tid) {
+                s_threadStaticsCache[i].visualTreeHelper = spStatics;
+                return spStatics;
+            }
+        }
+        if (s_threadStaticsCount < kMaxThreadStatics) {
+            s_threadStaticsCache[s_threadStaticsCount].threadId = tid;
+            s_threadStaticsCache[s_threadStaticsCount].visualTreeHelper =
+                spStatics;
+            s_threadStaticsCount++;
+        }
+    }
+    return spStatics;
+}
+
+static ComPtr<IAutomationPropertiesStaticsAbi>
+GetAutomationPropertiesStatics() {
+    const DWORD tid = GetCurrentThreadId();
+    {
+        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
+        for (size_t i = 0; i < s_threadStaticsCount; i++) {
+            if (s_threadStaticsCache[i].threadId == tid &&
+                s_threadStaticsCache[i].automationProps) {
+                return s_threadStaticsCache[i].automationProps;
+            }
+        }
+    }
+
+    ComPtr<IAutomationPropertiesStaticsAbi> spStatics;
+    if (FAILED(RoGetActivationFactory(
+            HStringReference(
+                L"Windows.UI.Xaml.Automation.AutomationProperties")
+                .Get(),
+            kIID_IAutomationPropertiesStatics, &spStatics)) ||
+        !spStatics) {
+        return nullptr;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
+        for (size_t i = 0; i < s_threadStaticsCount; i++) {
+            if (s_threadStaticsCache[i].threadId == tid) {
+                s_threadStaticsCache[i].automationProps = spStatics;
+                return spStatics;
+            }
+        }
+        if (s_threadStaticsCount < kMaxThreadStatics) {
+            s_threadStaticsCache[s_threadStaticsCount].threadId = tid;
+            s_threadStaticsCache[s_threadStaticsCount].automationProps =
+                spStatics;
+            s_threadStaticsCount++;
+        }
+    }
     return spStatics;
 }
 
@@ -308,13 +393,9 @@ static bool IsElementStartButton(IUnknown* pElement) {
         !spDepObj) {
         return false;
     }
-    ComPtr<IAutomationPropertiesStaticsAbi> spAutomationStatics;
-    if (FAILED(RoGetActivationFactory(
-            HStringReference(
-                L"Windows.UI.Xaml.Automation.AutomationProperties")
-                .Get(),
-            kIID_IAutomationPropertiesStatics, &spAutomationStatics)) ||
-        !spAutomationStatics) {
+    ComPtr<IAutomationPropertiesStaticsAbi> spAutomationStatics =
+        GetAutomationPropertiesStatics();
+    if (!spAutomationStatics) {
         return false;
     }
     HString autoId;
@@ -353,7 +434,6 @@ static bool IsWindows11OrGreater() {
 static std::atomic<DWORD> g_taskbarThreadId{0};
 static std::atomic<HWND> g_taskbarWnd{nullptr};
 static std::atomic<bool> g_uninitializing{false};
-static thread_local int t_tooltipScopeDepth = 0;
 static thread_local int t_startButtonHoverDepth = 0;
 
 struct Settings {
@@ -383,15 +463,6 @@ static void LoadSettings() {
     g_settings.tooltipHoverDelayMs.store(delayMs, std::memory_order_relaxed);
 }
 
-struct ToolTipScope {
-    ToolTipScope() {
-        t_tooltipScopeDepth++;
-    }
-    ~ToolTipScope() {
-        t_tooltipScopeDepth--;
-    }
-};
-
 struct StartButtonHoverScope {
     StartButtonHoverScope() {
         t_startButtonHoverDepth++;
@@ -409,79 +480,92 @@ enum class ToolTipArea {
     TrayOverflow,
 };
 
-static std::unordered_set<void*> s_taskbarToolTips;
-static std::unordered_set<void*> s_startButtonToolTips;
-static std::unordered_set<void*> s_systemTrayToolTips;
-static std::unordered_set<void*> s_trayOverflowToolTips;
+struct TrackedToolTip {
+    ComPtr<IWeakReference> weakRef;
+    ToolTipArea area{ToolTipArea::Unknown};
+};
+
+static std::unordered_map<void*, TrackedToolTip> s_trackedToolTips;
 static std::mutex s_toolTipsMutex;
 
 static bool IsAreaSuppressed(ToolTipArea area) {
-    if (area == ToolTipArea::TrayOverflow) {
-        return g_settings.hideTrayOverflowTooltips.load(
-            std::memory_order_relaxed);
+    static constexpr std::atomic<bool> Settings::* kAreaSettings[] = {
+        nullptr,                             // ToolTipArea::Unknown
+        &Settings::hideTaskbarAppTooltips,   // ToolTipArea::TaskbarApp
+        &Settings::hideStartButtonTooltip,   // ToolTipArea::StartButton
+        &Settings::hideSystemTrayTooltips,   // ToolTipArea::SystemTray
+        &Settings::hideTrayOverflowTooltips, // ToolTipArea::TrayOverflow
+    };
+    const auto idx = static_cast<size_t>(area);
+    if (idx == 0 || idx >= std::size(kAreaSettings) || !kAreaSettings[idx]) {
+        return false;
     }
-    if (area == ToolTipArea::SystemTray) {
-        return g_settings.hideSystemTrayTooltips.load(
-            std::memory_order_relaxed);
-    }
-    if (area == ToolTipArea::StartButton) {
-        return g_settings.hideStartButtonTooltip.load(
-            std::memory_order_relaxed);
-    }
-    return g_settings.hideTaskbarAppTooltips.load(std::memory_order_relaxed);
+    return (g_settings.*kAreaSettings[idx]).load(std::memory_order_relaxed);
 }
 
 static void RegisterToolTip(void* pToolTip, ToolTipArea area) {
     if (!pToolTip || area == ToolTipArea::Unknown) {
         return;
     }
+
+    ComPtr<IWeakReferenceSource> spWeakSource;
+    if (FAILED(static_cast<IUnknown*>(pToolTip)->QueryInterface(
+            IID_PPV_ARGS(&spWeakSource))) ||
+        !spWeakSource) {
+        return;
+    }
+
+    ComPtr<IWeakReference> spWeakRef;
+    if (FAILED(spWeakSource->GetWeakReference(&spWeakRef)) || !spWeakRef) {
+        return;
+    }
+
     std::lock_guard<std::mutex> lock(s_toolTipsMutex);
     constexpr size_t kMaxTrackedToolTips = 500;
-    if (area == ToolTipArea::TaskbarApp) {
-        s_startButtonToolTips.erase(pToolTip);
-        if (s_taskbarToolTips.size() >= kMaxTrackedToolTips) {
-            s_taskbarToolTips.clear();
+    if (s_trackedToolTips.size() >= kMaxTrackedToolTips &&
+        s_trackedToolTips.find(pToolTip) == s_trackedToolTips.end()) {
+        for (auto it = s_trackedToolTips.begin();
+             it != s_trackedToolTips.end();) {
+            ComPtr<IInspectable> spAlive;
+            if (!it->second.weakRef ||
+                FAILED(it->second.weakRef->Resolve(
+                    __uuidof(IInspectable), &spAlive)) ||
+                !spAlive) {
+                it = s_trackedToolTips.erase(it);
+            } else {
+                ++it;
+            }
         }
-        s_taskbarToolTips.insert(pToolTip);
-    } else if (area == ToolTipArea::StartButton) {
-        s_taskbarToolTips.erase(pToolTip);
-        if (s_startButtonToolTips.size() >= kMaxTrackedToolTips) {
-            s_startButtonToolTips.clear();
+        if (s_trackedToolTips.size() >= kMaxTrackedToolTips) {
+            s_trackedToolTips.clear();
         }
-        s_startButtonToolTips.insert(pToolTip);
-    } else if (area == ToolTipArea::SystemTray) {
-        s_trayOverflowToolTips.erase(pToolTip);
-        if (s_systemTrayToolTips.size() >= kMaxTrackedToolTips) {
-            s_systemTrayToolTips.clear();
-        }
-        s_systemTrayToolTips.insert(pToolTip);
-    } else if (area == ToolTipArea::TrayOverflow) {
-        s_systemTrayToolTips.erase(pToolTip);
-        if (s_trayOverflowToolTips.size() >= kMaxTrackedToolTips) {
-            s_trayOverflowToolTips.clear();
-        }
-        s_trayOverflowToolTips.insert(pToolTip);
     }
+
+    s_trackedToolTips.insert_or_assign(
+        pToolTip, TrackedToolTip{std::move(spWeakRef), area});
 }
 
 static ToolTipArea LookupRegisteredToolTip(void* pToolTip) {
     if (!pToolTip) {
         return ToolTipArea::Unknown;
     }
+
     std::lock_guard<std::mutex> lock(s_toolTipsMutex);
-    if (s_trayOverflowToolTips.find(pToolTip) != s_trayOverflowToolTips.end()) {
-        return ToolTipArea::TrayOverflow;
+    auto it = s_trackedToolTips.find(pToolTip);
+    if (it == s_trackedToolTips.end()) {
+        return ToolTipArea::Unknown;
     }
-    if (s_startButtonToolTips.find(pToolTip) != s_startButtonToolTips.end()) {
-        return ToolTipArea::StartButton;
+
+    ComPtr<IInspectable> spAlive;
+    if (!it->second.weakRef ||
+        FAILED(it->second.weakRef->Resolve(__uuidof(IInspectable),
+                                           &spAlive)) ||
+        !spAlive) {
+        s_trackedToolTips.erase(it);
+        return ToolTipArea::Unknown;
     }
-    if (s_taskbarToolTips.find(pToolTip) != s_taskbarToolTips.end()) {
-        return ToolTipArea::TaskbarApp;
-    }
-    if (s_systemTrayToolTips.find(pToolTip) != s_systemTrayToolTips.end()) {
-        return ToolTipArea::SystemTray;
-    }
-    return ToolTipArea::Unknown;
+
+    return it->second.area;
 }
 
 static bool IsInNotificationAreaOverflow(IVisualTreeHelperStaticsAbi* pHelper,
@@ -609,7 +693,7 @@ static ToolTipArea InspectPlacementTargetArea(void* pIToolTip) {
 
 static ToolTipArea IdentifyToolTipArea(void* pThis) {
     if (!pThis) {
-        return ToolTipArea::TaskbarApp;
+        return ToolTipArea::Unknown;
     }
 
     // 1. Check registered pointer cache
@@ -637,97 +721,7 @@ static ToolTipArea IdentifyToolTipArea(void* pThis) {
         return callerArea;
     }
 
-    return ToolTipArea::TaskbarApp;
-}
-
-using CreateWindowExW_t = decltype(&CreateWindowExW);
-static CreateWindowExW_t CreateWindowExW_Original = nullptr;
-
-static HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
-                                        LPCWSTR lpClassName,
-                                        LPCWSTR lpWindowName,
-                                        DWORD dwStyle,
-                                        int X,
-                                        int Y,
-                                        int nWidth,
-                                        int nHeight,
-                                        HWND hWndParent,
-                                        HMENU hMenu,
-                                        HINSTANCE hInstance,
-                                        LPVOID lpParam) {
-    DWORD taskbarThreadId = g_taskbarThreadId.load(std::memory_order_relaxed);
-    if (taskbarThreadId && GetCurrentThreadId() != taskbarThreadId) {
-        return CreateWindowExW_Original(dwExStyle, lpClassName, lpWindowName,
-                                        dwStyle, X, Y, nWidth, nHeight,
-                                        hWndParent, hMenu, hInstance, lpParam);
-    }
-
-    if (t_tooltipScopeDepth > 0) {
-        bool isXamlPopup =
-            (lpClassName &&
-             (reinterpret_cast<ULONG_PTR>(lpClassName) > 0xFFFF) &&
-             _wcsicmp(lpClassName, L"Xaml_WindowedPopupClass") == 0);
-
-        if (isXamlPopup) {
-            Wh_Log(
-                L"[POPUP] CreateWindowExW in tooltip scope (class=%s, "
-                L"style=0x%X)",
-                lpClassName, dwStyle);
-            dwStyle &= ~WS_VISIBLE;
-        }
-    }
-    return CreateWindowExW_Original(dwExStyle, lpClassName, lpWindowName,
-                                    dwStyle, X, Y, nWidth, nHeight,
-                                    hWndParent, hMenu, hInstance, lpParam);
-}
-
-using ShowWindow_t = decltype(&ShowWindow);
-static ShowWindow_t ShowWindow_Original = nullptr;
-
-static BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
-    DWORD taskbarThreadId = g_taskbarThreadId.load(std::memory_order_relaxed);
-    if (taskbarThreadId && GetCurrentThreadId() != taskbarThreadId) {
-        return ShowWindow_Original(hWnd, nCmdShow);
-    }
-
-    if (t_tooltipScopeDepth > 0) {
-        Wh_Log(L"[POPUP] ShowWindow suppressed in tooltip scope (hwnd=%p, "
-               L"cmd=%d)",
-               hWnd, nCmdShow);
-        if (nCmdShow != SW_HIDE) {
-            return FALSE;
-        }
-    }
-    return ShowWindow_Original(hWnd, nCmdShow);
-}
-
-using SetWindowPos_t = decltype(&SetWindowPos);
-static SetWindowPos_t SetWindowPos_Original = nullptr;
-
-static BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
-                                     HWND hWndInsertAfter,
-                                     int X,
-                                     int Y,
-                                     int cx,
-                                     int cy,
-                                     UINT uFlags) {
-    DWORD taskbarThreadId = g_taskbarThreadId.load(std::memory_order_relaxed);
-    if (taskbarThreadId && GetCurrentThreadId() != taskbarThreadId) {
-        return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
-                                     uFlags);
-    }
-
-    if (t_tooltipScopeDepth > 0) {
-        if (uFlags & SWP_SHOWWINDOW) {
-            Wh_Log(
-                L"[POPUP] SetWindowPos SWP_SHOWWINDOW stripped in tooltip "
-                L"scope (hwnd=%p)",
-                hWnd);
-            uFlags &= ~SWP_SHOWWINDOW;
-            uFlags |= SWP_HIDEWINDOW;
-        }
-    }
-    return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+    return ToolTipArea::Unknown;
 }
 
 static BOOL CALLBACK EnumWindowsTaskbarProc(HWND hWnd, LPARAM lParam) {
@@ -1058,7 +1052,6 @@ static void __cdecl PositionTaskbarTooltip_Hook(void* pToolTip,
         return;
     }
 
-    ToolTipScope scope;
     if (!SuppressToolTip(pToolTip) && PositionTaskbarTooltip_Original) {
         PositionTaskbarTooltip_Original(pToolTip, pTarget, location, b1, b2);
     }
@@ -1101,7 +1094,6 @@ static void __cdecl ApplyTaskbarTooltipPlacement_Tray_Hook(void* pToolTip,
         return;
     }
 
-    ToolTipScope scope;
     if (!SuppressToolTip(pToolTip) &&
         ApplyTaskbarTooltipPlacement_Tray_Original) {
         ApplyTaskbarTooltipPlacement_Tray_Original(pToolTip, location, size1,
@@ -1145,7 +1137,6 @@ static void __cdecl ApplyTaskbarTooltipPlacement_View_Hook(void* pToolTip,
         }
         return;
     }
-    ToolTipScope scope;
     if (!SuppressToolTip(pToolTip) &&
         ApplyTaskbarTooltipPlacement_View_Original) {
         ApplyTaskbarTooltipPlacement_View_Original(pToolTip, location, size1,
@@ -1198,60 +1189,9 @@ static void __cdecl ApplyTaskbarTooltipPlacement6_Hook(void* pToolTip,
         }
         return;
     }
-    ToolTipScope scope;
     if (!SuppressToolTip(pToolTip) && ApplyTaskbarTooltipPlacement6_Original) {
         ApplyTaskbarTooltipPlacement6_Original(pToolTip, location, size1, size2,
                                                b1, b2);
-    }
-}
-
-// Taskbar.View.dll: TaskbarLocationHelpers::ApplyTaskbarTooltipOrientation
-using ApplyTaskbarTooltipOrientation2_t = void(__cdecl*)(void* pToolTip,
-                                                         int location);
-static ApplyTaskbarTooltipOrientation2_t
-    ApplyTaskbarTooltipOrientation2_Original = nullptr;
-
-static void __cdecl ApplyTaskbarTooltipOrientation2_Hook(void* pToolTip,
-                                                         int location) {
-    EnsurePutIsOpenHooked();
-    void* pIToolTip =
-        pToolTip ? *(reinterpret_cast<void**>(pToolTip)) : nullptr;
-    if (pIToolTip) {
-        RegisterToolTip(pIToolTip, (t_startButtonHoverDepth > 0)
-                                       ? ToolTipArea::StartButton
-                                       : ToolTipArea::TaskbarApp);
-    }
-    if (ApplyTaskbarTooltipOrientation2_Original) {
-        ApplyTaskbarTooltipOrientation2_Original(pToolTip, location);
-    }
-}
-
-using ApplyTaskbarTooltipOrientation6_t = void(__cdecl*)(void* pToolTip,
-                                                         int location,
-                                                         bool b1,
-                                                         bool b2,
-                                                         float f1,
-                                                         double d1);
-static ApplyTaskbarTooltipOrientation6_t
-    ApplyTaskbarTooltipOrientation6_Original = nullptr;
-
-static void __cdecl ApplyTaskbarTooltipOrientation6_Hook(void* pToolTip,
-                                                         int location,
-                                                         bool b1,
-                                                         bool b2,
-                                                         float f1,
-                                                         double d1) {
-    EnsurePutIsOpenHooked();
-    void* pIToolTip =
-        pToolTip ? *(reinterpret_cast<void**>(pToolTip)) : nullptr;
-    if (pIToolTip) {
-        RegisterToolTip(pIToolTip, (t_startButtonHoverDepth > 0)
-                                       ? ToolTipArea::StartButton
-                                       : ToolTipArea::TaskbarApp);
-    }
-    if (ApplyTaskbarTooltipOrientation6_Original) {
-        ApplyTaskbarTooltipOrientation6_Original(pToolTip, location, b1, b2, f1,
-                                                 d1);
     }
 }
 
@@ -1352,19 +1292,6 @@ static void __cdecl OverflowToggleButton_UpdateHover_Hook(void* pThis) {
 }
 
 // Hover state hook in SystemTray.dll
-using IconView_UpdateOuterToolTipPlacement_t = void(__cdecl*)(void* pThis,
-                                                              bool isHover);
-static IconView_UpdateOuterToolTipPlacement_t
-    IconView_UpdateOuterToolTipPlacement_Original = nullptr;
-
-static void __cdecl IconView_UpdateOuterToolTipPlacement_Hook(void* pThis,
-                                                              bool isHover) {
-    EnsurePutIsOpenHooked();
-    if (IconView_UpdateOuterToolTipPlacement_Original) {
-        IconView_UpdateOuterToolTipPlacement_Original(pThis, isHover);
-    }
-}
-
 static std::atomic<bool> g_systemTrayHooked{false};
 static std::atomic<bool> g_taskbarViewHooked{false};
 
@@ -1390,19 +1317,15 @@ static bool HookSystemTraySymbols(HMODULE module) {
             ApplyTaskbarTooltipPlacement_Tray_Hook,
             true,
         },
-        {
-            {
-                LR"(private: void __cdecl winrt::SystemTray::implementation::IconView::UpdateOuterToolTipPlacement(bool))",
-            },
-            &IconView_UpdateOuterToolTipPlacement_Original,
-            IconView_UpdateOuterToolTipPlacement_Hook,
-            true,
-        },
     };
 
     bool res = WindhawkUtils::HookSymbols(module, systemTrayHooks,
                                           ARRAYSIZE(systemTrayHooks));
-    Wh_Log(L"[HOOK] HookSystemTraySymbols completed (result=%d)", res ? 1 : 0);
+    if (!res) {
+        Wh_Log(L"[HOOK] HookSystemTraySymbols failed or partially degraded");
+    } else {
+        Wh_Log(L"[HOOK] HookSystemTraySymbols completed (result=1)");
+    }
     return res;
 }
 
@@ -1452,29 +1375,15 @@ static bool HookTaskbarViewSymbols(HMODULE module) {
             ApplyTaskbarTooltipPlacement_View_Hook,
             true,
         },
-        {
-            {
-                LR"(void __cdecl TaskbarLocationHelpers::ApplyTaskbarTooltipOrientation(struct winrt::Windows::UI::Xaml::Controls::ToolTip const &,enum winrt::WindowsUdk::UI::Shell::TaskbarLocation))",
-                LR"(void __cdecl TaskbarLocationHelpers::ApplyTaskbarTooltipOrientation(struct winrt::Windows::UI::Xaml::Controls::ToolTip const &,enum winrt::WindowsUdk::Shell::TaskbarLocation))",
-            },
-            &ApplyTaskbarTooltipOrientation2_Original,
-            ApplyTaskbarTooltipOrientation2_Hook,
-            true,
-        },
-        {
-            {
-                LR"(void __cdecl TaskbarLocationHelpers::ApplyTaskbarTooltipOrientation(struct winrt::Windows::UI::Xaml::Controls::ToolTip const &,enum winrt::WindowsUdk::UI::Shell::TaskbarLocation,bool,bool,float,double))",
-                LR"(void __cdecl TaskbarLocationHelpers::ApplyTaskbarTooltipOrientation(struct winrt::Windows::UI::Xaml::Controls::ToolTip const &,enum winrt::WindowsUdk::Shell::TaskbarLocation,bool,bool,float,double))",
-            },
-            &ApplyTaskbarTooltipOrientation6_Original,
-            ApplyTaskbarTooltipOrientation6_Hook,
-            true,
-        },
     };
 
     bool res = WindhawkUtils::HookSymbols(module, taskbarViewHooks,
                                           ARRAYSIZE(taskbarViewHooks));
-    Wh_Log(L"[HOOK] HookTaskbarViewSymbols completed (result=%d)", res ? 1 : 0);
+    if (!res) {
+        Wh_Log(L"[HOOK] HookTaskbarViewSymbols failed or partially degraded");
+    } else {
+        Wh_Log(L"[HOOK] HookTaskbarViewSymbols completed (result=1)");
+    }
     return res;
 }
 
@@ -1532,12 +1441,6 @@ BOOL Wh_ModInit() {
 
     bool hookedAny = false;
 
-    WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
-                                   &CreateWindowExW_Original);
-    WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook,
-                                   &ShowWindow_Original);
-    WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook,
-                                   &SetWindowPos_Original);
     WindhawkUtils::SetFunctionHook(SystemParametersInfoW,
                                    SystemParametersInfoW_Hook,
                                    &SystemParametersInfoW_Original);
@@ -1605,9 +1508,15 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"[UNINIT] Uninitializing Hide Taskbar Tooltips mod");
-    std::lock_guard<std::mutex> lock(s_toolTipsMutex);
-    s_taskbarToolTips.clear();
-    s_startButtonToolTips.clear();
-    s_systemTrayToolTips.clear();
-    s_trayOverflowToolTips.clear();
+    {
+        std::lock_guard<std::mutex> lock(s_toolTipsMutex);
+        s_trackedToolTips.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(s_threadStaticsMutex);
+        for (auto& entry : s_threadStaticsCache) {
+            entry = ThreadStaticsEntry{};
+        }
+        s_threadStaticsCount = 0;
+    }
 }
