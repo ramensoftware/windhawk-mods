@@ -2,7 +2,7 @@
 // @id              power-modes-tray
 // @name            Power Modes Tray
 // @description     Switch power profiles from the system tray.
-// @version         1.4.2
+// @version         1.4.3
 // @author          Malice
 // @github          https://github.com/malicexp
 // @include         windhawk.exe
@@ -877,7 +877,7 @@ static DWORD WINAPI TrayThreadProc(void*) {
     return 0;
 }
 
-static BOOL WhTool_ModInit() {
+BOOL WhTool_ModInit() {
     Wh_Log(L"Starting isolated power modes tray helper (pid=%lu)", GetCurrentProcessId());
     ReadSettings();
     g_uiStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -895,13 +895,13 @@ static BOOL WhTool_ModInit() {
     return TRUE;
 }
 
-static void WhTool_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     ReadSettings();
     if (HWND window = g_publishedWindow.load())
         PostMessageW(window, kSettingsMessage, 0, 0);
 }
 
-static void WhTool_ModUninit() {
+void WhTool_ModUninit() {
     if (!g_uiThread) return;
     SetEvent(g_uiStop);
     // Unblock an open menu's nested message loop.
