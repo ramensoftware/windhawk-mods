@@ -639,10 +639,12 @@ static bool drawMainMenu(HWND h, UINT msg, LPARAM param) {
 
 // Hold the first composited frame until the page has had a themed paint.
 static BOOL CALLBACK refresh(HWND,LPARAM);
-static HWND startupFrame;
+static std::atomic<HWND> startupFrame{};
+static UINT releaseStartupMessage;
+static std::atomic_bool unloading{false};
 static ULONGLONG firstPagePaint, firstShow;
 static constexpr UINT_PTR startupTimer = 0x4e564452;
-static bool startupComplete;
+static std::atomic_bool startupComplete{false};
 
 static void releaseStartup(HWND h) {
     if (!h || h != startupFrame)
@@ -657,9 +659,16 @@ static void releaseStartup(HWND h) {
 static LRESULT CALLBACK
 nativeProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     if (h == startupFrame) {
-        if (m == WM_NCDESTROY)
+        if (m == releaseStartupMessage) {
             releaseStartup(h);
-        if (m == WM_TIMER && wp == startupTimer) {
+            return 0;
+        }
+        if (m == WM_NCDESTROY) {
+            releaseStartup(h);
+            if (!unloading)
+                paletteReady = true;
+        }
+        if (m == WM_TIMER && wp == startupTimer && !unloading) {
             auto now = GetTickCount64();
             if (!IsWindowVisible(h))
                 return 0;
@@ -853,7 +862,7 @@ static BOOL CALLBACK refresh(HWND h, LPARAM apply) {
     if (pid == GetCurrentProcessId()) {
         attach(h, apply);
         EnumChildWindows(h, attach, apply);
-        if (IsWindowVisible(h) && (GetWindowLongW(h,GWL_STYLE)&WS_CAPTION)) {
+        if (IsWindowVisible(h) && (GetWindowLongW(h,GWL_STYLE)&WS_CAPTION) == WS_CAPTION) {
             if (apply) startupComplete = true;
             SendMessageTimeoutW(h,WM_SYSCOLORCHANGE,0,0,SMTO_ABORTIFHUNG,500,nullptr);
             SendMessageTimeoutW(h,WM_THEMECHANGED,0,0,SMTO_ABORTIFHUNG,500,nullptr);
@@ -866,7 +875,7 @@ static BOOL CALLBACK refresh(HWND h, LPARAM apply) {
     return TRUE;
 }
 static void prepareStartup(HWND h) {
-    if (!h || startupComplete || startupFrame || GetWindow(h, GW_OWNER))
+    if (!h || unloading || startupComplete || startupFrame || GetWindow(h, GW_OWNER))
         return;
     const LONG style = GetWindowLongW(h, GWL_STYLE);
     if ((style & WS_CHILD) || (style & WS_CAPTION) != WS_CAPTION)
@@ -876,11 +885,16 @@ static void prepareStartup(HWND h) {
     if (wcsncmp(cls, L"Afx:", 4))
         return;
     attach(h, 1);
-    if (!GetPropW(h, marker) || !SetTimer(h, startupTimer, 32, nullptr))
+    if (!GetPropW(h, marker) || !SetTimer(h, startupTimer, 32, nullptr)) {
+        startupComplete = true;
+        paletteReady = true;
         return;
+    }
     BOOL cloak = TRUE;
     if (FAILED(DwmSetWindowAttribute(h, DWMWA_CLOAK, &cloak, sizeof(cloak)))) {
         KillTimer(h, startupTimer);
+        startupComplete = true;
+        paletteReady = true;
         return;
     }
     startupFrame = h;
@@ -924,6 +938,8 @@ static bool hook(T target, T replacement, T& original) {
                               reinterpret_cast<void**>(&original));
 }
 BOOL Wh_ModInit() {
+    releaseStartupMessage = RegisterWindowMessageW(L"Windhawk.NvidiaDark.ReleaseStartup");
+    if (!releaseStartupMessage) return FALSE;
     background = CreateSolidBrush(bg);
     fieldBrush = CreateSolidBrush(field);
     return background && fieldBrush && hook(EndPaint, end, originalEndPaint) &&
@@ -941,7 +957,7 @@ static BOOL CALLBACK existingPanel(HWND h,LPARAM) {
     if(pid!=GetCurrentProcessId() || !IsWindowVisible(h) || h==startupFrame) return TRUE;
     wchar_t cls[96]{};
     GetClassNameW(h,cls,96);
-    if(wcsncmp(cls,L"Afx:",4) || !(GetWindowLongW(h,GWL_STYLE)&WS_CAPTION)) return TRUE;
+    if(wcsncmp(cls,L"Afx:",4) || (GetWindowLongW(h,GWL_STYLE)&WS_CAPTION) != WS_CAPTION) return TRUE;
     startupComplete=true;
     paletteReady=true;
     return FALSE;
@@ -951,8 +967,10 @@ void Wh_ModAfterInit() {
     if(paletteReady) EnumWindows(refresh, 1);
 }
 void Wh_ModUninit() {
-    paletteReady=false;
-    releaseStartup(startupFrame);
+    unloading = true;
+    if (HWND frame = startupFrame.load())
+        SendMessageW(frame, releaseStartupMessage, 0, 0);
+    paletteReady = false;
     EnumWindows(refresh, 0);
     if (titleFont)
         DeleteObject(titleFont);
