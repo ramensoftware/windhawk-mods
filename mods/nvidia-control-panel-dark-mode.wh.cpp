@@ -2,7 +2,7 @@
 // @id              nvidia-control-panel-dark-mode
 // @name            Dark Mode for NVIDIA Control Panel
 // @description     Gives the classic NVIDIA Control Panel a dark interface, including its settings pages, menu bar, and tooltips.
-// @version         1.6
+// @version         1.7
 // @author          nghtwre-crypto
 // @github          https://github.com/nghtwre-crypto
 // @license         MIT
@@ -22,9 +22,7 @@ color settings page and the 3D preview.
 
 ![Manage Display Mode in the dark NVIDIA Control Panel](https://raw.githubusercontent.com/nghtwre-crypto/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png)
 
-Enable the mod and open NVIDIA Control Panel. If the panel was already open,
-close and reopen it if a page still uses its old colors. To return to the
-original appearance, disable the mod and reopen the panel.
+Enable or disable the mod to switch the theme while the panel is open.
 
 Tested with the English interface of NVIDIA Control Panel 8.1.969.0 on
 Windows 11 x64. Other versions and languages may render some controls
@@ -66,6 +64,7 @@ SOFTWARE.
 #include <windhawk_utils.h>
 #include <windows.h>
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cwchar>
 
@@ -238,6 +237,7 @@ themeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
 constexpr COLORREF bg = RGB(32, 32, 34), fg = RGB(230, 230, 232),
                    field = RGB(45, 45, 48);
 static HBRUSH background, fieldBrush;
+static std::atomic_bool paletteReady{false};
 static bool light(COLORREF v) {
     int a = GetRValue(v), b = GetGValue(v), c = GetBValue(v);
     return v <= 0xffffff && std::min({a, b, c}) >= 205 &&
@@ -266,21 +266,27 @@ static bool isText(int i) {
     return i == COLOR_WINDOWTEXT || i == COLOR_BTNTEXT || i == COLOR_MENUTEXT;
 }
 static DWORD WINAPI color(int i) {
+    if (!paletteReady) return sysColor(i);
     return isBack(i) ? bg : isText(i) ? fg : sysColor(i);
 }
 static HBRUSH WINAPI brush(int i) {
+    if (!paletteReady) return sysBrush(i);
     return isBack(i) ? background : sysBrush(i);
 }
 static COLORREF WINAPI text(HDC dc, COLORREF v) {
+    if (!paletteReady) return textColor(dc,v);
     return textColor(dc, ink(v));
 }
 static COLORREF WINAPI back(HDC dc, COLORREF v) {
+    if (!paletteReady) return bkColor(dc,v);
     return bkColor(dc, light(v) ? bg : v);
 }
 static HBRUSH WINAPI solid(COLORREF v) {
+    if (!paletteReady) return makeBrush(v);
     return makeBrush(light(v) ? bg : v);
 }
 static int WINAPI fill(HDC dc, const RECT* r, HBRUSH b) {
+    if (!paletteReady) return fillRect(dc,r,b);
     LOGBRUSH lb{};
     if (reinterpret_cast<ULONG_PTR>(b) <= COLOR_MENUBAR + 1) {
         if (isBack(static_cast<int>(reinterpret_cast<ULONG_PTR>(b)) - 1))
@@ -514,13 +520,6 @@ static bool isHome(HWND h) {
 static BOOL CALLBACK findTree(HWND h, LPARAM arg) {
     wchar_t cls[64]{};
     GetClassNameW(h, cls, ARRAYSIZE(cls));
-    if (!_wcsicmp(cls, TOOLTIPS_CLASSW)) {
-        // The themed tooltip background can ignore TTM_SETTIPBKCOLOR.
-        // Classic drawing honours both colours and retains native text layout.
-        SetWindowTheme(h, L"", L"");
-        SendMessageW(h, TTM_SETTIPBKCOLOR, RGB(45, 45, 48), 0);
-        SendMessageW(h, TTM_SETTIPTEXTCOLOR, RGB(242, 242, 244), 0);
-    }
     if (!wcscmp(cls, WC_TREEVIEWW)) {
         *reinterpret_cast<HWND*>(arg) = h;
         return FALSE;
@@ -639,6 +638,7 @@ static bool drawMainMenu(HWND h, UINT msg, LPARAM param) {
 }
 
 // Hold the first composited frame until the page has had a themed paint.
+static BOOL CALLBACK refresh(HWND,LPARAM);
 static HWND startupFrame;
 static ULONGLONG firstPagePaint, firstShow;
 static constexpr UINT_PTR startupTimer = 0x4e564452;
@@ -668,15 +668,16 @@ nativeProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             if ((firstPagePaint && now - firstShow >= 450 &&
                  now - firstPagePaint >= 120) ||
                 now - firstShow >= 1800) {
-                RedrawWindow(h, nullptr, nullptr,
-                             RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN |
-                                 RDW_UPDATENOW);
+                KillTimer(h,startupTimer);
+                paletteReady=true;
+                EnumWindows(refresh,1);
                 DwmFlush();
                 releaseStartup(h);
             }
             return 0;
         }
     }
+    if (!paletteReady) return DefSubclassProc(h,m,wp,lp);
     if (drawMainMenu(h, m, lp))
         return 0;
     wchar_t cls[96]{};
@@ -753,7 +754,37 @@ nativeProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     return DefSubclassProc(h, m, wp, lp);
 }
 static constexpr wchar_t marker[] = L"NvDrkNativeControls";
+// Store colors as value + 1 in a window property (the mod targets x64).
+// Properties disappear with the HWND, including controls destroyed mid-session.
+static void controlColor(HWND h, LPCWSTR key, UINT get, UINT set, COLORREF value,
+                         bool list, bool install) {
+    if (install) {
+        const auto old = static_cast<COLORREF>(SendMessageW(h, get, 0, 0));
+        if (!SetPropW(h, key, reinterpret_cast<HANDLE>(UINT_PTR(old) + 1)))
+            return;
+    } else {
+        auto saved = reinterpret_cast<UINT_PTR>(RemovePropW(h, key));
+        if (!saved) return;
+        value = static_cast<COLORREF>(saved - 1);
+    }
+    SendMessageW(h, set, list ? 0 : value, list ? value : 0);
+}
+static void controlColors(HWND h, LPCWSTR cls, bool install) {
+    if (!wcscmp(cls, WC_TREEVIEWW)) {
+        controlColor(h,L"NvDrkBg",TVM_GETBKCOLOR,TVM_SETBKCOLOR,bg,true,install);
+        controlColor(h,L"NvDrkFg",TVM_GETTEXTCOLOR,TVM_SETTEXTCOLOR,fg,true,install);
+    } else if (!wcscmp(cls, WC_LISTVIEWW)) {
+        controlColor(h,L"NvDrkBg",LVM_GETBKCOLOR,LVM_SETBKCOLOR,bg,true,install);
+        controlColor(h,L"NvDrkTextBg",LVM_GETTEXTBKCOLOR,LVM_SETTEXTBKCOLOR,bg,true,install);
+        controlColor(h,L"NvDrkFg",LVM_GETTEXTCOLOR,LVM_SETTEXTCOLOR,fg,true,install);
+    } else if (!_wcsicmp(cls, TOOLTIPS_CLASSW)) {
+        controlColor(h,L"NvDrkBg",TTM_GETTIPBKCOLOR,TTM_SETTIPBKCOLOR,field,false,install);
+        controlColor(h,L"NvDrkFg",TTM_GETTIPTEXTCOLOR,TTM_SETTIPTEXTCOLOR,RGB(242,242,244),false,install);
+    }
+}
 static BOOL CALLBACK attach(HWND h, LPARAM install) {
+    wchar_t cls[90]{};
+    GetClassNameW(h, cls, 90);
     if (!install) {
         if (RemovePropW(h, marker)) {
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, nativeProc);
@@ -765,7 +796,8 @@ static BOOL CALLBACK attach(HWND h, LPARAM install) {
                              SWP_FRAMECHANGED | SWP_NOSIZE | SWP_NOMOVE |
                                  SWP_NOZORDER | SWP_NOACTIVATE);
             }
-            SetWindowTheme(h, nullptr, nullptr);
+            if (RemovePropW(h,L"NvDrkTheme")) SetWindowTheme(h, nullptr, nullptr);
+            controlColors(h,cls,false);
         }
         return TRUE;
     }
@@ -790,30 +822,17 @@ static BOOL CALLBACK attach(HWND h, LPARAM install) {
                              SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
-    wchar_t cls[90]{};
-    GetClassNameW(h, cls, 90);
-    if (!_wcsicmp(cls, TOOLTIPS_CLASSW)) {
-        // The themed tooltip background can ignore TTM_SETTIPBKCOLOR.
-        // Classic drawing honours both colours and retains native text layout.
-        SetWindowTheme(h, L"", L"");
-        SendMessageW(h, TTM_SETTIPBKCOLOR, RGB(45, 45, 48), 0);
-        SendMessageW(h, TTM_SETTIPTEXTCOLOR, RGB(242, 242, 244), 0);
-    }
-    if (!wcscmp(cls, WC_TREEVIEWW)) {
-        TreeView_SetBkColor(h, bg);
-        TreeView_SetTextColor(h, fg);
-    } else if (!wcscmp(cls, WC_LISTVIEWW)) {
-        ListView_SetBkColor(h, bg);
-        ListView_SetTextBkColor(h, bg);
-        ListView_SetTextColor(h, fg);
-    }
+    controlColors(h,cls,true);
+    if (!_wcsicmp(cls,TOOLTIPS_CLASSW) && SUCCEEDED(SetWindowTheme(h,L"",L"")))
+        SetPropW(h,L"NvDrkTheme",reinterpret_cast<HANDLE>(1));
     if (GetDlgCtrlID(h) == 0xe900 || !wcscmp(cls, L"Button") ||
         !wcscmp(cls, L"Edit") || !wcscmp(cls, WC_TREEVIEWW) ||
         !wcscmp(cls, WC_LISTVIEWW) || !wcscmp(cls, WC_HEADERW) ||
         !wcscmp(cls, L"ScrollBar") ||
         (GetWindowLongW(h, GWL_STYLE) & (WS_VSCROLL | WS_HSCROLL)) ||
         !wcscmp(cls, L"ComboBox") || !wcscmp(cls, TRACKBAR_CLASSW))
-        SetWindowTheme(h, L"DarkMode_Explorer", nullptr);
+        if (SUCCEEDED(SetWindowTheme(h, L"DarkMode_Explorer", nullptr)))
+            SetPropW(h,L"NvDrkTheme",reinterpret_cast<HANDLE>(1));
     return TRUE;
 }
 static BOOL WINAPI end(HWND h, const PAINTSTRUCT* ps) {
@@ -821,7 +840,7 @@ static BOOL WINAPI end(HWND h, const PAINTSTRUCT* ps) {
         GetAncestor(h, GA_ROOT) == startupFrame)
         firstPagePaint = GetTickCount64();
     BOOL ok = originalEndPaint(h, ps);
-    if (h && !GetPropW(h, marker)) {
+    if (paletteReady && h && !GetPropW(h, marker)) {
         attach(h, 1);
         if (GetPropW(h, marker))
             InvalidateRect(h, nullptr, TRUE);
@@ -834,10 +853,15 @@ static BOOL CALLBACK refresh(HWND h, LPARAM apply) {
     if (pid == GetCurrentProcessId()) {
         attach(h, apply);
         EnumChildWindows(h, attach, apply);
+        if (IsWindowVisible(h) && (GetWindowLongW(h,GWL_STYLE)&WS_CAPTION)) {
+            if (apply) startupComplete = true;
+            SendMessageTimeoutW(h,WM_SYSCOLORCHANGE,0,0,SMTO_ABORTIFHUNG,500,nullptr);
+            SendMessageTimeoutW(h,WM_THEMECHANGED,0,0,SMTO_ABORTIFHUNG,500,nullptr);
+        }
         BOOL dark = apply != 0;
         DwmSetWindowAttribute(h, 20, &dark, sizeof(dark));
         RedrawWindow(h, nullptr, nullptr,
-                     RDW_FRAME | RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
+                     RDW_FRAME | RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
     }
     return TRUE;
 }
@@ -887,7 +911,7 @@ static BOOL WINAPI showPanel(HWND h, int command) {
         GetClassNameW(h, cls, ARRAYSIZE(cls));
         if (!wcsncmp(cls, L"Afx:", 4)) {
             attach(h, 1);
-            EnumChildWindows(h, attach, 1);
+            if (paletteReady) EnumChildWindows(h, attach, 1);
             prepareStartup(h);
         }
     }
@@ -911,10 +935,23 @@ __declspec(dllexport) BOOL Wh_ModInit() {
            hook(SetBkColor, back, bkColor) && hook(FillRect, fill, fillRect) &&
            hook(CreateSolidBrush, solid, makeBrush);
 }
+static BOOL CALLBACK existingPanel(HWND h,LPARAM) {
+    DWORD pid=0;
+    GetWindowThreadProcessId(h,&pid);
+    if(pid!=GetCurrentProcessId() || !IsWindowVisible(h) || h==startupFrame) return TRUE;
+    wchar_t cls[96]{};
+    GetClassNameW(h,cls,96);
+    if(wcsncmp(cls,L"Afx:",4) || !(GetWindowLongW(h,GWL_STYLE)&WS_CAPTION)) return TRUE;
+    startupComplete=true;
+    paletteReady=true;
+    return FALSE;
+}
 __declspec(dllexport) void Wh_ModAfterInit() {
-    EnumWindows(refresh, 1);
+    EnumWindows(existingPanel,0);
+    if(paletteReady) EnumWindows(refresh, 1);
 }
 __declspec(dllexport) void Wh_ModUninit() {
+    paletteReady=false;
     releaseStartup(startupFrame);
     EnumWindows(refresh, 0);
     if (titleFont)
