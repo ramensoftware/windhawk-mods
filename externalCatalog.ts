@@ -10,16 +10,23 @@ import ModSourceUtils from './modSourceUtils.js';
 // A full scan reads every open pull request. An incremental scan reads only the
 // pull requests updated since the previous deploy, and carries the other
 // listings over as they are.
+//
+// A scanned pull request that's listed at a commit it has no notice of gets a
+// notice, which the deploy workflow posts, so a notice that wasn't posted is
+// found again by the next scan of the pull request.
 
 const REPO = 'ramensoftware/windhawk-mods';
 
 const WAITING_FOR_REVIEWER = 'waiting-for-reviewer';
 
-// The windhawk-reviewer app, which posts the AI reviews.
+// The windhawk-reviewer app, which posts the AI reviews and the notices.
 const AI_REVIEWER_LOGIN = 'windhawk-reviewer[bot]';
 
 // The commit an AI review covers, as pr_flow.cjs reads it.
 const AI_REVIEW_MARKER_PATTERN = /^<!--\s*ai-review\s+sha=([0-9a-f]{40})\s*-->/;
+
+// The commit a notice covers, as external_catalog_notices.cjs writes it.
+const NOTICE_MARKER_PATTERN = /^<!--\s*external-catalog\s+sha=([0-9a-f]{40})\s*-->/;
 
 // A pull request with an AI review that has this section is never listed,
 // unless that review is excluded.
@@ -70,6 +77,14 @@ export type ExternalModListing = {
     pullRequestUrl: string;
     published: number;
     updated: number;
+};
+
+// A listing that its pull request has no notice of.
+export type ExternalModNotice = {
+    prNumber: number;
+    commit: string;
+    // Whether the pull request has no notice of an earlier commit either.
+    firstNotice: boolean;
 };
 
 function getPullRequestUrl(prNumber: number) {
@@ -172,12 +187,13 @@ async function listPullRequestsUpdatedSince(time: number) {
         .map(issue => [issue.number, summarizePullRequest(issue)]));
 }
 
-// Only the AI reviewer's own comments count, since anyone can quote a review.
-async function readAiReviews(prNumber: number) {
+// Only the reviewer app's own comments count, since anyone can quote one.
+async function readReviewerComments(prNumber: number) {
     const comments = await githubGetAll(`issues/${prNumber}/comments`);
 
     let lastReviewedCommit: string | null = null;
     let flagged = false;
+    const noticedCommits = new Set<string>();
 
     // Comments come back oldest first, so the last marker found is the newest one.
     for (const comment of comments) {
@@ -186,6 +202,12 @@ async function readAiReviews(prNumber: number) {
         }
 
         const body: string = comment.body ?? '';
+        const notice = body.match(NOTICE_MARKER_PATTERN);
+        if (notice) {
+            noticedCommits.add(notice[1]);
+            continue;
+        }
+
         const marker = body.match(AI_REVIEW_MARKER_PATTERN);
         if (!marker) {
             continue;
@@ -195,7 +217,7 @@ async function readAiReviews(prNumber: number) {
         flagged ||= body.includes(AI_REVIEW_HARMFUL_SECTION) && !EXCLUDED_FLAGGED_AI_REVIEWS.has(comment.id);
     }
 
-    return { lastReviewedCommit, flagged };
+    return { lastReviewedCommit, flagged, noticedCommits };
 }
 
 // The byte order mark is kept, as the app keeps it.
@@ -270,7 +292,9 @@ async function readHandOver(
     return { id, revision };
 }
 
-export async function getExternalModListings(regularModIds: Set<string>): Promise<ExternalModListing[]> {
+export async function getExternalModListings(
+    regularModIds: Set<string>,
+): Promise<{ listings: ExternalModListing[]; notices: ExternalModNotice[] }> {
     const lastDeployPath = process.env.WINDHAWK_MODS_LAST_DEPLOY_PATH;
     if (!lastDeployPath) {
         throw new Error('WINDHAWK_MODS_LAST_DEPLOY_PATH is not set');
@@ -289,6 +313,7 @@ export async function getExternalModListings(regularModIds: Set<string>): Promis
 
     const listings: Listing[] = [];
     const revisions = new Map<string, Revision>();
+    const pendingNotices = new Map<number, ExternalModNotice>();
 
     if (incremental) {
         for (const listing of previous.values()) {
@@ -304,7 +329,7 @@ export async function getExternalModListings(regularModIds: Set<string>): Promis
             continue;
         }
 
-        const { lastReviewedCommit, flagged } = await readAiReviews(pr.number);
+        const { lastReviewedCommit, flagged, noticedCommits } = await readReviewerComments(pr.number);
         if (flagged) {
             console.log(`#${pr.number}: Not listed, an AI review found potentially misleading or harmful areas`);
             continue;
@@ -339,6 +364,13 @@ export async function getExternalModListings(regularModIds: Set<string>): Promis
 
         if (listing) {
             listings.push(listing);
+            if (!noticedCommits.has(listing.commit)) {
+                pendingNotices.set(pr.number, {
+                    prNumber: pr.number,
+                    commit: listing.commit,
+                    firstNotice: noticedCommits.size === 0,
+                });
+            }
         }
     }
 
@@ -348,6 +380,7 @@ export async function getExternalModListings(regularModIds: Set<string>): Promis
     listings.sort((a, b) => Number(wasListed(b)) - Number(wasListed(a)) || a.prNumber - b.prNumber);
 
     const result: ExternalModListing[] = [];
+    const notices: ExternalModNotice[] = [];
     const listedIds = new Set<string>();
 
     for (const listing of listings) {
@@ -376,11 +409,16 @@ export async function getExternalModListings(regularModIds: Set<string>): Promis
             published: listing.published,
             updated: listing.updated,
         });
+
+        const notice = pendingNotices.get(listing.prNumber);
+        if (notice) {
+            notices.push(notice);
+        }
     }
 
     console.log(
-        `Listing ${result.length} external mods, after ${incremental ? 'an incremental' : 'a full'} scan` +
-        ` of ${pullRequests.size} pull requests`);
+        `Listing ${result.length} external mods, ${notices.length} of them without a notice,` +
+        ` after ${incremental ? 'an incremental' : 'a full'} scan of ${pullRequests.size} pull requests`);
 
-    return result;
+    return { listings: result, notices };
 }
