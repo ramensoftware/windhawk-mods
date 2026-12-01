@@ -72,18 +72,40 @@ onto the desktop.
 
 ## Relation to Desktop Icon Arrangement / 与 Desktop Icon Arrangement 的区别
 
-If you only need a lightweight tool mod that repositions newly added desktop
-items into a left-counted column after they appear, consider using **Desktop
-Icon Arrangement**.
+[Desktop Icon Arrangement](https://windhawk.net/mods/desktop-icon-arrangement)
+is an out-of-process tool mod (`@include windhawk.exe`) that never injects into
+`explorer.exe`. It polls the desktop after changes and corrects icon positions
+afterward, including moving dropped files to the target column. If you prefer a
+lightweight, zero-Explorer-injection tool mod and don't mind brief post-paint
+repositioning or having dropped files relocated, use **Desktop Icon
+Arrangement**.
 
-This mod takes a different, in-process architecture inside `explorer.exe`
-(COM/OLE hooks, view subclassing, and pre-paint positioning) to place new items
-before their first paint without visible jumping, while preserving the native
-positions of right-click **New** items and dragged/dropped files, ignoring
-temporary download files until finalized, and adding right-to-left column
-indexing, per-column capacity, and overflow direction control.
+**Desktop Column Anchor** uses a fundamentally different in-process architecture
+(`@include explorer.exe`) with COM/OLE hooks (`IDropTarget`, `DoDragDrop`,
+`IFolderView`, `IShellView2`) and desktop view subclassing (`WM_PAINT` pre-paint
+positioning). This enables two things an out-of-process tool mod cannot achieve
+without injecting into Explorer: placing new items before their first paint
+without visible jumping, and accurately intercepting drag-and-drop and desktop
+right-click **New** operations to preserve their native positions. Because
+Windhawk's injection target (`windhawk.exe` vs. `explorer.exe`) cannot be
+toggled off by a runtime setting, merging the two would force Explorer injection
+and hook complexity onto **Desktop Icon Arrangement** users, while staying
+out-of-process would give up pre-paint placement and drop/context-menu
+interception. This mod also supports right-to-left column indexing, per-column
+capacity, overflow direction control, and ignoring temporary download files.
 
-如果你只需要一个轻量的外置工具型 Mod 在新图标出现后将其归位到从左计数的指定列，可以使用 **Desktop Icon Arrangement**。本 Mod 采用 `explorer.exe` 进程内 Hook、视图子类化与绘制前定位架构，实现无可见跳变的重定位，并额外支持保留右键新建/拖放原位、忽略临时下载文件、从右向左列计数、单列容量及溢出方向控制。
+[Desktop Icon Arrangement](https://windhawk.net/mods/desktop-icon-arrangement)
+是运行在独立进程（`@include windhawk.exe`）中的进程外工具型 Mod，完全不注入
+`explorer.exe`，在桌面变化后通过轮询事后修正位置（拖放的文件也会被挪到目标列）。如果你更看重零
+`explorer.exe` 注入的轻量与隔离性，且不介意图标先出现再跳动归位或拖放文件被移动，建议使用
+**Desktop Icon Arrangement**。
+
+本 Mod 采用截然不同的 `explorer.exe` 进程内架构（`@include explorer.exe`），结合
+COM/OLE Hook（`IDropTarget`、`DoDragDrop`、`IFolderView`、`IShellView2`）与桌面视图子类化（`WM_PAINT`
+绘制前定位），实现了进程外工具无法在不注入 Explorer 的前提下做到的两项核心能力：首次绘制前无可见跳变定位，以及精准拦截并保留桌面右键“新建”和直接拖拽的原生落点。由于
+Windhawk 的进程注入目标无法通过运行期开关关闭，将两者合并会让 **Desktop Icon Arrangement**
+用户失去“零注入 `explorer.exe`”的架构优势，而改回进程外轮询则会失去绘制前零跳变与拖拽/右键拦截能力。此外本 Mod
+还支持从右向左列计数、单列容量、溢出方向控制与自动忽略临时下载文件。
 */
 // ==/WindhawkModReadme==
 
