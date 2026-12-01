@@ -1,14 +1,14 @@
 // ==WindhawkMod==
 // @id razer-battery-indicator
 // @name Razer Mouse Control
-// @description Native XAML battery widget, DPI OSD and mouse control flyout with polling rate
-// @version 0.9.6.5
+// @description Native XAML battery widget, DPI and battery OSD, and mouse controls
+// @version 0.9.7.1
 // @author Sewo-98
 // @github https://github.com/Sewo-98
 // @license GPL-3.0-or-later
 // @include explorer.exe
 // @architecture amd64
-// @compilerOptions -lhid -lsetupapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lshell32 -lgdi32 -lgdiplus -ladvapi32 -ldwmapi
+// @compilerOptions -lhid -lsetupapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lshell32 -lgdi32 -lgdiplus -ladvapi32 -ldwmapi -lshcore
 // ==/WindhawkMod==
 
 /*
@@ -74,7 +74,7 @@ https://github.com/Sewo-98/razer-mouse-control/blob/main/THIRD_PARTY_NOTICES.md
 
 Monitor and control your Razer mouse directly from the Windows 11 taskbar, without requiring Razer Synapse for supported features.
 
-![Razer Mouse Control](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.6.5/assets/hero.png)
+![Razer Mouse Control](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/hero.png)
 
 ## Compatibility
 
@@ -84,9 +84,9 @@ Currently supported device:
 - 2.4 GHz USB receiver (VID 1532, PID 009C)
 - Windows 11 x64
 
-Tested on Windows 11 Home 26H2, build 26300.10075, with Windhawk 1.7.3.
+Developer-reported regression tests on the supported physical mouse. Previously recorded test environment: Windows 11 Home 26H2 x64, build 26300.10075, Windhawk 1.7.3.
 
-Other Razer devices, Bluetooth connections and ARM64 are not supported by this release.
+Other Razer devices, Bluetooth connections and ARM64 are not supported by this release. The taskbar host currently relies on x64-specific decoding of the private `TaskbarHost::FrameHeight` prologue; no ARM64 equivalent has been independently verified, so the mod remains amd64-only.
 
 ## Taskbar indicator
 
@@ -99,7 +99,7 @@ Display your mouse battery level directly on the native Windows taskbar.
 - Automatic battery warning colors.
 - Configurable disconnected-device behavior.
 
-![Taskbar indicator styles](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.6.5/assets/taskbar-styles.png)
+![Taskbar indicator styles](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/taskbar-styles.png)
 
 ## Interactive control panel
 
@@ -111,7 +111,7 @@ Choose between three panel layouts:
 - Compact
 - Dashboard
 
-![Control panel layouts](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.6.5/assets/panel-layouts.png)
+![Control panel layouts](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/panel-layouts.png)
 
 ## DPI On-Screen Display
 
@@ -124,9 +124,9 @@ Choose between four OSD layouts:
 - Fluent
 - Minimal
 
-The OSD supports customizable size, position, duration and visible information.
+The DPI OSD supports customizable size, position, duration and visible information, and uses the effective DPI of the monitor nearest the cursor.
 
-![DPI OSD layouts](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.6.5/assets/osd-layouts.png)
+![DPI OSD layouts](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/osd-layouts.png)
 
 ## Themes and customization
 
@@ -142,7 +142,7 @@ Personalize the appearance of the control panel and OSD using seven visual theme
 
 Choose from fourteen fixed accent colors or Follow Windows, which synchronizes the accent with your current Windows settings.
 
-![Visual themes](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.6.5/assets/themes.png)
+![Visual themes](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/themes.png)
 
 Glass OSD corners are intentionally square. Available taskbar placements depend on Windows XAML anchors.
 
@@ -155,7 +155,7 @@ Glass OSD corners are intentionally square. Available taskbar placements depend 
 - Explicit hardware writes with readback verification.
 - Optional read-only mode.
 
-![Hardware controls](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.6.5/assets/hardware-controls.png)
+![Hardware controls](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/hardware-controls.png)
 
 Enable hardware changes and hardware controls to edit mouse settings. Click the pencil icon to open the DPI stage editor.
 
@@ -163,7 +163,17 @@ Avoid simultaneous hardware configuration changes through Razer Synapse or other
 
 ## Battery notifications
 
-Receive a Windows notification when the mouse battery reaches the configured low-battery threshold.
+The built-in low-battery warning appears at or below the configurable threshold (15% by default). It uses the selected OSD theme and size and is scheduled to disappear after six seconds. It is re-armed by a confirmed charge recovery or confirmed disconnect/reconnect, not by each poll or settings save.
+
+![Low battery warning in three themes](https://raw.githubusercontent.com/Sewo-98/razer-mouse-control/v0.9.7.1/assets/battery-notification.png)
+
+*Actual captures with a custom threshold to demonstrate the warning at 33%.*
+
+No new Windows notification identity is registered. On initialization, the mod attempts to remove its exact legacy AUMID registry key.
+
+## Device communication
+
+The worker retains a selected HID handle and filters VID/PID before opening candidate devices. HID arrival/removal notifications assist reconnection; periodic disconnected retries remain enabled as a fallback (default 3 seconds). The default DPI read interval is 200 ms with adaptive polling enabled; existing explicit intervals are preserved. Actual battery-life impact has not been measured.
 
 The indicator and OSD also support dynamic battery warning colors.
 
@@ -191,7 +201,7 @@ The mod runs inside Explorer and uses local HID communication. Compatibility wit
 
 ## Development and credits
 
-Created by Sewo-98 as a personal vibe coding project with ChatGPT, combining AI-assisted development, iterative interface design and real hardware testing.
+Created by Sewo-98 as a personal vibe coding project with ChatGPT and Codex, combining AI-assisted development, iterative interface design and real hardware testing.
 
 HID protocol references: OpenRazer and uncoil.
 
@@ -374,7 +384,7 @@ This is an independent community project and is not affiliated with Razer.
   - green: Razer Green
   $description: Dynamic uses white at 26-100%, orange at 16-25%, red at 0-15%.
 - notifications: true
-  $name: Battery | Low battery notifications
+  $name: Battery | Low battery warning OSD
 - lowBatteryThreshold: 15
   $name: Battery | Low battery threshold (%)
   #! $showIf: {notifications: true}
@@ -399,11 +409,11 @@ This is an independent community project and is not affiliated with Razer.
   $description: Used only when automatic reading is disabled or unavailable. Never writes to the mouse.
 
 # Advanced
-- dpiPollIntervalMs: 75
+- dpiPollIntervalMs: 200
   $name: Advanced | DPI read interval (ms)
-  $description: 75 ms recommended. Temporarily polls every 50 ms during rapid DPI changes. The previous default of 250 ms is migrated to 75 ms.
+  $description: 200 ms by default. Adaptive polling slows background reads to at least 750 ms after 30 seconds without DPI changes. Polling temporarily speeds up during rapid DPI changes.
   #! $showIf: {dpiMonitoring: true}
-- adaptiveDpi: false
+- adaptiveDpi: true
   $name: Advanced | Adaptive DPI polling
   $description: Slows polling to at least 750 ms after 30 seconds without DPI changes.
   #! $showIf: {dpiMonitoring: true}
@@ -431,6 +441,8 @@ This is an independent community project and is not affiliated with Razer.
 #include <shellapi.h>
 #include <gdiplus.h>
 #include <dwmapi.h>
+#include <shellscalingapi.h>
+#include <dbt.h>
 #include <windhawk_utils.h>
 
 #undef GetCurrentTime
@@ -449,8 +461,6 @@ This is an independent community project and is not affiliated with Razer.
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
-#include <winrt/Windows.UI.Notifications.h>
-#include <winrt/Windows.Data.Xml.Dom.h>
 
 #include <algorithm>
 #include <array>
@@ -459,6 +469,7 @@ This is an independent community project and is not affiliated with Razer.
 #include <condition_variable>
 #include <cstdint>
 #include <cwchar>
+#include <cwctype>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -502,7 +513,7 @@ struct Settings {
     bool osdShowBattery = true;
 
     bool dpiMonitoring = true;
-    int dpiPollInterval = 75;
+    int dpiPollInterval = 200;
 
     bool dpiOSD = true;
     int dpiOSDDuration = 3;
@@ -518,7 +529,7 @@ struct Settings {
     bool panelShowName = true;
     bool osdShowStageText = false;
     bool osdShowMouse = true, osdShowName = true, osdShowStages = true;
-    bool adaptiveDpi = false;
+    bool adaptiveDpi = true;
     bool flyoutEnabled = true, flyoutDpiWrite = true;
     bool panelShowHardwareControls = true;
     int flyoutWidth = 300;
@@ -614,6 +625,9 @@ std::atomic<int> g_writeState{0}; // 0 idle, 1 pending, 2 verified, 3 DPI failed
 std::atomic<bool> g_panelOpen{false};
 int g_lastValidBattery = -1;
 bool g_batteryWarning = false;
+// Set only by confirmed device removal or repeated consecutive battery-query
+// failures. Consumed on the next valid battery reading after reconnection.
+bool g_batteryDisconnectConfirmed = false;
 
 // ==========================================
 // XAML STATE
@@ -660,7 +674,7 @@ HWND g_osdWindow = nullptr;
 HWND g_osdBackdrop = nullptr;
 bool g_osdGlassActive = false;
 std::wstring g_osdBackdropTheme;
-constexpr wchar_t OSD_BACKDROP_CLASS[] = L"Windhawk_RazerMouseControl_Backdrop089";
+constexpr wchar_t OSD_BACKDROP_CLASS[] = L"Windhawk_RazerMouseControl_Backdrop097";
 bool g_osdBackdropClassRegistered = false;
 int g_osdPixelWidth = 0, g_osdPixelHeight = 0;
 int g_osdRenderX = 0, g_osdRenderY = 0;
@@ -669,6 +683,8 @@ double g_osdDrawScale = 1.0;
 HINSTANCE g_osdInstance = nullptr;
 
 bool g_osdClassRegistered = false;
+bool g_lowBatteryOSDActive = false;
+int g_lowBatteryOSDValue = -1;
 
 // OSD and panel use the same confirmed DPI state (g_dpiX/Y).
 
@@ -773,12 +789,8 @@ void LoadSettings() {
     g_settings.dpiMonitoring =
         Wh_GetIntSetting(L"dpiMonitoring") != 0;
 
-    int dpiInterval =
-        Wh_GetIntSetting(L"dpiPollIntervalMs");
-
-    // Migrate the old default; preserve other explicitly configured values.
-    if (dpiInterval <= 0 || dpiInterval == 250)
-        dpiInterval = 75;
+    int dpiInterval = Wh_GetIntSetting(L"dpiPollIntervalMs");
+    if (dpiInterval <= 0) dpiInterval = 200;
 
     g_settings.dpiPollInterval = std::clamp(
         dpiInterval, 50, 10000
@@ -1079,6 +1091,8 @@ DpiResult QueryHidDpi(
 // ==========================================
 
 std::wstring g_cachedDevicePath;
+// Created, used, and closed only by WorkerThread.
+HANDLE g_hidDevice = INVALID_HANDLE_VALUE;
 
 USHORT g_cachedReportLength = 0;
 
@@ -1086,8 +1100,103 @@ BYTE g_batteryTransactionId = 0x1F;
 BYTE g_dpiTransactionId = 0x1F;
 
 int g_batteryFailures = 0;
+HWND g_hidNotifyWindow = nullptr;
+HDEVNOTIFY g_hidNotification = nullptr;
+HINSTANCE g_hidNotifyModule = nullptr;
+bool g_hidNotifyClassRegistered = false;
+constexpr wchar_t HID_NOTIFY_CLASS[] = L"Windhawk_RazerMouseControl_HidNotify097";
+std::atomic<bool> g_hidArrivalPending{false};
+std::atomic<bool> g_hidRemovalPending{false};
+
+bool IsSupportedHidPath(PCWSTR path) {
+    if (!path) return false;
+    std::wstring folded(path);
+    std::transform(folded.begin(), folded.end(), folded.begin(),
+        [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+    return folded.find(L"vid_1532&pid_009c") != std::wstring::npos;
+}
+
+LRESULT CALLBACK HidNotifyWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_DEVICECHANGE &&
+        (wParam == DBT_DEVICEARRIVAL || wParam == DBT_DEVICEREMOVECOMPLETE) && lParam) {
+        auto* header = reinterpret_cast<DEV_BROADCAST_HDR*>(lParam);
+        if (header->dbch_devicetype == DBT_DEVTYP_DEVICEINTERFACE) {
+            auto* device = reinterpret_cast<DEV_BROADCAST_DEVICEINTERFACE_W*>(header);
+            const bool arrival = wParam == DBT_DEVICEARRIVAL;
+            const bool matches = arrival
+                ? IsSupportedHidPath(device->dbcc_name)
+                : (!g_cachedDevicePath.empty() &&
+                   _wcsicmp(device->dbcc_name, g_cachedDevicePath.c_str()) == 0);
+            if (matches) {
+                (arrival ? g_hidArrivalPending : g_hidRemovalPending).store(true);
+                if (g_wakeEvent) SetEvent(g_wakeEvent);
+            }
+        }
+    }
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+void StartHidNotifications() {
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<PCWSTR>(&HidNotifyWindowProc),
+                            &g_hidNotifyModule)) {
+        Wh_Log(L"Cannot resolve mod module for HID notifications; polling fallback enabled");
+        return;
+    }
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = HidNotifyWindowProc;
+    wc.hInstance = g_hidNotifyModule;
+    wc.lpszClassName = HID_NOTIFY_CLASS;
+    if (!RegisterClassExW(&wc)) {
+        Wh_Log(L"HID notification window class registration failed: %lu; polling fallback enabled", GetLastError());
+        return;
+    }
+    g_hidNotifyClassRegistered = true;
+    g_hidNotifyWindow = CreateWindowExW(0, HID_NOTIFY_CLASS, L"", 0,
+        0, 0, 0, 0, HWND_MESSAGE, nullptr, g_hidNotifyModule, nullptr);
+    if (!g_hidNotifyWindow) {
+        Wh_Log(L"HID notification window creation failed: %lu; polling fallback enabled", GetLastError());
+        UnregisterClassW(HID_NOTIFY_CLASS, g_hidNotifyModule);
+        g_hidNotifyClassRegistered = false;
+        return;
+    }
+    GUID hidGuid{};
+    HidD_GetHidGuid(&hidGuid);
+    DEV_BROADCAST_DEVICEINTERFACE_W filter{};
+    filter.dbcc_size = sizeof(filter);
+    filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+    filter.dbcc_classguid = hidGuid;
+    g_hidNotification = RegisterDeviceNotificationW(
+        g_hidNotifyWindow, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+    if (!g_hidNotification)
+        Wh_Log(L"HID device notifications unavailable: %lu; polling fallback enabled", GetLastError());
+}
+
+void StopHidNotifications() {
+    if (g_hidNotification) {
+        UnregisterDeviceNotification(g_hidNotification);
+        g_hidNotification = nullptr;
+    }
+    if (g_hidNotifyWindow) {
+        DestroyWindow(g_hidNotifyWindow);
+        g_hidNotifyWindow = nullptr;
+    }
+    if (g_hidNotifyClassRegistered) {
+        if (!UnregisterClassW(HID_NOTIFY_CLASS, g_hidNotifyModule))
+            Wh_Log(L"HID notification window class cleanup failed: %lu", GetLastError());
+        else
+            g_hidNotifyClassRegistered = false;
+    }
+    g_hidNotifyModule = nullptr;
+}
 
 void ClearHidCache() {
+    if (g_hidDevice != INVALID_HANDLE_VALUE) {
+        CloseHandle(g_hidDevice);
+        g_hidDevice = INVALID_HANDLE_VALUE;
+    }
     g_cachedDevicePath.clear();
     g_cachedReportLength = 0;
 
@@ -1192,8 +1301,13 @@ bool FindRazerDevice(int& initialBattery) {
                 nullptr))
             continue;
 
-        HANDLE device =
-            OpenHidDevice(detail->DevicePath);
+        std::wstring devicePath = detail->DevicePath;
+        std::transform(devicePath.begin(), devicePath.end(), devicePath.begin(),
+            [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+        if (devicePath.find(L"vid_1532&pid_009c") == std::wstring::npos)
+            continue;
+
+        HANDLE device = OpenHidDevice(detail->DevicePath);
 
         if (device == INVALID_HANDLE_VALUE)
             continue;
@@ -1239,8 +1353,8 @@ bool FindRazerDevice(int& initialBattery) {
                     );
 
                     if (battery >= 0) {
-                        g_cachedDevicePath =
-                            detail->DevicePath;
+                        g_cachedDevicePath = detail->DevicePath;
+                        g_hidDevice = device;
 
                         g_cachedReportLength =
                             caps.FeatureReportByteLength;
@@ -1264,7 +1378,8 @@ bool FindRazerDevice(int& initialBattery) {
             }
         }
 
-        CloseHandle(device);
+        if (!found)
+            CloseHandle(device);
 
         if (found)
             break;
@@ -1280,34 +1395,17 @@ bool FindRazerDevice(int& initialBattery) {
 // ==========================================
 
 int ReadBattery() {
-    if (!g_cachedDevicePath.empty()) {
-        HANDLE device =
-            OpenHidDevice(g_cachedDevicePath.c_str());
-
-        if (device != INVALID_HANDLE_VALUE) {
-            int battery = QueryHidBattery(
-                device,
-                g_cachedReportLength,
-                g_batteryTransactionId
-            );
-
-            CloseHandle(device);
-
-            if (battery >= 0) {
-                g_batteryFailures = 0;
-                return battery;
-            }
-
-            g_batteryFailures++;
-
-            if (g_batteryFailures % 5 != 0)
-                return -1;
-
-            Wh_Log(
-                L"Cached HID unresponsive; rescanning"
-            );
+    if (g_hidDevice != INVALID_HANDLE_VALUE) {
+        int battery = QueryHidBattery(
+            g_hidDevice, g_cachedReportLength, g_batteryTransactionId);
+        if (battery >= 0) {
+            g_batteryFailures = 0;
+            return battery;
         }
-
+        if (++g_batteryFailures % 5 != 0)
+            return -1;
+        Wh_Log(L"Cached HID unresponsive; closing handle and rescanning");
+        g_batteryDisconnectConfirmed = true;
         ClearHidCache();
     }
 
@@ -1326,24 +1424,9 @@ int ReadBattery() {
 // ==========================================
 
 DpiResult ReadDpi() {
-    if (g_cachedDevicePath.empty())
+    if (g_hidDevice == INVALID_HANDLE_VALUE)
         return {};
-
-    HANDLE device =
-        OpenHidDevice(g_cachedDevicePath.c_str());
-
-    if (device == INVALID_HANDLE_VALUE)
-        return {};
-
-    DpiResult result = QueryHidDpi(
-        device,
-        g_cachedReportLength,
-        g_dpiTransactionId
-    );
-
-    CloseHandle(device);
-
-    return result;
+    return QueryHidDpi(g_hidDevice, g_cachedReportLength, g_dpiTransactionId);
 }
 
 // Read stored stage table (04/86, VARSTORE, 38-byte payload).
@@ -1377,27 +1460,22 @@ StageSnapshot QueryStageTable(HANDLE device) {
     return result;
 }
 StageSnapshot ReadStageTable() {
-    if (g_cachedDevicePath.empty()) return {};
-    HANDLE device=OpenHidDevice(g_cachedDevicePath.c_str());
-    if (device==INVALID_HANDLE_VALUE) return {};
-    auto result=QueryStageTable(device);
-    CloseHandle(device);
-    return result;
+    if (g_hidDevice==INVALID_HANDLE_VALUE) return {};
+    return QueryStageTable(g_hidDevice);
 }
 // Explicit, single stored-table write, never triggered by saving Windhawk settings.
 // Retain the current number of stages and active stage; verify complete readback.
 StageSnapshot WriteStageTable(const StageEdit& edit, bool& verified) {
     verified=false;
     if (edit.before.empty() || edit.before.size()!=edit.after.size() ||
-        edit.after.size()>5 || g_cachedDevicePath.empty()) return {};
+        edit.after.size()>5 || g_hidDevice==INVALID_HANDLE_VALUE) return {};
     std::vector<int> unique;
     for (int dpi:edit.after) {
         if (dpi<100 || dpi>14000 || std::find(unique.begin(),unique.end(),dpi)!=unique.end()) return {};
         unique.push_back(dpi);
     }
-    HANDLE device=OpenHidDevice(g_cachedDevicePath.c_str());
+    HANDLE device=g_hidDevice;
     if (device==INVALID_HANDLE_VALUE) return {};
-    struct CloseDevice { HANDLE h; ~CloseDevice(){CloseHandle(h);} } cleanup{device};
     auto before=QueryStageTable(device);
     if (!before.hardware || before.values!=edit.before || before.active<1) return before;
     if (before.values==edit.after) { verified=true; return before; }
@@ -1438,20 +1516,14 @@ int QueryPollRate(HANDLE device) {
     return DecodePollRate(response[9]);
 }
 int ReadPollRate() {
-    if (g_cachedDevicePath.empty()) return 0;
-    HANDLE device=OpenHidDevice(g_cachedDevicePath.c_str());
-    if (device==INVALID_HANDLE_VALUE) return 0;
-    const int result=QueryPollRate(device);
-    CloseHandle(device);
-    return result;
+    if (g_hidDevice==INVALID_HANDLE_VALUE) return 0;
+    return QueryPollRate(g_hidDevice);
 }
 int WriteAndVerifyPollRate(int hz, bool& verified) {
     verified=false;
     BYTE arg=EncodePollRate(hz);
-    if (!arg || g_cachedDevicePath.empty() || g_unloading) return 0;
-    HANDLE device=OpenHidDevice(g_cachedDevicePath.c_str());
-    if (device==INVALID_HANDLE_VALUE) return 0;
-    struct CloseDevice { HANDLE h; ~CloseDevice(){CloseHandle(h);} } cleanup{device};
+    if (!arg || g_hidDevice==INVALID_HANDLE_VALUE || g_unloading) return 0;
+    HANDLE device=g_hidDevice;
     // Refuse to write unless the exact protocol has produced a known rate.
     const int before=QueryPollRate(device);
     if (!before || g_unloading) return before;
@@ -1475,10 +1547,8 @@ int WriteAndVerifyPollRate(int hz, bool& verified) {
 // ==========================================
 DpiResult WriteAndVerifyDpi(int dpi, bool& verified) {
     verified = false;
-    if (dpi < 100 || dpi > 14000 || g_cachedDevicePath.empty()) return {};
-    HANDLE device = OpenHidDevice(g_cachedDevicePath.c_str());
-    if (device == INVALID_HANDLE_VALUE) return {};
-    struct CloseDevice { HANDLE h; ~CloseDevice() { CloseHandle(h); } } cleanup{device};
+    if (dpi < 100 || dpi > 14000 || g_hidDevice == INVALID_HANDLE_VALUE) return {};
+    HANDLE device = g_hidDevice;
     BYTE args[7] = {0, static_cast<BYTE>(dpi >> 8), static_cast<BYTE>(dpi),
                      static_cast<BYTE>(dpi >> 8), static_cast<BYTE>(dpi), 0, 0};
     HidReportBuffer response;
@@ -1851,7 +1921,10 @@ bool ConfigureOSDBackdrop(const std::wstring& theme, int width, int height) {
         wc.cbSize = sizeof(wc); wc.lpfnWndProc = OSDBackdropProc;
         wc.hInstance = g_osdInstance; wc.lpszClassName = OSD_BACKDROP_CLASS;
         // No STATIC control, class brush, or nonclient frame to paint black.
-        if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+        if (!RegisterClassExW(&wc)) {
+            Wh_Log(L"OSD backdrop class registration failed: %lu", GetLastError());
+            return false;
+        }
         g_osdBackdropClassRegistered = true;
     }
     if (!g_osdBackdrop) {
@@ -2095,6 +2168,13 @@ bool RenderOSD() {
             for(int i=0;i<count;++i) roundFill(start+i*(bw+gap),sc(top+3),bw,bh,bh/2,
                 i==active?OsdColor(accent):OsdColor(fg,60));
         };
+        if (g_lowBatteryOSDActive) {
+            textLine(L"Low battery", 10, 23, 15, true, fg);
+            textLine(L"DeathAdder V2 X HyperSpeed", 35, 20, 11, false, fg);
+            const COLORREF warning = BatteryDisplayColor(g_lowBatteryOSDValue, light);
+            textLine(std::to_wstring(g_lowBatteryOSDValue) + L"%", 55, 40, 30, true, warning);
+            textLine(L"Replace your mouse battery soon.", 98, 18, 10, false, fg);
+        } else {
         float y = 11;
         if (g_settings.osdShowName) { textLine(L"DeathAdder V2 X",y,19,12,false,fg); y+=23; }
         if (g_settings.osdShowMouse) { DrawOSDMouseIcon(graphics,width/2.0f,sc(y),static_cast<float>(scale),accent); y+=37; }
@@ -2129,6 +2209,7 @@ bool RenderOSD() {
                 if (g_settings.osdShowStageText) { textLine(stageText(),y,15,10,false,fg); y+=15; }
             }
             if (g_settings.osdShowBattery && !compact) batteryAt(logicalWidth/2,y+11,false);
+        }
         }
         graphics.Flush(Gdiplus::FlushIntentionSync);
     }
@@ -2180,6 +2261,8 @@ LRESULT CALLBACK OSDWindowProc(
                     HideOSDSurfaces();
 
                     g_osdHideAt = 0;
+                    g_lowBatteryOSDActive = false;
+                    g_lowBatteryOSDValue = -1;
                 }
 
                 return 0;
@@ -2193,6 +2276,8 @@ LRESULT CALLBACK OSDWindowProc(
             HideOSDSurfaces();
 
             g_osdHideAt = 0;
+            g_lowBatteryOSDActive = false;
+            g_lowBatteryOSDValue = -1;
 
             return 0;
     }
@@ -2210,8 +2295,13 @@ bool CreateOSDWindow() {
     if (g_osdWindow && IsWindow(g_osdWindow))
         return true;
 
-    g_osdInstance =
-        GetModuleHandleW(nullptr);
+    if (!g_osdInstance && !GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<PCWSTR>(&OSDWindowProc), &g_osdInstance)) {
+        Wh_Log(L"Cannot resolve mod module for OSD classes: %lu", GetLastError());
+        return false;
+    }
 
     if (!g_osdClassRegistered) {
         WNDCLASSEXW windowClass{};
@@ -2231,12 +2321,9 @@ bool CreateOSDWindow() {
         windowClass.hCursor =
             LoadCursorW(nullptr, IDC_ARROW);
 
-        ATOM result =
-            RegisterClassExW(&windowClass);
+        ATOM result = RegisterClassExW(&windowClass);
 
-        if (!result &&
-            GetLastError() !=
-                ERROR_CLASS_ALREADY_EXISTS) {
+        if (!result) {
 
             Wh_Log(
                 L"OSD class registration failed: %lu",
@@ -2284,6 +2371,20 @@ bool CreateOSDWindow() {
 // SHOW DPI OSD
 // ==========================================
 
+UINT GetEffectiveMonitorDpi(HMONITOR monitor) {
+    UINT dpiX = 0, dpiY = 0;
+    // MDT_EFFECTIVE_DPI is zero. This returns the effective DPI for the
+    // monitor containing the cursor, regardless of which taskbar owns it.
+    if (SUCCEEDED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) && dpiX)
+        return dpiX;
+    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (taskbar && MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST) == monitor) {
+        UINT taskbarDpi = GetDpiForWindow(taskbar);
+        if (taskbarDpi) return taskbarDpi;
+    }
+    return 96;
+}
+
 void ShowDpiOSD(int x, int y) {
     if (!g_settings.dpiOSD || g_unloading)
         return;
@@ -2310,18 +2411,7 @@ void ShowDpiOSD(int x, int y) {
     if (!GetMonitorInfoW(monitor, &monitorInfo))
         return;
 
-    UINT dpi = 96;
-
-    HWND taskbar =
-        FindWindowW(L"Shell_TrayWnd", nullptr);
-
-    if (taskbar) {
-        UINT taskbarDpi =
-            GetDpiForWindow(taskbar);
-
-        if (taskbarDpi)
-            dpi = taskbarDpi;
-    }
+    const UINT dpi = GetEffectiveMonitorDpi(monitor);
 
     double scale =
         dpi / 96.0 *
@@ -2382,6 +2472,8 @@ void ShowDpiOSD(int x, int y) {
 
     KillTimer(g_osdWindow,1);
     g_osdResolvedTheme = g_settings.osdTheme;
+    g_lowBatteryOSDActive = false;
+    g_lowBatteryOSDValue = -1;
     g_osdPixelWidth=width; g_osdPixelHeight=height;
     g_osdRenderX=left; g_osdRenderY=top;
 
@@ -2444,18 +2536,92 @@ void ShowDpiOSD(int x, int y) {
     );
 }
 
+void ShowLowBatteryOSD(int battery) {
+    if (g_unloading || !CreateOSDWindow()) return;
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    if (!GetMonitorInfoW(monitor, &info)) return;
+
+    const UINT dpi = GetEffectiveMonitorDpi(monitor);
+    const double scale = dpi / 96.0 * g_settings.dpiOSDScale / 100.0;
+    const int width = static_cast<int>(320 * scale);
+    const int height = static_cast<int>(128 * scale);
+    const int margin = MulDiv(24, static_cast<int>(dpi), 96);
+    RECT work = info.rcWork;
+    int left = work.left + (work.right - work.left - width) / 2;
+    int top = work.bottom - height - margin;
+    const int offsetPx = MulDiv(g_settings.osdVerticalOffset, static_cast<int>(dpi), 96);
+    top = std::clamp(top - offsetPx, static_cast<int>(work.top),
+                     std::max(static_cast<int>(work.top), static_cast<int>(work.bottom) - height));
+
+    KillTimer(g_osdWindow, 1);
+    const bool wasVisible = IsWindowVisible(g_osdWindow) != FALSE ||
+        (g_osdBackdrop && IsWindowVisible(g_osdBackdrop));
+    HideOSDSurfaces();
+    if (wasVisible) DwmFlush();
+    g_osdResolvedTheme = g_settings.osdTheme;
+    g_osdDrawScale = scale;
+    g_osdPixelWidth = width;
+    g_osdPixelHeight = height;
+    g_osdRenderX = left;
+    g_osdRenderY = top;
+    g_lowBatteryOSDActive = true;
+    g_lowBatteryOSDValue = std::clamp(battery, 0, 100);
+    g_osdGlassActive = ConfigureOSDBackdrop(g_osdResolvedTheme, width, height);
+    if (g_osdGlassActive && !SetWindowPos(g_osdBackdrop, nullptr, left, top, width, height,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER))
+        g_osdGlassActive = false;
+    if (!RenderOSD()) {
+        HideOSDSurfaces();
+        g_osdHideAt = 0;
+        g_lowBatteryOSDActive = false;
+        return;
+    }
+    if (g_osdGlassActive) {
+        HDWP batch = BeginDeferWindowPos(2);
+        if (batch) batch = DeferWindowPos(batch, g_osdBackdrop, HWND_TOPMOST, left, top, width, height,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
+        if (batch) batch = DeferWindowPos(batch, g_osdWindow, HWND_TOPMOST, left, top, width, height,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
+        if (!batch || !EndDeferWindowPos(batch)) {
+            g_osdGlassActive = false;
+            HideOSDSurfaces();
+            if (!RenderOSD() || !SetWindowPos(g_osdWindow, HWND_TOPMOST, left, top, width, height,
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER)) {
+                g_osdHideAt = 0;
+                g_lowBatteryOSDActive = false;
+                return;
+            }
+        }
+    } else if (!SetWindowPos(g_osdWindow, HWND_TOPMOST, left, top, width, height,
+                   SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER)) {
+        HideOSDSurfaces();
+        g_lowBatteryOSDActive = false;
+        return;
+    }
+    g_osdHideAt = GetTickCount64() + 6000;
+    SetTimer(g_osdWindow, 1, 6000, nullptr);
+}
+
 void HideOSD() {
     if (g_osdWindow && IsWindow(g_osdWindow)) KillTimer(g_osdWindow, 1);
     HideOSDSurfaces();
     g_osdHideAt = 0;
+    g_lowBatteryOSDActive = false;
+    g_lowBatteryOSDValue = -1;
 }
 
 void DestroyOSD() {
     g_osdBuffer.Reset();
     if (g_osdBackdrop) { DestroyWindow(g_osdBackdrop); g_osdBackdrop = nullptr; }
     if (g_osdBackdropClassRegistered) {
-        UnregisterClassW(OSD_BACKDROP_CLASS,g_osdInstance);
-        g_osdBackdropClassRegistered=false;
+        if (UnregisterClassW(OSD_BACKDROP_CLASS,g_osdInstance))
+            g_osdBackdropClassRegistered=false;
+        else
+            Wh_Log(L"OSD backdrop class cleanup failed: %lu", GetLastError());
     }
     g_osdGlassActive = false;
     g_osdBackdropTheme.clear();
@@ -2468,14 +2634,15 @@ void DestroyOSD() {
     }
 
     if (g_osdClassRegistered) {
-        UnregisterClassW(
-            OSD_CLASS_NAME, g_osdInstance
-        );
-
-        g_osdClassRegistered = false;
+        if (UnregisterClassW(OSD_CLASS_NAME, g_osdInstance))
+            g_osdClassRegistered = false;
+        else
+            Wh_Log(L"OSD class cleanup failed: %lu", GetLastError());
     }
 
     g_osdHideAt = 0;
+    g_lowBatteryOSDActive = false;
+    g_lowBatteryOSDValue = -1;
 }
 
 // ==========================================
@@ -4332,89 +4499,18 @@ bool AttachWidget(HWND hwnd) {
     return false;
 }
 
-// ==========================================
-// BATTERY NOTIFICATIONS
-// ==========================================
-
-// Register only our own per-user notification identity. Do not change
-// explorer.exe's process-wide AppUserModelID or global notification settings.
-constexpr wchar_t RAZER_TOAST_APP_ID[] = L"Windhawk.RazerMouseControl";
-
-bool RegisterRazerNotificationIdentity() {
+// Remove the exact per-user AUMID key created by releases <= 0.9.6.5.
+// This version does not register a toast identity or write notification keys.
+void CleanupLegacyNotificationIdentity() {
     constexpr wchar_t keyPath[] =
         L"Software\\Classes\\AppUserModelId\\Windhawk.RazerMouseControl";
-    constexpr wchar_t displayName[] = L"Razer Mouse Control";
-    HKEY key = nullptr;
-    LSTATUS result = RegCreateKeyExW(HKEY_CURRENT_USER, keyPath, 0, nullptr,
-        REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr, &key, nullptr);
-    if (result != ERROR_SUCCESS) {
-        Wh_Log(L"Cannot register notification identity: %ld", result);
-        return false;
-    }
-    result = RegSetValueExW(key, L"DisplayName", 0, REG_SZ,
-        reinterpret_cast<const BYTE*>(displayName), sizeof(displayName));
-    const DWORD showInSettings = 1;
-    if (result == ERROR_SUCCESS) {
-        result = RegSetValueExW(key, L"ShowInSettings", 0, REG_DWORD,
-            reinterpret_cast<const BYTE*>(&showInSettings), sizeof(showInSettings));
-    }
-    RegCloseKey(key);
-    if (result != ERROR_SUCCESS) {
-        Wh_Log(L"Cannot configure notification identity: %ld", result);
-        return false;
-    }
-    return true;
+    const LSTATUS result = RegDeleteTreeW(HKEY_CURRENT_USER, keyPath);
+    if (result != ERROR_SUCCESS && result != ERROR_FILE_NOT_FOUND &&
+        result != ERROR_PATH_NOT_FOUND)
+        Wh_Log(L"Legacy notification identity cleanup failed: %ld", result);
 }
 
-void NotifyLowBattery(int battery) {
-    try {
-        using namespace Windows::UI::Notifications;
-
-        if (!RegisterRazerNotificationIdentity()) {
-            MessageBeep(MB_ICONWARNING);
-            return;
-        }
-
-        Windows::Data::Xml::Dom::XmlDocument xml;
-
-        std::wstring content =
-            L"<toast>"
-            L"<visual>"
-            L"<binding template=\"ToastGeneric\">"
-            L"<text>Low battery</text>"
-            L"<text>DeathAdder V2 X HyperSpeed: ";
-
-        content += std::to_wstring(battery);
-
-        content +=
-            L"%</text>"
-            L"</binding>"
-            L"</visual>"
-            L"</toast>";
-
-        xml.LoadXml(hstring(content));
-
-        auto notifier =
-            ToastNotificationManager::
-                CreateToastNotifier(
-                    RAZER_TOAST_APP_ID
-                );
-
-        notifier.Show(ToastNotification(xml));
-
-    } catch (...) {
-        Wh_Log(
-            L"Toast unavailable; playing warning sound"
-        );
-
-        MessageBeep(MB_ICONWARNING);
-    }
-}
-
-void CheckBatteryWarning(
-    int battery,
-    bool apartmentInitialized
-) {
+void CheckBatteryWarning(int battery) {
     if (battery < 0)
         return;
 
@@ -4426,10 +4522,7 @@ void CheckBatteryWarning(
     if (g_settings.notifications &&
         !g_batteryWarning) {
 
-        if (apartmentInitialized)
-            NotifyLowBattery(battery);
-        else
-            MessageBeep(MB_ICONWARNING);
+        ShowLowBatteryOSD(battery);
 
         g_batteryWarning = true;
     }
@@ -4440,8 +4533,7 @@ void CheckBatteryWarning(
 // ==========================================
 
 void PublishBattery(
-    int battery,
-    bool apartmentInitialized
+    int battery
 ) {
     if (battery < 0 || battery > 100)
         return;
@@ -4450,9 +4542,7 @@ void PublishBattery(
 
     g_lastValidBattery = battery;
 
-    CheckBatteryWarning(
-        battery, apartmentInitialized
-    );
+    CheckBatteryWarning(battery);
 
     if (previous != battery) Wh_Log(L"Confirmed battery level: %d%%", battery);
 }
@@ -4680,6 +4770,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
         PM_NOREMOVE
     );
 
+    StartHidNotifications();
+
     if (g_settings.dpiMonitoring &&
         g_settings.dpiOSD) {
 
@@ -4747,6 +4839,27 @@ DWORD WINAPI WorkerThread(LPVOID) {
         const int batteryAtIterationStart = g_battery.load();
         bool dpiChanged = false;
         bool pollRateChanged = false;
+        if (g_hidRemovalPending.exchange(false)) {
+            const bool wasConnected = g_connected.exchange(false);
+            g_batteryDisconnectConfirmed = true;
+            ClearHidCache();
+            verification.Reset();
+            g_battery = -1;
+            g_dpiX = -1;
+            g_dpiY = -1;
+            ResetStageSnapshot();
+            g_stageRefresh = true;
+            g_pollRate = 0;
+            g_pollRateRefresh = true;
+            if (wasConnected || batteryAtIterationStart != -1) batteryChanged = true;
+            dpiChanged = wasConnected;
+            HideOSD();
+            nextBatteryRead = 0;
+            nextDpiRead = 0;
+        }
+        if (g_hidArrivalPending.exchange(false)) {
+            nextBatteryRead = 0;
+        }
         // Process UI requests on the same thread as all HID reads.
         if (g_panelOpen.load() && g_osdHideAt) HideOSD();
         StageEdit edit;
@@ -4822,7 +4935,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 const ULONGLONG sinceChange = sampledAt - g_lastDpiChange;
                 int interval = g_settings.dpiPollInterval;
                 if (sinceChange < 1500) {
-                    interval = std::min(interval, 50);
+                    interval = std::min(interval, 100);
                 } else if (g_settings.adaptiveDpi && !g_panelOpen.load() &&
                            sinceChange > 30000) {
                     interval = std::max(interval, 750);
@@ -4880,6 +4993,14 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 if (!g_connected.load()) {
                     g_connected = true;
 
+                    // Re-arm the warning only after a valid battery sample
+                    // confirms the device has returned. A single failed HID
+                    // query never sets this flag.
+                    if (g_batteryDisconnectConfirmed) {
+                        g_batteryWarning = false;
+                        g_batteryDisconnectConfirmed = false;
+                    }
+
                     // Fixed in v0.5:
                     // Wh_Log requires a literal format.
                     if (hasConnectedBefore) {
@@ -4913,10 +5034,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     batteryChanged = true;
 
                 } else {
-                    PublishBattery(
-                        battery,
-                        apartmentInitialized
-                    );
+                    PublishBattery(battery);
 
                     batteryChanged =
                         previousBattery != battery ||
@@ -4987,10 +5105,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
                     verification.fullReadCount = 0;
 
-                    PublishBattery(
-                        sample,
-                        apartmentInitialized
-                    );
+                    PublishBattery(sample);
 
                     batteryChanged = true;
 
@@ -5038,10 +5153,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 }
 
                 if (confirmedBattery >= 0) {
-                    PublishBattery(
-                        confirmedBattery,
-                        apartmentInitialized
-                    );
+                    PublishBattery(confirmedBattery);
 
                     verification.Reset();
 
@@ -5298,6 +5410,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
     accentWatcher.Stop();
     DestroyOSD();
+    StopHidNotifications();
 
     if (g_gdiplusToken) {
         Gdiplus::GdiplusShutdown(
@@ -5333,9 +5446,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
 // ==========================================
 
 BOOL Wh_ModInit() {
-    Wh_Log(
-        L"Razer Mouse Control v0.9.6.5 initializing"
-    );
+    Wh_Log(L"Razer Mouse Control v0.9.7.1 initializing");
 
     HWND shell = GetShellWindow();
 
@@ -5350,6 +5461,8 @@ BOOL Wh_ModInit() {
             return FALSE;
     }
 
+    CleanupLegacyNotificationIdentity();
+
     g_unloading = false;
     g_settingsChanged = false;
     g_resolvedAccent.store(RGB(105,230,61));
@@ -5362,6 +5475,7 @@ BOOL Wh_ModInit() {
     g_panelOpen = false;
 
     g_batteryWarning = false;
+    g_batteryDisconnectConfirmed = false;
 
     g_battery = -1;
     g_dpiX = -1;
@@ -5372,8 +5486,10 @@ BOOL Wh_ModInit() {
 
     g_lastValidBattery = -1;
     g_batteryFailures = 0;
+    g_hidArrivalPending = false;
+    g_hidRemovalPending = false;
 
-    ClearHidCache();
+    // The persistent HID handle is initialized and owned by WorkerThread.
 
     if (!ResolveTaskbarSymbols()) {
         if (g_taskbarModule) {
@@ -5518,8 +5634,9 @@ void Wh_ModUninit() {
     }
 
     g_taskbarWnd = nullptr;
+    CleanupLegacyNotificationIdentity();
 
     Wh_Log(
-        L"Razer Mouse Control v0.9.6.5 stopped"
+        L"Razer Mouse Control v0.9.7.1 stopped"
     );
 }
