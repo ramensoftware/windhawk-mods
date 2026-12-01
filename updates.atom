@@ -2,12 +2,102 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-01T08:03:24.000Z</updated>
+    <updated>2026-12-01T09:00:42.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Wireless Quick Settings 1.0.0]]></title>
+        <id>https://windhawk.net/mods/wireless-quick-settings#db1db74a295403c4835e3ff7face8b8c0e6b3182</id>
+        <link href="https://windhawk.net/mods/wireless-quick-settings"/>
+        <updated>2026-12-01T09:00:42.000Z</updated>
+        <content type="html"><![CDATA[<h1>Wireless Quick Settings</h1>
+<p>Made in the same style as <a href="https://windhawk.net/mods/better-volume-mixer">Better Volume Mixer</a>.</p>
+<p>Wi-Fi and Bluetooth quick settings for Windows 11, in a system tray flyout. Turn
+either radio on or off, join a network, and connect or disconnect Bluetooth
+headphones and speakers without opening Settings.</p>
+<p><img src="https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/wireless-quick-settings-demo.png" alt="Wireless Quick Settings demo"></p>
+<p>Click the tray icon to open or close the flyout. If the icon is hidden, open the
+tray overflow menu and drag it onto the taskbar.</p>
+<h2>Features</h2>
+<ul>
+<li>Tiles that turn Wi-Fi and Bluetooth on or off</li>
+<li>Wi-Fi networks with signal strength and security</li>
+<li>Join open, saved and password-protected (WPA2 and WPA3 Personal) networks</li>
+<li>Disconnect from a network, or right-click to forget it or open its properties</li>
+<li>Right-click a Bluetooth device to remove it or open its properties</li>
+<li>Paired Bluetooth devices with connection state and battery level</li>
+<li>Pair with nearby Bluetooth devices from the list, including PIN entry</li>
+<li>Connect and disconnect Bluetooth headphones, earbuds and speakers</li>
+<li>One-click Connect and Disconnect buttons on each row</li>
+<li>Airplane mode, Wi-Fi and Bluetooth switches in the tray icon's menu</li>
+<li>Tray icon that shows Wi-Fi signal strength</li>
+<li>Compact mode</li>
+<li>Moves notifications out of the way while the flyout is open</li>
+<li>Light, dark and system themes</li>
+<li>Background transparency, blur and animations</li>
+</ul>
+<p>Networks that need a sign-in, such as work or school networks, open the Windows
+network list instead. Non-audio Bluetooth devices connect by themselves or from
+Bluetooth settings.</p>
+<h2>Hide the Windows network icon</h2>
+<p>To avoid two network icons, install
+<a href="https://windhawk.net/mods/taskbar-tray-system-icon-tweaks">Taskbar tray system icon tweaks</a>
+and enable <strong>Hide network icon</strong> in its settings.</p>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Smooth Tray Icons 1.0.0]]></title>
+        <id>https://windhawk.net/mods/tray-icon-smooth#367bc97061535e41eda2225bd8f6c22db1c13390</id>
+        <link href="https://windhawk.net/mods/tray-icon-smooth"/>
+        <updated>2026-12-01T09:00:36.000Z</updated>
+        <content type="html"><![CDATA[<h1>Smooth Tray Icons</h1>
+<p>Many apps hand the notification area (system tray) an icon that is bigger than
+the tray slot, such as a 32x32 icon for a 16x16 or 20x20 slot. Windows then
+shrinks it with a basic filter, and the icon looks jagged.</p>
+<p>This mod runs only in <code>explorer.exe</code>. When an app adds or updates a tray icon,
+the request reaches the taskbar window, and the mod resizes the icon to the
+exact tray size for the current DPI with a high-quality filter before the
+taskbar uses it. Apps themselves are never injected.</p>
+<p><img src="https://raw.githubusercontent.com/franKinyuSKETCH/windhawk-mod-images/main/tray-icon-smooth/before-after.png" alt="Before and after, zoomed in"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>High-quality downscaling:</strong> Lanczos 3 (default), Lanczos 2,
+Mitchell-Netravali or Area, done in premultiplied alpha so transparent edges
+don't get dark halos.</li>
+<li><strong>Only touches icons that need it:</strong> icons that already match the tray size
+are passed through unchanged. Icons smaller than the tray are also left
+alone, since upscaling can't add detail.</li>
+<li><strong>Works with animated and dynamic icons:</strong> results are cached by a hash of
+the icon's pixels, so icons that change often (syncing, unread counters) are
+only resized once per frame.</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>The taskbar keeps its own copy of each icon, and apps send their icon only
+when they start or when it changes. So after enabling the mod, changing the
+filter, changing the display scale or disabling the mod, existing icons
+update only when their app sends the icon again. Restarting Explorer (or
+signing out) makes every app add its icons again.</li>
+<li>The tray size is read from the taskbar's DPI (16x16 at 100%, 20x20 at 125%,
+24x24 at 150%, 32x32 at 200%). If another mod or theme makes tray icons
+larger than that, this mod's result is scaled back up by the taskbar and
+looks blurrier, so it's best not to combine them.</li>
+<li>With <strong>Debug logging</strong> enabled (in the mod's <strong>Advanced</strong> tab), each unique
+icon is logged once with its app, sizes and DPI.</li>
+</ul>
+]]></content>
+        <author>
+            <name>frankinyu_SKETCH</name>
+            <uri>https://github.com/franKinyuSKETCH</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Icon Separators 1.0.35]]></title>
         <id>https://windhawk.net/mods/taskbar-icon-separators#0aa4e5d65a73e273d7b1e2e26cd138eac4ee3604</id>
@@ -802,75 +892,6 @@ bardelyne (MIT).</p>
         <author>
             <name>shiinamachi</name>
             <uri>https://github.com/kentakang</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MultiWM Companion 0.4.0]]></title>
-        <id>https://windhawk.net/mods/multiwm-companion#a5a8fc93846c9f3049104f839ec9bc0bf7825568</id>
-        <link href="https://windhawk.net/mods/multiwm-companion"/>
-        <updated>2026-11-30T07:01:53.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
-<ul>
-<li><strong>Requires MultiWM 1.17.0.</strong> Update both mods together; Companion 0.3.2
-works only with MultiWM 1.16.1. See the version chart in the mod's readme.</li>
-</ul>
-<p><strong>Changes</strong></p>
-<ul>
-<li><strong>BSP:</strong> new windows open in the right tile across every tile MultiWM tries
-for them, not only the first few. A window that fits none of them is left
-where the app puts it, and MultiWM then moves it.</li>
-</ul>
-<p><strong>Fixes</strong></p>
-<ul>
-<li>Touchpad desktop swipes and Ctrl+Win+Arrow switches are no longer slowed down
-by the companion.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MultiWM 1.17.0]]></title>
-        <id>https://windhawk.net/mods/multiwm#7eeec825a6a705f2e9a24f52a4bf6e8fc10d6dea</id>
-        <link href="https://windhawk.net/mods/multiwm"/>
-        <updated>2026-11-30T07:01:48.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
-<ul>
-<li><strong>Update MultiWM Companion to 0.4.0 together with this version.</strong> The two mods
-share data in a new format; an older companion gives no placement hints.</li>
-</ul>
-<p><strong>New</strong></p>
-<ul>
-<li><strong>Resize hotkeys work on any window.</strong> Alt+= and Alt+- also grow and shrink
-windows MultiWM doesn't manage, and Alt+0 gives them the default floating
-size, centered.</li>
-</ul>
-<p><strong>Changes</strong></p>
-<ul>
-<li><strong>BSP tries every tile before giving up.</strong> A new window that doesn't fit the
-tile it splits now tries each other tile, nearest the focused tile first (or
-biggest first), in both directions. If none fits, it goes to Overflow like in
-the other layouts, following the Overflow settings, instead of floating.</li>
-<li>When a window floats because no tile can hold it, the toast says whether no
-tile was wide enough or tall enough.</li>
-<li>A hotkey pressed while you drag or resize a window ends that drag if the
-hotkey moves the window's tile, so the change isn't applied twice.</li>
-</ul>
-<p><strong>Fixes and improvements</strong></p>
-<ul>
-<li>A window moved to a desktop that uses the Floating layout returns to its
-floating frame, even when the desktop switch lands after the move (for
-example, Virtual Desktop Helper's animated move with Follow Moved Window). It
-used to keep the tile it had on the other desktop.</li>
-<li>Fewer shell queries while windows appear and desktops switch.</li>
-<li>Minor bug fixes and improvements.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
         </author>
     </entry>
 </feed>

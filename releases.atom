@@ -2,12 +2,102 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-01T08:03:07.000Z</updated>
+    <updated>2026-12-01T09:00:42.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Wireless Quick Settings 1.0.0]]></title>
+        <id>https://windhawk.net/mods/wireless-quick-settings#db1db74a295403c4835e3ff7face8b8c0e6b3182</id>
+        <link href="https://windhawk.net/mods/wireless-quick-settings"/>
+        <updated>2026-12-01T09:00:42.000Z</updated>
+        <content type="html"><![CDATA[<h1>Wireless Quick Settings</h1>
+<p>Made in the same style as <a href="https://windhawk.net/mods/better-volume-mixer">Better Volume Mixer</a>.</p>
+<p>Wi-Fi and Bluetooth quick settings for Windows 11, in a system tray flyout. Turn
+either radio on or off, join a network, and connect or disconnect Bluetooth
+headphones and speakers without opening Settings.</p>
+<p><img src="https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/wireless-quick-settings-demo.png" alt="Wireless Quick Settings demo"></p>
+<p>Click the tray icon to open or close the flyout. If the icon is hidden, open the
+tray overflow menu and drag it onto the taskbar.</p>
+<h2>Features</h2>
+<ul>
+<li>Tiles that turn Wi-Fi and Bluetooth on or off</li>
+<li>Wi-Fi networks with signal strength and security</li>
+<li>Join open, saved and password-protected (WPA2 and WPA3 Personal) networks</li>
+<li>Disconnect from a network, or right-click to forget it or open its properties</li>
+<li>Right-click a Bluetooth device to remove it or open its properties</li>
+<li>Paired Bluetooth devices with connection state and battery level</li>
+<li>Pair with nearby Bluetooth devices from the list, including PIN entry</li>
+<li>Connect and disconnect Bluetooth headphones, earbuds and speakers</li>
+<li>One-click Connect and Disconnect buttons on each row</li>
+<li>Airplane mode, Wi-Fi and Bluetooth switches in the tray icon's menu</li>
+<li>Tray icon that shows Wi-Fi signal strength</li>
+<li>Compact mode</li>
+<li>Moves notifications out of the way while the flyout is open</li>
+<li>Light, dark and system themes</li>
+<li>Background transparency, blur and animations</li>
+</ul>
+<p>Networks that need a sign-in, such as work or school networks, open the Windows
+network list instead. Non-audio Bluetooth devices connect by themselves or from
+Bluetooth settings.</p>
+<h2>Hide the Windows network icon</h2>
+<p>To avoid two network icons, install
+<a href="https://windhawk.net/mods/taskbar-tray-system-icon-tweaks">Taskbar tray system icon tweaks</a>
+and enable <strong>Hide network icon</strong> in its settings.</p>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Smooth Tray Icons 1.0.0]]></title>
+        <id>https://windhawk.net/mods/tray-icon-smooth#367bc97061535e41eda2225bd8f6c22db1c13390</id>
+        <link href="https://windhawk.net/mods/tray-icon-smooth"/>
+        <updated>2026-12-01T09:00:36.000Z</updated>
+        <content type="html"><![CDATA[<h1>Smooth Tray Icons</h1>
+<p>Many apps hand the notification area (system tray) an icon that is bigger than
+the tray slot, such as a 32x32 icon for a 16x16 or 20x20 slot. Windows then
+shrinks it with a basic filter, and the icon looks jagged.</p>
+<p>This mod runs only in <code>explorer.exe</code>. When an app adds or updates a tray icon,
+the request reaches the taskbar window, and the mod resizes the icon to the
+exact tray size for the current DPI with a high-quality filter before the
+taskbar uses it. Apps themselves are never injected.</p>
+<p><img src="https://raw.githubusercontent.com/franKinyuSKETCH/windhawk-mod-images/main/tray-icon-smooth/before-after.png" alt="Before and after, zoomed in"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>High-quality downscaling:</strong> Lanczos 3 (default), Lanczos 2,
+Mitchell-Netravali or Area, done in premultiplied alpha so transparent edges
+don't get dark halos.</li>
+<li><strong>Only touches icons that need it:</strong> icons that already match the tray size
+are passed through unchanged. Icons smaller than the tray are also left
+alone, since upscaling can't add detail.</li>
+<li><strong>Works with animated and dynamic icons:</strong> results are cached by a hash of
+the icon's pixels, so icons that change often (syncing, unread counters) are
+only resized once per frame.</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>The taskbar keeps its own copy of each icon, and apps send their icon only
+when they start or when it changes. So after enabling the mod, changing the
+filter, changing the display scale or disabling the mod, existing icons
+update only when their app sends the icon again. Restarting Explorer (or
+signing out) makes every app add its icons again.</li>
+<li>The tray size is read from the taskbar's DPI (16x16 at 100%, 20x20 at 125%,
+24x24 at 150%, 32x32 at 200%). If another mod or theme makes tray icons
+larger than that, this mod's result is scaled back up by the taskbar and
+looks blurrier, so it's best not to combine them.</li>
+<li>With <strong>Debug logging</strong> enabled (in the mod's <strong>Advanced</strong> tab), each unique
+icon is logged once with its app, sizes and DPI.</li>
+</ul>
+]]></content>
+        <author>
+            <name>frankinyu_SKETCH</name>
+            <uri>https://github.com/franKinyuSKETCH</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Always Show/Hide USB Tray Icon 1.0]]></title>
         <id>https://windhawk.net/mods/usb-tray-icon-visibility-override#68f23cba0b893d4236778df7c9ffaab9e1193049</id>
@@ -1319,107 +1409,6 @@ global setting is off.</p>
         <author>
             <name>caotu2005</name>
             <uri>https://github.com/caotu2005</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Extras 1.0.22]]></title>
-        <id>https://windhawk.net/mods/explorer-extras#c44e9030efb09301e7bdb292775d575faf1ab17c</id>
-        <link href="https://windhawk.net/mods/explorer-extras"/>
-        <updated>2026-11-27T04:01:47.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer Extras</h1>
-<p><strong>Extra features for File Explorer on Windows 11, one switch per feature.</strong></p>
-<p><img src="https://raw.githubusercontent.com/AristideBH/windhawk-lib/main/explorer-extras/assets/captures/hero.png" alt="Explorer Extras: the Columns layout, the details pane and colour labels in File Explorer"></p>
-<p>A 40-second tour is at the top of the project page: https://github.com/AristideBH/windhawk-lib/tree/main/explorer-extras#readme</p>
-<p>Explorer Extras adds three independent features to File Explorer. Each has its own section and its own off switch on this page: turn on what you like, and the rest stays out of the way.</p>
-<h2>Columns</h2>
-<p>Browse folders the way you do on a Mac: one column per folder level, side by side. Open the <strong>View</strong> menu of a File Explorer window and choose <strong>Columns</strong>.</p>
-<ul>
-<li><strong>It feels like Explorer.</strong> Sorting, grouping, icons, thumbnails and the right-click menu all come from Windows itself. The menu is tidied up: quick actions on top, &quot;Show more options&quot; for the full list.</li>
-<li><strong>Keyboard, selection and undo.</strong> Arrow keys, type to jump, F2 (also for several items at once), Delete, copy and paste, a rubber band, and Ctrl+Z to take back a delete, a rename or a new folder.</li>
-<li><strong>Drag and drop, and touch.</strong> Between columns, into the navigation pane, to other windows and apps, and back. Tap, hold, drag and select with a finger.</li>
-<li><strong>Tabs and memory.</strong> Each tab keeps its own columns, and each folder remembers its sort, its grouping, its column widths and whether you showed it in Columns.</li>
-<li><strong>Archives.</strong> Zip, 7z, rar and tar files open like folders.</li>
-</ul>
-<h2>Details pane</h2>
-<p>One pane that replaces Explorer's Details and Preview panes, in Columns and in every view. Press <strong>Alt+P</strong>, or use the View menu or the toolbar button, to show or hide it.</p>
-<ul>
-<li><strong>Real previews.</strong> PDF, text and code, Markdown, images (zoom, pan, animated GIF), video and sound.</li>
-<li><strong>Details by type.</strong> A folder's size and contents are counted when you press <strong>Calculate</strong>, or by themselves if you turn that on.</li>
-<li><strong>Several files at once.</strong> A fanned stack of thumbnails.</li>
-<li><strong>You stay in control.</strong> Each kind of preview can be switched off, and has a size limit.</li>
-</ul>
-<h2>Labels</h2>
-<p>Colour labels, like the tags of macOS, on files and folders.</p>
-<ul>
-<li><strong>Colours and names.</strong> Seven colours and a neutral gray, an optional name, up to 16 on an item. Give each colour a meaning in the settings, such as &quot;Red = Urgent&quot;.</li>
-<li><strong>Seen everywhere.</strong> A dot after the name, in every view of Explorer's list and in Columns, in step with the light or dark theme.</li>
-<li><strong>Easy to set.</strong> In the <strong>Tags</strong> section of the details pane, or from the right-click menu: a <strong>Tags</strong> entry with the colours, <strong>Add tag</strong> and <strong>Clear tags</strong>. The last eight names you typed are listed, so you type each one once.</li>
-<li><strong>Sort and group.</strong> Explorer's own <strong>Group by</strong> and <strong>Sort by</strong> use them: choose <strong>Tags</strong> (<strong>Étiquettes</strong> in French; under <strong>More</strong> for Sort by) and each label becomes a group. An item with two labels is in both groups.</li>
-<li><strong>They follow the file.</strong> A label is stored in the file itself, so it survives copying or moving on NTFS drives, and the file's dates do not change. See &quot;Good to know&quot; below.</li>
-</ul>
-<h2>Good to know</h2>
-<ul>
-<li><strong>Labels stay in your files.</strong> Labels are off by default, because they are the one part of the mod that changes files: turn on <strong>Show labels</strong> to use them. They are written into the files themselves (an NTFS stream), so they stay there after the mod is disabled or uninstalled, and also on a network share that supports named streams. To take them off, use <strong>Clear tags</strong> (in the pane or the right-click menu) while the mod is still running.</li>
-<li><strong>Removing the mod</strong> leaves Explorer as it was, apart from those labels.</li>
-<li><strong>Works with QuickLook.</strong> Explorer's own view follows the active column, so <a href="https://github.com/QL-Win/QuickLook">QuickLook</a> previews the selected item as it does anywhere else.</li>
-<li><strong>Tested</strong> daily on Windows 11 24H2 (build 26100) on ARM64, in French and English. x86-64 was tested up to version 0.55.</li>
-<li><strong>Built with AI assistance</strong> (Claude Code) under the author's direction, and tested by hand. It has not had an independent code audit, so please report anything odd.</li>
-</ul>
-<p>Bug reports and ideas: https://github.com/AristideBH/windhawk-lib/issues (the issue forms ask for the mod's version and the log).</p>
-<p>If you like it, you can support the work on Ko-fi: https://ko-fi.com/aristidebh</p>
-]]></content>
-        <author>
-            <name>AristideBH</name>
-            <uri>https://github.com/AristideBH</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Super Topmost Windows 1.0]]></title>
-        <id>https://windhawk.net/mods/super-topmost-windows#c04d34828d9cb1a8f398bb36ff648f8846a4f606</id>
-        <link href="https://windhawk.net/mods/super-topmost-windows"/>
-        <updated>2026-11-27T03:00:29.000Z</updated>
-        <content type="html"><![CDATA[<h1>Super Topmost Windows</h1>
-<ul>
-<li>This mod allows pinning any window on top of immersive UI components (Action Center, Start Menu, search, volume HUD, taskbar flyouts, etc.), fullscreen UWP apps, games in borderless or optimized fullscreen mode, Task Manager, and any other ordinary &quot;Always On Top&quot; windows.</li>
-<li>Press the configured hotkey (default: <code>Win+Ctrl+Shift+T</code>) to toggle the super-topmost state of the current foreground window.</li>
-<li>This mod absolutely requires the UIAccess privilege, so it may not work with a portable Windhawk installation running without admin.
-<ul>
-<li>The mod runs inside <code>ctfmon.exe</code>. This mod won't work if <code>ctfmon.exe</code> is disabled by debloating tools. Also, the mod process will show up in Task Manager as second <code>CTF Loader</code> process.</li>
-</ul>
-</li>
-<li>Known issue: It won't work with UWP windows and layered windows (<code>WS_EX_LAYERED</code>).</li>
-<li>Fullscreen games might minimize when focusing the topmost window. You will need a workaround, such as the <a href="https://windhawk.net/mods/ignore-focus-loss">Ignore Focus Loss</a> mod.</li>
-</ul>
-<h2>⚠ Important security notice ⚠</h2>
-<ul>
-<li>Windows set as super-topmost by this mod may <strong>show on top of Windows 10/11's default lock screen, which might expose sensitive information or allow logon bypass.</strong></li>
-<li>This mod tries its best to avoid this issue by temporarily restoring all super-topmost windows to the original state while locked, but it could go wrong (e.g., the mod process dies with super-topmost windows left).</li>
-<li>If this concerns you, either do not use this mod, or disable the lock screen entirely (<a href="https://www.elevenforum.com/t/enable-or-disable-lock-screen-in-windows-11.1287/">use the NoLockScreen registry/GPO</a>) and/or enable the mod's mitigation in the options page.
-<ul>
-<li>If your system requires pressing Ctrl+Alt+Del on logon, you must enable the mod's mitigation, as <code>NoLockScreen</code> still doesn't disable <code>LockApp.exe</code> in that case.</li>
-</ul>
-</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/Ingan121/files/refs/heads/master/supertopmost.webp" alt="Animated Screenshot"></p>
-<h2>Hotkey</h2>
-<p>Change the hotkey in the mod's settings. Write any modifiers and exactly one
-key, joined by <code>+</code>, for example <code>Ctrl+Alt+M</code>, <code>Win+Shift+F9</code> or <code>Pause</code>.</p>
-<ul>
-<li>Modifiers: <code>Ctrl</code>, <code>Alt</code>, <code>Shift</code>, <code>Win</code>.</li>
-<li>Keys: <code>A</code>-<code>Z</code>, <code>0</code>-<code>9</code>, <code>F1</code>-<code>F24</code>, <code>Space</code>, <code>Tab</code>, <code>Enter</code>, <code>Esc</code>,
-<code>Backspace</code>, <code>Insert</code>, <code>Delete</code>, <code>Home</code>, <code>End</code>, <code>PageUp</code>, <code>PageDown</code>, <code>Up</code>,
-<code>Down</code>, <code>Left</code>, <code>Right</code>, <code>Pause</code>, <code>ScrollLock</code>, <code>PrintScreen</code>, <code>Numpad0</code>-
-<code>Numpad9</code>, <code>VolumeMute</code>, <code>VolumeDown</code>, <code>VolumeUp</code>, <code>MediaPlayPause</code>,
-<code>MediaNext</code>, <code>MediaPrev</code>, <code>MediaStop</code>.</li>
-<li>Any other key: its virtual-key code in hexadecimal, such as <code>0x4D</code>.</li>
-</ul>
-<p>Windows gives a hotkey to only one program at a time, and other apps stop
-receiving that key combination. If the hotkey does nothing, another program may
-already own it. Turn on logging in the mod's Advanced tab to see why.</p>
-]]></content>
-        <author>
-            <name>Ingan121</name>
-            <uri>https://github.com/Ingan121</uri>
         </author>
     </entry>
 </feed>
