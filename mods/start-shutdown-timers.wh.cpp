@@ -4,7 +4,7 @@
 // @description     Right-click the Windows 11 Start menu power button to schedule a shutdown.
 // @author          DoubleCrunch
 // @github          https://github.com/Double-Crunch
-// @version         1.4
+// @version         1.5
 // @include         StartMenuExperienceHost.exe
 // @include         explorer.exe
 // @architecture    x86-64
@@ -13,12 +13,14 @@
 
 // ==WindhawkModReadme==
 /*
-Right-click the power button inside Start to schedule or cancel a shutdown.
-Configure the four timer slots in the mod's Settings tab. Each slot can be
-enabled independently and set from 15 minutes to 8 hours in 15-minute steps.
+Right-click the power button inside Start for the shutdown timers and Cancel
+shutdown. Lock, Shut down, Restart, and Sign out appear below the timers.
+Configure the four timer slots independently in Settings, from 15 minutes to
+8 hours in 15-minute steps. Selecting a timer replaces a pending shutdown.
 
 Windows may forcibly close apps when a shutdown timer expires, so save your
-work.
+work. Windows continues to count down after the mod is disabled. To cancel
+the shutdown in that case, run `shutdown /a` in a terminal.
 */
 // ==/WindhawkModReadme==
 
@@ -104,15 +106,30 @@ constexpr std::array kDefaultMinutes{15u, 30u, 60u, 120u};
 constexpr unsigned kMinutesPerStep = 15;
 constexpr unsigned kMaxTimerSteps = 32;
 constexpr BYTE kCancelShutdown = 0;
+constexpr BYTE kLock = kMaxTimerSteps + 1;
+constexpr BYTE kShutDown = kLock + 1;
+constexpr BYTE kRestart = kShutDown + 1;
+constexpr BYTE kSignOut = kRestart + 1;
+
+struct PowerMenuOption {
+    PCWSTR label;
+    BYTE command;
+};
+
+constexpr std::array kPowerMenuOptions{
+    PowerMenuOption{L"Lock", kLock},
+    PowerMenuOption{L"Shut down", kShutDown},
+    PowerMenuOption{L"Restart", kRestart},
+    PowerMenuOption{L"Sign out", kSignOut},
+};
 
 BYTE ReadTimerSteps(unsigned slot) {
-    const PCWSTR value = Wh_GetStringSetting(L"Timer%uMinutes", slot + 1);
+    const auto value = WindhawkUtils::StringSetting::make(L"Timer%uMinutes", slot + 1);
     wchar_t* end = nullptr;
     const unsigned long minutes = std::wcstoul(value, &end, 10);
-    const bool valid = end != value && *end == L'\0' && minutes >= kMinutesPerStep &&
+    const bool valid = end != value.get() && *end == L'\0' && minutes >= kMinutesPerStep &&
                        minutes <= kMaxTimerSteps * kMinutesPerStep &&
                        minutes % kMinutesPerStep == 0;
-    Wh_FreeStringSetting(value);
     return static_cast<BYTE>((valid ? minutes : kDefaultMinutes[slot]) / kMinutesPerStep);
 }
 
@@ -141,7 +158,7 @@ std::wstring PipeName() {
     if (!ProcessIdToSessionId(GetCurrentProcessId(), &session)) {
         return {};
     }
-    return L"\\\\.\\pipe\\Windhawk.StartShutdownTimers.v3." + std::to_wstring(session);
+    return L"\\\\.\\pipe\\Windhawk.StartShutdownTimers.v4." + std::to_wstring(session);
 }
 
 std::wstring SidString(PSID sid) {
@@ -191,9 +208,9 @@ winrt::handle CreateShutdownPipe() {
     }
     SECURITY_ATTRIBUTES attributes{sizeof(attributes), descriptor, FALSE};
     HANDLE pipe = CreateNamedPipeW(
-    name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
-    PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS,
-    PIPE_UNLIMITED_INSTANCES, 0, 32, 0, &attributes);
+        name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
+        PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS,
+        PIPE_UNLIMITED_INSTANCES, 0, 32, 0, &attributes);
     LocalFree(descriptor);
     return winrt::handle{pipe == INVALID_HANDLE_VALUE ? nullptr : pipe};
 }
@@ -217,37 +234,93 @@ bool IsStartMenuClient(HANDLE pipe) {
     return _wcsicmp(image, expected.c_str()) == 0;
 }
 
-void RunShutdown(unsigned seconds) {
+winrt::handle g_stop;
+winrt::handle g_pipe;
+winrt::handle g_worker;
+winrt::handle g_powerActionMutex;
+
+DWORD RunShutdownCommand(const std::wstring& args) {
     wchar_t system[MAX_PATH];
     const UINT length = GetSystemDirectoryW(system, ARRAYSIZE(system));
-    if (!length || length >= ARRAYSIZE(system)) {
-        Wh_Log(L"Could not locate the Windows system directory");
-        return;
+    if (!length) {
+        return GetLastError();
+    }
+    if (length >= ARRAYSIZE(system)) {
+        return ERROR_INSUFFICIENT_BUFFER;
     }
     const std::wstring executable = std::wstring(system) + L"\\shutdown.exe";
-    std::wstring command = seconds == 0
-                               ? L"shutdown.exe /a"
-                               : L"shutdown.exe /s /t " + std::to_wstring(seconds);
+    std::wstring command = L"shutdown.exe " + args;
     STARTUPINFOW startup{sizeof(startup)};
     PROCESS_INFORMATION info{};
     if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr,
                         FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &info)) {
-        Wh_Log(L"Could not launch shutdown.exe. Windows error %lu", GetLastError());
-        return;
+        return GetLastError();
     }
     CloseHandle(info.hThread);
     winrt::handle process{info.hProcess};
-    if (WaitForSingleObject(process.get(), 5000) == WAIT_OBJECT_0) {
-        DWORD exitCode = 0;
-        if (GetExitCodeProcess(process.get(), &exitCode) && exitCode) {
-            Wh_Log(L"shutdown.exe exited with code %lu", exitCode);
+    HANDLE events[]{g_stop.get(), process.get()};
+    switch (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, 5000)) {
+        case WAIT_OBJECT_0:
+            return ERROR_OPERATION_ABORTED;
+        case WAIT_OBJECT_0 + 1: {
+            DWORD exitCode = 0;
+            return GetExitCodeProcess(process.get(), &exitCode) ? exitCode : GetLastError();
+        }
+        case WAIT_TIMEOUT:
+            return ERROR_TIMEOUT;
+        default:
+            return GetLastError();
+    }
+}
+
+DWORD RunPowerAction(BYTE choice) {
+    switch (choice) {
+        case kLock:
+            return LockWorkStation() ? ERROR_SUCCESS : GetLastError();
+        case kShutDown:
+            return RunShutdownCommand(L"/s /t 0");
+        case kRestart:
+            return RunShutdownCommand(L"/r /t 0");
+        case kSignOut:
+            return RunShutdownCommand(L"/l");
+        case kCancelShutdown: {
+            const DWORD result = RunShutdownCommand(L"/a");
+            return result == ERROR_NO_SHUTDOWN_IN_PROGRESS ? ERROR_SUCCESS : result;
+        }
+        default: {
+            const std::wstring args = L"/s /t " +
+                                      std::to_wstring(choice * kMinutesPerStep * 60);
+            const DWORD result = RunShutdownCommand(args);
+            if (result != ERROR_SHUTDOWN_IS_SCHEDULED) {
+                return result;
+            }
+            const DWORD cancelResult = RunShutdownCommand(L"/a");
+            if (cancelResult == ERROR_SUCCESS || cancelResult == ERROR_NO_SHUTDOWN_IN_PROGRESS) {
+                return RunShutdownCommand(args);
+            }
+            return cancelResult;
         }
     }
 }
 
-winrt::handle g_stop;
-winrt::handle g_pipe;
-winrt::handle g_worker;
+void HandlePowerRequest(BYTE choice) {
+    // Explorer can have multiple listeners. Keep each cancel-and-reschedule together.
+    HANDLE events[]{g_stop.get(), g_powerActionMutex.get()};
+    const DWORD wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE);
+    if (wait == WAIT_OBJECT_0 + 1 || wait == WAIT_ABANDONED_0 + 1) {
+        try {
+            if (WaitForSingleObject(g_stop.get(), 0) == WAIT_TIMEOUT) {
+                const DWORD result = RunPowerAction(choice);
+                if (result != ERROR_SUCCESS && result != ERROR_OPERATION_ABORTED) {
+                    Wh_Log(L"Power request failed. Windows error %lu", result);
+                }
+            }
+        } catch (...) {
+            Wh_Log(L"Could not process the power request");
+        }
+        ReleaseMutex(g_powerActionMutex.get());
+    }
+}
 
 bool FinishPipeOperation(OVERLAPPED& operation, DWORD& bytes, DWORD timeout) {
     HANDLE events[]{g_stop.get(), operation.hEvent};
@@ -289,34 +362,44 @@ DWORD WINAPI ListenForShutdown(void*) {
                         FinishPipeOperation(read, bytes, 1500));
         }
         DisconnectNamedPipe(pipe);
-        if (received && bytes == sizeof(choice) && choice <= kMaxTimerSteps &&
-            WaitForSingleObject(g_stop.get(), 0) == WAIT_TIMEOUT) {
-            RunShutdown(choice * kMinutesPerStep * 60);
+        if (received && bytes == sizeof(choice) && choice <= kSignOut) {
+            HandlePowerRequest(choice);
         }
     }
     return 0;
 }
 
-void RequestShutdown(BYTE choice) {
+bool RequestShutdown(BYTE choice) {
     const auto name = PipeName();
     if (name.empty()) {
         Wh_Log(L"Could not determine the shutdown pipe name");
-        return;
+        return false;
     }
-    const HANDLE handle = CreateFileW(name.c_str(), FILE_WRITE_DATA | SYNCHRONIZE,
-                                     0, nullptr, OPEN_EXISTING,
-                                     SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
+    const auto openPipe = [&name] {
+        return CreateFileW(name.c_str(), FILE_WRITE_DATA | SYNCHRONIZE,
+                           0, nullptr, OPEN_EXISTING,
+                           SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
+    };
+    HANDLE handle = openPipe();
+    if (handle == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PIPE_BUSY &&
+        WaitNamedPipeW(name.c_str(), 150)) {
+        handle = openPipe();
+    }
     if (handle == INVALID_HANDLE_VALUE) {
         Wh_Log(L"Could not open the shutdown pipe. Windows error %lu", GetLastError());
-        return;
+        return false;
     }
     winrt::handle pipe{handle};
     DWORD written = 0;
     if (!WriteFile(pipe.get(), &choice, sizeof(choice), &written, nullptr)) {
         Wh_Log(L"Could not write to the shutdown pipe. Windows error %lu", GetLastError());
-    } else if (written != sizeof(choice)) {
-        Wh_Log(L"The shutdown request was not written in full");
+        return false;
     }
+    if (written != sizeof(choice)) {
+        Wh_Log(L"The shutdown request was not written in full");
+        return false;
+    }
+    return true;
 }
 
 std::atomic<bool> g_unloading{false};
@@ -330,20 +413,22 @@ using winrt::Windows::UI::Input::PointerUpdateKind;
 constexpr UINT_PTR kRefreshTimer = 0x5A71;
 constexpr UINT kRefreshInterval = 250;
 constexpr unsigned kMaxRefreshAttempts = 12;
-enum class StartWindowCommand : WPARAM { Refresh, StopRefresh, ShowTimers, Detach };
+enum class StartWindowCommand : WPARAM { Refresh, StopRefresh, ShowTimers, ShowRequestError, Detach };
 UINT g_startWindowMessage;
 unsigned g_refreshAttempts;
 bool g_refreshActive;
 
 // Released on the Start UI thread during detach. Process exit can skip detach.
-[[clang::no_destroy]] winrt::weak_ref<FrameworkElement> g_button;
+winrt::weak_ref<FrameworkElement> g_button;
 [[clang::no_destroy]] MenuFlyout g_flyout{nullptr};
+[[clang::no_destroy]] Flyout g_requestError{nullptr};
 [[clang::no_destroy]] IInspectable g_previousContext{nullptr};
 [[clang::no_destroy]] IInspectable g_previousRightTap{nullptr};
-[[clang::no_destroy]] IInspectable g_pointerPressed{nullptr};
-[[clang::no_destroy]] IInspectable g_pointerReleased{nullptr};
+IInspectable g_pointerPressed{nullptr};
+IInspectable g_pointerReleased{nullptr};
 [[clang::no_destroy]] UIElement::ContextRequested_revoker g_contextRequested;
-[[clang::no_destroy]] std::array<MenuFlyoutItem::Click_revoker, kDefaultMinutes.size() + 1> g_clicks;
+[[clang::no_destroy]] std::array<MenuFlyoutItem::Click_revoker,
+                                 kDefaultMinutes.size() + 1 + kPowerMenuOptions.size()> g_clicks;
 [[clang::no_destroy]] IVectorView<Primitives::Popup> g_popupsBeforeClick{nullptr};
 [[clang::no_destroy]] CoreWindow g_observedWindow{nullptr};
 winrt::event_token g_visibilityChanged;
@@ -356,7 +441,6 @@ bool g_flyoutHooksInstalled;
 bool PostStartWindowCommand(HWND hwnd, StartWindowCommand command) {
     return PostMessageW(hwnd, g_startWindowMessage, static_cast<WPARAM>(command), 0) != FALSE;
 }
-
 
 bool IsReplacingPowerMenu() {
     return g_replaceMenuUntil &&
@@ -387,7 +471,8 @@ bool SuppressNativePowerFlyout(void* flyoutAbi, void* targetAbi) {
         IInspectable target{nullptr};
         winrt::copy_from_abi(flyout, flyoutAbi);
         winrt::copy_from_abi(target, targetAbi);
-        if (flyout.try_as<MenuFlyout>() == g_flyout) {
+        if (flyout.try_as<MenuFlyout>() == g_flyout ||
+            (g_requestError && flyout.try_as<Flyout>() == g_requestError)) {
             return false;
         }
         const auto element = target.try_as<DependencyObject>();
@@ -529,6 +614,10 @@ void RemoveFlyout() {
     if (g_flyout) {
         g_flyout.Hide();
     }
+    if (g_requestError) {
+        g_requestError.Hide();
+        g_requestError = nullptr;
+    }
     g_button = nullptr;
     g_flyout = nullptr;
     g_previousContext = nullptr;
@@ -558,8 +647,10 @@ void AppendShutdownAction(unsigned slot, const winrt::hstring& label, BYTE actio
     item.Text(label);
     g_clicks[slot] = item.Click(winrt::auto_revoke, [action](
         const IInspectable&, const RoutedEventArgs&) {
-        if (!g_unloading.load()) {
-            RequestShutdown(action);
+        if (!g_unloading.load() && !RequestShutdown(action)) {
+            if (const HWND hwnd = g_coreWindow.load()) {
+                PostStartWindowCommand(hwnd, StartWindowCommand::ShowRequestError);
+            }
         }
     });
     g_flyout.Items().Append(item);
@@ -577,6 +668,34 @@ void PopulateShutdownMenu() {
         }
     }
     AppendShutdownAction(kDefaultMinutes.size(), L"Cancel shutdown", kCancelShutdown);
+    g_flyout.Items().Append(MenuFlyoutSeparator());
+    unsigned slot = kDefaultMinutes.size() + 1;
+    for (const auto& option : kPowerMenuOptions) {
+        AppendShutdownAction(slot++, option.label, option.command);
+    }
+}
+
+void ShowRequestError() {
+    const auto button = g_button.get();
+    if (!button || !IsUsablePowerButton(button)) {
+        return;
+    }
+    if (g_flyout && g_flyout.IsOpen()) {
+        g_flyout.Hide();
+    }
+    if (!g_requestError) {
+        TextBlock text;
+        text.Text(L"Could not send the power request. Try again.");
+        text.TextWrapping(TextWrapping::Wrap);
+        text.MaxWidth(240);
+        Flyout notice;
+        notice.Content(text);
+        notice.Placement(Primitives::FlyoutPlacementMode::Top);
+        g_requestError = notice;
+    }
+    if (!g_requestError.IsOpen()) {
+        g_requestError.ShowAt(button);
+    }
 }
 
 void ShowTimersAfterClick() {
@@ -790,6 +909,9 @@ LRESULT CALLBACK CoreWindowSubclass(HWND hwnd, UINT message, WPARAM wParam,
                     case StartWindowCommand::ShowTimers:
                         ShowTimersAfterClick();
                         break;
+                    case StartWindowCommand::ShowRequestError:
+                        ShowRequestError();
+                        break;
                     case StartWindowCommand::Detach:
                         break;
                 }
@@ -822,7 +944,6 @@ LRESULT CALLBACK CoreWindowSubclass(HWND hwnd, UINT message, WPARAM wParam,
     }
     return DefSubclassProc(hwnd, message, wParam, lParam);
 }
-
 
 void WatchCoreWindow(HWND hwnd) {
     wchar_t windowClass[64];
@@ -882,21 +1003,24 @@ BOOL Wh_ModInit() {
     g_isExplorer = file && _wcsicmp(file + 1, L"explorer.exe") == 0;
     if (g_isExplorer) {
         g_stop.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+        g_powerActionMutex.attach(CreateMutexW(nullptr, FALSE,
+            L"Local\\Windhawk.StartShutdownTimers.PowerActions"));
         g_pipe = CreateShutdownPipe();
-        if (g_stop && g_pipe) {
+        if (g_stop && g_powerActionMutex && g_pipe) {
             g_worker.attach(CreateThread(nullptr, 0, ListenForShutdown, nullptr, 0, nullptr));
         }
         if (!g_worker) {
             Wh_Log(L"Could not start the shutdown command listener");
             g_pipe.close();
+            g_powerActionMutex.close();
             g_stop.close();
         }
         return !!g_worker;
     }
 
     g_startWindowMessage = RegisterWindowMessageW(L"Windhawk.StartShutdownTimers.WindowCommand");
-if (!g_startWindowMessage) {
-    return FALSE;
+    if (!g_startWindowMessage) {
+        return FALSE;
     }
     const HMODULE user32 = GetModuleHandleW(L"user32.dll");
     bool hooked = false;
@@ -936,6 +1060,7 @@ void Wh_ModUninit() {
         WaitForSingleObject(g_worker.get(), INFINITE);
         g_worker.close();
         g_pipe.close();
+        g_powerActionMutex.close();
         g_stop.close();
     }
     if (const HWND hwnd = g_coreWindow.load()) {
