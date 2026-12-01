@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id             Binary-Morse-Clock)
+// @id             binary-morse-clock
 // @name            Morse and binary Code Wallpaper Clock
 // @description     Morse code or BCD binary clock widget on the desktop, with hover reveal, sun/moon indicators, audio sidetone and scheduled audio cues.
 // @version         1.3.0
