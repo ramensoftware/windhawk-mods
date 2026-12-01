@@ -311,7 +311,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796017839748,
+        "updated": 1796133227062,
         "users": 0
       },
       "metadata": {
@@ -328,8 +328,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8095",
       "source": {
-        "sha256": "46302eba5d349e1f8a92920f4ba2f39d0014d559e08156134a80d11c0762df2c",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/eda855003aaba513bc62592a80dfad880785a66f/mods/desktop-calendar.wh.cpp"
+        "sha256": "a47ac75c9c0ac1088ee86e9279e822dec50a6ba80a2336b0a60791f21aa3ff9c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cc30580c68137c7e7b924b07ea68339e8c9772cc/mods/desktop-calendar.wh.cpp"
       }
     },
     "desktop-festive-lights": {
@@ -1894,6 +1894,35 @@
       "source": {
         "sha256": "c5aac06bec8abceffb4ecb6632784f9b05ff7ab2a9d4501f9117523201922b5d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97aa5b97ae1c9e2dd5f11a0dc0965518637f1f24/mods/visible-wallpaper-without-explorer-exe.wh.cpp"
+      }
+    },
+    "voicemeeter-auto-output-select": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796133227062,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796133227062,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Dev-StudioCode",
+        "compilerOptions": "-ladvapi32 -lole32 -lshell32 -luser32 -luuid",
+        "description": "Automatically reconnects disconnected Voicemeeter hardware outputs when devices return without restarting the audio engine",
+        "github": "https://github.com/Dev-StudioCode",
+        "homepage": "https://github.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Voicemeeter Auto Output Select",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8174",
+      "source": {
+        "sha256": "4a8795b68b056f69b4d6782ee8b9b08278bc805d0b17c48e5180e32f227094de",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0a0e6754c09750b5b07547ee768374aed06c0a3c/mods/voicemeeter-auto-output-select.wh.cpp"
       }
     },
     "win10vd-in-win11vd": {
