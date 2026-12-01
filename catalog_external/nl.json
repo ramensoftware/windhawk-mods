@@ -29,6 +29,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4b120b2bf65bbe07e66560d0a408bd5e2ef67540/mods/acrylic-media-pill.wh.cpp"
       }
     },
+    "aegis-capsule": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796129287413,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796129287413,
+        "users": 0
+      },
+      "metadata": {
+        "author": "MrSpy00",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lwinhttp -lpdh",
+        "description": "Direct2D & WASAPI top-bar status capsule for Windows 10/11 with media controls, voice recording, Pomodoro timer, quick notes, and hardware telemetry.",
+        "github": "https://github.com/MrSpy00",
+        "homepage": "https://github.com/MrSpy00/aegisCapsule",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "aegisCapsule",
+        "version": "0.1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7831",
+      "source": {
+        "sha256": "be3f5235415add792884454409ebe82f3b6a01daaf947b3178ad8dc4910e7eba",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/551626fc4ba33799255fe2bfde14812a3de20ea4/mods/aegis-capsule.wh.cpp"
+      }
+    },
     "ai-balance-manager": {
       "details": {
         "defaultSorting": 0,
@@ -115,6 +145,36 @@
       "source": {
         "sha256": "69402aec1870e98952c9390c77f9c57efeb6b461a22f2dc3cd8dcd5f75ff2867",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f2551eb282b0f3a400f8a0dee05238cc82ac93ad/mods/alembiq-weather-desktop-overlay.wh.cpp"
+      }
+    },
+    "anima-windhawk-engine": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796129287413,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796129287413,
+        "users": 0
+      },
+      "metadata": {
+        "author": "TuBeo5866",
+        "compilerOptions": "-lkernel32 -lwtsapi32 -ld2d1 -ld3d11 -lruntimeobject -lwindowsapp -ldwmapi -luuid -lgdiplus -lgdi32 -lshell32 -luser32 -lcomctl32 -lcomdlg32 -lole32 -lurlmon -luxtheme -lwininet -lshlwapi -ladvapi32",
+        "description": "Displays images, animated GIFs and short clips as draggable desktop widgets.",
+        "donateUrl": "https://ko-fi.com/tubeo5866",
+        "github": "https://github.com/TuBeo5866",
+        "homepage": "https://tubb3ll.xyz",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "AnimaWindhawkEngine",
+        "version": "0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7866",
+      "source": {
+        "sha256": "6a555002019dac32def24724f9f65dfb68b6c1989c78fb9fbeee597b2bcfb05a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8e46439a7f596862739b1ed4e32f642530cf0418/mods/anima-windhawk-engine.wh.cpp"
       }
     },
     "attack-shark-x11-battery": {
@@ -721,6 +781,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d04b8561caf261ae854316f41cfccc2cae7f0fe8/mods/file-dialog-explorer-folders.wh.cpp"
       }
     },
+    "game-mode-toggle": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796129287413,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796129287413,
+        "users": 0
+      },
+      "metadata": {
+        "author": "theshindesahil",
+        "compilerOptions": "-lpowrprof -lshell32 -lole32 -ldwmapi -ladvapi32 -luser32 -lgdi32 -lversion -lgdiplus",
+        "description": "One hotkey to get ready to play: closes the apps you don't need and switches the power plan. Press it again to bring everything back exactly as it was.",
+        "github": "https://github.com/theshindesahil",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Game Mode Toggle",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7907",
+      "source": {
+        "sha256": "005beabe5cce0b37982e272c4fde096c193554303263b545100b7aba603dbf21",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
+      }
+    },
     "lockscreen-background": {
       "details": {
         "defaultSorting": 0,
@@ -753,6 +842,35 @@
       "source": {
         "sha256": "bb4c6638764e7f2b49bc822e1b4ed547667ed746e26c4e416e584b02c4fd8d42",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/760b91ecf9f50687cd4b2ed315b32d32ad8372ea/mods/lockscreen-background.wh.cpp"
+      }
+    },
+    "macos-tahoe-dock": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796129287413,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796129287413,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Badalemo",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -luuid -lshell32 -lshlwapi -lpropsys -ldwmapi -ld2d1 -ld3d11 -ldxgi -ldwrite -lwindowscodecs -lgdi32 -luser32 -lversion -lshcore -lcomctl32 -lcomdlg32 -ladvapi32",
+        "description": "Standalone macOS 26 Tahoe Liquid Glass Dock for Windows 11 with magnification, stacks, live previews, and custom icons",
+        "github": "https://github.com/Badalemo",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "macOS 26 Tahoe Dock",
+        "version": "1.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7954",
+      "source": {
+        "sha256": "9a400c9916e7ace07bc040043ea9b92625e705b7a2ccdf776ae496cd7680c694",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/33683eca2fec0d796c4c37045df2cf2c248b4d71/mods/macos-tahoe-dock.wh.cpp"
       }
     },
     "macos-tahoe-menubar": {
@@ -1023,6 +1141,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/16532b401093e8db716c4928f2cbcf2b8b71b914/mods/power-plans-tray.wh.cpp"
       }
     },
+    "split-layouts-radial-switcher": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796129287413,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796129287413,
+        "users": 0
+      },
+      "metadata": {
+        "author": "khorkovenko",
+        "compilerOptions": "-ldwmapi -lshcore -lgdi32 -lgdiplus -lshell32 -ladvapi32 -ldxgi",
+        "description": "Drag windows to the top or the screen edges to arrange them in split layouts, and switch between windows and split groups with a radial Alt+Tab wheel",
+        "github": "https://github.com/khorkovenko",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Split Layouts & Radial Switcher",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8003",
+      "source": {
+        "sha256": "c79ca90d7c33837e1207fba985e7d578b66905c81e6aee8de5c3f2e317990ab6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f90973376e9d6649337d1b8edd6a16bc8eae27f8/mods/split-layouts-radial-switcher.wh.cpp"
+      }
+    },
     "start-orb": {
       "details": {
         "defaultSorting": 36,
@@ -1249,6 +1396,41 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92a146a1dfa6d6d580839ce32be520fbaf7bceee/mods/taskbar-extra-scroll-actions.wh.cpp"
       }
     },
+    "taskbar-folders-xaml": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796129287413,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796129287413,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "mamt104",
+        "compilerOptions": "-lole32 -loleaut32 -loleacc -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ldwmapi -lmsimg32 -ladvapi32",
+        "description": "Group apps in folders on your Windows 11 taskbar. Click a folder to see and open its apps.",
+        "github": "https://github.com/mamt104",
+        "include": [
+          "explorer.exe",
+          "ShellExperienceHost.exe",
+          "ShellHost.exe",
+          "ShellAppRuntime.exe"
+        ],
+        "license": "MIT",
+        "name": "Windows 11 Taskbar Folders",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7969",
+      "source": {
+        "sha256": "474bf193b5c0657d357ccda292e699876583bcc2c17a843ef2ecf2ae185d08fe",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1d678294d130beeb3295f40baf5023537bb5b335/mods/taskbar-folders-xaml.wh.cpp"
+      }
+    },
     "taskbar-keyboard-layout-flag": {
       "details": {
         "defaultSorting": 9,
@@ -1397,6 +1579,38 @@
       "source": {
         "sha256": "40e77e6d9cce24e5ae625921abfe535ba6153937345aaff32fe5af40d219456a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e40f36041f56ab951827db79510ec782c463b686/mods/taskbar-resize-rows-nosymbols.wh.cpp"
+      }
+    },
+    "taskbar-system-monitor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796129287413,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796129287413,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Wcm1D",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lpdh -ldxgi -lsetupapi -lcomctl32 -lgdi32 -lgdiplus -liphlpapi -lwlanapi -lws2_32 -lshell32 -lcomdlg32 -lwinhttp -ldwmapi -DWIN32_LEAN_AND_MEAN",
+        "description": "Live CPU, GPU, RAM, battery, network, weather and more on the Windows 11 taskbar. Click for details, right-click to set up.",
+        "github": "https://github.com/Wcm1D",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Taskbar System Monitor",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7537",
+      "source": {
+        "sha256": "a6261be725e3d571dd0c1a1d519bf1d45d339129ddcdb9ecc05d2b1361d6a56c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a9d4224d78aa87614ea85fa9230408efd52bc7ba/mods/taskbar-system-monitor.wh.cpp"
       }
     },
     "taskbar-weather-open-meteo": {
@@ -1765,6 +1979,39 @@
       "source": {
         "sha256": "d84624ed45a43218f03577164588c6f5e1c7480728ee9665990f16ae7b1bca0b",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6ff30034eaa328344cf37a548a4c804360f954b4/mods/win7-default-programs-applet-restorer.wh.cpp"
+      }
+    },
+    "win81-location-settings-restorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796129287413,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796129287413,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "babamohammed",
+        "compilerOptions": "-lwininet -ladvapi32 -lole32 -lshell32",
+        "description": "This mod restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and Windows 11.",
+        "github": "https://github.com/babamohammed2022",
+        "include": [
+          "explorer.exe",
+          "control.exe",
+          "rundll32.exe"
+        ],
+        "name": "Windows 7/8.1 Location Settings Applet Restorer",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8024",
+      "source": {
+        "sha256": "393b95f7865525da5d3e390dfb93c0e2fc7ab9bcd22b643a35136843742041d1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1d63ca1b8e5b8415139a11b0037402da16fe5d6c/mods/win81-location-settings-restorer.wh.cpp"
       }
     },
     "window-edge-autohide": {
