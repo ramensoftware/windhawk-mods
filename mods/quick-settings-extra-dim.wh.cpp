@@ -2,7 +2,7 @@
 // @id              quick-settings-extra-dim
 // @name            Extra Dim in Quick Settings
 // @description     Adds a display dimming slider and an on/off button below the volume slider.
-// @version         1.2
+// @version         1.3
 // @author          DoubleCrunch
 // @github          https://github.com/Double-Crunch
 // @include         ShellHost.exe
@@ -24,6 +24,10 @@ Targets the Windows 11 25H2 Quick Settings layout hosted by ShellHost.exe.
 when Quick Settings is unavailable. The stored level and toggle are restored
 when this setting is turned off.
 
+The global shortcuts can be changed in Windhawk Settings. By default,
+Win+Shift+D toggles dimming, and Win+Shift+[ or Win+Shift+] changes the level
+by 3 percentage points.
+
 The overlay appears in screenshots and recordings and leaves the mouse pointer
 at normal brightness. It can also prevent direct scanout for fullscreen games
 and video while dimming is active.
@@ -43,6 +47,15 @@ Control Center Buttons project.
 - DisableDimming: false
   $name: Disable dimming
   $description: Temporarily turn off dimming even when the Quick Settings toggle is on.
+- ToggleHotkey: "Win + Shift + D"
+  $name: Toggle dimming hotkey
+  $description: Enter a shortcut such as Win + Shift + D. Clear the field to disable it.
+- LowerHotkey: "Win + Shift + ["
+  $name: Lower dimming by 3% hotkey
+  $description: Enter a shortcut such as Ctrl + Alt + Left. Clear the field to disable it.
+- RaiseHotkey: "Win + Shift + ]"
+  $name: Raise dimming by 3% hotkey
+  $description: Enter a shortcut such as Ctrl + Alt + Right. Clear the field to disable it.
 */
 // ==/WindhawkModSettings==
 
@@ -59,9 +72,11 @@ Control Center Buttons project.
 #include <atomic>
 #include <cmath>
 #include <cwchar>
+#include <cwctype>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -75,6 +90,10 @@ constexpr wchar_t kControllerClass[] = L"Windhawk.QuickSettingsExtraDim.Controll
 constexpr wchar_t kRendererClass[] = L"Windhawk.QuickSettingsExtraDim.Renderer";
 constexpr wchar_t kLegacyStateKey[] = L"Software\\WindhawkModState\\QuickSettingsExtraDim";
 constexpr UINT kDetach = WM_APP + 1;
+constexpr UINT kSyncDimControls = WM_APP + 2;
+constexpr UINT kToggleHotkey = 1;
+constexpr UINT kLowerHotkey = 2;
+constexpr UINT kRaiseHotkey = 3;
 constexpr UINT_PTR kSaveStateTimer = 2;
 constexpr UINT kSaveStateDelay = 250;
 constexpr DWORD kEnabledFlag = 0x100;
@@ -91,7 +110,9 @@ winrt::handle g_stateChanged;
 winrt::handle g_stateMapping;
 volatile LONG* g_liveState;
 std::wstring g_stateValue;
-bool g_stateDirty;
+int g_savedState = -1;
+std::atomic<bool> g_reloadHotkeys;
+bool g_syncingControls;
 winrt::handle g_rendererStop;
 winrt::handle g_rendererThread;
 bool g_dimEnabled;
@@ -148,6 +169,7 @@ bool InitDimChannel() {
     if (!g_stateChanged || !g_stateMapping) {
         return false;
     }
+
     g_liveState = static_cast<volatile LONG*>(MapViewOfFile(
         g_stateMapping.get(), FILE_MAP_WRITE, 0, 0, sizeof(LONG)));
     if (!g_liveState) {
@@ -161,41 +183,171 @@ bool InitDimChannel() {
     return true;
 }
 
+int DecodeLiveState(LONG encoded) {
+    return encoded > 0 && ValidState(encoded - 1) ? encoded - 1 : kDefaultDim;
+}
+
+int ReadLiveState() {
+    return DecodeLiveState(InterlockedCompareExchange(g_liveState, 0, 0));
+}
+
 void LoadDimState() {
-    const int live = InterlockedCompareExchange(g_liveState, 0, 0) - 1;
-    const int value = ValidState(live) ? live : kDefaultDim;
+    const int value = ReadLiveState();
     g_dimLevel = value & 0xFFu;
     g_dimEnabled = (value & kEnabledFlag) != 0;
 }
 
-int CurrentDimState() {
-    return g_dimLevel | (g_dimEnabled ? kEnabledFlag : 0);
+template <typename Update>
+void UpdateLiveState(Update update) {
+    LONG current = InterlockedCompareExchange(g_liveState, 0, 0);
+    for (;;) {
+        const LONG next = update(DecodeLiveState(current)) + 1;
+        if (next == current) {
+            return;
+        }
+
+        const LONG observed = InterlockedCompareExchange(g_liveState, next, current);
+        if (observed == current) {
+            SetEvent(g_stateChanged.get());
+            return;
+        }
+        current = observed;
+    }
 }
 
+// Explorer is the only persistence writer after initial migration.
 void FlushDimState() {
-    if (!g_stateDirty) {
-        return;
+    const int state = ReadLiveState();
+    if (state != g_savedState) {
+        if (Wh_SetIntValue(g_stateValue.c_str(), state)) {
+            g_savedState = state;
+        } else {
+            Wh_Log(L"Saving the Extra Dim state failed");
+        }
     }
-    if (!Wh_SetIntValue(g_stateValue.c_str(), CurrentDimState())) {
-        Wh_Log(L"Saving the Extra Dim state failed");
-        return;
-    }
-    g_stateDirty = false;
 }
 
-void PublishDimState(bool persistNow) {
-    InterlockedExchange(g_liveState, CurrentDimState() + 1);
-    SetEvent(g_stateChanged.get());
-    g_stateDirty = true;
+void ScheduleDimSave(HWND hwnd) {
+    if (ReadLiveState() != g_savedState &&
+        !SetTimer(hwnd, kSaveStateTimer, kSaveStateDelay, nullptr)) {
+        FlushDimState();
+    }
+}
 
-    const HWND hwnd = g_controller.load();
-    if (!persistNow && hwnd && SetTimer(hwnd, kSaveStateTimer, kSaveStateDelay, nullptr)) {
-        return;
+UINT ModifierKey(std::wstring_view name) {
+    if (name == L"WIN" || name == L"WINDOWS") return MOD_WIN;
+    if (name == L"CTRL" || name == L"CONTROL") return MOD_CONTROL;
+    if (name == L"ALT") return MOD_ALT;
+    if (name == L"SHIFT") return MOD_SHIFT;
+    return 0;
+}
+
+UINT MainKey(std::wstring_view name) {
+    if (name.size() == 1) {
+        const wchar_t key = name.front();
+        if ((key >= L'A' && key <= L'Z') || (key >= L'0' && key <= L'9')) {
+            return key;
+        }
+        if (key == L'[') return VK_OEM_4;
+        if (key == L']') return VK_OEM_6;
     }
-    if (hwnd) {
-        KillTimer(hwnd, kSaveStateTimer);
+
+    if (name.size() >= 2 && name.size() <= 3 && name.front() == L'F') {
+        UINT number = 0;
+        for (wchar_t digit : name.substr(1)) {
+            if (digit < L'0' || digit > L'9') {
+                return 0;
+            }
+            number = number * 10 + digit - L'0';
+        }
+        return number >= 1 && number <= 24 ? VK_F1 + number - 1 : 0;
     }
-    FlushDimState();
+
+    constexpr std::pair<std::wstring_view, UINT> keys[]{
+        {L"SPACE", VK_SPACE}, {L"UP", VK_UP}, {L"DOWN", VK_DOWN},
+        {L"LEFT", VK_LEFT}, {L"RIGHT", VK_RIGHT}, {L"HOME", VK_HOME}, {L"END", VK_END},
+        {L"PAGEUP", VK_PRIOR}, {L"PAGEDOWN", VK_NEXT}, {L"INSERT", VK_INSERT},
+        {L"DELETE", VK_DELETE}, {L"ESC", VK_ESCAPE}, {L"ENTER", VK_RETURN},
+    };
+
+    for (const auto& [label, key] : keys) {
+        if (name == label) {
+            return key;
+        }
+    }
+    return 0;
+}
+
+std::wstring_view TrimHotkeyToken(std::wstring_view token) {
+    const auto start = token.find_first_not_of(L" \t");
+    if (start == token.npos) {
+        return {};
+    }
+    return token.substr(start, token.find_last_not_of(L" \t") - start + 1);
+}
+
+bool ParseHotkey(std::wstring_view text, UINT& modifiers, UINT& key) {
+    modifiers = 0;
+    while (true) {
+        const auto plus = text.find(L'+');
+        std::wstring token(TrimHotkeyToken(text.substr(0, plus)));
+        for (wchar_t& c : token) {
+            c = std::towupper(c);
+        }
+
+        if (plus == text.npos) {
+            key = MainKey(token);
+            return key != 0;
+        }
+
+        const UINT modifier = ModifierKey(token);
+        if (!modifier || (modifiers & modifier)) {
+            return false;
+        }
+        modifiers |= modifier;
+        text.remove_prefix(plus + 1);
+    }
+}
+
+void UnregisterDimHotkeys(HWND hwnd) {
+    UnregisterHotKey(hwnd, kToggleHotkey);
+    UnregisterHotKey(hwnd, kLowerHotkey);
+    UnregisterHotKey(hwnd, kRaiseHotkey);
+}
+
+void RegisterDimHotkeys(HWND hwnd) {
+    UnregisterDimHotkeys(hwnd);
+
+    const auto registerHotkey = [hwnd](UINT id, PCWSTR name) {
+        const auto value = WindhawkUtils::StringSetting::make(name);
+        const auto text = TrimHotkeyToken(value.get() ? value.get() : L"");
+        if (text.empty()) {
+            return;
+        }
+
+        UINT modifiers = 0;
+        UINT key = 0;
+        if (!ParseHotkey(text, modifiers, key)) {
+            Wh_Log(L"Invalid Extra Dim hotkey: %ls (%ls)", name, value.get());
+                } else if (!RegisterHotKey(
+                       hwnd, id, modifiers | (id == kToggleHotkey ? MOD_NOREPEAT : 0), key)) {
+            Wh_Log(L"Could not register Extra Dim hotkey %ls: %lu", name, GetLastError());
+        }
+    };
+
+    registerHotkey(kToggleHotkey, L"ToggleHotkey");
+    registerHotkey(kLowerHotkey, L"LowerHotkey");
+    registerHotkey(kRaiseHotkey, L"RaiseHotkey");
+}
+
+int ApplyHotkeyToState(int state, UINT id) {
+    if (id == kToggleHotkey) {
+        return state ^ kEnabledFlag;
+    }
+
+    const int level = state & 0xFF;
+    const int next = std::clamp(level + (id == kRaiseHotkey ? 3 : -3), 0, kMaxDim);
+    return (state & kEnabledFlag) | next;
 }
 
 struct Overlay {
@@ -216,6 +368,8 @@ struct Placement {
 struct Injection {
     Grid host{nullptr};
     Grid controls{nullptr};
+    Slider level{nullptr};
+    Primitives::ToggleButton toggle{nullptr};
     RowDefinition row{nullptr};
     Primitives::RangeBase::ValueChanged_revoker valueChanged;
     Primitives::ButtonBase::Click_revoker toggleClicked;
@@ -232,6 +386,7 @@ struct Injection {
 struct ScopedMonitorDpi {
     DPI_AWARENESS_CONTEXT previous =
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
     ~ScopedMonitorDpi() {
         if (previous) {
             SetThreadDpiAwarenessContext(previous);
@@ -284,6 +439,7 @@ HWND CreateDimOverlay(const RECT& rect) {
                        HWND, HMENU, HINSTANCE, void*, DWORD);
     static const auto createInBand = reinterpret_cast<CreateWindowInBandFn>(
         GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand"));
+
     const int width = rect.right - rect.left;
     const int height = rect.bottom - rect.top;
 
@@ -348,6 +504,7 @@ bool ApplyDim() {
             return false;
         }
     }
+
     if (!sameLayout) {
         if (!SetTimer(g_renderer, kOverlayOrderTimer, kOverlayOrderInterval, nullptr)) {
             Wh_Log(L"Could not keep the Extra Dim overlay on top: %lu", GetLastError());
@@ -375,6 +532,7 @@ FrameworkElement FindNamed(const DependencyObject& root, PCWSTR name, int depth)
     if (depth == 0) {
         return nullptr;
     }
+
     const int children = Media::VisualTreeHelper::GetChildrenCount(root);
     for (int i = 0; i < children; ++i) {
         if (auto result = FindNamed(Media::VisualTreeHelper::GetChild(root, i), name, depth - 1)) {
@@ -388,6 +546,7 @@ void RemovePanel() {
     if (!g_panel) {
         return;
     }
+
     g_panel->layoutUpdated.revoke();
     g_panel->valueChanged.revoke();
     g_panel->toggleClicked.revoke();
@@ -398,6 +557,7 @@ void RemovePanel() {
         if (g_panel->controls && children.IndexOf(g_panel->controls, index)) {
             children.RemoveAt(index);
         }
+
         for (const auto& placement : g_panel->placements) {
             if (Grid::GetRow(placement.element) == placement.appliedRow) {
                 Grid::SetRow(placement.element, placement.row);
@@ -483,6 +643,7 @@ void AlignWithVolume(const FrameworkElement& sliders, const Grid& row, const Fon
         if (reference.ActualWidth() <= 0 || reference.ActualHeight() <= 0) {
             return;
         }
+
         const float left = reference.TransformToVisual(row).TransformPoint({0, 0}).X;
         if (Grid::GetColumnSpan(target) == 1) {
             Grid::SetColumn(target, 0);
@@ -502,6 +663,7 @@ void AlignWithVolume(const FrameworkElement& sliders, const Grid& row, const Fon
 
     align(level, volume);
     align(toggle, output);
+
     if (mute && mute.IsLoaded()) {
         align(icon, mute);
     }
@@ -516,7 +678,25 @@ void AlignWithVolume(const FrameworkElement& sliders, const Grid& row, const Fon
     }
 }
 
+void SyncDimControls() {
+    LoadDimState();
+    if (!g_panel || !g_panel->level || !g_panel->toggle) {
+        return;
+    }
+
+    g_syncingControls = true;
+    try {
+        g_panel->level.Value(g_dimLevel);
+        g_panel->toggle.IsChecked(winrt::box_value(g_dimEnabled).as<IReference<bool>>());
+    } catch (...) {
+        Wh_Log(L"Could not synchronize Extra Dim controls");
+    }
+    g_syncingControls = false;
+}
+
 Grid BuildControls(const FrameworkElement& sliders) {
+    LoadDimState();
+
     Grid controls;
     controls.Name(L"WindhawkQuickSettingsExtraDim");
     controls.Height(kRowHeight);
@@ -553,16 +733,20 @@ Grid BuildControls(const FrameworkElement& sliders) {
     Primitives::ToggleButton toggle;
     toggle.Width(36);
     toggle.Height(32);
+
     Media::ScaleTransform scale;
     scale.ScaleX(0.7);
     scale.ScaleY(0.7);
     toggle.RenderTransformOrigin({0.5f, 0.5f});
+
     Media::TranslateTransform offset;
     offset.Y(-2.0);
+
     Media::TransformGroup transform;
     transform.Children().Append(scale);
     transform.Children().Append(offset);
     toggle.RenderTransform(transform);
+
     toggle.Padding(Thickness{0, 0, 0, 0});
     toggle.VerticalAlignment(VerticalAlignment::Center);
     const auto toggleIcon = MakeIcon(L"\uE7E8");
@@ -573,14 +757,15 @@ Grid BuildControls(const FrameworkElement& sliders) {
     Grid::SetColumn(toggle, 2);
     controls.Children().Append(toggle);
 
+    g_panel->level = level;
+    g_panel->toggle = toggle;
+
     g_panel->valueChanged = level.ValueChanged(winrt::auto_revoke,
         [](const IInspectable&, const Primitives::RangeBaseValueChangedEventArgs& args) {
             const int next = std::clamp(static_cast<int>(std::lround(args.NewValue())), 0, kMaxDim);
-            if (g_unloading.load() || next == g_dimLevel) {
-                return;
+            if (!g_unloading.load() && !g_syncingControls) {
+                UpdateLiveState([next](int state) { return (state & kEnabledFlag) | next; });
             }
-            g_dimLevel = next;
-            PublishDimState(false);
         });
 
     g_panel->toggleClicked = toggle.Click(winrt::auto_revoke,
@@ -588,8 +773,10 @@ Grid BuildControls(const FrameworkElement& sliders) {
             if (!g_unloading.load()) {
                 const auto button = sender.as<Primitives::ToggleButton>();
                 const auto checked = button.IsChecked();
-                g_dimEnabled = checked && checked.Value();
-                PublishDimState(true);
+                const bool enabled = checked && checked.Value();
+                UpdateLiveState([enabled](int state) {
+                    return (state & 0xFF) | (enabled ? kEnabledFlag : 0);
+                });
             }
         });
 
@@ -599,6 +786,7 @@ Grid BuildControls(const FrameworkElement& sliders) {
             if (g_unloading.load()) {
                 return;
             }
+
             try {
                 if (const auto panel = row.get()) {
                     if (const auto nativeSliders = group.get()) {
@@ -619,8 +807,10 @@ bool AttachPanel(const FrameworkElement& view) {
         return false;
     }
     if (g_panel && g_panel->host == host) {
+        SyncDimControls();
         return true;
     }
+
     auto children = host.Children();
     FrameworkElement sliders{nullptr};
     for (const auto& child : children) {
@@ -645,6 +835,7 @@ bool AttachPanel(const FrameworkElement& view) {
     RemovePanel();
     g_panel.emplace();
     g_panel->host = host;
+
     try {
         g_panel->controls = BuildControls(sliders);
         g_panel->row = RowDefinition();
@@ -655,6 +846,7 @@ bool AttachPanel(const FrameworkElement& view) {
             if (!element) {
                 continue;
             }
+
             const int row = Grid::GetRow(element);
             const int span = Grid::GetRowSpan(element);
             int newRow = row;
@@ -666,6 +858,7 @@ bool AttachPanel(const FrameworkElement& view) {
                         element.try_as<Border>())) {
                 ++newSpan;
             }
+
             if (row != newRow || span != newSpan) {
                 g_panel->placements.push_back({element, row, span, newRow, newSpan});
             }
@@ -680,6 +873,7 @@ bool AttachPanel(const FrameworkElement& view) {
                 Grid::SetRowSpan(placement.element, placement.appliedSpan);
             }
         }
+
         Grid::SetRow(g_panel->controls, insertAt);
         Grid::SetColumn(g_panel->controls, Grid::GetColumn(sliders));
         Grid::SetColumnSpan(g_panel->controls, Grid::GetColumnSpan(sliders));
@@ -688,6 +882,7 @@ bool AttachPanel(const FrameworkElement& view) {
         RemovePanel();
         throw;
     }
+
     Wh_Log(L"Added Extra Dim below the Quick Settings sliders");
     return true;
 }
@@ -697,13 +892,13 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
         DestroyWindow(hwnd);
         return 0;
     }
-    if (message == WM_TIMER && wParam == kSaveStateTimer) {
-        KillTimer(hwnd, kSaveStateTimer);
-        FlushDimState();
+
+    if (message == kSyncDimControls && !g_unloading.load()) {
+        SyncDimControls();
         return 0;
     }
+
     if (message == WM_DESTROY && g_controller.load() == hwnd) {
-        FlushDimState();
         try {
             RemovePanel();
         } catch (...) {
@@ -713,14 +908,30 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
         g_controller.store(nullptr);
         return 0;
     }
+
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
 LRESULT CALLBACK RendererProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_HOTKEY && !g_unloading.load() &&
+        (wParam == kToggleHotkey || wParam == kLowerHotkey || wParam == kRaiseHotkey)) {
+        UpdateLiveState([wParam](int state) {
+            return ApplyHotkeyToState(state, static_cast<UINT>(wParam));
+        });
+        return 0;
+    }
+
+    if (message == WM_TIMER && wParam == kSaveStateTimer) {
+        KillTimer(hwnd, kSaveStateTimer);
+        FlushDimState();
+        return 0;
+    }
+
     if (message == WM_DISPLAYCHANGE && g_dimEnabled && !g_unloading.load()) {
         RefreshDim();
         return 0;
     }
+
     if (message == WM_TIMER && wParam == kOverlayOrderTimer) {
         if (!g_unloading.load()) {
             for (const auto& layer : g_overlays) {
@@ -729,11 +940,13 @@ LRESULT CALLBACK RendererProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
         }
         return 0;
     }
+
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
 DWORD WINAPI RunRenderer(void*) {
     const HANDLE stop = g_rendererStop.get();
+
     for (;;) {
         if (const HWND shell = GetShellWindow()) {
             DWORD shellPid = 0;
@@ -756,16 +969,30 @@ DWORD WINAPI RunRenderer(void*) {
         Wh_Log(L"Creating the Extra Dim renderer failed: %lu", GetLastError());
         return 1;
     }
+
     g_renderer = hwnd;
+    g_savedState = Wh_GetIntValue(g_stateValue.c_str(), -1);
+    RegisterDimHotkeys(hwnd);
     RefreshDim();
+    ScheduleDimSave(hwnd);
 
     HANDLE events[]{stop, g_stateChanged.get()};
     bool quitting = false;
     while (!quitting) {
         const DWORD wait = MsgWaitForMultipleObjectsEx(
             ARRAYSIZE(events), events, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+
         if (wait == WAIT_OBJECT_0 + 1) {
+            if (g_reloadHotkeys.exchange(false)) {
+                RegisterDimHotkeys(hwnd);
+            }
+
             RefreshDim();
+            ScheduleDimSave(hwnd);
+
+            if (const HWND controller = FindWindowW(kControllerClass, nullptr)) {
+                PostMessageW(controller, kSyncDimControls, 0, 0);
+            }
         } else if (wait == WAIT_OBJECT_0 + ARRAYSIZE(events)) {
             MSG msg;
             while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -782,6 +1009,8 @@ DWORD WINAPI RunRenderer(void*) {
         }
     }
 
+    UnregisterDimHotkeys(hwnd);
+    FlushDimState();
     RemoveOverlays();
     DestroyWindow(hwnd);
     g_renderer = nullptr;
@@ -792,6 +1021,7 @@ bool EnsureController() {
     if (const HWND hwnd = g_controller.load()) {
         return GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId();
     }
+
     HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                                 kControllerClass, L"", WS_POPUP, 0, 0, 0, 0,
                                 nullptr, nullptr, g_instance, nullptr);
@@ -799,6 +1029,7 @@ bool EnsureController() {
         Wh_Log(L"Creating the Extra Dim controller failed: %lu", GetLastError());
         return false;
     }
+
     HWND expected = nullptr;
     if (!g_controller.compare_exchange_strong(expected, hwnd)) {
         DestroyWindow(hwnd);
@@ -861,11 +1092,13 @@ LoadLibraryExWFn g_originalLoadLibraryExW;
 
 HMODULE WINAPI LoadLibraryExW_Hook(PCWSTR path, HANDLE file, DWORD flags) {
     const HMODULE module = g_originalLoadLibraryExW(path, file, flags);
+
     if (module && path && !g_hookAttempted.load() && !g_unloading.load()) {
         std::wstring_view name(path);
         if (const auto slash = name.find_last_of(L"\\/"); slash != std::wstring_view::npos) {
             name.remove_prefix(slash + 1);
         }
+
         if (_wcsicmp(name.data(), L"ControlCenter.dll") == 0 ||
             _wcsicmp(name.data(), L"ControlCenter") == 0) {
             if (const HMODULE loaded = GetModuleHandleW(L"ControlCenter.dll")) {
@@ -883,6 +1116,7 @@ void UnregisterWindows() {
     } else {
         UnregisterClassW(kControllerClass, g_instance);
     }
+
     if (g_liveState) {
         UnmapViewOfFile(const_cast<LONG*>(g_liveState));
         g_liveState = nullptr;
@@ -899,6 +1133,7 @@ BOOL Wh_ModInit() {
     if (!length || length >= ARRAYSIZE(image)) {
         return FALSE;
     }
+
     const auto filename = wcsrchr(image, L'\\');
     g_isExplorer = filename && _wcsicmp(filename + 1, L"explorer.exe") == 0;
 
@@ -941,6 +1176,7 @@ BOOL Wh_ModInit() {
     }
 
     LoadDimState();
+
     WNDCLASSW controller{};
     controller.lpfnWndProc = ControllerProc;
     controller.hInstance = g_instance;
@@ -981,6 +1217,7 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModSettingsChanged() {
     if (g_isExplorer && g_stateChanged) {
+        g_reloadHotkeys.store(true);
         SetEvent(g_stateChanged.get());
     }
 }
