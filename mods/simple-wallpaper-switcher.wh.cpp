@@ -26,7 +26,7 @@ Browse your wallpaper collection from the Windows tray or a hotkey. Find an imag
 
 | Systemtray Menu | Panel Types |
 |:---:|:---:|
-| ![Quick menu](assets/simple-wallpaper-switcher-taskbar-quick-menu-v0.3.0.png) | ![Panel Types](assets/simple-wallpaper-switcher-panel-types-v0.3.0.png) |
+| ![Quick menu](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/simple-wallpaper-switcher-taskbar-quick-menu-v0.3.0.png) | ![Panel Types](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/simple-wallpaper-switcher-panel-types-v0.3.0.png) |
 
 ## Get started
 
