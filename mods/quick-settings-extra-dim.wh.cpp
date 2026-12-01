@@ -2,7 +2,7 @@
 // @id              quick-settings-extra-dim
 // @name            Extra Dim in Quick Settings
 // @description     Adds a display dimming slider and an on/off button below the volume slider.
-// @version         1.3
+// @version         1.4
 // @author          DoubleCrunch
 // @github          https://github.com/Double-Crunch
 // @include         ShellHost.exe
@@ -22,11 +22,14 @@ maximum is 90%. The mod remembers the level and toggle across shell restarts.
 Targets the Windows 11 25H2 Quick Settings layout hosted by ShellHost.exe.
 **Disable dimming** in the mod's Settings turns off all overlays, including
 when Quick Settings is unavailable. The stored level and toggle are restored
-when this setting is turned off.
+when this setting is turned off. The Quick Settings controls are greyed out
+and the shortcuts are released while dimming is disabled.
 
 The global shortcuts can be changed in Windhawk Settings. By default,
 Win+Shift+D toggles dimming, and Win+Shift+[ or Win+Shift+] changes the level
-by 3 percentage points.
+by 3 percentage points. The bracket shortcuts use Windows' OEM bracket key
+codes, so their physical keys can vary by keyboard layout. You can also use
+keys such as Left and Right.
 
 The overlay appears in screenshots and recordings and leaves the mouse pointer
 at normal brightness. It can also prevent direct scanout for fullscreen games
@@ -52,10 +55,10 @@ Control Center Buttons project.
   $description: Enter a shortcut such as Win + Shift + D. Clear the field to disable it.
 - LowerHotkey: "Win + Shift + ["
   $name: Lower dimming by 3% hotkey
-  $description: Enter a shortcut such as Ctrl + Alt + Left. Clear the field to disable it.
+  $description: The [ key is the US-layout label for this shortcut. On another layout, try Ctrl + Alt + Left. Clear to disable.
 - RaiseHotkey: "Win + Shift + ]"
   $name: Raise dimming by 3% hotkey
-  $description: Enter a shortcut such as Ctrl + Alt + Right. Clear the field to disable it.
+  $description: The ] key is the US-layout label for this shortcut. On another layout, try Ctrl + Alt + Right. Clear to disable.
 */
 // ==/WindhawkModSettings==
 
@@ -88,7 +91,6 @@ using winrt::Windows::Foundation::IReference;
 constexpr wchar_t kOverlayClass[] = L"Windhawk.QuickSettingsExtraDim.Overlay";
 constexpr wchar_t kControllerClass[] = L"Windhawk.QuickSettingsExtraDim.Controller";
 constexpr wchar_t kRendererClass[] = L"Windhawk.QuickSettingsExtraDim.Renderer";
-constexpr wchar_t kLegacyStateKey[] = L"Software\\WindhawkModState\\QuickSettingsExtraDim";
 constexpr UINT kDetach = WM_APP + 1;
 constexpr UINT kSyncDimControls = WM_APP + 2;
 constexpr UINT kToggleHotkey = 1;
@@ -125,23 +127,7 @@ bool ValidState(int value) {
 
 int ReadStoredState() {
     const int stored = Wh_GetIntValue(g_stateValue.c_str(), -1);
-    if (ValidState(stored)) {
-        return stored;
-    }
-
-    // Import the previous local version's state once. New installs use Windhawk storage.
-    DWORD legacy = 0;
-    DWORD size = sizeof(legacy);
-    if (RegGetValueW(HKEY_CURRENT_USER, kLegacyStateKey, L"State", RRF_RT_REG_DWORD,
-                     nullptr, &legacy, &size) == ERROR_SUCCESS &&
-        ValidState(static_cast<int>(legacy))) {
-        if (Wh_SetIntValue(g_stateValue.c_str(), legacy)) {
-            RegDeleteKeyW(HKEY_CURRENT_USER, kLegacyStateKey);
-        }
-        return static_cast<int>(legacy);
-    }
-    const int imported = Wh_GetIntValue(g_stateValue.c_str(), -1);
-    return ValidState(imported) ? imported : kDefaultDim;
+    return ValidState(stored) ? stored : kDefaultDim;
 }
 
 bool InitDimChannel() {
@@ -215,7 +201,7 @@ void UpdateLiveState(Update update) {
     }
 }
 
-// Explorer is the only persistence writer after initial migration.
+// Explorer saves changes from Quick Settings and the hotkeys.
 void FlushDimState() {
     const int state = ReadLiveState();
     if (state != g_savedState) {
@@ -317,10 +303,13 @@ void UnregisterDimHotkeys(HWND hwnd) {
 
 void RegisterDimHotkeys(HWND hwnd) {
     UnregisterDimHotkeys(hwnd);
+    if (Wh_GetIntSetting(L"DisableDimming")) {
+        return;
+    }
 
     const auto registerHotkey = [hwnd](UINT id, PCWSTR name) {
         const auto value = WindhawkUtils::StringSetting::make(name);
-        const auto text = TrimHotkeyToken(value.get() ? value.get() : L"");
+        const auto text = TrimHotkeyToken(value.get());
         if (text.empty()) {
             return;
         }
@@ -329,8 +318,11 @@ void RegisterDimHotkeys(HWND hwnd) {
         UINT key = 0;
         if (!ParseHotkey(text, modifiers, key)) {
             Wh_Log(L"Invalid Extra Dim hotkey: %ls (%ls)", name, value.get());
-                } else if (!RegisterHotKey(
-                       hwnd, id, modifiers | (id == kToggleHotkey ? MOD_NOREPEAT : 0), key)) {
+            return;
+        }
+
+        const UINT flags = modifiers | (id == kToggleHotkey ? MOD_NOREPEAT : 0);
+        if (!RegisterHotKey(hwnd, id, flags, key)) {
             Wh_Log(L"Could not register Extra Dim hotkey %ls: %lu", name, GetLastError());
         }
     };
@@ -686,8 +678,12 @@ void SyncDimControls() {
 
     g_syncingControls = true;
     try {
+        const bool enabled = !Wh_GetIntSetting(L"DisableDimming");
+        g_panel->level.IsEnabled(enabled);
+        g_panel->toggle.IsEnabled(enabled);
         g_panel->level.Value(g_dimLevel);
-        g_panel->toggle.IsChecked(winrt::box_value(g_dimEnabled).as<IReference<bool>>());
+        g_panel->toggle.IsChecked(
+            winrt::box_value(enabled && g_dimEnabled).as<IReference<bool>>());
     } catch (...) {
         Wh_Log(L"Could not synchronize Extra Dim controls");
     }
@@ -878,6 +874,7 @@ bool AttachPanel(const FrameworkElement& view) {
         Grid::SetColumn(g_panel->controls, Grid::GetColumn(sliders));
         Grid::SetColumnSpan(g_panel->controls, Grid::GetColumnSpan(sliders));
         children.Append(g_panel->controls);
+        SyncDimControls();
     } catch (...) {
         RemovePanel();
         throw;
@@ -913,7 +910,7 @@ LRESULT CALLBACK ControllerProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
 }
 
 LRESULT CALLBACK RendererProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
-    if (message == WM_HOTKEY && !g_unloading.load() &&
+    if (message == WM_HOTKEY && !g_unloading.load() && !Wh_GetIntSetting(L"DisableDimming") &&
         (wParam == kToggleHotkey || wParam == kLowerHotkey || wParam == kRaiseHotkey)) {
         UpdateLiveState([wParam](int state) {
             return ApplyHotkeyToState(state, static_cast<UINT>(wParam));
