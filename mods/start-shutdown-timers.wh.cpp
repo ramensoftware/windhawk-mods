@@ -2,9 +2,7 @@
 // @id              start-shutdown-timers
 // @name            Start Menu Shutdown Timers
 // @description     Right-click the Windows 11 Start menu power button to schedule a shutdown.
-// @version         1.3
-// @author          DoubleCrunch
-// @github          https://github.com/Double-Crunch
+// @version         1.4
 // @include         StartMenuExperienceHost.exe
 // @include         explorer.exe
 // @architecture    x86-64
@@ -89,6 +87,7 @@ work.
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Core.h>
 
 #include <array>
 #include <atomic>
@@ -140,7 +139,7 @@ std::wstring PipeName() {
     if (!ProcessIdToSessionId(GetCurrentProcessId(), &session)) {
         return {};
     }
-    return L"\\\\.\\pipe\\Windhawk.StartShutdownTimers.v2." + std::to_wstring(session);
+    return L"\\\\.\\pipe\\Windhawk.StartShutdownTimers.v3." + std::to_wstring(session);
 }
 
 std::wstring SidString(PSID sid) {
@@ -190,10 +189,9 @@ winrt::handle CreateShutdownPipe() {
     }
     SECURITY_ATTRIBUTES attributes{sizeof(attributes), descriptor, FALSE};
     HANDLE pipe = CreateNamedPipeW(
-        name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED |
-                          FILE_FLAG_FIRST_PIPE_INSTANCE,
-        PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS,
-        1, 0, 32, 0, &attributes);
+    name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
+    PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS,
+    PIPE_UNLIMITED_INSTANCES, 0, 32, 0, &attributes);
     LocalFree(descriptor);
     return winrt::handle{pipe == INVALID_HANDLE_VALUE ? nullptr : pipe};
 }
@@ -299,22 +297,24 @@ DWORD WINAPI ListenForShutdown(void*) {
 
 void RequestShutdown(BYTE choice) {
     const auto name = PipeName();
-    HANDLE pipe = name.empty()
-                      ? INVALID_HANDLE_VALUE
-                      : CreateFileW(name.c_str(), FILE_WRITE_DATA | SYNCHRONIZE,
-                                    0, nullptr, OPEN_EXISTING,
-                                    SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
-    if (pipe != INVALID_HANDLE_VALUE) {
-        DWORD written = 0;
-        const BOOL success = WriteFile(pipe, &choice, sizeof(choice), &written, nullptr);
-        CloseHandle(pipe);
-        if (success && written == sizeof(choice)) {
-            return;
-        }
+    if (name.empty()) {
+        Wh_Log(L"Could not determine the shutdown pipe name");
+        return;
     }
-    Wh_Log(L"Could not send shutdown request to the Explorer shell");
-    MessageBoxW(nullptr, L"Could not send the shutdown request. Try again.",
-                L"Start Menu Shutdown Timers", MB_OK | MB_ICONERROR);
+    const HANDLE handle = CreateFileW(name.c_str(), FILE_WRITE_DATA | SYNCHRONIZE,
+                                     0, nullptr, OPEN_EXISTING,
+                                     SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        Wh_Log(L"Could not open the shutdown pipe. Windows error %lu", GetLastError());
+        return;
+    }
+    winrt::handle pipe{handle};
+    DWORD written = 0;
+    if (!WriteFile(pipe.get(), &choice, sizeof(choice), &written, nullptr)) {
+        Wh_Log(L"Could not write to the shutdown pipe. Windows error %lu", GetLastError());
+    } else if (written != sizeof(choice)) {
+        Wh_Log(L"The shutdown request was not written in full");
+    }
 }
 
 std::atomic<bool> g_unloading{false};
@@ -322,24 +322,39 @@ std::atomic<HWND> g_coreWindow;
 
 using winrt::Windows::Foundation::IInspectable;
 using winrt::Windows::Foundation::Collections::IVectorView;
+using winrt::Windows::UI::Core::CoreWindow;
+using winrt::Windows::UI::Core::CoreWindowActivationState;
 using winrt::Windows::UI::Input::PointerUpdateKind;
 constexpr UINT_PTR kRefreshTimer = 0x5A71;
-constexpr WPARAM kShowTimers = 0x5A72;
-UINT g_detachMessage;
+constexpr UINT kRefreshInterval = 250;
+constexpr unsigned kMaxRefreshAttempts = 12;
+enum class StartWindowCommand : WPARAM { Refresh, StopRefresh, ShowTimers, Detach };
+UINT g_startWindowMessage;
+unsigned g_refreshAttempts;
+bool g_refreshActive;
 
-winrt::weak_ref<FrameworkElement> g_button;
-MenuFlyout g_flyout{nullptr};
-IInspectable g_previousContext{nullptr};
-IInspectable g_previousRightTap{nullptr};
-IInspectable g_pointerPressed{nullptr};
-IInspectable g_pointerReleased{nullptr};
-UIElement::ContextRequested_revoker g_contextRequested;
-std::array<MenuFlyoutItem::Click_revoker, kDefaultMinutes.size() + 1> g_clicks;
-IVectorView<Primitives::Popup> g_popupsBeforeClick{nullptr};
+// Released on the Start UI thread during detach. Process exit can skip detach.
+[[clang::no_destroy]] winrt::weak_ref<FrameworkElement> g_button;
+[[clang::no_destroy]] MenuFlyout g_flyout{nullptr};
+[[clang::no_destroy]] IInspectable g_previousContext{nullptr};
+[[clang::no_destroy]] IInspectable g_previousRightTap{nullptr};
+[[clang::no_destroy]] IInspectable g_pointerPressed{nullptr};
+[[clang::no_destroy]] IInspectable g_pointerReleased{nullptr};
+[[clang::no_destroy]] UIElement::ContextRequested_revoker g_contextRequested;
+[[clang::no_destroy]] std::array<MenuFlyoutItem::Click_revoker, kDefaultMinutes.size() + 1> g_clicks;
+[[clang::no_destroy]] IVectorView<Primitives::Popup> g_popupsBeforeClick{nullptr};
+[[clang::no_destroy]] CoreWindow g_observedWindow{nullptr};
+winrt::event_token g_visibilityChanged;
+winrt::event_token g_activated;
 thread_local ULONGLONG g_replaceMenuUntil;
 thread_local bool g_rightPressed;
 bool g_showQueued;
 bool g_flyoutHooksInstalled;
+
+bool PostStartWindowCommand(HWND hwnd, StartWindowCommand command) {
+    return PostMessageW(hwnd, g_startWindowMessage, static_cast<WPARAM>(command), 0) != FALSE;
+}
+
 
 bool IsReplacingPowerMenu() {
     return g_replaceMenuUntil &&
@@ -614,7 +629,7 @@ void FinishRightClick() {
     g_rightPressed = false;
     g_replaceMenuUntil = GetTickCount64() + 500;
     if (const HWND hwnd = g_coreWindow.load(); hwnd && !g_showQueued) {
-        g_showQueued = PostMessageW(hwnd, WM_NULL, kShowTimers, 0) != FALSE;
+        g_showQueued = PostStartWindowCommand(hwnd, StartWindowCommand::ShowTimers);
     }
 }
 
@@ -627,19 +642,19 @@ void PowerButtonReleased(const IInspectable&, const Input::PointerRoutedEventArg
     }
 }
 
-void AttachFlyout() {
+bool AttachFlyout() {
     const auto window = Window::Current();
     const auto root = window ? window.Content() : nullptr;
     if (!root) {
-        return;
+        return false;
     }
     if (auto button = g_button.get();
         button && IsUsablePowerButton(button) && button.XamlRoot() == root.XamlRoot()) {
-        return;
+        return true;
     }
     auto button = FindPowerButton(root);
     if (!button) {
-        return;
+        return false;
     }
     RemoveFlyout();
 
@@ -677,29 +692,125 @@ void AttachFlyout() {
         throw;
     }
     Wh_Log(L"Attached shutdown timer handlers to %s", winrt::get_class_name(button).c_str());
+    return true;
+}
+
+void StopRefreshTimer(HWND hwnd) {
+    if (g_refreshActive) {
+        KillTimer(hwnd, kRefreshTimer);
+        g_refreshActive = false;
+    }
+}
+
+void ObserveStartWindow(HWND hwnd) try {
+    if (g_visibilityChanged && g_activated) {
+        return;
+    }
+    if (!g_observedWindow) {
+        g_observedWindow = CoreWindow::GetForCurrentThread();
+    }
+    if (!g_observedWindow) {
+        return;
+    }
+    if (!g_visibilityChanged) {
+        g_visibilityChanged = g_observedWindow.VisibilityChanged([hwnd](auto&&, const auto& args) {
+            PostStartWindowCommand(hwnd, args.Visible() ? StartWindowCommand::Refresh
+                                                        : StartWindowCommand::StopRefresh);
+        });
+    }
+    if (!g_activated) {
+        g_activated = g_observedWindow.Activated([hwnd](auto&&, const auto& args) {
+            if (args.WindowActivationState() != CoreWindowActivationState::Deactivated) {
+                PostStartWindowCommand(hwnd, StartWindowCommand::Refresh);
+            }
+        });
+    }
+} catch (...) {
+    Wh_Log(L"Could not observe Start window visibility: 0x%08X",
+           static_cast<unsigned>(winrt::to_hresult()));
+}
+
+void StopObservingStartWindow() {
+    if (g_visibilityChanged) {
+        g_observedWindow.VisibilityChanged(g_visibilityChanged);
+        g_visibilityChanged = {};
+    }
+    if (g_activated) {
+        g_observedWindow.Activated(g_activated);
+        g_activated = {};
+    }
+    g_observedWindow = nullptr;
+}
+
+bool TryAttachFlyout(HWND hwnd) try {
+    ObserveStartWindow(hwnd);
+    return AttachFlyout();
+} catch (...) {
+    Wh_Log(L"Could not attach the Start power menu: 0x%08X",
+           static_cast<unsigned>(winrt::to_hresult()));
+    return false;
+}
+
+void RefreshStartWindow(HWND hwnd) {
+    if (TryAttachFlyout(hwnd)) {
+        StopRefreshTimer(hwnd);
+    } else if (!g_refreshActive) {
+        g_refreshAttempts = 0;
+        g_refreshActive = SetTimer(hwnd, kRefreshTimer, kRefreshInterval, nullptr) != 0;
+        if (!g_refreshActive) {
+            Wh_Log(L"Could not start the Start window refresh timer: %lu", GetLastError());
+        }
+    }
 }
 
 LRESULT CALLBACK CoreWindowSubclass(HWND hwnd, UINT message, WPARAM wParam,
                                      LPARAM lParam, DWORD_PTR) {
     try {
-        if (message == WM_NCDESTROY || message == g_detachMessage) {
-            KillTimer(hwnd, kRefreshTimer);
+        const auto command = static_cast<StartWindowCommand>(wParam);
+        if (message == WM_NCDESTROY ||
+            (message == g_startWindowMessage && command == StartWindowCommand::Detach)) {
+            StopRefreshTimer(hwnd);
+            StopObservingStartWindow();
             g_coreWindow.store(nullptr);
             RemoveFlyout();
-        } else if (!g_unloading.load()) {
-            if (message == WM_NULL && wParam == kShowTimers) {
-                ShowTimersAfterClick();
+            if (message == g_startWindowMessage) {
                 return 0;
             }
-            const bool startWatching = message == WM_NULL && wParam == kRefreshTimer;
-            if (startWatching && !SetTimer(hwnd, kRefreshTimer, 250, nullptr)) {
-                Wh_Log(L"Could not start the Start window refresh timer: %lu", GetLastError());
+        } else if (!g_unloading.load()) {
+            if (message == g_startWindowMessage) {
+                switch (command) {
+                    case StartWindowCommand::Refresh:
+                        RefreshStartWindow(hwnd);
+                        break;
+                    case StartWindowCommand::StopRefresh:
+                        StopRefreshTimer(hwnd);
+                        break;
+                    case StartWindowCommand::ShowTimers:
+                        ShowTimersAfterClick();
+                        break;
+                    case StartWindowCommand::Detach:
+                        break;
+                }
+                return 0;
             }
-            if (message == WM_WINDOWPOSCHANGED || startWatching ||
-                (message == WM_TIMER && wParam == kRefreshTimer)) {
-                AttachFlyout();
-                if (message == WM_TIMER) {
-                    return 0;
+            if (message == WM_TIMER && wParam == kRefreshTimer) {
+                if (g_refreshActive) {
+                    // Count before touching XAML so repeated failures still stop the timer.
+                    if (++g_refreshAttempts >= kMaxRefreshAttempts) {
+                        StopRefreshTimer(hwnd);
+                    }
+                    if (TryAttachFlyout(hwnd)) {
+                        StopRefreshTimer(hwnd);
+                    }
+                }
+                return 0;
+            }
+            if (message == WM_WINDOWPOSCHANGED && lParam) {
+                const auto* position = reinterpret_cast<const WINDOWPOS*>(lParam);
+                if (position->flags & SWP_SHOWWINDOW) {
+                    PostStartWindowCommand(hwnd, StartWindowCommand::Refresh);
+                } else if (position->flags & SWP_HIDEWINDOW) {
+                    StopRefreshTimer(hwnd);
                 }
             }
         }
@@ -709,6 +820,7 @@ LRESULT CALLBACK CoreWindowSubclass(HWND hwnd, UINT message, WPARAM wParam,
     }
     return DefSubclassProc(hwnd, message, wParam, lParam);
 }
+
 
 void WatchCoreWindow(HWND hwnd) {
     wchar_t windowClass[64];
@@ -730,7 +842,7 @@ void WatchCoreWindow(HWND hwnd) {
         Wh_Log(L"Could not watch the Start window");
         return;
     }
-    PostMessageW(hwnd, WM_NULL, kRefreshTimer, 0);
+    PostStartWindowCommand(hwnd, StartWindowCommand::Refresh);
 }
 
 template <typename... Extra>
@@ -780,9 +892,9 @@ BOOL Wh_ModInit() {
         return !!g_worker;
     }
 
-    g_detachMessage = RegisterWindowMessageW(L"Windhawk.StartShutdownTimers.Detach");
-    if (!g_detachMessage) {
-        return FALSE;
+    g_startWindowMessage = RegisterWindowMessageW(L"Windhawk.StartShutdownTimers.WindowCommand");
+if (!g_startWindowMessage) {
+    return FALSE;
     }
     const HMODULE user32 = GetModuleHandleW(L"user32.dll");
     bool hooked = false;
@@ -825,7 +937,7 @@ void Wh_ModUninit() {
         g_stop.close();
     }
     if (const HWND hwnd = g_coreWindow.load()) {
-        SendMessageW(hwnd, g_detachMessage, 0, 0);
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, CoreWindowSubclass);
+        SendMessageW(hwnd, g_startWindowMessage,
+             static_cast<WPARAM>(StartWindowCommand::Detach), 0);
     }
 }
