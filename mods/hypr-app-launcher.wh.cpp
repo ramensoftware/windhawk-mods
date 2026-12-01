@@ -1,42 +1,57 @@
 // ==WindhawkMod==
 // @id              hypr-app-launcher
 // @name            Hyprland Smart App Launcher
-// @description     Smart Toggle application launcher for Windows 11 (open, focus/restore, or minimize when already focused) with zero global keyboard hooks.
-// @version         1.0.0
+// @description     Launch, focus/restore, or minimize apps and URLs with custom global shortcuts (Smart Toggle).
+// @version         1.0.3
 // @author          angelgcastillocode
 // @github          https://github.com/angelgcastillocode
 // @include         windhawk.exe
-// @architecture    x86-64
-// @compilerOptions -luser32 -lshell32 -ldwmapi -ladvapi32
+// @compilerOptions -lole32 -luser32 -lshell32 -ldwmapi -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Hyprland Smart App Launcher
 
-Lightweight **Smart Toggle** application launcher for Windows 11 (`explorer.exe`) with 4 configurable slots and zero global low-level keyboard hooks (`WH_KEYBOARD_LL`).
+Assign global keyboard shortcuts to launch, focus, or minimize your favorite applications and web apps using a 3-state **Smart Toggle** workflow.
 
 ## Smart Toggle Behavior (3 States)
 
-Pressing a configured slot shortcut transitions the target application through three non-destructive states:
+Pressing a configured shortcut transitions the target app through three non-destructive states:
 
-1. **Not running:** Launches the target executable or URL via `ShellExecuteW` (with automatic environment variable expansion and per-user `%LOCALAPPDATA%\Programs\<App>\<App>.exe` resolution).
-2. **Running in background or minimized:** Restores the window if minimized (`SW_RESTORE`) and brings it to the foreground (`SetForegroundWindow`), including matching instances open on another virtual desktop (`DWM_CLOAKED_SHELL`) without opening duplicates.
-3. **Already focused:** Minimizes the window (`SW_MINIMIZE`) when `minimizeOnRefocus` is enabled — never closing the process so your working session stays intact.
+1. **Not running:** Opens the configured executable, path, or URL (supporting environment variables such as `%LOCALAPPDATA%` and `%ProgramW6432%`).
+2. **Running in the background or minimized:** Restores the window if minimized and brings it to the foreground — including matching windows on another virtual desktop, without opening duplicate instances.
+3. **Already focused:** Minimizes the window when **Minimize window when already focused** (`minimizeOnRefocus`) is enabled, keeping your session open.
 
-## Default Shortcuts
+## How Window Matching Works
 
-| Slot | Default Shortcut | Target | Match Rule |
-| :--- | :--- | :--- | :--- |
-| **Slot 1** | `Win + Alt + A` | `Antigravity.exe` | Process `Antigravity.exe` |
-| **Slot 2** | `Win + Alt + G` | `https://gemini.google.com` | Title contains `"Gemini"` |
-| **Slot 3** | *(Unassigned)* | *(Configurable)* | *(Configurable)* |
-| **Slot 4** | *(Unassigned)* | *(Configurable)* | *(Configurable)* |
+- **Process name (`matchExe`):** Matches the executable name (for example, `Antigravity.exe` or `msedge.exe`), including UWP apps hosted inside `ApplicationFrameHost.exe`. When `matchExe` is left empty and `target` ends with `.exe`, the filename is inferred automatically.
+- **Window title substring (`matchTitle`):** Case-insensitive substring matched against the window title (useful for browser tabs or PWAs such as `"Gemini"`). If both `matchExe` and `matchTitle` are set, both must match.
 
-## Architecture Highlights
+## Supported Shortcut Syntax
 
-- **Dedicated Worker Thread (`HWND_MESSAGE`):** Runs `RegisterHotKey`, window enumeration, and `ShellExecuteW` completely off `explorer.exe`'s UI thread so disk or URL launches never stall the taskbar.
-- **Hybrid Interception without `WH_KEYBOARD_LL`:** Uses `RegisterHotKey` on `HWND_MESSAGE` for free shortcuts (`Win + Alt + ...`) and activates a lightweight `DispatchMessageW` fallback only when a customized `Win + ...` shortcut is already reserved by `explorer.exe` (such as `Win + Q`).
+Combine one or more modifiers with a single key separated by `+`:
+
+- **Modifiers:** `Win` (or `Super` / `Meta`), `Alt`, `Ctrl` (or `Control`), `Shift`
+- **Keys:** `A`–`Z`, `0`–`9`, `F1`–`F24`, `Enter` (or `Return`), `Esc` (or `Escape`), `Space`, `Tab`, `Backspace` (or `Back`), `Delete` (or `Del`), `Up`, `Down`, `Left`, `Right`
+
+> **Note:** Shortcuts already reserved by Windows, Explorer, or another running app (such as `Win+Q` or `Win+Alt+G` for Xbox Game Bar) cannot be registered by this mod.
+
+## Example Shortcut Configurations
+
+Add entries under **Shortcuts** in the mod's Settings tab:
+
+| Hotkey | Target | Launch args | Match process | Match title |
+| :--- | :--- | :--- | :--- | :--- |
+| `Win+Alt+A` | `Antigravity.exe` | *(empty)* | `Antigravity.exe` | *(empty)* |
+| `Win+Alt+E` | `https://gemini.google.com` | *(empty)* | *(empty)* | `Gemini` |
+
+*(Tip: `Win+Alt+E` is shown for Gemini instead of `Win+Alt+G` because Windows assigns `Win+Alt+G` to Xbox Game Bar recording by default.)*
+
+## How This Differs from Existing Mods
+
+- **Compared to `Keyboard Shortcut Actions`:** `Keyboard Shortcut Actions` has an *"Open application, path or URL"* action that always starts a new launch. This mod adds **Smart Toggle** (launch if closed, restore/focus existing window including across virtual desktops, and minimize without closing when already focused) with process and window-title matching.
+- **Compared to Windows taskbar `Win+1..9`:** Built-in `Win+1..9` only works for pinned taskbar items in position order; this mod works for unpinned apps, URLs/PWAs, and custom key combinations.
 */
 // ==/WindhawkModReadme==
 
@@ -45,77 +60,33 @@ Pressing a configured slot shortcut transitions the target application through t
 - minimizeOnRefocus: true
   $name: Minimize window when already focused
   $description: Minimize the matched window when pressing its shortcut while already focused (never closes the app).
-- app1Hotkey: "Win+Alt+A"
-  $name: "Slot 1: Hotkey"
-  $description: Shortcut for Slot 1 (e.g. Win+Alt+A, Win+Enter). Leave empty to disable slot.
-- app1Target: "Antigravity.exe"
-  $name: "Slot 1: Target executable or URL"
-  $description: Executable name, full path (supports %LOCALAPPDATA%), or URL to open when not running.
-- app1Args: ""
-  $name: "Slot 1: Launch arguments"
-  $description: Optional command-line arguments passed when launching Slot 1.
-- app1MatchExe: "Antigravity.exe"
-  $name: "Slot 1: Match process name (.exe)"
-  $description: Optional process name to match existing windows (auto-inferred when Target ends with .exe).
-- app1MatchTitle: ""
-  $name: "Slot 1: Match window title substring"
-  $description: Optional case-insensitive title substring used to locate an existing window.
-- app2Hotkey: "Win+Alt+G"
-  $name: "Slot 2: Hotkey"
-  $description: Shortcut for Slot 2. Leave empty to disable slot.
-- app2Target: "https://gemini.google.com"
-  $name: "Slot 2: Target executable or URL"
-  $description: Executable name, full path, or URL to open when no matching window exists.
-- app2Args: ""
-  $name: "Slot 2: Launch arguments"
-  $description: Optional command-line arguments passed when launching Slot 2.
-- app2MatchExe: ""
-  $name: "Slot 2: Match process name (.exe)"
-  $description: Optional browser/PWA executable filter for Slot 2 (leave empty to match any browser).
-- app2MatchTitle: "Gemini"
-  $name: "Slot 2: Match window title substring"
-  $description: Case-insensitive title substring used to locate an existing Gemini tab/PWA window.
-- app3Hotkey: ""
-  $name: "Slot 3: Hotkey"
-  $description: Shortcut for Slot 3. Leave empty to disable slot.
-- app3Target: ""
-  $name: "Slot 3: Target executable or URL"
-  $description: Executable name, full path, or URL for Slot 3.
-- app3Args: ""
-  $name: "Slot 3: Launch arguments"
-  $description: Optional command-line arguments passed when launching Slot 3.
-- app3MatchExe: ""
-  $name: "Slot 3: Match process name (.exe)"
-  $description: Optional process name filter for Slot 3.
-- app3MatchTitle: ""
-  $name: "Slot 3: Match window title substring"
-  $description: Optional case-insensitive title substring for Slot 3.
-- app4Hotkey: ""
-  $name: "Slot 4: Hotkey"
-  $description: Shortcut for Slot 4. Leave empty to disable slot.
-- app4Target: ""
-  $name: "Slot 4: Target executable or URL"
-  $description: Executable name, full path, or URL for Slot 4.
-- app4Args: ""
-  $name: "Slot 4: Launch arguments"
-  $description: Optional command-line arguments passed when launching Slot 4.
-- app4MatchExe: ""
-  $name: "Slot 4: Match process name (.exe)"
-  $description: Optional process name filter for Slot 4.
-- app4MatchTitle: ""
-  $name: "Slot 4: Match window title substring"
-  $description: Optional case-insensitive title substring for Slot 4.
-- debugLogging: false
-  $name: Enable diagnostic logging
-  $description: Log hotkey registration mode, window matching results, and Smart Toggle transitions to Windhawk log output.
+- shortcuts:
+  - - hotkey: ""
+      $name: Hotkey
+      $description: Shortcut such as Win+Alt+A or Ctrl+Shift+Space. Leave empty to skip.
+    - target: ""
+      $name: Target executable or URL
+      $description: Executable name, full path (supports %LOCALAPPDATA% and %ProgramW6432%), or URL to open when not running.
+    - args: ""
+      $name: Launch arguments
+      $description: Optional command-line arguments passed when launching the target.
+    - matchExe: ""
+      $name: Match process name (.exe)
+      $description: Optional process name to match existing windows (auto-inferred when Target ends with .exe).
+    - matchTitle: ""
+      $name: Match window title substring
+      $description: Optional case-insensitive title substring used to locate an existing window.
+  $name: Shortcuts
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <dwmapi.h>
+#include <objbase.h>
 #include <shellapi.h>
+#include <wchar.h>
+#include <windhawk_utils.h>
 
-#include <array>
 #include <atomic>
 #include <cstdint>
 #include <cwchar>
@@ -148,7 +119,7 @@ Pressing a configured slot shortcut transitions the target application through t
 namespace {
 
 // -----------------------------------------------------------------------------
-// RAII Handle Helper
+// RAII Helpers
 // -----------------------------------------------------------------------------
 
 class ScopedHandle {
@@ -189,16 +160,42 @@ class ScopedHandle {
     HANDLE handle_ = nullptr;
 };
 
+class ScopedComInit {
+   public:
+    ScopedComInit() noexcept {
+        hr_ = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        shouldUninit_ = (hr_ == S_OK || hr_ == S_FALSE);
+    }
+
+    ~ScopedComInit() noexcept {
+        if (shouldUninit_) {
+            CoUninitialize();
+        }
+    }
+
+    ScopedComInit(const ScopedComInit&) = delete;
+    ScopedComInit& operator=(const ScopedComInit&) = delete;
+
+    bool IsReady() const noexcept {
+        return hr_ == S_OK || hr_ == S_FALSE || hr_ == RPC_E_CHANGED_MODE;
+    }
+
+    HRESULT Result() const noexcept { return hr_; }
+
+   private:
+    HRESULT hr_ = E_FAIL;
+    bool shouldUninit_ = false;
+};
+
 // -----------------------------------------------------------------------------
 // Constants, Messages & Data Structures
 // -----------------------------------------------------------------------------
 
-constexpr size_t kSlotCount = 4;
+constexpr size_t kMaxShortcutEntries = 100;
 constexpr int kSlotHotkeyIdBase = 200;
 constexpr wchar_t kLauncherWndClassName[] = L"Windhawk_HyprAppLauncher_MsgWnd";
 
 constexpr UINT WM_APP_RELOAD_SETTINGS = WM_APP + 1;
-constexpr UINT WM_APP_TRIGGER_SLOT = WM_APP + 2;
 constexpr UINT WM_APP_SHUTDOWN = WM_APP + 3;
 
 struct AppSlotConfig {
@@ -213,8 +210,7 @@ struct AppSlotConfig {
 
 struct LauncherSettings {
     bool minimizeOnRefocus = true;
-    bool debugLogging = false;
-    std::array<AppSlotConfig, kSlotCount> slots;
+    std::vector<AppSlotConfig> slots;
 };
 
 struct ParsedHotkey {
@@ -223,24 +219,12 @@ struct ParsedHotkey {
     bool valid = false;
 };
 
-struct ShellInterceptEntry {
-    UINT modifiers = 0;
-    UINT vk = 0;
-    size_t slotIdx = 0;
-};
-
 // Shared settings bridge (Windhawk control thread -> launcher worker thread)
 std::mutex g_settingsMutex;
 LauncherSettings g_sharedSettings;
 
-// Shell DispatchMessageW fallback intercept table (protected by mutex only when active)
-std::mutex g_interceptsMutex;
-std::vector<ShellInterceptEntry> g_shellIntercepts;
-
-// Lock-free atomics for DispatchMessageW_Hook fast-path and shutdown
-std::atomic<bool> g_hasShellIntercepts{false};
+// Lock-free atomics for worker lifecycle
 std::atomic<bool> g_shuttingDown{false};
-std::atomic<bool> g_debugLogging{false};
 std::atomic<HWND> g_launcherMsgHwnd{nullptr};
 
 // Worker thread lifecycle handles
@@ -249,7 +233,7 @@ HANDLE g_launcherReadyEvent = nullptr;
 std::atomic<bool> g_launcherInitOk{false};
 
 // -----------------------------------------------------------------------------
-// String, Parsing & Path Resolution Utilities
+// String, Parsing & 32-bit/64-bit Path Resolution Utilities
 // -----------------------------------------------------------------------------
 
 std::wstring TrimWhitespace(std::wstring_view input) {
@@ -273,12 +257,18 @@ std::wstring ToLowerCopy(std::wstring_view input) {
     return out;
 }
 
+bool StartsWithCaseInsensitive(std::wstring_view value, std::wstring_view prefix) {
+    if (value.size() < prefix.size()) {
+        return false;
+    }
+    return ToLowerCopy(value.substr(0, prefix.size())) == ToLowerCopy(prefix);
+}
+
 bool EndsWithCaseInsensitive(std::wstring_view value, std::wstring_view suffix) {
     if (value.size() < suffix.size()) {
         return false;
     }
-    const std::wstring tail = ToLowerCopy(value.substr(value.size() - suffix.size()));
-    return tail == ToLowerCopy(suffix);
+    return ToLowerCopy(value.substr(value.size() - suffix.size())) == ToLowerCopy(suffix);
 }
 
 bool IsUrlTarget(std::wstring_view target) {
@@ -332,6 +322,47 @@ bool FileExistsRegular(const std::wstring& path) {
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
+bool IsRunningUnderWow64() {
+#if defined(_WIN64)
+    return false;
+#else
+    static const bool s_isWow64 = []() {
+        HMODULE hKernel32 = GetModuleHandleW(L"kernel32.dll");
+        if (hKernel32) {
+            using IsWow64Process2_t = BOOL(WINAPI*)(HANDLE, USHORT*, USHORT*);
+            auto pIsWow64Process2 = reinterpret_cast<IsWow64Process2_t>(
+                GetProcAddress(hKernel32, "IsWow64Process2"));
+            if (pIsWow64Process2) {
+                USHORT processMachine = IMAGE_FILE_MACHINE_UNKNOWN;
+                USHORT nativeMachine = IMAGE_FILE_MACHINE_UNKNOWN;
+                if (pIsWow64Process2(GetCurrentProcess(), &processMachine, &nativeMachine)) {
+                    return processMachine != IMAGE_FILE_MACHINE_UNKNOWN;
+                }
+            }
+        }
+        BOOL isWow64 = FALSE;
+        if (IsWow64Process(GetCurrentProcess(), &isWow64)) {
+            return isWow64 != FALSE;
+        }
+        return false;
+    }();
+    return s_isWow64;
+#endif
+}
+
+std::wstring RewriteSystem32ForWow64(const std::wstring& path) {
+    if (!IsRunningUnderWow64() || path.empty()) {
+        return path;
+    }
+
+    const std::wstring sys32Prefix = ExpandEnvVars(L"%SystemRoot%\\System32\\");
+    if (StartsWithCaseInsensitive(path, sys32Prefix)) {
+        const std::wstring sysnativePrefix = ExpandEnvVars(L"%SystemRoot%\\Sysnative\\");
+        return sysnativePrefix + path.substr(sys32Prefix.size());
+    }
+    return path;
+}
+
 std::wstring ResolveLaunchTarget(const std::wstring& rawTarget) {
     const std::wstring trimmed = TrimWhitespace(rawTarget);
     if (trimmed.empty()) {
@@ -345,18 +376,35 @@ std::wstring ResolveLaunchTarget(const std::wstring& rawTarget) {
 
     const bool hasPathSeparator = (expanded.find_first_of(L"\\/") != std::wstring::npos);
     if (!hasPathSeparator && EndsWithCaseInsensitive(expanded, L".exe")) {
-        // 1. Check standard PATH / current directory via SearchPathW
-        wchar_t foundBuf[MAX_PATH] = {};
-        if (SearchPathW(nullptr, expanded.c_str(), nullptr, MAX_PATH, foundBuf, nullptr) > 0) {
-            return std::wstring(foundBuf);
+        // 1. Under 32-bit WOW64 (Windhawk 1.7.3), prefer native 64-bit System32 tools via Sysnative
+        if (IsRunningUnderWow64()) {
+            const std::wstring sysnativeCandidate =
+                ExpandEnvVars(L"%SystemRoot%\\Sysnative\\" + expanded);
+            if (FileExistsRegular(sysnativeCandidate)) {
+                return sysnativeCandidate;
+            }
         }
 
-        // 2. Probe standard per-user and Program Files directories for <Stem>\<Stem>.exe
+        // 2. Check standard PATH / current directory via SearchPathW
+        wchar_t foundBuf[MAX_PATH] = {};
+        if (SearchPathW(nullptr, expanded.c_str(), nullptr, MAX_PATH, foundBuf, nullptr) > 0) {
+            return RewriteSystem32ForWow64(std::wstring(foundBuf));
+        }
+
+        // 3. Probe per-user and 64-bit/native Program Files directories for <Stem>\<Stem>.exe
         const std::wstring stem = expanded.substr(0, expanded.size() - 4);
         const std::wstring localCandidate =
             ExpandEnvVars(L"%LOCALAPPDATA%\\Programs\\" + stem + L"\\" + expanded);
         if (FileExistsRegular(localCandidate)) {
             return localCandidate;
+        }
+
+        const std::wstring programW6432 = ExpandEnvVars(L"%ProgramW6432%");
+        if (!programW6432.empty() && programW6432 != L"%ProgramW6432%") {
+            const std::wstring w6432Candidate = programW6432 + L"\\" + stem + L"\\" + expanded;
+            if (FileExistsRegular(w6432Candidate)) {
+                return w6432Candidate;
+            }
         }
 
         const std::wstring programFilesCandidate =
@@ -366,7 +414,7 @@ std::wstring ResolveLaunchTarget(const std::wstring& rawTarget) {
         }
     }
 
-    return expanded;
+    return RewriteSystem32ForWow64(expanded);
 }
 
 ParsedHotkey ParseHotkeyString(const std::wstring& spec) {
@@ -458,45 +506,36 @@ ParsedHotkey ParseHotkeyString(const std::wstring& spec) {
     return parsed;
 }
 
-std::wstring GetSettingStringCopy(PCWSTR name, PCWSTR fallback) {
-    PCWSTR raw = Wh_GetStringSetting(name);
-    std::wstring result = (raw != nullptr) ? std::wstring(raw) : std::wstring(fallback);
-    if (raw != nullptr) {
-        Wh_FreeStringSetting(raw);
-    }
-    return result;
-}
-
 LauncherSettings LoadSettingsFromWindhawk() {
+    using WindhawkUtils::StringSetting;
+
     LauncherSettings s;
     s.minimizeOnRefocus = Wh_GetIntSetting(L"minimizeOnRefocus") != 0;
-    s.debugLogging = Wh_GetIntSetting(L"debugLogging") != 0;
 
-    constexpr struct SlotSettingNames {
-        PCWSTR hotkey;
-        PCWSTR target;
-        PCWSTR args;
-        PCWSTR matchExe;
-        PCWSTR matchTitle;
-    } kSlotNames[kSlotCount] = {
-        {L"app1Hotkey", L"app1Target", L"app1Args", L"app1MatchExe", L"app1MatchTitle"},
-        {L"app2Hotkey", L"app2Target", L"app2Args", L"app2MatchExe", L"app2MatchTitle"},
-        {L"app3Hotkey", L"app3Target", L"app3Args", L"app3MatchExe", L"app3MatchTitle"},
-        {L"app4Hotkey", L"app4Target", L"app4Args", L"app4MatchExe", L"app4MatchTitle"},
-    };
+    for (size_t i = 0; i < kMaxShortcutEntries; ++i) {
+        const int idx = static_cast<int>(i);
+        std::wstring hotkey = TrimWhitespace(StringSetting::make(L"shortcuts[%d].hotkey", idx).get());
+        std::wstring target = TrimWhitespace(StringSetting::make(L"shortcuts[%d].target", idx).get());
+        std::wstring args = TrimWhitespace(StringSetting::make(L"shortcuts[%d].args", idx).get());
+        std::wstring matchExe = TrimWhitespace(StringSetting::make(L"shortcuts[%d].matchExe", idx).get());
+        std::wstring matchTitle = TrimWhitespace(StringSetting::make(L"shortcuts[%d].matchTitle", idx).get());
 
-    for (size_t i = 0; i < kSlotCount; ++i) {
-        AppSlotConfig& slot = s.slots[i];
-        slot.hotkey = TrimWhitespace(GetSettingStringCopy(kSlotNames[i].hotkey, L""));
-        slot.target = TrimWhitespace(GetSettingStringCopy(kSlotNames[i].target, L""));
-        slot.args = TrimWhitespace(GetSettingStringCopy(kSlotNames[i].args, L""));
-        slot.matchExe = TrimWhitespace(GetSettingStringCopy(kSlotNames[i].matchExe, L""));
-        slot.matchTitle = TrimWhitespace(GetSettingStringCopy(kSlotNames[i].matchTitle, L""));
+        if (hotkey.empty() && target.empty() && args.empty() &&
+            matchExe.empty() && matchTitle.empty()) {
+            break;
+        }
+
+        AppSlotConfig slot;
+        slot.hotkey = std::move(hotkey);
+        slot.target = std::move(target);
+        slot.args = std::move(args);
+        slot.matchExe = std::move(matchExe);
+        slot.matchTitle = std::move(matchTitle);
         slot.effectiveMatchExeLower = DeduceEffectiveMatchExeLower(slot.target, slot.matchExe);
         slot.matchTitleLower = ToLowerCopy(slot.matchTitle);
+        s.slots.push_back(std::move(slot));
     }
 
-    g_debugLogging.store(s.debugLogging, std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_sharedSettings = s;
@@ -542,8 +581,13 @@ bool IsShellProtectedWindow(HWND hwnd) {
     if (className == L"Windows.UI.Core.CoreWindow") {
         DWORD pid = 0;
         GetWindowThreadProcessId(hwnd, &pid);
-        if (pid == GetCurrentProcessId()) {
-            return true;
+        wchar_t pathBuf[512] = {};
+        DWORD pathLen = static_cast<DWORD>(std::size(pathBuf));
+        ScopedHandle hProc(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+        if (hProc && QueryFullProcessImageNameW(hProc.Get(), 0, pathBuf, &pathLen)) {
+            if (ToLowerCopy(ExtractBaseFileName(std::wstring_view(pathBuf, pathLen))) == L"explorer.exe") {
+                return true;
+            }
         }
     }
 
@@ -629,7 +673,7 @@ bool WindowMatchesExeCriteria(HWND hwnd, const std::wstring& expectedExeLower) {
 struct LauncherWorkerState {
     LauncherSettings settings;
     HWND hwndMsg = nullptr;
-    std::array<bool, kSlotCount> registeredOnMsgWnd{};
+    std::vector<int> registeredHotkeyIds;
 };
 
 LauncherWorkerState* g_workerState = nullptr;
@@ -674,7 +718,7 @@ BOOL CALLBACK EnumMatchingWindowProc(HWND hwnd, LPARAM lParam) {
     }
 
     // Reject suspended/phantom UWP frames (DWM_CLOAKED_APP | DWM_CLOAKED_INHERITED),
-    // but explicitly accept DWM_CLOAKED_SHELL so instances on other virtual desktops are focused.
+    // while accepting DWM_CLOAKED_SHELL so instances on other virtual desktops are focused.
     DWORD cloaked = 0;
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked)))) {
         if ((cloaked & (DWM_CLOAKED_APP | DWM_CLOAKED_INHERITED)) != 0) {
@@ -717,7 +761,7 @@ HWND FindMatchingWindow(const LauncherWorkerState* state, const AppSlotConfig& s
 }
 
 void ExecuteSmartToggleForSlot(const LauncherWorkerState* state, size_t slotIdx) {
-    if (!state || slotIdx >= kSlotCount) {
+    if (!state || slotIdx >= state->settings.slots.size()) {
         return;
     }
 
@@ -729,23 +773,19 @@ void ExecuteSmartToggleForSlot(const LauncherWorkerState* state, size_t slotIdx)
     // State 1: No running instance found -> resolve path and launch via ShellExecuteW
     if (!targetHwnd) {
         if (slot.target.empty()) {
-            if (state->settings.debugLogging) {
-                Wh_Log(L"[hypr-app-launcher] Slot %llu triggered but target is empty",
-                       static_cast<unsigned long long>(slotNum));
-            }
+            Wh_Log(L"Shortcut %llu triggered but target is empty",
+                   static_cast<unsigned long long>(slotNum));
             return;
         }
 
         const std::wstring resolvedTarget = ResolveLaunchTarget(slot.target);
         const std::wstring expandedArgs = ExpandEnvVars(slot.args);
 
-        if (state->settings.debugLogging) {
-            Wh_Log(L"[hypr-app-launcher] Slot %llu [LAUNCH]: target=\"%s\" resolved=\"%s\" args=\"%s\"",
-                   static_cast<unsigned long long>(slotNum),
-                   slot.target.c_str(),
-                   resolvedTarget.c_str(),
-                   expandedArgs.c_str());
-        }
+        Wh_Log(L"Shortcut %llu [LAUNCH]: target=\"%s\" resolved=\"%s\" args=\"%s\"",
+               static_cast<unsigned long long>(slotNum),
+               slot.target.c_str(),
+               resolvedTarget.c_str(),
+               expandedArgs.c_str());
 
         HINSTANCE hRes = ShellExecuteW(
             nullptr,
@@ -757,7 +797,7 @@ void ExecuteSmartToggleForSlot(const LauncherWorkerState* state, size_t slotIdx)
         );
         const INT_PTR code = reinterpret_cast<INT_PTR>(hRes);
         if (code <= 32) {
-            Wh_Log(L"[hypr-app-launcher] Slot %llu ShellExecuteW failed (code=%lld) for \"%s\"",
+            Wh_Log(L"Shortcut %llu ShellExecuteW failed (code=%lld) for \"%s\"",
                    static_cast<unsigned long long>(slotNum),
                    static_cast<long long>(code),
                    resolvedTarget.c_str());
@@ -779,49 +819,39 @@ void ExecuteSmartToggleForSlot(const LauncherWorkerState* state, size_t slotIdx)
             SwitchToThisWindow(targetHwnd, TRUE);
         }
 
-        if (state->settings.debugLogging) {
-            Wh_Log(L"[hypr-app-launcher] Slot %llu [FOCUS%s]: HWND=%p title=\"%s\"",
-                   static_cast<unsigned long long>(slotNum),
-                   wasIconic ? L"+RESTORE" : L"",
-                   static_cast<const void*>(targetHwnd),
-                   GetWindowTitleString(targetHwnd).c_str());
-        }
+        Wh_Log(L"Shortcut %llu [FOCUS%s]: HWND=%p title=\"%s\"",
+               static_cast<unsigned long long>(slotNum),
+               wasIconic ? L"+RESTORE" : L"",
+               static_cast<const void*>(targetHwnd),
+               GetWindowTitleString(targetHwnd).c_str());
         return;
     }
 
     // State 3: Instance exists and IS already focused -> minimize without closing
     if (state->settings.minimizeOnRefocus && !IsShellProtectedWindow(targetHwnd)) {
-        ShowWindowAsync(targetHwnd, SW_MINIMIZE);
-        if (state->settings.debugLogging) {
-            Wh_Log(L"[hypr-app-launcher] Slot %llu [MINIMIZE]: HWND=%p title=\"%s\"",
-                   static_cast<unsigned long long>(slotNum),
-                   static_cast<const void*>(targetHwnd),
-                   GetWindowTitleString(targetHwnd).c_str());
+        if (!PostMessageW(targetHwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0)) {
+            ShowWindowAsync(targetHwnd, SW_MINIMIZE);
         }
+        Wh_Log(L"Shortcut %llu [MINIMIZE]: HWND=%p title=\"%s\"",
+               static_cast<unsigned long long>(slotNum),
+               static_cast<const void*>(targetHwnd),
+               GetWindowTitleString(targetHwnd).c_str());
     }
 }
 
 // -----------------------------------------------------------------------------
-// Worker Window Procedure & Thread Entrypoint
+// Hotkey Registration on Dedicated Message Window
 // -----------------------------------------------------------------------------
 
 void UnregisterAllSlotHotkeys(LauncherWorkerState* state) {
-    g_hasShellIntercepts.store(false, std::memory_order_release);
-    {
-        std::lock_guard<std::mutex> lock(g_interceptsMutex);
-        g_shellIntercepts.clear();
-    }
-
     if (!state || !state->hwndMsg) {
         return;
     }
 
-    for (size_t i = 0; i < kSlotCount; ++i) {
-        if (state->registeredOnMsgWnd[i]) {
-            UnregisterHotKey(state->hwndMsg, kSlotHotkeyIdBase + static_cast<int>(i));
-            state->registeredOnMsgWnd[i] = false;
-        }
+    for (int id : state->registeredHotkeyIds) {
+        UnregisterHotKey(state->hwndMsg, id);
     }
+    state->registeredHotkeyIds.clear();
 }
 
 void RegisterAllSlotHotkeys(LauncherWorkerState* state) {
@@ -830,9 +860,7 @@ void RegisterAllSlotHotkeys(LauncherWorkerState* state) {
         return;
     }
 
-    std::vector<ShellInterceptEntry> newIntercepts;
-
-    for (size_t i = 0; i < kSlotCount; ++i) {
+    for (size_t i = 0; i < state->settings.slots.size(); ++i) {
         const AppSlotConfig& slot = state->settings.slots[i];
         const size_t slotNum = i + 1;
         if (slot.hotkey.empty()) {
@@ -841,7 +869,7 @@ void RegisterAllSlotHotkeys(LauncherWorkerState* state) {
 
         const ParsedHotkey parsed = ParseHotkeyString(slot.hotkey);
         if (!parsed.valid) {
-            Wh_Log(L"[hypr-app-launcher] Slot %llu has invalid hotkey format: \"%s\"",
+            Wh_Log(L"Shortcut %llu has invalid hotkey format: \"%s\"",
                    static_cast<unsigned long long>(slotNum),
                    slot.hotkey.c_str());
             continue;
@@ -849,8 +877,8 @@ void RegisterAllSlotHotkeys(LauncherWorkerState* state) {
 
         const int hotkeyId = kSlotHotkeyIdBase + static_cast<int>(i);
         if (RegisterHotKey(state->hwndMsg, hotkeyId, parsed.modifiers | MOD_NOREPEAT, parsed.vk)) {
-            state->registeredOnMsgWnd[i] = true;
-            Wh_Log(L"[hypr-app-launcher] Slot %llu registered \"%s\" via RegisterHotKey on HWND_MESSAGE (target=\"%s\", matchExe=\"%s\", matchTitle=\"%s\")",
+            state->registeredHotkeyIds.push_back(hotkeyId);
+            Wh_Log(L"Shortcut %llu registered \"%s\" (target=\"%s\", matchExe=\"%s\", matchTitle=\"%s\")",
                    static_cast<unsigned long long>(slotNum),
                    slot.hotkey.c_str(),
                    slot.target.c_str(),
@@ -859,25 +887,16 @@ void RegisterAllSlotHotkeys(LauncherWorkerState* state) {
         } else {
             const DWORD err = GetLastError();
             if (err == ERROR_HOTKEY_ALREADY_REGISTERED) {
-                newIntercepts.push_back(ShellInterceptEntry{parsed.modifiers, parsed.vk, i});
-                Wh_Log(L"[hypr-app-launcher] Slot %llu \"%s\" returned ERROR_HOTKEY_ALREADY_REGISTERED; enabled DispatchMessageW fallback",
+                Wh_Log(L"Shortcut %llu \"%s\" is already registered by Windows or another app and could not be registered",
                        static_cast<unsigned long long>(slotNum),
                        slot.hotkey.c_str());
             } else {
-                Wh_Log(L"[hypr-app-launcher] Slot %llu failed to register \"%s\" (err=%lu)",
+                Wh_Log(L"Shortcut %llu failed to register \"%s\" (err=%lu)",
                        static_cast<unsigned long long>(slotNum),
                        slot.hotkey.c_str(),
                        static_cast<unsigned long>(err));
             }
         }
-    }
-
-    if (!newIntercepts.empty()) {
-        {
-            std::lock_guard<std::mutex> lock(g_interceptsMutex);
-            g_shellIntercepts = std::move(newIntercepts);
-        }
-        g_hasShellIntercepts.store(true, std::memory_order_release);
     }
 }
 
@@ -891,16 +910,9 @@ LRESULT CALLBACK LauncherWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     switch (msg) {
         case WM_HOTKEY: {
             const int id = static_cast<int>(wParam);
-            if (id >= kSlotHotkeyIdBase && id < kSlotHotkeyIdBase + static_cast<int>(kSlotCount)) {
+            if (state && id >= kSlotHotkeyIdBase &&
+                id < kSlotHotkeyIdBase + static_cast<int>(state->settings.slots.size())) {
                 ExecuteSmartToggleForSlot(state, static_cast<size_t>(id - kSlotHotkeyIdBase));
-            }
-            return 0;
-        }
-
-        case WM_APP_TRIGGER_SLOT: {
-            const size_t slotIdx = static_cast<size_t>(wParam);
-            if (slotIdx < kSlotCount) {
-                ExecuteSmartToggleForSlot(state, slotIdx);
             }
             return 0;
         }
@@ -912,9 +924,9 @@ LRESULT CALLBACK LauncherWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     state->settings = g_sharedSettings;
                 }
                 RegisterAllSlotHotkeys(state);
-                Wh_Log(L"[hypr-app-launcher] Settings reloaded (minimizeOnRefocus=%d, debug=%d)",
+                Wh_Log(L"Settings reloaded (minimizeOnRefocus=%d, shortcuts=%llu)",
                        state->settings.minimizeOnRefocus ? 1 : 0,
-                       state->settings.debugLogging ? 1 : 0);
+                       static_cast<unsigned long long>(state->settings.slots.size()));
             }
             return 0;
 
@@ -944,6 +956,11 @@ HMODULE GetSelfModuleHandle() {
 }
 
 DWORD WINAPI LauncherThreadProc(LPVOID /*lpParam*/) {
+    ScopedComInit comInit;
+    if (!comInit.IsReady()) {
+        Wh_Log(L"Worker CoInitializeEx failed: hr=0x%08X", comInit.Result());
+    }
+
     LauncherWorkerState state;
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -962,7 +979,7 @@ DWORD WINAPI LauncherThreadProc(LPVOID /*lpParam*/) {
     wc.lpszClassName = className.c_str();
 
     if (!RegisterClassExW(&wc)) {
-        Wh_Log(L"[hypr-app-launcher] RegisterClassExW failed (err=%lu)",
+        Wh_Log(L"RegisterClassExW failed (err=%lu)",
                static_cast<unsigned long>(GetLastError()));
         g_workerState = nullptr;
         g_launcherInitOk.store(false, std::memory_order_release);
@@ -984,7 +1001,7 @@ DWORD WINAPI LauncherThreadProc(LPVOID /*lpParam*/) {
         nullptr
     );
     if (!hwndMsg) {
-        Wh_Log(L"[hypr-app-launcher] CreateWindowExW(HWND_MESSAGE) failed (err=%lu)",
+        Wh_Log(L"CreateWindowExW(HWND_MESSAGE) failed (err=%lu)",
                static_cast<unsigned long>(GetLastError()));
         UnregisterClassW(className.c_str(), hSelfMod);
         g_workerState = nullptr;
@@ -1000,7 +1017,7 @@ DWORD WINAPI LauncherThreadProc(LPVOID /*lpParam*/) {
 
     RegisterAllSlotHotkeys(&state);
 
-    Wh_Log(L"[hypr-app-launcher] Worker thread started, HWND_MESSAGE=%p created",
+    Wh_Log(L"Worker thread started, HWND_MESSAGE=%p created",
            static_cast<const void*>(hwndMsg));
 
     g_launcherInitOk.store(true, std::memory_order_release);
@@ -1030,28 +1047,27 @@ DWORD WINAPI LauncherThreadProc(LPVOID /*lpParam*/) {
 }  // namespace
 
 // -----------------------------------------------------------------------------
-// Windhawk Mod Lifecycle Entrypoints
+// Windhawk Tool Mod Lifecycle Entrypoints
 // -----------------------------------------------------------------------------
 
-BOOL Wh_ModInit() {
-    Wh_Log(L"[hypr-app-launcher] Initializing (v1.0.0)");
+BOOL WhTool_ModInit() {
+    Wh_Log(L"Initializing (v1.0.3)");
 
     g_shuttingDown.store(false, std::memory_order_release);
-    g_hasShellIntercepts.store(false, std::memory_order_release);
     g_launcherInitOk.store(false, std::memory_order_release);
 
     LoadSettingsFromWindhawk();
 
     g_launcherReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_launcherReadyEvent) {
-        Wh_Log(L"[hypr-app-launcher] CreateEventW failed (err=%lu)",
+        Wh_Log(L"CreateEventW failed (err=%lu)",
                static_cast<unsigned long>(GetLastError()));
         return FALSE;
     }
 
     g_launcherThread = CreateThread(nullptr, 0, LauncherThreadProc, nullptr, 0, nullptr);
     if (!g_launcherThread) {
-        Wh_Log(L"[hypr-app-launcher] CreateThread failed (err=%lu)",
+        Wh_Log(L"CreateThread failed (err=%lu)",
                static_cast<unsigned long>(GetLastError()));
         CloseHandle(g_launcherReadyEvent);
         g_launcherReadyEvent = nullptr;
@@ -1060,7 +1076,7 @@ BOOL Wh_ModInit() {
 
     const DWORD readyWait = WaitForSingleObject(g_launcherReadyEvent, INFINITE);
     if (readyWait != WAIT_OBJECT_0 || !g_launcherInitOk.load(std::memory_order_acquire)) {
-        Wh_Log(L"[hypr-app-launcher] Worker thread failed to initialize (wait=%lu)",
+        Wh_Log(L"Worker thread failed to initialize (wait=%lu)",
                static_cast<unsigned long>(readyWait));
         g_shuttingDown.store(true, std::memory_order_release);
         HWND hwndMsg = g_launcherMsgHwnd.load(std::memory_order_acquire);
@@ -1078,11 +1094,10 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"[hypr-app-launcher] Uninitializing");
+void WhTool_ModUninit() {
+    Wh_Log(L"Uninitializing");
 
     g_shuttingDown.store(true, std::memory_order_release);
-    g_hasShellIntercepts.store(false, std::memory_order_release);
 
     if (g_launcherThread) {
         HWND hwndMsg = g_launcherMsgHwnd.load(std::memory_order_acquire);
@@ -1097,9 +1112,9 @@ void Wh_ModUninit() {
         g_launcherThread = nullptr;
 
         if (waitRes == WAIT_OBJECT_0) {
-            Wh_Log(L"[hypr-app-launcher] Worker thread exited cleanly (WAIT_OBJECT_0)");
+            Wh_Log(L"Worker thread exited cleanly (WAIT_OBJECT_0)");
         } else {
-            Wh_Log(L"[hypr-app-launcher] Worker thread shutdown returned wait code %lu",
+            Wh_Log(L"Worker thread shutdown returned wait code %lu",
                    static_cast<unsigned long>(waitRes));
         }
     }
@@ -1110,8 +1125,8 @@ void Wh_ModUninit() {
     }
 }
 
-void Wh_ModSettingsChanged() {
-    Wh_Log(L"[hypr-app-launcher] Settings changed, reloading");
+void WhTool_ModSettingsChanged() {
+    Wh_Log(L"Settings changed, reloading");
 
     LoadSettingsFromWindhawk();
 
@@ -1119,4 +1134,183 @@ void Wh_ModSettingsChanged() {
     if (hwndMsg && !g_shuttingDown.load(std::memory_order_acquire)) {
         PostMessageW(hwndMsg, WM_APP_RELOAD_SETTINGS, 0, 0);
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
