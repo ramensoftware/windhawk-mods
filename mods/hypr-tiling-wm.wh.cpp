@@ -1,37 +1,41 @@
 // ==WindhawkMod==
 // @id              hypr-tiling-wm
 // @name            Hyprland Tiling WM
-// @description     Dynamic Master-Stack and Monocle window tiling with configurable gaps, window controls, mouse drag-to-swap/resize, and per-desktop Alt+Tab isolation for Windows 11.
-// @version         1.0.0
+// @description     Dynamic Master-Stack and Monocle window tiling with configurable gaps, window controls, and mouse drag-to-swap/resize for Windows 11.
+// @version         1.0.3
 // @author          angelgcastillocode
 // @github          https://github.com/angelgcastillocode
 // @include         windhawk.exe
-// @architecture    x86-64
-// @compilerOptions -lole32 -luser32 -ldwmapi -ladvapi32
+// @compilerOptions -lole32 -luser32 -ldwmapi -ladvapi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Hyprland Tiling WM
 
-Dynamic **Master-Stack** and **Monocle** tiling window manager for Windows 11 (running as a single-instance Windhawk tool mod in `windhawk.exe`) with configurable inner/outer gaps, DWM invisible border compensation, reversible per-desktop `Alt + Tab` isolation, keyboard window controls, and mouse drag-to-swap/resize.
+Dynamic **Master-Stack** and **Monocle** tiling window manager for Windows 11 (running as a dedicated single-instance Windhawk tool mod) with configurable inner/outer gaps, DWM invisible border compensation, Hyprland-style keyboard window controls, and mouse drag-to-swap/resize.
 
 ## Features
 
-- **Multi-Monitor Master-Stack & Monocle Layouts:** Automatically tiles eligible windows per monitor on the active virtual desktop while preserving stable window ordering across focus changes.
+- **Multi-Monitor & Per-Desktop Master-Stack / Monocle Layouts:** Automatically tiles eligible windows per monitor and virtual desktop while preserving stable window ordering across focus changes.
 - **Pixel-Accurate Gaps (`DWMWA_EXTENDED_FRAME_BOUNDS`):** Compensates Windows 11's invisible DWM resize borders so `innerGap` and `outerGap` align cleanly to monitor work areas.
-- **Reversible `Alt + Tab` Virtual Desktop Isolation:** Sets `VirtualDesktopAltTabFilter = 1` while active so native `Alt + Tab` shows only windows on the current virtual desktop, restoring the prior Registry value on disable/unload.
 - **Smart Mouse Interaction:**
   - **Drag-to-Swap:** Drag a tiled window onto another tiled window on the same monitor and release to swap their slots.
   - **Drag-to-Resize:** Drag the right edge of the Master window or the left edge of a Stack window to dynamically update that monitor's `masterRatio` (clamped `10%..90%`).
-- **Native Title Bars Preserved (`WS_CAPTION`):** Deliberately retains `WS_CAPTION` so modern Windows 11 apps using Client-Side Decorations (Chrome/Edge, Windows Terminal, Electron/Antigravity, File Explorer tabs) keep working tabs, controls, and rounded corners.
-- **Tool Mod Architecture (`windhawk.exe`):** Runs as a single-instance Windhawk tool mod on a dedicated STA worker thread (`HWND_MESSAGE`) with `SWP_ASYNCWINDOWPOS`, 9-stage eligibility filtering (excluding cloaked, other-desktop, modal, blacklisted, UWP, and UIPI elevated windows), and zero `WH_KEYBOARD_LL` hooks — never risking `explorer.exe` stability or spawning duplicate tilers.
+- **Native Title Bars Preserved (`WS_CAPTION`):** Deliberately retains `WS_CAPTION` so modern Windows 11 apps using Client-Side Decorations (Chrome/Edge, Windows Terminal, Electron/VS Code, File Explorer tabs) keep working tabs, controls, and rounded corners.
+- **Isolated Dedicated Tool Process:** Runs in a single dedicated `windhawk.exe` tool process with `SWP_ASYNCWINDOWPOS`, 9-stage eligibility filtering (excluding cloaked, other-desktop, modal, blacklisted, UWP, and UIPI elevated windows), and zero `WH_KEYBOARD_LL` hooks — never risking `explorer.exe` stability or spawning duplicate tilers.
+
+> **Tip for `Alt + Tab` per virtual desktop:** Windows 11 defaults to showing only windows from the active virtual desktop in `Alt + Tab`. You can verify or change this natively under **Settings → System → Multitasking → Desktops** (*"On the desktop I'm using"*).
+
+## How This Differs from Existing Mods
+
+- **Compared to `MultiWM` and `Tiling Helper`:** `hypr-tiling-wm` is part of the `windhawk-hyprland-suite` workflow and focuses specifically on Hyprland-style `Win + Alt` ergonomics (`Win + Alt + J/K` focus cycling, `Win + Alt + H/L` ratio steps, `Win + Alt + N` minimize-and-retile, `Win + Shift + Q` close active window), mouse drag-to-resize directly from either the Master right edge or a Stack left edge, and running out-of-process as a single-instance tool mod.
 
 ## Hotkeys
 
 | Shortcut | Action |
 | :--- | :--- |
-| `Win + Shift + Q` | Close active window (`WM_CLOSE`, protecting Shell windows and UIPI). Configurable via `closeWindowHotkey`. |
+| `Win + Shift + Q` | Close active window (`WM_CLOSE`, protecting Shell windows and UIPI). Configurable via `closeWindowHotkey` (must not already be registered by Windows or another app). |
 | `Win + Alt + M` | Toggle **Monocle** mode on the focused window (100% usable work area respecting `outerGap`). |
 | `Win + Alt + N` | Minimize focused window and retile remaining windows immediately. |
 | `Win + Alt + Enter` | Swap focused window with the Master window (or swap Master with first Stack window). |
@@ -47,12 +51,9 @@ Dynamic **Master-Stack** and **Monocle** tiling window manager for Windows 11 (r
 - enabledByDefault: true
   $name: Enable tiling on startup
   $description: Automatically tile eligible windows as soon as the mod loads (toggle anytime with Win+Alt+T).
-- isolateAltTabPerDesktop: true
-  $name: Isolate Alt+Tab to current virtual desktop
-  $description: Set VirtualDesktopAltTabFilter=1 while active so native Alt+Tab only shows windows on the current virtual desktop (restores previous setting on unload).
 - closeWindowHotkey: "Win+Shift+Q"
   $name: Close active window hotkey
-  $description: Shortcut to send WM_CLOSE to the focused non-shell window (registered via RegisterHotKey on HWND_MESSAGE).
+  $description: Shortcut to send WM_CLOSE to the focused non-shell window (must not already be registered by Windows or another app).
 - innerGap: 8
   $name: Inner gap (px)
   $description: Space in pixels between adjacent tiled windows (0-64).
@@ -83,11 +84,14 @@ Dynamic **Master-Stack** and **Monocle** tiling window manager for Windows 11 (r
 #include <windows.h>
 #include <dwmapi.h>
 #include <objbase.h>
+#include <shellapi.h>
+#include <wchar.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <cwchar>
 #include <cwctype>
 #include <mutex>
@@ -257,13 +261,9 @@ struct IVirtualDesktopManager : public IUnknown {
 // Constants, Message IDs, Timer IDs, and Hotkey IDs
 // -----------------------------------------------------------------------------
 
-constexpr wchar_t kExplorerAdvancedSubKey[] =
-    L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
-constexpr wchar_t kAltTabFilterValueName[] = L"VirtualDesktopAltTabFilter";
 constexpr wchar_t kMsgWindowClassName[] = L"Windhawk_HyprTilingWM_MsgWnd";
 
 constexpr UINT WM_APP_RELOAD_SETTINGS = WM_APP + 1;
-constexpr UINT WM_APP_CLOSE_ACTIVE = WM_APP + 2;
 constexpr UINT WM_APP_SHUTDOWN = WM_APP + 3;
 
 constexpr UINT_PTR kTimerRetile = 1;
@@ -309,7 +309,6 @@ constexpr BaseHotkeySpec kBaseHotkeys[] = {
 
 struct ModSettings {
     bool enabledByDefault = true;
-    bool isolateAltTabPerDesktop = true;
     std::wstring closeWindowHotkey = L"Win+Shift+Q";
     int innerGap = 8;
     int outerGap = 12;
@@ -321,33 +320,19 @@ struct ModSettings {
     bool debugLogging = false;
 };
 
-struct AltTabFilterBackup {
-    bool captured = false;
-    bool existed = false;
-    DWORD originalValue = 0;
-    bool modifiedByMod = false;
-};
-
 struct ParsedHotkey {
     UINT modifiers = 0;
     UINT vk = 0;
     bool valid = false;
 };
 
-// Settings bridge (only locked on Wh_ModInit / Wh_ModSettingsChanged / reload)
+// Settings bridge (only locked on WhTool_ModInit / WhTool_ModSettingsChanged / reload)
 std::mutex g_settingsMutex;
 ModSettings g_sharedSettings;
 
-// Reversible Registry backup state for VirtualDesktopAltTabFilter
-std::mutex g_altTabMutex;
-AltTabFilterBackup g_altTabBackup;
-
-// Lock-free atomics for DispatchMessageW_Hook fast-path and shutdown
+// Lock-free atomics for shutdown and debug checks
 std::atomic<bool> g_shuttingDown{false};
 std::atomic<bool> g_debugLogging{false};
-std::atomic<bool> g_interceptCloseInShell{false};
-std::atomic<UINT> g_interceptCloseMods{0};
-std::atomic<UINT> g_interceptCloseVk{0};
 std::atomic<HWND> g_msgHwnd{nullptr};
 
 // Worker thread lifecycle handles (managed on Windhawk init/uninit thread)
@@ -506,7 +491,6 @@ std::wstring GetSettingStringCopy(PCWSTR name, PCWSTR fallback) {
 ModSettings LoadSettingsFromWindhawk() {
     ModSettings s;
     s.enabledByDefault = Wh_GetIntSetting(L"enabledByDefault") != 0;
-    s.isolateAltTabPerDesktop = Wh_GetIntSetting(L"isolateAltTabPerDesktop") != 0;
     s.closeWindowHotkey = GetSettingStringCopy(L"closeWindowHotkey", L"Win+Shift+Q");
     s.innerGap = std::clamp(Wh_GetIntSetting(L"innerGap"), 0, 64);
     s.outerGap = std::clamp(Wh_GetIntSetting(L"outerGap"), 0, 64);
@@ -524,135 +508,6 @@ ModSettings LoadSettingsFromWindhawk() {
         g_sharedSettings = s;
     }
     return s;
-}
-
-// -----------------------------------------------------------------------------
-// Reversible Virtual Desktop Alt+Tab Isolation
-// -----------------------------------------------------------------------------
-
-void NotifyTraySettingsAsync() {
-    SendNotifyMessageW(
-        HWND_BROADCAST,
-        WM_SETTINGCHANGE,
-        0,
-        reinterpret_cast<LPARAM>(L"TraySettings")
-    );
-}
-
-void RestoreAltTabIsolationLocked() {
-    if (!g_altTabBackup.captured || !g_altTabBackup.modifiedByMod) {
-        return;
-    }
-
-    LSTATUS status = ERROR_SUCCESS;
-    if (g_altTabBackup.existed) {
-        DWORD origVal = g_altTabBackup.originalValue;
-        status = RegSetKeyValueW(
-            HKEY_CURRENT_USER,
-            kExplorerAdvancedSubKey,
-            kAltTabFilterValueName,
-            REG_DWORD,
-            &origVal,
-            sizeof(origVal)
-        );
-        if (status == ERROR_SUCCESS) {
-            Wh_Log(L"[hypr-tiling-wm] Restored VirtualDesktopAltTabFilter to original value %lu",
-                   static_cast<unsigned long>(origVal));
-        } else {
-            Wh_Log(L"[hypr-tiling-wm] Failed to restore VirtualDesktopAltTabFilter (status=%ld)", status);
-        }
-    } else {
-        status = RegDeleteKeyValueW(
-            HKEY_CURRENT_USER,
-            kExplorerAdvancedSubKey,
-            kAltTabFilterValueName
-        );
-        if (status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND) {
-            Wh_Log(L"[hypr-tiling-wm] Restored VirtualDesktopAltTabFilter by removing mod-created value");
-        } else {
-            Wh_Log(L"[hypr-tiling-wm] Failed to delete VirtualDesktopAltTabFilter (status=%ld)", status);
-        }
-    }
-
-    g_altTabBackup.modifiedByMod = false;
-    NotifyTraySettingsAsync();
-}
-
-void ApplyAltTabIsolation(bool enable) {
-    std::lock_guard<std::mutex> lock(g_altTabMutex);
-
-    if (!g_altTabBackup.captured) {
-        DWORD currentVal = 0;
-        DWORD currentSize = sizeof(currentVal);
-        LSTATUS readStatus = RegGetValueW(
-            HKEY_CURRENT_USER,
-            kExplorerAdvancedSubKey,
-            kAltTabFilterValueName,
-            RRF_RT_REG_DWORD,
-            nullptr,
-            &currentVal,
-            &currentSize
-        );
-
-        if (readStatus == ERROR_SUCCESS) {
-            g_altTabBackup.existed = true;
-            g_altTabBackup.originalValue = currentVal;
-            g_altTabBackup.captured = true;
-        } else if (readStatus == ERROR_FILE_NOT_FOUND) {
-            g_altTabBackup.existed = false;
-            g_altTabBackup.originalValue = 0;
-            g_altTabBackup.captured = true;
-        } else {
-            Wh_Log(L"[hypr-tiling-wm] Failed to read VirtualDesktopAltTabFilter (status=%ld)", readStatus);
-            return;
-        }
-    }
-
-    if (!enable) {
-        RestoreAltTabIsolationLocked();
-        return;
-    }
-
-    DWORD currentVal = 0;
-    DWORD currentSize = sizeof(currentVal);
-    LSTATUS readStatus = RegGetValueW(
-        HKEY_CURRENT_USER,
-        kExplorerAdvancedSubKey,
-        kAltTabFilterValueName,
-        RRF_RT_REG_DWORD,
-        nullptr,
-        &currentVal,
-        &currentSize
-    );
-
-    if (readStatus == ERROR_SUCCESS && currentVal == 1) {
-        if (g_debugLogging.load(std::memory_order_relaxed)) {
-            Wh_Log(L"[hypr-tiling-wm] VirtualDesktopAltTabFilter is already 1 (no Registry write needed)");
-        }
-        return;
-    }
-
-    DWORD desired = 1;
-    LSTATUS writeStatus = RegSetKeyValueW(
-        HKEY_CURRENT_USER,
-        kExplorerAdvancedSubKey,
-        kAltTabFilterValueName,
-        REG_DWORD,
-        &desired,
-        sizeof(desired)
-    );
-    if (writeStatus == ERROR_SUCCESS) {
-        g_altTabBackup.modifiedByMod = true;
-        NotifyTraySettingsAsync();
-        Wh_Log(L"[hypr-tiling-wm] Set VirtualDesktopAltTabFilter=1 and broadcasted WM_SETTINGCHANGE (TraySettings)");
-    } else {
-        Wh_Log(L"[hypr-tiling-wm] Failed to write VirtualDesktopAltTabFilter=1 (status=%ld)", writeStatus);
-    }
-}
-
-void RestoreAltTabIsolation() {
-    std::lock_guard<std::mutex> lock(g_altTabMutex);
-    RestoreAltTabIsolationLocked();
 }
 
 // -----------------------------------------------------------------------------
@@ -862,6 +717,38 @@ bool IsWindowElevatedUipi(HWND hwnd) {
 // STA Worker State (exclusively owned and mutated on WorkerThreadProc)
 // -----------------------------------------------------------------------------
 
+bool GuidsEqual(const GUID& a, const GUID& b) noexcept {
+    return std::memcmp(&a, &b, sizeof(GUID)) == 0;
+}
+
+bool IsNullGuid(const GUID& g) noexcept {
+    constexpr GUID kZero{};
+    return std::memcmp(&g, &kZero, sizeof(GUID)) == 0;
+}
+
+struct DesktopMonitorKey {
+    GUID desktopId{};
+    HMONITOR hMon = nullptr;
+
+    bool operator==(const DesktopMonitorKey& other) const noexcept {
+        return hMon == other.hMon && GuidsEqual(desktopId, other.desktopId);
+    }
+};
+
+struct DesktopMonitorKeyHash {
+    size_t operator()(const DesktopMonitorKey& k) const noexcept {
+        uint64_t g0 = 0;
+        uint64_t g1 = 0;
+        std::memcpy(&g0, &k.desktopId, sizeof(g0));
+        std::memcpy(&g1, reinterpret_cast<const uint8_t*>(&k.desktopId) + sizeof(g0), sizeof(g1));
+        size_t h = std::hash<uint64_t>{}(g0);
+        h ^= std::hash<uint64_t>{}(g1) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        h ^= std::hash<uintptr_t>{}(reinterpret_cast<uintptr_t>(k.hMon)) +
+             0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+        return h;
+    }
+};
+
 struct MonitorState {
     std::vector<HWND> orderedWindows;
     int masterRatio = 55;
@@ -871,7 +758,7 @@ struct MonitorState {
 struct DragSession {
     bool active = false;
     HWND hwnd = nullptr;
-    HMONITOR startMon = nullptr;
+    DesktopMonitorKey startKey{};
     size_t startIdx = 0;
     RECT startFrame{};
 };
@@ -888,8 +775,11 @@ struct WorkerState {
     bool isApplyingLayout = false;
     HWND moveSizingHwnd = nullptr;
     DragSession dragSession;
+    GUID activeDesktopId{};
     std::unordered_set<HWND> manualFloatingHwnds;
-    std::unordered_map<HMONITOR, MonitorState> monitors;
+    std::unordered_set<HWND> tiledNormalHwnds;
+    std::unordered_set<HWND> userMaximizedHwnds;
+    std::unordered_map<DesktopMonitorKey, MonitorState, DesktopMonitorKeyHash> workspaces;
 };
 
 // Accessed strictly from WorkerThreadProc / WinEventProc on the STA worker thread
@@ -907,11 +797,14 @@ bool FindWindowInMonitors(const WorkerState* state,
         return false;
     }
 
-    for (const auto& [hMon, monState] : state->monitors) {
+    for (const auto& [key, monState] : state->workspaces) {
+        if (!GuidsEqual(key.desktopId, state->activeDesktopId)) {
+            continue;
+        }
         for (size_t i = 0; i < monState.orderedWindows.size(); ++i) {
             if (monState.orderedWindows[i] == hwnd) {
                 if (outMon) {
-                    *outMon = hMon;
+                    *outMon = key.hMon;
                 }
                 if (outIdx) {
                     *outIdx = i;
@@ -923,7 +816,35 @@ bool FindWindowInMonitors(const WorkerState* state,
     return false;
 }
 
+bool IsWindowActuallyInMoveSize(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) {
+        return false;
+    }
+    DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
+    if (tid == 0) {
+        return false;
+    }
+    GUITHREADINFO gti{};
+    gti.cbSize = sizeof(gti);
+    if (!GetGUIThreadInfo(tid, &gti)) {
+        return false;
+    }
+    return (gti.flags & GUI_INMOVESIZE) != 0;
+}
+
+void EnsureMoveSizeStateValid(WorkerState* state) {
+    if (!state || !state->isUserMoveSizing) {
+        return;
+    }
+    if (!IsWindowActuallyInMoveSize(state->moveSizingHwnd)) {
+        state->isUserMoveSizing = false;
+        state->moveSizingHwnd = nullptr;
+        state->dragSession = {};
+    }
+}
+
 void ScheduleRetileDebounce(WorkerState* state, UINT delayMs = 0) {
+    EnsureMoveSizeStateValid(state);
     if (!state || !state->hwndMsg || !state->tilingEnabled || state->isUserMoveSizing) {
         return;
     }
@@ -937,6 +858,7 @@ void ScheduleRetileDebounce(WorkerState* state, UINT delayMs = 0) {
 
 struct EnumContext {
     WorkerState* state = nullptr;
+    GUID detectedDesktopId{};
     std::unordered_map<HMONITOR, std::vector<HWND>> eligibleByMonitor;
 };
 
@@ -1166,6 +1088,14 @@ BOOL CALLBACK EnumEligibleWindowsProc(HWND hwnd, LPARAM lParam) {
         return TRUE;
     }
 
+    if (state->spVirtualDesktopMgr && IsNullGuid(ctx->detectedDesktopId)) {
+        GUID winDesktopId{};
+        if (SUCCEEDED(state->spVirtualDesktopMgr->GetWindowDesktopId(hwnd, &winDesktopId)) &&
+            !IsNullGuid(winDesktopId)) {
+            ctx->detectedDesktopId = winDesktopId;
+        }
+    }
+
     ctx->eligibleByMonitor[hMon].push_back(hwnd);
     return TRUE;
 }
@@ -1174,38 +1104,117 @@ BOOL CALLBACK EnumEligibleWindowsProc(HWND hwnd, LPARAM lParam) {
 // Stable Monitor Reconciliation, DWM Geometry & Master-Stack / Monocle Engine
 // -----------------------------------------------------------------------------
 
-void ReconcileMonitorWindows(WorkerState* state) {
+bool ReconcileMonitorWindows(WorkerState* state) {
     if (!state) {
-        return;
+        return false;
     }
 
     EnumContext ctx;
     ctx.state = state;
     EnumWindows(EnumEligibleWindowsProc, reinterpret_cast<LPARAM>(&ctx));
 
-    // Ensure every monitor with eligible windows has a MonitorState entry
-    for (const auto& [hMon, _] : ctx.eligibleByMonitor) {
-        if (!state->monitors.contains(hMon)) {
-            MonitorState newMon;
-            newMon.masterRatio = state->settings.masterRatio;
-            state->monitors.emplace(hMon, std::move(newMon));
+    // Clean up stale handles from native-maximize tracking sets
+    std::erase_if(state->tiledNormalHwnds, [](HWND hwnd) { return !IsWindow(hwnd); });
+    std::erase_if(state->userMaximizedHwnds, [](HWND hwnd) { return !IsWindow(hwnd); });
+
+    // If no eligible windows exist on the active desktop (e.g., empty desktop or all minimized),
+    // preserve other desktops' saved window ordering & monocle state while pruning dead handles
+    // and any windows on the current desktop that became minimized/floated.
+    if (ctx.eligibleByMonitor.empty()) {
+        for (auto it = state->workspaces.begin(); it != state->workspaces.end();) {
+            MONITORINFO mi{};
+            mi.cbSize = sizeof(mi);
+            if (!GetMonitorInfoW(it->first.hMon, &mi)) {
+                it = state->workspaces.erase(it);
+                continue;
+            }
+
+            MonitorState& monState = it->second;
+            std::erase_if(monState.orderedWindows, [&](HWND hwnd) {
+                if (!IsWindow(hwnd)) {
+                    return true;
+                }
+                if (state->spVirtualDesktopMgr) {
+                    BOOL onCurrent = FALSE;
+                    if (SUCCEEDED(state->spVirtualDesktopMgr->IsWindowOnCurrentVirtualDesktop(
+                            hwnd, &onCurrent)) &&
+                        onCurrent == TRUE) {
+                        return true;
+                    }
+                    return false;
+                }
+                return true;
+            });
+
+            if (monState.monocleHwnd != nullptr &&
+                std::find(monState.orderedWindows.begin(),
+                          monState.orderedWindows.end(),
+                          monState.monocleHwnd) == monState.orderedWindows.end()) {
+                monState.monocleHwnd = nullptr;
+            }
+            ++it;
+        }
+        return false;
+    }
+
+    bool desktopChanged = false;
+    if (!IsNullGuid(ctx.detectedDesktopId)) {
+        desktopChanged = !GuidsEqual(state->activeDesktopId, ctx.detectedDesktopId);
+        state->activeDesktopId = ctx.detectedDesktopId;
+        if (desktopChanged && state->settings.debugLogging) {
+            Wh_Log(L"[hypr-tiling-wm] Active virtual desktop switched -> preserving per-desktop layouts");
         }
     }
 
-    // Reconcile each known monitor preserving existing window order
-    for (auto it = state->monitors.begin(); it != state->monitors.end();) {
-        const HMONITOR hMon = it->first;
+    const GUID targetDesktopId = state->activeDesktopId;
+
+    // Collect all currently eligible HWNDs across monitors on the active desktop
+    std::unordered_set<HWND> allCurrentEligible;
+    for (const auto& [_, list] : ctx.eligibleByMonitor) {
+        for (HWND hwnd : list) {
+            allCurrentEligible.insert(hwnd);
+        }
+    }
+
+    // Ensure every monitor with eligible windows on the active desktop has a workspace entry
+    for (const auto& [hMon, _] : ctx.eligibleByMonitor) {
+        const DesktopMonitorKey key{targetDesktopId, hMon};
+        if (!state->workspaces.contains(key)) {
+            MonitorState newMon;
+            newMon.masterRatio = state->settings.masterRatio;
+            state->workspaces.emplace(key, std::move(newMon));
+        }
+    }
+
+    // Reconcile active desktop entries while preserving inactive desktops' ordering & monocle state
+    for (auto it = state->workspaces.begin(); it != state->workspaces.end();) {
+        const DesktopMonitorKey key = it->first;
         MonitorState& monState = it->second;
 
         // Remove disconnected monitor handles no longer recognized by Windows
         MONITORINFO mi{};
         mi.cbSize = sizeof(mi);
-        if (!GetMonitorInfoW(hMon, &mi)) {
-            it = state->monitors.erase(it);
+        if (!GetMonitorInfoW(key.hMon, &mi)) {
+            it = state->workspaces.erase(it);
             continue;
         }
 
-        auto eligibleIt = ctx.eligibleByMonitor.find(hMon);
+        if (!GuidsEqual(key.desktopId, targetDesktopId)) {
+            // Inactive desktop: only prune closed windows or windows moved onto the active desktop
+            std::erase_if(monState.orderedWindows, [&](HWND hwnd) {
+                return !IsWindow(hwnd) || allCurrentEligible.contains(hwnd);
+            });
+            if (monState.monocleHwnd != nullptr &&
+                std::find(monState.orderedWindows.begin(),
+                          monState.orderedWindows.end(),
+                          monState.monocleHwnd) == monState.orderedWindows.end()) {
+                monState.monocleHwnd = nullptr;
+            }
+            ++it;
+            continue;
+        }
+
+        auto eligibleIt = ctx.eligibleByMonitor.find(key.hMon);
         std::unordered_set<HWND> currentSet;
         const std::vector<HWND>* currentList = nullptr;
         if (eligibleIt != ctx.eligibleByMonitor.end()) {
@@ -1216,12 +1225,13 @@ void ReconcileMonitorWindows(WorkerState* state) {
             }
         }
 
-        // 1. Purge windows no longer eligible on this monitor
+        // 1. Purge windows no longer eligible on this (desktop, monitor)
         std::erase_if(monState.orderedWindows, [&](HWND hwnd) {
             return !currentSet.contains(hwnd);
         });
 
         // 2. Append or prepend newly eligible windows not yet tracked
+        std::unordered_set<HWND> newlyAdded;
         if (currentList) {
             std::unordered_set<HWND> existingSet(
                 monState.orderedWindows.begin(),
@@ -1235,11 +1245,34 @@ void ReconcileMonitorWindows(WorkerState* state) {
                         monState.orderedWindows.push_back(hwnd);
                     }
                     existingSet.insert(hwnd);
+                    newlyAdded.insert(hwnd);
                 }
             }
         }
 
-        // 3. Reset monocleHwnd if it is no longer present in orderedWindows
+        // 3. Track user-initiated native maximize (IsZoomed on a previously tiled window)
+        for (HWND hwnd : monState.orderedWindows) {
+            if (IsZoomed(hwnd)) {
+                if (state->tiledNormalHwnds.contains(hwnd)) {
+                    state->tiledNormalHwnds.erase(hwnd);
+                    state->userMaximizedHwnds.insert(hwnd);
+                }
+            } else {
+                state->userMaximizedHwnds.erase(hwnd);
+                state->tiledNormalHwnds.insert(hwnd);
+            }
+        }
+
+        // Exit Monocle if a newly added window on this monitor currently holds foreground focus
+        // (e.g., user moved a window from another desktop onto this Monocle desktop).
+        if (monState.monocleHwnd != nullptr && !newlyAdded.empty()) {
+            const HWND fgHwnd = GetForegroundWindow();
+            if (fgHwnd != monState.monocleHwnd && newlyAdded.contains(fgHwnd)) {
+                monState.monocleHwnd = nullptr;
+            }
+        }
+
+        // 4. Reset monocleHwnd if it is no longer present in orderedWindows
         if (monState.monocleHwnd != nullptr &&
             std::find(monState.orderedWindows.begin(),
                       monState.orderedWindows.end(),
@@ -1249,6 +1282,8 @@ void ReconcileMonitorWindows(WorkerState* state) {
 
         ++it;
     }
+
+    return desktopChanged;
 }
 
 enum class PositionResult {
@@ -1268,6 +1303,9 @@ PositionResult ApplyCompensatedWindowRect(WorkerState* state,
     }
 
     if (IsZoomed(hwnd)) {
+        if (state && state->userMaximizedHwnds.contains(hwnd)) {
+            return PositionResult::Skipped;
+        }
         ShowWindowAsync(hwnd, SW_RESTORE);
         if (outRestoredZoomed) {
             *outRestoredZoomed = true;
@@ -1360,6 +1398,7 @@ PositionResult ApplyCompensatedWindowRect(WorkerState* state,
 }
 
 void ApplyLayout(WorkerState* state, bool forceRaiseMonocle = false) {
+    EnsureMoveSizeStateValid(state);
     if (!state || !state->tilingEnabled || state->isUserMoveSizing) {
         return;
     }
@@ -1374,10 +1413,14 @@ void ApplyLayout(WorkerState* state, bool forceRaiseMonocle = false) {
 
     state->isApplyingLayout = true;
 
-    for (auto& [hMon, monState] : state->monitors) {
+    for (auto& [key, monState] : state->workspaces) {
         if (state->isUserMoveSizing) {
             break;
         }
+        if (!GuidsEqual(key.desktopId, state->activeDesktopId)) {
+            continue;
+        }
+        const HMONITOR hMon = key.hMon;
         if (monState.orderedWindows.empty()) {
             continue;
         }
@@ -1533,26 +1576,26 @@ void ApplyLayout(WorkerState* state, bool forceRaiseMonocle = false) {
 }
 
 void ReconcileAndApplyLayout(WorkerState* state, bool forceRaiseMonocle = false) {
+    EnsureMoveSizeStateValid(state);
     if (!state || !state->tilingEnabled || state->isUserMoveSizing) {
         return;
     }
-    ReconcileMonitorWindows(state);
-    ApplyLayout(state, forceRaiseMonocle);
+    const bool desktopChanged = ReconcileMonitorWindows(state);
+    ApplyLayout(state, forceRaiseMonocle || desktopChanged);
 }
 
 // -----------------------------------------------------------------------------
-// Hotkey Registration (Two-Step Close Hotkey + Base Win+Alt Hotkeys)
+// Hotkey Registration (Close Hotkey + Base Win+Alt Hotkeys)
 // -----------------------------------------------------------------------------
 
 void UnregisterCloseHotkey(WorkerState* state) {
-    g_interceptCloseInShell.store(false, std::memory_order_release);
     if (state && state->closeHotkeyRegisteredOnMsgWnd && state->hwndMsg) {
         UnregisterHotKey(state->hwndMsg, kHotkeyCloseWindow);
         state->closeHotkeyRegisteredOnMsgWnd = false;
     }
 }
 
-void RegisterCloseHotkeyTwoStep(WorkerState* state) {
+void RegisterCloseHotkey(WorkerState* state) {
     UnregisterCloseHotkey(state);
     if (!state || !state->hwndMsg) {
         return;
@@ -1560,34 +1603,28 @@ void RegisterCloseHotkeyTwoStep(WorkerState* state) {
 
     const std::wstring trimmed = TrimWhitespace(state->settings.closeWindowHotkey);
     if (trimmed.empty()) {
-        Wh_Log(L"[hypr-tiling-wm] closeWindowHotkey is empty; close shortcut disabled");
+        Wh_Log(L"closeWindowHotkey is empty; close shortcut disabled");
         return;
     }
 
     const ParsedHotkey parsed = ParseHotkeyString(trimmed);
     if (!parsed.valid) {
-        Wh_Log(L"[hypr-tiling-wm] Invalid closeWindowHotkey format: \"%s\"", trimmed.c_str());
+        Wh_Log(L"Invalid closeWindowHotkey format: \"%s\"", trimmed.c_str());
         return;
     }
 
-    // Step 1: Try RegisterHotKey directly on the STA worker HWND_MESSAGE
     if (RegisterHotKey(state->hwndMsg, kHotkeyCloseWindow, parsed.modifiers | MOD_NOREPEAT, parsed.vk)) {
         state->closeHotkeyRegisteredOnMsgWnd = true;
-        Wh_Log(L"[hypr-tiling-wm] Registered closeWindowHotkey \"%s\" via RegisterHotKey on HWND_MESSAGE",
-               trimmed.c_str());
+        Wh_Log(L"Registered closeWindowHotkey \"%s\" via RegisterHotKey", trimmed.c_str());
         return;
     }
 
     const DWORD err = GetLastError();
-    // Step 2: If already registered by Explorer (ERROR_HOTKEY_ALREADY_REGISTERED), enable DispatchMessageW fallback
     if (err == ERROR_HOTKEY_ALREADY_REGISTERED) {
-        g_interceptCloseMods.store(parsed.modifiers, std::memory_order_relaxed);
-        g_interceptCloseVk.store(parsed.vk, std::memory_order_relaxed);
-        g_interceptCloseInShell.store(true, std::memory_order_release);
-        Wh_Log(L"[hypr-tiling-wm] closeWindowHotkey \"%s\" returned ERROR_HOTKEY_ALREADY_REGISTERED; enabled DispatchMessageW fallback",
+        Wh_Log(L"closeWindowHotkey \"%s\" is already registered by Windows or another app and could not be registered",
                trimmed.c_str());
     } else {
-        Wh_Log(L"[hypr-tiling-wm] Failed to register closeWindowHotkey \"%s\" (err=%lu)",
+        Wh_Log(L"Failed to register closeWindowHotkey \"%s\" (err=%lu)",
                trimmed.c_str(), static_cast<unsigned long>(err));
     }
 }
@@ -1649,14 +1686,14 @@ HMONITOR ResolveTargetMonitorForCommand(const WorkerState* state, HWND fgHwnd) {
     POINT pt{};
     if (GetCursorPos(&pt)) {
         hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-        if (hMon && state && state->monitors.contains(hMon)) {
+        if (hMon && state && state->workspaces.contains(DesktopMonitorKey{state->activeDesktopId, hMon})) {
             return hMon;
         }
     }
 
     if (fgHwnd && IsWindow(fgHwnd)) {
         hMon = MonitorFromWindow(fgHwnd, MONITOR_DEFAULTTONEAREST);
-        if (hMon && state && state->monitors.contains(hMon)) {
+        if (hMon && state && state->workspaces.contains(DesktopMonitorKey{state->activeDesktopId, hMon})) {
             return hMon;
         }
     }
@@ -1697,6 +1734,7 @@ void HandleWorkerHotkey(WorkerState* state, int hotkeyId) {
     if (!state) {
         return;
     }
+    EnsureMoveSizeStateValid(state);
 
     switch (hotkeyId) {
         case kHotkeyCloseWindow:
@@ -1741,8 +1779,10 @@ void HandleWorkerHotkey(WorkerState* state, int hotkeyId) {
             if (IsShellProtectedWindow(fgHwnd) || IsWindowElevatedUipi(fgHwnd)) {
                 break;
             }
-            ShowWindowAsync(fgHwnd, SW_MINIMIZE);
-            ScheduleRetileDebounce(state, 10);
+            if (!PostMessageW(fgHwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0)) {
+                ShowWindowAsync(fgHwnd, SW_MINIMIZE);
+            }
+            ScheduleRetileDebounce(state);
             if (state->settings.debugLogging) {
                 Wh_Log(L"[hypr-tiling-wm] Win+Alt+N: minimized HWND=%p",
                        static_cast<const void*>(fgHwnd));
@@ -1761,7 +1801,8 @@ void HandleWorkerHotkey(WorkerState* state, int hotkeyId) {
             if (!FindWindowInMonitors(state, fgHwnd, &hMon, &idx)) {
                 break;
             }
-            MonitorState& monState = state->monitors[hMon];
+            state->userMaximizedHwnds.erase(fgHwnd);
+            MonitorState& monState = state->workspaces[DesktopMonitorKey{state->activeDesktopId, hMon}];
             if (monState.monocleHwnd == fgHwnd) {
                 monState.monocleHwnd = nullptr;
                 if (state->settings.debugLogging) {
@@ -1791,7 +1832,7 @@ void HandleWorkerHotkey(WorkerState* state, int hotkeyId) {
             if (!FindWindowInMonitors(state, fgHwnd, &hMon, &idx)) {
                 break;
             }
-            MonitorState& monState = state->monitors[hMon];
+            MonitorState& monState = state->workspaces[DesktopMonitorKey{state->activeDesktopId, hMon}];
             if (monState.orderedWindows.size() < 2) {
                 break;
             }
@@ -1820,7 +1861,7 @@ void HandleWorkerHotkey(WorkerState* state, int hotkeyId) {
             size_t idx = 0;
 
             if (FindWindowInMonitors(state, fgHwnd, &hMon, &idx)) {
-                MonitorState& monState = state->monitors[hMon];
+                MonitorState& monState = state->workspaces[DesktopMonitorKey{state->activeDesktopId, hMon}];
                 const size_t n = monState.orderedWindows.size();
                 if (n < 2) {
                     break;
@@ -1843,13 +1884,17 @@ void HandleWorkerHotkey(WorkerState* state, int hotkeyId) {
             } else {
                 // If focus is outside tiled windows, focus Master of monitor under cursor
                 HMONITOR fallbackMon = ResolveTargetMonitorForCommand(state, fgHwnd);
-                if (fallbackMon && !state->monitors[fallbackMon].orderedWindows.empty()) {
-                    MonitorState& monState = state->monitors[fallbackMon];
-                    HWND targetHwnd = monState.orderedWindows[0];
-                    FocusWindowReliable(targetHwnd);
-                    if (monState.monocleHwnd != nullptr) {
-                        monState.monocleHwnd = targetHwnd;
-                        ApplyLayout(state, true);
+                if (fallbackMon) {
+                    const DesktopMonitorKey fallbackKey{state->activeDesktopId, fallbackMon};
+                    auto wsIt = state->workspaces.find(fallbackKey);
+                    if (wsIt != state->workspaces.end() && !wsIt->second.orderedWindows.empty()) {
+                        MonitorState& monState = wsIt->second;
+                        HWND targetHwnd = monState.orderedWindows[0];
+                        FocusWindowReliable(targetHwnd);
+                        if (monState.monocleHwnd != nullptr) {
+                            monState.monocleHwnd = targetHwnd;
+                            ApplyLayout(state, true);
+                        }
                     }
                 }
             }
@@ -1867,7 +1912,7 @@ void HandleWorkerHotkey(WorkerState* state, int hotkeyId) {
             if (!hMon) {
                 break;
             }
-            MonitorState& monState = state->monitors[hMon];
+            MonitorState& monState = state->workspaces[DesktopMonitorKey{state->activeDesktopId, hMon}];
             const int delta = (hotkeyId == kHotkeyRatioInc)
                                   ? state->settings.ratioStep
                                   : -state->settings.ratioStep;
@@ -1907,13 +1952,14 @@ void HandleMoveSizeStart(WorkerState* state, HWND hwnd) {
     HMONITOR startMon = nullptr;
     size_t startIdx = 0;
     if (state->tilingEnabled && FindWindowInMonitors(state, hwnd, &startMon, &startIdx)) {
-        const MonitorState& monState = state->monitors[startMon];
+        const DesktopMonitorKey startKey{state->activeDesktopId, startMon};
+        const MonitorState& monState = state->workspaces[startKey];
         if (monState.monocleHwnd == nullptr) {
             RECT startFrame{};
             if (GetVisibleWindowFrame(hwnd, &startFrame)) {
                 state->dragSession.active = true;
                 state->dragSession.hwnd = hwnd;
-                state->dragSession.startMon = startMon;
+                state->dragSession.startKey = startKey;
                 state->dragSession.startIdx = startIdx;
                 state->dragSession.startFrame = startFrame;
             }
@@ -1937,14 +1983,14 @@ void HandleMoveSizeEnd(WorkerState* state, HWND hwnd) {
     state->moveSizingHwnd = nullptr;
 
     if (state->tilingEnabled && state->dragSession.active && state->dragSession.hwnd == hwnd) {
-        const HMONITOR startMon = state->dragSession.startMon;
+        const DesktopMonitorKey startKey = state->dragSession.startKey;
         const RECT startFrame = state->dragSession.startFrame;
 
         RECT endFrame{};
         const HMONITOR endMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        auto monIt = state->monitors.find(startMon);
+        auto monIt = state->workspaces.find(startKey);
 
-        if (endMon == startMon && monIt != state->monitors.end() &&
+        if (endMon == startKey.hMon && monIt != state->workspaces.end() &&
             GetVisibleWindowFrame(hwnd, &endFrame)) {
             MonitorState& monState = monIt->second;
 
@@ -2077,8 +2123,17 @@ void CALLBACK WinEventProc(HWINEVENTHOOK /*hWinEventHook*/,
             state->dragSession = {};
         }
         state->manualFloatingHwnds.erase(hwnd);
+        state->tiledNormalHwnds.erase(hwnd);
+        state->userMaximizedHwnds.erase(hwnd);
         ScheduleRetileDebounce(state);
         return;
+    }
+
+    if (event == EVENT_OBJECT_CLOAKED && state->isUserMoveSizing &&
+        state->moveSizingHwnd == hwnd) {
+        state->isUserMoveSizing = false;
+        state->moveSizingHwnd = nullptr;
+        state->dragSession = {};
     }
 
     if (state->isApplyingLayout) {
@@ -2161,10 +2216,6 @@ LRESULT CALLBACK WorkerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             HandleWorkerHotkey(state, static_cast<int>(wParam));
             return 0;
 
-        case WM_APP_CLOSE_ACTIVE:
-            HandleCloseActiveWindow();
-            return 0;
-
         case WM_APP_RELOAD_SETTINGS:
             if (state) {
                 const std::wstring prevCloseHotkey = state->settings.closeWindowHotkey;
@@ -2174,10 +2225,10 @@ LRESULT CALLBACK WorkerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                     state->settings = g_sharedSettings;
                 }
                 if (state->settings.closeWindowHotkey != prevCloseHotkey) {
-                    RegisterCloseHotkeyTwoStep(state);
+                    RegisterCloseHotkey(state);
                 }
                 if (state->settings.masterRatio != prevMasterRatio) {
-                    for (auto& [_, monState] : state->monitors) {
+                    for (auto& [_, monState] : state->workspaces) {
                         monState.masterRatio = state->settings.masterRatio;
                     }
                 }
@@ -2220,6 +2271,15 @@ HMODULE GetSelfModuleHandle() {
 }
 
 DWORD WINAPI WorkerThreadProc(LPVOID /*lpParam*/) {
+    if (HMODULE hUser32 = GetModuleHandleW(L"user32.dll")) {
+        using SetThreadDpiAwarenessContext_t = void*(WINAPI*)(void*);
+        auto pSetDpiCtx = reinterpret_cast<SetThreadDpiAwarenessContext_t>(
+            GetProcAddress(hUser32, "SetThreadDpiAwarenessContext"));
+        if (pSetDpiCtx) {
+            pSetDpiCtx(reinterpret_cast<void*>(static_cast<INT_PTR>(-4)));
+        }
+    }
+
     ScopedComInit comInit;
     if (!comInit.IsReady()) {
         Wh_Log(L"[hypr-tiling-wm] Worker STA CoInitializeEx failed: hr=0x%08X", comInit.Result());
@@ -2238,11 +2298,11 @@ DWORD WINAPI WorkerThreadProc(LPVOID /*lpParam*/) {
     state.tilingEnabled = state.settings.enabledByDefault;
     g_workerState = &state;
 
-    // Instantiate public IVirtualDesktopManager inside the dedicated STA thread
+    // Instantiate public IVirtualDesktopManager inside the dedicated STA thread (CLSCTX_ALL works in 32-bit WOW64 & 64-bit)
     HRESULT hrVd = CoCreateInstance(
         kCLSID_VirtualDesktopManager,
         nullptr,
-        CLSCTX_INPROC_SERVER,
+        CLSCTX_ALL,
         kIID_IVirtualDesktopManager,
         state.spVirtualDesktopMgr.PutVoid()
     );
@@ -2299,7 +2359,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID /*lpParam*/) {
 
     InstallWinEventHooks(&state);
     RegisterAllBaseHotkeys(&state);
-    RegisterCloseHotkeyTwoStep(&state);
+    RegisterCloseHotkey(&state);
 
     Wh_Log(L"[hypr-tiling-wm] Worker STA thread started, HWND_MESSAGE=%p created, %llu WinEvent hooks & hotkeys registered",
            static_cast<const void*>(hwndMsg),
@@ -2345,66 +2405,58 @@ DWORD WINAPI WorkerThreadProc(LPVOID /*lpParam*/) {
 }  // namespace
 
 // -----------------------------------------------------------------------------
-// Windhawk Mod Lifecycle Entrypoints
+// Windhawk Tool Mod Lifecycle Entrypoints
 // -----------------------------------------------------------------------------
 
-BOOL Wh_ModInit() {
-    Wh_Log(L"[hypr-tiling-wm] Initializing (v1.0.0)");
+BOOL WhTool_ModInit() {
+    Wh_Log(L"Initializing (v1.0.3)");
 
     g_shuttingDown.store(false, std::memory_order_release);
-    g_interceptCloseInShell.store(false, std::memory_order_release);
     g_workerInitOk.store(false, std::memory_order_release);
 
-    const ModSettings initialSettings = LoadSettingsFromWindhawk();
+    LoadSettingsFromWindhawk();
 
-    // 1. Reversible per-desktop Alt+Tab isolation
-    ApplyAltTabIsolation(initialSettings.isolateAltTabPerDesktop);
-
-    // 2. Spawn dedicated STA worker thread and wait for HWND_MESSAGE initialization
+    // Spawn dedicated STA worker thread and wait for HWND_MESSAGE initialization
     g_workerReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_workerReadyEvent) {
-        Wh_Log(L"[hypr-tiling-wm] CreateEventW failed (err=%lu)",
+        Wh_Log(L"CreateEventW failed (err=%lu)",
                static_cast<unsigned long>(GetLastError()));
-        RestoreAltTabIsolation();
         return FALSE;
     }
 
     g_workerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, nullptr);
     if (!g_workerThread) {
-        Wh_Log(L"[hypr-tiling-wm] CreateThread failed (err=%lu)",
+        Wh_Log(L"CreateThread failed (err=%lu)",
                static_cast<unsigned long>(GetLastError()));
         CloseHandle(g_workerReadyEvent);
         g_workerReadyEvent = nullptr;
-        RestoreAltTabIsolation();
         return FALSE;
     }
 
-    const DWORD readyWait = WaitForSingleObject(g_workerReadyEvent, 5000);
+    const DWORD readyWait = WaitForSingleObject(g_workerReadyEvent, INFINITE);
     if (readyWait != WAIT_OBJECT_0 || !g_workerInitOk.load(std::memory_order_acquire)) {
-        Wh_Log(L"[hypr-tiling-wm] Worker thread failed to initialize (wait=%lu)",
+        Wh_Log(L"Worker thread failed to initialize (wait=%lu)",
                static_cast<unsigned long>(readyWait));
         g_shuttingDown.store(true, std::memory_order_release);
         HWND hwndMsg = g_msgHwnd.load(std::memory_order_acquire);
         if (hwndMsg) {
             PostMessageW(hwndMsg, WM_APP_SHUTDOWN, 0, 0);
         }
-        WaitForSingleObject(g_workerThread, 3000);
+        WaitForSingleObject(g_workerThread, INFINITE);
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
         CloseHandle(g_workerReadyEvent);
         g_workerReadyEvent = nullptr;
-        RestoreAltTabIsolation();
         return FALSE;
     }
 
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"[hypr-tiling-wm] Uninitializing");
+void WhTool_ModUninit() {
+    Wh_Log(L"Uninitializing");
 
     g_shuttingDown.store(true, std::memory_order_release);
-    g_interceptCloseInShell.store(false, std::memory_order_release);
 
     if (g_workerThread) {
         HWND hwndMsg = g_msgHwnd.load(std::memory_order_acquire);
@@ -2414,14 +2466,14 @@ void Wh_ModUninit() {
             PostThreadMessageW(GetThreadId(g_workerThread), WM_QUIT, 0, 0);
         }
 
-        const DWORD waitRes = WaitForSingleObject(g_workerThread, 3000);
+        const DWORD waitRes = WaitForSingleObject(g_workerThread, INFINITE);
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
 
         if (waitRes == WAIT_OBJECT_0) {
-            Wh_Log(L"[hypr-tiling-wm] Worker thread exited cleanly (WAIT_OBJECT_0)");
+            Wh_Log(L"Worker thread exited cleanly (WAIT_OBJECT_0)");
         } else {
-            Wh_Log(L"[hypr-tiling-wm] Worker thread shutdown returned wait code %lu",
+            Wh_Log(L"Worker thread shutdown returned wait code %lu",
                    static_cast<unsigned long>(waitRes));
         }
     }
@@ -2430,18 +2482,194 @@ void Wh_ModUninit() {
         CloseHandle(g_workerReadyEvent);
         g_workerReadyEvent = nullptr;
     }
-
-    RestoreAltTabIsolation();
 }
 
-void Wh_ModSettingsChanged() {
-    Wh_Log(L"[hypr-tiling-wm] Settings changed, reloading");
+void WhTool_ModSettingsChanged() {
+    Wh_Log(L"Settings changed, reloading");
 
-    const ModSettings updatedSettings = LoadSettingsFromWindhawk();
-    ApplyAltTabIsolation(updatedSettings.isolateAltTabPerDesktop);
+    LoadSettingsFromWindhawk();
 
     HWND hwndMsg = g_msgHwnd.load(std::memory_order_acquire);
     if (hwndMsg && !g_shuttingDown.load(std::memory_order_acquire)) {
         PostMessageW(hwndMsg, WM_APP_RELOAD_SETTINGS, 0, 0);
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
