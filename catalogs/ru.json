@@ -4940,6 +4940,38 @@
         "version": "2.1"
       }
     },
+    "desktop-app-groups": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796108464000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796108464000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Markc719",
+        "compilerOptions": "-luuid -lole32 -lshell32 -lshlwapi -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi -lshcore -ladvapi32 -luser32 -lcomdlg32 -ld2d1 -ldwrite",
+        "description": "Объединяйте значки рабочего стола в папки, как в меню «Пуск», перетаскивая один значок на другой",
+        "github": "https://github.com/Markc719",
+        "homepage": "https://github.com/Markc719/desktop-app-groups",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Desktop App Groups",
+        "version": "1.0"
+      },
+      "metadataEnglish": {
+        "description": "Group desktop icons into Start-menu-style folders by dragging one onto another"
+      }
+    },
     "desktop-audio-visualizer": {
       "details": {
         "defaultSorting": 2574,

@@ -270,42 +270,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f3530cda755555d0b5ed061966a24d6fa4101ee1/mods/command-palette-logo.wh.cpp"
       }
     },
-    "desktop-app-groups": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1794859570244,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796026296723,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Markc719",
-        "compilerOptions": "-luuid -lole32 -lshell32 -lshlwapi -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi -lshcore -ladvapi32 -luser32 -lcomdlg32 -ld2d1 -ldwrite",
-        "description": "Regroupez les icônes du bureau dans des dossiers comme ceux du menu Démarrer en faisant glisser l'une sur l'autre",
-        "github": "https://github.com/Markc719",
-        "homepage": "https://github.com/Markc719/desktop-app-groups",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Desktop App Groups",
-        "version": "1.0"
-      },
-      "metadataEnglish": {
-        "description": "Group desktop icons into Start-menu-style folders by dragging one onto another"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7173",
-      "source": {
-        "sha256": "019f7d6becc20de8c078dc371dcff7bef7e945d17645e9835ee929285e634508",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6a898d17f9df4a932665f0d0fd1eff508f423c64/mods/desktop-app-groups.wh.cpp"
-      }
-    },
     "desktop-calendar": {
       "details": {
         "defaultSorting": 0,
@@ -515,6 +479,35 @@
       "source": {
         "sha256": "2245b72d4c23f5349e8158dd64cb5e4e4c4f3880341e2080ee692319b5f71bf4",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8ff5f7b70cf0cacf6e77e1cbb67fc035e4799847/mods/dynamic-island-xshelt.wh.cpp"
+      }
+    },
+    "dynamic-notch": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796108696244,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796108696244,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Zizie",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -luser32 -ldwmapi -lcoremessaging -ld3d11 -ld2d1 -ldwrite -lole32 -lwindowsapp -lwinhttp -lwindowscodecs -lshell32 -liphlpapi -lcomdlg32",
+        "description": "Rounded Acrylic Dynamic Notch & Capsule overlay with VSync spring motion, Media, Audio, Shelf, Calendar, and System Monitor",
+        "github": "https://github.com/Conk999",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Dynamic Notch",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8164",
+      "source": {
+        "sha256": "1fccbb885d4a80ab5281fc667208fb727cf2aa734db86d0f716ac630d115a360",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e80ab4d693e25c19cfafc311f2356cb182e1ccc8/mods/dynamic-notch.wh.cpp"
       }
     },
     "dynamic-taskbar": {
