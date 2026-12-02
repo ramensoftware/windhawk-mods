@@ -96,6 +96,7 @@ A named widget must be visible inside the taskbar's `RootGrid`, outside the app 
 
 ## Notes
 
+- With **Left** alignment, Start, Search, Task View and Widgets are placed at the left edge. With **Center** alignment, the main group is centered and Widgets stays in its native position. If you previously used **Keep system buttons on the left** with Windows set to Center, switch Windows to **Left** to restore the previous layout.
 - Your Windows pinned apps are not changed.
 - With **Remember app order after closing** disabled, custom order is kept only while app buttons remain present on a taskbar. Reappearing apps join the end of their assigned zone. The initial order after an Explorer restart follows Windows, including pinned apps. Zone assignments are still saved. This mode does not distinguish pinned from unpinned apps.
 - Do not enable **Taskbar Split** together with this mod. Both mods reposition the same taskbar buttons.
@@ -792,7 +793,6 @@ struct TaskbarUiState {
     std::vector<TaskbarSlot> slots;
     bool layoutValid = false;
     bool centeredPrimary = false;
-    bool alignmentPollTimerArmed = false;
     bool rememberAppOrder = true;
     double leftStart = 0, leftEnd = 0, rightStart = 0, rightEnd = 0;
     unsigned long long stateRevision = 0;
@@ -803,6 +803,7 @@ TaskbarUiState& Ui() { return g_uiStates[g_activeTaskbarWindow]; }
 // The taskbar's usable region is discovered from known or explicitly named
 // widgets. Never write coordinates or margins owned by another mod.
 void RequestRefreshFor(HWND window);
+void RequestRefreshAll();
 bool IsTaskbarWindow(HWND window);
 bool AppIdentityChanged(TaskbarUiState const& ui);
 double TrayEdgeForContent(FrameworkElement const& content,
@@ -854,11 +855,6 @@ struct BoundaryWatch {
     g_boundaryWatches;
 
 UINT_PTR BoundaryPollTimerId() {
-    static int timerTag;
-    return reinterpret_cast<UINT_PTR>(&timerTag);
-}
-
-UINT_PTR AlignmentPollTimerId() {
     static int timerTag;
     return reinterpret_cast<UINT_PTR>(&timerTag);
 }
@@ -1600,8 +1596,8 @@ bool ResolveAvailableZoneBounds(double leftWidth, double rightWidth,
 
 // Read only the Windows alignment preference; never change the registry.
 // A missing value uses the Windows 11 default (Center); other errors keep
-// the existing layout. Refresh on settings notifications and via a light
-// timer, since Explorer can miss or receive notifications before the write.
+// the existing layout. Refresh during native taskbar arrangement and on
+// settings notifications, since WM_SETTINGCHANGE is not always delivered.
 std::atomic<bool> g_windowsTaskbarCentered{true};
 
 std::optional<bool> WindowsTaskbarCentered() {
@@ -2252,11 +2248,10 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
     Ui().layoutValid = false;
     Ui().slots.clear();
     Ui().slotWidths.clear();
-    // Arm on the owning UI thread; never reset the timer on each arrange.
-    if (!Ui().alignmentPollTimerArmed && g_activeTaskbarWindow) {
-        Ui().alignmentPollTimerArmed =
-            SetTimer(g_activeTaskbarWindow, AlignmentPollTimerId(), 250, nullptr) != 0;
-    }
+    // Explorer re-arranges the taskbar when the Windows alignment changes.
+    // Read the preference here instead of running a separate idle timer.
+    if (RefreshWindowsTaskbarAlignment()) RequestRefreshAll();
+    const bool centerPrimary = g_windowsTaskbarCentered.load();
     try {
         auto repeater = knownRepeater ? knownRepeater : GetTaskbarRepeater();
         auto content = repeater && repeater.XamlRoot()
@@ -2328,7 +2323,6 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
         auto obstacles = EffectiveExternalSpans(content);
         double leftEdge = 0.0;
         double systemStart = 0, systemWidth = 0;
-        bool centerPrimary = g_windowsTaskbarCentered.load();
         if (!centerPrimary) {
             for (auto const& button : systemButtons)
                 systemWidth += SystemButtonWidth(button);
@@ -2596,7 +2590,6 @@ bool IsTaskbarWindow(HWND window);
 bool EnsureTaskbarSubclass(HWND window);
 HWND FindTaskbarWindowForElement(FrameworkElement const& element);
 void RequestRefresh();
-void RequestRefreshAll();
 
 using ElementArrange_t = HRESULT(WINAPI*)(void*, winrt::Windows::Foundation::Rect);
 ElementArrange_t ElementArrange_Original = nullptr;
@@ -3777,7 +3770,6 @@ HWND FindTaskbarWindowForElement(FrameworkElement const& element) {
 // Must run on the taskbar's owning UI thread: all these caches are thread-local.
 // Destruction on the Windhawk worker thread would leave the UI copies behind.
 void ReleaseTaskbarUiCaches(HWND window) {
-    KillTimer(window, AlignmentPollTimerId());
     g_uiStates.erase(window);
     g_repeaterByWindow.erase(window);
     RemoveBoundaryWatch(window);
@@ -3819,16 +3811,7 @@ LRESULT CALLBACK TaskbarSubclassProc(HWND window, UINT message, WPARAM wParam,
         SettlePendingDrop();
         return 0;
     }
-    if (message == WM_TIMER && wParam == AlignmentPollTimerId()) {
-        if (!g_unloading && RefreshWindowsTaskbarAlignment())
-            RequestRefreshAll();
-        return 0;
-    }
     if (message == WM_TIMER && wParam == BoundaryPollTimerId()) {
-        // Fall back to the existing watcher if the light timer could not start.
-        if (!g_unloading && !Ui().alignmentPollTimerArmed &&
-            RefreshWindowsTaskbarAlignment())
-            RequestRefreshAll();
         PollBoundaryGeometry(window);
         return 0;
     }
@@ -4189,7 +4172,6 @@ void Wh_ModBeforeUninit() {
         // still be canceled even when the UI owner missed RestoreMessage().
         KillTimer(window, StorageTimerId());
         KillTimer(window, BoundaryPollTimerId());
-        KillTimer(window, AlignmentPollTimerId());
         // RemoveWindowSubclassFromAnyThread returns void.
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, TaskbarSubclassProc);
     }
