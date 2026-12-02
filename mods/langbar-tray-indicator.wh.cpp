@@ -30,6 +30,7 @@ For this mod to have effect you have to make sure the Language Bar is active in 
 #include <wchar.h>
 #include <stdlib.h>
 #include <string.h>
+#include <atomic>
 
 #define DWMWA_CLOAK 13
 #define DWMWA_CLOAKED 14
@@ -47,12 +48,12 @@ enum {
 };
 
 // ---------------------------------------------------------------- state
-static HWND volatile g_hwnd = nullptr;
+static std::atomic<HWND> g_hwnd{nullptr};
+static std::atomic<bool> g_quit{false};
 static HWND volatile g_bar = nullptr;
 static DWORD volatile g_barThread = 0;
 static HANDLE g_thread = nullptr;
 static HANDLE g_readyEvent = nullptr;
-static volatile bool g_quit = false;
 static HWINEVENTHOOK g_hookBar = nullptr;
 static HWINEVENTHOOK g_hookFg = nullptr;
 static HWND g_lastFg = nullptr;
@@ -264,11 +265,18 @@ static void StartClick(HWND h) {
         return;
     }
 
+    // MOUSEEVENTF_* означают физические кнопки. Если пользователь поменял кнопки
+    // местами (SM_SWAPBUTTON), система превратит физическую правую в логическую
+    // левую, а нам нужен именно логический левый клик (WM_LBUTTONDOWN/UP).
+    const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    const DWORD downFlag = swapped ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN;
+    const DWORD upFlag   = swapped ? MOUSEEVENTF_RIGHTUP   : MOUSEEVENTF_LEFTUP;
+
     INPUT in[2] = {};
     in[0].type = INPUT_MOUSE;
-    in[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+    in[0].mi.dwFlags = downFlag;
     in[1].type = INPUT_MOUSE;
-    in[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+    in[1].mi.dwFlags = upFlag;
     if (SendInput(2, in, sizeof(INPUT)) != 2) {
         Wh_Log(L"Menu: SendInput failed (%lu)", GetLastError());
         EndClick(h);
@@ -569,7 +577,7 @@ static void BuildTip(wchar_t* out, size_t cap, const wchar_t* text) {
     if (!GetLocaleInfoW(MAKELCID(LOWORD((UINT_PTR)hkl), SORT_DEFAULT),
                         LOCALE_SLOCALIZEDLANGUAGENAME, name, 64))
         wcscpy(name, text);
-    _snwprintf(out, cap, L"Раскладка: %s", name);
+    wcsncpy(out, name, cap - 1);
     out[cap - 1] = 0;
 }
 
@@ -664,7 +672,7 @@ static void ReconcileImpl(bool force) {
     nid.cbSize = sizeof(nid);
     nid.hWnd = g_hwnd;
     nid.uID = 1;
-    nid.uFlags = NIF_TIP | NIF_MESSAGE;
+    nid.uFlags = NIF_TIP | NIF_SHOWTIP | NIF_MESSAGE;
     nid.uCallbackMessage = WM_TRAYICON;
     wcsncpy(nid.szTip, tip, 127);
     if (icon) {
@@ -851,10 +859,9 @@ void Wh_ModAfterInit() {
 void Wh_ModUninit() {
     g_quit = true;
     if (g_readyEvent) SetEvent(g_readyEvent);
-    HWND w = g_hwnd;
-    if (w) PostMessageW(w, WM_CLOSE, 0, 0);
+    if (HWND w = g_hwnd) PostMessageW(w, WM_CLOSE, 0, 0);
     if (g_thread) {
-        WaitForSingleObject(g_thread, 5000);
+        WaitForSingleObject(g_thread, INFINITE);   // поток обязан завершиться до выгрузки кода
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
