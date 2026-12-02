@@ -10,7 +10,7 @@
 // @description:es-ES Agrupa aplicaciones en carpetas en la barra de tareas de Windows 11. Abre una carpeta y haz clic en la aplicación que quieras iniciar.
 // @description:fr-FR Regroupez vos applications dans des dossiers sur la barre des tâches de Windows 11. Ouvrez un dossier et cliquez sur une application pour la lancer.
 // @description:de-DE Gruppieren Sie Apps in Ordnern auf der Windows-11-Taskleiste. Öffnen Sie einen Ordner und klicken Sie auf die gewünschte App.
-// @version         1.0
+// @version         1.0.14
 // @author          mamt104
 // @github          https://github.com/mamt104
 // @license         MIT
@@ -38,7 +38,7 @@ In Windhawk settings, choose a folder design and place folders on either side of
 
 ![A folder to the left of Start with a thin divider between them](https://raw.githubusercontent.com/mamt104/windhawk-mods/94fc1a4a8a3459191976ffa62a93263b4537df9c/taskbar-folders-start.png)
 
-On the main taskbar, a folder can take the place of one of its apps or sit beside Start. In normal order, drag the folder onto either half of an app icon to place it before or after that app. Each Windows account keeps its own folders and shortcut copies.
+On the main taskbar, a folder can take the place of one of its apps or sit beside Start. In normal order, drag the folder onto either half of an app icon to place it before or after that app. Each Windows account keeps its own folders and shortcut copies. Folders remember the apps you select through **Move to**, wherever their shortcuts are stored. For a launcher that follows the contents of a directory, see [Taskbar Mini Folders](https://windhawk.net/mods/taskbar-mini-folders).
 
 When you delete a folder pinned with an earlier version, the mod asks Windows to unpin its icon. Disabling or uninstalling the mod does this for all its folders. Disabling keeps their contents for next time. If an icon remains, right-click it and choose **Unpin from taskbar**.
 
@@ -1699,7 +1699,28 @@ struct PendingBackgroundMenu {
     C::MenuFlyoutItem first{nullptr};
     wstring folder;
 };
+namespace Comp = W::UI::Composition;
+struct ShellOffset {
+    FrameworkElement element;
+    Comp::Visual visual;
+    hstring key;
+    F::Numerics::float3 layout;
+    bool slot{}, content{}, mirrored{}, flipsX{}, translation{}, matrixX{}, matrixY{};
+    Comp::CompositionClip clip{nullptr};
+    bool inset{};
+};
+struct ShellMotion {
+    FrameworkElement anchor{nullptr};
+    Comp::Visual output{nullptr};
+    Comp::CompositionPropertySet bases{nullptr};
+    std::vector<ShellOffset> offsets;
+    std::vector<std::function<void()>> off;
+    Comp::InsetClip crop{nullptr};
+    float anchorY{};
+    bool besideStart{}, visible = true;
+};
 struct View {
+    ShellMotion shell;
     HWND primary{};
     HMONITOR monitor{};
     FrameworkElement frame{nullptr}, repeater{nullptr};
@@ -3512,6 +3533,25 @@ struct AppWindow {
     bool operator==(const AppWindow&) const = default;
 };
 using WindowMatches = std::map<wstring, std::vector<AppWindow>, IgnoreCase>;
+struct PanelMorphSurface {
+    HWND window{};
+    HDC dc{};
+    HBITMAP bitmap{};
+    HGDIOBJ stock{};
+    DWORD* pixels{};
+    int stride{}, height{}, border{};
+    COLORREF borderColor{};
+    RECT canvas{}, presented{};
+    HRGN savedRegion{};
+    bool dirty = true, nativeClipped = false;
+    ~PanelMorphSurface() {
+        if (window) DestroyWindow(window);
+        if (savedRegion) DeleteObject(savedRegion);
+        if (stock && stock != HGDI_ERROR) SelectObject(dc, stock);
+        if (bitmap) DeleteObject(bitmap);
+        if (dc) DeleteDC(dc);
+    }
+};
 struct FolderPanel : FolderPalette {
     HWINEVENTHOOK windowHook{};
     std::shared_ptr<const std::vector<App>> windowMembers;
@@ -3583,10 +3623,7 @@ struct FolderPanel : FolderPalette {
     BYTE shadeOpacity{};
     bool departingPage = false;
     Ease shade;
-    HWND morphBacking{};
-    RECT backingCanvas{};
-    COLORREF backingColor = CLR_INVALID;
-    unsigned backingFrames = 0;
+    std::unique_ptr<PanelMorphSurface> morphSurface;
     RECT rest{}, morphFrom{}, searchRect{};
     int heldRevealShift = 0;
     SIZE windowSize{};
@@ -4563,8 +4600,8 @@ static void applyPanelStyle(FolderStyle choice, bool force = false) {
     auto oldBackground = std::exchange(panel->background, background);
     auto oldSearch = std::exchange(panel->searchBrush, search);
     static_cast<FolderPalette&>(*panel) = next;
-    if (panel->shownStyle != style)
-        SetRectEmpty(&panel->backingCanvas);
+    if (panel->morphSurface)
+        panel->morphSurface->dirty = true;
     panel->shownStyle = style;
     panel->appearanceReady = true;
     panel->appliedSettings = settings;
@@ -4601,15 +4638,16 @@ static void fillColor(HDC dc, const RECT& r, COLORREF color) {
     FillRect(dc, &r, (HBRUSH)GetStockObject(DC_BRUSH));
     SetDCBrushColor(dc, old);
 }
-static void paintBackdrop(HDC dc, HWND child, const RECT& bounds) {
+static void paintBackdrop(HDC dc, HWND child, const RECT& bounds, int frameWidth = 0) {
     FillRect(dc, &bounds, panel->background);
     if (panel->finish == TileFinish::Plain || !panel->window)
         return;
     POINT start{};
     if (child != panel->window)
         MapWindowPoints(panel->window, child, &start, 1);
-    RECT client{};
-    GetClientRect(panel->window, &client);
+    RECT client{0, 0, frameWidth, 0};
+    if (!frameWidth)
+        GetClientRect(panel->window, &client);
     RECT header{start.x, start.y, start.x + client.right, start.y + px(41)},
         clip{};
     if (!IntersectRect(&clip, &header, &bounds))
@@ -5554,114 +5592,233 @@ static bool coverPanelContent(const RECT& from, const RECT& to) {
         RedrawWindow(panel->contentCover, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
     return true;
 }
+static void restoreNativeMorphFrame() {
+    auto& surface = panel->morphSurface;
+    if (surface && surface->nativeClipped &&
+        SetWindowRgn(panel->window, surface->savedRegion, TRUE)) {
+        surface->savedRegion = nullptr;  // Ownership passed to the window.
+        surface->nativeClipped = false;
+        if (IsWindowVisible(panel->window))
+            RedrawWindow(panel->window, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    }
+}
+static void releaseMorphSurface() {
+    restoreNativeMorphFrame();
+    auto& surface = panel->morphSurface;
+    if (surface && (!surface->nativeClipped || !IsWindow(panel->window)))
+        surface.reset();
+}
 static void showPanelContent(bool fade = false) {
     if (!fade)
         hideContentShade();
-    if (!panel->contentFrames)
-        return;
-    if (IsWindowVisible(panel->window) && !panel->closing)
-        layoutPanelChildren(panel->rest.right - panel->rest.left, panel->rest.bottom - panel->rest.top);
-    if (fade && !startContentShade(false))
-        hideContentShade();
-    panel->contentFrames = 0;
-    ShowWindow(panel->contentCover, SW_HIDE);
-    if (IsWindowVisible(panel->window))
-        RedrawWindow(panel->window, nullptr, nullptr,
-                     RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    restoreNativeMorphFrame();
+    if (panel->contentFrames) {
+        if (IsWindowVisible(panel->window) && !panel->closing)
+            layoutPanelChildren(panel->rest.right - panel->rest.left, panel->rest.bottom - panel->rest.top);
+        if (fade && !startContentShade(false))
+            hideContentShade();
+        panel->contentFrames = 0;
+        ShowWindow(panel->contentCover, SW_HIDE);
+        if (IsWindowVisible(panel->window))
+            RedrawWindow(panel->window, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    }
+    releaseMorphSurface();
 }
-static void hideMorphBacking() {
-    if (panel->backingFrames) {
-        ShowWindow(panel->morphBacking, SW_HIDE);
-        panel->backingFrames = 0;
+// Only the antialiased outer corners may transmit pixels from the desktop.
+// The border and the opaque client are pixels of the same premultiplied bitmap.
+static void paintMorphFrame(PanelMorphSurface& surface, RECT rect) {
+    const int left = rect.left - surface.canvas.left, top = rect.top - surface.canvas.top;
+    const int w = rect.right - rect.left, h = rect.bottom - rect.top;
+    auto opaque = [](COLORREF color) -> DWORD {
+        return 0xff000000u | (DWORD(GetRValue(color)) << 16) |
+               (DWORD(GetGValue(color)) << 8) | GetBValue(color);
+    };
+    if (surface.dirty) {
+        UINT thickness{};
+        surface.border = SUCCEEDED(DwmGetWindowAttribute(panel->window,
+            DWMWA_VISIBLE_FRAME_BORDER_THICKNESS, &thickness, sizeof(thickness))) ? int(thickness) : px(1);
+        COLORREF color{};
+        if (FAILED(DwmGetWindowAttribute(panel->window, DWMWA_BORDER_COLOR, &color, sizeof(color))))
+            color = DWMWA_COLOR_DEFAULT;
+        if (color == DWMWA_COLOR_NONE)
+            surface.border = 0;
+        surface.borderColor = color <= 0xffffff ? color : panel->rim;
     }
-}
-static void prepareMorphBacking(const RECT& from, const RECT& to) {
-    // The native border and the GDI client can be presented on different
-    // refreshes. Only the common interior needs a stationary surface behind
-    // it. Covering a growing edge would show a second outline one frame early.
-    RECT canvas{};
-    if (!IntersectRect(&canvas, &from, &to)) {
-        hideMorphBacking();
-        return;
+    const DWORD body = opaque(panel->surface), rim = opaque(surface.borderColor);
+    const int stroke = std::min({surface.border, w / 2, h / 2});
+    const int radius = std::min({px(panel->shownStyle == FolderStyle::Oled ||
+                                    panel->shownStyle == FolderStyle::Paper ? 4 : 8), w / 2, h / 2});
+    const int header = panel->finish == TileFinish::Plain ? 0 : std::min(h, px(41));
+    if (header) {
+        POINT old{};
+        SetViewportOrgEx(surface.dc, left, top, &old);
+        paintBackdrop(surface.dc, panel->window, {0, 0, w, header}, w);
+        SetViewportOrgEx(surface.dc, old.x, old.y, nullptr);
+        GdiFlush();
     }
-    DWORD border = 0;
-    if (FAILED(DwmGetWindowAttribute(panel->window, DWMWA_VISIBLE_FRAME_BORDER_THICKNESS,
-                                     &border, sizeof(border))))
-        border = std::max(1, px(1));
-    InflateRect(&canvas, -static_cast<int>(border), -static_cast<int>(border));
-    if (IsRectEmpty(&canvas)) {
-        hideMorphBacking();
-        return;
-    }
-    if (!panel->morphBacking) {
-        panel->morphBacking = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE |
-                WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-            L"STATIC", L"", WS_POPUP | WS_DISABLED, 0, 0, 1, 1,
-            GetWindow(panel->window, GW_OWNER), nullptr, moduleInstance(), nullptr);
-        if (!panel->morphBacking)
-            return;
-    }
-    const bool moved = !EqualRect(&canvas, &panel->backingCanvas);
-    if (moved || panel->backingColor != panel->surface) {
-        if (moved)
-            hideMorphBacking();
-        SIZE size{canvas.right - canvas.left, canvas.bottom - canvas.top};
-        POINT origin{canvas.left, canvas.top}, zero{};
-        HDC screen = GetDC(nullptr);
-        HDC dc = screen ? CreateCompatibleDC(screen) : nullptr;
-        HBITMAP bitmap = dc ? CreateCompatibleBitmap(screen, size.cx, size.cy) : nullptr;
-        auto before = bitmap ? SelectObject(dc, bitmap) : nullptr;
-        RECT all{0, 0, size.cx, size.cy};
-        bool uploaded = before && before != HGDI_ERROR &&
-            FillRect(dc, &all, panel->background) &&
-            UpdateLayeredWindow(panel->morphBacking, screen, &origin, &size, dc,
-                               &zero, 0, nullptr, ULW_OPAQUE);
-        if (before && before != HGDI_ERROR) SelectObject(dc, before);
-        if (bitmap) DeleteObject(bitmap);
-        if (dc) DeleteDC(dc);
-        if (screen) ReleaseDC(nullptr, screen);
-        const int radius = std::max(1, px(panel->shownStyle == FolderStyle::Oled ||
-                                         panel->shownStyle == FolderStyle::Paper ? 4 : 8) -
-                                         static_cast<int>(border));
-        HRGN clip = uploaded ? CreateRoundRectRgn(0, 0, size.cx + 1, size.cy + 1,
-                                                  2 * radius, 2 * radius) : nullptr;
-        if (!clip || !SetWindowRgn(panel->morphBacking, clip, FALSE)) {
-            if (clip) DeleteObject(clip);
-            SetRectEmpty(&panel->backingCanvas);
-            hideMorphBacking();
-            return;
+    // Both endpoints share a stationary canvas. Vacated strips are cleared in
+    // the same upload that paints the new edges, including when reversing.
+    auto* firstRow = surface.pixels + size_t(top) * surface.stride;
+    std::fill(surface.pixels, firstRow, 0u);
+    std::fill(firstRow + size_t(h) * surface.stride,
+              surface.pixels + size_t(surface.height) * surface.stride, 0u);
+    for (int y = 0; y < h; ++y) {
+        auto* scan = firstRow + size_t(y) * surface.stride;
+        auto* row = scan + left;
+        std::fill(scan, row, 0u);
+        std::fill(row + w, scan + surface.stride, 0u);
+        if (y < stroke || y >= h - stroke) {
+            std::fill_n(row, w, rim);
+        } else {
+            std::fill_n(row, stroke, rim);
+            if (y < header) {
+                for (int x = stroke; x < w - stroke; ++x)
+                    row[x] |= 0xff000000u;
+            } else {
+                std::fill(row + stroke, row + w - stroke, body);
+            }
+            std::fill_n(row + w - stroke, stroke, rim);
         }
-        panel->backingCanvas = canvas;
-        panel->backingColor = panel->surface;
     }
-    panel->backingFrames = 2;
-    if (!IsWindowVisible(panel->morphBacking))
-        SetWindowPos(panel->morphBacking, panel->window, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW |
-                         SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    for (int y = 0; y < radius; ++y) {
+        auto* upper = firstRow + size_t(y) * surface.stride + left;
+        auto* bottom = firstRow + size_t(h - 1 - y) * surface.stride + left;
+        for (int x = 0; x < radius; ++x) {
+            const double coverage = radius + .5 - std::hypot(radius - x - .5, radius - y - .5);
+            const double outer = std::clamp(coverage, 0., 1.);
+            const double inner = std::clamp(coverage - stroke, 0., 1.);
+            if (inner == 1.)
+                continue;
+            auto corner = [&](DWORD& pixel) {
+                auto channel = [&](int shift) {
+                    return DWORD(std::lround(((pixel >> shift) & 255) * inner +
+                                             ((rim >> shift) & 255) * (outer - inner))) << shift;
+                };
+                pixel = (DWORD(std::lround(255 * outer)) << 24) |
+                        channel(16) | channel(8) | channel(0);
+            };
+            corner(upper[x]);
+            corner(upper[w - 1 - x]);
+            corner(bottom[x]);
+            corner(bottom[w - 1 - x]);
+        }
+    }
 }
+static bool presentMorphFrame(PanelMorphSurface& surface, RECT rect) {
+    if (!surface.dirty && EqualRect(&rect, &surface.presented))
+        return true;
+    if (IsRectEmpty(&rect) || rect.left < surface.canvas.left || rect.top < surface.canvas.top ||
+        rect.right > surface.canvas.right || rect.bottom > surface.canvas.bottom)
+        return false;
+    paintMorphFrame(surface, rect);
+    SIZE size{surface.stride, surface.height};
+    POINT origin{surface.canvas.left, surface.canvas.top}, zero{};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    if (!UpdateLayeredWindow(surface.window, nullptr, &origin, &size, surface.dc,
+                             &zero, 0, &blend, ULW_ALPHA))
+        return false;
+    surface.presented = rect;
+    surface.dirty = false;
+    return true;
+}
+static LRESULT CALLBACK morphWindowInput(HWND w, UINT msg, WPARAM wp, LPARAM lp,
+                                        UINT_PTR, DWORD_PTR data) {
+    if (msg == WM_NCHITTEST) {
+        auto& surface = *reinterpret_cast<PanelMorphSurface*>(data);
+        POINT point{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        if (!PtInRect(&surface.presented, point))
+            return HTTRANSPARENT;
+        const auto offset = size_t(point.y - surface.canvas.top) * surface.stride +
+                            (point.x - surface.canvas.left);
+        return surface.pixels[offset] >> 24 ? HTCLIENT : HTTRANSPARENT;
+    }
+    if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATEANDEAT;
+    return DefSubclassProc(w, msg, wp, lp);
+}
+static bool beginMorphSurface(const RECT& from, const RECT& to) {
+    auto surface = std::make_unique<PanelMorphSurface>();
+    if (!UnionRect(&surface->canvas, &from, &to))
+        return false;
+    surface->stride = surface->canvas.right - surface->canvas.left;
+    surface->height = surface->canvas.bottom - surface->canvas.top;
+    surface->dc = CreateCompatibleDC(nullptr);
+    if (!surface->dc)
+        return false;
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), surface->stride, -surface->height, 1, 32, BI_RGB};
+    surface->bitmap = CreateDIBSection(surface->dc, &info, DIB_RGB_COLORS,
+                                       reinterpret_cast<void**>(&surface->pixels), nullptr, 0);
+    if (!surface->bitmap)
+        return false;
+    surface->stock = SelectObject(surface->dc, surface->bitmap);
+    if (!surface->stock || surface->stock == HGDI_ERROR)
+        return false;
+    surface->window = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
+                                      WS_EX_TOPMOST, L"STATIC", L"", WS_POPUP, 0, 0, 0, 0,
+                                      panel->window, nullptr, moduleInstance(), nullptr);
+    if (!surface->window || !SetWindowSubclass(surface->window, morphWindowInput, 1,
+                                               reinterpret_cast<DWORD_PTR>(surface.get())))
+        return false;
+    DWORD corners = DWMWCP_DONOTROUND;
+    COLORREF noBorder = DWMWA_COLOR_NONE;
+    DwmSetWindowAttribute(surface->window, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
+    DwmSetWindowAttribute(surface->window, DWMWA_BORDER_COLOR, &noBorder, sizeof(noBorder));
+    if (!presentMorphFrame(*surface, from) ||
+        !SetWindowPos(surface->window, panel->departingPage ? panel->contentShade : HWND_TOPMOST,
+                      0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW |
+                                   SWP_NOOWNERZORDER))
+        return false;
+    // Keep focus and the live edit control. The underlying HWND takes its final
+    // layout once, while its native frame is excluded from composition.
+    if (!panel->morphSurface || !panel->morphSurface->nativeClipped) {
+        surface->savedRegion = CreateRectRgn(0, 0, 0, 0);
+        if (!surface->savedRegion)
+            return false;
+        if (GetWindowRgn(panel->window, surface->savedRegion) == ERROR)
+            DeleteObject(std::exchange(surface->savedRegion, nullptr));
+        HRGN empty = CreateRectRgn(0, 0, 0, 0);
+        if (!empty || !SetWindowRgn(panel->window, empty, TRUE)) {
+            if (empty) DeleteObject(empty);
+            return false;
+        }
+    } else {
+        surface->savedRegion = std::exchange(panel->morphSurface->savedRegion, nullptr);
+    }
+    surface->nativeClipped = true;
+    panel->morphSurface = std::move(surface);
+    return true;
+}
+
 static void panelPosition(double now, bool layout = false) {
     RECT r = panel->rest;
     if (IsRectEmpty(&r))
         return;
-    if (panel->morph.active(now)) {
-        const double t = panel->morph.value(now);
-        auto edge = [t](LONG from, LONG to) {
-            return std::lround(from + (to - from) * t);
-        };
-        const auto& from = panel->morphFrom;
-        r = {edge(from.left, r.left), edge(from.top, r.top),
-             edge(from.right, r.right), edge(from.bottom, r.bottom)};
+    OffsetRect(&r, 0, panelRevealShift(now));
+    bool uploadFailed = false;
+    if (auto& surface = panel->morphSurface) {
+        RECT visible = r;
+        if (panel->morph.active(now)) {
+            const double t = panel->morph.value(now);
+            auto edge = [t](LONG from, LONG to) { return std::lround(from + (to - from) * t); };
+            const auto& from = panel->morphFrom;
+            visible = {edge(from.left, r.left), edge(from.top, r.top),
+                       edge(from.right, r.right), edge(from.bottom, r.bottom)};
+        }
+        if (!presentMorphFrame(*surface, visible)) {
+            uploadFailed = true;
+            panel->morph.set(1);
+            hideContentShade();
+        } else if (panel->morph.duration && !layout) {
+            return;
+        }
     }
     const int w = r.right - r.left, h = r.bottom - r.top;
     const bool resized = panel->windowSize.cx != w || panel->windowSize.cy != h;
-    OffsetRect(&r, 0, panelRevealShift(now));
-    if (panel->backingFrames && panel->backingColor != panel->surface)
-        prepareMorphBacking(panel->morphFrom, panel->rest);
     SetWindowPos(panel->window, nullptr, r.left, r.top, w, h,
                  SWP_NOZORDER | SWP_NOACTIVATE |
-                 (resized && layout && !panel->morph.duration ? SWP_NOCOPYBITS : 0));
+                 (resized && layout ? SWP_NOCOPYBITS : 0));
     panel->windowSize = {w, h};
     if (resized && panel->contentFrames)
         SetWindowPos(panel->contentCover, HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
@@ -5675,11 +5832,17 @@ static void panelPosition(double now, bool layout = false) {
         SetLayeredWindowAttributes(panel->window, 0,
             (BYTE)std::lround(255 * std::clamp(panel->reveal.value(now), 0.0, 1.0)),
             LWA_ALPHA);
+    if (uploadFailed)
+        releaseMorphSurface();
+    else if (!panel->morph.duration)
+        restoreNativeMorphFrame();
 }
 static void sizePanel(RECT dest, bool modeChanged, bool newPager) {
     RECT from{};
     const bool switching = modeChanged && !panel->closing && !panel->browsing &&
         IsWindowVisible(panel->window) && GetWindowRect(panel->window, &from);
+    if (switching && panel->morphSurface)
+        from = panel->morphSurface->presented;
     const bool above = dest.bottom <= panel->anchor.top;
     if (switching) {
         // Add or Back can interrupt the entrance between two monitor refreshes.
@@ -5707,8 +5870,7 @@ static void sizePanel(RECT dest, bool modeChanged, bool newPager) {
             // A deliberate page change takes over a still-fading entrance at
             // the edge that was actually on screen.
             panel->reveal.set(1);
-            if (distance) {
-                prepareMorphBacking(from, dest);
+            if (distance && beginMorphSurface(from, dest)) {
                 panel->morphFrom = from;
                 panel->morph.set(0);
                 const double distanceDip = distance * 96. / panel->dpi;
@@ -5718,6 +5880,8 @@ static void sizePanel(RECT dest, bool modeChanged, bool newPager) {
                 if (panel->departingPage && panel->morph.duration)
                     panel->morph.since = std::max(now, panel->shade.since + panel->shade.duration);
             } else {
+                if (distance)
+                    hideContentShade();
                 wakeMotion();
             }
             if (!panel->departingPage)
@@ -5726,8 +5890,6 @@ static void sizePanel(RECT dest, bool modeChanged, bool newPager) {
             hideContentShade();
         }
     }
-    if (!panel->morph.duration)
-        hideMorphBacking();
     panelPosition(now, true);
     if (!panel->frame)
         showPanelContent();
@@ -5762,7 +5924,11 @@ static void revealPanel(bool firstPaintReady = false) {
 static void dismissPanel() {
     if (!panel->window || panel->closing)
         return;
-    hideMorphBacking();
+    if (panel->morphSurface) {
+        panel->morph.set(1);
+        panelPosition(motionTime());
+        releaseMorphSurface();
+    }
     hideContentShade();
     if (!panel->motion || panel->browsing ||
         panel->reveal.value(motionTime()) < .028) {
@@ -5818,14 +5984,6 @@ static void tickPanel() {
     const bool resizing = panel->morph.damage(now, active);
     if (panel->reveal.duration || resizing)
         panelPosition(now);
-    if (panel->backingFrames && !panel->morph.duration) {
-        if (panel->backingFrames == 1)
-            hideMorphBacking();
-        else {
-            --panel->backingFrames;
-            active = true;
-        }
-    }
     if (panel->reveal.duration && !revealing) {
         if (panel->closing) {
             closePanel();
@@ -5892,7 +6050,6 @@ static void tickPanel() {
             panelPosition(now);
         }
         showPanelContent();
-        hideMorphBacking();
         stopPanelFrames();
     }
 }
@@ -8442,7 +8599,7 @@ static void registerPanelDrop(HWND window) {
         OleUninitialize();
 }
 static void stopPanelInteraction(HWND w) {
-    hideMorphBacking();
+    releaseMorphSurface();
     hideContentShade();
     panel->morph.set(1);
     panel->closing = true;
@@ -8464,8 +8621,9 @@ static void closePanel() {
         return;
     if (panel->filtering || panel->choosing || panel->page || panel->incoming.token)
         panel->rendered = ~0u;
-    stopPanelInteraction(w);
+    panel->closing = true;
     ShowWindow(w, SW_HIDE);
+    stopPanelInteraction(w);
     showPanelContent();
     if (panel->tips)
         SendMessageW(panel->tips, TTM_POP, 0, 0);
@@ -8789,7 +8947,6 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                         if (browse(panel->folder, controller ? controller : w,
                                    panel->anchor)) {
                             panel->browsing = true;
-                            hideMorphBacking();
                             ShowWindow(w, SW_HIDE);
                             showPanelContent();
                             if (panel->reveal.duration || panel->morph.duration) {
@@ -8845,8 +9002,6 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                 stopPanelInteraction(w);
                 if (auto shade = std::exchange(panel->contentShade, nullptr))
                     DestroyWindow(shade);
-                if (auto backing = std::exchange(panel->morphBacking, nullptr))
-                    DestroyWindow(backing);
                 if (panel->registeredDropTarget) {
                     RevokeDragDrop(w);
                     if (stopping)
@@ -9003,7 +9158,7 @@ static void openPanel(wstring id,
         closePanel();
     }
     HWND parked = panel->parkedWindow;
-    if (parked && (GetWindow(parked, GW_OWNER) != owner ||
+    if (parked && (panel->morphSurface || GetWindow(parked, GW_OWNER) != owner ||
                    GetDpiForWindow(owner ? owner : parked) != panel->dpi))
         destroyPanel();
 
@@ -9719,6 +9874,7 @@ static void restore(Hidden& h) {
 }
 static void resetNative();
 static void clearFolderPlacement();
+static void stopShellMotion();
 static void syncOpacity(const std::vector<FrameworkElement>&);
 static void restoreRepeaterMargin() {
     if (!std::exchange(ui->marginSet, false) || !ui->repeater ||
@@ -9737,6 +9893,7 @@ static void detachView(bool keepPreviews) {
     cancelPreviews();
     cancelBackgroundMenu();
     off(ui->frameOff);
+    stopShellMotion();
     duringCleanup(destroyPanel);
     duringCleanup([] { closeTaskbarFolderMenu(); });
     duringCleanup(resetFileWindows);
@@ -11048,7 +11205,6 @@ struct DividerWatch {
     X::DependencyProperty property;
     int64_t token;
 };
-namespace Comp = W::UI::Composition;
 // Keep the slot geometry in layout coordinates. TransformToVisual across the
 // two branches can include a compositor animation that the overlay already
 // follows.
@@ -11093,18 +11249,6 @@ static RowSpace rowLayoutSpace() {
     }
     return space;
 }
-struct ShellOffset {
-    FrameworkElement element{nullptr};
-    hstring key;
-    F::Numerics::float3 base{}, layout{};
-};
-struct ShellMotion {
-    FrameworkElement anchor{nullptr};
-    Comp::Visual overlay{nullptr};
-    Comp::CompositionPropertySet bases{nullptr};
-    std::vector<ShellOffset> offsets;
-    M::TransformGroup sharedMoves{nullptr};
-};
 struct NormalItem {
     F::Rect bounds{};  // Unshifted layout bounds in overlay coordinates.
     wstring folder, anchorId;
@@ -11125,7 +11269,6 @@ struct StartProjection {
     std::map<wstring, ProjectedTile> tiles;
     std::vector<wstring> order;
     M::TranslateTransform line{nullptr};
-    ShellMotion shell;
     FrameworkElement watchedStart{nullptr}, watchedFolder{nullptr};
     std::vector<DividerWatch> dividerWatches;
     bool rebindDivider{}, dividerChanged{};
@@ -11142,26 +11285,25 @@ struct StartProjection {
     double ignoreUntil{};
 };
 [[clang::no_destroy]] static std::optional<StartProjection> projection;
+using CompositionPreview = X::Hosting::ElementCompositionPreview;
+
 static void stopShellMotion() {
-    auto old = std::exchange(projection->shell, ShellMotion{});
-    try {
-        if (old.sharedMoves && ui->overlay &&
-            ui->overlay.RenderTransform() == old.sharedMoves)
-            ui->overlay.ClearValue(X::UIElement::RenderTransformProperty());
-    } catch (...) {
-    }
-    if (old.overlay)
-        try {
-            old.overlay.StopAnimation(L"Translation");
-            old.overlay.Properties().InsertVector3(L"Translation", {});
-            X::Hosting::ElementCompositionPreview::SetIsTranslationEnabled(
-                ui->overlay, false);
-        } catch (...) {
-        }
+    auto old = std::exchange(ui->shell, ShellMotion{});
+    off(old.off);
+    if (!old.output)
+        return;
+    duringCleanup([&] { old.output.Properties().StopAnimation(L"Translation"); });
+    duringCleanup([&] { old.output.Properties().InsertVector3(L"Translation", {}); });
+    duringCleanup([&] { CompositionPreview::SetIsTranslationEnabled(ui->overlay, false); });
+    duringCleanup([&] {
+        if (old.crop && old.output.Clip() == old.crop)
+            old.output.Clip(nullptr);
+    });
+    duringCleanup([&] { old.output.StopAnimation(L"Opacity"); });
+    duringCleanup([&] { old.output.Opacity(1); });
+    duringCleanup([&] { ui->overlay.IsHitTestVisible(true); });
 }
-// Use the same XAML translation objects for the native row and the overlay.
-// TransformToVisual can still describe the preceding frame inside a property
-// callback.
+
 static bool isRowTranslation(M::Transform const& transform) {
     if (transform.try_as<M::TranslateTransform>())
         return true;
@@ -11173,115 +11315,290 @@ static bool isRowTranslation(M::Transform const& transform) {
             return false;
     return true;
 }
-static void bindRowTranslations() {
-    auto& moves = projection->shell.sharedMoves;
-    if (moves && ui->overlay.RenderTransform() != moves) {
-        moves = nullptr;
+
+// The Canvas remains arranged while the shell has unrealized its icons. This
+// keeps its coordinate space available to the first expanded layout.
+static void syncShellPresence() {
+    auto& shell = ui->shell;
+    if (!shell.output)
         return;
+    bool visible = !ui->rootDetached, hit = visible;
+    for (const auto& part : shell.offsets) {
+        visible = visible && part.element.IsLoaded() &&
+                  part.element.Visibility() == X::Visibility::Visible;
+        visible = visible && (!part.visual || part.visual.IsVisible());
+        if (!part.content)
+            hit = hit && part.element.IsHitTestVisible() && part.element.Opacity() > 0;
     }
-    if (!moves) {
-        auto local =
-            ui->overlay.ReadLocalValue(X::UIElement::RenderTransformProperty());
-        if (local && local != X::DependencyProperty::UnsetValue())
-            return;
+    if (shell.visible != visible) {
+        shell.bases.InsertScalar(L"shown", visible ? 1.f : 0.f);
+        shell.visible = visible;
     }
-    std::vector<M::Transform> sources;
-    auto parent = M::VisualTreeHelper::GetParent(projection->start)
-                      .try_as<FrameworkElement>();
-    while (parent && parent != ui->root) {
-        auto move = parent.RenderTransform();
-        if (move && isRowTranslation(move))
-            sources.push_back(move);
-        parent =
-            M::VisualTreeHelper::GetParent(parent).try_as<FrameworkElement>();
-    }
-    if (sources.empty()) {
-        if (moves) {
-            ui->overlay.ClearValue(X::UIElement::RenderTransformProperty());
-            moves = nullptr;
-        }
-        return;
-    }
-    M::TransformGroup group;
-    for (auto& source : sources)
-        group.Children().Append(source);
-    ui->overlay.RenderTransform(group);
-    moves = group;
+    if (ui->overlay.IsHitTestVisible() != (visible && hit))
+        ui->overlay.IsHitTestVisible(visible && hit);
 }
-// The shell can move its visuals on the compositor before or after layout
-// reaches the UI thread. Apply only that difference to our own overlay.
-static void syncShellOffsets() {
-    if (!projection->start)
+
+// Layout contributes the slot's origin once. While Explorer is arranging a
+// new (possibly off-screen) row, retain the previous Y until we have actually
+// placed the folder at the new layout coordinate.
+static void syncShellOffsets(bool placed) {
+    auto& shell = ui->shell;
+    if (!shell.output)
         return;
-    projection->rowSpace = rowLayoutSpace();
-    auto& shell = projection->shell;
+    float anchorY = -ui->overlay.ActualOffset().y;
     for (auto& part : shell.offsets) {
         auto layout = part.element.ActualOffset();
+        if (!placed)
+            layout.y = part.layout.y;
         if (part.layout != layout) {
-            auto target = part.base + (layout - part.layout);
-            shell.bases.InsertVector3(part.key, target);
-            part.base = target;
+            shell.bases.InsertVector3(part.key, layout);
             part.layout = layout;
         }
+        anchorY += part.layout.y;
+    }
+    if (anchorY != shell.anchorY) {
+        shell.bases.InsertScalar(L"anchorY", anchorY);
+        shell.anchorY = anchorY;
     }
 }
-static void bindShellMotion() {
-    if (projection->shell.anchor == projection->start)
-        return;
-    stopShellMotion();
-    auto& shell = projection->shell;
-    shell.anchor = projection->start;
+
+static void startShellExpressions() {
+    auto& shell = ui->shell;
+    auto compositor = shell.output.Compositor();
+    auto movement = compositor.CreateExpressionAnimation();
+    auto fade = compositor.CreateExpressionAnimation();
+    movement.SetReferenceParameter(L"bases", shell.bases);
+    fade.SetReferenceParameter(L"bases", shell.bases);
+    wstring formula, opacity = L"bases.shown";
+    wstring origin = L"bases.anchorY", top, bottom;
+    for (size_t i = 0; i < shell.offsets.size(); ++i) {
+        const auto& part = shell.offsets[i];
+        const wstring suffix = std::to_wstring(i);
+        const wstring elementRef = L"e" + suffix, visualRef = L"v" + suffix;
+        movement.SetExpressionReferenceParameter(elementRef, part.element);
+        const auto& source = part.visual ? visualRef : elementRef;
+        if (part.visual) {
+            movement.SetReferenceParameter(visualRef, part.visual);
+            fade.SetReferenceParameter(visualRef, part.visual);
+        } else {
+            fade.SetExpressionReferenceParameter(elementRef, part.element);
+        }
+        opacity += L" * " + source + L".Opacity";
+        // ActualOffset is the layout origin. Translation on the UIElement and
+        // the optional post-layout Translation on its visual are independent.
+        wstring offset = source + (part.visual ? L".Offset" : L".ActualOffset");
+        wstring x = offset + L".X + " + elementRef + L".Translation.X";
+        wstring y = offset + L".Y + " + elementRef + L".Translation.Y";
+        if (part.translation) {
+            wstring props = L"t" + suffix;
+            movement.SetReferenceParameter(props, part.visual.Properties());
+            x += L" + " + props + L".Translation.X";
+            y += L" + " + props + L".Translation.Y";
+        }
+        if (part.matrixX)
+            x += L" + " + source + L".TransformMatrix._41";
+        if (part.matrixY)
+            y += L" + " + source + L".TransformMatrix._42";
+        x = L"(" + x + L" - bases." + wstring(part.key) + L".X)";
+        if (part.content || (part.slot && !shell.besideStart))
+            x = L"0";
+        else if (part.mirrored)
+            x = L"-" + x;
+        if (!formula.empty())
+            formula += L" + ";
+        formula += L"Vector3(" + x + L"," + y + L" - bases." + wstring(part.key) + L".Y,0)";
+        if (part.clip) {
+            const wstring clip = L"c" + suffix;
+            movement.SetReferenceParameter(clip, part.clip);
+            const wstring clipY = L"(" + origin + L" + " + clip + L".Offset.Y + " +
+                                  clip + L".TransformMatrix._32)";
+            const wstring edgeTop = clipY + L" + " + clip + (part.inset ? L".TopInset" : L".Top");
+            const wstring edgeBottom = clipY + (part.inset ? L" + " + source + L".Size.Y - " +
+                                                 clip + L".BottomInset" : L" + " + clip + L".Bottom");
+            top = top.empty() ? edgeTop : L"Max(" + top + L"," + edgeTop + L")";
+            bottom = bottom.empty() ? edgeBottom : L"Min(" + bottom + L"," + edgeBottom + L")";
+        }
+        origin += L" - (" + y + L")";
+    }
+    movement.Expression(formula);
+    fade.Expression(opacity);
+    shell.output.Properties().StartAnimation(L"Translation", movement);
+    shell.output.StartAnimation(L"Opacity", fade);
+
+    // Keep loose folders outside the row's horizontal layout range. Only
+    // inherit its vertical viewport, including animated top and bottom insets.
     try {
-        using Preview = X::Hosting::ElementCompositionPreview;
-        auto output = Preview::GetElementVisual(ui->overlay);
-        auto compositor = output.Compositor();
-        auto expression = compositor.CreateExpressionAnimation();
-        shell.bases = compositor.CreatePropertySet();
-        expression.SetReferenceParameter(L"bases", shell.bases);
-        wstring formula;
-        // When the taskbar recenters, Explorer animates Offset on each button
-        // with its own delay. Use Start's presented offset as well as the
-        // row's. The folder's own Dock hover stays on its separate XAML
-        // transform.
-        auto current = projection->start;
-        while (current && current != ui->root) {
-            auto parent = M::VisualTreeHelper::GetParent(current)
-                              .try_as<FrameworkElement>();
-            if (!parent)
+        auto existing = shell.output.Clip();
+        if (existing && existing != shell.crop)
+            return;
+        if (top.empty()) {
+            if (shell.crop)
+                shell.output.Clip(nullptr);
+            shell.crop = nullptr;
+        } else {
+            if (!shell.crop)
+                shell.crop = compositor.CreateInsetClip();
+            movement.SetReferenceParameter(L"canvas", shell.output);
+            movement.Expression(top);
+            shell.crop.StartAnimation(L"TopInset", movement);
+            movement.Expression(L"canvas.Size.Y - (" + bottom + L")");
+            shell.crop.StartAnimation(L"BottomInset", movement);
+            if (!existing)
+                shell.output.Clip(shell.crop);
+        }
+    } catch (winrt::hresult_error const& ex) {
+        // A shell/theme clip may not expose animatable edges. Keep following
+        // the native movement and opacity even on this template.
+        if (shell.crop && shell.output.Clip() == shell.crop)
+            shell.output.Clip(nullptr);
+        shell.crop = nullptr;
+        Wh_Log(L"Taskbar row clip: %08X", static_cast<unsigned>(ex.code()));
+    }
+}
+
+static bool refreshShellChannels() {
+    auto& shell = ui->shell;
+    bool changed = false;
+    for (auto& part : shell.offsets) {
+        auto transform = part.element.RenderTransform();
+        const bool plain = transform && isRowTranslation(transform);
+        // Dock Animation applies scale and bounce as a group to each button.
+        // Explorer's independent slot Offset and Translation still apply.
+        const bool matrixY = !part.slot || !transform || plain;
+        const bool matrixX = !part.slot && plain && !part.flipsX;
+        F::Numerics::float3 value{};
+        const bool translation = part.visual && part.visual.Properties().TryGetVector3(L"Translation", value) ==
+                                 Comp::CompositionGetValueStatus::Succeeded;
+        // An individual icon can have its own rounded clip for hover/press.
+        // The row and its ancestors define the shared tablet viewport.
+        auto clip = !part.slot && part.visual ? part.visual.Clip() : nullptr;
+        bool inset = clip && bool(clip.try_as<Comp::InsetClip>());
+        if (clip && !inset && !clip.try_as<Comp::RectangleClip>())
+            clip = nullptr;
+        changed |= clip != part.clip;
+        part.clip = clip;
+        part.inset = inset;
+        changed |= matrixY != part.matrixY || matrixX != part.matrixX ||
+                   translation != part.translation;
+        part.matrixY = matrixY;
+        part.matrixX = matrixX;
+        part.translation = translation;
+    }
+    return changed;
+}
+
+static void bindShellMotion(FrameworkElement anchor, bool besideStart, bool hasSlots) {
+    auto& shell = ui->shell;
+    try {
+        // Retain a disappearing slot until the shell actually realizes the next
+        // row. A template with a different Start presenter can use the row itself.
+        if (!anchor && (!shell.anchor || (hasSlots && !shell.anchor.IsLoaded()))) {
+            // Some templates wrap Start in a presenter with no automation ID.
+            // Resolve it once, without inserting anything into the virtualized row.
+            visit(ui->repeater, [&](const FrameworkElement& e) {
+                if (anchor || (hasSlots && e.Visibility() != X::Visibility::Visible))
+                    return false;
+                if (X::Automation::AutomationProperties::GetAutomationId(e) == L"StartButton")
+                    anchor = e;
+                return !anchor;
+            });
+            if (!anchor)
+                anchor = ui->repeater;
+        }
+        if (!anchor)
+            anchor = shell.anchor;
+        // Some taskbar templates animate the button's surface inside the slot.
+        // Leave the Start glyph and its hover/press animation on their own.
+        auto surface = anchor;
+        if (anchor != ui->repeater) {
+            if (M::VisualTreeHelper::GetChildrenCount(anchor) > 0) {
+                auto child = M::VisualTreeHelper::GetChild(anchor, 0).try_as<FrameworkElement>();
+                if (child && child.Name() == L"ExperienceToggleButtonRootPanel")
+                    surface = child;
+            } else if (shell.anchor == anchor && !shell.offsets.empty() && shell.offsets.front().content) {
+                syncShellPresence();
                 return;
-            auto visual = Preview::GetElementVisual(current);
-            auto index = std::to_wstring(shell.offsets.size());
-            hstring ref(L"v" + index), key(L"p" + index);
-            const auto layout = current.ActualOffset();
-            auto base = current == projection->start ? layout : visual.Offset();
-            shell.bases.InsertVector3(key, base);
-            expression.SetReferenceParameter(ref, visual);
-            auto transform = parent.TransformToVisual(ui->overlay);
-            const bool mirrored = transform.TransformPoint({1, 0}).X <
-                                  transform.TransformPoint({0, 0}).X;
-            if (!formula.empty())
-                formula += L" + ";
-            wstring delta =
-                L"(" + wstring(ref) + L".Offset - bases." + wstring(key) + L")";
-            if (current == projection->start)
-                formula +=
-                    wstring(mirrored ? L"Vector3(-1,0,0)" : L"Vector3(1,0,0)") +
-                    L" * " + delta;
-            else
-                formula += mirrored ? L"Vector3(-1,1,1) * " + delta : delta;
-            shell.offsets.push_back({current, key, base, layout});
+            }
+        }
+        // A surviving button can be reparented during a template change.
+        bool sameChain = shell.anchor == anchor && shell.besideStart == besideStart &&
+                         !shell.offsets.empty() && shell.offsets.front().element == surface;
+        for (size_t i = 0; sameChain && i < shell.offsets.size(); ++i) {
+            auto expected = i + 1 == shell.offsets.size() ? FrameworkElement(ui->root) :
+                                                            shell.offsets[i + 1].element;
+            auto parent = M::VisualTreeHelper::GetParent(shell.offsets[i].element);
+            if (!parent && !hasSlots) {
+                syncShellPresence();
+                return;
+            }
+            sameChain = parent == expected;
+        }
+        if (sameChain) {
+            if (refreshShellChannels())
+                startShellExpressions();
+            syncShellPresence();
+            return;
+        }
+        stopShellMotion();
+        bool slot = true;
+        auto current = surface;
+        while (current && current != ui->root) {
+            auto parent = M::VisualTreeHelper::GetParent(current).try_as<FrameworkElement>();
+            if (!parent || shell.offsets.size() >= 40)
+                break;
+            if (current == ui->repeater)
+                slot = false;
+            auto toOverlay = parent.TransformToVisual(ui->overlay);
+            bool mirrored = toOverlay.TransformPoint({1, 0}).X < toOverlay.TransformPoint({0, 0}).X;
+            auto key = hstring(L"p" + std::to_wstring(shell.offsets.size()));
+            // Some XAML elements only expose their animation properties via
+            // IAnimationObject. Read that interface if a hand-off is unavailable.
+            Comp::Visual visual{nullptr};
+            try {
+                visual = CompositionPreview::GetElementVisual(current);
+            } catch (winrt::hresult_error const&) {
+            }
+            shell.offsets.push_back({current, visual, key, current.ActualOffset(),
+                                     slot, current == surface && surface != anchor, mirrored,
+                                     current.FlowDirection() != parent.FlowDirection()});
             current = parent;
         }
-        if (!current || formula.empty())
+        if (current != ui->root || slot || shell.offsets.empty()) {
+            stopShellMotion();
             return;
-        expression.Expression(formula);
-        shell.overlay = output;
-        Preview::SetIsTranslationEnabled(ui->overlay, true);
-        output.StartAnimation(L"Translation", expression);
-        bindRowTranslations();
+        }
+        shell.anchor = anchor;
+        shell.besideStart = besideStart;
+        shell.output = CompositionPreview::GetElementVisual(ui->overlay);
+        shell.bases = shell.output.Compositor().CreatePropertySet();
+        shell.bases.InsertScalar(L"shown", 1.f);
+        shell.bases.InsertScalar(L"anchorY", 0.f);
+        for (auto& part : shell.offsets)
+            shell.bases.InsertVector3(part.key, part.layout);
+        syncShellOffsets(true);
+        refreshShellChannels();
+        CompositionPreview::SetIsTranslationEnabled(ui->overlay, true);
+        startShellExpressions();
+        auto changed = [](auto&&, auto&&) {
+            if (!stopping && ui)
+                duringCleanup(syncShellPresence);
+        };
+        for (const auto& part : shell.offsets) {
+            auto e = part.element;
+            for (const auto& prop : {X::UIElement::VisibilityProperty(), X::UIElement::IsHitTestVisibleProperty(),
+                                     X::UIElement::OpacityProperty()}) {
+                auto token = e.RegisterPropertyChangedCallback(prop, changed);
+                shell.off.push_back([e, prop, token] { e.UnregisterPropertyChangedCallback(prop, token); });
+            }
+            auto unloaded = e.Unloaded(changed);
+            shell.off.push_back([e, unloaded] { e.Unloaded(unloaded); });
+            auto loaded = e.Loaded(changed);
+            shell.off.push_back([e, loaded] { e.Loaded(loaded); });
+        }
+        syncShellPresence();
     } catch (...) {
+        Wh_Log(L"Taskbar row animation binding: %08X", winrt::to_hresult());
         stopShellMotion();
-        projection->shell.anchor = projection->start;
     }
 }
 static Button projectedButton(const wstring& id) {
@@ -11384,7 +11701,6 @@ static void endFolderGesture(bool commit);
 static void clearProjectedTiles() {
     cancelDockWake();
     stopPlacementFrames();
-    stopShellMotion();
     unwatchDivider();
     for (auto& [id, t] : projection->tiles) {
         duringCleanup([&] { clearFolderDock(t); });
@@ -11607,6 +11923,7 @@ struct AppRow {
     RowSpace space;
     double width{}, left{}, right{};
     std::optional<F::Rect> start;
+    FrameworkElement motionAnchor{nullptr};
     std::vector<BarSlot> slots;
     bool embeddedTray = false;
     size_t folderSample{};
@@ -11775,6 +12092,8 @@ static AppRow inspectAppRow(bool normalOrder = false, std::vector<NativeButton>*
         std::optional<bool> dockPresenter;
         auto record = [&](const FrameworkElement& button, F::Rect r,
                           const hstring& type, const hstring& aid) {
+            if (aid == L"StartButton")
+                row.motionAnchor = button;
             if (r.Width < 2 || r.Height < 2 || r.X + r.Width <= 0 ||
                 r.Y + r.Height <= 0 || r.X >= row.width + 1)
                 return;
@@ -12199,8 +12518,6 @@ static void watchDividerProperty(X::DependencyObject const& object,
             projection->rebindDivider |= rebind;
             projection->dividerChanged = true;
             try {
-                if (rowMotion && rebind)
-                    bindRowTranslations();
                 if (rowMotion || projection->nativeDragging)
                     paintProjection(motionTime(), false);
                 else if (projection->watchedFolder)
@@ -12268,8 +12585,7 @@ static void watchDividerEdges(FrameworkElement const& folder, bool nativeMotion)
         watchDividerProperty(ancestor, X::UIElement::RenderTransformProperty(),
                              true, true);
         auto transform = ancestor.RenderTransform();
-        if (transform &&
-            (!projection->shell.sharedMoves || !isRowTranslation(transform))) {
+        if (transform && !isRowTranslation(transform)) {
             watchDividerProperty(ancestor,
                                  X::UIElement::RenderTransformOriginProperty(),
                                  false, true);
@@ -13340,8 +13656,6 @@ static bool positionByStart(const AppRow& appRow,
         projection->line.X(at.X);
     if (C::Canvas::GetTop(folderDivider) != at.Y)
         C::Canvas::SetTop(folderDivider, at.Y);
-    bindShellMotion();
-    syncShellOffsets();
     if (paintProjection(motionTime()) || moved)
         watchPlacementMotion();
     proxies = std::move(used);
@@ -13485,16 +13799,16 @@ static void removeTile(Tile& tile) {
            tile.button);
 }
 
-static void placeLooseFolders(const AppRow& row, const std::vector<Tile*>& loose,
+static bool placeLooseFolders(const AppRow& row, const std::vector<Tile*>& loose,
                               bool normalOrder = false) {
     if (loose.empty()) {
         clearFolderPlacement();
-        return;
+        return false;
     }
     // A settings change or a new presenter may precede the shell's arrange pass.
     // LayoutUpdated will supply the new row. Keep any already placed buttons.
     if (row.slots.empty())
-        return;
+        return false;
     std::vector<double> positions;
     if (normalOrder) {
         positions = normalFolderPositions(row, loose.size());
@@ -13507,7 +13821,7 @@ static void placeLooseFolders(const AppRow& row, const std::vector<Tile*>& loose
     for (size_t i = positions.size(); i < loose.size(); ++i)
         removeProjectedTile(loose[i]->id);
     if (positions.empty())
-        return;
+        return false;
     projection->motion = allowMotion();
     projection->rowSpace = row.space;
     const auto now = motionTime();
@@ -13531,6 +13845,7 @@ static void placeLooseFolders(const AppRow& row, const std::vector<Tile*>& loose
     settleProjectedTiles(now, animateReorder);
     if (paintProjection(now) || (moved && projection->dock.style))
         watchPlacementMotion();
+    return true;
 }
 
 static bool currentPreviewPass(const FolderPreviewPass& pass) {
@@ -13724,6 +14039,10 @@ static void scan() {
     }
     if ((!normalOrder || visibilityChanged) && !ui->tiles.empty())
         row = inspectAppRow(normalOrder);
+    if (ui->tiles.empty())
+        stopShellMotion();
+    else
+        bindShellMotion(row.motionAnchor, !normalOrder, !row.slots.empty());
     std::erase_if(anchors, [&](const auto& entry) {
         return !appRowSlot(row, entry.second);
     });
@@ -13842,8 +14161,9 @@ static void scan() {
         }
         ui->reserved = gap;
     }
-    if (!positioned)
-        placeLooseFolders(row, loose, normalOrder);
+    const bool placedLoose = !positioned && placeLooseFolders(row, loose, normalOrder);
+    if (positioned || placedLoose || (!row.slots.empty() && !anchors.empty()))
+        syncShellOffsets(true);
 }
 struct Faded {
     winrt::weak_ref<FrameworkElement> e;
@@ -14039,6 +14359,7 @@ static void watchFrame() {
         requestLayout();
         if (std::exchange(ui->rootDetached, true))
             return;
+        duringCleanup(syncShellPresence);
         cancelPreviews();
         cancelBackgroundMenu();
         auto tile = projection->tiles.find(projection->gesture.id);
@@ -14072,11 +14393,14 @@ static void watchFrame() {
     });
     ui->frameOff.push_back([root, size] { root.SizeChanged(size); });
     auto token = repeater.LayoutUpdated([](auto&&, auto&&) {
-        if (projection->start && !ui->rootDetached && !stopping)
+        if (!ui->rootDetached && !stopping)
             try {
-                syncShellOffsets();
-                if (paintProjection(motionTime()))
-                    watchPlacementMotion();
+                syncShellOffsets(false);
+                if (projection->start) {
+                    projection->rowSpace = rowLayoutSpace();
+                    if (paintProjection(motionTime()))
+                        watchPlacementMotion();
+                }
             } catch (...) {
             }
         if (!groups.empty() && !ui->rootDetached)
@@ -16204,8 +16528,7 @@ static bool ensureModuleHooks(HMODULE module, std::atomic<HookStage>& state,
     return next == HookStage::Ready;
 }
 static HookStage wireView(HMODULE m) {
-    // Both DLLs can be present. Resolve into locals so a candidate with only
-    // shared XAML helpers cannot claim the taskbar or overwrite live originals.
+    // Resolve each DLL into locals so shared XAML helpers cannot overwrite the active taskbar hooks.
     decltype(getButtonRunning) getRunning = nullptr;
     decltype(setButtonRunning) setRunning = nullptr;
     AbiPointer pointer = nullptr, entered = nullptr, exited = nullptr;
