@@ -383,15 +383,67 @@ struct PropertyOverride {
 [[clang::no_destroy]] std::optional<std::list<PropertyOverride>>
     g_propertyOverrides{std::in_place};
 
+// Set while the mod itself sets or clears a tracked property, so that the
+// property changed callback only handles the taskbar's changes. Taskbar thread
+// only.
+bool g_settingOverrideValue;
+
+struct ModValueChangeScope {
+    bool previous = g_settingOverrideValue;
+    ModValueChangeScope() { g_settingOverrideValue = true; }
+    ~ModValueChangeScope() { g_settingOverrideValue = previous; }
+};
+
+// Whether two property values are equal. Reference values (brushes,
+// transforms) compare by identity. Value types (strings, numbers, font
+// weights) may be boxed again when read back, so they compare by value.
+bool IsSamePropertyValue(const WinrtInspectable& a, const WinrtInspectable& b) {
+    using winrt::Windows::Foundation::IPropertyValue;
+    using winrt::Windows::Foundation::IReference;
+    using winrt::Windows::Foundation::PropertyType;
+    using winrt::Windows::UI::Text::FontWeight;
+
+    if (a == b) {
+        return true;
+    }
+
+    if (!a || !b) {
+        return false;
+    }
+
+    if (auto valueA = a.try_as<IPropertyValue>()) {
+        auto valueB = b.try_as<IPropertyValue>();
+        if (!valueB || valueA.Type() != valueB.Type()) {
+            return false;
+        }
+
+        switch (valueA.Type()) {
+            case PropertyType::String:
+                return valueA.GetString() == valueB.GetString();
+            case PropertyType::Double:
+                return valueA.GetDouble() == valueB.GetDouble();
+            default:
+                break;
+        }
+    }
+
+    if (auto weightA = a.try_as<IReference<FontWeight>>()) {
+        auto weightB = b.try_as<IReference<FontWeight>>();
+        return weightB && weightA.Value().Weight == weightB.Value().Weight;
+    }
+
+    return false;
+}
+
 void RestoreOriginalValue(PropertyOverride& propertyOverride,
                           const DependencyObject& element) {
     if (!propertyOverride.overridden) {
         return;
     }
 
-    // Reset first: setting the value runs the property changed callback
-    // synchronously, and it must not see the override as active.
     propertyOverride.overridden = false;
+
+    ModValueChangeScope modValueChangeScope;
 
     const auto& original = propertyOverride.originalLocalValue;
     if (!original || original == DependencyProperty::UnsetValue() ||
@@ -402,6 +454,8 @@ void RestoreOriginalValue(PropertyOverride& propertyOverride,
     }
 }
 
+// Called when the taskbar sets the property, when the theme or accent color
+// changes, and when tracking starts.
 void ApplyPropertyOverride(PropertyOverride& propertyOverride,
                            const DependencyObject& element) {
     WinrtInspectable currentValue = element.GetValue(propertyOverride.property);
@@ -416,22 +470,19 @@ void ApplyPropertyOverride(PropertyOverride& propertyOverride,
         return;
     }
 
-    // Remember the taskbar's value. When an override is already active, the
-    // local value is either the taskbar's new value (e.g. a language switch),
-    // or our own previous value being replaced (e.g. the accent color changed),
-    // in which case the remembered value stays.
-    WinrtInspectable localValue =
-        element.ReadLocalValue(propertyOverride.property);
-    if (!propertyOverride.overridden ||
-        localValue != propertyOverride.lastSetValue) {
-        propertyOverride.originalLocalValue = localValue;
+    // Remember the taskbar's value. While an override is active, the local
+    // value is ours (e.g. the accent color changed and our color is replaced),
+    // and the remembered value stays. The property changed callback ends the
+    // override when the taskbar sets a new value.
+    if (!propertyOverride.overridden) {
+        propertyOverride.originalLocalValue =
+            element.ReadLocalValue(propertyOverride.property);
     }
 
     propertyOverride.overridden = true;
     propertyOverride.lastSetValue = newValue;
 
-    // Runs the property changed callback again, which is a no-op since the
-    // value now matches the override.
+    ModValueChangeScope modValueChangeScope;
     element.SetValue(propertyOverride.property, newValue);
 }
 
@@ -491,11 +542,23 @@ void TrackProperty(const DependencyObject& element,
     it->callbackToken = element.RegisterPropertyChangedCallback(
         property,
         [it](const DependencyObject& sender, const DependencyProperty&) {
-            if (g_unloading) {
+            if (g_unloading || g_settingOverrideValue) {
                 return;
             }
 
             try {
+                // The callback also runs when the effective value changes while
+                // our local value stays, e.g. from a visual state setter. Only
+                // a new local value means the taskbar replaced ours. That value
+                // is the one to restore, even if it needs no override (e.g. a
+                // language name that's already short enough), so the override
+                // ends here and ApplyPropertyOverride remembers the new value.
+                if (it->overridden &&
+                    !IsSamePropertyValue(sender.ReadLocalValue(it->property),
+                                         it->lastSetValue)) {
+                    it->overridden = false;
+                }
+
                 ApplyPropertyOverride(*it, sender);
             } catch (const winrt::hresult_error& ex) {
                 Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
