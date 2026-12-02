@@ -5,7 +5,7 @@
 // @description:ru-RU Показывает раскладку значком в трее и скрывает плавающую языковую панель. Левый клик по значку показывает штатное меню выбора языка языковой панели
 // @author          Anixx
 // @github          https://github.com/Anixx
-// @version         4.0.0
+// @version         1.0.0
 // @include         ctfmon.exe
 // @compilerOptions -lgdi32 -luser32 -lshell32 -ldwmapi -ladvapi32
 // ==/WindhawkMod==
