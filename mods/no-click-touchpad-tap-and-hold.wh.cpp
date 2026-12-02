@@ -8,7 +8,7 @@
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
 // @include         windhawk-mod-uiaccess.exe
-// @compilerOptions -lhid -lshcore -lgdi32 -lwtsapi32
+// @compilerOptions -lhid -lshcore -lgdi32 -lwtsapi32 -ladvapi32
 // ==/WindhawkMod==
 
 // Source code is published under The GNU General Public License v3.0.
@@ -70,7 +70,8 @@ If you also use the Touchpad Relaxed Hand Tracking mod, turn off its two-finger 
 so the two mods don't both react to the same gesture.
 
 ## Limitations
-While you drag, a mouse wheel doesn't scroll.
+While you drag, a mouse wheel doesn't scroll. Before Windows 11 24H2, some apps may
+still scroll a little while you drag.
 
 On Windhawk 1.x, neither the right-click nor the drag works in apps running as
 administrator. On a regular (not portable) install of Windhawk 2.0, both work there too.
@@ -140,6 +141,7 @@ page](https://github.com/mario0318/no-click-touchpad-tap-and-hold/issues).
 
 #include <hidusage.h>
 #include <hidpi.h>
+#include <sddl.h>
 #include <shellscalingapi.h>
 #include <wtsapi32.h>
 
@@ -147,6 +149,7 @@ page](https://github.com/mario0318/no-click-touchpad-tap-and-hold/issues).
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -175,6 +178,8 @@ static bool IsOwnInput(ULONG_PTR info) {
 }
 constexpr UINT kMsgReloadSettings = WM_APP + 1;  // thread message from the Windhawk thread
 constexpr UINT kMsgFlushMove = WM_APP + 2;       // the hook saw a drag move arrive: send the next
+constexpr UINT kMsgDropLifted = WM_APP + 3;      // a tap during the lift grace: drop the item
+constexpr UINT kMsgPauseScroll = WM_APP + 4;     // a drag started: pause two-finger scrolling
 
 constexpr UINT_PTR kHoldTimer = 1;   // only while two fingers are held still
 constexpr UINT_PTR kTapTimer = 2;    // only while a click is held back
@@ -793,6 +798,25 @@ constexpr UINT kSpiSetTouchpadParams = 0x00AF;
 constexpr UINT kPanEnabledBit = 1u << 7;  // in flags2
 
 bool g_scrollPaused;
+// The crash marker's name. Mod storage is shared by everyone on the PC and each
+// signed-in user runs their own copy of the mod, so the name carries the user's SID.
+std::wstring g_scrollMarker = L"scrollPaused";
+
+static void InitScrollMarker() {
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return;
+    DWORD len = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &len);
+    std::vector<BYTE> buf(len);
+    LPWSTR sid = nullptr;
+    if (len && GetTokenInformation(token, TokenUser, buf.data(), len, &len) &&
+        ConvertSidToStringSidW(((TOKEN_USER*)buf.data())->User.Sid, &sid)) {
+        g_scrollMarker = std::wstring(L"scrollPaused_") + sid;
+        LocalFree(sid);
+    }
+    CloseHandle(token);
+}
 
 static bool SetTouchpadScroll(bool on) {
     TouchpadParams p = {};
@@ -811,7 +835,7 @@ static void PauseScroll() {
     if (g_scrollPaused || !SetTouchpadScroll(false))
         return;
     g_scrollPaused = true;
-    Wh_SetIntValue(L"scrollPaused", 1);  // so a crash mid-drag gets fixed on the next start
+    Wh_SetIntValue(g_scrollMarker.c_str(), 1);  // so a crash mid-drag gets fixed on the next start
 }
 
 static void ResumeScroll() {
@@ -820,24 +844,24 @@ static void ResumeScroll() {
     g_scrollPaused = false;
     if (!SetTouchpadScroll(true))
         Wh_Log(L"Turning two-finger scrolling back on failed: %u", GetLastError());
-    Wh_SetIntValue(L"scrollPaused", 0);
+    Wh_SetIntValue(g_scrollMarker.c_str(), 0);
 }
 
 static void EndDrag() {
     HideRing();
-    ResumeScroll();
     // The release goes where the fingers stopped, not where the last delivered move was.
     if (g_movePending)
         SendDragMove();
     g_moveInFlight = false;
     KillTimer(g_hwnd, kMoveTimer);
-    if (!g_buttonHeld)
-        return;
-    g_buttonHeld = false;
-    g_dragEndTick = GetTickCount();
-    SendUp(g_heldUp);  // the button that was pressed, even if the swap changed since
-    Wh_Log(L"Two-finger drag end: %u frames, %u moves, %u timed out, slowest %u ms", g_dragFrames,
-           g_dragMoves, g_dragMoveTimeouts, g_dragMaxLag);
+    if (g_buttonHeld) {
+        g_buttonHeld = false;
+        g_dragEndTick = GetTickCount();
+        SendUp(g_heldUp);  // the button that was pressed, even if the swap changed since
+        Wh_Log(L"Two-finger drag end: %u frames, %u moves, %u timed out, slowest %u ms",
+               g_dragFrames, g_dragMoves, g_dragMoveTimeouts, g_dragMaxLag);
+    }
+    ResumeScroll();  // after the release, so it doesn't wait behind the write
 }
 
 static void SetTwoMode(int mode) {
@@ -862,7 +886,10 @@ static void TryStartDrag() {
     }
     g_heldUp = down << 1;
     g_buttonHeld = true;
-    PauseScroll();  // the fingers are still, so Windows hasn't started a scroll yet
+    // Posted, so the press is through the hook before the setting and its crash
+    // marker are written. The fingers are still, so Windows hasn't started a
+    // scroll yet, and a few ms later it still hasn't.
+    PostMessageW(g_hwnd, kMsgPauseScroll, 0, 0);
 
     POINT pt;
     GetCursorPos(&pt);
@@ -1378,7 +1405,9 @@ static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
         if (wParam == WM_LBUTTONUP && g_graceTapDown) {
             g_graceTapDown = false;
             Wh_Log(L"Tap during the lift grace, dropping");
-            DropLiftedDrag();
+            // The drop sends input and changes a setting, which mustn't happen
+            // inside the hook while Windows holds every mouse event back for it.
+            PostMessageW(g_hwnd, kMsgDropLifted, 0, 0);
             return 1;
         }
 
@@ -1425,6 +1454,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             break;
         case kMsgFlushMove:
             FlushDragMove();
+            return 0;
+        case kMsgDropLifted:
+            DropLiftedDrag();  // still checks for the lift grace, in case the drag resumed meanwhile
+            return 0;
+        case kMsgPauseScroll:
+            // Only if the drag is still on: it may have ended before this came round.
+            if (g_buttonHeld && (g_twoMode == 2 || g_twoMode == 4))
+                PauseScroll();
             return 0;
         case WM_TIMER:
             if (wParam == kHoldTimer) {
@@ -1507,8 +1544,10 @@ static DWORD WINAPI WorkerThread(LPVOID) {
     // moment elsewhere delays it, and the pointer lags and then catches up.
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 
-    // The last run ended in the middle of a drag without turning scrolling back on.
-    if (Wh_GetIntValue(L"scrollPaused", 0)) {
+    // This user's last run ended in the middle of a drag without turning
+    // scrolling back on.
+    InitScrollMarker();
+    if (Wh_GetIntValue(g_scrollMarker.c_str(), 0)) {
         Wh_Log(L"Turning two-finger scrolling back on after an unfinished drag");
         g_scrollPaused = true;
         ResumeScroll();
