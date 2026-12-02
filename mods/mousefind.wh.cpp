@@ -1,5 +1,4 @@
-TEST_LINE_1
-    indented// ==WindhawkMod==
+// ==WindhawkMod==
 // @id              mousefind
 // @name            mousefind
 // @description     Shake the mouse to show a large arrow at the cursor position
