@@ -2,7 +2,7 @@
 // @id              taskbar-desktop-indicator
 // @name            Taskbar Desktop Indicator
 // @description     Displays the current virtual desktop as a number or marker in the Windows 11 taskbar clock area
-// @version         1.3
+// @version         1.3.2
 // @author          Simon Benedict
 // @github          https://github.com/simon-ami
 // @include         explorer.exe
@@ -30,7 +30,7 @@ Displays the current virtual desktop as a number or marker in the Windows 11 tas
 * Configurable indicator weight and size
 * Configurable spacing and padding
 * Centered side indicator layout for two-line clock/date taskbar clocks
-* Notification-based desktop change detection
+* Notification-based desktop change detection with configurable debounce
 * Optional polling fallback
 
 ## Screenshot
@@ -48,7 +48,9 @@ _Number mode (example)_
 * On a two-line taskbar clock, the indicator is shown as a separate vertically centered side label
 * The default appearance is workspace markers with dimmed inactive markers
 * The mod uses virtual desktop notifications as the primary update path
-* Polling fallback is disabled by default
+* Desktop changes are reconciled after a configurable debounce (75 ms by default)
+* Short follow-up checks handle registry updates that lag behind desktop notifications
+* Polling fallback checks the complete desktop state and is disabled by default
 * If the indicator doesn't update when switching desktops on your system, set the poll interval to `50` or `100` ms
 * Lower poll intervals increase registry reads in Explorer
 */
@@ -111,6 +113,13 @@ _Number mode (example)_
 - rightPadding: 0
   $name: Right padding
   $description: Number of spaces after the desktop indicator. [Default 0]
+- desktopChangeDebounceMs: 75
+  $name: Desktop change debounce (ms)
+  $description: >-
+    Delay after the latest desktop event before updating the indicator. Combines
+    rapid switches, creation, deletion, and reordering into one update. 0 removes
+    the initial delay. Short follow-up checks still handle delayed registry
+    updates. Range 0-1000 ms. [Default 75]
 - pollIntervalMs: 0
   $name: Poll interval (ms)
   $description: Optional polling fallback for desktop changes. 0 disables polling. If indicator doesn't update on your system, try 50 or 100. [Default 0]
@@ -121,6 +130,7 @@ _Number mode (example)_
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <cwctype>
 #include <limits>
 #include <memory>
@@ -205,6 +215,7 @@ struct ModSettings {
     int indicatorCharacterSpacing = 1;
     int inactiveMarkerOpacity = 20;
     int pollIntervalMs = 0;
+    int desktopChangeDebounceMs = 75;
     IndicatorWeight indicatorWeight = IndicatorWeight::Normal;
     IndicatorSize indicatorSize = IndicatorSize::Normal;
 };
@@ -240,8 +251,12 @@ struct NotificationInterfaceConfig {
     int64_t iidPart1 = 0;
     int64_t iidPart2 = 0;
     int methodCount = 0;
-    int currentChangedIndex = -1;
-    bool currentChangedHasMonitors = false;
+};
+
+struct DesktopSnapshot {
+    std::vector<GUID> desktopIds;
+    std::vector<std::wstring> desktopNames;
+    int currentDesktopNumber = 1;
 };
 
 struct VirtualDesktopNotificationObject {
@@ -254,15 +269,17 @@ WORD g_explorerBuildNumber = 0;
 WORD g_explorerRevisionNumber = 0;
 std::atomic<bool> g_systemTrayModuleHooked = false;
 std::atomic<bool> g_unloading = false;
-std::atomic<int> g_currentDesktopNumber = 1;
+std::mutex g_desktopSnapshotMutex;
+DesktopSnapshot g_desktopSnapshot;
+std::atomic<uint64_t> g_desktopChangeGeneration = 0;
+std::atomic<int> g_desktopChangeDebounceMs = 75;
 std::atomic<int> g_pollIntervalMs = 0;
 std::atomic<bool> g_virtualDesktopNotificationsRegistered = false;
 
 std::mutex g_clockEntriesMutex;
 std::vector<ClockEntryPtr> g_clockEntries;
 
-HANDLE g_stopEvent = nullptr;
-HANDLE g_pollThread = nullptr;
+HANDLE g_desktopChangedEvent = nullptr;
 HANDLE g_notificationStopEvent = nullptr;
 HANDLE g_notificationThread = nullptr;
 HANDLE g_notificationReadyEvent = nullptr;
@@ -286,7 +303,6 @@ BadgeIconContent_get_ViewModel_t BadgeIconContent_get_ViewModel_Original;
 using ClockButton_v_OnDisplayStateChange_t = void(WINAPI*)(LPVOID, bool);
 ClockButton_v_OnDisplayStateChange_t ClockButton_v_OnDisplayStateChange_Original;
 
-int ReadCurrentDesktopNumberFromRegistry();
 void UpdateAllClockEntries(bool captureBaseText);
 
 const CLSID CLSID_ImmersiveShell = {
@@ -571,8 +587,6 @@ NotificationInterfaceConfig GetNotificationInterfaceConfig() {
             5481970284372180562ll,
             -1679294552252794956ll,
             13,
-            11,
-            true,
         };
     }
 
@@ -582,8 +596,6 @@ NotificationInterfaceConfig GetNotificationInterfaceConfig() {
             5123538856297626140ll,
             8491238173783613346ll,
             14,
-            10,
-            false,
         };
     }
 
@@ -591,8 +603,6 @@ NotificationInterfaceConfig GetNotificationInterfaceConfig() {
         5308375338100058445ll,
         -2401892766147978065ll,
         14,
-        10,
-        false,
     };
 }
 
@@ -606,15 +616,15 @@ bool IsCurrentNotificationInterface(REFIID riid) {
     return riidParts[0] == config.iidPart1 && riidParts[1] == config.iidPart2;
 }
 
-void HandleVirtualDesktopChangedNotification() {
+void MarkDesktopStateDirty() {
     if (g_unloading) {
         return;
     }
 
-    int currentDesktopNumber = ReadCurrentDesktopNumberFromRegistry();
-    int previousDesktopNumber = g_currentDesktopNumber.exchange(currentDesktopNumber);
-    if (currentDesktopNumber != previousDesktopNumber) {
-        UpdateAllClockEntries(false);
+    // A generation keeps notifications arriving during a read from being lost.
+    g_desktopChangeGeneration.fetch_add(1);
+    if (g_desktopChangedEvent) {
+        SetEvent(g_desktopChangedEvent);
     }
 }
 
@@ -654,29 +664,15 @@ VirtualDesktopNotification_Release(VirtualDesktopNotificationObject* pThis) {
     return static_cast<ULONG>(std::max<LONG>(refCount, 0));
 }
 
-HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_NoOp() {
-    return S_OK;
-}
-
-HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_CurrentChanged(
+HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_StateChanged(
     VirtualDesktopNotificationObject*) {
-    HandleVirtualDesktopChangedNotification();
-    return S_OK;
-}
-
-HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_CurrentChangedWithMonitors(
-    VirtualDesktopNotificationObject*,
-    void*,
-    void*,
-    void*) {
-    HandleVirtualDesktopChangedNotification();
+    MarkDesktopStateDirty();
     return S_OK;
 }
 
 VirtualDesktopNotificationObject* CreateVirtualDesktopNotificationObject() {
     auto config = GetNotificationInterfaceConfig();
-    if (config.methodCount == 0 || config.currentChangedIndex < 0 ||
-        config.currentChangedIndex >= config.methodCount) {
+    if (config.methodCount < 3) {
         return nullptr;
     }
 
@@ -691,9 +687,13 @@ VirtualDesktopNotificationObject* CreateVirtualDesktopNotificationObject() {
         return nullptr;
     }
 
-    for (int i = 0; i < config.methodCount; ++i) {
+    // This mod is x64-only. As with the previous no-op slots, the callback
+    // ignores the additional integer/pointer arguments under the x64 ABI.
+    // Every notification invalidates state, including create/destroy/move/name
+    // and switch-completion events; no callback reads potentially stale data.
+    for (int i = 3; i < config.methodCount; ++i) {
         object->vtable[i] = reinterpret_cast<void*>(
-            &VirtualDesktopNotification_NoOp);
+            &VirtualDesktopNotification_StateChanged);
     }
 
     object->vtable[0] = reinterpret_cast<void*>(
@@ -702,13 +702,6 @@ VirtualDesktopNotificationObject* CreateVirtualDesktopNotificationObject() {
         &VirtualDesktopNotification_AddRef);
     object->vtable[2] = reinterpret_cast<void*>(
         &VirtualDesktopNotification_Release);
-    if (config.currentChangedHasMonitors) {
-        object->vtable[config.currentChangedIndex] = reinterpret_cast<void*>(
-            &VirtualDesktopNotification_CurrentChangedWithMonitors);
-    } else {
-        object->vtable[config.currentChangedIndex] = reinterpret_cast<void*>(
-            &VirtualDesktopNotification_CurrentChanged);
-    }
 
     return object;
 }
@@ -780,7 +773,8 @@ std::vector<GUID> ReadVirtualDesktopIds() {
         DWORD type = 0;
         auto buffer =
             ReadRegistryValue(HKEY_CURRENT_USER, path, L"VirtualDesktopIDs", &type);
-        if (type != REG_BINARY || buffer.size() < sizeof(GUID)) {
+        if (type != REG_BINARY || buffer.size() < sizeof(GUID) ||
+            buffer.size() % sizeof(GUID) != 0) {
             continue;
         }
 
@@ -819,31 +813,6 @@ bool ReadCurrentDesktopGuid(GUID* guid) {
     }
 
     return false;
-}
-
-int ReadCurrentDesktopNumberFromRegistry() {
-    auto desktopIds = ReadVirtualDesktopIds();
-    if (desktopIds.empty()) {
-        return 1;
-    }
-
-    GUID currentGuid{};
-    if (!ReadCurrentDesktopGuid(&currentGuid)) {
-        return 1;
-    }
-
-    for (size_t i = 0; i < desktopIds.size(); ++i) {
-        if (InlineIsEqualGUID(desktopIds[i], currentGuid)) {
-            return static_cast<int>(i + 1);
-        }
-    }
-
-    return 1;
-}
-
-int ReadDesktopCountFromRegistry() {
-    auto desktopIds = ReadVirtualDesktopIds();
-    return desktopIds.empty() ? 1 : static_cast<int>(desktopIds.size());
 }
 
 std::wstring ReadRegistryStringValue(HKEY root,
@@ -903,16 +872,81 @@ std::wstring ReadVirtualDesktopName(const GUID& desktopId) {
     return {};
 }
 
-std::vector<std::wstring> ReadVirtualDesktopNames() {
-    std::vector<std::wstring> names;
-    auto desktopIds = ReadVirtualDesktopIds();
-    names.reserve(desktopIds.size());
-
-    for (const auto& desktopId : desktopIds) {
-        names.push_back(ReadVirtualDesktopName(desktopId));
+bool ReadDesktopSnapshot(DesktopSnapshot* snapshot) {
+    DesktopSnapshot candidate;
+    candidate.desktopIds = ReadVirtualDesktopIds();
+    GUID currentGuid{};
+    if (candidate.desktopIds.empty() || !ReadCurrentDesktopGuid(&currentGuid)) {
+        return false;
     }
 
-    return names;
+    auto currentDesktop = std::find_if(
+        candidate.desktopIds.begin(), candidate.desktopIds.end(),
+        [&](const GUID& id) { return InlineIsEqualGUID(id, currentGuid); });
+    if (currentDesktop == candidate.desktopIds.end()) {
+        // Deletion can leave the current GUID and ordered IDs temporarily out
+        // of sync. Keep the previous snapshot rather than guessing desktop 1.
+        return false;
+    }
+
+    candidate.currentDesktopNumber =
+        static_cast<int>(currentDesktop - candidate.desktopIds.begin() + 1);
+    candidate.desktopNames.reserve(candidate.desktopIds.size());
+    for (const auto& desktopId : candidate.desktopIds) {
+        candidate.desktopNames.push_back(ReadVirtualDesktopName(desktopId));
+    }
+
+    // The registry values aren't transactional. Reject a read if the list or
+    // current GUID changed while collecting names; follow-up checks also catch
+    // valid-looking old state that hasn't reached the registry yet.
+    auto verifiedIds = ReadVirtualDesktopIds();
+    GUID verifiedCurrentGuid{};
+    if (verifiedIds.size() != candidate.desktopIds.size() ||
+        !std::equal(candidate.desktopIds.begin(), candidate.desktopIds.end(),
+                    verifiedIds.begin(),
+                    [](const GUID& left, const GUID& right) {
+                        return InlineIsEqualGUID(left, right);
+                    }) ||
+        !ReadCurrentDesktopGuid(&verifiedCurrentGuid) ||
+        !InlineIsEqualGUID(currentGuid, verifiedCurrentGuid)) {
+        return false;
+    }
+
+    *snapshot = std::move(candidate);
+    return true;
+}
+
+bool ReconcileDesktopSnapshot(uint64_t generation) {
+    DesktopSnapshot snapshot;
+    if (!ReadDesktopSnapshot(&snapshot)) {
+        return false;
+    }
+
+    bool changed;
+    {
+        std::lock_guard<std::mutex> lock(g_desktopSnapshotMutex);
+        if (g_unloading || generation != g_desktopChangeGeneration.load()) {
+            return false;
+        }
+
+        changed = snapshot.currentDesktopNumber !=
+                      g_desktopSnapshot.currentDesktopNumber ||
+                  snapshot.desktopNames != g_desktopSnapshot.desktopNames ||
+                  snapshot.desktopIds.size() != g_desktopSnapshot.desktopIds.size() ||
+                  !std::equal(snapshot.desktopIds.begin(), snapshot.desktopIds.end(),
+                              g_desktopSnapshot.desktopIds.begin(),
+                              [](const GUID& left, const GUID& right) {
+                                  return InlineIsEqualGUID(left, right);
+                              });
+        if (changed) {
+            g_desktopSnapshot = std::move(snapshot);
+        }
+    }
+
+    if (changed) {
+        UpdateAllClockEntries(false);
+    }
+    return true;
 }
 
 void LoadSettings() {
@@ -970,6 +1004,9 @@ void LoadSettings() {
         std::clamp(Wh_GetIntSetting(L"inactiveMarkerOpacity"), 0, 100);
     g_settings.pollIntervalMs = std::clamp(Wh_GetIntSetting(L"pollIntervalMs"), 0, 2000);
     g_pollIntervalMs.store(g_settings.pollIntervalMs);
+    g_settings.desktopChangeDebounceMs =
+        std::clamp(Wh_GetIntSetting(L"desktopChangeDebounceMs"), 0, 1000);
+    g_desktopChangeDebounceMs.store(g_settings.desktopChangeDebounceMs);
 }
 
 VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE module, UINT* length) {
@@ -1086,6 +1123,7 @@ bool RegisterVirtualDesktopNotificationsOnCurrentThread() {
     g_virtualDesktopNotificationObject = notificationObject;
     g_virtualDesktopNotificationCookie = cookie;
     g_virtualDesktopNotificationsRegistered = true;
+    MarkDesktopStateDirty();
     return true;
 }
 
@@ -1126,34 +1164,115 @@ DWORD WINAPI VirtualDesktopNotificationThreadProc(LPVOID) {
     if (FAILED(initHr)) {
         Wh_Log(L"Virtual desktop notification thread failed to initialize COM: hr=0x%08X",
                initHr);
-        if (g_notificationReadyEvent) {
-            SetEvent(g_notificationReadyEvent);
-        }
-        return 0;
+    } else {
+        RegisterVirtualDesktopNotificationsOnCurrentThread();
     }
 
-    RegisterVirtualDesktopNotificationsOnCurrentThread();
     if (g_notificationReadyEvent) {
         SetEvent(g_notificationReadyEvent);
     }
 
     if (g_notificationStopEvent) {
+        constexpr ULONGLONG kFollowUpIntervalMs = 100;
+        constexpr ULONGLONG kSettleWindowMs = 1000;
+        uint64_t observedGeneration = g_desktopChangeGeneration.load();
+        ULONGLONG burstStartedAt = 0;
+        ULONGLONG nextReconcileAt = GetTickCount64();
+        ULONGLONG settleUntil = nextReconcileAt + kSettleWindowMs;
+        ULONGLONG nextRegistrationAt = nextReconcileAt + 1000;
+        ULONGLONG nextPollAt = 0;
+        int previousPollInterval = -1;
+        bool debouncePending = false;
         bool stopping = false;
-        while (!stopping) {
-            if (!g_virtualDesktopNotificationsRegistered) {
+        HANDLE waitEvents[] = {g_notificationStopEvent, g_desktopChangedEvent};
+
+        while (!stopping && !g_unloading) {
+            ULONGLONG now = GetTickCount64();
+            if (SUCCEEDED(initHr) && !g_virtualDesktopNotificationsRegistered &&
+                now >= nextRegistrationAt) {
                 RegisterVirtualDesktopNotificationsOnCurrentThread();
+                now = GetTickCount64();
+                nextRegistrationAt = now + 1000;
             }
 
-            DWORD waitTimeout = g_virtualDesktopNotificationsRegistered ? INFINITE : 1000;
-            DWORD waitResult = MsgWaitForMultipleObjects(
-                1, &g_notificationStopEvent, FALSE, waitTimeout, QS_ALLINPUT);
+            uint64_t generation = g_desktopChangeGeneration.load();
+            if (generation != observedGeneration) {
+                observedGeneration = generation;
+                if (!debouncePending) {
+                    burstStartedAt = now;
+                }
+                ULONGLONG debounceMs = g_desktopChangeDebounceMs.load();
+                // Keep continuous bursts from postponing updates indefinitely.
+                nextReconcileAt = std::min(
+                    now + debounceMs,
+                    burstStartedAt + std::max<ULONGLONG>(debounceMs, 250));
+                settleUntil = now + debounceMs + kSettleWindowMs;
+                debouncePending = true;
+            }
+
+            int pollInterval = g_pollIntervalMs.load();
+            if (pollInterval != previousPollInterval) {
+                previousPollInterval = pollInterval;
+                nextPollAt = pollInterval > 0 ? now + pollInterval : 0;
+            }
+            if (nextPollAt && now >= nextPollAt) {
+                // Poll through this same worker. Polls don't reset the debounce
+                // or compete with notification updates using a separate cache.
+                if (!nextReconcileAt) {
+                    nextReconcileAt = now;
+                }
+                nextPollAt = now + pollInterval;
+            }
+
+            if (nextReconcileAt && now >= nextReconcileAt) {
+                bool valid = ReconcileDesktopSnapshot(observedGeneration);
+                now = GetTickCount64();
+                debouncePending = false;
+                nextReconcileAt = now < settleUntil
+                    ? std::min(now + kFollowUpIntervalMs, settleUntil)
+                    : 0;
+                if (!valid && !nextReconcileAt && !g_unloading &&
+                    observedGeneration == g_desktopChangeGeneration.load()) {
+                    Wh_Log(L"Desktop state did not settle; keeping the last valid indicator");
+                }
+                // Recheck the generation before waiting. An event received
+                // during reconciliation starts a fresh debounce on this pass.
+                if (observedGeneration != g_desktopChangeGeneration.load()) {
+                    continue;
+                }
+            }
+
+            ULONGLONG nextWakeAt = std::numeric_limits<ULONGLONG>::max();
+            if (SUCCEEDED(initHr) && !g_virtualDesktopNotificationsRegistered) {
+                nextWakeAt = nextRegistrationAt;
+            }
+            if (nextReconcileAt) {
+                nextWakeAt = std::min(nextWakeAt, nextReconcileAt);
+            }
+            if (nextPollAt) {
+                nextWakeAt = std::min(nextWakeAt, nextPollAt);
+            }
+            DWORD waitTimeout = INFINITE;
+            if (nextWakeAt != std::numeric_limits<ULONGLONG>::max()) {
+                waitTimeout = static_cast<DWORD>(std::min<ULONGLONG>(
+                    nextWakeAt > now ? nextWakeAt - now : 0, INFINITE - 1));
+            }
+
+            DWORD waitResult = MsgWaitForMultipleObjectsEx(
+                ARRAYSIZE(waitEvents), waitEvents, waitTimeout, QS_ALLINPUT,
+                MWMO_INPUTAVAILABLE);
             switch (waitResult) {
                 case WAIT_OBJECT_0:
                     stopping = true;
                     break;
-                case WAIT_OBJECT_0 + 1: {
+                case WAIT_OBJECT_0 + 1:
+                    break;
+                case WAIT_OBJECT_0 + 2: {
                     MSG msg;
-                    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                    // Bound message draining so a busy queue can't starve the
+                    // reconciliation deadline or unload request.
+                    for (int i = 0; i < 64 &&
+                         PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE); ++i) {
                         TranslateMessage(&msg);
                         DispatchMessageW(&msg);
                     }
@@ -1174,7 +1293,9 @@ DWORD WINAPI VirtualDesktopNotificationThreadProc(LPVOID) {
         UnregisterVirtualDesktopNotificationsOnCurrentThread();
     }
 
-    CoUninitialize();
+    if (SUCCEEDED(initHr)) {
+        CoUninitialize();
+    }
     return 0;
 }
 
@@ -1192,6 +1313,10 @@ bool EnsureVirtualDesktopNotificationThread() {
         if (g_notificationStopEvent) {
             CloseHandle(g_notificationStopEvent);
             g_notificationStopEvent = nullptr;
+        }
+        if (g_desktopChangedEvent) {
+            CloseHandle(g_desktopChangedEvent);
+            g_desktopChangedEvent = nullptr;
         }
     }
 
@@ -1213,11 +1338,23 @@ bool EnsureVirtualDesktopNotificationThread() {
         return false;
     }
 
+    g_desktopChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_desktopChangedEvent) {
+        Wh_Log(L"Failed to create desktop reconciliation event");
+        CloseHandle(g_notificationReadyEvent);
+        g_notificationReadyEvent = nullptr;
+        CloseHandle(g_notificationStopEvent);
+        g_notificationStopEvent = nullptr;
+        return false;
+    }
+
     g_notificationThread = CreateThread(nullptr, 0,
                                         VirtualDesktopNotificationThreadProc,
                                         nullptr, 0, nullptr);
     if (!g_notificationThread) {
         Wh_Log(L"Failed to create virtual desktop notification thread");
+        CloseHandle(g_desktopChangedEvent);
+        g_desktopChangedEvent = nullptr;
         CloseHandle(g_notificationReadyEvent);
         g_notificationReadyEvent = nullptr;
         CloseHandle(g_notificationStopEvent);
@@ -1240,7 +1377,8 @@ void StopVirtualDesktopNotificationThread() {
     }
 
     if (g_notificationThread) {
-        WaitForSingleObject(g_notificationThread, 3000);
+        // The worker must finish before its event handles or mod code go away.
+        WaitForSingleObject(g_notificationThread, INFINITE);
         CloseHandle(g_notificationThread);
         g_notificationThread = nullptr;
     }
@@ -1253,6 +1391,10 @@ void StopVirtualDesktopNotificationThread() {
     if (g_notificationStopEvent) {
         CloseHandle(g_notificationStopEvent);
         g_notificationStopEvent = nullptr;
+    }
+    if (g_desktopChangedEvent) {
+        CloseHandle(g_desktopChangedEvent);
+        g_desktopChangedEvent = nullptr;
     }
 }
 
@@ -1839,12 +1981,12 @@ void ApplySeparateIndicator(const ClockEntryPtr& entry,
 void EnsureReservedWidth(const ClockEntryPtr& entry,
                          Controls::TextBlock targetTextBlock,
                          const std::wstring& baseText,
+                         int desktopCount,
                          const std::vector<std::wstring>& desktopNames) {
     if (!targetTextBlock) {
         return;
     }
 
-    int desktopCount = ReadDesktopCountFromRegistry();
     double widestWidth = 0;
 
     if (g_settings.indicatorMode == IndicatorMode::Markers) {
@@ -1925,12 +2067,17 @@ void ApplyIndicator(const ClockEntryPtr& entry) {
         return;
     }
 
-    int currentDesktopNumber = g_currentDesktopNumber.load();
-    int desktopCount = ReadDesktopCountFromRegistry();
-    std::vector<std::wstring> desktopNames =
-        g_settings.indicatorMode == IndicatorMode::DesktopName
-            ? ReadVirtualDesktopNames()
-            : std::vector<std::wstring>{};
+    DesktopSnapshot snapshot;
+    {
+        std::lock_guard<std::mutex> lock(g_desktopSnapshotMutex);
+        snapshot = g_desktopSnapshot;
+    }
+    if (snapshot.desktopIds.empty()) {
+        return;
+    }
+    int currentDesktopNumber = snapshot.currentDesktopNumber;
+    int desktopCount = static_cast<int>(snapshot.desktopIds.size());
+    const auto& desktopNames = snapshot.desktopNames;
 
     std::lock_guard<std::mutex> lock(entry->mutex);
 
@@ -1970,7 +2117,7 @@ void ApplyIndicator(const ClockEntryPtr& entry) {
                                  currentDesktopNumber, desktopCount,
                                  desktopNames);
         EnsureReservedWidth(entry, dateTextBlock, entry->baseDateText,
-                            desktopNames);
+                            desktopCount, desktopNames);
         EnsureStableTextAlignment(entry, dateTextBlock);
         SetIndicatorTextBlockContent(dateTextBlock, entry->baseDateText, layout);
         entry->lastAppliedSuffix = layout.renderedSuffix;
@@ -1980,7 +2127,7 @@ void ApplyIndicator(const ClockEntryPtr& entry) {
                                  currentDesktopNumber, desktopCount,
                                  desktopNames);
         EnsureReservedWidth(entry, timeTextBlock, entry->baseTimeText,
-                            desktopNames);
+                            desktopCount, desktopNames);
         EnsureStableTextAlignment(entry, timeTextBlock);
         SetIndicatorTextBlockContent(timeTextBlock, entry->baseTimeText, layout);
         entry->lastAppliedSuffix = layout.renderedSuffix;
@@ -2030,8 +2177,17 @@ void RestoreClockText(const ClockEntryPtr& entry) {
 }
 
 void DispatchToEntry(const ClockEntryPtr& entry, bool captureBaseText) {
-    auto dateTextBlock = entry->dateTextBlock.get();
-    auto timeTextBlock = entry->timeTextBlock.get();
+    winrt::weak_ref<Controls::TextBlock> dateReference;
+    winrt::weak_ref<Controls::TextBlock> timeReference;
+    {
+        // AddOrGetClockEntry replaces these references under the same mutex.
+        std::lock_guard<std::mutex> lock(g_clockEntriesMutex);
+        dateReference = entry->dateTextBlock;
+        timeReference = entry->timeTextBlock;
+    }
+
+    auto dateTextBlock = dateReference.get();
+    auto timeTextBlock = timeReference.get();
     auto dispatchSource = dateTextBlock ? dateTextBlock : timeTextBlock;
     if (!dispatchSource) {
         return;
@@ -2058,8 +2214,16 @@ void DispatchToEntry(const ClockEntryPtr& entry, bool captureBaseText) {
 }
 
 void DispatchRestoreToEntry(const ClockEntryPtr& entry) {
-    auto dateTextBlock = entry->dateTextBlock.get();
-    auto timeTextBlock = entry->timeTextBlock.get();
+    winrt::weak_ref<Controls::TextBlock> dateReference;
+    winrt::weak_ref<Controls::TextBlock> timeReference;
+    {
+        std::lock_guard<std::mutex> lock(g_clockEntriesMutex);
+        dateReference = entry->dateTextBlock;
+        timeReference = entry->timeTextBlock;
+    }
+
+    auto dateTextBlock = dateReference.get();
+    auto timeTextBlock = timeReference.get();
     auto dispatchSource = dateTextBlock ? dateTextBlock : timeTextBlock;
     if (!dispatchSource) {
         return;
@@ -2406,71 +2570,12 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR libFileName,
     return module;
 }
 
-DWORD WINAPI DesktopPollThreadProc(LPVOID) {
-    int lastDesktopNumber = ReadCurrentDesktopNumberFromRegistry();
-    g_currentDesktopNumber.store(lastDesktopNumber);
-
-    while (WaitForSingleObject(g_stopEvent, g_pollIntervalMs.load()) == WAIT_TIMEOUT) {
-        int desktopNumber = ReadCurrentDesktopNumberFromRegistry();
-        if (desktopNumber != lastDesktopNumber) {
-            lastDesktopNumber = desktopNumber;
-            g_currentDesktopNumber.store(desktopNumber);
-            UpdateAllClockEntries(false);
-        }
-    }
-
-    return 0;
-}
-
-bool StartDesktopPollThread() {
-    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) {
-        Wh_Log(L"Failed to create desktop poll stop event");
-        return false;
-    }
-
-    g_pollThread = CreateThread(nullptr, 0, DesktopPollThreadProc, nullptr, 0, nullptr);
-    if (!g_pollThread) {
-        CloseHandle(g_stopEvent);
-        g_stopEvent = nullptr;
-        return false;
-    }
-    return true;
-}
-
-void StopDesktopPollThread() {
-    if (g_stopEvent) {
-        SetEvent(g_stopEvent);
-    }
-
-    if (g_pollThread) {
-        WaitForSingleObject(g_pollThread, 3000);
-        CloseHandle(g_pollThread);
-        g_pollThread = nullptr;
-    }
-
-    if (g_stopEvent) {
-        CloseHandle(g_stopEvent);
-        g_stopEvent = nullptr;
-    }
-}
-
 void EnsureDesktopChangeTracking() {
     bool notificationsRegistered = EnsureVirtualDesktopNotificationThread();
-
-    if (g_settings.pollIntervalMs <= 0) {
-        if (g_pollThread || g_stopEvent) {
-            StopDesktopPollThread();
-        }
-    } else if (!g_pollThread && !g_stopEvent) {
-        if (!StartDesktopPollThread()) {
-            Wh_Log(L"Failed to start desktop poll thread");
-        }
-    }
-
     if (!notificationsRegistered && g_settings.pollIntervalMs <= 0) {
-        Wh_Log(L"Desktop change tracking has no active update mechanism");
+        Wh_Log(L"Desktop notifications unavailable; enable polling for fallback tracking");
     }
+    MarkDesktopStateDirty();
 }
 
 BOOL Wh_ModInit() {
@@ -2482,7 +2587,9 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    g_currentDesktopNumber.store(ReadCurrentDesktopNumberFromRegistry());
+    // Populate an initial valid snapshot; the worker retries if Explorer is
+    // currently changing desktops or the registry isn't ready yet.
+    ReconcileDesktopSnapshot(g_desktopChangeGeneration.load());
 
     HookExplorerExeSymbols();
 
@@ -2534,7 +2641,6 @@ void Wh_ModAfterInit() {
 void Wh_ModBeforeUninit() {
     g_unloading = true;
     StopVirtualDesktopNotificationThread();
-    StopDesktopPollThread();
     RestoreAllClockEntries();
     Sleep(200);
 }
