@@ -2525,7 +2525,7 @@ bool IsExplorerGroup(void *group) {
 }
 
 void KeepExplorerFirstInList(std::vector<DockItemData> &apps) {
-  if (!g_settings.explorerFirst || g_dragging)
+  if (!g_settings.explorerFirst)
     return;
   for (size_t i = 0; i < apps.size(); i++) {
     if (apps[i].isExplorer) {
@@ -2683,7 +2683,30 @@ void SyncDockItems(DockView &v) {
       }
     }
   }
+  std::wstring dragKey;
+  if (g_dragging && g_dragView == &v && g_dragIndex >= 0 &&
+      g_dragIndex < (int)v.items.size()) {
+    dragKey = v.items[g_dragIndex].key;
+  }
   v.items = std::move(next);
+  if (!dragKey.empty()) {
+    int updatedIdx = -1;
+    for (int i = 0; i < (int)v.items.size(); i++) {
+      if (v.items[i].key == dragKey) {
+        updatedIdx = i;
+        break;
+      }
+    }
+    if (updatedIdx >= 0) {
+      g_dragIndex = updatedIdx;
+    } else {
+      g_dragging = false;
+      g_dragView = nullptr;
+      g_dragIndex = -1;
+      if (v.dockHwnd && GetCapture() == v.dockHwnd)
+        ReleaseCapture();
+    }
+  }
   v.needsIconSync = false;
 
   size_t n = v.items.size();
@@ -4747,13 +4770,15 @@ void DestroyPreviewShelf() {
   if (HWND mw = g_modWindow)
     KillTimer(mw, kPreviewWatchTimer);
   HidePreviewShelf(true);
-  g_preview.bitmaps.clear();
+  g_preview.bitmaps = {};
+  g_preview.cards.clear();
+  g_preview.cards.shrink_to_fit();
   g_preview.surface.Release();
   if (HWND w = g_preview.hwnd) {
     g_preview.hwnd = nullptr;
     DestroyWindow(w);
   }
-  g_previewCardIcons.clear();
+  g_previewCardIcons = {};
 }
 
 void ShowMacPreviewForGroup(DockView const &v, DockItemData const &item,
@@ -5945,7 +5970,9 @@ void DestroyPowerPanel() {
     DestroyWindow(w);
   }
   g_power.entries.clear();
+  g_power.entries.shrink_to_fit();
   g_power.itemRects.clear();
+  g_power.itemRects.shrink_to_fit();
 }
 
 bool IsCursorOverPowerPanel(POINT pt) {
