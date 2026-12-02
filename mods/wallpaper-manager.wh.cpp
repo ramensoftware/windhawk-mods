@@ -3774,9 +3774,10 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
       return seekAbs(std::min(endPos, getPos() + 4));
     if (wire == 2) {
       uint64_t len = 0;
+      if (!readVarintF(len))
+        return false;
       const int64_t cur = getPos();
-      if (!readVarintF(len) || cur < 0 || cur > endPos ||
-          len > (uint64_t)(endPos - cur))
+      if (cur < 0 || cur > endPos || len > (uint64_t)(endPos - cur))
         return false;
       return seekAbs(cur + (int64_t)len);
     }
@@ -3925,8 +3926,10 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
     const uint64_t fn = tag >> 3, wt = tag & 7;
     if (fn == 7 && wt == 2) {
       uint64_t glen = 0;
+      if (!readVarintF(glen))
+        break;
       const int64_t curPos = getPos();
-      if (!readVarintF(glen) || curPos < 0 || curPos > fsz.QuadPart)
+      if (curPos < 0 || curPos > fsz.QuadPart)
         break;
       const uint64_t rem = (uint64_t)(fsz.QuadPart - curPos);
       const int64_t gEnd = curPos + (int64_t)std::min(glen, rem);
@@ -3938,12 +3941,14 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
         const uint64_t gfn = gtag >> 3, gwt = gtag & 7;
         if ((gfn == 11 || gfn == 12) && gwt == 2) {
           uint64_t vlen = 0;
+          if (!readVarintF(vlen))
+            break;
           const int64_t vCur = getPos();
-          if (!readVarintF(vlen) || vCur < 0 || vCur > gEnd)
+          if (vCur < 0 || vCur > gEnd)
             break;
           if (vlen > 65536) {
-            const uint64_t vRem = (uint64_t)(gEnd - getPos());
-            if (vlen > vRem || !seekAbs(getPos() + (int64_t)vlen))
+            const uint64_t vRem = (uint64_t)(gEnd - vCur);
+            if (vlen > vRem || !seekAbs(vCur + (int64_t)vlen))
               break;
             continue;
           }
@@ -16841,7 +16846,9 @@ void SubjectEditorRunAuto(SubjectEditorState &st) {
                      L"Brush & Lasso work directly")
         : mPath.empty()
             ? L"Pure C++ auto-detect \u2014 Brush/Lasso active (add .onnx for AI)"
-            : L"Pure C++ auto-detect \u2014 ONNX Runtime not available";
+            : (IsOrtRuntimeAvailable()
+                   ? L"Pure C++ auto-detect \u2014 ONNX model inference failed"
+                   : L"Pure C++ auto-detect \u2014 ONNX Runtime not available");
   }
   SubjectEditorUpdateMaskPrev(st);
 }
@@ -17746,6 +17753,9 @@ LRESULT CALLBACK MessageProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
   case WM_APP_RELOAD:
     LoadConfig();
+    if (UsesSubject(g_cfg.transition)) {
+      EnsureSubCutModelAsync();
+    }
     RegisterHotkeys();
     LiveManager_OnSettingsChanged();
     LiveManager_WakeAll();
