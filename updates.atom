@@ -2,12 +2,60 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T10:00:56.000Z</updated>
+    <updated>2026-12-02T11:03:05.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Dark Mode for NVIDIA Control Panel 1.7]]></title>
+        <id>https://windhawk.net/mods/nvidia-control-panel-dark-mode#9dfb3fb0e2e20f74576a8f8481eaeee2de9cbfbc</id>
+        <link href="https://windhawk.net/mods/nvidia-control-panel-dark-mode"/>
+        <updated>2026-12-02T11:03:05.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Apply or restore the theme while NVIDIA Control Panel is open. The panel now restores its original control colors when the mod is disabled.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Nottstalgic</name>
+            <uri>https://github.com/Nottstalgic</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Remove Shortcut Arrow Icons 2.0.2]]></title>
+        <id>https://windhawk.net/mods/remove-shortcut-arrows#2392dba95d6cb842b7d3aff712994c0d3a1c9867</id>
+        <link href="https://windhawk.net/mods/remove-shortcut-arrows"/>
+        <updated>2026-12-02T11:02:59.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Keep shortcut arrows hidden after installing software or creating new desktop shortcuts</li>
+<li>Verify overlay state before refreshing to avoid redundant desktop repaints</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Desktop Festive Lights 1.0.1]]></title>
+        <id>https://windhawk.net/mods/desktop-festive-lights#22c487c49afcc44f6229dbce6489de23612aba49</id>
+        <link href="https://windhawk.net/mods/desktop-festive-lights"/>
+        <updated>2026-12-02T11:02:53.000Z</updated>
+        <content type="html"><![CDATA[<h1>Desktop Festive Lights</h1>
+<p>Simple desktop fairy lights with options for pattern, opacity, spacing, animation speed, reflection and intensity.
+You can also choose to show at the desktop level, behind icons and open windows, or always-on-top,
+which will show on top of open windows but won't interfere with any mouse actions.</p>
+<p><img src="https://raw.githubusercontent.com/mwalker212/windhawk-assets/refs/heads/main/christmas-lights.gif" alt="Screenshot"></p>
+<p>Tested on Windows 11 26H2 build 26300.10075.</p>
+<h2>Credits</h2>
+<p>Desktop wallpaper layer discovery and DirectComposition multi-monitor overlay architecture inspired by <a href="https://github.com/mikybuilds/desktop-snowfall">Desktop Weather</a> by <a href="https://github.com/mikybuilds">mikybuilds</a>.</p>
+]]></content>
+        <author>
+            <name>mwalker212</name>
+            <uri>https://github.com/mwalker212</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 7/8.1 Location Settings Applet Restorer 1.0.0]]></title>
         <id>https://windhawk.net/mods/win81-location-settings-restorer#db1ee8054837d931e3a2b8ae51f5b82f4f083000</id>
@@ -437,83 +485,6 @@ nested folder levels, automatically adapting to light and dark themes
         <author>
             <name>EDM115</name>
             <uri>https://github.com/EDM115</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[ZoneShift - Per-App Timezone Spoofer 1.0.1]]></title>
-        <id>https://windhawk.net/mods/zoneshift#16114a389ea1d264cbe3f46d7e7bbfd1c0ff79ee</id>
-        <link href="https://windhawk.net/mods/zoneshift"/>
-        <updated>2026-12-01T11:04:56.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Optimize description and in-mod documentation for Wallpaper Engine live clocks and day/night cycles.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chrome MRU Ctrl+Tab 1.0.0]]></title>
-        <id>https://windhawk.net/mods/chrome-mru-ctrl-tab#3c8fdd079c1f78a4c7a84b36f24a071f9dd2ceff</id>
-        <link href="https://windhawk.net/mods/chrome-mru-ctrl-tab"/>
-        <updated>2026-12-01T11:04:49.000Z</updated>
-        <content type="html"><![CDATA[<h1>Chrome MRU Ctrl+Tab</h1>
-<p>Makes <strong>Ctrl+Tab</strong> in Google Chrome behave like Firefox's &quot;Ctrl+Tab cycles
-through tabs in recently used order&quot;:</p>
-<ul>
-<li><strong>Ctrl+Tab</strong> (quick press &amp; release) jumps back to the previously active
-tab. Pressing it again jumps back again, so you can toggle between your two
-latest tabs (e.g. 2 ⇄ 3).</li>
-<li><strong>Hold Ctrl and press Tab repeatedly</strong> to go further back in history
-(3 → 2 → 1 …). Releasing Ctrl makes the chosen tab the most recent one.</li>
-<li><strong>Ctrl+Shift+Tab</strong> walks the same list in the opposite direction.</li>
-</ul>
-<p>History is kept per browser window.</p>
-<h2>How it works</h2>
-<p>The mod runs in its own Windhawk process and isn't injected into the browser.
-A low-level keyboard hook intercepts Ctrl+Tab while a browser window is in the
-foreground. Tabs are read and activated through Windows UI Automation. The
-active tab is sampled whenever the window title changes (Chrome shows the
-active tab's title there), with periodic polling as a fallback.</p>
-<p>If the tab strip can't be read (e.g. DevTools or app windows), the original
-Ctrl+Tab is passed through, so the browser's default behavior is kept there.</p>
-<h2>Other browsers</h2>
-<p>Chrome is the only browser enabled by default. Other Chromium-based browsers
-(<code>msedge.exe</code>, <code>brave.exe</code>, <code>vivaldi.exe</code>…) can be added in the settings,
-but they haven't been tested.</p>
-<h2>Notes</h2>
-<ul>
-<li>Using UI Automation makes the browser enable its accessibility support,
-which can cost extra CPU and memory, especially on heavy pages.</li>
-</ul>
-]]></content>
-        <author>
-            <name>isousluer</name>
-            <uri>https://github.com/isousluer</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Dark Mode for NVIDIA Control Panel 1.6]]></title>
-        <id>https://windhawk.net/mods/nvidia-control-panel-dark-mode#b196eb962d97189576743a9d19a161facf6e210a</id>
-        <link href="https://windhawk.net/mods/nvidia-control-panel-dark-mode"/>
-        <updated>2026-12-01T11:04:43.000Z</updated>
-        <content type="html"><![CDATA[<h1>Dark Mode for NVIDIA Control Panel</h1>
-<p>Applies a dark palette to the classic NVIDIA Control Panel. The home page,
-navigation tree, menu bar, settings lists, sliders, scroll bars, and tooltips
-use dark backgrounds. The mod preserves the reference image on the desktop
-color settings page and the 3D preview.</p>
-<p><img src="https://raw.githubusercontent.com/nghtwre-crypto/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png" alt="Manage Display Mode in the dark NVIDIA Control Panel"></p>
-<p>Enable the mod and open NVIDIA Control Panel. If the panel was already open,
-close and reopen it if a page still uses its old colors. To return to the
-original appearance, disable the mod and reopen the panel.</p>
-<p>Tested with the English interface of NVIDIA Control Panel 8.1.969.0 on
-Windows 11 x64. Other versions and languages may render some controls
-differently. This is a community project. Ongoing support is not guaranteed.</p>
-]]></content>
-        <author>
-            <name>nghtwre-crypto</name>
-            <uri>https://github.com/nghtwre-crypto</uri>
         </author>
     </entry>
 </feed>

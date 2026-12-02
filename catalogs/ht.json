@@ -5087,6 +5087,30 @@
         "version": "7.7"
       }
     },
+    "desktop-festive-lights": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796209373000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796209373000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "mwalker212",
+        "compilerOptions": "-ld2d1 -ld3d11 -ldcomp -ldwmapi -luser32 -lshell32 -lwtsapi32 -lshcore",
+        "description": "Animated festive lights around all monitors, sitting behind desktop icons or on top of all windows.",
+        "github": "https://github.com/mwalker212",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Desktop Festive Lights",
+        "version": "1.0.1"
+      }
+    },
     "desktop-icon-arrangement": {
       "details": {
         "defaultSorting": 830,
@@ -14273,23 +14297,23 @@
         "ratingUsers": 1,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796123083000,
+        "updated": 1796209385000,
         "users": 19
       },
       "metadata": {
         "architecture": [
           "x86-64"
         ],
-        "author": "nghtwre-crypto",
+        "author": "Nottstalgic",
         "compilerOptions": "-lgdi32 -ldwmapi -lcomctl32 -luxtheme",
         "description": "Gives the classic NVIDIA Control Panel a dark interface, including its settings pages, menu bar, and tooltips.",
-        "github": "https://github.com/nghtwre-crypto",
+        "github": "https://github.com/Nottstalgic",
         "include": [
           "nvcplui.exe"
         ],
         "license": "MIT",
         "name": "Dark Mode for NVIDIA Control Panel",
-        "version": "1.6"
+        "version": "1.7"
       }
     },
     "nvidia-control-panel-missing-dialog-hider": {
@@ -16405,19 +16429,19 @@
         "ratingUsers": 18,
         "reviews": 0,
         "trendingSorting": 5.6484959914518535,
-        "updated": 1795424611000,
+        "updated": 1796209379000,
         "users": 711
       },
       "metadata": {
         "author": "Dev-StudioCode",
-        "compilerOptions": "-lgdi32 -lcomctl32",
+        "compilerOptions": "-lgdi32 -lcomctl32 -lshell32",
         "description": "Removes shortcut arrow icons from desktop and File Explorer cleanly in memory.",
         "github": "https://github.com/Dev-StudioCode",
         "include": [
           "explorer.exe"
         ],
         "name": "Remove Shortcut Arrow Icons",
-        "version": "2.0.1"
+        "version": "2.0.2"
       }
     },
     "remove-spotlight-shortcut": {

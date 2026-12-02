@@ -396,34 +396,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4501889a1f06726dc7e0d6238893b1eb7aa08782/mods/desktop-column-anchor.wh.cpp"
       }
     },
-    "desktop-festive-lights": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1796123461641,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796123461641,
-        "users": 1
-      },
-      "metadata": {
-        "author": "mwalker212",
-        "compilerOptions": "-ld2d1 -ld3d11 -ldcomp -ldwmapi -luser32 -lshell32 -lwtsapi32 -lshcore",
-        "description": "Animated festive lights around all monitors, sitting behind desktop icons or on top of all windows.",
-        "github": "https://github.com/mwalker212",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Desktop Festive Lights",
-        "version": "1.0.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8192",
-      "source": {
-        "sha256": "4f9147499a217453ff0a847685839ce64b690ab38709acb47f361f4f32945973",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1f58962566271c562bbf4ec24c4bdb5131c3ce4d/mods/desktop-festive-lights.wh.cpp"
-      }
-    },
     "desktop-media-glass-mod": {
       "details": {
         "defaultSorting": 0,

@@ -1,3 +1,8 @@
+## 2.0.2 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/2392dba95d6cb842b7d3aff712994c0d3a1c9867/mods/remove-shortcut-arrows.wh.cpp))
+
+* Keep shortcut arrows hidden after installing software or creating new desktop shortcuts
+* Verify overlay state before refreshing to avoid redundant desktop repaints
+
 ## 2.0.1 ([Nov 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7a68f9db4ab7ce1f00951688c7381b9b3cc99de3/mods/remove-shortcut-arrows.wh.cpp))
 
 * **Fix Desktop Startup Crash:** Defer icon refresh until desktop view initialization completes to prevent startup crashes on certain Windows 11 builds (thanks to @DavidHiFi).
