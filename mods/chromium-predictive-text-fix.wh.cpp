@@ -61,30 +61,33 @@ ARM64) without maintaining a fixed app list:
 // ==WindhawkModSettings==
 /*
 - additionalModules:
-  - Qt6WebEngineCore.dll
-  - Qt5WebEngineCore.dll
-  - browser.dll
+  - ""
   $name: Additional modules or executables
   $description: >-
     Optional EXE or DLL names (or wildcards like custom*.dll) to scan even if
-    they do not expose standard Chromium/CEF exports.
+    they do not expose standard Chromium/CEF exports. Click "+" to add entries.
 - scanAllLargeModules: false
   $name: Scan all large modules
   $description: >-
     Fallback mode: scan any loaded EXE or DLL at or above the minimum size
-    below even if it lacks Chromium/CEF exports. Leave off unless a stripped
-    Chromium fork is not detected automatically.
+    below even if it lacks Chromium/CEF exports. Note: enabling this scans
+    every large module on DLL load, which can add noticeable delay in unrelated
+    apps; leave off unless a stripped Chromium fork is not detected.
 - minLargeModuleSizeMB: 8
   $name: Minimum size for large-module fallback (MB)
   $description: Minimum image size in megabytes when "Scan all large modules" is enabled (1-1024).
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
+
 #include <stdint.h>
 #include <string.h>
 #include <windows.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cwctype>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -175,15 +178,6 @@ std::vector<PatchedFeature> g_patchedFeatures;
 PVOID g_dllNotifyCookie = nullptr;
 LdrUnregisterDllNotification_t g_pLdrUnregisterDllNotification = nullptr;
 
-std::wstring TakeSettingString(PCWSTR value) {
-    if (!value) {
-        return {};
-    }
-    std::wstring result(value);
-    Wh_FreeStringSetting(value);
-    return result;
-}
-
 std::wstring TrimWhitespace(const std::wstring& s) {
     size_t first = s.find_first_not_of(L" \t\r\n");
     if (first == std::wstring::npos) {
@@ -197,25 +191,14 @@ void LoadSettings() {
     ModSettings loaded;
 
     for (int i = 0;; ++i) {
-        std::wstring entry =
-            TakeSettingString(Wh_GetStringSetting(L"additionalModules[%d]", i));
-        if (entry.empty()) {
+        auto setting =
+            WindhawkUtils::StringSetting::make(L"additionalModules[%d]", i);
+        if (!*setting.get()) {
             break;
         }
-
-        size_t pos = 0;
-        while (pos <= entry.size()) {
-            size_t sep = entry.find(L';', pos);
-            std::wstring part = TrimWhitespace(
-                sep == std::wstring::npos ? entry.substr(pos)
-                                          : entry.substr(pos, sep - pos));
-            if (!part.empty()) {
-                loaded.additionalModules.push_back(std::move(part));
-            }
-            if (sep == std::wstring::npos) {
-                break;
-            }
-            pos = sep + 1;
+        std::wstring part = TrimWhitespace(setting.get());
+        if (!part.empty()) {
+            loaded.additionalModules.push_back(std::move(part));
         }
     }
 
@@ -873,7 +856,13 @@ void ScanLoadedModules() {
             size_t count = needed / sizeof(HMODULE);
             if (count <= modules.size()) {
                 for (size_t i = 0; i < count; ++i) {
-                    TryPatchModule(modules[i], nullptr, nullptr);
+                    HMODULE ref = nullptr;
+                    if (GetModuleHandleExW(
+                            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                            reinterpret_cast<LPCWSTR>(modules[i]), &ref)) {
+                        TryPatchModule(ref, nullptr, nullptr);
+                        FreeLibrary(ref);
+                    }
                 }
                 return;
             }
@@ -922,7 +911,17 @@ void Wh_ModUninit() {
     }
 
     for (const PatchedFeature& item : toRestore) {
-        UpdateFeatureState(item.pDefaultState, item.pCachedFlags, 0, 1);
+        HMODULE ref = nullptr;
+        if (GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                reinterpret_cast<LPCWSTR>(
+                    const_cast<const LONG*>(item.pDefaultState)),
+                &ref)) {
+            if (ref == item.mod) {
+                UpdateFeatureState(item.pDefaultState, item.pCachedFlags, 0, 1);
+            }
+            FreeLibrary(ref);
+        }
     }
 }
 
