@@ -17492,20 +17492,20 @@
         "ratingUsers": 46,
         "reviews": 0,
         "trendingSorting": -0.36061052756513257,
-        "updated": 1787157635000,
+        "updated": 1796213083000,
         "users": 988
       },
       "metadata": {
         "author": "Lone",
-        "compilerOptions": "-ldwmapi -luxtheme -lgdi32 -lshlwapi -loleaut32 -lole32 -lcomctl32 -lgdiplus -lversion",
-        "description": "Replaces the default Alt+Tab with a lightweight window switcher inspired by ExplorerPatcher's Simple Window Switcher",
+        "compilerOptions": "-ldwmapi -luxtheme -lgdi32 -lshlwapi -loleaut32 -lole32 -lcomctl32 -lgdiplus -lversion -lwinmm -ladvapi32 -lmsimg32 -lhid -lruntimeobject -lsecur32",
+        "description": "Customizable Alt+Tab replacement with live previews, application grouping, multiple layouts, animations, and precision touchpad controls",
         "github": "https://github.com/Louis047",
         "include": [
           "windhawk.exe",
           "explorer.exe"
         ],
-        "name": "Simple Window Switcher",
-        "version": "2.1"
+        "name": "WindowSwitcher++",
+        "version": "3.0"
       }
     },
     "siri-plus-launchpad": {

@@ -1,3 +1,66 @@
+## 3.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/86fb8af08922a4c90d9b847751f0fb63f9bed7b4/mods/simple-window-switcher.wh.cpp))
+
+Version 3.0 (from 2.1). The mod is renamed to WindowSwitcher++.
+
+**New features**
+- Layout selector with three layouts: Default, Badge (macOS-style, replaces the old Badge toggle) and Dock.
+- Dock layout: application-icon strip with an optional central live preview, configurable icon size, spacing, placement, padding, close-button and group-indicator positions, and an optional paged grid view with opt-in centering of partial rows. Grid view by @Asteski.
+- Animations for entrance, exit, selection, hover and overflow scrolling, following Windows' animation setting.
+- Precision-touchpad gestures: three-finger invocation and navigation, optional upward sticky mode, tap to select, group drill-in/out, and two-finger tap to close the selected entry.
+- Optional full-screen backdrop blur from a desktop snapshot or the wallpaper.
+- Optional Desktop item with a live desktop preview.
+- Custom Header rules can match window titles as well as programs (by executable name, full path or file description), with separate light and dark theme icons. Web apps installed from Edge or Chrome get their own group, name and icon instead of joining the browser. By @Asteski. Path and description matching by @coxymla.
+- Rapid switching, drag-to-cancel, Xbox Mode exclusion, minimized-window indicator styles, and more appearance options (padding, icon sizes, hover effects, borders, close buttons, corner radii) with Windows 10/11 defaults.
+- Corners use the published radius and per-corner properties from the Custom Window Corner Radius mod on regular and portable Windhawk installs, including zero radii. Older builds that lack the properties retain the settings fallback.
+- Live thumbnails have real, smooth rounded corners on every background material on Windows 11.
+- The switcher, thumbnail, task border, close button, group indicator, and badge icon background support custom uniform and per-corner radii. The close button has its own settings.
+- Mica Alt background material (Windows 11 22H2 and newer).
+- Material Tuning on Windows 11: tint color, tint opacity and luminosity opacity for Mica, Mica Alt and Acrylic, set per color scheme. 
+
+**Improvements**
+- Rounded live thumbnails over Acrylic and rounded Acrylic backdrops on Windows 10 x64 build 19044.
+- Sharper live Desktop thumbnails on Windows 11.
+- Alt+Backtick same-app cycling expands the current application's group.
+- Always-on-Top and recent-use ordering stay accurate when shell activation notifications are missed.
+- Closing a window waits for it to actually close: entries that show a save prompt stay, a cancelled prompt is not closed again, and in sticky mode a separate prompt dialog is brought forward.
+- Faster, more reliable minimized-window restore and activation, including elevated windows.
+- Confirmed selections use Windows Animations for switching and minimized-window restoration when its restore protocol is available.
+- Added Genie restore support for WinMac Dock 1.1.0 with a compatible MacOS Minimize Animation build. The Dock capability check and target-window restore command were adapted from [Asteski](https://github.com/Asteski)'s contribution. Windows Animations retains priority when available.
+- Live list updates while the switcher is open, and lower idle overhead (window events are watched only while needed).
+- Dock layout: the switcher keeps one size while navigating; each preview is fitted and centered inside a fixed preview box sized from the preview height and the monitor's shape.
+- Up/Down and touchpad up/down navigation keep their column across rows of different sizes and when the view scrolls.
+- New Layout Resize Animation toggle: layout resizes (group expand, window close, Dock navigation) no longer animate when the other animation toggles are off.
+- The material drawn by the switcher for custom corner radii now matches Windows' own Mica and Acrylic exactly.
+- Readme rewritten, with screenshots for every layout.
+- Mod doesn't require an explorer restart to apply changes anymore to switch between the custom and native switcher seamlessly.
+
+**Fixes**
+- A sticky three-finger tap works after a keyboard Alt+Tab session.
+- Alt+Backtick passes through correctly when Xbox Mode exclusion applies.
+- Explorer owns all six Tab shortcuts, which prevents the mod from competing with native shortcut registration.
+- Keyboard shortcuts dismiss Windows 11 Notification Center when opening the switcher. Alt+Tab from the desktop starts on the expected entry.
+- Sticky keyboard sessions take focus after the modifiers are released, so Escape and selection keys reach the switcher.
+- Alt+Tab stays with Windows while native Task View owns focus.
+- Fixed legacy masked app icons losing black or colored pixels on light, transparent, and native backdrop surfaces.
+- Keyboard shortcuts now dismiss Windows 10 Action Center when opening the switcher.
+- Alt+F4 no longer closes the switcher itself.
+- UK keyboard layouts: Alt+Backtick also works with the `VK_OEM_8` key. Credit: @AromaKitsune.
+- Optional shortcut conflicts no longer disable the normal Alt+Tab shortcut.
+- Fixed minimized-preview sizing, UWP icons and thumbnails, constant relayout with UWP apps, high-DPI icon positions and the Mica-to-Acrylic fallback.
+- Fixed a crash when a backdrop surface could not be prepared; the switcher no longer appears in its own backdrop.
+- Custom corner radii (and Rounded or Rounded small when the Custom Window Corner Radius mod changes the Windows radius) keep Mica and Acrylic instead of turning gray. Reported and tested by @radioactive-exe.
+- Element corners can follow the switcher, be squared, or use their own custom radii. Rounded presets now use the full configured radius.
+- Thumbnail corner cutouts in the selected item match the highlight instead of showing light corners.
+- Background apps that Windows starts ahead of time (such as Settings) no longer appear in the switcher.
+- Touchpad and keyboard sessions used together, Start/Search flyouts, and lost touchpad input no longer cause wrong or stuck selections.
+- Touchpad two-finger scrolling works anywhere on screen while scroll activation is on, instead of scrolling the app behind the switcher. Wheel input with no assigned action still reaches the window under the pointer.
+- Fixed an icon handle leak in Explorer for programs without their own icon.
+- Alt+Esc now dismisses the switcher (also inside a group and during the show delay) and returns focus to the original window.
+- The switcher no longer goes missing after a recompile or update.
+- Large position margins, paddings or badge offsets no longer push the switcher off the screen.
+- Programs with a blank file description show their exe name instead of an empty name.
+- Logging is limited to failures.
+
 ## 2.1 ([Aug 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/524f3dd8faa26727a0e788c82ed797a7eb2daa44/mods/simple-window-switcher.wh.cpp))
 
 ### Fixes
