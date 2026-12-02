@@ -40,7 +40,9 @@ The mod runs as a small background tool: it only listens to Windows'
   Switching to the app resets it, so its next flash plays right away.
 - **Mute in full screen:** no sounds while the window in front covers its
   whole screen (a full-screen or borderless game, a video in full screen) or
-  presentation mode is on. A maximized window isn't full screen.
+  presentation mode is on. A maximized window isn't full screen. Windows'
+  *Do not disturb* doesn't mute these sounds (Windows offers mods no way to
+  read it); turn the mod off or set *No sound* if you need silence.
 - **Volume:** the sounds follow the *System sounds* slider in the Volume
   mixer.
 
