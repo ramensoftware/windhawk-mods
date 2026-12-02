@@ -13,6 +13,7 @@
 // @include         ShellHost.exe
 // @include         RuntimeBroker.exe
 // @include         Taskmgr.exe
+// @include         RetroBar.exe
 // @compilerOptions -lcomctl32 -lole32 -loleaut32 -lgdiplus -lgdi32
 // ==/WindhawkMod==
 
