@@ -1704,6 +1704,7 @@ MOD_NON_WINDOWS_TARGET_MODULES = {
 # Hooking any other target brings back the manual inspection.
 MOD_NO_UNDECORATED_SYMBOLS_TARGETS = {
     'brave-acrylic': {'chrome.dll'},
+    'chrome-acrylic-titlebar': {'chrome.dll'},
     'chrome-context-menu-items': {'chrome.dll'},
     'chrome-native-ui-tweaks': {'chrome.dll'},
     'office-fix-account-disp-name': {'mso30win32client.dll'},
@@ -1718,6 +1719,7 @@ MOD_NO_UNDECORATED_SYMBOLS_TARGETS = {
 # Hooking any other target brings back the manual inspection.
 MOD_ONLINE_CACHE_URL_TARGETS = {
     'brave-acrylic': {'chrome.dll'},
+    'chrome-acrylic-titlebar': {'chrome.dll'},
     'office-fix-account-disp-name': {'mso30win32client.dll'},
     'office-ui-reverter-universal': {'mso40uiwin32client.dll'},
     'word-image-resize-anti-flip': {'oart.dll'},
