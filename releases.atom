@@ -2,12 +2,45 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-02T11:02:53.000Z</updated>
+    <updated>2026-12-02T14:03:54.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Tray EQ 1.0.0]]></title>
+        <id>https://windhawk.net/mods/tray-eq#756d37f16717f68c3adaffebc5020083a019b0dd</id>
+        <link href="https://windhawk.net/mods/tray-eq"/>
+        <updated>2026-12-02T14:03:54.000Z</updated>
+        <content type="html"><![CDATA[<h1>Tray EQ</h1>
+<p>A lightweight, free alternative to room/monitor-correction software.</p>
+<p><img src="https://raw.githubusercontent.com/bacoinz/Windhawk-Tray-EQ/main/docs/flyout.png" alt="Tray EQ flyout"></p>
+<p>Equalizer applied inside every process that plays audio through WASAPI shared mode
+(audiodg.exe cannot be injected, so the EQ runs per app, before the Windows mixer).</p>
+<ul>
+<li>Tray icon (shown by a dedicated Windhawk process, not by <code>explorer.exe</code>):
+left click = EQ flyout, right click = menu, <strong>middle click = turn the EQ on/off</strong>.</li>
+<li>Manual EQ: 10-band graphic <strong>or</strong> parametric (drag nodes; wheel = Q; double click = new node; right click = remove).</li>
+<li>Monitor correction file (Equalizer APO / AutoEQ / REW text: <code>Preamp: -6 dB</code>,
+<code>Filter 1: ON PK Fc 100 Hz Gain -3 dB Q 1.41</code>), toggled independently from the manual EQ.</li>
+</ul>
+<p>Notes: apps must (re)open their audio stream after the mod loads. Exclusive-mode streams are never touched.
+<code>@include *</code> is needed because any app can play audio; to limit injection, narrow the process list in the mod's <em>Advanced</em> tab.
+The shared settings block is read-only for other users; only the current user's processes can change the EQ.</p>
+<p>Limitations:</p>
+<ul>
+<li>Designed for Windows 11 (Mica/Acrylic backdrop, Segoe UI Variable). On Windows 10 the flyout works but without the backdrop, with fallback fonts.</li>
+<li>Packaged (AppContainer) apps may not be reached by the shared settings block; this is untested.</li>
+<li>Mod storage (<code>cfg</code>, presets, curve name) is machine-wide: several signed-in users share it.</li>
+<li>Not supported in correction files: <code>GraphicEQ:</code> lines, <code>Channel:</code> sections (filters are merged), more than 30 filters (extra ones are ignored).</li>
+</ul>
+]]></content>
+        <author>
+            <name>bacoinz</name>
+            <uri>https://github.com/bacoinz</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop Festive Lights 1.0.1]]></title>
         <id>https://windhawk.net/mods/desktop-festive-lights#22c487c49afcc44f6229dbce6489de23612aba49</id>
@@ -886,51 +919,6 @@ USB-накопителе не появлялись предупреждение,
         <author>
             <name>d-p4d-67</name>
             <uri>https://github.com/d-p4d-67</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Lock Screen Splashes 0.4.6]]></title>
-        <id>https://windhawk.net/mods/lock-screen-splashes#2f10bfd0a84dc0f8ec3c87871065ff9bc22c42ad</id>
-        <link href="https://windhawk.net/mods/lock-screen-splashes"/>
-        <updated>2026-11-30T10:02:12.000Z</updated>
-        <content type="html"><![CDATA[<h1>Lock Screen Splashes</h1>
-<p><img src="https://raw.githubusercontent.com/4tubborn/lock-screen-splashes/main/images/screenshot.png" alt="Screenshot"></p>
-<p>Adds Minecraft-style animated splash texts to the Windows lock screen.</p>
-<h2>Features</h2>
-<ul>
-<li>Randomized splash texts</li>
-<li>Custom splash text list</li>
-<li>External UTF-8 splash text file</li>
-<li>Custom fonts and fallback fonts</li>
-<li>Customizable text color, shadow, rotation, and position</li>
-<li>Configurable pulse animation</li>
-<li>Automatic splash refresh when locking the screen</li>
-</ul>
-<p>The mod preserves the original Windows clock and date.</p>
-<h3>External splash file</h3>
-<p>Since LockApp.exe runs in an AppContainer, it may not
-have permission to read arbitrary files.</p>
-<p>Ensure that the splash file is accessible to the lock
-screen process. Otherwise, the mod will fall back to
-the configured splash text list.</p>
-<p>The file is checked on startup, when settings are saved, and each time the
-lock screen becomes visible. Unchanged files reuse cached splash texts.</p>
-<h2>Compatibility</h2>
-<p>Tested on Windows 11 25H2 (x64).</p>
-<p>After installing new fonts, you may need to sign out of Windows
-and sign back in for them to become available on the lock screen.</p>
-<h2>Credits</h2>
-<p>Developed by 4tubborn with assistance from ChatGPT.</p>
-<p>The implementation is based in part on the following mods:</p>
-<ul>
-<li><a href="https://windhawk.net/mods/lockscreen-datetime-format">Lock Screen Date and Time Format</a> by grn15RenS</li>
-<li><a href="https://windhawk.net/mods/lock-screen-clock-styler">Lock Screen Clock Styler</a> by ali0zdas</li>
-</ul>
-<p>Licensed under GPL-3.0-or-later.</p>
-]]></content>
-        <author>
-            <name>4tubborn</name>
-            <uri>https://github.com/4tubborn</uri>
         </author>
     </entry>
 </feed>

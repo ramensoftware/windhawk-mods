@@ -2,12 +2,45 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T12:04:43.000Z</updated>
+    <updated>2026-12-02T14:03:54.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Tray EQ 1.0.0]]></title>
+        <id>https://windhawk.net/mods/tray-eq#756d37f16717f68c3adaffebc5020083a019b0dd</id>
+        <link href="https://windhawk.net/mods/tray-eq"/>
+        <updated>2026-12-02T14:03:54.000Z</updated>
+        <content type="html"><![CDATA[<h1>Tray EQ</h1>
+<p>A lightweight, free alternative to room/monitor-correction software.</p>
+<p><img src="https://raw.githubusercontent.com/bacoinz/Windhawk-Tray-EQ/main/docs/flyout.png" alt="Tray EQ flyout"></p>
+<p>Equalizer applied inside every process that plays audio through WASAPI shared mode
+(audiodg.exe cannot be injected, so the EQ runs per app, before the Windows mixer).</p>
+<ul>
+<li>Tray icon (shown by a dedicated Windhawk process, not by <code>explorer.exe</code>):
+left click = EQ flyout, right click = menu, <strong>middle click = turn the EQ on/off</strong>.</li>
+<li>Manual EQ: 10-band graphic <strong>or</strong> parametric (drag nodes; wheel = Q; double click = new node; right click = remove).</li>
+<li>Monitor correction file (Equalizer APO / AutoEQ / REW text: <code>Preamp: -6 dB</code>,
+<code>Filter 1: ON PK Fc 100 Hz Gain -3 dB Q 1.41</code>), toggled independently from the manual EQ.</li>
+</ul>
+<p>Notes: apps must (re)open their audio stream after the mod loads. Exclusive-mode streams are never touched.
+<code>@include *</code> is needed because any app can play audio; to limit injection, narrow the process list in the mod's <em>Advanced</em> tab.
+The shared settings block is read-only for other users; only the current user's processes can change the EQ.</p>
+<p>Limitations:</p>
+<ul>
+<li>Designed for Windows 11 (Mica/Acrylic backdrop, Segoe UI Variable). On Windows 10 the flyout works but without the backdrop, with fallback fonts.</li>
+<li>Packaged (AppContainer) apps may not be reached by the shared settings block; this is untested.</li>
+<li>Mod storage (<code>cfg</code>, presets, curve name) is machine-wide: several signed-in users share it.</li>
+<li>Not supported in correction files: <code>GraphicEQ:</code> lines, <code>Channel:</code> sections (filters are merged), more than 30 filters (extra ones are ignored).</li>
+</ul>
+]]></content>
+        <author>
+            <name>bacoinz</name>
+            <uri>https://github.com/bacoinz</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[WindowSwitcher++ 3.0]]></title>
         <id>https://windhawk.net/mods/simple-window-switcher#86fb8af08922a4c90d9b847751f0fb63f9bed7b4</id>
@@ -524,21 +557,6 @@ nested folder levels, automatically adapting to light and dark themes
         <author>
             <name>isousluer</name>
             <uri>https://github.com/isousluer</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Visible Wallpaper without explorer.exe 1.0]]></title>
-        <id>https://windhawk.net/mods/visible-wallpaper-without-explorer-exe#f939465a6e9ead534a9cc62b5d69ef5e3f74bc4b</id>
-        <link href="https://windhawk.net/mods/visible-wallpaper-without-explorer-exe"/>
-        <updated>2026-12-01T14:01:51.000Z</updated>
-        <content type="html"><![CDATA[<h1>Visible Wallpaper without explorer.exe</h1>
-<p>This mod restores the behavior of Windows 7 and prior where the wallpaper will still be shown even without explorer.exe. I don't know why somebody needs a mod like this, maybe for transformations or something similar.</p>
-<p>Screenshot:</p>
-<p><img src="https://raw.githubusercontent.com/RandomGuy5747/windhawk-preview/refs/heads/main/preview2.PNG" alt="preview"></p>
-]]></content>
-        <author>
-            <name>RandomGuy5747</name>
-            <uri>https://github.com/RandomGuy5747</uri>
         </author>
     </entry>
 </feed>

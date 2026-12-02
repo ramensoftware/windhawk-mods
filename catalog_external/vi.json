@@ -1123,6 +1123,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a75d216fbc6e16e9619b93aa27a360556b378c47/mods/minimal-pattern-wallpapers.wh.cpp"
       }
     },
+    "minimize-everywhere": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796220474103,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796220474103,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "alisonrsrs",
+        "compilerOptions": "-lole32 -luuid -lgdi32 -ldwmapi -lcomctl32",
+        "description": "Create invisible, configurable click zones around your taskbar to show the desktop and restore your windows.",
+        "github": "https://github.com/alisonrsrs",
+        "homepage": "https://github.com/alisonrsrs/minimize-everywhere",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Minimize everywhere",
+        "version": "1.10"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8182",
+      "source": {
+        "sha256": "0ca087da3bdba27c02db4404799f95fc03f837742791a002e66270a373458d99",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e94ad3d284f823ef98311ce3a017b75a23f27a1b/mods/minimize-everywhere.wh.cpp"
+      }
+    },
     "mosaik": {
       "details": {
         "defaultSorting": 0,
@@ -1493,6 +1525,37 @@
       "source": {
         "sha256": "86ccb4cdd5677c1c9efdcd09386e924efc3e9541c6c5f7744b040ebcee20b840",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/14cf534db315314c0f8954750c966049036530e3/mods/taskbar-audio-media-suite.wh.cpp"
+      }
+    },
+    "taskbar-auto-hide-system-panels": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796220474103,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796220474103,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Faci Labs",
+        "compilerOptions": "-luser32 -ldwmapi",
+        "description": "Keeps the auto-hidden taskbar shown while the calendar, notifications, quick settings, Widgets or another system panel is open",
+        "github": "https://github.com/FreedomPortal",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar auto-hide: stay up for system panels",
+        "version": "1.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8229",
+      "source": {
+        "sha256": "68fee66ac57aab865b406fc6b0f421387d0c611a501531823de55808764ff2bb",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/86af9a1ba23e2b984571cf344997477220ee5f0d/mods/taskbar-auto-hide-system-panels.wh.cpp"
       }
     },
     "taskbar-edge-color-match": {
@@ -1933,38 +1996,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
-    "tray-eq": {
+    "tray-icon-end-task": {
       "details": {
-        "defaultSorting": 30,
-        "published": 1796017839748,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "defaultSorting": 0,
+        "published": 1796220474103,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796138164003,
-        "users": 3
+        "updated": 1796220474103,
+        "users": 0
       },
       "metadata": {
-        "author": "bacoinz",
-        "compilerOptions": "-lole32 -lshell32 -luuid -ladvapi32 -luser32 -lgdi32",
-        "description": "System-wide equalizer with tray icon, monitor-correction file and a Windows 11 acrylic flyout",
-        "exclude": [
-          "audiodg.exe"
+        "architecture": [
+          "x86-64"
         ],
-        "github": "https://github.com/bacoinz",
-        "homepage": "https://github.com/bacoinz/Windhawk-Tray-EQ",
+        "author": "SammySco",
+        "compilerOptions": "-lshell32",
+        "description": "End the app behind a system tray icon with a modifier + middle click (Ctrl+Shift by default), including icons in the hidden icons flyout",
+        "github": "https://github.com/SammySco",
         "include": [
-          "*",
-          "windhawk.exe"
+          "explorer.exe"
         ],
-        "license": "MIT",
-        "name": "Tray EQ",
+        "name": "Tray icon End task",
         "version": "1.0.0"
       },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8033",
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8243",
       "source": {
-        "sha256": "80c069aeb3afd26e020ce6b4b002295e7dbb01da651b56c0d9b36b746ae412f5",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1fa6365083a17805f67818ae97f8c1fe756e815d/mods/tray-eq.wh.cpp"
+        "sha256": "89779956a0ac8830b73f0232093a85c7444ceb020e256961452d21fd79a67937",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a47f56a1b103ad968b60b589231cc297b4267b1b/mods/tray-icon-end-task.wh.cpp"
       }
     },
     "ultimate-minimize-animation": {

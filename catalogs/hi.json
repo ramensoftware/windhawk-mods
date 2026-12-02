@@ -22554,6 +22554,36 @@
         "version": "1.0.1"
       }
     },
+    "tray-eq": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796220234000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796220234000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "bacoinz",
+        "compilerOptions": "-lole32 -lshell32 -luuid -ladvapi32 -luser32 -lgdi32",
+        "description": "System-wide equalizer with tray icon, monitor-correction file and a Windows 11 acrylic flyout",
+        "exclude": [
+          "audiodg.exe"
+        ],
+        "github": "https://github.com/bacoinz",
+        "homepage": "https://github.com/bacoinz/Windhawk-Tray-EQ",
+        "include": [
+          "*",
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Tray EQ",
+        "version": "1.0.0"
+      }
+    },
     "tray-ghost-cleaner": {
       "details": {
         "defaultSorting": 990,
