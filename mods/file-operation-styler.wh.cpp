@@ -20,7 +20,7 @@ A modern, customizable replacement for the standard Windows 11 file operation wi
 
 Redesigned copy, move, delete, and recycle dialogs with circular progress indicators, interactive controls, customizable themes, glass effects, and detailed transfer information — while preserving native Windows file operation behavior.
 
-![File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler.png)
+![File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-v1.5.0.png)
 
 ## What's new in 1.5.0
 
@@ -13667,7 +13667,7 @@ namespace
             // The verified x64 LTSC image uses this exact public in the tile
             // vtable. It calls the DirectUI base destructor on the same this
             // pointer, uses flags bit 0 for deallocation, and returns this.
-            const WindhawkUtils::SYMBOL_HOOK deletingDestructor{
+            const WindhawkUtils::SYMBOL_HOOK shell32DllDeletingDestructorHook{
                 {LR"(??_GOperationTileElement@@UEAAPEAXI@Z)"},
                 &targets->operationTileDeletingDestructor,
                 nullptr,
@@ -13675,7 +13675,7 @@ namespace
             };
             const WH_HOOK_SYMBOLS_OPTIONS options{
                 sizeof(WH_HOOK_SYMBOLS_OPTIONS), nullptr, TRUE, nullptr};
-            if (!WindhawkUtils::HookSymbols(shell32, &deletingDestructor, 1,
+            if (!WindhawkUtils::HookSymbols(shell32, &shell32DllDeletingDestructorHook, 1,
                                             &options) ||
                 !targets->operationTileDeletingDestructor)
             {
