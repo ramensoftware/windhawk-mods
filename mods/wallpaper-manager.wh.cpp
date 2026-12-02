@@ -119,10 +119,10 @@ to pick one.
 
 ## Subject cutouts & editor (`C`)
 
-When using **Ink** or **Dust**, pressing `Enter` automatically uses the
-saved cutout for that wallpaper, runs `SubCut` ONNX (`subcut_int8.onnx`,
-auto-cached to `%LOCALAPPDATA%\WallpaperManager\subcut_int8.onnx`), or falls
-back to the built-in Pure C++ detector.
+When using **Ink** or **Dust**, pressing `Enter` uses the saved cutout for
+that wallpaper if present, runs an ONNX matting model if configured and
+available, or falls back automatically to the built-in Pure C++ subject
+detector.
 
 Press **`C`** in the picker to open the **SubCut Subject Editor**:
 - **Add (`1`) / Remove (`2`)** with **Brush (`B`)** (scroll wheel resizes,
@@ -133,12 +133,27 @@ Press **`C`** in the picker to open the **SubCut Subject Editor**:
   as the wallpaper, with a transparent background).
 - **`Enter`:** Save and apply.
 
-> **Note:** The default `SubCut` INT8 model isn't perfect, but it gets the job
-> done — the goal is to keep this mod fast and lightweight on most consumer
-> Windows devices. If you want higher-quality subject cutouts, you can swap in
-> your own compatible `.onnx` matting model (`SubCut`, `U2Net`, `ISNet`,
-> `RMBG-1.4`, `BiRefNet`) via **Subject cutout model path (.onnx)** in settings
-> and optionally enable **GPU acceleration (DirectML)**.
+> **Optional ONNX model download & storage:**
+> - **Default offline behavior:** Auto-downloading is **off by default**
+>   (**Allow downloading SubCut ONNX model** = `false`). Without a `.onnx`
+>   file on disk, **Ink** and **Dust** use the built-in Pure C++ detector with
+>   zero network requests.
+> - **When enabled:** If you enable **Allow downloading SubCut ONNX model**,
+>   keep **Subject cutout model path** set to `subcut_int8.onnx` (inside
+>   Windhawk's mod storage folder via `Wh_GetModStoragePath`), and Windows'
+>   `onnxruntime.dll` is present, the mod downloads `subcut_int8.onnx` (~7.7 MB)
+>   over HTTPS from Hugging Face (`huggingface.co/SDeepak/SubCut`, pinned to
+>   commit `f5c5bdaccad85040898254d5272be03f9c9f5e4d`) and verifies its
+>   SHA-256 digest
+>   (`81b913eb89d90645579d138c139128dd7c8d469cb4879a2d27cec30c4334f8a8`) before
+>   saving it. This download runs on startup when `Ink` or `Dust` is active,
+>   or when cutout inference runs (`Ink`/`Dust` transition, picker prewarm, or
+>   cutout editor).
+> - **How to disable or swap models:** Keep **Allow downloading SubCut ONNX
+>   model** turned off or clear **Subject cutout model path** for Pure C++ only.
+>   You can also supply your own local `.onnx` matting model (`SubCut`,
+>   `U2Net`, `ISNet`, `RMBG-1.4`, `BiRefNet`) and optionally enable **GPU
+>   acceleration (DirectML)**.
 
 ## Live wallpapers (videos & GIFs)
 
@@ -155,8 +170,44 @@ hotkeys.
   pauses during Windows Energy Saver, and can auto-pause when a window is
   fullscreen/maximized or on battery power.
 - **Lock screen (`Shift + Enter`):** Sets the first frame as the Windows lock
-  screen fallback and plays the live wallpaper on `LockApp.exe` behind the
-  clock and widgets (muted; pauses when unlocked or on Energy Saver).
+  screen image and stages the live media in Windhawk mod storage for
+  `LockApp.exe` playback behind the lock-screen UI (muted; pauses when unlocked
+  or on Energy Saver). `LockApp.exe` hooking stays inactive unless **Enable live
+  wallpapers** is turned on and a lock-screen live wallpaper has been staged.
+
+## Storage & persistent Windows settings
+
+- **Windhawk mod storage:** All caches (`masks`, `live_frames`, `subjects`,
+  per-monitor `active_desktop_*.jpg` still frames), staged lock-screen files,
+  and the optional `subcut_int8.onnx` model are stored inside Windhawk's mod
+  storage folder (`Wh_GetModStoragePath`, typically
+  `%ProgramData%\Windhawk\Engine\ModsWritable\wallpaper-manager\`).
+- **System wallpaper & lock-screen state:** Applying a wallpaper (`Enter` or
+  Next/Prev/Random hotkeys) calls `IDesktopWallpaper::SetWallpaper`, and
+  `Shift + Enter` calls `LockScreen.SetImageFileAsync` (which also switches the
+  Windows lock screen from Spotlight to Picture). Windows keeps those active
+  desktop wallpaper and lock-screen image settings even after disabling or
+  removing the mod. If your last desktop wallpaper was a live video/GIF,
+  `IDesktopWallpaper` points to the cached `active_desktop_*.jpg` still frame in
+  mod storage; pick a normal static wallpaper in Windows Settings or before
+  uninstalling if you remove Windhawk mod storage.
+
+## Relationship to existing mods
+
+This mod extends [Fast Wallpaper
+Switcher](https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/tree/main/fast-wallpaper-switcher)
+with an integrated **Picker + AI Cutout Editor + Live Video/GIF Wallpaper +
+Lock Screen Live Wallpaper** workflow:
+- Unlike standalone **Simple Wallpaper Switcher**, this mod adds a GPU-accelerated
+  interactive visual picker (12 layouts), 12 shader/procedural transitions,
+  live video/GIF playback, and multi-folder hotkeys (`Ctrl+Alt+W` by default,
+  configurable under **Hotkeys** to avoid conflicts if both mods are installed).
+- Unlike **Live Video Wallpaper** and **Lock Screen Live Wallpaper** separately,
+  this mod unifies static images, animated transitions, desktop live
+  wallpapers, and lock-screen live wallpapers inside one shared picker (`Enter`
+  and `Shift + Enter`), matching the live playback seamlessly to the transition's
+  ending frame without modifying Windows shell binaries or requiring external
+  players.
 
 ## Performance & resource usage
 
@@ -316,9 +367,12 @@ hotkeys.
 - showKeybindGuide: true
   $name: Show keybind guide
   $description: Show the bottom keybind guide bar in the picker (turn off to hide).
-- cutoutModelPath: "%LOCALAPPDATA%\\WallpaperManager\\subcut_int8.onnx"
+- cutoutModelPath: "subcut_int8.onnx"
   $name: Subject cutout model path (.onnx)
-  $description: Path to a .onnx subject cutout model (leave empty for Pure C++ only). Supports SubCut, U2Net/U2NetP, ISNet, RMBG-1.4, and BiRefNet.
+  $description: Path to a .onnx subject cutout model (filename resolved inside Windhawk mod storage, full path, or empty for Pure C++ only). Supports SubCut, U2Net/U2NetP, ISNet, RMBG-1.4, and BiRefNet.
+- allowModelDownload: false
+  $name: Allow downloading SubCut ONNX model
+  $description: Allow downloading subcut_int8.onnx (~7.7 MB, SHA-256 verified) from Hugging Face to Windhawk mod storage when Ink or Dust transitions are used. Leave off for local-only Pure C++ or a manually supplied .onnx file.
 - cutoutUseGpu: false
   $name: GPU acceleration (DirectML)
   $description: Run compatible ONNX models (e.g. BiRefNet, RMBG-1.4, FP16/FP32) on your GPU via Windows DirectML for much faster inference on large models. Automatically falls back to pure CPU if the model uses ops unsupported by DirectML.
@@ -377,18 +431,20 @@ hotkeys.
 #include <mfmediaengine.h>
 #include <mfreadwrite.h>
 #include <ocidl.h>
+#include <bcrypt.h>
 #include <roapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 #include <tlhelp32.h>
+#include <urlmon.h>
 #include <weakreference.h>
 #include <wincodec.h>
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <windowsx.h>
 #include <winstring.h>
 #include <wrl/client.h>
-#include <xamlom.h>
 
 #include <algorithm>
 #include <atomic>
@@ -400,6 +456,11 @@ hotkeys.
 #include <random>
 #include <string>
 #include <vector>
+
+EXTERN_C IMAGE_DOS_HEADER __ImageBase;
+inline HINSTANCE SelfModuleInstance() {
+  return reinterpret_cast<HINSTANCE>(&__ImageBase);
+}
 
 using Microsoft::WRL::ComPtr;
 
@@ -418,20 +479,13 @@ constexpr UINT WM_APP_RELOAD = WM_APP + 1;
 constexpr UINT WM_APP_PICKFOLDER = WM_APP + 2;
 constexpr UINT WM_APP_THUMB = WM_APP + 3;
 constexpr UINT WM_APP_PICKSUBJECT = WM_APP + 4;
-// Message of the Desktop Clock Widget mod (same explorer.exe process): "the
-// wallpaper was just changed, switch your layout now". Ignored if that mod
-// isn't loaded.
-constexpr UINT kClockWallpaperNow = WM_APP + 2;
 constexpr UINT WM_APP_STEPDONE = WM_APP + 5;
 constexpr UINT WM_APP_ENSURE_ZORDER = WM_APP + 6;
 constexpr UINT WM_APP_ORT_USED = WM_APP + 7;
 constexpr UINT WM_APP_LIVE_HIBERNATE = WM_APP + 8;
 constexpr UINT WM_APP_LIVE_WAKE = WM_APP + 9;
+constexpr UINT WM_APP_SHUTDOWN = WM_APP + 10;
 
-// Windows showing a new wallpaper: looked at this often, for this long at
-// most; without a look, the transition's window goes after a moment.
-constexpr DWORD kWallpaperSampleMs = 25;
-constexpr double kWallpaperShownSeconds = 1.5;
 // How long the finished picture stays over the desktop while Windows brings
 // the new wallpaper in underneath (it is visible to recordings too).
 // Minimum time the finished picture stays over the desktop while Windows
@@ -497,9 +551,94 @@ constexpr bool IsFullStyle(int style) {
   return style >= (int)PickerStyle::Hex && style < (int)PickerStyle::Count;
 }
 
+struct SrwExclusiveGuard {
+  SRWLOCK *lock;
+  explicit SrwExclusiveGuard(SRWLOCK *l) : lock(l) {
+    AcquireSRWLockExclusive(lock);
+  }
+  ~SrwExclusiveGuard() { ReleaseSRWLockExclusive(lock); }
+  SrwExclusiveGuard(const SrwExclusiveGuard &) = delete;
+  SrwExclusiveGuard &operator=(const SrwExclusiveGuard &) = delete;
+};
+
+struct SrwSharedGuard {
+  SRWLOCK *lock;
+  explicit SrwSharedGuard(SRWLOCK *l) : lock(l) { AcquireSRWLockShared(lock); }
+  ~SrwSharedGuard() { ReleaseSRWLockShared(lock); }
+  SrwSharedGuard(const SrwSharedGuard &) = delete;
+  SrwSharedGuard &operator=(const SrwSharedGuard &) = delete;
+};
+
 std::atomic<bool> g_unloading{false};
-std::atomic<int> g_threads{0}; // every worker thread of the mod
-std::atomic<int> g_busy{0};    // transitions running
+std::atomic<int> g_busy{0}; // transitions running
+volatile BOOL g_copyCancel = FALSE;
+DWORD g_mainThreadId = 0;
+SRWLOCK g_modalLock = SRWLOCK_INIT;
+HWND g_editorHwnd = nullptr;
+
+struct TrackedThreads {
+  SRWLOCK lock = SRWLOCK_INIT;
+  std::vector<HANDLE> handles;
+  bool stopping = false;
+
+  void ResetForInit() {
+    SrwExclusiveGuard g(&lock);
+    stopping = false;
+  }
+
+  bool Spawn(LPTHREAD_START_ROUTINE proc, LPVOID param) {
+    SrwExclusiveGuard g(&lock);
+    if (stopping || g_unloading.load()) {
+      return false;
+    }
+    for (size_t i = handles.size(); i-- > 0;) {
+      if (WaitForSingleObject(handles[i], 0) == WAIT_OBJECT_0) {
+        CloseHandle(handles[i]);
+        handles[i] = handles.back();
+        handles.pop_back();
+      }
+    }
+    HANDLE h = CreateThread(nullptr, 0, proc, param, 0, nullptr);
+    if (!h) {
+      return false;
+    }
+    handles.push_back(h);
+    return true;
+  }
+
+  void JoinAllAndStop() {
+    std::vector<HANDLE> toJoin;
+    {
+      SrwExclusiveGuard g(&lock);
+      stopping = true;
+      toJoin.swap(handles);
+    }
+    for (HANDLE h : toJoin) {
+      if (h) {
+        WaitForSingleObject(h, INFINITE);
+        CloseHandle(h);
+      }
+    }
+    for (;;) {
+      std::vector<HANDLE> more;
+      {
+        SrwExclusiveGuard g(&lock);
+        more.swap(handles);
+      }
+      if (more.empty()) {
+        break;
+      }
+      for (HANDLE h : more) {
+        if (h) {
+          WaitForSingleObject(h, INFINITE);
+          CloseHandle(h);
+        }
+      }
+    }
+  }
+};
+
+TrackedThreads g_trackedThreads;
 std::atomic<unsigned> g_carouselGeneration{0};
 // Ink look (percent), read by the transition threads.
 std::atomic<int> g_inkLine{60};
@@ -583,8 +722,9 @@ Config g_cfg; // (main thread only)
 
 struct ModelCfgState {
   SRWLOCK lock = SRWLOCK_INIT;
-  std::wstring modelPath = L"%LOCALAPPDATA%\\WallpaperManager\\subcut_int8.onnx";
+  std::wstring modelPath = L"subcut_int8.onnx";
   bool useGpu = false;
+  bool allowDownload = false;
 };
 ModelCfgState g_modelCfg;
 
@@ -914,7 +1054,7 @@ void LoadConfig() {
       Wh_GetIntSetting(L"transitionSettings.inkRibbonWidth"), 20, 300);
   const std::wstring m = GetSettingString(L"monitors");
   g_cfg.monitors = m == L"primary" ? 1 : m == L"all" ? 2 : 0;
-  g_cfg.ambient = false; // no blurred wallpaper glow behind full-screen styles
+  g_cfg.ambient = Wh_GetIntSetting(L"ambient") != 0;
   g_cfg.showLabel = Wh_GetIntSetting(L"showFileLabel") != 0;
   g_cfg.showHint = Wh_GetIntSetting(L"showKeybindGuide") != 0;
   LoadLivePlaybackSettings();
@@ -926,9 +1066,11 @@ void LoadConfig() {
   {
     const std::wstring cp = GetSettingString(L"cutoutModelPath");
     const bool ug = Wh_GetIntSetting(L"cutoutUseGpu") != 0;
+    const bool adl = Wh_GetIntSetting(L"allowModelDownload") != 0;
     AcquireSRWLockExclusive(&g_modelCfg.lock);
     g_modelCfg.modelPath = cp;
     g_modelCfg.useGpu = ug;
+    g_modelCfg.allowDownload = adl;
     ReleaseSRWLockExclusive(&g_modelCfg.lock);
   }
   g_cfg.hotkeys[ActionPicker] = GetSettingString(L"hotkeys.hotkeyPicker");
@@ -1262,16 +1404,24 @@ std::wstring MonitorStableKey(const RECT &monitor, bool *outHasDevId = nullptr) 
   return L"liveMon_" + HashToHex16(h);
 }
 
-std::wstring LiveFramesDir() {
-  wchar_t expanded[MAX_PATH * 2]{};
-  DWORD n = ExpandEnvironmentStringsW(
-      L"%LOCALAPPDATA%\\WallpaperManager\\live_frames", expanded,
-      ARRAYSIZE(expanded));
-  if (n == 0 || n >= ARRAYSIZE(expanded)) {
+std::wstring GetModStorageDir() {
+  wchar_t buf[1024]{};
+  const size_t len = Wh_GetModStoragePath(buf, ARRAYSIZE(buf));
+  if (len == 0 || len >= ARRAYSIZE(buf)) {
     return L"";
   }
-  SHCreateDirectoryExW(nullptr, expanded, nullptr);
-  return expanded;
+  CreateDirectoryW(buf, nullptr);
+  return std::wstring(buf);
+}
+
+std::wstring LiveFramesDir() {
+  const std::wstring base = GetModStorageDir();
+  if (base.empty()) {
+    return L"";
+  }
+  const std::wstring dir = base + L"\\live_frames";
+  SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
+  return dir;
 }
 
 std::wstring LiveFrameCachePath(const std::wstring &mediaPath) {
@@ -1596,13 +1746,7 @@ bool ExtractImageFrame0ToPng(IWICImagingFactory *wic,
   return SaveBGRAImage(wic, pixels.data(), w, h, outPath, true);
 }
 
-CRITICAL_SECTION g_liveExtractLock;
-INIT_ONCE g_liveExtractOnce = INIT_ONCE_STATIC_INIT;
-
-static BOOL CALLBACK InitLiveExtractLockCb(PINIT_ONCE, PVOID, PVOID *) {
-  InitializeCriticalSection(&g_liveExtractLock);
-  return TRUE;
-}
+SRWLOCK g_liveExtractLock = SRWLOCK_INIT;
 
 std::wstring EnsureLiveFirstFrameFile(const std::wstring &mediaPath) {
   if (mediaPath.empty()) {
@@ -1615,25 +1759,23 @@ std::wstring EnsureLiveFirstFrameFile(const std::wstring &mediaPath) {
   if (PathFileExistsW(outPath.c_str())) {
     return outPath;
   }
-  InitOnceExecuteOnce(&g_liveExtractOnce, InitLiveExtractLockCb, nullptr,
-                      nullptr);
-  EnterCriticalSection(&g_liveExtractLock);
-  if (PathFileExistsW(outPath.c_str())) {
-    LeaveCriticalSection(&g_liveExtractLock);
-    return outPath;
-  }
-  ComPtr<IWICImagingFactory> wic;
   bool ok = false;
-  if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
-                                 CLSCTX_INPROC_SERVER,
-                                 IID_PPV_ARGS(wic.GetAddressOf())))) {
-    if (IsVideoPath(mediaPath)) {
-      ok = ExtractVideoFrame0ToPng(wic.Get(), mediaPath, outPath);
-    } else {
-      ok = ExtractImageFrame0ToPng(wic.Get(), mediaPath, outPath);
+  {
+    SrwExclusiveGuard extractGuard(&g_liveExtractLock);
+    if (PathFileExistsW(outPath.c_str())) {
+      return outPath;
+    }
+    ComPtr<IWICImagingFactory> wic;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+                                   CLSCTX_INPROC_SERVER,
+                                   IID_PPV_ARGS(wic.GetAddressOf())))) {
+      if (IsVideoPath(mediaPath)) {
+        ok = ExtractVideoFrame0ToPng(wic.Get(), mediaPath, outPath);
+      } else {
+        ok = ExtractImageFrame0ToPng(wic.Get(), mediaPath, outPath);
+      }
     }
   }
-  LeaveCriticalSection(&g_liveExtractLock);
   if (ok) {
     PruneCacheDirLru(LiveFramesDir(), 16, 24ULL * 1024 * 1024, outPath);
   }
@@ -1976,93 +2118,6 @@ struct LayeredCanvas {
     }
   }
 };
-
-// ---------------------------------------------------------------------------
-// Looking at the screen, to know when Windows shows the new wallpaper
-// ---------------------------------------------------------------------------
-
-// What's on the monitor's screen, shrunk to a few pixels (a window excluded
-// from captures isn't in it): to see when Windows shows a new wallpaper.
-constexpr int kScreenSampleWidth = 48;
-constexpr int kScreenSampleHeight = 27;
-
-std::vector<DWORD> SampleScreen(const RECT &monitor) {
-  std::vector<DWORD> pixels;
-  HDC screen = GetDC(nullptr);
-  HDC dc = screen ? CreateCompatibleDC(screen) : nullptr;
-  BITMAPINFO info{};
-  info.bmiHeader = {sizeof(BITMAPINFOHEADER),
-                    kScreenSampleWidth,
-                    -kScreenSampleHeight,
-                    1,
-                    32,
-                    BI_RGB};
-  void *bits = nullptr;
-  HBITMAP bitmap =
-      dc ? CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0)
-         : nullptr;
-  if (bitmap) {
-    HGDIOBJ old = SelectObject(dc, bitmap);
-    SetStretchBltMode(dc, HALFTONE);
-    if (StretchBlt(dc, 0, 0, kScreenSampleWidth, kScreenSampleHeight, screen,
-                   monitor.left, monitor.top, monitor.right - monitor.left,
-                   monitor.bottom - monitor.top, SRCCOPY)) {
-      GdiFlush();
-      pixels.assign((const DWORD *)bits,
-                    (const DWORD *)bits +
-                        kScreenSampleWidth * kScreenSampleHeight);
-    }
-    SelectObject(dc, old);
-    DeleteObject(bitmap);
-  }
-  if (dc) {
-    DeleteDC(dc);
-  }
-  if (screen) {
-    ReleaseDC(nullptr, screen);
-  }
-  return pixels;
-}
-
-// Whether two pixels differ by more than `threshold` in a color.
-bool PixelDiffers(DWORD a, DWORD b, int threshold) {
-  for (int shift : {0, 8, 16}) {
-    if (std::abs((int)((a >> shift) & 0xFF) - (int)((b >> shift) & 0xFF)) >
-        threshold) {
-      return true;
-    }
-  }
-  return false;
-}
-
-// How many of two samples' pixels differ by more than `threshold` in a
-// color.
-int SampleChanges(const std::vector<DWORD> &a, const std::vector<DWORD> &b,
-                  int threshold) {
-  int changes = 0;
-  for (size_t i = 0; i < a.size() && i < b.size(); i++) {
-    changes += PixelDiffers(a[i], b[i], threshold);
-  }
-  return changes;
-}
-
-// Whether the screen (`now`) shows the new picture as the transition's
-// window showed it (`wanted`), at the pixels where it differs from the old
-// wallpaper (`places`): all of them but a few (a video or a moving window
-// there). In between, Windows is still bringing it in (its own fade and
-// zoom).
-bool SampleShows(const std::vector<DWORD> &now,
-                 const std::vector<DWORD> &wanted,
-                 const std::vector<size_t> &places) {
-  size_t off = 0;
-  for (size_t i : places) {
-    if (i >= now.size() || i >= wanted.size() ||
-        PixelDiffers(now[i], wanted[i], 40)) {
-      off++;
-    }
-  }
-  return off * 10 <= places.size();
-}
 
 // ---------------------------------------------------------------------------
 // The ink transition. With a subject (a cut-out PNG): a thin glowing pencil
@@ -2948,9 +3003,36 @@ struct OrtRawApi {
                          size_t, int, OrtValue **)>(raw[49])(
         info, data, len, shape, shapeLen, type, out);
   }
+  OrtStatus *IsTensor(const OrtValue *val, int *out) const {
+    return reinterpret_cast<OrtStatus *(FAST_ORT_CALL *)(const OrtValue *,
+                                                         int *)>(raw[50])(val,
+                                                                          out);
+  }
   OrtStatus *GetTensorMutableData(OrtValue *val, void **out) const {
     return reinterpret_cast<OrtStatus *(FAST_ORT_CALL *)(OrtValue *, void **)>(
         raw[51])(val, out);
+  }
+  OrtStatus *CreateRunOptions(OrtRunOptions **out) const {
+    return reinterpret_cast<OrtStatus *(FAST_ORT_CALL *)(OrtRunOptions **)>(
+        raw[39])(out);
+  }
+  OrtStatus *RunOptionsSetTerminate(OrtRunOptions *opts) const {
+    return reinterpret_cast<OrtStatus *(FAST_ORT_CALL *)(OrtRunOptions *)>(
+        raw[46])(opts);
+  }
+  OrtStatus *GetTensorElementType(const void *info, int *out) const {
+    return reinterpret_cast<OrtStatus *(FAST_ORT_CALL *)(const void *, int *)>(
+        raw[60])(info, out);
+  }
+  OrtStatus *GetTensorShapeElementCount(const void *info, size_t *out) const {
+    return reinterpret_cast<OrtStatus *(FAST_ORT_CALL *)(const void *,
+                                                         size_t *)>(raw[64])(
+        info, out);
+  }
+  OrtStatus *GetTensorTypeAndShape(const OrtValue *val, void **out) const {
+    return reinterpret_cast<OrtStatus *(FAST_ORT_CALL *)(const OrtValue *,
+                                                         void **)>(raw[65])(
+        val, out);
   }
   OrtStatus *CreateCpuMemoryInfo(int allocType, int memType,
                                  OrtMemoryInfo **out) const {
@@ -2973,8 +3055,68 @@ struct OrtRawApi {
   void ReleaseValue(OrtValue *p) const {
     reinterpret_cast<void(FAST_ORT_CALL *)(OrtValue *)>(raw[96])(p);
   }
+  void ReleaseRunOptions(OrtRunOptions *p) const {
+    reinterpret_cast<void(FAST_ORT_CALL *)(OrtRunOptions *)>(raw[97])(p);
+  }
+  void ReleaseTensorTypeAndShapeInfo(void *p) const {
+    reinterpret_cast<void(FAST_ORT_CALL *)(void *)>(raw[99])(p);
+  }
   void ReleaseSessionOptions(OrtSessionOptions *p) const {
     reinterpret_cast<void(FAST_ORT_CALL *)(OrtSessionOptions *)>(raw[100])(p);
+  }
+};
+
+struct ActiveOrtRunGuard {
+  SRWLOCK lock = SRWLOCK_INIT;
+  const OrtRawApi *api = nullptr;
+  OrtRunOptions *ro = nullptr;
+};
+ActiveOrtRunGuard g_activeOrtRun;
+
+class SubCutBindStatusCallback final : public IBindStatusCallback {
+  std::atomic<LONG> m_ref{1};
+
+public:
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppv) override {
+    if (!ppv) {
+      return E_POINTER;
+    }
+    if (riid == __uuidof(IUnknown) || riid == __uuidof(IBindStatusCallback)) {
+      *ppv = static_cast<IBindStatusCallback *>(this);
+      AddRef();
+      return S_OK;
+    }
+    *ppv = nullptr;
+    return E_NOINTERFACE;
+  }
+  ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)++m_ref; }
+  ULONG STDMETHODCALLTYPE Release() override {
+    LONG r = --m_ref;
+    if (r == 0) {
+      delete this;
+    }
+    return (ULONG)r;
+  }
+  HRESULT STDMETHODCALLTYPE OnStartBinding(DWORD, IBinding *) override {
+    return g_unloading.load() ? E_ABORT : S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE GetPriority(LONG *) override { return E_NOTIMPL; }
+  HRESULT STDMETHODCALLTYPE OnLowResource(DWORD) override { return S_OK; }
+  HRESULT STDMETHODCALLTYPE OnProgress(ULONG, ULONG, ULONG, LPCWSTR) override {
+    return g_unloading.load() ? E_ABORT : S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE OnStopBinding(HRESULT, LPCWSTR) override {
+    return S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE GetBindInfo(DWORD *, BINDINFO *) override {
+    return E_NOTIMPL;
+  }
+  HRESULT STDMETHODCALLTYPE OnDataAvailable(DWORD, DWORD, FORMATETC *,
+                                            STGMEDIUM *) override {
+    return g_unloading.load() ? E_ABORT : S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE OnObjectAvailable(REFIID, IUnknown *) override {
+    return S_OK;
   }
 };
 
@@ -3006,18 +3148,91 @@ std::atomic<ULONGLONG> g_ortLastUsedMs{0};
 std::atomic<bool> g_subcutDownloadStarted{false};
 std::atomic<int> g_subcutDownloadState{0}; // 0=idle, 1=downloading, 2=ready, 3=failed
 
-std::wstring GetFastWallpaperCacheDir() {
-  wchar_t base[MAX_PATH] = {};
-  if (SUCCEEDED(
-          SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, base)) &&
-      base[0]) {
-    return std::wstring(base) + L"\\WallpaperManager";
-  }
-  DWORD len = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-  if (len > 0 && len < MAX_PATH) {
-    return std::wstring(base) + L"\\WallpaperManager";
+constexpr PCWSTR kSubCutPinnedUrl =
+    L"https://huggingface.co/SDeepak/SubCut/resolve/"
+    L"f5c5bdaccad85040898254d5272be03f9c9f5e4d/subcut_int8.onnx";
+constexpr char kSubCutExpectedSha256[] =
+    "81b913eb89d90645579d138c139128dd7c8d469cb4879a2d27cec30c4334f8a8";
+
+std::wstring GetFastWallpaperCacheDir() { return GetModStorageDir(); }
+
+std::wstring GetSystemOnnxRuntimePath() {
+  wchar_t sysDir[MAX_PATH]{};
+  const UINT n = GetSystemDirectoryW(sysDir, ARRAYSIZE(sysDir));
+  if (n > 0 && n < ARRAYSIZE(sysDir)) {
+    return std::wstring(sysDir) + L"\\onnxruntime.dll";
   }
   return L"";
+}
+
+bool VerifyFileSha256Hex(const std::wstring &path, const char *expectedHex) {
+  if (path.empty() || !expectedHex || strlen(expectedHex) != 64) {
+    return false;
+  }
+  HMODULE bcrypt =
+      LoadLibraryExW(L"bcrypt.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+  if (!bcrypt) {
+    return false;
+  }
+  using FnOpen = NTSTATUS(WINAPI *)(BCRYPT_ALG_HANDLE *, LPCWSTR, LPCWSTR, ULONG);
+  using FnClose = NTSTATUS(WINAPI *)(BCRYPT_ALG_HANDLE, ULONG);
+  using FnCreate = NTSTATUS(WINAPI *)(BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE *,
+                                      PUCHAR, ULONG, PUCHAR, ULONG, ULONG);
+  using FnHashData = NTSTATUS(WINAPI *)(BCRYPT_HASH_HANDLE, PUCHAR, ULONG, ULONG);
+  using FnFinish = NTSTATUS(WINAPI *)(BCRYPT_HASH_HANDLE, PUCHAR, ULONG, ULONG);
+  using FnDestroy = NTSTATUS(WINAPI *)(BCRYPT_HASH_HANDLE);
+  auto pOpen =
+      reinterpret_cast<FnOpen>(GetProcAddress(bcrypt, "BCryptOpenAlgorithmProvider"));
+  auto pClose =
+      reinterpret_cast<FnClose>(GetProcAddress(bcrypt, "BCryptCloseAlgorithmProvider"));
+  auto pCreate =
+      reinterpret_cast<FnCreate>(GetProcAddress(bcrypt, "BCryptCreateHash"));
+  auto pData =
+      reinterpret_cast<FnHashData>(GetProcAddress(bcrypt, "BCryptHashData"));
+  auto pFinish =
+      reinterpret_cast<FnFinish>(GetProcAddress(bcrypt, "BCryptFinishHash"));
+  auto pDestroy =
+      reinterpret_cast<FnDestroy>(GetProcAddress(bcrypt, "BCryptDestroyHash"));
+  bool match = false;
+  if (pOpen && pClose && pCreate && pData && pFinish && pDestroy) {
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    if (pOpen(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) >= 0 && alg) {
+      if (pCreate(alg, &hash, nullptr, 0, nullptr, 0, 0) >= 0 && hash) {
+        HANDLE hf = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                                nullptr);
+        if (hf != INVALID_HANDLE_VALUE) {
+          uint8_t buf[32768];
+          DWORD got = 0;
+          bool readOk = true;
+          while (!g_unloading.load() &&
+                 ReadFile(hf, buf, sizeof(buf), &got, nullptr) && got > 0) {
+            if (pData(hash, buf, got, 0) < 0) {
+              readOk = false;
+              break;
+            }
+          }
+          CloseHandle(hf);
+          uint8_t digest[32]{};
+          if (readOk && !g_unloading.load() &&
+              pFinish(hash, digest, sizeof(digest), 0) >= 0) {
+            static const char kHex[] = "0123456789abcdef";
+            char actual[65]{};
+            for (int i = 0; i < 32; i++) {
+              actual[i * 2] = kHex[(digest[i] >> 4) & 0xF];
+              actual[i * 2 + 1] = kHex[digest[i] & 0xF];
+            }
+            match = (_stricmp(actual, expectedHex) == 0);
+          }
+        }
+        pDestroy(hash);
+      }
+      pClose(alg, 0);
+    }
+  }
+  FreeLibrary(bcrypt);
+  return match;
 }
 
 ULONGLONG GetModelFileSize(const std::wstring &path) {
@@ -3047,11 +3262,19 @@ std::wstring TrimPathString(std::wstring s) {
 }
 
 bool IsOrtRuntimeAvailable() {
-  return GetModuleHandleW(L"onnxruntime.dll") != nullptr ||
-         GetFileAttributesW(L"C:\\Windows\\System32\\onnxruntime.dll") !=
-             INVALID_FILE_ATTRIBUTES ||
-         SearchPathW(nullptr, L"onnxruntime.dll", nullptr, 0, nullptr, nullptr) >
-             0;
+  if (GetModuleHandleW(L"onnxruntime.dll") != nullptr) {
+    return true;
+  }
+  const std::wstring sysOrt = GetSystemOnnxRuntimePath();
+  if (!sysOrt.empty() &&
+      GetFileAttributesW(sysOrt.c_str()) != INVALID_FILE_ATTRIBUTES) {
+    return true;
+  }
+  wchar_t sysDir[MAX_PATH]{};
+  const UINT n = GetSystemDirectoryW(sysDir, ARRAYSIZE(sysDir));
+  return (n > 0 && n < ARRAYSIZE(sysDir) &&
+          SearchPathW(sysDir, L"onnxruntime.dll", nullptr, 0, nullptr,
+                      nullptr) > 0);
 }
 
 // Resolves active ONNX path per settings. Returns false when Pure C++ mode or
@@ -3060,9 +3283,12 @@ bool ResolveSubjectModel(std::wstring &outPath, int &outNorm,
                          bool &outCanDownload, int &outMode) {
   outPath.clear();
   std::wstring raw;
-  AcquireSRWLockShared(&g_modelCfg.lock);
-  raw = TrimPathString(g_modelCfg.modelPath);
-  ReleaseSRWLockShared(&g_modelCfg.lock);
+  bool allowDl = false;
+  {
+    SrwSharedGuard guard(&g_modelCfg.lock);
+    raw = TrimPathString(g_modelCfg.modelPath);
+    allowDl = g_modelCfg.allowDownload;
+  }
 
   outCanDownload = false;
   outNorm = 0;
@@ -3071,15 +3297,29 @@ bool ResolveSubjectModel(std::wstring &outPath, int &outNorm,
     return false;
   }
 
-  wchar_t expBuf[MAX_PATH * 2] = {};
-  const DWORD expLen =
-      ExpandEnvironmentStringsW(raw.c_str(), expBuf, ARRAYSIZE(expBuf));
-  const std::wstring expanded =
-      (expLen > 0 && expLen < ARRAYSIZE(expBuf)) ? std::wstring(expBuf) : raw;
+  std::wstring expanded;
+  const bool hasPathSep = (raw.find(L'\\') != std::wstring::npos ||
+                           raw.find(L'/') != std::wstring::npos ||
+                           raw.find(L':') != std::wstring::npos);
+  if (!hasPathSep && raw.find(L'%') == std::wstring::npos) {
+    const std::wstring storage = GetFastWallpaperCacheDir();
+    expanded = storage.empty() ? raw : (storage + L"\\" + raw);
+  } else {
+    wchar_t expBuf[MAX_PATH * 2] = {};
+    const DWORD expLen =
+        ExpandEnvironmentStringsW(raw.c_str(), expBuf, ARRAYSIZE(expBuf));
+    expanded =
+        (expLen > 0 && expLen < ARRAYSIZE(expBuf)) ? std::wstring(expBuf) : raw;
+  }
 
   const bool isDefaultSubcut =
       StrStrIW(expanded.c_str(), L"subcut_int8.onnx") != nullptr;
-  outCanDownload = isDefaultSubcut && IsOrtRuntimeAvailable();
+  const std::wstring storage = GetFastWallpaperCacheDir();
+  const bool inStorage =
+      !storage.empty() && expanded.size() > storage.size() &&
+      _wcsnicmp(expanded.c_str(), storage.c_str(), storage.size()) == 0;
+  outCanDownload =
+      allowDl && isDefaultSubcut && inStorage && IsOrtRuntimeAvailable();
   outMode = isDefaultSubcut ? 0 : 2;
   outNorm = (StrStrIW(expanded.c_str(), L"rmbg") != nullptr ||
              StrStrIW(expanded.c_str(), L"isnet") != nullptr)
@@ -3101,42 +3341,45 @@ std::wstring FindSubCutModel() {
 }
 
 DWORD WINAPI DownloadSubCutThreadProc(LPVOID) {
-  g_threads++;
   g_subcutDownloadState = 1;
   bool ok = false;
-  const std::wstring cacheDir = GetFastWallpaperCacheDir();
-  if (!cacheDir.empty() && !g_unloading) {
-    SHCreateDirectoryExW(nullptr, cacheDir.c_str(), nullptr);
-    const std::wstring target = cacheDir + L"\\subcut_int8.onnx";
-    const std::wstring tmp = cacheDir + L"\\subcut_int8.onnx.tmp";
-    if (IsValidModelFile(target)) {
-      ok = true;
-    } else {
-      HMODULE urlmon = LoadLibraryW(L"urlmon.dll");
-      if (urlmon) {
-        using FnDownload =
-            HRESULT(WINAPI *)(LPUNKNOWN, LPCWSTR, LPCWSTR, DWORD, LPVOID);
-        auto fn = reinterpret_cast<FnDownload>(
-            GetProcAddress(urlmon, "URLDownloadToFileW"));
-        if (fn) {
-          const HRESULT hr = fn(nullptr,
-                                L"https://huggingface.co/SDeepak/SubCut/"
-                                L"resolve/main/subcut_int8.onnx",
-                                tmp.c_str(), 0, nullptr);
-          if (SUCCEEDED(hr) && !g_unloading && IsValidModelFile(tmp)) {
-            ok = MoveFileExW(tmp.c_str(), target.c_str(),
-                             MOVEFILE_REPLACE_EXISTING) != FALSE;
+  try {
+    const std::wstring cacheDir = GetFastWallpaperCacheDir();
+    if (!cacheDir.empty() && !g_unloading) {
+      SHCreateDirectoryExW(nullptr, cacheDir.c_str(), nullptr);
+      const std::wstring target = cacheDir + L"\\subcut_int8.onnx";
+      const std::wstring tmp = cacheDir + L"\\subcut_int8.onnx.tmp";
+      if (IsValidModelFile(target)) {
+        ok = true;
+      } else {
+        HMODULE urlmon = LoadLibraryExW(L"urlmon.dll", nullptr,
+                                        LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (urlmon) {
+          using FnDownload = HRESULT(WINAPI *)(LPUNKNOWN, LPCWSTR, LPCWSTR,
+                                               DWORD, LPBINDSTATUSCALLBACK);
+          auto fn = reinterpret_cast<FnDownload>(
+              GetProcAddress(urlmon, "URLDownloadToFileW"));
+          if (fn) {
+            SubCutBindStatusCallback cb;
+            const HRESULT hr =
+                fn(nullptr, kSubCutPinnedUrl, tmp.c_str(), 0, &cb);
+            if (SUCCEEDED(hr) && !g_unloading && IsValidModelFile(tmp) &&
+                VerifyFileSha256Hex(tmp, kSubCutExpectedSha256)) {
+              ok = MoveFileExW(tmp.c_str(), target.c_str(),
+                               MOVEFILE_REPLACE_EXISTING) != FALSE;
+            }
+            if (!ok) {
+              DeleteFileW(tmp.c_str());
+            }
           }
-          if (!ok) {
-            DeleteFileW(tmp.c_str());
-          }
+          FreeLibrary(urlmon);
         }
-        FreeLibrary(urlmon);
       }
     }
+  } catch (...) {
+    ok = false;
   }
   g_subcutDownloadState = ok ? 2 : 3;
-  g_threads--;
   return 0;
 }
 
@@ -3149,11 +3392,7 @@ void EnsureSubCutModelAsync() {
   }
   if (!g_subcutDownloadStarted.exchange(true)) {
     g_subcutDownloadState = 1;
-    HANDLE h =
-        CreateThread(nullptr, 0, DownloadSubCutThreadProc, nullptr, 0, nullptr);
-    if (h) {
-      CloseHandle(h);
-    } else {
+    if (!g_trackedThreads.Spawn(DownloadSubCutThreadProc, nullptr)) {
       g_subcutDownloadState = 3;
       g_subcutDownloadStarted = false;
     }
@@ -3194,7 +3433,8 @@ void OrtSubjectCleanup() {
 
 int SelectBestDmlAdapterId() {
   int bestDev = 0;
-  HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
+  HMODULE dxgi =
+      LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (!dxgi)
     return bestDev;
   using FnCreateFactory = HRESULT(WINAPI *)(REFIID, void **);
@@ -3534,10 +3774,11 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
       return seekAbs(std::min(endPos, getPos() + 4));
     if (wire == 2) {
       uint64_t len = 0;
-      if (!readVarintF(len))
+      const int64_t cur = getPos();
+      if (!readVarintF(len) || cur < 0 || cur > endPos ||
+          len > (uint64_t)(endPos - cur))
         return false;
-      const int64_t next = getPos() + (int64_t)len;
-      return next >= 0 && next <= endPos && seekAbs(next);
+      return seekAbs(cur + (int64_t)len);
     }
     return false;
   };
@@ -3561,20 +3802,20 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
         return readVar(d);
       }
       if (w == 1) {
-        if (i + 8 > n)
+        if (n - i < 8)
           return false;
         i += 8;
         return true;
       }
       if (w == 5) {
-        if (i + 4 > n)
+        if (n - i < 4)
           return false;
         i += 4;
         return true;
       }
       if (w == 2) {
         uint64_t l = 0;
-        if (!readVar(l) || i + l > n)
+        if (!readVar(l) || l > n - i)
           return false;
         i += (size_t)l;
         return true;
@@ -3614,13 +3855,13 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
       const uint64_t fn = tag >> 3, wt = tag & 7;
       if (fn == 1 && wt == 2) {
         uint64_t sl = 0;
-        if (!ms.readVar(sl) || ms.i + sl > ms.n)
+        if (!ms.readVar(sl) || sl > ms.n - ms.i)
           break;
         name.assign(reinterpret_cast<const char *>(ms.p + ms.i), (size_t)sl);
         ms.i += (size_t)sl;
       } else if (fn == 2 && wt == 2) {
         uint64_t tl = 0;
-        if (!ms.readVar(tl) || ms.i + tl > ms.n)
+        if (!ms.readVar(tl) || tl > ms.n - ms.i)
           break;
         MemSlice tMs{ms.p + ms.i, 0, (size_t)tl};
         ms.i += (size_t)tl;
@@ -3631,7 +3872,7 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
           const uint64_t tfn = tTag >> 3, twt = tTag & 7;
           if (tfn == 1 && twt == 2) {
             uint64_t tsl = 0;
-            if (!tMs.readVar(tsl) || tMs.i + tsl > tMs.n)
+            if (!tMs.readVar(tsl) || tsl > tMs.n - tMs.i)
               break;
             MemSlice tenMs{tMs.p + tMs.i, 0, (size_t)tsl};
             tMs.i += (size_t)tsl;
@@ -3647,7 +3888,7 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
                 elemType = (int)et;
               } else if (efn == 2 && ewt == 2) {
                 uint64_t shl = 0;
-                if (!tenMs.readVar(shl) || tenMs.i + shl > tenMs.n)
+                if (!tenMs.readVar(shl) || shl > tenMs.n - tenMs.i)
                   break;
                 MemSlice shMs{tenMs.p + tenMs.i, 0, (size_t)shl};
                 tenMs.i += (size_t)shl;
@@ -3658,7 +3899,7 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
                   const uint64_t dfn = dTag >> 3, dwt = dTag & 7;
                   if (dfn == 1 && dwt == 2) {
                     uint64_t dl = 0;
-                    if (!shMs.readVar(dl) || shMs.i + dl > shMs.n)
+                    if (!shMs.readVar(dl) || dl > shMs.n - shMs.i)
                       break;
                     dims.push_back(parseDim({shMs.p + shMs.i, 0, (size_t)dl}));
                     shMs.i += (size_t)dl;
@@ -3684,9 +3925,11 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
     const uint64_t fn = tag >> 3, wt = tag & 7;
     if (fn == 7 && wt == 2) {
       uint64_t glen = 0;
-      if (!readVarintF(glen))
+      const int64_t curPos = getPos();
+      if (!readVarintF(glen) || curPos < 0 || curPos > fsz.QuadPart)
         break;
-      const int64_t gEnd = std::min(fsz.QuadPart, getPos() + (int64_t)glen);
+      const uint64_t rem = (uint64_t)(fsz.QuadPart - curPos);
+      const int64_t gEnd = curPos + (int64_t)std::min(glen, rem);
       std::vector<uint8_t> viBuf;
       while (getPos() < gEnd && !(foundIn && foundOut)) {
         uint64_t gtag = 0;
@@ -3695,10 +3938,12 @@ bool InspectOnnxFile(const std::wstring &path, OnnxModelSpec &spec) {
         const uint64_t gfn = gtag >> 3, gwt = gtag & 7;
         if ((gfn == 11 || gfn == 12) && gwt == 2) {
           uint64_t vlen = 0;
-          if (!readVarintF(vlen))
+          const int64_t vCur = getPos();
+          if (!readVarintF(vlen) || vCur < 0 || vCur > gEnd)
             break;
           if (vlen > 65536) {
-            if (!seekAbs(std::min(gEnd, getPos() + (int64_t)vlen)))
+            const uint64_t vRem = (uint64_t)(gEnd - getPos());
+            if (vlen > vRem || !seekAbs(getPos() + (int64_t)vlen))
               break;
             continue;
           }
@@ -3780,9 +4025,14 @@ bool RunSubCutInference(const std::vector<uint32_t> &pixels, SIZE size,
     }
     if (!g_ort.sess) {
       if (!g_ort.dll) {
-        g_ort.dll = LoadLibraryW(L"C:\\Windows\\System32\\onnxruntime.dll");
+        const std::wstring sysOrt = GetSystemOnnxRuntimePath();
+        if (!sysOrt.empty()) {
+          g_ort.dll = LoadLibraryExW(sysOrt.c_str(), nullptr,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
         if (!g_ort.dll) {
-          g_ort.dll = LoadLibraryW(L"onnxruntime.dll");
+          g_ort.dll = LoadLibraryExW(L"onnxruntime.dll", nullptr,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
         }
       }
       if (g_ort.dll && !g_ort.api) {
@@ -3808,7 +4058,7 @@ bool RunSubCutInference(const std::vector<uint32_t> &pixels, SIZE size,
       const OrtRawApi *api = g_ort.api;
       OrtStatus *st = nullptr;
       if (!g_ort.env) {
-        st = api->CreateEnv(3, "FastWallpaper", &g_ort.env);
+        st = api->CreateEnv(3, "WallpaperManager", &g_ort.env);
         if (st) {
           api->ReleaseStatus(st);
           g_ort.env = nullptr;
@@ -3955,18 +4205,74 @@ bool RunSubCutInference(const std::vector<uint32_t> &pixels, SIZE size,
     }
     return false;
   }
+  OrtRunOptions *ro = nullptr;
+  OrtStatus *stRo = api->CreateRunOptions(&ro);
+  if (stRo) {
+    api->ReleaseStatus(stRo);
+    ro = nullptr;
+  }
+  bool aborted = false;
+  if (ro) {
+    SrwExclusiveGuard guard(&g_activeOrtRun.lock);
+    if (g_unloading.load()) {
+      aborted = true;
+    } else {
+      g_activeOrtRun.api = api;
+      g_activeOrtRun.ro = ro;
+    }
+  }
   OrtValue *outTensor = nullptr;
-  st = api->Run(g_ort.sess, nullptr, inNames, &inTensor, 1, outNames, 1,
-                &outTensor);
+  st = aborted ? nullptr
+               : api->Run(g_ort.sess, ro, inNames, &inTensor, 1, outNames, 1,
+                          &outTensor);
+  if (ro) {
+    {
+      SrwExclusiveGuard guard(&g_activeOrtRun.lock);
+      g_activeOrtRun.api = nullptr;
+      g_activeOrtRun.ro = nullptr;
+    }
+    api->ReleaseRunOptions(ro);
+    ro = nullptr;
+  }
   std::vector<float> p;
   bool inferOk = false;
-  if (!st && outTensor) {
+  if (!aborted && !st && outTensor && !g_unloading) {
+    int isTensor = 0;
+    OrtStatus *stTensor = api->IsTensor(outTensor, &isTensor);
+    if (stTensor) {
+      api->ReleaseStatus(stTensor);
+    }
+    void *shapeInfo = nullptr;
+    int outElemType = 0;
+    size_t outCount = 0;
+    if (isTensor && !stTensor) {
+      OrtStatus *stInfo = api->GetTensorTypeAndShape(outTensor, &shapeInfo);
+      if (stInfo) {
+        api->ReleaseStatus(stInfo);
+      } else if (shapeInfo) {
+        OrtStatus *stType = api->GetTensorElementType(shapeInfo, &outElemType);
+        OrtStatus *stCnt =
+            api->GetTensorShapeElementCount(shapeInfo, &outCount);
+        if (stType) {
+          api->ReleaseStatus(stType);
+          outElemType = 0;
+        }
+        if (stCnt) {
+          api->ReleaseStatus(stCnt);
+          outCount = 0;
+        }
+        api->ReleaseTensorTypeAndShapeInfo(shapeInfo);
+      }
+    }
     void *predRaw = nullptr;
-    OrtStatus *st2 = api->GetTensorMutableData(outTensor, &predRaw);
+    OrtStatus *st2 =
+        (outCount >= netPixels && (outElemType == 1 || outElemType == 10))
+            ? api->GetTensorMutableData(outTensor, &predRaw)
+            : nullptr;
     if (!st2 && predRaw) {
       std::vector<float> predF(netPixels);
       float outMin = 1e9f, outMax = -1e9f;
-      if (spec.elemType == 10) {
+      if (outElemType == 10) {
         const uint16_t *p16 = static_cast<const uint16_t *>(predRaw);
         for (size_t i = 0; i < netPixels; i++) {
           const float v = Fp16ToFloat(p16[i]);
@@ -4053,7 +4359,7 @@ void SetHighPerfThread(bool enable) {
   static auto fn = reinterpret_cast<FnSetThreadInfo>(GetProcAddress(
       GetModuleHandleW(L"kernel32.dll"), "SetThreadInformation"));
   if (fn) {
-    fn(GetCurrentThread(), 4, &pts, sizeof(pts));
+    fn(GetCurrentThread(), 3 /* ThreadPowerThrottling */, &pts, sizeof(pts));
   }
 }
 
@@ -5494,7 +5800,6 @@ struct WarpAnim {
     const int n = std::max(1, p.n);
     const float invN = 1.0f / (float)n;
     const float invN1 = n > 1 ? 1.0f / (float)(n - 1) : 0.0f;
-    const int glow256 = 256;
     for (int y = y0; y < y1; y++) {
       uint32_t *row = frame.data() + (size_t)y * W;
       const float dy = y + 0.5f - cy;
@@ -5511,11 +5816,6 @@ struct WarpAnim {
           b += (int)(c & 255);
         }
         int R = (int)(r * invN), G = (int)(g * invN), B = (int)(b * invN);
-        if (glow256 > 256) {
-          R = std::min(255, (R * glow256) >> 8);
-          G = std::min(255, (G * glow256) >> 8);
-          B = std::min(255, (B * glow256) >> 8);
-        }
         if (p.flash > 0.0f) {
           // Brightest in the middle, still strong at the edges.
           const float rr = std::sqrt(dx * dx + dy * dy) * invRmax;
@@ -6991,7 +7291,8 @@ bool SetLockScreenWallpaper(const std::wstring &imagePath) {
 
   HMODULE combase = GetModuleHandleW(L"combase.dll");
   if (!combase) {
-    combase = LoadLibraryW(L"combase.dll");
+    combase =
+        LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
   }
   if (!combase) {
     Wh_Log(L"Lock screen update failed (combase.dll unavailable)");
@@ -7243,66 +7544,9 @@ struct LockScreenLiveMeta {
   std::wstring frame0Path;
 };
 
-std::wstring GetModStorageDir() {
-  wchar_t buf[1024]{};
-  const size_t len = Wh_GetModStoragePath(buf, ARRAYSIZE(buf));
-  if (len == 0 || len >= ARRAYSIZE(buf)) {
-    return L"";
-  }
-  CreateDirectoryW(buf, nullptr);
-  return std::wstring(buf);
-}
-
 std::wstring LockLiveMetaFilePath() {
   const std::wstring dir = GetModStorageDir();
   return dir.empty() ? L"" : (dir + L"\\lockscreen_live.ini");
-}
-
-std::wstring LockApp_FailsafeFlagPath() {
-  const std::wstring dir = GetModStorageDir();
-  return dir.empty() ? L"" : (dir + L"\\lockscreen_failsafe.flag");
-}
-
-bool LockApp_IsFailsafeTripped() {
-  const std::wstring flag = LockApp_FailsafeFlagPath();
-  return !flag.empty() &&
-         GetFileAttributesW(flag.c_str()) != INVALID_FILE_ATTRIBUTES;
-}
-
-void LockApp_TripFailsafe(const char *reason, DWORD code = 0) {
-  static std::atomic<bool> trippedWrite{false};
-  if (IsLockAppProcess()) {
-    g_liveEnabled = false;
-    g_unloading = true;
-  }
-  if (trippedWrite.exchange(true)) {
-    return;
-  }
-  const std::wstring flag = LockApp_FailsafeFlagPath();
-  if (flag.empty()) {
-    return;
-  }
-  HANDLE h = CreateFileW(flag.c_str(), GENERIC_WRITE,
-                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                         nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (h != INVALID_HANDLE_VALUE) {
-    char buf[160]{};
-    const int n = _snprintf_s(buf, sizeof(buf), _TRUNCATE,
-                              "reason=%s\r\ncode=0x%08lX\r\n",
-                              reason ? reason : "unknown", (unsigned long)code);
-    if (n > 0) {
-      DWORD nw = 0;
-      WriteFile(h, buf, (DWORD)n, &nw, nullptr);
-    }
-    CloseHandle(h);
-  }
-}
-
-void LockApp_ClearFailsafeFlag() {
-  const std::wstring flag = LockApp_FailsafeFlagPath();
-  if (!flag.empty()) {
-    DeleteFileW(flag.c_str());
-  }
 }
 
 void LockApp_Diag(const wchar_t *fmt, ...) {
@@ -7467,8 +7711,7 @@ void CleanupOldLockScreenMedia(int keepRev) {
     }
     const std::wstring name = fd.cFileName;
     if (_wcsicmp(name.c_str(), L"lockscreen_live.ini") == 0 ||
-        _wcsicmp(name.c_str(), L"lockscreen_live.ini.tmp") == 0 ||
-        _wcsicmp(name.c_str(), L"lockscreen_failsafe.flag") == 0) {
+        _wcsicmp(name.c_str(), L"lockscreen_live.ini.tmp") == 0) {
       continue;
     }
     const bool keepLive =
@@ -7491,7 +7734,7 @@ void CleanupOldLockScreenMedia(int keepRev) {
 bool StageLockScreenLiveMedia(const std::wstring &srcMedia,
                               const std::wstring &srcFrame0) {
   const std::wstring dir = GetModStorageDir();
-  if (dir.empty() || srcMedia.empty()) {
+  if (dir.empty() || srcMedia.empty() || g_unloading.load()) {
     return false;
   }
   PCWSTR ext = PathFindExtensionW(srcMedia.c_str());
@@ -7505,23 +7748,29 @@ bool StageLockScreenLiveMedia(const std::wstring &srcMedia,
   const std::wstring tmpMedia = dir + L"\\lockscreen_live.tmp" + ext;
   const std::wstring dstMedia =
       dir + L"\\lockscreen_live_" + std::to_wstring(newRev) + ext;
-  if (!CopyFileW(srcMedia.c_str(), tmpMedia.c_str(), FALSE) ||
+  if (!CopyFileExW(srcMedia.c_str(), tmpMedia.c_str(), nullptr, nullptr,
+                   const_cast<BOOL *>(&g_copyCancel), 0) ||
+      g_unloading.load() ||
       !MoveFileExW(tmpMedia.c_str(), dstMedia.c_str(),
                    MOVEFILE_REPLACE_EXISTING)) {
     DeleteFileW(tmpMedia.c_str());
-    Wh_Log(L"Lock screen live copy failed for %s (err=%lu)", srcMedia.c_str(),
-           GetLastError());
+    if (!g_unloading.load()) {
+      Wh_Log(L"Lock screen live copy failed for %s (err=%lu)", srcMedia.c_str(),
+             GetLastError());
+    }
     return false;
   }
   std::wstring dstFrame0;
-  if (!srcFrame0.empty() &&
+  if (!srcFrame0.empty() && !g_unloading.load() &&
       GetFileAttributesW(srcFrame0.c_str()) != INVALID_FILE_ATTRIBUTES) {
     PCWSTR fExtRaw = PathFindExtensionW(srcFrame0.c_str());
     const std::wstring fExt = (fExtRaw && *fExtRaw) ? fExtRaw : L".png";
     const std::wstring tmpFrame = dir + L"\\lockscreen_frame0.tmp" + fExt;
     const std::wstring finalFrame =
         dir + L"\\lockscreen_frame0_" + std::to_wstring(newRev) + fExt;
-    if (CopyFileW(srcFrame0.c_str(), tmpFrame.c_str(), FALSE) &&
+    if (CopyFileExW(srcFrame0.c_str(), tmpFrame.c_str(), nullptr, nullptr,
+                    const_cast<BOOL *>(&g_copyCancel), 0) &&
+        !g_unloading.load() &&
         MoveFileExW(tmpFrame.c_str(), finalFrame.c_str(),
                     MOVEFILE_REPLACE_EXISTING)) {
       dstFrame0 = finalFrame;
@@ -7538,7 +7787,6 @@ bool StageLockScreenLiveMedia(const std::wstring &srcMedia,
     Wh_Log(L"Lock screen live metadata write failed");
     return false;
   }
-  LockApp_ClearFailsafeFlag();
   CleanupOldLockScreenMedia(newRev);
   Wh_Log(L"Lock screen live staged (rev=%d): %s", newRev, dstMedia.c_str());
   return true;
@@ -7548,7 +7796,6 @@ void ClearLockScreenLiveMedia() {
   LockScreenLiveMeta empty;
   empty.rev = 0;
   WriteLockScreenLiveMeta(empty);
-  LockApp_ClearFailsafeFlag();
   CleanupOldLockScreenMedia(0);
 }
 
@@ -7571,7 +7818,7 @@ struct WallpaperChange {
 // WIC animated GIF/WebP)
 // ---------------------------------------------------------------------------
 
-constexpr PCWSTR kLiveWindowClass = L"FastWallpaperLiveHost";
+constexpr PCWSTR kLiveWindowClass = L"WallpaperManagerLiveHost";
 
 static bool ZIsAbove(HWND a, HWND b);
 
@@ -7763,6 +8010,11 @@ bool ShouldPauseLiveForMonitor(const RECT &monitor) {
         if (!IsWindowVisible(w) || IsIconic(w)) {
           return TRUE;
         }
+        DWORD wPid = 0;
+        GetWindowThreadProcessId(w, &wPid);
+        if (wPid == GetCurrentProcessId()) {
+          return TRUE;
+        }
         const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
         if (ex & WS_EX_TOOLWINDOW) {
           return TRUE;
@@ -7784,19 +8036,25 @@ bool ShouldPauseLiveForMonitor(const RECT &monitor) {
             _wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
             _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
             _wcsicmp(cls, L"WhDesktopClock_Clock") == 0 ||
-            wcsncmp(cls, L"FastWallpaper", 13) == 0) {
+            _wcsnicmp(cls, L"WallpaperManager", 16) == 0) {
           return TRUE;
         }
-        wchar_t title[128]{};
-        GetWindowTextW(w, title, ARRAYSIZE(title));
-        for (wchar_t *p = title; *p; p++) {
-          *p = (wchar_t)towlower(*p);
-        }
-        if (wcsstr(title, L"yasb")) {
-          RECT r{};
-          GetWindowRect(w, &r);
-          if (r.bottom - r.top < 200) {
-            return TRUE;
+        using FnInternalGetWindowText = int(WINAPI *)(HWND, LPWSTR, int);
+        static auto pInternalGetWindowText =
+            reinterpret_cast<FnInternalGetWindowText>(GetProcAddress(
+                GetModuleHandleW(L"user32.dll"), "InternalGetWindowText"));
+        if (pInternalGetWindowText) {
+          wchar_t title[128]{};
+          pInternalGetWindowText(w, title, ARRAYSIZE(title));
+          for (wchar_t *p = title; *p; p++) {
+            *p = (wchar_t)towlower(*p);
+          }
+          if (wcsstr(title, L"yasb")) {
+            RECT r{};
+            GetWindowRect(w, &r);
+            if (r.bottom - r.top < 200) {
+              return TRUE;
+            }
           }
         }
         RECT wr{};
@@ -8046,26 +8304,35 @@ struct LiveGifPlayer {
         return false;
       }
     }
-    canvas.assign((size_t)canvasW * canvasH, bgColor);
-    prevCanvas = canvas;
-    curFrame = 0;
-    const unsigned long long totalBytes =
-        (unsigned long long)frameCount * canvasW * canvasH * 4ull;
-    if (totalBytes <= 16ull * 1024ull * 1024ull) {
-      cachedAll = true;
-      cache.reserve(frameCount);
-      for (UINT i = 0; i < frameCount; i++) {
-        UINT delayMs = 100;
-        if (!DecodeNextFrame(i, &delayMs)) {
-          break;
+    if (canvasW > 8192 || canvasH > 8192 ||
+        (unsigned long long)canvasW * canvasH > 32ull * 1024ull * 1024ull) {
+      return false;
+    }
+    try {
+      canvas.assign((size_t)canvasW * canvasH, bgColor);
+      prevCanvas = canvas;
+      curFrame = 0;
+      const unsigned long long totalBytes =
+          (unsigned long long)frameCount * canvasW * canvasH * 4ull;
+      if (totalBytes <= 16ull * 1024ull * 1024ull) {
+        cachedAll = true;
+        cache.reserve(frameCount);
+        for (UINT i = 0; i < frameCount; i++) {
+          UINT delayMs = 100;
+          if (!DecodeNextFrame(i, &delayMs)) {
+            break;
+          }
+          cache.push_back({canvas, delayMs});
         }
-        cache.push_back({canvas, delayMs});
+        if (cache.empty()) {
+          return false;
+        }
+        frameCount = (UINT)cache.size();
+        decoder.Reset(); // All frames cached in RAM
       }
-      if (cache.empty()) {
-        return false;
-      }
-      frameCount = (UINT)cache.size();
-      decoder.Reset(); // All frames cached in RAM
+    } catch (...) {
+      Close();
+      return false;
     }
     return true;
   }
@@ -8424,7 +8691,26 @@ static double QueryVideoNativeFrameMs(const std::wstring &path) {
   return 0.0;
 }
 
-// Precompiled D3D11 SM4 fullscreen-triangle VS + Studio (16..235) -> Full (0..255) PS.
+/*
+ * Precompiled D3D11 SM4 fullscreen-triangle VS + Studio (16..235) -> Full (0..255) PS
+ * (fxc /T vs_4_0 /E VSMain, fxc /T ps_4_0 /E PSMain):
+ *
+ * struct VSOut { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+ * VSOut VSMain(uint id : SV_VertexID) {
+ *   VSOut o;
+ *   float2 p = float2((id == 1) ? 3.0f : -1.0f, (id == 2) ? 3.0f : -1.0f);
+ *   o.pos = float4(p, 0.0f, 1.0f);
+ *   o.uv  = float2((p.x + 1.0f) * 0.5f, (1.0f - p.y) * 0.5f);
+ *   return o;
+ * }
+ * Texture2D tex0 : register(t0);
+ * SamplerState sam0 : register(s0);
+ * float4 PSMain(VSOut i) : SV_TARGET {
+ *   float4 c = tex0.Sample(sam0, i.uv);
+ *   c.rgb = saturate((c.rgb - (16.0f / 255.0f)) * (255.0f / 219.0f));
+ *   return float4(c.rgb, 1.0f);
+ * }
+ */
 static const unsigned char kStudioToFullVsDxbc[636] = {
     0x44, 0x58, 0x42, 0x43, 0x48, 0x8F, 0x80, 0x95, 0x36, 0x88, 0x63, 0x05, 0x35, 0xBE, 0x24, 0x38,
     0x97, 0xCC, 0x00, 0xBE, 0x01, 0x00, 0x00, 0x00, 0x7C, 0x02, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00,
@@ -8627,7 +8913,7 @@ static bool ProbeGpuOutputsStudioRangeCached(ID3D11Device *d3dDevice,
   return isStudio;
 }
 
-DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
+static DWORD WINAPI LivePlayerThreadImpl(LPVOID param) {
   LiveSession *sess = (LiveSession *)param;
   struct ScopedSessionWorker {
     LiveSession *s;
@@ -8740,7 +9026,6 @@ DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
       LockApp_Diag(L"Player D3D11CreateDevice failed 0x%08X", hr);
     }
     signalReady();
-    g_threads--;
     return 0;
   }
 
@@ -8756,7 +9041,6 @@ DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
       FAILED(dxgiDevice->GetAdapter(dxgiAdapter.GetAddressOf())) ||
       FAILED(dxgiAdapter->GetParent(IID_PPV_ARGS(dxgiFactory.GetAddressOf())))) {
     signalReady();
-    g_threads--;
     return 0;
   }
 
@@ -8812,7 +9096,6 @@ DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
       Wh_Log(L"LiveWallpaper: failed to open animated image %s",
              sess->mediaPath.c_str());
       signalReady();
-      g_threads--;
       return 0;
     }
   }
@@ -8902,12 +9185,10 @@ DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
         LockApp_Diag(L"Player MediaEngine setup failed");
       }
       signalReady();
-      g_threads--;
       return 0;
     }
   } else if (sess->isVideo) {
     signalReady();
-    g_threads--;
     return 0;
   }
 
@@ -8936,7 +9217,6 @@ DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
         WaitForSingleObject(sess->stopEvent, 0) == WAIT_OBJECT_0 ||
         g_unloading) {
       signalReady();
-      g_threads--;
       return 0;
     }
 
@@ -8945,13 +9225,12 @@ DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
     hwnd = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
             WS_EX_NOREDIRECTIONBITMAP,
-        kLiveWindowClass, L"FastWallpaperLive",
+        kLiveWindowClass, L"WallpaperManagerLive",
         WS_CHILD | WS_VISIBLE | WS_DISABLED | WS_CLIPSIBLINGS, clientPt.x,
         clientPt.y, monSize.cx, monSize.cy, parentHwnd, nullptr,
-        GetModuleHandleW(nullptr), nullptr);
+        SelfModuleInstance(), nullptr);
     if (!hwnd) {
       signalReady();
-      g_threads--;
       return 0;
     }
     sess->hwnd = hwnd;
@@ -9018,7 +9297,6 @@ DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
       sess->hwnd = nullptr;
     }
     signalReady();
-    g_threads--;
     return 0;
   }
 
@@ -9900,8 +10178,15 @@ exit_loop:
   d3dDevice.Reset();
   mf.Shutdown();
   comGuard.Uninit();
-  g_threads--;
   return 0;
+}
+
+DWORD WINAPI LivePlayerThreadProc(LPVOID param) {
+  try {
+    return LivePlayerThreadImpl(param);
+  } catch (...) {
+    return 0;
+  }
 }
 
 struct LiveHibernatedMonitor {
@@ -9912,21 +10197,11 @@ struct LiveHibernatedMonitor {
 };
 
 struct LiveManagerState {
-  CRITICAL_SECTION lock{};
-  INIT_ONCE once = INIT_ONCE_STATIC_INIT;
+  SRWLOCK lock = SRWLOCK_INIT;
   std::vector<LiveSession *> sessions;
   std::vector<LiveHibernatedMonitor> hibernated;
 };
 LiveManagerState g_liveMgr;
-
-static BOOL CALLBACK InitLiveMgrCb(PINIT_ONCE, PVOID, PVOID *) {
-  InitializeCriticalSection(&g_liveMgr.lock);
-  return TRUE;
-}
-
-void EnsureLiveMgrInit() {
-  InitOnceExecuteOnce(&g_liveMgr.once, InitLiveMgrCb, nullptr, nullptr);
-}
 
 void LiveManager_DestroySession(LiveSession *s) {
   if (!s) {
@@ -9936,8 +10211,7 @@ void LiveManager_DestroySession(LiveSession *s) {
     SetEvent(s->stopEvent);
   }
   if (s->thread) {
-    const DWORD waitMs = s->isLockScreen ? 1500 : 4000;
-    WaitForSingleObject(s->thread, waitMs);
+    WaitForSingleObject(s->thread, INFINITE);
     CloseHandle(s->thread);
     s->thread = nullptr;
   }
@@ -9955,31 +10229,31 @@ void LiveManager_EraseHibernatedLocked(const RECT &monitor) {
 }
 
 void LiveManager_StopMonitor(const RECT &monitor) {
-  EnsureLiveMgrInit();
   std::vector<LiveSession *> toStop;
-  EnterCriticalSection(&g_liveMgr.lock);
-  for (size_t i = 0; i < g_liveMgr.sessions.size();) {
-    if (EqualRect(&g_liveMgr.sessions[i]->monitor, &monitor)) {
-      toStop.push_back(g_liveMgr.sessions[i]);
-      g_liveMgr.sessions.erase(g_liveMgr.sessions.begin() + i);
-    } else {
-      i++;
+  {
+    SrwExclusiveGuard guard(&g_liveMgr.lock);
+    for (size_t i = 0; i < g_liveMgr.sessions.size();) {
+      if (EqualRect(&g_liveMgr.sessions[i]->monitor, &monitor)) {
+        toStop.push_back(g_liveMgr.sessions[i]);
+        g_liveMgr.sessions.erase(g_liveMgr.sessions.begin() + i);
+      } else {
+        i++;
+      }
     }
+    LiveManager_EraseHibernatedLocked(monitor);
   }
-  LiveManager_EraseHibernatedLocked(monitor);
-  LeaveCriticalSection(&g_liveMgr.lock);
   for (LiveSession *s : toStop) {
     LiveManager_DestroySession(s);
   }
 }
 
 void LiveManager_StopAll() {
-  EnsureLiveMgrInit();
   std::vector<LiveSession *> toStop;
-  EnterCriticalSection(&g_liveMgr.lock);
-  toStop.swap(g_liveMgr.sessions);
-  g_liveMgr.hibernated.clear();
-  LeaveCriticalSection(&g_liveMgr.lock);
+  {
+    SrwExclusiveGuard guard(&g_liveMgr.lock);
+    toStop.swap(g_liveMgr.sessions);
+    g_liveMgr.hibernated.clear();
+  }
   for (LiveSession *s : toStop) {
     if (s->stopEvent) {
       SetEvent(s->stopEvent);
@@ -10000,7 +10274,6 @@ void LiveManager_StartMonitor(const RECT &monitor, const std::wstring &mediaPath
     }
     return;
   }
-  EnsureLiveMgrInit();
   auto *s = new LiveSession();
   s->monitor = monitor;
   s->mediaPath = mediaPath;
@@ -10012,34 +10285,37 @@ void LiveManager_StartMonitor(const RECT &monitor, const std::wstring &mediaPath
   s->readyEvent = readyEventOut
                       ? readyEventOut
                       : CreateEventW(nullptr, TRUE, FALSE, nullptr);
-  // Keep own copy of readyEvent if caller supplied one? No: duplicate so both
-  // caller and LiveSession own independent handles.
   if (readyEventOut) {
     HANDLE dup = nullptr;
     DuplicateHandle(GetCurrentProcess(), readyEventOut, GetCurrentProcess(),
                     &dup, 0, FALSE, DUPLICATE_SAME_ACCESS);
     s->readyEvent = dup;
   }
-  g_threads++;
   s->refCount.fetch_add(1);
   s->thread = CreateThread(nullptr, 0, LivePlayerThreadProc, s, 0, nullptr);
   if (!s->thread) {
     s->refCount--;
-    g_threads--;
     if (readyEventOut) {
       SetEvent(readyEventOut);
     }
     LiveManager_DestroySession(s);
     return;
   }
-  EnterCriticalSection(&g_liveMgr.lock);
-  g_liveMgr.sessions.push_back(s);
-  LeaveCriticalSection(&g_liveMgr.lock);
+  bool added = false;
+  {
+    SrwExclusiveGuard guard(&g_liveMgr.lock);
+    if (!g_unloading.load()) {
+      g_liveMgr.sessions.push_back(s);
+      added = true;
+    }
+  }
+  if (!added) {
+    LiveManager_DestroySession(s);
+  }
 }
 
 void LiveManager_EnsureZOrder(const RECT &monitor) {
-  EnsureLiveMgrInit();
-  EnterCriticalSection(&g_liveMgr.lock);
+  SrwSharedGuard guard(&g_liveMgr.lock);
   for (LiveSession *s : g_liveMgr.sessions) {
     if (EqualRect(&s->monitor, &monitor)) {
       if (s->hwnd) {
@@ -10050,12 +10326,10 @@ void LiveManager_EnsureZOrder(const RECT &monitor) {
       }
     }
   }
-  LeaveCriticalSection(&g_liveMgr.lock);
 }
 
 void LiveManager_SignalAll(bool ensureZOrder) {
-  EnsureLiveMgrInit();
-  EnterCriticalSection(&g_liveMgr.lock);
+  SrwSharedGuard guard(&g_liveMgr.lock);
   for (LiveSession *s : g_liveMgr.sessions) {
     if (ensureZOrder && s->hwnd) {
       PostMessageW(s->hwnd, WM_APP_ENSURE_ZORDER, 0, 0);
@@ -10064,7 +10338,6 @@ void LiveManager_SignalAll(bool ensureZOrder) {
       SetEvent(s->wakeEvent);
     }
   }
-  LeaveCriticalSection(&g_liveMgr.lock);
 }
 
 void LiveManager_WakeAll() { LiveManager_SignalAll(false); }
@@ -10075,13 +10348,28 @@ void LiveManager_HibernateSession(LiveSession *target) {
   if (!target || g_unloading) {
     return;
   }
-  EnsureLiveMgrInit();
+  RECT mon{};
+  bool found = false;
+  {
+    SrwSharedGuard guard(&g_liveMgr.lock);
+    for (LiveSession *s : g_liveMgr.sessions) {
+      if (s == target) {
+        mon = s->monitor;
+        found = true;
+        break;
+      }
+    }
+  }
+  if (!found || !ShouldPauseLiveForMonitor(mon)) {
+    return;
+  }
+
   LiveSession *toDestroy = nullptr;
   bool startTimer = false;
-  EnterCriticalSection(&g_liveMgr.lock);
-  for (size_t i = 0; i < g_liveMgr.sessions.size(); i++) {
-    if (g_liveMgr.sessions[i] == target) {
-      if (ShouldPauseLiveForMonitor(target->monitor)) {
+  {
+    SrwExclusiveGuard guard(&g_liveMgr.lock);
+    for (size_t i = 0; i < g_liveMgr.sessions.size(); i++) {
+      if (g_liveMgr.sessions[i] == target) {
         LiveManager_EraseHibernatedLocked(target->monitor);
         g_liveMgr.hibernated.push_back({target->monitor, target->mediaPath,
                                         target->frame0Path,
@@ -10089,11 +10377,10 @@ void LiveManager_HibernateSession(LiveSession *target) {
         g_liveMgr.sessions.erase(g_liveMgr.sessions.begin() + i);
         toDestroy = target;
         startTimer = true;
+        break;
       }
-      break;
     }
   }
-  LeaveCriticalSection(&g_liveMgr.lock);
   if (toDestroy) {
     Wh_Log(L"LiveWallpaper: hibernating paused session on monitor (%ld,%ld,%ld,%ld)",
            toDestroy->monitor.left, toDestroy->monitor.top,
@@ -10112,20 +10399,47 @@ void LiveManager_ResumeHibernated() {
     }
     return;
   }
-  EnsureLiveMgrInit();
-  std::vector<LiveHibernatedMonitor> toResume;
-  bool anyLeft = false;
-  EnterCriticalSection(&g_liveMgr.lock);
-  for (size_t i = 0; i < g_liveMgr.hibernated.size();) {
-    if (!ShouldPauseLiveForMonitor(g_liveMgr.hibernated[i].monitor)) {
-      toResume.push_back(std::move(g_liveMgr.hibernated[i]));
-      g_liveMgr.hibernated.erase(g_liveMgr.hibernated.begin() + i);
-    } else {
-      i++;
+  std::vector<LiveHibernatedMonitor> snapshot;
+  {
+    SrwSharedGuard guard(&g_liveMgr.lock);
+    snapshot = g_liveMgr.hibernated;
+  }
+  if (snapshot.empty()) {
+    if (g_hwnd) {
+      KillTimer(g_hwnd, kLiveHibernateTimer);
+    }
+    return;
+  }
+  std::vector<RECT> readyMons;
+  for (const auto &item : snapshot) {
+    if (!ShouldPauseLiveForMonitor(item.monitor)) {
+      readyMons.push_back(item.monitor);
     }
   }
-  anyLeft = !g_liveMgr.hibernated.empty();
-  LeaveCriticalSection(&g_liveMgr.lock);
+  std::vector<LiveHibernatedMonitor> toResume;
+  bool anyLeft = false;
+  if (!readyMons.empty()) {
+    SrwExclusiveGuard guard(&g_liveMgr.lock);
+    for (size_t i = 0; i < g_liveMgr.hibernated.size();) {
+      bool ready = false;
+      for (const RECT &r : readyMons) {
+        if (EqualRect(&g_liveMgr.hibernated[i].monitor, &r)) {
+          ready = true;
+          break;
+        }
+      }
+      if (ready) {
+        toResume.push_back(std::move(g_liveMgr.hibernated[i]));
+        g_liveMgr.hibernated.erase(g_liveMgr.hibernated.begin() + i);
+      } else {
+        i++;
+      }
+    }
+    anyLeft = !g_liveMgr.hibernated.empty();
+  } else {
+    SrwSharedGuard guard(&g_liveMgr.lock);
+    anyLeft = !g_liveMgr.hibernated.empty();
+  }
   if (!anyLeft && g_hwnd) {
     KillTimer(g_hwnd, kLiveHibernateTimer);
   }
@@ -10211,9 +10525,8 @@ void LiveManager_ClearMonitor(const RECT &monitor) {
 }
 
 std::wstring LiveManager_ActivePathForMonitor(const RECT &monitor) {
-  EnsureLiveMgrInit();
   std::wstring res;
-  EnterCriticalSection(&g_liveMgr.lock);
+  SrwSharedGuard guard(&g_liveMgr.lock);
   for (LiveSession *s : g_liveMgr.sessions) {
     if (EqualRect(&s->monitor, &monitor)) {
       res = s->mediaPath;
@@ -10228,7 +10541,6 @@ std::wstring LiveManager_ActivePathForMonitor(const RECT &monitor) {
       }
     }
   }
-  LeaveCriticalSection(&g_liveMgr.lock);
   return res;
 }
 
@@ -10237,7 +10549,8 @@ bool IsExternalStaticWallpaperOverride(const std::wstring &curWp,
   if (curWp.empty()) {
     return false;
   }
-  if (StrStrIW(curWp.c_str(), L"\\WallpaperManager\\") != nullptr ||
+  if (StrStrIW(curWp.c_str(), L"\\wallpaper-manager\\") != nullptr ||
+      StrStrIW(curWp.c_str(), L"\\WallpaperManager\\") != nullptr ||
       StrStrIW(curWp.c_str(), L"\\Microsoft\\Windows\\Themes\\") != nullptr ||
       _wcsicmp(curWp.c_str(), savedLivePath.c_str()) == 0) {
     return false;
@@ -10355,27 +10668,26 @@ void LiveManager_OnSettingsChanged() {
     LiveManager_StopAll();
     return;
   }
-  EnsureLiveMgrInit();
   bool hasAny = false;
-  EnterCriticalSection(&g_liveMgr.lock);
-  for (LiveSession *s : g_liveMgr.sessions) {
-    hasAny = true;
-    if (s->wakeEvent) {
-      SetEvent(s->wakeEvent);
+  {
+    SrwSharedGuard guard(&g_liveMgr.lock);
+    for (LiveSession *s : g_liveMgr.sessions) {
+      hasAny = true;
+      if (s->wakeEvent) {
+        SetEvent(s->wakeEvent);
+      }
+    }
+    if (!g_liveMgr.hibernated.empty()) {
+      hasAny = true;
     }
   }
-  if (!g_liveMgr.hibernated.empty()) {
-    hasAny = true;
-  }
-  LeaveCriticalSection(&g_liveMgr.lock);
   LiveManager_ResumeHibernated();
   if (!hasAny && !LiveManager_RestorePersisted()) {
     ScheduleLiveRestoreRetry(g_hwnd);
   }
 }
 
-// ---- Z-order helpers: put the transition above the clock widget and the YASB
-// bar ----
+// ---- Z-order helpers: keep the transition directly above the desktop ----
 
 // True if window `a` is higher in the z-order than window `b`.
 static bool ZIsAbove(HWND a, HWND b) {
@@ -10430,62 +10742,21 @@ static void PlaceTransitionBase(HWND window, bool coverWidgets = true) {
   }
 }
 
-struct BarList {
-  HWND self;
-  HWND bars[8];
-  int count;
-};
-
-// Collects every visible YASB bar window (one per monitor).
-static BOOL CALLBACK CollectBarsProc(HWND w, LPARAM lp) {
-  BarList *list = (BarList *)lp;
-  if (w == list->self || !IsWindowVisible(w) || list->count >= 8) {
-    return TRUE;
-  }
-  wchar_t title[128]{};
-  GetWindowText(w, title, ARRAYSIZE(title));
-  for (wchar_t *p = title; *p; p++) {
-    *p = (wchar_t)towlower(*p);
-  }
-  if (wcsstr(title, L"yasb")) {
-    RECT r{};
-    GetWindowRect(w, &r);
-    if (r.right - r.left > 400 && r.bottom - r.top < 200) {
-      list->bars[list->count++] = w;
-    }
-  }
-  return TRUE;
-}
-
-// Places the transition over the desktop and the clock widget, then makes
-// sure the YASB bar(s) are above it (but still under app windows).
+// Places the transition window directly above the desktop (below normal app windows).
 static void PlaceTransitionWindow(HWND window, bool coverWidgets = true) {
   PlaceTransitionBase(window, coverWidgets);
-
-  BarList list{window, {}, 0};
-  EnumWindows(CollectBarsProc, (LPARAM)&list);
-  for (int i = 0; i < list.count; i++) {
-    HWND bar = list.bars[i];
-    if (GetWindowLongPtr(bar, GWL_EXSTYLE) & WS_EX_TOPMOST) {
-      continue; // a topmost bar is already above the transition
-    }
-    if (!ZIsAbove(window, bar)) {
-      continue; // the bar is already above the transition
-    }
-    // Put the bar directly above the transition.
-    HWND prev = GetWindow(window, GW_HWNDPREV);
-    if (!prev || (GetWindowLongPtr(prev, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
-      SetWindowPos(bar, HWND_TOP, 0, 0, 0, 0,
-                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    } else {
-      SetWindowPos(bar, prev, 0, 0, 0, 0,
-                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    }
-  }
 }
 
-DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
+DWORD WINAPI WallpaperChangeThreadImpl(LPVOID parameter) {
   std::unique_ptr<WallpaperChange> change((WallpaperChange *)parameter);
+  struct ScopedBusy {
+    ~ScopedBusy() {
+      g_busy--;
+      if (!g_unloading && g_hwnd) {
+        PostMessage(g_hwnd, WM_APP_STEPDONE, 0, 0);
+      }
+    }
+  } busyGuard;
   // (In the monitor's real pixels.)
   SetThreadDpiPerMonitorV2Safe();
   const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -10871,19 +11142,31 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
       WaitForFrame();
     }
   }
-  // (The window is no longer hidden from captures: it stays visible, to the
-  // screen and to recordings alike, until Windows has surely shown the new
-  // wallpaper under it.)
-  const std::vector<DWORD> wanted;
-  const bool sampled = false;
-  const std::vector<DWORD> before;
-  // The animation is over: the finished picture stays as a still image
-  // UNDER the clock / visualizer, so they come back right now while
-  // Windows loads the real wallpaper beneath.
-  // The clock stays covered for a moment (see kWidgetRevealDelaySeconds).
+  // The animation is over: update Windows' wallpaper beneath the transition
+  // overlay so the still image matches immediately, including live frame 0.
   const double animationEnd = NowSeconds();
   const double setStart = animationEnd;
-  SetMonitorWallpaper(change->monitor, staticPath.c_str());
+  std::wstring desktopWallpaperPath = staticPath;
+  if (change->isLive && !frame0Path.empty()) {
+    const std::wstring storageDir = GetModStorageDir();
+    if (!storageDir.empty()) {
+      const std::wstring monKey = MonitorStableKey(change->monitor);
+      const std::wstring tmpActive =
+          storageDir + L"\\active_desktop_" + monKey + L".tmp.jpg";
+      const std::wstring fixedActive =
+          storageDir + L"\\active_desktop_" + monKey + L".jpg";
+      if (CopyFileExW(frame0Path.c_str(), tmpActive.c_str(), nullptr, nullptr,
+                      const_cast<BOOL *>(&g_copyCancel), 0) &&
+          !g_unloading.load() &&
+          MoveFileExW(tmpActive.c_str(), fixedActive.c_str(),
+                      MOVEFILE_REPLACE_EXISTING)) {
+        desktopWallpaperPath = fixedActive;
+      } else {
+        DeleteFileW(tmpActive.c_str());
+      }
+    }
+  }
+  SetMonitorWallpaper(change->monitor, desktopWallpaperPath.c_str());
   const double setTook = NowSeconds() - setStart;
   HANDLE liveReadyEvent = nullptr;
   if (change->isLive) {
@@ -10913,44 +11196,7 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
   holdSeconds = std::min(holdSeconds, kWallpaperHoldMaxSeconds);
   Wh_Log(L"Wallpaper hold %.2f s (SetWallpaper took %.3f s, live=%d)",
          holdSeconds, setTook, change->isLive ? 1 : 0);
-  // Tell the Desktop Clock Widget mod (if loaded) to switch its layout now,
-  // while the transition still covers the screen.
-  if (HWND clockCtrl = FindWindow(L"WhDesktopClock_Ctrl", nullptr)) {
-    PostMessage(clockCtrl, kClockWallpaperNow, 0, 0);
-  }
   if (window) {
-    // It stays until Windows shows the new one under it as it does (its
-    // own fade and zoom done: the desktop's pixels look like it and
-    // hold still), not over the old one; then it fades away. With
-    // nothing of the desktop showing (or the same picture), it goes at
-    // once; after a while at most, and at once when the mod is
-    // unloading.
-    const int pixels = kScreenSampleWidth * kScreenSampleHeight;
-    std::vector<size_t> places;
-    if (before.size() == wanted.size()) {
-      for (size_t i = 0; i < before.size(); i++) {
-        if (PixelDiffers(before[i], wanted[i], 24)) {
-          places.push_back(i);
-        }
-      }
-    }
-    const double since = NowSeconds();
-    std::vector<DWORD> last = before;
-    int still = 0;
-    while (!places.empty() && !g_unloading &&
-           NowSeconds() - since < kWallpaperShownSeconds && still < 1) {
-      Sleep(kWallpaperSampleMs);
-      std::vector<DWORD> now = SampleScreen(change->monitor);
-      if (now.size() != before.size()) {
-        break;
-      }
-      // (A fade moves a few levels a look: "still" is almost none.)
-      still = SampleShows(now, wanted, places) &&
-                      SampleChanges(now, last, 4) <= pixels / 50
-                  ? still + 1
-                  : 0;
-      last = std::move(now);
-    }
     // Keep the finished picture on screen until Windows has surely
     // finished its own fade underneath (stops early if the mod unloads).
     if (IsWindowVisible(window) && !g_unloading) {
@@ -10981,14 +11227,6 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     if (change->isLive && !g_unloading) {
       LiveManager_EnsureZOrder(change->monitor);
     }
-    // Once more just before the window leaves, in case Windows hadn't
-    // reported the new picture yet the first time.
-    if (HWND clockCtrl = FindWindow(L"WhDesktopClock_Ctrl", nullptr)) {
-      PostMessage(clockCtrl, kClockWallpaperNow, 0, 0);
-    }
-    if (sampled) {
-      SetWindowDisplayAffinity(window, WDA_NONE);
-    }
     for (int step = 2; step >= 0; step--) {
       BLENDFUNCTION blend{AC_SRC_OVER, 0, (BYTE)(step * 255 / 2), AC_SRC_ALPHA};
       UpdateLayeredWindow(window, nullptr, nullptr, nullptr, nullptr, nullptr,
@@ -11000,8 +11238,15 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
     RemoveProp(window, L"NonRudeHWND");
     DestroyWindow(window);
   } else if (liveReadyEvent) {
-    WaitForSingleObject(liveReadyEvent, 1500);
-    LiveManager_EnsureZOrder(change->monitor);
+    if (g_stop) {
+      HANDLE waitHandles[2] = {liveReadyEvent, g_stop};
+      WaitForMultipleObjects(2, waitHandles, FALSE, 1500);
+    } else {
+      WaitForSingleObject(liveReadyEvent, 1500);
+    }
+    if (!g_unloading) {
+      LiveManager_EnsureZOrder(change->monitor);
+    }
   }
   if (liveReadyEvent) {
     CloseHandle(liveReadyEvent);
@@ -11038,13 +11283,15 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
   if (SUCCEEDED(com)) {
     CoUninitialize();
   }
-  g_busy--;
-  // Tell the main thread, so a press made meanwhile can run now.
-  if (!g_unloading && g_hwnd) {
-    PostMessage(g_hwnd, WM_APP_STEPDONE, 0, 0);
-  }
-  g_threads--;
   return 0;
+}
+
+DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
+  try {
+    return WallpaperChangeThreadImpl(parameter);
+  } catch (...) {
+    return 0;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -11095,9 +11342,11 @@ std::wstring InkSubjectKey(const std::wstring &wallpaper) {
 }
 
 std::wstring InkSubjectFor(const std::wstring &wallpaper) {
-  std::wstring subject = GetStoredString(InkSubjectKey(wallpaper).c_str());
+  const std::wstring key = InkSubjectKey(wallpaper);
+  std::wstring subject = GetStoredString(key.c_str());
   if (!subject.empty() && !PathFileExists(subject.c_str())) {
     subject.clear();
+    Wh_DeleteValue(key.c_str());
   }
   return subject;
 }
@@ -11149,14 +11398,8 @@ void ApplyWallpaper(const std::wstring &path, bool fromCenter,
         applyLockScreen && monIndex == 0};
     monIndex++;
     g_busy++;
-    g_threads++;
-    HANDLE thread =
-        CreateThread(nullptr, 0, WallpaperChangeThreadProc, change, 0, nullptr);
-    if (thread) {
-      CloseHandle(thread);
-    } else {
+    if (!g_trackedThreads.Spawn(WallpaperChangeThreadProc, change)) {
       g_busy--;
-      g_threads--;
       delete change;
     }
   }
@@ -11398,9 +11641,9 @@ struct CarouselState {
 
 CarouselState g_car;
 bool g_panelClassRegistered = false;
-constexpr PCWSTR kPanelClass = L"FastWallpaperSwitcherPicker";
-constexpr PCWSTR kMessageClass = L"FastWallpaperSwitcherMessages";
-constexpr PCWSTR kDimClass = L"FastWallpaperSwitcherDim";
+constexpr PCWSTR kPanelClass = L"WallpaperManagerPicker";
+constexpr PCWSTR kMessageClass = L"WallpaperManagerMessages";
+constexpr PCWSTR kDimClass = L"WallpaperManagerDim";
 bool g_dimClassRegistered = false;
 
 int CarCount() { return (int)g_car.paths.size(); }
@@ -11807,44 +12050,51 @@ bool CarPoseHit(const CardPose &p, float x, float y) {
 }
 
 DWORD WINAPI ThumbnailThreadProc(LPVOID parameter) {
-  std::unique_ptr<ThumbJob> job((ThumbJob *)parameter);
-  const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  for (const auto &[index, path] : job->items) {
-    if (g_unloading || job->generation != g_carouselGeneration) {
-      break;
-    }
-    HBITMAP bitmap = nullptr;
-    ComPtr<IShellItemImageFactory> images;
-    if (SUCCEEDED(SHCreateItemFromParsingName(
-            path.c_str(), nullptr, IID_PPV_ARGS(images.GetAddressOf())))) {
-      if (FAILED(images->GetImage(job->size,
-                                  SIIGBF_BIGGERSIZEOK | SIIGBF_THUMBNAILONLY,
-                                  &bitmap))) {
-        bitmap = nullptr;
+  try {
+    std::unique_ptr<ThumbJob> job((ThumbJob *)parameter);
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    for (const auto &[index, path] : job->items) {
+      if (g_unloading || job->generation != g_carouselGeneration) {
+        break;
+      }
+      HBITMAP bitmap = nullptr;
+      ComPtr<IShellItemImageFactory> images;
+      if (SUCCEEDED(SHCreateItemFromParsingName(
+              path.c_str(), nullptr, IID_PPV_ARGS(images.GetAddressOf())))) {
+        if (FAILED(images->GetImage(job->size,
+                                    SIIGBF_BIGGERSIZEOK | SIIGBF_THUMBNAILONLY,
+                                    &bitmap))) {
+          bitmap = nullptr;
+        }
+      }
+      if (!bitmap && IsLiveExtension(path)) {
+        const std::wstring framePath = EnsureLiveFirstFrameFile(path);
+        if (!framePath.empty()) {
+          bitmap = LoadThumbHBitmapFromImageFile(framePath, job->size);
+        }
+      }
+      auto *result = new ThumbResult{job->generation, index, bitmap};
+      if (!PostMessage(job->hwnd, WM_APP_THUMB, 0, (LPARAM)result)) {
+        if (bitmap) {
+          DeleteObject(bitmap);
+        }
+        delete result;
+        break;
+      }
+      if (job->slow) {
+        if (g_stop && WaitForSingleObject(g_stop, 12) == WAIT_OBJECT_0) {
+          break;
+        }
+        if (!g_stop) {
+          Sleep(12); // spread the pictures out so frames keep flowing
+        }
       }
     }
-    if (!bitmap && IsLiveExtension(path)) {
-      const std::wstring framePath = EnsureLiveFirstFrameFile(path);
-      if (!framePath.empty()) {
-        bitmap = LoadThumbHBitmapFromImageFile(framePath, job->size);
-      }
+    if (SUCCEEDED(com)) {
+      CoUninitialize();
     }
-    auto *result = new ThumbResult{job->generation, index, bitmap};
-    if (!PostMessage(job->hwnd, WM_APP_THUMB, 0, (LPARAM)result)) {
-      if (bitmap) {
-        DeleteObject(bitmap);
-      }
-      delete result;
-      break;
-    }
-    if (job->slow) {
-      Sleep(12); // spread the pictures out so frames keep flowing
-    }
+  } catch (...) {
   }
-  if (SUCCEEDED(com)) {
-    CoUninitialize();
-  }
-  g_threads--;
   return 0;
 }
 
@@ -12022,13 +12272,7 @@ void HexRequest() {
     delete job;
     return;
   }
-  g_threads++;
-  HANDLE thread =
-      CreateThread(nullptr, 0, ThumbnailThreadProc, job, 0, nullptr);
-  if (thread) {
-    CloseHandle(thread);
-  } else {
-    g_threads--;
+  if (!g_trackedThreads.Spawn(ThumbnailThreadProc, job)) {
     for (const auto &item : job->items) {
       C.items[item.first].state = 0;
     }
@@ -12225,13 +12469,7 @@ void SpiralRequest() {
     delete job;
     return;
   }
-  g_threads++;
-  HANDLE thread =
-      CreateThread(nullptr, 0, ThumbnailThreadProc, job, 0, nullptr);
-  if (thread) {
-    CloseHandle(thread);
-  } else {
-    g_threads--;
+  if (!g_trackedThreads.Spawn(ThumbnailThreadProc, job)) {
     for (const auto &item : job->items) {
       C.items[item.first].state = 0;
     }
@@ -12512,13 +12750,7 @@ void FishRequest() {
     delete job;
     return;
   }
-  g_threads++;
-  HANDLE thread =
-      CreateThread(nullptr, 0, ThumbnailThreadProc, job, 0, nullptr);
-  if (thread) {
-    CloseHandle(thread);
-  } else {
-    g_threads--;
+  if (!g_trackedThreads.Spawn(ThumbnailThreadProc, job)) {
     for (const auto &item : job->items) {
       C.items[item.first].state = 0;
     }
@@ -12706,13 +12938,7 @@ void TunnelRequest() {
     delete job;
     return;
   }
-  g_threads++;
-  HANDLE thread =
-      CreateThread(nullptr, 0, ThumbnailThreadProc, job, 0, nullptr);
-  if (thread) {
-    CloseHandle(thread);
-  } else {
-    g_threads--;
+  if (!g_trackedThreads.Spawn(ThumbnailThreadProc, job)) {
     for (const auto &item : job->items) {
       C.items[item.first].state = 0;
     }
@@ -12734,96 +12960,104 @@ struct PrewarmRequest {
 PrewarmRequest g_prewarm;
 
 DWORD WINAPI PrewarmSubjectThreadProc(LPVOID) {
-  g_threads++;
-  const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-  ComPtr<IWICImagingFactory> wic;
-  CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                   IID_PPV_ARGS(wic.GetAddressOf()));
+  try {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    ComPtr<IWICImagingFactory> wic;
+    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                     IID_PPV_ARGS(wic.GetAddressOf()));
 
-  for (;;) {
-    const unsigned seenGen = g_prewarm.gen.load();
-    // Debounce rapid arrow-key browsing (260 ms)
-    for (int i = 0; i < 13 && !g_unloading && g_prewarm.gen.load() == seenGen;
-         i++) {
-      Sleep(20);
-    }
-    if (g_unloading) {
-      g_prewarm.active = false;
-      break;
-    }
-    if (g_prewarm.gen.load() != seenGen)
-      continue;
-
-    std::wstring path;
-    RECT mon{};
-    AcquireSRWLockShared(&g_prewarm.lock);
-    path = g_prewarm.path;
-    mon = g_prewarm.monitor;
-    ReleaseSRWLockShared(&g_prewarm.lock);
-
-    if (path.empty() || !wic) {
-      g_prewarm.active = false;
-      if (g_prewarm.gen.load() != seenGen && !g_unloading && wic &&
-          !g_prewarm.active.exchange(true)) {
-        continue;
-      }
-      break;
-    }
-    const SIZE size{mon.right - mon.left, mon.bottom - mon.top};
-    if (size.cx >= 32 && size.cy >= 32) {
-      DESKTOP_WALLPAPER_POSITION pos = DWPOS_FILL;
-      COLORREF bgColor = 0;
-      {
-        ComPtr<IDesktopWallpaper> wp;
-        if (SUCCEEDED(CoCreateInstance(CLSID_DesktopWallpaper, nullptr,
-                                       CLSCTX_ALL,
-                                       IID_PPV_ARGS(wp.GetAddressOf())))) {
-          wp->GetPosition(&pos);
-          wp->GetBackgroundColor(&bgColor);
+    for (;;) {
+      const unsigned seenGen = g_prewarm.gen.load();
+      // Debounce rapid arrow-key browsing (260 ms)
+      for (int i = 0; i < 13 && !g_unloading && g_prewarm.gen.load() == seenGen;
+           i++) {
+        if (g_stop && WaitForSingleObject(g_stop, 20) == WAIT_OBJECT_0) {
+          break;
+        }
+        if (!g_stop) {
+          Sleep(20);
         }
       }
-      D2D1_RECT_F rect{};
-      ComPtr<IWICBitmapSource> pic =
-          LoadWallpaperPicture(wic.Get(), path.c_str(), size, pos, &rect);
-      if (pic && !g_unloading && g_prewarm.gen.load() == seenGen) {
-        const uint32_t bg = 0xFF000000u | ((uint32_t)GetRValue(bgColor) << 16) |
-                            ((uint32_t)GetGValue(bgColor) << 8) |
-                            (uint32_t)GetBValue(bgColor);
-        std::vector<uint32_t> px;
-        if (SlashAnim::Compose(pic.Get(), rect, size, bg, &px) &&
-            !g_unloading && g_prewarm.gen.load() == seenGen) {
-          std::vector<uint8_t> mask320;
-          if (EnsureMask320Cached(wic.Get(), px, size, mask320)) {
-            AcquireSRWLockExclusive(&g_prewarm.lock);
-            if (std::find(g_prewarm.donePaths.begin(),
-                          g_prewarm.donePaths.end(),
-                          path) == g_prewarm.donePaths.end()) {
-              if (g_prewarm.donePaths.size() >= 64) {
-                g_prewarm.donePaths.erase(g_prewarm.donePaths.begin());
+      if (g_unloading) {
+        g_prewarm.active = false;
+        break;
+      }
+      if (g_prewarm.gen.load() != seenGen)
+        continue;
+
+      std::wstring path;
+      RECT mon{};
+      AcquireSRWLockShared(&g_prewarm.lock);
+      path = g_prewarm.path;
+      mon = g_prewarm.monitor;
+      ReleaseSRWLockShared(&g_prewarm.lock);
+
+      if (path.empty() || !wic) {
+        g_prewarm.active = false;
+        if (g_prewarm.gen.load() != seenGen && !g_unloading && wic &&
+            !g_prewarm.active.exchange(true)) {
+          continue;
+        }
+        break;
+      }
+      const SIZE size{mon.right - mon.left, mon.bottom - mon.top};
+      if (size.cx >= 32 && size.cy >= 32) {
+        DESKTOP_WALLPAPER_POSITION pos = DWPOS_FILL;
+        COLORREF bgColor = 0;
+        {
+          ComPtr<IDesktopWallpaper> wp;
+          if (SUCCEEDED(CoCreateInstance(CLSID_DesktopWallpaper, nullptr,
+                                         CLSCTX_ALL,
+                                         IID_PPV_ARGS(wp.GetAddressOf())))) {
+            wp->GetPosition(&pos);
+            wp->GetBackgroundColor(&bgColor);
+          }
+        }
+        D2D1_RECT_F rect{};
+        ComPtr<IWICBitmapSource> pic =
+            LoadWallpaperPicture(wic.Get(), path.c_str(), size, pos, &rect);
+        if (pic && !g_unloading && g_prewarm.gen.load() == seenGen) {
+          const uint32_t bg = 0xFF000000u |
+                              ((uint32_t)GetRValue(bgColor) << 16) |
+                              ((uint32_t)GetGValue(bgColor) << 8) |
+                              (uint32_t)GetBValue(bgColor);
+          std::vector<uint32_t> px;
+          if (SlashAnim::Compose(pic.Get(), rect, size, bg, &px) &&
+              !g_unloading && g_prewarm.gen.load() == seenGen) {
+            std::vector<uint8_t> mask320;
+            if (EnsureMask320Cached(wic.Get(), px, size, mask320)) {
+              AcquireSRWLockExclusive(&g_prewarm.lock);
+              if (std::find(g_prewarm.donePaths.begin(),
+                            g_prewarm.donePaths.end(),
+                            path) == g_prewarm.donePaths.end()) {
+                if (g_prewarm.donePaths.size() >= 64) {
+                  g_prewarm.donePaths.erase(g_prewarm.donePaths.begin());
+                }
+                g_prewarm.donePaths.push_back(path);
               }
-              g_prewarm.donePaths.push_back(path);
+              ReleaseSRWLockExclusive(&g_prewarm.lock);
             }
-            ReleaseSRWLockExclusive(&g_prewarm.lock);
           }
         }
       }
-    }
-    if (g_prewarm.gen.load() == seenGen) {
-      g_prewarm.active = false;
-      if (g_prewarm.gen.load() != seenGen && !g_unloading &&
-          !g_prewarm.active.exchange(true)) {
-        continue;
+      if (g_prewarm.gen.load() == seenGen) {
+        g_prewarm.active = false;
+        if (g_prewarm.gen.load() != seenGen && !g_unloading &&
+            !g_prewarm.active.exchange(true)) {
+          continue;
+        }
+        break;
       }
-      break;
     }
-  }
 
-  wic.Reset();
-  if (SUCCEEDED(com)) {
-    CoUninitialize();
+    wic.Reset();
+    if (SUCCEEDED(com)) {
+      CoUninitialize();
+    }
+  } catch (...) {
+    g_prewarm.active = false;
   }
-  g_threads--;
   return 0;
 }
 
@@ -12859,11 +13093,7 @@ void PrewarmCenteredWallpaper() {
   ReleaseSRWLockExclusive(&g_prewarm.lock);
   g_prewarm.gen++;
   if (!g_prewarm.active.exchange(true)) {
-    HANDLE h =
-        CreateThread(nullptr, 0, PrewarmSubjectThreadProc, nullptr, 0, nullptr);
-    if (h) {
-      CloseHandle(h);
-    } else {
+    if (!g_trackedThreads.Spawn(PrewarmSubjectThreadProc, nullptr)) {
       g_prewarm.active = false;
     }
   }
@@ -12932,13 +13162,7 @@ void CarRequest() {
     delete job;
     return;
   }
-  g_threads++;
-  HANDLE thread =
-      CreateThread(nullptr, 0, ThumbnailThreadProc, job, 0, nullptr);
-  if (thread) {
-    CloseHandle(thread);
-  } else {
-    g_threads--;
+  if (!g_trackedThreads.Spawn(ThumbnailThreadProc, job)) {
     for (const auto &item : job->items) {
       C.items[item.first].state = 0;
     }
@@ -13546,7 +13770,7 @@ void HexShowDim(bool on) {
     if (!g_dimClassRegistered) {
       WNDCLASS wc{};
       wc.lpfnWndProc = DimProc;
-      wc.hInstance = GetModuleHandle(nullptr);
+      wc.hInstance = SelfModuleInstance();
       wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
       wc.lpszClassName = kDimClass;
       if (RegisterClass(&wc)) {
@@ -13559,7 +13783,7 @@ void HexShowDim(bool on) {
       C.dimHwnd = CreateWindowEx(
           WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
           kDimClass, L"", WS_POPUP, C.monitor.left, C.monitor.top, w, h,
-          nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
+          nullptr, nullptr, SelfModuleInstance(), nullptr);
       if (C.dimHwnd) {
         C.dimAlpha = 0;
         C.ambOn = g_cfg.ambient;
@@ -16105,20 +16329,9 @@ LRESULT CALLBACK CarouselProc(HWND hwnd, UINT msg, WPARAM wParam,
 }
 
 void BringToFront(HWND hwnd) {
-  // (A process that didn't get the last input may not take the front: the
-  // front window's input is joined for a moment.)
-  HWND front = GetForegroundWindow();
-  const DWORD frontThread =
-      front ? GetWindowThreadProcessId(front, nullptr) : 0;
-  const DWORD thisThread = GetCurrentThreadId();
-  const bool attached = frontThread && frontThread != thisThread &&
-                        AttachThreadInput(thisThread, frontThread, TRUE);
   BringWindowToTop(hwnd);
   SetForegroundWindow(hwnd);
   SetActiveWindow(hwnd);
-  if (attached) {
-    AttachThreadInput(thisThread, frontThread, FALSE);
-  }
   SetFocus(hwnd);
 }
 
@@ -16142,7 +16355,7 @@ void OpenPanel(const std::wstring &overrideFolder) {
   if (!g_panelClassRegistered) {
     WNDCLASS wc{};
     wc.lpfnWndProc = CarouselProc;
-    wc.hInstance = GetModuleHandle(nullptr);
+    wc.hInstance = SelfModuleInstance();
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.lpszClassName = kPanelClass;
     if (!RegisterClass(&wc)) {
@@ -16166,7 +16379,7 @@ void OpenPanel(const std::wstring &overrideFolder) {
   C.hwnd = CreateWindowEx(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
                           kPanelClass, L"Wallpapers", WS_POPUP, C.monitor.left,
                           C.monitor.top, 100, 100, nullptr, nullptr,
-                          GetModuleHandle(nullptr), nullptr);
+                          SelfModuleInstance(), nullptr);
   if (!C.hwnd) {
     g_car = CarouselState();
     return;
@@ -16350,7 +16563,7 @@ std::wstring PickFolder(HWND owner) {
   dialog->GetOptions(&options);
   dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
   dialog->SetTitle(L"The folder with your wallpapers");
-  if (FAILED(dialog->Show(owner))) {
+  if (g_unloading.load() || FAILED(dialog->Show(owner)) || g_unloading.load()) {
     return result;
   }
   ComPtr<IShellItem> item;
@@ -16382,7 +16595,7 @@ std::wstring PickSubject(HWND owner) {
   dialog->SetTitle(
       L"Subject of this wallpaper (PNG, transparent background, same size). "
       L"Cancel = ink drops, no subject");
-  if (FAILED(dialog->Show(owner))) {
+  if (g_unloading.load() || FAILED(dialog->Show(owner)) || g_unloading.load()) {
     return result;
   }
   ComPtr<IShellItem> item;
@@ -16460,7 +16673,7 @@ bool SaveSubjectCutoutPng(IWICImagingFactory *wic, const std::wstring &path,
 // ---------------------------------------------------------------------------
 // Interactive SubCut Add / Remove (Brush & Lasso) Editor (opened via U hotkey)
 // ---------------------------------------------------------------------------
-constexpr PCWSTR kSubjectEditorClass = L"FastWallpaperSubjectEditor";
+constexpr PCWSTR kSubjectEditorClass = L"WallpaperManagerSubjectEditor";
 
 struct SubjectEditorState {
   ComPtr<IWICImagingFactory> wic;
@@ -16732,11 +16945,16 @@ void SubjectEditorApplyLocalLasso(
         ((uMax - uMin) >= 0.55f && (vMax - vMin) >= 0.55f) ? 0.15f : 0.35f;
     const float mx = std::max(24.0f, bw * padFrac),
                 my = std::max(24.0f, bh * padFrac);
-    const int x0 = std::max(0, (int)std::floor(uMin * W - mx));
-    const int y0 = std::max(0, (int)std::floor(vMin * H - my));
-    const int x1 = std::min(W, (int)std::ceil(uMax * W + mx));
-    const int y1 = std::min(H, (int)std::ceil(vMax * H + my));
-    const int cw = std::max(32, x1 - x0), ch = std::max(32, y1 - y0);
+    int x0 = std::max(0, (int)std::floor(uMin * W - mx));
+    int y0 = std::max(0, (int)std::floor(vMin * H - my));
+    const int maxX1 = std::min(W, std::max(32, (int)std::ceil(uMax * W + mx)));
+    const int maxY1 = std::min(H, std::max(32, (int)std::ceil(vMax * H + my)));
+    const int cw = std::min(W, std::max(32, maxX1 - x0));
+    const int ch = std::min(H, std::max(32, maxY1 - y0));
+    if (cw <= 0 || ch <= 0)
+      return;
+    x0 = std::clamp(x0, 0, W - cw);
+    y0 = std::clamp(y0, 0, H - ch);
     std::vector<uint32_t> cropPx((size_t)cw * ch);
     for (int y = 0; y < ch; y++) {
       const uint32_t *srcRow = &st.srcPx[(size_t)(y0 + y) * W + x0];
@@ -16867,8 +17085,12 @@ void SubjectEditorPaintLine(SubjectEditorState &st, float u0, float v0,
 }
 
 void SubjectEditorPaint(HWND hwnd, SubjectEditorState &st) {
-  if (!st.memDc || !st.dibBits)
+  if (!st.memDc || !st.dibBits) {
+    PAINTSTRUCT ps{};
+    BeginPaint(hwnd, &ps);
+    EndPaint(hwnd, &ps);
     return;
+  }
   uint32_t *buf = static_cast<uint32_t *>(st.dibBits);
   const int W = st.winW, H = st.winH;
   std::fill(buf, buf + (size_t)W * H, 0xFF1A1B1Fu);
@@ -16976,6 +17198,7 @@ void SubjectEditorPaint(HWND hwnd, SubjectEditorState &st) {
       SelectObject(st.memDc, hpClose);
       MoveToEx(st.memDc, gdiPts.back().x, gdiPts.back().y, nullptr);
       LineTo(st.memDc, gdiPts[0].x, gdiPts[0].y);
+      SelectObject(st.memDc, op);
       DeleteObject(hpClose);
     }
     HBRUSH hbAnchor = CreateSolidBrush(RGB(255, 255, 255));
@@ -16986,6 +17209,7 @@ void SubjectEditorPaint(HWND hwnd, SubjectEditorState &st) {
     SelectObject(st.memDc, ob);
     SelectObject(st.memDc, op);
     DeleteObject(hbAnchor);
+    DeleteObject(hpGlow);
     DeleteObject(hpDark);
     DeleteObject(hpGlow);
   }
@@ -17271,6 +17495,7 @@ LRESULT CALLBACK SubjectEditorProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
     break;
   case WM_CLOSE:
+  case WM_APP_SHUTDOWN:
     SubjectEditorFinish(hwnd, *st, false);
     return 0;
   case WM_DESTROY:
@@ -17394,13 +17619,13 @@ bool EditSubjectCutout(HWND owner, const std::wstring &wallpaperPath,
     SubjectEditorRunAuto(st);
   }
 
-  HINSTANCE inst = GetModuleHandleW(nullptr);
+  HINSTANCE inst = SelfModuleInstance();
   WNDCLASSW wc{};
   wc.lpfnWndProc = SubjectEditorProc;
   wc.hInstance = inst;
   wc.hCursor = LoadCursorW(nullptr, IDC_CROSS);
   wc.lpszClassName = kSubjectEditorClass;
-  RegisterClassW(&wc);
+  const bool edClassReg = RegisterClassW(&wc) != 0;
 
   HDC screenDc = GetDC(nullptr);
   st.memDc = CreateCompatibleDC(screenDc);
@@ -17427,11 +17652,18 @@ bool EditSubjectCutout(HWND owner, const std::wstring &wallpaperPath,
 
   const int wx = work.left + (workW - st.winW) / 2;
   const int wy = work.top + (workH - st.winH) / 2;
-  HWND edHwnd =
-      CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kSubjectEditorClass,
-                      L"SubCut Subject Editor", WS_POPUP | WS_VISIBLE, wx, wy,
-                      st.winW, st.winH, owner, nullptr, inst, &st);
+  HWND edHwnd = edClassReg
+                    ? CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+                                      kSubjectEditorClass,
+                                      L"SubCut Subject Editor",
+                                      WS_POPUP | WS_VISIBLE, wx, wy, st.winW,
+                                      st.winH, owner, nullptr, inst, &st)
+                    : nullptr;
   if (edHwnd) {
+    {
+      SrwExclusiveGuard guard(&g_modalLock);
+      g_editorHwnd = edHwnd;
+    }
     const BOOL dark = TRUE;
     const DWORD round = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(edHwnd, 20, &dark, sizeof(dark));
@@ -17444,10 +17676,18 @@ bool EditSubjectCutout(HWND owner, const std::wstring &wallpaperPath,
       TranslateMessage(&msg);
       DispatchMessageW(&msg);
     }
+    {
+      SrwExclusiveGuard guard(&g_modalLock);
+      if (g_editorHwnd == edHwnd) {
+        g_editorHwnd = nullptr;
+      }
+    }
     if (IsWindow(edHwnd))
       DestroyWindow(edHwnd);
   }
-  UnregisterClassW(kSubjectEditorClass, inst);
+  if (edClassReg) {
+    UnregisterClassW(kSubjectEditorClass, inst);
+  }
 
   if (oldBmp)
     SelectObject(st.memDc, oldBmp);
@@ -17488,61 +17728,12 @@ void RunAction(int action) {
   }
 }
 
-HANDLE g_watchedLockProc = nullptr;
-ULONGLONG g_lockCrashTick = 0;
-
-static DWORD Explorer_FindLockAppPid() {
-  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-  if (snap == INVALID_HANDLE_VALUE) {
-    return 0;
-  }
-  PROCESSENTRY32W pe{};
-  pe.dwSize = sizeof(pe);
-  DWORD foundPid = 0;
-  if (Process32FirstW(snap, &pe)) {
-    do {
-      if (_wcsicmp(pe.szExeFile, L"LockApp.exe") == 0) {
-        foundPid = pe.th32ProcessID;
-        break;
-      }
-      pe.dwSize = sizeof(pe);
-    } while (Process32NextW(snap, &pe));
-  }
-  CloseHandle(snap);
-  return foundPid;
-}
-
-static void Explorer_CheckLockAppCrashWatchdog(bool refreshHandle) {
-  if (g_watchedLockProc) {
-    if (WaitForSingleObject(g_watchedLockProc, 0) == WAIT_OBJECT_0) {
-      DWORD ec = 0;
-      GetExitCodeProcess(g_watchedLockProc, &ec);
-      CloseHandle(g_watchedLockProc);
-      g_watchedLockProc = nullptr;
-      if (ec != 0 && ec != STILL_ACTIVE && (ec & 0x80000000u) != 0) {
-        const ULONGLONG now = GetTickCount64();
-        if (g_lockCrashTick != 0 && (now - g_lockCrashTick) <= 60000ULL) {
-          Wh_Log(L"LockApp: detected crash streak (exit=0x%08lX); tripping failsafe",
-                 (unsigned long)ec);
-          LockApp_TripFailsafe("explorer_watchdog", ec);
-        }
-        g_lockCrashTick = now;
-      }
-    }
-  }
-  if (refreshHandle && !g_watchedLockProc && g_liveEnabled.load() &&
-      !LockApp_IsFailsafeTripped() && ReadLockScreenLiveMeta().rev > 0) {
-    const DWORD pid = Explorer_FindLockAppPid();
-    if (pid) {
-      g_watchedLockProc = OpenProcess(
-          SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    }
-  }
-}
-
 LRESULT CALLBACK MessageProc(HWND hwnd, UINT msg, WPARAM wParam,
                              LPARAM lParam) {
   switch (msg) {
+  case WM_APP_SHUTDOWN:
+    DestroyWindow(hwnd);
+    return 0;
   case WM_HOTKEY:
     if (wParam >= 1 && wParam <= 4) {
       RunAction((int)wParam - 1);
@@ -17554,7 +17745,6 @@ LRESULT CALLBACK MessageProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
     return 0;
   case WM_APP_RELOAD:
-    LockApp_ClearFailsafeFlag();
     LoadConfig();
     RegisterHotkeys();
     LiveManager_OnSettingsChanged();
@@ -17575,11 +17765,9 @@ LRESULT CALLBACK MessageProc(HWND hwnd, UINT msg, WPARAM wParam,
   case WM_WTSSESSION_CHANGE:
     if (wParam == 0x7 /* WTS_SESSION_LOCK */) {
       g_sessionLocked = true;
-      Explorer_CheckLockAppCrashWatchdog(false);
       LiveManager_WakeAll();
     } else if (wParam == 0x8 /* WTS_SESSION_UNLOCK */) {
       g_sessionLocked = false;
-      Explorer_CheckLockAppCrashWatchdog(true);
       LiveManager_WakeAll();
       LiveManager_ResumeHibernated();
     }
@@ -17686,10 +17874,6 @@ LRESULT CALLBACK MessageProc(HWND hwnd, UINT msg, WPARAM wParam,
       UnregisterPowerSettingNotification(g_powerSavingNotify);
       g_powerSavingNotify = nullptr;
     }
-    if (g_watchedLockProc) {
-      CloseHandle(g_watchedLockProc);
-      g_watchedLockProc = nullptr;
-    }
     PostQuitMessage(0);
     return 0;
   }
@@ -17706,6 +17890,7 @@ bool IsNonShellExplorerProcess() {
 }
 
 DWORD WINAPI MainThreadProc(LPVOID) {
+  g_mainThreadId = GetCurrentThreadId();
   // Wait for this process to become the desktop shell owner so -tool-mod or
   // ordinary File Explorer folder windows never steal the singleton mutex.
   const DWORD myPid = GetCurrentProcessId();
@@ -17733,7 +17918,7 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     return 0;
   }
 
-  g_mutex = CreateMutex(nullptr, FALSE, L"Local\\FastWallpaperSwitcherMod");
+  g_mutex = CreateMutex(nullptr, FALSE, L"Local\\WallpaperManagerMod");
   if (g_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
     CloseHandle(g_mutex);
     g_mutex = nullptr;
@@ -17742,12 +17927,12 @@ DWORD WINAPI MainThreadProc(LPVOID) {
 
   SetThreadDpiPerMonitorV2Safe();
   const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  HINSTANCE instance = GetModuleHandle(nullptr);
+  HINSTANCE instance = SelfModuleInstance();
   WNDCLASS wc{};
   wc.lpfnWndProc = MessageProc;
   wc.hInstance = instance;
   wc.lpszClassName = kMessageClass;
-  RegisterClass(&wc);
+  const bool msgClassRegistered = RegisterClass(&wc) != 0;
 
   WNDCLASSW liveWc{};
   liveWc.lpfnWndProc = LiveHostProc;
@@ -17755,8 +17940,11 @@ DWORD WINAPI MainThreadProc(LPVOID) {
   liveWc.lpszClassName = kLiveWindowClass;
   const bool liveClassRegistered = RegisterClassW(&liveWc) != 0;
 
-  HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW, kMessageClass, L"", WS_POPUP, 0,
-                             0, 0, 0, nullptr, nullptr, instance, nullptr);
+  HWND hwnd = msgClassRegistered
+                  ? CreateWindowEx(WS_EX_TOOLWINDOW, kMessageClass, L"",
+                                   WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+                                   instance, nullptr)
+                  : nullptr;
   g_hwnd = hwnd;
   if (hwnd && !g_unloading) {
     g_powerSavingNotify = RegisterPowerSettingNotification(
@@ -17766,7 +17954,8 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     bool wtsLoaded = false;
     HMODULE wtsMod = GetModuleHandleW(L"wtsapi32.dll");
     if (!wtsMod) {
-      wtsMod = LoadLibraryW(L"wtsapi32.dll");
+      wtsMod = LoadLibraryExW(L"wtsapi32.dll", nullptr,
+                              LOAD_LIBRARY_SEARCH_SYSTEM32);
       wtsLoaded = (wtsMod != nullptr);
     }
     if (wtsMod) {
@@ -17835,7 +18024,9 @@ DWORD WINAPI MainThreadProc(LPVOID) {
   if (liveClassRegistered) {
     UnregisterClassW(kLiveWindowClass, instance);
   }
-  UnregisterClass(kMessageClass, instance);
+  if (msgClassRegistered) {
+    UnregisterClass(kMessageClass, instance);
+  }
   if (g_panelClassRegistered) {
     UnregisterClass(kPanelClass, instance);
     g_panelClassRegistered = false;
@@ -17844,6 +18035,7 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     UnregisterClass(kDimClass, instance);
     g_dimClassRegistered = false;
   }
+  g_mainThreadId = 0;
   if (SUCCEEDED(com)) {
     CoUninitialize();
   }
@@ -17867,7 +18059,8 @@ static WinRtComApi GetWinRtComApi() {
   WinRtComApi api;
   HMODULE combase = GetModuleHandleW(L"combase.dll");
   if (!combase) {
-    combase = LoadLibraryW(L"combase.dll");
+    combase =
+        LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
   }
   if (!combase) {
     return api;
@@ -17888,18 +18081,6 @@ static WinRtComApi GetWinRtComApi() {
   return api;
 }
 
-// {7E4C9A12-5B1D-4D3E-9A41-2F6C8D11E7A1}
-constexpr CLSID kClsidLockTap = {
-    0x7E4C9A12,
-    0x5B1D,
-    0x4D3E,
-    {0x9A, 0x41, 0x2F, 0x6C, 0x8D, 0x11, 0xE7, 0xA1}};
-// {735941A2-3EE3-495A-8DA9-972627003075}
-constexpr GUID kIidXamlDiagnosticsTestHooks = {
-    0x735941A2,
-    0x3EE3,
-    0x495A,
-    {0x8D, 0xA9, 0x97, 0x26, 0x27, 0x00, 0x30, 0x75}};
 // {F92F19D2-3ADE-45A6-A20C-F6F1EA90554B}
 constexpr GUID kIidSwapChainPanelNative = {
     0xF92F19D2,
@@ -17918,6 +18099,12 @@ constexpr GUID kIidFrameworkElement = {
     0x4A99,
     0x4B7C,
     {0x9D, 0x8D, 0x6F, 0xA5, 0xD0, 0x1F, 0x6F, 0xBF}};
+// {5C526665-F60E-4912-AF59-5FE0680F089D}
+constexpr GUID kIidDependencyObject = {
+    0x5C526665,
+    0xF60E,
+    0x4912,
+    {0xAF, 0x59, 0x5F, 0xE0, 0x68, 0x0F, 0x08, 0x9D}};
 // {A50A4BBD-8361-469C-90DA-E9A40C7474DF}
 constexpr GUID kIidPanel = {
     0xA50A4BBD,
@@ -17942,13 +18129,30 @@ constexpr GUID kIidSwapChainPanelFactory = {
     0x1A48,
     0x49CB,
     {0x86, 0xD2, 0x10, 0xEA, 0xAA, 0xF6, 0xFD, 0x70}};
+// {93328409-4EA1-4AFA-83DC-0C4E73E88BB1}
+constexpr GUID kIidWindowStatics = {
+    0x93328409,
+    0x4EA1,
+    0x4AFA,
+    {0x83, 0xDC, 0x0C, 0x4E, 0x73, 0xE8, 0x8B, 0xB1}};
+// {3276167D-C9F6-462D-9DE2-AE4C1FD8C2E5}
+constexpr GUID kIidWindow = {
+    0x3276167D,
+    0xC9F6,
+    0x462D,
+    {0x9D, 0xE2, 0xAE, 0x4C, 0x1F, 0xD8, 0xC2, 0xE5}};
+// {E75758C4-D25D-4B1D-971F-596F17F12BAA}
+constexpr GUID kIidVisualTreeHelperStatics = {
+    0xE75758C4,
+    0xD25D,
+    0x4B1D,
+    {0x97, 0x1F, 0x59, 0x6F, 0x17, 0xF1, 0x2B, 0xAA}};
 // {6FE69556-704A-47A0-8F24-C28D936FDA47}
 constexpr GUID kGuidConsoleDisplayState = {
     0x6FE69556,
     0x704A,
     0x47A0,
     {0x8F, 0x24, 0xC2, 0x8D, 0x93, 0x6F, 0xDA, 0x47}};
-// {8F24C28D-...} -> WinRT interfaces for XAML SwapChainPanel host
 
 struct AbiWinSize {
   float Width;
@@ -17958,20 +18162,41 @@ struct AbiWinPoint {
   float X;
   float Y;
 };
+struct AbiWinRect {
+  float X;
+  float Y;
+  float Width;
+  float Height;
+};
 struct AbiWinThickness {
   double Left;
   double Top;
   double Right;
   double Bottom;
 };
-struct AbiEventToken {
-  int64_t Value;
+
+struct IWindowStaticsAbi : public IInspectable {
+  virtual HRESULT STDMETHODCALLTYPE get_Current(void **) = 0;
 };
 
-struct IXamlDiagnosticsTestHooksAbi : public IUnknown {
-  virtual HRESULT STDMETHODCALLTYPE UnregisterInstance(InstanceHandle handle) = 0;
-  virtual HRESULT STDMETHODCALLTYPE TryGetDispatcherQueueForObject(
-      InstanceHandle handle, void **dispatcherQueue) = 0;
+struct IWindowAbi : public IInspectable {
+  virtual HRESULT STDMETHODCALLTYPE get_Bounds(AbiWinRect *) = 0;
+  virtual HRESULT STDMETHODCALLTYPE get_Visible(bool *) = 0;
+  virtual HRESULT STDMETHODCALLTYPE get_Content(void **) = 0;
+};
+
+struct IVisualTreeHelperStaticsAbi : public IInspectable {
+  virtual HRESULT STDMETHODCALLTYPE
+  FindElementsInHostCoordinatesPoint(AbiWinPoint, void *, void **) = 0;
+  virtual HRESULT STDMETHODCALLTYPE
+  FindElementsInHostCoordinatesRect(AbiWinRect, void *, void **) = 0;
+  virtual HRESULT STDMETHODCALLTYPE
+  FindAllElementsInHostCoordinatesPoint(AbiWinPoint, void *, bool, void **) = 0;
+  virtual HRESULT STDMETHODCALLTYPE
+  FindAllElementsInHostCoordinatesRect(AbiWinRect, void *, bool, void **) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetChild(void *, int32_t, void **) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetChildrenCount(void *, int32_t *) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetParent(void *, void **) = 0;
 };
 
 struct ISwapChainPanelNativeAbi : public IUnknown {
@@ -18054,8 +18279,6 @@ struct ISwapChainPanelFactoryAbi : public IInspectable {
                                                    void **) = 0;
 };
 
-class LockVisualTreeWatcher;
-
 struct LockAppState {
   SRWLOCK lock = SRWLOCK_INIT;
   std::atomic<HWND> coreHwnd{nullptr};
@@ -18065,12 +18288,6 @@ struct LockAppState {
   std::atomic<bool> wnfRegistered{false};
   std::atomic<bool> hasPanel{false};
   std::atomic<bool> panelIsPassword{false};
-  std::atomic<bool> tapInFlight{false};
-  std::atomic<DWORD> tapAttemptTick{0};
-  std::atomic<bool> adviseDone{false};
-  std::atomic<DWORD> adviseDoneTick{0};
-  std::atomic<int> staleTapReinjectCount{0};
-  std::atomic<bool> attachedFromExistingCore{false};
   std::atomic<int> activeRev{0};
   std::atomic<LONG> clientW{1920};
   std::atomic<LONG> clientH{1080};
@@ -18080,8 +18297,6 @@ struct LockAppState {
   std::atomic<uint64_t> bindDoneSeq{0};
   HPOWERNOTIFY displayNotify = nullptr;
   HPOWERNOTIFY saverNotify = nullptr;
-  int tapRetryLeft = 0;
-  ComPtr<LockVisualTreeWatcher> watcher;
   ComPtr<IWeakReference> parentWeak;
   ComPtr<IWeakReference> panelWeak;
   int bootSyncLeft = 0;
@@ -18089,35 +18304,22 @@ struct LockAppState {
 };
 
 LockAppState g_lockState;
-std::atomic<LONG> g_lockComRefs{0};
-thread_local bool g_reportCompDiagDisabled = false;
 constexpr UINT_PTR kLockSubclassId = 0x46574C4B;
-constexpr UINT_PTR kLockTapRetryTimer = 91;
 constexpr UINT_PTR kLockSyncTimer = 92;
 constexpr UINT_PTR kLockBootSyncTimer = 93;
-constexpr PCWSTR kLockSwapChainName = L"FastWallpaperLockSwapChain";
+constexpr PCWSTR kLockSwapChainName = L"WallpaperManagerLockSwapChain";
 
-static UINT g_wmLockAttach = 0;
 static UINT g_wmLockBindSc = 0;
 static UINT g_wmLockSetVis = 0;
 static UINT g_wmLockSync = 0;
 static UINT g_wmLockDetach = 0;
 
-struct LockPendingAttach {
-  ComPtr<IWeakReference> parentWeak;
-  ComPtr<IWeakReference> bgWeak;
-  InstanceHandle parentHandle = 0;
-  InstanceHandle bgHandle = 0;
-  bool isPassword = false;
-};
-
 static void LockApp_EnsureMsgs() {
-  if (!g_wmLockAttach) {
-    g_wmLockAttach = RegisterWindowMessageW(L"FastWallpaperLock_Attach");
-    g_wmLockBindSc = RegisterWindowMessageW(L"FastWallpaperLock_BindSC");
-    g_wmLockSetVis = RegisterWindowMessageW(L"FastWallpaperLock_SetVis");
-    g_wmLockSync = RegisterWindowMessageW(L"FastWallpaperLock_Sync");
-    g_wmLockDetach = RegisterWindowMessageW(L"FastWallpaperLock_Detach");
+  if (!g_wmLockBindSc) {
+    g_wmLockBindSc = RegisterWindowMessageW(L"WallpaperManagerLock_BindSC");
+    g_wmLockSetVis = RegisterWindowMessageW(L"WallpaperManagerLock_SetVis");
+    g_wmLockSync = RegisterWindowMessageW(L"WallpaperManagerLock_Sync");
+    g_wmLockDetach = RegisterWindowMessageW(L"WallpaperManagerLock_Detach");
   }
 }
 
@@ -18269,18 +18471,7 @@ bool LockApp_ShouldClearUiOnExit(LiveSession *s) {
   return clearUi;
 }
 
-static std::atomic<LONG> g_lockAsyncDestroyPending{0};
 static std::atomic<DWORD> g_lockExplicitUnlockTick{0};
-static std::atomic<bool> g_lockFailsafeTripped{false};
-static uintptr_t g_lockModBase = 0;
-static uintptr_t g_lockModEnd = 0;
-static PVOID g_lockVehHandle = nullptr;
-thread_local int g_lockGuardDepth = 0;
-
-struct LockGuardScope {
-  LockGuardScope() { ++g_lockGuardDepth; }
-  ~LockGuardScope() { --g_lockGuardDepth; }
-};
 
 struct LockPostCallParam {
   void (*fn)(HWND);
@@ -18294,52 +18485,11 @@ struct LockPendingHook {
 };
 static std::vector<LockPendingHook> g_lockPendingHooks;
 
-static LONG CALLBACK LockApp_FailsafeVeh(EXCEPTION_POINTERS *ep) {
-  if (!ep || !ep->ExceptionRecord || !IsLockAppProcess()) {
-    return EXCEPTION_CONTINUE_SEARCH;
-  }
-  const DWORD code = ep->ExceptionRecord->ExceptionCode;
-  switch (code) {
-  case EXCEPTION_ACCESS_VIOLATION:
-  case EXCEPTION_ILLEGAL_INSTRUCTION:
-  case EXCEPTION_INT_DIVIDE_BY_ZERO:
-  case EXCEPTION_PRIV_INSTRUCTION:
-  case EXCEPTION_STACK_OVERFLOW:
-  case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:
-  case EXCEPTION_IN_PAGE_ERROR:
-    break;
-  default:
-    return EXCEPTION_CONTINUE_SEARCH;
-  }
-  uintptr_t ip = 0;
-#if defined(_M_ARM64) || defined(__aarch64__)
-  if (ep->ContextRecord) {
-    ip = (uintptr_t)ep->ContextRecord->Pc;
-  }
-#elif defined(_M_X64) || defined(__x86_64__) || defined(_WIN64)
-  if (ep->ContextRecord) {
-    ip = (uintptr_t)ep->ContextRecord->Rip;
-  }
-#else
-  if (ep->ContextRecord) {
-    ip = (uintptr_t)ep->ContextRecord->Eip;
-  }
-#endif
-  const bool inMod =
-      (g_lockModBase != 0 && ip >= g_lockModBase && ip < g_lockModEnd);
-  const bool inPlayer =
-      (GetCurrentThreadId() == g_lockPlayerTid.load(std::memory_order_relaxed));
-  if (inMod || inPlayer || g_lockGuardDepth > 0) {
-    g_lockFailsafeTripped = true;
-    LockApp_TripFailsafe("veh", code);
-  }
-  return EXCEPTION_CONTINUE_SEARCH;
-}
-
 static DWORD WINAPI LockApp_DestroySessionThread(LPVOID lp) {
-  LiveManager_DestroySession((LiveSession *)lp);
-  g_lockAsyncDestroyPending--;
-  g_threads--;
+  try {
+    LiveManager_DestroySession((LiveSession *)lp);
+  } catch (...) {
+  }
   return 0;
 }
 
@@ -18350,15 +18500,7 @@ static void LockApp_DestroySessionAsync(LiveSession *old) {
   if (old->stopEvent) {
     SetEvent(old->stopEvent);
   }
-  g_threads++;
-  g_lockAsyncDestroyPending++;
-  HANDLE th =
-      CreateThread(nullptr, 0, LockApp_DestroySessionThread, old, 0, nullptr);
-  if (th) {
-    CloseHandle(th);
-  } else {
-    g_lockAsyncDestroyPending--;
-    g_threads--;
+  if (!g_trackedThreads.Spawn(LockApp_DestroySessionThread, old)) {
     LiveManager_DestroySession(old);
   }
 }
@@ -18421,14 +18563,12 @@ static void LockApp_UpdateSyncTimer(HWND hwnd) {
   if (!hwnd || !IsWindow(hwnd)) {
     return;
   }
-  const bool active = !g_unloading && !g_lockState.sessionUnlocked.load() &&
-                      !g_lockState.displayOff.load();
-  if (active) {
-    const UINT interval = (!g_lockState.hasPanel.load() ||
-                           g_lockState.activeRev.load() <= 0)
-                              ? 16
-                              : 1000;
-    SetTimer(hwnd, kLockSyncTimer, interval, nullptr);
+  const bool needRetry = !g_unloading && !g_lockState.sessionUnlocked.load() &&
+                         !g_lockState.displayOff.load() &&
+                         !g_lockState.hasPanel.load() &&
+                         LockApp_IsCoreVisible(hwnd);
+  if (needRetry) {
+    SetTimer(hwnd, kLockSyncTimer, 250, nullptr);
   } else {
     KillTimer(hwnd, kLockSyncTimer);
   }
@@ -18506,10 +18646,9 @@ static void LockApp_RefreshUiMetricsOnUiThread() {
 }
 
 static void LockApp_SyncMedia(bool forceRestart) {
-  if (g_unloading || g_lockFailsafeTripped.load()) {
+  if (g_unloading) {
     return;
   }
-  LockGuardScope guard;
   const LockScreenLiveMeta meta = ReadLockScreenLiveMeta();
   HWND cw = g_lockState.coreHwnd.load();
   const bool wantPlay =
@@ -18571,12 +18710,10 @@ static void LockApp_SyncMedia(bool forceRestart) {
   s->isLockScreen = true;
   s->stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   s->wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-  g_threads++;
   s->refCount.fetch_add(1);
   s->thread = CreateThread(nullptr, 0, LivePlayerThreadProc, s, 0, nullptr);
   if (!s->thread) {
     s->refCount--;
-    g_threads--;
     LiveManager_DestroySession(s);
     g_lockState.activeRev = 0;
     return;
@@ -18586,6 +18723,7 @@ static void LockApp_SyncMedia(bool forceRestart) {
     LiveSession *drop = s;
     ReleaseSRWLockExclusive(&g_lockState.lock);
     LiveManager_DestroySession(drop);
+    g_lockState.activeRev = 0;
     return;
   }
   g_lockState.session = s;
@@ -18648,481 +18786,20 @@ static void LockApp_DetachPanelOnUiThread() {
   }
 }
 
-class LockVisualTreeWatcher final : public IVisualTreeServiceCallback2 {
-  std::atomic<LONG> m_ref{1};
-  std::atomic<LONG> m_vtcCalls{0};
-  std::atomic<LONG> m_vtcImages{0};
-  std::atomic<LONG> m_vtcMatched{0};
-  std::atomic<bool> m_unadvised{false};
-  ComPtr<IXamlDiagnostics> m_diag;
-  ComPtr<IXamlDiagnosticsTestHooksAbi> m_testHooks;
-
-public:
-  LONG GetVtcCalls() const { return m_vtcCalls.load(); }
-
-  explicit LockVisualTreeWatcher(IUnknown *site) {
-    g_lockComRefs++;
-    if (site) {
-      site->QueryInterface(__uuidof(IXamlDiagnostics), (void **)m_diag.GetAddressOf());
-      if (m_diag) {
-        m_diag->QueryInterface(kIidXamlDiagnosticsTestHooks,
-                               (void **)m_testHooks.GetAddressOf());
-      }
-    }
-    AddRef();
-    g_threads++;
-    HANDLE th = CreateThread(
-        nullptr, 0,
-        [](LPVOID lp) -> DWORD {
-          LockGuardScope guard;
-          auto *self = (LockVisualTreeWatcher *)lp;
-          if (!g_unloading && !g_lockFailsafeTripped.load() && self->m_diag) {
-            ComPtr<IVisualTreeService3> svc;
-            if (SUCCEEDED(self->m_diag->QueryInterface(
-                    __uuidof(IVisualTreeService3), (void **)svc.GetAddressOf())) &&
-                svc) {
-              g_reportCompDiagDisabled = true;
-              const HRESULT hrAdv = svc->AdviseVisualTreeChange(self);
-              g_reportCompDiagDisabled = false;
-              g_lockState.adviseDoneTick = GetTickCount();
-              g_lockState.adviseDone = true;
-              g_lockState.tapInFlight = false;
-              LockApp_Diag(
-                  L"AdviseVisualTreeChange hr=0x%08lx hooks=%d vtc=%ld img=%ld match=%ld",
-                  (unsigned long)hrAdv, self->m_testHooks ? 1 : 0,
-                  self->m_vtcCalls.load(), self->m_vtcImages.load(),
-                  self->m_vtcMatched.load());
-            } else {
-              g_lockState.tapInFlight = false;
-            }
-          } else {
-            g_lockState.tapInFlight = false;
-          }
-          self->Release();
-          g_threads--;
-          return 0;
-        },
-        this, 0, nullptr);
-    if (th) {
-      CloseHandle(th);
-    } else {
-      g_threads--;
-      g_lockState.tapInFlight = false;
-      Release();
-    }
-  }
-
-  ~LockVisualTreeWatcher() { g_lockComRefs--; }
-
-  void Unadvise() {
-    if (m_unadvised.exchange(true)) {
-      return;
-    }
-    if (m_diag) {
-      ComPtr<IVisualTreeService3> svc;
-      if (SUCCEEDED(m_diag->QueryInterface(__uuidof(IVisualTreeService3),
-                                           (void **)svc.GetAddressOf())) &&
-          svc) {
-        svc->UnadviseVisualTreeChange(this);
-      }
-    }
-  }
-
-  void Unregister(InstanceHandle handle) {
-    if (m_testHooks && handle) {
-      m_testHooks->UnregisterInstance(handle);
-    }
-  }
-
-  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppv) override {
-    if (!ppv) {
-      return E_POINTER;
-    }
-    if (riid == __uuidof(IUnknown) ||
-        riid == __uuidof(IVisualTreeServiceCallback) ||
-        riid == __uuidof(IVisualTreeServiceCallback2)) {
-      *ppv = static_cast<IVisualTreeServiceCallback2 *>(this);
-      AddRef();
-      return S_OK;
-    }
-    *ppv = nullptr;
-    return E_NOINTERFACE;
-  }
-
-  ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)++m_ref; }
-
-  ULONG STDMETHODCALLTYPE Release() override {
-    LONG r = --m_ref;
-    if (r == 0) {
-      delete this;
-    }
-    return (ULONG)r;
-  }
-
-  HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation,
-                                               VisualElement element,
-                                               VisualMutationType mut) override {
-    if (g_unloading || g_lockFailsafeTripped.load() || mut != Add) {
-      return S_OK;
-    }
-    LockGuardScope guard;
-    m_vtcCalls++;
-    if (element.Type && wcsstr(element.Type, L"Image") != nullptr) {
-      m_vtcImages++;
-    }
-    bool isNoPass = false;
-    bool isPass = false;
-    if (element.Name && element.Name[0]) {
-      isNoPass = (_wcsicmp(element.Name, L"BackgroundImageNoPassword") == 0);
-      isPass = (_wcsicmp(element.Name, L"BackgroundImagePassword") == 0);
-    }
-    ComPtr<IInspectable> resolvedBg;
-    if (!isNoPass && !isPass && m_diag &&
-        !(g_lockState.hasPanel.load() && g_lockState.sessionUnlocked.load()) &&
-        (!element.Name || !element.Name[0]) && element.Type &&
-        wcsstr(element.Type, L"Image") != nullptr) {
-      if (SUCCEEDED(m_diag->GetIInspectableFromHandle(
-              element.Handle, resolvedBg.GetAddressOf())) &&
-          resolvedBg) {
-        const WinRtComApi api = GetWinRtComApi();
-        ComPtr<IFrameworkElementAbi> fe;
-        if (api.valid &&
-            SUCCEEDED(resolvedBg->QueryInterface(
-                kIidFrameworkElement, (void **)fe.GetAddressOf())) &&
-            fe) {
-          HSTRING nm = nullptr;
-          if (SUCCEEDED(fe->get_Name(&nm)) && nm) {
-            PCWSTR raw = api.getStringRaw(nm, nullptr);
-            if (raw) {
-              isNoPass = (_wcsicmp(raw, L"BackgroundImageNoPassword") == 0);
-              isPass = (_wcsicmp(raw, L"BackgroundImagePassword") == 0);
-            }
-            api.deleteString(nm);
-          }
-        }
-      }
-      if (!isNoPass && !isPass) {
-        resolvedBg.Reset();
-        Unregister(element.Handle);
-      }
-    }
-    if (!isNoPass && !isPass) {
-      return S_OK;
-    }
-    m_vtcMatched++;
-    if (!m_diag || !relation.Parent) {
-      LockApp_Diag(L"VTC match missing diag/parent");
-      return S_OK;
-    }
-
-    ComPtr<IInspectable> parentInsp, bgInsp;
-    m_diag->GetIInspectableFromHandle(relation.Parent, parentInsp.GetAddressOf());
-    if (resolvedBg) {
-      bgInsp = resolvedBg;
-    } else {
-      m_diag->GetIInspectableFromHandle(element.Handle, bgInsp.GetAddressOf());
-    }
-    if (parentInsp && bgInsp) {
-      ComPtr<IWeakReferenceSource> pwSrc, bwSrc;
-      ComPtr<IWeakReference> pWeak, bWeak;
-      if (SUCCEEDED(parentInsp.As(&pwSrc)) &&
-          SUCCEEDED(pwSrc->GetWeakReference(pWeak.GetAddressOf())) &&
-          SUCCEEDED(bgInsp.As(&bwSrc)) &&
-          SUCCEEDED(bwSrc->GetWeakReference(bWeak.GetAddressOf())) &&
-          pWeak && bWeak) {
-        HWND cw = g_lockState.coreHwnd.load();
-        if (!cw || !IsWindow(cw)) {
-          EnumThreadWindows(
-              GetCurrentThreadId(),
-              [](HWND h, LPARAM lp) -> BOOL {
-                wchar_t cls[64]{};
-                if (GetClassNameW(h, cls, ARRAYSIZE(cls)) > 0 &&
-                    _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-                  *(HWND *)lp = h;
-                  return FALSE;
-                }
-                return TRUE;
-              },
-              (LPARAM)&cw);
-        }
-        if (cw && IsWindow(cw)) {
-          LockApp_EnsureMsgs();
-          auto *pa = new LockPendingAttach();
-          pa->parentWeak = pWeak;
-          pa->bgWeak = bWeak;
-          pa->parentHandle = relation.Parent;
-          pa->bgHandle = element.Handle;
-          pa->isPassword = isPass;
-          if (!PostMessageW(cw, g_wmLockAttach, 0, (LPARAM)pa)) {
-            LockApp_Diag(L"VTC PostMessage failed err=%lu", GetLastError());
-            delete pa;
-          }
-        } else {
-          LockApp_Diag(L"VTC match missing coreHwnd=%p", cw);
-        }
-      } else {
-        LockApp_Diag(L"VTC match WeakRef failed");
-      }
-    } else {
-      LockApp_Diag(L"VTC match inspectable null p=%d b=%d",
-                   parentInsp ? 1 : 0, bgInsp ? 1 : 0);
-    }
-    return S_OK;
-  }
-
-  HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle,
-                                                  VisualElementState,
-                                                  LPCWSTR) override {
-    return S_OK;
-  }
-};
-
-class LockTap final : public IObjectWithSite {
-  std::atomic<LONG> m_ref{1};
-  ComPtr<IUnknown> m_site;
-  ComPtr<LockVisualTreeWatcher> m_ownedWatcher;
-
-public:
-  LockTap() { g_lockComRefs++; }
-  ~LockTap() { g_lockComRefs--; }
-
-  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppv) override {
-    if (!ppv) {
-      return E_POINTER;
-    }
-    if (riid == __uuidof(IUnknown) || riid == IID_IObjectWithSite) {
-      *ppv = static_cast<IObjectWithSite *>(this);
-      AddRef();
-      return S_OK;
-    }
-    *ppv = nullptr;
-    return E_NOINTERFACE;
-  }
-
-  ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)++m_ref; }
-  ULONG STDMETHODCALLTYPE Release() override {
-    LONG r = --m_ref;
-    if (r == 0) {
-      delete this;
-    }
-    return (ULONG)r;
-  }
-
-  HRESULT STDMETHODCALLTYPE SetSite(IUnknown *pUnkSite) override {
-    LockGuardScope guard;
-    if (!pUnkSite) {
-      ComPtr<LockVisualTreeWatcher> owned;
-      owned.Swap(m_ownedWatcher);
-      if (owned) {
-        AcquireSRWLockExclusive(&g_lockState.lock);
-        if (g_lockState.watcher.Get() == owned.Get()) {
-          g_lockState.watcher.Reset();
-        }
-        ReleaseSRWLockExclusive(&g_lockState.lock);
-        owned->Unadvise();
-        owned.Reset();
-      }
-      m_site.Reset();
-      return S_OK;
-    }
-
-    HMODULE selfMod = nullptr;
-    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (PCWSTR)&LockApp_EnsureMsgs, &selfMod) &&
-        selfMod) {
-      FreeLibrary(selfMod);
-    }
-
-    if (g_lockState.hasPanel.load()) {
-      g_lockState.tapInFlight = false;
-      m_site.Reset();
-      return S_OK;
-    }
-
-    ComPtr<LockVisualTreeWatcher> prev;
-    ComPtr<LockVisualTreeWatcher> w;
-    g_lockState.adviseDone = false;
-    w.Attach(new LockVisualTreeWatcher(pUnkSite));
-    AcquireSRWLockExclusive(&g_lockState.lock);
-    prev.Swap(g_lockState.watcher);
-    g_lockState.watcher = w;
-    ReleaseSRWLockExclusive(&g_lockState.lock);
-    m_ownedWatcher = w;
-    m_site = pUnkSite;
-    if (prev) {
-      prev->Unadvise();
-      prev.Reset();
-    }
-    return S_OK;
-  }
-
-  HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void **ppv) override {
-    if (!ppv) {
-      return E_POINTER;
-    }
-    if (!m_site) {
-      *ppv = nullptr;
-      return E_FAIL;
-    }
-    return m_site->QueryInterface(riid, ppv);
-  }
-};
-
-class LockTapFactory final : public IClassFactory {
-  std::atomic<LONG> m_ref{1};
-
-public:
-  LockTapFactory() { g_lockComRefs++; }
-  ~LockTapFactory() { g_lockComRefs--; }
-
-  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppv) override {
-    if (!ppv) {
-      return E_POINTER;
-    }
-    if (riid == __uuidof(IUnknown) || riid == IID_IClassFactory) {
-      *ppv = static_cast<IClassFactory *>(this);
-      AddRef();
-      return S_OK;
-    }
-    *ppv = nullptr;
-    return E_NOINTERFACE;
-  }
-
-  ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)++m_ref; }
-  ULONG STDMETHODCALLTYPE Release() override {
-    LONG r = --m_ref;
-    if (r == 0) {
-      delete this;
-    }
-    return (ULONG)r;
-  }
-
-  HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown *pUnkOuter, REFIID riid,
-                                           void **ppv) override {
-    if (!ppv) {
-      return E_POINTER;
-    }
-    *ppv = nullptr;
-    if (pUnkOuter) {
-      return CLASS_E_NOAGGREGATION;
-    }
-    ComPtr<LockTap> tap;
-    tap.Attach(new LockTap());
-    return tap->QueryInterface(riid, ppv);
-  }
-
-  HRESULT STDMETHODCALLTYPE LockServer(BOOL) override { return S_OK; }
-};
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
-__declspec(dllexport) STDAPI
-DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID *ppv) {
-  if (!ppv) {
-    return E_POINTER;
-  }
-  *ppv = nullptr;
-  if (rclsid == kClsidLockTap) {
-    ComPtr<LockTapFactory> fac;
-    fac.Attach(new LockTapFactory());
-    return fac->QueryInterface(riid, ppv);
-  }
-  return CLASS_E_CLASSNOTAVAILABLE;
-}
-
-__declspec(dllexport) STDAPI DllCanUnloadNow() {
-  return g_lockComRefs.load() == 0 ? S_OK : S_FALSE;
-}
-#pragma clang diagnostic pop
-
-static HRESULT InjectLockTap() {
-  if (g_unloading || g_lockFailsafeTripped.load()) {
-    return E_ABORT;
-  }
-  LockGuardScope guard;
-  HMODULE selfMod = nullptr;
-  if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                          (PCWSTR)&LockApp_EnsureMsgs, &selfMod) ||
-      !selfMod) {
-    return HRESULT_FROM_WIN32(GetLastError());
-  }
-  wchar_t modPath[MAX_PATH]{};
-  DWORD len = GetModuleFileNameW(selfMod, modPath, ARRAYSIZE(modPath));
-  if (len == 0 || len >= ARRAYSIZE(modPath)) {
-    return HRESULT_FROM_WIN32(GetLastError());
-  }
-  HMODULE wux =
-      LoadLibraryExW(L"Windows.UI.Xaml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-  if (!wux) {
-    return HRESULT_FROM_WIN32(GetLastError());
-  }
-  using FnIxde = HRESULT(WINAPI *)(PCWSTR, DWORD, PCWSTR, PCWSTR, CLSID, PCWSTR);
-  auto ixde = (FnIxde)GetProcAddress(wux, "InitializeXamlDiagnosticsEx");
-  if (!ixde) {
-    return HRESULT_FROM_WIN32(GetLastError());
-  }
-  HRESULT hr = E_FAIL;
-  int hitIdx = -1;
-  for (int i = 0; i < 256 && !g_unloading && !g_lockFailsafeTripped.load(); i++) {
-    wchar_t conn[64]{};
-    swprintf_s(conn, L"VisualDiagConnection%d", i + 1);
-    hr = ixde(conn, GetCurrentProcessId(), L"", modPath, kClsidLockTap, nullptr);
-    if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
-      hitIdx = i + 1;
-      break;
-    }
-  }
-  LockApp_Diag(L"InjectLockTap conn=%d hr=0x%08lx", hitIdx, (unsigned long)hr);
-  return hr;
-}
-
-static void LockApp_HandleAttach(LockPendingAttach *pa) {
-  if (!pa) {
+static void LockApp_AttachFoundPanelOnUiThread(IInspectable *parentInsp,
+                                               IInspectable *bgInsp,
+                                               bool isPassword,
+                                               const WinRtComApi &api) {
+  if (!parentInsp || !bgInsp || !api.valid || g_unloading.load()) {
     return;
   }
-  std::unique_ptr<LockPendingAttach> owned(pa);
-  if (g_unloading || g_lockFailsafeTripped.load()) {
-    return;
-  }
-  LockGuardScope guard;
-  ComPtr<LockVisualTreeWatcher> watcher;
-  AcquireSRWLockShared(&g_lockState.lock);
-  watcher = g_lockState.watcher;
-  ReleaseSRWLockShared(&g_lockState.lock);
-  if (watcher) {
-    watcher->Unregister(owned->bgHandle);
-    watcher->Unregister(owned->parentHandle);
-  }
-  if (g_unloading) {
-    return;
-  }
-
-  // Prefer BackgroundImageNoPassword over BackgroundImagePassword if already attached.
-  if (owned->isPassword && g_lockState.hasPanel.load() &&
-      !g_lockState.panelIsPassword.load()) {
-    return;
-  }
-
-  ComPtr<IInspectable> parentInsp, bgInsp;
-  if (FAILED(owned->parentWeak->Resolve(__uuidof(IInspectable),
-                                        parentInsp.GetAddressOf())) ||
-      !parentInsp ||
-      FAILED(owned->bgWeak->Resolve(__uuidof(IInspectable),
-                                    bgInsp.GetAddressOf())) ||
-      !bgInsp) {
-    return;
-  }
-
   ComPtr<IPanelAbi> panel;
   ComPtr<IUIElementAbi> bgUi;
   if (FAILED(parentInsp->QueryInterface(kIidPanel, (void **)panel.GetAddressOf())) ||
       !panel ||
       FAILED(bgInsp->QueryInterface(kIidUIElement, (void **)bgUi.GetAddressOf())) ||
       !bgUi) {
-    LockApp_Diag(L"HandleAttach: parent not IPanel (pw=%d)",
-                 (int)owned->isPassword);
+    LockApp_Diag(L"AttachPanel: parent not IPanel (pw=%d)", (int)isPassword);
     return;
   }
 
@@ -19136,12 +18813,6 @@ static void LockApp_HandleAttach(LockPendingAttach *pa) {
     return;
   }
 
-  const WinRtComApi api = GetWinRtComApi();
-  if (!api.valid) {
-    return;
-  }
-
-  // Check whether our SwapChainPanel is already present in this panel.
   uint32_t count = 0;
   children->get_Size(&count);
   ComPtr<IInspectable> existingScInsp;
@@ -19219,30 +18890,7 @@ static void LockApp_HandleAttach(LockPendingAttach *pa) {
         return;
       }
     }
-  }
-
-  if (existingScInsp && g_lockState.hasPanel.load() &&
-      g_lockState.panelIsPassword.load() == owned->isPassword) {
-    ComPtr<IWeakReference> curWeak;
-    AcquireSRWLockShared(&g_lockState.lock);
-    curWeak = g_lockState.panelWeak;
-    ReleaseSRWLockShared(&g_lockState.lock);
-    if (curWeak) {
-      ComPtr<IInspectable> curInsp;
-      if (SUCCEEDED(curWeak->Resolve(__uuidof(IInspectable),
-                                     curInsp.GetAddressOf())) &&
-          curInsp) {
-        ComPtr<IUnknown> curUnk, extUnk;
-        if (SUCCEEDED(curInsp.As(&curUnk)) &&
-            SUCCEEDED(existingScInsp.As(&extUnk)) &&
-            curUnk.Get() == extUnk.Get()) {
-          return;
-        }
-      }
-    }
-  }
-
-  if (existingScInsp) {
+  } else {
     ComPtr<IUIElementAbi> exUi;
     if (SUCCEEDED(existingScInsp->QueryInterface(kIidUIElement,
                                                  (void **)exUi.GetAddressOf())) &&
@@ -19258,33 +18906,196 @@ static void LockApp_HandleAttach(LockPendingAttach *pa) {
     }
   }
 
-  if (!existingScInsp && g_lockState.hasPanel.load() &&
-      !owned->isPassword && g_lockState.panelIsPassword.load()) {
+  if (g_lockState.hasPanel.load() && !isPassword &&
+      g_lockState.panelIsPassword.load()) {
     LockApp_DetachPanelOnUiThread();
   }
 
-  ComPtr<IWeakReferenceSource> scWSrc;
-  ComPtr<IWeakReference> scWeak;
-  if (SUCCEEDED(scInsp.As(&scWSrc)) &&
+  ComPtr<IWeakReferenceSource> pwSrc, scWSrc;
+  ComPtr<IWeakReference> pWeak, scWeak;
+  if (SUCCEEDED(parentInsp->QueryInterface(IID_PPV_ARGS(pwSrc.GetAddressOf()))) &&
+      SUCCEEDED(pwSrc->GetWeakReference(pWeak.GetAddressOf())) && pWeak &&
+      SUCCEEDED(scInsp.As(&scWSrc)) &&
       SUCCEEDED(scWSrc->GetWeakReference(scWeak.GetAddressOf())) && scWeak) {
     AcquireSRWLockExclusive(&g_lockState.lock);
-    g_lockState.parentWeak = owned->parentWeak;
+    g_lockState.parentWeak = pWeak;
     g_lockState.panelWeak = scWeak;
     g_lockState.hasPanel = true;
-    g_lockState.panelIsPassword = owned->isPassword;
+    g_lockState.panelIsPassword = isPassword;
     ReleaseSRWLockExclusive(&g_lockState.lock);
     LockApp_RefreshUiMetricsOnUiThread();
-    LockApp_Diag(L"HandleAttach ok pw=%d size=%ldx%ld scale=%.2f",
-                 (int)owned->isPassword, g_lockState.clientW.load(),
+    LockApp_Diag(L"AttachPanel ok pw=%d size=%ldx%ld scale=%.2f",
+                 (int)isPassword, g_lockState.clientW.load(),
                  g_lockState.clientH.load(), g_lockState.scaleX.load());
-    Wh_Log(L"LockApp: attached SwapChainPanel (password=%d)",
-           (int)owned->isPassword);
+    Wh_Log(L"LockApp: attached SwapChainPanel (password=%d)", (int)isPassword);
     LockApp_SyncMedia(false);
   }
 }
 
+static void LockApp_EnsurePanelAttachedOnUiThread(HWND hwnd) {
+  if (g_unloading.load() || !hwnd || !IsWindow(hwnd)) {
+    return;
+  }
+  const WinRtComApi api = GetWinRtComApi();
+  if (!api.valid) {
+    return;
+  }
+
+  HSTRING vthCls{};
+  HSTRING_HEADER vthHdr{};
+  ComPtr<IVisualTreeHelperStaticsAbi> vth;
+  if (SUCCEEDED(api.createStringRef(L"Windows.UI.Xaml.Media.VisualTreeHelper",
+                                    38, &vthHdr, &vthCls))) {
+    api.roGetActivationFactory(vthCls, kIidVisualTreeHelperStatics,
+                               (void **)vth.GetAddressOf());
+  }
+  if (!vth) {
+    return;
+  }
+
+  // Verify whether our currently tracked SwapChainPanel is still live & parented.
+  if (g_lockState.hasPanel.load()) {
+    ComPtr<IWeakReference> curWeak;
+    AcquireSRWLockShared(&g_lockState.lock);
+    curWeak = g_lockState.panelWeak;
+    ReleaseSRWLockShared(&g_lockState.lock);
+    bool stillAttached = false;
+    if (curWeak) {
+      ComPtr<IInspectable> scInsp;
+      if (SUCCEEDED(curWeak->Resolve(__uuidof(IInspectable),
+                                     scInsp.GetAddressOf())) &&
+          scInsp) {
+        ComPtr<IUnknown> scDep;
+        ComPtr<IInspectable> scPar;
+        if (SUCCEEDED(scInsp->QueryInterface(kIidDependencyObject,
+                                             (void **)scDep.GetAddressOf())) &&
+            scDep && SUCCEEDED(vth->GetParent(scDep.Get(), (void **)scPar.GetAddressOf())) &&
+            scPar) {
+          stillAttached = true;
+        }
+      }
+    }
+    if (!stillAttached) {
+      LockApp_DetachPanelOnUiThread();
+    } else if (!g_lockState.panelIsPassword.load()) {
+      return;
+    }
+  }
+
+  HSTRING winCls{};
+  HSTRING_HEADER winHdr{};
+  ComPtr<IWindowStaticsAbi> winStatics;
+  if (FAILED(api.createStringRef(L"Windows.UI.Xaml.Window", 22, &winHdr,
+                                 &winCls)) ||
+      FAILED(api.roGetActivationFactory(winCls, kIidWindowStatics,
+                                        (void **)winStatics.GetAddressOf())) ||
+      !winStatics) {
+    return;
+  }
+  ComPtr<IInspectable> winInsp;
+  ComPtr<IWindowAbi> win;
+  ComPtr<IInspectable> rootInsp;
+  if (FAILED(winStatics->get_Current((void **)winInsp.GetAddressOf())) ||
+      !winInsp ||
+      FAILED(winInsp->QueryInterface(kIidWindow, (void **)win.GetAddressOf())) ||
+      !win ||
+      FAILED(win->get_Content((void **)rootInsp.GetAddressOf())) || !rootInsp) {
+    return;
+  }
+
+  ComPtr<IInspectable> bestParent, bestBg, candParent, candBg;
+  bool foundBest = false, foundCand = false;
+  int visited = 0;
+  std::queue<ComPtr<IInspectable>> q;
+  q.push(rootInsp);
+  while (!q.empty() && visited < 4096 && !foundBest && !g_unloading.load()) {
+    ComPtr<IInspectable> cur = std::move(q.front());
+    q.pop();
+    visited++;
+    if (!cur) {
+      continue;
+    }
+    ComPtr<IFrameworkElementAbi> fe;
+    if (SUCCEEDED(cur->QueryInterface(kIidFrameworkElement,
+                                      (void **)fe.GetAddressOf())) &&
+        fe) {
+      HSTRING nm = nullptr;
+      if (SUCCEEDED(fe->get_Name(&nm)) && nm) {
+        PCWSTR raw = api.getStringRaw(nm, nullptr);
+        const bool isNoPass =
+            raw && (_wcsicmp(raw, L"BackgroundImageNoPassword") == 0);
+        const bool isPass =
+            raw && (_wcsicmp(raw, L"BackgroundImagePassword") == 0);
+        api.deleteString(nm);
+        if (isNoPass || isPass) {
+          ComPtr<IInspectable> probe = cur;
+          ComPtr<IInspectable> foundPanel;
+          for (int hop = 0; hop < 4 && probe; hop++) {
+            ComPtr<IUnknown> depObj;
+            if (FAILED(probe->QueryInterface(kIidDependencyObject,
+                                             (void **)depObj.GetAddressOf())) ||
+                !depObj) {
+              break;
+            }
+            ComPtr<IInspectable> par;
+            if (FAILED(vth->GetParent(depObj.Get(),
+                                      (void **)par.GetAddressOf())) ||
+                !par) {
+              break;
+            }
+            ComPtr<IPanelAbi> pTest;
+            if (SUCCEEDED(par->QueryInterface(
+                    kIidPanel, (void **)pTest.GetAddressOf())) &&
+                pTest) {
+              foundPanel = par;
+              break;
+            }
+            probe = par;
+          }
+          if (foundPanel) {
+            if (isNoPass) {
+              bestParent = foundPanel;
+              bestBg = cur;
+              foundBest = true;
+              break;
+            } else if (!foundCand) {
+              candParent = foundPanel;
+              candBg = cur;
+              foundCand = true;
+            }
+          }
+        }
+      }
+    }
+    ComPtr<IUnknown> depObj;
+    if (SUCCEEDED(cur->QueryInterface(kIidDependencyObject,
+                                      (void **)depObj.GetAddressOf())) &&
+        depObj) {
+      int32_t count = 0;
+      if (SUCCEEDED(vth->GetChildrenCount(depObj.Get(), &count)) && count > 0) {
+        const int32_t safeCount = std::min<int32_t>(count, 256);
+        for (int32_t i = 0; i < safeCount; i++) {
+          ComPtr<IInspectable> child;
+          if (SUCCEEDED(vth->GetChild(depObj.Get(), i,
+                                      (void **)child.GetAddressOf())) &&
+              child) {
+            q.push(std::move(child));
+          }
+        }
+      }
+    }
+  }
+
+  if (foundBest) {
+    LockApp_AttachFoundPanelOnUiThread(bestParent.Get(), bestBg.Get(), false,
+                                       api);
+  } else if (foundCand && !g_lockState.hasPanel.load()) {
+    LockApp_AttachFoundPanelOnUiThread(candParent.Get(), candBg.Get(), true, api);
+  }
+  LockApp_UpdateSyncTimer(hwnd);
+}
+
 static void LockApp_CleanupCoreNotifications(HWND hwnd) {
-  KillTimer(hwnd, kLockTapRetryTimer);
   KillTimer(hwnd, kLockSyncTimer);
   KillTimer(hwnd, kLockBootSyncTimer);
   if (g_lockState.displayNotify) {
@@ -19307,65 +19118,15 @@ static void LockApp_CleanupCoreNotifications(HWND hwnd) {
   }
 }
 
-static void LockApp_EnsureTapInjected(HWND hwnd) {
-  if (g_unloading || g_lockState.hasPanel.load()) {
-    return;
-  }
-  AcquireSRWLockShared(&g_lockState.lock);
-  ComPtr<LockVisualTreeWatcher> curWatcher = g_lockState.watcher;
-  ReleaseSRWLockShared(&g_lockState.lock);
-  const DWORD now = GetTickCount();
-  if (curWatcher) {
-    if (g_lockState.adviseDone.load() &&
-        (DWORD)(now - g_lockState.adviseDoneTick.load()) >= 1500 &&
-        (DWORD)(now - g_lockState.tapAttemptTick.load()) >= 3000 &&
-        LockApp_IsCoreVisible(hwnd) &&
-        g_lockState.staleTapReinjectCount.load() < 3) {
-      const int retryNum = ++g_lockState.staleTapReinjectCount;
-      LockApp_Diag(L"Reinject stale tap #%d (vtc=%ld)", retryNum,
-                   curWatcher->GetVtcCalls());
-      AcquireSRWLockExclusive(&g_lockState.lock);
-      if (g_lockState.watcher.Get() == curWatcher.Get()) {
-        g_lockState.watcher.Reset();
-      }
-      ReleaseSRWLockExclusive(&g_lockState.lock);
-      curWatcher->Unadvise();
-      curWatcher.Reset();
-    } else {
-      return;
-    }
-  }
-  if (g_lockState.tapInFlight.load() &&
-      (DWORD)(now - g_lockState.tapAttemptTick.load()) < 3000) {
-    return;
-  }
-  g_lockState.adviseDone = false;
-  g_lockState.tapAttemptTick = now;
-  g_lockState.tapInFlight = true;
-  const HRESULT injHr = InjectLockTap();
-  if (FAILED(injHr)) {
-    g_lockState.tapInFlight = false;
-    if (injHr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) &&
-        g_lockState.tapRetryLeft <= 0) {
-      g_lockState.tapRetryLeft = 6;
-      SetTimer(hwnd, kLockTapRetryTimer, 150, nullptr);
-    }
-  } else {
-    KillTimer(hwnd, kLockTapRetryTimer);
-    g_lockState.tapRetryLeft = 0;
-  }
-}
-
 static void LockApp_ActivateCoreSync(HWND hwnd) {
-  if (g_unloading || g_lockFailsafeTripped.load()) {
+  if (g_unloading) {
     return;
   }
-  LockGuardScope guard;
   g_lockState.sessionUnlocked = false;
   g_lockState.bootSyncLeft = 0;
   KillTimer(hwnd, kLockBootSyncTimer);
+  LockApp_EnsurePanelAttachedOnUiThread(hwnd);
   LockApp_UpdateSyncTimer(hwnd);
-  LockApp_EnsureTapInjected(hwnd);
   LockApp_RefreshUiMetricsOnUiThread();
   LockApp_SyncMedia(false);
   LockApp_Wake();
@@ -19375,17 +19136,7 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
                                              LPARAM lParam, UINT_PTR,
                                              DWORD_PTR) {
   LockApp_EnsureMsgs();
-  if (g_lockFailsafeTripped.load() && msg != g_wmLockDetach &&
-      msg != WM_NCDESTROY && msg != g_wmLockAttach && msg != g_wmLockBindSc) {
-    return DefSubclassProc(hwnd, msg, wParam, lParam);
-  }
-  if (msg == g_wmLockAttach) {
-    LockGuardScope guard;
-    LockApp_HandleAttach((LockPendingAttach *)lParam);
-    return 0;
-  }
   if (msg == g_wmLockBindSc) {
-    LockGuardScope guard;
     IDXGISwapChain1 *sc = (IDXGISwapChain1 *)lParam;
     const uint64_t seq = (uint64_t)wParam;
     const bool allowBind =
@@ -19432,7 +19183,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
   }
   if (msg == g_wmLockSetVis) {
-    LockGuardScope guard;
     const bool vis =
         (wParam != 0) && !g_unloading && !g_lockState.sessionUnlocked.load() &&
         g_lockState.activeRev.load() > 0;
@@ -19458,18 +19208,16 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
   }
   if (msg == g_wmLockSync) {
-    LockGuardScope guard;
     if (g_lockState.sessionUnlocked.load() && LockApp_IsCoreVisible(hwnd)) {
       LockApp_ActivateCoreSync(hwnd);
     } else {
-      LockApp_EnsureTapInjected(hwnd);
+      LockApp_EnsurePanelAttachedOnUiThread(hwnd);
       LockApp_RefreshUiMetricsOnUiThread();
       LockApp_SyncMedia(false);
     }
     return 0;
   }
   if (msg == g_wmLockDetach) {
-    LockGuardScope guard;
     LockApp_CleanupCoreNotifications(hwnd);
     LockApp_DetachPanelOnUiThread();
     RemoveWindowSubclass(hwnd, LockCoreSubclassProc, kLockSubclassId);
@@ -19482,7 +19230,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
   switch (msg) {
   case WM_TIMER:
     if (wParam == kLockBootSyncTimer) {
-      LockGuardScope guard;
       if (g_unloading || !g_lockState.sessionUnlocked.load()) {
         g_lockState.bootSyncLeft = 0;
         KillTimer(hwnd, kLockBootSyncTimer);
@@ -19492,38 +19239,19 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
       } else if (g_lockState.bootSyncLeft <= 0) {
         KillTimer(hwnd, kLockBootSyncTimer);
       } else {
-        if (g_lockState.bootSyncLeft == 38 && !g_lockState.hasPanel.load()) {
-          LockApp_EnsureTapInjected(hwnd);
-        }
         g_lockState.bootSyncLeft--;
       }
       return 0;
     }
-    if (wParam == kLockTapRetryTimer) {
-      LockGuardScope guard;
-      if (g_unloading || g_lockState.hasPanel.load() ||
-          g_lockState.tapRetryLeft <= 0) {
-        KillTimer(hwnd, kLockTapRetryTimer);
-      } else {
-        g_lockState.tapRetryLeft--;
-        LockApp_EnsureTapInjected(hwnd);
-        if (g_lockState.hasPanel.load()) {
-          KillTimer(hwnd, kLockTapRetryTimer);
-          g_lockState.tapRetryLeft = 0;
-        }
-      }
-      return 0;
-    }
     if (wParam == kLockSyncTimer) {
-      LockGuardScope guard;
       if (!g_unloading && !g_lockState.sessionUnlocked.load() &&
           !g_lockState.displayOff.load()) {
-        LockApp_UpdateSyncTimer(hwnd);
-        if (LockApp_IsCoreVisible(hwnd) || !g_lockState.hasPanel.load()) {
-          LockApp_EnsureTapInjected(hwnd);
+        if (LockApp_IsCoreVisible(hwnd) && !g_lockState.hasPanel.load()) {
+          LockApp_EnsurePanelAttachedOnUiThread(hwnd);
           LockApp_RefreshUiMetricsOnUiThread();
           LockApp_SyncMedia(false);
         }
+        LockApp_UpdateSyncTimer(hwnd);
       } else {
         LockApp_UpdateSyncTimer(hwnd);
         if (!g_unloading &&
@@ -19535,7 +19263,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
     break;
   case WM_WTSSESSION_CHANGE: {
-    LockGuardScope guard;
     if (wParam == 0x7 /* WTS_SESSION_LOCK */) {
       g_lockExplicitUnlockTick = 0;
       LockApp_Diag(L"WTS_SESSION_LOCK %p vis=%d", hwnd,
@@ -19546,7 +19273,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
       g_lockExplicitUnlockTick = GetTickCount();
       g_lockState.sessionUnlocked = true;
       g_lockState.bootSyncLeft = 0;
-      g_lockState.staleTapReinjectCount = 0;
       KillTimer(hwnd, kLockBootSyncTimer);
       LockApp_UpdateSyncTimer(hwnd);
       LockApp_ReleaseSession(true);
@@ -19554,7 +19280,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     break;
   }
   case WM_POWERBROADCAST: {
-    LockGuardScope guard;
     if (wParam == PBT_POWERSETTINGCHANGE && lParam) {
       const auto *pbs = (const POWERBROADCAST_SETTING *)lParam;
       if (IsEqualGUID(pbs->PowerSetting, kGuidConsoleDisplayState) &&
@@ -19578,7 +19303,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     break;
   }
   case WM_SHOWWINDOW: {
-    LockGuardScope guard;
     LockApp_Diag(L"WM_SHOWWINDOW w=%Iu %p", (SIZE_T)wParam, hwnd);
     if (wParam) {
       g_lockExplicitUnlockTick = 0;
@@ -19586,7 +19310,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     } else {
       g_lockExplicitUnlockTick = GetTickCount();
       g_lockState.bootSyncLeft = 0;
-      g_lockState.staleTapReinjectCount = 0;
       KillTimer(hwnd, kLockBootSyncTimer);
       LockApp_UpdateSyncTimer(hwnd);
       LockApp_ReleaseSession(true);
@@ -19596,7 +19319,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
   case WM_WINDOWPOSCHANGED:
   case WM_SIZE:
   case WM_DPICHANGED: {
-    LockGuardScope guard;
     if (LockApp_IsCoreVisible(hwnd)) {
       if (msg == WM_WINDOWPOSCHANGED && !g_lockState.sessionUnlocked.load() &&
           g_lockState.hasPanel.load() && g_lockState.activeRev.load() > 0) {
@@ -19625,7 +19347,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     break;
   }
   case WM_ACTIVATE: {
-    LockGuardScope guard;
     const DWORD ut = g_lockExplicitUnlockTick.load();
     if (LOWORD(wParam) != WA_INACTIVE && g_lockState.sessionUnlocked.load() &&
         (ut == 0 || (DWORD)(GetTickCount() - ut) >= 2000) &&
@@ -19637,7 +19358,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
   }
   case WM_ACTIVATEAPP:
   case WM_SETFOCUS: {
-    LockGuardScope guard;
     const DWORD ut = g_lockExplicitUnlockTick.load();
     if ((msg == WM_SETFOCUS || wParam) && g_lockState.sessionUnlocked.load() &&
         (ut == 0 || (DWORD)(GetTickCount() - ut) >= 2000) &&
@@ -19650,7 +19370,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     break;
   }
   case WM_PAINT: {
-    LockGuardScope guard;
     const DWORD ut = g_lockExplicitUnlockTick.load();
     if (g_lockState.sessionUnlocked.load() &&
         (ut == 0 || (DWORD)(GetTickCount() - ut) >= 2000) &&
@@ -19662,7 +19381,6 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
   }
   case WM_NCDESTROY: {
     LRESULT lr = DefSubclassProc(hwnd, msg, wParam, lParam);
-    LockGuardScope guard;
     LockApp_CleanupCoreNotifications(hwnd);
     RemoveWindowSubclass(hwnd, LockCoreSubclassProc, kLockSubclassId);
     if (g_lockState.coreHwnd.load() == hwnd) {
@@ -19693,15 +19411,15 @@ static void LockApp_AttachToCoreWindowOnUiThread(HWND hCoreWnd) {
   }
   HWND prev = g_lockState.coreHwnd.exchange(hCoreWnd);
   if (prev && prev != hCoreWnd && IsWindow(prev)) {
-    SendMessageTimeoutW(prev, g_wmLockDetach, 0, 0, SMTO_ABORTIFHUNG, 500,
-                        nullptr);
+    SendMessageW(prev, g_wmLockDetach, 0, 0);
   }
 
   SetWindowSubclass(hCoreWnd, LockCoreSubclassProc, kLockSubclassId, 0);
   if (!g_lockState.wtsRegistered.exchange(true)) {
     HMODULE wts = GetModuleHandleW(L"wtsapi32.dll");
     if (!wts) {
-      wts = LoadLibraryW(L"wtsapi32.dll");
+      wts = LoadLibraryExW(L"wtsapi32.dll", nullptr,
+                           LOAD_LIBRARY_SEARCH_SYSTEM32);
     }
     if (wts) {
       using FnWtsReg = BOOL(WINAPI *)(HWND, DWORD);
@@ -19739,19 +19457,14 @@ static void LockApp_AttachToCoreWindowOnUiThread(HWND hCoreWnd) {
     SetTimer(hCoreWnd, kLockBootSyncTimer, 250, nullptr);
     LockApp_UpdateSyncTimer(hCoreWnd);
     LockApp_RefreshUiMetricsOnUiThread();
-    // On cold launch (CreateWindowInBand while hidden), defer tap injection until
-    // WM_SHOWWINDOW / BootSync so XAML finishes building its tree cleanly without
-    // racing a duplicate InitializeXamlDiagnosticsEx call.
-    if (g_lockState.attachedFromExistingCore.load()) {
-      LockApp_EnsureTapInjected(hCoreWnd);
-    }
+    LockApp_EnsurePanelAttachedOnUiThread(hCoreWnd);
   }
 }
 
 static UINT g_wmLockPostCall = 0;
 
 static bool LockApp_PostToWindowThread(HWND hWnd, void (*fn)(HWND)) {
-  if (g_unloading || g_lockFailsafeTripped.load() || !hWnd || !IsWindow(hWnd)) {
+  if (g_unloading || !hWnd || !IsWindow(hWnd)) {
     return false;
   }
   DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
@@ -19763,7 +19476,7 @@ static bool LockApp_PostToWindowThread(HWND hWnd, void (*fn)(HWND)) {
     return true;
   }
   if (!g_wmLockPostCall) {
-    g_wmLockPostCall = RegisterWindowMessageW(L"FastWallpaperLock_PostCall");
+    g_wmLockPostCall = RegisterWindowMessageW(L"WallpaperManagerLock_PostCall");
   }
   HHOOK hook = SetWindowsHookExW(
       WH_GETMESSAGE,
@@ -19787,8 +19500,7 @@ static bool LockApp_PostToWindowThread(HWND hWnd, void (*fn)(HWND)) {
               }
               ReleaseSRWLockExclusive(&g_lockState.lock);
               if (owned) {
-                if (copy.fn && !g_unloading && !g_lockFailsafeTripped.load()) {
-                  LockGuardScope guard;
+                if (copy.fn && !g_unloading) {
                   copy.fn(copy.hWnd);
                 }
                 if (copy.hook) {
@@ -19839,10 +19551,9 @@ static void LockApp_CleanupPendingPostHooks() {
 }
 
 static void LockApp_OnWindowCreated(HWND hWnd, LPCWSTR lpClassName) {
-  if (g_unloading || g_lockFailsafeTripped.load() || !hWnd) {
+  if (g_unloading || !hWnd) {
     return;
   }
-  LockGuardScope guard;
   const bool textual = ((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0;
   bool isCore =
       textual && _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0;
@@ -19898,49 +19609,6 @@ HWND WINAPI CreateWindowInBandEx_LockHook(DWORD dwExStyle, LPCWSTR lpClassName,
   return h;
 }
 
-static decltype(&RegOpenKeyExW) g_regOpenKeyExWOrig = nullptr;
-LSTATUS WINAPI RegOpenKeyExW_LockHook(HKEY hKey, LPCWSTR lpSubKey,
-                                      DWORD ulOptions, REGSAM samDesired,
-                                      PHKEY phkResult) {
-  LSTATUS res =
-      g_regOpenKeyExWOrig(hKey, lpSubKey, ulOptions, samDesired, phkResult);
-  if (res == ERROR_SUCCESS || g_unloading || g_lockFailsafeTripped.load() ||
-      !g_reportCompDiagDisabled || hKey != HKEY_LOCAL_MACHINE || !lpSubKey ||
-      _wcsicmp(lpSubKey, L"Software\\Microsoft\\XAML\\Debug") != 0) {
-    return res;
-  }
-  return g_regOpenKeyExWOrig(HKEY_LOCAL_MACHINE, L"Software\\Microsoft",
-                             ulOptions, samDesired, phkResult);
-}
-
-static decltype(&RegQueryValueExW) g_regQueryValueExWOrig = nullptr;
-LSTATUS WINAPI RegQueryValueExW_LockHook(HKEY hKey, LPCWSTR lpValueName,
-                                         LPDWORD lpReserved, LPDWORD lpType,
-                                         LPBYTE lpData, LPDWORD lpcbData) {
-  if (g_unloading || g_lockFailsafeTripped.load() || !g_reportCompDiagDisabled ||
-      !lpValueName ||
-      _wcsicmp(lpValueName, L"DisableCompositionDiag") != 0) {
-    return g_regQueryValueExWOrig(hKey, lpValueName, lpReserved, lpType, lpData,
-                                  lpcbData);
-  }
-  if (lpType) {
-    *lpType = REG_DWORD;
-  }
-  if (lpData && (!lpcbData || *lpcbData < sizeof(DWORD))) {
-    if (lpcbData) {
-      *lpcbData = sizeof(DWORD);
-    }
-    return ERROR_MORE_DATA;
-  }
-  if (lpData) {
-    *(DWORD *)lpData = 1;
-  }
-  if (lpcbData) {
-    *lpcbData = sizeof(DWORD);
-  }
-  return ERROR_SUCCESS;
-}
-
 static BOOL CALLBACK LockApp_EnumCoreProc(HWND h, LPARAM lp) {
   auto *wnds = (std::vector<HWND> *)lp;
   DWORD pid = 0;
@@ -19984,62 +19652,33 @@ static std::vector<HWND> LockApp_GetCoreWindows() {
 }
 
 static BOOL LockApp_ModInit() {
-  if (LockApp_IsFailsafeTripped()) {
-    g_lockFailsafeTripped = true;
-    g_unloading = true;
-    Wh_Log(L"LockApp: failsafe active; leaving LockApp untouched");
+  LoadLivePlaybackSettings();
+  const LockScreenLiveMeta meta = ReadLockScreenLiveMeta();
+  if (!g_liveEnabled.load() || meta.rev <= 0 || meta.mediaPath.empty()) {
     return FALSE;
   }
-  HMODULE selfMod = nullptr;
-  if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         (PCWSTR)&LockApp_ModInit, &selfMod) &&
-      selfMod) {
-    g_lockModBase = (uintptr_t)selfMod;
-    const auto *dos = (const IMAGE_DOS_HEADER *)selfMod;
-    if (dos->e_magic == IMAGE_DOS_SIGNATURE) {
-      const auto *nt =
-          (const IMAGE_NT_HEADERS *)((const BYTE *)selfMod + dos->e_lfanew);
-      if (nt->Signature == IMAGE_NT_SIGNATURE) {
-        g_lockModEnd = g_lockModBase + nt->OptionalHeader.SizeOfImage;
-      }
-    }
-  }
   g_unloading = false;
-  g_lockFailsafeTripped = false;
-  if (!g_lockVehHandle) {
-    g_lockVehHandle = AddVectoredExceptionHandler(1, LockApp_FailsafeVeh);
+  InterlockedExchange((volatile LONG *)&g_copyCancel, FALSE);
+  g_trackedThreads.ResetForInit();
+  if (!g_stop) {
+    g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   }
-  g_lockState.tapInFlight = false;
-  g_lockState.adviseDone = false;
-  g_lockState.staleTapReinjectCount = 0;
-  g_lockState.attachedFromExistingCore = false;
-  LoadLivePlaybackSettings();
-  LockApp_Diag(L"ModInit live=%d batt=%d fs=%d",
+  LockApp_Diag(L"ModInit live=%d batt=%d fs=%d rev=%d",
                g_liveEnabled.load() ? 1 : 0,
                g_livePauseBattery.load() ? 1 : 0,
-               g_livePauseFullscreen.load() ? 1 : 0);
+               g_livePauseFullscreen.load() ? 1 : 0, meta.rev);
   HMODULE user32 =
       LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (user32) {
-    if (void *p = (void *)GetProcAddress(user32, "CreateWindowInBand")) {
-      Wh_SetFunctionHook(p, (void *)CreateWindowInBand_LockHook,
-                         (void **)&g_createWindowInBandOrig);
+    if (auto p = reinterpret_cast<FnCreateWindowInBand>(
+            GetProcAddress(user32, "CreateWindowInBand"))) {
+      WindhawkUtils::SetFunctionHook(p, CreateWindowInBand_LockHook,
+                                     &g_createWindowInBandOrig);
     }
-    if (void *p = (void *)GetProcAddress(user32, "CreateWindowInBandEx")) {
-      Wh_SetFunctionHook(p, (void *)CreateWindowInBandEx_LockHook,
-                         (void **)&g_createWindowInBandExOrig);
-    }
-  }
-  HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
-  if (kernelBase) {
-    if (void *p = (void *)GetProcAddress(kernelBase, "RegOpenKeyExW")) {
-      Wh_SetFunctionHook(p, (void *)RegOpenKeyExW_LockHook,
-                         (void **)&g_regOpenKeyExWOrig);
-    }
-    if (void *p = (void *)GetProcAddress(kernelBase, "RegQueryValueExW")) {
-      Wh_SetFunctionHook(p, (void *)RegQueryValueExW_LockHook,
-                         (void **)&g_regQueryValueExWOrig);
+    if (auto p = reinterpret_cast<FnCreateWindowInBandEx>(
+            GetProcAddress(user32, "CreateWindowInBandEx"))) {
+      WindhawkUtils::SetFunctionHook(p, CreateWindowInBandEx_LockHook,
+                                     &g_createWindowInBandExOrig);
     }
   }
   return TRUE;
@@ -20070,23 +19709,29 @@ static HWND PickPreferredLockCoreWindow(const std::vector<HWND> &list) {
 }
 
 static DWORD WINAPI LockApp_BootCoreRetryThread(LPVOID) {
-  for (int i = 0; i < 54 && !g_unloading && !g_lockState.coreHwnd.load();
-       i++) {
-    Sleep(150);
-    if (g_unloading || g_lockState.coreHwnd.load()) {
-      break;
-    }
-    std::vector<HWND> cores = LockApp_GetCoreWindows();
-    if (!cores.empty()) {
-      LockApp_Diag(L"BootRetry found cores=%zu at %d", cores.size(), i);
-      g_lockState.attachedFromExistingCore = true;
-      if (HWND cw = PickPreferredLockCoreWindow(cores)) {
-        LockApp_PostToWindowThread(cw, LockApp_AttachToCoreWindowOnUiThread);
+  try {
+    for (int i = 0; i < 54 && !g_unloading && !g_lockState.coreHwnd.load();
+         i++) {
+      if (g_stop && WaitForSingleObject(g_stop, 150) == WAIT_OBJECT_0) {
+        break;
       }
-      break;
+      if (!g_stop) {
+        Sleep(150);
+      }
+      if (g_unloading || g_lockState.coreHwnd.load()) {
+        break;
+      }
+      std::vector<HWND> cores = LockApp_GetCoreWindows();
+      if (!cores.empty()) {
+        LockApp_Diag(L"BootRetry found cores=%zu at %d", cores.size(), i);
+        if (HWND cw = PickPreferredLockCoreWindow(cores)) {
+          LockApp_PostToWindowThread(cw, LockApp_AttachToCoreWindowOnUiThread);
+        }
+        break;
+      }
     }
+  } catch (...) {
   }
-  g_threads--;
   return 0;
 }
 
@@ -20094,21 +19739,13 @@ static void LockApp_ModAfterInit() {
   std::vector<HWND> cores = LockApp_GetCoreWindows();
   LockApp_Diag(L"ModAfterInit cores=%zu", cores.size());
   if (!cores.empty()) {
-    g_lockState.attachedFromExistingCore = true;
     if (HWND best = PickPreferredLockCoreWindow(cores)) {
       Wh_Log(L"LockApp: hooking existing CoreWindow %p", best);
       LockApp_PostToWindowThread(best, LockApp_AttachToCoreWindowOnUiThread);
     }
   }
   if (cores.empty() && !g_unloading) {
-    g_threads++;
-    HANDLE th = CreateThread(nullptr, 0, LockApp_BootCoreRetryThread, nullptr,
-                             0, nullptr);
-    if (th) {
-      CloseHandle(th);
-    } else {
-      g_threads--;
-    }
+    g_trackedThreads.Spawn(LockApp_BootCoreRetryThread, nullptr);
   }
 }
 
@@ -20124,6 +19761,10 @@ static void LockApp_ModSettingsChanged() {
 
 static void LockApp_ModUninit() {
   g_unloading = true;
+  InterlockedExchange((volatile LONG *)&g_copyCancel, TRUE);
+  if (g_stop) {
+    SetEvent(g_stop);
+  }
   LockApp_CleanupPendingPostHooks();
   LiveSession *sess = nullptr;
   AcquireSRWLockExclusive(&g_lockState.lock);
@@ -20137,29 +19778,15 @@ static void LockApp_ModUninit() {
   if (g_lockState.wnfRegistered.exchange(false)) {
     UnregisterEnergySaverWnfNotifications();
   }
-  ComPtr<LockVisualTreeWatcher> w;
-  AcquireSRWLockExclusive(&g_lockState.lock);
-  w.Swap(g_lockState.watcher);
-  ReleaseSRWLockExclusive(&g_lockState.lock);
-  if (w) {
-    w->Unadvise();
-    w.Reset();
-  }
   HWND cw = g_lockState.coreHwnd.load();
   if (cw && IsWindow(cw)) {
     LockApp_EnsureMsgs();
-    SendMessageTimeoutW(cw, g_wmLockDetach, 0, 0, SMTO_ABORTIFHUNG, 2500,
-                        nullptr);
+    SendMessageW(cw, g_wmLockDetach, 0, 0);
   }
-  for (int i = 0; i < 60 && g_threads > 0; i++) {
-    Sleep(25);
-  }
-  for (int i = 0; i < 8 && g_lockComRefs.load() > 0; i++) {
-    Sleep(25);
-  }
-  if (g_lockVehHandle) {
-    RemoveVectoredExceptionHandler(g_lockVehHandle);
-    g_lockVehHandle = nullptr;
+  g_trackedThreads.JoinAllAndStop();
+  if (g_stop) {
+    CloseHandle(g_stop);
+    g_stop = nullptr;
   }
 }
 
@@ -20176,8 +19803,18 @@ BOOL Wh_ModInit() {
     return FALSE;
   }
   g_unloading = false;
+  InterlockedExchange((volatile LONG *)&g_copyCancel, FALSE);
+  g_trackedThreads.ResetForInit();
   g_stop = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+  if (!g_stop) {
+    return FALSE;
+  }
   g_thread = CreateThread(nullptr, 0, MainThreadProc, nullptr, 0, nullptr);
+  if (!g_thread) {
+    CloseHandle(g_stop);
+    g_stop = nullptr;
+    return FALSE;
+  }
   return TRUE;
 }
 
@@ -20208,17 +19845,49 @@ void Wh_ModUninit() {
     return;
   }
   g_unloading = true;
-  LiveManager_StopAll();
-  if (g_thread) {
-    SetEvent(g_stop);
-    WaitForSingleObject(g_thread, 5000);
-    CloseHandle(g_thread);
-    g_thread = nullptr;
-    // The transitions and picture threads still running.
-    for (int i = 0; i < 100 && g_threads > 0; i++) {
-      Sleep(50);
+  InterlockedExchange((volatile LONG *)&g_copyCancel, TRUE);
+  {
+    SrwExclusiveGuard guard(&g_activeOrtRun.lock);
+    if (g_activeOrtRun.api && g_activeOrtRun.ro) {
+      if (OrtStatus *st =
+              g_activeOrtRun.api->RunOptionsSetTerminate(g_activeOrtRun.ro)) {
+        g_activeOrtRun.api->ReleaseStatus(st);
+      }
     }
   }
+  if (g_stop) {
+    SetEvent(g_stop);
+  }
+  {
+    SrwExclusiveGuard guard(&g_modalLock);
+    if (HWND eh = g_editorHwnd; eh && IsWindow(eh)) {
+      PostMessageW(eh, WM_APP_SHUTDOWN, 0, 0);
+    }
+    if (DWORD tid = g_mainThreadId) {
+      EnumThreadWindows(
+          tid,
+          [](HWND h, LPARAM) -> BOOL {
+            wchar_t cls[32]{};
+            if (GetClassNameW(h, cls, ARRAYSIZE(cls)) > 0 &&
+                wcscmp(cls, L"#32770") == 0) {
+              PostMessageW(h, WM_CLOSE, 0, 0);
+            }
+            return TRUE;
+          },
+          0);
+    }
+  }
+  if (HWND hw = g_hwnd) {
+    PostMessageW(hw, WM_APP_SHUTDOWN, 0, 0);
+  }
+  LiveManager_StopAll();
+  if (g_thread) {
+    WaitForSingleObject(g_thread, INFINITE);
+    CloseHandle(g_thread);
+    g_thread = nullptr;
+  }
+  g_trackedThreads.JoinAllAndStop();
+  LiveManager_StopAll();
   OrtSubjectCleanup();
   g_maskRam.Clear();
   if (g_stop) {
