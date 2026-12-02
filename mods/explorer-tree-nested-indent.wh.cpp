@@ -2,7 +2,7 @@
 // @id              explorer-tree-nested-indent
 // @name            Explorer Tree Nested Indent
 // @description     Sets a custom horizontal indent width (in spaces) and vertical guide lines for nested folders
-// @version         1.5.0
+// @version         1.6.0
 // @author          Ivan Holik
 // @github          https://github.com/vanomuradeli
 // @homepage        https://github.com/vanomuradeli/windhawk-mods
@@ -24,22 +24,27 @@ ancestor level.
 
 ## Settings
 
-- **Indent width (spaces):** Horizontal offset per nesting level measured in
-  space characters of the folder tree font (`4`–`20`, default: `12`).
 - **Show vertical indent lines:** Draws subtle vertical guide lines for
   nested folder levels, automatically adapting to light and dark themes
   (default: `true`).
+- **Custom indent width:** Enables overriding the default horizontal indent
+  width per nesting level (default: `true`).
+- **Indent width (spaces):** Horizontal offset per nesting level measured in
+  space characters of the folder tree font (`4`–`20`, default: `7`).
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- indentSpaces: 12
-  $name: Indent width (spaces)
-  $description: Horizontal offset per nesting level measured in space characters of the folder tree font (4-20)
 - showLines: true
   $name: Show vertical indent lines
   $description: Draw vertical guide lines for nested folder levels
+- customIndent: true
+  $name: Custom indent width
+  $description: Override the default horizontal indent width per nesting level
+- indentSpaces: 7
+  $name: Indent width (spaces)
+  $description: Horizontal offset per nesting level measured in space characters of the folder tree font (4-20)
 */
 // ==/WindhawkModSettings==
 
@@ -73,6 +78,7 @@ struct PaintCycleCache {
     UINT dpi = 96;
     TreeIndentMetrics indent = {};
     COLORREF lineColor = RGB(214, 214, 214);
+    bool hasSampledLineColor = false;
     RECT rcClient = {};
     int scrollX = 0;
     bool hasClientRect = false;
@@ -82,7 +88,8 @@ struct PaintCycleCache {
 // Global and thread-local state + original hook pointers
 // ============================================================================
 
-std::atomic<int> g_indentSpaces{12};
+std::atomic<bool> g_customIndent{true};
+std::atomic<int> g_indentSpaces{7};
 std::atomic<bool> g_showLines{true};
 std::atomic<bool> g_unloading{false};
 
@@ -146,12 +153,27 @@ bool ShouldCompensatePinIconX(int xoriginDest, int wDest, int clientRight, int s
             distFromRight >= minMargin && distFromRight <= maxMargin);
 }
 
+int ClampColorChannel(int value) {
+    if (value < 0) {
+        return 0;
+    }
+    if (value > 255) {
+        return 255;
+    }
+    return value;
+}
+
 COLORREF CalcGuideLineColor(COLORREF bkColor) {
+    constexpr int kContrastDelta = 42;
     int r = GetRValue(bkColor);
     int g = GetGValue(bkColor);
     int b = GetBValue(bkColor);
     int luminance = (r * 299 + g * 587 + b * 114) / 1000;
-    return (luminance < 128) ? RGB(65, 65, 68) : RGB(214, 214, 214);
+    int delta = (luminance < 128) ? kContrastDelta : -kContrastDelta;
+    return RGB(
+        ClampColorChannel(r + delta),
+        ClampColorChannel(g + delta),
+        ClampColorChannel(b + delta));
 }
 
 // ============================================================================
@@ -287,7 +309,9 @@ int QueryIndentWidthPx(HWND hTree, UINT dpi) {
 TreeIndentMetrics QueryTreeIndentMetrics(HWND hTree, UINT dpi) {
     TreeIndentMetrics metrics = {};
     metrics.defaultIndentPx = QueryDefaultIndent(hTree, dpi);
-    metrics.customIndentPx = QueryIndentWidthPx(hTree, dpi);
+    metrics.customIndentPx = g_customIndent.load(std::memory_order_relaxed)
+        ? QueryIndentWidthPx(hTree, dpi)
+        : metrics.defaultIndentPx;
     return metrics;
 }
 
@@ -304,6 +328,25 @@ COLORREF QueryIndentLineColor(HWND hTree) {
         bkColor = GetSysColor(COLOR_WINDOW);
     }
     return CalcGuideLineColor(bkColor);
+}
+
+void TrySamplePaintCycleLineColor(HWND hTree, HDC hdc, const RECT& rcRow, UINT itemState) {
+    if (g_paintCache.hTree != hTree || g_paintCache.hasSampledLineColor) {
+        return;
+    }
+    if ((itemState & (CDIS_SELECTED | CDIS_HOT | CDIS_FOCUS)) != 0) {
+        return;
+    }
+    int sampleX = (rcRow.left > 0) ? rcRow.left : 0;
+    int sampleY = (rcRow.top > 0) ? rcRow.top : 0;
+    if (sampleX >= rcRow.right || sampleY >= rcRow.bottom) {
+        return;
+    }
+    COLORREF pixel = GetPixel(hdc, sampleX, sampleY);
+    if (pixel != CLR_INVALID) {
+        g_paintCache.lineColor = CalcGuideLineColor(pixel);
+        g_paintCache.hasSampledLineColor = true;
+    }
 }
 
 COLORREF GetIndentLineColor(HWND hTree) {
@@ -345,10 +388,12 @@ int GetExtraShiftAtY(HWND hTree, int y) {
 // Vertical guide line rendering
 // ============================================================================
 
-void DrawIndentLines(HWND hTree, HDC hdc, HTREEITEM hItem, const RECT& rcRow) {
+void DrawIndentLines(HWND hTree, HDC hdc, HTREEITEM hItem, const RECT& rcRow, UINT itemState) { // [ИЗМЕНЕНО]
     if (!g_showLines.load(std::memory_order_relaxed) || !hItem || rcRow.bottom <= rcRow.top) {
         return;
     }
+
+    TrySamplePaintCycleLineColor(hTree, hdc, rcRow, itemState);
 
     HTREEITEM ancestors[kMaxTreeDepth];
     int level = CollectVisibleAncestors(hTree, hItem, ancestors, kMaxTreeDepth);
@@ -428,7 +473,7 @@ LRESULT HandleNavigationTreeCustomDraw(
             RestorePaintingViewportShift(pTvcd->nmcd.hdc, &pTvcd->nmcd.rc);
             HTREEITEM hItem = reinterpret_cast<HTREEITEM>(pTvcd->nmcd.dwItemSpec);
 
-            DrawIndentLines(hTree, pTvcd->nmcd.hdc, hItem, pTvcd->nmcd.rc);
+            DrawIndentLines(hTree, pTvcd->nmcd.hdc, hItem, pTvcd->nmcd.rc, pTvcd->nmcd.uItemState);
             return DefSubclassProc(hParent, uMsg, wParam, lParam);
         }
         case CDDS_POSTPAINT: {
@@ -684,6 +729,7 @@ void RefreshExistingTrees(bool active) {
 }
 
 void LoadSettings() {
+    g_customIndent.store(Wh_GetIntSetting(L"customIndent") != 0, std::memory_order_relaxed);
     int indentSpaces = Wh_GetIntSetting(L"indentSpaces");
     if (indentSpaces < 4) {
         indentSpaces = 4;
