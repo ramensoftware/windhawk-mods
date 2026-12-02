@@ -15,18 +15,21 @@
 /*
 # MacOS Style Dock (Windows 10)
 
-Brings a floating, hardware-accelerated macOS-style dock to **Windows 10** by
-hiding the native taskbar and rendering a Direct2D dock driven directly by
-`explorer.exe` (`CTaskListWnd`).
+Brings a floating, hardware-accelerated macOS-style dock to **64-bit Windows 10**
+(`x86-64`) by hiding the native taskbar and rendering a Direct2D dock driven
+directly by `explorer.exe` (`CTaskListWnd`).
 
 Ported from and inspired by Zach Vaughn's Windows 11
 [MacOS Style Dock](https://github.com/zachvdev) (`macos-style-dock`, GPL-3.0).
 
 ## Features
-- **Dock only**: Hides the stock Windows 10 taskbar and draws a floating
-  frosted-glass dock on each monitor.
-- **Frosted glass & macOS border**: Translucent backdrop, macOS inner edge glow,
-  highlight/shadow rim, or custom border and background colors.
+- **Dock only**: Hides the stock Windows 10 taskbar (`Shell_TrayWnd` and
+  secondary taskbars via window region) and draws a floating dock on each
+  monitor. Note: this also hides the Start button, notification-area tray icons,
+  and clock — use `Win`, `Win+A`, or `Win+B` to reach them.
+- **Translucent glass & macOS border**: Configurable light/dark/system/custom
+  backdrop opacity (with optional low-opacity readability boost), macOS inner
+  edge glow, highlight/shadow rim, or custom border colors.
 - **Smooth VSync magnification**: `DwmFlush`-paced icon magnification with
   macOS-style neighbor spreading.
 - **Squircle icons & dividers**: Optional macOS squircle tiles, high-resolution
@@ -43,10 +46,20 @@ Ported from and inspired by Zach Vaughn's Windows 11
 - **Native integration**: Left-click launch/switch/minimize, middle-click new
   instance, right-click native Jump Lists & context menus, drag-to-reorder, and
   Auto-Hide (`Hybrid` on maximized windows, `On`, or `Off` with AppBar reserve).
+  In `Hybrid` mode, moving a window so its title bar would sit behind the dock
+  gently shifts it upward to stay accessible.
 
-> **Note**: Disable other taskbar/dock mods (such as `mac-island-dock` or
-> `macos-style-dock`) before enabling this mod so multiple mods do not hook the
-> same `explorer.exe` taskbar methods.
+## Important Notes
+- **Windows auto-hide setting**: While enabled, the mod turns on Windows'
+  "Automatically hide the taskbar" setting (even in `Off` mode, where the dock
+  registers its own AppBar strip) so the hidden native taskbar does not reserve a
+  separate 40 px bottom gap, and restores your previous setting on clean unload.
+  If `explorer.exe` crashes or loses power and you then disable/remove the mod
+  before loading it again, toggle **"Automatically hide the taskbar"** back off
+  in Windows Settings.
+- **Conflicts**: Disable other taskbar/dock mods (such as `mac-island-dock` or
+  `macos-style-dock`) before enabling this mod so multiple mods do not hook the
+  same `explorer.exe` taskbar methods.
 */
 // ==/WindhawkModReadme==
 
@@ -98,9 +111,9 @@ Ported from and inspired by Zach Vaughn's Windows 11
   - opacity: 15
     $name: Dock Background Opacity (0-100)
     $description: (Default = 15)
-  - blur: 10
-    $name: Dock Background Blur (0-100)
-    $description: Frosted blur behind the dock. (Default = 10)
+  - raiseOpacity: true
+    $name: Raise Low Opacity for Readability
+    $description: Automatically raises very low Dock and Preview Shelf opacities for legibility (Windows 10 layered windows do not support behind-window DWM blur). (Default = Enabled)
   - customColor: "#333333"
     $name: Dock Custom Background Color (#HEX)
     $description: Used when "Dock Background Color" is "Custom."
@@ -271,6 +284,7 @@ Ported from and inspired by Zach Vaughn's Windows 11
 #include <initializer_list>
 #include <limits>
 #include <list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -328,7 +342,7 @@ struct Look {
   Background background;
   uint8_t color[3];
   int opacity;
-  int blur;
+  bool raiseOpacity;
   Border border;
   int borderOpacity;
   int borderWidth;
@@ -419,7 +433,7 @@ Look LookSetting(std::wstring const &group) {
     look.background = Background::Light;
   }
   look.opacity = percent(L"opacity");
-  look.blur = percent(L"blur");
+  look.raiseOpacity = Wh_GetIntSetting(name(L"raiseOpacity").c_str()) != 0;
   look.border = (Border)ChoiceSetting(
       name(L"border").c_str(), {L"mac", L"standard", L"custom", L"none"}, 0);
   look.borderOpacity = percent(L"borderOpacity");
@@ -433,6 +447,7 @@ Look LookSetting(std::wstring const &group) {
 }
 
 void ComputeSizes();
+void RefreshSystemAppsLightTheme();
 
 void LoadSettings() {
   auto &s = g_settings;
@@ -455,6 +470,7 @@ void LoadSettings() {
   s.autoHide = (AutoHide)ChoiceSetting(L"dockSize.autoHide",
                                        {L"hybrid", L"always", L"never"}, 0);
 
+  RefreshSystemAppsLightTheme();
   s.dockLook = LookSetting(L"dockColor");
   s.dockBrightnessLimit = Wh_GetIntSetting(L"dockColor.capBrightness")
                               ? percent(L"dockColor.brightnessLimit")
@@ -600,28 +616,6 @@ bool IsReadableMemory(void const *ptr, size_t bytes) {
   uintptr_t start = (uintptr_t)ptr;
   uintptr_t regEnd = (uintptr_t)mbi.BaseAddress + mbi.RegionSize;
   return bytes <= regEnd - start;
-}
-
-bool IsExplorerImagePtr(void const *ptr, size_t bytes) {
-  if (!ptr || ((uintptr_t)ptr & (sizeof(void *) - 1)) != 0)
-    return false;
-  static auto [imgStart, imgEnd] = []() -> std::pair<uintptr_t, uintptr_t> {
-    HMODULE mod = GetModuleHandleW(nullptr);
-    if (!mod)
-      return {0, 0};
-    auto *dos = (IMAGE_DOS_HEADER const *)mod;
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
-      return {0, 0};
-    auto *nt = (IMAGE_NT_HEADERS const *)((BYTE const *)mod + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE)
-      return {0, 0};
-    uintptr_t start = (uintptr_t)mod;
-    return {start, start + nt->OptionalHeader.SizeOfImage};
-  }();
-  uintptr_t addr = (uintptr_t)ptr;
-  if (addr < imgStart || addr >= imgEnd || bytes > imgEnd - addr)
-    return false;
-  return IsReadableMemory(ptr, bytes);
 }
 
 template <typename F> void ForEachTaskbarWindow(F f) {
@@ -875,7 +869,7 @@ std::array<std::pair<float, float>, kGlowSteps * 2> GlowStops(float reach) {
   return stops;
 }
 
-bool SystemAppsLightTheme() {
+bool ReadSystemAppsLightTheme() {
   DWORD val = 0, sz = sizeof(val);
   if (RegGetValueW(
           HKEY_CURRENT_USER,
@@ -886,6 +880,14 @@ bool SystemAppsLightTheme() {
   }
   return false;
 }
+
+bool g_systemAppsLight = false;
+
+void RefreshSystemAppsLightTheme() {
+  g_systemAppsLight = ReadSystemAppsLightTheme();
+}
+
+bool SystemAppsLightTheme() { return g_systemAppsLight; }
 
 Color LookFill(Look const &look, bool systemLight, bool &light) {
   uint8_t alpha = (uint8_t)(look.opacity * 255 / 100);
@@ -993,12 +995,6 @@ D2D1_COLOR_F D2DColor(Color c) {
 // =============================================================================
 // PIXEL IMAGES, SQUIRCLE TILES & ICON EXTRACTION
 // =============================================================================
-
-constexpr GUID kIShellItemImageFactoryId = {
-    0xbcc18b79,
-    0xba16,
-    0x442f,
-    {0x80, 0xc4, 0x8a, 0x59, 0xc3, 0x0c, 0x46, 0x3b}};
 
 struct PixelImage {
   int width = 0;
@@ -1360,7 +1356,7 @@ bool IsLocalPath(std::wstring const &path) {
 PixelImage ShellIconPixels(std::wstring const &name, int px) {
   winrt::com_ptr<IShellItemImageFactory> factory;
   if (FAILED(SHCreateItemFromParsingName(name.c_str(), nullptr,
-                                         kIShellItemImageFactoryId,
+                                         __uuidof(IShellItemImageFactory),
                                          factory.put_void()))) {
     return {};
   }
@@ -1379,7 +1375,7 @@ PixelImage ShellIdListIconPixels(PCIDLIST_ABSOLUTE pidl, int px) {
   if (!pidl)
     return {};
   winrt::com_ptr<IShellItemImageFactory> factory;
-  if (FAILED(SHCreateItemFromIDList(pidl, kIShellItemImageFactoryId,
+  if (FAILED(SHCreateItemFromIDList(pidl, __uuidof(IShellItemImageFactory),
                                     factory.put_void()))) {
     return {};
   }
@@ -1514,7 +1510,7 @@ struct Label {
   bool shown = false;
 };
 
-[[clang::no_destroy]] Label g_label;
+Label g_label;
 bool g_labelSuppressed = false;
 
 void HideLabel() {
@@ -1695,7 +1691,6 @@ using TraySettingChange_t = void(WINAPI *)(void *pThis, HWND, UINT, WPARAM,
 using TaskListWndProc_t = LRESULT(WINAPI *)(void *pThis, HWND, UINT, WPARAM,
                                             LPARAM);
 using TaskListHandlePaint_t = void(WINAPI *)(void *pThis, HDC);
-using TaskListGetCount_t = int(WINAPI *)(void *pUI);
 using TaskListGetTaskAtIndex_t = HRESULT(WINAPI *)(void *pAcc, int index,
                                                    void **ppGroup,
                                                    void **ppItem, int *pBtnIdx,
@@ -1723,8 +1718,6 @@ using TaskListShowJumpView_t = HRESULT(WINAPI *)(void *pUI, void *pGroup,
                                                  void *pItem, bool kb);
 using TaskListReorderGroup_t = HRESULT(WINAPI *)(void *pUI, void *pGroup,
                                                  void *pTargetGroup);
-using TaskListSetRelativeOrder_t = void(WINAPI *)(void *pUI, void *pGroup,
-                                                  int delta);
 using TaskListShowToolTip_t = void(WINAPI *)(void *pBase, DWORD flags);
 using TaskListActivateTask_t = HRESULT(WINAPI *)(void *pUI, void *pGroup,
                                                  void *pItem);
@@ -1751,8 +1744,6 @@ using ThumbDisplayUI_t = BOOL(WINAPI *)(void *pThis, void *pTBGroup,
                                         void *pItem1, void *pItem2,
                                         DWORD flags);
 using ThumbLayoutThumbnails_t = void(WINAPI *)(void *pThis);
-using SetWindowPos_t = BOOL(WINAPI *)(HWND hWnd, HWND hWndInsertAfter, int X,
-                                      int Y, int cx, int cy, UINT uFlags);
 using TaskGroupGetStr_t = PCWSTR(WINAPI *)(void *pGroup);
 using TaskGroupGetPidl_t = PCIDLIST_ABSOLUTE(WINAPI *)(void *pGroup);
 using TaskGroupGetTitle_t = HRESULT(WINAPI *)(void *pGroup, void *pItem,
@@ -1769,8 +1760,10 @@ TraySettingChange_t TrayUI__HandleSettingChange_Original;
 
 TaskListWndProc_t CTaskListWnd_v_WndProc_Original;
 TaskListHandlePaint_t CTaskListWnd__HandlePaint_Original;
-TaskListGetCount_t CTaskListWnd_GetButtonGroupCount_Addr;
-TaskListGetCount_t CTaskListWndMulti_GetButtonGroupCount_Addr;
+void *CTaskListWnd_vftable_ITaskListUI = nullptr;
+void *CTaskListWndMulti_vftable_ITaskListUI = nullptr;
+void *CTaskListWnd_vftable_ITaskListSite = nullptr;
+void *CTaskListWnd_vftable_ITaskListAcc = nullptr;
 TaskListGetTaskAtIndex_t CTaskListWnd_GetTaskAtIndex_Addr;
 TaskListGetActiveBtn_t CTaskListWnd_GetActiveBtn_Addr;
 TaskListDoDefaultAction_t CTaskListWnd_DoDefaultAction_Addr;
@@ -1786,8 +1779,6 @@ TaskListShowJumpView_t CTaskListWnd_ShowJumpView_Addr;
 TaskListShowJumpView_t CTaskListWndMulti_ShowJumpView_Addr;
 TaskListReorderGroup_t CTaskListWnd_ReorderTaskGroup_Addr;
 TaskListReorderGroup_t CTaskListWndMulti_ReorderTaskGroup_Addr;
-TaskListSetRelativeOrder_t CTaskListWnd_SetRelativeTaskOrder_Addr;
-TaskListSetRelativeOrder_t CTaskListWndMulti_SetRelativeTaskOrder_Addr;
 TaskListShowToolTip_t CTaskListWnd__ShowToolTip_Original;
 TaskListActivateTask_t CTaskListWnd_ActivateTask_Original;
 TaskListTaskNotify_t CTaskListWnd_TaskCreated_Original;
@@ -1808,7 +1799,6 @@ TaskBtnGetProgress_t CTaskBtnGroup_GetGroupProgress_Addr;
 ThumbWndProc_t CTaskListThumbnailWnd_v_WndProc_Original;
 ThumbDisplayUI_t CTaskListThumbnailWnd_DisplayUI_Original;
 ThumbLayoutThumbnails_t CTaskListThumbnailWnd_LayoutThumbnails_Original;
-SetWindowPos_t SetWindowPos_Original;
 TaskGroupGetStr_t CTaskGroup_GetAppID_Addr;
 TaskGroupGetStr_t CTaskGroup_GetExeName_Addr;
 TaskGroupGetPidl_t CTaskGroup_GetShortcutIDList_Addr;
@@ -1818,6 +1808,9 @@ TaskGroupGetTitle_t CTaskGroup_GetToolTipText_Addr;
 TaskGroupGetInt_t CTaskGroup_GetNumItems_Addr;
 TaskGroupGetIconId_t CTaskGroup_GetIconId_Addr;
 TaskBandGetImageList_t CTaskBand_GetImageList_Original;
+void *CWindowTaskItem_vftable_ITaskItem = nullptr;
+void *CImmersiveTaskItem_vftable_ITaskItem = nullptr;
+void *CImmersiveTaskItem_vftable = nullptr;
 TaskItemGetWindow_t CWindowTaskItem_GetWindow_Addr;
 TaskItemGetWindow_t CImmersiveTaskItem_GetWindow_Addr;
 TaskItemGetOverlay_t CTaskItem_GetOverlayIcon_Addr;
@@ -1833,22 +1826,22 @@ struct TaskListInstance {
   bool isMulti = false;
 };
 
-[[clang::no_destroy]] std::vector<TaskListInstance> g_taskLists;
-[[clang::no_destroy]] std::vector<HIMAGELIST> g_taskImageLists;
+std::vector<TaskListInstance> g_taskLists;
+std::vector<HIMAGELIST> g_taskImageLists;
 
-void *FindSubobjectWithAddr(void *base, std::initializer_list<void *> addrs,
+void *FindSubobjectByVtable(void *base, std::initializer_list<void *> vtables,
+                            void **matchedOut = nullptr,
                             size_t maxOffset = 0x80) {
   if (!IsReadableMemory(base, maxOffset))
     return nullptr;
   for (size_t off = 0; off < maxOffset; off += sizeof(void *)) {
     void *sub = (BYTE *)base + off;
-    void **vtbl = *(void ***)sub;
-    if (!IsExplorerImagePtr(vtbl, 80 * sizeof(void *)))
-      continue;
-    for (int slot = 0; slot < 80; slot++) {
-      for (void *target : addrs) {
-        if (target && vtbl[slot] == target)
-          return sub;
+    void *vtbl = *(void **)sub;
+    for (void *target : vtables) {
+      if (target && vtbl == target) {
+        if (matchedOut)
+          *matchedOut = target;
+        return sub;
       }
     }
   }
@@ -1858,16 +1851,16 @@ void *FindSubobjectWithAddr(void *base, std::initializer_list<void *> addrs,
 HWND GetTaskItemWindow(void *pItem) {
   if (!IsReadableMemory(pItem, sizeof(void *)))
     return nullptr;
-  void **vtbl = *(void ***)pItem;
-  if (!IsExplorerImagePtr(vtbl, 40 * sizeof(void *)))
-    return nullptr;
-  for (int i = 0; i < 40; i++) {
-    if ((CWindowTaskItem_GetWindow_Addr &&
-         vtbl[i] == (void *)CWindowTaskItem_GetWindow_Addr) ||
-        (CImmersiveTaskItem_GetWindow_Addr &&
-         vtbl[i] == (void *)CImmersiveTaskItem_GetWindow_Addr)) {
-      return ((TaskItemGetWindow_t)vtbl[i])(pItem);
-    }
+  void *vtbl = *(void **)pItem;
+  if (CImmersiveTaskItem_GetWindow_Addr &&
+      ((CImmersiveTaskItem_vftable_ITaskItem &&
+        vtbl == CImmersiveTaskItem_vftable_ITaskItem) ||
+       (CImmersiveTaskItem_vftable && vtbl == CImmersiveTaskItem_vftable))) {
+    return CImmersiveTaskItem_GetWindow_Addr(pItem);
+  }
+  if (CWindowTaskItem_GetWindow_Addr && CWindowTaskItem_vftable_ITaskItem &&
+      vtbl == CWindowTaskItem_vftable_ITaskItem) {
+    return CWindowTaskItem_GetWindow_Addr(pItem);
   }
   return nullptr;
 }
@@ -1909,27 +1902,15 @@ void RegisterTaskList(void *pBase, HWND listHwnd) {
   tl.listHwnd = listHwnd;
   tl.taskbarHwnd = root;
   tl.monitor = mon;
-  tl.ui = FindSubobjectWithAddr(
-      pBase, {(void *)CTaskListWnd_GetButtonGroupCount_Addr,
-              (void *)CTaskListWndMulti_GetButtonGroupCount_Addr});
-  tl.site = FindSubobjectWithAddr(
-      pBase, {(void *)CTaskListWnd_OnContextMenu_Addr,
-              (void *)CTaskListWnd_SwitchToItem_Addr,
-              (void *)CTaskListWnd_CloseItem_Addr});
-  tl.acc =
-      FindSubobjectWithAddr(pBase, {(void *)CTaskListWnd_GetTaskAtIndex_Addr});
-  if (IsReadableMemory(tl.ui, sizeof(void *))) {
-    void **vtbl = *(void ***)tl.ui;
-    if (IsExplorerImagePtr(vtbl, 80 * sizeof(void *)) &&
-        CTaskListWndMulti_GetButtonGroupCount_Addr) {
-      for (int i = 0; i < 80; i++) {
-        if (vtbl[i] == (void *)CTaskListWndMulti_GetButtonGroupCount_Addr) {
-          tl.isMulti = true;
-          break;
-        }
-      }
-    }
-  }
+  void *matchedUiVtable = nullptr;
+  tl.ui = FindSubobjectByVtable(
+      pBase,
+      {CTaskListWnd_vftable_ITaskListUI, CTaskListWndMulti_vftable_ITaskListUI},
+      &matchedUiVtable);
+  tl.site = FindSubobjectByVtable(pBase, {CTaskListWnd_vftable_ITaskListSite});
+  tl.acc = FindSubobjectByVtable(pBase, {CTaskListWnd_vftable_ITaskListAcc});
+  tl.isMulti = CTaskListWndMulti_vftable_ITaskListUI &&
+               matchedUiVtable == CTaskListWndMulti_vftable_ITaskListUI;
   g_taskLists.push_back(tl);
   if (!g_dockStarted && !g_unloading) {
     if (HWND mw = EnsureModWindow())
@@ -2124,9 +2105,8 @@ struct DockView {
 };
 
 [[clang::no_destroy]] std::list<DockView> g_dockViews;
-[[clang::no_destroy]] std::unordered_map<std::wstring, CachedIcon> g_iconCache;
-[[clang::no_destroy]] std::unordered_map<std::wstring, ULONGLONG>
-    g_iconRetryAt;
+std::unordered_map<std::wstring, CachedIcon> g_iconCache;
+std::unordered_map<std::wstring, ULONGLONG> g_iconRetryAt;
 
 DockView *g_hoverView = nullptr;
 float g_pointerX = 0;
@@ -2544,39 +2524,16 @@ bool IsExplorerGroup(void *group) {
   return id && !_wcsicmp(id, L"Microsoft.Windows.Explorer");
 }
 
-int g_explorerMoveTries = 0;
-
-void KeepExplorerFirstNow(TaskListInstance const &tl,
-                          std::vector<DockItemData> &apps) {
-  if (!g_settings.explorerFirst || g_dragging || !tl.ui)
+void KeepExplorerFirstInList(std::vector<DockItemData> &apps) {
+  if (!g_settings.explorerFirst || g_dragging)
     return;
-  int explorerIdx = -1;
-  for (int i = 0; i < (int)apps.size(); i++) {
+  for (size_t i = 0; i < apps.size(); i++) {
     if (apps[i].isExplorer) {
-      explorerIdx = i;
-      break;
+      if (i > 0)
+        std::rotate(apps.begin(), apps.begin() + (ptrdiff_t)i,
+                    apps.begin() + (ptrdiff_t)i + 1);
+      return;
     }
-  }
-  if (explorerIdx < 0)
-    return;
-  if (explorerIdx == 0) {
-    g_explorerMoveTries = 0;
-    return;
-  }
-  if (g_explorerMoveTries >= 3)
-    return;
-  g_explorerMoveTries++;
-
-  auto reorder = tl.isMulti && CTaskListWndMulti_ReorderTaskGroup_Addr
-                     ? CTaskListWndMulti_ReorderTaskGroup_Addr
-                     : CTaskListWnd_ReorderTaskGroup_Addr;
-  auto setRel = tl.isMulti && CTaskListWndMulti_SetRelativeTaskOrder_Addr
-                    ? CTaskListWndMulti_SetRelativeTaskOrder_Addr
-                    : CTaskListWnd_SetRelativeTaskOrder_Addr;
-  if (reorder && apps[0].group && apps[explorerIdx].group) {
-    reorder(tl.ui, apps[explorerIdx].group, apps[0].group);
-  } else if (setRel && apps[explorerIdx].group) {
-    setRel(tl.ui, apps[explorerIdx].group, -explorerIdx);
   }
 }
 
@@ -2684,7 +2641,7 @@ void SyncDockItems(DockView &v) {
                     [](DockItemData const &a, DockItemData const &b) {
                       return a.slotIndex < b.slotIndex;
                     });
-          KeepExplorerFirstNow(tl, next);
+          KeepExplorerFirstInList(next);
         },
         L"SyncDockItems");
   }
@@ -2775,13 +2732,11 @@ Color FrostedPlateFill(Look const &look, bool &light) {
     fill.G = (uint8_t)std::lround(fill.G * c);
     fill.B = (uint8_t)std::lround(fill.B * c);
   }
-  // Windows 10 cannot host HostBackdropBrush blur inside layered popups, so
-  // lift low frosted opacities when blur is enabled for clear glass contrast.
-  if (look.blur > 0 && look.opacity < 75) {
-    float blurFactor = std::min(1.0f, look.blur / 10.0f);
+  // Windows 10 layered popups cannot host behind-window DWM blur, so lift
+  // low opacities when raiseOpacity is enabled to keep controls legible.
+  if (look.raiseOpacity && look.opacity < 75) {
     float targetMin = light ? 58.0f : 66.0f;
-    float lifted =
-        look.opacity + (targetMin - look.opacity) * blurFactor * 0.85f;
+    float lifted = look.opacity + (targetMin - look.opacity) * 0.85f;
     if (lifted > look.opacity) {
       fill.A = (uint8_t)std::lround(std::clamp(lifted, 0.0f, 92.0f) * 255.0f /
                                     100.0f);
@@ -2806,7 +2761,7 @@ Look PowerPanelLook() {
   }
   look.opacity = std::clamp(g_settings.power.opacity, 0, 100);
   // Keep panel transparency directly tied to the Power opacity slider.
-  look.blur = 0;
+  look.raiseOpacity = false;
   if (look.opacity <= 0)
     look.background = Background::None;
   return look;
@@ -3152,7 +3107,7 @@ float g_dockShown = 1.0f;
 int g_dockAwayTicks = 0;
 bool g_windowMaximized = false;
 
-[[clang::no_destroy]] std::vector<HWINEVENTHOOK> g_windowEventHooks;
+std::vector<HWINEVENTHOOK> g_windowEventHooks;
 HWINEVENTHOOK g_windowDropHook = nullptr;
 bool g_maximizedCheckPending = false;
 
@@ -3160,7 +3115,7 @@ struct AppBar {
   HWND hwnd;
   RECT rect;
 };
-[[clang::no_destroy]] std::vector<AppBar> g_appBars;
+std::vector<AppBar> g_appBars;
 
 std::wstring UserValueName(PCWSTR name) {
   static std::wstring sid = [] {
@@ -3420,6 +3375,16 @@ bool IsWindowMaximized() {
   return search.found;
 }
 
+void UpdateCursorPollTimer() {
+  HWND w = g_modWindow;
+  if (!w)
+    return;
+  if (!g_unloading && DockHides())
+    SetTimer(w, kPollTimer, 80, nullptr);
+  else
+    KillTimer(w, kPollTimer);
+}
+
 void CheckWindowMaximized() {
   g_maximizedCheckPending = false;
   if (g_unloading || g_settings.autoHide != AutoHide::Hybrid)
@@ -3430,6 +3395,7 @@ void CheckWindowMaximized() {
   g_windowMaximized = max;
   g_dockRevealed = max && g_pointerOver;
   g_dockAwayTicks = 0;
+  UpdateCursorPollTimer();
   StartFrames();
 }
 
@@ -3603,11 +3569,6 @@ void UpdatePolling() {
   if (!w)
     return;
   bool autoHide = g_settings.autoHide != AutoHide::Off;
-  if (!g_unloading && autoHide) {
-    SetTimer(w, kPollTimer, 80, nullptr);
-  } else {
-    KillTimer(w, kPollTimer);
-  }
   if (!autoHide)
     g_dockRevealed = false;
   bool hybrid = g_settings.autoHide == AutoHide::Hybrid && !g_unloading;
@@ -3617,6 +3578,7 @@ void UpdatePolling() {
   if (hybrid)
     ScheduleMaximizedCheck();
   WatchWindowDrops(hybrid);
+  UpdateCursorPollTimer();
 }
 
 void OnPollTimer() {
@@ -3694,7 +3656,7 @@ void ShutdownVsyncThread() {
   if (g_vsyncEvent)
     SetEvent(g_vsyncEvent);
   if (g_vsyncThread) {
-    WaitForSingleObject(g_vsyncThread, 2000);
+    WaitForSingleObject(g_vsyncThread, INFINITE);
     CloseHandle(g_vsyncThread);
     g_vsyncThread = nullptr;
   }
@@ -3713,8 +3675,10 @@ void StartFrames() {
     if (g_vsyncEvent)
       SetEvent(g_vsyncEvent);
   }
-  if (HWND mw = g_modWindow)
-    SetTimer(mw, kFrameFallbackTimer, 16, nullptr);
+  if (!g_vsyncThread) {
+    if (HWND mw = g_modWindow)
+      SetTimer(mw, kFrameFallbackTimer, 16, nullptr);
+  }
 }
 
 void StopFrames() {
@@ -4002,7 +3966,7 @@ struct ThumbAnchor {
   LONG anchorTopY = 0;
 };
 
-[[clang::no_destroy]] ThumbAnchor g_thumbAnchor;
+ThumbAnchor g_thumbAnchor;
 HWND g_thumbHwnd = nullptr;
 int g_thumbDisplayDepth = 0;
 
@@ -4177,8 +4141,7 @@ struct PreviewShelf {
 };
 
 [[clang::no_destroy]] PreviewShelf g_preview;
-[[clang::no_destroy]] std::unordered_map<std::wstring, PixelImage>
-    g_previewCardIcons;
+std::unordered_map<std::wstring, PixelImage> g_previewCardIcons;
 
 void UnregisterPreviewThumb(PreviewCard &card) {
   if (card.dwmThumb) {
@@ -6422,9 +6385,8 @@ void RepositionThumbWindowIfVisible() {
   if (GetWindowRect(g_thumbHwnd, &r) &&
       ResolveThumbWindowPlacement(g_thumbHwnd, 0, 0, true, pt) &&
       (r.left != pt.x || r.top != pt.y)) {
-    auto swp = SetWindowPos_Original ? SetWindowPos_Original : &::SetWindowPos;
-    swp(g_thumbHwnd, HWND_TOPMOST, pt.x, pt.y, 0, 0,
-        SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(g_thumbHwnd, HWND_TOPMOST, pt.x, pt.y, 0, 0,
+                 SWP_NOSIZE | SWP_NOACTIVATE);
   }
 }
 
@@ -6871,8 +6833,11 @@ void ResetAll() {
     }
   }
 
-  g_iconCache.clear();
-  g_iconRetryAt.clear();
+  g_taskLists.clear();
+  g_taskImageLists.clear();
+  g_previewCardIcons = {};
+  g_iconCache = {};
+  g_iconRetryAt = {};
   g_thumbAnchor = {};
   g_thumbHwnd = nullptr;
   g_thumbDisplayDepth = 0;
@@ -6973,6 +6938,7 @@ LRESULT CALLBACK ModWindowProc(HWND hWnd, UINT msg, WPARAM wParam,
   case WM_SETTINGCHANGE:
   case WM_DISPLAYCHANGE:
     if (!g_unloading) {
+      RefreshSystemAppsLightTheme();
       ScheduleOverWindows(false);
       for (auto &v : g_dockViews)
         v.needsRedrawPlate = true;
@@ -6998,8 +6964,10 @@ LRESULT CALLBACK ModWindowProc(HWND hWnd, UINT msg, WPARAM wParam,
 void WINAPI TrayUI__HandleSettingChange_Hook(void *pThis, HWND hwnd, UINT msg,
                                              WPARAM wp, LPARAM lp) {
   TrayUI__HandleSettingChange_Original(pThis, hwnd, msg, wp, lp);
-  if (!g_unloading)
-    ScheduleOverWindows(false);
+  if (!g_unloading) {
+    if (HWND mw = g_modWindow)
+      PostMessageW(mw, WM_SETTINGCHANGE, 0, 0);
+  }
 }
 
 LRESULT WINAPI CTaskListWnd_v_WndProc_Hook(void *pThis, HWND hwnd, UINT msg,
@@ -7141,28 +7109,6 @@ HRESULT WINAPI CTaskListWnd__DisplayExtendedUI_Hook(void *pBase, void *pTBGroup,
                                                   flags, param4);
 }
 
-BOOL WINAPI SetWindowPos_Hook(HWND hWnd, HWND hWndInsertAfter, int X, int Y,
-                              int cx, int cy, UINT uFlags) {
-  if (!g_unloading && g_thumbAnchor.active && hWnd &&
-      IsThumbWindowHandle(hWnd)) {
-    g_thumbHwnd = hWnd;
-    if (uFlags & SWP_HIDEWINDOW) {
-      if (g_thumbDisplayDepth == 0)
-        ClearThumbState();
-    } else if (!(uFlags & SWP_NOMOVE) || (uFlags & SWP_SHOWWINDOW)) {
-      POINT pt{};
-      if (ResolveThumbWindowPlacement(hWnd, cx, cy, (uFlags & SWP_NOSIZE) != 0,
-                                      pt)) {
-        X = pt.x;
-        Y = pt.y;
-        hWndInsertAfter = HWND_TOPMOST;
-        uFlags &= ~(SWP_NOMOVE | SWP_NOZORDER);
-      }
-    }
-  }
-  return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
-}
-
 BOOL WINAPI CTaskListThumbnailWnd_DisplayUI_Hook(void *pThis, void *pTBGroup,
                                                  void *pItem1, void *pItem2,
                                                  DWORD flags) {
@@ -7239,12 +7185,16 @@ bool HookExplorerSymbols() {
       {{LR"(protected: void __cdecl CTaskListWnd::_HandlePaint(struct HDC__ *))"},
        &CTaskListWnd__HandlePaint_Original,
        CTaskListWnd__HandlePaint_Hook},
-      {{LR"(public: virtual int __cdecl CTaskListWnd::GetButtonGroupCount(void))"},
-       &CTaskListWnd_GetButtonGroupCount_Addr},
-      {{LR"(public: virtual int __cdecl CTaskListWndMulti::GetButtonGroupCount(void))"},
-       &CTaskListWndMulti_GetButtonGroupCount_Addr,
+      {{LR"(const CTaskListWnd::`vftable'{for `ITaskListUI'})"},
+       &CTaskListWnd_vftable_ITaskListUI},
+      {{LR"(const CTaskListWndMulti::`vftable'{for `ITaskListUI'})"},
+       &CTaskListWndMulti_vftable_ITaskListUI,
        nullptr,
        true},
+      {{LR"(const CTaskListWnd::`vftable'{for `ITaskListSite'})"},
+       &CTaskListWnd_vftable_ITaskListSite},
+      {{LR"(const CTaskListWnd::`vftable'{for `ITaskListAcc'})"},
+       &CTaskListWnd_vftable_ITaskListAcc},
       {{LR"(public: virtual long __cdecl CTaskListWnd::GetTaskAtIndex(int,struct ITaskGroup * *,struct ITaskItem * *,int *,bool *))"},
        &CTaskListWnd_GetTaskAtIndex_Addr},
       {{LR"(public: virtual long __cdecl CTaskListWnd::GetActiveBtn(struct ITaskGroup * *,int *))"},
@@ -7301,14 +7251,6 @@ bool HookExplorerSymbols() {
        true},
       {{LR"(public: virtual long __cdecl CTaskListWndMulti::ReorderTaskGroup(struct ITaskGroup *,struct ITaskGroup *))"},
        &CTaskListWndMulti_ReorderTaskGroup_Addr,
-       nullptr,
-       true},
-      {{LR"(public: virtual void __cdecl CTaskListWnd::SetRelativeTaskOrder(struct ITaskGroup *,int))"},
-       &CTaskListWnd_SetRelativeTaskOrder_Addr,
-       nullptr,
-       true},
-      {{LR"(public: virtual void __cdecl CTaskListWndMulti::SetRelativeTaskOrder(struct ITaskGroup *,int))"},
-       &CTaskListWndMulti_SetRelativeTaskOrder_Addr,
        nullptr,
        true},
       {{LR"(protected: void __cdecl CTaskListWnd::_ShowToolTip(enum ShowToolTipFlags))"},
@@ -7423,6 +7365,18 @@ bool HookExplorerSymbols() {
        &CTaskBand_GetImageList_Original,
        CTaskBand_GetImageList_Hook,
        true},
+      {{LR"(const CWindowTaskItem::`vftable'{for `ITaskItem'})"},
+       &CWindowTaskItem_vftable_ITaskItem,
+       nullptr,
+       true},
+      {{LR"(const CImmersiveTaskItem::`vftable'{for `ITaskItem'})"},
+       &CImmersiveTaskItem_vftable_ITaskItem,
+       nullptr,
+       true},
+      {{LR"(const CImmersiveTaskItem::`vftable')"},
+       &CImmersiveTaskItem_vftable,
+       nullptr,
+       true},
       {{LR"(public: virtual struct HWND__ * __cdecl CWindowTaskItem::GetWindow(void))"},
        &CWindowTaskItem_GetWindow_Addr,
        nullptr,
@@ -7488,9 +7442,6 @@ BOOL Wh_ModInit() {
       Wh_GetIntValue(UserValueName(L"autoHideBefore").c_str(), 0) != 0;
   g_dockShown = g_settings.autoHide == AutoHide::On ? 0.0f : 1.0f;
 
-  Wh_SetFunctionHook((void *)SetWindowPos, (void *)SetWindowPos_Hook,
-                     (void **)&SetWindowPos_Original);
-
   if (!HookExplorerSymbols()) {
     Wh_Log(L"explorer.exe symbol hooking failed");
     return FALSE;
@@ -7507,8 +7458,12 @@ void Wh_ModAfterInit() {
 
 void Wh_ModBeforeUninit() {
   g_unloading = true;
-  if (HWND tb = FindTaskbar()) {
-    RunFromWindowThread(tb, [](void *) { ResetAll(); }, nullptr);
+  HWND target = g_modWindow.load();
+  if (!target)
+    target = FindTaskbar();
+  if (!target || !RunFromWindowThread(target, [](void *) { ResetAll(); }, nullptr)) {
+    StopFrames();
+    ShutdownVsyncThread();
   }
   ApplyAutoHide();
   UnregisterClassW(kPowerClass, ModuleInstance());
