@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              hide-zoom-annotate-button
 // @name            Hide Zoom Corner Annotate Button
-// @description     Hides the extremely annoying zoom annotate icon when you are screensharing
+// @description     Hides the extremely annoying Zoom annotate icon when you are screensharing
 // @version         1.0.0
 // @author          FearedFusionX
 // @github          https://github.com/FearedFusionX
@@ -13,7 +13,7 @@
 # Hide Zoom Corner Annotate Button
 Hides the extremely annoying Zoom annotate icon (`ZPAnnotateEntryPointClass`) that appears in the corner of your screen when you are screensharing.
 
-![Zoom corner annotate button](https://i.imgur.com/2CLZXoy)
+![Zoom corner annotate button](https://i.imgur.com/2CLZXoy.png)
 
 You can always get the panel by just clicking on the toolbar icon if needed.
 
@@ -93,13 +93,14 @@ BOOL WINAPI DetourSetWindowPos(HWND hwnd, HWND insertAfter, int x, int y, int cx
 BOOL CALLBACK SweepExistingProc(HWND hwnd, LPARAM) {
     DWORD procId = 0;
     GetWindowThreadProcessId(hwnd, &procId);
-    if (procId == GetCurrentProcessId() && MatchesTargetClass(hwnd)) {
+    if (procId == GetCurrentProcessId() && MatchesTargetClass(hwnd) && IsWindowVisible(hwnd)) {
         RecordHidden(hwnd);
         ShowWindowAsync(hwnd, SW_HIDE);
         Wh_Log(L"Hid pre-existing annotate button (%p)", hwnd);
     }
     return TRUE;
 }
+
 
 }  // namespace
 
