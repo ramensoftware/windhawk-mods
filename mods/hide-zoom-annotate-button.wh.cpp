@@ -13,7 +13,7 @@
 # Hide Zoom Corner Annotate Button
 Hides the extremely annoying Zoom annotate icon (`ZPAnnotateEntryPointClass`) that appears in the corner of your screen when you are screensharing.
 
-![Zoom corner annotate button](https://imgur.com/2CLZXoy)
+![Zoom corner annotate button](https://i.imgur.com/2CLZXoy)
 
 You can always get the panel by just clicking on the toolbar icon if needed.
 
