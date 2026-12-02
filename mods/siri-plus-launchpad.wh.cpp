@@ -43,7 +43,7 @@ Press the **Windows key** (or click **Start**) and type, or pick what you want t
 - **Phone**: your phone linked in Phone Link, with its battery and its notifications as they arrive (optional, off by default)
 - **Move the bar**: hold the Siri bar and drag it anywhere, on any monitor
 - **Backup**: save settings, folders, tabs and custom icons to one file and restore them, even after reinstalling
-- **Voice**: click the microphone, press **Alt+Space** from anywhere (configurable) or say **"Hey Siri"** (off by default). An AI with your own free key (Groq, Gemini, OpenAI, Mistral or another compatible service) writes what you said, or Windows' voice typing (Win+H) does. Say *open Spotify*, *close Spotify*, *switch to Chrome*, *open the Downloads folder*, *find the file contract*, *set a timer for 10 minutes*, *remind me at 3 pm to call Ana*, *pause* / *next song*, *turn on dark mode*, *weather in Recife*, or ask a question
+- **Voice**: click the microphone, press a **voice shortcut** you choose (from anywhere) or say **"Hey Siri"** (off by default). An AI with your own free key (Groq, Gemini, OpenAI, Mistral or another compatible service) writes what you said, or Windows' voice typing (Win+H) does. Say *open Spotify*, *close Spotify*, *switch to Chrome*, *open the Downloads folder*, *find the file contract*, *set a timer for 10 minutes*, *remind me at 3 pm to call Ana*, *pause* / *next song*, *turn on dark mode*, *weather in Recife*, or ask a question
 - **Timers and reminders**: by voice; while a timer runs a Windows notification (or a pill in the theme's colors) counts down, and when it ends a notification stays on screen with a sound (and Siri says it, with spoken replies)
 - **Conversation**: a question (said or typed, then Enter on "— Ask Siri") opens a Siri card that answers with the same AI and can do what you ask (open an app, search, show the weather, run an action). Conversations are kept in a side list, or none at all with the **anonymous** button
 - **Weather**: *weather* or *weather in London* shows a card with the temperature, the day's high and low, the next hours and the next 7 days; *tomorrow*, a weekday (*on Friday*, *na sexta*) or *this week* answers for that day
@@ -157,7 +157,7 @@ The classic Launchpad grid with pages or vertical scrolling, folders and a power
 - Pictures show their thumbnail and size in the list.
 - Click an item to copy it again, or **drag it out** of the launcher and drop it where you want it: text goes in as text; a picture goes in as a picture (Paint, Word, chats) or as a PNG file (a folder, the desktop, a browser upload). Floating and Original Siri leave the rest of the screen free for this; Window and Fullscreen cover it.
 - Turning the category off also stops monitoring and clears the history.
-- **Drop shelf** (on by default, *Search → Clipboard → Drop shelf*): drag files, folders, text or a picture from any program to the **top center of the screen** (or **shake** it from side to side while dragging, if chosen in *How the Drop shelf opens*: then the shelf opens right under the mouse) and a shelf comes out of the top edge, as a floating **pill** (default) or a **notch** (*Drop shelf look*), drawn with the Siri's theme (glass with live blur, backlight, chrome edge) or a theme of its own (*Drop shelf theme*), with the colors you pick for each part (green and red by default). Its **left part keeps** what you drop; its **right part deletes** it: files go to the **Recycle Bin** (with Windows' own confirmation, if it's on), and a row dragged out of the launcher just leaves its list. It shows up at the top of the Clipboard category under **Drop**: drag it out again into any program, click a picture (or a video: it plays, with its sound; a click on it pauses, its speaker button mutes it) to see it larger in a card under the bar (its X closes it; the other button, or a click on the picture, opens it in its app), another file to open it, a text to copy it, **×** removes it, right-click → **Clear the Drop**. Files are kept **where they are** (nothing is copied or moved; one that is deleted or moved leaves the Drop); texts and pictures are kept by the mod, pictures as PNG files in its storage folder. The Drop is remembered after restarting. The strip at the top only takes drags while a mouse button is held, so clicks there reach the window under it.
+- **Drop shelf** (off by default, *Search → Clipboard → Drop shelf*): drag files, folders, text or a picture from any program to the **top center of the screen** (or **shake** it from side to side while dragging, if chosen in *How the Drop shelf opens*: then the shelf opens right under the mouse) and a shelf comes out of the top edge, as a floating **pill** (default) or a **notch** (*Drop shelf look*), drawn with the Siri's theme (glass with live blur, backlight, chrome edge) or a theme of its own (*Drop shelf theme*), with the colors you pick for each part (green and red by default). Its **left part keeps** what you drop; its **right part deletes** it: files go to the **Recycle Bin** (with Windows' own confirmation, if it's on), and a row dragged out of the launcher just leaves its list. It shows up at the top of the Clipboard category under **Drop**: drag it out again into any program, click a picture (or a video: it plays, with its sound; a click on it pauses, its speaker button mutes it) to see it larger in a card under the bar (its X closes it; the other button, or a click on the picture, opens it in its app), another file to open it, a text to copy it, **×** removes it, right-click → **Clear the Drop**. Files are kept **where they are** (nothing is copied or moved; one that is deleted or moved leaves the Drop); texts and pictures are kept by the mod, pictures as PNG files in its storage folder. The Drop is remembered after restarting. The strip at the top only takes drags while a mouse button is held, so clicks there reach the window under it.
 
 ## Apps and icons
 - **Search** apps by typing.
@@ -175,7 +175,7 @@ The classic Launchpad grid with pages or vertical scrolling, folders and a power
 - How it works: it reads, on this PC only, the card Phone Link keeps for Start and a temporary copy of Phone Link's notifications list, deleted right after reading. Nothing is changed in Phone Link and nothing is sent anywhere. Answering a notification is not possible from here: Phone Link offers no way for other programs to send.
 
 ## Voice and conversation
-- **Listening**: click the microphone at the end of the bar, press the **voice shortcut** (**Alt+Space** by default, from any program, even with the launcher closed: it opens and listens at once) or say **"Hey Siri"** / **"Oi Siri"** (*Voice search → Hey Siri*, off by default). Press the shortcut or click the microphone again to send at once; **Esc** cancels.
+- **Listening**: click the microphone at the end of the bar, press the **voice shortcut** (none by default: pick one in *Voice shortcut*, such as Ctrl+Shift+Space; it works from any program, even with the launcher closed: it opens and listens at once) or say **"Hey Siri"** / **"Oi Siri"** (*Voice search → Hey Siri*, off by default). Press the shortcut or click the microphone again to send at once; **Esc** cancels.
 - **Engines** (*Speech recognition*): **AI with your key** (default) records on this PC and sends the recording, only when you use the microphone, to the service you pick: **Groq** (Whisper, free key, recommended), **Google Gemini** (free key), **OpenAI**, **Mistral** or **another** OpenAI-compatible address, with an optional model name. Or **Windows voice typing** (Win+H), with its panel kept out of sight.
 - **Commands**: *open <app>* opens it with an "Opening…" status; *close <app>* (*fechar*) closes its windows, as their X would (typed, it shows as a *Close <app>* row); *shut down*, *restart*, *hibernate* and *sign out* wait 5 seconds (Esc cancels), *sleep* and *lock* happen at once; *search for <words>* (or *pesquisar por*, *buscar por*) types only the words in the general search; actions such as *turn on Bluetooth* or *dark mode* run with their status pill; *weather (in <city>)* shows the weather card; a file type said aloud (*dot pdf*, *ponto docx*) is written as *.pdf*, *.docx*.
   - *open the Downloads folder* (Documents, Pictures, Desktop, Recycle Bin, This PC…) opens it at once; *open the Projects folder* / *open the file budget.xlsx* looks for it in Files and opens it when just one has that name (else the list shows them); *find the file contract* / *onde está a pasta Fotos* only looks for it and shows it.
@@ -220,7 +220,7 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 | ⑥ Opening | Open with the Windows key and/or the Start button |
 | ⑦ Apps and icons | Icon size, text size of the results (80 to 160 %), columns, scrolling direction, jiggle, drag to the taskbar to pin, icon gallery folder |
 | Search | Ignore accents (on by default), calculator, weather in the bar and your city |
-| Voice | Voice search, while listening (Siri sphere or inside the bar), speech recognition (AI with your key or Windows voice typing), voice shortcut (Alt+Space), Hey Siri, spoken replies and their voice, AI service, key, model and address |
+| Voice | Voice search, while listening (Siri sphere or inside the bar), speech recognition (AI with your key or Windows voice typing), voice shortcut (none by default), Hey Siri, spoken replies and their voice, AI service, key, model and address |
 | Conversation | Conversations with the AI, keep them on this PC, anonymous by default, conversation model |
 | ⑧ Files | On/off, search history, list or icons, indexer, maximum results |
 | ⑨ Clipboard | On/off, number of items kept, how long a copy stays |
@@ -252,25 +252,28 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 
 ## Privacy and files
 - The mod goes online only for what you ask, and only to the services named here:
-  - **Weather**, when you ask for it: the city you name goes to Open-Meteo's geocoding, or (nothing named) Windows' location gives the coordinates and BigDataCloud their place name, then Open-Meteo gives the weather. Free services, no account.
-  - **AI speech**, when you use the microphone with *AI with your key*: the recording goes to the service you picked, with your key.
-  - **AI voice** (*Spoken replies: who speaks → AI voice*): the text Siri says goes to the same service, which sends back the audio.
-  - **Conversation**, when you ask Siri something: the conversation's messages (its last exchanges), today's date and, unless the conversation is anonymous, the names of your installed apps go to the same service. Nothing about your files is sent.
+  - **Weather**, when you ask for it: the city you name goes to Open-Meteo's geocoding (or, when it doesn't answer, to Photon, photon.komoot.io), or (nothing named) Windows' location gives the coordinates and BigDataCloud their place name, then Open-Meteo gives the weather. Free services, no account.
+  - **AI speech**, when you use the microphone with *AI with your key*: the recording goes to the service you picked, with your key. When listening starts, a request with the key (its list of models) opens the connection early, even if nothing ends up said.
+  - **AI voice** (*Spoken replies: who speaks → AI voice*): the text Siri says goes to Gemini, OpenAI or your own address (*Another*), whichever is your AI service, which sends back the audio (with Groq or Mistral, the Windows voice speaks instead).
+  - **Conversation**, when you ask Siri something: the conversation's messages (its last 16), today's date and time, the list of quick actions and, unless the conversation is anonymous, the names of your installed apps go to the same service. Nothing about your files is sent. Its answer can open or close an app, search, show the weather or run one of the quick actions.
   - How each service treats what it gets is set by its own terms: for example, Groq says it doesn't train on API data, OpenAI says API data isn't used for training by default, and Google says the free tier of the Gemini API may be used to improve its products (the paid tier isn't). Check your service's policy before choosing it.
-  - Turn off *Weather in the bar* and *Conversations with the AI*, and use Windows voice typing (or no voice), and the mod never goes online.
-- **Hey Siri** listens with Windows' offline recognizer on this PC; nothing is sent until the phrase is heard.
-- **Test voice and microphone** records 4 seconds on this PC only to measure the level (never saved or sent); its only request online is a check that the AI service accepts your key.
-- Timers and reminders are kept in `Reminders.txt` in the mod's storage folder. To show its notifications under its own name, the mod gives Windows the name "Siri Plus Launchpad" (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\Windhawk.SiriPlusLaunchpad`, as any desktop app that shows notifications; removed when the mod is turned off); the timer pill's place is kept in the mod's settings.
-- Conversations are kept in `Chats.txt` in the mod's storage folder (never when anonymous or with *Conversations: keep them on this PC* off); the × in the side list deletes one. Your AI key is kept encrypted for your Windows user in the mod's folder (`AiKey.bin`): never in a log or a backup. Paste it in the mod's panel; one typed in Windhawk's settings is moved there, and Windhawk's field can then be cleared.
+  - **Test voice and microphone** (Help): a request with your key (the list of models) to check that the service accepts it.
+  - Turn off *Weather in the bar* and *Conversations with the AI*, use Windows voice typing (or no voice) and the Windows voice for spoken replies, and the mod never goes online.
+- **Hey Siri** listens with Windows' offline recognizer on this PC; nothing is sent until the phrase is heard. Once it is, what is said in the same breath (*Hey Siri, open Spotify*) goes to your AI service right away, with no click; with *Hey Siri: sensitivity → High*, also after a phrase the recognizer only half heard.
+- **Test voice and microphone** records 4 seconds on this PC only to measure the level (never saved or sent).
+- Files of your own (the conversations, the timers, the AI key, pictures dragged out) are kept in a folder for your Windows user only, inside the mod's storage folder (`Users\<your user's SID>`): other accounts of the PC can't open it.
+- Timers and reminders are kept in `Reminders.txt` there. To show its notifications under its own name, the mod gives Windows the name "Siri Plus Launchpad" (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\Windhawk.SiriPlusLaunchpad`, as any desktop app that shows notifications; removed when the mod is turned off, and when the launcher starts if Explorer closed without removing it); the timer pill's place is kept in the mod's settings.
+- Conversations are kept in `Chats.txt` there (never when anonymous or with *Conversations: keep them on this PC* off); the × in the side list deletes one. Your AI key is kept encrypted for your Windows user (`AiKey.bin`): never in a log or a backup. Paste it in the mod's panel; one typed in Windhawk's settings is moved there, and Windhawk's field can then be cleared.
 - Its own files (icons restored from a backup, the colors found for the gallery's images) are kept in the mod's storage folder, which Windhawk removes together with the mod. The gallery's images are only read from the folder you choose; backups are written only where you choose. **Create desktop shortcut** adds a shortcut to your desktop only when you pick it, and never replaces a file already there.
-- The clipboard history lives in memory only and is never written to disk. A picture you drag out is saved as a PNG in a `Siri Plus` folder inside your temporary folder, so it can be dropped as a file; that folder is emptied when the mod is turned off.
+- The clipboard history lives in memory only (pictures compressed) and is never written to disk. A picture you drag out is saved as a PNG in your user's folder (`Pictures`), one file per picture, so it can be dropped as a file; that folder is emptied when the launcher starts and when the mod is turned off.
+- **Quick actions change Windows settings** when you pick or say them, and they stay changed: dark mode (`AppsUseLightTheme`, `SystemUsesLightTheme`) and transparency (`EnableTransparency`) in `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, Game Mode (`AutoGameModeEnabled` in `HKEY_CURRENT_USER\Software\Microsoft\GameBar`), Bluetooth and Wi-Fi on or off, brightness (DDC/CI changes the monitor's own setting), volume and mute.
 - **Phone** (off by default): reads Phone Link's Start card and a temporary copy of its notifications list, on this PC only. The copy is written to the mod's storage folder (`Phone` subfolder) and deleted right after reading (a copy left by an interrupted read is deleted the next time the launcher starts); nothing is changed or sent. Notifications you clear are remembered (by their id only) until Phone Link drops them.
 
 ## Compatibility
 - **Right after a Windows update**: Windhawk may not have the symbols for the new Windows files yet, and the mod can't place its Start hook. It keeps working in a temporary way until they arrive: the Windows key and clicks on the Start button are caught directly and open the launcher as always; only Ctrl+Esc or a touch on the Start button shows Windows' own Start menu for a moment before the launcher takes its place. Nothing needs to be done; the normal way comes back by itself the next time the mod loads with the symbols available.
 - **Category shortcuts from any program** (off by default): when *Shortcuts → Also with the launcher closed* is on, Ctrl+1 … Ctrl+5 are registered as system hotkeys, so other programs no longer get them (for example, the browser's Ctrl+1 for the first tab). Leave it off, or pick other combinations, if you need those keys elsewhere.
 - **Fullscreen Start** (`fullscreen-start`): don't enable both. Each one replaces the Start menu through the same hook without calling the original, so only one of them would get the Windows key.
-- **Voice shortcut and Alt+Space**: Spotlight Launcher and PowerToys Run also use Alt+Space. Only one program can have it; when it is taken, the log says so and the shortcut doesn't work: pick another one in *Voice shortcut* (for example Ctrl+Shift+Space).
+- **Voice shortcut**: there is none by default. Whatever keys you pick stop doing what they did in every other program: **Alt+Space** opens each window's menu (Move, Size, Close) and is used by Spotlight Launcher and PowerToys Run; Ctrl+Shift+Space types a non-breaking space in Word. Only one program can have a shortcut; when it is taken, the log says so and the shortcut doesn't work.
 - **Spotlight Launcher**: it adds a separate search bar on Alt+Space and leaves the Start menu alone. This mod replaces the Start menu itself (Windows key and Start button) and adds app tabs, folders, files, clipboard history and actions. Both can be used together.
 
 ---
@@ -393,8 +396,8 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
 - weather: true
   $name: Weather in the bar
   $name:pt-BR: Previsão do tempo na barra
-  $description: 'Type or say "weather" (here, with Windows'' location) or "weather in London": a card with the weather opens in the bar. The only thing that goes online: Open-Meteo and BigDataCloud, free, no account'
-  $description:pt-BR: 'Escreva ou diga "previsão do tempo" (aqui, pela localização do Windows) ou "tempo em Recife": um cartão com o tempo abre na barra. A única coisa que usa a internet: Open-Meteo e BigDataCloud, gratuitos, sem conta'
+  $description: 'Type or say "weather" (here, with Windows'' location) or "weather in London": a card with the weather opens in the bar. Only when asked, it goes online: Open-Meteo (Photon if its search doesn''t answer) and BigDataCloud, free, no account'
+  $description:pt-BR: 'Escreva ou diga "previsão do tempo" (aqui, pela localização do Windows) ou "tempo em Recife": um cartão com o tempo abre na barra. Só quando pedido, usa a internet: Open-Meteo (Photon se a busca dele não responder) e BigDataCloud, gratuitos, sem conta'
 - weatherCity: ""
   $name: Your city (weather)
   $name:pt-BR: Sua cidade (previsão do tempo)
@@ -427,11 +430,11 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
   $options:pt-BR:
   - ai: IA com a sua chave (Groq, Gemini, OpenAI…)
   - typing: Digitação por voz do Windows (Win+H)
-- voiceShortcut: Alt+Space
+- voiceShortcut: ""
   $name: Voice shortcut
   $name:pt-BR: Atalho da voz
-  $description: "Starts the voice search from anywhere, even with the launcher closed (it opens and listens at once). Ctrl or Alt + a letter, number, F-key or Space; empty: off"
-  $description:pt-BR: "Começa a pesquisa por voz de qualquer lugar, mesmo com o menu fechado (ele abre e já ouve). Ctrl ou Alt + uma letra, número, tecla F ou Espaço; vazio: desligado"
+  $description: "Starts the voice search from anywhere, even with the launcher closed (it opens and listens at once). Ctrl or Alt + a letter, number, F-key or Space (Alt+Space replaces the window menu of every program); empty: off (default)"
+  $description:pt-BR: "Começa a pesquisa por voz de qualquer lugar, mesmo com o menu fechado (ele abre e já ouve). Ctrl ou Alt + uma letra, número, tecla F ou Espaço (Alt+Espaço substitui o menu da janela de todos os programas); vazio: desligado (padrão)"
 - heySiri: false
   $name: "Hey Siri"
   $name:pt-BR: "Hey Siri"
@@ -486,8 +489,8 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
 - voiceReplyEngine: windows
   $name: "Spoken replies: who speaks"
   $name:pt-BR: "Respostas faladas: quem fala"
-  $description: "Windows voice: on this PC, instant. AI voice: a natural voice from your AI service (Gemini or OpenAI, the key of AI speech), a moment later; the text goes to that service. With another service, the Windows voice speaks"
-  $description:pt-BR: "Voz do Windows: neste PC, na hora. Voz por IA: uma voz natural do seu serviço de IA (Gemini ou OpenAI, a chave da Voz por IA), um instante depois; o texto vai para esse serviço. Com outro serviço, a voz do Windows fala"
+  $description: "Windows voice: on this PC, instant. AI voice: a natural voice from your AI service (Gemini, OpenAI or your own address, with the key of AI speech), a moment later; the text goes to that service. With Groq or Mistral, the Windows voice speaks"
+  $description:pt-BR: "Voz do Windows: neste PC, na hora. Voz por IA: uma voz natural do seu serviço de IA (Gemini, OpenAI ou o seu próprio endereço, com a chave da Voz por IA), um instante depois; o texto vai para esse serviço. Com Groq ou Mistral, a voz do Windows fala"
   $options:
   - windows: Windows voice
   - ai: AI voice (Gemini or OpenAI)
@@ -1069,7 +1072,7 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
     - 8h: 8 horas
     - 24h: 1 dia
     - 7d: 7 dias
-  - drop: true
+  - drop: false
     $name: Drop shelf
     $name:pt-BR: "Prateleira Drop"
     $description: "Drag something to the top center of the screen: a shelf opens to keep it, shown at the top of the Clipboard category"
@@ -1190,6 +1193,7 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
 #include <winhttp.h>
 #include <sapi.h>
 #include <wincrypt.h>
+#include <sddl.h>
 #include <mfapi.h>
 #include <mfmediaengine.h>
 #include <wbemidl.h>
@@ -2098,7 +2102,7 @@ struct Settings {
     Anim openAnim = Anim::Zoom, closeAnim = Anim::Zoom;
     bool filesEnabled = true;
     bool clipEnabled = true;
-    bool dropEnabled = true;
+    bool dropEnabled = false;   // (opt-in: a strip stays at the top of the screen while it is on)
     int dropStyle = 0;   // 0 pill, 1 notch
     int dropTrigger = 0; // 0 dragged to the top edge, 1 shaken, 2 both
     int dropTheme = -1;  // -1 the Siri's theme, else a Theme of its own
@@ -2123,7 +2127,7 @@ bool g_filesList = false;
 struct Shortcut { bool valid = false, shift = false, alt = false; UINT vk = 0; };
 Shortcut g_shortcuts[7];   // category shortcuts (Ctrl+...), indexed by tab id: Apps, Files, Clipboard, Actions, -, -, Phone
 std::wstring g_shortcutLabels[7];   // as shown in the categories menu
-Shortcut g_voiceShortcut;   // starts the voice search from anywhere (a hotkey), Alt+Space by default
+Shortcut g_voiceShortcut;   // starts the voice search from anywhere (a hotkey); none by default
 std::wstring g_voiceShortcutLabel;
 bool g_voiceStartPending;   // the voice shortcut opened the launcher: it listens once the bar is there
 double g_voiceStartAsked;
@@ -2202,6 +2206,7 @@ Shortcut ParseShortcut(const std::wstring& text, std::wstring& label, bool withA
         key = true;
     }
     if (sc.alt && ctrl) return Shortcut{};   // (Ctrl or Alt, not both)
+    if (sc.alt && !sc.shift && sc.vk == VK_F4) return Shortcut{};   // (Alt+F4 closes windows everywhere: never taken)
     if ((!ctrl && !sc.alt) || !key || (ctrl && !sc.shift && (sc.vk == 'A' || sc.vk == 'C' || sc.vk == 'V' || sc.vk == 'X'))) return Shortcut{};
     sc.valid = true;
     label = std::wstring(sc.alt ? L"Alt+" : L"Ctrl+") + (sc.shift ? L"Shift+" : L"") + keyName;
@@ -4296,8 +4301,8 @@ const CfgItem kCfgItems[] = {
      L"IA com a sua chave: o próprio mod ouve e uma IA de fala (o Whisper da Groq por padrão, chave gratuita) escreve o que você disse, qualquer frase. Digitação por voz do Windows: o ditado do Win+H",
      0, 0, 0, nullptr, CFG_OPTS(kOptVoiceEngine)},
     {2, kCfgShortcut, L"voiceShortcut", L"Voice shortcut", L"Atalho da voz",
-     L"Starts the voice search from anywhere, even with the launcher closed. Click and press the keys (Ctrl or Alt + …, Space too). Backspace turns it off",
-     L"Começa a pesquisa por voz de qualquer lugar, mesmo com o menu fechado. Clique e pressione as teclas (Ctrl ou Alt + …, Espaço também). Backspace desliga",
+     L"Starts the voice search from anywhere, even with the launcher closed. Click and press the keys (Ctrl or Alt + …, Space too). Off by default: the keys you pick stop working in every other program. Backspace turns it off",
+     L"Começa a pesquisa por voz de qualquer lugar, mesmo com o menu fechado. Clique e pressione as teclas (Ctrl ou Alt + …, Espaço também). Desligado por padrão: as teclas escolhidas deixam de funcionar em todos os outros programas. Backspace desliga",
      0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgToggle, L"heySiri", L"Hey Siri", L"Hey Siri",
      L"Say \"Hey Siri\" (or \"Oi Siri\") to start the voice search. Windows' offline recognizer listens for the phrase on this PC (nothing is sent until it is heard); it needs an English speech recognizer. The microphone stays in use",
@@ -4318,8 +4323,8 @@ const CfgItem kCfgItems[] = {
      L"The voices Windows offers to programs on this PC. Automatic: one in the launcher's language",
      L"As vozes que o Windows oferece aos programas neste PC. Automática: uma no idioma do menu", 0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgChoice, L"voiceReplyEngine", L"Spoken replies: who speaks", L"Respostas faladas: quem fala",
-     L"Windows voice: on this PC, instant. AI voice: a natural voice from your AI service (Gemini or OpenAI, the key of AI speech), a moment later; the text goes to that service",
-     L"Voz do Windows: neste PC, na hora. Voz por IA: uma voz natural do seu serviço de IA (Gemini ou OpenAI, a chave da Voz por IA), um instante depois; o texto vai para esse serviço",
+     L"Windows voice: on this PC, instant. AI voice: a natural voice from your AI service (Gemini, OpenAI or your own address, with the key of AI speech), a moment later; the text goes to that service (with Groq or Mistral, the Windows voice speaks)",
+     L"Voz do Windows: neste PC, na hora. Voz por IA: uma voz natural do seu serviço de IA (Gemini, OpenAI ou o seu próprio endereço, com a chave da Voz por IA), um instante depois; o texto vai para esse serviço (com Groq ou Mistral, a voz do Windows fala)",
      0, 0, 0, nullptr, CFG_OPTS(kOptVoiceReplyEngine)},
     {2, kCfgText, L"voiceReplyAiVoice", L"Spoken replies: AI voice (optional)", L"Respostas faladas: voz da IA (opcional)",
      L"Empty: Kore (Gemini) or coral (OpenAI). Gemini: Kore, Puck, Zephyr, Charon, Aoede, Leda… OpenAI: coral, alloy, nova, shimmer, sage…",
@@ -4351,8 +4356,8 @@ const CfgItem kCfgItems[] = {
     {2, kCfgText, L"chatModel", L"Conversations: model (optional)", L"Conversas: modelo (opcional)",
      L"Empty: the service's usual one", L"Vazio: o de sempre do serviço", 0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgToggle, L"weather", L"Weather in the bar", L"Previsão do tempo na barra",
-     L"Type or say \"weather\" (here, with Windows' location) or \"weather in London\": a card with the weather opens in the bar. The only thing that goes online: Open-Meteo and BigDataCloud, free, no account",
-     L"Escreva ou diga \"previsão do tempo\" (aqui, pela localização do Windows) ou \"tempo em Recife\": um cartão com o tempo abre na barra. A única coisa que usa a internet: Open-Meteo e BigDataCloud, gratuitos, sem conta",
+     L"Type or say \"weather\" (here, with Windows' location) or \"weather in London\": a card with the weather opens in the bar. Only when asked, it goes online: Open-Meteo (Photon if its search doesn't answer) and BigDataCloud, free, no account",
+     L"Escreva ou diga \"previsão do tempo\" (aqui, pela localização do Windows) ou \"tempo em Recife\": um cartão com o tempo abre na barra. Só quando pedido, usa a internet: Open-Meteo (Photon se a busca dele não responder) e BigDataCloud, gratuitos, sem conta",
      0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgText, L"weatherCity", L"Your city (weather)", L"Sua cidade (previsão do tempo)",
      L"Where \"weather\" with no city looks. Empty: Windows' location (it needs Location and \"Let desktop apps access your location\" on)",
@@ -4535,11 +4540,11 @@ const CfgItem kCfgItems[] = {
      L"Outros serviços e modelos de IA · Logs · Arquivos guardados · Ajustes do Windhawk", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgGroup, L"#h.gnew", L"What's new and first steps", L"Novidades e primeiros passos", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.new", L"What's new in 2.0", L"Novidades da 2.0",
-     L"• Voice: the microphone in the bar, Alt+Space from any program, or “Hey Siri” / “Oi Siri”. An AI with your free key writes what you say.\n• Commands: open, close and switch to apps (“switch to Chrome”); open folders and find files (“open the Downloads folder”); music (“pause”, “next song”); shut down and restart with 5 seconds to cancel.\n• Timers and reminders: “set a timer for 10 minutes”, “remind me at 3 pm to call Ana”: a notification counts down and another one tells you when it's time.\n• Conversation: ask Siri anything; it answers in a card and can do what you ask. Spoken replies (optional): Siri answers aloud.\n• Weather with the next 7 days, previews of pictures, videos and documents, and the Drop shelf at the top of the screen.\n• Smoke glass theme, as in the macOS 27 Siri cards.\n• This Help, with the voice and microphone test.",
-     L"• Voz: o microfone na barra, Alt+Espaço em qualquer programa, ou “Hey Siri” / “Oi Siri”. Uma IA com a sua chave gratuita escreve o que você diz.\n• Comandos: abrir, fechar e mudar para apps (“mudar para o Chrome”); abrir pastas e encontrar arquivos (“abrir a pasta Downloads”); música (“pausar”, “próxima música”); desligar e reiniciar com 5 segundos para cancelar.\n• Timers e lembretes: “timer de 10 minutos”, “me lembre às 15h de ligar para a Ana”: uma notificação conta o tempo e outra avisa na hora.\n• Conversa: pergunte qualquer coisa à Siri; ela responde num cartão e pode fazer o que você pede. Respostas faladas (opcional): a Siri responde em voz alta.\n• Tempo com os próximos 7 dias, prévias de imagens, vídeos e documentos, e a prateleira Drop no topo da tela.\n• Tema Vidro fumê, como nos cartões da Siri do macOS 27.\n• Esta Ajuda, com o teste de voz e microfone.", 0, 0, 0, nullptr, nullptr, 0},
+     L"• Voice: the microphone in the bar, a shortcut you choose (from any program), or “Hey Siri” / “Oi Siri”. An AI with your free key writes what you say.\n• Commands: open, close and switch to apps (“switch to Chrome”); open folders and find files (“open the Downloads folder”); music (“pause”, “next song”); shut down and restart with 5 seconds to cancel.\n• Timers and reminders: “set a timer for 10 minutes”, “remind me at 3 pm to call Ana”: a notification counts down and another one tells you when it's time.\n• Conversation: ask Siri anything; it answers in a card and can do what you ask. Spoken replies (optional): Siri answers aloud.\n• Weather with the next 7 days, previews of pictures, videos and documents, and the Drop shelf at the top of the screen.\n• Smoke glass theme, as in the macOS 27 Siri cards.\n• This Help, with the voice and microphone test.",
+     L"• Voz: o microfone na barra, um atalho que você escolhe (em qualquer programa), ou “Hey Siri” / “Oi Siri”. Uma IA com a sua chave gratuita escreve o que você diz.\n• Comandos: abrir, fechar e mudar para apps (“mudar para o Chrome”); abrir pastas e encontrar arquivos (“abrir a pasta Downloads”); música (“pausar”, “próxima música”); desligar e reiniciar com 5 segundos para cancelar.\n• Timers e lembretes: “timer de 10 minutos”, “me lembre às 15h de ligar para a Ana”: uma notificação conta o tempo e outra avisa na hora.\n• Conversa: pergunte qualquer coisa à Siri; ela responde num cartão e pode fazer o que você pede. Respostas faladas (opcional): a Siri responde em voz alta.\n• Tempo com os próximos 7 dias, prévias de imagens, vídeos e documentos, e a prateleira Drop no topo da tela.\n• Tema Vidro fumê, como nos cartões da Siri do macOS 27.\n• Esta Ajuda, com o teste de voz e microfone.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.quick", L"Start in 5 minutes", L"Comece em 5 minutos",
-     L"1. Pick how it looks: General → Mode (Original Siri is the default) and Appearance → Theme. Everything applies at once; Done closes this window.\n2. Turn the voice on: Search → Voice search. The microphone then takes the ⋯ button's place: to come back here, right-click the microphone and click the gear.\n3. Get the free Groq key (2 minutes, no card): see “Create the free Groq key” just below, and paste it in Search → AI speech: your key.\n4. Click Test voice and microphone, at the top of this Help: every line should end with ✓.\n5. Try it: press Alt+Space and say “open Spotify”, “set a timer for 1 minute” or “what's the weather?”.\n6. Optional: Search → Hey Siri, to start it by voice, and Search → Spoken replies, to hear the answers.",
-     L"1. Escolha o visual: Geral → Modo (Siri original é o padrão) e Aparência → Tema. Tudo vale na hora; Concluído fecha esta janela.\n2. Ligue a voz: Pesquisa → Pesquisa por voz. O microfone passa a ficar no lugar do botão ⋯: para voltar aqui, clique com o botão direito no microfone e depois na engrenagem.\n3. Crie a chave gratuita da Groq (2 minutos, sem cartão): veja “Criar a chave gratuita da Groq” logo abaixo e cole em Pesquisa → Voz por IA: sua chave.\n4. Clique em Testar voz e microfone, no topo desta Ajuda: cada linha deve terminar com ✓.\n5. Experimente: aperte Alt+Espaço e diga “abrir o Spotify”, “timer de 1 minuto” ou “como está o tempo?”.\n6. Opcional: Pesquisa → Hey Siri, para chamar por voz, e Pesquisa → Respostas faladas, para ouvir as respostas.", 0, 0, 0, nullptr, nullptr, 0},
+     L"1. Pick how it looks: General → Mode (Original Siri is the default) and Appearance → Theme. Everything applies at once; Done closes this window.\n2. Turn the voice on: Search → Voice search. The microphone then takes the ⋯ button's place: to come back here, right-click the microphone and click the gear.\n3. Get the free Groq key (2 minutes, no card): see “Create the free Groq key” just below, and paste it in Search → AI speech: your key.\n4. Click Test voice and microphone, at the top of this Help: every line should end with ✓.\n5. Try it: click the microphone and say “open Spotify”, “set a timer for 1 minute” or “what's the weather?”.\n6. Optional: Search → Hey Siri, to start it by voice, and Search → Spoken replies, to hear the answers.",
+     L"1. Escolha o visual: Geral → Modo (Siri original é o padrão) e Aparência → Tema. Tudo vale na hora; Concluído fecha esta janela.\n2. Ligue a voz: Pesquisa → Pesquisa por voz. O microfone passa a ficar no lugar do botão ⋯: para voltar aqui, clique com o botão direito no microfone e depois na engrenagem.\n3. Crie a chave gratuita da Groq (2 minutos, sem cartão): veja “Criar a chave gratuita da Groq” logo abaixo e cole em Pesquisa → Voz por IA: sua chave.\n4. Clique em Testar voz e microfone, no topo desta Ajuda: cada linha deve terminar com ✓.\n5. Experimente: clique no microfone e diga “abrir o Spotify”, “timer de 1 minuto” ou “como está o tempo?”.\n6. Opcional: Pesquisa → Hey Siri, para chamar por voz, e Pesquisa → Respostas faladas, para ouvir as respostas.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgLink, L"#go:theme", L"Go to: Theme", L"Ir para: Tema",
      nullptr,
      nullptr, 0, 0, 0, nullptr, nullptr, 0},
@@ -4563,8 +4568,8 @@ const CfgItem kCfgItems[] = {
      L"General → Language: Automatic follows the Windows display language, or choose English, Português, Español, Français, Deutsch, Italiano or 中文.",
      L"Geral → Idioma: Automático segue o idioma de exibição do Windows, ou escolha English, Português, Español, Français, Deutsch, Italiano ou 中文.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.kb", L"4b. Keyboard and mouse", L"4b. Teclado e mouse",
-     L"• Windows key or Start: open or close. Just type to search.\n• Arrows move through the results; Enter opens. Ctrl + a digit opens the matching result (never an action such as Shut down).\n• Ctrl+1 … Ctrl+5: Applications, Files, Actions, Clipboard and Phone (Original Siri). Tab / Shift+Tab: the next or previous app tab, or move through the results.\n• Alt+Space: talk to Siri (the voice shortcut).\n• Esc: closes a menu, then clears the search, then leaves the category, and finally closes.\n• Right-click on the search bar: Cut, Copy, Paste, Select all, Delete all; Back the bar to the center.\n• Hold an app a moment to select it; then simple clicks select more (Window and Fullscreen: right-click → New folder with them; Floating: Pin selected to taskbar).\n• Right-click an app, a file, a tab or a copied item for what can be done with it.\n• With Voice search on, right-click the microphone to reach the settings (it turns into a gear).",
-     L"• Tecla Windows ou Iniciar: abre ou fecha. É só digitar para pesquisar.\n• As setas andam pelos resultados; Enter abre. Ctrl + um número abre o resultado correspondente (nunca uma ação como Desligar).\n• Ctrl+1 … Ctrl+5: Aplicativos, Arquivos, Ações, Área de transferência e Celular (Siri original). Tab / Shift+Tab: a aba de apps seguinte ou anterior, ou andar pelos resultados.\n• Alt+Espaço: falar com a Siri (o atalho da voz).\n• Esc: fecha um menu, depois limpa a pesquisa, depois sai da categoria e, por fim, fecha.\n• Clique direito na barra de pesquisa: Recortar, Copiar, Colar, Selecionar tudo, Apagar tudo; Voltar a barra para o centro.\n• Segure um app por um instante para selecioná-lo; depois cliques simples selecionam mais (Janela e Tela cheia: clique direito → Nova pasta com eles; Flutuante: Fixar selecionados na barra de tarefas).\n• Clique direito num app, arquivo, aba ou item copiado mostra o que dá para fazer com ele.\n• Com a Pesquisa por voz ligada, clique com o botão direito no microfone para chegar às configurações (ele vira uma engrenagem).", 0, 0, 0, nullptr, nullptr, 0},
+     L"• Windows key or Start: open or close. Just type to search.\n• Arrows move through the results; Enter opens. Ctrl + a digit opens the matching result (never an action such as Shut down).\n• Ctrl+1 … Ctrl+5: Applications, Files, Actions, Clipboard and Phone (Original Siri). Tab / Shift+Tab: the next or previous app tab, or move through the results.\n• The voice shortcut (Search → Voice shortcut, none by default): talk to Siri from any program.\n• Esc: closes a menu, then clears the search, then leaves the category, and finally closes.\n• Right-click on the search bar: Cut, Copy, Paste, Select all, Delete all; Back the bar to the center.\n• Hold an app a moment to select it; then simple clicks select more (Window and Fullscreen: right-click → New folder with them; Floating: Pin selected to taskbar).\n• Right-click an app, a file, a tab or a copied item for what can be done with it.\n• With Voice search on, right-click the microphone to reach the settings (it turns into a gear).",
+     L"• Tecla Windows ou Iniciar: abre ou fecha. É só digitar para pesquisar.\n• As setas andam pelos resultados; Enter abre. Ctrl + um número abre o resultado correspondente (nunca uma ação como Desligar).\n• Ctrl+1 … Ctrl+5: Aplicativos, Arquivos, Ações, Área de transferência e Celular (Siri original). Tab / Shift+Tab: a aba de apps seguinte ou anterior, ou andar pelos resultados.\n• O atalho da voz (Pesquisa → Atalho da voz, nenhum por padrão): falar com a Siri de qualquer programa.\n• Esc: fecha um menu, depois limpa a pesquisa, depois sai da categoria e, por fim, fecha.\n• Clique direito na barra de pesquisa: Recortar, Copiar, Colar, Selecionar tudo, Apagar tudo; Voltar a barra para o centro.\n• Segure um app por um instante para selecioná-lo; depois cliques simples selecionam mais (Janela e Tela cheia: clique direito → Nova pasta com eles; Flutuante: Fixar selecionados na barra de tarefas).\n• Clique direito num app, arquivo, aba ou item copiado mostra o que dá para fazer com ele.\n• Com a Pesquisa por voz ligada, clique com o botão direito no microfone para chegar às configurações (ele vira uma engrenagem).", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgGroup, L"#h.g2", L"Searching", L"Pesquisa", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.5", L"5. Search everything", L"5. Procurar em tudo",
      L"Open the launcher and just type: apps, actions, Windows Settings pages, folders and files show up together, each under its title, best matches first. Arrows move, Enter opens the first result, Show all opens that category with what you typed.\nOn or off: Search → Typing in Search looks everywhere (off: typing goes to Applications). Search → Ignore accents makes “acao” find “ação”.\nCommands work typed too: “close Spotify” shows a Close Spotify row, “shut down” the power options, “weather in Recife” the weather.",
@@ -4600,8 +4605,8 @@ const CfgItem kCfgItems[] = {
      L"Arraste arquivos, pastas, texto ou uma imagem até o centro do topo da tela (ou sacuda enquanto arrasta, se escolhido) e uma prateleira aparece: solte na parte esquerda para guardar, na direita para apagar (arquivos vão para a Lixeira).\nO que você guarda aparece em Drop, na categoria Área de transferência: arraste de novo, clique para abrir ou copiar, × remove.\nPesquisa → Prateleira Drop, Como a prateleira Drop abre, Formato da prateleira Drop (pílula ou notch), Tema da prateleira Drop e suas duas cores.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgGroup, L"#h.g5", L"Voice", L"Voz", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.15", L"15. Turn the voice on", L"15. Ligar a voz",
-     L"Search → Voice search puts a microphone at the end of the bar, in the place of the ⋯ button (from then on, right-click the microphone to reach the settings: it turns into a gear). Speech recognition chooses who writes what you say:\n• AI with your key (recommended): the mod records and an AI service of your choice writes it, any phrase.\n• Windows voice typing: Windows' own dictation (Win+H), with its panel kept out of sight.",
-     L"Pesquisa → Pesquisa por voz coloca um microfone no fim da barra, no lugar do botão ⋯ (a partir daí, clique com o botão direito no microfone para chegar às configurações: ele vira uma engrenagem). Reconhecimento de voz escolhe quem escreve o que você diz:\n• IA com a sua chave (recomendado): o mod grava e um serviço de IA da sua escolha escreve, qualquer frase.\n• Digitação por voz do Windows: o ditado do próprio Windows (Win+H), com o painel dele escondido.", 0, 0, 0, nullptr, nullptr, 0},
+     L"Search → Voice search puts a microphone at the end of the bar, in the place of the ⋯ button (from then on, right-click the microphone to reach the settings: it turns into a gear). Speech recognition chooses who writes what you say:\n• AI with your key (recommended): the mod records and an AI service of your choice writes it, any phrase.\n• Windows voice typing: Windows' own dictation (Win+H), with its own panel.",
+     L"Pesquisa → Pesquisa por voz coloca um microfone no fim da barra, no lugar do botão ⋯ (a partir daí, clique com o botão direito no microfone para chegar às configurações: ele vira uma engrenagem). Reconhecimento de voz escolhe quem escreve o que você diz:\n• IA com a sua chave (recomendado): o mod grava e um serviço de IA da sua escolha escreve, qualquer frase.\n• Digitação por voz do Windows: o ditado do próprio Windows (Win+H), com o painel dele.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.16", L"16. Create the free Groq key, step by step", L"16. Criar a chave gratuita da Groq, passo a passo",
      L"Groq is free (no card) and the fastest for the voice; the same key also answers the conversations.\n1. Open console.groq.com (the link below) and sign in with Google, GitHub or an email. The first time, accept the terms.\n2. Click API Keys (or open console.groq.com/keys directly).\n3. Click Create API Key, type a name such as “Siri Plus” and click Submit.\n4. The key shows only once and starts with gsk_: click Copy. Closed without copying? Delete it there and create another.\n5. Back here: Search → AI speech: service → Groq. Click AI speech: your key, press Ctrl+V and Enter (only its last characters are shown).\n6. Click Test voice and microphone, at the top of this Help: it should say “Groq accepted the key”.\nTake care: the key is like a password. Don't share it or show it in screenshots; if it leaks, delete it in API Keys and create a new one. The free plan has limits per minute and per day: if “limit reached” shows, wait a little.\nPrefer Google Gemini? Create the key at aistudio.google.com/apikey (Create API key), choose Gemini in AI speech: service and paste it the same way. OpenAI, Mistral or another service compatible with OpenAI: choose it and paste its key (Another also needs AI speech: address).",
      L"A Groq é gratuita (sem cartão) e a mais rápida para a voz; a mesma chave também responde às conversas.\n1. Abra console.groq.com (o link abaixo) e entre com Google, GitHub ou um e-mail. Na primeira vez, aceite os termos.\n2. Clique em API Keys (ou abra direto console.groq.com/keys).\n3. Clique em Create API Key, digite um nome como “Siri Plus” e clique em Submit.\n4. A chave aparece uma única vez e começa com gsk_: clique em Copy. Fechou sem copiar? Apague-a lá e crie outra.\n5. De volta aqui: Pesquisa → Voz por IA: serviço → Groq. Clique em Voz por IA: sua chave, aperte Ctrl+V e Enter (só os últimos caracteres aparecem).\n6. Clique em Testar voz e microfone, no topo desta Ajuda: deve dizer “Groq aceitou a chave”.\nCuidado: a chave é como uma senha. Não compartilhe nem mostre em prints; se vazar, apague-a em API Keys e crie outra. O plano gratuito tem limites por minuto e por dia: se aparecer “limite atingido”, espere um pouco.\nPrefere o Google Gemini? Crie a chave em aistudio.google.com/apikey (Create API key), escolha Gemini em Voz por IA: serviço e cole do mesmo jeito. OpenAI, Mistral ou outro serviço compatível com a OpenAI: escolha e cole a chave dele (Outro também precisa de Voz por IA: endereço).", 0, 0, 0, nullptr, nullptr, 0},
@@ -4618,20 +4623,20 @@ const CfgItem kCfgItems[] = {
      nullptr,
      nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.17", L"17. Start listening", L"17. Começar a ouvir",
-     L"Three ways: click the microphone; press the voice shortcut (Alt+Space by default, from any program, even with the launcher closed: it opens and listens at once); or say “Hey Siri” / “Oi Siri” (step 20).\nSpeak; a short pause sends it. Press the shortcut or click the microphone again to send at once; Esc cancels.\nWhile listening: Siri sphere (the bar turns into a glowing sphere) or Inside the bar.",
-     L"Três jeitos: clique no microfone; pressione o atalho da voz (Alt+Espaço por padrão, de qualquer programa, mesmo com o menu fechado: ele abre e já ouve); ou diga “Hey Siri” / “Oi Siri” (passo 20).\nFale; uma pausa curta envia. Pressione o atalho ou clique no microfone de novo para enviar na hora; Esc cancela.\nEnquanto ouve: Esfera da Siri (a barra vira uma esfera que brilha) ou Dentro da barra.", 0, 0, 0, nullptr, nullptr, 0},
+     L"Three ways: click the microphone; press the voice shortcut (if you picked one in Search → Voice shortcut; from any program, even with the launcher closed: it opens and listens at once); or say “Hey Siri” / “Oi Siri” (step 20).\nSpeak; a short pause sends it. Press the shortcut or click the microphone again to send at once; Esc cancels.\nWhile listening: Siri sphere (the bar turns into a glowing sphere) or Inside the bar.",
+     L"Três jeitos: clique no microfone; pressione o atalho da voz (se você escolheu um em Pesquisa → Atalho da voz; de qualquer programa, mesmo com o menu fechado: ele abre e já ouve); ou diga “Hey Siri” / “Oi Siri” (passo 20).\nFale; uma pausa curta envia. Pressione o atalho ou clique no microfone de novo para enviar na hora; Esc cancela.\nEnquanto ouve: Esfera da Siri (a barra vira uma esfera que brilha) ou Dentro da barra.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.18", L"18. What you can say", L"18. O que você pode dizer",
      L"• “open Spotify” / “abrir Spotify”: the app opens, with an “Opening…” status.\n• “close Spotify” / “fechar Spotify”: its windows close, as with their X (an app may still ask to save).\n• Power: “shut down”, “restart”, “hibernate”, “sign out” wait 5 seconds first (Esc cancels); “sleep” and “lock (the screen)” happen at once.\n• “search for invoice” / “buscar por contrato”: only the words are searched, everywhere.\n• “open the Downloads folder” / “abrir a pasta Downloads” (Documents, Pictures, Desktop, Recycle Bin, This PC…): opens at once. “Open the Projects folder”: looked for in Files (folders only); if just one has that name it opens, else the list shows them to pick one. “Open the file budget dot xlsx”: the same, with files.\n• “find the file contract” / “onde está a pasta Fotos”: only looked for and shown (and how many were found said).\n• Timers and reminders: “set a timer for 10 minutes”, “remind me in half an hour to take out the cake”, “me lembre às 15h30 da reunião”, “lembrete amanhã às 9 de pagar a conta”. When due: a Windows notification, a sound and (with spoken replies) Siri says it. “How much time is left?”, “my reminders”, “cancel the timer”. Kept on this PC; one due while it was off shows when it starts (up to 2 days). While a timer runs, Search → Show the running timer picks how to follow it: Notification (default: a Windows notification that stays on screen, with a bar and the time left), Pill (always on top, in the theme's colors; drag it anywhere; right click cancels), Both or None.\n• Music and video: “pause”, “play”, “next song”, “previous song”: the media keys, for the app playing (Spotify, the browser, Media Player…).\n• “switch to Chrome” / “mudar para o WhatsApp”: the app\u2019s window comes to the front (not open: it opens).\n• Actions: “turn on Bluetooth”, “dark mode”, “volume up”, “ligar o Wi-Fi”: done at once, with a status pill (Search → Show what an action is doing; off: done without it).\n• “weather in Recife”: the weather card. “Weather tomorrow”, “weather in Recife on Friday”, “this week's weather”: that day, with the 7 days on the card.\n• File types: “dot pdf” / “ponto pdf” becomes .pdf (“report dot docx” → report.docx; “ponto p d f” spelled out works too).\n• A question (“what is…”, “how do I…”, or said with a question\u2019s tone) or a greeting (“good morning”, “tudo bem?”): it goes to the conversation.\nTimers, reminders, music, “switch to”, folders and files are voice commands (typing them only searches).\n• Anything else is typed in the bar, as if you had typed it.",
      L"• “abrir Spotify”: o aplicativo abre, com o aviso “Abrindo…”.\n• “fechar Spotify”: as janelas dele fecham, como pelo X delas (um app ainda pode perguntar se quer salvar).\n• Energia: “desligar (o computador)”, “reiniciar”, “hibernar”, “sair da conta” esperam 5 segundos antes (Esc cancela); “suspender” e “bloquear (a tela)” são na hora.\n• “buscar por contrato” / “pesquisar por fatura”: só as palavras são procuradas, em tudo.\n• “abrir a pasta Downloads” (Documentos, Imagens, Área de trabalho, Lixeira, Este computador…): abre na hora. “Abrir a pasta Projetos”: procurada em Arquivos (só pastas); se só uma tem esse nome, ela abre, senão a lista mostra para você escolher. “Abrir o arquivo orçamento ponto xlsx”: o mesmo, com arquivos.\n• “encontre o arquivo contrato” / “onde está a pasta Fotos”: só procura e mostra (e diz quantos achou).\n• Timers e lembretes: “timer de 10 minutos”, “me lembre em meia hora de tirar o bolo”, “me lembre às 15h30 da reunião”, “lembrete amanhã às 9 de pagar a conta”. Na hora, uma notificação do Windows, um som e (com respostas faladas) a Siri diz. “Quanto falta?”, “meus lembretes”, “cancelar o timer”. Ficam salvos neste PC; um que venceu com o PC desligado aparece quando ele liga (até 2 dias). Enquanto um timer corre, Pesquisa → Mostrar o timer escolhe como acompanhar: Notificação (padrão: uma notificação do Windows que fica na tela, com barra e tempo restante), Pílula (sempre visível, nas cores do tema; arraste para onde quiser; botão direito cancela), Ambas ou Nenhum.\n• Música e vídeo: “pausar”, “continuar”, “próxima música”, “música anterior”: as teclas de mídia, para o app que está tocando (Spotify, navegador, Media Player…).\n• “mudar para o Chrome” / “ir para o WhatsApp”: a janela do app vem para frente (se ele não estiver aberto, abre).\n• Ações: “ligar o Bluetooth”, “modo escuro”, “aumentar o volume”, “ligar o Wi-Fi”: feitas na hora, com uma pílula de status (Pesquisa → Mostrar o que a ação está fazendo; desligado: feitas sem ela).\n• “tempo em Recife”: o cartão da previsão. “Previsão para amanhã”, “tempo em Recife na sexta”, “previsão da semana”: o dia pedido, com os 7 dias no cartão.\n• Tipos de arquivo: “ponto pdf” vira .pdf (“relatório ponto docx” → relatório.docx; soletrado, “ponto p d f”, também funciona).\n• Uma pergunta (“qual…”, “como faço…”, ou dita com tom de pergunta) ou um cumprimento (“bom dia”, “tudo bem?”): vai para a conversa.\nTimers, lembretes, música, “mudar para”, pastas e arquivos são comandos de voz (digitados, só pesquisam).\n• Qualquer outra coisa é escrita na barra, como se você tivesse digitado.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.19", L"19. The voice shortcut", L"19. O atalho da voz",
-     L"Search → Voice shortcut: click it and press the keys (Ctrl or Alt plus a letter, number, F-key or Space); Backspace turns it off.\nOnly one program can have a shortcut: Spotlight Launcher and PowerToys Run also use Alt+Space. If yours doesn't work, choose another one, such as Ctrl+Shift+Space.",
-     L"Pesquisa → Atalho da voz: clique e pressione as teclas (Ctrl ou Alt mais uma letra, número, tecla F ou Espaço); Backspace desliga.\nSó um programa pode ter cada atalho: o Spotlight Launcher e o PowerToys Run também usam Alt+Espaço. Se o seu não funcionar, escolha outro, como Ctrl+Shift+Espaço.", 0, 0, 0, nullptr, nullptr, 0},
+     L"Search → Voice shortcut: click it and press the keys (Ctrl or Alt plus a letter, number, F-key or Space); Backspace turns it off. There is none by default.\nThe keys you pick stop doing what they did in every other program: Alt+Space opens each window's menu (Move, Size, Close) and Spotlight Launcher and PowerToys Run use it too; Ctrl+Shift+Space types a non-breaking space in Word. Only one program can have each shortcut: if yours doesn't work, another program has it; choose another.",
+     L"Pesquisa → Atalho da voz: clique e pressione as teclas (Ctrl ou Alt mais uma letra, número, tecla F ou Espaço); Backspace desliga. Não há nenhum por padrão.\nAs teclas escolhidas deixam de fazer o que faziam em todos os outros programas: Alt+Espaço abre o menu de cada janela (Mover, Tamanho, Fechar) e o Spotlight Launcher e o PowerToys Run também o usam; Ctrl+Shift+Espaço digita um espaço inseparável no Word. Só um programa pode ter cada atalho: se o seu não funcionar, outro programa já o tem; escolha outro.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.20", L"20. Hey Siri", L"20. Hey Siri",
      L"Search → Hey Siri. Windows' own offline recognizer listens on this PC for “Hey Siri” or “Oi Siri” only; nothing is sent anywhere until it hears the phrase, then it listens as with the shortcut. Say it with what you want in one breath (“Hey Siri, open Spotify”), or alone and then speak when the sphere shows (with Windows voice typing: always alone). It listens on Windows' microphone for calls (Sound settings → Input).\nIt needs an English speech recognizer: Windows Settings → Time & language → Language & region → add English (United States) with speech.\nWhile it is on, Windows shows the microphone as in use. Hey Siri: sensitivity: Normal answers to the phrase heard well; High also to the phrase half-heard (more false starts with talk or TV around); Low only to the phrase clearly heard. If it misses you often, raise the microphone input level (Sound settings → Input → Volume, 80–100) before raising the sensitivity. Test voice and microphone, at the top of Help, checks all of this for you.",
      L"Pesquisa → Hey Siri. O reconhecedor offline do próprio Windows ouve neste PC apenas “Hey Siri” ou “Oi Siri”; nada é enviado até ele ouvir a frase, e então ele escuta como pelo atalho. Diga junto com o pedido, num fôlego só (“Hey Siri, abrir o Spotify”), ou sozinha e fale quando a esfera aparecer (com a digitação por voz do Windows: sempre sozinha). Ele usa o microfone de comunicação do Windows (Configurações de som → Entrada).\nPrecisa de um reconhecedor de fala em inglês: Configurações do Windows → Hora e idioma → Idioma e região → adicione Inglês (Estados Unidos) com fala.\nEnquanto estiver ligado, o Windows mostra o microfone em uso. Hey Siri: sensibilidade: Normal atende à frase bem ouvida; Alta também à frase meio ouvida (mais ativações falsas com conversa ou TV por perto); Baixa só à frase claramente ouvida. Se ele falha muito com você, aumente o volume de entrada do microfone (Configurações de som → Entrada → Volume, 80–100) antes de subir a sensibilidade. Testar voz e microfone, no topo da Ajuda, confere tudo isso para você.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.37", L"21. Spoken replies", L"21. Respostas faladas",
-     L"Search → Spoken replies: Siri answers aloud what you asked by voice (asked by typing, it stays quiet). Confirmations, weather and searches says “Opening Spotify”, “Bluetooth on”, the weather and what a search found; Everything also reads the conversation's answers.\nSpoken replies: voice lists the voices Windows offers to programs on this PC; picking one says a sample. It speaks offline, on this PC. Narrator's natural voices are kept for Narrator by Windows, so they don't show up there.\nFor a natural voice, Spoken replies: who speaks → AI voice: Gemini or OpenAI (the AI speech key) speaks a moment later; AI voice (Kore, Puck… or coral, nova…) and its model are optional. The text goes to that service; if it fails, the Windows voice says it.\nSiri stops talking when you start speaking, ask something new or close the card.",
-     L"Pesquisa → Respostas faladas: a Siri responde em voz alta o que você pediu por voz (pedido digitando, ela fica quieta). Confirmações, tempo e pesquisas diz “Abrindo Spotify”, “Bluetooth ligado”, a previsão do tempo e o que a pesquisa encontrou; Tudo também lê as respostas da conversa.\nRespostas faladas: voz lista as vozes que o Windows oferece aos programas neste PC; escolher uma faz uma amostra. A fala é offline, neste PC. As vozes naturais do Narrador o Windows reserva para o Narrador, por isso não aparecem lá.\nPara uma voz natural, Respostas faladas: quem fala → Voz por IA: o Gemini ou a OpenAI (a chave da Voz por IA) falam um instante depois; a voz da IA (Kore, Puck… ou coral, nova…) e o modelo são opcionais. O texto vai para esse serviço; se ele falhar, a voz do Windows fala.\nA Siri para de falar quando você começa a falar, pede algo novo ou fecha o cartão.", 0, 0, 0, nullptr, nullptr, 0},
+     L"Search → Spoken replies: Siri answers aloud what you asked by voice (asked by typing, it stays quiet). Confirmations, weather and searches says “Opening Spotify”, “Bluetooth on”, the weather and what a search found; Everything also reads the conversation's answers.\nSpoken replies: voice lists the voices Windows offers to programs on this PC; picking one says a sample. It speaks offline, on this PC. Narrator's natural voices are kept for Narrator by Windows, so they don't show up there.\nFor a natural voice, Spoken replies: who speaks → AI voice: Gemini, OpenAI or your own address in Another (the AI speech key) speaks a moment later; AI voice (Kore, Puck… or coral, nova…) and its model are optional. The text goes to that service; if it fails, the Windows voice says it.\nSiri stops talking when you start speaking, ask something new or close the card.",
+     L"Pesquisa → Respostas faladas: a Siri responde em voz alta o que você pediu por voz (pedido digitando, ela fica quieta). Confirmações, tempo e pesquisas diz “Abrindo Spotify”, “Bluetooth ligado”, a previsão do tempo e o que a pesquisa encontrou; Tudo também lê as respostas da conversa.\nRespostas faladas: voz lista as vozes que o Windows oferece aos programas neste PC; escolher uma faz uma amostra. A fala é offline, neste PC. As vozes naturais do Narrador o Windows reserva para o Narrador, por isso não aparecem lá.\nPara uma voz natural, Respostas faladas: quem fala → Voz por IA: o Gemini, a OpenAI ou o seu endereço em Outro (a chave da Voz por IA) falam um instante depois; a voz da IA (Kore, Puck… ou coral, nova…) e o modelo são opcionais. O texto vai para esse serviço; se ele falhar, a voz do Windows fala.\nA Siri para de falar quando você começa a falar, pede algo novo ou fecha o cartão.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.21", L"22. When the voice fails", L"22. Quando a voz falha",
      L"The message says what happened:\n• Could not reach the service: check the internet; it already tries again once.\n• Refused the key: paste the key again (step 16).\n• Limit reached: free keys have a limit per minute; wait a moment.\n• Overloaded (HTTP 503): the service is busy, not the mod; try again or choose another model or service.\n• Microphone could not be opened: Windows Settings → Privacy → Microphone, allow desktop apps; the mod uses Windows' default communications microphone.\nNot sure what's wrong? Test voice and microphone, at the top of this Help, checks the microphone, Hey Siri and the key and says what to fix.",
      L"A mensagem diz o que houve:\n• Não foi possível falar com o serviço: confira a internet; ele já tenta de novo uma vez.\n• Recusou a chave: cole a chave de novo (passo 16).\n• Limite atingido: chaves gratuitas têm limite por minuto; espere um pouco.\n• Sobrecarregado (HTTP 503): o serviço está ocupado, não é o mod; tente de novo ou escolha outro modelo ou serviço.\n• Não foi possível abrir o microfone: Configurações do Windows → Privacidade → Microfone, permita os apps da área de trabalho; o mod usa o microfone de comunicação padrão do Windows.\nNão sabe o que é? Testar voz e microfone, no topo desta Ajuda, confere o microfone, o Hey Siri e a chave e diz o que corrigir.", 0, 0, 0, nullptr, nullptr, 0},
@@ -4907,7 +4912,7 @@ const CfgDefault kCfgDefaults[] = {
     {L"voiceSearch", L"1"},
     {L"voiceAnimation", L"orb"},
     {L"voiceEngine", L"ai"},
-    {L"voiceShortcut", L"Alt+Space"},
+    {L"voiceShortcut", L""},   // (none: a system-wide shortcut takes its keys from every program; the user picks one)
     {L"heySiri", L"0"},
     {L"heySiriSensitivity", L"normal"},
     {L"timerShow", L"notification"},
@@ -4972,7 +4977,7 @@ const CfgDefault kCfgDefaults[] = {
     {L"phone.notifications", L"10"},
     {L"clipboard.size", L"30"},
     {L"clipboard.keep", L"always"},
-    {L"clipboard.drop", L"1"},
+    {L"clipboard.drop", L"0"},
     {L"clipboard.dropStyle", L"pill"},
     {L"clipboard.dropTrigger", L"top"},
     {L"clipboard.dropTheme", L"follow"},
@@ -5142,14 +5147,54 @@ bool PhoneLinkInstalled();
 // Windhawk writes the value of every setting the mod reads (and the panel's stored values) in its debug log when that
 // is on: a key there would leak with any log someone shares. Kept here, it is never read through Windhawk, never logged
 // and never put in a backup. A key typed in Windhawk's own settings (or by older versions in the panel) moves here once
+// ---------- This Windows user's own files ----------
+// The mod's storage folder is shared by every account of the PC (it is under ProgramData): the files that belong to
+// one person (the AI key, the conversations, the timers, pictures dragged out) go in a folder of their own,
+// <mod storage>\Users\<the user's SID>. Files kept by an earlier version straight in the storage folder move there
+std::wstring UserStorageDir() {
+    static std::wstring dir;
+    if (!dir.empty()) return dir;
+    WCHAR base[MAX_PATH];
+    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
+    std::wstring sid;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        DWORD size = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+        std::vector<BYTE> buf(size);
+        LPWSTR text = nullptr;
+        if (size && GetTokenInformation(token, TokenUser, buf.data(), size, &size) &&
+            ConvertSidToStringSidW(((TOKEN_USER*)buf.data())->User.Sid, &text)) {
+            sid = text;
+            LocalFree(text);
+        }
+        CloseHandle(token);
+    }
+    if (sid.empty()) return {};
+    std::wstring users = std::wstring(base) + L"\\Users";
+    CreateDirectoryW(base, nullptr);
+    CreateDirectoryW(users.c_str(), nullptr);
+    dir = users + L"\\" + sid;
+    // Only this user (and the system and administrators) may open it: the others' Explorer runs the mod too
+    std::wstring sddl = L"D:P(A;OICI;FA;;;" + sid + L")(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+    SECURITY_ATTRIBUTES sa{sizeof(sa)};
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) sa.lpSecurityDescriptor = sd;
+    CreateDirectoryW(dir.c_str(), sd ? &sa : nullptr);
+    if (sd) LocalFree(sd);
+    for (PCWSTR name : {L"AiKey.bin", L"Chats.txt", L"Reminders.txt"}) {   // (kept by an earlier version: they move here once)
+        std::wstring old = std::wstring(base) + L"\\" + name, now = dir + L"\\" + name;
+        if (GetFileAttributesW(old.c_str()) != INVALID_FILE_ATTRIBUTES && GetFileAttributesW(now.c_str()) == INVALID_FILE_ATTRIBUTES)
+            MoveFileExW(old.c_str(), now.c_str(), MOVEFILE_COPY_ALLOWED);
+    }
+    return dir;
+}
 namespace secretkey {
 std::wstring g_cache;
 bool g_loaded;
 std::wstring File() {
-    WCHAR base[MAX_PATH];
-    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
-    CreateDirectoryW(base, nullptr);
-    return std::wstring(base) + L"\\AiKey.bin";
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\AiKey.bin";
 }
 const std::wstring& Load() {
     if (g_loaded) return g_cache;
@@ -5328,16 +5373,25 @@ void LoadSettings() {
         s.voiceEngine = e == L"typing" ? 1 : 3;   // (AI, also for the old "auto" and "list")
         g_voiceShortcut = ParseShortcut(S(L"voiceShortcut"), g_voiceShortcutLabel, true);
         s.voiceAiProvider = S(L"voiceAiProvider");
-        // The key: from the encrypted store; only when it has none, from Windhawk's settings (or an older panel), moved there
+        // The key: from the encrypted store. A key typed in Windhawk's settings (or an older panel) is moved there when it
+        // is new: only a fingerprint of the last one moved is remembered, so the same value isn't moved again (a key
+        // removed in the panel stays removed) and a different one typed later replaces the stored one
         s.voiceAiKey = secretkey::Load();
-        if (s.voiceAiKey.empty()) {
+        {
             std::wstring typed = S(L"voiceAiKey");
             while (!typed.empty() && iswspace(typed.back())) typed.pop_back();
             while (!typed.empty() && iswspace(typed.front())) typed.erase(0, 1);
-            if (!typed.empty() && secretkey::Save(typed)) {
+            UINT64 h = 1469598103934665603ull;
+            for (wchar_t c : typed) h = (h ^ (UINT64)c) * 1099511628211ull;
+            WCHAR print[24], moved[24] = {};
+            swprintf(print, 24, L"%016llX", h);
+            Wh_GetStringValue(L"aiKeyMoved", moved, ARRAYSIZE(moved));
+            if (!typed.empty() && wcscmp(print, moved) && secretkey::Save(typed)) {
                 s.voiceAiKey = typed;
+                Wh_SetStringValue(L"aiKeyMoved", print);
                 if (g_cfgOverrides.erase(L"voiceAiKey")) SaveCfgOverrides();   // (no longer among the panel's values)
-            } else s.voiceAiKey = typed;
+                Wh_Log(L"AI key: the one typed in Windhawk's settings was moved to the encrypted store");
+            } else if (s.voiceAiKey.empty() && !typed.empty() && wcscmp(print, moved)) s.voiceAiKey = typed;   // (the store failed: used as is)
         }
         s.voiceAiModel = S(L"voiceAiModel");
         s.voiceAiUrl = S(L"voiceAiUrl");
@@ -5473,6 +5527,7 @@ bool IsQuickTarget(const std::wstring& t);   // a quick action row ("quick:...",
 [[clang::no_destroy]] std::wstring g_phoneStatus;
 bool PhoneRefresh(bool force);
 void DeletePhoneLeftovers();
+void RemoveClipImageFiles();
 bool PhoneBoxWheel(LPARAM lParam, int delta);
 int g_phoneBoxFirst, g_phoneBoxTotal;   // the Phone notifications box: the first one shown, and how many there are
 void OpenPhoneLink(const std::wstring& url);
@@ -5484,13 +5539,16 @@ std::vector<std::wstring> g_clipHistory;
 // the pixels here, in memory only (never written to disk, except a picture file made when one is dragged out)
 constexpr WCHAR kClipImageMark = L'\x01';
 constexpr size_t kClipImagesMax = 10;   // pictures are big: the oldest ones leave the history first
+// A copied picture: kept compressed (PNG, in memory only), with the small square its row shows; the pixels are made
+// again only to paste, drag or preview it
 struct ClipImage {
     int w = 0, h = 0;
-    std::vector<UINT32> bgra;    // top-down, opaque
+    std::vector<BYTE> png;
     UINT64 hash = 0;
     std::vector<UINT32> thumb;   // square, the middle of the picture
     int thumbSize = 0;
 };
+constexpr size_t kClipImagesBytesMax = 48u << 20;   // (every picture of the history together, compressed)
 [[clang::no_destroy]] std::unordered_map<std::wstring, ClipImage> g_clipImages;
 bool IsClipImage(const std::wstring& t) { return !t.empty() && t[0] == kClipImageMark; }
 void CopyClipImage(const std::wstring& key);
@@ -5518,33 +5576,33 @@ void SyncClipImages() {
     for (auto it = g_clipImages.begin(); it != g_clipImages.end();)
         it = std::find(g_clipHistory.begin(), g_clipHistory.end(), it->first) == g_clipHistory.end() ? g_clipImages.erase(it) : std::next(it);
 }
-// The row's picture: the middle square of the image, made once
+// The row's picture: the middle square of the image (made when it was copied)
 bool ClipImageThumb(const std::wstring& key, std::vector<UINT32>& pixels, int& size) {
     auto it = g_clipImages.find(key);
-    if (it == g_clipImages.end() || it->second.w <= 0 || it->second.h <= 0) return false;
-    ClipImage& im = it->second;
-    if (im.thumb.empty()) {
-        const int n = 96;
-        int side = std::min(im.w, im.h), x0 = (im.w - side) / 2, y0 = (im.h - side) / 2;
-        im.thumb.assign(n * n, 0xFF000000);
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++) {
-                // the average of the source pixels under this one (a box filter: no shimmering on screenshots)
-                int sx0 = x0 + x * side / n, sx1 = std::max(sx0 + 1, x0 + (x + 1) * side / n);
-                int sy0 = y0 + y * side / n, sy1 = std::max(sy0 + 1, y0 + (y + 1) * side / n);
-                int stepX = std::max(1, (sx1 - sx0) / 4), stepY = std::max(1, (sy1 - sy0) / 4);
-                UINT r = 0, g = 0, b = 0, c = 0;
-                for (int sy = sy0; sy < sy1; sy += stepY)
-                    for (int sx = sx0; sx < sx1; sx += stepX) {
-                        UINT32 p = im.bgra[(size_t)sy * im.w + sx];
-                        b += p & 0xFF; g += (p >> 8) & 0xFF; r += (p >> 16) & 0xFF; c++;
-                    }
-                if (c) im.thumb[(size_t)y * n + x] = 0xFF000000 | ((r / c) << 16) | ((g / c) << 8) | (b / c);
-            }
-        im.thumbSize = n;
-    }
-    pixels = im.thumb; size = im.thumbSize;
+    if (it == g_clipImages.end() || it->second.thumb.empty()) return false;
+    pixels = it->second.thumb; size = it->second.thumbSize;
     return true;
+}
+// That square, from the full pixels (top-down, w x h)
+void MakeClipThumb(const UINT32* px, int w, int h, ClipImage& im) {
+    const int n = 96;
+    int side = std::min(w, h), x0 = (w - side) / 2, y0 = (h - side) / 2;
+    im.thumb.assign(n * n, 0xFF000000);
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++) {
+            // the average of the source pixels under this one (a box filter: no shimmering on screenshots)
+            int sx0 = x0 + x * side / n, sx1 = std::max(sx0 + 1, x0 + (x + 1) * side / n);
+            int sy0 = y0 + y * side / n, sy1 = std::max(sy0 + 1, y0 + (y + 1) * side / n);
+            int stepX = std::max(1, (sx1 - sx0) / 4), stepY = std::max(1, (sy1 - sy0) / 4);
+            UINT r = 0, g = 0, b = 0, c = 0;
+            for (int sy = sy0; sy < sy1; sy += stepY)
+                for (int sx = sx0; sx < sx1; sx += stepX) {
+                    UINT32 p = px[(size_t)sy * w + sx];
+                    b += p & 0xFF; g += (p >> 8) & 0xFF; r += (p >> 16) & 0xFF; c++;
+                }
+            if (c) im.thumb[(size_t)y * n + x] = 0xFF000000 | ((r / c) << 16) | ((g / c) << 8) | (b / c);
+        }
+    im.thumbSize = n;
 }
 constexpr WCHAR kHistoryKey[] = L"fileHistory";
 constexpr int kHistoryMax = 20;
@@ -7251,6 +7309,7 @@ std::atomic<int> g_quickBt{-1}, g_quickWifi{-1};
 // Brightness actions and radio changes run on worker threads (WMI, DDC/CI and the Radios API can take a moment)
 std::vector<HANDLE> g_quickThreads;
 SRWLOCK g_quickThreadsLock = SRWLOCK_INIT;
+std::atomic<bool> g_quickStop{false};   // unload: the quick actions' workers stop what they wait for
 
 const QuickAction* FindQuick(const std::wstring& id) {
     for (const QuickAction& a : kQuickActions) if (id == a.id) return &a;
@@ -7397,7 +7456,8 @@ bool Await(IInspectable* op, void* result) {
     ComPtr<IAsyncInfoMin> info;
     if (FAILED(op->QueryInterface(kIidAsyncInfo, (void**)info.GetAddressOf()))) return false;
     int status = 0;
-    for (int i = 0; i < 500 && SUCCEEDED(info->get_Status(&status)) && status == 0; i++) Sleep(10);   // up to 5 s
+    for (int i = 0; i < 500 && !g_quickStop && SUCCEEDED(info->get_Status(&status)) && status == 0; i++) Sleep(10);   // up to 5 s
+    if (status == 0) { info->Cancel(); return false; }   // (unload, or too slow: given up)
     if (status != 1) return false;
     return SUCCEEDED(static_cast<IAsyncOperationMin*>(op)->GetResults(result));
 }
@@ -7463,7 +7523,7 @@ void QuickSetRadio(int kind, bool on) {
         if (SUCCEEDED(r->SetStateAsync(on ? 1 : 2, &op))) quickradio::Await(op.Get(), &result);
         if (result != 1) Wh_Log(L"Radio %d: could not be turned %s (%d)", kind, on ? L"on" : L"off", result);   // 1 = allowed
     }
-    (kind == 3 ? g_quickBt : g_quickWifi) = on ? 1 : 0;
+    QuickReadRadios();   // (the state Windows really has now: a change it refused doesn't show as done)
 }
 
 // ----- Brightness: the built-in screen through WMI, other monitors through DDC/CI -----
@@ -7486,7 +7546,7 @@ template <typename F> void ForEach(IWbemServices* svc, PCWSTR query, F f) {
     BSTR lang = SysAllocString(L"WQL"), q = SysAllocString(query);
     ComPtr<IEnumWbemClassObject> en;
     if (SUCCEEDED(svc->ExecQuery(lang, q, WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr, &en)) && en) {
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 8 && !g_quickStop; i++) {
             ComPtr<IWbemClassObject> obj;
             ULONG got = 0;
             if (en->Next(2000, 1, &obj, &got) != WBEM_S_NO_ERROR || !got) break;
@@ -7551,6 +7611,7 @@ int Ddc(int set, int delta) {
         EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM p) -> BOOL {
             ((std::vector<HMONITOR>*)p)->push_back(m); return TRUE; }, (LPARAM)&monitors);
         for (HMONITOR m : monitors) {
+            if (g_quickStop) break;
             DWORD n = 0;
             if (!count(m, &n) || n == 0 || n > 8) continue;
             std::vector<Physical> ph(n);
@@ -7605,16 +7666,32 @@ void QuickRunAsync(const std::wstring& id, const std::wstring& arg) {
     g_quickThreads.erase(std::remove_if(g_quickThreads.begin(), g_quickThreads.end(), [](HANDLE h) {
         if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
         CloseHandle(h); return true; }), g_quickThreads.end());
-    if (g_quickThreads.size() < 8)
-        if (HANDLE t = CreateThread(nullptr, 0, QuickThread, new QuickJob{id, arg}, 0, nullptr)) g_quickThreads.push_back(t);
+    if (g_quickThreads.size() < 8 && !g_quickStop) {
+        auto* job = new QuickJob{id, arg};
+        if (HANDLE t = CreateThread(nullptr, 0, QuickThread, job, 0, nullptr)) g_quickThreads.push_back(t);
+        else delete job;
+    }
     ReleaseSRWLockExclusive(&g_quickThreadsLock);
 }
-// At unload: the workers run code from this module
+// Waits for a thread while this thread's windows keep answering (a worker may be sending a message to one of them)
+void WaitPumping(HANDLE h) {
+    while (MsgWaitForMultipleObjects(1, &h, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+            if (m.message == WM_QUIT) continue;   // (already quitting)
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    }
+}
+// At unload: the workers run code from this module; told to stop, then waited for until they end
 void QuickWaitThreads() {
+    g_quickStop = true;
     AcquireSRWLockExclusive(&g_quickThreadsLock);
-    for (HANDLE h : g_quickThreads) { WaitForSingleObject(h, 10000); CloseHandle(h); }
-    g_quickThreads.clear();
+    std::vector<HANDLE> threads;
+    threads.swap(g_quickThreads);
     ReleaseSRWLockExclusive(&g_quickThreadsLock);
+    for (HANDLE h : threads) { WaitPumping(h); CloseHandle(h); }
 }
 void QuickRefresh() { QuickRunAsync(L"#read", L""); }   // when the launcher opens: the radios' state
 
@@ -10858,9 +10935,9 @@ const CLSID kClsidVoice = {0x96749377, 0x3391, 0x11D2, {0x9E, 0xE3, 0x00, 0xC0, 
 const CLSID kClsidCategory = {0xa910187f, 0x0c7a, 0x45ac, {0x92, 0xcc, 0x59, 0xed, 0xaf, 0xb7, 0x7b, 0x53}};
 constexpr PCWSTR kCategories[] = {L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech_OneCore\\Voices", L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech\\Voices"};
 struct Voice { std::wstring name, language; bool onecore; ComPtr<ISpObjectToken> token; };
-std::vector<Voice> g_voices;   // read once (and again when the list is opened in the settings)
+[[clang::no_destroy]] std::vector<Voice> g_voices;   // read once (and again when the list is opened in the settings); let go in Free()
 bool g_listed;
-ComPtr<ISpVoice> g_speaker;
+[[clang::no_destroy]] ComPtr<ISpVoice> g_speaker;
 std::wstring g_using;          // the voice it speaks with now
 bool g_long;                   // speaking a conversation's answer (stopped when the card or the launcher goes)
 double g_askedAt = -1e9;       // when something was last asked by voice (only that is answered aloud)
@@ -10953,7 +11030,7 @@ void Stop() {
     g_long = false;
 }
 void StopLong() { if (g_long) Stop(); }   // the conversation's answer, when its card or the launcher goes
-void Free() { Stop(); g_speaker.Reset(); g_voices.clear(); g_listed = false; g_using.clear(); }
+void Free() { Stop(); g_speaker.Reset(); std::vector<Voice>().swap(g_voices); g_listed = false; g_using.clear(); }
 // A search asked by voice: what it found is said once the files are in (or now, when files aren't searched)
 std::wstring g_search;
 double g_searchAt = -1e9;
@@ -10966,7 +11043,6 @@ double g_searchAt = -1e9;
 // right away, and a question goes to the conversation
 void StartFrames();
 constexpr UINT WM_APP_VOICE = WM_APP + 12;
-constexpr UINT WM_APP_DROPRECYCLED = WM_APP + 14;   // files dropped on "Delete" went to the Recycle Bin
 std::atomic<bool> g_voiceListening{false}, g_voiceCancel{false};
 double g_voiceEndedAt = -1e9;   // when the last listening gave its result
 HANDLE g_voiceThread;
@@ -11013,8 +11089,24 @@ DWORD WINAPI VoiceThread(void*) {
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
 }
+// The AI service's settings, copied for the microphone's worker when it is asked to listen (it never reads g_settings,
+// which a settings reload replaces on the launcher's thread)
+struct VoiceAiCfg { std::wstring prov, url, model, key; };
+SRWLOCK g_voiceAiCfgLock = SRWLOCK_INIT;
+[[clang::no_destroy]] VoiceAiCfg g_voiceAiCfg;
+VoiceAiCfg VoiceAiCfgNow() {
+    AcquireSRWLockShared(&g_voiceAiCfgLock);
+    VoiceAiCfg c = g_voiceAiCfg;
+    ReleaseSRWLockShared(&g_voiceAiCfgLock);
+    return c;
+}
 // Starts the worker if needed and asks it something (2 listen, 3 end)
 bool VoiceAsk(int cmd) {
+    if (cmd == 2) {
+        AcquireSRWLockExclusive(&g_voiceAiCfgLock);
+        g_voiceAiCfg = {g_settings.voiceAiProvider, g_settings.voiceAiUrl, g_settings.voiceAiModel, g_settings.voiceAiKey};
+        ReleaseSRWLockExclusive(&g_voiceAiCfgLock);
+    }
     if (!g_voiceWake) g_voiceWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!g_voiceWake) return false;
     if (!g_voiceThread) {
@@ -11139,11 +11231,6 @@ constexpr UINT WM_APP_VOICEKEY = WM_APP + 13;   // a key in that field that belo
 constexpr UINT_PTR kTimerVoiceIdle = 18;        // the dictated text stopped changing for a moment
 constexpr UINT_PTR kTimerVoiceStop = 19;        // nothing more was said for a while: voice typing ends (and its panel closes)
 constexpr UINT_PTR kTimerVoiceGone = 20;        // its panel had a moment to close: the field goes away
-constexpr UINT_PTR kTimerVoiceHide = 41;        // voice typing's own panel is kept out of sight (the launcher shows the listening)
-constexpr UINT_PTR kTimerVoiceShow = 42;        // ...and given back once voice typing is over
-// Windows' voice typing panel (TextInputHost.exe) made see-through while the launcher listens: its windows and how
-// they were, given back after (the same process shows the touch keyboard and the emoji panel)
-std::vector<std::pair<HWND, LONG_PTR>> g_voiceHidden;
 constexpr int kVoiceEditId = 4711;
 HWND g_voiceEdit;
 bool g_voiceTyping;
@@ -11163,47 +11250,6 @@ LRESULT CALLBACK VoiceEditProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWO
     if (m == WM_CHAR && (w == 27 || w == 13 || w == 9)) return 0;
     if (m == WM_NCDESTROY) RemoveWindowSubclass(h, VoiceEditProc, 1);
     return DefSubclassProc(h, m, w, l);
-}
-bool IsTextInputHostWindow(HWND w) {
-    static DWORD hostPid;   // (known once found: a quick check after)
-    DWORD pid = 0;
-    GetWindowThreadProcessId(w, &pid);
-    if (hostPid && pid == hostPid) return true;
-    HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!proc) return false;
-    WCHAR path[MAX_PATH]; DWORD n = MAX_PATH;
-    bool host = QueryFullProcessImageNameW(proc, 0, path, &n) && StrStrIW(path, L"\\TextInputHost.exe");
-    CloseHandle(proc);
-    if (host) hostPid = pid;
-    return host;
-}
-// Hides voice typing's panel: see-through and letting the mouse through (it keeps listening); the launcher's sphere
-// or bar shows the listening instead
-void HideVoicePanel() {
-    EnumWindows([](HWND w, LPARAM) -> BOOL {
-        if (!IsWindowVisible(w)) return TRUE;
-        for (auto& h : g_voiceHidden) if (h.first == w) return TRUE;
-        RECT r;
-        if (!GetWindowRect(w, &r) || r.right - r.left < 40 || r.bottom - r.top < 30 || !IsTextInputHostWindow(w)) return TRUE;
-        LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
-        SetLastError(0);
-        SetWindowLongPtrW(w, GWL_EXSTYLE, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT);
-        BOOL ok = SetLayeredWindowAttributes(w, 0, 0, LWA_ALPHA);
-        WCHAR cls[96] = L"";
-        GetClassNameW(w, cls, 96);
-        Wh_Log(L"Voice typing: its panel hidden (%ls, %ld x %ld, %ls)", cls, r.right - r.left, r.bottom - r.top, ok ? L"ok" : L"refused");
-        g_voiceHidden.push_back({w, ex});
-        return TRUE;
-    }, 0);
-}
-void RestoreVoicePanel() {
-    for (auto& [w, ex] : g_voiceHidden) {
-        if (!IsWindow(w)) continue;
-        SetLayeredWindowAttributes(w, 0, 255, LWA_ALPHA);
-        SetWindowLongPtrW(w, GWL_EXSTYLE, ex);   // (as it was)
-        SetWindowPos(w, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    }
-    g_voiceHidden.clear();
 }
 // Voice typing's panel (a window of TextInputHost.exe) is on screen
 bool VoicePanelShown() {
@@ -11237,11 +11283,7 @@ void PressWinH() {
 void LaunchApp(int item);
 void VoiceSearchFor(const std::wstring& what);
 void DropVoiceField() {
-    if (g_wnd) {
-        KillTimer(g_wnd, kTimerVoiceGone);
-        KillTimer(g_wnd, kTimerVoiceHide);
-        SetTimer(g_wnd, kTimerVoiceShow, 900, nullptr);   // (its panel given back once it has surely closed)
-    } else RestoreVoicePanel();
+    if (g_wnd) KillTimer(g_wnd, kTimerVoiceGone);
     if (g_voiceEdit) { HWND e = g_voiceEdit; g_voiceEdit = nullptr; DestroyWindow(e); }
     if (g_wnd && g_shown && !g_closing) SetFocus(g_wnd);
     if (!g_voicePendingAction.empty()) {
@@ -11294,9 +11336,16 @@ void StartVoiceTyping() {
     g_voiceTyping = true;
     g_voiceListening = true;
     g_voiceStart = Now();
-    KillTimer(wnd, kTimerVoiceShow);
-    PressWinH();   // Win+H opens voice typing for the focused field
-    SetTimer(wnd, kTimerVoiceHide, 15, nullptr);      // (its panel: out of sight as soon as it shows)
+    // Win+H opens voice typing for the focused field: only when the launcher really has the focus (else it would open
+    // in the program the user was in). Voice typing's own panel is left as Windows shows it
+    if (GetForegroundWindow() != wnd) SetForegroundWindow(wnd);
+    if (GetForegroundWindow() != wnd) {
+        Wh_Log(L"Voice typing: the launcher doesn't have the focus; not started");
+        g_voiceTyping = false; g_voiceListening = false;
+        HWND e = g_voiceEdit; g_voiceEdit = nullptr; DestroyWindow(e);
+        return;
+    }
+    PressWinH();
     SetTimer(wnd, kTimerVoiceStop, 10000, nullptr);   // nothing said in 10 s: it ends
     StartFrames(); Render();
 }
@@ -11416,8 +11465,9 @@ void Register() {
     RegSetValueExW(key, L"DisplayName", 0, REG_SZ, (const BYTE*)kName, sizeof(kName));
     RegCloseKey(key);
 }
-ComPtr<INotifier> g_notifier;
+[[clang::no_destroy]] ComPtr<INotifier> g_notifier;
 bool g_broken;   // notifications can't be shown this way here (the old balloon is used)
+bool g_turnedOff;   // the user turned the mod's notifications off in Windows (nothing else is shown in their place)
 INotifier* Notifier() {
     if (g_notifier || g_broken) return g_notifier.Get();
     const Api& f = Funcs();
@@ -11443,7 +11493,8 @@ ComPtr<IInspectable> Show(const std::wstring& xml, const std::wstring& tag, cons
     INotifier* notifier = Notifier();
     if (!notifier) return nullptr;
     int setting = 0;
-    if (SUCCEEDED(notifier->get_Setting(&setting)) && setting != 0) { Wh_Log(L"Notifications: turned off for the mod (%d)", setting); return nullptr; }
+    g_turnedOff = SUCCEEDED(notifier->get_Setting(&setting)) && setting != 0;
+    if (g_turnedOff) { Wh_Log(L"Notifications: turned off for the mod (%d)", setting); return nullptr; }
     const Api& f = Funcs();
     ComPtr<IInspectable> doc, docIface, toastObj;
     ComPtr<IXmlIO> io;
@@ -11502,10 +11553,11 @@ bool Alert(const std::wstring& title, const std::wstring& text, const std::wstri
                        L"<actions><action content=\"" + Escape(CfgT(L"Dismiss", L"Dispensar")) + L"\" arguments=\"dismiss\" activationType=\"system\"/></actions></toast>";
     return Show(xml, tag, L"siri").Get() != nullptr;
 }
-// At unload: the notifier goes, and so does the name given to Windows (written again when a notification is next shown)
+// At unload (and when the launcher starts, for one left by an Explorer that closed): the notifier goes, and so does the
+// name given to Windows (written again when a notification is next shown)
 void Free() {
     g_notifier.Reset();
-    if (g_registered) RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\AppUserModelId\\") + kAumid).c_str());
+    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\AppUserModelId\\") + kAumid).c_str());
     g_registered = false;
 }
 }  // namespace toast
@@ -11580,9 +11632,8 @@ std::wstring ClockText(long long due) {
     return CfgT(L"tomorrow at ", L"amanhã às ") + std::wstring(hm);
 }
 std::wstring File() {
-    WCHAR base[MAX_PATH];
-    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
-    return std::wstring(base) + L"\\Reminders.txt";
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\Reminders.txt";
 }
 void Save() {
     std::wstring path = File();
@@ -11682,7 +11733,7 @@ void Notify(const std::wstring& title, const std::wstring& text) {
 // At unload: the notifications' icons go, and their threads (code from this module) end
 void StopNotifications() {
     g_notifyStop = true;
-    for (HANDLE h : g_notifyThreads) { WaitForSingleObject(h, 5000); CloseHandle(h); }
+    for (HANDLE h : g_notifyThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (told to stop: they end within moments)
     g_notifyThreads.clear();
 }
 // Those due now: a notification, a sound and (with spoken replies) Siri saying it
@@ -11707,7 +11758,11 @@ void Fire() {
         }
         Wh_Log(L"Reminders: %ls due", i.kind == 0 ? L"a timer" : L"a reminder");
         if (i.kind == 0) { timerpill::Done(CfgT(L"Timer done", L"Timer encerrado")); timertoast::Hide(); }
-        if (!toast::Alert(title, text, L"due" + std::to_wstring(i.due))) { Notify(title, text); balloon = true; }   // (stays on screen; else the balloon)
+        static UINT seq;   // (two due at the same second: each its own notification)
+        if (!toast::Alert(title, text, L"due" + std::to_wstring(i.due) + L"-" + std::to_wstring(++seq)) && !toast::g_turnedOff) {
+            Notify(title, text);   // (stays on screen; where these can't be shown, the balloon; turned off by the user: nothing)
+            balloon = true;
+        }
         say += (say.empty() ? L"" : L" ") + (i.kind == 0 ? text : std::wstring(CfgT(L"Reminder: ", L"Lembrete: ")) + text) + L".";
     }
     if (!say.empty()) {
@@ -14200,15 +14255,16 @@ bool JsonString(const std::string& j, const char* key, size_t from, std::wstring
 std::atomic<bool> g_voiceSending{false};   // AI speech: the recording sent, its words awaited
 void AiListen(VoiceResult* res) {
     using namespace aivoice;
-    const std::wstring& prov = g_settings.voiceAiProvider;
+    VoiceAiCfg cfg = VoiceAiCfgNow();   // (a copy: the settings may be reloaded on the launcher's thread meanwhile)
+    const std::wstring& prov = cfg.prov;
     // Where and which model: transcription services (Whisper's API), or Gemini's chat that listens to audio
     std::wstring base = prov == L"gemini" ? L"https://generativelanguage.googleapis.com/v1beta/openai"
                       : prov == L"openai" ? L"https://api.openai.com/v1"
                       : prov == L"mistral" ? L"https://api.mistral.ai/v1"
-                      : prov == L"custom" ? g_settings.voiceAiUrl
+                      : prov == L"custom" ? cfg.url
                                           : L"https://api.groq.com/openai/v1";
     while (!base.empty() && base.back() == L'/') base.pop_back();
-    std::string model = WideToUtf8(g_settings.voiceAiModel);
+    std::string model = WideToUtf8(cfg.model);
     if (model.empty())
         model = prov == L"gemini" ? "gemini-3.1-flash-lite" : prov == L"openai" ? "gpt-transcribe" : prov == L"mistral" ? "voxtral-mini-latest"
               : prov == L"custom" ? "whisper-1" : "whisper-large-v3-turbo";   // (Groq: the turbo one answers fastest)
@@ -14223,7 +14279,7 @@ void AiListen(VoiceResult* res) {
         // (the last one still going: it is opening the connection already; never waited for, so listening starts at once)
         if (g_warmThread && WaitForSingleObject(g_warmThread, 0) == WAIT_OBJECT_0) { CloseHandle(g_warmThread); g_warmThread = nullptr; }
         if (!g_warmThread) {
-            auto* wj = new WarmJob{base + L"/models", L"Authorization: Bearer " + g_settings.voiceAiKey + L"\r\n"};
+            auto* wj = new WarmJob{base + L"/models", L"Authorization: Bearer " + cfg.key + L"\r\n"};
             g_warmThread = CreateThread(nullptr, 0, WarmThread, wj, 0, nullptr);
             if (!g_warmThread) delete wj;
         }
@@ -14236,7 +14292,7 @@ void AiListen(VoiceResult* res) {
     DWORD spokeEnd = GetTickCount();
     std::string wav = Wav(pcm);
     std::string lang = WideToUtf8(CfgT(L"en", L"pt"));   // (the launcher's language: Whisper hears better told which)
-    std::wstring headers = L"Authorization: Bearer " + g_settings.voiceAiKey + L"\r\n";
+    std::wstring headers = L"Authorization: Bearer " + cfg.key + L"\r\n";
     std::string body;
     std::wstring url;
     bool chat = prov == L"gemini";
@@ -14403,7 +14459,7 @@ void OnResult(Result* res) {
     PlaySoundW((LPCWSTR)g_playing.data(), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }
 void Wait() {
-    for (HANDLE h : g_threads) { WaitForSingleObject(h, 25000); CloseHandle(h); }
+    for (HANDLE h : g_threads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (their requests were cancelled)
     g_threads.clear();
     PlaySoundW(nullptr, nullptr, 0);
     g_playing.clear();
@@ -14871,9 +14927,8 @@ bool ChatAvailable() { return g_settings.siri && g_settings.chatOn && !g_setting
 
 // ---- kept on this PC: <mod storage>\Chats.txt (UTF-8: "C id time title", then "U text" / "A text") ----
 std::wstring ChatFile() {
-    WCHAR base[MAX_PATH];
-    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
-    return std::wstring(base) + L"\\Chats.txt";
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\Chats.txt";
 }
 std::wstring ChatEscape(const std::wstring& t) {
     std::wstring o;
@@ -15208,8 +15263,12 @@ bool IsCommandPhrase(const std::wstring& t) {
 // The bar's text goes to the conversation with Enter (shown as "— Ask Siri" after it)
 bool ChatWouldAsk() {
     if (!ChatAvailable() || g_query.size() < 2 || g_cfg.active || Picking() || g_openFolderIndex >= 0) return false;
-    if (IsCommandPhrase(g_query)) return false;
-    return LooksLikeQuestion(g_query) || g_selected < 0;
+    // (asked on every frame: the phrase is parsed once per query)
+    static std::wstring parsedFor;
+    static bool command, question;
+    if (parsedFor != g_query) { parsedFor = g_query; command = IsCommandPhrase(g_query); question = LooksLikeQuestion(g_query); }
+    if (command) return false;
+    return question || g_selected < 0;
 }
 
 // ---- the card ----
@@ -17281,7 +17340,9 @@ void UpdateAutoTextColor() {
     if (g_autoDarkText >= 0) g_settings.darkText = g_autoDarkText == 1;   // LoadSettings keeps it when settings change
 }
 
+namespace heysiri { void Update(); }
 void Open() {
+    heysiri::Update();   // (a listener that gave up after many restarts: started again)
     CaretRestart();
     if (g_shown) {
         if (g_closing) {
@@ -17486,6 +17547,10 @@ std::vector<HWND> Windows(const App& a) {
     struct Ctx { Want want; std::vector<HWND> exact, byName; DWORD self; };
     Ctx c{For(a), {}, {}, GetCurrentThreadId()};
     if (c.want.exe.empty() && c.want.aumid.empty() && c.want.name.size() < 3) return {};
+    // By name only when the app's own program isn't known or is a launcher that starts another one (Discord's
+    // Update.exe): never for an app whose program is known ("Notepad++" must not find Windows' Notepad)
+    std::wstring wantFile = c.want.exe.empty() ? std::wstring() : std::wstring(PathFindFileNameW(c.want.exe.c_str()));
+    bool byNameOk = wantFile.empty() || wantFile == L"update.exe" || wantFile == L"launcher.exe";
     EnumWindows([](HWND w, LPARAM p) -> BOOL {
         Ctx& c = *(Ctx*)p;
         if (!IsWindowVisible(w) || GetWindow(w, GW_OWNER) || (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) return TRUE;
@@ -17506,7 +17571,7 @@ std::vector<HWND> Windows(const App& a) {
             c.byName.push_back(w);
         return TRUE;
     }, (LPARAM)&c);
-    return c.exact.empty() ? c.byName : c.exact;
+    return !c.exact.empty() ? c.exact : byNameOk ? c.byName : std::vector<HWND>();
 }
 // Asks them to close; how many there were
 int Close(const App& a) {
@@ -17946,6 +18011,45 @@ bool ReadClipboardImage(ClipImage& out) {
     return DibToClipImage(dib, out);
 }
 // A CF_DIB block (any bit depth) as an opaque top-down picture
+// Pixels (top-down, opaque) as a PNG in memory, and back
+bool EncodeClipPng(const UINT32* px, int w, int h, std::vector<BYTE>& png) {
+    ComPtr<IWICImagingFactory> wic; ComPtr<IWICBitmap> bitmap; ComPtr<IStream> mem; ComPtr<IWICBitmapEncoder> enc;
+    ComPtr<IWICBitmapFrameEncode> frame; ComPtr<IWICFormatConverter> conv;
+    WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;   // (no alpha channel: smaller, and opaque everywhere)
+    bool ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) &&
+              SUCCEEDED(wic->CreateBitmapFromMemory(w, h, GUID_WICPixelFormat32bppBGR, w * 4, (UINT)((size_t)w * h * 4), (BYTE*)px, &bitmap)) &&
+              SUCCEEDED(CreateStreamOnHGlobal(nullptr, TRUE, &mem)) && SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+              SUCCEEDED(enc->Initialize(mem.Get(), WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
+              SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(w, h)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
+              SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
+              SUCCEEDED(conv->Initialize(bitmap.Get(), format, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
+              SUCCEEDED(frame->WriteSource(conv.Get(), nullptr)) && SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+    STATSTG st{};
+    HGLOBAL g = nullptr;
+    if (ok && SUCCEEDED(mem->Stat(&st, STATFLAG_NONAME)) && SUCCEEDED(GetHGlobalFromStream(mem.Get(), &g)) && st.cbSize.QuadPart) {
+        if (const BYTE* p = (const BYTE*)GlobalLock(g)) { png.assign(p, p + (size_t)st.cbSize.QuadPart); GlobalUnlock(g); }
+    }
+    return ok && !png.empty();
+}
+ComPtr<IWICBitmapSource> ClipImageSource(const ClipImage& im, IWICImagingFactory* wic) {
+    ComPtr<IWICStream> stream; ComPtr<IWICBitmapDecoder> dec; ComPtr<IWICBitmapFrameDecode> frame;
+    if (im.png.empty() || FAILED(wic->CreateStream(&stream)) || FAILED(stream->InitializeFromMemory((BYTE*)im.png.data(), (DWORD)im.png.size())) ||
+        FAILED(wic->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &dec)) || FAILED(dec->GetFrame(0, &frame)))
+        return nullptr;
+    return frame;   // (it keeps the decoder and the stream; the picture must outlive it)
+}
+bool DecodeClipImage(const ClipImage& im, std::vector<UINT32>& bgra) {
+    ComPtr<IWICImagingFactory> wic; ComPtr<IWICFormatConverter> conv;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return false;
+    auto source = ClipImageSource(im, wic.Get());
+    if (!source || FAILED(wic->CreateFormatConverter(&conv)) ||
+        FAILED(conv->Initialize(source.Get(), GUID_WICPixelFormat32bppBGR, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
+        return false;
+    bgra.assign((size_t)im.w * im.h, 0);
+    if (FAILED(conv->CopyPixels(nullptr, im.w * 4, (UINT)(bgra.size() * 4), (BYTE*)bgra.data()))) return false;
+    for (auto& p : bgra) p |= 0xFF000000;
+    return true;
+}
 bool DibToClipImage(const std::vector<BYTE>& dib, ClipImage& out) {
     if (dib.size() < sizeof(BITMAPINFOHEADER)) return false;
     auto* bih = (const BITMAPINFOHEADER*)dib.data();
@@ -17957,6 +18061,10 @@ bool DibToClipImage(const std::vector<BYTE>& dib, ClipImage& out) {
     UINT colors = bih->biClrUsed ? bih->biClrUsed : (bih->biBitCount <= 8 ? 1u << bih->biBitCount : 0);
     offset += colors * sizeof(RGBQUAD);
     if (offset >= dib.size()) return false;
+    // The pixels the header claims must all be in the block (another program's bitmap could be short or malformed)
+    if (bih->biBitCount == 0 || (bih->biCompression != BI_RGB && bih->biCompression != BI_BITFIELDS)) return false;
+    size_t stride = ((size_t)w * bih->biBitCount + 31) / 32 * 4;
+    if (stride * (size_t)h > dib.size() - offset) return false;
     // GDI turns any format into 32-bit pixels
     BITMAPINFO dst{};
     dst.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
@@ -17970,13 +18078,15 @@ bool DibToClipImage(const std::vector<BYTE>& dib, ClipImage& out) {
         SelectObject(dc, old);
         if (ok) {
             out.w = w; out.h = h;
-            out.bgra.assign((UINT32*)bits, (UINT32*)bits + (size_t)w * h);
+            UINT32* px = (UINT32*)bits;
             UINT64 hash = 1469598103934665603ull;
-            for (auto& px : out.bgra) {
-                px |= 0xFF000000;   // (the alpha of a clipboard picture is not reliable)
-                hash = (hash ^ px) * 1099511628211ull;
+            for (size_t i = 0, n = (size_t)w * h; i < n; i++) {
+                px[i] |= 0xFF000000;   // (the alpha of a clipboard picture is not reliable)
+                hash = (hash ^ px[i]) * 1099511628211ull;
             }
             out.hash = hash;
+            MakeClipThumb(px, w, h, out);
+            ok = EncodeClipPng(px, w, h, out.png);   // (compressed: the full pixels aren't kept)
         }
     }
     if (bmp) DeleteObject(bmp);
@@ -17986,6 +18096,8 @@ bool DibToClipImage(const std::vector<BYTE>& dib, ClipImage& out) {
 
 // A copied picture as CF_DIB (bottom-up, as every app reads it)
 HGLOBAL ClipImageDib(const ClipImage& im) {
+    std::vector<UINT32> bgra;
+    if (!DecodeClipImage(im, bgra)) return nullptr;
     size_t bytes = sizeof(BITMAPINFOHEADER) + (size_t)im.w * im.h * 4;
     HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
     if (!mem) return nullptr;
@@ -17995,7 +18107,7 @@ HGLOBAL ClipImageDib(const ClipImage& im) {
     bih.biSizeImage = (DWORD)(bytes - sizeof(bih));
     memcpy(p, &bih, sizeof(bih));
     UINT32* rows = (UINT32*)(p + sizeof(bih));
-    for (int y = 0; y < im.h; y++) memcpy(rows + (size_t)(im.h - 1 - y) * im.w, im.bgra.data() + (size_t)y * im.w, (size_t)im.w * 4);
+    for (int y = 0; y < im.h; y++) memcpy(rows + (size_t)(im.h - 1 - y) * im.w, bgra.data() + (size_t)y * im.w, (size_t)im.w * 4);
     GlobalUnlock(mem);
     return mem;
 }
@@ -18009,43 +18121,26 @@ void CopyClipImage(const std::wstring& key) {
 }
 
 // A picture of the history saved as a PNG file (for dragging it into folders, chats, browsers...):
-// %TEMP%\Siri Plus\<name>.png, removed when the mod is turned off
+// <this user's folder>\Pictures\<name>.png, one per picture (the same picture again: the same file); emptied when the
+// launcher starts and when the mod is turned off
 std::wstring ClipImageTempDir() {
-    WCHAR tmp[MAX_PATH];
-    if (!GetTempPathW(MAX_PATH, tmp)) return {};
-    return std::wstring(tmp) + L"Siri Plus";
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\Pictures";
 }
 std::wstring SaveClipImagePng(const ClipImage& im) {
     std::wstring dir = ClipImageTempDir();
-    if (dir.empty()) return {};
+    if (dir.empty() || im.png.empty()) return {};
     CreateDirectoryW(dir.c_str(), nullptr);
-    SYSTEMTIME st;
-    GetLocalTime(&st);
     WCHAR name[96];
-    swprintf(name, 96, L"%ls %04d-%02d-%02d %02d.%02d.%02d.%03d.png", CfgT(L"Image", L"Imagem"), st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);   // fix: include milliseconds to avoid same-second collision
+    swprintf(name, 96, L"%ls %d x %d %08X.png", CfgT(L"Image", L"Imagem"), im.w, im.h, (unsigned)(im.hash ^ (im.hash >> 32)));
     std::wstring path = dir + L"\\" + name;
-    ComPtr<IWICImagingFactory> wic; ComPtr<IWICStream> stream; ComPtr<IWICBitmapEncoder> enc; ComPtr<IWICBitmapFrameEncode> frame;
-    ComPtr<IWICBitmap> bitmap;
-    bool ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) &&
-              SUCCEEDED(wic->CreateBitmapFromMemory(im.w, im.h, GUID_WICPixelFormat32bppBGR, im.w * 4, (UINT)(im.bgra.size() * 4),
-                                                    (BYTE*)im.bgra.data(), &bitmap)) &&
-              SUCCEEDED(wic->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
-              SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) && SUCCEEDED(enc->Initialize(stream.Get(), WICBitmapEncoderNoCache)) &&
-              SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
-              SUCCEEDED(frame->SetSize(im.w, im.h));
-    if (ok) {
-        WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;   // (a PNG without an alpha channel: smaller, and opaque everywhere)
-        ok = SUCCEEDED(frame->SetPixelFormat(&format));
-        ComPtr<IWICFormatConverter> conv;
-        if (ok && format != GUID_WICPixelFormat32bppBGR) {
-            ok = SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
-                 SUCCEEDED(conv->Initialize(bitmap.Get(), format, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
-                 SUCCEEDED(frame->WriteSource(conv.Get(), nullptr));
-        } else if (ok) ok = SUCCEEDED(frame->WriteSource(bitmap.Get(), nullptr));
-        ok = ok && SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
-    }
-    frame.Reset(); enc.Reset(); stream.Reset();
-    if (!ok) { DeleteFileW(path.c_str()); Wh_Log(L"Clipboard: could not save the picture"); return {}; }
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return path;   // (made before)
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) { Wh_Log(L"Clipboard: could not save the picture"); return {}; }
+    DWORD wrote = 0;
+    bool ok = WriteFile(f, im.png.data(), (DWORD)im.png.size(), &wrote, nullptr) && wrote == im.png.size();
+    CloseHandle(f);
+    if (!ok) { DeleteFileW(path.c_str()); return {}; }
     return path;
 }
 void RemoveClipImageFiles() {
@@ -18145,7 +18240,9 @@ void StartClipDrag(const std::wstring& item) {
     auto* source = new ClipDropSource;
     DWORD effect = DROPEFFECT_NONE;
     g_ownDragKey = item; g_dropTookOwn = false;
-    HRESULT hr = DoDragDrop(obj.Get(), source, DROPEFFECT_COPY | DROPEFFECT_MOVE, &effect);
+    // Copy (or a shortcut) only: the user's own files of the Drop must never be moved away by a drop into a folder
+    // (Explorer moves on the same drive by default). The shelf's own zones take it as a copy too
+    HRESULT hr = DoDragDrop(obj.Get(), source, DROPEFFECT_COPY | DROPEFFECT_LINK, &effect);
     source->Release();
     g_ownDragKey.clear();
     if (g_dropTookOwn) {   // kept or removed by the shelf: the launcher stays open
@@ -18279,7 +18376,19 @@ bool DropThumb(DropItem& d, std::vector<UINT32>& pixels, int& size) {
 void DropRows(AppList& out) {
     bool changed = false;
     for (auto it = g_dropItems.begin(); it != g_dropItems.end();) {
-        if (it->type != 1 && GetFileAttributesW(it->value.c_str()) == INVALID_FILE_ATTRIBUTES) { it = g_dropItems.erase(it); changed = true; }
+        // A file that is gone leaves the Drop, but only on this PC's own drives: one on a USB drive, a network share or
+        // a cloud drive that is away for a moment stays (and is never looked for there: it could make the launcher wait)
+        bool gone = false;
+        if (it->type != 1) {
+            const std::wstring& path = it->value;
+            bool local = path.size() > 2 && path[1] == L':' && path.compare(0, 2, L"\\\\") != 0;
+            if (local) {
+                WCHAR root[4] = {path[0], L':', L'\\', 0};
+                local = GetDriveTypeW(root) == DRIVE_FIXED;
+            }
+            if (local && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) { DWORD e = GetLastError(); gone = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND; }
+        }
+        if (gone) { it = g_dropItems.erase(it); changed = true; }
         else ++it;
     }
     if (changed) SaveDropItems();
@@ -18357,7 +18466,7 @@ int TakeDropData(IDataObject* obj) {
                 std::wstring text(p, wcsnlen(p, GlobalSize(sm.hGlobal) / sizeof(WCHAR)));
                 GlobalUnlock(sm.hGlobal);
                 if (text.find_first_not_of(L" \t\r\n") != std::wstring::npos) {
-                    if (text.size() > 20000) text.resize(20000);
+                    if (text.size() > 10000) text.resize(10000);   // (50 texts of this size fit in what is kept)
                     AddDropItem(1, text); added++;
                 }
             }
@@ -18406,7 +18515,47 @@ bool g_dropStripTakes;    // the strip takes drags now (a button is held)
 constexpr UINT_PTR kTimerDropPoll = 1, kTimerDropHide = 2, kTimerDropAnim = 3;
 [[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_dropTitleFmt, g_dropSubFmt, g_dropGlyphFmt, g_dropBigFmt;
 float g_dropFmtScale;
-HANDLE g_dropRecycleThread;
+// Files dropped on "Delete" go to the Recycle Bin (as Explorer's Delete key does), with Windows' own confirmation if
+// it's turned on. The thread runs SHFileOperationW itself (it is the thread's start), with what it needs in memory of
+// its own: no code of this module is on it, so the mod can be turned off while a confirmation waits for the user
+struct DropRecycle { HANDLE thread; void* block; };
+std::vector<DropRecycle> g_dropRecycles;
+constexpr UINT_PTR kTimerDropRecycled = 49;   // (on the launcher's window: looks for the deletes that ended)
+bool DropStartRecycle(const std::vector<std::wstring>& paths) {
+    static auto run = (LPTHREAD_START_ROUTINE)GetProcAddress(GetModuleHandleW(L"shell32.dll"), "SHFileOperationW");
+    if (!run || paths.empty()) return false;
+    size_t chars = 1;
+    for (const auto& p : paths) chars += p.size() + 1;
+    // One block: the operation, then the list of paths (each ending with a 0, and a 0 after the last)
+    auto* block = (BYTE*)LocalAlloc(LPTR, sizeof(SHFILEOPSTRUCTW) + chars * sizeof(WCHAR));
+    if (!block) return false;
+    auto* op = (SHFILEOPSTRUCTW*)block;
+    auto* list = (WCHAR*)(block + sizeof(SHFILEOPSTRUCTW));
+    WCHAR* at = list;
+    for (const auto& p : paths) { memcpy(at, p.c_str(), p.size() * sizeof(WCHAR)); at += p.size() + 1; }
+    op->wFunc = FO_DELETE;
+    op->pFrom = list;
+    op->fFlags = FOF_ALLOWUNDO;
+    HANDLE t = CreateThread(nullptr, 0, run, op, 0, nullptr);
+    if (!t) { LocalFree(block); return false; }
+    g_dropRecycles.push_back({t, block});
+    if (HWND w = g_wnd) SetTimer(w, kTimerDropRecycled, 400, nullptr);
+    return true;
+}
+// The deletes that ended (all: at unload): their memory freed; one still waiting for the user's answer is left to end on
+// its own (its memory then stays: it's still in use)
+bool DropRecycleEnded(bool unload) {
+    bool any = false;
+    std::erase_if(g_dropRecycles, [&](const DropRecycle& r) {
+        bool ended = WaitForSingleObject(r.thread, 0) == WAIT_OBJECT_0;
+        if (!ended && !unload) return false;
+        if (ended) { LocalFree(r.block); any = true; }
+        CloseHandle(r.thread);
+        return true;
+    });
+    if (g_dropRecycles.empty() && g_wnd) KillTimer(g_wnd, kTimerDropRecycled);
+    return any;
+}
 
 // The shelf's state; the drawing follows its targets a little every frame
 struct DropShelfState {
@@ -18816,21 +18965,6 @@ void HideDropShelf() {
     if (g_ds.open) { g_ds.open = false; g_ds.zone = 0; StartDropAnim(); }
 }
 
-// Files dropped on "Delete" go to the Recycle Bin (as Explorer's Delete key does), on a thread of their own
-DWORD WINAPI DropRecycleThread(void* param) {
-    std::unique_ptr<std::vector<std::wstring>> paths((std::vector<std::wstring>*)param);
-    std::wstring list;
-    for (const auto& p : *paths) { list += p; list += L'\0'; }
-    list += L'\0';
-    SHFILEOPSTRUCTW op{};
-    op.wFunc = FO_DELETE;
-    op.pFrom = list.c_str();
-    op.fFlags = FOF_ALLOWUNDO;   // the Recycle Bin, with Windows' own confirmation if it's turned on
-    int r = SHFileOperationW(&op);
-    if (r) Wh_Log(L"Drop: delete failed (%d)", r);
-    if (HWND w = g_wnd) PostMessageW(w, WM_APP_DROPRECYCLED, 0, 0);
-    return 0;
-}
 std::vector<std::wstring> DropFilesOf(IDataObject* obj) {
     std::vector<std::wstring> paths;
     FORMATETC fe{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
@@ -18915,9 +19049,7 @@ struct DropTargetImpl final : IDropTarget {
                 result = 3; n = 1;
             } else if (auto paths = DropFilesOf(obj); !paths.empty()) {
                 n = (int)paths.size();
-                if (g_dropRecycleThread) { WaitForSingleObject(g_dropRecycleThread, INFINITE); CloseHandle(g_dropRecycleThread); }
-                g_dropRecycleThread = CreateThread(nullptr, 0, DropRecycleThread, new std::vector<std::wstring>(std::move(paths)), 0, nullptr);
-                result = g_dropRecycleThread ? 2 : 0;
+                result = DropStartRecycle(paths) ? 2 : 0;   // (never waited for here)
             }
             *effect = DROPEFFECT_NONE;   // the source does nothing more: the files are deleted here
         } else if (accept && obj && zone == 1) {
@@ -18981,6 +19113,8 @@ LRESULT CALLBACK DropWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 // The strip takes drags only while a mouse button is held (a drag can only be going on then);
                 // the rest of the time clicks at the top of the screen go to the window under it
                 bool held = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000;
+                static bool fast = true;   // (30 ms only while a button is held, when a drag can be going on; else 250 ms)
+                if (held != fast) { fast = held; SetTimer(hwnd, kTimerDropPoll, held ? 30 : 250, nullptr); }
                 bool takes = held && DropTopOn();
                 if (takes != g_dropStripTakes) {
                     g_dropStripTakes = takes;
@@ -19039,7 +19173,6 @@ void DestroyDropWindows() {
     FreeDropSurface();
     FreeDropGlass();
     g_dropTitleFmt.Reset(); g_dropSubFmt.Reset(); g_dropGlyphFmt.Reset(); g_dropBigFmt.Reset();
-    if (g_dropRecycleThread) { WaitForSingleObject(g_dropRecycleThread, INFINITE); CloseHandle(g_dropRecycleThread); g_dropRecycleThread = nullptr; }
 }
 // After the settings change: the strip comes or goes with the option (and the shelf takes the chosen look)
 void UpdateDropWindows() {
@@ -19332,17 +19465,19 @@ struct IAsyncActionMin : IInspectable {
 constexpr IID kIidStatics = {0x433A0B5F, 0xC007, 0x4788, {0x90, 0xF2, 0x08, 0x14, 0x3D, 0x92, 0x25, 0x99}};
 constexpr IID kIidDocument = {0xAC7EBEDD, 0x80FA, 0x4089, {0x84, 0x6E, 0x81, 0xB7, 0x7F, 0xF5, 0xA8, 0x6C}};
 constexpr IID kIidRandomAccessStream = {0x905A0FE1, 0xBC53, 0x11DF, {0x8C, 0x49, 0x00, 0x1E, 0x4F, 0xC6, 0x86, 0xDA}};
-// Waits for an operation (a few seconds at most): true when it ended well
+std::atomic<bool> g_stop{false};   // unload: the page being made is given up
+// Waits for an operation (on the worker; a few seconds at most): true when it ended well
 bool Done(IInspectable* op) {
     ComPtr<quickradio::IAsyncInfoMin> info;
     if (!op || FAILED(op->QueryInterface(quickradio::kIidAsyncInfo, (void**)info.GetAddressOf()))) return false;
     int status = 0;
-    for (int i = 0; i < 400 && SUCCEEDED(info->get_Status(&status)) && status == 0; i++) Sleep(5);   // up to 2 s
+    for (int i = 0; i < 1000 && !g_stop && SUCCEEDED(info->get_Status(&status)) && status == 0; i++) Sleep(5);   // up to 5 s
     if (status == 0) info->Cancel();
     return status == 1;
 }
-// The first page as a picture (PNG) for WIC; false: not a PDF Windows can read (or protected by a password)
-bool FirstPage(const std::wstring& path, IWICImagingFactory* wic, ComPtr<IWICBitmapDecoder>& dec) {
+// The first page as a PNG (made on a worker thread: the launcher never waits for it); false: not a PDF Windows can read
+// (or protected by a password)
+bool FirstPagePng(const std::wstring& path, std::vector<BYTE>& png) {
     using GetFactory_t = HRESULT(WINAPI*)(HSTRING, REFIID, void**);
     using Activate_t = HRESULT(WINAPI*)(HSTRING, IInspectable**);
     using MakeString_t = HRESULT(WINAPI*)(PCWSTR, UINT32, HSTRING_HEADER*, HSTRING*);
@@ -19379,9 +19514,61 @@ bool FirstPage(const std::wstring& path, IWICImagingFactory* wic, ComPtr<IWICBit
     if (FAILED(static_cast<IAsyncActionMin*>(action.Get())->GetResults())) return false;   // (the action is an IAsyncAction)
     ComPtr<IStream> stream;
     if (FAILED(CreateStreamOverRandomAccessStream(mem.Get(), IID_PPV_ARGS(&stream)))) return false;
+    STATSTG st{};
+    if (FAILED(stream->Stat(&st, STATFLAG_NONAME)) || !st.cbSize.QuadPart || st.cbSize.QuadPart > (64u << 20)) return false;
     LARGE_INTEGER zero{};
     stream->Seek(zero, STREAM_SEEK_SET, nullptr);
-    return SUCCEEDED(wic->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnLoad, &dec));
+    png.resize((size_t)st.cbSize.QuadPart);
+    ULONG read = 0;
+    if (FAILED(stream->Read(png.data(), (ULONG)png.size(), &read)) || read != png.size()) { png.clear(); return false; }
+    return true;
+}
+// Pages made (the last few PDFs): the path, and its PNG (empty: being made, or it couldn't be)
+struct Page { std::wstring path; std::vector<BYTE> png; bool done = false; };
+[[clang::no_destroy]] std::vector<Page> g_pages;   // (the launcher's thread only)
+std::vector<HANDLE> g_threads;
+constexpr UINT WM_APP_PDFPAGE = WM_APP + 26;   // lParam: Page* made by the worker (the launcher takes it)
+DWORD WINAPI Thread(void* param) {
+    std::unique_ptr<Page> page((Page*)param);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (!FirstPagePng(page->path, page->png)) page->png.clear();
+    if (SUCCEEDED(com)) CoUninitialize();
+    page->done = true;
+    HWND w = g_wnd;
+    if (!g_stop && w && PostMessageW(w, WM_APP_PDFPAGE, 0, (LPARAM)page.get())) page.release();
+    return 0;
+}
+// The page if it's made (true, png empty when it couldn't be); else it is asked for and false
+bool Get(const std::wstring& path, const std::vector<BYTE>** png) {
+    for (auto& p : g_pages) if (!_wcsicmp(p.path.c_str(), path.c_str())) { *png = &p.png; return p.done; }
+    std::erase_if(g_threads, [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h);
+        return true;
+    });
+    if (g_pages.size() >= 8) g_pages.erase(g_pages.begin());
+    g_pages.push_back({path, {}, false});
+    if (g_threads.size() < 3 && !g_stop) {
+        auto* job = new Page{path, {}, false};
+        if (HANDLE t = CreateThread(nullptr, 0, Thread, job, 0, nullptr)) g_threads.push_back(t);
+        else { delete job; g_pages.back().done = true; }
+    } else g_pages.back().done = true;   // (too many being made: no page this time)
+    *png = &g_pages.back().png;
+    return g_pages.back().done;
+}
+// A page made by the worker: kept; true when a preview of that file is open (it is shown again with the page)
+bool Took(Page* made) {
+    std::unique_ptr<Page> page(made);
+    for (auto& p : g_pages)
+        if (!_wcsicmp(p.path.c_str(), page->path.c_str())) { p.png = std::move(page->png); p.done = true; return true; }
+    return false;
+}
+// At unload: the workers end (they run code from this module), and the pages go
+void Free() {
+    g_stop = true;
+    for (HANDLE h : g_threads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
+    g_threads.clear();
+    std::vector<Page>().swap(g_pages);
 }
 }  // namespace pdfpage
 
@@ -19427,16 +19614,18 @@ bool LoadPreviewPicture(const std::wstring& path, const ClipImage* mem, float s,
             !shellImage(SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, (LONG)std::lround(128 * s), (LONG)std::lround(128 * s)))
             return false;
     } else if (mem) {
-        if (FAILED(wic->CreateBitmapFromMemory(mem->w, mem->h, GUID_WICPixelFormat32bppBGR, mem->w * 4, (UINT)(mem->bgra.size() * 4),
-                                               (BYTE*)mem->bgra.data(), &memory)))
-            return false;
-        source = memory;
+        source = ClipImageSource(*mem, wic.Get());   // (decoded from its PNG)
+        if (!source) return false;
     } else if (SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
                SUCCEEDED(dec->GetFrame(0, &frame))) {
         source = frame;
-    } else if (ToLower(PathFindExtensionW(path.c_str())) == L".pdf" && pdfpage::FirstPage(path, wic.Get(), dec) &&
-               SUCCEEDED(dec->GetFrame(0, &frame))) {
-        source = frame;   // a PDF: its first page
+    } else if (const std::vector<BYTE>* page = nullptr; ToLower(PathFindExtensionW(path.c_str())) == L".pdf" && pdfpage::Get(path, &page) &&
+               !page->empty()) {
+        ComPtr<IWICStream> pageStream;   // a PDF: its first page (made on a worker; shown again once it's made)
+        if (FAILED(wic->CreateStream(&pageStream)) || FAILED(pageStream->InitializeFromMemory((BYTE*)page->data(), (DWORD)page->size())) ||
+            FAILED(wic->CreateDecoderFromStream(pageStream.Get(), nullptr, WICDecodeMetadataCacheOnLoad, &dec)) || FAILED(dec->GetFrame(0, &frame)))
+            return false;
+        source = frame;
         thumbnail = true;
     } else if (!shellImage(SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK, (LONG)maxW, (LONG)maxH)) {
         return false;   // not a picture and no thumbnail (documents, presentations... without one): no preview
@@ -19808,8 +19997,9 @@ bool Open(const std::wstring& path) {
     Close();
     CLSID clsid;
     if (!HandlerFor(path, clsid)) return false;
-    HRESULT hr = CoCreateInstance(clsid, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&handler));   // (Office's run in their own process)
-    if (FAILED(hr)) hr = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&handler));
+    // Only in its own process (prevhost.exe, as File Explorer hosts them): a previewer that crashes or hangs never takes
+    // Explorer with it. One that can't run that way: no preview
+    HRESULT hr = CoCreateInstance(clsid, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&handler));
     if (FAILED(hr) || !handler) { Wh_Log(L"Document: no previewer (%08X)", (unsigned)hr); handler.Reset(); return false; }
     ComPtr<IInitializeWithFile> withFile;
     ComPtr<IInitializeWithStream> withStream;
@@ -19853,7 +20043,23 @@ bool Open(const std::wstring& path) {
 // Keeps the window over pic (in owner's coordinates), or hides it while the picture moves or is out of sight
 // Keeps the window over pic (in owner's coordinates), only its part inside vis (the list's visible band: it scrolls
 // with the list, cut where the list is), or hides it while the picture moves
+// Where the previewer goes, asked while a frame is drawn: done after it (the previewer's calls go to another process,
+// and a frame must not wait for them nor let other messages run in its middle)
+struct PlaceAsk { HWND owner; D2D1_RECT_F pic; bool show; float s; D2D1_RECT_F vis; };
+PlaceAsk g_ask;
+bool g_askPosted;
+constexpr UINT WM_APP_DOCPLACE = WM_APP + 25;
+void PlaceNow(HWND owner, const D2D1_RECT_F& pic, bool show, float s, D2D1_RECT_F vis);
 void Place(HWND owner, const D2D1_RECT_F& pic, bool show, float s, D2D1_RECT_F vis = D2D1::RectF(-1e6f, -1e6f, 1e6f, 1e6f)) {
+    if (!wnd || !handler) return;
+    g_ask = {owner, pic, show, s, vis};
+    if (!g_askPosted && g_wnd) g_askPosted = PostMessageW(g_wnd, WM_APP_DOCPLACE, 0, 0);
+}
+void PlacePending() {   // (the launcher's window, after the frame)
+    g_askPosted = false;
+    PlaceNow(g_ask.owner, g_ask.pic, g_ask.show, g_ask.s, g_ask.vis);
+}
+void PlaceNow(HWND owner, const D2D1_RECT_F& pic, bool show, float s, D2D1_RECT_F vis) {
     if (!wnd || !handler) return;
     if (!show || !owner || !IsWindowVisible(owner)) { Hide(); return; }
     RECT wr;
@@ -20249,6 +20455,30 @@ bool StartVideoWidget(const std::wstring& path) {
     StartFrames();
     return true;
 }
+// A PDF's first page is ready (made on a worker): the previews of that file showing its thumbnail meanwhile show it
+void PdfPageReady(const std::wstring& path) {
+    const Layout& L = g_layout;
+    float s = L.scale;
+    if (g_pv.open && !g_pv.video && !_wcsicmp(g_pv.path.c_str(), path.c_str()) && LoadPreviewPicture(path, nullptr, PreviewGeometry().s)) {
+        g_pvBitmap.Reset(); FreeSurfaceFor(g_pvSurf);
+        DrawPreview();
+    }
+    if (g_rowExpandOpen && !g_rowIsVideo && !_wcsicmp(g_rowExpandPath.c_str(), path.c_str()) &&
+        LoadPreviewPicture(path, nullptr, s, std::max(80 * s, L.cellWidth - 24 * s), 300 * s)) {
+        g_rxPixels = std::move(g_pv.pixels); g_rxW = g_pv.pw; g_rxH = g_pv.ph;
+        g_rxBitmap.Reset();
+        UpdateRowExpand();
+    }
+    if (g_wg.active && g_wg.kind == 2 && !_wcsicmp(g_wg.path.c_str(), path.c_str())) {
+        float pillW = std::round(g_settings.siriPillW * s), top = L.search.top;
+        float maxW = std::min(pillW, 560 * s) - 28 * s, maxH = L.height - top - kWgHead * s - 40 * s - 34 * s;
+        if (maxW >= 80 * s && maxH >= 80 * s && LoadPreviewPicture(path, nullptr, s, maxW, maxH)) {
+            g_wg.pixels = std::move(g_pv.pixels); g_wg.pw = g_pv.pw; g_wg.ph = g_pv.ph;
+            g_wgBitmap.Reset();
+        }
+    }
+    StartFrames();
+}
 // A picture of the Drop opened under its own row (a click on it, or on its row, closes it; another picture moves it)
 bool ToggleRowPicture(const std::wstring& key, const std::wstring& path) {
     if (g_rowExpandKey == key && g_rowExpandOpen) { g_rowExpandOpen = false; StartFrames(); return true; }
@@ -20321,9 +20551,15 @@ void OnClipboardUpdate() {
     g_clipHistory.insert(g_clipHistory.begin(), text);
     g_clipTimes[text] = Now();
     // Only the newest pictures stay (each one can take megabytes)
-    size_t pictures = 0;
+    size_t pictures = 0, bytes = 0;   // (newest first: the older ones go past the count or the total size)
     for (size_t k = 0; k < g_clipHistory.size();) {
-        if (IsClipImage(g_clipHistory[k]) && ++pictures > kClipImagesMax) { g_clipTimes.erase(g_clipHistory[k]); g_clipHistory.erase(g_clipHistory.begin() + k); }
+        bool drop = false;
+        if (IsClipImage(g_clipHistory[k])) {
+            const ClipImage* im = FindClipImage(g_clipHistory[k]);
+            bytes += im ? im->png.size() : 0;
+            drop = ++pictures > kClipImagesMax || (pictures > 1 && bytes > kClipImagesBytesMax);
+        }
+        if (drop) { g_clipTimes.erase(g_clipHistory[k]); g_clipHistory.erase(g_clipHistory.begin() + k); }
         else k++;
     }
     TrimClipHistory((size_t)std::max(0, g_settings.clipMax));
@@ -21736,7 +21972,7 @@ HRESULT SetMicrophone(ISpRecognizer* rec, IUnknown* fallback) {
     return rec->SetInput(fallback, TRUE);
 }
 // Listens until stopped; true: its audio stopped or stalled, to be started again
-bool Listen() {
+bool Listen(HANDLE stop) {
     HRESULT hr;
     ComPtr<ISpObjectTokenCategory> cat;
     if (FAILED(hr = CoCreateInstance(kClsidCategory, nullptr, CLSCTX_ALL, __uuidof(ISpObjectTokenCategory), (void**)cat.GetAddressOf())) ||
@@ -21795,7 +22031,7 @@ bool Listen() {
     }
     // Events; every 20 s a look at the audio: when it stopped or stalls (the microphone went away or another program
     // took it), the listener starts again
-    HANDLE waits[2] = {g_stop, ctx->GetNotifyEventHandle()};
+    HANDLE waits[2] = {stop, ctx->GetNotifyEventHandle()};
     ULONGLONG lastPos = 0;
     int sounds = 0, others = 0;
     for (;;) {
@@ -21871,27 +22107,56 @@ bool Listen() {
     rec->SetRecoState(SPRST_INACTIVE);
     return false;
 }
-DWORD WINAPI Thread(void*) {
+// The listener's thread: its own stop event comes as its parameter (it closes it), so a stopped thread never sees
+// the event of the next one
+DWORD WINAPI Thread(void* param) {
+    HANDLE stop = (HANDLE)param;
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    for (int tries = 0; Listen() && tries < 30; tries++)   // (started again when its audio stops; not forever)
-        if (WaitForSingleObject(g_stop, 2000) == WAIT_OBJECT_0) break;
+    for (int tries = 0; tries < 30; tries++) {   // (started again when its audio stops; not in a loop forever)
+        ULONGLONG began = GetTickCount64();
+        if (!Listen(stop)) break;
+        if (GetTickCount64() - began > 600000) tries = 0;   // (it listened a while: a sleep or a new microphone, not a fault)
+        if (WaitForSingleObject(stop, 2000) == WAIT_OBJECT_0) break;
+    }
     if (SUCCEEDED(com)) CoUninitialize();
+    CloseHandle(stop);
     return 0;
 }
+std::vector<HANDLE> g_stopped;   // threads told to stop, not waited for yet (joined at unload, or once they ended)
+void ForgetEnded() {
+    std::erase_if(g_stopped, [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h);
+        return true;
+    });
+}
+// Told to stop (it ends within a moment: its waits watch the event); never waited for here, on the launcher's thread
 void Stop() {
     if (!g_thread) return;
     SetEvent(g_stop);
-    WaitForSingleObject(g_thread, 8000);
-    CloseHandle(g_thread); CloseHandle(g_stop);
+    CloseHandle(g_stop);   // (the thread has its own copy)
+    g_stopped.push_back(g_thread);
     g_thread = g_stop = nullptr;
 }
-// On while the option (and the voice search) is: started or stopped to match
+// At unload: every listener thread has ended (they run code from this module)
+void Join() {
+    Stop();
+    for (HANDLE h : g_stopped) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
+    g_stopped.clear();
+}
+// On while the option (and the voice search) is: started or stopped to match (one that gave up is started again)
 void Update() {
+    ForgetEnded();
+    if (g_thread && WaitForSingleObject(g_thread, 0) == WAIT_OBJECT_0) { CloseHandle(g_thread); CloseHandle(g_stop); g_thread = g_stop = nullptr; }
     bool want = g_settings.voiceSearch && g_settings.heySiri;
     if (want == (g_thread != nullptr)) return;
     if (!want) { Stop(); return; }
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_thread = g_stop ? CreateThread(nullptr, 0, Thread, nullptr, 0, nullptr) : nullptr;
+    HANDLE mine = nullptr;
+    if (g_stop && DuplicateHandle(GetCurrentProcess(), g_stop, GetCurrentProcess(), &mine, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        g_thread = CreateThread(nullptr, 0, Thread, mine, 0, nullptr);
+        if (!g_thread) CloseHandle(mine);
+    }
     if (!g_thread && g_stop) { CloseHandle(g_stop); g_stop = nullptr; }
 }
 double g_lastAt = -10;
@@ -24562,7 +24827,7 @@ void CfgJumpTo(PCWSTR key) {
     ComputeLayout(); Render(); StartFrames();
 }
 // ---------- What's new: once after installing or updating, the launcher opens with a card of the news ----------
-constexpr PCWSTR kModVersion = L"2.0.0";
+constexpr PCWSTR kModVersion = WH_MOD_VERSION;   // (@version, given by Windhawk)
 constexpr UINT_PTR kTimerWhatsNew = 48;
 void Open();
 void Close();
@@ -24586,7 +24851,7 @@ void MaybeShowWhatsNew() {
     if (!g_shown || g_closing) return;
     if (g_wnd) SetForegroundWindow(g_wnd);
     std::wstring text = std::wstring(CfgT(L"What's new in Siri Plus 2.0", L"Novidades da Siri Plus 2.0")) + L"\n\n" +
-        CfgT(L"\u2022 Talk to Siri: the microphone, Alt+Space or \u201CHey Siri\u201D\n"
+        CfgT(L"\u2022 Talk to Siri: the microphone, a shortcut you choose or \u201CHey Siri\u201D\n"
              L"\u2022 Open, close and switch apps, folders and files by voice\n"
              L"\u2022 Timers and reminders, with notifications\n"
              L"\u2022 Music: pause, next, previous\n"
@@ -24595,7 +24860,7 @@ void MaybeShowWhatsNew() {
              L"\u2022 New Smoke glass theme\n\n"
              L"With the voice on, the microphone takes the \u22EF button's place: right-click it to reach the settings.\n"
              L"The Help shows everything step by step, even how to create the free Groq key for the voice.",
-             L"\u2022 Fale com a Siri: o microfone, Alt+Espa\u00E7o ou \u201CHey Siri\u201D\n"
+             L"\u2022 Fale com a Siri: o microfone, um atalho que voc\u00EA escolhe ou \u201CHey Siri\u201D\n"
              L"\u2022 Abra, feche e alterne apps, pastas e arquivos por voz\n"
              L"\u2022 Timers e lembretes, com notifica\u00E7\u00F5es\n"
              L"\u2022 M\u00FAsica: pausar, pr\u00F3xima, anterior\n"
@@ -25590,6 +25855,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_APP_VOICE: OnVoiceResult((VoiceResult*)lParam); return 0;
         case WM_APP_CHAT: OnChatReply((ChatReplyMsg*)lParam); return 0;
         case aitts::WM_APP_TTS: aitts::OnResult((aitts::Result*)lParam); return 0;
+        case docpv::WM_APP_DOCPLACE: docpv::PlacePending(); return 0;   // (the document previewer, placed after the frame)
+        case pdfpage::WM_APP_PDFPAGE: {   // a PDF's first page, made on a worker: an open preview of it shows it now
+            std::wstring path = ((pdfpage::Page*)lParam)->path;
+            if (!pdfpage::Took((pdfpage::Page*)lParam)) return 0;
+            PdfPageReady(path);
+            return 0;
+        }
         case WM_APP_VOICETEST: {   // Help → Test voice: a step done (1), or the result (0: shown in the same window)
             if (wParam == 1) {
                 if (vtest::g_showing && g_alert.active) { g_alert.body = vtest::Body(); Render(); }
@@ -25665,10 +25937,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 else OpenPreviewedFile(g_vid.path);
             }
             return 0;
-        case WM_APP_DROPRECYCLED: if (g_shown && g_siriTab == 2) RefreshTabItems(false); return 0;   // (deleted files leave the Drop)
         case WM_TIMER:
             if (wParam == kTimerReminder && hwnd == g_wnd) { reminders::Fire(); return 0; }
             if (wParam == kTimerReminderSay && hwnd == g_wnd) { reminders::SayNow(); return 0; }
+            if (wParam == kTimerDropRecycled && hwnd == g_wnd) {   // (deleted files leave the Drop)
+                if (DropRecycleEnded(false) && g_shown && g_siriTab == 2) RefreshTabItems(false);
+                return 0;
+            }
             if (wParam == kTimerWhatsNew && hwnd == g_wnd) { KillTimer(hwnd, kTimerWhatsNew); MaybeShowWhatsNew(); return 0; }
             if (wParam == timertoast::kTick && hwnd == g_wnd) { timertoast::Update(); return 0; }
             if (wParam == kTimerFrame) OnFrame();
@@ -25698,13 +25973,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             }
             else if (wParam == kTimerVoiceIdle) VoiceTypingIdle();
             else if (wParam == kTimerVoiceStop) { KillTimer(hwnd, kTimerVoiceStop); EndVoiceTyping(); }
-            else if (wParam == kTimerVoiceHide) HideVoicePanel();
-            else if (wParam == kTimerVoiceShow) {
-                static int waits;
-                KillTimer(hwnd, kTimerVoiceShow);
-                if (!g_voiceTyping && VoicePanelShown() && ++waits < 6) SetTimer(hwnd, kTimerVoiceShow, 500, nullptr);   // (still closing: later)
-                else { waits = 0; if (!g_voiceTyping) RestoreVoicePanel(); }
-            }
             else if (wParam == kTimerVoiceGone) DropVoiceField();
             else if (wParam == kTimerLongPress) {
                 KillTimer(hwnd, kTimerLongPress);
@@ -26452,6 +26720,22 @@ HANDLE g_readyEvent;
 
 DWORD WINAPI StartThread(void*) {
     DeletePhoneLeftovers();   // (copies of Phone Link's database from a read that was cut short)
+    RemoveClipImageFiles();   // (pictures dragged out before Explorer last closed)
+    toast::Free();            // (the notifications' name, left by an Explorer that closed: written again when needed)
+    {   // (an earlier version kept them in %TEMP%\Siri Plus)
+        WCHAR tmp[MAX_PATH];
+        if (GetTempPathW(MAX_PATH, tmp)) {
+            std::wstring old = std::wstring(tmp) + L"Siri Plus";
+            WIN32_FIND_DATAW fd;
+            HANDLE f = FindFirstFileW((old + L"\\*.png").c_str(), &fd);
+            if (f != INVALID_HANDLE_VALUE) {
+                do DeleteFileW((old + L"\\" + fd.cFileName).c_str());
+                while (FindNextFileW(f, &fd));
+                FindClose(f);
+            }
+            RemoveDirectoryW(old.c_str());
+        }
+    }
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); OleInitialize(nullptr);
     LoadSettings(); LoadFolders(); LoadCustomTabs(); LoadBuiltinTabs(); LoadCustomIcons();
     LoadSearchHistory(); LoadLaunchCounts(); LoadDropItems();
@@ -26507,23 +26791,26 @@ DWORD WINAPI StartThread(void*) {
     g_frameTimer = false;
     GhStopThreads();   // the icon gallery threads run code from this module
     QuickWaitThreads();   // so do the quick actions' workers
-    if (g_dropRecycleThread) { WaitForSingleObject(g_dropRecycleThread, INFINITE); CloseHandle(g_dropRecycleThread); g_dropRecycleThread = nullptr; }   // runs SHFileOperation from this module
+    DropRecycleEnded(true);   // (deletes still on Windows' confirmation: left to finish by themselves, no code of the mod on them)
     g_voiceCancel = true;   // ...and the microphone's
     netcancel::AbortAll();   // (the requests going on stop now: their threads end quickly)
-    heysiri::Stop();   // (it runs code from this module)
+    heysiri::Join();   // (it runs code from this module)
     tts::Free();       // (the voice: stopped and let go, on this thread, before COM goes)
     aitts::Wait();     // (the AI voice's requests: cancelled above, their threads end)
     vtest::g_cancel = true;   // (Help's voice test: its recording stops, its key check was cancelled above)
-    if (g_voiceTestThread) { WaitForSingleObject(g_voiceTestThread, 10000); CloseHandle(g_voiceTestThread); g_voiceTestThread = nullptr; }
+    if (g_voiceTestThread) { WaitForSingleObject(g_voiceTestThread, INFINITE); CloseHandle(g_voiceTestThread); g_voiceTestThread = nullptr; }
     {
         MSG tm;
         while (PeekMessageW(&tm, nullptr, aitts::WM_APP_TTS, aitts::WM_APP_TTS, PM_REMOVE)) delete (aitts::Result*)tm.lParam;
     }
-    if (g_voiceThread) { VoiceAsk(3); WaitForSingleObject(g_voiceThread, 10000); CloseHandle(g_voiceThread); g_voiceThread = nullptr; }
+    if (g_voiceThread) { VoiceAsk(3); WaitForSingleObject(g_voiceThread, INFINITE); CloseHandle(g_voiceThread); g_voiceThread = nullptr; }
     if (g_voiceWake) { CloseHandle(g_voiceWake); g_voiceWake = nullptr; }
-    RestoreVoicePanel();   // (voice typing's panel as it was)
-    if (aivoice::g_warmThread) { WaitForSingleObject(aivoice::g_warmThread, 8000); CloseHandle(aivoice::g_warmThread); aivoice::g_warmThread = nullptr; }
-    for (HANDLE h : g_chatThreads) { WaitForSingleObject(h, 30000); CloseHandle(h); }   // (they run code from this module)
+    if (aivoice::g_warmThread) {
+        WaitForSingleObject(aivoice::g_warmThread, INFINITE);
+        CloseHandle(aivoice::g_warmThread);
+        aivoice::g_warmThread = nullptr;
+    }
+    for (HANDLE h : g_chatThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (they run code from this module)
     g_chatThreads.clear();
     {
         MSG cm;
@@ -26535,7 +26822,12 @@ DWORD WINAPI StartThread(void*) {
         while (PeekMessageW(&vm, nullptr, WM_APP_VOICE, WM_APP_VOICE, PM_REMOVE)) delete (VoiceResult*)vm.lParam;
     }
     quickaudio::CloseMeters(); g_qsFormat.Reset();
-    for (HANDLE h : g_weatherThreads) { WaitForSingleObject(h, 15000); CloseHandle(h); }   // (they run code from this module)
+    for (HANDLE h : g_weatherThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
+    pdfpage::Free();   // (the PDF pages' workers: told to stop, then waited for)
+    {
+        MSG pm;
+        while (PeekMessageW(&pm, nullptr, pdfpage::WM_APP_PDFPAGE, pdfpage::WM_APP_PDFPAGE, PM_REMOVE)) delete (pdfpage::Page*)pm.lParam;
+    }   // (they run code from this module)
     g_weatherThreads.clear();
     {
         MSG wm;
@@ -26545,6 +26837,8 @@ DWORD WINAPI StartThread(void*) {
     g_rowIsVideo = false; g_rxBitmap.Reset(); VideoClose();
     if (g_mfStarted) { MFShutdown(); g_mfStarted = false; }
     g_wgSentence.Reset(); g_wgCity.Reset(); g_wgTemp.Reset(); g_wgSmall.Reset(); g_wgTiny.Reset(); g_wgTitle.Reset();
+    g_chatText.Reset(); g_chatSmall.Reset(); g_chatTitle.Reset(); g_chatInput.Reset();   // (the conversation card's formats)
+    g_pillTextFmt.Reset(); g_pillStroke.Reset();   // (the status pill's: the stroke keeps the Direct2D factory alive)
     {
         MSG vm;
         while (PeekMessageW(&vm, nullptr, WM_APP_VOICE, WM_APP_VOICE, PM_REMOVE)) delete (VoiceResult*)vm.lParam;
@@ -26560,6 +26854,9 @@ DWORD WINAPI StartThread(void*) {
     if (g_worker) { WaitForSingleObject(g_worker, INFINITE); CloseHandle(g_worker); g_worker = nullptr; }
     for (HANDLE h : g_fileThreadHandles) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // they run code from this module
     if (g_phoneThread) { WaitForSingleObject(g_phoneThread, INFINITE); CloseHandle(g_phoneThread); g_phoneThread = nullptr; }
+    g_phoneIconCache.clear();                  // (its icons: the phone's worker has ended)
+    std::vector<UINT32>().swap(g_rxPixels);    // (a picture-sized buffer)
+    g_voiceAiCfg = {};                         // (the copy of the AI key)
     std::vector<HANDLE>().swap(g_fileThreadHandles);
     UnregisterEvIpcClass();                              // Everything IPC reply windows are gone
     AcquireSRWLockExclusive(&g_extIconsLock);
