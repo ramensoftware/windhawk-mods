@@ -2,7 +2,7 @@
 // @id minimize-everywhere
 // @name Minimize everywhere
 // @description Create invisible, configurable click zones around your taskbar to show the desktop and restore your windows.
-// @version 1.9
+// @version 1.10
 // @author alisonrsrs
 // @github https://github.com/alisonrsrs
 // @homepage https://github.com/alisonrsrs/minimize-everywhere
@@ -28,6 +28,8 @@ This mod was designed to be used with [Windows 11 Taskbar Styler](https://windha
 The mod creates invisible buttons over your confirmed taskbar areas automatically, without another mod or a click-through setting. Use Windhawk's standard enable/disable control to activate or deactivate the mod.
 
 With the mod enabled in Windhawk:
+
+On first use, the area selector opens automatically once. Cancel or Esc closes it without activating new areas. It will not reopen automatically after cancellation, settings changes, or restarting Explorer. Use the selection shortcut below to open it again. Existing confirmed selections remain active when you cancel edits.
 
 1. Move the pointer to the monitor you want to configure and press **Ctrl + Alt + F8** to open the area selector. This is the default shortcut; you can change it in the mod's **Settings**.
 2. Drag a rectangle over each empty taskbar area you want to use. Selection is limited to the white taskbar frame, including its upper edge; blue outlines show the selected areas. Use **Enable on wallpaper** for clicks elsewhere on the desktop. Keep your selections away from taskbar icons, Start, search, the clock, and other controls.
@@ -751,6 +753,10 @@ static int GetDeviceCapsForHud() {
     ReleaseDC(nullptr, dc);
     return dpi;
 }
+static bool ShouldOpenFirstUsePicker() {
+    return !taskbarButtonAreasConfirmed &&
+           !Wh_GetIntValue(L"selectorShown", 0);
+}
 static void OpenPicker() {
     ClearTaskbarButtons();
     if (hud) {
@@ -798,6 +804,8 @@ static void OpenPicker() {
                           nullptr, instance, nullptr);
     if (!hud)
         return;
+    if (!Wh_SetIntValue(L"selectorShown", 1))
+        Wh_Log(L"Could not remember that the area selector was shown");
     SetLayeredWindowAttributes(hud, 0, 156, LWA_ALPHA);
     ShowWindow(hud, SW_SHOW);
     SetForegroundWindow(hud);
@@ -1361,7 +1369,7 @@ static DWORD WINAPI Run(void*) {
     if (registered && !previewRegistered)
         Wh_Log(L"Preview shortcut unavailable: %lu", GetLastError());
     UINT_PTR refreshTimer = registered ? SetTimer(nullptr, 0, 500, nullptr) : 0;
-    if (registered && !taskbarButtonAreasConfirmed)
+    if (registered && ShouldOpenFirstUsePicker())
         OpenPicker();
     else if (registered && options.previewAlwaysVisible)
         ShowPreview();
@@ -1375,8 +1383,6 @@ static DWORD WINAPI Run(void*) {
             LoadOptions();
             PublishClickConfiguration();
             ClearTaskbarButtons();
-            if (!taskbarButtonAreasConfirmed && !hud.load())
-                OpenPicker();
             RefreshTaskbarButtons();
             fullscreenBlocked = !options.allowFullscreen && FullscreenVisible();
             HidePreview();
