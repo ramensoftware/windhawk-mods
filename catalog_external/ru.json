@@ -854,6 +854,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
       }
     },
+    "kde-style-hot-corners": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796195314970,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796195314970,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Soham",
+        "compilerOptions": "-luser32 -lgdi32 -lshell32 -lole32 -loleaut32 -luuid -lshcore",
+        "description": "Trigger actions with animated indicators by resting the pointer in screen corners, inspired by KDE Plasma",
+        "github": "https://github.com/Soham-Barate",
+        "homepage": "https://github.com/Soham-Barate/kde-style-hot-corners",
+        "include": [
+          "windhawk.exe",
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "KDE-Style Hot Corners",
+        "version": "1.5.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8196",
+      "source": {
+        "sha256": "ba11cec25bdfc48b0439be7d973891e648c5b57e53ff74e6bd919af81f2cec3d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
+      }
+    },
     "lockscreen-background": {
       "details": {
         "defaultSorting": 0,

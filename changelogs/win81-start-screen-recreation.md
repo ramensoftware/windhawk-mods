@@ -1,3 +1,15 @@
+## 1.4.1 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/73d2e311ca4dc9c3a31b0e689b7cb03d9cdb4c7c/mods/win81-start-screen-recreation.wh.cpp))
+
+- Improved the Start screen layout and scaling
+- Improved the accuracy of tiles, icons and colors
+- Added more tile styles and live tile effects
+- Improved tile placement and dragging
+- Added support for pinning Settings
+- Added an optional custom keyboard shortcut
+- Updated the Start opening animation
+- Added optional presets
+- Applied changes to improve scrolling performance
+
 ## 1.3.0 ([Nov 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e8116310d764553d91ec584d0d34f2acbc9b0c28/mods/win81-start-screen-recreation.wh.cpp))
 
 - Added best-effort live tiles

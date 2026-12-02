@@ -2,12 +2,34 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T05:00:44.000Z</updated>
+    <updated>2026-12-02T07:04:20.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 8/8.1 Start Screen Recreation 1.4.1]]></title>
+        <id>https://windhawk.net/mods/win81-start-screen-recreation#73d2e311ca4dc9c3a31b0e689b7cb03d9cdb4c7c</id>
+        <link href="https://windhawk.net/mods/win81-start-screen-recreation"/>
+        <updated>2026-12-02T07:04:20.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Improved the Start screen layout and scaling</li>
+<li>Improved the accuracy of tiles, icons and colors</li>
+<li>Added more tile styles and live tile effects</li>
+<li>Improved tile placement and dragging</li>
+<li>Added support for pinning Settings</li>
+<li>Added an optional custom keyboard shortcut</li>
+<li>Updated the Start opening animation</li>
+<li>Added optional presets</li>
+<li>Applied changes to improve scrolling performance</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Notepad Pro 1.2.0]]></title>
         <id>https://windhawk.net/mods/notepad-pro#8c22863a92f04cd17161d0f50abf06d582668a39</id>
@@ -519,141 +541,6 @@ hide it completely to declutter the system tray.</p>
         <author>
             <name>Kitsune</name>
             <uri>https://github.com/AromaKitsune</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop App Groups 1.0]]></title>
-        <id>https://windhawk.net/mods/desktop-app-groups#73d4da63a09bbfdeeee1393f1885858f8f8aebe6</id>
-        <link href="https://windhawk.net/mods/desktop-app-groups"/>
-        <updated>2026-12-01T07:01:04.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop App Groups</h1>
-<p>Group your desktop icons into folders that work like Start menu folders.
-Drag one app onto another to make a group, then click the group (or just
-hover over it) to open it in a popup beside it. Your other desktop folders
-can open in the same popup too.</p>
-<p><img src="https://raw.githubusercontent.com/Markc719/desktop-app-groups/main/screenshot-popup.png" alt="A group open on the desktop"></p>
-<p><img src="https://raw.githubusercontent.com/Markc719/desktop-app-groups/main/screenshot-settings.png" alt="The group settings panel"></p>
-<p><img src="https://raw.githubusercontent.com/Markc719/desktop-app-groups/main/screenshot-list.png" alt="A folder in the list view"></p>
-<p><img src="https://raw.githubusercontent.com/Markc719/desktop-app-groups/main/screenshot-desktop.png" alt="Groups' icons on the desktop"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Make a group:</strong> drag an app onto another app, hold it there for a
-moment, and let go. The new group appears in that spot, and its icon
-shows a preview of the first four apps inside.</li>
-<li><strong>Open a group:</strong> click it, or with the hover option, just rest the mouse
-on it. A popup opens beside it with a blurred background, growing out of
-the group's icon like a Start menu folder. Click an app to launch it.
-Click elsewhere, press Esc, or click the group again to close it. A popup
-opened by hovering closes when the mouse moves away, unless you click
-inside it first.</li>
-<li><strong>Big groups and folders scroll:</strong> with the mouse wheel or the scroll bar.
-The popup shows up to 5 rows of icons (12 in the list view) and always
-fits on screen.</li>
-<li><strong>Icons or a list:</strong> show apps as a grid of icons, or as a list with each
-file's size.</li>
-<li><strong>Other folders too:</strong> turn on &quot;Open other desktop folders in the popup
-too&quot;, and any folder on your desktop opens in the same popup, with the
-same options. Their icons aren't changed.</li>
-<li><strong>Open in File Explorer:</strong> the folder button at the top of the popup opens
-the group as a normal folder window.</li>
-<li><strong>Add apps:</strong> drop more apps onto the group.</li>
-<li><strong>Rearrange apps:</strong> drag them around inside the popup. The group's icon
-shows the first four.</li>
-<li><strong>Take an app out:</strong> drag it past the edge of the popup, onto the desktop
-or anywhere else you can drop files. A group that's down to its last app
-is removed, and the app goes back where the group was.</li>
-<li><strong>Rename a group:</strong> click its name at the top of the popup, or press F2.</li>
-<li><strong>Right-click</strong> an app in the popup for its usual menu: Open file
-location, Pin to taskbar, Properties and so on. Shift+right-click shows
-extra options. Right-click the group's name for the group's own menu.</li>
-<li><strong>Colour-code groups:</strong> give a group a colour, from eight presets or any
-colour you pick. Its desktop icon and its popup are tinted to match, so
-groups are easy to tell apart at a glance.</li>
-<li><strong>Group settings:</strong> the gear button next to the group's name opens a panel
-with the view (icons or list), apps per row, icon size, spacing between
-icons (compact, normal or roomy), app names, colour, sort order (your
-arrangement or A to Z), and whether a group is removed when one app is
-left. Each can be set for that group or for all groups.</li>
-<li><strong>In your language:</strong> the popup, its settings panel and this mod's
-settings are translated into Chinese (Simplified and Traditional), Dutch,
-English, French, German, Italian, Japanese, Korean, Polish, Portuguese
-(Brazil), Russian, Spanish, Turkish and Ukrainian. It follows Windows'
-display language, or you can pick one in the Settings tab. Corrections from
-native speakers are welcome on the mod's GitHub page.</li>
-<li><strong>High contrast themes:</strong> the popup uses the theme's colours and a clear
-outline.</li>
-</ul>
-<h2>How groups are stored</h2>
-<p>A group is an ordinary folder on your desktop with your shortcuts in it, so
-if you uninstall the mod, nothing is lost. Inside it are two hidden files
-that Windows needs to show the group's icon: the icon itself and a
-<code>desktop.ini</code> that points to it.</p>
-<p>The mod's own data for each group (that it's a group, your app order and
-the group's own settings) is kept in Windhawk's storage on this PC. If you'd
-like groups to keep that data when your desktop is synced to another PC,
-copied or backed up, turn on &quot;Keep group data inside the group folders&quot; in
-the Settings tab: it's then kept in each group's <code>desktop.ini</code> instead (see
-the setting's description for the side effects).</p>
-<h2>Uninstalling</h2>
-<p>Groups are normal folders, so they stay on your desktop with your shortcuts
-in them. Each one keeps what Windows needs to show its custom icon: its last
-group icon, the hidden <code>desktop.ini</code> and <code>group-icon-....ico</code> files inside
-it, and the folder's read-only flag (which, for folders, only tells Windows
-to look for a <code>desktop.ini</code>; it doesn't make anything read-only). If you
-turned on &quot;Keep group data inside the group folders&quot;, each <code>desktop.ini</code>
-also still has the group's app order and settings.</p>
-<p>To turn a group back into a plain folder, either move the shortcuts out and
-delete the folder, or:</p>
-<ol>
-<li>Right-click the group, then Properties, then Customize, then Change Icon,
-and click Restore Defaults.</li>
-<li>In File Explorer, turn on View, then Show, then Hidden items, open the
-folder, and delete <code>desktop.ini</code> and the <code>group-icon-....ico</code> file.</li>
-</ol>
-<h2>Tips</h2>
-<ul>
-<li>Ctrl+click a group to select it without opening it. Right-click it for
-the usual folder menu, including Open to see it as a normal folder.</li>
-<li>Ctrl+Z on the desktop undoes creating or renaming a group.</li>
-<li>With &quot;Auto arrange icons&quot; turned on (right-click the desktop, then View),
-Windows decides where icons go, so new groups appear in the next free spot.</li>
-<li>Some installers put shortcuts on the shared Public desktop, for all users.
-Moving one of those into a group needs administrator permission, and
-Windows will ask for it.</li>
-</ul>
-<h2>Settings</h2>
-<p>In this Settings tab:</p>
-<ul>
-<li><strong>Language:</strong> the same as Windows (the default), or any of the languages
-above.</li>
-<li><strong>How to create a group:</strong> hover over an icon for a moment before
-dropping (the default), hold Shift while dropping, or always.</li>
-<li><strong>Hover time</strong> for the hover option.</li>
-<li><strong>Open groups with</strong> a single click (the default, like the Start menu), a
-double-click (like normal folders), or hovering, with its own <strong>hover
-time</strong>.</li>
-<li><strong>Open other desktop folders in the popup too:</strong> off by default. Folders
-that aren't groups only ever have their popup settings and order kept in
-Windhawk's storage; the mod never writes into them.</li>
-<li><strong>Blurred popup background.</strong> The popup uses a solid background if
-Windows' Transparency effects setting is off, or with a high contrast
-theme.</li>
-<li><strong>Background colour strength:</strong> how see-through the blurred background is.</li>
-<li><strong>Rows before scrolling:</strong> how many rows of icons (5 by default) and of
-the list view (12) the popup shows before it scrolls.</li>
-<li><strong>Animation length:</strong> how long the popup takes to open (200 milliseconds
-by default; closing takes three quarters of that).</li>
-<li><strong>Animate the popup</strong> when it opens and closes.</li>
-<li><strong>Keep group data inside the group folders:</strong> off by default. Turn it on
-if your desktop is synced between PCs (for example with OneDrive) and you
-want your groups to stay groups everywhere.</li>
-</ul>
-<p>Layout and behaviour settings for groups are in each popup's gear panel.</p>
-<p>Made for Windows 11.</p>
-]]></content>
-        <author>
-            <name>Markc719</name>
-            <uri>https://github.com/Markc719</uri>
         </author>
     </entry>
 </feed>
