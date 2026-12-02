@@ -7,6 +7,7 @@
 // @include           explorer.exe
 // @architecture      x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lwindowsapp -luser32
+// @github         [https://github.com/F1xBoy](https://github.com/F1xBoy)
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -1975,7 +1976,7 @@ int WINAPI TaskbarFrame_MeasureOverride_Hook(void* pThis, uint64_t availableSize
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
         {
             {
                 LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerMoved(void *))"
@@ -1999,7 +2000,7 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             true
         },
     };
-    if (!HookSymbols(module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks))) {
+    if (!HookSymbols(module, taskbarViewDllHooks, ARRAYSIZE(taskbarViewDllHooks))) {
         Wh_Log(L"DockAnimation: HookSymbols failed.");
         return false;
     }
