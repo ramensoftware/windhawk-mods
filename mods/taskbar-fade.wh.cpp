@@ -27,14 +27,16 @@ This mod is designed to prevent OLED burn-in and reduce visual distractions by l
 * **Customization:** Settings available for fade speed, transparency levels, and timeout duration.
 
 ### Configuration
-* **Default Transparency:** The opacity level when the taskbar is dimmed (0-100%).
+* **Default Transparency:** How transparent the taskbar is when dimmed (0% = solid, 100% = invisible).
 * **Hover Fade Delay:** Milliseconds to wait after the cursor leaves the taskbar before the dim fade begins.
 * **Per-Monitor Hover Wake:** If checked, hovering wakes only the hovered monitor's taskbar instead of all monitors simultaneously.
 * **Enable Idle Hiding:** Check this to make the taskbar vanish completely after a timeout.
 * **Smart Idle:** If checked, idle hiding is disabled when any window is open/focused.
 * **Hide Desktop Icons:** If checked, desktop icons will also vanish when idle.
 * **Idle Timeout:** Seconds of inactivity before the taskbar hides.
-* **Fade Speed:** Duration of the fade animation in milliseconds.
+* **Wake/Dim Speed:** Duration of the hover wake and dim animations in milliseconds.
+* **Idle Fade Speed:** Duration of the fade-out animation when entering idle hiding in milliseconds.
+* **Animation Smoothness (FPS):** Target frame rate for fade animations (15-120 FPS).
 
 */
 // ==/WindhawkModReadme==
@@ -43,7 +45,7 @@ This mod is designed to prevent OLED burn-in and reduce visual distractions by l
 /*
 - DimTransparency: 50
   $name: Default Transparency (%)
-  $description: How see-through the bar is when active. (0=Solid, 100=Invisible).
+  $description: How see-through the bar is when dimmed. (0=Solid, 100=Invisible).
 - HoverFadeDelay: 0
   $name: Hover Fade Delay
   $description: Time (milliseconds) to wait after leaving the taskbar before beginning the dim fade.
@@ -79,6 +81,7 @@ This mod is designed to prevent OLED burn-in and reduce visual distractions by l
 #include <chrono>
 #include <cmath>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -86,7 +89,7 @@ This mod is designed to prevent OLED burn-in and reduce visual distractions by l
 
 // Global Coordination
 std::atomic<bool> g_stopThread(false);
-std::thread g_workerThread;
+[[clang::no_destroy]] std::optional<std::thread> g_workerThread;
 std::mutex g_settingsMutex;
 std::atomic<bool> g_weHidIcons(false); // Tracks if we were the ones who hid the icons
 
@@ -615,15 +618,16 @@ void WorkerLoop() {
 BOOL WhTool_ModInit() {
     LoadSettings();
     g_stopThread = false;
-    g_workerThread = std::thread(WorkerLoop);
+    g_workerThread.emplace(WorkerLoop);
     return TRUE;
 }
 
 void WhTool_ModUninit() {
     g_stopThread = true;
-    if (g_workerThread.joinable()) {
-        g_workerThread.join();
+    if (g_workerThread && g_workerThread->joinable()) {
+        g_workerThread->join();
     }
+    g_workerThread.reset();
 
     RestoreTaskbarStyle(FindWindowW(L"Shell_TrayWnd", NULL));
     HWND hSec = NULL;
