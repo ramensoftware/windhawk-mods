@@ -19,68 +19,113 @@ You can always get the panel by just clicking on the toolbar icon if needed.
 */
 // ==/WindhawkModReadme==
 
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <cwchar>
+#include <mutex>
+#include <unordered_set>
+#include <vector>
 
-const wchar_t* kTargetClass = L"ZPAnnotateEntryPointClass";
+namespace {
 
-bool IsAnnotateEntryPoint(HWND hWnd) {
-    if (!hWnd || !IsWindow(hWnd)) {
+constexpr wchar_t kAnnotateBtnClass[] = L"ZPAnnotateEntryPointClass";
+
+std::mutex g_hiddenMutex;
+std::unordered_set<HWND> g_hiddenWindows;
+
+bool MatchesTargetClass(HWND hwnd) {
+    if (!hwnd) {
         return false;
     }
 
-    WCHAR className[256] = {0};
-    if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) == 0) {
+    WCHAR classBuf[256] = {};
+    if (GetClassNameW(hwnd, classBuf, ARRAYSIZE(classBuf)) == 0) {
         return false;
     }
 
-    return wcscmp(className, kTargetClass) == 0;
+    return wcscmp(classBuf, kAnnotateBtnClass) == 0;
+}
+
+void RecordHidden(HWND hwnd) {
+    std::lock_guard<std::mutex> lock(g_hiddenMutex);
+    g_hiddenWindows.insert(hwnd);
+}
+
+void ForgetHidden(HWND hwnd) {
+    std::lock_guard<std::mutex> lock(g_hiddenMutex);
+    g_hiddenWindows.erase(hwnd);
 }
 
 using ShowWindow_t = decltype(&ShowWindow);
-ShowWindow_t ShowWindow_Orig;
+ShowWindow_t pOriginalShowWindow;
 
-BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
-    if (nCmdShow != SW_HIDE && IsAnnotateEntryPoint(hWnd)) {
-        Wh_Log(L"Blocked ZPAnnotateEntryPointClass via ShowWindow (HWND: %p)", hWnd);
-        return ShowWindow_Orig(hWnd, SW_HIDE);
+BOOL WINAPI DetourShowWindow(HWND hwnd, int cmdShow) {
+    if (MatchesTargetClass(hwnd)) {
+        if (cmdShow == SW_HIDE) {
+            ForgetHidden(hwnd);
+        } else {
+            RecordHidden(hwnd);
+            Wh_Log(L"Suppressed ShowWindow for annotate button (%p)", hwnd);
+            return pOriginalShowWindow(hwnd, SW_HIDE);
+        }
     }
-    return ShowWindow_Orig(hWnd, nCmdShow);
+    return pOriginalShowWindow(hwnd, cmdShow);
 }
 
 using SetWindowPos_t = decltype(&SetWindowPos);
-SetWindowPos_t SetWindowPos_Orig;
+SetWindowPos_t pOriginalSetWindowPos;
 
-BOOL WINAPI SetWindowPos_Hook(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags) {
-    if ((uFlags & SWP_SHOWWINDOW) && IsAnnotateEntryPoint(hWnd)) {
-        uFlags &= ~SWP_SHOWWINDOW;
-        uFlags |= SWP_HIDEWINDOW;
-        Wh_Log(L"Hid ZPAnnotateEntryPointClass via SetWindowPos (HWND: %p)", hWnd);
+BOOL WINAPI DetourSetWindowPos(HWND hwnd, HWND insertAfter, int x, int y, int cx, int cy, UINT flags) {
+    if (MatchesTargetClass(hwnd)) {
+        if (flags & SWP_HIDEWINDOW) {
+            ForgetHidden(hwnd);
+        } else if (flags & SWP_SHOWWINDOW) {
+            RecordHidden(hwnd);
+            flags = (flags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
+            Wh_Log(L"Suppressed SetWindowPos for annotate button (%p)", hwnd);
+        }
     }
-    return SetWindowPos_Orig(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+    return pOriginalSetWindowPos(hwnd, insertAfter, x, y, cx, cy, flags);
 }
 
-BOOL CALLBACK HideExistingWindowsProc(HWND hWnd, LPARAM lParam) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hWnd, &pid);
-    if (pid == GetCurrentProcessId() && IsAnnotateEntryPoint(hWnd)) {
-        ShowWindow_Orig(hWnd, SW_HIDE);
-        Wh_Log(L"Hid existing ZPAnnotateEntryPointClass window (HWND: %p)", hWnd);
+BOOL CALLBACK SweepExistingProc(HWND hwnd, LPARAM) {
+    DWORD procId = 0;
+    GetWindowThreadProcessId(hwnd, &procId);
+    if (procId == GetCurrentProcessId() && MatchesTargetClass(hwnd)) {
+        RecordHidden(hwnd);
+        ShowWindowAsync(hwnd, SW_HIDE);
+        Wh_Log(L"Hid pre-existing annotate button (%p)", hwnd);
     }
     return TRUE;
 }
 
+}  // namespace
+
 BOOL Wh_ModInit() {
-    if (!Wh_SetFunctionHook((void*)ShowWindow, (void*)ShowWindow_Hook, (void**)&ShowWindow_Orig)) {
+    if (!WindhawkUtils::SetFunctionHook(ShowWindow, DetourShowWindow, &pOriginalShowWindow) ||
+        !WindhawkUtils::SetFunctionHook(SetWindowPos, DetourSetWindowPos, &pOriginalSetWindowPos)) {
         return FALSE;
     }
+    return TRUE;
+}
 
-    if (!Wh_SetFunctionHook((void*)SetWindowPos, (void*)SetWindowPos_Hook, (void**)&SetWindowPos_Orig)) {
-        return FALSE;
+void Wh_ModAfterInit() {
+    EnumWindows(SweepExistingProc, 0);
+}
+
+void Wh_ModUninit() {
+    std::vector<HWND> toRestore;
+    {
+        std::lock_guard<std::mutex> lock(g_hiddenMutex);
+        toRestore.assign(g_hiddenWindows.begin(), g_hiddenWindows.end());
+        g_hiddenWindows.clear();
     }
 
-    // Also hide the button immediately if you're already mid-screenshare when enabling the mod
-    EnumWindows(HideExistingWindowsProc, 0);
-
+    for (HWND hwnd : toRestore) {
+        if (MatchesTargetClass(hwnd)) {
+            ShowWindowAsync(hwnd, SW_SHOWNA);
+        }
+    }
+}
     return TRUE;
 }
