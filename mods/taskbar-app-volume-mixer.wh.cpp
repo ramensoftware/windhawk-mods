@@ -50,9 +50,15 @@ they react to the same scroll.
 * **Click or drag on a bar**: sets the volume directly.
 * **Click the icon, click the percentage, or middle-click a row**: mutes or
   unmutes the row.
+* **Click the play/pause button next to the name of an app**: plays or pauses
+  the media of that app, for example to pause a movie and start a video in the
+  browser.
 * **Click the output device row** at the bottom of the popup: opens the list
   of playback devices. Click a device to make it the default one. Scrolling
   over the row switches to the next or previous device.
+* **Keyboard shortcut** (none by default, set it in the settings): opens the
+  popup at the bottom or in the center of the screen with the mouse. Press it
+  again to close the popup.
 * **Click anywhere outside the popup**: closes it.
 
 ![The volume slider in the jump list](https://i.imgur.com/ADHhjLd.png)
@@ -190,6 +196,22 @@ the notification area", or both will react to that scroll.
   $description: >-
     Draw a thin meter under each bar that moves with the sound the app is
     playing right now.
+- showMediaButtons: true
+  $name: Show play/pause buttons
+  $description: >-
+    A play/pause button next to the name of apps that are media players, such
+    as browsers, Spotify or Media Player. Works with apps that show their media
+    in the Windows media controls.
+- shortcut: ""
+  $name: Keyboard shortcut to open the popup
+  $description: >-
+    For example Ctrl+Alt+V or Win+Shift+V. Press it again to close the popup.
+    Leave empty for no shortcut.
+- shortcutPosition: bottom
+  $name: Popup position when opened with the shortcut
+  $options:
+  - bottom: Bottom center of the screen
+  - center: Center of the screen
 - popupTimeout: 1500
   $name: Popup timeout (ms)
   $description: How long the popup stays open after the mouse leaves it.
@@ -211,6 +233,7 @@ the notification area", or both will react to that scroll.
 
 #include <windhawk_utils.h>
 
+#include <appmodel.h>
 #include <audiopolicy.h>
 #include <commctrl.h>
 #include <dwmapi.h>
@@ -226,6 +249,7 @@ the notification area", or both will react to that scroll.
 #include <atomic>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -249,6 +273,12 @@ the notification area", or both will react to that scroll.
 
 namespace wux = winrt::Windows::UI::Xaml;
 #endif
+
+// The play/pause buttons use the Windows media controls.
+#undef GetCurrentTime
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Media.Control.h>
 
 // The toolchain headers only forward-declare this Core Audio interface.
 #ifndef __IAudioMeterInformation_INTERFACE_DEFINED__
@@ -291,6 +321,10 @@ struct {
     bool showOnlyActive;
     bool showDeviceRow;
     bool showPeakMeters;
+    bool showMediaButtons;
+    UINT shortcutModifiers;
+    UINT shortcutKey;  // 0 if there's no shortcut.
+    bool shortcutCentered;
     bool taskButtonScroll;
     bool jumpListSlider;
     int popupTimeout;
@@ -323,6 +357,8 @@ HWND g_hTaskbarWnd;
 DWORD g_dwTaskbarThreadId;
 
 UINT g_uninitMsg = RegisterWindowMessage(L"Windhawk_Uninit_" WH_MOD_ID);
+UINT g_updateShortcutMsg =
+    RegisterWindowMessage(L"Windhawk_UpdateShortcut_" WH_MOD_ID);
 
 #pragma region taskbar_functions
 
@@ -487,6 +523,11 @@ struct MixerEntry {
     bool active = false;
     int pos = 0;  // Slider position, 0-100.
     bool muted = false;
+    // Processes of the audio sessions, used to find the app's media.
+    std::vector<DWORD> pids;
+    // The app's media session in the Windows media controls, if any.
+    std::wstring mediaId;
+    bool mediaPlaying = false;
 };
 
 struct AppInfo {
@@ -564,6 +605,8 @@ const WCHAR kGlyphDevice = 0xE7F5;
 const WCHAR kGlyphCheck = 0xE73E;
 const WCHAR kGlyphChevronDown = 0xE70D;
 const WCHAR kGlyphChevronUp = 0xE70E;
+const WCHAR kGlyphPlay = 0xE768;
+const WCHAR kGlyphPause = 0xE769;
 
 // Slider position (0-100) to the linear amplitude that the session API uses.
 float PosToAmp(int pos) {
@@ -1033,6 +1076,11 @@ void AddDeviceSessions(IMMDevice* device, std::vector<MixerEntry>& apps) {
                     it->sessions.push_back(volume);
                     volume = nullptr;
 
+                    if (pid && std::find(it->pids.begin(), it->pids.end(),
+                                         pid) == it->pids.end()) {
+                        it->pids.push_back(pid);
+                    }
+
                     IAudioMeterInformation* meter = nullptr;
                     if (g_settings.showPeakMeters &&
                         SUCCEEDED(control->QueryInterface(
@@ -1064,7 +1112,7 @@ void AddDeviceSessions(IMMDevice* device, std::vector<MixerEntry>& apps) {
     manager->Release();
 }
 
-void RebuildEntries() {
+void RebuildAudioEntries() {
     ReleaseEntries();
     g_devices.clear();
     g_defaultDeviceId.clear();
@@ -1252,6 +1300,346 @@ MixerEntry* FindForegroundEntry() {
 
 #pragma endregion  // audio
 
+#pragma region media
+
+// The play/pause buttons. The Windows media controls API is asynchronous and
+// can't wait on the taskbar thread, so a worker thread talks to it and posts
+// the list of media sessions to the popup.
+
+struct MediaSessionInfo {
+    std::wstring id;  // The app user model ID of the player.
+    bool playing = false;
+};
+
+// Thread messages of the media thread. wParam is the window to notify.
+constexpr UINT kMediaThreadRefresh = WM_APP + 1;
+// lParam is a new std::wstring with the session ID, owned by the thread.
+constexpr UINT kMediaThreadToggle = WM_APP + 2;
+// Posted to the popup, lParam is a new std::vector<MediaSessionInfo>.
+constexpr UINT kMixerMediaMsg = WM_APP + 0x60;
+
+// Taskbar thread only, read by Wh_ModUninit after the uninit message.
+HANDLE g_mediaThread;
+DWORD g_mediaThreadId;
+bool g_mediaRequestPending;
+// The last list from the media thread, valid while the popup is open.
+std::vector<MediaSessionInfo> g_mediaSessions;
+// Lowercase IDs that can belong to an app, by the key of its row.
+std::unordered_map<std::wstring, std::vector<std::wstring>> g_mediaIdCache;
+// Lowercase window app IDs and the lowercase path of their process.
+std::unordered_map<std::wstring, std::wstring> g_windowAppIds;
+DWORD g_windowAppIdsTime;
+bool g_windowAppIdsValid;
+
+DWORD WINAPI MediaThreadProc(void* param) {
+    // Create the message queue before the creator posts to it.
+    MSG msg;
+    PeekMessage(&msg, nullptr, 0, 0, PM_NOREMOVE);
+    SetEvent((HANDLE)param);
+
+    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+
+    {
+        using namespace winrt::Windows::Media::Control;
+        GlobalSystemMediaTransportControlsSessionManager manager{nullptr};
+
+        while (GetMessage(&msg, nullptr, 0, 0) > 0) {
+            if (msg.message != kMediaThreadRefresh &&
+                msg.message != kMediaThreadToggle) {
+                continue;
+            }
+
+            std::unique_ptr<std::wstring> toggleId(
+                msg.message == kMediaThreadToggle ? (std::wstring*)msg.lParam
+                                                  : nullptr);
+            HWND hNotifyWnd = (HWND)msg.wParam;
+
+            try {
+                if (!manager) {
+                    manager = GlobalSystemMediaTransportControlsSessionManager::
+                                  RequestAsync()
+                                      .get();
+                }
+
+                auto sessions = manager.GetSessions();
+
+                if (toggleId) {
+                    for (const auto& session : sessions) {
+                        if (session.SourceAppUserModelId() == *toggleId) {
+                            session.TryTogglePlayPauseAsync().get();
+                            break;
+                        }
+                    }
+                }
+
+                auto list = std::make_unique<std::vector<MediaSessionInfo>>();
+                for (const auto& session : sessions) {
+                    MediaSessionInfo info;
+                    info.id = session.SourceAppUserModelId().c_str();
+                    auto status = session.GetPlaybackInfo().PlaybackStatus();
+                    info.playing =
+                        status ==
+                        GlobalSystemMediaTransportControlsSessionPlaybackStatus::
+                            Playing;
+                    if (toggleId && info.id == *toggleId) {
+                        // The new state often isn't reported yet.
+                        info.playing = !info.playing;
+                    }
+
+                    list->push_back(std::move(info));
+                }
+
+                if (PostMessage(hNotifyWnd, kMixerMediaMsg, 0,
+                                (LPARAM)list.get())) {
+                    list.release();
+                }
+            } catch (...) {
+                Wh_Log(L"Media controls error: %08X",
+                       (DWORD)winrt::to_hresult());
+                manager = nullptr;
+                PostMessage(hNotifyWnd, kMixerMediaMsg, 0, 0);
+            }
+        }
+    }
+
+    winrt::uninit_apartment();
+    return 0;
+}
+
+bool EnsureMediaThread() {
+    if (g_mediaThread) {
+        return true;
+    }
+
+    HANDLE ready = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) {
+        return false;
+    }
+
+    g_mediaThread = CreateThread(nullptr, 0, MediaThreadProc, ready, 0,
+                                 &g_mediaThreadId);
+    if (g_mediaThread) {
+        WaitForSingleObject(ready, INFINITE);
+    }
+
+    CloseHandle(ready);
+    return g_mediaThread != nullptr;
+}
+
+// Called from Wh_ModUninit, after the taskbar thread stopped using it.
+void StopMediaThread() {
+    if (!g_mediaThread) {
+        return;
+    }
+
+    PostThreadMessage(g_mediaThreadId, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_mediaThread, INFINITE);
+    CloseHandle(g_mediaThread);
+    g_mediaThread = nullptr;
+    g_mediaThreadId = 0;
+}
+
+void RequestMediaRefresh(HWND hNotifyWnd) {
+    if (!g_settings.showMediaButtons || g_mediaRequestPending ||
+        !EnsureMediaThread()) {
+        return;
+    }
+
+    if (PostThreadMessage(g_mediaThreadId, kMediaThreadRefresh,
+                          (WPARAM)hNotifyWnd, 0)) {
+        g_mediaRequestPending = true;
+    }
+}
+
+void ToggleEntryMedia(HWND hNotifyWnd, MixerEntry& entry) {
+    if (entry.mediaId.empty() || !EnsureMediaThread()) {
+        return;
+    }
+
+    auto id = std::make_unique<std::wstring>(entry.mediaId);
+    if (PostThreadMessage(g_mediaThreadId, kMediaThreadToggle,
+                          (WPARAM)hNotifyWnd, (LPARAM)id.get())) {
+        id.release();
+        g_mediaRequestPending = true;
+
+        // Show the new state right away.
+        entry.mediaPlaying = !entry.mediaPlaying;
+        for (MediaSessionInfo& session : g_mediaSessions) {
+            if (session.id == entry.mediaId) {
+                session.playing = entry.mediaPlaying;
+            }
+        }
+    }
+}
+
+const std::vector<std::wstring>& GetEntryMediaIds(const MixerEntry& entry) {
+    auto it = g_mediaIdCache.find(entry.key);
+    if (it != g_mediaIdCache.end()) {
+        return it->second;
+    }
+
+    std::vector<std::wstring> ids;
+
+    // Most desktop players use the file name, with or without ".exe".
+    if (entry.key.find(L'\\') != std::wstring::npos) {
+        std::wstring fileName = entry.key.substr(entry.key.rfind(L'\\') + 1);
+        ids.push_back(fileName);
+        if (fileName.size() > 4 &&
+            fileName.compare(fileName.size() - 4, 4, L".exe") == 0) {
+            ids.push_back(fileName.substr(0, fileName.size() - 4));
+        }
+    }
+
+    // Store apps use the app user model ID of the package.
+    for (DWORD pid : entry.pids) {
+        HANDLE hProcess =
+            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!hProcess) {
+            continue;
+        }
+
+        WCHAR id[130];  // APPLICATION_USER_MODEL_ID_MAX_LENGTH
+        UINT32 length = ARRAYSIZE(id);
+        if (GetApplicationUserModelId(hProcess, &length, id) ==
+            ERROR_SUCCESS) {
+            std::wstring lower = ToLower(id);
+            if (std::find(ids.begin(), ids.end(), lower) == ids.end()) {
+                ids.push_back(std::move(lower));
+            }
+        }
+
+        CloseHandle(hProcess);
+    }
+
+    return g_mediaIdCache.emplace(entry.key, std::move(ids)).first->second;
+}
+
+// PKEY_AppUserModel_ID, defined here to avoid linking to uuid.lib.
+const PROPERTYKEY kPKeyAppUserModelId = {
+    {0x9F4C2855,
+     0x9F79,
+     0x4B39,
+     {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}},
+    5};
+
+BOOL CALLBACK AddWindowAppId(HWND hWnd, LPARAM lParam) {
+    if (!IsWindowVisible(hWnd) || GetWindow(hWnd, GW_OWNER)) {
+        return TRUE;
+    }
+
+    IPropertyStore* store = nullptr;
+    if (FAILED(SHGetPropertyStoreForWindow(hWnd, IID_PPV_ARGS(&store)))) {
+        return TRUE;
+    }
+
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    if (SUCCEEDED(store->GetValue(kPKeyAppUserModelId, &value)) &&
+        value.vt == VT_LPWSTR && value.pwszVal && *value.pwszVal) {
+        std::wstring id = ToLower(value.pwszVal);
+        if (!g_windowAppIds.contains(id)) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hWnd, &pid);
+            std::wstring path = GetProcessPath(pid);
+            if (!path.empty()) {
+                g_windowAppIds.emplace(std::move(id), ToLower(path));
+            }
+        }
+    }
+
+    PropVariantClear(&value);
+    store->Release();
+    return TRUE;
+}
+
+// Some apps, such as Firefox, set their own ID on their windows.
+void UpdateWindowAppIds() {
+    if (g_windowAppIdsValid && GetTickCount() - g_windowAppIdsTime < 2000) {
+        return;
+    }
+
+    g_windowAppIds.clear();
+    g_windowAppIdsValid = true;
+    g_windowAppIdsTime = GetTickCount();
+    EnumWindows(AddWindowAppId, 0);
+}
+
+bool MediaSessionMatchesEntry(const std::wstring& lowerId,
+                              const MixerEntry& entry) {
+    const auto& ids = GetEntryMediaIds(entry);
+    if (std::find(ids.begin(), ids.end(), lowerId) != ids.end()) {
+        return true;
+    }
+
+    auto it = g_windowAppIds.find(lowerId);
+    return it != g_windowAppIds.end() && it->second == entry.key;
+}
+
+// Connects the rows with the media sessions. Returns true if a row changed.
+bool ApplyMediaSessions() {
+    bool needWindowAppIds = false;
+    for (const MediaSessionInfo& session : g_mediaSessions) {
+        std::wstring lowerId = ToLower(session.id);
+        bool found = false;
+        for (const MixerEntry& entry : g_entries) {
+            const auto& ids = GetEntryMediaIds(entry);
+            if (std::find(ids.begin(), ids.end(), lowerId) != ids.end()) {
+                found = true;
+                break;
+            }
+        }
+
+        if (!found) {
+            needWindowAppIds = true;
+            break;
+        }
+    }
+
+    if (needWindowAppIds) {
+        UpdateWindowAppIds();
+    }
+
+    bool changed = false;
+    for (MixerEntry& entry : g_entries) {
+        std::wstring mediaId;
+        bool mediaPlaying = false;
+
+        if (g_settings.showMediaButtons && !entry.pids.empty()) {
+            for (const MediaSessionInfo& session : g_mediaSessions) {
+                // Prefer a session that's playing.
+                if ((mediaId.empty() || (session.playing && !mediaPlaying)) &&
+                    MediaSessionMatchesEntry(ToLower(session.id), entry)) {
+                    mediaId = session.id;
+                    mediaPlaying = session.playing;
+                }
+            }
+        }
+
+        if (entry.mediaId != mediaId || entry.mediaPlaying != mediaPlaying) {
+            entry.mediaId = std::move(mediaId);
+            entry.mediaPlaying = mediaPlaying;
+            changed = true;
+        }
+    }
+
+    return changed;
+}
+
+void ClearMediaState() {
+    g_mediaRequestPending = false;
+    g_mediaSessions.clear();
+    g_mediaIdCache.clear();
+    g_windowAppIds.clear();
+    g_windowAppIdsValid = false;
+}
+
+void RebuildEntries() {
+    RebuildAudioEntries();
+    ApplyMediaSessions();
+}
+
+#pragma endregion  // media
+
 #pragma region mixer_popup
 
 const WCHAR kMixerClassName[] = L"Windhawk_AppVolumeMixer_" WH_MOD_ID;
@@ -1283,6 +1671,8 @@ UINT g_mixerDpi = 96;
 POINT g_anchorPt;
 HWND g_anchorTaskbarWnd;
 int g_hoverRow = -1;
+// The row whose play/pause button is under the mouse.
+int g_hoverMediaRow = -1;
 // The output device rows under the apps: the devices if the list is open,
 // then the row of the default device.
 int g_hoverFooterRow = -1;
@@ -1293,6 +1683,7 @@ int g_tickCount;
 bool g_darkTheme;
 HFONT g_textFont;
 HFONT g_glyphFont;
+HFONT g_mediaFont;
 // The row that was last changed by scrolling over the taskbar.
 std::wstring g_highlightKey;
 // The row whose bar is being dragged.
@@ -1300,6 +1691,11 @@ std::wstring g_dragKey;
 
 // The foreground window at the time the popup was shown.
 HWND g_foregroundWndAtShow;
+
+// Set if the popup was opened with the keyboard shortcut. Until the mouse
+// gets to it, the popup then stays open longer.
+bool g_shownByShortcut;
+bool g_mouseWasInside;
 
 DWORD g_lastWheelTime;
 int g_wheelRemainder;
@@ -1370,6 +1766,28 @@ RECT MixerRowRect(int row) {
     return rc;
 }
 
+// The play/pause button of a row, at the right end of the name.
+RECT MixerMediaButtonRect(int row) {
+    RECT rc = MixerRowRect(row);
+    int centerY = (rc.top + rc.bottom) / 2;
+    rc.right = Scale(kPadX + kIconSize + kGap + kNameWidth);
+    rc.left = rc.right - Scale(kIconSize);
+    rc.top = centerY - Scale(kIconSize) / 2;
+    rc.bottom = rc.top + Scale(kIconSize);
+    return rc;
+}
+
+bool MixerMediaButtonFromPoint(int row, POINT ptClient) {
+    if (row < 0 || row >= (int)g_entries.size() ||
+        g_entries[row].mediaId.empty()) {
+        return false;
+    }
+
+    RECT rc = MixerMediaButtonRect(row);
+    InflateRect(&rc, Scale(3), Scale(6));
+    return PtInRect(&rc, ptClient);
+}
+
 // Horizontal extent of the volume bar.
 void MixerBarExtent(int* left, int* right) {
     *left = Scale(kPadX + kIconSize + kGap + kNameWidth + kGap);
@@ -1398,8 +1816,12 @@ void PositionMixer(bool show) {
     // The area next to the taskbar. The work area isn't enough, since it
     // includes the taskbar if it's set to hide automatically.
     RECT avail = mi.rcWork;
+    // Only a taskbar on the same monitor limits the area.
     RECT rcTaskbar;
-    if (g_anchorTaskbarWnd && GetWindowRect(g_anchorTaskbarWnd, &rcTaskbar)) {
+    if (g_anchorTaskbarWnd &&
+        MonitorFromWindow(g_anchorTaskbarWnd, MONITOR_DEFAULTTONEAREST) ==
+            monitor &&
+        GetWindowRect(g_anchorTaskbarWnd, &rcTaskbar)) {
         bool horizontal = (rcTaskbar.right - rcTaskbar.left) >=
                           (rcTaskbar.bottom - rcTaskbar.top);
         if (horizontal) {
@@ -1460,9 +1882,11 @@ void HideMixer() {
     g_dragKey.clear();
     g_highlightKey.clear();
     g_hoverRow = -1;
+    g_hoverMediaRow = -1;
     g_hoverFooterRow = -1;
     g_deviceListOpen = false;
     ReleaseEntries();
+    ClearMediaState();
     g_devices.clear();
     g_defaultDeviceId.clear();
     g_deviceNameCache.clear();
@@ -1476,6 +1900,11 @@ void HideMixer() {
     if (g_glyphFont) {
         DeleteObject(g_glyphFont);
         g_glyphFont = nullptr;
+    }
+
+    if (g_mediaFont) {
+        DeleteObject(g_mediaFont);
+        g_mediaFont = nullptr;
     }
 }
 
@@ -1576,6 +2005,13 @@ void PaintMixer(HDC hdc, const RECT& rcClient) {
                        CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe MDL2 Assets");
     }
 
+    if (!g_mediaFont) {
+        g_mediaFont =
+            CreateFont(-Scale(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe MDL2 Assets");
+    }
+
     HFONT textFont = g_textFont;
     HFONT glyphFont = g_glyphFont;
     HFONT prevFont = (HFONT)SelectObject(hdc, textFont);
@@ -1623,10 +2059,30 @@ void PaintMixer(HDC hdc, const RECT& rcClient) {
             SelectObject(hdc, textFont);
         }
 
-        // Name.
+        // Name, and the play/pause button at its end.
         RECT rcName = rcRow;
         rcName.left = rcIcon.right + Scale(kGap);
         rcName.right = rcName.left + Scale(kNameWidth);
+        if (!entry.mediaId.empty()) {
+            RECT rcMedia = MixerMediaButtonRect(i);
+            rcName.right = rcMedia.left - Scale(4);
+
+            bool hover = g_hoverMediaRow == i;
+            if (hover) {
+                RECT rc = rcMedia;
+                InflateRect(&rc, Scale(2), Scale(2));
+                FillSolidRect(hdc, rc, clrTrack);
+            }
+
+            WCHAR glyph = entry.mediaPlaying ? kGlyphPause : kGlyphPlay;
+            SelectObject(hdc, g_mediaFont);
+            SetTextColor(hdc, entry.mediaPlaying || hover ? clrText
+                                                          : clrDimText);
+            DrawText(hdc, &glyph, 1, &rcMedia,
+                     DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX);
+            SelectObject(hdc, textFont);
+        }
+
         SetTextColor(hdc, entry.muted ? clrDimText : clrText);
         DrawText(hdc, entry.name.c_str(), -1, &rcName,
                  DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -1825,9 +2281,15 @@ void OnMixerTimer() {
 
     if (mouseInside) {
         g_idleMs = 0;
+        g_mouseWasInside = true;
     } else {
         g_idleMs += kMixerTimerInterval;
-        if (g_idleMs >= g_settings.popupTimeout) {
+        int timeout = g_settings.popupTimeout;
+        if (g_shownByShortcut && !g_mouseWasInside) {
+            timeout = std::max(timeout, 5000);
+        }
+
+        if (g_idleMs >= timeout) {
             HideMixer();
             return;
         }
@@ -1895,6 +2357,10 @@ void OnMixerTimer() {
         }
     }
 
+    if (g_tickCount % kReadEveryTicks == 0) {
+        RequestMediaRefresh(g_mixerWnd);
+    }
+
     if (UpdatePeaks()) {
         changed = true;
     }
@@ -1960,9 +2426,12 @@ LRESULT CALLBACK MixerWndProc(HWND hWnd,
 
             int row = MixerRowFromPoint(pt);
             int footerRow = MixerFooterRowFromPoint(pt);
-            if (row != g_hoverRow || footerRow != g_hoverFooterRow) {
+            int mediaRow = MixerMediaButtonFromPoint(row, pt) ? row : -1;
+            if (row != g_hoverRow || footerRow != g_hoverFooterRow ||
+                mediaRow != g_hoverMediaRow) {
                 g_hoverRow = row;
                 g_hoverFooterRow = footerRow;
+                g_hoverMediaRow = mediaRow;
                 InvalidateRect(hWnd, nullptr, FALSE);
             }
             return 0;
@@ -1973,6 +2442,7 @@ LRESULT CALLBACK MixerWndProc(HWND hWnd,
             if (g_dragKey.empty() &&
                 (g_hoverRow != -1 || g_hoverFooterRow != -1)) {
                 g_hoverRow = -1;
+                g_hoverMediaRow = -1;
                 g_hoverFooterRow = -1;
                 InvalidateRect(hWnd, nullptr, FALSE);
             }
@@ -2011,6 +2481,12 @@ LRESULT CALLBACK MixerWndProc(HWND hWnd,
                 return 0;
             }
 
+            if (MixerMediaButtonFromPoint(row, pt)) {
+                ToggleEntryMedia(hWnd, g_entries[row]);
+                InvalidateRect(hWnd, nullptr, FALSE);
+                return 0;
+            }
+
             int barLeft, barRight;
             MixerBarExtent(&barLeft, &barRight);
             int slack = Scale(6);
@@ -2037,6 +2513,19 @@ LRESULT CALLBACK MixerWndProc(HWND hWnd,
         case WM_CAPTURECHANGED:
             g_dragKey.clear();
             return 0;
+
+        case kMixerMediaMsg: {
+            std::unique_ptr<std::vector<MediaSessionInfo>> list(
+                (std::vector<MediaSessionInfo>*)lParam);
+            g_mediaRequestPending = false;
+            if (list && IsWindowVisible(hWnd)) {
+                g_mediaSessions = std::move(*list);
+                if (ApplyMediaSessions()) {
+                    InvalidateRect(hWnd, nullptr, FALSE);
+                }
+            }
+            return 0;
+        }
 
         case WM_MBUTTONUP: {
             POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -2116,9 +2605,13 @@ bool ShowMixer(HWND hTaskbarWnd, POINT pt) {
         g_anchorTaskbarWnd = hTaskbarWnd;
         g_darkTheme = IsTaskbarDarkTheme();
         g_hoverRow = -1;
+        g_hoverMediaRow = -1;
         g_hoverFooterRow = -1;
         g_deviceListOpen = false;
         g_tickCount = 0;
+        g_shownByShortcut = false;
+        g_mouseWasInside = false;
+        ClearMediaState();
         g_highlightKey.clear();
 
         // Forget the clicks made before the popup was shown.
@@ -2128,6 +2621,7 @@ bool ShowMixer(HWND hTaskbarWnd, POINT pt) {
         RebuildEntries();
         PositionMixer(true);
         SetTimer(g_mixerWnd, kMixerTimerId, kMixerTimerInterval, nullptr);
+        RequestMediaRefresh(g_mixerWnd);
     }
 
     return true;
@@ -2137,6 +2631,14 @@ bool ShowMixer(HWND hTaskbarWnd, POINT pt) {
 void DestroyMixer() {
     if (g_mixerWnd) {
         HideMixer();
+
+        // Free the media lists that weren't handled yet.
+        MSG msg;
+        while (PeekMessage(&msg, g_mixerWnd, kMixerMediaMsg, kMixerMediaMsg,
+                           PM_REMOVE)) {
+            delete (std::vector<MediaSessionInfo>*)msg.lParam;
+        }
+
         DestroyWindow(g_mixerWnd);
         g_mixerWnd = nullptr;
     }
@@ -2157,6 +2659,74 @@ void DestroyMixer() {
     g_appInfoCache.clear();
     g_pendingAppInfo.clear();
     g_pidPathCache.clear();
+}
+
+constexpr int kShortcutHotkeyId = 0x5A11;
+
+// Taskbar thread only.
+bool g_shortcutRegistered;
+
+// The taskbar on the monitor of the given point, the main one if none.
+HWND GetTaskbarWindowForPoint(POINT pt) {
+    HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    for (HWND hWnd : g_secondaryTaskbarWindows) {
+        if (MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST) == monitor) {
+            return hWnd;
+        }
+    }
+
+    return g_hTaskbarWnd;
+}
+
+void OnShortcut() {
+    if (g_mixerWnd && IsWindowVisible(g_mixerWnd)) {
+        HideMixer();
+        return;
+    }
+
+    POINT ptCursor;
+    GetCursorPos(&ptCursor);
+    HWND hTaskbarWnd = GetTaskbarWindowForPoint(ptCursor);
+
+    HMONITOR monitor = MonitorFromPoint(ptCursor, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfo(monitor, &mi);
+
+    // PositionMixer centers the popup on this point and keeps it inside the
+    // area next to the taskbar. The point must stay inside the monitor, since
+    // PositionMixer looks up the monitor from it.
+    POINT pt;
+    pt.x = (mi.rcWork.left + mi.rcWork.right) / 2;
+    pt.y = g_settings.shortcutCentered
+               ? (mi.rcWork.top + mi.rcWork.bottom) / 2
+               : mi.rcMonitor.bottom - 1;
+
+    if (ShowMixer(hTaskbarWnd, pt)) {
+        g_shownByShortcut = true;
+    }
+}
+
+// Registers the shortcut for the given window of the taskbar thread, or
+// removes it.
+void UpdateShortcut(HWND hWnd, bool enable) {
+    if (g_shortcutRegistered) {
+        UnregisterHotKey(hWnd, kShortcutHotkeyId);
+        g_shortcutRegistered = false;
+    }
+
+    if (!enable || g_unloading || !g_settings.shortcutKey) {
+        return;
+    }
+
+    g_shortcutRegistered =
+        RegisterHotKey(hWnd, kShortcutHotkeyId,
+                       g_settings.shortcutModifiers | MOD_NOREPEAT,
+                       g_settings.shortcutKey);
+    if (!g_shortcutRegistered) {
+        Wh_Log(L"RegisterHotKey failed: %u, the shortcut may be in use",
+               GetLastError());
+    }
 }
 
 #pragma endregion  // mixer_popup
@@ -3606,10 +4176,20 @@ LRESULT CALLBACK TaskbarWindowSubclassProc(_In_ HWND hWnd,
             }
             break;
 
+        case WM_HOTKEY:
+            if (hWnd == g_hTaskbarWnd && wParam == kShortcutHotkeyId) {
+                OnShortcut();
+                result = 0;
+            } else {
+                result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            }
+            break;
+
         case WM_NCDESTROY:
             result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
 
             if (hWnd == g_hTaskbarWnd) {
+                g_shortcutRegistered = false;
                 ClearHoveredTaskButton();
                 DestroyJumpListHost();
                 DestroyMixer();
@@ -3621,9 +4201,13 @@ LRESULT CALLBACK TaskbarWindowSubclassProc(_In_ HWND hWnd,
         default:
             if (uMsg == g_uninitMsg && hWnd == g_hTaskbarWnd) {
                 g_unloading = true;
+                UpdateShortcut(hWnd, false);
                 ClearHoveredTaskButton();
                 DestroyJumpListHost();
                 DestroyMixer();
+                result = 0;
+            } else if (uMsg == g_updateShortcutMsg && hWnd == g_hTaskbarWnd) {
+                UpdateShortcut(hWnd, true);
                 result = 0;
             } else {
                 result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
@@ -3728,6 +4312,9 @@ void HandleIdentifiedTaskbarWindow(HWND hWnd) {
     for (HWND hSecondaryWnd : g_secondaryTaskbarWindows) {
         SubclassTaskbarWindow(hSecondaryWnd);
     }
+
+    // The shortcut must be registered on the taskbar thread.
+    PostMessage(hWnd, g_updateShortcutMsg, 0, 0);
 
     HookInputSiteOfTaskbar(hWnd);
 }
@@ -3925,6 +4512,80 @@ ScrollTarget ParseScrollTarget(PCWSTR value, ScrollTarget defaultTarget) {
     return defaultTarget;
 }
 
+// Parses a shortcut such as "Ctrl+Alt+V". Returns false if it's not valid.
+bool ParseShortcut(PCWSTR text, UINT* modifiers, UINT* key) {
+    *modifiers = 0;
+    *key = 0;
+
+    std::wstring rest = text;
+    while (!rest.empty()) {
+        size_t plus = rest.find(L'+', 1);
+        std::wstring part = rest.substr(0, plus);
+        rest = plus == std::wstring::npos ? L"" : rest.substr(plus + 1);
+
+        // Trim spaces.
+        size_t first = part.find_first_not_of(L' ');
+        size_t last = part.find_last_not_of(L' ');
+        if (first == std::wstring::npos) {
+            return false;
+        }
+
+        part = ToLower(part.substr(first, last - first + 1));
+
+        if (part == L"ctrl" || part == L"control") {
+            *modifiers |= MOD_CONTROL;
+        } else if (part == L"alt") {
+            *modifiers |= MOD_ALT;
+        } else if (part == L"shift") {
+            *modifiers |= MOD_SHIFT;
+        } else if (part == L"win" || part == L"windows") {
+            *modifiers |= MOD_WIN;
+        } else if (*key) {
+            return false;  // Two keys.
+        } else if (part.size() == 1) {
+            WCHAR c = part[0];
+            if ((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9')) {
+                *key = towupper(c);
+            } else {
+                SHORT scan = VkKeyScanW(c);
+                if (scan == -1) {
+                    return false;
+                }
+
+                *key = LOBYTE(scan);
+            }
+        } else if (part[0] == L'f' && part.size() <= 3 &&
+                   iswdigit(part[1]) && _wtoi(part.c_str() + 1) >= 1 &&
+                   _wtoi(part.c_str() + 1) <= 24) {
+            *key = VK_F1 + _wtoi(part.c_str() + 1) - 1;
+        } else {
+            static const std::pair<PCWSTR, UINT> kNamedKeys[] = {
+                {L"space", VK_SPACE},      {L"tab", VK_TAB},
+                {L"enter", VK_RETURN},     {L"insert", VK_INSERT},
+                {L"delete", VK_DELETE},    {L"home", VK_HOME},
+                {L"end", VK_END},          {L"pageup", VK_PRIOR},
+                {L"pagedown", VK_NEXT},    {L"up", VK_UP},
+                {L"down", VK_DOWN},        {L"left", VK_LEFT},
+                {L"right", VK_RIGHT},      {L"pause", VK_PAUSE},
+                {L"scrolllock", VK_SCROLL},
+            };
+
+            for (const auto& [name, vk] : kNamedKeys) {
+                if (part == name) {
+                    *key = vk;
+                    break;
+                }
+            }
+
+            if (!*key) {
+                return false;
+            }
+        }
+    }
+
+    return *key != 0;
+}
+
 void LoadSettings() {
     PCWSTR scrollTarget = Wh_GetStringSetting(L"scrollTarget");
     g_settings.scrollTarget =
@@ -3944,6 +4605,21 @@ void LoadSettings() {
     g_settings.showOnlyActive = Wh_GetIntSetting(L"showOnlyActive");
     g_settings.showDeviceRow = Wh_GetIntSetting(L"showDeviceRow");
     g_settings.showPeakMeters = Wh_GetIntSetting(L"showPeakMeters");
+    g_settings.showMediaButtons = Wh_GetIntSetting(L"showMediaButtons");
+
+    PCWSTR shortcut = Wh_GetStringSetting(L"shortcut");
+    if (*shortcut && !ParseShortcut(shortcut, &g_settings.shortcutModifiers,
+                                    &g_settings.shortcutKey)) {
+        Wh_Log(L"Invalid shortcut: %s", shortcut);
+        g_settings.shortcutKey = 0;
+    } else if (!*shortcut) {
+        g_settings.shortcutKey = 0;
+    }
+    Wh_FreeStringSetting(shortcut);
+
+    PCWSTR shortcutPosition = Wh_GetStringSetting(L"shortcutPosition");
+    g_settings.shortcutCentered = wcscmp(shortcutPosition, L"center") == 0;
+    Wh_FreeStringSetting(shortcutPosition);
     g_settings.taskButtonScroll = Wh_GetIntSetting(L"taskButtonScroll");
     g_settings.jumpListSlider = Wh_GetIntSetting(L"jumpListSlider");
     g_settings.popupTimeout =
@@ -4059,6 +4735,8 @@ void Wh_ModUninit() {
         }
     }
 
+    StopMediaThread();
+
     if (g_mixerClassRegistered) {
         UnregisterClass(kMixerClassName, GetModInstance());
     }
@@ -4080,6 +4758,10 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
     *bReload = g_settings.oldTaskbarOnWin11 != prevOldTaskbarOnWin11 ||
                g_settings.taskButtonScroll != prevTaskButtonScroll ||
                g_settings.jumpListSlider != prevJumpListSlider;
+
+    if (!*bReload && !g_isShellExperienceHost && g_hTaskbarWnd) {
+        SendMessage(g_hTaskbarWnd, g_updateShortcutMsg, 0, 0);
+    }
 
     return TRUE;
 }
