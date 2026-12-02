@@ -4,7 +4,7 @@
 // @name:ru         Перемотка видео в миниатюре Проводника
 // @description     Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.
 // @description:ru  Перемотка видео движением мыши внутри родной миниатюры. Без всплывающих окон.
-// @version         0.2.6
+// @version         0.2.7
 // @author          HeyOkay
 // @github          https://github.com/HeyOkay
 // @homepage        https://github.com/HeyOkay/ExplorerVideoScrubber
@@ -145,8 +145,6 @@ AleksaB98. This mod is an independent implementation.
 // ==/WindhawkModSettings==
 // clang-format on
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <commctrl.h>
 #include <commoncontrols.h>
 #include <exdisp.h>
@@ -176,8 +174,6 @@ AleksaB98. This mod is an independent implementation.
 #include <string_view>
 #include <vector>
 // Native Windows cache writer (embedded for single-file Windhawk installation).
-// Native Windows cache writer; no Windhawk dependency and no frame files.
-// Call on a COM-initialized worker. Link ole32, shell32, windowscodecs, uuid.
 // SDK interface/GUID source:
 // https://github.com/microsoft/win32metadata/blob/main/generation/WinSDK/RecompiledIdlHeaders/um/thumbnailstreamcache.h
 // The SDK describes this interface as internal/photos-only. Activation and
@@ -186,15 +182,8 @@ AleksaB98. This mod is an independent implementation.
 #include <shobjidl.h>
 #include <thumbcache.h>
 #include <wincodec.h>
-#include <windows.h>
-#include <wrl/client.h>
-#include <algorithm>
 #include <array>
-#include <cmath>
-#include <cstdint>
 #include <limits>
-#include <span>
-#include <string>
 
 namespace nativepin {
 using Microsoft::WRL::ComPtr;
@@ -471,6 +460,21 @@ struct Handle {
     operator HANDLE() const { return h; }
 };
 
+struct MessageHook {
+    HHOOK hook = nullptr;
+    Handle thread;
+    explicit MessageHook(HANDLE value) : thread(value) {}
+    ~MessageHook() { Unhook(); }
+    void Unhook() {
+        if (hook) {
+            if (WaitForSingleObject(thread, 0) != WAIT_OBJECT_0)
+                UnhookWindowsHookEx(hook);
+            hook = nullptr;
+        }
+    }
+};
+using MessageHooks = std::map<DWORD, std::unique_ptr<MessageHook>>;
+
 struct Settings {
     std::wstring ffmpeg, ffprobe;
     int delay = 0, samples = 48, resolution = 512, cacheMiB = 128;
@@ -551,7 +555,6 @@ struct App {
     // Sensor input must not consume decoder work notifications.
     Handle sensorWake{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
     std::atomic<bool> colorDirty{true};
-    std::atomic<uint64_t> queueInputEvents{0}, queueBindEvents{0};
     std::atomic<LONG> lastBindResult{E_PENDING};
     Handle sensor, decoder;
     Handle pinWake{CreateEventW(nullptr, FALSE, FALSE, nullptr)}, saver;
@@ -562,7 +565,7 @@ struct App {
     Target target;
     std::mutex subclassMutex;
     std::set<HWND> subclassed;
-    std::map<DWORD, HHOOK> messageHooks;
+    MessageHooks messageHooks;
     unsigned attaching = 0;
     Handle attached{CreateEventW(nullptr, TRUE, TRUE, nullptr)};
     unsigned callbacks = 0;
@@ -577,9 +580,6 @@ App* g = nullptr;
 thread_local HWND paintWindow = nullptr;
 thread_local RECT paintUpdate{};
 thread_local unsigned drawDepth = 0;
-#ifdef EVS_TEST_TRACE
-std::atomic<unsigned> testRendered{0};
-#endif
 
 bool IsFile(const std::wstring& p) {
     DWORD a = GetFileAttributesW(p.c_str());
@@ -868,9 +868,6 @@ MediaInfo ProbeMedia(const std::wstring& path, uint64_t epoch) {
         info.duration >= 1e9)
         info.duration = 0;
     return info;
-}
-double Probe(const std::wstring& path, uint64_t epoch) {
-    return ProbeMedia(path, epoch).duration;
 }
 int PrefetchLimit(const MediaInfo& info) {
     if (info.width <= 0 || info.height <= 0 || info.width > 32768 ||
@@ -1711,10 +1708,6 @@ std::wstring ResolveInFolder(const Candidate& c, IFolderView2* folder) {
         return {};
     return ResolveFilesystemName(directory.data(), c.name);
 }
-std::wstring Resolve(const Candidate& c, IShellWindows* windows) {
-    auto folder = ViewFolder(c, windows);
-    return ResolveInFolder(c, folder.Get());
-}
 
 UINT BindMessage() {
     static UINT message =
@@ -2025,9 +2018,6 @@ ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
         SetEvent(g->sensorWake);
     }
     if (render == w && (msg == WM_PAINT || msg == WM_PRINTCLIENT)) {
-#ifdef EVS_TEST_TRACE
-        Wh_Log(L"paint scope %p msg=%u", w, msg);
-#endif
         HWND previous = paintWindow;
         RECT previousUpdate = paintUpdate;
         paintWindow = w;
@@ -2049,8 +2039,30 @@ bool EnsureMessageHook(HWND w) {
     std::lock_guard lock(g->subclassMutex);
     if (g->stopping.load())
         return false;
-    if (g->messageHooks.count(thread))
-        return true;
+    // Thread IDs are reusable. Retain the actual thread object and retire
+    // terminated threads during discovery, never on an idle polling clock.
+    for (auto it = g->messageHooks.begin(); it != g->messageHooks.end();) {
+        if (WaitForSingleObject(it->second->thread, 0) == WAIT_OBJECT_0)
+            // Windows has already removed this thread's hooks.
+            it = g->messageHooks.erase(it);
+        else
+            ++it;
+    }
+    if (auto it = g->messageHooks.find(thread); it != g->messageHooks.end())
+        return WaitForSingleObject(it->second->thread, 0) == WAIT_TIMEOUT;
+    auto entry =
+        std::make_unique<MessageHook>(OpenThread(SYNCHRONIZE, FALSE, thread));
+    if (!entry->thread.h) {
+        Wh_Log(L"Cannot track Explorer UI thread: error=%u", GetLastError());
+        return false;
+    }
+    // A window/thread may disappear between discovery and OpenThread.
+    // Revalidate ownership while holding the thread's stable identity.
+    DWORD currentPid = 0;
+    if (GetWindowThreadProcessId(w, &currentPid) != thread ||
+        currentPid != GetCurrentProcessId() ||
+        WaitForSingleObject(entry->thread, 0) != WAIT_TIMEOUT)
+        return false;
     // Same-process, per-thread hook: callback runs only when a message is
     // available, never while GetMessage is blocked waiting for input.
     HHOOK hook =
@@ -2060,7 +2072,10 @@ bool EnsureMessageHook(HWND w) {
                GetLastError());
         return false;
     }
-    g->messageHooks.emplace(thread, hook);
+    entry->hook = hook;
+    if (WaitForSingleObject(entry->thread, 0) != WAIT_TIMEOUT)
+        return false;
+    g->messageHooks.emplace(thread, std::move(entry));
     return true;
 }
 bool Attach(HWND w) {
@@ -2178,7 +2193,6 @@ void ObserveRemovedMessage(MSG* message) {
         return;
     queuedInput.pending = false;
     if (message->message == BindMessage()) {
-        g->queueBindEvents.fetch_add(1, std::memory_order_relaxed);
         // Posted tokens contain no raw pointers. Bind on this UI thread before
         // Explorer's pretranslation can consume the private task message.
         BindOnUi(message->hwnd, uint64_t(message->wParam));
@@ -2195,7 +2209,6 @@ void ObserveRemovedMessage(MSG* message) {
         !getSubclass(message->hwnd, WindhawkUtils::detail::SubclassProcWrapper,
                      reinterpret_cast<UINT_PTR>(ViewSubclass), &flags))
         flags = reinterpret_cast<DWORD_PTR>(RenderForWindow(message->hwnd));
-    g->queueInputEvents.fetch_add(1, std::memory_order_relaxed);
     if (HandleInput(message->hwnd, message->message, message->wParam,
                     message->lParam, flags)) {
         // Only our deliberate thumbnail save/restore click is swallowed.
@@ -2644,10 +2657,6 @@ bool PaintFrame(IMAGELISTDRAWPARAMS* p,
     // Leave margins untouched: Explorer paints the item's background before
     // this image-list draw. Skipping the original draw hides its decorations
     // while preserving the native background, hover and selection treatment.
-#ifdef EVS_TEST_TRACE
-    if (GetRValue(GetPixel(p->hdcDst, x + w / 2, y + h / 2)) > 200)
-        ++testRendered;
-#endif
     if (g->cfg.progress && w >= 32) {
         int bar = std::max(2, h / 50);
         RECT base{x, y + h - bar, x + w, y + h};
@@ -2681,12 +2690,6 @@ void* comAddress[kHooks]{};
 size_t indirectCount = 0, comCount = 0;
 template <size_t I>
 BOOL WINAPI IndirectHook(IMAGELISTDRAWPARAMS* p) {
-#ifdef EVS_TEST_TRACE
-    static int trace = 0;
-    if (trace++ < 40 && p)
-        Wh_Log(L"indirect[%u] scope=%p x=%d y=%d c=%d,%d", unsigned(I),
-               paintWindow, p->x, p->y, p->cx, p->cy);
-#endif
     bool outer = drawDepth++ == 0;
     // Replace the entire ready thumbnail, including its baked-in filmstrip
     // and app badge. Never alter the shared image list or its cached bitmap.
@@ -2698,19 +2701,6 @@ BOOL WINAPI IndirectHook(IMAGELISTDRAWPARAMS* p) {
 }
 template <size_t I>
 HRESULT WINAPI ComHook(IImageList* list, IMAGELISTDRAWPARAMS* p) {
-#ifdef EVS_TEST_TRACE
-    static int trace = 0;
-    if (trace++ < 40 && p) {
-        XFORM m{};
-        GetWorldTransform(p->hdcDst, &m);
-        Wh_Log(
-            L"com[%u] scope=%p x=%d y=%d c=%d,%d map=%d gm=%d "
-            L"matrix=%.2f,%.2f,%.2f,%.2f,%.2f,%.2f",
-            unsigned(I), paintWindow, p->x, p->y, p->cx, p->cy,
-            GetMapMode(p->hdcDst), GetGraphicsMode(p->hdcDst), m.eM11, m.eM12,
-            m.eM21, m.eM22, m.eDx, m.eDy);
-    }
-#endif
     bool outer = drawDepth++ == 0;
     HRESULT result =
         outer && PaintFrame(p, list) ? S_OK : comOriginal[I](list, p);
@@ -2835,13 +2825,13 @@ void Stop() {
     // Finish already accepted saves before unloading this module's code.
     if (g->saver.h)
         WaitForSingleObject(g->saver, INFINITE);
-    std::map<DWORD, HHOOK> messageHooks;
+    MessageHooks messageHooks;
     {
         std::lock_guard lock(g->subclassMutex);
         messageHooks.swap(g->messageHooks);
     }
     for (const auto& entry : messageHooks)
-        UnhookWindowsHookEx(entry.second);
+        entry.second->Unhook();
     WaitForSingleObject(g->attached, INFINITE);
     ClearTarget();
     std::set<HWND> windows;
@@ -2856,8 +2846,6 @@ void Stop() {
 }
 }  // namespace evs
 
-// Windhawk resolves the C++ ABI names (_Z10Wh_ModInitv, etc.). Do not give
-// these callbacks C linkage: a DLL can be marked Loaded without calling them.
 BOOL Wh_ModInit() {
     using namespace evs;
     g = new App;
