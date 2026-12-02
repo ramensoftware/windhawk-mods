@@ -337,7 +337,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796138164003,
+        "updated": 1796227729496,
         "users": 0
       },
       "metadata": {
@@ -356,8 +356,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8150",
       "source": {
-        "sha256": "84e961a6c53aa7151cfaaca77023e789154a3a35a27734bf55eb96f495f31ed0",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4501889a1f06726dc7e0d6238893b1eb7aa08782/mods/desktop-column-anchor.wh.cpp"
+        "sha256": "43b32d1aae6d90c4019acac23814879789b4910adeb1c8b71e2caee322b83cf6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1592549b28b76996613fc4f467970a88597dd1af/mods/desktop-column-anchor.wh.cpp"
       }
     },
     "desktop-media-glass-mod": {

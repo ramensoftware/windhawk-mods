@@ -11096,7 +11096,7 @@
         "rating": 9,
         "ratingBreakdown": [61, 19, 34, 95, 526],
         "ratingUsers": 735,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 0.27670760417760354,
         "updated": 1796198481000,
         "users": 36446
@@ -21709,7 +21709,7 @@
         "ratingUsers": 36,
         "reviews": 0,
         "trendingSorting": 1.967175692078314,
-        "updated": 1794960091000,
+        "updated": 1796227419000,
         "users": 703
       },
       "metadata": {
@@ -21726,7 +21726,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Volume Percentage Indicator",
-        "version": "1.11.0"
+        "version": "1.12.0"
       }
     },
     "taskbar-weather": {
@@ -26812,20 +26812,20 @@
         "ratingUsers": 297,
         "reviews": 0,
         "trendingSorting": -0.10690621561452415,
-        "updated": 1773008171000,
+        "updated": 1796227413000,
         "users": 31469
       },
       "metadata": {
         "author": "crazyboyybs",
-        "compilerOptions": "-lgdi32 -lcomctl32 -lmsimg32",
-        "description": "Adds smooth WinUI-style vertical slide animations to classic Win32 context menus in Windows 11",
+        "compilerOptions": "-lgdi32 -lcomctl32 -ldwmapi -ldcomp -ld2d1",
+        "description": "Adds WinUI-style opening and closing animations to classic Win32 context menus and, optionally, ComboBox dropdowns in Windows 11",
         "github": "https://github.com/crazyboyybs",
         "include": [
           "*"
         ],
         "license": "MIT",
         "name": "WinUI Context Menu Animation",
-        "version": "1.0.1"
+        "version": "1.0.2"
       }
     },
     "winv-panel-tweaks": {

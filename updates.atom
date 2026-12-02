@@ -2,12 +2,53 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T15:01:24.000Z</updated>
+    <updated>2026-12-02T16:03:39.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Volume Percentage Indicator 1.12.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-volume-percentage#60bddfb159361a99f2c56a8bf0e32a4f14b9b597</id>
+        <link href="https://windhawk.net/mods/taskbar-volume-percentage"/>
+        <updated>2026-12-02T16:03:39.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Automatically restore the native disconnected speaker icon and its original slot width when all audio devices are unplugged</li>
+<li>Update the volume indicator immediately when plugging in or switching headphones, Bluetooth audio, or speakers, including at Explorer startup</li>
+<li>Ensure thread-safe UI updates and clean background monitor shutdown when unloading the mod</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[WinUI Context Menu Animation 1.0.2]]></title>
+        <id>https://windhawk.net/mods/winui-context-menu-animation#bfdc3f24945600b4029525ec75574dc69c442879</id>
+        <link href="https://windhawk.net/mods/winui-context-menu-animation"/>
+        <updated>2026-12-02T16:03:33.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The slide uses the exact WinUI &quot;Direct Entry&quot; easing, cubic-bezier(0, 0, 0, 1), instead of cubic-bezier(0.1, 0.9, 0.2, 1), and the fade-in is linear; new defaults of 250 ms and 33% (83 ms), from the WinUI spec</li>
+<li>The menu material is detected automatically (Win32 UI Modernizer, Translucent Windows, TranslucentFlyouts, Mica, system acrylic) and kept during the animation; the Translucent Windows compatibility mode was removed</li>
+<li>Frames are paced on the compositor clock; the frame interval setting was removed</li>
+<li>WinUI-like shadow that fades in after the slide</li>
+<li>Menus close with the 83 ms fade of the WinUI MenuFlyout</li>
+<li>New option: CommandBarFlyout-style opening, where context menus fade in place like in File Explorer</li>
+<li>New option: suppress the selection fade left after a menu closes</li>
+<li>Submenu direction follows the parent item's position on the screen</li>
+<li>Corners follow the DWM preference; new optional custom corner radius for users of corner radius mods, used only by the animated copy</li>
+<li>New optional WinUI animation for ComboBox lists, Auto-Suggest dropdowns, the File Explorer view slider and the date picker calendar; the list of a non-editable ComboBox opens over the selected item</li>
+<li>The Windows menu animation settings are changed only for the current session and no longer saved to the user profile; the user's own choices are read from the profile, and the values left there by 1.0.1 are restored once</li>
+<li>New Rounded Corners settings section; the settings are now grouped into sections, so values changed in 1.0.1 return to the new defaults</li>
+</ul>
+]]></content>
+        <author>
+            <name>crazyboyybs</name>
+            <uri>https://github.com/crazyboyybs</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[AI Balance Manager 1.0.1]]></title>
         <id>https://windhawk.net/mods/ai-balance-manager#8affa5a7c77274910991d7d64ce009fe6014da61</id>
@@ -651,64 +692,6 @@ nested folder levels, automatically adapting to light and dark themes
         <author>
             <name>Lucidic15</name>
             <uri>https://github.com/Lucidic15</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Audio Flipper 1.6.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-audio-flipper#ac512658e0f99cc41c6da2b66c61ec8c125b2f6f</id>
-        <link href="https://windhawk.net/mods/taskbar-audio-flipper"/>
-        <updated>2026-12-01T18:00:39.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>On a taskbar made shorter (with Taskbar height and icon size, say), the widget fits it, and no longer moves the notification area's icons down.</li>
-<li><strong>Icon size</strong> in the right-click menu makes the icons smaller or larger.</li>
-<li><strong>Change icons…</strong> can give each output or input an icon of its own, which it keeps while muted, struck through. <strong>Change device icons…</strong> in the Output and Input submenus opens it.</li>
-<li><strong>Change volume by scrolling</strong> in the menu turns scrolling over the widget off.</li>
-<li>The icon picker keeps its glyphs in view, and opens at the chosen icon's glyph.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lucidic15</name>
-            <uri>https://github.com/Lucidic15</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Touchpad Swipe Navigation 1.0]]></title>
-        <id>https://windhawk.net/mods/explorer-touchpad-swipe-nav#f01f981cfc126e4b40faffa469e48c9ebe62e27b</id>
-        <link href="https://windhawk.net/mods/explorer-touchpad-swipe-nav"/>
-        <updated>2026-12-01T15:04:06.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer Touchpad Swipe Navigation</h1>
-<p>Swipe sideways on your precision touchpad to go <strong>Back</strong> and <strong>Forward</strong> in File Explorer, just like in Chrome, Edge and macOS.</p>
-<p>Windows has no built-in two-finger swipe for this in File Explorer, and the three-finger one needs a gesture you may already use for something else. This mod adds it.</p>
-<h2>Usage</h2>
-<p>Place the mouse pointer over a File Explorer window and swipe sideways with two fingers:</p>
-<ul>
-<li>Fingers moving <strong>right</strong> → <strong>Back</strong></li>
-<li>Fingers moving <strong>left</strong> → <strong>Forward</strong></li>
-</ul>
-<p>The swipe only works over File Explorer windows. Other programs, such as browsers, keep handling their own gestures.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Number of fingers</strong>: 2 (default), 3 or 4. For 3 or 4 fingers, set the matching swipe in <em>Settings → Bluetooth &amp; devices → Touchpad</em> to <strong>Nothing</strong>, otherwise Windows reacts to it as well.</li>
-<li><strong>Swipe distance</strong>: how far the fingers must travel sideways, as a percentage of the touchpad width. Lower is more sensitive. Default: 15.</li>
-<li><strong>Invert direction</strong>: swap Back and Forward.</li>
-</ul>
-<h2>Requirements</h2>
-<ul>
-<li>A <strong>precision touchpad</strong> (check in <em>Settings → Bluetooth &amp; devices → Touchpad</em>).</li>
-<li>A recent version of Windhawk, since this is a tool mod.</li>
-</ul>
-<h2>How it works</h2>
-<p>The mod runs in its own dedicated process and reads the touchpad as raw HID input, so it doesn't inject into Explorer or depend on how Explorer receives the touchpad. When a swipe is detected over a File Explorer window, that window is sent the standard browser Back/Forward command, the same one the mouse side buttons and <code>Alt+Left</code> / <code>Alt+Right</code> trigger.</p>
-<h2>Notes</h2>
-<ul>
-<li>The regular two-finger scrolling of Windows is not blocked. In File Explorer's <strong>List</strong> view (and in Details views wider than the window), a sideways scroll is also a swipe and will navigate to the previous or next folder. If you use those views, set <em>Number of fingers</em> to 3.</li>
-<li>If you also use the &quot;GPU-accelerated Explorer view&quot; mod with its touchpad swipe navigation option enabled, keep only one of the two on, otherwise a single swipe may navigate twice.</li>
-<li>If nothing happens, open the mod's <em>Advanced</em> tab in Windhawk, set <em>Debug logging</em> to <em>Detailed debug logs</em>, and check the log. You should see <code>Listening to the touchpad</code> and <code>Fingers down: 2</code> when you touch the touchpad. If you do, try a lower swipe distance.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Megz</name>
-            <uri>https://github.com/mmmmegzzzzz</uri>
         </author>
     </entry>
 </feed>

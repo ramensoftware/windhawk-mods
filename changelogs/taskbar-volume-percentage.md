@@ -1,3 +1,9 @@
+## 1.12.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/60bddfb159361a99f2c56a8bf0e32a4f14b9b597/mods/taskbar-volume-percentage.wh.cpp))
+
+- Automatically restore the native disconnected speaker icon and its original slot width when all audio devices are unplugged
+- Update the volume indicator immediately when plugging in or switching headphones, Bluetooth audio, or speakers, including at Explorer startup
+- Ensure thread-safe UI updates and clean background monitor shutdown when unloading the mod
+
 ## 1.11.0 ([Nov 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/990d755862f4334382291f9e4457dd94012d2e85/mods/taskbar-volume-percentage.wh.cpp))
 
 - Add custom text and mute color settings (textColor, muteTextColor)
