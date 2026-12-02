@@ -21830,6 +21830,34 @@
         "version": "1.1.12"
       }
     },
+    "taskbar-wireless-battery-widget": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796230947000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796230947000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "m417z",
+        "compilerOptions": "-lhid -lsetupapi -lcfgmgr32 -lole32 -loleaut32 -lcomctl32 -lgdi32 -lruntimeobject -lshell32 -ladvapi32",
+        "description": "Show wireless device battery levels as part of the taskbar itself, or as tray icons. Based on BatteryHub's device support.",
+        "github": "https://github.com/m417z",
+        "homepage": "https://m417z.com/",
+        "include": [
+          "windhawk.exe",
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-or-later",
+        "name": "Taskbar Wireless Battery Widget",
+        "twitter": "https://twitter.com/m417z",
+        "version": "1.0"
+      }
+    },
     "taskbar-z-order-override": {
       "details": {
         "defaultSorting": 5400,

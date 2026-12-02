@@ -2,12 +2,142 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T16:03:39.000Z</updated>
+    <updated>2026-12-02T17:02:27.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Wireless Battery Widget 1.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-wireless-battery-widget#48265fac9fe2f990876eb331c59055826b5c2510</id>
+        <link href="https://windhawk.net/mods/taskbar-wireless-battery-widget"/>
+        <updated>2026-12-02T17:02:27.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Wireless Battery Widget</h1>
+<p><img src="https://i.imgur.com/CM06OIH.png" alt="Screenshot"></p>
+<p>Display battery levels for supported wireless mice, keyboards, headsets and
+controllers in the Windows 11 taskbar, or as one system tray icon per device.
+Hover for details, including the estimated time remaining. In the taskbar, click
+the battery levels to open a panel with the details of all devices, and
+right-click them to refresh or show/hide individual devices. Click a tray icon
+for the same menu.
+Configure the display mode, refresh interval, low-battery threshold, font size and
+device spacing in Windhawk. Windhawk manages startup and enabling/disabling the mod.</p>
+<p>In taskbar mode, the battery levels are part of the primary taskbar, at the left
+of its notification area, or above it on a vertical taskbar. On Windows 10, or
+with a taskbar that isn't the Windows 11 one, tray icons are shown instead.</p>
+<p>The devices are queried in a dedicated Windhawk process, and Explorer only shows
+the battery levels in the taskbar. The mod doesn't run together with the
+standalone BatteryHub app (formerly Wireless Battery) or its Chinese adaptation,
+so that the devices aren't queried twice. Exit the standalone app before
+enabling the mod. If the display does not start, exit that app and
+disable/re-enable the mod. While the mod is enabled, the standalone app doesn't
+start.</p>
+<p>Two other mods cover parts of this one: <a href="https://windhawk.net/mods/bt-battery-monitor">BT Battery
+Monitor</a> shows Bluetooth battery
+levels in the tray, and <a href="https://windhawk.net/mods/logitech-battery-tray">Logitech Battery
+Tray</a> shows Logitech devices
+in the taskbar, through G HUB and HID++. This mod also reads the Bluetooth
+levels that Windows exposes and speaks HID++ itself, and adds vendor protocols
+for many other brands. If Bluetooth or Logitech devices are all you need, one
+of those mods may be enough. Enabled together with this mod, they show the same
+devices twice.</p>
+<h2>Device support and limitations</h2>
+<ul>
+<li>The device drivers are ported from <a href="https://git.krisgfx.com/krisgfx/Wireless-Device-Battery-Monitor">BatteryHub</a>,
+reviewed up to its commit <a href="https://git.krisgfx.com/krisgfx/Wireless-Device-Battery-Monitor/commit/e3dcb8e37c241c30b1fb0e194367b1a7587cfc41">e3dcb8e</a>
+(November 30, 2026). Brand support does not mean every model is supported,
+and not every BatteryHub driver is included (see below).</li>
+<li>Vendor-specific battery queries send HID output/feature reports, or serial
+commands for supported ATK, Razer and Sony headsets, to peripherals and read
+their replies.
+These community-derived protocols have not been verified on every supported
+model. Queries can conflict with vendor utilities that access a device
+exclusively.</li>
+<li>Periodic queries can wake a device right after it goes to sleep, or keep its
+lights from turning off. Add such a device to the <strong>Devices to exclude</strong>
+setting to stop querying it. Hiding a device in the menu only hides it from
+the display.</li>
+<li>Drawing tablets are never queried for a standard HID battery level.</li>
+<li>Bluetooth PlayStation controllers are only read after another app (e.g. Steam)
+has switched them to full reports. The mod doesn't do that itself, because it
+breaks DirectInput for other apps until the controller is turned off and on.</li>
+<li>Standard Bluetooth battery readings depend on what Windows exposes.</li>
+<li>A phone's battery is read from the status file of Microsoft Phone Link, when
+Phone Link is set up. The phone itself isn't contacted.</li>
+<li>In taskbar mode low battery is indicated by red text; notification balloons
+are available in tray mode. Sleep/last-known readings are dimmed.</li>
+<li>The estimated time remaining, or until fully charged, is based on how fast
+the battery level changed, measured from one level change to the next. It's
+shown once the measurements span at least 10 minutes, and gaps of more than
+30 minutes without a reading, e.g. while the device or the computer sleeps,
+aren't counted. The rates are kept for each device, so after a restart the
+estimate is shown right away. Devices that only report coarse levels get no
+estimate.</li>
+</ul>
+<h2>Differences from BatteryHub</h2>
+<ul>
+<li>Battery queries are only sent to product IDs known to use each protocol,
+including on vendor IDs that several brands share and that BatteryHub queries
+as a whole (Glorious, Hitscan, G-Wolves, Kysona and its partner brands,
+LAMZU, ZOWIE). Logitech, Razer and Corsair vendor IDs belong to one brand
+each, so their devices are recognized by the HID collections of their
+protocol (HID++, Razer's 91-byte feature report, Corsair Bragi) instead.</li>
+<li>Not included: drivers that switch a device to another mode or need
+keep-alive traffic (e.g. Razer Barracuda X (2022), Razer BlackShark V2 Pro
+(2023), Logitech G435, Turtle Beach), drivers that hold Bluetooth connections
+(Galaxy Buds, Nothing Ear, Sony and Soundcore headphones, Steam Controller,
+GameSir Cyclone Pro), Google Fast Pair earbud details, the HeadsetControl
+integration, BatteryHub's optional auto-detection of shared protocol families,
+and drivers that query many products of a shared vendor ID or haven't been
+reviewed for the mod yet (e.g. Keychron mice, Jabra, 8BitDo, NuPhy, Royal
+Kludge, most VGN devices).</li>
+<li>Some devices are asked less often: the Razer BlackShark V3 / V3 X rate limit
+(one query per 5 minutes) also counts failed queries, and the ATK Z87
+receiver is asked every 10 minutes, also after a failed query.</li>
+<li>AirPods are read by the mod's own receiver, which is off by default (see
+below).</li>
+<li>The taskbar widget is part of the taskbar's layout, not a window placed over
+the taskbar, so the task buttons and the tray make room for it.</li>
+<li>BatteryHub's app features, such as battery history, alert rules, renaming
+and updates, aren't included.</li>
+</ul>
+<h2>Optional AirPods reception</h2>
+<p>AirPods BLE reception is <strong>off by default</strong>. Enable it in settings if needed.
+It passively receives nearby Apple proximity broadcasts while enabled, without
+changing pairing or audio settings. Battery levels are approximate, in steps
+of about 10%; open the charging case near the computer to obtain case readings.</p>
+<p>Only AirPods and Beats models that are paired with this PC are shown, with the
+strongest recent broadcast of each model. Broadcast ownership cannot be
+verified, so a nearby pair of the same model that belongs to someone else can
+be shown instead. Readings older than 30 seconds are marked as historical at
+the next refresh, and entries expire after about two minutes without a
+broadcast. Raw Bluetooth addresses and encrypted payloads are not written to
+disk.</p>
+<h2>Styling with Windows 11 Taskbar Styler</h2>
+<p>The taskbar widget can be styled with <a href="https://windhawk.net/mods/windows-11-taskbar-styler">Windows 11 Taskbar
+Styler</a>. It's a <code>Button</code>
+named <code>WirelessBatteryWidget</code>, with a <code>StackPanel</code> named <code>Device</code> for each
+device. A device has a <code>FontIcon</code> named <code>DeviceIcon</code>, a <code>TextBlock</code> named
+<code>LevelText</code> and a <code>FontIcon</code> named <code>ChargingIcon</code>. For example, the target
+<code>Button#WirelessBatteryWidget &gt; * &gt; TextBlock#LevelText</code> matches the battery
+levels.</p>
+<h2>Credits and license</h2>
+<p>The mod was <a href="https://github.com/ramensoftware/windhawk-mods/pull/7789">originally
+submitted</a> by
+<a href="https://github.com/TotallyWireless">TotallyWireless</a>.</p>
+<p>GNU GPL v3.0 or later. Based on <a href="https://git.krisgfx.com/krisgfx/Wireless-Device-Battery-Monitor">BatteryHub</a> (formerly Wireless
+Battery) and the <a href="https://git.krisgfx.com/krisgfx/Wireless-Device-Battery-Monitor/commit/d70a1b54f71c1f52e02b2e771d0071f14a3e0ede">Chinese / G87 adaptation</a>.
+The original port to a Windhawk mod was done by <a href="https://github.com/yaoiyiXu">yaoiyiXu</a>
+in <a href="https://github.com/ramensoftware/windhawk-mods/pull/7564">windhawk-mods#7564</a>.
+AirPods protocol reference: <a href="https://github.com/SpriteOvO/AirPodsDesktop">SpriteOvO/AirPodsDesktop</a>
+(GPL-3.0-or-later). The dedicated host follows the official Windhawk &quot;Mods as tools&quot; example.</p>
+]]></content>
+        <author>
+            <name>m417z</name>
+            <uri>https://github.com/m417z</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Volume Percentage Indicator 1.12.0]]></title>
         <id>https://windhawk.net/mods/taskbar-volume-percentage#60bddfb159361a99f2c56a8bf0e32a4f14b9b597</id>
@@ -678,20 +808,6 @@ nested folder levels, automatically adapting to light and dark themes
         <author>
             <name>Ivan Holik</name>
             <uri>https://github.com/vanomuradeli</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar RDP Launcher 1.5.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-rdp-launcher#d90b99749839629f45865ce2159c0fdb05dc9ef7</id>
-        <link href="https://windhawk.net/mods/taskbar-rdp-launcher"/>
-        <updated>2026-12-01T18:00:47.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>On a taskbar made shorter (with Taskbar height and icon size, say), the widget fits it, and no longer moves the notification area's icons down.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lucidic15</name>
-            <uri>https://github.com/Lucidic15</uri>
         </author>
     </entry>
 </feed>
