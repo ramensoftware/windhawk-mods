@@ -312,6 +312,10 @@ Column ColumnFromKey(const PROPERTYKEY& key) {
     return Column::None;
 }
 
+PCWSTR ColumnTitle(Column column) {
+    return column == Column::Resolution ? L"Resolution" : L"Aspect ratio";
+}
+
 const PROPERTYKEY& KeyFromColumn(Column column) {
     return column == Column::Resolution ? kPKEY_Resolution : kPKEY_AspectRatio;
 }
@@ -949,9 +953,7 @@ HRESULT WINAPI CFSFolder_GetDetailsOf_Hook(void* pThis,
     details->cxChar = c == Column::Resolution ? 14 : 10;
 
     if (!pidl) {
-        return SetStrRet(&details->str,
-                         c == Column::Resolution ? L"Resolution"
-                                                 : L"Aspect ratio");
+        return SetStrRet(&details->str, ColumnTitle(c));
     }
 
     return SetStrRet(&details->str,
@@ -1794,6 +1796,111 @@ bool HookWindowsStorageSymbols() {
                                      ARRAYSIZE(windowsStorageHooks));
 }
 
+// propsys's implementation of IPropertyDescription (shared by all registered
+// properties). Our two keys have no label and aren't marked viewable, and
+// Explorer drops saved columns for such properties when it restores a
+// folder's view. For our keys only, these hooks report the column title and
+// the viewable / groupable flags. Function hooks only: Explorer keeps using
+// propsys's own description objects.
+// Vtable of the system description objects of our keys. A hooked method may
+// be shared with other classes (identical code folding), so other objects are
+// passed through without calling anything on them.
+void* g_descriptionVtable;
+
+Column ColumnFromDescription(IPropertyDescription* description) {
+    PROPERTYKEY key;
+    if (!description ||
+        *reinterpret_cast<void**>(description) != g_descriptionVtable ||
+        FAILED(description->GetPropertyKey(&key))) {
+        return Column::None;
+    }
+    return ColumnFromKey(key);
+}
+
+using DescGetDisplayName_t = HRESULT(STDMETHODCALLTYPE*)(IPropertyDescription*,
+                                                         LPWSTR*);
+DescGetDisplayName_t DescGetDisplayName_Original;
+HRESULT STDMETHODCALLTYPE DescGetDisplayName_Hook(IPropertyDescription* pThis,
+                                                  LPWSTR* name) {
+    auto scope = HookRefCountScope();
+
+    Column column = ColumnFromDescription(pThis);
+    if (column == Column::None || !name) {
+        return DescGetDisplayName_Original(pThis, name);
+    }
+    return SHStrDupW(ColumnTitle(column), name);
+}
+
+using DescGetTypeFlags_t = HRESULT(STDMETHODCALLTYPE*)(IPropertyDescription*,
+                                                       PROPDESC_TYPE_FLAGS,
+                                                       PROPDESC_TYPE_FLAGS*);
+DescGetTypeFlags_t DescGetTypeFlags_Original;
+HRESULT STDMETHODCALLTYPE DescGetTypeFlags_Hook(IPropertyDescription* pThis,
+                                                PROPDESC_TYPE_FLAGS mask,
+                                                PROPDESC_TYPE_FLAGS* flags) {
+    auto scope = HookRefCountScope();
+
+    HRESULT hr = DescGetTypeFlags_Original(pThis, mask, flags);
+    if (SUCCEEDED(hr) && flags &&
+        ColumnFromDescription(pThis) != Column::None) {
+        *flags = (PROPDESC_TYPE_FLAGS)(
+            *flags | ((PDTF_ISVIEWABLE | PDTF_CANGROUPBY | PDTF_CANSTACKBY) &
+                      mask));
+    }
+    return hr;
+}
+
+// Hooks the GetDisplayName / GetTypeFlags implementations behind the system
+// descriptions of our keys.
+bool HookPropertyDescriptions() {
+    void* vtables[2] = {};
+    void* displayNameTargets[2] = {};
+    void* typeFlagsTargets[2] = {};
+    const PROPERTYKEY* keys[] = {&kPKEY_Resolution, &kPKEY_AspectRatio};
+    for (int i = 0; i < 2; i++) {
+        IPropertyDescription* description = nullptr;
+        if (FAILED(PSGetPropertyDescription(*keys[i],
+                                            IID_PPV_ARGS(&description))) ||
+            !description) {
+            Wh_Log(L"No system description for column %d", i);
+            return false;
+        }
+        void** vtable = *reinterpret_cast<void***>(description);
+        vtables[i] = vtable;
+        // IUnknown (3), GetPropertyKey, GetCanonicalName, GetPropertyType,
+        // GetDisplayName (6), GetEditInvitation, GetTypeFlags (8).
+        displayNameTargets[i] = vtable[6];
+        typeFlagsTargets[i] = vtable[8];
+        description->Release();
+    }
+
+    // Only hook code that lives in propsys.dll.
+    HMODULE propsys = GetModuleHandleW(L"propsys.dll");
+    auto inPropsys = [&](void* address) {
+        HMODULE module = nullptr;
+        return GetModuleHandleExW(
+                   GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                       GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                   (LPCWSTR)address, &module) &&
+               module == propsys;
+    };
+    if (vtables[0] != vtables[1] ||
+        displayNameTargets[0] != displayNameTargets[1] ||
+        typeFlagsTargets[0] != typeFlagsTargets[1] ||
+        !inPropsys(displayNameTargets[0]) || !inPropsys(typeFlagsTargets[0])) {
+        Wh_Log(L"Unexpected property description implementation");
+        return false;
+    }
+    g_descriptionVtable = vtables[0];
+
+    return Wh_SetFunctionHook(displayNameTargets[0],
+                              (void*)DescGetDisplayName_Hook,
+                              (void**)&DescGetDisplayName_Original) &&
+           Wh_SetFunctionHook(typeFlagsTargets[0],
+                              (void*)DescGetTypeFlags_Hook,
+                              (void**)&DescGetTypeFlags_Original);
+}
+
 bool HookPropsys() {
     HMODULE propsys = LoadLibraryExW(L"propsys.dll", nullptr,
                                      LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -1810,6 +1917,10 @@ bool HookPropsys() {
         }
         return (bool)Wh_SetFunctionHook(target, hookFn, original);
     };
+
+    if (!HookPropertyDescriptions()) {
+        return false;
+    }
 
     return hook("PSFormatForDisplayAlloc", (void*)PSFormatForDisplayAlloc_Hook,
                 (void**)&PSFormatForDisplayAlloc_Original) &&
