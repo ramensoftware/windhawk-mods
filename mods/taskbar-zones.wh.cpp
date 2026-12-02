@@ -2,14 +2,14 @@
 // @id              taskbar-zones
 // @name            Taskbar Zones
 // @description     Organize Windows 11 taskbar apps into fixed left and right zones. Drag icons between sides and keep their positions when apps open or close.
-// @version         1.0.3
+// @version         1.0.4
 // @author          Luiz Bizzio
 // @github          https://github.com/luizbizzio
 // @homepage        https://github.com/luizbizzio/taskbar-zones
 // @donateUrl       https://github.com/sponsors/luizbizzio
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lole32 -loleaut32 -lruntimeobject
+// @compilerOptions -lcomctl32 -lole32 -loleaut32 -lruntimeobject -ladvapi32
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
@@ -73,14 +73,15 @@ Keep your apps on the **left or right side** of the Windows 11 taskbar. Each app
 - **Easy drag and drop:** Move apps between zones or change their order.
 - **Icon spacing:** Adjust the space between app icons separately for each zone.
 - **Ungrouped windows:** Windows of one app stay next to each other and move together, including with **Disable grouping on the taskbar**.
-- **Saved layout:** Keep your app positions after restarting Explorer or your PC.
+- **Saved layout:** Keep your app zones and, optionally, their custom order after restarting Explorer or your PC.
+- **Centered alignment:** With Windows taskbar alignment set to Center and Keep system buttons on the left disabled, the main group stays centered independently of the right zone.
 - **Custom layout:** Adjust the gap before the notification area.
 - **Multiple monitors:** Each compatible taskbar calculates its own usable area.
 - **Widget-aware layout:** Automatically detect Taskbar System Info and keep app icons clear of supported taskbar widgets without moving the widgets themselves.
 
 ## How to use
 
-1. Set your Windows 11 taskbar alignment to **Left**.
+1. Set your Windows 11 taskbar alignment to **Left**, or use **Center** and disable **Keep system buttons on the left** in the mod settings.
 2. Drag an app icon across the middle gap to move it to the other side.
 3. Drag icons within the same zone to reorder them.
 4. Open the mod settings to adjust the layout.
@@ -96,6 +97,7 @@ A named widget must be visible inside the taskbar's `RootGrid`, outside the app 
 ## Notes
 
 - Your Windows pinned apps are not changed.
+- With **Remember app order after closing** disabled, custom order is kept only while app buttons remain present on a taskbar. Reappearing apps join the end of their assigned zone. The initial order after an Explorer restart follows Windows, including pinned apps. Zone assignments are still saved. This mode does not distinguish pinned from unpinned apps.
 - Do not enable **Taskbar Split** together with this mod. Both mods reposition the same taskbar buttons.
 - Other tools that move the same taskbar buttons or reserve their space may conflict with this mod.
 - If the taskbar is too crowded to fit both zones, Windows' normal layout is used until space is available again.
@@ -130,6 +132,9 @@ Licensed under **GPL-3.0**. Full source attribution and copyright notices are re
 - systemButtonsLeft: true
   $name: Keep system buttons on the left
   $description: Put Start, Search, Widgets and Task View at the left edge. Recommended for the intended split layout.
+- rememberAppOrder: true
+  $name: Remember app order after closing
+  $description: Keep the custom order of apps after they close or Explorer restarts. Disable to keep custom order only while buttons remain present, and append returning apps to their assigned zone. Zone assignments are always saved.
 - extraReservedWidgets: ""
   $name: Additional reserved widget names (advanced)
   $description: Up to 12 comma- or semicolon-separated XAML Name values. Widgets must be visible in RootGrid, outside the app list and tray, 8 to 650 DIP wide (max 60% of taskbar width), and inside the area before the tray. Do not list icon overlays. Leave empty if unsure.
@@ -184,6 +189,7 @@ struct Settings {
     std::atomic<int> leftIconSpacing{0};
     std::atomic<int> rightIconSpacing{0};
     std::atomic<bool> systemButtonsLeft{true};
+    std::atomic<bool> rememberAppOrder{true};
     std::atomic<bool> sectionDragging{true};
 };
 
@@ -220,6 +226,7 @@ void LoadSettings() {
         static_cast<int>(Wh_GetIntSetting(L"rightZoneIconSpacing")), -24, 48);
     g_settings.systemButtonsLeft =
         Wh_GetIntSetting(L"systemButtonsLeft") != 0;
+    g_settings.rememberAppOrder = Wh_GetIntSetting(L"rememberAppOrder") != 0;
 
     // The RAII helper releases the Windhawk setting string after copying.
     std::wstring names =
@@ -790,6 +797,8 @@ struct TaskbarUiState {
     std::vector<std::wstring> rightAppIds;
     std::vector<TaskbarSlot> slots;
     bool layoutValid = false;
+    bool centeredPrimary = false;
+    bool rememberAppOrder = true;
     double leftStart = 0, leftEnd = 0, rightStart = 0, rightEnd = 0;
     unsigned long long stateRevision = 0;
 };
@@ -1589,6 +1598,58 @@ bool ResolveAvailableZoneBounds(double leftWidth, double rightWidth,
 }
 
 
+// Read only the Windows alignment preference; never change the registry.
+// A missing value uses the Windows 11 default (Center); other errors keep
+// the existing layout. Query only when system buttons are not forced left.
+bool WindowsTaskbarCentered() {
+    DWORD alignment = 1;
+    DWORD size = sizeof(alignment);
+    LSTATUS status = RegGetValueW(HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        L"TaskbarAl", RRF_RT_REG_DWORD, nullptr, &alignment, &size);
+    return status == ERROR_FILE_NOT_FOUND ||
+           (status == ERROR_SUCCESS && size == sizeof(alignment) && alignment == 1);
+}
+
+// Center the main group on the full taskbar, not the native repeater's
+// starting position or the space left over by the right group. Only accept
+// exact centering when both groups and all reserved areas fit safely.
+bool ResolveCenteredZoneBounds(double contentWidth, double systemWidth,
+                               double leftWidth, double leftOverhang,
+                               double rightWidth,
+                               std::vector<HorizontalSpan> const& obstacles,
+                               double minLeft, double& rightEdge,
+                               double rightClearance, double& systemStart,
+                               double& leftEdge) {
+    constexpr double clearance = 6.0;
+    if (!std::isfinite(contentWidth) || contentWidth <= 0 ||
+        !std::isfinite(systemWidth) || systemWidth < 0 ||
+        !std::isfinite(leftWidth) || leftWidth < 0 ||
+        !std::isfinite(leftOverhang) || leftOverhang < 0 || leftOverhang > leftWidth ||
+        !std::isfinite(minLeft) || !std::isfinite(rightEdge) ||
+        rightEdge > contentWidth + 0.5) return false;
+    double availableLeft = minLeft;
+    if (!ResolveAvailableZoneBounds(0, rightWidth, obstacles,
+                                    availableLeft, rightEdge,
+                                    clearance, rightClearance)) return false;
+    double width = systemWidth + leftWidth;
+    double start = (contentWidth - (width - leftOverhang)) / 2.0;
+    double end = start + width;
+    if (!std::isfinite(width) || start < minLeft || start < 0 ||
+        end > rightEdge - rightWidth || end > contentWidth) return false;
+    if (width > 0) {
+        for (auto const& obstacle : obstacles) {
+            if (!std::isfinite(obstacle.left) || !std::isfinite(obstacle.right) ||
+                obstacle.right <= obstacle.left) continue;
+            if (start < obstacle.right + clearance - 0.5 &&
+                obstacle.left - clearance < end - 0.5) return false;
+        }
+    }
+    systemStart = start;
+    leftEdge = start + systemWidth;
+    return true;
+}
+
 std::wstring ReadStoredString(wchar_t const* key) {
     std::vector<wchar_t> buffer(65536, L'\0');
     Wh_GetStringValue(key, buffer.data(), buffer.size());
@@ -1868,9 +1929,18 @@ void LoadAppOrders() {
     auto& ui = Ui();
     std::lock_guard<std::mutex> lock(g_storeMutex);
     EnsureSharedStateLoadedLocked();
-    if (ui.stateRevision == g_sharedRevision) return;
-    ui.leftAppOrder = g_sharedState.leftOrder;
-    ui.rightAppOrder = g_sharedState.rightOrder;
+    bool remember = g_settings.rememberAppOrder.load();
+    bool modeChanged = ui.rememberAppOrder != remember;
+    if (ui.stateRevision == g_sharedRevision && !modeChanged) return;
+    if (remember) {
+        ui.leftAppOrder = g_sharedState.leftOrder;
+        ui.rightAppOrder = g_sharedState.rightOrder;
+    } else if (modeChanged || !ui.stateRevision) {
+        // Start from Windows order, not the previously persisted ranks.
+        ui.leftAppOrder.clear();
+        ui.rightAppOrder.clear();
+    }
+    ui.rememberAppOrder = remember;
     ui.rightAppIds = g_sharedState.rightIds;
     ui.stateRevision = g_sharedRevision;
 }
@@ -2050,7 +2120,18 @@ void RememberApp(std::vector<std::wstring>& ids, std::wstring const& id) {
 
 void ApplyAppOrder(std::vector<ButtonInfo*>& buttons,
                    std::vector<std::wstring>& ids,
-                   std::vector<winrt::weak_ref<FrameworkElement>>& liveOrder) {
+                   std::vector<winrt::weak_ref<FrameworkElement>>& liveOrder,
+                   bool rememberOrder) {
+    if (!rememberOrder) {
+        // Keep session order for apps still present in this zone. The input
+        // comes from the native repeater, so new arrivals append in native order.
+        std::unordered_set<std::wstring> present;
+        for (auto button : buttons)
+            if (!button->appId.empty()) present.insert(button->appId);
+        ids.erase(std::remove_if(ids.begin(), ids.end(), [&](auto const& id) {
+            return !present.count(id);
+        }), ids.end());
+    }
     struct Ranked { ButtonInfo* button; size_t rank; };
     std::vector<Ranked> ranked;
     for (auto button : buttons) RememberApp(ids, button->appId);
@@ -2226,7 +2307,9 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
         auto obstacles = EffectiveExternalSpans(content);
         double leftEdge = 0.0;
         double systemStart = 0, systemWidth = 0;
-        if (g_settings.systemButtonsLeft.load()) {
+        bool forceSystemLeft = g_settings.systemButtonsLeft.load();
+        bool centerPrimary = !forceSystemLeft && WindowsTaskbarCentered();
+        if (forceSystemLeft) {
             for (auto const& button : systemButtons)
                 systemWidth += SystemButtonWidth(button);
             // External left-anchored elements may precede the Start button.
@@ -2243,6 +2326,12 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
                     PlanElement(button, leftEdge - repeaterX);
                     leftEdge += width;
                 }
+            }
+        } else if (centerPrimary) {
+            for (auto const& button : systemButtons) {
+                // Native Widgets stay on their actual side, outside the group.
+                if (GetSystemButtonKind(button) != SystemButtonKind::Widgets)
+                    systemWidth += SystemButtonWidth(button);
             }
         } else {
             for (auto const& button : systemButtons) {
@@ -2271,7 +2360,7 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
             rightEdge = std::min(rightEdge, found->second.trayX);
         }
         double acceptedTrayX = rightEdge;
-        if (!g_settings.systemButtonsLeft.load())
+        if (!forceSystemLeft)
             ReserveNativeWidgets(content, leftEdge, rightEdge);
         rightEdge -= g_settings.trayGap.load();
 
@@ -2280,8 +2369,10 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
         for (auto& button : buttons) {
             (button.leftSide ? leftButtons : rightButtons).push_back(&button);
         }
-        ApplyAppOrder(leftButtons, Ui().leftAppOrder, Ui().leftLive);
-        ApplyAppOrder(rightButtons, Ui().rightAppOrder, Ui().rightLive);
+        ApplyAppOrder(leftButtons, Ui().leftAppOrder, Ui().leftLive,
+                      Ui().rememberAppOrder);
+        ApplyAppOrder(rightButtons, Ui().rightAppOrder, Ui().rightLive,
+                      Ui().rememberAppOrder);
         ButtonInfo overflowInfo{overflow, overflow ? ElementWidth(overflow) : 0, true, {}};
         if (overflowInfo.width > 0) {
             leftButtons.push_back(&overflowInfo);
@@ -2345,13 +2436,18 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
         };
         double rightOverhang = trailingOverhang(rightButtons);
 
-        double leftWidth = totalWidth(leftButtons, leftGap) +
-                           trailingOverhang(leftButtons);
+        double leftOverhang = trailingOverhang(leftButtons);
+        double leftWidth = totalWidth(leftButtons, leftGap) + leftOverhang;
         double rightWidth = totalWidth(rightButtons, rightGap) + rightOverhang;
         double requested = leftWidth + rightWidth;
-        if (!ResolveAvailableZoneBounds(leftWidth, rightWidth, obstacles,
-                                        leftEdge, rightEdge, 6.0,
-                                        std::max(6.0, double(g_settings.trayGap.load())))) {
+        double rightClearance = std::max(6.0, double(g_settings.trayGap.load()));
+        bool boundsReady = centerPrimary
+            ? ResolveCenteredZoneBounds(content.ActualWidth(), systemWidth,
+                  leftWidth, leftOverhang, rightWidth, obstacles, leftEdge,
+                  rightEdge, rightClearance, systemStart, leftEdge)
+            : ResolveAvailableZoneBounds(leftWidth, rightWidth, obstacles,
+                                         leftEdge, rightEdge, 6.0, rightClearance);
+        if (!boundsReady) {
             auto& ui = Ui();
             ui.layoutValid = false;
             ULONGLONG now = GetTickCount64();
@@ -2383,6 +2479,17 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
             }
             g_arrangePlan.clear();
             return false;
+        }
+        // Do not move system buttons until all collision checks have passed.
+        if (centerPrimary) {
+            double systemX = systemStart;
+            for (auto const& button : systemButtons) {
+                if (GetSystemButtonKind(button) == SystemButtonKind::Widgets) continue;
+                double width = SystemButtonWidth(button);
+                if (width <= 0) continue;
+                PlanElement(button, systemX - repeaterX);
+                systemX += width;
+            }
         }
         auto& ui = Ui();
         ui.leftStart = leftEdge - repeaterX;
@@ -2430,7 +2537,7 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
             return !std::isfinite(a) || !std::isfinite(b) ||
                    std::abs(a - b) > 0.5;
         };
-        if (!ui.geometryInitialized ||
+        if (!ui.geometryInitialized || ui.centeredPrimary != centerPrimary ||
             changed(ui.lastContentWidth, content.ActualWidth()) ||
             changed(ui.lastContentHeight, content.ActualHeight()) ||
             changed(ui.lastRepeaterX, repeaterX) ||
@@ -2459,6 +2566,7 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
         ui.lastDpi = dpi;
         ui.lastButtonCount = buttons.size();
         ui.lastButtonIdentity = buttonIdentity;
+        ui.centeredPrimary = centerPrimary;
         ui.layoutValid = true;
         return true;
     } catch (...) {
@@ -3357,6 +3465,14 @@ bool CommitFixedSideDrop(SectionGesture const& gesture) {
         : centre > gesture.switchThreshold - 6;
     bool changingSide = moveRight == gesture.leftSide;
     bool committed = false;
+    bool rememberOrder = Ui().rememberAppOrder;
+    if (rememberOrder != g_settings.rememberAppOrder.load()) return false;
+    std::vector<std::wstring> sessionTarget;
+    if (!rememberOrder && changingSide) {
+        sessionTarget = moveRight ? Ui().rightAppOrder : Ui().leftAppOrder;
+        InsertAppAtDrop(sessionTarget, gesture.appId, gesture.frozenTargetSlots, centre);
+        if (!ContainsId(sessionTarget, gesture.appId)) return false;
+    }
     {
         std::lock_guard<std::mutex> lock(g_storeMutex);
         EnsureSharedStateLoadedLocked();
@@ -3373,7 +3489,7 @@ bool CommitFixedSideDrop(SectionGesture const& gesture) {
                 ButtonIsLeftSide(item) == gesture.leftSide)
                 RememberApp(visibleIds, ButtonKey(item));
         }
-        MergeVisibleAppOrder(originalSide, visibleIds);
+        if (rememberOrder) MergeVisibleAppOrder(originalSide, visibleIds);
 
         if (changingSide) {
             // One AppID, one side, even if several windows share this AppID.
@@ -3399,11 +3515,19 @@ bool CommitFixedSideDrop(SectionGesture const& gesture) {
                     next.rightIds.end(), gesture.appId) == next.rightIds.end())
                 return false;
         }
-        committed = SaveStateLocked(next);
+        // A same-zone reorder in session mode is already reflected in the
+        // local live order. Never overwrite saved preferences for that action.
+        committed = (!rememberOrder && !changingSide) || SaveStateLocked(next);
     }
     if (!committed) return false;
+    if (!rememberOrder && changingSide) {
+        auto& source = moveRight ? Ui().leftAppOrder : Ui().rightAppOrder;
+        source.erase(std::remove(source.begin(), source.end(), gesture.appId), source.end());
+        (moveRight ? Ui().rightAppOrder : Ui().leftAppOrder) = std::move(sessionTarget);
+    }
     LoadAppOrders();
-    RequestRefreshAll();
+    if (rememberOrder || changingSide) RequestRefreshAll();
+    else RequestRefresh();
     return true;
 }
 
@@ -3768,7 +3892,7 @@ LRESULT CALLBACK TaskbarSubclassProc(HWND window, UINT message, WPARAM wParam,
 
 // Right-click Jump Lists use taskbar.dll's native button-group rectangle,
 // which can predate our XAML arrangement. For context-menu requests only,
-// substitute the actual bounds of the right-zone button in the same XAML root.
+// substitute actual bounds of right-zone or independently centered buttons.
 struct JumpListAnchor {
     winrt::Windows::Foundation::Rect bounds;
     HWND taskbar = nullptr;
@@ -3783,7 +3907,8 @@ std::optional<JumpListAnchor> CaptureJumpListAnchor(UIElement const& sender) {
         HWND taskbar = FindTaskbarWindowForElement(button);
         if (!taskbar) return std::nullopt;
         ScopedTaskbarContext context(taskbar);
-        if (!Ui().layoutValid || ButtonIsLeftSide(button)) return std::nullopt;
+        if (!Ui().layoutValid ||
+            (ButtonIsLeftSide(button) && !Ui().centeredPrimary)) return std::nullopt;
 
         auto root = button.XamlRoot();
         auto content = root ? root.Content() : nullptr;
