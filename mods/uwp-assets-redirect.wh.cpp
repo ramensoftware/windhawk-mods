@@ -1251,8 +1251,19 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                 return L"";
             }
 
+            std::wstring ico_file_lower = ico_file;
+            
+            for(auto& ch : ico_file_lower) {
+                ch = ToLowerAscii(ch);
+            }
+
+            // Use filename hash so that multiple users trying to override the same bundle
+            // do not end up overwriting the generated assets folder every time
+            size_t ico_filename_hash = std::hash<std::wstring>{}(ico_file_lower);
+            std::wstring bundle_cache_dir = std::format(L"{}_{:x}", bundle_id, ico_filename_hash);
+
             std::error_code error_code;
-            auto generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / bundle_id / assets_folder;
+            auto generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / bundle_cache_dir / assets_folder;
 
             if(std::filesystem::is_directory(generated_assets_path, error_code)) {
 
@@ -1280,7 +1291,7 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                 for (int suffix = 0; suffix < 100; suffix++) {
 
                     if (suffix > 0) {
-                        generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / std::format(L"{}_{}", bundle_id, suffix + 1) / assets_folder;
+                        generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / std::format(L"{}_{}", bundle_cache_dir, suffix + 1) / assets_folder;
                     }
 
                     if (!std::filesystem::is_directory(generated_assets_path, error_code)) {
