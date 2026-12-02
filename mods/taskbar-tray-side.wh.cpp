@@ -3,7 +3,7 @@
 // @name            Taskbar Tray Side
 // @description     Move the whole Windows 11 notification area to the left, with optional mirroring, while keeping centered taskbar apps in place.
 // @version         1.3.3
-// @author          Sev
+// @author          sev
 // @github          https://github.com/espensev
 // @license         MIT
 // @include         explorer.exe
