@@ -1,3 +1,8 @@
+## 1.2.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f033d1434637681ca3a77fed8d9f47ce5b722ba5/mods/winv-panel-tweaks.wh.cpp))
+
+* Added configurable scaling for clipboard item text, actions, and height while keeping item width fixed.
+* Added an opt-in Chrome/Edge setting for copies excluded from local clipboard history, without changing cloud-sync or confidential-content exclusions.
+
 ## 1.1.0 ([Nov 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ae0ed6f714070b28fc188653813e667190c0fccf/mods/winv-panel-tweaks.wh.cpp))
 
 * Adds a "Pinned" button next to "Clear all" that shows only your pinned clipboard items. Click it again to show everything. "Clear all" is hidden while only pinned items are shown.

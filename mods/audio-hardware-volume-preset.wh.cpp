@@ -1,10 +1,11 @@
 // ==WindhawkMod==
 // @id              audio-hardware-volume-preset
 // @name            Safe Device Volume Presets
-// @description     Sets audio playback devices to a configured volume whenever they connect
-// @version         1.4.0
+// @description     Auto-set safe minimum/maximum volume limits and presets for Bluetooth headphones, speakers, earbuds, AUX, and USB DACs on connect, unmute sound, and optionally prevent auto-switching default output
+// @version         1.5.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
+// @homepage        https://github.com/Dev-StudioCode/Windows-Hardware-Volume-Preset
 // @include         windhawk.exe
 // @compilerOptions -lole32 -lshell32 -luser32
 // ==/WindhawkMod==
@@ -13,28 +14,31 @@
 /*
 # Safe Device Volume Presets
 
-Automatically sets your headphones, speakers, Bluetooth headsets, USB DACs, or
-any other audio playback hardware to a specific preset volume whenever they
-connect.
+Automatically sets your headphones, speakers, Bluetooth headsets, USB-C DACs,
+or any other audio playback hardware to a configured preset volume or safe
+min/max volume range whenever they connect.
 
 ## Key Features
-- **Prevent Sudden Hearing Blasts:** Never plug in headphones only to be blasted
-by 100% volume again.
+- **Prevent Sudden Hearing Blasts:** Never plug in headphones or reconnect
+Bluetooth devices only to be blasted by 100% volume again.
+- **Minimum & Maximum Volume Safety Limits:** Enforce a global floor (for
+Bluetooth devices that reconnect too quietly after phone use) and a ceiling cap
+(to protect sensitive IEMs and ears). When "Apply to all devices by default" is
+off, comfortable volumes inside your safe range are left untouched.
+- **Prevent Auto-Switching Audio Output (Optional):** Disabled by default. When
+enabled, keeps your previously selected default playback device active instead
+of letting Windows automatically switch output when a new USB-C DAC, AUX jack,
+or Bluetooth headset connects.
 - **Smart Hardware Matching:** Supports flexible keyword and token matching. You
 can enter simple keywords (like `AirPods`, `Sony`, `DAC`, `Speakers`) or full
 device names.
-- **One-Click Device Detection:** Detect connected audio devices and copy their
-names and suggested rule keywords directly to your clipboard from settings.
-- **Max Volume Safety Cap:** Set a ceiling on the preset volume applied at
-connect time (up to 100%).
-- **Global Fallback:** Set any unrecognized audio device to a safe default
-volume (e.g., 30%).
-- **Auto-Unmute:** Optionally unmute the device on connection.
-- **Intelligent Debouncing:** Prevents duplicate triggers when Windows fires
-multiple rapid connection events.
-- **Safe & Efficient:** Runs as a dedicated background tool mod using standard Windows Core
-Audio event notifications (`IMMNotificationClient`). Zero polling, zero idle CPU
-usage.
+- **One-Click Device Detection:** Silently scan connected audio devices in the
+background and copy their names and suggested rule keywords to your clipboard.
+- **Auto-Unmute & Startup Support:** Optionally unmute devices on connection and
+apply presets at startup.
+- **Safe & Efficient:** Runs as a dedicated background tool mod using standard
+Windows Core Audio event notifications (`IMMNotificationClient`). Zero polling,
+zero idle CPU usage.
 
 **Note:** Volume presets are also applied when switching the default audio
 output between already-connected devices. The first matching custom rule wins,
@@ -52,21 +56,29 @@ so place more specific rules before general ones.
   $name: 'Default Volume (%)'
   $description: 'Master volume percentage (0-100) applied when any audio hardware connects, if no specific rule matches.'
 
+- minVolumeLimit: 0
+  $name: 'Minimum Volume Safety Limit (%)'
+  $description: 'Minimum volume floor (0-100) enforced on connect so quiet or Bluetooth devices are boosted to at least this level (keep below Max Volume Safety Limit; set 0 to disable).'
+
 - maxVolumeLimit: 100
   $name: 'Max Volume Safety Limit (%)'
-  $description: 'Maximum volume ceiling (0-100) applied to presets at connect time. Does not prevent manual volume changes afterward.'
+  $description: 'Maximum volume ceiling (0-100) enforced on connect. Takes priority over Minimum Volume if set lower, and does not restrict manual changes afterward.'
 
 - applyToAllDevices: true
   $name: 'Apply to all devices by default'
-  $description: 'If enabled, any connected playback device without an explicit rule will use the Default Volume.'
+  $description: 'If enabled, devices without an explicit rule use Default Volume. If disabled, unmatched devices keep their current volume unless outside the Minimum/Maximum Safety Limits.'
 
 - autoUnmute: true
   $name: 'Unmute on connect'
-  $description: 'Automatically unmutes the audio device when setting its volume.'
+  $description: 'Automatically unmutes the audio device when adjusting its volume.'
 
 - applyOnStartup: true
   $name: 'Apply on mod startup'
-  $description: 'Apply volume preset to the current default audio device when the mod initializes.'
+  $description: 'Apply volume preset or safety limits to the current default audio device when the mod initializes.'
+
+- preventOutputAutoSwitch: false
+  $name: 'Prevent auto-switching audio output'
+  $description: 'When enabled, keeps your previously selected default playback device active when a newly plugged-in Type-C DAC, AUX, or Bluetooth device connects instead of letting Windows switch output automatically.'
 
 - deviceRules:
   - - name: ""
@@ -87,6 +99,7 @@ so place more specific rules before general ones.
 #include <algorithm>
 #include <cwctype>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 struct DeviceRule {
@@ -96,29 +109,79 @@ struct DeviceRule {
   int volume;
 };
 
+enum class AudioEventType {
+  DeviceAdded,
+  DeviceActivated,
+  DefaultChanged,
+};
+
+struct AudioEvent {
+  AudioEventType type;
+  std::wstring deviceId;
+  ERole role;
+};
+
+// Undocumented COM interface used to restore the default playback endpoint
+static const CLSID kCLSID_PolicyConfigClient = {
+    0x870af99c, 0x171d, 0x4f9e, {0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9}};
+static const IID kIID_IPolicyConfig = {
+    0xf8679f50, 0x850a, 0x41cf, {0x9c, 0x72, 0x43, 0x0f, 0x29, 0x02, 0x90, 0xc8}};
+
+struct IPolicyConfig : public IUnknown {
+  virtual HRESULT STDMETHODCALLTYPE GetMixFormat(PCWSTR, WAVEFORMATEX **) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetDeviceFormat(PCWSTR, INT, WAVEFORMATEX **) = 0;
+  virtual HRESULT STDMETHODCALLTYPE ResetDeviceFormat(PCWSTR) = 0;
+  virtual HRESULT STDMETHODCALLTYPE SetDeviceFormat(PCWSTR, WAVEFORMATEX *, WAVEFORMATEX *) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetProcessingPeriod(PCWSTR, INT, PINT64, PINT64) = 0;
+  virtual HRESULT STDMETHODCALLTYPE SetProcessingPeriod(PCWSTR, PINT64) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetShareMode(PCWSTR, void *) = 0;
+  virtual HRESULT STDMETHODCALLTYPE SetShareMode(PCWSTR, void *) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetPropertyValue(PCWSTR, const PROPERTYKEY &, PROPVARIANT *) = 0;
+  virtual HRESULT STDMETHODCALLTYPE SetPropertyValue(PCWSTR, const PROPERTYKEY &, PROPVARIANT *) = 0;
+  virtual HRESULT STDMETHODCALLTYPE SetDefaultEndpoint(PCWSTR wszDeviceId, ERole eRole) = 0;
+  virtual HRESULT STDMETHODCALLTYPE SetEndpointVisibility(PCWSTR, INT) = 0;
+};
+
 // Global Configuration & State
 static SRWLOCK g_lock = SRWLOCK_INIT;
 static int g_defaultVolume = 30;
+static int g_minVolumeLimit = 0;
 static int g_maxVolumeLimit = 100;
 static BOOL g_applyToAllDevices = TRUE;
 static BOOL g_autoUnmute = TRUE;
 static BOOL g_applyOnStartup = TRUE;
+static BOOL g_preventOutputAutoSwitch = FALSE;
 static std::vector<DeviceRule> g_rules;
 
 // Debouncing state to prevent rapid duplicate events from Windows (worker thread only)
 static std::wstring g_lastDeviceId;
 static ULONGLONG g_lastApplyTick = 0;
 
+// Tracked default playback endpoints and recent device connection state (worker thread only)
+static constexpr ULONGLONG kAutoSwitchWindowMs = 5000;
+static constexpr ULONGLONG kSelfRevertWindowMs = 2000;
+static std::wstring g_trackedDefaultIds[3];
+static std::unordered_map<std::wstring, ULONGLONG> g_recentActivatedTicks;
+static ULONGLONG g_selfRevertTicks[3] = {0, 0, 0};
+
 // Queue and event handles for offloading notification work to the worker thread
 static HANDLE g_hWorkEvent = NULL;
 static SRWLOCK g_queueLock = SRWLOCK_INIT;
-static std::vector<std::wstring> g_pendingDeviceIds;
+static std::vector<AudioEvent> g_pendingEvents;
 
 // COM & Worker Thread handles
 static HANDLE g_hWorkerThread = NULL;
 static HANDLE g_hExportThread = NULL;
 static HANDLE g_hStopEvent = NULL;
 static IMMDeviceEnumerator *g_pEnumerator = NULL;
+
+static int ClampInt(int value, int minVal, int maxVal) {
+  if (value < minVal)
+    return minVal;
+  if (value > maxVal)
+    return maxVal;
+  return value;
+}
 
 static std::wstring ToLower(const std::wstring &str) {
   std::wstring result = str;
@@ -402,21 +465,19 @@ static void LoadSettings(bool settingsChanged) {
 
   AcquireSRWLockExclusive(&g_lock);
 
-  g_defaultVolume = Wh_GetIntSetting(L"defaultVolume");
-  if (g_defaultVolume < 0)
-    g_defaultVolume = 0;
-  if (g_defaultVolume > 100)
-    g_defaultVolume = 100;
-
-  g_maxVolumeLimit = Wh_GetIntSetting(L"maxVolumeLimit");
-  if (g_maxVolumeLimit < 0)
-    g_maxVolumeLimit = 0;
-  if (g_maxVolumeLimit > 100)
-    g_maxVolumeLimit = 100;
+  g_defaultVolume = ClampInt(Wh_GetIntSetting(L"defaultVolume"), 0, 100);
+  g_minVolumeLimit = ClampInt(Wh_GetIntSetting(L"minVolumeLimit"), 0, 100);
+  g_maxVolumeLimit = ClampInt(Wh_GetIntSetting(L"maxVolumeLimit"), 0, 100);
+  bool minClampedToMax = false;
+  if (g_minVolumeLimit > g_maxVolumeLimit) {
+    g_minVolumeLimit = g_maxVolumeLimit;
+    minClampedToMax = true;
+  }
 
   g_applyToAllDevices = Wh_GetIntSetting(L"applyToAllDevices");
   g_autoUnmute = Wh_GetIntSetting(L"autoUnmute");
   g_applyOnStartup = Wh_GetIntSetting(L"applyOnStartup");
+  g_preventOutputAutoSwitch = Wh_GetIntSetting(L"preventOutputAutoSwitch");
 
   g_rules.clear();
   for (int i = 0; i < 100; i++) {
@@ -426,11 +487,7 @@ static void LoadSettings(bool settingsChanged) {
       continue;
     }
 
-    int ruleVol = Wh_GetIntSetting(L"deviceRules[%d].volume", i);
-    if (ruleVol < 0)
-      ruleVol = 0;
-    if (ruleVol > 100)
-      ruleVol = 100;
+    int ruleVol = ClampInt(Wh_GetIntSetting(L"deviceRules[%d].volume", i), 0, 100);
 
     DeviceRule rule;
     rule.originalName = ruleName.get();
@@ -440,26 +497,46 @@ static void LoadSettings(bool settingsChanged) {
     g_rules.push_back(rule);
   }
 
+  int defVol = g_defaultVolume;
+  int minLimit = g_minVolumeLimit;
+  int maxLimit = g_maxVolumeLimit;
+  BOOL applyAll = g_applyToAllDevices;
+  BOOL applyStartup = g_applyOnStartup;
+  BOOL preventSwitch = g_preventOutputAutoSwitch;
+  size_t rulesCount = g_rules.size();
+
   ReleaseSRWLockExclusive(&g_lock);
 
-  Wh_Log(L"Settings loaded. Default Vol: %d%%, Max Limit: %d%%, Apply All: %d, "
-         L"Startup: %d, Rules count: %zu",
-         g_defaultVolume, g_maxVolumeLimit, g_applyToAllDevices,
-         g_applyOnStartup, g_rules.size());
+  if (minClampedToMax) {
+    Wh_Log(L"Warning: Minimum Volume exceeded Max Volume; clamped Minimum "
+           L"Volume to %d%%.",
+           minLimit);
+  }
+  Wh_Log(L"Settings loaded. Default Vol: %d%%, Min Limit: %d%%, Max Limit: %d%%, "
+         L"Apply All: %d, Startup: %d, Prevent Switch: %d, Rules count: %zu",
+         defVol, minLimit, maxLimit, applyAll, applyStartup, preventSwitch,
+         rulesCount);
 }
 
-static void QueueApply(LPCWSTR deviceId) {
-  if (!deviceId)
-    return;
-
+static void QueueAudioEvent(AudioEventType type, LPCWSTR deviceId, ERole role) {
   AcquireSRWLockExclusive(&g_queueLock);
-  g_pendingDeviceIds.emplace_back(deviceId);
+  g_pendingEvents.push_back({type, deviceId ? deviceId : L"", role});
   ReleaseSRWLockExclusive(&g_queueLock);
   SetEvent(g_hWorkEvent);
 }
 
+static int ClampVolumeToLimits(int volume, int minLimit, int maxLimit) {
+  if (volume < minLimit) {
+    volume = minLimit;
+  }
+  if (volume > maxLimit) {
+    volume = maxLimit;
+  }
+  return volume;
+}
+
 static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
-  if (!pwstrDeviceId || !g_pEnumerator) {
+  if (!pwstrDeviceId || !*pwstrDeviceId || !g_pEnumerator) {
     return;
   }
 
@@ -528,76 +605,109 @@ static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
          L"Desc=\"%s\"",
          szFriendlyName, szInterfaceName, szDeviceDesc);
 
-  int targetVolume = -1;
+  int ruleTarget = -1;
   std::wstring matchedRuleName;
 
   AcquireSRWLockShared(&g_lock);
+  int minLimit = g_minVolumeLimit;
+  int maxLimit = g_maxVolumeLimit;
+  BOOL applyAll = g_applyToAllDevices;
+  int defaultVol = g_defaultVolume;
+  BOOL doUnmute = g_autoUnmute;
+
   // Pass 1: Direct substring match across all custom rules first
   for (const auto &rule : g_rules) {
     if (CheckCandidateMatch(szFriendlyName, rule, false) ||
         CheckCandidateMatch(szInterfaceName, rule, false) ||
         CheckCandidateMatch(szDeviceDesc, rule, false)) {
-      targetVolume = rule.volume;
+      ruleTarget = rule.volume;
       matchedRuleName = rule.originalName;
       break;
     }
   }
 
   // Pass 2: Fall back to token match if no custom rule matched direct substring
-  if (targetVolume == -1) {
+  if (ruleTarget == -1) {
     for (const auto &rule : g_rules) {
       if (CheckCandidateMatch(szFriendlyName, rule, true) ||
           CheckCandidateMatch(szInterfaceName, rule, true) ||
           CheckCandidateMatch(szDeviceDesc, rule, true)) {
-        targetVolume = rule.volume;
+        ruleTarget = rule.volume;
         matchedRuleName = rule.originalName;
         break;
       }
     }
   }
-
-  // If no custom rule matched, check if global default applies
-  if (targetVolume == -1 && g_applyToAllDevices) {
-    targetVolume = g_defaultVolume;
-    Wh_Log(L"  -> No custom rule matched. Applying global default volume: %d%%",
-           targetVolume);
-  } else if (targetVolume != -1) {
-    Wh_Log(L"  -> Matched rule \"%s\" -> Target Volume: %d%%",
-           matchedRuleName.c_str(), targetVolume);
-  }
-
-  // Enforce max volume safety cap
-  if (targetVolume > g_maxVolumeLimit) {
-    targetVolume = g_maxVolumeLimit;
-    Wh_Log(L"  -> Capped by max volume limit to %d%%", targetVolume);
-  }
-
-  BOOL doUnmute = g_autoUnmute;
   ReleaseSRWLockShared(&g_lock);
 
-  // If neither rule matched nor global default enabled, do not touch device
-  if (targetVolume < 0) {
+  bool hasSafetyRange = (minLimit > 0 || maxLimit < 100);
+  if (ruleTarget < 0 && !applyAll && !hasSafetyRange) {
     pDevice->Release();
     return;
   }
 
-  // Activate volume control interface and apply settings
+  // Activate volume control interface and apply preset or safety limits
   IAudioEndpointVolume *pEndpointVolume = NULL;
   hr = pDevice->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, NULL,
                          (void **)&pEndpointVolume);
   if (SUCCEEDED(hr) && pEndpointVolume) {
-    float scalar = (float)targetVolume / 100.0f;
-    hr = pEndpointVolume->SetMasterVolumeLevelScalar(scalar, NULL);
-    if (SUCCEEDED(hr)) {
-      Wh_Log(L"  -> Volume successfully applied: %d%% on \"%s\"", targetVolume,
-             szFriendlyName);
+    int finalTarget = -1;
+    bool shouldApply = false;
+
+    if (ruleTarget >= 0 || applyAll) {
+      if (ruleTarget >= 0) {
+        finalTarget = ruleTarget;
+        Wh_Log(L"  -> Matched rule \"%s\" -> Target Volume: %d%%",
+               matchedRuleName.c_str(), finalTarget);
+      } else {
+        finalTarget = defaultVol;
+        Wh_Log(L"  -> No custom rule matched. Applying global default volume: %d%%",
+               finalTarget);
+      }
+
+      int clampedTarget = ClampVolumeToLimits(finalTarget, minLimit, maxLimit);
+      if (clampedTarget != finalTarget) {
+        Wh_Log(L"  -> Clamped target volume %d%% to safety limits [%d%%, %d%%] -> %d%%",
+               finalTarget, minLimit, maxLimit, clampedTarget);
+        finalTarget = clampedTarget;
+      }
+      shouldApply = true;
     } else {
-      Wh_Log(L"  -> Failed to set volume on \"%s\" (hr=0x%08X)", szFriendlyName,
-             hr);
+      // No rule matched and applyToAllDevices is disabled: enforce Min/Max range only
+      float fCurrent = 0.0f;
+      HRESULT hrRead = pEndpointVolume->GetMasterVolumeLevelScalar(&fCurrent);
+      if (SUCCEEDED(hrRead)) {
+        int currentVol = ClampInt((int)(fCurrent * 100.0f + 0.5f), 0, 100);
+        int clampedCurrent = ClampVolumeToLimits(currentVol, minLimit, maxLimit);
+        if (clampedCurrent != currentVol) {
+          finalTarget = clampedCurrent;
+          shouldApply = true;
+          Wh_Log(L"  -> Current volume %d%% outside safety limits [%d%%, %d%%] -> %d%%",
+                 currentVol, minLimit, maxLimit, finalTarget);
+        } else {
+          Wh_Log(L"  -> Current volume %d%% is within safety limits [%d%%, %d%%], leaving unchanged.",
+                 currentVol, minLimit, maxLimit);
+        }
+      } else {
+        Wh_Log(L"  -> Failed to read current volume on \"%s\" (hr=0x%08X)",
+               szFriendlyName, hrRead);
+      }
     }
 
-    if (doUnmute) {
-      pEndpointVolume->SetMute(FALSE, NULL);
+    if (shouldApply && finalTarget >= 0) {
+      float scalar = (float)finalTarget / 100.0f;
+      hr = pEndpointVolume->SetMasterVolumeLevelScalar(scalar, NULL);
+      if (SUCCEEDED(hr)) {
+        Wh_Log(L"  -> Volume successfully applied: %d%% on \"%s\"",
+               finalTarget, szFriendlyName);
+      } else {
+        Wh_Log(L"  -> Failed to set volume on \"%s\" (hr=0x%08X)",
+               szFriendlyName, hr);
+      }
+
+      if (doUnmute) {
+        pEndpointVolume->SetMute(FALSE, NULL);
+      }
     }
 
     pEndpointVolume->Release();
@@ -650,22 +760,28 @@ public:
                                     DWORD dwNewState) override {
     if (dwNewState == DEVICE_STATE_ACTIVE && pwstrDeviceId) {
       Wh_Log(L"OnDeviceStateChanged (ACTIVE): %s", pwstrDeviceId);
-      QueueApply(pwstrDeviceId);
+      QueueAudioEvent(AudioEventType::DeviceActivated, pwstrDeviceId,
+                      eMultimedia);
     }
     return S_OK;
   }
 
-  STDMETHODIMP OnDeviceAdded(LPCWSTR /*pwstrDeviceId*/) override { return S_OK; }
+  STDMETHODIMP OnDeviceAdded(LPCWSTR pwstrDeviceId) override {
+    if (pwstrDeviceId) {
+      QueueAudioEvent(AudioEventType::DeviceAdded, pwstrDeviceId, eMultimedia);
+    }
+    return S_OK;
+  }
 
   STDMETHODIMP OnDeviceRemoved(LPCWSTR /*pwstrDeviceId*/) override { return S_OK; }
 
   // Called when the default output device switches
   STDMETHODIMP OnDefaultDeviceChanged(EDataFlow flow, ERole role,
                                       LPCWSTR pwstrDeviceId) override {
-    if (flow == eRender && pwstrDeviceId) {
+    if (flow == eRender) {
       Wh_Log(L"OnDefaultDeviceChanged (Render, role=%d): %s", role,
-             pwstrDeviceId);
-      QueueApply(pwstrDeviceId);
+             pwstrDeviceId ? pwstrDeviceId : L"(none)");
+      QueueAudioEvent(AudioEventType::DefaultChanged, pwstrDeviceId, role);
     }
     return S_OK;
   }
@@ -677,6 +793,140 @@ public:
 };
 
 static AudioNotificationClient *g_pClient = NULL;
+
+static void PruneRecentActivations(ULONGLONG now) {
+  for (auto it = g_recentActivatedTicks.begin();
+       it != g_recentActivatedTicks.end();) {
+    if (now - it->second > kAutoSwitchWindowMs) {
+      it = g_recentActivatedTicks.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+static bool IsEndpointActive(LPCWSTR deviceId) {
+  if (!deviceId || !*deviceId || !g_pEnumerator) {
+    return false;
+  }
+
+  IMMDevice *pDev = NULL;
+  if (FAILED(g_pEnumerator->GetDevice(deviceId, &pDev)) || !pDev) {
+    return false;
+  }
+
+  bool isRender = true;
+  IMMEndpoint *pEndpoint = NULL;
+  if (SUCCEEDED(pDev->QueryInterface(__uuidof(IMMEndpoint), (void **)&pEndpoint)) &&
+      pEndpoint) {
+    EDataFlow flow = eRender;
+    if (SUCCEEDED(pEndpoint->GetDataFlow(&flow))) {
+      isRender = (flow == eRender);
+    }
+    pEndpoint->Release();
+  }
+
+  DWORD state = 0;
+  HRESULT hrState = pDev->GetState(&state);
+  pDev->Release();
+  return isRender && SUCCEEDED(hrState) && state == DEVICE_STATE_ACTIVE;
+}
+
+static bool SetDefaultAudioEndpoint(LPCWSTR deviceId, ERole role) {
+  if (!deviceId || !*deviceId) {
+    return false;
+  }
+
+  IPolicyConfig *pPolicy = nullptr;
+  HRESULT hr = CoCreateInstance(kCLSID_PolicyConfigClient, NULL, CLSCTX_ALL,
+                                kIID_IPolicyConfig, (void **)&pPolicy);
+  if (FAILED(hr) || !pPolicy) {
+    Wh_Log(L"CoCreateInstance IPolicyConfig failed: 0x%08X", hr);
+    return false;
+  }
+
+  hr = pPolicy->SetDefaultEndpoint(deviceId, role);
+  pPolicy->Release();
+  if (FAILED(hr)) {
+    Wh_Log(L"IPolicyConfig::SetDefaultEndpoint failed (role=%d): 0x%08X", role,
+           hr);
+    return false;
+  }
+  return true;
+}
+
+static void InitTrackedDefaults() {
+  for (int r = 0; r < 3; r++) {
+    g_trackedDefaultIds[r].clear();
+    g_selfRevertTicks[r] = 0;
+    if (!g_pEnumerator) {
+      continue;
+    }
+    IMMDevice *pDefaultDevice = NULL;
+    HRESULT hr =
+        g_pEnumerator->GetDefaultAudioEndpoint(eRender, (ERole)r, &pDefaultDevice);
+    if (SUCCEEDED(hr) && pDefaultDevice) {
+      LPWSTR pwstrId = NULL;
+      if (SUCCEEDED(pDefaultDevice->GetId(&pwstrId)) && pwstrId) {
+        g_trackedDefaultIds[r] = pwstrId;
+        CoTaskMemFree(pwstrId);
+      }
+      pDefaultDevice->Release();
+    }
+  }
+}
+
+static void HandleDefaultChanged(const AudioEvent &ev) {
+  int roleIdx = (int)ev.role;
+  if (roleIdx < 0 || roleIdx >= 3) {
+    ApplyVolumeToDevice(ev.deviceId.c_str());
+    return;
+  }
+
+  if (ev.deviceId.empty()) {
+    g_trackedDefaultIds[roleIdx].clear();
+    return;
+  }
+
+  ULONGLONG now = GetTickCount64();
+
+  // Ignore echo notifications triggered by our own SetDefaultEndpoint revert
+  if (ev.deviceId == g_trackedDefaultIds[roleIdx]) {
+    if (g_selfRevertTicks[roleIdx] != 0 &&
+        (now - g_selfRevertTicks[roleIdx]) < kSelfRevertWindowMs) {
+      g_selfRevertTicks[roleIdx] = 0;
+      return;
+    }
+    ApplyVolumeToDevice(ev.deviceId.c_str());
+    return;
+  }
+
+  BOOL preventSwitch = FALSE;
+  AcquireSRWLockShared(&g_lock);
+  preventSwitch = g_preventOutputAutoSwitch;
+  ReleaseSRWLockShared(&g_lock);
+
+  if (preventSwitch) {
+    PruneRecentActivations(now);
+    auto it = g_recentActivatedTicks.find(ev.deviceId);
+    bool isRecentConnect =
+        (it != g_recentActivatedTicks.end() &&
+         (now - it->second) <= kAutoSwitchWindowMs);
+
+    const std::wstring &prevId = g_trackedDefaultIds[roleIdx];
+    if (isRecentConnect && !prevId.empty() && IsEndpointActive(prevId.c_str())) {
+      if (SetDefaultAudioEndpoint(prevId.c_str(), ev.role)) {
+        g_selfRevertTicks[roleIdx] = now;
+        Wh_Log(L"  -> Prevented auto-switch for role=%d: restored previous default \"%s\"",
+               roleIdx, prevId.c_str());
+        return;
+      }
+    }
+  }
+
+  g_trackedDefaultIds[roleIdx] = ev.deviceId;
+  ApplyVolumeToDevice(ev.deviceId.c_str());
+}
 
 static void ApplyToCurrentDefaultDevice() {
   if (!g_pEnumerator)
@@ -768,6 +1018,7 @@ static DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
       // Automatically detect and log all active audio devices currently
       // connected
       LogConnectedDevices();
+      InitTrackedDefaults();
 
       BOOL applyStartup = FALSE;
       AcquireSRWLockShared(&g_lock);
@@ -782,12 +1033,31 @@ static DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
       HANDLE handles[] = {g_hStopEvent, g_hWorkEvent};
       while (WaitForMultipleObjects(2, handles, FALSE, INFINITE) ==
              WAIT_OBJECT_0 + 1) {
-        std::vector<std::wstring> ids;
+        std::vector<AudioEvent> events;
         AcquireSRWLockExclusive(&g_queueLock);
-        ids.swap(g_pendingDeviceIds);
+        events.swap(g_pendingEvents);
         ReleaseSRWLockExclusive(&g_queueLock);
-        for (const auto &id : ids) {
-          ApplyVolumeToDevice(id.c_str());
+
+        ULONGLONG now = GetTickCount64();
+        PruneRecentActivations(now);
+
+        for (const auto &ev : events) {
+          switch (ev.type) {
+          case AudioEventType::DeviceAdded:
+            if (!ev.deviceId.empty()) {
+              g_recentActivatedTicks[ev.deviceId] = GetTickCount64();
+            }
+            break;
+          case AudioEventType::DeviceActivated:
+            if (!ev.deviceId.empty()) {
+              g_recentActivatedTicks[ev.deviceId] = GetTickCount64();
+              ApplyVolumeToDevice(ev.deviceId.c_str());
+            }
+            break;
+          case AudioEventType::DefaultChanged:
+            HandleDefaultChanged(ev);
+            break;
+          }
         }
       }
 

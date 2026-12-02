@@ -1024,19 +1024,20 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796105048000,
+        "updated": 1796202211000,
         "users": 55
       },
       "metadata": {
         "author": "Dev-StudioCode",
         "compilerOptions": "-lole32 -lshell32 -luser32",
-        "description": "Sets audio playback devices to a configured volume whenever they connect",
+        "description": "Auto-set safe minimum/maximum volume limits and presets for Bluetooth headphones, speakers, earbuds, AUX, and USB DACs on connect, unmute sound, and optionally prevent auto-switching default output",
         "github": "https://github.com/Dev-StudioCode",
+        "homepage": "https://github.com/Dev-StudioCode/Windows-Hardware-Volume-Preset",
         "include": [
           "windhawk.exe"
         ],
         "name": "Safe Device Volume Presets",
-        "version": "1.4.0"
+        "version": "1.5.0"
       }
     },
     "audio-scroll-switcher": {
@@ -25596,7 +25597,7 @@
         "ratingUsers": 128,
         "reviews": 0,
         "trendingSorting": 2.063384461561206,
-        "updated": 1793390538000,
+        "updated": 1796202199000,
         "users": 1716
       },
       "metadata": {
@@ -25604,15 +25605,15 @@
           "x86-64"
         ],
         "author": "WasiXGamer",
-        "compilerOptions": "-lwtsapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -ladvapi32 -luser32 -lshcore -lcomctl32 -lpdh -lpsapi -ldxgi -lwinhttp -ld2d1 -lshlwapi -luxtheme",
-        "description": "A working TopBar with Flyouts for Windows through Windhawk.",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lwtsapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -ladvapi32 -luser32 -lshcore -lcomctl32 -lpdh -lpsapi -ldxgi -lwinhttp -ld2d1 -lshlwapi -luxtheme",
+        "description": "A working Top Bar with Flyouts for Windows 10 & 11 through Windhawk.",
         "donateUrl": "https://www.patreon.com/WasiXGamer/join",
         "github": "https://github.com/wasixgamer",
         "include": [
           "explorer.exe"
         ],
-        "name": "TopBar for Windows",
-        "version": "1.4.3"
+        "name": "Top Bar for Windows",
+        "version": "1.5.0"
       }
     },
     "windhawk-ui-translator": {
@@ -26709,21 +26710,23 @@
         "ratingUsers": 34,
         "reviews": 0,
         "trendingSorting": 2.695913206845056,
-        "updated": 1795572067000,
+        "updated": 1796202205000,
         "users": 690
       },
       "metadata": {
         "author": "jayll1303",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lshell32",
-        "description": "Resize the Win+V clipboard / Win+. emoji panel, hide the tabs you don't use, and show only pinned clipboard items with a button or Win+Alt+V",
+        "description": "Resize the Win+V panel, scale clipboard items, show pinned items, and optionally include Chrome/Edge copies excluded from clipboard history",
         "github": "https://github.com/jayll1303",
         "include": [
           "TextInputHost.exe",
-          "windhawk.exe"
+          "windhawk.exe",
+          "chrome.exe",
+          "msedge.exe"
         ],
         "license": "MIT",
         "name": "Win+V Panel Tweaks",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "winver-custom-text": {

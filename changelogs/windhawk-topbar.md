@@ -1,3 +1,38 @@
+## 1.5.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7b8f1898d18076a7a325bf21d0f415ec0c49792d/mods/windhawk-topbar.wh.cpp))
+
+**Addition:**
+* Added **Windows 10** support (1809+).
+* Added **Smart Auto-Hide** mode, which automatically hides the TopBar whenever a window overlaps or maximizes into the bar's region and brings it back once clear.
+* Added Light Mode, and Dark Mode support with a Custom option dedicated for custom font coloring and tinting.
+* Added a **System Optimizer** button and flyout with RAM cleaning, CPU optimization, Temporary files cleanup, and a high usage apps list with End Task.
+* Added a **SpeedTest** button and flyout with a live gauge powered by Cloudflare SpeedTest (ping, jitter, download, and upload).
+* Added a **Network Monitor** button showing live upload and download speeds, with options to show or hide upload/download rows individually.
+* Added **Notification Popups** showing  notifications content, buttons, and reply option, with customizations.
+* Added a **Wallpaper Picker** button and flyout to browse and apply wallpapers directly from a chosen folder.
+* Added an **About This PC** window(to show system specifications), a **Search bar** inside Top Bar Settings, and an **Energy Saver** toggle in Control Center(now interactive directly from flyout).
+* Added a **Virtual Desktops** button and switcher flyout with a desktop number badge.
+* Added **Pinned System Tray Icons**, letting you pin tray icons directly onto the TopBar.
+* Added a customization for Tray flyout: Grid/List layout options and custom icon ordering inside the Tray flyout.
+* Added a Ethernet Button, and flyout.
+* Added **Global Blur Saturation** and **Font Bold Intensity** controls.
+* Added **Pinned Task Apps** and **Task Overflow** support to the Task List, with active-window indicator pills and customizable task label rules.
+* Added a **Disk** tab and tile to the Resource Monitor flyout with drive selector, read and write speed, response time, and drive info, AND CPU/GPU temperature and power readings.
+* Added Click-through support for empty areas of topbar with no backgrounds.
+* Added Battery percentage monitor for Bluetooth devices.
+* Many other Minor Updates.
+
+**Updates:**
+* Removed the DWM Shadow Backdrop from all flyouts, and top bar!
+* Updated the whole UI of the Top Bar, and Flyouts to match Windows 11 Fluent UI.
+* Added Expand/Unexpand Animations to Flyouts
+* Increased Flyouts' opening speed, and responsiveness.
+* Improved the Styling support by adding CommonStates Styling for content presenters.
+* Improved **WindhawkBlur** styling in Themes and Control Styles.
+* Improved Corners Rounding to make it smooth.
+* Improved the Top Bar Settings App UI, behaviour, and added a search box in it.
+* Many other improvements!
+* Updated all themes (**OS27 GoldenGate**, **Midnight Neon**, **Neon Blue**, and **Neon Blue (Island)**)
+
 ## 1.4.3 ([Oct 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7ed9023b39470e6aa728949f1b38aa5e5dd8dc77/mods/windhawk-topbar.wh.cpp))
 
 **Fixes:**

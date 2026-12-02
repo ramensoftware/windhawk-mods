@@ -2,12 +2,90 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T08:01:27.000Z</updated>
+    <updated>2026-12-02T09:03:31.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Safe Device Volume Presets 1.5.0]]></title>
+        <id>https://windhawk.net/mods/audio-hardware-volume-preset#7aa17f4dde88b6df914963a57e15ed16c0f46a0f</id>
+        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
+        <updated>2026-12-02T09:03:31.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added Minimum Volume Safety Limit (%) setting to automatically boost quiet or Bluetooth audio devices up to a configurable floor on connect (kept at or below Max Volume Safety Limit).</li>
+<li>Enforced Minimum/Maximum safety-range clamping for unmatched devices even when &quot;Apply to all devices by default&quot; is disabled, preserving comfortable volumes inside the range.</li>
+<li>Added optional &quot;Prevent auto-switching audio output&quot; toggle (off by default) to keep your previously selected playback device active when newly plugged-in Type-C DAC, AUX, or Bluetooth devices connect.</li>
+<li>Expanded mod description metadata for clearer Windhawk search discovery and added repository homepage link.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Win+V Panel Tweaks 1.2.0]]></title>
+        <id>https://windhawk.net/mods/winv-panel-tweaks#f033d1434637681ca3a77fed8d9f47ce5b722ba5</id>
+        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
+        <updated>2026-12-02T09:03:25.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added configurable scaling for clipboard item text, actions, and height while keeping item width fixed.</li>
+<li>Added an opt-in Chrome/Edge setting for copies excluded from local clipboard history, without changing cloud-sync or confidential-content exclusions.</li>
+</ul>
+]]></content>
+        <author>
+            <name>jayll1303</name>
+            <uri>https://github.com/jayll1303</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Top Bar for Windows 1.5.0]]></title>
+        <id>https://windhawk.net/mods/windhawk-topbar#7b8f1898d18076a7a325bf21d0f415ec0c49792d</id>
+        <link href="https://windhawk.net/mods/windhawk-topbar"/>
+        <updated>2026-12-02T09:03:19.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Addition:</strong></p>
+<ul>
+<li>Added <strong>Windows 10</strong> support (1809+).</li>
+<li>Added <strong>Smart Auto-Hide</strong> mode, which automatically hides the TopBar whenever a window overlaps or maximizes into the bar's region and brings it back once clear.</li>
+<li>Added Light Mode, and Dark Mode support with a Custom option dedicated for custom font coloring and tinting.</li>
+<li>Added a <strong>System Optimizer</strong> button and flyout with RAM cleaning, CPU optimization, Temporary files cleanup, and a high usage apps list with End Task.</li>
+<li>Added a <strong>SpeedTest</strong> button and flyout with a live gauge powered by Cloudflare SpeedTest (ping, jitter, download, and upload).</li>
+<li>Added a <strong>Network Monitor</strong> button showing live upload and download speeds, with options to show or hide upload/download rows individually.</li>
+<li>Added <strong>Notification Popups</strong> showing  notifications content, buttons, and reply option, with customizations.</li>
+<li>Added a <strong>Wallpaper Picker</strong> button and flyout to browse and apply wallpapers directly from a chosen folder.</li>
+<li>Added an <strong>About This PC</strong> window(to show system specifications), a <strong>Search bar</strong> inside Top Bar Settings, and an <strong>Energy Saver</strong> toggle in Control Center(now interactive directly from flyout).</li>
+<li>Added a <strong>Virtual Desktops</strong> button and switcher flyout with a desktop number badge.</li>
+<li>Added <strong>Pinned System Tray Icons</strong>, letting you pin tray icons directly onto the TopBar.</li>
+<li>Added a customization for Tray flyout: Grid/List layout options and custom icon ordering inside the Tray flyout.</li>
+<li>Added a Ethernet Button, and flyout.</li>
+<li>Added <strong>Global Blur Saturation</strong> and <strong>Font Bold Intensity</strong> controls.</li>
+<li>Added <strong>Pinned Task Apps</strong> and <strong>Task Overflow</strong> support to the Task List, with active-window indicator pills and customizable task label rules.</li>
+<li>Added a <strong>Disk</strong> tab and tile to the Resource Monitor flyout with drive selector, read and write speed, response time, and drive info, AND CPU/GPU temperature and power readings.</li>
+<li>Added Click-through support for empty areas of topbar with no backgrounds.</li>
+<li>Added Battery percentage monitor for Bluetooth devices.</li>
+<li>Many other Minor Updates.</li>
+</ul>
+<p><strong>Updates:</strong></p>
+<ul>
+<li>Removed the DWM Shadow Backdrop from all flyouts, and top bar!</li>
+<li>Updated the whole UI of the Top Bar, and Flyouts to match Windows 11 Fluent UI.</li>
+<li>Added Expand/Unexpand Animations to Flyouts</li>
+<li>Increased Flyouts' opening speed, and responsiveness.</li>
+<li>Improved the Styling support by adding CommonStates Styling for content presenters.</li>
+<li>Improved <strong>WindhawkBlur</strong> styling in Themes and Control Styles.</li>
+<li>Improved Corners Rounding to make it smooth.</li>
+<li>Improved the Top Bar Settings App UI, behaviour, and added a search box in it.</li>
+<li>Many other improvements!</li>
+<li>Updated all themes (<strong>OS27 GoldenGate</strong>, <strong>Midnight Neon</strong>, <strong>Neon Blue</strong>, and <strong>Neon Blue (Island)</strong>)</li>
+</ul>
+]]></content>
+        <author>
+            <name>WasiXGamer</name>
+            <uri>https://github.com/wasixgamer</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Simple Wallpaper Switcher 0.3.0]]></title>
         <id>https://windhawk.net/mods/simple-wallpaper-switcher#c3c4f0ba5e1bd1999f65a787172512cb78d73d8d</id>
@@ -443,96 +521,6 @@ and enable <strong>Hide network icon</strong> in its settings.</p>
         <author>
             <name>0Allu</name>
             <uri>https://github.com/0Allu</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smooth Tray Icons 1.0.0]]></title>
-        <id>https://windhawk.net/mods/tray-icon-smooth#367bc97061535e41eda2225bd8f6c22db1c13390</id>
-        <link href="https://windhawk.net/mods/tray-icon-smooth"/>
-        <updated>2026-12-01T09:00:36.000Z</updated>
-        <content type="html"><![CDATA[<h1>Smooth Tray Icons</h1>
-<p>Many apps hand the notification area (system tray) an icon that is bigger than
-the tray slot, such as a 32x32 icon for a 16x16 or 20x20 slot. Windows then
-shrinks it with a basic filter, and the icon looks jagged.</p>
-<p>This mod runs only in <code>explorer.exe</code>. When an app adds or updates a tray icon,
-the request reaches the taskbar window, and the mod resizes the icon to the
-exact tray size for the current DPI with a high-quality filter before the
-taskbar uses it. Apps themselves are never injected.</p>
-<p><img src="https://raw.githubusercontent.com/franKinyuSKETCH/windhawk-mod-images/main/tray-icon-smooth/before-after.png" alt="Before and after, zoomed in"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>High-quality downscaling:</strong> Lanczos 3 (default), Lanczos 2,
-Mitchell-Netravali or Area, done in premultiplied alpha so transparent edges
-don't get dark halos.</li>
-<li><strong>Only touches icons that need it:</strong> icons that already match the tray size
-are passed through unchanged. Icons smaller than the tray are also left
-alone, since upscaling can't add detail.</li>
-<li><strong>Works with animated and dynamic icons:</strong> results are cached by a hash of
-the icon's pixels, so icons that change often (syncing, unread counters) are
-only resized once per frame.</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li>The taskbar keeps its own copy of each icon, and apps send their icon only
-when they start or when it changes. So after enabling the mod, changing the
-filter, changing the display scale or disabling the mod, existing icons
-update only when their app sends the icon again. Restarting Explorer (or
-signing out) makes every app add its icons again.</li>
-<li>The tray size is read from the taskbar's DPI (16x16 at 100%, 20x20 at 125%,
-24x24 at 150%, 32x32 at 200%). If another mod or theme makes tray icons
-larger than that, this mod's result is scaled back up by the taskbar and
-looks blurrier, so it's best not to combine them.</li>
-<li>With <strong>Debug logging</strong> enabled (in the mod's <strong>Advanced</strong> tab), each unique
-icon is logged once with its app, sizes and DPI.</li>
-</ul>
-]]></content>
-        <author>
-            <name>frankinyu_SKETCH</name>
-            <uri>https://github.com/franKinyuSKETCH</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Icon Separators 1.0.35]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-separators#0aa4e5d65a73e273d7b1e2e26cd138eac4ee3604</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-separators"/>
-        <updated>2026-12-01T08:03:24.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add support for vertical taskbars. Separators rotate automatically, and the Separator Width setting controls their height.</li>
-<li>Show the &quot;Drag to anchor&quot; guide beside the taskbar containing the separator. The guide follows changes to the taskbar orientation and light or dark theme.</li>
-<li>Prevent duplicate anchor guides for separator buttons in the overflow flyout or hidden by the taskbar.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Modern Run Dialog UI For Windows 10 & 11 7.0.1.0]]></title>
-        <id>https://windhawk.net/mods/modern-run-dialog-ui#4b3f222a89197b5b3210ff8f417332b02061ff63</id>
-        <link href="https://windhawk.net/mods/modern-run-dialog-ui"/>
-        <updated>2026-12-01T08:03:18.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>New Fluent layout &amp; width presets:</strong> Added a third <strong>Fluent</strong> layout inspired by Microsoft's updated Run dialog (action buttons to the right of the input, history and suggestions opening above), along with <strong>Narrow</strong> and <strong>Wide</strong> width presets for all three layouts.</li>
-<li><strong>Windows (Fluent) UI defaults &amp; borders:</strong> Added a <strong>Windows (Fluent)</strong> context menu style and <strong>Windows (Fluent)</strong> icon set (now enabled by default). Added separate <strong>Outer</strong> and <strong>Inner Corner Radius</strong> controls, border mode options (<strong>Default</strong>, <strong>Windows-defined</strong>, <strong>Off</strong>) for both windows and context menus, and switched <strong>Background Opacity</strong> to a 12–100% scale (default 60%).</li>
-<li><strong>Customizable action buttons &amp; elevation:</strong> <strong>Browse</strong>, <strong>Run</strong>, <strong>Close</strong>, and <strong>Settings</strong> can now be individually hidden in any layout; hidden actions move to the right-click menu with their icons and keyboard shortcuts (<code>Ctrl + O</code>, <code>Enter</code>, <code>Esc</code>, <code>Ctrl + ,</code>). Added an <strong>Inline indicator</strong> option for elevation status and an optional <strong>Ctrl + Enter</strong> shortcut to switch privileges.</li>
-<li><strong>History &amp; custom commands:</strong> Raised the configurable history limit from 20 to 50 (default remains 20), added editing for existing custom commands in Modern Run Settings, and formatted history timestamps using Windows regional short date/time formats.</li>
-<li><strong>Experimental macOS 27 UI Style:</strong> Added an optional <strong>Experimental</strong> tab featuring a macOS 27 UI mode with traffic-light controls, <strong>macOS 27 Default</strong> and <strong>macOS 27 Liquid Glass</strong> themes (with a 0–100 Clear-to-Tinted slider), and <strong>San Francisco (SF Pro)</strong> font detection.</li>
-<li><strong>Bug fixes:</strong>
-<ul>
-<li>Open Run dialogs now apply live changes from Modern Run Settings immediately.</li>
-<li>Fixed Start Menu shortcuts in history to retain full paths, and made pressing <code>Delete</code> on a pinned entry remove both the entry and its pin.</li>
-<li>Fixed silent truncation of long commands, quoted path and environment variable handling, repeat launch prevention, and UAC cancel fallthrough.</li>
-<li>Fixed text/icon alignment across layouts, transparent icon gray backgrounds, solid theme contrast in Auto mode, and keyboard navigation (<code>↑</code>/<code>↓</code>/<code>Tab</code>/<code>Enter</code>) behavior.</li>
-<li>Preserved existing layout, opacity, and border color settings when upgrading from previous catalog versions.</li>
-</ul>
-</li>
-<li><strong>Localization &amp; optimization:</strong> Completed UI and settings translations for all 21 supported languages, updated the README with Vietnamese and Russian links, and refactored the settings process to launch on demand and exit when closed.</li>
-</ul>
-]]></content>
-        <author>
-            <name>caotu2005</name>
-            <uri>https://github.com/caotu2005</uri>
         </author>
     </entry>
 </feed>

@@ -572,6 +572,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4398b4841ab98d76e16b35d93af4f2e561e62ea3/mods/desktop-window-keys.wh.cpp"
       }
     },
+    "dwm-center-titlebar-text": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796202726426,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796202726426,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "SamZong233",
+        "compilerOptions": "-ldwrite",
+        "description": "Centers the window title text in DWM-drawn title bars, like WinCenterTitle / Windows 8",
+        "github": "https://github.com/SamZong233",
+        "homepage": "https://github.com/SamZong233/windhawk-dwm-center-titlebar-text",
+        "include": [
+          "dwm.exe"
+        ],
+        "name": "Center Titlebar Text (DWM)",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8224",
+      "source": {
+        "sha256": "b365e922262df9cf9e385946fe267669d38c53b468ef7730bab29dd503ec7d4f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a3be034bc75f915b2a5b74453c5dff81bb62a50b/mods/dwm-center-titlebar-text.wh.cpp"
+      }
+    },
     "dynamic-island-xshelt": {
       "details": {
         "defaultSorting": 0,
