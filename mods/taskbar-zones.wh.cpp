@@ -74,7 +74,7 @@ Keep your apps on the **left or right side** of the Windows 11 taskbar. Each app
 - **Icon spacing:** Adjust the space between app icons separately for each zone.
 - **Ungrouped windows:** Windows of one app stay next to each other and move together, including with **Disable grouping on the taskbar**.
 - **Saved layout:** Keep your app zones and, optionally, their custom order after restarting Explorer or your PC.
-- **Centered alignment:** With Windows taskbar alignment set to Center and Keep system buttons on the left disabled, the main group stays centered independently of the right zone.
+- **Centered alignment:** With Windows taskbar alignment set to Center and Keep system buttons on the left disabled, the main group stays centered independently of the right zone when space allows. It shifts left if necessary to keep both zones visible.
 - **Custom layout:** Adjust the gap before the notification area.
 - **Multiple monitors:** Each compatible taskbar calculates its own usable area.
 - **Widget-aware layout:** Automatically detect Taskbar System Info and keep app icons clear of supported taskbar widgets without moving the widgets themselves.
@@ -131,7 +131,7 @@ Licensed under **GPL-3.0**. Full source attribution and copyright notices are re
   $description: Drag an app to the other side of the gap, or reorder within a side. Disable to keep native Windows dragging.
 - systemButtonsLeft: true
   $name: Keep system buttons on the left
-  $description: Put Start, Search, Widgets and Task View at the left edge. Recommended for the intended split layout.
+  $description: Put Start, Search, Widgets and Task View at the left edge. When disabled and Windows taskbar alignment is Center, the main group stays centered when space allows and the right zone is placed separately.
 - rememberAppOrder: true
   $name: Remember app order after closing
   $description: Keep the custom order of apps after they close or Explorer restarts. Disable to keep custom order only while buttons remain present, and append returning apps to their assigned zone. Zone assignments are always saved.
@@ -1600,7 +1600,9 @@ bool ResolveAvailableZoneBounds(double leftWidth, double rightWidth,
 
 // Read only the Windows alignment preference; never change the registry.
 // A missing value uses the Windows 11 default (Center); other errors keep
-// the existing layout. Query only when system buttons are not forced left.
+// the existing layout. Refresh the cached value when settings change.
+std::atomic<bool> g_windowsTaskbarCentered{true};
+
 bool WindowsTaskbarCentered() {
     DWORD alignment = 1;
     DWORD size = sizeof(alignment);
@@ -1611,9 +1613,13 @@ bool WindowsTaskbarCentered() {
            (status == ERROR_SUCCESS && size == sizeof(alignment) && alignment == 1);
 }
 
-// Center the main group on the full taskbar, not the native repeater's
-// starting position or the space left over by the right group. Only accept
-// exact centering when both groups and all reserved areas fit safely.
+void RefreshWindowsTaskbarAlignment() {
+    g_windowsTaskbarCentered = WindowsTaskbarCentered();
+}
+
+// Center the main group on the full taskbar, independently of the right
+// group. Shift left only when space is needed to keep both zones visible;
+// retain the collision checks for native and reserved areas.
 bool ResolveCenteredZoneBounds(double contentWidth, double systemWidth,
                                double leftWidth, double leftOverhang,
                                double rightWidth,
@@ -1634,6 +1640,7 @@ bool ResolveCenteredZoneBounds(double contentWidth, double systemWidth,
                                     clearance, rightClearance)) return false;
     double width = systemWidth + leftWidth;
     double start = (contentWidth - (width - leftOverhang)) / 2.0;
+    start = std::min(start, rightEdge - rightWidth - width);
     double end = start + width;
     if (!std::isfinite(width) || start < minLeft || start < 0 ||
         end > rightEdge - rightWidth || end > contentWidth) return false;
@@ -2308,7 +2315,7 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
         double leftEdge = 0.0;
         double systemStart = 0, systemWidth = 0;
         bool forceSystemLeft = g_settings.systemButtonsLeft.load();
-        bool centerPrimary = !forceSystemLeft && WindowsTaskbarCentered();
+        bool centerPrimary = !forceSystemLeft && g_windowsTaskbarCentered.load();
         if (forceSystemLeft) {
             for (auto const& button : systemButtons)
                 systemWidth += SystemButtonWidth(button);
@@ -3872,6 +3879,7 @@ LRESULT CALLBACK TaskbarSubclassProc(HWND window, UINT message, WPARAM wParam,
     }
     if (message == WM_DISPLAYCHANGE || message == WM_DPICHANGED ||
         message == WM_SETTINGCHANGE) {
+        if (message == WM_SETTINGCHANGE) RefreshWindowsTaskbarAlignment();
         g_widgetsInvalidated = true;
         Ui().layoutValid = false;
         ++Ui().geometryEpoch;  // invalidates in-progress drag snapshots
@@ -3892,7 +3900,7 @@ LRESULT CALLBACK TaskbarSubclassProc(HWND window, UINT message, WPARAM wParam,
 
 // Right-click Jump Lists use taskbar.dll's native button-group rectangle,
 // which can predate our XAML arrangement. For context-menu requests only,
-// substitute actual bounds of right-zone or independently centered buttons.
+// substitute actual bounds of app buttons when the custom layout is valid.
 struct JumpListAnchor {
     winrt::Windows::Foundation::Rect bounds;
     HWND taskbar = nullptr;
@@ -3907,8 +3915,7 @@ std::optional<JumpListAnchor> CaptureJumpListAnchor(UIElement const& sender) {
         HWND taskbar = FindTaskbarWindowForElement(button);
         if (!taskbar) return std::nullopt;
         ScopedTaskbarContext context(taskbar);
-        if (!Ui().layoutValid ||
-            (ButtonIsLeftSide(button) && !Ui().centeredPrimary)) return std::nullopt;
+        if (!Ui().layoutValid) return std::nullopt;
 
         auto root = button.XamlRoot();
         auto content = root ? root.Content() : nullptr;
@@ -4097,6 +4104,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR fileName, HANDLE file, DWORD flags) {
 
 BOOL Wh_ModInit() {
     LoadSettings();
+    RefreshWindowsTaskbarAlignment();
     if (!HookTaskbarHostSymbols()) {
         Wh_Log(L"failed to hook taskbar.dll");
         return FALSE;
@@ -4178,6 +4186,7 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    RefreshWindowsTaskbarAlignment();
     ++g_configEpoch;
     g_widgetsInvalidated = true;
     g_settingsArrangeFollowup = true;
