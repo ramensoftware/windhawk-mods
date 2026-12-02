@@ -108,6 +108,7 @@ The desktop icon list remains the native Explorer control and handles clicks, se
 #include <uxtheme.h>
 #include <mmsystem.h>
 #include <atomic>
+#include <cstring>
 #include <vector>
 // Shared press/drag policy (embedded).
 #include <cstdint>
@@ -1073,6 +1074,8 @@ struct DesktopState {
     RetainedBitmap retained{};
     bool compositionFailed = false;
     bool compositionPainting = false;
+    bool nativeRedrawEnabled = true;
+    bool compositionPaintDeferred = false;
 
     bool dragActive = false;
     bool interactionActive = false;
@@ -1694,6 +1697,7 @@ static bool InstallGdiHooks() {
 
 static void StopComposition(DesktopState* state) {
     CancelOwnedPress(state);
+    state->compositionPaintDeferred = false;
     auto* renderer = state->compositor;
     state->compositor = nullptr;
     state->rippleRunning = false;
@@ -2937,6 +2941,23 @@ LRESULT CALLBACK DesktopListSubclassProc(
     if (!state)
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 
+    if (uMsg == WM_SETREDRAW) {
+        if (!wParam) {
+            state->nativeRedrawEnabled = false;
+        }
+        const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        if (wParam) {
+            state->nativeRedrawEnabled = true;
+            // Native ListView paints nothing while redraw is disabled. Preserve
+            // the atlas through that batch, then refresh it asynchronously once
+            // native redraw is enabled again; revealing adds no capture work.
+            if (state->compositionPaintDeferred && state->compositor &&
+                InvalidateRect(hWnd, nullptr, FALSE))
+                state->compositionPaintDeferred = false;
+        }
+        return result;
+    }
+
     if (!g_unloading && HandleOwnedPressInput(state, hWnd, uMsg, wParam, lParam)) return 0;
 
     if (uMsg == WM_PAINT && state->compositor && !g_unloading &&
@@ -2958,6 +2979,17 @@ LRESULT CALLBACK DesktopListSubclassProc(
         }
         HRGN damage = CreateRectRgn(0, 0, 0, 0);
         const int damageType = damage ? GetUpdateRgn(hWnd, damage, FALSE) : ERROR;
+        RECT damageBounds{};
+        const int boundsType = damageType != ERROR ? GetRgnBox(damage, &damageBounds) : ERROR;
+        if (!state->nativeRedrawEnabled) {
+            state->compositionPaintDeferred = true;
+            // Let the disabled native control process/validate its own paint.
+            // Neither the retained bitmap nor the composition surface changes.
+            const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            if (damage) DeleteObject(damage);
+            state->compositionPainting = false;
+            return result;
+        }
         RECT client{};
         const bool geometry = GetClientRect(hWnd, &client) &&
             client.right > 0 && client.bottom > 0;
@@ -2970,8 +3002,12 @@ LRESULT CALLBACK DesktopListSubclassProc(
         HRESULT hr = allocated && target ? S_OK : E_FAIL;
         const int previousAlpha = tl_paintAlpha;
         if (SUCCEEDED(hr)) {
-            const bool full = !wasReady || !sameSize || damageType == ERROR || damageType == NULLREGION;
-            const RECT* dirty = full ? nullptr : &ps.rcPaint;
+            const bool full = !wasReady || !sameSize ||
+                boundsType == ERROR || boundsType == NULLREGION;
+            // BeginPaint clips ps.rcPaint to window visibility. The retained
+            // DIB uses the original update region, including occluded pixels,
+            // so upload that same region rather than the visible paint bounds.
+            const RECT* dirty = full ? nullptr : &damageBounds;
             SelectClipRgn(state->retained.dc, full ? nullptr : damage);
             PatBlt(state->retained.dc, 0, 0, client.right, client.bottom, BLACKNESS);
             tl_paintAlpha = -1;
@@ -3244,6 +3280,8 @@ LRESULT CALLBACK DesktopShellSubclassProc(
             StopComposition(state);
             state->compositionFailed = false;
             state->list = newList;
+            // The redraw flag belongs to this HWND, not the previous list.
+            state->nativeRedrawEnabled = true;
             WindhawkUtils::SetWindowSubclassFromAnyThread(
                 state->list, DesktopListSubclassProc, 0);
         } else if (!newList) {
