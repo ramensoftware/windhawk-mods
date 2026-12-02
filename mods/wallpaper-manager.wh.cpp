@@ -45,10 +45,13 @@
 /*
 # Wallpaper Manager
 
-An animated wallpaper picker and live wallpaper manager for Windows. Browse your
-wallpapers across **12 picker styles**, switch with **12 animated transitions**,
-use **automatic AI subject cutouts** (or edit/upload your own), and play
-**live video / GIF wallpapers** on both your desktop and lock screen.
+An animated wallpaper picker and live wallpaper manager for Windows. Expanded
+from [`sarthakaksh`](https://github.com/sarthakaksh)'s [Fast Wallpaper
+Switcher](https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/tree/main/fast-wallpaper-switcher)
+with **Live Wallpapers (desktop & lock screen)**, automatic **`SubCut` AI
+subject cutouts** + built-in **Brush / Lasso Cutout Editor (`C`)**, and
+**multi-folder hotkeys**, alongside **12 picker styles** and **12 animated
+transitions**.
 
 ## Features
 
