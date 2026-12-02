@@ -246,6 +246,7 @@ constexpr UINT kPendingFlushIntervalMs = 250;
 constexpr UINT kGuardCheckIntervalMs = 80;
 constexpr UINT kViewRefreshRetryMs = 150;
 constexpr ULONGLONG kActiveDragSessionTtlMs = 30000;
+constexpr ULONGLONG kPastedTrackTtlMs = 15000;
 constexpr int kAnchoredGuardMaxReasserts = 10;
 constexpr int kMaxReattachRetries = 60;
 
@@ -501,6 +502,8 @@ std::mutex g_excludeMutex;
 std::unordered_map<std::wstring, ExcludeEntry> g_excludedNames;
 std::unordered_map<std::wstring, int> g_inFlightDragNames;
 std::vector<DropStemEntry> g_recentDropStems;
+std::unordered_map<std::wstring, ULONGLONG> g_recentPastedNames;
+std::vector<DropStemEntry> g_recentPastedStems;
 ULONGLONG g_lastOpaqueDropTick = 0;
 ULONGLONG g_lastAnyDesktopDropTick = 0;
 ULONGLONG g_lastContextMenuTick = 0;
@@ -517,6 +520,7 @@ std::atomic<int> g_activeDragDropCount{0};
 
 thread_local bool g_inSelfPositioning = false;
 thread_local bool g_inPrePaintSync = false;
+thread_local bool g_inRealDesktopDrop = false;
 
 // Original function pointers for Windhawk hooks.
 using DragEnterFn = HRESULT(STDMETHODCALLTYPE*)(IDropTarget* pThis,
@@ -805,6 +809,20 @@ void PruneExclusionsLocked(ULONGLONG now) {
                            return e.expireTick <= now;
                        }),
         g_recentDropStems.end());
+    for (auto it = g_recentPastedNames.begin();
+         it != g_recentPastedNames.end();) {
+        if (it->second <= now) {
+            it = g_recentPastedNames.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    g_recentPastedStems.erase(
+        std::remove_if(g_recentPastedStems.begin(), g_recentPastedStems.end(),
+                       [now](const DropStemEntry& e) {
+                           return e.expireTick <= now;
+                       }),
+        g_recentPastedStems.end());
 }
 
 void MarkNameExcluded(const std::wstring& rawName,
@@ -839,7 +857,7 @@ void MarkNameExcluded(const std::wstring& rawName,
            reason ? reason : L"", ttlMs);
 }
 
-void ClearExclusionsForNames(const std::vector<std::wstring>& rawNames) {
+void RecordPastedNames(const std::vector<std::wstring>& rawNames) {
     if (rawNames.empty()) {
         return;
     }
@@ -858,9 +876,16 @@ void ClearExclusionsForNames(const std::vector<std::wstring>& rawNames) {
     if (keys.empty()) {
         return;
     }
+    ULONGLONG now = GetTickCount64();
+    ULONGLONG expire = now + kPastedTrackTtlMs;
     std::lock_guard<std::mutex> lock(g_excludeMutex);
+    PruneExclusionsLocked(now);
     for (const auto& key : keys) {
         g_excludedNames.erase(key);
+        auto it = g_recentPastedNames.find(key);
+        if (it == g_recentPastedNames.end() || it->second < expire) {
+            g_recentPastedNames[key] = expire;
+        }
     }
     g_recentDropStems.erase(
         std::remove_if(
@@ -875,63 +900,38 @@ void ClearExclusionsForNames(const std::vector<std::wstring>& rawNames) {
                 return false;
             }),
         g_recentDropStems.end());
+    for (const auto& [stem, ext] : stems) {
+        if (!stem.empty()) {
+            g_recentPastedStems.push_back(
+                DropStemEntry{stem, ext, /*matchAnyExt=*/false, expire});
+        }
+    }
 }
 
-void CollectClipboardDropFileNames(std::vector<std::wstring>& outNames) {
-    outNames.clear();
-    if (!IsClipboardFormatAvailable(CF_HDROP)) {
-        return;
+bool MatchesRecentPastedNameLocked(const std::wstring& keyLower) {
+    if (keyLower.empty()) {
+        return false;
     }
-    if (!OpenClipboard(nullptr)) {
-        return;
+    if (g_recentPastedNames.find(keyLower) != g_recentPastedNames.end()) {
+        return true;
     }
-    HANDLE hData = GetClipboardData(CF_HDROP);
-    if (hData) {
-        auto hDrop = static_cast<HDROP>(hData);
-        UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
-        outNames.reserve(count);
-        for (UINT i = 0; i < count; ++i) {
-            UINT len = DragQueryFileW(hDrop, i, nullptr, 0);
-            if (len > 0) {
-                std::wstring path(len + 1, L'\0');
-                if (DragQueryFileW(hDrop, i, path.data(), len + 1) > 0) {
-                    path.resize(len);
-                    std::wstring name = ExtractFileNameFromPath(path);
-                    if (!name.empty()) {
-                        outNames.push_back(std::move(name));
-                    }
-                }
+    if (!g_recentPastedStems.empty()) {
+        std::wstring stem = ExtractStemLower(keyLower);
+        std::wstring ext = ExtractExtensionLower(keyLower);
+        for (const auto& entry : g_recentPastedStems) {
+            if (ext != entry.extLower) {
+                continue;
             }
-        }
-    }
-    CloseClipboard();
-}
-
-bool IsNameInClipboardDropFiles(const std::wstring& keyLower) {
-    if (keyLower.empty() || !IsClipboardFormatAvailable(CF_HDROP)) {
-        return false;
-    }
-    std::vector<std::wstring> clipNames;
-    CollectClipboardDropFileNames(clipNames);
-    if (clipNames.empty()) {
-        return false;
-    }
-    std::wstring targetStem = ExtractStemLower(keyLower);
-    std::wstring targetExt = ExtractExtensionLower(keyLower);
-    for (const auto& raw : clipNames) {
-        std::wstring clipKey = ToLower(raw);
-        if (clipKey == keyLower) {
-            return true;
-        }
-        if (ExtractExtensionLower(clipKey) != targetExt) {
-            continue;
-        }
-        std::wstring clipStem = ExtractStemLower(clipKey);
-        if (!clipStem.empty() && targetStem.size() > clipStem.size() + 2 &&
-            targetStem.rfind(clipStem, 0) == 0) {
-            wchar_t nextCh = targetStem[clipStem.size()];
-            if (nextCh == L' ' || nextCh == L'(' || nextCh == L'-') {
+            if (stem == entry.stemLower) {
                 return true;
+            }
+            if (!entry.stemLower.empty() &&
+                stem.size() > entry.stemLower.size() + 2 &&
+                stem.rfind(entry.stemLower, 0) == 0) {
+                wchar_t nextCh = stem[entry.stemLower.size()];
+                if (nextCh == L' ' || nextCh == L'(' || nextCh == L'-') {
+                    return true;
+                }
             }
         }
     }
@@ -944,98 +944,89 @@ bool IsItemExcluded(const std::wstring& keyLower,
                     const DesktopGridMetrics& grid,
                     std::wstring* outReason) {
     ULONGLONG now = GetTickCount64();
-    bool matchedContextMenuNearby = false;
 
-    {
-        std::lock_guard<std::mutex> lock(g_excludeMutex);
-        PruneExclusionsLocked(now);
+    std::lock_guard<std::mutex> lock(g_excludeMutex);
+    PruneExclusionsLocked(now);
 
-        // 1. Direct filename match (Drop, SelectAndPositionItem(s), EditLabel).
-        auto it = g_excludedNames.find(keyLower);
-        if (it != g_excludedNames.end()) {
-            if (outReason) {
-                *outReason = it->second.reason;
-            }
-            return true;
+    // 1. Direct filename match (Drop, SelectAndPositionItem(s), EditLabel).
+    auto it = g_excludedNames.find(keyLower);
+    if (it != g_excludedNames.end()) {
+        if (outReason) {
+            *outReason = it->second.reason;
         }
+        return true;
+    }
 
-        // 1b. Active in-flight Explorer drag-and-drop payload (covers immediate
-        //     file creation before DoDragDrop returns, e.g. replace dialogs).
-        if (g_inFlightDragNames.find(keyLower) != g_inFlightDragNames.end()) {
-            if (outReason) {
-                *outReason = L"InFlightDragDrop";
-            }
-            return true;
+    // 1b. Active in-flight Explorer drag-and-drop payload (covers immediate
+    //     file creation before DoDragDrop returns, e.g. replace dialogs).
+    if (g_inFlightDragNames.find(keyLower) != g_inFlightDragNames.end()) {
+        if (outReason) {
+            *outReason = L"InFlightDragDrop";
         }
+        return true;
+    }
 
-        // 2. Drop duplicate-copy naming fallback (e.g., "foo - Copy.txt",
-        //    "foo - 副本.txt", "foo (2).txt") while drop stems are still active.
-        //    Require matching extension for drop stems so extracting "foo.zip"
-        //    into folder "foo" or "foo.exe" is never falsely excluded.
-        if (!g_recentDropStems.empty()) {
-            std::wstring stem = ExtractStemLower(keyLower);
-            std::wstring ext = ExtractExtensionLower(keyLower);
-            for (const auto& entry : g_recentDropStems) {
-                if (!entry.matchAnyExt && ext != entry.extLower) {
-                    continue;
+    // 2. Drop duplicate-copy naming fallback (e.g., "foo - Copy.txt",
+    //    "foo - 副本.txt", "foo (2).txt") while drop stems are still active.
+    //    Require matching extension for drop stems so extracting "foo.zip"
+    //    into folder "foo" or "foo.exe" is never falsely excluded.
+    if (!g_recentDropStems.empty()) {
+        std::wstring stem = ExtractStemLower(keyLower);
+        std::wstring ext = ExtractExtensionLower(keyLower);
+        for (const auto& entry : g_recentDropStems) {
+            if (!entry.matchAnyExt && ext != entry.extLower) {
+                continue;
+            }
+            if (stem == entry.stemLower) {
+                if (outReason) {
+                    *outReason = L"DropStemExact";
                 }
-                if (stem == entry.stemLower) {
+                return true;
+            }
+            if (!entry.matchAnyExt &&
+                stem.size() > entry.stemLower.size() + 2 &&
+                stem.rfind(entry.stemLower, 0) == 0) {
+                wchar_t nextCh = stem[entry.stemLower.size()];
+                if (nextCh == L' ' || nextCh == L'(' || nextCh == L'-') {
                     if (outReason) {
-                        *outReason = L"DropStemExact";
+                        *outReason = L"DropStemDuplicate";
                     }
                     return true;
                 }
-                if (!entry.matchAnyExt &&
-                    stem.size() > entry.stemLower.size() + 2 &&
-                    stem.rfind(entry.stemLower, 0) == 0) {
-                    wchar_t nextCh = stem[entry.stemLower.size()];
-                    if (nextCh == L' ' || nextCh == L'(' || nextCh == L'-') {
-                        if (outReason) {
-                            *outReason = L"DropStemDuplicate";
-                        }
-                        return true;
-                    }
-                }
-            }
-        }
-
-        // 3. Short burst window immediately after an opaque desktop drop whose
-        //    IDataObject did not expose filenames (handles virtual drop payloads
-        //    without CF_HDROP / HIDA / CFSTR_FILEDESCRIPTORW).
-        if (g_lastOpaqueDropTick != 0 && now >= g_lastOpaqueDropTick &&
-            (now - g_lastOpaqueDropTick) <= kDropBurstWindowMs) {
-            if (outReason) {
-                *outReason = L"RecentDropBurst";
-            }
-            return true;
-        }
-
-        // 4. Recent desktop background right-click menu placement near the
-        //    right-click point (extra safeguard for Win11 XAML context menu /
-        //    New -> Shortcut; never triggered by right-clicking an existing icon).
-        if (g_lastContextMenuOnBackground && g_hasContextMenuPt &&
-            g_lastContextMenuTick != 0 && now >= g_lastContextMenuTick &&
-            (now - g_lastContextMenuTick) <= kContextMenuWindowMs &&
-            grid.valid && isSelectedOrEditing) {
-            int dx = std::abs(currentPos.x - g_lastContextMenuClientPt.x);
-            int dy = std::abs(currentPos.y - g_lastContextMenuClientPt.y);
-            int minThresh = ScalePxByDesktopDpi(160, g_hListView.load());
-            int threshX = std::max(grid.cellW * 2, minThresh);
-            int threshY = std::max(grid.cellH * 2, minThresh);
-            if (dx <= threshX && dy <= threshY) {
-                matchedContextMenuNearby = true;
             }
         }
     }
 
-    if (matchedContextMenuNearby) {
-        if (IsNameInClipboardDropFiles(keyLower)) {
-            return false;
-        }
+    // 3. Short burst window immediately after an opaque desktop drop whose
+    //    IDataObject did not expose filenames (handles virtual drop payloads
+    //    without CF_HDROP / HIDA / CFSTR_FILEDESCRIPTORW).
+    if (g_lastOpaqueDropTick != 0 && now >= g_lastOpaqueDropTick &&
+        (now - g_lastOpaqueDropTick) <= kDropBurstWindowMs) {
         if (outReason) {
-            *outReason = L"RecentContextMenuNearby";
+            *outReason = L"RecentDropBurst";
         }
         return true;
+    }
+
+    // 4. Recent desktop background right-click menu placement near the
+    //    right-click point (extra safeguard for Win11 XAML context menu /
+    //    New -> Shortcut; never triggered by right-clicking an existing icon
+    //    or for recently pasted items).
+    if (g_lastContextMenuOnBackground && g_hasContextMenuPt &&
+        g_lastContextMenuTick != 0 && now >= g_lastContextMenuTick &&
+        (now - g_lastContextMenuTick) <= kContextMenuWindowMs && grid.valid &&
+        isSelectedOrEditing && !MatchesRecentPastedNameLocked(keyLower)) {
+        int dx = std::abs(currentPos.x - g_lastContextMenuClientPt.x);
+        int dy = std::abs(currentPos.y - g_lastContextMenuClientPt.y);
+        int minThresh = ScalePxByDesktopDpi(160, g_hListView.load());
+        int threshX = std::max(grid.cellW * 2, minThresh);
+        int threshY = std::max(grid.cellH * 2, minThresh);
+        if (dx <= threshX && dy <= threshY) {
+            if (outReason) {
+                *outReason = L"RecentContextMenuNearby";
+            }
+            return true;
+        }
     }
 
     return false;
@@ -1123,53 +1114,40 @@ bool MatchesDropExclusionLocked(const std::wstring& keyLower) {
 bool ShouldExcludeExplicitShellPosition(const POINT* apt,
                                         const std::wstring& itemNameLower) {
     ULONGLONG now = GetTickCount64();
-    bool matchedBgMenu = false;
-    {
-        std::lock_guard<std::mutex> lock(g_excludeMutex);
-        PruneExclusionsLocked(now);
+    std::lock_guard<std::mutex> lock(g_excludeMutex);
+    PruneExclusionsLocked(now);
 
-        // 1. Active drag-and-drop matching this item, or recent desktop drop
-        //    placement (scoped to matched drop names unless the drop was opaque,
-        //    so extracting an archive shortly after dropping it is not excluded).
-        if (MatchesInFlightDragNameLocked(itemNameLower)) {
+    // 1. Active drag-and-drop matching this item, or recent desktop drop
+    //    placement (scoped to matched drop names unless the drop was opaque,
+    //    so extracting an archive shortly after dropping it is not excluded).
+    if (MatchesInFlightDragNameLocked(itemNameLower)) {
+        return true;
+    }
+    if (g_lastAnyDesktopDropTick != 0 && now >= g_lastAnyDesktopDropTick &&
+        (now - g_lastAnyDesktopDropTick) <= kExplicitPosDropWindowMs) {
+        bool recentOpaque =
+            g_lastOpaqueDropTick != 0 && now >= g_lastOpaqueDropTick &&
+            (now - g_lastOpaqueDropTick) <= kExplicitPosDropWindowMs;
+        if (recentOpaque || MatchesDropExclusionLocked(itemNameLower)) {
             return true;
-        }
-        if (g_lastAnyDesktopDropTick != 0 && now >= g_lastAnyDesktopDropTick &&
-            (now - g_lastAnyDesktopDropTick) <= kExplicitPosDropWindowMs) {
-            bool recentOpaque =
-                g_lastOpaqueDropTick != 0 && now >= g_lastOpaqueDropTick &&
-                (now - g_lastOpaqueDropTick) <= kExplicitPosDropWindowMs;
-            if (recentOpaque || MatchesDropExclusionLocked(itemNameLower)) {
-                return true;
-            }
-        }
-
-        // 2. Desktop background right-click "New" placement (e.g. New -> Shortcut
-        //    wizard finishing without SVSI_EDIT) near the right-click point.
-        if (IsRecentBackgroundContextMenuActiveLocked(now) &&
-            g_hasContextMenuPt && apt != nullptr) {
-            int dx = std::abs(apt->x - g_lastContextMenuClientPt.x);
-            int dy = std::abs(apt->y - g_lastContextMenuClientPt.y);
-            int cellW = g_lastGridCellW.load(std::memory_order_relaxed);
-            int cellH = g_lastGridCellH.load(std::memory_order_relaxed);
-            HWND hLV = g_hListView.load();
-            int threshX =
-                (cellW > 0) ? (cellW * 3) : ScalePxByDesktopDpi(240, hLV);
-            int threshY =
-                (cellH > 0) ? (cellH * 3) : ScalePxByDesktopDpi(240, hLV);
-            if (dx <= threshX && dy <= threshY) {
-                matchedBgMenu = true;
-            }
         }
     }
 
-    if (matchedBgMenu) {
-        // Right-click "Paste" places copied/cut clipboard files near the menu
-        // point too; never mistake a pasted clipboard item for right-click "New".
-        if (IsNameInClipboardDropFiles(itemNameLower)) {
-            return false;
+    // 2. Desktop background right-click "New" placement (e.g. New -> Shortcut
+    //    wizard finishing without SVSI_EDIT) near the right-click point.
+    //    Never exclude recently pasted items.
+    if (IsRecentBackgroundContextMenuActiveLocked(now) && g_hasContextMenuPt &&
+        apt != nullptr && !MatchesRecentPastedNameLocked(itemNameLower)) {
+        int dx = std::abs(apt->x - g_lastContextMenuClientPt.x);
+        int dy = std::abs(apt->y - g_lastContextMenuClientPt.y);
+        int cellW = g_lastGridCellW.load(std::memory_order_relaxed);
+        int cellH = g_lastGridCellH.load(std::memory_order_relaxed);
+        HWND hLV = g_hListView.load();
+        int threshX = (cellW > 0) ? (cellW * 3) : ScalePxByDesktopDpi(240, hLV);
+        int threshY = (cellH > 0) ? (cellH * 3) : ScalePxByDesktopDpi(240, hLV);
+        if (dx <= threshX && dy <= threshY) {
+            return true;
         }
-        return true;
     }
 
     return false;
@@ -1850,16 +1828,30 @@ HRESULT HandleDropHookSlot(size_t slot,
                    slot, pt.x, pt.y);
             RecordDroppedDataObject(pDataObj, /*updateBurstWindow=*/true,
                                     kDropExcludeTtlMs, L"IDropTarget::Drop");
-        } else if (isKnownViewTarget || isDesktopDrop ||
-                   IsRecentBackgroundContextMenuActive()) {
+            // Guard nested CFSDropTarget::Drop forwarded by the desktop view so
+            // it is never mistaken for a paste call.
+            struct ScopedRealDesktopDropGuard {
+                bool prev = false;
+                ScopedRealDesktopDropGuard() : prev(g_inRealDesktopDrop) {
+                    g_inRealDesktopDrop = true;
+                }
+                ~ScopedRealDesktopDropGuard() { g_inRealDesktopDrop = prev; }
+            } realDropGuard;
+            return g_origDropSlots[slot](pThis, pDataObj, grfKeyState, pt,
+                                         pdwEffect);
+        }
+        if (!g_inRealDesktopDrop &&
+            GetCurrentThreadId() == g_desktopThreadId.load() &&
+            (isKnownViewTarget || isDesktopDrop ||
+             IsRecentBackgroundContextMenuActive())) {
             // Paste (Ctrl+V or right-click Paste) and programmatic
-            // SHSimulateDrop invoke IDropTarget::Drop without a real mouse
-            // drag session. Do not exclude these items, clear any stale drag
-            // exclusions for the pasted filenames, and clear background
-            // context-menu state so right-click Paste anchors immediately.
+            // SHSimulateDrop on the desktop thread invoke IDropTarget::Drop
+            // without a real mouse drag session. Record the pasted names from
+            // pDataObj (without touching the system clipboard), clear any stale
+            // drag exclusions for them, and clear background context-menu state.
             std::vector<std::wstring> pastedNames;
             ExtractNamesFromDataObject(pDataObj, pastedNames);
-            ClearExclusionsForNames(pastedNames);
+            RecordPastedNames(pastedNames);
             ClearBackgroundContextMenuState();
             Wh_Log(
                 L"Desktop IDropTarget::Drop[slot %zu] treated as paste/simulated "
@@ -4442,9 +4434,6 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd,
                     MarkDesktopViewRefresh();
                 } else {
                     if (wParam == 'V' && (GetKeyState(VK_CONTROL) & 0x8000)) {
-                        std::vector<std::wstring> clipNames;
-                        CollectClipboardDropFileNames(clipNames);
-                        ClearExclusionsForNames(clipNames);
                         ClearBackgroundContextMenuState();
                     }
                     ClearAnchoredGuards();
@@ -5185,6 +5174,8 @@ void CleanupOnDesktopThread(HWND hMsgWnd) {
     g_desktopDropTargetPtr.store(nullptr);
     {
         std::lock_guard<std::mutex> lock(g_excludeMutex);
+        g_recentPastedNames.clear();
+        g_recentPastedStems.clear();
         g_activeDesktopDragTarget = nullptr;
         g_activeDesktopDragDataObj = nullptr;
         g_activeDesktopDragTick = 0;
