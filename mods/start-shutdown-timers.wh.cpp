@@ -258,6 +258,49 @@ constexpr DWORD kCommandTimeout = 5000;
 constexpr DWORD kTransferTimeout = 1500;
 constexpr DWORD kReplyTimeout = 3 * kCommandTimeout + 2000;
 
+ULONGLONG SystemFileTime() {
+    FILETIME time{};
+    GetSystemTimeAsFileTime(&time);
+    ULARGE_INTEGER value{};
+    value.LowPart = time.dwLowDateTime;
+    value.HighPart = time.dwHighDateTime;
+    return value.QuadPart;
+}
+
+DWORD MillisecondsUntil(ULONGLONG deadline) {
+    const ULONGLONG now = GetTickCount64();
+    return deadline <= now ? 0 : static_cast<DWORD>(
+        (std::min)(deadline - now, ULONGLONG{INFINITE - 1}));
+}
+
+DWORD WaitForWorkerEvent(HANDLE event, DWORD timeout, HANDLE timer = nullptr) {
+    HANDLE events[]{g_stop.get(), event, timer};
+    const DWORD count = timer ? ARRAYSIZE(events) : 2;
+    const ULONGLONG deadline = GetTickCount64() + timeout;
+    for (;;) {
+        const DWORD remaining = timeout == INFINITE ? INFINITE : MillisecondsUntil(deadline);
+        const DWORD wait = MsgWaitForMultipleObjectsEx(
+            count, events, remaining, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (wait != WAIT_OBJECT_0 + count) {
+            return wait;
+        }
+
+        MSG message{};
+        for (unsigned i = 0; i < 32 && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE); ++i) {
+            if (message.message == WM_QUIT) {
+                SetEvent(g_stop.get());
+                return WAIT_OBJECT_0;
+            }
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+
+        if (timeout != INFINITE && MillisecondsUntil(deadline) == 0) {
+            return WAIT_TIMEOUT;
+        }
+    }
+}
+
 DWORD RunShutdownCommand(const std::wstring& args) {
     wchar_t system[MAX_PATH];
     const UINT length = GetSystemDirectoryW(system, ARRAYSIZE(system));
@@ -277,8 +320,7 @@ DWORD RunShutdownCommand(const std::wstring& args) {
     }
     CloseHandle(info.hThread);
     winrt::handle process{info.hProcess};
-    HANDLE events[]{g_stop.get(), process.get()};
-    switch (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, kCommandTimeout)) {
+        switch (WaitForWorkerEvent(process.get(), kCommandTimeout)) {
         case WAIT_OBJECT_0:
             return ERROR_OPERATION_ABORTED;
         case WAIT_OBJECT_0 + 1: {
@@ -309,66 +351,97 @@ constexpr ULONGLONG kMinuteMs = 60000;
 constexpr ULONGLONG kReminderMs = 10 * kMinuteMs;
 constexpr ULONGLONG kReminderRetryMs = 5000;
 constexpr ULONGLONG kReminderSent = 1;
-constexpr DWORD kCountdownPollMs = 1000;
+constexpr ULONGLONG kOverdueGraceMs = 2 * kMinuteMs;
+constexpr ULONGLONG kFileTimePerMs = 10000;
+constexpr ULONGLONG kBootTolerance = 2 * kMinuteMs * kFileTimePerMs;
+constexpr DWORD kIdleCountdownCheckMs = 60000;
+constexpr DWORD kBusyCountdownCheckMs = 250;
 
 struct Countdown {
     ULONGLONG deadline;
-    // Zero before the first attempt, one after delivery, or the next retry tick.
+    // Zero before the first attempt, one after acceptance, or the next retry tick.
     ULONGLONG reminder;
 };
 
-const std::wstring& CountdownKeyName() {
-    static const auto name = []() -> std::wstring {
+struct CountdownContext {
+    std::wstring valueName;
+    LUID logon{};
+};
+
+const CountdownContext& GetCountdownContext() {
+    static const auto context = [] {
+        CountdownContext result;
         DWORD session = 0;
         winrt::handle token;
         TOKEN_STATISTICS statistics{};
+        alignas(TOKEN_USER) BYTE user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
         DWORD size = 0;
         if (!ProcessIdToSessionId(GetCurrentProcessId(), &session) ||
             !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, token.put()) ||
             !GetTokenInformation(token.get(), TokenStatistics, &statistics,
-                                 sizeof(statistics), &size)) {
-            return {};
+                                 sizeof(statistics), &size) ||
+            !GetTokenInformation(token.get(), TokenUser, user, sizeof(user), &size)) {
+            return result;
         }
-        const auto& logon = statistics.AuthenticationId;
-        return L"Software\\Windhawk.StartShutdownTimers." + std::to_wstring(session) +
-               L"." + std::to_wstring(logon.HighPart) + L"." + std::to_wstring(logon.LowPart);
+
+        const auto sid = SidString(reinterpret_cast<const TOKEN_USER*>(user)->User.Sid);
+        if (!sid.empty()) {
+            result.valueName = L"Countdown_" + sid + L"_" + std::to_wstring(session);
+            result.logon = statistics.AuthenticationId;
+        }
+        return result;
     }();
-    return name;
+    return context;
+}
+
+struct StoredCountdown {
+    ULONGLONG bootTime;
+    LUID logon;
+    Countdown timer;
+};
+
+ULONGLONG EstimateBootTime() {
+    const ULONGLONG uptime = GetTickCount64() * kFileTimePerMs;
+    const ULONGLONG now = SystemFileTime();
+    return now >= uptime ? now - uptime : 0;
+}
+
+bool MatchesCountdownContext(const StoredCountdown& saved, LUID logon, ULONGLONG bootTime) {
+    const ULONGLONG difference = saved.bootTime > bootTime ? saved.bootTime - bootTime
+                                                          : bootTime - saved.bootTime;
+    return bootTime != 0 && saved.bootTime != 0 && difference <= kBootTolerance &&
+           saved.logon.LowPart == logon.LowPart && saved.logon.HighPart == logon.HighPart;
 }
 
 DWORD ReadCountdown(Countdown& countdown) {
-    const auto& name = CountdownKeyName();
-    if (name.empty()) {
+    countdown = {};
+    const auto& context = GetCountdownContext();
+    if (context.valueName.empty()) {
         return ERROR_INVALID_NAME;
     }
-    DWORD size = sizeof(countdown);
-    const LSTATUS result = RegGetValueW(HKEY_CURRENT_USER, name.c_str(), L"Countdown",
-        RRF_RT_REG_BINARY, nullptr, &countdown, &size);
-    if (result == ERROR_FILE_NOT_FOUND) {
-        countdown = {};
-        return ERROR_SUCCESS;
+
+    StoredCountdown saved{};
+    if (Wh_GetBinaryValue(context.valueName.c_str(), &saved, sizeof(saved)) == sizeof(saved) &&
+        MatchesCountdownContext(saved, context.logon, EstimateBootTime())) {
+        countdown = saved.timer;
     }
-    if (result != ERROR_SUCCESS) {
-        return result;
-    }
-    return size == sizeof(countdown) ? ERROR_SUCCESS : ERROR_INVALID_DATA;
+    return ERROR_SUCCESS;
 }
 
 DWORD WriteCountdown(const Countdown& countdown) {
-    const auto& name = CountdownKeyName();
-    if (name.empty()) {
+    const auto& context = GetCountdownContext();
+    if (context.valueName.empty()) {
         return ERROR_INVALID_NAME;
     }
-    HKEY key = nullptr;
-    const LSTATUS opened = RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr,
-        REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr, &key, nullptr);
-    if (opened != ERROR_SUCCESS) {
-        return opened;
+
+    const ULONGLONG bootTime = EstimateBootTime();
+    if (!bootTime) {
+        return ERROR_INVALID_DATA;
     }
-    const LSTATUS result = RegSetValueExW(key, L"Countdown", 0, REG_BINARY,
-        reinterpret_cast<const BYTE*>(&countdown), sizeof(countdown));
-    RegCloseKey(key);
-    return result;
+
+    const StoredCountdown saved{bootTime, context.logon, countdown};
+    return Wh_SetBinaryValue(context.valueName.c_str(), &saved, sizeof(saved))
+               ? ERROR_SUCCESS : ERROR_WRITE_FAULT;
 }
 
 DWORD CancelNativeShutdown(bool* cancelled = nullptr) {
@@ -424,8 +497,7 @@ DWORD RunPowerAction(BYTE choice, ULONGLONG& scheduledDeadline, bool& cancelled)
 template <typename Action>
 DWORD WithPowerActionLock(Action action, DWORD timeout) {
     // Multiple Explorer processes can serve requests. The timer is shared.
-    HANDLE events[]{g_stop.get(), g_powerActionMutex.get()};
-    const DWORD wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, timeout);
+        const DWORD wait = WaitForWorkerEvent(g_powerActionMutex.get(), timeout);
     if (wait != WAIT_OBJECT_0 + 1 && wait != WAIT_ABANDONED_0 + 1) {
         return wait == WAIT_FAILED ? GetLastError() : ERROR_OPERATION_ABORTED;
     }
@@ -472,8 +544,8 @@ struct CountdownNotice {
 
     bool Show(ULONGLONG timerDeadline, PCWSTR title, PCWSTR text) {
         Close();
-        window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"",
-            WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        window = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                                 nullptr, GetModuleHandleW(nullptr), nullptr);
         if (!window) {
             Wh_Log(L"Creating the shutdown notification window failed: %lu", GetLastError());
             return false;
@@ -504,60 +576,103 @@ struct CountdownNotice {
     }
 };
 
-void CheckCountdown(CountdownNotice& notice) {
-    WithPowerActionLock([&] {
+DWORD CheckCountdown(CountdownNotice& notice) {
+    ULONGLONG next = GetTickCount64() + kIdleCountdownCheckMs;
+    bool checked = false;
+    const DWORD status = WithPowerActionLock([&]() -> DWORD {
+        checked = true;
         Countdown timer{};
         const DWORD read = ReadCountdown(timer);
         const ULONGLONG now = GetTickCount64();
+
         if (notice.window && (now >= notice.removeAt || timer.deadline != notice.deadline)) {
             notice.Close();
         }
         if (read != ERROR_SUCCESS || timer.deadline == 0) {
             return read;
         }
+
         if (now >= timer.deadline) {
             const DWORD cleared = WriteCountdown({});
-            if (cleared == ERROR_SUCCESS) {
-                const DWORD result = RunReplacingPendingShutdown(L"/s /f /t 0");
-                if (result != ERROR_SUCCESS && result != ERROR_OPERATION_ABORTED) {
-                    Wh_Log(L"Scheduled shutdown failed. Windows error %lu", result);
-                }
-                return result;
+            if (cleared != ERROR_SUCCESS) {
+                return cleared;
             }
-            return cleared;
-        }
-        if (timer.reminder != kReminderSent && now >= timer.reminder &&
-            timer.deadline - now <= kReminderMs &&
-            !Wh_GetIntSetting(L"Disable10MinuteReminder")) {
-            timer.reminder = now + kReminderRetryMs;
-            const auto minutes = (timer.deadline - now + kMinuteMs - 1) / kMinuteMs;
-            if (WriteCountdown(timer) == ERROR_SUCCESS &&
-                notice.Show(timer.deadline, minutes, L"Scheduled shutdown")) {
-                timer.reminder = kReminderSent;
-                WriteCountdown(timer);
+            if (now - timer.deadline > kOverdueGraceMs) {
+                notice.Show(0, L"Shutdown timer expired",
+                            L"The shutdown deadline was missed, so the timer was cancelled.");
+                return ERROR_SUCCESS;
             }
+
+            const DWORD result = RunReplacingPendingShutdown(L"/s /f /t 0");
+            if (result != ERROR_SUCCESS && result != ERROR_OPERATION_ABORTED) {
+                Wh_Log(L"Scheduled shutdown failed. Windows error %lu", result);
+            }
+            return result;
         }
-        return DWORD{ERROR_SUCCESS};
+
+        next = (std::min)(next, timer.deadline);
+        if (timer.reminder == kReminderSent || Wh_GetIntSetting(L"Disable10MinuteReminder")) {
+            return ERROR_SUCCESS;
+        }
+
+        const ULONGLONG reminderAt = timer.deadline > kReminderMs
+                                        ? timer.deadline - kReminderMs : 0;
+        const ULONGLONG due = (std::max)(reminderAt, timer.reminder);
+        if (now < due) {
+            next = (std::min)(next, due);
+            return ERROR_SUCCESS;
+        }
+
+        timer.reminder = now + kReminderRetryMs;
+        const auto minutes = (timer.deadline - now + kMinuteMs - 1) / kMinuteMs;
+        if (WriteCountdown(timer) == ERROR_SUCCESS &&
+            notice.Show(timer.deadline, minutes, L"Scheduled shutdown")) {
+            timer.reminder = kReminderSent;
+            WriteCountdown(timer);
+        } else {
+            next = (std::min)(next, timer.reminder);
+        }
+        return ERROR_SUCCESS;
     }, 0);
 
-    if (notice.window) {
-        MSG message;
-        while (PeekMessageW(&message, notice.window, 0, 0, PM_REMOVE)) {
-            DispatchMessageW(&message);
-        }
+    if (!checked) {
+        return kBusyCountdownCheckMs;
     }
+    if (status != ERROR_SUCCESS && status != ERROR_OPERATION_ABORTED) {
+        Wh_Log(L"Could not update the shutdown countdown. Windows error %lu", status);
+    }
+    if (notice.window) {
+        next = (std::min)(next, notice.removeAt);
+    }
+    return MillisecondsUntil(next);
 }
 
 DWORD FinishPipeOperation(HANDLE pipe, OVERLAPPED& operation, DWORD& bytes, DWORD timeout,
-                          CountdownNotice* notice = nullptr) {
-    HANDLE events[]{g_stop.get(), operation.hEvent};
+                          CountdownNotice* notice = nullptr, HANDLE wakeTimer = nullptr) {
     DWORD wait;
-    do {
-        wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, timeout);
-        if (wait == WAIT_TIMEOUT && notice) {
-            CheckCountdown(*notice);
+    if (notice) {
+        for (;;) {
+            const DWORD delay = CheckCountdown(*notice);
+
+            // An absolute timer expires across sleep without waking the PC.
+            LARGE_INTEGER due{};
+            due.QuadPart = SystemFileTime() + ULONGLONG{delay} * kFileTimePerMs;
+            const bool armed = wakeTimer && SetWaitableTimer(
+                wakeTimer, &due, 0, nullptr, nullptr, FALSE);
+
+            wait = WaitForWorkerEvent(operation.hEvent, armed ? INFINITE : delay,
+                                      armed ? wakeTimer : nullptr);
+            if (wait != WAIT_TIMEOUT && wait != WAIT_OBJECT_0 + 2) {
+                break;
+            }
         }
-    } while (wait == WAIT_TIMEOUT && notice);
+        if (wakeTimer) {
+            CancelWaitableTimer(wakeTimer);
+        }
+    } else {
+        wait = WaitForWorkerEvent(operation.hEvent, timeout);
+    }
+
     if (wait == WAIT_OBJECT_0 + 1) {
         return GetOverlappedResult(pipe, &operation, &bytes, FALSE) ? ERROR_SUCCESS : GetLastError();
     }
@@ -600,6 +715,7 @@ DWORD WINAPI ListenForShutdown(void*) {
     }
 
     CountdownNotice notice;
+    winrt::handle wakeTimer{CreateWaitableTimerW(nullptr, FALSE, nullptr)};
     const HANDLE pipe = g_pipe.get();
     while (WaitForSingleObject(g_stop.get(), 0) == WAIT_TIMEOUT) {
         CheckCountdown(notice);
@@ -608,11 +724,12 @@ DWORD WINAPI ListenForShutdown(void*) {
         connect.hEvent = ready.get();
         DWORD bytes = 0;
 
-        if (!ConnectNamedPipe(pipe, &connect)) {
+                if (!ConnectNamedPipe(pipe, &connect)) {
             const DWORD error = GetLastError();
             if (error != ERROR_PIPE_CONNECTED &&
                 (error != ERROR_IO_PENDING ||
-                 FinishPipeOperation(pipe, connect, bytes, kCountdownPollMs, &notice) != ERROR_SUCCESS)) {
+                 FinishPipeOperation(pipe, connect, bytes, INFINITE, &notice,
+                                     wakeTimer.get()) != ERROR_SUCCESS)) {
                 break;
             }
         }
