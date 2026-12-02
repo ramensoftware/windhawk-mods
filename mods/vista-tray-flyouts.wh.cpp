@@ -4,7 +4,7 @@
 // @description     Hover tooltips for system tray icons from Windows Vista
 // @version         1.0.0
 // @author          chartersamster
-// @github          https://github.com/notalocalmoderator/
+// @github          https://github.com/notalocalmoderator
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32
 // ==/WindhawkMod==
