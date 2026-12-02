@@ -63,9 +63,23 @@ Clock color and Date color each accept `auto` or `#RRGGBB`, independently of
 the weather. Automatic colors follow the theme accent and text respectively;
 custom colors adapt their contrast without overwriting the saved values.
 Short date formats leave more room in narrow panels; long text uses an ellipsis.
-Choose a saved Theme: Original (keeps your custom colors), Original light,
-Google Calendar light/dark or Apple Calendar light/dark. The Google and Apple
-options are visual inspirations adapted to the five views, not integrations.
+Choose one of twelve saved themes: Original, Original light, Google Calendar
+light/dark, Apple Calendar light/dark, Acrylic (simulated glass), Floating Dock,
+Classic XP, Rosé Pine or Outlook light/dark. Original keeps its layout and
+custom colors. All five views and saved customization are preserved.
+Google places Today/arrows left of the period title, above a pill-tab strip;
+its agenda has a time rail. Apple places a segmented selector above the title,
+with date navigation to its right, circular selections and grouped event rows.
+Acrylic separates a centered title, floating controls and layered surfaces.
+It simulates tinted glass in GDI and does not apply native background blur.
+Dock uses centered navigation, a floating view strip, date tiles and event cards.
+Classic XP uses Tahoma, a blue title bar, framed buttons, raised tabs and a
+ruled agenda. Rosé Pine uses Consolas, an asymmetric title, accent rail and
+two-column event rows. Outlook uses a view ribbon, Today/arrows left of the
+title, calendar grids and meeting cards with their own time column.
+Light/dark variants share their family's geometry. These are visual adaptations,
+not exact replicas or account integrations. The top weather/date/clock row
+and its independent sizes and colors remain available in every theme.
 Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
 control stays available and the state is remembered after restarting.
 
@@ -120,27 +134,47 @@ The mod's code uses the [MIT license](https://github.com/SharkIT-sys/calendar_de
 
 ## Screenshots
 
-The screenshots below show the Spanish interface.
+The previews below show the Spanish interface rendered from the current source,
+with fixed demonstration events, date/time and synthetic weather. They do not
+show verified live weather or private subscriptions. Reproduce the full gallery
+with `tests/render-gallery.ps1` in the project repository. Previews are 260 px
+wide (640 px for the theme gallery); click an image for its full-size capture.
 
 ### Compact view
 
-![Compact view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-compacta.png)
+[![Compact view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-compacta.png)](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-compacta.png)
 
 ### Month view
 
-![Month view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-mes.png)
+[![Month view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-mes.png)](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-mes.png)
 
 ### Week view
 
-![Week view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-semana.png)
+[![Week view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-semana.png)](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-semana.png)
 
 ### Day view
 
-![Day view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-dia.png)
+[![Day view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-dia.png)](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-dia.png)
 
 ### Year view
 
-![Year view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-ano.png)
+[![Year view](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-ano.png)](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-ano.png)
+
+### Twelve themes
+
+[![All twelve themes](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/galeria-temas.png)](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/galeria-temas.png)
+
+[All 60 theme/view previews](https://github.com/SharkIT-sys/calendar_desktop/tree/main/docs/images/themes).
+Theme is the first option in Settings. Each preview opens its full-size capture.
+
+### Weather details and custom header
+
+Synthetic weather readings in the hover card, followed by independent clock/date
+colors and sizes, both drawn by the actual widget renderer.
+
+[![Weather details](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/detalle-tiempo.png)](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/detalle-tiempo.png)
+
+[![Custom header](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/cabecera-personalizada.png)](https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/cabecera-personalizada.png)
 
 ## Español
 
@@ -149,9 +183,22 @@ las pestañas Compacta, Mes, Semana, Día y Año. Pulsa una fecha para consultar
 su agenda y arrastra el título para mover el panel. Bloqueo impide los cambios
 con clics, rueda o arrastre y permite desbloquearlo con el mismo selector.
 Los meses y días siguen la configuración regional de Windows.
-En Tema puedes elegir Original, Original claro, Google Calendar claro/oscuro
-o Apple Calendar claro/oscuro. La elección se guarda; Original conserva tus
-colores personalizados y los demás temas no sobrescriben esos ajustes.
+Tema ofrece doce opciones: Original, Original claro, Google Calendar claro/oscuro,
+Apple Calendar claro/oscuro, Acrylic (cristal simulado), Dock flotante, Clásico XP,
+Rosé Pine y Outlook claro/oscuro. Original conserva su distribución y colores;
+se mantienen las cinco vistas y los ajustes guardados en todas las familias.
+Google coloca Hoy/flechas a la izquierda del título, sobre las pestañas, y usa
+agenda con columna horaria. Apple sitúa el selector segmentado sobre el título,
+con navegación a su derecha, fechas circulares y eventos agrupados.
+Acrylic separa título centrado, controles flotantes y superficies por capas:
+simula cristal mediante GDI, sin desenfoque nativo. Dock usa navegación centrada,
+selector flotante, fechas en teselas y eventos en tarjetas. Clásico XP combina
+Tahoma, barra azul, botones enmarcados, pestañas con relieve y agenda con líneas.
+Rosé Pine usa Consolas, título asimétrico, guía de acento y agenda en dos columnas.
+Outlook coloca la cinta de vistas sobre Hoy/flechas y el título, con cuadrícula
+y tarjetas de reuniones con columna horaria. Las variantes clara/oscura comparten
+la distribución de su familia. Son adaptaciones visuales, no réplicas exactas
+ni conexiones nuevas de cuentas.
 El tiempo de hoy, la fecha y la hora comparten la misma fila, de izquierda a derecha.
 Hora, fecha y tiempo tienen tamaños independientes; el panel reserva espacio
 para evitar solapamientos y conservar el estilo de los temas.
@@ -194,6 +241,37 @@ sus coordenadas para detener todas las consultas posteriores.
 
 // ==WindhawkModSettings==
 /*
+- theme: original
+  $name: Theme
+  $name:es-ES: Tema
+  $description: Original preserves your custom colors. Other themes change the panel style without overwriting your colors, opacity or calendar settings. Save to remember the choice.
+  $description:es-ES: Original conserva tus colores personalizados. Los demás temas cambian el estilo sin sobrescribir los colores, la opacidad ni los calendarios. Guarda para recordar la elección.
+  $options:
+    - original: Original (customizable, dark by default)
+    - original-light: Original light
+    - google-light: Google Calendar light
+    - google-dark: Google Calendar dark
+    - apple-light: Apple Calendar light
+    - apple-dark: Apple Calendar dark
+    - acrylic: Acrylic (simulated glass)
+    - dock: Floating Dock
+    - classic-xp: Classic XP
+    - rose-pine: Rosé Pine
+    - outlook-light: Outlook light
+    - outlook-dark: Outlook dark
+  $options:es-ES:
+    - original: Original (personalizable, oscuro por defecto)
+    - original-light: Original claro
+    - google-light: Google Calendar claro
+    - google-dark: Google Calendar oscuro
+    - apple-light: Apple Calendar claro
+    - apple-dark: Apple Calendar oscuro
+    - acrylic: Acrylic (cristal simulado)
+    - dock: Dock flotante
+    - classic-xp: Clásico XP
+    - rose-pine: Rosé Pine
+    - outlook-light: Outlook claro
+    - outlook-dark: Outlook oscuro
 - opacity: 94
   $name: Panel opacity (%)
   $name:es-ES: Opacidad del panel (%)
@@ -307,25 +385,6 @@ sus coordenadas para detener todas las consultas posteriores.
     - week: Semanal
     - day: Diaria
     - year: Anual
-- theme: original
-  $name: Theme
-  $name:es-ES: Tema
-  $description: Original preserves your custom colors. Other themes change the panel style without overwriting your colors, opacity or calendar settings. Save to remember the choice.
-  $description:es-ES: Original conserva tus colores personalizados. Los demás temas cambian el estilo sin sobrescribir los colores, la opacidad ni los calendarios. Guarda para recordar la elección.
-  $options:
-    - original: Original (customizable, dark by default)
-    - original-light: Original light
-    - google-light: Google Calendar light
-    - google-dark: Google Calendar dark
-    - apple-light: Apple Calendar light
-    - apple-dark: Apple Calendar dark
-  $options:es-ES:
-    - original: Original (personalizable, oscuro por defecto)
-    - original-light: Original claro
-    - google-light: Google Calendar claro
-    - google-dark: Google Calendar oscuro
-    - apple-light: Apple Calendar claro
-    - apple-dark: Apple Calendar oscuro
 - background: "#171D29"
   $name: Background color
   $name:es-ES: Color de fondo
@@ -416,7 +475,22 @@ struct Source {
     int holidayYear = 0;
 };
 enum class Mode { Compact, Month, Week, Day, Year };
-enum class Theme { Original, OriginalLight, GoogleLight, GoogleDark, AppleLight, AppleDark };
+enum class Theme { Original, OriginalLight, GoogleLight, GoogleDark, AppleLight, AppleDark,
+    Acrylic, Dock, ClassicXP, RosePine, OutlookLight, OutlookDark, Count };
+constexpr PCWSTR ThemeKeys[] = {L"original", L"original-light", L"google-light", L"google-dark",
+    L"apple-light", L"apple-dark", L"acrylic", L"dock", L"classic-xp", L"rose-pine", L"outlook-light", L"outlook-dark"};
+static_assert(std::size(ThemeKeys) == size_t(Theme::Count));
+enum class VisualFamily { Original, Google, Apple, Acrylic, Dock, ClassicXP, RosePine, Outlook };
+VisualFamily FamilyOf(Theme theme) {
+    if (theme == Theme::GoogleLight || theme == Theme::GoogleDark) return VisualFamily::Google;
+    if (theme == Theme::AppleLight || theme == Theme::AppleDark) return VisualFamily::Apple;
+    if (theme == Theme::Acrylic) return VisualFamily::Acrylic;
+    if (theme == Theme::Dock) return VisualFamily::Dock;
+    if (theme == Theme::ClassicXP) return VisualFamily::ClassicXP;
+    if (theme == Theme::RosePine) return VisualFamily::RosePine;
+    if (theme == Theme::OutlookLight || theme == Theme::OutlookDark) return VisualFamily::Outlook;
+    return VisualFamily::Original;
+}
 struct WeatherSettings {
     bool enabled = true, imperial = false;
     std::wstring latitude, longitude, place, font = L"Segoe UI", color = L"auto";
@@ -556,11 +630,8 @@ COLORREF Color(std::wstring value, COLORREF fallback) {
 }
 
 Theme ParseTheme(std::wstring_view value) {
-    if (value == L"original-light") return Theme::OriginalLight;
-    if (value == L"google-light") return Theme::GoogleLight;
-    if (value == L"google-dark") return Theme::GoogleDark;
-    if (value == L"apple-light") return Theme::AppleLight;
-    if (value == L"apple-dark") return Theme::AppleDark;
+    for (size_t index = 0; index < std::size(ThemeKeys); ++index)
+        if (value == ThemeKeys[index]) return Theme(index);
     // Missing settings in an older installation keep the original appearance.
     return Theme::Original;
 }
@@ -635,15 +706,34 @@ ThemePalette PaletteFor(const Settings& config) {
             palette = {RGB(28, 28, 30), RGB(245, 245, 247), RGB(255, 105, 97), config.holidayColor,
                 RGB(174, 174, 178), RGB(72, 72, 74), RGB(44, 44, 46), RGB(99, 99, 102), false, true};
             break;
+        case Theme::Acrylic:
+            palette = {RGB(33,43,60), RGB(243,247,255), RGB(162,211,255), config.holidayColor,
+                RGB(183,198,219), RGB(82,102,128), RGB(46,60,80), RGB(66,86,111)}; break;
+        case Theme::Dock:
+            palette = {RGB(19,24,32), RGB(240,245,251), RGB(98,222,193), config.holidayColor,
+                RGB(172,187,203), RGB(60,73,88), RGB(36,45,57), RGB(47,65,75)}; break;
+        case Theme::ClassicXP:
+            palette = {RGB(236,233,216), RGB(24,29,39), RGB(26,73,156), config.holidayColor,
+                RGB(80,82,71), RGB(172,168,153), RGB(255,255,255), RGB(215,228,250)}; break;
+        case Theme::RosePine:
+            palette = {RGB(25,23,36), RGB(224,222,244), RGB(235,188,186), config.holidayColor,
+                RGB(166,161,188), RGB(64,61,82), RGB(38,35,58), RGB(64,61,82)}; break;
+        case Theme::OutlookLight:
+            palette = {RGB(255,255,255), RGB(36,36,36), RGB(15,84,170), config.holidayColor,
+                RGB(97,97,97), RGB(214,221,231), RGB(243,246,251), RGB(221,235,252)}; break;
+        case Theme::OutlookDark:
+            palette = {RGB(31,31,31), RGB(242,242,242), RGB(125,185,255), config.holidayColor,
+                RGB(185,190,199), RGB(69,75,84), RGB(41,45,52), RGB(46,66,92)}; break;
         default:
             break;
     }
-    if (!palette.google && !palette.apple) {
+    if (FamilyOf(config.theme) == VisualFamily::Original) {
         palette.muted = MixColor(palette.background, palette.text, 60);
         palette.divider = MixColor(palette.background, palette.text, 22);
         palette.chrome = palette.activeTab = palette.background;
     }
     if (config.theme != Theme::Original) {
+        palette.accent = ReadableColor(palette.accent, palette.background);
         palette.holiday = ReadableColor(config.holidayColor, palette.background);
         palette.muted = ReadableColor(palette.muted, palette.background);
     }
@@ -1483,6 +1573,7 @@ constexpr int ToolbarHeight = 24;
 struct HeaderLayout {
     RECT weather{}, clock{}, date{}, period{};
     int toolbarTop = ToolbarTop, gridTop = GridTop;
+    int tabsTop = ToolbarTop, tabsHeight = ToolbarHeight, controlsHeight = ToolbarHeight;
 };
 
 HeaderLayout LayoutHeader(const Settings& config, int width) {
@@ -1505,12 +1596,55 @@ HeaderLayout LayoutHeader(const Settings& config, int width) {
     layout.period = {Margin, top, width - Margin, top + 20};
     layout.toolbarTop = layout.period.bottom + 6;
     layout.gridTop = layout.toolbarTop + ToolbarHeight + 16;
+    layout.tabsTop = layout.toolbarTop;
+    const auto family = FamilyOf(config.theme);
+    const int base = layout.date.bottom;
+    if (family == VisualFamily::Google) {
+        layout.period = {Margin + 112, base + 10, width - Margin, base + 46};
+        layout.toolbarTop = layout.tabsTop = base + 54;
+        layout.tabsHeight = layout.controlsHeight = 32;
+        layout.gridTop = layout.tabsTop + 48;
+    } else if (family == VisualFamily::Apple) {
+        layout.tabsTop = layout.toolbarTop = base + 10;
+        layout.tabsHeight = layout.controlsHeight = 28;
+        layout.period = {Margin, base + 50, width - Margin - 104, base + 90};
+        layout.gridTop = base + 104;
+    } else if (family == VisualFamily::Acrylic) {
+        layout.period = {Margin + 32, base + 12, width - Margin - 32, base + 46};
+        layout.toolbarTop = base + 54; layout.controlsHeight = 28;
+        layout.tabsTop = base + 92; layout.tabsHeight = 32;
+        layout.gridTop = base + 140;
+    } else if (family == VisualFamily::Dock) {
+        layout.period = {Margin, base + 10, width - Margin - 90, base + 52};
+        layout.toolbarTop = base + 62; layout.controlsHeight = 28;
+        layout.tabsTop = base + 104; layout.tabsHeight = 40;
+        layout.gridTop = base + 164;
+    } else if (family == VisualFamily::ClassicXP) {
+        layout.period = {Margin + 8, base + 8, width - Margin - 8, base + 36};
+        layout.toolbarTop = base + 44; layout.controlsHeight = 26;
+        layout.tabsTop = base + 78; layout.tabsHeight = 26;
+        layout.gridTop = base + 116;
+    } else if (family == VisualFamily::RosePine) {
+        layout.period = {Margin + 8, base + 10, width - Margin, base + 54};
+        layout.tabsTop = base + 66; layout.tabsHeight = 28;
+        layout.toolbarTop = base + 104; layout.controlsHeight = 24;
+        layout.gridTop = base + 144;
+    } else if (family == VisualFamily::Outlook) {
+        layout.tabsTop = layout.toolbarTop = base + 8;
+        layout.tabsHeight = layout.controlsHeight = 30;
+        layout.period = {Margin + 110, base + 50, width - Margin, base + 82};
+        layout.gridTop = base + 100;
+    }
     return layout;
 }
 
-int PanelHeight(const Settings& config, int width) {
+int PanelHeight(const Settings& config, int width, Mode mode = Mode::Compact) {
     // Keep room for six calendar rows and an agenda when header fonts grow.
-    return std::max(config.height, LayoutHeader(config, width).gridTop + 322);
+    const auto family = FamilyOf(config.theme);
+    const int body = family == VisualFamily::Google ? (mode == Mode::Year ? 472 : 388) :
+        family == VisualFamily::Apple ? (mode == Mode::Year ? 492 : 412) :
+        family != VisualFamily::Original ? (mode == Mode::Year ? 492 : 400) : 322;
+    return std::max(config.height, LayoutHeader(config, width).gridTop + body);
 }
 template<size_t N>
 std::array<std::wstring, N> LocaleNames(LCTYPE first, const PCWSTR (&fallback)[N],
@@ -1538,11 +1672,12 @@ const PCWSTR ShortModeNames[] = {L"Cmp", UiText(L"Mon", L"Mes"), UiText(L"Wk", L
 
 struct ToolbarLayout {
     int tabsRight, top;
+    int tabHeight = ToolbarHeight;
     RECT previous, today, next, refresh, lock;
     RECT Tab(int index) const {
         const int available = tabsRight - Margin;
         return {Margin + index * available / 5, top,
-                Margin + (index + 1) * available / 5, top + ToolbarHeight};
+                Margin + (index + 1) * available / 5, top + tabHeight};
     }
 };
 
@@ -1571,6 +1706,55 @@ ToolbarLayout LayoutToolbar(int width, int top = ToolbarTop) {
     return layout;
 }
 
+ToolbarLayout LayoutToolbar(int width, const HeaderLayout& header, Theme theme) {
+    if (FamilyOf(theme) == VisualFamily::Original) return LayoutToolbar(width, header.toolbarTop);
+    ToolbarLayout layout{};
+    layout.top = header.tabsTop;
+    layout.tabHeight = header.tabsHeight;
+    const int right = width - Margin;
+    const int lockWidth = width < 420 ? 44 : 70;
+    layout.lock = {right - lockWidth, header.toolbarTop, right, header.toolbarTop + header.controlsHeight};
+    layout.refresh = {layout.lock.left - 34, header.toolbarTop, layout.lock.left - 6, layout.lock.bottom};
+    const auto family = FamilyOf(theme);
+    layout.tabsRight = right;
+    auto navigation = [&](int left, int top, int height) {
+        layout.previous = {left, top, left + 26, top + height};
+        layout.today = {left + 26, top, left + 72, top + height};
+        layout.next = {left + 72, top, left + 98, top + height};
+    };
+    if (family == VisualFamily::Google || family == VisualFamily::Outlook) {
+        layout.tabsRight = layout.refresh.left - 8;
+        navigation(Margin, header.period.top + 2, 28);
+        // Today precedes the arrows in these calendar toolbars.
+        layout.today = {Margin, header.period.top + 2, Margin + 46, header.period.top + 30};
+        layout.previous = {Margin + 50, header.period.top + 2, Margin + 76, header.period.top + 30};
+        layout.next = {Margin + 76, header.period.top + 2, Margin + 102, header.period.top + 30};
+    } else if (family == VisualFamily::Apple) {
+        layout.tabsRight = layout.refresh.left - 8;
+        navigation(right - 98, header.period.top + 5, 28);
+    } else if (family == VisualFamily::Acrylic) {
+        navigation(Margin, header.toolbarTop, header.controlsHeight);
+    } else if (family == VisualFamily::Dock) {
+        navigation((width - 98) / 2, header.toolbarTop, header.controlsHeight);
+        layout.lock.top = header.period.top + 6; layout.lock.bottom = layout.lock.top + 28;
+        // Keep the dock's navigation centered without overlapping utilities.
+        layout.refresh = {Margin, header.toolbarTop, Margin + 28, header.toolbarTop + 28};
+    } else {
+        navigation(Margin, header.toolbarTop, header.controlsHeight);
+    }
+    return layout;
+}
+
+bool ToolbarContains(const ToolbarLayout& toolbar, POINT point) {
+    for (const auto& area : {toolbar.previous, toolbar.today, toolbar.next, toolbar.refresh, toolbar.lock})
+        if (PtInRect(&area, point)) return true;
+    for (int index = 0; index < 5; ++index) {
+        const auto area = toolbar.Tab(index);
+        if (PtInRect(&area, point)) return true;
+    }
+    return false;
+}
+
 int CompactRowHeight(int height, int gridTop = GridTop) {
     // Preserve space for the selected day's title and at least one agenda item.
     return std::clamp((height - Margin - gridTop - 23 - 66) / 6, 14, 36);
@@ -1580,9 +1764,9 @@ struct CompactIndicatorLayout {
     int columns, rows, visible, hidden, badgeSlots;
 };
 
-CompactIndicatorLayout LayoutCompactIndicators(int width, int height, int count, int badgeWidth = 0) {
+CompactIndicatorLayout LayoutCompactIndicators(int width, int height, int count, int badgeWidth = 0, int numberHeight = 22) {
     const int columns = std::max(1, (width - 1) / 7);
-    const int rows = std::max(1, (height - 22) / 6);
+    const int rows = std::max(1, (height - numberHeight) / 6);
     const int capacity = columns * rows;
     const int badgeSlots = count > capacity ? std::min(columns, std::max(1, (badgeWidth + 9) / 7)) : 0;
     const int visible = std::min(count, capacity - badgeSlots);
@@ -1601,6 +1785,7 @@ struct View {
     int agendaCount = 0;
     int agendaPage = 0;
     int agendaTop = 0;
+    RECT agendaPrevious{}, agendaNext{}, agendaBounds{};
     Mode mode = Mode::Compact;
     int width = 390, height = 454;
     int dpi = 96;
@@ -1733,7 +1918,7 @@ void ApplyAppearance(HWND window, View& view) {
     RECT position{};
     GetWindowRect(window, &position);
     view.width = std::min(view.config.width, MulDiv(area.right - area.left, 96, view.dpi));
-    view.height = std::min(PanelHeight(view.config, view.width), MulDiv(area.bottom - area.top, 96, view.dpi));
+    view.height = std::min(PanelHeight(view.config, view.width, view.mode), MulDiv(area.bottom - area.top, 96, view.dpi));
     int width = view.Scale(view.width), height = view.Scale(view.height);
     int x = view.positioned ? position.left : area.right - width - view.Scale(24);
     int y = view.positioned ? position.top : area.top + view.Scale(24);
@@ -1817,18 +2002,18 @@ void Paint(HWND window, View& view) {
     int width = view.width, height = view.height;
     const auto header = LayoutHeader(view.config, width);
     const int gridTop = header.gridTop, toolbarTop = header.toolbarTop;
-    auto fill = [&](int x, int y, int w, int h, COLORREF color, int rounding = 0) {
+    auto fill = [&](int x, int y, int w, int h, COLORREF color, int rounding = 0, bool content = true) {
         RECT rect{scale(x), scale(y), scale(x + w), scale(y + h)};
         HBRUSH brush = CreateSolidBrush(color);
         HRGN rounded = rounding > 0 ? CreateRoundRectRgn(rect.left, rect.top, rect.right,
             rect.bottom, scale(rounding), scale(rounding)) : nullptr;
         if (rounded) {
             FillRgn(dc, rounded, brush);
-            if (maskDc) FillRgn(maskDc, rounded, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+            if (maskDc && content) FillRgn(maskDc, rounded, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
             DeleteObject(rounded);
         } else {
             FillRect(dc, &rect, brush);
-            if (maskDc) FillRect(maskDc, &rect, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+            if (maskDc && content) FillRect(maskDc, &rect, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
         }
         DeleteObject(brush);
     };
@@ -1838,16 +2023,22 @@ void Paint(HWND window, View& view) {
         SetTextColor(maskDc, RGB(255, 255, 255));
         FillRect(maskDc, &area, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
     }
-    HFONT normal = CreateFontW(-scale(14), 0, 0, 0, FW_NORMAL, 0, 0, 0,
-        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    HFONT small = CreateFontW(-scale(12), 0, 0, 0, FW_NORMAL, 0, 0, 0,
-        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    const auto family = FamilyOf(view.config.theme);
+    const bool google = family == VisualFamily::Google, apple = family == VisualFamily::Apple;
+    const bool acrylic = family == VisualFamily::Acrylic, dock = family == VisualFamily::Dock;
+    const bool xp = family == VisualFamily::ClassicXP, rose = family == VisualFamily::RosePine;
+    const bool outlook = family == VisualFamily::Outlook;
+    PCWSTR uiFont = xp ? L"Tahoma" : rose ? L"Consolas" : L"Segoe UI";
+    HFONT normal = CreateFontW(-scale(google ? 13 : apple ? 15 : 14), 0, 0, 0, FW_NORMAL, 0, 0, 0,
+        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, uiFont);
+    HFONT small = CreateFontW(-scale(google ? 11 : 12), 0, 0, 0, FW_NORMAL, 0, 0, 0,
+        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, uiFont);
     HFONT heading = CreateFontW(-scale(22), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0,
-        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, uiFont);
     HFONT tiny = CreateFontW(-scale(10), 0, 0, 0, FW_NORMAL, 0, 0, 0,
-        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, uiFont);
     HFONT counterSmall = CreateFontW(-scale(7), 0, 0, 0, FW_NORMAL, 0, 0, 0,
-        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, uiFont);
     HGDIOBJ oldFont = SelectObject(dc, normal);
     HGDIOBJ oldMaskFont = maskDc ? SelectObject(maskDc, normal) : nullptr;
     auto label = [&](std::wstring_view text, int x, int y, int w, int h,
@@ -1868,7 +2059,7 @@ void Paint(HWND window, View& view) {
     const auto accent = palette.accent, holidayColor = palette.holiday;
     const auto muted = palette.muted;
     const bool original = view.config.theme == Theme::Original;
-    const bool styled = palette.google || palette.apple;
+    const bool styled = family != VisualFamily::Original;
     auto selectionText = [&](COLORREF color) { return original ? background : ContrastText(color); };
     auto indicatorColor = [&](COLORREF color, COLORREF base) {
         return original ? color : ReadableColor(color, base, 3.0);
@@ -1878,6 +2069,21 @@ void Paint(HWND window, View& view) {
     DeleteObject(panelBrush);
 
 
+    if (acrylic) {
+        // Tonal layers and an inner highlight simulate glass in GDI. No native
+        // backdrop blur is requested, and saved opacity still controls alpha.
+        for (int y = 0; y < height; y += 3)
+            fill(0, y, width, std::min(3, height-y), MixColor(background, palette.chrome, 30 * (height-y) / height), 0, false);
+        fill(4, 4, width - 8, 1, palette.divider);
+        fill(4, 5, 1, height - 10, palette.divider);
+        fill(width - 5, 5, 1, height - 10, palette.divider);
+    }
+    if (rose) fill(Margin, header.period.top, 2, header.period.bottom-header.period.top, accent);
+    if (xp) {
+        fill(Margin, header.period.top, width - 2*Margin, header.period.bottom-header.period.top, accent, 4);
+        fill(Margin+1, header.period.top+1, width - 2*Margin-2, 2, MixColor(accent, RGB(255,255,255),35));
+    }
+    if (outlook) fill(Margin - 6, header.tabsTop - 3, width - 2*Margin + 12, header.tabsHeight + 6, palette.chrome, 6);
     const auto today = Today();
     const year_month_day selected(view.selected);
     const auto weekStart = MondayOf(view.selected);
@@ -1916,7 +2122,14 @@ void Paint(HWND window, View& view) {
                     view.config.clockSize, false, true);
     fittedLabel(HeaderDate(local, view.config), header.date, HeaderColor(view.config.dateColor, foreground, background),
                 view.config.dateSize, true, false, FW_SEMIBOLD, L"Segoe UI", 10);
-    fittedLabel(caption, header.period, muted, 14, true, false, FW_NORMAL);
+    if (google) fittedLabel(caption, header.period, foreground, 24, false, false, FW_SEMIBOLD);
+    else if (apple) fittedLabel(caption, header.period, foreground, 30, false, false, FW_LIGHT);
+    else if (acrylic) fittedLabel(caption, header.period, foreground, 26, true, false, FW_LIGHT);
+    else if (dock) fittedLabel(caption, header.period, foreground, 26, false, false, FW_SEMIBOLD);
+    else if (xp) fittedLabel(caption, header.period, ContrastText(accent), 17, false, false, FW_BOLD, uiFont);
+    else if (rose) fittedLabel(caption, header.period, accent, 25, false, true, FW_NORMAL, uiFont);
+    else if (outlook) fittedLabel(caption, header.period, foreground, 22, false, false, FW_SEMIBOLD);
+    else fittedLabel(caption, header.period, muted, 14, true, false, FW_NORMAL);
     const auto& weatherConfig = view.config.weather;
     const auto reading = WeatherFor(weatherConfig);
     const auto weatherColor = ReadableColor(Color(weatherConfig.color, foreground), background);
@@ -1951,18 +2164,24 @@ void Paint(HWND window, View& view) {
                     FW_SEMIBOLD, weatherConfig.font.c_str());
     }
 
-    const auto toolbar = LayoutToolbar(width, toolbarTop);
-    if (palette.apple) {
+    const auto toolbar = LayoutToolbar(width, header, view.config.theme);
+    if (palette.apple || acrylic || dock) {
         const auto firstTab = toolbar.Tab(0), lastTab = toolbar.Tab(4);
         fill(firstTab.left, firstTab.top + 1, lastTab.right - firstTab.left,
-             ToolbarHeight - 2, palette.chrome, 8);
+             toolbar.tabHeight - 2, palette.chrome, dock ? 20 : acrylic ? 24 : 10);
     }
     if (palette.google) {
-        fill(toolbar.today.left, toolbarTop + 2, toolbar.today.right - toolbar.today.left,
-             ToolbarHeight - 4, palette.divider, 10);
-        fill(toolbar.today.left + 1, toolbarTop + 3, toolbar.today.right - toolbar.today.left - 2,
-             ToolbarHeight - 6, background, 8);
+        fill(toolbar.today.left, toolbar.today.top, toolbar.today.right - toolbar.today.left,
+             toolbar.today.bottom - toolbar.today.top, palette.chrome, 16);
+        fill(Margin, header.date.bottom + 4, width - 2 * Margin, 1, palette.divider);
     }
+    if (xp || acrylic || dock || outlook) {
+        for (const auto& r : {toolbar.previous, toolbar.today, toolbar.next, toolbar.refresh}) {
+            fill(r.left+1, r.top, r.right-r.left-2, r.bottom-r.top, xp ? palette.divider : palette.chrome, xp ? 2 : 12);
+            if (xp) fill(r.left+2, r.top+1, r.right-r.left-4, r.bottom-r.top-2, palette.chrome);
+        }
+    }
+    if (rose) fill(Margin, toolbar.top + toolbar.tabHeight + 3, width - 2*Margin, 1, palette.divider);
     auto toolbarLabel = [&](std::wstring_view text, const RECT& area, COLORREF color, HFONT font) {
         label(text, area.left, area.top, area.right - area.left, area.bottom - area.top, color, font, true);
     };
@@ -1978,27 +2197,34 @@ void Paint(HWND window, View& view) {
                     heading, busy ? view.refreshFrame : 0);
     const int checkX = toolbar.lock.right - 14;
     const auto lockColor = view.interactionLocked ? accent : muted;
-    label(width < 420 ? UiText(L"Lock", L"Bloq.") : UiText(L"Lock", L"Bloqueo"), toolbar.lock.left, toolbarTop,
-          checkX - toolbar.lock.left - 2, ToolbarHeight, lockColor, width < 420 ? tiny : small);
-    fill(checkX, toolbarTop + 5, 14, 14, lockColor, 2);
+    const int lockTop = toolbar.lock.top, lockHeight = toolbar.lock.bottom - toolbar.lock.top;
+    label(width < 420 ? UiText(L"Lock", L"Bloq.") : UiText(L"Lock", L"Bloqueo"), toolbar.lock.left, lockTop,
+          checkX - toolbar.lock.left - 2, lockHeight, lockColor, width < 420 ? tiny : small);
+    const int checkTop = lockTop + (lockHeight - 14) / 2;
+    fill(checkX, checkTop, 14, 14, lockColor, 2);
     if (view.interactionLocked)
-        label(L"✓", checkX, toolbarTop + 3, 14, 18, selectionText(lockColor), tiny, true);
-    else fill(checkX + 1, toolbarTop + 6, 12, 12, background, 1);
+        label(L"✓", checkX, checkTop - 2, 14, 18, selectionText(lockColor), tiny, true);
+    else fill(checkX + 1, checkTop + 1, 12, 12, background, 1);
     for (int index = 0; index < 5; ++index) {
         const auto area = toolbar.Tab(index);
         bool active = view.mode == Mode(index);
         if (active) {
-            if (styled)
-                fill(area.left + 1, area.top + 2, area.right - area.left - 2,
-                     ToolbarHeight - 4, palette.activeTab, palette.google ? 20 : 6);
+            if (outlook || rose) {
+                fill(area.left + 3, area.bottom - 3, area.right-area.left-6, 3, accent);
+            } else if (xp) {
+                fill(area.left+1, area.top, area.right-area.left-2, area.bottom-area.top, palette.chrome, 3);
+                fill(area.left+3, area.top, area.right-area.left-6, 3, RGB(220,139,25));
+            } else if (styled)
+                fill(area.left + (dock ? 4 : 1), area.top + (dock ? 5 : 2), area.right - area.left - (dock ? 8 : 2),
+                     toolbar.tabHeight - (dock ? 10 : 4), google ? accent : palette.activeTab, google ? 24 : dock ? 12 : 8);
             else fill(area.left + 2, toolbarTop + ToolbarHeight, area.right - area.left - 4, 2, accent);
         }
         SIZE extent{};
         SelectObject(dc, small);
         GetTextExtentPoint32W(dc, ModeNames[index], int(std::wcslen(ModeNames[index])), &extent);
         const bool full = extent.cx <= scale(area.right - area.left - 2);
-        const auto tabColor = active && styled
-            ? ReadableColor(palette.apple ? foreground : accent, palette.activeTab)
+        const auto tabColor = active && (outlook || rose || xp) ? accent : active && styled
+            ? google ? ContrastText(accent) : ReadableColor(foreground, palette.activeTab)
             : active ? accent : muted;
         toolbarLabel(full ? ModeNames[index] : ShortModeNames[index], area, tabColor, full ? small : tiny);
     }
@@ -2035,14 +2261,18 @@ void Paint(HWND window, View& view) {
     std::vector<AgendaRow> agenda;
     const int bodyBottom = height - Margin;
     const bool hasAgenda = view.mode == Mode::Compact || view.mode == Mode::Week || view.mode == Mode::Day;
-    const int compactRowHeight = CompactRowHeight(height, gridTop);
-    const auto compactCapacity = LayoutCompactIndicators((width - 2 * Margin) / 7, compactRowHeight, 0);
+    const int weekdayHeight = styled ? (xp || rose ? 24 : 28) : 23;
+    const int dayHeaderHeight = styled ? (xp ? 24 : 28) : 22;
+    const int compactRowHeight = styled ? std::clamp((height - Margin - gridTop - weekdayHeight - 112) / 6, 14, 32)
+                                       : CompactRowHeight(height, gridTop);
+    const int compactNumberHeight = styled ? std::max(8, std::min(28, compactRowHeight - 6)) : 22;
+    const auto compactCapacity = LayoutCompactIndicators((width - 2 * Margin) / 7, compactRowHeight, 0, 0, compactNumberHeight);
     const int gridHeight = view.mode == Mode::Compact ? 6 * compactRowHeight :
-        view.mode == Mode::Week ? std::max(62, (bodyBottom - gridTop - 23) / 2) :
-        std::max(0, bodyBottom - gridTop - 23);
-    constexpr int EventRowHeight = 16;
+        view.mode == Mode::Week ? std::max(62, (bodyBottom - gridTop - weekdayHeight) * (apple ? 40 : google ? 44 : 50) / 100) :
+        std::max(0, bodyBottom - gridTop - weekdayHeight);
+    const int EventRowHeight = google || outlook ? 20 : styled ? 18 : 16;
     const int eventSlots = std::max(0,
-        ((eventMonth ? gridHeight / (dayCount / 7) : gridHeight) - 22) / EventRowHeight);
+        ((eventMonth ? gridHeight / (dayCount / 7) : gridHeight) - dayHeaderHeight) / EventRowHeight);
     const int currentYear = int(year_month_day(today).year());
     const auto sources = SourcesForYear(view.config, currentYear);
     {
@@ -2081,8 +2311,9 @@ void Paint(HWND window, View& view) {
     }
 
     auto dayColor = [&](sys_days day, bool official, COLORREF fallback) {
-        if (official || (view.config.markSundays && weekday(day) == Sunday)) return holidayColor;
-        return day == today ? accent : fallback;
+        const auto color = official || (view.config.markSundays && weekday(day) == Sunday)
+            ? holidayColor : day == today ? accent : fallback;
+        return styled ? ReadableColor(color, palette.chrome) : color;
     };
     auto timeText = [](int minute) -> std::wstring {
         if (minute < 0) return {};
@@ -2096,8 +2327,12 @@ void Paint(HWND window, View& view) {
     };
     view.dayTargets.clear();
     const int gridWidth = width - 2 * Margin;
+    if ((google || acrylic) && view.mode != Mode::Day && view.mode != Mode::Year)
+        fill(Margin - 6, gridTop - 6, gridWidth + 12, gridHeight + weekdayHeight + 12, palette.chrome, 18);
     if (view.mode == Mode::Year) {
-        constexpr int columns = 3, rows = 4, gap = 8;
+        const int columns = styled && width >= 600 ? 4 : 3;
+        const int rows = 12 / columns;
+        constexpr int gap = 8;
         const int cardWidth = (gridWidth - gap * (columns - 1)) / columns;
         const int cardHeight = (bodyBottom - gridTop - gap * (rows - 1)) / rows;
         for (int index = 0; index < 12; ++index) {
@@ -2105,30 +2340,56 @@ void Paint(HWND window, View& view) {
             int left = Margin + (index % columns) * (cardWidth + gap);
             int top = gridTop + (index / columns) * (cardHeight + gap);
             int titleHeight = std::clamp(cardHeight / 5, 10, 21);
+            int innerLeft = left, innerWidth = cardWidth;
+            if (google || acrylic || dock || outlook || xp) {
+                fill(left - 2, top - 2, cardWidth + 4, cardHeight + 2, palette.chrome, xp || outlook ? 2 : 12);
+                innerLeft += 5; innerWidth -= 10;
+                titleHeight = std::min(24, std::max(12, cardHeight - 74));
+            } else if (apple || rose) {
+                titleHeight = std::min(26, std::max(12, cardHeight - 74));
+                if (rose) { innerLeft += 6; innerWidth -= 6; }
+            }
             auto title = std::wstring_view(MonthNames[index]);
             if (cardWidth < 105) title = title.substr(0, 3);
-            label(title, left, top, cardWidth, titleHeight, palette.apple ? accent : foreground, small);
-            fill(left, top + titleHeight, cardWidth, 1, styled ? palette.divider : muted);
+            if (xp) fill(innerLeft, top, innerWidth, titleHeight, palette.activeTab);
+            if (rose) fill(left, top + 2, 2, titleHeight - 2, accent);
+            if (styled) fittedLabel(title, {innerLeft, top, innerLeft + innerWidth, top + titleHeight},
+                apple || rose ? accent : foreground, apple || rose ? 15 : 12, false, false, FW_SEMIBOLD);
+            else label(title, left, top, cardWidth, titleHeight, foreground, small);
+            if (!apple) fill(innerLeft, top + titleHeight, innerWidth, 1, styled ? palette.divider : muted);
             auto firstCell = MondayOf(sys_days(month / 1));
             const int gridY = top + titleHeight + 2;
             const int rowsHeight = cardHeight - titleHeight - 2;
             if (rowsHeight <= 0) continue;
+            // Fit a single tabular-digit font to the smallest cell in this
+            // month. Reusing it keeps rows consistent and avoids creating a
+            // font for every date during each refresh-animation frame.
+            HFONT yearDayFont = styled ? CreateHeaderFont(dc, L"88", scale(std::max(1, innerWidth / 7 - 2)),
+                view.dpi, 10, FW_NORMAL, L"Segoe UI", std::max(1, rowsHeight / 6 * view.dpi / 96), 6) : nullptr;
             for (int dayIndex = 0; dayIndex < 42; ++dayIndex) {
                 auto day = firstCell + days(dayIndex);
                 year_month_day date(day);
                 if (date.month() != month.month()) continue;
                 const auto& cell = calendar[(day - first).count()];
-                int x = left + (dayIndex % 7) * cardWidth / 7;
-                int right = left + (dayIndex % 7 + 1) * cardWidth / 7;
+                int x = innerLeft + (dayIndex % 7) * innerWidth / 7;
+                int right = innerLeft + (dayIndex % 7 + 1) * innerWidth / 7;
                 int y = gridY + (dayIndex / 7) * rowsHeight / 6;
                 int bottom = gridY + (dayIndex / 7 + 1) * rowsHeight / 6;
                 const auto selection = dayColor(day, cell.holiday, accent);
                 if (day == view.selected) fill(x, y, right - x, bottom - y, selection, styled ? 16 : 0);
-                label(std::to_wstring(unsigned(date.day())), x, y, right - x, bottom - y,
+                if (styled) label(std::to_wstring(unsigned(date.day())), x + 1, y, right - x - 2, bottom - y,
+                    day == view.selected ? selectionText(selection) : dayColor(day, cell.holiday, foreground),
+                    yearDayFont ? yearDayFont : tiny, true);
+                else label(std::to_wstring(unsigned(date.day())), x, y, right - x, bottom - y,
                       day == view.selected ? selectionText(selection) : dayColor(day, cell.holiday, foreground), tiny, true);
                 if (cell.count && day != view.selected && bottom - y >= 10)
                     fill(x + (right - x) / 2 - 1, bottom - 1, 3, 1, cell.holiday ? holidayColor : accent);
                 view.dayTargets.push_back({{x, y, right, bottom}, day});
+            }
+            if (yearDayFont) {
+                SelectObject(dc, normal);
+                if (maskDc) SelectObject(maskDc, normal);
+                DeleteObject(yearDayFont);
             }
         }
     } else if (view.mode != Mode::Day) {
@@ -2137,17 +2398,19 @@ void Paint(HWND window, View& view) {
             int right = Margin + (col + 1) * gridWidth / 7;
             label(WeekdayNames[col], x, gridTop, right - x, 21,
                   col == 6 && view.config.markSundays ? holidayColor : muted, small, true);
+            if ((apple || outlook) && col >= 5)
+                fill(x, gridTop + weekdayHeight, right - x, gridHeight, MixColor(background, foreground, 3));
         }
         const int rows = dayCount / 7;
         if (eventMonth) {
             auto divider = palette.divider;
             for (int row = 0; row < rows; ++row)
-                fill(Margin, gridTop + 23 + row * gridHeight / rows, gridWidth, 1, divider);
-            if (styled) {
+                fill(Margin, gridTop + weekdayHeight + row * gridHeight / rows, gridWidth, 1, divider);
+            if (google || outlook || xp) {
                 for (int column = 0; column <= 7; ++column)
                     fill(std::min(width - Margin - 1, Margin + column * gridWidth / 7),
-                         gridTop + 23, 1, gridHeight, divider);
-                fill(Margin, gridTop + 23 + gridHeight - 1, gridWidth, 1, divider);
+                         gridTop + weekdayHeight, 1, gridHeight, divider);
+                fill(Margin, gridTop + weekdayHeight + gridHeight - 1, gridWidth, 1, divider);
             }
         }
         for (int index = 0; index < dayCount; ++index) {
@@ -2157,23 +2420,33 @@ void Paint(HWND window, View& view) {
             const auto& cell = calendar[index];
             int x = Margin + (index % 7) * gridWidth / 7;
             int right = Margin + (index % 7 + 1) * gridWidth / 7;
-            int y = gridTop + 23 + (index / 7) * gridHeight / rows;
-            int bottom = gridTop + 23 + (index / 7 + 1) * gridHeight / rows;
+            int y = gridTop + weekdayHeight + (index / 7) * gridHeight / rows;
+            int bottom = gridTop + weekdayHeight + (index / 7 + 1) * gridHeight / rows;
             const int cellWidth = right - x;
+            if (dock) fill(x+2, y+2, cellWidth-4, bottom-y-4, palette.chrome, 10);
+            if (xp && view.mode == Mode::Compact) {
+                fill(x+1,y+1,cellWidth-2,bottom-y-2,palette.divider);
+                fill(x+2,y+2,cellWidth-4,bottom-y-4,palette.chrome);
+            }
+            if (outlook && day == view.selected) fill(x+1,y+1,cellWidth-2,bottom-y-2,palette.activeTab,3);
+            if (rose && day == view.selected) fill(x+3,y+1,2,bottom-y-2,accent);
             auto number = dayColor(day, cell.holiday,
                 date.month() == view.month.month() || view.mode == Mode::Week ? foreground : muted);
             if (view.mode == Mode::Compact) {
                 auto selectionColor = dayColor(day, cell.holiday, accent);
                 if (day == view.selected) {
                     if (styled) {
-                        fill(x + 2, y, cellWidth - 4, bottom - y - 1, palette.chrome, 10);
-                        fill(x + (cellWidth - 22) / 2, y, 22, 22, selectionColor, 22);
+                        const int diameter = std::min(compactNumberHeight, apple ? 28 : 24);
+                        fill(x + (cellWidth - diameter) / 2, y, diameter, diameter, selectionColor, google || apple ? 28 : xp || rose ? 0 : 10);
                     } else fill(x + 2, y, cellWidth - 4, bottom - y - 1, selectionColor);
                 }
-                label(std::to_wstring(unsigned(date.day())), x, y, cellWidth, 22,
+                if (styled) fittedLabel(std::to_wstring(unsigned(date.day())), {x, y, right, y + compactNumberHeight},
+                    day == view.selected ? selectionText(selectionColor) : number, apple ? 20 : 16, true, false,
+                    apple ? FW_NORMAL : FW_SEMIBOLD);
+                else label(std::to_wstring(unsigned(date.day())), x, y, cellWidth, 22,
                       day == view.selected ? selectionText(selectionColor) : number, normal, true);
                 auto indicators = LayoutCompactIndicators((width - 2 * Margin) / 7,
-                    bottom - y, cell.eventCount);
+                    bottom - y, cell.eventCount, 0, compactNumberHeight);
                 std::wstring more;
                 if (indicators.hidden) {
                     for (;;) {
@@ -2183,7 +2456,7 @@ void Paint(HWND window, View& view) {
                         GetTextExtentPoint32W(dc, more.data(), int(more.size()), &extent);
                         const int badgeWidth = int((extent.cx * 96 + view.dpi - 1) / view.dpi);
                         const auto next = LayoutCompactIndicators((width - 2 * Margin) / 7,
-                            bottom - y, cell.eventCount, badgeWidth);
+                            bottom - y, cell.eventCount, badgeWidth, compactNumberHeight);
                         if (next.visible == indicators.visible) break;
                         indicators = next;
                     }
@@ -2197,12 +2470,12 @@ void Paint(HWND window, View& view) {
                     for (int column = 0; column < count; ++column) {
                         const auto base = day == view.selected ? styled ? palette.chrome : selectionColor : background;
                         const auto color = indicatorColor(cell.colors[row * indicators.columns + column], base);
-                        fill(dotX, y + 22 + row * 6, 4, 3,
+                        fill(dotX, y + compactNumberHeight + row * 6, 4, 3,
                              original && day == view.selected && color == selectionColor ? background : color);
                         dotX += 7;
                     }
                     if (badge) {
-                        const int badgeY = y + 20 + row * 6;
+                        const int badgeY = y + compactNumberHeight - 2 + row * 6;
                         label(more, dotX, badgeY, indicators.badgeSlots * 7 - 3,
                               std::min(10, bottom - badgeY), day == view.selected && !styled ? selectionText(selectionColor) : muted,
                               counterSmall, true);
@@ -2227,22 +2500,27 @@ void Paint(HWND window, View& view) {
                 const int visible = layout.visible;
                 const int centeredDateX = x + (cellWidth - 20) / 2;
                 const bool counterFitsCentered = counterSize.cx <= scale(right - centeredDateX - 25);
-                const int dateX = eventMonth &&
+                int dateX = eventMonth &&
                     (!layout.hidden || layout.counterOnOwnRow || counterFitsCentered)
                     ? centeredDateX : x + 3;
+                if (google) dateX = right - 26;
+                else if (apple || outlook || xp || rose) dateX = x + 4;
                 const auto selection = dayColor(day, cell.holiday, accent);
                 if (day == view.selected) {
-                    if (eventMonth) fill(dateX, y + 2, 20, 20, selection, 20);
+                    if (styled) fill(dateX, y + 1, 24, dayHeaderHeight - 2, selection, google || apple ? 28 : xp ? 0 : 8);
+                    else if (eventMonth) fill(dateX, y + 2, 20, 20, selection, 20);
                     else fill(dateX, y + 3, 22, 17, selection, styled ? 17 : 0);
                 }
-                label(std::to_wstring(unsigned(date.day())), dateX, y + 2, eventMonth ? 20 : 22, 19,
+                if (styled) fittedLabel(std::to_wstring(unsigned(date.day())), {dateX, y + 2, dateX + 22, y + dayHeaderHeight - 2},
+                    day == view.selected ? selectionText(selection) : number, apple ? 20 : 15, true);
+                else label(std::to_wstring(unsigned(date.day())), dateX, y + 2, eventMonth ? 20 : 22, 19,
                       day == view.selected ? selectionText(selection) : number, eventMonth ? normal : small, true);
                 if (layout.hidden) {
                     const auto text = L"+" + std::to_wstring(layout.hidden);
-                    const int badgeX = layout.counterOnOwnRow ? x + 3 : dateX + 22;
+                    const int badgeX = layout.counterOnOwnRow || google ? x + 3 : dateX + 22;
                     const int badgeY = layout.counterOnOwnRow
-                        ? y + 22 + visible * EventRowHeight : y + 2;
-                    const int badgeWidth = right - badgeX - 3;
+                        ? y + dayHeaderHeight + visible * EventRowHeight : y + 2;
+                    const int badgeWidth = google && !layout.counterOnOwnRow ? std::max(1, dateX - badgeX - 2) : right - badgeX - 3;
                     const int badgeHeight = layout.counterOnOwnRow ? EventRowHeight - 2 : 19;
                     SelectObject(dc, tiny);
                     GetTextExtentPoint32W(dc, text.data(), int(text.size()), &counterSize);
@@ -2251,7 +2529,7 @@ void Paint(HWND window, View& view) {
                 }
                 for (int row = 0; row < visible; ++row) {
                     const auto& entry = cell.entries[row];
-                    int barY = y + 22 + row * EventRowHeight;
+                    int barY = y + dayHeaderHeight + row * EventRowHeight;
                     auto time = timeText(entry.minute);
                     // Leave room for part of the title in compact columns.
                     auto text = time.empty() || cellWidth < 70 ? entry.title : time + L" " + entry.title;
@@ -2260,12 +2538,12 @@ void Paint(HWND window, View& view) {
                     auto eventText = eventMonth ? MixColor(entry.color, contrast, 70) : contrast;
                     if (!original) {
                         if (palette.google) eventBackground = entry.color;
-                        else if (palette.apple) eventBackground = MixColor(background, entry.color, 18);
-                        eventText = palette.apple ? ReadableColor(entry.color, eventBackground) : ContrastText(eventBackground);
+                        else if (palette.apple || outlook || acrylic || rose) eventBackground = MixColor(background, entry.color, 18);
+                        eventText = palette.apple || outlook || acrylic || rose ? ReadableColor(entry.color, eventBackground) : ContrastText(eventBackground);
                     }
                     fill(x + 3, barY, cellWidth - 6, EventRowHeight - 2, eventBackground,
-                         palette.google ? 8 : palette.apple ? 4 : eventMonth ? 10 : 0);
-                    if (palette.apple)
+                         palette.google ? 8 : palette.apple || outlook || acrylic ? 4 : xp || rose ? 0 : eventMonth ? 10 : 0);
+                    if (palette.apple || outlook || rose)
                         fill(x + 3, barY + 1, 2, EventRowHeight - 4, indicatorColor(entry.color, eventBackground));
                     label(text, x + 6, barY, cellWidth - 12, EventRowHeight - 2, eventText, small);
                 }
@@ -2276,38 +2554,107 @@ void Paint(HWND window, View& view) {
 
     view.agendaTop = 0;
     view.agendaPage = 0;
+    view.agendaPrevious = view.agendaNext = view.agendaBounds = {};
     view.agendaCount = int(agenda.size());
     if (hasAgenda) {
         std::ranges::stable_sort(agenda, earlier);
-        const int top = view.mode == Mode::Day ? gridTop : gridTop + 23 + gridHeight + 2;
+        const int top = view.mode == Mode::Day ? gridTop : gridTop + weekdayHeight + gridHeight + (styled ? 12 : 2);
+        const int agendaHeader = google ? 36 : apple ? 48 : outlook ? 40 : rose ? 38 : styled ? 34 : 28;
+        const int agendaRowHeight = google ? 48 : apple ? 52 : outlook || acrylic ? 54 : dock ? 56 : rose ? 46 : 36;
         view.agendaTop = top;
-        view.agendaPage = std::max(1, (bodyBottom - top - 28) / 36);
+        view.agendaBounds = {Margin, top, width - Margin, bodyBottom};
+        view.agendaPage = std::max(1, (bodyBottom - top - agendaHeader - (styled ? 8 : 0)) / agendaRowHeight);
         view.agendaOffset = std::clamp(view.agendaOffset, 0, std::max(0, view.agendaCount - view.agendaPage));
-        fill(Margin, top, gridWidth, 1, styled ? palette.divider : muted);
+        if (styled) fill(Margin - (google ? 6 : 0), top, gridWidth + (google ? 12 : 0), bodyBottom - top, palette.chrome, google || acrylic ? 18 : xp || rose || outlook ? 0 : 14);
+        else fill(Margin, top, gridWidth, 1, muted);
         auto title = std::to_wstring(unsigned(selected.day())) + L" " +
                      MonthNames[unsigned(selected.month()) - 1];
         const auto& selectedCell = calendar[(view.selected - first).count()];
-        label(title, 19, top + 2, width - 142, 25,
-              dayColor(view.selected, selectedCell.holiday, foreground), normal);
+        const auto selectedColor = dayColor(view.selected, selectedCell.holiday, foreground);
+        if (apple) {
+            fittedLabel(std::to_wstring(unsigned(selected.day())), {Margin + 8, top + 2, Margin + 46, top + 44},
+                selectedColor, 32, true, false, FW_LIGHT);
+            fittedLabel(MonthNames[unsigned(selected.month()) - 1] + L" " + std::to_wstring(int(selected.year())),
+                {Margin + 52, top + 6, width - 122, top + 40}, muted, 13, false, false, FW_NORMAL);
+        } else label(title, google ? Margin + 8 : 19, top + (google ? 6 : 2), width - (google ? 150 : 142), 25,
+              selectedColor, normal);
         if (view.agendaCount > view.agendaPage) {
             auto amount = std::to_wstring(view.agendaOffset + 1) + L"–" +
                 std::to_wstring(view.agendaOffset + view.agendaPage) + L" / " + std::to_wstring(view.agendaCount);
-            label(L"↑", width - 114, top + 2, 21, 25, accent, normal, true);
-            label(amount, width - 93, top + 2, 55, 25, muted, small, true);
-            label(L"↓", width - 38, top + 2, 21, 25, accent, normal, true);
+            const int arrowTop = top + (styled ? (agendaHeader - 25) / 2 : 2);
+            view.agendaPrevious = {width - 114, arrowTop, width - 93, arrowTop + 25};
+            view.agendaNext = {width - 38, arrowTop, width - 17, arrowTop + 25};
+            label(L"↑", width - 114, arrowTop, 21, 25, accent, normal, true);
+            label(amount, width - 93, arrowTop, 55, 25, muted, small, true);
+            label(L"↓", width - 38, arrowTop, 21, 25, accent, normal, true);
         }
-        if (agenda.empty()) label(UiText(L"No events", L"Sin eventos"), 19, top + 28, width - 38, 25, muted, normal);
+        if (agenda.empty()) label(UiText(L"No events", L"Sin eventos"), styled ? Margin + 12 : 19, top + agendaHeader, width - 38, 25, muted, normal);
         const int end = std::min(view.agendaCount, view.agendaOffset + view.agendaPage);
         for (int index = view.agendaOffset; index < end; ++index) {
             const auto& row = agenda[index];
-            int y = top + 28 + (index - view.agendaOffset) * 36;
+            int y = top + agendaHeader + (index - view.agendaOffset) * agendaRowHeight;
             const auto rowColor = original ? row.color : ReadableColor(row.color, background);
-            if (palette.google) fill(19, y + 10, 6, 6, indicatorColor(row.color, background), 6);
-            else fill(19, y + 4, 3, 26, indicatorColor(row.color, background));
-            label(row.title, 29, y, width - 48, 20, row.holiday ? rowColor : foreground, normal);
             auto detail = timeText(row.minute);
-            if (detail.empty()) detail = UiText(L"All day / ongoing", L"Todo el día / en curso");
-            label(detail + L"  ·  " + row.source, 29, y + 18, width - 48, 16, muted, small);
+            if (styled) {
+                if (detail.empty()) detail = UiText(L"All day", L"Todo el día");
+                if (google) {
+                    label(detail, Margin - 1, y + 3, 58, 24, muted, tiny, true);
+                    fill(Margin + 58, y, 1, agendaRowHeight, palette.divider);
+                    const int cardLeft = Margin + 68;
+                    const auto surface = MixColor(palette.chrome, row.color, 12);
+                    fill(cardLeft, y, width - Margin - cardLeft - 8, agendaRowHeight - 6, surface, 10);
+                    fill(cardLeft, y + 8, 3, agendaRowHeight - 22, ReadableColor(row.color, surface, 3.0));
+                    label(row.title, cardLeft + 10, y + 3, width - Margin - cardLeft - 26, 20,
+                          row.holiday ? ReadableColor(row.color, surface) : ReadableColor(foreground, surface), normal);
+                    label(row.source, cardLeft + 10, y + 23, width - Margin - cardLeft - 26, 16,
+                          ReadableColor(muted, surface), small);
+                } else if (!apple) {
+                    const int innerLeft = Margin + 8, innerRight = width - Margin - 8;
+                    const auto surface = MixColor(palette.chrome, row.color, acrylic ? 15 : 7);
+                    if (acrylic || dock || outlook) {
+                        fill(innerLeft,y+2,innerRight-innerLeft,agendaRowHeight-6,acrylic ? palette.divider : surface,acrylic ? 12 : dock ? 14 : 3);
+                        if(acrylic) fill(innerLeft+1,y+3,innerRight-innerLeft-2,agendaRowHeight-8,surface,10);
+                    }
+                    if (outlook) {
+                        label(detail, innerLeft+4,y+3,62,20,ReadableColor(muted,surface),tiny);
+                        fill(innerLeft+68,y+6,3,agendaRowHeight-18,ReadableColor(row.color,surface,3));
+                        label(row.title,innerLeft+78,y+3,innerRight-innerLeft-86,22,ReadableColor(foreground,surface),normal);
+                        label(row.source,innerLeft+78,y+26,innerRight-innerLeft-86,18,ReadableColor(muted,surface),small);
+                    } else if (rose) {
+                        fittedLabel(detail, {innerLeft, y + 3, innerLeft + 62, y + 23},
+                            muted, 11, false, false, FW_NORMAL, uiFont);
+                        fill(innerLeft+66,y+6,2,agendaRowHeight-12,rowColor);
+                        label(row.title,innerLeft+78,y,innerRight-innerLeft-78,22,foreground,normal);
+                        label(row.source,innerLeft+78,y+22,innerRight-innerLeft-78,18,muted,tiny);
+                        fill(innerLeft,y+agendaRowHeight-1,innerRight-innerLeft,1,palette.divider);
+                    } else if (xp) {
+                        fill(innerLeft,y+6,7,7,rowColor);
+                        label(detail,innerLeft+14,y,58,18,muted,tiny);
+                        label(row.title,innerLeft+76,y,innerRight-innerLeft-76,18,foreground,normal);
+                        label(row.source,innerLeft+76,y+17,innerRight-innerLeft-76,16,muted,tiny);
+                        fill(innerLeft,y+agendaRowHeight-1,innerRight-innerLeft,1,palette.divider);
+                    } else {
+                        fill(innerLeft+8,y+10,4,agendaRowHeight-24,ReadableColor(row.color,surface,3),4);
+                        label(row.title,innerLeft+22,y+4,innerRight-innerLeft-32,22,ReadableColor(foreground,surface),normal);
+                        label(detail+L"  ·  "+row.source,innerLeft+22,y+27,innerRight-innerLeft-32,18,ReadableColor(muted,surface),small);
+                    }
+                } else {
+                    const auto surface = MixColor(palette.chrome, row.color, 18);
+                    fill(Margin + 10, y + 7, 26, 28, surface, 8);
+                    fill(Margin + 19, y + 17, 8, 8, ReadableColor(row.color, surface, 3.0), 8);
+                    label(row.title, Margin + 46, y + 3, width - Margin - 146, 22,
+                          row.holiday ? rowColor : foreground, normal);
+                    label(row.source, Margin + 46, y + 25, width - Margin - 146, 18, muted, small);
+                    fill(width - 90, y + 8, 66, 24, background, 8);
+                    label(detail, width - 90, y + 8, 66, 24, muted, tiny, true);
+                    if (index + 1 < end) fill(Margin + 46, y + agendaRowHeight - 1, width - 2 * Margin - 58, 1, palette.divider);
+                }
+            } else {
+                fill(19, y + 4, 3, 26, indicatorColor(row.color, background));
+                label(row.title, 29, y, width - 48, 20, row.holiday ? rowColor : foreground, normal);
+                if (detail.empty()) detail = UiText(L"All day / ongoing", L"Todo el día / en curso");
+                label(detail + L"  ·  " + row.source, 29, y + 18, width - 48, 16, muted, small);
+            }
         }
     }
     if (view.weatherHovered && weatherConfig.enabled) {
@@ -2400,7 +2747,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 SyncRefreshAnimation(window, *view);
                 if (view->refreshAnimating)
                     view->refreshFrame = (view->refreshFrame + 1) % RefreshAnimationFrames;
-                const auto area = LayoutToolbar(view->width, LayoutHeader(view->config, view->width).toolbarTop).refresh;
+                const auto area = LayoutToolbar(view->width, LayoutHeader(view->config, view->width), view->config.theme).refresh;
                 const RECT pixels{view->Scale(area.left), view->Scale(area.top),
                     view->Scale(area.right), view->Scale(area.bottom)};
                 InvalidateRect(window, &pixels, FALSE);
@@ -2441,7 +2788,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             const auto header = LayoutHeader(view->config, view->width);
             const POINT logical{MulDiv(point.x, 96, view->dpi), MulDiv(point.y, 96, view->dpi)};
             if (view->config.weather.enabled && PtInRect(&header.weather, logical)) return HTCLIENT;
-            if (!view->interactionLocked && point.y >= 0 && point.y < view->Scale(header.toolbarTop))
+            if (ToolbarContains(LayoutToolbar(view->width, header, view->config.theme), logical)) return HTCLIENT;
+            if (!view->interactionLocked && (PtInRect(&header.period, logical) ||
+                (point.y >= 0 && point.y < view->Scale(header.toolbarTop))))
                 return HTCAPTION;
             return HTCLIENT;
         }
@@ -2471,7 +2820,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             int y = MulDiv(GET_Y_LPARAM(lParam), 96, view->dpi);
             int width = view->width;
             const auto header = LayoutHeader(view->config, width);
-            const auto toolbar = LayoutToolbar(width, header.toolbarTop);
+            const auto toolbar = LayoutToolbar(width, header, view->config.theme);
             const POINT point{x, y};
             if (PtInRect(&toolbar.lock, point)) {
                 view->interactionLocked = !view->interactionLocked;
@@ -2488,6 +2837,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 const auto area = toolbar.Tab(index);
                 if (PtInRect(&area, point)) {
                     view->ChangeMode(Mode(index));
+                    if (FamilyOf(view->config.theme) != VisualFamily::Original) ApplyAppearance(window, *view);
                     InvalidateRect(window, nullptr, FALSE);
                     return 0;
                 }
@@ -2499,19 +2849,19 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 SetEvent(wakeEvent);
                 if (weatherWakeEvent) SetEvent(weatherWakeEvent);
             }
-            else if (view->agendaTop && y >= view->agendaTop && y < view->agendaTop + 27) {
-                if (x >= width - 114 && x < width - 93)
-                    view->ScrollAgenda(-1);
-                if (x >= width - 38 && x < width - 17)
-                    view->ScrollAgenda(1);
-            } else {
+            else if (PtInRect(&view->agendaPrevious, point)) view->ScrollAgenda(-1);
+            else if (PtInRect(&view->agendaNext, point)) view->ScrollAgenda(1);
+            else {
                 auto hit = std::ranges::find_if(view->dayTargets, [&](const View::DayTarget& target) {
                     return PtInRect(&target.area, {x, y});
                 });
                 if (hit != view->dayTargets.end()) {
+                    const auto previousMode = view->mode;
                     view->Select(hit->day);
                     if (view->mode == Mode::Month) view->ChangeMode(Mode::Day);
                     else if (view->mode == Mode::Year) view->ChangeMode(Mode::Month);
+                    if (view->mode != previousMode && FamilyOf(view->config.theme) != VisualFamily::Original)
+                        ApplyAppearance(window, *view);
                 }
             }
             InvalidateRect(window, nullptr, FALSE);
