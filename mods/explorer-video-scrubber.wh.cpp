@@ -24,7 +24,7 @@ the pointer horizontally: left is the beginning, right is the end. Frames
 replace Explorer's own thumbnail drawing; there are no popup windows or audio.
 The ordinary thumbnail returns when the pointer leaves the item.
 
-![Explorer Video Scrubber demo](https://raw.githubusercontent.com/HeyOkay/ExplorerVideoScrubber/1c96ff17ccc1fb939088f86ddbd2b87c01eb62d0/assets/demo.gif)
+![Explorer Video Scrubber demo](https://raw.githubusercontent.com/HeyOkay/ExplorerVideoScrubber/182cc76971c395309bfa49688657026d2bf443cf/assets/demo-driveclub.gif)
 
 ## Setup
 
