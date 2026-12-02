@@ -44,9 +44,10 @@ Ported from and inspired by Zach Vaughn's Windows 11
   Glass Cards layout, configurable backdrop/opacity, in-glass confirmation, and
   **macOS Crimson**, **Obsidian Graphite**, or **Anodized Silver** icon themes.
 - **Native integration**: Left-click launch/switch/minimize, middle-click new
-  instance, right-click native Jump Lists & context menus, drag-to-reorder, and
-  Auto-Hide (`Hybrid` on maximized windows, `On`, or `Off` with AppBar reserve).
-  In `Hybrid` mode, moving a window so its title bar would sit behind the dock
+  instance, right-click native Jump Lists & context menus, drag-to-reorder on
+  the dock, drag-and-drop shortcuts/apps onto the dock to pin, and Auto-Hide
+  (`Hybrid` on maximized windows, `On`, or `Off` with AppBar reserve). In
+  `Hybrid` mode, moving a window so its title bar would sit behind the dock
   gently shifts it upward to stay accessible.
 
 ## Important Notes
@@ -265,6 +266,7 @@ Ported from and inspired by Zach Vaughn's Windows 11
 #include <d2d1.h>
 #include <dwmapi.h>
 #include <gdiplus.h>
+#include <ole2.h>
 #include <powrprof.h>
 #include <sddl.h>
 #include <shellapi.h>
@@ -1718,6 +1720,8 @@ using TaskListShowJumpView_t = HRESULT(WINAPI *)(void *pUI, void *pGroup,
                                                  void *pItem, bool kb);
 using TaskListReorderGroup_t = HRESULT(WINAPI *)(void *pUI, void *pGroup,
                                                  void *pTargetGroup);
+using TaskListGetIconRect_t = HRESULT(WINAPI *)(void *pUI, void *pGroup,
+                                                void *pItem, RECT *pRect);
 using TaskListShowToolTip_t = void(WINAPI *)(void *pBase, DWORD flags);
 using TaskListActivateTask_t = HRESULT(WINAPI *)(void *pUI, void *pGroup,
                                                  void *pItem);
@@ -1764,6 +1768,7 @@ void *CTaskListWnd_vftable_ITaskListUI = nullptr;
 void *CTaskListWndMulti_vftable_ITaskListUI = nullptr;
 void *CTaskListWnd_vftable_ITaskListSite = nullptr;
 void *CTaskListWnd_vftable_ITaskListAcc = nullptr;
+void *CTaskListWnd_vftable_IDropTarget = nullptr;
 TaskListGetTaskAtIndex_t CTaskListWnd_GetTaskAtIndex_Addr;
 TaskListGetActiveBtn_t CTaskListWnd_GetActiveBtn_Addr;
 TaskListDoDefaultAction_t CTaskListWnd_DoDefaultAction_Addr;
@@ -1779,6 +1784,8 @@ TaskListShowJumpView_t CTaskListWnd_ShowJumpView_Addr;
 TaskListShowJumpView_t CTaskListWndMulti_ShowJumpView_Addr;
 TaskListReorderGroup_t CTaskListWnd_ReorderTaskGroup_Addr;
 TaskListReorderGroup_t CTaskListWndMulti_ReorderTaskGroup_Addr;
+TaskListGetIconRect_t CTaskListWnd_GetTaskbarIconRect_Addr;
+TaskListGetIconRect_t CTaskListWndMulti_GetTaskbarIconRect_Addr;
 TaskListShowToolTip_t CTaskListWnd__ShowToolTip_Original;
 TaskListActivateTask_t CTaskListWnd_ActivateTask_Original;
 TaskListTaskNotify_t CTaskListWnd_TaskCreated_Original;
@@ -1820,6 +1827,7 @@ struct TaskListInstance {
   void *ui = nullptr;         // ITaskListUI*
   void *site = nullptr;       // ITaskListSite*
   void *acc = nullptr;        // ITaskListAcc*
+  IDropTarget *dropTarget = nullptr;
   HWND listHwnd = nullptr;    // MSTaskListWClass
   HWND taskbarHwnd = nullptr; // Shell_TrayWnd or Shell_SecondaryTrayWnd
   HMONITOR monitor = nullptr;
@@ -1909,6 +1917,8 @@ void RegisterTaskList(void *pBase, HWND listHwnd) {
       &matchedUiVtable);
   tl.site = FindSubobjectByVtable(pBase, {CTaskListWnd_vftable_ITaskListSite});
   tl.acc = FindSubobjectByVtable(pBase, {CTaskListWnd_vftable_ITaskListAcc});
+  tl.dropTarget =
+      (IDropTarget *)FindSubobjectByVtable(pBase, {CTaskListWnd_vftable_IDropTarget});
   tl.isMulti = CTaskListWndMulti_vftable_ITaskListUI &&
                matchedUiVtable == CTaskListWndMulti_vftable_ITaskListUI;
   g_taskLists.push_back(tl);
@@ -2071,10 +2081,13 @@ struct LayeredD2DSurface {
   ~LayeredD2DSurface() { Release(); }
 };
 
+class DockDropTarget;
+
 struct DockView {
   HMONITOR monitor = nullptr;
   HWND dockHwnd = nullptr;
   HWND taskbarHwnd = nullptr;
+  DockDropTarget *dropTarget = nullptr;
   float dpiScale = 1.0f;
   RECT monitorRect{};
   int winWidthPx = 0, winHeightPx = 0;
@@ -2117,6 +2130,7 @@ float g_lastGrowth = 0;
 float g_growLeftEase = 0;
 
 bool g_dragging = false;
+bool g_oleDragging = false;
 DockView *g_dragView = nullptr;
 int g_dragIndex = -1;
 float g_dragStartX = 0;
@@ -3629,8 +3643,9 @@ void OnPollTimer() {
       RevealDock(true);
   } else {
     bool nearDock = inSpan && p.y >= m.bottom - StripHeight(dy);
-    if (nearDock || g_pointerOver || held || IsPreviewShelfKeepingDock(p) ||
-        IsPowerPanelKeepingDock(p) || IsFlyout(WindowFromPoint(p), true) ||
+    if (nearDock || g_pointerOver || held || g_oleDragging ||
+        IsPreviewShelfKeepingDock(p) || IsPowerPanelKeepingDock(p) ||
+        IsFlyout(WindowFromPoint(p), true) ||
         IsFlyout(GetForegroundWindow(), false)) {
       g_dockAwayTicks = 0;
     } else if (++g_dockAwayTicks >= kDockHideTicks) {
@@ -3861,6 +3876,237 @@ void OnFrame() {
 // DOCK WINDOWS & INPUT FORWARDING
 // =============================================================================
 
+int HitTestItem(DockView const &v, float x, float y);
+
+bool ResolveDropTarget(DockView const &v, TaskListInstance &outTl) {
+  if (auto tl = FindTaskListForView(v);
+      tl && tl->dropTarget && IsWindow(tl->listHwnd)) {
+    outTl = *tl;
+    return true;
+  }
+  for (auto const &tl : g_taskLists) {
+    if (!tl.isMulti && tl.dropTarget && IsWindow(tl.listHwnd)) {
+      outTl = tl;
+      return true;
+    }
+  }
+  for (auto const &tl : g_taskLists) {
+    if (tl.dropTarget && IsWindow(tl.listHwnd)) {
+      outTl = tl;
+      return true;
+    }
+  }
+  return false;
+}
+
+POINTL MapDockDropPoint(DockView const &v, HWND listHwnd, void *ui,
+                        HMONITOR tlMonitor, bool isMulti, POINTL screenPt) {
+  RECT listRc{};
+  if (!listHwnd || !GetWindowRect(listHwnd, &listRc) ||
+      listRc.right <= listRc.left || listRc.bottom <= listRc.top) {
+    return screenPt;
+  }
+  LONG midY = (listRc.top + listRc.bottom) / 2;
+  RECT dockRc{};
+  if (!v.dockHwnd || !GetWindowRect(v.dockHwnd, &dockRc))
+    return {std::max(listRc.left + 2, listRc.right - 8), midY};
+
+  float clientX = (screenPt.x - dockRc.left) / v.dpiScale;
+  float clientY = (screenPt.y - dockRc.top) / v.dpiScale;
+  int hitIdx = HitTestItem(v, clientX, clientY);
+  auto getIconRect = isMulti && CTaskListWndMulti_GetTaskbarIconRect_Addr
+                         ? CTaskListWndMulti_GetTaskbarIconRect_Addr
+                         : CTaskListWnd_GetTaskbarIconRect_Addr;
+  if (ui && tlMonitor == v.monitor && getIconRect && hitIdx >= 0 &&
+      hitIdx < (int)v.items.size() && !v.items[hitIdx].isPower &&
+      v.items[hitIdx].group) {
+    RECT btnRc{};
+    if (SUCCEEDED(getIconRect(ui, v.items[hitIdx].group, v.items[hitIdx].item,
+                              &btnRc)) &&
+        btnRc.right > btnRc.left && btnRc.bottom > btnRc.top) {
+      return {(btnRc.left + btnRc.right) / 2,
+              (btnRc.top + btnRc.bottom) / 2};
+    }
+  }
+  return {std::max(listRc.left + 2, listRc.right - 8), midY};
+}
+
+class DockDropTarget final : public IDropTarget {
+  std::atomic<ULONG> m_ref{1};
+  DockView *m_view = nullptr;
+  IDropTarget *m_activeTarget = nullptr;
+  HWND m_activeListHwnd = nullptr;
+  void *m_activeUi = nullptr;
+  HMONITOR m_activeMonitor = nullptr;
+  bool m_activeIsMulti = false;
+
+  void ReleaseTarget() {
+    if (m_activeTarget) {
+      IDropTarget *dt = m_activeTarget;
+      m_activeTarget = nullptr;
+      dt->Release();
+    }
+    m_activeListHwnd = nullptr;
+    m_activeUi = nullptr;
+    m_activeMonitor = nullptr;
+    m_activeIsMulti = false;
+  }
+
+  void HoverAtScreenPoint(POINTL pt) {
+    if (m_view && m_view->dockHwnd && !m_view->items.empty()) {
+      RECT wr{};
+      if (GetWindowRect(m_view->dockHwnd, &wr)) {
+        g_hoverView = m_view;
+        g_pointerX = (pt.x - wr.left) / m_view->dpiScale;
+        g_pointerOver = true;
+      }
+    }
+    g_oleDragging = true;
+    g_dockAwayTicks = 0;
+    RevealDock(true);
+    StartFrames();
+  }
+
+  void EndOleDragUi() {
+    g_oleDragging = false;
+    g_pointerOver = false;
+    StartFrames();
+  }
+
+public:
+  explicit DockDropTarget(DockView *view) : m_view(view) {}
+
+  void Invalidate() {
+    if (m_activeTarget) {
+      m_activeTarget->DragLeave();
+      ReleaseTarget();
+    }
+    m_view = nullptr;
+  }
+
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppv) override {
+    if (!ppv)
+      return E_POINTER;
+    if (riid == __uuidof(IUnknown) || riid == __uuidof(IDropTarget)) {
+      *ppv = static_cast<IDropTarget *>(this);
+      AddRef();
+      return S_OK;
+    }
+    *ppv = nullptr;
+    return E_NOINTERFACE;
+  }
+
+  ULONG STDMETHODCALLTYPE AddRef() override { return ++m_ref; }
+
+  ULONG STDMETHODCALLTYPE Release() override {
+    ULONG c = --m_ref;
+    if (c == 0)
+      delete this;
+    return c;
+  }
+
+  HRESULT STDMETHODCALLTYPE DragEnter(IDataObject *pDataObj, DWORD grfKeyState,
+                                      POINTL pt, DWORD *pdwEffect) override {
+    if (!pdwEffect)
+      return E_INVALIDARG;
+    if (!m_view || g_unloading) {
+      *pdwEffect = DROPEFFECT_NONE;
+      return E_UNEXPECTED;
+    }
+    if (m_activeTarget) {
+      m_activeTarget->DragLeave();
+      ReleaseTarget();
+    }
+    HoverAtScreenPoint(pt);
+
+    TaskListInstance dropTl;
+    if (!ResolveDropTarget(*m_view, dropTl)) {
+      *pdwEffect = DROPEFFECT_NONE;
+      return S_OK;
+    }
+    m_activeListHwnd = dropTl.listHwnd;
+    m_activeUi = dropTl.ui;
+    m_activeMonitor = dropTl.monitor;
+    m_activeIsMulti = dropTl.isMulti;
+
+    POINTL mapped = MapDockDropPoint(*m_view, m_activeListHwnd, m_activeUi,
+                                     m_activeMonitor, m_activeIsMulti, pt);
+    DWORD effect = *pdwEffect;
+    HRESULT hr =
+        dropTl.dropTarget->DragEnter(pDataObj, grfKeyState, mapped, &effect);
+    if (SUCCEEDED(hr)) {
+      m_activeTarget = dropTl.dropTarget;
+      m_activeTarget->AddRef();
+      *pdwEffect = effect;
+    } else {
+      ReleaseTarget();
+      *pdwEffect = DROPEFFECT_NONE;
+    }
+    return hr;
+  }
+
+  HRESULT STDMETHODCALLTYPE DragOver(DWORD grfKeyState, POINTL pt,
+                                     DWORD *pdwEffect) override {
+    if (!pdwEffect)
+      return E_INVALIDARG;
+    if (!m_view || g_unloading) {
+      *pdwEffect = DROPEFFECT_NONE;
+      ReleaseTarget();
+      EndOleDragUi();
+      return S_OK;
+    }
+    HoverAtScreenPoint(pt);
+    if (!m_activeTarget || !IsWindow(m_activeListHwnd)) {
+      *pdwEffect = DROPEFFECT_NONE;
+      return S_OK;
+    }
+    POINTL mapped = MapDockDropPoint(*m_view, m_activeListHwnd, m_activeUi,
+                                     m_activeMonitor, m_activeIsMulti, pt);
+    return m_activeTarget->DragOver(grfKeyState, mapped, pdwEffect);
+  }
+
+  HRESULT STDMETHODCALLTYPE DragLeave() override {
+    if (m_activeTarget)
+      m_activeTarget->DragLeave();
+    ReleaseTarget();
+    EndOleDragUi();
+    return S_OK;
+  }
+
+  HRESULT STDMETHODCALLTYPE Drop(IDataObject *pDataObj, DWORD grfKeyState,
+                                 POINTL pt, DWORD *pdwEffect) override {
+    if (!pdwEffect)
+      return E_INVALIDARG;
+    HRESULT hr = S_OK;
+    if (m_view && !g_unloading && m_activeTarget && IsWindow(m_activeListHwnd)) {
+      POINTL mapped = MapDockDropPoint(*m_view, m_activeListHwnd, m_activeUi,
+                                       m_activeMonitor, m_activeIsMulti, pt);
+      hr = m_activeTarget->Drop(pDataObj, grfKeyState, mapped, pdwEffect);
+    } else {
+      *pdwEffect = DROPEFFECT_NONE;
+    }
+    ReleaseTarget();
+    EndOleDragUi();
+    for (auto &dv : g_dockViews)
+      dv.needsIconSync = true;
+    RequestDockSync();
+    return hr;
+  }
+};
+
+void CleanupDockView(DockView &v) {
+  if (v.dockHwnd) {
+    RevokeDragDrop(v.dockHwnd);
+    DestroyWindow(v.dockHwnd);
+    v.dockHwnd = nullptr;
+  }
+  if (v.dropTarget) {
+    v.dropTarget->Invalidate();
+    v.dropTarget->Release();
+    v.dropTarget = nullptr;
+  }
+}
+
 void EnsureDockViews() {
   Try(
       [&] {
@@ -3873,8 +4119,7 @@ void EnsureDockViews() {
               taskbars.end()) {
             return false;
           }
-          if (v.dockHwnd)
-            DestroyWindow(v.dockHwnd);
+          CleanupDockView(v);
           if (g_hoverView == &v)
             g_hoverView = nullptr;
           if (g_dragView == &v) {
@@ -3923,6 +4168,12 @@ void EnsureDockViews() {
               g_dockViews.pop_back();
               continue;
             }
+            v.dropTarget = new DockDropTarget(&v);
+            if (FAILED(RegisterDragDrop(v.dockHwnd, v.dropTarget))) {
+              v.dropTarget->Invalidate();
+              v.dropTarget->Release();
+              v.dropTarget = nullptr;
+            }
 
             float eased =
                 g_dockShown * g_dockShown * (3.0f - 2.0f * g_dockShown);
@@ -3952,13 +4203,12 @@ void EnsureDockViews() {
 }
 
 void DestroyDockViews() {
-  for (auto &v : g_dockViews) {
-    if (v.dockHwnd)
-      DestroyWindow(v.dockHwnd);
-  }
+  for (auto &v : g_dockViews)
+    CleanupDockView(v);
   g_dockViews.clear();
   g_hoverView = g_dragView = nullptr;
   g_dragging = false;
+  g_oleDragging = false;
   g_dragIndex = -1;
 }
 
@@ -6642,10 +6892,10 @@ void HandleDockClick(DockView &v, int idx, UINT button) {
       L"HandleDockClick");
 }
 
-void CommitDragReorder(DockView &v) {
-  if (g_dragIndex < 0 || g_dragIndex >= (int)v.items.size())
+void CommitDragReorder(DockView &v, int dragIdx) {
+  if (dragIdx < 0 || dragIdx >= (int)v.items.size())
     return;
-  DockItemData dragged = v.items[g_dragIndex];
+  DockItemData dragged = v.items[dragIdx];
   if (dragged.isPower || !dragged.group ||
       (g_settings.explorerFirst && dragged.isExplorer))
     return;
@@ -6661,7 +6911,7 @@ void CommitDragReorder(DockView &v) {
     return;
 
   float dropX = dragged.center + (g_dragCurrentX - g_dragStartX);
-  int targetIdx = g_dragIndex;
+  int targetIdx = dragIdx;
   float bestDist = std::numeric_limits<float>::max();
   for (int i = 0; i < (int)v.items.size(); i++) {
     if (v.items[i].isPower || !v.items[i].group ||
@@ -6673,11 +6923,12 @@ void CommitDragReorder(DockView &v) {
       targetIdx = i;
     }
   }
-  if (targetIdx != g_dragIndex && v.items[targetIdx].group) {
+  if (targetIdx != dragIdx && v.items[targetIdx].group) {
     Try(
         [&] {
           reorder(tl.ui, dragged.group, v.items[targetIdx].group);
           v.needsIconSync = true;
+          RequestDockSync();
         },
         L"CommitDragReorder");
   }
@@ -6722,6 +6973,7 @@ LRESULT CALLBACK DockWindowProc(HWND hWnd, UINT msg, WPARAM wParam,
       g_dragCurrentX = x;
       if (g_dragIndex >= 0 && g_dragIndex < (int)v->items.size() &&
           !v->items[g_dragIndex].isPower &&
+          !(g_settings.explorerFirst && v->items[g_dragIndex].isExplorer) &&
           std::fabs(x - g_dragStartX) > 4.0f) {
         g_dragMoved = true;
       }
@@ -6805,7 +7057,7 @@ LRESULT CALLBACK DockWindowProc(HWND hWnd, UINT msg, WPARAM wParam,
     g_dragView = nullptr;
     v->needsRedrawPlate = true;
     if (wasMoved) {
-      CommitDragReorder(*v);
+      CommitDragReorder(*v, wasIdx);
     } else {
       int idx = HitTestItem(*v, x, y);
       if (idx >= 0 && (wasIdx < 0 || idx == wasIdx))
@@ -7222,6 +7474,10 @@ bool HookExplorerSymbols() {
        &CTaskListWnd_vftable_ITaskListSite},
       {{LR"(const CTaskListWnd::`vftable'{for `ITaskListAcc'})"},
        &CTaskListWnd_vftable_ITaskListAcc},
+      {{LR"(const CTaskListWnd::`vftable'{for `IDropTarget'})"},
+       &CTaskListWnd_vftable_IDropTarget,
+       nullptr,
+       true},
       {{LR"(public: virtual long __cdecl CTaskListWnd::GetTaskAtIndex(int,struct ITaskGroup * *,struct ITaskItem * *,int *,bool *))"},
        &CTaskListWnd_GetTaskAtIndex_Addr},
       {{LR"(public: virtual long __cdecl CTaskListWnd::GetActiveBtn(struct ITaskGroup * *,int *))"},
@@ -7278,6 +7534,14 @@ bool HookExplorerSymbols() {
        true},
       {{LR"(public: virtual long __cdecl CTaskListWndMulti::ReorderTaskGroup(struct ITaskGroup *,struct ITaskGroup *))"},
        &CTaskListWndMulti_ReorderTaskGroup_Addr,
+       nullptr,
+       true},
+      {{LR"(public: virtual long __cdecl CTaskListWnd::GetTaskbarIconRect(struct ITaskGroup *,struct ITaskItem *,struct tagRECT *))"},
+       &CTaskListWnd_GetTaskbarIconRect_Addr,
+       nullptr,
+       true},
+      {{LR"(public: virtual long __cdecl CTaskListWndMulti::GetTaskbarIconRect(struct ITaskGroup *,struct ITaskItem *,struct tagRECT *))"},
+       &CTaskListWndMulti_GetTaskbarIconRect_Addr,
        nullptr,
        true},
       {{LR"(protected: void __cdecl CTaskListWnd::_ShowToolTip(enum ShowToolTipFlags))"},
