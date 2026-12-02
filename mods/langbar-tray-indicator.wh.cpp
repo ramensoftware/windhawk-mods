@@ -5,7 +5,7 @@
 // @description:ru-RU Показывает раскладку значком в трее и скрывает плавающую языковую панель. Левый клик по значку показывает штатное меню выбора языка языковой панели
 // @author          Anixx
 // @github          https://github.com/Anixx
-// @version         1.0.0
+// @version         4.0.0
 // @include         ctfmon.exe
 // @compilerOptions -lgdi32 -luser32 -lshell32 -ldwmapi -ladvapi32
 // ==/WindhawkMod==
@@ -31,9 +31,8 @@ For this mod to have effect you have to make sure the Language Bar is active in 
 #include <stdlib.h>
 #include <string.h>
 
-#define WH_DWMWA_CLOAK 13
-#define WH_DWMWA_CLOAKED 14
-#define WH_DWM_CLOAKED_APP 1
+#define DWMWA_CLOAK 13
+#define DWMWA_CLOAKED 14
 
 #ifndef NIN_SELECT
 #define NIN_SELECT (WM_USER + 0)
@@ -184,13 +183,13 @@ static void CommitText(const wchar_t* p) {
 static bool IsCloaked(HWND h) {
     if (!h) return false;
     DWORD c = 0;
-    return SUCCEEDED(DwmGetWindowAttribute(h, WH_DWMWA_CLOAKED, &c, sizeof(c))) &&
-           (c & WH_DWM_CLOAKED_APP);
+    return SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &c, sizeof(c))) &&
+           (c & DWM_CLOAKED_APP);
 }
 
 static HRESULT SetCloak(HWND h, bool on) {
     BOOL v = on ? TRUE : FALSE;
-    return DwmSetWindowAttribute(h, WH_DWMWA_CLOAK, &v, sizeof(v));
+    return DwmSetWindowAttribute(h, DWMWA_CLOAK, &v, sizeof(v));
 }
 
 // true только если панель действительно скрыта
