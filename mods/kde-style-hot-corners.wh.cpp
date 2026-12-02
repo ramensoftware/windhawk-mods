@@ -9,7 +9,7 @@
 // @license         MIT
 // @include         windhawk.exe
 // @include         explorer.exe
-// @compilerOptions -luser32 -lgdi32 -lshell32 -lole32 -lshcore
+// @compilerOptions -luser32 -lgdi32 -lshell32 -lole32 -loleaut32 -luuid -lshcore
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -73,7 +73,7 @@ smoothly if you leave the corner early.
   $description: Extra forgiving band around each corner (0-100). Applied on both sides of the hot zone, including outside the monitor rect, which fixes laptop bezels and underscan where the cursor stops short of the physical corner. Raise if the corner still doesn't fire at the edge; lower if it fires too eagerly.
 - drawAboveTaskbar: true
   $name: Draw animation above the taskbar
-  $description: Creates the animation window in the same z-order band as the taskbar so it is not hidden behind it. Turn off if it causes any problem. Applies when the mod is reloaded.
+  $description: Creates the animation window in the same z-order band as the taskbar so it is not hidden behind it. Turn off if it causes any problem (turning it off unloads the Explorer band host).
 - showIndicator: true
   $name: Show dwell indicator
   $description: Animation shown in the corner while you wait. Shown only when the delay is 150 ms or more.
@@ -309,9 +309,13 @@ smoothly if you leave the corner early.
 #include <windhawk_utils.h>
 
 #include <windows.h>
+#include <exdisp.h>
 #include <objbase.h>
+#include <servprov.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
+#include <shldisp.h>
+#include <shlobj.h>
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -1536,12 +1540,116 @@ LRESULT CALLBACK IndicatorProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 // Actions
 // ---------------------------------------------------------------------------
 
+template <typename T>
+struct ComPtr {
+    T* p = nullptr;
+    ComPtr() = default;
+    ~ComPtr() { if (p) p->Release(); }
+    ComPtr(const ComPtr&) = delete;
+    ComPtr& operator=(const ComPtr&) = delete;
+    T** put() { if (p) { p->Release(); p = nullptr; } return &p; }
+    T* operator->() const { return p; }
+    explicit operator bool() const { return p != nullptr; }
+};
+
+std::wstring ReplaceEnvVarI(std::wstring s, const wchar_t* from, const wchar_t* to) {
+    std::wstring low = Lower(s);
+    std::wstring needle = Lower(from);
+    size_t pos = 0;
+    while ((pos = low.find(needle, pos)) != std::wstring::npos) {
+        s.replace(pos, needle.size(), to);
+        low.replace(pos, needle.size(), to);
+        pos += wcslen(to);
+    }
+    return s;
+}
+
+bool ShellExecuteViaExplorer(const std::wstring& target, const std::wstring& arguments) {
+    ComPtr<IShellWindows> windows;
+    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
+                                IID_IShellWindows, reinterpret_cast<void**>(windows.put()))) ||
+        !windows) {
+        return false;
+    }
+
+    VARIANT empty;
+    VariantInit(&empty);
+    long found = 0;
+    ComPtr<IDispatch> desktop;
+    if (windows->FindWindowSW(&empty, &empty, SWC_DESKTOP, &found,
+                              SWFO_NEEDDISPATCH, desktop.put()) != S_OK || !desktop) {
+        return false;
+    }
+
+    ComPtr<IServiceProvider> provider;
+    ComPtr<IShellBrowser> browser;
+    ComPtr<IShellView> view;
+    ComPtr<IDispatch> background;
+    ComPtr<IShellFolderViewDual> folderView;
+    ComPtr<IDispatch> application;
+    ComPtr<IShellDispatch2> shell;
+
+    if (FAILED(desktop->QueryInterface(IID_IServiceProvider, reinterpret_cast<void**>(provider.put()))) ||
+        !provider ||
+        FAILED(provider->QueryService(SID_STopLevelBrowser, IID_IShellBrowser,
+                                      reinterpret_cast<void**>(browser.put()))) ||
+        !browser ||
+        FAILED(browser->QueryActiveShellView(view.put())) || !view ||
+        FAILED(view->GetItemObject(SVGIO_BACKGROUND, IID_IDispatch,
+                                   reinterpret_cast<void**>(background.put()))) ||
+        !background ||
+        FAILED(background->QueryInterface(IID_IShellFolderViewDual,
+                                          reinterpret_cast<void**>(folderView.put()))) ||
+        !folderView ||
+        FAILED(folderView->get_Application(application.put())) || !application ||
+        FAILED(application->QueryInterface(IID_IShellDispatch2,
+                                           reinterpret_cast<void**>(shell.put()))) ||
+        !shell) {
+        return false;
+    }
+
+    BSTR file = SysAllocString(target.c_str());
+    VARIANT args;
+    VariantInit(&args);
+    if (!arguments.empty()) {
+        args.vt = VT_BSTR;
+        args.bstrVal = SysAllocString(arguments.c_str());
+        if (!args.bstrVal) {
+            SysFreeString(file);
+            return false;
+        }
+    }
+    VARIANT show;
+    VariantInit(&show);
+    show.vt = VT_I4;
+    show.lVal = SW_SHOWNORMAL;
+
+    DWORD explorerPid = 0;
+    if (HWND sh = GetShellWindow()) {
+        GetWindowThreadProcessId(sh, &explorerPid);
+        if (explorerPid) AllowSetForegroundWindow(explorerPid);
+    }
+
+    HRESULT hr = file ? shell->ShellExecute(file, args, empty, empty, show) : E_OUTOFMEMORY;
+    SysFreeString(file);
+    VariantClear(&args);
+    return SUCCEEDED(hr);
+}
+
 void RunCommand(const std::wstring& raw) {
     std::wstring cmd = Trim(raw);
     if (cmd.empty()) return;
+
+    BOOL wow64 = FALSE;
+    if (IsWow64Process(GetCurrentProcess(), &wow64) && wow64) {
+        cmd = ReplaceEnvVarI(cmd, L"%ProgramFiles%", L"%ProgramW6432%");
+        cmd = ReplaceEnvVarI(cmd, L"%CommonProgramFiles%", L"%CommonProgramW6432%");
+    }
+
     wchar_t exp[4096];
     DWORD n = ExpandEnvironmentStringsW(cmd.c_str(), exp, ARRAYSIZE(exp));
     if (n > 0 && n <= ARRAYSIZE(exp)) cmd = exp;
+
     std::wstring file, args;
     if (cmd[0] == L'"') {
         size_t e = cmd.find(L'"', 1);
@@ -1552,8 +1660,11 @@ void RunCommand(const std::wstring& raw) {
         file = cmd.substr(0, sp);
         if (sp != std::wstring::npos) args = Trim(cmd.substr(sp + 1));
     }
-    ShellExecuteW(nullptr, L"open", file.c_str(), args.empty() ? nullptr : args.c_str(),
-                  nullptr, SW_SHOWNORMAL);
+
+    if (!ShellExecuteViaExplorer(file, args)) {
+        ShellExecuteW(nullptr, L"open", file.c_str(), args.empty() ? nullptr : args.c_str(),
+                      nullptr, SW_SHOWNORMAL);
+    }
 }
 
 void ForegroundSysCommand(bool toggleMax) {
@@ -2100,15 +2211,17 @@ HWND CreateExplorerBandWindow(HINSTANCE hi) {
     return nullptr;
 }
 
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
 HANDLE g_bandThread = nullptr;
 DWORD g_bandThreadId = 0;
 
 DWORD WINAPI BandThread(LPVOID) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    HINSTANCE hi = GetModuleHandleW(nullptr);
+    HINSTANCE hi = reinterpret_cast<HINSTANCE>(&__ImageBase);
 
     WNDCLASSW bc = {};
-    bc.lpfnWndProc = IndicatorProc;
+    bc.lpfnWndProc = DefWindowProcW;
     bc.hInstance = hi;
     bc.lpszClassName = kBandClass;
     if (!RegisterClassW(&bc)) {
@@ -2204,12 +2317,7 @@ BOOL WhTool_ModInit() {
     return TRUE;
 }
 
-void WhTool_ModSettingsChanged(BOOL* bReload) {
-    bool newDrawAbove = Wh_GetIntSetting(L"drawAboveTaskbar") != 0;
-    if (bReload && newDrawAbove != G.drawAboveTaskbar) {
-        *bReload = TRUE;
-        return;
-    }
+void WhTool_ModSettingsChanged() {
     if (G.hwnd) PostMessageW(G.hwnd, WM_APP_RELOAD, 0, 0);
 }
 
@@ -2410,7 +2518,7 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
         return TRUE;
     }
 
-    WhTool_ModSettingsChanged(bReload);
+    WhTool_ModSettingsChanged();
     return TRUE;
 }
 
