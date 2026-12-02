@@ -441,9 +441,12 @@ NTSTATUS NTAPI NtCreateFile_Hook(
     );
 }
 
-// Check if mod is hooked to the explorer process that owns the taskbar.
-// Useful for running specific code once. Taken from:
-// https://github.com/ramensoftware/windhawk-mods/blob/43fe260f5738d61ba09018c7de03863defbf40a0/mods/icon-resource-redirect.wh.cpp#L2120-L2122
+// Elect a single explorer.exe instance per Windows session as a "coordinator",
+// this works better when dealing with multiple users rather than using the
+// explorer.exe process that owns the taskbar.
+// Useful for running specific code once.
+
+HANDLE g_coordinator_mutex = nullptr;
 
 bool IsExplorerProcess() {
     WCHAR path[MAX_PATH];
@@ -457,29 +460,37 @@ bool IsExplorerProcess() {
     return GetModuleHandle(path) == GetModuleHandle(nullptr);
 }
 
-HWND FindCurrentProcessTaskbarWnd() {
-    HWND hTaskbarWnd = nullptr;
-
-    EnumWindows(
-        [](HWND hWnd, LPARAM lParam) WINAPI -> BOOL {
-            DWORD dwProcessId;
-            WCHAR className[32];
-            if (GetWindowThreadProcessId(hWnd, &dwProcessId) &&
-                dwProcessId == GetCurrentProcessId() &&
-                GetClassName(hWnd, className, ARRAYSIZE(className)) &&
-                _wcsicmp(className, L"Shell_TrayWnd") == 0) {
-                *reinterpret_cast<HWND*>(lParam) = hWnd;
-                return FALSE;
-            }
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&hTaskbarWnd));
-
-    return hTaskbarWnd;
+DWORD GetCurrentSessionId() {
+    DWORD session_id = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session_id);
+    return session_id;
 }
 
-bool DoesCurrentProcessOwnTaskbar() {
-    return IsExplorerProcess() && FindCurrentProcessTaskbarWnd();
+bool IsSessionCoordinator() {
+  
+    if (!IsExplorerProcess()) {
+        return false;
+    }
+
+    if (g_coordinator_mutex) {
+        return true;
+    }
+
+    std::wstring mutex_name = std::format(L"Local\\Windhawk_UWPAssetsRedirect_Coordinator_{}", GetCurrentSessionId());
+    HANDLE mutex = CreateMutexW(nullptr, FALSE, mutex_name.c_str());
+    
+    if (!mutex) {
+        return false;
+    }
+
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        CloseHandle(mutex);
+        return false;
+    }
+
+    g_coordinator_mutex = mutex;
+    return true;
+    
 }
 
 HANDLE g_refresh_icons_prompt_thread;
@@ -510,18 +521,20 @@ constexpr WCHAR g_clear_cache_command[] =
     LR"(& echo Starting Explorer...)"
     LR"(& timeout /t 3 /nobreak >nul")";
 
-const std::wstring g_should_refresh_icons_key = L"should_refresh_icons";
+std::wstring GetShouldRefreshIconsKey() {
+    return std::format(L"should_refresh_icons_{}", GetCurrentSessionId());
+}
 
 void MarkShouldRefreshIcons() {
-    if(DoesCurrentProcessOwnTaskbar()) {
-        Wh_SetIntValue(g_should_refresh_icons_key.c_str(), TRUE);
+    if (IsSessionCoordinator()) {
+        Wh_SetIntValue(GetShouldRefreshIconsKey().c_str(), TRUE);
     }
 }
 
 void RefreshIcons(bool check_should_refresh = false) {
 
     // Only run this once
-    if (!DoesCurrentProcessOwnTaskbar()) {
+    if (!IsSessionCoordinator()) {
         return;
     }
 
@@ -532,13 +545,21 @@ void RefreshIcons(bool check_should_refresh = false) {
         CloseHandle(g_refresh_icons_prompt_thread);
     }
 
-    if (check_should_refresh && !Wh_GetIntValue(g_should_refresh_icons_key.c_str(), FALSE)) {
-        Wh_DeleteValue(g_should_refresh_icons_key.c_str());
-        return;
-    }
+    std::wstring should_refresh_key = GetShouldRefreshIconsKey();
 
-    if (check_should_refresh && g_redirections.empty()) {
-        return;
+    if (check_should_refresh) {
+
+        bool should_refresh = Wh_GetIntValue(should_refresh_key.c_str(), FALSE);
+        Wh_DeleteValue(should_refresh_key.c_str());
+
+        if (!should_refresh) {
+            return;
+        }
+
+        if (g_redirections.empty()) {
+            return;
+        }
+
     }
 
     g_refresh_icons_prompt_thread = CreateThread(
@@ -830,9 +851,17 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
 
 }
 
-const std::wstring g_redirections_cache_id_key = L"redirections_cache_id";
-const std::wstring g_redirections_cache_size_key = L"redirections_cache_size";
-const std::wstring g_redirections_cache_key = L"redirections_cache";
+std::wstring GetRedirectionsCacheIdKey() {
+    return std::format(L"redirections_cache_id_{}", GetCurrentSessionId());
+}
+
+std::wstring GetRedirectionsCacheSizeKey() {
+    return std::format(L"redirections_cache_size_{}", GetCurrentSessionId());
+}
+
+std::wstring GetRedirectionsCacheKey() {
+    return std::format(L"redirections_cache_{}", GetCurrentSessionId());
+}
 
 int g_redirections_cache_id = 0;
 
@@ -863,72 +892,102 @@ void write_redirections_cache(std::unordered_map<std::wstring, std::wstring>& re
         write(value.data(), valueLen * sizeof(wchar_t));
     }
 
-    Wh_SetBinaryValue(g_redirections_cache_key.c_str(), buffer.data(), buffer.size());
-    Wh_SetIntValue(g_redirections_cache_size_key.c_str(), buffer.size());
+    std::wstring cache_key = GetRedirectionsCacheKey();
+    std::wstring cache_size_key = GetRedirectionsCacheSizeKey();
+    std::wstring cache_id_key = GetRedirectionsCacheIdKey();
 
-    Wh_SetIntValue(g_redirections_cache_id_key.c_str(), ++g_redirections_cache_id);
+    int stored_id = Wh_GetIntValue(cache_id_key.c_str(), 0);
+    int next_id = (std::max)(stored_id, g_redirections_cache_id) + 1;
+    g_redirections_cache_id = next_id;
+
+    Wh_SetBinaryValue(cache_key.c_str(), buffer.data(), buffer.size());
+    Wh_SetIntValue(cache_size_key.c_str(), buffer.size());
+    Wh_SetIntValue(cache_id_key.c_str(), next_id);
 
 }
 
 bool read_redirections_cache(std::unordered_map<std::wstring, std::wstring>& redirections) {
 
-    int redirections_cache_id = Wh_GetIntValue(g_redirections_cache_id_key.c_str(), 0);
+    int redirections_cache_id = Wh_GetIntValue(GetRedirectionsCacheIdKey().c_str(), 0);
 
     if(redirections_cache_id <= g_redirections_cache_id) {
         return false;
     }
 
-    g_redirections_cache_id = redirections_cache_id;
-
-    std::vector<uint8_t> buffer;
-
-    int buffer_size = Wh_GetIntValue(g_redirections_cache_size_key.c_str(), -1);
+    std::wstring cache_size_key = GetRedirectionsCacheSizeKey();
+    int buffer_size = Wh_GetIntValue(cache_size_key.c_str(), -1);
 
     if(buffer_size == -1) {
         return false;
     }
 
-    buffer.resize(buffer_size);
+    std::vector<uint8_t> buffer(buffer_size);
 
-    if(Wh_GetBinaryValue(g_redirections_cache_key.c_str(), buffer.data(), buffer.size()) == 0) {
+    if(Wh_GetBinaryValue(GetRedirectionsCacheKey().c_str(), buffer.data(), buffer.size()) == 0) {
         return false;
     }
 
     const uint8_t* ptr = buffer.data();
+    const uint8_t* end = buffer.data() + buffer.size();
 
-    auto read = [&](void* out, size_t size) {
+    auto read = [&](void* out, size_t size) -> bool {
+      
+        if(static_cast<size_t>(end - ptr) < size) {
+            return false;
+        }
+        
         memcpy(out, ptr, size);
         ptr += size;
+        
+        return true;
+        
     };
 
-    uint32_t count;
-    read(&count, sizeof(count));
+    uint32_t count = 0;
+    if(!read(&count, sizeof(count))) {
+        return false;
+    }
 
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t keyLen;
-        read(&keyLen, sizeof(keyLen));
+    std::unordered_map<std::wstring, std::wstring> parsed;
+
+    for(uint32_t i = 0; i < count; i++) {
+      
+        uint32_t keyLen = 0;
+        if(!read(&keyLen, sizeof(keyLen))) {
+            return false;
+        }
 
         std::wstring key(keyLen, L'\0');
-        read(key.data(), keyLen * sizeof(wchar_t));
+        if(!read(key.data(), keyLen * sizeof(wchar_t))) {
+            return false;
+        }
 
-        uint32_t valueLen;
-        read(&valueLen, sizeof(valueLen));
+        uint32_t valueLen = 0;
+        if(!read(&valueLen, sizeof(valueLen))) {
+            return false;
+        }
 
         std::wstring value(valueLen, L'\0');
-        read(value.data(), valueLen * sizeof(wchar_t));
+        if(!read(value.data(), valueLen * sizeof(wchar_t))) {
+            return false;
+        }
 
-        redirections.emplace(std::move(key), std::move(value));
+        parsed.emplace(std::move(key), std::move(value));
+        
     }
+
+    g_redirections_cache_id = redirections_cache_id;
+    redirections = std::move(parsed);
 
     return true;
 
 }
 
 void ClearRedirectionsCache(bool check_main = true) {
-    if(!check_main || DoesCurrentProcessOwnTaskbar()) {
-        Wh_DeleteValue(g_redirections_cache_size_key.c_str());
-        Wh_DeleteValue(g_redirections_cache_key.c_str());
-        Wh_DeleteValue(g_redirections_cache_id_key.c_str());
+    if(!check_main || IsSessionCoordinator()) {
+        Wh_DeleteValue(GetRedirectionsCacheSizeKey().c_str());
+        Wh_DeleteValue(GetRedirectionsCacheKey().c_str());
+        Wh_DeleteValue(GetRedirectionsCacheIdKey().c_str());
     }
 }
 
@@ -2466,11 +2525,10 @@ void LoadSettings() {
 
     std::unordered_map<std::wstring, std::wstring> redirections;
 
-    if(DoesCurrentProcessOwnTaskbar()) {
+    if(IsSessionCoordinator()) {
 
         CheckWindowsAppsOwner();
 
-        ClearRedirectionsCache(false);
         LoadRedirections(redirections);
         write_redirections_cache(redirections);
 
@@ -2546,6 +2604,11 @@ void Wh_ModUninit() {
 
     if(g_grant_permissions) {
         TogglePermissions(g_redirections, false);
+    }
+
+    if(g_coordinator_mutex) {
+        CloseHandle(g_coordinator_mutex);
+        g_coordinator_mutex = nullptr;
     }
 
 }
