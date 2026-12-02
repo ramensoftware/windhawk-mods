@@ -2,11 +2,11 @@
 // @id              remove-shortcut-arrows
 // @name            Remove Shortcut Arrow Icons
 // @description     Removes shortcut arrow icons from desktop and File Explorer cleanly in memory.
-// @version         2.0.1
+// @version         2.0.2
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @include         explorer.exe
-// @compilerOptions -lgdi32 -lcomctl32
+// @compilerOptions -lgdi32 -lcomctl32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -47,6 +47,9 @@ Removes shortcut arrow icons from desktop and File Explorer cleanly in memory wi
 #include <shlobj.h>
 #include <windows.h>
 
+#include <atomic>
+#include <cstdint>
+#include <mutex>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -57,7 +60,11 @@ struct OverlayBackup {
   int shil;
   int imageIndex;
   HICON originalIcon;
+  uint64_t expectedHash;
 };
+
+static constexpr UINT_PTR kTimerOverlayCheckShort = 0x52534101;
+static constexpr UINT_PTR kTimerOverlayCheckLate = 0x52534102;
 
 static const GUID g_iidImageList = {
     0x46eb5926,
@@ -65,10 +72,17 @@ static const GUID g_iidImageList = {
     0x4017,
     {0x9f, 0xdf, 0xe8, 0x99, 0x8d, 0xaa, 0x09, 0x50}};
 
+static std::mutex g_overlayMutex;
 static std::vector<OverlayBackup> g_backupOverlays;
-static int g_overlayImageIndex = -1;
+static std::atomic<int> g_overlayImageIndex{-1};
+static std::atomic<bool> g_uninitializing{false};
+static ULONG g_shNotifyId = 0;
 static UINT g_msgDeferredRefresh =
     RegisterWindowMessageW(L"RemoveShortcutArrows_DeferredRefresh");
+static UINT g_msgShellNotify =
+    RegisterWindowMessageW(L"RemoveShortcutArrows_ShellNotify");
+static UINT g_msgCleanup =
+    RegisterWindowMessageW(L"RemoveShortcutArrows_Cleanup");
 static WindhawkUtils::StringSetting g_customIconPath;
 
 // ---------------------------------------------------------------------------
@@ -137,6 +151,73 @@ static HICON GetReplacementIcon(int cx, int cy) {
 // Overlay Management via Shell Image List (In-Place Replacement)
 // ---------------------------------------------------------------------------
 
+static bool HashBitmapBits(HDC hdc, HBITMAP hBmp, uint64_t &hash) {
+  if (!hBmp)
+    return false;
+  BITMAP bm = {};
+  if (!GetObjectW(hBmp, sizeof(bm), &bm) || bm.bmWidth <= 0 || bm.bmHeight <= 0)
+    return false;
+
+  BITMAPINFO bi = {};
+  bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  bi.bmiHeader.biWidth = bm.bmWidth;
+  bi.bmiHeader.biHeight = -bm.bmHeight;
+  bi.bmiHeader.biPlanes = 1;
+  bi.bmiHeader.biBitCount = 32;
+  bi.bmiHeader.biCompression = BI_RGB;
+
+  std::vector<uint32_t> pixels((size_t)bm.bmWidth * bm.bmHeight, 0);
+  if (!GetDIBits(hdc, hBmp, 0, (UINT)bm.bmHeight, pixels.data(), &bi,
+                 DIB_RGB_COLORS))
+    return false;
+
+  auto mix = [&hash](const void *data, size_t len) {
+    const uint8_t *p = static_cast<const uint8_t *>(data);
+    for (size_t i = 0; i < len; ++i) {
+      hash ^= p[i];
+      hash *= 1099511628211ULL;
+    }
+  };
+  mix(&bm.bmWidth, sizeof(bm.bmWidth));
+  mix(&bm.bmHeight, sizeof(bm.bmHeight));
+  mix(pixels.data(), pixels.size() * sizeof(uint32_t));
+  return true;
+}
+
+static uint64_t HashIconPixels(HICON hIcon) {
+  if (!hIcon)
+    return 0;
+  ICONINFO ii = {};
+  if (!GetIconInfo(hIcon, &ii))
+    return 0;
+
+  uint64_t hash = 14695981039346656037ULL;
+  bool hashed = false;
+  if (HDC hdc = GetDC(nullptr)) {
+    if (ii.hbmColor)
+      hashed |= HashBitmapBits(hdc, ii.hbmColor, hash);
+    if (ii.hbmMask)
+      hashed |= HashBitmapBits(hdc, ii.hbmMask, hash);
+    ReleaseDC(nullptr, hdc);
+  }
+  if (ii.hbmColor)
+    DeleteObject(ii.hbmColor);
+  if (ii.hbmMask)
+    DeleteObject(ii.hbmMask);
+  if (!hashed)
+    return 0;
+  return hash == 0 ? 1 : hash;
+}
+
+static uint64_t ReadOverlayIconHash(IImageList *piml, int imageIndex) {
+  HICON hCheck = nullptr;
+  if (FAILED(piml->GetIcon(imageIndex, ILD_TRANSPARENT, &hCheck)) || !hCheck)
+    return 0;
+  uint64_t hash = HashIconPixels(hCheck);
+  DestroyIcon(hCheck);
+  return hash;
+}
+
 static bool HideShortcutOverlay() {
   int linkOverlay = SHGetIconOverlayIndexW(nullptr, IDO_SHGIOI_LINK);
   if (linkOverlay <= 0)
@@ -145,6 +226,8 @@ static bool HideShortcutOverlay() {
   const int sizes[] = {SHIL_LARGE, SHIL_SMALL, SHIL_EXTRALARGE, SHIL_SYSSMALL,
                        SHIL_JUMBO};
   bool anyReplaced = false;
+
+  std::lock_guard<std::mutex> lock(g_overlayMutex);
 
   for (int shil : sizes) {
     IImageList *piml = nullptr;
@@ -156,23 +239,24 @@ static bool HideShortcutOverlay() {
     HICON original = nullptr;
     if (SUCCEEDED(piml->GetOverlayImage(linkOverlay, &imageIndex)) &&
         imageIndex >= 0 && SUCCEEDED(piml->GetIconSize(&cx, &cy))) {
-      g_overlayImageIndex = imageIndex;
+      g_overlayImageIndex.store(imageIndex);
 
-      // Check if this SHIL size was already backed up
-      bool alreadyBackedUp = false;
-      for (const auto &b : g_backupOverlays) {
+      OverlayBackup *existing = nullptr;
+      for (auto &b : g_backupOverlays) {
         if (b.shil == shil) {
-          alreadyBackedUp = true;
+          existing = &b;
           break;
         }
       }
 
-      if (!alreadyBackedUp) {
+      if (!existing) {
         if (SUCCEEDED(piml->GetIcon(imageIndex, ILD_TRANSPARENT, &original))) {
           if (HICON replacement = GetReplacementIcon(cx, cy)) {
             int replaced = -1;
             if (SUCCEEDED(piml->ReplaceIcon(imageIndex, replacement, &replaced))) {
-              g_backupOverlays.push_back({shil, imageIndex, original});
+              uint64_t expectedHash = ReadOverlayIconHash(piml, imageIndex);
+              g_backupOverlays.push_back(
+                  {shil, imageIndex, original, expectedHash});
               original = nullptr;
               anyReplaced = true;
             }
@@ -183,13 +267,24 @@ static bool HideShortcutOverlay() {
           }
         }
       } else {
-        // Re-apply replacement in case image list was swapped by Explorer
-        if (HICON replacement = GetReplacementIcon(cx, cy)) {
-          int replaced = -1;
-          if (SUCCEEDED(piml->ReplaceIcon(imageIndex, replacement, &replaced))) {
-            anyReplaced = true;
+        // Re-apply replacement only if Explorer reset or swapped the overlay
+        bool needsReplace = true;
+        if (existing->expectedHash != 0 && existing->imageIndex == imageIndex) {
+          uint64_t currentHash = ReadOverlayIconHash(piml, imageIndex);
+          if (currentHash == existing->expectedHash) {
+            needsReplace = false;
           }
-          DestroyIcon(replacement);
+        }
+        if (needsReplace) {
+          if (HICON replacement = GetReplacementIcon(cx, cy)) {
+            int replaced = -1;
+            if (SUCCEEDED(piml->ReplaceIcon(imageIndex, replacement, &replaced))) {
+              existing->imageIndex = imageIndex;
+              existing->expectedHash = ReadOverlayIconHash(piml, imageIndex);
+              anyReplaced = true;
+            }
+            DestroyIcon(replacement);
+          }
         }
       }
     }
@@ -200,6 +295,8 @@ static bool HideShortcutOverlay() {
 }
 
 static void RestoreShortcutOverlay() {
+  std::lock_guard<std::mutex> lock(g_overlayMutex);
+
   // Restore in reverse order so lists returned for multiple SHIL sizes restore
   // properly
   for (auto it = g_backupOverlays.rbegin(); it != g_backupOverlays.rend();
@@ -257,10 +354,11 @@ static void RefreshDesktop() {
 }
 
 static void RefreshDesktopAndExplorer() {
-  if (g_overlayImageIndex >= 0) {
+  int overlayIdx = g_overlayImageIndex.load();
+  if (overlayIdx >= 0) {
     SHChangeNotify(
         SHCNE_UPDATEIMAGE, SHCNF_DWORD | SHCNF_FLUSHNOWAIT, nullptr,
-        reinterpret_cast<LPCVOID>(static_cast<ULONG_PTR>(g_overlayImageIndex)));
+        reinterpret_cast<LPCVOID>(static_cast<ULONG_PTR>(overlayIdx)));
   }
   RefreshDesktop();
 }
@@ -289,18 +387,121 @@ static bool IsDesktopFolderView(HWND hWnd) {
   return GetWindowThreadProcessId(hWnd, &pid) && pid == GetCurrentProcessId();
 }
 
+static void RegisterShellNotifications(HWND hWnd) {
+  if (g_shNotifyId || !g_msgShellNotify || g_uninitializing.load())
+    return;
+  PIDLIST_ABSOLUTE pidlDesktop = nullptr;
+  if (SUCCEEDED(SHGetFolderLocation(nullptr, CSIDL_DESKTOP, nullptr, 0,
+                                    &pidlDesktop)) &&
+      pidlDesktop) {
+    SHChangeNotifyEntry entry = {pidlDesktop, TRUE};
+    g_shNotifyId = SHChangeNotifyRegister(
+        hWnd, SHCNRF_ShellLevel | SHCNRF_NewDelivery,
+        SHCNE_ASSOCCHANGED | SHCNE_UPDATEIMAGE, g_msgShellNotify, 1, &entry);
+    ILFree(pidlDesktop);
+  }
+}
+
+static void CleanupSubclassState(HWND hWnd) {
+  KillTimer(hWnd, kTimerOverlayCheckShort);
+  KillTimer(hWnd, kTimerOverlayCheckLate);
+  if (g_shNotifyId) {
+    SHChangeNotifyDeregister(g_shNotifyId);
+    g_shNotifyId = 0;
+  }
+  MSG msg;
+  if (g_msgShellNotify) {
+    while (PeekMessageW(&msg, hWnd, g_msgShellNotify, g_msgShellNotify,
+                        PM_REMOVE)) {
+      PIDLIST_ABSOLUTE *ppidl = nullptr;
+      LONG lEvent = 0;
+      if (HANDLE hLock = SHChangeNotification_Lock(
+              reinterpret_cast<HANDLE>(msg.wParam),
+              static_cast<DWORD>(msg.lParam), &ppidl, &lEvent)) {
+        SHChangeNotification_Unlock(hLock);
+      }
+    }
+  }
+  if (g_msgDeferredRefresh) {
+    while (PeekMessageW(&msg, hWnd, g_msgDeferredRefresh, g_msgDeferredRefresh,
+                        PM_REMOVE)) {
+    }
+  }
+}
+
+static void ScheduleOverlayRecheck(HWND hWnd) {
+  if (g_uninitializing.load())
+    return;
+  SetTimer(hWnd, kTimerOverlayCheckShort, 200, nullptr);
+  SetTimer(hWnd, kTimerOverlayCheckLate, 1200, nullptr);
+}
+
 static LRESULT CALLBACK DesktopSubclassProc(
     HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
     DWORD_PTR dwRefData) {
+  (void)dwRefData;
+  if (g_msgCleanup && uMsg == g_msgCleanup) {
+    CleanupSubclassState(hWnd);
+    return 0;
+  }
+  if (g_uninitializing.load()) {
+    if (uMsg == WM_NCDESTROY) {
+      CleanupSubclassState(hWnd);
+    }
+    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+  }
   if (g_msgDeferredRefresh && uMsg == g_msgDeferredRefresh) {
+    RegisterShellNotifications(hWnd);
     EnsureShortcutOverlayHidden();
     return 0;
   }
+  if (g_msgShellNotify && uMsg == g_msgShellNotify) {
+    LONG lEvent = 0;
+    PIDLIST_ABSOLUTE *ppidl = nullptr;
+    if (HANDLE hLock = SHChangeNotification_Lock(
+            reinterpret_cast<HANDLE>(wParam), static_cast<DWORD>(lParam),
+            &ppidl, &lEvent)) {
+      SHChangeNotification_Unlock(hLock);
+    }
+    if (lEvent & SHCNE_ASSOCCHANGED) {
+      EnsureShortcutOverlayHidden();
+      ScheduleOverlayRecheck(hWnd);
+    } else if (lEvent & SHCNE_UPDATEIMAGE) {
+      if (EnsureShortcutOverlayHidden()) {
+        ScheduleOverlayRecheck(hWnd);
+      }
+    }
+    return 0;
+  }
   switch (uMsg) {
+    case WM_NCDESTROY:
+      CleanupSubclassState(hWnd);
+      break;
+    case WM_TIMER:
+      if (wParam == kTimerOverlayCheckShort ||
+          wParam == kTimerOverlayCheckLate) {
+        KillTimer(hWnd, wParam);
+        EnsureShortcutOverlayHidden();
+        return 0;
+      }
+      break;
     case WM_SETTINGCHANGE:
     case WM_THEMECHANGED:
       EnsureShortcutOverlayHidden();
+      ScheduleOverlayRecheck(hWnd);
       break;
+    case LVM_SETIMAGELIST: {
+      LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+      EnsureShortcutOverlayHidden();
+      ScheduleOverlayRecheck(hWnd);
+      return res;
+    }
+    case LVM_INSERTITEMA:
+    case LVM_INSERTITEMW: {
+      LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+      ScheduleOverlayRecheck(hWnd);
+      return res;
+    }
   }
   return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
@@ -314,7 +515,7 @@ static HWND WINAPI CreateWindowExW_Hook(
   HWND hWnd = CreateWindowExW_Original(dwExStyle, lpClassName, lpWindowName,
                                        dwStyle, X, Y, nWidth, nHeight,
                                        hWndParent, hMenu, hInstance, lpParam);
-  if (hWnd && IsDesktopFolderView(hWnd)) {
+  if (hWnd && !g_uninitializing.load() && IsDesktopFolderView(hWnd)) {
     WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, DesktopSubclassProc, 0);
     PostMessageW(hWnd, g_msgDeferredRefresh, 0, 0);
   }
@@ -331,6 +532,7 @@ static void LoadSettings() {
 
 BOOL Wh_ModInit() {
   Wh_Log(L"Initializing Remove Shortcut Arrow Icons mod");
+  g_uninitializing.store(false);
   LoadSettings();
 
   WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
@@ -342,20 +544,25 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
   if (HWND hDesktop = GetDesktopListView()) {
-    WindhawkUtils::SetWindowSubclassFromAnyThread(hDesktop, DesktopSubclassProc, 0);
+    WindhawkUtils::SetWindowSubclassFromAnyThread(hDesktop, DesktopSubclassProc,
+                                                 0);
+    PostMessageW(hDesktop, g_msgDeferredRefresh, 0, 0);
   }
 }
 
 void Wh_ModUninit() {
   Wh_Log(L"Uninitializing Remove Shortcut Arrow Icons mod");
+  g_uninitializing.store(true);
 
   if (HWND hDesktop = GetDesktopListView()) {
-    WindhawkUtils::RemoveWindowSubclassFromAnyThread(hDesktop, DesktopSubclassProc);
+    SendMessageW(hDesktop, g_msgCleanup, 0, 0);
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(hDesktop,
+                                                    DesktopSubclassProc);
   }
 
   RestoreShortcutOverlay();
   RefreshDesktopAndExplorer();
-  g_overlayImageIndex = -1;
+  g_overlayImageIndex.store(-1);
 }
 
 BOOL Wh_ModSettingsChanged(BOOL *bReload) {
