@@ -2,7 +2,7 @@
 // @id minimize-everywhere
 // @name Minimize everywhere
 // @description Create invisible, configurable click zones around your taskbar to show the desktop and restore your windows.
-// @version 1.7
+// @version 1.8
 // @author alisonrsrs
 // @github https://github.com/alisonrsrs
 // @homepage https://github.com/alisonrsrs/minimize-everywhere
@@ -19,11 +19,11 @@ Turn empty space around your taskbar into invisible shortcuts for **Show desktop
 
 This mod was designed to be used with [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler) themes that crop the taskbar into a floating dock, leaving empty space around it, but it does not require Taskbar Styler.
 
-![Minimize everywhere demonstration](https://raw.githubusercontent.com/alisonrsrs/minimize-everywhere/main/assets/demo.gif)
+![Minimize everywhere demonstration](https://raw.githubusercontent.com/alisonrsrs/minimize-everywhere/main/assets/demo-v1.8.webp)
 
 ## How to use
 
-![Area selection demonstration](https://raw.githubusercontent.com/alisonrsrs/minimize-everywhere/main/assets/area-selection.gif)
+![Area selection demonstration](https://raw.githubusercontent.com/alisonrsrs/minimize-everywhere/main/assets/area-selection-v1.8.webp)
 
 The mod creates invisible buttons over your confirmed taskbar areas automatically, without another mod or a click-through setting. Use Windhawk's standard enable/disable control to activate or deactivate the mod.
 
