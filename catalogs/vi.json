@@ -24725,6 +24725,36 @@
         "version": "1.0.0"
       }
     },
+    "win7-biometric-devices-restorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796205651000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796205651000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "babamohammed",
+        "compilerOptions": "-lwininet -ladvapi32 -lole32 -lshell32",
+        "description": "This mod restores the Windows 7 Biometric Devices Control Panel applet on Windows 10 and Windows 11",
+        "github": "https://github.com/babamohammed2022",
+        "include": [
+          "explorer.exe",
+          "control.exe",
+          "dllhost.exe",
+          "svchost.exe"
+        ],
+        "name": "Windows 7 Biometric Devices Applet Restorer",
+        "version": "1.0.0"
+      }
+    },
     "win7-bsdr": {
       "details": {
         "defaultSorting": 5904,
@@ -25451,6 +25481,35 @@
         ],
         "license": "GPL-3.0",
         "name": "Windows 8/8.1 Search Charm Recreation",
+        "version": "1.0.0"
+      }
+    },
+    "win81-location-settings-restorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796205656000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796205656000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "babamohammed",
+        "compilerOptions": "-lwininet -ladvapi32 -lole32 -lshell32",
+        "description": "This mod restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and Windows 11.",
+        "github": "https://github.com/babamohammed2022",
+        "include": [
+          "explorer.exe",
+          "control.exe",
+          "rundll32.exe"
+        ],
+        "name": "Windows 7/8.1 Location Settings Applet Restorer",
         "version": "1.0.0"
       }
     },

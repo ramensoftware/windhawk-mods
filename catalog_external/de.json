@@ -913,6 +913,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
       }
     },
+    "keyboard-wheel": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796205900689,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796205900689,
+        "users": 0
+      },
+      "metadata": {
+        "author": "rockinggreninja-bot",
+        "description": "Use Alt + Arrow keys for continuous scrolling with automatic momentum.",
+        "github": "https://github.com/rockinggreninja-bot",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Keyboard Wheel",
+        "version": "1.4.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8186",
+      "source": {
+        "sha256": "93b546170660bfaf51bf83d44fc0580fbc8df93909e9b5918048a4f54b4fbe92",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dfb468143406ed968816120f98cfac65368e4155/mods/keyboard-wheel.wh.cpp"
+      }
+    },
     "lockscreen-background": {
       "details": {
         "defaultSorting": 0,
@@ -2092,40 +2120,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
       }
     },
-    "win7-biometric-devices-restorer": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795745205097,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795745205097,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "babamohammed",
-        "compilerOptions": "-lwininet -ladvapi32 -lole32 -lshell32",
-        "description": "This mod restores the Windows 7 Biometric Devices Control Panel applet on Windows 10 and Windows 11",
-        "github": "https://github.com/babamohammed2022",
-        "include": [
-          "explorer.exe",
-          "control.exe",
-          "dllhost.exe",
-          "svchost.exe"
-        ],
-        "name": "Windows 7 Biometric Devices Applet Restorer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8010",
-      "source": {
-        "sha256": "dbf202ae495d7332c5c0f25177546d6a7346f9de94cd64c6dd5d58537582ce1d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/be1c6c416f08b3a230b3e14c3703bb42b4190d0a/mods/win7-biometric-devices-restorer.wh.cpp"
-      }
-    },
     "win7-default-programs-applet-restorer": {
       "details": {
         "defaultSorting": 27,
@@ -2155,39 +2149,6 @@
       "source": {
         "sha256": "d84624ed45a43218f03577164588c6f5e1c7480728ee9665990f16ae7b1bca0b",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6ff30034eaa328344cf37a548a4c804360f954b4/mods/win7-default-programs-applet-restorer.wh.cpp"
-      }
-    },
-    "win81-location-settings-restorer": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796129287413,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796129287413,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "babamohammed",
-        "compilerOptions": "-lwininet -ladvapi32 -lole32 -lshell32",
-        "description": "This mod restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and Windows 11.",
-        "github": "https://github.com/babamohammed2022",
-        "include": [
-          "explorer.exe",
-          "control.exe",
-          "rundll32.exe"
-        ],
-        "name": "Windows 7/8.1 Location Settings Applet Restorer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8024",
-      "source": {
-        "sha256": "393b95f7865525da5d3e390dfb93c0e2fc7ab9bcd22b643a35136843742041d1",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1d63ca1b8e5b8415139a11b0037402da16fe5d6c/mods/win81-location-settings-restorer.wh.cpp"
       }
     },
     "window-edge-autohide": {
