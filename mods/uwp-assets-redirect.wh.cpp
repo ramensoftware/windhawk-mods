@@ -2618,6 +2618,24 @@ void Wh_ModUninit() {
         TogglePermissions(g_redirections, false);
     }
 
+    // Wait for the Refresh Icons prompt
+    if(g_refresh_icons_prompt_thread) {
+        WaitForSingleObject(g_refresh_icons_prompt_thread, INFINITE);
+        CloseHandle(g_refresh_icons_prompt_thread);
+        g_refresh_icons_prompt_thread = nullptr;
+    }
+
+    // Close and Wait for the Downloading Theme prompt
+    if(HWND hwnd = g_downloading_theme_prompt) {
+        PostMessage(hwnd, TDM_CLICK_BUTTON, IDCLOSE, 0);
+    }
+
+    if(g_downloading_theme_prompt_thread) {
+        WaitForSingleObject(g_downloading_theme_prompt_thread, INFINITE);
+        CloseHandle(g_downloading_theme_prompt_thread);
+        g_downloading_theme_prompt_thread = nullptr;
+    }
+
     if(g_coordinator_mutex) {
         CloseHandle(g_coordinator_mutex);
         g_coordinator_mutex = nullptr;
