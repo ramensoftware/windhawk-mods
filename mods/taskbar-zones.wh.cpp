@@ -792,6 +792,7 @@ struct TaskbarUiState {
     std::vector<TaskbarSlot> slots;
     bool layoutValid = false;
     bool centeredPrimary = false;
+    bool alignmentPollTimerArmed = false;
     bool rememberAppOrder = true;
     double leftStart = 0, leftEnd = 0, rightStart = 0, rightEnd = 0;
     unsigned long long stateRevision = 0;
@@ -853,6 +854,11 @@ struct BoundaryWatch {
     g_boundaryWatches;
 
 UINT_PTR BoundaryPollTimerId() {
+    static int timerTag;
+    return reinterpret_cast<UINT_PTR>(&timerTag);
+}
+
+UINT_PTR AlignmentPollTimerId() {
     static int timerTag;
     return reinterpret_cast<UINT_PTR>(&timerTag);
 }
@@ -1594,21 +1600,30 @@ bool ResolveAvailableZoneBounds(double leftWidth, double rightWidth,
 
 // Read only the Windows alignment preference; never change the registry.
 // A missing value uses the Windows 11 default (Center); other errors keep
-// the existing layout. Refresh the cached value when settings change.
+// the existing layout. Refresh on settings notifications and via a light
+// timer, since Explorer can miss or receive notifications before the write.
 std::atomic<bool> g_windowsTaskbarCentered{true};
 
-bool WindowsTaskbarCentered() {
+std::optional<bool> WindowsTaskbarCentered() {
     DWORD alignment = 1;
     DWORD size = sizeof(alignment);
     LSTATUS status = RegGetValueW(HKEY_CURRENT_USER,
         L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
         L"TaskbarAl", RRF_RT_REG_DWORD, nullptr, &alignment, &size);
-    return status == ERROR_FILE_NOT_FOUND ||
-           (status == ERROR_SUCCESS && size == sizeof(alignment) && alignment == 1);
+    if (status == ERROR_FILE_NOT_FOUND) return true;
+    if (status != ERROR_SUCCESS || size != sizeof(alignment) || alignment > 1)
+        return std::nullopt;
+    return alignment == 1;
 }
 
-void RefreshWindowsTaskbarAlignment() {
-    g_windowsTaskbarCentered = WindowsTaskbarCentered();
+bool RefreshWindowsTaskbarAlignment() {
+    auto alignment = WindowsTaskbarCentered();
+    if (!alignment.has_value() ||
+        g_windowsTaskbarCentered.exchange(*alignment) == *alignment)
+        return false;
+    ++g_configEpoch; // Reject drag snapshots taken in the old alignment.
+    g_widgetsInvalidated = true;
+    return true;
 }
 
 // Center the main group on the full taskbar, independently of the right
@@ -2237,6 +2252,11 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
     Ui().layoutValid = false;
     Ui().slots.clear();
     Ui().slotWidths.clear();
+    // Arm on the owning UI thread; never reset the timer on each arrange.
+    if (!Ui().alignmentPollTimerArmed && g_activeTaskbarWindow) {
+        Ui().alignmentPollTimerArmed =
+            SetTimer(g_activeTaskbarWindow, AlignmentPollTimerId(), 250, nullptr) != 0;
+    }
     try {
         auto repeater = knownRepeater ? knownRepeater : GetTaskbarRepeater();
         auto content = repeater && repeater.XamlRoot()
@@ -3757,6 +3777,7 @@ HWND FindTaskbarWindowForElement(FrameworkElement const& element) {
 // Must run on the taskbar's owning UI thread: all these caches are thread-local.
 // Destruction on the Windhawk worker thread would leave the UI copies behind.
 void ReleaseTaskbarUiCaches(HWND window) {
+    KillTimer(window, AlignmentPollTimerId());
     g_uiStates.erase(window);
     g_repeaterByWindow.erase(window);
     RemoveBoundaryWatch(window);
@@ -3798,7 +3819,16 @@ LRESULT CALLBACK TaskbarSubclassProc(HWND window, UINT message, WPARAM wParam,
         SettlePendingDrop();
         return 0;
     }
+    if (message == WM_TIMER && wParam == AlignmentPollTimerId()) {
+        if (!g_unloading && RefreshWindowsTaskbarAlignment())
+            RequestRefreshAll();
+        return 0;
+    }
     if (message == WM_TIMER && wParam == BoundaryPollTimerId()) {
+        // Fall back to the existing watcher if the light timer could not start.
+        if (!g_unloading && !Ui().alignmentPollTimerArmed &&
+            RefreshWindowsTaskbarAlignment())
+            RequestRefreshAll();
         PollBoundaryGeometry(window);
         return 0;
     }
@@ -4159,6 +4189,7 @@ void Wh_ModBeforeUninit() {
         // still be canceled even when the UI owner missed RestoreMessage().
         KillTimer(window, StorageTimerId());
         KillTimer(window, BoundaryPollTimerId());
+        KillTimer(window, AlignmentPollTimerId());
         // RemoveWindowSubclassFromAnyThread returns void.
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, TaskbarSubclassProc);
     }
