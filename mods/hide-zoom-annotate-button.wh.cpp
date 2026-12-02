@@ -11,7 +11,9 @@
 // ==WindhawkModReadme==
 /*
 # Hide Zoom Corner Annotate Button
-Hides the extremely annoying zoom annotate icon (`ZPAnnotateEntryPointClass`) that appears in the corner of your screen when you are screensharing.
+Hides the extremely annoying Zoom annotate icon (`ZPAnnotateEntryPointClass`) that appears in the corner of your screen when you are screensharing.
+
+![Zoom corner annotate button](https://imgur.com/2CLZXoy)
 
 You can always get the panel by just clicking on the toolbar icon if needed.
 
@@ -126,6 +128,4 @@ void Wh_ModUninit() {
             ShowWindowAsync(hwnd, SW_SHOWNA);
         }
     }
-}
-    return TRUE;
 }
