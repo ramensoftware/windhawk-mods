@@ -2,7 +2,7 @@
 // @id              taskbar-auto-hide-system-panels
 // @name            Taskbar auto-hide: stay up for system panels
 // @description     Keeps the auto-hidden taskbar shown while the calendar, notifications, quick settings, Widgets or another system panel is open
-// @version         1.1
+// @version         1.2
 // @author          Faci Labs
 // @github          https://github.com/FreedomPortal
 // @include         explorer.exe
@@ -58,6 +58,7 @@ to Panel programs (Task Manager > Details shows the program name).
   - ShellExperienceHost.exe
   - ShellHost.exe
   - Widgets.exe
+  - WidgetBoard.exe
   - TextInputHost.exe
   - OneDrive.exe
   $name: Panel programs
@@ -75,6 +76,7 @@ to Panel programs (Task Manager > Details shows the program name).
 
 #include <atomic>
 #include <string>
+#include <algorithm>
 #include <vector>
 
 // Explorer's auto-hide timer on every taskbar (Windows 11).
@@ -272,7 +274,7 @@ static PCWSTR DescribeWindow(HWND hwnd, WCHAR* out, size_t outLen) {
         CloseHandle(process);
     }
     PCWSTR file = wcsrchr(path, L'\\');
-    swprintf_s(out, outLen, L"%s (class %s%s)", file ? file + 1 : path, cls,
+    _snwprintf_s(out, outLen, _TRUNCATE, L"%s (class %s%s)", file ? file + 1 : path, cls,
                IsTaskbarPopup(hwnd) ? L", taskbar thread" : L"");
     return out;
 }
@@ -303,20 +305,24 @@ DispatchMessageW_t DispatchMessageW_Original;
 LRESULT WINAPI DispatchMessageW_Hook(const MSG* msg) {
     if (msg && msg->message == WM_TIMER && msg->wParam == kHideTimerId &&
         IsTaskbarWindow(msg->hwnd)) {
-        static bool wasKept;
+        // Taskbars that are being kept shown (all run on this thread).
+        static std::vector<HWND> keptTaskbars;
+        auto kept = std::find(keptTaskbars.begin(), keptTaskbars.end(),
+                              msg->hwnd);
+        bool wasKept = kept != keptTaskbars.end();
         HMONITOR monitor =
             MonitorFromWindow(msg->hwnd, MONITOR_DEFAULTTONEAREST);
         std::wstring panel;
         if (PanelInUse(monitor, &panel)) {
             if (!wasKept) {
                 Wh_Log(L"Keeping the taskbar shown for %s", panel.c_str());
-                wasKept = true;
+                keptTaskbars.push_back(msg->hwnd);
             }
             return 0;
         }
         if (wasKept) {
             Wh_Log(L"Panel closed, the taskbar may hide");
-            wasKept = false;
+            keptTaskbars.erase(kept);
             g_lastFg = g_lastUnder = (HWND)-1;
         }
         LogWindows();
