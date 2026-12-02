@@ -39,7 +39,8 @@ The size of the logo can be changed as well.
   logo.
 * The Command Palette has no setting for this logo, so the mod changes it at
   runtime. No app files are modified.
-* Tested with Command Palette 0.13 on Windows 11.
+* Tested with Command Palette 0.13 on Windows 11. No symbol files are
+  downloaded.
 
 ## Credits
 
@@ -611,15 +612,30 @@ void RunOnUiThread(F f) {
 ////////////////////////////////////////////////////////////////////////////////
 // Hooks
 
+// The hooks below are found through the public WinRT ABI of
+// Microsoft.UI.Xaml.dll, so no symbols need to be downloaded: the Window
+// activation factory comes from the exported DllGetActivationFactory, and the
+// functions are taken from the interface vtables. WinRT interfaces never change
+// once published, so the vtable slots are fixed.
+//
+// IWindowFactory: IInspectable (6 slots), CreateInstance.
+constexpr size_t kWindowFactoryCreateInstanceSlot = 6;
+// IWindow: IInspectable (6 slots), get_Bounds, get_Visible, get_Content,
+// put_Content.
+constexpr size_t kWindowPutContentSlot = 9;
+
+void* GetVtableEntry(void* object, size_t slot) {
+    return (*static_cast<void***>(object))[slot];
+}
+
 // Called when the content of a WinUI window is set. The Command Palette's main
 // window sets its content once, when it's created.
-using WindowGenerated_put_Content_t = HRESULT(WINAPI*)(void* pThis,
-                                                       void* content);
-WindowGenerated_put_Content_t WindowGenerated_put_Content_Original;
-HRESULT WINAPI WindowGenerated_put_Content_Hook(void* pThis, void* content) {
+using Window_put_Content_t = HRESULT(WINAPI*)(void* pThis, void* content);
+Window_put_Content_t Window_put_Content_Original;
+HRESULT WINAPI Window_put_Content_Hook(void* pThis, void* content) {
     Wh_Log(L">");
 
-    HRESULT hr = WindowGenerated_put_Content_Original(pThis, content);
+    HRESULT hr = Window_put_Content_Original(pThis, content);
 
     if (SUCCEEDED(hr) && content && !g_unloading) {
         try {
@@ -636,18 +652,132 @@ HRESULT WINAPI WindowGenerated_put_Content_Hook(void* pThis, void* content) {
     return hr;
 }
 
-bool HookMicrosoftUiXamlSymbols(HMODULE module) {
-    // Microsoft.UI.Xaml.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {LR"(public: virtual long __cdecl DirectUI::WindowGenerated::put_Content(struct ABI::Microsoft::UI::Xaml::IUIElement *))"},
-            &WindowGenerated_put_Content_Original,
-            WindowGenerated_put_Content_Hook,
-        },
-    };
+std::atomic<bool> g_putContentHooked;
 
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
-        Wh_Log(L"HookSymbols failed");
+// Only functions inside Microsoft.UI.Xaml.dll are hooked. Anything else, for
+// example a .NET interop stub, is left alone.
+bool IsInMicrosoftUiXaml(void* address) {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCWSTR>(address), &module)) {
+        return false;
+    }
+    return module && module == GetModuleHandle(L"Microsoft.UI.Xaml.dll");
+}
+
+// The hooked IWindowFactory::CreateInstance, removed once put_Content is
+// hooked.
+void* g_createInstanceTarget = nullptr;
+
+// Hooks IWindow::put_Content, and removes the CreateInstance hook, which is no
+// longer needed.
+void HookWindowPutContent(void* window) {
+    void* putContent = GetVtableEntry(window, kWindowPutContentSlot);
+    if (!IsInMicrosoftUiXaml(putContent)) {
+        Wh_Log(L"IWindow::put_Content isn't in Microsoft.UI.Xaml.dll");
+        return;
+    }
+
+    if (g_putContentHooked.exchange(true)) {
+        return;
+    }
+
+    if (!Wh_SetFunctionHook(
+            putContent, reinterpret_cast<void*>(Window_put_Content_Hook),
+            reinterpret_cast<void**>(&Window_put_Content_Original))) {
+        Wh_Log(L"Hooking IWindow::put_Content failed");
+        return;
+    }
+
+    Wh_RemoveFunctionHook(g_createInstanceTarget);
+
+    if (Wh_ApplyHookOperations()) {
+        Wh_Log(L"Hooked IWindow::put_Content");
+    } else {
+        Wh_Log(L"Applying hooks failed");
+    }
+}
+
+// Called when a WinUI object is created through a factory. The same code is
+// shared by the factories of many XAML types, not only Window, so this runs
+// often until the first window is found, and is unhooked after that. The
+// first window provides the address of IWindow::put_Content, which is the same
+// for all windows.
+using WindowFactory_CreateInstance_t = HRESULT(WINAPI*)(void* pThis,
+                                                        void* baseInterface,
+                                                        void** innerInterface,
+                                                        void** value);
+WindowFactory_CreateInstance_t WindowFactory_CreateInstance_Original;
+HRESULT WINAPI WindowFactory_CreateInstance_Hook(void* pThis,
+                                                 void* baseInterface,
+                                                 void** innerInterface,
+                                                 void** value) {
+    HRESULT hr = WindowFactory_CreateInstance_Original(pThis, baseInterface,
+                                                       innerInterface, value);
+
+    if (FAILED(hr) || g_unloading || g_putContentHooked) {
+        return hr;
+    }
+
+    try {
+        // Ask the inner object, which is WinUI's own, whether it's a window.
+        // When the window is a derived class (as in the Command Palette, which
+        // is written in C#), the inner object's QueryInterface doesn't go
+        // through the outer object.
+        void* object = innerInterface && *innerInterface
+                           ? *innerInterface
+                           : (value ? *value : nullptr);
+        if (object) {
+            winrt::com_ptr<IUnknown> window;
+            if (SUCCEEDED(static_cast<IUnknown*>(object)->QueryInterface(
+                    winrt::guid_of<mux::IWindow>(), window.put_void())) &&
+                window) {
+                HookWindowPutContent(window.get());
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Error %08X", winrt::to_hresult());
+    }
+
+    return hr;
+}
+
+bool HookMicrosoftUiXaml(HMODULE module) {
+    using DllGetActivationFactory_t = HRESULT(WINAPI*)(void*, void**);
+    auto pDllGetActivationFactory = reinterpret_cast<DllGetActivationFactory_t>(
+        GetProcAddress(module, "DllGetActivationFactory"));
+    if (!pDllGetActivationFactory) {
+        Wh_Log(L"DllGetActivationFactory not found");
+        return false;
+    }
+
+    try {
+        winrt::hstring name = L"Microsoft.UI.Xaml.Window";
+        wf::IActivationFactory factory{nullptr};
+        winrt::check_hresult(pDllGetActivationFactory(winrt::get_abi(name),
+                                                      winrt::put_abi(factory)));
+        auto windowFactory = factory.as<mux::IWindowFactory>();
+
+        void* createInstance = GetVtableEntry(winrt::get_abi(windowFactory),
+                                              kWindowFactoryCreateInstanceSlot);
+        if (!IsInMicrosoftUiXaml(createInstance)) {
+            Wh_Log(L"IWindowFactory::CreateInstance isn't in "
+                   L"Microsoft.UI.Xaml.dll");
+            return false;
+        }
+        g_createInstanceTarget = createInstance;
+        if (!Wh_SetFunctionHook(
+                createInstance,
+                reinterpret_cast<void*>(WindowFactory_CreateInstance_Hook),
+                reinterpret_cast<void**>(
+                    &WindowFactory_CreateInstance_Original))) {
+            Wh_Log(L"Hooking IWindowFactory::CreateInstance failed");
+            return false;
+        }
+        Wh_Log(L"Hooked IWindowFactory::CreateInstance");
+    } catch (...) {
+        Wh_Log(L"Error %08X", winrt::to_hresult());
         return false;
     }
 
@@ -662,7 +792,7 @@ bool HookMicrosoftUiXamlIfLoaded() {
         return false;
     }
 
-    return HookMicrosoftUiXamlSymbols(module);
+    return HookMicrosoftUiXaml(module);
 }
 
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
