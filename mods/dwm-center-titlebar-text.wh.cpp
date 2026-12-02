@@ -368,7 +368,7 @@ bool HookUdwm() {
         return false;
     }
 
-    WindhawkUtils::SYMBOL_HOOK udwmHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK udwmDllHooks[] = {
         {
             {L"private: long __cdecl CDWriteText::CreateTextLayout(void)"},
             reinterpret_cast<void**>(&CDWriteText_CreateTextLayout_Original),
@@ -377,7 +377,7 @@ bool HookUdwm() {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(udwm, udwmHooks, ARRAYSIZE(udwmHooks))) {
+    if (!WindhawkUtils::HookSymbols(udwm, udwmDllHooks, ARRAYSIZE(udwmDllHooks))) {
         Wh_Log(L"Failed to hook uDWM symbols (CDWriteText not found?)");
         return false;
     }
