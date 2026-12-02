@@ -24,7 +24,7 @@
 
 | Native | Smooth Scroll for Win32 |
 |---|---|
-| ![Native scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-native.gif) | ![Smooth scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-smooth.gif) |
+| ![Native scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-native-2.gif) | ![Smooth scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-smooth.gif) |
 
 ## English
 
