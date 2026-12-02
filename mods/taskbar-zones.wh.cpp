@@ -74,14 +74,14 @@ Keep your apps on the **left or right side** of the Windows 11 taskbar. Each app
 - **Icon spacing:** Adjust the space between app icons separately for each zone.
 - **Ungrouped windows:** Windows of one app stay next to each other and move together, including with **Disable grouping on the taskbar**.
 - **Saved layout:** Keep your app zones and, optionally, their custom order after restarting Explorer or your PC.
-- **Centered alignment:** With Windows taskbar alignment set to Center, the main group stays centered independently of the right zone when space allows. It shifts left if necessary to keep both zones visible.
+- **Centered alignment:** With Windows taskbar alignment set to Center and Keep system buttons on the left disabled, the main group stays centered independently of the right zone when space allows. It shifts left if necessary to keep both zones visible.
 - **Custom layout:** Adjust the gap before the notification area.
 - **Multiple monitors:** Each compatible taskbar calculates its own usable area.
 - **Widget-aware layout:** Automatically detect Taskbar System Info and keep app icons clear of supported taskbar widgets without moving the widgets themselves.
 
 ## How to use
 
-1. Set your Windows 11 taskbar alignment to **Left** or **Center**. The mod follows this Windows setting automatically.
+1. Set your Windows 11 taskbar alignment to **Left**, or use **Center** and disable **Keep system buttons on the left** in the mod settings.
 2. Drag an app icon across the middle gap to move it to the other side.
 3. Drag icons within the same zone to reorder them.
 4. Open the mod settings to adjust the layout.
@@ -129,6 +129,9 @@ Licensed under **GPL-3.0**. Full source attribution and copyright notices are re
 - sectionDragging: true
   $name: Enable dragging between zones
   $description: Drag an app to the other side of the gap, or reorder within a side. Disable to keep native Windows dragging.
+- systemButtonsLeft: true
+  $name: Keep system buttons on the left
+  $description: Put Start, Search, Widgets and Task View at the left edge. When disabled and Windows taskbar alignment is Center, the main group stays centered when space allows and the right zone is placed separately.
 - rememberAppOrder: true
   $name: Remember app order after closing
   $description: Keep the custom order of apps after they close or Explorer restarts. Disable to keep custom order only while buttons remain present, and append returning apps to their assigned zone. Zone assignments are always saved.
@@ -185,6 +188,7 @@ struct Settings {
     std::atomic<int> trayGap{8};
     std::atomic<int> leftIconSpacing{0};
     std::atomic<int> rightIconSpacing{0};
+    std::atomic<bool> systemButtonsLeft{true};
     std::atomic<bool> rememberAppOrder{true};
     std::atomic<bool> sectionDragging{true};
 };
@@ -220,6 +224,8 @@ void LoadSettings() {
         static_cast<int>(Wh_GetIntSetting(L"leftZoneIconSpacing")), -24, 48);
     g_settings.rightIconSpacing = std::clamp(
         static_cast<int>(Wh_GetIntSetting(L"rightZoneIconSpacing")), -24, 48);
+    g_settings.systemButtonsLeft =
+        Wh_GetIntSetting(L"systemButtonsLeft") != 0;
     g_settings.rememberAppOrder = Wh_GetIntSetting(L"rememberAppOrder") != 0;
 
     // The RAII helper releases the Windhawk setting string after copying.
@@ -2308,8 +2314,9 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
         auto obstacles = EffectiveExternalSpans(content);
         double leftEdge = 0.0;
         double systemStart = 0, systemWidth = 0;
-        bool centerPrimary = g_windowsTaskbarCentered.load();
-        if (!centerPrimary) {
+        bool forceSystemLeft = g_settings.systemButtonsLeft.load();
+        bool centerPrimary = !forceSystemLeft && g_windowsTaskbarCentered.load();
+        if (forceSystemLeft) {
             for (auto const& button : systemButtons)
                 systemWidth += SystemButtonWidth(button);
             // External left-anchored elements may precede the Start button.
@@ -2327,11 +2334,20 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
                     leftEdge += width;
                 }
             }
-        } else {
+        } else if (centerPrimary) {
             for (auto const& button : systemButtons) {
                 // Native Widgets stay on their actual side, outside the group.
                 if (GetSystemButtonKind(button) != SystemButtonKind::Widgets)
                     systemWidth += SystemButtonWidth(button);
+            }
+        } else {
+            for (auto const& button : systemButtons) {
+                // Widgets are reserved separately, on their actual side.
+                if (GetSystemButtonKind(button) == SystemButtonKind::Widgets) continue;
+                double width = SystemButtonWidth(button);
+                if (width <= 0) continue;
+                double nativeX = repeaterX + button.ActualOffset().x;
+                leftEdge = std::max(leftEdge, nativeX + width);
             }
         }
 
@@ -2351,7 +2367,7 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
             rightEdge = std::min(rightEdge, found->second.trayX);
         }
         double acceptedTrayX = rightEdge;
-        if (centerPrimary)
+        if (!forceSystemLeft)
             ReserveNativeWidgets(content, leftEdge, rightEdge);
         rightEdge -= g_settings.trayGap.load();
 
