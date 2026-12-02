@@ -2,7 +2,7 @@
 // @id              taskbar-auto-hide-system-panels
 // @name            Taskbar auto-hide: stay up for system panels
 // @description     Keeps the auto-hidden taskbar shown while the calendar, notifications, quick settings, Widgets or another system panel is open
-// @version         1.0
+// @version         1.1
 // @author          Faci Labs
 // @github          https://github.com/FreedomPortal
 // @include         explorer.exe
@@ -48,9 +48,7 @@ to Panel programs (Task Manager > Details shows the program name).
   taskbar shown (they only appear while you hover the taskbar anyway).
 - Windows closes the tray overflow when a tray app's menu opens; the taskbar
   itself stays.
-
-If the taskbar doesn't stay up right after enabling the mod, turn auto-hide
-off and on once in Windows' taskbar settings.
+- A panel keeps only the taskbar of its own screen shown.
 */
 // ==/WindhawkModReadme==
 
@@ -75,19 +73,20 @@ off and on once in Windows' taskbar settings.
 #include <dwmapi.h>
 #include <windhawk_utils.h>
 
+#include <atomic>
+#include <string>
+#include <vector>
+
 // Explorer's auto-hide timer on every taskbar (Windows 11).
 constexpr UINT_PTR kHideTimerId = 2;
-constexpr int kMaxProcesses = 32;
 
 struct {
-    WCHAR names[kMaxProcesses][MAX_PATH];
-    int count;
-    WCHAR classes[kMaxProcesses][128];
-    int classCount;
+    std::vector<std::wstring> names;
+    std::vector<std::wstring> classes;
 } g_settings;
 
 SRWLOCK g_settingsLock = SRWLOCK_INIT;
-volatile LONG g_settingsGen;
+std::atomic<LONG> g_settingsGen;
 
 static bool IsTaskbarWindow(HWND hwnd) {
     WCHAR cls[32];
@@ -98,14 +97,25 @@ static bool IsTaskbarWindow(HWND hwnd) {
            _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0;
 }
 
+// Visible and not cloaked: the shell hosts keep their windows alive and cloak
+// them when a panel closes. Not cached, since it changes for the same window.
+static bool IsShown(HWND hwnd) {
+    if (!hwnd || !IsWindowVisible(hwnd)) {
+        return false;
+    }
+    BOOL cloaked = FALSE;
+    DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+    return !cloaked;
+}
+
 // Is this window's program in the list? Cached per window, since the timer
 // can tick often (other mods shorten it to a few milliseconds).
 struct PanelCache {
-    HWND hwnd;
-    DWORD pid;
-    LONG gen;
-    bool isPanel;
-    WCHAR name[MAX_PATH];
+    HWND hwnd = nullptr;
+    DWORD pid = 0;
+    LONG gen = -1;
+    bool isPanel = false;
+    std::wstring name;
 };
 
 static bool IsPanelWindow(HWND hwnd, PanelCache* cache) {
@@ -126,7 +136,7 @@ static bool IsPanelWindow(HWND hwnd, PanelCache* cache) {
     cache->pid = pid;
     cache->gen = gen;
     cache->isPanel = false;
-    cache->name[0] = L'\0';
+    cache->name.clear();
 
     HANDLE process =
         OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
@@ -138,11 +148,11 @@ static bool IsPanelWindow(HWND hwnd, PanelCache* cache) {
     if (QueryFullProcessImageNameW(process, 0, path, &size)) {
         PCWSTR file = wcsrchr(path, L'\\');
         file = file ? file + 1 : path;
-        wcscpy_s(cache->name, file);
+        cache->name = file;
 
         AcquireSRWLockShared(&g_settingsLock);
-        for (int i = 0; i < g_settings.count; i++) {
-            if (_wcsicmp(file, g_settings.names[i]) == 0) {
+        for (const auto& name : g_settings.names) {
+            if (_wcsicmp(file, name.c_str()) == 0) {
                 cache->isPanel = true;
                 break;
             }
@@ -187,68 +197,69 @@ static HWND RootUnderPointer() {
     return under ? GetAncestor(under, GA_ROOT) : nullptr;
 }
 
-// A visible (not cloaked) window of one of the listed classes.
-static bool ClassWindowShown(PCWSTR* whichOut) {
-    static WCHAR found[128];
+static bool OnMonitor(HWND hwnd, HMONITOR monitor) {
+    return MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) == monitor;
+}
+
+// A shown window of one of the listed classes on this monitor.
+static bool ClassWindowShown(HMONITOR monitor, std::wstring* whichOut) {
     bool shown = false;
     AcquireSRWLockShared(&g_settingsLock);
-    for (int i = 0; i < g_settings.classCount && !shown; i++) {
+    for (const auto& cls : g_settings.classes) {
         HWND hwnd = nullptr;
-        while ((hwnd = FindWindowExW(nullptr, hwnd, g_settings.classes[i],
-                                     nullptr))) {
-            if (!IsWindowVisible(hwnd)) {
-                continue;
-            }
-            BOOL cloaked = FALSE;
-            DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked,
-                                  sizeof(cloaked));
-            if (!cloaked) {
-                wcscpy_s(found, g_settings.classes[i]);
+        while ((hwnd = FindWindowExW(nullptr, hwnd, cls.c_str(), nullptr))) {
+            if (IsShown(hwnd) && OnMonitor(hwnd, monitor)) {
+                *whichOut = cls;
                 shown = true;
                 break;
             }
         }
+        if (shown) {
+            break;
+        }
     }
     ReleaseSRWLockShared(&g_settingsLock);
-    if (shown) {
-        *whichOut = found;
-    }
     return shown;
 }
 
-// Which panel, if any, should keep the taskbar up right now.
-static PCWSTR PanelInUse() {
+// Which panel, if any, should keep this monitor's taskbar up right now.
+static bool PanelInUse(HMONITOR monitor, std::wstring* panelOut) {
     // Only the taskbar thread gets here, so the caches need no lock.
     static PanelCache fgCache, ptCache;
 
-    PCWSTR cls;
-    if (ClassWindowShown(&cls)) {
-        return cls;
+    if (ClassWindowShown(monitor, panelOut)) {
+        return true;
     }
     HWND fg = GetForegroundWindow();
-    if (IsPanelWindow(fg, &fgCache)) {
-        return fgCache.name;
+    if (IsShown(fg) && OnMonitor(fg, monitor)) {
+        if (IsPanelWindow(fg, &fgCache)) {
+            *panelOut = fgCache.name;
+            return true;
+        }
+        if (IsTaskbarPopup(fg)) {
+            *panelOut = L"a taskbar popup";
+            return true;
+        }
     }
-    if (IsTaskbarPopup(fg)) {
-        return L"a taskbar popup";
-    }
-    {
-        HWND root = RootUnderPointer();
+    HWND root = RootUnderPointer();
+    if (IsShown(root) && OnMonitor(root, monitor)) {
         if (IsPanelWindow(root, &ptCache)) {
-            return ptCache.name;
+            *panelOut = ptCache.name;
+            return true;
         }
         if (IsTaskbarPopup(root)) {
-            return L"a taskbar popup";
+            *panelOut = L"a taskbar popup";
+            return true;
         }
     }
-    return nullptr;
+    return false;
 }
 
 // Diagnostics: describe a window as "program (class, taskbar thread?)".
-static void DescribeWindow(HWND hwnd, WCHAR* out, size_t outLen) {
+static PCWSTR DescribeWindow(HWND hwnd, WCHAR* out, size_t outLen) {
     if (!hwnd) {
         wcscpy_s(out, outLen, L"(none)");
-        return;
+        return out;
     }
     WCHAR cls[128] = L"", path[MAX_PATH] = L"?";
     GetClassNameW(hwnd, cls, ARRAYSIZE(cls));
@@ -263,10 +274,12 @@ static void DescribeWindow(HWND hwnd, WCHAR* out, size_t outLen) {
     PCWSTR file = wcsrchr(path, L'\\');
     swprintf_s(out, outLen, L"%s (class %s%s)", file ? file + 1 : path, cls,
                IsTaskbarPopup(hwnd) ? L", taskbar thread" : L"");
+    return out;
 }
 
 // Log the windows in front and under the pointer when the taskbar is allowed
 // to hide (whenever either changes, and always right after a panel closed).
+// Wh_Log evaluates its arguments only while logging is on.
 static HWND g_lastFg, g_lastUnder;
 
 static void LogWindows() {
@@ -278,12 +291,12 @@ static void LogWindows() {
     g_lastFg = fg;
     g_lastUnder = under;
     WCHAR a[300], b[300];
-    DescribeWindow(fg, a, ARRAYSIZE(a));
-    DescribeWindow(under, b, ARRAYSIZE(b));
-    Wh_Log(L"Not kept: in front = %s; under pointer = %s", a, b);
+    Wh_Log(L"Not kept: in front = %s; under pointer = %s",
+           DescribeWindow(fg, a, ARRAYSIZE(a)),
+           DescribeWindow(under, b, ARRAYSIZE(b)));
 }
 
-// Skip ticks of the hide timer while a panel is in use.
+// Skip ticks of the hide timer while a panel on the same monitor is in use.
 using DispatchMessageW_t = decltype(&DispatchMessageW);
 DispatchMessageW_t DispatchMessageW_Original;
 
@@ -291,10 +304,12 @@ LRESULT WINAPI DispatchMessageW_Hook(const MSG* msg) {
     if (msg && msg->message == WM_TIMER && msg->wParam == kHideTimerId &&
         IsTaskbarWindow(msg->hwnd)) {
         static bool wasKept;
-        PCWSTR panel = PanelInUse();
-        if (panel) {
+        HMONITOR monitor =
+            MonitorFromWindow(msg->hwnd, MONITOR_DEFAULTTONEAREST);
+        std::wstring panel;
+        if (PanelInUse(monitor, &panel)) {
             if (!wasKept) {
-                Wh_Log(L"Keeping the taskbar shown for %s", panel);
+                Wh_Log(L"Keeping the taskbar shown for %s", panel.c_str());
                 wasKept = true;
             }
             return 0;
@@ -309,35 +324,28 @@ LRESULT WINAPI DispatchMessageW_Hook(const MSG* msg) {
     return DispatchMessageW_Original(msg);
 }
 
+static std::vector<std::wstring> ReadList(PCWSTR key) {
+    std::vector<std::wstring> list;
+    for (int i = 0;; i++) {
+        auto item = WindhawkUtils::StringSetting::make(key, i);
+        if (!*item.get()) {
+            break;
+        }
+        list.emplace_back(item.get());
+    }
+    return list;
+}
+
 static void LoadSettings() {
+    auto names = ReadList(L"processes[%d]");
+    auto classes = ReadList(L"windowClasses[%d]");
+    Wh_Log(L"%zu panel programs, %zu window classes", names.size(),
+           classes.size());
     AcquireSRWLockExclusive(&g_settingsLock);
-    g_settings.count = 0;
-    for (int i = 0; i < kMaxProcesses; i++) {
-        PCWSTR name = Wh_GetStringSetting(L"processes[%d]", i);
-        bool more = name && *name;
-        if (more) {
-            wcscpy_s(g_settings.names[g_settings.count++], name);
-        }
-        Wh_FreeStringSetting(name);
-        if (!more) {
-            break;
-        }
-    }
-    g_settings.classCount = 0;
-    for (int i = 0; i < kMaxProcesses; i++) {
-        PCWSTR cls = Wh_GetStringSetting(L"windowClasses[%d]", i);
-        bool more = cls && *cls;
-        if (more) {
-            wcscpy_s(g_settings.classes[g_settings.classCount++], cls);
-        }
-        Wh_FreeStringSetting(cls);
-        if (!more) {
-            break;
-        }
-    }
+    g_settings.names = std::move(names);
+    g_settings.classes = std::move(classes);
     ReleaseSRWLockExclusive(&g_settingsLock);
-    InterlockedIncrement(&g_settingsGen);
-    Wh_Log(L"%d panel programs", g_settings.count);
+    g_settingsGen++;
 }
 
 BOOL Wh_ModInit() {
