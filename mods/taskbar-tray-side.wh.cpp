@@ -10,7 +10,7 @@
 // @include         ShellExperienceHost.exe
 // @include         ShellHost.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -lole32 -loleaut32 -lruntimeobject
+// @compilerOptions -ldwmapi -lole32 -loleaut32 -lruntimeobject -lversion
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -29,12 +29,20 @@ left and the hidden-icons arrow sits toward the apps. Text and icons
 stay upright. Turn mirroring off to keep the usual item order on the left.
 
 On newer taskbars, the tray stays on the right if the app buttons occupy the
-left end. Quick Settings and Notification Center follow the tray on displays
-where Windows exposes its native tray position. On other displays Windows
-chooses the flyout position.
+left end. **Move shell flyouts with the tray** places Quick Settings and
+Notification Center beside the tray on displays where Windows exposes its
+native tray position. On other displays Windows chooses the flyout position.
+
+[Taskbar Clock to Left](https://windhawk.net/mods/taskbar-clock-to-left) moves
+the clock on its own. Use Taskbar Tray Side to move the whole notification
+area and its hidden-icons overflow. If you use
+[Shell Flyout Positions](https://windhawk.net/mods/shell-flyout-positions)
+for Quick Settings or Notification Center, turn **Move shell flyouts with
+the tray** off here so that mod controls those panels.
 
 If you used a local copy of Taskbar Tray Side, disable it before enabling the
-catalog version. Both copies control the same notification area.
+catalog version. Both copies control the same notification area. If the tray
+is still offset after disabling an older local copy, restart Explorer.
 */
 // ==/WindhawkModReadme==
 
@@ -43,7 +51,7 @@ catalog version. Both copies control the same notification area.
 - side: left
   $name: Tray side
   $description: >-
-    Left places the tray cluster and its flyouts on the left edge and keeps the
+    Left places the tray cluster on the left edge and keeps the
     centered app buttons in the middle. Right restores the Windows layout.
   $options:
   - left: Left
@@ -54,6 +62,11 @@ catalog version. Both copies control the same notification area.
     When Tray side is Left, reverses the tray's internal item order so Show
     desktop and a left-aligned clock sit at the outer left corner while the
     hidden-icons chevron sits inward, without mirroring icons or text.
+- moveShellFlyouts: true
+  $name: Move shell flyouts with the tray
+  $description: >-
+    Place Quick Settings and Notification Center beside the left-hand tray.
+    Turn this off to use Windows or another mod for those two panels.
 */
 // ==/WindhawkModSettings==
 
@@ -70,27 +83,24 @@ catalog version. Both copies control the same notification area.
 #include <winrt/Windows.UI.Xaml.Media.h>
 
 #include <dwmapi.h>
+#include <windows.h>
 
 #include <algorithm>
 #include <atomic>
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <cwchar>
+#include <deque>
+#include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 // BEGIN UI DISPATCH LIFETIME
-#include <windows.h>
-
-#include <cstdint>
-#include <deque>
-#include <memory>
-#include <mutex>
-#include <string>
-#include <vector>
-
 namespace UiDispatch {
 
     using Token = uintptr_t;
@@ -265,8 +275,8 @@ namespace UiDispatch {
         }
         std::wstring name = L"Windhawk_TaskbarTraySide_Dispatch_" +
             std::to_wstring(reinterpret_cast<uintptr_t>(g_instance));
-        g_wakeMessage = RegisterWindowMessageW((name + L"_Wake").c_str());
-        g_stopMessage = RegisterWindowMessageW((name + L"_Stop").c_str());
+        g_wakeMessage = RegisterWindowMessageW(L"Windhawk_TaskbarTraySide_Dispatch_Wake");
+        g_stopMessage = RegisterWindowMessageW(L"Windhawk_TaskbarTraySide_Dispatch_Stop");
         if (!g_wakeMessage || !g_stopMessage) return false;
 
         WNDCLASSW windowClass{};
@@ -399,8 +409,6 @@ namespace UiDispatch {
 
 // BEGIN TRAY SETTLING POLICY
 // Kept independent of Windows/XAML so the exact policy can use a fake clock.
-#include <cmath>
-#include <cstdint>
 
 namespace TraySettling {
 
@@ -568,6 +576,7 @@ namespace {
     TargetProcess g_targetProcess = TargetProcess::Other;
     std::atomic<TraySide> g_side{ TraySide::Left };
     std::atomic<bool> g_mirror{ true };
+    std::atomic<bool> g_moveShellFlyouts{ true };
     std::atomic<bool> g_unloading{ false };
     std::atomic<int> g_hookCalls{ 0 };
     std::atomic<bool> g_notifyMoved{ false };
@@ -589,9 +598,6 @@ namespace {
         FrameRefreshAndLog,
         FrameSync,
     };
-
-    std::mutex g_flyoutLock;
-    std::vector<HWND> g_movedFlyoutWindows;
 
     thread_local int g_inApply = 0;
     thread_local int g_inSettling = 0;
@@ -804,17 +810,6 @@ namespace {
         return false;
     }
 
-    // 1.3.0 moved the tray with an untagged TranslateTransform it could no longer
-    // recognize after its first layout pass, so the offset outlived the mod. Such
-    // a leftover is a pure leftward translation that put the tray within its own
-    // width of the row's left edge.
-    bool IsLegacyTrayOffset(double x, double y, double layoutLeft,
-        double trayWidth) {
-        return std::isfinite(x) && std::isfinite(layoutLeft) &&
-            std::isfinite(trayWidth) && y == 0.0 && x < -1.0 &&
-            trayWidth >= 1.0 && std::fabs(layoutLeft + x) < trayWidth;
-    }
-
     // Explorer's copy of this mod keeps the primary TrayNotifyWnd on the XAML
     // tray's rendered rectangle, so its centre tells every process which side the
     // tray is really on.
@@ -833,27 +828,6 @@ namespace {
     // ---------------------------------------------------------------------------
     // Unified overflow & shell flyout placement
     // ---------------------------------------------------------------------------
-
-    bool HasProcessImageBaseName(DWORD processId, PCWSTR expectedBaseName) {
-        if (!processId) {
-            return false;
-        }
-        HANDLE process =
-            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
-        if (!process) {
-            return false;
-        }
-        WCHAR path[MAX_PATH]{};
-        DWORD size = ARRAYSIZE(path);
-        bool matched = false;
-        if (QueryFullProcessImageNameW(process, 0, path, &size)) {
-            PCWSTR slash = wcsrchr(path, L'\\');
-            PCWSTR base = slash ? (slash + 1) : path;
-            matched = (_wcsicmp(base, expectedBaseName) == 0);
-        }
-        CloseHandle(process);
-        return matched;
-    }
 
     enum class CoreWindowRole {
         Other,
@@ -919,40 +893,27 @@ namespace {
 
         DWORD pid = 0;
         DWORD tid = GetWindowThreadProcessId(hWnd, &pid);
-        if (!pid || !tid) {
+        // Each host manages its own windows. In particular Explorer never
+        // races the shell host to move or restore the same panel.
+        if (!tid || pid != GetCurrentProcessId()) {
             return ManagedWindowKind::None;
         }
-        const DWORD currentPid = GetCurrentProcessId();
 
         if (wcscmp(className, L"TopLevelWindowForOverflowXamlIsland") == 0) {
-            return (g_targetProcess == TargetProcess::Explorer && pid == currentPid)
+            return g_targetProcess == TargetProcess::Explorer
                 ? ManagedWindowKind::TrayOverflow
                 : ManagedWindowKind::None;
         }
 
         if (_wcsicmp(className, L"ControlCenterWindow") == 0) {
-            bool validOwner =
-                (g_targetProcess == TargetProcess::ShellHost && pid == currentPid) ||
-                (g_targetProcess == TargetProcess::Explorer &&
-                    FindCurrentProcessTaskbarWnd() &&
-                    HasProcessImageBaseName(pid, L"ShellHost.exe"));
-            return (validOwner && GetMonitorInfoForRect(proposed, outMi))
+            return (g_targetProcess == TargetProcess::ShellHost &&
+                    GetMonitorInfoForRect(proposed, outMi))
                 ? ManagedWindowKind::ShellFlyout
                 : ManagedWindowKind::None;
         }
 
         if (_wcsicmp(className, L"Windows.UI.Core.CoreWindow") == 0) {
-            bool validOwner = false;
-            if (g_targetProcess == TargetProcess::ShellExperienceHost &&
-                pid == currentPid) {
-                validOwner = true;
-            }
-            else if (g_targetProcess == TargetProcess::Explorer &&
-                FindCurrentProcessTaskbarWnd() &&
-                HasProcessImageBaseName(pid, L"ShellExperienceHost.exe")) {
-                validOwner = true;
-            }
-            if (!validOwner) {
+            if (g_targetProcess != TargetProcess::ShellExperienceHost) {
                 return ManagedWindowKind::None;
             }
 
@@ -974,43 +935,32 @@ namespace {
         return ManagedWindowKind::None;
     }
 
-    void RememberMovedFlyout(HWND hWnd) {
-        std::lock_guard<std::mutex> lock(g_flyoutLock);
-        g_movedFlyoutWindows.erase(
-            std::remove_if(
-                g_movedFlyoutWindows.begin(), g_movedFlyoutWindows.end(),
-                [](HWND existing) { return !existing || !IsWindow(existing); }),
-            g_movedFlyoutWindows.end());
-        if (std::find(g_movedFlyoutWindows.begin(), g_movedFlyoutWindows.end(),
-            hWnd) == g_movedFlyoutWindows.end()) {
-            g_movedFlyoutWindows.push_back(hWnd);
-        }
-    }
+    // Numeric window properties expire with this window, even if its HWND is
+    // reused. The offset is relative to the monitor's work area.
+    constexpr PCWSTR kFlyoutMonitor = L"Windhawk.taskbar-tray-side.FlyoutMonitor";
+    constexpr PCWSTR kFlyoutOffset = L"Windhawk.taskbar-tray-side.FlyoutOffset";
 
-    bool ForgetMovedFlyout(HWND hWnd) {
-        std::lock_guard<std::mutex> lock(g_flyoutLock);
-        auto it = std::remove(g_movedFlyoutWindows.begin(),
-            g_movedFlyoutWindows.end(), hWnd);
-        bool found = (it != g_movedFlyoutWindows.end());
-        g_movedFlyoutWindows.erase(it, g_movedFlyoutWindows.end());
-        return found;
-    }
+    struct FlyoutPlacementChange {
+        HMONITOR monitor = nullptr;
+        LONG nativeOffset = 0;  // Zero releases an existing override.
 
-    bool ShouldRestoreFlyoutFromLeft(bool wasMoved,
-        int x,
-        int width,
-        MONITORINFO const& mi) {
-        int workWidth = mi.rcWork.right - mi.rcWork.left;
-        if (width <= 0 || workWidth <= 0 || width >= workWidth) {
-            return false;
+        void Commit(HWND wnd) const {
+            if (!monitor) {
+                return;
+            }
+            if (nativeOffset &&
+                SetPropW(wnd, kFlyoutOffset, LongToHandle(nativeOffset)) &&
+                SetPropW(wnd, kFlyoutMonitor, monitor)) {
+                return;
+            }
+            RemovePropW(wnd, kFlyoutMonitor);
+            RemovePropW(wnd, kFlyoutOffset);
         }
-        return wasMoved || (!IsVerticalTaskbar() && x == mi.rcWork.left);
-    }
+    };
 
     // Shell hosts can read native tray geometry across processes. A clock-only
     // secondary taskbar may have no native tray window to measure.
-    std::optional<TraySide> GetTraySideForMonitor(const RECT& monitorRect) {
-        HMONITOR target = MonitorFromRect(&monitorRect, MONITOR_DEFAULTTONULL);
+    std::optional<TraySide> GetTraySideForMonitor(HMONITOR target) {
         HWND taskbar = g_targetProcess == TargetProcess::Explorer
             ? FindCurrentProcessTaskbarWnd()
             : FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -1113,7 +1063,8 @@ namespace {
         int y,
         int width,
         int height,
-        int* outDesiredX) {
+        int* outDesiredX,
+        FlyoutPlacementChange& change) {
         if (width <= 0 || height <= 0) {
             return false;
         }
@@ -1138,30 +1089,41 @@ namespace {
         }
 
         // ManagedWindowKind::ShellFlyout
-        auto traySide = GetTraySideForMonitor(mi.rcMonitor);
-        if (!traySide) {
-            ForgetMovedFlyout(hWnd);
+        auto previousMonitor = GetPropW(hWnd, kFlyoutMonitor);
+        bool followTray = g_moveShellFlyouts.load(std::memory_order_relaxed) &&
+            ShouldPlaceOnLeft();
+        if (!followTray && !previousMonitor) {
             return false;
         }
-        if (ShouldPlaceOnLeft() && *traySide == TraySide::Left) {
-            RememberMovedFlyout(hWnd);
-            int desiredX = mi.rcWork.left;
-            if (desiredX == x) {
-                return false;
+        HMONITOR monitor = MonitorFromRect(&proposed, MONITOR_DEFAULTTONEAREST);
+        std::optional<TraySide> traySide;
+        if (followTray) {
+            traySide = GetTraySideForMonitor(monitor);
+        }
+        if (traySide == TraySide::Left) {
+            if (x != mi.rcWork.left) {
+                change = { monitor, x - mi.rcWork.left };
+                *outDesiredX = mi.rcWork.left;
+                return true;
             }
-            *outDesiredX = desiredX;
-            return true;
-        }
-
-        bool wasMoved = ForgetMovedFlyout(hWnd);
-        if (!ShouldRestoreFlyoutFromLeft(wasMoved, x, width, mi)) {
+            if (previousMonitor && previousMonitor != monitor) {
+                change = { monitor, 0 };
+            }
             return false;
         }
-        int restoreX = mi.rcWork.right - width;
-        if (restoreX == x) {
+        if (!previousMonitor) {
             return false;
         }
-        *outDesiredX = restoreX;
+        change = { monitor, 0 };
+        if (previousMonitor != monitor || x != mi.rcWork.left ||
+            (followTray && !traySide)) {
+            return false;
+        }
+        LONG offset = HandleToLong(GetPropW(hWnd, kFlyoutOffset));
+        if (!offset) {
+            return false;
+        }
+        *outDesiredX = mi.rcWork.left + offset;
         return true;
     }
 
@@ -1176,15 +1138,19 @@ namespace {
         int width = rc.right - rc.left;
         int height = rc.bottom - rc.top;
         int desiredX = rc.left;
+        FlyoutPlacementChange change;
         if (!TryComputeManagedWindowX(hWnd, rc.left, rc.top, width, height,
-            &desiredX)) {
+            &desiredX, change)) {
+            change.Commit(hWnd);
             return;
         }
 
         auto setPos = SetWindowPos_Original ? SetWindowPos_Original : &SetWindowPos;
         WindowPosGuard guard;
-        setPos(hWnd, nullptr, desiredX, rc.top, width, height,
-            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | extraSwpFlags);
+        if (setPos(hWnd, nullptr, desiredX, rc.top, width, height,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | extraSwpFlags)) {
+            change.Commit(hWnd);
+        }
     }
 
     void SyncExistingManagedWindows() {
@@ -1197,7 +1163,10 @@ namespace {
             HWND wnd = nullptr;
             while ((wnd = FindWindowExW(nullptr, wnd, className, nullptr)) !=
                 nullptr) {
-                RepositionManagedWindowIfNeeded(wnd, SWP_ASYNCWINDOWPOS);
+                // An owned shell panel must finish its move before a settings
+                // change or unload can observe and restore that position.
+                UINT flags = g_targetProcess == TargetProcess::Explorer ? SWP_ASYNCWINDOWPOS : 0;
+                RepositionManagedWindowIfNeeded(wnd, flags);
             }
         }
     }
@@ -1271,10 +1240,16 @@ namespace {
         int cy,
         UINT uFlags) {
         HookScope scope;
+        // A cross-thread asynchronous request can take effect after settings
+        // change or unload. Leave its coordinates and delivery to the caller.
+        bool asynchronousShellMove = g_targetProcess != TargetProcess::Explorer &&
+            (uFlags & SWP_ASYNCWINDOWPOS) &&
+            GetWindowThreadProcessId(hWnd, nullptr) != GetCurrentThreadId();
+        FlyoutPlacementChange change;
         if (TryRedirectNotifyMove(hWnd, uFlags, &X, &Y, &cx, &cy)) {
             uFlags &= ~(SWP_NOMOVE | SWP_NOSIZE);
         }
-        else if (!g_inWindowPos && hWnd && !(uFlags & SWP_HIDEWINDOW) &&
+        else if (!asynchronousShellMove && !g_inWindowPos && hWnd && !(uFlags & SWP_HIDEWINDOW) &&
             (GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CHILD) == 0) {
             WCHAR className[8]{};
             if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) > 0) {
@@ -1293,7 +1268,7 @@ namespace {
                             (uFlags & SWP_NOSIZE) ? (rc.bottom - rc.top) : cy;
                         int desiredX = targetX;
                         if (TryComputeManagedWindowX(hWnd, targetX, targetY,
-                            targetW, targetH, &desiredX)) {
+                            targetW, targetH, &desiredX, change)) {
                             X = desiredX;
                             Y = targetY;
                             uFlags &= ~SWP_NOMOVE;
@@ -1304,7 +1279,11 @@ namespace {
         }
 
         WindowPosGuard guard;
-        return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+        BOOL result = SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+        if (result) {
+            change.Commit(hWnd);
+        }
+        return result;
     }
 
     BOOL WINAPI MoveWindow_Hook(HWND hWnd,
@@ -1314,18 +1293,23 @@ namespace {
         int nHeight,
         BOOL bRepaint) {
         HookScope scope;
+        FlyoutPlacementChange change;
         if (TryRedirectNotifyMove(hWnd, 0, &X, &Y, &nWidth, &nHeight)) {
             // Redirected; MoveWindow always moves and sizes.
         }
         else if (!g_inWindowPos && hWnd && nWidth > 0 && nHeight > 0) {
             int desiredX = X;
-            if (TryComputeManagedWindowX(hWnd, X, Y, nWidth, nHeight, &desiredX)) {
+            if (TryComputeManagedWindowX(hWnd, X, Y, nWidth, nHeight, &desiredX, change)) {
                 X = desiredX;
             }
         }
 
         WindowPosGuard guard;
-        return MoveWindow_Original(hWnd, X, Y, nWidth, nHeight, bRepaint);
+        BOOL result = MoveWindow_Original(hWnd, X, Y, nWidth, nHeight, bRepaint);
+        if (result) {
+            change.Commit(hWnd);
+        }
+        return result;
     }
 
     HDWP WINAPI DeferWindowPos_Hook(HDWP hWinPosInfo,
@@ -2813,7 +2797,6 @@ namespace {
     std::vector<FrameTrayState> g_frameTrays;  // Protected by g_stateLock.
     std::atomic<int> g_frameOffsetCorrections{ 0 };
     std::atomic<bool> g_rowLayoutHookSeen{ false };
-    std::atomic<bool> g_loggedLegacyOffset{ false };
 
     FrameTrayState* FindFrameTrayLocked(void* abiKey) {
         for (auto& state : g_frameTrays) {
@@ -2973,8 +2956,7 @@ namespace {
     // tray alone, when another component owns its local RenderTransform.
     bool SetFrameTrayOffset(FrameworkElement const& tray,
         winrt::Windows::Foundation::IInspectable const& local,
-        double offsetX,
-        bool replaceLegacy) {
+        double offsetX) {
         void* abiKey = winrt::get_abi(tray);
         if (auto own = AsOwnTrayOffset(local)) {
             if (std::fabs(own.X() - offsetX) > 0.01) {
@@ -2987,7 +2969,7 @@ namespace {
             return true;
         }
         bool unset = IsUnset(local);
-        if (!unset && local && !replaceLegacy) {
+        if (!unset && local) {
             MarkFrameTrayBlocked(tray, local);
             return false;
         }
@@ -3130,42 +3112,16 @@ namespace {
     // Moves the tray's rendering to the row's left edge, or back. In the row
     // layout hook every offset is final for the pass, so nothing renders at the
     // old place; elsewhere the post-layout sync corrects any stale offset.
-    void PositionFrameTray(FrameworkElement const& tray,
-        FrameworkElement const& repeater) {
-        winrt::Windows::Foundation::Point origin{};
-        if (!FrameTrayLayoutOrigin(tray, repeater, &origin)) {
-            return;
-        }
-        double layoutLeft = origin.X;
-        auto local = LocalRenderTransform(tray);
-        auto own = AsOwnTrayOffset(local);
-        Media::TranslateTransform translate = own;
-        if (!translate && local && !IsUnset(local)) {
-            translate = local.try_as<Media::TranslateTransform>();
-        }
-        double currentX = translate ? translate.X() : 0.0;
-        bool legacy = !own && translate &&
-            IsLegacyTrayOffset(translate.X(), translate.Y(), layoutLeft,
-                tray.ActualWidth());
-        if (legacy && !g_loggedLegacyOffset.exchange(true)) {
-            Wh_Log(L"Replacing a tray offset of %.1f left by version 1.3.0",
-                currentX);
-        }
-
+    void ApplyFrameTrayPosition(FrameworkElement const& tray, double layoutLeft) {
         if (!ShouldPlaceOnLeft() || IsFrameTrayLeftEndOccupied(tray)) {
-            if (legacy) {
-                tray.ClearValue(UIElement::RenderTransformProperty());
-            }
-            else {
-                ClearFrameTrayOffset(tray);
-            }
+            ClearFrameTrayOffset(tray);
             return;
         }
         if (!EnsureFrameTrayCaptured(tray)) {
             return;
         }
         double offset = TrayInFrameOffsetX(layoutLeft);
-        if (!SetFrameTrayOffset(tray, local, offset, legacy)) {
+        if (!SetFrameTrayOffset(tray, LocalRenderTransform(tray), offset)) {
             return;
         }
         bool log = false;
@@ -3180,6 +3136,14 @@ namespace {
             Wh_Log(L"TrayInFrame: tray laid out at %.1f+%.1f in the row; render "
                 L"offset %.1f",
                 layoutLeft, tray.ActualWidth(), offset);
+        }
+    }
+
+    void PositionFrameTray(FrameworkElement const& tray,
+        FrameworkElement const& repeater) {
+        winrt::Windows::Foundation::Point origin{};
+        if (FrameTrayLayoutOrigin(tray, repeater, &origin)) {
+            ApplyFrameTrayPosition(tray, origin.X);
         }
     }
 
@@ -3642,43 +3606,91 @@ namespace {
         return TaskbarFrame_MeasureOverride_Original(pThis, size, result);
     }
 
-    bool HookSystemTraySymbols(HMODULE module) {
-        // SystemTray.dll
-        WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
-            {
-                { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))" },
-                &SystemTrayFrame_MeasureOverride_Original,
-                SystemTrayFrame_MeasureOverride_Hook,
-            },
-            {
-                { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))" },
-                &SystemTrayFrame_ArrangeOverride_Original,
-                SystemTrayFrame_ArrangeOverride_Hook,
-                true,
-            },
-        };
-        return WindhawkUtils::HookSymbols(module, symbolHooks, ARRAYSIZE(symbolHooks));
+    bool HookLayoutSymbols(HMODULE module, bool tray, bool taskbar) {
+        // The catalog symbol extractor recognizes COMBINED_SH as a collection
+        // assembled from the module-specific declarations below.
+        using COMBINED_SH = WindhawkUtils::SYMBOL_HOOK;
+        std::vector<COMBINED_SH> hooks;
+        if (tray) {
+            // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
+            WindhawkUtils::SYMBOL_HOOK trayHooks[] = {
+                {
+                    { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))" },
+                    &SystemTrayFrame_MeasureOverride_Original,
+                    SystemTrayFrame_MeasureOverride_Hook,
+                },
+                {
+                    { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))" },
+                    &SystemTrayFrame_ArrangeOverride_Original,
+                    SystemTrayFrame_ArrangeOverride_Hook,
+                    true,
+                },
+            };
+            for (auto& hook : trayHooks) hooks.push_back(std::move(hook));
+        }
+        if (taskbar) {
+            // Taskbar.View.dll, ExplorerExtensions.dll
+            WindhawkUtils::SYMBOL_HOOK taskbarHooks[] = {
+                {
+                    { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))" },
+                    &TaskbarFrame_MeasureOverride_Original,
+                    TaskbarFrame_MeasureOverride_Hook,
+                },
+                {
+                    // Optional: the row layout of the TrayInFrame tree. Without it the
+                    // tray hooks still place the tray, and a post-layout check
+                    // corrects any slot that moved without arranging the tray.
+                    { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::ArrangeOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))" },
+                    &TaskbarCollapsibleLayout_ArrangeOverride_Original,
+                    TaskbarCollapsibleLayout_ArrangeOverride_Hook,
+                    true,
+                },
+            };
+            for (auto& hook : taskbarHooks) hooks.push_back(std::move(hook));
+        }
+        // Windhawk caches symbols per module. Resolve both groups together
+        // when the installed layout places them in the same DLL.
+        return WindhawkUtils::HookSymbols(module, hooks.data(), hooks.size());
     }
 
-    bool HookTaskbarViewSymbols(HMODULE module) {
-        // Taskbar.View.dll, ExplorerExtensions.dll
-        WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
-            {
-                { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))" },
-                &TaskbarFrame_MeasureOverride_Original,
-                TaskbarFrame_MeasureOverride_Hook,
-            },
-            {
-                // Optional: the row layout of the TrayInFrame tree. Without it the
-                // tray hooks still place the tray, and a post-layout check
-                // corrects any slot that moved without arranging the tray.
-                { LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::ArrangeOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))" },
-                &TaskbarCollapsibleLayout_ArrangeOverride_Original,
-                TaskbarCollapsibleLayout_ArrangeOverride_Hook,
-                true,
-            },
-        };
-        return WindhawkUtils::HookSymbols(module, symbolHooks, ARRAYSIZE(symbolHooks));
+    struct LayoutModules {
+        HMODULE tray;
+        HMODULE taskbar;
+    };
+
+    LayoutModules SelectLayoutModules(HMODULE tray, HMODULE view, HMODULE extensions,
+        WORD viewMajor) {
+        // Taskbar.View.dll 2604 moved the SystemTray types into their own DLL.
+        // An unknown version must not claim tray symbols in Taskbar.View.dll.
+        if (!tray) tray = view && viewMajor && viewMajor < 2604 ? view : extensions;
+        return { tray, view ? view : extensions };
+    }
+
+    WORD ReadModuleMajorVersion(HMODULE module) {
+        HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION);
+        HGLOBAL loaded = resource ? LoadResource(module, resource) : nullptr;
+        void* data = loaded ? LockResource(loaded) : nullptr;
+        void* value = nullptr;
+        UINT size = 0;
+        if (!data || !VerQueryValueW(data, L"\\", &value, &size) ||
+            size < sizeof(VS_FIXEDFILEINFO)) return 0;
+        auto* info = static_cast<const VS_FIXEDFILEINFO*>(value);
+        return info->dwSignature == VS_FFI_SIGNATURE ? HIWORD(info->dwFileVersionMS) : 0;
+    }
+
+    LayoutModules GetLayoutModules() {
+        HMODULE tray = GetModuleHandleW(L"SystemTray.dll");
+        HMODULE view = GetModuleHandleW(L"Taskbar.View.dll");
+        HMODULE extensions = GetModuleHandleW(L"ExplorerExtensions.dll");
+        // Startup and subsequent scans are serialized. Read the version once
+        // while a newer view is waiting for SystemTray.dll to load.
+        static HMODULE versionedView = nullptr;
+        static WORD viewMajor = 0;
+        if (!tray && view && view != versionedView) {
+            viewMajor = ReadModuleMajorVersion(view);
+            versionedView = view;
+        }
+        return SelectLayoutModules(tray, view, extensions, viewMajor);
     }
 
     // BEGIN DELAYED MODULE HOOKS
@@ -3710,53 +3722,42 @@ namespace {
         ModuleScanOwnership& operator=(ModuleScanOwnership const&) = delete;
     };
 
-    // Returns whether hooks were staged. A failure, including an exception from
-    // symbol resolution, defers the next attempt instead of escaping the loader.
-    bool TryHookDelayedModule(HMODULE module,
-        std::atomic<bool>& hooked,
-        std::atomic<uint64_t>& retryAt,
-        bool (*install)(HMODULE),
-        PCWSTR name) {
-        if (!module || GetTickCount64() < retryAt.load(std::memory_order_relaxed)) {
-            return false;
-        }
-        bool installed = false;
-        try {
-            installed = install(module);
-        }
-        catch (...) {
-            installed = false;
-        }
-        if (!installed) {
-            retryAt.store(GetTickCount64() + kModuleHookRetryDelayMs,
-                std::memory_order_relaxed);
-            Wh_Log(L"%s symbol hook failed; next attempt in %u s", name,
-                static_cast<unsigned>(kModuleHookRetryDelayMs / 1000));
-            return false;
-        }
-        hooked.store(true, std::memory_order_release);
-        return true;
+    // Called at startup and by the delayed scan owner. Only a successful batch
+    // completes its groups. A failure defers the whole batch for retry.
+    template<typename Install>
+    bool StageLayoutHooks(LayoutModules modules, Install install) {
+        HMODULE tray = g_systemTrayHooked.load() ? nullptr : modules.tray;
+        HMODULE taskbar = g_taskbarViewHooked.load() ? nullptr : modules.taskbar;
+        auto stage = [&](HMODULE module, bool hasTray, bool hasTaskbar) {
+            uint64_t now = GetTickCount64();
+            if ((hasTray && now < g_systemTrayRetryAt.load()) ||
+                (hasTaskbar && now < g_taskbarViewRetryAt.load())) return false;
+            bool installed = false;
+            try {
+                installed = install(module, hasTray, hasTaskbar);
+            } catch (...) {
+                // Symbol resolution must not throw out of the loader callback.
+            }
+            if (installed) {
+                if (hasTray) g_systemTrayHooked.store(true);
+                if (hasTaskbar) g_taskbarViewHooked.store(true);
+            } else {
+                uint64_t retryAt = GetTickCount64() + kModuleHookRetryDelayMs;
+                if (hasTray) g_systemTrayRetryAt.store(retryAt);
+                if (hasTaskbar) g_taskbarViewRetryAt.store(retryAt);
+                Wh_Log(L"Layout symbol lookup failed for module %p; retry in %u s",
+                    module, static_cast<unsigned>(kModuleHookRetryDelayMs / 1000));
+            }
+            return installed;
+        };
+        if (tray && tray == taskbar) return stage(tray, true, true);
+        bool staged = tray && stage(tray, true, false);
+        if (taskbar) staged = stage(taskbar, false, true) || staged;
+        return staged;
     }
 
-    // Called only by the scan owner.
     bool ScanDelayedModules() {
-        bool staged = false;
-        if (!g_systemTrayHooked.load(std::memory_order_acquire)) {
-            staged = TryHookDelayedModule(GetModuleHandleW(L"SystemTray.dll"),
-                g_systemTrayHooked, g_systemTrayRetryAt,
-                HookSystemTraySymbols, L"SystemTray.dll");
-        }
-        if (!g_taskbarViewHooked.load(std::memory_order_acquire)) {
-            HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
-            if (!module) {
-                module = GetModuleHandleW(L"ExplorerExtensions.dll");
-            }
-            staged = TryHookDelayedModule(module, g_taskbarViewHooked,
-                g_taskbarViewRetryAt,
-                HookTaskbarViewSymbols, L"Taskbar view") ||
-                staged;
-        }
-        return staged;
+        return StageLayoutHooks(GetLayoutModules(), HookLayoutSymbols);
     }
 
     void TryHookLoadedModules() {
@@ -3850,16 +3851,17 @@ namespace {
     }
 
     void LoadSettings() {
-        PCWSTR side = Wh_GetStringSetting(L"side");
+        WindhawkUtils::StringSetting side(Wh_GetStringSetting(L"side"));
         TraySide parsedSide =
             (side && _wcsicmp(side, L"right") == 0) ? TraySide::Right
             : TraySide::Left;
-        Wh_FreeStringSetting(side);
 
         bool parsedMirror = Wh_GetIntSetting(L"mirror") != 0;
 
         g_side.store(parsedSide, std::memory_order_relaxed);
         g_mirror.store(parsedMirror, std::memory_order_relaxed);
+        g_moveShellFlyouts.store(Wh_GetIntSetting(L"moveShellFlyouts") != 0,
+            std::memory_order_relaxed);
         Wh_Log(L"Settings: side=%s, mirror=%d",
             parsedSide == TraySide::Left ? L"left" : L"right",
             parsedMirror ? 1 : 0);
@@ -4167,16 +4169,8 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    if (HMODULE dwmapi = LoadLibraryExW(L"dwmapi.dll", nullptr,
-        LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        if (auto* dwmSetWindowAttribute =
-            reinterpret_cast<DwmSetWindowAttribute_t>(
-                GetProcAddress(dwmapi, "DwmSetWindowAttribute"))) {
-            WindhawkUtils::SetFunctionHook(dwmSetWindowAttribute,
-                DwmSetWindowAttribute_Hook,
-                &DwmSetWindowAttribute_Original);
-        }
-    }
+    WindhawkUtils::SetFunctionHook(&DwmSetWindowAttribute,
+        DwmSetWindowAttribute_Hook, &DwmSetWindowAttribute_Original);
 
     if (g_targetProcess != TargetProcess::Explorer) {
         return TRUE;
@@ -4188,46 +4182,16 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    bool delayLoad = false;
-    if (HMODULE module = GetModuleHandleW(L"SystemTray.dll")) {
-        if (!HookSystemTraySymbols(module)) {
-            Wh_Log(L"SystemTray.dll symbol hook failed");
-            if (g_settleTimer) {
-                CloseThreadpoolTimer(g_settleTimer);
-                g_settleTimer = nullptr;
-            }
-            return FALSE;
-        }
-        g_systemTrayHooked.store(true, std::memory_order_release);
-    }
-    else {
-        delayLoad = true;
+    LayoutModules modules = GetLayoutModules();
+    StageLayoutHooks(modules, HookLayoutSymbols);
+    if (!g_systemTrayHooked.load() && (modules.tray ||
+        (modules.taskbar && !g_taskbarViewHooked.load()))) {
+        CloseThreadpoolTimer(g_settleTimer);
+        g_settleTimer = nullptr;
+        return FALSE;
     }
 
-    HMODULE taskbarView = GetModuleHandleW(L"Taskbar.View.dll");
-    if (!taskbarView) {
-        taskbarView = GetModuleHandleW(L"ExplorerExtensions.dll");
-    }
-    if (taskbarView) {
-        if (HookTaskbarViewSymbols(taskbarView)) {
-            g_taskbarViewHooked.store(true, std::memory_order_release);
-        }
-        else {
-            Wh_Log(L"Taskbar view symbol hook failed");
-            if (!g_systemTrayHooked.load(std::memory_order_relaxed)) {
-                if (g_settleTimer) {
-                    CloseThreadpoolTimer(g_settleTimer);
-                    g_settleTimer = nullptr;
-                }
-                return FALSE;
-            }
-        }
-    }
-    else {
-        delayLoad = true;
-    }
-
-    if (delayLoad) {
+    if (!g_systemTrayHooked.load() || !g_taskbarViewHooked.load()) {
         HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
         auto* loadLibraryExW =
             kernelBase ? reinterpret_cast<LoadLibraryExW_t>(
@@ -4317,10 +4281,9 @@ void Wh_ModUninit() {
     // releasing grid state. A stalled UI delays unload instead of escaping a
     // bounded wait with callbacks still pointing into this DLL.
     UiDispatch::Stop();
-    // This counter now tracks synchronous hooks only, not queued delegates.
-    for (int i = 0; i < 50 && g_hookCalls.load(std::memory_order_acquire) > 0;
-        ++i) {
-        Sleep(100);
+    // A synchronous layout or symbol lookup can still be returning on another thread.
+    while (g_hookCalls.load(std::memory_order_acquire) > 0) {
+        Sleep(10);
     }
     {
         std::lock_guard<std::mutex> lock(g_stateLock);
@@ -4331,9 +4294,5 @@ void Wh_ModUninit() {
         g_settleTimerDue = 0;
         g_states.clear();
         g_frameTrays.clear();
-    }
-    {
-        std::lock_guard<std::mutex> lock(g_flyoutLock);
-        g_movedFlyoutWindows.clear();
     }
 }
