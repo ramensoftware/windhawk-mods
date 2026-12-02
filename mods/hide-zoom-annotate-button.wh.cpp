@@ -4,7 +4,7 @@
 // @description     Hides the extremely annoying zoom annotate icon when you are screensharing
 // @version         1.0.0
 // @author          FearedFusionX
-// @github          https://github.com/nat
+// @github          https://github.com/FearedFusionX
 // @include         Zoom.exe
 // ==/WindhawkMod==
 
