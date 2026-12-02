@@ -4,13 +4,11 @@
 // @description       Animates taskbar icons on mouse hover like in macOS (Start, Task View, and Apps only, excluding system tray)
 // @version           1.0.8
 // @author            F1xBro
+// @github            https://github.com/F1xBoy
 // @include           explorer.exe
 // @architecture      x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lwindowsapp -luser32
-// @github         [https://github.com/F1xBoy](https://github.com/F1xBoy)
 // ==/WindhawkMod==
-
-// ==WindhawkModReadme==
 /*
 # Taskbar Dock Animation Extra
 
