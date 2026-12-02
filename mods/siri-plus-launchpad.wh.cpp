@@ -5182,10 +5182,30 @@ std::wstring UserStorageDir() {
     if (ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) sa.lpSecurityDescriptor = sd;
     CreateDirectoryW(dir.c_str(), sd ? &sa : nullptr);
     if (sd) LocalFree(sd);
-    for (PCWSTR name : {L"AiKey.bin", L"Chats.txt", L"Reminders.txt"}) {   // (kept by an earlier version: they move here once)
+    // Kept by the 2.0 test builds straight in the storage folder: brought here once. Copied (so the copy takes this folder's
+    // permissions) and then deleted; the key only by the user it was encrypted for (another account's isn't taken)
+    for (PCWSTR name : {L"AiKey.bin", L"Chats.txt", L"Reminders.txt"}) {
         std::wstring old = std::wstring(base) + L"\\" + name, now = dir + L"\\" + name;
-        if (GetFileAttributesW(old.c_str()) != INVALID_FILE_ATTRIBUTES && GetFileAttributesW(now.c_str()) == INVALID_FILE_ATTRIBUTES)
-            MoveFileExW(old.c_str(), now.c_str(), MOVEFILE_COPY_ALLOWED);
+        if (GetFileAttributesW(old.c_str()) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(now.c_str()) != INVALID_FILE_ATTRIBUTES) continue;
+        if (!wcscmp(name, L"AiKey.bin")) {
+            bool mine = false;
+            HANDLE f = CreateFileW(old.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (f != INVALID_HANDLE_VALUE) {
+                BYTE buf[4096];
+                DWORD got = 0;
+                if (ReadFile(f, buf, sizeof(buf), &got, nullptr) && got) {
+                    DATA_BLOB in{got, buf}, out{};
+                    if (CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+                        mine = true;
+                        SecureZeroMemory(out.pbData, out.cbData);
+                        LocalFree(out.pbData);
+                    }
+                }
+                CloseHandle(f);
+            }
+            if (!mine) continue;
+        }
+        if (CopyFileW(old.c_str(), now.c_str(), TRUE)) DeleteFileW(old.c_str());
     }
     return dir;
 }
@@ -5238,7 +5258,9 @@ bool Save(const std::wstring& key) {
 }
 }  // namespace secretkey
 
+void ChatAskForget();
 void LoadSettings() {
+    ChatAskForget();   // (what the bar would ask the AI depends on the settings too)
     ++g_cfgVersion;
     Settings s;
     // The settings panel can override Windhawk; the settings of "Customize theme" are the active theme's own
@@ -15261,12 +15283,14 @@ bool IsCommandPhrase(const std::wstring& t) {
     return ReminderIntent(t, ask) || !MediaIntent(t).empty() || !SwitchIntentName(t).empty() || !FileIntent(t, fileKind).empty() || !SearchIntentName(t).empty() || !OpenIntentName(t).empty() || !CloseIntentName(t).empty() || !PowerIntent(t).empty() || (g_settings.weather && WeatherIntent(t, city)) || !SpokenQuickTarget(t).empty();
 }
 // The bar's text goes to the conversation with Enter (shown as "— Ask Siri" after it)
+[[clang::no_destroy]] std::wstring g_chatAskParsed;   // the query ChatWouldAsk last parsed (cleared when the settings change)
+void ChatAskForget() { g_chatAskParsed.clear(); g_chatAskParsed.push_back(L'\x1');   // (a query that can't be typed: parsed again)
+}
 bool ChatWouldAsk() {
     if (!ChatAvailable() || g_query.size() < 2 || g_cfg.active || Picking() || g_openFolderIndex >= 0) return false;
-    // (asked on every frame: the phrase is parsed once per query)
-    static std::wstring parsedFor;
+    // (asked on every frame: the phrase is parsed once per query, and again after the settings change)
     static bool command, question;
-    if (parsedFor != g_query) { parsedFor = g_query; command = IsCommandPhrase(g_query); question = LooksLikeQuestion(g_query); }
+    if (g_chatAskParsed != g_query) { g_chatAskParsed = g_query; command = IsCommandPhrase(g_query); question = LooksLikeQuestion(g_query); }
     if (command) return false;
     return question || g_selected < 0;
 }
@@ -17996,19 +18020,32 @@ void ClearClipboardAll() {
 
 bool DibToClipImage(const std::vector<BYTE>& dib, ClipImage& out);
 // The picture on the clipboard (CF_DIB: what screenshots and image apps put there), as opaque top-down BGRA
-bool ReadClipboardImage(ClipImage& out) {
+bool ReadClipboardDib(std::vector<BYTE>& dib) {
     if (!IsClipboardFormatAvailable(CF_DIB)) return false;
     bool open = false;
     for (int i = 0; i < 5 && !(open = OpenClipboard(g_wnd) != 0); i++) Sleep(10);
     if (!open) return false;
-    std::vector<BYTE> dib;
     if (!ExcludedFromHistory())
         if (HANDLE data = GetClipboardData(CF_DIB)) {
             SIZE_T size = GlobalSize(data);
             if (const BYTE* p = (const BYTE*)GlobalLock(data)) { if (size >= sizeof(BITMAPINFOHEADER)) dib.assign(p, p + size); GlobalUnlock(data); }
         }
     CloseClipboard();
-    return DibToClipImage(dib, out);
+    return !dib.empty();
+}
+// A copied picture is compressed on a worker (a big screenshot can take a moment), then posted back to the launcher
+constexpr UINT WM_APP_CLIPIMAGE = WM_APP + 27;   // lParam: ClipImageJob* (the launcher takes it)
+struct ClipImageJob { std::vector<BYTE> dib; ClipImage image; double copiedAt = 0; bool ok = false; };
+std::vector<HANDLE> g_clipImageThreads;
+DWORD WINAPI ClipImageThread(void* param) {
+    std::unique_ptr<ClipImageJob> job((ClipImageJob*)param);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);   // (WIC)
+    job->ok = DibToClipImage(job->dib, job->image);
+    std::vector<BYTE>().swap(job->dib);
+    if (SUCCEEDED(com)) CoUninitialize();
+    HWND w = g_wnd;
+    if (w && PostMessageW(w, WM_APP_CLIPIMAGE, 0, (LPARAM)job.get())) job.release();
+    return 0;
 }
 // A CF_DIB block (any bit depth) as an opaque top-down picture
 // Pixels (top-down, opaque) as a PNG in memory, and back
@@ -20521,6 +20558,7 @@ bool ClipTabEmpty() { return g_clipHistory.empty() && !(g_settings.dropEnabled &
 
 constexpr UINT_PTR kTimerClipRetry = 10;
 int g_clipRetries;
+void ClipHistoryPut(const std::wstring& text, double copiedAt);
 void OnClipboardUpdate() {
     if (g_shown && g_settings.siri && g_siriTab == 2) StartFrames();   // the box can come out now
     if (!g_settings.clipEnabled) return;
@@ -20534,22 +20572,46 @@ void OnClipboardUpdate() {
     g_clipRetries = 0;
     if (g_clipReadResult == 2) return;   // marked as secret by the app that copied (passwords): not kept
     if (text.find_first_not_of(L" \t\r\n") == std::wstring::npos) {   // no text: a picture (a screenshot, an image copied or cut)?
-        ClipImage image;
-        if (!ReadClipboardImage(image)) return;   // (files, or nothing the history keeps)
-        std::wstring key;
-        for (auto& [k, v] : g_clipImages)
-            if (v.hash == image.hash && v.w == image.w && v.h == image.h) { key = k; break; }   // the same picture again: goes back to the top
-        if (key.empty()) {
-            static UINT seq;
-            key = std::wstring(1, kClipImageMark) + L"img:" + std::to_wstring(++seq);
-            g_clipImages[key] = std::move(image);
-        }
-        text = key;
+        auto* job = new ClipImageJob;
+        job->copiedAt = Now();
+        if (!ReadClipboardDib(job->dib)) { delete job; return; }   // (files, or nothing the history keeps)
+        std::erase_if(g_clipImageThreads, [](HANDLE h) {
+            if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+            CloseHandle(h);
+            return true;
+        });
+        if (HANDLE t = g_clipImageThreads.size() < 4 ? CreateThread(nullptr, 0, ClipImageThread, job, 0, nullptr) : nullptr) g_clipImageThreads.push_back(t);
+        else delete job;
+        return;   // (it joins the history when it's compressed: ClipImageReady)
     }
+    ClipHistoryPut(text, Now());
+}
+// A picture compressed by its worker: into the history, where it was copied (texts copied since stay above it)
+void ClipImageReady(ClipImageJob* done) {
+    std::unique_ptr<ClipImageJob> job(done);
+    if (!job->ok || !g_settings.clipEnabled) return;
+    std::wstring key;
+    for (auto& [k, v] : g_clipImages)
+        if (v.hash == job->image.hash && v.w == job->image.w && v.h == job->image.h) { key = k; break; }   // the same picture again: goes back to the top
+    if (key.empty()) {
+        static UINT seq;
+        key = std::wstring(1, kClipImageMark) + L"img:" + std::to_wstring(++seq);
+        g_clipImages[key] = std::move(job->image);
+    }
+    ClipHistoryPut(key, job->copiedAt);
+}
+// Something copied (a text, or a picture's key) at that time: at its place in the history, the newest first
+void ClipHistoryPut(const std::wstring& text, double copiedAt) {
     auto it = std::find(g_clipHistory.begin(), g_clipHistory.end(), text);
     if (it != g_clipHistory.end()) g_clipHistory.erase(it);
-    g_clipHistory.insert(g_clipHistory.begin(), text);
-    g_clipTimes[text] = Now();
+    size_t at = 0;
+    while (at < g_clipHistory.size()) {
+        auto t = g_clipTimes.find(g_clipHistory[at]);
+        if (t == g_clipTimes.end() || t->second <= copiedAt) break;
+        at++;
+    }
+    g_clipHistory.insert(g_clipHistory.begin() + at, text);
+    g_clipTimes[text] = copiedAt;
     // Only the newest pictures stay (each one can take megabytes)
     size_t pictures = 0, bytes = 0;   // (newest first: the older ones go past the count or the total size)
     for (size_t k = 0; k < g_clipHistory.size();) {
@@ -22109,15 +22171,18 @@ bool Listen(HANDLE stop) {
 }
 // The listener's thread: its own stop event comes as its parameter (it closes it), so a stopped thread never sees
 // the event of the next one
+std::atomic<bool> g_gaveUp{false};   // the listener ended after its restarts ran out (not because it couldn't start)
 DWORD WINAPI Thread(void* param) {
     HANDLE stop = (HANDLE)param;
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    for (int tries = 0; tries < 30; tries++) {   // (started again when its audio stops; not in a loop forever)
+    int tries = 0;
+    for (; tries < 30; tries++) {   // (started again when its audio stops; not in a loop forever)
         ULONGLONG began = GetTickCount64();
-        if (!Listen(stop)) break;
+        if (!Listen(stop)) break;   // (stopped, or it can't start: no English recognizer, no microphone)
         if (GetTickCount64() - began > 600000) tries = 0;   // (it listened a while: a sleep or a new microphone, not a fault)
         if (WaitForSingleObject(stop, 2000) == WAIT_OBJECT_0) break;
     }
+    if (tries >= 30) { g_gaveUp = true; Wh_Log(L"Hey Siri: stopped after many restarts; it starts again when the launcher opens"); }
     if (SUCCEEDED(com)) CoUninitialize();
     CloseHandle(stop);
     return 0;
@@ -22144,10 +22209,14 @@ void Join() {
     for (HANDLE h : g_stopped) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
     g_stopped.clear();
 }
-// On while the option (and the voice search) is: started or stopped to match (one that gave up is started again)
+// On while the option (and the voice search) is: started or stopped to match. A listener that gave up after its
+// restarts ran out is started again (one that ended because it can't start isn't: its warning was shown once)
 void Update() {
     ForgetEnded();
-    if (g_thread && WaitForSingleObject(g_thread, 0) == WAIT_OBJECT_0) { CloseHandle(g_thread); CloseHandle(g_stop); g_thread = g_stop = nullptr; }
+    if (g_thread && g_gaveUp && WaitForSingleObject(g_thread, 0) == WAIT_OBJECT_0) {
+        g_gaveUp = false;
+        CloseHandle(g_thread); CloseHandle(g_stop); g_thread = g_stop = nullptr;
+    }
     bool want = g_settings.voiceSearch && g_settings.heySiri;
     if (want == (g_thread != nullptr)) return;
     if (!want) { Stop(); return; }
@@ -25855,7 +25924,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_APP_VOICE: OnVoiceResult((VoiceResult*)lParam); return 0;
         case WM_APP_CHAT: OnChatReply((ChatReplyMsg*)lParam); return 0;
         case aitts::WM_APP_TTS: aitts::OnResult((aitts::Result*)lParam); return 0;
-        case docpv::WM_APP_DOCPLACE: docpv::PlacePending(); return 0;   // (the document previewer, placed after the frame)
+        case docpv::WM_APP_DOCPLACE: docpv::PlacePending(); return 0;
+        case WM_APP_CLIPIMAGE: ClipImageReady((ClipImageJob*)lParam); return 0;   // (a copied picture, compressed)   // (the document previewer, placed after the frame)
         case pdfpage::WM_APP_PDFPAGE: {   // a PDF's first page, made on a worker: an open preview of it shows it now
             std::wstring path = ((pdfpage::Page*)lParam)->path;
             if (!pdfpage::Took((pdfpage::Page*)lParam)) return 0;
@@ -26824,6 +26894,12 @@ DWORD WINAPI StartThread(void*) {
     quickaudio::CloseMeters(); g_qsFormat.Reset();
     for (HANDLE h : g_weatherThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }
     pdfpage::Free();   // (the PDF pages' workers: told to stop, then waited for)
+    for (HANDLE h : g_clipImageThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (copied pictures being compressed)
+    g_clipImageThreads.clear();
+    {
+        MSG im;
+        while (PeekMessageW(&im, nullptr, WM_APP_CLIPIMAGE, WM_APP_CLIPIMAGE, PM_REMOVE)) delete (ClipImageJob*)im.lParam;
+    }
     {
         MSG pm;
         while (PeekMessageW(&pm, nullptr, pdfpage::WM_APP_PDFPAGE, pdfpage::WM_APP_PDFPAGE, PM_REMOVE)) delete (pdfpage::Page*)pm.lParam;
