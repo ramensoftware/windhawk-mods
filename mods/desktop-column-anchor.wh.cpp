@@ -232,9 +232,10 @@ constexpr ULONGLONG kRecentRemovedKnownTtlMs = 2000;
 constexpr ULONGLONG kAnchoredGuardTtlMs = 4000;
 constexpr ULONGLONG kViewRefreshWindowMs = 2000;
 constexpr ULONGLONG kViewIncompleteDeferMaxMs = 1500;
-constexpr UINT kPendingFlushIntervalMs = 250;
-constexpr UINT kGuardCheckIntervalMs = 80;
+constexpr UINT kPendingFlushIntervalMs = 50;
+constexpr UINT kGuardCheckIntervalMs = 40;
 constexpr UINT kViewRefreshRetryMs = 150;
+constexpr ULONGLONG kActiveDragSessionTtlMs = 30000;
 constexpr int kAnchoredGuardMaxReasserts = 10;
 constexpr int kMaxReattachRetries = 60;
 
@@ -247,6 +248,9 @@ constexpr UINT WM_APP_REEDIT_ITEM = WM_APP + 106;
 // Verified COM vtable indices (0-based) against Windows SDK / MinGW headers:
 // - IDropTarget (oleidl.h): QueryInterface(0), AddRef(1), Release(2),
 //   DragEnter(3), DragOver(4), DragLeave(5), Drop(6)
+constexpr size_t kVtblIdx_IDropTarget_DragEnter = 3;
+constexpr size_t kVtblIdx_IDropTarget_DragOver = 4;
+constexpr size_t kVtblIdx_IDropTarget_DragLeave = 5;
 constexpr size_t kVtblIdx_IDropTarget_Drop = 6;
 // - IShellView (shobjidl.h): IUnknown(0..2), IOleWindow(3..4),
 //   TranslateAccelerator(5), EnableModeless(6), UIActivate(7), Refresh(8),
@@ -495,11 +499,26 @@ bool g_hasContextMenuPt = false;
 bool g_lastContextMenuOnBackground = false;
 bool g_inDesktopContextMenu = false;
 bool g_contextMenuPendingClose = false;
+void* g_activeDesktopDragTarget = nullptr;
+void* g_activeDesktopDragDataObj = nullptr;
+ULONGLONG g_activeDesktopDragTick = 0;
+bool g_activeDesktopDragHasMouseBtn = false;
+std::atomic<int> g_activeDragDropCount{0};
 
 thread_local bool g_inSelfPositioning = false;
 thread_local bool g_inPrePaintSync = false;
 
 // Original function pointers for Windhawk hooks.
+using DragEnterFn = HRESULT(STDMETHODCALLTYPE*)(IDropTarget* pThis,
+                                                IDataObject* pDataObj,
+                                                DWORD grfKeyState,
+                                                POINTL pt,
+                                                DWORD* pdwEffect);
+using DragOverFn = HRESULT(STDMETHODCALLTYPE*)(IDropTarget* pThis,
+                                               DWORD grfKeyState,
+                                               POINTL pt,
+                                               DWORD* pdwEffect);
+using DragLeaveFn = HRESULT(STDMETHODCALLTYPE*)(IDropTarget* pThis);
 using DropFn = HRESULT(STDMETHODCALLTYPE*)(IDropTarget* pThis,
                                            IDataObject* pDataObj,
                                            DWORD grfKeyState,
@@ -532,6 +551,18 @@ using SHDoDragDropFn = HRESULT(WINAPI*)(HWND hwnd,
                                         DWORD* pdwEffect);
 
 constexpr size_t kMaxDropHookSlots = 4;
+DragEnterFn g_origDragEnterSlots[kMaxDropHookSlots] = {};
+void* g_hookedDragEnterAddrs[kMaxDropHookSlots] = {};
+size_t g_dragEnterHookSlotCount = 0;
+
+DragOverFn g_origDragOverSlots[kMaxDropHookSlots] = {};
+void* g_hookedDragOverAddrs[kMaxDropHookSlots] = {};
+size_t g_dragOverHookSlotCount = 0;
+
+DragLeaveFn g_origDragLeaveSlots[kMaxDropHookSlots] = {};
+void* g_hookedDragLeaveAddrs[kMaxDropHookSlots] = {};
+size_t g_dragLeaveHookSlotCount = 0;
+
 DropFn g_origDropSlots[kMaxDropHookSlots] = {};
 void* g_hookedDropAddrs[kMaxDropHookSlots] = {};
 bool g_dropHookIsDesktopView[kMaxDropHookSlots] = {};
@@ -619,27 +650,17 @@ bool IsTemporaryFileName(const std::wstring& nameLower) {
     if (nameLower.empty()) {
         return true;
     }
-    // Office / WPS lock & temp files
+    // Ignore editor lock / atomic-save scratch files (e.g. Office/WPS ~$* and
+    // ~WRLxxxx.tmp), while allowing visible download/Save-As staging files
+    // (.crdownload, .part, .download, non-tilde .tmp, etc.) to be anchored
+    // directly into the target column on first appearance so they never appear
+    // in the default column first and jump seconds later upon rename.
     if (nameLower.rfind(L"~$", 0) == 0 || nameLower.rfind(L".~", 0) == 0) {
         return true;
     }
-    static const wchar_t* const kTempSuffixes[] = {
-        L".tmp",
-        L".temp",
-        L".crdownload",
-        L".part",
-        L".partial",
-        L".download",
-        L".opdownload",
-        L".!ut",
-        L".!qb",
-        L".filepart",
-        L".aria2",
-    };
-    for (const wchar_t* suffix : kTempSuffixes) {
-        if (EndsWith(nameLower, suffix)) {
-            return true;
-        }
+    if (nameLower[0] == L'~' &&
+        (EndsWith(nameLower, L".tmp") || EndsWith(nameLower, L".temp"))) {
+        return true;
     }
     return false;
 }
@@ -1563,19 +1584,175 @@ void RecordDroppedDataObject(IDataObject* pDataObj,
     }
 }
 
+void ClearBackgroundContextMenuState() {
+    std::lock_guard<std::mutex> lock(g_excludeMutex);
+    g_lastContextMenuOnBackground = false;
+    g_hasContextMenuPt = false;
+    g_inDesktopContextMenu = false;
+    g_contextMenuPendingClose = false;
+    g_lastContextMenuTick = 0;
+}
+
+bool HasAnyMouseButtonDown(DWORD grfKeyState) {
+    if ((grfKeyState & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON)) != 0) {
+        return true;
+    }
+    return (GetAsyncKeyState(VK_LBUTTON) < 0) ||
+           (GetAsyncKeyState(VK_RBUTTON) < 0) ||
+           (GetAsyncKeyState(VK_MBUTTON) < 0);
+}
+
+void RecordDesktopDragEnterOrOver(IDropTarget* pThis,
+                                  IDataObject* pDataObj,
+                                  DWORD grfKeyState,
+                                  bool isEnter) {
+    if (!pThis || !IsKnownDesktopViewDropTarget(pThis)) {
+        return;
+    }
+    bool hasMouseBtn =
+        HasAnyMouseButtonDown(grfKeyState) ||
+        (g_activeDragDropCount.load(std::memory_order_acquire) > 0);
+    ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(g_excludeMutex);
+    if (hasMouseBtn) {
+        g_activeDesktopDragTarget = pThis;
+        if (isEnter) {
+            g_activeDesktopDragDataObj = pDataObj;
+        }
+        g_activeDesktopDragTick = now;
+        g_activeDesktopDragHasMouseBtn = true;
+    } else if (isEnter && g_activeDesktopDragTarget == pThis) {
+        g_activeDesktopDragTarget = nullptr;
+        g_activeDesktopDragDataObj = nullptr;
+        g_activeDesktopDragTick = 0;
+        g_activeDesktopDragHasMouseBtn = false;
+    }
+}
+
+void RecordDesktopDragLeave(IDropTarget* pThis) {
+    if (!pThis) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_excludeMutex);
+    if (g_activeDesktopDragTarget == pThis) {
+        g_activeDesktopDragTarget = nullptr;
+        g_activeDesktopDragDataObj = nullptr;
+        g_activeDesktopDragTick = 0;
+        g_activeDesktopDragHasMouseBtn = false;
+    }
+}
+
+bool ConsumeRealDesktopDragForDrop(IDropTarget* pThis, IDataObject* pDataObj) {
+    bool inProcessDrag =
+        g_activeDragDropCount.load(std::memory_order_acquire) > 0;
+    ULONGLONG now = GetTickCount64();
+    bool hasRealDragSession = false;
+    {
+        std::lock_guard<std::mutex> lock(g_excludeMutex);
+        hasRealDragSession =
+            g_activeDesktopDragHasMouseBtn &&
+            g_activeDesktopDragTarget == pThis &&
+            g_activeDesktopDragTick != 0 && now >= g_activeDesktopDragTick &&
+            (now - g_activeDesktopDragTick) <= kActiveDragSessionTtlMs &&
+            (g_activeDesktopDragDataObj == nullptr ||
+             g_activeDesktopDragDataObj == pDataObj);
+        if (g_activeDesktopDragTarget == pThis) {
+            g_activeDesktopDragTarget = nullptr;
+            g_activeDesktopDragDataObj = nullptr;
+            g_activeDesktopDragTick = 0;
+            g_activeDesktopDragHasMouseBtn = false;
+        }
+    }
+    if (inProcessDrag || hasRealDragSession) {
+        return true;
+    }
+    return false;
+}
+
+HRESULT HandleDragEnterHookSlot(size_t slot,
+                                IDropTarget* pThis,
+                                IDataObject* pDataObj,
+                                DWORD grfKeyState,
+                                POINTL pt,
+                                DWORD* pdwEffect) {
+    if (!g_unloading.load()) {
+        RecordDesktopDragEnterOrOver(pThis, pDataObj, grfKeyState,
+                                     /*isEnter=*/true);
+    }
+    return g_origDragEnterSlots[slot](pThis, pDataObj, grfKeyState, pt,
+                                      pdwEffect);
+}
+
+HRESULT HandleDragOverHookSlot(size_t slot,
+                               IDropTarget* pThis,
+                               DWORD grfKeyState,
+                               POINTL pt,
+                               DWORD* pdwEffect) {
+    if (!g_unloading.load()) {
+        RecordDesktopDragEnterOrOver(pThis, nullptr, grfKeyState,
+                                     /*isEnter=*/false);
+    }
+    return g_origDragOverSlots[slot](pThis, grfKeyState, pt, pdwEffect);
+}
+
+HRESULT HandleDragLeaveHookSlot(size_t slot, IDropTarget* pThis) {
+    if (!g_unloading.load()) {
+        RecordDesktopDragLeave(pThis);
+    }
+    return g_origDragLeaveSlots[slot](pThis);
+}
+
 HRESULT HandleDropHookSlot(size_t slot,
                            IDropTarget* pThis,
                            IDataObject* pDataObj,
                            DWORD grfKeyState,
                            POINTL pt,
                            DWORD* pdwEffect) {
-    if (!g_unloading.load() && IsDesktopDropInvocation(slot, pThis, pt)) {
-        Wh_Log(L"Desktop IDropTarget::Drop[slot %zu] at (%ld, %ld)", slot, pt.x,
-               pt.y);
-        RecordDroppedDataObject(pDataObj, /*updateBurstWindow=*/true,
-                                kDropExcludeTtlMs, L"IDropTarget::Drop");
+    if (!g_unloading.load()) {
+        bool isKnownViewTarget = IsKnownDesktopViewDropTarget(pThis);
+        bool isDesktopDrop = IsDesktopDropInvocation(slot, pThis, pt);
+        bool isRealDrag = ConsumeRealDesktopDragForDrop(pThis, pDataObj);
+        if (isDesktopDrop && isRealDrag) {
+            Wh_Log(L"Desktop IDropTarget::Drop[slot %zu] real drag at (%ld, %ld)",
+                   slot, pt.x, pt.y);
+            RecordDroppedDataObject(pDataObj, /*updateBurstWindow=*/true,
+                                    kDropExcludeTtlMs, L"IDropTarget::Drop");
+        } else if (isKnownViewTarget || isDesktopDrop) {
+            // Paste (Ctrl+V or right-click Paste) and programmatic
+            // SHSimulateDrop invoke IDropTarget::Drop without a real mouse
+            // drag session. Do not exclude these items, and clear background
+            // context-menu state so right-click Paste anchors immediately.
+            ClearBackgroundContextMenuState();
+            Wh_Log(
+                L"Desktop IDropTarget::Drop[slot %zu] treated as paste/simulated "
+                L"drop at (%ld, %ld); anchoring enabled",
+                slot, pt.x, pt.y);
+        }
     }
     return g_origDropSlots[slot](pThis, pDataObj, grfKeyState, pt, pdwEffect);
+}
+
+template <size_t Slot>
+HRESULT STDMETHODCALLTYPE DragEnter_HookSlot(IDropTarget* pThis,
+                                             IDataObject* pDataObj,
+                                             DWORD grfKeyState,
+                                             POINTL pt,
+                                             DWORD* pdwEffect) {
+    return HandleDragEnterHookSlot(Slot, pThis, pDataObj, grfKeyState, pt,
+                                   pdwEffect);
+}
+
+template <size_t Slot>
+HRESULT STDMETHODCALLTYPE DragOver_HookSlot(IDropTarget* pThis,
+                                            DWORD grfKeyState,
+                                            POINTL pt,
+                                            DWORD* pdwEffect) {
+    return HandleDragOverHookSlot(Slot, pThis, grfKeyState, pt, pdwEffect);
+}
+
+template <size_t Slot>
+HRESULT STDMETHODCALLTYPE DragLeave_HookSlot(IDropTarget* pThis) {
+    return HandleDragLeaveHookSlot(Slot, pThis);
 }
 
 template <size_t Slot>
@@ -1588,12 +1765,66 @@ HRESULT STDMETHODCALLTYPE Drop_HookSlot(IDropTarget* pThis,
                               pdwEffect);
 }
 
+constexpr DragEnterFn kDragEnterHookThunks[kMaxDropHookSlots] = {
+    DragEnter_HookSlot<0>,
+    DragEnter_HookSlot<1>,
+    DragEnter_HookSlot<2>,
+    DragEnter_HookSlot<3>,
+};
+
+constexpr DragOverFn kDragOverHookThunks[kMaxDropHookSlots] = {
+    DragOver_HookSlot<0>,
+    DragOver_HookSlot<1>,
+    DragOver_HookSlot<2>,
+    DragOver_HookSlot<3>,
+};
+
+constexpr DragLeaveFn kDragLeaveHookThunks[kMaxDropHookSlots] = {
+    DragLeave_HookSlot<0>,
+    DragLeave_HookSlot<1>,
+    DragLeave_HookSlot<2>,
+    DragLeave_HookSlot<3>,
+};
+
 constexpr DropFn kDropHookThunks[kMaxDropHookSlots] = {
     Drop_HookSlot<0>,
     Drop_HookSlot<1>,
     Drop_HookSlot<2>,
     Drop_HookSlot<3>,
 };
+
+template <typename FnType>
+bool RegisterUniqueVtblHook(void* targetAddr,
+                            void* (&hookedAddrs)[kMaxDropHookSlots],
+                            FnType (&origSlots)[kMaxDropHookSlots],
+                            const FnType (&thunks)[kMaxDropHookSlots],
+                            size_t& slotCount,
+                            PCWSTR methodName,
+                            PCWSTR label) {
+    if (!targetAddr || slotCount >= kMaxDropHookSlots) {
+        return false;
+    }
+    std::wstring modName;
+    if (IsAddressInComProxyModule(targetAddr, &modName)) {
+        return false;
+    }
+    for (size_t i = 0; i < slotCount; ++i) {
+        if (hookedAddrs[i] == targetAddr) {
+            return false;
+        }
+    }
+    size_t slot = slotCount;
+    auto targetFn = reinterpret_cast<FnType>(targetAddr);
+    if (WindhawkUtils::SetFunctionHook(targetFn, thunks[slot],
+                                       &origSlots[slot])) {
+        hookedAddrs[slot] = targetAddr;
+        slotCount++;
+        Wh_Log(L"Hooked IDropTarget::%ls [%ls] in %ls at %p (slot %zu)",
+               methodName, label, modName.c_str(), targetAddr, slot);
+        return true;
+    }
+    return false;
+}
 
 bool RegisterUniqueDropHook(IDropTarget* pDropTarget,
                             PCWSTR label,
@@ -1605,16 +1836,41 @@ bool RegisterUniqueDropHook(IDropTarget* pDropTarget,
     if (!vtbl) {
         return false;
     }
+
+    bool anyHooked = false;
+    if (isDesktopViewDrop) {
+        if (RegisterUniqueVtblHook(vtbl[kVtblIdx_IDropTarget_DragEnter],
+                                   g_hookedDragEnterAddrs, g_origDragEnterSlots,
+                                   kDragEnterHookThunks,
+                                   g_dragEnterHookSlotCount, L"DragEnter",
+                                   label)) {
+            anyHooked = true;
+        }
+        if (RegisterUniqueVtblHook(vtbl[kVtblIdx_IDropTarget_DragOver],
+                                   g_hookedDragOverAddrs, g_origDragOverSlots,
+                                   kDragOverHookThunks, g_dragOverHookSlotCount,
+                                   L"DragOver", label)) {
+            anyHooked = true;
+        }
+        if (RegisterUniqueVtblHook(vtbl[kVtblIdx_IDropTarget_DragLeave],
+                                   g_hookedDragLeaveAddrs, g_origDragLeaveSlots,
+                                   kDragLeaveHookThunks,
+                                   g_dragLeaveHookSlotCount, L"DragLeave",
+                                   label)) {
+            anyHooked = true;
+        }
+    }
+
     void* targetAddr = vtbl[kVtblIdx_IDropTarget_Drop];
     if (!targetAddr) {
-        return false;
+        return anyHooked;
     }
 
     std::wstring modName;
     if (IsAddressInComProxyModule(targetAddr, &modName)) {
         Wh_Log(L"Skip hooking COM proxy Drop for [%ls] in %ls (%p)", label,
                modName.c_str(), targetAddr);
-        return false;
+        return anyHooked;
     }
 
     for (size_t i = 0; i < g_dropHookSlotCount; ++i) {
@@ -1625,7 +1881,7 @@ bool RegisterUniqueDropHook(IDropTarget* pDropTarget,
             }
             Wh_Log(L"Drop for [%ls] shares already-hooked addr %p (slot %zu)",
                    label, targetAddr, i);
-            return false;
+            return anyHooked;
         }
     }
 
@@ -1644,13 +1900,18 @@ bool RegisterUniqueDropHook(IDropTarget* pDropTarget,
                isDesktopViewDrop ? 1 : 0);
         return true;
     }
-    return false;
+    return anyHooked;
 }
 
 class InFlightDragScope {
    public:
     explicit InFlightDragScope(IDataObject* pDataObj) {
-        if (g_unloading.load() || !pDataObj) {
+        if (g_unloading.load()) {
+            return;
+        }
+        g_activeDragDropCount.fetch_add(1, std::memory_order_acq_rel);
+        counted_ = true;
+        if (!pDataObj) {
             return;
         }
         ExtractNamesFromDataObject(pDataObj, rawNames_, /*allowHdrop=*/false);
@@ -1669,6 +1930,9 @@ class InFlightDragScope {
     }
 
     ~InFlightDragScope() {
+        if (counted_) {
+            g_activeDragDropCount.fetch_sub(1, std::memory_order_acq_rel);
+        }
         if (keys_.empty()) {
             return;
         }
@@ -1701,6 +1965,7 @@ class InFlightDragScope {
     }
 
    private:
+    bool counted_ = false;
     std::vector<std::wstring> rawNames_;
     std::vector<std::wstring> keys_;
 };
@@ -3472,10 +3737,12 @@ void SyncDesktopAndAnchorNewItems(bool fromPrePaint) {
     // If a desktop refresh is mid-repopulation (some known items still on disk
     // have not returned to the view yet), defer anchoring genuinely new items
     // briefly so occupiedPositions reflects the complete desktop layout.
+    // Only defer during an explicit refresh or when multiple items are missing,
+    // so a single non-viewable disk entry never delays normal file saves.
     bool deferForIncompleteView =
         viewIncomplete &&
         (refreshActive ||
-         (g_viewIncompleteStartTick != 0 &&
+         (missingStillOnDiskCount >= 3 && g_viewIncompleteStartTick != 0 &&
           now >= g_viewIncompleteStartTick &&
           (now - g_viewIncompleteStartTick) <= kViewIncompleteDeferMaxMs));
     if (deferForIncompleteView) {
@@ -3972,6 +4239,12 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd,
                                              DWORD_PTR dwRefData) {
     if (!g_unloading.load()) {
         switch (uMsg) {
+            case WM_ERASEBKGND: {
+                if (g_pendingAnchorCheck.load(std::memory_order_acquire)) {
+                    PrePaintSyncDesktopIfNeeded(hWnd);
+                }
+                break;
+            }
             case WM_PAINT:
             case WM_PRINTCLIENT: {
                 PrePaintSyncDesktopIfNeeded(hWnd);
@@ -4027,6 +4300,9 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd,
                     ExtendAnchoredGuardsForRefresh();
                     MarkDesktopViewRefresh();
                 } else {
+                    if (wParam == 'V' && (GetKeyState(VK_CONTROL) & 0x8000)) {
+                        ClearBackgroundContextMenuState();
+                    }
                     ClearAnchoredGuards();
                 }
                 break;
@@ -4763,6 +5039,13 @@ void CleanupOnDesktopThread(HWND hMsgWnd) {
     g_lvDropTargetPtr.store(nullptr);
     g_defViewDropTargetPtr.store(nullptr);
     g_desktopDropTargetPtr.store(nullptr);
+    {
+        std::lock_guard<std::mutex> lock(g_excludeMutex);
+        g_activeDesktopDragTarget = nullptr;
+        g_activeDesktopDragDataObj = nullptr;
+        g_activeDesktopDragTick = 0;
+        g_activeDesktopDragHasMouseBtn = false;
+    }
     g_lastObservedLvCount = -1;
     g_pendingAnchorCheck.store(false, std::memory_order_release);
     g_syncQueued.store(false, std::memory_order_release);
