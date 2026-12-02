@@ -14481,11 +14481,14 @@ TaskbarEdge WINAPI GetCurrentTaskbarEdge_Hook(void* pThis, TaskbarEdge edge) {
 std::atomic<bool> g_startMenuDllHooked = false;
 
 bool HookStartMenuDll(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    // StartMenu.dll
+    WindhawkUtils::SYMBOL_HOOK startMenuDllHooks[] = {
         {{LR"(private: enum winrt::StartMenu::implementation::DockedAnimationTypes::TaskbarEdge __cdecl winrt::StartMenu::implementation::StartBlendedFlexFrame::GetCurrentTaskbarEdge(enum winrt::StartMenu::implementation::DockedAnimationTypes::TaskbarEdge))"},
          &GetCurrentTaskbarEdge_Original, GetCurrentTaskbarEdge_Hook},
     };
-    if (WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) return true;
+    if (WindhawkUtils::HookSymbols(module, startMenuDllHooks, ARRAYSIZE(startMenuDllHooks))) {
+        return true;
+    }
     Wh_Log(L"Not hooked, so Start uses the taskbar edge Windows gives it");
     return false;
 }
