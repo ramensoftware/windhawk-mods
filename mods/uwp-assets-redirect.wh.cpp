@@ -14,7 +14,7 @@
 // @include         RuntimeBroker.exe
 // @include         Taskmgr.exe
 // @include         RetroBar.exe
-// @compilerOptions -lcomctl32 -lole32 -loleaut32 -lgdiplus -lgdi32
+// @compilerOptions -lcomctl32 -lole32 -loleaut32 -lgdiplus -lgdi32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -245,6 +245,9 @@ You can contribute to the mod development by opening a pull request [here](https
 #include <Aclapi.h>
 #include <sddl.h>
 #include <winrt/base.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.Management.Deployment.h>
 #include <comutil.h>
 #include <shldisp.h>
 #include <gdiplus.h>
@@ -1038,6 +1041,71 @@ constexpr auto g_normalize_path_base_path = L"C:\\Windows\\System32\\";
 
 void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirections) {
 
+    bool windows_apps_package_paths_initialized = false;
+    std::unordered_map<std::wstring, std::wstring> windows_apps_package_paths;
+
+    const auto find_windows_apps_bundle_folder = [&](const std::wstring& bundles_root, const std::wstring& app_bundle) -> std::wstring {
+
+        if (!windows_apps_package_paths_initialized) {
+
+            windows_apps_package_paths_initialized = true;
+
+            HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            bool initialized = SUCCEEDED(result);
+
+            try {
+
+                winrt::Windows::Management::Deployment::PackageManager package_manager;
+                auto packages = package_manager.FindPackagesForUser(L"");
+
+                std::error_code error_code;
+
+                for (const auto& package : packages) {
+
+                    try {
+
+                        if (package.IsFramework() || package.IsResourcePackage()) {
+                            continue;
+                        }
+
+                        winrt::hstring installed_path_hstr = package.InstalledPath();
+                        std::wstring installed_path(installed_path_hstr.c_str(), installed_path_hstr.size());
+
+                        if (!std::filesystem::exists(std::filesystem::path(installed_path) / L"AppxManifest.xml", error_code)) {
+                            continue;
+                        }
+
+                        winrt::hstring name_hstr = package.Id().Name();
+                        std::wstring key(name_hstr.c_str(), name_hstr.size());
+
+                        windows_apps_package_paths.try_emplace(std::move(key), std::move(installed_path));
+
+                    } catch (const winrt::hresult_error&) {
+                        continue;
+                    }
+
+                }
+
+            } catch (const winrt::hresult_error& ex) {
+                Wh_Log(L"Failed to enumerate user packages via PackageManager: 0x%08X", static_cast<uint32_t>(ex.code()));
+            }
+
+            if (initialized) {
+                CoUninitialize();
+            }
+
+        }
+
+        auto it = windows_apps_package_paths.find(app_bundle);
+
+        if (it != windows_apps_package_paths.end() && it->second.starts_with(bundles_root)) {
+            return it->second;
+        }
+
+        return L"";
+
+    };
+
     auto normalize_path = [](std::wstring path, std::wstring base_path = g_normalize_path_base_path) -> std::wstring {
 
         // ### Expand environment strings like %ProgramFiles%
@@ -1086,9 +1154,9 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
 
     };
 
-    auto add_bundle_redirection = [&redirections, normalize_path](std::wstring bundles_root, std::wstring bundle, std::wstring redirect, std::filesystem::path theme_folder = g_normalize_path_base_path) {
+    auto add_bundle_redirection = [&redirections, normalize_path, &find_windows_apps_bundle_folder](std::wstring bundles_root, std::wstring bundle, std::wstring redirect, std::filesystem::path theme_folder = g_normalize_path_base_path) {
 
-        const auto deduct_bundle = [](std::wstring bundles_root, std::wstring bundle, std::wstring& bundle_id, std::wstring& assets_folder, std::filesystem::path& assets_folder_path) {
+        const auto deduct_bundle = [&find_windows_apps_bundle_folder](std::wstring bundles_root, std::wstring bundle, std::wstring& bundle_id, std::wstring& assets_folder, std::filesystem::path& assets_folder_path) {
 
             const auto get_assets_folder = [](const std::wstring& appx_manifest) -> std::wstring {
 
@@ -1135,7 +1203,11 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
 
             };
 
-            const auto find_bundle_folder = [](const std::wstring& bundles_root, const std::wstring& app_bundle) -> std::wstring {
+            const auto find_bundle_folder = [&find_windows_apps_bundle_folder](const std::wstring& bundles_root, const std::wstring& app_bundle) -> std::wstring {
+
+                if (_wcsicmp(bundles_root.c_str(), L"C:\\Program Files\\WindowsApps") == 0) {
+                    return find_windows_apps_bundle_folder(bundles_root, app_bundle);
+                }
 
                 std::error_code error_code;
 
@@ -2390,156 +2462,11 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
 
 }
 
-std::atomic<HWND> g_ownership_prompt;
-
-constexpr WCHAR g_ownership_prompt_title[] = L"UWP Assets Redirect - Windhawk";
-constexpr WCHAR g_ownership_prompt_header[] = L"Access required";
-constexpr WCHAR g_ownership_prompt_body[] =
-    L"To work properly, UWP Assets Redirect requires permission to access certain system-protected locations.\n"
-    L"\n"
-    L"To continue, click on \"Allow\" and respond to the UAC prompt.";
-
-constexpr WCHAR g_ownership_command[] =
-    LR"(powershell -NoProfile -WindowStyle minimized Start-Process -Wait -FilePath cmd -Verb RunAs -ArgumentList ')"
-
-    LR"(/c title "UWP Assets Redirect - Windhawk")"
-    LR"(& echo Updating permissions, please wait...)"
-    LR"(& takeown /F \"C:\Program Files\WindowsApps\" /A)"
-    LR"(& icacls \"C:\Program Files\WindowsApps\" /grant \"%COMPUTERNAME%\%USERNAME%:(R)\"')";
-
-void CheckWindowsAppsOwner() {
-
-    const auto is_owner_administrators = [](std::wstring folder_path) -> BOOL {
-
-        PSECURITY_DESCRIPTOR security_descriptor = nullptr;
-        PSID owner_sid = nullptr;
-
-        DWORD result = GetNamedSecurityInfoW(
-            folder_path.c_str(),
-            SE_FILE_OBJECT,
-            OWNER_SECURITY_INFORMATION,
-            &owner_sid,
-            nullptr,
-            nullptr,
-            nullptr,
-            &security_descriptor
-        );
-
-        if (result != ERROR_SUCCESS) {
-            if(security_descriptor) {
-                LocalFree(security_descriptor);
-            }
-            return false;
-        }
-
-        SID_IDENTIFIER_AUTHORITY nt_authority_sid = SECURITY_NT_AUTHORITY;
-        PSID administrators_sid = nullptr;
-
-        WINBOOL allocation_result = AllocateAndInitializeSid(
-            &nt_authority_sid,
-            2,
-            SECURITY_BUILTIN_DOMAIN_RID,
-            DOMAIN_ALIAS_RID_ADMINS,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            &administrators_sid
-        );
-
-        if (!allocation_result) {
-            LocalFree(security_descriptor);
-            return false;
-        }
-
-        BOOL is_owner_adminstators = EqualSid(owner_sid, administrators_sid);
-
-        FreeSid(administrators_sid);
-        LocalFree(security_descriptor);
-
-        return is_owner_adminstators;
-
-    };
-
-    if(is_owner_administrators(L"C:\\Program Files\\WindowsApps")) {
-        return;
-    }
-
-    Wh_Log(L"WindowsApps folder not owned by Administrators group. This will prevent reads, asking permissions...");
-
-    static decltype(&TaskDialogIndirect) pTaskDialogIndirect = []() {
-        HMODULE hComctl32 = LoadLibraryEx(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!hComctl32) {
-            Wh_Log(L"Failed to load comctl32.dll");
-            return (decltype(&TaskDialogIndirect)) nullptr;
-        }
-        return (decltype(&TaskDialogIndirect)) GetProcAddress(hComctl32, "TaskDialogIndirect");
-    }();
-
-    if(!pTaskDialogIndirect) {
-        return;
-    }
-
-    TASKDIALOG_BUTTON buttons[] = {
-        {IDYES, L"Allow"},
-        {IDCANCEL, L"Cancel"}
-    };
-
-    TASKDIALOGCONFIG promptDialogConfig {
-        .cbSize = sizeof(promptDialogConfig),
-        .dwFlags = TDF_ALLOW_DIALOG_CANCELLATION,
-        .dwCommonButtons = 0,
-
-        .pszWindowTitle = g_ownership_prompt_title,
-        .pszMainIcon = TD_WARNING_ICON,
-        .pszMainInstruction = g_ownership_prompt_header,
-        .pszContent = g_ownership_prompt_body,
-
-        .cButtons = ARRAYSIZE(buttons),
-        .pButtons = buttons,
-
-        .pfCallback = [](HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LONG_PTR lpRefData) WINAPI -> HRESULT {
-            switch (msg) {
-                case TDN_CREATED:
-                    g_ownership_prompt = hwnd;
-                    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-                    SendMessage(hwnd, TDM_SET_BUTTON_ELEVATION_REQUIRED_STATE, IDYES, TRUE);
-                    break;
-
-                case TDN_DESTROYED:
-                    g_ownership_prompt = nullptr;
-                    break;
-            }
-            return S_OK;
-        },
-    };
-
-    int button;
-    if (SUCCEEDED(pTaskDialogIndirect(&promptDialogConfig, &button, nullptr, nullptr)) && button == IDYES) {
-        WCHAR commandLine[ARRAYSIZE(g_ownership_command)];
-        memcpy(commandLine, g_ownership_command, sizeof(g_ownership_command));
-        STARTUPINFO si = {
-            .cb = sizeof(si),
-        };
-        PROCESS_INFORMATION pi{};
-        if (CreateProcess(nullptr, commandLine, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-            WaitForSingleObject(pi.hProcess, INFINITE);
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
-        }
-    }
-
-}
-
 void LoadSettings() {
 
     std::unordered_map<std::wstring, std::wstring> redirections;
 
     if(IsSessionCoordinator()) {
-
-        CheckWindowsAppsOwner();
 
         LoadRedirections(redirections);
         write_redirections_cache(redirections);
