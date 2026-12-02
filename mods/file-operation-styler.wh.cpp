@@ -13589,6 +13589,12 @@ namespace
                 allowDeletingDestructor,
             },
             {
+                {LR"(public: virtual void * __cdecl OperationTileElement::`scalar deleting destructor'(unsigned int))"},
+                &targets->operationTileDeletingDestructor,
+                nullptr,
+                true,
+            },
+            {
                 {LR"(private: void __cdecl COperationStatusTile::_RefreshDisplayProgress(unsigned __int64,unsigned __int64))"},
                 &targets->refreshDisplayProgress,
                 nullptr,
@@ -13662,27 +13668,11 @@ namespace
             targets->operationTileDestructor = nullptr;
         }
 #endif
-        if (!targets->operationTileDestructor)
+        if (!targets->operationTileDestructor &&
+            (!allowDeletingDestructor || !targets->operationTileDeletingDestructor))
         {
-            // The verified x64 LTSC image uses this exact public in the tile
-            // vtable. It calls the DirectUI base destructor on the same this
-            // pointer, uses flags bit 0 for deallocation, and returns this.
-            // shell32.dll
-            const WindhawkUtils::SYMBOL_HOOK deletingDestructor{
-                {LR"(??_GOperationTileElement@@UEAAPEAXI@Z)"},
-                &targets->operationTileDeletingDestructor,
-                nullptr,
-                false,
-            };
-            const WH_HOOK_SYMBOLS_OPTIONS options{
-                sizeof(WH_HOOK_SYMBOLS_OPTIONS), nullptr, TRUE, nullptr};
-            if (!WindhawkUtils::HookSymbols(shell32, &deletingDestructor, 1,
-                                            &options) ||
-                !targets->operationTileDeletingDestructor)
-            {
-                Wh_Log(L"Skin setup failed: verified tile deleting destructor unresolved");
-                return false;
-            }
+            Wh_Log(L"Skin setup failed: verified tile deleting destructor unresolved");
+            return false;
         }
 
         return true;
