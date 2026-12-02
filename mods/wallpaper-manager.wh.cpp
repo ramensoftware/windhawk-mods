@@ -134,26 +134,25 @@ Press **`C`** in the picker to open the **SubCut Subject Editor**:
 - **`Enter`:** Save and apply.
 
 > **Optional ONNX model download & storage:**
-> - **Default offline behavior:** Auto-downloading is **off by default**
->   (**Allow downloading SubCut ONNX model** = `false`). Without a `.onnx`
->   file on disk, **Ink** and **Dust** use the built-in Pure C++ detector with
->   zero network requests.
-> - **When enabled:** If you enable **Allow downloading SubCut ONNX model**,
->   keep **Subject cutout model path** set to `subcut_int8.onnx` (inside
->   Windhawk's mod storage folder via `Wh_GetModStoragePath`), and Windows'
->   `onnxruntime.dll` is present, the mod downloads `subcut_int8.onnx` (~7.7 MB)
->   over HTTPS from Hugging Face (`huggingface.co/SDeepak/SubCut`, pinned to
->   commit `f5c5bdaccad85040898254d5272be03f9c9f5e4d`) and verifies its
->   SHA-256 digest
+> - **What is downloaded & from where:** When **Allow downloading SubCut
+>   ONNX model** is enabled (`true` by default), **Subject cutout model path**
+>   uses `subcut_int8.onnx` (inside Windhawk's mod storage folder via
+>   `Wh_GetModStoragePath`), and Windows' `onnxruntime.dll` is present, the mod
+>   downloads `subcut_int8.onnx` (~7.7 MB) once over HTTPS from Hugging Face
+>   (`huggingface.co/SDeepak/SubCut`, pinned to commit
+>   `f5c5bdaccad85040898254d5272be03f9c9f5e4d`) and verifies its SHA-256 digest
 >   (`81b913eb89d90645579d138c139128dd7c8d469cb4879a2d27cec30c4334f8a8`) before
->   saving it. This download runs on startup when `Ink` or `Dust` is active,
->   or when cutout inference runs (`Ink`/`Dust` transition, picker prewarm, or
+>   saving it.
+> - **When it runs:** Nothing is downloaded with the default **Circle reveal**
+>   transition. The download starts only if `subcut_int8.onnx` is not already
+>   saved in mod storage and `Ink` or `Dust` is active at startup/reload, or
+>   when cutout inference runs (`Ink`/`Dust` transition, picker prewarm, or
 >   cutout editor).
-> - **How to disable or swap models:** Keep **Allow downloading SubCut ONNX
->   model** turned off or clear **Subject cutout model path** for Pure C++ only.
->   You can also supply your own local `.onnx` matting model (`SubCut`,
->   `U2Net`, `ISNet`, `RMBG-1.4`, `BiRefNet`) and optionally enable **GPU
->   acceleration (DirectML)**.
+> - **How to disable or swap models:** Turn off **Allow downloading SubCut
+>   ONNX model** or clear **Subject cutout model path** for built-in Pure C++
+>   only (zero network requests). You can also supply your own local `.onnx`
+>   matting model (`SubCut`, `U2Net`, `ISNet`, `RMBG-1.4`, `BiRefNet`) and
+>   optionally enable **GPU acceleration (DirectML)**.
 
 ## Live wallpapers (videos & GIFs)
 
@@ -370,9 +369,9 @@ Lock Screen Live Wallpaper** workflow:
 - cutoutModelPath: "subcut_int8.onnx"
   $name: Subject cutout model path (.onnx)
   $description: Path to a .onnx subject cutout model (filename resolved inside Windhawk mod storage, full path, or empty for Pure C++ only). Supports SubCut, U2Net/U2NetP, ISNet, RMBG-1.4, and BiRefNet.
-- allowModelDownload: false
+- allowModelDownload: true
   $name: Allow downloading SubCut ONNX model
-  $description: Allow downloading subcut_int8.onnx (~7.7 MB, SHA-256 verified) from Hugging Face to Windhawk mod storage when Ink or Dust transitions are used. Leave off for local-only Pure C++ or a manually supplied .onnx file.
+  $description: Allow downloading subcut_int8.onnx (~7.7 MB, SHA-256 verified) from Hugging Face to Windhawk mod storage when Ink or Dust transitions are used. Turn off for local-only Pure C++ or a manually supplied .onnx file.
 - cutoutUseGpu: false
   $name: GPU acceleration (DirectML)
   $description: Run compatible ONNX models (e.g. BiRefNet, RMBG-1.4, FP16/FP32) on your GPU via Windows DirectML for much faster inference on large models. Automatically falls back to pure CPU if the model uses ops unsupported by DirectML.
