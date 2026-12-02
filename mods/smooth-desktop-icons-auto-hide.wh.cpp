@@ -8,7 +8,7 @@
 // @license          MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -luxtheme -lwinmm -ld3d11 -ld2d1 -ldcomp -ldxgi
+// @compilerOptions -lcomctl32 -lgdi32 -luxtheme -ld3d11 -ld2d1 -ldcomp -ldxgi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -36,7 +36,7 @@ Requires Windows 10 version 1607 or newer on x64, including Windows 11.
 - **Reveal on desktop activation.** A separate option controls reveal when using `Win+D`, the taskbar's **Show desktop** button, or minimizing the last window. It is enabled by default and never blocks these Windows actions. Manual clicks, drag and keyboard reveal work independently.
 - **Smooth fade or ripple.** Fade is the default. Optional Ripple animates icons outward from the pointer with configurable spread and scale. No wallpaper dimming; works on all Virtual Desktops.
 - **Safe while hidden.** Hidden icons can't be clicked and are deselected. Pressing a key on the desktop (including Delete, F2, Ctrl+A) reveals them instead of acting on invisible files.
-- **Frame while hidden.** Holding the left button and dragging draws a frame without revealing icons or selecting invisible files. A click reveals only after release; ordinary selection and file dragging remain native when icons are visible.
+- **Selection frame.** Holding the left button and dragging keeps the frame visible whether icons are shown or hidden. While hidden, the gesture never reveals icons or selects invisible files. A click reveals only after release; ordinary selection and file dragging remain native when icons are visible.
 
 ## How this differs from similar mods
 
@@ -45,14 +45,14 @@ Requires Windows 10 version 1607 or newer on x64, including Windows 11.
 
 ## How it works
 
-The desktop icon list remains the native Explorer control and handles clicks, selection, editing and drag & drop. Its icon image is refreshed when Explorer repaints changed content. Windows DirectComposition animates that transparent image independently of Explorer's message queue. The desktop window is never made layered, and the wallpaper is not part of the fading image. Showing and hiding react to events rather than constant polling. Disabling the mod releases the composition target and restores normal Explorer painting. If composition cannot be initialized, native paint-time fading is kept as a fallback.
+The desktop icon list remains the native Explorer control and handles clicks, selection, editing and drag & drop. Its icon image is refreshed when Explorer repaints changed content. Windows DirectComposition animates that transparent image independently of Explorer's message queue. The desktop window is never made layered, and the wallpaper is not part of the fading image. Showing and hiding react to events rather than constant polling. Disabling the mod releases the composition target and restores normal Explorer painting. If the selected effect is unavailable or fails, icons switch immediately to the requested visible or hidden state without a replacement animation.
 
 ## Settings
 
 - **Enable Auto-hide** - hide icons automatically after leaving the desktop. When off, icons start visible and are hidden only by double-clicking empty desktop.
 - **Hide after seconds** - delay before icons are hidden (1-60, default 5).
 - **Animation duration (ms)** - fade or per-icon Ripple duration (50-1000, default 250).
-- **Effect** - Fade (default) or Ripple. Ripple requires DirectComposition; unsupported layouts use Fade.
+- **Effect** - Fade (default) or Ripple. Both effects require a hardware graphics device and DirectComposition. Unsupported Ripple layouts switch visibility immediately; Ripple is never replaced with Fade.
 - **Ripple spread (ms)** - delay across the wave (0-1500, default 380).
 - **Ripple minimum scale (%)** - smallest icon scale (10-100, default 55).
 - **Left clicks to show** - single or double, default single.
@@ -106,9 +106,7 @@ The desktop icon list remains the native Explorer control and handles clicks, se
 #include <commctrl.h>
 #include <oleidl.h>
 #include <uxtheme.h>
-#include <mmsystem.h>
 #include <atomic>
-#include <cstring>
 #include <vector>
 // Shared press/drag policy (embedded).
 #include <cstdint>
@@ -353,8 +351,8 @@ extern "C" HRESULT WINAPI D2D1CreateDevice(IDXGIDevice*,
 // All calls, including destruction, belong to the parent's UI thread. This
 // object only presents an already captured, top-down premultiplied BGRA image;
 // it never subclasses, paints, changes styles, or suppresses paint on parent.
-// Caller must suppress native icon paint while presenting and handle fallback
-// on ANY failing HRESULT. Shutdown removes only resources owned by this object.
+// Caller must suppress native icon paint while presenting and restore native
+// painting on any failing HRESULT. Shutdown removes only owned resources.
 class CompositionRenderer final {
     template <typename T> using Ptr = Microsoft::WRL::ComPtr<T>;
 public:
@@ -881,9 +879,6 @@ private:
         hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
             D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
             m_d3d.GetAddressOf(), nullptr, nullptr);
-        if (FAILED(hr)) hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr,
-            D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
-            m_d3d.GetAddressOf(), nullptr, nullptr);
         if (SUCCEEDED(hr)) hr = m_d3d.As(&m_dxgi);
         if (SUCCEEDED(hr)) hr = D2D1CreateDevice(m_dxgi.Get(), nullptr, m_d2d.GetAddressOf());
         if (SUCCEEDED(hr)) hr = DCompositionCreateDevice2(m_d2d.Get(),
@@ -956,6 +951,7 @@ struct RetainedBitmap {
         if (w <= 0 || h <= 0 || static_cast<unsigned long long>(w) * h > 16000000)
             return false;
         dc = CreateCompatibleDC(nullptr);
+        if (!dc) return false;
         BITMAPINFO info{};
         info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
         info.bmiHeader.biWidth = w;
@@ -1011,9 +1007,6 @@ static constexpr DWORD kMenuGraceMs = 400;
 // Safety cap: never treat a menu as open for longer than this, so a stray
 // popup window can't block auto-hide indefinitely.
 static constexpr DWORD kMenuMaxMs = 120000;
-// Animation frame interval. Progress is time based, so this only sets how
-// often a new frame is drawn.
-static constexpr UINT kAnimFrameMs = 8;
 static UINT g_msgRefresh = 0;
 static UINT g_msgShow = 0;
 static UINT g_msgHide = 0;
@@ -1021,13 +1014,12 @@ static UINT g_msgUninit = 0;
 static UINT g_msgDragEnter = 0;
 static UINT g_msgDragLeave = 0;
 static UINT g_msgWarmComposition = 0;
-static UINT g_msgCompositionStatus = 0;
 static UINT g_msgMouseActivationOrigin = 0;
 
 struct Settings {
-    bool autoHideEnabled = true;
-    int autoHideDelay = 5;
-    int animationDuration = 250;
+    std::atomic<bool> autoHideEnabled{true};
+    std::atomic<int> autoHideDelay{5};
+    std::atomic<int> animationDuration{250};
     std::atomic<bool> ripple{false};
     std::atomic<int> rippleSpread{380};
     std::atomic<int> minScale{55};
@@ -1055,6 +1047,10 @@ struct DesktopState {
     WPARAM pressModifiers = 0;
     bool nativePressReplay = false;
     bool marqueeVisible = false;
+    HHOOK nativeMarqueeHook = nullptr;
+    bool nativeMarqueeActive = false;
+    POINT nativeMarqueeAnchor{};
+    POINT nativeMarqueeCurrent{};
 
     IconState state = IconState::Hidden;
 
@@ -1069,13 +1065,13 @@ struct DesktopState {
     double ripplePerSeconds = 0.25;
     unsigned effectRevision = 0;
     std::vector<CompositionRenderer::RippleSpec> rippleItems;
-    bool precisionHeld = false;
     CompositionRenderer* compositor = nullptr;
     RetainedBitmap retained{};
     bool compositionFailed = false;
     bool compositionPainting = false;
     bool nativeRedrawEnabled = true;
     bool compositionPaintDeferred = false;
+    bool restoreNativeDoubleBuffer = false;
 
     bool dragActive = false;
     bool interactionActive = false;
@@ -1103,9 +1099,6 @@ struct DesktopState {
     // move to the ListView only after the asynchronous show has completed.
     bool focusListAfterShow = false;
 
-    // Manual double-click fallback for window classes that don't advertise
-    // CS_DBLCLKS (notably some SHELLDLL_DefView configurations).
-
 };
 
 // All DesktopState entries are created, changed and read on the desktop
@@ -1127,6 +1120,7 @@ static void RequestHideIcons(DesktopState* state);
 static bool IsEmptyListPoint(HWND list, LPARAM lParam);
 static bool IsEmptyDesktopPoint(DesktopState* state, LPARAM shellLParam);
 static void CancelOwnedPress(DesktopState* state);
+static void CancelNativeMarquee(DesktopState* state);
 
 static DesktopState* FindStateByShell(HWND shell) {
     if (!shell)
@@ -1257,8 +1251,8 @@ static void LoadSettings() {
     Wh_Log(
         L"Settings: autoHide=%d delay=%d animation=%d",
         static_cast<int>(g_settings.autoHideEnabled),
-        g_settings.autoHideDelay,
-        g_settings.animationDuration);
+        g_settings.autoHideDelay.load(),
+        g_settings.animationDuration.load());
 }
 
 static void CancelAutoHide(DesktopState* state) {
@@ -1312,6 +1306,21 @@ static std::atomic<bool> g_unloading{false};
 // Opacity the paint hooks apply on the current thread; -1 means "not inside a
 // desktop ListView paint", so every hook passes straight through.
 static thread_local int tl_paintAlpha = -1;
+// Suppress the ListView parent's wallpaper only while collecting icon pixels.
+static thread_local HWND tl_iconCaptureParent = nullptr;
+
+struct NativeIconCaptureScope {
+    HWND parent = tl_iconCaptureParent;
+    int alpha = tl_paintAlpha;
+    explicit NativeIconCaptureScope(HWND captureParent) {
+        tl_iconCaptureParent = captureParent;
+        tl_paintAlpha = -1;
+    }
+    ~NativeIconCaptureScope() {
+        tl_iconCaptureParent = parent;
+        tl_paintAlpha = alpha;
+    }
+};
 // Nesting depth of our own wrapped drawing. Calls made by the original
 // function (e.g. ImageList -> GdiAlphaBlend, DrawShadowText -> ExtTextOutW)
 // draw into the offscreen DC unmodified so alpha is applied exactly once.
@@ -1695,11 +1704,29 @@ static bool InstallGdiHooks() {
     return ok;
 }
 
+static void EnsureNativeCaptureStyle(DesktopState* state) {
+    if (!state->compositor || !state->list || !state->nativeRedrawEnabled || g_unloading) return;
+    const DWORD style = static_cast<DWORD>(SendMessageW(state->list,
+        LVM_GETEXTENDEDLISTVIEWSTYLE, 0, 0));
+    if (style & LVS_EX_DOUBLEBUFFER) {
+        // A native backbuffer can already contain wallpaper despite suppressing
+        // the parent's print. Retain the original bit until composition stops.
+        state->restoreNativeDoubleBuffer = true;
+        SendMessageW(state->list, LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_DOUBLEBUFFER, 0);
+    }
+}
+
 static void StopComposition(DesktopState* state) {
     CancelOwnedPress(state);
     state->compositionPaintDeferred = false;
     auto* renderer = state->compositor;
     state->compositor = nullptr;
+    if (state->restoreNativeDoubleBuffer) {
+        state->restoreNativeDoubleBuffer = false;
+        if (state->list && IsWindow(state->list))
+            SendMessageW(state->list, LVM_SETEXTENDEDLISTVIEWSTYLE,
+                LVS_EX_DOUBLEBUFFER, LVS_EX_DOUBLEBUFFER);
+    }
     state->rippleRunning = false;
     state->rippleItems.clear();
     if (renderer) { renderer->Shutdown(); delete renderer; }
@@ -1719,6 +1746,7 @@ static bool InitializeComposition(DesktopState* state) {
         return false;
     }
     state->compositor = renderer;
+    EnsureNativeCaptureStyle(state);
     Wh_Log(L"Composition initialized for ListView %p", state->list);
     return true;
 }
@@ -1738,20 +1766,6 @@ static bool IsLabelEditActive(DesktopState* state) {
     return edit && IsWindowVisible(edit);
 }
 
-static void BeginTimerPrecision(DesktopState* state) {
-    if (state && !state->precisionHeld) {
-        timeBeginPeriod(1);
-        state->precisionHeld = true;
-    }
-}
-
-static void EndTimerPrecision(DesktopState* state) {
-    if (state && state->precisionHeld) {
-        timeEndPeriod(1);
-        state->precisionHeld = false;
-    }
-}
-
 // Hidden icons must not stay selected: a key or accelerator reaching the
 // view (Delete, F2, Ctrl+X, Alt+Enter) would act on files the user can't see.
 static void ClearSelection(DesktopState* state) {
@@ -1765,6 +1779,19 @@ static void ClearSelection(DesktopState* state) {
                  reinterpret_cast<LPARAM>(&item));
 }
 
+// GPU failures still leave native icons in the requested usable state. This
+// helper never calls SetAlpha/FinishAnimation or starts a replacement animation.
+static void SettleNativeAnimation(DesktopState* state, BYTE targetAlpha) {
+    if (state->shell) KillTimer(state->shell, kTimerAnimation);
+    state->rippleRunning = false;
+    state->rippleItems.clear();
+    state->alpha = targetAlpha ? 255 : 0;
+    state->animFrom = state->animTo = state->alpha;
+    state->animDurationMs = 0;
+    state->state = state->alpha ? IconState::Visible : IconState::Hidden;
+    if (state->state == IconState::Hidden) ClearSelection(state);
+}
+
 static void SetAlpha(
     DesktopState* state,
     BYTE alpha) {
@@ -1772,17 +1799,20 @@ static void SetAlpha(
     if (!state || !state->list)
         return;
 
-    bool forceNativeRepaint = false;
     if (state->compositor && state->retained.ready) {
         // Equal rounded alpha must still cancel an older GPU animation.
         const HRESULT hr = state->compositor->SetOpacity(alpha / 255.0f);
         if (SUCCEEDED(hr)) { state->alpha = alpha; return; }
-        Wh_Log(L"Composition opacity failed: %08X; restoring native rendering", hr);
+        Wh_Log(L"Composition opacity failed: %08X; applying requested state without animation", hr);
         StopComposition(state);
         state->compositionFailed = true;
-        forceNativeRepaint = true;
+        SettleNativeAnimation(state, alpha);
+        RepaintList(state);
+        return;
     }
-    if (state->alpha == alpha && !forceNativeRepaint) return;
+    // Native painting supports only the final hidden/visible state.
+    alpha = alpha ? 255 : 0;
+    if (state->alpha == alpha) return;
     state->alpha = alpha;
     RepaintList(state);
 }
@@ -1841,7 +1871,6 @@ static void FinishAnimation(
 
     if (state->shell)
         KillTimer(state->shell, kTimerAnimation);
-    EndTimerPrecision(state);
 
     state->rippleRunning = false;
     state->rippleItems.clear();
@@ -1854,7 +1883,7 @@ static void FinishAnimation(
         ClearSelection(state);
 }
 
-static void TickAnimation(
+static void CompleteCompositionAnimation(
     DesktopState* state) {
 
     if (!state || !state->list)
@@ -1872,22 +1901,17 @@ static void TickAnimation(
         return;
     }
 
-    if (state->rippleRunning) {
-        // Input bookkeeping only: keep the complete per-icon GPU timeline.
-        state->alpha = EaseAlpha(state->animFrom, state->animTo, progress);
-        return;
+    // A queued timer from an interrupted animation can arrive early. Rearm
+    // only its completion; Windows composition draws every animation frame.
+    if (!SetTimer(state->shell, kTimerAnimation,
+            static_cast<UINT>(state->animDurationMs - elapsed + 1), nullptr)) {
+        Wh_Log(L"Animation completion timer failed; applying requested state without animation");
+        FinishAnimation(state);
     }
-
-    SetAlpha(
-        state,
-        EaseAlpha(
-            state->animFrom,
-            state->animTo,
-            progress));
 }
 
 // Collect native rectangles only at animation start or an Explorer repaint.
-// A conservative fallback keeps unsupported/oversized layouts on uniform Fade.
+// Unsupported/oversized layouts cannot use the per-icon Ripple animation.
 static bool CollectRippleItems(DesktopState* state,
     std::vector<CompositionRenderer::RippleSpec>& items) {
     const LRESULT count = SendMessageW(state->list, LVM_GETITEMCOUNT, 0, 0);
@@ -1913,7 +1937,7 @@ static bool CollectRippleItems(DesktopState* state,
                 icon.bottom > b.bottom) return false;
             // A shared native atlas already contains composited pixels. Two
             // overlapping clips would draw the same pixels twice with different
-            // wave delays. Keep free-form overlapping layouts on uniform Fade.
+            // wave delays. Unsupported overlapping layouts switch visibility immediately.
             for (const auto& previous : items) {
                 const RECT& p = previous.bounds;
                 if (b.left < p.right && p.left < b.right &&
@@ -1946,9 +1970,16 @@ static double RippleOpacity(bool showing, double u) {
 }
 
 static bool TryAnimateRipple(DesktopState* state, BYTE targetAlpha) {
-    if (!g_settings.ripple || !state->compositor || !state->retained.ready) return false;
+    if (!state->compositor || !state->retained.ready) {
+        Wh_Log(L"Ripple unavailable: compositor=%d, atlas=%d; applying requested state without animation",
+            state->compositor != nullptr, state->retained.ready);
+        return false;
+    }
     std::vector<CompositionRenderer::RippleSpec> items;
-    if (!CollectRippleItems(state, items)) return false;
+    if (!CollectRippleItems(state, items)) {
+        Wh_Log(L"Ripple unavailable: unsupported item geometry; applying requested state without animation");
+        return false;
+    }
     const bool showing = targetAlpha != 0;
     const bool reversing = state->rippleRunning && state->rippleShowing != showing &&
         SameRippleGeometry(state->rippleItems, items);
@@ -1994,14 +2025,14 @@ static bool TryAnimateRipple(DesktopState* state, BYTE targetAlpha) {
     if (FAILED(hr)) {
         // Renderer failures must restore native painting rather than leave a
         // partially installed visual tree covering the desktop.
-        Wh_Log(L"Ripple failed: %08X; restoring native fade", hr);
+        Wh_Log(L"Ripple failed: %08X; applying requested state without animation", hr);
         StopComposition(state);
         state->compositionFailed = true;
+        SettleNativeAnimation(state, targetAlpha);
         RepaintList(state);
         return false;
     }
     KillTimer(state->shell, kTimerAnimation);
-    EndTimerPrecision(state);
     state->rippleItems = std::move(items);
     state->rippleRunning = true;
     state->rippleShowing = showing;
@@ -2012,8 +2043,11 @@ static bool TryAnimateRipple(DesktopState* state, BYTE targetAlpha) {
     state->animStart = now;
     state->animDurationMs = static_cast<float>(remaining * 1000.0);
     state->state = showing ? IconState::Showing : IconState::Hiding;
-    SetTimer(state->shell, kTimerAnimation,
-        static_cast<UINT>(state->animDurationMs + 1), nullptr);
+    if (!SetTimer(state->shell, kTimerAnimation,
+            static_cast<UINT>(state->animDurationMs + 1), nullptr)) {
+        Wh_Log(L"Ripple completion timer failed; applying requested state without animation");
+        FinishAnimation(state);
+    }
     return true;
 }
 
@@ -2048,7 +2082,13 @@ static void AnimateTo(
         return;
     }
 
-    if (TryAnimateRipple(state, targetAlpha)) return;
+    if (g_settings.ripple) {
+        if (!TryAnimateRipple(state, targetAlpha)) {
+            state->animTo = targetAlpha;
+            FinishAnimation(state);
+        }
+        return;
+    }
     state->rippleRunning = false;
     state->rippleItems.clear();
     KillTimer(
@@ -2090,20 +2130,23 @@ static void AnimateTo(
         if (SUCCEEDED(hr)) {
             // This timer settles the input state only. The animation itself
             // is evaluated by Windows composition, independent of this queue.
-            SetTimer(state->shell, kTimerAnimation,
-                static_cast<UINT>(state->animDurationMs + 1), nullptr);
+            if (!SetTimer(state->shell, kTimerAnimation,
+                    static_cast<UINT>(state->animDurationMs + 1), nullptr)) {
+                Wh_Log(L"Fade completion timer failed; applying requested state without animation");
+                FinishAnimation(state);
+            }
             return;
         }
-        Wh_Log(L"Composition animation failed: %08X; restoring native fade", hr);
+        Wh_Log(L"Fade failed: %08X; applying requested state without animation", hr);
         StopComposition(state);
         state->compositionFailed = true;
+        SettleNativeAnimation(state, targetAlpha);
+        RepaintList(state);
+        return;
     }
-    BeginTimerPrecision(state);
-    SetTimer(
-        state->shell,
-        kTimerAnimation,
-        kAnimFrameMs,
-        nullptr);
+    Wh_Log(L"Fade unavailable: compositor=%d, atlas=%d; applying requested state without animation",
+        state->compositor != nullptr, state->retained.ready);
+    FinishAnimation(state);
 }
 
 static void ShowIcons(
@@ -2620,7 +2663,7 @@ static void HandleTimer(
         return;
 
     if (timerId == kTimerAnimation) {
-        TickAnimation(state);
+        CompleteCompositionAnimation(state);
         return;
     }
 
@@ -2750,6 +2793,146 @@ static void ClearMarquee(DesktopState* state) {
     state->marqueeVisible = false;
 }
 
+// ListView handles marquee tracking inside its native button-down message loop.
+// Its moves/up need not reach our subclass. Observe only that loop's removed
+// messages; never consume input, alter capture, or reproduce native selection.
+static thread_local DesktopState* tl_nativeMarqueeObserver = nullptr;
+
+static void CancelNativeMarquee(DesktopState* state) {
+    const HHOOK hook = state->nativeMarqueeHook;
+    state->nativeMarqueeHook = nullptr;
+    state->nativeMarqueeActive = false;
+    if (tl_nativeMarqueeObserver == state) tl_nativeMarqueeObserver = nullptr;
+    if (hook) UnhookWindowsHookEx(hook);
+    // The owned hidden gesture shares the independent composition visual.
+    if (hook) ClearMarquee(state);
+}
+
+static void DrawNativeMarquee(DesktopState* state) {
+    if (!state->nativeMarqueeActive || !state->compositor || !state->list) return;
+    POINT anchor = state->nativeMarqueeAnchor;
+    POINT current = state->nativeMarqueeCurrent;
+    if (!ScreenToClient(state->list, &anchor) ||
+        !ScreenToClient(state->list, &current)) return;
+    const RECT rectangle{(std::min)(anchor.x, current.x), (std::min)(anchor.y, current.y),
+        (std::max)(anchor.x, current.x), (std::max)(anchor.y, current.y)};
+    if (SUCCEEDED(state->compositor->SetMarquee(&rectangle,
+            GetSysColor(COLOR_HIGHLIGHT), GetDpiForWindow(state->list))))
+        state->marqueeVisible = true;
+}
+
+static LRESULT CALLBACK NativeMarqueeGetMessage(int code, WPARAM remove, LPARAM data) {
+    const LRESULT result = CallNextHookEx(nullptr, code, remove, data);
+    DesktopState* state = tl_nativeMarqueeObserver;
+    if (code < 0 || remove != PM_REMOVE || !state || !data) return result;
+    const MSG& message = *reinterpret_cast<const MSG*>(data);
+    if (g_unloading || !state->compositor || !IsWindow(state->list)) {
+        CancelNativeMarquee(state);
+        return result;
+    }
+    if (message.message == WM_QUIT || message.message == WM_CANCELMODE ||
+        ((message.message == WM_KEYDOWN || message.message == WM_SYSKEYDOWN) &&
+         message.wParam == VK_ESCAPE)) {
+        CancelNativeMarquee(state);
+    } else if (message.hwnd == state->list && message.message == WM_MOUSEMOVE) {
+        if (!(message.wParam & MK_LBUTTON)) {
+            CancelNativeMarquee(state);
+        } else {
+            POINT screen{GET_X_LPARAM(message.lParam), GET_Y_LPARAM(message.lParam)};
+            if (ClientToScreen(state->list, &screen)) {
+                state->nativeMarqueeCurrent = screen;
+                DrawNativeMarquee(state);
+            }
+        }
+    } else if (message.message == WM_LBUTTONUP || message.message == WM_RBUTTONDOWN) {
+        CancelNativeMarquee(state);
+    }
+    return result;
+}
+
+static void ObserveNativeMarqueeCancellation(DesktopState* state, UINT message,
+        WPARAM wParam, LPARAM lParam) {
+    if (!state->nativeMarqueeHook) return;
+    if (message == WM_CANCELMODE ||
+        (message == WM_KILLFOCUS && reinterpret_cast<HWND>(wParam) != state->list &&
+         reinterpret_cast<HWND>(wParam) != state->shell) ||
+        message == WM_SIZE || message == WM_DPICHANGED || message == WM_THEMECHANGED ||
+        message == WM_DISPLAYCHANGE || message == WM_NCDESTROY ||
+        message == WM_LBUTTONUP || message == WM_RBUTTONDOWN ||
+        // Native drag detection releases its temporary capture before sending
+        // LVN_MARQUEEBEGIN. That startup transition does not end this press;
+        // the native button-down call still bounds the observer's lifetime.
+        (message == WM_CAPTURECHANGED && state->nativeMarqueeActive &&
+         reinterpret_cast<HWND>(lParam) != state->list) ||
+        ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) && wParam == VK_ESCAPE))
+        CancelNativeMarquee(state);
+}
+
+// A visual observer may already be gone while comctl32 is still inside its
+// button-down loop. Track those calls independently, including item presses,
+// so teardown can ask native tracking to finish before Windhawk unloads us.
+struct NativePressScope;
+static thread_local NativePressScope* tl_nativePress = nullptr;
+struct NativePressScope {
+    HWND list;
+    NativePressScope* previous;
+    explicit NativePressScope(HWND hwnd) : list(hwnd), previous(tl_nativePress) {
+        tl_nativePress = this;
+    }
+    ~NativePressScope() { tl_nativePress = previous; }
+};
+
+static void CancelNativePressesForUnload() {
+    for (auto* press = tl_nativePress; press; press = press->previous) {
+        const HWND list = press->list;
+        if (!IsWindow(list) || GetWindowThreadProcessId(list, nullptr) != GetCurrentThreadId())
+            continue;
+        bool alreadyPosted = false;
+        for (auto* earlier = tl_nativePress; earlier != press; earlier = earlier->previous) {
+            if (earlier->list == list) { alreadyPosted = true; break; }
+        }
+        if (alreadyPosted) continue;
+        // A posted cancellation wakes the native GetMessage loop after this
+        // reentrant cleanup returns. Unsubclassing alone leaves it on-stack.
+        if (!PostMessageW(list, WM_CANCELMODE, 0, 0)) {
+            const DWORD error = GetLastError();
+            Wh_Log(L"Posting native press cancellation failed: %lu", error);
+            // Same-thread native cancellation; never release another window's
+            // capture directly. A full queue already supplies the wake-up.
+            SendMessageW(list, WM_CANCELMODE, 0, 0);
+        }
+    }
+}
+
+static LRESULT ForwardNativeListMessage(DesktopState* state, HWND hwnd, UINT message,
+        WPARAM wParam, LPARAM lParam) {
+    if (message != WM_LBUTTONDOWN && message != WM_LBUTTONDBLCLK)
+        return DefSubclassProc(hwnd, message, wParam, lParam);
+    NativePressScope nativePress(hwnd);
+    if (!state->compositor || g_unloading || state->nativeMarqueeHook ||
+        tl_nativeMarqueeObserver || !IsEmptyListPoint(hwnd, lParam))
+        return DefSubclassProc(hwnd, message, wParam, lParam);
+
+    POINT anchor{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+    if (!ClientToScreen(hwnd, &anchor)) return DefSubclassProc(hwnd, message, wParam, lParam);
+    const HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, NativeMarqueeGetMessage,
+        nullptr, GetCurrentThreadId());
+    if (!hook) {
+        const DWORD error = GetLastError();
+        Wh_Log(L"Native marquee observer installation failed: %lu", error);
+        return DefSubclassProc(hwnd, message, wParam, lParam);
+    }
+    state->nativeMarqueeAnchor = state->nativeMarqueeCurrent = anchor;
+    state->nativeMarqueeHook = hook;
+    state->nativeMarqueeActive = false;
+    tl_nativeMarqueeObserver = state;
+    const LRESULT result = DefSubclassProc(hwnd, message, wParam, lParam);
+    // Covers click-without-drag and every exit from comctl32's modal loop,
+    // including capture loss or cancellation consumed without dispatch.
+    if (state->nativeMarqueeHook == hook) CancelNativeMarquee(state);
+    return result;
+}
+
 static void ReleaseOwnedCapture(DesktopState* state) {
     const HWND capture = state->ownedCapture;
     state->ownedCapture = nullptr;
@@ -2757,6 +2940,7 @@ static void ReleaseOwnedCapture(DesktopState* state) {
 }
 
 static void CancelOwnedPress(DesktopState* state) {
+    CancelNativeMarquee(state);
     const bool active = state->ownedPress.active;
     state->ownedPress.Reset();
     state->deferredClick = RevealControls::ClickAction::Consume;
@@ -2958,6 +3142,7 @@ LRESULT CALLBACK DesktopListSubclassProc(
         return result;
     }
 
+    ObserveNativeMarqueeCancellation(state, uMsg, wParam, lParam);
     if (!g_unloading && HandleOwnedPressInput(state, hWnd, uMsg, wParam, lParam)) return 0;
 
     if (uMsg == WM_PAINT && state->compositor && !g_unloading &&
@@ -3002,6 +3187,7 @@ LRESULT CALLBACK DesktopListSubclassProc(
         HRESULT hr = allocated && target ? S_OK : E_FAIL;
         const int previousAlpha = tl_paintAlpha;
         if (SUCCEEDED(hr)) {
+            EnsureNativeCaptureStyle(state);
             const bool full = !wasReady || !sameSize ||
                 boundsType == ERROR || boundsType == NULLREGION;
             // BeginPaint clips ps.rcPaint to window visibility. The retained
@@ -3010,9 +3196,11 @@ LRESULT CALLBACK DesktopListSubclassProc(
             const RECT* dirty = full ? nullptr : &damageBounds;
             SelectClipRgn(state->retained.dc, full ? nullptr : damage);
             PatBlt(state->retained.dc, 0, 0, client.right, client.bottom, BLACKNESS);
-            tl_paintAlpha = -1;
-            DefSubclassProc(hWnd, WM_PRINTCLIENT,
-                reinterpret_cast<WPARAM>(state->retained.dc), PRF_CLIENT | PRF_ERASEBKGND);
+            {
+                NativeIconCaptureScope capture(GetParent(hWnd));
+                DefSubclassProc(hWnd, WM_PRINTCLIENT,
+                    reinterpret_cast<WPARAM>(state->retained.dc), PRF_CLIENT | PRF_ERASEBKGND);
+            }
             SelectClipRgn(state->retained.dc, nullptr);
             GdiFlush();
             if (!state->retained.IsPremultipliedAndTransparent(dirty)) hr = E_INVALIDARG;
@@ -3022,7 +3210,7 @@ LRESULT CALLBACK DesktopListSubclassProc(
                 // Clear only the native GDI plane; the retained visual above
                 // it preserves each icon pixel's alpha over the wallpaper.
                 PatBlt(target, 0, 0, client.right, client.bottom, BLACKNESS);
-                tl_paintAlpha = 0;
+                tl_paintAlpha = -1;
                 DefSubclassProc(hWnd, WM_ERASEBKGND,
                     reinterpret_cast<WPARAM>(target), 0);
                 tl_paintAlpha = previousAlpha;
@@ -3037,18 +3225,18 @@ LRESULT CALLBACK DesktopListSubclassProc(
         }
         tl_paintAlpha = previousAlpha;
         if (FAILED(hr)) {
-            Wh_Log(L"Composition capture failed: %08X; restoring native paint", hr);
+            Wh_Log(L"Composition capture failed: %08X; applying requested state without animation", hr);
+            const BYTE targetAlpha = (state->state == IconState::Showing ||
+                state->state == IconState::Hiding) ? state->animTo :
+                state->state == IconState::Hidden ? 0 : 255;
             StopComposition(state);
             state->compositionFailed = true;
+            SettleNativeAnimation(state, targetAlpha);
             if (target) {
                 tl_paintAlpha = state->alpha < 255 ? state->alpha : -1;
                 DefSubclassProc(hWnd, WM_PRINTCLIENT,
                     reinterpret_cast<WPARAM>(target), PRF_CLIENT | PRF_ERASEBKGND);
                 tl_paintAlpha = previousAlpha;
-            }
-            if (state->state == IconState::Showing || state->state == IconState::Hiding) {
-                BeginTimerPrecision(state);
-                SetTimer(state->shell, kTimerAnimation, kAnimFrameMs, nullptr);
             }
         }
         if (target) EndPaint(hWnd, &ps);
@@ -3178,7 +3366,7 @@ LRESULT CALLBACK DesktopListSubclassProc(
         break;
     }
 
-    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    return ForwardNativeListMessage(state, hWnd, uMsg, wParam, lParam);
 }
 
 LRESULT CALLBACK DesktopShellSubclassProc(
@@ -3187,6 +3375,19 @@ LRESULT CALLBACK DesktopShellSubclassProc(
     WPARAM wParam,
     LPARAM lParam,
     DWORD_PTR) {
+
+    if (tl_iconCaptureParent && hWnd == tl_iconCaptureParent &&
+        (uMsg == WM_PRINTCLIENT || uMsg == WM_ERASEBKGND)) return 1;
+
+    if (uMsg == WM_PRINTCLIENT || uMsg == WM_ERASEBKGND) {
+        // The real wallpaper is independent of the icon opacity. In particular,
+        // hidden native icon painting must not suppress the parent's AlphaBlend.
+        const int previousAlpha = tl_paintAlpha;
+        tl_paintAlpha = -1;
+        const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        tl_paintAlpha = previousAlpha;
+        return result;
+    }
 
     // The state is created only by the initial refresh, which runs on this
     // (desktop) thread. Every other message just looks it up.
@@ -3202,7 +3403,27 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
+    ObserveNativeMarqueeCancellation(state, uMsg, wParam, lParam);
     if (!g_unloading && HandleOwnedPressInput(state, hWnd, uMsg, wParam, lParam)) return 0;
+
+    if (uMsg == WM_NOTIFY && lParam) {
+        const NMHDR* notification = reinterpret_cast<const NMHDR*>(lParam);
+        if (notification->hwndFrom == state->list && notification->code == LVN_MARQUEEBEGIN) {
+            // Preserve Explorer's accept/veto decision. The visual begins only
+            // after the native control has requested a real marquee gesture.
+            const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            if (result == 0 && !g_unloading) {
+                // A completed native drag must not arm double-click-to-hide,
+                // even when composition/the visual observer is unavailable.
+                state->leftClicks.Reset();
+                if (state->nativeMarqueeHook) {
+                    state->nativeMarqueeActive = true;
+                    DrawNativeMarquee(state);
+                }
+            }
+            return result;
+        }
+    }
 
     if (uMsg == g_msgMouseActivationOrigin) {
         if (wParam == 1) {
@@ -3214,15 +3435,6 @@ LRESULT CALLBACK DesktopShellSubclassProc(
             }
         } else RecordLeftMouseActivation(state);
         return 0;
-    }
-    if (uMsg == g_msgCompositionStatus) {
-        return (state->compositor ? 1 : 0) | (state->retained.ready ? 2 : 0) |
-            (state->compositionFailed ? 4 : 0) |
-            ((state->state == IconState::Showing || state->state == IconState::Hiding) ? 8 : 0) |
-            (g_settings.doubleClickToShow ? 16 : 0) | (state->inputRoot ? 32 : 0) |
-            (state->leftMouseActivationPending ? 64 : 0) |
-            (g_settings.showOnDesktopActivation ? 128 : 0) |
-            (state->marqueeVisible ? 256 : 0) | (state->ownedPress.active ? 512 : 0);
     }
     if (uMsg == g_msgWarmComposition) {
         if (InitializeComposition(state) && !state->retained.ready) RepaintList(state);
@@ -3317,7 +3529,6 @@ LRESULT CALLBACK DesktopShellSubclassProc(
             // Startup state: with auto-hide enabled the icons start hidden
             // (opacity 0; the ListView itself stays visible and simply paints
             // nothing). With auto-hide disabled they start visible.
-            EndTimerPrecision(state);
             state->alpha = 255;
             if (g_settings.autoHideEnabled) {
                 SetAlpha(state, 0);
@@ -3370,10 +3581,10 @@ LRESULT CALLBACK DesktopShellSubclassProc(
     if (uMsg == g_msgUninit) {
         // Runs on the desktop thread, so timers and GDI objects created here
         // can be released reliably.
+        CancelNativePressesForUnload();
         KillTimer(hWnd, kTimerAutoHide);
         KillTimer(hWnd, kTimerAnimation);
         KillTimer(hWnd, kTimerMenuCheck);
-        EndTimerPrecision(state);
         RemoveForegroundHook(state);
         RemoveMouseOriginObserver(state);
         g_desktopDropTarget = nullptr;
@@ -3480,7 +3691,6 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         KillTimer(hWnd, kTimerAnimation);
         KillTimer(hWnd, kTimerAutoHide);
         KillTimer(hWnd, kTimerMenuCheck);
-        EndTimerPrecision(state);
         RemoveForegroundHook(state);
         if (g_desktopShell.load() == hWnd) {
             g_desktopDropTarget = nullptr;
@@ -3645,8 +3855,8 @@ static void Cleanup() {
             continue;
 
         // Runs the g_msgUninit handler on the desktop thread: unhooks the
-        // WinEvent hook, kills the timers, releases the timer resolution
-        // request, frees GDI objects and removes both subclasses. All of
+        // WinEvent hook, kills the timers, frees GDI objects and removes both
+        // subclasses. All of
         // these are thread-affine, so there is no cross-thread fallback.
         SendMessageW(state->shell, g_msgUninit, 0, 0);
     }
@@ -3705,7 +3915,6 @@ BOOL Wh_ModInit() {
         RegisterWindowMessageW(
             L"Windhawk.SmoothDesktop.DragLeave");
     g_msgWarmComposition = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.WarmComposition");
-    g_msgCompositionStatus = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.CompositionStatus");
     g_msgMouseActivationOrigin = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.MouseActivationOrigin");
 
     if (!g_msgRefresh ||
@@ -3713,7 +3922,7 @@ BOOL Wh_ModInit() {
         !g_msgHide ||
         !g_msgUninit ||
         !g_msgDragEnter ||
-        !g_msgDragLeave || !g_msgWarmComposition || !g_msgCompositionStatus || !g_msgMouseActivationOrigin) {
+        !g_msgDragLeave || !g_msgWarmComposition || !g_msgMouseActivationOrigin) {
 
         Wh_Log(
             L"Failed to register messages");
