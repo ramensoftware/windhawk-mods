@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              mousefind
-// @name            mousefind
+// @name            Mouse Find
 // @description     Shake the mouse to show a large arrow at the cursor position
 // @version         1.0
 // @author          Hakan Yılmaz
@@ -12,7 +12,7 @@
 
 // ==WindhawkModReadme==
 /*
-# mousefind
+# Mouse Find
 
 Shake the mouse quickly and a large arrow appears at the cursor position, so
 you can find it instantly on large or multiple screens. The arrow grows in
