@@ -4,7 +4,7 @@
 // @name:ru         Перемотка видео в миниатюре Проводника
 // @description     Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.
 // @description:ru  Перемотка видео движением мыши внутри родной миниатюры. Без всплывающих окон.
-// @version         0.2.2
+// @version         0.2.6
 // @author          HeyOkay
 // @github          https://github.com/HeyOkay
 // @homepage        https://github.com/HeyOkay/ExplorerVideoScrubber
@@ -524,12 +524,25 @@ struct BindRequest {
     IStream* stream = nullptr;
     Handle done{CreateEventW(nullptr, TRUE, FALSE, nullptr)};
 };
+struct BindRetry {
+    uint64_t due = 0;
+    bool pending = false, scheduled = false;
+    bool Ready(uint64_t now, bool event) const {
+        return now >= due && (pending || event);
+    }
+    void Failed(uint64_t now) {
+        due = now + 1000;
+        pending = !scheduled;  // One timed retry per view/layout binding.
+        scheduled = true;      // Later retries require another native event.
+    }
+};
 struct App {
     Settings cfg;
     std::atomic<bool> stopping{false};
     std::atomic<uint64_t> epoch{0};
     std::atomic<uint64_t> seekRevision{1};
     std::atomic<uint64_t> layoutRevision{0};
+    std::atomic<uint64_t> scrollQuietUntil{0};
     std::atomic<uint64_t> cancelRevision{0};
     std::atomic<HWND> sensorRoot{nullptr};
     std::atomic<COLORREF> accent{GetSysColor(COLOR_HIGHLIGHT)};
@@ -538,6 +551,8 @@ struct App {
     // Sensor input must not consume decoder work notifications.
     Handle sensorWake{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
     std::atomic<bool> colorDirty{true};
+    std::atomic<uint64_t> queueInputEvents{0}, queueBindEvents{0};
+    std::atomic<LONG> lastBindResult{E_PENDING};
     Handle sensor, decoder;
     Handle pinWake{CreateEventW(nullptr, FALSE, FALSE, nullptr)}, saver;
     std::mutex pinMutex;
@@ -547,6 +562,7 @@ struct App {
     Target target;
     std::mutex subclassMutex;
     std::set<HWND> subclassed;
+    std::map<DWORD, HHOOK> messageHooks;
     unsigned attaching = 0;
     Handle attached{CreateEventW(nullptr, TRUE, TRUE, nullptr)};
     unsigned callbacks = 0;
@@ -1510,8 +1526,6 @@ Candidate Hit(IUIAutomation* automation,
     }
     if (!view || !render)
         return result;
-    if (GetAncestor(GetForegroundWindow(), GA_ROOT) != root)
-        return result;
     ComPtr<IUIAutomationElement> element;
     if (FAILED(automation->ElementFromPoint(cursor, &element)))
         return result;
@@ -1720,7 +1734,8 @@ void BindOnUi(HWND window, uint64_t token) {
             return;
         request = it->second;
         request->started = true;
-        if (request->cancelled || g->stopping.load()) {
+        if (request->cancelled || g->stopping.load() ||
+            GetTickCount64() < g->scrollQuietUntil.load()) {
             request->result = E_ABORT;
             SetEvent(request->done);
             return;
@@ -1748,8 +1763,10 @@ void BindOnUi(HWND window, uint64_t token) {
 
 ComPtr<IFolderView2> BindFolder(const Candidate& c) {
     auto request = std::make_shared<BindRequest>();
-    if (!request->done.h)
+    if (!request->done.h) {
+        g->lastBindResult.store(HRESULT_FROM_WIN32(GetLastError()));
         return {};
+    }
     request->window = c.window;
     request->shellView = c.shellView;
     {
@@ -1788,7 +1805,10 @@ ComPtr<IFolderView2> BindFolder(const Candidate& c) {
         std::lock_guard lock(g->bindMutex);
         g->bindings.erase(request->token);
     }
-    if (request->cancelled || g->stopping.load() || FAILED(request->result))
+    HRESULT finalResult =
+        request->cancelled || g->stopping.load() ? E_ABORT : request->result;
+    g->lastBindResult.store(finalResult);
+    if (FAILED(finalResult))
         return {};
     return folder;
 }
@@ -1847,16 +1867,50 @@ bool RelevantWindow(HWND w) {
     return root && (root == g->sensorRoot.load() ||
                     root == GetAncestor(GetForegroundWindow(), GA_ROOT));
 }
-LRESULT CALLBACK
-ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
-    SubclassLifetime lifetime;
-    if (msg == BindMessage()) {
-        BindOnUi(w, uint64_t(wp));
-        return 0;
+HWND RenderForWindow(HWND w) {
+    HWND render = nullptr;
+    for (HWND parent = w; parent; parent = GetParent(parent)) {
+        if (!render && (ClassIs(parent, L"DirectUIHWND") ||
+                        ClassIs(parent, L"SysListView32")))
+            render = parent;
+        if (ClassIs(parent, L"SHELLDLL_DefView"))
+            return render;
     }
-    if (g->stopping.load())
-        return DefSubclassProc(w, msg, wp, lp);
-    bool renderer = (flags & 1) != 0;
+    return nullptr;
+}
+struct QueuedInput {
+    HWND window = nullptr;
+    UINT message = 0;
+    WPARAM wp = 0;
+    LPARAM lp = 0;
+    bool pending = false;
+};
+thread_local QueuedInput queuedInput;
+bool InputWasObserved(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+    if (queuedInput.pending && queuedInput.window == w &&
+        queuedInput.message == msg && queuedInput.wp == wp &&
+        queuedInput.lp == lp) {
+        queuedInput.pending = false;
+        return true;
+    }
+    return false;
+}
+bool HandleInput(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
+    HWND render = reinterpret_cast<HWND>(flags);
+    POINT mouse{(short)LOWORD(lp), (short)HIWORD(lp)};
+    if (render && render != w &&
+        (msg == WM_MOUSEMOVE || msg == WM_MBUTTONDOWN ||
+         msg == WM_MBUTTONDBLCLK))
+        MapWindowPoints(w, render, &mouse, 1);
+    if (msg == WM_POINTERUPDATE && render) {
+        wp = 0;  // Pointer wParam is a pointer ID, not mouse MK_* flags.
+        mouse = {(short)LOWORD(lp), (short)HIWORD(lp)};
+        ScreenToClient(render, &mouse);
+        if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
+             GetAsyncKeyState(VK_MBUTTON)) &
+            0x8000)
+            wp |= MK_LBUTTON;
+    }
     if (((msg == WM_KEYDOWN && wp == VK_ESCAPE) || msg == WM_LBUTTONDOWN ||
          msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDOWN ||
          msg == WM_RBUTTONDBLCLK || (msg == WM_MBUTTONDOWN && !g->cfg.pin)) &&
@@ -1865,26 +1919,20 @@ ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
         ClearTarget();
         SetEvent(g->sensorWake);
     }
-    if (msg == WM_THEMECHANGED || msg == WM_SETTINGCHANGE ||
-        msg == WM_SYSCOLORCHANGE || msg == WM_DWMCOLORIZATIONCOLORCHANGED) {
-        g->colorDirty.store(true);
-        SetEvent(g->sensorWake);
-    }
     if ((msg == WM_MBUTTONDOWN || msg == WM_MBUTTONDBLCLK) &&
         !(wp & (MK_LBUTTON | MK_RBUTTON)) &&
         (!GetCapture() || GetCapture() == w) &&
-        QueueThumbnail(w, {(short)LOWORD(lp), (short)HIWORD(lp)},
-                       (wp & MK_SHIFT) != 0)) {
+        QueueThumbnail(render, mouse, (wp & MK_SHIFT) != 0)) {
         g->middleButtonWindow.store(w);
         SetCapture(w);
-        return 0;
+        return true;
     }
     if (msg == WM_MBUTTONUP) {
         HWND expected = w;
         if (g->middleButtonWindow.compare_exchange_strong(expected, nullptr)) {
             if (GetCapture() == w)
                 ReleaseCapture();
-            return 0;
+            return true;
         }
     }
     if (msg == WM_CAPTURECHANGED || msg == WM_CANCELMODE) {
@@ -1894,26 +1942,64 @@ ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
         if (ours && msg == WM_CANCELMODE && GetCapture() == w)
             ReleaseCapture();
     }
-    if (renderer && msg == WM_MOUSEMOVE &&
+    if (render && (msg == WM_MOUSEMOVE || msg == WM_POINTERUPDATE) &&
         !(wp & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) {
         // Interactive scrubbing never waits for UIA, Shell COM, or FFmpeg.
-        POINT point{(short)LOWORD(lp), (short)HIWORD(lp)};
+        POINT point = mouse;
         bool outside = false;
         {
             std::lock_guard lock(g->mutex);
             outside =
-                g->target.window == w && !PtInRect(&g->target.item, point);
+                g->target.window == render && !PtInRect(&g->target.item, point);
         }
         if (outside)
             ClearTarget();
-        MousePosition(w, point);
+        MousePosition(render, point);
         TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
         TrackMouseEvent(&track);
     }
-    if (msg == WM_MOUSEMOVE || msg == WM_MOUSEHOVER || msg == WM_SETFOCUS ||
+    if (msg == WM_NCMOUSEMOVE || msg == WM_POINTERUPDATE ||
+        msg == WM_MOUSEMOVE || msg == WM_MOUSEHOVER || msg == WM_SETFOCUS ||
         msg == WM_KEYUP || msg == WM_LBUTTONUP || msg == WM_RBUTTONUP ||
         msg == WM_MBUTTONUP)
         SetEvent(g->sensorWake);
+    bool leftRender = false;
+    if (msg == WM_MOUSELEAVE && render) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        HWND under = WindowFromPoint(cursor);
+        leftRender = under != render && !IsChild(render, under);
+    }
+    if ((leftRender || msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL ||
+         msg == WM_HSCROLL || msg == WM_VSCROLL ||
+         (msg == WM_KEYDOWN && wp != VK_ESCAPE) || msg == WM_CANCELMODE) &&
+        RelevantWindow(w)) {
+        if (msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL ||
+            msg == WM_HSCROLL || msg == WM_VSCROLL)
+            g->scrollQuietUntil.store(GetTickCount64() + 140);
+        g->layoutRevision.fetch_add(1);
+        ClearTarget();
+        SetEvent(g->sensorWake);
+    }
+    return false;
+}
+LRESULT CALLBACK
+ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
+    SubclassLifetime lifetime;
+    if (msg == BindMessage()) {
+        BindOnUi(w, uint64_t(wp));
+        return 0;
+    }
+    if (g->stopping.load())
+        return DefSubclassProc(w, msg, wp, lp);
+    if (msg == WM_THEMECHANGED || msg == WM_SETTINGCHANGE ||
+        msg == WM_SYSCOLORCHANGE || msg == WM_DWMCOLORIZATIONCOLORCHANGED) {
+        g->colorDirty.store(true);
+        SetEvent(g->sensorWake);
+    }
+    HWND render = reinterpret_cast<HWND>(flags);
+    if (!InputWasObserved(w, msg, wp, lp) && HandleInput(w, msg, wp, lp, flags))
+        return 0;
     bool itemsChanged = false;
     if (msg == WM_NOTIFY && lp) {
         const auto* notification = reinterpret_cast<const NMHDR*>(lp);
@@ -1930,25 +2016,15 @@ ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
         std::lock_guard lock(g->subclassMutex);
         g->subclassed.erase(w);
     }
-    bool leftRender = false;
-    if (msg == WM_MOUSELEAVE && renderer) {
-        POINT cursor{};
-        GetCursorPos(&cursor);
-        HWND under = WindowFromPoint(cursor);
-        leftRender = under != w && !IsChild(w, under);
-    }
-    if ((leftRender || msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL ||
-         msg == WM_HSCROLL || msg == WM_VSCROLL || msg == WM_SIZE ||
-         msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW ||
-         msg == WM_COMMAND || msg == WM_SETTEXT ||
-         (msg == WM_KEYDOWN && wp != VK_ESCAPE) || msg == WM_CANCELMODE ||
-         msg == WM_NCDESTROY || itemsChanged || msg == WM_ACTIVATE) &&
+    if ((msg == WM_SIZE || msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW ||
+         msg == WM_COMMAND || msg == WM_SETTEXT || msg == WM_NCDESTROY ||
+         itemsChanged || msg == WM_ACTIVATE) &&
         RelevantWindow(w)) {
         g->layoutRevision.fetch_add(1);
         ClearTarget();
         SetEvent(g->sensorWake);
     }
-    if (msg == WM_PAINT || msg == WM_PRINTCLIENT) {
+    if (render == w && (msg == WM_PAINT || msg == WM_PRINTCLIENT)) {
 #ifdef EVS_TEST_TRACE
         Wh_Log(L"paint scope %p msg=%u", w, msg);
 #endif
@@ -1964,7 +2040,32 @@ ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
     }
     return DefSubclassProc(w, msg, wp, lp);
 }
+LRESULT CALLBACK QueueMessageHook(int code, WPARAM remove, LPARAM parameter);
+bool EnsureMessageHook(HWND w) {
+    DWORD pid = 0;
+    DWORD thread = GetWindowThreadProcessId(w, &pid);
+    if (!thread || pid != GetCurrentProcessId())
+        return false;
+    std::lock_guard lock(g->subclassMutex);
+    if (g->stopping.load())
+        return false;
+    if (g->messageHooks.count(thread))
+        return true;
+    // Same-process, per-thread hook: callback runs only when a message is
+    // available, never while GetMessage is blocked waiting for input.
+    HHOOK hook =
+        SetWindowsHookExW(WH_GETMESSAGE, QueueMessageHook, nullptr, thread);
+    if (!hook) {
+        Wh_Log(L"Cannot observe Explorer UI message queue: error=%u",
+               GetLastError());
+        return false;
+    }
+    g->messageHooks.emplace(thread, hook);
+    return true;
+}
 bool Attach(HWND w) {
+    if (!EnsureMessageHook(w))
+        return false;
     {
         std::lock_guard lock(g->subclassMutex);
         if (g->stopping.load())
@@ -1976,8 +2077,7 @@ bool Attach(HWND w) {
     }
     // Classification is immutable for a window's lifetime, not a per-message
     // class query on Explorer's paint/input path.
-    DWORD_PTR flags =
-        (ClassIs(w, L"DirectUIHWND") || ClassIs(w, L"SysListView32")) ? 1 : 0;
+    DWORD_PTR flags = reinterpret_cast<DWORD_PTR>(RenderForWindow(w));
     bool installed =
         WindhawkUtils::SetWindowSubclassFromAnyThread(w, ViewSubclass, flags);
     std::lock_guard lock(g->subclassMutex);
@@ -1999,25 +2099,16 @@ void ObserveWindow(HWND w) {
     HWND root = GetAncestor(w, GA_ROOT);
     if (!ExplorerRoot(root))
         return;
-    if (w == root) {
-        Attach(root);
-        return;
-    }
-    if (!ClassIs(w, L"DirectUIHWND") && !ClassIs(w, L"SysListView32"))
-        return;
-    for (HWND parent = GetParent(w); parent && parent != root;
-         parent = GetParent(parent)) {
-        if (ClassIs(parent, L"SHELLDLL_DefView")) {
-            Attach(root);
-            Attach(parent);
-            Attach(w);
-            if (RelevantWindow(w)) {
-                g->layoutRevision.fetch_add(1);
-                SetEvent(g->sensorWake);
-            }
-            return;
-        }
-    }
+    // Native DirectUI initialization may replace its window procedure after
+    // creation. Observe message queues now; install paint subclasses only once
+    // an actual UIA candidate proves that the native view is ready.
+    if (w == root || ClassIs(w, L"SHELLDLL_DefView") || RenderForWindow(w))
+        EnsureMessageHook(w);
+}
+bool AttachCandidate(const Candidate& candidate) {
+    HWND root = GetAncestor(candidate.window, GA_ROOT);
+    return ExplorerRoot(root) && Attach(root) && Attach(candidate.shellView) &&
+           Attach(candidate.window);
 }
 BOOL CALLBACK ObserveChild(HWND w, LPARAM) {
     ObserveWindow(w);
@@ -2025,7 +2116,7 @@ BOOL CALLBACK ObserveChild(HWND w, LPARAM) {
 }
 BOOL CALLBACK ObserveRoot(HWND w, LPARAM) {
     if (ExplorerRoot(w)) {
-        Attach(w);
+        EnsureMessageHook(w);
         EnumChildWindows(w, ObserveChild, 0);
     }
     return TRUE;
@@ -2050,6 +2141,77 @@ HWND WINAPI CreateWindowExWHook(DWORD ex,
     if (w && g && !g->stopping.load())
         ObserveWindow(w);
     return w;
+}
+
+bool InputMessage(UINT msg) {
+    switch (msg) {
+        case WM_MOUSEMOVE:
+        case WM_POINTERUPDATE:
+        case WM_NCMOUSEMOVE:
+        case WM_MOUSEHOVER:
+        case WM_MOUSELEAVE:
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:
+        case WM_LBUTTONUP:
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONDBLCLK:
+        case WM_RBUTTONUP:
+        case WM_MBUTTONDOWN:
+        case WM_MBUTTONDBLCLK:
+        case WM_MBUTTONUP:
+        case WM_KEYDOWN:
+        case WM_KEYUP:
+        case WM_MOUSEWHEEL:
+        case WM_MOUSEHWHEEL:
+        case WM_HSCROLL:
+        case WM_VSCROLL:
+        case WM_CANCELMODE:
+        case WM_CAPTURECHANGED:
+        case WM_SETFOCUS:
+            return true;
+        default:
+            return false;
+    }
+}
+void ObserveRemovedMessage(MSG* message) {
+    if (!g || g->stopping.load() || !message)
+        return;
+    queuedInput.pending = false;
+    if (message->message == BindMessage()) {
+        g->queueBindEvents.fetch_add(1, std::memory_order_relaxed);
+        // Posted tokens contain no raw pointers. Bind on this UI thread before
+        // Explorer's pretranslation can consume the private task message.
+        BindOnUi(message->hwnd, uint64_t(message->wParam));
+        message->message = WM_NULL;
+        return;
+    }
+    if (!message->hwnd || !InputMessage(message->message) ||
+        !ExplorerRoot(GetAncestor(message->hwnd, GA_ROOT)))
+        return;
+    DWORD_PTR flags = 0;
+    static auto getSubclass = reinterpret_cast<decltype(&GetWindowSubclass)>(
+        GetProcAddress(GetModuleHandleW(L"comctl32.dll"), "GetWindowSubclass"));
+    if (!getSubclass ||
+        !getSubclass(message->hwnd, WindhawkUtils::detail::SubclassProcWrapper,
+                     reinterpret_cast<UINT_PTR>(ViewSubclass), &flags))
+        flags = reinterpret_cast<DWORD_PTR>(RenderForWindow(message->hwnd));
+    g->queueInputEvents.fetch_add(1, std::memory_order_relaxed);
+    if (HandleInput(message->hwnd, message->message, message->wParam,
+                    message->lParam, flags)) {
+        // Only our deliberate thumbnail save/restore click is swallowed.
+        message->message = WM_NULL;
+    } else {
+        // If DispatchMessage follows, the subclass must not process input
+        // twice.
+        queuedInput = {message->hwnd, message->message, message->wParam,
+                       message->lParam, true};
+    }
+}
+LRESULT CALLBACK QueueMessageHook(int code, WPARAM remove, LPARAM parameter) {
+    SubclassLifetime lifetime;
+    if (code >= 0 && remove == PM_REMOVE && !g->stopping.load())
+        ObserveRemovedMessage(reinterpret_cast<MSG*>(parameter));
+    return CallNextHookEx(nullptr, code, remove, parameter);
 }
 
 DWORD WINAPI SensorThread(void*) {
@@ -2085,6 +2247,7 @@ DWORD WINAPI SensorThread(void*) {
             ComPtr<IFolderView2> boundFolder;
             HWND boundWindow = nullptr, boundShellView = nullptr;
             uint64_t boundLayout = 0;
+            BindRetry bindRetry;
             POINT sampled{};
             bool haveSample = false, pendingHit = false, pendingCancel = false;
             int lastX = 0;
@@ -2102,15 +2265,25 @@ DWORD WINAPI SensorThread(void*) {
                                                                 MAXDWORD - 1)
                                            : 0));
                 };
-                if (pendingHit)
-                    due(lastHit + 80);
-                if (previous.window && !dismissed) {
-                    if (!attempted)
-                        due(since + g->cfg.delay);
-                    if (g->cfg.autoAdvance) {
-                        std::lock_guard lock(g->mutex);
-                        if (g->target.window)
-                            due(std::max(lastMove, lastAuto) + g->cfg.autoMs);
+                uint64_t scrollQuietUntil = g->scrollQuietUntil.load();
+                // Only an unfinished native scroll burst has a quiet timer.
+                // Ignore older hover/hit deadlines while item geometry moves.
+                if (scrollQuietUntil > tick) {
+                    due(scrollQuietUntil);
+                } else {
+                    if (pendingHit)
+                        due(lastHit + 80);
+                    if (!pendingHit && previous.window && !dismissed) {
+                        if (!attempted && boundFolder)
+                            due(since + g->cfg.delay);
+                        if (!boundFolder && bindRetry.pending)
+                            due(bindRetry.due);
+                        if (g->cfg.autoAdvance) {
+                            std::lock_guard lock(g->mutex);
+                            if (g->target.window)
+                                due(std::max(lastMove, lastAuto) +
+                                    g->cfg.autoMs);
+                        }
                     }
                 }
                 HANDLE events[]{g->stop.h, g->sensorWake.h};
@@ -2118,6 +2291,10 @@ DWORD WINAPI SensorThread(void*) {
                 if (wait == WAIT_OBJECT_0 || wait == WAIT_FAILED ||
                     g->stopping.load())
                     break;
+                // Input is already forwarded; defer UIA/Shell work until
+                // the latest event deadline. Rest has no periodic timer.
+                if (GetTickCount64() < g->scrollQuietUntil.load())
+                    continue;
                 if (g->colorDirty.exchange(false))
                     RefreshAccent(colors.Get());
                 POINT cursor{};
@@ -2141,9 +2318,7 @@ DWORD WINAPI SensorThread(void*) {
                 bool inside = previous.window &&
                               PtInRect(&previous.screen, cursor) &&
                               (under == previous.window ||
-                               IsChild(previous.window, under)) &&
-                              GetAncestor(GetForegroundWindow(), GA_ROOT) ==
-                                  GetAncestor(previous.window, GA_ROOT);
+                               IsChild(previous.window, under));
                 if (!inside && (moved || changedLayout || pendingHit)) {
                     // Cache misses too: a stationary pointer over a non-video
                     // item, whitespace, or another application does no UIA
@@ -2160,17 +2335,31 @@ DWORD WINAPI SensorThread(void*) {
                 }
                 g->sensorRoot.store(c.window ? GetAncestor(c.window, GA_ROOT)
                                              : nullptr);
+                bool newBinding = boundWindow != c.window ||
+                                  boundShellView != c.shellView ||
+                                  boundLayout != layout;
                 if (c.window &&
-                    (boundWindow != c.window || boundShellView != c.shellView ||
-                     boundLayout != layout)) {
+                    (newBinding ||
+                     (!boundFolder &&
+                      bindRetry.Ready(now, wait == WAIT_OBJECT_0 + 1 || moved ||
+                                               !Same(c, previous))))) {
+                    if (newBinding)
+                        bindRetry = {};
+                    bindRetry.pending = false;
                     boundFolder.Reset();
                     boundWindow = c.window;
                     boundShellView = c.shellView;
                     boundLayout = layout;
-                    if (Attach(c.window))
+                    if (AttachCandidate(c))
                         boundFolder = BindFolder(c);
-                    if (!boundFolder)
-                        Wh_Log(L"Cannot bind native Explorer view");
+                    if (!boundFolder) {
+                        bindRetry.Failed(GetTickCount64());
+                        Wh_Log(
+                            L"Cannot bind native Explorer view: HRESULT=0x%08X",
+                            unsigned(g->lastBindResult.load()));
+                    } else {
+                        attempted = false;
+                    }
                     // A folder identity is queried only after native navigation
                     // or layout events, never on a periodic polling clock.
                     auto currentId = FolderIdentity(boundFolder.Get());
@@ -2214,7 +2403,8 @@ DWORD WINAPI SensorThread(void*) {
                 }
                 if (dismissed)
                     continue;
-                if (!attempted && now - since >= (unsigned)g->cfg.delay) {
+                if (!attempted && boundFolder &&
+                    now - since >= (unsigned)g->cfg.delay) {
                     attempted = true;
                     uint64_t resolvedLayout = layout;
                     uint64_t resolvedCancel = cancelled;
@@ -2235,11 +2425,9 @@ DWORD WINAPI SensorThread(void*) {
                         PtInRect(&c.screen, after) &&
                         (afterWindow == c.window ||
                          IsChild(c.window, afterWindow)) &&
-                        GetAncestor(GetForegroundWindow(), GA_ROOT) ==
-                            GetAncestor(c.window, GA_ROOT) &&
                         resolvedLayout == g->layoutRevision.load() &&
                         resolvedCancel == g->cancelRevision.load() &&
-                        Attach(c.window)) {
+                        AttachCandidate(c)) {
                         Target t;
                         t.epoch = g->epoch.fetch_add(1) + 1;
                         t.window = c.window;
@@ -2630,7 +2818,10 @@ bool InstallHooks() {
 void Stop() {
     if (!g)
         return;
-    g->stopping.store(true);
+    {
+        std::lock_guard lock(g->subclassMutex);
+        g->stopping.store(true);
+    }
     g->epoch.fetch_add(1);
     SetEvent(g->stop);
     SetEvent(g->sensorWake);
@@ -2644,6 +2835,13 @@ void Stop() {
     // Finish already accepted saves before unloading this module's code.
     if (g->saver.h)
         WaitForSingleObject(g->saver, INFINITE);
+    std::map<DWORD, HHOOK> messageHooks;
+    {
+        std::lock_guard lock(g->subclassMutex);
+        messageHooks.swap(g->messageHooks);
+    }
+    for (const auto& entry : messageHooks)
+        UnhookWindowsHookEx(entry.second);
     WaitForSingleObject(g->attached, INFINITE);
     ClearTarget();
     std::set<HWND> windows;
