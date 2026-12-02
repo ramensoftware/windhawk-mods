@@ -62,38 +62,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/551626fc4ba33799255fe2bfde14812a3de20ea4/mods/aegis-capsule.wh.cpp"
       }
     },
-    "ai-balance-manager": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795986232245,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796138164003,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "VitalyVolkov87",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lwinhttp -lcrypt32 -lshell32 -lcomctl32 -lgdi32",
-        "description": "Shows remaining AI API credit on the Windows 11 taskbar",
-        "github": "https://github.com/VitalyVolkov87",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "AI Balance Manager",
-        "version": "1.0.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8015",
-      "source": {
-        "sha256": "b842484f68e1dd1f3b3bb645138b95f480ef458a1014e9507d8e7c03d8effe22",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/11f78445c54830bd09e552971e102e04e4928794/mods/ai-balance-manager.wh.cpp"
-      }
-    },
     "alembiq-dice-roll": {
       "details": {
         "defaultSorting": 0,
@@ -1676,7 +1644,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795795623555,
+        "updated": 1796223921913,
         "users": 1
       },
       "metadata": {
@@ -1696,8 +1664,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7663",
       "source": {
-        "sha256": "27e98c99be5b5a1e5db7bc99d0ee6a1ffb67ac5da7a6d0ce33abc46108f99b1d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8931e92915d5e19dee9fc101618ee431fc0ced61/mods/taskbar-keyboard-layout-flag.wh.cpp"
+        "sha256": "f15016991ead336d7c1f8216f26dc37c1ab809af5e6448052baf87c15aaa6542",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9632d5fbf199229074e45622cbfaa4a928dd67f2/mods/taskbar-keyboard-layout-flag.wh.cpp"
       }
     },
     "taskbar-live-hud-radar-fork": {
