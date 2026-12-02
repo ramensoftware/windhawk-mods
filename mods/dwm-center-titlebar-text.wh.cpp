@@ -8,6 +8,7 @@
 // @homepage        https://github.com/SamZong233/windhawk-dwm-center-titlebar-text
 // @include         dwm.exe
 // @architecture    x86-64
+// @compilerOptions -ldwrite
 // ==/WindhawkMod==
 
 // Source code is published under The GNU General Public License v3.0.
@@ -26,6 +27,10 @@ Centers the caption text of windows whose title bar is drawn by DWM
 (Notepad classic frames, Control Panel, Win32 apps with standard frames...).
 Apps that draw their own title bar (Explorer, Chrome, UWP/WinUI apps, ...) are
 not affected — same as the original tool.
+
+![Control Panel with a centered title](https://raw.githubusercontent.com/SamZong233/windhawk-dwm-center-titlebar-text/main/screenshots/control-panel.png)
+
+![Run dialog with a centered title](https://raw.githubusercontent.com/SamZong233/windhawk-dwm-center-titlebar-text/main/screenshots/run-dialog.png)
 
 ## ⚠ Important usage note ⚠
 
@@ -51,8 +56,18 @@ text to its ink bounds):
 * If the title does not fit, it stays left aligned and is trimmed with an
   ellipsis as usual. RTL titles are left untouched.
 
-Already-open windows pick up the change the next time their title bar is
-re-laid out (resize, title change, activation change...).
+When the mod is enabled, disabled or its settings change, it asks DWM to lay
+out all windows again, so open windows update right away.
+
+## Differences from similar mods
+
+* **Center Titlebar** (`center-titlebar`) hooks `DrawTextW`, the GDI path
+  used by older builds. It has no effect on builds where uDWM draws the title
+  with `CDWriteText`; this mod only loads on those builds.
+* **Caption Buttons Customizer** can also center the title, by moving the
+  title visual with `CVisual::SetInsetFromParent*` hooks, as one option among
+  many caption button features. This mod is a small, single-purpose mod that
+  changes only the text layout and doesn't touch the caption buttons.
 
 Tested on Windows 11 26H1 build 28000.3620 (`uDWM.dll` 10.0.28000.3614).
 On builds without `CDWriteText` the mod fails to load instead of doing
@@ -99,11 +114,8 @@ constexpr size_t kVisualInsetRight = 0x4C;
 // IDWriteFactory::CreateTextLayout vtable slot (0x90 / 8).
 constexpr size_t kFactoryCreateTextLayoutIndex = 18;
 
-const GUID kIID_IDWriteFactory = {
-    0xb859ee5a,
-    0xd838,
-    0x4b5b,
-    {0xa2, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48}};
+// Layout width used to measure a title without trimming.
+constexpr float kUnboundedWidth = 1000000.0f;
 
 // Per-thread capture of the layout created by CDWriteText::CreateTextLayout.
 thread_local bool t_inTitleLayout = false;
@@ -120,10 +132,21 @@ thread_local float t_shiftX = 0.0f;
 constexpr size_t kLayoutGetOverhangMetricsIndex = 61;
 
 void LoadSettings() {
-    PCWSTR mode = Wh_GetStringSetting(L"mode");
-    g_mode = (mode && wcscmp(mode, L"titlebar") == 0) ? CenterMode::Titlebar
-                                                      : CenterMode::Window;
-    Wh_FreeStringSetting(mode);
+    auto mode = WindhawkUtils::StringSetting::make(L"mode");
+    g_mode = wcscmp(mode, L"titlebar") == 0 ? CenterMode::Titlebar
+                                            : CenterMode::Window;
+}
+
+// Asks DWM to lay out every window again (as if the system colors changed),
+// so already-open title bars pick up the current centering right away. The
+// message is posted, so on unload it's handled after the hooks are removed.
+void RequestDwmRefresh() {
+    HWND dwmWindow = FindWindowW(L"Dwm", nullptr);
+    if (!dwmWindow) {
+        Wh_Log(L"DWM notification window wasn't found");
+        return;
+    }
+    PostMessageW(dwmWindow, WM_SYSCOLORCHANGE, 0, 0);
 }
 
 bool ReadVisualInsets(void* visual, float maxWidth, int* left, int* right) {
@@ -155,15 +178,28 @@ float CenterTitleLayout(void* visual, IDWriteTextLayout* layout,
         return 0.0f;
     }
 
-    DWRITE_TEXT_METRICS metrics{};
-    if (FAILED(layout->GetMetrics(&metrics))) {
+    float boxWidth = maxWidth;
+    if (!(boxWidth > 0.0f)) {
         return 0.0f;
     }
 
-    float boxWidth = maxWidth;
+    // Measure the untrimmed title. In DWM's own box a title that doesn't fit is
+    // already trimmed, and the trimmed width (ellipsis included) is usually a
+    // little below the box width, so it can't tell us whether trimming
+    // happened. The layout uses no wrapping, so a huge box gives the full
+    // single-line width.
+    DWRITE_TEXT_METRICS metrics{};
+    if (FAILED(layout->SetMaxWidth(kUnboundedWidth)) ||
+        FAILED(layout->GetMetrics(&metrics))) {
+        layout->SetMaxWidth(boxWidth);
+        return 0.0f;
+    }
+
     float textWidth = metrics.width;
-    if (!(boxWidth > 0.0f) || !(textWidth > 0.0f) || textWidth >= boxWidth) {
-        // Nothing to center, or the text is trimmed: keep it left aligned.
+    if (!(textWidth > 0.0f) || textWidth >= boxWidth) {
+        // Nothing to center, or the text has to be trimmed: keep DWM's
+        // left-aligned, ellipsized layout.
+        layout->SetMaxWidth(boxWidth);
         return 0.0f;
     }
 
@@ -188,6 +224,7 @@ float CenterTitleLayout(void* visual, IDWriteTextLayout* layout,
 
     x = floorf(x);
     if (x < 1.0f) {
+        layout->SetMaxWidth(boxWidth);
         return 0.0f;
     }
 
@@ -195,10 +232,12 @@ float CenterTitleLayout(void* visual, IDWriteTextLayout* layout,
     // end, and align the text to its trailing edge. The box stays inside the
     // original one, so DWM's surface sizing and clipping keep working.
     if (FAILED(layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING))) {
+        layout->SetMaxWidth(boxWidth);
         return 0.0f;
     }
     if (FAILED(layout->SetMaxWidth(x + textWidth))) {
         layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        layout->SetMaxWidth(boxWidth);
         return 0.0f;
     }
     return x;
@@ -287,41 +326,27 @@ HRESULT WINAPI CDWriteText_CreateTextLayout_Hook(void* pThis) {
 }
 
 bool HookDWriteFactory() {
-    HMODULE dwrite = LoadLibraryW(L"dwrite.dll");
-    if (!dwrite) {
-        Wh_Log(L"Failed to load dwrite.dll");
-        return false;
-    }
-
-    using DWriteCreateFactory_t =
-        HRESULT(WINAPI*)(DWRITE_FACTORY_TYPE, REFIID, IUnknown**);
-    auto pDWriteCreateFactory = reinterpret_cast<DWriteCreateFactory_t>(
-        GetProcAddress(dwrite, "DWriteCreateFactory"));
-    if (!pDWriteCreateFactory) {
-        Wh_Log(L"DWriteCreateFactory not found");
-        return false;
-    }
-
-    IUnknown* factory = nullptr;
-    HRESULT hr = pDWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED,
-                                      kIID_IDWriteFactory, &factory);
+    // uDWM uses the same shared factory (DWRITE_FACTORY_TYPE_SHARED,
+    // IDWriteFactory), so this gives us the implementation it calls.
+    IDWriteFactory* factory = nullptr;
+    HRESULT hr = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED,
+                                     __uuidof(IDWriteFactory),
+                                     reinterpret_cast<IUnknown**>(&factory));
     if (FAILED(hr) || !factory) {
         Wh_Log(L"DWriteCreateFactory failed: 0x%08X", hr);
         return false;
     }
 
-    auto* dwriteFactory = reinterpret_cast<IDWriteFactory*>(factory);
-
     // Create a throwaway layout to find the IDWriteTextLayout implementation.
     IDWriteTextFormat* format = nullptr;
     IDWriteTextLayout* layout = nullptr;
-    hr = dwriteFactory->CreateTextFormat(
+    hr = factory->CreateTextFormat(
         L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
         DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 12.0f, L"en-us",
         &format);
     if (SUCCEEDED(hr)) {
-        hr = dwriteFactory->CreateTextLayout(L"x", 1, format, 100.0f, 100.0f,
-                                             &layout);
+        hr = factory->CreateTextLayout(L"x", 1, format, 100.0f, 100.0f,
+                                       &layout);
     }
     if (FAILED(hr) || !layout) {
         Wh_Log(L"Failed to create a probe text layout: 0x%08X", hr);
@@ -332,28 +357,29 @@ bool HookDWriteFactory() {
         return false;
     }
 
-    void* createTextLayoutTarget =
-        (*reinterpret_cast<void***>(factory))[kFactoryCreateTextLayoutIndex];
-    void* getOverhangMetricsTarget =
-        (*reinterpret_cast<void***>(layout))[kLayoutGetOverhangMetricsIndex];
+    auto createTextLayoutTarget =
+        reinterpret_cast<DWriteFactory_CreateTextLayout_t>(
+            (*reinterpret_cast<void***>(factory))
+                [kFactoryCreateTextLayoutIndex]);
+    auto getOverhangMetricsTarget =
+        reinterpret_cast<DWriteTextLayout_GetOverhangMetrics_t>(
+            (*reinterpret_cast<void***>(layout))
+                [kLayoutGetOverhangMetricsIndex]);
 
     layout->Release();
     format->Release();
     factory->Release();
 
-    if (!Wh_SetFunctionHook(
-            createTextLayoutTarget,
-            reinterpret_cast<void*>(DWriteFactory_CreateTextLayout_Hook),
-            reinterpret_cast<void**>(&DWriteFactory_CreateTextLayout_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(
+            createTextLayoutTarget, DWriteFactory_CreateTextLayout_Hook,
+            &DWriteFactory_CreateTextLayout_Original)) {
         Wh_Log(L"Failed to hook IDWriteFactory::CreateTextLayout");
         return false;
     }
 
-    if (!Wh_SetFunctionHook(
-            getOverhangMetricsTarget,
-            reinterpret_cast<void*>(DWriteTextLayout_GetOverhangMetrics_Hook),
-            reinterpret_cast<void**>(
-                &DWriteTextLayout_GetOverhangMetrics_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(
+            getOverhangMetricsTarget, DWriteTextLayout_GetOverhangMetrics_Hook,
+            &DWriteTextLayout_GetOverhangMetrics_Original)) {
         Wh_Log(L"Failed to hook IDWriteTextLayout::GetOverhangMetrics");
         return false;
     }
@@ -403,11 +429,18 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+void Wh_ModAfterInit() {
+    Wh_Log(L">");
+    RequestDwmRefresh();
+}
+
 void Wh_ModUninit() {
     Wh_Log(L">");
+    RequestDwmRefresh();
 }
 
 void Wh_ModSettingsChanged() {
     Wh_Log(L">");
     LoadSettings();
+    RequestDwmRefresh();
 }
