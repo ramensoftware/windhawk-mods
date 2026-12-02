@@ -2,12 +2,30 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T04:04:18.000Z</updated>
+    <updated>2026-12-02T05:00:44.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Notepad Pro 1.2.0]]></title>
+        <id>https://windhawk.net/mods/notepad-pro#8c22863a92f04cd17161d0f50abf06d582668a39</id>
+        <link href="https://windhawk.net/mods/notepad-pro"/>
+        <updated>2026-12-02T05:00:44.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added Unsaved Changes pane</li>
+<li>Added syntax highlighting support for XML and CSS</li>
+<li>Added a Preview setting to choose the Minimap and Preview pane order</li>
+<li>Added an Unsaved Changes setting to scroll the pane with the editor</li>
+<li>Fixed the Minimap scroll handle snapping to the last line when dragged to the bottom (<a href="https://github.com/ramensoftware/windhawk-mods/issues/8019">#8019</a>)</li>
+</ul>
+]]></content>
+        <author>
+            <name>Armaninyow</name>
+            <uri>https://github.com/armaninyow</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Per-monitor taskbar Peek 1.0]]></title>
         <id>https://windhawk.net/mods/per-monitor-taskbar-peek#1f64814093600b76ab0b3be7c73e3d1a00808eed</id>
@@ -636,24 +654,6 @@ want your groups to stay groups everywhere.</li>
         <author>
             <name>Markc719</name>
             <uri>https://github.com/Markc719</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Ookla Speed Test for Network Menu 1.1]]></title>
-        <id>https://windhawk.net/mods/system-tray-network-speedtest#e6e9d8a839eb83ea4732cd4d32059d48db98ccf8</id>
-        <link href="https://windhawk.net/mods/system-tray-network-speedtest"/>
-        <updated>2026-12-01T06:04:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The flyout now finds the Speedtest CLI on its own: the path in the settings, a file you select, or winget's package folder. Each candidate must answer <code>--version</code> as Ookla's CLI.</li>
-<li>New setup card when the CLI is missing: install it with winget (per user, no admin), select speedtest.exe, or download it manually. After that, the first test follows the &quot;Start the test automatically&quot; setting.</li>
-<li>Screen readers now reach every control of the flyout.</li>
-<li>Numbers, the history and the CLI output no longer depend on the process locale.</li>
-<li>Fixed a possible crash when the mod was disabled while a previous test was still finishing.</li>
-</ul>
-]]></content>
-        <author>
-            <name>joaomgabaldi</name>
-            <uri>https://github.com/joaomgabaldi</uri>
         </author>
     </entry>
 </feed>
