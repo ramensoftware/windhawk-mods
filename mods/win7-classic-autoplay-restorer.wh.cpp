@@ -127,6 +127,7 @@ starts.
 #include <algorithm>
 #include <cwctype>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -3106,16 +3107,28 @@ static bool IsWpdMassStorageAlias(const wchar_t* path) {
     return false;
 }
 
-static DWORD GetTrayOwnerPid() {
-    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!tray) tray = FindWindowW(L"Progman", nullptr);
+// The shell process is the one that owns the shell's desktop window, as
+// returned by GetShellWindow() ("Retrieves a handle to the Shell's desktop
+// window. [...] If no Shell process is present, the return value is NULL").
+// Only the real shell registers that window. Secondary explorer.exe processes
+// (folder windows launched in a separate process) and taskbar-recreation mods
+// that create their own window of class "Shell_TrayWnd" never own it.
+// FindWindowW(L"Shell_TrayWnd") must not be used for this: it returns the
+// first top-level window of that class in Z-order, which can belong to another
+// explorer.exe, and then the real shell believed it was a secondary process
+// each time the mod was reloaded without restarting Explorer.
+static DWORD GetShellOwnerPid() {
+    HWND shellWindow = GetShellWindow();
+    if (!shellWindow) return 0;
     DWORD pid = 0;
-    if (tray) GetWindowThreadProcessId(tray, &pid);
+    GetWindowThreadProcessId(shellWindow, &pid);
     return pid;
 }
 
 static bool IsMainExplorerShell() {
-    DWORD owner = GetTrayOwnerPid();
+    DWORD owner = GetShellOwnerPid();
+    // No shell desktop window yet: the shell is still starting, and at that
+    // point only the shell itself can be starting.
     if (!owner) return true;
     return owner == GetCurrentProcessId();
 }
@@ -6446,6 +6459,7 @@ LRESULT CALLBACK ListenerWndProc(HWND hWnd, UINT uMsg,
         return 0;
     case WMU_SHUTDOWN:
         KillTimer(hWnd, IDT_READY);
+        KillTimer(hWnd, kDeferredHooksTimerId);
         g_pending.clear();
         if (g_hwndDialog) {
             DestroyWindow(g_hwndDialog);
@@ -6604,11 +6618,21 @@ static bool InstallOwnerHooks() {
     return true;
 }
 
+// Serializes InstallDeferredDriveHooks (UI thread, 5 s timer) against
+// Wh_ModBeforeUninit (engine thread). Recursive because the shell probes it
+// runs can pump messages, and a WM_TIMER re-entry must not deadlock.
+static std::recursive_mutex g_deferredHooksMutex;
 static bool g_deferredHooksDone = false;
 
 // Installs the drive-related hooks after Explorer has finished starting, so the
 // probe cannot interfere with the shell's own drive/icon initialisation.
+// Wh_SetFunctionHook / Wh_ApplyHookOperations must not be called after
+// Wh_ModBeforeUninit returns (windhawk_api.h): hooks installed then would come
+// after Windhawk already removed the mod's hooks, never be removed, and crash
+// Explorer on the next drive context menu once the mod is unloaded. The mutex
+// and the g_shuttingDown check under it close that window.
 static bool InstallDeferredDriveHooks() {
+    std::lock_guard<std::recursive_mutex> lock(g_deferredHooksMutex);
     if (g_deferredHooksDone) return true;
     if (g_shuttingDown || !g_ownsAutoPlay) return false;
     // Wait until the shell is really up (taskbar window exists).
@@ -6625,9 +6649,9 @@ BOOL Wh_ModInit() {
     try {
         LoadSettings();
         const DWORD pid = GetCurrentProcessId();
-        const DWORD tray = GetTrayOwnerPid();
+        const DWORD shellOwner = GetShellOwnerPid();
         const bool mainShell = IsMainExplorerShell();
-        Wh_Log(L"Wh_ModInit: pid=%lu trayOwner=%lu mainShell=%d", pid, tray, mainShell ? 1 : 0);
+        Wh_Log(L"Wh_ModInit: pid=%lu shellOwner=%lu mainShell=%d", pid, shellOwner, mainShell ? 1 : 0);
 
         if (!mainShell) {
             Wh_Log(L"Wh_ModInit: secondary explorer, listener not started");
@@ -6650,6 +6674,21 @@ BOOL Wh_ModInit() {
         ReleaseAutoPlayOwner();
         return FALSE;
     }
+}
+
+void Wh_ModBeforeUninit() {
+    // No hook operation may start after this returns, and Windhawk removes the
+    // mod's hooks right away. Flag the shutdown and wait for an in-progress
+    // InstallDeferredDriveHooks (UI thread) to finish. The UI thread never
+    // sends anything to the engine thread while holding the lock, so this
+    // can't deadlock.
+    try {
+        std::lock_guard<std::recursive_mutex> lock(g_deferredHooksMutex);
+        InterlockedExchange(&g_shuttingDown, 1);
+    } catch (...) {
+        InterlockedExchange(&g_shuttingDown, 1);
+    }
+    Wh_Log(L"Wh_ModBeforeUninit: pid=%lu", GetCurrentProcessId());
 }
 
 void Wh_ModUninit() {
