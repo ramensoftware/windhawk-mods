@@ -6,7 +6,7 @@
 // @description     Adds smooth scrolling with spring physics to legacy Win32 apps
 // @description:pt  Adiciona rolagem suave com física de mola a aplicativos Win32 antigos
 // @description:es  Añade desplazamiento suave con física de resorte a aplicaciones Win32
-// @version         1.0.4
+// @version         1.0.5
 // @author          crazyboyybs
 // @github          https://github.com/crazyboyybs
 // @include         explorer.exe
@@ -1779,13 +1779,31 @@ static void CompEnd(Comp* c, bool destroying) {
     LeaveCriticalSection(&g_cs);
 
     HWND h = c->hwnd;
-    if (!destroying) CompMoveTo(*c, line);
-    if (c->caretHidden && !destroying) ShowCaret(h);
+    bool shown = false;
+    if (!destroying) {
+        CompMoveTo(*c, line);
+        // The final frame goes up in one blit: erasing and repainting on
+        // screen shows the empty control for a frame (list boxes, and
+        // anything drawn over a transparent background).
+        RECT cr;
+        if (c->dc[0] && GetClientRect(h, &cr) && cr.right == c->size.cx &&
+            cr.bottom == c->size.cy) {
+            CompCapture(*c, 0);
+            int top = c->kind == CompKind::LV ? c->area.top : 0;  // header paints itself
+            if (HDC wdc = GetDC(h)) {
+                shown = BitBlt(wdc, 0, top, c->size.cx, c->size.cy - top,
+                               c->dc[0], 0, top, SRCCOPY) != FALSE;
+                ReleaseDC(h, wdc);
+            }
+            if (shown) ValidateRect(h, nullptr);
+        }
+        if (c->caretHidden) ShowCaret(h);
+    }
     CompFree(*c);
     if (c->subclassed)
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, CompSubclassProc);
     delete c;
-    if (!destroying) RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE);
+    if (!destroying && !shown) RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE);
 }
 
 // Clicks, keys and layout changes finish at once on the line in view.
