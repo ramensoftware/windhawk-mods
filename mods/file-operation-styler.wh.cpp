@@ -13667,7 +13667,8 @@ namespace
             // The verified x64 LTSC image uses this exact public in the tile
             // vtable. It calls the DirectUI base destructor on the same this
             // pointer, uses flags bit 0 for deallocation, and returns this.
-            const WindhawkUtils::SYMBOL_HOOK shell32DllDeletingDestructorHook{
+            // shell32.dll
+            const WindhawkUtils::SYMBOL_HOOK deletingDestructor{
                 {LR"(??_GOperationTileElement@@UEAAPEAXI@Z)"},
                 &targets->operationTileDeletingDestructor,
                 nullptr,
@@ -13675,7 +13676,7 @@ namespace
             };
             const WH_HOOK_SYMBOLS_OPTIONS options{
                 sizeof(WH_HOOK_SYMBOLS_OPTIONS), nullptr, TRUE, nullptr};
-            if (!WindhawkUtils::HookSymbols(shell32, &shell32DllDeletingDestructorHook, 1,
+            if (!WindhawkUtils::HookSymbols(shell32, &deletingDestructor, 1,
                                             &options) ||
                 !targets->operationTileDeletingDestructor)
             {
