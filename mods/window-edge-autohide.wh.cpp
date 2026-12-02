@@ -17,6 +17,8 @@ Dock the focused window to a screen edge. It slides off the screen and leaves a
 thin strip visible. Hover the strip to bring the window back in front of other
 windows. Drag a docked window by its title bar to slide it along its edge.
 
+![Demo: a window docks to the left edge, hides, returns on hover and slides along the edge](https://raw.githubusercontent.com/roeseth/windhawk-mod-assets/main/window-edge-autohide/demo.gif)
+
 ## Default hotkeys
 - Win+Ctrl+Alt+Left / Right / Up / Down: dock the focused window to that edge
 - Win+Ctrl+Delete: stop auto-hiding the focused window
