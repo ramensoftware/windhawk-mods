@@ -22,6 +22,17 @@ directly by `explorer.exe` (`CTaskListWnd`).
 Ported from and inspired by Zach Vaughn's Windows 11
 [MacOS Style Dock](https://github.com/zachvdev) (`macos-style-dock`, GPL-3.0).
 
+## Screenshots
+![Floating macOS-style dock on Windows 10](https://raw.githubusercontent.com/hashir-one/macos-style-dock-win10/main/screenshots/dock-desktop.jpg)
+
+![Grouped Preview Shelf above the dock](https://raw.githubusercontent.com/hashir-one/macos-style-dock-win10/main/screenshots/dock-preview-shelf.jpg)
+
+![Icon magnification, label tooltip, and Preview Shelf](https://raw.githubusercontent.com/hashir-one/macos-style-dock-win10/main/screenshots/dock-magnify-preview.jpg)
+
+![Integrated Power Module in Glass Cards layout](https://raw.githubusercontent.com/hashir-one/macos-style-dock-win10/main/screenshots/dock-power-cards.jpg)
+
+![Integrated Power Module in macOS Popover Menu layout](https://raw.githubusercontent.com/hashir-one/macos-style-dock-win10/main/screenshots/dock-power-popover.jpg)
+
 ## Features
 - **Dock only**: Hides the stock Windows 10 taskbar (`Shell_TrayWnd` and
   secondary taskbars via window region) and draws a floating dock on each
