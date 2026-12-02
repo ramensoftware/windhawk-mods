@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              one-letter-language-indicator
 // @name            1 Letter Language Indicator
-// @description     Shortens the taskbar language indicator ("ENG", "ENG (US)") to a single letter ("E")
-// @version         1.1
+// @description     Shortens the taskbar language indicator ("ENG", "ENG (US)") to one, two or three letters ("E", "EN", "ENG")
+// @version         1.2
 // @author          Deen-0x
 // @github          https://github.com/Deen-0x
 // @include         explorer.exe
@@ -21,7 +21,8 @@
 # 1 Letter Language Indicator
 
 Simplifies the input language indicator in the Windows 11 taskbar tray to a
-single letter: `ENG` becomes `E`, and `ENG (US)` becomes `E`.
+single letter: `ENG` becomes `E`, and `ENG (US)` becomes `E`. Two or three
+letters are available too.
 
 ![Demo](https://raw.githubusercontent.com/Deen-0x/windhawk-assets/refs/heads/main/one-letter-language-indicator/demo.png)
 
@@ -30,6 +31,9 @@ text is restored when the mod is disabled.
 
 ## Settings
 
+- **Number of letters**: one, two or three letters of the language. For
+  `ENG (US)`: one shows `E`, two shows `EN`, three shows `ENG`. The region is
+  always dropped.
 - **Letter size**: the font size of the letter. Set it to 0 to keep the
   Windows size (12).
 - **Letter weight**: the font weight of the letter, from 1 to 999, e.g. 300
@@ -48,18 +52,22 @@ text is restored when the mod is disabled.
 - **Indicator width**: the language indicator normally reserves room for three
   letters. With a single letter that leaves empty space, so by default the
   indicator is narrowed to 32 pixels, the width of a regular tray icon. Set it
-  to 0 to keep the Windows width.
+  to 0 to keep the Windows width. With three letters or a larger letter size,
+  increase it so the text isn't cut off.
 
 ## Notes
 
-- Languages and layouts which start with the same letter look the same, e.g.
-  `ENG (US)` and `ENG (UK)`, or `ENG` and `ESP`.
+- Languages which start with the same letter look the same with one letter,
+  e.g. `ENG` and `ESP`. Two letters tell most of them apart. Layouts of the same
+  language, e.g. `ENG (US)` and `ENG (UK)`, look the same with any number of
+  letters, since the region is dropped.
 - Other mods may set the same properties. "Taskbar tray icon spacing and grid"
   sets the width of the language indicator: while **Indicator width** is set,
   this mod's width wins. Windows 11 Taskbar Styler themes which change the font
   size, weight or color of the indicator conflict with **Letter size**,
-  **Letter weight** and **Letter color**, and whichever mod applies last wins. To let the other mod control a
-  property, set the matching setting to 0 (or leave the color empty).
+  **Letter weight** and **Letter color**, and whichever mod applies last wins.
+  To let the other mod control a property, set the matching setting to 0 (or
+  leave the color empty).
 
 ## Target
 
@@ -74,6 +82,15 @@ Only Windows 11 is supported.
 
 // ==WindhawkModSettings==
 /*
+- letterCount: one
+  $name: Number of letters
+  $description: >-
+    How many letters of the language to show. For ENG (US): one shows E, two
+    shows EN, three shows ENG.
+  $options:
+  - one: One
+  - two: Two
+  - three: Three
 - fontSize: 0
   $name: Letter size
   $description: >-
@@ -144,6 +161,7 @@ using winrt::Windows::UI::ViewManagement::UIColorType;
 using winrt::Windows::UI::ViewManagement::UISettings;
 
 struct {
+    int letterCount;
     int fontSize;
     int fontWeight;
     std::wstring textColorLight;
@@ -674,36 +692,44 @@ void UnregisterAccentColorChanges() {
 ////////////////////////////////////////////////////////////////////////////////
 // Language indicator.
 
-// "ENG" -> "E", "ENG (US)" -> "E", "ENG\nUS" -> "E". Returns std::nullopt if
-// the text is empty or already a single letter.
-std::optional<std::wstring> ShortenLanguageText(std::wstring_view text) {
+// Keeps the first letterCount letters of the first word, dropping the region
+// and anything after it. With one letter: "ENG" -> "E", "ENG (US)" -> "E",
+// "ENG\nUS" -> "E". With two: "EN". With three: "ENG". Returns std::nullopt if
+// the text is empty or already short enough.
+std::optional<std::wstring> ShortenLanguageText(std::wstring_view text,
+                                                int letterCount) {
     size_t start = 0;
     while (start < text.size() && std::iswspace(text[start])) {
         start++;
     }
 
-    if (start == text.size()) {
+    size_t end = start;
+    for (int i = 0; i < letterCount && end < text.size(); i++) {
+        wchar_t c = text[end];
+        if (std::iswspace(c) || c == L'(') {
+            break;
+        }
+
+        // Keep surrogate pairs whole.
+        if (IS_HIGH_SURROGATE(c) && end + 1 < text.size() &&
+            IS_LOW_SURROGATE(text[end + 1])) {
+            end += 2;
+        } else {
+            end++;
+        }
+    }
+
+    if (end == start || (start == 0 && end == text.size())) {
         return std::nullopt;
     }
 
-    // Keep surrogate pairs whole.
-    size_t length = 1;
-    if (IS_HIGH_SURROGATE(text[start]) && start + 1 < text.size() &&
-        IS_LOW_SURROGATE(text[start + 1])) {
-        length = 2;
-    }
-
-    if (start == 0 && length == text.size()) {
-        return std::nullopt;
-    }
-
-    return std::wstring(text.substr(start, length));
+    return std::wstring(text.substr(start, end - start));
 }
 
 WinrtInspectable ComputeShortText(const DependencyObject&,
                                   const WinrtInspectable& value) {
     auto text = winrt::unbox_value_or<winrt::hstring>(value, L"");
-    auto shortText = ShortenLanguageText(text);
+    auto shortText = ShortenLanguageText(text, g_settings.letterCount);
     if (!shortText) {
         return nullptr;
     }
@@ -1225,6 +1251,15 @@ std::wstring GetTrimmedStringSetting(PCWSTR name) {
 // property callbacks and Loaded handlers), so they're reloaded there too. See
 // ApplySettings.
 void LoadSettings() {
+    std::wstring letterCount = GetTrimmedStringSetting(L"letterCount");
+    if (letterCount == L"three") {
+        g_settings.letterCount = 3;
+    } else if (letterCount == L"two") {
+        g_settings.letterCount = 2;
+    } else {
+        g_settings.letterCount = 1;
+    }
+
     g_settings.fontSize = Wh_GetIntSetting(L"fontSize");
     if (g_settings.fontSize < 0) {
         g_settings.fontSize = 0;
