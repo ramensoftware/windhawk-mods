@@ -2299,7 +2299,7 @@ wux::XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
         // 48:83C1 10 | add rcx,10
         const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight_Orig;
         if (b && b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC &&
-            b[4] == 0x48 && b[5] == 0x83 && b[6] == 0xC1) {
+            b[4] == 0x48 && b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
             taskbarElementIUnknownOffset = b[7];
         } else {
             Wh_Log(L"Unsupported TaskbarHost::FrameHeight offset");
@@ -2313,7 +2313,7 @@ wux::XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
         // f8410c08 | ldr x8,[x0,#0x10]!
         const uint32_t* b = (const uint32_t*)TaskbarHost_FrameHeight_Orig;
         if (b && b[0] == 0xD503237F && (b[1] & 0xFFC07FFF) == 0xA9807BFD &&
-            b[2] == 0x910003FD && (b[3] & 0xFFE00FFF) == 0xF8400C08) {
+            b[2] == 0x910003FD && (b[3] & 0xFFF00FE0) == 0xF8400C00) {
             taskbarElementIUnknownOffset = (b[3] >> 12) & 0xFF;
         } else {
             Wh_Log(L"Unsupported TaskbarHost::FrameHeight offset");
