@@ -7,7 +7,7 @@
 // @github          https://github.com/Anixx
 // @version         1.0.0
 // @include         ctfmon.exe
-// @compilerOptions -lgdi32 -luser32 -lshell32 -ldwmapi -ladvapi32
+// @compilerOptions -lgdi32 -luser32 -lshell32 -ldwmapi -ladvapi32 -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -23,7 +23,7 @@ For this mod to have effect you have to make sure the Language Bar is active in 
 */
 // ==/WindhawkModReadme==
 
-#include <windows.h>
+#include <windhawk_utils.h>
 #include <shellapi.h>
 #include <dwmapi.h>
 #include <wctype.h>
@@ -33,13 +33,6 @@ For this mod to have effect you have to make sure the Language Bar is active in 
 
 #define DWMWA_CLOAK 13
 #define DWMWA_CLOAKED 14
-
-#ifndef NIN_SELECT
-#define NIN_SELECT (WM_USER + 0)
-#endif
-#ifndef NIN_KEYSELECT
-#define NIN_KEYSELECT (NIN_SELECT | 0x1)
-#endif
 
 static const wchar_t kBarClass[] = L"CiceroUIWndFrame";
 static const wchar_t kBarTitle[] = L"TF_FloatingLangBar_WndTitle";
@@ -57,7 +50,6 @@ enum {
 static HWND volatile g_hwnd = nullptr;
 static HWND volatile g_bar = nullptr;
 static DWORD volatile g_barThread = 0;
-static WNDPROC g_origBarProc = nullptr;
 static HANDLE g_thread = nullptr;
 static HANDLE g_readyEvent = nullptr;
 static volatile bool g_quit = false;
@@ -291,10 +283,8 @@ static void TriggerTrayMenu() {
 }
 
 // ---------------------------------------------------------------- bar window
-static LRESULT CALLBACK BarSubclassProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    WNDPROC orig = g_origBarProc;
-    if (!orig) return DefWindowProcW(h, m, w, l);
-
+static LRESULT CALLBACK BarSubclassProc(HWND h, UINT m, WPARAM w, LPARAM l,
+                                        DWORD_PTR dwRefData) {
     if (g_menuMsg && m == g_menuMsg) {
         StartClick(h);
         return 0;
@@ -303,12 +293,12 @@ static LRESULT CALLBACK BarSubclassProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (g_menuHold) {
         if (m == WM_LBUTTONUP) {
             // если меню открывается здесь, вызов вернётся после его закрытия
-            LRESULT r = CallWindowProcW(orig, h, m, w, l);
+            LRESULT r = DefSubclassProc(h, m, w, l);
             EndClick(h);
             return r;
         }
         if (m == WM_LBUTTONDOWN) {
-            LRESULT r = CallWindowProcW(orig, h, m, w, l);
+            LRESULT r = DefSubclassProc(h, m, w, l);
             // если отпускание уже поглощено меню, дожидаться больше нечего
             MSG pk;
             if (g_menuHold && !PeekMessageW(&pk, h, WM_LBUTTONUP, WM_LBUTTONUP, PM_NOREMOVE))
@@ -329,13 +319,13 @@ static LRESULT CALLBACK BarSubclassProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_PRINT:
     case WM_PRINTCLIENT: {
         if (g_paintDepth++ == 0) g_pass[0] = 0;
-        LRESULT r = CallWindowProcW(orig, h, m, w, l);
+        LRESULT r = DefSubclassProc(h, m, w, l);
         if (--g_paintDepth == 0 && g_pass[0]) CommitText(g_pass);
         return r;
     }
     case WM_NCDESTROY: {
         g_menuHold = false;
-        LRESULT r = CallWindowProcW(orig, h, m, w, l);
+        LRESULT r = DefSubclassProc(h, m, w, l);
         if (g_bar == h) {
             g_bar = nullptr;
             g_barThread = 0;
@@ -345,7 +335,7 @@ static LRESULT CALLBACK BarSubclassProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     }
 
-    LRESULT r = CallWindowProcW(orig, h, m, w, l);
+    LRESULT r = DefSubclassProc(h, m, w, l);
     if (m == WM_SHOWWINDOW || m == WM_WINDOWPOSCHANGED) {
         // панель снова показана чем-то ещё: прячем повторно
         if (IsWindowVisible(h) && TrayLikely() && !IsCloaked(h)) HideBar(h);
@@ -388,13 +378,14 @@ static void ForceRepaint() {
 
 static void AttachBar(HWND bar) {
     if (g_bar) return;
-    WNDPROC cur = (WNDPROC)GetWindowLongPtrW(bar, GWLP_WNDPROC);
-    if (!cur || cur == BarSubclassProc) return;
-    g_barThread = GetWindowThreadProcessId(bar, nullptr);
-    g_origBarProc = cur;
+    DWORD tid = GetWindowThreadProcessId(bar, nullptr);
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(bar, BarSubclassProc, 0)) {
+        Wh_Log(L"Failed to subclass language bar");
+        return;
+    }
+    g_barThread = tid;
     g_bar = bar;
     g_prevVisible = false;
-    SetWindowLongPtrW(bar, GWLP_WNDPROC, (LONG_PTR)BarSubclassProc);
     Wh_Log(L"Language bar attached");
     RequestSync();
 }
@@ -415,12 +406,7 @@ static void DetachBar() {
     if (!bar) return;
     g_menuHold = false;
     ShowBar(bar);
-    if (GetWindowLongPtrW(bar, GWLP_WNDPROC) == (LONG_PTR)BarSubclassProc) {
-        SetWindowLongPtrW(bar, GWLP_WNDPROC, (LONG_PTR)g_origBarProc);
-        DWORD_PTR r;
-        SendMessageTimeoutW(bar, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 1000, &r);
-        g_origBarProc = nullptr;
-    }
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(bar, BarSubclassProc);
     g_barThread = 0;
 }
 
