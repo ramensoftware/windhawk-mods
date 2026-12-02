@@ -43,6 +43,8 @@ the tray** off here so that mod controls those panels.
 If you used a local copy of Taskbar Tray Side, disable it before enabling the
 catalog version. Both copies control the same notification area. If the tray
 is still offset after disabling an older local copy, restart Explorer.
+
+The mod has not been tested with right-to-left display languages.
 */
 // ==/WindhawkModReadme==
 
@@ -3662,7 +3664,11 @@ namespace {
         WORD viewMajor) {
         // Taskbar.View.dll 2604 moved the SystemTray types into their own DLL.
         // An unknown version must not claim tray symbols in Taskbar.View.dll.
-        if (!tray) tray = view && viewMajor && viewMajor < 2604 ? view : extensions;
+        // ExplorerExtensions.dll holds them only when Taskbar.View.dll is
+        // absent. With a newer view loaded, wait for SystemTray.dll.
+        if (!tray) {
+            tray = view ? (viewMajor && viewMajor < 2604 ? view : nullptr) : extensions;
+        }
         return { tray, view ? view : extensions };
     }
 
