@@ -21,6 +21,8 @@ Move the entire notification area to the left end of a horizontal Windows 11
 taskbar. The hidden-icons arrow, app tray icons, system controls, clock and
 Show desktop move together. Centered apps stay in the middle.
 
+![The native right corner and the mirrored left corner of the taskbar](https://raw.githubusercontent.com/espensev/windhawk-mods/a23b96de1e5bfd1292617792af43d737c9647234/taskbar-tray-side-1.3.3.png)
+
 **Tray side** selects Left or restores the Windows layout with Right. With
 **Mirror tray internal order** on, Show desktop and the clock sit at the outer
 left and the hidden-icons arrow sits toward the apps. Text and icons
