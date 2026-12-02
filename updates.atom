@@ -2,12 +2,90 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-01T18:00:47.000Z</updated>
+    <updated>2026-12-02T04:04:18.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Per-monitor taskbar Peek 1.0]]></title>
+        <id>https://windhawk.net/mods/per-monitor-taskbar-peek#1f64814093600b76ab0b3be7c73e3d1a00808eed</id>
+        <link href="https://windhawk.net/mods/per-monitor-taskbar-peek"/>
+        <updated>2026-12-02T04:04:18.000Z</updated>
+        <content type="html"><![CDATA[<h1>Per-monitor taskbar Peek</h1>
+<p>When you hover a taskbar thumbnail, Windows &quot;peeks&quot; at that window by hiding
+every other window on <strong>all</strong> monitors. With several monitors, that blanks out
+screens you weren't even looking at.</p>
+<p>This mod limits the peek to the monitor the hovered window is on. That monitor
+shows the desktop with the window at its real position and size; every other
+monitor stays exactly as it was.</p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Transition</strong>: fade, fade + zoom (the window grows into place), or instant.</li>
+<li><strong>Fade-in / fade-out duration</strong> in milliseconds.</li>
+<li><strong>Easing</strong>: the speed curve of the fade.</li>
+<li><strong>Delay before showing</strong>: extra wait before the peek appears, so brushing
+past thumbnails doesn't flash it.</li>
+<li><strong>Background</strong>: live desktop (wallpaper and icons), wallpaper only, or black.</li>
+</ul>
+<p>Transitions are instant when Windows' &quot;Animation effects&quot; setting is off.</p>
+<h2>Notes</h2>
+<ul>
+<li>Every peek of a window that Explorer starts is limited to that window's
+monitor. That's mainly hovering taskbar thumbnails, but also includes other
+mods that peek windows the same way. Peeks without a window, such as hovering
+the &quot;Show desktop&quot; button, and windows on other virtual desktops work as
+before.</li>
+<li>The peeked window is a live view: video keeps playing and text keeps updating.
+Like Windows' own Peek, it can't be clicked.</li>
+<li>While you hover the taskbar, the peeked window isn't the active window, so its
+title bar is drawn in the inactive style. This matches Windows' own Peek.</li>
+<li>Always-on-top windows that sit above the taskbar (for example a
+picture-in-picture player) stay visible during the peek.</li>
+<li>A window spanning two monitors only gets the peek on the monitor that holds
+most of it.</li>
+<li>Tested on Windows 11 24H2 and later. On older versions the desktop can be
+split into several windows, and the &quot;Live desktop&quot; background may miss the
+icons or the wallpaper; if so, choose &quot;Wallpaper only&quot;.</li>
+</ul>
+<h2>How it works</h2>
+<p>Explorer starts a peek through the undocumented <code>DwmpActivateLivePreview</code>
+(<code>dwmapi.dll</code> ordinal 113). The mod intercepts window peeks and, instead of the
+system-wide peek, shows a cover window on just that monitor. The cover draws the
+desktop and the hovered window with live DWM thumbnails, and sits below the
+taskbar and the thumbnail popup so both stay visible.</p>
+]]></content>
+        <author>
+            <name>jon-liss</name>
+            <uri>https://github.com/jon-liss</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tree Nested Indent 1.5.0]]></title>
+        <id>https://windhawk.net/mods/explorer-tree-nested-indent#d08f6aaf488f4482fa2fc5589fab5483fd78b20f</id>
+        <link href="https://windhawk.net/mods/explorer-tree-nested-indent"/>
+        <updated>2026-12-02T04:04:12.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer Tree Nested Indent</h1>
+<p>Customizes the horizontal indentation width of nested folders in the Windows
+File Explorer navigation pane and standard Open/Save file dialogs
+(<code>NamespaceTreeControl</code>), with optional vertical guide lines for each
+ancestor level.</p>
+<p><img src="https://raw.githubusercontent.com/vanomuradeli/windhawk-mods/main/assets/explorer-tree-nested-indent/Demo.gif" alt="Demo"></p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Indent width (spaces):</strong> Horizontal offset per nesting level measured in
+space characters of the folder tree font (<code>4</code>–<code>20</code>, default: <code>12</code>).</li>
+<li><strong>Show vertical indent lines:</strong> Draws subtle vertical guide lines for
+nested folder levels, automatically adapting to light and dark themes
+(default: <code>true</code>).</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ivan Holik</name>
+            <uri>https://github.com/vanomuradeli</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar RDP Launcher 1.5.1]]></title>
         <id>https://windhawk.net/mods/taskbar-rdp-launcher#d90b99749839629f45865ce2159c0fdb05dc9ef7</id>
@@ -576,38 +654,6 @@ want your groups to stay groups everywhere.</li>
         <author>
             <name>joaomgabaldi</name>
             <uri>https://github.com/joaomgabaldi</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Cursor Scheme Extension 1.2.15]]></title>
-        <id>https://windhawk.net/mods/cursor-scheme-extension#0f2b500cd5fec556479e1cad177addb4e94e7c8d</id>
-        <link href="https://windhawk.net/mods/cursor-scheme-extension"/>
-        <updated>2026-12-01T06:04:14.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added separate transparency levels for active and idle pointers, with a configurable idle delay and adjustable transitions in both directions. The feature is off by default.</li>
-<li>Added transparency controls for six pointer categories. Existing application exclusions apply to both transparency levels.</li>
-<li>Fixed cursor selection in child windows when the parent lets Windows choose the cursor.</li>
-<li>Reduced cursor processing when cursor replacements are disabled.</li>
-</ul>
-]]></content>
-        <author>
-            <name>CTravkin</name>
-            <uri>https://github.com/CTravkin</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Safe Device Volume Presets 1.4.0]]></title>
-        <id>https://windhawk.net/mods/audio-hardware-volume-preset#52098f853b46d6f66318479c20c8a5770c840c8a</id>
-        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
-        <updated>2026-12-01T06:04:08.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added one-click connected device detection with clipboard export of friendly names and suggested rule keywords.</li>
-<li>Renamed mod display title to Safe Device Volume Presets for clearer catalog identification.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
         </author>
     </entry>
 </feed>

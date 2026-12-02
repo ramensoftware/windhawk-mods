@@ -125,11 +125,11 @@
     },
     "alembiq-weather-desktop-overlay": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 10,
         "published": 1796087729009,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796087729009,
         "users": 1
@@ -272,6 +272,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3b4f3934f28e586d4c28f0d7c4bad77330ffc2f9/mods/classic-charging-animation.wh.cpp"
       }
     },
+    "claude-usage-monitor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796184515090,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796184515090,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Ran",
+        "compilerOptions": "-lole32 -lgdi32 -luser32 -lshell32 -lgdiplus -ldwmapi",
+        "description": "Shows Claude usage for up to 16 Claude accounts (Free, Pro or Max) on the Windows 11 taskbar, using data from its companion Chrome extension.",
+        "github": "https://github.com/RanR112",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Claude Usage Monitor",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8199",
+      "source": {
+        "sha256": "9e6bc7c97c27ec713148b0dc9b182ae559569dfe3ba33e54fb2b64ff407f17ea",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/04a7e9261f8af64d69dbcf0461b15e58650d9433/mods/claude-usage-monitor.wh.cpp"
+      }
+    },
     "command-palette-logo": {
       "details": {
         "defaultSorting": 9,
@@ -312,7 +344,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796133227062,
+        "updated": 1796184515090,
         "users": 0
       },
       "metadata": {
@@ -329,8 +361,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8095",
       "source": {
-        "sha256": "a47ac75c9c0ac1088ee86e9279e822dec50a6ba80a2336b0a60791f21aa3ff9c",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cc30580c68137c7e7b924b07ea68339e8c9772cc/mods/desktop-calendar.wh.cpp"
+        "sha256": "557ec195aee0076381e21cfb0cce78ca4f1c17bf66d9338c5411c150b458bc79",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a550d3fb720d6ed7bca7b63d3ed42da64c018215/mods/desktop-calendar.wh.cpp"
       }
     },
     "desktop-column-anchor": {
@@ -366,14 +398,14 @@
     },
     "desktop-festive-lights": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796123461641,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796123461641,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "mwalker212",
@@ -422,14 +454,14 @@
     },
     "desktop-shortcut-cleaner": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1795414058697,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795730697920,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -635,6 +667,41 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7ac61b5f8d4662e7bde788e10116690407286c9b/mods/dynamic-taskbar.wh.cpp"
       }
     },
+    "explorer-dim-chrome": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796184515090,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796184515090,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "nebx11",
+        "compilerOptions": "-ladvapi32 -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -luxtheme -lversion",
+        "description": "A calmer dark Windows 11: quieter File Explorer, no borders on windows, taskbar flyouts, Start, Search and context menus, compact tray",
+        "github": "https://github.com/nebx11",
+        "include": [
+          "explorer.exe",
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe",
+          "ShellExperienceHost.exe",
+          "ShellHost.exe"
+        ],
+        "name": "Explorer Dim Chrome",
+        "version": "2.11"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8175",
+      "source": {
+        "sha256": "326141a0039c7ad97d3e5eebcf268d90c052eac451c3e889d9dc3ef18e564a47",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/be04a0f5c7e88447cfbae5ae69961f659fb9e0b5/mods/explorer-dim-chrome.wh.cpp"
+      }
+    },
     "explorer-font-size-changer": {
       "details": {
         "defaultSorting": 0,
@@ -698,46 +765,16 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
-    "explorer-tree-nested-indent": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796087729009,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796087729009,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Ivan Holik",
-        "compilerOptions": "-lcomctl32 -lgdi32",
-        "description": "Sets a custom horizontal indent width (in spaces) and vertical guide lines for nested folders",
-        "github": "https://github.com/vanomuradeli",
-        "homepage": "https://github.com/vanomuradeli/windhawk-mods",
-        "include": [
-          "*"
-        ],
-        "license": "MIT",
-        "name": "Explorer Tree Nested Indent",
-        "version": "1.5.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8170",
-      "source": {
-        "sha256": "ebcfe0df0431606e4c841263e59459d0e3666d2db198284654ac96acef8a2e19",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8e5597c7dc9ce43890c0f5497e15433956e2bd4d/mods/explorer-tree-nested-indent.wh.cpp"
-      }
-    },
     "fast-wallpaper-switcher": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1795856026879,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795964762295,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "sarthakaksh",
@@ -760,14 +797,14 @@
     },
     "file-dialog-explorer-folders": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1796087729009,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "author": "Mulhamx4",
@@ -912,14 +949,14 @@
     },
     "macos-tahoe-minimize": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795720052111,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Badalemo",
@@ -970,14 +1007,14 @@
     },
     "macos-widgets": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 9,
         "published": 1795662511612,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795662511612,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "author": "Thiago Silva",
@@ -1120,38 +1157,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
       }
     },
-    "per-monitor-taskbar-peek": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796087729009,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796087729009,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "jon-liss",
-        "compilerOptions": "-ldwmapi -lgdi32",
-        "description": "Hovering a taskbar thumbnail only peeks on the monitor the window is on; other monitors stay untouched",
-        "github": "https://github.com/jon-liss",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Per-monitor taskbar Peek",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8173",
-      "source": {
-        "sha256": "2093ad1e1187922a1ab13c4e27b84e4bb34747526e7aa6fbf89f8163ed331b3a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7f1c9c5e016d3e149de42bffac7c8d1f2a0dcef4/mods/per-monitor-taskbar-peek.wh.cpp"
-      }
-    },
     "power-plans-tray": {
       "details": {
         "defaultSorting": 0,
@@ -1179,6 +1184,38 @@
       "source": {
         "sha256": "551323037ce4d5e781fb08f18fc8a32dd9b958f23551b153f07bbf4d1c52394e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/16532b401093e8db716c4928f2cbcf2b8b71b914/mods/power-plans-tray.wh.cpp"
+      }
+    },
+    "razer-mouse-control": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796184515090,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796184515090,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Sewo-98",
+        "compilerOptions": "-lhid -lsetupapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lgdiplus -ldwmapi -lshcore",
+        "description": "Battery, DPI and polling rate controls for Razer DeathAdder V2 X HyperSpeed",
+        "github": "https://github.com/Sewo-98",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-or-later",
+        "name": "Razer Mouse Control",
+        "version": "0.9.7.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8172",
+      "source": {
+        "sha256": "88a71c1764b956719ccbc4c463fffacd66df91e4803ef1c1eeaa84e9766e3c62",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
       }
     },
     "split-layouts-radial-switcher": {
@@ -1212,14 +1249,14 @@
     },
     "start-orb": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 54,
         "published": 1795820832381,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795820832381,
-        "users": 4
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -1241,6 +1278,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ea388cccaa71fc4b932dab2ed3477d521fcd7181/mods/start-orb.wh.cpp"
       }
     },
+    "start-shutdown-timers": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796184515090,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796184515090,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "DoubleCrunch",
+        "compilerOptions": "-ladvapi32 -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -luserenv",
+        "description": "Right-click the Windows 11 Start menu power button to schedule a shutdown.",
+        "github": "https://github.com/Double-Crunch",
+        "include": [
+          "StartMenuExperienceHost.exe",
+          "explorer.exe"
+        ],
+        "name": "Start Menu Shutdown Timers",
+        "version": "1.9"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8178",
+      "source": {
+        "sha256": "9f06c2de5773d39b2ee30554c1cab4d8b9ed64490f8c07f1e5ea26f73bd4e33f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/db213d7c1a7681cf24bf0f951f42b37edbdbb47d/mods/start-shutdown-timers.wh.cpp"
+      }
+    },
     "swipe-for-10start": {
       "details": {
         "defaultSorting": 0,
@@ -1249,15 +1318,15 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795493271636,
+        "updated": 1796184515090,
         "users": 0
       },
       "metadata": {
         "architecture": [
-          "x86-64"
+          "amd64"
         ],
         "author": "Zhanyuanium",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -luser32 -lhid -lshell32 -ladvapi32",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -luser32 -lhid -lshell32 -ladvapi32 -ldwmapi -lwinmm",
         "description": "Touch and pen swipe gestures for ExplorerPatcher's legacy Windows 10 Start menu: pull it out with your finger, drag it back to close, with the same animation on the Windows key.",
         "github": "https://github.com/Zhanyuanium",
         "homepage": "https://github.com/Zhanyuanium/swipe-for-10start",
@@ -1267,12 +1336,12 @@
         ],
         "license": "MIT",
         "name": "Swipe for 10Start",
-        "version": "0.8.6"
+        "version": "0.9.3"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7758",
       "source": {
-        "sha256": "62485e147544ab027fce2be6823ebaba6d3ef064b1e7f34a1f08cd7a244b06a7",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8aa2d0b87215ea73e12a7b17e36c084813b1d730/mods/swipe-for-10start.wh.cpp"
+        "sha256": "a2f94430a6eb4b62b08704202bc626c8d2a4bb143b1db1acda8104c7f6f41bf7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/eeb927f2a0e5c7cc4cb5a8b11500a86443e0d2ac/mods/swipe-for-10start.wh.cpp"
       }
     },
     "sysbar-taskbar-monitor": {
@@ -1314,14 +1383,14 @@
     },
     "taskbar-app-volume-mixer": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 30,
         "published": 1795313337948,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795313337948,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "Sanekx Arcs",
@@ -1655,14 +1724,14 @@
     },
     "taskbar-weather-open-meteo": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1795986232245,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "ratingBreakdown": [0, 0, 0, 0, 2],
+        "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "SH4DOWSIX",
@@ -1807,14 +1876,14 @@
     },
     "tray-eq": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 30,
         "published": 1796017839748,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796138164003,
-        "users": 1
+        "users": 3
       },
       "metadata": {
         "author": "bacoinz",
@@ -1847,8 +1916,8 @@
         "defaultSorting": 30,
         "published": 1795414058697,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "ratingBreakdown": [0, 0, 0, 0, 2],
+        "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1795414058697,
         "users": 3
@@ -1962,14 +2031,14 @@
     },
     "win7-biometric-devices-restorer": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1795745205097,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795745205097,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "architecture": [
@@ -1996,14 +2065,14 @@
     },
     "win7-default-programs-applet-restorer": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 27,
         "published": 1795730697920,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795990015705,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -2060,14 +2129,14 @@
     },
     "window-edge-autohide": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1795964762295,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795964762295,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "Molko",
@@ -2119,14 +2188,14 @@
     },
     "windows-anytime-upgrade-restorer": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795964762295,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795964762295,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "RandomGuy5747",

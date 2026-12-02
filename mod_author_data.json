@@ -1415,6 +1415,12 @@
       "https://thegnosys.com"
     ]
   },
+  "https://github.com/jon-liss": {
+    "author": "jon-liss",
+    "github": "https://github.com/jon-liss",
+    "githubId": 281732054,
+    "homepages": []
+  },
   "https://github.com/jtnqr": {
     "author": "jtnqr",
     "github": "https://github.com/jtnqr",
@@ -2763,6 +2769,14 @@
     "githubId": 69459583,
     "homepages": [
       "https://github.com/vampirakos/phone-panel-for-nectarlink"
+    ]
+  },
+  "https://github.com/vanomuradeli": {
+    "author": "Ivan Holik",
+    "github": "https://github.com/vanomuradeli",
+    "githubId": 67370463,
+    "homepages": [
+      "https://github.com/vanomuradeli/windhawk-mods"
     ]
   },
   "https://github.com/vashermc": {

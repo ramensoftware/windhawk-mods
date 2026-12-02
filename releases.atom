@@ -2,12 +2,90 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-01T15:04:06.000Z</updated>
+    <updated>2026-12-02T04:04:18.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Per-monitor taskbar Peek 1.0]]></title>
+        <id>https://windhawk.net/mods/per-monitor-taskbar-peek#1f64814093600b76ab0b3be7c73e3d1a00808eed</id>
+        <link href="https://windhawk.net/mods/per-monitor-taskbar-peek"/>
+        <updated>2026-12-02T04:04:18.000Z</updated>
+        <content type="html"><![CDATA[<h1>Per-monitor taskbar Peek</h1>
+<p>When you hover a taskbar thumbnail, Windows &quot;peeks&quot; at that window by hiding
+every other window on <strong>all</strong> monitors. With several monitors, that blanks out
+screens you weren't even looking at.</p>
+<p>This mod limits the peek to the monitor the hovered window is on. That monitor
+shows the desktop with the window at its real position and size; every other
+monitor stays exactly as it was.</p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Transition</strong>: fade, fade + zoom (the window grows into place), or instant.</li>
+<li><strong>Fade-in / fade-out duration</strong> in milliseconds.</li>
+<li><strong>Easing</strong>: the speed curve of the fade.</li>
+<li><strong>Delay before showing</strong>: extra wait before the peek appears, so brushing
+past thumbnails doesn't flash it.</li>
+<li><strong>Background</strong>: live desktop (wallpaper and icons), wallpaper only, or black.</li>
+</ul>
+<p>Transitions are instant when Windows' &quot;Animation effects&quot; setting is off.</p>
+<h2>Notes</h2>
+<ul>
+<li>Every peek of a window that Explorer starts is limited to that window's
+monitor. That's mainly hovering taskbar thumbnails, but also includes other
+mods that peek windows the same way. Peeks without a window, such as hovering
+the &quot;Show desktop&quot; button, and windows on other virtual desktops work as
+before.</li>
+<li>The peeked window is a live view: video keeps playing and text keeps updating.
+Like Windows' own Peek, it can't be clicked.</li>
+<li>While you hover the taskbar, the peeked window isn't the active window, so its
+title bar is drawn in the inactive style. This matches Windows' own Peek.</li>
+<li>Always-on-top windows that sit above the taskbar (for example a
+picture-in-picture player) stay visible during the peek.</li>
+<li>A window spanning two monitors only gets the peek on the monitor that holds
+most of it.</li>
+<li>Tested on Windows 11 24H2 and later. On older versions the desktop can be
+split into several windows, and the &quot;Live desktop&quot; background may miss the
+icons or the wallpaper; if so, choose &quot;Wallpaper only&quot;.</li>
+</ul>
+<h2>How it works</h2>
+<p>Explorer starts a peek through the undocumented <code>DwmpActivateLivePreview</code>
+(<code>dwmapi.dll</code> ordinal 113). The mod intercepts window peeks and, instead of the
+system-wide peek, shows a cover window on just that monitor. The cover draws the
+desktop and the hovered window with live DWM thumbnails, and sits below the
+taskbar and the thumbnail popup so both stay visible.</p>
+]]></content>
+        <author>
+            <name>jon-liss</name>
+            <uri>https://github.com/jon-liss</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tree Nested Indent 1.5.0]]></title>
+        <id>https://windhawk.net/mods/explorer-tree-nested-indent#d08f6aaf488f4482fa2fc5589fab5483fd78b20f</id>
+        <link href="https://windhawk.net/mods/explorer-tree-nested-indent"/>
+        <updated>2026-12-02T04:04:12.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer Tree Nested Indent</h1>
+<p>Customizes the horizontal indentation width of nested folders in the Windows
+File Explorer navigation pane and standard Open/Save file dialogs
+(<code>NamespaceTreeControl</code>), with optional vertical guide lines for each
+ancestor level.</p>
+<p><img src="https://raw.githubusercontent.com/vanomuradeli/windhawk-mods/main/assets/explorer-tree-nested-indent/Demo.gif" alt="Demo"></p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Indent width (spaces):</strong> Horizontal offset per nesting level measured in
+space characters of the folder tree font (<code>4</code>–<code>20</code>, default: <code>12</code>).</li>
+<li><strong>Show vertical indent lines:</strong> Draws subtle vertical guide lines for
+nested folder levels, automatically adapting to light and dark themes
+(default: <code>true</code>).</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ivan Holik</name>
+            <uri>https://github.com/vanomuradeli</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Touchpad Swipe Navigation 1.0]]></title>
         <id>https://windhawk.net/mods/explorer-touchpad-swipe-nav#f01f981cfc126e4b40faffa469e48c9ebe62e27b</id>
@@ -1020,209 +1098,6 @@ inactive and the log says so.</p>
         <author>
             <name>Deen-0x</name>
             <uri>https://github.com/Deen-0x</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Vision 1.2026.2511]]></title>
-        <id>https://windhawk.net/mods/vision#5ce5f9a25284e88fcdd6ff5864cb8441095b0341</id>
-        <link href="https://windhawk.net/mods/vision"/>
-        <updated>2026-11-27T06:00:07.000Z</updated>
-        <content type="html"><![CDATA[<h1>Vision</h1>
-<p><img src="https://raw.githubusercontent.com/k-ashix/ashix-windhawk-mods/main/Vision/Vision.png" alt="Vision Screenshot"></p>
-<p>Control any window's <strong>opacity</strong>, <strong>always-on-top</strong> state, and <strong>per-window dimming overlay</strong> directly from its title bar.</p>
-<table>
-<thead>
-<tr>
-<th>Action</th>
-<th>Default Trigger</th>
-<th>Notes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Adjust Opacity</td>
-<td><code>Alt + Shift + Wheel</code> over title bar</td>
-<td>25%–100%, 5% step</td>
-</tr>
-<tr>
-<td>Toggle Saved App Opacity</td>
-<td><code>Alt + Shift + Double-Click</code> over title bar</td>
-<td>Toggles ON/OFF without erasing saved app opacity</td>
-</tr>
-<tr>
-<td>Toggle Pin (Always on Top)</td>
-<td><code>Alt + Shift + Middle-Click</code> over title bar</td>
-<td>Pins or unpins the window</td>
-</tr>
-<tr>
-<td>Adjust Dim</td>
-<td><code>Ctrl + Wheel</code> over title bar</td>
-<td>Soft per-window overlay, never 100% pitch black</td>
-</tr>
-<tr>
-<td>Toggle Saved App Dim</td>
-<td><code>Ctrl + Double-Click</code> over title bar</td>
-<td>Toggles ON/OFF without erasing saved app dim</td>
-</tr>
-<tr>
-<td>Header <code>%</code> Button &amp; Slider</td>
-<td>Optional (disabled by default)</td>
-<td>Minimal <code>%</code> indicator in the title bar; hover reveals a dim slider</td>
-</tr>
-</tbody>
-</table>
-<h3>Highlights</h3>
-<ul>
-<li><strong>Per-Window Dimming Relative to Your Current Monitor Brightness:</strong> Dim any individual window (such as a bright PDF, browser, or editor) without changing your monitor's hardware brightness, gamma ramp, or OSD settings. Whatever brightness your display is set to is always treated as 100%.</li>
-<li><strong>Saved Per-App Dim &amp; Opacity Levels:</strong> Each app remembers your last dim and opacity percentages per Windows user, so you can toggle them back on with a quick title-bar click.</li>
-<li><strong>Optional Title-Bar <code>%</code> Control:</strong> Enable a compact <code>%</code> badge in the active window's title bar that reveals a smooth slider on hover for one-handed dim adjustments.</li>
-<li><strong>Screenshot &amp; Recording Control:</strong> Choose whether dim overlays, reduced opacity, and the title-bar slider are hidden from or included in screenshots and screen recordings (<code>exclude_all</code>, <code>show_dim</code>, <code>show_controls</code>, <code>show_all</code>).</li>
-<li><strong>Clean Resize &amp; Window Tracking:</strong> Dim overlays follow window moves and resizes smoothly without flashing black or white strips, and never interfere with monitor control utilities or per-pixel transparent windows.</li>
-<li><strong>Standalone Tool Mod:</strong> Runs in its own dedicated Windhawk tool process (compatible with both Windhawk 1.7.3 and 2.0) and restores all modified windows when disabled or unloaded.</li>
-</ul>
-<h3>How Vision Differs from Similar Mods</h3>
-<ul>
-<li><strong>Background Dimmer</strong> dims all <em>inactive</em> windows behind the active one using a global backdrop. Vision instead lets you manually dim <em>any specific window</em> (including the active one you are reading) to its own level with the scroll wheel or title-bar slider, and remembers that dim level per app.</li>
-<li><strong>Scroll Window Opacity</strong> adjusts window transparency with a modifier + scroll wheel, but does not offer a per-window dimming overlay, saved per-app dim/opacity quick-toggles, or a title-bar <code>%</code> slider.</li>
-<li><strong>Middle Click Minimize</strong> and <strong>Always On Top Windows</strong> focus on window state actions (minimize/close/pin via click or hotkey) without per-window dimming or opacity controls.</li>
-<li><strong>Window Rules</strong> applies static rules automatically when matching windows open, whereas Vision is designed for instant, interactive on-the-fly adjustments directly from any title bar.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ashix</name>
-            <uri>https://github.com/k-ashix</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Devices and drives in Explorer Home 1.0.0]]></title>
-        <id>https://windhawk.net/mods/explorer-home-devices#838750ce7cafc0833bedac28633aa4b389c22201</id>
-        <link href="https://windhawk.net/mods/explorer-home-devices"/>
-        <updated>2026-11-27T05:03:40.000Z</updated>
-        <content type="html"><![CDATA[<h1>Devices and drives in the File Explorer Home folder</h1>
-<p><img src="https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Dispositivos%20e%20unidades.png" alt="Devices and drives in Explorer Home"></p>
-<p>The This PC folder in Windows File Explorer shows your drives, this mod
-brings that to the Home folder. It adds a native <strong>Devices and drives</strong>
-section right after <strong>Quick access</strong>, built with the same WinUI the rest of
-the Home page already uses.</p>
-<p><strong>What you get:</strong></p>
-<ul>
-<li>Drive cards with the real name, icon, type and free-space bar, taken
-straight from the Shell, the same info you'd see in &quot;This PC&quot;.</li>
-<li>Double-click a card to open the drive in the current tab; drag one out to
-create a shortcut, or drag files onto it to copy or move them there.</li>
-<li>Right-click a single file-system drive (or use your keyboard's context-menu
-shortcut) for Explorer's native Windows 11 menu. Hold Shift while
-right-clicking to open the extended classic menu; multiple selections and
-virtual devices automatically use the classic menu too.</li>
-<li>Rename works inline, just like a normal folder.</li>
-<li>The section header can collapse the whole grid if you want it out of the
-way.</li>
-<li>The grid keeps itself up to date automatically whenever a drive is plugged
-in, removed, or its free space changes.</li>
-</ul>
-<p><strong>A quick technical note:</strong> the mod reads Explorer's own WinUI page and
-inserts the section directly into it, without relying on XAML Diagnostics,
-so it plays nicely alongside other Explorer styling mods that need that
-facility for themselves. One consequence: a File Explorer window already
-sitting on Home when the mod is enabled may not pick up the section right
-away. Navigate away and back to Home (or open a new tab) to refresh it;
-windows opened after enabling the mod are unaffected. On some older
-Windows 11 builds, the section shows up at the bottom of Home instead of
-right after Quick access, and the native selection rectangle doesn't draw
-over it during a drag-select — everything else (drive cards, drag and
-drop, context menu, rename) works the same. The modern context menu is
-obtained and rendered through Explorer's own WinRT contracts, including its
-native commands, ordering and icons. If those contracts aren't available,
-or the selection can't be represented as one real file-system item, the mod
-falls back to the complete classic Shell menu.</p>
-<hr>
-<h1>Dispositivos e unidades na pasta Início do Explorador de Arquivos</h1>
-<p>A pasta Este Computador do Explorador de Arquivos do Windows mostra suas
-unidades, esse mod traz isso para a pasta Início. Ele adiciona uma seção
-nativa de <strong>Dispositivos e unidades</strong> logo depois do <strong>Acesso rápido</strong>,
-construída com o mesmo WinUI que o resto da Página Inicial já usa.</p>
-<p><strong>O que você ganha:</strong></p>
-<ul>
-<li>Cards de unidade com nome, ícone, tipo e barra de espaço livre reais,
-vindos direto do Shell, a mesma informação que você veria em &quot;Este
-Computador&quot;.</li>
-<li>Dê duplo clique num card pra abrir a unidade na aba atual; arraste um card
-pra fora pra criar um atalho, ou arraste arquivos pra dentro dele pra
-copiar ou mover.</li>
-<li>Clique com o botão direito numa única unidade do sistema de arquivos (ou
-use o atalho de menu de contexto do teclado) pra abrir o menu nativo do
-Windows 11 do Explorador. Segure Shift durante o clique direito pra abrir o
-menu clássico estendido; seleções múltiplas e dispositivos virtuais também
-usam o menu clássico automaticamente.</li>
-<li>Renomear funciona direto ali, igual numa pasta comum.</li>
-<li>O cabeçalho da seção pode recolher a grade inteira se você quiser tirá-la
-do caminho.</li>
-<li>A grade se atualiza sozinha sempre que uma unidade é conectada, removida,
-ou o espaço livre muda.</li>
-</ul>
-<p><strong>Um detalhe técnico rápido:</strong> o mod lê a própria página WinUI do Explorador
-e insere a seção diretamente nela, sem depender do XAML Diagnostics, então
-ele convive bem com outros mods de estilo do Explorador que precisam desse
-recurso pra si. Uma consequência disso: uma janela do Explorador de Arquivos
-que já esteja aberta na pasta Início quando o mod for ativado pode não
-mostrar a seção na hora. Saia da pasta Início e volte (ou abra uma nova
-aba) pra atualizar; janelas abertas depois de ativar o mod não têm esse
-problema. Em algumas builds mais antigas do Windows 11, a seção aparece no
-final da Página Inicial em vez de logo depois do Acesso rápido, e o
-retângulo de seleção nativo não é desenhado sobre ela durante uma seleção
-por arraste — o resto (cards de unidade, arrastar e soltar, menu de
-contexto, renomear) funciona igual. O menu moderno é obtido e renderizado
-pelos próprios contratos WinRT do Explorador, inclusive com comandos, ordem
-e ícones nativos. Se esses contratos não estiverem disponíveis, ou a seleção
-não puder ser representada como um único item real do sistema de arquivos, o
-mod volta automaticamente ao menu clássico completo do Shell.</p>
-<hr>
-<h1>Dispositivos y unidades en la carpeta Inicio del Explorador de archivos</h1>
-<p>La carpeta Este equipo del Explorador de archivos de Windows muestra tus
-unidades, este mod trae eso a la carpeta Inicio. Agrega una sección nativa
-de <strong>Dispositivos y unidades</strong> justo después de <strong>Acceso rápido</strong>,
-construida con el mismo WinUI que ya usa el resto de la página de Inicio.</p>
-<p><strong>Qué obtienes:</strong></p>
-<ul>
-<li>Tarjetas de unidad con el nombre, ícono, tipo y barra de espacio libre
-reales, tomados directamente del Shell, la misma información que verías
-en &quot;Equipo&quot;.</li>
-<li>Haz doble clic en una tarjeta para abrir la unidad en la pestaña actual;
-arrastra una hacia afuera para crear un acceso directo, o arrastra
-archivos sobre ella para copiarlos o moverlos.</li>
-<li>Haz clic derecho en una sola unidad del sistema de archivos (o usa el atajo
-de menú contextual del teclado) para abrir el menú nativo de Windows 11 del
-Explorador. Mantén Shift durante el clic derecho para abrir el menú clásico
-extendido; las selecciones múltiples y los dispositivos virtuales también
-usan automáticamente el menú clásico.</li>
-<li>Cambiar el nombre funciona en línea, igual que en una carpeta normal.</li>
-<li>El encabezado de la sección puede contraer toda la cuadrícula si quieres
-quitarla de en medio.</li>
-<li>La cuadrícula se actualiza sola cada vez que se conecta o quita una
-unidad, o cambia el espacio libre.</li>
-</ul>
-<p><strong>Un detalle técnico rápido:</strong> el mod lee la propia página WinUI del
-Explorador e inserta la sección directamente en ella, sin depender de XAML
-Diagnostics, así que convive bien con otros mods de estilo del Explorador
-que necesitan ese recurso para sí mismos. Una consecuencia de esto: una
-ventana del Explorador de archivos que ya esté abierta en la carpeta Inicio
-cuando se active el mod puede no mostrar la sección de inmediato. Sal de
-Inicio y vuelve a entrar (o abre una pestaña nueva) para actualizarla; las
-ventanas abiertas después de activar el mod no tienen este problema. En
-algunas builds más antiguas de Windows 11, la sección aparece al final de
-Inicio en lugar de justo después de Acceso rápido, y el rectángulo de
-selección nativo no se dibuja sobre ella durante una selección por
-arrastre — el resto (tarjetas de unidad, arrastrar y soltar, menú
-contextual, cambiar nombre) funciona igual. El menú moderno se obtiene y se
-renderiza mediante los propios contratos WinRT del Explorador, incluidos sus
-comandos, orden e iconos nativos. Si esos contratos no están disponibles, o
-la selección no se puede representar como un único elemento real del sistema
-de archivos, el mod vuelve automáticamente al menú clásico completo del
-Shell.</p>
-]]></content>
-        <author>
-            <name>crazyboyybs</name>
-            <uri>https://github.com/crazyboyybs</uri>
         </author>
     </entry>
 </feed>
