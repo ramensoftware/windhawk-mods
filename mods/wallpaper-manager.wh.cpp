@@ -4,7 +4,7 @@
 // @description     12-style wallpaper picker & live wallpaper manager (videos/GIFs) with 12 transitions, desktop & lock screen support, multi-folder hotkeys, and SubCut AI subject cutouts.
 // @homepage        https://github.com/deepak-raven/Windhawk-mod/tree/main/wallpaper-manager
 // @version         1.0.0
-// @author          Deepak S
+// @author          Deepak
 // @github          https://github.com/deepak-raven
 // @include         explorer.exe
 // @include         LockApp.exe
