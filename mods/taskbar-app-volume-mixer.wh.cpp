@@ -205,8 +205,9 @@ the notification area", or both will react to that scroll.
 - shortcut: ""
   $name: Keyboard shortcut to open the popup
   $description: >-
-    For example Ctrl+Alt+V or Win+Shift+V. Press it again to close the popup.
-    Leave empty for no shortcut.
+    For example Ctrl+Alt+V. Press it again to close the popup. Leave empty for
+    no shortcut. The shortcut does nothing if Windows or another app already
+    uses it.
 - shortcutPosition: bottom
   $name: Popup position when opened with the shortcut
   $options:
@@ -348,6 +349,8 @@ struct {
 std::atomic<bool> g_initialized;
 bool g_inputSiteProcHooked;
 std::unordered_set<HWND> g_secondaryTaskbarWindows;
+// A copy made on the taskbar thread for Wh_ModUninit.
+std::vector<HWND> g_secondaryTaskbarWindowsAtUninit;
 
 // True if the taskbar is the new XAML-based Windows 11 taskbar.
 bool g_newTaskbar;
@@ -2370,6 +2373,13 @@ void OnMixerTimer() {
     }
 }
 
+void OnShortcut();
+
+constexpr int kShortcutHotkeyId = 0x5A11;
+
+// Taskbar thread only.
+bool g_shortcutRegistered;
+
 LRESULT CALLBACK MixerWndProc(HWND hWnd,
                               UINT uMsg,
                               WPARAM wParam,
@@ -2377,6 +2387,13 @@ LRESULT CALLBACK MixerWndProc(HWND hWnd,
     switch (uMsg) {
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
+
+        case WM_HOTKEY:
+            if (wParam == kShortcutHotkeyId) {
+                OnShortcut();
+                return 0;
+            }
+            break;
 
         case WM_ERASEBKGND:
             return 1;
@@ -2587,6 +2604,39 @@ bool EnsureMixerWindow() {
 }
 
 // Shows the popup, or keeps it open if it's already shown.
+// The DPI of the monitor of the point. The taskbar is on another monitor when
+// the shortcut opens the popup on a monitor without a taskbar.
+UINT GetDpiForPopup(HWND hTaskbarWnd, POINT pt) {
+    HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    if (MonitorFromWindow(hTaskbarWnd, MONITOR_DEFAULTTONEAREST) == monitor) {
+        return GetDpiForWindowWithFallback(hTaskbarWnd);
+    }
+
+    using GetDpiForMonitor_t =
+        HRESULT(WINAPI*)(HMONITOR hmonitor, int dpiType, UINT* dpiX,
+                         UINT* dpiY);
+    static GetDpiForMonitor_t pGetDpiForMonitor = []() {
+        HMODULE hShcore = LoadLibraryEx(L"shcore.dll", nullptr,
+                                        LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (hShcore) {
+            return (GetDpiForMonitor_t)GetProcAddress(hShcore,
+                                                      "GetDpiForMonitor");
+        }
+
+        return (GetDpiForMonitor_t) nullptr;
+    }();
+
+    UINT dpiX = 0;
+    UINT dpiY = 0;
+    // MDT_EFFECTIVE_DPI is 0.
+    if (pGetDpiForMonitor &&
+        SUCCEEDED(pGetDpiForMonitor(monitor, 0, &dpiX, &dpiY)) && dpiX) {
+        return dpiX;
+    }
+
+    return GetDpiForWindowWithFallback(hTaskbarWnd);
+}
+
 bool ShowMixer(HWND hTaskbarWnd, POINT pt) {
     if (g_unloading || !EnsureMixerWindow()) {
         return false;
@@ -2600,7 +2650,7 @@ bool ShowMixer(HWND hTaskbarWnd, POINT pt) {
     g_idleMs = 0;
 
     if (!IsWindowVisible(g_mixerWnd)) {
-        g_mixerDpi = GetDpiForWindowWithFallback(hTaskbarWnd);
+        g_mixerDpi = GetDpiForPopup(hTaskbarWnd, pt);
         g_anchorPt = pt;
         g_anchorTaskbarWnd = hTaskbarWnd;
         g_darkTheme = IsTaskbarDarkTheme();
@@ -2639,6 +2689,12 @@ void DestroyMixer() {
             delete (std::vector<MediaSessionInfo>*)msg.lParam;
         }
 
+        // The shortcut is registered on the popup window.
+        if (g_shortcutRegistered) {
+            UnregisterHotKey(g_mixerWnd, kShortcutHotkeyId);
+            g_shortcutRegistered = false;
+        }
+
         DestroyWindow(g_mixerWnd);
         g_mixerWnd = nullptr;
     }
@@ -2660,11 +2716,6 @@ void DestroyMixer() {
     g_pendingAppInfo.clear();
     g_pidPathCache.clear();
 }
-
-constexpr int kShortcutHotkeyId = 0x5A11;
-
-// Taskbar thread only.
-bool g_shortcutRegistered;
 
 // The taskbar on the monitor of the given point, the main one if none.
 HWND GetTaskbarWindowForPoint(POINT pt) {
@@ -2707,20 +2758,22 @@ void OnShortcut() {
     }
 }
 
-// Registers the shortcut for the given window of the taskbar thread, or
-// removes it.
-void UpdateShortcut(HWND hWnd, bool enable) {
+// Registers the shortcut on the popup window, or removes it. The popup window
+// is the mod's own, so the hotkey ID can't clash with Explorer's hotkeys.
+// Must be called from the taskbar thread.
+void UpdateShortcut(bool enable) {
     if (g_shortcutRegistered) {
-        UnregisterHotKey(hWnd, kShortcutHotkeyId);
+        UnregisterHotKey(g_mixerWnd, kShortcutHotkeyId);
         g_shortcutRegistered = false;
     }
 
-    if (!enable || g_unloading || !g_settings.shortcutKey) {
+    if (!enable || g_unloading || !g_settings.shortcutKey ||
+        !EnsureMixerWindow()) {
         return;
     }
 
     g_shortcutRegistered =
-        RegisterHotKey(hWnd, kShortcutHotkeyId,
+        RegisterHotKey(g_mixerWnd, kShortcutHotkeyId,
                        g_settings.shortcutModifiers | MOD_NOREPEAT,
                        g_settings.shortcutKey);
     if (!g_shortcutRegistered) {
@@ -4176,20 +4229,10 @@ LRESULT CALLBACK TaskbarWindowSubclassProc(_In_ HWND hWnd,
             }
             break;
 
-        case WM_HOTKEY:
-            if (hWnd == g_hTaskbarWnd && wParam == kShortcutHotkeyId) {
-                OnShortcut();
-                result = 0;
-            } else {
-                result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
-            }
-            break;
-
         case WM_NCDESTROY:
             result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
 
             if (hWnd == g_hTaskbarWnd) {
-                g_shortcutRegistered = false;
                 ClearHoveredTaskButton();
                 DestroyJumpListHost();
                 DestroyMixer();
@@ -4201,13 +4244,18 @@ LRESULT CALLBACK TaskbarWindowSubclassProc(_In_ HWND hWnd,
         default:
             if (uMsg == g_uninitMsg && hWnd == g_hTaskbarWnd) {
                 g_unloading = true;
-                UpdateShortcut(hWnd, false);
+                // Wh_ModUninit unsubclasses these after this message, from
+                // another thread, so give it a copy.
+                g_secondaryTaskbarWindowsAtUninit.assign(
+                    g_secondaryTaskbarWindows.begin(),
+                    g_secondaryTaskbarWindows.end());
+                UpdateShortcut(false);
                 ClearHoveredTaskButton();
                 DestroyJumpListHost();
                 DestroyMixer();
                 result = 0;
             } else if (uMsg == g_updateShortcutMsg && hWnd == g_hTaskbarWnd) {
-                UpdateShortcut(hWnd, true);
+                UpdateShortcut(true);
                 result = 0;
             } else {
                 result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
@@ -4730,7 +4778,7 @@ void Wh_ModUninit() {
 
         UnsubclassTaskbarWindow(g_hTaskbarWnd);
 
-        for (HWND hSecondaryWnd : g_secondaryTaskbarWindows) {
+        for (HWND hSecondaryWnd : g_secondaryTaskbarWindowsAtUninit) {
             UnsubclassTaskbarWindow(hSecondaryWnd);
         }
     }
