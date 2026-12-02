@@ -30,7 +30,8 @@ ancestor level.
 - **Custom indent width:** Enables overriding the default horizontal indent
   width per nesting level (default: `true`).
 - **Indent width (spaces):** Horizontal offset per nesting level measured in
-  space characters of the folder tree font (`4`–`20`, default: `7`).
+  space characters of the folder tree font (`4`–`20`, default: `7`). Applies
+  when **Custom indent width** is enabled.
 */
 // ==/WindhawkModReadme==
 
@@ -44,7 +45,7 @@ ancestor level.
   $description: Override the default horizontal indent width per nesting level
 - indentSpaces: 7
   $name: Indent width (spaces)
-  $description: Horizontal offset per nesting level measured in space characters of the folder tree font (4-20)
+  $description: Horizontal offset per nesting level measured in space characters of the folder tree font (4-20). Applies when Custom indent width is enabled.
 */
 // ==/WindhawkModSettings==
 
@@ -99,6 +100,7 @@ std::unordered_set<HWND> g_subclassedParents;
 
 std::mutex g_cacheMutex;
 std::unordered_map<UINT64, int> g_cachedSpaceIndent;
+std::unordered_map<HWND, COLORREF> g_cachedLineColors;
 
 thread_local int g_paintingShiftX = 0;
 thread_local bool g_hasActiveMouseOrigX = false;
@@ -344,14 +346,24 @@ void TrySamplePaintCycleLineColor(HWND hTree, HDC hdc, const RECT& rcRow, UINT i
     }
     COLORREF pixel = GetPixel(hdc, sampleX, sampleY);
     if (pixel != CLR_INVALID) {
-        g_paintCache.lineColor = CalcGuideLineColor(pixel);
+        COLORREF lineColor = CalcGuideLineColor(pixel);
+        g_paintCache.lineColor = lineColor;
         g_paintCache.hasSampledLineColor = true;
+        std::lock_guard<std::mutex> lock(g_cacheMutex);
+        g_cachedLineColors[hTree] = lineColor;
     }
 }
 
 COLORREF GetIndentLineColor(HWND hTree) {
     if (g_paintCache.hTree == hTree) {
         return g_paintCache.lineColor;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_cacheMutex);
+        auto it = g_cachedLineColors.find(hTree);
+        if (it != g_cachedLineColors.end()) {
+            return it->second;
+        }
     }
     return QueryIndentLineColor(hTree);
 }
@@ -361,7 +373,18 @@ PaintCycleCache BuildPaintCycleCache(HWND hTree) {
     cache.hTree = hTree;
     cache.dpi = GetWindowDpi(hTree);
     cache.indent = QueryTreeIndentMetrics(hTree, cache.dpi);
-    cache.lineColor = QueryIndentLineColor(hTree);
+    bool hasCachedColor = false;
+    {
+        std::lock_guard<std::mutex> lock(g_cacheMutex);
+        auto it = g_cachedLineColors.find(hTree);
+        if (it != g_cachedLineColors.end()) {
+            cache.lineColor = it->second;
+            hasCachedColor = true;
+        }
+    }
+    if (!hasCachedColor) {
+        cache.lineColor = QueryIndentLineColor(hTree);
+    }
     cache.hasClientRect = (GetClientRect(hTree, &cache.rcClient) != FALSE && cache.rcClient.right > 0);
     if (cache.hasClientRect) {
         cache.scrollX = GetScrollPos(hTree, SB_HORZ);
@@ -388,7 +411,7 @@ int GetExtraShiftAtY(HWND hTree, int y) {
 // Vertical guide line rendering
 // ============================================================================
 
-void DrawIndentLines(HWND hTree, HDC hdc, HTREEITEM hItem, const RECT& rcRow, UINT itemState) { // [ИЗМЕНЕНО]
+void DrawIndentLines(HWND hTree, HDC hdc, HTREEITEM hItem, const RECT& rcRow, UINT itemState) {
     if (!g_showLines.load(std::memory_order_relaxed) || !hItem || rcRow.bottom <= rcRow.top) {
         return;
     }
@@ -584,9 +607,21 @@ LRESULT CALLBACK TreeViewSubclassProc(
             g_paintingShiftX = 0;
             return res;
         }
+        case WM_THEMECHANGED:
+        case WM_SYSCOLORCHANGE: {
+            std::lock_guard<std::mutex> lock(g_cacheMutex);
+            g_cachedLineColors.erase(hWnd);
+            break;
+        }
         case WM_NCDESTROY: {
-            std::lock_guard<std::mutex> lock(g_treesMutex);
-            g_subclassedTrees.erase(hWnd);
+            {
+                std::lock_guard<std::mutex> lock(g_treesMutex);
+                g_subclassedTrees.erase(hWnd);
+            }
+            {
+                std::lock_guard<std::mutex> lock(g_cacheMutex);
+                g_cachedLineColors.erase(hWnd);
+            }
             break;
         }
     }
@@ -724,6 +759,7 @@ void RefreshExistingTrees(bool active) {
     {
         std::lock_guard<std::mutex> lock(g_cacheMutex);
         g_cachedSpaceIndent.clear();
+        g_cachedLineColors.clear();
     }
     EnumWindows(EnumWindowsProc, active ? 1 : 0);
 }
