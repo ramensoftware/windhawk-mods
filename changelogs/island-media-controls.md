@@ -1,3 +1,13 @@
+## 1.0.15 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3d7d6a6ca2283485f39fa3a917046c239ef1edd9/mods/island-media-controls.wh.cpp))
+
+- Add an Acrylic live desktop blur slider. Its default preserves the original blur; static and fallback capture use a fixed blur.
+- Keep full Liquid Glass refraction and RGB dispersion.
+- Attach the thumbnail to the taskbar layout, improve fullscreen suppression, and leave neighboring tray icons clickable during Side Expansion.
+- Prewarm the player window and allow opening while artwork or the glass texture is being prepared.
+- Put the Compact cover wash on the outer background, strengthen its center, and composite the fixed dark mask before blurring.
+- Share Fullsize continuous corners with the Compact card and start the artwork glow fade after expansion settles.
+- The Fullsize playback card no longer has its own album-color wash. Its projected tint is now neutral gray. Experimental Liquid Glass buttons retain their artwork tint.
+
 ## 1.0.0 ([Oct 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1aece9a6cf5c3aea1d4fa1081d7b0bedbd1364e4/mods/island-media-controls.wh.cpp))
 
 - Improve Windows 11 taskbar placement, including top and vertical taskbars, and add an optional disc-style main island.

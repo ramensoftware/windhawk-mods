@@ -2,12 +2,61 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T07:04:20.000Z</updated>
+    <updated>2026-12-02T08:01:27.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Simple Wallpaper Switcher 0.3.0]]></title>
+        <id>https://windhawk.net/mods/simple-wallpaper-switcher#c3c4f0ba5e1bd1999f65a787172512cb78d73d8d</id>
+        <link href="https://windhawk.net/mods/simple-wallpaper-switcher"/>
+        <updated>2026-12-02T08:01:27.000Z</updated>
+        <content type="html"><![CDATA[<p>This update expands the compact picker into two ways to browse your wallpaper collection, Gallery and Carousel, and adds slideshow playback, multi-monitor controls, and an expanded tray quick menu.</p>
+<p>Picker</p>
+<ul>
+<li>Gallery now offers Compact, Fullscreen Thumbnails, and Honeycomb. Choose 4 × 3, 5 × 4, or 7 × 5 in Fullscreen Thumbnails. At 7 × 5, title badges expand to show metadata on hover or selection.</li>
+<li>Carousel adds seven styles: Cover Flow, Deck, Curved Flow, Strip, Fan, Slanted Cards, and Straight Cards. Gallery and Carousel both support animated view changes.</li>
+<li>Added Quick Edit positioning, configurable picker materials, floating panel options, and optional navigation helpers.</li>
+</ul>
+<p>Wallpaper controls</p>
+<ul>
+<li>Added Slideshow mode with intervals from 1 minute to 1 day and optional shuffle. Applying a wallpaper manually restarts the countdown.</li>
+<li>Added Wallpaper target and Wallpaper fit controls. Apply to the monitor under the pointer, all monitors, or span the desktop.</li>
+<li>Added Wave with randomized direction and expanded Circle into Iris, which opens or closes from varying points. Added None for instant switching.</li>
+</ul>
+<p>Tray menu and reliability</p>
+<ul>
+<li>Expanded the tray quick menu with direct access to picker views, fullscreen density, wallpaper settings, and transitions. Added configurable shortcuts for next, previous, and random wallpapers, plus picker actions.</li>
+<li>Fullscreen gaps now dismiss the picker without passing the click to apps underneath. Fixed an intermittent focus issue that could leave Esc and gap-click dismissal unresponsive after changing fullscreen density from the tray.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HHeitlager</name>
+            <uri>https://github.com/hheitlager</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Island Media Controls 1.0.15]]></title>
+        <id>https://windhawk.net/mods/island-media-controls#3d7d6a6ca2283485f39fa3a917046c239ef1edd9</id>
+        <link href="https://windhawk.net/mods/island-media-controls"/>
+        <updated>2026-12-02T08:01:21.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add an Acrylic live desktop blur slider. Its default preserves the original blur; static and fallback capture use a fixed blur.</li>
+<li>Keep full Liquid Glass refraction and RGB dispersion.</li>
+<li>Attach the thumbnail to the taskbar layout, improve fullscreen suppression, and leave neighboring tray icons clickable during Side Expansion.</li>
+<li>Prewarm the player window and allow opening while artwork or the glass texture is being prepared.</li>
+<li>Put the Compact cover wash on the outer background, strengthen its center, and composite the fixed dark mask before blurring.</li>
+<li>Share Fullsize continuous corners with the Compact card and start the artwork glow fade after expansion settles.</li>
+<li>The Fullsize playback card no longer has its own album-color wash. Its projected tint is now neutral gray. Experimental Liquid Glass buttons retain their artwork tint.</li>
+</ul>
+]]></content>
+        <author>
+            <name>usho</name>
+            <uri>https://github.com/usho-lear</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 8/8.1 Start Screen Recreation 1.4.1]]></title>
         <id>https://windhawk.net/mods/win81-start-screen-recreation#73d2e311ca4dc9c3a31b0e689b7cb03d9cdb4c7c</id>
@@ -484,63 +533,6 @@ icon is logged once with its app, sizes and DPI.</li>
         <author>
             <name>caotu2005</name>
             <uri>https://github.com/caotu2005</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Start Button Replacer 1.0.1]]></title>
-        <id>https://windhawk.net/mods/start-button-replacer#201f399eea394cc01b556b71365d70834d662e84</id>
-        <link href="https://windhawk.net/mods/start-button-replacer"/>
-        <updated>2026-12-01T08:03:13.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed animated GIFs stopping after the number of loops set in the GIF file when GIF playback is set to Always.</li>
-<li>Added a &quot;Respect GIF loop count&quot; option to keep the loop limit set in the GIF file.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ender</name>
-            <uri>https://github.com/EnderDragonEP</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Always Show/Hide USB Tray Icon 1.0]]></title>
-        <id>https://windhawk.net/mods/usb-tray-icon-visibility-override#68f23cba0b893d4236778df7c9ffaab9e1193049</id>
-        <link href="https://windhawk.net/mods/usb-tray-icon-visibility-override"/>
-        <updated>2026-12-01T08:03:07.000Z</updated>
-        <content type="html"><![CDATA[<h1>Always Show/Hide USB Tray Icon</h1>
-<p>By default, the &quot;Safely Remove Hardware and Eject Media&quot; icon in the system tray
-is shown when any removable devices are plugged into the PC, and completely
-hidden when none are plugged in.</p>
-<p>This mod allows you to override the default visibility of this tray icon: always
-show it to keep the &quot;Open Devices and Printers&quot; menu item accessible, or always
-hide it completely to declutter the system tray.</p>
-<p><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/usb-tray-icon-visibility-override.png" alt=""> <br>
-<em>USB tray icon always shown even when no removable devices are plugged in</em></p>
-<p>Looking to declutter the system tray even further? Check out these mods:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:left">Mod</th>
-<th style="text-align:left">Author</th>
-<th style="text-align:left">Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left"><a href="https://windhawk.net/mods/taskbar-tray-system-icon-tweaks">Taskbar tray system icon tweaks</a></td>
-<td style="text-align:left">m417z</td>
-<td style="text-align:left">Hides system icons: volume, network, battery, etc. (Windows 11 only)</td>
-</tr>
-<tr>
-<td style="text-align:left"><a href="https://windhawk.net/mods/disable-tray-icons">Disable Tray Icons</a></td>
-<td style="text-align:left">aubymori</td>
-<td style="text-align:left">Disables all tray icons for specific apps</td>
-</tr>
-</tbody>
-</table>
-]]></content>
-        <author>
-            <name>Kitsune</name>
-            <uri>https://github.com/AromaKitsune</uri>
         </author>
     </entry>
 </feed>
