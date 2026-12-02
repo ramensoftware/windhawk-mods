@@ -4,7 +4,7 @@
 // @name:ru         Перемотка видео в миниатюре Проводника
 // @description     Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.
 // @description:ru  Перемотка видео движением мыши внутри родной миниатюры. Без всплывающих окон.
-// @version         0.2.1
+// @version         0.2.2
 // @author          HeyOkay
 // @github          https://github.com/HeyOkay
 // @homepage        https://github.com/HeyOkay/ExplorerVideoScrubber
@@ -33,6 +33,8 @@ The ordinary thumbnail returns when the pointer leaves the item.
    to search PATH and WinGet Links automatically.
 3. Open an ordinary filesystem folder in Explorer and use Medium, Large or
    Extra large icons. Details and List views are excluded.
+4. To save frames, explicitly enable **Middle button > Save frame as Windows
+   thumbnail**. A fresh installation keeps the ordinary middle-button action.
 
 Network videos and cloud placeholder files are excluded by default. Virtual
 folders and views such as search results are not supported.
@@ -44,7 +46,7 @@ folders and views such as search results are not supported.
 - **Middle-click** a visible preview to save that exact frame as its Windows
   thumbnail. This deliberate action writes the system thumbnail cache.
 - **Shift+middle-click** restores Windows' automatically generated thumbnail.
-  Set **Middle button** to the ordinary action to disable these shortcuts.
+  These shortcuts require enabling saving in the **Middle button** setting.
 
 Saving or restoring a thumbnail does not alter the video file. A saved frame
 remains visible with the mod disabled until Windows rebuilds the thumbnail
@@ -131,9 +133,9 @@ AleksaB98. This mod is an independent implementation.
   $name: Auto cycle interval (ms)
 - progressBar: true
   $name: Timeline in thumbnail
-- middleClick: save
+- middleClick: off
   $name: Middle button
-  $description: Middle-click saves the visible frame to Windows' thumbnail cache; Shift+middle-click restores the automatic thumbnail. The video is unchanged. Saved thumbnails last until the cache is rebuilt or the file's cache identity changes.
+  $description: Off by default. Saving writes Windows' thumbnail cache and persists after disabling or removing the mod. Shift+middle-click restores automatic extraction. The video is unchanged. Windows can discard saved entries; a failed write may update only some sizes.
   $options:
     - save: Save frame as Windows thumbnail
     - off: Ordinary middle-button action
@@ -474,7 +476,7 @@ struct Settings {
     int delay = 0, samples = 48, resolution = 512, cacheMiB = 128;
     int autoMs = 800;
     bool network = false, autoAdvance = false, progress = true, debug = false,
-         quick = true, pin = true;
+         quick = true, pin = false;
 };
 struct Frame {
     int width = 0, height = 0;
@@ -528,25 +530,27 @@ struct App {
     std::atomic<uint64_t> epoch{0};
     std::atomic<uint64_t> seekRevision{1};
     std::atomic<uint64_t> layoutRevision{0};
-    std::atomic<uint64_t> framesPainted{0};
+    std::atomic<uint64_t> cancelRevision{0};
+    std::atomic<HWND> sensorRoot{nullptr};
     std::atomic<COLORREF> accent{GetSysColor(COLOR_HIGHLIGHT)};
-    // Temporary diagnostic isolation: 0=full, 1=no custom drawing,
-    // 2=no decoding/drawing, 3=UIA hit-testing only, 4=passive observation
-    // only.
-    std::atomic<int> diagnosticMode{0};
-    std::atomic<unsigned> wheelEvents{0}, scrollEvents{0};
     Handle stop{CreateEventW(nullptr, TRUE, FALSE, nullptr)};
     Handle wake{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
+    // Sensor input must not consume decoder work notifications.
+    Handle sensorWake{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
+    std::atomic<bool> colorDirty{true};
     Handle sensor, decoder;
     Handle pinWake{CreateEventW(nullptr, FALSE, FALSE, nullptr)}, saver;
     std::mutex pinMutex;
     std::deque<PinRequest> pinRequests;
     std::atomic<HWND> middleButtonWindow{nullptr};
-    std::atomic<unsigned> pinDropped{0};
     std::mutex mutex;
     Target target;
     std::mutex subclassMutex;
     std::set<HWND> subclassed;
+    unsigned attaching = 0;
+    Handle attached{CreateEventW(nullptr, TRUE, TRUE, nullptr)};
+    unsigned callbacks = 0;
+    Handle callbacksDone{CreateEventW(nullptr, TRUE, TRUE, nullptr)};
     std::mutex bindMutex;
     uint64_t nextBindToken = 0;
     std::map<uint64_t, std::shared_ptr<BindRequest>> bindings;
@@ -618,7 +622,7 @@ Settings LoadSettings() {
     c.autoAdvance = Wh_GetIntSetting(L"autoAdvance") != 0;
     c.progress = Wh_GetIntSetting(L"progressBar") != 0;
     PCWSTR click = Wh_GetStringSetting(L"middleClick");
-    c.pin = !click || std::wstring_view(click) != L"off";
+    c.pin = click && std::wstring_view(click) == L"save";
     Wh_FreeStringSetting(click);
     c.debug = Wh_GetIntSetting(L"debugLogging") != 0;
     return c;
@@ -1071,7 +1075,7 @@ void ClearTarget() {
 // UI-thread work is only a shared_ptr snapshot and a bounded queue push.
 // Never encode pixels, call Shell COM, or write the cache in a mouse callback.
 bool QueueThumbnail(HWND window, POINT point, bool restore = false) {
-    if (!g->cfg.pin || g->stopping.load() || g->diagnosticMode.load() >= 1)
+    if (!g->cfg.pin || g->stopping.load())
         return false;
     PinRequest request;
     {
@@ -1095,7 +1099,7 @@ bool QueueThumbnail(HWND window, POINT point, bool restore = false) {
             g->pinRequests.back().path == request.path)
             g->pinRequests.back() = std::move(request);
         else if (g->pinRequests.size() >= 8)
-            g->pinDropped.fetch_add(1);
+            Wh_Log(L"Thumbnail save queue full; click discarded");
         else
             g->pinRequests.push_back(std::move(request));
     }
@@ -1120,19 +1124,15 @@ DWORD WINAPI SaveThread(void*) {
         if (done)
             break;
         if (request.path.empty()) {
-            WaitForSingleObject(g->pinWake, 250);
+            WaitForSingleObject(g->pinWake, INFINITE);
             continue;
         }
-        Wh_SetStringValue(L"thumbnailSaveStatus",
-                          request.restore
-                              ? L"Restoring automatic Windows thumbnail"
-                              : L"Saving current frame");
         HRESULT result = initialized;
         unsigned written = 0;
         WIN32_FILE_ATTRIBUTE_DATA info{};
-        // Keep this exact file stable throughout the native-cache transaction.
+        // Deny ordinary write/delete opens throughout the cache transaction.
         // Sharing reads still allows FFmpeg and Windows' thumbnail provider.
-        Handle stable(CreateFileW(request.path.c_str(), FILE_READ_ATTRIBUTES,
+        Handle stable(CreateFileW(request.path.c_str(), GENERIC_READ,
                                   FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                   FILE_FLAG_OPEN_NO_RECALL, nullptr));
         if (SUCCEEDED(result)) {
@@ -1168,16 +1168,6 @@ DWORD WINAPI SaveThread(void*) {
         if (SUCCEEDED(result) || written)
             SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
                            request.path.c_str(), nullptr);
-        Wh_SetIntValue(L"thumbnailSaveHresult", int(result));
-        Wh_SetIntValue(L"thumbnailSaveSizes", int(written));
-        Wh_SetIntValue(L"thumbnailSaveDropped", int(g->pinDropped.load()));
-        Wh_SetStringValue(
-            L"thumbnailSaveStatus",
-            SUCCEEDED(result)
-                ? (request.restore ? L"Automatic Windows thumbnail restored"
-                                   : L"Saved in Windows thumbnail cache")
-                : (written ? L"Error: Windows thumbnail cache partly updated"
-                           : L"Error: Windows thumbnail save failed"));
         Wh_Log(L"Windows thumbnail save: HRESULT=0x%08X, sizes=%u",
                unsigned(result), written);
     }
@@ -1192,21 +1182,17 @@ DWORD WINAPI DecodeThread(void*) {
     unsigned interrupted = 0;
     uint64_t lastEpoch = 0;
     while (!g->stopping.load()) {
-        if (g->diagnosticMode.load() >= 2) {
-            WaitForSingleObject(g->wake, 100);
-            continue;
-        }
         Target t;
         {
             std::lock_guard lock(g->mutex);
             t = g->target;
         }
         if (!t.window) {
-            WaitForSingleObject(g->wake, 100);
+            WaitForSingleObject(g->wake, INFINITE);
             continue;
         }
         if (!t.sawDraw) {
-            WaitForSingleObject(g->wake, 40);
+            WaitForSingleObject(g->wake, INFINITE);
             continue;
         }
         if (t.epoch != lastEpoch) {
@@ -1217,7 +1203,7 @@ DWORD WINAPI DecodeThread(void*) {
             WIN32_FILE_ATTRIBUTE_DATA info{};
             if (!GetFileAttributesExW(t.path.c_str(), GetFileExInfoStandard,
                                       &info)) {
-                WaitForSingleObject(g->wake, 150);
+                WaitForSingleObject(g->wake, INFINITE);
                 continue;
             }
             uint64_t stamp = uint64_t(info.ftLastWriteTime.dwHighDateTime)
@@ -1281,7 +1267,7 @@ DWORD WINAPI DecodeThread(void*) {
                     L"thumbnail");
         }
         if (v->failed) {
-            WaitForSingleObject(g->wake, 150);
+            WaitForSingleObject(g->wake, INFINITE);
             continue;
         }
         int index = -1;
@@ -1371,7 +1357,7 @@ DWORD WINAPI DecodeThread(void*) {
             }
         }
         if (index < 0) {
-            WaitForSingleObject(g->wake, 100);
+            WaitForSingleObject(g->wake, INFINITE);
             continue;
         }
         std::vector<std::shared_ptr<Frame>> frames;
@@ -1802,7 +1788,6 @@ ComPtr<IFolderView2> BindFolder(const Candidate& c) {
         std::lock_guard lock(g->bindMutex);
         g->bindings.erase(request->token);
     }
-    Wh_SetIntValue(L"lastBindHresult", int(request->result));
     if (request->cancelled || g->stopping.load() || FAILED(request->result))
         return {};
     return folder;
@@ -1836,11 +1821,54 @@ void MousePosition(HWND w, POINT point) {
     }
 }
 
+// WM_NCDESTROY removes the utility subclass before entering our callback.
+// Keep that final callback accounted for even after its HWND leaves the set.
+struct SubclassLifetime {
+    SubclassLifetime() {
+        std::lock_guard lock(g->subclassMutex);
+        ++g->callbacks;
+        ResetEvent(g->callbacksDone);
+    }
+    ~SubclassLifetime() {
+        std::lock_guard lock(g->subclassMutex);
+        if (!--g->callbacks)
+            SetEvent(g->callbacksDone);
+    }
+};
+bool RelevantWindow(HWND w) {
+    HWND root = GetAncestor(w, GA_ROOT);
+    HWND target = nullptr;
+    {
+        std::lock_guard lock(g->mutex);
+        target = g->target.window;
+    }
+    if (target)
+        return root && root == GetAncestor(target, GA_ROOT);
+    return root && (root == g->sensorRoot.load() ||
+                    root == GetAncestor(GetForegroundWindow(), GA_ROOT));
+}
 LRESULT CALLBACK
-ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
+ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR flags) {
+    SubclassLifetime lifetime;
     if (msg == BindMessage()) {
         BindOnUi(w, uint64_t(wp));
         return 0;
+    }
+    if (g->stopping.load())
+        return DefSubclassProc(w, msg, wp, lp);
+    bool renderer = (flags & 1) != 0;
+    if (((msg == WM_KEYDOWN && wp == VK_ESCAPE) || msg == WM_LBUTTONDOWN ||
+         msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDOWN ||
+         msg == WM_RBUTTONDBLCLK || (msg == WM_MBUTTONDOWN && !g->cfg.pin)) &&
+        RelevantWindow(w)) {
+        g->cancelRevision.fetch_add(1);
+        ClearTarget();
+        SetEvent(g->sensorWake);
+    }
+    if (msg == WM_THEMECHANGED || msg == WM_SETTINGCHANGE ||
+        msg == WM_SYSCOLORCHANGE || msg == WM_DWMCOLORIZATIONCOLORCHANGED) {
+        g->colorDirty.store(true);
+        SetEvent(g->sensorWake);
     }
     if ((msg == WM_MBUTTONDOWN || msg == WM_MBUTTONDBLCLK) &&
         !(wp & (MK_LBUTTON | MK_RBUTTON)) &&
@@ -1866,13 +1894,33 @@ ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
         if (ours && msg == WM_CANCELMODE && GetCapture() == w)
             ReleaseCapture();
     }
-    if (msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL)
-        g->wheelEvents.fetch_add(1);
-    if (msg == WM_VSCROLL || msg == WM_HSCROLL)
-        g->scrollEvents.fetch_add(1);
-    if (msg == WM_MOUSEMOVE && !(wp & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) {
+    if (renderer && msg == WM_MOUSEMOVE &&
+        !(wp & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) {
         // Interactive scrubbing never waits for UIA, Shell COM, or FFmpeg.
-        MousePosition(w, {(short)LOWORD(lp), (short)HIWORD(lp)});
+        POINT point{(short)LOWORD(lp), (short)HIWORD(lp)};
+        bool outside = false;
+        {
+            std::lock_guard lock(g->mutex);
+            outside =
+                g->target.window == w && !PtInRect(&g->target.item, point);
+        }
+        if (outside)
+            ClearTarget();
+        MousePosition(w, point);
+        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+        TrackMouseEvent(&track);
+    }
+    if (msg == WM_MOUSEMOVE || msg == WM_MOUSEHOVER || msg == WM_SETFOCUS ||
+        msg == WM_KEYUP || msg == WM_LBUTTONUP || msg == WM_RBUTTONUP ||
+        msg == WM_MBUTTONUP)
+        SetEvent(g->sensorWake);
+    bool itemsChanged = false;
+    if (msg == WM_NOTIFY && lp) {
+        const auto* notification = reinterpret_cast<const NMHDR*>(lp);
+        itemsChanged = notification->code == LVN_INSERTITEM ||
+                       notification->code == LVN_DELETEITEM ||
+                       notification->code == LVN_DELETEALLITEMS ||
+                       notification->code == LVN_COLUMNCLICK;
     }
     if (msg == WM_NCDESTROY) {
         HWND expected = w;
@@ -1882,11 +1930,23 @@ ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
         std::lock_guard lock(g->subclassMutex);
         g->subclassed.erase(w);
     }
-    if (msg == WM_MOUSELEAVE || msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL ||
-        msg == WM_HSCROLL || msg == WM_VSCROLL || msg == WM_SIZE ||
-        msg == WM_KEYDOWN || msg == WM_LBUTTONDOWN) {
+    bool leftRender = false;
+    if (msg == WM_MOUSELEAVE && renderer) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        HWND under = WindowFromPoint(cursor);
+        leftRender = under != w && !IsChild(w, under);
+    }
+    if ((leftRender || msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL ||
+         msg == WM_HSCROLL || msg == WM_VSCROLL || msg == WM_SIZE ||
+         msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW ||
+         msg == WM_COMMAND || msg == WM_SETTEXT ||
+         (msg == WM_KEYDOWN && wp != VK_ESCAPE) || msg == WM_CANCELMODE ||
+         msg == WM_NCDESTROY || itemsChanged || msg == WM_ACTIVATE) &&
+        RelevantWindow(w)) {
         g->layoutRevision.fetch_add(1);
         ClearTarget();
+        SetEvent(g->sensorWake);
     }
     if (msg == WM_PAINT || msg == WM_PRINTCLIENT) {
 #ifdef EVS_TEST_TRACE
@@ -1907,16 +1967,89 @@ ViewSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
 bool Attach(HWND w) {
     {
         std::lock_guard lock(g->subclassMutex);
+        if (g->stopping.load())
+            return false;
         if (g->subclassed.count(w))
             return true;
+        ++g->attaching;
+        ResetEvent(g->attached);
     }
-    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(w, ViewSubclass, 0))
-        return false;
+    // Classification is immutable for a window's lifetime, not a per-message
+    // class query on Explorer's paint/input path.
+    DWORD_PTR flags =
+        (ClassIs(w, L"DirectUIHWND") || ClassIs(w, L"SysListView32")) ? 1 : 0;
+    bool installed =
+        WindhawkUtils::SetWindowSubclassFromAnyThread(w, ViewSubclass, flags);
     std::lock_guard lock(g->subclassMutex);
-    if (!IsWindow(w))
-        return false;
-    g->subclassed.insert(w);
-    return true;
+    installed = installed && IsWindow(w);
+    if (installed)
+        g->subclassed.insert(w);
+    if (!--g->attaching)
+        SetEvent(g->attached);
+    return installed;
+}
+
+bool ExplorerRoot(HWND w) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    return pid == GetCurrentProcessId() &&
+           (ClassIs(w, L"CabinetWClass") || ClassIs(w, L"ExploreWClass"));
+}
+void ObserveWindow(HWND w) {
+    HWND root = GetAncestor(w, GA_ROOT);
+    if (!ExplorerRoot(root))
+        return;
+    if (w == root) {
+        Attach(root);
+        return;
+    }
+    if (!ClassIs(w, L"DirectUIHWND") && !ClassIs(w, L"SysListView32"))
+        return;
+    for (HWND parent = GetParent(w); parent && parent != root;
+         parent = GetParent(parent)) {
+        if (ClassIs(parent, L"SHELLDLL_DefView")) {
+            Attach(root);
+            Attach(parent);
+            Attach(w);
+            if (RelevantWindow(w)) {
+                g->layoutRevision.fetch_add(1);
+                SetEvent(g->sensorWake);
+            }
+            return;
+        }
+    }
+}
+BOOL CALLBACK ObserveChild(HWND w, LPARAM) {
+    ObserveWindow(w);
+    return TRUE;
+}
+BOOL CALLBACK ObserveRoot(HWND w, LPARAM) {
+    if (ExplorerRoot(w)) {
+        Attach(w);
+        EnumChildWindows(w, ObserveChild, 0);
+    }
+    return TRUE;
+}
+using CreateWindowExW_t = decltype(&CreateWindowExW);
+CreateWindowExW_t createWindowExWOriginal = nullptr;
+HWND WINAPI CreateWindowExWHook(DWORD ex,
+                                LPCWSTR cls,
+                                LPCWSTR title,
+                                DWORD style,
+                                int x,
+                                int y,
+                                int width,
+                                int height,
+                                HWND parent,
+                                HMENU menu,
+                                HINSTANCE instance,
+                                LPVOID parameter) {
+    HWND w = createWindowExWOriginal(ex, cls, title, style, x, y, width, height,
+                                     parent, menu, instance, parameter);
+    // Query the created HWND, so both a string class and MAKEINTATOM work.
+    if (w && g && !g->stopping.load())
+        ObserveWindow(w);
+    return w;
 }
 
 DWORD WINAPI SensorThread(void*) {
@@ -1924,8 +2057,8 @@ DWORD WINAPI SensorThread(void*) {
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HRESULT com = RoInitialize(RO_INIT_MULTITHREADED);
     if (FAILED(com)) {
-        Wh_SetStringValue(L"runtimeStatus",
-                          L"Error: sensor COM initialization failed");
+        Wh_Log(L"Sensor COM initialization failed: HRESULT=0x%08X",
+               unsigned(com));
         if (oldDpi)
             SetThreadDpiAwarenessContext(oldDpi);
         return 0;
@@ -1945,119 +2078,115 @@ DWORD WINAPI SensorThread(void*) {
                 timed->put_TransactionTimeout(400);
             }
             Candidate previous;
-            uint64_t since = 0, lastMove = 0, lastAuto = 0, lastHit = 0,
-                     lastFolder = 0;
-            uint64_t layout = g->layoutRevision.load();
+            uint64_t since = 0, lastMove = 0, lastAuto = 0, lastHit = 0;
+            uint64_t layout = ~uint64_t(0);
+            uint64_t cancelled = g->cancelRevision.load();
             std::vector<BYTE> folderId;
             ComPtr<IFolderView2> boundFolder;
             HWND boundWindow = nullptr, boundShellView = nullptr;
-            uint64_t boundLayout = 0, lastBindAttempt = 0;
-            uint64_t nextDiagnostic = 0;
-            uint64_t nextColorRefresh = GetTickCount64() + 1000;
-            HWND observedWindow = nullptr;
+            uint64_t boundLayout = 0;
+            POINT sampled{};
+            bool haveSample = false, pendingHit = false, pendingCancel = false;
             int lastX = 0;
             bool attempted = false, dismissed = false, logged = false;
-            bool reportedPaint = false;
-            Wh_SetStringValue(L"runtimeStatus", L"Watching native Explorer");
-            while (WaitForSingleObject(g->stop, 16) == WAIT_TIMEOUT) {
-                uint64_t diagnosticNow = GetTickCount64();
-                if (diagnosticNow >= nextColorRefresh) {
-                    nextColorRefresh = diagnosticNow + 1000;
+            for (;;) {
+                // No clock runs at rest. Only unfinished pointer discovery,
+                // hover delay, and explicitly enabled auto cycling have a due
+                // time.
+                uint64_t tick = GetTickCount64();
+                DWORD timeout = INFINITE;
+                auto due = [&](uint64_t deadline) {
+                    timeout = std::min(
+                        timeout, DWORD(deadline > tick
+                                           ? std::min<uint64_t>(deadline - tick,
+                                                                MAXDWORD - 1)
+                                           : 0));
+                };
+                if (pendingHit)
+                    due(lastHit + 80);
+                if (previous.window && !dismissed) {
+                    if (!attempted)
+                        due(since + g->cfg.delay);
+                    if (g->cfg.autoAdvance) {
+                        std::lock_guard lock(g->mutex);
+                        if (g->target.window)
+                            due(std::max(lastMove, lastAuto) + g->cfg.autoMs);
+                    }
+                }
+                HANDLE events[]{g->stop.h, g->sensorWake.h};
+                DWORD wait = WaitForMultipleObjects(2, events, FALSE, timeout);
+                if (wait == WAIT_OBJECT_0 || wait == WAIT_FAILED ||
+                    g->stopping.load())
+                    break;
+                if (g->colorDirty.exchange(false))
                     RefreshAccent(colors.Get());
-                }
-                if (diagnosticNow >= nextDiagnostic) {
-                    nextDiagnostic = diagnosticNow + 500;
-                    int mode =
-                        std::clamp(Wh_GetIntValue(L"diagnosticMode", 0), 0, 4);
-                    if (mode != g->diagnosticMode.exchange(mode)) {
-                        ClearTarget();
-                        previous = {};
-                        boundFolder.Reset();
-                        boundWindow = nullptr;
-                        Wh_SetStringValue(L"runtimeStatus",
-                                          L"Diagnostic mode switched");
-                    }
-                    Wh_SetIntValue(L"diagnosticModeActive", mode);
-                    if (mode) {
-                        SCROLLINFO scroll{};
-                        scroll.cbSize = sizeof(scroll);
-                        scroll.fMask = SIF_ALL;
-                        bool valid =
-                            observedWindow &&
-                            GetScrollInfo(observedWindow, SB_VERT, &scroll);
-                        Wh_SetIntValue(L"observedScrollY",
-                                       valid ? scroll.nPos : -1);
-                        Wh_SetIntValue(L"observedScrollMax",
-                                       valid ? scroll.nMax : -1);
-                        Wh_SetIntValue(L"observedWheelEvents",
-                                       int(g->wheelEvents.load()));
-                        Wh_SetIntValue(L"observedScrollMessages",
-                                       int(g->scrollEvents.load()));
-                    }
-                }
-                if (g->diagnosticMode.load() >= 4)
-                    continue;
-                if (!reportedPaint && g->framesPainted.load() > 0) {
-                    reportedPaint = true;
-                    Wh_SetStringValue(L"runtimeStatus",
-                                      L"Native preview drawn");
-                    Wh_SetIntValue(L"nativePreviewConfirmed", 1);
-                }
                 POINT cursor{};
                 GetCursorPos(&cursor);
                 uint64_t now = GetTickCount64();
-                if (layout != g->layoutRevision.load()) {
+                uint64_t cancelRevision = g->cancelRevision.load();
+                pendingCancel = pendingCancel || cancelled != cancelRevision;
+                cancelled = cancelRevision;
+                bool changedLayout = layout != g->layoutRevision.load();
+                if (changedLayout) {
                     layout = g->layoutRevision.load();
                     previous = {};
+                    ClearTarget();
                 }
-                Candidate c;
+                bool moved = !haveSample || cursor.x != sampled.x ||
+                             cursor.y != sampled.y;
+                sampled = cursor;
+                haveSample = true;
+                Candidate c = previous;
                 HWND under = WindowFromPoint(cursor);
-                if (previous.window && now - lastHit < 100 &&
-                    PtInRect(&previous.screen, cursor) &&
-                    (under == previous.window ||
-                     IsChild(previous.window, under)) &&
-                    GetAncestor(GetForegroundWindow(), GA_ROOT) ==
-                        GetAncestor(previous.window, GA_ROOT))
-                    c = previous;
-                else {
+                bool inside = previous.window &&
+                              PtInRect(&previous.screen, cursor) &&
+                              (under == previous.window ||
+                               IsChild(previous.window, under)) &&
+                              GetAncestor(GetForegroundWindow(), GA_ROOT) ==
+                                  GetAncestor(previous.window, GA_ROOT);
+                if (!inside && (moved || changedLayout || pendingHit)) {
+                    // Cache misses too: a stationary pointer over a non-video
+                    // item, whitespace, or another application does no UIA
+                    // work.
+                    if (lastHit && now - lastHit < 80) {
+                        pendingHit = true;
+                        continue;
+                    }
+                    pendingHit = false;
                     c = Hit(automation.Get(), walker.Get(), cursor);
-                    lastHit = now;
+                    lastHit = GetTickCount64();
+                } else if (inside) {
+                    pendingHit = false;
                 }
-                if (c.window)
-                    observedWindow = c.window;
-                if (g->diagnosticMode.load() >= 3) {
-                    if (c.window)
-                        Attach(c.window);
-                    previous = c;
-                    continue;
-                }
+                g->sensorRoot.store(c.window ? GetAncestor(c.window, GA_ROOT)
+                                             : nullptr);
                 if (c.window &&
                     (boundWindow != c.window || boundShellView != c.shellView ||
-                     boundLayout != layout ||
-                     (!boundFolder && now - lastBindAttempt > 1000))) {
+                     boundLayout != layout)) {
                     boundFolder.Reset();
-                    lastBindAttempt = now;
                     boundWindow = c.window;
                     boundShellView = c.shellView;
                     boundLayout = layout;
                     if (Attach(c.window))
                         boundFolder = BindFolder(c);
-                    Wh_SetStringValue(
-                        L"runtimeStatus",
-                        boundFolder ? L"Native view bound"
-                                    : L"Error: native view binding failed");
-                }
-                if (c.window && boundFolder && now - lastFolder >= 250) {
+                    if (!boundFolder)
+                        Wh_Log(L"Cannot bind native Explorer view");
+                    // A folder identity is queried only after native navigation
+                    // or layout events, never on a periodic polling clock.
                     auto currentId = FolderIdentity(boundFolder.Get());
                     if (!folderId.empty() && currentId != folderId) {
                         previous = {};
                         ClearTarget();
                     }
                     folderId = std::move(currentId);
-                    lastFolder = now;
                 }
                 if (!Same(c, previous)) {
                     ClearTarget();
+                    RefreshAccent(colors.Get());
+                    // A queued cancellation belongs to the old hover. A fast
+                    // move to a new item must not dismiss that new item.
+                    pendingCancel = false;
+                    cancelled = g->cancelRevision.load();
                     previous = c;
                     since = now;
                     lastMove = now;
@@ -2065,8 +2194,15 @@ DWORD WINAPI SensorThread(void*) {
                     lastX = cursor.x;
                     attempted = dismissed = logged = false;
                 }
-                if (!c.window)
+                if (!c.window) {
+                    pendingCancel = false;
                     continue;
+                }
+                if (pendingCancel) {
+                    pendingCancel = false;
+                    dismissed = true;
+                    ClearTarget();
+                }
                 if ((GetAsyncKeyState(VK_ESCAPE) |
                      GetAsyncKeyState(VK_LBUTTON) |
                      GetAsyncKeyState(VK_RBUTTON) |
@@ -2080,12 +2216,29 @@ DWORD WINAPI SensorThread(void*) {
                     continue;
                 if (!attempted && now - since >= (unsigned)g->cfg.delay) {
                     attempted = true;
-                    uint64_t resolvedLayout = g->layoutRevision.load();
+                    uint64_t resolvedLayout = layout;
+                    uint64_t resolvedCancel = cancelled;
                     auto path = ResolveInFolder(c, boundFolder.Get());
                     POINT after{};
                     GetCursorPos(&after);
-                    auto confirmed = Hit(automation.Get(), walker.Get(), after);
+                    HWND afterWindow = WindowFromPoint(after);
+                    Candidate confirmed;
+                    if (!path.empty()) {
+                        // One confirmation per resolved hover protects against
+                        // an item changing identity while Shell COM resolves
+                        // it. This is never an idle or per-mouse-move UIA
+                        // query.
+                        confirmed = Hit(automation.Get(), walker.Get(), after);
+                        lastHit = GetTickCount64();
+                    }
                     if (!path.empty() && Same(c, confirmed) &&
+                        PtInRect(&c.screen, after) &&
+                        (afterWindow == c.window ||
+                         IsChild(c.window, afterWindow)) &&
+                        GetAncestor(GetForegroundWindow(), GA_ROOT) ==
+                            GetAncestor(c.window, GA_ROOT) &&
+                        resolvedLayout == g->layoutRevision.load() &&
+                        resolvedCancel == g->cancelRevision.load() &&
                         Attach(c.window)) {
                         Target t;
                         t.epoch = g->epoch.fetch_add(1) + 1;
@@ -2104,14 +2257,13 @@ DWORD WINAPI SensorThread(void*) {
                         {
                             std::lock_guard lock(g->mutex);
                             if (resolvedLayout != g->layoutRevision.load() ||
+                                resolvedCancel != g->cancelRevision.load() ||
                                 g->stopping.load())
                                 continue;
                             g->target = std::move(t);
                         }
                         Repaint(c.window, initialDirty);
                         SetEvent(g->wake);
-                        Wh_SetStringValue(L"runtimeStatus",
-                                          L"Video hover resolved");
                         if (g->cfg.debug)
                             Wh_Log(
                                 L"Hover resolved; waiting for native thumbnail "
@@ -2175,9 +2327,6 @@ DWORD WINAPI SensorThread(void*) {
             }
         } else {
             Wh_Log(L"UI Automation / Shell Windows initialization failed");
-            Wh_SetStringValue(
-                L"runtimeStatus",
-                L"Error: UI Automation / Shell Windows initialization failed");
         }
     }
     RoUninitialize();
@@ -2268,8 +2417,6 @@ bool PaintFrame(IMAGELISTDRAWPARAMS* p,
             t.sawDraw = true;
             SetEvent(g->wake);
         }
-        if (g->diagnosticMode.load() >= 1)
-            return false;
         if (!t.video)
             return false;
         frame = Nearest(*t.video, t.desired);
@@ -2332,7 +2479,6 @@ bool PaintFrame(IMAGELISTDRAWPARAMS* p,
         if (g->target.epoch == paintedEpoch && g->target.window == paintWindow)
             g->target.displayedFrame = frame;
     }
-    g->framesPainted.fetch_add(1, std::memory_order_relaxed);
     return true;
 }
 
@@ -2471,7 +2617,15 @@ bool InstallHooks() {
         CoUninitialize();
     Wh_Log(L"Native draw hooks: Win32=%u COM=%u", (unsigned)indirectCount,
            (unsigned)comCount);
-    return indirectCount + comCount > 0;
+    auto user32 = GetModuleHandleW(L"user32.dll");
+    void* create =
+        user32
+            ? reinterpret_cast<void*>(GetProcAddress(user32, "CreateWindowExW"))
+            : nullptr;
+    return indirectCount + comCount > 0 && create &&
+           Wh_SetFunctionHook(
+               create, reinterpret_cast<void*>(CreateWindowExWHook),
+               reinterpret_cast<void**>(&createWindowExWOriginal));
 }
 void Stop() {
     if (!g)
@@ -2479,6 +2633,7 @@ void Stop() {
     g->stopping.store(true);
     g->epoch.fetch_add(1);
     SetEvent(g->stop);
+    SetEvent(g->sensorWake);
     SetEvent(g->wake);
     SetEvent(g->pinWake);
     // Join workers without holding a mutex or the Explorer UI thread.
@@ -2489,6 +2644,7 @@ void Stop() {
     // Finish already accepted saves before unloading this module's code.
     if (g->saver.h)
         WaitForSingleObject(g->saver, INFINITE);
+    WaitForSingleObject(g->attached, INFINITE);
     ClearTarget();
     std::set<HWND> windows;
     {
@@ -2498,6 +2654,7 @@ void Stop() {
     for (HWND w : windows)
         if (IsWindow(w))
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(w, ViewSubclass);
+    WaitForSingleObject(g->callbacksDone, INFINITE);
 }
 }  // namespace evs
 
@@ -2505,8 +2662,6 @@ void Stop() {
 // these callbacks C linkage: a DLL can be marked Loaded without calling them.
 BOOL Wh_ModInit() {
     using namespace evs;
-    Wh_SetStringValue(L"runtimeStatus", L"Initializing");
-    Wh_SetIntValue(L"nativePreviewConfirmed", 0);
     g = new App;
     g->cfg = LoadSettings();
     size_t budget = size_t(g->cfg.cacheMiB) * 1024 * 1024;
@@ -2514,16 +2669,12 @@ BOOL Wh_ModInit() {
         g->cfg.samples,
         int(budget / (((size_t(g->cfg.resolution) * 3 + 3) & ~size_t(3)) *
                       g->cfg.resolution)));
-    Wh_SetIntValue(L"effectiveResolution", g->cfg.resolution);
-    Wh_SetIntValue(L"effectiveCacheMiB", g->cfg.cacheMiB);
-    if (!g->stop.h || !g->wake.h || !g->pinWake.h || !FindTools(g->cfg) ||
+    if (!g->stop.h || !g->wake.h || !g->sensorWake.h || !g->attached.h ||
+        !g->callbacksDone.h || !g->pinWake.h || !FindTools(g->cfg) ||
         !InstallHooks()) {
         Wh_Log(
             L"Initialization failed. Set the full path to ffmpeg.exe and "
             L"install ffprobe.exe.");
-        Wh_SetStringValue(
-            L"runtimeStatus",
-            L"Error: FFmpeg discovery or native hook initialization failed");
         delete g;
         g = nullptr;
         return FALSE;
@@ -2532,6 +2683,8 @@ BOOL Wh_ModInit() {
 }
 void Wh_ModAfterInit() {
     using namespace evs;
+    EnumWindows(ObserveRoot, 0);
+    SetEvent(g->sensorWake);
     g->decoder.h = CreateThread(nullptr, 0, DecodeThread, nullptr, 0, nullptr);
     g->sensor.h = CreateThread(nullptr, 0, SensorThread, nullptr, 0, nullptr);
     if (g->cfg.pin)
@@ -2550,4 +2703,3 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
     *reload = TRUE;
     return TRUE;
 }
-
