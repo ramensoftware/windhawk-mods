@@ -8,7 +8,7 @@
 // @license         GPL-3.0-only
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lversion -lole32
+// @compilerOptions -lole32
 // ==/WindhawkMod==
 
 // SPDX-License-Identifier: GPL-3.0-only
@@ -63,19 +63,16 @@ duration** instead. Opening Start or viewing all pending apps still ends the hol
 - An app is considered viewed when a window in the same process becomes the
   foreground window. Flashing stopping in the background does not end the hold.
 - Explorer's internal taskbar interfaces can change with Windows updates.
-  Mods that also change taskbar auto-hide may conflict with this one.
-- Enable **Debug logging** when reporting a problem. Include your Windows and
-  Windhawk versions, the app's executable name, and the steps to reproduce it.
+  **Taskbar auto-hide fine tuning** hooks the same taskbar auto-hide functions
+  and is not meant to be used together with this mod.
+- For troubleshooting, enable logging for this mod in Windhawk's **Advanced**
+  tab. Include your Windows and Windhawk versions, the app's executable name,
+  and the steps to reproduce the problem.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- enabled: true
-  $name: Enable the mod
-  $description: >-
-    Master switch. When disabled, the mod does nothing and the taskbar behaves
-    exactly as it does without the mod.
 - triggerScope: allApplications
   $name: Trigger scope
   $description: >-
@@ -118,11 +115,6 @@ duration** instead. Opening Start or viewing all pending apps still ends the hol
   $description: >-
     Minimum time in milliseconds between two reveals caused by the same window,
     so a burst of messages does not retrigger the animation repeatedly.
-- debugLog: false
-  $name: Debug logging
-  $description: >-
-    Log every attention signal and every decision. Enable this when reporting a
-    problem, or when checking why an app did not trigger the reveal.
 */
 // ==/WindhawkModSettings==
 
@@ -143,8 +135,7 @@ duration** instead. Opening Start or viewing all pending apps still ends the hol
 // Settings
 // ---------------------------------------------------------------------------
 
-struct {
-    bool enabled;
+struct Settings {
     bool chatAppsWhitelist;
     std::wstring appWhitelist;
     std::wstring excludeProcesses;
@@ -152,8 +143,14 @@ struct {
     int maxVisibleMs;
     int fallbackRevealDurationMs;
     int minIntervalMs;
-    bool debugLog;
-} g_settings;
+};
+
+// Read by the taskbar thread only. A settings change builds a full copy on the
+// Windhawk thread and hands it over, so no string is mutated while in use.
+Settings g_settings;
+Settings g_pendingSettings;
+SRWLOCK g_settingsLock = SRWLOCK_INIT;
+std::atomic<bool> g_settingsPending{false};
 
 // ---------------------------------------------------------------------------
 // Constants and state
@@ -163,7 +160,6 @@ struct {
 // as the official windhawk-mods.
 enum {
     kTrayUITimerHide = 2,
-    kTrayUITimerUnhide = 3,
 };
 
 static const UINT kWatchdogTimerId = 0x5F1E;
@@ -201,11 +197,8 @@ std::unordered_map<HWND, DWORD> g_lastTriggerByWindow;
 DWORD g_lastCooldownSweep = 0;
 
 // Rate-limited diagnostics.
-DWORD g_lastSymbolWarning = 0;
 DWORD g_lastExcludedLog = 0;
-
-// Guard against reacting to our own actions.
-bool g_inAttentionHandling = false;
+DWORD g_lastLauncherRetry = 0;
 
 // UI-thread plumbing.
 std::atomic<DWORD> g_taskbarThreadId{0};
@@ -219,8 +212,8 @@ UINT g_shutdownMsg = 0;
 HINSTANCE g_modInstance = nullptr;
 constexpr PCWSTR kReceiverClass = L"WindhawkFlashRevealReceiver_" WH_MOD_ID;
 std::atomic<bool> g_stopping{false};
-HANDLE g_initWorker = nullptr;
-HANDLE g_stopEvent = nullptr;
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
 struct NativeHideTimer {
     UINT interval;
     TIMERPROC callback;
@@ -250,6 +243,11 @@ void OnAttention(HWND hWnd, const wchar_t* source);
 void OnAttentionPid(HWND hWnd, DWORD dwProcessId, const wchar_t* source);
 bool HookTaskbarViewSymbols();
 HMODULE GetTaskbarViewModuleHandle();
+void StartWatchdog();
+void StopWatchdog();
+void WakeWatchdog();
+void ApplyPendingSettings();
+void LoadSettings();
 
 using TrayUI_Unhide_t =
     void(WINAPI*)(void* pThis, int trayUnhideFlags, int unhideRequest);
@@ -289,11 +287,6 @@ bool IsTaskbarWindow(HWND hWnd) {
 
     return _wcsicmp(szClassName, L"Shell_TrayWnd") == 0 ||
            _wcsicmp(szClassName, L"Shell_SecondaryTrayWnd") == 0;
-}
-
-HMONITOR GetPrimaryMonitor() {
-    POINT pt = {0, 0};
-    return MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);
 }
 
 HWND FindCurrentProcessTaskbarWnd() {
@@ -519,14 +512,20 @@ bool RevealTaskbar(HWND hTaskbarWnd, const wchar_t* reason,
     if (!nativeCalled && !viewCalled) {
         g_armedTaskbars.erase(std::remove(g_armedTaskbars.begin(),
             g_armedTaskbars.end(), hTaskbarWnd), g_armedTaskbars.end());
-        if (g_armedTaskbars.empty()) g_armed = false;
+        if (g_armedTaskbars.empty()) {
+            g_armed = false;
+            StopWatchdog();
+        }
         return false;
     }
 
     if (g_armed && attentionWindow && attentionPid) {
         g_pendingAttention[attentionWindow] = attentionPid;
     }
-    if (newlyArmed) Wh_Log(L"[arm] holding the taskbar visible");
+    if (newlyArmed) {
+        Wh_Log(L"[arm] holding the taskbar visible");
+        StartWatchdog();
+    }
     return true;
 }
 
@@ -547,12 +546,16 @@ bool IsPointerOnArmedTaskbar() {
 
 // Stop interfering and let the stock auto-hide behavior collapse the taskbar.
 void ReleaseTaskbar(const wchar_t* reason) {
-    if (!g_armed) return;
+    if (!g_armed) {
+        StopWatchdog();
+        return;
+    }
     Wh_Log(L"[release] %s", reason);
     Wh_Log(L"[release] blocked %u native hide request(s) while held",
            g_nativeHideBlockCount);
     // Stop holding BEFORE callbacks can schedule a normal hide.
     g_armed = false;
+    StopWatchdog();
     g_pendingAttention.clear();
     auto taskbars = std::move(g_armedTaskbars);
     g_armedTaskbars.clear();
@@ -587,11 +590,9 @@ void AcknowledgeForegroundApp() {
         // A closed/reused window must not keep a stale reminder alive.
         if (currentPid != it->second ||
             (foregroundPid && foregroundPid == it->second)) {
-            if (g_settings.debugLog) {
-                Wh_Log(L"[ack] hwnd=%08X pid=%u foreground=%d",
-                       (DWORD)(ULONG_PTR)it->first, it->second,
-                       foregroundPid && foregroundPid == it->second);
-            }
+            Wh_Log(L"[ack] hwnd=%08X pid=%u foreground=%d",
+                   (DWORD)(ULONG_PTR)it->first, it->second,
+                   foregroundPid && foregroundPid == it->second);
             it = g_pendingAttention.erase(it);
         } else {
             ++it;
@@ -612,7 +613,17 @@ void HandleLauncherVisibility(bool visible) {
 }
 
 void RefreshLauncherVisibility() {
-    if (!g_appVisibility) return;
+    if (!g_appVisibility) {
+        // The Start-menu service may not be available yet when the mod loads
+        // very early in Explorer's startup. Retry occasionally, and only while
+        // the mod is loaded, instead of giving up for the whole session.
+        const DWORD now = GetTickCount();
+        if (!g_lastLauncherRetry || now - g_lastLauncherRetry >= 5000) {
+            g_lastLauncherRetry = now;
+            StartLauncherWatch();
+        }
+        return;
+    }
     BOOL visible = FALSE;
     // On failure retain the last known state, rather than inventing a close.
     if (SUCCEEDED(g_appVisibility->IsLauncherVisible(&visible))) {
@@ -738,12 +749,34 @@ void SweepCooldownMap() {
 // Watchdog: hold / release decision
 // ---------------------------------------------------------------------------
 
+// The watchdog only has work to do while the taskbar is being held, so it runs
+// only then. Outside a hold the mod is event driven: shell-hook notifications
+// for flashes and activations, the IAppVisibility events for Start, and the
+// SetTimer hook for Explorer's own hide timing.
+void StartWatchdog() {
+    HWND receiver = g_receiverWnd;
+    if (receiver && !SetTimer(receiver, kWatchdogTimerId, kAttentionPollMs,
+                              nullptr)) {
+        Wh_Log(L"[watchdog] SetTimer failed: %u", GetLastError());
+    }
+}
+
+void StopWatchdog() {
+    HWND receiver = g_receiverWnd;
+    if (receiver) KillTimer(receiver, kWatchdogTimerId);
+}
+
+// Calls that can arm the hold from outside the taskbar thread also wake the
+// receiver there, so a hold never starts without the watchdog ticking.
+void WakeWatchdog() {
+    HWND receiver = g_receiverForUnload.load();
+    if (receiver) PostMessage(receiver, WM_NULL, 0, 0);
+}
+
 void WatchdogTick() {
     RefreshLauncherVisibility();
     AcknowledgeForegroundApp();
-    if (g_settings.enabled) {
-        SweepCooldownMap();
-    }
+    SweepCooldownMap();
 
     if (!g_armed) {
         return;
@@ -757,6 +790,7 @@ void WatchdogTick() {
         g_armed = false;
         g_pendingAttention.clear();
         g_pointerOverSince = 0;
+        StopWatchdog();
         return;
     }
 
@@ -809,23 +843,19 @@ void OnAttention(HWND hWnd, const wchar_t* source) {
 }
 
 void OnAttentionPid(HWND hWnd, DWORD dwProcessId, const wchar_t* source) {
-    if (!g_settings.enabled || !HasTaskbarAutoHide() || g_inAttentionHandling) {
+    if (!HasTaskbarAutoHide()) {
         return;
     }
 
     if (!dwProcessId) return;
 
-    g_inAttentionHandling = true;
-
     do {
         std::wstring processName = GetProcessFileName(dwProcessId);
 
         if (processName.empty()) {
-            if (g_settings.debugLog) {
-                Wh_Log(L"[skip] hwnd=%08X pid=%u: process name unavailable "
-                       L"(source=%s)",
-                       (DWORD)(ULONG_PTR)hWnd, dwProcessId, source);
-            }
+            Wh_Log(L"[skip] hwnd=%08X pid=%u: process name unavailable "
+                   L"(source=%s)",
+                   (DWORD)(ULONG_PTR)hWnd, dwProcessId, source);
             break;
         }
 
@@ -835,8 +865,7 @@ void OnAttentionPid(HWND hWnd, DWORD dwProcessId, const wchar_t* source) {
 
         if (ProcessNameInList(processName, g_settings.excludeProcesses)) {
             DWORD now = GetTickCount();
-            if (g_settings.debugLog &&
-                now - g_lastExcludedLog > kWarnIntervalMs) {
+            if (now - g_lastExcludedLog > kWarnIntervalMs) {
                 g_lastExcludedLog = now;
                 Wh_Log(L"[skip] hwnd=%08X app=%s is excluded (source=%s)",
                        (DWORD)(ULONG_PTR)hWnd, processName.c_str(), source);
@@ -846,11 +875,9 @@ void OnAttentionPid(HWND hWnd, DWORD dwProcessId, const wchar_t* source) {
 
         if (g_settings.chatAppsWhitelist &&
             !ProcessNameInList(processName, g_settings.appWhitelist)) {
-            if (g_settings.debugLog) {
-                Wh_Log(L"[skip] hwnd=%08X app=%s is not in the white list "
-                       L"(source=%s)",
-                       (DWORD)(ULONG_PTR)hWnd, processName.c_str(), source);
-            }
+            Wh_Log(L"[skip] hwnd=%08X app=%s is not in the white list "
+                   L"(source=%s)",
+                   (DWORD)(ULONG_PTR)hWnd, processName.c_str(), source);
             break;
         }
 
@@ -858,10 +885,8 @@ void OnAttentionPid(HWND hWnd, DWORD dwProcessId, const wchar_t* source) {
         auto cooldown = g_lastTriggerByWindow.find(hWnd);
         if (cooldown != g_lastTriggerByWindow.end() &&
             now - cooldown->second < (DWORD)g_settings.minIntervalMs) {
-            if (g_settings.debugLog) {
-                Wh_Log(L"[skip] hwnd=%08X app=%s: cooldown (source=%s)",
-                       (DWORD)(ULONG_PTR)hWnd, processName.c_str(), source);
-            }
+            Wh_Log(L"[skip] hwnd=%08X app=%s: cooldown (source=%s)",
+                   (DWORD)(ULONG_PTR)hWnd, processName.c_str(), source);
             break;
         }
         bool revealed = false;
@@ -885,8 +910,6 @@ void OnAttentionPid(HWND hWnd, DWORD dwProcessId, const wchar_t* source) {
         }
         if (revealed) g_lastTriggerByWindow[hWnd] = now;
     } while (false);
-
-    g_inAttentionHandling = false;
 }
 
 // Private shell receiver. Never register/deregister Explorer's own shell window.
@@ -903,7 +926,19 @@ LRESULT CALLBACK ReceiverWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     if (msg == WM_TIMER && wp == kWatchdogTimerId) {
-        WatchdogTick();
+        if (g_armed) {
+            WatchdogTick();
+        } else {
+            // Defensive: the watchdog must not outlive the hold.
+            KillTimer(hwnd, kWatchdogTimerId);
+        }
+        return 0;
+    }
+    if (msg == WM_NULL) {
+        // WakeWatchdog: apply settings queued from another thread, and make sure
+        // a hold armed from another thread has its watchdog running.
+        ApplyPendingSettings();
+        if (g_armed) StartWatchdog();
         return 0;
     }
     if (g_shutdownMsg && msg == g_shutdownMsg) {
@@ -937,18 +972,12 @@ void InitializeReceiver(HWND hTaskbarWnd) {
         DestroyWindow(receiver);
         return;
     }
-    if (!SetTimer(receiver, kWatchdogTimerId, kAttentionPollMs, nullptr)) {
-        Wh_Log(L"[init] SetTimer failed: %u", GetLastError());
-        DeregisterShellHookWindow(receiver);
-        DestroyWindow(receiver);
-        return;
-    }
     g_receiverWnd = receiver;
     g_receiverForUnload = receiver;
     g_taskbarThreadId = GetCurrentThreadId();
     StartLauncherWatch();
-    Wh_Log(L"[init] shell flash receiver and watchdog ready, thread=%u",
-           GetCurrentThreadId());
+    // The watchdog timer is started per hold, in StartWatchdog.
+    Wh_Log(L"[init] shell flash receiver ready, thread=%u", GetCurrentThreadId());
 }
 
 bool IsHeldTaskbar(HWND hwnd) {
@@ -1224,6 +1253,7 @@ bool HookTaskbarViewSymbols() {
 
     if (!HookSymbols(module, viewHooks, ARRAYSIZE(viewHooks))) {
         Wh_Log(L"[init] WARNING: HookSymbols(Taskbar.View.dll) failed");
+        g_viewSymbolsAttempted = false;
         return false;
     }
 
@@ -1240,23 +1270,23 @@ bool HookTaskbarViewSymbols() {
     return g_viewSymbolsHooked;
 }
 
-// This worker only resolves late symbols and posts initialization messages.
-// It never calls Explorer objects, reads settings, or waits on the taskbar.
-DWORD WINAPI InitWorkerProc(LPVOID) {
-    while (WaitForSingleObject(g_stopEvent, 500) == WAIT_TIMEOUT) {
-        // Other Explorer processes have no taskbar; do not resolve view symbols
-        // or flood their log with a failed initialization every half second.
-        HWND taskbar = FindCurrentProcessTaskbarWnd();
-        if (!taskbar) continue;
-        if (!g_viewSymbolsAttempted.load()) {
-            HookTaskbarViewSymbols();
-            if (g_viewSymbolsAttempted.load()) Wh_ApplyHookOperations();
-        }
-        if (!g_receiverForUnload.load()) {
-            PostMessage(taskbar, g_captureThisMsg, 0, 0);
+// Taskbar.View.dll is usually not loaded yet when the mod initializes, so the
+// view symbols are resolved when it is loaded instead of by polling for it.
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
+                                   HANDLE hFile,
+                                   DWORD dwFlags) {
+    HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
+    if (!module) return module;
+
+    // The module is mapped before DllMain and its exports run, so hooking it
+    // here is early enough. Only this process's own taskbar view object
+    // matters; Explorer processes without a taskbar never load it.
+    if (!g_viewSymbolsAttempted.load() && module == GetTaskbarViewModuleHandle()) {
+        if (HookTaskbarViewSymbols()) {
+            Wh_ApplyHookOperations();
         }
     }
-    return 0;
+    return module;
 }
 
 // ---------------------------------------------------------------------------
@@ -1264,36 +1294,52 @@ DWORD WINAPI InitWorkerProc(LPVOID) {
 // ---------------------------------------------------------------------------
 
 void ApplySettings() {
-    g_settings.enabled = Wh_GetIntSetting(L"enabled") != 0;
+    LoadSettings();
+}
 
-    PCWSTR triggerScope = Wh_GetStringSetting(L"triggerScope");
-    g_settings.chatAppsWhitelist =
-        triggerScope && _wcsicmp(triggerScope, L"chatAppsWhitelist") == 0;
-    Wh_FreeStringSetting(triggerScope);
+// Copies the value and releases Windhawk's allocation, so the result owns its
+// memory and can be stored or handed to another thread safely.
+std::wstring TakeStringSetting(PCWSTR name) {
+    PCWSTR value = Wh_GetStringSetting(name);
+    std::wstring result = value ? value : L"";
+    Wh_FreeStringSetting(value);
+    return result;
+}
 
-    PCWSTR appWhitelist = Wh_GetStringSetting(L"appWhitelist");
-    g_settings.appWhitelist = appWhitelist ? appWhitelist : L"";
-    Wh_FreeStringSetting(appWhitelist);
-
-    PCWSTR excludeProcesses = Wh_GetStringSetting(L"excludeProcesses");
-    g_settings.excludeProcesses = excludeProcesses ? excludeProcesses : L"";
-    Wh_FreeStringSetting(excludeProcesses);
-
-    g_settings.hideOnPointerLeave =
-        Wh_GetIntSetting(L"hideOnPointerLeave") != 0;
-    g_settings.maxVisibleMs = Wh_GetIntSetting(L"maxVisibleMs");
-    g_settings.fallbackRevealDurationMs =
+void ReadSettings(Settings* out) {
+    out->chatAppsWhitelist =
+        _wcsicmp(TakeStringSetting(L"triggerScope").c_str(),
+                 L"chatAppsWhitelist") == 0;
+    out->appWhitelist = TakeStringSetting(L"appWhitelist");
+    out->excludeProcesses = TakeStringSetting(L"excludeProcesses");
+    out->hideOnPointerLeave = Wh_GetIntSetting(L"hideOnPointerLeave") != 0;
+    out->maxVisibleMs = max(0, Wh_GetIntSetting(L"maxVisibleMs"));
+    out->fallbackRevealDurationMs =
         Wh_GetIntSetting(L"fallbackRevealDurationMs");
-    g_settings.minIntervalMs = Wh_GetIntSetting(L"minIntervalMs");
+    out->minIntervalMs = max(0, Wh_GetIntSetting(L"minIntervalMs"));
+}
 
-    if (g_settings.minIntervalMs < 0) {
-        g_settings.minIntervalMs = 0;
-    }
-    if (g_settings.maxVisibleMs < 0) {
-        g_settings.maxVisibleMs = 0;
-    }
+void LoadSettings() {
+    ReadSettings(&g_settings);
+}
 
-    g_settings.debugLog = Wh_GetIntSetting(L"debugLog") != 0;
+// Wh_ModSettingsChanged runs on a Windhawk thread: build the new settings there
+// and let the taskbar thread swap them in (see ApplyPendingSettings).
+void WorkerLoadSettings() {
+    Settings loaded;
+    ReadSettings(&loaded);
+    AcquireSRWLockExclusive(&g_settingsLock);
+    g_pendingSettings = std::move(loaded);
+    ReleaseSRWLockExclusive(&g_settingsLock);
+    g_settingsPending = true;
+    WakeWatchdog();
+}
+
+void ApplyPendingSettings() {
+    if (!g_settingsPending.exchange(false)) return;
+    AcquireSRWLockExclusive(&g_settingsLock);
+    g_settings = g_pendingSettings;
+    ReleaseSRWLockExclusive(&g_settingsLock);
 }
 
 BOOL Wh_ModInit() {
@@ -1318,12 +1364,22 @@ BOOL Wh_ModInit() {
     wc.lpfnWndProc = ReceiverWndProc;
     wc.lpszClassName = kReceiverClass;
     if (!RegisterClass(&wc)) return FALSE;
-    g_stopEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) {
-        UnregisterClass(kReceiverClass, g_modInstance);
-        return FALSE;
-    }
     WindhawkUtils::SetFunctionHook(SetTimer, SetTimer_Hook, &SetTimer_Original);
+
+    // Resolve the taskbar view symbols as Taskbar.View.dll is loaded, instead
+    // of polling for the module from a worker thread for the whole session.
+    HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
+    if (kernelBaseModule) {
+        auto kernelBaseLoadLibraryExW = (decltype(&LoadLibraryExW))
+            GetProcAddress(kernelBaseModule, "LoadLibraryExW");
+        if (kernelBaseLoadLibraryExW) {
+            WindhawkUtils::SetFunctionHook(kernelBaseLoadLibraryExW,
+                                          LoadLibraryExW_Hook,
+                                          &LoadLibraryExW_Original);
+        } else {
+            Wh_Log(L"[init] kernelbase LoadLibraryExW not found");
+        }
+    }
     if (!HasTaskbarAutoHide()) {
         Wh_Log(L"[init] auto-hide is disabled; attention events will be ignored");
     }
@@ -1336,32 +1392,25 @@ void Wh_ModAfterInit() {
     std::vector<HWND> taskbars;
     FindAllTaskbarWindows(&taskbars);
     for (HWND hwnd : taskbars) SendMessage(hwnd, g_captureThisMsg, 0, 0);
-    g_initWorker = CreateThread(nullptr, 0, InitWorkerProc, nullptr, 0, nullptr);
-    if (!g_initWorker) Wh_Log(L"[init] retry worker failed: %u", GetLastError());
 }
 
 void Wh_ModBeforeUninit() {
     g_stopping = true;
-    if (g_stopEvent) SetEvent(g_stopEvent);
     // All receiver teardown and Explorer calls must run on its owning thread.
     if (HWND hwnd = g_receiverForUnload.load()) SendMessage(hwnd, g_shutdownMsg, 0, 0);
 }
 
 void Wh_ModUninit() {
-    // Never unload executable code while the initialization worker still uses it.
-    if (g_initWorker) {
-        WaitForSingleObject(g_initWorker, INFINITE);
-        CloseHandle(g_initWorker);
-        g_initWorker = nullptr;
-    }
     if (HWND hwnd = g_receiverForUnload.load()) SendMessage(hwnd, g_shutdownMsg, 0, 0);
-    if (g_stopEvent) CloseHandle(g_stopEvent);
     UnregisterClass(kReceiverClass, g_modInstance);
 }
 
 BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    // A reload avoids changing strings/state concurrently with the taskbar thread.
-    *bReload = TRUE;
+    // The taskbar thread applies the new values, so a settings change no longer
+    // needs a mod reload, which costs a new explorer-wide injection and
+    // re-resolving all symbols. Keywords the taskbar thread owns (hook targets)
+    // are unaffected by the settings.
+    WorkerLoadSettings();
+    *bReload = FALSE;
     return TRUE;
-
 }
