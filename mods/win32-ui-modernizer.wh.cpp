@@ -168,7 +168,7 @@ Those builds still show the taskbar thumbnails and their tooltips with Win32 win
 That's expected — in every process the mod runs in, any program that asks Windows for system colors gets the dark ones. Use the dark mode exclusion list for programs that should keep the light colors. Programs the mod doesn't run in (excluded in Windhawk, or that it can't be injected into) keep their native colors; only the accent selection colors are shared session-wide.
 
 **System colors stayed changed even after disabling or removing this mod:**
-Since 1.0.5 the dark mode never writes its colors to the session-wide color table: only the accent colors are written there with SetSysColors (the selection and link colors, and the title bar colors of **Apply accent color**), and they are restored when the mod unloads. Dark colors that stay come from version 1.0.4 or older, which wrote them there; the mod repairs the values it recognizes from those versions. What still survives is a Windows Fast Startup ("hybrid shutdown") interaction, not something this mod controls. Fast Startup hibernates the kernel session instead of truly restarting it, so the system's live color table can survive a "Shut down → power on" cycle unchanged. On top of that, Windows can separately save whatever colors were live at the time into the registry's legacy color scheme (Control Panel\Colors), so even a genuine Restart may not be enough if that already happened. Fix: first try a genuine Restart (not Shut down) or disable Fast Startup in Power Options; if colors are still stuck afterward, reselect a theme (or toggle light/dark mode) in Settings > Personalization to force Windows to redefine its colors from scratch.
+Since 1.0.5 the dark mode never writes its colors to the session-wide color table: only the accent colors are written there with SetSysColors (the selection and link colors, and the title bar colors of **Apply accent color**), and they are restored when the mod unloads. Dark colors that stay come from version 1.0.4 or older, which wrote them there; the first time Explorer loads this version, the mod puts that palette back to the theme's colors when it finds it whole (the dark face with white button and menu text), and leaves the colors alone after that. What still survives is a Windows Fast Startup ("hybrid shutdown") interaction, not something this mod controls. Fast Startup hibernates the kernel session instead of truly restarting it, so the system's live color table can survive a "Shut down → power on" cycle unchanged. On top of that, Windows can separately save whatever colors were live at the time into the registry's legacy color scheme (Control Panel\Colors), so even a genuine Restart may not be enough if that already happened. Fix: first try a genuine Restart (not Shut down) or disable Fast Startup in Power Options; if colors are still stuck afterward, reselect a theme (or toggle light/dark mode) in Settings > Personalization to force Windows to redefine its colors from scratch.
 
 **In some older 32-bit programs the drag insertion line and the disk usage chart still look like the legacy ones:**
 List views get the modern mark through a comctl32 drawing helper that is only hooked in 64-bit processes: in the 32-bit build its calling convention is a compiler choice that can change between Windows updates, and assuming it would corrupt the caller's stack. Tree views are modernized in both, and the desktop is always 64-bit. The disk usage ring in drive properties is left out of 32-bit programs for the same reason: its shell32 and wpdshext drawing functions take their arguments in registers there, and that can change too.
@@ -247,7 +247,7 @@ Essas versoes ainda mostram as miniaturas da barra de tarefas e as dicas delas c
 Isso e esperado — em todo processo onde o mod roda, qualquer programa que peca ao Windows as cores do sistema recebe as escuras. Use a lista de exclusao de modo escuro para os programas que devem manter as cores claras. Programas onde o mod nao roda (excluidos no Windhawk, ou onde ele nao pode ser injetado) mantem as cores nativas; so as cores de selecao de destaque sao compartilhadas pela sessao.
 
 **As cores do sistema continuaram alteradas mesmo depois de desativar ou remover esse mod:**
-Desde a 1.0.5 o modo escuro nunca grava as cores dele na tabela de cores da sessao: so as cores de destaque vao para la com o SetSysColors (as cores de selecao e de links, e as da barra de titulo de **Aplicar cor de destaque**), e elas sao restauradas quando o mod descarrega. Cores escuras que ficam vem da versao 1.0.4 ou anterior, que as gravava la; o mod repara os valores que reconhece dessas versoes. O que ainda sobra e uma interacao com o Fast Startup ("inicializacao rapida") do Windows, algo fora do controle deste mod. O Fast Startup hiberna a sessao do kernel em vez de reiniciar de verdade, entao a tabela de cores ao vivo do sistema pode sobreviver intacta a um ciclo de "Desligar -> ligar novamente". Alem disso, o Windows pode salvar por conta propria as cores que estavam ao vivo naquele momento no esquema de cores legado do registro (Control Panel\Colors), entao ate um Reiniciar de verdade pode nao bastar se isso ja tiver acontecido. Solucao: primeiro faca um Reiniciar de verdade (nao "Desligar") ou desative o Fast Startup nas Opcoes de Energia; se as cores continuarem presas depois disso, reselecione um tema (ou alterne claro/escuro) em Configuracoes > Personalizacao pra forcar o Windows a redefinir as cores do zero.
+Desde a 1.0.5 o modo escuro nunca grava as cores dele na tabela de cores da sessao: so as cores de destaque vao para la com o SetSysColors (as cores de selecao e de links, e as da barra de titulo de **Aplicar cor de destaque**), e elas sao restauradas quando o mod descarrega. Cores escuras que ficam vem da versao 1.0.4 ou anterior, que as gravava la; na primeira vez que o Explorer carrega esta versao, o mod devolve essa paleta as cores do tema quando a encontra inteira (a face escura com texto branco nos botoes e menus), e depois disso nao mexe mais nas cores. O que ainda sobra e uma interacao com o Fast Startup ("inicializacao rapida") do Windows, algo fora do controle deste mod. O Fast Startup hiberna a sessao do kernel em vez de reiniciar de verdade, entao a tabela de cores ao vivo do sistema pode sobreviver intacta a um ciclo de "Desligar -> ligar novamente". Alem disso, o Windows pode salvar por conta propria as cores que estavam ao vivo naquele momento no esquema de cores legado do registro (Control Panel\Colors), entao ate um Reiniciar de verdade pode nao bastar se isso ja tiver acontecido. Solucao: primeiro faca um Reiniciar de verdade (nao "Desligar") ou desative o Fast Startup nas Opcoes de Energia; se as cores continuarem presas depois disso, reselecione um tema (ou alterne claro/escuro) em Configuracoes > Personalizacao pra forcar o Windows a redefinir as cores do zero.
 
 **Em alguns programas antigos de 32 bits a linha de insercao do arraste e o grafico de uso do disco continuam os antigos:**
 As listas recebem a marca moderna por um auxiliar de desenho do comctl32 que so e interceptado em processos de 64 bits: na versao de 32 bits a convencao de chamada dele e uma escolha do compilador que pode mudar entre atualizacoes do Windows, e assumi-la corromperia a pilha de quem chamou. Arvores sao modernizadas nas duas, e a area de trabalho e sempre de 64 bits. O anel de uso do disco nas propriedades da unidade fica de fora dos programas de 32 bits pelo mesmo motivo: as funcoes de desenho dele no shell32 e no wpdshext recebem os argumentos em registradores ali, e isso tambem pode mudar.
@@ -326,7 +326,7 @@ Esas versiones todavia muestran las miniaturas de la barra de tareas y sus descr
 Esto es esperado — en cada proceso donde se ejecuta el mod, cualquier programa que le pida a Windows los colores del sistema recibe los oscuros. Usa la lista de exclusion de modo oscuro para los programas que deben conservar los colores claros. Los programas donde el mod no se ejecuta (excluidos en Windhawk, o donde no se puede inyectar) conservan sus colores nativos; solo los colores de seleccion de acento se comparten en la sesion.
 
 **Los colores del sistema siguieron cambiados incluso despues de desactivar o eliminar este mod:**
-Desde la 1.0.5 el modo oscuro nunca escribe sus colores en la tabla de colores de la sesion: solo se escriben alli los colores de acento con SetSysColors (los colores de seleccion y de enlaces, y los de la barra de titulo de **Aplicar color de acento**), y se restauran cuando el mod se descarga. Los colores oscuros que quedan vienen de la version 1.0.4 o anterior, que los escribia alli; el mod repara los valores que reconoce de esas versiones. Lo que todavia queda es una interaccion con el Inicio rapido ("Fast Startup") de Windows, algo fuera del control de este mod. El Inicio rapido hiberna la sesion del kernel en lugar de reiniciarla de verdad, asi que la tabla de colores en vivo del sistema puede sobrevivir intacta a un ciclo de "Apagar -> encender". Ademas, Windows puede guardar por su cuenta los colores que estaban en vivo en ese momento en el esquema de colores heredado del registro (Control Panel\Colors), asi que incluso un Reiniciar de verdad puede no ser suficiente si eso ya ocurrio. Solucion: primero haz un Reiniciar de verdad (no "Apagar") o desactiva el Inicio rapido en Opciones de energia; si los colores siguen atascados despues de eso, vuelve a seleccionar un tema (o alterna claro/oscuro) en Configuracion > Personalizacion para forzar a Windows a redefinir los colores desde cero.
+Desde la 1.0.5 el modo oscuro nunca escribe sus colores en la tabla de colores de la sesion: solo se escriben alli los colores de acento con SetSysColors (los colores de seleccion y de enlaces, y los de la barra de titulo de **Aplicar color de acento**), y se restauran cuando el mod se descarga. Los colores oscuros que quedan vienen de la version 1.0.4 o anterior, que los escribia alli; la primera vez que el Explorador carga esta version, el mod devuelve esa paleta a los colores del tema cuando la encuentra completa (la cara oscura con texto blanco en botones y menus), y despues de eso ya no toca los colores. Lo que todavia queda es una interaccion con el Inicio rapido ("Fast Startup") de Windows, algo fuera del control de este mod. El Inicio rapido hiberna la sesion del kernel en lugar de reiniciarla de verdad, asi que la tabla de colores en vivo del sistema puede sobrevivir intacta a un ciclo de "Apagar -> encender". Ademas, Windows puede guardar por su cuenta los colores que estaban en vivo en ese momento en el esquema de colores heredado del registro (Control Panel\Colors), asi que incluso un Reiniciar de verdad puede no ser suficiente si eso ya ocurrio. Solucion: primero haz un Reiniciar de verdad (no "Apagar") o desactiva el Inicio rapido en Opciones de energia; si los colores siguen atascados despues de eso, vuelve a seleccionar un tema (o alterna claro/oscuro) en Configuracion > Personalizacion para forzar a Windows a redefinir los colores desde cero.
 
 **En algunos programas antiguos de 32 bits la linea de insercion al arrastrar y el grafico de uso del disco siguen siendo los antiguos:**
 Las listas reciben la marca moderna mediante un auxiliar de dibujo de comctl32 que solo se intercepta en procesos de 64 bits: en la version de 32 bits su convencion de llamada es una eleccion del compilador que puede cambiar entre actualizaciones de Windows, y asumirla corromperia la pila de quien llamo. Los arboles se modernizan en ambas, y el escritorio siempre es de 64 bits. El anillo de uso del disco en las propiedades de la unidad queda fuera de los programas de 32 bits por el mismo motivo: sus funciones de dibujo en shell32 y wpdshext reciben los argumentos en registros alli, y eso tambien puede cambiar.
@@ -485,7 +485,7 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
 这是预期行为——在本模组运行的每个进程中，任何向 Windows 查询系统颜色的程序都会拿到深色值。需要保留浅色的程序，请加入深色模式排除列表。本模组未运行的程序(在 Windhawk 中被排除，或无法注入的程序)保留原生颜色；只有强调色选择颜色在整个会话中共享。
 
 **禁用或删除本模组后系统颜色仍未恢复：**
-自 1.0.5 起，深色模式从不把颜色写入会话级颜色表：只有强调色会通过 SetSysColors 写入(选择与链接颜色，以及**应用强调色**的标题栏颜色)，并在模组卸载时恢复。仍残留的深色来自 1.0.4 或更早版本，它们曾把深色写入该表；本模组会修复它能识别的这些版本的遗留值。其余残留是 Windows 快速启动(“混合关机”)的行为，并非本模组所能控制。快速启动会休眠内核会话而非真正重启，因此系统的实时颜色表可能原封不动地熬过一次“关机 → 开机”。此外，Windows 还可能自行把当时生效的颜色保存到注册表的旧版配色方案(Control Panel\Colors)中，若已发生，即便真正重启也未必足够。解决办法：先执行一次真正的重启(而非“关机”)，或在电源选项中关闭快速启动；若颜色仍未恢复，请在“设置 > 个性化”中重新选择一个主题(或切换浅色/深色模式)，强制 Windows 从头重新定义颜色。
+自 1.0.5 起，深色模式从不把颜色写入会话级颜色表：只有强调色会通过 SetSysColors 写入(选择与链接颜色，以及**应用强调色**的标题栏颜色)，并在模组卸载时恢复。仍残留的深色来自 1.0.4 或更早版本，它们曾把深色写入该表；资源管理器首次加载此版本时，若发现完整的旧调色板(深色表面加白色按钮与菜单文字)，本模组会将其恢复为主题颜色，此后不再改动这些颜色。其余残留是 Windows 快速启动(“混合关机”)的行为，并非本模组所能控制。快速启动会休眠内核会话而非真正重启，因此系统的实时颜色表可能原封不动地熬过一次“关机 → 开机”。此外，Windows 还可能自行把当时生效的颜色保存到注册表的旧版配色方案(Control Panel\Colors)中，若已发生，即便真正重启也未必足够。解决办法：先执行一次真正的重启(而非“关机”)，或在电源选项中关闭快速启动；若颜色仍未恢复，请在“设置 > 个性化”中重新选择一个主题(或切换浅色/深色模式)，强制 Windows 从头重新定义颜色。
 
 **在部分较旧的 32 位程序中，拖动插入线和磁盘使用图表仍是旧样式：**
 列表视图的现代插入标记通过 comctl32 的一个绘制辅助函数实现，而该函数仅在 64 位进程中被拦截：在 32 位版本中它的调用约定是编译器的选择，可能随 Windows 更新而改变，贸然假定会破坏调用方的栈。树形视图在两种位数下都已现代化，而桌面始终是 64 位。驱动器属性中的磁盘使用环形图出于同样原因不在 32 位程序中启用：它在 shell32 和 wpdshext 中的绘制函数在那里通过寄存器传递参数，而这同样可能改变。
@@ -517,10 +517,10 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
     $name:pt: Ativar modo escuro customizado
     $name:es: Activar modo oscuro personalizado
     $name:zh-CN: 启用自定义深色模式
-    $description: Enables custom dark mode for Win32 controls (system colors answered in each process, SetPreferredAppMode, themed text pipeline). Turn on manually when you want dark mode. Visual enhancements (accent buttons, rounded controls, context menu acrylic) work independently of this setting.
-    $description:pt: Ativa o modo escuro customizado para controles Win32 (cores do sistema respondidas em cada processo, SetPreferredAppMode, pipeline de texto). Ative manualmente quando quiser modo escuro. Melhorias visuais (botoes com destaque, controles arredondados, acrilico em menus) funcionam independentemente.
-    $description:es: Activa el modo oscuro personalizado para controles Win32 (colores del sistema respondidos en cada proceso, SetPreferredAppMode, pipeline de texto). Active manualmente cuando desee modo oscuro. Mejoras visuales (botones con acento, controles redondeados, acrilico en menus) funcionan independientemente.
-    $description:zh-CN: 为 Win32 控件启用自定义深色模式(涉及在各进程内提供的系统颜色、SetPreferredAppMode 及主题文本管道)。需要深色模式时请手动开启。视觉增强(强调色按钮、圆角控件、菜单亚克力)不受此设置影响。
+    $description: Enables custom dark mode for Win32 controls (system colors answered in each process, SetPreferredAppMode, themed text pipeline). Turn on manually when you want dark mode. Visual enhancements (accent buttons, rounded controls, context menu acrylic) work independently of this setting. Warning - it writes the accent color into the selection, link and menu highlight system colors with SetSysColors, which affects other applications until Explorer unloads the mod.
+    $description:pt: Ativa o modo escuro customizado para controles Win32 (cores do sistema respondidas em cada processo, SetPreferredAppMode, pipeline de texto). Ative manualmente quando quiser modo escuro. Melhorias visuais (botoes com destaque, controles arredondados, acrilico em menus) funcionam independentemente. Aviso - ele grava a cor de destaque nas cores do sistema de selecao, links e destaque de menu com SetSysColors, o que afeta outros aplicativos ate o Explorer descarregar o mod.
+    $description:es: Activa el modo oscuro personalizado para controles Win32 (colores del sistema respondidos en cada proceso, SetPreferredAppMode, pipeline de texto). Active manualmente cuando desee modo oscuro. Mejoras visuales (botones con acento, controles redondeados, acrilico en menus) funcionan independientemente. Advertencia - escribe el color de acento en los colores del sistema de seleccion, enlaces y resaltado de menu con SetSysColors, lo que afecta a otras aplicaciones hasta que el Explorador descargue el mod.
+    $description:zh-CN: 为 Win32 控件启用自定义深色模式(涉及在各进程内提供的系统颜色、SetPreferredAppMode 及主题文本管道)。需要深色模式时请手动开启。视觉增强(强调色按钮、圆角控件、菜单亚克力)不受此设置影响。注意：它会通过 SetSysColors 将强调色写入选择、链接和菜单高亮的系统颜色，在资源管理器卸载此模组之前会影响其他应用。
   - CustomAccentColor: ""
     $name: Custom accent color
     $name:pt: Cor de destaque customizada
@@ -3171,10 +3171,36 @@ static std::atomic<bool> g_d2dWarmUpStarted{ false };
 
 static void ShellIconWarmUpSvgResources();
 
+// The shell icons' SVG device (d3d11 with the WARP rasterizer and a D2D
+// device context) is only used where shell views paint: Explorer, warmed up
+// with its first window, and a process that opens a file picker, warmed up
+// when its first shell view is created (ShellIconWarmUpOnFirstShellView).
+static bool ShellIconWarmUpWanted()
+{
+    return g_settings.ExplorerSection &&
+        (g_settings.ModernizeShellIcons || g_settings.ModernShortcutOverlay);
+}
+
+static HANDLE g_shellIconWarmUpThread = nullptr;
+static std::atomic<bool> g_shellIconWarmUpStarted{ false };
+
+static DWORD WINAPI ShellIconWarmUpThreadProc(void*)
+{
+    ShellIconWarmUpSvgResources();
+    return 0;
+}
+
+static void ShellIconWarmUpOnFirstShellView()
+{
+    if (IsCurrentProcessExplorer() || !ShellIconWarmUpWanted() ||
+        g_shellIconWarmUpStarted.exchange(true, std::memory_order_acq_rel))
+        return;
+    g_shellIconWarmUpThread = CreateThread(nullptr, 0, ShellIconWarmUpThreadProc, nullptr, 0, nullptr);
+}
+
 static DWORD WINAPI D2DWarmUpThreadProc(void*)
 {
-    if (g_settings.ExplorerSection &&
-        (g_settings.ModernizeShellIcons || g_settings.ModernShortcutOverlay))
+    if (IsCurrentProcessExplorer() && ShellIconWarmUpWanted())
         ShellIconWarmUpSvgResources();
     ID2D1Factory1* factory = g_d2dFactory;
     HDC dc = factory ? CreateCompatibleDC(nullptr) : nullptr;
@@ -3225,10 +3251,12 @@ static void D2DWarmUpOnFirstFramedWindow(DWORD style, HWND parent)
 
 static void D2DWarmUpJoin()
 {
-    if (g_d2dWarmUpThread) {
-        WaitForSingleObject(g_d2dWarmUpThread, INFINITE);
-        CloseHandle(g_d2dWarmUpThread);
-        g_d2dWarmUpThread = nullptr;
+    for (HANDLE* thread : { &g_d2dWarmUpThread, &g_shellIconWarmUpThread }) {
+        if (*thread) {
+            WaitForSingleObject(*thread, INFINITE);
+            CloseHandle(*thread);
+            *thread = nullptr;
+        }
     }
 }
 
@@ -8669,6 +8697,17 @@ static bool IsCommonControlWindow(HWND hwnd, LPCWSTR base)
     wchar_t cls[96] = {};
     return hwnd && CachedGetClassNameW(hwnd, cls, ARRAYSIZE(cls)) &&
         IsCommonControlClassName(cls, base);
+}
+
+// A button that is its own window: Button, WinForms' copy of it, or an ATL
+// superclass of it ("ATL:Button"). A windowless one shares its dialog's.
+static bool IsButtonControlWindow(HWND hwnd)
+{
+    wchar_t cls[96] = {};
+    if (!hwnd || !CachedGetClassNameW(hwnd, cls, ARRAYSIZE(cls)))
+        return false;
+    return IsCommonControlClassName(cls, L"Button") ||
+        (!_wcsnicmp(cls, L"ATL:", 4) && !_wcsicmp(cls + 4, L"Button"));
 }
 
 static bool IsDesktopIconListView(HWND hwnd)
@@ -17658,11 +17697,19 @@ struct UxthemeSymbols {
     void* themeMenuOnDrawItem = nullptr;
     void* themeMenuMetricsFlushAll = nullptr;
 };
+struct User32Symbols {
+    void* realDefWindowProcWorker = nullptr;
+    void* mbDlgProc = nullptr;
+    void* renderTooltip = nullptr;
+    void* getTooltipSizeAndPoint = nullptr;
+};
 static Comctl32Symbols Comctl32ResolveSymbols(HMODULE module);
 static ExplorerFrameSymbols ExplorerFrameResolveSymbols(HMODULE module);
 static Shell32Symbols Shell32ResolveSymbols(HMODULE module);
 static WindowsStorageSymbols WindowsStorageResolveSymbols(HMODULE module);
 static UxthemeSymbols UxthemeResolveSymbols(HMODULE module);
+static UxthemeSymbols UxthemeResolvedSymbols(HMODULE module);
+static User32Symbols User32ResolveSymbols();
 
 template <typename Prototype>
 static bool SetResolvedSymbolHook(void* address,
@@ -17671,6 +17718,71 @@ static bool SetResolvedSymbolHook(void* address,
     return address && WindhawkUtils::SetFunctionHook(
         reinterpret_cast<Prototype*>(address), hook, original);
 }
+
+// x86 private functions whose symbols read __stdcall but which take their
+// first two arguments in ECX/EDX: the optimizer chose that convention for
+// the build, so a later build may not keep it. Each one is hooked only
+// while the code still matches the disassembled one (SysWOW64, 2026-12-03):
+// the prologue that reads ECX/EDX (absolute addresses masked with ??) and
+// the ret that pops the stack arguments at its offset. Any other build, or
+// a start another hook already patched, keeps the function native.
+struct X86FastcallLayout {
+    const char* prologue;  // hex bytes, ?? for any
+    size_t retOffset;      // of a C2 imm16 ret from the start
+    WORD retImm;
+};
+
+[[maybe_unused]] static bool X86FastcallLayoutMatches(void* address,
+    const X86FastcallLayout& layout)
+{
+    const auto* code = static_cast<const BYTE*>(address);
+    const size_t length = (strlen(layout.prologue) + 1) / 3;
+    const size_t needed = (std::max)(length, layout.retOffset + 3);
+    MEMORY_BASIC_INFORMATION info = {};
+    if (!code || !VirtualQuery(code, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+        !(info.Protect & (PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) ||
+        code + needed > static_cast<const BYTE*>(info.BaseAddress) + info.RegionSize)
+        return false;
+    for (size_t i = 0; i < length; ++i) {
+        const char* hex = layout.prologue + i * 3;
+        if (hex[0] == '?')
+            continue;
+        if (code[i] != static_cast<BYTE>(strtoul(std::string(hex, 2).c_str(), nullptr, 16)))
+            return false;
+    }
+    const BYTE* ret = code + layout.retOffset;
+    return ret[0] == 0xC2 && ret[1] == LOBYTE(layout.retImm) && ret[2] == HIBYTE(layout.retImm);
+}
+
+// SetResolvedSymbolHook for one of those functions: on x64 a plain hook, on
+// x86 only while its layout matches.
+template <typename Prototype>
+static bool SetFastcallSymbolHook(void* address, const X86FastcallLayout& layout,
+    const wchar_t* name, std::type_identity_t<Prototype>* hook, Prototype** original)
+{
+#ifdef _WIN64
+    static_cast<void>(layout);
+    static_cast<void>(name);
+#else
+    if (address && !X86FastcallLayoutMatches(address, layout)) {
+        Wh_Log(L"%s: unknown x86 code layout; keeping it native", name);
+        return false;
+    }
+#endif
+    return SetResolvedSymbolHook(address, hook, original);
+}
+
+// The layouts SetFastcallSymbolHook checks on x86.
+static constexpr X86FastcallLayout kX86RealDefWindowProcWorker = {
+    "8B FF 55 8B EC 83 E4 F8 83 EC 44 A1 ?? ?? ?? ?? 33 C4 89 44 24 40 53 8B 5D 10 "
+    "56 8B 75 0C 57 8B 7D 08 89 4C 24 18 89 54 24 14", 0xBE, 0x10};
+static constexpr X86FastcallLayout kX86RenderTooltip = {
+    "8B FF 55 8B EC 83 EC 30 A1 ?? ?? ?? ?? 33 C5 89 45 F8 8B 45 08 53 56 57 FF 70 04 "
+    "8B F2 89 45 E4 56 89 75 E0 8B D9", 0xFD, 0x04};
+static constexpr X86FastcallLayout kX86GetTooltipSizeAndPoint = {
+    "8B FF 55 8B EC 83 EC 38 53 56 57 68 03 00 01 00 33 DB 89 4D F4 53 8B F2", 0x117, 0x0C};
+static constexpr X86FastcallLayout kX86ThemeMenuOnDrawItem = {
+    "8B FF 55 8B EC 53 56 57 8B D9", 0x49, 0x08};
 
 // dui70 exports its DirectUI methods by decorated name, so those need no
 // symbol lookup at all.
@@ -17687,8 +17799,14 @@ static void* DuiExport(HMODULE dui70, const char* name64, const char* name32)
 #endif
 }
 
-static void DesktopTextInstallShadowHook()
+// Called from Wh_ModInit (apply false: Windhawk applies the hooks after it),
+// and with apply from the first desktop paint's pool work and from
+// Wh_ModSettingsChanged, which can run at once: one installs, under the lock,
+// and applies.
+static void DesktopTextInstallShadowHook(bool apply = false)
 {
+    static std::mutex installMutex;
+    std::lock_guard<std::mutex> lock(installMutex);
     if (!IsCurrentProcessExplorer() || g_desktopDrawShadowTextExOrig)
         return;
 
@@ -17715,6 +17833,8 @@ static void DesktopTextInstallShadowHook()
 
     if (!g_desktopDrawShadowTextExOrig)
         Wh_Log(L"Desktop text: DrawShadowTextEx symbol unavailable; using native labels");
+    else if (apply)
+        Wh_ApplyHookOperations();
 }
 
 static BOOL CALLBACK DesktopTextInvalidateChild(HWND hwnd, LPARAM)
@@ -17749,11 +17869,7 @@ static void CALLBACK DesktopTextShadowWork(PTP_CALLBACK_INSTANCE instance, void*
     SetEventWhenCallbackReturns(instance, g_desktopShadowWorkIdle);
     if (g_desktopShadowStopping.load(std::memory_order_acquire))
         return;
-    if (!g_desktopDrawShadowTextExOrig) {
-        DesktopTextInstallShadowHook();
-        if (g_desktopDrawShadowTextExOrig)
-            Wh_ApplyHookOperations();
-    }
+    DesktopTextInstallShadowHook(true);
     if (!g_desktopDrawShadowTextExOrig)
         return;
     g_desktopShadowLive.store(true, std::memory_order_release);
@@ -20460,9 +20576,19 @@ static HWND MenuPopupBeingPainted(HDC hdc)
                                                                 : nullptr;
 }
 
-// The window TrackPopupMenu(Ex) was given, while the call runs on this thread:
-// the popup it creates belongs to that window.
+// The window TrackPopupMenu(Ex) was given, until the popup it creates takes
+// it (CbtProc's HCBT_CREATEWND, kMenuOwnerProp): the hooks tail-call the
+// original, so nothing of the mod stays on the stack through the menu loop.
 static thread_local HWND t_trackPopupOwner = nullptr;
+static constexpr wchar_t kMenuOwnerProp[] = L"Win32UIModernizer.MenuOwner";
+
+// The TrackPopupMenu(Ex) window of a popup it created, else the pending one.
+static HWND MenuTrackedOwner(HWND popup)
+{
+    if (HWND owner = popup ? static_cast<HWND>(GetPropW(popup, kMenuOwnerProp)) : nullptr)
+        return owner;
+    return t_trackPopupOwner;
+}
 
 // The window a popup belongs to: its owner, a popup menu's menu owner, or a
 // tooltip's subject.
@@ -20474,9 +20600,10 @@ static HWND PopupSubjectWindow(HWND popup)
         return owner;
     if (IsClassName(popup, MENUPOPUP_CLASS)) {
         GUITHREADINFO info{ sizeof(info) };
+        const HWND tracked = MenuTrackedOwner(popup);
         if (!GetGUIThreadInfo(GetWindowThreadProcessId(popup, nullptr), &info))
-            return t_trackPopupOwner;
-        HWND owner = t_trackPopupOwner ? t_trackPopupOwner : info.hwndMenuOwner;
+            return tracked;
+        HWND owner = tracked ? tracked : info.hwndMenuOwner;
         // A hidden owner (TrackContextMenuClass): the window it was opened in.
         return (owner && !IsWindowVisible(owner) && info.hwndActive)
             ? info.hwndActive : owner;
@@ -20499,7 +20626,7 @@ static bool MenuIsDark(HWND popup)
         return false;
     if (const HANDLE known = GetPropW(popup, kMenuDarkProp))
         return known == reinterpret_cast<HANDLE>(2);
-    HWND owner = t_trackPopupOwner;
+    HWND owner = MenuTrackedOwner(popup);
     GUITHREADINFO info{ sizeof(info) };
     const bool haveInfo =
         GetGUIThreadInfo(GetWindowThreadProcessId(popup, nullptr), &info) != FALSE;
@@ -20529,6 +20656,7 @@ static bool MenuTextPipelineEnabled(HDC hdc)
 static void MenuReleaseSurface(HWND hwnd)
 {
     (void)RemovePropW(hwnd, kMenuDarkProp);
+    (void)RemovePropW(hwnd, kMenuOwnerProp);
     if (!GetPropW(hwnd, kMenuSurfaceOwnedProp))
         return;
 
@@ -21403,18 +21531,20 @@ static D2D1_COLOR_F MenuItemFadeStep(HWND popup, HDC hdc, LPCRECT rc,
 // One frame: repaints the items still fading, through MenuPaintBuffered.
 static void MenuItemFadeTick(HWND popup)
 {
-    const DOUBLE now = TimerGetSeconds();
     RECT dirty = {};
-    bool running = false;
     for (const MenuItemFade& fade : t_menuItemFades) {
-        if (fade.popup != popup || !fade.active)
-            continue;
-        UnionRect(&dirty, &dirty, &fade.client);
-        if (now - fade.start < kMenuItemFadeDur)
-            running = true;
+        if (fade.popup == popup && fade.active)
+            UnionRect(&dirty, &dirty, &fade.client);
     }
     if (!IsRectEmpty(&dirty))
         RedrawWindow(popup, &dirty, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+    // After the redraw: a fade it started (a press) keeps the timer.
+    const DOUBLE now = TimerGetSeconds();
+    bool running = false;
+    for (const MenuItemFade& fade : t_menuItemFades) {
+        if (fade.popup == popup && fade.active && now - fade.start < kMenuItemFadeDur)
+            running = true;
+    }
     if (!running)
         KillTimer(popup, kMenuItemFadeTimerId);
 }
@@ -21790,6 +21920,7 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
         (void)RemovePropW(hWnd, kMenuSurfaceOwnedProp);
         (void)RemovePropW(hWnd, kMenuStyledSurfaceProp);
         (void)RemovePropW(hWnd, kMenuDarkProp);
+        (void)RemovePropW(hWnd, kMenuOwnerProp);
         MenuPopupClearLayoutState(hWnd);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hWnd, MenuAcrylicSubclassProc);
@@ -23965,7 +24096,8 @@ static void GlyphRefreshDriveArrival(LPARAM lParam);
 // excluded process.
 // x86 convention verified by disassembly (SysWOW64 user32, 2026-11-14): msg
 // in ECX, wParam in EDX, then pwnd, msg again, lParam and flags on the
-// stack, ret 10h -- __fastcall despite the __stdcall decoration.
+// stack, ret 10h -- __fastcall despite the __stdcall decoration. Hooked on
+// x86 only while the code keeps that layout (kX86RealDefWindowProcWorker).
 
 // The session brush of a system color, as a class background placeholder
 // ((HBRUSH)(index + 1)) or the live object.
@@ -24300,14 +24432,9 @@ static LRESULT __fastcall RealDefWindowProcWorker_hook(UINT msg, WPARAM wp,
 // A missing symbol keeps the exported DefWindowProc/DefDlgProc fixes below.
 static void HookRealDefWindowProcWorker()
 {
-    HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    // user32.dll
-    WindhawkUtils::SYMBOL_HOOK user32Symbols[] = {
-        {{L"__int64 __cdecl RealDefWindowProcWorker(struct tagWND *,unsigned int,unsigned __int64,__int64,unsigned long)",
-          L"long __stdcall RealDefWindowProcWorker(struct tagWND *,unsigned int,unsigned int,long,unsigned long)"},
-         &RealDefWindowProcWorker_orig, RealDefWindowProcWorker_hook, false},
-    };
-    if (!user32 || !WindhawkUtils::HookSymbols(user32, user32Symbols, ARRAYSIZE(user32Symbols)))
+    if (!SetFastcallSymbolHook(User32ResolveSymbols().realDefWindowProcWorker,
+            kX86RealDefWindowProcWorker, L"RealDefWindowProcWorker",
+            RealDefWindowProcWorker_hook, &RealDefWindowProcWorker_orig))
         Wh_Log(L"RealDefWindowProcWorker unavailable; keeping the exported DefWindowProc fixes");
 }
 
@@ -25838,8 +25965,12 @@ static bool IsChromiumPaletteCaller(const void* caller)
     return chromium;
 }
 
-// The module's readable, non-executable sections hold `marker`.
-static bool ModuleDataContains(HMODULE module, std::string_view marker)
+// The module's .rdata holds one of `markers`. Only that section, at most
+// kQtScanMaxBytes of it (Qt's own strings sit well inside), and only pages
+// that are committed and readable now: a packer can protect a section later.
+static constexpr size_t kQtScanMaxBytes = 24u << 20;
+
+static bool ModuleRdataContains(HMODULE module, std::initializer_list<std::string_view> markers)
 {
     const auto base = reinterpret_cast<const BYTE*>(module);
     const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
@@ -25851,11 +25982,62 @@ static bool ModuleDataContains(HMODULE module, std::string_view marker)
     const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
     for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section) {
         const DWORD flags = section->Characteristics;
-        if (!(flags & IMAGE_SCN_MEM_READ) || (flags & IMAGE_SCN_MEM_EXECUTE))
+        if (strncmp(reinterpret_cast<const char*>(section->Name), ".rdata", IMAGE_SIZEOF_SHORT_NAME) ||
+            !(flags & IMAGE_SCN_MEM_READ) || (flags & IMAGE_SCN_MEM_EXECUTE))
             continue;
-        const std::string_view data(reinterpret_cast<const char*>(base + section->VirtualAddress),
-            std::min(section->Misc.VirtualSize, section->SizeOfRawData));
-        if (data.find(marker) != std::string_view::npos)
+        const BYTE* start = base + section->VirtualAddress;
+        const BYTE* end = start + std::min<size_t>(
+            std::min(section->Misc.VirtualSize, section->SizeOfRawData), kQtScanMaxBytes);
+        // Region by region, each checked before it's read. A marker spanning
+        // two regions is missed, which only costs the light palette.
+        for (const BYTE* at = start; at < end;) {
+            MEMORY_BASIC_INFORMATION info = {};
+            if (!VirtualQuery(at, &info, sizeof(info)))
+                break;
+            const BYTE* regionEnd = std::min(end,
+                static_cast<const BYTE*>(info.BaseAddress) + info.RegionSize);
+            const DWORD protect = info.Protect & 0xFF;
+            const bool readable = info.State == MEM_COMMIT && !(info.Protect & PAGE_GUARD) &&
+                (protect == PAGE_READONLY || protect == PAGE_READWRITE ||
+                 protect == PAGE_WRITECOPY || protect == PAGE_EXECUTE_READ ||
+                 protect == PAGE_EXECUTE_READWRITE || protect == PAGE_EXECUTE_WRITECOPY);
+            if (readable) {
+                const std::string_view data(reinterpret_cast<const char*>(at),
+                    static_cast<size_t>(regionEnd - at));
+                for (std::string_view marker : markers) {
+                    if (data.find(marker) != std::string_view::npos)
+                        return true;
+                }
+            }
+            at = regionEnd;
+        }
+    }
+    return false;
+}
+
+// The module imports a Qt library by name (Qt5Core.dll, libQt6Gui.dll...).
+static bool ModuleImportsQt(HMODULE module)
+{
+    const auto base = reinterpret_cast<const BYTE*>(module);
+    const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return false;
+    const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE ||
+        nt->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_IMPORT)
+        return false;
+    const IMAGE_DATA_DIRECTORY& directory =
+        nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!directory.VirtualAddress || !directory.Size)
+        return false;
+    const DWORD imageSize = nt->OptionalHeader.SizeOfImage;
+    for (auto* entry = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(
+             base + directory.VirtualAddress);
+         entry->Name && entry->Name < imageSize; ++entry) {
+        const char* name = reinterpret_cast<const char*>(base + entry->Name);
+        if (!_strnicmp(name, "lib", 3))
+            name += 3;
+        if (!_strnicmp(name, "Qt5", 3) || !_strnicmp(name, "Qt6", 3))
             return true;
     }
     return false;
@@ -26001,10 +26183,13 @@ static bool IsQtModuleCaller(const void* caller)
             *separator = L'\0';
             const wchar_t* folder = wcsrchr(path, L'\\');
             folder = folder ? folder + 1 : path;
+            // Cheapest first: the name, the imports (qwindows.dll and the
+            // styles import Qt), never Chromium's core, and only then the
+            // strings of a module that links Qt statically.
             qt = !_wcsnicmp(name, L"Qt5", 3) || !_wcsnicmp(name, L"Qt6", 3) ||
-                !_wcsicmp(folder, L"styles") ||
-                ModuleDataContains(module, "QWindowsTheme") ||
-                ModuleDataContains(module, "windowsvista");
+                !_wcsicmp(folder, L"styles") || ModuleImportsQt(module) ||
+                (!GetProcAddress(module, "ChromeMain") &&
+                 ModuleRdataContains(module, {"QWindowsTheme", "windowsvista"}));
         }
         AcquireSRWLockExclusive(&lock);
         cache[next++ % ARRAYSIZE(cache)] = {module, stamp, size, qt};
@@ -26197,14 +26382,14 @@ HBRUSH WINAPI GetSysColorBrush_hook(int nIndex)
 
 static const INT g_accentElems[] = {
     COLOR_ACTIVECAPTION, COLOR_GRADIENTACTIVECAPTION
-    // COLOR_HIGHLIGHT / COLOR_MENUHILIGHT intentionally excluded from
-    // SetSysColors: leaking to the system scope makes the classic Win32
-    // scrollbar (used inside ComboLBox popups that aren't fully themed)
-    // pick up the accent color for its UPPER/LOWER track dither — track
-    // ends up tinted accent in light mode. The GetSysColor / GetSysColorBrush
-    // hooks below still translate these indices to the accent color for
-    // in-process callers, so ListBox item-hover painting that goes through
-    // GetSysColorBrush(COLOR_HIGHLIGHT) keeps showing the accent.
+    // COLOR_HIGHLIGHT / COLOR_MENUHILIGHT are not in this list: in the
+    // session table the classic Win32 scrollbar (inside ComboLBox popups
+    // that aren't fully themed) takes them for its UPPER/LOWER track dither,
+    // tinting the track with the accent in light mode. The GetSysColor /
+    // GetSysColorBrush hooks still translate them for in-process callers.
+    // The custom dark mode does write them (kDarkSysColorElems), since
+    // user32's ListBox and ComboLBox read the selection color from the
+    // table itself; its setting's description says so.
     // COLOR_HOTLIGHT intentionally excluded: Win32 uses it to draw
     // separator lines in toolbars/status bars, causing them to appear
     // in the accent color (green/pink) when AccentColorize is active.
@@ -26589,9 +26774,11 @@ static constexpr UINT kDirectUiRetryRenameMessage = WM_APP + 0x5A7;
 static constexpr UINT kExplorerFrameApplyHooksMessage = WM_APP + 0x5A8;
 static constexpr UINT kLazyFeatureApplyHooksMessage = WM_APP + 0x5A9;
 static constexpr UINT kMenuImmersiveApplyHooksMessage = WM_APP + 0x5AA;
-// wParam: MenuFlushThemeMetrics' afterLoad.
+// wParam: MenuFlushThemeMetrics' afterLoad, or 2 to only resolve its symbol
+// (MenuNoteMarginsApplied).
 static constexpr UINT kMenuFlushThemeMetricsMessage = WM_APP + 0x5AB;
 static void MenuFlushThemeMetrics(bool afterLoad);
+static void* MenuThemeMetricsFlushAllAddress(bool resolve);
 static constexpr UINT_PTR kShortcutOverlayRefreshTimerId =
     0x534F564C; // "SOVL"
 static bool           g_lastSeenSystemDark = false;
@@ -27115,7 +27302,10 @@ static LRESULT CALLBACK ThemeMsgWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
     }
 
     if (uMsg == kMenuFlushThemeMetricsMessage) {
-        MenuFlushThemeMetrics(wParam != 0);
+        if (wParam == 2)
+            MenuThemeMetricsFlushAllAddress(true);
+        else
+            MenuFlushThemeMetrics(wParam != 0);
         return 0;
     }
 
@@ -28442,6 +28632,12 @@ static LRESULT CALLBACK CbtProc(INT nCode, WPARAM wParam, LPARAM lParam)
         wchar_t cls[32] = {};
         CachedGetClassNameW(hwnd, cls, ARRAYSIZE(cls));
 
+        // The popup TrackPopupMenu(Ex) creates takes the window it was given.
+        if (t_trackPopupOwner && _wcsicmp(cls, MENUPOPUP_CLASS) == 0) {
+            SetPropW(hwnd, kMenuOwnerProp, t_trackPopupOwner);
+            t_trackPopupOwner = nullptr;
+        }
+
         // ── Acrylic context menus ──────────────────────────────────────────
         // Everything MenuTryInstallAcrylic does (DWM attributes, composition
         // attribute, subclass) only needs the HWND; MN_SIZEWINDOW re-applies
@@ -28501,10 +28697,8 @@ static BOOL WINAPI TrackPopupMenuEx_hook(HMENU hMenu, UINT uFlags, int x, int y,
         MenuImmersiveRequestPendingHooks();
         InstallCbtHookForThread();
     }
-    const HWND previousOwner = std::exchange(t_trackPopupOwner, hWnd);
-    const BOOL result = TrackPopupMenuEx_orig(hMenu, uFlags, x, y, hWnd, lptpm);
-    t_trackPopupOwner = previousOwner;
-    return result;
+    t_trackPopupOwner = hWnd;
+    [[clang::musttail]] return TrackPopupMenuEx_orig(hMenu, uFlags, x, y, hWnd, lptpm);
 }
 
 static decltype(&TrackPopupMenu) TrackPopupMenu_orig = nullptr;
@@ -28515,10 +28709,8 @@ static BOOL WINAPI TrackPopupMenu_hook(HMENU hMenu, UINT uFlags, int x, int y,
         MenuImmersiveRequestPendingHooks();
         InstallCbtHookForThread();
     }
-    const HWND previousOwner = std::exchange(t_trackPopupOwner, hWnd);
-    const BOOL result = TrackPopupMenu_orig(hMenu, uFlags, x, y, nReserved, hWnd, prcRect);
-    t_trackPopupOwner = previousOwner;
-    return result;
+    t_trackPopupOwner = hWnd;
+    [[clang::musttail]] return TrackPopupMenu_orig(hMenu, uFlags, x, y, nReserved, hWnd, prcRect);
 }
 
 
@@ -38216,7 +38408,7 @@ static bool PaintPushButton(HDC hdc, INT iStateId, LPCRECT pRect)
     // the dialog's own DC) share their dialog's window: they keep no
     // per-window fade, accent or focus state, which would mix every button
     // of the dialog into one and keep repainting it.
-    const bool ownWindow = hBtn && IsClassName(hBtn, L"Button");
+    const bool ownWindow = IsButtonControlWindow(hBtn);
     if (g_settings.RoundedButtons && ownWindow)
         ButtonPopTrackButton(hBtn);
     bool isAccent = false;
@@ -42104,7 +42296,7 @@ static bool HandleThemeDraw(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, L
                 if (HBRUSH brush = GetCachedSolidBrush(panel))
                     FillRect_orig(hdc, pRect, brush);
             }
-            const bool ownWindow = IsClassName(hBtn, L"Button");
+            const bool ownWindow = IsButtonControlWindow(hBtn);
             const COLORREF fill = BlendOverColor(
                 taskPanel ? panel
                     : ownWindow ? ButtonParentBackground(hBtn, hdc, dark)
@@ -45184,18 +45376,9 @@ static void MessageBoxEnsureSurfaceHook(bool applyHooks)
     if (g_lazyFeatureHooksUnloading.load(std::memory_order_acquire) ||
         attempted.exchange(true, std::memory_order_acq_rel))
         return;
-    HMODULE module = GetModuleHandleW(L"user32.dll");
-    void* dialogProc = nullptr;
-    // Resolve identity only; do not call or detour the private ABI.
-    // user32.dll
-    WindhawkUtils::SYMBOL_HOOK user32Symbols[] = {
-        {{L"MB_DlgProc",
-          L"__int64 __cdecl MB_DlgProc(struct HWND__ *,unsigned int,unsigned __int64,__int64)",
-          L"int __stdcall MB_DlgProc(struct HWND__ *,unsigned int,unsigned int,long)"},
-         &dialogProc, nullptr, true},
-    };
-    if (!module || !WindhawkUtils::HookSymbols(module, user32Symbols, ARRAYSIZE(user32Symbols)) ||
-        !dialogProc) {
+    // Identity only: the private ABI is neither called nor detoured.
+    void* dialogProc = User32ResolveSymbols().mbDlgProc;
+    if (!dialogProc) {
         Wh_Log(L"MessageBox: native dialog symbol unavailable; keeping native command-band paint");
         return;
     }
@@ -49505,8 +49688,9 @@ static bool IsPropertyList(HWND hwnd)
 {
     if (!IsClassName(hwnd, WC_LISTVIEWW))
         return false;
+    // The window's own text, without a WM_GETTEXT to another thread.
     wchar_t text[16] = {};
-    GetWindowTextW(hwnd, text, ARRAYSIZE(text));
+    InternalGetWindowText(hwnd, text, ARRAYSIZE(text));
     return wcscmp(text, L"Properties") == 0;
 }
 
@@ -49556,27 +49740,30 @@ static void RatingStarsEnsureHook(bool applyHooks)
         !g_ratingContextSeen.load(std::memory_order_acquire) ||
         (!g_settings.RoundedButtons && !g_darkModeActive))
         return;
-    std::lock_guard<std::mutex> lock(g_lazyControlHookMutex);
-    if (g_lazyFeatureHooksUnloading.load(std::memory_order_acquire) ||
-        attempted.exchange(true, std::memory_order_acq_rel))
-        return;
-    HMODULE shell32 = LazyFeatureAcquireSystemModule(
-        g_lazyFeatureShell32Module, L"shell32.dll");
-    if (!shell32)
-        return;
-    const Shell32Symbols symbols = Shell32ResolveSymbols(shell32);
-    if (!symbols.ratingDrawRestStars || !symbols.ratingDrawEditStars) {
-        Wh_Log(L"Rating stars: CRatingsControl symbols unavailable");
-        return;
+    {
+        std::lock_guard<std::mutex> lock(g_lazyControlHookMutex);
+        if (g_lazyFeatureHooksUnloading.load(std::memory_order_acquire) ||
+            attempted.exchange(true, std::memory_order_acq_rel))
+            return;
+        HMODULE shell32 = LazyFeatureAcquireSystemModule(
+            g_lazyFeatureShell32Module, L"shell32.dll");
+        if (!shell32)
+            return;
+        const Shell32Symbols symbols = Shell32ResolveSymbols(shell32);
+        if (!symbols.ratingDrawRestStars || !symbols.ratingDrawEditStars) {
+            Wh_Log(L"Rating stars: CRatingsControl symbols unavailable");
+            return;
+        }
+        SetResolvedSymbolHook(symbols.ratingDrawRestStars,
+            RatingDrawRestStars_hook, &RatingDrawRestStars_orig);
+        SetResolvedSymbolHook(symbols.ratingDrawEditStars,
+            RatingDrawEditStars_hook, &RatingDrawEditStars_orig);
+        if (applyHooks && !Wh_ApplyHookOperations()) {
+            Wh_Log(L"Rating stars: Wh_ApplyHookOperations failed");
+            return;
+        }
     }
-    SetResolvedSymbolHook(symbols.ratingDrawRestStars,
-        RatingDrawRestStars_hook, &RatingDrawRestStars_orig);
-    SetResolvedSymbolHook(symbols.ratingDrawEditStars,
-        RatingDrawEditStars_hook, &RatingDrawEditStars_orig);
-    if (applyHooks && !Wh_ApplyHookOperations()) {
-        Wh_Log(L"Rating stars: Wh_ApplyHookOperations failed");
-        return;
-    }
+    // Outside the lock Wh_ModBeforeUninit also takes.
     if (applyHooks)
         EnumWindows(RatingStars::InvalidateTopProc, 0);
 }
@@ -49616,7 +49803,8 @@ static void MenuCommandIconsEnsureHook(bool applyHooks)
         Wh_Log(L"Menu command icons: CDefView::_DoContextMenuPopup symbol unavailable");
         return;
     }
-    SetResolvedSymbolHook(onDrawItem, ThemeMenuOnDrawItem_hook, &ThemeMenuOnDrawItem_orig);
+    SetFastcallSymbolHook(onDrawItem, kX86ThemeMenuOnDrawItem, L"CThemeMenu::OnDrawItem",
+        ThemeMenuOnDrawItem_hook, &ThemeMenuOnDrawItem_orig);
     if (applyHooks && !Wh_ApplyHookOperations())
         Wh_Log(L"Menu command icons: Wh_ApplyHookOperations failed");
 }
@@ -51564,7 +51752,8 @@ static bool DrawTooltipTextComposited(HDC hdc, LPCWSTR text, INT count,
 
 namespace CaptionTooltip {
 // x86: both read __stdcall in the symbols but are __fastcall (the first two
-// arguments in ecx/edx; ret 4 and ret 0Ch, disassembled).
+// arguments in ecx/edx; ret 4 and ret 0Ch, disassembled), hooked only while
+// the code keeps that layout (kX86RenderTooltip, kX86GetTooltipSizeAndPoint).
 #ifdef _WIN64
 #define CAPTION_TOOLTIP_CALL
 #else
@@ -51738,19 +51927,21 @@ static void CaptionTooltipEnsureHook(bool applyHooks)
     if (g_lazyFeatureHooksUnloading.load(std::memory_order_acquire) ||
         attempted.exchange(true, std::memory_order_acq_rel))
         return;
-    HMODULE module = GetModuleHandleW(L"user32.dll");
-    // user32.dll
-    WindhawkUtils::SYMBOL_HOOK user32Symbols[] = {
-        {{L"RenderTooltip",
-          L"void __cdecl RenderTooltip(struct HWND__ *,struct HDC__ *,struct TooltipInfo *)",
-          L"void __stdcall RenderTooltip(struct HWND__ *,struct HDC__ *,struct TooltipInfo *)"},
-         &CaptionTooltip::renderOriginal, CaptionTooltip::RenderHook, false},
-        {{L"GetTooltipSizeAndPoint",
-          L"bool __cdecl GetTooltipSizeAndPoint(struct HFONT__ *,unsigned short const *,struct tagSIZE *,struct tagPOINT *,bool *)",
-          L"bool __stdcall GetTooltipSizeAndPoint(struct HFONT__ *,unsigned short const *,struct tagSIZE *,struct tagPOINT *,bool *)"},
-         &CaptionTooltip::sizeOriginal, CaptionTooltip::SizeHook, false},
-    };
-    if (!module || !WindhawkUtils::HookSymbols(module, user32Symbols, ARRAYSIZE(user32Symbols))) {
+    // Both or neither: the size and the paint go together.
+    const User32Symbols symbols = User32ResolveSymbols();
+#ifndef _WIN64
+    if (!symbols.renderTooltip || !symbols.getTooltipSizeAndPoint ||
+        !X86FastcallLayoutMatches(symbols.renderTooltip, kX86RenderTooltip) ||
+        !X86FastcallLayoutMatches(symbols.getTooltipSizeAndPoint, kX86GetTooltipSizeAndPoint)) {
+        Wh_Log(L"Caption tooltips: unknown x86 code layout; keeping native tooltips");
+        return;
+    }
+#endif
+    if (!symbols.renderTooltip || !symbols.getTooltipSizeAndPoint ||
+        !SetFastcallSymbolHook(symbols.renderTooltip, kX86RenderTooltip, L"RenderTooltip",
+            CaptionTooltip::RenderHook, &CaptionTooltip::renderOriginal) ||
+        !SetFastcallSymbolHook(symbols.getTooltipSizeAndPoint, kX86GetTooltipSizeAndPoint,
+            L"GetTooltipSizeAndPoint", CaptionTooltip::SizeHook, &CaptionTooltip::sizeOriginal)) {
         Wh_Log(L"Caption tooltips: user32 symbols unavailable; keeping native tooltips");
         return;
     }
@@ -54273,17 +54464,36 @@ static std::atomic<bool> g_menuCheckMarginsApplied{false};
 // pick up the WinUI margins; after the hooks are gone, the theme's own come
 // back. The unload flush, and the symbol lookup with it, happens only in a
 // process whose margins were ever changed here.
+// The unload flush uses the address resolved when the margins were first
+// changed (MenuNoteMarginsApplied), never a lookup during unload.
+static void* MenuThemeMetricsFlushAllAddress(bool resolve)
+{
+    HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
+    return resolve ? UxthemeResolveSymbols(uxtheme).themeMenuMetricsFlushAll
+                   : UxthemeResolvedSymbols(uxtheme).themeMenuMetricsFlushAll;
+}
+
 static void MenuFlushThemeMetrics(bool afterLoad)
 {
     if (!afterLoad && !g_menuCheckMarginsApplied.load(std::memory_order_acquire))
         return;
     using FlushAll_t = void(UXTHEME_STATIC_CALL*)();
     const auto flushAll = reinterpret_cast<FlushAll_t>(
-        UxthemeResolveSymbols(GetModuleHandleW(L"uxtheme.dll")).themeMenuMetricsFlushAll);
+        MenuThemeMetricsFlushAllAddress(afterLoad));
     if (flushAll)
         flushAll();
     else
         Wh_Log(L"Menu margins: CThemeMenuMetrics::FlushAll unavailable");
+}
+
+// Called from the GetThemeMargins/GetThemeInt hooks: the first change posts
+// the symbol lookup to the message window, off the menu's own measuring.
+static void MenuNoteMarginsApplied()
+{
+    if (g_menuCheckMarginsApplied.exchange(true, std::memory_order_acq_rel))
+        return;
+    if (HWND msgWnd = g_msgWnd.load(std::memory_order_acquire))
+        PostMessageW(msgWnd, kMenuFlushThemeMetricsMessage, 2, 0);
 }
 
 // Only explorer.exe flushes after the load: its desktop and folder windows
@@ -54339,7 +54549,7 @@ static int MenuThemePartWidth(HTHEME theme, int part, int state)
 // right margin by what the part is short of it.
 static void MenuApplyWinUiCheckMargins(HTHEME theme, int state, MARGINS* margins)
 {
-    g_menuCheckMarginsApplied.store(true, std::memory_order_release);
+    MenuNoteMarginsApplied();
     const float scale = MenuThemeMarginsScale(theme, MENU_POPUPCHECK, state, *margins);
     const int partWidth = MenuThemePartWidth(theme, MENU_POPUPCHECK, state);
     const int shortfall = partWidth > 0 ? MenuWinUiPx(16.f, scale) - partWidth : 0;
@@ -54356,7 +54566,7 @@ static void MenuApplyWinUiSubmenuMargins(HTHEME theme, int state, MARGINS* margi
     const int partWidth = MenuThemePartWidth(theme, MENU_POPUPSUBMENU, state);
     if (partWidth <= 0)
         return;
-    g_menuCheckMarginsApplied.store(true, std::memory_order_release);
+    MenuNoteMarginsApplied();
     const float scale = MenuThemeMarginsScale(theme, MENU_POPUPSUBMENU, state, *margins);
     margins->cxRightWidth = (std::max)(0, static_cast<int>(
         std::floor(18.f * scale - static_cast<float>(partWidth) / 2.f + 0.5f)));
@@ -54366,7 +54576,7 @@ static void MenuApplyWinUiSubmenuMargins(HTHEME theme, int state, MARGINS* margi
 // popup's client edge. With the #32768 frame they make MenuWinUiOuterGapPx.
 static void MenuApplyWinUiItemMargins(HTHEME theme, int state, MARGINS* margins)
 {
-    g_menuCheckMarginsApplied.store(true, std::memory_order_release);
+    MenuNoteMarginsApplied();
     const float scale = MenuThemeMarginsScale(theme, kMenuTextGapPart, state, *margins);
     const RECT frame = MenuPopupNativeFrame(
         static_cast<UINT>(std::lround(scale * USER_DEFAULT_SCREEN_DPI)),
@@ -54384,7 +54594,7 @@ static void MenuApplyWinUiTextGap(HTHEME theme, int state, int* value)
     if (FAILED(GetThemeMargins_orig(theme, nullptr, kMenuTextGapPart, state,
             kTmtDpiContentMargins, nullptr, &scaled)))
         return;
-    g_menuCheckMarginsApplied.store(true, std::memory_order_release);
+    MenuNoteMarginsApplied();
     const float scale = MenuThemeMarginsScale(theme, kMenuTextGapPart, state, scaled);
     *value = static_cast<int>(std::lround(12.f * scale));
 }
@@ -54850,8 +55060,11 @@ static bool IsLegacyModernizerDarkSysColor(int element, COLORREF color)
         return color == kLegacyModernizerDarkBase;
     // Written by the 7-entry palette of 1.0.3 and 1.0.4.
     case COLOR_BTNFACE:
-    case COLOR_MENU:
         return color == Win32MainDark || color == kLegacyModernizerDarkBase;
+    // Black with Modern menus over the transparent backdrop (1.0.4's menuBg).
+    case COLOR_MENU:
+        return color == Win32MainDark || color == kLegacyModernizerDarkBase ||
+            color == RGB(0, 0, 0);
     case COLOR_MENUBAR:
         return color == RGB(0, 0, 0) || color == kLegacyModernizerDarkBase;
     case COLOR_WINDOWTEXT:
@@ -54886,6 +55099,17 @@ static bool IsLegacyModernizerDarkSysColor(int element, COLORREF color)
     }
 }
 
+// Those values are only taken for a leftover as a whole palette: the face
+// and the button and menu text 1.0.x wrote together. A single color that
+// happens to match (a user's own scheme) is left alone.
+static bool IsLegacyModernizerDarkPalette()
+{
+    return GetSysColor_orig &&
+        IsLegacyModernizerDarkSysColor(COLOR_BTNFACE, GetSysColor_orig(COLOR_BTNFACE)) &&
+        IsLegacyModernizerDarkSysColor(COLOR_BTNTEXT, GetSysColor_orig(COLOR_BTNTEXT)) &&
+        IsLegacyModernizerDarkSysColor(COLOR_MENUTEXT, GetSysColor_orig(COLOR_MENUTEXT));
+}
+
 static void ReadLiveSysColors(
     COLORREF (&colors)[kLegacyDarkSysColorCount])
 {
@@ -54903,11 +55127,12 @@ static bool RestoreThemeSysMetricsColors(
     INT restoreElems[kLegacyDarkSysColorCount];
     COLORREF restoreColors[kLegacyDarkSysColorCount];
     int restoreCount = 0;
+    const bool legacyPalette = IsLegacyModernizerDarkPalette();
     for (int i = 0; i < kLegacyDarkSysColorCount; ++i) {
         const int element = kLegacyDarkSysColorElems[i];
         if (liveColors[i] == themeColors[i] ||
             (!IsCurrentDarkSysColorElement(element) &&
-             !IsLegacyModernizerDarkSysColor(element, liveColors[i]))) {
+             !(legacyPalette && IsLegacyModernizerDarkSysColor(element, liveColors[i])))) {
             continue;
         }
         restoreElems[restoreCount] = element;
@@ -55029,21 +55254,41 @@ static void ApplyDarkSysColors()
             ++stale;
         }
     }
-    COLORREF themeColors[kLegacyDarkSysColorCount];
-    if (QueryThemeSysMetricsColors(themeColors)) {
-        for (int i = 0; i < kLegacyDarkSysColorCount; ++i) {
-            const int element = kLegacyDarkSysColorElems[i];
-            const COLORREF live = GetSysColor_orig(element);
-            if (!IsCurrentDarkSysColorElement(element) && live != themeColors[i] &&
-                IsLegacyModernizerDarkSysColor(element, live)) {
-                staleElems[stale] = element;
-                staleCols[stale] = themeColors[i];
-                ++stale;
-            }
-        }
-    }
     if (stale && !SetSysColors(stale, staleElems, staleCols))
         Wh_Log(L"SetSysColors dark palette apply failed: %u", GetLastError());
+}
+
+// 1.0.4 and older wrote their whole dark palette into the session table,
+// where it can outlive the mod (Fast Startup, Control Panel\Colors). The
+// first time Explorer loads this version, with or without the dark mode, a
+// leftover palette (IsLegacyModernizerDarkPalette) goes back to the theme's
+// colors. Never again after that, so colors set later stay as they are.
+static void RepairLegacyDarkSysColorsOnce()
+{
+    if (!IsCurrentProcessExplorer() || !GetSysColor_orig || SysHighContrastEnabled() ||
+        Wh_GetIntValue(L"legacySysColorsRepaired", 0))
+        return;
+    COLORREF themeColors[kLegacyDarkSysColorCount];
+    if (!QueryThemeSysMetricsColors(themeColors))
+        return; // retried at the next load
+    Wh_SetIntValue(L"legacySysColorsRepaired", 1);
+    if (!IsLegacyModernizerDarkPalette())
+        return;
+    INT elems[kLegacyDarkSysColorCount];
+    COLORREF cols[kLegacyDarkSysColorCount];
+    int count = 0;
+    for (int i = 0; i < kLegacyDarkSysColorCount; ++i) {
+        const int element = kLegacyDarkSysColorElems[i];
+        const COLORREF live = GetSysColor_orig(element);
+        if (!IsCurrentDarkSysColorElement(element) && live != themeColors[i] &&
+            IsLegacyModernizerDarkSysColor(element, live)) {
+            elems[count] = element;
+            cols[count] = themeColors[i];
+            ++count;
+        }
+    }
+    if (count && !SetSysColors(count, elems, cols))
+        Wh_Log(L"SetSysColors legacy palette repair failed: %u", GetLastError());
 }
 
 // LogonUI resets part of the session table to default colors whenever it
@@ -58295,9 +58540,9 @@ static void ApplyTreeRuntimeSettings(HWND hwnd)
     // paint composition, no input/selection semantics to worry about, so it
     // doesn't need the narrower TVS_TRACKSELECT gate (tvExplorerThemed,
     // IsInsidePickerNamespaceTree): the same outside-Explorer scope
-    // RemoveTreeLines already uses above is enough. Regedit excluded since
-    // RgApplyTreeViewStyle already manages this for its own tree. Not
-    // reversed on toggle-off, matching every other TVS_EX_DOUBLEBUFFER call
+    // RemoveTreeLines already uses above is enough. A tree Registry Editor
+    // Modernizer owns returned above (StandaloneModOwns). Not reversed on
+    // toggle-off, matching every other TVS_EX_DOUBLEBUFFER call
     // site in this file (e.g. NtUserCreateWindowEx_hook) -- a one-way,
     // harmless paint enhancement, not a behavior change to undo. This also
     // covers a gap those creation-time call sites have: a tree that already
@@ -58310,7 +58555,6 @@ static void ApplyTreeRuntimeSettings(HWND hwnd)
     // each time. Same guard the pre-existing LVS_EX_DOUBLEBUFFER call site
     // already uses for ListView (LVM_GETEXTENDEDLISTVIEWSTYLE check first).
     if (g_settings.RoundedButtons && !IsInsideExplorer(hwnd) &&
-        !IsCurrentProcessRegedit() &&
         !(TreeView_GetExtendedStyle(hwnd) & TVS_EX_DOUBLEBUFFER)) {
         TreeView_SetExtendedStyle(hwnd, TVS_EX_DOUBLEBUFFER, TVS_EX_DOUBLEBUFFER);
         TreeDoubleBufferTrack(hwnd);
@@ -58328,20 +58572,14 @@ static void ApplyTreeRuntimeSettings(HWND hwnd)
     // windows AND common Open/Save file-picker nav panes out (the latter
     // root at #32770, not CabinetWClass/ExploreWClass, so IsInsideExplorer
     // alone would miss them) even if the theme check ever misses an edge case.
-    // IsCurrentProcessRegedit is a separate, required exclusion: regedit's
-    // own RgApplyTreeViewStyle also calls plain SetWindowTheme(DarkMode_Explorer)
-    // through this same hook purely for scrollbar/NC cosmetics (its own
-    // NM_CUSTOMDRAW returns CDRF_SKIPDEFAULT, fully owning item painting), so
-    // tvExplorerThemed alone would go true there too -- forcing native hot-
-    // tracking onto RgTVSubclassProc's own pill/chevron system, which has
-    // never been exercised against comctl32's hotItem/CDIS_HOT and has its
-    // own history of subtle timing bugs.
+    // Registry Editor's tree gets it like any other app's; the one Registry
+    // Editor Modernizer paints itself returned above (StandaloneModOwns).
     const bool tvExplorerThemed =
         IsKnownWindowThemeApplied(hwnd, L"Explorer", nullptr) ||
         IsKnownWindowThemeApplied(hwnd, L"DarkMode_Explorer", nullptr);
     if (g_settings.ExplorerSection && g_settings.RoundedButtons &&
         !IsInsideExplorer(hwnd) && !IsInsidePickerNamespaceTree(hwnd) &&
-        !IsCurrentProcessRegedit() && tvExplorerThemed) {
+        tvExplorerThemed) {
         TreeRuntimeSaveAndSetStyleBit(
             hwnd, PROP_TV_TRACKSELECT_ORIG, TVS_TRACKSELECT, true);
         // comctl32 shows a hand cursor over any hit item once TVS_TRACKSELECT
@@ -60180,6 +60418,8 @@ HWND WINAPI NtUserCreateWindowEx_hook(DWORD dwExStyle, VOID* pClassName, LPCWSTR
 
     wchar_t cls[32] = {};
     CachedGetClassNameW(hwnd, cls, ARRAYSIZE(cls));
+    if (!wcscmp(cls, L"SHELLDLL_DefView"))
+        ShellIconWarmUpOnFirstShellView();
     LazyFeatureObserveWindow(hwnd, cls);
 
     const bool isDirectUi = _wcsicmp(cls, L"DirectUIHWND") == 0;
@@ -65768,10 +66008,24 @@ bool Track(HWND host, void* element) {
         return true;
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(host, HostSubclassProc, 0))
         return false;
-    ExclusiveSrwLock lock(&g_lock);
-    if (HostState* state = FindLocked(host))
-        state->subclassed = true;
-    return true;
+    // Recorded only if the feature is still on: CleanupAll (unload or the
+    // setting turned off) may have run since the check above, and a
+    // subclass it never saw would outlive the module.
+    bool keep = false;
+    {
+        ExclusiveSrwLock lock(&g_lock);
+        if (HostState* state = FindLocked(host)) {
+            if (Enabled()) {
+                state->subclassed = true;
+                keep = true;
+            } else {
+                *state = {};
+            }
+        }
+    }
+    if (!keep)
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(host, HostSubclassProc);
+    return keep;
 }
 
 // After UICollection::UpdateEmptyText set the text: outside paint, so the
@@ -78594,6 +78848,52 @@ static UxthemeSymbols UxthemeResolveSymbols(HMODULE module)
     return symbols;
 }
 
+// What an earlier UxthemeResolveSymbols found, without a lookup.
+static UxthemeSymbols UxthemeResolvedSymbols(HMODULE module)
+{
+    std::lock_guard<std::mutex> lock(g_uxthemeResolveMutex);
+    return module && module == g_uxthemeResolvedModule ? g_uxthemeResolved : UxthemeSymbols{};
+}
+
+// user32 is loaded in every process the mod runs in, once: resolved on the
+// first request (Wh_ModInit's RealDefWindowProcWorker hook) for every feature.
+static std::mutex g_user32ResolveMutex;
+static bool g_user32Resolved = false;
+static User32Symbols g_user32Symbols;
+
+static User32Symbols User32ResolveSymbols()
+{
+    std::lock_guard<std::mutex> lock(g_user32ResolveMutex);
+    if (g_user32Resolved)
+        return g_user32Symbols;
+    g_user32Resolved = true;
+    HMODULE module = GetModuleHandleW(L"user32.dll");
+    if (!module)
+        return {};
+    User32Symbols symbols;
+    // user32.dll
+    WindhawkUtils::SYMBOL_HOOK user32Symbols[] = {
+        {{L"__int64 __cdecl RealDefWindowProcWorker(struct tagWND *,unsigned int,unsigned __int64,__int64,unsigned long)",
+          L"long __stdcall RealDefWindowProcWorker(struct tagWND *,unsigned int,unsigned int,long,unsigned long)"},
+         &symbols.realDefWindowProcWorker, nullptr, true},
+        {{L"MB_DlgProc",
+          L"__int64 __cdecl MB_DlgProc(struct HWND__ *,unsigned int,unsigned __int64,__int64)",
+          L"int __stdcall MB_DlgProc(struct HWND__ *,unsigned int,unsigned int,long)"},
+         &symbols.mbDlgProc, nullptr, true},
+        {{L"RenderTooltip",
+          L"void __cdecl RenderTooltip(struct HWND__ *,struct HDC__ *,struct TooltipInfo *)",
+          L"void __stdcall RenderTooltip(struct HWND__ *,struct HDC__ *,struct TooltipInfo *)"},
+         &symbols.renderTooltip, nullptr, true},
+        {{L"GetTooltipSizeAndPoint",
+          L"bool __cdecl GetTooltipSizeAndPoint(struct HFONT__ *,unsigned short const *,struct tagSIZE *,struct tagPOINT *,bool *)",
+          L"bool __stdcall GetTooltipSizeAndPoint(struct HFONT__ *,unsigned short const *,struct tagSIZE *,struct tagPOINT *,bool *)"},
+         &symbols.getTooltipSizeAndPoint, nullptr, true},
+    };
+    WindhawkUtils::HookSymbols(module, user32Symbols, ARRAYSIZE(user32Symbols));
+    g_user32Symbols = symbols;
+    return symbols;
+}
+
 static std::mutex g_windowsStorageResolveMutex;
 static HMODULE g_windowsStorageResolvedModule = nullptr;
 static WindowsStorageSymbols g_windowsStorageResolved;
@@ -78987,8 +79287,6 @@ BOOL Wh_ModInit()
         SetWindowTheme_hook, &SetWindowTheme_orig);
     WindhawkUtils::SetFunctionHook(DrawTextW,
         DrawTextW_hook, &DrawTextW_orig);
-    if (IsCurrentProcessExplorer())
-        g_desktopShadowWorkIdle = CreateEventW(nullptr, TRUE, TRUE, nullptr);
     if (g_settings.ShellTextDirectWrite && IsCurrentProcessExplorer()) {
         if (!DesktopTextEnsureDragImageMessage())
             Wh_Log(L"Desktop text: failed to register drag-image message");
@@ -79123,6 +79421,8 @@ BOOL Wh_ModInit()
         // NavPanePill off.
     }
 
+    RepairLegacyDarkSysColorsOnce();
+
     // Dark-mode hooks run in every eligible process; only Explorer owns the
     // session-wide SetSysColors call inside ApplyDarkSysColors.
     if (ShouldCustomDarkModeBeActive()) {
@@ -79171,6 +79471,10 @@ BOOL Wh_ModInit()
         NavTreeUniscribeInit(false);
     }
 
+    // After the last failure path: Wh_ModUninit, which closes it, doesn't
+    // run when Wh_ModInit fails.
+    if (IsCurrentProcessExplorer())
+        g_desktopShadowWorkIdle = CreateEventW(nullptr, TRUE, TRUE, nullptr);
     return TRUE;
 }
 
@@ -79869,13 +80173,10 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload)
         if (g_settings.ShellTextDirectWrite && !oldSettings.ShellTextDirectWrite &&
             !DesktopTextEnsureDragImageMessage())
             Wh_Log(L"Desktop text: failed to register drag-image message");
-        if (g_settings.ShellTextDirectWrite &&
-            !g_desktopDrawShadowTextExOrig) {
-            DesktopTextInstallShadowHook();
-            if (g_desktopDrawShadowTextExOrig) {
-                Wh_ApplyHookOperations();
+        if (g_settings.ShellTextDirectWrite) {
+            DesktopTextInstallShadowHook(true);
+            if (g_desktopDrawShadowTextExOrig)
                 g_desktopShadowLive.store(true, std::memory_order_release);
-            }
         }
         if (oldSettings.ShellTextDirectWrite !=
             g_settings.ShellTextDirectWrite) {
