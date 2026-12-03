@@ -1,3 +1,7 @@
+## 2.1 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e442d4faa6f9dd4f2dc5829b3bf7bac337e69836/mods/paste-clipboard-content-to-explorer.wh.cpp))
+
+* Add an optional filename template with {date}, {time}, {name} and {type} placeholders by user CTravkin #8075
+
 ## 2.0 ([Nov 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dfc704860c91247102c2d0699ff3d3b46a05d654/mods/paste-clipboard-content-to-explorer.wh.cpp))
 
 [Add features by user Aliipey](https://github.com/ramensoftware/windhawk-mods/issues/6778):

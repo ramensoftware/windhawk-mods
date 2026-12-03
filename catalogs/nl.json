@@ -14988,7 +14988,7 @@
         "ratingUsers": 97,
         "reviews": 0,
         "trendingSorting": -0.006432370948017801,
-        "updated": 1794276083000,
+        "updated": 1796313798000,
         "users": 3717
       },
       "metadata": {
@@ -15000,7 +15000,7 @@
           "*"
         ],
         "name": "Paste Clipboard Content to Explorer",
-        "version": "2.0"
+        "version": "2.1"
       }
     },
     "per-app-language-preferences": {

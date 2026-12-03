@@ -2,12 +2,26 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-03T15:00:51.000Z</updated>
+    <updated>2026-12-03T16:03:18.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Paste Clipboard Content to Explorer 2.1]]></title>
+        <id>https://windhawk.net/mods/paste-clipboard-content-to-explorer#e442d4faa6f9dd4f2dc5829b3bf7bac337e69836</id>
+        <link href="https://windhawk.net/mods/paste-clipboard-content-to-explorer"/>
+        <updated>2026-12-03T16:03:18.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add an optional filename template with {date}, {time}, {name} and {type} placeholders by user CTravkin #8075</li>
+</ul>
+]]></content>
+        <author>
+            <name>Anixx</name>
+            <uri>https://github.com/Anixx</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Tray icon End task 1.0.0]]></title>
         <id>https://windhawk.net/mods/tray-icon-end-task#6595ea3d632fe534e187246808809e65ae75d463</id>
@@ -751,25 +765,6 @@ The shared settings block is read-only for other users; only the current user's 
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Festive Lights 1.0.1]]></title>
-        <id>https://windhawk.net/mods/desktop-festive-lights#22c487c49afcc44f6229dbce6489de23612aba49</id>
-        <link href="https://windhawk.net/mods/desktop-festive-lights"/>
-        <updated>2026-12-02T11:02:53.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop Festive Lights</h1>
-<p>Simple desktop fairy lights with options for pattern, opacity, spacing, animation speed, reflection and intensity.
-You can also choose to show at the desktop level, behind icons and open windows, or always-on-top,
-which will show on top of open windows but won't interfere with any mouse actions.</p>
-<p><img src="https://raw.githubusercontent.com/mwalker212/windhawk-assets/refs/heads/main/christmas-lights.gif" alt="Screenshot"></p>
-<p>Tested on Windows 11 26H2 build 26300.10075.</p>
-<h2>Credits</h2>
-<p>Desktop wallpaper layer discovery and DirectComposition multi-monitor overlay architecture inspired by <a href="https://github.com/mikybuilds/desktop-snowfall">Desktop Weather</a> by <a href="https://github.com/mikybuilds">mikybuilds</a>.</p>
-]]></content>
-        <author>
-            <name>mwalker212</name>
-            <uri>https://github.com/mwalker212</uri>
         </author>
     </entry>
 </feed>
