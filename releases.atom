@@ -2,12 +2,46 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-03T18:02:06.000Z</updated>
+    <updated>2026-12-03T22:04:54.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Extra Dim in Quick Settings 1.4]]></title>
+        <id>https://windhawk.net/mods/quick-settings-extra-dim#3d6628eabee3479ad0496c20bbffb47d79aae9b2</id>
+        <link href="https://windhawk.net/mods/quick-settings-extra-dim"/>
+        <updated>2026-12-03T22:04:54.000Z</updated>
+        <content type="html"><![CDATA[<p>Quick Settings has an Extra Dim slider below the Windows sliders, with a
+power toggle on its right. While the toggle is on, the slider sets the
+opacity of a click-through black layer on each connected display. The
+maximum is 90%. The mod remembers the level and toggle across shell restarts.</p>
+<p>Targets the Windows 11 25H2 Quick Settings layout hosted by ShellHost.exe.
+<strong>Disable dimming</strong> in the mod's Settings turns off all overlays, including
+when Quick Settings is unavailable. The stored level and toggle are restored
+when this setting is turned off. The Quick Settings controls are greyed out
+and the shortcuts are released while dimming is disabled.</p>
+<p>The global shortcuts can be changed in Windhawk Settings. By default,
+Win+Shift+D toggles dimming, and Win+Shift+[ or Win+Shift+] changes the level
+by 3 percentage points. The bracket shortcuts use Windows' OEM bracket key
+codes, so their physical keys can vary by keyboard layout. You can also use
+keys such as Left and Right.</p>
+<p>The overlay appears in screenshots and recordings and leaves the mouse pointer
+at normal brightness. It can also prevent direct scanout for fullscreen games
+and video while dimming is active.</p>
+<p>Inspired by Extra Dim by DpakB. This mod puts software dimming in Quick
+Settings, with no separate tray icon or control panel. It works alongside
+the display's native brightness controls, including on external monitors.
+The Control Center discovery technique is documented by the Windows 11
+Control Center Buttons project.</p>
+<p><img src="https://i.imgur.com/7s0EFgn.png" alt="Extra Dim slider in Windows Quick Settings"></p>
+]]></content>
+        <author>
+            <name>DoubleCrunch</name>
+            <uri>https://github.com/Double-Crunch</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Chromium / Electron Predictive Text Fix 1.0.0]]></title>
         <id>https://windhawk.net/mods/chromium-predictive-text-fix#0a18f31f4584055a5b81c768c69578e05bcf1a66</id>
@@ -899,52 +933,6 @@ and enable <strong>Hide network icon</strong> in its settings.</p>
         <author>
             <name>0Allu</name>
             <uri>https://github.com/0Allu</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smooth Tray Icons 1.0.0]]></title>
-        <id>https://windhawk.net/mods/tray-icon-smooth#367bc97061535e41eda2225bd8f6c22db1c13390</id>
-        <link href="https://windhawk.net/mods/tray-icon-smooth"/>
-        <updated>2026-12-01T09:00:36.000Z</updated>
-        <content type="html"><![CDATA[<h1>Smooth Tray Icons</h1>
-<p>Many apps hand the notification area (system tray) an icon that is bigger than
-the tray slot, such as a 32x32 icon for a 16x16 or 20x20 slot. Windows then
-shrinks it with a basic filter, and the icon looks jagged.</p>
-<p>This mod runs only in <code>explorer.exe</code>. When an app adds or updates a tray icon,
-the request reaches the taskbar window, and the mod resizes the icon to the
-exact tray size for the current DPI with a high-quality filter before the
-taskbar uses it. Apps themselves are never injected.</p>
-<p><img src="https://raw.githubusercontent.com/franKinyuSKETCH/windhawk-mod-images/main/tray-icon-smooth/before-after.png" alt="Before and after, zoomed in"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>High-quality downscaling:</strong> Lanczos 3 (default), Lanczos 2,
-Mitchell-Netravali or Area, done in premultiplied alpha so transparent edges
-don't get dark halos.</li>
-<li><strong>Only touches icons that need it:</strong> icons that already match the tray size
-are passed through unchanged. Icons smaller than the tray are also left
-alone, since upscaling can't add detail.</li>
-<li><strong>Works with animated and dynamic icons:</strong> results are cached by a hash of
-the icon's pixels, so icons that change often (syncing, unread counters) are
-only resized once per frame.</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li>The taskbar keeps its own copy of each icon, and apps send their icon only
-when they start or when it changes. So after enabling the mod, changing the
-filter, changing the display scale or disabling the mod, existing icons
-update only when their app sends the icon again. Restarting Explorer (or
-signing out) makes every app add its icons again.</li>
-<li>The tray size is read from the taskbar's DPI (16x16 at 100%, 20x20 at 125%,
-24x24 at 150%, 32x32 at 200%). If another mod or theme makes tray icons
-larger than that, this mod's result is scaled back up by the taskbar and
-looks blurrier, so it's best not to combine them.</li>
-<li>With <strong>Debug logging</strong> enabled (in the mod's <strong>Advanced</strong> tab), each unique
-icon is logged once with its app, sizes and DPI.</li>
-</ul>
-]]></content>
-        <author>
-            <name>frankinyu_SKETCH</name>
-            <uri>https://github.com/franKinyuSKETCH</uri>
         </author>
     </entry>
 </feed>

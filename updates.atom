@@ -2,12 +2,62 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-03T18:02:12.000Z</updated>
+    <updated>2026-12-03T22:04:59.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tree Nested Indent 1.6.0]]></title>
+        <id>https://windhawk.net/mods/explorer-tree-nested-indent#ee4130790857d75c9194c153a722f3148f793c55</id>
+        <link href="https://windhawk.net/mods/explorer-tree-nested-indent"/>
+        <updated>2026-12-03T22:04:59.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added the <strong>Custom indent width</strong> (<code>customIndent</code>) toggle to enable or disable the horizontal indent shift independently of vertical guide lines.</li>
+<li>Updated vertical guide line color calculation to sample the actual tree background pixel (<code>GetPixel</code>) and adjust luminance automatically for better contrast across themes.</li>
+<li>Changed the default indent width from <code>7</code> spaces (previously <code>12</code>).</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ivan Holik</name>
+            <uri>https://github.com/vanomuradeli</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Extra Dim in Quick Settings 1.4]]></title>
+        <id>https://windhawk.net/mods/quick-settings-extra-dim#3d6628eabee3479ad0496c20bbffb47d79aae9b2</id>
+        <link href="https://windhawk.net/mods/quick-settings-extra-dim"/>
+        <updated>2026-12-03T22:04:54.000Z</updated>
+        <content type="html"><![CDATA[<p>Quick Settings has an Extra Dim slider below the Windows sliders, with a
+power toggle on its right. While the toggle is on, the slider sets the
+opacity of a click-through black layer on each connected display. The
+maximum is 90%. The mod remembers the level and toggle across shell restarts.</p>
+<p>Targets the Windows 11 25H2 Quick Settings layout hosted by ShellHost.exe.
+<strong>Disable dimming</strong> in the mod's Settings turns off all overlays, including
+when Quick Settings is unavailable. The stored level and toggle are restored
+when this setting is turned off. The Quick Settings controls are greyed out
+and the shortcuts are released while dimming is disabled.</p>
+<p>The global shortcuts can be changed in Windhawk Settings. By default,
+Win+Shift+D toggles dimming, and Win+Shift+[ or Win+Shift+] changes the level
+by 3 percentage points. The bracket shortcuts use Windows' OEM bracket key
+codes, so their physical keys can vary by keyboard layout. You can also use
+keys such as Left and Right.</p>
+<p>The overlay appears in screenshots and recordings and leaves the mouse pointer
+at normal brightness. It can also prevent direct scanout for fullscreen games
+and video while dimming is active.</p>
+<p>Inspired by Extra Dim by DpakB. This mod puts software dimming in Quick
+Settings, with no separate tray icon or control panel. It works alongside
+the display's native brightness controls, including on external monitors.
+The Control Center discovery technique is documented by the Windows 11
+Control Center Buttons project.</p>
+<p><img src="https://i.imgur.com/7s0EFgn.png" alt="Extra Dim slider in Windows Quick Settings"></p>
+]]></content>
+        <author>
+            <name>DoubleCrunch</name>
+            <uri>https://github.com/Double-Crunch</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[File Operation Styler 1.5.0]]></title>
         <id>https://windhawk.net/mods/file-operation-styler#d5d46c28be37d43df9d5903ed858bd142ac84730</id>
@@ -572,205 +622,6 @@ AirPods protocol reference: <a href="https://github.com/SpriteOvO/AirPodsDesktop
         <author>
             <name>crazyboyybs</name>
             <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[AI Balance Manager 1.0.1]]></title>
-        <id>https://windhawk.net/mods/ai-balance-manager#8affa5a7c77274910991d7d64ce009fe6014da61</id>
-        <link href="https://windhawk.net/mods/ai-balance-manager"/>
-        <updated>2026-12-02T15:01:24.000Z</updated>
-        <content type="html"><![CDATA[<h1>AI Balance Manager</h1>
-<p>Shows the remaining balance of your AI API accounts directly in the Windows 11
-taskbar. It is useful when several APIs are prepaid and you want to notice a
-low balance before requests start failing, without opening every provider's
-billing page.</p>
-<p>AI Balance Manager runs entirely as a Windhawk mod. It does not install or run
-a companion application, background service, or separate tray process. It adds
-a small XAML widget next to the taskbar's existing buttons and does not change
-the clock, date, weather, or other taskbar elements.</p>
-<p><img src="https://raw.githubusercontent.com/VitalyVolkov87/windhawk-mod-assets/main/ai-balance-manager.png" alt="AI Balance Manager on the Windows 11 taskbar"></p>
-<h2>Features</h2>
-<ul>
-<li>Automatic balances for DeepSeek, Kimi / Moonshot, and OpenRouter.</li>
-<li>Presets for OpenAI, Anthropic Claude, Google Gemini, xAI Grok, Alibaba Qwen,
-Mistral, Groq, and Together AI. Those providers do not publish a balance
-endpoint, so their amount is entered manually.</li>
-<li>Add, remove, rename, enable/disable, and reorder providers.</li>
-<li>Custom HTTPS GET/JSON endpoint with configurable value and subtraction paths.</li>
-<li>Configurable refresh interval.</li>
-<li>API keys are encrypted with Windows DPAPI for the current Windows user.</li>
-<li>English interface by default; Russian can be selected in the Windhawk mod
-settings.</li>
-<li>Clicking a provider opens its website. Right-clicking the widget opens the
-settings window. Double-clicking refreshes all balances.</li>
-</ul>
-<h2>Setup</h2>
-<ol>
-<li>Install and enable the mod in Windhawk.</li>
-<li>Right-click the balance widget and choose settings.</li>
-<li>Select DeepSeek, Kimi, or OpenRouter and paste the API key from the provider's
-dashboard. Endpoint, auth header, currency, and JSON path are already set.</li>
-<li>For a provider without a public balance API, choose its preset and enter the
-current amount manually.</li>
-<li>Set the refresh interval and save.</li>
-<li>Select the interface language in the Windhawk mod settings. English is the
-default; the setting applies when the settings window is reopened.</li>
-</ol>
-<p><code>Left offset</code> moves the widget horizontally when another taskbar app occupies
-the area next to the weather button.</p>
-<h2>Network access</h2>
-<p>The mod contacts these hosts only for enabled, non-manual providers:</p>
-<ul>
-<li><code>https://api.deepseek.com/user/balance</code> — DeepSeek.</li>
-<li><code>https://api.moonshot.ai/v1/users/me/balance</code> — Kimi / Moonshot.</li>
-<li><code>https://openrouter.ai/api/v1/credits</code> — OpenRouter.</li>
-<li>Any HTTPS URL configured by the user for a custom provider.</li>
-</ul>
-<p>Requests are HTTPS <code>GET</code> requests made with WinHTTP. The API key is sent in the
-configured header, by default <code>Authorization: Bearer &lt;key&gt;</code>. The user agent is
-<code>AI-Balance-Windhawk/1.0</code>. The response is a JSON body of up to 4 MB, from which
-only a number is read; no response content is executed.</p>
-<p>Requests run when the mod loads, every configured number of minutes, after
-saving settings, and when the widget is double-clicked. The built-in DeepSeek
-and Kimi presets have no key by default and make no request until a key is
-entered. Disable or remove a provider to stop its requests; removing the mod
-removes all requests.</p>
-<h2>Privacy</h2>
-<p>API keys are stored only on this PC and protected with Windows DPAPI for the
-current Windows account. Each key is sent only to the HTTPS endpoint of its own
-provider. The mod sends no telemetry and does not log keys.</p>
-<p>Balances come from provider APIs and may be delayed or unavailable. Manual
-amounts are not refreshed automatically.</p>
-<h2>Related mods</h2>
-<p><a href="https://github.com/ramensoftware/windhawk-mods/blob/main/mods/deepseek-balance-tray.wh.cpp">DeepSeek Balance in Taskbar</a>
-shows DeepSeek's balance inside the clock text. This mod exists separately
-because it also supports Kimi, OpenRouter, arbitrary HTTPS/JSON balance
-endpoints, and manually entered amounts, and presents them in a separate XAML
-widget instead of changing the clock.</p>
-<p>Taskbar AI Quota and Taskbar AI Usage display subscription quota or usage
-limits. They do not read prepaid API-account balances, so the overlap is small.</p>
-<h2>Requirements</h2>
-<ul>
-<li>Windows 11, 64-bit.</li>
-<li>Windhawk with the mod enabled for <code>explorer.exe</code>.</li>
-</ul>
-<h2>License</h2>
-<p>GPL-3.0. Taskbar XAML discovery and window-thread marshaling are based on the
-GPL-3.0 projects Taskbar System Info and Multirow taskbar for Windows 11.</p>
-<hr>
-<h2>Русский</h2>
-<p>Показывает остаток средств на API-счетах ИИ прямо на панели задач Windows 11.
-Мод помогает заметить низкий баланс до того, как запросы начнут завершаться
-ошибкой, и не требует открывать страницы оплаты каждого сервиса.</p>
-<p>Мод работает полностью внутри Windhawk: отдельная программа, служба или
-значок в трее не устанавливаются. Он добавляет небольшой XAML-виджет рядом с
-существующими кнопками панели задач и не изменяет часы, дату, погоду и другие
-элементы.</p>
-<h3>Возможности</h3>
-<ul>
-<li>Автоматический баланс DeepSeek, Kimi / Moonshot и OpenRouter.</li>
-<li>Пресеты OpenAI, Anthropic Claude, Google Gemini, xAI Grok, Alibaba Qwen,
-Mistral, Groq и Together AI. Эти сервисы не публикуют API баланса, поэтому
-сумма для них вводится вручную.</li>
-<li>Добавление, удаление, переименование, включение и изменение порядка сервисов.</li>
-<li>Произвольный HTTPS GET/JSON API с настраиваемыми путями значения и вычитания.</li>
-<li>Настраиваемый интервал обновления.</li>
-<li>API-ключи шифруются Windows DPAPI для текущего пользователя Windows.</li>
-<li>Английский интерфейс по умолчанию; русский выбирается в настройках мода
-Windhawk.</li>
-<li>Щелчок по сервису открывает его сайт, правая кнопка открывает настройки,
-двойной щелчок обновляет балансы.</li>
-</ul>
-<h3>Настройка</h3>
-<ol>
-<li>Установите и включите мод в Windhawk.</li>
-<li>Нажмите правой кнопкой по виджету и выберите настройки.</li>
-<li>Выберите DeepSeek, Kimi или OpenRouter и вставьте API-ключ из кабинета
-сервиса. Адрес API, заголовок, валюта и путь JSON уже заполнены.</li>
-<li>Для сервиса без публичного API баланса выберите его пресет и укажите сумму
-вручную.</li>
-<li>Задайте интервал обновления и нажмите «Сохранить».</li>
-<li>Выберите язык интерфейса в настройках мода Windhawk. По умолчанию English;
-настройка применяется после повторного открытия окна настроек.</li>
-</ol>
-<p>Параметр <code>Left offset</code> сдвигает виджет по горизонтали, если место рядом с
-погодой занято другим приложением.</p>
-<h3>Сетевые запросы</h3>
-<p>Мод обращается к указанным ниже адресам только для включённых сервисов, баланс
-которых не задан вручную:</p>
-<ul>
-<li><code>https://api.deepseek.com/user/balance</code> — DeepSeek.</li>
-<li><code>https://api.moonshot.ai/v1/users/me/balance</code> — Kimi / Moonshot.</li>
-<li><code>https://openrouter.ai/api/v1/credits</code> — OpenRouter.</li>
-<li>Любой HTTPS-адрес, указанный пользователем для произвольного сервиса.</li>
-</ul>
-<p>Запросы выполняются по HTTPS методом <code>GET</code> через WinHTTP. API-ключ передаётся
-в настроенном заголовке, по умолчанию <code>Authorization: Bearer &lt;key&gt;</code>;
-user-agent — <code>AI-Balance-Windhawk/1.0</code>. Ответ — JSON до 4 МБ, из которого
-читается только число; содержимое не исполняется.</p>
-<p>Запросы выполняются при загрузке мода, каждые заданные минуты, после сохранения
-настроек и по двойному щелчку по виджету. У встроенных пресетов DeepSeek и Kimi
-по умолчанию нет ключа, поэтому без введённого ключа запросы не отправляются.
-Чтобы остановить запросы, отключите или удалите сервис; удаление мода прекращает
-все запросы.</p>
-<h3>Приватность</h3>
-<p>Ключи хранятся только на этом компьютере и защищены Windows DPAPI для текущей
-учётной записи. Каждый ключ отправляется только на HTTPS-адрес своего сервиса.
-Мод не передаёт телеметрию и не записывает ключи в журнал.</p>
-<p>Баланс зависит от API сервиса и может обновляться с задержкой. Ручные суммы
-автоматически не обновляются.</p>
-<h3>Связанные моды</h3>
-<p>Мод DeepSeek Balance in Taskbar показывает баланс DeepSeek в тексте часов.
-Этот мод сделан отдельно, потому что дополнительно поддерживает Kimi,
-OpenRouter, произвольные HTTPS/JSON-адреса и ручные суммы, а также выводит
-данные в отдельном XAML-виджете, не изменяя часы.</p>
-<p>Taskbar AI Quota и Taskbar AI Usage показывают квоты и лимиты подписок, а не
-остаток средств на API-счетах, поэтому пересечение с ними небольшое.</p>
-<h3>Требования</h3>
-<ul>
-<li>Windows 11, 64 бита.</li>
-<li>Windhawk с включённым модом для <code>explorer.exe</code>.</li>
-</ul>
-<h3>Лицензия</h3>
-<p>GPL-3.0. Поиск XAML-элементов панели задач основан на GPL-3.0 проектах
-Taskbar System Info и Multirow taskbar for Windows 11.</p>
-]]></content>
-        <author>
-            <name>VitalyVolkov87</name>
-            <uri>https://github.com/VitalyVolkov87</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray EQ 1.0.0]]></title>
-        <id>https://windhawk.net/mods/tray-eq#756d37f16717f68c3adaffebc5020083a019b0dd</id>
-        <link href="https://windhawk.net/mods/tray-eq"/>
-        <updated>2026-12-02T14:03:54.000Z</updated>
-        <content type="html"><![CDATA[<h1>Tray EQ</h1>
-<p>A lightweight, free alternative to room/monitor-correction software.</p>
-<p><img src="https://raw.githubusercontent.com/bacoinz/Windhawk-Tray-EQ/main/docs/flyout.png" alt="Tray EQ flyout"></p>
-<p>Equalizer applied inside every process that plays audio through WASAPI shared mode
-(audiodg.exe cannot be injected, so the EQ runs per app, before the Windows mixer).</p>
-<ul>
-<li>Tray icon (shown by a dedicated Windhawk process, not by <code>explorer.exe</code>):
-left click = EQ flyout, right click = menu, <strong>middle click = turn the EQ on/off</strong>.</li>
-<li>Manual EQ: 10-band graphic <strong>or</strong> parametric (drag nodes; wheel = Q; double click = new node; right click = remove).</li>
-<li>Monitor correction file (Equalizer APO / AutoEQ / REW text: <code>Preamp: -6 dB</code>,
-<code>Filter 1: ON PK Fc 100 Hz Gain -3 dB Q 1.41</code>), toggled independently from the manual EQ.</li>
-</ul>
-<p>Notes: apps must (re)open their audio stream after the mod loads. Exclusive-mode streams are never touched.
-<code>@include *</code> is needed because any app can play audio; to limit injection, narrow the process list in the mod's <em>Advanced</em> tab.
-The shared settings block is read-only for other users; only the current user's processes can change the EQ.</p>
-<p>Limitations:</p>
-<ul>
-<li>Designed for Windows 11 (Mica/Acrylic backdrop, Segoe UI Variable). On Windows 10 the flyout works but without the backdrop, with fallback fonts.</li>
-<li>Packaged (AppContainer) apps may not be reached by the shared settings block; this is untested.</li>
-<li>Mod storage (<code>cfg</code>, presets, curve name) is machine-wide: several signed-in users share it.</li>
-<li>Not supported in correction files: <code>GraphicEQ:</code> lines, <code>Channel:</code> sections (filters are merged), more than 30 filters (extra ones are ignored).</li>
-</ul>
-]]></content>
-        <author>
-            <name>bacoinz</name>
-            <uri>https://github.com/bacoinz</uri>
         </author>
     </entry>
 </feed>
