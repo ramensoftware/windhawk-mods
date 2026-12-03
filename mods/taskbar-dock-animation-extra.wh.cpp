@@ -16,6 +16,8 @@
 
 macOS-style dock wave, lift, and bounce animations for the Windows 11 taskbar — tuned so icons feel lively without dragging alert backgrounds or straying off their buttons.
 
+![Preview](https://raw.githubusercontent.com/F1xBoy/windhawk-mods/main/assets/taskbar-dock-animation-extra-preview.gif)
+
 ## What makes it different
 * **Notification lift & bounce:** icons that request attention lift and bounce even when your cursor is somewhere else on the screen.
 * **Configurable hover lift:** adjust vertical icon lift (`HoverLift`) independently instead of relying only on scale or harsh jump offsets.
@@ -29,9 +31,13 @@ Based on the original **Taskbar Dock Animation** concept by `@Ph0en1x-dev` and i
 
 // ==WindhawkModSettings==
 /*
-- AnimationType: 0
+- AnimationType: cosine
   $name: Animation Type
-  $description: 0 = Cosine, 1 = Linear, 2 = Exponential
+  $options:
+  - cosine: Cosine
+  - linear: Linear
+  - exponential: Exponential
+  $description: Curve used for neighbor scaling
 - MaxScale: 130
   $name: Max Scale (%)
   $description: Maximum icon scale percentage (101 - 220)
@@ -52,28 +58,32 @@ Based on the original **Taskbar Dock Animation** concept by `@Ph0en1x-dev` and i
   $description: Fade-in and fade-out duration
 - DisableVerticalBounce: false
   $name: Disable Vertical Bounce
-  $description: Disable vertical bounce offset
+  $description: Disable vertical bounce offset and hover lift
 - TaskbarLabelsMode: false
   $name: Taskbar Labels Mode
   $description: Enable when taskbar labels are shown
-- ExcludeSystemButtonsMode: 0
+- ExcludeSystemButtonsMode: apps_start_taskview
   $name: Exclude System Buttons Mode
-  $description: 0 = Apps + Start + Task View (no tray), 1 = Exclude Start only, 2 = Apps only
+  $options:
+  - apps_start_taskview: Apps + Start + Task View (no tray)
+  - exclude_start: Exclude Start only
+  - apps_only: Apps only
+  $description: Which taskbar buttons participate in animations
 - LerpSpeed: 35
   $name: Smoothing Speed (Lerp)
   $description: Interpolation speed (0 = instant, 1 - 60 = smooth)
 - DisableBounce: false
   $name: Disable Bounce
-  $description: Completely disable idle bounce animation
+  $description: Disable idle bounce and notification bounce
 - NotifyAttentionBounce: true
   $name: Alert Bounce on Notification
-  $description: Lift and bounce icons that need attention (e.g. flashing/alerting window) even when cursor is elsewhere
+  $description: Lift and bounce icons that need attention even when cursor is elsewhere
 - AlertBounceSpeed: 150
   $name: Notification Bounce Speed (%)
   $description: Speed multiplier for notification bounce animation (50 - 300)
 - PauseAlertInFullscreen: true
   $name: Pause Alert Bounce in Fullscreen
-  $description: Pause notification bounce when a fullscreen window (e.g. game) is active
+  $description: Pause notification bounce when a fullscreen window is active
 */
 // ==/WindhawkModSettings==
 
@@ -97,6 +107,7 @@ Based on the original **Taskbar Dock Animation** concept by `@Ph0en1x-dev` and i
 #include <functional>
 #include <cmath>
 #include <cwctype>
+#include <string>
 #include <string_view>
 #include <optional>
 #include <map>
@@ -110,8 +121,20 @@ using namespace winrt::Windows::UI::Xaml;
 using namespace winrt::Windows::UI::Xaml::Media;
 using namespace winrt::Windows::UI::Xaml::Automation;
 
+enum class AnimationCurve {
+    Cosine = 0,
+    Linear = 1,
+    Exponential = 2
+};
+
+enum class ExcludeButtonsMode {
+    AppsStartTaskView = 0,
+    ExcludeStart = 1,
+    AppsOnly = 2
+};
+
 struct {
-    int animationType;
+    AnimationCurve animationType;
     double maxScale;
     double hoverLift;
     int effectRadius;
@@ -120,7 +143,7 @@ struct {
     double focusDuration;
     bool disableVerticalBounce;
     bool taskbarLabelsMode;
-    int excludeSystemButtonsMode;
+    ExcludeButtonsMode excludeSystemButtonsMode;
     double lerpSpeed;
     bool disableBounce;
     bool notifyAttentionBounce;
@@ -145,7 +168,7 @@ const double BOUNCE_PERIOD_MS = 1200.0;
 const double BOUNCE_SCALE_AMOUNT = 0.05;
 const double BOUNCE_TRANSLATE_Y = -4.0;
 const double ALERT_BOUNCE_TRANSLATE_Y = -5.5;
-const int MAX_ALERT_BOUNCE_CYCLES = 6;
+const int MAX_ALERT_BOUNCE_CYCLES = 8;
 
 std::atomic<bool> g_isMouseInside = false;
 std::atomic<double> g_animationIntensity = 0.0;
@@ -216,6 +239,7 @@ struct DockAnimationContext {
 
 [[clang::no_destroy]] std::optional<std::map<void*, DockAnimationContext>> g_contexts{std::in_place};
 std::unordered_set<void*> g_registeredFrames;
+std::unordered_set<void*> g_alertingButtons;
 
 void LoadSettings();
 void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec);
@@ -240,6 +264,11 @@ bool HookTaskbarViewDllSymbols(HMODULE module);
 static bool RebaseIconGeometryFast(DockAnimationContext& ctx);
 static bool HasAttentionSignal(FrameworkElement const& element);
 static void CheckContextAttentionTick(void* pThisKey);
+static void ActivateAlertRenderLoopIfNeeded(void* pThisKey);
+
+static bool ContainsInsensitive(std::wstring_view haystack, std::wstring_view needleLower);
+static bool StartsWithInsensitive(std::wstring_view str, std::wstring_view prefixLower);
+static bool EndsWithInsensitive(std::wstring_view str, std::wstring_view suffixLower);
 
 static bool IsForegroundFullscreenWindow() {
     HWND fg = GetForegroundWindow();
@@ -476,13 +505,13 @@ double CalculateScale(double distance, double radius, double maxScale) {
     double factor = 0.0;
 
     switch (g_settings.animationType) {
-        case 1:
+        case AnimationCurve::Linear:
             factor = 1.0 - t;
             break;
-        case 2:
+        case AnimationCurve::Exponential:
             factor = std::pow(1.0 - t, 3.0);
             break;
-        case 0:
+        case AnimationCurve::Cosine:
         default: {
             const double cosHalf = 0.5 * (1.0 + std::cos(t * kPi));
             factor = std::pow(std::clamp(cosHalf, 0.0, 1.0), 1.5);
@@ -605,8 +634,15 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
             ctx.icons[i].state.alertDismissedForSession = true;
         }
 
-        if (ctx.icons[i].hasAttention && !ctx.icons[i].state.alertDismissedForSession &&
-            ctx.icons[i].state.alertIntensity > 0.001) {
+        const bool prevWantAlert = (!g_settings.disableBounce &&
+                                    g_settings.notifyAttentionBounce &&
+                                    !pauseInFullscreen &&
+                                    ctx.icons[i].hasAttention &&
+                                    !ctx.icons[i].state.alertDismissedForSession &&
+                                    !ctx.icons[i].state.alertCycleLimitReached &&
+                                    !isHoveredWave);
+
+        if (prevWantAlert && ctx.icons[i].state.alertIntensity > 0.01) {
             auto elapsedAlertMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                                       now - ctx.icons[i].state.alertStartTime)
                                       .count();
@@ -1018,15 +1054,15 @@ static ButtonKind ClassifyButton(FrameworkElement const& e) {
     std::wstring_view fn(fnH);
     std::wstring_view aid(aidH);
 
+    if (ContainsInsensitive(aid, L"appid:") || ContainsInsensitive(fn, L"appid:")) {
+        return ButtonKind::App;
+    }
+
     auto matches = [&](std::wstring_view s) {
         return ContainsInsensitive(cn, s) ||
                ContainsInsensitive(aid, s) ||
                ContainsInsensitive(fn, s);
     };
-
-    if (ContainsInsensitive(aid, L"appid:") || ContainsInsensitive(fn, L"appid:")) {
-        return ButtonKind::App;
-    }
 
     if (matches(L"systemtray") || matches(L"notifyicon") || matches(L"clock") ||
         matches(L"notification") || matches(L"chevron") || matches(L"showdesktop") ||
@@ -1049,19 +1085,19 @@ static ButtonKind ClassifyButton(FrameworkElement const& e) {
 }
 
 static bool ShouldAnimateElement(FrameworkElement const& e) {
-    const int mode = g_settings.excludeSystemButtonsMode;
+    const ExcludeButtonsMode mode = g_settings.excludeSystemButtonsMode;
     ButtonKind k = ClassifyButton(e);
 
     if (k == ButtonKind::SystemTray) return false;
 
-    if (mode == 0) {
+    if (mode == ExcludeButtonsMode::AppsStartTaskView) {
         return k == ButtonKind::App ||
                k == ButtonKind::Start ||
                k == ButtonKind::TaskView;
     }
 
-    if (mode == 2) return k == ButtonKind::App;
-    if (mode == 1) return k != ButtonKind::Start;
+    if (mode == ExcludeButtonsMode::AppsOnly) return k == ButtonKind::App;
+    if (mode == ExcludeButtonsMode::ExcludeStart) return k != ButtonKind::Start;
 
     return true;
 }
@@ -1200,33 +1236,16 @@ static bool IsAttentionVisualStateName(std::wstring_view sv) {
            ContainsInsensitive(sv, L"attention");
 }
 
-static bool IsRedAttentionColor(winrt::Windows::UI::Color const& c) {
-    return c.A >= 45 &&
-           c.R >= 145 &&
-           static_cast<int>(c.R) - static_cast<int>(c.G) >= 50 &&
-           static_cast<int>(c.R) - static_cast<int>(c.B) >= 50;
-}
-
-static bool IsRedAttentionBrush(Brush const& brush) {
-    if (!brush) return false;
-    if (auto scb = brush.try_as<SolidColorBrush>()) {
-        return IsRedAttentionColor(scb.Color());
-    }
-    if (auto lgb = brush.try_as<LinearGradientBrush>()) {
-        auto stops = lgb.GradientStops();
-        if (stops && stops.Size() > 0) {
-            return IsRedAttentionColor(stops.GetAt(0).Color());
-        }
-    }
-    return false;
-}
-
 static bool HasAttentionSignal(FrameworkElement const& element) {
     if (!element) return false;
     try {
         if (!element.IsLoaded()) return false;
         if (element.Visibility() != Visibility::Visible) return false;
         if (element.ActualWidth() <= 1.0 || element.ActualHeight() <= 1.0) return false;
+
+        if (g_alertingButtons.contains(winrt::get_abi(element))) {
+            return true;
+        }
 
         struct Node {
             FrameworkElement fe;
@@ -1260,26 +1279,6 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
                 }
             }
 
-            if (cur.fe.ActualWidth() >= 18.0 && cur.fe.ActualHeight() >= 18.0) {
-                if (auto border = cur.fe.try_as<Controls::Border>()) {
-                    if (IsRedAttentionBrush(border.Background())) {
-                        return true;
-                    }
-                } else if (auto panel = cur.fe.try_as<Controls::Panel>()) {
-                    if (IsRedAttentionBrush(panel.Background())) {
-                        return true;
-                    }
-                } else if (auto shape = cur.fe.try_as<Shapes::Shape>()) {
-                    if (IsRedAttentionBrush(shape.Fill())) {
-                        return true;
-                    }
-                } else if (auto ctrl = cur.fe.try_as<Controls::Control>()) {
-                    if (IsRedAttentionBrush(ctrl.Background())) {
-                        return true;
-                    }
-                }
-            }
-
             if (cur.depth < 3) {
                 int c = VisualTreeHelper::GetChildrenCount(cur.fe);
                 for (int i = 0; i < c; i++) {
@@ -1297,6 +1296,21 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
     } catch (...) {
     }
     return false;
+}
+
+static void ActivateAlertRenderLoopIfNeeded(void* pThisKey) {
+    if (g_unloading.load()) return;
+    if (!g_settings.notifyAttentionBounce || g_settings.disableBounce) return;
+    if (g_settings.pauseAlertInFullscreen && IsForegroundFullscreenWindow()) return;
+
+    if (!g_isMouseInside.load() || g_activeContextKey.load() == nullptr) {
+        g_activeContextKey.store(pThisKey);
+    }
+    if (!g_isRenderingHooked.exchange(true)) {
+        g_lastRenderTime = std::chrono::steady_clock::now();
+        g_lastForegroundHwnd = GetForegroundWindow();
+        g_renderingToken = Media::CompositionTarget::Rendering(OnCompositionTargetRendering);
+    }
 }
 
 static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
@@ -1778,15 +1792,8 @@ static void CheckContextAttentionTick(void* pThisKey) {
             }
         }
 
-        if (anyAttention && !g_unloading.load()) {
-            if (!g_isMouseInside.load() || g_activeContextKey.load() == nullptr) {
-                g_activeContextKey.store(pThisKey);
-            }
-            if (!g_isRenderingHooked.exchange(true)) {
-                g_lastRenderTime = std::chrono::steady_clock::now();
-                g_lastForegroundHwnd = GetForegroundWindow();
-                g_renderingToken = Media::CompositionTarget::Rendering(OnCompositionTargetRendering);
-            }
+        if (anyAttention) {
+            ActivateAlertRenderLoopIfNeeded(pThisKey);
         }
     } catch (...) {
     }
@@ -2027,6 +2034,68 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
     }
 }
 
+using TaskListButton_UpdateVisualStates_t = int(WINAPI*)(void* pThis, bool useTransitions);
+TaskListButton_UpdateVisualStates_t TaskListButton_UpdateVisualStates_Original;
+
+int WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis, bool useTransitions) {
+    int hr = TaskListButton_UpdateVisualStates_Original(pThis, useTransitions);
+    if (g_unloading.load() || !pThis) return hr;
+
+    try {
+        FrameworkElement btnEl = nullptr;
+        ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(btnEl));
+        if (!btnEl) return hr;
+
+        bool attentionNow = false;
+        if (auto groups = VisualStateManager::GetVisualStateGroups(btnEl)) {
+            for (auto const& group : groups) {
+                if (!group) continue;
+                auto groupName = group.Name();
+                if (auto state = group.CurrentState()) {
+                    auto stateName = state.Name();
+                    if (ContainsInsensitive(groupName, L"runningindicator") &&
+                        ContainsInsensitive(stateName, L"requestingattention")) {
+                        attentionNow = true;
+                        break;
+                    }
+                    if (IsAttentionVisualStateName(stateName)) {
+                        attentionNow = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        void* btnKey = winrt::get_abi(btnEl);
+        if (attentionNow) {
+            g_alertingButtons.insert(btnKey);
+        } else {
+            g_alertingButtons.erase(btnKey);
+        }
+
+        if (g_contexts.has_value()) {
+            for (auto& pair : *g_contexts) {
+                auto& ctx = pair.second;
+                for (auto& icon : ctx.icons) {
+                    if (auto b = icon.buttonElement.get()) {
+                        if (winrt::get_abi(b) == btnKey) {
+                            icon.hasAttention = g_settings.notifyAttentionBounce && attentionNow;
+                            if (!icon.hasAttention) {
+                                icon.state.alertDismissedForSession = false;
+                                icon.state.alertCycleLimitReached = false;
+                            } else if (!icon.state.alertDismissedForSession && !icon.state.alertCycleLimitReached) {
+                                ActivateAlertRenderLoopIfNeeded(pair.first);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } catch (...) {
+    }
+    return hr;
+}
+
 using TaskbarFrame_OnPointerMoved_t = int(WINAPI*)(void* pThis, void* pArgs);
 TaskbarFrame_OnPointerMoved_t TaskbarFrame_OnPointerMoved_Original;
 
@@ -2094,9 +2163,19 @@ void LoadSettings() {
     if (rawHoverLift > 20) rawHoverLift = 20;
     g_settings.hoverLift = (double)rawHoverLift;
 
-    int rawAnimType = Wh_GetIntSetting(L"AnimationType");
-    if (rawAnimType < 0 || rawAnimType > 2) rawAnimType = 0;
-    g_settings.animationType = rawAnimType;
+    PCWSTR animTypeStr = Wh_GetStringSetting(L"AnimationType");
+    if (animTypeStr) {
+        if (_wcsicmp(animTypeStr, L"linear") == 0 || _wcsicmp(animTypeStr, L"1") == 0) {
+            g_settings.animationType = AnimationCurve::Linear;
+        } else if (_wcsicmp(animTypeStr, L"exponential") == 0 || _wcsicmp(animTypeStr, L"2") == 0) {
+            g_settings.animationType = AnimationCurve::Exponential;
+        } else {
+            g_settings.animationType = AnimationCurve::Cosine;
+        }
+        Wh_FreeStringSetting(animTypeStr);
+    } else {
+        g_settings.animationType = AnimationCurve::Cosine;
+    }
     g_settings.maxScale = (double)rawScale / 100.0;
 
     g_settings.effectRadius = Wh_GetIntSetting(L"EffectRadius");
@@ -2113,7 +2192,20 @@ void LoadSettings() {
 
     g_settings.disableVerticalBounce = (bool)Wh_GetIntSetting(L"DisableVerticalBounce");
     g_settings.taskbarLabelsMode = (bool)Wh_GetIntSetting(L"TaskbarLabelsMode");
-    g_settings.excludeSystemButtonsMode = Wh_GetIntSetting(L"ExcludeSystemButtonsMode");
+
+    PCWSTR excludeModeStr = Wh_GetStringSetting(L"ExcludeSystemButtonsMode");
+    if (excludeModeStr) {
+        if (_wcsicmp(excludeModeStr, L"exclude_start") == 0 || _wcsicmp(excludeModeStr, L"1") == 0) {
+            g_settings.excludeSystemButtonsMode = ExcludeButtonsMode::ExcludeStart;
+        } else if (_wcsicmp(excludeModeStr, L"apps_only") == 0 || _wcsicmp(excludeModeStr, L"2") == 0) {
+            g_settings.excludeSystemButtonsMode = ExcludeButtonsMode::AppsOnly;
+        } else {
+            g_settings.excludeSystemButtonsMode = ExcludeButtonsMode::AppsStartTaskView;
+        }
+        Wh_FreeStringSetting(excludeModeStr);
+    } else {
+        g_settings.excludeSystemButtonsMode = ExcludeButtonsMode::AppsStartTaskView;
+    }
 
     g_settings.lerpSpeed = (double)Wh_GetIntSetting(L"LerpSpeed");
     if (g_settings.lerpSpeed < 0) g_settings.lerpSpeed = 0;
@@ -2201,6 +2293,14 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             },
             &TaskbarFrame_MeasureOverride_Original,
             TaskbarFrame_MeasureOverride_Hook,
+            true
+        },
+        {
+            {
+                LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(bool))"
+            },
+            &TaskListButton_UpdateVisualStates_Original,
+            TaskListButton_UpdateVisualStates_Hook,
             true
         },
     };
@@ -2326,6 +2426,7 @@ void Wh_ModUninit() {
                     g_contexts.reset();
                 }
                 g_registeredFrames.clear();
+                g_alertingButtons.clear();
             } catch (...) {
             }
         };
