@@ -2,7 +2,7 @@
 // @id              taskbar-icon-separators
 // @name            Taskbar Icon Separators
 // @description     Create tracked icon separators with configurable padding on the taskbar.
-// @version         1.0.34
+// @version         1.0.35
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @license         GPL-3.0
@@ -78,7 +78,7 @@ dropped back in place is based on a patch by **franKinyuSKETCH**.
   - middleClick: Middle click
 - iconRotation: 0
   $name: Icon rotation
-  $description: Rotation in whole degrees clockwise. Any integer is accepted and normalized to 0-359. This can also compensate for different taskbar orientations. Changing this reloads the mod.
+  $description: Rotation in whole degrees clockwise, for visual effect only. On a vertical taskbar the separator is turned automatically. Any integer is accepted and normalized to 0-359. Changing this reloads the mod.
 - iconBrightness: 168
   $name: Icon brightness
   $description: 0 = black, 168 = default, 255 = white. Changing this reloads the mod.
@@ -3456,11 +3456,16 @@ struct SeparatorVisualState {
     bool maxWidthCaptured = false;
     winrt::Windows::Foundation::IInspectable originalMaxWidthLocalValue{
         nullptr};
+    bool maxHeightCaptured = false;
+    winrt::Windows::Foundation::IInspectable originalMaxHeightLocalValue{
+        nullptr};
 
     winrt::weak_ref<FrameworkElement> iconPanel;
     bool iconPanelAlignmentCaptured = false;
     winrt::Windows::Foundation::IInspectable
         originalIconPanelAlignmentLocalValue{nullptr};
+    winrt::Windows::Foundation::IInspectable
+        originalIconPanelVerticalAlignmentLocalValue{nullptr};
     bool iconPanelToolTipCaptured = false;
     winrt::Windows::Foundation::IInspectable
         originalIconPanelToolTipLocalValue{nullptr};
@@ -3469,6 +3474,14 @@ struct SeparatorVisualState {
     bool iconAlignmentCaptured = false;
     winrt::Windows::Foundation::IInspectable
         originalIconAlignmentLocalValue{nullptr};
+    winrt::Windows::Foundation::IInspectable
+        originalIconVerticalAlignmentLocalValue{nullptr};
+    winrt::Windows::Foundation::IInspectable
+        originalIconRenderTransformLocalValue{nullptr};
+    winrt::Windows::Foundation::IInspectable
+        originalIconRenderTransformOriginLocalValue{nullptr};
+    // Set while the separator line is turned to lie across a vertical taskbar.
+    winrt::Windows::UI::Xaml::Media::RotateTransform iconRotation{nullptr};
 
     winrt::weak_ref<FrameworkElement> backgroundElement;
     bool backgroundOpacityCaptured = false;
@@ -3488,6 +3501,12 @@ struct SeparatorVisualState {
         anchorHintAction{nullptr};
     std::wstring anchorHintIdentity;
     bool anchorHintQueued = false;
+    // The guide's side and colors are chosen when it opens, so an open guide
+    // is re-opened when its taskbar's edge (DockingStates) or the button's
+    // theme changes.
+    winrt::Windows::UI::Xaml::VisualStateGroup anchorHintDockingGroup{nullptr};
+    winrt::event_token anchorHintDockingToken{};
+    winrt::event_token anchorHintThemeToken{};
 };
 
 // XAML references are released explicitly on their UI thread during unload;
@@ -3516,6 +3535,27 @@ static void CloseSeparatorAnchorHint(
         } catch (...) {
         }
         state.anchorHintAction = nullptr;
+    }
+
+    // Same for the handlers registered with an open guide.
+    if (state.anchorHintDockingGroup) {
+        try {
+            state.anchorHintDockingGroup.CurrentStateChanged(
+                state.anchorHintDockingToken);
+        } catch (...) {
+        }
+        state.anchorHintDockingGroup = nullptr;
+        state.anchorHintDockingToken = {};
+    }
+
+    if (state.anchorHintThemeToken) {
+        if (auto element = state.element.get()) {
+            try {
+                element.ActualThemeChanged(state.anchorHintThemeToken);
+            } catch (...) {
+            }
+        }
+        state.anchorHintThemeToken = {};
     }
 
     if (!state.anchorHintPopup) {
@@ -3599,9 +3639,96 @@ static HWND FindTaskbarWindowForCurrentThread() {
     return context.window;
 }
 
+// The Taskbar.TaskbarFrame that hosts a task button, or null for a button
+// outside the taskbar itself (for example in the overflow flyout).
+static FrameworkElement FindHostingTaskbarFrame(
+    const FrameworkElement& element) {
+    try {
+        DependencyObject current = element;
+        for (int depth = 0; current && depth < 24; depth++) {
+            if (auto ancestor = current.try_as<FrameworkElement>()) {
+                if (ancestor.Name() == L"TaskbarFrame" &&
+                    winrt::get_class_name(ancestor) ==
+                        L"Taskbar.TaskbarFrame") {
+                    return ancestor;
+                }
+            }
+            current =
+                winrt::Windows::UI::Xaml::Media::VisualTreeHelper::GetParent(
+                    current);
+        }
+    } catch (...) {
+    }
+
+    return nullptr;
+}
+
+// Only the separator button shown on the taskbar gets a guide. The item
+// repeater parks recycled and overflowed containers far outside its bounds,
+// and those can still carry a separator's name.
+static bool IsSeparatorButtonOnTaskbar(const FrameworkElement& element) {
+    if (!FindHostingTaskbarFrame(element)) {
+        return false;
+    }
+
+    try {
+        auto slot = winrt::Windows::UI::Xaml::Controls::Primitives::
+            LayoutInformation::GetLayoutSlot(element);
+        return slot.X > -5000 && slot.Y > -5000;
+    } catch (...) {
+        return false;
+    }
+}
+
+// Each taskbar reports its own edge through the "DockingStates" visual state on
+// an ancestor of its buttons. Taskbars on different monitors can share this UI
+// thread, so this is preferred over a per-thread window lookup.
+static VisualStateGroup FindTaskbarDockingStates(
+    const FrameworkElement& element) {
+    try {
+        DependencyObject current = element;
+        for (int depth = 0; current && depth < 24; depth++) {
+            if (auto ancestor = current.try_as<FrameworkElement>()) {
+                for (const auto& group :
+                     VisualStateManager::GetVisualStateGroups(ancestor)) {
+                    if (group.Name() == L"DockingStates") {
+                        return group;
+                    }
+                }
+            }
+            current =
+                winrt::Windows::UI::Xaml::Media::VisualTreeHelper::GetParent(
+                    current);
+        }
+    } catch (...) {
+    }
+
+    return nullptr;
+}
+
 static winrt::Windows::UI::Xaml::Controls::Primitives::PopupPlacementMode
-GetSeparatorAnchorHintPlacement() {
+GetSeparatorAnchorHintPlacement(const FrameworkElement& element) {
     using winrt::Windows::UI::Xaml::Controls::Primitives::PopupPlacementMode;
+
+    try {
+        if (auto group = FindTaskbarDockingStates(element)) {
+            auto state = group.CurrentState();
+            const auto name = state ? state.Name() : winrt::hstring{};
+            if (name == L"DockedLeft") {
+                return PopupPlacementMode::Right;
+            }
+            if (name == L"DockedRight") {
+                return PopupPlacementMode::Left;
+            }
+            if (name == L"DockedTop") {
+                return PopupPlacementMode::Bottom;
+            }
+            if (name == L"DockedBottom") {
+                return PopupPlacementMode::Top;
+            }
+        }
+    } catch (...) {
+    }
 
     HWND taskbarWindow =
         FindTaskbarWindowForCurrentThread();
@@ -3661,6 +3788,8 @@ GetSeparatorAnchorHintPlacement() {
     return PopupPlacementMode::Top;
 }
 
+static void ReopenSeparatorAnchorHint(void* taskListButton);
+
 static void ShowQueuedSeparatorAnchorHint(
     void* taskListButton,
     winrt::weak_ref<FrameworkElement> weakElement,
@@ -3707,7 +3836,8 @@ static void ShowQueuedSeparatorAnchorHint(
     if (!GetSeparatorForElement(
             element,
             &separator) ||
-        separator.identity != identity) {
+        separator.identity != identity ||
+        !IsSeparatorButtonOnTaskbar(element)) {
         CloseSeparatorAnchorHint(state);
         return;
     }
@@ -3753,7 +3883,7 @@ static void ShowQueuedSeparatorAnchorHint(
         // level even when the child tree is not hit-testable. Put the guide on
         // the desktop side of the taskbar so it doesn't cover the drag target.
         auto placement =
-            GetSeparatorAnchorHintPlacement();
+            GetSeparatorAnchorHintPlacement(element);
         bool horizontalCallout =
             placement == PopupPlacementMode::Left ||
             placement == PopupPlacementMode::Right;
@@ -3845,11 +3975,34 @@ static void ShowQueuedSeparatorAnchorHint(
 
         popup.IsOpen(true);
 
+        // Moving the taskbar to another edge doesn't always update the task
+        // buttons (top <-> bottom never does), so watch the edge directly and
+        // re-open the guide on the new desktop side.
+        if (auto dockingGroup = FindTaskbarDockingStates(element)) {
+            state.anchorHintDockingToken =
+                dockingGroup.CurrentStateChanged(
+                    [taskListButton](
+                        winrt::Windows::Foundation::IInspectable const&,
+                        VisualStateChangedEventArgs const&) {
+                        ReopenSeparatorAnchorHint(taskListButton);
+                    });
+            state.anchorHintDockingGroup = dockingGroup;
+        }
+
+        // The guide's colors follow the button's light/dark theme.
+        state.anchorHintThemeToken =
+            element.ActualThemeChanged(
+                [taskListButton](
+                    FrameworkElement const&,
+                    winrt::Windows::Foundation::IInspectable const&) {
+                    ReopenSeparatorAnchorHint(taskListButton);
+                });
+
         Wh_Log(
             L"[NATIVE-ADD] Showing persistent anchor guide identity='%s'",
             identity.c_str());
     } catch (...) {
-        state.anchorHintPopup = nullptr;
+        CloseSeparatorAnchorHint(state);
         Wh_Log(
             L"[NATIVE-ADD] Failed to show persistent anchor guide identity='%s'",
             identity.c_str());
@@ -3863,7 +4016,8 @@ static void UpdateSeparatorAnchorHint(
     if (!element ||
         g_unloading ||
         g_internalCleanupInProgress.load(std::memory_order_acquire) ||
-        separator.targetIndex >= 0) {
+        separator.targetIndex >= 0 ||
+        !IsSeparatorButtonOnTaskbar(element)) {
         CloseSeparatorAnchorHint(state);
         return;
     }
@@ -3946,24 +4100,104 @@ static void UpdateSeparatorAnchorHint(
     }
 }
 
-static void ApplySeparatorMaxWidthOverride(
+// Runs on the taskbar UI thread when an open guide's taskbar moves to another
+// edge or its theme changes. Closing the guide also unregisters the handlers;
+// the guide is then queued again and opens with the new side and colors.
+static void ReopenSeparatorAnchorHint(void* taskListButton) {
+    if (g_updatingSeparatorVisualStates || g_unloading) {
+        return;
+    }
+    g_updatingSeparatorVisualStates = true;
+    SeparatorVisualStateUpdateGuard updateGuard;
+
+    auto stateIt = FindSeparatorVisualState(taskListButton);
+    if (stateIt == g_separatorVisualStates->end()) {
+        return;
+    }
+
+    SeparatorVisualState& state = *stateIt;
+    FrameworkElement element = state.element.get();
+    CloseSeparatorAnchorHint(state);
+
+    SeparatorSetting separator;
+    if (element &&
+        GetSeparatorForElement(element, &separator)) {
+        UpdateSeparatorAnchorHint(state, element, separator);
+    }
+}
+
+static void RestoreDependencyPropertyLocalValue(
+    const DependencyObject& object,
+    const DependencyProperty& property,
+    const winrt::Windows::Foundation::IInspectable& originalLocalValue);
+
+// Windows 11's vertical taskbar lays buttons out top to bottom; nothing is
+// rotated. The task button template reports it through this visual state.
+static bool IsSeparatorButtonVertical(const FrameworkElement& iconPanel) {
+    if (!iconPanel) {
+        return false;
+    }
+
+    try {
+        for (const auto& group :
+             VisualStateManager::GetVisualStateGroups(iconPanel)) {
+            if (group.Name() == L"OrientationStates") {
+                auto state = group.CurrentState();
+                return state && state.Name() == L"VerticalOrientation";
+            }
+        }
+    } catch (...) {
+    }
+
+    return false;
+}
+
+// The separator slot is narrowed along the taskbar: its width on a horizontal
+// taskbar, its height on a vertical one. The other dimension keeps the stock
+// value, so the button still fills the taskbar's thickness.
+static void ApplySeparatorSlotSizeOverride(
     SeparatorVisualState& state,
     const FrameworkElement& element,
-    const SeparatorSetting& separator) {
-    if (!state.maxWidthCaptured) {
-        try {
+    const SeparatorSetting& separator,
+    bool vertical) {
+    try {
+        if (!state.maxWidthCaptured) {
             state.originalMaxWidthLocalValue =
                 element.ReadLocalValue(
                     FrameworkElement::MaxWidthProperty());
             state.maxWidthCaptured = true;
-        } catch (...) {
-            return;
         }
+        if (!state.maxHeightCaptured) {
+            state.originalMaxHeightLocalValue =
+                element.ReadLocalValue(
+                    FrameworkElement::MaxHeightProperty());
+            state.maxHeightCaptured = true;
+        }
+    } catch (...) {
+        return;
     }
 
     try {
-        if (element.MaxWidth() != separator.width) {
-            element.MaxWidth(separator.width);
+        const DependencyProperty narrowed = vertical
+            ? FrameworkElement::MaxHeightProperty()
+            : FrameworkElement::MaxWidthProperty();
+        const DependencyProperty restored = vertical
+            ? FrameworkElement::MaxWidthProperty()
+            : FrameworkElement::MaxHeightProperty();
+
+        RestoreDependencyPropertyLocalValue(
+            element,
+            restored,
+            vertical
+                ? state.originalMaxWidthLocalValue
+                : state.originalMaxHeightLocalValue);
+
+        const double current =
+            vertical ? element.MaxHeight() : element.MaxWidth();
+        if (current != separator.width) {
+            element.SetValue(
+                narrowed,
+                winrt::box_value(separator.width));
         }
     } catch (...) {
         // Treat taskbar reconstruction as a transient miss.
@@ -3972,7 +4206,8 @@ static void ApplySeparatorMaxWidthOverride(
 
 static void CenterSeparatorIcon(
     SeparatorVisualState& state,
-    const FrameworkElement& iconPanel) {
+    const FrameworkElement& iconPanel,
+    bool vertical) {
     if (!iconPanel) {
         return;
     }
@@ -3989,6 +4224,9 @@ static void CenterSeparatorIcon(
             state.originalIconPanelAlignmentLocalValue =
                 iconPanel.ReadLocalValue(
                     FrameworkElement::HorizontalAlignmentProperty());
+            state.originalIconPanelVerticalAlignmentLocalValue =
+                iconPanel.ReadLocalValue(
+                    FrameworkElement::VerticalAlignmentProperty());
             state.iconPanelAlignmentCaptured = true;
             state.originalIconPanelToolTipLocalValue =
                 iconPanel.ReadLocalValue(
@@ -3999,6 +4237,15 @@ static void CenterSeparatorIcon(
 
         iconPanel.HorizontalAlignment(
             HorizontalAlignment::Center);
+        if (vertical) {
+            iconPanel.VerticalAlignment(
+                VerticalAlignment::Center);
+        } else {
+            RestoreDependencyPropertyLocalValue(
+                iconPanel,
+                FrameworkElement::VerticalAlignmentProperty(),
+                state.originalIconPanelVerticalAlignmentLocalValue);
+        }
 
         if (auto icon =
                 FindChildByName(
@@ -4011,11 +4258,52 @@ static void CenterSeparatorIcon(
                 state.originalIconAlignmentLocalValue =
                     icon.ReadLocalValue(
                         FrameworkElement::HorizontalAlignmentProperty());
+                state.originalIconVerticalAlignmentLocalValue =
+                    icon.ReadLocalValue(
+                        FrameworkElement::VerticalAlignmentProperty());
+                state.originalIconRenderTransformLocalValue =
+                    icon.ReadLocalValue(
+                        UIElement::RenderTransformProperty());
+                state.originalIconRenderTransformOriginLocalValue =
+                    icon.ReadLocalValue(
+                        UIElement::RenderTransformOriginProperty());
+                state.iconRotation = nullptr;
                 state.iconAlignmentCaptured = true;
             }
 
             icon.HorizontalAlignment(
                 HorizontalAlignment::Center);
+
+            if (vertical) {
+                // Turn the separator line so it lies across the vertical
+                // taskbar. A render transform leaves layout and hit-testing
+                // alone, and the icon is square, so it rotates in place.
+                icon.VerticalAlignment(
+                    VerticalAlignment::Center);
+                if (!state.iconRotation ||
+                    winrt::get_abi(icon.RenderTransform()) !=
+                        winrt::get_abi(state.iconRotation)) {
+                    winrt::Windows::UI::Xaml::Media::RotateTransform rotation;
+                    rotation.Angle(90);
+                    icon.RenderTransformOrigin({0.5f, 0.5f});
+                    icon.RenderTransform(rotation);
+                    state.iconRotation = rotation;
+                }
+            } else if (state.iconRotation) {
+                RestoreDependencyPropertyLocalValue(
+                    icon,
+                    FrameworkElement::VerticalAlignmentProperty(),
+                    state.originalIconVerticalAlignmentLocalValue);
+                RestoreDependencyPropertyLocalValue(
+                    icon,
+                    UIElement::RenderTransformProperty(),
+                    state.originalIconRenderTransformLocalValue);
+                RestoreDependencyPropertyLocalValue(
+                    icon,
+                    UIElement::RenderTransformOriginProperty(),
+                    state.originalIconRenderTransformOriginLocalValue);
+                state.iconRotation = nullptr;
+            }
         }
     } catch (...) {
         // Cosmetic only. Leave the stock layout intact on a future template.
@@ -4118,6 +4406,12 @@ static void RestoreSeparatorVisualState(
                 FrameworkElement::MaxWidthProperty(),
                 state.originalMaxWidthLocalValue);
         }
+        if (state.maxHeightCaptured) {
+            RestoreDependencyPropertyLocalValue(
+                element,
+                FrameworkElement::MaxHeightProperty(),
+                state.originalMaxHeightLocalValue);
+        }
     } catch (...) {
     }
 
@@ -4139,6 +4433,10 @@ static void RestoreSeparatorVisualState(
                     iconPanel,
                     FrameworkElement::HorizontalAlignmentProperty(),
                     state.originalIconPanelAlignmentLocalValue);
+                RestoreDependencyPropertyLocalValue(
+                    iconPanel,
+                    FrameworkElement::VerticalAlignmentProperty(),
+                    state.originalIconPanelVerticalAlignmentLocalValue);
             }
             if (state.iconPanelToolTipCaptured) {
                 RestoreDependencyPropertyLocalValue(
@@ -4158,6 +4456,18 @@ static void RestoreSeparatorVisualState(
                     icon,
                     FrameworkElement::HorizontalAlignmentProperty(),
                     state.originalIconAlignmentLocalValue);
+                RestoreDependencyPropertyLocalValue(
+                    icon,
+                    FrameworkElement::VerticalAlignmentProperty(),
+                    state.originalIconVerticalAlignmentLocalValue);
+                RestoreDependencyPropertyLocalValue(
+                    icon,
+                    UIElement::RenderTransformProperty(),
+                    state.originalIconRenderTransformLocalValue);
+                RestoreDependencyPropertyLocalValue(
+                    icon,
+                    UIElement::RenderTransformOriginProperty(),
+                    state.originalIconRenderTransformOriginLocalValue);
             }
         } catch (...) {
         }
@@ -4341,14 +4651,18 @@ static void WINAPI RefreshSeparatorVisualStatesOnCurrentThread(void*) {
             continue;
         }
 
-        ApplySeparatorMaxWidthOverride(
-            state,
-            element,
-            separator);
-
         FrameworkElement iconPanel =
             FindChildByName(element, L"IconPanel");
-        CenterSeparatorIcon(state, iconPanel);
+        const bool vertical =
+            IsSeparatorButtonVertical(iconPanel);
+
+        ApplySeparatorSlotSizeOverride(
+            state,
+            element,
+            separator,
+            vertical);
+
+        CenterSeparatorIcon(state, iconPanel, vertical);
         SuppressSeparatorHoverChrome(
             state,
             element,
@@ -5165,10 +5479,16 @@ static void WINAPI TaskListButton_UpdateVisualStates_Hook(
 
     SeparatorVisualState& state = *stateIt;
 
-    ApplySeparatorMaxWidthOverride(
+    FrameworkElement iconPanel =
+        FindChildByName(element, L"IconPanel");
+    const bool vertical =
+        IsSeparatorButtonVertical(iconPanel);
+
+    ApplySeparatorSlotSizeOverride(
         state,
         element,
-        separator);
+        separator,
+        vertical);
 
     // If unload began while width was being applied, undo this button instead
     // of applying the remaining separator-only properties.
@@ -5177,9 +5497,7 @@ static void WINAPI TaskListButton_UpdateVisualStates_Hook(
         return;
     }
 
-    FrameworkElement iconPanel =
-        FindChildByName(element, L"IconPanel");
-    CenterSeparatorIcon(state, iconPanel);
+    CenterSeparatorIcon(state, iconPanel, vertical);
     SuppressSeparatorHoverChrome(state, element, iconPanel);
     UpdateSeparatorAnchorHint(state, element, separator);
 }
