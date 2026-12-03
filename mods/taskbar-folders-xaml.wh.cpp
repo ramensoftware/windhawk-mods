@@ -1,16 +1,16 @@
 // ==WindhawkMod==
 // @id              taskbar-folders-xaml
-// @name            Windows 11 Taskbar Folders
-// @name:it-IT      Cartelle nella barra delle applicazioni di Windows 11
-// @name:es-ES      Carpetas en la barra de tareas
-// @name:fr-FR      Dossiers dans la barre des tâches
-// @name:de-DE      Ordner in der Taskleiste
-// @description     Group apps in folders on your Windows 11 taskbar. Click a folder to see and open its apps.
-// @description:it-IT Raggruppa le app in cartelle sulla barra delle applicazioni di Windows 11. Apri una cartella e fai clic sull’app che vuoi avviare.
-// @description:es-ES Agrupa aplicaciones en carpetas en la barra de tareas de Windows 11. Abre una carpeta y haz clic en la aplicación que quieras iniciar.
-// @description:fr-FR Regroupez vos applications dans des dossiers sur la barre des tâches de Windows 11. Ouvrez un dossier et cliquez sur une application pour la lancer.
-// @description:de-DE Gruppieren Sie Apps in Ordnern auf der Windows-11-Taskleiste. Öffnen Sie einen Ordner und klicken Sie auf die gewünschte App.
-// @version         1.0.14
+// @name            Taskbar Stacks – App Folders
+// @name:it-IT      Taskbar Stacks – Cartelle per le app
+// @name:es-ES      Taskbar Stacks – Carpetas de aplicaciones
+// @name:fr-FR      Taskbar Stacks – Dossiers d’applications
+// @name:de-DE      Taskbar Stacks – App-Ordner
+// @description     Keep apps together in a folder on your Windows 11 taskbar. Drag the folder between app buttons or keep your folders beside Start.
+// @description:it-IT Riunisci le app in una cartella sulla barra di Windows 11. Trascinala tra le icone delle app o tieni le tue cartelle accanto a Start.
+// @description:es-ES Agrupa tus aplicaciones en carpetas en la barra de Windows 11. Arrastra una carpeta entre las aplicaciones o coloca tus carpetas junto a Inicio.
+// @description:fr-FR Regroupez vos applications dans la barre des tâches de Windows 11. Glissez un dossier entre les applications ou placez vos dossiers à côté de Démarrer.
+// @description:de-DE Gruppiere Apps in Ordnern auf der Windows-11-Taskleiste. Ziehe einen Ordner zwischen die App-Symbole oder platziere deine Ordner neben Start.
+// @version         1.0.15
 // @author          mamt104
 // @github          https://github.com/mamt104
 // @license         MIT
@@ -24,23 +24,55 @@
 
 // ==WindhawkModReadme==
 /*
-# Windows 11 Taskbar Folders
+# Taskbar Stacks – App Folders
 
-Keep apps you use together under one icon on your taskbar. Click a folder to see what’s inside, then click an app to open it.
+Keep the apps for a project under one icon on the main Windows 11 taskbar. Open that folder to launch an app or return to its window. You can put the folder between app buttons or keep several folders together beside Start.
 
-![An open folder with Notepad, Character Map and Task Manager](https://raw.githubusercontent.com/mamt104/windhawk-mods/94fc1a4a8a3459191976ffa62a93263b4537df9c/windows-11-taskbar-folders-preview.png)
+![Office folder to the left of the Start button on the taskbar](https://raw.githubusercontent.com/mamt104/windhawk-mods/94fc1a4a8a3459191976ffa62a93263b4537df9c/taskbar-folders-start.png)
 
-1. Right-click an empty spot on the taskbar and choose **Create folder…**.
-2. Drag shortcuts from your desktop or File Explorer onto the folder. For an app already on the taskbar, right-click its icon and choose **Move to** with the folder name.
-3. Drag apps to change their order. Hold the first app, click others, then drag them together. Drop an app on the desktop to put a shortcut there.
+## Create a folder and add apps
 
-In Windhawk settings, choose a folder design and place folders on either side of Start. Open apps keep their taskbar buttons and show a dot inside the folder.
+1. Right-click **empty space on the main taskbar**. Select **Create folder…**. In **Create a taskbar folder**, enter a name such as **Office** and choose **Save**.
+2. Open the folder and click **+**. Search for an installed app and select it. **Choose from file** also accepts one or more shortcuts or executables (`.lnk`, `.url`, `.appref-ms`, `.exe`).
+3. To add an app already on the taskbar, right-click **that app’s button** and choose **Move to “Office”**. The command uses your own folder name. You can also drag a taskbar app over the folder, pause for the panel to open and drop it inside. Running apps keep their own taskbar buttons.
 
-![A folder to the left of Start with a thin divider between them](https://raw.githubusercontent.com/mamt104/windhawk-mods/94fc1a4a8a3459191976ffa62a93263b4537df9c/taskbar-folders-start.png)
+## Put the folder where you want it
 
-On the main taskbar, a folder can take the place of one of its apps or sit beside Start. In normal order, drag the folder onto either half of an app icon to place it before or after that app. Each Windows account keeps its own folders and shortcut copies. Folders remember the apps you select through **Move to**, wherever their shortcuts are stored. For a launcher that follows the contents of a directory, see [Taskbar Mini Folders](https://windhawk.net/mods/taskbar-mini-folders).
+Under the mod’s **Settings**, choose **Folder position on the taskbar** and save the setting.
 
-When you delete a folder pinned with an earlier version, the mod asks Windows to unpin its icon. Disabling or uninstalling the mod does this for all its folders. Disabling keeps their contents for next time. If an icon remains, right-click it and choose **Unpin from taskbar**.
+| Setting | What happens on the main taskbar |
+| --- | --- |
+| **Normal taskbar order** | Drag the folder onto the left half of an app button to place it before the app, or the right half to place it after. Release when the buttons make room. |
+| **Immediately left of Start** | All your folders sit together immediately before Start. |
+| **Immediately right of Start** | The same group sits immediately after Start. |
+
+## Move shortcuts between the desktop and a folder
+
+**From the desktop into a folder.** Drag a shortcut from the desktop or File Explorer onto the taskbar folder. You can release on its icon or pause for the panel to open and release inside. The desktop shortcut stays in place. The folder stores a copy of the shortcut.
+
+**From a folder onto the desktop.** Open the folder and drag an app tile to an empty spot on the desktop. Release when **Place shortcut on desktop** appears. After Windows creates the shortcut, the tile leaves the folder. The app stays installed.
+
+## Find the right command
+
+| Where you click | What you can do |
+| --- | --- |
+| Right-click the folder’s taskbar icon | **Open folder**, launch a member by name, **Add apps…**, **Rename folder…** or **Delete folder…**. The XAML menu places members after the first five under **More apps**. |
+| Open the folder and click **…** | **Add apps…**, **Rename folder…**, **Appearance**, **Create folder…**, **Delete folder…** or **Search this folder**. **Undo move** appears when the last change to the apps can be undone. |
+| Right-click a tile inside the folder | **Remove from folder** removes that entry. Hold the first tile, then click others to select a group. Right-click a selected tile to remove the group, or drag the selection together. |
+
+Drag tiles to reorder them. With the folder open, **Ctrl+F** searches inside it, **F2** renames it and **Ctrl+Z** undoes the last eligible change to its apps. With a tile focused, **Space** toggles its selection.
+
+## Choose a design and click behavior
+
+| Windhawk setting | Options |
+| --- | --- |
+| **Click on an already open app** | **Launch the app as usual** follows the shortcut. **Switch to its foremost window** looks for a matching open window when you click a tile or choose the app from the folder icon’s menu. If the matching windows are all minimized, it restores one. If it finds no match, it launches the app. |
+| **Folder design** | **Windows**, **Prism**, **Nord**, **Mocha**, **Midnight OLED** or **Paper**. Change one folder under **… → Appearance**. **Use Windhawk setting** makes it follow the global choice again. |
+| **Accent color** | Leave it blank for the Windows selection color and the design’s detail colors, or enter a color such as `#76B5F5` to override both. |
+
+Each Windows account keeps its own folders and shortcut copies. Disabling the mod preserves their contents. For a launcher that follows a directory’s contents, see [Taskbar Mini Folders](https://windhawk.net/mods/taskbar-mini-folders). [Installation guide](https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders)
+
+When you delete a folder pinned by an older version, the mod asks Windows to unpin its icon. Disabling or uninstalling the mod does this for all its folders. If a legacy icon remains, right-click it and choose **Unpin from taskbar**.
 
 Developed together by mamt104 and ChatGPT (Codex). mamt104 designed the interactions, tested on Windows and reported the bugs that guided the fixes.
 
@@ -51,6 +83,10 @@ Riunisci le app che usi insieme sotto una sola icona. Fai clic destro su uno spa
 Trascina le app per riordinarle. Per spostarne più di una, tieni premuta la prima e fai clic sulle altre. Trascina un’app sul desktop per crearvi un collegamento. Nelle impostazioni puoi scegliere lo stile e mettere le cartelle a sinistra o a destra di Start. Le app aperte mantengono il proprio pulsante sulla barra e hanno un puntino nella cartella.
 
 Sulla barra principale, una cartella può prendere il posto di una delle sue app o stare accanto a Start. Con «Ordine normale», trascina la cartella sulla metà sinistra o destra dell’icona di un’app per metterla prima o dopo. Ogni account Windows conserva le proprie cartelle e copie dei collegamenti.
+
+Dal menu **…** della cartella puoi scegliere **Aspetto**, cercare al suo interno o annullare l’ultimo spostamento disponibile. **Ctrl+F** avvia la ricerca e **F2** rinomina la cartella. Per togliere una singola app, fai clic destro sulla sua tessera e scegli **Rimuovi dalla cartella**.
+
+In Windhawk, **Clic su un’app già aperta** permette di scegliere tra il normale avvio e il ritorno alla finestra dell’app. L’opzione vale sia per le tessere sia per le app elencate facendo clic destro sulla cartella. Un collegamento trascinato dal desktop resta anche sul desktop. Trascinando una tessera fuori dalla cartella, Windows crea il collegamento e la mod rimuove la tessera dopo l’esportazione. [Guida all’installazione e ai comandi in inglese](https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders)
 
 Quando elimini una cartella fissata con una versione precedente, la mod chiede a Windows di toglierne l’icona dalla barra. Se disattivi o disinstalli la mod, lo fa per tutte le sue cartelle. Se la disattivi, ritrovi il contenuto quando la riattivi. Se resta un’icona, fai clic destro e scegli **Rimuovi dalla barra delle applicazioni**.
 
@@ -4757,6 +4793,46 @@ struct RunIdentity {
     wstring key, id, exe;
     bool allowExplicitPath = false;
 };
+// The shell can assign a desktop app its taskbar ID even when neither the
+// process nor the window publishes one. This interface is optional on each build.
+struct TaskbarAppResolver : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetAppIDForShortcut(IShellItem*, PWSTR*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAppIDForShortcutObject(IShellLinkW*, IShellItem*,
+                                                                PWSTR*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAppIDForWindow(HWND, PWSTR*, BOOL*, BOOL*, BOOL*) = 0;
+};
+static com_ptr<TaskbarAppResolver> createTaskbarAppResolver() {
+    constexpr GUID clsid = {0x660b90c8, 0x73a9, 0x4b58,
+                            {0x8c, 0xae, 0x35, 0x5b, 0x7f, 0x55, 0x34, 0x1b}};
+    constexpr GUID iid = {0xde25675a, 0x72de, 0x44b4,
+                          {0x93, 0x73, 0x05, 0x17, 0x04, 0x50, 0xc1, 0x40}};
+    com_ptr<TaskbarAppResolver> resolver;
+    CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_INPROC_HANDLER,
+                     iid, resolver.put_void());
+    return resolver;
+}
+static wstring takeShellAppId(HRESULT status, PWSTR value) {
+    std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> owned(value, CoTaskMemFree);
+    return SUCCEEDED(status) && value ? value : L"";
+}
+static bool hasAppShortcutTarget(IShellLinkW* link, const wstring& path) {
+    if (!path.empty())
+        return equal(fs::path(path).extension().wstring(), L".exe");
+    // Installer-advertised and AppsFolder shortcuts can have no filesystem path.
+    com_ptr<IShellLinkDataList> data;
+    DWORD flags = 0;
+    if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(data.put()))) &&
+        SUCCEEDED(data->GetFlags(&flags)) && (flags & SLDF_HAS_DARWINID))
+        return true;
+    PIDLIST_ABSOLUTE target = nullptr, apps = nullptr;
+    bool isApp = SUCCEEDED(link->GetIDList(&target)) && target &&
+                 SUCCEEDED(SHGetKnownFolderIDList(FOLDERID_AppsFolder, KF_FLAG_DEFAULT,
+                                                  nullptr, &apps)) && apps &&
+                 ILIsParent(apps, target, TRUE);
+    CoTaskMemFree(apps);
+    CoTaskMemFree(target);
+    return isApp;
+}
 static wstring itemString(IShellItem2* item, REFPROPERTYKEY property) {
     PWSTR value = nullptr;
     if (!item || FAILED(item->GetString(property, &value)) || !value)
@@ -4766,7 +4842,7 @@ static wstring itemString(IShellItem2* item, REFPROPERTYKEY property) {
     return s;
 }
 // Resolve a shortcut once per folder snapshot, always off the panel thread.
-static RunIdentity runningIdentity(const App& app) {
+static RunIdentity runningIdentity(const App& app, TaskbarAppResolver* resolver) {
     RunIdentity key{app.target, app.id};
     auto path = fs::path(launchTarget(app));
     auto ext = path.extension().wstring();
@@ -4784,10 +4860,18 @@ static RunIdentity runningIdentity(const App& app) {
                 key.id = v.pwszVal;
             PropVariantClear(&v);
             wchar_t target[32768]{}, args[2048]{};
-            if (SUCCEEDED(
-                    link->GetPath(target, ARRAYSIZE(target), nullptr, 0)) &&
-                SUCCEEDED(link->GetArguments(args, ARRAYSIZE(args))) && !*args)
-                key.exe = target;
+            if (SUCCEEDED(link->GetArguments(args, ARRAYSIZE(args))) && !*args) {
+                if (SUCCEEDED(link->GetPath(target, ARRAYSIZE(target), nullptr, 0)))
+                    key.exe = target;
+                // A document or a URL shortcut should still open its own target.
+                if (resolver && key.id.empty() && hasAppShortcutTarget(link.get(), key.exe)) {
+                    if (auto item = shellItem(path.wstring())) {
+                        PWSTR value = nullptr;
+                        HRESULT hr = resolver->GetAppIDForShortcutObject(link.get(), item.get(), &value);
+                        key.id = takeShellAppId(hr, value);
+                    }
+                }
+            }
         }
     } else if (prefix(app.target, L"shell:AppsFolder\\")) {
         if (key.id.empty())
@@ -4873,7 +4957,8 @@ static wstring explicitWindowId(HWND w) {
     PropVariantClear(&v);
     return id;
 }
-static WindowMatches matchOpenWindows(const std::vector<RunIdentity>& keys) {
+static WindowMatches matchOpenWindows(const std::vector<RunIdentity>& keys,
+                                      TaskbarAppResolver* resolver) {
     WindowMatches result;
     if (keys.empty())
         return result;
@@ -4904,6 +4989,8 @@ static WindowMatches matchOpenWindows(const std::vector<RunIdentity>& keys) {
             if (!inserted && !equal(it->second, key.id))
                 sharedPaths.insert(key.exe);
         }
+    const bool resolveWindowIds = resolver && std::any_of(
+        keys.begin(), keys.end(), [](const RunIdentity& key) { return !key.id.empty(); });
     std::map<DWORD, ProcessIdentity> processes;
     auto process = [&](DWORD pid) -> const ProcessIdentity& {
         auto [it, inserted] = processes.try_emplace(pid);
@@ -4917,18 +5004,28 @@ static WindowMatches matchOpenWindows(const std::vector<RunIdentity>& keys) {
         if (!pid)
             continue;
         const auto& owner = process(pid);
-        auto id = explicitWindowId(w);
-        if (id.empty())
-            id = owner.id;
-        if (id.empty())
+        auto publishedId = explicitWindowId(w);
+        if (publishedId.empty())
             if (HWND child = FindWindowExW(
                     w, nullptr, L"Windows.UI.Core.CoreWindow", nullptr)) {
                 DWORD childPid = 0;
                 GetWindowThreadProcessId(child, &childPid);
                 if (childPid)
-                    id = process(childPid).id;
+                    publishedId = process(childPid).id;
             }
+        wstring shellId;
+        if (publishedId.empty() && resolveWindowIds) {
+            PWSTR value = nullptr;
+            HRESULT hr = resolver->GetAppIDForWindow(w, &value, nullptr, nullptr, nullptr);
+            shellId = takeShellAppId(hr, value);
+        }
+        if (publishedId.empty())
+            publishedId = owner.id;
+        const auto& effectiveId = shellId.empty() ? publishedId : shellId;
         for (const auto& key : keys) {
+            // A plain executable with no app ID keeps its existing path-matching
+            // rules regardless of which other apps are present in this folder.
+            const auto& id = key.id.empty() ? publishedId : effectiveId;
             bool idMatch = !id.empty() && !key.id.empty() && equal(id, key.id);
             bool pathMatch =
                 !key.exe.empty() && equal(key.exe, owner.exe) &&
@@ -4962,6 +5059,7 @@ static uint64_t windowSequence = 0;
 static void runningWorker() {
     auto& worker = *windowScanner;
     auto init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    auto resolver = SUCCEEDED(init) ? createTaskbarAppResolver() : com_ptr<TaskbarAppResolver>{};
     std::shared_ptr<const std::vector<App>> cached;
     std::vector<RunIdentity> keys;
     for (;;) {
@@ -4987,10 +5085,10 @@ static void runningWorker() {
             if (cached != job.apps) {
                 keys.clear();
                 for (const auto& a : *job.apps)
-                    keys.push_back(runningIdentity(a));
+                    keys.push_back(runningIdentity(a, resolver.get()));
                 cached = job.apps;
             }
-            result = matchOpenWindows(keys);
+            result = matchOpenWindows(keys, resolver.get());
         } catch (...) {
             cached.reset();
         }
@@ -5011,6 +5109,7 @@ static void runningWorker() {
             PostMessageW(job.notify, kRunningReady, WPARAM(job.request), 0);
         }
     }
+    resolver = nullptr;
     if (SUCCEEDED(init))
         CoUninitialize();
 }
@@ -5152,8 +5251,11 @@ static void openFromFolder(const App& app, std::vector<AppWindow> matches) {
         target = ref.window;
     if (IsIconic(ref.window))
         ShowWindowAsync(ref.window, SW_RESTORE);
+    // A non-animated dismissal hides the foreground panel immediately. Request
+    // activation while Explorer still owns the user's click.
+    BOOL activated = SetForegroundWindow(target);
     dismissPanel();
-    if (!SetForegroundWindow(target)) {
+    if (!activated) {
         FLASHWINFO flash{sizeof(flash), target, FLASHW_TRAY, 2, 0};
         FlashWindowEx(&flash);
     }
