@@ -15,7 +15,7 @@
 
 Displays the real-time battery percentage of connected Bluetooth devices (headphones, mice, keyboards, and game controllers) on the taskbar or other screen positions on Windows 11.
 
-![Bluetooth Battery Widget](https://github.com/user-attachments/assets/8b2504ff-46f5-4542-9646-6808d24684eb)
+![Bluetooth Battery Widget](https://github.com/alysonsb/windhawk-mods/blob/main/bt-battery-taskbar-widget.jpg.png)
 
 - **Real-time detection**: Updates automatically as soon as a device connects or disconnects.
 - **Connection animation**: Displays an animated Liquid Glass card when a peripheral connects.
