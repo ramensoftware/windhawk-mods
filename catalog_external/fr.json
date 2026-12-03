@@ -820,6 +820,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
+    "explorer-video-scrubber": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796307087463,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796307087463,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "HeyOkay",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lcomctl32 -lgdi32 -lshlwapi -lshell32 -lpsapi -lruntimeobject -lwindowscodecs",
+        "description": "Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.",
+        "github": "https://github.com/HeyOkay",
+        "homepage": "https://github.com/HeyOkay/ExplorerVideoScrubber",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Video Scrubber",
+        "version": "0.2.7"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8242",
+      "source": {
+        "sha256": "b976bea63bffb9e7cb0eb39825819524581d7f0a9c2ff8b075ebff5cbd4c2c71",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/aefd7e4f577535d381dd10c5a939d6250a8caa0d/mods/explorer-video-scrubber.wh.cpp"
+      }
+    },
     "fast-wallpaper-switcher": {
       "details": {
         "defaultSorting": 18,
@@ -1334,7 +1367,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796123461641,
+        "updated": 1796307087463,
         "users": 1
       },
       "metadata": {
@@ -1352,7 +1385,7 @@
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8193",
       "source": {
         "sha256": "551323037ce4d5e781fb08f18fc8a32dd9b958f23551b153f07bbf4d1c52394e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/16532b401093e8db716c4928f2cbcf2b8b71b914/mods/power-plans-tray.wh.cpp"
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cd1e112ba7a15648d502674e86d460a2fe6fbe3b/mods/power-plans-tray.wh.cpp"
       }
     },
     "quick-settings-extra-dim": {
@@ -1774,7 +1807,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796129287413,
+        "updated": 1796307087463,
         "users": 1
       },
       "metadata": {
@@ -1783,7 +1816,7 @@
         ],
         "author": "mamt104",
         "compilerOptions": "-lole32 -loleaut32 -loleacc -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ldwmapi -lmsimg32 -ladvapi32",
-        "description": "Regroupez vos applications dans des dossiers sur la barre des tâches de Windows 11. Ouvrez un dossier et cliquez sur une application pour la lancer.",
+        "description": "Regroupez vos applications dans la barre des tâches de Windows 11. Glissez un dossier entre les applications ou placez vos dossiers à côté de Démarrer.",
         "github": "https://github.com/mamt104",
         "include": [
           "explorer.exe",
@@ -1792,17 +1825,17 @@
           "ShellAppRuntime.exe"
         ],
         "license": "MIT",
-        "name": "Dossiers dans la barre des tâches",
-        "version": "1.0"
+        "name": "Taskbar Stacks – Dossiers d’applications",
+        "version": "1.0.16"
       },
       "metadataEnglish": {
-        "description": "Group apps in folders on your Windows 11 taskbar. Click a folder to see and open its apps.",
-        "name": "Windows 11 Taskbar Folders"
+        "description": "Keep apps together in a folder on your Windows 11 taskbar. Drag the folder between app buttons or keep your folders beside Start.",
+        "name": "Taskbar Stacks – App Folders"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7969",
       "source": {
-        "sha256": "474bf193b5c0657d357ccda292e699876583bcc2c17a843ef2ecf2ae185d08fe",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1d678294d130beeb3295f40baf5023537bb5b335/mods/taskbar-folders-xaml.wh.cpp"
+        "sha256": "0665d6eb76e86025053da657a9ab3a319787fe9528cb67a9f979c937a16ca54f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/935f23a259503f3dd3e70e725dcad115ab307629/mods/taskbar-folders-xaml.wh.cpp"
       }
     },
     "taskbar-keyboard-layout-flag": {

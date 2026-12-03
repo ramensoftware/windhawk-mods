@@ -7495,7 +7495,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 4, 3, 104],
         "ratingUsers": 111,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": -0.31041417532443377,
         "updated": 1787310131000,
         "users": 3229
@@ -24950,7 +24950,7 @@
         "ratingUsers": 4,
         "reviews": 1,
         "trendingSorting": 0.5050246596317386,
-        "updated": 1789850256000,
+        "updated": 1796306595000,
         "users": 342
       },
       "metadata": {
@@ -24965,7 +24965,7 @@
           "explorer.exe"
         ],
         "name": "Windows 7 Classic AutoPlay Dialog Restorer",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "win7-command-bar": {

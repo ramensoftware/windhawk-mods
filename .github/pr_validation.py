@@ -1880,6 +1880,7 @@ def validate_specific_keywords(path: Path, mod_source: str):
     # fmt: off
     keyword_patterns = [
         (r'\bInternalWh', 'InternalWh', 'Avoid using internal API unless absolutely necessary'),
+        (r'\bWindhawkUtils\s*::\s*detail\b', 'WindhawkUtils::detail', 'Internal implementation details of `windhawk_utils.h` may change without notice'),
         (r'\bWH_EDITING\b', 'WH_EDITING', 'Avoid using WH_EDITING unless absolutely necessary'),
         (r'\bWH_MOD\b', 'WH_MOD', 'Avoid using WH_MOD unless absolutely necessary'),
         (r'(^|,)\s*GWL_WNDPROC\b', 'GWL_WNDPROC', '`WindhawkUtils::SetWindowSubclassFromAnyThread` is usually preferred for subclassing'),

@@ -2,12 +2,26 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-03T09:03:27.000Z</updated>
+    <updated>2026-12-03T14:03:15.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 7 Classic AutoPlay Dialog Restorer 1.2.0]]></title>
+        <id>https://windhawk.net/mods/win7-classic-autoplay-restorer#3d190477b9894acb084f4d0a5dc0f2563713d017</id>
+        <link href="https://windhawk.net/mods/win7-classic-autoplay-restorer"/>
+        <updated>2026-12-03T14:03:15.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed a graphic defect where the system drive (C:) icon was incorrectly replaced by a generic disk icon (https://github.com/ramensoftware/windhawk-mods/issues/8246)</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Keyboard Wheel 1.4.0]]></title>
         <id>https://windhawk.net/mods/keyboard-wheel#deac6fcad438960cadf3987e7b932f508400f5ab</id>
@@ -697,52 +711,6 @@ The language can follow the Windows UI language or be set to a specific locale.<
         <author>
             <name>jayll1303</name>
             <uri>https://github.com/jayll1303</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Top Bar for Windows 1.5.0]]></title>
-        <id>https://windhawk.net/mods/windhawk-topbar#7b8f1898d18076a7a325bf21d0f415ec0c49792d</id>
-        <link href="https://windhawk.net/mods/windhawk-topbar"/>
-        <updated>2026-12-02T09:03:19.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Addition:</strong></p>
-<ul>
-<li>Added <strong>Windows 10</strong> support (1809+).</li>
-<li>Added <strong>Smart Auto-Hide</strong> mode, which automatically hides the TopBar whenever a window overlaps or maximizes into the bar's region and brings it back once clear.</li>
-<li>Added Light Mode, and Dark Mode support with a Custom option dedicated for custom font coloring and tinting.</li>
-<li>Added a <strong>System Optimizer</strong> button and flyout with RAM cleaning, CPU optimization, Temporary files cleanup, and a high usage apps list with End Task.</li>
-<li>Added a <strong>SpeedTest</strong> button and flyout with a live gauge powered by Cloudflare SpeedTest (ping, jitter, download, and upload).</li>
-<li>Added a <strong>Network Monitor</strong> button showing live upload and download speeds, with options to show or hide upload/download rows individually.</li>
-<li>Added <strong>Notification Popups</strong> showing  notifications content, buttons, and reply option, with customizations.</li>
-<li>Added a <strong>Wallpaper Picker</strong> button and flyout to browse and apply wallpapers directly from a chosen folder.</li>
-<li>Added an <strong>About This PC</strong> window(to show system specifications), a <strong>Search bar</strong> inside Top Bar Settings, and an <strong>Energy Saver</strong> toggle in Control Center(now interactive directly from flyout).</li>
-<li>Added a <strong>Virtual Desktops</strong> button and switcher flyout with a desktop number badge.</li>
-<li>Added <strong>Pinned System Tray Icons</strong>, letting you pin tray icons directly onto the TopBar.</li>
-<li>Added a customization for Tray flyout: Grid/List layout options and custom icon ordering inside the Tray flyout.</li>
-<li>Added a Ethernet Button, and flyout.</li>
-<li>Added <strong>Global Blur Saturation</strong> and <strong>Font Bold Intensity</strong> controls.</li>
-<li>Added <strong>Pinned Task Apps</strong> and <strong>Task Overflow</strong> support to the Task List, with active-window indicator pills and customizable task label rules.</li>
-<li>Added a <strong>Disk</strong> tab and tile to the Resource Monitor flyout with drive selector, read and write speed, response time, and drive info, AND CPU/GPU temperature and power readings.</li>
-<li>Added Click-through support for empty areas of topbar with no backgrounds.</li>
-<li>Added Battery percentage monitor for Bluetooth devices.</li>
-<li>Many other Minor Updates.</li>
-</ul>
-<p><strong>Updates:</strong></p>
-<ul>
-<li>Removed the DWM Shadow Backdrop from all flyouts, and top bar!</li>
-<li>Updated the whole UI of the Top Bar, and Flyouts to match Windows 11 Fluent UI.</li>
-<li>Added Expand/Unexpand Animations to Flyouts</li>
-<li>Increased Flyouts' opening speed, and responsiveness.</li>
-<li>Improved the Styling support by adding CommonStates Styling for content presenters.</li>
-<li>Improved <strong>WindhawkBlur</strong> styling in Themes and Control Styles.</li>
-<li>Improved Corners Rounding to make it smooth.</li>
-<li>Improved the Top Bar Settings App UI, behaviour, and added a search box in it.</li>
-<li>Many other improvements!</li>
-<li>Updated all themes (<strong>OS27 GoldenGate</strong>, <strong>Midnight Neon</strong>, <strong>Neon Blue</strong>, and <strong>Neon Blue (Island)</strong>)</li>
-</ul>
-]]></content>
-        <author>
-            <name>WasiXGamer</name>
-            <uri>https://github.com/wasixgamer</uri>
         </author>
     </entry>
 </feed>
