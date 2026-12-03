@@ -248,6 +248,7 @@ You can contribute to the mod development by opening a pull request [here](https
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.Management.Deployment.h>
+#include <winrt/Windows.Storage.h>
 #include <comutil.h>
 #include <shldisp.h>
 #include <gdiplus.h>
@@ -1077,7 +1078,20 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                             continue;
                         }
 
-                        winrt::hstring installed_path_hstr = package.InstalledPath();
+                        winrt::hstring installed_path_hstr;
+
+                        try {
+                            installed_path_hstr = package.InstalledPath();
+                        } catch (const winrt::hresult_error&) {
+                            if (auto location = package.InstalledLocation()) {
+                                installed_path_hstr = location.Path();
+                            }
+                        }
+
+                        if (installed_path_hstr.empty()) {
+                            continue;
+                        }
+
                         std::wstring installed_path(installed_path_hstr.c_str(), installed_path_hstr.size());
 
                         if (!std::filesystem::exists(std::filesystem::path(installed_path) / L"AppxManifest.xml", error_code)) {
