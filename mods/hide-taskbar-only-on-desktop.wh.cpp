@@ -4,11 +4,17 @@
 // @description     Per-display taskbar positioning, desktop hiding, and optional maximized-window hiding
 // @version         8.5.0
 // @author          Sahil Dashoni
+// @license         GPL-3.0-only
 // @github          https://github.com/Sahil-Dashoni
 // @include         windhawk.exe
 // @include         explorer.exe
 // @compilerOptions -ldwmapi -luuid
 // ==/WindhawkMod==
+
+// Explorer positioning incorporates techniques from m417z's Taskbar on top
+// for Windows 11 and Vertical Taskbar for Windows 11, published under GPLv3.
+// https://github.com/m417z/my-windhawk-mods
+// License text: https://www.gnu.org/licenses/gpl-3.0.html
 
 // ==WindhawkModReadme==
 /*
@@ -31,6 +37,23 @@ on its own, or hide the taskbar when an app is maximized.
 ### Single Display
 
 ![Single Display](https://raw.githubusercontent.com/Sahil-Dashoni/Hide-Taskbar-Only-on-Desktop-Windhawk-Mod/refs/heads/main/Assets/single-display.gif)
+
+### Example layout
+
+With **Display 1** docked at the bottom, **Display 2** docked on the right,
+and maximized hiding enabled only for Display 2, Display 1 keeps its taskbar visible while Display 2 gives the app
+the full work area.
+
+```text
+Display 1 · windowed app      Display 2 · maximized app
+┌──────────────────────┐      ┌────────────────────────┐
+│                      │      │                        │
+│      App window      │      │ App fills the display  │ ← hover here
+│                      │      │                        │   to reveal
+├──────────────────────┤      │                        │   the taskbar
+│       Taskbar        │      │                        │
+└──────────────────────┘      └────────────────────────┘
+```
 
 ## Settings
 
@@ -99,6 +122,30 @@ When the **Windows Animations** Windhawk mod is present, the mod recognizes
 its animation windows during app transitions. For example, when an app closes
 on one display, the mod filters temporary animation and shell windows to help keep
 the taskbar on another desktop-only display hidden.
+
+## Compatibility and recovery
+
+**Positioning.** Taskbar on top for Windows 11 and Vertical Taskbar for Windows
+11 use the same Explorer layout hooks. Use one mod to control placement. Here,
+each secondary display can use its own edge, and the same monitor mapping
+controls placement, desktop hiding, and hover. [Taskbar on top](https://windhawk.net/mods/taskbar-on-top) · [Vertical Taskbar](https://windhawk.net/mods/taskbar-vertical)
+
+**Visibility.** Taskbar auto-hide when maximized controls Windows auto-hide.
+Taskbar auto-hide per monitor also changes how Explorer calculates work areas.
+Use one mod to manage this behavior on a given display. This mod hides by
+transparency and lets you choose separate displays for desktop and maximized
+hiding. Leave native auto-hide off to use these visibility rules. [Taskbar
+auto-hide when maximized](https://windhawk.net/mods/taskbar-auto-hide-when-maximized) · [Taskbar auto-hide per monitor](https://windhawk.net/mods/taskbar-auto-hide-per-monitor)
+
+A visible taskbar can cover the edge of a snapped window or a background
+maximized window on a display with expanded work areas. Explorer keeps its
+normal work area on builds where the mod cannot refresh it reliably.
+
+**Transparency and recovery.** Taskbar Fade and other mods that change taskbar
+opacity can overwrite the visibility set by this mod. Flashing buttons and
+notification icons are invisible while the taskbar is transparent. If the
+tool process stops and leaves a taskbar hidden, disable and re-enable this mod
+in Windhawk. Restarting Windows Explorer also recreates the taskbar. [Taskbar Fade](https://windhawk.net/mods/taskbar-fade)
 */
 // ==/WindhawkModReadme==
 // ==WindhawkModSettings==
@@ -1662,7 +1709,7 @@ void RefreshNativeAutoHideState() {
 
 bool ShouldHideTaskbar(const TaskbarMonitorState& state) {
     return
-        state.hwnd && state.monitor && (ShouldHideMonitor(state) || HideMaximizedOnSlot(state.monitorNumber)) &&
+        !g_settings.positionOnly && state.hwnd && state.monitor && (ShouldHideMonitor(state) || HideMaximizedOnSlot(state.monitorNumber)) &&
         GetTaskbarHoverRect(state.hwnd, state.monitor, nullptr) &&
         !g_nativeAutoHideEnabled;
 }
@@ -1762,7 +1809,7 @@ bool GetTaskbarHoverRect(HWND taskbar, HMONITOR monitor, RECT* zone) {
         if (edge != ABE_LEFT && edge != ABE_RIGHT) break;
         if (width >= (screen.right - screen.left) / 2 ||
             (edge == ABE_LEFT ? clipped.left - screen.left : screen.right - clipped.right) > tolerance)
-            return false; // Restore a hidden tray whose window has left its configured side.
+            break; // Use the observed edge when Explorer uses another layout.
         RECT strip = screen;
         if (edge == ABE_LEFT) strip.right = (std::min)(screen.right, clipped.right + margin);
         else strip.left = (std::max)(screen.left, clipped.left - margin);
@@ -3213,6 +3260,16 @@ DWORD WINAPI WorkerThread(LPVOID) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     MSG msg = {};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    if (g_settings.positionOnly) {
+        // Keep the tool host alive without installing visibility hooks or sampling the cursor.
+        InterlockedExchange(&g_workerInitializationResult, 1);
+        SetEvent(g_workerReadyEvent);
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        return 0;
+    }
     if (!CreateWorkerMessageWindow()) {
         Wh_Log(L"Failed to create worker message window");
         InterlockedExchange(&g_workerInitializationResult, -1);
@@ -3396,10 +3453,6 @@ void LoadSettings() {
 }
 
 BOOL WhTool_ModInit() {
-    if (Wh_GetIntSetting(L"positionOnly")) {
-        RestoreAllTaskbars();
-        return TRUE;
-    }
     LoadSettings();
     RefreshNativeAutoHideState();
     RestoreAllTaskbars();
@@ -3435,6 +3488,7 @@ BOOL WhTool_ModInit() {
         SafeCloseHandle(g_workerReadyEvent);
         return FALSE;
     }
+    if (g_settings.positionOnly) return TRUE;
     g_cursorStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_cursorStopEvent) {
         Wh_Log(L"CreateEvent for cursor sampler failed");
@@ -3452,14 +3506,14 @@ BOOL WhTool_ModInit() {
 }
 
 void WhTool_ModSettingsChanged() {
-    if (Wh_GetIntSetting(L"positionOnly")) {
-        if (g_workerThread) WhTool_ModUninit();
+    const bool positionOnly = Wh_GetIntSetting(L"positionOnly") != 0;
+    const bool workerIsIdle = g_cursorThread == nullptr;
+    if (!g_workerThread || positionOnly != workerIsIdle) {
+        WhTool_ModUninit();
+        if (!WhTool_ModInit()) Wh_Log(L"Could not restart the taskbar worker");
         return;
     }
-    if (!g_workerThread) {
-        if (!WhTool_ModInit()) Wh_Log(L"Visibility worker could not restart");
-        return;
-    }
+    if (positionOnly) return;
     InterlockedExchange(&g_settingsReloadPending, 1);
     if (g_workerThread &&
         !PostThreadMessageW(g_workerThreadId, WM_APP_SETTINGS, 0, 0)) {
@@ -3539,8 +3593,18 @@ void WhTool_ModUninit() {
     InterlockedExchange(&g_settingsReloadPending, 0);
 }
 ////////////////////////////////////////////////////////////////////////////////
-// Dedicated Windhawk tool process for visibility and cursor tracking.
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
@@ -3613,6 +3677,7 @@ HMONITOR PrimaryMonitor() {
 
 void (WINAPI* primaryLoad)(void*);
 void WINAPI PrimaryLoadHook(void* tray) {
+    if (!positioningReady) return primaryLoad(tray);
     const int previous = trayReadEdge;
     trayReadEdge = PositionForMonitor(PrimaryMonitor());
     if (trayReadEdge >= 0) primaryOverrideApplied = true;
@@ -3643,9 +3708,24 @@ bool UseExpandedArea(HMONITOR monitor) {
     return index >= 0 && HideMaximizedOnSlot(slots[index]);
 }
 
+void* WorkAreaInterface();
+std::atomic<void*> workAreaOwner;
+std::atomic<bool> triedWorkAreaLookup;
+
+void* ResolveWorkAreaOwner(bool retry) {
+    // c_trayStatic is an Explorer singleton. Keep the validated subobject
+    // for restoration, and retry a failed lookup on explicit refresh.
+    void* owner = workAreaOwner.load();
+    if (!owner && (!triedWorkAreaLookup.exchange(true) || retry)) {
+        owner = WorkAreaInterface();
+        if (owner) workAreaOwner.store(owner);
+    }
+    return owner;
+}
+
 int WINAPI RecalcAreaHook(void* tray, HMONITOR monitor, RECT* area) {
     bool previous = calculatingExpandedArea;
-    calculatingExpandedArea = UseExpandedArea(monitor);
+    calculatingExpandedArea = UseExpandedArea(monitor) && ResolveWorkAreaOwner(false);
     int result = recalcArea(tray, monitor, area);
     calculatingExpandedArea = previous;
     return result;
@@ -3697,8 +3777,8 @@ void RefreshWorkAreas() {
 
 LRESULT (WINAPI* primaryProc)(void*, HWND, UINT, WPARAM, LPARAM, bool*);
 LRESULT WINAPI PrimaryProcHook(void* tray, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, bool* handled) {
-    if (refreshAreasMessage && msg == refreshAreasMessage) {
-        if (void* owner = WorkAreaInterface()) {
+    if (nativeAreasReady && msg == refreshAreasMessage) {
+        if (void* owner = ResolveWorkAreaOwner(true)) {
             recalcAllAreas(owner);
         } else {
             Wh_Log(L"Native work-area refresh unavailable for this Explorer build");
@@ -3744,6 +3824,7 @@ void FinishPendingSecondaryLoad(void* tray, HMONITOR monitor) {
 
 LRESULT (WINAPI* secondaryProc)(void*, HWND, UINT, WPARAM, LPARAM);
 LRESULT WINAPI SecondaryProcHook(void* tray, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (!positioningReady) return secondaryProc(tray, hwnd, msg, wp, lp);
     HWND previous = secondaryWindow;
     void* previousTray = currentSecondaryTray;
     secondaryWindow = hwnd;
@@ -3821,6 +3902,7 @@ HMONITOR MonitorForSecondaryTray(void* tray) {
 
 void (WINAPI* initSecondaryHost)(void*, void*);
 void WINAPI InitSecondaryHostHook(void* tray, void* model) {
+    if (!positioningReady) return initSecondaryHost(tray, model);
     HMONITOR previous = secondaryLayoutMonitor;
     bool wasCreating = creatingSecondaryHost;
     creatingSecondaryHost = true;
@@ -3835,6 +3917,7 @@ void WINAPI InitSecondaryHostHook(void* tray, void* model) {
 }
 
 HRESULT WINAPI SecondaryLoadHook(void* tray) {
+    if (!positioningReady) return secondaryLoad(tray);
     int previous = trayReadEdge;
     HMONITOR monitor = MonitorForSecondaryTray(tray);
     int slot = 0;
@@ -3900,6 +3983,7 @@ LSTATUS WINAPI ReadValueHook(HKEY key, LPCWSTR subkey, LPCWSTR name, DWORD flags
 // through the task-list site so secondary monitors can use different edges.
 void* (WINAPI* constructSettings)(void*, void*, IUnknown*);
 void* WINAPI ConstructSettingsHook(void* self, void* host, IUnknown* site) {
+    if (!positioningReady) return constructSettings(self, host, site);
     {
         std::lock_guard lock(positionMutex);
         settingsWindows.erase(self);
@@ -3921,6 +4005,7 @@ void* WINAPI ConstructSettingsHook(void* self, void* host, IUnknown* site) {
 
 int (WINAPI* layoutLocation)(void*);
 int WINAPI LayoutLocationHook(void* self) {
+    if (!positioningReady) return layoutLocation(self);
     TaskbarLayoutSite site{};
     {
         std::lock_guard lock(positionMutex);
@@ -3952,21 +4037,54 @@ bool HasPositionOverrides() {
     return false;
 }
 
+int WindowsTaskbarEdge() {
+    DWORD stored = ABE_BOTTOM, bytes = sizeof(stored);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+            LR"(SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced)",
+            L"TaskbarLocation", RRF_RT_REG_DWORD, nullptr, &stored, &bytes) != ERROR_SUCCESS ||
+        stored > ABE_BOTTOM) return ABE_BOTTOM;
+    return static_cast<int>(stored);
+}
+
+bool SecondaryRebuildNeeded(int defaultEdge, int primaryEdge) {
+    HWND hwnd = nullptr;
+    while ((hwnd = FindWindowExW(nullptr, hwnd, L"Shell_SecondaryTrayWnd", nullptr))) {
+        HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
+        RECT rect{};
+        if (!monitor || !GetWindowRect(hwnd, &rect) || IsRectEmpty(&rect)) return true;
+        int edge = PositionForMonitor(monitor);
+        if (edge < 0) edge = defaultEdge;
+        const bool vertical = edge == ABE_LEFT || edge == ABE_RIGHT;
+        if (vertical != (rect.bottom - rect.top > rect.right - rect.left)) return true;
+        // A XAML settings object created before our hooks were installed
+        // has no monitor binding. Recreate it once if its edge must differ.
+        if (edge != primaryEdge) {
+            std::lock_guard lock(positionMutex);
+            const bool bound = std::any_of(settingsWindows.begin(), settingsWindows.end(),
+                [&](const auto& entry) {
+                    const auto& site = entry.second;
+                    if (site.root == hwnd || site.secondaryMonitor == monitor) return true;
+                    auto binding = secondaryBindings.find(site.owner);
+                    return binding != secondaryBindings.end() && binding->second.monitor == monitor;
+                });
+            if (!bound) return true;
+        }
+    }
+    return false;
+}
+
 void RefreshNativePositions() {
     if (!positioningReady) return;
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     DWORD pid = 0;
     DWORD trayThread = GetWindowThreadProcessId(tray, &pid);
     if (!tray || pid != GetCurrentProcessId()) return;
+    const int defaultEdge = WindowsTaskbarEdge();
     int edge = PositionForMonitor(PrimaryMonitor());
+    const bool rebuildSecondary = SecondaryRebuildNeeded(defaultEdge, edge < 0 ? defaultEdge : edge);
     if (edge >= 0 || primaryOverrideApplied.load()) {
         if (edge < 0) {
-            DWORD stored = ABE_BOTTOM, bytes = sizeof(stored);
-            if (RegGetValueW(HKEY_CURRENT_USER,
-                    LR"(SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced)",
-                    L"TaskbarLocation", RRF_RT_REG_DWORD, nullptr, &stored, &bytes) != ERROR_SUCCESS ||
-                stored > ABE_BOTTOM) stored = ABE_BOTTOM;
-            edge = static_cast<int>(stored);
+            edge = defaultEdge;
             primaryOverrideApplied = false;
         } else {
             primaryOverrideApplied = true;
@@ -3976,7 +4094,7 @@ void RefreshNativePositions() {
     // Horizontal/vertical secondary layout is chosen at creation time.
     // Temporarily report the multi-monitor setting as off inside Explorer
     // during this reload. The next reload reads the user's actual value.
-    if (FindWindowW(L"Shell_SecondaryTrayWnd", nullptr)) {
+    if (rebuildSecondary) {
         rebuildingSecondaryTaskbars = true;
         SendMessageTimeoutW(tray, WM_SETTINGCHANGE, 0,
             reinterpret_cast<LPARAM>(L"TraySettings"), SMTO_ABORTIFHUNG, 2000, nullptr);
@@ -3992,7 +4110,7 @@ void RefreshNativePositions() {
 
 BOOL PositioningInit() {
     ReloadPositions();
-    // Install the hooks even when the first override will be added later.
+    if (!HasPositionOverrides() && !(g_settings.hideWhenMaximized && !g_settings.positionOnly)) return FALSE;
     HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) return FALSE;
     finishSecondaryMessage = RegisterWindowMessageW(L"Windhawk.SecondaryPosition." WH_MOD_ID);
@@ -4003,49 +4121,45 @@ BOOL PositioningInit() {
         {{LR"(public: virtual void __cdecl CTray::RecomputeAllWorkareas(void))"}, &recalcAllAreas},
         {{LR"(struct CTrayStatic c_trayStatic)"}, &trayStatic},
     };
-    // taskbar.dll
-    WindhawkUtils::SYMBOL_HOOK areaTray[] = {
-        {{LR"(public: virtual unsigned int __cdecl TrayUI::GetAutoHideFlags(void))"}, &autoHideFlags, AutoHideFlagsHook, true},
-        {{LR"(public: virtual __int64 __cdecl TrayUI::WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64,bool *))"}, &primaryProc, PrimaryProcHook, true},
-    };
-    bool dispatchReady = WindhawkUtils::HookSymbols(module, areaTray, ARRAYSIZE(areaTray));
-    nativeAreasReady = dispatchReady && primaryProc && autoHideFlags && refreshAreasMessage &&
-        WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), areaShell, ARRAYSIZE(areaShell));
-    if (!nativeAreasReady) Wh_Log(L"Native maximized work-area support unavailable");
+
     // Older builds have the legacy sizing overloads. Transitional builds expose a feature switch.
     void* legacyVerify = nullptr;
     void* legacySizing = nullptr;
     void* featureImpl = nullptr;
     bool (WINAPI* featureEnabled)(void*, int) = nullptr;
-    // taskbar.dll
-    WindhawkUtils::SYMBOL_HOOK probe[] = {
+
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
+        {{LR"(public: virtual unsigned int __cdecl TrayUI::GetAutoHideFlags(void))"}, &autoHideFlags, AutoHideFlagsHook, true},
+        {{LR"(public: virtual __int64 __cdecl TrayUI::WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64,bool *))"}, &primaryProc, PrimaryProcHook, true},
         {{LR"(public: virtual void __cdecl TrayUI::VerifySize(bool,bool))"}, &legacyVerify, nullptr, true},
         {{LR"(public: int __cdecl TrayUI::_HandleSizing(unsigned __int64,struct tagRECT *,unsigned int,bool))"}, &legacySizing, nullptr, true},
         {{LR"(class wil::details::FeatureImpl<struct __WilFeatureTraits_Feature_59213768> `private: static class wil::details::FeatureImpl<struct __WilFeatureTraits_Feature_59213768> & __cdecl wil::Feature<struct __WilFeatureTraits_Feature_59213768>::GetImpl(void)'::`2'::impl)",
           LR"(class wil::details::FeatureImpl<struct __WilExternalFeatureTraits_Feature_59213768> `private: static class wil::details::FeatureImpl<struct __WilExternalFeatureTraits_Feature_59213768> & __cdecl wil::Feature<struct __WilExternalFeatureTraits_Feature_59213768>::GetImpl(void)'::`2'::impl)"}, &featureImpl, nullptr, true},
         {{LR"(public: bool __cdecl wil::details::FeatureImpl<struct __WilFeatureTraits_Feature_59213768>::__private_IsEnabled(enum wil::ReportingKind))",
-          LR"(public: bool __cdecl wil::details::FeatureImpl<struct __WilExternalFeatureTraits_Feature_59213768>::__private_IsEnabled(enum wil::ReportingKind))"}, &featureEnabled, nullptr, true}
-    };
-    if (!WindhawkUtils::HookSymbols(module, probe, ARRAYSIZE(probe)) ||
-        ((featureImpl || featureEnabled) ? !(featureImpl && featureEnabled && featureEnabled(featureImpl, 0)) : (legacyVerify || legacySizing))) {
-        Wh_Log(L"Native four-edge layout unavailable; skipping positioning");
-        return nativeAreasReady;
-    }
-    // taskbar.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {{LR"(public: virtual struct HMONITOR__ * __cdecl CSecondaryTray::GetMonitor(void))"}, &secondaryMonitor},
+          LR"(public: bool __cdecl wil::details::FeatureImpl<struct __WilExternalFeatureTraits_Feature_59213768>::__private_IsEnabled(enum wil::ReportingKind))"}, &featureEnabled, nullptr, true},
+        {{LR"(public: virtual struct HMONITOR__ * __cdecl CSecondaryTray::GetMonitor(void))"}, &secondaryMonitor, nullptr, true},
         {{LR"(public: virtual struct HWND__ * __cdecl CSecondaryTray::GetTrayWindow(void))"}, &secondaryTrayWindow, nullptr, true},
         {{LR"(public: virtual void __cdecl CSecondaryTray::InitModelAndHost(struct winrt::WindowsUdk::UI::Shell::TaskbarModel))"}, &initSecondaryHost, InitSecondaryHostHook, true},
-        {{LR"(public: void __cdecl TrayUI::_GetSaveStateAndInitRects(void))"}, &primaryLoad, PrimaryLoadHook},
-        {{LR"(private: long __cdecl CSecondaryTray::_LoadSettings(void))"}, &secondaryLoad, SecondaryLoadHook},
-        {{LR"(private: virtual __int64 __cdecl CSecondaryTray::v_WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64))"}, &secondaryProc, SecondaryProcHook},
-        {{LR"(public: __cdecl winrt::WindowsUdk::UI::Shell::implementation::TaskbarSettings::TaskbarSettings(struct ITrayComponentHost *,struct ITaskListWndSite *))"}, &constructSettings, ConstructSettingsHook},
-        {{LR"(public: enum winrt::WindowsUdk::UI::Shell::TaskbarLocation __cdecl winrt::WindowsUdk::UI::Shell::implementation::TaskbarSettings::Location(void))"}, &layoutLocation, LayoutLocationHook}
+        {{LR"(public: void __cdecl TrayUI::_GetSaveStateAndInitRects(void))"}, &primaryLoad, PrimaryLoadHook, true},
+        {{LR"(private: long __cdecl CSecondaryTray::_LoadSettings(void))"}, &secondaryLoad, SecondaryLoadHook, true},
+        {{LR"(private: virtual __int64 __cdecl CSecondaryTray::v_WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64))"}, &secondaryProc, SecondaryProcHook, true},
+        {{LR"(public: __cdecl winrt::WindowsUdk::UI::Shell::implementation::TaskbarSettings::TaskbarSettings(struct ITrayComponentHost *,struct ITaskListWndSite *))"}, &constructSettings, ConstructSettingsHook, true},
+        {{LR"(public: enum winrt::WindowsUdk::UI::Shell::TaskbarLocation __cdecl winrt::WindowsUdk::UI::Shell::implementation::TaskbarSettings::Location(void))"}, &layoutLocation, LayoutLocationHook, true}
     };
-    auto reg = GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "RegGetValueW");
-    positioningReady = reg && WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks)) &&
-        Wh_SetFunctionHook(reinterpret_cast<void*>(reg), reinterpret_cast<void*>(ReadValueHook),
-                           reinterpret_cast<void**>(&readValue));
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) return FALSE;
+    nativeAreasReady = primaryProc && autoHideFlags && refreshAreasMessage &&
+        WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), areaShell, ARRAYSIZE(areaShell));
+    if (!nativeAreasReady) Wh_Log(L"Native maximized work-area support unavailable");
+    const bool fourEdges = (featureImpl || featureEnabled)
+        ? featureImpl && featureEnabled && featureEnabled(featureImpl, 0)
+        : !legacyVerify && !legacySizing;
+    if (fourEdges && primaryProc && primaryLoad && secondaryMonitor && secondaryLoad &&
+        secondaryProc && constructSettings && layoutLocation && finishSecondaryMessage) {
+        auto reg = reinterpret_cast<decltype(&RegGetValueW)>(
+            GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "RegGetValueW"));
+        positioningReady = reg && WindhawkUtils::SetFunctionHook(reg, ReadValueHook, &readValue);
+    }
+    if (!positioningReady) Wh_Log(L"Native taskbar positioning unavailable");
     return positioningReady || nativeAreasReady;
 }
 }  // namespace
@@ -4058,7 +4172,6 @@ BOOL Wh_ModInit() {
     name = name ? name + 1 : hostPath;
     explorerHost = _wcsicmp(name, L"explorer.exe") == 0;
     if (explorerHost) return PositioningInit();
-    if (_wcsicmp(name, L"windhawk.exe") != 0) return FALSE;
     DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
         sessionId == 0) {
@@ -4113,6 +4226,10 @@ BOOL Wh_ModInit() {
             ExitProcess(1);
         }
 
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
         IMAGE_DOS_HEADER* dosHeader =
             (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
         IMAGE_NT_HEADERS* ntHeaders =
@@ -4121,11 +4238,7 @@ BOOL Wh_ModInit() {
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
         void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
 
-        if (!Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr)) {
-            Wh_Log(L"Failed to initialize the dedicated tool process entry point");
-            ExitProcess(1);
-        }
-        if (!WhTool_ModInit()) ExitProcess(1);
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
@@ -4187,9 +4300,10 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    STARTUPINFO si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
     PROCESS_INFORMATION pi;
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
@@ -4202,19 +4316,18 @@ void Wh_ModAfterInit() {
     CloseHandle(pi.hThread);
 }
 
-void Wh_ModSettingsChanged() {
+BOOL Wh_ModSettingsChanged(BOOL* reload) {
     if (explorerHost) {
         bool hadOverrides = HasPositionOverrides();
         bool areaChanged = false;
         if (ReloadPositions(&areaChanged) && (hadOverrides || HasPositionOverrides())) RefreshNativePositions();
         if (areaChanged) RefreshWorkAreas();
-        return;
+        if (!HasPositionOverrides() && !(g_settings.hideWhenMaximized && !g_settings.positionOnly))
+            *reload = TRUE;
+        return TRUE;
     }
-    if (g_isToolModProcessLauncher) {
-        return;
-    }
-
-    WhTool_ModSettingsChanged();
+    if (!g_isToolModProcessLauncher) WhTool_ModSettingsChanged();
+    return TRUE;
 }
 
 void Wh_ModBeforeUninit() {
