@@ -1307,7 +1307,6 @@ static bool DrawGlyphDW(HDC hdc, const RECT& rc, COLORREF cr, const wchar_t* gly
 
 static bool DrawGlyphDW(HDC hdc, const RECT& rc, COLORREF cr, const wchar_t* glyph, int size, float extraScale = 1.0f, float rotationDegrees = 0.0f);
 
-static const wchar_t GLYPH_DOWNLOADS[] = L"\uE896";
 
 static bool IsClassName(HWND hwnd, LPCWSTR className)
 {
@@ -1942,7 +1941,7 @@ static uint64_t ShellTextRasterGeneration()
 
 static bool ShellTextRasterUsable(HDC hdc, LONG width, LONG height)
 {
-    if (        g_shellTextRasterUnloading.load(std::memory_order_acquire) ||
+    if (g_shellTextRasterUnloading.load(std::memory_order_acquire) ||
         width <= 0 || height <= 0 || width > 2048 || height > 512 ||
         static_cast<size_t>(width) * height * 4 > ShellTextRasterCache::kMaxEntryBytes ||
         (GetLayout(hdc) & LAYOUT_RTL))
@@ -5287,21 +5286,8 @@ static bool DrawGlyphDW(HDC hdc, const RECT& rc, COLORREF cr, const wchar_t* gly
     D2D1::Matrix3x2F transform = D2D1::Matrix3x2F::Identity();
     bool hasTransform = false;
     if (extraScale != 1.0f) {
-        if (glyph[0] == GLYPH_DOWNLOADS[0]) {
-            // Downloads: squash only the Y axis, anchored at the bottom --
-            // width stays put, so it reads as the arrow landing/compressing
-            // against the tray instead of shrinking proportionally.
-            // DOWNLOADS_SQUASH_AMPLIFY keeps that landing emphasis without
-            // making the compression substantially heavier than the shared
-            // spring animation.
-            static const FLOAT DOWNLOADS_SQUASH_AMPLIFY = 1.4f;
-            FLOAT downloadsScale = 1.0f + (extraScale - 1.0f) * DOWNLOADS_SQUASH_AMPLIFY;
-            transform = transform * D2D1::Matrix3x2F::Scale(
-                D2D1::SizeF(1.0f, downloadsScale), D2D1::Point2F(w / 2.0f, h));
-        } else {
-            transform = transform * D2D1::Matrix3x2F::Scale(
-                D2D1::SizeF(extraScale, extraScale), D2D1::Point2F(w / 2.0f, h / 2.0f));
-        }
+        transform = transform * D2D1::Matrix3x2F::Scale(
+            D2D1::SizeF(extraScale, extraScale), D2D1::Point2F(w / 2.0f, h / 2.0f));
         hasTransform = true;
     }
     if (rotationDegrees != 0.0f) {
@@ -7344,6 +7330,8 @@ void Wh_ModBeforeUninit()
 
 void Wh_ModUninit()
 {
+    // GDI+ doesn't start again once the shutdowns below ran.
+    g_gdipUnloading.store(true, std::memory_order_release);
     EnumWindows(ChartMaskRemoveTop, 0);
     D2DThreadCachesClear();
     ShellTextRasterConfigure();
