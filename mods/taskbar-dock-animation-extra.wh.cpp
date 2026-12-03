@@ -2,7 +2,7 @@
 // @id                taskbar-dock-animation-extra
 // @name              Taskbar Dock Animation Extra
 // @description       Animates taskbar icons on mouse hover like in macOS (Start, Task View, and Apps only, excluding system tray)
-// @version           1.0.9
+// @version           1.1.0
 // @author            F1xBro
 // @github            https://github.com/F1xBoy
 // @include           explorer.exe
@@ -15,8 +15,6 @@
 # Taskbar Dock Animation Extra
 
 macOS-style dock wave, lift, and bounce animations for the Windows 11 taskbar — tuned so icons feel lively without dragging alert backgrounds or straying off their buttons.
-
-![Preview](https://raw.githubusercontent.com/F1xBoy/windhawk-mods/main/assets/taskbar-dock-animation-extra-preview.gif)
 
 ## What makes it different
 * **Notification lift & bounce:** icons that request attention lift and bounce even when your cursor is somewhere else on the screen.
@@ -107,8 +105,6 @@ Based on the original **Taskbar Dock Animation** concept by `@Ph0en1x-dev` and i
 #include <functional>
 #include <cmath>
 #include <cwctype>
-#include <cwctype>
-#include <string_view>
 #include <string_view>
 #include <optional>
 #include <map>
