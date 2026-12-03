@@ -3431,32 +3431,13 @@ void Wh_ModUninit() {
     // notification window a moment after navigating away. This runs on Windhawk's thread, so
     // the Explorer UI threads keep running and can release their objects meanwhile. It waits
     // until the count reaches zero: Windhawk unloads the mod with a single FreeLibrary and a
-    // pinned DLL would never be unloaded.
-    // If the shell keeps an object for longer than kUninitWaitMs (a leaked reference), waiting
-    // more would block Windhawk forever and unloading would crash Explorer the next time it
-    // calls that object. Then the DLL is pinned instead: it stays loaded until Explorer
-    // restarts, with its hooks already removed, and what live objects use is not freed.
-    const ULONGLONG kUninitWaitMs = 30000;
+    // pinned DLL would never be unloaded. The per-kind counts logged every 5 s tell which object
+    // is still alive if the wait takes long.
     ULONGLONG start = GetTickCount64();
     ULONGLONG lastLog = start;
     while (g_liveObjects > 0) {
         Sleep(50);
         ULONGLONG now = GetTickCount64();
-        if (g_liveObjects > 0 && now - start >= kUninitWaitMs) {
-            Wh_Log(L"Uninit: %ld objects still alive after %llu ms (enumerators=%ld, folders=%ld, view callbacks=%ld, notify windows=%ld, factory refs=%ld, bind data=%ld): "
-                   L"the mod stays loaded until Explorer restarts",
-                   (long)g_liveObjects.load(), now - start, (long)g_liveByKind[LK_ENUM].load(),
-                   (long)g_liveByKind[LK_FOLDER].load(), (long)g_liveByKind[LK_VIEWCB].load(),
-                   (long)g_liveByKind[LK_NOTIFYWND].load(), (long)g_liveByKind[LK_FACTORY].load(), (long)g_liveByKind[LK_BINDDATA].load());
-            HMODULE pinned = nullptr;
-            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)&Wh_ModInit, &pinned);
-            // Nothing alive reads the hive any more (the registry hooks are gone) nor the root PIDL
-            // (only the hooks used it). The notify window class, Everything64.dll and the per
-            // window states are left as they are: live views and folders may still use them.
-            FreeRootPidl();
-            CloseHive();
-            return;
-        }
         if (g_liveObjects > 0 && now - lastLog >= 5000) {
             lastLog = now;
             Wh_Log(L"Uninit: %ld objects still alive after %llu ms (enumerators=%ld, folders=%ld, view callbacks=%ld, notify windows=%ld, factory refs=%ld, bind data=%ld)",
