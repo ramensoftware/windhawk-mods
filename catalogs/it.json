@@ -7408,7 +7408,7 @@
         "ratingUsers": 11,
         "reviews": 1,
         "trendingSorting": 29.5,
-        "updated": 1795752107000,
+        "updated": 1796310045000,
         "users": 295
       },
       "metadata": {
@@ -7416,7 +7416,7 @@
           "x86-64"
         ],
         "author": "AristideBH",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -ladvapi32 -lgdi32 -lcomctl32 -lpropsys -lmsimg32",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -ladvapi32 -lgdi32 -lcomctl32 -lpropsys -lmsimg32 -ldxgi",
         "description": "Additions for File Explorer, one switch per feature: Columns (Miller columns), a details and preview pane (PDF, text, Markdown, images, video, sound), and colour labels (tags) on files and folders.",
         "donateUrl": "https://ko-fi.com/aristidebh",
         "github": "https://github.com/AristideBH",
@@ -7425,7 +7425,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Extras",
-        "version": "1.0.22"
+        "version": "1.0.24"
       }
     },
     "explorer-fast-navigation": {
@@ -19086,6 +19086,33 @@
         "version": "1.2"
       }
     },
+    "taskbar-auto-hide-system-panels": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796310038000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796310038000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Faci Labs",
+        "compilerOptions": "-luser32 -ldwmapi",
+        "description": "Keeps the auto-hidden taskbar shown while the calendar, notifications, quick settings, Widgets or another system panel is open",
+        "github": "https://github.com/FreedomPortal",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar auto-hide: stay up for system panels",
+        "version": "1.2"
+      }
+    },
     "taskbar-auto-hide-when-maximized": {
       "details": {
         "defaultSorting": 1130103,
@@ -20345,6 +20372,34 @@
         ],
         "license": "GPL-3.0-only",
         "name": "Taskbar Jump List Volume Control",
+        "version": "1.0"
+      }
+    },
+    "taskbar-keyboard-layout-flag": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796310033000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796310033000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "akiyorm",
+        "compilerOptions": "-lgdi32 -lgdiplus -luxtheme -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lversion",
+        "description": "Replaces the Windows taskbar input language and keyboard layout indicator with a country flag.",
+        "github": "https://github.com/akiyorm",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Keyboard Layout Flag",
         "version": "1.0"
       }
     },
@@ -22740,6 +22795,33 @@
         "license": "MIT",
         "name": "Tray hover expand",
         "version": "1.7.2"
+      }
+    },
+    "tray-icon-end-task": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796310051000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796310051000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "SammySco",
+        "compilerOptions": "-lshell32",
+        "description": "End the app behind a system tray icon with a modifier + middle click (Ctrl+Shift by default), including icons in the hidden icons flyout",
+        "github": "https://github.com/SammySco",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Tray icon End task",
+        "version": "1.0.0"
       }
     },
     "tray-icon-smooth": {

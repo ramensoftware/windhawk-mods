@@ -1682,37 +1682,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/14cf534db315314c0f8954750c966049036530e3/mods/taskbar-audio-media-suite.wh.cpp"
       }
     },
-    "taskbar-auto-hide-system-panels": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796220474103,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796220474103,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Faci Labs",
-        "compilerOptions": "-luser32 -ldwmapi",
-        "description": "Keeps the auto-hidden taskbar shown while the calendar, notifications, quick settings, Widgets or another system panel is open",
-        "github": "https://github.com/FreedomPortal",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Taskbar auto-hide: stay up for system panels",
-        "version": "1.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8229",
-      "source": {
-        "sha256": "68fee66ac57aab865b406fc6b0f421387d0c611a501531823de55808764ff2bb",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/86af9a1ba23e2b984571cf344997477220ee5f0d/mods/taskbar-auto-hide-system-panels.wh.cpp"
-      }
-    },
     "taskbar-edge-color-match": {
       "details": {
         "defaultSorting": 0,
@@ -1843,38 +1812,6 @@
       "source": {
         "sha256": "0665d6eb76e86025053da657a9ab3a319787fe9528cb67a9f979c937a16ca54f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/935f23a259503f3dd3e70e725dcad115ab307629/mods/taskbar-folders-xaml.wh.cpp"
-      }
-    },
-    "taskbar-keyboard-layout-flag": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1795795623555,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796223921913,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "akiyorm",
-        "compilerOptions": "-lgdi32 -lgdiplus -luxtheme -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lversion",
-        "description": "Replaces the Windows taskbar input language and keyboard layout indicator with a country flag.",
-        "github": "https://github.com/akiyorm",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Taskbar Keyboard Layout Flag",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7663",
-      "source": {
-        "sha256": "f15016991ead336d7c1f8216f26dc37c1ab809af5e6448052baf87c15aaa6542",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9632d5fbf199229074e45622cbfaa4a928dd67f2/mods/taskbar-keyboard-layout-flag.wh.cpp"
       }
     },
     "taskbar-live-hud-radar-fork": {
@@ -2179,37 +2116,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
-    "tray-icon-end-task": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1796220474103,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796220474103,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "SammySco",
-        "compilerOptions": "-lshell32",
-        "description": "End the app behind a system tray icon with a modifier + middle click (Ctrl+Shift by default), including icons in the hidden icons flyout",
-        "github": "https://github.com/SammySco",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Tray icon End task",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8243",
-      "source": {
-        "sha256": "89779956a0ac8830b73f0232093a85c7444ceb020e256961452d21fd79a67937",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a47f56a1b103ad968b60b589231cc297b4267b1b/mods/tray-icon-end-task.wh.cpp"
-      }
-    },
     "ultimate-minimize-animation": {
       "details": {
         "defaultSorting": 20,
@@ -2247,7 +2153,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795964762295,
+        "updated": 1796310417493,
         "users": 1
       },
       "metadata": {
@@ -2265,8 +2171,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7733",
       "source": {
-        "sha256": "d51317225ab6cea7eeab14e27975e1b2fab396cd64b9459d246f47b926807827",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/38fd119b55773e397468e7cb4dd69b349da7cccf/mods/virtual-desktop-wallpaper-switch.wh.cpp"
+        "sha256": "3fba8fdc35a92e00f400d157508fbd5f85d3c86090c1054639ca0d63ba3edfa8",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c533a1648584076ac7826e561396dc96e22cfa0f/mods/virtual-desktop-wallpaper-switch.wh.cpp"
       }
     },
     "vista-tray-flyouts": {

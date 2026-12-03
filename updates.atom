@@ -2,12 +2,168 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-03T14:03:15.000Z</updated>
+    <updated>2026-12-03T15:00:51.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Tray icon End task 1.0.0]]></title>
+        <id>https://windhawk.net/mods/tray-icon-end-task#6595ea3d632fe534e187246808809e65ae75d463</id>
+        <link href="https://windhawk.net/mods/tray-icon-end-task"/>
+        <updated>2026-12-03T15:00:51.000Z</updated>
+        <content type="html"><![CDATA[<h1>Tray icon End task</h1>
+<p>Hold <strong>Ctrl + Shift</strong> and middle click a system tray (notification area) icon to
+forcefully end the app that owns the icon. Icons in the hidden icons flyout
+work too. The keys can be changed in the mod settings.</p>
+<p>Plain middle clicks, and middle clicks with other keys, are passed to the app
+as usual.</p>
+<h2>Notes</h2>
+<ul>
+<li>The app is terminated immediately, without a chance to save its data.</li>
+<li>Apps running as administrator can't be ended, since explorer doesn't have the
+rights to do so. Critical system processes are always skipped.</li>
+<li>Only the process that owns the icon is ended. Some apps show their tray icon
+from a separate helper process, in which case the main app keeps running.</li>
+<li>The mod removes the app's tray icon just before ending it. Icons registered
+by GUID can't be removed this way. If an icon is left behind, hovering over
+it removes it.</li>
+<li>To try it safely first, turn on <strong>Test mode</strong>. In test mode nothing is ended,
+and the mod only logs which app it would have ended (enable debug logging in
+the mod's Advanced tab to see it).</li>
+</ul>
+<h2>How it works</h2>
+<p>When a tray icon is clicked, explorer forwards the mouse event to the window
+that registered the icon, using the icon's callback message. The mod watches
+for a forwarded middle click while the configured keys were held, which
+identifies the window, and from it the process, that owns the icon. No
+undocumented tray internals are used.</p>
+<p>Tested on Windows 11 24H2.</p>
+]]></content>
+        <author>
+            <name>SammySco</name>
+            <uri>https://github.com/SammySco</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Extras 1.0.24]]></title>
+        <id>https://windhawk.net/mods/explorer-extras#0f9cad2944cbb5fa7efd2635b8a0288bba4dc0cc</id>
+        <link href="https://windhawk.net/mods/explorer-extras"/>
+        <updated>2026-12-03T15:00:45.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed a crash when right-clicking an item in Columns with some programs' menu entries installed.</li>
+<li>Fixed Columns not being offered or restored in a new window, including This PC windows.</li>
+<li>Fixed rename in Columns from the toolbar and from the right-click menu, for one item or several.</li>
+<li>Fixed a &quot;Problem with shortcut&quot; box for shortcuts whose target is gone, and the order of groups made by a number.</li>
+<li>Added Acrylic, Mica and Mica Alt backgrounds for the Columns panel and the details pane.</li>
+<li>Added Columns to the View submenu of the right-click menu (new and classic) and Ctrl+Shift+9, and a fuller menu for a column's empty space.</li>
+<li>Added faded icons for hidden items in Columns, a notice for empty and loading columns, and device information (Windows, processor, memory, graphics) in the details pane of This PC.</li>
+</ul>
+]]></content>
+        <author>
+            <name>AristideBH</name>
+            <uri>https://github.com/AristideBH</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar auto-hide: stay up for system panels 1.2]]></title>
+        <id>https://windhawk.net/mods/taskbar-auto-hide-system-panels#16d83bb554f46d76c1293cfab446180a5d751839</id>
+        <link href="https://windhawk.net/mods/taskbar-auto-hide-system-panels"/>
+        <updated>2026-12-03T15:00:38.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar auto-hide: stay up for system panels</h1>
+<p><img src="https://raw.githubusercontent.com/FreedomPortal/asset-hosting/refs/heads/main/taskbar-auto-hide-system-panel.gif" alt="Demo"></p>
+<p>With Windows' <em>Automatically hide the taskbar</em> on, the taskbar slides away
+while you use the calendar, notifications, quick settings (Wi-Fi, volume,
+battery), Widgets or the language switcher, even though you opened them from
+the taskbar. This mod keeps the taskbar shown while one of those panels (or a
+popup of the taskbar itself) is in front or under the pointer, and lets it
+hide normally once the panel closes.</p>
+<p>Tested on Windows 11.</p>
+<h2>How it works</h2>
+<p>Explorer hides an auto-hidden taskbar from a timer. While the window in front
+(or under the pointer) belongs to one of the listed programs, the mod skips
+that timer, so the taskbar stays. Nothing else is changed and no symbols are
+needed.</p>
+<h2>Settings</h2>
+<p><strong>Panel programs:</strong> the programs that host Windows' panels, plus OneDrive's
+tray panel. Add any other tray app whose pop-up panel hides the taskbar (its
+other windows will keep the taskbar up too while in front). <strong>Panel window
+classes:</strong> panels that live inside Explorer and don't take focus, such as the
+keyboard input switcher. The defaults cover Windows 11; if a panel on your
+build still hides the taskbar, turn on Mod logs (Advanced tab): the &quot;Not kept&quot;
+line names the program and window class to add.</p>
+<p><strong>Tray apps with their own menus</strong> (Steam, WPS Office...): add their program
+to Panel programs (Task Manager &gt; Details shows the program name).</p>
+<h2>Known limits</h2>
+<ul>
+<li>The tooltips of the Wi-Fi, volume, battery and clock icons don't keep the
+taskbar shown (they only appear while you hover the taskbar anyway).</li>
+<li>Windows closes the tray overflow when a tray app's menu opens; the taskbar
+itself stays.</li>
+<li>A panel keeps only the taskbar of its own screen shown.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Faci Labs</name>
+            <uri>https://github.com/FreedomPortal</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Keyboard Layout Flag 1.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-keyboard-layout-flag#550c1e46f60191cf607a577f027cbdaf7ed3bde4</id>
+        <link href="https://windhawk.net/mods/taskbar-keyboard-layout-flag"/>
+        <updated>2026-12-03T15:00:33.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Keyboard Layout Flag</h1>
+<p>Replaces the Windows taskbar input language and keyboard layout indicator with a crisp, minimalist country flag.</p>
+<h2>Overview</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">Disabled</th>
+<th style="text-align:center">Enabled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><img src="https://i.imgur.com/eS8PeBa.png" alt="Disabled"></td>
+<td style="text-align:center"><img src="https://i.imgur.com/HYsZyxR.png" alt="Enabled"></td>
+</tr>
+</tbody>
+</table>
+<p>By default, Windows displays a two-line text abbreviation in the system tray to indicate the active input language and keyboard layout. This mod replaces that text indicator with a high-resolution, properly proportioned country flag while preserving native taskbar transparency, acrylic effects, and hover/click highlights.</p>
+<h2>Supported Country Flags</h2>
+<p>Includes 24 custom-rendered flags in an authentic 3:2 aspect ratio (shown with <strong>Rounded Corners</strong> enabled), with a clean two-letter ISO fallback badge for any other locale:</p>
+<p><img src="https://i.imgur.com/ctzxW7I.png" alt="Supported Country Flags"></p>
+<p><code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>AU</code>, <code>DE</code>, <code>CH</code>, <code>AT</code>, <code>FR</code>, <code>BE</code>, <code>IT</code>, <code>ES</code>, <code>PT</code>, <code>BR</code>, <code>RU</code>, <code>UA</code>, <code>AZ</code>, <code>JP</code>, <code>KR</code>, <code>CN</code>, <code>NL</code>, <code>PL</code>, <code>SE</code>, <code>GR</code></p>
+<h2>Features</h2>
+<ul>
+<li><strong>4x Supersampled Vector Rendering</strong>: Flags are rendered at 4x resolution and downsampled with high-quality bicubic filtering for sharp edges and fine emblem details on any DPI scale.</li>
+<li><strong>Native Taskbar Visual Integration</strong>: Composites directly onto the taskbar's native buffered surface so background transparency, blur, and pointer hover/click states remain intact.</li>
+<li><strong>Accurate Layout &amp; Regional Detection</strong>: Identifies both cross-language keyboard layouts and regional language variants that share a base keyboard layout (such as <code>English (Australia)</code> for <code>AU</code> and <code>German (Austria)</code> for <code>AT</code>).</li>
+<li><strong>UK Flag Option for US Layout</strong>: Optional setting to display the United Kingdom flag whenever the English (US) keyboard layout is active.</li>
+<li><strong>3:2 Scale Presets</strong>: Five size presets (1 to 5) that scale proportionally while maintaining a strict 3:2 flag ratio.</li>
+<li><strong>Optional Dark Mode Palette</strong>: Transforms shape-distinctive flags (<code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>KR</code>, <code>GR</code>) into a sleek deep dark grey and white monochrome palette while keeping color-dependent flags in their standard colors.</li>
+<li><strong>Dark Mode Sample</strong> (for UK Layout): <img src="https://i.imgur.com/K8tdMiB.png" alt="Dark Mode Country Flags"></li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><strong>Flag Scale (1 - 5)</strong>: Controls the size of the taskbar flag (<code>3</code> by default).</li>
+<li><strong>Rounded Corners</strong>: Applies subtle rounded corners and a hairline border to the flag (<code>true</code> by default).</li>
+<li><strong>Dark Mode</strong>: Renders supported monochrome-friendly flags (<code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>KR</code>, <code>GR</code>) in a deep dark grey and white theme.</li>
+<li><strong>Use UK Flag for US Layout</strong>: Displays the UK flag instead of the US flag when the English (US) layout is active.</li>
+</ul>
+<h2>Compatibility</h2>
+<ul>
+<li>Supports <strong>Windows 10</strong> taskbar input indicators (<code>TrayInputIndicatorWClass</code>), including multi-monitor secondary taskbars and per-monitor DPI scaling.</li>
+<li>Supports <strong>Windows 11</strong> taskbar XAML input indicators (<code>SystemTray::IconView</code>) as well as Windows 10-style taskbar implementations.</li>
+</ul>
+]]></content>
+        <author>
+            <name>akiyorm</name>
+            <uri>https://github.com/akiyorm</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 7 Classic AutoPlay Dialog Restorer 1.2.0]]></title>
         <id>https://windhawk.net/mods/win7-classic-autoplay-restorer#3d190477b9894acb084f4d0a5dc0f2563713d017</id>
@@ -614,103 +770,6 @@ which will show on top of open windows but won't interfere with any mouse action
         <author>
             <name>mwalker212</name>
             <uri>https://github.com/mwalker212</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7/8.1 Location Settings Applet Restorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/win81-location-settings-restorer#db1ee8054837d931e3a2b8ae51f5b82f4f083000</id>
-        <link href="https://windhawk.net/mods/win81-location-settings-restorer"/>
-        <updated>2026-12-02T10:00:56.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows 7/8.1 Location Settings Applet Restorer</h1>
-<p>This mod restores the classic Windows 8.1 <strong>Location Settings</strong> Control Panel applet (along with optional Windows 7-era left-pane navigation links) that was removed from Windows 10 and Windows 11.</p>
-<h2>Screenshot</h2>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/locationsettings.png" alt="Location Settings"></p>
-<h2>About</h2>
-<p>The mod downloads the original Windows 8.1 x64 binaries (<code>sensorscpl.dll</code> and <code>dui70.dll</code>) plus the Windows 7 x64 <code>duser.dll</code> stylesheet over HTTPS from Microsoft's public symbol server (<code>msdl.microsoft.com</code>), verifies every download against pinned file sizes and SHA-256 hashes, applies the required compatibility patches (including DirectUI side-by-side isolation, an inlined stylesheet, the Group Policy banner layout fix, and Windows 10/11 Location setting synchronization), and registers the applet virtually inside <code>explorer.exe</code> and <code>control.exe</code> so no permanent system files or COM/Control Panel registration keys are modified.</p>
-<p>Because the restored Microsoft binaries are x64-only, the mod checks for ARM64 at compile time and runtime and skips loading on ARM64 devices.</p>
-<p>It supports 6 languages using authentic Windows 8.1 Microsoft translations: English, Italian, French, Spanish, Portuguese, and German. The language can follow the Windows UI language or be set to a specific locale.</p>
-<p>You can also optionally enable the <strong>Show Windows 7 navigation links</strong> setting to add the classic Windows 7 left-pane links (<strong>View location activity</strong> to open the Windows Location Event Viewer log, and <strong>Default Location</strong> under <em>See also</em> to open Windows Location settings).</p>
-<p>The applet appears under <strong>Hardware and Sound</strong> in Control Panel Category view, in Large / Small Icons view (with hover InfoTip), and in Control Panel Search. You can also open it directly using either:</p>
-<ul>
-<li>Canonical name: <code>control /name Microsoft.LocationSettings</code></li>
-<li>CLSID (Run dialog / Explorer address bar): <code>shell:::{E9950154-C418-419e-A90A-20C5287AE24B}</code> (or <code>explorer shell:::{E9950154-C418-419e-A90A-20C5287AE24B}</code>)</li>
-</ul>
-<h2>Downloads &amp; Caching</h2>
-<p>An internet connection to <code>msdl.microsoft.com</code> is required on first use so the mod can download the verified Microsoft binaries (<code>sensorscpl.dll</code>, <code>dui70.dll</code>, and <code>duser.dll</code>). If the cached files in mod storage are missing or deleted (for example, after disabling the mod with <strong>Keep cached Microsoft binaries when disabled</strong> turned off), they are downloaded again from <code>msdl.microsoft.com</code> the next time the mod runs. After the first-time download completes, refresh or reopen Control Panel.</p>
-<h2>Persistent Changes When Clicking Apply</h2>
-<p>While the applet's registration itself is virtual and reverted on unload, clicking <strong>Apply</strong> inside Location Settings intentionally updates the Windows Location system setting—so those preference changes remain after the mod is disabled:</p>
-<ul>
-<li>Runs Windows' built-in <code>SystemSettingsAdminFlows.exe SetCamSystemGlobal location 0|1</code> (and falls back to updating <code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location</code> → <code>Value</code> = <code>Allow</code>/<code>Deny</code> only if needed), plus syncs <code>HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location</code> → <code>Value</code>.</li>
-<li>Updates <code>HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Sensor\Overrides\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}</code> → <code>SensorPermissionState</code> (and, if the optional Windows 8.1 location provider checkbox is toggled, <code>HKLM\SOFTWARE\Microsoft\Sensors\LocationProvider</code>).</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7 Biometric Devices Applet Restorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/win7-biometric-devices-restorer#cfeb65f1da97942cec2ed1a1d9b62902bcdf37de</id>
-        <link href="https://windhawk.net/mods/win7-biometric-devices-restorer"/>
-        <updated>2026-12-02T10:00:51.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows 7 Biometric Devices Applet Restorer</h1>
-<p>This mod restores the classic Windows 7 Biometric Devices Control Panel applet that was removed from modern versions of Windows.</p>
-<p><strong>IMPORTANT:</strong> <code>svchost.exe</code> must be included in the mod's target processes for this mod to start and work properly.</p>
-<h3>What the mod does inside <code>svchost.exe</code></h3>
-<p>The mod only activates in the service hosts that run the <strong>RpcSs</strong> (RPC / COM), <strong>DcomLaunch</strong> and <strong>Appinfo</strong> (UAC) services; it does nothing in any other <code>svchost.exe</code> instance. In those hosts it hooks the registry read/open functions and <em>serves</em> a few registrations to COM and UAC that do not exist in the real registry (nothing is written to the registry):</p>
-<ul>
-<li>a &quot;Virtual Factory&quot; class <code>{0142E4D1-FB7A-11DC-BA4A-000FFE7AB428}</code> with <code>Elevation\Enabled=1</code>, served by <code>shpafact.dll</code>;</li>
-<li>an AppID for that class with a <code>DllSurrogate</code>;</li>
-<li>the <code>IWinBioPolicy</code> interface and its type library.</li>
-</ul>
-<p>This is needed <strong>only</strong> for the elevated &quot;Change biometric settings&quot; page: COM elevation starts an elevated <code>dllhost.exe</code>, which loads the mod's private <code>biocpl-&lt;lang&gt;.dll</code> from the mod's storage folder. The rest of the applet works without it, but the mod will not start unless <code>svchost.exe</code> is included.</p>
-<h2>Screenshot</h2>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/biometricdevice.png" alt="Biometric Devices"></p>
-<h2>About</h2>
-<p>The mod downloads the original Windows 7 binaries from Microsoft's public symbol server (<code>msdl.microsoft.com</code>, over HTTPS, using the system proxy settings) on first use, verifies them with pinned SHA-256 hashes, applies the necessary compatibility patches, and registers the applet virtually so that no permanent system files or registry keys are modified. This mod has been tested on Windows 11 24H2.
-It supports 6 languages: English, Italian, French, Spanish, Portuguese, and German.
-The language can follow the Windows UI language or be set to a specific locale.</p>
-<p>The applet appears under <strong>Hardware and Sound</strong> in Control Panel Category view, in Large / Small Icons view, in Control Panel Search, and can also be opened directly with <code>control /name Microsoft.BiometricDevices</code>.</p>
-<p>Network access: the mod sends three fixed HTTPS GET requests, for <code>biocpl.dll</code>, <code>dui70.dll</code> and <code>duser.dll</code> under <code>https://msdl.microsoft.com/download/symbols/</code> (the server may redirect to Microsoft's blob storage). The requests carry no user data, only the user agent <code>Microsoft-Symbol-Server/10.0.0.0</code>. The downloaded files are checked against a pinned size and SHA-256 before use. The download is performed whenever the mod has no verified cached copy: on first use, and again after the mod is disabled if &quot;Keep cached Microsoft binaries when disabled&quot; is off. There is no setting that turns the download off.</p>
-<p>Architecture: only 64-bit Windows on x64 is supported. The Windows 7 binaries are x64-only and cannot be loaded into the native ARM64 Explorer, so the mod is not available on ARM64.</p>
-<p>Note: an internet connection is required on first use, and it might take a moment to load the applet while the mod downloads the required dependencies. If the download fails (for example, no network when Explorer starts), the mod retries by itself every few minutes (2 minutes, doubling up to 30 minutes). After the first-time download completes, refresh or reopen Control Panel.</p>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Safe Device Volume Presets 1.5.0]]></title>
-        <id>https://windhawk.net/mods/audio-hardware-volume-preset#7aa17f4dde88b6df914963a57e15ed16c0f46a0f</id>
-        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
-        <updated>2026-12-02T09:03:31.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added Minimum Volume Safety Limit (%) setting to automatically boost quiet or Bluetooth audio devices up to a configurable floor on connect (kept at or below Max Volume Safety Limit).</li>
-<li>Enforced Minimum/Maximum safety-range clamping for unmatched devices even when &quot;Apply to all devices by default&quot; is disabled, preserving comfortable volumes inside the range.</li>
-<li>Added optional &quot;Prevent auto-switching audio output&quot; toggle (off by default) to keep your previously selected playback device active when newly plugged-in Type-C DAC, AUX, or Bluetooth devices connect.</li>
-<li>Expanded mod description metadata for clearer Windhawk search discovery and added repository homepage link.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Win+V Panel Tweaks 1.2.0]]></title>
-        <id>https://windhawk.net/mods/winv-panel-tweaks#f033d1434637681ca3a77fed8d9f47ce5b722ba5</id>
-        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
-        <updated>2026-12-02T09:03:25.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added configurable scaling for clipboard item text, actions, and height while keeping item width fixed.</li>
-<li>Added an opt-in Chrome/Edge setting for copies excluded from local clipboard history, without changing cloud-sync or confidential-content exclusions.</li>
-</ul>
-]]></content>
-        <author>
-            <name>jayll1303</name>
-            <uri>https://github.com/jayll1303</uri>
         </author>
     </entry>
 </feed>
