@@ -2129,7 +2129,7 @@ void TwoFingerTap(DWORD now) {
     SetTimer(g_hWnd, kTwoTapTimerId, kTwoTapWaitMs, nullptr);
 }
 
-// Windows doesn't recognize taps with more tan one finger resting; here, while gliding, they work as on the touchpad
+// Windows doesn't recognize taps with more than one finger resting; here, while gliding, they work as on the touchpad
 // alone: one finger taps (any number of times) and taps and holds, two fingers right click and tap-slide to
 // scroll. The fingers which started the glide never tap, and nothing taps while the hand moves.
 void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<const Contact*>& tips, DWORD now,
