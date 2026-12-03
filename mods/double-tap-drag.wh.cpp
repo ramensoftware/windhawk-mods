@@ -4,6 +4,7 @@
 // @description     Tap, tap again and drag with two, three or four fingers to move any window. The tap gesture of Windows is held back until the mod knows if it's a double tap
 // @version         1.0.0
 // @author          Abriham
+// @github          https://github.com/abrihamdemisse
 // @include         windhawk.exe
 // @compilerOptions -lhid -ldwmapi -lwtsapi32
 // ==/WindhawkMod==
