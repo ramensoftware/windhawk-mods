@@ -1873,11 +1873,12 @@ double PerspectiveZoom(const Options& options, double width, double height) {
     }
     return zoom;
 }
-// One canvas: the whole canvas tilts as one plane about its center, so each
-// monitor shows its part of it and the edges between monitors stay lined
-// up. A monitor away from the center then reads past its own rectangle; this
-// finds how far (over the whole tilt range) and grows its cache by that.
-// Separate monitors tilt about their own centers and need nothing extra.
+// One canvas with a spanned image: the whole canvas tilts as one plane about
+// its center, so each monitor shows its part of it and the edges between
+// monitors stay lined up. A monitor away from the center then reads past its
+// own rectangle; this finds how far (over the whole tilt range) and grows
+// its cache by that. Other monitors tilt about their own centers and need
+// nothing extra.
 void PlacePerspective(Pane& pane, const RECT* canvas, double zoom) {
     pane.padLeft = pane.padTop = pane.padRight = pane.padBottom = 0;
     pane.projectionX = pane.width * 0.5;
@@ -2795,9 +2796,12 @@ void Rebuild(const std::vector<Display>& layout,
             if (p->width <= 0 || p->height <= 0)
                 continue;
             p->spanned = g_span && options.image.empty();
-            PlacePerspective(*p, g_canvas ? &g_canvasRect : nullptr,
-                             g_canvas ? canvasZoom
-                                      : PerspectiveZoom(options, p->width, p->height));
+            // A monitor with its own picture has no shared image to line up
+            // with: it tilts about its own center (with the shared tilt).
+            const bool shared = g_canvas && p->spanned;
+            PlacePerspective(*p, shared ? &g_canvasRect : nullptr,
+                             shared ? canvasZoom
+                                    : PerspectiveZoom(options, p->width, p->height));
             int atX = d.rect.left - g_canvasRect.left + marginX - options.x;
             int atY = d.rect.top - g_canvasRect.top + marginY - options.y;
             if (p->spanned) {
