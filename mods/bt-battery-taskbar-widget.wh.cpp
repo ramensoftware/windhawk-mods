@@ -15,6 +15,8 @@
 
 Displays the real-time battery percentage of connected Bluetooth devices (headphones, mice, keyboards, and game controllers) on the taskbar or other screen positions on Windows 11.
 
+![Bluetooth Battery Widget](https://github.com/user-attachments/assets/8b2504ff-46f5-4542-9646-6808d24684eb)
+
 - **Real-time detection**: Updates automatically as soon as a device connects or disconnects.
 - **Connection animation**: Displays an animated Liquid Glass card when a peripheral connects.
 - **Left-click on widget**: Opens or closes the animated Liquid Glass popup.
@@ -250,6 +252,7 @@ static bool g_trackingPopupMouse = false;
 static std::atomic<bool> g_stop{false};
 [[clang::no_destroy]] static std::optional<std::thread> g_uiThread;
 static std::atomic<HWND> g_hwnd{nullptr};
+static bool g_hiddenByFullscreen = false;
 static HWND g_popupHwnd = nullptr;
 static HWND g_toastHwnd = nullptr;
 static HWINEVENTHOOK g_winEventHook = nullptr;
@@ -334,8 +337,15 @@ static void KeepWidgetOnTop() {
 
     if (IsFullscreenOrBusyActive()) {
         if (IsWindowVisible(hwnd)) {
+            g_hiddenByFullscreen = true;
             ShowWindow(hwnd, SW_HIDE);
         }
+        return;
+    }
+
+    if (g_hiddenByFullscreen) {
+        g_hiddenByFullscreen = false;
+        ApplyWindowStyleAndPosition(hwnd);
         return;
     }
 
@@ -658,6 +668,7 @@ static std::vector<BatteryDevice> ScanBluetoothBatteries() {
 
     ScanEnumeratorNodes(L"BTHENUM", connectedMacs, uniqueDevices);
     ScanEnumeratorNodes(L"BTHLE", connectedMacs, uniqueDevices);
+    ScanEnumeratorNodes(L"BTHLEDEVICE", connectedMacs, uniqueDevices);
 
     std::vector<BatteryDevice> result;
     for (auto& kv : uniqueDevices) {
@@ -1694,10 +1705,12 @@ static void ApplyWindowStyleAndPosition(HWND hwnd) {
 
     if (IsFullscreenOrBusyActive()) {
         if (IsWindowVisible(hwnd)) {
+            g_hiddenByFullscreen = true;
             ShowWindow(hwnd, SW_HIDE);
         }
         return;
     }
+    g_hiddenByFullscreen = false;
 
     int lowThreshold = 20;
     std::vector<BatteryDevice> devices = GetVisibleDevices(lowThreshold);
@@ -2102,7 +2115,7 @@ void WhTool_ModUninit() {
 // =====================================================================
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
-// https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-clock-customization.wh.cpp
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
 // The mod will load and run in a dedicated windhawk.exe process.
 //
@@ -2133,7 +2146,9 @@ BOOL Wh_ModInit() {
     }
 
     for (int i = 1; i < argc; i++) {
-        if (wcscmp(argv[i], L"-service") == 0) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
             isService = true;
             break;
         }
@@ -2197,19 +2212,68 @@ void Wh_ModAfterInit() {
         return;
     }
 
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return;
+    }
+
     WCHAR windhawkPath[MAX_PATH];
     if (!GetModuleFileNameW(nullptr, windhawkPath, ARRAYSIZE(windhawkPath))) {
         Wh_Log(L"GetModuleFileNameW failed");
         return;
     }
 
-    STARTUPINFO si = {sizeof(si)};
+    WCHAR* pSlash = wcsrchr(windhawkPath, L'\\');
+    if (!pSlash) {
+        Wh_Log(L"wcsrchr failed");
+        return;
+    }
+
+    *pSlash = L'\0';
+
+    WCHAR currentDir[MAX_PATH];
+    if (!GetCurrentDirectoryW(ARRAYSIZE(currentDir), currentDir)) {
+        Wh_Log(L"GetCurrentDirectoryW failed");
+        return;
+    }
+
+    SetCurrentDirectoryW(windhawkPath);
+
+    STARTUPINFO si = {
+        .cb = sizeof(si),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
     PROCESS_INFORMATION pi;
     std::wstring commandLine =
         std::wstring(L"\"") + windhawkPath + L"\" -tool-mod \"" WH_MOD_ID L"\"";
-    if (!CreateProcessW(windhawkPath, commandLine.data(), nullptr, nullptr, FALSE,
-                        0, nullptr, nullptr, &si, &pi)) {
-        Wh_Log(L"CreateProcessW failed");
+
+    HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, BOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation, PHANDLE hNewToken);
+    auto pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(hKernelBase, "CreateProcessInternalW");
+
+    BOOL created;
+    if (pCreateProcessInternalW) {
+        created = pCreateProcessInternalW(
+            nullptr, nullptr, commandLine.data(), nullptr, nullptr, FALSE,
+            NORMAL_PRIORITY_CLASS, nullptr, windhawkPath, &si, &pi, nullptr);
+    } else {
+        created = CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr,
+                                 FALSE, NORMAL_PRIORITY_CLASS, nullptr,
+                                 windhawkPath, &si, &pi);
+    }
+
+    SetCurrentDirectoryW(currentDir);
+
+    if (!created) {
+        Wh_Log(L"CreateProcess failed");
         return;
     }
 
