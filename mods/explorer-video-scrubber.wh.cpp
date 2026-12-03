@@ -4,7 +4,7 @@
 // @name:ru         Перемотка видео в миниатюре Проводника
 // @description     Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.
 // @description:ru  Перемотка видео движением мыши внутри родной миниатюры. Без всплывающих окон.
-// @version         0.2.7
+// @version         0.2.8
 // @author          HeyOkay
 // @github          https://github.com/HeyOkay
 // @homepage        https://github.com/HeyOkay/ExplorerVideoScrubber
@@ -2202,13 +2202,8 @@ void ObserveRemovedMessage(MSG* message) {
     if (!message->hwnd || !InputMessage(message->message) ||
         !ExplorerRoot(GetAncestor(message->hwnd, GA_ROOT)))
         return;
-    DWORD_PTR flags = 0;
-    static auto getSubclass = reinterpret_cast<decltype(&GetWindowSubclass)>(
-        GetProcAddress(GetModuleHandleW(L"comctl32.dll"), "GetWindowSubclass"));
-    if (!getSubclass ||
-        !getSubclass(message->hwnd, WindhawkUtils::detail::SubclassProcWrapper,
-                     reinterpret_cast<UINT_PTR>(ViewSubclass), &flags))
-        flags = reinterpret_cast<DWORD_PTR>(RenderForWindow(message->hwnd));
+    DWORD_PTR flags =
+        reinterpret_cast<DWORD_PTR>(RenderForWindow(message->hwnd));
     if (HandleInput(message->hwnd, message->message, message->wParam,
                     message->lParam, flags)) {
         // Only our deliberate thumbnail save/restore click is swallowed.
