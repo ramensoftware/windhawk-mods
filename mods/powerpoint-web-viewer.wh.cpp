@@ -7,8 +7,8 @@
 // @github          https://github.com/caotu2005
 // @include         POWERPNT.EXE
 // @compilerOptions -lole32 -loleaut32 -loleacc -luuid -ldwmapi -lgdi32 -ladvapi32
-// Build: 12
 // ==/WindhawkMod==
+// Build: 12
 
 // ==WindhawkModReadme==
 /*
