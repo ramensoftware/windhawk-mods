@@ -8051,6 +8051,13 @@ bool ShouldPauseLiveForMonitor(const RECT &monitor) {
         }
         wchar_t cls[128]{};
         GetClassNameW(w, cls, ARRAYSIZE(cls));
+        DWORD wPid = 0;
+        GetWindowThreadProcessId(w, &wPid);
+        if (wPid == GetCurrentProcessId() &&
+            _wcsicmp(cls, L"CabinetWClass") != 0 &&
+            _wcsicmp(cls, L"ExploreWClass") != 0) {
+          return TRUE;
+        }
         if (_wcsicmp(cls, L"Progman") == 0 || _wcsicmp(cls, L"WorkerW") == 0 ||
             _wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
             _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
