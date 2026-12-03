@@ -10600,7 +10600,12 @@ bool IsExternalStaticWallpaperOverride(const std::wstring &curWp,
   if (curWp.empty()) {
     return false;
   }
-  if (StrStrIW(curWp.c_str(), L"\\wallpaper-manager\\") != nullptr ||
+  const std::wstring storageDir = GetModStorageDir();
+  if ((!storageDir.empty() && curWp.size() > storageDir.size() &&
+       _wcsnicmp(curWp.c_str(), storageDir.c_str(), storageDir.size()) == 0 &&
+       (curWp[storageDir.size()] == L'\\' ||
+        curWp[storageDir.size()] == L'/')) ||
+      StrStrIW(curWp.c_str(), L"\\wallpaper-manager\\") != nullptr ||
       StrStrIW(curWp.c_str(), L"\\WallpaperManager\\") != nullptr ||
       StrStrIW(curWp.c_str(), L"\\Microsoft\\Windows\\Themes\\") != nullptr ||
       _wcsicmp(curWp.c_str(), savedLivePath.c_str()) == 0) {
