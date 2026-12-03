@@ -10,24 +10,36 @@
 // @include             %SystemRoot%\explorer.exe
 // @architecture        x86-64
 // @compilerOptions     -lole32
+// @license             MIT
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Open Photos App instead of Gallery
 
-Intercepts navigation to the "Gallery" folder in the Windows File Explorer navigation pane
-and launches the Microsoft Photos app (`ms-photos:`) instead of opening the built-in Gallery view.
+Intercepts navigation to the built-in "Gallery" folder in the Windows 11 File Explorer navigation pane and launches the Microsoft Photos app (`ms-photos:`) or any custom photo viewer of your choice instead.
 
-*(Note: Only in-Explorer navigation is redirected. Opening Gallery from a pinned Start menu shortcut won't be intercepted. Using the Back/Forward history buttons to return to Gallery will also bypass the hook.)*
+![Demonstration](https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/demo.gif)
 
-![Demonstration](https://raw.githubusercontent.com/jakubix30/mods-windhawk/refs/heads/main/demo.gif)
+## Why This Mod?
+
+Windows 11 introduced the "Gallery" item in File Explorer's left navigation pane. For many users:
+- **ExplorerPatcher Compatibility:** When using ExplorerPatcher (e.g. restoring the Windows 10 ribbon or classic navigation), clicking the Gallery entry often causes glitches, navigation failures, or UI freezes.
+- **Performance & Convenience:** The embedded XAML gallery can be sluggish to load. Launching the dedicated Microsoft Photos app or an alternative image viewer (such as ImageGlass, IrfanView, or FastStone) provides a much faster and full-featured experience.
 
 ## Features
 
-- Works with **ExplorerPatcher** (Win10 Ribbon overlay fix) and standard Windows 11
-- Hooks at the COM/Symbol level (`CShellBrowser::BrowseObject`) — completely UI-independent
-- Configurable launch command and arguments (useful if you prefer a different photo viewer). 
+- **ExplorerPatcher & Native Windows 11 Ready:** Works reliably whether running standard Windows 11 or ExplorerPatcher with the classic ribbon.
+- **Robust COM Hook:** Intercepts `CShellBrowser::BrowseObject` at the symbol/vtable level — entirely independent of visual styling or DPI scaling.
+- **Asynchronous & Non-Blocking:** Launches commands on a dedicated worker thread via Win32 events (`g_launchEvent`), guaranteeing the Explorer UI thread never stalls.
+- **Fully Customizable:** Configure any target protocol (e.g. `ms-photos:`) or executable path with custom arguments in the mod settings.
+
+## Settings
+
+- **Command to launch (`targetCommand`):** Protocol or full executable path launched instead of navigating to the Gallery folder (default: `ms-photos:`).
+- **Command arguments (`targetArguments`):** Optional command-line arguments passed to the executable.
+
+*(Note: Only in-Explorer navigation pane clicks are redirected. Opening Gallery from a pinned Start menu shortcut won't be intercepted. Using the Back/Forward history buttons to return to Gallery will also bypass the hook.)*
 */
 // ==/WindhawkModReadme==
 
@@ -42,7 +54,7 @@ and launches the Microsoft Photos app (`ms-photos:`) instead of opening the buil
   $name: Command arguments
   $name:pl-PL: Argumenty komendy
   $description: "Optional arguments to pass to the command (only applies when the command is an executable, not a protocol)."
-  $description:pl-PL: Opcjonalne argumenty przekazywane do komendy.
+  $description:pl-PL: Opcjonalne argumenty przekazywane do komendy (dotyczy tylko plików wykonywalnych, nie protokołów).
 */
 // ==/WindhawkModSettings==
 
@@ -144,12 +156,11 @@ static DWORD WINAPI LaunchWorkerProc(LPVOID) {
             Wh_Log(L"Launching app asynchronously: %s %s", target, targetArgs ? targetArgs : L"");
             
             SHELLEXECUTEINFOW sei = {sizeof(sei)};
-            // SEE_MASK_ASYNCOK hints that the shell may offload slow work (e.g. UAC) to
-            // another thread, but the documentation notes this is not guaranteed in all
-            // cases. SEE_MASK_FLAG_NO_UI ensures the shell fails silently and returns
-            // immediately if the target is invalid, rather than hanging the worker thread
-            // with a modal error dialog which would block Wh_ModUninit indefinitely.
-            sei.fMask = SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI;
+            // SEE_MASK_NOASYNC is recommended when the calling thread can exit (at Wh_ModUninit)
+            // before an async shell operation completes. SEE_MASK_FLAG_NO_UI suppresses shell error
+            // dialogs so invalid targets fail immediately instead of hanging the worker thread,
+            // though UAC prompts or app-owned UI can still appear.
+            sei.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
             sei.lpVerb = nullptr; // Default verb is used for maximum compatibility
             sei.lpFile = target;
             sei.lpParameters = targetArgs;
@@ -157,6 +168,17 @@ static DWORD WINAPI LaunchWorkerProc(LPVOID) {
             
             if (!ShellExecuteExW(&sei)) {
                 Wh_Log(L"ShellExecuteExW(%s) failed: %u", target, GetLastError());
+
+                // Fall back to the folder we just blocked, so Gallery isn't a dead entry.
+                if (PIDLIST_ABSOLUTE gallery = g_targetPidl.load(std::memory_order_acquire)) {
+                    SHELLEXECUTEINFOW fallback = {sizeof(fallback)};
+                    fallback.fMask = SEE_MASK_IDLIST | SEE_MASK_FLAG_NO_UI;
+                    fallback.lpIDList = const_cast<void*>(static_cast<const void*>(gallery));
+                    fallback.nShow = SW_SHOWNORMAL;
+                    if (!ShellExecuteExW(&fallback)) {
+                        Wh_Log(L"Fallback ShellExecuteExW(gallery) failed: %u", GetLastError());
+                    }
+                }
             }
         } else if (r == WAIT_OBJECT_0 + ARRAYSIZE(handles)) {
             MSG msg;
@@ -165,6 +187,7 @@ static DWORD WINAPI LaunchWorkerProc(LPVOID) {
                 DispatchMessageW(&msg);
             }
         } else {
+            Wh_Log(L"MsgWaitForMultipleObjectsEx failed: 0x%08X (err=%u)", r, GetLastError());
             break;  // WAIT_FAILED
         }
     }
@@ -232,7 +255,7 @@ static bool HookExplorerFrame(HMODULE hEF, bool applyNow) {
         {
             {
                 LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned *,unsigned int))",
-                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const * __ptr64,unsigned int))",
+                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const *,unsigned int))",
                 LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST const *,unsigned int))",
             },
             &g_BrowseObject_Original,
@@ -302,13 +325,16 @@ BOOL Wh_ModInit() {
     if (delayLoadingNeeded) {
         // Hook LoadLibraryExW from kernelbase.dll to monitor for explorerframe.dll late-loading
         HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
-        if (hKernelBase) {
-            auto pLoadLibraryExW = (LoadLibraryExW_t)GetProcAddress(hKernelBase, "LoadLibraryExW");
-            if (pLoadLibraryExW) {
-                WindhawkUtils::SetFunctionHook(pLoadLibraryExW,
-                                               LoadLibraryExW_Hook,
-                                               &g_LoadLibraryExW_Original);
-            }
+        auto pLoadLibraryExW = hKernelBase
+            ? (LoadLibraryExW_t)GetProcAddress(hKernelBase, "LoadLibraryExW")
+            : nullptr;
+        if (!pLoadLibraryExW ||
+            !WindhawkUtils::SetFunctionHook(pLoadLibraryExW,
+                                           LoadLibraryExW_Hook,
+                                           &g_LoadLibraryExW_Original)) {
+            Wh_Log(L"Failed to hook LoadLibraryExW; ExplorerFrame.dll late load won't be caught");
+            CleanupResources();
+            return FALSE;
         }
     }
 
