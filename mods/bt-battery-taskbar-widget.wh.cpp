@@ -15,7 +15,6 @@
 
 Displays the real-time battery percentage of connected Bluetooth devices (headphones, mice, keyboards, and game controllers) on the taskbar or other screen positions on Windows 11.
 
-
 - **Real-time detection**: Updates automatically as soon as a device connects or disconnects.
 - **Connection animation**: Displays an animated Liquid Glass card when a peripheral connects.
 - **Left-click on widget**: Opens or closes the animated Liquid Glass popup.
@@ -2134,6 +2133,12 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
     bool isService = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
@@ -2211,33 +2216,20 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
-        sessionId == 0) {
-        return;
-    }
-
     WCHAR windhawkPath[MAX_PATH];
     if (!GetModuleFileNameW(nullptr, windhawkPath, ARRAYSIZE(windhawkPath))) {
         Wh_Log(L"GetModuleFileNameW failed");
         return;
     }
 
-    WCHAR* pSlash = wcsrchr(windhawkPath, L'\\');
+    WCHAR windhawkDir[MAX_PATH];
+    wcscpy_s(windhawkDir, windhawkPath);
+    WCHAR* pSlash = wcsrchr(windhawkDir, L'\\');
     if (!pSlash) {
         Wh_Log(L"wcsrchr failed");
         return;
     }
-
     *pSlash = L'\0';
-
-    WCHAR currentDir[MAX_PATH];
-    if (!GetCurrentDirectoryW(ARRAYSIZE(currentDir), currentDir)) {
-        Wh_Log(L"GetCurrentDirectoryW failed");
-        return;
-    }
-
-    SetCurrentDirectoryW(windhawkPath);
 
     STARTUPINFO si = {
         .cb = sizeof(si),
@@ -2261,15 +2253,13 @@ void Wh_ModAfterInit() {
     BOOL created;
     if (pCreateProcessInternalW) {
         created = pCreateProcessInternalW(
-            nullptr, nullptr, commandLine.data(), nullptr, nullptr, FALSE,
-            NORMAL_PRIORITY_CLASS, nullptr, windhawkPath, &si, &pi, nullptr);
+            nullptr, windhawkPath, commandLine.data(), nullptr, nullptr, FALSE,
+            NORMAL_PRIORITY_CLASS, nullptr, windhawkDir, &si, &pi, nullptr);
     } else {
-        created = CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr,
+        created = CreateProcessW(windhawkPath, commandLine.data(), nullptr, nullptr,
                                  FALSE, NORMAL_PRIORITY_CLASS, nullptr,
-                                 windhawkPath, &si, &pi);
+                                 windhawkDir, &si, &pi);
     }
-
-    SetCurrentDirectoryW(currentDir);
 
     if (!created) {
         Wh_Log(L"CreateProcess failed");
