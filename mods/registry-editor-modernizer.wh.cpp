@@ -124,8 +124,6 @@ static decltype(&DrawThemeBackground) DrawThemeBackground_orig;
 static decltype(&DrawThemeText) DrawThemeText_orig;
 static decltype(&DrawThemeTextEx) DrawThemeTextEx_orig;
 static auto FillRect_orig = FillRect;
-static auto DwmSetWindowAttribute_orig = DwmSetWindowAttribute;
-static auto DwmExtendFrameIntoClientArea_orig = DwmExtendFrameIntoClientArea;
 static BOOL (WINAPI* g_cbdAllowDark)(HWND, BOOL);
 static thread_local HWND t_rgListPaintHwnd;
 static thread_local RECT t_rgListTextRow;
@@ -173,8 +171,6 @@ struct FPUGuard {
 namespace WinUI {
 inline constexpr float OverlayCornerRadius = 8.f;
 inline constexpr float ControlCornerRadius = 4.f;
-// controls/dev/CommonStyles/CheckBox_themeresources.xaml
-inline constexpr float CheckBoxSize = 20.f;
 }
 inline constexpr float ModernizerCornerRadius = 5.f;
 
@@ -298,87 +294,16 @@ struct Color {
 #define WINUI_THEME_COLORS(X) \
     X(TextFillColorPrimary,                       RGB(0xFF, 0xFF, 0xFF), 0xFF,  RGB(0x00, 0x00, 0x00), 0xE4) \
     X(TextFillColorSecondary,                     RGB(0xFF, 0xFF, 0xFF), 0xC5,  RGB(0x00, 0x00, 0x00), 0x9E) \
-    X(TextFillColorTertiary,                      RGB(0xFF, 0xFF, 0xFF), 0x87,  RGB(0x00, 0x00, 0x00), 0x72) \
-    X(TextFillColorDisabled,                      RGB(0xFF, 0xFF, 0xFF), 0x5D,  RGB(0x00, 0x00, 0x00), 0x5C) \
-    X(TextFillColorInverse,                       RGB(0x00, 0x00, 0x00), 0xE4,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(AccentTextFillColorDisabled,                RGB(0xFF, 0xFF, 0xFF), 0x5D,  RGB(0x00, 0x00, 0x00), 0x5C) \
-    X(TextOnAccentFillColorSelectedText,          RGB(0xFF, 0xFF, 0xFF), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(TextOnAccentFillColorPrimary,               RGB(0x00, 0x00, 0x00), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(TextOnAccentFillColorSecondary,             RGB(0x00, 0x00, 0x00), 0x80,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(TextOnAccentFillColorDisabled,              RGB(0xFF, 0xFF, 0xFF), 0x87,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
     X(ControlFillColorDefault,                    RGB(0xFF, 0xFF, 0xFF), 0x0F,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
     X(ControlFillColorSecondary,                  RGB(0xFF, 0xFF, 0xFF), 0x15,  RGB(0xF9, 0xF9, 0xF9), 0x80) \
-    X(ControlFillColorTertiary,                   RGB(0xFF, 0xFF, 0xFF), 0x08,  RGB(0xF9, 0xF9, 0xF9), 0x4D) \
-    X(ControlFillColorQuarternary,                RGB(0xFF, 0xFF, 0xFF), 0x0F,  RGB(0xF3, 0xF3, 0xF3), 0xC2) \
-    X(ControlFillColorDisabled,                   RGB(0xFF, 0xFF, 0xFF), 0x0B,  RGB(0xF9, 0xF9, 0xF9), 0x4D) \
-    X(ControlFillColorTransparent,                RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
     X(ControlFillColorInputActive,                RGB(0x1E, 0x1E, 0x1E), 0xB3,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(ControlStrongFillColorDefault,              RGB(0xFF, 0xFF, 0xFF), 0x8B,  RGB(0x00, 0x00, 0x00), 0x72) \
-    X(ControlStrongFillColorDisabled,             RGB(0xFF, 0xFF, 0xFF), 0x3F,  RGB(0x00, 0x00, 0x00), 0x51) \
-    X(ControlSolidFillColorDefault,               RGB(0x45, 0x45, 0x45), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
     X(SubtleFillColorTransparent,                 RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
     X(SubtleFillColorSecondary,                   RGB(0xFF, 0xFF, 0xFF), 0x0F,  RGB(0x00, 0x00, 0x00), 0x09) \
     X(SubtleFillColorTertiary,                    RGB(0xFF, 0xFF, 0xFF), 0x0A,  RGB(0x00, 0x00, 0x00), 0x06) \
-    X(SubtleFillColorDisabled,                    RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(ControlAltFillColorTransparent,             RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(ControlAltFillColorSecondary,               RGB(0x00, 0x00, 0x00), 0x19,  RGB(0x00, 0x00, 0x00), 0x06) \
-    X(ControlAltFillColorTertiary,                RGB(0xFF, 0xFF, 0xFF), 0x0B,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(ControlAltFillColorQuarternary,             RGB(0xFF, 0xFF, 0xFF), 0x12,  RGB(0x00, 0x00, 0x00), 0x18) \
-    X(ControlAltFillColorDisabled,                RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(ControlOnImageFillColorDefault,             RGB(0x1C, 0x1C, 0x1C), 0xB3,  RGB(0xFF, 0xFF, 0xFF), 0xC9) \
-    X(ControlOnImageFillColorSecondary,           RGB(0x1A, 0x1A, 0x1A), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF) \
-    X(ControlOnImageFillColorTertiary,            RGB(0x13, 0x13, 0x13), 0xFF,  RGB(0xEB, 0xEB, 0xEB), 0xFF) \
-    X(ControlOnImageFillColorDisabled,            RGB(0x1E, 0x1E, 0x1E), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(AccentFillColorDisabled,                    RGB(0xFF, 0xFF, 0xFF), 0x28,  RGB(0x00, 0x00, 0x00), 0x37) \
     X(ControlStrokeColorDefault,                  RGB(0xFF, 0xFF, 0xFF), 0x12,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(ControlStrokeColorSecondary,                RGB(0xFF, 0xFF, 0xFF), 0x18,  RGB(0x00, 0x00, 0x00), 0x29) \
-    X(ControlStrokeColorOnAccentDefault,          RGB(0xFF, 0xFF, 0xFF), 0x14,  RGB(0xFF, 0xFF, 0xFF), 0x14) \
-    X(ControlStrokeColorOnAccentSecondary,        RGB(0x00, 0x00, 0x00), 0x23,  RGB(0x00, 0x00, 0x00), 0x66) \
-    X(ControlStrokeColorOnAccentTertiary,         RGB(0x00, 0x00, 0x00), 0x37,  RGB(0x00, 0x00, 0x00), 0x37) \
-    X(ControlStrokeColorOnAccentDisabled,         RGB(0x00, 0x00, 0x00), 0x33,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(ControlStrokeColorForStrongFillWhenOnImage, RGB(0x00, 0x00, 0x00), 0x6B,  RGB(0xFF, 0xFF, 0xFF), 0x59) \
-    X(CardStrokeColorDefault,                     RGB(0x00, 0x00, 0x00), 0x19,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(CardStrokeColorDefaultSolid,                RGB(0x1C, 0x1C, 0x1C), 0xFF,  RGB(0xEB, 0xEB, 0xEB), 0xFF) \
     X(ControlStrongStrokeColorDefault,            RGB(0xFF, 0xFF, 0xFF), 0x8B,  RGB(0x00, 0x00, 0x00), 0x72) \
-    X(ControlStrongStrokeColorDisabled,           RGB(0xFF, 0xFF, 0xFF), 0x28,  RGB(0x00, 0x00, 0x00), 0x37) \
-    X(SurfaceStrokeColorDefault,                  RGB(0x75, 0x75, 0x75), 0x66,  RGB(0x75, 0x75, 0x75), 0x66) \
-    X(SurfaceStrokeColorFlyout,                   RGB(0x00, 0x00, 0x00), 0x33,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(SurfaceStrokeColorInverse,                  RGB(0x00, 0x00, 0x00), 0x0F,  RGB(0xFF, 0xFF, 0xFF), 0x15) \
-    X(DividerStrokeColorDefault,                  RGB(0xFF, 0xFF, 0xFF), 0x15,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(FocusStrokeColorOuter,                      RGB(0xFF, 0xFF, 0xFF), 0xFF,  RGB(0x00, 0x00, 0x00), 0xE4) \
-    X(FocusStrokeColorInner,                      RGB(0x00, 0x00, 0x00), 0xB3,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(CardBackgroundFillColorDefault,             RGB(0xFF, 0xFF, 0xFF), 0x0D,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
     X(CardBackgroundFillColorSecondary,           RGB(0xFF, 0xFF, 0xFF), 0x08,  RGB(0xF6, 0xF6, 0xF6), 0x80) \
-    X(CardBackgroundFillColorTertiary,            RGB(0xFF, 0xFF, 0xFF), 0x12,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(SmokeFillColorDefault,                      RGB(0x00, 0x00, 0x00), 0x4D,  RGB(0x00, 0x00, 0x00), 0x4D) \
-    X(LayerFillColorDefault,                      RGB(0x3A, 0x3A, 0x3A), 0x4C,  RGB(0xFF, 0xFF, 0xFF), 0x80) \
-    X(LayerFillColorAlt,                          RGB(0xFF, 0xFF, 0xFF), 0x0D,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(LayerOnAcrylicFillColorDefault,             RGB(0xFF, 0xFF, 0xFF), 0x09,  RGB(0xFF, 0xFF, 0xFF), 0x40) \
-    X(LayerOnAccentAcrylicFillColorDefault,       RGB(0xFF, 0xFF, 0xFF), 0x09,  RGB(0xFF, 0xFF, 0xFF), 0x40) \
-    X(LayerOnMicaBaseAltFillColorDefault,         RGB(0x3A, 0x3A, 0x3A), 0x73,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(LayerOnMicaBaseAltFillColorSecondary,       RGB(0xFF, 0xFF, 0xFF), 0x0F,  RGB(0x00, 0x00, 0x00), 0x0A) \
-    X(LayerOnMicaBaseAltFillColorTertiary,        RGB(0x2C, 0x2C, 0x2C), 0xFF,  RGB(0xF9, 0xF9, 0xF9), 0xFF) \
-    X(LayerOnMicaBaseAltFillColorTransparent,     RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0x00, 0x00, 0x00), 0x00) \
-    X(SolidBackgroundFillColorBase,               RGB(0x20, 0x20, 0x20), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF) \
-    X(SolidBackgroundFillColorSecondary,          RGB(0x1C, 0x1C, 0x1C), 0xFF,  RGB(0xEE, 0xEE, 0xEE), 0xFF) \
-    X(SolidBackgroundFillColorTertiary,           RGB(0x28, 0x28, 0x28), 0xFF,  RGB(0xF9, 0xF9, 0xF9), 0xFF) \
-    X(SolidBackgroundFillColorQuarternary,        RGB(0x2C, 0x2C, 0x2C), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(SolidBackgroundFillColorQuinary,            RGB(0x33, 0x33, 0x33), 0xFF,  RGB(0xFD, 0xFD, 0xFD), 0xFF) \
-    X(SolidBackgroundFillColorSenary,             RGB(0x37, 0x37, 0x37), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(SolidBackgroundFillColorTransparent,        RGB(0x20, 0x20, 0x20), 0x00,  RGB(0xF3, 0xF3, 0xF3), 0x00) \
-    X(SolidBackgroundFillColorBaseAlt,            RGB(0x0A, 0x0A, 0x0A), 0xFF,  RGB(0xDA, 0xDA, 0xDA), 0xFF) \
-    X(SystemFillColorSuccess,                     RGB(0x6C, 0xCB, 0x5F), 0xFF,  RGB(0x0F, 0x7B, 0x0F), 0xFF) \
-    X(SystemFillColorCaution,                     RGB(0xFC, 0xE1, 0x00), 0xFF,  RGB(0x9D, 0x5D, 0x00), 0xFF) \
-    X(SystemFillColorCritical,                    RGB(0xFF, 0x99, 0xA4), 0xFF,  RGB(0xC4, 0x2B, 0x1C), 0xFF) \
-    X(SystemFillColorNeutral,                     RGB(0xFF, 0xFF, 0xFF), 0x8B,  RGB(0x00, 0x00, 0x00), 0x72) \
-    X(SystemFillColorSolidNeutral,                RGB(0x9D, 0x9D, 0x9D), 0xFF,  RGB(0x8A, 0x8A, 0x8A), 0xFF) \
-    X(SystemFillColorAttentionBackground,         RGB(0xFF, 0xFF, 0xFF), 0x08,  RGB(0xF6, 0xF6, 0xF6), 0x80) \
-    X(SystemFillColorSuccessBackground,           RGB(0x39, 0x3D, 0x1B), 0xFF,  RGB(0xDF, 0xF6, 0xDD), 0xFF) \
-    X(SystemFillColorCautionBackground,           RGB(0x43, 0x35, 0x19), 0xFF,  RGB(0xFF, 0xF4, 0xCE), 0xFF) \
-    X(SystemFillColorCriticalBackground,          RGB(0x44, 0x27, 0x26), 0xFF,  RGB(0xFD, 0xE7, 0xE9), 0xFF) \
-    X(SystemFillColorNeutralBackground,           RGB(0xFF, 0xFF, 0xFF), 0x08,  RGB(0x00, 0x00, 0x00), 0x06) \
-    X(SystemFillColorSolidAttentionBackground,    RGB(0x2E, 0x2E, 0x2E), 0xFF,  RGB(0xF7, 0xF7, 0xF7), 0xFF) \
-    X(SystemFillColorSolidNeutralBackground,      RGB(0x2E, 0x2E, 0x2E), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF)
+    X(SolidBackgroundFillColorBase,               RGB(0x20, 0x20, 0x20), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF)
 
 // A token carrying both theme variants: `WinUI::TextFillColorPrimary(dark)`.
 struct ThemeColor {
@@ -492,7 +417,6 @@ static bool RoundedHdcAddPath(Gdiplus::GraphicsPath& path,
     const Gdiplus::RectF& bounds, float radius,
     bool roundTopLeft, bool roundTopRight,
     bool roundBottomRight, bool roundBottomLeft);
-
 
 
 static Gdiplus::Color GdipColor(COLORREF c, BYTE alpha = 255)
@@ -1519,82 +1443,27 @@ static std::wstring StripMnemonicPrefix(LPCWSTR text, int cch, UINT dtFlags, siz
 
 static void DrawMnemonicAwareText(ID2D1RenderTarget* rt, IDWriteFactory* factory,
     IDWriteTextFormat* fmt, const std::wstring& text, size_t accelPos, UINT dtFlags,
-    const D2D1_RECT_F& textRect, ID2D1Brush* brush, float widthScale = 1.0f,
-    D2D1_DRAW_TEXT_OPTIONS drawOptions = D2D1_DRAW_TEXT_OPTIONS_CLIP)
+    const D2D1_RECT_F& textRect, ID2D1Brush* brush)
 {
-    const bool needsUnderline = accelPos != SIZE_MAX && !(dtFlags & DT_HIDEPREFIX);
-    const bool needsWidthScale = std::abs(widthScale - 1.0f) > 0.0001f;
-    if ((needsUnderline || needsWidthScale) && factory) {
-        const float physicalWidth = textRect.right - textRect.left;
-        const float layoutWidth = needsWidthScale && widthScale > 0.0f
-            ? physicalWidth / widthScale
-            : physicalWidth;
+    if (accelPos != SIZE_MAX && !(dtFlags & DT_HIDEPREFIX) && factory) {
         Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
         if (SUCCEEDED(factory->CreateTextLayout(text.c_str(), (UINT32)text.size(), fmt,
-                layoutWidth, textRect.bottom - textRect.top, &layout)) && layout) {
-            if (needsUnderline) {
-                DWRITE_TEXT_RANGE range = { (UINT32)accelPos, 1 };
-                layout->SetUnderline(TRUE, range);
-            }
-
-            D2D1_MATRIX_3X2_F oldTransform = {};
-            if (needsWidthScale) {
-                rt->GetTransform(&oldTransform);
-                rt->SetTransform(D2D1::Matrix3x2F::Scale(
-                    D2D1::SizeF(widthScale, 1.0f),
-                    D2D1::Point2F(textRect.left, textRect.top)) *
-                    oldTransform);
-            }
+                textRect.right - textRect.left, textRect.bottom - textRect.top,
+                &layout)) && layout) {
+            DWRITE_TEXT_RANGE range = { (UINT32)accelPos, 1 };
+            layout->SetUnderline(TRUE, range);
             rt->DrawTextLayout(D2D1::Point2F(textRect.left, textRect.top), layout.Get(),
-                brush, drawOptions);
-            if (needsWidthScale)
-                rt->SetTransform(oldTransform);
+                brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
             return;
         }
     }
     rt->DrawTextW(text.c_str(), (UINT32)text.size(), fmt, textRect, brush,
-        drawOptions);
+        D2D1_DRAW_TEXT_OPTIONS_CLIP);
 }
 
-static float ComputeWinUiWidthScale(HDC hdc, const LOGFONTW& targetLf)
-{
-    TEXTMETRICW tmOriginal = {};
-    if (!GetTextMetricsW(hdc, &tmOriginal) || tmOriginal.tmAveCharWidth <= 0)
-        return 1.0f;
-
-    HFONT targetFont = CreateFontIndirectW(&targetLf);
-    if (!targetFont)
-        return 1.0f;
-    HGDIOBJ oldFont = SelectObject(hdc, targetFont);
-    TEXTMETRICW tmTarget = {};
-    bool ok = GetTextMetricsW(hdc, &tmTarget) && tmTarget.tmAveCharWidth > 0;
-    SelectObject(hdc, oldFont);
-    DeleteObject(targetFont);
-    if (!ok)
-        return 1.0f;
-
-    const float scale = (float)tmOriginal.tmAveCharWidth / (float)tmTarget.tmAveCharWidth;
-    const float clamped = std::clamp(scale, 0.7f, 1.3f);
-
-    // Full compensation reads as noticeably smaller than the surrounding
-    // native-font text. Blend partway back toward 1.0 -- keeps most of the
-    // anti-clipping correction while landing closer to the original visual
-    // size. Tune this fraction to trade size vs. safety margin (1.0 = full
-    // compensation, 0.0 = no compensation at all).
-    constexpr float kWidthScaleStrength = 0.4f;
-    return 1.0f - (1.0f - clamped) * kWidthScaleStrength;
-}
-
-static bool TryDrawNavigationTextCached(HDC hdc, const RECT& rect,
-    const std::wstring& text, size_t accelPos, const LOGFONTW& font,
-    COLORREF color, UINT flags, IDWriteFactory* factory, IDWriteTextFormat* format,
-    float opacity);
-
+// Single-line text of the menu bar and the values list header.
 static bool DrawWinUiStyledTextDWrite(HDC hdc, LPCRECT rc, LPCWSTR text, int cch,
-    const LOGFONTW& lf, COLORREF color, UINT dtFlags, bool tightWidth = false,
-    float sizeOverride = 0.0f, float opacity = 1.0f,
-    int horizontalInkPaddingPx = 0, int verticalInkPaddingPx = 0,
-    bool navigationGpu = false, int preservedVerticalInkPaddingPx = 0)
+    const LOGFONTW& lf, COLORREF color, UINT dtFlags, float sizeOverride = 0.0f)
 {
     if (!g_d2dFactory || !hdc || !rc || !text)
         return false;
@@ -1634,126 +1503,21 @@ static bool DrawWinUiStyledTextDWrite(HDC hdc, LPCRECT rc, LPCWSTR text, int cch
     size_t accelPos = SIZE_MAX;
     std::wstring stripped = StripMnemonicPrefix(text, textLen, dtFlags, &accelPos);
 
-    const int horizontalInkPad = (std::max)(0, horizontalInkPaddingPx);
-    const int verticalInkPad = (std::max)({0, verticalInkPaddingPx,
-        preservedVerticalInkPaddingPx});
-    const bool relaxHdcClip = horizontalInkPad > 0 || verticalInkPaddingPx > 0;
-    if (verticalInkPad > 32 || rc->top < LONG_MIN + verticalInkPad ||
-        rc->bottom > LONG_MAX - verticalInkPad)
-        return false;
-
-    // Only the two navigation-label routes opt in. Every other caller keeps
-    // the existing software target, clipping, opacity and mnemonic handling.
-    if (navigationGpu && !tightWidth && !relaxHdcClip && !verticalInkPad &&
-        TryDrawNavigationTextCached(hdc, *rc, stripped, accelPos, lf, color,
-            dtFlags, dwFactory.Get(), fmt.Get(), opacity))
-        return true;
-
-    // BindDC observes the HDC clip. Only popup-menu callers that explicitly
-    // request extra ink padding may relax a narrower text clip; tabs and every
-    // other zero-padding caller retain the native control/update-region clip.
-    int saved = 0;
-    if (relaxHdcClip) {
-        saved = SaveDC(hdc);
-        if (!saved)
-            return false;
-        if (SelectClipRgn(hdc, nullptr) == ERROR) {
-            RestoreDC(hdc, saved);
-            return false;
-        }
-    }
-
-    RECT bindRect = *rc;
-    bindRect.left -= horizontalInkPad;
-    bindRect.top -= verticalInkPad;
-    bindRect.right += horizontalInkPad;
-    bindRect.bottom += verticalInkPad;
-
     Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> rt;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, &bindRect, g_d2dFactory, &rt)) || !rt) {
-        if (saved)
-            RestoreDC(hdc, saved);
+    if (FAILED(CreateBoundD2DRenderTarget(hdc, rc, g_d2dFactory, &rt)) || !rt)
         return false;
-    }
 
     D2D1_COLOR_F d2dColor = {};
     d2dColor.r = GetRValue(color) / 255.0f;
     d2dColor.g = GetGValue(color) / 255.0f;
     d2dColor.b = GetBValue(color) / 255.0f;
-    d2dColor.a = std::clamp(opacity, 0.0f, 1.0f);
+    d2dColor.a = 1.0f;
     ID2D1SolidColorBrush* brush = GetCachedSolidBrush(rt.Get(), d2dColor);
-    if (!brush) {
-        if (saved)
-            RestoreDC(hdc, saved);
+    if (!brush)
         return false;
-    }
 
-    const D2D1_RECT_F textRect = D2D1::RectF(
-        (float)horizontalInkPad, (float)verticalInkPad,
-        (float)(horizontalInkPad + rc->right - rc->left),
-        (float)(verticalInkPad + rc->bottom - rc->top));
-
-    // Substitute glyphs render wider on average than the native font
-    // comctl32/the app already measured and wrapped/sized layout around.
-    // Only worth compensating for callers whose rect can't just grow to
-    // absorb the difference (wrap text sized tightly against sibling
-    // controls in a dialog template, or Tab captions sized to the native
-    // button width via `tightWidth`) -- every other caller already grows
-    // its rect via GrowRectForWinUiText and stays untouched here.
-    //
-    // Tight single-line captions use exact per-string measurements: only
-    // compensate when native GDI says the caption fits (including its
-    // one-pixel exclusive-edge tolerance) but DirectWrite says it doesn't.
-    // Wrapped labels retain their existing average-font compensation, gated
-    // by an actual extra-line overflow. Both avoid shrinking text that
-    // already fits instead of guessing from DPI alone.
-    const bool wrapText = !(dtFlags & DT_SINGLELINE);
-    float widthScale = 1.0f;
-    if (tightWidth && !wrapText) {
-        const float availableWidth = textRect.right - textRect.left;
-        Microsoft::WRL::ComPtr<IDWriteTextLayout> probeLayout;
-        if (availableWidth > 0.0f &&
-            SUCCEEDED(dwFactory->CreateTextLayout(stripped.c_str(),
-                (UINT32)stripped.size(), fmt.Get(), 100000.0f,
-                textRect.bottom - textRect.top, &probeLayout)) &&
-            probeLayout) {
-            DWRITE_TEXT_METRICS metrics = {};
-            if (SUCCEEDED(probeLayout->GetMetrics(&metrics))) {
-                const float naturalWidth =
-                    metrics.widthIncludingTrailingWhitespace;
-                SIZE nativeExtent = {};
-                if (naturalWidth > availableWidth &&
-                    GetTextExtentPoint32W(hdc, stripped.c_str(),
-                        static_cast<int>(stripped.size()), &nativeExtent) &&
-                    nativeExtent.cx > 0 &&
-                    nativeExtent.cx <= static_cast<LONG>(
-                        std::floor(availableWidth)) + 1) {
-                    const float fittedWidth = std::min(
-                        static_cast<float>(nativeExtent.cx),
-                        std::max(0.75f, availableWidth - 0.25f));
-                    const float exactScale = fittedWidth / naturalWidth;
-                    // A larger mismatch indicates a genuinely incompatible
-                    // metric/font contract; preserve native ellipsis rather
-                    // than visibly crushing the caption.
-                    if (exactScale >= 0.75f && exactScale < 1.0f)
-                        widthScale = exactScale;
-                }
-            }
-        }
-    } else if (wrapText) {
-        bool needsCompensation = true;
-        Microsoft::WRL::ComPtr<IDWriteTextLayout> probeLayout;
-        if (SUCCEEDED(dwFactory->CreateTextLayout(stripped.c_str(), (UINT32)stripped.size(),
-                fmt.Get(), textRect.right - textRect.left, 100000.0f,
-                &probeLayout)) && probeLayout) {
-            DWRITE_TEXT_METRICS metrics = {};
-            if (SUCCEEDED(probeLayout->GetMetrics(&metrics)))
-                needsCompensation =
-                    metrics.height > (textRect.bottom - textRect.top) + 0.5f;
-        }
-        if (needsCompensation)
-            widthScale = std::min(1.0f, ComputeWinUiWidthScale(hdc, lf));
-    }
+    const D2D1_RECT_F textRect = D2D1::RectF(0.f, 0.f,
+        (float)(rc->right - rc->left), (float)(rc->bottom - rc->top));
 
     FPUGuard fpu;
     const D2D1_TEXT_ANTIALIAS_MODE oldTextAntialiasMode =
@@ -1761,17 +1525,11 @@ static bool DrawWinUiStyledTextDWrite(HDC hdc, LPCRECT rc, LPCWSTR text, int cch
     rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     rt->BeginDraw();
     DrawMnemonicAwareText(rt.Get(), dwFactory.Get(), fmt.Get(), stripped, accelPos, dtFlags,
-        textRect, brush, widthScale,
-        (relaxHdcClip || verticalInkPad > 0)
-            ? D2D1_DRAW_TEXT_OPTIONS_NONE
-            : D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        textRect, brush);
     rt->SetTextAntialiasMode(oldTextAntialiasMode);
     const HRESULT hr = rt->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET)
         CachedTlsRTRecreate();
-
-    if (saved)
-        RestoreDC(hdc, saved);
     return SUCCEEDED(hr);
 }
 
@@ -1860,25 +1618,6 @@ static uint32_t ShellTextFloatBits(float value)
     uint32_t result;
     memcpy(&result, &value, sizeof(result));
     return result;
-}
-
-static ShellTextRasterKey ShellTextMakeNavigationKey(const std::wstring& text,
-    const LOGFONTW& font, UINT dpi, UINT flags, LONG width, LONG height,
-    COLORREF color, uint64_t generation)
-{
-    ShellTextRasterKey key;
-    key.text = text;
-    key.face = std::wstring_view(font.lfFaceName,
-        wcsnlen(font.lfFaceName, LF_FACESIZE));
-    key.values = {static_cast<uint32_t>(font.lfHeight),
-        static_cast<uint32_t>(font.lfWidth),
-        static_cast<uint32_t>(font.lfWeight), font.lfItalic, font.lfUnderline,
-        font.lfStrikeOut, font.lfCharSet, font.lfQuality, dpi, flags,
-        static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
-    key.color = color;
-    key.generation = generation;
-    key.rendererKind = 1;
-    return key;
 }
 
 class ShellTextRasterCache {
@@ -2033,13 +1772,6 @@ static ShellTextRaster* ShellTextRasterLoad(UINT width, UINT height,
         *result = entry->result;
     return &raster;
 }
-static bool ShellTextRasterDrawCached(HDC hdc, const RECT& rect,
-    const ShellTextRasterKey& key, uint64_t hash, int* result)
-{
-    ShellTextRaster* raster = ShellTextRasterLoad(rect.right - rect.left,
-        rect.bottom - rect.top, key, hash, result);
-    return raster && ShellTextRasterBlend(hdc, rect, *raster);
-}
 
 template <typename Draw>
 static ShellTextRaster* ShellTextRasterRender(UINT width, UINT height,
@@ -2110,24 +1842,6 @@ static ShellTextRaster* ShellTextRasterRender(UINT width, UINT height,
     }
     return &raster;
 }
-static bool ShellTextRasterDrawLayout(HDC hdc, const RECT& rect,
-    IDWriteTextLayout* layout, D2D1_POINT_2F origin, float scale, COLORREF color,
-    const ShellTextRasterKey& key, uint64_t hash, int result, float opacity = 1.f,
-    D2D1_DRAW_TEXT_OPTIONS options = D2D1_DRAW_TEXT_OPTIONS_CLIP)
-{
-    if (!layout)
-        return false;
-    ShellTextRaster* raster = ShellTextRasterRender(rect.right - rect.left,
-        rect.bottom - rect.top, color, key, hash, result,
-        [&](ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush) {
-            target->SetTransform(D2D1::Matrix3x2F::Scale(scale, 1.0f));
-            brush->SetOpacity(opacity);
-            target->DrawTextLayout(origin, layout, brush, options);
-            brush->SetOpacity(1.f);
-            return true;
-        });
-    return raster && ShellTextRasterBlend(hdc, rect, *raster);
-}
 
 static bool DrawChevronGlyphCached(HDC hdc, const RECT& rc, const wchar_t* glyph,
     float angle, int fontSizePx, bool dark, bool pressed = false,
@@ -2166,35 +1880,6 @@ static bool DrawChevronGlyphCached(HDC hdc, const RECT& rc, const wchar_t* glyph
             });
     }
     return raster && ShellTextRasterBlend(hdc, rc, *raster);
-}
-
-static bool TryDrawNavigationTextCached(HDC hdc, const RECT& rect,
-    const std::wstring& text, size_t accelPos, const LOGFONTW& font,
-    COLORREF color, UINT flags, IDWriteFactory* factory, IDWriteTextFormat* format,
-    float opacity)
-{
-    const LONG width = rect.right - rect.left, height = rect.bottom - rect.top;
-    if (!factory || !format || text.empty() || GetMapMode(hdc) != MM_TEXT ||
-        !(flags & DT_SINGLELINE) || (flags & (DT_CALCRECT | DT_MODIFYSTRING)) ||
-        (accelPos != SIZE_MAX && !(flags & DT_HIDEPREFIX)) ||
-        !ShellTextRasterUsable(hdc, width, height)) {
-        return false;
-    }
-
-    auto key = ShellTextMakeNavigationKey(text, font, DpiForPaintHdc(hdc),
-        flags, width, height, color, ShellTextRasterGeneration());
-    key.values[12] = ShellTextFloatBits(opacity);
-    const uint64_t hash = key.Hash();
-    if (ShellTextRasterDrawCached(hdc, rect, key, hash, nullptr))
-        return true;
-
-    Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
-    if (FAILED(factory->CreateTextLayout(text.c_str(),
-            static_cast<UINT32>(text.size()), format, static_cast<float>(width),
-            static_cast<float>(height), &layout)) || !layout)
-        return false;
-    return ShellTextRasterDrawLayout(hdc, rect, layout.Get(),
-        D2D1::Point2F(0, 0), 1.0f, color, key, hash, 0, opacity);
 }
 
 static LONG NativeDrawTextWidth(HDC hdc, LPCWSTR text, int length);
@@ -2768,23 +2453,7 @@ struct NavHoverFadeState {
     DOUBLE startTime = 0.0;
     bool trackingLeave = false;
     bool timerActive = false;
-    bool fadingOut = false;  // used only by Regedit's rg_hoverFade -- see RgHoverFadeRetarget
-    // hotItem was selected at some point while hot -- comctl32 paints a
-    // selected+hot row as TREIS_HOTSELECTED, not the plain hot state
-    // DrawRoundedItemBg's pill logic reacts to, so no pill of ours was ever
-    // shown for it (see the exclusion check below). Stays excluded from
-    // fading out even after a later deselect, since a live TVIS_SELECTED
-    // check alone can't catch that after the fact.
-    bool hotEverSelected = false;
-
-    // The item the mouse just left, fading out independently of whatever is
-    // now fading in via hotItem -- lets a direct hop from one item to its
-    // neighbor show both animations at once instead of the old item just
-    // vanishing. Bounded to one slot: a third item arriving before this
-    // one's fade-out finishes cuts it short rather than queuing it.
-    HTREEITEM outItem = nullptr;
-    RECT outRect = {};  // exact pill bounds, not the narrower label bounds
-    DOUBLE outStartTime = 0.0;
+    bool fadingOut = false;  // reverses the curve, see RgHoverFadeRetarget
 };
 
 static float NavFadeCurveProgress(
@@ -4121,9 +3790,8 @@ static HBRUSH rg_menuBkBrush   = nullptr;
 static HMODULE rg_hUxtheme     = nullptr;
 
 // Registered at runtime via RegisterWindowMessageW in Wh_ModInit, not fixed
-// WM_APP+N values -- both are sent to regedit's own main window (a window
-// this mod doesn't own), same collision reasoning as
-// Win32UIModernizer.NavHoverFadeReset.
+// WM_APP+N values: both are sent to Registry Editor's own main window, whose
+// WM_APP range belongs to it.
 static std::atomic<UINT> g_rgRefreshColorsMessage{0};
 static std::atomic<UINT> g_rgResetDividerMessage{0};
 
@@ -4242,15 +3910,15 @@ static void RgApplyBackdrop(HWND main, bool mica)
         DwmSetWindowAttribute(main, DWMWA_USE_IMMERSIVE_DARK_MODE,
             &darkAttr, sizeof(darkAttr));
         static const MARGINS kFullMargins = { -1, -1, -1, -1 };
-        DwmExtendFrameIntoClientArea_orig(main, &kFullMargins);
-        DwmSetWindowAttribute_orig(main, DWMWA_SYSTEMBACKDROP_TYPE,
+        DwmExtendFrameIntoClientArea(main, &kFullMargins);
+        DwmSetWindowAttribute(main, DWMWA_SYSTEMBACKDROP_TYPE,
             &kDwmsbtMainWindow, sizeof(kDwmsbtMainWindow));
         SetPropW(main, kRgMicaAppliedProp, reinterpret_cast<HANDLE>(1));
     } else if (RemovePropW(main, kRgMicaAppliedProp)) {
         static const MARGINS kNoMargins = { 0, 0, 0, 0 };
-        DwmExtendFrameIntoClientArea_orig(main, &kNoMargins);
+        DwmExtendFrameIntoClientArea(main, &kNoMargins);
         const int autoBackdrop = 0; // DWMSBT_AUTO
-        DwmSetWindowAttribute_orig(main, DWMWA_SYSTEMBACKDROP_TYPE,
+        DwmSetWindowAttribute(main, DWMWA_SYSTEMBACKDROP_TYPE,
             &autoBackdrop, sizeof(autoBackdrop));
     }
 }
@@ -5581,7 +5249,6 @@ static LRESULT CALLBACK RgMainSubclassProc(
     }
 
     switch (msg) {
-
     case WM_ERASEBKGND:
         if (rg_tvBkBrush) {
             RECT rc;
@@ -6202,8 +5869,7 @@ static LRESULT CALLBACK RgMainSubclassProc(
                         const float cx  = (float)glyphX + cellW * 0.5f;
                         const float cy  = cellH * 0.5f;
 
-                        // Same WinUI TreeViewItemForeground DrawChevronGlyph
-                        // uses for the nav pane.
+                        // WinUI's TreeViewItemForeground.
                         const WinUI::Color chevFg = pressed
                             ? WinUI::TextFillColorSecondary(dark)
                             : WinUI::TextFillColorPrimary(dark);
@@ -6840,7 +6506,7 @@ static LRESULT CALLBACK RgHdrSubclassProc(
             const UINT hdrDtFlags = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
             const bool drawnViaD2D = hasHeaderFont &&
                 DrawWinUiStyledTextDWrite(hdc, &rcText, buf, -1, directWriteFont,
-                    dark ? kRgDkHdrText : kRgLtHdrText, hdrDtFlags, false, headerEm);
+                    dark ? kRgDkHdrText : kRgLtHdrText, hdrDtFlags, headerEm);
             if (!drawnViaD2D) {
                 if (hasHeaderFont && !fallbackFont) {
                     headerFont.lfHeight = -static_cast<LONG>(std::lround(headerEm));
@@ -7436,8 +7102,8 @@ static HRESULT WINAPI RgSHDefExtractIconW_Hook(PCWSTR pszIconFile, int iIndex,
         // Only build the outputs the caller actually asked for. If either
         // requested output fails to build, fall through to the real API for
         // both rather than handing back a half-substituted pair. Index 4 is
-        // the folder/key iSelectedImage slot -- accent-colored, matching the
-        // nav pane's own selected-item convention (see RgGlyphIconGetForLoad).
+        // the folder/key iSelectedImage slot, accent-colored like a selected
+        // WinUI tree item (see RgGlyphIconGetForLoad).
         const bool useAccent = (id == 4);
         HICON large = phiconLarge ? RgGlyphIconGetForLoad(id, largeSize, dark, accent, useAccent) : nullptr;
         HICON small = phiconSmall ? RgGlyphIconGetForLoad(id, smallSize, dark, accent, useAccent) : nullptr;
@@ -7675,13 +7341,6 @@ static void RgUninit()
     rg_searchNativeSaved = false;
 
     RgRestoreAppMode();
-
-
-
-
-
-
-
 
     rg_tvAnims.clear();
     RgResetPillAnimationState();
