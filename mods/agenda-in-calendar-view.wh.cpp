@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              agenda-in-calendar-view
 // @name            Agenda in Calendar View
-// @description     Show .ics events in the calendar of the Notification Centre, like in Windows 10
-// @version         1.2
+// @description     Show events in the calendar of the Notification Centre, like in Windows 10
+// @version         1.4
 // @author          lonfro
 // @github          https://github.com/lonfro
 // @include         ShellExperienceHost.exe
@@ -20,7 +20,7 @@
 
 This mod brings the Windows 10-style agenda to Windows 11, allowing you to quickly and conveniently view your events from the Notification Centre.
 
-It supports `.ics` files from both local and remote locations, including Google Calendar and Outlook.
+It supports `.ics` files from both local and remote locations, including Google, Outlook, and Apple Calendar.
 
 ## Details
 ![event](https://i.imgur.com/EkWnp1c.png)
@@ -32,7 +32,6 @@ The details shown include:
 - Starting and ending time
 - URL
 
-
 ## Additional features
 **Additional features include:**
 
@@ -40,13 +39,18 @@ Keyboard navigation:
 
 - You can move backward by a day or forward by a day using the left and right arrow keys.
 
+Multiple sources:
+
+- You can add multiple sources, and assign colours to individual sources to help differentiate them
+- Choose **None** to omit that source from calendar density bars and use the normal event border.
+
 Customising whether the calendar is shown inline or as a popup:
 
-![comparison](https://i.imgur.com/od3kcQS.png)
+![comparison](https://i.imgur.com/wUAJo9P.png)
 
-Customising whether the calendar is shown above or below the agenda:
+Collapsible notification centre:
 
-![comparison](https://i.imgur.com/xbioNVC.png)
+- Optionally adds a collapse/expand button to the notification centre banner to toggle notifications.
 
 Hiding the focus panel:
 
@@ -56,23 +60,18 @@ Setting a maximum height (before it starts scrolling):
 
 ![scrollViewer](https://i.imgur.com/c9i40PA.png)
 
-Checking events on other dates:
-
-![calendar](https://i.imgur.com/q3Mxyqz.png)
-
 
 ## Notes
 - Events are refreshed every time the notification pane is opened.
     - If events can't be fetched (e.g. no internet connection), previously-fetched events are shown.
     - You can click the Refresh button in the calendar header at any time to force a refresh.
 - The mod resiliently accepts errors; if you have a problem, enable logging.
-- The creation of this mod was assisted by AI:
-    - Sadly, I do not have experience with C++/Windhawk;
-    - However, I do have experience with WinUI (as I have created several WinUI apps in C#);
-    - As a result, the controls used *(inc. CalendarDatePicker, Border, Grid, TextBlock)* were manually structured, but the underlying implementation was generated using AI.
-
+- For each source that is an `http://` or `https://` URL, the mod downloads that URL (a plain GET; nothing else is sent) when the notification centre opens, at most once per *Minimum time between fetches*, and whenever you click Refresh. It contacts no other servers. Use local `.ics` files if you don't want any network access.
 
 ## FAQ
+**Updating from v1.2 or earlier:**
+- If you are updating from v1.2 or earlier, your existing calendar sources will continue to be loaded. However, because the configuration format was upgraded to support per-source colours, opening the settings dialog may show empty source inputs. Please re-enter your .ics path or URL in the settings before saving to retain your calendar sources.
+
 **How do I sync my Google Calendar?**
 * Follow [this](https://support.google.com/calendar/answer/37648?hl=en#zippy=%2Cget-your-calendar-view-only:~:text=Get%20your%20calendar,other%20calendar%20application.) guide to get a remote `.ics` link to your calendar.
 
@@ -86,7 +85,20 @@ Checking events on other dates:
 4) Publish your calendar under the "Publish a calendar" section
 5) Copy the `.ics` link to this mod's settings
 
+**How do I sync my Apple Calendar?**
+
+For an iCloud calendar that updates automatically:
+
+1. Open [iCloud Calendar](https://www.icloud.com/calendar/) and sign in.
+2. In the sidebar, open the calendar's information button:
+[guide](https://i.imgur.com/nhx1xco.png)
+3. Turn on **Public Calendar**, copy the link, then press "Save":
+[guide](https://i.imgur.com/hYYBGNX.png)
+4. Replace the `webcal://` prefix with `https://` - it should look like: ```https://p180-caldav.icloud.com/published/2/...```
+5. Paste the resulting URL into a calendar source in the mod settings.
+
 **My local `.ics` file does not work!**
+
 - First try going to its Properties in File Explorer, and ticking "Unblock".
 - If that doesn't work, grant read permissions on your file to AppContainers by running:
 
@@ -97,13 +109,6 @@ Checking events on other dates:
   This allows `ShellExperienceHost.exe` and `ShellHost.exe`, which host the calendar pane, to access your calendar file.
 
    *Note: `*S-1-15-2-1` grants read permissions to ALL APPLICATION PACKAGES (all UWP/packaged apps).*
-
-**When my list of events is long, and the inline calendar is expanded, it becomes too tall for the screen!**
-- Set a maximum height for the agenda list in the mod settings.
-- You can specify different maximum heights for when the inline calendar is expanded and when it is collapsed. This way, you can limit the height only when the calendar is expanded.
-- If the calendar pane fits within the screen, but is touching the bottom (misaligned downwards), reduce the maximum height by incremental amounts until it shifts back upwards to the correct position.
-
-![fix](https://i.imgur.com/9zRoO6I.png)
 */
 // ==/WindhawkModReadme==
 
@@ -111,21 +116,38 @@ Checking events on other dates:
 
 // ==WindhawkModSettings==
 /*
-- icsPath: [""]
+- icsPath:
+  - - path: ""
+      $name: Source
+      $description: Local file path or remote URL to the .ics calendar file.
+    - colour: default
+      $name: Colour
+      $options:
+      - default: Default
+      - none: None
+      - red: Red
+      - green: Green
+      - blue: Blue
+      - orange: Orange
+      - yellow: Yellow
+      - pink: Pink
   $name: Path to .ics
   $description: |
     Local file path or remote URL to the .ics calendar file.
     Read the FAQ if you have issues with local files.
-- calendarPosition: above
-  $name: Calendar position
-  $description: Show calendar above or below the agenda
-  $options:
-  - above: Show calendar above agenda
-  - below: Show calendar below agenda
+    Note for users updating from v1.2 or earlier: If your calendar sources appear empty in settings, re-enter your .ics path/URL before saving to retain your calendar configuration.
+- applyColorsOnEventBorders: true
+  $name: Apply colours on borders of events
+  $description: Show set colour on the border of events.
 - hideCompletedEvents: false
   $name: Hide completed events
   $description: |
     Hide events upon completion time. Events without ending times are hidden on the next day.
+- maxDescriptionLines: 0
+  $name: Max number of lines in description
+  $description: |
+    Maximum number of lines that are shown in an event's description. If the description is longer than this limit, a "Show more" button will reveal the entire description.
+    Set to 0 to disable this limit.
 - groupingMode: inline
   $name: Calendar pane mode
   $description: |
@@ -134,6 +156,23 @@ Checking events on other dates:
   $options:
   - inline: "Inline: show in separate row"
   - popup: "Popup: show as dismissable overlay"
+- calendarPosition: above
+  $name: Calendar position
+  $description: Show calendar above or below the agenda
+  $options:
+  - above: Show calendar above agenda
+  - below: Show calendar below agenda
+- buttonsPosition: above
+  $name: Buttons position
+  $description: Show buttons (previous/next day, calendar toggle, refresh) above or below the agenda
+  $options:
+  - above: Show buttons above agenda
+  - below: Show buttons below agenda
+- numberOfWeeksInView: 6
+  $name: Number of weeks shown in calendar
+  $description: |
+    The number of weeks that the calendar shows when expanded (valid range: 2 to 8 weeks, default: 6).
+    This setting only applies for when the calendar is in "inline" mode.
 - maxHeightCollapsed: 0
   $name: Max height of agenda (calendar collapsed/popup)
   $description: |
@@ -160,6 +199,9 @@ Checking events on other dates:
 - keyboardShortcuts: true
   $name: Keyboard shortcuts
   $description: Use left and right arrow keys to move backward and forward by a single day respectively
+- collapsibleNotificationCenter: false
+  $name: Collapsible notification centre
+  $description: Add an expand/collapse button to the notification centre banner to collapse/expand notifications.
 */
 // ==/WindhawkModSettings==
 
@@ -192,9 +234,12 @@ Checking events on other dates:
 #include <atomic>
 #include <chrono>
 #include <limits>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -203,14 +248,16 @@ Checking events on other dates:
 
 
 
-#include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Globalization.h>
+#include <winrt/Windows.System.UserProfile.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Documents.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -224,9 +271,11 @@ Checking events on other dates:
 
 namespace wf = winrt::Windows::Foundation;
 namespace ws = winrt::Windows::System;
-namespace wadt = winrt::Windows::ApplicationModel::DataTransfer;
+namespace wsup = winrt::Windows::System::UserProfile;
+namespace wg = winrt::Windows::Globalization;
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxc = winrt::Windows::UI::Xaml::Controls;
+namespace wuxd = winrt::Windows::UI::Xaml::Documents;
 namespace wuxi = winrt::Windows::UI::Xaml::Input;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
 namespace wuc = winrt::Windows::UI::Core;
@@ -234,20 +283,21 @@ namespace wuc = winrt::Windows::UI::Core;
 std::atomic<ULONGLONG> g_lastOpenTick = 0;
 std::atomic<ULONGLONG> g_lastFetchTick = 0;
 
+// Returns the user's preferred first day of the week via
+// Windows.System.UserProfile.GlobalizationPreferences.WeekStartsOn()
+// which returns Windows.Globalization.DayOfWeek — the same type CalendarView.FirstDayOfWeek expects.
+wg::DayOfWeek GetSystemFirstDayOfWeek() {
+    try {
+        return wsup::GlobalizationPreferences::WeekStartsOn();
+    } catch (...) {}
+    return wg::DayOfWeek::Sunday; // safe fallback
+}
+
 inline void NormalizeSystemTime(SYSTEMTIME& st) {
     FILETIME ft{};
     if (SystemTimeToFileTime(&st, &ft)) {
         FileTimeToSystemTime(&ft, &st);
     }
-}
-
-inline void CopyTextToClipboard(const std::wstring& text) {
-    if (text.empty()) return;
-    try {
-        wadt::DataPackage package;
-        package.SetText(text);
-        wadt::Clipboard::SetContent(package);
-    } catch (...) {}
 }
 
 inline SYSTEMTIME ShiftLocalDate(const SYSTEMTIME& stLocal, int deltaDays) {
@@ -392,10 +442,37 @@ struct CalendarEvent {
     bool hasRRule = false;
     RecurrenceRule rrule;
     std::vector<std::wstring> exDates;
+    std::wstring source;
 };
 
 std::vector<CalendarEvent> g_allParsedEvents;
 std::mutex g_eventsMutex;
+
+struct IcsSourceConfig {
+    std::wstring source;
+    std::wstring colour;
+};
+
+struct ModSettings {
+    std::vector<IcsSourceConfig> sources;
+    std::vector<std::wstring> sourcePaths;
+    bool applyColorsOnEventBorders{true};
+    bool hideCompletedEvents{false};
+    int maxDescriptionLines{};
+    bool isCalendarAboveAgenda{true};
+    bool isButtonsAboveAgenda{true};
+    bool isInlineCalendarMode{true};
+    int numberOfWeeksInView{6};
+    int maxHeightCollapsed{0};
+    int maxHeightExpanded{200};
+    int timeColumnWidth{65};
+    bool hideFocusSession{true};
+    int minFetchInterval{5};
+    bool keyboardShortcuts{true};
+    bool collapsibleNotificationCenter{false};
+};
+
+ModSettings g_settings;
 
 struct CalendarCacheEntry {
     std::wstring cachedContent;
@@ -617,7 +694,7 @@ inline bool IsEventCompleted(const CalendarEvent& ev, const SYSTEMTIME& nowLocal
 }
 
 inline bool GetHideCompletedEventsSetting() {
-    return Wh_GetIntSetting(L"hideCompletedEvents") != 0;
+    return g_settings.hideCompletedEvents;
 }
 
 inline bool EventOccursOnDate(const CalendarEvent& ev, const SYSTEMTIME& tDate) {
@@ -996,105 +1073,182 @@ void TriggerBackgroundFetch(bool force = false);
 void StartWorkerThread();
 void StopWorkerThread();
 
-std::vector<std::wstring> GetIcsPathsSetting() {
-    std::vector<std::wstring> paths;
+inline bool ShouldApplyColorsOnEventBorders() {
+    return g_settings.applyColorsOnEventBorders;
+}
+
+winrt::Windows::UI::Color GetColorForPreset(std::wstring const& colourChoice, bool dark, wux::FrameworkElement const& fe = nullptr);
+winrt::Windows::UI::Color GetColorForPreset(std::wstring const& colourChoice, wux::FrameworkElement const& fe = nullptr);
+
+inline std::wstring FindSourceColour(const std::vector<IcsSourceConfig>& sources, const std::wstring& source) {
+    for (const auto& s : sources) {
+        if (_wcsicmp(s.source.c_str(), source.c_str()) == 0) {
+            return s.colour;
+        }
+    }
+    return L"default";
+}
+
+inline std::wstring CleanSettingString(PCWSTR raw) {
+    if (!raw || !*raw) return L"";
+    std::wstring s = raw;
+    while (!s.empty() && (s.front() == L' ' || s.front() == L'\t' || s.front() == L'"')) {
+        s.erase(s.begin());
+    }
+    while (!s.empty() && (s.back() == L' ' || s.back() == L'\t' || s.back() == L'"')) {
+        s.pop_back();
+    }
+    return s;
+}
+
+// Reads an individual icsPath element at index i:
+// - Supports structured: icsPath[i].path and icsPath[i].colour
+// - Supports legacy string: icsPath[i]
+bool GetIcsElementSetting(int i, IcsSourceConfig& outConfig) {
+    auto getCleanSetting = [](const wchar_t* fmt, int idx) -> std::wstring {
+        auto val = WindhawkUtils::StringSetting::make(fmt, idx);
+        return CleanSettingString(val.get());
+    };
+
+    // 1. Path retrieval: check structured subkey first, then legacy string key
+    std::wstring path = getCleanSetting(L"icsPath[%d].path", i);
+    if (path.empty()) {
+        path = getCleanSetting(L"icsPath[%d]", i);
+    }
+
+    if (path.empty()) {
+        return false;
+    }
+
+    // 2. Colour retrieval:
+    std::wstring colour = getCleanSetting(L"icsPath[%d].colour", i);
+    if (colour.empty()) {
+        colour = L"default";
+    }
+
+    outConfig.source = std::move(path);
+    outConfig.colour = std::move(colour);
+    return true;
+}
+
+std::vector<IcsSourceConfig> LoadIcsSourcesSetting() {
+    std::vector<IcsSourceConfig> sources;
+    int consecutiveEmpty = 0;
     for (int i = 0;; i++) {
-        PCWSTR val = Wh_GetStringSetting(L"icsPath[%d]", i);
-        bool hasVal = (val && *val);
-        if (hasVal) {
-            std::wstring clean = val;
-            while (!clean.empty() && (clean.front() == L' ' || clean.front() == L'\t' || clean.front() == L'"')) {
-                clean.erase(clean.begin());
+        IcsSourceConfig config;
+        if (GetIcsElementSetting(i, config)) {
+            sources.push_back(std::move(config));
+            consecutiveEmpty = 0;
+        } else {
+            consecutiveEmpty++;
+            if (consecutiveEmpty >= 3 || i >= 20) {
+                break;
             }
-            while (!clean.empty() && (clean.back() == L' ' || clean.back() == L'\t' || clean.back() == L'"')) {
-                clean.pop_back();
-            }
-            if (!clean.empty()) {
-                paths.push_back(clean);
-            }
-        }
-        if (val) {
-            Wh_FreeStringSetting(val);
-        }
-        if (!hasVal) {
-            break;
         }
     }
-    if (paths.empty()) {
-        PCWSTR val = Wh_GetStringSetting(L"icsPath");
-        if (val && *val) {
-            std::wstring clean = val;
-            while (!clean.empty() && (clean.front() == L' ' || clean.front() == L'\t' || clean.front() == L'"')) {
-                clean.erase(clean.begin());
-            }
-            while (!clean.empty() && (clean.back() == L' ' || clean.back() == L'\t' || clean.back() == L'"')) {
-                clean.pop_back();
-            }
-            if (!clean.empty()) {
-                paths.push_back(clean);
-            }
-        }
-        if (val) {
-            Wh_FreeStringSetting(val);
+
+    // Legacy fallback: single string "icsPath" from v1.0 / v1.1
+    if (sources.empty()) {
+        auto val = WindhawkUtils::StringSetting::make(L"icsPath");
+        std::wstring clean = CleanSettingString(val.get());
+        if (!clean.empty()) {
+            sources.push_back({clean, L"default"});
         }
     }
-    return paths;
+
+    return sources;
 }
 
-std::wstring GetIcsPathSetting() {
-    auto paths = GetIcsPathsSetting();
-    return paths.empty() ? L"" : paths.front();
-}
-
-bool IsCalendarAboveAgenda() {
-    PCWSTR pos = Wh_GetStringSetting(L"calendarPosition");
-    bool isAbove = true;
-    if (pos) {
-        if (wcscmp(pos, L"below") == 0) {
-            isAbove = false;
-        }
-        Wh_FreeStringSetting(pos);
+void LoadSettings() {
+    g_settings.sources = LoadIcsSourcesSetting();
+    g_settings.sourcePaths.clear();
+    g_settings.sourcePaths.reserve(g_settings.sources.size());
+    for (const auto& s : g_settings.sources) {
+        g_settings.sourcePaths.push_back(s.source);
     }
-    return isAbove;
+
+    g_settings.applyColorsOnEventBorders = Wh_GetIntSetting(L"applyColorsOnEventBorders") != 0;
+    g_settings.hideCompletedEvents = Wh_GetIntSetting(L"hideCompletedEvents") != 0;
+    g_settings.maxDescriptionLines = std::max(0, Wh_GetIntSetting(L"maxDescriptionLines"));
+
+    auto calPos = WindhawkUtils::StringSetting::make(L"calendarPosition");
+    g_settings.isCalendarAboveAgenda = !(calPos.get() && wcscmp(calPos.get(), L"below") == 0);
+
+    auto btnPos = WindhawkUtils::StringSetting::make(L"buttonsPosition");
+    g_settings.isButtonsAboveAgenda = !(btnPos.get() && wcscmp(btnPos.get(), L"below") == 0);
+
+    auto mode = WindhawkUtils::StringSetting::make(L"groupingMode");
+    g_settings.isInlineCalendarMode = !(mode.get() && wcscmp(mode.get(), L"popup") == 0);
+
+    int weeks = Wh_GetIntSetting(L"numberOfWeeksInView");
+    g_settings.numberOfWeeksInView = (weeks < 2 || weeks > 8) ? 6 : weeks;
+
+    int maxCollapsed = Wh_GetIntSetting(L"maxHeightCollapsed");
+    g_settings.maxHeightCollapsed = (maxCollapsed < 0) ? 0 : maxCollapsed;
+
+    int maxExpanded = Wh_GetIntSetting(L"maxHeightExpanded");
+    g_settings.maxHeightExpanded = (maxExpanded < 0) ? 0 : maxExpanded;
+
+    g_settings.timeColumnWidth = Wh_GetIntSetting(L"timeColumnWidth");
+    g_settings.hideFocusSession = Wh_GetIntSetting(L"hideFocusSession") != 0;
+
+    int minFetch = Wh_GetIntSetting(L"minFetchInterval");
+    g_settings.minFetchInterval = (minFetch < 0) ? 0 : minFetch;
+
+    g_settings.keyboardShortcuts = Wh_GetIntSetting(L"keyboardShortcuts") != 0;
+    g_settings.collapsibleNotificationCenter = Wh_GetIntSetting(L"collapsibleNotificationCenter") != 0;
 }
 
-bool IsInlineCalendarMode() {
-    PCWSTR mode = Wh_GetStringSetting(L"groupingMode");
-    bool isInline = true;
-    if (mode) {
-        if (wcscmp(mode, L"popup") == 0) {
-            isInline = false;
-        }
-        Wh_FreeStringSetting(mode);
-    }
-    return isInline;
+inline const std::vector<IcsSourceConfig>& GetIcsSourcesSetting() {
+    return g_settings.sources;
 }
 
-int GetMaxHeightCollapsedSetting() {
-    int val = Wh_GetIntSetting(L"maxHeightCollapsed");
-    return (val < 0) ? 0 : val;
+inline const std::vector<std::wstring>& GetIcsPathsSetting() {
+    return g_settings.sourcePaths;
 }
 
-int GetMaxHeightExpandedSetting() {
-    int val = Wh_GetIntSetting(L"maxHeightExpanded");
-    return (val < 0) ? 0 : val;
+inline bool IsCalendarAboveAgenda() {
+    return g_settings.isCalendarAboveAgenda;
 }
 
-int GetTimeColumnWidthSetting() {
-    return Wh_GetIntSetting(L"timeColumnWidth");
+inline bool IsButtonsAboveAgenda() {
+    return g_settings.isButtonsAboveAgenda;
 }
 
-bool ShouldHideFocusSession() {
-    return Wh_GetIntSetting(L"hideFocusSession") != 0;
+inline bool IsInlineCalendarMode() {
+    return g_settings.isInlineCalendarMode;
 }
 
-int GetMinFetchIntervalSetting() {
-    int val = Wh_GetIntSetting(L"minFetchInterval");
-    return (val < 0) ? 0 : val;
+inline int GetNumberOfWeeksInViewSetting() {
+    return g_settings.numberOfWeeksInView;
 }
 
-bool GetKeyboardShortcutsSetting() {
-    return Wh_GetIntSetting(L"keyboardShortcuts") != 0;
+inline int GetMaxHeightCollapsedSetting() {
+    return g_settings.maxHeightCollapsed;
+}
+
+inline int GetMaxHeightExpandedSetting() {
+    return g_settings.maxHeightExpanded;
+}
+
+inline int GetTimeColumnWidthSetting() {
+    return g_settings.timeColumnWidth;
+}
+
+inline bool ShouldHideFocusSession() {
+    return g_settings.hideFocusSession;
+}
+
+inline int GetMinFetchIntervalSetting() {
+    return g_settings.minFetchInterval;
+}
+
+inline bool GetKeyboardShortcutsSetting() {
+    return g_settings.keyboardShortcuts;
+}
+
+inline bool GetCollapsibleNotificationCenterSetting() {
+    return g_settings.collapsibleNotificationCenter;
 }
 
 
@@ -1178,51 +1332,36 @@ std::wstring UnescapeIcsText(const std::wstring& str) {
     return result;
 }
 
-std::wstring FindUrlInText(const std::wstring& text) {
-    if (text.empty()) return L"";
+bool StartsWithIgnoreCase(std::wstring_view text, std::wstring_view prefix) {
+    return text.size() >= prefix.size() &&
+           _wcsnicmp(text.data(), prefix.data(), prefix.size()) == 0;
+}
 
-    const std::wstring schemes[] = { L"https://", L"http://" };
-    size_t bestPos = std::wstring::npos;
-    for (const auto& scheme : schemes) {
-        for (size_t i = 0; i + scheme.size() <= text.size(); ++i) {
-            bool match = true;
-            for (size_t j = 0; j < scheme.size(); ++j) {
-                if (towlower(text[i + j]) != scheme[j]) {
-                    match = false;
-                    break;
-                }
-            }
-            if (match) {
-                if (bestPos == std::wstring::npos || i < bestPos) {
-                    bestPos = i;
-                }
-                break;
-            }
+size_t HttpSchemeLength(std::wstring_view text) {
+    if (StartsWithIgnoreCase(text, L"https://")) return 8;
+    if (StartsWithIgnoreCase(text, L"http://")) return 7;
+    return 0;
+}
+
+std::wstring_view FindUrlInText(std::wstring_view text) {
+    for (size_t start = 0; start < text.size(); ++start) {
+        const size_t schemeLength = HttpSchemeLength(text.substr(start));
+        if (schemeLength == 0) continue;
+
+        const size_t host = start + schemeLength;
+        size_t end = host;
+        while (end < text.size()) {
+            const wchar_t c = text[end];
+            if (std::iswspace(c) || std::wstring_view(L"\"'<>()[]{}").find(c) != std::wstring_view::npos) break;
+            ++end;
         }
-    }
 
-    if (bestPos == std::wstring::npos) return L"";
-
-    size_t endPos = bestPos;
-    while (endPos < text.size()) {
-        wchar_t c = text[endPos];
-        if (iswspace(c) || c == L'"' || c == L'\'' || c == L'<' || c == L'>' ||
-            c == L'(' || c == L')' || c == L'[' || c == L']' || c == L'{' || c == L'}') {
-            break;
+        while (end > host && std::wstring_view(L".,;:?!").find(text[end - 1]) != std::wstring_view::npos) {
+            --end;
         }
-        ++endPos;
+        if (end > host) return text.substr(start, end - start);
     }
-
-    while (endPos > bestPos) {
-        wchar_t c = text[endPos - 1];
-        if (c == L'.' || c == L',' || c == L';' || c == L':' || c == L'?' || c == L'!') {
-            --endPos;
-        } else {
-            break;
-        }
-    }
-
-    return text.substr(bestPos, endPos - bestPos);
+    return {};
 }
 
 std::vector<CalendarEvent> ParseIcs(const std::wstring& icsContent) {
@@ -1303,12 +1442,6 @@ std::vector<CalendarEvent> ParseIcs(const std::wstring& icsContent) {
         }
         if (line == L"END:VEVENT") {
             if (inEvent) {
-                if (currentEvent.url.empty()) {
-                    currentEvent.url = FindUrlInText(currentEvent.location);
-                    if (currentEvent.url.empty()) {
-                        currentEvent.url = FindUrlInText(currentEvent.notes);
-                    }
-                }
                 events.push_back(currentEvent);
                 inEvent = false;
             }
@@ -1362,8 +1495,7 @@ std::vector<CalendarEvent> ParseIcs(const std::wstring& icsContent) {
             }
         } else if (key == L"URL") {
             std::wstring u = TrimW(valPart);
-            if (_wcsnicmp(u.c_str(), L"http://", 7) == 0 ||
-                _wcsnicmp(u.c_str(), L"https://", 8) == 0) {
+            if (HttpSchemeLength(u) != 0) {
                 currentEvent.url = u;
             }
         } else if (key == L"X-MICROSOFT-CDO-ALLDAYEVENT" ||
@@ -1890,21 +2022,43 @@ namespace {
     [[clang::no_destroy]] wuxc::TextBlock m_datePickerText{nullptr};
     winrt::event_token m_datePickerLoadedToken{};
     winrt::event_token m_dateChangedToken{};
+    winrt::event_token m_datePickerDayItemChangingToken{};
+    winrt::event_token m_datePickerOpenedToken{};
     [[clang::no_destroy]] wuxc::ScrollViewer m_eventsScrollViewer{nullptr};
     [[clang::no_destroy]] wuxc::ItemsControl m_itemsControl{nullptr};
     SYSTEMTIME m_currentFilterDate{};
     winrt::event_token m_calendarViewSelectionChangedToken{};
+    winrt::event_token m_calendarViewDayItemChangingToken{};
+    winrt::event_token m_calendarViewPreviewKeyDownToken{};
     winrt::event_token m_dateBtnClickToken{};
     bool m_isUpdatingCalendarSelection{false};
     winrt::event_token m_prevBtnToken{};
     winrt::event_token m_nextBtnToken{};
     winrt::event_token m_refreshBtnToken{};
+    winrt::event_token m_rootGridThemeChangedToken{};
+
+    struct FlyoutViewport {
+        wuxc::Grid calendar{nullptr};
+        wuxc::Grid content{nullptr};
+        wuxc::Grid outer{nullptr};
+        wuxc::Grid notifications{nullptr};
+        wuxc::Grid banner{nullptr};
+        wux::Thickness calendarMargin{};
+        std::optional<wf::IInspectable> savedMargin;
+        std::optional<wf::IInspectable> savedNotificationVisibility;
+        std::optional<wf::IInspectable> savedNotificationMinimum;
+        double notificationMinimumBeforeLimit{};
+        double notificationBannerHeight{};
+        HWND window{};
+    };
+    [[clang::no_destroy]] std::optional<FlyoutViewport> g_flyoutViewport;
+    winrt::event_token g_flyoutViewportToken{};
     [[clang::no_destroy]] wux::FrameworkElement m_focusSessionControl{nullptr};
     int64_t m_focusSessionVisibilityToken{0};
     [[clang::no_destroy]] wuxc::ScrollViewer m_hostScrollViewer{nullptr};
     [[clang::no_destroy]] winrt::Windows::Foundation::IInspectable m_originalCalendarContent{nullptr};
     std::mutex g_pendingActionsMutex;
-    [[clang::no_destroy]] std::vector<winrt::Windows::Foundation::IAsyncOperation<bool>> g_pendingDispatcherActions;
+    [[clang::no_destroy]] std::optional<std::vector<winrt::Windows::Foundation::IAsyncOperation<bool>>> g_pendingDispatcherActions;
 
     wuxc::ScrollBarVisibility m_originalVerticalScrollBarVisibility{wuxc::ScrollBarVisibility::Auto};
     wuxc::ScrollBarVisibility m_originalHorizontalScrollBarVisibility{wuxc::ScrollBarVisibility::Disabled};
@@ -1914,6 +2068,21 @@ namespace {
     std::atomic<HANDLE> g_hWorkEvent{nullptr};
     std::atomic<HANDLE> g_hStopEvent{nullptr};
     std::atomic<bool> g_workerForceFetch{false};
+
+    [[clang::no_destroy]] wuxc::Grid m_notificationCenterGrid{nullptr};
+    [[clang::no_destroy]] wuxc::Grid m_notificationCenterTopBanner{nullptr};
+    [[clang::no_destroy]] wux::FrameworkElement m_dndSubtext{nullptr};
+    [[clang::no_destroy]] wux::FrameworkElement m_dndSubtextBorder{nullptr};
+    [[clang::no_destroy]] wux::FrameworkElement m_notificationCenterView{nullptr};
+    [[clang::no_destroy]] wux::FrameworkElement m_dndButton{nullptr};
+    [[clang::no_destroy]] wuxc::TextBlock m_notificationsTextBlock{nullptr};
+    [[clang::no_destroy]] wuxc::Button m_calendarExpandCollapseButton{nullptr};
+    [[clang::no_destroy]] wuxc::Button m_notificationCollapseButton{nullptr};
+    [[clang::no_destroy]] wuxc::FontIcon m_notificationCollapseIcon{nullptr};
+    [[clang::no_destroy]] wuxc::ColumnDefinition m_notificationCollapseColumn{nullptr};
+    winrt::event_token m_notificationCollapseBtnToken{};
+    winrt::event_token m_notificationsTextTappedToken{};
+    bool m_isNotificationCenterCollapsed{false};
 }
 
 struct CoreWindowData {
@@ -1925,6 +2094,7 @@ struct CoreWindowData {
 };
 thread_local CoreWindowData t_coreWindowData;
 
+bool IsDarkTheme(wux::FrameworkElement const& fe = nullptr);
 void UnregisterFocusSessionControl();
 void PopulateItemsControl(std::vector<CalendarEvent> const& events);
 void ChangeSelectedDay(int deltaDays);
@@ -1932,12 +2102,23 @@ void OnDatePickerDateChanged(wf::IReference<wf::DateTime> const& newDate);
 void ResetDatePickerToToday();
 void DispatchUpdateEvents();
 void UpdateMaxHeight(int maxHeight);
+std::vector<HWND> GetCoreWnds();
+
+namespace {
+void RestoreNotificationViewportMinimum();
+void RestoreFlyoutViewport();
+void UpdateFlyoutViewport(wf::IInspectable const&, wf::IInspectable const&);
+}
 void ReplaceCalendarContent(wuxc::ScrollViewer const& host);
 void HandleFocusSessionControl(wux::FrameworkElement const& element);
 void WalkVisualTree(winrt::Windows::UI::Xaml::DependencyObject const& root);
 void RegisterCoreWindowEvents();
 void UnregisterCoreWindowEvents();
 void RevokeLayoutUpdated();
+void ApplyNotificationCenterCollapsedState(bool collapsed);
+void UpdateNotificationCollapseButtonPosition();
+void SetupNotificationCenterCollapseButton();
+void RestoreNotificationCenterCollapse();
 
 void RevokeLayoutUpdated() {
     if (t_coreWindowData.layoutUpdatedFe && t_coreWindowData.layoutUpdatedToken.value != 0) {
@@ -1965,6 +2146,616 @@ void UnregisterFocusSessionControl() {
     }
 }
 
+void ApplyNotificationCenterCollapsedState(bool collapsed) {
+    m_isNotificationCenterCollapsed = collapsed;
+    try { RestoreNotificationViewportMinimum(); } catch (...) {}
+
+    try {
+        if (m_notificationCenterGrid) {
+            if (collapsed) {
+                m_notificationCenterGrid.MinHeight(0.0);
+                m_notificationCenterGrid.VerticalAlignment(wux::VerticalAlignment::Bottom);
+            } else {
+                m_notificationCenterGrid.ClearValue(wux::FrameworkElement::MinHeightProperty());
+                m_notificationCenterGrid.ClearValue(wux::FrameworkElement::VerticalAlignmentProperty());
+            }
+        }
+    } catch (...) {}
+
+    try {
+        if (m_notificationCenterView) {
+            if (collapsed) {
+                m_notificationCenterView.Height(0.0);
+            } else {
+                m_notificationCenterView.ClearValue(wux::FrameworkElement::HeightProperty());
+            }
+        }
+    } catch (...) {}
+
+    try {
+        if (m_dndSubtext) {
+            if (collapsed) {
+                m_dndSubtext.Height(0.0);
+            } else {
+                m_dndSubtext.ClearValue(wux::FrameworkElement::HeightProperty());
+            }
+        }
+    } catch (...) {}
+
+    try {
+        if (m_dndSubtextBorder) {
+            if (collapsed) {
+                m_dndSubtextBorder.Height(0.0);
+            } else {
+                m_dndSubtextBorder.ClearValue(wux::FrameworkElement::HeightProperty());
+            }
+        }
+    } catch (...) {}
+
+    if (m_notificationCollapseIcon) {
+        try {
+            m_notificationCollapseIcon.Glyph(collapsed ? L"\uE70E" : L"\uE70D");
+        } catch (...) {}
+    }
+
+    if (m_notificationCollapseButton) {
+        try {
+            wuxc::ToolTipService::SetToolTip(
+                m_notificationCollapseButton,
+                winrt::box_value(winrt::hstring(collapsed ? L"Expand notifications" : L"Collapse notifications")));
+        } catch (...) {}
+    }
+}
+
+void SetupNotificationCenterCollapseButton() {
+    if (!GetCollapsibleNotificationCenterSetting()) {
+        return;
+    }
+    if (!m_notificationCenterTopBanner || !m_notificationCenterView) {
+        return;
+    }
+
+    if (!m_notificationCollapseButton) {
+        m_notificationCollapseButton = wuxc::Button();
+        m_notificationCollapseButton.Name(L"CustomNotificationCollapseButton");
+        m_notificationCollapseButton.Width(24);
+        m_notificationCollapseButton.Height(24);
+        m_notificationCollapseButton.Padding(wux::Thickness{0, 0, 0, 0});
+        m_notificationCollapseButton.Margin(wux::Thickness{8, 0, 0, 0});
+        m_notificationCollapseButton.HorizontalAlignment(wux::HorizontalAlignment::Right);
+        m_notificationCollapseButton.VerticalAlignment(wux::VerticalAlignment::Center);
+        m_notificationCollapseButton.CornerRadius(GetStandardCornerRadius());
+
+        if (m_calendarExpandCollapseButton) {
+            try {
+                if (auto s = m_calendarExpandCollapseButton.Style()) {
+                    m_notificationCollapseButton.Style(s);
+                }
+            } catch (...) {}
+        } else {
+            try {
+                auto res = wux::Application::Current().Resources();
+                if (res.HasKey(winrt::box_value(L"SubtleButtonStyle"))) {
+                    m_notificationCollapseButton.Style(
+                        res.Lookup(winrt::box_value(L"SubtleButtonStyle")).try_as<wux::Style>());
+                }
+            } catch (...) {}
+        }
+
+        m_notificationCollapseIcon = wuxc::FontIcon();
+        m_notificationCollapseIcon.Glyph(m_isNotificationCenterCollapsed ? L"\uE70E" : L"\uE70D");
+        m_notificationCollapseIcon.FontSize(12);
+        m_notificationCollapseButton.Content(m_notificationCollapseIcon);
+
+        m_notificationCollapseBtnToken = m_notificationCollapseButton.Click(
+            [](wf::IInspectable const&, wux::RoutedEventArgs const&) {
+                ApplyNotificationCenterCollapsedState(!m_isNotificationCenterCollapsed);
+            });
+    } else if (m_calendarExpandCollapseButton && !m_notificationCollapseButton.Style()) {
+        try {
+            if (auto s = m_calendarExpandCollapseButton.Style()) {
+                m_notificationCollapseButton.Style(s);
+            }
+        } catch (...) {}
+    }
+
+    if (m_notificationCenterTopBanner) {
+        if (!m_notificationCollapseColumn) {
+            auto cols = m_notificationCenterTopBanner.ColumnDefinitions();
+            m_notificationCollapseColumn = wuxc::ColumnDefinition();
+            m_notificationCollapseColumn.Width(wux::GridLength{0, wux::GridUnitType::Auto});
+            cols.Append(m_notificationCollapseColumn);
+            wuxc::Grid::SetColumn(m_notificationCollapseButton, cols.Size() - 1);
+        }
+        if (m_dndButton) {
+            wuxc::Grid::SetRow(m_notificationCollapseButton, wuxc::Grid::GetRow(m_dndButton));
+        }
+
+        auto parent = m_notificationCollapseButton.Parent();
+        if (parent != m_notificationCenterTopBanner) {
+            if (parent) {
+                if (auto parentPanel = parent.try_as<wuxc::Panel>()) {
+                    uint32_t idx = 0;
+                    if (parentPanel.Children().IndexOf(m_notificationCollapseButton, idx)) {
+                        parentPanel.Children().RemoveAt(idx);
+                    }
+                }
+            }
+            m_notificationCenterTopBanner.Children().Append(m_notificationCollapseButton);
+        }
+    }
+
+    if (m_notificationsTextBlock && m_notificationsTextTappedToken.value == 0) {
+        try {
+            m_notificationsTextTappedToken = m_notificationsTextBlock.Tapped(
+                [](wf::IInspectable const&, wuxi::TappedRoutedEventArgs const&) {
+                    ApplyNotificationCenterCollapsedState(!m_isNotificationCenterCollapsed);
+                });
+        } catch (...) {}
+    }
+
+    ApplyNotificationCenterCollapsedState(m_isNotificationCenterCollapsed);
+}
+
+void RestoreNotificationCenterCollapse() {
+    try {
+        if (m_notificationCollapseButton) {
+            if (m_notificationCollapseBtnToken.value != 0) {
+                m_notificationCollapseButton.Click(m_notificationCollapseBtnToken);
+                m_notificationCollapseBtnToken = {};
+            }
+            if (auto parent = m_notificationCollapseButton.Parent()) {
+                if (auto parentPanel = parent.try_as<wuxc::Panel>()) {
+                    uint32_t idx = 0;
+                    if (parentPanel.Children().IndexOf(m_notificationCollapseButton, idx)) {
+                        parentPanel.Children().RemoveAt(idx);
+                    }
+                }
+            }
+            m_notificationCollapseButton = nullptr;
+        }
+        m_notificationCollapseIcon = nullptr;
+
+        if (m_notificationCenterTopBanner && m_notificationCollapseColumn) {
+            try {
+                auto cols = m_notificationCenterTopBanner.ColumnDefinitions();
+                uint32_t idx = 0;
+                if (cols.IndexOf(m_notificationCollapseColumn, idx)) {
+                    cols.RemoveAt(idx);
+                }
+            } catch (...) {}
+            m_notificationCollapseColumn = nullptr;
+        }
+
+        if (m_notificationsTextBlock && m_notificationsTextTappedToken.value != 0) {
+            m_notificationsTextBlock.Tapped(m_notificationsTextTappedToken);
+            m_notificationsTextTappedToken = {};
+        }
+        m_notificationsTextBlock = nullptr;
+
+        m_dndButton = nullptr;
+
+        if (m_notificationCenterGrid) {
+            m_notificationCenterGrid.ClearValue(wux::FrameworkElement::MinHeightProperty());
+            m_notificationCenterGrid.ClearValue(wux::FrameworkElement::VerticalAlignmentProperty());
+            m_notificationCenterGrid = nullptr;
+        }
+
+        if (m_notificationCenterView) {
+            m_notificationCenterView.ClearValue(wux::FrameworkElement::HeightProperty());
+            m_notificationCenterView = nullptr;
+        }
+
+        if (m_dndSubtext) {
+            m_dndSubtext.ClearValue(wux::FrameworkElement::HeightProperty());
+            m_dndSubtext = nullptr;
+        }
+
+        if (m_dndSubtextBorder) {
+            m_dndSubtextBorder.ClearValue(wux::FrameworkElement::HeightProperty());
+            m_dndSubtextBorder = nullptr;
+        }
+
+        m_notificationCenterTopBanner = nullptr;
+        m_calendarExpandCollapseButton = nullptr;
+    } catch (...) {}
+}
+
+namespace {
+
+constexpr double kDescriptionOpacity = 0.7;
+constexpr wchar_t kShowMoreLabel[] = L"Show\u00A0more";
+
+struct DescriptionLink {
+    size_t offset;
+    size_t length;
+    std::wstring url;
+};
+
+struct DescriptionContent {
+    std::wstring text;
+    std::vector<DescriptionLink> links;
+};
+
+std::wstring DecodeDescriptionEntities(std::wstring_view text) {
+    std::wstring decoded;
+    decoded.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == L'&') {
+            const size_t end = text.substr(i, 12).find(L';');
+            if (end != std::wstring_view::npos) {
+                const auto entity = text.substr(i + 1, end - 1);
+                constexpr std::wstring_view names[] = {L"amp", L"lt", L"gt", L"quot", L"apos", L"nbsp"};
+                constexpr wchar_t values[] = {L'&', L'<', L'>', L'"', L'\'', L'\u00A0'};
+                unsigned int code = 0;
+                if (entity.starts_with(L'#')) {
+                    auto digits = entity.substr(1);
+                    const bool hex = StartsWithIgnoreCase(digits, L"x");
+                    if (hex) digits.remove_prefix(1);
+                    constexpr std::wstring_view hexDigits = L"0123456789abcdef";
+                    for (wchar_t c : digits) {
+                        const auto digit = hexDigits.find(std::towlower(c));
+                        const unsigned int base = hex ? 16 : 10;
+                        if (digit >= base || code > (0x10FFFF - digit) / base) {
+                            code = 0;
+                            break;
+                        }
+                        code = code * base + static_cast<unsigned int>(digit);
+                    }
+                } else {
+                    for (size_t j = 0; j < ARRAYSIZE(names); ++j) {
+                        if (entity == names[j]) {
+                            code = values[j];
+                            break;
+                        }
+                    }
+                }
+                if (code != 0 && (code < 0xD800 || code > 0xDFFF)) {
+                    if (code >= 0x10000) {
+                        code -= 0x10000;
+                        decoded += static_cast<wchar_t>(0xD800 + (code >> 10));
+                        code = 0xDC00 + (code & 0x3FF);
+                    }
+                    decoded += static_cast<wchar_t>(code);
+                    i += end;
+                    continue;
+                }
+            }
+        }
+        decoded += text[i];
+    }
+    return decoded;
+}
+
+std::wstring_view DescriptionHref(std::wstring_view attributes) {
+    while (!attributes.empty()) {
+        const size_t nameStart = attributes.find_first_not_of(L" \t\r\n\f");
+        if (nameStart == std::wstring_view::npos) break;
+        attributes.remove_prefix(nameStart);
+        const size_t nameEnd = attributes.find_first_of(L" \t\r\n\f=");
+        if (nameEnd == std::wstring_view::npos) break;
+        const auto name = attributes.substr(0, nameEnd);
+        attributes.remove_prefix(nameEnd);
+        const size_t equals = attributes.find_first_not_of(L" \t\r\n\f");
+        if (equals == std::wstring_view::npos) break;
+        attributes.remove_prefix(equals);
+        if (!attributes.starts_with(L'=')) continue;
+        attributes.remove_prefix(1);
+
+        const size_t valueStart = attributes.find_first_not_of(L" \t\r\n\f");
+        if (valueStart == std::wstring_view::npos) break;
+        attributes.remove_prefix(valueStart);
+        const wchar_t quote = attributes.front();
+        const bool quoted = quote == L'\'' || quote == L'"';
+        if (quoted) attributes.remove_prefix(1);
+        const size_t valueEnd = quoted ? attributes.find(quote) : attributes.find_first_of(L" \t\r\n\f");
+        if (name.size() == 4 && StartsWithIgnoreCase(name, L"href")) {
+            return attributes.substr(0, valueEnd);
+        }
+        if (valueEnd == std::wstring_view::npos) break;
+        attributes.remove_prefix(valueEnd + (quoted ? 1 : 0));
+    }
+    return {};
+}
+
+void AppendDescriptionText(DescriptionContent& content, std::wstring_view text) {
+    const size_t offset = content.text.size();
+    content.text += text;
+    auto remaining = text;
+    for (auto url = FindUrlInText(remaining); !url.empty(); url = FindUrlInText(remaining)) {
+        const size_t start = static_cast<size_t>(url.data() - text.data());
+        content.links.push_back({offset + start, url.size(), std::wstring(url)});
+        remaining = text.substr(start + url.size());
+    }
+}
+
+DescriptionContent ParseDescription(std::wstring_view raw, std::wstring_view eventUrl) {
+    DescriptionContent content;
+    std::optional<DescriptionLink> anchor;
+    auto appendText = [&](std::wstring_view text) {
+        auto decoded = DecodeDescriptionEntities(text);
+        if (anchor) {
+            content.text += decoded;
+        } else {
+            AppendDescriptionText(content, decoded);
+        }
+    };
+    auto closeAnchor = [&]() {
+        if (anchor && HttpSchemeLength(anchor->url) != 0) {
+            if (anchor->offset == content.text.size()) content.text += anchor->url;
+            anchor->length = content.text.size() - anchor->offset;
+            content.links.push_back(std::move(*anchor));
+        }
+        anchor.reset();
+    };
+
+    // Recognize the HTML tags commonly exported in calendar descriptions.
+    size_t textStart = 0;
+    for (size_t pos = raw.find(L'<'); pos != std::wstring_view::npos; pos = raw.find(L'<', pos + 1)) {
+        auto tag = raw.substr(pos + 1);
+        const bool closing = tag.starts_with(L'/');
+        if (closing) tag.remove_prefix(1);
+        const auto name = tag.substr(0, tag.find_first_of(L" \t\r\n\f/<>"));
+        auto hasName = [&](std::wstring_view value) {
+            return name.size() == value.size() && StartsWithIgnoreCase(name, value);
+        };
+        const bool isAnchor = hasName(L"a");
+        const bool isBreak = hasName(L"br");
+        const bool isParagraph = hasName(L"p") || hasName(L"div");
+        if (!isAnchor && !isBreak && !isParagraph && !hasName(L"span") &&
+            !hasName(L"b") && !hasName(L"strong") && !hasName(L"i") && !hasName(L"em")) continue;
+        size_t end = name.size();
+        wchar_t quote = 0;
+        for (; end < tag.size(); ++end) {
+            const wchar_t c = tag[end];
+            if (c == L'<' || (c == L'>' && quote == 0)) break;
+            if (quote == c) {
+                quote = 0;
+            } else if (quote == 0 && (c == L'"' || c == L'\'')) {
+                quote = c;
+            }
+        }
+        if (end == tag.size() || tag[end] != L'>') continue;
+
+        appendText(raw.substr(textStart, pos - textStart));
+        if (isAnchor) {
+            closeAnchor();
+            if (!closing) {
+                const auto href = DescriptionHref(tag.substr(name.size(), end - name.size()));
+                anchor.emplace(DescriptionLink{content.text.size(), 0, TrimW(DecodeDescriptionEntities(href))});
+            }
+        } else if (isBreak || (isParagraph && !content.text.empty() && content.text.back() != L'\n')) {
+            content.text += L'\n';
+        }
+        pos += end + (closing ? 2 : 1);
+        textStart = pos + 1;
+    }
+    appendText(raw.substr(textStart));
+    closeAnchor();
+
+    if (HttpSchemeLength(eventUrl) != 0 &&
+        std::none_of(content.links.begin(), content.links.end(),
+                     [eventUrl](auto const& link) { return link.url == eventUrl; })) {
+        if (!content.text.empty() && !std::iswspace(content.text.back())) content.text += L' ';
+        content.links.push_back({content.text.size(), eventUrl.size(), std::wstring(eventUrl)});
+        content.text += eventUrl;
+    }
+    return content;
+}
+
+wuxd::Hyperlink MakeDescriptionLink(std::wstring_view labelText) {
+    auto label = wuxd::Run();
+    label.Text(winrt::hstring(labelText));
+    auto link = wuxd::Hyperlink();
+    // XAML supplies the theme foreground for normal, hover and pressed states.
+    link.UnderlineStyle(wuxd::UnderlineStyle::None);
+    link.Inlines().Append(label);
+    return link;
+}
+
+wuxd::Run MakeDescriptionRun(wuxc::TextBlock const& text, winrt::hstring const& content) {
+    auto run = wuxd::Run();
+    run.Text(content);
+    if (auto foreground = text.Foreground().try_as<wuxm::SolidColorBrush>()) {
+        auto brush = wuxm::SolidColorBrush(foreground.Color());
+        brush.Opacity(foreground.Opacity() * kDescriptionOpacity);
+        run.Foreground(brush);
+    }
+    return run;
+}
+
+void SetDescriptionInlines(wuxc::TextBlock const& text, DescriptionContent const& content,
+                           size_t length, bool setNavigateUri = true) {
+    auto inlines = text.Inlines();
+    inlines.Clear();
+    const std::wstring_view description = content.text;
+    auto appendText = [&](size_t offset, size_t count) {
+        if (count != 0) {
+            inlines.Append(MakeDescriptionRun(text, winrt::hstring(description.substr(offset, count))));
+        }
+    };
+    size_t offset = 0;
+    for (const auto& link : content.links) {
+        if (link.offset >= length) break;
+        appendText(offset, link.offset - offset);
+        const size_t count = std::min(link.length, length - link.offset);
+        auto hyperlink = MakeDescriptionLink(description.substr(link.offset, count));
+        if (setNavigateUri) {
+            try {
+                hyperlink.NavigateUri(wf::Uri(winrt::hstring(link.url)));
+            } catch (...) {
+                appendText(link.offset, count);
+                offset = link.offset + count;
+                continue;
+            }
+        }
+        inlines.Append(hyperlink);
+        offset = link.offset + count;
+    }
+    appendText(offset, length - offset);
+}
+
+void ShowFullDescription(wuxc::TextBlock const& text, DescriptionContent const& content) {
+    if (content.links.empty()) {
+        text.Inlines().Clear();
+        text.Opacity(kDescriptionOpacity);
+        text.Text(winrt::hstring(content.text));
+    } else {
+        text.Opacity(1);
+        SetDescriptionInlines(text, content, content.text.size());
+    }
+}
+
+size_t DescriptionPrefixLength(std::wstring_view description, size_t length) {
+    // Keep a UTF-16 surrogate pair together and put the link after visible text.
+    while (length > 0 &&
+           (std::iswspace(description[length - 1]) ||
+            (description[length - 1] >= 0xD800 && description[length - 1] <= 0xDBFF))) {
+        --length;
+    }
+    return length;
+}
+
+bool FitsDescriptionLines(wuxc::TextBlock const& probe, wf::Size available, int maxLines) {
+    probe.MaxLines(maxLines);
+    probe.Measure(available);
+    const float limitedHeight = probe.DesiredSize().Height;
+    probe.MaxLines(0);
+    probe.Measure(available);
+    return probe.DesiredSize().Height <= limitedHeight + 0.01f;
+}
+
+struct EventDescription {
+    wuxc::TextBlock text{nullptr};
+    wuxd::Hyperlink showMore{nullptr};
+    wuxd::Hyperlink showLess{nullptr};
+    wux::FrameworkElement::SizeChanged_revoker resizeRevoker;
+    wuxd::Hyperlink::Click_revoker showMoreRevoker;
+    wuxd::Hyperlink::Click_revoker showLessRevoker;
+    DescriptionContent content;
+    int maxLines{};
+    float lastWidth{};
+    bool expanded{};
+
+    void ToggleExpanded() {
+        expanded = !expanded;
+        if (expanded) {
+            text.MaxLines(0);
+            text.Opacity(1);
+            SetDescriptionInlines(text, content, content.text.size());
+            auto inlines = text.Inlines();
+            inlines.Append(wuxd::LineBreak());
+            inlines.Append(showLess);
+        } else {
+            text.MaxLines(maxLines);
+            lastWidth = 0;
+            UpdatePreview(static_cast<float>(text.ActualWidth()));
+        }
+    }
+
+    void UpdatePreview(float width) {
+        if (expanded || width <= 0 || width == lastWidth) return;
+        lastWidth = width;
+
+        // Measure the rendered description with the card's actual typography and width.
+        auto probe = wuxc::TextBlock();
+        probe.FontFamily(text.FontFamily());
+        probe.FontSize(text.FontSize());
+        probe.FontStretch(text.FontStretch());
+        probe.FontStyle(text.FontStyle());
+        probe.FontWeight(text.FontWeight());
+        probe.CharacterSpacing(text.CharacterSpacing());
+        probe.Language(text.Language());
+        probe.FlowDirection(text.FlowDirection());
+        probe.TextReadingOrder(text.TextReadingOrder());
+        probe.IsTextScaleFactorEnabled(text.IsTextScaleFactorEnabled());
+        probe.IsTextSelectionEnabled(text.IsTextSelectionEnabled());
+        probe.TextWrapping(text.TextWrapping());
+
+        const wf::Size available{width, std::numeric_limits<float>::infinity()};
+        SetDescriptionInlines(probe, content, content.text.size(), false);
+        if (FitsDescriptionLines(probe, available, maxLines)) {
+            ShowFullDescription(text, content);
+            return;
+        }
+
+        auto probeShowMore = MakeDescriptionLink(kShowMoreLabel);
+        auto setPreview = [&](wuxc::TextBlock const& target, size_t length,
+                              wuxd::Hyperlink const& toggle, bool setNavigateUri) {
+            const size_t prefixLength = DescriptionPrefixLength(content.text, length);
+            SetDescriptionInlines(target, content, prefixLength, setNavigateUri);
+            auto inlines = target.Inlines();
+            if (prefixLength != 0) {
+                inlines.Append(MakeDescriptionRun(target, L"\u2060\u2026\u00A0"));
+            }
+            inlines.Append(toggle);
+        };
+
+        // Find a prefix whose last visible line can also hold the inline link.
+        size_t first = 0;
+        size_t last = content.text.size() - 1;
+        while (first < last) {
+            const size_t middle = first + (last - first + 1) / 2;
+            setPreview(probe, middle, probeShowMore, false);
+            if (FitsDescriptionLines(probe, available, maxLines)) {
+                first = middle;
+            } else {
+                last = middle - 1;
+            }
+        }
+
+        text.Opacity(1);
+        setPreview(text, first, showMore, true);
+    }
+};
+
+[[clang::no_destroy]] std::optional<std::vector<std::shared_ptr<EventDescription>>> g_eventDescriptions;
+
+wuxc::TextBlock CreateEventDescription(DescriptionContent content, int maxLines) {
+    auto text = wuxc::TextBlock();
+    text.TextWrapping(wux::TextWrapping::Wrap);
+    text.IsTextSelectionEnabled(true);
+    ShowFullDescription(text, content);
+    if (maxLines <= 0) return text;
+
+    text.MaxLines(maxLines);
+    auto description = std::make_shared<EventDescription>();
+    description->text = text;
+    description->showMore = MakeDescriptionLink(kShowMoreLabel);
+    description->showLess = MakeDescriptionLink(L"Show less");
+    description->content = std::move(content);
+    description->maxLines = maxLines;
+    std::weak_ptr<EventDescription> weakDescription = description;
+    description->resizeRevoker = text.SizeChanged(winrt::auto_revoke,
+        [weakDescription](auto const&, wux::SizeChangedEventArgs const& args) {
+            if (auto description = weakDescription.lock()) {
+                try {
+                    description->UpdatePreview(args.NewSize().Width);
+                } catch (...) {
+                    Wh_Log(L"Could not measure event description");
+                }
+            }
+        });
+    auto toggleExpanded = [weakDescription](auto const&, auto const&) {
+        if (auto description = weakDescription.lock()) {
+            try {
+                description->ToggleExpanded();
+            } catch (...) {
+                Wh_Log(L"Could not toggle event description");
+            }
+        }
+    };
+    description->showMoreRevoker = description->showMore.Click(winrt::auto_revoke, toggleExpanded);
+    description->showLessRevoker = description->showLess.Click(winrt::auto_revoke, toggleExpanded);
+    if (!g_eventDescriptions) {
+        g_eventDescriptions.emplace();
+    }
+    g_eventDescriptions->push_back(std::move(description));
+    return text;
+}
+
+}  // namespace
+
 void RestoreCalendarContent() {
     DWORD owner = g_ownerThreadId.load();
     if (owner != 0 && owner != GetCurrentThreadId()) {
@@ -1973,6 +2764,9 @@ void RestoreCalendarContent() {
 
     RevokeLayoutUpdated();
     UnregisterFocusSessionControl();
+    RestoreFlyoutViewport();
+    RestoreNotificationCenterCollapse();
+    g_eventDescriptions.reset();
 
     if (m_focusSessionControl) {
         try {
@@ -2008,7 +2802,27 @@ void RestoreCalendarContent() {
             m_calendarView.SelectedDatesChanged(m_calendarViewSelectionChangedToken);
             m_calendarViewSelectionChangedToken = {};
         }
+        if (m_calendarView && m_calendarViewDayItemChangingToken.value != 0) {
+            m_calendarView.CalendarViewDayItemChanging(m_calendarViewDayItemChangingToken);
+            m_calendarViewDayItemChangingToken = {};
+        }
+        if (m_calendarView && m_calendarViewPreviewKeyDownToken.value != 0) {
+            m_calendarView.PreviewKeyDown(m_calendarViewPreviewKeyDownToken);
+            m_calendarViewPreviewKeyDownToken = {};
+        }
+        if (m_rootGrid && m_rootGridThemeChangedToken.value != 0) {
+            m_rootGrid.ActualThemeChanged(m_rootGridThemeChangedToken);
+            m_rootGridThemeChangedToken = {};
+        }
         if (m_datePicker) {
+            if (m_datePickerDayItemChangingToken.value != 0) {
+                m_datePicker.CalendarViewDayItemChanging(m_datePickerDayItemChangingToken);
+                m_datePickerDayItemChangingToken = {};
+            }
+            if (m_datePickerOpenedToken.value != 0) {
+                m_datePicker.Opened(m_datePickerOpenedToken);
+                m_datePickerOpenedToken = {};
+            }
             if (m_datePickerLoadedToken.value != 0) {
                 m_datePicker.Loaded(m_datePickerLoadedToken);
                 m_datePickerLoadedToken = {};
@@ -2066,6 +2880,7 @@ void RestoreCalendarContent() {
 
 void PopulateItemsControl(std::vector<CalendarEvent> const& events) {
     if (!m_itemsControl) return;
+    g_eventDescriptions.reset();
     m_itemsControl.Items().Clear();
 
     if (events.empty()) {
@@ -2098,6 +2913,8 @@ void PopulateItemsControl(std::vector<CalendarEvent> const& events) {
     }
 
     int timeColumnWidth = GetTimeColumnWidthSetting();
+    bool applyBorders = ShouldApplyColorsOnEventBorders();
+    bool dark = IsDarkTheme(m_rootGrid);
 
     for (const auto& ev : events) {
         auto border = wuxc::Border();
@@ -2105,153 +2922,307 @@ void PopulateItemsControl(std::vector<CalendarEvent> const& events) {
         border.Padding(wux::Thickness{8, 6, 8, 6});
         border.CornerRadius(GetStandardCornerRadius());
         border.Background(GetCardBackgroundBrush());
-        border.BorderBrush(GetCardBorderBrush());
+        std::wstring colChoice = applyBorders ? FindSourceColour(g_settings.sources, ev.source) : L"none";
+        if (_wcsicmp(colChoice.c_str(), L"none") != 0) {
+            auto color = GetColorForPreset(colChoice, dark, m_rootGrid);
+            border.BorderBrush(wuxm::SolidColorBrush(color));
+        } else {
+            border.BorderBrush(GetCardBorderBrush());
+        }
         border.BorderThickness(wux::Thickness{1, 1, 1, 1});
 
         auto eventGrid = wuxc::Grid();
 
-        wuxc::ColumnDefinition col0{};
-        if (timeColumnWidth > 0) {
-            col0.Width(wux::GridLength{(double)timeColumnWidth, wux::GridUnitType::Pixel});
-        } else {
-            col0.Width(wux::GridLength{0, wux::GridUnitType::Auto});
+        if (!ev.isAllDay) {
+            wuxc::ColumnDefinition timeWidth{};
+            timeWidth.Width(timeColumnWidth > 0
+                ? wux::GridLength{static_cast<double>(timeColumnWidth), wux::GridUnitType::Pixel}
+                : wux::GridLength{0, wux::GridUnitType::Auto});
+            eventGrid.ColumnDefinitions().Append(timeWidth);
+
+            auto timeColumn = wuxc::StackPanel();
+            timeColumn.VerticalAlignment(wux::VerticalAlignment::Center);
+            timeColumn.Margin(wux::Thickness{0, 0, 8, 0});
+
+            WCHAR buf[64];
+            auto startTimeTb = wuxc::TextBlock();
+            startTimeTb.IsTextSelectionEnabled(true);
+            if (GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &ev.startLocal, nullptr, buf, ARRAYSIZE(buf)) != 0) {
+                startTimeTb.Text(winrt::hstring(buf));
+            }
+            timeColumn.Children().Append(startTimeTb);
+
+            if (ev.hasEnd && GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &ev.endLocal, nullptr, buf, ARRAYSIZE(buf)) != 0) {
+                auto endTimeTb = wuxc::TextBlock();
+                endTimeTb.Text(winrt::hstring(buf));
+                endTimeTb.Opacity(0.7);
+                endTimeTb.IsTextSelectionEnabled(true);
+                timeColumn.Children().Append(endTimeTb);
+            }
+            eventGrid.Children().Append(timeColumn);
         }
-        eventGrid.ColumnDefinitions().Append(col0);
 
-        wuxc::ColumnDefinition col1{};
-        col1.Width(wux::GridLength{1, wux::GridUnitType::Star});
-        eventGrid.ColumnDefinitions().Append(col1);
+        wuxc::ColumnDefinition detailsWidth{};
+        detailsWidth.Width(wux::GridLength{1, wux::GridUnitType::Star});
+        const uint32_t detailsIndex = eventGrid.ColumnDefinitions().Size();
+        eventGrid.ColumnDefinitions().Append(detailsWidth);
 
-        wuxc::RowDefinition row0{};
-        row0.Height(wux::GridLength{0, wux::GridUnitType::Auto});
-        eventGrid.RowDefinitions().Append(row0);
-
-        wuxc::RowDefinition row1{};
-        row1.Height(wux::GridLength{0, wux::GridUnitType::Auto});
-        eventGrid.RowDefinitions().Append(row1);
-
-        auto startTimeTb = wuxc::TextBlock();
-        startTimeTb.Margin(wux::Thickness{0, 0, 8, 0});
-        startTimeTb.VerticalAlignment(wux::VerticalAlignment::Center);
-        startTimeTb.IsTextSelectionEnabled(true);
-        wuxc::Grid::SetRow(startTimeTb, 0);
-        wuxc::Grid::SetColumn(startTimeTb, 0);
-        eventGrid.Children().Append(startTimeTb);
+        auto detailsColumn = wuxc::StackPanel();
+        detailsColumn.VerticalAlignment(wux::VerticalAlignment::Top);
+        wuxc::Grid::SetColumn(detailsColumn, detailsIndex);
+        eventGrid.Children().Append(detailsColumn);
 
         auto nameTb = wuxc::TextBlock();
         nameTb.Text(winrt::hstring(ev.name));
         nameTb.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
         nameTb.TextWrapping(wux::TextWrapping::Wrap);
-        nameTb.VerticalAlignment(wux::VerticalAlignment::Center);
         nameTb.IsTextSelectionEnabled(true);
-        wuxc::Grid::SetRow(nameTb, 0);
-        wuxc::Grid::SetColumn(nameTb, 1);
-        eventGrid.Children().Append(nameTb);
+        detailsColumn.Children().Append(nameTb);
 
-        auto endTimeTb = wuxc::TextBlock();
-        endTimeTb.Margin(wux::Thickness{0, 0, 8, 0});
-        endTimeTb.VerticalAlignment(wux::VerticalAlignment::Center);
-        endTimeTb.IsTextSelectionEnabled(true);
-        wuxc::Grid::SetRow(endTimeTb, 1);
-        wuxc::Grid::SetColumn(endTimeTb, 0);
-        eventGrid.Children().Append(endTimeTb);
-
-        if (ev.isAllDay) {
-            startTimeTb.Text(L"All");
-            endTimeTb.Text(L"Day");
-            endTimeTb.Opacity(0.8);
-        } else {
-            WCHAR buf[64];
-            if (GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &ev.startLocal, nullptr, buf, ARRAYSIZE(buf)) != 0) {
-                startTimeTb.Text(winrt::hstring(buf));
-            }
-            if (ev.hasEnd && GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &ev.endLocal, nullptr, buf, ARRAYSIZE(buf)) != 0) {
-                endTimeTb.Text(winrt::hstring(buf));
-            }
-            endTimeTb.Opacity(0.7);
-        }
-
-        std::wstring displayLocation = ev.location;
-        if (!ev.url.empty() && displayLocation == ev.url) {
-            displayLocation.clear();
-        }
-
-        std::wstring detailsText;
-        if (!displayLocation.empty() && !ev.notes.empty()) {
-            detailsText = displayLocation + L" - " + ev.notes;
-        } else if (!displayLocation.empty()) {
-            detailsText = displayLocation;
-        } else if (!ev.notes.empty()) {
-            detailsText = ev.notes;
-        }
-
-        auto createLinkButton = [&](const std::wstring& url, bool inSeparateRow) {
-            auto linkBtn = wuxc::HyperlinkButton();
-            linkBtn.Padding(wux::Thickness{0, 0, 0, 0});
-            linkBtn.Margin(inSeparateRow ? wux::Thickness{0, 2, 0, 0} : wux::Thickness{0, 0, 0, 0});
-            linkBtn.HorizontalAlignment(wux::HorizontalAlignment::Left);
-            linkBtn.VerticalAlignment(wux::VerticalAlignment::Center);
-
-            auto urlTb = wuxc::TextBlock();
-            urlTb.Text(winrt::hstring(url));
-            urlTb.TextWrapping(wux::TextWrapping::Wrap);
-            linkBtn.Content(urlTb);
-
-            try {
-                linkBtn.NavigateUri(winrt::Windows::Foundation::Uri{url});
-            } catch (...) {}
-
-            wuxc::ToolTipService::SetToolTip(linkBtn, winrt::box_value(winrt::hstring(url)));
-
-            auto flyout = wuxc::MenuFlyout();
-            auto copyItem = wuxc::MenuFlyoutItem();
-            copyItem.Text(L"Copy");
-            try {
-                copyItem.Icon(wuxc::SymbolIcon(wuxc::Symbol::Copy));
-            } catch (...) {}
-            copyItem.Click([url](wf::IInspectable const&, wux::RoutedEventArgs const&) {
-                CopyTextToClipboard(url);
-            });
-            flyout.Items().Append(copyItem);
-            linkBtn.ContextFlyout(flyout);
-
-            return linkBtn;
-        };
-
-        if (!detailsText.empty()) {
-            auto detailsTb = wuxc::TextBlock();
-            detailsTb.Text(winrt::hstring(detailsText));
-            detailsTb.Opacity(0.7);
-            detailsTb.TextWrapping(wux::TextWrapping::Wrap);
-            detailsTb.VerticalAlignment(wux::VerticalAlignment::Center);
-            detailsTb.IsTextSelectionEnabled(true);
-            wuxc::Grid::SetRow(detailsTb, 1);
-            wuxc::Grid::SetColumn(detailsTb, 1);
-            eventGrid.Children().Append(detailsTb);
-
-            if (!ev.url.empty()) {
-                wuxc::RowDefinition row2{};
-                row2.Height(wux::GridLength{0, wux::GridUnitType::Auto});
-                eventGrid.RowDefinitions().Append(row2);
-
-                auto linkBtn = createLinkButton(ev.url, true);
-                wuxc::Grid::SetRow(linkBtn, 2);
-                wuxc::Grid::SetColumn(linkBtn, 1);
-                eventGrid.Children().Append(linkBtn);
-            }
-        } else if (!ev.url.empty()) {
-            auto linkBtn = createLinkButton(ev.url, false);
-            wuxc::Grid::SetRow(linkBtn, 1);
-            wuxc::Grid::SetColumn(linkBtn, 1);
-            eventGrid.Children().Append(linkBtn);
-        } else {
-            if (!ev.hasEnd && !ev.isAllDay) {
-                endTimeTb.Visibility(wux::Visibility::Collapsed);
-            }
+        std::wstring detailsText = ev.location;
+        if (!detailsText.empty() && !ev.notes.empty()) detailsText += L" - ";
+        detailsText += ev.notes;
+        auto description = ParseDescription(detailsText, ev.url);
+        if (!description.text.empty()) {
+            detailsColumn.Children().Append(
+                CreateEventDescription(std::move(description), g_settings.maxDescriptionLines));
         }
 
         border.Child(eventGrid);
         m_itemsControl.Items().Append(border);
+    }
+}
+
+SYSTEMTIME WinRtDateTimeToLocalSystemTime(wf::DateTime const& dt) {
+    auto ticks = dt.time_since_epoch().count();
+    ULARGE_INTEGER uli;
+    uli.QuadPart = static_cast<ULONGLONG>(ticks);
+    FILETIME ft;
+    ft.dwLowDateTime = uli.LowPart;
+    ft.dwHighDateTime = uli.HighPart;
+
+    SYSTEMTIME stUtc{}, stLocal{};
+    FileTimeToSystemTime(&ft, &stUtc);
+    SystemTimeToTzSpecificLocalTime(nullptr, &stUtc, &stLocal);
+    return stLocal;
+}
+
+winrt::Windows::UI::Color GetAccentFillColorSecondary(wux::FrameworkElement const& fe = nullptr) {
+    try {
+        if (fe) {
+            auto res = fe.Resources();
+            if (res && res.HasKey(winrt::box_value(L"AccentFillColorSecondaryBrush"))) {
+                if (auto b = res.Lookup(winrt::box_value(L"AccentFillColorSecondaryBrush")).try_as<wuxm::SolidColorBrush>()) {
+                    return b.Color();
+                }
+            }
+        }
+        if (m_rootGrid) {
+            auto res = m_rootGrid.Resources();
+            if (res && res.HasKey(winrt::box_value(L"AccentFillColorSecondaryBrush"))) {
+                if (auto b = res.Lookup(winrt::box_value(L"AccentFillColorSecondaryBrush")).try_as<wuxm::SolidColorBrush>()) {
+                    return b.Color();
+                }
+            }
+        }
+    } catch (...) {}
+    try {
+        if (auto app = wux::Application::Current()) {
+            auto res = app.Resources();
+            if (res && res.HasKey(winrt::box_value(L"AccentFillColorSecondaryBrush"))) {
+                if (auto b = res.Lookup(winrt::box_value(L"AccentFillColorSecondaryBrush")).try_as<wuxm::SolidColorBrush>()) {
+                    return b.Color();
+                }
+            }
+            if (res && res.HasKey(winrt::box_value(L"SystemAccentColor"))) {
+                return winrt::unbox_value<winrt::Windows::UI::Color>(res.Lookup(winrt::box_value(L"SystemAccentColor")));
+            }
+        }
+    } catch (...) {}
+    return winrt::Windows::UI::Color{255, 0, 120, 215};
+}
+
+bool IsDarkTheme(wux::FrameworkElement const& fe) {
+    try {
+        if (fe) {
+            auto theme = fe.ActualTheme();
+            if (theme == wux::ElementTheme::Dark) return true;
+            if (theme == wux::ElementTheme::Light) return false;
+        }
+    } catch (...) {}
+    try {
+        if (m_calendarView) {
+            auto theme = m_calendarView.ActualTheme();
+            if (theme == wux::ElementTheme::Dark) return true;
+            if (theme == wux::ElementTheme::Light) return false;
+        }
+    } catch (...) {}
+    try {
+        if (m_rootGrid) {
+            auto theme = m_rootGrid.ActualTheme();
+            if (theme == wux::ElementTheme::Dark) return true;
+            if (theme == wux::ElementTheme::Light) return false;
+        }
+    } catch (...) {}
+    try {
+        if (auto app = wux::Application::Current()) {
+            return app.RequestedTheme() == wux::ApplicationTheme::Dark;
+        }
+    } catch (...) {}
+    DWORD value = 1;
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"SystemUsesLightTheme",
+                     RRF_RT_REG_DWORD,
+                     nullptr,
+                     &value,
+                     &size) == ERROR_SUCCESS) {
+        return value == 0;
+    }
+    return false;
+}
+
+struct ColorPair {
+    winrt::Windows::UI::Color light;
+    winrt::Windows::UI::Color dark;
+};
+
+// Base array of colours with light and dark tones:
+// Red, Green, Blue, Orange, Yellow, Pink
+static const ColorPair g_colorPresets[] = {
+    // 0: Red
+    { winrt::Windows::UI::Color{255, 255, 120, 120}, winrt::Windows::UI::Color{255, 255, 97, 97} },
+    // 1: Green
+    { winrt::Windows::UI::Color{255, 110, 210, 110}, winrt::Windows::UI::Color{255, 108, 203, 95} },
+    // 2: Blue
+    { winrt::Windows::UI::Color{255, 115, 185, 255}, winrt::Windows::UI::Color{255, 96, 205, 255} },
+    // 3: Orange
+    { winrt::Windows::UI::Color{255, 255, 168, 76},  winrt::Windows::UI::Color{255, 255, 160, 67} },
+    // 4: Yellow
+    { winrt::Windows::UI::Color{255, 250, 212, 60},  winrt::Windows::UI::Color{255, 255, 215, 0} },
+    // 5: Pink
+    { winrt::Windows::UI::Color{255, 248, 140, 210}, winrt::Windows::UI::Color{255, 255, 128, 235} },
+};
+
+winrt::Windows::UI::Color GetColorForPreset(std::wstring const& colourChoice, bool dark, wux::FrameworkElement const& fe) {
+    std::wstring lowerChoice = colourChoice;
+    std::transform(lowerChoice.begin(), lowerChoice.end(), lowerChoice.begin(), ::towlower);
+
+    if (lowerChoice == L"red") {
+        return dark ? g_colorPresets[0].dark : g_colorPresets[0].light;
+    } else if (lowerChoice == L"green") {
+        return dark ? g_colorPresets[1].dark : g_colorPresets[1].light;
+    } else if (lowerChoice == L"blue") {
+        return dark ? g_colorPresets[2].dark : g_colorPresets[2].light;
+    } else if (lowerChoice == L"orange") {
+        return dark ? g_colorPresets[3].dark : g_colorPresets[3].light;
+    } else if (lowerChoice == L"yellow") {
+        return dark ? g_colorPresets[4].dark : g_colorPresets[4].light;
+    } else if (lowerChoice == L"pink") {
+        return dark ? g_colorPresets[5].dark : g_colorPresets[5].light;
+    }
+
+    // Default: uses accent colour (AccentFillColorSecondaryBrush)
+    return GetAccentFillColorSecondary(fe ? fe : (wux::FrameworkElement)m_rootGrid);
+}
+
+winrt::Windows::UI::Color GetColorForPreset(std::wstring const& colourChoice, wux::FrameworkElement const& fe) {
+    return GetColorForPreset(colourChoice, IsDarkTheme(fe ? fe : (wux::FrameworkElement)m_rootGrid), fe ? fe : (wux::FrameworkElement)m_rootGrid);
+}
+
+std::vector<winrt::Windows::UI::Color> ComputeDensityColorsForDate(wf::DateTime const& dt, bool dark, wux::FrameworkElement const& fe = nullptr) {
+    SYSTEMTIME stLocal = WinRtDateTimeToLocalSystemTime(dt);
+    std::vector<CalendarEvent> events;
+    {
+        std::lock_guard<std::mutex> lock(g_eventsMutex);
+        events = FilterEventsForDate(g_allParsedEvents, stLocal);
+    }
+    std::vector<winrt::Windows::UI::Color> colors;
+    constexpr size_t maxDensityBars = 10;
+    colors.reserve(std::min(events.size(), maxDensityBars));
+    for (const auto& event : events) {
+        std::wstring colChoice = FindSourceColour(g_settings.sources, event.source);
+        if (_wcsicmp(colChoice.c_str(), L"none") == 0) {
+            continue;
+        }
+        colors.push_back(GetColorForPreset(colChoice, dark, fe ? fe : (wux::FrameworkElement)m_rootGrid));
+        if (colors.size() == maxDensityBars) {
+            break;
+        }
+    }
+    // WinUI CalendarViewDayItem stacks density bars from bottom to top,
+    // so reverse to ensure earliest events appear on top.
+    std::reverse(colors.begin(), colors.end());
+    return colors;
+}
+
+std::vector<winrt::Windows::UI::Color> ComputeDensityColorsForDate(wf::DateTime const& dt, wux::FrameworkElement const& fe = nullptr) {
+    return ComputeDensityColorsForDate(dt, IsDarkTheme(fe ? fe : (wux::FrameworkElement)m_rootGrid), fe ? fe : (wux::FrameworkElement)m_rootGrid);
+}
+
+void ApplyCalendarDayItemCornerRadius(
+    wuxc::CalendarViewDayItem const& item,
+    double radius = 20.0)
+{
+    if (!item)
+        return;
+
+    try {
+        int count = wuxm::VisualTreeHelper::GetChildrenCount(item);
+
+        for (int i = 0; i < count; ++i) {
+            auto border =
+                wuxm::VisualTreeHelper::GetChild(item, i)
+                    .try_as<wuxc::Border>();
+
+            if (!border)
+                continue;
+
+            border.CornerRadius(
+                wux::CornerRadius{radius, radius, radius, radius});
+        }
+    }
+    catch (...) {}
+}
+
+void RefreshCalendarDayItems(wux::DependencyObject const& root, bool dark) {
+    if (!root) return;
+    try {
+        int count = wuxm::VisualTreeHelper::GetChildrenCount(root);
+        for (int i = 0; i < count; ++i) {
+            auto child = wuxm::VisualTreeHelper::GetChild(root, i);
+            if (auto dayItem = child.try_as<wuxc::CalendarViewDayItem>()) {
+                try { dayItem.ApplyTemplate(); } catch (...) {}
+                ApplyCalendarDayItemCornerRadius(dayItem, 20.0);
+                dayItem.SetDensityColors(ComputeDensityColorsForDate(dayItem.Date(), dark, dayItem));
+            } else {
+                RefreshCalendarDayItems(child, dark);
+            }
+        }
+    } catch (...) {}
+}
+
+void RefreshCalendarView() {
+    bool dark = IsDarkTheme(m_rootGrid ? (wux::FrameworkElement)m_rootGrid : (wux::FrameworkElement)m_calendarView);
+    if (m_calendarView && m_calendarView.Visibility() == wux::Visibility::Visible) {
+        try {
+            RefreshCalendarDayItems(m_calendarView, dark);
+        } catch (...) {}
+    }
+    if (m_datePicker) {
+        try {
+            if (m_datePicker.IsCalendarOpen()) {
+                if (auto window = winrt::Windows::UI::Xaml::Window::Current()) {
+                    auto popups = wuxm::VisualTreeHelper::GetOpenPopups(window);
+                    for (auto popup : popups) {
+                        if (popup.Child()) {
+                            RefreshCalendarDayItems(popup.Child(), dark);
+                        }
+                    }
+                }
+            }
+        } catch (...) {}
     }
 }
 
@@ -2279,6 +3250,7 @@ void UpdateDateDisplayAndCalendar(SYSTEMTIME const& st) {
         } catch (...) {}
         m_isUpdatingCalendarSelection = false;
     }
+    RefreshCalendarView();
 }
 
 void ChangeSelectedDay(int deltaDays) {
@@ -2409,17 +3381,21 @@ void DispatchUpdateEvents() {
             filtered = FilterEventsForDate(g_allParsedEvents, m_currentFilterDate);
         }
         try { PopulateItemsControl(filtered); } catch (...) {}
+        RefreshCalendarView();
     });
 
     if (action) {
         std::lock_guard<std::mutex> lock(g_pendingActionsMutex);
+        if (!g_pendingDispatcherActions) {
+            g_pendingDispatcherActions.emplace();
+        }
         std::erase_if(
-            g_pendingDispatcherActions,
+            *g_pendingDispatcherActions,
             [](winrt::Windows::Foundation::IAsyncOperation<bool> const& a) {
                 return !a || a.Status() !=
                                  winrt::Windows::Foundation::AsyncStatus::Started;
             });
-        g_pendingDispatcherActions.push_back(std::move(action));
+        g_pendingDispatcherActions->push_back(std::move(action));
     }
 }
 
@@ -2433,6 +3409,326 @@ void UpdateMaxHeight(int maxHeight) {
         sv.MaxHeight(maxHeight > 0 ? (double)maxHeight : std::numeric_limits<double>::infinity());
         sv.Height(std::numeric_limits<double>::quiet_NaN());
     }
+}
+
+namespace {
+
+double VerticalThickness(wux::Thickness const& t) {
+    return t.Top + t.Bottom;
+}
+
+double DesiredHeightWithoutMargin(wux::FrameworkElement const& element) {
+    return std::max(0.0, element.DesiredSize().Height - VerticalThickness(element.Margin()));
+}
+
+void RestoreViewportProperty(wux::DependencyObject const& element,
+                             wux::DependencyProperty const& property,
+                             std::optional<wf::IInspectable>& saved) {
+    if (!saved) return;
+    if (*saved == wux::DependencyProperty::UnsetValue()) {
+        element.ClearValue(property);
+    } else {
+        element.SetValue(property, *saved);
+    }
+    saved.reset();
+}
+
+double FlyoutViewportHeight(wux::XamlRoot const& root, HWND window) {
+    const double height = root.Size().Height;
+    const double scale = root.RasterizationScale();
+    MONITORINFO monitor{sizeof(MONITORINFO)};
+    if (window && scale > 0 &&
+        GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)) {
+        return std::min(height, (monitor.rcWork.bottom - monitor.rcWork.top) / scale);
+    }
+    return height;
+}
+
+void FindFlyoutNotifications(FlyoutViewport& viewport) {
+    if (!viewport.notifications) {
+        for (auto const& child : viewport.content.Children()) {
+            if (auto grid = child.try_as<wuxc::Grid>(); grid && grid.Name() == L"NotificationCenterGrid") {
+                viewport.notifications = grid;
+                break;
+            }
+        }
+    }
+    if (viewport.notifications && !viewport.banner) {
+        for (auto const& child : viewport.notifications.Children()) {
+            if (auto grid = child.try_as<wuxc::Grid>(); grid && grid.Name() == L"NotificationCenterTopBanner") {
+                viewport.banner = grid;
+                break;
+            }
+        }
+    }
+}
+
+double NotificationBannerHeight(FlyoutViewport const& viewport, double scale) {
+    if (!viewport.banner) return 0;
+    const double height = std::max(viewport.banner.ActualHeight(), viewport.banner.MinHeight());
+    if (height <= 0) return 0;
+    const auto border = viewport.notifications.BorderThickness();
+    const auto padding = viewport.notifications.Padding();
+    const auto roundUp = [scale](double value) { return std::ceil(value * scale) / scale; };
+    return roundUp(height + VerticalThickness(viewport.banner.Margin())) +
+           roundUp(border.Top + padding.Top) + roundUp(border.Bottom + padding.Bottom) +
+           VerticalThickness(viewport.notifications.Margin());
+}
+
+struct FlyoutHeightBudget {
+    double notificationsSpace;
+    double agendaMaxHeight;
+    double calendarTopMargin;
+    double calendarBottomMargin;
+    bool hideNotifications;
+};
+
+FlyoutHeightBudget MeasureFlyoutBudget(double viewportHeight, double topInset, double bottomInset,
+                                      double calendarTopMargin, double calendarBottomMargin,
+                                      double calendarChrome, double agendaExtent, double agendaLimit,
+                                      double notificationBannerHeight, bool notificationsPresent) {
+    double calendarRoom = viewportHeight - topInset - bottomInset -
+                          calendarTopMargin - calendarBottomMargin - calendarChrome;
+    const double notificationsSpace = calendarRoom - std::min(agendaExtent, agendaLimit);
+    const bool hideNotifications = notificationsPresent && notificationBannerHeight > 0 &&
+                                   notificationsSpace < notificationBannerHeight;
+    if (!notificationsPresent || hideNotifications) {
+        // Replace the inter-panel gap with equal outer padding when only the calendar is visible.
+        const double edge = std::max(topInset, bottomInset + calendarBottomMargin);
+        calendarTopMargin = edge - topInset;
+        calendarBottomMargin = edge - bottomInset;
+        calendarRoom = viewportHeight - 2 * edge - calendarChrome;
+    }
+    return {notificationsSpace, std::clamp(calendarRoom, 0.0, agendaLimit),
+            calendarTopMargin, calendarBottomMargin, hideNotifications};
+}
+
+void RestoreNotificationViewportMinimum() {
+    if (g_flyoutViewport && g_flyoutViewport->notifications) {
+        RestoreViewportProperty(g_flyoutViewport->notifications, wux::FrameworkElement::MinHeightProperty(),
+                                g_flyoutViewport->savedNotificationMinimum);
+    }
+}
+
+void RestoreFlyoutViewport() {
+    if (g_flyoutViewportToken.value != 0 && m_rootGrid) {
+        try { m_rootGrid.LayoutUpdated(g_flyoutViewportToken); } catch (...) {}
+        g_flyoutViewportToken = {};
+    }
+    if (!g_flyoutViewport) return;
+    auto& viewport = *g_flyoutViewport;
+    try { RestoreNotificationViewportMinimum(); } catch (...) {}
+    if (viewport.notifications) {
+        try {
+            RestoreViewportProperty(viewport.notifications, wux::UIElement::VisibilityProperty(),
+                                    viewport.savedNotificationVisibility);
+        } catch (...) {}
+    }
+    try {
+        RestoreViewportProperty(viewport.calendar, wux::FrameworkElement::MarginProperty(), viewport.savedMargin);
+    } catch (...) {}
+    g_flyoutViewport.reset();
+}
+
+void UpdateFlyoutViewport(wf::IInspectable const&, wf::IInspectable const&) {
+    if (!m_hostScrollViewer || !m_eventsScrollViewer ||
+        g_ownerThreadId.load() != GetCurrentThreadId()) return;
+    try {
+        auto root = m_hostScrollViewer.XamlRoot();
+        if (!root || !root.IsHostVisible()) return;
+
+        if (!g_flyoutViewport) {
+            for (auto node = wuxm::VisualTreeHelper::GetParent(m_hostScrollViewer); node;
+                 node = wuxm::VisualTreeHelper::GetParent(node)) {
+                auto calendar = node.try_as<wuxc::Grid>();
+                if (!calendar || calendar.Name() != L"CalendarCenterGrid") continue;
+                auto content = wuxm::VisualTreeHelper::GetParent(calendar).try_as<wuxc::Grid>();
+                if (!content || content.Name() != L"RootContent") return;
+                auto& viewport = g_flyoutViewport.emplace();
+                viewport.calendar = calendar;
+                viewport.calendarMargin = calendar.Margin();
+                viewport.content = content;
+                viewport.outer = wuxm::VisualTreeHelper::GetParent(content).try_as<wuxc::Grid>();
+                for (HWND window : GetCoreWnds()) {
+                    if (GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId()) {
+                        viewport.window = window;
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+        if (!g_flyoutViewport) return;
+        auto& viewport = *g_flyoutViewport;
+        FindFlyoutNotifications(viewport);
+
+        const bool expanded = m_calendarView && m_calendarView.Visibility() == wux::Visibility::Visible;
+        const int configuredMax = expanded ? GetMaxHeightExpandedSetting() : GetMaxHeightCollapsedSetting();
+        const double agendaLimit = configuredMax > 0 ? configuredMax : std::numeric_limits<double>::infinity();
+        const auto marginProperty = wux::FrameworkElement::MarginProperty();
+        const auto visibilityProperty = wux::UIElement::VisibilityProperty();
+        if (m_hostScrollViewer.Visibility() != wux::Visibility::Visible ||
+            viewport.calendar.ActualHeight() <= 0 || m_eventsScrollViewer.ExtentHeight() <= 0) {
+            RestoreViewportProperty(viewport.calendar, marginProperty, viewport.savedMargin);
+            RestoreNotificationViewportMinimum();
+            if (viewport.notifications) {
+                RestoreViewportProperty(viewport.notifications, visibilityProperty,
+                                        viewport.savedNotificationVisibility);
+            }
+            if (m_eventsScrollViewer.MaxHeight() != agendaLimit) m_eventsScrollViewer.MaxHeight(agendaLimit);
+            return;
+        }
+
+        const auto contentMargin = viewport.content.Margin();
+        const auto contentPadding = viewport.content.Padding();
+        double topInset = contentMargin.Top + contentPadding.Top;
+        double bottomInset = contentMargin.Bottom + contentPadding.Bottom;
+        if (viewport.outer) {
+            const auto margin = viewport.outer.Margin();
+            const auto padding = viewport.outer.Padding();
+            topInset += margin.Top + padding.Top;
+            bottomInset += margin.Bottom + padding.Bottom;
+        }
+
+        const double scale = root.RasterizationScale();
+        const double height = FlyoutViewportHeight(root, viewport.window);
+        if (scale <= 0 || height <= 0) return;
+        // Use measured sizes so space left over from the hidden notification row
+        // isn't counted against the banner when the agenda gets shorter.
+        const double calendarChrome = std::max(0.0, DesiredHeightWithoutMargin(viewport.calendar) -
+                                                    DesiredHeightWithoutMargin(m_eventsScrollViewer));
+        const double agendaExtent = m_eventsScrollViewer.ExtentHeight() +
+                                    VerticalThickness(m_eventsScrollViewer.Padding()) +
+                                    VerticalThickness(m_eventsScrollViewer.BorderThickness());
+        const bool notificationsPresent = viewport.notifications &&
+            (viewport.savedNotificationVisibility || viewport.notifications.Visibility() == wux::Visibility::Visible);
+        if (!viewport.savedNotificationVisibility) {
+            const double bannerHeight = NotificationBannerHeight(viewport, scale);
+            if (bannerHeight > 0) viewport.notificationBannerHeight = bannerHeight;
+        }
+        const auto& margin = viewport.calendarMargin;
+        const auto budget = MeasureFlyoutBudget(height, topInset, bottomInset, margin.Top, margin.Bottom,
+            calendarChrome, agendaExtent, agendaLimit, viewport.notificationBannerHeight, notificationsPresent);
+
+        if (budget.calendarTopMargin != margin.Top || budget.calendarBottomMargin != margin.Bottom) {
+            if (!viewport.savedMargin) viewport.savedMargin = viewport.calendar.ReadLocalValue(marginProperty);
+            const auto current = viewport.calendar.Margin();
+            if (current.Top != budget.calendarTopMargin || current.Bottom != budget.calendarBottomMargin) {
+                viewport.calendar.Margin({current.Left, budget.calendarTopMargin, current.Right, budget.calendarBottomMargin});
+            }
+        } else {
+            RestoreViewportProperty(viewport.calendar, marginProperty, viewport.savedMargin);
+        }
+
+        if (auto notifications = viewport.notifications) {
+            if (budget.hideNotifications) {
+                if (!viewport.savedNotificationVisibility) {
+                    viewport.savedNotificationVisibility = notifications.ReadLocalValue(visibilityProperty);
+                }
+                if (notifications.Visibility() != wux::Visibility::Collapsed) {
+                    notifications.Visibility(wux::Visibility::Collapsed);
+                }
+            } else {
+                RestoreViewportProperty(notifications, visibilityProperty, viewport.savedNotificationVisibility);
+            }
+
+            const double space = budget.notificationsSpace - VerticalThickness(notifications.Margin());
+            const double nativeMinimum = viewport.savedNotificationMinimum
+                ? viewport.notificationMinimumBeforeLimit : notifications.MinHeight();
+            if (notificationsPresent && !budget.hideNotifications && space > 0 && nativeMinimum > space) {
+                if (!viewport.savedNotificationMinimum) {
+                    viewport.savedNotificationMinimum = notifications.ReadLocalValue(wux::FrameworkElement::MinHeightProperty());
+                    viewport.notificationMinimumBeforeLimit = nativeMinimum;
+                }
+                if (notifications.MinHeight() != 0) notifications.MinHeight(0);
+            } else {
+                RestoreNotificationViewportMinimum();
+            }
+        }
+
+        // Fit on a physical pixel boundary to avoid clipping the final row at fractional DPI.
+        const double maxHeight = std::floor(budget.agendaMaxHeight * scale + 1e-6) / scale;
+        if (m_eventsScrollViewer.MaxHeight() != maxHeight) m_eventsScrollViewer.MaxHeight(maxHeight);
+    } catch (...) {}
+}
+
+bool ShouldHandleAgendaArrowShortcut() {
+    if (!GetKeyboardShortcutsSetting() || (m_datePicker && m_datePicker.IsCalendarOpen())) return false;
+    if (!m_calendarView || m_calendarView.Visibility() != wux::Visibility::Visible) return true;
+
+    // Leave arrow navigation to CalendarView when it contains the focused control.
+    auto root = m_calendarView.XamlRoot();
+    if (!root) return true;
+    for (auto node = wuxi::FocusManager::GetFocusedElement(root).try_as<wux::DependencyObject>();
+         node; node = wuxm::VisualTreeHelper::GetParent(node)) {
+        if (node == m_calendarView) return false;
+    }
+    return true;
+}
+
+wuxc::CalendarViewDayItem FindCalendarDayItem(wux::DependencyObject const& root,
+                                             SYSTEMTIME const& date) {
+    if (auto item = root.try_as<wuxc::CalendarViewDayItem>()) {
+        if (CompareDateOnly(WinRtDateTimeToLocalSystemTime(item.Date()), date) == 0) return item;
+        return nullptr;
+    }
+
+    const int count = wuxm::VisualTreeHelper::GetChildrenCount(root);
+    for (int i = 0; i < count; ++i) {
+        if (auto item = FindCalendarDayItem(wuxm::VisualTreeHelper::GetChild(root, i), date)) {
+            return item;
+        }
+    }
+    return nullptr;
+}
+
+void ChangeSelectedDayFromShortcut(int deltaDays) {
+    ChangeSelectedDay(deltaDays);
+
+    try {
+        if (m_calendarView && m_calendarView.Visibility() == wux::Visibility::Visible &&
+            m_calendarView.DisplayMode() == wuxc::CalendarViewDisplayMode::Month) {
+            auto day = FindCalendarDayItem(m_calendarView, m_currentFilterDate);
+            if (!day) {
+                // A date outside the realized range may need a layout pass after SetDisplayDate.
+                m_calendarView.UpdateLayout();
+                day = FindCalendarDayItem(m_calendarView, m_currentFilterDate);
+            }
+            if (day && day.Focus(wux::FocusState::Keyboard)) return;
+        }
+
+        if (m_dateButton) {
+            m_dateButton.Focus(wux::FocusState::Keyboard);
+        } else if (m_datePicker) {
+            m_datePicker.Focus(wux::FocusState::Keyboard);
+        }
+    } catch (...) {}
+}
+
+void OnCalendarPreviewKeyDown(wf::IInspectable const&, wuxi::KeyRoutedEventArgs const& args) {
+    const auto key = args.Key();
+    if (key != ws::VirtualKey::Left && key != ws::VirtualKey::Right) return;
+    if (GetKeyState(VK_SHIFT) < 0 || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return;
+
+    // Keep the agenda and keyboard focus in sync once the shortcut has focused the selected day.
+    auto day = args.OriginalSource().try_as<wuxc::CalendarViewDayItem>();
+    if (!day || CompareDateOnly(WinRtDateTimeToLocalSystemTime(day.Date()), m_currentFilterDate) != 0) return;
+    args.Handled(true);
+    ChangeSelectedDayFromShortcut(key == ws::VirtualKey::Left ? -1 : 1);
+}
+
+}  // namespace
+
+constexpr wchar_t kInlineCalendarExpandedValue[] = L"inlineCalendarExpanded";
+
+void UpdateInlineCalendarLayout() {
+    const bool expanded = m_calendarView.Visibility() == wux::Visibility::Visible;
+    wuxc::ToolTipService::SetToolTip(
+        m_dateButton, winrt::box_value(expanded ? L"Hide calendar" : L"Show calendar"));
+    if (m_headerGrid && IsCalendarAboveAgenda() && IsButtonsAboveAgenda()) {
+        m_headerGrid.Margin(wux::Thickness{12, expanded ? 2.0 : 10.0, 12, 0});
+    }
+    UpdateMaxHeight(expanded ? GetMaxHeightExpandedSetting() : GetMaxHeightCollapsedSetting());
 }
 
 void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
@@ -2450,6 +3746,7 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
 
     try {
         if (m_hostScrollViewer && m_hostScrollViewer != host) {
+            RestoreFlyoutViewport();
             try {
                 if (m_originalCalendarContent) m_hostScrollViewer.Content(m_originalCalendarContent);
                 m_hostScrollViewer.VerticalScrollBarVisibility(m_originalVerticalScrollBarVisibility);
@@ -2477,10 +3774,37 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
             m_eventsScrollViewer.Content(m_itemsControl);
         }
 
-        int maxHeight = GetMaxHeightCollapsedSetting();
-        if (maxHeight > 0) m_eventsScrollViewer.MaxHeight((double)maxHeight);
-        else m_eventsScrollViewer.MaxHeight(std::numeric_limits<double>::infinity());
-        m_eventsScrollViewer.Height(std::numeric_limits<double>::quiet_NaN());
+        auto onCalendarDayItemChanging = [](auto const&, wuxc::CalendarViewDayItemChangingEventArgs const& args) {
+            if (args.InRecycleQueue())
+                return;
+
+            auto item = args.Item();
+            if (!item)
+                return;
+
+            if (args.Phase() == 0) {
+                // Let CalendarView finish its initial rendering,
+                // then run our customization in the next phase.
+                args.RegisterUpdateCallback(
+                    [](auto const&, wuxc::CalendarViewDayItemChangingEventArgs const& args) {
+                        if (args.InRecycleQueue())
+                            return;
+
+                        auto item = args.Item();
+                        if (!item)
+                            return;
+
+                        try {
+                            item.ApplyTemplate();
+                        } catch (...) {}
+
+                        ApplyCalendarDayItemCornerRadius(item, 20.0);
+                        bool dark = IsDarkTheme(item);
+                        item.SetDensityColors(
+                            ComputeDensityColorsForDate(item.Date(), dark, item));
+                    });
+            }
+        };
 
         if (isInline) {
             if (!m_dateButton) {
@@ -2490,8 +3814,6 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
                 m_dateButton.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
                 m_dateButton.VerticalAlignment(wux::VerticalAlignment::Center);
                 m_dateButton.Margin(wux::Thickness{0, 0, 0, 6});
-                wuxc::ToolTipService::SetToolTip(m_dateButton, winrt::box_value(L"Show calendar"));
-
                 m_dateButtonText = wuxc::TextBlock();
                 m_dateButtonText.Text(FormatFilterDate(m_currentFilterDate));
                 m_dateButtonText.VerticalAlignment(wux::VerticalAlignment::Center);
@@ -2500,21 +3822,14 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
 
                 m_dateBtnClickToken = m_dateButton.Click([](wf::IInspectable const&, wux::RoutedEventArgs const&) {
                     if (!m_calendarView) return;
-                    bool isAbove = IsCalendarAboveAgenda();
-                    if (m_calendarView.Visibility() == wux::Visibility::Visible) {
-                        m_calendarView.Visibility(wux::Visibility::Collapsed);
-                        wuxc::ToolTipService::SetToolTip(m_dateButton, winrt::box_value(L"Show calendar"));
-                        if (isAbove) {
-                            if (m_headerGrid) m_headerGrid.Margin(wux::Thickness{12, 10, 12, 0});
-                        }
-                        UpdateMaxHeight(GetMaxHeightCollapsedSetting());
-                    } else {
-                        m_calendarView.Visibility(wux::Visibility::Visible);
-                        wuxc::ToolTipService::SetToolTip(m_dateButton, winrt::box_value(L"Hide calendar"));
-                        if (isAbove) {
-                            if (m_headerGrid) m_headerGrid.Margin(wux::Thickness{12, 2, 12, 0});
-                        }
-                        UpdateMaxHeight(GetMaxHeightExpandedSetting());
+                    const bool expanded = m_calendarView.Visibility() != wux::Visibility::Visible;
+                    m_calendarView.Visibility(expanded ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+                    if (!Wh_SetIntValue(kInlineCalendarExpandedValue, expanded ? 1 : 0)) {
+                        Wh_Log(L"Could not save inline calendar state");
+                    }
+                    UpdateInlineCalendarLayout();
+                    if (expanded) {
+                        RefreshCalendarView();
                     }
                 });
             }
@@ -2527,13 +3842,28 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
                 m_calendarView.BorderThickness(wux::Thickness{0, 0, 0, 0});
                 m_calendarView.Background(wuxm::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
                 m_calendarView.IsTodayHighlighted(true);
+                m_calendarView.FirstDayOfWeek(GetSystemFirstDayOfWeek());
+                try {
+                    m_calendarView.NumberOfWeeksInView(GetNumberOfWeeksInViewSetting());
+                } catch (...) {}
                 m_calendarView.SelectionMode(wuxc::CalendarViewSelectionMode::Single);
-                m_calendarView.Visibility(wux::Visibility::Collapsed);
+                const bool expanded = Wh_GetIntValue(kInlineCalendarExpandedValue, 0) != 0;
+                m_calendarView.Visibility(expanded ? wux::Visibility::Visible : wux::Visibility::Collapsed);
                 m_calendarViewSelectionChangedToken = m_calendarView.SelectedDatesChanged([](wuxc::CalendarView const& cv, wuxc::CalendarViewSelectedDatesChangedEventArgs const& args) {
                     if (args.AddedDates().Size() > 0) {
                         OnCalendarViewSelectedDatesChanged(args.AddedDates().GetAt(0));
                     }
                 });
+            } else {
+                try {
+                    m_calendarView.NumberOfWeeksInView(GetNumberOfWeeksInViewSetting());
+                } catch (...) {}
+            }
+            if (m_calendarView && m_calendarViewDayItemChangingToken.value == 0) {
+                m_calendarViewDayItemChangingToken = m_calendarView.CalendarViewDayItemChanging(onCalendarDayItemChanging);
+            }
+            if (GetKeyboardShortcutsSetting() && m_calendarViewPreviewKeyDownToken.value == 0) {
+                m_calendarViewPreviewKeyDownToken = m_calendarView.PreviewKeyDown(OnCalendarPreviewKeyDown);
             }
         } else {
             if (!m_datePicker) {
@@ -2543,8 +3873,12 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
                 m_datePicker.VerticalAlignment(wux::VerticalAlignment::Center);
                 m_datePicker.Margin(wux::Thickness{0, 0, 0, 6});
                 m_datePicker.IsTodayHighlighted(true);
+                m_datePicker.FirstDayOfWeek(GetSystemFirstDayOfWeek());
                 m_datePicker.DateFormat(GetCalendarDatePickerFormat());
                 m_datePicker.Date(winrt::clock::now());
+                m_datePickerOpenedToken = m_datePicker.Opened([](auto const&, auto const&) {
+                    RefreshCalendarView();
+                });
                 m_dateChangedToken = m_datePicker.DateChanged([](wuxc::CalendarDatePicker const&, wuxc::CalendarDatePickerDateChangedEventArgs const& args) {
                     OnDatePickerDateChanged(args.NewDate());
                 });
@@ -2588,6 +3922,9 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
                     } catch (...) {}
                 });
             }
+            if (m_datePicker && m_datePickerDayItemChangingToken.value == 0) {
+                m_datePickerDayItemChangingToken = m_datePicker.CalendarViewDayItemChanging(onCalendarDayItemChanging);
+            }
         }
 
         if (!m_prevDayButton) {
@@ -2609,10 +3946,9 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
             );
             m_prevDayAccel.IsEnabled(GetKeyboardShortcutsSetting());
             m_prevDayAccel.Invoked([](wuxi::KeyboardAccelerator const&, wuxi::KeyboardAcceleratorInvokedEventArgs const& args) {
-                if (!GetKeyboardShortcutsSetting()) return;
-                if (m_calendarView && m_calendarView.Visibility() == wux::Visibility::Visible) return;
-                if (m_datePicker && m_datePicker.IsCalendarOpen()) return;
-                ChangeSelectedDay(-1); args.Handled(true);
+                if (!ShouldHandleAgendaArrowShortcut()) return;
+                args.Handled(true);
+                ChangeSelectedDayFromShortcut(-1);
             });
             m_prevDayButton.KeyboardAccelerators().Append(m_prevDayAccel);
         }
@@ -2636,10 +3972,9 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
             );
             m_nextDayAccel.IsEnabled(GetKeyboardShortcutsSetting());
             m_nextDayAccel.Invoked([](wuxi::KeyboardAccelerator const&, wuxi::KeyboardAcceleratorInvokedEventArgs const& args) {
-                if (!GetKeyboardShortcutsSetting()) return;
-                if (m_calendarView && m_calendarView.Visibility() == wux::Visibility::Visible) return;
-                if (m_datePicker && m_datePicker.IsCalendarOpen()) return;
-                ChangeSelectedDay(1); args.Handled(true);
+                if (!ShouldHandleAgendaArrowShortcut()) return;
+                args.Handled(true);
+                ChangeSelectedDayFromShortcut(1);
             });
             m_nextDayButton.KeyboardAccelerators().Append(m_nextDayAccel);
         }
@@ -2655,14 +3990,21 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
             auto refreshIcon = wuxc::FontIcon(); refreshIcon.Glyph(L"\uE72C"); refreshIcon.FontSize(12);
             m_refreshButton.Content(refreshIcon);
             wuxc::ToolTipService::SetToolTip(m_refreshButton, winrt::box_value(L"Refresh events"));
-            m_refreshBtnToken = m_refreshButton.Click([](wf::IInspectable const&, wux::RoutedEventArgs const&) { TriggerBackgroundFetch(true); });
+            m_refreshBtnToken = m_refreshButton.Click([](wf::IInspectable const&, wux::RoutedEventArgs const&) {
+                TriggerBackgroundFetch(true);
+                RefreshCalendarView();
+            });
         }
 
         if (!m_headerGrid) {
             m_headerGrid = wuxc::Grid();
             m_headerGrid.Name(L"CustomCalendarHeaderGrid");
             if (isInline) {
-                if (IsCalendarAboveAgenda()) {
+                bool calAbove = IsCalendarAboveAgenda();
+                bool btnAbove = IsButtonsAboveAgenda();
+                // When buttons are directly below calendar (both above agenda), start with top breathing room.
+                // Toggle collapse will tighten/restore this margin dynamically.
+                if (calAbove && btnAbove) {
                     m_headerGrid.Margin(wux::Thickness{12, 10, 12, 0});
                 } else {
                     m_headerGrid.Margin(wux::Thickness{12, 6, 12, 0});
@@ -2687,41 +4029,79 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
         if (!m_rootGrid) {
             m_rootGrid = wuxc::Grid();
             m_rootGrid.Name(L"CustomCalendarRootGrid");
-            bool isAbove = IsCalendarAboveAgenda();
+            bool calAbove = IsCalendarAboveAgenda();
+            bool btnAbove = IsButtonsAboveAgenda();
             if (isInline) {
                 m_rootGrid.Margin(wux::Thickness{0, 0, 0, 4});
                 wuxc::RowDefinition row0{}; row0.Height(wux::GridLength{0, wux::GridUnitType::Auto}); m_rootGrid.RowDefinitions().Append(row0);
                 wuxc::RowDefinition row1{}; row1.Height(wux::GridLength{0, wux::GridUnitType::Auto}); m_rootGrid.RowDefinitions().Append(row1);
                 wuxc::RowDefinition row2{}; row2.Height(wux::GridLength{0, wux::GridUnitType::Auto}); m_rootGrid.RowDefinitions().Append(row2);
-                if (isAbove) {
-                    wuxc::Grid::SetRow(m_calendarView, 0); m_rootGrid.Children().Append(m_calendarView);
-                    wuxc::Grid::SetRow(m_headerGrid, 1); m_rootGrid.Children().Append(m_headerGrid);
+
+                if (calAbove && btnAbove) {
+                    // Row order: [calendar] [buttons] [agenda]
+                    wuxc::Grid::SetRow(m_calendarView, 0);      m_rootGrid.Children().Append(m_calendarView);
+                    wuxc::Grid::SetRow(m_headerGrid, 1);        m_rootGrid.Children().Append(m_headerGrid);
                     wuxc::Grid::SetRow(m_eventsScrollViewer, 2); m_rootGrid.Children().Append(m_eventsScrollViewer);
+                    m_calendarView.Margin(wux::Thickness{0, 0, 0, 0});
+                    // headerGrid margin set at creation; updated dynamically on toggle
                     m_eventsScrollViewer.Margin(wux::Thickness{12, 0, 12, 0});
-                } else {
-                    wuxc::Grid::SetRow(m_eventsScrollViewer, 0); m_rootGrid.Children().Append(m_eventsScrollViewer);
-                    wuxc::Grid::SetRow(m_headerGrid, 1); m_rootGrid.Children().Append(m_headerGrid);
-                    wuxc::Grid::SetRow(m_calendarView, 2); m_rootGrid.Children().Append(m_calendarView);
-                    m_eventsScrollViewer.Margin(wux::Thickness{12, 10, 12, 0});
+                } else if (calAbove && !btnAbove) {
+                    // Row order: [calendar] [agenda] [buttons]
+                    wuxc::Grid::SetRow(m_calendarView, 0);      m_rootGrid.Children().Append(m_calendarView);
+                    wuxc::Grid::SetRow(m_eventsScrollViewer, 1); m_rootGrid.Children().Append(m_eventsScrollViewer);
+                    wuxc::Grid::SetRow(m_headerGrid, 2);        m_rootGrid.Children().Append(m_headerGrid);
+                    m_calendarView.Margin(wux::Thickness{0, 0, 0, 0});
+                    m_eventsScrollViewer.Margin(wux::Thickness{12, 8, 12, 0});
                     m_headerGrid.Margin(wux::Thickness{12, 6, 12, 0});
+                } else if (!calAbove && btnAbove) {
+                    // Row order: [buttons] [agenda] [calendar]
+                    wuxc::Grid::SetRow(m_headerGrid, 0);        m_rootGrid.Children().Append(m_headerGrid);
+                    wuxc::Grid::SetRow(m_eventsScrollViewer, 1); m_rootGrid.Children().Append(m_eventsScrollViewer);
+                    wuxc::Grid::SetRow(m_calendarView, 2);      m_rootGrid.Children().Append(m_calendarView);
+                    m_headerGrid.Margin(wux::Thickness{12, 10, 12, 0});
+                    m_eventsScrollViewer.Margin(wux::Thickness{12, 0, 12, 0});
                     m_calendarView.Margin(wux::Thickness{0, 0, 0, 4});
+                } else {
+                    // Row order: [agenda] [buttons] [calendar]
+                    wuxc::Grid::SetRow(m_eventsScrollViewer, 0); m_rootGrid.Children().Append(m_eventsScrollViewer);
+                    wuxc::Grid::SetRow(m_headerGrid, 1);        m_rootGrid.Children().Append(m_headerGrid);
+                    wuxc::Grid::SetRow(m_calendarView, 2);      m_rootGrid.Children().Append(m_calendarView);
+                    m_eventsScrollViewer.Margin(wux::Thickness{12, 8, 12, 0});
+                    m_headerGrid.Margin(wux::Thickness{12, 6, 12, 0});
+                    m_calendarView.Margin(wux::Thickness{0, 0, 0, 0});
                 }
             } else {
+                // Popup mode: no calendar row — only buttons and agenda
                 m_rootGrid.Margin(wux::Thickness{12, 4, 12, 4});
                 wuxc::RowDefinition row0{}; row0.Height(wux::GridLength{0, wux::GridUnitType::Auto}); m_rootGrid.RowDefinitions().Append(row0);
                 wuxc::RowDefinition row1{}; row1.Height(wux::GridLength{0, wux::GridUnitType::Auto}); m_rootGrid.RowDefinitions().Append(row1);
-                if (isAbove) {
-                    wuxc::Grid::SetRow(m_headerGrid, 0); m_rootGrid.Children().Append(m_headerGrid);
+                if (btnAbove) {
+                    wuxc::Grid::SetRow(m_headerGrid, 0);        m_rootGrid.Children().Append(m_headerGrid);
                     wuxc::Grid::SetRow(m_eventsScrollViewer, 1); m_rootGrid.Children().Append(m_eventsScrollViewer);
                     m_headerGrid.Margin(wux::Thickness{0, 6, 0, 0});
                     m_eventsScrollViewer.Margin(wux::Thickness{0, 0, 0, 0});
                 } else {
                     wuxc::Grid::SetRow(m_eventsScrollViewer, 0); m_rootGrid.Children().Append(m_eventsScrollViewer);
-                    wuxc::Grid::SetRow(m_headerGrid, 1); m_rootGrid.Children().Append(m_headerGrid);
+                    wuxc::Grid::SetRow(m_headerGrid, 1);        m_rootGrid.Children().Append(m_headerGrid);
                     m_eventsScrollViewer.Margin(wux::Thickness{0, 6, 0, 0});
                     m_headerGrid.Margin(wux::Thickness{0, 6, 0, 0});
                 }
             }
+            m_rootGridThemeChangedToken = m_rootGrid.ActualThemeChanged([](auto const&, auto const&) {
+                std::vector<CalendarEvent> currentEvents;
+                {
+                    std::lock_guard<std::mutex> lock(g_eventsMutex);
+                    currentEvents = FilterEventsForDate(g_allParsedEvents, m_currentFilterDate);
+                }
+                try { PopulateItemsControl(currentEvents); } catch (...) {}
+                RefreshCalendarView();
+            });
+        }
+
+        if (isInline) {
+            UpdateInlineCalendarLayout();
+        } else {
+            UpdateMaxHeight(GetMaxHeightCollapsedSetting());
         }
 
         SYSTEMTIME today; GetLocalTime(&today); m_currentFilterDate = today;
@@ -2751,6 +4131,9 @@ void ReplaceCalendarContent(wuxc::ScrollViewer const& host) {
         host.VerticalScrollBarVisibility(wuxc::ScrollBarVisibility::Disabled);
         host.HorizontalScrollBarVisibility(wuxc::ScrollBarVisibility::Disabled);
         host.Content(m_rootGrid);
+        if (g_flyoutViewportToken.value == 0) {
+            g_flyoutViewportToken = m_rootGrid.LayoutUpdated(UpdateFlyoutViewport);
+        }
         RevokeLayoutUpdated();
         OnCalendarOpened();
     } catch (...) {}
@@ -2800,6 +4183,42 @@ void WalkVisualTree(winrt::Windows::UI::Xaml::DependencyObject const& root) {
                 }
             } else if (name == L"FocusSessionControl" || (!m_focusSessionControl && winrt::get_class_name(fe) == L"ActionCenter.FocusSessionControl")) {
                 HandleFocusSessionControl(fe);
+            } else if (g_settings.collapsibleNotificationCenter && name == L"ExpandCollapseButton") {
+                if (auto btn = fe.try_as<wuxc::Button>()) {
+                    m_calendarExpandCollapseButton = btn;
+                    if (m_notificationCollapseButton) {
+                        try {
+                            if (auto s = btn.Style()) {
+                                m_notificationCollapseButton.Style(s);
+                            }
+                        } catch (...) {}
+                    }
+                }
+            } else if (g_settings.collapsibleNotificationCenter && name == L"NotificationCenterGrid") {
+                m_notificationCenterGrid = fe.try_as<wuxc::Grid>();
+                SetupNotificationCenterCollapseButton();
+            } else if (g_settings.collapsibleNotificationCenter && name == L"NotificationCenterTopBanner") {
+                m_notificationCenterTopBanner = fe.try_as<wuxc::Grid>();
+                SetupNotificationCenterCollapseButton();
+            } else if (g_settings.collapsibleNotificationCenter && name == L"DoNotDisturbSubtext") {
+                m_dndSubtext = fe;
+            } else if (g_settings.collapsibleNotificationCenter && name == L"DoNotDisturbSubtextHighContrastBorder") {
+                m_dndSubtextBorder = fe;
+            } else if (g_settings.collapsibleNotificationCenter && (name == L"NotificationCenterView" || (!m_notificationCenterView && winrt::get_class_name(fe) == L"ActionCenter.NotificationCenterView"))) {
+                m_notificationCenterView = fe;
+                SetupNotificationCenterCollapseButton();
+            } else if (g_settings.collapsibleNotificationCenter && name == L"DoNotDisturbButton") {
+                m_dndButton = fe;
+                SetupNotificationCenterCollapseButton();
+            } else if (g_settings.collapsibleNotificationCenter && name == L"NotificationsTextBlock") {
+                if (m_notificationsTextBlock != fe) {
+                    if (m_notificationsTextBlock && m_notificationsTextTappedToken.value != 0) {
+                        try { m_notificationsTextBlock.Tapped(m_notificationsTextTappedToken); } catch (...) {}
+                        m_notificationsTextTappedToken = {};
+                    }
+                    m_notificationsTextBlock = fe.try_as<wuxc::TextBlock>();
+                }
+                SetupNotificationCenterCollapseButton();
             }
         }
         int count = wuxm::VisualTreeHelper::GetChildrenCount(root);
@@ -2872,6 +4291,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             }
 
             for (auto& ev : calendarEvents) {
+                ev.source = icsPath;
                 if (!ev.uid.empty()) {
                     std::wstring key = ev.uid + L"#" + ev.recurrenceId;
                     if (!seenKeys.insert(key).second) {
@@ -3286,6 +4706,8 @@ std::vector<HWND> GetCoreWnds() {
 BOOL Wh_ModInit() {
     Wh_Log(L"Calendar XAML mod initializing");
 
+    LoadSettings();
+
     StartWorkerThread();
 
     HMODULE user32Module = GetModuleHandleW(L"user32.dll");
@@ -3332,19 +4754,6 @@ void Wh_ModUninit() {
     StopWorkerThread();
 
     {
-        std::lock_guard<std::mutex> lock(g_pendingActionsMutex);
-        for (auto const& action : g_pendingDispatcherActions) {
-            if (action && action.Status() ==
-                              winrt::Windows::Foundation::AsyncStatus::Started) {
-                try {
-                    action.Cancel();
-                } catch (...) {}
-            }
-        }
-        g_pendingDispatcherActions.clear();
-    }
-
-    {
         std::lock_guard<std::mutex> lock(g_cacheMutex);
         g_calendarCaches.clear();
     }
@@ -3361,8 +4770,36 @@ void Wh_ModUninit() {
                 RevokeLayoutUpdated();
                 UnregisterCoreWindowEvents();
                 RestoreCalendarContent();
+
+                std::lock_guard<std::mutex> lock(g_pendingActionsMutex);
+                if (g_pendingDispatcherActions) {
+                    for (auto const& action : *g_pendingDispatcherActions) {
+                        if (action && action.Status() ==
+                                          winrt::Windows::Foundation::AsyncStatus::Started) {
+                            try {
+                                action.Cancel();
+                            } catch (...) {}
+                        }
+                    }
+                    g_pendingDispatcherActions.reset();
+                }
             },
             nullptr);
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_pendingActionsMutex);
+        if (g_pendingDispatcherActions) {
+            for (auto const& action : *g_pendingDispatcherActions) {
+                if (action && action.Status() ==
+                                  winrt::Windows::Foundation::AsyncStatus::Started) {
+                    try {
+                        action.Cancel();
+                    } catch (...) {}
+                }
+            }
+            g_pendingDispatcherActions.reset();
+        }
     }
 }
 

@@ -147,6 +147,22 @@ def get_string_literals(code: str):
     return [_get_string_literal_value(x) for x in _iter_string_literals(code)]
 
 
+def get_literal_spans(code: str):
+    """The (start, end) offsets of the string and character literals in the
+    code, in order."""
+    spans = []
+    position = 0
+
+    while position < len(code):
+        if literal := _match_literal(code, position):
+            spans.append(literal.span())
+            position = literal.end()
+        else:
+            position = _skip_to_possible_literal_or_comment(code, position + 1)
+
+    return spans
+
+
 def get_string_literal_value(code: str):
     """The value of the code if it is a single string literal, otherwise None."""
     match = _STRING_LITERAL_PATTERN.fullmatch(code.strip())
@@ -1059,23 +1075,30 @@ def concat_adjacent_literals(code: str):
     while match := _find_string_literal(code, position):
         parts.append(code[position:match.start()])
 
-        values = [_get_string_literal_value(match)]
+        literals = [match]
         position = match.end()
         while True:
             after_space = position + len(code[position:]) - len(code[position:].lstrip())
             adjacent = _STRING_LITERAL_PATTERN.match(code, after_space)
             if not adjacent:
                 break
-            values.append(_get_string_literal_value(adjacent))
+            literals.append(adjacent)
             position = adjacent.end()
 
-        value = ''.join(values)
-        # Escapes aren't decoded, so a value which can't be written back as an
-        # ordinary single line literal isn't supported.
-        if '"' in value or '\\' in value or '\n' in value:
+        value = ''.join(_get_string_literal_value(x) for x in literals)
+
+        # Escapes aren't decoded, so only a value which can be written back as a
+        # single line literal without escapes is supported. A backslash in a raw
+        # literal stands for itself, and is written back in a raw literal.
+        has_escapes = any(x.group(3) is not None and '\\' in x.group(3)
+                          for x in literals)
+        if '"' in value or '\n' in value or has_escapes:
             raise Exception(f'Unsupported strings')
 
-        parts.append(f'L"{value}"')
+        if '\\' in value:
+            parts.append(f'LR"({value})"')
+        else:
+            parts.append(f'L"{value}"')
 
     parts.append(code[position:])
     return ''.join(parts)
