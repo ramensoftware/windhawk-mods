@@ -2,7 +2,7 @@
 // @id                taskbar-dock-animation-extra
 // @name              Taskbar Dock Animation Extra
 // @description       Animates taskbar icons on mouse hover like in macOS (Start, Task View, and Apps only, excluding system tray)
-// @version           1.0.8
+// @version           1.0.9
 // @author            F1xBro
 // @github            https://github.com/F1xBoy
 // @include           explorer.exe
@@ -98,6 +98,7 @@ Based on the original **Taskbar Dock Animation** concept by `@Ph0en1x-dev` and i
 #include <cmath>
 #include <cwctype>
 #include <string_view>
+#include <optional>
 #include <map>
 #include <algorithm>
 #include <chrono>
@@ -128,6 +129,7 @@ struct {
 } g_settings;
 
 std::atomic<bool> g_taskbarViewDllLoaded = false;
+std::atomic<bool> g_unloading = false;
 
 winrt::event_token g_renderingToken;
 std::atomic<bool> g_isRenderingHooked = false;
@@ -164,6 +166,11 @@ struct IconAnimState {
     bool alertDismissedForSession = false;
 };
 
+struct SavedClipEntry {
+    winrt::weak_ref<FrameworkElement> element;
+    winrt::Windows::UI::Xaml::Media::Geometry clip{nullptr};
+};
+
 struct TaskbarIconInfo {
     winrt::weak_ref<FrameworkElement> buttonElement;
     winrt::weak_ref<FrameworkElement> animElement;
@@ -172,6 +179,16 @@ struct TaskbarIconInfo {
     double elementWidth = 0.0;
     IconAnimState state;
     bool hasAttention = false;
+
+    bool hasSavedButtonState = false;
+    winrt::Windows::UI::Xaml::Media::Transform origButtonTransform{nullptr};
+    winrt::Windows::UI::Point origButtonTransformOrigin{0.5f, 0.5f};
+
+    bool hasSavedAnimState = false;
+    winrt::Windows::UI::Xaml::Media::Transform origAnimTransform{nullptr};
+    winrt::Windows::UI::Point origAnimTransformOrigin{0.5f, 0.5f};
+
+    std::vector<SavedClipEntry> savedClips;
 };
 
 struct HostSignature {
@@ -201,9 +218,8 @@ struct DockAnimationContext {
     winrt::event_token attentionTimerToken{};
 };
 
-std::map<void*, DockAnimationContext> g_contexts;
+[[clang::no_destroy]] std::optional<std::map<void*, DockAnimationContext>> g_contexts{std::in_place};
 std::unordered_set<void*> g_registeredFrames;
-std::unordered_set<void*> g_pendingRegistrations;
 
 void LoadSettings();
 void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec);
@@ -212,6 +228,8 @@ void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const&
 void OnTaskbarPointerExited(void* pThis_key);
 void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons);
 static void ResetElementTransforms(FrameworkElement const& element);
+static void RestoreIconOriginalVisuals(TaskbarIconInfo& iconInfo);
+static void RestoreContextVisuals(DockAnimationContext& ctx);
 void RefreshIconPositions(DockAnimationContext& ctx);
 void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const&,
                                   winrt::Windows::Foundation::IInspectable const&);
@@ -761,6 +779,49 @@ static void ResetElementTransforms(FrameworkElement const& element) {
     if (bounceTranslate) { bounceTranslate.X(0.0); bounceTranslate.Y(0.0); }
 }
 
+static void RestoreIconOriginalVisuals(TaskbarIconInfo& iconInfo) {
+    try {
+        for (auto& clipEntry : iconInfo.savedClips) {
+            if (auto fe = clipEntry.element.get()) {
+                fe.Clip(clipEntry.clip);
+            }
+        }
+        iconInfo.savedClips.clear();
+
+        if (auto animEl = iconInfo.animElement.get()) {
+            if (iconInfo.hasSavedAnimState) {
+                animEl.RenderTransform(iconInfo.origAnimTransform);
+                animEl.RenderTransformOrigin(iconInfo.origAnimTransformOrigin);
+            } else {
+                ResetElementTransforms(animEl);
+            }
+        }
+
+        if (iconInfo.separateAnimTarget) {
+            if (auto btnEl = iconInfo.buttonElement.get()) {
+                if (iconInfo.hasSavedButtonState) {
+                    btnEl.RenderTransform(iconInfo.origButtonTransform);
+                    btnEl.RenderTransformOrigin(iconInfo.origButtonTransformOrigin);
+                } else {
+                    ResetElementTransforms(btnEl);
+                }
+            }
+        }
+    } catch (winrt::hresult_error const& e) {
+        Wh_Log(L"DockAnimation: HRESULT error in RestoreIconOriginalVisuals: %s", e.message().c_str());
+    }
+}
+
+static void RestoreContextVisuals(DockAnimationContext& ctx) {
+    for (auto& iconInfo : ctx.icons) {
+        iconInfo.state.waveScale = 1.0;
+        iconInfo.state.waveTranslateX = 0.0;
+        iconInfo.state.alertIntensity = 0.0;
+        iconInfo.state.alertDismissedForSession = false;
+        RestoreIconOriginalVisuals(iconInfo);
+    }
+}
+
 void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
     if (icons.empty()) return;
     try {
@@ -784,9 +845,11 @@ void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
 }
 
 void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const& args) {
+    if (g_unloading.load()) return;
     try {
-        auto it = g_contexts.find(pThis_key);
-        if (it == g_contexts.end()) return;
+        if (!g_contexts.has_value()) return;
+        auto it = g_contexts->find(pThis_key);
+        if (it == g_contexts->end()) return;
         auto& ctx = it->second;
         auto frame = ctx.taskbarFrame.get();
         if (!frame) return;
@@ -806,7 +869,7 @@ void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const&
             g_lastSignificantMoveTime = std::chrono::steady_clock::now();
         }
         g_lastMouseX = mousePos;
-        if (!g_isRenderingHooked.exchange(true)) {
+        if (!g_unloading.load() && !g_isRenderingHooked.exchange(true)) {
             g_lastRenderTime = std::chrono::steady_clock::now();
             g_renderingToken = Media::CompositionTarget::Rendering(OnCompositionTargetRendering);
             g_lastSignificantMoveTime = std::chrono::steady_clock::now();
@@ -817,7 +880,9 @@ void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const&
 }
 
 void OnTaskbarPointerExited(void* pThis_key) {
+    if (g_unloading.load()) return;
     try {
+        if (!g_contexts.has_value()) return;
         if (g_activeContextKey.load() == pThis_key) {
             g_isMouseInside = false;
             g_isBouncing = false;
@@ -931,24 +996,28 @@ static bool ShouldAnimateElement(FrameworkElement const& e) {
     return true;
 }
 
-static void ClearClipIfPresent(FrameworkElement const& fe) {
+static void ClearClipIfPresent(FrameworkElement const& fe, std::vector<SavedClipEntry>& savedClips) {
     if (!fe) return;
-    if (fe.Clip() != nullptr) {
+    auto currentClip = fe.Clip();
+    if (currentClip != nullptr) {
+        savedClips.push_back({ fe, currentClip });
         fe.Clip(nullptr);
     }
 }
 
-static void ClearAncestorClips(FrameworkElement const& element, FrameworkElement const& stopAt) {
+static void ClearAncestorClips(FrameworkElement const& element,
+                               FrameworkElement const& stopAt,
+                               std::vector<SavedClipEntry>& savedClips) {
     if (!element) return;
     try {
-        ClearClipIfPresent(element);
+        ClearClipIfPresent(element, savedClips);
 
         DependencyObject current = VisualTreeHelper::GetParent(element).try_as<DependencyObject>();
         int depth = 0;
         while (current && depth < 12) {
             auto fe = current.try_as<FrameworkElement>();
             if (!fe) break;
-            ClearClipIfPresent(fe);
+            ClearClipIfPresent(fe, savedClips);
             if (stopAt && fe == stopAt) break;
             current = VisualTreeHelper::GetParent(current).try_as<DependencyObject>();
             depth++;
@@ -1177,6 +1246,7 @@ static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
 
     for (auto it = ctx.icons.begin(); it != ctx.icons.end(); ) {
         if (!it->buttonElement.get() || !it->animElement.get()) {
+            RestoreIconOriginalVisuals(*it);
             it = ctx.icons.erase(it);
             changed = true;
         } else {
@@ -1315,7 +1385,22 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
 
             const bool isSeparate = (winrt::get_abi(animEl) != winrt::get_abi(buttonEl));
 
-            ClearAncestorClips(animEl, taskbarFrame);
+            TaskbarIconInfo info;
+            info.buttonElement = buttonEl;
+            info.animElement = animEl;
+            info.separateAnimTarget = isSeparate;
+
+            info.hasSavedAnimState = true;
+            info.origAnimTransform = animEl.RenderTransform();
+            info.origAnimTransformOrigin = animEl.RenderTransformOrigin();
+
+            if (isSeparate) {
+                info.hasSavedButtonState = true;
+                info.origButtonTransform = buttonEl.RenderTransform();
+                info.origButtonTransformOrigin = buttonEl.RenderTransformOrigin();
+            }
+
+            ClearAncestorClips(animEl, taskbarFrame, info.savedClips);
 
             double bw = buttonEl.ActualWidth();
             double bh = buttonEl.ActualHeight();
@@ -1356,10 +1441,6 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                 }
             }
 
-            TaskbarIconInfo info;
-            info.buttonElement = buttonEl;
-            info.animElement = animEl;
-            info.separateAnimTarget = isSeparate;
             info.elementWidth = size;
 
             if (g_settings.taskbarLabelsMode) {
@@ -1399,7 +1480,7 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
             }
 
             info.hasAttention = g_settings.notifyAttentionBounce && HasAttentionSignal(buttonEl);
-            newIcons.push_back(info);
+            newIcons.push_back(std::move(info));
         } catch (winrt::hresult_error const& e) {
             Wh_Log(L"DockAnimation: HRESULT error in SetupAndAddElement: %s", e.message().c_str());
         }
@@ -1544,6 +1625,25 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                 return a.originalCenterX < b.originalCenterX;
             });
 
+        for (auto& oldIcon : ctx.icons) {
+            void* oldBtnAbi = nullptr;
+            if (auto oldBtn = oldIcon.buttonElement.get()) {
+                oldBtnAbi = winrt::get_abi(oldBtn);
+            }
+            bool stillPresent = false;
+            for (auto const& ni : newIcons) {
+                if (auto nb = ni.buttonElement.get()) {
+                    if (winrt::get_abi(nb) == oldBtnAbi) {
+                        stillPresent = true;
+                        break;
+                    }
+                }
+            }
+            if (!stillPresent) {
+                RestoreIconOriginalVisuals(oldIcon);
+            }
+        }
+
         ctx.icons = std::move(newIcons);
 
     } catch (winrt::hresult_error const& e) {
@@ -1552,16 +1652,27 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
 }
 
 static void CheckContextAttentionTick(void* pThisKey) {
+    if (g_unloading.load()) return;
     try {
+        if (!g_contexts.has_value()) return;
+        auto it = g_contexts->find(pThisKey);
+        if (it == g_contexts->end()) return;
+        auto& ctx = it->second;
+        auto frame = ctx.taskbarFrame.get();
+        if (!frame || !frame.IsLoaded()) {
+            if (ctx.attentionTimer) {
+                ctx.attentionTimer.Stop();
+                ctx.attentionTimer.Tick(ctx.attentionTimerToken);
+                ctx.attentionTimer = nullptr;
+            }
+            g_contexts->erase(it);
+            g_registeredFrames.erase(pThisKey);
+            return;
+        }
+
         if (!g_settings.notifyAttentionBounce || g_settings.disableBounce) return;
         if (g_settings.pauseAlertInFullscreen && IsForegroundFullscreenWindow()) return;
         if (g_isRenderingHooked.load()) return;
-
-        auto it = g_contexts.find(pThisKey);
-        if (it == g_contexts.end()) return;
-        auto& ctx = it->second;
-        auto frame = ctx.taskbarFrame.get();
-        if (!frame || !frame.IsLoaded()) return;
 
         auto host = ctx.iconHost.get();
         if (!host) {
@@ -1596,7 +1707,7 @@ static void CheckContextAttentionTick(void* pThisKey) {
             }
         }
 
-        if (anyAttention) {
+        if (anyAttention && !g_unloading.load()) {
             if (g_activeContextKey.load() == nullptr) {
                 g_activeContextKey.store(pThisKey);
             }
@@ -1611,7 +1722,9 @@ static void CheckContextAttentionTick(void* pThisKey) {
 }
 
 void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame) {
+    if (g_unloading.load()) return;
     try {
+        if (!g_contexts.has_value()) return;
         DockAnimationContext ctx;
         ctx.taskbarFrame = taskbarFrame;
         ctx.isInitialized = false;
@@ -1627,7 +1740,7 @@ void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame)
             });
         ctx.attentionTimer.Start();
 
-        g_contexts[pThis] = std::move(ctx);
+        (*g_contexts)[pThis] = std::move(ctx);
         g_registeredFrames.insert(pThis);
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"DockAnimation: Failed to initialize context for %p: %s",
@@ -1637,6 +1750,16 @@ void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame)
 
 void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const&,
                                   winrt::Windows::Foundation::IInspectable const&) {
+    if (g_unloading.load()) {
+        if (g_isRenderingHooked.exchange(false)) {
+            try {
+                Media::CompositionTarget::Rendering(g_renderingToken);
+            } catch (...) {
+            }
+        }
+        return;
+    }
+
     try {
         auto now = std::chrono::steady_clock::now();
 
@@ -1656,8 +1779,9 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
             return;
         }
 
-        auto it = g_contexts.find(pThis_key);
-        if (it == g_contexts.end()) {
+        if (!g_contexts.has_value()) return;
+        auto it = g_contexts->find(pThis_key);
+        if (it == g_contexts->end()) {
             if (g_isRenderingHooked.exchange(false)) {
                 Media::CompositionTarget::Rendering(g_renderingToken);
             }
@@ -1814,7 +1938,10 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
         }
     } catch (...) {
         if (g_isRenderingHooked.exchange(false)) {
-            Media::CompositionTarget::Rendering(g_renderingToken);
+            try {
+                Media::CompositionTarget::Rendering(g_renderingToken);
+            } catch (...) {
+            }
         }
     }
 }
@@ -1827,8 +1954,12 @@ int WINAPI TaskbarFrame_OnPointerMoved_Hook(void* pThis, void* pArgs) {
         return TaskbarFrame_OnPointerMoved_Original(pThis, pArgs);
     };
 
-    auto it = g_contexts.find(pThis);
-    if (it == g_contexts.end() || !it->second.taskbarFrame.get()) {
+    if (g_unloading.load() || !g_contexts.has_value()) {
+        return original();
+    }
+
+    auto it = g_contexts->find(pThis);
+    if (it == g_contexts->end() || !it->second.taskbarFrame.get()) {
         FrameworkElement element = nullptr;
         ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(element));
         if (!element)
@@ -1836,11 +1967,11 @@ int WINAPI TaskbarFrame_OnPointerMoved_Hook(void* pThis, void* pArgs) {
         auto className = winrt::get_class_name(element);
         if (className != L"Taskbar.TaskbarFrame")
             return original();
-        if (it != g_contexts.end()) {
+        if (it != g_contexts->end()) {
             if (it->second.attentionTimer) {
                 it->second.attentionTimer.Stop();
             }
-            g_contexts.erase(it);
+            g_contexts->erase(it);
         }
         InitializeAnimationHooks(pThis, element);
     }
@@ -1862,7 +1993,7 @@ int WINAPI TaskbarFrame_OnPointerExited_Hook(void* pThis, void* pArgs) {
         return TaskbarFrame_OnPointerExited_Original(pThis, pArgs);
     };
 
-    if (g_contexts.find(pThis) != g_contexts.end()) {
+    if (!g_unloading.load() && g_contexts.has_value() && g_contexts->find(pThis) != g_contexts->end()) {
         OnTaskbarPointerExited(pThis);
     }
     return original();
@@ -1924,59 +2055,50 @@ HMODULE GetTaskbarViewModuleHandle() {
     return module;
 }
 
-using TaskbarFrame_MeasureOverride_t = int(WINAPI*)(void* pThis, uint64_t availableSizeBits, void* pReturnSize);
+using TaskbarFrame_MeasureOverride_t = int(WINAPI*)(void* pThis,
+                                                   winrt::Windows::Foundation::Size size,
+                                                   winrt::Windows::Foundation::Size* resultSize);
 TaskbarFrame_MeasureOverride_t TaskbarFrame_MeasureOverride_Original;
 
-static void ScheduleRegisterTaskbarFrame(void* pThis) {
-    if (!pThis) return;
+static void TryRegisterTaskbarFrameDirect(void* pThis) {
+    if (!pThis || g_unloading.load()) return;
     if (g_registeredFrames.contains(pThis)) return;
-    if (g_pendingRegistrations.contains(pThis)) return;
 
     try {
+        if (!g_contexts.has_value()) return;
         FrameworkElement element = nullptr;
         ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(element));
         if (!element) return;
         if (winrt::get_class_name(element) != L"Taskbar.TaskbarFrame") return;
 
-        g_pendingRegistrations.insert(pThis);
-        auto dispatcher = element.Dispatcher();
-        if (!dispatcher) {
-            g_pendingRegistrations.erase(pThis);
+        auto ctxIt = g_contexts->find(pThis);
+        if (ctxIt != g_contexts->end() && ctxIt->second.taskbarFrame.get()) {
+            g_registeredFrames.insert(pThis);
             return;
         }
-        auto weakEl = winrt::make_weak(element);
-        dispatcher.RunAsync(
-            winrt::Windows::UI::Core::CoreDispatcherPriority::Low,
-            [pThis, weakEl]() {
-                g_pendingRegistrations.erase(pThis);
-                auto el = weakEl.get();
-                if (!el) return;
-                auto ctxIt = g_contexts.find(pThis);
-                if (ctxIt != g_contexts.end() && ctxIt->second.taskbarFrame.get()) {
-                    g_registeredFrames.insert(pThis);
-                    return;
-                }
-                if (ctxIt != g_contexts.end()) {
-                    if (ctxIt->second.attentionTimer) {
-                        ctxIt->second.attentionTimer.Stop();
-                    }
-                    g_contexts.erase(ctxIt);
-                }
-                InitializeAnimationHooks(pThis, el);
-            });
+        if (ctxIt != g_contexts->end()) {
+            if (ctxIt->second.attentionTimer) {
+                ctxIt->second.attentionTimer.Stop();
+            }
+            g_contexts->erase(ctxIt);
+        }
+        InitializeAnimationHooks(pThis, element);
     } catch (...) {
-        g_pendingRegistrations.erase(pThis);
     }
 }
 
-int WINAPI TaskbarFrame_MeasureOverride_Hook(void* pThis, uint64_t availableSizeBits, void* pReturnSize) {
-    int hr = TaskbarFrame_MeasureOverride_Original(pThis, availableSizeBits, pReturnSize);
-    ScheduleRegisterTaskbarFrame(pThis);
+int WINAPI TaskbarFrame_MeasureOverride_Hook(void* pThis,
+                                           winrt::Windows::Foundation::Size size,
+                                           winrt::Windows::Foundation::Size* resultSize) {
+    int hr = TaskbarFrame_MeasureOverride_Original(pThis, size, resultSize);
+    if (!g_unloading.load()) {
+        TryRegisterTaskbarFrameDirect(pThis);
+    }
     return hr;
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module) {
-    // Taskbar.View.dll
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {
             {
@@ -2013,7 +2135,7 @@ LoadLibraryExW_t LoadLibraryExW_Original;
 
 HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
     HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
-    if (!module) return module;
+    if (!module || g_unloading.load()) return module;
 
     if (!g_taskbarViewDllLoaded && GetTaskbarViewModuleHandle() == module) {
         if (!g_taskbarViewDllLoaded.exchange(true)) {
@@ -2026,6 +2148,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dw
 }
 
 BOOL Wh_ModInit() {
+    g_unloading.store(false);
     LoadSettings();
 
     if (HMODULE taskbarViewModule = GetTaskbarViewModuleHandle()) {
@@ -2041,9 +2164,6 @@ BOOL Wh_ModInit() {
             &LoadLibraryExW_Original);
     }
     return TRUE;
-}
-
-void Wh_ModAfterInit() {
 }
 
 typedef void (*RunFromWindowThreadProc_t)(PVOID);
@@ -2096,12 +2216,15 @@ bool RunFromWindowThread(HWND hWnd,
 }
 
 void Wh_ModBeforeUninit() {
+    g_unloading.store(true);
     g_activeContextKey = nullptr;
     g_isBouncing = false;
     g_bounceIntensity = 0.0;
     g_isMouseInside = false;
     g_animationIntensity = 0.0;
+}
 
+void Wh_ModUninit() {
     HWND hPrimary = FindWindow(L"Shell_TrayWnd", NULL);
     if (hPrimary) {
         std::function<void()> cleanup = []() {
@@ -2109,18 +2232,19 @@ void Wh_ModBeforeUninit() {
                 if (g_isRenderingHooked.exchange(false)) {
                     Media::CompositionTarget::Rendering(g_renderingToken);
                 }
-                for (auto& pair : g_contexts) {
-                    auto& ctx = pair.second;
-                    if (ctx.attentionTimer) {
-                        ctx.attentionTimer.Stop();
-                        ctx.attentionTimer.Tick(ctx.attentionTimerToken);
-                        ctx.attentionTimer = nullptr;
+                if (g_contexts.has_value()) {
+                    for (auto& pair : *g_contexts) {
+                        auto& ctx = pair.second;
+                        if (ctx.attentionTimer) {
+                            ctx.attentionTimer.Stop();
+                            ctx.attentionTimer.Tick(ctx.attentionTimerToken);
+                            ctx.attentionTimer = nullptr;
+                        }
+                        RestoreContextVisuals(ctx);
                     }
-                    ResetAllIconScales(ctx.icons);
+                    g_contexts.reset();
                 }
-                g_contexts.clear();
                 g_registeredFrames.clear();
-                g_pendingRegistrations.clear();
             } catch (...) {
             }
         };
@@ -2131,27 +2255,24 @@ void Wh_ModBeforeUninit() {
                 (*fn)();
             },
             &cleanup);
-    } else {
-        g_contexts.clear();
-        g_registeredFrames.clear();
-        g_pendingRegistrations.clear();
     }
 
     g_taskbarViewDllLoaded = false;
 }
 
 void Wh_ModSettingsChanged() {
-    LoadSettings();
-
     HWND hPrimary = FindWindow(L"Shell_TrayWnd", NULL);
     if (hPrimary) {
         std::function<void()> action = []() {
             try {
-                for (auto& pair : g_contexts) {
-                    auto& ctx = pair.second;
-                    ResetAllIconScales(ctx.icons);
-                    ctx.isInitialized = false;
-                    ctx.icons.clear();
+                LoadSettings();
+                if (g_contexts.has_value()) {
+                    for (auto& pair : *g_contexts) {
+                        auto& ctx = pair.second;
+                        RestoreContextVisuals(ctx);
+                        ctx.isInitialized = false;
+                        ctx.icons.clear();
+                    }
                 }
             } catch (...) {
             }
@@ -2163,6 +2284,8 @@ void Wh_ModSettingsChanged() {
                 (*fn)();
             },
             &action);
+    } else {
+        LoadSettings();
     }
     g_isBouncing = false;
 }
