@@ -239,6 +239,7 @@ constexpr UINT_PTR kTimerId = 1;
 constexpr int kHotkeyToggleId = 1;
 constexpr UINT kMsgReloadSettings = WM_APP + 1;
 constexpr UINT kMsgComEvent = WM_APP + 2;
+constexpr UINT kMsgHostWindowDestroyed = WM_APP + 3;
 constexpr ULONGLONG kFallbackLaunchTimeoutMs = 12000;
 
 enum class EngineMode {
@@ -347,7 +348,6 @@ DWORD g_appEventCookie = 0;
 bool g_comDirty = true;
 bool g_shapesDirty = true;
 bool g_thumbDirty = true;
-bool g_inPaneProbe = false;
 
 // Cached shape scan for the current slide (avoids rescanning Shapes on every poll)
 bool g_hasScannedSlide = false;
@@ -439,10 +439,17 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
 }
 
 BOOL WINAPI DestroyWindow_Hook(HWND hWnd) {
-    if (IsPowerPointHostWindow(hWnd)) {
+    bool isHost = IsPowerPointHostWindow(hWnd);
+    if (isHost) {
         InstantCloakOverlaysCrossThread();
     }
-    return pOriginalDestroyWindow(hWnd);
+    BOOL res = pOriginalDestroyWindow(hWnd);
+    if (isHost) {
+        if (HWND hOv = g_atomicOverlayWnd.load()) {
+            PostMessageW(hOv, kMsgHostWindowDestroyed, 0, 0);
+        }
+    }
+    return res;
 }
 
 // ============================================================================
@@ -560,10 +567,6 @@ enum class DispidSlot : int {
     SSView_Slide,
     DocWin_ViewType,
     DocWin_ActivePane,
-    DocWin_Panes,
-    Panes_Count,
-    Panes_Item,
-    Pane_Activate,
     DocWin_SplitHorizontal,
     DocWin_SplitVertical,
     DocWin_View,
@@ -688,7 +691,6 @@ public:
         // NewPresentation(2007), PresentationNewSlide(2008), WindowActivate(2009),
         // WindowDeactivate(2010), SlideShowBegin(2011), SlideShowNextSlide(2013),
         // SlideShowEnd(2014), SlideSelectionChanged(2016)
-        if (g_inPaneProbe) return S_OK;
         switch (dispIdMember) {
             case 2001:
             case 2004:
@@ -874,6 +876,27 @@ BOOL CALLBACK EnumPaneProc(HWND hwnd, LPARAM lParam) {
         }
     }
     return TRUE;
+}
+
+BOOL CALLBACK EnumAnyProcessWndProc(HWND hwnd, LPARAM lParam) {
+    auto* t = reinterpret_cast<EnumTarget*>(lParam);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != t->pid) return TRUE;
+
+    wchar_t cls[64]{};
+    GetClassNameW(hwnd, cls, 64);
+    if (wcscmp(cls, t->className) == 0) {
+        t->result = hwnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+bool HasAnyProcessWindow(const wchar_t* className) {
+    EnumTarget t{GetCurrentProcessId(), className, nullptr};
+    EnumWindows(EnumAnyProcessWndProc, reinterpret_cast<LPARAM>(&t));
+    return t.result != nullptr;
 }
 
 HWND FindVisibleProcessWindow(const wchar_t* className) {
@@ -1146,8 +1169,9 @@ std::wstring ExtractHostLower(const std::wstring& url) {
 
 bool IsLoopbackHost(const std::wstring& hostLower) {
     if (hostLower == L"localhost" || hostLower == L"[::1]") return true;
-    if (hostLower.rfind(L"127.", 0) == 0) return true;
-    return false;
+    // A literal 127.x.x.x address only, not a domain such as 127.example.com.
+    return hostLower.rfind(L"127.", 0) == 0 &&
+           hostLower.find_first_not_of(L"0123456789.") == std::wstring::npos;
 }
 
 bool IsUrlAllowedByPolicy(const std::wstring& url) {
@@ -2106,6 +2130,15 @@ void HideMainWebViewOnly(bool captureSnapshot) {
     }
 }
 
+// Unloads the current page so a hidden WebView2 doesn't keep running it.
+void UnloadWebViewPage() {
+    if (g_webView && !g_navigatedUrl.empty()) {
+        g_webView->Navigate(L"about:blank");
+    }
+    g_navigatedUrl.clear();
+    g_currentUrl.clear();
+}
+
 void HideAllOverlays() {
     HideThumbMirror();
     HideMainWebViewOnly(false);
@@ -2255,6 +2288,11 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             HideAllOverlays();
             if (wcscmp(cls, L"screenClass") == 0) {
                 g_hAudienceScreenWnd = nullptr;
+            }
+            if (event == EVENT_OBJECT_DESTROY && !HasAnyProcessWindow(L"PPTFrameClass") && !HasAnyProcessWindow(L"screenClass")) {
+                UnloadWebViewPage();
+                StopFallbackBrowser();
+                ReleaseCachedPowerPointApp();
             }
         }
     }
@@ -2815,93 +2853,7 @@ void PollPowerPoint() {
                 }
             }
 
-            // Capture 0px-exact Slide Pane bounds via PointsToScreenPixelsX/Y.
-            // If another pane (e.g. Thumbnails) is active and the layout just changed,
-            // briefly probe the Slide Pane (ViewType == 1) and restore the previous pane in <1ms.
-            if (slideW > 0 && slideH > 0 && (activePaneViewType == 1 || !g_hasCachedEditSlideBox)) {
-                IDispatch* pPrevPaneToRestore = nullptr;
-                bool canQuerySlidePixels = (activePaneViewType == 1);
 
-                if (!canQuerySlidePixels) {
-                    VARIANT vPanes, vPanesCount;
-                    VariantInit(&vPanes); VariantInit(&vPanesCount);
-                    AutoWrapCached(DispidSlot::DocWin_Panes, DISPATCH_PROPERTYGET, &vPanes, vActiveWin.pdispVal, L"Panes", 0);
-                    if (vPanes.vt == VT_DISPATCH && vPanes.pdispVal) {
-                        AutoWrapCached(DispidSlot::Panes_Count, DISPATCH_PROPERTYGET, &vPanesCount, vPanes.pdispVal, L"Count", 0);
-                        LONG paneCount = VariantToLong(vPanesCount);
-                        for (LONG pi = 1; pi <= paneCount; pi++) {
-                            VARIANT vIdx, vPane, vPvt;
-                            VariantInit(&vIdx); VariantInit(&vPane); VariantInit(&vPvt);
-                            vIdx.vt = VT_I4;
-                            vIdx.lVal = pi;
-                            AutoWrapCached(DispidSlot::Panes_Item, DISPATCH_METHOD, &vPane, vPanes.pdispVal, L"Item", 1, vIdx);
-                            if (vPane.vt == VT_DISPATCH && vPane.pdispVal) {
-                                if (SUCCEEDED(AutoWrapCached(DispidSlot::Pane_ViewType, DISPATCH_PROPERTYGET, &vPvt, vPane.pdispVal, L"ViewType", 0)) &&
-                                    VariantToLong(vPvt) == 1) {
-                                    g_inPaneProbe = true;
-                                    if (SUCCEEDED(AutoWrapCached(DispidSlot::Pane_Activate, DISPATCH_METHOD, nullptr, vPane.pdispVal, L"Activate", 0))) {
-                                        canQuerySlidePixels = true;
-                                        pPrevPaneToRestore = (vActivePane.vt == VT_DISPATCH) ? vActivePane.pdispVal : nullptr;
-                                    } else {
-                                        g_inPaneProbe = false;
-                                    }
-                                    VariantClear(&vPvt);
-                                    VariantClear(&vPane);
-                                    break;
-                                }
-                            }
-                            VariantClear(&vPvt);
-                            VariantClear(&vPane);
-                        }
-                    }
-                    VariantClear(&vPanesCount);
-                    VariantClear(&vPanes);
-                }
-
-                if (canQuerySlidePixels) {
-                    VARIANT vArg0, vArgSW, vArgSH;
-                    VARIANT vSL, vST, vSR, vSB;
-                    VariantInit(&vArg0); VariantInit(&vArgSW); VariantInit(&vArgSH);
-                    VariantInit(&vSL); VariantInit(&vST); VariantInit(&vSR); VariantInit(&vSB);
-
-                    vArg0.vt = VT_R4;  vArg0.fltVal = 0.0f;
-                    vArgSW.vt = VT_R4; vArgSW.fltVal = static_cast<float>(slideW);
-                    vArgSH.vt = VT_R4; vArgSH.fltVal = static_cast<float>(slideH);
-
-                    HRESULT hr0 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsX, DISPATCH_METHOD, &vSL, vActiveWin.pdispVal, L"PointsToScreenPixelsX", 1, vArg0);
-                    HRESULT hr1 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsY, DISPATCH_METHOD, &vST, vActiveWin.pdispVal, L"PointsToScreenPixelsY", 1, vArg0);
-                    HRESULT hr2 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsX, DISPATCH_METHOD, &vSR, vActiveWin.pdispVal, L"PointsToScreenPixelsX", 1, vArgSW);
-                    HRESULT hr3 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsY, DISPATCH_METHOD, &vSB, vActiveWin.pdispVal, L"PointsToScreenPixelsY", 1, vArgSH);
-
-                    if (curViewZoom <= 0 && vView.vt == VT_DISPATCH && vView.pdispVal) {
-                        VARIANT vZoomNow;
-                        VariantInit(&vZoomNow);
-                        if (SUCCEEDED(AutoWrapCached(DispidSlot::View_Zoom, DISPATCH_PROPERTYGET, &vZoomNow, vView.pdispVal, L"Zoom", 0))) {
-                            curViewZoom = VariantToLong(vZoomNow, -1);
-                        }
-                        VariantClear(&vZoomNow);
-                    }
-
-                    LONG sl = VariantToLong(vSL), st = VariantToLong(vST);
-                    LONG sr = VariantToLong(vSR), sb = VariantToLong(vSB);
-                    if (SUCCEEDED(hr0) && SUCCEEDED(hr1) && SUCCEEDED(hr2) && SUCCEEDED(hr3) &&
-                        (sr - sl) > frameW / 6 && (sb - st) > frameH / 6) {
-                        g_cachedEditSlideBox = {sl, st, sr, sb};
-                        g_cachedEditFrameRect = rcFrame;
-                        g_cachedEditWorkspaceRect = rcWorkspace;
-                        g_cachedSplitH = splitH;
-                        g_cachedSplitV = splitV;
-                        g_cachedEditZoom = curViewZoom;
-                        g_hasCachedEditSlideBox = true;
-                        layoutChanged = false;
-                    }
-                }
-
-                if (pPrevPaneToRestore) {
-                    AutoWrapCached(DispidSlot::Pane_Activate, DISPATCH_METHOD, nullptr, pPrevPaneToRestore, L"Activate", 0);
-                }
-                g_inPaneProbe = false;
-            }
 
             if (vSlide.vt != VT_DISPATCH || !vSlide.pdispVal) {
                 VARIANT vSel, vSlideRange, vSrCount;
@@ -2947,6 +2899,37 @@ void PollPowerPoint() {
             if (shape.found && slideW > 0 && slideH > 0) {
                 g_cachedWebSlideIndex = activeSlideIndex;
                 g_cachedWebShape = shape;
+
+                // Measure exact Slide Pane bounds ONLY when Slide Pane is already active (never switch active pane)
+                if (activePaneViewType == 1 && (!g_hasCachedEditSlideBox || layoutChanged)) {
+                    VARIANT vArg0, vArgSW, vArgSH;
+                    VARIANT vSL, vST, vSR, vSB;
+                    VariantInit(&vArg0); VariantInit(&vArgSW); VariantInit(&vArgSH);
+                    VariantInit(&vSL); VariantInit(&vST); VariantInit(&vSR); VariantInit(&vSB);
+
+                    vArg0.vt = VT_R4;  vArg0.fltVal = 0.0f;
+                    vArgSW.vt = VT_R4; vArgSW.fltVal = static_cast<float>(slideW);
+                    vArgSH.vt = VT_R4; vArgSH.fltVal = static_cast<float>(slideH);
+
+                    HRESULT hr0 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsX, DISPATCH_METHOD, &vSL, vActiveWin.pdispVal, L"PointsToScreenPixelsX", 1, vArg0);
+                    HRESULT hr1 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsY, DISPATCH_METHOD, &vST, vActiveWin.pdispVal, L"PointsToScreenPixelsY", 1, vArg0);
+                    HRESULT hr2 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsX, DISPATCH_METHOD, &vSR, vActiveWin.pdispVal, L"PointsToScreenPixelsX", 1, vArgSW);
+                    HRESULT hr3 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsY, DISPATCH_METHOD, &vSB, vActiveWin.pdispVal, L"PointsToScreenPixelsY", 1, vArgSH);
+
+                    LONG sl = VariantToLong(vSL), st = VariantToLong(vST);
+                    LONG sr = VariantToLong(vSR), sb = VariantToLong(vSB);
+                    if (SUCCEEDED(hr0) && SUCCEEDED(hr1) && SUCCEEDED(hr2) && SUCCEEDED(hr3) &&
+                        (sr - sl) > frameW / 6 && (sb - st) > frameH / 6) {
+                        g_cachedEditSlideBox = {sl, st, sr, sb};
+                        g_cachedEditFrameRect = rcFrame;
+                        g_cachedEditWorkspaceRect = rcWorkspace;
+                        g_cachedSplitH = splitH;
+                        g_cachedSplitV = splitV;
+                        g_cachedEditZoom = curViewZoom;
+                        g_hasCachedEditSlideBox = true;
+                        layoutChanged = false;
+                    }
+                }
 
                 RECT rcRaw{};
                 bool haveRect = false;
@@ -3083,6 +3066,14 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 }
             }
             return 0;
+        case kMsgHostWindowDestroyed:
+            if (!HasAnyProcessWindow(L"PPTFrameClass") && !HasAnyProcessWindow(L"screenClass")) {
+                HideAllOverlays();
+                UnloadWebViewPage();
+                StopFallbackBrowser();
+                ReleaseCachedPowerPointApp();
+            }
+            return 0;
         case kMsgComEvent:
             if (!g_unloading.load()) {
                 PollPowerPoint();
@@ -3103,8 +3094,19 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             if (hFg) GetWindowThreadProcessId(hFg, &fgPid);
             UpdateHotkeyRegistration(hFg && (fgPid == GetCurrentProcessId() || IsOurOverlay(hFg)));
 
+            // Unload any already-loaded page that is no longer permitted by the updated policy
+            if (!g_navigatedUrl.empty() && !IsUrlAllowedByPolicy(g_navigatedUrl)) {
+                HideAllOverlays();
+                UnloadWebViewPage();
+            }
+            if (!g_fallbackUrl.empty() && !IsUrlAllowedByPolicy(g_fallbackUrl)) {
+                HideAllOverlays();
+                StopFallbackBrowser();
+            }
+
             if (g_settings.urlAccessPolicy == UrlAccessPolicy::Disabled) {
                 HideAllOverlays();
+                UnloadWebViewPage();
                 StopFallbackBrowser();
             } else if (g_settings.engineMode == EngineMode::ChromiumFallback) {
                 if (g_webController) {
