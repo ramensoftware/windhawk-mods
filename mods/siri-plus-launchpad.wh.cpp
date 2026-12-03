@@ -21,7 +21,16 @@ A [Windhawk](https://windhawk.net) mod that replaces the Windows 11 Start menu w
 
 Press the **Windows key** (or click **Start**) and type, or pick what you want to search from the menu that drops down from the bar.
 
-![Original Siri mode](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/siri-plus-launchpad-1.3.0.webp)
+![Siri Plus Launchpad 2.0: categories, app tabs, files, actions, clipboard, phone and the Drop shelf](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/siri-plus-launchpad-2.0.webp)
+
+### New in 2.0: just say it
+Say **"Hey Siri"** (or press your voice shortcut) and ask: *what's the weather in São Paulo*, *open the Documents folder*, *search for "contract"*, *open Spotify*, *set a timer for 10 minutes*, *turn off Wi-Fi*, or any question.
+
+![Voice commands in Siri Plus Launchpad 2.0](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/voice-2.0.webp)
+
+▶ Full videos: [voice commands](https://github.com/brideinflame-rgb/Siri-Plus-Launchpad/blob/main/screenshots/voice-2.0.mp4) · [tour of the launcher](https://github.com/brideinflame-rgb/Siri-Plus-Launchpad/blob/main/screenshots/siri-plus-launchpad-2.0.mp4)
+
+> **New here? Start with the Help.** Click **⋯** at the end of the bar (with *Voice search* on: right-click the microphone, then the gear) and open **Help**: an index of every topic, its own search, *Start in 5 minutes*, the free Groq key step by step and *Test voice and microphone*.
 
 ---
 
@@ -117,7 +126,7 @@ A search bar in the macOS 27 style.
   - Then the automatic categories: Utilities, Productivity, Entertainment, Social, Creativity, Reading and Other.
   - Then up to **6 tabs of your own**, for example "Games".
 - **First row**: recently opened or installed apps, or the most used ones (configurable), separated from the rest by a thin line.
-- **Actions**: Lock, Sleep, Restart, Shut down, Sign out, Settings, Task Manager, File Explorer, Control Panel, Screenshot and Empty Recycle Bin. Shut down works like Windows' own (fast startup when it is on) and warns before signing off other users who are still signed in.
+- **Actions**: Lock, Sleep, Hibernate, Restart, Shut down, Sign out, Settings, Task Manager, File Explorer, Control Panel, Screenshot and Empty Recycle Bin, plus quick switches like the ones in Windows' new search: dark or light mode, Bluetooth, Wi-Fi, mute the sound or the microphone, volume and brightness up or down, Game Mode, transparency effects, minimize all windows and arrange windows side by side or in cascade. Each one says what it will do now (*Turn off Wi-Fi* while Wi-Fi is on), and they can be said by voice. Shut down works like Windows' own (fast startup when it is on) and warns before signing off other users who are still signed in.
 - **Windows Settings**: in the general search, about 60 Settings pages (Display, Startup apps, Personalization, Windows Update, Wi-Fi, Bluetooth, Privacy, Accessibility...) are found by name or by what you would type to look for them (*screen*, *wallpaper*, *boot*...), in English or in Portuguese, and open with Enter. They show under their own title, up to 4 at a time, and follow the **Actions** tab being on.
 - **Open file location**: right-click a file or folder found by the search and choose *Open file location* to see it in File Explorer, already selected.
 
@@ -24961,6 +24970,7 @@ void MaybeShowWhatsNew() {
         CfgT(L"\u2022 Talk to Siri: the microphone, a shortcut you choose or \u201CHey Siri\u201D\n"
              L"\u2022 Open, close and switch apps, folders and files by voice\n"
              L"\u2022 Timers and reminders, with notifications\n"
+             L"\u2022 Quick actions, as in Windows' new search: Wi-Fi, Bluetooth, dark mode, volume, brightness\n"
              L"\u2022 Music: pause, next, previous\n"
              L"\u2022 Conversation with Siri, and spoken replies\n"
              L"\u2022 Weather for 7 days, file previews and the Drop shelf\n"
@@ -24970,6 +24980,7 @@ void MaybeShowWhatsNew() {
              L"\u2022 Fale com a Siri: o microfone, um atalho que voc\u00EA escolhe ou \u201CHey Siri\u201D\n"
              L"\u2022 Abra, feche e alterne apps, pastas e arquivos por voz\n"
              L"\u2022 Timers e lembretes, com notifica\u00E7\u00F5es\n"
+             L"\u2022 A\u00E7\u00F5es r\u00E1pidas, como na nova pesquisa do Windows: Wi-Fi, Bluetooth, modo escuro, volume, brilho\n"
              L"\u2022 M\u00FAsica: pausar, pr\u00F3xima, anterior\n"
              L"\u2022 Conversa com a Siri e respostas faladas\n"
              L"\u2022 Tempo para 7 dias, pr\u00E9vias de arquivos e a prateleira Drop\n"
