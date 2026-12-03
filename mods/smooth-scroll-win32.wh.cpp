@@ -1558,8 +1558,9 @@ static void CompFill(const Comp& c, HDC dc) {
 
 // Captures the control where it stands.
 static void CompCapture(Comp& c, int slot) {
-    CompFill(c, c.dc[slot]);
+    // CompFill may ask a parent on another thread, which lets sent messages in.
     c.moving++;
+    CompFill(c, c.dc[slot]);
     SendMessageW(c.hwnd, WM_PRINTCLIENT, (WPARAM)c.dc[slot], PRF_CLIENT | PRF_ERASEBKGND);
     c.moving--;
     c.cap[slot] = CompTop(c.hwnd);
@@ -1796,6 +1797,16 @@ static void CompEnd(Comp* c, bool destroying) {
                 ReleaseDC(h, wdc);
             }
             if (shown) ValidateRect(h, nullptr);
+            // A list box XORs its focus rectangle in on top; repainting that
+            // item (without erase, which flickers) keeps its state and the
+            // screen in step.
+            if (shown && c->kind == CompKind::List) {
+                LRESULT caret = SendMessageW(h, LB_GETCARETINDEX, 0, 0);
+                RECT ir;
+                if (caret != LB_ERR &&
+                    SendMessageW(h, LB_GETITEMRECT, (WPARAM)caret, (LPARAM)&ir) != LB_ERR)
+                    InvalidateRect(h, &ir, FALSE);
+            }
         }
         if (c->caretHidden) ShowCaret(h);
     }
