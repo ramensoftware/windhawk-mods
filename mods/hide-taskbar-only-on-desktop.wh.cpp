@@ -3997,11 +3997,13 @@ BOOL PositioningInit() {
     if (!module) return FALSE;
     finishSecondaryMessage = RegisterWindowMessageW(L"Windhawk.SecondaryPosition." WH_MOD_ID);
     refreshAreasMessage = RegisterWindowMessageW(L"Windhawk.RefreshWorkAreas." WH_MOD_ID);
+    // explorer.exe
     WindhawkUtils::SYMBOL_HOOK areaShell[] = {
         {{LR"(private: int __cdecl CTray::RecomputeWorkArea(struct HMONITOR__ *,struct tagRECT *))"}, &recalcArea, RecalcAreaHook},
         {{LR"(public: virtual void __cdecl CTray::RecomputeAllWorkareas(void))"}, &recalcAllAreas},
         {{LR"(struct CTrayStatic c_trayStatic)"}, &trayStatic},
     };
+    // taskbar.dll
     WindhawkUtils::SYMBOL_HOOK areaTray[] = {
         {{LR"(public: virtual unsigned int __cdecl TrayUI::GetAutoHideFlags(void))"}, &autoHideFlags, AutoHideFlagsHook, true},
         {{LR"(public: virtual __int64 __cdecl TrayUI::WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64,bool *))"}, &primaryProc, PrimaryProcHook, true},
@@ -4015,6 +4017,7 @@ BOOL PositioningInit() {
     void* legacySizing = nullptr;
     void* featureImpl = nullptr;
     bool (WINAPI* featureEnabled)(void*, int) = nullptr;
+    // taskbar.dll
     WindhawkUtils::SYMBOL_HOOK probe[] = {
         {{LR"(public: virtual void __cdecl TrayUI::VerifySize(bool,bool))"}, &legacyVerify, nullptr, true},
         {{LR"(public: int __cdecl TrayUI::_HandleSizing(unsigned __int64,struct tagRECT *,unsigned int,bool))"}, &legacySizing, nullptr, true},
@@ -4028,6 +4031,7 @@ BOOL PositioningInit() {
         Wh_Log(L"Native four-edge layout unavailable; skipping positioning");
         return nativeAreasReady;
     }
+    // taskbar.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {{LR"(public: virtual struct HMONITOR__ * __cdecl CSecondaryTray::GetMonitor(void))"}, &secondaryMonitor},
         {{LR"(public: virtual struct HWND__ * __cdecl CSecondaryTray::GetTrayWindow(void))"}, &secondaryTrayWindow, nullptr, true},
