@@ -37,7 +37,7 @@ A modular **Liquid Glass** & **Fluent Design** island for the **Windows 11 taskb
 - **Standalone Customization Studio (`Usagi Island Studio`):**
   - Right-click the island (`Island Settings...`), click the sliders icon inside the Popup Player, or toggle **Open Customization Studio window on Save** in Windhawk settings.
   - Native Windows 11 Mica XAML window accented with your Windows system color, featuring 5 one-click visual presets, live sliders, color swatches, and an in-app **EN / RU** language switch.
-  - Visual settings apply in real time and auto-save to `%AppData%\UsagiTaskbarIsland\settings.json`.
+  - Visual settings apply in real time and save to Windhawk's per-mod storage folder (`settings.json`).
 - **Distinct Surface Materials & Presets:**
   - **Liquid Glass** (persistent multi-monitor `CompositionHostBackdropBrush` + `ACCENT_ENABLE_HOSTBACKDROP`, diagonal specular rim light, inner frosted sub-card, WIC cover-art dominant color extraction, and GPU `DropShadow` seek glow).
   - **Transparent Borderless** (zero fill/borders on the taskbar with spring hover-reveal transport controls on the left or right).
@@ -46,7 +46,10 @@ A modular **Liquid Glass** & **Fluent Design** island for the **Windows 11 taskb
   - 512-pt radix-2 FFT loopback spectrum analyzer with **0% CPU usage** when paused or disabled.
   - Independent styles (**Mirrored Center**, **Spectrum Bars**, **Smooth Wave**) and placements for the taskbar and popup player.
 - **WireGuard / AmneziaWG VPN Toggle & Optional VK Music Bridge:**
-  - Toggle tunnels via standard UAC prompt or optional one-click passwordless Task Scheduler tasks (`WindhawkVPN_Start` / `WindhawkVPN_Stop`, with built-in cleanup in the right-click menu).
+  - By default, clicking the VPN button toggles the tunnel using a standard UAC elevation prompt without creating persistent system tasks.
+  - *(Optional Passwordless Toggle)* Right-click the VPN button → **"Setup / update passwordless toggle (1 time)"** to register `WindhawkVPN_Start` and `WindhawkVPN_Stop` (`/sc ONCE /rl HIGHEST`) in Windows Task Scheduler.
+    - **Persistence & security note:** These scheduled tasks remain in Windows Task Scheduler even after the mod is disabled or uninstalled, and any process in your user session can trigger them to install/uninstall the configured `.conf` elevated — always store your `.conf` file in a folder writable only by Administrators.
+    - **Cleanup:** Right-click the VPN button → **"Remove passwordless tasks (cleanup)"**, or run elevated: `schtasks /delete /tn WindhawkVPN_Start /f` and `schtasks /delete /tn WindhawkVPN_Stop /f`.
   - Optional loopback VK Music bridge (`127.0.0.1:49321`, disabled by default, requires a shared secret token) for two-way Shuffle, Repeat, and Library sync.
 */
 // ==/WindhawkModReadme==
@@ -798,26 +801,19 @@ void ApplyVisualPreset(IslandSettings& s, std::wstring_view presetId) {
 }
 
 // ===========================================================================
-// SELF-CONTAINED JSON SETTINGS STORAGE (%AppData%\UsagiTaskbarIsland\settings.json)
+// SELF-CONTAINED JSON SETTINGS STORAGE (Windhawk Per-Mod Storage Path)
 // ===========================================================================
 std::wstring GetSettingsFolderPath() {
-    PWSTR appData = nullptr;
-    std::wstring dir;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appData)) && appData) {
-        dir = appData;
-        CoTaskMemFree(appData);
-    }
-    if (dir.empty()) {
-        wchar_t envBuf[MAX_PATH]{};
-        DWORD n = GetEnvironmentVariableW(L"APPDATA", envBuf, ARRAYSIZE(envBuf));
-        if (n > 0 && n < ARRAYSIZE(envBuf)) {
-            dir.assign(envBuf, n);
+    wchar_t modStorage[MAX_PATH]{};
+    const size_t len = Wh_GetModStoragePath(modStorage, ARRAYSIZE(modStorage));
+    if (len > 0 && len < ARRAYSIZE(modStorage)) {
+        std::wstring dir(modStorage, len);
+        while (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) {
+            dir.pop_back();
         }
+        if (!dir.empty()) return dir;
     }
-    if (dir.empty()) return {};
-    if (dir.back() != L'\\') dir.push_back(L'\\');
-    dir += L"UsagiTaskbarIsland";
-    return dir;
+    return {};
 }
 
 std::wstring GetSettingsJsonPath() {
@@ -1099,9 +1095,8 @@ void LoadCustomSettingsFromJson(IslandSettings& s) {
     HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) {
-        // Initialize default JSON on first run
+        // Do not create any file on disk until the user actually changes a setting in Studio.
         SyncDerivedColorFlags(s);
-        SaveCustomSettingsToJson(s);
         return;
     }
 
@@ -1511,7 +1506,8 @@ HANDLE g_vkBridgeThread   = nullptr;
 HANDLE g_visThread        = nullptr;
 HANDLE g_settingsThread   = nullptr;
 std::mutex g_settingsThreadMutex;
-std::atomic<HWND> g_settingsHwnd{nullptr};
+std::atomic<HWND>  g_settingsHwnd{nullptr};
+std::atomic<DWORD> g_settingsThreadId{0};
 
 HANDLE g_stopEvent        = nullptr;
 HANDLE g_wakeEvent        = nullptr;
@@ -6988,19 +6984,27 @@ UIElement MakeStudioToggleRow(const StudioPalette& pal,
     knob.RenderTransform(knobTx);
     track.Child(knob);
 
-    auto applyVisual = [pal, track, knob, knobTx](bool on) {
+    winrt::weak_ref<Border> weakTrack = winrt::make_weak(track);
+    winrt::weak_ref<winrt::Windows::UI::Xaml::Shapes::Ellipse> weakKnob = winrt::make_weak(knob);
+    winrt::weak_ref<TranslateTransform> weakTx = winrt::make_weak(knobTx);
+
+    auto applyVisual = [pal, weakTrack, weakKnob, weakTx](bool on) {
+        auto t = weakTrack.get();
+        auto k = weakKnob.get();
+        auto tx = weakTx.get();
+        if (!t || !k || !tx) return;
         if (on) {
-            track.Background(MakeBrush(pal.accent));
-            track.BorderBrush(MakeBrush(pal.accent));
-            knob.Fill(MakeBrush(pal.isLight
+            t.Background(MakeBrush(pal.accent));
+            t.BorderBrush(MakeBrush(pal.accent));
+            k.Fill(MakeBrush(pal.isLight
                 ? winrt::Windows::UI::Color{0xFF, 0xFF, 0xFF, 0xFF}
                 : winrt::Windows::UI::Color{0xFF, 0x0B, 0x10, 0x16}));
-            knobTx.X(19.0);
+            tx.X(19.0);
         } else {
-            track.Background(MakeBrush(pal.chipIdleBg));
-            track.BorderBrush(MakeBrush(pal.chipBorder));
-            knob.Fill(MakeBrush(pal.textSecondary));
-            knobTx.X(0.0);
+            t.Background(MakeBrush(pal.chipIdleBg));
+            t.BorderBrush(MakeBrush(pal.chipBorder));
+            k.Fill(MakeBrush(pal.textSecondary));
+            tx.X(0.0);
         }
     };
     applyVisual(initialValue);
@@ -7103,24 +7107,27 @@ UIElement MakeStudioChoiceChips(const StudioPalette& pal,
 
     struct ChipEntry {
         std::wstring key;
-        Border pill{nullptr};
-        TextBlock text{nullptr};
+        winrt::weak_ref<Border> pill;
+        winrt::weak_ref<TextBlock> text;
     };
     auto entries = std::make_shared<std::vector<ChipEntry>>();
 
     auto refreshChips = [pal, entries](const std::wstring& activeKey) {
         for (auto& item : *entries) {
+            auto p = item.pill.get();
+            auto t = item.text.get();
+            if (!p || !t) continue;
             const bool active = (item.key == activeKey);
             if (active) {
-                item.pill.Background(MakeBrush({0x34, pal.accent.R, pal.accent.G, pal.accent.B}));
-                item.pill.BorderBrush(MakeBrush(pal.accent));
-                item.text.Foreground(MakeBrush(pal.textPrimary));
-                item.text.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+                p.Background(MakeBrush({0x34, pal.accent.R, pal.accent.G, pal.accent.B}));
+                p.BorderBrush(MakeBrush(pal.accent));
+                t.Foreground(MakeBrush(pal.textPrimary));
+                t.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
             } else {
-                item.pill.Background(MakeBrush(pal.chipIdleBg));
-                item.pill.BorderBrush(MakeBrush(pal.chipBorder));
-                item.text.Foreground(MakeBrush(pal.textSecondary));
-                item.text.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
+                p.Background(MakeBrush(pal.chipIdleBg));
+                p.BorderBrush(MakeBrush(pal.chipBorder));
+                t.Foreground(MakeBrush(pal.textSecondary));
+                t.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
             }
         }
     };
@@ -7160,7 +7167,7 @@ UIElement MakeStudioChoiceChips(const StudioPalette& pal,
         });
 
         curRow.Children().Append(pill);
-        entries->push_back({opt.key, pill, tb});
+        entries->push_back({opt.key, winrt::make_weak(pill), winrt::make_weak(tb)});
     }
 
     refreshChips(currentKey);
@@ -7222,19 +7229,23 @@ UIElement MakeStudioTextOrColorRow(const StudioPalette& pal,
     box.FontFamily(FontFamily(isColorInput ? L"Consolas" : L"Segoe UI Variable Display"));
     box.FontSize(12.5);
 
-    auto updateSwatch = [swatch](const std::wstring& txt) {
-        if (!swatch) return;
+    winrt::weak_ref<Border> weakSwatch = swatch ? winrt::make_weak(swatch) : winrt::weak_ref<Border>{};
+    auto updateSwatch = [weakSwatch](const std::wstring& txt) {
+        auto sw = weakSwatch.get();
+        if (!sw) return;
         winrt::Windows::UI::Color parsed{};
         if (TryParseCustomColor(txt, parsed)) {
-            swatch.Background(MakeBrush(parsed));
+            sw.Background(MakeBrush(parsed));
         } else {
-            swatch.Background(MakeLinearGradient({0, 0}, {1, 1},
+            sw.Background(MakeLinearGradient({0, 0}, {1, 1},
                 {{0.0, {0xFF, 0x5C, 0xC8, 0xFF}}, {1.0, {0xFF, 0xB4, 0x7C, 0xFF}}}));
         }
     };
 
-    box.TextChanged([box, isColorInput, allowAutoKeyword, updateSwatch, onCommitted](auto const&, auto const&) {
-        std::wstring val(box.Text());
+    box.TextChanged([isColorInput, allowAutoKeyword, updateSwatch, onCommitted](auto const& sender, auto const&) {
+        auto tb = sender.template try_as<TextBox>();
+        if (!tb) return;
+        std::wstring val(tb.Text());
         if (isColorInput) {
             updateSwatch(val);
             winrt::Windows::UI::Color dummy{};
@@ -7282,8 +7293,9 @@ UIElement MakeStudioTextOrColorRow(const StudioPalette& pal,
                 dot.Width(18);
                 dot.Background(MakeBrush(ParseColor(hex, {0xFF, 0xFF, 0xFF, 0xFF})));
             }
-            dot.PointerReleased([box, hex, updateSwatch, onCommitted](auto const&, Input::PointerRoutedEventArgs const& e) {
-                box.Text(hex);
+            winrt::weak_ref<TextBox> weakBox = winrt::make_weak(box);
+            dot.PointerReleased([weakBox, hex, updateSwatch, onCommitted](auto const&, Input::PointerRoutedEventArgs const& e) {
+                if (auto b = weakBox.get()) b.Text(hex);
                 updateSwatch(hex);
                 if (onCommitted) onCommitted(hex);
                 e.Handled(true);
@@ -7455,10 +7467,13 @@ UIElement BuildStudioRootUI() {
 
     auto activeTab = std::make_shared<int>(0);
     auto renderTabFn = std::make_shared<std::function<void(int)>>();
+    std::weak_ptr<std::function<void(int)>> weakRenderTab = renderTabFn;
+    winrt::weak_ref<Border> weakPageHost = winrt::make_weak(pageHost);
+    winrt::weak_ref<ScrollViewer> weakScroll = winrt::make_weak(scroll);
     struct NavBtnEntry {
-        Border pill{nullptr};
-        Border bar{nullptr};
-        TextBlock label{nullptr};
+        winrt::weak_ref<Border> pill;
+        winrt::weak_ref<Border> bar;
+        winrt::weak_ref<TextBlock> label;
     };
     auto navEntries = std::make_shared<std::vector<NavBtnEntry>>();
 
@@ -7481,12 +7496,16 @@ UIElement BuildStudioRootUI() {
     auto updateNavHighlight = [pal, navEntries](int idx) {
         for (int i = 0; i < static_cast<int>(navEntries->size()); ++i) {
             auto& e = (*navEntries)[i];
+            auto p = e.pill.get();
+            auto b = e.bar.get();
+            auto l = e.label.get();
+            if (!p || !b || !l) continue;
             const bool on = (i == idx);
-            e.pill.Background(MakeBrush(on ? pal.chipHoverBg : winrt::Windows::UI::Color{0x00, 0, 0, 0}));
-            e.bar.Opacity(on ? 1.0 : 0.0);
-            e.label.Foreground(MakeBrush(on ? pal.textPrimary : pal.textSecondary));
-            e.label.FontWeight(on ? winrt::Windows::UI::Text::FontWeights::SemiBold()
-                                  : winrt::Windows::UI::Text::FontWeights::Normal());
+            p.Background(MakeBrush(on ? pal.chipHoverBg : winrt::Windows::UI::Color{0x00, 0, 0, 0}));
+            b.Opacity(on ? 1.0 : 0.0);
+            l.Foreground(MakeBrush(on ? pal.textPrimary : pal.textSecondary));
+            l.FontWeight(on ? winrt::Windows::UI::Text::FontWeights::SemiBold()
+                            : winrt::Windows::UI::Text::FontWeights::Normal());
         }
     };
 
@@ -7515,15 +7534,15 @@ UIElement BuildStudioRootUI() {
         r.Children().Append(lbl);
 
         pill.Child(r);
-        pill.PointerReleased([i, activeTab, updateNavHighlight, renderTabFn, scroll](auto const&, Input::PointerRoutedEventArgs const& e) {
+        pill.PointerReleased([i, activeTab, updateNavHighlight, renderTabFn, weakScroll](auto const&, Input::PointerRoutedEventArgs const& e) {
             *activeTab = i;
             updateNavHighlight(i);
-            scroll.ChangeView(nullptr, 0.0, nullptr, true);
+            if (auto sc = weakScroll.get()) sc.ChangeView(nullptr, 0.0, nullptr, true);
             if (*renderTabFn) (*renderTabFn)(i);
             e.Handled(true);
         });
         navItemsCol.Children().Append(pill);
-        navEntries->push_back({pill, accentBar, lbl});
+        navEntries->push_back({winrt::make_weak(pill), winrt::make_weak(accentBar), winrt::make_weak(lbl)});
     }
 
     auto mutateSettings = [](bool rebuild, auto&& fn) {
@@ -7532,7 +7551,14 @@ UIElement BuildStudioRootUI() {
         UpdateSettingsAndNotify(next, rebuild, true);
     };
 
-    *renderTabFn = [pal, ru, pageHost, mutateSettings, renderTabFn](int tabIdx) {
+    *renderTabFn = [pal, ru, weakPageHost, mutateSettings, weakRenderTab](int tabIdx) {
+        auto pageHost = weakPageHost.get();
+        if (!pageHost) return;
+        auto invokeRender = [weakRenderTab](int idx) {
+            if (auto fn = weakRenderTab.lock()) {
+                if (*fn) (*fn)(idx);
+            }
+        };
         const IslandSettings s = GetSettingsSnapshot();
         StackPanel page;
         page.Spacing(16);
@@ -7641,9 +7667,9 @@ UIElement BuildStudioRootUI() {
 
                 pCard.Child(g);
                 const std::wstring pid = pr.id;
-                pCard.PointerReleased([pid, mutateSettings, renderTabFn](auto const&, Input::PointerRoutedEventArgs const& e) {
+                pCard.PointerReleased([pid, mutateSettings, invokeRender](auto const&, Input::PointerRoutedEventArgs const& e) {
                     mutateSettings(true, [pid](IslandSettings& st) { ApplyVisualPreset(st, pid); });
-                    if (*renderTabFn) (*renderTabFn)(0);
+                    invokeRender(0);
                     e.Handled(true);
                 });
                 body.Children().Append(pCard);
@@ -7872,9 +7898,9 @@ UIElement BuildStudioRootUI() {
                 pal, ru ? L"Одинаковые внутренние отступы слева и справа" : L"Symmetric Left & Right Padding",
                 ru ? L"Если выключено, отступы слева и справа настраиваются независимо." : L"Turn off to set left and right paddings independently.",
                 s.mediaPadSync,
-                [mutateSettings, renderTabFn](bool v) {
+                [mutateSettings, invokeRender](bool v) {
                     mutateSettings(true, [v](IslandSettings& st) { st.mediaPadSync = v; });
-                    if (*renderTabFn) (*renderTabFn)(2);
+                    invokeRender(2);
                 }));
 
             layBody.Children().Append(MakeStudioSliderRow(
@@ -8404,23 +8430,43 @@ LRESULT CALLBACK SettingsStudioWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARA
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
+HINSTANCE GetThisModInstance() {
+    HMODULE hm = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&GetThisModInstance),
+        &hm);
+    return hm;
+}
+
 DWORD WINAPI SettingsWindowThreadProc(void*) {
+    g_settingsThreadId.store(GetCurrentThreadId());
+    if (g_unloading.load()) {
+        g_settingsThreadId.store(0);
+        return 0;
+    }
+
     winrt::init_apartment(winrt::apartment_type::single_threaded);
+    const HINSTANCE hModInst = GetThisModInstance();
+    bool classRegistered = false;
     {
         try {
             auto xamlMgr = Hosting::WindowsXamlManager::InitializeForCurrentThread();
             Hosting::DesktopWindowXamlSource desktopSource;
 
-            HINSTANCE hInst = GetModuleHandleW(nullptr);
             WNDCLASSEXW wc{};
             wc.cbSize = sizeof(wc);
             wc.lpfnWndProc = SettingsStudioWndProc;
-            wc.hInstance = hInst;
+            wc.hInstance = hModInst;
             wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
             wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
             wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
             wc.lpszClassName = kSettingsWndClass;
-            RegisterClassExW(&wc);
+            if (RegisterClassExW(&wc) != 0) {
+                classRegistered = true;
+            } else {
+                Wh_Log(L"Failed to register Studio window class (err=%lu)", GetLastError());
+            }
 
             const UINT dpi = GetDpiForSystem();
             const double scale = (dpi > 0) ? (static_cast<double>(dpi) / 96.0) : 1.0;
@@ -8443,13 +8489,15 @@ DWORD WINAPI SettingsWindowThreadProc(void*) {
             const wchar_t* title = IsRussianUi()
                 ? L"Usagi Island Studio — Настройки островка"
                 : L"Usagi Island Studio — Island Settings";
-            HWND hWnd = CreateWindowExW(
-                WS_EX_NOREDIRECTIONBITMAP,
-                kSettingsWndClass,
-                title,
-                WS_OVERLAPPEDWINDOW,
-                posX, posY, winW, winH,
-                nullptr, nullptr, hInst, &wndCtx);
+            HWND hWnd = (classRegistered && !g_unloading.load())
+                ? CreateWindowExW(
+                    WS_EX_NOREDIRECTIONBITMAP,
+                    kSettingsWndClass,
+                    title,
+                    WS_OVERLAPPEDWINDOW,
+                    posX, posY, winW, winH,
+                    nullptr, nullptr, hModInst, &wndCtx)
+                : nullptr;
 
             if (hWnd) {
                 g_settingsHwnd.store(hWnd);
@@ -8505,6 +8553,10 @@ DWORD WINAPI SettingsWindowThreadProc(void*) {
             g_settingsHwnd.store(nullptr);
         }
     }
+    if (classRegistered && hModInst) {
+        UnregisterClassW(kSettingsWndClass, hModInst);
+    }
+    g_settingsThreadId.store(0);
     winrt::uninit_apartment();
     return 0;
 }
@@ -9763,16 +9815,19 @@ void Wh_ModUninit() {
     if (g_vkWakeEvent) SetEvent(g_vkWakeEvent);
     if (g_visWakeEvent) SetEvent(g_visWakeEvent);
 
-    // Close standalone Settings Studio window cleanly before unloading DLL
+    // Close standalone Settings Studio window reliably before unloading DLL
     if (HWND hStudio = g_settingsHwnd.load()) {
         if (IsWindow(hStudio)) {
             PostMessageW(hStudio, WM_CLOSE, 0, 0);
         }
     }
+    if (DWORD studioTid = g_settingsThreadId.load()) {
+        PostThreadMessageW(studioTid, WM_QUIT, 0, 0);
+    }
     {
         std::lock_guard<std::mutex> lock(g_settingsThreadMutex);
         if (g_settingsThread) {
-            WaitForSingleObject(g_settingsThread, 4000);
+            WaitForSingleObject(g_settingsThread, INFINITE);
             CloseHandle(g_settingsThread);
             g_settingsThread = nullptr;
         }
@@ -9780,7 +9835,7 @@ void Wh_ModUninit() {
 
     auto joinThread = [](HANDLE& h) {
         if (h) {
-            WaitForSingleObject(h, 5000);
+            WaitForSingleObject(h, INFINITE);
             CloseHandle(h);
             h = nullptr;
         }
