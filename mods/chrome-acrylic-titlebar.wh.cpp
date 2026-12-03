@@ -30,8 +30,9 @@ Incognito windows get a darker tint, so you can still tell them apart:
 
 - Windows 11 22H2 or later, with **Transparency effects** turned on
   (Settings > Personalization > Colors).
-- Google Chrome, 64-bit, from the Stable or Beta channel. Tested with
-  Chrome 158.
+- Google Chrome, 64-bit. The symbol cache covers the Stable and Beta
+  channels; for other channels, see "If the effect doesn't appear" below.
+  Tested with Chrome 158.
 
 ## Getting started
 
@@ -60,6 +61,13 @@ Chrome build isn't in the cache:
 - for the Extended Stable, Dev and Canary channels;
 - for some Stable builds that Google gives only to part of its users.
 
+To use the mod with these builds, turn on **Download symbols from Google as a
+fallback**. Windhawk then downloads Chrome's full debug symbols from Google
+when the cache doesn't have your build: about 1.1 GB, taking about 6 GB on
+disk for each Chrome version. Chrome starts without the effect until the
+download is done, which can take several minutes; the effect is applied the
+next time you start Chrome after that.
+
 After a failed attempt, Windhawk waits up to 4 hours before trying again. To
 try again right away, disable and enable the mod in Windhawk, then restart
 Chrome.
@@ -67,7 +75,8 @@ Chrome.
 ### Upgrading from version 1.0
 
 Version 1.0 downloaded Chrome's debug symbols instead, about 6 GB on disk for
-each Chrome version. They're no longer needed: you can delete the
+each Chrome version. Unless you turn on the fallback above, they're no
+longer needed: you can delete the
 `chrome.dll.pdb` folder in Windhawk's Symbols folder
 (`C:\ProgramData\Windhawk\Engine\Symbols` for a regular install).
 
@@ -140,7 +149,18 @@ Default: on
 Lets Windhawk download the file for your Chrome build from the mod's symbol
 cache on GitHub (`raw.githubusercontent.com`). GitHub sees your IP address and
 which Chrome build you use. If you turn it off, the mod only works with Chrome
-builds it already worked with. Restart Chrome to apply.
+builds it already worked with, unless the fallback below is on. Restart Chrome
+to apply.
+
+### Download symbols from Google as a fallback
+
+Default: off
+
+When your Chrome build isn't in the symbol cache, or the cache is turned off,
+lets Windhawk download Chrome's full debug symbols from Google's symbol server
+(`chromium-browser-symsrv.commondatastorage.googleapis.com`) instead: about
+1.1 GB, taking about 6 GB on disk for each Chrome version. Google sees your IP
+address and which Chrome build you use. Restart Chrome to apply.
 
 ## Good to know
 
@@ -186,7 +206,10 @@ bardelyne (MIT), which also showed the way for an author-hosted symbol cache.
   $description: Hide the Windows minimize, maximize and close buttons that would show behind Chrome's own. The Alt+Space window menu may not open in Chrome windows.
 - downloadSymbols: true
   $name: Use the online symbol cache
-  $description: Download the small file that tells the mod where to find what it changes in your Chrome build, from the mod's symbol cache on GitHub. GitHub sees your IP address and which Chrome build you use. When off, the mod only works with Chrome builds it already worked with. Restart Chrome to apply.
+  $description: Download the small file that tells the mod where to find what it changes in your Chrome build, from the mod's symbol cache on GitHub. GitHub sees your IP address and which Chrome build you use. When off, the mod only works with Chrome builds it already worked with, unless the fallback below is on. Restart Chrome to apply.
+- googleSymbolsFallback: false
+  $name: Download symbols from Google as a fallback
+  $description: When your Chrome build isn't in the symbol cache, or the cache is off, let Windhawk download Chrome's full debug symbols from Google instead (about 1.1 GB to download and 6 GB on disk for each Chrome version). Google sees your IP address and which Chrome build you use. Chrome starts without the effect while they download; restart Chrome when it's done. Restart Chrome to apply.
 */
 // ==/WindhawkModSettings==
 
@@ -220,6 +243,9 @@ constexpr DWORD kSymbolWaitMs = 4000;
 constexpr wchar_t kSymbolCacheUrl[] =
     L"https://raw.githubusercontent.com/shiinamachi/wh-chrome-acrylic-titlebar/"
     L"symbol-cache/s1";
+// Chromium's symbol server, used only when the fallback setting is on.
+constexpr wchar_t kChromeSymbolServer[] =
+    L"https://chromium-browser-symsrv.commondatastorage.googleapis.com";
 
 // Where each resolved address is stored. The names are in ResolveAddresses.
 enum Slot : unsigned {
@@ -284,6 +310,7 @@ std::atomic<bool> g_translucentControls{true};
 std::atomic<bool> g_incognitoTint{true};
 std::atomic<bool> g_hideCaptions{true};
 std::atomic<bool> g_symbolCache{true};
+std::atomic<bool> g_googleSymbolsFallback{false};
 
 // Set once the chrome.dll hooks are applied, before any browser window exists.
 std::atomic<bool> g_active{false};
@@ -362,6 +389,7 @@ void LoadSettings() {
     // Version 1.0 used this key for downloading Chrome's symbols. Keeping it
     // keeps the network access off for users who turned that off.
     g_symbolCache.store(Wh_GetIntSetting(L"downloadSymbols") != 0);
+    g_googleSymbolsFallback.store(Wh_GetIntSetting(L"googleSymbolsFallback") != 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -982,12 +1010,13 @@ bool ResolveAddresses(HMODULE module, void** result) {
     static_assert(std::size(chromeDllHooks) == kSlotCount);
     WH_HOOK_SYMBOLS_OPTIONS options{};
     options.optionsSize = sizeof(options);
-    // Windhawk checks its local cache first, then the online cache. The Chrome
-    // PDB (about 1.1 GB to download, 5.8 GB on disk) is never downloaded: an empty
-    // server leaves only a PDB already in Windhawk's Symbols folder.
+    // Windhawk checks its local cache first, then the online cache, then the
+    // Chrome PDB. The PDB (about 1.1 GB to download, 5.8 GB on disk) is only
+    // downloaded when the fallback is on; an empty server leaves only a PDB
+    // already in Windhawk's Symbols folder.
     options.onlineCacheUrl = g_symbolCache.load() ? kSymbolCacheUrl : L"";
-    options.symbolServer = L"";
-    // A local Chrome PDB has millions of symbols. Undecorating all of them is very
+    options.symbolServer = g_googleSymbolsFallback.load() ? kChromeSymbolServer : L"";
+    // A Chrome PDB has millions of symbols. Undecorating all of them is very
     // slow, so match the decorated names only.
     options.noUndecoratedSymbols = TRUE;
     if (!WindhawkUtils::HookSymbols(module, chromeDllHooks, std::size(chromeDllHooks),
