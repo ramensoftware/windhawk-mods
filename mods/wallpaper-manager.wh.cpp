@@ -18653,9 +18653,15 @@ static void LockApp_UpdateSyncTimer(HWND hwnd) {
   if (!hwnd || !IsWindow(hwnd)) {
     return;
   }
+  bool hasSess = false;
+  {
+    SrwSharedGuard guard(&g_lockState.lock);
+    hasSess = (g_lockState.session != nullptr);
+  }
   const bool needRetry = !g_unloading && !g_lockState.sessionUnlocked.load() &&
                          !g_lockState.displayOff.load() &&
-                         !g_lockState.hasPanel.load();
+                         (!g_lockState.hasPanel.load() ||
+                          !LockApp_IsCoreVisible(hwnd) || !hasSess);
   if (needRetry) {
     SetTimer(hwnd, kLockSyncTimer, 250, nullptr);
   } else {
@@ -19377,7 +19383,7 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     if (wParam == kLockSyncTimer) {
       if (!g_unloading && !g_lockState.sessionUnlocked.load() &&
           !g_lockState.displayOff.load()) {
-        if (!g_lockState.hasPanel.load()) {
+        if (!g_lockState.hasPanel.load() || g_lockState.panelIsPassword.load()) {
           LockApp_EnsurePanelAttachedOnUiThread(hwnd);
           LockApp_RefreshUiMetricsOnUiThread();
         }
