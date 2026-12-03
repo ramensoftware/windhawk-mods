@@ -1346,6 +1346,14 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                 return L"";
             }
 
+            WIN32_FILE_ATTRIBUTE_DATA ico_info;
+            if (!GetFileAttributesEx(ico_file.c_str(), GetFileExInfoStandard, &ico_info)) {
+                Wh_Log(L"Failed to setup ICO redirection: Unable to get ICO file attributes for \"%s\".", ico_file.c_str());
+                return L"";
+            }
+
+            FILETIME ico_last_modified_time = ico_info.ftLastWriteTime;
+
             std::wstring ico_file_lower = ico_file;
             
             for(auto& ch : ico_file_lower) {
@@ -1361,14 +1369,6 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
             auto generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / bundle_cache_dir / assets_folder;
 
             if(std::filesystem::is_directory(generated_assets_path, error_code)) {
-
-                WIN32_FILE_ATTRIBUTE_DATA ico_info;
-                if (!GetFileAttributesEx(ico_file.c_str(), GetFileExInfoStandard, &ico_info)) {
-                    Wh_Log(L"Failed to setup ICO redirection: Unable to get ICO file attributes for \"%s\".", ico_file.c_str());
-                    return L"";
-                }
-
-                FILETIME ico_last_modified_time = ico_info.ftLastWriteTime;
 
                 WIN32_FILE_ATTRIBUTE_DATA generated_assets_info;
                 if (!GetFileAttributesEx(generated_assets_path.c_str(), GetFileExInfoStandard, &generated_assets_info)) {
@@ -1412,23 +1412,6 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                     return L"";
                 }
 
-                std::filesystem::create_directories(generated_assets_path, error_code);
-
-                HANDLE generated_assets_handle = CreateFile(
-                    generated_assets_path.c_str(),
-                    FILE_WRITE_ATTRIBUTES,
-                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                    nullptr,
-                    OPEN_EXISTING,
-                    FILE_FLAG_BACKUP_SEMANTICS,
-                    nullptr
-                );
-
-                if (generated_assets_handle != INVALID_HANDLE_VALUE) {
-                    SetFileTime(generated_assets_handle, &ico_last_modified_time, nullptr, nullptr);
-                    CloseHandle(generated_assets_handle);
-                }
-
             }
 
             Gdiplus::GdiplusStartupInput gdi_startup;
@@ -1469,6 +1452,23 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
             if (get_clsid_encoder(L"image/png", &png_encoder_clsid) == -1) {
                 Wh_Log(L"Failed to setup ICO redirection: Unable to get PNG encoder.");
                 return L"";
+            }
+
+            std::filesystem::create_directories(generated_assets_path, error_code);
+
+            HANDLE generated_assets_handle = CreateFile(
+                generated_assets_path.c_str(),
+                FILE_WRITE_ATTRIBUTES,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                nullptr,
+                OPEN_EXISTING,
+                FILE_FLAG_BACKUP_SEMANTICS,
+                nullptr
+            );
+
+            if (generated_assets_handle != INVALID_HANDLE_VALUE) {
+                SetFileTime(generated_assets_handle, &ico_last_modified_time, nullptr, nullptr);
+                CloseHandle(generated_assets_handle);
             }
 
             // Generate common tiles from an .ico file.
