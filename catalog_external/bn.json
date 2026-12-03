@@ -540,6 +540,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4398b4841ab98d76e16b35d93af4f2e561e62ea3/mods/desktop-window-keys.wh.cpp"
       }
     },
+    "double-tap-drag": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796288845166,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796288845166,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Abriham",
+        "compilerOptions": "-lhid -ldwmapi -lwtsapi32",
+        "description": "Tap, tap again and drag with two, three or four fingers to move any window. The tap gesture of Windows is held back until the mod knows if it's a double tap",
+        "github": "https://github.com/abrihamdemisse",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Double Tap Drag",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8282",
+      "source": {
+        "sha256": "cdf16be7b17e4d8bf6cd78d6def1502b9f4ad052563f3ccfafe1fc45ba1a8f93",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f89a7697ef80ccc4e5c17ad8a20368655b466469/mods/double-tap-drag.wh.cpp"
+      }
+    },
     "dwm-center-titlebar-text": {
       "details": {
         "defaultSorting": 18,
@@ -937,34 +965,6 @@
       "source": {
         "sha256": "ba11cec25bdfc48b0439be7d973891e648c5b57e53ff74e6bd919af81f2cec3d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
-      }
-    },
-    "keyboard-wheel": {
-      "details": {
-        "defaultSorting": 10,
-        "published": 1796205900689,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1796205900689,
-        "users": 1
-      },
-      "metadata": {
-        "author": "rockinggreninja-bot",
-        "description": "Use Alt + Arrow keys for continuous scrolling with automatic momentum.",
-        "github": "https://github.com/rockinggreninja-bot",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Keyboard Wheel",
-        "version": "1.4.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8186",
-      "source": {
-        "sha256": "93b546170660bfaf51bf83d44fc0580fbc8df93909e9b5918048a4f54b4fbe92",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dfb468143406ed968816120f98cfac65368e4155/mods/keyboard-wheel.wh.cpp"
       }
     },
     "langbar-tray-indicator": {

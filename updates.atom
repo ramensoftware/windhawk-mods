@@ -2,12 +2,33 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-03T08:01:17.000Z</updated>
+    <updated>2026-12-03T09:03:27.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Keyboard Wheel 1.4.0]]></title>
+        <id>https://windhawk.net/mods/keyboard-wheel#deac6fcad438960cadf3987e7b932f508400f5ab</id>
+        <link href="https://windhawk.net/mods/keyboard-wheel"/>
+        <updated>2026-12-03T09:03:27.000Z</updated>
+        <content type="html"><![CDATA[<h1>Keyboard Wheel</h1>
+<p>Use Alt + Arrow keys for continuous scrolling.</p>
+<ul>
+<li>Alt + Up: Scroll up.</li>
+<li>Alt + Down: Scroll down.</li>
+<li>Alt + Left: Scroll left.</li>
+<li>Alt + Right: Scroll right.</li>
+</ul>
+<p>Hold an arrow key to scroll continuously.
+Release Alt or the arrow key to start automatic deceleration.</p>
+]]></content>
+        <author>
+            <name>rockinggreninja-bot</name>
+            <uri>https://github.com/rockinggreninja-bot</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[1 Letter Language Indicator 1.2]]></title>
         <id>https://windhawk.net/mods/one-letter-language-indicator#000f956a159bcdfda65ff7f8a3951ef0eb6293a3</id>
@@ -722,35 +743,6 @@ The language can follow the Windows UI language or be set to a specific locale.<
         <author>
             <name>WasiXGamer</name>
             <uri>https://github.com/wasixgamer</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Simple Wallpaper Switcher 0.3.0]]></title>
-        <id>https://windhawk.net/mods/simple-wallpaper-switcher#c3c4f0ba5e1bd1999f65a787172512cb78d73d8d</id>
-        <link href="https://windhawk.net/mods/simple-wallpaper-switcher"/>
-        <updated>2026-12-02T08:01:27.000Z</updated>
-        <content type="html"><![CDATA[<p>This update expands the compact picker into two ways to browse your wallpaper collection, Gallery and Carousel, and adds slideshow playback, multi-monitor controls, and an expanded tray quick menu.</p>
-<p>Picker</p>
-<ul>
-<li>Gallery now offers Compact, Fullscreen Thumbnails, and Honeycomb. Choose 4 × 3, 5 × 4, or 7 × 5 in Fullscreen Thumbnails. At 7 × 5, title badges expand to show metadata on hover or selection.</li>
-<li>Carousel adds seven styles: Cover Flow, Deck, Curved Flow, Strip, Fan, Slanted Cards, and Straight Cards. Gallery and Carousel both support animated view changes.</li>
-<li>Added Quick Edit positioning, configurable picker materials, floating panel options, and optional navigation helpers.</li>
-</ul>
-<p>Wallpaper controls</p>
-<ul>
-<li>Added Slideshow mode with intervals from 1 minute to 1 day and optional shuffle. Applying a wallpaper manually restarts the countdown.</li>
-<li>Added Wallpaper target and Wallpaper fit controls. Apply to the monitor under the pointer, all monitors, or span the desktop.</li>
-<li>Added Wave with randomized direction and expanded Circle into Iris, which opens or closes from varying points. Added None for instant switching.</li>
-</ul>
-<p>Tray menu and reliability</p>
-<ul>
-<li>Expanded the tray quick menu with direct access to picker views, fullscreen density, wallpaper settings, and transitions. Added configurable shortcuts for next, previous, and random wallpapers, plus picker actions.</li>
-<li>Fullscreen gaps now dismiss the picker without passing the click to apps underneath. Fixed an intermittent focus issue that could leave Esc and gap-click dismissal unresponsive after changing fullscreen density from the tray.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HHeitlager</name>
-            <uri>https://github.com/hheitlager</uri>
         </author>
     </entry>
 </feed>

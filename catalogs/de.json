@@ -11269,6 +11269,30 @@
         "version": "1.0.1"
       }
     },
+    "keyboard-wheel": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796288607000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796288607000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "rockinggreninja-bot",
+        "description": "Use Alt + Arrow keys for continuous scrolling with automatic momentum.",
+        "github": "https://github.com/rockinggreninja-bot",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Keyboard Wheel",
+        "version": "1.4.0"
+      }
+    },
     "language-applet-restorer": {
       "details": {
         "defaultSorting": 558,

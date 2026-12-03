@@ -2,12 +2,33 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-02T17:02:27.000Z</updated>
+    <updated>2026-12-03T09:03:27.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Keyboard Wheel 1.4.0]]></title>
+        <id>https://windhawk.net/mods/keyboard-wheel#deac6fcad438960cadf3987e7b932f508400f5ab</id>
+        <link href="https://windhawk.net/mods/keyboard-wheel"/>
+        <updated>2026-12-03T09:03:27.000Z</updated>
+        <content type="html"><![CDATA[<h1>Keyboard Wheel</h1>
+<p>Use Alt + Arrow keys for continuous scrolling.</p>
+<ul>
+<li>Alt + Up: Scroll up.</li>
+<li>Alt + Down: Scroll down.</li>
+<li>Alt + Left: Scroll left.</li>
+<li>Alt + Right: Scroll right.</li>
+</ul>
+<p>Hold an arrow key to scroll continuously.
+Release Alt or the arrow key to start automatic deceleration.</p>
+]]></content>
+        <author>
+            <name>rockinggreninja-bot</name>
+            <uri>https://github.com/rockinggreninja-bot</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Wireless Battery Widget 1.0]]></title>
         <id>https://windhawk.net/mods/taskbar-wireless-battery-widget#48265fac9fe2f990876eb331c59055826b5c2510</id>
@@ -1079,45 +1100,6 @@ Windhawk's cache.</p>
         <author>
             <name>DanRotaru</name>
             <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Fix Google Drive Desktop Icon Refresh 1.0.0]]></title>
-        <id>https://windhawk.net/mods/google-drive-icon-refresh-fix#b46ac7d512c0d6b0cd777d1212b2bb30201e9bb2</id>
-        <link href="https://windhawk.net/mods/google-drive-icon-refresh-fix"/>
-        <updated>2026-11-30T11:04:21.000Z</updated>
-        <content type="html"><![CDATA[<h2>Motivation: Stopping the Icon Flicker</h2>
-<p>Google Drive for Desktop (<code>GoogleDriveFS.exe</code>) has a recurring quirk on Windows 11 where it periodically triggers system-wide Explorer shell refreshes every 30–40 seconds, causing desktop icons to flicker and reload—even when Desktop or User folders are not synced and Stream mode is used.</p>
-<p>Common workarounds such as blocking <code>drivefsext.dll</code> shell extensions or locking <code>HKCU</code> registry permissions either fail to stop the refresh loop or break Drive's context menu (such as the &quot;Available offline&quot; toggle). This mod stops the refresh directly at the source.</p>
-<h2>How it Works</h2>
-<p>Instead of modifying the Windows Registry or disabling shell extensions, this mod intercepts the Win32 Shell notification API that forces Explorer to redraw the desktop:</p>
-<ol>
-<li><strong>Targeted Injection:</strong> Injects exclusively into <code>GoogleDriveFS.exe</code>, leaving <code>explorer.exe</code> and all other system processes untouched.</li>
-<li><strong>API Hooking:</strong> Resolves <code>SHChangeNotify</code> from <code>shell32.dll</code> and installs a lightweight hook via Windhawk.</li>
-<li><strong>Configurable Filtering:</strong> Inspects the <code>wEventId</code> bitmask on every call against a live atomic mask controlled by the mod's settings. Enabled flags (<code>SHCNE_ASSOCCHANGED</code> and/or <code>SHCNE_UPDATEIMAGE</code>) are stripped; if no other event flags remain, the call is dropped, while all other shell notifications pass through normally.</li>
-</ol>
-<h2>Key Features</h2>
-<ul>
-<li><strong>Stops Desktop Flickering:</strong> Eliminates the periodic 30–40 second desktop icon refresh loop.</li>
-<li><strong>Live Toggleable Filters:</strong> Enable or disable <code>SHCNE_ASSOCCHANGED</code> and <code>SHCNE_UPDATEIMAGE</code> filtering individually from the Settings tab without restarting Google Drive.</li>
-<li><strong>Non-Destructive:</strong> Requires no registry hacks, ACL locks, or shell extension blocking.</li>
-<li><strong>Full Drive Functionality:</strong> Preserves Google Drive context menus (&quot;Available offline&quot;), virtual drive access, and sync status overlay badges.</li>
-<li><strong>Zero Explorer Overhead:</strong> Hooks only <code>GoogleDriveFS.exe</code>, keeping <code>explorer.exe</code> clean.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Works on Windows 10 and Windows 11 (x86, x64, and ARM64).</li>
-<li>Tested with Google Drive for Desktop in Stream mode (with or without offline folders).</li>
-</ul>
-<h2>Limitations</h2>
-<ul>
-<li><strong>Icon Association Updates:</strong> While <code>SHCNE_ASSOCCHANGED</code> and <code>SHCNE_UPDATEIMAGE</code> calls from <code>GoogleDriveFS.exe</code> are suppressed, icon updates for Google file types (<code>.gdoc</code>, <code>.gsheet</code>, etc.) after a major Drive update may require restarting Explorer or temporarily toggling the settings off.</li>
-<li><strong>Scope:</strong> Only intercepts notifications originating from <code>GoogleDriveFS.exe</code>. Icon refreshes caused by other cloud clients or third-party shell extensions are not affected.</li>
-</ul>
-]]></content>
-        <author>
-            <name>osmanonurkoc</name>
-            <uri>https://github.com/osmanonurkoc</uri>
         </author>
     </entry>
 </feed>
