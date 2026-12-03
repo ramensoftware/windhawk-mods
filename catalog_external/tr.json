@@ -210,34 +210,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
-    "chromium-predictive-text-fix": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796240991817,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796240991817,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Terru03",
-        "description": "Disables Chromium's TSFHonorAutocorrectOff flag at runtime so Windows physical-keyboard predictive text works across all Chromium, Electron, CEF, WebView2, and Qt WebEngine apps even after updates.",
-        "github": "https://github.com/Terru03",
-        "include": [
-          "*"
-        ],
-        "license": "MIT",
-        "name": "Chromium / Electron Predictive Text Fix",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8228",
-      "source": {
-        "sha256": "649a61c7ac003071dbd31106b159adb3426e050f4b3ab97d3dfc692128ed926e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2324c47cae4fb32ed51a89b2eaf5c204b797173e/mods/chromium-predictive-text-fix.wh.cpp"
-      }
-    },
     "classic-charging-animation": {
       "details": {
         "defaultSorting": 27,
@@ -831,7 +803,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796307087463,
+        "updated": 1796321367527,
         "users": 0
       },
       "metadata": {
@@ -848,12 +820,12 @@
         ],
         "license": "MIT",
         "name": "Explorer Video Scrubber",
-        "version": "0.2.7"
+        "version": "0.2.8"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8242",
       "source": {
-        "sha256": "b976bea63bffb9e7cb0eb39825819524581d7f0a9c2ff8b075ebff5cbd4c2c71",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/aefd7e4f577535d381dd10c5a939d6250a8caa0d/mods/explorer-video-scrubber.wh.cpp"
+        "sha256": "0c1647f75d98e4a48ac98fd4991484715c09a95ad1160ac2a2fc618feb0d8306",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/aaae8780ca65aa3ba4390bd8d92dd5e6ee806c57/mods/explorer-video-scrubber.wh.cpp"
       }
     },
     "fast-wallpaper-switcher": {

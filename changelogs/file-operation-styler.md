@@ -1,3 +1,18 @@
+## 1.5.0 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d5d46c28be37d43df9d5903ed858bd142ac84730/mods/file-operation-styler.wh.cpp))
+
+**New features**
+- Customizable inner circle border with Solid, Dashed, and Animated dashed styles.
+- Adjustable thickness, spacing, segment count, gap, opacity, and rotation speed.
+- Independent animation for simultaneous file operations.
+- DPI-aware rendering.
+
+**Compatibility fixes**
+- Added an alternative destructor hook for affected Windows 11 LTSC 24H2 builds.
+- Restricted the fallback to the verified Shell32 PDB identity.
+- Preserved the existing hook on supported Windows builds.
+
+Addresses #5448.
+
 ## 1.4.0 ([Nov 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/950046a0779a24d00464e335cf187745dccec53f/mods/file-operation-styler.wh.cpp))
 
 * Added experimental support for third-party file managers using compatible native Windows file-operation dialogs.

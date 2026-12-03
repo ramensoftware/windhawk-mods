@@ -1,3 +1,22 @@
+## 2.1.0 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/52c51d6c5816ace35a836a5cc8abdc4c457ce0ef/mods/nimbus-menu.wh.cpp))
+
+* Settings redone around the monitors. Each setting that can differ per monitor has `All ① ② ③` in its row: click a number to give that monitor its own value right below it, click again (or "Same as All") to undo. A mini-map of the monitors with Identify sits at the top of those pages, and hovering a monitor's number shows it big on that monitor. Status items, tray icons and the Start button use the same check grid: All, one cell per dock, Center, Start.
+* Docks on any edge (bottom, top, left, right) and place on it, per monitor; icons and panels follow the edge. Each dock can show all apps, only open ones, only pinned ones, or none.
+* Screen layouts: save how Windows sets up the monitors (which are on, the main one, position, resolution) and switch in one click from the dock, the Center or Start; Windows' 15-second confirmation still applies.
+* Tray icons pinned per dock.
+* Shelf downloads: drop or paste a link. A direct file is fetched by Nimbus (WinHTTP); videos and pictures on sites go through yt-dlp and gallery-dl only when the user turned that on and installed them (Nimbus never downloads a program). Progress, cancel, video quality, and a notification when done.
+* Sound: an app's volume on one output only (complete panel); a Grid panel with every app on every output; a bar shows what is playing where.
+* Dock: unread notification count on app icons; each app's recent files and Run as administrator on right-click.
+* Auto-hide only while a window covers the dock (it stays out on the desktop), also per monitor.
+* Device batteries from BatteryHub (USB receivers) are read from its tray icons' tooltips; Nimbus no longer runs BatteryHub (the old `--json` runner is gone).
+* Start: the search does things (sums, units, open windows, lock, sleep, timer, note, empty the Recycle Bin) and opens folders and Run commands (%appdata%, regedit, ms-settings:); restart in safe mode from the power menu.
+* Microphone and camera in use: a dot on their icon, click to see which app.
+* About and backup: export the settings, a full backup, restore (with undo of the last restore), back to defaults; What's new and a diagnostics log (openings, docks, crashes, freezes; kept two days).
+* Guided setup: resume where you stopped, a confirmation before an answer replaces per-monitor choices, questions per page.
+* Settings search ignores small words, finds monitors by name, and Enter opens the first result.
+* Reliability: if the bar crashes, Windows' taskbar comes back at once and Nimbus reopens; a dock that goes missing (also an auto-hide dock that stops coming back) is made again, and Nimbus restarts itself if that doesn't help.
+* Fixes: settings read off the UI thread, slow lookups and jump lists moved to workers, icons retried after failing, pins of apps that update into new folders, tray clicks closing the Center and Start, the keyboard reaching the end of All apps, unmuting in Windows' mixer sticking.
+
 ## 2.0.0 ([Nov 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d24319c9fa752c9a0649de112ec7f8f2668cdfb1/mods/nimbus-menu.wh.cpp))
 
 * Tray: the icons of the apps running in the background, next to the status area. Inline with arrows, behind one button (pin the ones you want outside), or in a grid or list panel. Clicks go to the app itself; the middle button pins; drag an icon onto another to reorder.

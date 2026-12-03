@@ -2,12 +2,121 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-03T16:03:18.000Z</updated>
+    <updated>2026-12-03T18:02:12.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[File Operation Styler 1.5.0]]></title>
+        <id>https://windhawk.net/mods/file-operation-styler#d5d46c28be37d43df9d5903ed858bd142ac84730</id>
+        <link href="https://windhawk.net/mods/file-operation-styler"/>
+        <updated>2026-12-03T18:02:12.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>New features</strong></p>
+<ul>
+<li>Customizable inner circle border with Solid, Dashed, and Animated dashed styles.</li>
+<li>Adjustable thickness, spacing, segment count, gap, opacity, and rotation speed.</li>
+<li>Independent animation for simultaneous file operations.</li>
+<li>DPI-aware rendering.</li>
+</ul>
+<p><strong>Compatibility fixes</strong></p>
+<ul>
+<li>Added an alternative destructor hook for affected Windows 11 LTSC 24H2 builds.</li>
+<li>Restricted the fallback to the verified Shell32 PDB identity.</li>
+<li>Preserved the existing hook on supported Windows builds.</li>
+</ul>
+<p>Addresses #5448.</p>
+]]></content>
+        <author>
+            <name>digART</name>
+            <uri>https://github.com/digart11</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Chromium / Electron Predictive Text Fix 1.0.0]]></title>
+        <id>https://windhawk.net/mods/chromium-predictive-text-fix#0a18f31f4584055a5b81c768c69578e05bcf1a66</id>
+        <link href="https://windhawk.net/mods/chromium-predictive-text-fix"/>
+        <updated>2026-12-03T18:02:06.000Z</updated>
+        <content type="html"><![CDATA[<h1>Chromium / Electron Predictive Text Fix</h1>
+<p>Chromium (<code>145+</code>) introduced <code>TSFHonorAutocorrectOff</code> (enabled by default), which
+causes <code>TSFTextStore::RequestLock</code> to silently revert Windows Text Services
+Framework (TSF) predictive-text insertions (<code>TextInputHost.exe</code>) in input fields
+that set <code>autocorrect=&quot;off&quot;</code>.</p>
+<p>Many Chromium-based browsers, Electron apps, CEF hosts, WebView2 apps, and Qt
+WebEngine apps set <code>autocorrect=&quot;off&quot;</code> on chat boxes and editors, and several
+overwrite CLI <code>--disable-features</code> switches or replace patched <code>app.asar</code> files
+on auto-update.</p>
+<h2>How it works</h2>
+<p>This mod works across <strong>all</strong> Chromium-based applications (32-bit, 64-bit, and
+ARM64) without maintaining a fixed app list:</p>
+<ul>
+<li><strong>Automatic detection:</strong> Inspects loaded executables and DLLs (both at mod
+initialization and on delayed DLL loads via <code>LdrRegisterDllNotification</code>) for
+standard Chromium / CEF PE export markers (<code>GetHandleVerifier</code> +
+<code>IsSandboxedProcess</code>, or <code>cef_version_info</code>) as well as known embedded engine
+DLLs (<code>chrome.dll</code>, <code>msedge.dll</code>, <code>libcef.dll</code>, <code>EmbeddedBrowserWebView.dll</code>,
+<code>Qt6WebEngineCore.dll</code>, <code>Qt5WebEngineCore.dll</code>, <code>opera_browser.dll</code>,
+<code>vivaldi.dll</code>, <code>electron.dll</code>, <code>nw.dll</code>, <code>browser.dll</code>).</li>
+<li><strong>Runtime patch:</strong> Safely locates <code>&quot;TSFHonorAutocorrectOff&quot;</code> in readable
+<code>.rdata</code> pages and flips the matching <code>base::Feature</code> <code>default_state</code>
+(<code>1 -&gt; 0</code>) in <code>.data</code>, clearing cached feature state bits before Chromium
+evaluates it. Because it operates in runtime memory, it survives app updates
+and works in Microsoft Store / MSIX (<code>WindowsApps</code>) and integrity-verified
+apps.</li>
+<li><strong>Additional apps setting:</strong> If a custom or stripped Chromium/WebView fork uses
+an unrecognized executable or DLL name without standard exports, add its name
+or wildcard pattern (e.g. <code>myapp.exe</code>, <code>*webview*.dll</code>) under <strong>Additional
+modules or executables</strong> in the mod's settings—or enable <strong>Scan all large
+modules</strong>.</li>
+</ul>
+<blockquote>
+<p><strong>Notes:</strong></p>
+<ul>
+<li>Restart any already-running Chromium/Electron apps once after enabling or
+disabling the mod so they initialize cleanly (apps that already cached the
+feature flag at startup may keep their current behavior until restarted).</li>
+<li>Explicit <code>--enable-features=TSFHonorAutocorrectOff</code> CLI overrides or
+server-side Finch trials take precedence over <code>default_state</code>.</li>
+<li>Ensure Windows <strong>Show text suggestions when typing on the physical
+keyboard</strong> is enabled in <strong>Settings &gt; Time &amp; language &gt; Typing</strong>.</li>
+</ul>
+</blockquote>
+]]></content>
+        <author>
+            <name>Terru03</name>
+            <uri>https://github.com/Terru03</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Nimbus Menu 2.1.0]]></title>
+        <id>https://windhawk.net/mods/nimbus-menu#52c51d6c5816ace35a836a5cc8abdc4c457ce0ef</id>
+        <link href="https://windhawk.net/mods/nimbus-menu"/>
+        <updated>2026-12-03T18:01:59.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Settings redone around the monitors. Each setting that can differ per monitor has <code>All ① ② ③</code> in its row: click a number to give that monitor its own value right below it, click again (or &quot;Same as All&quot;) to undo. A mini-map of the monitors with Identify sits at the top of those pages, and hovering a monitor's number shows it big on that monitor. Status items, tray icons and the Start button use the same check grid: All, one cell per dock, Center, Start.</li>
+<li>Docks on any edge (bottom, top, left, right) and place on it, per monitor; icons and panels follow the edge. Each dock can show all apps, only open ones, only pinned ones, or none.</li>
+<li>Screen layouts: save how Windows sets up the monitors (which are on, the main one, position, resolution) and switch in one click from the dock, the Center or Start; Windows' 15-second confirmation still applies.</li>
+<li>Tray icons pinned per dock.</li>
+<li>Shelf downloads: drop or paste a link. A direct file is fetched by Nimbus (WinHTTP); videos and pictures on sites go through yt-dlp and gallery-dl only when the user turned that on and installed them (Nimbus never downloads a program). Progress, cancel, video quality, and a notification when done.</li>
+<li>Sound: an app's volume on one output only (complete panel); a Grid panel with every app on every output; a bar shows what is playing where.</li>
+<li>Dock: unread notification count on app icons; each app's recent files and Run as administrator on right-click.</li>
+<li>Auto-hide only while a window covers the dock (it stays out on the desktop), also per monitor.</li>
+<li>Device batteries from BatteryHub (USB receivers) are read from its tray icons' tooltips; Nimbus no longer runs BatteryHub (the old <code>--json</code> runner is gone).</li>
+<li>Start: the search does things (sums, units, open windows, lock, sleep, timer, note, empty the Recycle Bin) and opens folders and Run commands (%appdata%, regedit, ms-settings:); restart in safe mode from the power menu.</li>
+<li>Microphone and camera in use: a dot on their icon, click to see which app.</li>
+<li>About and backup: export the settings, a full backup, restore (with undo of the last restore), back to defaults; What's new and a diagnostics log (openings, docks, crashes, freezes; kept two days).</li>
+<li>Guided setup: resume where you stopped, a confirmation before an answer replaces per-monitor choices, questions per page.</li>
+<li>Settings search ignores small words, finds monitors by name, and Enter opens the first result.</li>
+<li>Reliability: if the bar crashes, Windows' taskbar comes back at once and Nimbus reopens; a dock that goes missing (also an auto-hide dock that stops coming back) is made again, and Nimbus restarts itself if that doesn't help.</li>
+<li>Fixes: settings read off the UI thread, slow lookups and jump lists moved to workers, icons retried after failing, pins of apps that update into new folders, tray clicks closing the Center and Start, the keyboard reaching the end of All apps, unmuting in Windows' mixer sticking.</li>
+</ul>
+]]></content>
+        <author>
+            <name>igoredm</name>
+            <uri>https://github.com/igoredm</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Paste Clipboard Content to Explorer 2.1]]></title>
         <id>https://windhawk.net/mods/paste-clipboard-content-to-explorer#e442d4faa6f9dd4f2dc5829b3bf7bac337e69836</id>
@@ -662,109 +771,6 @@ The shared settings block is read-only for other users; only the current user's 
         <author>
             <name>bacoinz</name>
             <uri>https://github.com/bacoinz</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[WindowSwitcher++ 3.0]]></title>
-        <id>https://windhawk.net/mods/simple-window-switcher#86fb8af08922a4c90d9b847751f0fb63f9bed7b4</id>
-        <link href="https://windhawk.net/mods/simple-window-switcher"/>
-        <updated>2026-12-02T12:04:43.000Z</updated>
-        <content type="html"><![CDATA[<p>Version 3.0 (from 2.1). The mod is renamed to WindowSwitcher++.</p>
-<p><strong>New features</strong></p>
-<ul>
-<li>Layout selector with three layouts: Default, Badge (macOS-style, replaces the old Badge toggle) and Dock.</li>
-<li>Dock layout: application-icon strip with an optional central live preview, configurable icon size, spacing, placement, padding, close-button and group-indicator positions, and an optional paged grid view with opt-in centering of partial rows. Grid view by @Asteski.</li>
-<li>Animations for entrance, exit, selection, hover and overflow scrolling, following Windows' animation setting.</li>
-<li>Precision-touchpad gestures: three-finger invocation and navigation, optional upward sticky mode, tap to select, group drill-in/out, and two-finger tap to close the selected entry.</li>
-<li>Optional full-screen backdrop blur from a desktop snapshot or the wallpaper.</li>
-<li>Optional Desktop item with a live desktop preview.</li>
-<li>Custom Header rules can match window titles as well as programs (by executable name, full path or file description), with separate light and dark theme icons. Web apps installed from Edge or Chrome get their own group, name and icon instead of joining the browser. By @Asteski. Path and description matching by @coxymla.</li>
-<li>Rapid switching, drag-to-cancel, Xbox Mode exclusion, minimized-window indicator styles, and more appearance options (padding, icon sizes, hover effects, borders, close buttons, corner radii) with Windows 10/11 defaults.</li>
-<li>Corners use the published radius and per-corner properties from the Custom Window Corner Radius mod on regular and portable Windhawk installs, including zero radii. Older builds that lack the properties retain the settings fallback.</li>
-<li>Live thumbnails have real, smooth rounded corners on every background material on Windows 11.</li>
-<li>The switcher, thumbnail, task border, close button, group indicator, and badge icon background support custom uniform and per-corner radii. The close button has its own settings.</li>
-<li>Mica Alt background material (Windows 11 22H2 and newer).</li>
-<li>Material Tuning on Windows 11: tint color, tint opacity and luminosity opacity for Mica, Mica Alt and Acrylic, set per color scheme.</li>
-</ul>
-<p><strong>Improvements</strong></p>
-<ul>
-<li>Rounded live thumbnails over Acrylic and rounded Acrylic backdrops on Windows 10 x64 build 19044.</li>
-<li>Sharper live Desktop thumbnails on Windows 11.</li>
-<li>Alt+Backtick same-app cycling expands the current application's group.</li>
-<li>Always-on-Top and recent-use ordering stay accurate when shell activation notifications are missed.</li>
-<li>Closing a window waits for it to actually close: entries that show a save prompt stay, a cancelled prompt is not closed again, and in sticky mode a separate prompt dialog is brought forward.</li>
-<li>Faster, more reliable minimized-window restore and activation, including elevated windows.</li>
-<li>Confirmed selections use Windows Animations for switching and minimized-window restoration when its restore protocol is available.</li>
-<li>Added Genie restore support for WinMac Dock 1.1.0 with a compatible MacOS Minimize Animation build. The Dock capability check and target-window restore command were adapted from <a href="https://github.com/Asteski">Asteski</a>'s contribution. Windows Animations retains priority when available.</li>
-<li>Live list updates while the switcher is open, and lower idle overhead (window events are watched only while needed).</li>
-<li>Dock layout: the switcher keeps one size while navigating; each preview is fitted and centered inside a fixed preview box sized from the preview height and the monitor's shape.</li>
-<li>Up/Down and touchpad up/down navigation keep their column across rows of different sizes and when the view scrolls.</li>
-<li>New Layout Resize Animation toggle: layout resizes (group expand, window close, Dock navigation) no longer animate when the other animation toggles are off.</li>
-<li>The material drawn by the switcher for custom corner radii now matches Windows' own Mica and Acrylic exactly.</li>
-<li>Readme rewritten, with screenshots for every layout.</li>
-<li>Mod doesn't require an explorer restart to apply changes anymore to switch between the custom and native switcher seamlessly.</li>
-</ul>
-<p><strong>Fixes</strong></p>
-<ul>
-<li>A sticky three-finger tap works after a keyboard Alt+Tab session.</li>
-<li>Alt+Backtick passes through correctly when Xbox Mode exclusion applies.</li>
-<li>Explorer owns all six Tab shortcuts, which prevents the mod from competing with native shortcut registration.</li>
-<li>Keyboard shortcuts dismiss Windows 11 Notification Center when opening the switcher. Alt+Tab from the desktop starts on the expected entry.</li>
-<li>Sticky keyboard sessions take focus after the modifiers are released, so Escape and selection keys reach the switcher.</li>
-<li>Alt+Tab stays with Windows while native Task View owns focus.</li>
-<li>Fixed legacy masked app icons losing black or colored pixels on light, transparent, and native backdrop surfaces.</li>
-<li>Keyboard shortcuts now dismiss Windows 10 Action Center when opening the switcher.</li>
-<li>Alt+F4 no longer closes the switcher itself.</li>
-<li>UK keyboard layouts: Alt+Backtick also works with the <code>VK_OEM_8</code> key. Credit: @AromaKitsune.</li>
-<li>Optional shortcut conflicts no longer disable the normal Alt+Tab shortcut.</li>
-<li>Fixed minimized-preview sizing, UWP icons and thumbnails, constant relayout with UWP apps, high-DPI icon positions and the Mica-to-Acrylic fallback.</li>
-<li>Fixed a crash when a backdrop surface could not be prepared; the switcher no longer appears in its own backdrop.</li>
-<li>Custom corner radii (and Rounded or Rounded small when the Custom Window Corner Radius mod changes the Windows radius) keep Mica and Acrylic instead of turning gray. Reported and tested by @radioactive-exe.</li>
-<li>Element corners can follow the switcher, be squared, or use their own custom radii. Rounded presets now use the full configured radius.</li>
-<li>Thumbnail corner cutouts in the selected item match the highlight instead of showing light corners.</li>
-<li>Background apps that Windows starts ahead of time (such as Settings) no longer appear in the switcher.</li>
-<li>Touchpad and keyboard sessions used together, Start/Search flyouts, and lost touchpad input no longer cause wrong or stuck selections.</li>
-<li>Touchpad two-finger scrolling works anywhere on screen while scroll activation is on, instead of scrolling the app behind the switcher. Wheel input with no assigned action still reaches the window under the pointer.</li>
-<li>Fixed an icon handle leak in Explorer for programs without their own icon.</li>
-<li>Alt+Esc now dismisses the switcher (also inside a group and during the show delay) and returns focus to the original window.</li>
-<li>The switcher no longer goes missing after a recompile or update.</li>
-<li>Large position margins, paddings or badge offsets no longer push the switcher off the screen.</li>
-<li>Programs with a blank file description show their exe name instead of an empty name.</li>
-<li>Logging is limited to failures.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lone</name>
-            <uri>https://github.com/Louis047</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Dark Mode for NVIDIA Control Panel 1.7]]></title>
-        <id>https://windhawk.net/mods/nvidia-control-panel-dark-mode#9dfb3fb0e2e20f74576a8f8481eaeee2de9cbfbc</id>
-        <link href="https://windhawk.net/mods/nvidia-control-panel-dark-mode"/>
-        <updated>2026-12-02T11:03:05.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Apply or restore the theme while NVIDIA Control Panel is open. The panel now restores its original control colors when the mod is disabled.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Nottstalgic</name>
-            <uri>https://github.com/Nottstalgic</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Remove Shortcut Arrow Icons 2.0.2]]></title>
-        <id>https://windhawk.net/mods/remove-shortcut-arrows#2392dba95d6cb842b7d3aff712994c0d3a1c9867</id>
-        <link href="https://windhawk.net/mods/remove-shortcut-arrows"/>
-        <updated>2026-12-02T11:02:59.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Keep shortcut arrows hidden after installing software or creating new desktop shortcuts</li>
-<li>Verify overlay state before refreshing to avoid redundant desktop repaints</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
         </author>
     </entry>
 </feed>

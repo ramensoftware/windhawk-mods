@@ -2,12 +2,67 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-03T15:00:51.000Z</updated>
+    <updated>2026-12-03T18:02:06.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Chromium / Electron Predictive Text Fix 1.0.0]]></title>
+        <id>https://windhawk.net/mods/chromium-predictive-text-fix#0a18f31f4584055a5b81c768c69578e05bcf1a66</id>
+        <link href="https://windhawk.net/mods/chromium-predictive-text-fix"/>
+        <updated>2026-12-03T18:02:06.000Z</updated>
+        <content type="html"><![CDATA[<h1>Chromium / Electron Predictive Text Fix</h1>
+<p>Chromium (<code>145+</code>) introduced <code>TSFHonorAutocorrectOff</code> (enabled by default), which
+causes <code>TSFTextStore::RequestLock</code> to silently revert Windows Text Services
+Framework (TSF) predictive-text insertions (<code>TextInputHost.exe</code>) in input fields
+that set <code>autocorrect=&quot;off&quot;</code>.</p>
+<p>Many Chromium-based browsers, Electron apps, CEF hosts, WebView2 apps, and Qt
+WebEngine apps set <code>autocorrect=&quot;off&quot;</code> on chat boxes and editors, and several
+overwrite CLI <code>--disable-features</code> switches or replace patched <code>app.asar</code> files
+on auto-update.</p>
+<h2>How it works</h2>
+<p>This mod works across <strong>all</strong> Chromium-based applications (32-bit, 64-bit, and
+ARM64) without maintaining a fixed app list:</p>
+<ul>
+<li><strong>Automatic detection:</strong> Inspects loaded executables and DLLs (both at mod
+initialization and on delayed DLL loads via <code>LdrRegisterDllNotification</code>) for
+standard Chromium / CEF PE export markers (<code>GetHandleVerifier</code> +
+<code>IsSandboxedProcess</code>, or <code>cef_version_info</code>) as well as known embedded engine
+DLLs (<code>chrome.dll</code>, <code>msedge.dll</code>, <code>libcef.dll</code>, <code>EmbeddedBrowserWebView.dll</code>,
+<code>Qt6WebEngineCore.dll</code>, <code>Qt5WebEngineCore.dll</code>, <code>opera_browser.dll</code>,
+<code>vivaldi.dll</code>, <code>electron.dll</code>, <code>nw.dll</code>, <code>browser.dll</code>).</li>
+<li><strong>Runtime patch:</strong> Safely locates <code>&quot;TSFHonorAutocorrectOff&quot;</code> in readable
+<code>.rdata</code> pages and flips the matching <code>base::Feature</code> <code>default_state</code>
+(<code>1 -&gt; 0</code>) in <code>.data</code>, clearing cached feature state bits before Chromium
+evaluates it. Because it operates in runtime memory, it survives app updates
+and works in Microsoft Store / MSIX (<code>WindowsApps</code>) and integrity-verified
+apps.</li>
+<li><strong>Additional apps setting:</strong> If a custom or stripped Chromium/WebView fork uses
+an unrecognized executable or DLL name without standard exports, add its name
+or wildcard pattern (e.g. <code>myapp.exe</code>, <code>*webview*.dll</code>) under <strong>Additional
+modules or executables</strong> in the mod's settings—or enable <strong>Scan all large
+modules</strong>.</li>
+</ul>
+<blockquote>
+<p><strong>Notes:</strong></p>
+<ul>
+<li>Restart any already-running Chromium/Electron apps once after enabling or
+disabling the mod so they initialize cleanly (apps that already cached the
+feature flag at startup may keep their current behavior until restarted).</li>
+<li>Explicit <code>--enable-features=TSFHonorAutocorrectOff</code> CLI overrides or
+server-side Finch trials take precedence over <code>default_state</code>.</li>
+<li>Ensure Windows <strong>Show text suggestions when typing on the physical
+keyboard</strong> is enabled in <strong>Settings &gt; Time &amp; language &gt; Typing</strong>.</li>
+</ul>
+</blockquote>
+]]></content>
+        <author>
+            <name>Terru03</name>
+            <uri>https://github.com/Terru03</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Tray icon End task 1.0.0]]></title>
         <id>https://windhawk.net/mods/tray-icon-end-task#6595ea3d632fe534e187246808809e65ae75d463</id>
@@ -890,48 +945,6 @@ icon is logged once with its app, sizes and DPI.</li>
         <author>
             <name>frankinyu_SKETCH</name>
             <uri>https://github.com/franKinyuSKETCH</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Always Show/Hide USB Tray Icon 1.0]]></title>
-        <id>https://windhawk.net/mods/usb-tray-icon-visibility-override#68f23cba0b893d4236778df7c9ffaab9e1193049</id>
-        <link href="https://windhawk.net/mods/usb-tray-icon-visibility-override"/>
-        <updated>2026-12-01T08:03:07.000Z</updated>
-        <content type="html"><![CDATA[<h1>Always Show/Hide USB Tray Icon</h1>
-<p>By default, the &quot;Safely Remove Hardware and Eject Media&quot; icon in the system tray
-is shown when any removable devices are plugged into the PC, and completely
-hidden when none are plugged in.</p>
-<p>This mod allows you to override the default visibility of this tray icon: always
-show it to keep the &quot;Open Devices and Printers&quot; menu item accessible, or always
-hide it completely to declutter the system tray.</p>
-<p><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/usb-tray-icon-visibility-override.png" alt=""> <br>
-<em>USB tray icon always shown even when no removable devices are plugged in</em></p>
-<p>Looking to declutter the system tray even further? Check out these mods:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:left">Mod</th>
-<th style="text-align:left">Author</th>
-<th style="text-align:left">Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left"><a href="https://windhawk.net/mods/taskbar-tray-system-icon-tweaks">Taskbar tray system icon tweaks</a></td>
-<td style="text-align:left">m417z</td>
-<td style="text-align:left">Hides system icons: volume, network, battery, etc. (Windows 11 only)</td>
-</tr>
-<tr>
-<td style="text-align:left"><a href="https://windhawk.net/mods/disable-tray-icons">Disable Tray Icons</a></td>
-<td style="text-align:left">aubymori</td>
-<td style="text-align:left">Disables all tray icons for specific apps</td>
-</tr>
-</tbody>
-</table>
-]]></content>
-        <author>
-            <name>Kitsune</name>
-            <uri>https://github.com/AromaKitsune</uri>
         </author>
     </entry>
 </feed>

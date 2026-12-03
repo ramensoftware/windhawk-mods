@@ -2614,6 +2614,30 @@
         "version": "0.2"
       }
     },
+    "chromium-predictive-text-fix": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796320926000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796320926000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Terru03",
+        "description": "Disables Chromium's TSFHonorAutocorrectOff flag at runtime so Windows physical-keyboard predictive text works across all Chromium, Electron, CEF, WebView2, and Qt WebEngine apps even after updates.",
+        "github": "https://github.com/Terru03",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "Chromium / Electron Predictive Text Fix",
+        "version": "1.0.0"
+      }
+    },
     "chromium-window-title-format": {
       "details": {
         "defaultSorting": 2250,
@@ -9264,7 +9288,7 @@
         "ratingUsers": 357,
         "reviews": 0,
         "trendingSorting": 4.465430932307168,
-        "updated": 1793847814000,
+        "updated": 1796320932000,
         "users": 21160
       },
       "metadata": {
@@ -9280,7 +9304,7 @@
         ],
         "license": "GPL-3.0",
         "name": "File Operation Styler",
-        "version": "1.4.0"
+        "version": "1.5.0"
       }
     },
     "file-type-properties-customization": {
@@ -13758,12 +13782,12 @@
         "ratingUsers": 31,
         "reviews": 0,
         "trendingSorting": 10.436963785841447,
-        "updated": 1795586552000,
+        "updated": 1796320919000,
         "users": 290
       },
       "metadata": {
         "author": "igoredm",
-        "compilerOptions": "-lole32 -loleaut32 -luuid -lgdi32 -ld2d1 -ldwrite -lwindowscodecs -ldwmapi -lshell32 -lshlwapi -lshcore -lpropsys -ladvapi32 -lcomdlg32 -lwlanapi -lversion -lcomctl32 -lsetupapi -lruntimeobject -lwinmm",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lgdi32 -ld2d1 -ldwrite -lwindowscodecs -ldwmapi -lshell32 -lshlwapi -lshcore -lpropsys -ladvapi32 -lcomdlg32 -lwlanapi -lversion -lcomctl32 -lsetupapi -lruntimeobject -lwinmm -lwinhttp",
         "description": "Replaces the Windows taskbar with a light dock and its own Start menu (also on the Windows key): smoked glass, macOS-like zoom, live window previews, one bar per monitor, file search with Everything",
         "github": "https://github.com/igoredm",
         "homepage": "https://github.com/igoredm/nimbus-menu",
@@ -13772,7 +13796,7 @@
           "explorer.exe"
         ],
         "name": "Nimbus Menu",
-        "version": "2.0.0"
+        "version": "2.1.0"
       }
     },
     "no-click-touchpad-tap-and-hold": {
