@@ -17364,7 +17364,6 @@ void SubjectEditorFinish(HWND hwnd, SubjectEditorState &st, bool apply) {
                              st.monSize.cy, st.mask320)) {
       st.outSubjectPath = outPath;
       st.applied = true;
-      PruneCacheDirLru(dir, 24, 32ULL * 1024 * 1024, outPath);
     }
   }
   st.done = true;
@@ -18079,8 +18078,6 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     PruneCacheDirLru(LiveFramesDir(), 16, 24ULL * 1024 * 1024);
     const std::wstring cacheRoot = GetFastWallpaperCacheDir();
     if (!cacheRoot.empty()) {
-      PruneCacheDirLru(cacheRoot + L"\\subjects", 24, 32ULL * 1024 * 1024,
-                       GetStoredString(L"lastSubject"));
       PruneCacheDirLru(cacheRoot + L"\\masks", 64, 4ULL * 1024 * 1024);
     }
     bool running = true;
