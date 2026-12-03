@@ -2,7 +2,7 @@
 // @id                taskbar-dock-animation-extra
 // @name              Taskbar Dock Animation Extra
 // @description       Animates taskbar icons on mouse hover like in macOS (Start, Task View, and Apps only, excluding system tray)
-// @version           1.0.8
+// @version           1.0.9
 // @author            F1xBro
 // @github            https://github.com/F1xBoy
 // @include           explorer.exe
@@ -145,6 +145,7 @@ const double BOUNCE_PERIOD_MS = 1200.0;
 const double BOUNCE_SCALE_AMOUNT = 0.05;
 const double BOUNCE_TRANSLATE_Y = -4.0;
 const double ALERT_BOUNCE_TRANSLATE_Y = -5.5;
+const int MAX_ALERT_BOUNCE_CYCLES = 6;
 
 std::atomic<bool> g_isMouseInside = false;
 std::atomic<double> g_animationIntensity = 0.0;
@@ -164,6 +165,7 @@ struct IconAnimState {
     double alertIntensity = 0.0;
     std::chrono::steady_clock::time_point alertStartTime{};
     bool alertDismissedForSession = false;
+    bool alertCycleLimitReached = false;
 };
 
 struct SavedVisuals {
@@ -590,6 +592,7 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
 
         if (!ctx.icons[i].hasAttention) {
             ctx.icons[i].state.alertDismissedForSession = false;
+            ctx.icons[i].state.alertCycleLimitReached = false;
         }
 
         double selfShift = extraWidths[i] / 2.0;
@@ -602,11 +605,23 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
             ctx.icons[i].state.alertDismissedForSession = true;
         }
 
+        if (ctx.icons[i].hasAttention && !ctx.icons[i].state.alertDismissedForSession &&
+            ctx.icons[i].state.alertIntensity > 0.001) {
+            auto elapsedAlertMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                      now - ctx.icons[i].state.alertStartTime)
+                                      .count();
+            double alertPeriodMs = BOUNCE_PERIOD_MS / std::max(0.25, g_settings.alertBounceSpeed);
+            if (elapsedAlertMs >= static_cast<long long>(alertPeriodMs * MAX_ALERT_BOUNCE_CYCLES)) {
+                ctx.icons[i].state.alertCycleLimitReached = true;
+            }
+        }
+
         const bool wantAlert = (!g_settings.disableBounce &&
                                 g_settings.notifyAttentionBounce &&
                                 !pauseInFullscreen &&
                                 ctx.icons[i].hasAttention &&
                                 !ctx.icons[i].state.alertDismissedForSession &&
+                                !ctx.icons[i].state.alertCycleLimitReached &&
                                 !isHoveredWave);
 
         const double prevAlertI = ctx.icons[i].state.alertIntensity;
@@ -852,6 +867,7 @@ static void RestoreContextVisuals(DockAnimationContext& ctx) {
         iconInfo.state.waveTranslateX = 0.0;
         iconInfo.state.alertIntensity = 0.0;
         iconInfo.state.alertDismissedForSession = false;
+        iconInfo.state.alertCycleLimitReached = false;
     }
 
     try {
@@ -881,6 +897,7 @@ void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
             iconInfo.state.waveTranslateX = 0.0;
             iconInfo.state.alertIntensity = 0.0;
             iconInfo.state.alertDismissedForSession = false;
+            iconInfo.state.alertCycleLimitReached = false;
             if (auto animEl = iconInfo.animElement.get()) {
                 ResetElementTransforms(animEl);
             }
@@ -1007,6 +1024,10 @@ static ButtonKind ClassifyButton(FrameworkElement const& e) {
                ContainsInsensitive(fn, s);
     };
 
+    if (ContainsInsensitive(aid, L"appid:") || ContainsInsensitive(fn, L"appid:")) {
+        return ButtonKind::App;
+    }
+
     if (matches(L"systemtray") || matches(L"notifyicon") || matches(L"clock") ||
         matches(L"notification") || matches(L"chevron") || matches(L"showdesktop") ||
         matches(L"quicksettings") || matches(L"inputindicator")) {
@@ -1018,8 +1039,6 @@ static ButtonKind ClassifyButton(FrameworkElement const& e) {
     if (matches(L"taskview")) return ButtonKind::TaskView;
     if (matches(L"widgetsbutton")) return ButtonKind::Widgets;
     if (matches(L"weather")) return ButtonKind::Weather;
-
-    if (matches(L"appid:")) return ButtonKind::App;
 
     if ((cn.size() == 22 && EndsWithInsensitive(cn, L"taskbar.tasklistbutton")) ||
         EndsWithInsensitive(cn, L".tasklistbutton")) {
@@ -1723,7 +1742,6 @@ static void CheckContextAttentionTick(void* pThisKey) {
 
         if (!g_settings.notifyAttentionBounce || g_settings.disableBounce) return;
         if (g_settings.pauseAlertInFullscreen && IsForegroundFullscreenWindow()) return;
-        if (g_isRenderingHooked.load()) return;
 
         auto host = ctx.iconHost.get();
         if (!host) {
@@ -1748,18 +1766,20 @@ static void CheckContextAttentionTick(void* pThisKey) {
             if (!btn || !btn.IsLoaded() || btn.ActualWidth() <= 1.0 || btn.ActualHeight() <= 1.0) {
                 icon.hasAttention = false;
                 icon.state.alertDismissedForSession = false;
+                icon.state.alertCycleLimitReached = false;
                 continue;
             }
             icon.hasAttention = HasAttentionSignal(btn);
             if (!icon.hasAttention) {
                 icon.state.alertDismissedForSession = false;
-            } else if (!icon.state.alertDismissedForSession) {
+                icon.state.alertCycleLimitReached = false;
+            } else if (!icon.state.alertDismissedForSession && !icon.state.alertCycleLimitReached) {
                 anyAttention = true;
             }
         }
 
         if (anyAttention && !g_unloading.load()) {
-            if (g_activeContextKey.load() == nullptr) {
+            if (!g_isMouseInside.load() || g_activeContextKey.load() == nullptr) {
                 g_activeContextKey.store(pThisKey);
             }
             if (!g_isRenderingHooked.exchange(true)) {
@@ -1927,11 +1947,13 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
                     if (!btn || !btn.IsLoaded() || btn.ActualWidth() <= 1.0 || btn.ActualHeight() <= 1.0) {
                         icon.hasAttention = false;
                         icon.state.alertDismissedForSession = false;
+                        icon.state.alertCycleLimitReached = false;
                         continue;
                     }
                     icon.hasAttention = HasAttentionSignal(btn);
                     if (!icon.hasAttention) {
                         icon.state.alertDismissedForSession = false;
+                        icon.state.alertCycleLimitReached = false;
                     }
                 }
             }
