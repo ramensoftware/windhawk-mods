@@ -194,6 +194,7 @@ as they do there.
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <windows.h>
+#include <windhawk_utils.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -531,11 +532,8 @@ void StopLoader() {
 // ---------------------------------------------------------------------------
 
 // ==== mousefx begin ====
-// Mouse effects for wallpapers: water ripples, smoke and fire that follow the
-// pointer across every monitor as one surface. Shared by Lock Screen All
-// Monitors and Parallax Wallpaper Multi-Monitor: edit
-// _shared\mousefx\mousefx.inc, then run _shared\mousefx\sync.py, which copies
-// it into both mods.
+// Mouse effects for the wallpaper: water ripples, smoke and fire that follow
+// the pointer across every monitor as one surface.
 //
 // The simulation runs on the CPU on a coarse grid over the whole desktop
 // (fixed 60 steps a second, nothing at all once it has settled); each monitor
@@ -572,7 +570,7 @@ class Ptr {
 enum class Kind { None, Ripple, Smoke, Fire };
 
 inline Kind KindFromName(const std::wstring& name) {
-    if (name == L"ripple" || name == L"water")
+    if (name == L"ripple")
         return Kind::Ripple;
     if (name == L"smoke")
         return Kind::Smoke;
@@ -633,6 +631,7 @@ class Sim {
                         &r2_, &g2_, &b2_})
             zero(*v);
         active_ = false;
+        advanced_ = false;
         havePointer_ = false;
         acc_ = 0;
         time_ = 0;
@@ -641,11 +640,16 @@ class Sim {
     Kind kind() const { return kind_; }
     double cell() const { return cell_; }
     bool Active() const { return active_; }
+    // Whether the last Step ran a fixed step, so the picture changed (it
+    // steps at 60 Hz; frames can come faster).
+    bool Advanced() const { return advanced_; }
     const RECT& canvas() const { return canvas_; }
 
-    // Feeds the pointer (desktop px; valid false when it can't be read) and
-    // moves the effect on by dt seconds. True while anything shows.
+    // Feeds the pointer (desktop px; valid false when it can't be read or
+    // shouldn't stir) and moves the effect on by dt seconds. True while
+    // anything shows.
     bool Step(double px, double py, bool valid, double dt) {
+        advanced_ = false;
         if (kind_ == Kind::None)
             return false;
         dt = std::clamp(dt, 0.0, 0.25);
@@ -676,6 +680,7 @@ class Sim {
         }
         if (steps == 4)
             acc_ = 0;
+        advanced_ = steps > 0;
         return active_;
     }
 
@@ -1005,7 +1010,7 @@ class Sim {
     RECT canvas_{};
     double strength_ = 0.5, cell_ = 8, acc_ = 0, time_ = 0, hueOffset_ = 0.55;
     int w_ = 0, h_ = 0;
-    bool active_ = false, havePointer_ = false;
+    bool active_ = false, advanced_ = false, havePointer_ = false;
     double lastX_ = 0, lastY_ = 0, lastStir_ = 0;
     // Water: a_ (now) and b_ (before). Air: velocity u_, v_ (cells a
     // second), pressure p_, dye r_, g_, bl_ (fire: heat in r_).
@@ -1019,6 +1024,7 @@ class Layer {
         out_.Reset();
         mix_.Reset();
         displace_.Reset();
+        edge_.Reset();
         lightScale_.Reset();
         shiftScale_.Reset();
         lightBmp_.Reset();
@@ -1040,8 +1046,8 @@ class Layer {
                      D2D1::Matrix3x2F::Translation(-float(rect.left), -float(rect.top)));
     }
 
-    // The same with a patch sampled elsewhere (another process) and any
-    // placement: toTarget maps desktop px to the pixels drawn into.
+    // The same with a patch sampled beforehand and any placement: toTarget
+    // maps desktop px to the pixels drawn into.
     ID2D1Image* Apply(ID2D1DeviceContext* dc, ID2D1Image* base, const Patch& patch, Kind kind,
                       const D2D1_MATRIX_3X2_F& toTarget) {
         if (kind == Kind::None || patch.w <= 0 || patch.h <= 0 ||
@@ -1089,7 +1095,7 @@ class Layer {
         Set(lightScale_.get(), D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX, place);
         if (shiftScale_) {
             Set(shiftScale_.get(), D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX, place);
-            displace_->SetInput(0, base);
+            edge_->SetInput(0, base);
         } else {
             mix_->SetInput(0, base);
         }
@@ -1125,15 +1131,22 @@ class Layer {
         if (kind == Kind::Ripple) {
             hr = Scaler(dc, shiftScale_);
             if (SUCCEEDED(hr))
+                hr = dc->CreateEffect(CLSID_D2D1Border, edge_.put());
+            if (SUCCEEDED(hr))
                 hr = dc->CreateEffect(CLSID_D2D1DisplacementMap, displace_.put());
             if (FAILED(hr))
                 return hr;
+            // Ripples read up to 32 px away: past the picture's edge they
+            // see it mirrored, not transparent (black).
+            Set(edge_.get(), D2D1_BORDER_PROP_EDGE_MODE_X, D2D1_BORDER_EDGE_MODE_MIRROR);
+            Set(edge_.get(), D2D1_BORDER_PROP_EDGE_MODE_Y, D2D1_BORDER_EDGE_MODE_MIRROR);
             // 128 means still water; the extremes move a pixel this far.
             Set(displace_.get(), D2D1_DISPLACEMENTMAP_PROP_SCALE, 64.0f);
             Set(displace_.get(), D2D1_DISPLACEMENTMAP_PROP_X_CHANNEL_SELECT,
                 D2D1_CHANNEL_SELECTOR_R);
             Set(displace_.get(), D2D1_DISPLACEMENTMAP_PROP_Y_CHANNEL_SELECT,
                 D2D1_CHANNEL_SELECTOR_G);
+            displace_->SetInputEffect(0, edge_.get());
             displace_->SetInputEffect(1, shiftScale_.get());
             mix_->SetInputEffect(0, displace_.get());
         }
@@ -1147,7 +1160,7 @@ class Layer {
     Patch patch_;
     int bw_ = 0, bh_ = 0;
     Ptr<ID2D1Bitmap1> shiftBmp_, lightBmp_;
-    Ptr<ID2D1Effect> shiftScale_, lightScale_, displace_, mix_;
+    Ptr<ID2D1Effect> shiftScale_, lightScale_, edge_, displace_, mix_;
     Ptr<ID2D1Image> out_;
 };
 
@@ -1281,11 +1294,7 @@ Pane* FindPane(uint64_t serial) {
 // Settings.
 
 std::wstring StringSetting(const wchar_t* key) {
-    const wchar_t* value = Wh_GetStringSetting(key);
-    std::wstring result = value ? value : L"";
-    if (value)
-        Wh_FreeStringSetting(value);
-    return result;
+    return WindhawkUtils::StringSetting::make(key).get();
 }
 std::wstring NormalizePath(std::wstring path) {
     const wchar_t* blanks = L" \t\r\n";
@@ -2338,6 +2347,9 @@ void UpdatePause() {
             p->vx = p->vy = 0;
             p->tiltVx = p->tiltVy = 0;
         }
+        // Back from a pause: draw the effect as it is now.
+        if (!pause && p->paused && g_effect != fx::Kind::None)
+            p->dirty = true;
         p->paused = pause;
     }
 }
@@ -2443,32 +2455,48 @@ Activity Tick() {
     if (active)
         Normalized(g_canvas ? g_canvasRect : active->rect, cursor, nx, ny);
     bool moving = false, animatable = false, canvasChanged = false;
+    // With every monitor paused (fullscreen apps), nothing is drawn, so
+    // neither the effect nor the shared canvas moves.
+    bool live = false;
+    for (const auto& p : *g_panes)
+        if (p->pixels && p->window && !p->paused) {
+            live = true;
+            break;
+        }
     // The mouse effect: one surface over every monitor, stepped here and
     // drawn by each pane while it shows.
     if (g_effect != fx::Kind::None && !IsRectEmpty(&g_canvasRect)) {
         g_fx.Configure(g_effect, g_canvasRect, g_effectStrength);
-        bool was = g_fx.Active();
-        bool now = g_fx.Step(cursor.x, cursor.y, haveCursor, elapsed / 1000.0);
-        if (was || now)
-            for (auto& p : *g_panes)
-                if (p->pixels && p->window && !p->paused)
-                    p->dirty = true;
-        moving = moving || now;
-    }
-    if (g_canvas && haveCursor) {
-        bool live = false;
-        for (const auto& p : *g_panes)
-            if (p->pixels && p->window && !p->paused) {
-                live = true;
-                break;
-            }
         if (live) {
+            // A pointer over a paused monitor doesn't stir it.
+            bool pointerLive = haveCursor;
             if (active)
-                AcceptInput(g_canvasMotion, g_canvasOptions, nx, ny);
-            canvasChanged = Advance(g_canvasMotion, g_canvasOptions, elapsed);
-            moving = moving || canvasChanged ||
-                     StillMoving(g_canvasMotion, g_canvasOptions);
+                for (const auto& p : *g_panes)
+                    if (p->paused && p->display.name == active->name) {
+                        pointerLive = false;
+                        break;
+                    }
+            bool was = g_fx.Active();
+            bool effectActive =
+                g_fx.Step(cursor.x, cursor.y, pointerLive, elapsed / 1000.0);
+            // Redraw when it moved on (60 steps a second) or just settled.
+            if (g_fx.Advanced() || (was && !effectActive))
+                for (auto& p : *g_panes)
+                    if (p->pixels && p->window && !p->paused)
+                        p->dirty = true;
+            moving = moving || effectActive;
+        } else {
+            // Paused: drop the pointer, so its next move doesn't stir a line
+            // from where it was.
+            g_fx.Step(0, 0, false, 0);
         }
+    }
+    if (g_canvas && haveCursor && live) {
+        if (active)
+            AcceptInput(g_canvasMotion, g_canvasOptions, nx, ny);
+        canvasChanged = Advance(g_canvasMotion, g_canvasOptions, elapsed);
+        moving = moving || canvasChanged ||
+                 StillMoving(g_canvasMotion, g_canvasOptions);
     }
     for (auto& p : *g_panes) {
         if (!p->pixels || !p->window)
@@ -2964,12 +2992,6 @@ void WhTool_ModUninit() {
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
-// Windhawk doesn't always call Wh_ModAfterInit when a mod is turned on from
-// outside its app (the installer): a short timer starts the process too. A
-// second start is harmless (the tool process's mutex sends it away).
-volatile LONG g_toolLaunched;
-HANDLE g_launchStop, g_launchThread;
-void LaunchToolProcess();
 
 void WINAPI EntryPoint_Hook() {
     Wh_Log(L">");
@@ -3052,32 +3074,11 @@ BOOL Wh_ModInit() {
     }
 
     g_isToolModProcessLauncher = true;
-    g_launchStop = CreateEvent(nullptr, TRUE, FALSE, nullptr);
-    if (g_launchStop) {
-        g_launchThread = CreateThread(
-            nullptr, 0,
-            [](void*) WINAPI -> DWORD {
-                if (WaitForSingleObject(g_launchStop, 3000) == WAIT_TIMEOUT &&
-                    !g_toolLaunched) {
-                    Wh_Log(L"No Wh_ModAfterInit; starting the tool process from the timer");
-                    LaunchToolProcess();
-                }
-                return 0;
-            },
-            nullptr, 0, nullptr);
-    }
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
     if (!g_isToolModProcessLauncher) {
-        return;
-    }
-    LaunchToolProcess();
-}
-
-void LaunchToolProcess() {
-    if (InterlockedExchange(&g_toolLaunched, 1)) {
         return;
     }
 
@@ -3147,16 +3148,6 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
-        if (g_launchThread) {
-            SetEvent(g_launchStop);
-            WaitForSingleObject(g_launchThread, INFINITE);
-            CloseHandle(g_launchThread);
-            g_launchThread = nullptr;
-        }
-        if (g_launchStop) {
-            CloseHandle(g_launchStop);
-            g_launchStop = nullptr;
-        }
         return;
     }
 
