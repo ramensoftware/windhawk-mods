@@ -2,12 +2,63 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-02T17:02:27.000Z</updated>
+    <updated>2026-12-03T07:04:10.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Fade 2.3.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-fade#4cbfbba5fe484ec54caac092e8be0e26c8502607</id>
+        <link href="https://windhawk.net/mods/taskbar-fade"/>
+        <updated>2026-12-03T07:04:10.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added an optional <strong>Per-Monitor Hover Wake</strong> setting to wake only the hovered taskbar while keeping taskbars on other monitors dimmed.</li>
+<li>Added automatic detection for newly connected monitors and recreated secondary taskbars (hot-plugging displays or using other taskbar mods no longer requires restarting the mod).</li>
+<li>Added style self-healing so taskbars automatically recover if Windows Explorer or another mod clears the layered transparency style.</li>
+<li>Fixed <strong>Smart Idle</strong> blocking idle hiding when a secondary monitor's taskbar was focused.</li>
+<li>Fixed an input-timing edge case that could briefly trigger an unintended idle fade, and ensured desktop icons restore immediately if <strong>Hide Desktop Icons on Idle</strong> is turned off while hidden.</li>
+<li>Improved alpha rounding, <strong>Hover Fade Delay</strong> behavior right after system boot, and animation stability across multiple monitors.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Lukvbp</name>
+            <uri>https://github.com/lukvbp</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Hide Taskbar Tooltips 1.4.1]]></title>
+        <id>https://windhawk.net/mods/hide-taskbar-tooltips#e91d33bef7e64fce2d5153da058abf6da3633185</id>
+        <link href="https://windhawk.net/mods/hide-taskbar-tooltips"/>
+        <updated>2026-12-03T07:04:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Remove unnecessary window and internal hooks to reduce overhead</li>
+<li>Stop hiding unrecognized tooltips when selective area filtering is enabled</li>
+<li>Track tooltips more reliably to prevent misidentification</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Micrographics Taskbar Clock 1.1]]></title>
+        <id>https://windhawk.net/mods/micrographics-taskbar-clock#cbfac60ebb1992ed3d29ac67133052fcd32e77cb</id>
+        <link href="https://windhawk.net/mods/micrographics-taskbar-clock"/>
+        <updated>2026-12-03T07:03:58.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added settings to show or hide each element of the clock face: weekday, day, month, time, temperature, unit, weather icon and conditions.</li>
+<li>The weather isn't fetched while all of its elements are hidden.</li>
+<li>In two-row layout, the font is only shrunk to fit two rows when both rows are shown, so a single row can be larger on small taskbars.</li>
+</ul>
+]]></content>
+        <author>
+            <name>SAM2WOW</name>
+            <uri>https://github.com/SAM2WOW</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Wireless Battery Widget 1.0]]></title>
         <id>https://windhawk.net/mods/taskbar-wireless-battery-widget#48265fac9fe2f990876eb331c59055826b5c2510</id>
@@ -712,102 +763,6 @@ The language can follow the Windows UI language or be set to a specific locale.<
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notepad Pro 1.2.0]]></title>
-        <id>https://windhawk.net/mods/notepad-pro#8c22863a92f04cd17161d0f50abf06d582668a39</id>
-        <link href="https://windhawk.net/mods/notepad-pro"/>
-        <updated>2026-12-02T05:00:44.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added Unsaved Changes pane</li>
-<li>Added syntax highlighting support for XML and CSS</li>
-<li>Added a Preview setting to choose the Minimap and Preview pane order</li>
-<li>Added an Unsaved Changes setting to scroll the pane with the editor</li>
-<li>Fixed the Minimap scroll handle snapping to the last line when dragged to the bottom (<a href="https://github.com/ramensoftware/windhawk-mods/issues/8019">#8019</a>)</li>
-</ul>
-]]></content>
-        <author>
-            <name>Armaninyow</name>
-            <uri>https://github.com/armaninyow</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Per-monitor taskbar Peek 1.0]]></title>
-        <id>https://windhawk.net/mods/per-monitor-taskbar-peek#1f64814093600b76ab0b3be7c73e3d1a00808eed</id>
-        <link href="https://windhawk.net/mods/per-monitor-taskbar-peek"/>
-        <updated>2026-12-02T04:04:18.000Z</updated>
-        <content type="html"><![CDATA[<h1>Per-monitor taskbar Peek</h1>
-<p>When you hover a taskbar thumbnail, Windows &quot;peeks&quot; at that window by hiding
-every other window on <strong>all</strong> monitors. With several monitors, that blanks out
-screens you weren't even looking at.</p>
-<p>This mod limits the peek to the monitor the hovered window is on. That monitor
-shows the desktop with the window at its real position and size; every other
-monitor stays exactly as it was.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Transition</strong>: fade, fade + zoom (the window grows into place), or instant.</li>
-<li><strong>Fade-in / fade-out duration</strong> in milliseconds.</li>
-<li><strong>Easing</strong>: the speed curve of the fade.</li>
-<li><strong>Delay before showing</strong>: extra wait before the peek appears, so brushing
-past thumbnails doesn't flash it.</li>
-<li><strong>Background</strong>: live desktop (wallpaper and icons), wallpaper only, or black.</li>
-</ul>
-<p>Transitions are instant when Windows' &quot;Animation effects&quot; setting is off.</p>
-<h2>Notes</h2>
-<ul>
-<li>Every peek of a window that Explorer starts is limited to that window's
-monitor. That's mainly hovering taskbar thumbnails, but also includes other
-mods that peek windows the same way. Peeks without a window, such as hovering
-the &quot;Show desktop&quot; button, and windows on other virtual desktops work as
-before.</li>
-<li>The peeked window is a live view: video keeps playing and text keeps updating.
-Like Windows' own Peek, it can't be clicked.</li>
-<li>While you hover the taskbar, the peeked window isn't the active window, so its
-title bar is drawn in the inactive style. This matches Windows' own Peek.</li>
-<li>Always-on-top windows that sit above the taskbar (for example a
-picture-in-picture player) stay visible during the peek.</li>
-<li>A window spanning two monitors only gets the peek on the monitor that holds
-most of it.</li>
-<li>Tested on Windows 11 24H2 and later. On older versions the desktop can be
-split into several windows, and the &quot;Live desktop&quot; background may miss the
-icons or the wallpaper; if so, choose &quot;Wallpaper only&quot;.</li>
-</ul>
-<h2>How it works</h2>
-<p>Explorer starts a peek through the undocumented <code>DwmpActivateLivePreview</code>
-(<code>dwmapi.dll</code> ordinal 113). The mod intercepts window peeks and, instead of the
-system-wide peek, shows a cover window on just that monitor. The cover draws the
-desktop and the hovered window with live DWM thumbnails, and sits below the
-taskbar and the thumbnail popup so both stay visible.</p>
-]]></content>
-        <author>
-            <name>jon-liss</name>
-            <uri>https://github.com/jon-liss</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tree Nested Indent 1.5.0]]></title>
-        <id>https://windhawk.net/mods/explorer-tree-nested-indent#d08f6aaf488f4482fa2fc5589fab5483fd78b20f</id>
-        <link href="https://windhawk.net/mods/explorer-tree-nested-indent"/>
-        <updated>2026-12-02T04:04:12.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer Tree Nested Indent</h1>
-<p>Customizes the horizontal indentation width of nested folders in the Windows
-File Explorer navigation pane and standard Open/Save file dialogs
-(<code>NamespaceTreeControl</code>), with optional vertical guide lines for each
-ancestor level.</p>
-<p><img src="https://raw.githubusercontent.com/vanomuradeli/windhawk-mods/main/assets/explorer-tree-nested-indent/Demo.gif" alt="Demo"></p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Indent width (spaces):</strong> Horizontal offset per nesting level measured in
-space characters of the folder tree font (<code>4</code>–<code>20</code>, default: <code>12</code>).</li>
-<li><strong>Show vertical indent lines:</strong> Draws subtle vertical guide lines for
-nested folder levels, automatically adapting to light and dark themes
-(default: <code>true</code>).</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ivan Holik</name>
-            <uri>https://github.com/vanomuradeli</uri>
         </author>
     </entry>
 </feed>

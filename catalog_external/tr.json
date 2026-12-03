@@ -333,14 +333,14 @@
     },
     "desktop-calendar": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 10,
         "published": 1796017839748,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796184515090,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "SharkIT-sys",
@@ -421,14 +421,14 @@
     },
     "desktop-shortcut-cleaner": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 9,
         "published": 1795414058697,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795730697920,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -545,14 +545,14 @@
     },
     "dwm-center-titlebar-text": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1796202726426,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796202726426,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -666,16 +666,47 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7ac61b5f8d4662e7bde788e10116690407286c9b/mods/dynamic-taskbar.wh.cpp"
       }
     },
-    "explorer-dim-chrome": {
+    "everything-explorer-search": {
       "details": {
         "defaultSorting": 0,
+        "published": 1796281734487,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796281734487,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Frixed",
+        "compilerOptions": "-lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lpropsys -ladvapi32 -luser32",
+        "description": "File Explorer's own search box shows Everything results instead of Windows Search",
+        "github": "https://github.com/frixed",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Everything Explorer Search",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7963",
+      "source": {
+        "sha256": "42dd985f4c9a99db2c708e9de743ef8b4f49a6464a5d7834d7fb78eb72ba6cd0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4814697c153a5cbcad1e45e33e6598a2924555e2/mods/everything-explorer-search.wh.cpp"
+      }
+    },
+    "explorer-dim-chrome": {
+      "details": {
+        "defaultSorting": 9,
         "published": 1796184515090,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796184515090,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -796,14 +827,14 @@
     },
     "file-dialog-explorer-folders": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 50,
         "published": 1796087729009,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 3
+        "users": 5
       },
       "metadata": {
         "author": "Mulhamx4",
@@ -853,6 +884,33 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
       }
     },
+    "hide-zoom-annotate-button": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796281734487,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796281734487,
+        "users": 0
+      },
+      "metadata": {
+        "author": "FearedFusionX",
+        "description": "Hides the extremely annoying Zoom annotate icon when you are screensharing",
+        "github": "https://github.com/FearedFusionX",
+        "include": [
+          "Zoom.exe"
+        ],
+        "name": "Hide Zoom Corner Annotate Button",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8268",
+      "source": {
+        "sha256": "d8729f9cb440deb45a2f59ba5d51753a62628d8410ef0bb328b9c0985ce72c13",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/15801434d005b30a23427e3f7d6821182883f38c/mods/hide-zoom-annotate-button.wh.cpp"
+      }
+    },
     "kde-style-hot-corners": {
       "details": {
         "defaultSorting": 0,
@@ -886,14 +944,14 @@
     },
     "keyboard-wheel": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 10,
         "published": 1796205900689,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796205900689,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "rockinggreninja-bot",
@@ -910,6 +968,34 @@
       "source": {
         "sha256": "93b546170660bfaf51bf83d44fc0580fbc8df93909e9b5918048a4f54b4fbe92",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dfb468143406ed968816120f98cfac65368e4155/mods/keyboard-wheel.wh.cpp"
+      }
+    },
+    "langbar-tray-indicator": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796281734487,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796281734487,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Anixx",
+        "compilerOptions": "-lgdi32 -luser32 -lshell32 -ldwmapi -ladvapi32 -lcomctl32",
+        "description": "Shows the keyboard layout as a tray icon and hides the floating language bar. Left-click on the icon shows the language bar's own language menu.",
+        "github": "https://github.com/Anixx",
+        "include": [
+          "ctfmon.exe"
+        ],
+        "name": "Dock Language Bar to tray",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8267",
+      "source": {
+        "sha256": "5a1880e1332929bc625f333cb01a51c4b34b8d97d1cc9bc858150967a5cc0500",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5a8f16a99e8d0c027bf2bf38eec949719fd143ed/mods/langbar-tray-indicator.wh.cpp"
       }
     },
     "lockscreen-background": {
@@ -948,14 +1034,14 @@
     },
     "macos-tahoe-dock": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "author": "Badalemo",
@@ -1007,14 +1093,14 @@
     },
     "macos-tahoe-minimize": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1795720052111,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "Badalemo",
@@ -1160,14 +1246,14 @@
     },
     "mosaik": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795720052111,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796033227983,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "laurensanp",
@@ -1223,14 +1309,14 @@
     },
     "pause-on-audio": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796148474740,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796148474740,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "pochtaaaa",
@@ -1252,14 +1338,14 @@
     },
     "power-plans-tray": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796123461641,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796123461641,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Malice",
@@ -1277,6 +1363,39 @@
       "source": {
         "sha256": "551323037ce4d5e781fb08f18fc8a32dd9b958f23551b153f07bbf4d1c52394e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/16532b401093e8db716c4928f2cbcf2b8b71b914/mods/power-plans-tray.wh.cpp"
+      }
+    },
+    "quick-settings-extra-dim": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796281734487,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796281734487,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "DoubleCrunch",
+        "compilerOptions": "-ladvapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -luuid",
+        "description": "Adds a display dimming slider and an on/off button below the volume slider.",
+        "github": "https://github.com/Double-Crunch",
+        "include": [
+          "ShellHost.exe",
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Extra Dim in Quick Settings",
+        "version": "1.4"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8212",
+      "source": {
+        "sha256": "1daa9f49e6b53bb49d49b3cbeb8c9ae5b2f10ed103657aee6919729beca37cdf",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a24ff539b82d94063536ade1b55ae662e3c7d5e7/mods/quick-settings-extra-dim.wh.cpp"
       }
     },
     "razer-mouse-control": {
@@ -1342,14 +1461,14 @@
     },
     "start-orb": {
       "details": {
-        "defaultSorting": 54,
+        "defaultSorting": 63,
         "published": 1795820832381,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795820832381,
-        "users": 6
+        "updated": 1796281734487,
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -1367,8 +1486,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7858",
       "source": {
-        "sha256": "7b5b58b97ecf1090341002d5f4a75c9cad44bd64dce58f36cbb880227b0079db",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ea388cccaa71fc4b932dab2ed3477d521fcd7181/mods/start-orb.wh.cpp"
+        "sha256": "ec52ba0b13bff0cb90e90174b62668b9274820b550344309af32834d63e66664",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/09bec04395da4a8cb9340bfb83904a783def4583/mods/start-orb.wh.cpp"
       }
     },
     "start-shutdown-timers": {
@@ -1476,14 +1595,14 @@
     },
     "taskbar-app-volume-mixer": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1795313337948,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "ratingBreakdown": [0, 0, 0, 0, 2],
+        "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1795313337948,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "Sanekx Arcs",
@@ -1629,16 +1748,44 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92a146a1dfa6d6d580839ce32be520fbaf7bceee/mods/taskbar-extra-scroll-actions.wh.cpp"
       }
     },
-    "taskbar-folders-xaml": {
+    "taskbar-flash-sounds": {
       "details": {
         "defaultSorting": 0,
+        "published": 1796281734487,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796281734487,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Faci Labs",
+        "compilerOptions": "-lshell32 -lwinmm",
+        "description": "Plays a sound when an app's taskbar button flashes for attention, with a different sound per app",
+        "github": "https://github.com/FreedomPortal",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Taskbar flash sounds",
+        "version": "1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8240",
+      "source": {
+        "sha256": "cee81ae2b80c66fb9f9490cf5730eee851c678af2dd94a4a0d4960cf66c022ea",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/99f768bbd84873f95c87a4e35a08e5cc1ced93cb/mods/taskbar-flash-sounds.wh.cpp"
+      }
+    },
+    "taskbar-folders-xaml": {
+      "details": {
+        "defaultSorting": 9,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1816,14 +1963,14 @@
     },
     "taskbar-system-monitor": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1848,14 +1995,14 @@
     },
     "taskbar-weather-open-meteo": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 50,
         "published": 1795986232245,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 2],
-        "ratingUsers": 2,
+        "ratingBreakdown": [0, 0, 0, 0, 3],
+        "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "author": "SH4DOWSIX",
@@ -2000,14 +2147,14 @@
     },
     "tray-icon-end-task": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796220474103,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796220474103,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2031,14 +2178,14 @@
     },
     "ultimate-minimize-animation": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 20,
         "published": 1795414058697,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1795414058697,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "author": "NairoDorian",
@@ -2088,6 +2235,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/38fd119b55773e397468e7cb4dd69b349da7cccf/mods/virtual-desktop-wallpaper-switch.wh.cpp"
       }
     },
+    "vista-tray-flyouts": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796281734487,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796281734487,
+        "users": 0
+      },
+      "metadata": {
+        "author": "chartersamster",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi",
+        "description": "Hover tooltips for system tray icons from Windows Vista",
+        "github": "https://github.com/notalocalmoderator",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Windows Vista-styled Systray Tooltips",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8269",
+      "source": {
+        "sha256": "2cc98619f46bf9dfb223bb44361c714cb69d4f246ab238eed69538ee417feb1e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6c33557cd7088c9a156cb62bf3cebbee15d02a96/mods/vista-tray-flyouts.wh.cpp"
+      }
+    },
     "voicemeeter-auto-output-select": {
       "details": {
         "defaultSorting": 0,
@@ -2119,14 +2294,14 @@
     },
     "win10vd-in-win11vd": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1795990015705,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795990015705,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -2149,14 +2324,14 @@
     },
     "win7-default-programs-applet-restorer": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 50,
         "published": 1795730697920,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795990015705,
-        "users": 3
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -2186,7 +2361,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795964762295,
+        "updated": 1796281734487,
         "users": 2
       },
       "metadata": {
@@ -2202,8 +2377,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8061",
       "source": {
-        "sha256": "756c5025bdf790169d007de3e8ad44da679d12f9f1f0a448b21bae37af3cdf6a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5ad6a90d7e755fa691b171cd3ae5dad389e75fa7/mods/window-edge-autohide.wh.cpp"
+        "sha256": "06241076e85fd2d7a2f034c94b8d0892ce95d87e654ad77fd78f3a4e5f9897b1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2ee8f4fc8ca8c4cef1a6fa940884e9d0985bd09f/mods/window-edge-autohide.wh.cpp"
       }
     },
     "windows-11-lock-screen-styler": {

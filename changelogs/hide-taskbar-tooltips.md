@@ -1,3 +1,9 @@
+## 1.4.1 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e91d33bef7e64fce2d5153da058abf6da3633185/mods/hide-taskbar-tooltips.wh.cpp))
+
+- Remove unnecessary window and internal hooks to reduce overhead
+- Stop hiding unrecognized tooltips when selective area filtering is enabled
+- Track tooltips more reliably to prevent misidentification
+
 ## 1.4.0 ([Oct 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/590b7a1607109715a953f2f8e6d2ed85b7449319/mods/hide-taskbar-tooltips.wh.cpp))
 
 - Added instant hover delay option (`-1`) and custom delay support (`1` to `10000` ms) for visible tooltips.
