@@ -162,6 +162,12 @@ lets Windhawk download Chrome's full debug symbols from Google's symbol server
 1.1 GB, taking about 6 GB on disk for each Chrome version. Google sees your IP
 address and which Chrome build you use. Restart Chrome to apply.
 
+The symbols are kept in Windhawk's Symbols folder
+(`C:\ProgramData\Windhawk\Engine\Symbols` for a regular install). Symbols for
+old Chrome versions aren't removed automatically; delete their folders to free
+disk space. If you turn the mod off or update it during a download, Windhawk
+waits until the download finishes.
+
 ## Good to know
 
 - When a Chrome window isn't focused, Windows shows the backdrop as a plain
