@@ -84,7 +84,9 @@ The interface is available in English, Russian, Spanish, German, Brazilian Portu
 
 ## Platforms
 
-Requires Windows 11 24H2 or later (x64).
+Requires Windows 11 24H2 or later (x64 or ARM64). ARM64 has not been tested; **Rows of tiles** keeps Windows' native row count there.
+
+Instant slider-value tooltips require locally cached Windows symbols. If these are unavailable, Windows' normal hover delay is retained. This optional override does not download symbols or online cache files during initialization.
 
 ## Usage
 
@@ -922,6 +924,9 @@ in this source file.
 #include <memory>
 #include <functional>
 #include <atomic>
+#include <optional>
+#include <string_view>
+#include <utility>
 #undef GetCurrentTime
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
@@ -960,7 +965,6 @@ in this source file.
 #include <cwctype>
 #include <cstdint>
 #include <string>
-#include <string_view>
 #include <vector>
 namespace sound {
 inline PCWSTR Text(PCWSTR english, PCWSTR russian, PCWSTR spanish, PCWSTR german,
@@ -1819,11 +1823,13 @@ namespace M = X::Media;
 namespace D = X::Data;
 using winrt::Windows::Foundation::IInspectable;
 // Windhawk skips its default online cache for local mods. Use the catalog
-// cache for this mod explicitly, with Windhawk still matching the DLL's PDB ID.
+// cache explicitly only in local builds. Published mods use Windhawk's default.
 inline constexpr WH_HOOK_SYMBOLS_OPTIONS shellSymbolOptions{
     .optionsSize = sizeof(WH_HOOK_SYMBOLS_OPTIONS),
-    .onlineCacheUrl = L"https://ramensoftware.github.io/windhawk-mod-symbol-cache/"
-                      L"refined-quick-settings-and-sound/",
+    .onlineCacheUrl = std::wstring_view(WH_MOD_ID).starts_with(L"local@")
+                          ? L"https://ramensoftware.github.io/windhawk-mod-symbol-cache/"
+                            L"refined-quick-settings-and-sound/"
+                          : nullptr,
 };
 inline std::atomic<bool> stopping = false;
 inline HMODULE module = nullptr;
@@ -2162,19 +2168,21 @@ struct Journal {
 };
 // Members are looked up once per (type, name): the shell's metadata provider was
 // asked for the type and member on every read, hundreds of times per opening.
-[[clang::no_destroy]] inline std::map<std::wstring, X::Markup::IXamlMember> modelMembers;
+[[clang::no_destroy]] inline thread_local
+    std::optional<std::map<std::wstring, X::Markup::IXamlMember>> modelMembers;
 inline X::Markup::IXamlMember ModelMember(IInspectable const &model, PCWSTR name) {
   try {
     if (!model)
       return nullptr;
     auto key = Class(model) + L"|" + name;
-    if (auto it = modelMembers.find(key); it != modelMembers.end())
+    auto &members = modelMembers ? *modelMembers : modelMembers.emplace();
+    if (auto it = members.find(key); it != members.end())
       return it->second;
     X::Markup::IXamlMember member{nullptr};
     if (auto provider = X::Application::Current().try_as<X::Markup::IXamlMetadataProvider>())
       if (auto type = provider.GetXamlType(winrt::hstring(Class(model))))
         member = type.GetMember(name);
-    modelMembers[key] = member;
+    members[key] = member;
     return member;
   } catch (...) {
   }
@@ -2586,8 +2594,9 @@ inline void HookDelay() {
       {{L"?GetInitialShowDelay@ToolTipService@DirectUI@@CAJW4AutomaticToolTipInputMode@2@EPEAUTimeSpan@Foundation@Windows@@@Z"},
        &originalDelay, InitialDelay, true},
   };
-  // This cosmetic override must never fetch symbols while the shell starts.
-  // Use decorated names and local symbols/cache; otherwise keep native timing.
+  // Keep this cosmetic override offline. Even the small online cache is loaded
+  // synchronously under an engine symbol-cache lock and can retry at startup.
+  // Decorated names still support cached offsets; otherwise keep native timing.
   constexpr WH_HOOK_SYMBOLS_OPTIONS options{
       .optionsSize = sizeof(WH_HOOK_SYMBOLS_OPTIONS),
       .symbolServer = L"",
@@ -3001,43 +3010,314 @@ inline void HideNow(X::UIElement const &e) {
   }
   e.Opacity(0);
 }
-inline void AfterRender(std::function<void()> next) {
-  struct State {
-    winrt::event_token token{};
-    int frames = 0;
-    bool done = false;
-  };
-  auto state = std::make_shared<State>();
-  auto finish = [state, next] {
-    if (state->done)
-      return;
-    state->done = true;
-    try {
-      M::CompositionTarget::Rendering(state->token);
-    } catch (...) {
-    }
-    next();
-  };
-  // Run `next` after the Rendering callback, not inside it: navigating from
-  // inside Rendering renders the native Sound page once before the mod has
-  // restructured it.
-  auto post = [finish] {
-    try {
-      if (auto q = winrt::Windows::System::DispatcherQueue::GetForCurrentThread())
-        if (q.TryEnqueue([finish] { finish(); }))
-          return;
-    } catch (...) {
-    }
-    finish();
-  };
-  try {
-    state->token = M::CompositionTarget::Rendering([state, post](auto &&, auto &&) {
-      if (++state->frames == 2)
-        post();
-    });
-  } catch (...) {
-    finish();
+// All deferred work is owned by the UI thread's lifecycle. No dispatcher
+// queue closure or async Completed delegate may outlive that lifecycle.
+namespace exit_work {
+using Status = winrt::Windows::Foundation::AsyncStatus;
+using Action = winrt::Windows::Foundation::IAsyncAction;
+struct Operation;
+struct Owner {
+  winrt::weak_ref<X::FrameworkElement> element;
+  uint64_t generation = 1;
+  bool retired = false;
+};
+struct Thread {
+  bool closed = false;
+  std::map<void *, Owner> owners;
+  std::vector<std::shared_ptr<Operation>> operations;
+};
+inline std::mutex mutex;
+// As with Runtime, unreachable UI work must not be destroyed on the loader's
+// thread at process shutdown. StopExitWork releases reachable WinRT state on
+// its owning UI thread; the remaining closed records contain no WinRT values.
+[[clang::no_destroy]] inline std::map<DWORD, Thread> threads;
+// Scalar tombstones can be destroyed on the loader thread; WinRT-owning
+// records are erased on their UI thread instead of retaining empty buffers.
+inline std::set<DWORD> closedThreads;
+inline void *Identity(X::FrameworkElement const &element) {
+  return element ? element.as<::IUnknown>().get() : nullptr;
+}
+inline bool Allowed(DWORD thread, void *owner, uint64_t generation) {
+  if (stopping)
+    return false;
+  std::lock_guard lock(mutex);
+  if (closedThreads.contains(thread))
+    return false;
+  auto it = threads.find(thread);
+  if (it == threads.end() || it->second.closed)
+    return false;
+  if (!owner)
+    return true;
+  auto found = it->second.owners.find(owner);
+  return found != it->second.owners.end() && !found->second.retired &&
+         found->second.generation == generation;
+}
+inline bool Accepts(X::FrameworkElement const &owner) {
+  if (stopping)
+    return false;
+  auto id = Identity(owner);
+  std::lock_guard lock(mutex);
+  if (closedThreads.contains(GetCurrentThreadId()))
+    return false;
+  auto it = threads.find(GetCurrentThreadId());
+  if (it == threads.end())
+    return true;
+  if (it->second.closed)
+    return false;
+  auto found = it->second.owners.find(id);
+  return found == it->second.owners.end() || !found->second.retired ||
+         !found->second.element.get();
+}
+inline void Forget(Operation *operation, DWORD thread) {
+  std::lock_guard lock(mutex);
+  auto it = threads.find(thread);
+  if (it == threads.end())
+    return;
+  auto &pending = it->second.operations;
+  std::erase_if(pending, [operation](auto const &value) { return value.get() == operation; });
+}
+struct Operation : std::enable_shared_from_this<Operation> {
+  enum class Kind { Delay, Render, Async } kind;
+  DWORD thread = GetCurrentThreadId();
+  void *owner = nullptr;
+  uint64_t generation = 0;
+  winrt::weak_ref<X::FrameworkElement> element;
+  bool done = false;
+  int frames = 0;
+  std::function<void(Status)> next;
+  std::function<void()> onCancel;
+  Action action{nullptr};
+  winrt::Windows::System::DispatcherQueueTimer timer{nullptr};
+  winrt::Windows::System::DispatcherQueueTimer::Tick_revoker tick;
+  M::CompositionTarget::Rendering_revoker rendering;
+  explicit Operation(Kind value) : kind(value) {}
+  bool CanRun() {
+    return Allowed(thread, owner, generation) && (!owner || element.get());
   }
+  void ReleaseSources() noexcept {
+    rendering.revoke();
+    tick.revoke();
+    if (timer) {
+      try { timer.Stop(); } catch (...) {}
+      timer = nullptr;
+    }
+    if (action) {
+      try {
+        if (action.Status() == Status::Started)
+          action.Cancel();
+      } catch (...) {}
+      try { action.Close(); } catch (...) {}
+      action = nullptr;
+    }
+  }
+  void Cancel() {
+    auto keep = shared_from_this();
+    if (done)
+      return;
+    done = true;
+    ReleaseSources();
+    auto cleanup = std::move(onCancel);
+    next = {};
+    Forget(this, thread);
+    if (cleanup)
+      try { cleanup(); } catch (...) { Wh_Log(L"Deferred exit cleanup: %08X", winrt::to_hresult()); }
+  }
+  void Finish(Status status) {
+    auto keep = shared_from_this();
+    if (done)
+      return;
+    if (!CanRun()) {
+      Cancel();
+      return;
+    }
+    done = true;
+    ReleaseSources();
+    auto run = std::move(next);
+    auto cleanup = std::move(onCancel);
+    Forget(this, thread);
+    if (CanRun()) {
+      if (run)
+        run(status);
+    } else if (cleanup) {
+      cleanup();
+    }
+  }
+  void Poll() noexcept {
+    try {
+      if (done)
+        return;
+      if (!CanRun()) {
+        Cancel();
+        return;
+      }
+      if (kind == Kind::Async) {
+        auto status = action.Status();
+        if (status == Status::Started)
+          return;
+        Finish(status);
+      } else {
+        Finish(Status::Completed);
+      }
+    } catch (...) {
+      try { Cancel(); } catch (...) {}
+    }
+  }
+  void StartTimer(int milliseconds, bool repeating = false) {
+    auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+    if (!queue)
+      throw winrt::hresult_error(E_FAIL);
+    timer = queue.CreateTimer();
+    timer.Interval(std::chrono::milliseconds(std::max(1, milliseconds)));
+    timer.IsRepeating(repeating);
+    auto weak = weak_from_this();
+    tick = timer.Tick(winrt::auto_revoke, [weak](auto &&, auto &&) {
+      if (auto work = weak.lock())
+        work->Poll();
+    });
+    timer.Start();
+  }
+  void StartRender() {
+    auto weak = weak_from_this();
+    rendering = M::CompositionTarget::Rendering(winrt::auto_revoke,
+        [weak](auto &&, auto &&) {
+          if (auto work = weak.lock()) {
+            try {
+              if (!work->CanRun()) {
+                work->Cancel();
+              } else if (++work->frames == 2) {
+                work->rendering.revoke();
+                // A revocable timer runs outside Rendering without leaving a
+                // DLL-owned TryEnqueue closure in the dispatcher queue.
+                work->StartTimer(1);
+              }
+            } catch (...) {
+              try { work->Finish(Status::Error); } catch (...) { work->Cancel(); }
+            }
+          }
+        });
+  }
+  ~Operation() { ReleaseSources(); }
+};
+inline bool Track(std::shared_ptr<Operation> const &work, X::FrameworkElement const &owner) {
+  work->owner = Identity(owner);
+  work->element = winrt::make_weak(owner);
+  std::lock_guard lock(mutex);
+  if (stopping || closedThreads.contains(work->thread))
+    return false;
+  auto &thread = threads[work->thread];
+  if (work->owner) {
+    auto &entry = thread.owners[work->owner];
+    if (!entry.element.get()) {
+      entry.element = winrt::make_weak(owner);
+      entry.retired = false;
+      ++entry.generation;
+    }
+    if (entry.retired)
+      return false;
+    work->generation = entry.generation;
+  }
+  thread.operations.push_back(work);
+  return true;
+}
+inline std::shared_ptr<Operation> Make(Operation::Kind kind,
+                                      std::function<void(Status)> next,
+                                      std::function<void()> onCancel = {}) {
+  auto work = std::make_shared<Operation>(kind);
+  work->next = std::move(next);
+  work->onCancel = std::move(onCancel);
+  return work;
+}
+inline size_t Pending() {
+  std::lock_guard lock(mutex);
+  auto it = threads.find(GetCurrentThreadId());
+  return it == threads.end() ? 0 : it->second.operations.size();
+}
+} // namespace exit_work
+inline void CancelExitWork(X::FrameworkElement const &owner) {
+  if (!owner)
+    return;
+  auto id = exit_work::Identity(owner);
+  std::vector<std::shared_ptr<exit_work::Operation>> pending;
+  {
+    std::lock_guard lock(exit_work::mutex);
+    if (exit_work::closedThreads.contains(GetCurrentThreadId()))
+      return;
+    auto &thread = exit_work::threads[GetCurrentThreadId()];
+    if (thread.closed)
+      return;
+    auto &entry = thread.owners[id];
+    entry.element = winrt::make_weak(owner);
+    entry.retired = true;
+    for (auto const &work : thread.operations)
+      if (work->owner == id)
+        pending.push_back(work);
+  }
+  for (auto const &work : pending)
+    work->Cancel();
+}
+inline void BeginExitWork(X::FrameworkElement const &owner) {
+  if (!owner || stopping)
+    return;
+  CancelExitWork(owner);
+  std::lock_guard lock(exit_work::mutex);
+  if (exit_work::closedThreads.contains(GetCurrentThreadId()))
+    return;
+  auto &thread = exit_work::threads[GetCurrentThreadId()];
+  if (thread.closed)
+    return;
+  auto &entry = thread.owners[exit_work::Identity(owner)];
+  ++entry.generation;
+  entry.retired = false;
+}
+inline void StopExitWork() {
+  std::vector<std::shared_ptr<exit_work::Operation>> pending;
+  {
+    std::lock_guard lock(exit_work::mutex);
+    exit_work::closedThreads.insert(GetCurrentThreadId());
+    auto &thread = exit_work::threads[GetCurrentThreadId()];
+    thread.closed = true;
+    pending.swap(thread.operations);
+  }
+  for (auto const &work : pending)
+    work->Cancel();
+  {
+    std::lock_guard lock(exit_work::mutex);
+    exit_work::threads.erase(GetCurrentThreadId());
+  }
+}
+inline void AfterRender(std::function<void()> next, X::FrameworkElement const &owner = nullptr,
+                        std::function<void()> onCancel = {}) {
+  auto work = exit_work::Make(exit_work::Operation::Kind::Render,
+      [next = std::move(next)](auto) { next(); }, std::move(onCancel));
+  if (!exit_work::Track(work, owner)) {
+    work->Cancel();
+    return;
+  }
+  try { work->StartRender(); } catch (...) { work->Finish(exit_work::Status::Error); }
+}
+inline void AfterDelay(int ms, std::function<void()> next,
+                       X::FrameworkElement const &owner = nullptr,
+                       std::function<void()> onCancel = {}) {
+  auto work = exit_work::Make(exit_work::Operation::Kind::Delay,
+      [next = std::move(next)](auto) { next(); }, std::move(onCancel));
+  if (!exit_work::Track(work, owner)) {
+    work->Cancel();
+    return;
+  }
+  try { work->StartTimer(ms); } catch (...) { work->Finish(exit_work::Status::Error); }
+}
+inline void AfterAsync(winrt::Windows::Foundation::IAsyncAction const &action,
+                       std::function<void(winrt::Windows::Foundation::AsyncStatus)> next,
+                       X::FrameworkElement const &owner = nullptr,
+                       std::function<void()> onCancel = {}) {
+  auto work = exit_work::Make(exit_work::Operation::Kind::Async,
+                             std::move(next), std::move(onCancel));
+  work->action = action;
+  if (!exit_work::Track(work, owner)) {
+    work->Cancel();
+    return;
+  }
+  try { work->StartTimer(16, true); } catch (...) { work->Finish(exit_work::Status::Error); }
 }
 // Fades an element's visual to 0 (composition, independent of the UI thread);
 // ShowAgain gives it its opacity back.
@@ -3052,29 +3332,6 @@ inline void FadeOutNow(X::UIElement const &e, int ms) {
     a.Duration(std::chrono::milliseconds(ms));
     v.StartAnimation(L"Opacity", a);
   } catch (...) {
-  }
-}
-inline void AfterDelay(int ms, std::function<void()> next) {
-  try {
-    auto q = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
-    if (!q) {
-      next();
-      return;
-    }
-    auto timer = q.CreateTimer();
-    timer.Interval(std::chrono::milliseconds(ms));
-    timer.IsRepeating(false);
-    auto keep = std::make_shared<winrt::Windows::System::DispatcherQueueTimer>(timer);
-    timer.Tick([keep, next](auto &&, auto &&) {
-      try {
-        keep->Stop();
-      } catch (...) {
-      }
-      next();
-    });
-    timer.Start();
-  } catch (...) {
-    next();
   }
 }
 inline void ShowAgain(X::UIElement const &e) {
@@ -3092,8 +3349,11 @@ struct DelayedCommand : winrt::implements<DelayedCommand, X::Input::ICommand> {
   std::function<void(IInspectable const &)> run;
   DelayedCommand(X::Input::ICommand o, std::function<void(IInspectable const &)> r)
       : original(std::move(o)), run(std::move(r)) {}
-  bool CanExecute(IInspectable const &p) { return original.CanExecute(p); }
-  void Execute(IInspectable const &p) { run(p); }
+  bool CanExecute(IInspectable const &p) { return !stopping && original.CanExecute(p); }
+  void Execute(IInspectable const &p) {
+    if (!stopping)
+      run(p);
+  }
   winrt::event_token
   CanExecuteChanged(winrt::Windows::Foundation::EventHandler<IInspectable> const &h) {
     return original.CanExecuteChanged(h);
@@ -3113,140 +3373,211 @@ ExitEasing(winrt::Windows::UI::Composition::Compositor const &c) {
 }
 // snapshot: element rendered and laid over (L1Grid, L2Frame); hide: element
 // made transparent before the shell takes its copy (L1Grid, the Sound page).
+struct ExitSnapshot : std::enable_shared_from_this<ExitSnapshot> {
+  winrt::weak_ref<X::FrameworkElement> snapshot, hide, owner;
+  winrt::weak_ref<C::Grid> host;
+  M::Imaging::RenderTargetBitmap natural{nullptr}, twice{nullptr};
+  C::Grid box{nullptr};
+  X::FrameworkElement::SizeChanged_revoker resized;
+  Journal hidden;
+  std::function<void()> proceed;
+  bool active = true, navigated = false, fadeDone = false;
+  void RemovePicture() noexcept {
+    resized.revoke();
+    if (box) {
+      try {
+        auto visual = X::Hosting::ElementCompositionPreview::GetElementVisual(box);
+        visual.StopAnimation(L"Opacity");
+      } catch (...) {}
+      try {
+        // The visual parent can still be null before the first layout pass.
+        auto parent = host.get().try_as<C::Panel>();
+        if (!parent)
+          parent = Parent(box).try_as<C::Panel>();
+        if (parent) {
+          uint32_t index;
+          if (parent.Children().IndexOf(box, index))
+            parent.Children().RemoveAt(index);
+        }
+      } catch (...) {}
+      box = nullptr;
+    }
+  }
+  void Cancel() noexcept {
+    if (!active)
+      return;
+    active = false;
+    proceed = {};
+    RemovePicture();
+    hidden.Restore();
+    natural = nullptr;
+    twice = nullptr;
+  }
+  void CompleteHide() {
+    if (navigated && fadeDone) {
+      hidden.undo.clear();
+      hidden.saved.clear();
+    }
+  }
+  void Navigate() {
+    if (!active || navigated)
+      return;
+    navigated = true;
+    auto run = std::move(proceed);
+    if (run)
+      run();
+    CompleteHide();
+  }
+  void FinishFade() {
+    if (!active)
+      return;
+    fadeDone = true;
+    RemovePicture();
+    CompleteHide();
+  }
+  void Hide() {
+    if (auto target = hide.get()) {
+      if (auto panel = target.try_as<C::Panel>()) {
+        for (auto const &child : panel.Children())
+          hidden.Save(child, X::UIElement::OpacityProperty());
+      } else {
+        hidden.Save(target, X::UIElement::OpacityProperty());
+      }
+      HideNow(target);
+    }
+  }
+  void Show(M::Imaging::RenderTargetBitmap const &bitmap, int pw, int ph,
+            winrt::Windows::Foundation::AsyncStatus status) {
+    if (!active)
+      return;
+    auto target = snapshot.get();
+    auto parent = host.get();
+    if (status != winrt::Windows::Foundation::AsyncStatus::Completed || !target || !parent) {
+      Navigate();
+      return;
+    }
+    try {
+      auto at = target.TransformToVisual(parent).TransformPoint({0, 0});
+      double width = target.ActualWidth(), height = target.ActualHeight();
+      double bottom = parent.ActualHeight() - (at.Y + height);
+      box = C::Grid();
+      box.IsHitTestVisible(false);
+      C::Canvas::SetZIndex(box, 1000);
+      C::Grid::SetRowSpan(box, std::max(1u, parent.RowDefinitions().Size()));
+      C::Grid::SetColumnSpan(box, std::max(1u, parent.ColumnDefinitions().Size()));
+      auto root = target.XamlRoot();
+      double scale = root ? root.RasterizationScale() : 1.;
+      C::Image image;
+      image.Source(bitmap);
+      image.Stretch(M::Stretch::Fill);
+      image.Width(pw > 0 ? pw / scale : width);
+      image.Height(ph > 0 ? ph / scale : height);
+      C::Canvas anchor;
+      anchor.Height(0);
+      anchor.VerticalAlignment(X::VerticalAlignment::Bottom);
+      anchor.Margin({0, 0, 0, bottom});
+      C::Canvas::SetLeft(image, at.X);
+      C::Canvas::SetTop(image, -height);
+      anchor.Children().Append(image);
+      box.Children().Append(anchor);
+      M::RectangleGeometry clip;
+      clip.Rect({0, 0, float(parent.ActualWidth()), float(parent.ActualHeight())});
+      box.Clip(clip);
+      auto weakClip = winrt::make_weak(clip);
+      resized = box.SizeChanged(winrt::auto_revoke, [weakClip](auto &&, X::SizeChangedEventArgs const &args) {
+        if (auto value = weakClip.get())
+          value.Rect({0, 0, args.NewSize().Width, args.NewSize().Height});
+      });
+      parent.Children().Append(box);
+      Hide();
+      auto self = shared_from_this();
+      auto scope = owner.get();
+      AfterRender([self] { self->Navigate(); }, scope, [self] { self->Cancel(); });
+      if (!active)
+        return;
+      auto visual = X::Hosting::ElementCompositionPreview::GetElementVisual(box);
+      auto compositor = visual.Compositor();
+      auto fade = compositor.CreateScalarKeyFrameAnimation();
+      fade.InsertKeyFrame(0, 1);
+      fade.InsertKeyFrame(1, 0, ExitEasing(compositor));
+      fade.Duration(std::chrono::milliseconds(exitDuration));
+      visual.StartAnimation(L"Opacity", fade);
+      AfterDelay(exitDuration, [self] { self->FinishFade(); }, scope, [self] { self->Cancel(); });
+    } catch (...) {
+      Wh_Log(L"ExitSnapshotError %08X", winrt::to_hresult());
+      RemovePicture();
+      Navigate();
+    }
+  }
+  void NaturalRendered(winrt::Windows::Foundation::AsyncStatus status) {
+    if (!active)
+      return;
+    if (status != winrt::Windows::Foundation::AsyncStatus::Completed) {
+      Show(natural, 0, 0, status);
+      return;
+    }
+    int pw = 0, ph = 0;
+    try {
+      pw = natural.PixelWidth();
+      ph = natural.PixelHeight();
+    } catch (...) {
+      Show(natural, 0, 0, winrt::Windows::Foundation::AsyncStatus::Error);
+      return;
+    }
+    auto target = snapshot.get();
+    if (status != winrt::Windows::Foundation::AsyncStatus::Completed || !target || pw <= 0 || ph <= 0) {
+      Show(natural, pw, ph, status);
+      return;
+    }
+    try {
+      twice = M::Imaging::RenderTargetBitmap();
+      auto self = shared_from_this();
+      AfterAsync(twice.RenderAsync(target, pw * 2, ph * 2),
+          [self, pw, ph, status](auto second) {
+            if (self->active && second == winrt::Windows::Foundation::AsyncStatus::Completed &&
+                self->twice.PixelWidth() > pw)
+              self->Show(self->twice, pw, ph, second);
+            else if (self->active)
+              self->Show(self->natural, pw, ph, status);
+          }, owner.get(), [self] { self->Cancel(); });
+    } catch (...) {
+      Show(natural, pw, ph, status);
+    }
+  }
+  ~ExitSnapshot() { Cancel(); }
+};
 inline void ExitWithSnapshot(X::FrameworkElement const &snapshot, X::FrameworkElement const &hide,
-                             std::function<void()> proceed) {
+                             std::function<void()> proceed,
+                             X::FrameworkElement const &owner = nullptr) {
+  if (!exit_work::Accepts(owner ? owner : hide))
+    return;
   auto host = Parent(snapshot).try_as<C::Grid>();
   if (!host || snapshot.ActualHeight() < 1 || snapshot.ActualWidth() < 1) {
     proceed();
     return;
   }
-  M::Imaging::RenderTargetBitmap natural;
-  auto weakSnapshot = winrt::make_weak(snapshot), weakHide = winrt::make_weak(hide);
-  auto weakHost = winrt::make_weak(host);
-  // Lays the picture over the panel; pw x ph is the natural render size in pixels.
-  std::function<void(M::Imaging::RenderTargetBitmap, int, int,
-                     winrt::Windows::Foundation::AsyncStatus)>
-      show = [=](M::Imaging::RenderTargetBitmap bitmap, int pw, int ph,
-                 winrt::Windows::Foundation::AsyncStatus status) {
-        auto s = weakSnapshot.get();
-        auto h = weakHost.get();
-        if (status != winrt::Windows::Foundation::AsyncStatus::Completed || !s || !h) {
-          proceed();
-          return;
-        }
-        C::Grid box{nullptr};
-        try {
-          auto at = s.TransformToVisual(h).TransformPoint({0, 0});
-          double w = s.ActualWidth(), ht = s.ActualHeight();
-          double bottom = h.ActualHeight() - (at.Y + ht);
-          box = C::Grid();
-          box.IsHitTestVisible(false);
-          C::Canvas::SetZIndex(box, 1000);
-          C::Grid::SetRowSpan(box, std::max(1u, h.RowDefinitions().Size()));
-          C::Grid::SetColumnSpan(box, std::max(1u, h.ColumnDefinitions().Size()));
-          // The bitmap can cover more than the element's layout box (items with
-          // negative margins): natural size, top-left at the element's origin.
-          auto root = s.XamlRoot();
-          double scale = root ? root.RasterizationScale() : 1.;
-          double iw = pw > 0 ? pw / scale : w, ih = ph > 0 ? ph / scale : ht;
-          C::Image image;
-          image.Source(bitmap);
-          image.Stretch(M::Stretch::Fill);
-          image.Width(iw);
-          image.Height(ih);
-          C::Canvas anchor;
-          anchor.Height(0);
-          anchor.VerticalAlignment(X::VerticalAlignment::Bottom);
-          anchor.Margin({0, 0, 0, bottom});
-          C::Canvas::SetLeft(image, at.X);
-          C::Canvas::SetTop(image, -ht);
-          anchor.Children().Append(image);
-          box.Children().Append(anchor);
-          // Clipped at the host's edges (the panel shrinking under Sound's picture).
-          {
-            M::RectangleGeometry geometry;
-            geometry.Rect({0, 0, float(h.ActualWidth()), float(h.ActualHeight())});
-            box.Clip(geometry);
-            auto weakClip = winrt::make_weak(geometry);
-            box.SizeChanged([weakClip](auto &&, X::SizeChangedEventArgs const &args) {
-              if (auto g = weakClip.get())
-                g.Rect({0, 0, args.NewSize().Width, args.NewSize().Height});
-            });
-          }
-          h.Children().Append(box);
-          if (auto e = weakHide.get())
-            HideNow(e);
-          AfterRender(proceed);
-          namespace Comp = winrt::Windows::UI::Composition;
-          auto v = X::Hosting::ElementCompositionPreview::GetElementVisual(image);
-          auto c = v.Compositor();
-          auto ease = ExitEasing(c);
-          auto duration = std::chrono::milliseconds(exitDuration);
-          auto batch = c.CreateScopedBatch(Comp::CompositionBatchTypes::Animation);
-          auto fade = c.CreateScalarKeyFrameAnimation();
-          fade.InsertKeyFrame(0, 1);
-          fade.InsertKeyFrame(1, 0, ease);
-          fade.Duration(duration);
-          v.StartAnimation(L"Opacity", fade);
-          batch.End();
-          auto weakBox = winrt::make_weak(box);
-          batch.Completed([weakHost, weakBox](auto &&, auto &&) {
-            if (auto h2 = weakHost.get())
-              if (auto b = weakBox.get()) {
-                uint32_t i = 0;
-                if (h2.Children().IndexOf(b, i))
-                  h2.Children().RemoveAt(i);
-              }
-          });
-        } catch (...) {
-          Wh_Log(L"ExitSnapshotError %08X", winrt::to_hresult());
-          if (box)
-            try {
-              uint32_t i = 0;
-              if (h.Children().IndexOf(box, i))
-                h.Children().RemoveAt(i);
-            } catch (...) {
-            }
-          if (auto e = weakHide.get())
-            HideNow(e);
-          proceed();
-        }
-      };
-  // Animated (Lottie) glyphs come out pixelated at the natural size while text
-  // is sharp: a second render at twice the size, shown at the natural size.
-  // Falls back to the natural render.
+  auto state = std::make_shared<ExitSnapshot>();
+  state->snapshot = winrt::make_weak(snapshot);
+  state->hide = winrt::make_weak(hide);
+  state->host = winrt::make_weak(host);
+  state->owner = winrt::make_weak(owner ? owner : hide);
+  state->proceed = std::move(proceed);
+  state->natural = M::Imaging::RenderTargetBitmap();
   try {
-    natural.RenderAsync(snapshot).Completed(
-        [=](auto const &, winrt::Windows::Foundation::AsyncStatus status) {
-          int pw = natural.PixelWidth(), ph = natural.PixelHeight();
-          auto s = weakSnapshot.get();
-          if (status != winrt::Windows::Foundation::AsyncStatus::Completed || !s || pw <= 0 ||
-              ph <= 0) {
-            show(natural, pw, ph, status);
-            return;
-          }
-          try {
-            M::Imaging::RenderTargetBitmap twice;
-            twice.RenderAsync(s, pw * 2, ph * 2)
-                .Completed([=](auto const &, winrt::Windows::Foundation::AsyncStatus second) {
-                  if (second == winrt::Windows::Foundation::AsyncStatus::Completed &&
-                      twice.PixelWidth() > pw)
-                    show(twice, pw, ph, second);
-                  else
-                    show(natural, pw, ph, status);
-                });
-          } catch (...) {
-            show(natural, pw, ph, status);
-          }
-        });
+    AfterAsync(state->natural.RenderAsync(snapshot),
+        [state](auto status) { state->NaturalRendered(status); }, owner ? owner : hide,
+        [state] { state->Cancel(); });
   } catch (...) {
     Wh_Log(L"ExitSnapshotError %08X", winrt::to_hresult());
-    proceed();
+    state->Navigate();
   }
 }
 // The wrapper's Execute; with animations off the command runs at once.
 inline void Leave(X::FrameworkElement const &snapshot, X::FrameworkElement const &hide,
-                  X::Input::ICommand const &original, IInspectable const &parameter) {
+                  X::Input::ICommand const &original, IInspectable const &parameter,
+                  X::FrameworkElement const &owner = nullptr) {
+  if (!exit_work::Accepts(owner ? owner : hide))
+    return;
   auto proceed = [original, parameter] {
     try {
       original.Execute(parameter);
@@ -3254,7 +3585,7 @@ inline void Leave(X::FrameworkElement const &snapshot, X::FrameworkElement const
     }
   };
   if (winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled()) {
-    ExitWithSnapshot(snapshot, hide, proceed);
+    ExitWithSnapshot(snapshot, hide, proceed, owner);
     return;
   }
   proceed();
@@ -3304,6 +3635,9 @@ inline bool soundOpenedOnce = false;
 class SoundPage {
   X::FrameworkElement page_{nullptr}, frame_{nullptr};
   Journal journal_;
+  // Commands contain DLL-owned COM objects and must be restored even when
+  // retiring a page without restoring its native ListView/selection layout.
+  Journal commandJournal_;
   // L2Frame outlives the page (it hosts every Sound page): its changes are kept
   // apart so an abandoned page still gives the frame its native height back.
   Journal frameJournal_;
@@ -4958,7 +5292,9 @@ public:
   explicit SoundPage(X::FrameworkElement const &page, HWND host,
                      std::function<void()> volumeChanged)
       : page_(page), host_(host), settings_(SettingsSnapshot()),
-        volumeChanged_(std::move(volumeChanged)) {}
+        volumeChanged_(std::move(volumeChanged)) {
+    BeginExitWork(page_);
+  }
   void MasterGlyph(float value, bool muted) {
     if (masterAnimation_)
       try {
@@ -5120,12 +5456,12 @@ public:
       Set(back, X::FrameworkElement::MinHeightProperty(), winrt::box_value(0.));
       Set(back, X::FrameworkElement::MarginProperty(),
           winrt::box_value(X::Thickness{16, 0, 12, 0}));
-      // Hiding the page (ExitWithSnapshot): its command is wrapped; weak references only,
-      // an abandoned page keeps the wrapper.
+      // The separate journal removes our COM command on both Restore and
+      // Abandon without moving controls or reevaluating output selection.
       if (auto original = back.Command()) {
         auto weakPage = winrt::make_weak(page_);
-        Set(back, P::ButtonBase::CommandProperty(),
-            winrt::make<DelayedCommand>(original, [weakPage, original](IInspectable const &p) {
+        commandJournal_.Save(back, P::ButtonBase::CommandProperty());
+        back.Command(winrt::make<DelayedCommand>(original, [weakPage, original](IInspectable const &p) {
               auto page = weakPage.get();
               X::FrameworkElement frame{nullptr};
               if (page)
@@ -5512,9 +5848,8 @@ public:
       M::Imaging::RenderTargetBitmap bitmap;
       auto items = rowItems_;
       auto height = mixerList_.ActualHeight();
-      bitmap.RenderAsync(mixerList_)
-          .Completed([shared, bitmap, items,
-                      height](auto const &, winrt::Windows::Foundation::AsyncStatus status) {
+      AfterAsync(bitmap.RenderAsync(mixerList_),
+          [shared, bitmap, items, height](winrt::Windows::Foundation::AsyncStatus status) {
             std::lock_guard guard(shared->lock);
             shared->capturing = false;
             if (status == winrt::Windows::Foundation::AsyncStatus::Completed) {
@@ -5523,6 +5858,9 @@ public:
               shared->height = height;
               shared->at = GetTickCount64();
             }
+          }, page_, [shared] {
+            std::lock_guard guard(shared->lock);
+            shared->capturing = false;
           });
     } catch (...) {
       std::lock_guard guard(shared->lock);
@@ -6039,6 +6377,8 @@ public:
     if (restoring_)
       return;
     restoring_ = true;
+    commandJournal_.Restore();
+    CancelExitWork(page_);
     if (gate_) {
       gate_.Stop();
       gate_.Tick(gateTick_);
@@ -6096,6 +6436,8 @@ public:
     if (restoring_)
       return;
     restoring_ = true;
+    commandJournal_.Restore();
+    CancelExitWork(page_);
     if (gate_) {
       gate_.Stop();
       gate_.Tick(gateTick_);
@@ -6168,41 +6510,35 @@ namespace native {
 // slider updates the level through its pipeline and lags behind the pointer.
 // Changes made elsewhere arrive through the endpoint's volume callback (the
 // values come with it, no re-read); a default-device change re-opens the
-// endpoint. Callbacks run on Core Audio threads and only queue work on the UI
-// thread; Close() stops them.
+// endpoint. Core Audio callbacks store plain values and post an integer window
+// message. The UI thread consumes them; no mod delegate enters a Windows queue.
 class QuickVolume {
+  friend struct QuickVolumeTestAccess;
   struct State {
     std::mutex m;
     bool alive = true;
-    winrt::Windows::System::DispatcherQueue queue{nullptr};
-    std::function<void(float, bool)> changed;
-    std::function<void()> reopen;
+    std::shared_ptr<VolumePulse> pulse;
+    bool pendingVolume = false, pendingReopen = false;
+    float value = 0;
+    bool muted = false;
   };
-  static void Post(std::shared_ptr<State> const &state, std::function<void(State &)> work) {
-    winrt::Windows::System::DispatcherQueue queue{nullptr};
-    {
-      std::lock_guard lock(state->m);
-      if (!state->alive)
-        return;
-      queue = state->queue;
-    }
-    if (!queue)
+  static void NotifyVolume(std::shared_ptr<State> const &state, float value, bool muted) {
+    std::lock_guard lock(state->m);
+    if (!state->alive)
       return;
-    auto weak = std::weak_ptr<State>(state);
-    queue.TryEnqueue([weak, work = std::move(work)] {
-      auto s = weak.lock();
-      if (!s)
-        return;
-      {
-        std::lock_guard lock(s->m);
-        if (!s->alive)
-          return;
-      }
-      try {
-        work(*s);
-      } catch (...) {
-      }
-    });
+    state->value = value;
+    state->muted = muted;
+    state->pendingVolume = true;
+    if (state->pulse)
+      state->pulse->Post();
+  }
+  static void NotifyReopen(std::shared_ptr<State> const &state) {
+    std::lock_guard lock(state->m);
+    if (!state->alive)
+      return;
+    state->pendingReopen = true;
+    if (state->pulse)
+      state->pulse->Post();
   }
   struct VolumeNotify : winrt::implements<VolumeNotify, IAudioEndpointVolumeCallback> {
     std::shared_ptr<State> state;
@@ -6213,10 +6549,7 @@ class QuickVolume {
       float value = data->fMasterVolume;
       bool muted = data->bMuted;
       try {
-        Post(state, [value, muted](State &s) {
-          if (s.changed)
-            s.changed(value, muted);
-        });
+        NotifyVolume(state, value, muted);
       } catch (...) {
       }
       return S_OK;
@@ -6229,10 +6562,7 @@ class QuickVolume {
                                                      LPCWSTR) noexcept override {
       if (flow == eRender && role == eMultimedia)
         try {
-          Post(state, [](State &s) {
-            if (s.reopen)
-              s.reopen();
-          });
+          NotifyReopen(state);
         } catch (...) {
         }
       return S_OK;
@@ -6247,6 +6577,8 @@ class QuickVolume {
     }
   };
   std::shared_ptr<State> state_ = std::make_shared<State>();
+  std::function<void(float, bool)> changed_;
+  std::function<void()> reopened_;
   winrt::com_ptr<IMMDeviceEnumerator> enumerator_;
   winrt::com_ptr<IAudioEndpointVolume> volume_;
   winrt::com_ptr<VolumeNotify> volumeNotify_;
@@ -6289,19 +6621,11 @@ public:
   QuickVolume &operator=(QuickVolume const &) = delete;
   // On the UI thread. `changed(value,muted)` runs there after any change of the
   // endpoint's level or mute; `reopened` after the default device changed.
-  bool Open(std::function<void(float, bool)> changed, std::function<void()> reopened) {
-    state_->queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
-    state_->changed = [this, changed = std::move(changed)](float value, bool muted) {
-      mutedSet_ = muted ? 1 : 0;
-      saved_[id_].Observe(value, muted);
-      if (changed)
-        changed(value, muted);
-    };
-    state_->reopen = [this, reopened = std::move(reopened)] {
-      OpenEndpoint();
-      if (reopened)
-        reopened();
-    };
+  bool Open(std::shared_ptr<VolumePulse> pulse, std::function<void(float, bool)> changed,
+            std::function<void()> reopened) {
+    SetPulse(std::move(pulse));
+    changed_ = std::move(changed);
+    reopened_ = std::move(reopened);
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
                                 __uuidof(IMMDeviceEnumerator), enumerator_.put_void())))
       return false;
@@ -6312,13 +6636,49 @@ public:
     OpenEndpoint();
     return bool(volume_);
   }
+  // Called on the UI thread after Runtime has installed its window subclass.
+  void SetPulse(std::shared_ptr<VolumePulse> pulse) {
+    std::lock_guard lock(state_->m);
+    if (!state_->alive)
+      return;
+    state_->pulse = std::move(pulse);
+    if (state_->pulse && (state_->pendingVolume || state_->pendingReopen))
+      state_->pulse->Post();
+  }
+  void ProcessPending() {
+    bool volume, reopen, muted;
+    float value;
+    {
+      std::lock_guard lock(state_->m);
+      if (!state_->alive)
+        return;
+      volume = std::exchange(state_->pendingVolume, false);
+      reopen = std::exchange(state_->pendingReopen, false);
+      value = state_->value;
+      muted = state_->muted;
+    }
+    // A queued value can belong to the previous endpoint. Reopening reads the
+    // new device instead of applying that stale notification to the slider.
+    if (reopen) {
+      OpenEndpoint();
+      if (reopened_)
+        reopened_();
+    } else if (volume) {
+      mutedSet_ = muted ? 1 : 0;
+      saved_[id_].Observe(value, muted);
+      if (changed_)
+        changed_(value, muted);
+    }
+  }
   void Close() {
     {
       std::lock_guard lock(state_->m);
       state_->alive = false;
-      state_->changed = {};
-      state_->reopen = {};
+      state_->pulse.reset();
+      state_->pendingVolume = state_->pendingReopen = false;
     }
+    changed_ = {};
+    reopened_ = {};
     try {
       CloseEndpoint();
     } catch (...) {
@@ -6776,9 +7136,7 @@ public:
 
 
 #include <cstring>
-#include <optional>
 #include <span>
-#include <utility>
 
 namespace native::quick_rows {
 
@@ -7152,6 +7510,57 @@ inline std::optional<GridBinding> BindGrid(winrt::Windows::Foundation::IInspecta
 
 }  // namespace native::quick_rows
 
+
+
+namespace native {
+// Poll a kernel event, not the registry value. No worker or DLL callback is
+// retained by Windows; closing the key cancels its pending notification.
+class RegistryChangeWatch {
+  std::wstring path_;
+  HKEY key_ = nullptr;
+  HANDLE event_ = nullptr;
+  bool initialized_ = false, armed_ = false;
+  ULONGLONG retryAt_ = 0;
+public:
+  explicit RegistryChangeWatch(std::wstring path) : path_(std::move(path)) {}
+  RegistryChangeWatch(RegistryChangeWatch const &) = delete;
+  RegistryChangeWatch &operator=(RegistryChangeWatch const &) = delete;
+  ~RegistryChangeWatch() {
+    if (key_)
+      RegCloseKey(key_);
+    if (event_)
+      CloseHandle(event_);
+  }
+  bool Changed() {
+    auto now = GetTickCount64();
+    bool signaled = event_ && WaitForSingleObject(event_, 0) == WAIT_OBJECT_0;
+    if (initialized_ && !signaled && (armed_ || now < retryAt_))
+      return false;
+    initialized_ = true;
+    retryAt_ = now + 2000;
+    if (!event_)
+      event_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!key_) {
+      HKEY opened = nullptr;
+      if (RegOpenKeyExW(HKEY_CURRENT_USER, path_.c_str(), 0, KEY_NOTIFY, &opened) == ERROR_SUCCESS)
+        key_ = opened;
+    }
+    // Rearm before the caller reads the value so a concurrent write is not lost.
+    auto result = key_ && event_
+                      ? RegNotifyChangeKeyValue(key_, FALSE,
+                            REG_NOTIFY_CHANGE_LAST_SET | REG_NOTIFY_THREAD_AGNOSTIC, event_, TRUE)
+                      : ERROR_INVALID_HANDLE;
+    armed_ = result == ERROR_SUCCESS;
+    if (result == ERROR_KEY_DELETED) {
+      RegCloseKey(key_);
+      key_ = nullptr;
+    }
+    // Missing keys or notification failures fall back to a bounded retry.
+    return true;
+  }
+};
+}
+
 #include <psapi.h>
 #include <winrt/Windows.UI.Text.h>
 namespace native {
@@ -7289,6 +7698,11 @@ class QuickPage {
   bool reapplying_ = false;
   std::wstring nightState_, nightTip_;
   int nightRegistry_ = -1;
+  static constexpr auto nightRegistryPath =
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\CloudStore\\Store\\DefaultAccount\\Current"
+      L"\\default$windows.data.bluelightreduction.bluelightreductionstate\\windows.data."
+      L"bluelightreduction.bluelightreductionstate";
+  RegistryChangeWatch nightRegistryWatch_{nightRegistryPath};
   U::PipsPager nightPager_{nullptr};
   int nightStartPage_ = 0;
   int nightSearchPage_ = 0;
@@ -7320,6 +7734,7 @@ class QuickPage {
   SliderLook Look() { return {journal_, revoke_, thinSliders_}; }
   // The volume row's own slider and mute button (QuickVolume).
   std::unique_ptr<QuickVolume> quickVolume_;
+  std::shared_ptr<VolumePulse> volumePulse_;
   ModSettings settings_;
   C::Slider quickSlider_{nullptr};
   P::ButtonBase quickMute_{nullptr};
@@ -7374,14 +7789,15 @@ class QuickPage {
   // the content, so anything above the new top edge is cut. The widget fades in
   // 90 ms while RootContent (media + ControlCenterRegion) keeps its height,
   // then the height is released. A longer fade would need the command to wait.
-  static void HoldMedia(X::FrameworkElement const &media, int ms) {
+  static void HoldMedia(X::FrameworkElement const &media, int ms,
+                        X::FrameworkElement const &owner) {
     auto content = Parent(media);
     if (!content || content.ActualHeight() < 1)
       return;
     auto local = content.ReadLocalValue(X::FrameworkElement::MinHeightProperty());
     content.MinHeight(content.ActualHeight());
     auto weakContent = winrt::make_weak(content);
-    AfterDelay(ms, [weakContent, local] {
+    auto restore = [weakContent, local] {
       if (auto c = weakContent.get())
         try {
           if (local == X::DependencyProperty::UnsetValue())
@@ -7390,7 +7806,8 @@ class QuickPage {
             c.SetValue(X::FrameworkElement::MinHeightProperty(), local);
         } catch (...) {
         }
-    });
+    };
+    AfterDelay(ms, restore, owner, restore);
   }
   static X::FrameworkElement FindMedia(X::FrameworkElement const &from) {
     if (!from)
@@ -7820,14 +8237,12 @@ class QuickPage {
   }
   // Night light status, read (never written) from the shell's CloudStore state
   // (byte 18: 0x15 on, 0x13 off).
-  static int RegistryNight() {
-    constexpr auto key =
-        L"Software\\Microsoft\\Windows\\CurrentVersion\\CloudStore\\Store\\DefaultAccount\\Current"
-        L"\\default$windows.data.bluelightreduction.bluelightreductionstate\\windows.data."
-        L"bluelightreduction.bluelightreductionstate";
+  int RegistryNight() {
+    if (!nightRegistryWatch_.Changed())
+      return nightRegistry_;
     BYTE data[256];
     DWORD size = sizeof(data);
-    if (RegGetValueW(HKEY_CURRENT_USER, key, L"Data", RRF_RT_REG_BINARY, nullptr, data, &size) !=
+    if (RegGetValueW(HKEY_CURRENT_USER, nightRegistryPath, L"Data", RRF_RT_REG_BINARY, nullptr, data, &size) !=
             ERROR_SUCCESS ||
         size < 19)
       return -1;
@@ -8860,7 +9275,8 @@ class QuickPage {
     // Core Audio.
     quickVolume_ = std::make_unique<QuickVolume>();
     try {
-      quickVolume_->Open([this](float value, bool muted) { ApplyVolume(value, muted, true); },
+      quickVolume_->Open(volumePulse_,
+                         [this](float value, bool muted) { ApplyVolume(value, muted, true); },
                          [this] { RefreshVolume(); });
     } catch (...) {
     }
@@ -8984,10 +9400,10 @@ class QuickPage {
                             winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled();
               if (fading) {
                 FadeOutNow(media, 90);
-                HoldMedia(media, 90);
+                HoldMedia(media, 90, view);
               }
               revealAt = GetTickCount64();
-              Leave(l1, l1, original, p);
+              Leave(l1, l1, original, p, view);
             }));
       }
     }
@@ -9016,6 +9432,7 @@ class QuickPage {
   // shrink back cannot be done this way: a clip cannot show more than the layout.
   static inline ULONGLONG revealAt = 0;
   winrt::Windows::UI::Composition::CompositionRoundedRectangleGeometry revealGeometry_{nullptr};
+  unsigned revealGeneration_ = 0;
   winrt::Windows::UI::Composition::CompositionRectangleGeometry edgeGeometry_{nullptr};
   winrt::weak_ref<X::FrameworkElement> edgeOwner_, revealRegion_;
   void FrameReveal() {
@@ -9099,7 +9516,6 @@ class QuickPage {
         }
         auto ease = c.CreateCubicBezierEasingFunction(float2{.1f, .9f}, float2{.2f, 1.f});
         auto duration = std::chrono::milliseconds(220);
-        auto batch = c.CreateScopedBatch(Comp::CompositionBatchTypes::Animation);
         auto offset = c.CreateVector2KeyFrameAnimation();
         offset.InsertKeyFrame(1, float2{0, 0}, ease);
         offset.Duration(duration);
@@ -9115,13 +9531,13 @@ class QuickPage {
             edge.Duration(duration);
             edgeGeometry_.StartAnimation(L"Offset", edge);
           }
-        batch.End();
         auto geometry = revealGeometry_;
-        batch.Completed([this, geometry, alive](auto &&, auto &&) {
-          if (!*alive || revealGeometry_ != geometry)
+        auto generation = ++revealGeneration_;
+        AfterDelay(int(duration.count()), [this, geometry, alive, generation] {
+          if (!*alive || revealGeometry_ != geometry || revealGeneration_ != generation)
             return;
           EndReveal();
-        });
+        }, view_);
       } catch (...) {
         Wh_Log(L"FrameRevealError %08X", winrt::to_hresult());
       }
@@ -9133,6 +9549,7 @@ class QuickPage {
     });
   }
   void EndReveal() {
+    ++revealGeneration_;
     revealGeometry_ = nullptr;
     edgeGeometry_ = nullptr;
     if (auto r = revealRegion_.get())
@@ -9217,8 +9634,9 @@ class QuickPage {
   }
 
 public:
-  QuickPage(X::FrameworkElement const &view, HWND host)
-      : view_(view), host_(host), settings_(SettingsSnapshot()) {
+  QuickPage(X::FrameworkElement const &view, HWND host, std::shared_ptr<VolumePulse> pulse)
+      : view_(view), host_(host), volumePulse_(std::move(pulse)), settings_(SettingsSnapshot()) {
+    BeginExitWork(view_);
     if (settings_.brightnessEnabled) {
       try {
         ddc_ = std::make_unique<Ddc>();
@@ -9253,6 +9671,15 @@ public:
     }));
   }
   X::FrameworkElement View() const { return view_; }
+  void SetVolumePulse(std::shared_ptr<VolumePulse> pulse) {
+    volumePulse_ = std::move(pulse);
+    if (quickVolume_)
+      quickVolume_->SetPulse(volumePulse_);
+  }
+  void ProcessVolumeNotifications() {
+    if (quickVolume_)
+      quickVolume_->ProcessPending();
+  }
   void Dirty() { dirty_ = true; }
   bool ApplySettings(ModSettings const &next) {
     if (settings_.brightnessEnabled != next.brightnessEnabled ||
@@ -9286,6 +9713,7 @@ public:
     return true;
   }
   void Refresh() {
+    ProcessVolumeNotifications();
     visible_ = PanelVisible();
     if (dirty_ || visible_)
       Ensure();
@@ -9300,6 +9728,7 @@ public:
     if (restoring_)
       return;
     restoring_ = true;
+    CancelExitWork(view_);
     try {
       FinishNightSearch();
     } catch (...) {
@@ -9503,9 +9932,12 @@ struct Runtime {
         try {
           if (self->busy)
             self->volumeDuringRefresh = true;
-          else
+          else {
+            for (auto const &quick : self->quickPages)
+              quick->ProcessVolumeNotifications();
             for (auto const &page : self->pages)
               page->RefreshMasterNow();
+          }
         } catch (...) {
           Wh_Log(L"MasterPulseError %08X", winrt::to_hresult());
         }
@@ -9546,6 +9978,8 @@ struct Runtime {
     }
     pulseWindow = next;
     volumePulse = std::move(fresh);
+    for (auto const &quick : quickPages)
+      quick->SetVolumePulse(volumePulse);
   }
   explicit Runtime(X::FrameworkElement const &anchor)
       : window(ThreadWindow(GetCurrentThreadId())), dispatcher(anchor.Dispatcher()) {
@@ -9800,7 +10234,7 @@ struct Runtime {
           break;
         }
       if (!known) {
-        quickPages.push_back(std::make_unique<QuickPage>(element, window));
+        quickPages.push_back(std::make_unique<QuickPage>(element, window, volumePulse));
         newestQuick = winrt::make_weak(element);
         Wh_Log(L"Control Center view discovered through symbols");
       }
@@ -9942,13 +10376,14 @@ struct Runtime {
       if (!quick->ApplySettings(next)) {
         auto view = quick->View();
         quick->Restore();
-        quick = std::make_unique<QuickPage>(view, window);
+        quick = std::make_unique<QuickPage>(view, window, volumePulse);
       }
     appliedSettings = std::move(next);
     Wh_Log(L"Applied settings to %zu Quick Settings views and %zu Sound pages",
            quickPages.size(), pages.size());
   }
   void Stop() {
+    StopExitWork();
     if (timer) {
       timer.Stop();
       timer.Tick(tick);
@@ -9987,7 +10422,7 @@ struct Runtime {
     for (auto &page : pages)
       page->Restore();
     pages.clear();
-    modelMembers.clear();
+    modelMembers.reset();
     timer = nullptr;
     discoveryTimer = nullptr;
     std::lock_guard lock(runtimesMutex);
@@ -10332,9 +10767,9 @@ inline std::vector<HWND> Taskbars() {
       reinterpret_cast<LPARAM>(&result));
   return result;
 }
-inline void *siteVtable = nullptr;
+inline void *siteVtable = nullptr, *secondarySiteVtable = nullptr;
 using GetHost = void *(WINAPI *)(void *, void **);
-inline GetHost getHost = nullptr;
+inline GetHost getHost = nullptr, getSecondaryHost = nullptr;
 using Decref = void(WINAPI *)(void *);
 inline Decref decref = nullptr;
 inline void *frameHeight = nullptr;
@@ -10348,17 +10783,30 @@ inline bool Readable(void const *pointer, size_t bytes) {
   return bytes <= end - address;
 }
 inline X::XamlRoot Root(HWND taskbar) {
-  if (!getHost || !siteVtable || !decref || !frameHeight)
+  if (!decref || !frameHeight)
     return nullptr;
-  auto bandWindow = reinterpret_cast<HWND>(GetPropW(taskbar, L"TaskbandHWND"));
+  WCHAR name[64]{};
+  if (!GetClassNameW(taskbar, name, ARRAYSIZE(name)))
+    return nullptr;
+  bool secondary = !_wcsicmp(name, L"Shell_SecondaryTrayWnd");
+  auto hostGetter = secondary ? getSecondaryHost : getHost;
+  auto expectedSite = secondary ? secondarySiteVtable : siteVtable;
+  if (!hostGetter || !expectedSite)
+    return nullptr;
+  // Secondary taskbars use CSecondaryTaskBand in WorkerW, not the primary
+  // taskbar's TaskbandHWND/CTaskBand (taskbar-multirow root discovery).
+  auto bandWindow = secondary ? FindWindowExW(taskbar, nullptr, L"WorkerW", nullptr)
+                              : reinterpret_cast<HWND>(GetPropW(taskbar, L"TaskbandHWND"));
   if (!bandWindow)
     return nullptr;
   auto band = reinterpret_cast<void **>(GetWindowLongPtrW(bandWindow, 0));
+  if (!band)
+    return nullptr;
   void **site = nullptr;
   for (int i = 0; i < 20; i++) {
     if (!Readable(band + i, sizeof(void *)))
       break;
-    if (band[i] == siteVtable) {
+    if (band[i] == expectedSite) {
       site = band + i;
       break;
     }
@@ -10387,7 +10835,7 @@ inline X::XamlRoot Root(HWND taskbar) {
     return nullptr;
   }
   void *shared[2]{};
-  getHost(site, shared);
+  hostGetter(site, shared);
   X::XamlRoot root{nullptr};
   if (shared[0]) {
     auto address = reinterpret_cast<IUnknown **>(static_cast<BYTE *>(shared[0]) + offset);
@@ -10425,6 +10873,10 @@ inline void CancelSoundTap() {
   soundTap.reset();
 }
 struct Record {
+  struct LeafWatch {
+    winrt::weak_ref<X::FrameworkElement> node;
+    std::vector<std::function<void()>> revoke;
+  };
   DWORD thread = 0;
   HWND taskbar = nullptr;
   winrt::Windows::UI::Core::CoreDispatcher dispatcher{nullptr};
@@ -10432,7 +10884,7 @@ struct Record {
   winrt::weak_ref<C::Panel> parent;
   X::FrameworkElement visual{nullptr};
   X::DispatcherTimer timer{nullptr};
-  winrt::event_token loaded{}, tick{};
+  winrt::event_token loaded{}, tick{}, layout{};
   IInspectable middleGesture{nullptr};
   bool suppressMiddleTap = false;
   ULONGLONG middleReleasedAt = 0;
@@ -10442,11 +10894,19 @@ struct Record {
   std::vector<std::function<void()>> glyphRevoke;
   int displayed = -1, hiddenCount = -1;
   unsigned attempts = 0;
-  bool attached = false;
+  bool attached = false, refreshing = false, glyphScanPending = true, leafWatchesFailed = false;
+  std::map<void *, LeafWatch> watchedLeaves;
   int kind = 0, netState = 0;
   bool networkSeen = false; // kind: 1 volume, 2 wired network
 };
-[[clang::no_destroy]] inline std::vector<std::shared_ptr<Record>> records;
+[[clang::no_destroy]] inline std::optional<std::vector<std::shared_ptr<Record>>> recordStorage;
+// Accessed under recordsMutex. Only live records survive shutdown when their
+// UI thread cannot be reached; empty containers release their buffers explicitly.
+inline auto &Records() {
+  if (!recordStorage)
+    recordStorage.emplace();
+  return *recordStorage;
+}
 struct MenuEntry {
   DWORD thread;
   winrt::Windows::UI::Core::CoreDispatcher dispatcher;
@@ -10455,7 +10915,12 @@ struct MenuEntry {
   winrt::weak_ref<C::MenuFlyoutSeparator> separator;
   winrt::event_token click;
 };
-[[clang::no_destroy]] inline std::vector<MenuEntry> menuEntries;
+[[clang::no_destroy]] inline std::optional<std::vector<MenuEntry>> menuStorage;
+inline auto &MenuEntries() {
+  if (!menuStorage)
+    menuStorage.emplace();
+  return *menuStorage;
+}
 inline bool VolumeLeaf(X::DependencyObject const &node) {
   winrt::hstring value;
   if (auto text = node.try_as<C::TextBlock>())
@@ -10510,8 +10975,10 @@ inline int NetworkLeaf(X::DependencyObject const &node) {
 // so the interface table is read only after a change, not on every tick.
 inline std::atomic<int> wiredCache{-1};
 inline HANDLE ipNotification = nullptr;
+inline void VolumeChanged();
 inline void CALLBACK IpInterfaceChanged(PVOID, PMIB_IPINTERFACE_ROW, MIB_NOTIFICATION_TYPE) {
   wiredCache = -1;
+  VolumeChanged(); // Marshal network/globe eligibility updates to each tray UI thread.
 }
 inline bool ReadWiredConnected() {
   PMIB_IF_TABLE2 table = nullptr;
@@ -10595,6 +11062,83 @@ inline X::FrameworkElement Find(X::DependencyObject const &node, F const &predic
       return match;
   return nullptr;
 }
+inline void Refresh(std::shared_ptr<Record> const &record);
+inline void WatchLeaves(std::shared_ptr<Record> const &record, X::FrameworkElement const &icon) {
+  std::weak_ptr<Record> weak = record;
+  std::set<void *> present;
+  // Weak leaves do not keep discarded native templates alive. Drop expired
+  // identities before discovery, so a recycled address can be watched afresh.
+  std::erase_if(record->watchedLeaves, [](auto const &entry) { return !entry.second.node.get(); });
+  Find(icon, [&](auto const &node) {
+    auto text = node.template try_as<C::TextBlock>();
+    auto font = node.template try_as<C::FontIcon>();
+    if (!text && !font)
+      return false;
+    auto identity = winrt::get_abi(node);
+    present.insert(identity);
+    auto weakNode = winrt::make_weak(node);
+    auto [entry, fresh] = record->watchedLeaves.try_emplace(identity, Record::LeafWatch{weakNode, {}});
+    if (!fresh)
+      return false;
+    auto &revokers = entry->second.revoke;
+    auto changed = [weak](auto &&, auto &&) {
+      if (auto r = weak.lock(); r && !stopping) {
+        try {
+          Refresh(r);
+        } catch (...) {
+          Wh_Log(L"Tray glyph update: %08X", winrt::to_hresult());
+        }
+        // A native glyph change can precede realization of transition branches.
+        r->glyphScanPending = true;
+      }
+    };
+    auto watch = [&](X::DependencyProperty const &property) {
+      auto token = node.RegisterPropertyChangedCallback(property, changed);
+      try {
+        revokers.push_back([weakNode, property, token] {
+          if (auto leaf = weakNode.get())
+            leaf.UnregisterPropertyChangedCallback(property, token);
+        });
+      } catch (...) {
+        node.UnregisterPropertyChangedCallback(property, token);
+        throw;
+      }
+    };
+    try {
+      watch(text ? C::TextBlock::TextProperty() : C::FontIcon::GlyphProperty());
+      watch(text ? C::TextBlock::ForegroundProperty() : C::IconElement::ForegroundProperty());
+      watch(text ? C::TextBlock::FontSizeProperty() : C::FontIcon::FontSizeProperty());
+      auto unloaded = node.Unloaded([weak](auto &&, auto &&) {
+        if (auto r = weak.lock())
+          r->glyphScanPending = true;
+      });
+      try {
+        revokers.push_back([weakNode, unloaded] {
+          if (auto leaf = weakNode.get())
+            leaf.Unloaded(unloaded);
+        });
+      } catch (...) {
+        node.Unloaded(unloaded);
+        throw;
+      }
+    } catch (...) {
+      record->leafWatchesFailed = true; // Keep discovery polling as a fallback.
+      Wh_Log(L"Tray glyph watch unavailable: %08X", winrt::to_hresult());
+    }
+    return false;
+  });
+  // An unloaded leaf can remain alive in Windows' template cache. Remove our
+  // delegates while it is still reachable, then forget its weak bookkeeping.
+  for (auto it = record->watchedLeaves.begin(); it != record->watchedLeaves.end();) {
+    if (present.contains(it->first)) {
+      ++it;
+      continue;
+    }
+    for (auto &revoke : it->second.revoke)
+      revoke();
+    it = record->watchedLeaves.erase(it);
+  }
+}
 inline bool InControlCenter(X::FrameworkElement element) {
   while (element) {
     if (element.Name() == L"ControlCenterButton")
@@ -10643,7 +11187,7 @@ inline void AttachMiddleMute(std::shared_ptr<Record> const &record, X::Framework
 }
 inline bool ConsumeMiddleTap(X::FrameworkElement const &icon) {
   std::lock_guard lock(recordsMutex);
-  for (auto const &record : records)
+  for (auto const &record : Records())
     if (record->thread == GetCurrentThreadId() && record->suppressMiddleTap &&
         record->icon.get() == icon) {
       record->suppressMiddleTap = false;
@@ -10683,10 +11227,10 @@ inline void AppendTrayMenuEntry(C::MenuFlyout const &menu, bool soundMenu) {
   });
   try {
     std::lock_guard lock(recordsMutex);
-    std::erase_if(menuEntries, [&](auto const &e) {
+    std::erase_if(MenuEntries(), [&](auto const &e) {
       return e.thread == entry.thread && !e.item.get() && !e.separator.get();
     });
-    menuEntries.push_back(entry);
+    MenuEntries().push_back(entry);
   } catch (...) {
     item.Click(entry.click);
     throw;
@@ -10893,18 +11437,36 @@ inline void RefreshNetwork(std::shared_ptr<Record> const &record, X::FrameworkEl
     RemoveVisual(record);
     record->visual = visual;
     record->netState = state;
-  } else
+  } else {
+    double size = LeafSize(leaves.front());
+    if (record->visual.Width() != size)
+      record->visual.Width(size);
+    if (record->visual.Height() != size)
+      record->visual.Height(size);
     PaintNetwork(record->visual, brush);
+  }
   HideLeaves(record, leaves);
 }
 inline void Refresh(std::shared_ptr<Record> const &record) {
-  if (stopping)
+  if (stopping || std::exchange(record->refreshing, true))
     return;
+  struct RefreshGuard {
+    bool &flag;
+    ~RefreshGuard() { flag = false; }
+  } guard{record->refreshing};
+  record->glyphScanPending = false;
   auto icon = record->icon.get();
   if (!icon) {
     if (record->timer)
       record->timer.Stop();
     return;
+  }
+  WatchLeaves(record, icon);
+  if (record->timer) {
+    if (record->watchedLeaves.empty() || record->leafWatchesFailed)
+      record->timer.Start();
+    else
+      record->timer.Stop();
   }
   auto settings = SettingsSnapshot();
   if (!settings.trayMiddleClickMute)
@@ -10987,10 +11549,8 @@ inline void Refresh(std::shared_ptr<Record> const &record) {
     record->kind = kind;
     if (kind == 2)
       record->networkSeen = true;
-    // Attached: volume changes arrive as pulses (VolumeChanged) and the glyph
-    // callbacks keep the native leaves hidden, so the timer is only a slow
-    // safety net; the network glyph follows the shell's own glyph changes,
-    // which have no event here.
+    // Audio/network pulses and Text/Glyph callbacks drive updates. Poll only
+    // while a template has no observable glyph leaves yet.
     if (record->timer)
       record->timer.Interval(kind == 2 ? std::chrono::seconds(1) : std::chrono::seconds(2));
   }
@@ -11116,8 +11676,8 @@ inline LRESULT CALLBACK VolumeProc(HWND window, UINT message, WPARAM w, LPARAM l
       std::vector<std::shared_ptr<Record>> local;
       {
         std::lock_guard lock(recordsMutex);
-        for (auto const &record : records)
-          if (record->taskbar == window && record->attached)
+        for (auto const &record : Records())
+          if (record->taskbar == window)
             local.push_back(record);
       }
       unsigned generation = redrawGeneration;
@@ -11173,12 +11733,14 @@ inline void VolumeChanged() {
     pulse->Post();
 }
 inline void RefreshSettings() {
+  if (stopping)
+    return;
   for (auto taskbar : Taskbars())
     Dispatch(taskbar, [taskbar] {
       std::vector<std::shared_ptr<Record>> local;
       {
         std::lock_guard lock(recordsMutex);
-        for (auto const &record : records)
+        for (auto const &record : Records())
           if (record->taskbar == taskbar)
             local.push_back(record);
       }
@@ -11196,7 +11758,7 @@ inline void Observe(X::FrameworkElement const &element, HWND taskbar) {
   EnsurePulse(taskbar);
   {
     std::lock_guard lock(recordsMutex);
-    for (auto const &r : records)
+    for (auto const &r : Records())
       if (r->thread == GetCurrentThreadId() && r->icon.get() == element)
         return;
   }
@@ -11211,10 +11773,19 @@ inline void Observe(X::FrameworkElement const &element, HWND taskbar) {
       try {
         r->attempts = 0;
         Refresh(r);
-        if (r->attached || InControlCenter(r->icon.get()))
+        if ((r->watchedLeaves.empty() || r->leafWatchesFailed) &&
+            (r->attached || InControlCenter(r->icon.get())))
           r->timer.Start();
       } catch (...) {
         Wh_Log(L"Volume icon attach failed");
+      }
+  });
+  record->layout = element.LayoutUpdated([weak](auto &&, auto &&) {
+    if (auto r = weak.lock(); r && !stopping && r->glyphScanPending)
+      try {
+        Refresh(r);
+      } catch (...) {
+        Wh_Log(L"Tray template update: %08X", winrt::to_hresult());
       }
   });
   record->timer = X::DispatcherTimer();
@@ -11231,10 +11802,11 @@ inline void Observe(X::FrameworkElement const &element, HWND taskbar) {
   });
   {
     std::lock_guard lock(recordsMutex);
-    records.push_back(record);
+    Records().push_back(record);
   }
   Refresh(record);
-  if (record->attached || InControlCenter(element))
+  if ((record->watchedLeaves.empty() || record->leafWatchesFailed) &&
+      (record->attached || InControlCenter(element)))
     record->timer.Start();
 }
 inline void Walk(X::DependencyObject const &node, HWND taskbar) {
@@ -11478,6 +12050,9 @@ inline bool Initialize(HINSTANCE instance) {
       {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &siteVtable},
       {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
        &getHost},
+      {{LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"}, &secondarySiteVtable, nullptr, true},
+      {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
+       &getSecondaryHost, nullptr, true},
       {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &frameHeight},
       {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, &decref}};
   if (!WindhawkUtils::HookSymbols(taskbar, roots, ARRAYSIZE(roots), &shellSymbolOptions))
@@ -11507,7 +12082,7 @@ inline void AttachExisting() {
   size_t attached = 0;
   {
     std::lock_guard lock(recordsMutex);
-    for (auto const &r : records)
+    for (auto const &r : Records())
       if (r->attached)
         attached++;
   }
@@ -11521,15 +12096,14 @@ inline void CleanupThreadRecords() {
   std::vector<MenuEntry> menus;
   {
     std::lock_guard lock(recordsMutex);
-    for (auto const &record : records)
+    for (auto const &record : Records())
       if (record->thread == GetCurrentThreadId())
         local.push_back(record);
-    std::erase_if(menuEntries, [&](auto &entry) {
+    for (auto const &entry : MenuEntries()) {
       if (entry.thread != GetCurrentThreadId())
-        return false;
-      menus.push_back(std::move(entry));
-      return true;
-    });
+        continue;
+      menus.push_back(entry);
+    }
   }
   for (auto const &entry : menus)
     try {
@@ -11544,6 +12118,11 @@ inline void CleanupThreadRecords() {
         if (auto separator = entry.separator.get(); separator && items.IndexOf(separator, index))
           items.RemoveAt(index);
       }
+      std::lock_guard lock(recordsMutex);
+      std::erase_if(MenuEntries(), [&](auto const &stored) {
+        return stored.thread == entry.thread && stored.click.value == entry.click.value &&
+               stored.menu.get() == entry.menu.get() && stored.item.get() == item;
+      });
     } catch (...) {
       Wh_Log(L"Tray menu cleanup on UI thread %u: %08X", entry.thread, winrt::to_hresult());
     }
@@ -11555,6 +12134,10 @@ inline void CleanupThreadRecords() {
         record->timer = nullptr;
       }
       if (auto icon = record->icon.get()) {
+        if (record->layout.value) {
+          icon.LayoutUpdated(record->layout);
+          record->layout = {};
+        }
         if (record->loaded.value) {
           icon.Loaded(record->loaded);
           record->loaded = {};
@@ -11565,13 +12148,17 @@ inline void CleanupThreadRecords() {
         }
       }
       record->middleGesture = nullptr;
+      for (auto &[identity, watch] : record->watchedLeaves)
+        for (auto &revoke : watch.revoke)
+          revoke();
+      record->watchedLeaves.clear();
       RestoreGlyphs(record);
       RemoveVisual(record);
       record->animated.reset();
       std::lock_guard lock(recordsMutex);
-      auto it = std::find(records.begin(), records.end(), record);
-      if (it != records.end())
-        records.erase(it);
+      auto it = std::find(Records().begin(), Records().end(), record);
+      if (it != Records().end())
+        Records().erase(it);
     } catch (...) {
       Wh_Log(L"Tray record cleanup on UI thread %u: %08X",
              GetCurrentThreadId(), winrt::to_hresult());
@@ -11600,7 +12187,7 @@ inline void Shutdown() {
     audio->Stop();
   {
     std::lock_guard lock(recordsMutex);
-    for (auto const &record : records)
+    for (auto const &record : Records())
       rememberWindow(record->taskbar);
   }
   for (auto window : windows) {
@@ -11616,9 +12203,9 @@ inline void Shutdown() {
   std::map<DWORD, winrt::Windows::UI::Core::CoreDispatcher> remaining;
   {
     std::lock_guard lock(recordsMutex);
-    for (auto const &record : records)
+    for (auto const &record : Records())
       remaining.try_emplace(record->thread, record->dispatcher);
-    for (auto const &entry : menuEntries)
+    for (auto const &entry : MenuEntries())
       remaining.try_emplace(entry.thread, entry.dispatcher);
   }
   for (auto const &[thread, dispatcher] : remaining) {
@@ -11641,12 +12228,14 @@ inline void Shutdown() {
   }
   {
     std::lock_guard lock(recordsMutex);
-    if (records.empty())
-      records.shrink_to_fit();
-    else
-      Wh_Log(L"Retaining %zu tray records on unreachable UI threads", records.size());
-    if (!menuEntries.empty())
-      Wh_Log(L"Retaining %zu tray menu entries on unreachable UI threads", menuEntries.size());
+    if (recordStorage && recordStorage->empty())
+      recordStorage.reset();
+    else if (recordStorage)
+      Wh_Log(L"Retaining %zu tray records on unreachable UI threads", recordStorage->size());
+    if (menuStorage && menuStorage->empty())
+      menuStorage.reset();
+    else if (menuStorage)
+      Wh_Log(L"Retaining %zu tray menu entries on unreachable UI threads", menuStorage->size());
   }
   audio.reset();
 }
@@ -11694,21 +12283,19 @@ void Wh_ModUninit() {
   } else
     native::StopHost();
 }
-BOOL Wh_ModSettingsChanged(BOOL *reload) {
+void Wh_ModSettingsChanged() {
   using namespace native;
-  *reload = FALSE;
   auto next = ReadSettings();
   {
     std::lock_guard lock(settingsMutex);
     if (next == modSettings)
-      return TRUE;
+      return;
     modSettings = std::move(next);
   }
   if (explorer)
     tray::RefreshSettings();
   else
     RefreshHostSettings();
-  return TRUE;
 }
 
 /* Lucide license:
