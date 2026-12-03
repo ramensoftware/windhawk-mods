@@ -761,6 +761,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bf0810bdeda793f19e29b7cd6a4c61cfc13d6efe/mods/explorer-font-size-changer.wh.cpp"
       }
     },
+    "explorer-gallery-photos-launcher": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796339138964,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796339138964,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Jäkubix",
+        "compilerOptions": "-lole32",
+        "description": "Intercepts Gallery navigation in File Explorer and launches the Microsoft Photos app (ms-photos:) instead.",
+        "github": "https://github.com/jakubix30",
+        "include": [
+          "%SystemRoot%\\explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Open Photos App instead of Gallery",
+        "version": "2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/5047",
+      "source": {
+        "sha256": "6221dbcbb75aee39dea6ca6f1d8240578fc61720a07b203a3385ee425ea8abcf",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a8a810689334eeba4285b577a5b7a8c02835136c/mods/explorer-gallery-photos-launcher.wh.cpp"
+      }
+    },
     "explorer-mouse-actions-plus": {
       "details": {
         "defaultSorting": 0,
@@ -912,33 +944,6 @@
       "source": {
         "sha256": "005beabe5cce0b37982e272c4fde096c193554303263b545100b7aba603dbf21",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
-      }
-    },
-    "hide-zoom-annotate-button": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796281734487,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796281734487,
-        "users": 0
-      },
-      "metadata": {
-        "author": "FearedFusionX",
-        "description": "Hides the extremely annoying Zoom annotate icon when you are screensharing",
-        "github": "https://github.com/FearedFusionX",
-        "include": [
-          "Zoom.exe"
-        ],
-        "name": "Hide Zoom Corner Annotate Button",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8268",
-      "source": {
-        "sha256": "d8729f9cb440deb45a2f59ba5d51753a62628d8410ef0bb328b9c0985ce72c13",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/15801434d005b30a23427e3f7d6821182883f38c/mods/hide-zoom-annotate-button.wh.cpp"
       }
     },
     "kde-style-hot-corners": {
@@ -1679,34 +1684,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92a146a1dfa6d6d580839ce32be520fbaf7bceee/mods/taskbar-extra-scroll-actions.wh.cpp"
       }
     },
-    "taskbar-flash-sounds": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796281734487,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796281734487,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Faci Labs",
-        "compilerOptions": "-lshell32 -lwinmm",
-        "description": "Plays a sound when an app's taskbar button flashes for attention, with a different sound per app",
-        "github": "https://github.com/FreedomPortal",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Taskbar flash sounds",
-        "version": "1.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8240",
-      "source": {
-        "sha256": "cee81ae2b80c66fb9f9490cf5730eee851c678af2dd94a4a0d4960cf66c022ea",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/99f768bbd84873f95c87a4e35a08e5cc1ced93cb/mods/taskbar-flash-sounds.wh.cpp"
-      }
-    },
     "taskbar-folders-xaml": {
       "details": {
         "defaultSorting": 9,
@@ -2223,34 +2200,6 @@
       "source": {
         "sha256": "d84624ed45a43218f03577164588c6f5e1c7480728ee9665990f16ae7b1bca0b",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6ff30034eaa328344cf37a548a4c804360f954b4/mods/win7-default-programs-applet-restorer.wh.cpp"
-      }
-    },
-    "window-edge-autohide": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1795964762295,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796281734487,
-        "users": 2
-      },
-      "metadata": {
-        "author": "Molko",
-        "compilerOptions": "-ldwmapi -lshcore",
-        "description": "Dock the focused window to a screen edge, where it hides until you hover the thin strip it leaves",
-        "github": "https://github.com/roeseth",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Window Edge Auto-Hide",
-        "version": "1.0.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8061",
-      "source": {
-        "sha256": "06241076e85fd2d7a2f034c94b8d0892ce95d87e654ad77fd78f3a4e5f9897b1",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2ee8f4fc8ca8c4cef1a6fa940884e9d0985bd09f/mods/window-edge-autohide.wh.cpp"
       }
     },
     "windows-11-lock-screen-styler": {

@@ -2,12 +2,140 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-03T22:04:54.000Z</updated>
+    <updated>2026-12-03T23:02:14.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Hide Zoom Corner Annotate Button 1.0.0]]></title>
+        <id>https://windhawk.net/mods/hide-zoom-annotate-button#b1068269fc8f30d3f8f385c2d57c9bc2109f1f8f</id>
+        <link href="https://windhawk.net/mods/hide-zoom-annotate-button"/>
+        <updated>2026-12-03T23:02:14.000Z</updated>
+        <content type="html"><![CDATA[<h1>Hide Zoom Corner Annotate Button</h1>
+<p>Hides the extremely annoying Zoom annotate icon (<code>ZPAnnotateEntryPointClass</code>) that appears in the corner of your screen when you are screensharing.</p>
+<p><img src="https://i.imgur.com/2CLZXoy.png" alt="Zoom corner annotate button"></p>
+<p>You can always get the panel by just clicking on the toolbar icon if needed.</p>
+<p><em>Disclaimer: AI was used</em></p>
+]]></content>
+        <author>
+            <name>FearedFusionX</name>
+            <uri>https://github.com/FearedFusionX</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar flash sounds 1.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-flash-sounds#2b5a50f112b50fb9ce244241e52a662aad9e6cab</id>
+        <link href="https://windhawk.net/mods/taskbar-flash-sounds"/>
+        <updated>2026-12-03T23:02:08.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar flash sounds</h1>
+<p><a href="https://github.com/FreedomPortal/asset-hosting/raw/refs/heads/main/taskbar-flash-sounds.mp4">Demo video with sound (MP4)</a></p>
+<p>Apps flash their taskbar button to get your attention (a new message, a
+finished download, a login window), but Windows plays no sound for it, so a
+flash on a hidden or auto-hidden taskbar is easy to miss. This mod plays a
+sound when a taskbar button starts flashing, and you can pick a different
+sound for each app.</p>
+<p>The mod runs as a small background tool: it only listens to Windows'
+&quot;window is flashing&quot; notice and doesn't change Explorer or any app.</p>
+<h2>Settings</h2>
+<ul>
+<li><strong>App sounds:</strong> a program name (like <code>Discord.exe</code>, as shown in Task
+Manager &gt; Details) or full path, and the sound to play for it.</li>
+<li><strong>Default sound:</strong> played for apps that aren't in the list (or <em>No sound</em>).</li>
+<li><strong>Sounds:</strong> the list holds Windows' own sounds from <code>C:\Windows\Media</code>,
+the same ones Control Panel &gt; Sound lists. Pick <em>Custom file</em> to use your
+own <code>.wav</code> file and enter its full path.</li>
+<li><strong>Preview on save:</strong> pick a sound and click Save: the changed sound plays
+once, so you can hear it right away. Only one sound plays per save, so if
+you change several sounds, save after each change to hear each one.</li>
+<li><strong>Quiet time:</strong> after a sound, the same app stays quiet for this many
+seconds. Apps keep flashing until you look, so the sound repeats as a
+reminder after each quiet time; set a longer time for fewer repeats.
+Switching to the app resets it, so its next flash plays right away.</li>
+<li><strong>Mute in full screen:</strong> no sounds while the window in front covers its
+whole screen (a full-screen or borderless game, a video in full screen) or
+presentation mode is on. A maximized window isn't full screen. Windows'
+<em>Do not disturb</em> doesn't mute these sounds (Windows offers mods no way to
+read it); turn the mod off or set <em>No sound</em> if you need silence.</li>
+<li><strong>Volume:</strong> the sounds follow the <em>System sounds</em> slider in the Volume
+mixer.</li>
+</ul>
+<p>Windows' <em>Show flashing on taskbar apps</em> setting must stay on (Settings &gt;
+Personalization &gt; Taskbar &gt; Taskbar behaviors).</p>
+]]></content>
+        <author>
+            <name>Faci Labs</name>
+            <uri>https://github.com/FreedomPortal</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Window Edge Auto-Hide 1.0.1]]></title>
+        <id>https://windhawk.net/mods/window-edge-autohide#0751a91786235578256569829c8a451f4dda1822</id>
+        <link href="https://windhawk.net/mods/window-edge-autohide"/>
+        <updated>2026-12-03T23:01:56.000Z</updated>
+        <content type="html"><![CDATA[<h1>Window Edge Auto-Hide</h1>
+<p>Dock the focused window to a screen edge. It slides off the screen and leaves a
+thin strip visible. Hover the strip to bring the window back in front of other
+windows. Drag a docked window by its title bar to slide it along its edge.</p>
+<p><img src="https://raw.githubusercontent.com/roeseth/windhawk-mod-assets/main/window-edge-autohide/demo.gif" alt="Demo: a window docks to the left edge, hides, returns on hover and slides along the edge"></p>
+<h2>Default hotkeys</h2>
+<ul>
+<li>Win+Ctrl+Alt+Left / Right / Up / Down: dock the focused window to that edge</li>
+<li>Win+Ctrl+Delete: stop auto-hiding the focused window</li>
+<li>Win+Ctrl+Shift+Delete: stop auto-hiding every docked window</li>
+</ul>
+<p>Each hotkey is a set of modifier keys plus one key, picked in the settings.</p>
+<h2>Games and full-screen apps</h2>
+<p>Pointing at a strip doesn't reveal its window in three cases. Each has its own
+setting, and all three are on by default:</p>
+<ul>
+<li>The app in front runs in exclusive full screen on the window's monitor.</li>
+<li>The app in front covers the window's whole monitor with a window that has no
+title bar or border, such as a borderless game or a browser in full screen.</li>
+<li>The pointer is hidden. A game hides it while the mouse turns the camera, and
+a quick flick can still carry it to the screen edge.</li>
+</ul>
+<p>An app list overrides these per app. As a blacklist, it keeps windows hidden
+whenever a listed app is in front, also when that app runs in a window. As a
+whitelist, a listed app never keeps windows hidden.</p>
+<p>While the app in front keeps windows hidden, by full screen or by the app
+list, their strips leave the screen as well, so nothing lies on top of a game.</p>
+<h2>Virtual desktops</h2>
+<p>A docked window stays on its virtual desktop, and on the other desktops its
+screen edge does nothing. With &quot;Follow me across virtual desktops&quot; on, docked
+windows come along to the desktop you switch to. Windows offers no way to move
+another app's window between desktops, so the mod hides the window for a
+moment and shows it again, and its taskbar button moves with it. Tab groups
+stay on their desktop.</p>
+<h2>Compatibility</h2>
+<h3>Stardock Groupy</h3>
+<p>Windows grouped with Stardock Groupy dock as one group, tab bar included.
+Switching tabs keeps the group docked, a window added to a docked group joins
+it, and a window taken out of the group is released where you drop it.</p>
+<p>A group docked to the top edge leaves no strip and doesn't slide. Groupy
+shrinks a window that moves above the top of the screen, so the hidden group
+waits off screen below its monitor. Point at the top edge where the group was
+docked to bring it back. With another monitor below, there is no room to hide
+the group, and it doesn't dock to the top.</p>
+<h2>Notes</h2>
+<ul>
+<li>Windows of apps that run as administrator, including Windhawk's own window,
+can't be docked. The mod runs without administrator rights, and Windows
+doesn't pass it the hotkey while such a window has focus.</li>
+<li>Disabling the mod, or closing Windhawk, puts docked windows back on screen.
+A reload or an update of the mod does the same, and the mod docks them again
+when it starts within 10 seconds. If the mod's process is killed instead,
+hidden windows stay at the edge, and the mod docks them again when it next
+starts. A window caught in the middle of following you to another desktop
+stays hidden until then.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Molko</name>
+            <uri>https://github.com/roeseth</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Extra Dim in Quick Settings 1.4]]></title>
         <id>https://windhawk.net/mods/quick-settings-extra-dim#3d6628eabee3479ad0496c20bbffb47d79aae9b2</id>
@@ -838,101 +966,6 @@ which can cost extra CPU and memory, especially on heavy pages.</li>
         <author>
             <name>isousluer</name>
             <uri>https://github.com/isousluer</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Dark Mode for NVIDIA Control Panel 1.6]]></title>
-        <id>https://windhawk.net/mods/nvidia-control-panel-dark-mode#b196eb962d97189576743a9d19a161facf6e210a</id>
-        <link href="https://windhawk.net/mods/nvidia-control-panel-dark-mode"/>
-        <updated>2026-12-01T11:04:43.000Z</updated>
-        <content type="html"><![CDATA[<h1>Dark Mode for NVIDIA Control Panel</h1>
-<p>Applies a dark palette to the classic NVIDIA Control Panel. The home page,
-navigation tree, menu bar, settings lists, sliders, scroll bars, and tooltips
-use dark backgrounds. The mod preserves the reference image on the desktop
-color settings page and the 3D preview.</p>
-<p><img src="https://raw.githubusercontent.com/nghtwre-crypto/windhawk-mods/ff01ef4a8c129f1724d06584eb0d1c0f721d5c92/settings.png" alt="Manage Display Mode in the dark NVIDIA Control Panel"></p>
-<p>Enable the mod and open NVIDIA Control Panel. If the panel was already open,
-close and reopen it if a page still uses its old colors. To return to the
-original appearance, disable the mod and reopen the panel.</p>
-<p>Tested with the English interface of NVIDIA Control Panel 8.1.969.0 on
-Windows 11 x64. Other versions and languages may render some controls
-differently. This is a community project. Ongoing support is not guaranteed.</p>
-]]></content>
-        <author>
-            <name>nghtwre-crypto</name>
-            <uri>https://github.com/nghtwre-crypto</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Quick Settings Tall Pages 1.0]]></title>
-        <id>https://windhawk.net/mods/quick-settings-tall-pages#0168542183550fb5d979d7a1b8a64ca2fb87e045</id>
-        <link href="https://windhawk.net/mods/quick-settings-tall-pages"/>
-        <updated>2026-12-01T11:04:37.000Z</updated>
-        <content type="html"><![CDATA[<h1>Quick Settings Tall Pages</h1>
-<p>The Quick Settings sub-pages (the Sound output volume mixer, Wi-Fi, Bluetooth
-and others) are about 400 px tall, so a mixer with many apps needs scrolling.
-Windows sets that height again on every page switch, and a fixed height from a
-styler mod also stretches the main panel.</p>
-<p>This mod resizes the Quick Settings box (<code>ControlCenterRegion</code>) only while a
-sub-page is open. Going back to the main panel restores the height Windows
-chose.</p>
-<p><img src="https://raw.githubusercontent.com/ceeprus/windhawk-mods/assets/quick-settings-tall-pages/volume-mixer.png" alt="The volume mixer sub-page with the mod enabled"></p>
-<p>A sub-page that is already open when the mod is enabled keeps its old
-height until you open it again.</p>
-<p>Set the height under Settings. The default is 1300. The value is in effective
-pixels, so at 150% display scale 1300 covers 1950 physical pixels. The mod
-keeps the box at least 40 px shorter than the screen, and the lowest value it
-accepts is 200.</p>
-<p>Requires Windows 11 24H2 or later, where Quick Settings runs in ShellHost.exe.
-Tested on build 26200.</p>
-]]></content>
-        <author>
-            <name>ceeprus</name>
-            <uri>https://github.com/ceeprus</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Wireless Quick Settings 1.0.0]]></title>
-        <id>https://windhawk.net/mods/wireless-quick-settings#db1db74a295403c4835e3ff7face8b8c0e6b3182</id>
-        <link href="https://windhawk.net/mods/wireless-quick-settings"/>
-        <updated>2026-12-01T09:00:42.000Z</updated>
-        <content type="html"><![CDATA[<h1>Wireless Quick Settings</h1>
-<p>Made in the same style as <a href="https://windhawk.net/mods/better-volume-mixer">Better Volume Mixer</a>.</p>
-<p>Wi-Fi and Bluetooth quick settings for Windows 11, in a system tray flyout. Turn
-either radio on or off, join a network, and connect or disconnect Bluetooth
-headphones and speakers without opening Settings.</p>
-<p><img src="https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/wireless-quick-settings-demo.png" alt="Wireless Quick Settings demo"></p>
-<p>Click the tray icon to open or close the flyout. If the icon is hidden, open the
-tray overflow menu and drag it onto the taskbar.</p>
-<h2>Features</h2>
-<ul>
-<li>Tiles that turn Wi-Fi and Bluetooth on or off</li>
-<li>Wi-Fi networks with signal strength and security</li>
-<li>Join open, saved and password-protected (WPA2 and WPA3 Personal) networks</li>
-<li>Disconnect from a network, or right-click to forget it or open its properties</li>
-<li>Right-click a Bluetooth device to remove it or open its properties</li>
-<li>Paired Bluetooth devices with connection state and battery level</li>
-<li>Pair with nearby Bluetooth devices from the list, including PIN entry</li>
-<li>Connect and disconnect Bluetooth headphones, earbuds and speakers</li>
-<li>One-click Connect and Disconnect buttons on each row</li>
-<li>Airplane mode, Wi-Fi and Bluetooth switches in the tray icon's menu</li>
-<li>Tray icon that shows Wi-Fi signal strength</li>
-<li>Compact mode</li>
-<li>Moves notifications out of the way while the flyout is open</li>
-<li>Light, dark and system themes</li>
-<li>Background transparency, blur and animations</li>
-</ul>
-<p>Networks that need a sign-in, such as work or school networks, open the Windows
-network list instead. Non-audio Bluetooth devices connect by themselves or from
-Bluetooth settings.</p>
-<h2>Hide the Windows network icon</h2>
-<p>To avoid two network icons, install
-<a href="https://windhawk.net/mods/taskbar-tray-system-icon-tweaks">Taskbar tray system icon tweaks</a>
-and enable <strong>Hide network icon</strong> in its settings.</p>
-]]></content>
-        <author>
-            <name>0Allu</name>
-            <uri>https://github.com/0Allu</uri>
         </author>
     </entry>
 </feed>

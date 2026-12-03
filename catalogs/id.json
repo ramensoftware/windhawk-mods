@@ -10710,6 +10710,29 @@
         "version": "1.0.5"
       }
     },
+    "hide-zoom-annotate-button": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796338934000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796338934000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "FearedFusionX",
+        "description": "Hides the extremely annoying Zoom annotate icon when you are screensharing",
+        "github": "https://github.com/FearedFusionX",
+        "include": [
+          "Zoom.exe"
+        ],
+        "name": "Hide Zoom Corner Annotate Button",
+        "version": "1.0.0"
+      }
+    },
     "hold-teams-meeting-thumbnail-in-place": {
       "details": {
         "defaultSorting": 405,
@@ -17764,7 +17787,7 @@
         "ratingUsers": 34,
         "reviews": 0,
         "trendingSorting": 2.5559388882110716,
-        "updated": 1791374461000,
+        "updated": 1796338921000,
         "users": 1308
       },
       "metadata": {
@@ -17772,15 +17795,15 @@
           "x86-64"
         ],
         "author": "HeyOkay",
-        "compilerOptions": "-lcomctl32 -lgdi32 -luxtheme -lwinmm",
-        "description": "Smoothly auto-hide Windows desktop icons with click-to-show, double-click-to-hide, drag reveal and configurable fade animation.",
+        "compilerOptions": "-lcomctl32 -lgdi32 -luxtheme -ld3d11 -ld2d1 -ldcomp -ldxgi",
+        "description": "Smoothly auto-hide Windows desktop icons with click-to-show, double-click-to-hide, drag reveal and configurable fade or ripple animation.",
         "github": "https://github.com/HeyOkay",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
         "name": "Smooth Desktop Icons Auto-Hide",
-        "version": "0.14.2"
+        "version": "0.15.0"
       }
     },
     "smooth-scroll-win32": {
@@ -20074,6 +20097,30 @@
         ],
         "name": "Taskbar Fade",
         "version": "2.3.0"
+      }
+    },
+    "taskbar-flash-sounds": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796338928000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796338928000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Faci Labs",
+        "compilerOptions": "-lshell32 -lwinmm",
+        "description": "Plays a sound when an app's taskbar button flashes for attention, with a different sound per app",
+        "github": "https://github.com/FreedomPortal",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Taskbar flash sounds",
+        "version": "1.1"
       }
     },
     "taskbar-fluent-media-player": {
@@ -26061,6 +26108,30 @@
         ],
         "name": "Window Centralizer",
         "version": "1.3.0"
+      }
+    },
+    "window-edge-autohide": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796338916000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796338916000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Molko",
+        "compilerOptions": "-ldwmapi -lshcore",
+        "description": "Dock the focused window to a screen edge, where it hides until you hover the thin strip it leaves",
+        "github": "https://github.com/roeseth",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Window Edge Auto-Hide",
+        "version": "1.0.1"
       }
     },
     "window-geometry-memory": {
