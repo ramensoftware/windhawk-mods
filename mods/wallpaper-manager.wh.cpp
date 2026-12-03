@@ -18655,8 +18655,7 @@ static void LockApp_UpdateSyncTimer(HWND hwnd) {
   }
   const bool needRetry = !g_unloading && !g_lockState.sessionUnlocked.load() &&
                          !g_lockState.displayOff.load() &&
-                         !g_lockState.hasPanel.load() &&
-                         LockApp_IsCoreVisible(hwnd);
+                         !g_lockState.hasPanel.load();
   if (needRetry) {
     SetTimer(hwnd, kLockSyncTimer, 250, nullptr);
   } else {
@@ -19062,12 +19061,15 @@ static void LockApp_EnsurePanelAttachedOnUiThread(HWND hwnd) {
   HSTRING vthCls{};
   HSTRING_HEADER vthHdr{};
   ComPtr<IVisualTreeHelperStaticsAbi> vth;
-  if (SUCCEEDED(api.createStringRef(L"Windows.UI.Xaml.Media.VisualTreeHelper",
-                                    38, &vthHdr, &vthCls))) {
-    api.roGetActivationFactory(vthCls, kIidVisualTreeHelperStatics,
-                               (void **)vth.GetAddressOf());
+  HRESULT hrVth = S_OK;
+  if (SUCCEEDED(hrVth = api.createStringRef(
+                    L"Windows.UI.Xaml.Media.VisualTreeHelper", 38, &vthHdr,
+                    &vthCls))) {
+    hrVth = api.roGetActivationFactory(vthCls, kIidVisualTreeHelperStatics,
+                                       (void **)vth.GetAddressOf());
   }
   if (!vth) {
+    LockApp_Diag(L"EnsurePanel: VisualTreeHelper failed hr=0x%08X", hrVth);
     return;
   }
 
@@ -19103,21 +19105,29 @@ static void LockApp_EnsurePanelAttachedOnUiThread(HWND hwnd) {
   HSTRING winCls{};
   HSTRING_HEADER winHdr{};
   ComPtr<IWindowStaticsAbi> winStatics;
-  if (FAILED(api.createStringRef(L"Windows.UI.Xaml.Window", 22, &winHdr,
-                                 &winCls)) ||
-      FAILED(api.roGetActivationFactory(winCls, kIidWindowStatics,
-                                        (void **)winStatics.GetAddressOf())) ||
+  HRESULT hrWin = S_OK;
+  if (FAILED(hrWin = api.createStringRef(L"Windows.UI.Xaml.Window", 22,
+                                         &winHdr, &winCls)) ||
+      FAILED(hrWin = api.roGetActivationFactory(
+                 winCls, kIidWindowStatics,
+                 (void **)winStatics.GetAddressOf())) ||
       !winStatics) {
+    LockApp_Diag(L"EnsurePanel: WindowStatics failed hr=0x%08X", hrWin);
     return;
   }
   ComPtr<IInspectable> winInsp;
   ComPtr<IWindowAbi> win;
   ComPtr<IInspectable> rootInsp;
-  if (FAILED(winStatics->get_Current((void **)winInsp.GetAddressOf())) ||
+  HRESULT hrCur = S_OK;
+  if (FAILED(hrCur = winStatics->get_Current((void **)winInsp.GetAddressOf())) ||
       !winInsp ||
-      FAILED(winInsp->QueryInterface(kIidWindow, (void **)win.GetAddressOf())) ||
+      FAILED(hrCur = winInsp->QueryInterface(kIidWindow,
+                                             (void **)win.GetAddressOf())) ||
       !win ||
-      FAILED(win->get_Content((void **)rootInsp.GetAddressOf())) || !rootInsp) {
+      FAILED(hrCur = win->get_Content((void **)rootInsp.GetAddressOf())) ||
+      !rootInsp) {
+    LockApp_Diag(L"EnsurePanel: Window.Current/Content failed hr=0x%08X win=%p root=%p",
+                 hrCur, win.Get(), rootInsp.Get());
     return;
   }
 
@@ -19209,6 +19219,9 @@ static void LockApp_EnsurePanelAttachedOnUiThread(HWND hwnd) {
                                        api);
   } else if (foundCand && !g_lockState.hasPanel.load()) {
     LockApp_AttachFoundPanelOnUiThread(candParent.Get(), candBg.Get(), true, api);
+  } else {
+    LockApp_Diag(L"EnsurePanel: bg not found visited=%d hasPanel=%d", visited,
+                 g_lockState.hasPanel.load() ? 1 : 0);
   }
   LockApp_UpdateSyncTimer(hwnd);
 }
@@ -19364,11 +19377,11 @@ static LRESULT CALLBACK LockCoreSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
     if (wParam == kLockSyncTimer) {
       if (!g_unloading && !g_lockState.sessionUnlocked.load() &&
           !g_lockState.displayOff.load()) {
-        if (LockApp_IsCoreVisible(hwnd) && !g_lockState.hasPanel.load()) {
+        if (!g_lockState.hasPanel.load()) {
           LockApp_EnsurePanelAttachedOnUiThread(hwnd);
           LockApp_RefreshUiMetricsOnUiThread();
-          LockApp_SyncMedia(false);
         }
+        LockApp_SyncMedia(false);
         LockApp_UpdateSyncTimer(hwnd);
       } else {
         LockApp_UpdateSyncTimer(hwnd);
