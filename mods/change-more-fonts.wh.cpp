@@ -7,7 +7,6 @@
 // @github          https://github.com/xh1le
 // @license         MIT
 // @include         *
-// @architecture    x86-64
 // @compilerOptions -lgdi32 -luser32
 // ==/WindhawkMod==
 
@@ -16,9 +15,20 @@
 # Change More Fonts
 
 Pick an installed font under **Settings > Font > Font family**. The default is
-Tahoma. The mod keeps the size requested by Windows. You can keep the requested
-weight or set your own. Some fonts take up more room, so labels may wrap or
-cut off sooner.
+Tahoma. The mod keeps the size and weight each app asks for unless you set your
+own. Some fonts take up more room, so labels may wrap or cut off sooner.
+
+## Quick start
+
+| I want to | Do this |
+| --- | --- |
+| Change Explorer, the taskbar, Start, Search, and Settings | Set **Font family**. Nothing else is needed. |
+| Change every app | Also turn on **Change everything**. |
+| Change window title bars | Turn on **Change title bar text** and follow **Title bars** below. |
+| Change Arial, Calibri, and other document fonts | Turn on **Fonts to replace > Replace all eligible fonts**. |
+| Change one app, or leave one alone | Add a row under **Process overrides**. |
+| Make text bigger or smaller | Set **Text size (%)**, for example 110. |
+| Use a different font for one family | Add a row under **Font replacement rules**. |
 
 ## Change everything
 
@@ -28,7 +38,7 @@ such as Notepad, Paint, Task Manager, Control Panel, and app menus and dialogs.
 Reopen an app after turning it on. Windhawk loads the mod into apps as they
 start, and the mod turns itself off right away in apps it doesn't change.
 
-Change everything covers 64-bit desktop apps. It skips console programs and
+Change everything covers 32-bit and 64-bit desktop apps. It skips console programs and
 Windows background processes. Icon, emoji, and symbol fonts keep their look.
 Document fonts such as Arial and Calibri change only if you also turn on
 **Replace all eligible fonts**. To keep one app's fonts, add it under
@@ -49,10 +59,27 @@ exclusion list under **Advanced**.
 | Classic controls in these processes | Menus, tooltips, status bars, and dialogs |
 | Other apps, with **Change everything** on | Text drawn with GDI or system DirectWrite |
 
-Coverage depends on how each control draws text. DWM title bars, web content,
-and text rendered as images are outside the supported paths. The mod skips icon
+Coverage depends on how each control draws text. Web content and text
+rendered as images are outside the supported paths. Title bars need their own
+switch, described below. The mod skips icon
 fonts, emoji, and some fonts used for specific scripts. With classic controls,
 pick a font that has the characters you need, since GDI fallback is limited.
+
+## Title bars
+
+Windows draws the title bars of most windows in the Desktop Window Manager
+(`dwm.exe`), a system process that Windhawk leaves alone by default. Instead of
+patching each app, the mod can run inside DWM and change the text there, which
+covers every window that uses the standard title bar at once.
+
+1. In Windhawk, open **Settings > Advanced settings** and allow injecting into
+   critical system processes. Portable Windhawk can't do this.
+2. Turn on **Settings > Font > Change title bar text**.
+3. Sign out and back in, or restart DWM, so it loads the mod.
+
+Apps that draw their own title bar, such as browsers and many modern apps, use
+their own font there. With **Change everything** on, the mod already changes
+those where the app uses GDI or system DirectWrite.
 
 ## Screenshots
 
@@ -131,19 +158,24 @@ with Change More Fonts paused.
 
 ## Refresh the text
 
-Restart the affected app if it still shows the old font. Signing out and back
+With **Rendering > Refresh open windows** on, the mod asks open windows to
+reload their fonts when it starts, stops, or its settings change. Classic
+windows and the taskbar usually update right away. Restart the affected app if
+it still shows the old font. Signing out and back
 in refreshes Start and other shell processes. Restarting also helps if text
 is clipped because the app measured it with a cached font. Turning the mod
 off and restarting the affected app restores its usual font.
 
-The mod runs in 64-bit processes on Windows 11 and changes fonts in memory.
-It leaves font files and the registry alone, so turning it off restores every
-app after a restart. 32-bit apps keep their fonts.
+The mod runs in 32-bit and 64-bit processes on Windows 11 and changes fonts
+in memory. It leaves font files and the registry alone, so turning it off
+restores every app after a restart.
 
 ## Font didn't change?
 
 Copy the family name from **Windows Settings > Personalization > Fonts** and
-save the mod settings again after installing a font. If only some text changes,
+save the mod settings again after installing a font. If the name has a typo,
+the mod's log suggests the closest installed family, such as
+`Did you mean 'Zen Maru Gothic'?`. If only some text changes,
 open the mod's logs in Windhawk. Look for the requested family and the GDI and
 DirectWrite status for the affected process. If the log shows the expected
 family and an active renderer, reopen the affected app to refresh existing text.
@@ -161,9 +193,15 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
   - FontWeight: 0
     $name: Font weight
     $description: Use 0 to keep the requested weight, or enter a value from 100 to 900. 400 is Regular and 500 is Medium.
+  - FontSize: 100
+    $name: Text size (%)
+    $description: Scale text that switches to your font, from 50 to 200. 100 keeps the size each app asks for. Larger text can clip in the taskbar and Start.
   - ChangeEverything: false
     $name: Change everything
-    $description: Use the font in every app, not only Explorer, the taskbar, Start, Search, and Settings. Reopen apps to see the change. Applies to 64-bit desktop apps. Console programs and Windows background processes are skipped.
+    $description: Use the font in every app, not only Explorer, the taskbar, Start, Search, and Settings. Applies to desktop apps. Console programs and Windows background processes are skipped.
+  - ChangeTitleBars: false
+    $name: Change title bar text
+    $description: Use the font for window title bars too. Windows draws them in dwm.exe, so this needs Windhawk's advanced setting that allows injecting into system processes. Not available in portable Windhawk.
   - ForceBaseWeight: false
     $name: Use the chosen weight for bold text too
     $description: Applies when you set a weight. Some controls set their own weight after choosing a font.
@@ -181,6 +219,9 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
   - DisableDirectWrite: false
     $name: Disable DirectWrite replacement
     $description: Use the app's original fonts for DirectWrite text, including most XAML controls.
+  - RefreshWindows: true
+    $name: Refresh open windows
+    $description: Ask open windows to reload their fonts when the mod starts, stops, or its settings change. Classic windows and the taskbar usually update right away. Turn off if a window flickers.
   $name: Rendering
 - Exclusions:
   - ReplaceAllFonts: false
@@ -246,6 +287,7 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
 #include <atomic>
 #include <climits>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
@@ -371,7 +413,10 @@ struct Settings {
     std::wstring fontFamily = kDefaultFamily;
     std::wstring processFontFamily;
     int fontWeight = 0;
+    // Percentage applied to text that switches to a replacement family.
+    int fontScale = 100;
     bool forceBaseWeight = false;
+    bool refreshWindows = true;
     bool disableMod = false;
     bool disableGdi = false;
     bool disableGdiDrawing = false;
@@ -569,6 +614,9 @@ constexpr const wchar_t* kShellProcesses[] = {
     L"systemsettings.exe",
 };
 
+// Draws window title bars. Runs only with Change title bar text on.
+constexpr wchar_t kTitleBarProcess[] = L"dwm.exe";
+
 // Windows processes that draw no app text. Change everything skips them.
 constexpr const wchar_t* kBackgroundProcesses[] = {
     L"audiodg.exe",          L"backgroundtaskhost.exe",
@@ -641,6 +689,11 @@ bool ShouldRunInProcess(std::wstring_view processName) {
     }
     if (IsNamedProcess(processName, kShellProcesses)) {
         return true;
+    }
+    // DWM draws the title bars of most windows. Changing its text is a
+    // separate choice because it reaches every window on the desktop.
+    if (EqualsCI(processName, kTitleBarProcess)) {
+        return Wh_GetIntSetting(L"General.ChangeTitleBars") != 0;
     }
     return Wh_GetIntSetting(L"General.ChangeEverything") != 0 &&
            !IsNamedProcess(processName, kBackgroundProcesses) && !IsConsoleProcess();
@@ -927,9 +980,9 @@ DWRITE_FONT_WEIGHT ChooseDWriteWeight(DWRITE_FONT_WEIGHT originalWeight,
 
 void LogInitInfo(const Runtime& rt, const std::wstring& processName) {
     Wh_Log(L"Change More Fonts in %s", processName.c_str());
-    Wh_Log(L"Requested family='%s' weight=%d forceBaseWeight=%d",
+    Wh_Log(L"Requested family='%s' weight=%d forceBaseWeight=%d size=%d%%",
            rt.defaultFont.family.c_str(), rt.settings.fontWeight,
-           rt.settings.forceBaseWeight ? 1 : 0);
+           rt.settings.forceBaseWeight ? 1 : 0, rt.settings.fontScale);
     Wh_Log(L"DirectWrite family='%s' active=%d", rt.defaultFont.dwFamily.c_str(),
            rt.dwValid && !rt.settings.disableMod && !rt.settings.disableDirectWrite);
     Wh_Log(L"GDI regular face='%s' bold face='%s' active=%d",
@@ -943,8 +996,9 @@ void LogInitInfo(const Runtime& rt, const std::wstring& processName) {
                rule.replacement.dwFamily.c_str());
     }
     Wh_Log(
-        L"Known limits: DWM title bars, WebView2 content and layout ranges "
-        L"with custom font collections lacking the target family.");
+        L"Known limits: WebView2 content and layout ranges with custom font "
+        L"collections lacking the target family. Window title bars change "
+        L"only with Change title bar text on.");
 }
 
 // ---------------------------------------------------------------------------
@@ -1244,6 +1298,72 @@ bool ResolveDWriteFamily(ReplacementFont& target, IDWriteFontCollection* collect
 }
 
 // ---------------------------------------------------------------------------
+// Family name suggestions
+// ---------------------------------------------------------------------------
+
+// Case-insensitive edit distance, capped to keep the search cheap.
+size_t FamilyNameDistance(std::wstring_view a, std::wstring_view b, size_t limit) {
+    if ((a.size() > b.size() ? a.size() - b.size() : b.size() - a.size()) > limit) {
+        return limit + 1;
+    }
+    std::vector<size_t> previous(b.size() + 1), current(b.size() + 1);
+    for (size_t j = 0; j <= b.size(); j++) {
+        previous[j] = j;
+    }
+    for (size_t i = 1; i <= a.size(); i++) {
+        current[0] = i;
+        size_t rowMin = current[0];
+        for (size_t j = 1; j <= b.size(); j++) {
+            size_t cost = towlower(a[i - 1]) == towlower(b[j - 1]) ? 0 : 1;
+            current[j] = std::min({previous[j] + 1, current[j - 1] + 1,
+                                   previous[j - 1] + cost});
+            rowMin = std::min(rowMin, current[j]);
+        }
+        if (rowMin > limit) {
+            return limit + 1;
+        }
+        std::swap(previous, current);
+    }
+    return previous[b.size()];
+}
+
+// Finds the installed family closest to a name that didn't resolve, such as
+// "Zen Maru Gothic" for "zen maru gothik" or "Cascadia Code" for "Cascadia".
+std::wstring SuggestFamily(const std::wstring& requested, const GdiFontCatalog& catalog,
+                           IDWriteFontCollection* collection) {
+    std::vector<std::wstring> names;
+    for (const auto& [lower, candidate] : catalog.candidates) {
+        names.push_back(candidate.name);
+    }
+    if (collection) {
+        UINT32 count = collection->GetFontFamilyCount();
+        for (UINT32 i = 0; i < count; i++) {
+            ComPtr<IDWriteFontFamily> family;
+            if (SUCCEEDED(collection->GetFontFamily(i, family.GetAddressOf()))) {
+                auto name = GetFamilyName(family.Get());
+                if (!name.empty()) {
+                    names.push_back(std::move(name));
+                }
+            }
+        }
+    }
+    const size_t limit = std::max<size_t>(2, requested.size() / 4);
+    std::wstring best;
+    size_t bestScore = SIZE_MAX;
+    for (const auto& name : names) {
+        // Prefer a family that starts with the request, then the shortest.
+        size_t score = requested.size() >= 3 && StartsWithCI(name, requested)
+                           ? name.size() - requested.size()
+                           : (FamilyNameDistance(requested, name, limit) + 1) * 100;
+        if (score <= limit * 100 + 100 && score < bestScore) {
+            best = name;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
+// ---------------------------------------------------------------------------
 // Settings and runtime construction
 // ---------------------------------------------------------------------------
 
@@ -1255,6 +1375,10 @@ std::wstring FirstFontFamily(std::wstring_view value) {
 
 int NormalizeFontWeight(int weight) {
     return weight == 0 ? 0 : std::clamp(weight, 100, 900);
+}
+
+int NormalizeFontScale(int scale) {
+    return scale <= 0 ? 100 : std::clamp(scale, 50, 200);
 }
 
 void ApplyProcessOverride(Settings& settings, std::wstring_view processName) {
@@ -1279,6 +1403,7 @@ Settings LoadSettings(std::wstring_view processName) {
         settings.fontFamily = std::move(family);
     }
     settings.fontWeight = NormalizeFontWeight(Wh_GetIntSetting(L"General.FontWeight"));
+    settings.fontScale = NormalizeFontScale(Wh_GetIntSetting(L"General.FontSize"));
     settings.forceBaseWeight =
         Wh_GetIntSetting(L"General.ForceBaseWeight") != 0;
     settings.disableMod = Wh_GetIntSetting(L"General.DisableMod") != 0;
@@ -1288,6 +1413,7 @@ Settings LoadSettings(std::wstring_view processName) {
         Wh_GetIntSetting(L"Rendering.DisableGdiDrawing") != 0;
     settings.disableDirectWrite =
         Wh_GetIntSetting(L"Rendering.DisableDirectWrite") != 0;
+    settings.refreshWindows = Wh_GetIntSetting(L"Rendering.RefreshWindows") != 0;
 
     settings.replaceAllFonts =
         Wh_GetIntSetting(L"Exclusions.ReplaceAllFonts") != 0;
@@ -1360,6 +1486,13 @@ std::shared_ptr<Runtime> BuildRuntime(Settings settings, bool refreshFonts) {
             }
             runtime->dwValid |= ResolveDWriteFamily(font, collection.Get(),
                                                    runtime->settings.fontWeight);
+            if (GdiFaceForWeight(font, FW_NORMAL).empty() && font.dwFamily.empty()) {
+                auto suggestion = SuggestFamily(family, catalog, collection.Get());
+                if (!suggestion.empty() && !EqualsCI(suggestion, family)) {
+                    Wh_Log(L"Font family '%s' isn't installed. Did you mean '%s'?",
+                           family.c_str(), suggestion.c_str());
+                }
+            }
         }
         return font;
     };
@@ -1432,11 +1565,22 @@ CreateFontA_t g_origCreateFontA = nullptr;
 DrawTextW_t g_origDrawTextW = nullptr;
 DrawTextExW_t g_origDrawTextExW = nullptr;
 
+// Scales a GDI height or width, keeping its sign and a nonzero result.
+int ScaleFontDimension(int value, int scale) {
+    if (!value || scale == 100) {
+        return value;
+    }
+    int scaled = MulDiv(value, scale, 100);
+    return scaled ? scaled : (value > 0 ? 1 : -1);
+}
+
 void ApplyGdiFaceDecision(const Runtime& rt,
                           const std::wstring& face,
                           BYTE charset,
                           bool fixedPitch,
                           int& weight,
+                          int& height,
+                          int& width,
                           std::wstring& newFace,
                           bool& changed,
                           bool latePass = false) {
@@ -1466,6 +1610,18 @@ void ApplyGdiFaceDecision(const Runtime& rt,
         weight = newWeight;
         changed = true;
     }
+    // Size applies when a font is created from another family. A font
+    // derived from an existing replacement already has the scaled size, and
+    // fonts selected before the mod loaded keep theirs while drawing.
+    if (!latePass && rt.settings.fontScale != 100 && !IsTargetFamily(lower, *font)) {
+        int newHeight = ScaleFontDimension(height, rt.settings.fontScale);
+        int newWidth = ScaleFontDimension(width, rt.settings.fontScale);
+        if (newHeight != height || newWidth != width) {
+            height = newHeight;
+            width = newWidth;
+            changed = true;
+        }
+    }
 }
 
 bool ApplyToLogFontW(const Runtime& rt, LOGFONTW* logFont, bool latePass = false) {
@@ -1475,11 +1631,13 @@ bool ApplyToLogFontW(const Runtime& rt, LOGFONTW* logFont, bool latePass = false
     std::wstring face(logFont->lfFaceName,
                       wcsnlen(logFont->lfFaceName, LF_FACESIZE));
     int weight = logFont->lfWeight;
+    int height = logFont->lfHeight;
+    int width = logFont->lfWidth;
     std::wstring newFace;
     bool changed = false;
     ApplyGdiFaceDecision(rt, face, logFont->lfCharSet,
                          (logFont->lfPitchAndFamily & FIXED_PITCH) != 0, weight,
-                         newFace, changed, latePass);
+                         height, width, newFace, changed, latePass);
     if (!changed) {
         return false;
     }
@@ -1487,6 +1645,8 @@ bool ApplyToLogFontW(const Runtime& rt, LOGFONTW* logFont, bool latePass = false
         wcsncpy_s(logFont->lfFaceName, newFace.c_str(), _TRUNCATE);
     }
     logFont->lfWeight = weight;
+    logFont->lfHeight = height;
+    logFont->lfWidth = width;
     return true;
 }
 
@@ -1612,6 +1772,8 @@ void ApplyToLogFontA(const Runtime& rt, LOGFONTA* logFont) {
         strncpy_s(logFont->lfFaceName, face, _TRUNCATE);
     }
     logFont->lfWeight = wide.lfWeight;
+    logFont->lfHeight = wide.lfHeight;
+    logFont->lfWidth = wide.lfWidth;
 }
 
 HFONT WINAPI CreateFontIndirectW_Hook(const LOGFONTW* logFont) {
@@ -1741,11 +1903,13 @@ HFONT WINAPI CreateFontW_Hook(int height,
         std::wstring face = faceName;
         std::wstring newFace;
         int newWeight = weight;
+        int newHeight = height;
+        int newWidth = width;
         bool changed = false;
         InternalScope scope;
         ApplyGdiFaceDecision(*rt, face, static_cast<BYTE>(charset),
                              (pitchAndFamily & FIXED_PITCH) != 0, newWeight,
-                             newFace, changed);
+                             newHeight, newWidth, newFace, changed);
         if (!changed) {
             return g_origCreateFontW(height, width, escapement, orientation,
                                      weight, italic, underline, strikeOut,
@@ -1753,7 +1917,7 @@ HFONT WINAPI CreateFontW_Hook(int height,
                                      quality, pitchAndFamily, faceName);
         }
         return g_origCreateFontW(
-            height, width, escapement, orientation, newWeight, italic,
+            newHeight, newWidth, escapement, orientation, newWeight, italic,
             underline, strikeOut, charset, outPrecision, clipPrecision, quality,
             pitchAndFamily, newFace.empty() ? faceName : newFace.c_str());
     } catch (...) {
@@ -1809,11 +1973,13 @@ HFONT WINAPI CreateFontA_Hook(int height,
 
         std::wstring newFace;
         int newWeight = weight;
+        int newHeight = height;
+        int newWidth = width;
         bool changed = false;
         InternalScope scope;
         ApplyGdiFaceDecision(*rt, face, static_cast<BYTE>(charset),
                              (pitchAndFamily & FIXED_PITCH) != 0, newWeight,
-                             newFace, changed);
+                             newHeight, newWidth, newFace, changed);
         char ansiFace[LF_FACESIZE] = {};
         if (!changed || (!newFace.empty() &&
                          !ConvertGdiFaceToAnsi(newFace.c_str(), ansiFace))) {
@@ -1824,7 +1990,7 @@ HFONT WINAPI CreateFontA_Hook(int height,
         }
 
         return g_origCreateFontA(
-            height, width, escapement, orientation, newWeight, italic,
+            newHeight, newWidth, escapement, orientation, newWeight, italic,
             underline, strikeOut, charset, outPrecision, clipPrecision, quality,
             pitchAndFamily, newFace.empty() ? faceName : ansiFace);
     } catch (...) {
@@ -1881,6 +2047,10 @@ SetFontFamilyName_t g_origSetFontFamilyName = nullptr;
 struct DWriteReplacement {
     const ReplacementFont* font = nullptr;
     int namedWeight = 0;
+    // Size factor for text switching from another family. A request that
+    // already names the replacement keeps its size, so derived formats and
+    // fallback for replaced formats aren't scaled twice.
+    float scale = 1.0f;
 };
 
 DWriteReplacement SelectDWriteReplacement(std::wstring_view family,
@@ -1914,7 +2084,10 @@ DWriteReplacement SelectDWriteReplacement(std::wstring_view family,
                           font != &rt.defaultFont)) {
         return {};
     }
-    return {font, NamedFontWeight(lower)};
+    float scale = rt.settings.fontScale != 100 && !IsTargetFamily(lower, *font)
+                      ? rt.settings.fontScale / 100.0f
+                      : 1.0f;
+    return {font, NamedFontWeight(lower), scale};
 }
 
 std::shared_ptr<const Runtime> GetDirectWriteRuntime(PCWSTR family) {
@@ -1992,7 +2165,7 @@ CreateTextFormat_Hook(IDWriteFactory* self,
     }
     try {
         auto rt = GetDirectWriteRuntime(familyName);
-        const auto [font, namedWeight] =
+        const auto [font, namedWeight, scale] =
             rt ? SelectDWriteReplacement(familyName, *rt) : DWriteReplacement{};
         if (!font) {
             return g_origCreateTextFormat(self, familyName, collection, weight,
@@ -2006,7 +2179,7 @@ CreateTextFormat_Hook(IDWriteFactory* self,
             SelectDWriteCollection(collection, font->dwFamily.c_str());
         HRESULT hr = g_origCreateTextFormat(self, font->dwFamily.c_str(),
                                             targetCollection, newWeight, style,
-                                            stretch, size, locale, textFormat);
+                                            stretch, size * scale, locale, textFormat);
         if (SUCCEEDED(hr)) {
             if (!g_loggedDwSuccess) {
                 g_loggedDwSuccess = true;
@@ -2048,7 +2221,7 @@ CreateTextFormat6_Hook(IDWriteFactory6* self,
     }
     try {
         auto rt = GetDirectWriteRuntime(familyName);
-        const auto [font, namedWeight] =
+        const auto [font, namedWeight, scale] =
             rt ? SelectDWriteReplacement(familyName, *rt) : DWriteReplacement{};
         if (!font) {
             return g_origCreateTextFormat6(self, familyName, collection,
@@ -2063,7 +2236,7 @@ CreateTextFormat6_Hook(IDWriteFactory6* self,
             SelectDWriteCollection(collection, font->dwFamily.c_str());
         HRESULT hr = g_origCreateTextFormat6(
             self, font->dwFamily.c_str(), targetCollection, axes.data(),
-            static_cast<UINT32>(axes.size()), size, locale, textFormat);
+            static_cast<UINT32>(axes.size()), size * scale, locale, textFormat);
         if (SUCCEEDED(hr)) {
             return hr;
         }
@@ -2109,7 +2282,7 @@ HRESULT STDMETHODCALLTYPE MapCharacters_Hook(
     FLOAT* scale) {
     try {
         auto rt = GetDirectWriteRuntime(family);
-        const auto [font, namedWeight] =
+        const auto [font, namedWeight, sizeScale] =
             rt ? SelectDWriteReplacement(family, *rt, true) : DWriteReplacement{};
         if (font && length && mappedLength && mappedFont && scale) {
             InternalScope scope;
@@ -2130,7 +2303,9 @@ HRESULT STDMETHODCALLTYPE MapCharacters_Hook(
                     if (IsTargetFamily(name, *font)) {
                         LogMappedFamily(family, name);
                         *mappedLength = candidateLength;
-                        *scale = candidateScale;
+                        // DirectWrite applies this factor to the run's size,
+                        // which also covers XAML text that only uses fallback.
+                        *scale = candidateScale * sizeScale;
                         *mappedFont = candidate.Detach();
                         return S_OK;
                     }
@@ -2153,7 +2328,7 @@ HRESULT STDMETHODCALLTYPE MapCharacters1_Hook(
     IDWriteFontFace5** mappedFace) {
     try {
         auto rt = GetDirectWriteRuntime(family);
-        const auto [font, namedWeight] =
+        const auto [font, namedWeight, sizeScale] =
             rt ? SelectDWriteReplacement(family, *rt, true) : DWriteReplacement{};
         if (font && length && (!axisCount || axisValues) && mappedLength &&
             mappedFace && scale) {
@@ -2175,7 +2350,9 @@ HRESULT STDMETHODCALLTYPE MapCharacters1_Hook(
                     if (IsTargetFamily(name, *font)) {
                         LogMappedFamily(family, name);
                         *mappedLength = candidateLength;
-                        *scale = candidateScale;
+                        // DirectWrite applies this factor to the run's size,
+                        // which also covers XAML text that only uses fallback.
+                        *scale = candidateScale * sizeScale;
                         *mappedFace = candidate.Detach();
                         return S_OK;
                     }
@@ -2219,11 +2396,57 @@ void ApplyLayoutWeight(IDWriteTextLayout* layout, DWRITE_TEXT_RANGE range,
     }
 }
 
+struct LayoutSizeRun {
+    DWRITE_TEXT_RANGE range;
+    FLOAT size;
+};
+
+// Returns the scaled size of each run in the range whose family isn't
+// already a replacement. Read before the family changes.
+std::vector<LayoutSizeRun> CollectLayoutSizes(IDWriteTextLayout* layout,
+                                              DWRITE_TEXT_RANGE range,
+                                              const ReplacementFont& font,
+                                              float scale) {
+    std::vector<LayoutSizeRun> runs;
+    if (scale == 1.0f) {
+        return runs;
+    }
+    const UINT64 end = static_cast<UINT64>(range.startPosition) + range.length;
+    std::wstring name;
+    for (UINT64 position = range.startPosition; position < end;) {
+        const auto start = static_cast<UINT32>(position);
+        FLOAT size = 0.0f;
+        UINT32 nameLength = 0;
+        DWRITE_TEXT_RANGE sizeRun{};
+        DWRITE_TEXT_RANGE familyRun{};
+        if (FAILED(layout->GetFontSize(start, &size, &sizeRun)) ||
+            FAILED(layout->GetFontFamilyNameLength(start, &nameLength, &familyRun))) {
+            return {};
+        }
+        name.assign(nameLength + 1, L'\0');
+        if (FAILED(layout->GetFontFamilyName(start, name.data(), nameLength + 1))) {
+            return {};
+        }
+        name.resize(nameLength);
+        UINT64 next = std::min({end,
+                                static_cast<UINT64>(sizeRun.startPosition) + sizeRun.length,
+                                static_cast<UINT64>(familyRun.startPosition) + familyRun.length});
+        if (next <= position) {
+            return {};
+        }
+        if (!IsTargetFamily(name, font)) {
+            runs.push_back({{start, static_cast<UINT32>(next - position)}, size * scale});
+        }
+        position = next;
+    }
+    return runs;
+}
+
 HRESULT STDMETHODCALLTYPE SetFontFamilyName_Hook(
     IDWriteTextLayout* self, const WCHAR* family, DWRITE_TEXT_RANGE range) {
     try {
         auto rt = GetDirectWriteRuntime(family);
-        const auto [font, namedWeight] =
+        const auto [font, namedWeight, scale] =
             rt ? SelectDWriteReplacement(family, *rt) : DWriteReplacement{};
         if (font && range.length) {
             // Check every collection used by the affected text range before
@@ -2248,8 +2471,12 @@ HRESULT STDMETHODCALLTYPE SetFontFamilyName_Hook(
             }
             if (position >= end) {
                 InternalScope scope;
+                auto sizes = CollectLayoutSizes(self, range, *font, scale);
                 HRESULT hr = g_origSetFontFamilyName(self, font->dwFamily.c_str(), range);
                 if (SUCCEEDED(hr)) {
+                    for (const auto& run : sizes) {
+                        self->SetFontSize(run.size, run.range);
+                    }
                     ApplyLayoutWeight(self, range, namedWeight, *rt);
                     if (!g_loggedDwLayout.exchange(true, std::memory_order_relaxed)) {
                         Wh_Log(L"DirectWrite set a layout range from '%s' to '%s'",
@@ -2455,6 +2682,74 @@ bool CreateDWriteFactory() {
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// Refreshing open windows
+// ---------------------------------------------------------------------------
+
+std::atomic<bool> g_refreshWindows{false};
+
+using GetWindowThreadProcessId_t = decltype(&GetWindowThreadProcessId);
+
+struct WindowCollector {
+    DWORD processId;
+    GetWindowThreadProcessId_t getWindowProcess;
+    std::vector<HWND> windows;
+};
+
+BOOL CALLBACK CollectProcessWindow(HWND window, LPARAM param) {
+    auto& collector = *reinterpret_cast<WindowCollector*>(param);
+    DWORD owner = 0;
+    collector.getWindowProcess(window, &owner);
+    if (owner == collector.processId) {
+        collector.windows.push_back(window);
+    }
+    return TRUE;
+}
+
+// Sends the notifications Windows sends when the user changes text metrics,
+// so open windows create their fonts again through the hooks. Windows drops
+// WM_SETTINGCHANGE unless it is sent synchronously, so it goes out with a short
+// timeout that skips hung windows; WM_FONTCHANGE is sent without waiting.
+// user32 functions are looked up here, keeping user32.dll out of processes the
+// mod skips.
+void RefreshOpenWindows() {
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    if (!user32) {
+        return;
+    }
+    auto enumWindows = reinterpret_cast<decltype(&EnumWindows)>(
+        GetProcAddress(user32, "EnumWindows"));
+    auto getWindowProcess = reinterpret_cast<GetWindowThreadProcessId_t>(
+        GetProcAddress(user32, "GetWindowThreadProcessId"));
+    auto sendTimeout = reinterpret_cast<decltype(&SendMessageTimeoutW)>(
+        GetProcAddress(user32, "SendMessageTimeoutW"));
+    auto sendNotify = reinterpret_cast<decltype(&SendNotifyMessageW)>(
+        GetProcAddress(user32, "SendNotifyMessageW"));
+    if (!enumWindows || !getWindowProcess || !sendTimeout || !sendNotify) {
+        return;
+    }
+    constexpr UINT kSendFlags = SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT;
+    constexpr UINT kSendTimeoutMs = 200;
+    try {
+        WindowCollector collector{GetCurrentProcessId(), getWindowProcess, {}};
+        enumWindows(CollectProcessWindow, reinterpret_cast<LPARAM>(&collector));
+        for (HWND window : collector.windows) {
+            DWORD_PTR result = 0;
+            sendTimeout(window, WM_SETTINGCHANGE, SPI_SETNONCLIENTMETRICS, 0,
+                        kSendFlags, kSendTimeoutMs, &result);
+            sendTimeout(window, WM_SETTINGCHANGE, SPI_SETICONTITLELOGFONT, 0,
+                        kSendFlags, kSendTimeoutMs, &result);
+            sendNotify(window, WM_FONTCHANGE, 0, 0);
+        }
+        if (!collector.windows.empty()) {
+            Wh_Log(L"Asked %zu open windows to reload their fonts",
+                   collector.windows.size());
+        }
+    } catch (...) {
+        // A refresh is a convenience. Skip it if memory runs out.
+    }
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -2481,6 +2776,7 @@ BOOL Wh_ModInit() {
             Wh_Log(L"Font replacement is off in '%s'", processName.c_str());
             return FALSE;
         }
+        g_refreshWindows = settings.refreshWindows;
         if (!settings.disableDirectWrite) {
             CreateDWriteFactory();
         }
@@ -2508,21 +2804,37 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+// Runs once the hooks are active. A process that was already running when
+// the mod was turned on gets its open windows refreshed; a new process has
+// none yet.
+void Wh_ModAfterInit() {
+    if (g_refreshWindows && GetRuntimeSnapshot()) {
+        RefreshOpenWindows();
+    }
+}
+
 void Wh_ModSettingsChanged() {
     Wh_Log(L"Settings changed; rebuilding runtime");
     auto processName = GetProcessBaseName();
+    g_refreshWindows = Wh_GetIntSetting(L"Rendering.RefreshWindows") != 0;
     std::shared_ptr<Runtime> runtime;
     try {
         if (!ShouldRunInProcess(processName)) {
             PublishRuntime(nullptr);
             Wh_Log(L"'%s' is outside the mod's apps; fonts stay unchanged",
                    processName.c_str());
+            if (g_refreshWindows) {
+                RefreshOpenWindows();
+            }
             return;
         }
         auto settings = LoadSettings(processName);
         if (settings.disableMod) {
             PublishRuntime(nullptr);
             Wh_Log(L"Font replacement is off in '%s'", processName.c_str());
+            if (g_refreshWindows) {
+                RefreshOpenWindows();
+            }
             return;
         }
         if (!settings.disableDirectWrite && !g_dwFactory) {
@@ -2546,16 +2858,24 @@ void Wh_ModSettingsChanged() {
         !Wh_ApplyHookOperations()) {
         Wh_Log(L"Failed to apply newly installed font hooks");
     }
-    Wh_Log(
-        L"Settings applied. Existing UI text may keep the old font until "
-        L"the target process recreates it; restart Explorer for a full "
-        L"refresh.");
+    if (g_refreshWindows) {
+        RefreshOpenWindows();
+    } else {
+        Wh_Log(
+            L"Settings applied. Existing text may keep the old font until the "
+            L"app creates it again; reopen the app for a full refresh.");
+    }
 }
 
 void Wh_ModUninit() {
     PublishRuntime(nullptr);
     g_gdiHooksInstalled = false;
     g_dwHooksInstalled = false;
+    // Windhawk has removed the hooks, so refreshed windows get their
+    // original fonts back.
+    if (g_refreshWindows) {
+        RefreshOpenWindows();
+    }
     if (g_dwFactory) {
         g_dwFactory->Release();
         g_dwFactory = nullptr;
