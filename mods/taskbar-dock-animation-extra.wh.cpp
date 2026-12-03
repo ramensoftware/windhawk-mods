@@ -1261,6 +1261,7 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
         if (element.ActualWidth() <= 1.0 || element.ActualHeight() <= 1.0) return false;
 
         if (g_alertingButtons.contains(winrt::get_abi(element))) {
+            Wh_Log(L"DockAnim: attnSignal=1 (alertingBtn) el=%p", winrt::get_abi(element));
             return true;
         }
 
@@ -1289,6 +1290,7 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
                         if (!group) continue;
                         if (auto state = group.CurrentState()) {
                             if (IsAttentionVisualStateName(state.Name())) {
+                                Wh_Log(L"DockAnim: attnSignal=1 (state) cur=%p", winrt::get_abi(cur.fe));
                                 return true;
                             }
                         }
@@ -1299,18 +1301,22 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
             if (cur.fe.ActualWidth() >= 18.0 && cur.fe.ActualHeight() >= 18.0) {
                 if (auto border = cur.fe.try_as<Controls::Border>()) {
                     if (IsAttentionBrush(border.Background())) {
+                        Wh_Log(L"DockAnim: attnSignal=1 (brush) cur=%p", winrt::get_abi(cur.fe));
                         return true;
                     }
                 } else if (auto panel = cur.fe.try_as<Controls::Panel>()) {
                     if (IsAttentionBrush(panel.Background())) {
+                        Wh_Log(L"DockAnim: attnSignal=1 (alertingBtn) el=%p", winrt::get_abi(element));
                         return true;
                     }
                 } else if (auto shape = cur.fe.try_as<Shapes::Shape>()) {
                     if (IsAttentionBrush(shape.Fill())) {
+                        Wh_Log(L"DockAnim: attnSignal=1 (alertingBtn) el=%p", winrt::get_abi(element));
                         return true;
                     }
                 } else if (auto ctrl = cur.fe.try_as<Controls::Control>()) {
                     if (IsAttentionBrush(ctrl.Background())) {
+                        Wh_Log(L"DockAnim: attnSignal=1 (alertingBtn) el=%p", winrt::get_abi(element));
                         return true;
                     }
                 }
@@ -2102,6 +2108,8 @@ int WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis, bool useTransitio
                 }
             }
         }
+
+        Wh_Log(L"DockAnim: updateStates btn=%p attn=%d", pThis, (int)attentionNow);
 
         void* btnKey = winrt::get_abi(btnEl);
         if (attentionNow) {
