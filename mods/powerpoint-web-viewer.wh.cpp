@@ -15,10 +15,11 @@
 # PowerPoint Web Viewer
 **Version 2.0.1.0 (Build 12)** | **Languages:** English & Tiếng Việt
 
-<!-- TODO: Replace with your hosted screenshot URL on i.imgur.com or raw.githubusercontent.com before submitting PR -->
-<!-- ![PowerPoint Web Viewer Demo](https://raw.githubusercontent.com/caotu2005/...) -->
+![PowerPoint Web Viewer Demo](https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/powerpointwebviewer/demopp.png)
 
----
+PowerPoint Web Viewer Demo
+
+------------------------------
 
 ## English
 
@@ -32,7 +33,7 @@ with 0ms DWM cloak on close/minimize, Backstage View auto-hide, event-driven COM
 Windows 10/11 restore-animation sync.
 
 ### Network Access & Security Disclosure
-- **Which hosts are contacted:** Only `http://` and `https://` URLs placed inside a slide shape whose name or text starts with `WEBVIEW:`. By default (**`urlAccessPolicy = localOnly`**), **only local loopback addresses (`localhost`, `127.0.0.1`, `[::1]`) are allowed**, so opening presentations from other people will not contact external servers. You can change this in Mod Settings to an explicit host **allowlist**, **all HTTP/HTTPS hosts**, or **disabled**.
+- **Which hosts are contacted:** Whatever `http://` or `https://` URL is placed inside a slide shape whose name or text starts with `WEBVIEW:` (there is no fixed host). By default (**`urlAccessPolicy = all`**), all `http://` and `https://` hosts are allowed — including in presentations received from others. You can restrict this in Mod Settings to **Localhost only (`localOnly`)**, **Localhost + Allowed hosts (`allowlist`)**, or **Disabled (`disabled`)**.
 - **What is sent and received:** Standard browser HTTP/HTTPS requests (IP address, User-Agent, and cookies stored in the mod's per-user browser profile inside Windhawk's mod storage folder). Pages are rendered over the slide with JavaScript enabled.
 - **When requests happen:** Automatically without an additional prompt as soon as a slide containing an allowed `WEBVIEW:` shape becomes the active slide in Normal View or Slide Show while PowerPoint is in the foreground (applies to any opened presentation whose URL matches your configured policy).
 - **How to turn it off:** Set **URL access policy** to **Disabled** in Mod Settings, or press **`Ctrl + Alt + W`** (registered only while PowerPoint is in the foreground; can be disabled in Settings) to temporarily pause overlays.
@@ -46,7 +47,7 @@ Windows 10/11 restore-animation sync.
 2. Set the target URL using either method (`http://` is auto-added for `localhost` / local IPs, `https://` for domains):
    - **Direct text:** Type `WEBVIEW:localhost:7860` or `WEBVIEW:https://example.com` inside the rectangle.
    - **Selection Pane (`Alt + F10`):** Rename the shape to `WEBVIEW:localhost:7860`.
-3. To load external (non-localhost) sites, add their hostnames to **Allowed hosts** and set **URL access policy** to **Localhost + Allowed hosts** (or **All HTTP/HTTPS hosts**) in Mod Settings.
+3. If you want to restrict which hosts can be loaded (for example when opening presentations from untrusted sources), change **URL access policy** to **Localhost only**, **Localhost + Allowed hosts**, or **Disabled** in Mod Settings.
 4. Press **`Ctrl + Alt + W`** while PowerPoint is focused to temporarily pause/hide overlays when editing the URL or resizing the shape.
 
 ---
@@ -59,7 +60,7 @@ nhân Chromium sẵn có (**Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium
 không viền nếu thiếu WebView2 Runtime hoặc `WebView2Loader.dll`.
 
 ### Quyền truy cập mạng & Bảo mật
-- **Máy chủ được kết nối:** Chỉ kết nối các địa chỉ `http://` hoặc `https://` ghi trong shape có tên hoặc nội dung bắt đầu bằng `WEBVIEW:`. **Mặc định (`localOnly`) chỉ cho phép địa chỉ cục bộ (`localhost`, `127.0.0.1`, `[::1]`)**, tránh việc mở file `.pptx` của người khác tự gửi yêu cầu ra máy chủ bên ngoài. Bạn có thể đổi trong Cài đặt sang danh sách tên miền cho phép (`allowlist`), tất cả (`all`), hoặc tắt hẳn (`disabled`).
+- **Máy chủ được kết nối:** Bất kỳ địa chỉ `http://` hoặc `https://` nào ghi trong shape có tên hoặc nội dung bắt đầu bằng `WEBVIEW:` (không cố định máy chủ). **Mặc định (`all`) cho phép tất cả địa chỉ `http://`/`https://`**, kể cả khi mở file `.pptx` của người khác. Bạn có thể giới hạn trong Cài đặt sang chỉ localhost (`localOnly`), danh sách tên miền cho phép (`allowlist`), hoặc tắt hẳn (`disabled`).
 - **Dữ liệu gửi/nhận:** Yêu cầu trình duyệt thông thường (địa chỉ IP, User-Agent và cookie lưu trong thư mục hồ sơ riêng theo từng người dùng Windows trong vùng lưu trữ của Windhawk). Trang web được hiển thị kèm JavaScript đè lên khung slide.
 - **Thời điểm kích hoạt:** Tự động tải không hỏi lại ngay khi slide có shape `WEBVIEW:` hợp lệ trở thành slide hiện tại (ở chế độ Chỉnh sửa hoặc Trình chiếu) khi PowerPoint đang ở cửa sổ nền trước.
 - **Cách tắt:** Chọn **URL access policy = Disabled** trong Cài đặt mod, hoặc nhấn **`Ctrl + Alt + W`** (chỉ đăng ký khi PowerPoint đang focus, có thể tắt phím tắt trong Cài đặt) để tạm ẩn khung.
@@ -72,17 +73,18 @@ không viền nếu thiếu WebView2 Runtime hoặc `WebView2Loader.dll`.
 
 // ==WindhawkModSettings==
 /*
-- urlAccessPolicy: localOnly
+- urlAccessPolicy: all
   $name: URL access policy / Chính sách truy cập URL
   $description: >-
-    Controls which hosts WEBVIEW: shapes are allowed to load. Defaults to
-    local loopback addresses only so opening untrusted presentations cannot
-    contact external servers. / Kiểm soát tên miền được phép tải từ shape
-    WEBVIEW:. Mặc định chỉ cho phép localhost để bảo mật khi mở file ngoài.
+    Controls which hosts WEBVIEW: shapes are allowed to load. Defaults to all
+    HTTP/HTTPS hosts; switch to Localhost only or Allowlist if you open
+    untrusted presentations. / Kiểm soát tên miền được phép tải từ shape
+    WEBVIEW:. Mặc định cho phép tất cả HTTP/HTTPS; có thể giới hạn chỉ localhost
+    hoặc danh sách cho phép.
   $options:
-  - localOnly: Localhost only (recommended) / Chỉ localhost (khuyên dùng)
-  - allowlist: Localhost + Allowed hosts / Localhost + Danh sách cho phép
   - all: All HTTP/HTTPS hosts / Tất cả HTTP/HTTPS
+  - localOnly: Localhost only / Chỉ localhost
+  - allowlist: Localhost + Allowed hosts / Localhost + Danh sách cho phép
   - disabled: Disabled (never load pages) / Tắt hẳn
 - allowedHosts: ""
   $name: Allowed hosts (comma-separated) / Tên miền cho phép (ngăn cách dấu phẩy)
@@ -253,7 +255,7 @@ enum class UrlAccessPolicy {
 };
 
 struct ModSettings {
-    UrlAccessPolicy urlAccessPolicy = UrlAccessPolicy::LocalOnly;
+    UrlAccessPolicy urlAccessPolicy = UrlAccessPolicy::All;
     std::vector<std::wstring> allowedHosts;
     EngineMode engineMode = EngineMode::Auto;
     std::wstring customWebView2LoaderPath;
@@ -571,6 +573,7 @@ enum class DispidSlot : int {
     Pane_ViewType,
     View_Slide,
     View_Zoom,
+    Sel_Type,
     Sel_SlideRange,
     SlideRange_Count,
     SlideRange_Item,
@@ -1084,6 +1087,30 @@ bool IsSafeWebUrl(const std::wstring& url) {
             return false;
         }
     }
+    // Reject incomplete single-label hosts while typing (allow localhost, [::1], or dotted domains/IPs)
+    size_t schemeEnd = url.find(L"://");
+    if (schemeEnd == std::wstring::npos) return false;
+    size_t hostStart = schemeEnd + 3;
+    size_t authorityEnd = url.find_first_of(L"/?#", hostStart);
+    std::wstring authority = (authorityEnd == std::wstring::npos)
+                                 ? url.substr(hostStart)
+                                 : url.substr(hostStart, authorityEnd - hostStart);
+    size_t atPos = authority.rfind(L'@');
+    if (atPos != std::wstring::npos) authority = authority.substr(atPos + 1);
+    if (authority.empty()) return false;
+    std::wstring host = authority;
+    if (host.front() == L'[') {
+        size_t rb = host.find(L']');
+        if (rb == std::wstring::npos) return false;
+        host = host.substr(0, rb + 1);
+    } else {
+        size_t colon = host.find(L':');
+        if (colon != std::wstring::npos) host = host.substr(0, colon);
+    }
+    std::wstring hostLower = ToLowerCopy(host);
+    if (hostLower != L"localhost" && hostLower != L"[::1]" && hostLower.find(L'.') == std::wstring::npos) {
+        return false;
+    }
     return true;
 }
 
@@ -1267,14 +1294,14 @@ void LoadSettings() {
 
     PCWSTR policyStr = Wh_GetStringSetting(L"urlAccessPolicy");
     if (policyStr) {
-        if (wcscmp(policyStr, L"allowlist") == 0) {
+        if (wcscmp(policyStr, L"localOnly") == 0) {
+            s.urlAccessPolicy = UrlAccessPolicy::LocalOnly;
+        } else if (wcscmp(policyStr, L"allowlist") == 0) {
             s.urlAccessPolicy = UrlAccessPolicy::Allowlist;
-        } else if (wcscmp(policyStr, L"all") == 0) {
-            s.urlAccessPolicy = UrlAccessPolicy::All;
         } else if (wcscmp(policyStr, L"disabled") == 0) {
             s.urlAccessPolicy = UrlAccessPolicy::Disabled;
         } else {
-            s.urlAccessPolicy = UrlAccessPolicy::LocalOnly;
+            s.urlAccessPolicy = UrlAccessPolicy::All;
         }
         Wh_FreeStringSetting(policyStr);
     }
@@ -2662,7 +2689,25 @@ void PollPowerPoint() {
             }
         }
 
-        if (!validEditView || !IsWindowVisible(hFrame) || !ShouldKeepVisibleForEditMode(hFrame, &hPopupAbove)) {
+        bool isEditingText = false;
+        if (validEditView && vActiveWin.vt == VT_DISPATCH && vActiveWin.pdispVal) {
+            VARIANT vSelCheck, vSelType;
+            VariantInit(&vSelCheck); VariantInit(&vSelType);
+            AutoWrapCached(DispidSlot::DocWin_Selection, DISPATCH_PROPERTYGET, &vSelCheck, vActiveWin.pdispVal, L"Selection", 0);
+            if (vSelCheck.vt == VT_DISPATCH && vSelCheck.pdispVal) {
+                if (SUCCEEDED(AutoWrapCached(DispidSlot::Sel_Type, DISPATCH_PROPERTYGET, &vSelType, vSelCheck.pdispVal, L"Type", 0)) &&
+                    VariantToLong(vSelType) == 3) {  // ppSelectionText = 3
+                    isEditingText = true;
+                }
+            }
+            VariantClear(&vSelType);
+            VariantClear(&vSelCheck);
+        }
+
+        if (!validEditView || isEditingText || !IsWindowVisible(hFrame) || !ShouldKeepVisibleForEditMode(hFrame, &hPopupAbove)) {
+            if (isEditingText) {
+                g_shapesDirty = true;
+            }
             HideAllOverlays();
         } else {
             RECT rcFrame{};
