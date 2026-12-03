@@ -26,25 +26,34 @@
 /*
 # Taskbar Stacks – App Folders
 
-Keep the apps for a project under one icon on the main Windows 11 taskbar. Open that folder to launch an app or return to its window. You can put the folder between app buttons or keep several folders together beside Start.
+![Office opens above the Windows taskbar and shows Word, Excel, photocraft and PowerPoint](https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/office-opens.gif)
 
-![Office folder to the left of the Start button on the taskbar](https://raw.githubusercontent.com/mamt104/windhawk-mods/94fc1a4a8a3459191976ffa62a93263b4537df9c/taskbar-folders-start.png)
-
-## Create a folder and add apps
-
-1. Right-click **empty space on the main taskbar**. Select **Create folder…**. In **Create a taskbar folder**, enter a name such as **Office** and choose **Save**.
-2. Open the folder and click **+**. Search for an installed app and select it. **Choose from file** also accepts one or more shortcuts or executables (`.lnk`, `.url`, `.appref-ms`, `.exe`).
-3. To add an app already on the taskbar, right-click **that app’s button** and choose **Move to “Office”**. The command uses your own folder name. You can also drag a taskbar app over the folder, pause for the panel to open and drop it inside. Running apps keep their own taskbar buttons.
+Click a folder on the main Windows 11 taskbar to see its apps. Click a tile to launch an app or switch to an open window, depending on your settings.
 
 ## Put the folder where you want it
 
-Under the mod’s **Settings**, choose **Folder position on the taskbar** and save the setting.
+![The Windhawk position menu and the taskbar preview changing together](https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/placement-feedback.gif)
+
+This example illustrates the three positions with icons from the project and the recording. To apply a position to your own taskbar, open the mod’s **Settings**, choose **Folder position on the taskbar** and select **Save settings**.
 
 | Setting | What happens on the main taskbar |
 | --- | --- |
 | **Normal taskbar order** | Drag the folder onto the left half of an app button to place it before the app, or the right half to place it after. Release when the buttons make room. |
 | **Immediately left of Start** | All your folders sit together immediately before Start. |
 | **Immediately right of Start** | The same group sits immediately after Start. |
+
+![Dragging Office along the taskbar in normal taskbar order](https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/office-reorder.gif)
+
+## Create a folder and add apps
+
+1. Right-click **empty space on the main taskbar**. Select **Create folder…**. In **Create a taskbar folder**, enter a name such as **Office** and choose **Save**.
+
+   ![Create folder… in the taskbar context menu](https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/create-command.png)
+
+   *The command added to the taskbar menu, reconstructed from the mod’s English menu entry.*
+
+2. Open the folder and click **+**. Search for an installed app and select it. **Choose from file** also accepts one or more shortcuts or executables (`.lnk`, `.url`, `.appref-ms`, `.exe`).
+3. To add an app already on the taskbar, right-click **that app’s button** and choose **Move to “Office”**. The command uses your own folder name. You can also drag a taskbar app over the folder, pause for the panel to open and drop it inside. Running apps keep their own taskbar buttons.
 
 ## Move shortcuts between the desktop and a folder
 
@@ -53,6 +62,10 @@ Under the mod’s **Settings**, choose **Folder position on the taskbar** and sa
 **From a folder onto the desktop.** Open the folder and drag an app tile to an empty spot on the desktop. Release when **Place shortcut on desktop** appears. After Windows creates the shortcut, the tile leaves the folder. The app stays installed.
 
 ## Find the right command
+
+![The English commands in the context menu of an empty taskbar folder](https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/folder-context.png)
+
+*Right-click menu for an empty folder, reconstructed from the mod’s English menu entries. When you add apps, their names appear below Open folder.*
 
 | Where you click | What you can do |
 | --- | --- |
