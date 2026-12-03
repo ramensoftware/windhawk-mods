@@ -2,7 +2,7 @@
 // @id              parallax-wallpaper-multi-monitor
 // @name            Parallax Wallpaper Multi-Monitor + Effects
 // @description     Mouse-reactive parallax wallpaper with water, smoke and fire effects under the pointer; knows where each monitor sits, so a spanned wallpaper lines up and every screen moves as one
-// @version         1.1.1
+// @version         1.2
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -31,9 +31,9 @@ drawing when the mouse rests.
 - **One canvas**: always.
 - **Separate**: each monitor on its own (see Independent monitors).
 
-One canvas uses the global motion settings on every monitor and turns
-perspective off. Per-monitor rules can still turn a monitor off or give it its
-own image.
+One canvas uses the global motion settings on every monitor, and perspective
+tilts the whole canvas as one panel, so the edges still line up. Per-monitor
+rules can still turn a monitor off or give it its own image.
 
 Turn off the original Parallax Wallpaper mod before using this one.
 
@@ -1185,6 +1185,11 @@ struct Pane : Motion {
     // Span: this pane's cache is cut from the shared canvas at this offset.
     bool spanned = false;
     int canvasWidth = 0, canvasHeight = 0, canvasX = 0, canvasY = 0;
+    // Perspective: the cache also holds this much beyond the travel (one
+    // canvas tilts about its center, so a monitor reads past its own
+    // rectangle), and the tilt turns about this point of the monitor.
+    int padLeft = 0, padTop = 0, padRight = 0, padBottom = 0;
+    double projectionX = 0, projectionY = 0, projectionSize = 1;
     // GPU renderer: Direct2D into a composition swap chain, attached to the
     // window through DirectComposition.
     IDXGISwapChain1* swap = nullptr;
@@ -1432,6 +1437,16 @@ bool UsesPerspective(const Options& options) {
 }
 bool UsesPerspective(const Pane& pane) {
     return UsesPerspective(pane.options);
+}
+// Where the monitor's view starts in its cache: past the perspective padding,
+// at the travel margin plus the current offset.
+double SourceX(const Pane& pane) {
+    return pane.padLeft +
+           (g_smoothRendering ? pane.options.x + pane.x : pane.cropX);
+}
+double SourceY(const Pane& pane) {
+    return pane.padTop +
+           (g_smoothRendering ? pane.options.y + pane.y : pane.cropY);
 }
 bool UsesHdr(const Pane& pane) {
     return g_smoothRendering && g_hdrColorManagement && pane.display.hdr;
@@ -1780,16 +1795,18 @@ void ProcessLoadResults() {
 struct TiltCoefficients {
     double a, b, c, d, p, q;
 };
-TiltCoefficients Tilt(const Pane& pane, double tiltX, double tiltY) {
+// size: the larger side of the surface that tilts (a monitor, or on one
+// canvas the bounding box of every monitor).
+TiltCoefficients Tilt(const Options& options, double size, double tiltX,
+                      double tiltY) {
     constexpr double radians = 3.14159265358979323846 / 180.0;
-    double ry = tiltX * pane.options.perspectiveX * radians;
-    double rx = -tiltY * pane.options.perspectiveY * radians;
+    double ry = tiltX * options.perspectiveX * radians;
+    double rx = -tiltY * options.perspectiveY * radians;
     // At 100% intensity the virtual camera sits one screen size away, which
     // makes the keystone of a few degrees of tilt clearly visible (about 7%
     // of the screen height at 4 degrees) instead of reading as extra
     // translation.
-    double inverseDistance = (pane.options.perspectiveDepth / 100.0) /
-                             std::max(pane.width, pane.height);
+    double inverseDistance = (options.perspectiveDepth / 100.0) / size;
     return {std::cos(ry),
             std::sin(rx) * std::sin(ry),
             0,
@@ -1797,47 +1814,56 @@ TiltCoefficients Tilt(const Pane& pane, double tiltX, double tiltY) {
             -std::sin(ry) * inverseDistance,
             std::sin(rx) * std::cos(ry) * inverseDistance};
 }
+// The point of the tilted plane (relative to its center) that lands on
+// (u, v) after the zoom, relative to the center too. False when none does.
+bool Unproject(const TiltCoefficients& t, double u, double v, double& sx,
+               double& sy) {
+    double aa = t.a - u * t.p, bb = t.b - u * t.q;
+    double cc = t.c - v * t.p, dd = t.d - v * t.q;
+    double determinant = aa * dd - bb * cc;
+    if (std::abs(determinant) < 1e-9)
+        return false;
+    sx = (u * dd - bb * v) / determinant;
+    sy = (aa * v - u * cc) / determinant;
+    return 1 + t.p * sx + t.q * sy > 0;
+}
 // Inverse-projects the viewport corners into the source crop. Positive
 // homogeneous W and a convex quadrilateral make corner containment sufficient
 // for the whole viewport. The travel margin is ignored, which keeps the test
 // valid for any translation. A one-pixel guard avoids sampling the border.
-bool CoversViewport(const Pane& pane, const TiltCoefficients& t, double zoom) {
-    double cx = pane.width * 0.5, cy = pane.height * 0.5;
+bool CoversViewport(double width, double height, const TiltCoefficients& t,
+                    double zoom) {
+    double cx = width * 0.5, cy = height * 0.5;
     double limitX = cx - std::min(1.0, cx * 0.01);
     double limitY = cy - std::min(1.0, cy * 0.01);
     for (int ix = -1; ix <= 1; ix += 2) {
         for (int iy = -1; iy <= 1; iy += 2) {
-            double u = ix * cx / zoom, v = iy * cy / zoom;
-            double aa = t.a - u * t.p, bb = t.b - u * t.q;
-            double cc = t.c - v * t.p, dd = t.d - v * t.q;
-            double determinant = aa * dd - bb * cc;
-            if (std::abs(determinant) < 1e-9)
-                return false;
-            double sx = (u * dd - bb * v) / determinant;
-            double sy = (aa * v - u * cc) / determinant;
-            if (1 + t.p * sx + t.q * sy <= 0 || std::abs(sx) > limitX ||
-                std::abs(sy) > limitY)
+            double sx, sy;
+            if (!Unproject(t, ix * cx / zoom, iy * cy / zoom, sx, sy) ||
+                std::abs(sx) > limitX || std::abs(sy) > limitY)
                 return false;
         }
     }
     return true;
 }
-// Constant zoom that covers the viewport over the whole tilt range, so the
-// image does not visibly zoom in and out while the tilt changes.
-double PerspectiveZoom(const Pane& pane) {
-    if (!UsesPerspective(pane) || !pane.options.perspectiveAutoZoom ||
-        pane.width <= 0 || pane.height <= 0)
+// Constant zoom that covers a width x height surface over the whole tilt
+// range, so the image does not visibly zoom in and out while the tilt
+// changes.
+double PerspectiveZoom(const Options& options, double width, double height) {
+    if (!UsesPerspective(options) || !options.perspectiveAutoZoom ||
+        width <= 0 || height <= 0)
         return 1;
+    double size = std::max(width, height);
     double zoom = 1;
     for (int i = -4; i <= 4; ++i) {
         for (int j = -4; j <= 4; ++j) {
-            TiltCoefficients t = Tilt(pane, i / 4.0, j / 4.0);
-            if (CoversViewport(pane, t, zoom))
+            TiltCoefficients t = Tilt(options, size, i / 4.0, j / 4.0);
+            if (CoversViewport(width, height, t, zoom))
                 continue;
             double low = zoom, high = 8;
             for (int k = 0; k < 24; ++k) {
                 double mid = (low + high) * 0.5;
-                if (CoversViewport(pane, t, mid))
+                if (CoversViewport(width, height, t, mid))
                     high = mid;
                 else
                     low = mid;
@@ -1847,12 +1873,58 @@ double PerspectiveZoom(const Pane& pane) {
     }
     return zoom;
 }
+// One canvas: the whole canvas tilts as one plane about its center, so each
+// monitor shows its part of it and the edges between monitors stay lined
+// up. A monitor away from the center then reads past its own rectangle; this
+// finds how far (over the whole tilt range) and grows its cache by that.
+// Separate monitors tilt about their own centers and need nothing extra.
+void PlacePerspective(Pane& pane, const RECT* canvas, double zoom) {
+    pane.padLeft = pane.padTop = pane.padRight = pane.padBottom = 0;
+    pane.projectionX = pane.width * 0.5;
+    pane.projectionY = pane.height * 0.5;
+    pane.projectionSize = std::max(pane.width, pane.height);
+    pane.perspectiveZoom = zoom;
+    if (!canvas || !UsesPerspective(pane))
+        return;
+    pane.projectionX = (canvas->left + canvas->right) * 0.5 - pane.display.rect.left;
+    pane.projectionY = (canvas->top + canvas->bottom) * 0.5 - pane.display.rect.top;
+    pane.projectionSize =
+        std::max(canvas->right - canvas->left, canvas->bottom - canvas->top);
+    double left = 0, top = 0, right = pane.width, bottom = pane.height;
+    for (int i = -4; i <= 4; ++i) {
+        for (int j = -4; j <= 4; ++j) {
+            TiltCoefficients t =
+                Tilt(pane.options, pane.projectionSize, i / 4.0, j / 4.0);
+            for (int corner = 0; corner < 4; ++corner) {
+                double x = corner & 1 ? pane.width : 0;
+                double y = corner & 2 ? pane.height : 0;
+                double sx, sy;
+                if (!Unproject(t, (x - pane.projectionX) / zoom,
+                               (y - pane.projectionY) / zoom, sx, sy))
+                    continue;
+                left = std::min(left, pane.projectionX + sx);
+                right = std::max(right, pane.projectionX + sx);
+                top = std::min(top, pane.projectionY + sy);
+                bottom = std::max(bottom, pane.projectionY + sy);
+            }
+        }
+    }
+    // Two pixels of guard for the cubic sampling.
+    pane.padLeft = int(std::ceil(-left)) + (left < 0 ? 2 : 0);
+    pane.padTop = int(std::ceil(-top)) + (top < 0 ? 2 : 0);
+    pane.padRight = int(std::ceil(right - pane.width)) + (right > pane.width ? 2 : 0);
+    pane.padBottom =
+        int(std::ceil(bottom - pane.height)) + (bottom > pane.height ? 2 : 0);
+}
 D2D1_MATRIX_4X4_F PerspectiveMatrix(const Pane& pane) {
-    TiltCoefficients t = Tilt(pane, pane.tiltX, pane.tiltY);
+    TiltCoefficients t =
+        Tilt(pane.options, pane.projectionSize, pane.tiltX, pane.tiltY);
     double zoom = pane.perspectiveZoom;
-    double cx = pane.width * 0.5, cy = pane.height * 0.5;
-    double sourceX = cx + pane.options.x + pane.x;
-    double sourceY = cy + pane.options.y + pane.y;
+    // The tilt's center on this monitor, and the source pixel that lands
+    // there (its cache starts the travel and any padding before it).
+    double cx = pane.projectionX, cy = pane.projectionY;
+    double sourceX = cx + SourceX(pane);
+    double sourceY = cy + SourceY(pane);
     D2D1_MATRIX_4X4_F m{};
     m._11 = float(zoom * t.a + cx * t.p);
     m._12 = float(zoom * t.c + cy * t.p);
@@ -2217,8 +2289,7 @@ bool Render(Pane& pane) {
         hr = SetProperty(pane.perspectiveEffect, kTransform3DMatrix,
                          PerspectiveMatrix(pane));
     } else {
-        double x = g_smoothRendering ? pane.options.x + pane.x : pane.cropX;
-        double y = g_smoothRendering ? pane.options.y + pane.y : pane.cropY;
+        double x = SourceX(pane), y = SourceY(pane);
         pane.context->SetTransform(D2D1::Matrix3x2F::Translation(
             static_cast<float>(-x), static_cast<float>(-y)));
     }
@@ -2278,8 +2349,7 @@ bool RenderWithEffect(Pane& pane) {
             }
         }
         if (SUCCEEDED(hr)) {
-            double x = g_smoothRendering ? pane.options.x + pane.x : pane.cropX;
-            double y = g_smoothRendering ? pane.options.y + pane.y : pane.cropY;
+            double x = SourceX(pane), y = SourceY(pane);
             hr = SetProperty(pane.placeEffect, D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX,
                              D2D1::Matrix3x2F::Translation(float(-x), float(-y)));
             pane.placeEffect->GetOutput(&placed);
@@ -2524,6 +2594,8 @@ Activity Tick() {
                 const Motion& c = g_canvasMotion;
                 bool behind = p->submittedX != c.submittedX ||
                               p->submittedY != c.submittedY ||
+                              p->submittedTiltX != c.submittedTiltX ||
+                              p->submittedTiltY != c.submittedTiltY ||
                               p->cropX != c.cropX || p->cropY != c.cropY;
                 static_cast<Motion&>(*p) = c;
                 if (canvasChanged || behind)
@@ -2645,10 +2717,9 @@ void Rebuild(const std::vector<Display>& layout,
         else
             UnionRect(&g_canvasRect, &g_canvasRect, &layout[i].rect);
     }
-    // One canvas moves as one surface: one set of motion values, no
-    // perspective (each monitor would tilt around its own center).
+    // One canvas moves as one surface: one set of motion values, and the
+    // perspective tilts the whole canvas about its center.
     g_canvasOptions = g_defaults;
-    g_canvasOptions.perspective = false;
     g_canvasMotion = Motion{};
     g_canvasMotion.cropX = g_canvasOptions.x;
     g_canvasMotion.cropY = g_canvasOptions.y;
@@ -2706,6 +2777,12 @@ void Rebuild(const std::vector<Display>& layout,
             g_canvasRect.right - g_canvasRect.left + 2 * marginX;
         const int canvasHeight =
             g_canvasRect.bottom - g_canvasRect.top + 2 * marginY;
+        // One canvas tilts as one surface, with one zoom that covers it all.
+        const double canvasZoom =
+            g_canvas ? PerspectiveZoom(g_canvasOptions,
+                                       g_canvasRect.right - g_canvasRect.left,
+                                       g_canvasRect.bottom - g_canvasRect.top)
+                     : 1;
         for (auto& [display, options] : planned) {
             if (WaitForSingleObject(g_stop, 0) != WAIT_TIMEOUT)
                 break;
@@ -2717,20 +2794,35 @@ void Rebuild(const std::vector<Display>& layout,
             p->height = d.rect.bottom - d.rect.top;
             if (p->width <= 0 || p->height <= 0)
                 continue;
-            p->cacheWidth = p->width + 2 * options.x;
-            p->cacheHeight = p->height + 2 * options.y;
+            p->spanned = g_span && options.image.empty();
+            PlacePerspective(*p, g_canvas ? &g_canvasRect : nullptr,
+                             g_canvas ? canvasZoom
+                                      : PerspectiveZoom(options, p->width, p->height));
+            int atX = d.rect.left - g_canvasRect.left + marginX - options.x;
+            int atY = d.rect.top - g_canvasRect.top + marginY - options.y;
+            if (p->spanned) {
+                // No padding past the spanned image: auto zoom keeps the
+                // view inside it.
+                p->padLeft = std::min(p->padLeft, std::max(0, atX));
+                p->padTop = std::min(p->padTop, std::max(0, atY));
+                p->padRight = std::min(
+                    p->padRight, std::max(0, canvasWidth - atX - p->width - 2 * options.x));
+                p->padBottom = std::min(
+                    p->padBottom,
+                    std::max(0, canvasHeight - atY - p->height - 2 * options.y));
+            }
+            p->cacheWidth = p->padLeft + p->width + 2 * options.x + p->padRight;
+            p->cacheHeight = p->padTop + p->height + 2 * options.y + p->padBottom;
             p->cropX = options.x;
             p->cropY = options.y;
-            p->spanned = g_span && options.image.empty();
             if (p->spanned) {
-                // Where this pane's cache (monitor plus its travel) starts
-                // on the canvas.
+                // Where this pane's cache (monitor, its travel and any
+                // perspective padding) starts on the canvas.
                 p->canvasWidth = canvasWidth;
                 p->canvasHeight = canvasHeight;
-                p->canvasX = d.rect.left - g_canvasRect.left + marginX - options.x;
-                p->canvasY = d.rect.top - g_canvasRect.top + marginY - options.y;
+                p->canvasX = atX - p->padLeft;
+                p->canvasY = atY - p->padTop;
             }
-            p->perspectiveZoom = PerspectiveZoom(*p);
             // The pane is a child of Explorer's wallpaper host, created by
             // this process. It has no redirection surface: content comes only
             // from DirectComposition. WS_EX_NOPARENTNOTIFY avoids synchronous
