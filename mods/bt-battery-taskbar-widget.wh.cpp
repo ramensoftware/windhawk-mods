@@ -5,15 +5,15 @@
 // @version         1.0.0
 // @author          AlysonSB
 // @github          https://github.com/alysonsb
-// @include         explorer.exe
-// @compilerOptions -lsetupapi -lgdi32 -luser32 -ldwmapi -lshell32 -lcfgmgr32 -lbthprops -lcomctl32 -lgdiplus -ladvapi32
+// @include         windhawk.exe
+// @compilerOptions -lsetupapi -lgdi32 -luser32 -ldwmapi -lshell32 -lcfgmgr32 -lbthprops -lcomctl32 -lgdiplus -lole32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Bluetooth Battery Widget
 
-Displays the real-time battery percentage of connected Bluetooth devices (headphones, mice, keyboards, and game controllers) on the taskbar or other screen positions.
+Displays the real-time battery percentage of connected Bluetooth devices (headphones, mice, keyboards, and game controllers) on the taskbar or other screen positions on Windows 11.
 
 - **Real-time detection**: Updates automatically as soon as a device connects or disconnects.
 - **Connection animation**: Displays an animated Liquid Glass card when a peripheral connects.
@@ -85,7 +85,7 @@ Displays the real-time battery percentage of connected Bluetooth devices (headph
 - customY: 100
   $name: Custom Y position
   $description: Used only when position is set to "Custom position".
-- refreshIntervalSec: 5
+- refreshIntervalSec: 10
   $name: Fallback refresh interval (seconds)
   $description: Periodically refreshes the battery percentage in addition to instant detection (minimum 2s).
 - lowBatteryThreshold: 20
@@ -100,6 +100,8 @@ Displays the real-time battery percentage of connected Bluetooth devices (headph
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
+
 #include <windows.h>
 #include <commctrl.h>
 #include <dbt.h>
@@ -109,6 +111,7 @@ Displays the real-time battery percentage of connected Bluetooth devices (headph
 #include <bluetoothapis.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <objbase.h>
 #include <gdiplus.h>
 
 #include <algorithm>
@@ -116,6 +119,7 @@ Displays the real-time battery percentage of connected Bluetooth devices (headph
 #include <cwctype>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -169,7 +173,6 @@ constexpr UINT_PTR TIMER_DEBOUNCE_FAST_ID = 1003;
 constexpr UINT_PTR TIMER_DEBOUNCE_LATE_ID = 1004;
 constexpr UINT_PTR TIMER_POPUP_ANIM_ID = 2001;
 constexpr UINT_PTR TIMER_TOAST_ANIM_ID = 3001;
-static const wchar_t* kRegIconsPath = L"Software\\WindhawkBtBatteryWidget\\Icons";
 
 enum class DeviceCategory {
     Headphones = 0,
@@ -199,7 +202,7 @@ struct ModSettings {
     int offsetY = 0;
     int customX = 100;
     int customY = 100;
-    int refreshIntervalSec = 5;
+    int refreshIntervalSec = 10;
     int lowBatteryThreshold = 20;
     int fontSize = 12;
     int backgroundOpacity = 215;
@@ -245,8 +248,8 @@ static std::vector<BadgeHitBox> g_badgeHitBoxes;
 static int g_hoveredBadgeIdx = -1;
 static bool g_trackingPopupMouse = false;
 static std::atomic<bool> g_stop{false};
-static std::thread g_uiThread;
-static HWND g_hwnd = nullptr;
+[[clang::no_destroy]] static std::optional<std::thread> g_uiThread;
+static std::atomic<HWND> g_hwnd{nullptr};
 static HWND g_popupHwnd = nullptr;
 static HWND g_toastHwnd = nullptr;
 static HWINEVENTHOOK g_winEventHook = nullptr;
@@ -263,6 +266,54 @@ static const wchar_t* kToastClassName = L"WindhawkBtBatteryToastWnd";
 static void ApplyWindowStyleAndPosition(HWND hwnd);
 static void ShowConnectToast(const BatteryDevice& dev);
 
+static HMODULE GetCurrentModuleHandle() {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&GetCurrentModuleHandle),
+        &module);
+    return module;
+}
+
+static UINT GetWindowDpiSafe(HWND hwnd) {
+    if (hwnd) {
+        UINT dpi = GetDpiForWindow(hwnd);
+        if (dpi > 0) return dpi;
+    }
+    UINT sysDpi = GetDpiForSystem();
+    return sysDpi > 0 ? sysDpi : 96;
+}
+
+static int ScaleDpi(int val, UINT dpi) {
+    return MulDiv(val, static_cast<int>(dpi), 96);
+}
+
+static float ScaleDpiF(float val, UINT dpi) {
+    return val * (static_cast<float>(dpi) / 96.0f);
+}
+
+static RECT GetMonitorWorkAreaForWindow(HWND hwnd) {
+    HMONITOR hMon = hwnd
+        ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY)
+        : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    if (GetMonitorInfoW(hMon, &mi)) {
+        return mi.rcWork;
+    }
+    return RECT{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+}
+
+static bool IsFullscreenOrBusyActive() {
+    QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
+    if (SUCCEEDED(SHQueryUserNotificationState(&state))) {
+        return state == QUNS_BUSY ||
+               state == QUNS_RUNNING_D3D_FULL_SCREEN ||
+               state == QUNS_PRESENTATION_MODE;
+    }
+    return false;
+}
+
 static std::wstring ToLower(std::wstring s) {
     std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) {
         return static_cast<wchar_t>(std::towlower(c));
@@ -278,8 +329,18 @@ static std::wstring ToUpper(std::wstring s) {
 }
 
 static void KeepWidgetOnTop() {
-    if (g_hwnd && IsWindowVisible(g_hwnd)) {
-        SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    HWND hwnd = g_hwnd.load();
+    if (!hwnd) return;
+
+    if (IsFullscreenOrBusyActive()) {
+        if (IsWindowVisible(hwnd)) {
+            ShowWindow(hwnd, SW_HIDE);
+        }
+        return;
+    }
+
+    if (IsWindowVisible(hwnd)) {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 }
 
@@ -293,41 +354,48 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND, LONG, LONG, 
 }
 
 static void LoadIconOverrides() {
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kRegIconsPath, 0, KEY_READ, &hKey) != ERROR_SUCCESS) {
-        return;
-    }
-
     std::lock_guard<std::mutex> lock(g_mutex);
     g_iconOverrides.clear();
 
-    wchar_t valName[256] = {};
-    DWORD valNameLen = 256;
-    DWORD valType = 0;
-    DWORD valData = 0;
-    DWORD valDataSize = sizeof(valData);
+    int count = Wh_GetIntValue(L"IconOverrideCount", 0);
+    if (count < 0) count = 0;
+    if (count > 512) count = 512;
 
-    for (DWORD idx = 0;
-         RegEnumValueW(hKey, idx, valName, &valNameLen, nullptr, &valType,
-                       reinterpret_cast<LPBYTE>(&valData), &valDataSize) == ERROR_SUCCESS;
-         ++idx) {
-        if (valType == REG_DWORD && valData <= 3) {
-            g_iconOverrides[ToLower(valName)] = static_cast<DeviceCategory>(valData);
+    for (int i = 0; i < count; ++i) {
+        wchar_t nameKey[64] = {};
+        wchar_t catKey[64] = {};
+        swprintf_s(nameKey, L"IconOverride%dName", i);
+        swprintf_s(catKey, L"IconOverride%dCategory", i);
+
+        wchar_t nameBuf[256] = {};
+        size_t len = Wh_GetStringValue(nameKey, nameBuf, ARRAYSIZE(nameBuf));
+        int catVal = Wh_GetIntValue(catKey, -1);
+
+        if (len > 0 && nameBuf[0] != L'\0' && catVal >= 0 && catVal <= 3) {
+            g_iconOverrides[ToLower(nameBuf)] = static_cast<DeviceCategory>(catVal);
         }
-        valNameLen = 256;
-        valDataSize = sizeof(valData);
     }
-
-    RegCloseKey(hKey);
 }
 
-static void SaveIconOverride(const std::wstring& deviceKey, DeviceCategory cat) {
-    HKEY hKey = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kRegIconsPath, 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
-        DWORD valData = static_cast<DWORD>(cat);
-        RegSetValueExW(hKey, deviceKey.c_str(), 0, REG_DWORD, reinterpret_cast<const BYTE*>(&valData), sizeof(valData));
-        RegCloseKey(hKey);
+static void SaveIconOverrides() {
+    std::map<std::wstring, DeviceCategory> snapshot;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        snapshot = g_iconOverrides;
     }
+
+    int idx = 0;
+    for (const auto& kv : snapshot) {
+        wchar_t nameKey[64] = {};
+        wchar_t catKey[64] = {};
+        swprintf_s(nameKey, L"IconOverride%dName", idx);
+        swprintf_s(catKey, L"IconOverride%dCategory", idx);
+
+        Wh_SetStringValue(nameKey, kv.first.c_str());
+        Wh_SetIntValue(catKey, static_cast<int>(kv.second));
+        ++idx;
+    }
+    Wh_SetIntValue(L"IconOverrideCount", idx);
 }
 
 static void LoadSettings() {
@@ -339,19 +407,16 @@ static void LoadSettings() {
     g_settings.showConnectAnim = Wh_GetIntSetting(L"showConnectAnim") != 0;
     g_settings.showWhenEmpty = Wh_GetIntSetting(L"showWhenEmpty") != 0;
 
-    PCWSTR style = Wh_GetStringSetting(L"widgetStyle");
-    g_settings.widgetStyle = (style && style[0]) ? style : L"bordered";
-    Wh_FreeStringSetting(style);
+    auto style = WindhawkUtils::StringSetting::make(L"widgetStyle");
+    g_settings.widgetStyle = style.get()[0] ? style.get() : L"bordered";
 
-    PCWSTR shape = Wh_GetStringSetting(L"popupIconShape");
-    g_settings.popupIconShape = (shape && shape[0]) ? shape : L"rounded";
-    Wh_FreeStringSetting(shape);
+    auto shape = WindhawkUtils::StringSetting::make(L"popupIconShape");
+    g_settings.popupIconShape = shape.get()[0] ? shape.get() : L"rounded";
 
     g_settings.popupShowBorder = Wh_GetIntSetting(L"popupShowBorder") != 0;
 
-    PCWSTR pos = Wh_GetStringSetting(L"position");
-    g_settings.position = (pos && pos[0]) ? pos : L"taskbar_tray";
-    Wh_FreeStringSetting(pos);
+    auto pos = WindhawkUtils::StringSetting::make(L"position");
+    g_settings.position = pos.get()[0] ? pos.get() : L"taskbar_tray";
 
     g_settings.offsetX = Wh_GetIntSetting(L"offsetX");
     g_settings.offsetY = Wh_GetIntSetting(L"offsetY");
@@ -488,15 +553,15 @@ static DeviceCategory ClassifyDevice(const std::wstring& name, const std::wstrin
         }
     }
 
-    if (ContainsAny(lowerName, {L"mouse", L"logi m", L"m196", L"m240", L"m350", L"m550", L"m650", L"m720", L"mx master", L"mx anywhere", L"viper", L"deathadder", L"g pro", L"basilisk", L"orochi", L"trackball", L"pebble mouse"}) ||
+    if (ContainsAny(lowerName, {L"mouse", L"logi m", L"m196", L"m240", L"m350", L"m550", L"m650", L"m720", L"mx master", L"mx anywhere", L"viper", L"deathadder", L"basilisk", L"orochi", L"trackball", L"pebble mouse"}) ||
         lowerClass == L"mouse") {
         return DeviceCategory::Mouse;
     }
-    if (ContainsAny(lowerName, {L"keyboard", L"teclado", L"logi k", L"k250", L"k380", L"k400", L"k580", L"k780", L"k850", L"keychron", L"mx keys", L"mx mech", L"anne pro", L"rk61", L"nuphy", L"numpad", L"pebble keys"}) ||
+    if (ContainsAny(lowerName, {L"keyboard", L"logi k", L"k250", L"k380", L"k400", L"k580", L"k780", L"k850", L"keychron", L"mx keys", L"mx mech", L"anne pro", L"rk61", L"nuphy", L"numpad", L"pebble keys"}) ||
         lowerClass == L"keyboard") {
         return DeviceCategory::Keyboard;
     }
-    if (ContainsAny(lowerName, {L"headset", L"headphone", L"earbud", L"airpod", L"buds", L"fone", L"audio", L"hands-free", L"jbl", L"qcy", L"edifier", L"sony", L"wh-", L"wf-", L"hyperx", L"bose", L"anker", L"soundcore", L"beats", L"pod", L"w800"}) ||
+    if (ContainsAny(lowerName, {L"headset", L"headphone", L"earbud", L"airpod", L"buds", L"hands-free", L"jbl", L"qcy", L"edifier", L"wh-", L"wf-", L"hyperx", L"bose", L"anker", L"soundcore", L"beats", L"w800"}) ||
         lowerClass == L"media" || lowerClass == L"audioendpoint" || lowerClass == L"system") {
         return DeviceCategory::Headphones;
     }
@@ -504,13 +569,12 @@ static DeviceCategory ClassifyDevice(const std::wstring& name, const std::wstrin
     return DeviceCategory::Other;
 }
 
-static std::vector<BatteryDevice> ScanBluetoothBatteries() {
-    std::map<std::wstring, BatteryDevice> uniqueDevices;
-    std::set<std::wstring> connectedMacs = GetConnectedClassicBtMacs();
-
-    HDEVINFO devInfo = SetupDiGetClassDevsW(nullptr, nullptr, nullptr, DIGCF_ALLCLASSES | DIGCF_PRESENT);
+static void ScanEnumeratorNodes(const wchar_t* enumerator,
+                                const std::set<std::wstring>& connectedMacs,
+                                std::map<std::wstring, BatteryDevice>& uniqueDevices) {
+    HDEVINFO devInfo = SetupDiGetClassDevsW(nullptr, enumerator, nullptr, DIGCF_ALLCLASSES | DIGCF_PRESENT);
     if (devInfo == INVALID_HANDLE_VALUE) {
-        return {};
+        return;
     }
 
     SP_DEVINFO_DATA devData = {};
@@ -586,6 +650,14 @@ static std::vector<BatteryDevice> ScanBluetoothBatteries() {
     }
 
     SetupDiDestroyDeviceInfoList(devInfo);
+}
+
+static std::vector<BatteryDevice> ScanBluetoothBatteries() {
+    std::map<std::wstring, BatteryDevice> uniqueDevices;
+    std::set<std::wstring> connectedMacs = GetConnectedClassicBtMacs();
+
+    ScanEnumeratorNodes(L"BTHENUM", connectedMacs, uniqueDevices);
+    ScanEnumeratorNodes(L"BTHLE", connectedMacs, uniqueDevices);
 
     std::vector<BatteryDevice> result;
     for (auto& kv : uniqueDevices) {
@@ -628,7 +700,7 @@ static std::wstring BuildTooltipText() {
         tip += L"%";
     }
     if (tip.empty()) {
-        tip = L"Nenhum dispositivo Bluetooth conectado";
+        tip = L"No Bluetooth devices connected";
     }
     return tip;
 }
@@ -648,29 +720,33 @@ static void UpdateTooltip(HWND hwnd) {
 }
 
 static void CycleDeviceCategory(const std::wstring& deviceKey) {
-    DeviceCategory newCat = DeviceCategory::Headphones;
+    bool updated = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         for (auto& d : g_devices) {
             if (ToLower(d.name) == deviceKey) {
                 int nextIdx = (static_cast<int>(d.category) + 1) % 4;
-                newCat = static_cast<DeviceCategory>(nextIdx);
+                DeviceCategory newCat = static_cast<DeviceCategory>(nextIdx);
                 d.category = newCat;
                 g_iconOverrides[deviceKey] = newCat;
+                updated = true;
                 break;
             }
         }
     }
-    SaveIconOverride(deviceKey, newCat);
-    if (g_hwnd) {
-        ApplyWindowStyleAndPosition(g_hwnd);
+    if (!updated) return;
+
+    SaveIconOverrides();
+    HWND hwnd = g_hwnd.load();
+    if (hwnd) {
+        ApplyWindowStyleAndPosition(hwnd);
     }
     if (g_popupHwnd && IsWindowVisible(g_popupHwnd)) {
         InvalidateRect(g_popupHwnd, nullptr, TRUE);
     }
 }
 
-// ---------- Desenho de Ícones Vetoriais (Perfeitamente Centralizados) ----------
+// ---------- Vector Icon Rendering ----------
 
 static void AddRoundedRectPath(Gdiplus::GraphicsPath& path, Gdiplus::RectF rect, float radius) {
     float d = radius * 2.0f;
@@ -786,7 +862,7 @@ static void ApplyLiquidGlassDwm(HWND targetHwnd, bool showBorder) {
     DwmExtendFrameIntoClientArea(targetHwnd, &margins);
 }
 
-// ---------- Toast Animado ao Conectar Dispositivo ----------
+// ---------- Animated Connect Toast ----------
 
 static void PaintConnectToast(HWND hwnd, HDC hdcScreen) {
     RECT rc;
@@ -794,6 +870,8 @@ static void PaintConnectToast(HWND hwnd, HDC hdcScreen) {
     int w = rc.right - rc.left;
     int h = rc.bottom - rc.top;
     if (w <= 0 || h <= 0) return;
+
+    UINT dpi = GetWindowDpiSafe(hwnd);
 
     std::wstring iconShape;
     {
@@ -830,12 +908,12 @@ static void PaintConnectToast(HWND hwnd, HDC hdcScreen) {
         g.FillRectangle(&glossBrush, 0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h) * 0.45f);
 
         const auto& dev = g_toastAnim.device;
-        const float padX = 18.0f;
+        const float padX = ScaleDpiF(18.0f, dpi);
 
         Gdiplus::FontFamily ffUi(L"Segoe UI");
-        Gdiplus::Font statusFont(&ffUi, 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-        Gdiplus::Font nameFont(&ffUi, 16.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-        Gdiplus::Font pctFont(&ffUi, 14.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font statusFont(&ffUi, ScaleDpiF(12.0f, dpi), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font nameFont(&ffUi, ScaleDpiF(16.0f, dpi), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font pctFont(&ffUi, ScaleDpiF(14.0f, dpi), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
 
         Gdiplus::StringFormat leftFmt(Gdiplus::StringFormat::GenericTypographic());
         leftFmt.SetAlignment(Gdiplus::StringAlignmentNear);
@@ -847,58 +925,65 @@ static void PaintConnectToast(HWND hwnd, HDC hdcScreen) {
         rightFmt.SetAlignment(Gdiplus::StringAlignmentFar);
         rightFmt.SetLineAlignment(Gdiplus::StringAlignmentNear);
 
-        Gdiplus::RectF badgeRect(padX, 22.0f, 58.0f, 58.0f);
+        float badgeSz = ScaleDpiF(58.0f, dpi);
+        Gdiplus::RectF badgeRect(padX, ScaleDpiF(22.0f, dpi), badgeSz, badgeSz);
         if (iconShape != L"none") {
             Gdiplus::SolidBrush badgeFill(Gdiplus::Color(115, 28, 118, 125));
-            Gdiplus::Pen badgeBorder(Gdiplus::Color(150, 95, 235, 190), 1.4f);
+            Gdiplus::Pen badgeBorder(Gdiplus::Color(150, 95, 235, 190), ScaleDpiF(1.4f, dpi));
             if (iconShape == L"circle") {
                 g.FillEllipse(&badgeFill, badgeRect);
                 g.DrawEllipse(&badgeBorder, badgeRect);
             } else {
                 Gdiplus::GraphicsPath badgePath;
-                AddRoundedRectPath(badgePath, badgeRect, 14.0f);
+                AddRoundedRectPath(badgePath, badgeRect, ScaleDpiF(14.0f, dpi));
                 g.FillPath(&badgeFill, &badgePath);
                 g.DrawPath(&badgeBorder, &badgePath);
             }
         }
 
-        Gdiplus::RectF iconBounds(badgeRect.X + 11.0f, badgeRect.Y + 11.0f, badgeRect.Width - 22.0f, badgeRect.Height - 22.0f);
+        float iconInset = ScaleDpiF(11.0f, dpi);
+        Gdiplus::RectF iconBounds(badgeRect.X + iconInset, badgeRect.Y + iconInset,
+                                  badgeRect.Width - iconInset * 2.0f, badgeRect.Height - iconInset * 2.0f);
         DrawCategoryVectorIcon(g, dev.category, iconBounds, Gdiplus::Color(255, 195, 255, 240));
 
-        float rightX = padX + 72.0f;
+        float rightX = padX + ScaleDpiF(72.0f, dpi);
         float rightW = static_cast<float>(w) - rightX - padX;
 
+        float dotSz = ScaleDpiF(8.0f, dpi);
         Gdiplus::SolidBrush dotBrush(Gdiplus::Color(255, 68, 225, 138));
-        g.FillEllipse(&dotBrush, rightX, 22.0f, 8.0f, 8.0f);
+        g.FillEllipse(&dotBrush, rightX, ScaleDpiF(22.0f, dpi), dotSz, dotSz);
 
         Gdiplus::SolidBrush statusBrush(Gdiplus::Color(240, 110, 240, 170));
-        g.DrawString(L"Conectado", -1, &statusFont,
-                     Gdiplus::RectF(rightX + 13.0f, 18.0f, rightW - 55.0f, 18.0f),
+        g.DrawString(L"Connected", -1, &statusFont,
+                     Gdiplus::RectF(rightX + ScaleDpiF(13.0f, dpi), ScaleDpiF(18.0f, dpi),
+                                  rightW - ScaleDpiF(55.0f, dpi), ScaleDpiF(18.0f, dpi)),
                      &leftFmt, &statusBrush);
 
         std::wstring pctStr = std::to_wstring(dev.percentage) + L"%";
         Gdiplus::SolidBrush pctBrush(Gdiplus::Color(255, 245, 250, 255));
         g.DrawString(pctStr.c_str(), -1, &pctFont,
-                     Gdiplus::RectF(rightX, 17.0f, rightW, 20.0f),
+                     Gdiplus::RectF(rightX, ScaleDpiF(17.0f, dpi), rightW, ScaleDpiF(20.0f, dpi)),
                      &rightFmt, &pctBrush);
 
         Gdiplus::SolidBrush nameBrush(Gdiplus::Color(255, 250, 252, 255));
         g.DrawString(dev.name.c_str(), -1, &nameFont,
-                     Gdiplus::RectF(rightX, 41.0f, rightW, 24.0f),
+                     Gdiplus::RectF(rightX, ScaleDpiF(41.0f, dpi), rightW, ScaleDpiF(24.0f, dpi)),
                      &leftFmt, &nameBrush);
 
-        Gdiplus::RectF trackRect(rightX, 72.0f, rightW, 6.0f);
+        float barH = ScaleDpiF(6.0f, dpi);
+        float barY = ScaleDpiF(72.0f, dpi);
+        Gdiplus::RectF trackRect(rightX, barY, rightW, barH);
         Gdiplus::GraphicsPath trackPath;
-        AddRoundedRectPath(trackPath, trackRect, 3.0f);
+        AddRoundedRectPath(trackPath, trackRect, barH * 0.5f);
         Gdiplus::SolidBrush trackBrush(Gdiplus::Color(75, 255, 255, 255));
         g.FillPath(&trackBrush, &trackPath);
 
         float targetRatio = std::max(0.0f, std::min(1.0f, static_cast<float>(dev.percentage) / 100.0f));
         float curRatio = targetRatio * g_toastAnim.barProgress;
-        float fillW = std::max(6.0f, rightW * curRatio);
-        Gdiplus::RectF fillRect(rightX, 72.0f, fillW, 6.0f);
+        float fillW = std::max(barH, rightW * curRatio);
+        Gdiplus::RectF fillRect(rightX, barY, fillW, barH);
         Gdiplus::GraphicsPath fillPath;
-        AddRoundedRectPath(fillPath, fillRect, 3.0f);
+        AddRoundedRectPath(fillPath, fillRect, barH * 0.5f);
         Gdiplus::SolidBrush fillBrush(Gdiplus::Color(255, 58, 214, 148));
         g.FillPath(&fillBrush, &fillPath);
     }
@@ -994,7 +1079,7 @@ static void EnsureToastCreated(HINSTANCE hInst) {
         L"BT Battery Connected Toast",
         WS_POPUP,
         0, 0, 310, 104,
-        g_hwnd, nullptr, hInst, nullptr
+        nullptr, nullptr, hInst, nullptr
     );
     if (!g_toastHwnd) return;
 
@@ -1007,7 +1092,11 @@ static void EnsureToastCreated(HINSTANCE hInst) {
 }
 
 static void ShowConnectToast(const BatteryDevice& dev) {
-    EnsureToastCreated(GetModuleHandleW(nullptr));
+    if (IsFullscreenOrBusyActive()) {
+        return;
+    }
+
+    EnsureToastCreated(GetCurrentModuleHandle());
     if (!g_toastHwnd) return;
 
     bool showBorder = true;
@@ -1017,29 +1106,33 @@ static void ShowConnectToast(const BatteryDevice& dev) {
     }
     ApplyLiquidGlassDwm(g_toastHwnd, showBorder);
 
-    int toastW = 310;
-    int toastH = 104;
-    int screenW = GetSystemMetrics(SM_CXSCREEN);
-    int screenH = GetSystemMetrics(SM_CYSCREEN);
+    HWND mainHwnd = g_hwnd.load();
+    UINT dpi = GetWindowDpiSafe(mainHwnd ? mainHwnd : g_toastHwnd);
+    RECT workRc = GetMonitorWorkAreaForWindow(mainHwnd ? mainHwnd : g_toastHwnd);
 
-    int x = (screenW - toastW) / 2;
-    int y = screenH - toastH - 72;
-    int slideDelta = 24;
+    int toastW = ScaleDpi(310, dpi);
+    int toastH = ScaleDpi(104, dpi);
+    int margin = ScaleDpi(14, dpi);
+    int slideDelta = ScaleDpi(24, dpi);
 
-    if (g_hwnd && IsWindowVisible(g_hwnd)) {
+    int x = (workRc.left + workRc.right - toastW) / 2;
+    int y = workRc.bottom - toastH - margin;
+
+    if (mainHwnd && IsWindowVisible(mainHwnd)) {
         RECT wRc = {};
-        GetWindowRect(g_hwnd, &wRc);
+        GetWindowRect(mainHwnd, &wRc);
         x = (wRc.left + wRc.right) / 2 - toastW / 2;
-        y = wRc.top - toastH - 14;
-        if (y < 16) {
-            y = wRc.bottom + 14;
-            slideDelta = -24;
+        y = wRc.top - toastH - margin;
+        if (y < workRc.top + margin) {
+            y = wRc.bottom + margin;
+            slideDelta = -slideDelta;
         }
     }
 
-    if (x + toastW > screenW - 14) x = screenW - toastW - 14;
-    if (x < 14) x = 14;
-    if (y + toastH > screenH - 14) y = screenH - toastH - 14;
+    if (x + toastW > workRc.right - margin) x = workRc.right - toastW - margin;
+    if (x < workRc.left + margin) x = workRc.left + margin;
+    if (y + toastH > workRc.bottom - margin) y = workRc.bottom - toastH - margin;
+    if (y < workRc.top + margin) y = workRc.top + margin;
 
     g_toastAnim.active = true;
     g_toastAnim.startTick = GetTickCount64();
@@ -1057,7 +1150,7 @@ static void ShowConnectToast(const BatteryDevice& dev) {
     SetTimer(g_toastHwnd, TIMER_TOAST_ANIM_ID, 15, nullptr);
 }
 
-// ---------- Popup Liquid Glass Animado (GDI+ + Windows 11 Acrylic) ----------
+// ---------- Animated Liquid Glass Popup ----------
 
 static void PaintLiquidGlassPopup(HWND hwnd, HDC hdcScreen) {
     RECT rc;
@@ -1065,6 +1158,8 @@ static void PaintLiquidGlassPopup(HWND hwnd, HDC hdcScreen) {
     int w = rc.right - rc.left;
     int h = rc.bottom - rc.top;
     if (w <= 0 || h <= 0) return;
+
+    UINT dpi = GetWindowDpiSafe(hwnd);
 
     std::wstring iconShape;
     {
@@ -1107,23 +1202,24 @@ static void PaintLiquidGlassPopup(HWND hwnd, HDC hdcScreen) {
 
         if (devices.empty()) {
             Gdiplus::FontFamily ff(L"Segoe UI");
-            Gdiplus::Font msgFont(&ff, 15.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font msgFont(&ff, ScaleDpiF(15.0f, dpi), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
             Gdiplus::SolidBrush textBrush(Gdiplus::Color(230, 225, 230, 238));
             Gdiplus::StringFormat sf;
             sf.SetAlignment(Gdiplus::StringAlignmentCenter);
             sf.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-            g.DrawString(L"Nenhum dispositivo conectado", -1, &msgFont,
-                         Gdiplus::RectF(12.0f, 12.0f, static_cast<float>(w - 24), static_cast<float>(h - 24)),
+            float pad = ScaleDpiF(12.0f, dpi);
+            g.DrawString(L"No connected devices", -1, &msgFont,
+                         Gdiplus::RectF(pad, pad, static_cast<float>(w) - pad * 2.0f, static_cast<float>(h) - pad * 2.0f),
                          &sf, &textBrush);
         } else {
-            const float padX = 22.0f;
-            const float padY = 18.0f;
-            const float rowH = 104.0f;
+            const float padX = ScaleDpiF(22.0f, dpi);
+            const float padY = ScaleDpiF(18.0f, dpi);
+            const float rowH = ScaleDpiF(104.0f, dpi);
 
             Gdiplus::FontFamily ffUi(L"Segoe UI");
-            Gdiplus::Font pctFont(&ffUi, 36.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-            Gdiplus::Font nameFont(&ffUi, 14.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::Font hintFont(&ffUi, 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font pctFont(&ffUi, ScaleDpiF(36.0f, dpi), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            Gdiplus::Font nameFont(&ffUi, ScaleDpiF(14.0f, dpi), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font hintFont(&ffUi, ScaleDpiF(11.0f, dpi), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
 
             Gdiplus::StringFormat fmtCenter;
             fmtCenter.SetAlignment(Gdiplus::StringAlignmentCenter);
@@ -1135,6 +1231,9 @@ static void PaintLiquidGlassPopup(HWND hwnd, HDC hdcScreen) {
             leftFmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             leftFmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
+            float badgeSz = ScaleDpiF(58.0f, dpi);
+            float iconInset = ScaleDpiF(11.0f, dpi);
+
             for (size_t i = 0; i < devices.size(); ++i) {
                 const auto& d = devices[i];
                 float topY = padY + static_cast<float>(i) * rowH;
@@ -1143,10 +1242,11 @@ static void PaintLiquidGlassPopup(HWND hwnd, HDC hdcScreen) {
 
                 if (i > 0) {
                     Gdiplus::Pen sepPen(Gdiplus::Color(40, 255, 255, 255), 1.0f);
-                    g.DrawLine(&sepPen, padX, topY - 8.0f, static_cast<float>(w) - padX, topY - 8.0f);
+                    float sepY = topY - ScaleDpiF(8.0f, dpi);
+                    g.DrawLine(&sepPen, padX, sepY, static_cast<float>(w) - padX, sepY);
                 }
 
-                Gdiplus::RectF badgeRect(padX, topY + 14.0f, 58.0f, 58.0f);
+                Gdiplus::RectF badgeRect(padX, topY + ScaleDpiF(14.0f, dpi), badgeSz, badgeSz);
                 RECT hitRc = {
                     static_cast<LONG>(badgeRect.X),
                     static_cast<LONG>(badgeRect.Y),
@@ -1159,55 +1259,60 @@ static void PaintLiquidGlassPopup(HWND hwnd, HDC hdcScreen) {
                     BYTE fillAlpha = (iconShape == L"none") ? 55 : (isHovered ? 145 : 95);
                     BYTE borderAlpha = (iconShape == L"none") ? 110 : (isHovered ? 210 : 85);
                     Gdiplus::SolidBrush badgeFill(isLow ? Gdiplus::Color(fillAlpha, 165, 45, 45) : Gdiplus::Color(fillAlpha, 36, 98, 152));
-                    Gdiplus::Pen badgeBorder(isLow ? Gdiplus::Color(borderAlpha, 255, 140, 130) : Gdiplus::Color(borderAlpha, 130, 205, 255), isHovered ? 1.5f : 1.0f);
+                    Gdiplus::Pen badgeBorder(isLow ? Gdiplus::Color(borderAlpha, 255, 140, 130) : Gdiplus::Color(borderAlpha, 130, 205, 255),
+                                             isHovered ? ScaleDpiF(1.5f, dpi) : 1.0f);
 
                     if (iconShape == L"circle") {
                         g.FillEllipse(&badgeFill, badgeRect);
                         g.DrawEllipse(&badgeBorder, badgeRect);
                     } else {
                         Gdiplus::GraphicsPath badgePath;
-                        AddRoundedRectPath(badgePath, badgeRect, 13.0f);
+                        AddRoundedRectPath(badgePath, badgeRect, ScaleDpiF(13.0f, dpi));
                         g.FillPath(&badgeFill, &badgePath);
                         g.DrawPath(&badgeBorder, &badgePath);
                     }
                 }
 
                 Gdiplus::Color iconColor = isLow ? Gdiplus::Color(255, 255, 150, 145) : Gdiplus::Color(255, 135, 205, 255);
-                Gdiplus::RectF iconBounds(badgeRect.X + 11.0f, badgeRect.Y + 11.0f, badgeRect.Width - 22.0f, badgeRect.Height - 22.0f);
+                Gdiplus::RectF iconBounds(badgeRect.X + iconInset, badgeRect.Y + iconInset,
+                                          badgeRect.Width - iconInset * 2.0f, badgeRect.Height - iconInset * 2.0f);
                 DrawCategoryVectorIcon(g, d.category, iconBounds, iconColor);
 
-                float rightX = padX + 74.0f;
+                float rightX = padX + ScaleDpiF(74.0f, dpi);
                 float rightW = static_cast<float>(w) - rightX - padX;
 
                 std::wstring pctStr = std::to_wstring(d.percentage) + L"%";
                 Gdiplus::SolidBrush pctBrush(isLow ? Gdiplus::Color(255, 255, 118, 110) : Gdiplus::Color(255, 250, 252, 255));
                 g.DrawString(pctStr.c_str(), -1, &pctFont,
-                             Gdiplus::RectF(rightX, topY + 2.0f, rightW, 44.0f),
+                             Gdiplus::RectF(rightX, topY + ScaleDpiF(2.0f, dpi), rightW, ScaleDpiF(44.0f, dpi)),
                              &leftFmt, &pctBrush);
 
                 Gdiplus::SolidBrush nameBrush(Gdiplus::Color(225, 205, 212, 222));
                 g.DrawString(d.name.c_str(), -1, &nameFont,
-                             Gdiplus::RectF(rightX, topY + 46.0f, rightW, 22.0f),
+                             Gdiplus::RectF(rightX, topY + ScaleDpiF(46.0f, dpi), rightW, ScaleDpiF(22.0f, dpi)),
                              &leftFmt, &nameBrush);
 
-                Gdiplus::RectF trackRect(rightX, topY + 75.0f, rightW, 6.0f);
+                float barH = ScaleDpiF(6.0f, dpi);
+                float barY = topY + ScaleDpiF(75.0f, dpi);
+                Gdiplus::RectF trackRect(rightX, barY, rightW, barH);
                 Gdiplus::GraphicsPath trackPath;
-                AddRoundedRectPath(trackPath, trackRect, 3.0f);
+                AddRoundedRectPath(trackPath, trackRect, barH * 0.5f);
                 Gdiplus::SolidBrush trackBrush(Gdiplus::Color(75, 255, 255, 255));
                 g.FillPath(&trackBrush, &trackPath);
 
                 float fillRatio = std::max(0.0f, std::min(1.0f, static_cast<float>(d.percentage) / 100.0f));
-                float fillW = std::max(6.0f, rightW * fillRatio);
-                Gdiplus::RectF fillRect(rightX, topY + 75.0f, fillW, 6.0f);
+                float fillW = std::max(barH, rightW * fillRatio);
+                Gdiplus::RectF fillRect(rightX, barY, fillW, barH);
                 Gdiplus::GraphicsPath fillPath;
-                AddRoundedRectPath(fillPath, fillRect, 3.0f);
+                AddRoundedRectPath(fillPath, fillRect, barH * 0.5f);
                 Gdiplus::SolidBrush fillBrush(isLow ? Gdiplus::Color(255, 255, 95, 86) : Gdiplus::Color(255, 36, 152, 255));
                 g.FillPath(&fillBrush, &fillPath);
             }
 
             Gdiplus::SolidBrush hintBrush(Gdiplus::Color(135, 200, 210, 222));
-            g.DrawString(L"Clique no ícone para alterar", -1, &hintFont,
-                         Gdiplus::RectF(padX, static_cast<float>(h) - 24.0f, static_cast<float>(w) - padX * 2.0f, 18.0f),
+            g.DrawString(L"Click an icon to change", -1, &hintFont,
+                         Gdiplus::RectF(padX, static_cast<float>(h) - ScaleDpiF(24.0f, dpi),
+                                      static_cast<float>(w) - padX * 2.0f, ScaleDpiF(18.0f, dpi)),
                          &fmtCenter, &hintBrush);
         }
     }
@@ -1369,7 +1474,7 @@ static void EnsurePopupCreated(HINSTANCE hInst) {
         L"BT Battery Details",
         WS_POPUP,
         0, 0, 320, 140,
-        g_hwnd, nullptr, hInst, nullptr
+        nullptr, nullptr, hInst, nullptr
     );
     if (!g_popupHwnd) return;
 
@@ -1386,7 +1491,7 @@ static void ToggleLiquidGlassPopup(HWND widgetHwnd) {
         return;
     }
 
-    EnsurePopupCreated(GetModuleHandleW(nullptr));
+    EnsurePopupCreated(GetCurrentModuleHandle());
     if (!g_popupHwnd) return;
 
     if (IsWindowVisible(g_popupHwnd) && (!g_popupAnim.active || g_popupAnim.opening)) {
@@ -1407,35 +1512,39 @@ static void ToggleLiquidGlassPopup(HWND widgetHwnd) {
         ShowWindow(g_toastHwnd, SW_HIDE);
     }
 
+    UINT dpi = GetWindowDpiSafe(widgetHwnd);
+    RECT workRc = GetMonitorWorkAreaForWindow(widgetHwnd);
+
     int lowThreshold = 20;
     std::vector<BatteryDevice> devices = GetVisibleDevices(lowThreshold);
     int count = devices.empty() ? 1 : static_cast<int>(devices.size());
 
-    int popupW = 320;
-    int popupH = devices.empty() ? 86 : (44 + count * 104);
+    int popupW = ScaleDpi(320, dpi);
+    int popupH = devices.empty() ? ScaleDpi(86, dpi) : ScaleDpi(44 + count * 104, dpi);
+    int margin = ScaleDpi(12, dpi);
+    int slideDelta = ScaleDpi(18, dpi);
 
     RECT widgetRc = {};
     GetWindowRect(widgetHwnd, &widgetRc);
 
-    int screenW = GetSystemMetrics(SM_CXSCREEN);
-    int screenH = GetSystemMetrics(SM_CYSCREEN);
-
     int x = (widgetRc.left + widgetRc.right) / 2 - popupW / 2;
-    int y = widgetRc.top - popupH - 12;
-    int slideDelta = 18;
+    int y = widgetRc.top - popupH - margin;
 
-    if (y < 12) {
-        y = widgetRc.bottom + 12;
-        slideDelta = -18;
+    if (y < workRc.top + margin) {
+        y = widgetRc.bottom + margin;
+        slideDelta = -slideDelta;
     }
-    if (x + popupW > screenW - 12) {
-        x = screenW - popupW - 12;
+    if (x + popupW > workRc.right - margin) {
+        x = workRc.right - popupW - margin;
     }
-    if (x < 12) {
-        x = 12;
+    if (x < workRc.left + margin) {
+        x = workRc.left + margin;
     }
-    if (y + popupH > screenH - 12) {
-        y = screenH - popupH - 12;
+    if (y + popupH > workRc.bottom - margin) {
+        y = workRc.bottom - popupH - margin;
+    }
+    if (y < workRc.top + margin) {
+        y = workRc.top + margin;
     }
 
     g_hoveredBadgeIdx = -1;
@@ -1457,10 +1566,10 @@ static void ToggleLiquidGlassPopup(HWND widgetHwnd) {
     SetTimer(g_popupHwnd, TIMER_POPUP_ANIM_ID, 15, nullptr);
 }
 
-// ---------- Widget da Barra de Tarefas (Renderizado em GDI+ com Canal Alfa Real) ----------
+// ---------- Taskbar Layered Widget ----------
 
 static void RenderWidgetLayered(HWND hwnd, int x, int y, int width, int height,
-                                const std::vector<BatteryDevice>& devices, const ModSettings& cfg) {
+                                const std::vector<BatteryDevice>& devices, const ModSettings& cfg, UINT dpi) {
     BITMAPINFO bmi = {};
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bmi.bmiHeader.biWidth = width;
@@ -1488,7 +1597,7 @@ static void RenderWidgetLayered(HWND hwnd, int x, int y, int width, int height,
         if (cfg.widgetStyle == L"bordered" || cfg.widgetStyle == L"borderless") {
             Gdiplus::RectF bgRect(0.5f, 0.5f, fw - 1.5f, fh - 1.5f);
             Gdiplus::GraphicsPath bgPath;
-            AddRoundedRectPath(bgPath, bgRect, 8.0f);
+            AddRoundedRectPath(bgPath, bgRect, ScaleDpiF(8.0f, dpi));
             Gdiplus::SolidBrush bgBrush(Gdiplus::Color(bgAlpha, 26, 28, 32));
             g.FillPath(&bgBrush, &bgPath);
 
@@ -1499,7 +1608,7 @@ static void RenderWidgetLayered(HWND hwnd, int x, int y, int width, int height,
         }
 
         Gdiplus::FontFamily ffUi(L"Segoe UI");
-        float fontPx = static_cast<float>(MulDiv(cfg.fontSize, GetDpiForSystem(), 96));
+        float fontPx = static_cast<float>(ScaleDpi(cfg.fontSize, dpi));
         Gdiplus::Font pctFont(&ffUi, fontPx, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
 
         Gdiplus::StringFormat fmtLeft(Gdiplus::StringFormat::GenericTypographic());
@@ -1513,8 +1622,9 @@ static void RenderWidgetLayered(HWND hwnd, int x, int y, int width, int height,
             fmtC.SetLineAlignment(Gdiplus::StringAlignmentCenter);
             g.DrawString(L"--%", -1, &pctFont, Gdiplus::RectF(0.0f, 0.0f, fw, fh), &fmtC, &textBrush);
         } else {
-            float iconSize = std::max(14.0f, fontPx * 1.15f);
-            float curX = (cfg.widgetStyle == L"pills") ? 1.0f : 10.0f;
+            float iconSize = std::max(ScaleDpiF(14.0f, dpi), fontPx * 1.15f);
+            float curX = (cfg.widgetStyle == L"pills") ? 1.0f : ScaleDpiF(10.0f, dpi);
+            float iconGap = ScaleDpiF(5.0f, dpi);
 
             for (size_t i = 0; i < devices.size(); ++i) {
                 const auto& d = devices[i];
@@ -1526,8 +1636,8 @@ static void RenderWidgetLayered(HWND hwnd, int x, int y, int width, int height,
                 float txtW = txtBox.Width + 2.0f;
 
                 if (cfg.widgetStyle == L"pills") {
-                    float pillPadX = 8.0f;
-                    float pillW = pillPadX + iconSize + 5.0f + txtW + pillPadX;
+                    float pillPadX = ScaleDpiF(8.0f, dpi);
+                    float pillW = pillPadX + iconSize + iconGap + txtW + pillPadX;
                     Gdiplus::RectF pillRect(curX, 1.0f, pillW, fh - 2.0f);
                     Gdiplus::GraphicsPath pillPath;
                     AddRoundedRectPath(pillPath, pillRect, (fh - 2.0f) * 0.5f);
@@ -1543,10 +1653,10 @@ static void RenderWidgetLayered(HWND hwnd, int x, int y, int width, int height,
 
                     Gdiplus::SolidBrush txtBrush(fgColor);
                     g.DrawString(pctStr.c_str(), -1, &pctFont,
-                                 Gdiplus::RectF(curX + pillPadX + iconSize + 5.0f, 0.0f, txtW + 4.0f, fh),
+                                 Gdiplus::RectF(curX + pillPadX + iconSize + iconGap, 0.0f, txtW + 4.0f, fh),
                                  &fmtLeft, &txtBrush);
 
-                    curX += pillW + 6.0f;
+                    curX += pillW + ScaleDpiF(6.0f, dpi);
                 } else {
                     Gdiplus::Color fgColor = isLow ? Gdiplus::Color(255, 255, 110, 102) : Gdiplus::Color(255, 244, 246, 250);
                     Gdiplus::RectF iconRc(curX, (fh - iconSize) * 0.5f, iconSize, iconSize);
@@ -1554,10 +1664,10 @@ static void RenderWidgetLayered(HWND hwnd, int x, int y, int width, int height,
 
                     Gdiplus::SolidBrush txtBrush(fgColor);
                     g.DrawString(pctStr.c_str(), -1, &pctFont,
-                                 Gdiplus::RectF(curX + iconSize + 5.0f, 0.0f, txtW + 4.0f, fh),
+                                 Gdiplus::RectF(curX + iconSize + iconGap, 0.0f, txtW + 4.0f, fh),
                                  &fmtLeft, &txtBrush);
 
-                    curX += iconSize + 5.0f + txtW + 12.0f;
+                    curX += iconSize + iconGap + txtW + ScaleDpiF(12.0f, dpi);
                 }
             }
         }
@@ -1582,6 +1692,13 @@ static void RenderWidgetLayered(HWND hwnd, int x, int y, int width, int height,
 static void ApplyWindowStyleAndPosition(HWND hwnd) {
     UpdateTooltip(hwnd);
 
+    if (IsFullscreenOrBusyActive()) {
+        if (IsWindowVisible(hwnd)) {
+            ShowWindow(hwnd, SW_HIDE);
+        }
+        return;
+    }
+
     int lowThreshold = 20;
     std::vector<BatteryDevice> devices = GetVisibleDevices(lowThreshold);
 
@@ -1596,57 +1713,59 @@ static void ApplyWindowStyleAndPosition(HWND hwnd) {
         return;
     }
 
+    HWND hTaskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    UINT dpi = GetWindowDpiSafe(hTaskbar ? hTaskbar : hwnd);
+
+    float fontPx = static_cast<float>(ScaleDpi(cfg.fontSize, dpi));
+    float iconSize = std::max(ScaleDpiF(14.0f, dpi), fontPx * 1.15f);
+    int width = ScaleDpi(56, dpi);
+    int height = static_cast<int>(std::max(fontPx, iconSize)) + ScaleDpi(12, dpi);
+
     HDC hdcTemp = GetDC(nullptr);
-    Gdiplus::Graphics gMeasure(hdcTemp);
-    Gdiplus::FontFamily ffUi(L"Segoe UI");
-    float fontPx = static_cast<float>(MulDiv(cfg.fontSize, GetDpiForSystem(), 96));
-    Gdiplus::Font pctFont(&ffUi, fontPx, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::StringFormat fmtLeft(Gdiplus::StringFormat::GenericTypographic());
-    fmtLeft.SetAlignment(Gdiplus::StringAlignmentNear);
-    fmtLeft.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    {
+        Gdiplus::Graphics gMeasure(hdcTemp);
+        Gdiplus::FontFamily ffUi(L"Segoe UI");
+        Gdiplus::Font pctFont(&ffUi, fontPx, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::StringFormat fmtLeft(Gdiplus::StringFormat::GenericTypographic());
+        fmtLeft.SetAlignment(Gdiplus::StringAlignmentNear);
+        fmtLeft.SetLineAlignment(Gdiplus::StringAlignmentCenter);
 
-    float iconSize = std::max(14.0f, fontPx * 1.15f);
-    int width = 56;
-    int height = static_cast<int>(std::max(fontPx, iconSize)) + 12;
+        if (!devices.empty()) {
+            float iconGap = ScaleDpiF(5.0f, dpi);
+            float totalW = (cfg.widgetStyle == L"pills") ? 2.0f : ScaleDpiF(20.0f, dpi);
+            for (size_t i = 0; i < devices.size(); ++i) {
+                std::wstring pctStr = std::to_wstring(devices[i].percentage) + L"%";
+                Gdiplus::RectF txtBox;
+                gMeasure.MeasureString(pctStr.c_str(), -1, &pctFont, Gdiplus::PointF(0.0f, 0.0f), &fmtLeft, &txtBox);
+                float txtW = txtBox.Width + 2.0f;
 
-    if (!devices.empty()) {
-        float totalW = (cfg.widgetStyle == L"pills") ? 2.0f : 20.0f;
-        for (size_t i = 0; i < devices.size(); ++i) {
-            std::wstring pctStr = std::to_wstring(devices[i].percentage) + L"%";
-            Gdiplus::RectF txtBox;
-            gMeasure.MeasureString(pctStr.c_str(), -1, &pctFont, Gdiplus::PointF(0.0f, 0.0f), &fmtLeft, &txtBox);
-            float txtW = txtBox.Width + 2.0f;
-
-            if (cfg.widgetStyle == L"pills") {
-                totalW += 8.0f + iconSize + 5.0f + txtW + 8.0f;
-                if (i + 1 < devices.size()) totalW += 6.0f;
-            } else {
-                totalW += iconSize + 5.0f + txtW;
-                if (i + 1 < devices.size()) totalW += 12.0f;
+                if (cfg.widgetStyle == L"pills") {
+                    totalW += ScaleDpiF(8.0f, dpi) + iconSize + iconGap + txtW + ScaleDpiF(8.0f, dpi);
+                    if (i + 1 < devices.size()) totalW += ScaleDpiF(6.0f, dpi);
+                } else {
+                    totalW += iconSize + iconGap + txtW;
+                    if (i + 1 < devices.size()) totalW += ScaleDpiF(12.0f, dpi);
+                }
             }
+            width = static_cast<int>(totalW) + 2;
         }
-        width = static_cast<int>(totalW) + 2;
     }
     ReleaseDC(nullptr, hdcTemp);
 
     RECT trayRc = {0, 0, 0, 0};
-    HWND hTaskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (hTaskbar) {
-        if (reinterpret_cast<HWND>(GetWindowLongPtrW(hwnd, GWLP_HWNDPARENT)) != hTaskbar) {
-            SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(hTaskbar));
-        }
-
         GetWindowRect(hTaskbar, &trayRc);
         g_lastTaskbarRc = trayRc;
-        int maxH = (trayRc.bottom - trayRc.top) - 8;
-        if (maxH > 20 && height > maxH) {
+        int maxH = (trayRc.bottom - trayRc.top) - ScaleDpi(8, dpi);
+        if (maxH > ScaleDpi(20, dpi) && height > maxH) {
             height = maxH;
         }
     }
 
-    RECT screenRc = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
-    int x = 100;
-    int y = 100;
+    RECT workRc = GetMonitorWorkAreaForWindow(hTaskbar ? hTaskbar : hwnd);
+    int margin = ScaleDpi(14, dpi);
+    int x = workRc.left + ScaleDpi(100, dpi);
+    int y = workRc.top + ScaleDpi(100, dpi);
 
     if (cfg.position == L"taskbar_tray" && hTaskbar) {
         HWND hNotify = FindWindowExW(hTaskbar, nullptr, L"TrayNotifyWnd", nullptr);
@@ -1654,33 +1773,33 @@ static void ApplyWindowStyleAndPosition(HWND hwnd) {
         if (hNotify) {
             GetWindowRect(hNotify, &rcNotify);
         }
-        x = rcNotify.left - width - 8;
+        x = rcNotify.left - width - ScaleDpi(8, dpi);
         y = trayRc.top + ((trayRc.bottom - trayRc.top) - height) / 2;
     } else if (cfg.position == L"taskbar_after_weather" && hTaskbar) {
-        x = trayRc.left + 178;
+        x = trayRc.left + ScaleDpi(178, dpi);
         y = trayRc.top + ((trayRc.bottom - trayRc.top) - height) / 2;
     } else if (cfg.position == L"taskbar_left" && hTaskbar) {
-        x = trayRc.left + 12;
+        x = trayRc.left + ScaleDpi(12, dpi);
         y = trayRc.top + ((trayRc.bottom - trayRc.top) - height) / 2;
     } else if (cfg.position == L"top_right") {
-        x = screenRc.right - width - 14;
-        y = 14;
+        x = workRc.right - width - margin;
+        y = workRc.top + margin;
     } else if (cfg.position == L"top_left") {
-        x = 14;
-        y = 14;
+        x = workRc.left + margin;
+        y = workRc.top + margin;
     } else if (cfg.position == L"bottom_right") {
-        int bottomRef = hTaskbar ? trayRc.top : screenRc.bottom;
-        x = screenRc.right - width - 14;
-        y = bottomRef - height - 10;
+        int bottomRef = hTaskbar ? trayRc.top : workRc.bottom;
+        x = workRc.right - width - margin;
+        y = bottomRef - height - ScaleDpi(10, dpi);
     } else {
         x = cfg.customX;
         y = cfg.customY;
     }
 
-    x += cfg.offsetX;
-    y += cfg.offsetY;
+    x += ScaleDpi(cfg.offsetX, dpi);
+    y += ScaleDpi(cfg.offsetY, dpi);
 
-    RenderWidgetLayered(hwnd, x, y, width, height, devices, cfg);
+    RenderWidgetLayered(hwnd, x, y, width, height, devices, cfg, dpi);
     UINT flags = SWP_NOACTIVATE | (IsWindowVisible(hwnd) ? 0 : SWP_SHOWWINDOW);
     SetWindowPos(hwnd, HWND_TOPMOST, x, y, width, height, flags);
 
@@ -1760,7 +1879,6 @@ static LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             return 0;
         }
         case WM_LBUTTONUP: {
-            RefreshBatteriesAndRedraw(hwnd);
             ToggleLiquidGlassPopup(hwnd);
             return 0;
         }
@@ -1769,7 +1887,7 @@ static LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             return 0;
         }
         case WM_APP_RELOAD_SETTINGS: {
-            int intervalSec = 5;
+            int intervalSec = 10;
             bool showBorder = true;
             {
                 std::lock_guard<std::mutex> lock(g_mutex);
@@ -1811,6 +1929,8 @@ static LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
 }
 
 static void UiThreadMain() {
+    HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
     Gdiplus::GdiplusStartupInput gdipInput;
     ULONG_PTR gdipToken = 0;
     Gdiplus::GdiplusStartup(&gdipToken, &gdipInput, nullptr);
@@ -1820,7 +1940,7 @@ static void UiThreadMain() {
     icex.dwICC = ICC_WIN95_CLASSES;
     InitCommonControlsEx(&icex);
 
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
+    HINSTANCE hInst = GetCurrentModuleHandle();
 
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(WNDCLASSEXW);
@@ -1828,7 +1948,11 @@ static void UiThreadMain() {
     wc.hInstance = hInst;
     wc.lpszClassName = kWndClassName;
     wc.hCursor = LoadCursorW(nullptr, IDC_HAND);
-    RegisterClassExW(&wc);
+    if (!RegisterClassExW(&wc)) {
+        Gdiplus::GdiplusShutdown(gdipToken);
+        if (SUCCEEDED(hrCom)) CoUninitialize();
+        return;
+    }
 
     WNDCLASSEXW wcPop = {};
     wcPop.cbSize = sizeof(WNDCLASSEXW);
@@ -1836,7 +1960,12 @@ static void UiThreadMain() {
     wcPop.hInstance = hInst;
     wcPop.lpszClassName = kPopupClassName;
     wcPop.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassExW(&wcPop);
+    if (!RegisterClassExW(&wcPop)) {
+        UnregisterClassW(kWndClassName, hInst);
+        Gdiplus::GdiplusShutdown(gdipToken);
+        if (SUCCEEDED(hrCom)) CoUninitialize();
+        return;
+    }
 
     WNDCLASSEXW wcToast = {};
     wcToast.cbSize = sizeof(WNDCLASSEXW);
@@ -1844,9 +1973,13 @@ static void UiThreadMain() {
     wcToast.hInstance = hInst;
     wcToast.lpszClassName = kToastClassName;
     wcToast.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassExW(&wcToast);
-
-    HWND hTaskbarOwner = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (!RegisterClassExW(&wcToast)) {
+        UnregisterClassW(kPopupClassName, hInst);
+        UnregisterClassW(kWndClassName, hInst);
+        Gdiplus::GdiplusShutdown(gdipToken);
+        if (SUCCEEDED(hrCom)) CoUninitialize();
+        return;
+    }
 
     HWND hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
@@ -1854,15 +1987,19 @@ static void UiThreadMain() {
         L"BT Battery Widget",
         WS_POPUP,
         0, 0, 10, 10,
-        hTaskbarOwner, nullptr, hInst, nullptr
+        nullptr, nullptr, hInst, nullptr
     );
 
     if (!hwnd) {
+        UnregisterClassW(kToastClassName, hInst);
+        UnregisterClassW(kPopupClassName, hInst);
+        UnregisterClassW(kWndClassName, hInst);
         Gdiplus::GdiplusShutdown(gdipToken);
+        if (SUCCEEDED(hrCom)) CoUninitialize();
         return;
     }
 
-    g_hwnd = hwnd;
+    g_hwnd.store(hwnd);
 
     g_winEventHook = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND,
@@ -1894,7 +2031,7 @@ static void UiThreadMain() {
         SendMessageW(g_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tiInfo));
     }
 
-    int intervalSec = 5;
+    int intervalSec = 10;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         intervalSec = g_settings.refreshIntervalSec;
@@ -1915,46 +2052,184 @@ static void UiThreadMain() {
         g_winEventHook = nullptr;
     }
 
-    g_hwnd = nullptr;
+    g_hwnd.store(nullptr);
+    if (IsWindow(hwnd)) {
+        DestroyWindow(hwnd);
+    }
+
     g_lastTooltipText.clear();
     UnregisterClassW(kToastClassName, hInst);
     UnregisterClassW(kPopupClassName, hInst);
     UnregisterClassW(kWndClassName, hInst);
     Gdiplus::GdiplusShutdown(gdipToken);
+    if (SUCCEEDED(hrCom)) {
+        CoUninitialize();
+    }
 }
 
-BOOL Wh_ModInit() {
-    HWND hTaskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (hTaskbar) {
-        DWORD trayPid = 0;
-        GetWindowThreadProcessId(hTaskbar, &trayPid);
-        if (trayPid != GetCurrentProcessId()) {
-            return FALSE;
-        }
-    }
-
+BOOL WhTool_ModInit() {
     LoadIconOverrides();
     LoadSettings();
     g_initialScanDone = false;
     g_knownConnectedKeys.clear();
     g_stop = false;
-    g_uiThread = std::thread(UiThreadMain);
+    g_uiThread.emplace(UiThreadMain);
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     LoadSettings();
-    if (g_hwnd) {
-        PostMessageW(g_hwnd, WM_APP_RELOAD_SETTINGS, 0, 0);
+    HWND hwnd = g_hwnd.load();
+    if (hwnd) {
+        PostMessageW(hwnd, WM_APP_RELOAD_SETTINGS, 0, 0);
     }
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     g_stop = true;
-    if (g_hwnd) {
-        PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
+    HWND hwnd = g_hwnd.load();
+    if (hwnd) {
+        PostMessageW(hwnd, WM_CLOSE, 0, 0);
     }
-    if (g_uiThread.joinable()) {
-        g_uiThread.join();
+    if (g_uiThread) {
+        if (g_uiThread->joinable()) {
+            g_uiThread->join();
+        }
+        g_uiThread.reset();
     }
+}
+
+// =====================================================================
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-clock-customization.wh.cpp
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_hToolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    bool isService = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0) {
+            isService = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isService) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_hToolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_hToolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR windhawkPath[MAX_PATH];
+    if (!GetModuleFileNameW(nullptr, windhawkPath, ARRAYSIZE(windhawkPath))) {
+        Wh_Log(L"GetModuleFileNameW failed");
+        return;
+    }
+
+    STARTUPINFO si = {sizeof(si)};
+    PROCESS_INFORMATION pi;
+    std::wstring commandLine =
+        std::wstring(L"\"") + windhawkPath + L"\" -tool-mod \"" WH_MOD_ID L"\"";
+    if (!CreateProcessW(windhawkPath, commandLine.data(), nullptr, nullptr, FALSE,
+                        0, nullptr, nullptr, &si, &pi)) {
+        Wh_Log(L"CreateProcessW failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
