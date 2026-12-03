@@ -31,8 +31,10 @@ playing audio, so a newly installed game or app doesn't blast at full volume.
     stick. Programs in the program list are never changed. "Seen" only counts
     from when the mod is installed: the mod can't know which programs you used
     before. A program that is already playing audio when the mod starts counts
-    as seen, and so does a listed program. The list of seen programs is kept
-    by Windhawk and is cleared when the mod is removed.
+    as seen, and so does a listed program. Windows keeps program volumes per
+    output device, so a program is seen separately on each output device. The
+    list of seen programs is kept by Windhawk and is cleared when the mod is
+    removed.
   * *Every time, for every program except those listed*: the default volume
     is applied every time a program starts playing audio, except for the
     listed programs.
@@ -152,7 +154,7 @@ enum class DeviceMode {
 };
 
 struct Settings {
-    int volumePercent = 30;
+    int volumePercent = 20;
     bool skipAdjusted = true;
     ProgramMode programMode = ProgramMode::kNew;
     std::vector<std::wstring> programs;
@@ -161,7 +163,7 @@ struct Settings {
 };
 
 constexpr PCWSTR kDeviceSettingPath = L"Devices.SelectedDevices";
-constexpr PCWSTR kPublishedOptionsKey = L"PublishedDeviceOptions";
+constexpr PCWSTR kPublishedCountKey = L"PublishedDeviceCount";
 constexpr PCWSTR kSeenPrefix = L"seen:";
 
 // PKEY_Device_FriendlyName, defined here to avoid depending on a library.
@@ -173,12 +175,12 @@ const PROPERTYKEY kDeviceFriendlyNameKey = {
     14,
 };
 
-[[clang::no_destroy]] Settings g_settings;
+Settings g_settings;
 SRWLOCK g_settingsLock = SRWLOCK_INIT;
 
 // Instance identifiers of the sessions that were already handled or that
 // existed when the notifications were registered.
-[[clang::no_destroy]] std::set<std::wstring> g_knownSessions;
+std::set<std::wstring> g_knownSessions;
 SRWLOCK g_knownSessionsLock = SRWLOCK_INIT;
 
 HANDLE g_stopEvent;
@@ -301,39 +303,39 @@ BOOL DeleteDynamicSelectOption(PCWSTR settingPath, PCWSTR value) {
     return result;
 }
 
-void PublishDeviceOptions(const std::vector<std::wstring>& deviceNames) {
-    // Local storage values can't be listed, so the published names are
-    // remembered in order to remove devices that are gone.
-    WCHAR oldBuffer[4096] = {};
-    Wh_GetStringValue(kPublishedOptionsKey, oldBuffer, ARRAYSIZE(oldBuffer));
-    std::wstring oldList = oldBuffer;
-    size_t pos = 0;
-    while (pos < oldList.size()) {
-        size_t end = oldList.find(L'\n', pos);
-        if (end == std::wstring::npos) {
-            end = oldList.size();
+struct DeviceInfo {
+    std::wstring id;
+    std::wstring name;
+};
+
+void PublishDeviceOptions(const std::vector<DeviceInfo>& devices) {
+    // Local storage values can't be listed, so the published device IDs are
+    // remembered, one value each, in order to remove devices that are gone.
+    int oldCount = Wh_GetIntValue(kPublishedCountKey, 0);
+    for (int i = 0; i < oldCount; i++) {
+        WCHAR key[32];
+        swprintf_s(key, L"PublishedDevice%d", i);
+
+        WCHAR oldId[256];
+        if (Wh_GetStringValue(key, oldId, ARRAYSIZE(oldId))) {
+            DeleteDynamicSelectOption(kDeviceSettingPath, oldId);
         }
 
-        std::wstring oldName = oldList.substr(pos, end - pos);
-        DeleteDynamicSelectOption(kDeviceSettingPath, oldName.c_str());
-        pos = end + 1;
+        Wh_DeleteValue(key);
     }
 
-    std::wstring newList;
-    for (const auto& name : deviceNames) {
-        if (name.empty()) {
-            continue;
-        }
+    int count = 0;
+    for (const auto& device : devices) {
+        // The ID is the stored value, the name is only the label.
+        SetDynamicSelectOption(kDeviceSettingPath, device.id.c_str(),
+                               device.name.c_str());
 
-        SetDynamicSelectOption(kDeviceSettingPath, name.c_str(), name.c_str());
-        if (!newList.empty()) {
-            newList += L'\n';
-        }
-
-        newList += name;
+        WCHAR key[32];
+        swprintf_s(key, L"PublishedDevice%d", count++);
+        Wh_SetStringValue(key, device.id.c_str());
     }
 
-    Wh_SetStringValue(kPublishedOptionsKey, newList.c_str());
+    Wh_SetIntValue(kPublishedCountKey, count);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -401,8 +403,14 @@ bool GetSessionProgram(IAudioSessionControl2* control,
 }
 
 // Records the program as seen. Returns true if it was seen before.
-bool MarkProgramSeen(const std::wstring& exeName) {
-    std::wstring key = kSeenPrefix + exeName;
+bool MarkProgramSeen(const std::wstring& deviceId,
+                     const std::wstring& exeName) {
+    // Windows keeps program volumes per output device, so "seen" is recorded
+    // per device too. A file name can't contain ':' but can contain '=', which
+    // doesn't work in a storage value name, so '=' is mapped to ':'.
+    std::wstring safeExeName = exeName;
+    std::replace(safeExeName.begin(), safeExeName.end(), L'=', L':');
+    std::wstring key = kSeenPrefix + deviceId + L":" + safeExeName;
     if (Wh_GetIntValue(key.c_str(), 0) != 0) {
         return true;
     }
@@ -411,7 +419,8 @@ bool MarkProgramSeen(const std::wstring& exeName) {
     return false;
 }
 
-void HandleNewSession(IAudioSessionControl* session) {
+void HandleNewSession(IAudioSessionControl* session,
+                      const std::wstring& deviceId) {
     ComPtr<IAudioSessionControl2> control2;
     if (FAILED(session->QueryInterface(IID_PPV_ARGS(&control2)))) {
         return;
@@ -439,7 +448,7 @@ void HandleNewSession(IAudioSessionControl* session) {
         case ProgramMode::kNew: {
             // Excluded programs are also recorded, so that removing one from
             // the list later doesn't make it look new.
-            bool seenBefore = MarkProgramSeen(exeName);
+            bool seenBefore = MarkProgramSeen(deviceId, exeName);
             bool excluded =
                 MatchesProgramList(settings.programs, fullPath, exeName);
             if (seenBefore || excluded) {
@@ -510,14 +519,18 @@ class SessionNotifier final : public IAudioSessionNotification {
     }
 
     STDMETHODIMP OnSessionCreated(IAudioSessionControl* session) override {
-        HandleNewSession(session);
+        HandleNewSession(session, m_deviceId);
         return S_OK;
     }
+
+    explicit SessionNotifier(std::wstring deviceId)
+        : m_deviceId(std::move(deviceId)) {}
 
    private:
     ~SessionNotifier() = default;
 
     LONG m_refs = 1;
+    std::wstring m_deviceId;
 };
 
 // Signals the worker thread to rebuild the registrations. The notifications
@@ -592,9 +605,6 @@ struct Registration {
     ComPtr<SessionNotifier> notifier;
 };
 
-// Accessed only by the worker thread.
-[[clang::no_destroy]] std::vector<Registration> g_registrations;
-
 std::wstring GetDeviceId(IMMDevice* device) {
     LPWSTR id = nullptr;
     std::wstring result;
@@ -638,7 +648,8 @@ bool IsDeviceWanted(const Settings& settings,
 
         case DeviceMode::kSelected:
             for (const auto& entry : settings.devices) {
-                if (StrStrIW(deviceName.c_str(), entry.c_str())) {
+                if (lstrcmpiW(entry.c_str(), deviceId.c_str()) == 0 ||
+                    StrStrIW(deviceName.c_str(), entry.c_str())) {
                     return true;
                 }
             }
@@ -648,7 +659,8 @@ bool IsDeviceWanted(const Settings& settings,
     return false;
 }
 
-void RememberExistingSessions(IAudioSessionManager2* manager) {
+void RememberExistingSessions(IAudioSessionManager2* manager,
+                              const std::wstring& deviceId) {
     ComPtr<IAudioSessionEnumerator> sessions;
     int count = 0;
     if (FAILED(manager->GetSessionEnumerator(&sessions)) ||
@@ -676,12 +688,14 @@ void RememberExistingSessions(IAudioSessionManager2* manager) {
         std::wstring fullPath;
         std::wstring exeName;
         if (GetSessionProgram(control2.Get(), &fullPath, &exeName)) {
-            MarkProgramSeen(exeName);
+            MarkProgramSeen(deviceId, exeName);
         }
     }
 }
 
-void RegisterDevice(IMMDevice* device) {
+void RegisterDevice(IMMDevice* device,
+                    const std::wstring& deviceId,
+                    std::vector<Registration>& registrations) {
     ComPtr<IAudioSessionManager2> manager;
     void** managerOut = reinterpret_cast<void**>(manager.GetAddressOf());
     if (FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL,
@@ -689,28 +703,29 @@ void RegisterDevice(IMMDevice* device) {
         return;
     }
 
-    RememberExistingSessions(manager.Get());
+    RememberExistingSessions(manager.Get(), deviceId);
 
     ComPtr<SessionNotifier> notifier;
-    notifier.Attach(new SessionNotifier());
+    notifier.Attach(new SessionNotifier(deviceId));
     if (FAILED(manager->RegisterSessionNotification(notifier.Get()))) {
         return;
     }
 
-    g_registrations.push_back({manager, notifier});
+    registrations.push_back({manager, notifier});
 }
 
-void ReleaseRegistrations() {
-    for (auto& registration : g_registrations) {
+void ReleaseRegistrations(std::vector<Registration>& registrations) {
+    for (auto& registration : registrations) {
         registration.manager->UnregisterSessionNotification(
             registration.notifier.Get());
     }
 
-    g_registrations.clear();
+    registrations.clear();
 }
 
-void RefreshRegistrations(IMMDeviceEnumerator* enumerator) {
-    ReleaseRegistrations();
+void RefreshRegistrations(IMMDeviceEnumerator* enumerator,
+                          std::vector<Registration>& registrations) {
+    ReleaseRegistrations(registrations);
 
     AcquireSRWLockExclusive(&g_knownSessionsLock);
     g_knownSessions.clear();
@@ -733,7 +748,7 @@ void RefreshRegistrations(IMMDeviceEnumerator* enumerator) {
         return;
     }
 
-    std::vector<std::wstring> deviceNames;
+    std::vector<DeviceInfo> deviceInfos;
     for (UINT i = 0; i < count; i++) {
         ComPtr<IMMDevice> device;
         if (FAILED(devices->Item(i, &device))) {
@@ -741,15 +756,15 @@ void RefreshRegistrations(IMMDeviceEnumerator* enumerator) {
         }
 
         std::wstring name = GetDeviceName(device.Get());
-        deviceNames.push_back(name);
-
         std::wstring id = GetDeviceId(device.Get());
+        deviceInfos.push_back({id, name});
+
         if (IsDeviceWanted(settings, id, name, defaultDeviceId)) {
-            RegisterDevice(device.Get());
+            RegisterDevice(device.Get(), id, registrations);
         }
     }
 
-    PublishDeviceOptions(deviceNames);
+    PublishDeviceOptions(deviceInfos);
 }
 
 DWORD WINAPI WorkerThread(LPVOID) {
@@ -768,7 +783,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 enumerator->RegisterEndpointNotificationCallback(
                     deviceNotifier.Get()));
 
-            RefreshRegistrations(enumerator.Get());
+            std::vector<Registration> registrations;
+            RefreshRegistrations(enumerator.Get(), registrations);
 
             HANDLE events[] = {g_stopEvent, g_refreshEvent};
             while (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE,
@@ -778,10 +794,10 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     break;
                 }
 
-                RefreshRegistrations(enumerator.Get());
+                RefreshRegistrations(enumerator.Get(), registrations);
             }
 
-            ReleaseRegistrations();
+            ReleaseRegistrations(registrations);
 
             if (watching) {
                 enumerator->UnregisterEndpointNotificationCallback(
