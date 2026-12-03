@@ -20,6 +20,8 @@ This mod restores the behavior of Windows 7 and prior where the wallpaper will s
 
 This version (2.0) has been completely rewritten to show the wallpaper at shutdown/logoff, support solid color wallpapers and also make it appear instantly.
 
+**What you need to know:** to make this mod work properly, you need to add dwm.exe to the Windhawk inclusion list.
+
 Screenshot:
 
 ![preview](https://raw.githubusercontent.com/RandomGuy5747/windhawk-preview/refs/heads/main/preview2.PNG)
@@ -184,7 +186,7 @@ void InstallLayoutHooks(void)
         return;
     }
 
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
         {
             {
                 L"private: void " STHISCALL
@@ -213,7 +215,7 @@ void InstallLayoutHooks(void)
         }
     };
 
-    WindhawkUtils::HookSymbols(hShell, hooks, ARRAYSIZE(hooks));
+    WindhawkUtils::HookSymbols(hShell, shell32DllHooks, ARRAYSIZE(shell32DllHooks));
 
     if (!GetOffsetAndTileMode_orig)
         Wh_Log(L"Layout offset not hooked, a filled picture rides high");
@@ -248,7 +250,7 @@ void ResolveWatermark(void)
     if (!hShell)
         return;
 
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
         {
             {
                 L"public: static bool __cdecl "
@@ -285,7 +287,7 @@ void ResolveWatermark(void)
         }
     };
 
-    WindhawkUtils::HookSymbols(hShell, hooks, ARRAYSIZE(hooks));
+    WindhawkUtils::HookSymbols(hShell, shell32DllHooks, ARRAYSIZE(shell32DllHooks));
 
     if (!WantWatermark_fn || (!PaintWatermark3_fn && !PaintWatermark4_fn))
         Wh_Log(L"Watermark symbols not read, the held desktop shows none");
@@ -2093,7 +2095,7 @@ bool InitDwmRenderHook(void)
         return false;
     }
 
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK udwmDllHooks[] = {
         {
             {
                 L"public: static long __cdecl CBitmapSource::Create(struct "
@@ -2229,7 +2231,7 @@ bool InitDwmRenderHook(void)
         }
     };
 
-    if (!WindhawkUtils::HookSymbols(hUdwm, hooks, ARRAYSIZE(hooks)))
+    if (!WindhawkUtils::HookSymbols(hUdwm, udwmDllHooks, ARRAYSIZE(udwmDllHooks)))
     {
         Wh_Log(L"uDWM symbols not hooked, standing down");
         return false;
