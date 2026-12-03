@@ -446,10 +446,9 @@ NTSTATUS NTAPI NtCreateFile_Hook(
     );
 }
 
-// Elect a single explorer.exe instance per Windows session as a "coordinator",
-// this works better when dealing with multiple users rather than using the
-// explorer.exe process that owns the taskbar.
-// Useful for running specific code once.
+// Elect a single explorer.exe instance per Windows session and user as a "coordinator",
+// this works better when dealing with multiple users rather than using the explorer.exe
+// process that owns the taskbar. Useful for running specific code once.
 
 HANDLE g_coordinator_mutex = nullptr;
 
@@ -471,6 +470,55 @@ DWORD GetCurrentSessionId() {
     return session_id;
 }
 
+std::wstring GetCurrentUserSid() {
+
+    static const std::wstring cached_sid = []() -> std::wstring {
+
+        HANDLE token = nullptr;
+
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            Wh_Log(L"OpenProcessToken failed: %u", GetLastError());
+            return std::format(L"session_{}", GetCurrentSessionId());
+        }
+
+        DWORD token_info_length = 0;
+
+        GetTokenInformation(token, TokenUser, nullptr, 0, &token_info_length);
+        if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || token_info_length == 0) {
+            Wh_Log(L"GetTokenInformation size query failed: %u", GetLastError());
+            CloseHandle(token);
+            return std::format(L"session_{}", GetCurrentSessionId());
+        }
+
+        std::vector<BYTE> buffer(token_info_length);
+
+        if (!GetTokenInformation(token, TokenUser, buffer.data(), token_info_length, &token_info_length)) {
+            Wh_Log(L"GetTokenInformation failed: %u", GetLastError());
+            CloseHandle(token);
+            return std::format(L"session_{}", GetCurrentSessionId());
+        }
+
+        CloseHandle(token);
+
+        TOKEN_USER* token_user = reinterpret_cast<TOKEN_USER*>(buffer.data());
+        LPWSTR sid_string = nullptr;
+        
+        if (!ConvertSidToStringSidW(token_user->User.Sid, &sid_string) || !sid_string) {
+            Wh_Log(L"ConvertSidToStringSidW failed: %u", GetLastError());
+            return std::format(L"session_{}", GetCurrentSessionId());
+        }
+
+        std::wstring result(sid_string);
+        LocalFree(sid_string);
+
+        return result;
+
+    }();
+
+    return cached_sid;
+
+}
+
 bool IsSessionCoordinator() {
   
     if (!IsExplorerProcess()) {
@@ -481,7 +529,11 @@ bool IsSessionCoordinator() {
         return true;
     }
 
-    std::wstring mutex_name = std::format(L"Local\\Windhawk_UWPAssetsRedirect_Coordinator_{}", GetCurrentSessionId());
+    std::wstring mutex_name = std::format(
+        L"Local\\Windhawk_UWPAssetsRedirect_Coordinator_{}_{}",
+        GetCurrentSessionId(),
+        GetCurrentUserSid()
+    );
     HANDLE mutex = CreateMutexW(nullptr, FALSE, mutex_name.c_str());
     
     if (!mutex) {
@@ -527,7 +579,7 @@ constexpr WCHAR g_clear_cache_command[] =
     LR"(& timeout /t 3 /nobreak >nul")";
 
 std::wstring GetShouldRefreshIconsKey() {
-    return std::format(L"should_refresh_icons_{}", GetCurrentSessionId());
+    return std::format(L"should_refresh_icons_{}", GetCurrentUserSid());
 }
 
 void MarkShouldRefreshIcons() {
@@ -848,15 +900,15 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
 }
 
 std::wstring GetRedirectionsCacheIdKey() {
-    return std::format(L"redirections_cache_id_{}", GetCurrentSessionId());
+    return std::format(L"redirections_cache_id_{}", GetCurrentUserSid());
 }
 
 std::wstring GetRedirectionsCacheSizeKey() {
-    return std::format(L"redirections_cache_size_{}", GetCurrentSessionId());
+    return std::format(L"redirections_cache_size_{}", GetCurrentUserSid());
 }
 
 std::wstring GetRedirectionsCacheKey() {
-    return std::format(L"redirections_cache_{}", GetCurrentSessionId());
+    return std::format(L"redirections_cache_{}", GetCurrentUserSid());
 }
 
 int g_redirections_cache_id = 0;
