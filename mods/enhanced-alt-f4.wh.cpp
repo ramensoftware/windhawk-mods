@@ -1,41 +1,37 @@
+```cpp
 // ==WindhawkMod==
 // @id              enhanced-alt-f4
 // @name            Enhanced Alt+F4
 // @description     Hold Alt+F4 (or optionally multi-tap) to safely close all open apps and open the Shut Down Windows dialog.
 // @author          Ashix
-// @version         1.2026.1711
+// @version         1.2026.0312
 // @github          https://github.com/k-ashix
 // @twitter         https://x.com/k_ashix
 // @donateUrl       https://ko-fi.com/kashix
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
-// @compilerOptions -lole32 -loleaut32 -luuid -lshell32 -ldwmapi -ladvapi32 -luser32
+// @compilerOptions -lole32 -luuid -lshell32 -ldwmapi -ladvapi32
 // ==/WindhawkMod==
-
 // ==WindhawkModReadme==
 /*
 # Enhanced Alt+F4
-
 **Enhanced Alt+F4** keeps normal `Alt+F4` taps 100% native. Holding `Alt+F4` continuously past the hold threshold (default **1500 ms**, minimum **500 ms**) safely closes all open user apps and opens the native **Shut Down Windows** dialog—without ever auto-shutting down, restarting, or signing out.
-
 An optional **Multi-Tap** mode can also be enabled independently or alongside **Hold** mode. Runs as an isolated Windhawk Tool Mod (`windhawk.exe` / `windhawk-mod.exe`), compatible with both **Windhawk 1.7.3** and **Windhawk 2.0**, with zero UI. To view diagnostic logs, use Windhawk's built-in **Advanced → Debug logging** option.
-
 ## Triggers
 
 | Trigger | Default | Behaviour |
-|---|---|---|
+| :--- | :--- | :--- |
 | **Hold `Alt+F4`** | **ON** (`1500 ms`) | Hold `Alt+F4` continuously to close all open apps. Releasing early or pressing `Space` / any other key cancels immediately. |
 | **Multi-Tap `Alt+F4`** | **OFF** (`3` taps / `1500 ms`) | Optional: press `Alt+F4` multiple times quickly to close all open apps. Auto-repeat while holding is ignored, and pressing `Space` / any other key resets the count. |
 
 ## Safety
-
-- **Never swallows `Alt+F4`**: Always calls `CallNextHookEx` immediately.
-- **Protected system & critical apps**: Never touches `explorer.exe`, `dwm.exe`, `csrss.exe`, `winlogon.exe`, `services.exe`, `lsass.exe`, `svchost.exe`, Windows Security / AV, Windhawk, or Explorer file copy/move dialogs.
-- **Update & installer aware**: Detects active Windows Update servicing (`TrustedInstaller`, `TiWorker`, `MoUsoCoreWorker`, `wuauclt`, `UsoClient`, CBS `RebootInProgress`) and active installers (`msiexec`, setup windows), disabling force-termination while they run.
-- **Unsaved work protection (optional, OFF by default)**: Generically detects dirty title markers (`*`, `•`, `[Modified]`) and active "Save?" modal dialogs without hardcoding app names.
+- **Native `Alt+F4` taps**: Normal `Alt+F4` presses always pass straight through via `CallNextHookEx`; only hardware `F4` auto-repeat is suppressed while a Hold is armed so Windows does not spam `Alt+F4` before apps finish closing.
+- **Protected system & critical apps**: Open File Explorer folder windows are closed gracefully, while `explorer.exe` itself (shell, taskbar, desktop, file copy/move dialogs) and system/critical processes (`dwm.exe`, `csrss.exe`, `winlogon.exe`, `services.exe`, `lsass.exe`, `svchost.exe`, Windows Security / AV, Windhawk) are never terminated.
+- **Remote desktop & VM friendly**: Automatically skips the trigger when a Remote Desktop or VM client (`mstsc.exe`, `msrdc.exe`, `vmware.exe`, `virtualboxvm.exe`, `vmconnect.exe`, etc.) is in the foreground so `Alt+F4` and its auto-repeat go straight to the remote session.
+- **Update & installer aware**: Detects active Windows Update servicing (`TiWorker`, `TrustedInstaller`, `wuauclt`, `DismHost`, CBS `RebootInProgress`) and active installers (`msiexec`, `SetupHost`, `unins*`), disabling force-termination while they run.
+- **Unsaved work protection (optional, OFF by default)**: Generically detects dirty title markers (`*`, `•`, `[Modified]`) and active "Save?" modal dialogs without hardcoding app names (note that `•`/`●` may also spare some browser or media titles safely).
 */
 // ==/WindhawkModReadme==
-
 // ==WindhawkModSettings==
 /*
 - holdTrigger:
@@ -60,7 +56,7 @@ An optional **Multi-Tap** mode can also be enabled independently or alongside **
 - closingBehavior:
   - graceTimeoutMs: 1500
     $name: Grace timeout (ms)
-    $description: Wait time after WM_CLOSE before optional force termination.
+    $description: Wait time after closing apps before optional force termination (250 to 15000 ms).
   - forceTerminate: false
     $name: Force terminate remaining apps
     $description: Terminate non-protected apps still running after the grace timeout. Disabled during active updates/installers.
@@ -77,21 +73,19 @@ An optional **Multi-Tap** mode can also be enabled independently or alongside **
     $name: Screen capture & recording
     $options:
     - ignore: Ignore (always active)
-    - pause: Pause while capture/recording is active
-    $description: Control whether panic close triggers while a screenshot tool or screen recorder is active.
+    - pause: Pause while a capture tool is running
+    $description: Control whether panic close triggers while a screenshot or recording tool (Snipping Tool, Game Bar, OBS, ShareX) is running.
   - protectedProcesses: ""
     $name: Protected processes
     $description: Comma-separated process names to never close (e.g. obs64.exe, blender.exe).
   $name: Closing & Safety
 */
 // ==/WindhawkModSettings==
-
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <dwmapi.h>
 #include <shldisp.h>
 #include <tlhelp32.h>
-#include <winsvc.h>
-
 #include <algorithm>
 #include <atomic>
 #include <cwctype>
@@ -99,29 +93,21 @@ An optional **Multi-Tap** mode can also be enabled independently or alongside **
 #include <string>
 #include <unordered_set>
 #include <vector>
-
 #ifndef DWMWA_CLOAKED
 #define DWMWA_CLOAKED 14
 #endif
-
 namespace {
-
-constexpr ULONG_PTR kMagicExtraInfo = 0x45414634ULL; // 'EAF4'
 constexpr ULONGLONG kCooldownMs = 2000ULL;
-
 enum class CaptureBehavior {
     Ignore,
     Pause
 };
-
 struct ModSettings {
     bool holdEnabled = true;
     int holdDurationMs = 1500;
-
     bool multiTapEnabled = false;
     int multiTapPresses = 3;
     int multiTapWindowMs = 1500;
-
     int graceTimeoutMs = 1500;
     bool forceTerminate = false;
     bool protectUnsavedWork = false;
@@ -130,17 +116,15 @@ struct ModSettings {
     CaptureBehavior captureBehavior = CaptureBehavior::Ignore;
     std::unordered_set<std::wstring> protectedSet;
 };
-
 std::mutex g_settingsMutex;
 ModSettings g_settings;
-
 std::mutex g_triggerMutex;
 bool g_f4Down = false;
 bool g_holdArmed = false;
 bool g_suppressRepeatF4WhileHeld = false;
+bool g_panicInProgress = false;
 std::vector<ULONGLONG> g_tapTimestamps;
 ULONGLONG g_cooldownUntilTick = 0;
-
 std::atomic<bool> g_stopping{false};
 HANDLE g_stopEvent = nullptr;
 HANDLE g_holdTimer = nullptr;
@@ -151,7 +135,6 @@ HANDLE g_workerThread = nullptr;
 HHOOK g_keyboardHook = nullptr;
 DWORD g_currentSessionId = 0;
 DWORD g_selfPid = 0;
-
 std::wstring ToLowerTrim(std::wstring s) {
     auto isSpace = [](wchar_t ch) { return std::iswspace(ch) != 0; };
     while (!s.empty() && isSpace(s.front())) {
@@ -165,10 +148,9 @@ std::wstring ToLowerTrim(std::wstring s) {
     }
     return s;
 }
-
 void ParseProcessList(const wchar_t* raw, std::unordered_set<std::wstring>& out) {
     out.clear();
-    if (!raw || !*raw) {
+    if (!*raw) {
         return;
     }
     std::wstring input(raw);
@@ -188,42 +170,32 @@ void ParseProcessList(const wchar_t* raw, std::unordered_set<std::wstring>& out)
         start = comma + 1;
     }
 }
-
 void CancelHoldLocked() {
     if (g_holdArmed && g_holdTimer) {
         CancelWaitableTimer(g_holdTimer);
     }
     g_holdArmed = false;
 }
-
 void LoadSettings() {
     ModSettings next{};
-
     next.holdEnabled = Wh_GetIntSetting(L"holdTrigger.enabled") != 0;
     next.holdDurationMs = std::clamp(Wh_GetIntSetting(L"holdTrigger.durationMs"), 500, 5000);
-
     next.multiTapEnabled = Wh_GetIntSetting(L"multiTapTrigger.enabled") != 0;
     next.multiTapPresses = std::clamp(Wh_GetIntSetting(L"multiTapTrigger.presses"), 2, 6);
     next.multiTapWindowMs = std::clamp(Wh_GetIntSetting(L"multiTapTrigger.windowMs"), 500, 3000);
-
     next.graceTimeoutMs = std::clamp(Wh_GetIntSetting(L"closingBehavior.graceTimeoutMs"), 250, 15000);
     next.forceTerminate = Wh_GetIntSetting(L"closingBehavior.forceTerminate") != 0;
     next.protectUnsavedWork = Wh_GetIntSetting(L"closingBehavior.protectUnsavedWork") != 0;
     next.respectUpdatesAndInstallers = Wh_GetIntSetting(L"closingBehavior.respectUpdatesAndInstallers") != 0;
     next.showShutdownDialog = Wh_GetIntSetting(L"closingBehavior.showShutdownDialog") != 0;
-
-    PCWSTR capStr = Wh_GetStringSetting(L"closingBehavior.captureBehavior");
-    if (capStr && wcscmp(capStr, L"pause") == 0) {
+    auto capStr = WindhawkUtils::StringSetting::make(L"closingBehavior.captureBehavior");
+    if (wcscmp(capStr.get(), L"pause") == 0) {
         next.captureBehavior = CaptureBehavior::Pause;
     } else {
         next.captureBehavior = CaptureBehavior::Ignore;
     }
-    Wh_FreeStringSetting(capStr);
-
-    PCWSTR protStr = Wh_GetStringSetting(L"closingBehavior.protectedProcesses");
-    ParseProcessList(protStr, next.protectedSet);
-    Wh_FreeStringSetting(protStr);
-
+    auto protStr = WindhawkUtils::StringSetting::make(L"closingBehavior.protectedProcesses");
+    ParseProcessList(protStr.get(), next.protectedSet);
     Wh_Log(L"[Settings] hold=%d (%dms), multiTap=%d (%d taps/%dms), grace=%dms, "
            L"forceTerminate=%d, protectUnsaved=%d, respectUpdates=%d, "
            L"showShutdownDialog=%d, capture=%s, customProtected=%zu",
@@ -234,7 +206,6 @@ void LoadSettings() {
            next.showShutdownDialog ? 1 : 0,
            next.captureBehavior == CaptureBehavior::Pause ? L"pause" : L"ignore",
            next.protectedSet.size());
-
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_settings = std::move(next);
@@ -246,11 +217,9 @@ void LoadSettings() {
         g_f4Down = false;
     }
 }
-
 bool IsAltVk(DWORD vk) {
     return vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU;
 }
-
 bool IsNonAltModifierVk(DWORD vk) {
     switch (vk) {
         case VK_CONTROL:
@@ -266,7 +235,6 @@ bool IsNonAltModifierVk(DWORD vk) {
             return false;
     }
 }
-
 bool IsAltOnlyPressed(const KBDLLHOOKSTRUCT* kb = nullptr) {
     bool altDown = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) ||
                    ((GetAsyncKeyState(VK_LMENU) & 0x8000) != 0) ||
@@ -282,134 +250,157 @@ bool IsAltOnlyPressed(const KBDLLHOOKSTRUCT* kb = nullptr) {
                    ((GetAsyncKeyState(VK_RWIN) & 0x8000) != 0);
     return altDown && !ctrlDown && !shiftDown && !winDown;
 }
-
+std::wstring GetProcessBaseNameLower(DWORD pid);
+bool IsForegroundRemoteOrVmClient() {
+    HWND fg = GetForegroundWindow();
+    if (!fg) {
+        return false;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    if (pid == 0) {
+        return false;
+    }
+    std::wstring exe = GetProcessBaseNameLower(pid);
+    static const std::unordered_set<std::wstring> kRemoteClients = {
+        L"mstsc.exe",
+        L"msrdc.exe",
+        L"windowsapp.exe",
+        L"vmware.exe",
+        L"vmware-vmx.exe",
+        L"virtualboxvm.exe",
+        L"vmconnect.exe",
+        L"qemu-system-x86_64.exe",
+        L"parsec.exe",
+        L"moonlight.exe",
+        L"rustdesk.exe",
+        L"anydesk.exe",
+        L"teamviewer.exe"
+    };
+    return kRemoteClients.find(exe) != kRemoteClients.end();
+}
 LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && lParam != 0) {
         const auto* kb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
-        if (kb->dwExtraInfo != kMagicExtraInfo) {
-            bool isKeyDown = (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN);
-            bool isKeyUp = (wParam == WM_KEYUP || wParam == WM_SYSKEYUP);
-
-            bool holdEnabled = true;
-            int holdMs = 1500;
-            bool multiEnabled = false;
-            int multiPresses = 3;
-            int multiWindowMs = 1500;
+        bool isKeyDown = (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN);
+        bool isKeyUp = (wParam == WM_KEYUP || wParam == WM_SYSKEYUP);
+        bool holdEnabled = true;
+        int holdMs = 1500;
+        bool multiEnabled = false;
+        int multiPresses = 3;
+        int multiWindowMs = 1500;
+        {
+            std::lock_guard<std::mutex> lock(g_settingsMutex);
+            holdEnabled = g_settings.holdEnabled;
+            holdMs = g_settings.holdDurationMs;
+            multiEnabled = g_settings.multiTapEnabled;
+            multiPresses = g_settings.multiTapPresses;
+            multiWindowMs = g_settings.multiTapWindowMs;
+        }
+        if (kb->vkCode == VK_F4) {
+            bool fireMultiTap = false;
+            bool swallowRepeatF4 = false;
+            bool logHoldArmed = false;
+            int tapCountNow = 0;
             {
-                std::lock_guard<std::mutex> lock(g_settingsMutex);
-                holdEnabled = g_settings.holdEnabled;
-                holdMs = g_settings.holdDurationMs;
-                multiEnabled = g_settings.multiTapEnabled;
-                multiPresses = g_settings.multiTapPresses;
-                multiWindowMs = g_settings.multiTapWindowMs;
-            }
-
-            if (kb->vkCode == VK_F4) {
-                bool fireMultiTap = false;
-                bool swallowRepeatF4 = false;
-                bool logHoldArmed = false;
-                int tapCountNow = 0;
-                {
-                    std::lock_guard<std::mutex> lock(g_triggerMutex);
-                    if (isKeyUp) {
-                        g_f4Down = false;
+                std::lock_guard<std::mutex> lock(g_triggerMutex);
+                if (isKeyUp) {
+                    g_f4Down = false;
+                    g_suppressRepeatF4WhileHeld = false;
+                    CancelHoldLocked();
+                } else if (isKeyDown) {
+                    bool altOnly = IsAltOnlyPressed(kb);
+                    if (!g_f4Down) {
+                        g_f4Down = true;
                         g_suppressRepeatF4WhileHeld = false;
-                        CancelHoldLocked();
-                    } else if (isKeyDown) {
-                        bool altOnly = IsAltOnlyPressed(kb);
-                        if (!g_f4Down) {
-                            g_f4Down = true;
-                            g_suppressRepeatF4WhileHeld = false;
-                            ULONGLONG now = GetTickCount64();
-                            if (now >= g_cooldownUntilTick && altOnly) {
-                                if (holdEnabled && g_holdTimer) {
-                                    LARGE_INTEGER due{};
-                                    due.QuadPart = -static_cast<LONGLONG>(holdMs) * 10000LL;
-                                    if (SetWaitableTimer(g_holdTimer, &due, 0, nullptr, nullptr, FALSE)) {
-                                        g_holdArmed = true;
-                                        g_suppressRepeatF4WhileHeld = true;
-                                        logHoldArmed = true;
-                                    }
+                        ULONGLONG now = GetTickCount64();
+                        if (!g_panicInProgress && now >= g_cooldownUntilTick && altOnly &&
+                            !IsForegroundRemoteOrVmClient()) {
+                            if (holdEnabled && g_holdTimer) {
+                                LARGE_INTEGER due{};
+                                due.QuadPart = -static_cast<LONGLONG>(holdMs) * 10000LL;
+                                if (SetWaitableTimer(g_holdTimer, &due, 0, nullptr, nullptr, FALSE)) {
+                                    g_holdArmed = true;
+                                    g_suppressRepeatF4WhileHeld = true;
+                                    logHoldArmed = true;
                                 }
-                                if (multiEnabled) {
-                                    ULONGLONG cutoff = (now > static_cast<ULONGLONG>(multiWindowMs))
-                                                           ? (now - static_cast<ULONGLONG>(multiWindowMs))
-                                                           : 0;
-                                    g_tapTimestamps.erase(
-                                        std::remove_if(g_tapTimestamps.begin(), g_tapTimestamps.end(),
-                                                       [cutoff](ULONGLONG t) { return t < cutoff; }),
-                                        g_tapTimestamps.end());
-                                    g_tapTimestamps.push_back(now);
-                                    tapCountNow = static_cast<int>(g_tapTimestamps.size());
-
-                                    if (tapCountNow >= multiPresses) {
-                                        g_tapTimestamps.clear();
-                                        CancelHoldLocked();
-                                        g_suppressRepeatF4WhileHeld = true;
-                                        g_cooldownUntilTick = now + kCooldownMs;
-                                        fireMultiTap = true;
-                                    }
+                            }
+                            if (multiEnabled) {
+                                ULONGLONG cutoff = (now > static_cast<ULONGLONG>(multiWindowMs))
+                                                       ? (now - static_cast<ULONGLONG>(multiWindowMs))
+                                                       : 0;
+                                g_tapTimestamps.erase(
+                                    std::remove_if(g_tapTimestamps.begin(), g_tapTimestamps.end(),
+                                                   [cutoff](ULONGLONG t) { return t < cutoff; }),
+                                    g_tapTimestamps.end());
+                                g_tapTimestamps.push_back(now);
+                                tapCountNow = static_cast<int>(g_tapTimestamps.size());
+                                if (tapCountNow >= multiPresses) {
+                                    g_tapTimestamps.clear();
+                                    CancelHoldLocked();
+                                    g_suppressRepeatF4WhileHeld = true;
+                                    g_panicInProgress = true;
+                                    fireMultiTap = true;
                                 }
-                            } else {
-                                g_tapTimestamps.clear();
-                                CancelHoldLocked();
                             }
                         } else {
-                            // Auto-repeat VK_F4 while holding F4 down:
-                            if (!altOnly) {
-                                CancelHoldLocked();
-                                g_suppressRepeatF4WhileHeld = false;
-                            } else if (g_suppressRepeatF4WhileHeld) {
-                                // Swallow OS hardware key-repeat of Alt+F4 while Hold is armed/firing
-                                // so Windows does not spam Alt+F4 to the Desktop before all apps close.
-                                swallowRepeatF4 = true;
-                            }
+                            g_tapTimestamps.clear();
+                            CancelHoldLocked();
+                        }
+                    } else {
+                        // Auto-repeat VK_F4 while holding F4 down:
+                        if (!altOnly) {
+                            CancelHoldLocked();
+                            g_suppressRepeatF4WhileHeld = false;
+                        } else if (g_suppressRepeatF4WhileHeld) {
+                            // Swallow OS hardware key-repeat of Alt+F4 while Hold is armed/firing
+                            // so Windows does not spam Alt+F4 to the Desktop before all apps close.
+                            swallowRepeatF4 = true;
                         }
                     }
                 }
-                if (logHoldArmed) {
-                    Wh_Log(L"[Trigger] Alt+F4 hold armed (%d ms threshold)", holdMs);
-                }
-                if (tapCountNow > 0 && !fireMultiTap) {
-                    Wh_Log(L"[Trigger] Alt+F4 multi-tap progress: %d/%d", tapCountNow, multiPresses);
-                }
-                if (fireMultiTap && g_panicEvent) {
-                    Wh_Log(L"[Trigger] Multi-Tap threshold reached (%d presses); signaling panic close", multiPresses);
-                    SetEvent(g_panicEvent);
-                }
-                if (swallowRepeatF4) {
-                    return 1;
-                }
-            } else if (IsAltVk(kb->vkCode)) {
-                if (isKeyUp) {
-                    std::lock_guard<std::mutex> lock(g_triggerMutex);
-                    g_suppressRepeatF4WhileHeld = false;
-                    if (g_holdArmed) {
-                        CancelHoldLocked();
-                        Wh_Log(L"[Trigger] Hold cancelled (Alt released early)");
-                    }
-                }
-            } else if (IsNonAltModifierVk(kb->vkCode)) {
-                if (isKeyDown || isKeyUp) {
-                    std::lock_guard<std::mutex> lock(g_triggerMutex);
-                    g_suppressRepeatF4WhileHeld = false;
+            }
+            if (logHoldArmed) {
+                Wh_Log(L"[Trigger] Alt+F4 hold armed (%d ms threshold)", holdMs);
+            }
+            if (tapCountNow > 0 && !fireMultiTap) {
+                Wh_Log(L"[Trigger] Alt+F4 multi-tap progress: %d/%d", tapCountNow, multiPresses);
+            }
+            if (fireMultiTap && g_panicEvent) {
+                Wh_Log(L"[Trigger] Multi-Tap threshold reached (%d presses); signaling panic close", multiPresses);
+                SetEvent(g_panicEvent);
+            }
+            if (swallowRepeatF4) {
+                return 1;
+            }
+        } else if (IsAltVk(kb->vkCode)) {
+            if (isKeyUp) {
+                std::lock_guard<std::mutex> lock(g_triggerMutex);
+                g_suppressRepeatF4WhileHeld = false;
+                if (g_holdArmed) {
                     CancelHoldLocked();
-                    if (isKeyDown) {
-                        g_tapTimestamps.clear();
-                    }
+                    Wh_Log(L"[Trigger] Hold cancelled (Alt released early)");
                 }
-            } else if (isKeyDown) {
-                // Gesture Guard: Space, Enter, Tab, Backspace, Esc, or any other key resets state.
+            }
+        } else if (IsNonAltModifierVk(kb->vkCode)) {
+            if (isKeyDown || isKeyUp) {
                 std::lock_guard<std::mutex> lock(g_triggerMutex);
                 g_suppressRepeatF4WhileHeld = false;
                 CancelHoldLocked();
-                g_tapTimestamps.clear();
+                if (isKeyDown) {
+                    g_tapTimestamps.clear();
+                }
             }
+        } else if (isKeyDown) {
+            // Gesture Guard: Space, Enter, Tab, Backspace, Esc, or any other key resets state.
+            std::lock_guard<std::mutex> lock(g_triggerMutex);
+            g_suppressRepeatF4WhileHeld = false;
+            CancelHoldLocked();
+            g_tapTimestamps.clear();
         }
     }
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
-
 std::wstring GetProcessBaseNameLower(DWORD pid) {
     if (pid == 0) {
         return L"";
@@ -429,7 +420,6 @@ std::wstring GetProcessBaseNameLower(DWORD pid) {
     CloseHandle(hProc);
     return name;
 }
-
 bool IsSystemCriticalProcess(const std::wstring& exe) {
     static const std::unordered_set<std::wstring> kCritical = {
         L"dwm.exe",
@@ -460,45 +450,40 @@ bool IsSystemCriticalProcess(const std::wstring& exe) {
         L"fontdrvhost.exe",
         L"ctfmon.exe",
         L"runtimebroker.exe",
-        L"dllhost.exe",
         L"wlanext.exe",
         L"spoolsv.exe"
     };
     return kCritical.find(exe) != kCritical.end();
 }
-
 // Processes that must NEVER be passed to TerminateProcess (shell & system hosts),
 // even when their user-facing windows (e.g., Explorer folders or UWP frames) are closed via WM_CLOSE.
 bool IsNeverTerminateProcess(const std::wstring& exe) {
     static const std::unordered_set<std::wstring> kNeverKill = {
         L"explorer.exe",
         L"applicationframehost.exe",
-        L"systemsettings.exe"
+        L"systemsettings.exe",
+        L"dllhost.exe"
     };
     return kNeverKill.find(exe) != kNeverKill.end() || IsSystemCriticalProcess(exe);
 }
-
 bool IsUpdateOrInstallerProcessName(const std::wstring& exe) {
     static const std::unordered_set<std::wstring> kUpdateProcs = {
         L"tiworker.exe",
         L"trustedinstaller.exe",
-        L"mousocoreworker.exe",
         L"wuauclt.exe",
-        L"usoclient.exe",
-        L"waasmedicagent.exe",
-        L"sihclient.exe",
         L"dismhost.exe",
         L"pkgmgr.exe",
-        L"msiexec.exe"
+        L"msiexec.exe",
+        L"setuphost.exe",
+        L"setupprep.exe",
+        L"windowsupdatebox.exe"
     };
     if (kUpdateProcs.find(exe) != kUpdateProcs.end()) {
         return true;
     }
-    return exe.find(L"setup") != std::wstring::npos ||
-           exe.find(L"install") != std::wstring::npos ||
-           exe.find(L"unins") != std::wstring::npos;
+    // Inno Setup uninstallers (unins000.exe, etc.)
+    return exe.rfind(L"unins", 0) == 0;
 }
-
 bool IsCaptureProcessName(const std::wstring& exe) {
     static const std::unordered_set<std::wstring> kCaptureProcs = {
         L"screenclippinghost.exe",
@@ -510,7 +495,6 @@ bool IsCaptureProcessName(const std::wstring& exe) {
     };
     return kCaptureProcs.find(exe) != kCaptureProcs.end();
 }
-
 bool IsScreenCaptureActive() {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) {
@@ -530,46 +514,19 @@ bool IsScreenCaptureActive() {
     CloseHandle(snap);
     return found;
 }
-
-bool IsServiceActivelyRunning(const wchar_t* serviceName) {
-    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
-    if (!scm) {
-        return false;
-    }
-    SC_HANDLE svc = OpenServiceW(scm, serviceName, SERVICE_QUERY_STATUS);
-    bool running = false;
-    if (svc) {
-        SERVICE_STATUS_PROCESS ssp{};
-        DWORD bytesNeeded = 0;
-        if (QueryServiceStatusEx(svc, SC_STATUS_PROCESS_INFO,
-                                 reinterpret_cast<LPBYTE>(&ssp), sizeof(ssp), &bytesNeeded)) {
-            running = (ssp.dwCurrentState == SERVICE_RUNNING ||
-                       ssp.dwCurrentState == SERVICE_START_PENDING);
-        }
-        CloseServiceHandle(svc);
-    }
-    CloseServiceHandle(scm);
-    return running;
-}
-
 bool RegKeyExists(HKEY root, const wchar_t* subKey) {
     HKEY hKey = nullptr;
-    if (RegOpenKeyExW(root, subKey, 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+    if (RegOpenKeyExW(root, subKey, 0, KEY_READ | KEY_WOW64_64KEY, &hKey) == ERROR_SUCCESS) {
         RegCloseKey(hKey);
         return true;
     }
     return false;
 }
-
 bool IsUpdateOrInstallInProgress() {
-    if (IsServiceActivelyRunning(L"TrustedInstaller")) {
-        return true;
-    }
     if (RegKeyExists(HKEY_LOCAL_MACHINE,
                      L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootInProgress")) {
         return true;
     }
-
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) {
         return false;
@@ -588,7 +545,6 @@ bool IsUpdateOrInstallInProgress() {
     CloseHandle(snap);
     return found;
 }
-
 bool IsProtectedShellWindowClass(const std::wstring& cls) {
     return cls == L"progman" ||
            cls == L"workerw" ||
@@ -598,16 +554,13 @@ bool IsProtectedShellWindowClass(const std::wstring& cls) {
            cls == L"msidialogcloseclass" ||
            cls == L"tasklistthumbnailwnd" ||
            cls == L"thumbnaildevicehelperwnd" ||
-           cls == L" xamlexplorerhostislandwindow" ||
            cls == L"xamlexplorerhostislandwindow" ||
            cls == L"toplevelwindowforoverflowxamlisland" ||
            cls == L"windows.ui.core.corewindow";
 }
-
 bool IsExplorerFolderWindowClass(const std::wstring& cls) {
     return cls == L"cabinetwclass" || cls == L"explorewclass";
 }
-
 std::wstring GetWindowTitleSafe(HWND hwnd) {
     wchar_t titleBuf[256]{};
     DWORD_PTR result = 0;
@@ -620,7 +573,6 @@ std::wstring GetWindowTitleSafe(HWND hwnd) {
     int len = GetWindowTextW(hwnd, titleBuf, _countof(titleBuf));
     return (len > 0) ? std::wstring(titleBuf, static_cast<size_t>(len)) : L"";
 }
-
 std::wstring QueryWindowShutdownBlockReason(HWND hwnd) {
     DWORD cch = 0;
     if (!ShutdownBlockReasonQuery(hwnd, nullptr, &cch) || cch == 0 || cch > 1024) {
@@ -635,13 +587,10 @@ std::wstring QueryWindowShutdownBlockReason(HWND hwnd) {
     }
     return buf;
 }
-
 struct UwpChildQuery {
     DWORD hostPid = 0;
     DWORD realPid = 0;
-    HWND coreHwnd = nullptr;
 };
-
 BOOL CALLBACK FindUwpChildCoreWindowProc(HWND child, LPARAM lParam) {
     auto* q = reinterpret_cast<UwpChildQuery*>(lParam);
     wchar_t classBuf[128]{};
@@ -655,12 +604,10 @@ BOOL CALLBACK FindUwpChildCoreWindowProc(HWND child, LPARAM lParam) {
     if (childPid != 0 && childPid != q->hostPid &&
         (cls == L"windows.ui.core.corewindow" || IsWindowVisible(child))) {
         q->realPid = childPid;
-        q->coreHwnd = child;
         return FALSE;
     }
     return TRUE;
 }
-
 bool HasUnsavedOrBlockingWork(HWND hwnd) {
     HWND enabledPopup = GetWindow(hwnd, GW_ENABLEDPOPUP);
     if (enabledPopup && enabledPopup != hwnd && IsWindowVisible(enabledPopup)) {
@@ -669,7 +616,6 @@ bool HasUnsavedOrBlockingWork(HWND hwnd) {
     if (!IsWindowEnabled(hwnd)) {
         return true;
     }
-
     std::wstring title = GetWindowTitleSafe(hwnd);
     if (!title.empty()) {
         if (title.front() == L'*' || title.back() == L'*' ||
@@ -689,40 +635,34 @@ bool HasUnsavedOrBlockingWork(HWND hwnd) {
     }
     return false;
 }
-
 struct TargetWindow {
     HWND hwnd = nullptr;
     DWORD pid = 0;           // Effective process ID (resolved to inner CoreWindow PID for UWP)
-    DWORD windowPid = 0;     // Direct HWND owner PID (e.g. ApplicationFrameHost.exe)
     std::wstring exe;        // Effective process executable name (lowercase)
     std::wstring cls;        // Window class name (lowercase)
     std::wstring title;      // Window title for diagnostics
     std::wstring blockReason;// OS ShutdownBlockReasonQuery string if registered
     bool neverTerminate = false;
 };
-
 struct EnumContext {
     ModSettings settings;
     std::vector<TargetWindow> targets;
+    std::unordered_set<DWORD> sparedPids;
 };
-
 BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     auto* ctx = reinterpret_cast<EnumContext*>(lParam);
     if (!IsWindowVisible(hwnd)) {
         return TRUE;
     }
-
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     if ((style & WS_CHILD) != 0) {
         return TRUE;
     }
-
     LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     bool hasAppWindow = (exStyle & WS_EX_APPWINDOW) != 0;
     bool hasToolWindow = (exStyle & WS_EX_TOOLWINDOW) != 0;
     bool hasNoActivate = (exStyle & WS_EX_NOACTIVATE) != 0;
     HWND owner = GetWindow(hwnd, GW_OWNER);
-
     // Per Microsoft Learn Taskbar specification:
     // A window appears on the taskbar if it has WS_EX_APPWINDOW (even when owned),
     // OR if it is unowned and does not have WS_EX_TOOLWINDOW / WS_EX_NOACTIVATE.
@@ -731,22 +671,12 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
             return TRUE;
         }
     }
-
     wchar_t classBuf[256]{};
     int classLen = GetClassNameW(hwnd, classBuf, _countof(classBuf));
     std::wstring cls = ToLowerTrim(std::wstring(classBuf, classLen));
     if (IsProtectedShellWindowClass(cls)) {
         return TRUE;
     }
-
-    // Skip native Shut Down Windows dialog (#32770 owned by Explorer) if already open
-    if (cls == L"#32770") {
-        std::wstring dlgTitle = ToLowerTrim(GetWindowTitleSafe(hwnd));
-        if (dlgTitle == L"shut down windows") {
-            return TRUE;
-        }
-    }
-
     DWORD cloaked = 0;
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0) {
         // DWM_CLOAKED_APP (0x1) and DWM_CLOAKED_INHERITED (0x4) are hidden background frames.
@@ -756,29 +686,24 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
             return TRUE;
         }
     }
-
     DWORD windowPid = 0;
     GetWindowThreadProcessId(hwnd, &windowPid);
     if (windowPid == 0 || windowPid == g_selfPid) {
         return TRUE;
     }
-
     DWORD sessionId = 0;
     if (!ProcessIdToSessionId(windowPid, &sessionId) || sessionId != g_currentSessionId) {
         return TRUE;
     }
-
     std::wstring windowExe = GetProcessBaseNameLower(windowPid);
     if (windowExe.empty()) {
         return TRUE;
     }
-
     DWORD effectivePid = windowPid;
     std::wstring effectiveExe = windowExe;
-
     // Resolve UWP / WinUI ApplicationFrameWindow to its hosted CoreWindow process
     if (cls == L"applicationframewindow" || windowExe == L"applicationframehost.exe") {
-        UwpChildQuery uwp{windowPid, 0, nullptr};
+        UwpChildQuery uwp{windowPid, 0};
         EnumChildWindows(hwnd, FindUwpChildCoreWindowProc, reinterpret_cast<LPARAM>(&uwp));
         if (uwp.realPid == 0) {
             // Empty/suspended UWP frame with no hosted CoreWindow process
@@ -790,7 +715,6 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
             effectiveExe = std::move(innerExe);
         }
     }
-
     // Special handling for explorer.exe:
     // Close open File Explorer folder windows (CabinetWClass / ExploreWClass) via WM_CLOSE,
     // but skip all other Explorer shell windows and NEVER force-terminate explorer.exe.
@@ -798,31 +722,28 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
         if (!IsExplorerFolderWindowClass(cls)) {
             return TRUE;
         }
-    } else if (IsSystemCriticalProcess(effectiveExe) || IsUpdateOrInstallerProcessName(effectiveExe)) {
+    } else if (IsSystemCriticalProcess(effectiveExe) ||
+               (ctx->settings.respectUpdatesAndInstallers && IsUpdateOrInstallerProcessName(effectiveExe))) {
         return TRUE;
     }
-
     if (ctx->settings.protectedSet.find(effectiveExe) != ctx->settings.protectedSet.end() ||
         ctx->settings.protectedSet.find(windowExe) != ctx->settings.protectedSet.end()) {
         Wh_Log(L"[Enum] Skipping user-protected app '%s' (hwnd=0x%p, pid=%lu)",
                effectiveExe.c_str(), hwnd, effectivePid);
         return TRUE;
     }
-
     std::wstring title = GetWindowTitleSafe(hwnd);
     std::wstring blockReason = QueryWindowShutdownBlockReason(hwnd);
-
     if (ctx->settings.protectUnsavedWork && (HasUnsavedOrBlockingWork(hwnd) || !blockReason.empty())) {
+        ctx->sparedPids.insert(effectivePid);
         Wh_Log(L"[Enum] Skipping '%s' (hwnd=0x%p, pid=%lu, title=\"%s\", blockReason=\"%s\") due to unsaved/blocking work",
                effectiveExe.c_str(), hwnd, effectivePid, title.c_str(), blockReason.c_str());
         return TRUE;
     }
-
     bool neverKill = IsNeverTerminateProcess(effectiveExe) || IsNeverTerminateProcess(windowExe);
     ctx->targets.push_back(TargetWindow{
         hwnd,
         effectivePid,
-        windowPid,
         std::move(effectiveExe),
         std::move(cls),
         std::move(title),
@@ -831,7 +752,6 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
     });
     return TRUE;
 }
-
 bool IsTargetWindowStillOpen(HWND hwnd) {
     if (!IsWindow(hwnd) || !IsWindowVisible(hwnd)) {
         return false;
@@ -843,50 +763,24 @@ bool IsTargetWindowStillOpen(HWND hwnd) {
     }
     return true;
 }
-
-bool RequestGracefulWindowClose(const TargetWindow& t, bool protectUnsavedWork) {
+bool RequestGracefulWindowClose(const TargetWindow& t) {
     if (!IsWindow(t.hwnd)) {
         return true;
     }
-
-    // If an enabled modal popup exists and unsaved protection is OFF, close the popup first
-    if (!protectUnsavedWork) {
-        HWND popup = GetWindow(t.hwnd, GW_ENABLEDPOPUP);
-        if (popup && popup != t.hwnd && IsWindowVisible(popup)) {
-            PostMessageW(popup, WM_SYSCOMMAND, SC_CLOSE, 0);
-            PostMessageW(popup, WM_CLOSE, 0, 0);
-        }
-    }
-
     SetLastError(0);
-    BOOL sysOk = SendNotifyMessageW(t.hwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
-    DWORD sysErr = GetLastError();
-
-    SetLastError(0);
-    BOOL closeOk = PostMessageW(t.hwnd, WM_CLOSE, 0, 0);
-    DWORD closeErr = GetLastError();
-
-    if (!sysOk && !closeOk) {
-        if (sysErr == ERROR_ACCESS_DENIED || closeErr == ERROR_ACCESS_DENIED) {
+    if (!PostMessageW(t.hwnd, WM_SYSCOMMAND, SC_CLOSE, 0)) {
+        DWORD err = GetLastError();
+        if (err == ERROR_ACCESS_DENIED) {
             Wh_Log(L"[Close] UIPI ACCESS_DENIED closing elevated window '%s' (hwnd=0x%p, pid=%lu, title=\"%s\")",
                    t.exe.c_str(), t.hwnd, t.pid, t.title.c_str());
         } else {
-            Wh_Log(L"[Close] PostMessage/SendNotifyMessage failed for '%s' (hwnd=0x%p, pid=%lu, sysErr=%lu, closeErr=%lu)",
-                   t.exe.c_str(), t.hwnd, t.pid, sysErr, closeErr);
+            Wh_Log(L"[Close] PostMessage(SC_CLOSE) failed for '%s' (hwnd=0x%p, pid=%lu, err=%lu)",
+                   t.exe.c_str(), t.hwnd, t.pid, err);
         }
         return false;
     }
     return true;
 }
-
-bool IsShutdownWindowsDialogVisible() {
-    HWND dlg = FindWindowW(L"#32770", L"Shut Down Windows");
-    if (dlg && IsWindowVisible(dlg)) {
-        return true;
-    }
-    return false;
-}
-
 void WaitBrieflyForF4ReleaseBeforeDialog() {
     // If the user is still holding F4 when all apps finish closing, wait up to 600ms
     // for key release (while LowLevelKeyboardProc suppresses auto-repeat F4) so the
@@ -909,86 +803,41 @@ void WaitBrieflyForF4ReleaseBeforeDialog() {
         waited += kStepMs;
     }
 }
-
 void ShowNativeShutdownDialog() {
     WaitBrieflyForF4ReleaseBeforeDialog();
     if (g_stopping.load()) {
         return;
     }
-
-    if (IsShutdownWindowsDialogVisible()) {
-        Wh_Log(L"[ShutdownDialog] Native 'Shut Down Windows' dialog is already open");
-        return;
-    }
-
-    bool comOk = false;
     HRESULT hrInit = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (SUCCEEDED(hrInit) || hrInit == RPC_E_CHANGED_MODE) {
-        IShellDispatch* pShell = nullptr;
-        HRESULT hr = CoCreateInstance(CLSID_Shell, nullptr, CLSCTX_INPROC_SERVER,
-                                      IID_IShellDispatch, reinterpret_cast<void**>(&pShell));
-        if (SUCCEEDED(hr) && pShell) {
-            hr = pShell->ShutdownWindows();
-            pShell->Release();
-            comOk = SUCCEEDED(hr);
-        }
-        if (SUCCEEDED(hrInit)) {
-            CoUninitialize();
-        }
-    }
-
-    if (comOk) {
-        // Give Explorer up to 200ms to materialize the #32770 Shut Down Windows dialog
-        for (int i = 0; i < 8; ++i) {
-            if (IsShutdownWindowsDialogVisible()) {
-                Wh_Log(L"[ShutdownDialog] Verified native Shut Down Windows dialog opened via IShellDispatch");
-                return;
-            }
-            Sleep(25);
-        }
-        Wh_Log(L"[ShutdownDialog] IShellDispatch::ShutdownWindows returned S_OK (dialog dispatched to Shell)");
+    if (FAILED(hrInit) && hrInit != RPC_E_CHANGED_MODE) {
+        Wh_Log(L"[ShutdownDialog] CoInitializeEx failed (hr=0x%08lX)", static_cast<unsigned long>(hrInit));
         return;
     }
-
-    Wh_Log(L"[ShutdownDialog] IShellDispatch unavailable; focusing Desktop/Tray and injecting clean Alt+F4");
-    HWND shellTarget = FindWindowW(L"Progman", nullptr);
-    if (!shellTarget) {
-        shellTarget = FindWindowW(L"Shell_TrayWnd", nullptr);
+    IShellDispatch* pShell = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_Shell, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_IShellDispatch, reinterpret_cast<void**>(&pShell));
+    if (SUCCEEDED(hr) && pShell) {
+        hr = pShell->ShutdownWindows();
+        pShell->Release();
+        if (SUCCEEDED(hr)) {
+            Wh_Log(L"[ShutdownDialog] Dispatched native Shut Down Windows dialog via IShellDispatch");
+        } else {
+            Wh_Log(L"[ShutdownDialog] IShellDispatch::ShutdownWindows failed (hr=0x%08lX)",
+                   static_cast<unsigned long>(hr));
+        }
+    } else {
+        Wh_Log(L"[ShutdownDialog] CoCreateInstance(CLSID_Shell) failed (hr=0x%08lX)",
+               static_cast<unsigned long>(hr));
     }
-    if (shellTarget) {
-        SetForegroundWindow(shellTarget);
-        Sleep(60);
+    if (SUCCEEDED(hrInit)) {
+        CoUninitialize();
     }
-
-    INPUT inputs[4]{};
-    inputs[0].type = INPUT_KEYBOARD;
-    inputs[0].ki.wVk = VK_MENU;
-    inputs[0].ki.dwExtraInfo = kMagicExtraInfo;
-
-    inputs[1].type = INPUT_KEYBOARD;
-    inputs[1].ki.wVk = VK_F4;
-    inputs[1].ki.dwExtraInfo = kMagicExtraInfo;
-
-    inputs[2].type = INPUT_KEYBOARD;
-    inputs[2].ki.wVk = VK_F4;
-    inputs[2].ki.dwFlags = KEYEVENTF_KEYUP;
-    inputs[2].ki.dwExtraInfo = kMagicExtraInfo;
-
-    inputs[3].type = INPUT_KEYBOARD;
-    inputs[3].ki.wVk = VK_MENU;
-    inputs[3].ki.dwFlags = KEYEVENTF_KEYUP;
-    inputs[3].ki.dwExtraInfo = kMagicExtraInfo;
-
-    SendInput(_countof(inputs), inputs, sizeof(INPUT));
 }
-
-bool PollTargetsAndProcessesUntilSettled(const std::vector<TargetWindow>& targets,
-                                         int timeoutMs,
-                                         bool protectUnsavedWork) {
+void PollTargetsAndProcessesUntilSettled(const std::vector<TargetWindow>& targets,
+                                         int timeoutMs) {
     if (targets.empty() || timeoutMs <= 0) {
-        return true;
+        return;
     }
-
     // Open SYNCHRONIZE handles to non-shell user processes so we can verify both
     // window destruction AND process exit/flush completion (preventing Windows'
     // "Apps are preventing shutdown" screen when apps hide HWND before flushing disk state).
@@ -1002,12 +851,8 @@ bool PollTargetsAndProcessesUntilSettled(const std::vector<TargetWindow>& target
             }
         }
     }
-
     ULONGLONG startTick = GetTickCount64();
     ULONGLONG deadlineTick = startTick + static_cast<ULONGLONG>(timeoutMs);
-    bool resentMidway = false;
-    bool allWindowsClosed = false;
-
     while (!g_stopping.load()) {
         size_t openCount = 0;
         for (const auto& t : targets) {
@@ -1015,53 +860,31 @@ bool PollTargetsAndProcessesUntilSettled(const std::vector<TargetWindow>& target
                 ++openCount;
             }
         }
-
         size_t runningProcs = 0;
         for (HANDLE hProc : procHandles) {
             if (WaitForSingleObject(hProc, 0) == WAIT_TIMEOUT) {
                 ++runningProcs;
             }
         }
-
         if (openCount == 0) {
-            allWindowsClosed = true;
-            // Once all taskbar windows are gone, wait up to 350ms (within deadline)
+            // Once all taskbar windows are gone, wait briefly (within deadline)
             // for background process exit flush so Windows Shutdown sees zero active blockers.
             ULONGLONG now = GetTickCount64();
             if (runningProcs == 0 || now >= deadlineTick || (now - startTick) >= 400ULL) {
                 break;
             }
         }
-
-        ULONGLONG now = GetTickCount64();
-        if (now >= deadlineTick) {
+        if (GetTickCount64() >= deadlineTick) {
             break;
         }
-
-        // Re-post close halfway through grace window for stubborn windows
-        if (!resentMidway && (now - startTick) >= static_cast<ULONGLONG>(timeoutMs / 2)) {
-            resentMidway = true;
-            for (const auto& t : targets) {
-                if (IsTargetWindowStillOpen(t.hwnd)) {
-                    if (protectUnsavedWork && HasUnsavedOrBlockingWork(t.hwnd)) {
-                        continue;
-                    }
-                    RequestGracefulWindowClose(t, protectUnsavedWork);
-                }
-            }
-        }
-
         if (WaitForSingleObject(g_stopEvent, 50) == WAIT_OBJECT_0) {
             break;
         }
     }
-
     for (HANDLE hProc : procHandles) {
         CloseHandle(hProc);
     }
-    return allWindowsClosed;
 }
-
 void ExecutePanicClose(const wchar_t* sourceLabel) {
     ULONGLONG panicStartTick = GetTickCount64();
     ModSettings cfg{};
@@ -1069,19 +892,17 @@ void ExecutePanicClose(const wchar_t* sourceLabel) {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         cfg = g_settings;
     }
-
     if (cfg.captureBehavior == CaptureBehavior::Pause && IsScreenCaptureActive()) {
-        Wh_Log(L"[Panic] Trigger (%s) paused: screen capture/recording active", sourceLabel);
+        Wh_Log(L"[Panic] Trigger (%s) paused: screen capture/recording tool is running", sourceLabel);
         return;
     }
-
     EnumContext wave1{};
     wave1.settings = cfg;
     EnumWindows(EnumWindowsProc, reinterpret_cast<LPARAM>(&wave1));
-
+    std::unordered_set<DWORD> sparedPids = wave1.sparedPids;
+    std::unordered_set<HWND> alreadySignaled;
     Wh_Log(L"[Panic] Triggered via %s: discovered %zu open taskbar window(s) in Wave 1",
            sourceLabel, wave1.targets.size());
-
     for (size_t i = 0; i < wave1.targets.size(); ++i) {
         if (g_stopping.load()) {
             return;
@@ -1092,58 +913,69 @@ void ExecutePanicClose(const wchar_t* sourceLabel) {
                t.title.c_str(),
                t.blockReason.empty() ? L"" : L", shutdownBlocker=",
                t.blockReason.empty() ? L"" : t.blockReason.c_str());
-        RequestGracefulWindowClose(t, cfg.protectUnsavedWork);
+        RequestGracefulWindowClose(t);
+        alreadySignaled.insert(t.hwnd);
     }
-
     if (!wave1.targets.empty()) {
-        PollTargetsAndProcessesUntilSettled(wave1.targets, cfg.graceTimeoutMs, cfg.protectUnsavedWork);
+        PollTargetsAndProcessesUntilSettled(wave1.targets, cfg.graceTimeoutMs);
     }
     if (g_stopping.load()) {
         return;
     }
-
-    // Wave 2: Re-enumerate to catch any secondary/child windows or slow taskbar windows
+    // Wave 2: Re-enumerate to catch newly-surfaced taskbar windows without re-sending close to Wave 1 windows
     EnumContext wave2{};
     wave2.settings = cfg;
     EnumWindows(EnumWindowsProc, reinterpret_cast<LPARAM>(&wave2));
-
-    if (!wave2.targets.empty()) {
-        Wh_Log(L"[Panic] Wave 2 discovered %zu remaining/newly-surfaced taskbar window(s)",
-               wave2.targets.size());
-        for (const auto& t : wave2.targets) {
+    sparedPids.insert(wave2.sparedPids.begin(), wave2.sparedPids.end());
+    std::vector<TargetWindow> wave2New;
+    for (auto& t : wave2.targets) {
+        if (alreadySignaled.find(t.hwnd) == alreadySignaled.end()) {
+            wave2New.push_back(std::move(t));
+        }
+    }
+    if (!wave2New.empty()) {
+        Wh_Log(L"[Panic] Wave 2 discovered %zu newly-surfaced taskbar window(s)",
+               wave2New.size());
+        for (const auto& t : wave2New) {
             if (g_stopping.load()) {
                 return;
             }
             if (cfg.protectUnsavedWork && (HasUnsavedOrBlockingWork(t.hwnd) || !t.blockReason.empty())) {
+                sparedPids.insert(t.pid);
                 Wh_Log(L"[Wave2] Sparing '%s' (pid=%lu, title=\"%s\") due to unsaved/modal prompt",
                        t.exe.c_str(), t.pid, t.title.c_str());
                 continue;
             }
-            RequestGracefulWindowClose(t, cfg.protectUnsavedWork);
+            RequestGracefulWindowClose(t);
         }
         int wave2WaitMs = std::clamp(cfg.graceTimeoutMs / 2, 250, 1500);
-        PollTargetsAndProcessesUntilSettled(wave2.targets, wave2WaitMs, cfg.protectUnsavedWork);
+        PollTargetsAndProcessesUntilSettled(wave2New, wave2WaitMs);
     }
-
     // Check which windows remain open after Wave 1 + Wave 2
     std::vector<TargetWindow> combined = std::move(wave1.targets);
-    for (auto& w2 : wave2.targets) {
-        bool exists = std::any_of(combined.begin(), combined.end(),
-                                  [&](const TargetWindow& e) { return e.hwnd == w2.hwnd; });
-        if (!exists) {
-            combined.push_back(std::move(w2));
+    for (auto& w2 : wave2New) {
+        combined.push_back(std::move(w2));
+    }
+    // First pass over combined: collect every PID with a spared window before terminating anything,
+    // so window enumeration order can never cause TerminateProcess to kill a sibling spared window.
+    if (cfg.protectUnsavedWork) {
+        for (const auto& t : combined) {
+            if (!IsTargetWindowStillOpen(t.hwnd)) {
+                continue;
+            }
+            std::wstring postReason = QueryWindowShutdownBlockReason(t.hwnd);
+            if (HasUnsavedOrBlockingWork(t.hwnd) || !postReason.empty()) {
+                sparedPids.insert(t.pid);
+            }
         }
     }
-
     size_t closedGracefully = 0;
     size_t forceTerminated = 0;
     size_t stillOpenCount = 0;
-
     bool updateActive = cfg.forceTerminate && cfg.respectUpdatesAndInstallers && IsUpdateOrInstallInProgress();
     if (updateActive) {
         Wh_Log(L"[Panic] Active Windows Update or installer detected; skipping forceTerminate");
     }
-
     std::unordered_set<DWORD> terminatedPids;
     for (const auto& t : combined) {
         if (g_stopping.load()) {
@@ -1153,15 +985,12 @@ void ExecutePanicClose(const wchar_t* sourceLabel) {
             ++closedGracefully;
             continue;
         }
-
-        std::wstring postReason = QueryWindowShutdownBlockReason(t.hwnd);
-        if (cfg.protectUnsavedWork && (HasUnsavedOrBlockingWork(t.hwnd) || !postReason.empty())) {
-            Wh_Log(L"[Panic] Sparing '%s' (hwnd=0x%p, pid=%lu, reason=\"%s\") due to unsaved work protection",
-                   t.exe.c_str(), t.hwnd, t.pid, postReason.c_str());
+        if (sparedPids.find(t.pid) != sparedPids.end()) {
+            Wh_Log(L"[Panic] Sparing '%s' (hwnd=0x%p, pid=%lu, title=\"%s\") due to unsaved work protection",
+                   t.exe.c_str(), t.hwnd, t.pid, t.title.c_str());
             ++stillOpenCount;
             continue;
         }
-
         if (cfg.forceTerminate && !updateActive && !t.neverTerminate) {
             if (terminatedPids.find(t.pid) == terminatedPids.end()) {
                 HANDLE hProc = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, t.pid);
@@ -1185,23 +1014,27 @@ void ExecutePanicClose(const wchar_t* sourceLabel) {
                 continue;
             }
         }
-
+        std::wstring postReason = QueryWindowShutdownBlockReason(t.hwnd);
         ++stillOpenCount;
         Wh_Log(L"[Panic] Window still open after grace period: '%s' (hwnd=0x%p, pid=%lu, title=\"%s\", shutdownBlockReason=\"%s\")",
                t.exe.c_str(), t.hwnd, t.pid, t.title.c_str(), postReason.c_str());
     }
-
     ULONGLONG elapsedMs = GetTickCount64() - panicStartTick;
     Wh_Log(L"[Panic] Summary (%s, %llums): total=%zu, closedGracefully=%zu, forceTerminated=%zu, remainingOpen=%zu",
            sourceLabel, elapsedMs, combined.size(), closedGracefully, forceTerminated, stillOpenCount);
-
     if (cfg.showShutdownDialog && !g_stopping.load()) {
         ShowNativeShutdownDialog();
     }
 }
-
 DWORD WINAPI WorkerThreadProc(LPVOID) {
     HANDLE waitHandles[3] = {g_stopEvent, g_holdTimer, g_panicEvent};
+    auto finishPanicRun = []() {
+        std::lock_guard<std::mutex> lock(g_triggerMutex);
+        g_panicInProgress = false;
+        CancelHoldLocked();
+        g_tapTimestamps.clear();
+        g_cooldownUntilTick = GetTickCount64() + kCooldownMs;
+    };
     while (!g_stopping.load()) {
         DWORD res = WaitForMultipleObjects(3, waitHandles, FALSE, INFINITE);
         if (res == WAIT_OBJECT_0 || g_stopping.load()) {
@@ -1212,10 +1045,11 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             {
                 std::lock_guard<std::mutex> lock(g_triggerMutex);
                 ULONGLONG now = GetTickCount64();
-                if (g_holdArmed && g_f4Down && now >= g_cooldownUntilTick && IsAltOnlyPressed()) {
+                if (!g_panicInProgress && g_holdArmed && g_f4Down &&
+                    now >= g_cooldownUntilTick && IsAltOnlyPressed()) {
                     g_holdArmed = false;
                     g_tapTimestamps.clear();
-                    g_cooldownUntilTick = now + kCooldownMs;
+                    g_panicInProgress = true;
                     shouldFire = true;
                 } else {
                     g_holdArmed = false;
@@ -1227,6 +1061,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
                 } catch (...) {
                     Wh_Log(L"Unhandled exception in ExecutePanicClose (Hold)");
                 }
+                finishPanicRun();
             }
         } else if (res == WAIT_OBJECT_0 + 2) {
             try {
@@ -1234,64 +1069,90 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             } catch (...) {
                 Wh_Log(L"Unhandled exception in ExecutePanicClose (Multi-Tap)");
             }
+            finishPanicRun();
         }
     }
     return 0;
 }
-
-DWORD WINAPI HookThreadProc(LPVOID) {
+struct HookInitContext {
+    HANDLE readyEvent = nullptr;
+    bool hookOk = false;
+};
+DWORD WINAPI HookThreadProc(LPVOID param) {
+    auto* initCtx = reinterpret_cast<HookInitContext*>(param);
     g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, LowLevelKeyboardProc, nullptr, 0);
     if (!g_keyboardHook) {
         Wh_Log(L"SetWindowsHookExW(WH_KEYBOARD_LL) failed: %lu", GetLastError());
+        if (initCtx) {
+            initCtx->hookOk = false;
+            SetEvent(initCtx->readyEvent);
+        }
         return 1;
     }
-
+    if (initCtx) {
+        initCtx->hookOk = true;
+        SetEvent(initCtx->readyEvent);
+    }
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
-
     if (g_keyboardHook) {
         UnhookWindowsHookEx(g_keyboardHook);
         g_keyboardHook = nullptr;
     }
     return 0;
 }
-
 } // namespace
-
+void WhTool_ModUninit();
 BOOL WhTool_ModInit() {
     g_selfPid = GetCurrentProcessId();
     ProcessIdToSessionId(g_selfPid, &g_currentSessionId);
     g_stopping.store(false);
-
     LoadSettings();
-
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_holdTimer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
     g_panicEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_stopEvent || !g_holdTimer || !g_panicEvent) {
+    HANDLE hookReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stopEvent || !g_holdTimer || !g_panicEvent || !hookReadyEvent) {
         Wh_Log(L"Event/Timer creation failed");
+        if (hookReadyEvent) {
+            CloseHandle(hookReadyEvent);
+        }
+        WhTool_ModUninit();
         return FALSE;
     }
-
     g_workerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, nullptr);
-    g_hookThread = CreateThread(nullptr, 0, HookThreadProc, nullptr, 0, &g_hookThreadId);
-    if (!g_workerThread || !g_hookThread) {
-        Wh_Log(L"CreateThread failed (err=%lu)", GetLastError());
+    if (!g_workerThread) {
+        Wh_Log(L"CreateThread(WorkerThreadProc) failed (err=%lu)", GetLastError());
+        CloseHandle(hookReadyEvent);
+        WhTool_ModUninit();
         return FALSE;
     }
-
-    Wh_Log(L"[Init] Enhanced Alt+F4 v1.2026.1711 active (pid=%lu, session=%lu, hookTid=%lu)",
+    HookInitContext hookInit{hookReadyEvent, false};
+    g_hookThread = CreateThread(nullptr, 0, HookThreadProc, &hookInit, 0, &g_hookThreadId);
+    if (!g_hookThread) {
+        Wh_Log(L"CreateThread(HookThreadProc) failed (err=%lu)", GetLastError());
+        CloseHandle(hookReadyEvent);
+        WhTool_ModUninit();
+        return FALSE;
+    }
+    HANDLE waitInit[2] = {hookReadyEvent, g_hookThread};
+    WaitForMultipleObjects(2, waitInit, FALSE, INFINITE);
+    CloseHandle(hookReadyEvent);
+    if (!hookInit.hookOk) {
+        Wh_Log(L"[Init] Aborting startup: keyboard hook failed to initialize");
+        WhTool_ModUninit();
+        return FALSE;
+    }
+    Wh_Log(L"[Init] Enhanced Alt+F4 v1.2026.0312 active (pid=%lu, session=%lu, hookTid=%lu)",
            g_selfPid, g_currentSessionId, g_hookThreadId);
     return TRUE;
 }
-
 void WhTool_ModSettingsChanged() {
     LoadSettings();
 }
-
 void WhTool_ModUninit() {
     g_stopping.store(true);
     {
@@ -1310,6 +1171,7 @@ void WhTool_ModUninit() {
         CloseHandle(g_hookThread);
         g_hookThread = nullptr;
     }
+    g_hookThreadId = 0;
     if (g_workerThread) {
         WaitForSingleObject(g_workerThread, 3000);
         CloseHandle(g_workerThread);
@@ -1328,7 +1190,6 @@ void WhTool_ModUninit() {
         g_panicEvent = nullptr;
     }
 }
-
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
@@ -1342,21 +1203,17 @@ void WhTool_ModUninit() {
 // * WhTool_ModUninit
 //
 // Currently, other callbacks are not supported.
-
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
-
 void WINAPI EntryPoint_Hook() {
     Wh_Log(L">");
     ExitThread(0);
 }
-
 BOOL Wh_ModInit() {
     DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
         return FALSE;
     }
-
     bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
@@ -1366,7 +1223,6 @@ BOOL Wh_ModInit() {
         Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
     }
-
     for (int i = 1; i < argc; i++) {
         if (wcscmp(argv[i], L"-service") == 0 ||
             wcscmp(argv[i], L"-service-start") == 0 ||
@@ -1375,7 +1231,6 @@ BOOL Wh_ModInit() {
             break;
         }
     }
-
     for (int i = 1; i < argc - 1; i++) {
         if (wcscmp(argv[i], L"-tool-mod") == 0) {
             isToolModProcess = true;
@@ -1385,60 +1240,43 @@ BOOL Wh_ModInit() {
             break;
         }
     }
-
     LocalFree(argv);
-
     if (isExcluded) {
         return FALSE;
     }
-
     if (isCurrentToolModProcess) {
         g_toolModProcessMutex =
-            CreateMutexW(nullptr, FALSE, L"windhawk-tool-mod_" WH_MOD_ID);
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
-            Wh_Log(L"CreateMutexW failed (err=%lu)", GetLastError());
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
-
-        DWORD waitRes = WaitForSingleObject(g_toolModProcessMutex, 5000);
-        if (waitRes != WAIT_OBJECT_0 && waitRes != WAIT_ABANDONED) {
-            Wh_Log(L"Tool mod mutex handoff timed out (%s, waitRes=%lu)", WH_MOD_ID, waitRes);
-            CloseHandle(g_toolModProcessMutex);
-            g_toolModProcessMutex = nullptr;
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
-
         if (!WhTool_ModInit()) {
-            ReleaseMutex(g_toolModProcessMutex);
-            CloseHandle(g_toolModProcessMutex);
-            g_toolModProcessMutex = nullptr;
             ExitProcess(1);
         }
-
         IMAGE_DOS_HEADER* dosHeader =
             (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
         IMAGE_NT_HEADERS* ntHeaders =
             (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
         void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
-
         Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
-
     if (isToolModProcess) {
         return FALSE;
     }
-
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
-
 void Wh_ModAfterInit() {
     if (!g_isToolModProcessLauncher) {
         return;
     }
-
     WCHAR currentProcessPath[MAX_PATH];
     switch (GetModuleFileName(nullptr, currentProcessPath,
                               ARRAYSIZE(currentProcessPath))) {
@@ -1447,14 +1285,12 @@ void Wh_ModAfterInit() {
             Wh_Log(L"GetModuleFileName failed");
             return;
     }
-
     WCHAR commandLine[MAX_PATH + 2 +
                       (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") /
                        sizeof(WCHAR)) -
                       1];
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
                WH_MOD_ID);
-
     HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
     if (!kernelModule) {
         kernelModule = GetModuleHandle(L"kernel32.dll");
@@ -1463,7 +1299,6 @@ void Wh_ModAfterInit() {
             return;
         }
     }
-
     using CreateProcessInternalW_t = BOOL(WINAPI*)(
         HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
         LPSECURITY_ATTRIBUTES lpProcessAttributes,
@@ -1479,7 +1314,6 @@ void Wh_ModAfterInit() {
         Wh_Log(L"No CreateProcessInternalW");
         return;
     }
-
     STARTUPINFO si{
         .cb = sizeof(STARTUPINFO),
         .dwFlags = STARTF_FORCEOFFFEEDBACK,
@@ -1491,30 +1325,20 @@ void Wh_ModAfterInit() {
         Wh_Log(L"CreateProcess failed");
         return;
     }
-
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 }
-
 void Wh_ModSettingsChanged() {
     if (g_isToolModProcessLauncher) {
         return;
     }
-
     WhTool_ModSettingsChanged();
 }
-
 void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
         return;
     }
-
-    if (g_toolModProcessMutex) {
-        ReleaseMutex(g_toolModProcessMutex);
-        CloseHandle(g_toolModProcessMutex);
-        g_toolModProcessMutex = nullptr;
-    }
-
     WhTool_ModUninit();
     ExitProcess(0);
 }
+```
