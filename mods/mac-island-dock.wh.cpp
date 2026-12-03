@@ -62,8 +62,10 @@ GitHub](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug
 [caliberda.com.br](https://caliberda.com.br) · every option explained:
 [island.caliberda.com.br](https://island.caliberda.com.br)
 
-**No new features:** the island already does what it set out to do, so
-new versions bring bug fixes only. Bug reports are as welcome as ever.
+**No new features after 3.4.1:** the island already does what it set
+out to do. This version still brings two small options that were already
+done, and the next ones bring bug fixes only. Bug reports are as welcome as
+ever.
 
 The top of macOS and the iPhone's Dynamic Island on Windows 11: an island at
 the top of the screen with the clock, a control center, your notifications
@@ -112,7 +114,7 @@ code, the mod has about 7,300 fewer lines than 3.4.
 
 * **Lighter to install and update**: Windhawk needs about 60 MB less
   memory to build the mod.
-* **The calendar** shows up to 20 of your own events a day, the list
+* **The calendar** shows all of your own events of a day, the list
   scrolling (4 before).
 * **AI limits on the pill**: choose which of Claude Code's and Codex's
   limits the pill shows (the closest to its limit, the 5-hour session, the
@@ -145,6 +147,9 @@ code, the mod has about 7,300 fewer lines than 3.4.
 * **Fixed**: clicking an app's tray icon on the island no longer moves the
   app's own window under the island, and in the tray grid its menu opens
   downward (#8103).
+* **Fixed**: two tray icons from the same program, like two AutoHotkey
+  scripts, are no longer mixed up on the island: each opens its own menu
+  (#8250).
 * **Fixed**: notifications from apps like Unigram no longer show
   a CDATA tag in their text, and clicking one from an app that isn't in the
   Start menu opens the island's list instead of a Windows error.
@@ -921,8 +926,9 @@ GitHub](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug
 [@cesar.kali](https://www.instagram.com/cesar.kali) · [caliberda.com.br](https://caliberda.com.br) ·
 cada opção explicada: [island.caliberda.com.br](https://island.caliberda.com.br)
 
-**Sem recursos novos:** a ilha já faz o que se propôs a fazer, então as
-novas versões trazem só correções de bugs. Relatos de bugs continuam muito
+**Sem recursos novos depois da 3.4.1:** a ilha já faz o que se propôs a
+fazer. Esta versão ainda traz duas opções pequenas que já estavam prontas,
+e as próximas trazem só correções de bugs. Relatos de bugs continuam muito
 bem-vindos.
 
 O topo do macOS e a Dynamic Island do iPhone no Windows 11: uma ilha no topo
@@ -971,8 +977,8 @@ completa do código, o mod tem umas 7.300 linhas a menos que a 3.4.
 
 * **Mais leve para instalar e atualizar**: o Windhawk precisa de uns 60 MB
   a menos de memória para compilar o mod.
-* **O calendário** mostra até 20 eventos seus por dia, com a lista rolando
-  (antes eram 4).
+* **O calendário** mostra todos os seus eventos do dia, com a lista
+  rolando (antes eram 4).
 * **Limites de IA na pílula**: escolha quais limites do Claude Code e do
   Codex a pílula mostra (o mais perto do limite, a sessão de 5 horas, a
   semana ou os dois, lado a lado) e o que cada um mostra (o uso, o tempo
@@ -1006,6 +1012,9 @@ completa do código, o mod tem umas 7.300 linhas a menos que a 3.4.
 * **Corrigido**: clicar no ícone da bandeja de um app na ilha não move mais
   a janela do próprio app para baixo da ilha, e na grade da bandeja o menu
   dele abre para baixo (#8103).
+* **Corrigido**: dois ícones da bandeja do mesmo programa, como dois scripts
+  do AutoHotkey, não se confundem mais na ilha: cada um abre o próprio menu
+  (#8250).
 * **Corrigido**: notificações de apps como o Unigram não mostram mais
   a marcação CDATA no texto, e clicar numa de um app que não está no menu
   Iniciar abre a lista da ilha em vez de um erro do Windows.
@@ -8690,8 +8699,14 @@ void CloseBigIconEvents() {
     CloseHandles({&g_bigIconWake, &g_bigIconStop});
 }
 
+// Set on the threads that wait without handling messages (the big icons',
+// the thumbnails'): the shell's app resolver isn't used there (measured:
+// Explorer hung as TeamViewer opened), see FindAppIdWindow.
+thread_local bool t_noAppResolver = false;
+
 DWORD WINAPI BigIconThreadProc(LPVOID) {
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    t_noAppResolver = true;
     const HANDLE events[] = {g_bigIconStop, g_bigIconWake};
     while (WaitForMultipleObjects(2, events, FALSE, INFINITE) ==
            WAIT_OBJECT_0 + 1) {
@@ -11623,6 +11638,37 @@ std::wstring TrayIconKey(const TrayIcon& icon) {
     return key;
 }
 
+// The key of an icon joining g_trayIcons (the lock held): TrayIconKey, and
+// when another window's icon already has it (two AutoHotkey scripts, or two
+// copies of one tool: one program, the same ID, #8250), its own window's
+// title too, or its window's number, so each is found, clicked and pinned
+// apart. The first one keeps the plain key (the pins saved before). The title
+// is read without a message: the window is another app's, and may hang.
+std::wstring UniqueTrayIconKey(const TrayIcon& icon) {
+    const auto taken = [&](const std::wstring& key) {
+        return std::any_of(g_trayIcons.begin(), g_trayIcons.end(),
+                           [&](const TrayIcon& other) {
+                               return &other != &icon &&
+                                      other.owner != icon.owner &&
+                                      other.key == key;
+                           });
+    };
+    const std::wstring key = TrayIconKey(icon);
+    if (!taken(key)) {
+        return key;
+    }
+    WCHAR title[256] = {};
+    InternalGetWindowText(icon.owner, title, ARRAYSIZE(title));
+    std::wstring own = title;
+    for (auto& c : own) {
+        c = c == L'\n' || c == L'\r' || c == L'\t' ? L' ' : towlower(c);
+    }
+    if (!own.empty() && !taken(key + L"|" + own)) {
+        return key + L"|" + own;
+    }
+    return key + L"|" + std::to_wstring((UINT64)(ULONG_PTR)icon.owner);
+}
+
 // On the taskbar's thread, as an app sends it (see TaskbarSubclassProc).
 void SendTrayIcons();
 
@@ -11712,7 +11758,7 @@ void OnTrayNotify(const COPYDATASTRUCT* copyData) {
                 icon.guid = nid.guidItem;
                 icon.version = kTrayVersionUnknown;
                 GetWindowThreadProcessId(owner, &icon.processId);
-                icon.key = TrayIconKey(icon);
+                icon.key = UniqueTrayIconKey(icon);
                 g_trayIcons.push_back(std::move(icon));
                 it = g_trayIcons.end() - 1;
             }
@@ -11720,7 +11766,7 @@ void OnTrayNotify(const COPYDATASTRUCT* copyData) {
             if (hasGuid && !it->hasGuid) {
                 it->hasGuid = true;
                 it->guid = nid.guidItem;
-                it->key = TrayIconKey(*it);
+                it->key = UniqueTrayIconKey(*it);
             }
             // An icon known by its GUID may come without its window
             // (H.NotifyIcon, used by WhatsApp, does that): the one it came
@@ -12119,8 +12165,9 @@ void TakeBackTrayIcons() {
             processId != icon.processId) {
             continue;
         }
-        icon.key = TrayIconKey(icon);
-        const std::wstring program = icon.key.substr(0, icon.key.find(L'|'));
+        // (Its key is made as it joins the list, see UniqueTrayIconKey.)
+        const std::wstring key = TrayIconKey(icon);
+        const std::wstring program = key.substr(0, key.find(L'|'));
         HICON picture = nullptr;
         if (!program.empty() &&
             ExtractIconEx(program.c_str(), 0, &picture, nullptr, 1) > 0 &&
@@ -12142,6 +12189,7 @@ void TakeBackTrayIcons() {
                                           other.id == icon.id;
             });
         if (!known) {
+            icon.key = UniqueTrayIconKey(icon);
             icon.serial = ++g_trayIconSerial;
             g_trayIcons.push_back(std::move(icon));
         }
@@ -15172,11 +15220,12 @@ BOOL CALLBACK FindProcessAppIdWindowProc(HWND hWnd, LPARAM lParam) {
 }
 
 // A visible window with this ID: its own, else as the taskbar gives it (the
-// resolver, made once for the search; not for an ID that's a path), or null.
+// resolver, made once for the search; not for an ID that's a path, nor on a
+// thread with t_noAppResolver), or null.
 HWND FindAppIdWindow(const std::wstring& appId) {
     std::pair<const std::wstring*, HWND> search{&appId, nullptr};
     EnumWindows(FindAppIdWindowProc, reinterpret_cast<LPARAM>(&search));
-    if (search.second || appId.empty() ||
+    if (search.second || t_noAppResolver || appId.empty() ||
         appId.find(L'\\') != std::wstring::npos) {
         return search.second;
     }
@@ -41634,7 +41683,7 @@ const ReleaseNotes kReleaseNotes[] = {
      {
          L"#Improvements\n"
          L"Windhawk needs about 60 MB less memory to install and update the mod.\n"
-         L"The calendar shows up to 20 of your own events a day, the list scrolling (4 before).\n"
+         L"The calendar shows all of your own events of a day, the list scrolling (4 before).\n"
          L"{AiPillLimit}AI usage: choose which of Claude Code's and Codex's limits the pill shows (the closest to its limit, the 5-hour session, the week or both) and what each shows.\n"
          L"{PetLineShift}Faísca on the hidden island: a slider moves her away from the screen's edge, so she and her glow fit on the screen (Faísca section).\n"
          L"#Fixes\n"
@@ -41650,11 +41699,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Explorer no longer crashes when you switch virtual desktops right as the taskbar shows or hides.\n"
          L"“Windows taskbar, only the apps” with the island off keeps the taskbar's clock and tray icons.\n"
          L"Clicking an app's tray icon on the island no longer moves the app's own window under the island, and in the tray grid its menu opens downward.\n"
+         L"Two tray icons from the same program, like two AutoHotkey scripts, are no longer mixed up on the island: each opens its own menu.\n"
          L"Notifications from apps like Unigram no longer show “<![CDATA[” in their text.\n"
          L"Clicking a notification from an app that isn't in the Start menu opens the island's list instead of a Windows error.",
          L"#Melhorias\n"
          L"O Windhawk precisa de uns 60 MB a menos de memória para instalar e atualizar o mod.\n"
-         L"O calendário mostra até 20 eventos seus por dia, com a lista rolando (antes eram 4).\n"
+         L"O calendário mostra todos os seus eventos do dia, com a lista rolando (antes eram 4).\n"
          L"{AiPillLimit}Uso de IA: escolha quais limites do Claude Code e do Codex a pílula mostra (o mais perto do limite, a sessão de 5 horas, a semana ou os dois) e o que cada um mostra.\n"
          L"{PetLineShift}Faísca na ilha escondida: um controle afasta ela da borda da tela, para ela e o brilho caberem na tela (seção Faísca).\n"
          L"#Correções\n"
@@ -41670,11 +41720,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"O Explorer não fecha mais quando você troca de área de trabalho virtual bem na hora em que a barra de tarefas aparece ou some.\n"
          L"“Barra do Windows só com os apps” com a ilha desligada mantém o relógio e os ícones da bandeja na barra.\n"
          L"Clicar no ícone da bandeja de um app na ilha não move mais a janela do próprio app para baixo da ilha, e na grade da bandeja o menu dele abre para baixo.\n"
+         L"Dois ícones da bandeja do mesmo programa, como dois scripts do AutoHotkey, não se confundem mais na ilha: cada um abre o próprio menu.\n"
          L"Notificações de apps como o Unigram não mostram mais “<![CDATA[” no texto.\n"
          L"Clicar numa notificação de um app que não está no menu Iniciar abre a lista da ilha em vez de um erro do Windows.",
          L"#改进\n"
          L"Windhawk 安装和更新此模组时所需的内存减少约 60 MB。\n"
-         L"日历每天最多显示 20 个你自己的事件，列表可滚动（之前为 4 个）。\n"
+         L"日历显示你自己当天的所有事件，列表可滚动（之前为 4 个）。\n"
          L"{AiPillLimit}AI 用量：可选择胶囊上显示 Claude Code 和 Codex 的哪个限额（最接近上限的、5 小时会话、本周或两者）以及每个限额显示什么。\n"
          L"{PetLineShift}隐藏灵动岛上的 Faísca：新增滑块，可让她离屏幕边缘远一些，让她和光晕都留在屏幕上（Faísca 部分）。\n"
          L"#修复\n"
@@ -41690,11 +41741,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"在任务栏显示或隐藏的同时切换虚拟桌面时，资源管理器不再崩溃。\n"
          L"关闭灵动岛时，“Windows 任务栏，只显示应用”会保留任务栏的时钟和托盘图标。\n"
          L"在灵动岛上点击应用的托盘图标不再把应用自己的窗口移到灵动岛下方；在托盘网格中，它的菜单会向下打开。\n"
+         L"同一程序的两个托盘图标（例如两个 AutoHotkey 脚本）在灵动岛上不再混淆：每个都会打开自己的菜单。\n"
          L"来自 Unigram 等应用的通知不再在文字中显示“<![CDATA[”。\n"
          L"点击不在开始菜单中的应用的通知时，会打开灵动岛的列表，而不是 Windows 错误。",
          L"#Verbesserungen\n"
          L"Windhawk braucht etwa 60 MB weniger Arbeitsspeicher, um die Mod zu installieren und zu aktualisieren.\n"
-         L"Der Kalender zeigt bis zu 20 eigene Termine pro Tag, die Liste scrollt (vorher 4).\n"
+         L"Der Kalender zeigt alle eigenen Termine eines Tages, die Liste scrollt (vorher 4).\n"
          L"{AiPillLimit}KI-Nutzung: Wähle, welche Limits von Claude Code und Codex die Kapsel zeigt (das, was am nächsten am Limit ist, die 5-Stunden-Sitzung, die Woche oder beide) und was jedes zeigt.\n"
          L"{PetLineShift}Faísca auf der versteckten Insel: ein Regler rückt sie vom Bildschirmrand weg, damit sie und ihr Leuchten auf den Bildschirm passen (Bereich Faísca).\n"
          L"#Korrekturen\n"
@@ -41710,11 +41762,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Der Explorer stürzt nicht mehr ab, wenn du den virtuellen Desktop genau dann wechselst, wenn die Taskleiste erscheint oder verschwindet.\n"
          L"„Windows-Taskleiste, nur die Apps“ behält bei ausgeschalteter Insel die Uhr und die Infobereichssymbole der Taskleiste.\n"
          L"Ein Klick auf das Infobereichssymbol einer App auf der Insel verschiebt das eigene Fenster der App nicht mehr unter die Insel, und im Raster öffnet sich ihr Menü nach unten.\n"
+         L"Zwei Infobereichssymbole desselben Programms, etwa zwei AutoHotkey-Skripte, werden auf der Insel nicht mehr verwechselt: Jedes öffnet sein eigenes Menü.\n"
          L"Benachrichtigungen von Apps wie Unigram zeigen kein „<![CDATA[“ mehr im Text.\n"
          L"Ein Klick auf die Benachrichtigung einer App, die nicht im Startmenü steht, öffnet die Liste der Insel statt eines Windows-Fehlers.",
          L"#Mejoras\n"
          L"Windhawk necesita unos 60 MB menos de memoria para instalar y actualizar el mod.\n"
-         L"El calendario muestra hasta 20 eventos tuyos al día, con la lista desplazándose (antes eran 4).\n"
+         L"El calendario muestra todos tus eventos del día, con la lista desplazándose (antes eran 4).\n"
          L"{AiPillLimit}Uso de IA: elige qué límites de Claude Code y Codex muestra la píldora (el más cerca de su límite, la sesión de 5 horas, la semana o los dos) y qué muestra cada uno.\n"
          L"{PetLineShift}Faísca en la isla oculta: un control la aleja del borde de la pantalla, para que ella y su brillo quepan en la pantalla (sección Faísca).\n"
          L"#Correcciones\n"
@@ -41730,11 +41783,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"El Explorador ya no se cierra al cambiar de escritorio virtual justo cuando la barra de tareas aparece o se oculta.\n"
          L"“Barra de tareas de Windows, solo las apps” con la isla apagada mantiene el reloj y los iconos de la bandeja en la barra.\n"
          L"Hacer clic en el icono de bandeja de una app en la isla ya no mueve la ventana de la propia app debajo de la isla, y en la cuadrícula de la bandeja su menú se abre hacia abajo.\n"
+         L"Dos iconos de bandeja del mismo programa, como dos scripts de AutoHotkey, ya no se confunden en la isla: cada uno abre su propio menú.\n"
          L"Las notificaciones de apps como Unigram ya no muestran “<![CDATA[” en su texto.\n"
          L"Hacer clic en la notificación de una app que no está en el menú Inicio abre la lista de la isla en lugar de un error de Windows.",
          L"#Улучшения\n"
          L"Windhawk нужно примерно на 60 МБ меньше памяти, чтобы установить и обновить мод.\n"
-         L"Календарь показывает до 20 ваших событий в день, список прокручивается (раньше было 4).\n"
+         L"Календарь показывает все ваши события за день, список прокручивается (раньше было 4).\n"
          L"{AiPillLimit}Использование ИИ: выберите, какие лимиты Claude Code и Codex показывает капсула (ближайший к пределу, 5-часовую сессию, неделю или оба) и что показывает каждый.\n"
          L"{PetLineShift}Faísca на скрытом острове: ползунок отодвигает её от края экрана, чтобы она и её свечение помещались на экране (раздел Faísca).\n"
          L"#Исправления\n"
@@ -41750,11 +41804,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Проводник больше не падает, если переключить виртуальный рабочий стол в тот момент, когда панель задач появляется или скрывается.\n"
          L"«Панель задач Windows, только приложения» при выключенном острове оставляет на панели часы и значки трея.\n"
          L"Щелчок по значку приложения в трее на острове больше не перемещает собственное окно приложения под остров, а в сетке трея его меню открывается вниз.\n"
+         L"Два значка в трее от одной программы, например два скрипта AutoHotkey, больше не путаются на острове: каждый открывает своё меню.\n"
          L"Уведомления приложений вроде Unigram больше не показывают «<![CDATA[» в тексте.\n"
          L"Щелчок по уведомлению приложения, которого нет в меню «Пуск», открывает список острова вместо ошибки Windows.",
          L"#改善\n"
          L"Windhawk が Mod をインストール・更新するときに必要なメモリが約 60 MB 減りました。\n"
-         L"カレンダーに自分の予定を 1 日 20 件まで表示できます。リストはスクロールします（以前は 4 件）。\n"
+         L"カレンダーにその日の自分の予定をすべて表示できます。リストはスクロールします（以前は 4 件）。\n"
          L"{AiPillLimit}AI の使用量：ピルに Claude Code と Codex のどの上限を出すか（上限にいちばん近いもの、5 時間のセッション、週、または両方）と、それぞれに何を出すかを選べます。\n"
          L"{PetLineShift}隠れたアイランドの Faísca：スライダーで彼女を画面の端から離し、彼女と光が画面に収まるようにできます（Faísca セクション）。\n"
          L"#修正\n"
@@ -41770,11 +41825,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"タスクバーが表示・非表示になる瞬間に仮想デスクトップを切り替えても、エクスプローラーが落ちなくなりました。\n"
          L"アイランドがオフのとき、「Windows タスクバー、アプリのみ」でもタスクバーの時計とトレイアイコンが残るようになりました。\n"
          L"アイランドでアプリのトレイアイコンをクリックしても、アプリ自身のウィンドウがアイランドの下に移動しなくなりました。トレイのグリッドではメニューが下向きに開きます。\n"
+         L"同じプログラムの 2 つのトレイアイコン（AutoHotkey の 2 つのスクリプトなど）がアイランドで混同されなくなりました。それぞれ自分のメニューを開きます。\n"
          L"Unigram などのアプリの通知の文字に「<![CDATA[」が表示されなくなりました。\n"
          L"スタートメニューにないアプリの通知をクリックすると、Windows のエラーではなくアイランドの一覧が開くようになりました。",
          L"#Cải tiến\n"
          L"Windhawk cần ít hơn khoảng 60 MB bộ nhớ để cài đặt và cập nhật mod.\n"
-         L"Lịch hiển thị tối đa 20 sự kiện của bạn mỗi ngày, danh sách cuộn được (trước đây là 4).\n"
+         L"Lịch hiển thị tất cả sự kiện của bạn trong ngày, danh sách cuộn được (trước đây là 4).\n"
          L"{AiPillLimit}Mức sử dụng AI: chọn viên hiển thị giới hạn nào của Claude Code và Codex (cái gần giới hạn nhất, phiên 5 giờ, tuần hoặc cả hai) và mỗi giới hạn hiển thị gì.\n"
          L"{PetLineShift}Faísca khi Island bị ẩn: thanh trượt đưa cô ấy ra xa mép màn hình, để cô ấy và quầng sáng nằm gọn trên màn hình (mục Faísca).\n"
          L"#Sửa lỗi\n"
@@ -41790,11 +41846,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Explorer không còn bị đóng khi bạn chuyển màn hình ảo đúng lúc thanh tác vụ hiện hoặc ẩn.\n"
          L"“Thanh tác vụ Windows chỉ hiện ứng dụng” khi tắt Island vẫn giữ đồng hồ và biểu tượng khay trên thanh tác vụ.\n"
          L"Nhấp vào biểu tượng khay của ứng dụng trên Island không còn chuyển cửa sổ chính của ứng dụng xuống dưới Island, và trong lưới khay menu của nó mở xuống dưới.\n"
+         L"Hai biểu tượng khay của cùng một chương trình, như hai script AutoHotkey, không còn bị lẫn trên Island: mỗi biểu tượng mở menu riêng của nó.\n"
          L"Thông báo từ các ứng dụng như Unigram không còn hiện “<![CDATA[” trong nội dung.\n"
          L"Nhấp vào thông báo của ứng dụng không có trong menu Start sẽ mở danh sách của Island thay vì lỗi của Windows.",
          L"#Améliorations\n"
          L"Windhawk a besoin d'environ 60 Mo de mémoire en moins pour installer et mettre à jour le mod.\n"
-         L"Le calendrier affiche jusqu'à 20 de vos événements par jour, la liste défilant (4 auparavant).\n"
+         L"Le calendrier affiche tous vos événements de la journée, la liste défilant (4 auparavant).\n"
          L"{AiPillLimit}Utilisation de l'IA : choisissez quelles limites de Claude Code et de Codex la pilule affiche (la plus proche de sa limite, la session de 5 heures, la semaine ou les deux) et ce que chacune affiche.\n"
          L"{PetLineShift}Faísca sur l'île masquée : un curseur l'éloigne du bord de l'écran, pour qu'elle et sa lueur tiennent à l'écran (section Faísca).\n"
          L"#Corrections\n"
@@ -41810,11 +41867,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"L'Explorateur ne plante plus quand vous changez de bureau virtuel au moment où la barre des tâches apparaît ou se cache.\n"
          L"« Barre des tâches Windows, seulement les apps » avec l'île désactivée garde l'horloge et les icônes de la zone de notification.\n"
          L"Cliquer sur l'icône d'une app dans la zone de notification de l'île ne déplace plus la fenêtre de l'app sous l'île, et dans la grille son menu s'ouvre vers le bas.\n"
+         L"Deux icônes de la zone de notification d'un même programme, comme deux scripts AutoHotkey, ne sont plus confondues sur l'île : chacune ouvre son propre menu.\n"
          L"Les notifications d'apps comme Unigram n'affichent plus « <![CDATA[ » dans leur texte.\n"
          L"Cliquer sur la notification d'une app absente du menu Démarrer ouvre la liste de l'île au lieu d'une erreur de Windows.",
          L"#İyileştirmeler\n"
          L"Windhawk, modu yüklemek ve güncellemek için yaklaşık 60 MB daha az bellek kullanıyor.\n"
-         L"Takvim günde en fazla 20 etkinliğini gösteriyor, liste kayıyor (önceden 4).\n"
+         L"Takvim günün tüm etkinliklerini gösteriyor, liste kayıyor (önceden 4).\n"
          L"{AiPillLimit}Yapay zekâ kullanımı: kapsülün Claude Code ve Codex'in hangi sınırlarını göstereceğini (sınırına en yakın olan, 5 saatlik oturum, hafta veya ikisi) ve her birinin ne göstereceğini seçin.\n"
          L"{PetLineShift}Gizli adada Faísca: bir kaydırıcı onu ekranın kenarından uzaklaştırır; böylece o ve parıltısı ekrana sığar (Faísca bölümü).\n"
          L"#Düzeltmeler\n"
@@ -41830,11 +41888,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Görev çubuğu görünürken ya da gizlenirken sanal masaüstü değiştirdiğinizde Gezgin artık çökmüyor.\n"
          L"Ada kapalıyken “Windows görev çubuğu, yalnızca uygulamalar” görev çubuğunun saatini ve tepsi simgelerini koruyor.\n"
          L"Adada bir uygulamanın tepsi simgesine tıklamak artık uygulamanın kendi penceresini adanın altına taşımıyor; tepsi ızgarasında menüsü aşağı doğru açılıyor.\n"
+         L"Aynı programın iki tepsi simgesi, örneğin iki AutoHotkey betiği, adada artık karışmıyor: her biri kendi menüsünü açıyor.\n"
          L"Unigram gibi uygulamaların bildirimleri artık metinde “<![CDATA[” göstermiyor.\n"
          L"Başlat menüsünde olmayan bir uygulamanın bildirimine tıklamak, Windows hatası yerine adanın listesini açıyor.",
          L"#개선\n"
          L"Windhawk가 모드를 설치하고 업데이트할 때 필요한 메모리가 약 60MB 줄었어요.\n"
-         L"캘린더에 내 일정을 하루 최대 20개까지 보여 줘요. 목록은 스크롤돼요(이전에는 4개).\n"
+         L"캘린더에 그날의 내 일정을 모두 보여 줘요. 목록은 스크롤돼요(이전에는 4개).\n"
          L"{AiPillLimit}AI 사용량: 캡슐에 Claude Code와 Codex의 어떤 한도를 보여 줄지(한도에 가장 가까운 것, 5시간 세션, 주, 또는 둘 다)와 각각 무엇을 보여 줄지 고를 수 있어요.\n"
          L"{PetLineShift}숨겨진 아일랜드의 Faísca: 슬라이더로 그녀를 화면 가장자리에서 떨어뜨려, 그녀와 빛이 화면 안에 들어오게 해요(Faísca 섹션).\n"
          L"#수정\n"
@@ -41850,11 +41909,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"작업 표시줄이 나타나거나 숨겨지는 순간에 가상 데스크톱을 바꿔도 탐색기가 더 이상 멈추지 않아요.\n"
          L"아일랜드를 끈 상태에서 “Windows 작업 표시줄, 앱만 표시”를 써도 작업 표시줄의 시계와 트레이 아이콘이 남아요.\n"
          L"아일랜드에서 앱의 트레이 아이콘을 클릭해도 앱 자체 창이 아일랜드 아래로 옮겨지지 않고, 트레이 격자에서는 메뉴가 아래로 열려요.\n"
+         L"같은 프로그램의 트레이 아이콘 두 개(예: AutoHotkey 스크립트 두 개)가 아일랜드에서 더 이상 섞이지 않고, 각각 자기 메뉴를 열어요.\n"
          L"Unigram 같은 앱의 알림에 더 이상 “<![CDATA[”가 보이지 않아요.\n"
          L"시작 메뉴에 없는 앱의 알림을 클릭하면 Windows 오류 대신 아일랜드의 목록이 열려요.",
          L"#Peningkatan\n"
          L"Windhawk butuh sekitar 60 MB memori lebih sedikit untuk memasang dan memperbarui mod ini.\n"
-         L"Kalender menampilkan hingga 20 acaramu sendiri per hari, dengan daftar yang bisa digulir (sebelumnya 4).\n"
+         L"Kalender menampilkan semua acaramu sendiri dalam sehari, dengan daftar yang bisa digulir (sebelumnya 4).\n"
          L"{AiPillLimit}Penggunaan AI: pilih batas Claude Code dan Codex mana yang ditampilkan kapsul (yang paling dekat batasnya, sesi 5 jam, minggu, atau keduanya) dan apa yang ditampilkan masing-masing.\n"
          L"{PetLineShift}Faísca saat pulau disembunyikan: penggeser menjauhkannya dari tepi layar, agar ia dan cahayanya muat di layar (bagian Faísca).\n"
          L"#Perbaikan\n"
@@ -41870,11 +41930,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Explorer tidak lagi crash saat kamu berpindah desktop virtual tepat ketika taskbar muncul atau tersembunyi.\n"
          L"“Bilah tugas Windows, hanya aplikasi” dengan pulau mati tetap menampilkan jam dan ikon baki di taskbar.\n"
          L"Mengklik ikon baki aplikasi di pulau tidak lagi memindahkan jendela aplikasi itu sendiri ke bawah pulau, dan di kisi baki menunya terbuka ke bawah.\n"
+         L"Dua ikon baki dari program yang sama, seperti dua skrip AutoHotkey, tidak lagi tertukar di pulau: masing-masing membuka menunya sendiri.\n"
          L"Notifikasi dari aplikasi seperti Unigram tidak lagi menampilkan “<![CDATA[” di teksnya.\n"
          L"Mengklik notifikasi dari aplikasi yang tidak ada di menu Start membuka daftar pulau, bukan pesan galat Windows.",
          L"#Ulepszenia\n"
          L"Windhawk potrzebuje około 60 MB mniej pamięci, aby zainstalować i zaktualizować moda.\n"
-         L"Kalendarz pokazuje do 20 twoich wydarzeń dziennie, a lista się przewija (wcześniej 4).\n"
+         L"Kalendarz pokazuje wszystkie twoje wydarzenia z danego dnia, a lista się przewija (wcześniej 4).\n"
          L"{AiPillLimit}Użycie AI: wybierz, które limity Claude Code i Codex pokazuje pigułka (najbliższy wyczerpania, sesja 5-godzinna, tydzień albo oba) i co pokazuje każdy z nich.\n"
          L"{PetLineShift}Faísca na ukrytej wyspie: suwak odsuwa ją od krawędzi ekranu, żeby ona i jej blask mieściły się na ekranie (sekcja Faísca).\n"
          L"#Poprawki\n"
@@ -41890,11 +41951,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Eksplorator nie zawiesza się już przy przełączaniu pulpitu wirtualnego dokładnie wtedy, gdy pasek zadań się pokazuje lub chowa.\n"
          L"„Pasek zadań Windows, tylko aplikacje” przy wyłączonej wyspie zostawia na pasku zegar i ikony zasobnika.\n"
          L"Kliknięcie ikony aplikacji w zasobniku na wyspie nie przenosi już jej własnego okna pod wyspę, a w siatce zasobnika jej menu otwiera się w dół.\n"
+         L"Dwie ikony w zasobniku z tego samego programu, na przykład dwa skrypty AutoHotkey, nie mylą się już na wyspie: każda otwiera własne menu.\n"
          L"Powiadomienia z aplikacji takich jak Unigram nie pokazują już „<![CDATA[” w treści.\n"
          L"Kliknięcie powiadomienia aplikacji, której nie ma w menu Start, otwiera listę wyspy zamiast błędu Windows.",
          L"#การปรับปรุง\n"
          L"Windhawk ใช้หน่วยความจำน้อยลงประมาณ 60 MB ในการติดตั้งและอัปเดตม็อด\n"
-         L"ปฏิทินแสดงกิจกรรมของคุณได้สูงสุด 20 รายการต่อวัน โดยรายการเลื่อนได้ (เดิม 4 รายการ)\n"
+         L"ปฏิทินแสดงกิจกรรมของคุณทั้งหมดในวันนั้น โดยรายการเลื่อนได้ (เดิม 4 รายการ)\n"
          L"{AiPillLimit}การใช้งาน AI: เลือกได้ว่าแคปซูลจะแสดงขีดจำกัดใดของ Claude Code และ Codex (อันที่ใกล้ขีดจำกัดที่สุด รอบการใช้งาน 5 ชั่วโมง สัปดาห์ หรือทั้งสองอย่าง) และแต่ละอันแสดงอะไร\n"
          L"{PetLineShift}Faísca เมื่อซ่อนเกาะ: แถบเลื่อนช่วยขยับเธอออกจากขอบจอ เพื่อให้เธอและแสงเรืองรองอยู่บนจอครบ (ส่วน Faísca)\n"
          L"#การแก้ไข\n"
@@ -41910,11 +41972,12 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Explorer ไม่ค้างอีกต่อไปเมื่อคุณสลับเดสก์ท็อปเสมือนตอนที่ทาสก์บาร์กำลังแสดงหรือซ่อน\n"
          L"“ทาสก์บาร์ Windows แสดงเฉพาะแอป” เมื่อปิดเกาะไว้ จะยังคงนาฬิกาและไอคอนถาดบนทาสก์บาร์\n"
          L"การคลิกไอคอนถาดของแอปบนเกาะจะไม่ย้ายหน้าต่างของแอปไปไว้ใต้เกาะอีกต่อไป และในตารางถาด เมนูของแอปจะเปิดลงด้านล่าง\n"
+         L"ไอคอนถาดสองอันจากโปรแกรมเดียวกัน เช่น สคริปต์ AutoHotkey สองตัว จะไม่สับสนกันบนเกาะอีกต่อไป แต่ละอันจะเปิดเมนูของตัวเอง\n"
          L"การแจ้งเตือนจากแอปอย่าง Unigram จะไม่แสดง “<![CDATA[” ในข้อความอีกต่อไป\n"
          L"การคลิกการแจ้งเตือนของแอปที่ไม่อยู่ในเมนู Start จะเปิดรายการของเกาะแทนข้อผิดพลาดของ Windows",
          L"#改進\n"
          L"Windhawk 安裝和更新此模組時所需的記憶體減少約 60 MB。\n"
-         L"行事曆每天最多顯示 20 個你自己的活動，清單可捲動（之前為 4 個）。\n"
+         L"行事曆顯示你自己當天的所有活動，清單可捲動（之前為 4 個）。\n"
          L"{AiPillLimit}AI 用量：可選擇膠囊上顯示 Claude Code 和 Codex 的哪個額度（最接近上限的、5 小時使用時段、本週或兩者）以及每個額度顯示什麼。\n"
          L"{PetLineShift}隱藏動態島上的 Faísca：新增滑桿，可讓她離螢幕邊緣遠一些，讓她和光暈都留在螢幕上（Faísca 區段）。\n"
          L"#修正\n"
@@ -41926,10 +41989,11 @@ const ReleaseNotes kReleaseNotes[] = {
          L"「正在播放」現在會顯示向 Windows 提供自有 ID 的應用程式（如 Eclipse 或 Telegram）的圖示和音量滑桿。\n"
          L"開啟 Liquid Glass 或一律透明的橫條時，「橫條內側圓角」會變灰並顯示原因，因為兩者都不顯示內側圓角。\n"
          L"在 Windows 新版工作列上（Dock 暫不支援），動態島現在會提示一次，而不是讓 Dock 直接不出現。\n"
-         L"靈動島上應用程式的數字不再計入你已在靈動島上清除或關閉的通知。\n"
+         L"動態島上應用程式的數字不再計入你已在動態島上清除或關閉的通知。\n"
          L"在工作列顯示或隱藏的同時切換虛擬桌面時，檔案總管不再當掉。\n"
          L"關閉動態島時，「Windows 工作列，只顯示應用程式」會保留工作列的時鐘和系統匣圖示。\n"
          L"在動態島上點擊應用程式的系統匣圖示，不再把應用程式自己的視窗移到動態島下方；在系統匣格線中，它的選單會向下開啟。\n"
+         L"同一程式的兩個系統匣圖示（例如兩個 AutoHotkey 指令碼）在動態島上不再混淆：每個都會開啟自己的選單。\n"
          L"來自 Unigram 等應用程式的通知不再在文字中顯示「<![CDATA[」。\n"
          L"點擊不在開始功能表中的應用程式的通知時，會開啟動態島的清單，而不是 Windows 錯誤。"}},
     {L"3.4.0",
@@ -60757,9 +60821,6 @@ constexpr float kBigDayRight = 190;
 void OpenTimerTabOf(Island* island, int tab);
 constexpr float kEventRowHeight = 30;
 constexpr int kEventsShown = 4;
-// The day's own events shown (more than the agendas': they're edited and
-// deleted there; their area scrolls when they don't fit, see FitEvents).
-constexpr int kOwnEventsShown = 20;
 
 void CalendarPanel::Prepare(float scale) {
     if (FormatsStale(scale)) {
@@ -61361,9 +61422,10 @@ void CalendarPanel::Layout() {
         y += row * 0.7f;
     }
     m_eventRows.clear();
+    // (All of the day's own events, unlike the agendas': they're edited and
+    // deleted here; their area scrolls when they don't fit, see FitEvents.)
     const auto events = DayEvents(&m_hiddenCount);
-    for (size_t i = 0; i < events.size() && (int)i < kOwnEventsShown;
-         i++) {
+    for (size_t i = 0; i < events.size(); i++) {
         m_eventRows.push_back(
             {events[i]->id, {padding, y, width - padding, y + row}});
         y += row;
@@ -63453,7 +63515,7 @@ bool CalendarPanel::OnChar(WCHAR c) {
         }
         if (c == L'\b') {
             if (!text.empty()) {
-                text.pop_back();
+                text.erase(text.size() - TextUnitsBefore(text, text.size()));
             }
         } else if (c == 0x16) {
             PasteText(m_hwnd, &text, kMaxAgendaSource);
@@ -63505,7 +63567,7 @@ bool CalendarPanel::OnChar(WCHAR c) {
         SaveNewEvent();
     } else if (c == L'\b') {
         if (!text.empty()) {
-            text.pop_back();
+            text.erase(text.size() - TextUnitsBefore(text, text.size()));
         }
     } else if (c == 0x16) {
         PasteText(m_hwnd, &text, 120);
@@ -81891,8 +81953,15 @@ struct Json {
     const Json& operator[](size_t index) const {
         return index < items.size() ? items[index] : Missing();
     }
+    // (wcstod reads NaN, inf and 1e400 too: "otherwise" for those.)
     double Number(double otherwise = 0) const {
-        return type == Type::Number ? number : otherwise;
+        return type == Type::Number && std::isfinite(number) ? number
+                                                             : otherwise;
+    }
+    // A whole number within [low, high]: another program's data, never cast
+    // out of range.
+    int Int(int low, int high, int otherwise = 0) const {
+        return (int)std::clamp(Number(otherwise), (double)low, (double)high);
     }
     size_t Size() const { return items.size(); }
     static const Json& Missing() {
@@ -82364,10 +82433,10 @@ DWORD WINAPI WeatherThreadProc(LPVOID parameter) {
     const Json& now = forecast[L"current"];
     data.temperature = now[L"temperature_2m"].Number();
     data.feelsLike = now[L"apparent_temperature"].Number();
-    data.humidity = (int)now[L"relative_humidity_2m"].Number();
-    data.code = (int)now[L"weather_code"].Number();
+    data.humidity = now[L"relative_humidity_2m"].Int(0, 100);
+    data.code = now[L"weather_code"].Int(0, 99);
     data.day = now[L"is_day"].Number(1) != 0;
-    data.clouds = (int)now[L"cloud_cover"].Number();
+    data.clouds = now[L"cloud_cover"].Int(0, 100);
     data.pressure = now[L"pressure_msl"].Number();
     data.wind = now[L"wind_speed_10m"].Number();
     data.now = now[L"time"].string;
@@ -82376,7 +82445,7 @@ DWORD WINAPI WeatherThreadProc(LPVOID parameter) {
         WeatherHour hour;
         hour.time = hourly[L"time"][i].string;
         hour.temperature = hourly[L"temperature_2m"][i].Number();
-        hour.code = (int)hourly[L"weather_code"][i].Number();
+        hour.code = hourly[L"weather_code"][i].Int(0, 99);
         hour.day = hourly[L"is_day"][i].Number(1) != 0;
         hour.wind = hourly[L"wind_speed_10m"][i].Number();
         data.hours.push_back(std::move(hour));
@@ -82385,7 +82454,7 @@ DWORD WINAPI WeatherThreadProc(LPVOID parameter) {
     for (size_t i = 0; i < daily[L"time"].Size(); i++) {
         WeatherDay day;
         day.date = daily[L"time"][i].string;
-        day.code = (int)daily[L"weather_code"][i].Number();
+        day.code = daily[L"weather_code"][i].Int(0, 99);
         day.high = daily[L"temperature_2m_max"][i].Number();
         day.low = daily[L"temperature_2m_min"][i].Number();
         data.days.push_back(std::move(day));
@@ -82395,7 +82464,8 @@ DWORD WINAPI WeatherThreadProc(LPVOID parameter) {
         data.sunset = daily[L"sunset"][(size_t)0].string;
         data.uv = daily[L"uv_index_max"][(size_t)0].Number(-1);
         data.rainChance =
-            (int)daily[L"precipitation_probability_max"][(size_t)0].Number(-1);
+            daily[L"precipitation_probability_max"][(size_t)0].Int(-1, 100,
+                                                                    -1);
     }
     data.fetchedAt = NowSeconds();
     AcquireSRWLockExclusive(&g_weatherLock);
@@ -90019,7 +90089,8 @@ AiLimit ClaudeLimit(const Json& window, int minutes) {
     if (window.type == Json::Type::Object) {
         limit.used =
             std::clamp(window[L"used_percentage"].Number(-1), -1.0, 100.0);
-        limit.resetsAt = (long long)window[L"resets_at"].Number(0);
+        limit.resetsAt =
+            (long long)std::clamp(window[L"resets_at"].Number(0), 0.0, 1e11);
         limit.minutes = minutes;
     }
     return limit;
@@ -90075,13 +90146,16 @@ bool ReadCodexLimits(const std::wstring& path, AiUsage* usage) {
             AiLimit limit;
             limit.used =
                 std::clamp(window[L"used_percent"].Number(-1), -1.0, 100.0);
-            limit.minutes = (int)window[L"window_minutes"].Number(0);
-            limit.resetsAt = (long long)window[L"resets_at"].Number(0);
+            limit.minutes = window[L"window_minutes"].Int(0, 100000);
+            limit.resetsAt = (long long)std::clamp(
+                window[L"resets_at"].Number(0), 0.0, 1e11);
             // (Older versions: how long until then, from the log's time.)
             if (!limit.resetsAt &&
                 window[L"resets_in_seconds"].type == Json::Type::Number) {
                 limit.resetsAt =
-                    writtenAt + (long long)window[L"resets_in_seconds"].number;
+                    writtenAt + (long long)std::clamp(
+                                    window[L"resets_in_seconds"].Number(0),
+                                    0.0, 1e9);
             }
             // (Shorter than a day: the session's.)
             const bool session = limit.minutes > 0
@@ -91430,11 +91504,13 @@ class TrayListPanel : public Panel {
         }
         for (size_t i = 0; i < std::min(m_cells.size(), m_icons.size()); i++) {
             if (m_icons[i].icon.key == key) {
+                // (The cells are in the content's coordinates, drawn at
+                // m_contentOffset in the window, the scroll in it.)
                 const D2D1_RECT_F& cell = m_cells[i];
-                *rect = {window.left + (LONG)cell.left,
-                         window.top + (LONG)cell.top,
-                         window.left + (LONG)cell.right,
-                         window.top + (LONG)cell.bottom};
+                const LONG left = window.left + m_contentOffset.x;
+                const LONG top = window.top + m_contentOffset.y;
+                *rect = {left + (LONG)cell.left, top + (LONG)cell.top,
+                         left + (LONG)cell.right, top + (LONG)cell.bottom};
                 return true;
             }
         }
@@ -95069,6 +95145,7 @@ DWORD WINAPI ThumbnailThreadProc(LPVOID parameter) {
         (std::shared_ptr<ThumbnailQueue>*)parameter);
     ThumbnailQueue& queue = **held;
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    t_noAppResolver = true;
     const HANDLE waits[2] = {queue.stop, queue.wake};
     while (WaitForMultipleObjects(2, waits, FALSE, INFINITE) ==
            WAIT_OBJECT_0 + 1) {
@@ -98812,8 +98889,8 @@ class FoldersPanel : public EditingPanel, public DropTarget::Receiver {
 
     // The pins kept: the ones shown, and the favorite files on a drive not
     // there now (see LoadPins). Another island's panel may have changed them
-    // since this one read them (m_pinsKept): its changes stay, this one's
-    // added and taken out of them.
+    // since this one read them (m_pinsKept): this one's, in its order,
+    // without the ones the other took out, then the ones it added.
     void SavePins() {
         std::vector<std::wstring> pins = m_pins;
         pins.insert(pins.end(), m_hiddenPins.begin(), m_hiddenPins.end());
@@ -98824,12 +98901,12 @@ class FoldersPanel : public EditingPanel, public DropTarget::Receiver {
                 return std::find(list.begin(), list.end(), pin) != list.end();
             };
             std::vector<std::wstring> merged;
-            for (const auto& pin : now) {
-                if (has(pins, pin) || !has(m_pinsKept, pin)) {
+            for (const auto& pin : pins) {
+                if (has(now, pin) || !has(m_pinsKept, pin)) {
                     merged.push_back(pin);
                 }
             }
-            for (const auto& pin : pins) {
+            for (const auto& pin : now) {
                 if (!has(m_pinsKept, pin) && !has(merged, pin)) {
                     merged.push_back(pin);
                 }
@@ -119542,8 +119619,14 @@ void ControlPanel::DrawNeeds(ID2D1RenderTarget* target,
         const IslandPrefInfo& info = kIslandPrefs[entry.value];
         name = Tr(info.english, info.portuguese);
     } else if (entry.kind == SettingKind::Choice) {
-        if (const ChoiceText* known = ChoiceTextOf(entry.value)) {
+        // (Some rows have no name of their own, their row shows a status:
+        // the weather icons, the one of those that can be dimmed, are named
+        // as their row does.)
+        if (const ChoiceText* known = ChoiceTextOf(entry.value);
+            known && known->english) {
             name = Tr(known->english, known->portuguese);
+        } else if (entry.value == kChoiceWeatherIcons) {
+            name = Tr(L"Weather icons", L"Ícones do clima");
         }
     }
     std::wstring title = Tr(L"To use “%s”, change:", L"Para usar “%s”, mude:");
@@ -127253,18 +127336,45 @@ std::vector<std::pair<std::wstring, int>> NotificationPanel::CountsInCenter() {
     std::vector<std::pair<std::wstring, int>> counts;
     bool whatsApp = false;
     const std::string shown = CenterShownFilter();
+    // (Each one read: not the ones the list hides either, with no title and
+    // no text, or dismissed here and sent again under another ID, see Load.)
     ReadCenter(
-        ("SELECT h.PrimaryId, COUNT(*) FROM Notification n JOIN "
-         "NotificationHandler h ON h.RecordId = n.HandlerId WHERE n.Type = "
-         "'toast'" +
-         shown + " GROUP BY h.PrimaryId")
+        ("SELECT h.PrimaryId, n.Payload, n.Tag, n.\"Group\" FROM "
+         "Notification n JOIN NotificationHandler h ON h.RecordId = "
+         "n.HandlerId WHERE n.Type = 'toast'" +
+         shown)
             .c_str(),
         [&](void* statement) {
+            Notification notification;
             if (auto app = (PCWSTR)m_sqlite.column_text16(statement, 0)) {
-                counts.push_back(
-                    {app, (int)m_sqlite.column_int64(statement, 1)});
-                whatsApp = whatsApp || StrStrI(app, L"WhatsApp");
+                notification.appId = app;
             }
+            if (notification.appId.empty()) {
+                return;
+            }
+            const auto payload =
+                (const char*)m_sqlite.column_blob(statement, 1);
+            const int size = m_sqlite.column_bytes(statement, 1);
+            if (auto tag = (PCWSTR)m_sqlite.column_text16(statement, 2)) {
+                notification.tag = tag;
+            }
+            if (auto group = (PCWSTR)m_sqlite.column_text16(statement, 3)) {
+                notification.group = group;
+            }
+            const auto texts = payload ? ToastTexts(payload, size)
+                                       : std::vector<std::wstring>{};
+            SplitToastTexts(texts, &notification.title, &notification.text,
+                            &notification.fullText);
+            const std::wstring key = DismissKey(notification);
+            if ((notification.title.empty() && notification.text.empty()) ||
+                (!key.empty() &&
+                 std::find(m_dismissedTexts.begin(), m_dismissedTexts.end(),
+                           key) != m_dismissedTexts.end())) {
+                return;
+            }
+            AddCount(counts, notification.appId, 1);
+            whatsApp =
+                whatsApp || StrStrI(notification.appId.c_str(), L"WhatsApp");
         });
     // WhatsApp's: counted by the messages each one says it has.
     if (whatsApp) {
@@ -133748,6 +133858,7 @@ void Island::SetMonitorProfile(int id) {
 }
 
 void Island::ReloadLook() {
+    const bool grouped = g_settings.islandGroupApps;
     RefreshLook();
     // Another style (the pill, the fixed pill, the bar), or other notches:
     // they start again. (A notch beside its base keeps no strip: the base
@@ -133758,6 +133869,11 @@ void Island::ReloadLook() {
         m_notchCount != NotchCountWanted()) {
         RestartIslandSoon();
         return;
+    }
+    // ("One icon per app" changed with its profile: its icons regroup now,
+    // as when it's changed in the settings.)
+    if (g_settings.islandGroupApps != grouped) {
+        RegroupUnread();
     }
     OnOrderChanged();
     OnPlacesChanged();
@@ -145236,13 +145352,14 @@ void Island::ShowToasts(std::vector<IslandToast> toasts) {
     }
     // Calls, alarms and reminders apart: they go first.
     std::vector<IslandToast> urgent;
-    std::erase_if(toasts, [&](IslandToast& toast) {
-        if (!toast.urgent) {
-            return false;
+    for (auto it = toasts.begin(); it != toasts.end();) {
+        if (it->urgent) {
+            urgent.push_back(std::move(*it));
+            it = toasts.erase(it);
+        } else {
+            ++it;
         }
-        urgent.push_back(std::move(toast));
-        return true;
-    });
+    }
     const bool anyNew = !toasts.empty() || !urgent.empty();
     // One of those on the pill: new ones wait behind it.
     if (m_bannerWanted && m_banner.urgent) {
@@ -150869,13 +150986,15 @@ void Island::Tick() {
     // Snoozed notifications due again (only the main island keeps them).
     if (!m_snoozedToasts.empty()) {
         std::vector<IslandToast> due;
-        std::erase_if(m_snoozedToasts, [&](auto& entry) {
-            if (entry.second > now) {
-                return false;
+        for (auto it = m_snoozedToasts.begin();
+             it != m_snoozedToasts.end();) {
+            if (it->second > now) {
+                ++it;
+            } else {
+                due.push_back(std::move(it->first));
+                it = m_snoozedToasts.erase(it);
             }
-            due.push_back(std::move(entry.first));
-            return true;
-        });
+        }
         if (!due.empty()) {
             SaveSnoozed();
             AcquireSRWLockExclusive(&g_islandToastsLock);
