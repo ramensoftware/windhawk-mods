@@ -286,7 +286,6 @@ static COLORREF GetAccentFillDefault(bool dark)
     return GetAccentFromPalette(dark ? 4 : 16);
 }
 
-static std::atomic<bool>     g_accentCacheDirty{ true };
 
 namespace WinUI {
 struct Color {
@@ -1136,8 +1135,6 @@ static bool DrawGlyphDW(HDC hdc, const RECT& rc, COLORREF cr, const wchar_t* gly
 
 static const wchar_t GLYPH_THISPC[]    = L"\uE7F4";
 
-static const wchar_t GLYPH_DOWNLOADS[] = L"\uE896";
-
 static const wchar_t GLYPH_FOLDER[]    = L"\uE8B7";
 
 static bool IsClassName(HWND hwnd, LPCWSTR className)
@@ -1457,7 +1454,6 @@ private:
 
 static std::mutex g_winUiTextDwMutex;
 static Microsoft::WRL::ComPtr<IDWriteFactory> g_winUiTextDwFactory;
-static Microsoft::WRL::ComPtr<IDWriteTypography> g_taskManagerTabularTypography;
 static DWriteTextFormatCache g_winUiTextDwFormatCache;
 static std::atomic<uint64_t> g_shellTextRasterGeneration{1};
 
@@ -1473,7 +1469,6 @@ static DesktopTextFontMetrics g_desktopTextFontMetrics;
 static void WinUiTextDWriteCacheClear()
 {
     std::lock_guard<std::mutex> lock(g_winUiTextDwMutex);
-    g_taskManagerTabularTypography.Reset();
     g_winUiTextDwFactory.Reset();
     g_winUiTextDwFormatCache.Clear();
     g_desktopTextFontMetrics = {};
@@ -1840,12 +1835,6 @@ static bool ResolveDesktopTextFontMetricsLocked(IDWriteFactory* factory)
     return false;
 }
 
-struct ShellTextExtPlacement {
-    int x;
-    int y;
-    UINT textAlign;
-};
-
 struct ShellTextRasterKey {
     std::wstring_view text, face;
     std::array<uint32_t, 28> values = {};
@@ -2208,44 +2197,12 @@ static bool TryDrawNavigationTextCached(HDC hdc, const RECT& rect,
         D2D1::Point2F(0, 0), 1.0f, color, key, hash, 0, opacity);
 }
 
-static bool ShellTextNoClipBounds(const RECT& rect,
-    const DWRITE_OVERHANG_METRICS& ink, float widthScale,
-    RECT* bounds, D2D1_POINT_2F* origin)
-{
-    if (!bounds || !origin || !std::isfinite(widthScale) || widthScale <= 0.0f ||
-        rect.right <= rect.left || rect.bottom <= rect.top)
-        return false;
-    const float overhangs[] = {
-        ink.left * widthScale, ink.top, ink.right * widthScale, ink.bottom};
-    LONG padding[4] = {};
-    for (unsigned i = 0; i < ARRAYSIZE(padding); ++i) {
-        if (!std::isfinite(overhangs[i]) || overhangs[i] > 2048.0f)
-            return false;
-        // Pixel snapping can extend the measured ink by a pixel.
-        padding[i] = static_cast<LONG>(std::ceil(std::max(0.0f, overhangs[i]))) + 1;
-    }
-    const int64_t left = static_cast<int64_t>(rect.left) - padding[0];
-    const int64_t top = static_cast<int64_t>(rect.top) - padding[1];
-    const int64_t right = static_cast<int64_t>(rect.right) + padding[2];
-    const int64_t bottom = static_cast<int64_t>(rect.bottom) + padding[3];
-    if (left < LONG_MIN || top < LONG_MIN || right > LONG_MAX ||
-        bottom > LONG_MAX || right - left > 2048 || bottom - top > 512)
-        return false;
-    *bounds = {static_cast<LONG>(left), static_cast<LONG>(top),
-        static_cast<LONG>(right), static_cast<LONG>(bottom)};
-    *origin = D2D1::Point2F(padding[0] / widthScale, static_cast<float>(padding[1]));
-    return true;
-}
-
 static LONG NativeDrawTextWidth(HDC hdc, LPCWSTR text, int length);
 
+// The values list's cells: the GDI font's size, weight and line metrics,
+// the row's own vertical placement, drawn through the label raster.
 static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
-    LPCRECT rc, UINT dtFlags, unsigned pass, INT* result,
-    LONG weightBoost = 50, float heightReduction = 0.5f,
-    const ShellTextExtPlacement* extPlacement = nullptr,
-    bool /*allowRasterCache*/ = false, bool noLayoutClip = false,
-    bool preserveNativeAdvance = false, bool nativeDialogLayout = false,
-    int preservedVerticalInkPaddingPx = 0, bool nativeVerticalMetrics = false)
+    LPCRECT rc, UINT dtFlags, INT* result)
 {
     if (!g_d2dFactory || !hdc || !text || !rc || !result ||
         GetMapMode(hdc) != MM_TEXT || (dtFlags & (DT_CALCRECT | DT_MODIFYSTRING)))
@@ -2256,27 +2213,7 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
     const LONG height = rc->bottom - rc->top;
     if (textLen <= 0 || width <= 0 || height <= 0)
         return false;
-    // Extend only the ink surface. Layout, horizontal clipping and the HDC's
-    // control/update/selection clip remain native, unlike popup-menu padding.
-    const int verticalInkPad = noLayoutClip ? 0 : preservedVerticalInkPaddingPx;
-    if (verticalInkPad < 0 || verticalInkPad > 32 ||
-        rc->top < LONG_MIN + verticalInkPad ||
-        rc->bottom > LONG_MAX - verticalInkPad ||
-        height > LONG_MAX - verticalInkPad * 2)
-        return false;
     RECT bindRect = *rc;
-    bindRect.top -= verticalInkPad;
-    bindRect.bottom += verticalInkPad;
-    if (preserveNativeAdvance &&
-        (!(dtFlags & DT_SINGLELINE) ||
-         (dtFlags & (DT_END_ELLIPSIS | DT_WORD_ELLIPSIS | DT_PATH_ELLIPSIS))))
-        return false;
-    if (noLayoutClip && (extPlacement || !(dtFlags & DT_NOCLIP) ||
-        (!nativeDialogLayout &&
-            (!(dtFlags & DT_SINGLELINE) || !(dtFlags & DT_NOPREFIX))) ||
-        GetGraphicsMode(hdc) != GM_COMPATIBLE || GetLayout(hdc) != 0 ||
-        GetTextCharacterExtra(hdc) != 0))
-        return false;
 
     LOGFONTW targetFont = {};
     TEXTMETRICW originalMetrics = {};
@@ -2286,56 +2223,17 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
         !GetTextMetricsW(hdc, &originalMetrics))
         return false;
     const LOGFONTW sourceFont = targetFont;
-    if (noLayoutClip && (sourceFont.lfEscapement || sourceFont.lfOrientation))
-        return false;
 
     const LONG emHeight = targetFont.lfHeight < 0
         ? -targetFont.lfHeight
         : originalMetrics.tmHeight - originalMetrics.tmInternalLeading;
     if (emHeight <= 0)
         return false;
-    const float targetEmHeight = std::max(
-        1.0f, static_cast<float>(emHeight) - heightReduction);
+    const float targetEmHeight = static_cast<float>(emHeight);
     const UINT dpi = DpiForPaintHdc(hdc);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     Microsoft::WRL::ComPtr<IDWriteFactory> dwFactory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
-    Microsoft::WRL::ComPtr<IDWriteTypography> typography;
     float widthScale = 1.0f;
     {
         std::lock_guard<std::mutex> lock(g_winUiTextDwMutex);
@@ -2346,16 +2244,10 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
         wcscpy_s(targetFont.lfFaceName, g_desktopTextFontMetrics.family);
         targetFont.lfHeight = -emHeight;
         targetFont.lfWidth = 0;
-        targetFont.lfWeight = std::clamp<LONG>(
-            targetFont.lfWeight + weightBoost, 1, 999);
+        targetFont.lfWeight = std::clamp<LONG>(targetFont.lfWeight, 1, 999);
         dwFactory = rawFactory;
         format = g_winUiTextDwFormatCache.Ensure(
             rawFactory, targetFont, dtFlags, dpi, targetEmHeight);
-
-
-
-
-
 
         // Only the variable font differs from the GDI face. A replaced Segoe UI
         // (FontWizard) is the same font on both sides, and its rounded GDI
@@ -2366,8 +2258,7 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
         const bool variableFace =
             _wcsicmp(g_desktopTextFontMetrics.family, L"Segoe UI Variable Text") == 0 &&
             _wcsicmp(sourceFont.lfFaceName, g_desktopTextFontMetrics.family) != 0;
-        if (variableFace && !preserveNativeAdvance && !nativeDialogLayout &&
-            originalMetrics.tmAveCharWidth > 0 && targetAverageWidth > 0.0f) {
+        if (variableFace && originalMetrics.tmAveCharWidth > 0 && targetAverageWidth > 0.0f) {
             widthScale = std::clamp(
                 originalMetrics.tmAveCharWidth / targetAverageWidth, 0.75f, 1.25f);
         }
@@ -2375,23 +2266,13 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
     if (!format)
         return false;
 
-    const bool nativeMultilineLayout = nativeDialogLayout && !extPlacement &&
-        !preserveNativeAdvance && !(dtFlags & DT_SINGLELINE);
-    const bool nativeExplicitLines = nativeMultilineLayout &&
-        std::wstring_view(text, textLen).find_first_of(L"\r\n") != std::wstring_view::npos;
     const LONG nativeLineHeight = originalMetrics.tmHeight +
         ((dtFlags & DT_EXTERNALLEADING) ? originalMetrics.tmExternalLeading : 0);
-    const float layoutWidth = extPlacement
-        ? 32768.0f : static_cast<float>(width) / widthScale;
-    const float layoutHeight = extPlacement
-        ? std::max(static_cast<float>(height), targetEmHeight * 4.0f)
-        : static_cast<float>(height);
+    const float layoutWidth = static_cast<float>(width) / widthScale;
+    const float layoutHeight = static_cast<float>(height);
     Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
     if (FAILED(dwFactory->CreateTextLayout(text, static_cast<UINT32>(textLen),
             format.Get(), layoutWidth, layoutHeight, &layout)) || !layout)
-        return false;
-    if (typography && FAILED(layout->SetTypography(typography.Get(),
-            {0, static_cast<UINT32>(textLen)})))
         return false;
     if ((dtFlags & DT_WORDBREAK) && !(dtFlags & DT_SINGLELINE)) {
         // DrawTextW breaks inside a word only with DT_EDITCONTROL.
@@ -2407,32 +2288,12 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
     if ((dtFlags & DT_RTLREADING) && FAILED(layout->SetReadingDirection(
             DWRITE_READING_DIRECTION_RIGHT_TO_LEFT)))
         return false;
-    if (nativeMultilineLayout || nativeVerticalMetrics) {
-        // Keep the control's GDI line height and baseline, even when the
-        // replacement face has different ascent and descent metrics.
-        if (nativeLineHeight <= 0 || originalMetrics.tmAscent <= 0 ||
-            (nativeMultilineLayout &&
-             FAILED(layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR))) ||
-            FAILED(layout->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM,
-                static_cast<float>(nativeLineHeight), static_cast<float>(originalMetrics.tmAscent))))
-            return false;
-    }
-    if (preserveNativeAdvance) {
-        // SysLink already splits and positions each line/link using GDI.
-        // Match this run's advance, not the font's average character width.
-        SIZE native = {};
-        DWRITE_TEXT_METRICS natural = {};
-        if (!GetTextExtentPoint32W(hdc, text, textLen, &native) || native.cx <= 0 ||
-            FAILED(layout->GetMetrics(&natural)) ||
-            natural.widthIncludingTrailingWhitespace <= 0.0f)
-            return false;
-        const float exactScale = native.cx / natural.widthIncludingTrailingWhitespace;
-        if (!std::isfinite(exactScale) || exactScale < 0.9f || exactScale > 1.1f)
-            return false;
-        widthScale = exactScale;
-        if (FAILED(layout->SetMaxWidth(static_cast<float>(width) / widthScale)))
-            return false;
-    }
+    // Keep the control's GDI line height and baseline, even when the
+    // replacement face has different ascent and descent metrics.
+    if (nativeLineHeight <= 0 || originalMetrics.tmAscent <= 0 ||
+        FAILED(layout->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM,
+            static_cast<float>(nativeLineHeight), static_cast<float>(originalMetrics.tmAscent))))
+        return false;
     if ((dtFlags & DT_WORD_ELLIPSIS) && !(dtFlags & DT_END_ELLIPSIS)) {
         Microsoft::WRL::ComPtr<IDWriteInlineObject> ellipsis;
         if (SUCCEEDED(dwFactory->CreateEllipsisTrimmingSign(
@@ -2464,9 +2325,7 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
         }
     }
 
-    if (!extPlacement && (!noLayoutClip || nativeDialogLayout) &&
-        !preserveNativeAdvance && singleWord &&
-        (dtFlags & (DT_END_ELLIPSIS | DT_WORD_ELLIPSIS))) {
+    if (singleWord && (dtFlags & (DT_END_ELLIPSIS | DT_WORD_ELLIPSIS))) {
         DWRITE_LINE_METRICS lineMetrics[4] = {};
         UINT32 lineCount = 0;
         if (SUCCEEDED(layout->GetLineMetrics(
@@ -2481,9 +2340,7 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
                     layoutHeight, targetEmHeight * 4.0f);
                 if (SUCCEEDED(dwFactory->CreateTextLayout(text,
                         static_cast<UINT32>(textLen), format.Get(), 32768.0f,
-                        probeHeight, &probeLayout)) && probeLayout &&
-                    (!typography || SUCCEEDED(probeLayout->SetTypography(typography.Get(),
-                        {0, static_cast<UINT32>(textLen)})))) {
+                        probeHeight, &probeLayout)) && probeLayout) {
                     DWRITE_TEXT_METRICS probeMetrics = {};
                     if (SUCCEEDED(probeLayout->GetMetrics(&probeMetrics))) {
                         const float naturalWidth =
@@ -2536,13 +2393,12 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
     // without automatic wrapping, compressed just enough for the widest one
     // to fit. Beyond kMaxFitCompression the native GDI text is used; 8% still
     // keeps a kerned short name ("Tasks", 35.16 in GDI's 33 px) in DirectWrite.
-    if (!extPlacement && (!noLayoutClip || nativeDialogLayout) && !preserveNativeAdvance) {
+    {
         constexpr float kMaxFitCompression = 0.92f;
         bool plainText = true;
         for (int i = 0; i < textLen && plainText; ++i) {
             const wchar_t ch = text[i];
-            plainText = ch != L'\t' &&
-                (nativeExplicitLines || (ch != L'\r' && ch != L'\n'));
+            plainText = ch != L'\t' && ch != L'\r' && ch != L'\n';
         }
         // Only a layout that wraps, trims or overflows can differ from GDI;
         // a single fitting line (most labels) skips the GDI measuring.
@@ -2569,8 +2425,7 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
             return NativeDrawTextWidth(hdc, text + start, length);
         };
         if (gdiFits) {
-            if (!nativeExplicitLines &&
-                ((dtFlags & DT_SINGLELINE) || !(dtFlags & DT_WORDBREAK))) {
+            if ((dtFlags & DT_SINGLELINE) || !(dtFlags & DT_WORDBREAK)) {
                 gdiFits = gdiWidth(0, textLen) <= width + 1;
                 gdiLines.emplace_back(0, textLen);
             } else {
@@ -2583,13 +2438,7 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
                 // end ellipsis trims it.
                 int start = 0;
                 while (gdiFits && start < textLen) {
-                    int paragraphEnd = textLen;
-                    if (nativeExplicitLines) {
-                        paragraphEnd = start;
-                        while (paragraphEnd < textLen &&
-                            text[paragraphEnd] != L'\r' && text[paragraphEnd] != L'\n')
-                            ++paragraphEnd;
-                    }
+                    const int paragraphEnd = textLen;
                     int lineEnd = -1;
                     int scan = start;
                     if (paragraphEnd == start)
@@ -2631,17 +2480,11 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
                     start = lineEnd;
                     while (start < paragraphEnd && text[start] == L' ')
                         ++start;
-                    if (nativeExplicitLines && start == paragraphEnd && start < textLen) {
-                        const wchar_t separator = text[start++];
-                        if (separator == L'\r' && start < textLen && text[start] == L'\n')
-                            ++start;
-                    }
                 }
                 // More lines than the rect holds (rounded, as a rect a few
                 // pixels short of a line still shows it): GDI trims too, and
                 // so does the DirectWrite layout, with its ellipsis.
-                const LONG lineHeight = nativeMultilineLayout
-                    ? nativeLineHeight : originalMetrics.tmHeight;
+                const LONG lineHeight = originalMetrics.tmHeight;
                 if (gdiFits && lineHeight > 0 &&
                     static_cast<LONG>(gdiLines.size()) > std::max<LONG>(1,
                         (height + lineHeight / 2) / lineHeight))
@@ -2684,18 +2527,10 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
                     32768.0f, std::max(layoutHeight,
                         targetEmHeight * 2.0f * gdiLines.size()), &fixed)) ||
                 !fixed ||
-                (typography && FAILED(fixed->SetTypography(typography.Get(),
-                    {0, static_cast<UINT32>(broken.size())}))) ||
                 FAILED(fixed->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)) ||
                 ((dtFlags & DT_RTLREADING) && FAILED(fixed->SetReadingDirection(
                     DWRITE_READING_DIRECTION_RIGHT_TO_LEFT)))) {
                 return false;
-            }
-            if (nativeMultilineLayout) {
-                if (FAILED(fixed->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR)) ||
-                    FAILED(fixed->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM,
-                        static_cast<float>(nativeLineHeight), static_cast<float>(originalMetrics.tmAscent))))
-                    return false;
             }
             if (FAILED(fixed->GetMetrics(&fixedMetrics)))
                 return false;
@@ -2723,120 +2558,32 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
     if (FAILED(layout->GetMetrics(&metrics)))
         return false;
 
-    D2D1_POINT_2F drawOrigin = D2D1::Point2F(0.0f,
-        static_cast<float>(verticalInkPad));
-    if (nativeVerticalMetrics) {
-        // A report column can extend past the window or its print bitmap.
-        // Crop only the bound surface; keep the original layout and origin.
-        RECT clip{};
-        if (GetClipBox(hdc, &clip) == ERROR || !IntersectRect(&bindRect, &bindRect, &clip))
-            return false;
-        drawOrigin.x = static_cast<float>(rc->left - bindRect.left) / widthScale;
-        drawOrigin.y = static_cast<float>(rc->top - bindRect.top);
-    }
-    if (noLayoutClip) {
-        // Ribbon's DT_NOCLIP removes only the layout-box clip, not the HDC
-        // update region. Bind enough pixels for the ink without moving the
-        // layout/alignment box or clearing the control's native clip.
-        DWRITE_OVERHANG_METRICS ink = {};
-        if (FAILED(layout->GetOverhangMetrics(&ink)) ||
-            !ShellTextNoClipBounds(*rc, ink, widthScale, &bindRect, &drawOrigin))
-            return false;
-    }
-    if (extPlacement) {
-        const float naturalLayoutWidth = std::max(
-            1.0f, std::ceil(metrics.widthIncludingTrailingWhitespace) + 1.0f);
-        if (FAILED(layout->SetMaxWidth(naturalLayoutWidth)) ||
-            FAILED(layout->GetMetrics(&metrics))) {
-            return false;
-        }
-
-        const float textWidth = metrics.widthIncludingTrailingWhitespace * widthScale;
-        const float textHeight = metrics.height;
-        float originX = static_cast<float>(extPlacement->x);
-        if ((extPlacement->textAlign & TA_CENTER) == TA_CENTER)
-            originX -= textWidth * 0.5f;
-        else if ((extPlacement->textAlign & TA_RIGHT) == TA_RIGHT)
-            originX -= textWidth;
-
-        float originY = static_cast<float>(extPlacement->y);
-        if ((extPlacement->textAlign & TA_BASELINE) == TA_BASELINE) {
-            DWRITE_LINE_METRICS lineMetrics = {};
-            UINT32 lineCount = 0;
-            if (FAILED(layout->GetLineMetrics(&lineMetrics, 1, &lineCount)) ||
-                lineCount == 0) {
-                return false;
-            }
-            originY -= lineMetrics.baseline;
-        } else if ((extPlacement->textAlign & TA_BOTTOM) == TA_BOTTOM) {
-            originY -= textHeight;
-        }
-
-        drawOrigin.x = (originX - bindRect.left) / widthScale;
-        drawOrigin.y = originY - bindRect.top;
-    }
-
-
-
-
-
-
-
-
-
-
+    // A report column can extend past the window or its print bitmap.
+    // Crop only the bound surface; keep the original layout and origin.
+    RECT clip{};
+    if (GetClipBox(hdc, &clip) == ERROR || !IntersectRect(&bindRect, &bindRect, &clip))
+        return false;
+    const D2D1_POINT_2F drawOrigin = D2D1::Point2F(
+        static_cast<float>(rc->left - bindRect.left) / widthScale,
+        static_cast<float>(rc->top - bindRect.top));
 
     COLORREF color = GetTextColor(hdc);
     if (color == CLR_INVALID)
         return false;
-    if (nativeVerticalMetrics) {
-        const int rasterWidth = bindRect.right - bindRect.left;
-        const int rasterHeight = bindRect.bottom - bindRect.top;
-        if (!ShellTextRasterUsable(hdc, rasterWidth, rasterHeight))
-            return false;
-        const int drawnHeight = std::max(1, static_cast<int>(std::ceil(metrics.height)));
-        ShellTextRaster* raster = ShellTextRasterRender(rasterWidth, rasterHeight,
-            color, {}, 0, drawnHeight, [&](ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush) {
-                target->SetTransform(D2D1::Matrix3x2F::Scale(widthScale, 1.0f));
-                target->DrawTextLayout(drawOrigin, layout.Get(), brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                return true;
-            }, false);
-        if (!raster || !ShellTextRasterBlend(hdc, bindRect, *raster))
-            return false;
-        *result = drawnHeight;
-        return true;
-    }
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> rt;
-    if (FAILED(CreateBoundD2DRenderTarget(
-            hdc, &bindRect, g_d2dFactory, &rt)) || !rt)
+    const int rasterWidth = bindRect.right - bindRect.left;
+    const int rasterHeight = bindRect.bottom - bindRect.top;
+    if (!ShellTextRasterUsable(hdc, rasterWidth, rasterHeight))
         return false;
-    ID2D1SolidColorBrush* brush = GetCachedSolidBrush(rt.Get(),
-        D2D1::ColorF(GetRValue(color) / 255.0f, GetGValue(color) / 255.0f,
-            GetBValue(color) / 255.0f, 1.0f));
-    if (!brush)
+    const int drawnHeight = std::max(1, static_cast<int>(std::ceil(metrics.height)));
+    ShellTextRaster* raster = ShellTextRasterRender(rasterWidth, rasterHeight,
+        color, {}, 0, drawnHeight, [&](ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush) {
+            target->SetTransform(D2D1::Matrix3x2F::Scale(widthScale, 1.0f));
+            target->DrawTextLayout(drawOrigin, layout.Get(), brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            return true;
+        }, false);
+    if (!raster || !ShellTextRasterBlend(hdc, bindRect, *raster))
         return false;
-
-    FPUGuard fpu;
-    D2D1_MATRIX_3X2_F oldTransform = {};
-    rt->GetTransform(&oldTransform);
-    const D2D1_TEXT_ANTIALIAS_MODE oldTextAntialiasMode =
-        rt->GetTextAntialiasMode();
-    rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-    rt->BeginDraw();
-    rt->SetTransform(D2D1::Matrix3x2F::Scale(widthScale, 1.0f));
-    rt->DrawTextLayout(drawOrigin, layout.Get(), brush,
-        (noLayoutClip || verticalInkPad) ? D2D1_DRAW_TEXT_OPTIONS_NONE
-                                       : D2D1_DRAW_TEXT_OPTIONS_CLIP);
-    rt->SetTransform(oldTransform);
-    rt->SetTextAntialiasMode(oldTextAntialiasMode);
-    const HRESULT hr = rt->EndDraw();
-    if (hr == D2DERR_RECREATE_TARGET)
-        CachedTlsRTRecreate();
-    if (FAILED(hr))
-        return false;
-
-    *result = std::max(1, static_cast<int>(std::ceil(metrics.height)));
+    *result = drawnHeight;
     return true;
 }
 
@@ -4323,9 +4070,7 @@ static bool RgListTextDWrite(HDC hdc, LPCWSTR text, INT count, LPRECT rect,
 {
     if (GetBkMode(hdc) != TRANSPARENT)
         return false;
-    return DrawShellItemTextDWrite(
-        hdc, text, count, rect, format, 2, result, 0, 0.0f,
-        nullptr, false, false, false, false, 0, true);
+    return DrawShellItemTextDWrite(hdc, text, count, rect, format, result);
 }
 
 static std::atomic<bool> rg_searchFocused{ false };
@@ -4345,6 +4090,11 @@ static HBRUSH rg_searchHotBrush = nullptr;
 static HBRUSH rg_searchFocusBrush = nullptr;
 static HFONT  rg_searchTextFont = nullptr;
 static UINT   rg_searchTextFontDpi = 0;
+// Registry Editor's own font and margins for the address bar (the last font
+// it set), given back at unload. Its font stays its own object.
+static HFONT  rg_searchNativeFont = nullptr;
+static LRESULT rg_searchNativeMargins = 0;
+static bool   rg_searchNativeSaved = false;
 
 static RgSearchState RgSearchCurrentState()
 {
@@ -5971,7 +5721,6 @@ static LRESULT CALLBACK RgMainSubclassProc(
     case WM_THEMECHANGED:
     case WM_SETTINGCHANGE:
         RgUpdateEnvironment();
-        g_accentCacheDirty.store(true, std::memory_order_release);
         if (const UINT refreshMsg = g_rgRefreshColorsMessage.load(std::memory_order_acquire))
             PostMessageW(hwnd, refreshMsg, 0, 0);
         else {
@@ -7134,6 +6883,11 @@ static LRESULT CALLBACK RgHdrSubclassProc(
 // which resets the edit's margins.
 static void RgApplySearchFont(HWND hwnd)
 {
+    if (!rg_searchNativeSaved) {
+        rg_searchNativeFont = reinterpret_cast<HFONT>(SendMessage(hwnd, WM_GETFONT, 0, 0));
+        rg_searchNativeMargins = SendMessage(hwnd, EM_GETMARGINS, 0, 0);
+        rg_searchNativeSaved = true;
+    }
     const UINT dpi = GetDpiForWindow(hwnd);
     HFONT previous = nullptr;
     if (!rg_searchTextFont || rg_searchTextFontDpi != dpi) {
@@ -7185,6 +6939,7 @@ static LRESULT CALLBACK RgSearchSubclassProc(
         // the size and the margin past the magnifier.
         if (!rg_unloading.load(std::memory_order_acquire) && rg_searchTextFont &&
                 reinterpret_cast<HFONT>(wp) != rg_searchTextFont) {
+            rg_searchNativeFont = reinterpret_cast<HFONT>(wp);
             const LRESULT result = DefSubclassProc(hwnd, msg,
                 reinterpret_cast<WPARAM>(rg_searchTextFont), lp);
             const UINT dpi = GetDpiForWindow(hwnd);
@@ -7903,16 +7658,21 @@ static void RgUninit()
         }
     }
 
-    // Restore search font before deleting it (prevents UAF in Edit control)
+    // Registry Editor's own font and margins back before ours is deleted
+    // (the Edit would keep a dangling font otherwise).
     if (search && IsWindow(search)) {
         DWORD_PTR searchIgnored = 0;
-        SendMessageTimeoutW(search, WM_SETFONT,
-            (WPARAM)GetStockObject(DEFAULT_GUI_FONT), FALSE,
+        const HFONT nativeFont = rg_searchNativeFont && GetObjectType(rg_searchNativeFont) == OBJ_FONT
+            ? rg_searchNativeFont : static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+        SendMessageTimeoutW(search, WM_SETFONT, reinterpret_cast<WPARAM>(nativeFont), FALSE,
             SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &searchIgnored);
-        SendMessageTimeoutW(search, EM_SETMARGINS, EC_LEFTMARGIN, MAKELPARAM(0, 0),
+        SendMessageTimeoutW(search, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
+            rg_searchNativeSaved ? rg_searchNativeMargins : 0,
             SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &searchIgnored);
         SetWindowTheme(search, nullptr, nullptr);
     }
+    rg_searchNativeFont = nullptr;
+    rg_searchNativeSaved = false;
 
     RgRestoreAppMode();
 
@@ -8284,21 +8044,8 @@ static bool DrawGlyphDW(HDC hdc, const RECT& rc, COLORREF cr, const wchar_t* gly
     D2D1::Matrix3x2F transform = D2D1::Matrix3x2F::Identity();
     bool hasTransform = false;
     if (extraScale != 1.0f) {
-        if (glyph[0] == GLYPH_DOWNLOADS[0]) {
-            // Downloads: squash only the Y axis, anchored at the bottom --
-            // width stays put, so it reads as the arrow landing/compressing
-            // against the tray instead of shrinking proportionally.
-            // DOWNLOADS_SQUASH_AMPLIFY keeps that landing emphasis without
-            // making the compression substantially heavier than the shared
-            // spring animation.
-            static const FLOAT DOWNLOADS_SQUASH_AMPLIFY = 1.4f;
-            FLOAT downloadsScale = 1.0f + (extraScale - 1.0f) * DOWNLOADS_SQUASH_AMPLIFY;
-            transform = transform * D2D1::Matrix3x2F::Scale(
-                D2D1::SizeF(1.0f, downloadsScale), D2D1::Point2F(w / 2.0f, h));
-        } else {
-            transform = transform * D2D1::Matrix3x2F::Scale(
-                D2D1::SizeF(extraScale, extraScale), D2D1::Point2F(w / 2.0f, h / 2.0f));
-        }
+        transform = transform * D2D1::Matrix3x2F::Scale(
+            D2D1::SizeF(extraScale, extraScale), D2D1::Point2F(w / 2.0f, h / 2.0f));
         hasTransform = true;
     }
     if (rotationDegrees != 0.0f) {
@@ -9311,6 +9058,8 @@ void Wh_ModBeforeUninit()
 
 void Wh_ModUninit()
 {
+    // GDI+ doesn't start again once the shutdown below ran.
+    g_gdipUnloading.store(true, std::memory_order_release);
     RgUninit();
     RgGlyphIconClearCache();
     GlyphDWriteCacheClear();
