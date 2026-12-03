@@ -47,13 +47,6 @@ frames into "Animation frames" and the mod plays them.
 It works alongside other taskbar mods, including Windows 11 Taskbar Styler: it does not use the
 XAML diagnostics channel that only one mod can hold. If a Styler theme also restyles the Start
 button, remove that part of the theme so the two do not draw over each other.
-
-## How this differs from Start Button Replacer
-
-[Start Button Replacer](https://windhawk.net/mods/start-button-replacer) is the better choice for a
-custom icon with separate activated and dark-mode images or scale, tilt and fade effects. Start Orb is
-made for animated orbs: sixteen are built in, so no image file is needed, and it plays sprite sheets,
-which keep the soft, partly transparent edges a GIF cannot.
 */
 // ==/WindhawkModReadme==
 
