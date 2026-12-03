@@ -168,7 +168,7 @@ struct IconAnimState {
 
 struct SavedClipEntry {
     winrt::weak_ref<FrameworkElement> element;
-    winrt::Windows::UI::Xaml::Media::Geometry clip{nullptr};
+    winrt::Windows::UI::Xaml::Media::RectangleGeometry clip{nullptr};
 };
 
 struct TaskbarIconInfo {
@@ -182,11 +182,11 @@ struct TaskbarIconInfo {
 
     bool hasSavedButtonState = false;
     winrt::Windows::UI::Xaml::Media::Transform origButtonTransform{nullptr};
-    winrt::Windows::UI::Point origButtonTransformOrigin{0.5f, 0.5f};
+    winrt::Windows::Foundation::Point origButtonTransformOrigin{0.5f, 0.5f};
 
     bool hasSavedAnimState = false;
     winrt::Windows::UI::Xaml::Media::Transform origAnimTransform{nullptr};
-    winrt::Windows::UI::Point origAnimTransformOrigin{0.5f, 0.5f};
+    winrt::Windows::Foundation::Point origAnimTransformOrigin{0.5f, 0.5f};
 
     std::vector<SavedClipEntry> savedClips;
 };
@@ -1000,7 +1000,9 @@ static void ClearClipIfPresent(FrameworkElement const& fe, std::vector<SavedClip
     if (!fe) return;
     auto currentClip = fe.Clip();
     if (currentClip != nullptr) {
-        savedClips.push_back({ fe, currentClip });
+        if (auto rg = currentClip.try_as<winrt::Windows::UI::Xaml::Media::RectangleGeometry>()) {
+            savedClips.push_back({ fe, rg });
+        }
         fe.Clip(nullptr);
     }
 }
@@ -1246,7 +1248,6 @@ static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
 
     for (auto it = ctx.icons.begin(); it != ctx.icons.end(); ) {
         if (!it->buttonElement.get() || !it->animElement.get()) {
-            RestoreIconOriginalVisuals(*it);
             it = ctx.icons.erase(it);
             changed = true;
         } else {
