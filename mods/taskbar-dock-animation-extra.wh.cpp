@@ -263,35 +263,6 @@ static bool ContainsInsensitive(std::wstring_view haystack, std::wstring_view ne
 static bool StartsWithInsensitive(std::wstring_view str, std::wstring_view prefixLower);
 static bool EndsWithInsensitive(std::wstring_view str, std::wstring_view suffixLower);
 
-static bool IsForegroundFullscreenWindow() {
-    HWND fg = GetForegroundWindow();
-    if (!fg || !IsWindow(fg)) return false;
-
-    wchar_t cls[128] = {};
-    GetClassNameW(fg, cls, _countof(cls));
-    if (_wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
-        _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
-        _wcsicmp(cls, L"WorkerW") == 0 ||
-        _wcsicmp(cls, L"Progman") == 0) {
-        return false;
-    }
-
-    RECT wr = {};
-    if (!GetWindowRect(fg, &wr)) return false;
-
-    HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi = {};
-    mi.cbSize = sizeof(mi);
-    if (!GetMonitorInfoW(mon, &mi)) return false;
-
-    int mw = mi.rcMonitor.right - mi.rcMonitor.left;
-    int mh = mi.rcMonitor.bottom - mi.rcMonitor.top;
-    int ww = wr.right - wr.left;
-    int wh = wr.bottom - wr.top;
-
-    return (ww >= mw && wh >= mh);
-}
-
 HWND GetCurrentThreadTrayWindow() {
     DWORD currentThreadId = GetCurrentThreadId();
     HWND hPrimary = FindWindow(L"Shell_TrayWnd", NULL);
