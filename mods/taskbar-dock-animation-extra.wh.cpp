@@ -2,7 +2,7 @@
 // @id                taskbar-dock-animation-extra
 // @name              Taskbar Dock Animation Extra
 // @description       Animates taskbar icons on mouse hover like in macOS (Start, Task View, and Apps only, excluding system tray)
-// @version           1.1.0
+// @version           1.0.9
 // @author            F1xBro
 // @github            https://github.com/F1xBoy
 // @include           explorer.exe
