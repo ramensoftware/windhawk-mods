@@ -201,10 +201,7 @@ static bool IsWindowDarkMode(HDC hdc)
 
 // The shade Task Manager's DirectUI pages sit on in dark mode.
 static constexpr COLORREF ExplorerDarkColor = RGB(0x19, 0x19, 0x19);
-static COLORREF DarkBgForPaint(HWND) { return ExplorerDarkColor; }
 
-// Link text takes AccentTextFillColorPrimary in both modes.
-static bool SysLinkTextColorWanted() { return true; }
 static COLORREF GetAccentFromPalette(int index);
 static COLORREF GetAccentFillDefault(bool dark);
 
@@ -285,7 +282,6 @@ typedef VOID(DUI_STDCALL *DuiElement_PaintStringContent_t)(void*, HDC, LPCRECT, 
 
 static DuiElement_GetID_t DuiElement_GetID_orig = nullptr;
 static DuiElement_GetState_t DuiElement_GetMouseFocused_orig = nullptr;
-static DuiElement_GetState_t DuiElement_GetKeyFocused_orig = nullptr;
 static DuiElement_GetState_t DuiButton_GetPressed_orig = nullptr;
 static DuiElement_GetState_t DuiElement_GetSelected_orig = nullptr;
 static DuiElement_GetState_t DuiElement_GetEnabled_orig = nullptr;
@@ -311,10 +307,7 @@ struct FPUGuard {
 };
 
 namespace WinUI {
-inline constexpr float OverlayCornerRadius = 8.f;
 inline constexpr float ControlCornerRadius = 4.f;
-// controls/dev/CommonStyles/CheckBox_themeresources.xaml
-inline constexpr float CheckBoxSize = 20.f;
 }
 
 static ID2D1Factory1* g_d2dFactory = nullptr;
@@ -481,87 +474,13 @@ struct Color {
 #define WINUI_THEME_COLORS(X) \
     X(TextFillColorPrimary,                       RGB(0xFF, 0xFF, 0xFF), 0xFF,  RGB(0x00, 0x00, 0x00), 0xE4) \
     X(TextFillColorSecondary,                     RGB(0xFF, 0xFF, 0xFF), 0xC5,  RGB(0x00, 0x00, 0x00), 0x9E) \
-    X(TextFillColorTertiary,                      RGB(0xFF, 0xFF, 0xFF), 0x87,  RGB(0x00, 0x00, 0x00), 0x72) \
-    X(TextFillColorDisabled,                      RGB(0xFF, 0xFF, 0xFF), 0x5D,  RGB(0x00, 0x00, 0x00), 0x5C) \
-    X(TextFillColorInverse,                       RGB(0x00, 0x00, 0x00), 0xE4,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(AccentTextFillColorDisabled,                RGB(0xFF, 0xFF, 0xFF), 0x5D,  RGB(0x00, 0x00, 0x00), 0x5C) \
-    X(TextOnAccentFillColorSelectedText,          RGB(0xFF, 0xFF, 0xFF), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(TextOnAccentFillColorPrimary,               RGB(0x00, 0x00, 0x00), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(TextOnAccentFillColorSecondary,             RGB(0x00, 0x00, 0x00), 0x80,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(TextOnAccentFillColorDisabled,              RGB(0xFF, 0xFF, 0xFF), 0x87,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(ControlFillColorDefault,                    RGB(0xFF, 0xFF, 0xFF), 0x0F,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(ControlFillColorSecondary,                  RGB(0xFF, 0xFF, 0xFF), 0x15,  RGB(0xF9, 0xF9, 0xF9), 0x80) \
-    X(ControlFillColorTertiary,                   RGB(0xFF, 0xFF, 0xFF), 0x08,  RGB(0xF9, 0xF9, 0xF9), 0x4D) \
-    X(ControlFillColorQuarternary,                RGB(0xFF, 0xFF, 0xFF), 0x0F,  RGB(0xF3, 0xF3, 0xF3), 0xC2) \
-    X(ControlFillColorDisabled,                   RGB(0xFF, 0xFF, 0xFF), 0x0B,  RGB(0xF9, 0xF9, 0xF9), 0x4D) \
-    X(ControlFillColorTransparent,                RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(ControlFillColorInputActive,                RGB(0x1E, 0x1E, 0x1E), 0xB3,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(ControlStrongFillColorDefault,              RGB(0xFF, 0xFF, 0xFF), 0x8B,  RGB(0x00, 0x00, 0x00), 0x72) \
-    X(ControlStrongFillColorDisabled,             RGB(0xFF, 0xFF, 0xFF), 0x3F,  RGB(0x00, 0x00, 0x00), 0x51) \
-    X(ControlSolidFillColorDefault,               RGB(0x45, 0x45, 0x45), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
     X(SubtleFillColorTransparent,                 RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
     X(SubtleFillColorSecondary,                   RGB(0xFF, 0xFF, 0xFF), 0x0F,  RGB(0x00, 0x00, 0x00), 0x09) \
     X(SubtleFillColorTertiary,                    RGB(0xFF, 0xFF, 0xFF), 0x0A,  RGB(0x00, 0x00, 0x00), 0x06) \
-    X(SubtleFillColorDisabled,                    RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(ControlAltFillColorTransparent,             RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(ControlAltFillColorSecondary,               RGB(0x00, 0x00, 0x00), 0x19,  RGB(0x00, 0x00, 0x00), 0x06) \
-    X(ControlAltFillColorTertiary,                RGB(0xFF, 0xFF, 0xFF), 0x0B,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(ControlAltFillColorQuarternary,             RGB(0xFF, 0xFF, 0xFF), 0x12,  RGB(0x00, 0x00, 0x00), 0x18) \
-    X(ControlAltFillColorDisabled,                RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(ControlOnImageFillColorDefault,             RGB(0x1C, 0x1C, 0x1C), 0xB3,  RGB(0xFF, 0xFF, 0xFF), 0xC9) \
-    X(ControlOnImageFillColorSecondary,           RGB(0x1A, 0x1A, 0x1A), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF) \
-    X(ControlOnImageFillColorTertiary,            RGB(0x13, 0x13, 0x13), 0xFF,  RGB(0xEB, 0xEB, 0xEB), 0xFF) \
-    X(ControlOnImageFillColorDisabled,            RGB(0x1E, 0x1E, 0x1E), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0x00) \
-    X(AccentFillColorDisabled,                    RGB(0xFF, 0xFF, 0xFF), 0x28,  RGB(0x00, 0x00, 0x00), 0x37) \
     X(ControlStrokeColorDefault,                  RGB(0xFF, 0xFF, 0xFF), 0x12,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(ControlStrokeColorSecondary,                RGB(0xFF, 0xFF, 0xFF), 0x18,  RGB(0x00, 0x00, 0x00), 0x29) \
-    X(ControlStrokeColorOnAccentDefault,          RGB(0xFF, 0xFF, 0xFF), 0x14,  RGB(0xFF, 0xFF, 0xFF), 0x14) \
-    X(ControlStrokeColorOnAccentSecondary,        RGB(0x00, 0x00, 0x00), 0x23,  RGB(0x00, 0x00, 0x00), 0x66) \
-    X(ControlStrokeColorOnAccentTertiary,         RGB(0x00, 0x00, 0x00), 0x37,  RGB(0x00, 0x00, 0x00), 0x37) \
-    X(ControlStrokeColorOnAccentDisabled,         RGB(0x00, 0x00, 0x00), 0x33,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(ControlStrokeColorForStrongFillWhenOnImage, RGB(0x00, 0x00, 0x00), 0x6B,  RGB(0xFF, 0xFF, 0xFF), 0x59) \
-    X(CardStrokeColorDefault,                     RGB(0x00, 0x00, 0x00), 0x19,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(CardStrokeColorDefaultSolid,                RGB(0x1C, 0x1C, 0x1C), 0xFF,  RGB(0xEB, 0xEB, 0xEB), 0xFF) \
-    X(ControlStrongStrokeColorDefault,            RGB(0xFF, 0xFF, 0xFF), 0x8B,  RGB(0x00, 0x00, 0x00), 0x72) \
-    X(ControlStrongStrokeColorDisabled,           RGB(0xFF, 0xFF, 0xFF), 0x28,  RGB(0x00, 0x00, 0x00), 0x37) \
-    X(SurfaceStrokeColorDefault,                  RGB(0x75, 0x75, 0x75), 0x66,  RGB(0x75, 0x75, 0x75), 0x66) \
-    X(SurfaceStrokeColorFlyout,                   RGB(0x00, 0x00, 0x00), 0x33,  RGB(0x00, 0x00, 0x00), 0x0F) \
-    X(SurfaceStrokeColorInverse,                  RGB(0x00, 0x00, 0x00), 0x0F,  RGB(0xFF, 0xFF, 0xFF), 0x15) \
-    X(DividerStrokeColorDefault,                  RGB(0xFF, 0xFF, 0xFF), 0x15,  RGB(0x00, 0x00, 0x00), 0x0F) \
     X(FocusStrokeColorOuter,                      RGB(0xFF, 0xFF, 0xFF), 0xFF,  RGB(0x00, 0x00, 0x00), 0xE4) \
     X(FocusStrokeColorInner,                      RGB(0x00, 0x00, 0x00), 0xB3,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(CardBackgroundFillColorDefault,             RGB(0xFF, 0xFF, 0xFF), 0x0D,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(CardBackgroundFillColorSecondary,           RGB(0xFF, 0xFF, 0xFF), 0x08,  RGB(0xF6, 0xF6, 0xF6), 0x80) \
-    X(CardBackgroundFillColorTertiary,            RGB(0xFF, 0xFF, 0xFF), 0x12,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(SmokeFillColorDefault,                      RGB(0x00, 0x00, 0x00), 0x4D,  RGB(0x00, 0x00, 0x00), 0x4D) \
-    X(LayerFillColorDefault,                      RGB(0x3A, 0x3A, 0x3A), 0x4C,  RGB(0xFF, 0xFF, 0xFF), 0x80) \
-    X(LayerFillColorAlt,                          RGB(0xFF, 0xFF, 0xFF), 0x0D,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(LayerOnAcrylicFillColorDefault,             RGB(0xFF, 0xFF, 0xFF), 0x09,  RGB(0xFF, 0xFF, 0xFF), 0x40) \
-    X(LayerOnAccentAcrylicFillColorDefault,       RGB(0xFF, 0xFF, 0xFF), 0x09,  RGB(0xFF, 0xFF, 0xFF), 0x40) \
-    X(LayerOnMicaBaseAltFillColorDefault,         RGB(0x3A, 0x3A, 0x3A), 0x73,  RGB(0xFF, 0xFF, 0xFF), 0xB3) \
-    X(LayerOnMicaBaseAltFillColorSecondary,       RGB(0xFF, 0xFF, 0xFF), 0x0F,  RGB(0x00, 0x00, 0x00), 0x0A) \
-    X(LayerOnMicaBaseAltFillColorTertiary,        RGB(0x2C, 0x2C, 0x2C), 0xFF,  RGB(0xF9, 0xF9, 0xF9), 0xFF) \
-    X(LayerOnMicaBaseAltFillColorTransparent,     RGB(0xFF, 0xFF, 0xFF), 0x00,  RGB(0x00, 0x00, 0x00), 0x00) \
-    X(SolidBackgroundFillColorBase,               RGB(0x20, 0x20, 0x20), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF) \
-    X(SolidBackgroundFillColorSecondary,          RGB(0x1C, 0x1C, 0x1C), 0xFF,  RGB(0xEE, 0xEE, 0xEE), 0xFF) \
-    X(SolidBackgroundFillColorTertiary,           RGB(0x28, 0x28, 0x28), 0xFF,  RGB(0xF9, 0xF9, 0xF9), 0xFF) \
-    X(SolidBackgroundFillColorQuarternary,        RGB(0x2C, 0x2C, 0x2C), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(SolidBackgroundFillColorQuinary,            RGB(0x33, 0x33, 0x33), 0xFF,  RGB(0xFD, 0xFD, 0xFD), 0xFF) \
-    X(SolidBackgroundFillColorSenary,             RGB(0x37, 0x37, 0x37), 0xFF,  RGB(0xFF, 0xFF, 0xFF), 0xFF) \
-    X(SolidBackgroundFillColorTransparent,        RGB(0x20, 0x20, 0x20), 0x00,  RGB(0xF3, 0xF3, 0xF3), 0x00) \
-    X(SolidBackgroundFillColorBaseAlt,            RGB(0x0A, 0x0A, 0x0A), 0xFF,  RGB(0xDA, 0xDA, 0xDA), 0xFF) \
-    X(SystemFillColorSuccess,                     RGB(0x6C, 0xCB, 0x5F), 0xFF,  RGB(0x0F, 0x7B, 0x0F), 0xFF) \
-    X(SystemFillColorCaution,                     RGB(0xFC, 0xE1, 0x00), 0xFF,  RGB(0x9D, 0x5D, 0x00), 0xFF) \
-    X(SystemFillColorCritical,                    RGB(0xFF, 0x99, 0xA4), 0xFF,  RGB(0xC4, 0x2B, 0x1C), 0xFF) \
-    X(SystemFillColorNeutral,                     RGB(0xFF, 0xFF, 0xFF), 0x8B,  RGB(0x00, 0x00, 0x00), 0x72) \
-    X(SystemFillColorSolidNeutral,                RGB(0x9D, 0x9D, 0x9D), 0xFF,  RGB(0x8A, 0x8A, 0x8A), 0xFF) \
-    X(SystemFillColorAttentionBackground,         RGB(0xFF, 0xFF, 0xFF), 0x08,  RGB(0xF6, 0xF6, 0xF6), 0x80) \
-    X(SystemFillColorSuccessBackground,           RGB(0x39, 0x3D, 0x1B), 0xFF,  RGB(0xDF, 0xF6, 0xDD), 0xFF) \
-    X(SystemFillColorCautionBackground,           RGB(0x43, 0x35, 0x19), 0xFF,  RGB(0xFF, 0xF4, 0xCE), 0xFF) \
-    X(SystemFillColorCriticalBackground,          RGB(0x44, 0x27, 0x26), 0xFF,  RGB(0xFD, 0xE7, 0xE9), 0xFF) \
-    X(SystemFillColorNeutralBackground,           RGB(0xFF, 0xFF, 0xFF), 0x08,  RGB(0x00, 0x00, 0x00), 0x06) \
-    X(SystemFillColorSolidAttentionBackground,    RGB(0x2E, 0x2E, 0x2E), 0xFF,  RGB(0xF7, 0xF7, 0xF7), 0xFF) \
-    X(SystemFillColorSolidNeutralBackground,      RGB(0x2E, 0x2E, 0x2E), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF)
+    X(SolidBackgroundFillColorBase,               RGB(0x20, 0x20, 0x20), 0xFF,  RGB(0xF3, 0xF3, 0xF3), 0xFF)
 
 // A token carrying both theme variants: `WinUI::TextFillColorPrimary(dark)`.
 struct ThemeColor {
@@ -578,22 +497,6 @@ struct ThemeColor {
 WINUI_THEME_COLORS(X)
 #undef X
 
-// Single-theme views of the same table, for code that is dark- or
-// light-only by construction.
-namespace Dark {
-#define X(name, darkRgb, darkAlpha, lightRgb, lightAlpha) \
-    inline constexpr Color name = WinUI::name.dark;
-WINUI_THEME_COLORS(X)
-#undef X
-}  // namespace Dark
-
-namespace Light {
-#define X(name, darkRgb, darkAlpha, lightRgb, lightAlpha) \
-    inline constexpr Color name = WinUI::name.light;
-WINUI_THEME_COLORS(X)
-#undef X
-}  // namespace Light
-
 // A translucent token flattened over an opaque one, the way XAML composes
 // it on a solid surface (per channel, rounded).
 constexpr COLORREF FlattenOver(Color fg, COLORREF bg)
@@ -608,7 +511,7 @@ constexpr COLORREF FlattenOver(Color fg, COLORREF bg)
 
 }  // namespace WinUI
 
-static WinUI::Color NavigationItemFillColor(bool dark, bool neutral,
+static WinUI::Color NavigationItemFillColor(bool dark,
     COLORREF accent, bool selected, bool hot, bool pressed)
 {
     WinUI::Color fill = WinUI::SubtleFillColorTransparent(dark);
@@ -617,8 +520,7 @@ static WinUI::Color NavigationItemFillColor(bool dark, bool neutral,
         fill = tertiary ? WinUI::SubtleFillColorTertiary(dark)
                         : WinUI::SubtleFillColorSecondary(dark);
     }
-    if (!neutral)
-        fill.rgb = accent;
+    fill.rgb = accent;
     return fill;
 }
 
@@ -1266,7 +1168,6 @@ struct GlyphAnim {
     DWORD startTick = 0;
     int   lastState = -1;
     RECT  rect      = {};   // last known pRect for precise invalidation
-    DWORD lastSeen  = 0;
 };
 
 static const wchar_t* g_glyphFontName = L"Segoe Fluent Icons";
@@ -1302,8 +1203,6 @@ static LPCWSTR GetIconFontFaceWithFallback()
         return L"Segoe UI Symbol";
     return nullptr;
 }
-
-static bool DrawGlyphDW(HDC hdc, const RECT& rc, COLORREF cr, const wchar_t* glyph, int size, float extraScale, float rotationDegrees);
 
 static bool DrawGlyphDW(HDC hdc, const RECT& rc, COLORREF cr, const wchar_t* glyph, int size, float extraScale = 1.0f, float rotationDegrees = 0.0f);
 
@@ -1562,7 +1461,6 @@ static std::mutex g_winUiTextDwMutex;
 static Microsoft::WRL::ComPtr<IDWriteFactory> g_winUiTextDwFactory;
 static Microsoft::WRL::ComPtr<IDWriteTypography> g_taskManagerTabularTypography;
 static DWriteTextFormatCache g_winUiTextDwFormatCache;
-static std::atomic<uint64_t> g_shellTextRasterGeneration{1};
 
 struct DesktopTextFontMetrics {
     wchar_t family[LF_FACESIZE] = {};
@@ -1689,12 +1587,7 @@ static bool ResolveDesktopTextFontMetricsLocked(IDWriteFactory* factory)
 }
 
 enum class LegacyRebarTextKind : unsigned {
-    None, Rebar, Toolbar, Search, Dropdown, Ribbon,
-    DialogStatic, DialogLink, DialogReadOnly, DialogButton,
-    DialogList, DialogHeader, DialogTree, DialogCommand, DialogCustom, ModernCombo,
-    DialogDirectUi, FilePickerStatic, FilePickerButton, FilePickerCommand,
-    DialogEditable, FilePickerEditable, ShellEditable, DialogHotkey,
-    TaskManagerDirectUi, TaskManagerList, TaskManagerHeader
+    None, TaskManagerDirectUi, TaskManagerList, TaskManagerHeader
 };
 struct LegacyRebarTextPaint {
     HWND hwnd = nullptr;
@@ -1718,47 +1611,6 @@ static thread_local bool g_legacyRebarTextNative = false;
 
 static thread_local HDC g_taskManagerDuiTextDC = nullptr;
 
-static bool LegacyEditableTextKind(LegacyRebarTextKind kind)
-{
-    return kind == LegacyRebarTextKind::DialogEditable ||
-        kind == LegacyRebarTextKind::FilePickerEditable ||
-        kind == LegacyRebarTextKind::ShellEditable ||
-        kind == LegacyRebarTextKind::DialogHotkey;
-}
-
-static LegacyRebarTextKind LegacyControlTextBaseKind(LegacyRebarTextKind kind)
-{
-    switch (kind) {
-    case LegacyRebarTextKind::FilePickerStatic: return LegacyRebarTextKind::DialogStatic;
-    case LegacyRebarTextKind::FilePickerButton: return LegacyRebarTextKind::DialogButton;
-    case LegacyRebarTextKind::FilePickerCommand: return LegacyRebarTextKind::DialogCommand;
-    case LegacyRebarTextKind::FilePickerEditable:
-    case LegacyRebarTextKind::ShellEditable: return LegacyRebarTextKind::DialogEditable;
-    case LegacyRebarTextKind::TaskManagerDirectUi: return LegacyRebarTextKind::DialogDirectUi;
-    case LegacyRebarTextKind::TaskManagerList: return LegacyRebarTextKind::DialogList;
-    case LegacyRebarTextKind::TaskManagerHeader: return LegacyRebarTextKind::DialogHeader;
-    default: return kind;
-    }
-}
-
-static bool DialogControlTextKind(LegacyRebarTextKind kind)
-{
-    // Picker captions share the tested dialog renderer, but not its setting.
-    kind = LegacyControlTextBaseKind(kind);
-    return kind == LegacyRebarTextKind::DialogStatic ||
-        kind == LegacyRebarTextKind::DialogLink ||
-        kind == LegacyRebarTextKind::DialogReadOnly ||
-        kind == LegacyRebarTextKind::DialogButton ||
-        kind == LegacyRebarTextKind::DialogList ||
-        kind == LegacyRebarTextKind::DialogHeader ||
-        kind == LegacyRebarTextKind::DialogTree ||
-        kind == LegacyRebarTextKind::DialogCommand ||
-        kind == LegacyRebarTextKind::DialogCustom ||
-        kind == LegacyRebarTextKind::DialogDirectUi ||
-        kind == LegacyRebarTextKind::DialogEditable ||
-        kind == LegacyRebarTextKind::DialogHotkey;
-}
-
 struct ShellTextExtPlacement {
     int x;
     int y;
@@ -1769,7 +1621,6 @@ struct ShellTextRasterKey {
     std::wstring_view text, face;
     std::array<uint32_t, 28> values = {};
     COLORREF color = 0;
-    uint64_t generation = 0;
     uint32_t rendererKind = 0;
     uint64_t Hash() const
     {
@@ -1780,7 +1631,6 @@ struct ShellTextRasterKey {
         combine(std::hash<std::wstring_view>{}(face));
         for (uint32_t value : values) combine(value);
         combine(color);
-        combine(generation);
         combine(rendererKind);
         return hash;
     }
@@ -1795,8 +1645,7 @@ static uint32_t ShellTextFloatBits(float value)
 static ShellTextRasterKey ShellTextMakeItemKey(LPCWSTR text, int length,
     const LOGFONTW& source, const TEXTMETRICW& metrics, UINT dpi, UINT flags,
     LONG width, LONG height, LONG weightBoost, float heightReduction,
-    const ShellTextExtPlacement* placement, const RECT& rect, COLORREF color,
-    uint64_t generation)
+    const ShellTextExtPlacement* placement, const RECT& rect, COLORREF color)
 {
     ShellTextRasterKey key;
     key.text = std::wstring_view(text, length);
@@ -1819,7 +1668,6 @@ static ShellTextRasterKey ShellTextMakeItemKey(LPCWSTR text, int length,
         placement ? static_cast<uint32_t>(placement->y - rect.top) : 0u,
         placement ? placement->textAlign : 0u};
     key.color = color;
-    key.generation = generation;
     return key;
 }
 
@@ -1844,16 +1692,9 @@ public:
         recent_.clear();
         bytes_ = 0;
     }
-    void SyncGeneration(uint64_t generation)
-    {
-        if (generation_ != generation) {
-            Clear();
-            generation_ = generation;
-        }
-    }
     bool Eligible(const ShellTextRasterKey& key, size_t pixelBytes) const
     {
-        return key.generation == generation_ && key.text.size() <= 1024 &&
+        return key.text.size() <= 1024 &&
             pixelBytes <= kMaxEntryBytes;
     }
     const Entry* Find(const ShellTextRasterKey& key, uint64_t hash)
@@ -1913,7 +1754,6 @@ private:
     std::unordered_map<uint64_t, Entry> entries_;
     std::list<uint64_t> recent_;
     size_t bytes_ = 0;
-    uint64_t generation_ = 0;
 };
 static std::mutex g_shellTextRasterMutex;
 static ShellTextRasterCache g_shellTextRasterCache;
@@ -1933,10 +1773,6 @@ static void ShellTextRasterConfigure()
 {
     std::lock_guard<std::mutex> lock(g_shellTextRasterMutex);
     g_shellTextRasterCache.Clear();
-}
-static uint64_t ShellTextRasterGeneration()
-{
-    return g_shellTextRasterGeneration.load(std::memory_order_acquire);
 }
 
 static bool ShellTextRasterUsable(HDC hdc, LONG width, LONG height)
@@ -1975,7 +1811,6 @@ static ShellTextRaster* ShellTextRasterLoad(UINT width, UINT height,
         return nullptr;
     std::lock_guard<std::mutex> lock(g_shellTextRasterMutex);
     auto& cache = g_shellTextRasterCache;
-    cache.SyncGeneration(ShellTextRasterGeneration());
     const auto* entry = cache.Find(key, hash);
     if (!entry)
         return nullptr;
@@ -2058,7 +1893,6 @@ static ShellTextRaster* ShellTextRasterRender(UINT width, UINT height,
     if (cacheResult) {
         std::lock_guard<std::mutex> lock(g_shellTextRasterMutex);
         auto& cache = g_shellTextRasterCache;
-        cache.SyncGeneration(ShellTextRasterGeneration());
         if (cache.Eligible(key, static_cast<size_t>(width) * height * 4))
             cache.Store(key, hash, raster, width, height, result);
     }
@@ -2099,7 +1933,6 @@ static bool DrawChevronGlyphCached(HDC hdc, const RECT& rc, const wchar_t* glyph
     key.values = {static_cast<uint32_t>(fontSizePx), static_cast<uint32_t>(width),
         static_cast<uint32_t>(height), ShellTextFloatBits(angle), fg.alpha};
     key.color = fg.rgb;
-    key.generation = ShellTextRasterGeneration();
     key.rendererKind = 3;
     const uint64_t hash = key.Hash();
     ShellTextRaster* raster = ShellTextRasterLoad(width, height, key, hash, nullptr);
@@ -2238,8 +2071,7 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
     if (rasterCached) {
         rasterKey = ShellTextMakeItemKey(text, textLen, sourceFont,
             originalMetrics, dpi, dtFlags, width, height, weightBoost,
-            heightReduction, extPlacement, *rc, textColor,
-            ShellTextRasterGeneration());
+            heightReduction, extPlacement, *rc, textColor);
         if (preserveNativeAdvance)
             rasterKey.rendererKind = 4;
         else if (nativeDialogLayout)
@@ -2734,29 +2566,20 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
 
 static bool LegacyRebarAllowsNoClip(LegacyRebarTextKind kind, UINT flags)
 {
-    if ((DialogControlTextKind(kind) && kind != LegacyRebarTextKind::DialogLink &&
-         kind != LegacyRebarTextKind::DialogReadOnly) || kind == LegacyRebarTextKind::ModernCombo) {
-        constexpr UINT supported = DT_NOCLIP | DT_SINGLELINE | DT_NOPREFIX |
-            DT_CENTER | DT_RIGHT | DT_VCENTER | DT_BOTTOM | DT_RTLREADING |
-            DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS | DT_WORD_ELLIPSIS |
-            DT_PATH_ELLIPSIS | DT_HIDEPREFIX | DT_EXTERNALLEADING;
-        return (flags & DT_NOCLIP) && !(flags & ~supported);
-    }
     constexpr UINT supported = DT_NOCLIP | DT_SINGLELINE | DT_NOPREFIX |
-        DT_CENTER | DT_RIGHT | DT_VCENTER | DT_BOTTOM | DT_RTLREADING;
-    return kind == LegacyRebarTextKind::Ribbon &&
-        (flags & (DT_NOCLIP | DT_SINGLELINE | DT_NOPREFIX)) ==
-            (DT_NOCLIP | DT_SINGLELINE | DT_NOPREFIX) && !(flags & ~supported);
+        DT_CENTER | DT_RIGHT | DT_VCENTER | DT_BOTTOM | DT_RTLREADING |
+        DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS | DT_WORD_ELLIPSIS |
+        DT_PATH_ELLIPSIS | DT_HIDEPREFIX | DT_EXTERNALLEADING;
+    return kind != LegacyRebarTextKind::None && (flags & DT_NOCLIP) &&
+        !(flags & ~supported);
 }
 
 struct LegacyDialogTextDcScope {
     HDC hdc;
     int saved = 0;
     bool ready = true;
-    LegacyDialogTextDcScope(HDC dc, LegacyRebarTextKind kind,
-        bool nativeGlyphs = false) : hdc(dc) {
-        if ((LegacyControlTextBaseKind(kind) != LegacyRebarTextKind::DialogDirectUi &&
-             !LegacyEditableTextKind(kind) && !nativeGlyphs) ||
+    LegacyDialogTextDcScope(HDC dc, LegacyRebarTextKind kind) : hdc(dc) {
+        if (kind != LegacyRebarTextKind::TaskManagerDirectUi ||
             GetGraphicsMode(hdc) == GM_COMPATIBLE)
             return;
         ready = false;
@@ -3393,10 +3216,7 @@ static void Bind(void* graphics, HWND hwnd) {
         HWND parent=GetParent(hwnd);
         if (IsClassName(parent,L"DirectUIHWND") || IsClassName(parent,L"CtrlNotifySink")) {
             const bool dark=IsHwndDarkMode(parent);
-            // DarkBgForPaint knows Task Manager's shade from the DirectUI host
-            // or from a control under CtrlNotifySink, never from the sink.
-            const COLORREF color=dark?DarkBgForPaint(IsClassName(parent,L"CtrlNotifySink")?hwnd:parent)
-                : GetSysColor(COLOR_WINDOW);
+            const COLORREF color=dark?ExplorerDarkColor:GetSysColor(COLOR_WINDOW);
             frame.backdrop=0xFF000000u | (GetRValue(color)<<16) | (GetGValue(color)<<8) | GetBValue(color);
             frame.hasBackdrop=true;
         }
@@ -3766,8 +3586,6 @@ public:
         }
         if (saved) RestoreDC(dc_,saved);
     }
-    bool Recorded() const { return count_!=0; }
-    bool Painted() const { return painted_; }
     ~TaskManagerDeferredFocus() {
         Finish();
         if (clip_) DeleteObject(clip_);
@@ -3855,7 +3673,6 @@ constexpr int kGroupMembers = 32;
 using CreateActionFn = HANDLE(WINAPI*)(const GmaAction*);
 using InvalidateGadgetFn = BOOL(WINAPI*)(HANDLE);
 using GetDisplayNodeFn = HANDLE(DUI_STDCALL*)(void*);
-using GetVisibleFn = bool(DUI_STDCALL*)(void*);
 
 enum : int { kFree = 0, kReserved = 1, kBusy = 2 };
 
@@ -3890,7 +3707,6 @@ static std::once_flag resolveOnce;
 static CreateActionFn createAction = nullptr;
 static InvalidateGadgetFn invalidateGadget = nullptr;
 static GetDisplayNodeFn getDisplayNode = nullptr;
-static GetVisibleFn getVisible = nullptr;
 static float durationTicks = 0.f;
 static LONGLONG joinTicks = 0;
 static Slot slots[16];
@@ -3933,9 +3749,6 @@ static bool Resolve()
             getDisplayNode = reinterpret_cast<GetDisplayNodeFn>(DuiExport(dui,
                 "?GetDisplayNode@Element@DirectUI@@QEAAPEAUHGADGET__@@XZ",
                 "?GetDisplayNode@Element@DirectUI@@QAEPAUHGADGET__@@XZ"));
-            getVisible = reinterpret_cast<GetVisibleFn>(DuiExport(dui,
-                "?GetVisible@Element@DirectUI@@QEAA_NXZ",
-                "?GetVisible@Element@DirectUI@@QAE_NXZ"));
         }
     });
     return createAction && invalidateGadget && getDisplayNode && durationTicks > 0.f;
@@ -4407,7 +4220,6 @@ static DOUBLE DuiSelectionIndicatorOnRowPaint(LPCRECT row, UINT dpi, bool select
 }
 
 namespace TaskManagerSidebar {
-
 static constexpr float kIndicatorMaxHeightDip = 32.f;
 using FindDescendentFn = void*(DUI_STDCALL*)(void*, unsigned short);
 using GetSizeFn = const SIZE*(DUI_STDCALL*)(void*, void**);
@@ -4509,7 +4321,7 @@ static bool PaintChevron(void* element, HDC hdc, INT part, INT state, LPCRECT re
 
 static bool LinkColor(void* element, HDC hdc, COLORREF* color)
 {
-    if (!element || !hdc || !color || g_glowEntry || !SysLinkTextColorWanted() ||
+    if (!element || !hdc || !color || g_glowEntry ||
         g_directUiUnloading.load(std::memory_order_acquire) ||
         g_roundedSelectionHighContrast.load(std::memory_order_acquire) ||
         !DuiElement_GetID_orig || !DuiElement_GetParent_orig || !DuiElement_GetEnabled_orig)
@@ -4906,7 +4718,6 @@ static bool TaskManagerLinkTextColor(HDC hdc, COLORREF* color)
 }
 
 namespace TaskManagerFocus {
-
 struct SetupRange { ULONG_PTR begin = 0, end = 0; };
 static SetupRange setupRanges[4];
 static std::atomic<bool> ready{false};
@@ -6638,7 +6449,7 @@ static bool PaintListItemForTheme(HTHEME theme, HDC dc, int part, int state,
         return false;
 
     const bool dark = IsHwndDarkMode(lv);
-    const auto fill = NavigationItemFillColor(dark, false,
+    const auto fill = NavigationItemFillColor(dark,
                                               GetAccentFillDefault(dark), selected, hot, false);
     return PaintAlphaSceneGdip(dc, &output, [&](Gdiplus::Graphics& graphics) {
         Gdiplus::GraphicsPath path;
@@ -7160,8 +6971,6 @@ static bool DirectUiInit()
         &DuiElement_GetID_orig);
     DuiGetter(dui70, "?GetMouseFocused@Element@DirectUI@@QEAA_NXZ",
         "?GetMouseFocused@Element@DirectUI@@QAE_NXZ", &DuiElement_GetMouseFocused_orig);
-    DuiGetter(dui70, "?GetKeyFocused@Element@DirectUI@@UEAA_NXZ",
-        "?GetKeyFocused@Element@DirectUI@@UAE_NXZ", &DuiElement_GetKeyFocused_orig);
     DuiGetter(dui70, "?GetPressed@Button@DirectUI@@QEAA_NXZ",
         "?GetPressed@Button@DirectUI@@QAE_NXZ", &DuiButton_GetPressed_orig);
     DuiGetter(dui70, "?GetSelected@Element@DirectUI@@QEAA_NXZ",
