@@ -8,7 +8,7 @@
 // @author          crazyboyybs
 // @github          https://github.com/crazyboyybs
 // @include         Taskmgr.exe
-// @compilerOptions -ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -lshell32 -lshlwapi -luuid -lgdiplus
+// @compilerOptions -ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
@@ -33,11 +33,13 @@ Modernizes Task Manager's own surfaces in the style of WinUI 3:
 
 It follows Task Manager's own app theme, set in its settings, which can
 differ from Windows' mode. It does not require Win32 Modernizer; when both
-are installed, Win32 Modernizer leaves these surfaces to this mod and keeps
-styling the dialogs Task Manager opens (Run new task, Properties, Open/Save).
+are installed, Win32 Modernizer 1.0.5 or newer leaves these surfaces to this
+mod and keeps styling the dialogs Task Manager opens (Run new task,
+Properties, Open/Save). Older Win32 UI Modernizer versions paint Task Manager
+themselves, so update it before using both.
 
 The focus outline of keyboard navigation between rows and columns needs
-Task Manager's symbols and is 64-bit only; elsewhere it stays native.
+Task Manager's symbols and is x64 only; elsewhere it stays native.
 
 ### Recommended mods
 For a complete modern, WinUI-style experience these mods are recommended,
@@ -79,16 +81,12 @@ though none of them is required:
 #include <vsstyle.h>
 #include <d2d1.h>
 #include <d2d1_1.h>
-#include <d2d1_2.h>
-#include <d2d1_3.h>
 #include <wrl.h>
 #include <objidl.h>
 #include <gdiplus.h>
 #include <dwrite.h>
 #include <dwrite_3.h>
 #include <wincodec.h>
-#include <ShellScalingApi.h>
-#include <shlwapi.h>
 #include <string>
 #include <string_view>
 #include <cmath>
@@ -109,33 +107,18 @@ though none of them is required:
 
 #ifdef _WIN64
 #define DUI_STDCALL __cdecl
-#define DUI_SSTDCALL L"__cdecl"
 #else
 #define DUI_STDCALL __thiscall
-#define DUI_SSTDCALL L"__thiscall"
 #endif
 
-// Field names follow Win32 Modernizer's, whose code these features came
-// from; they are read from this mod's own settings (LoadSettings).
+// Read from the mod's settings (LoadSettings).
 struct Settings {
     bool RoundedButtons = true;
     bool AnimatedArrows = true;
     int ModernFocusRect = 0;  // 0 modern, 1 hidden, -1 native
     bool TaskManagerTextDirectWrite = false;
-    // The resting chevron and DirectWrite text use the raster cache.
-    bool ShellTextRasterCache = true;
-    // Explorer's half of the shared row animation gate.
-    bool ExplorerSection = false;
-    // The accent always follows Windows'.
-    // Selection rings and fills keep the accent.
-    bool NeutralSelection = false;
-    bool CustomAccentColorSet = false;
-    COLORREF CustomAccentColor = 0;
 };
 static Settings g_settings;
-
-// The mod is included in Taskmgr.exe only.
-static bool IsCurrentProcessTaskManager() { return true; }
 
 // ── Task Manager state ──────────────────────────────────────────────────
 
@@ -240,7 +223,7 @@ static COLORREF SysLinkTextColor(HDC hdc = nullptr)
 static thread_local HWND g_tlsPaintHwnd = nullptr;
 
 // Task Manager's own window. Its dialogs (Run new task, Open/Save, file and
-// program properties) are the core mod's to paint, whole.
+// program properties) are left to Win32 Modernizer, whole.
 static bool InTaskManagerWindow(HWND hwnd)
 {
     const HWND main = g_taskManagerWindow.load(std::memory_order_acquire);
@@ -284,9 +267,6 @@ static decltype(&DrawThemeTextEx) DrawThemeTextEx_orig = nullptr;
 static decltype(&DrawThemeText) DrawThemeText_orig = nullptr;
 typedef HRESULT(WINAPI* GetThemeClass_t)(HTHEME, LPWSTR, INT);
 
-// Only Explorer's file-operation chart shares the chart code in the core mod.
-static std::atomic<bool> g_fileOpContextSeen{false};
-static bool IsFileOpProgressWindow(HWND) { return false; }
 
 // ── DirectUI types ──────────────────────────────────────────────────────
 
@@ -447,28 +427,6 @@ static bool ReadAccentPalette(BYTE* palette, DWORD paletteSize)
     return false;
 }
 
-static void GenerateCustomPalette(COLORREF base, BYTE* palette)
-{
-    const BYTE bR = GetRValue(base), bG = GetGValue(base), bB = GetBValue(base);
-    auto lerp = [](BYTE a, BYTE b, float t) -> BYTE {
-        return (BYTE)(a + (b - a) * t);
-    };
-    auto set = [&](int off, BYTE tR, BYTE tG, BYTE tB, float t) {
-        palette[off] = lerp(bR, tR, t);
-        palette[off+1] = lerp(bG, tG, t);
-        palette[off+2] = lerp(bB, tB, t);
-        palette[off+3] = 0;
-    };
-    set(0,  255,255,255, 0.60f); // Light3
-    set(4,  255,255,255, 0.40f); // Light2
-    set(8,  255,255,255, 0.20f); // Light1
-    palette[12] = bR; palette[13] = bG; palette[14] = bB; palette[15] = 0; // Base
-    set(16, 0,0,0, 0.20f);      // Dark1
-    set(20, 0,0,0, 0.40f);      // Dark2
-    set(24, 0,0,0, 0.60f);      // Dark3
-    palette[28] = palette[29] = palette[30] = palette[31] = 0;
-}
-
 static std::mutex               g_accentPaletteMutex;
 static std::atomic<bool>        g_accentPaletteDirty{ true };
 static std::atomic<bool>        g_accentPaletteValid{ false };
@@ -480,10 +438,7 @@ static void AccentPaletteRefresh()
     if (!g_accentPaletteDirty.load(std::memory_order_relaxed)) return;
     BYTE palette[32] = {};
     bool valid = true;
-    if (g_settings.CustomAccentColorSet)
-        GenerateCustomPalette(g_settings.CustomAccentColor, palette);
-    else
-        valid = ReadAccentPalette(palette, sizeof(palette));
+    valid = ReadAccentPalette(palette, sizeof(palette));
     if (valid) {
         for (int i = 0; i < 8; i++) {
             g_accentPaletteColors[i].store(
@@ -667,10 +622,6 @@ static WinUI::Color NavigationItemFillColor(bool dark, bool neutral,
     return fill;
 }
 
-static constexpr COLORREF kElevatedPaneDark = WinUI::FlattenOver(
-    WinUI::Dark::CardBackgroundFillColorDefault, WinUI::Dark::SolidBackgroundFillColorBase);
-static_assert(kElevatedPaneDark == RGB(0x2B, 0x2B, 0x2B));
-
 static bool IsClassName(HWND hwnd, LPCWSTR className);
 
 static std::mutex g_staticBrushCacheMutex;
@@ -703,6 +654,19 @@ static HBRUSH GetCachedSolidBrush(COLORREF color)
     if (brush)
         g_staticBrushCache.emplace(color, brush);
     return brush;
+}
+
+// At unload, once the hooks that paint with them are gone.
+static void StaticBrushCacheClear()
+{
+    std::lock_guard<std::mutex> lk(g_staticBrushCacheMutex);
+    for (HBRUSH retired : g_retiredStaticBrushes)
+        DeleteObject(retired);
+    g_retiredStaticBrushes.clear();
+    for (auto& kv : g_staticBrushCache)
+        if (kv.second)
+            DeleteObject(kv.second);
+    g_staticBrushCache.clear();
 }
 
 static std::atomic<bool> g_gdipUnloading{false};
@@ -843,77 +807,6 @@ static ID2D1Factory1* EnsureD2DFactory()
     return g_d2dFactory;
 }
 
-struct RoundedSelectionTileKey
-{
-    UINT slot = 0;
-    UINT dpi = 0;
-    uint64_t variant = 0;
-
-    bool operator==(const RoundedSelectionTileKey& other) const
-    {
-        return slot == other.slot && dpi == other.dpi &&
-            variant == other.variant;
-    }
-};
-
-struct RoundedSelectionTileKeyHash
-{
-    size_t operator()(const RoundedSelectionTileKey& key) const
-    {
-        size_t h = std::hash<uint64_t>{}(key.variant);
-        h ^= std::hash<UINT>{}(key.slot) + 0x9e3779b9u + (h << 6) + (h >> 2);
-        h ^= std::hash<UINT>{}(key.dpi) + 0x9e3779b9u + (h << 6) + (h >> 2);
-        return h;
-    }
-};
-
-struct RoundedSelectionTile
-{
-    HDC dc = nullptr;
-    HBITMAP bitmap = nullptr;
-    int size = 0;
-    int margin = 0;
-    uint64_t lastUse = 0;
-
-    RoundedSelectionTile() = default;
-    RoundedSelectionTile(const RoundedSelectionTile&) = delete;
-    RoundedSelectionTile& operator=(const RoundedSelectionTile&) = delete;
-
-    RoundedSelectionTile(RoundedSelectionTile&& other) noexcept
-    {
-        *this = std::move(other);
-    }
-
-    RoundedSelectionTile& operator=(RoundedSelectionTile&& other) noexcept
-    {
-        if (this != &other) {
-            Reset();
-            dc = std::exchange(other.dc, nullptr);
-            bitmap = std::exchange(other.bitmap, nullptr);
-            size = std::exchange(other.size, 0);
-            margin = std::exchange(other.margin, 0);
-            lastUse = std::exchange(other.lastUse, 0);
-        }
-        return *this;
-    }
-
-    ~RoundedSelectionTile()
-    {
-        Reset();
-    }
-
-    void Reset()
-    {
-        if (dc) { DeleteDC(dc); dc = nullptr; }
-        if (bitmap) { DeleteObject(bitmap); bitmap = nullptr; }
-        size = 0;
-        margin = 0;
-        lastUse = 0;
-    }
-};
-
-struct BlendScaleColumn { int xa, xb, wx; };
-
 static const CLSID kClsidWicImagingFactory = {
     0xcacaf262, 0x9370, 0x4615, {0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a}};
 static const GUID kWicPixelFormat32bppPBGRA = {
@@ -1053,53 +946,6 @@ struct ShellTextRaster {
     ~ShellTextRaster() { Reset(); }
 };
 
-struct BackgroundSampleBuffer {
-    HDC dc = nullptr;
-    HBITMAP bitmap = nullptr;
-    HGDIOBJ previous = nullptr;
-    RGBQUAD* bits = nullptr;
-    LONG width = 0;
-
-    BackgroundSampleBuffer() = default;
-    BackgroundSampleBuffer(const BackgroundSampleBuffer&) = delete;
-    BackgroundSampleBuffer& operator=(const BackgroundSampleBuffer&) = delete;
-    ~BackgroundSampleBuffer() { Reset(); }
-
-    void Reset()
-    {
-        if (dc) {
-            SelectObject(dc, previous);
-            DeleteDC(dc);
-        }
-        if (bitmap) DeleteObject(bitmap);
-        dc = nullptr;
-        bitmap = nullptr;
-        previous = nullptr;
-        bits = nullptr;
-        width = 0;
-    }
-
-    bool Ensure(HDC reference, LONG neededWidth)
-    {
-        if (dc && neededWidth <= width)
-            return true;
-        Reset();
-        const LONG nextWidth = std::max<LONG>(neededWidth, 256);
-        BITMAPINFO info = {};
-        info.bmiHeader = {sizeof(BITMAPINFOHEADER), nextWidth, -2, 1, 32, BI_RGB};
-        void* nextBits = nullptr;
-        bitmap = CreateDIBSection(reference, &info, DIB_RGB_COLORS, &nextBits, nullptr, 0);
-        dc = bitmap ? CreateCompatibleDC(reference) : nullptr;
-        if (!dc) {
-            Reset();
-            return false;
-        }
-        previous = SelectObject(dc, bitmap);
-        bits = static_cast<RGBQUAD*>(nextBits);
-        width = nextWidth;
-        return true;
-    }
-};
 
 struct D2DThreadCache
 {
@@ -1108,98 +954,29 @@ struct D2DThreadCache
     ID2D1RenderTarget* brushTarget = nullptr;
     // Thread-affine raster target and DIB; no HWND or paint coordinates.
     ShellTextRaster shellTextRaster;
-    BackgroundSampleBuffer backgroundSample;
-
-    // Named brush sets for paint functions that need several distinct
-    // brushes alive at once (not just the single generic one above). Held
-    // by this per-thread cache so mod unload can release them via FlsFree.
-    // Edit-border focus/rest line clip mask (PaintControlBorder). Tied to
-    // renderTarget's identity the same way brush/brushTarget above are --
-    // an ID2D1Layer isn't valid across a render target it wasn't created
-    // from, and this cache is per-thread, so two threads painting at once
-    // never share the same layer or fight over Reset()/Attach().
-    ID2D1Layer* editBorderLineLayer = nullptr;
-    ID2D1RenderTarget* editBorderLineLayerRT = nullptr; // identity check only
-
-    // Animated Home glyph door cutout for HDC-backed render targets. The
-    // DComp device context owns its layer in PillDComp instead.
-    ID2D1Layer* homeDoorMaskLayer = nullptr;
-    ID2D1RenderTarget* homeDoorMaskLayerRT = nullptr; // identity check only
-
-    // Menu hover overlay brush (GetMenuHoverBrush), tied to the render
-    // target it was made from.
-    ID2D1SolidColorBrush* menuHoverBrush = nullptr;
-    ID2D1DCRenderTarget* menuHoverBrushRT = nullptr; // identity check only
 
     // Heap state that would otherwise sit in a thread_local past unload.
     // Not part of Reset(): unrelated to the render target.
     std::wstring themeClassScratch;              // GetCachedThemeClass
-    std::vector<BlendScaleColumn> blendScaleColumns; // BlendRowsOverScaled
 
-    // Rounded ListView/TreeView tiles contain thread-affine memory DCs. Keep
-    // them in the same FLS-owned cache instead of sharing HDCs between
-    // Explorer UI threads. The bounded map can retain simultaneous DPI/theme
-    // variants without one monitor continuously evicting another's tile.
-    std::unordered_map<RoundedSelectionTileKey, RoundedSelectionTile,
-        RoundedSelectionTileKeyHash> roundedSelectionTiles;
-    uint32_t roundedSelectionGeneration = UINT32_MAX;
-    uint64_t roundedSelectionUseCounter = 0;
-
-    // Nav-pane pill slice and chevron render targets, with the pill's
-    // brushes. Per thread because every Explorer window paints on its own
-    // UI thread, and a DC render target can't be bound by one thread while
-    // another draws through it. Not part of Reset(): a paint that holds
-    // one of these may reach CreateBoundD2DRenderTarget midway.
-    ID2D1DCRenderTarget* pillRT = nullptr;
+    // The chevron glyph's render target. Per thread, since a DC render
+    // target can't be bound by one thread while another draws through it.
+    // Not part of Reset(): a paint that holds it may reach
+    // CreateBoundD2DRenderTarget midway.
     ID2D1DCRenderTarget* glyphRT = nullptr;
-    ID2D1SolidColorBrush* pillSliceBrush = nullptr;
-    ID2D1DCRenderTarget*  pillSliceBrushRT = nullptr;
-    D2D1_COLOR_F          pillSliceBrushClr = {};
-    ID2D1SolidColorBrush* pillSliceDropBrush = nullptr;
-    ID2D1DCRenderTarget*  pillSliceDropBrushRT = nullptr;
-    D2D1_COLOR_F          pillSliceDropBrushClr = {};
-    ID2D1GradientStopCollection* pillSliceGradStops = nullptr;
-    ID2D1LinearGradientBrush*    pillSliceGradBrush = nullptr;
-    ID2D1DCRenderTarget*         pillSliceGradRT = nullptr;
-    COLORREF                     pillSliceGradBaseClr = 0;
-    COLORREF                     pillSliceGradIndClr = 0;
-
-    void ReleasePillGlyph()
-    {
-        if (pillSliceBrush) { pillSliceBrush->Release(); pillSliceBrush = nullptr; }
-        pillSliceBrushRT = nullptr;
-        if (pillSliceDropBrush) { pillSliceDropBrush->Release(); pillSliceDropBrush = nullptr; }
-        pillSliceDropBrushRT = nullptr;
-        if (pillSliceGradBrush) { pillSliceGradBrush->Release(); pillSliceGradBrush = nullptr; }
-        if (pillSliceGradStops) { pillSliceGradStops->Release(); pillSliceGradStops = nullptr; }
-        pillSliceGradRT = nullptr;
-        if (pillRT) { pillRT->Release(); pillRT = nullptr; }
-        if (glyphRT) { glyphRT->Release(); glyphRT = nullptr; }
-    }
-
-    void ResetRoundedSelectionTiles()
-    {
-        roundedSelectionTiles.clear();
-        roundedSelectionGeneration = UINT32_MAX;
-        roundedSelectionUseCounter = 0;
-    }
 
     void Reset()
     {
-        ResetRoundedSelectionTiles();
         if (brush) { brush->Release(); brush = nullptr; }
         brushTarget = nullptr;
         if (renderTarget) { renderTarget->Release(); renderTarget = nullptr; }
-
-        if (editBorderLineLayer) { editBorderLineLayer->Release(); editBorderLineLayer = nullptr; }
-        editBorderLineLayerRT = nullptr;
-        if (homeDoorMaskLayer) { homeDoorMaskLayer->Release(); homeDoorMaskLayer = nullptr; }
-        homeDoorMaskLayerRT = nullptr;
-        if (menuHoverBrush) { menuHoverBrush->Release(); menuHoverBrush = nullptr; }
-        menuHoverBrushRT = nullptr;
     }
 
-    ~D2DThreadCache() { Reset(); ReleasePillGlyph(); }
+    ~D2DThreadCache()
+    {
+        Reset();
+        if (glyphRT) { glyphRT->Release(); glyphRT = nullptr; }
+    }
 };
 
 static std::atomic<DWORD> g_d2dThreadCacheFls{FLS_OUT_OF_INDEXES};
@@ -1283,8 +1060,8 @@ static bool D2DThreadCachesClear()
     // elsewhere, so a failure here means real process-state corruption, not a
     // transient condition a retry (bounded or not) would clear. Deliberately
     // does not hold a module reference or pin the module on failure either:
-    // per m417z (Windhawk's author), Windhawk expects the module to actually
-    // unload once Wh_ModUninit returns, and both a leaked LoadLibrary/
+    // Windhawk expects the module to actually unload once Wh_ModUninit
+    // returns, and both a leaked LoadLibrary/
     // GetModuleHandleEx reference and an explicit pin equally violate that --
     // the module never truly unloading is the same problem either way, just
     // via a "supported" mechanism instead of an unsupported one. If this ever
@@ -1394,23 +1171,8 @@ static float NavPillWidth(float scale)
     return NAV_PILL_WIDTH_DIP * scale;
 }
 
+// The start of a list pill transition (PillSampleListViewIndicator).
 struct PillTransitionSnapshot {
-    UINT_PTR generation = 0;
-    DOUBLE startTime = 0.0;
-    LPARAM prevItem = 0;
-    LPARAM curItem = 0;
-    int prevTop = 0;
-    int curTop = 0;
-    int itemH = 32;
-    int style = 1;
-    int blindKind = 0;
-    int prevIndentPx = 0;
-    int curIndentPx = 0;
-    float scale = 1.0f;
-    bool useGradient = false;
-    bool noClip = false;
-    bool useDComp = false;
-    bool deferDCompPreparation = false;
     DOUBLE holdDuration = 0.0;
     float outgoingScale = 1.0f;
     float outgoingStartOpacity = 1.0f;
@@ -1563,7 +1325,6 @@ static bool DrawChevronGlyphOnRT(ID2D1RenderTarget* pRT, const wchar_t* glyph,
 
 static thread_local HWND t_taskManagerChartPaint = nullptr;
 
-static thread_local HWND t_fileOpChartHwnd = nullptr;
 
 static BOOL DrawModernFocusRect(HDC hdc, const RECT* rect); // defined later in the file
 
@@ -2181,8 +1942,7 @@ static uint64_t ShellTextRasterGeneration()
 
 static bool ShellTextRasterUsable(HDC hdc, LONG width, LONG height)
 {
-    if (!g_settings.ShellTextRasterCache ||
-        g_shellTextRasterUnloading.load(std::memory_order_acquire) ||
+    if (        g_shellTextRasterUnloading.load(std::memory_order_acquire) ||
         width <= 0 || height <= 0 || width > 2048 || height > 512 ||
         static_cast<size_t>(width) * height * 4 > ShellTextRasterCache::kMaxEntryBytes ||
         (GetLayout(hdc) & LAYOUT_RTL))
@@ -3281,7 +3041,6 @@ static bool IsListViewThemeClass(const std::wstring& cls)
            cls == L"Explorer::ListView" || cls == L"ItemsView::ListView";
 }
 
-static constexpr COLORREF kFileOpBodyLight = RGB(0xFF, 0xFF, 0xFF);
 
 static COLORREF BlendOverColor(COLORREF bg, COLORREF fg, float alpha)
 {
@@ -3546,10 +3305,6 @@ struct Frame {
     ARGB borderColor = 0;
     ARGB maskCanvas = 0;
     UINT dpi = 96;
-    // In the file-operation dialog chartv draws each frame into a memory DC
-    // outside any paint; the mask goes onto that DC when its Graphics ends.
-    HDC snapshotDc = nullptr;
-    bool fileOp = false;
 };
 static thread_local Frame frames[16];
 struct MaskState {
@@ -3562,18 +3317,13 @@ struct MaskState {
     REAL stroke=0;
     bool ready=false;
 };
-static constexpr wchar_t kMaskCookie[]=L"Win32UiModernizer.TaskManager.ChartMask";
+static constexpr wchar_t kMaskCookie[]=L"TaskManagerModernizer.ChartMask";
 static std::mutex maskMutex;
 static MaskState masks[64];
 static UINT_PTR nextCookie=0;
 static unsigned nextMask=0;
-// The file-operation dialog's speed chart is the same chartv.dll control.
-static bool ChartProcess() {
-    return IsCurrentProcessTaskManager() ||
-        g_fileOpContextSeen.load(std::memory_order_acquire);
-}
 static bool Enabled() {
-    return ChartProcess() && g_settings.RoundedButtons &&
+    return g_settings.RoundedButtons &&
         hooksReady.load(std::memory_order_acquire) &&
         !g_lazyFeatureHooksUnloading.load(std::memory_order_acquire) &&
         !g_roundedSelectionHighContrast.load(std::memory_order_acquire);
@@ -3641,15 +3391,12 @@ static void Bind(void* graphics, HWND hwnd) {
         frame.graphics = graphics; frame.hwnd = hwnd;
         frame.dpi = GetDpiForWindow(hwnd);
         if (!frame.dpi) frame.dpi = USER_DEFAULT_SCREEN_DPI;
-        frame.fileOp = !IsCurrentProcessTaskManager() && IsFileOpProgressWindow(hwnd);
         HWND parent=GetParent(hwnd);
         if (IsClassName(parent,L"DirectUIHWND") || IsClassName(parent,L"CtrlNotifySink")) {
             const bool dark=IsHwndDarkMode(parent);
             // DarkBgForPaint knows Task Manager's shade from the DirectUI host
             // or from a control under CtrlNotifySink, never from the sink.
-            const COLORREF color=frame.fileOp
-                ? (dark?kElevatedPaneDark:kFileOpBodyLight)
-                : dark?DarkBgForPaint(IsClassName(parent,L"CtrlNotifySink")?hwnd:parent)
+            const COLORREF color=dark?DarkBgForPaint(IsClassName(parent,L"CtrlNotifySink")?hwnd:parent)
                 : GetSysColor(COLOR_WINDOW);
             frame.backdrop=0xFF000000u | (GetRValue(color)<<16) | (GetGValue(color)<<8) | GetBValue(color);
             frame.hasBackdrop=true;
@@ -3747,33 +3494,14 @@ static DeleteGraphicsFn deleteOriginal=nullptr;
 static int WINAPI CreateGraphicsHook(HDC dc,void** graphics) {
     const int result=createOriginal(dc,graphics);
     if (result || !graphics || !Enabled()) return result;
-    // The core mod hooks this export too, so chartv may be a frame further up.
-    const bool fromChart=(t_taskManagerChartPaint || t_fileOpChartHwnd) &&
-        CalledFromModule(GetModuleHandleW(L"chartv.dll"));
-    if (t_taskManagerChartPaint) {
-        if (fromChart) Bind(*graphics,t_taskManagerChartPaint);
-    } else if (t_fileOpChartHwnd && fromChart &&
-        GetObjectType(dc)==OBJ_MEMDC && IsWindow(t_fileOpChartHwnd)) {
-        Bind(*graphics,t_fileOpChartHwnd);
-        if (auto* frame=Find(*graphics)) frame->snapshotDc=dc;
-    }
+    // Other mods hook this export too, so chartv may be a frame further up.
+    if (t_taskManagerChartPaint && CalledFromModule(GetModuleHandleW(L"chartv.dll")))
+        Bind(*graphics,t_taskManagerChartPaint);
     return result;
 }
 static int WINAPI DeleteGraphicsHook(void* graphics) {
-    Frame snapshot{};
-    if (auto* frame=Find(graphics); frame && frame->snapshotDc) snapshot=*frame;
     Forget(graphics);
-    const int result=deleteOriginal(graphics);
-    // The whole plot is redrawn every frame, so masking this buffer leaves
-    // no stale corners behind.
-    RECT client{};
-    if (snapshot.snapshotDc && snapshot.hasCanvas && snapshot.borderWidth>0 &&
-        GetClientRect(snapshot.hwnd,&client)) {
-        const MaskState mask{snapshot.hwnd,nullptr,client,snapshot.plot,snapshot.dpi,
-            snapshot.maskCanvas,snapshot.borderColor,snapshot.borderWidth,true};
-        ApplyMask(snapshot.snapshotDc,mask,nullptr);
-    }
-    return result;
+    return deleteOriginal(graphics);
 }
 using RectFn=int(WINAPI*)(void*,void*,int,int,int,int);
 using PolygonFn=int(WINAPI*)(void*,void*,const POINT*,int,int);
@@ -3868,14 +3596,6 @@ static bool FillPolygon(void* graphics,void* brush,const POINT* points,int count
         leftBase|=points[i].x==minX; rightBase|=points[i].x==maxX;
     }
     if (!leftBase || !rightBase || maxX<=minX || bottom<=frame->plot.Y) return false;
-    if (frame->fileOp) {
-        // The file-operation chart's completed-progress band is a flat
-        // polygon at the plot's top; only the rate series is a curve.
-        bool flat=top<=frame->plot.Y+1;
-        for(int i=0;flat && i<count;++i)
-            flat=points[i].y==bottom || points[i].y==top;
-        if (flat) return false;
-    }
     BrushType type;
     ARGB color=0;
     if (GdipGetBrushType(static_cast<GpBrush*>(brush),&type)!=Ok || type!=BrushTypeSolidColor ||
@@ -4224,10 +3944,7 @@ static bool Resolve()
 
 static bool Enabled()
 {
-    // The Task Manager sidebar shares the row animation independently of
-    // whether the Explorer-specific modernizations are enabled.
-    return (g_settings.ExplorerSection || IsCurrentProcessTaskManager()) &&
-        g_settings.RoundedButtons &&
+    return g_settings.RoundedButtons &&
         !stopping.load(std::memory_order_acquire) &&
         g_duiElementLifetimeLive.load(std::memory_order_acquire) &&
         g_duserDeleteHandleLive.load(std::memory_order_acquire) &&
@@ -5037,8 +4754,8 @@ static bool Paint(void* element, HDC hdc, LPCRECT row, LPCRECT clip)
     if (focusBackgroundClip) RestoreDC(hdc,focusBackgroundClip);
 
     if (painted) {
-        // Share the Explorer compact-row timeline and DirectUser frames,
-        // including dismissal in SelectionEndPaint. No per-window timer.
+        // The shared row timeline and DirectUser frames, including dismissal
+        // in SelectionEndPaint. No per-window timer.
         const DOUBLE elapsed = g_duiPaintElement == element
             ? DuiSelectionIndicatorOnRowPaint(&visual, dpi, selected, kIndicatorMaxHeightDip) : -1.0;
         if (selected) {
@@ -5055,7 +4772,7 @@ static bool Paint(void* element, HDC hdc, LPCRECT row, LPCRECT clip)
 
 namespace TaskManagerMemoryChart {
 static bool Enabled() {
-    return IsCurrentProcessTaskManager() && g_settings.RoundedButtons &&
+    return g_settings.RoundedButtons &&
         !g_directUiUnloading.load(std::memory_order_acquire) &&
         !g_roundedSelectionHighContrast.load(std::memory_order_acquire) &&
         DuiElement_GetID_orig && DuiElement_GetParent_orig && DuiValue_Release_orig &&
@@ -5181,14 +4898,12 @@ public:
 
 static bool PaintTaskManagerChevron(HDC hdc, INT part, INT state, LPCRECT rect)
 {
-    return IsCurrentProcessTaskManager() &&
-        TaskManagerSidebar::PaintChevron(g_duiPaintElement, hdc, part, state, rect);
+    return TaskManagerSidebar::PaintChevron(g_duiPaintElement, hdc, part, state, rect);
 }
 
 static bool TaskManagerLinkTextColor(HDC hdc, COLORREF* color)
 {
-    return IsCurrentProcessTaskManager() &&
-        TaskManagerSidebar::LinkColor(g_duiPaintElement, hdc, color);
+    return TaskManagerSidebar::LinkColor(g_duiPaintElement, hdc, color);
 }
 
 namespace TaskManagerFocus {
@@ -5475,7 +5190,7 @@ static int BeginTaskManagerFocusBackgroundClip(void* element, HDC hdc, LPCRECT r
 
 static bool TaskManagerNavigationBorderActive(void* element)
 {
-    return IsCurrentProcessTaskManager() && g_settings.ModernFocusRect >= 0 &&
+    return g_settings.ModernFocusRect >= 0 &&
         TaskManagerFocus::ready.load(std::memory_order_acquire) &&
         !g_directUiUnloading.load(std::memory_order_acquire) &&
         !g_roundedSelectionHighContrast.load(std::memory_order_acquire) &&
@@ -5488,7 +5203,7 @@ using DuiElementPaintFocusRect_t = void(DUI_STDCALL*)(void*, HDC, LPCRECT, LPCRE
 static DuiElementPaintFocusRect_t DuiElement_PaintFocusRect_orig = nullptr;
 
 // The ordinary DirectUI focus path and navigation's property-based borders
-// share the modern/hidden policy, independently of rounded buttons/Explorer.
+// share the modern/hidden policy, independently of rounded buttons.
 static bool PaintTaskManagerFocus(void* element, HDC hdc, LPCRECT rect, LPCRECT clip,LPCRECT thickness)
 {
     if (!hdc || !rect || g_settings.ModernFocusRect < 0 ||
@@ -5621,7 +5336,7 @@ static void GlyphDetectFont() {
 // DirectUI pages draw their strings with DrawTextW inside
 // Element::PaintStringContent; the lists' cells with DrawTextW and the
 // headers' labels with DrawThemeTextEx while they paint. Each is drawn with
-// Win32 Modernizer's shell text renderer in native dialog layout, with
+// the shell text renderer in native dialog layout, with
 // tabular figures.
 
 static bool TaskManagerTextEnabled()
@@ -6266,6 +5981,9 @@ struct ListPadding {
 static ListPadding g_listPadding[4];
 static std::mutex g_listPaddingMutex;
 static thread_local bool t_listChangingPadding = false;
+// Asks a list's own thread to set its padding (RequestListRowPadding):
+// wParam enable, lParam refreshImages.
+static UINT g_listPaddingMsg = 0;
 
 static ListPadding* ListPaddingFor(HWND list, bool create)
 {
@@ -6410,11 +6128,12 @@ static void SetListRowPadding(HWND hwnd, bool enable, bool refreshImages = false
         ListView_GetView(hwnd) == LV_VIEW_DETAILS &&
         !ListView_GetImageList(hwnd, LVSIL_STATE) &&
         !(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL);
+    // Read before the lock: no ListView message is sent while it is held.
+    const HIMAGELIST current = ListView_GetImageList(hwnd, LVSIL_SMALL);
     std::unique_lock<std::mutex> lock(g_listPaddingMutex);
     ListPadding* state = ListPaddingFor(hwnd, usePadding);
     if (!state)
         return;
-    const HIMAGELIST current = ListView_GetImageList(hwnd, LVSIL_SMALL);
     const HIMAGELIST source = state->padded ? state->original : current;
     HIMAGELIST next = nullptr;
     if (usePadding) {
@@ -6455,6 +6174,19 @@ static void SetListRowPadding(HWND hwnd, bool enable, bool refreshImages = false
     }
     lock.unlock();
     InvalidateRect(hwnd, nullptr, TRUE);
+}
+
+// SetListRowPadding on the list's own thread, where its image list messages
+// come back through the subclass with t_listChangingPadding set. From another
+// thread (Wh_ModAfterInit, Wh_ModSettingsChanged, Wh_ModBeforeUninit) those
+// messages would be cross-thread sends that re-enter the padding code on the
+// list's thread. Needs OwnedSubclassProc on the list.
+static void RequestListRowPadding(HWND hwnd, bool enable, bool refreshImages = false)
+{
+    if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId())
+        SetListRowPadding(hwnd, enable, refreshImages);
+    else if (g_listPaddingMsg)
+        SendMessageW(hwnd, g_listPaddingMsg, enable, refreshImages);
 }
 
 // The images the list's owner set, while the padded copy is in place.
@@ -6526,6 +6258,11 @@ static LRESULT CALLBACK OwnedSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
         RemovePropW(hwnd, kCustomDrawProp);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, OwnedSubclassProc);
         return DefSubclassProc(hwnd, msg, wp, lp);
+    }
+    if (g_listPaddingMsg && msg == g_listPaddingMsg) {
+        if (IsListViewWindow(hwnd))
+            SetListRowPadding(hwnd, wp != 0, lp != 0);
+        return 0;
     }
     if (msg == WM_TIMER && wp == kListPillTimerId) {
         TickListPills(hwnd);
@@ -6610,7 +6347,7 @@ static void ObserveOwned(HWND hwnd)
         InvalidateRect(hwnd, nullptr, TRUE);
         return;
     }
-    SetListRowPadding(hwnd, true);
+    RequestListRowPadding(hwnd, true);
     if (HWND header = ListView_GetHeader(hwnd)) {
         if (WindhawkUtils::SetWindowSubclassFromAnyThread(header, HeaderSubclassProc, 0))
             SetPropW(header, kCustomDrawProp, reinterpret_cast<HANDLE>(1));
@@ -6635,7 +6372,7 @@ static BOOL CALLBACK ObserveListChild(HWND hwnd, LPARAM)
 static BOOL CALLBACK ReapplyListChild(HWND hwnd, LPARAM)
 {
     if (GetPropW(hwnd, kCustomDrawProp) && IsListViewWindow(hwnd)) {
-        SetListRowPadding(hwnd, true);
+        RequestListRowPadding(hwnd, true);
         ClearListPillMotions(hwnd, false);
         RelayoutList(hwnd);
     }
@@ -6668,7 +6405,8 @@ static BOOL CALLBACK ReleaseListChild(HWND hwnd, LPARAM)
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(header, HeaderSubclassProc);
             RemovePropW(header, kCustomDrawProp);
         }
-        SetListRowPadding(hwnd, false);
+        // Before the subclass goes: it carries the request to the list's thread.
+        RequestListRowPadding(hwnd, false);
     }
     WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, OwnedSubclassProc);
     ClearListPillMotions(hwnd, false);
@@ -6914,7 +6652,7 @@ static bool PaintListItemForTheme(HTHEME theme, HDC dc, int part, int state,
         return false;
 
     const bool dark = IsHwndDarkMode(lv);
-    const auto fill = NavigationItemFillColor(dark, g_settings.NeutralSelection,
+    const auto fill = NavigationItemFillColor(dark, false,
                                               GetAccentFillDefault(dark), selected, hot, false);
     return PaintAlphaSceneGdip(dc, &output, [&](Gdiplus::Graphics& graphics) {
         Gdiplus::GraphicsPath path;
@@ -7511,10 +7249,9 @@ static void LoadSettings()
 {
     g_settings.RoundedButtons = Wh_GetIntSetting(L"RoundedVisuals") != 0;
     g_settings.AnimatedArrows = Wh_GetIntSetting(L"AnimatedChevrons") != 0;
-    PCWSTR focus = Wh_GetStringSetting(L"FocusIndicator");
-    g_settings.ModernFocusRect = !focus || !wcscmp(focus, L"modern") ? 0
+    const auto focus = WindhawkUtils::StringSetting::make(L"FocusIndicator");
+    g_settings.ModernFocusRect = !wcscmp(focus, L"modern") ? 0
         : !wcscmp(focus, L"hidden") ? 1 : -1;
-    if (focus) Wh_FreeStringSetting(focus);
     g_settings.TaskManagerTextDirectWrite = Wh_GetIntSetting(L"DirectWriteText") != 0;
 }
 
@@ -7528,6 +7265,7 @@ static void HookExport(T target, T hook, T* original, const wchar_t* name)
 BOOL Wh_ModInit()
 {
     LoadSettings();
+    g_listPaddingMsg = RegisterWindowMessageW(L"TaskManagerModernizer.ListPadding");
     TimerInitialize();
     g_roundedSelectionHighContrast.store(SysHighContrastEnabled(), std::memory_order_release);
     EnsureD2DFactory();
@@ -7611,6 +7349,7 @@ void Wh_ModUninit()
     ShellTextRasterConfigure();
     FocusRectGdipShutdown();
     RoundedHdcGdipShutdown();
+    StaticBrushCacheClear();
     if (g_d2dFactory) {
         g_d2dFactory->Release();
         g_d2dFactory = nullptr;
