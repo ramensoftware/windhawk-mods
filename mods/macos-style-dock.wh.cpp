@@ -401,8 +401,9 @@ usual icon.
 - **App info.** Hover over an icon and press Ctrl+I to see the app's ID and
   .exe, for "App Icons" (see "Any app" above). Ctrl+I is only taken while the
   pointer's on an icon in the dock; anywhere else, it does what it always
-  does. To catch it, the mod watches the keyboard, acting on Ctrl+I (and Esc,
-  to close the card) and keeping nothing.
+  does. To catch it, the mod watches the keyboard only while the pointer's on
+  an icon in the dock (and for half a second after it leaves them all),
+  acting on Ctrl+I (and Esc, to close the card) and keeping nothing.
 
 ## Hot corners
 
@@ -1877,6 +1878,15 @@ HWND EnsureModWindow() {
 //
 // Containers of XAML objects are no_destroy (XAML shuts down first when
 // Explorer exits), and optional so ResetAll can destroy them.
+//
+// The list is shared by a process's UI threads: the tray's menus can be on two
+// threads of one process (ShellExperienceHost.exe's QuickActions and
+// ActionCenter, or ShellHost.exe's), each taking its shadows off. So it's
+// locked for every use, and each entry is used only by the thread it was made
+// on, its element's. XAML is called outside the lock, as it can call back into
+// the mod. An entry's own fields aren't locked: only its thread reads or
+// writes them, and std::list keeps an entry where it is while others are added
+// or removed.
 
 using Reapply = std::function<void(wux::FrameworkElement const&)>;
 
@@ -1885,8 +1895,10 @@ struct Override {
     wux::DependencyProperty dp{nullptr};
     wf::IInspectable original{nullptr};
     int64_t token = 0;
+    DWORD thread = 0;  // its element's UI thread, the only one that uses it
 };
 
+std::mutex g_overridesLock;
 [[clang::no_destroy]] std::optional<std::list<Override>> g_overrides{std::in_place};
 
 void RestoreLocalValue(wux::DependencyObject const& el, wux::DependencyProperty const& dp,
@@ -1896,24 +1908,52 @@ void RestoreLocalValue(wux::DependencyObject const& el, wux::DependencyProperty 
 }
 
 Override* FindOverride(wux::FrameworkElement const& el, wux::DependencyProperty const& dp) {
+    DWORD thread = GetCurrentThreadId();
+    std::lock_guard lock(g_overridesLock);
     if (!g_overrides) return nullptr;
     for (auto& o : *g_overrides) {
-        if (o.dp == dp && o.element.get() == el) return &o;
+        if (o.thread == thread && o.dp == dp && o.element.get() == el) return &o;
     }
     return nullptr;
 }
 
+// Made in full, then added under the lock.
 Override& Track(wux::FrameworkElement const& el, wux::DependencyProperty const& dp,
                 Reapply reapply = nullptr) {
     if (Override* o = FindOverride(el, dp)) return *o;
-    auto& o = g_overrides->emplace_back(Override{winrt::make_weak(el), dp, el.ReadLocalValue(dp)});
+    Override made{winrt::make_weak(el), dp, el.ReadLocalValue(dp), 0, GetCurrentThreadId()};
     if (reapply) {
-        o.token = el.RegisterPropertyChangedCallback(
+        made.token = el.RegisterPropertyChangedCallback(
             dp, [reapply](wux::DependencyObject const& sender, wux::DependencyProperty const&) {
                 Try([&] { reapply(sender.as<wux::FrameworkElement>()); });
             });
     }
-    return o;
+    std::lock_guard lock(g_overridesLock);
+    return g_overrides->emplace_back(std::move(made));
+}
+
+// This thread's entries that `match`, taken out of the list under the lock,
+// to be restored or dropped after it's released. With `allThreads`, every
+// thread's (Explorer's taskbar and Start each have one UI thread).
+template <typename Match>
+std::list<Override> TakeOverrides(Match&& match, bool allThreads = false) {
+    std::list<Override> taken;
+    DWORD thread = GetCurrentThreadId();
+    std::lock_guard lock(g_overridesLock);
+    if (!g_overrides) return taken;
+    for (auto it = g_overrides->begin(); it != g_overrides->end();) {
+        auto next = std::next(it);
+        if ((allThreads || it->thread == thread) && match(*it)) {
+            taken.splice(taken.end(), *g_overrides, it);
+        }
+        it = next;
+    }
+    return taken;
+}
+
+// Entries for elements that are gone, dropped.
+void ForgetGoneOverrides() {
+    TakeOverrides([](Override const& o) { return !o.element.get(); });
 }
 
 // The original value back, still tracked.
@@ -1932,16 +1972,15 @@ void Restore(Override const& o) {
 
 // The original value back, no longer tracked.
 void Release(wux::FrameworkElement const& el, wux::DependencyProperty const& dp) {
-    g_overrides->remove_if([&](Override const& o) {
-        if (o.dp != dp || o.element.get() != el) return false;
-        Restore(o);
-        return true;
-    });
+    auto taken =
+        TakeOverrides([&](Override const& o) { return o.dp == dp && o.element.get() == el; });
+    for (auto const& o : taken) Restore(o);
 }
 
+// Every override back, in a process with one UI thread, from it.
 void RestoreOverrides() {
-    for (auto& o : *g_overrides) Restore(o);
-    g_overrides->clear();
+    auto taken = TakeOverrides([](Override const&) { return true; }, true);
+    for (auto const& o : taken) Restore(o);
 }
 
 // =============================================================================
@@ -8101,7 +8140,9 @@ float CardArrowRoom(float scale) {
 
 // What the pointer's over in the dock, as the last frame left it. The
 // keyboard's thread reads g_overDockIcon and g_overDockRect (the taskbar's
-// window): Ctrl+I is taken only while the pointer's still in there.
+// window): Ctrl+I is taken only while the pointer's still in there. It's
+// told each time the pointer gets onto an icon or off them all, as it watches
+// the keyboard only while it's on one (see InfoKeysThread).
 struct Hovered {
     winrt::weak_ref<wux::FrameworkElement> element;  // none for the Recycle Bin
     bool trash = false;
@@ -8111,17 +8152,19 @@ std::atomic<bool> g_overDockIcon = false;
 std::mutex g_overDockLock;
 RECT g_overDockRect{};
 
+void CheckInfoKeys();
+
 void SetOverDockIcon(wux::FrameworkElement const& el, bool trash, RECT const& window) {
     g_hovered = {el ? winrt::make_weak(el) : nullptr, trash};
     {
         std::lock_guard lock(g_overDockLock);
         g_overDockRect = window;
     }
-    g_overDockIcon = true;
+    if (!g_overDockIcon.exchange(true)) CheckInfoKeys();
 }
 
 void ClearOverDockIcon() {
-    g_overDockIcon = false;
+    if (g_overDockIcon.exchange(false)) CheckInfoKeys();
     g_hovered = {};
 }
 
@@ -8380,9 +8423,14 @@ void DrawInfoCard(POINT tip, float scale) {
 // ---- Ctrl+I ----
 
 HANDLE g_infoKeysThread = nullptr;
-DWORD g_infoKeysThreadId = 0;
+// Set once the thread's queue is there, so messages to it aren't lost.
+std::atomic<DWORD> g_infoKeysThreadId = 0;
+// To the keyboard's thread (a thread message, apart from the mod window's):
+// whether the pointer's on an icon may have changed.
+constexpr UINT kInfoKeysCheck = WM_APP + 10;
 // On the hook's thread: I's press was taken, so its repeats and release are too,
 // until a while after it's last seen, in case its release never comes.
+constexpr DWORD kInfoKeyHoldMs = 1500;
 bool g_infoKeyTaken = false;
 DWORD g_infoKeyLast = 0;
 
@@ -8407,7 +8455,7 @@ LRESULT CALLBACK InfoKeyProc(int code, WPARAM wParam, LPARAM lParam) {
         auto const& key = *(KBDLLHOOKSTRUCT const*)lParam;
         bool down = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
         if (key.vkCode == 'I') {
-            if (g_infoKeyTaken && key.time - g_infoKeyLast < 1500) {
+            if (g_infoKeyTaken && key.time - g_infoKeyLast < kInfoKeyHoldMs) {
                 g_infoKeyLast = key.time;
                 if (!down) g_infoKeyTaken = false;
                 return 1;
@@ -8428,33 +8476,92 @@ LRESULT CALLBACK InfoKeyProc(int code, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
+// The keyboard is watched (a low-level hook, on this thread) only while the
+// pointer's on an icon in the dock, the only time Ctrl+I and Esc are acted on:
+// the hook's set as it gets onto one, and removed once it's been off them all
+// for kInfoKeysLingerMs, as it may only be crossing a gap between two. If I's
+// press was taken, the hook's also kept until its release (or kInfoKeyHoldMs),
+// so that doesn't reach the app either. A timer checks again meanwhile.
+constexpr DWORD kInfoKeysLingerMs = 500;
+
 DWORD WINAPI InfoKeysThread(void* ready) {
     MSG msg;
-    PeekMessage(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // its queue, for WM_QUIT
-    HHOOK hook = SetWindowsHookEx(WH_KEYBOARD_LL, InfoKeyProc, ModuleInstance(), 0);
-    DWORD error = hook ? 0 : GetLastError();
+    PeekMessage(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // its queue
     SetEvent((HANDLE)ready);
-    if (!hook) Wh_Log(L"Ctrl+I can't be watched for (%u): no info cards", error);
+    HHOOK hook = nullptr;
+    UINT_PTR timer = 0;
+    DWORD offSince = 0;
+    bool failed = false;
+    auto stopTimer = [&] {
+        if (timer) KillTimer(nullptr, timer);
+        timer = 0;
+    };
+    auto unhook = [&] {
+        stopTimer();
+        UnhookWindowsHookEx(hook);
+        hook = nullptr;
+        g_infoKeyTaken = false;
+    };
+    auto update = [&] {
+        bool watch = g_overDockIcon && !g_unloading;
+        if (watch || !hook) {
+            stopTimer();
+            if (watch && !hook) {
+                hook = SetWindowsHookEx(WH_KEYBOARD_LL, InfoKeyProc, ModuleInstance(), 0);
+                if (!hook && !std::exchange(failed, true)) {
+                    Wh_Log(L"Ctrl+I can't be watched for (%u): no info cards", GetLastError());
+                }
+            }
+            return;
+        }
+        DWORD now = GetTickCount();
+        if (!timer) {
+            offSince = now;
+            timer = SetTimer(nullptr, 0, 100, nullptr);
+            if (!timer) unhook();  // nothing to check again with
+            return;
+        }
+        bool holding = g_infoKeyTaken && now - g_infoKeyLast < kInfoKeyHoldMs;
+        if (now - offSince >= kInfoKeysLingerMs && !holding) unhook();
+    };
     while (GetMessage(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == kInfoKeysCheck ||
+            (msg.message == WM_TIMER && timer && msg.wParam == timer)) {
+            update();
+        }
     }
+    stopTimer();
     if (hook) UnhookWindowsHookEx(hook);
     return 0;
 }
 
+// Whether the pointer's on an icon may have changed: the keyboard's thread
+// checks.
+void CheckInfoKeys() {
+    if (DWORD thread = g_infoKeysThreadId) PostThreadMessage(thread, kInfoKeysCheck, 0, 0);
+}
+
 // Once the taskbar's found: only the Explorer process that runs it listens.
+// The thread checks once it's ready, in case the pointer's on an icon already.
 void StartInfoKeys() {
     if (g_infoKeysThread || g_unloading) return;
     HANDLE ready = CreateEvent(nullptr, TRUE, FALSE, nullptr);
     if (!ready) return;
-    g_infoKeysThread = CreateThread(nullptr, 0, InfoKeysThread, ready, 0, &g_infoKeysThreadId);
-    if (g_infoKeysThread) WaitForSingleObject(ready, INFINITE);
+    DWORD thread = 0;
+    g_infoKeysThread = CreateThread(nullptr, 0, InfoKeysThread, ready, 0, &thread);
+    if (g_infoKeysThread) {
+        WaitForSingleObject(ready, INFINITE);
+        g_infoKeysThreadId = thread;
+        CheckInfoKeys();
+    }
     CloseHandle(ready);
 }
 
 // Before unloading, as the thread runs the mod's code.
 void StopInfoKeys() {
     if (!g_infoKeysThread) return;
-    PostThreadMessage(g_infoKeysThreadId, WM_QUIT, 0, 0);
+    DWORD thread = g_infoKeysThreadId.exchange(0);
+    PostThreadMessage(thread, WM_QUIT, 0, 0);
     WaitForSingleObject(g_infoKeysThread, INFINITE);
     CloseHandle(g_infoKeysThread);
     g_infoKeysThread = nullptr;
@@ -11667,7 +11774,7 @@ void ScanTray(wux::FrameworkElement const& frame) {
 void ScanTaskbars() {
     std::erase_if(g_frames, [](auto& f) { return !f.get(); });
     g_buttons->remove_if([](Button const& b) { return !b.element.get(); });
-    g_overrides->remove_if([](Override const& o) { return !o.element.get(); });
+    ForgetGoneOverrides();
     ForgetGoneIndicators();
 
     for (auto& f : g_frames) {
@@ -12101,6 +12208,7 @@ void ResetAll() {
     g_buttons.reset();
     g_plates.reset();
     g_indicators.reset();
+    std::lock_guard lock(g_overridesLock);
     g_overrides.reset();
 }
 
@@ -14264,7 +14372,7 @@ void PlaceStart() {
     auto window = wux::Window::Current();
     auto content = window ? window.Content().try_as<wux::FrameworkElement>() : nullptr;
     if (!content) return;
-    g_overrides->remove_if([](Override const& o) { return !o.element.get(); });
+    ForgetGoneOverrides();
     StripShadows(content);
     auto type = winrt::get_class_name(content);
     if (type == L"StartMenu.StartBlendedFlexFrame") {
@@ -14652,15 +14760,12 @@ void UnwatchTrayFocus() {
     t_trayRoot = nullptr;
 }
 
-// Overrides made on this thread back, as XAML objects belong to theirs.
+// Overrides made on this thread back, as XAML objects belong to theirs. Taken
+// out of the list under its lock, and restored after: another menu's thread
+// may be using the list meanwhile.
 void RestoreOverridesHere() {
-    g_overrides->remove_if([](Override const& o) {
-        auto el = o.element.get();
-        bool here = true;
-        Try([&] { here = !el || el.Dispatcher().HasThreadAccess(); });
-        if (here) Restore(o);
-        return here;
-    });
+    auto taken = TakeOverrides([](Override const&) { return true; });
+    for (auto const& o : taken) Restore(o);
 }
 
 UINT StripMessage() {
