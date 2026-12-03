@@ -2,7 +2,7 @@
 // @id              taskbar-volume-percentage
 // @name            Taskbar Volume Percentage Indicator
 // @description     Customizes the Windows 11 taskbar volume indicator with real-time percentage, custom colors, and styles
-// @version         1.11.0
+// @version         1.12.0
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @architecture    x86-64
@@ -380,6 +380,10 @@ using FrameworkElementLayoutUpdatedEventRevoker = winrt::impl::event_revoker<
     std::list<FrameworkElementLayoutUpdatedEventRevoker>>
     g_autoRevokerList{std::in_place};
 
+HANDLE g_audioStopEvent = nullptr;
+HANDLE g_audioChangeEvent = nullptr;
+HANDLE g_audioThread = nullptr;
+
 static BOOL CALLBACK EnumWindowsTaskbarProc(HWND hWnd, LPARAM lParam) {
     DWORD dwProcessId;
     WCHAR className[32];
@@ -621,7 +625,7 @@ double CalculateAutoWidth() {
 }
 
 double GetContainerWidth() {
-    if (g_unloading || g_settings.containerWidth == 0) {
+    if (g_unloading || !g_hasVolumeState || g_settings.containerWidth == 0) {
         return 0;
     }
 
@@ -1986,9 +1990,14 @@ int WINAPI TextIconContent_MeasureOverride_Hook(
     winrt::Windows::Foundation::Size* resultSize) {
     int ret = TextIconContent_MeasureOverride_Original(pThis, size, resultSize);
 
-    SafeXamlCall([pThis, resultSize] {
+    if (g_unloading || !pThis) {
+        return ret;
+    }
+
+    try {
         FrameworkElement textIconContent = nullptr;
-        ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(textIconContent));
+        static_cast<IUnknown*>(pThis)->QueryInterface(
+            winrt::guid_of<FrameworkElement>(), winrt::put_abi(textIconContent));
 
         if (textIconContent && IsVolumeTextIconContent(textIconContent)) {
             if (resultSize && resultSize->Width > 0) {
@@ -2005,7 +2014,12 @@ int WINAPI TextIconContent_MeasureOverride_Hook(
                 LookUpVolumeIconView(textIconContent);
             }
         }
-    });
+    } catch (const winrt::hresult_error& e) {
+        Wh_Log(L"TextIconContent_MeasureOverride_Hook HRESULT error: 0x%08X",
+               static_cast<unsigned>(e.code()));
+    } catch (...) {
+        Wh_Log(L"TextIconContent_MeasureOverride_Hook unknown exception");
+    }
 
     return ret;
 }
@@ -2234,6 +2248,288 @@ void InitVolumeStateFromCoreAudio() {
         g_volumeTextChanged = true;
         Wh_Log(L"CoreAudio initial volume: %.2f muted=%d", g_volumeLevel,
                g_isMuted);
+    }
+}
+
+struct EndpointState {
+    bool hasEndpoint = false;
+    float volume = 0.0f;
+    bool muted = false;
+};
+
+class AudioDeviceNotificationClient final : public IMMNotificationClient {
+  public:
+    AudioDeviceNotificationClient() = default;
+    AudioDeviceNotificationClient(const AudioDeviceNotificationClient&) =
+        delete;
+    AudioDeviceNotificationClient& operator=(
+        const AudioDeviceNotificationClient&) = delete;
+
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return m_refCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG count = m_refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
+        if (count == 0) {
+            delete this;
+        }
+        return count;
+    }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,
+                                             void** ppvObject) override {
+        if (!ppvObject) {
+            return E_POINTER;
+        }
+        if (IsEqualIID(riid, __uuidof(IUnknown)) ||
+            IsEqualIID(riid, __uuidof(IMMNotificationClient))) {
+            *ppvObject = static_cast<IMMNotificationClient*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR /*pwstrDeviceId*/,
+                                                   DWORD /*dwNewState*/) override {
+        if (g_audioChangeEvent && !g_unloading.load(std::memory_order_acquire)) {
+            SetEvent(g_audioChangeEvent);
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR /*pwstrDeviceId*/) override {
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE
+    OnDeviceRemoved(LPCWSTR /*pwstrDeviceId*/) override {
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE
+    OnDefaultDeviceChanged(EDataFlow flow,
+                           ERole role,
+                           LPCWSTR /*pwstrDefaultDeviceId*/) override {
+        if (flow == eRender && role == eConsole && g_audioChangeEvent &&
+            !g_unloading.load(std::memory_order_acquire)) {
+            SetEvent(g_audioChangeEvent);
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE
+    OnPropertyValueChanged(LPCWSTR /*pwstrDeviceId*/,
+                           const PROPERTYKEY /*key*/) override {
+        return S_OK;
+    }
+
+  private:
+    ~AudioDeviceNotificationClient() = default;
+    std::atomic<ULONG> m_refCount{1};
+};
+
+EndpointState QueryDefaultAudioEndpointState(IMMDeviceEnumerator* enumerator) {
+    EndpointState state{};
+    if (!enumerator) {
+        return state;
+    }
+
+    winrt::com_ptr<IMMDevice> defaultDevice;
+    HRESULT hr = enumerator->GetDefaultAudioEndpoint(eRender, eConsole,
+                                                     defaultDevice.put());
+    if (FAILED(hr) || !defaultDevice) {
+        return state;
+    }
+
+    winrt::com_ptr<IAudioEndpointVolume> endpointVolume;
+    hr = defaultDevice->Activate(__uuidof(IAudioEndpointVolume),
+                                 CLSCTX_INPROC_SERVER, nullptr,
+                                 endpointVolume.put_void());
+    if (FAILED(hr) || !endpointVolume) {
+        return state;
+    }
+
+    float masterVolume = 0.0f;
+    BOOL rawMuted = FALSE;
+    if (SUCCEEDED(endpointVolume->GetMasterVolumeLevelScalar(&masterVolume)) &&
+        SUCCEEDED(endpointVolume->GetMute(&rawMuted))) {
+        state.hasEndpoint = true;
+        state.volume = masterVolume;
+        state.muted = (rawMuted != FALSE);
+    }
+
+    return state;
+}
+
+DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
+    struct ComInitGuard {
+        HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        ComInitGuard() = default;
+        ComInitGuard(const ComInitGuard&) = delete;
+        ComInitGuard& operator=(const ComInitGuard&) = delete;
+        ~ComInitGuard() {
+            if (SUCCEEDED(hr)) {
+                CoUninitialize();
+            }
+        }
+    } comGuard;
+
+    if (FAILED(comGuard.hr)) {
+        Wh_Log(L"AudioMonitorThread CoInitializeEx failed: 0x%08X",
+               static_cast<unsigned>(comGuard.hr));
+        return 0;
+    }
+
+    {
+        winrt::com_ptr<IMMDeviceEnumerator> enumerator;
+        HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                      CLSCTX_INPROC_SERVER,
+                                      __uuidof(IMMDeviceEnumerator),
+                                      enumerator.put_void());
+        if (FAILED(hr) || !enumerator) {
+            Wh_Log(L"AudioMonitorThread IMMDeviceEnumerator failed: 0x%08X",
+                   static_cast<unsigned>(hr));
+            return 0;
+        }
+
+        winrt::com_ptr<AudioDeviceNotificationClient> client;
+        client.attach(new AudioDeviceNotificationClient());
+
+        hr = enumerator->RegisterEndpointNotificationCallback(client.get());
+        if (FAILED(hr)) {
+            Wh_Log(
+                L"AudioMonitorThread RegisterEndpointNotificationCallback "
+                L"failed: 0x%08X",
+                static_cast<unsigned>(hr));
+            return 0;
+        }
+
+        HANDLE handles[] = {g_audioStopEvent, g_audioChangeEvent};
+        while (WaitForMultipleObjects(ARRAYSIZE(handles), handles, FALSE,
+                                      INFINITE) == WAIT_OBJECT_0 + 1) {
+            if (g_unloading.load(std::memory_order_acquire)) {
+                break;
+            }
+
+            EndpointState state =
+                QueryDefaultAudioEndpointState(enumerator.get());
+
+            HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+            if (!hTaskbarWnd) {
+                continue;
+            }
+
+            RunFromWindowThread(
+                hTaskbarWnd,
+                [](void* param) {
+                    if (g_unloading) {
+                        return;
+                    }
+
+                    const auto& st = *static_cast<const EndpointState*>(param);
+                    if (!st.hasEndpoint) {
+                        bool becameDisconnected = false;
+                        {
+                            std::lock_guard<std::mutex> lock(
+                                g_volumeStateMutex);
+                            if (g_hasVolumeState) {
+                                g_hasVolumeState = false;
+                                becameDisconnected = true;
+                            }
+                        }
+
+                        if (becameDisconnected) {
+                            g_volumeText.clear();
+                            g_volumeTextChanged = true;
+                            Wh_Log(
+                                L"Audio endpoint disconnected; restoring "
+                                L"native glyph");
+                            SafeXamlCall([] {
+                                RestoreAllVolumeLayouts();
+                                ApplyVolumeIconViewsWidth();
+                            });
+                        }
+                        return;
+                    }
+
+                    bool stateChanged = false;
+                    {
+                        std::lock_guard<std::mutex> lock(g_volumeStateMutex);
+                        if (!g_hasVolumeState || g_volumeLevel != st.volume ||
+                            g_isMuted != st.muted) {
+                            g_volumeLevel = st.volume;
+                            g_isMuted = st.muted;
+                            g_hasVolumeState = true;
+                            stateChanged = true;
+                        }
+                    }
+
+                    if (stateChanged) {
+                        g_volumeText = FormatVolumeText(st.volume, st.muted);
+                        g_volumeTextChanged = true;
+                        Wh_Log(L"Audio endpoint updated: %.2f muted=%d",
+                               st.volume, st.muted);
+                        SafeXamlCall([] {
+                            RefreshVolumeIcons();
+                            UpdateAllVolumeLayouts();
+                            ApplyVolumeIconViewsWidth();
+                        });
+                    }
+                },
+                &state);
+        }
+
+        enumerator->UnregisterEndpointNotificationCallback(client.get());
+    }
+
+    return 0;
+}
+
+void StartAudioMonitor() {
+    g_audioStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_audioStopEvent) {
+        Wh_Log(L"CreateEventW(g_audioStopEvent) failed: %lu", GetLastError());
+        return;
+    }
+
+    g_audioChangeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_audioChangeEvent) {
+        Wh_Log(L"CreateEventW(g_audioChangeEvent) failed: %lu", GetLastError());
+        CloseHandle(g_audioStopEvent);
+        g_audioStopEvent = nullptr;
+        return;
+    }
+
+    g_audioThread =
+        CreateThread(nullptr, 0, AudioMonitorThread, nullptr, 0, nullptr);
+    if (!g_audioThread) {
+        Wh_Log(L"CreateThread(AudioMonitorThread) failed: %lu", GetLastError());
+        CloseHandle(g_audioChangeEvent);
+        g_audioChangeEvent = nullptr;
+        CloseHandle(g_audioStopEvent);
+        g_audioStopEvent = nullptr;
+    }
+}
+
+void StopAudioMonitor() {
+    if (g_audioStopEvent) {
+        SetEvent(g_audioStopEvent);
+    }
+    if (g_audioThread) {
+        WaitForSingleObject(g_audioThread, INFINITE);
+        CloseHandle(g_audioThread);
+        g_audioThread = nullptr;
+    }
+    if (g_audioChangeEvent) {
+        CloseHandle(g_audioChangeEvent);
+        g_audioChangeEvent = nullptr;
+    }
+    if (g_audioStopEvent) {
+        CloseHandle(g_audioStopEvent);
+        g_audioStopEvent = nullptr;
     }
 }
 
@@ -2598,6 +2894,8 @@ BOOL Wh_ModInit() {
 
     HookTaskbarDllSymbols();
 
+    StartAudioMonitor();
+
     return TRUE;
 }
 
@@ -2655,6 +2953,8 @@ void Wh_ModBeforeUninit() {
     Wh_Log(L">");
 
     g_unloading = true;
+
+    StopAudioMonitor();
 
     auto cleanupTask = [](void*) {
         if (g_autoRevokerList) {
