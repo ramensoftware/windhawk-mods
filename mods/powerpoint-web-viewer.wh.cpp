@@ -4,8 +4,10 @@
 // @description     Embeds live web pages (localhost or HTTPS) inside PowerPoint (Office 2016–2024 & Microsoft 365) using WebView2 with automatic Chromium --app fallback
 // @version         2.0.1.0
 // @author          caotu2005
+// @github          https://github.com/caotu2005
 // @include         POWERPNT.EXE
 // @compilerOptions -lole32 -loleaut32 -loleacc -luuid -ldwmapi -lgdi32 -ladvapi32
+// Build: 12
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
