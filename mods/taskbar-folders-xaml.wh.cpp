@@ -10,7 +10,7 @@
 // @description:es-ES Agrupa tus aplicaciones en carpetas en la barra de Windows 11. Arrastra una carpeta entre las aplicaciones o coloca tus carpetas junto a Inicio.
 // @description:fr-FR Regroupez vos applications dans la barre des tâches de Windows 11. Glissez un dossier entre les applications ou placez vos dossiers à côté de Démarrer.
 // @description:de-DE Gruppiere Apps in Ordnern auf der Windows-11-Taskleiste. Ziehe einen Ordner zwischen die App-Symbole oder platziere deine Ordner neben Start.
-// @version         1.0.15
+// @version         1.0.16
 // @author          mamt104
 // @github          https://github.com/mamt104
 // @license         MIT
@@ -85,7 +85,7 @@ Drag tiles to reorder them. With the folder open, **Ctrl+F** searches inside it,
 
 Each Windows account keeps its own folders and shortcut copies. Disabling the mod preserves their contents. For a launcher that follows a directory’s contents, see [Taskbar Mini Folders](https://windhawk.net/mods/taskbar-mini-folders). [Installation guide](https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders)
 
-When you delete a folder pinned by an older version, the mod asks Windows to unpin its icon. Disabling or uninstalling the mod does this for all its folders. If a legacy icon remains, right-click it and choose **Unpin from taskbar**.
+When you delete a folder, Stacks asks Windows to remove its old pin only if the shortcut identifies that folder uniquely. If its icon remains, hold Shift, right-click it and choose **Unpin from taskbar**. Updating or disabling Stacks preserves your folders and leaves Windows pins in place.
 
 Developed together by mamt104 and ChatGPT (Codex). mamt104 designed the interactions, tested on Windows and reported the bugs that guided the fixes.
 
@@ -101,7 +101,7 @@ Dal menu **…** della cartella puoi scegliere **Aspetto**, cercare al suo inter
 
 In Windhawk, **Clic su un’app già aperta** permette di scegliere tra il normale avvio e il ritorno alla finestra dell’app. L’opzione vale sia per le tessere sia per le app elencate facendo clic destro sulla cartella. Un collegamento trascinato dal desktop resta anche sul desktop. Trascinando una tessera fuori dalla cartella, Windows crea il collegamento e la mod rimuove la tessera dopo l’esportazione. [Guida all’installazione e ai comandi in inglese](https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders)
 
-Quando elimini una cartella fissata con una versione precedente, la mod chiede a Windows di toglierne l’icona dalla barra. Se disattivi o disinstalli la mod, lo fa per tutte le sue cartelle. Se la disattivi, ritrovi il contenuto quando la riattivi. Se resta un’icona, fai clic destro e scegli **Rimuovi dalla barra delle applicazioni**.
+Quando elimini una cartella, Stacks chiede a Windows di rimuovere il suo vecchio pin solo se il collegamento identifica quella cartella in modo univoco. Se resta l’icona, tieni premuto Maiusc, fai clic destro e scegli **Rimuovi dalla barra delle applicazioni**. Quando aggiorni o disattivi Stacks, le cartelle e i pin di Windows restano al loro posto.
 
 Progetto sviluppato insieme da mamt104 e ChatGPT (Codex). mamt104 ha progettato le interazioni, provato la mod su Windows e segnalato i bug che hanno guidato le correzioni.
 
@@ -113,7 +113,7 @@ Arrastra las aplicaciones para ordenarlas. Para mover varias, mantén pulsada la
 
 En la barra de tareas principal, una carpeta puede ocupar el lugar de una de sus aplicaciones o situarse junto a Inicio. En el orden normal, arrastra la carpeta a la mitad izquierda o derecha del icono de una aplicación para colocarla antes o después. Cada cuenta de Windows conserva sus propias carpetas y copias de los accesos directos.
 
-Al eliminar una carpeta anclada con una versión anterior, el mod pide a Windows que desancle su icono. Al desactivar o desinstalar el mod, lo hace con todas sus carpetas. Si lo desactivas, conservarás su contenido para la próxima vez. Si queda algún icono, haz clic derecho y elige **Desanclar de la barra de tareas**.
+Al eliminar una carpeta, Stacks pide a Windows que retire su antiguo icono anclado solo si el acceso directo identifica esa carpeta de forma inequívoca. Si el icono permanece, mantén pulsada Mayús, haz clic derecho y elige **Desanclar de la barra de tareas**. Al actualizar o desactivar Stacks se conservan las carpetas y los iconos anclados de Windows.
 
 Proyecto desarrollado por mamt104 y ChatGPT (Codex). mamt104 diseñó las interacciones, probó la mod en Windows y comunicó los fallos que guiaron las correcciones.
 
@@ -125,7 +125,7 @@ Faites glisser les applications pour les réorganiser. Pour en déplacer plusieu
 
 Dans la barre des tâches principale, un dossier peut prendre la place de l’une de ses applications ou se placer à côté de Démarrer. En ordre normal, faites glisser le dossier sur la moitié gauche ou droite de l’icône d’une application pour le placer avant ou après. Chaque compte Windows conserve ses propres dossiers et copies des raccourcis.
 
-Quand vous supprimez un dossier épinglé avec une version antérieure, le mod demande à Windows de détacher son icône. Si vous désactivez ou désinstallez le mod, il le fait pour tous ses dossiers. Une simple désactivation conserve leur contenu pour la prochaine utilisation. Si une icône reste épinglée, faites un clic droit dessus et choisissez **Désépingler de la barre des tâches**.
+Quand vous supprimez un dossier, Stacks demande à Windows de retirer son ancienne icône épinglée uniquement si le raccourci identifie ce dossier sans ambiguïté. Si l’icône reste épinglée, maintenez Maj enfoncée, faites un clic droit et choisissez **Désépingler de la barre des tâches**. Les mises à jour et la désactivation de Stacks préservent vos dossiers et les icônes épinglées de Windows.
 
 Projet développé par mamt104 et ChatGPT (Codex). mamt104 a conçu les interactions, testé le mod sous Windows et signalé les bugs qui ont guidé les corrections.
 
@@ -137,7 +137,7 @@ Ziehen Sie Apps, um sie zu sortieren. Um mehrere zu verschieben, halten Sie die 
 
 Auf der Haupttaskleiste kann ein Ordner den Platz einer seiner Apps einnehmen oder neben Start stehen. Ziehen Sie den Ordner in der normalen Reihenfolge auf die linke oder rechte Hälfte eines App-Symbols, um ihn davor oder dahinter zu platzieren. Jedes Windows-Konto behält seine eigenen Ordner und Kopien der Verknüpfungen.
 
-Wenn Sie einen mit einer früheren Version angehefteten Ordner löschen, fordert die Mod Windows auf, sein Symbol von der Taskleiste zu lösen. Beim Deaktivieren oder Deinstallieren gilt das für alle Ordner der Mod. Beim Deaktivieren bleibt deren Inhalt für die nächste Nutzung erhalten. Bleibt ein Symbol angeheftet, klicken Sie mit der rechten Maustaste darauf und wählen Sie **Von Taskleiste lösen**.
+Beim Löschen eines Ordners bittet Stacks Windows nur dann, dessen früher angeheftetes Symbol zu lösen, wenn die Verknüpfung den Ordner eindeutig identifiziert. Bleibt das Symbol angeheftet, halten Sie die Umschalttaste gedrückt, klicken Sie mit der rechten Maustaste darauf und wählen Sie **Von Taskleiste lösen**. Beim Aktualisieren oder Deaktivieren von Stacks bleiben Ihre Ordner und die angehefteten Windows-Symbole erhalten.
 
 Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung entworfen, die Mod unter Windows getestet und Fehler gemeldet, die anschließend behoben wurden.
 */
@@ -269,7 +269,6 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
-#include <tlhelp32.h>
 #include <uiautomation.h>
 #include <windhawk_utils.h>
 #include <windowsx.h>
@@ -420,7 +419,7 @@ enum class UiString : size_t {
     PickerFailed,
     BrokenShortcut,
     Apps,
-    UnpinFirst,
+    UnpinManually,
     AppMissing,
     Appearance,
     FindInFolder,
@@ -611,21 +610,11 @@ static constexpr PCWSTR
                 L"installiert ist."},  // BrokenShortcut
                {L"Applications", L"Applicazioni", L"Aplicaciones",
                 L"Applications", L"Anwendungen"},  // Apps
-               {L"Hold Shift and right-click the pin. Choose “Unpin from "
-                L"taskbar”, then remove the folder from its three-dot menu.",
-                L"Tieni premuto Maiusc e fai clic destro sul pin. Scegli "
-                L"«Rimuovi dalla barra delle applicazioni», poi elimina la "
-                L"cartella dai tre puntini.",
-                L"Mantén pulsada Mayús y haz clic derecho en el icono. Elige "
-                L"«Desanclar de la barra de tareas» y quita la carpeta desde "
-                L"su menú de tres puntos.",
-                L"Maintenez Maj enfoncée et faites un clic droit sur l’icône. "
-                L"Choisissez «\u00A0Détacher de la barre des tâches\u00A0», puis "
-                L"supprimez le dossier depuis son menu à trois points.",
-                L"Halten Sie die Umschalttaste gedrückt und klicken Sie mit "
-                L"der rechten Maustaste auf das Symbol. Wählen Sie „Von "
-                L"Taskleiste lösen“ und entfernen Sie den Ordner anschließend "
-                L"über sein Dreipunktmenü."},  // UnpinFirst
+               {L"If the old icon remains, hold Shift, right-click it and choose “Unpin from taskbar”.",
+                L"Se resta la vecchia icona, tieni premuto Maiusc, fai clic destro e scegli «Rimuovi dalla barra delle applicazioni».",
+                L"Si queda el icono anterior, mantén pulsada Mayús, haz clic derecho y elige «Desanclar de la barra de tareas».",
+                L"Si l’ancienne icône reste épinglée, maintenez Maj enfoncée, faites un clic droit et choisissez «Désépingler de la barre des tâches».",
+                L"Bleibt das alte Symbol angeheftet, halten Sie die Umschalttaste gedrückt, klicken Sie mit der rechten Maustaste darauf und wählen Sie „Von Taskleiste lösen“."},  // UnpinManually
                {
                    L"Windows couldn’t find the shortcut for this app.",
                    L"Windows non ha trovato il collegamento di questa app.",
@@ -1305,104 +1294,12 @@ static void loadUserFolders(const fs::path& directory, const fs::path& legacy,
     }
 }
 
-// Windhawk also unloads a mod for an upgrade. Only unpin on teardown if the
-// same registration was enabled at startup and is now disabled or removed.
-enum class ModRegistrationState { Unknown, Enabled, RemovedOrDisabled };
-struct PinModRegistration {
-    HKEY hive = nullptr;
-    wstring key;
-    fs::path ini;
-
-    ModRegistrationState state() const {
-        using enum ModRegistrationState;
-        if (!ini.empty()) {
-            if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) {
-                const auto error = GetLastError();
-                return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND
-                           ? RemovedOrDisabled : Unknown;
-            }
-            wchar_t library[MAX_PATH]{}, disabled[16]{};
-            if (!GetPrivateProfileStringW(L"Mod", L"LibraryFileName", L"", library,
-                                          ARRAYSIZE(library), ini.c_str()))
-                return Unknown;
-            GetPrivateProfileStringW(L"Mod", L"Disabled", L"0", disabled,
-                                     ARRAYSIZE(disabled), ini.c_str());
-            if (!wcscmp(disabled, L"1"))
-                return RemovedOrDisabled;
-            return !wcscmp(disabled, L"0") ? Enabled : Unknown;
-        }
-        if (!hive)
-            return Unknown;
-        HKEY mod = nullptr;
-        auto result = RegOpenKeyExW(hive, key.c_str(), 0,
-                                    KEY_QUERY_VALUE | KEY_WOW64_64KEY, &mod);
-        if (result == ERROR_FILE_NOT_FOUND || result == ERROR_PATH_NOT_FOUND)
-            return RemovedOrDisabled;
-        if (result != ERROR_SUCCESS)
-            return Unknown;
-        DWORD libraryBytes = 0, disabled = 0, size = sizeof(disabled);
-        const auto library = RegGetValueW(mod, nullptr, L"LibraryFileName",
-                                          RRF_RT_REG_SZ, nullptr, nullptr, &libraryBytes);
-        const auto flag = RegGetValueW(mod, nullptr, L"Disabled", RRF_RT_REG_DWORD,
-                                       nullptr, &disabled, &size);
-        RegCloseKey(mod);
-        if (library != ERROR_SUCCESS || libraryBytes <= sizeof(wchar_t))
-            return Unknown;
-        if (flag == ERROR_FILE_NOT_FOUND)
-            return Enabled;
-        if (flag != ERROR_SUCCESS)
-            return Unknown;
-        return disabled ? RemovedOrDisabled : Enabled;
-    }
-};
-
-static PinModRegistration pinRegistrationFor(const fs::path& storage) {
-    auto engine = GetModuleHandleW(L"windhawk.dll");
-    if (!engine)
-        return {};
-    wstring module(32768, L'\0');
-    const auto count = GetModuleFileNameW(engine, module.data(), module.size());
-    if (!count || count == module.size())
-        return {};
-    module.resize(count);
-    const auto settings = fs::path(module).parent_path().parent_path() / L"engine.ini";
-    PinModRegistration reg;
-    // Installed Windhawk defaults to registry storage when Portable is omitted.
-    const auto portable = GetPrivateProfileIntW(L"Storage", L"Portable", 0, settings.c_str());
-    if (portable == 1) {
-        reg.ini = storage.parent_path().parent_path().parent_path() / L"Mods" /
-                  (storage.filename().wstring() + L".ini");
-    } else if (portable == 0) {
-        wchar_t base[1024]{};
-        const auto n = GetPrivateProfileStringW(L"Storage", L"RegistryKey", L"", base,
-                                                ARRAYSIZE(base), settings.c_str());
-        if (!n || n == ARRAYSIZE(base) - 1)
-            return {};
-        wstring path(base);
-        const auto split = path.find(L'\\');
-        if (split == wstring::npos || split + 1 == path.size())
-            return {};
-        const auto root = path.substr(0, split);
-        if (equal(root, L"HKLM") || equal(root, L"HKEY_LOCAL_MACHINE"))
-            reg.hive = HKEY_LOCAL_MACHINE;
-        else if (equal(root, L"HKCU") || equal(root, L"HKEY_CURRENT_USER"))
-            reg.hive = HKEY_CURRENT_USER;
-        else if (equal(root, L"HKU") || equal(root, L"HKEY_USERS"))
-            reg.hive = HKEY_USERS;
-        reg.key = path.substr(split + 1) + L"\\Mods\\" + storage.filename().wstring();
-    }
-    return reg.state() == ModRegistrationState::Enabled ? reg : PinModRegistration{};
-}
-
-static PinModRegistration pinRegistration;
-
 static void loadModel() {
     if (loaded)
         return;
     loaded = true;
-    wstring storage;
     try {
-        storage.resize(32768);
+        wstring storage(32768, L'\0');
         auto length = Wh_GetModStoragePath(storage.data(), storage.size());
         if (!length)
             throw std::runtime_error("Windhawk storage");
@@ -1411,17 +1308,9 @@ static void loadModel() {
         auto legacy = knownPath(FOLDERID_LocalAppData) / L"TaskbarFolders" /
                       L"Xaml" / L"cartelle.json";
         loadUserFolders(directory, legacy);
-        if (!loaded)
-            return;
     } catch (...) {
         locked = true;
         Wh_Log(L"Could not read the folder configuration; saving is disabled.");
-        return;
-    }
-    try {
-        pinRegistration = pinRegistrationFor(storage);
-    } catch (...) {
-        Wh_Log(L"Could not determine the mod state for automatic unpinning.");
     }
 }
 static void persist(const Model& m, const fs::path& recoveryArchive) {
@@ -1823,7 +1712,6 @@ enum : UINT_PTR {
     kFileSurfaceTimer,
     kNativeDropTimer,
     kModalDrainTimer,
-    kDockWakeTimer,
     kBackgroundMenuTimer,
     kPreviewTimer
 };
@@ -2162,6 +2050,13 @@ static fs::path pinnedLinks() {
     return knownPath(FOLDERID_RoamingAppData) /
            L"Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar";
 }
+static bool isRealDirectory(const fs::path& directory) {
+    DWORD attr = GetFileAttributesW(directory.c_str());
+    return attr != INVALID_FILE_ATTRIBUTES &&
+           (attr & FILE_ATTRIBUTE_DIRECTORY) &&
+           !(attr & FILE_ATTRIBUTE_REPARSE_POINT);
+}
+
 static bool missingPinFile(const fs::path& path) {
     if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES)
         return false;
@@ -2191,10 +2086,11 @@ static bool requestShellUnpin(const fs::path& path) {
         return false;
     com_ptr<IStartMenuPinnedList> pins;
     if (SUCCEEDED(CoCreateInstance(CLSID_StartMenuPin, nullptr, CLSCTX_INPROC_SERVER,
-                                   IID_PPV_ARGS(pins.put()))))
-        pins->RemoveFromList(item.get());
-    if (missingPinFile(path))
-        return true;
+                                   IID_PPV_ARGS(pins.put())))) {
+        // The shell can complete asynchronously. Never send a second request
+        // to the same filename after the first handler has had control.
+        return SUCCEEDED(pins->RemoveFromList(item.get())) && missingPinFile(path);
+    }
     // Some Explorer versions expose unpinning through the shortcut's context menu.
     SHELLEXECUTEINFOW command{sizeof(command)};
     command.fMask = SEE_MASK_INVOKEIDLIST | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
@@ -2205,53 +2101,43 @@ static bool requestShellUnpin(const fs::path& path) {
     return missingPinFile(path);
 }
 
-// Windows owns this directory. Only ask the shell to unpin a shortcut when
-// both its app ID and its Explorer target identify one of our saved folders.
+// Only a unique legacy shortcut with both the saved ID and the original
+// Explorer command line belongs to the folder the user just deleted.
 static bool unpinFolderLinks(const fs::path& directory, const fs::path& legacyPins,
-                             const wstring& onlyFolder, bool visiblePin,
+                             const wstring& folderId, bool visiblePin,
                              bool (*removePin)(const fs::path&) = requestShellUnpin) {
-    if (groups.empty())
-        return !visiblePin;
-    std::error_code error;
-    fs::directory_iterator it(directory, error), end;
-    if (error)
-        return error == std::errc::no_such_file_or_directory && !visiblePin;
-    // An unpin can change this directory. Finish enumeration before the first
-    // request, then check ownership immediately before each shell operation.
-    std::vector<fs::path> shortcuts;
-    for (; !error && it != end; it.increment(error)) {
-        const auto& path = it->path();
-        if (equal(path.extension().wstring(), L".lnk"))
-            shortcuts.push_back(path);
-    }
-    if (error)
+    const auto expected = pinId(folderId);
+    if (expected.empty())
         return false;
+    if (!isRealDirectory(directory))
+        return !visiblePin && missingPinFile(directory);
     const auto explorer = knownPath(FOLDERID_Windows) / L"explorer.exe";
-    bool verified = false, complete = true;
-    for (const auto& path : shortcuts) {
-        const DWORD attributes = GetFileAttributesW(path.c_str());
-        if (attributes == INVALID_FILE_ATTRIBUTES ||
-            (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+    auto readId = [&](const fs::path& path, com_ptr<IShellLinkW>& link) {
+        const auto attr = GetFileAttributesW(path.c_str());
+        if (attr == INVALID_FILE_ATTRIBUTES ||
+            (attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+            return wstring{};
+        return shortcutId(path, &link);
+    };
+    fs::path candidate;
+    std::error_code error;
+    for (fs::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
+        const auto& path = it->path();
+        if (!equal(path.extension().wstring(), L".lnk"))
             continue;
         com_ptr<IShellLinkW> link;
-        const auto id = shortcutId(path, &link);
-        const auto* folder = folderForPin(id);
-        if (!folder || (!onlyFolder.empty() && !equal(folder->id, onlyFolder)))
+        if (!equal(readId(path, link), expected))
             continue;
-        if (!isFolderPinTarget(link.get(), folder->id, explorer, legacyPins)) {
-            complete = false;
-            continue;
-        }
-        verified = true;
-        if (!removePin(path))
-            complete = false;
+        if (!candidate.empty() || !isFolderPinTarget(link.get(), folderId, explorer, legacyPins))
+            return false;
+        candidate = path;
     }
-    return complete && (verified || !visiblePin);
-}
-
-static bool unpinSavedFolders(const wstring& onlyFolder = {}, bool visiblePin = false) {
-    const auto legacy = knownPath(FOLDERID_LocalAppData) / L"TaskbarFolders" / L"Xaml" / L"Pin";
-    return unpinFolderLinks(pinnedLinks(), legacy, onlyFolder, visiblePin);
+    if (error || candidate.empty())
+        return !error && !visiblePin;
+    // Explorer owns these links and can replace one during enumeration.
+    com_ptr<IShellLinkW> link;
+    return equal(readId(candidate, link), expected) &&
+           isFolderPinTarget(link.get(), folderId, explorer, legacyPins) && removePin(candidate);
 }
 
 using Pixel = std::array<BYTE, 4>;
@@ -2788,13 +2674,6 @@ struct PinStamp {
     std::vector<PreviewIconSource> sources;
 };
 static std::map<wstring, PinStamp> pinStamps;
-
-static bool isRealDirectory(const fs::path& directory) {
-    DWORD attr = GetFileAttributesW(directory.c_str());
-    return attr != INVALID_FILE_ATTRIBUTES &&
-           (attr & FILE_ATTRIBUTE_DIRECTORY) &&
-           !(attr & FILE_ATTRIBUTE_REPARSE_POINT);
-}
 
 // Only clean files generated by this mod, inside its own private directory.
 static void cleanPinFiles(const AppFolder& folder, bool removeFolder) {
@@ -9482,7 +9361,6 @@ struct FileDropWindow {
 [[clang::no_destroy]] static Data::DataPackageView filePackage{nullptr};
 static double fileLayoutAfter = 0, fileReleasedAt = 0;
 static bool fileDropFinished = false;
-static void wakeFolderDockForFileDrag() noexcept;
 static void finishFileGesture() {
     // Release the OLE windows on the next message, after Drop returns to
     // Windows.
@@ -9509,7 +9387,6 @@ static void resetFileWindows() {
     if (std::exchange(fileDragActive, false)) {
         fileLayoutAfter = motionTime() + 140;
         requestLayout();
-        wakeFolderDockForFileDrag();
     }
 }
 static DWORD fileEffect(DWORD offered) {
@@ -9690,7 +9567,7 @@ static void checkFileWindows() {
     if (GetCursorPos(&p) && GetWindowRect(bar, &r) && isIn(r, p)) {
         if (primaryMouseDown()) {
             fileReleasedAt = 0;
-            // Dock can shift or shrink buttons after this OLE drag entered.
+            // The shell can move or resize buttons after this OLE drag entered.
             for (auto& entry : *fileWindows) {
                 RECT visual{}, bounds{};
                 auto anchor = entry.anchor.get();
@@ -10068,16 +9945,23 @@ static void removeFolderPin(wstring dest) {
     if (!f)
         return;
     const auto old = *f;
-    if (!locked && validFolderId(dest) && !unpinSavedFolders(dest, pinnedFolder(dest))) {
-        note(uiText(UiString::UnpinFirst));
-        return;
-    }
+    const bool visiblePin = pinnedFolder(dest);
     if (!edit([&](Model& m) {
             std::erase_if(m, [&](const AppFolder& g) { return g.id == dest; });
         }))
         return;
-    if (validFolderId(dest))
+    if (validFolderId(dest)) {
+        bool removed = false;
+        try {
+            const auto legacy = knownPath(FOLDERID_LocalAppData) / L"TaskbarFolders" / L"Xaml" / L"Pin";
+            removed = unpinFolderLinks(pinnedLinks(), legacy, dest, visiblePin);
+        } catch (...) {
+            Wh_Log(L"Could not verify the deleted folder’s legacy pin.");
+        }
         cleanPinFiles(old, true);
+        if (!removed)
+            note(uiText(UiString::UnpinManually));
+    }
     pinStamps.erase(dest);
 }
 [[clang::no_destroy]] static std::optional<std::vector<std::function<void()>>> dropOff;
@@ -10108,7 +9992,6 @@ static void prepareFileWindows(const Data::DataPackageView& view) {
         return;
     fileDragActive = true;
     filePackage = view;
-    wakeFolderDockForFileDrag();
     auto add = [&](const wstring& id, FrameworkElement const& e) {
         RECT r{}, clipped{};
         if (e && e.IsLoaded() && e.Visibility() == X::Visibility::Visible &&
@@ -11140,167 +11023,9 @@ struct ProjectedTile {
     C::Canvas layer{nullptr}, face{nullptr};
     FrameworkElement nativeHost{nullptr};
     M::TranslateTransform translation{nullptr};
-    M::CompositeTransform dock{nullptr};
     F::Rect slot{};
     Slide x;
-    double dockLeft{}, dockWidth{}, dockGrowth{}, dockScale{1.};
-    double waveScale{1.}, gapShift{};
-    size_t dockGap{};
-    std::optional<size_t> dockHost;
-    M::Transform observedHostTransform{nullptr};
-    bool inheritsDock{};
 };
-struct FolderDockStyle {
-    double scale = 1.3, radius = 100, spacing = .5, fadeMs = 150, speed = 60;
-    int curve = 0, bounceDelay = 500;
-    bool labels = false, bounce = true, vertical = true, mirror = false;
-    int excludeSystem = 0;
-};
-struct DockBounceChannels {
-    M::ScaleTransform scale{nullptr};
-    M::TranslateTransform shift{nullptr};
-    bool operator==(const DockBounceChannels&) const = default;
-};
-struct DockNeighbor {
-    FrameworkElement button;
-    M::ScaleTransform wave;
-    M::TranslateTransform shift;
-    double left, width, direction;
-    double before{}, after{};
-    bool proxy{}, moving{};
-    DockBounceChannels bounce;
-    double center() const { return left + width / 2.; }
-};
-struct DockGap {
-    double extra{}, used{};
-};
-struct DockBounceHold {
-    std::vector<DockBounceChannels> targets;
-    M::Animation::Storyboard storyboard{nullptr};
-    ~DockBounceHold() {
-        if (storyboard) {
-            try { storyboard.Stop(); } catch (...) {}
-        }
-    }
-};
-struct FolderDockHover {
-    std::optional<FolderDockStyle> style;
-    F::Point framePoint{};
-    std::vector<DockNeighbor> neighbors;
-    std::vector<size_t> boundaries;
-    std::vector<DockGap> gaps;
-    std::vector<DockBounceChannels> bounceTargets;
-    std::unique_ptr<DockBounceHold> heldBounce;
-    double intensity{}, sampledAt{}, stillSince{}, nextStyle{}, nextGeometry{}, nextWake{};
-    bool inside{}, wakePending{};
-};
-
-static std::optional<FolderDockStyle> registeredDockStyle(PCWSTR id, bool& registered) {
-    struct Key {
-        HKEY handle{};
-        ~Key() { if (handle) RegCloseKey(handle); }
-    } mod, settings;
-    fs::path ini;
-    wchar_t library[MAX_PATH]{};
-    if (!pinRegistration.ini.empty()) {
-        ini = pinRegistration.ini.parent_path() / (wstring(id) + L".ini");
-        GetPrivateProfileStringW(L"Mod", L"LibraryFileName", L"", library,
-                                 ARRAYSIZE(library), ini.c_str());
-        registered |= library[0] != 0;
-        if (GetPrivateProfileIntW(L"Mod", L"Disabled", 0, ini.c_str()))
-            return std::nullopt;
-    } else if (pinRegistration.hive) {
-        auto key = pinRegistration.key.substr(0, pinRegistration.key.rfind(L'\\') + 1) + id;
-        if (RegOpenKeyExW(pinRegistration.hive, key.c_str(), 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY,
-                          &mod.handle) != ERROR_SUCCESS)
-            return std::nullopt;
-        DWORD bytes = sizeof(library), disabled = 0, size = sizeof(disabled);
-        if (RegGetValueW(mod.handle, nullptr, L"LibraryFileName", RRF_RT_REG_SZ, nullptr,
-                         library, &bytes) != ERROR_SUCCESS)
-            return std::nullopt;
-        registered = true;
-        RegGetValueW(mod.handle, nullptr, L"Disabled", RRF_RT_REG_DWORD, nullptr, &disabled, &size);
-        if (disabled)
-            return std::nullopt;
-    }
-    if (!library[0] || !GetModuleHandleW(library))
-        return std::nullopt;
-    if (mod.handle)
-        RegOpenKeyExW(mod.handle, L"Settings", 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &settings.handle);
-    auto get = [&](PCWSTR name, int fallback) -> int {
-        if (!ini.empty())
-            return static_cast<int>(GetPrivateProfileIntW(
-                L"Settings", name, fallback, ini.c_str()));
-        DWORD value, size = sizeof(value);
-        return settings.handle && RegGetValueW(settings.handle, nullptr, name,
-                            RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS
-                   ? static_cast<int>(value) : fallback;
-    };
-    const auto positive = [&](PCWSTR name, int fallback) {
-        auto value = get(name, fallback);
-        return double(value > 0 ? value : fallback);
-    };
-    auto spacing = get(L"SpacingFactor", 50);
-    const int delay = get(L"BounceDelay", 500);
-    return FolderDockStyle{
-        std::clamp(get(L"MaxScale", 130), 101, 220) / 100.,
-        positive(L"EffectRadius", 100), (spacing >= 0 ? spacing : 50) / 100.,
-        positive(L"FocusDuration", 150), double(std::clamp(get(L"LerpSpeed", 60), 0, 60)),
-        get(L"AnimationType", 0), delay < 0 ? 100 : delay,
-        get(L"TaskbarLabelsMode", 0) != 0, !get(L"DisableBounce", 0),
-        !get(L"DisableVerticalBounce", 0), get(L"MirrorForTopTaskbar", 0) != 0,
-        get(L"ExcludeSystemButtonsMode", 0)};
-}
-
-static std::optional<FolderDockStyle> folderDockStyle() {
-    if (!allowMotion())
-        return {};
-    bool registered = false;
-    for (auto id : {L"taskbar-dock-animation", L"local@taskbar-dock-animation"})
-        if (auto style = registeredDockStyle(id, registered))
-            return style;
-    if (registered)
-        return {};
-    // The folders can work even when their own Windhawk registration couldn't
-    // be read. Use the Dock defaults only if its DLL is actually running here.
-    winrt::file_handle snapshot{CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId())};
-    MODULEENTRY32W module{sizeof(module)};
-    if (snapshot && Module32FirstW(snapshot.get(), &module)) {
-        do {
-            std::wstring_view name(module.szModule);
-            if (name.ends_with(L".dll") && (name.starts_with(L"taskbar-dock-animation_") ||
-                                            name.starts_with(L"local@taskbar-dock-animation_")))
-                return FolderDockStyle{};
-        } while (Module32NextW(snapshot.get(), &module));
-    }
-    return {};
-}
-
-static double folderDockGrowth(const FolderDockStyle& style, double distance) {
-    auto t = distance / style.radius;
-    if (t >= 1.)
-        return 0.;
-    auto remaining = 1. - t;
-    if (style.curve == 1)
-        return (style.scale - 1.) * remaining;
-    if (style.curve == 2)
-        return (style.scale - 1.) * remaining * remaining * remaining;
-    return (style.scale - 1.) * (.5 + .5 * std::cos(t * 3.141592653589793));
-}
-
-static void clearFolderDock(ProjectedTile& tile) {
-    tile.waveScale = 1.;
-    tile.gapShift = 0.;
-    if (!tile.dock)
-        return;
-    // Only the face belongs to our animation. The button can simultaneously
-    // carry bindings for an Explorer press, drag or a native Dock transform.
-    if (tile.face.RenderTransform() == tile.dock) {
-        tile.face.ClearValue(X::UIElement::RenderTransformProperty());
-        tile.face.ClearValue(X::UIElement::RenderTransformOriginProperty());
-    }
-    tile.dock = nullptr;
-}
 struct FolderGesture {
     wstring id;
     uint32_t pointer{};
@@ -11390,11 +11115,10 @@ struct StartProjection {
     F::Rect startLayout{};
     RowSpace rowSpace{};
     double watchUntil{}, invalidSince{}, releaseAfter{};
-    bool motion{}, rendering{}, nativeDragging{};
+    bool motion{}, nativeDragging{};
     std::optional<NativePress> nativePress;
-    winrt::event_token frame{};
+    M::CompositionTarget::Rendering_revoker frame;
     FolderGesture gesture;
-    FolderDockHover dock;
     NormalRow normal;
     wstring ignoreClick;
     double ignoreUntil{};
@@ -11577,8 +11301,8 @@ static bool refreshShellChannels() {
     for (auto& part : shell.offsets) {
         auto transform = part.element.RenderTransform();
         const bool plain = transform && isRowTranslation(transform);
-        // Dock Animation applies scale and bounce as a group to each button.
-        // Explorer's independent slot Offset and Translation still apply.
+        // Scale and press transforms belong to the button itself. Explorer’s
+        // independent slot Offset and Translation still apply.
         const bool matrixY = !part.slot || !transform || plain;
         const bool matrixX = !part.slot && plain && !part.flipsX;
         F::Numerics::float3 value{};
@@ -11783,17 +11507,9 @@ static void syncProxies(const std::map<wstring, FrameworkElement>& hosts) {
              winrt::box_value(X::Automation::Peers::AccessibilityView::Raw));
     }
 }
-static void cancelDockWake() {
-    if (std::exchange(projection->dock.wakePending, false) && controller)
-        KillTimer(controller, kDockWakeTimer);
-}
-static void stopPlacementFrames() {
-    if (!std::exchange(projection->rendering, false))
-        return;
-    try {
-        M::CompositionTarget::Rendering(projection->frame);
-    } catch (...) {
-    }
+static void stopPlacementFrames() noexcept {
+    if (projection)
+        projection->frame.revoke();
 }
 static void unwatchDivider() {
     for (const auto& watch : projection->dividerWatches) {
@@ -11814,11 +11530,9 @@ static bool suppressFolderClick(const wstring& id) {
 }
 static void endFolderGesture(bool commit);
 static void clearProjectedTiles() {
-    cancelDockWake();
     stopPlacementFrames();
     unwatchDivider();
     for (auto& [id, t] : projection->tiles) {
-        duringCleanup([&] { clearFolderDock(t); });
         if (t.layer) {
             duringCleanup([&] { detach(t.face, t.button); });
             duringCleanup([&] { detach(ui->overlay, t.layer); });
@@ -11843,14 +11557,12 @@ static void removeProjectedTile(const wstring& id) {
         endFolderGesture(false);
     if (projection->watchedFolder == it->second.button)
         unwatchDivider();
-    clearFolderDock(it->second);
     detach(it->second.face, it->second.button);
     detach(ui->overlay, it->second.layer);
     projection->tiles.erase(it);
     std::erase(projection->order, id);
     if (projection->tiles.empty()) {
-        cancelDockWake();
-        projection->dock = {};
+        stopPlacementFrames();
         projection->normal = {};
     }
 }
@@ -11866,6 +11578,7 @@ static void restorePosition(const PlacedButton& p) {
         p.element.SetValue(property, p.local);
 }
 static void clearFolderPlacement() {
+    stopPlacementFrames();
     if (projection->side == FolderPlacement::Normal && projection->tiles.empty() &&
         projection->gesture.id.empty() && placedButtons->empty() &&
         proxyProperties->empty() && !folderDivider)
@@ -11891,7 +11604,7 @@ struct BarSlot {
     bool start = false;
     FrameworkElement normalButton{nullptr};
     hstring normalType, automationId;
-    bool dockPresenter = false;
+    bool transformedPresenter = false;
 };
 // Slot widths and existing gaps come from Windows. Only the order changes.
 static bool orderFolderSlots(std::vector<BarSlot>& slots,
@@ -12014,14 +11727,14 @@ static F::Rect unshiftedBoundsIn(const FrameworkElement& button, const Framework
     return bounds;
 }
 static F::Rect normalButtonBounds(const FrameworkElement& button,
-                                  const FrameworkElement& dockPresenter = nullptr) {
-    if (!dockPresenter)
+                                  const FrameworkElement& transformedPresenter = nullptr) {
+    if (!transformedPresenter)
         return unshiftedBoundsIn(button, ui->repeater);
-    // Dock animates direct repeater children. With a wrapped app, measuring the
-    // button across that presenter includes the hover scale, shift and bounce.
-    auto inner = unshiftedBoundsIn(button, dockPresenter);
-    auto outer = unshiftedBoundsIn(dockPresenter, ui->repeater);
-    if (layoutMirrors(dockPresenter, ui->repeater))
+    // Use the layout slot of a transformed wrapper when measuring its button.
+    // Transient hover and press transforms must not move placement boundaries.
+    auto inner = unshiftedBoundsIn(button, transformedPresenter);
+    auto outer = unshiftedBoundsIn(transformedPresenter, ui->repeater);
+    if (layoutMirrors(transformedPresenter, ui->repeater))
         inner.X = outer.Width - inner.X - inner.Width;
     inner.X += outer.X;
     inner.Y += outer.Y;
@@ -12154,15 +11867,6 @@ static void collectAppButtons(const X::DependencyObject& node, std::vector<Nativ
     if (inventory)
         walkAppButtons(node, inventory, false, [](const auto&, const auto&, const auto&) {});
 }
-static bool hasDockPresenterTransform(const FrameworkElement& element) {
-    auto group = element.RenderTransform().try_as<M::TransformGroup>();
-    if (!group)
-        return false;
-    auto parts = group.Children();
-    return parts.Size() >= 4 && parts.GetAt(0).try_as<M::ScaleTransform>() &&
-           parts.GetAt(1).try_as<M::TranslateTransform>() && parts.GetAt(2).try_as<M::ScaleTransform>() &&
-           parts.GetAt(3).try_as<M::TranslateTransform>();
-}
 static AppRow inspectAppRow(bool normalOrder = false, std::vector<NativeButton>* inventory = nullptr) {
     AppRow row;
     if (!ui->repeater || (row.width = ui->repeater.ActualWidth()) < 2) {
@@ -12204,7 +11908,7 @@ static AppRow inspectAppRow(bool normalOrder = false, std::vector<NativeButton>*
             collectAppButtons(e, inventory);
             continue;
         }
-        std::optional<bool> dockPresenter;
+        std::optional<bool> transformedPresenter;
         auto record = [&](const FrameworkElement& button, F::Rect r,
                           const hstring& type, const hstring& aid) {
             if (aid == L"StartButton")
@@ -12217,7 +11921,7 @@ static AppRow inspectAppRow(bool normalOrder = false, std::vector<NativeButton>*
                 row.start = r;
             const auto x = row.space.mirrored ? row.width - r.X - r.Width : r.X;
             row.slots.push_back({e, {}, r, x, x, start, normalOrder ? button : nullptr, type, aid,
-                                 dockPresenter.value_or(false)});
+                                 transformedPresenter.value_or(false)});
         };
         if (!normalOrder) {
             if (e.Visibility() == X::Visibility::Visible && e.ActualWidth() >= 2 && e.ActualHeight() >= 2)
@@ -12228,9 +11932,9 @@ static AppRow inspectAppRow(bool normalOrder = false, std::vector<NativeButton>*
         // A repeater child can be a stretched presenter or an empty spacer.
         // Its layout slot is not the occupied rectangle of a taskbar button.
         walkAppButtons(e, inventory, true, [&](const auto& child, const auto& type, const auto& aid) {
-            if (child != e && !dockPresenter.has_value())
-                dockPresenter = hasDockPresenterTransform(e);
-            record(child, normalButtonBounds(child, dockPresenter.value_or(false) ? e : nullptr), type, aid);
+            if (child != e && !transformedPresenter.has_value())
+                transformedPresenter = bool(e.RenderTransform());
+            record(child, normalButtonBounds(child, transformedPresenter.value_or(false) ? e : nullptr), type, aid);
         });
     }
     if (row.slots.empty())
@@ -12620,8 +12324,7 @@ static void setFolderTargets(const std::vector<wstring>& order,
 }
 static void watchPlacementMotion(double milliseconds = 0);
 static void alignFolderDivider(FrameworkElement const& folder);
-static bool paintProjection(double now, bool bindObservers = true,
-                            bool animateDock = false);
+static bool paintProjection(double now, bool bindObservers = true);
 static void watchDividerProperty(X::DependencyObject const& object,
                                  X::DependencyProperty const& property,
                                  bool rebind = false,
@@ -12718,7 +12421,7 @@ static F::Rect visibleButtonBounds(FrameworkElement const& element) {
     if (element != projection->start)
         return element.TransformToVisual(ui->overlay).TransformBounds(r);
     if (element.FlowDirection() == ui->repeater.FlowDirection()) {
-        // Read the live Dock transform around the XAML pivot. Start's
+        // Read the live button transform around the XAML pivot. Start's
         // compositor Offset already moves the entire overlay and must not move
         // the line twice.
         auto move = element.RenderTransform();
@@ -12754,343 +12457,7 @@ static void alignFolderDivider(FrameworkElement const& button) {
         projection->line.Y(y);
 }
 
-static double dockApproach(double from, double to, double alpha, double epsilon) {
-    double value = std::lerp(from, to, alpha);
-    return std::abs(value - to) <= epsilon ? to : value;
-}
-
-static double dockDistance(bool labels, double pointer, double left, double width) {
-    return labels ? std::abs(pointer - std::clamp(pointer, left, left + width))
-                  : std::abs(pointer - (left + width / 2));
-}
-
-static double dockPulse(const FolderDockStyle& style, double stillMs) {
-    if (stillMs <= style.bounceDelay)
-        return 0.;
-    const double cycle = std::fmod(stillMs - style.bounceDelay, 1200.) / 1200.;
-    return std::sin(cycle * 3.141592653589793);
-}
-
-static bool excludedDockNeighbor(int mode, bool app, bool start) {
-    return (mode == 1 && start) || ((mode == 2 || mode == 3) && !app);
-}
-
-// Dock 1.9.2 applies four transforms to each participating button. Follow its
-// wave and horizontal travel, and identify the separate bounce transforms.
-static void sampleDockNeighbors(FolderDockHover& hover, double now) {
-    hover.neighbors.clear();
-    auto add = [&](FrameworkElement const& button) {
-        if (!button || !button.IsLoaded() || !usableAnchor(button) ||
-            std::ranges::any_of(hover.neighbors, [&](const auto& n) { return n.button == button; }))
-            return;
-        auto group = button.RenderTransform().try_as<M::TransformGroup>();
-        if (!group || group.Children().Size() < 4)
-            return;
-        auto parts = group.Children();
-        auto wave = parts.GetAt(0).try_as<M::ScaleTransform>();
-        auto shift = parts.GetAt(1).try_as<M::TranslateTransform>();
-        auto bounceScale = parts.GetAt(2).try_as<M::ScaleTransform>();
-        auto bounceShift = parts.GetAt(3).try_as<M::TranslateTransform>();
-        if (!wave || !shift || !bounceScale || !bounceShift)
-            return;
-        if (hover.style->excludeSystem && wave.ScaleX() == 1. && shift.X() == 0.) {
-            auto type = winrt::get_class_name(button);
-            auto id = X::Automation::AutomationProperties::GetAutomationId(button);
-            const bool app = type == L"Taskbar.TaskListButton" || std::wstring_view(id).starts_with(L"Appid:");
-            const bool start = button == projection->start || id == L"StartButton" ||
-                               std::wstring_view(type).ends_with(L".StartButton");
-            if (excludedDockNeighbor(hover.style->excludeSystem, app, start))
-                return;
-        }
-        if (auto slot = repeaterChild(button); !usableAnchor(slot))
-            return;
-        auto rect = layoutBoundsIn(button, ui->overlay);
-        if (rect.Width < 2 || rect.Height < 2)
-            return;
-        auto map = button.TransformToVisual(ui->overlay);
-        // Dock writes the shift in native button DIPs. A taskbar theme can
-        // scale its presenter independently of the overlay.
-        const double unit = rect.Width / button.ActualWidth();
-        const double direction = map.TransformPoint({1, 0}).X < map.TransformPoint({0, 0}).X ? -unit : unit;
-        hover.neighbors.push_back({button, wave, shift, rect.X, rect.Width, direction});
-        hover.neighbors.back().bounce = {bounceScale, bounceShift};
-    };
-    auto tryAdd = [&](FrameworkElement const& button) {
-        try {
-            add(button);
-        } catch (const winrt::hresult_error&) {
-            // A recycled presenter can disappear between layout and rendering.
-        }
-    };
-    for (const auto& app : *buttons)
-        tryAdd(app.element);
-    // Start and the other system buttons can be direct repeater children.
-    const int count = M::VisualTreeHelper::GetChildrenCount(ui->repeater);
-    for (int i = 0; i < count; ++i)
-        tryAdd(M::VisualTreeHelper::GetChild(ui->repeater, i).try_as<FrameworkElement>());
-    if (!hover.style->excludeSystem && projection->start &&
-        std::ranges::find(hover.neighbors, projection->start, &DockNeighbor::button) == hover.neighbors.end()) {
-        // Some taskbar templates wrap the animated Start button in a presenter.
-        const auto countBefore = hover.neighbors.size();
-        visit(projection->start, [&](FrameworkElement const& child) {
-            if (hover.neighbors.size() == countBefore)
-                tryAdd(child);
-            return hover.neighbors.size() == countBefore;
-        });
-    }
-    std::ranges::sort(hover.neighbors, {}, &DockNeighbor::center);
-    hover.gaps.resize(hover.neighbors.size() + 1);
-    for (auto& [id, tile] : projection->tiles) {
-        tile.dockHost.reset();
-        tile.observedHostTransform = tile.nativeHost ? tile.nativeHost.RenderTransform() : nullptr;
-        if (tile.nativeHost) {
-            auto host = std::ranges::find(hover.neighbors, tile.nativeHost, &DockNeighbor::button);
-            if (host != hover.neighbors.end()) {
-                tile.dockHost = host - hover.neighbors.begin();
-                host->proxy = true;
-            }
-        }
-    }
-    hover.nextGeometry = now + 120.;
-}
-
-static double folderDockOffset(const DockGap& gap, double growth, bool hasLeft, bool hasRight) {
-    // At an open end the nearest real app supplies the moving edge. In an
-    // interior gap both sides contribute and the extra space is centered.
-    const double origin = hasLeft && !hasRight ? 0.
-                        : hasRight && !hasLeft ? -gap.extra : -gap.extra / 2.;
-    return origin + gap.used + growth / 2.;
-}
-
-// Dock resolves the nearest native item independently of the overlay. Hold only
-// its bounce channels while a projected button owns that physical mouse hit.
-// The magnification, horizontal displacement and current base values
-// continue to be driven by Dock. Stopping the storyboard reveals those values.
-static bool holdNativeDockBounce(FolderDockHover& hover, const ProjectedTile* hit,
-                                 bool focused, double pointer) {
-    auto& targets = hover.bounceTargets;
-    targets.clear();
-    if (focused && hover.style->bounce) {
-        auto after = std::ranges::lower_bound(hover.neighbors, pointer, {}, &DockNeighbor::center);
-        for (auto it = hover.neighbors.begin(); it != hover.neighbors.end(); ++it) {
-            if (!it->bounce.scale || (!hit && !it->proxy))
-                continue;
-            const bool adjacent = it == after || it + 1 == after;
-            const bool inRange = dockDistance(hover.style->labels, pointer, it->left, it->width) < hover.style->radius / 2.;
-            if ((adjacent || inRange || (hit && it->button == hit->nativeHost)) &&
-                std::ranges::find(targets, it->bounce) == targets.end())
-                targets.push_back(it->bounce);
-        }
-    }
-    if (targets.empty()) {
-        hover.heldBounce.reset();
-        return true;
-    }
-    if (hover.heldBounce && hover.heldBounce->targets == targets)
-        return bool(hover.heldBounce->storyboard);
-    hover.heldBounce.reset();
-    auto hold = std::make_unique<DockBounceHold>();
-    hold->targets = targets;
-    try {
-        namespace A = M::Animation;
-        A::Storyboard board;
-        auto pin = [&](X::DependencyObject const& target, PCWSTR property, double value) {
-            A::DoubleAnimation animation;
-            animation.Duration(X::Duration{F::TimeSpan{}, X::DurationType::TimeSpan});
-            animation.To(value);
-            animation.FillBehavior(A::FillBehavior::HoldEnd);
-            A::Storyboard::SetTarget(animation, target);
-            A::Storyboard::SetTargetProperty(animation, property);
-            board.Children().Append(animation);
-        };
-        for (const auto& target : targets) {
-            pin(target.scale, L"ScaleX", 1.);
-            pin(target.scale, L"ScaleY", 1.);
-            pin(target.shift, L"Y", 0.);
-        }
-        board.Begin();
-        hold->storyboard = std::move(board);
-    } catch (const winrt::hresult_error&) {
-        // A disappearing presenter may already belong to a different XAML tree.
-    }
-    hover.heldBounce = std::move(hold);
-    return bool(hover.heldBounce->storyboard);
-}
-
-static void refreshFolderDockStyle(FolderDockHover& hover, double now) {
-    if (now < hover.nextStyle)
-        return;
-    hover.nextStyle = now + 1000.;
-    const bool wasActive = hover.style.has_value();
-    hover.style = folderDockStyle();
-    if (hover.style && !wasActive) {
-        hover.stillSince = now;
-        hover.nextGeometry = 0.;
-    } else if (!hover.style && wasActive) {
-        for (auto& [id, tile] : projection->tiles) {
-            clearFolderDock(tile);
-            tile.dockHost.reset();
-            tile.observedHostTransform = nullptr;
-        }
-        hover.heldBounce.reset();
-        hover.bounceTargets.clear();
-        hover.neighbors.clear();
-        hover.boundaries.clear();
-        hover.gaps.clear();
-        hover.intensity = 0.;
-        hover.nextGeometry = 0.;
-    }
-}
-
-static bool paintFolderDock(double now) {
-    auto& hover = projection->dock;
-    hover.nextWake = 0.;
-    if (hover.inside)
-        refreshFolderDockStyle(hover, now);
-    if (!hover.style || (!hover.inside && hover.gaps.empty() && hover.intensity == 0.))
-        return false;
-    const auto& style = *hover.style;
-    if (hover.gaps.empty() || now >= hover.nextGeometry ||
-        std::ranges::any_of(projection->tiles, [](const auto& entry) {
-            const auto& t = entry.second;
-            return t.nativeHost && t.nativeHost.RenderTransform() != t.observedHostTransform;
-        }))
-        sampleDockNeighbors(hover, now);
-    std::ranges::fill(hover.gaps, DockGap{});
-    const double step = std::clamp(now - hover.sampledAt, 0., 100.);
-    hover.sampledAt = now;
-    const bool focused = hover.inside && !projection->gesture.moved && !fileDragActive;
-    hover.intensity = std::clamp(
-        hover.intensity + (focused ? step : -step) / style.fadeMs, 0., 1.);
-    const double alpha = style.speed > 0 ? -std::expm1(-style.speed * step / 1000.) : 1.;
-    // Explorer can recenter the row while a stationary mouse is over it.
-    const double pointer = ui->frame.TransformToVisual(ui->overlay).TransformPoint(hover.framePoint).X;
-    ProjectedTile* bouncing = nullptr;
-    hover.boundaries.clear();
-    for (size_t i = 0; i < hover.neighbors.size(); ++i) {
-        auto& n = hover.neighbors[i];
-        const double scale = n.wave.ScaleX(), shift = n.direction * n.shift.X();
-        n.moving = std::abs(scale - 1.) > .0001 || std::abs(shift) > .01;
-        // Dock leaves a neutral transform on buttons it has stopped animating.
-        if (n.proxy && !n.moving)
-            continue;
-        const double half = (scale - 1.) * n.width * style.spacing / 2.;
-        n.before = shift - half;
-        n.after = shift + half;
-        hover.boundaries.push_back(i);
-    }
-    for (const auto& id : projection->order) {
-        auto& tile = projection->tiles.at(id);
-        tile.dockWidth = tile.face.Width();
-        if (focused && style.bounce && !bouncing && tile.button.IsPointerOver()) {
-            auto local = ui->frame.TransformToVisual(tile.button).TransformPoint(hover.framePoint);
-            if (local.X >= 0 && local.X < tile.dockWidth &&
-                local.Y >= 0 && local.Y < tile.button.ActualHeight())
-                bouncing = &tile;
-        }
-        tile.inheritsDock = tile.dockHost && hover.neighbors[*tile.dockHost].moving;
-        if (tile.inheritsDock)
-            continue;
-        tile.dockLeft = tile.translation.X() + C::Canvas::GetLeft(tile.face);
-        const double center = tile.dockLeft + tile.dockWidth / 2;
-        const double distance = dockDistance(style.labels, pointer, tile.dockLeft, tile.dockWidth);
-        const double growth = hover.intensity * folderDockGrowth(style, distance);
-        tile.dockScale = 1. + growth;
-        tile.dockGrowth = growth * tile.dockWidth * style.spacing;
-        auto boundary = std::ranges::lower_bound(hover.boundaries, center, {}, [&](size_t i) {
-            return hover.neighbors[i].center();
-        });
-        tile.dockGap = boundary - hover.boundaries.begin();
-        hover.gaps[tile.dockGap].extra += tile.dockGrowth;
-    }
-    bool active = hover.intensity != (focused ? 1. : 0.);
-    const bool localBounce = holdNativeDockBounce(hover, bouncing, focused, pointer) && bouncing;
-    const double pulse = localBounce ? dockPulse(style, now - hover.stillSince) : 0.;
-    const bool followRow = focused || (hover.intensity > 0. && !fileDragActive && !projection->gesture.moved);
-    for (const auto& id : projection->order) {
-        auto& tile = projection->tiles.at(id);
-        double rowX = 0.;
-        if (tile.inheritsDock) {
-            // The native host already supplies the wave and horizontal travel.
-            tile.waveScale = 1.;
-            tile.gapShift = 0.;
-        } else {
-            auto& gap = hover.gaps[tile.dockGap];
-            const auto* left = tile.dockGap ? &hover.neighbors[hover.boundaries[tile.dockGap - 1]] : nullptr;
-            const auto* right = tile.dockGap < hover.boundaries.size()
-                                ? &hover.neighbors[hover.boundaries[tile.dockGap]] : nullptr;
-            if (left && right && projection->start && projection->side != FolderPlacement::Normal) {
-                // Next to Start the folders form one side of its row. A remote
-                // widget on the other side must not pull the cells toward Start.
-                if (projection->side == FolderPlacement::LeftOfStart)
-                    left = nullptr;
-                else
-                    right = nullptr;
-            }
-            const double between = left && right ? right->left - left->left - left->width : 0.;
-            const double fraction = between > 0. ? std::clamp(
-                (tile.dockLeft + tile.dockWidth / 2. - left->left - left->width) / between, 0., 1.) : .5;
-            const double targetX = folderDockOffset(gap, tile.dockGrowth, left, right);
-            gap.used += tile.dockGrowth;
-            // The real row has already applied Dock's smoothing for this frame.
-            // Smooth only our contribution, then add the measured native motion.
-            rowX = !followRow ? 0. : left && right ? std::lerp(left->after, right->before, fraction)
-                              : left ? left->after : right ? right->before : 0.;
-            tile.gapShift = dockApproach(tile.gapShift, targetX, alpha, .02);
-            tile.waveScale = dockApproach(tile.waveScale, tile.dockScale, alpha, .0005);
-            active |= tile.gapShift != targetX || tile.waveScale != tile.dockScale;
-        }
-        const double wave = &tile == bouncing ? pulse : 0.;
-        const double scale = tile.waveScale * (1. + .05 * wave);
-        const double x = rowX + tile.gapShift;
-        const double y = style.vertical ? (style.mirror ? 4. : -4.) * wave : 0.;
-        const double oldScale = tile.dock ? tile.dock.ScaleX() : 1.;
-        const double oldX = tile.dock ? tile.dock.TranslateX() : 0.;
-        const double oldY = tile.dock ? tile.dock.TranslateY() : 0.;
-        active |= focused && std::abs(x - oldX) > .005;
-        if (scale == 1. && x == 0. && y == 0.) {
-            clearFolderDock(tile);
-            continue;
-        }
-        if (!tile.dock) {
-            tile.dock = M::CompositeTransform();
-            tile.face.RenderTransform(tile.dock);
-        }
-        F::Point pivot{style.labels && tile.dockWidth > 0 ? float(24. / tile.dockWidth) : .5f,
-                       !style.vertical ? .5f : style.mirror ? 0.f : 1.f};
-        if (tile.face.RenderTransformOrigin() != pivot)
-            tile.face.RenderTransformOrigin(pivot);
-        if (oldScale != scale) {
-            tile.dock.ScaleX(scale);
-            tile.dock.ScaleY(scale);
-        }
-        if (oldX != x)
-            tile.dock.TranslateX(x);
-        if (oldY != y)
-            tile.dock.TranslateY(y);
-    }
-    if (!hover.inside && !active) {
-        hover.neighbors.clear();
-        hover.boundaries.clear();
-        hover.gaps.clear();
-    }
-    if (!focused)
-        return active;
-    // Let Dock's native wave start even if its handler runs after ours.
-    if (active || now - hover.stillSince < 120.)
-        return true;
-    const double bounceAt = hover.stillSince + style.bounceDelay;
-    if (localBounce && now >= bounceAt)
-        return true;
-    // Layout or a native transform can change under a stationary pointer.
-    // Recheck occasionally while still, or in time for the first bounce.
-    hover.nextWake = std::min(hover.nextStyle, now + 250.);
-    if (localBounce)
-        hover.nextWake = std::min(hover.nextWake, bounceAt);
-    return false;
-}
-
-static bool paintProjection(double now, bool bindObservers, bool animateDock) {
+static bool paintProjection(double now, bool bindObservers) {
     if (projection->tiles.empty())
         return false;
     const bool left = projection->side == FolderPlacement::LeftOfStart;
@@ -13128,8 +12495,6 @@ static bool paintProjection(double now, bool bindObservers, bool animateDock) {
         }
         active |= t.x.active(now);
     }
-    if (animateDock)
-        active |= paintFolderDock(now);
     if (byStart) {
         if (bindObservers)
             watchDividerEdges(nearest->button, bool(nearest->nativeHost));
@@ -13139,73 +12504,23 @@ static bool paintProjection(double now, bool bindObservers, bool animateDock) {
     return changed || active || nativeDrag || now < projection->watchUntil;
 }
 static void watchPlacementMotion(double milliseconds) {
-    if (projection->tiles.empty() || (projection->rendering && milliseconds == 0))
+    if (stopping || ui->rootDetached || !controller || projection->tiles.empty() ||
+        (projection->frame && milliseconds == 0))
         return;
     projection->watchUntil =
         std::max(projection->watchUntil, motionTime() + milliseconds);
-    if (projection->rendering)
+    if (projection->frame)
         return;
-    cancelDockWake();
-    projection->dock.sampledAt = motionTime();
-    projection->frame = M::CompositionTarget::Rendering([](auto&&, auto&&) {
+    projection->frame = M::CompositionTarget::Rendering(winrt::auto_revoke, [](auto&&, auto&&) {
         try {
-            if (!stopping && !ui->rootDetached) {
-                if (paintProjection(motionTime(), true, true))
-                    return;
-                auto& dock = projection->dock;
-                if (dock.nextWake > 0. && controller) {
-                    const auto delay = UINT(std::max(1., std::ceil(dock.nextWake - motionTime())));
-                    if (!SetTimer(controller, kDockWakeTimer, delay, nullptr))
-                        return;
-                    dock.wakePending = true;
-                }
-            }
+            if (!stopping && !ui->rootDetached && paintProjection(motionTime()))
+                return;
         } catch (...) {
         }
         stopPlacementFrames();
     });
-    projection->rendering = true;
 }
 
-static void wakeFolderDockForFileDrag() noexcept {
-    if (stopping || ui->rootDetached || !projection->dock.inside || !projection->dock.style)
-        return;
-    // OLE can take pointer capture without another routed move. Start the
-    // fade or restore the hover immediately on either edge of a file drag.
-    try {
-        watchPlacementMotion();
-    } catch (...) {
-        Wh_Log(L"Folder hover update deferred during a file drag.");
-    }
-}
-
-static void trackFolderDock(I::PointerRoutedEventArgs const& e, bool exitingFrame = false) {
-    if (projection->tiles.empty() || !ui->overlay || ui->rootDetached ||
-        e.Pointer().PointerDeviceType() != W::Devices::Input::PointerDeviceType::Mouse)
-        return;
-    auto& hover = projection->dock;
-    const double now = motionTime();
-    const auto framePoint = e.GetCurrentPoint(ui->frame).Position();
-    const bool inside = !exitingFrame && framePoint.X >= 0 && framePoint.Y >= 0 &&
-                        framePoint.X < ui->frame.ActualWidth() && framePoint.Y < ui->frame.ActualHeight();
-    const bool changed = inside != hover.inside || (inside && framePoint != hover.framePoint);
-    const bool entered = inside && !hover.inside;
-    if (entered || (inside && std::abs(framePoint.X - hover.framePoint.X) > .5))
-        hover.stillSince = now;
-    if (!inside && hover.inside) {
-        hover.heldBounce.reset();
-        hover.bounceTargets.clear();
-    }
-    hover.inside = inside;
-    if (inside) {
-        hover.framePoint = framePoint;
-        if (entered)
-            hover.nextGeometry = 0.;
-        refreshFolderDockStyle(hover, now);
-    }
-    if (hover.style && (changed || (inside && !hover.wakePending)))
-        watchPlacementMotion();
-}
 static void beginFolderGesture(const wstring& id,
                                uint32_t pointer,
                                F::Point origin,
@@ -13241,40 +12556,38 @@ static bool containsFolderPoint(F::Rect r, F::Point point) {
 static std::optional<size_t> folderDropTarget(const NormalRow& row, size_t from, F::Point p) {
     if (row.previewGap && containsFolderPoint(row.previewSlot, p))
         return row.previewGap;
-    if (projection->dock.style) {
-        try {
-            // Query the native row underneath the dragged overlay. Magnification,
-            // translation and label widths all affect which half of an app is visible.
-            auto root = ui->repeater.XamlRoot();
-            auto content = root ? root.Content().try_as<X::UIElement>() : nullptr;
-            if (content) {
-                auto at = ui->overlay.TransformToVisual(content).TransformPoint(p);
-                for (auto hit : M::VisualTreeHelper::FindElementsInHostCoordinates(at, ui->repeater)) {
-                    auto button = hit.try_as<FrameworkElement>();
-                    if (!button)
-                        continue;
-                    auto key = winrt::get_abi(button);
-                    auto item = std::find_if(row.order.begin(), row.order.end(), [&](size_t i) {
-                        return winrt::get_abi(row.items[i].button) == key;
-                    });
-                    if (item == row.order.end())
-                        continue;
-                    const auto& target = row.items[*item];
-                    if (!target.app && target.folder.empty())
-                        return {};
-                    const size_t k = item - row.order.begin();
-                    if (k == from)
-                        return from;
-                    auto bounds = visibleButtonBounds(button);
-                    if (containsFolderPoint(bounds, p)) {
-                        const size_t gap = k + (p.X >= centerX(bounds));
-                        return gap - (from < gap);
-                    }
+    try {
+        // Query the native row underneath the dragged overlay. Magnification,
+        // translation and label widths all affect which half of an app is visible.
+        auto root = ui->repeater.XamlRoot();
+        auto content = root ? root.Content().try_as<X::UIElement>() : nullptr;
+        if (content) {
+            auto at = ui->overlay.TransformToVisual(content).TransformPoint(p);
+            for (auto hit : M::VisualTreeHelper::FindElementsInHostCoordinates(at, ui->repeater)) {
+                auto button = hit.try_as<FrameworkElement>();
+                if (!button)
+                    continue;
+                auto key = winrt::get_abi(button);
+                auto item = std::find_if(row.order.begin(), row.order.end(), [&](size_t i) {
+                    return winrt::get_abi(row.items[i].button) == key;
+                });
+                if (item == row.order.end())
+                    continue;
+                const auto& target = row.items[*item];
+                if (!target.app && target.folder.empty())
+                    return {};
+                const size_t k = item - row.order.begin();
+                if (k == from)
+                    return from;
+                auto bounds = visibleButtonBounds(button);
+                if (containsFolderPoint(bounds, p)) {
+                    const size_t gap = k + (p.X >= centerX(bounds));
+                    return gap - (from < gap);
                 }
             }
-        } catch (const winrt::hresult_error&) {
-            // Explorer may replace a presenter between the hit test and the release.
         }
+    } catch (const winrt::hresult_error&) {
+        // Explorer may replace a presenter between the hit test and the release.
     }
     return normalDropGap(row, from, p);
 }
@@ -13311,7 +12624,6 @@ static void showNormalOrder(const std::vector<size_t>& order, bool commit, doubl
     }
     if (commit)
         row.order = order;
-    projection->dock.nextGeometry = 0.;
 }
 static void moveFolderGesture(uint32_t pointer, F::Point point) {
     auto& g = projection->gesture;
@@ -13451,7 +12763,6 @@ static bool placeProjectedTile(Tile& tile, F::Rect rect, F::Rect content,
         t.layer.RenderTransform(t.translation);
         t.translation.X(rect.X);
         C::Canvas::SetLeft(t.layer, 0);
-        projection->dock.nextGeometry = 0;
     }
     const bool moved = rect != t.slot;
     t.slot = rect;
@@ -13459,10 +12770,7 @@ static bool placeProjectedTile(Tile& tile, F::Rect rect, F::Rect content,
     reparent(t.layer, ui->overlay);
     const bool hostChanged = t.nativeHost != host;
     if (hostChanged) {
-        clearFolderDock(t);
         t.nativeHost = host;
-        t.inheritsDock = false;
-        projection->dock.nextGeometry = 0;
         projection->rebindDivider = true;
     }
     followNativeMotion(tile, host);
@@ -13503,7 +12811,7 @@ static void settleProjectedTiles(double now, bool animate) {
 }
 static FrameworkElement normalMoveOwner(const BarSlot& slot) {
     // A repeater child can contain the whole app list. Move the dedicated
-    // presenter, keeping the native button, its hit target and Dock together.
+    // presenter so that the native button and its hit target stay together.
     auto owner = slot.normalButton;
     const double width = owner.ActualWidth();
     while (owner != slot.element) {
@@ -13546,7 +12854,7 @@ static bool positionNormalRow(const AppRow& appRow,
         auto parent = M::VisualTreeHelper::GetParent(item.mover).as<FrameworkElement>();
         auto [scale, added] = parentScales.try_emplace(winrt::get_abi(parent));
         if (added) {
-            const bool insidePresenter = slot.dockPresenter && parent != ui->repeater;
+            const bool insidePresenter = slot.transformedPresenter && parent != ui->repeater;
             auto map = insidePresenter ? parent.TransformToVisual(slot.element) : parent.TransformToVisual(ui->overlay);
             double unit = map.TransformPoint({1, 0}).X - map.TransformPoint({0, 0}).X;
             if (insidePresenter && (layoutMirrors(slot.element, ui->repeater) != appRow.space.mirrored))
@@ -13627,7 +12935,7 @@ static bool positionNormalRow(const AppRow& appRow,
     }
     projection->normal = std::move(row);
     settleProjectedTiles(now, animate);
-    if (paintProjection(now) || (moved && projection->dock.style))
+    if (paintProjection(now) || moved)
         watchPlacementMotion();
     proxies = std::move(used);
     return true;
@@ -13958,7 +13266,7 @@ static bool placeLooseFolders(const AppRow& row, const std::vector<Tile*>& loose
         moved |= placeProjectedTile(*loose[i], rect, content, nullptr);
     }
     settleProjectedTiles(now, animateReorder);
-    if (paintProjection(now) || (moved && projection->dock.style))
+    if (paintProjection(now) || moved)
         watchPlacementMotion();
     return true;
 }
@@ -14485,11 +13793,7 @@ static void watchFrame() {
             duringCleanup(cancelTaskbarPreview);
         projection->nativePress.reset();
         projection->nativeDragging = false;
-        cancelDockWake();
         stopPlacementFrames();
-        for (auto& [id, tile] : projection->tiles)
-            duringCleanup([&] { clearFolderDock(tile); });
-        projection->dock = {};
     };
     auto load = [](auto const& sender, auto const&) {
         if (!stopping && ui && (sender == ui->root || sender == ui->repeater))
@@ -14529,28 +13833,6 @@ static void watchFrame() {
         ui->frameOff.push_back(
             [root, event, boxed] { root.RemoveHandler(event, boxed); });
     };
-    auto frame = ui->frame;
-    for (bool exit : {false, true}) {
-        auto event = exit ? X::UIElement::PointerExitedEvent() : X::UIElement::PointerEnteredEvent();
-        auto handler = winrt::box_value(I::PointerEventHandler(
-            [exit](F::IInspectable const&, I::PointerRoutedEventArgs const& e) {
-                if (stopping || projection->tiles.empty())
-                    return;
-                duringCleanup([&] {
-                    // Enter/exit can also come from a child moving under a stationary mouse.
-                    bool leftFrame = false;
-                    if (exit) {
-                        POINT p{};
-                        leftFrame = GetCursorPos(&p)
-                            ? GetAncestor(WindowFromPoint(p), GA_ROOT) != ui->primary
-                            : e.OriginalSource() == ui->frame;
-                    }
-                    trackFolderDock(e, leftFrame);
-                });
-            }));
-        frame.AddHandler(event, handler, true);
-        ui->frameOff.push_back([frame, event, handler] { frame.RemoveHandler(event, handler); });
-    }
     attach(X::UIElement::PointerPressedEvent(),
            [](F::IInspectable const&, I::PointerRoutedEventArgs const& e) {
                try {
@@ -14594,7 +13876,6 @@ static void watchFrame() {
                try {
                     if (stopping)
                         return;
-                    trackFolderDock(e);
                     if (ui->drag.app.empty() && projection->gesture.id.empty() &&
                         !projection->nativePress)
                        return;
@@ -14949,6 +14230,7 @@ static LRESULT CALLBACK controlProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (msg == WM_DESTROY) {
+            stopPlacementFrames();
             previewTimerPending = false;
             stopExitFrames();
             return 0;
@@ -14966,15 +14248,11 @@ static LRESULT CALLBACK controlProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     releaseTaskbarState();
                 }
             } finish{h};
+            stopPlacementFrames();  // Revoke on the XAML thread before any other teardown.
             duringCleanup(destroyPanel);
             while (!exports->empty())
                 duringCleanup([] { finishExport(exports->back().get(), false); });
             duringCleanup(clearView);
-            duringCleanup([] {
-                if (!locked && pinRegistration.state() == ModRegistrationState::RemovedOrDisabled &&
-                    !unpinSavedFolders())
-                    Wh_Log(L"Explorer kept a folder pin. Use Unpin from taskbar to remove it.");
-            });
             return 0;
         }
         if (stopping)
@@ -15061,15 +14339,6 @@ static LRESULT CALLBACK controlProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == kBackgroundMenuTimer) {
                 if (ui->backgroundMenu)
                     checkBackgroundMenu(ui->backgroundMenu->request);
-                return 0;
-            }
-            if (wp == kDockWakeTimer) {
-                auto& dock = projection->dock;
-                if (dock.wakePending) {
-                    cancelDockWake();
-                    if (!ui->rootDetached && dock.inside && dock.style)
-                        watchPlacementMotion();
-                }
                 return 0;
             }
             if (wp == kLayoutTimer) {
@@ -15831,12 +15100,6 @@ static int WINAPI frameMove(void* self, void* args) {
             if (!ui->root || ui->rootDetached || discoverFrameFromInput) {
                 auto frame = fromAbi(self);
                 ensureFrame(frame);
-                if (args && frame && ui->frame == frame && !projection->tiles.empty()) {
-                    I::PointerRoutedEventArgs pointer{nullptr};
-                    if (SUCCEEDED(static_cast<IUnknown*>(args)->QueryInterface(
-                            winrt::guid_of<I::PointerRoutedEventArgs>(), winrt::put_abi(pointer))))
-                        trackFolderDock(pointer);
-                }
             }
         } catch (...) {
         }
