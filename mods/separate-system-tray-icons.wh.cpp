@@ -1314,11 +1314,20 @@ static void ExecuteActionWorker(std::wstring const& action) {
         StartsWithCI(action, L"ms-availablenetworks:") ||
         StartsWithCI(action, L"ms-actioncenter:")) {
         const bool flyout = !StartsWithCI(action, L"ms-settings:");
-        if (flyout) Wh_Log(L"Dispatching shell flyout URI");
-        auto result = ShellExecuteW(nullptr, L"open", action.c_str(), nullptr,
-                                    nullptr, SW_SHOWNORMAL);
-        if (flyout) Wh_Log(L"Shell flyout URI dispatch returned %Id",
-                           reinterpret_cast<INT_PTR>(result));
+        if (flyout) {
+            // A missing protocol handler must not open the app-selection UI.
+            SHELLEXECUTEINFOW info{sizeof(info)};
+            info.fMask = SEE_MASK_FLAG_NO_UI;
+            info.lpVerb = L"open";
+            info.lpFile = action.c_str();
+            info.nShow = SW_SHOWNORMAL;
+            const BOOL result = ShellExecuteExW(&info);
+            Wh_Log(L"Shell flyout URI dispatch: success=%d error=%lu",
+                   result, result ? ERROR_SUCCESS : GetLastError());
+        } else {
+            ShellExecuteW(nullptr, L"open", action.c_str(), nullptr,
+                          nullptr, SW_SHOWNORMAL);
+        }
         return;
     }
     if (StartsWithCI(action, L"cmd:")) {
@@ -1404,7 +1413,10 @@ static void LaunchUri(PCWSTR uri, std::function<void()> launched = {}) {
 // The probe never launches a URI and never runs on Explorer's UI thread.
 static std::atomic<PCWSTR> g_bluetoothFlyoutUri{L"ms-actioncenter:controlcenter/bluetooth"};
 static std::atomic<PCWSTR> g_soundOutputFlyoutUri{L"ms-actioncenter:controlcenter/volume"};
-static std::atomic<PCWSTR> g_controlCenterFlyoutUri{nullptr};
+static std::atomic<PCWSTR> g_castFlyoutUri{L"ms-actioncenter:controlcenter/cast"};
+// Pending/Unknown means try the URI without error UI. Only confirmed absence
+// disables it, so an early click or transient probe failure isn't lost.
+static std::atomic<PCWSTR> g_controlCenterFlyoutUri{L"ms-controlcenter:"};
 
 static winrt::Windows::System::LaunchQuerySupportStatus QueryFlyoutUriSupport(PCWSTR uri) {
     using namespace winrt::Windows::System;
@@ -1448,12 +1460,14 @@ static void ResolveFlyoutUrisAsync() {
     HANDLE worker = StartOwnedWorker([] {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         struct ApartmentCleanup { ~ApartmentCleanup() { winrt::uninit_apartment(); } } cleanup;
-        // Control Center has no confirmed older-Windows URI. Probe first so
-        // default Control Center actions cannot open the app-selection dialog.
+        // Control Center has no confirmed older-Windows URI. A negative probe
+        // suppresses it; inconclusive results retain the no-UI launch attempt.
         const auto controlCenterSupport = QueryFlyoutUriSupport(L"ms-controlcenter:");
         if (g_unloading) return;
-        if (controlCenterSupport == winrt::Windows::System::LaunchQuerySupportStatus::Available)
-            g_controlCenterFlyoutUri = L"ms-controlcenter:";
+        using Status = winrt::Windows::System::LaunchQuerySupportStatus;
+        if (controlCenterSupport == Status::NotSupported ||
+            controlCenterSupport == Status::AppNotInstalled)
+            g_controlCenterFlyoutUri = nullptr;
         Wh_Log(L"Control Center URI support: %d", static_cast<int>(controlCenterSupport));
         ResolveFlyoutUri(g_bluetoothFlyoutUri, L"ms-controlcenter:bluetooth",
                          L"ms-actioncenter:controlcenter/bluetooth");
@@ -1461,6 +1475,9 @@ static void ResolveFlyoutUrisAsync() {
             ResolveFlyoutUri(g_soundOutputFlyoutUri,
                              L"ms-actioncenter:controlcenter/volume",
                              L"ms-controlcenter:volume");
+        if (!g_unloading)
+            ResolveFlyoutUri(g_castFlyoutUri, L"ms-controlcenter:cast",
+                             L"ms-actioncenter:controlcenter/cast");
     });
     if (worker) CloseHandle(worker);
 }
@@ -1480,7 +1497,7 @@ static void OpenControlCenter(std::function<void()> launched = {}) {
     if (PCWSTR uri = g_controlCenterFlyoutUri.load()) {
         LaunchUri(uri, std::move(launched));
     } else {
-        Wh_Log(L"Control Center URI unavailable or still being checked. "
+        Wh_Log(L"Control Center URI unavailable. "
                L"On older Windows, assign the custom action key:Win+A.");
     }
 }
@@ -6954,7 +6971,7 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
     } else if (kind == ButtonKind::Project) {
         ExecuteAction(L"key:Win+P", std::move(launched));
     } else if (kind == ButtonKind::Cast) {
-        LaunchUri(L"ms-controlcenter:cast", std::move(launched));
+        LaunchCachedFlyoutUri(g_castFlyoutUri, std::move(launched));
     } else if (kind == ButtonKind::QuickSettings) {
         if (_wcsicmp(g_settings.controlCenterAction.c_str(), L"ms-controlcenter:") == 0)
             OpenControlCenter(std::move(launched));
