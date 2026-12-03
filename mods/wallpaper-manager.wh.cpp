@@ -1070,11 +1070,10 @@ void LoadConfig() {
     const std::wstring cp = GetSettingString(L"cutoutModelPath");
     const bool ug = Wh_GetIntSetting(L"cutoutUseGpu") != 0;
     const bool adl = Wh_GetIntSetting(L"allowModelDownload") != 0;
-    AcquireSRWLockExclusive(&g_modelCfg.lock);
+    SrwExclusiveGuard modelGuard(&g_modelCfg.lock);
     g_modelCfg.modelPath = cp;
     g_modelCfg.useGpu = ug;
     g_modelCfg.allowDownload = adl;
-    ReleaseSRWLockExclusive(&g_modelCfg.lock);
   }
   g_cfg.hotkeys[ActionPicker] = GetSettingString(L"hotkeys.hotkeyPicker");
   g_cfg.hotkeys[ActionNext] = GetSettingString(L"hotkeys.hotkeyNext");
@@ -7870,6 +7869,10 @@ bool FindDesktopHost(HWND *outParent, HWND *outInsertAfter, HWND *outDefView,
     } fdd{};
     EnumWindows(
         [](HWND w, LPARAM lp) -> BOOL {
+          DWORD pid = 0;
+          if (!GetWindowThreadProcessId(w, &pid) || pid != GetCurrentProcessId()) {
+            return TRUE;
+          }
           auto *d = (FindDefData *)lp;
           HWND dv = FindWindowExW(w, nullptr, L"SHELLDLL_DefView", nullptr);
           if (dv) {
@@ -13157,26 +13160,26 @@ void PrewarmCenteredWallpaper() {
   if (path.empty() || !InkSubjectFor(path).empty()) {
     return;
   }
-  AcquireSRWLockExclusive(&g_prewarm.lock);
-  const bool monChanged =
-      !EqualRect(&g_prewarm.lastScheduledMonitor, &g_car.monitor);
-  if (monChanged) {
-    g_prewarm.donePaths.clear();
+  {
+    SrwExclusiveGuard prewarmGuard(&g_prewarm.lock);
+    const bool monChanged =
+        !EqualRect(&g_prewarm.lastScheduledMonitor, &g_car.monitor);
+    if (monChanged) {
+      g_prewarm.donePaths.clear();
+    }
+    const bool alreadyDone =
+        !monChanged &&
+        (path == g_prewarm.lastScheduledPath ||
+         std::find(g_prewarm.donePaths.begin(), g_prewarm.donePaths.end(),
+                   path) != g_prewarm.donePaths.end());
+    if (alreadyDone) {
+      return;
+    }
+    g_prewarm.path = path;
+    g_prewarm.lastScheduledPath = path;
+    g_prewarm.monitor = g_car.monitor;
+    g_prewarm.lastScheduledMonitor = g_car.monitor;
   }
-  const bool alreadyDone =
-      !monChanged &&
-      (path == g_prewarm.lastScheduledPath ||
-       std::find(g_prewarm.donePaths.begin(), g_prewarm.donePaths.end(),
-                 path) != g_prewarm.donePaths.end());
-  if (alreadyDone) {
-    ReleaseSRWLockExclusive(&g_prewarm.lock);
-    return;
-  }
-  g_prewarm.path = path;
-  g_prewarm.lastScheduledPath = path;
-  g_prewarm.monitor = g_car.monitor;
-  g_prewarm.lastScheduledMonitor = g_car.monitor;
-  ReleaseSRWLockExclusive(&g_prewarm.lock);
   g_prewarm.gen++;
   if (!g_prewarm.active.exchange(true)) {
     if (!g_trackedThreads.Spawn(PrewarmSubjectThreadProc, nullptr)) {
@@ -18658,10 +18661,17 @@ static void LockApp_UpdateSyncTimer(HWND hwnd) {
     SrwSharedGuard guard(&g_lockState.lock);
     hasSess = (g_lockState.session != nullptr);
   }
+  bool needSession = false;
+  if (!hasSess && g_liveEnabled.load() && !IsLockScreenPausedByState()) {
+    const LockScreenLiveMeta meta = ReadLockScreenLiveMeta();
+    needSession =
+        (meta.rev > 0 && !meta.mediaPath.empty() &&
+         GetFileAttributesW(meta.mediaPath.c_str()) != INVALID_FILE_ATTRIBUTES);
+  }
   const bool needRetry = !g_unloading && !g_lockState.sessionUnlocked.load() &&
                          !g_lockState.displayOff.load() &&
                          (!g_lockState.hasPanel.load() ||
-                          !LockApp_IsCoreVisible(hwnd) || !hasSess);
+                          !LockApp_IsCoreVisible(hwnd) || needSession);
   if (needRetry) {
     SetTimer(hwnd, kLockSyncTimer, 250, nullptr);
   } else {
@@ -18953,8 +18963,8 @@ static void LockApp_AttachFoundPanelOnUiThread(IInspectable *parentInsp,
         ComPtr<IUnknown> uOld, uFound;
         if (SUCCEEDED(curInsp.As(&uOld)) &&
             SUCCEEDED(existingScInsp.As(&uFound)) &&
-            uOld.Get() == uFound.Get() &&
-            g_lockState.panelIsPassword.load() == isPassword) {
+            uOld.Get() == uFound.Get()) {
+          g_lockState.panelIsPassword = isPassword;
           return;
         }
       }
