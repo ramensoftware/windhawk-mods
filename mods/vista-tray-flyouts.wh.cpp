@@ -6,7 +6,7 @@
 // @author          chartersamster
 // @github          https://github.com/notalocalmoderator
 // @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi
+// @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -32,9 +32,6 @@ This mod replicates this functionality.
 
 ![Calendar flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png)
 
-## Known issues
-When hovering over the clock, you may see the original date tooltip while the recreated one is shown. This also may occur if you have more than one clock. 
-
 ## Notes
 
 * **Display language:** On Windows 11 the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three *icon keywords* settings so they match the accessibility names in your display language (for example `netzwerk` and `akku` on German Windows). The clock flyout does not depend on the language.
@@ -44,6 +41,7 @@ When hovering over the clock, you may see the original date tooltip while the re
 ## Credits
 * Don't be mad, but some of the code is written by **Anthropic Claude** (Yes, this AI was in this work, I don't have some knowledge of writing C++ code yet)
 * **Microsoft** for Windows Vista and its icons of course
+* **gilnett**'s [Hide Taskbar Tooltips](https://windhawk.net/mods/hide-taskbar-tooltips) mod, for the approach to suppressing the native tooltips of the Windows 11 taskbar
 */
 // ==/WindhawkModReadme==
 
@@ -98,12 +96,20 @@ When hovering over the clock, you may see the original date tooltip while the re
 #include <propsys.h>
 #include <propidl.h>
 #include <wincodec.h>
+#include <inspectable.h>
+#include <roapi.h>
+#include <winstring.h>
+#include <wrl/client.h>
+#include <wrl/wrappers/corewrappers.h>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <cwctype>
 #include <string>
 #include <vector>
+
+using Microsoft::WRL::ComPtr;
+using Microsoft::WRL::Wrappers::HStringReference;
 
 // ---------------------------------------------------------------------------
 // Embedded Vista icons (PNG, base64). Extracted from pnidui.dll (network),
@@ -2087,6 +2093,136 @@ static bool SameTarget(const Target& a, const Target& b) {
            a.rect.right == b.rect.right && a.rect.bottom == b.rect.bottom;
 }
 
+// ---------------------------------------------------------------------------
+// Windows 11 native tooltips (XAML ToolTip)
+// ---------------------------------------------------------------------------
+// The Windows 11 taskbar doesn't use tooltips_class32 windows. Its tooltips are XAML ToolTip
+// objects that open an Xaml_WindowedPopupClass window, so the SetWindowPos / ShowWindow hooks
+// further down never see them. Instead ToolTip::put_IsOpen is hooked and refuses to open a
+// tooltip while the cursor rests on one of our icons. The function is found through the vtable of
+// a ToolTip created on the taskbar's UI thread, the approach of the hide-taskbar-tooltips mod.
+
+static const GUID kIidToolTip =
+    {0x7DE5D75F, 0x4415, 0x429F, {0xB5, 0x23, 0x69, 0x9B, 0xDB, 0x8C, 0x30, 0xDB}};
+static const GUID kIidToolTipFactory =
+    {0x89839403, 0xB538, 0x49E3, {0xA4, 0x30, 0x3A, 0xC0, 0x37, 0xDC, 0x6F, 0xE0}};
+
+// Windows.UI.Xaml.Controls.IToolTip: after the six IInspectable slots come get/put
+// HorizontalOffset and get/put IsOpen, so put_IsOpen is slot 9.
+static const int kToolTipPutIsOpenSlot = 9;
+
+struct IToolTipFactoryAbi : public IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE CreateInstance(IInspectable* baseInterface, IInspectable** innerInterface,
+                                                     IInspectable** value) = 0;
+};
+
+typedef HRESULT(__stdcall* ToolTipPutIsOpen_t)(void* pThis, boolean value);
+static ToolTipPutIsOpen_t ToolTipPutIsOpen_Original = nullptr;
+static volatile LONG g_xamlHookDone = 0;
+
+static HRESULT __stdcall ToolTipPutIsOpen_Hook(void* pThis, boolean value) {
+    if (value && g_suppress) return S_OK;  // keep the native tooltip from opening
+    return ToolTipPutIsOpen_Original ? ToolTipPutIsOpen_Original(pThis, value) : S_OK;
+}
+
+static bool IsWindows11OrGreater() {
+    OSVERSIONINFOEXW osvi = {};
+    osvi.dwOSVersionInfoSize = sizeof(osvi);
+    osvi.dwBuildNumber = 22000;
+    DWORDLONG mask = VerSetConditionMask(0, VER_BUILDNUMBER, VER_GREATER_EQUAL);
+    return VerifyVersionInfoW(&osvi, VER_BUILDNUMBER, mask) != FALSE;
+}
+
+// Runs a function on the thread that owns a window: a WH_CALLWNDPROC hook is installed on that
+// thread and a registered message is sent to the window, so the hook sees it on the right thread.
+typedef void(WINAPI* RunFromWindowThreadProc_t)(void* param);
+
+struct RunFromWindowThreadParam {
+    RunFromWindowThreadProc_t proc;
+    void* procParam;
+};
+
+static UINT GetRunFromWindowThreadMessage() {
+    static const UINT message = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+    return message;
+}
+
+static LRESULT CALLBACK RunFromWindowThreadHook(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode == HC_ACTION) {
+        const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        if (cwp->message == GetRunFromWindowThreadMessage()) {
+            auto* param = reinterpret_cast<RunFromWindowThreadParam*>(cwp->lParam);
+            if (param && param->proc) param->proc(param->procParam);
+        }
+    }
+    return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
+static bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, void* procParam) {
+    DWORD threadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (!threadId) return false;
+    if (threadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunFromWindowThreadHook, nullptr, threadId);
+    if (!hook) return false;
+    RunFromWindowThreadParam param = {proc, procParam};
+    // No timeout on purpose: the hook procedure must not outlive this stack frame or the mod.
+    SendMessageW(hWnd, GetRunFromWindowThreadMessage(), 0, reinterpret_cast<LPARAM>(&param));
+    UnhookWindowsHookEx(hook);
+    return true;
+}
+
+// Runs on the taskbar's UI thread.
+static void WINAPI HookXamlToolTipOnUiThread(void*) {
+    if (g_xamlHookDone) return;
+
+    ComPtr<IToolTipFactoryAbi> factory;
+    if (FAILED(RoGetActivationFactory(HStringReference(L"Windows.UI.Xaml.Controls.ToolTip").Get(),
+                                      kIidToolTipFactory, &factory)) ||
+        !factory)
+        return;
+
+    ComPtr<IInspectable> inner, instance;
+    if (FAILED(factory->CreateInstance(nullptr, &inner, &instance)) || !instance) return;
+
+    ComPtr<IUnknown> toolTip;
+    if (FAILED(instance->QueryInterface(kIidToolTip, &toolTip)) || !toolTip) return;
+
+    void** vtable = *reinterpret_cast<void***>(toolTip.Get());
+    if (!vtable || !vtable[kToolTipPutIsOpenSlot]) return;
+    auto target = reinterpret_cast<ToolTipPutIsOpen_t>(vtable[kToolTipPutIsOpenSlot]);
+
+    if (!WindhawkUtils::SetFunctionHook(target, ToolTipPutIsOpen_Hook, &ToolTipPutIsOpen_Original)) {
+        Wh_Log(L"Failed to hook ToolTip::put_IsOpen");
+        return;
+    }
+    Wh_ApplyHookOperations();
+    InterlockedExchange(&g_xamlHookDone, 1);
+    Wh_Log(L"Hooked ToolTip::put_IsOpen");
+}
+
+// The taskbar's XAML may not be ready right after Explorer starts, so a failed attempt is retried
+// a few times.
+static const int kXamlHookMaxTries = 12;
+static const DWORD kXamlHookRetryMs = 5000;
+static bool g_xamlHookEnabled = false;  // Windows 11 only
+static int g_xamlHookTries = 0;
+static DWORD g_xamlHookLastTry = 0;
+
+static void TryHookXamlToolTips(HWND tray) {
+    if (!g_xamlHookEnabled || g_xamlHookDone || g_xamlHookTries >= kXamlHookMaxTries) return;
+    DWORD now = GetTickCount();
+    if (g_xamlHookTries > 0 && now - g_xamlHookLastTry < kXamlHookRetryMs) return;
+    g_xamlHookTries++;
+    g_xamlHookLastTry = now;
+    if (!RunFromWindowThread(tray, HookXamlToolTipOnUiThread, nullptr))
+        Wh_Log(L"Couldn't run the ToolTip hook on the taskbar thread");
+    if (!g_xamlHookDone && g_xamlHookTries >= kXamlHookMaxTries)
+        Wh_Log(L"Giving up on hooking XAML tooltips");
+}
+
 // Fast ticks are only needed while the cursor is over the taskbar or a flyout is visible or
 // fading; the rest of the time a slow tick is enough to notice the cursor entering the taskbar.
 // SetTimer with an existing ID replaces that timer.
@@ -2112,6 +2248,8 @@ static void OnTimerTick(bool& overTaskbar) {
     DWORD pid = 0;
     GetWindowThreadProcessId(tray, &pid);
     if (pid != GetCurrentProcessId()) return;  // another explorer.exe process
+
+    TryHookXamlToolTips(tray);
 
     POINT pt;
     GetCursorPos(&pt);
@@ -2203,6 +2341,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 static DWORD WINAPI ThreadProc(LPVOID) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    g_xamlHookEnabled = IsWindows11OrGreater();
     InitAssets();
     LoadSettings();
 
@@ -2248,7 +2387,8 @@ static DWORD WINAPI ThreadProc(LPVOID) {
 }
 
 // ---------------------------------------------------------------------------
-// Native tooltip suppression
+// Native tooltip suppression (classic tooltips_class32 windows; the Windows 11 XAML tooltips
+// are handled by the ToolTip::put_IsOpen hook above)
 // ---------------------------------------------------------------------------
 
 typedef decltype(&SetWindowPos) SetWindowPos_t;
