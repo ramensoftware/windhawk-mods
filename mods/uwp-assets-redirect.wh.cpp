@@ -670,6 +670,15 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
             return false;
         }
 
+        for (DWORD i = 0; old_permissions && i < old_permissions->AceCount; i++) {
+            ACCESS_ALLOWED_ACE* ace;
+            if (GetAce(old_permissions, i, (LPVOID*) &ace) && ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE && !(ace->Header.AceFlags & INHERITED_ACE) && EqualSid(&ace->SidStart, sid)) {
+                // Already inherited, skip the file
+                LocalFree(security_descriptor);
+                return true;
+            }
+        }
+
         EXPLICIT_ACCESSW rule = {
             .grfAccessPermissions = g_permission_access_mask,
             .grfAccessMode = GRANT_ACCESS,
