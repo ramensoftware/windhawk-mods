@@ -731,6 +731,10 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
 
     const auto remove_permission = [](const std::wstring path, PSID sid) -> BOOL {
 
+        if (!sid) {
+            return false;
+        }
+
         PACL old_permissions = nullptr;
         PSECURITY_DESCRIPTOR security_descriptor = nullptr;
 
@@ -745,64 +749,42 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
             &security_descriptor
         );
 
-        if (result != ERROR_SUCCESS || !old_permissions) {
+        if (result != ERROR_SUCCESS) {
             return false;
         }
 
-        std::vector<EXPLICIT_ACCESSW> keep_rules;
-
-        for (DWORD i = 0; i < old_permissions->AceCount; i++) {
-
-            LPVOID ace = nullptr;
-
-            if (!GetAce(old_permissions, i, &ace)) {
-                continue;
+        if (!old_permissions) {
+            if (security_descriptor) {
+                LocalFree(security_descriptor);
             }
-
-            ACE_HEADER* header = (ACE_HEADER*) ace;
-
-            if (header->AceType != ACCESS_ALLOWED_ACE_TYPE) {
-                continue;
-            }
-
-            ACCESS_ALLOWED_ACE* allowed = (ACCESS_ALLOWED_ACE*) ace;
-            PSID ace_sid = &allowed->SidStart;
-
-            // Removes the previously added permission
-            if (EqualSid(ace_sid, sid)) {
-                continue;
-            }
-
-            EXPLICIT_ACCESSW rule = {
-                .grfAccessPermissions = allowed->Mask,
-                .grfAccessMode = GRANT_ACCESS,
-                .grfInheritance = header->AceFlags,
-                .Trustee = {
-                    .TrusteeForm = TRUSTEE_IS_SID,
-                    .TrusteeType = TRUSTEE_IS_UNKNOWN,
-                    .ptstrName = (LPWSTR) ace_sid
-                }
-            };
-
-            keep_rules.push_back(rule);
-
+            return true;
         }
+
+        EXPLICIT_ACCESSW rule = {
+            .grfAccessPermissions = 0,
+            .grfAccessMode = REVOKE_ACCESS,
+            .grfInheritance = NO_INHERITANCE,
+            .Trustee = {
+                .TrusteeForm = TRUSTEE_IS_SID,
+                .TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP,
+                .ptstrName = (LPWSTR) sid
+            }
+        };
 
         PACL new_permissions = nullptr;
 
-        if (!keep_rules.empty()) {
-            result = SetEntriesInAclW(
-                (ULONG )keep_rules.size(),
-                keep_rules.data(),
-                nullptr,
-                &new_permissions
-            );
-            if (result != ERROR_SUCCESS) {
-                if (security_descriptor) {
-                    LocalFree(security_descriptor);
-                }
-                return false;
+        result = SetEntriesInAclW(
+            1,
+            &rule,
+            old_permissions,
+            &new_permissions
+        );
+
+        if (result != ERROR_SUCCESS) {
+            if (security_descriptor) {
+                LocalFree(security_descriptor);
             }
+            return false;
         }
 
         result = SetNamedSecurityInfoW(
