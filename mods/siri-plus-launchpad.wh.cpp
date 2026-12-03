@@ -288,7 +288,7 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 - **Hey Siri** listens with Windows' offline recognizer on this PC; nothing is sent until the phrase is heard. Once it is, what is said in the same breath (*Hey Siri, open Spotify*) goes to your AI service right away, with no click; with *Hey Siri: sensitivity → High*, also after a phrase the recognizer only half heard.
 - **Test voice and microphone** records 4 seconds on this PC only to measure the level (never saved or sent).
 - Files of your own (the conversations, the timers, the AI key, pictures dragged out) are kept in a folder for your Windows user only, inside the mod's storage folder (`Users\<your user's SID>`): other accounts of the PC can't open it.
-- Timers and reminders are kept in `Reminders.txt` there. To show its notifications under its own name, the mod gives Windows the name "Siri Plus Launchpad" (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\Windhawk.SiriPlusLaunchpad`, as any desktop app that shows notifications; removed when the mod is turned off, and when the launcher starts if Explorer closed without removing it); the timer pill's place is kept in the mod's settings.
+- Timers and reminders are kept in `Reminders.txt` there. To show its notifications under its own name, the mod gives Windows the name "Siri Plus Launchpad" (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\Windhawk.SiriPlusLaunchpad`, as any desktop app that shows notifications; a volatile key, so Windows itself drops it at sign-out; also removed when the mod is turned off and when the launcher starts); the timer pill's place is kept in the mod's settings.
 - Conversations are kept in `Chats.txt` there (never when anonymous or with *Conversations: keep them on this PC* off); the × in the side list deletes one. Your AI key is kept encrypted for your Windows user (`AiKey.bin`): never in a log or a backup. Paste it in the mod's panel; one typed in Windhawk's settings is moved there, and Windhawk's field can then be cleared.
 - Its own files (icons restored from a backup, the colors found for the gallery's images) are kept in the mod's storage folder, which Windhawk removes together with the mod. The gallery's images are only read from the folder you choose; backups are written only where you choose. **Create desktop shortcut** adds a shortcut to your desktop only when you pick it, and never replaces a file already there.
 - The clipboard history lives in memory only (pictures compressed) and is never written to disk. A picture you drag out is saved as a PNG in your user's folder (`Pictures`), one file per picture, so it can be dropped as a file; that folder is emptied when the launcher starts and when the mod is turned off.
@@ -11515,17 +11515,28 @@ std::wstring Escape(const std::wstring& t) {
     }
     return o;
 }
-// The mod's name for Windows' notifications (once a run)
+// The mod's name for Windows' notifications (once a run). The key is volatile: Windows drops it at sign-out even if
+// the mod never gets to remove it. Its parent stays non-volatile (other apps keep lasting entries under it, which a
+// volatile parent wouldn't allow); a parent this run created is removed with the key if nothing else is in it
 bool g_registered;
+bool g_createdParent;
 void Register() {
     if (g_registered) return;
     g_registered = true;
+    HKEY parent = nullptr;
+    DWORD made = 0;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\AppUserModelId", 0, nullptr, REG_OPTION_NON_VOLATILE,
+                        KEY_CREATE_SUB_KEY | KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE | DELETE, nullptr, &parent, &made) != ERROR_SUCCESS)
+        return;
+    if (made == REG_CREATED_NEW_KEY) g_createdParent = true;
+    RegDeleteTreeW(parent, kAumid);   // (REG_OPTION_VOLATILE is ignored for a key that already exists, e.g. a test build's)
     HKEY key = nullptr;
-    std::wstring path = std::wstring(L"Software\\Classes\\AppUserModelId\\") + kAumid;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return;
-    static constexpr WCHAR kName[] = L"Siri Plus Launchpad";
-    RegSetValueExW(key, L"DisplayName", 0, REG_SZ, (const BYTE*)kName, sizeof(kName));
-    RegCloseKey(key);
+    if (RegCreateKeyExW(parent, kAumid, 0, nullptr, REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr, &key, nullptr) == ERROR_SUCCESS) {
+        static constexpr WCHAR kName[] = L"Siri Plus Launchpad";
+        RegSetValueExW(key, L"DisplayName", 0, REG_SZ, (const BYTE*)kName, sizeof(kName));
+        RegCloseKey(key);
+    }
+    RegCloseKey(parent);
 }
 [[clang::no_destroy]] ComPtr<INotifier> g_notifier;
 bool g_broken;   // notifications can't be shown this way here (the old balloon is used)
@@ -11620,6 +11631,8 @@ bool Alert(const std::wstring& title, const std::wstring& text, const std::wstri
 void Free() {
     g_notifier.Reset();
     RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\AppUserModelId\\") + kAumid).c_str());
+    if (g_createdParent) RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\Classes\\AppUserModelId");   // (fails while another app's entry is there)
+    g_createdParent = false;
     g_registered = false;
 }
 }  // namespace toast
