@@ -95,7 +95,7 @@ Reading the touchpad follows the approach of [Three Finger Drag](https://windhaw
   $description: You have to disable the three-finger swipes in Windows touchpad settings, otherwise it also responds.
 - armTwo: false
   $name: 2+ finger tracking
-  $description: You have to disable "Drag two fingers to scroll" and "Tap with two fingers to right-click" in Windows touchpad settings. TAP to RIGHT CLICK, TAP-SLIDE to SCROLL. Keep scrolling with 2-finger slides by not lifting all  finger(s) (thumb) from the pad, and still track and click with other finger counts.
+  $description: You have to disable "Drag two fingers to scroll" and "Tap with two fingers to right-click" in Windows touchpad settings. TAP to RIGHT CLICK, TAP-SLIDE to SCROLL. Keep scrolling with 2-finger slides by not lifting all finger(s) (thumb) from the pad, and still track and click with other finger counts.
 - scrollReverse: false
   $name: Reverse scroll direction
   $description: Off, page follows the fingers, like Windows default.
@@ -2129,7 +2129,7 @@ void TwoFingerTap(DWORD now) {
     SetTimer(g_hWnd, kTwoTapTimerId, kTwoTapWaitMs, nullptr);
 }
 
-// Windows doesn't recognize taps with other fingers resting; here, while gliding, they work as on the touchpad
+// Windows doesn't recognize taps with more tan one finger resting; here, while gliding, they work as on the touchpad
 // alone: one finger taps (any number of times) and taps and holds, two fingers right click and tap-slide to
 // scroll. The fingers which started the glide never tap, and nothing taps while the hand moves.
 void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<const Contact*>& tips, DWORD now,
