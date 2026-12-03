@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              lockscreen-background
-// @name            Animated Wallpaper for the Windows Lock Screen
-// @description     Use local videos, GIFs, and images as the Windows 11 lock screen and optional sign-in wallpaper.
-// @version         0.2.16
+// @name            Lock Screen Wallpaper Lite
+// @description     Videos, GIFs, images or a rotating folder on the Windows 11 lock screen, with no LogonUI setup or admin rights needed.
+// @version         0.3.0
 // @author          sunnyturtle01
 // @github          https://github.com/quyle231003
 // @license         GPL-3.0
@@ -10,18 +10,51 @@
 // @include         explorer.exe
 // @include         LogonUI.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -ladvapi32 -luuid -luserenv -lmfplat -lmfreadwrite -lmfuuid -lgdiplus
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -ladvapi32 -luuid -luserenv -lmfplat -lmfreadwrite -lmfuuid -lgdiplus -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Animated Wallpaper for the Windows Lock Screen
+# Lock Screen Wallpaper Lite
 
-Play local MP4 videos, animated GIFs, and images on the Windows lock screen.
-Copy a file's path from File Explorer, paste it in **Settings**, and save.
-Sign-in setup instructions are beside **Play animated wallpaper on the sign-in screen**.
+A lightweight way to put a local MP4 video, an animated GIF, a picture or a
+whole folder of them on the Windows 11 lock screen. Install it, paste a path
+in **Settings**, and save.
 
 ![Lock screen and sign-in preview](https://raw.githubusercontent.com/quyle231003/windhawk-mods/lockscreen-preview/lockscreen-preview.gif)
+
+## Why this mod
+
+- **Works straight after installing.** The lock screen wallpaper runs in
+  LockApp and Explorer, so it needs no change to Windhawk's process inclusion
+  list and no administrator rights.
+- **Pictures and folders.** Use PNG and JPEG images as well as MP4 and GIF, or
+  choose a folder to show a different file each time the screen locks, in
+  order or shuffled.
+- **Battery-friendly.** Animation can pause on battery power or while Battery
+  Saver is on.
+- **Your files stay with your account.** Media is copied and decoded by
+  your own Explorer process. The SYSTEM sign-in process never opens the media
+  file; it only reads frames that were prepared in advance.
+
+## Which lock screen mod should I use?
+
+| You want | Use |
+|---|---|
+| A simple lock screen wallpaper with no extra setup, pictures or a rotating folder | This mod |
+| Audio, colour adjustments, playback speed, a preview window or full-resolution hardware-decoded playback on the sign-in screen | [Lock Screen Live Wallpaper](https://windhawk.net/mods/lock-screen-live-wallpaper) |
+
+Use one of the two at a time, since both replace the same wallpaper.
+
+## Optional sign-in screen
+
+The animated wallpaper can also play behind the PIN box. This part needs
+extra steps, which are listed beside **Play animated wallpaper on the sign-in
+screen** in Settings. For a folder, the sign-in screen follows the lock screen.
+Each file is prepared once in the background, starting with the next one to
+be shown: pictures are ready almost at once, while a long or high-resolution
+video can take a while the first time. Until then, the sign-in screen shows
+the video's first frame as a still picture.
 
 <details>
 <summary>Compatibility and storage</summary>
@@ -35,12 +68,22 @@ Sign-in setup instructions are beside **Play animated wallpaper on the sign-in s
   inspection. The combination has not been tested across Windows builds.
 - **Files** must be smaller than 100 MiB for MP4, 10 MiB for GIF, or 20 MiB
   for PNG/JPEG. MP4 support depends on installed Windows codecs.
-- **Sign-in playback** loops the complete prepared clip at 18 fps. The frame
-  cache uses up to 512 MiB. Long clips are downscaled, and Windows wallpaper
-  is used if preparation fails or the cache is unavailable.
-- **Storage** includes a per-user media copy and a sign-in cache in Windhawk
-  mod storage. The source file keeps its original permissions. Caches stay
-  when the mod is disabled and are intended to be removed with the mod.
+- **Folders** use up to 10 supported files from the folder itself (not
+  subfolders), sorted by name, up to 300 MiB in total. Hidden files are
+  skipped. After adding or removing files, click **Save** again.
+- **Sign-in playback** loops the complete prepared clip at 18 fps. Each clip
+  uses up to 512 MiB and all clips together up to 1 GiB; each file is
+  prepared once and kept while it stays selected. Long clips are downscaled,
+  and Windows wallpaper is used if preparation fails or the cache is
+  unavailable.
+- **Fail-safe.** If a file cannot be played, the lock screen keeps the
+  Windows wallpaper after four attempts. The sign-in player falls back to the
+  Windows wallpaper on any error. If a sign-in screen closes unexpectedly
+  within 15 seconds, the next one keeps the Windows wallpaper once.
+- **Storage** includes per-user media copies and a sign-in cache in Windhawk
+  mod storage. Source files keep their original permissions. Unchanged files
+  are not copied again when Explorer restarts. Caches stay when the mod is
+  disabled and are intended to be removed with the mod.
   The sign-in cache belongs to the first Windows account that creates it.
   Earlier test builds may have left LockscreenMotionBackground folders in
   Public Pictures or ProgramData.
@@ -64,17 +107,30 @@ by ali0zdas (MIT). Distributed under [GPL-3.0](https://www.gnu.org/licenses/gpl-
 - BackgroundEnabled: true
   $name: Enable custom background
 - BackgroundPath: ""
-  $name: Background file path
+  $name: Background file or folder
   $description: |
-    In File Explorer, right-click a local MP4, GIF, PNG or JPEG and choose Copy as path.
+    In File Explorer, right-click a local MP4, GIF, PNG or JPEG file, or a folder of them, and choose Copy as path.
     Paste it here and click Save. Example C:\Users\Public\Pictures\wallpaper.mp4.
+    A folder shows a different file each time the screen locks. Click Save again after changing the folder.
     Clear this field to use the Windows background.
-    Preparing the optional sign-in wallpaper can take a moment after saving.
+- FolderOrder: sequential
+  $name: Folder order
+  $description: Used only when a folder is selected.
+  $options:
+    - sequential: In order by file name
+    - shuffle: Shuffle
 - BackgroundFit: fill
   $name: Background fit
   $options:
     - fill: Fill (may crop)
     - fit: Fit (show the entire file)
+- PauseVideo: saver
+  $name: Pause animation to save power
+  $description: Shows a still frame instead of playing the video or GIF.
+  $options:
+    - never: Never
+    - saver: When Battery Saver is on
+    - battery: When running on battery
 - HideLockScreenOverlays: false
   $name: Hide lock screen overlays
   $description: |
@@ -89,7 +145,7 @@ by ali0zdas (MIT). Distributed under [GPL-3.0](https://www.gnu.org/licenses/gpl-
     2. In Windhawk Settings > Advanced settings > More advanced settings > Process inclusion list, add LogonUI.exe, then Save and restart Windhawk.
     3. In Windows Settings > Personalization > Lock screen, turn on Show the lock screen background picture on the sign-in screen.
     4. Turn this option on, click Save and allow time to prepare the video. The mod log shows Sign-in wallpaper ready when finished.
-    Windows wallpaper is shown while the prepared cache is unavailable.
+    Windows wallpaper is shown while the prepared cache is unavailable. For a folder, the sign-in screen shows the same file as the lock screen. A video shows its first frame until it has been prepared (only the first time).
 */
 // ==/WindhawkModSettings==
 
@@ -105,6 +161,7 @@ by ali0zdas (MIT). Distributed under [GPL-3.0](https://www.gnu.org/licenses/gpl-
 #include <winrt/Windows.UI.Xaml.Data.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
+#include <winrt/Windows.UI.Core.h>
 #include <windhawk_utils.h>
 #include <shcore.h>
 #include <algorithm>
@@ -134,13 +191,19 @@ HANDLE stopEvent = nullptr, worker = nullptr;
 #include <vector>
 
 namespace mediaPicker {
-std::wstring userSid, lockAppSid, mediaKey;
+std::wstring userSid, lockAppSid, mediaKey, playlistKey;
+enum class PauseMode { never, battery, saver };
 struct Settings {
     std::wstring source;
     bool enabled, signIn, fit;
     bool hideOverlays;
     uint64_t revision;
+    bool shuffle;
+    PauseMode pause;
 };
+// A folder selection imports at most this many files and bytes.
+constexpr size_t maxPlaylistFiles = 10;
+constexpr ULONGLONG maxPlaylistBytes = 300ull * 1024 * 1024;
 struct SettingsStore {
     SRWLOCK lock = SRWLOCK_INIT;
     std::shared_ptr<const Settings> current;
@@ -208,6 +271,7 @@ void initIdentity() {
     lockAppSid = packageText;
     mediaKey =
         L"ChosenMedia.v2." + userSid;
+    playlistKey = L"ChosenPlaylist.v1." + userSid;
 }
 std::wstring cacheFolder();
 bool isManagedFilename(std::wstring const& name);
@@ -239,6 +303,46 @@ std::wstring chosenPath(
     if (second == std::wstring::npos || entry.find(L'*', second + 1) != std::wstring::npos) return {};
     auto copy = entry.substr(second + 1);
     return isManagedCopy(copy, cacheFolder()) ? copy : L"";
+}
+
+std::wstring playlistRecord() {
+    wchar_t value[32768]{};
+    Wh_GetStringValue(playlistKey.c_str(), value, ARRAYSIZE(value));
+    return value;
+}
+
+// Playlist record: source|entry|entry..., each entry is file*size:ticks*copy.
+// '|' and '*' cannot occur in a validated Windows path.
+std::vector<std::wstring> playlistEntries(std::wstring const& record, std::wstring const& selectedSource) {
+    std::vector<std::wstring> entries;
+    auto start = record.find(L'|');
+    if (start == std::wstring::npos || record.compare(0, start, selectedSource) != 0) return entries;
+    while (start != std::wstring::npos) {
+        const auto end = record.find(L'|', start + 1);
+        auto entry = record.substr(start + 1, end == std::wstring::npos ? std::wstring::npos : end - start - 1);
+        if (!entry.empty()) entries.push_back(std::move(entry));
+        start = end;
+    }
+    return entries;
+}
+
+// The managed copies for the current selection: one for a file, several for a folder.
+std::vector<std::wstring> chosenPaths(std::wstring const& selectedSource) {
+    std::vector<std::wstring> paths;
+    const auto entries = playlistEntries(playlistRecord(), selectedSource);
+    if (entries.empty()) {
+        auto single = chosenPath(selectedSource);
+        if (!single.empty()) paths.push_back(std::move(single));
+        return paths;
+    }
+    const auto folder = cacheFolder();
+    for (auto const& entry : entries) {
+        const auto star = entry.rfind(L'*');
+        if (star == std::wstring::npos) continue;
+        auto copy = entry.substr(star + 1);
+        if (isManagedCopy(copy, folder)) paths.push_back(std::move(copy));
+    }
+    return paths;
 }
 
 std::wstring extension(std::wstring const& path) {
@@ -347,7 +451,7 @@ std::wstring cacheFolder() {
 }
 
 std::wstring importFile(std::wstring const& source, std::wstring const& folder
-    , std::wstring& record
+    , std::wstring& record, std::wstring const* previous = nullptr
 ) {
     auto ext = extension(source);
     ULONGLONG limit = fileLimit(ext);
@@ -369,7 +473,8 @@ std::wstring importFile(std::wstring const& source, std::wstring const& folder
     // '*' cannot occur in a validated source, copy filename or stamp.
     record = source + L'*' + std::to_wstring(size.QuadPart) + L':' + std::to_wstring(ticks) + L'*';
     bool legacy = false;
-    const auto cached = mediaRecord(&legacy);
+    // Playlist files pass their earlier entry; a single file uses its own record.
+    const auto cached = previous ? *previous : mediaRecord(&legacy);
     if (cached.starts_with(record)) {
         auto copy = cached.substr(record.size());
         WIN32_FILE_ATTRIBUTE_DATA info{};
@@ -428,14 +533,10 @@ bool isManagedFilename(std::wstring const& name) {
     auto text = name.substr(6, 38);
     return SUCCEEDED(CLSIDFromString(text.c_str(), &guid)) && fileLimit(extension(name)) != 0;
 }
-void prune(std::wstring const& folder, std::wstring const& keep
-    , std::wstring const& source
-) {
+void prune(std::wstring const& folder, std::wstring const& source) {
     try {
         CacheLock lock;
-        auto selected = chosenPath(
-            source
-        );
+        const auto selected = chosenPaths(source);
         Handle directory(openManagedFolder(folder, false));
         WIN32_FIND_DATAW data{};
         HANDLE search = FindFirstFileW((folder + L"\\media-*").c_str(), &data);
@@ -443,8 +544,9 @@ void prune(std::wstring const& folder, std::wstring const& keep
         do {
             if (data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
             auto path = folder + L"\\" + data.cFileName;
-            if (_wcsicmp(path.c_str(), keep.c_str()) != 0 &&
-                _wcsicmp(path.c_str(), selected.c_str()) != 0 && isManagedFilename(data.cFileName))
+            const bool kept = std::any_of(selected.begin(), selected.end(),
+                [&](std::wstring const& copy) { return _wcsicmp(path.c_str(), copy.c_str()) == 0; });
+            if (!kept && isManagedFilename(data.cFileName))
                 DeleteFileW(path.c_str()); // A playing file stays until a later prune.
         } while (FindNextFileW(search, &data));
         FindClose(search);
@@ -460,29 +562,125 @@ std::wstring sourceSetting() {
     // Windows' Copy as path can include double quotes.
     if (path.size() >= 2 && path.front() == L'"' && path.back() == L'"')
         path = path.substr(1, path.size() - 2);
+    // A folder may be pasted with a trailing backslash; keep drive roots as typed.
+    while (path.size() > 3 && path.back() == L'\\') path.pop_back();
     return path;
 }
 
 std::shared_ptr<Settings> readSettings() {
     auto old = settings.load();
     auto fit = WindhawkUtils::StringSetting::make(L"BackgroundFit");
+    auto order = WindhawkUtils::StringSetting::make(L"FolderOrder");
+    auto pause = WindhawkUtils::StringSetting::make(L"PauseVideo");
+    PauseMode pauseMode = PauseMode::saver;
+    if (pause.get() && wcscmp(pause.get(), L"never") == 0) pauseMode = PauseMode::never;
+    else if (pause.get() && wcscmp(pause.get(), L"battery") == 0) pauseMode = PauseMode::battery;
     return std::make_shared<Settings>(Settings{sourceSetting(), Wh_GetIntSetting(L"BackgroundEnabled") != 0,
         Wh_GetIntSetting(L"SignInBackground") != 0, fit.get() && wcscmp(fit.get(), L"fit") == 0,
         Wh_GetIntSetting(L"HideLockScreenOverlays") != 0,
-        old ? old->revision + 1 : 1});
+        old ? old->revision + 1 : 1,
+        order.get() && wcscmp(order.get(), L"shuffle") == 0, pauseMode});
+}
+
+bool validSourcePath(std::wstring const& path) {
+    return path.find(L':', 2) == std::wstring::npos &&
+        path.find_first_of(L"\"*?|<>\r\n") == std::wstring::npos && plainLocalPath(path);
+}
+
+void clearPlaylist() {
+    if (!playlistRecord().empty() && !Wh_SetStringValue(playlistKey.c_str(), L""))
+        winrt::throw_hresult(E_FAIL);
+}
+
+// Imports up to maxPlaylistFiles supported files from the top level of a folder.
+// Unchanged files reuse their earlier copies, so Explorer restarts copy nothing.
+void applyFolder(std::wstring const& source) {
+    std::vector<std::wstring> files;
+    const auto base = source.back() == L'\\' ? source : source + L'\\';
+    WIN32_FIND_DATAW data{};
+    HANDLE search = FindFirstFileW((base + L'*').c_str(), &data);
+    if (search == INVALID_HANDLE_VALUE) winrt::throw_last_error();
+    do {
+        if (data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT |
+                                     FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
+        const std::wstring name(data.cFileName);
+        if (fileLimit(extension(name))) files.push_back(base + name);
+    } while (FindNextFileW(search, &data));
+    FindClose(search);
+    std::sort(files.begin(), files.end(), [](std::wstring const& a, std::wstring const& b) {
+        return _wcsicmp(a.c_str(), b.c_str()) < 0;
+    });
+    if (files.size() > maxPlaylistFiles) {
+        Wh_Log(L"Folder has %zu supported files; using the first %zu by name", files.size(), maxPlaylistFiles);
+        files.resize(maxPlaylistFiles);
+    }
+
+    const auto previous = playlistEntries(playlistRecord(), source);
+    const auto folder = cacheFolder();
+    std::wstring record = source;
+    std::vector<std::wstring> created;
+    ULONGLONG total = 0;
+    size_t count = 0;
+    try {
+        for (auto const& file : files) {
+            if (stopping()) winrt::throw_hresult(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+            WIN32_FILE_ATTRIBUTE_DATA info{};
+            if (!validSourcePath(file) || !GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &info)) continue;
+            const ULONGLONG size = (static_cast<ULONGLONG>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
+            if (total + size > maxPlaylistBytes) {
+                Wh_Log(L"Skipping a folder file: the folder limit is 300 MiB in total");
+                continue;
+            }
+            std::wstring prior;
+            for (auto const& entry : previous) {
+                if (entry.starts_with(file + L'*')) { prior = entry; break; }
+            }
+            std::wstring entry;
+            std::wstring copy;
+            try {
+                copy = importFile(file, folder, entry, &prior);
+            } catch (winrt::hresult_error const& error) {
+                if (error.code() == HRESULT_FROM_WIN32(ERROR_CANCELLED)) throw;
+                Wh_Log(L"Skipping a folder file that could not be copied (0x%08X)",
+                    static_cast<unsigned>(error.code().value));
+                continue;
+            }
+            if (entry.empty()) {
+                entry = prior;
+            } else {
+                entry += copy;
+                created.push_back(copy);
+            }
+            total += size;
+            record += L'|' + entry;
+            ++count;
+        }
+        if (!count) winrt::throw_hresult(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+        if (stopping() || !Wh_SetStringValue(playlistKey.c_str(), record.c_str()))
+            winrt::throw_hresult(stopping() ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : E_FAIL);
+    } catch (...) {
+        for (auto const& copy : created) DeleteFileW(copy.c_str());
+        throw;
+    }
+    Wh_Log(L"Folder wallpaper ready (%zu files)", count);
 }
 
 void applySource(std::wstring const& source) {
     CacheLock lock;
     if (source.empty()) {
+        clearPlaylist();
         if (!Wh_SetStringValue(mediaKey.c_str(), L""))
             winrt::throw_hresult(E_FAIL);
         return;
     }
-    if (source.find(L':', 2) != std::wstring::npos ||
-        source.find_first_of(L"\"*?\r\n") != std::wstring::npos ||
-        !plainLocalPath(source))
+    if (!validSourcePath(source))
         winrt::throw_hresult(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
+    const DWORD attributes = GetFileAttributesW(source.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        applyFolder(source);
+        return;
+    }
+    clearPlaylist();
 
     std::wstring record;
     auto managed = importFile(source, cacheFolder(), record);
@@ -626,7 +824,7 @@ void checkStop(bool (*stopping)()) {
 }
 
 Animation video(wchar_t const* input, bool (*stopping)() = nullptr
-    , FrameSink sink = {}
+    , FrameSink sink = {}, bool firstFrameOnly = false
 ) {
     MediaFoundation mf;
     winrt::com_ptr<IMFAttributes> attrs;
@@ -737,7 +935,8 @@ Animation video(wchar_t const* input, bool (*stopping)() = nullptr
         emptyReads = 0;
         if (!haveFrame) origin = time;
         if (!haveFrame) {
-            animation.setSize(area.right - area.left, area.bottom - area.top, expectedFrames ? expectedFrames + 2 : 0);
+            animation.setSize(area.right - area.left, area.bottom - area.top,
+                expectedFrames && !firstFrameOnly ? expectedFrames + 2 : 0);
             previous.resize(animation.header.frameBytes());
         }
         if (time < INT64_MIN / 4 || time > INT64_MAX / 4)
@@ -754,6 +953,10 @@ Animation video(wchar_t const* input, bool (*stopping)() = nullptr
         decode(sample.get(), stride);
         last = time;
         haveFrame = true;
+        if (firstFrameOnly) {
+            animation.append(previous);
+            return animation;
+        }
         if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
     }
     while (haveFrame && animation.header.count * ticksPerSecond / signInPack::fps < last + tail) {
@@ -848,9 +1051,17 @@ static_assert(sizeof(CacheHeader) == 32);
 
 
 thread_local uint64_t preparationRevision;
+// Bumped when the mod unloads, so a running preparation stops.
+std::atomic<uint32_t> requestGeneration{0};
+thread_local uint32_t preparationGeneration;
 bool cancelPreparation() {
-    return mediaPicker::stopping() || mediaPicker::settings.load()->revision != preparationRevision;
+    return mediaPicker::stopping() || mediaPicker::settings.load()->revision != preparationRevision ||
+        requestGeneration.load() != preparationGeneration;
 }
+
+// Prepared clips are kept per file, so each video is decoded only once.
+constexpr uint64_t maxTotalCacheBytes = 1024ull * 1024 * 1024;
+uint32_t cacheId(uint64_t revision) { return static_cast<uint32_t>(revision); }
 
 uint64_t selectionKey(std::wstring const& source) {
     if (source.empty()) return 0;
@@ -884,13 +1095,20 @@ HANDLE openFolder(std::wstring const& path) {
     return std::exchange(folder.value, INVALID_HANDLE_VALUE);
 }
 
-std::wstring filePath(std::wstring const& folder) { return folder + L"\\sign-in.qframes"; }
+std::wstring filePath(std::wstring const& folder, uint32_t id) {
+    static constexpr wchar_t digits[] = L"0123456789ABCDEF";
+    std::wstring name = L"\\sign-in-00000000.qframes";
+    for (int i = 0; i < 8; ++i) name[9 + i] = digits[(id >> (28 - 4 * i)) & 0xF];
+    return folder + name;
+}
 
 bool read(std::wstring const& folder, uint64_t key, signInPack::Header* image = nullptr,
           HANDLE* framesFile = nullptr
-          , uint64_t revision = 0
+          , uint64_t revision = 0, uint32_t expectedLow = 0
 ) {
-    const auto path = filePath(folder);
+    const uint32_t id = expectedLow ? expectedLow : cacheId(revision);
+    if (!id) return false;
+    const auto path = filePath(folder, id);
     Handle file(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
         FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
     BY_HANDLE_FILE_INFORMATION info{};
@@ -902,6 +1120,7 @@ bool read(std::wstring const& folder, uint64_t key, signInPack::Header* image = 
         !matchesPath(file.value, path) || !ReadFile(file.value, &header, sizeof(header), &count, nullptr) ||
         count != sizeof(header) || !header.image.valid() || header.selection != key) return false;
     if (revision && header.revision != revision) return false;
+    if (expectedLow && static_cast<uint32_t>(header.revision) != expectedLow) return false;
     const DWORD size = header.image.frameBytes() * header.image.count;
     if (info.nFileSizeHigh || info.nFileSizeLow != sizeof(header) + size) return false;
     if (image && framesFile) {
@@ -911,8 +1130,13 @@ bool read(std::wstring const& folder, uint64_t key, signInPack::Header* image = 
     return true;
 }
 
+// A still clip holds the first video frame. It is written in about a second,
+// marked by this bit in its revision, and replaced once the full clip is ready.
+// LogonUI compares only the low 32 bits, so it accepts either.
+constexpr uint64_t stillFlag = 1ull << 63;
+
 void prepare(std::wstring const& source, std::wstring const& imported
-    , uint64_t settingsRevision
+    , uint64_t settingsRevision, bool still = false
 ) {
     preparationRevision = settingsRevision;
     signInEncode::checkStop(cancelPreparation);
@@ -953,7 +1177,11 @@ void prepare(std::wstring const& source, std::wstring const& imported
     }
     const auto revision = selectionKey(imported);
     if (read(folder, key, nullptr, nullptr, revision)) return;
-    Wh_Log(L"Preparing sign-in wallpaper from the selected media");
+    // A still is only needed when no clip of this file exists yet.
+    if (still && read(folder, key, nullptr, nullptr, 0, cacheId(revision))) return;
+    // Wh_Log needs a literal format string.
+    if (still) Wh_Log(L"Preparing sign-in still frame %08X", cacheId(revision));
+    else Wh_Log(L"Preparing sign-in wallpaper %08X", cacheId(revision));
 
     winrt::init_apartment();
     struct Apartment { ~Apartment() { winrt::uninit_apartment(); } } apartment;
@@ -989,27 +1217,234 @@ void prepare(std::wstring const& source, std::wstring const& imported
                 write(pixels.data(), static_cast<DWORD>(pixels.size()));
             };
             auto stopping = cancelPreparation;
-            auto animation = ext == L".mp4" ? signInEncode::video(imported.c_str(), stopping, writeFrame)
+            auto animation = ext == L".mp4" ? signInEncode::video(imported.c_str(), stopping, writeFrame, still)
                 : signInEncode::picture(imported.c_str(), ext == L".gif", stopping, writeFrame);
             if (!animation.header.valid()) winrt::throw_hresult(E_FAIL);
             signInEncode::checkStop(stopping);
-            header = {animation.header, key, revision};
+            header = {animation.header, key, still ? revision ^ stillFlag : revision};
             LARGE_INTEGER start{};
             checkWin32(SetFilePointerEx(file.value, start, nullptr, FILE_BEGIN));
             write(&header, sizeof(header));
             checkWin32(FlushFileBuffers(file.value));
         }
         signInEncode::checkStop(cancelPreparation);
-        checkWin32(MoveFileExW(temporary.c_str(), filePath(folder).c_str(), MOVEFILE_REPLACE_EXISTING));
+        checkWin32(MoveFileExW(temporary.c_str(), filePath(folder, cacheId(revision)).c_str(), MOVEFILE_REPLACE_EXISTING));
     } catch (...) {
         if (created) DeleteFileW(temporary.c_str());
         throw;
     }
-    Wh_Log(L"Sign-in wallpaper ready (%u frames, %ux%u)", header.image.count, header.image.width, header.image.height);
+    if (still) Wh_Log(L"Sign-in still frame ready (%ux%u)", header.image.width, header.image.height);
+    else Wh_Log(L"Sign-in wallpaper ready (%u frames, %ux%u)", header.image.count, header.image.width, header.image.height);
+}
+
+// Deletes clips for files no longer selected, then the largest other clips
+// until the total fits the budget. Returns the bytes that remain.
+uint64_t trim(std::vector<uint32_t> const& keep, uint32_t current) {
+    mediaPicker::CacheLock lock;
+    const auto folder = folderPath();
+    Handle directory(openFolder(folder));
+    if (!directory) return 0;
+    struct Clip { std::wstring path; uint32_t id; uint64_t size; };
+    std::vector<Clip> clips;
+    WIN32_FIND_DATAW data{};
+    HANDLE search = FindFirstFileW((folder + L"\\sign-in*.qframes").c_str(), &data);
+    if (search == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        const std::wstring name(data.cFileName);
+        const auto path = folder + L"\\" + name;
+        // sign-in-XXXXXXXX.qframes; anything else here is an older cache.
+        uint32_t id = 0;
+        bool named = name.size() == 24 && name.starts_with(L"sign-in-") && name.ends_with(L".qframes");
+        for (int i = 0; named && i < 8; ++i) {
+            const wchar_t ch = name[8 + i];
+            const int digit = ch >= L'0' && ch <= L'9' ? ch - L'0' : ch >= L'A' && ch <= L'F' ? ch - L'A' + 10 : -1;
+            if (digit < 0) named = false;
+            else id = (id << 4) | static_cast<uint32_t>(digit);
+        }
+        if (!named || std::find(keep.begin(), keep.end(), id) == keep.end()) {
+            DeleteFileW(path.c_str());
+            continue;
+        }
+        clips.push_back({path, id, (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow});
+    } while (FindNextFileW(search, &data));
+    FindClose(search);
+    uint64_t total = 0;
+    for (auto const& clip : clips) total += clip.size;
+    std::sort(clips.begin(), clips.end(), [](Clip const& a, Clip const& b) { return a.size > b.size; });
+    for (auto const& clip : clips) {
+        if (total <= maxTotalCacheBytes) break;
+        // An open clip (in use by LogonUI) cannot be deleted; that is harmless.
+        if (clip.id != current && DeleteFileW(clip.path.c_str())) total -= clip.size;
+    }
+    return total;
 }
 } // namespace signInCache
 
+#include <wtsapi32.h>
+
 namespace mediaPicker {
+
+// LockApp starts fresh on each lock and cannot write mod values, so Explorer
+// chooses the next folder file when the session is unlocked.
+constexpr wchar_t folderPositionKey[] = L"FolderPosition.v1";
+// Low 32 bits of the cache revision that the sign-in screen should show.
+constexpr wchar_t signInExpectedKey[] = L"SignInExpected.v1";
+uint64_t shuffleState = 0;
+HANDLE signInEvent = nullptr;
+
+// Asks the sign-in worker to prepare clips. A running preparation is allowed
+// to finish, since every clip is kept: cancelling a long video at each unlock
+// would mean it is never ready. Settings changes and unloading still cancel it.
+void requestSignIn() {
+    if (signInEvent) SetEvent(signInEvent);
+}
+
+// The file the lock screen shows next. LockApp uses the same rule.
+std::wstring currentFile(Settings const& config) {
+    const auto paths = chosenPaths(config.source);
+    if (paths.empty()) return {};
+    const int stored = Wh_GetIntValue(folderPositionKey, 0);
+    return paths[(stored >= 0 ? static_cast<size_t>(stored) : 0) % paths.size()];
+}
+
+bool signInWanted(Settings const& config) {
+    return config.enabled && config.signIn && !config.source.empty();
+}
+
+// Tell LogonUI which prepared clip to wait for, so it never plays a stale one.
+void publishSignInChoice(std::wstring const& imported) {
+    Wh_SetIntValue(signInExpectedKey, static_cast<int>(static_cast<uint32_t>(signInCache::selectionKey(imported))));
+}
+
+void prepareSignIn() {
+    signInCache::preparationGeneration = signInCache::requestGeneration.load();
+    const auto config = settings.load();
+    signInCache::preparationRevision = config->revision;
+    if (!signInWanted(*config)) return;
+    const auto paths = chosenPaths(config->source);
+    const auto current = currentFile(*config);
+    if (current.empty()) return;
+    publishSignInChoice(current);
+    std::vector<uint32_t> keep;
+    for (auto const& path : paths) keep.push_back(signInCache::cacheId(signInCache::selectionKey(path)));
+    const auto currentId = signInCache::cacheId(signInCache::selectionKey(current));
+
+    // The clip for the next lock first, at below-normal priority. A video gets
+    // its first frame as a still right away, so the sign-in screen matches the
+    // lock screen while the full clip is decoded.
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    if (extension(current) == L".mp4") signInCache::prepare(config->source, current, config->revision, true);
+    signInCache::prepare(config->source, current, config->revision);
+    auto total = signInCache::trim(keep, currentId);
+
+    // Then the other files in the folder, in the background, within the budget.
+    const bool lowered = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    struct RestorePriority {
+        bool active;
+        ~RestorePriority() { if (active) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END); }
+    } restorePriority{lowered};
+    for (auto const& path : paths) {
+        if (path == current) continue;
+        if (total >= signInCache::maxTotalCacheBytes) {
+            Wh_Log(L"Sign-in cache budget reached; other folder files are prepared when shown");
+            break;
+        }
+        signInCache::prepare(config->source, path, config->revision);
+        total = signInCache::trim(keep, currentId);
+    }
+}
+
+template <typename Work>
+void logged(Work work) {
+    try { work(); }
+    catch (winrt::hresult_error const& error) {
+        if (!stopping() && error.code() != HRESULT_FROM_WIN32(ERROR_CANCELLED))
+            Wh_Log(L"Could not prepare wallpaper (0x%08X)", static_cast<unsigned>(error.code().value));
+    } catch (...) { if (!stopping()) Wh_Log(L"Could not prepare wallpaper"); }
+}
+
+void advanceFolder() {
+    const auto config = settings.load();
+    if (!config || !config->enabled || config->source.empty()) return;
+    const auto size = static_cast<uint32_t>(chosenPaths(config->source).size());
+    if (size < 2) return;
+    const int stored = Wh_GetIntValue(folderPositionKey, 0);
+    const uint32_t current = stored >= 0 ? static_cast<uint32_t>(stored) % size : 0;
+    uint32_t next = (current + 1) % size;
+    if (config->shuffle) {
+        if (!shuffleState) shuffleState = GetTickCount64() ^ (uint64_t(GetCurrentProcessId()) << 32) ^ 0x9E3779B97F4A7C15ull;
+        shuffleState = shuffleState * 6364136223846793005ull + 1442695040888963407ull;
+        // Any file except the one just shown.
+        next = static_cast<uint32_t>((shuffleState >> 33) % (size - 1));
+        if (next >= current) ++next;
+    }
+    if (!Wh_SetIntValue(folderPositionKey, static_cast<int>(next))) return;
+    Wh_Log(L"Next lock screen file: %u of %u", next + 1, size);
+    if (signInWanted(*config)) {
+        // Publish now so LogonUI waits for this clip, then prepare it in the worker.
+        const auto imported = currentFile(*config);
+        if (!imported.empty()) publishSignInChoice(imported);
+        requestSignIn();
+    }
+}
+
+LRESULT CALLBACK sessionWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
+    if (message == WM_WTSSESSION_CHANGE) {
+        if (wp == WTS_SESSION_UNLOCK) {
+            try { advanceFolder(); } catch (...) {}
+        }
+        return 0;
+    }
+    return DefWindowProcW(window, message, wp, lp);
+}
+
+// A message-only window that receives lock/unlock notifications for this session.
+struct SessionWatcher {
+    static constexpr wchar_t className[] = L"LockscreenBackground.Session.v1";
+    HINSTANCE module = nullptr;
+    HWND window = nullptr;
+    bool registered = false;
+
+    SessionWatcher() {
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<LPCWSTR>(&sessionWindowProc), &module)) return;
+        WNDCLASSW windowClass{};
+        windowClass.lpfnWndProc = sessionWindowProc;
+        windowClass.hInstance = module;
+        windowClass.lpszClassName = className;
+        if (!RegisterClassW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
+        window = CreateWindowExW(0, className, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, module, nullptr);
+        if (window && WTSRegisterSessionNotification(window, NOTIFY_FOR_THIS_SESSION)) registered = true;
+        else Wh_Log(L"Folder rotation is unavailable: session notifications could not be registered");
+    }
+    ~SessionWatcher() {
+        if (registered) WTSUnRegisterSessionNotification(window);
+        if (window) DestroyWindow(window);
+        if (module) UnregisterClassW(className, module);
+    }
+    SessionWatcher(SessionWatcher const&) = delete;
+    SessionWatcher& operator=(SessionWatcher const&) = delete;
+};
+
+void processSelection() {
+    const auto config = settings.load();
+    logged([&] {
+        if (config->enabled || config->source.empty()) {
+            applySource(config->source);
+            prune(cacheFolder(), config->source);
+            Wh_Log(L"Lock screen wallpaper selection processed");
+        }
+    });
+    // The sign-in screen shows the same file as the lock screen.
+    if (!stopping()) requestSignIn();
+}
+DWORD WINAPI signInWorker(void*) {
+    const HANDLE events[]{stopEvent, signInEvent};
+    while (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
+        logged(prepareSignIn);
+    return 0;
+}
 
 DWORD WINAPI run(void*) {
     // Use the desktop Explorer instance for this user's media cache.
@@ -1022,41 +1457,63 @@ DWORD WINAPI run(void*) {
         }
         WaitForSingleObject(stopEvent, 250);
     }
+    // Preparation runs on its own thread so unlock notifications are never delayed.
+    signInEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE signInThread = signInEvent ? CreateThread(nullptr, 0, signInWorker, nullptr, 0, nullptr) : nullptr;
+    if (!signInThread) Wh_Log(L"Sign-in preparation is unavailable");
+    SessionWatcher watcher;
     const HANDLE events[]{stopEvent, settingsEvent};
-    do {
-        const auto config = settings.load();
-        try {
-            if (config->enabled || config->source.empty()) {
-                applySource(config->source);
-                prune(cacheFolder(), L"", config->source);
-                Wh_Log(L"Lock screen wallpaper selection processed");
-            }
-            if (!stopping() && config->enabled && config->signIn && !config->source.empty()) {
-                auto imported = chosenPath(config->source);
-                if (!imported.empty()) {
-                    const bool lowered = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
-                    struct RestorePriority {
-                        bool active;
-                        ~RestorePriority() { if (active) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END); }
-                    } restorePriority{lowered};
-                    signInCache::prepare(config->source, imported, config->revision);
-                }
-            }
-        } catch (winrt::hresult_error const& error) {
-            if (!stopping() && error.code() != HRESULT_FROM_WIN32(ERROR_CANCELLED))
-                Wh_Log(L"Could not prepare wallpaper (0x%08X)", static_cast<unsigned>(error.code().value));
-        } catch (...) { if (!stopping()) Wh_Log(L"Could not prepare wallpaper"); }
-    } while (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1);
+    processSelection();
+    for (;;) {
+        const DWORD wait = MsgWaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE, QS_ALLINPUT);
+        if (wait == WAIT_OBJECT_0 + 1) {
+            processSelection();
+        } else if (wait == WAIT_OBJECT_0 + ARRAYSIZE(events)) {
+            MSG message;
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&message);
 
+        } else {
+            break;
+        }
+    }
+    if (signInThread) {
+        // stopEvent is set: the worker cancels its preparation and exits.
+        ++signInCache::requestGeneration;
+        WaitForSingleObject(signInThread, INFINITE);
+        CloseHandle(signInThread);
+    }
+    if (signInEvent) CloseHandle(std::exchange(signInEvent, nullptr));
     return 0;
 }
 } // namespace mediaPicker
+
+// Optional power saving: hold the current frame on battery or Battery Saver.
+namespace power {
+ULONGLONG nextCheck = 0;
+bool held = false;
+mediaPicker::PauseMode checkedMode = mediaPicker::PauseMode::never;
+
+bool shouldPause(mediaPicker::PauseMode mode) {
+    if (mode == mediaPicker::PauseMode::never) return false;
+    const auto now = GetTickCount64();
+    if (now < nextCheck && mode == checkedMode) return held;
+    nextCheck = now + 5000;
+    checkedMode = mode;
+    SYSTEM_POWER_STATUS status{};
+    held = GetSystemPowerStatus(&status) &&
+        (mode == mediaPicker::PauseMode::battery ? status.ACLineStatus == 0 : status.SystemStatusFlag == 1);
+    return held;
+}
+} // namespace power
 
 // All XAML state belongs to the LockApp UI thread.
 [[clang::no_destroy]] c::Grid mediaRoot{nullptr};
 [[clang::no_destroy]] x::UIElement mediaLayer{nullptr};
 [[clang::no_destroy]] x::UIElement placementContent{nullptr};
 [[clang::no_destroy]] c::MediaElement player{nullptr};
+[[clang::no_destroy]] imaging::BitmapImage animatedImage{nullptr};
+bool powerPaused = false;
+bool hiddenForNextLock = false;
 [[clang::no_destroy]] std::wstring loadedPath;
 [[clang::no_destroy]] x::UIElement pathContent{nullptr};
 [[clang::no_destroy]] std::wstring visiblePath;
@@ -1089,6 +1546,9 @@ void clearMedia() {
         }
     } catch (...) {}
     player = nullptr;
+    animatedImage = nullptr;
+    powerPaused = false;
+    hiddenForNextLock = false;
     mediaLayer = nullptr;
     mediaRoot = nullptr;
     videoReady = false;
@@ -1199,6 +1659,18 @@ void syncOverlays(x::UIElement const& content, bool enabled) {
     }
 }
 
+// Folder selections show the file that Explorer chose at the last unlock.
+int pickedPosition = -1;
+size_t pickedCount = 0;
+ULONGLONG nextPositionCheck = 0;
+
+std::wstring pickPlaylistItem(std::vector<std::wstring> const& paths) {
+    pickedCount = paths.size();
+    if (paths.empty()) return {};
+    pickedPosition = Wh_GetIntValue(mediaPicker::folderPositionKey, 0);
+    return paths[(pickedPosition >= 0 ? static_cast<size_t>(pickedPosition) : 0) % paths.size()];
+}
+
 void resetMediaUi() {
     clearMedia();
     placementContent = nullptr;
@@ -1216,6 +1688,43 @@ void resetMediaUi() {
 void resetUi() {
     if (nextOverlayScan) restoreOverlays();
     resetMediaUi();
+}
+
+// Windows can suspend LockApp with the last frame on screen and resume it at the
+// next lock. For a folder, make that frame transparent as the lock screen hides,
+// so the next lock never shows the previous file while the new one loads.
+// Only opacity changes here: stopping or removing a MediaElement while LockApp
+// is being suspended can leave the next lock screen unresponsive.
+[[clang::no_destroy]] x::Window watchedWindow{nullptr};
+winrt::event_token visibilityToken{};
+
+void unwatchVisibility() {
+    if (!watchedWindow) return;
+    try { watchedWindow.VisibilityChanged(visibilityToken); } catch (...) {}
+    watchedWindow = nullptr;
+}
+
+void watchVisibility(x::Window const& window) {
+    if (!window || window == watchedWindow) return;
+    unwatchVisibility();
+    visibilityToken = window.VisibilityChanged(
+        [](winrt::Windows::Foundation::IInspectable const&,
+           winrt::Windows::UI::Core::VisibilityChangedEventArgs const& args) {
+            try {
+                if (args.Visible() || pickedCount < 2 || !mediaLayer) return;
+                mediaLayer.Opacity(0);
+                hiddenForNextLock = true;
+                // Choose the file again at the next refresh.
+                visiblePath.clear();
+                nextPathCheck = 0;
+            } catch (...) {}
+        });
+    watchedWindow = window;
+}
+
+void shutdownUi() {
+    unwatchVisibility();
+    resetUi();
 }
 
 struct Placement {
@@ -1304,11 +1813,13 @@ void loadMedia(Placement const& place, std::wstring const& path, bool fit
     image.Stretch(stretch);
     image.Source(bitmap);
     insert(image);
+    if (ext == L".gif") animatedImage = bitmap;
     Wh_Log(L"Image background applied");
 }
 
 void refreshUi() {
     auto window = x::Window::Current();
+    watchVisibility(window);
     auto content = window ? window.Content() : nullptr;
     const auto config = mediaPicker::settings.load();
     if (!content) {
@@ -1331,15 +1842,22 @@ void refreshUi() {
         nextPathCheck = 0;
     }
     const auto now = GetTickCount64();
+    // Windows can reuse a suspended LockApp for the next lock, so check whether
+    // Explorer has moved to another folder file since this one was chosen.
+    if (!visiblePath.empty() && pickedCount > 1 && now >= nextPositionCheck) {
+        nextPositionCheck = now + 1000;
+        if (Wh_GetIntValue(mediaPicker::folderPositionKey, 0) != pickedPosition) {
+            visiblePath.clear();
+            nextPathCheck = 0;
+        }
+    }
     if (visiblePath.empty() && now >= nextPathCheck) {
         if (!initializeStorage(false)) {
             nextPathCheck = now + 3000;
             Wh_Log(L"Waiting for Windhawk's LockApp storage path");
             return;
         }
-        visiblePath = mediaPicker::chosenPath(
-            config->source
-        );
+        visiblePath = pickPlaylistItem(mediaPicker::chosenPaths(config->source));
         nextPathCheck = now + 500;
         if (visiblePath.empty() && now >= nextPlacementLog) {
             Wh_Log(L"Waiting for the selected LockApp wallpaper copy");
@@ -1367,6 +1885,12 @@ void refreshUi() {
         nextMediaAttempt = 0;
         mediaFailures = 0;
     }
+    if (hiddenForNextLock && mediaLayer) {
+        // The same file was chosen again: show it. A video that is not playing
+        // yet stays transparent until the ready check below.
+        hiddenForNextLock = false;
+        if (!player || videoReady) mediaLayer.Opacity(1);
+    }
     if (!attempted
         && now >= nextMediaAttempt
     ) {
@@ -1390,8 +1914,31 @@ void refreshUi() {
             Wh_Log(L"Could not load the background");
         }
     }
+    const bool hold = power::shouldPause(config->pause);
+    if (animatedImage) {
+        try {
+            if (hold && !powerPaused && animatedImage.IsPlaying()) {
+                animatedImage.Stop();
+                powerPaused = true;
+                Wh_Log(L"Lock screen GIF paused to save power");
+            } else if (!hold && powerPaused) {
+                animatedImage.Play();
+                powerPaused = false;
+            }
+        } catch (...) {}
+        return;
+    }
     if (!player) return;
     auto state = player.CurrentState();
+    if (videoReady && hold) {
+        // Keep the current frame; the resume branch below restarts playback later.
+        if (state == m::MediaElementState::Playing) player.Pause();
+        if (!powerPaused) Wh_Log(L"Lock screen video paused to save power");
+        powerPaused = true;
+        resumeDeadline = 0;
+        return;
+    }
+    powerPaused = false;
     if (!videoReady && state == m::MediaElementState::Playing && player.NaturalVideoWidth() > 0) {
         player.Opacity(1);
         videoReady = true;
@@ -1580,9 +2127,11 @@ bool enabled() {
 bool loadPack(uint64_t key
     , HANDLE& framesFile
 ) {
+    // Wait for the clip Explorer chose for this lock, not an older one.
+    const auto expected = static_cast<uint32_t>(Wh_GetIntValue(mediaPicker::signInExpectedKey, 0));
     const auto path = signInCache::folderPath();
     mediaPicker::Handle directory(signInCache::openFolder(path));
-    return directory && signInCache::read(path, key, &header, &framesFile);
+    return directory && signInCache::read(path, key, &header, &framesFile, 0, expected);
 }
 
 void clear() {
@@ -1663,9 +2212,22 @@ void showOpeningFrame(Scene const& scene) {
     secondImage.update(scene.second, fit);
 }
 
+// Crash guard state for this LogonUI. The guard is armed only when the mod
+// starts changing the sign-in screen, the only step that could crash LogonUI.
+bool restartBackoff();
+void markHealthy();
+bool guardChecked = false;
+std::atomic<bool> guardArmed{false}; // Also read by the frame thread at exit.
+ULONGLONG guardClearAt = 0;
+
 void paint() {
     try {
         if (failed || !enabled()) { clear(); return; }
+        if (guardClearAt && GetTickCount64() >= guardClearAt) {
+            // One second of changes without a crash: the next LogonUI may play.
+            guardClearAt = 0;
+            markHealthy();
+        }
         if (paintedSelection != frameSelection) {
             clear();
             paintedSelection = frameSelection;
@@ -1685,6 +2247,12 @@ void paint() {
                 return;
             }
             if (!credentialsVisibleSince) credentialsVisibleSince = now;
+            if (!guardChecked) {
+                guardChecked = true;
+                if (restartBackoff()) { failed = true; clear(); return; }
+                guardArmed = true;
+                guardClearAt = now + 1000;
+            }
             if (now - credentialsVisibleSince < 350) {
                 nextScan = now + 175;
                 showOpeningFrame(scene);
@@ -1732,14 +2300,29 @@ void paint() {
     }
 }
 
+// Crash guard. LogonUI marks the time when it starts changing the sign-in
+// screen and clears the mark one second later, or when it closes normally.
+// Windows ends LogonUI abruptly after an unlock, so time spent waiting before
+// the sign-in screen appears is not counted. A mark left from less than 15
+// seconds ago means the previous LogonUI ended while the mod was changing its
+// screen, so this one keeps the Windows wallpaper once.
 bool restartBackoff() {
     const DWORD tick = GetTickCount();
     const DWORD previous = static_cast<DWORD>(Wh_GetIntValue(lastStartKey, 0));
-    if ((previous && tick - previous < 15000) || !Wh_SetIntValue(lastStartKey, static_cast<int>(tick ? tick : 1))) {
-        Wh_Log(L"Sign-in background skipped by restart backoff");
+    if (previous && tick - previous < 15000) {
+        Wh_SetIntValue(lastStartKey, 0); // Skip once, then try again next time.
+        Wh_Log(L"Sign-in background skipped: the previous sign-in screen closed unexpectedly");
+        return true;
+    }
+    if (!Wh_SetIntValue(lastStartKey, static_cast<int>(tick ? tick : 1))) {
+        Wh_Log(L"Sign-in background skipped: the crash guard could not be saved");
         return true;
     }
     return false;
+}
+
+void markHealthy() {
+    if (guardArmed) Wh_SetIntValue(lastStartKey, 0);
 }
 
 std::atomic<bool> frameQueued{false};
@@ -1769,7 +2352,7 @@ DWORD WINAPI watch(void*) {
         }
         WaitForSingleObject(stopEvent, 1000);
     }
-    if (mediaPicker::stopping() || restartBackoff()) return 0;
+    if (mediaPicker::stopping()) return 0;
 
     const auto readFrame = [&](uint32_t index, std::vector<BYTE>& destination) {
         LARGE_INTEGER offset{};
@@ -1819,6 +2402,13 @@ DWORD WINAPI watch(void*) {
             if (WaitForSingleObject(stopEvent, 175) != WAIT_TIMEOUT) break;
             continue;
         }
+        if (power::shouldPause(mediaPicker::settings.load()->pause)) {
+            // Hold the shown frame and keep scanning the sign-in screen.
+            playing = false;
+            if (!frameQueued.exchange(true) && !PostMessageW(window, runMessage, 0, 0)) frameQueued = false;
+            if (WaitForSingleObject(stopEvent, 1000) != WAIT_TIMEOUT) break;
+            continue;
+        }
         if (!playing) {
             origin = steady_clock::now();
             playing = true;
@@ -1852,6 +2442,7 @@ DWORD WINAPI watch(void*) {
     }
 
     UnhookWindowsHookEx(hook);
+    markHealthy(); // Normal end: the window closed or the mod is unloading.
     if (IsWindow(window)) {
         // Wait for a hook invocation already on the UI thread before DLL unload.
         SendMessageW(window, WM_NULL, 0, 0);
@@ -1919,8 +2510,13 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
         if (signInProcess) {
             *reload = old->source != next->source || old->enabled != next->enabled ||
                 old->signIn != next->signIn || old->fit != next->fit;
+            // Power and folder-order changes apply without restarting LogonUI.
+            if (!*reload) mediaPicker::settings.store(std::move(next));
         } else {
-            const bool overlayOnly = old->hideOverlays != next->hideOverlays &&
+            // These options only change playback, so the media is not imported again.
+            const bool uiChanged = old->hideOverlays != next->hideOverlays ||
+                old->shuffle != next->shuffle || old->pause != next->pause;
+            const bool overlayOnly = uiChanged &&
                 old->source == next->source && old->enabled == next->enabled &&
                 old->signIn == next->signIn && old->fit == next->fit;
             if (overlayOnly) next->revision = old->revision;
@@ -1941,7 +2537,7 @@ void Wh_ModUninit() {
         worker = nullptr;
     }
     if (HWND window = lastWindow.exchange(nullptr); window && IsWindow(window)) {
-        auto cleanup = resetUi;
+        auto cleanup = shutdownUi;
         // The sign-in worker removes its hook and restores the images before it exits.
         if (signInProcess) cleanup = nullptr;
         if (cleanup && !dispatch(window, cleanup))
