@@ -6984,37 +6984,36 @@ UIElement MakeStudioToggleRow(const StudioPalette& pal,
     knob.RenderTransform(knobTx);
     track.Child(knob);
 
-    winrt::weak_ref<Border> weakTrack = winrt::make_weak(track);
-    winrt::weak_ref<winrt::Windows::UI::Xaml::Shapes::Ellipse> weakKnob = winrt::make_weak(knob);
-    winrt::weak_ref<TranslateTransform> weakTx = winrt::make_weak(knobTx);
-
-    auto applyVisual = [pal, weakTrack, weakKnob, weakTx](bool on) {
-        auto t = weakTrack.get();
-        auto k = weakKnob.get();
-        auto tx = weakTx.get();
-        if (!t || !k || !tx) return;
+    auto applyVisual = [pal](Border const& t, bool on) {
+        if (!t) return;
+        auto k = t.Child().try_as<winrt::Windows::UI::Xaml::Shapes::Ellipse>();
+        auto tx = k ? k.RenderTransform().try_as<TranslateTransform>() : TranslateTransform{nullptr};
         if (on) {
             t.Background(MakeBrush(pal.accent));
             t.BorderBrush(MakeBrush(pal.accent));
-            k.Fill(MakeBrush(pal.isLight
-                ? winrt::Windows::UI::Color{0xFF, 0xFF, 0xFF, 0xFF}
-                : winrt::Windows::UI::Color{0xFF, 0x0B, 0x10, 0x16}));
-            tx.X(19.0);
+            if (k) {
+                k.Fill(MakeBrush(pal.isLight
+                    ? winrt::Windows::UI::Color{0xFF, 0xFF, 0xFF, 0xFF}
+                    : winrt::Windows::UI::Color{0xFF, 0x0B, 0x10, 0x16}));
+            }
+            if (tx) tx.X(19.0);
         } else {
             t.Background(MakeBrush(pal.chipIdleBg));
             t.BorderBrush(MakeBrush(pal.chipBorder));
-            k.Fill(MakeBrush(pal.textSecondary));
-            tx.X(0.0);
+            if (k) k.Fill(MakeBrush(pal.textSecondary));
+            if (tx) tx.X(0.0);
         }
     };
-    applyVisual(initialValue);
+    applyVisual(track, initialValue);
 
-    track.PointerReleased([statePtr, applyVisual, onChanged](auto const&, Input::PointerRoutedEventArgs const& e) {
+    track.PointerReleased([statePtr, applyVisual, onChanged](auto const& sender, Input::PointerRoutedEventArgs const& e) {
         const auto kind = e.GetCurrentPoint(nullptr).Properties().PointerUpdateKind();
         if (kind != winrt::Windows::UI::Input::PointerUpdateKind::LeftButtonReleased &&
             kind != winrt::Windows::UI::Input::PointerUpdateKind::Other) return;
         *statePtr = !(*statePtr);
-        applyVisual(*statePtr);
+        if (auto t = sender.template try_as<Border>()) {
+            applyVisual(t, *statePtr);
+        }
         if (onChanged) onChanged(*statePtr);
         e.Handled(true);
     });
@@ -7105,29 +7104,34 @@ UIElement MakeStudioChoiceChips(const StudioPalette& pal,
     StackPanel rowsHost;
     rowsHost.Spacing(6);
 
-    struct ChipEntry {
-        std::wstring key;
-        winrt::weak_ref<Border> pill;
-        winrt::weak_ref<TextBlock> text;
-    };
-    auto entries = std::make_shared<std::vector<ChipEntry>>();
-
-    auto refreshChips = [pal, entries](const std::wstring& activeKey) {
-        for (auto& item : *entries) {
-            auto p = item.pill.get();
-            auto t = item.text.get();
-            if (!p || !t) continue;
-            const bool active = (item.key == activeKey);
-            if (active) {
-                p.Background(MakeBrush({0x34, pal.accent.R, pal.accent.G, pal.accent.B}));
-                p.BorderBrush(MakeBrush(pal.accent));
-                t.Foreground(MakeBrush(pal.textPrimary));
-                t.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
-            } else {
-                p.Background(MakeBrush(pal.chipIdleBg));
-                p.BorderBrush(MakeBrush(pal.chipBorder));
-                t.Foreground(MakeBrush(pal.textSecondary));
-                t.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
+    auto refreshChips = [pal](StackPanel const& host, const std::wstring& activeKey) {
+        if (!host) return;
+        for (uint32_t r = 0; r < host.Children().Size(); ++r) {
+            auto row = host.Children().GetAt(r).try_as<StackPanel>();
+            if (!row) continue;
+            for (uint32_t c = 0; c < row.Children().Size(); ++c) {
+                auto p = row.Children().GetAt(c).try_as<Border>();
+                if (!p) continue;
+                auto t = p.Child().try_as<TextBlock>();
+                if (!t) continue;
+                std::wstring itemKey;
+                if (auto tagObj = p.Tag()) {
+                    if (auto h = tagObj.try_as<winrt::hstring>()) {
+                        itemKey = std::wstring(*h);
+                    }
+                }
+                const bool active = (itemKey == activeKey);
+                if (active) {
+                    p.Background(MakeBrush({0x34, pal.accent.R, pal.accent.G, pal.accent.B}));
+                    p.BorderBrush(MakeBrush(pal.accent));
+                    t.Foreground(MakeBrush(pal.textPrimary));
+                    t.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+                } else {
+                    p.Background(MakeBrush(pal.chipIdleBg));
+                    p.BorderBrush(MakeBrush(pal.chipBorder));
+                    t.Foreground(MakeBrush(pal.textSecondary));
+                    t.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
+                }
             }
         }
     };
@@ -7146,6 +7150,7 @@ UIElement MakeStudioChoiceChips(const StudioPalette& pal,
         rowChars += estChars;
 
         Border pill;
+        pill.Tag(winrt::box_value(winrt::hstring(opt.key)));
         pill.CornerRadius({8, 8, 8, 8});
         pill.Padding({11, 6, 11, 6});
         pill.BorderThickness({1, 1, 1, 1});
@@ -7157,20 +7162,25 @@ UIElement MakeStudioChoiceChips(const StudioPalette& pal,
         pill.Child(tb);
 
         const std::wstring optKey = opt.key;
-        pill.PointerReleased([optKey, refreshChips, onSelected](auto const&, Input::PointerRoutedEventArgs const& e) {
+        pill.PointerReleased([optKey, refreshChips, onSelected](winrt::Windows::Foundation::IInspectable const& sender, Input::PointerRoutedEventArgs const& e) {
             const auto kind = e.GetCurrentPoint(nullptr).Properties().PointerUpdateKind();
             if (kind != winrt::Windows::UI::Input::PointerUpdateKind::LeftButtonReleased &&
                 kind != winrt::Windows::UI::Input::PointerUpdateKind::Other) return;
-            refreshChips(optKey);
+            if (auto p = sender.try_as<Border>()) {
+                if (auto rowObj = Media::VisualTreeHelper::GetParent(p)) {
+                    if (auto host = Media::VisualTreeHelper::GetParent(rowObj).try_as<StackPanel>()) {
+                        refreshChips(host, optKey);
+                    }
+                }
+            }
             if (onSelected) onSelected(optKey);
             e.Handled(true);
         });
 
         curRow.Children().Append(pill);
-        entries->push_back({opt.key, winrt::make_weak(pill), winrt::make_weak(tb)});
     }
 
-    refreshChips(currentKey);
+    refreshChips(rowsHost, currentKey);
     col.Children().Append(rowsHost);
     return col;
 }
@@ -7229,9 +7239,7 @@ UIElement MakeStudioTextOrColorRow(const StudioPalette& pal,
     box.FontFamily(FontFamily(isColorInput ? L"Consolas" : L"Segoe UI Variable Display"));
     box.FontSize(12.5);
 
-    winrt::weak_ref<Border> weakSwatch = swatch ? winrt::make_weak(swatch) : winrt::weak_ref<Border>{};
-    auto updateSwatch = [weakSwatch](const std::wstring& txt) {
-        auto sw = weakSwatch.get();
+    auto updateSwatch = [](Border const& sw, const std::wstring& txt) {
         if (!sw) return;
         winrt::Windows::UI::Color parsed{};
         if (TryParseCustomColor(txt, parsed)) {
@@ -7242,12 +7250,18 @@ UIElement MakeStudioTextOrColorRow(const StudioPalette& pal,
         }
     };
 
-    box.TextChanged([isColorInput, allowAutoKeyword, updateSwatch, onCommitted](auto const& sender, auto const&) {
-        auto tb = sender.template try_as<TextBox>();
+    box.TextChanged([isColorInput, allowAutoKeyword, updateSwatch, onCommitted](winrt::Windows::Foundation::IInspectable const& sender, Controls::TextChangedEventArgs const&) {
+        auto tb = sender.try_as<TextBox>();
         if (!tb) return;
         std::wstring val(tb.Text());
         if (isColorInput) {
-            updateSwatch(val);
+            if (auto rg = Media::VisualTreeHelper::GetParent(tb).try_as<StackPanel>()) {
+                if (rg.Children().Size() >= 2) {
+                    if (auto sw = rg.Children().GetAt(0).try_as<Border>()) {
+                        updateSwatch(sw, val);
+                    }
+                }
+            }
             winrt::Windows::UI::Color dummy{};
             const std::wstring low = ToLower(Trim(val));
             if ((allowAutoKeyword && low == L"auto") || TryParseColor(val, dummy)) {
@@ -7293,10 +7307,29 @@ UIElement MakeStudioTextOrColorRow(const StudioPalette& pal,
                 dot.Width(18);
                 dot.Background(MakeBrush(ParseColor(hex, {0xFF, 0xFF, 0xFF, 0xFF})));
             }
-            winrt::weak_ref<TextBox> weakBox = winrt::make_weak(box);
-            dot.PointerReleased([weakBox, hex, updateSwatch, onCommitted](auto const&, Input::PointerRoutedEventArgs const& e) {
-                if (auto b = weakBox.get()) b.Text(hex);
-                updateSwatch(hex);
+            dot.PointerReleased([hex, updateSwatch, onCommitted](winrt::Windows::Foundation::IInspectable const& sender, Input::PointerRoutedEventArgs const& e) {
+                if (auto d = sender.try_as<Border>()) {
+                    if (auto qr = Media::VisualTreeHelper::GetParent(d)) {
+                        if (auto w = Media::VisualTreeHelper::GetParent(qr).try_as<StackPanel>()) {
+                            if (w.Children().Size() >= 1) {
+                                if (auto r = w.Children().GetAt(0).try_as<Grid>()) {
+                                    if (r.Children().Size() >= 2) {
+                                        if (auto rg = r.Children().GetAt(1).try_as<StackPanel>()) {
+                                            if (rg.Children().Size() >= 2) {
+                                                if (auto sw = rg.Children().GetAt(0).try_as<Border>()) {
+                                                    updateSwatch(sw, hex);
+                                                }
+                                                if (auto b = rg.Children().GetAt(1).try_as<TextBox>()) {
+                                                    b.Text(hex);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (onCommitted) onCommitted(hex);
                 e.Handled(true);
             });
@@ -7307,6 +7340,8 @@ UIElement MakeStudioTextOrColorRow(const StudioPalette& pal,
 
     return wrap;
 }
+
+static thread_local Hosting::DesktopWindowXamlSource* t_studioXamlSource = nullptr;
 
 UIElement BuildStudioRootUI() {
     const StudioPalette pal = GetStudioPalette();
@@ -7466,16 +7501,8 @@ UIElement BuildStudioRootUI() {
     root.Children().Append(scroll);
 
     auto activeTab = std::make_shared<int>(0);
-    auto renderTabFn = std::make_shared<std::function<void(int)>>();
-    std::weak_ptr<std::function<void(int)>> weakRenderTab = renderTabFn;
-    winrt::weak_ref<Border> weakPageHost = winrt::make_weak(pageHost);
-    winrt::weak_ref<ScrollViewer> weakScroll = winrt::make_weak(scroll);
-    struct NavBtnEntry {
-        winrt::weak_ref<Border> pill;
-        winrt::weak_ref<Border> bar;
-        winrt::weak_ref<TextBlock> label;
-    };
-    auto navEntries = std::make_shared<std::vector<NavBtnEntry>>();
+    auto renderTabFn = std::make_shared<std::function<void(Border const&, int)>>();
+    std::weak_ptr<std::function<void(Border const&, int)>> weakRenderTab = renderTabFn;
 
     const std::vector<std::wstring> tabTitles = ru
         ? std::vector<std::wstring>{
@@ -7493,14 +7520,17 @@ UIElement BuildStudioRootUI() {
             L"📊  Visualizer & Motion",
             L"🛡  VPN Button"};
 
-    auto updateNavHighlight = [pal, navEntries](int idx) {
-        for (int i = 0; i < static_cast<int>(navEntries->size()); ++i) {
-            auto& e = (*navEntries)[i];
-            auto p = e.pill.get();
-            auto b = e.bar.get();
-            auto l = e.label.get();
-            if (!p || !b || !l) continue;
-            const bool on = (i == idx);
+    auto updateNavHighlight = [pal](StackPanel const& navCol, int idx) {
+        if (!navCol) return;
+        for (uint32_t i = 0; i < navCol.Children().Size(); ++i) {
+            auto p = navCol.Children().GetAt(i).try_as<Border>();
+            if (!p) continue;
+            auto r = p.Child().try_as<StackPanel>();
+            if (!r || r.Children().Size() < 2) continue;
+            auto b = r.Children().GetAt(0).try_as<Border>();
+            auto l = r.Children().GetAt(1).try_as<TextBlock>();
+            if (!b || !l) continue;
+            const bool on = (static_cast<int>(i) == idx);
             p.Background(MakeBrush(on ? pal.chipHoverBg : winrt::Windows::UI::Color{0x00, 0, 0, 0}));
             b.Opacity(on ? 1.0 : 0.0);
             l.Foreground(MakeBrush(on ? pal.textPrimary : pal.textSecondary));
@@ -7534,15 +7564,30 @@ UIElement BuildStudioRootUI() {
         r.Children().Append(lbl);
 
         pill.Child(r);
-        pill.PointerReleased([i, activeTab, updateNavHighlight, renderTabFn, weakScroll](auto const&, Input::PointerRoutedEventArgs const& e) {
+        pill.PointerReleased([i, activeTab, updateNavHighlight, renderTabFn](winrt::Windows::Foundation::IInspectable const& sender, Input::PointerRoutedEventArgs const& e) {
             *activeTab = i;
-            updateNavHighlight(i);
-            if (auto sc = weakScroll.get()) sc.ChangeView(nullptr, 0.0, nullptr, true);
-            if (*renderTabFn) (*renderTabFn)(i);
+            Border targetHost{nullptr};
+            if (auto p = sender.try_as<Border>()) {
+                if (auto navCol = Media::VisualTreeHelper::GetParent(p).try_as<StackPanel>()) {
+                    updateNavHighlight(navCol, i);
+                    if (auto navGridObj = Media::VisualTreeHelper::GetParent(navCol)) {
+                        if (auto navRailObj = Media::VisualTreeHelper::GetParent(navGridObj)) {
+                            if (auto rootGrid = Media::VisualTreeHelper::GetParent(navRailObj).try_as<Grid>()) {
+                                if (rootGrid.Children().Size() >= 2) {
+                                    if (auto sc = rootGrid.Children().GetAt(1).try_as<ScrollViewer>()) {
+                                        sc.ChangeView(nullptr, 0.0, nullptr, true);
+                                        targetHost = sc.Content().try_as<Border>();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (*renderTabFn) (*renderTabFn)(targetHost, i);
             e.Handled(true);
         });
         navItemsCol.Children().Append(pill);
-        navEntries->push_back({winrt::make_weak(pill), winrt::make_weak(accentBar), winrt::make_weak(lbl)});
     }
 
     auto mutateSettings = [](bool rebuild, auto&& fn) {
@@ -7551,12 +7596,21 @@ UIElement BuildStudioRootUI() {
         UpdateSettingsAndNotify(next, rebuild, true);
     };
 
-    *renderTabFn = [pal, ru, weakPageHost, mutateSettings, weakRenderTab](int tabIdx) {
-        auto pageHost = weakPageHost.get();
+    *renderTabFn = [pal, ru, mutateSettings, weakRenderTab](Border const& explicitHost, int tabIdx) {
+        Border pageHost = explicitHost;
+        if (!pageHost && t_studioXamlSource && *t_studioXamlSource) {
+            if (auto rootGrid = t_studioXamlSource->Content().try_as<Grid>()) {
+                if (rootGrid.Children().Size() >= 2) {
+                    if (auto sc = rootGrid.Children().GetAt(1).try_as<ScrollViewer>()) {
+                        pageHost = sc.Content().try_as<Border>();
+                    }
+                }
+            }
+        }
         if (!pageHost) return;
         auto invokeRender = [weakRenderTab](int idx) {
             if (auto fn = weakRenderTab.lock()) {
-                if (*fn) (*fn)(idx);
+                if (*fn) (*fn)(Border{nullptr}, idx);
             }
         };
         const IslandSettings s = GetSettingsSnapshot();
@@ -8386,8 +8440,8 @@ UIElement BuildStudioRootUI() {
         pageHost.Child(page);
     };
 
-    updateNavHighlight(0);
-    (*renderTabFn)(0);
+    updateNavHighlight(navItemsCol, 0);
+    (*renderTabFn)(pageHost, 0);
     return root;
 }
 
@@ -8453,6 +8507,7 @@ DWORD WINAPI SettingsWindowThreadProc(void*) {
         try {
             auto xamlMgr = Hosting::WindowsXamlManager::InitializeForCurrentThread();
             Hosting::DesktopWindowXamlSource desktopSource;
+            t_studioXamlSource = &desktopSource;
 
             WNDCLASSEXW wc{};
             wc.cbSize = sizeof(wc);
@@ -8546,11 +8601,13 @@ DWORD WINAPI SettingsWindowThreadProc(void*) {
             }
 
             g_settingsHwnd.store(nullptr);
+            t_studioXamlSource = nullptr;
             try { desktopSource.Content(nullptr); } catch (...) {}
             try { desktopSource.Close(); } catch (...) {}
             try { xamlMgr.Close(); } catch (...) {}
         } catch (...) {
             g_settingsHwnd.store(nullptr);
+            t_studioXamlSource = nullptr;
         }
     }
     if (classRegistered && hModInst) {
