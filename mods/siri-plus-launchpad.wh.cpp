@@ -15283,7 +15283,7 @@ bool IsCommandPhrase(const std::wstring& t) {
     return ReminderIntent(t, ask) || !MediaIntent(t).empty() || !SwitchIntentName(t).empty() || !FileIntent(t, fileKind).empty() || !SearchIntentName(t).empty() || !OpenIntentName(t).empty() || !CloseIntentName(t).empty() || !PowerIntent(t).empty() || (g_settings.weather && WeatherIntent(t, city)) || !SpokenQuickTarget(t).empty();
 }
 // The bar's text goes to the conversation with Enter (shown as "— Ask Siri" after it)
-[[clang::no_destroy]] std::wstring g_chatAskParsed;   // the query ChatWouldAsk last parsed (cleared when the settings change)
+std::wstring g_chatAskParsed;   // the query ChatWouldAsk last parsed (cleared when the settings change)
 void ChatAskForget() { g_chatAskParsed.clear(); g_chatAskParsed.push_back(L'\x1');   // (a query that can't be typed: parsed again)
 }
 bool ChatWouldAsk() {
@@ -18037,6 +18037,32 @@ bool ReadClipboardDib(std::vector<BYTE>& dib) {
 constexpr UINT WM_APP_CLIPIMAGE = WM_APP + 27;   // lParam: ClipImageJob* (the launcher takes it)
 struct ClipImageJob { std::vector<BYTE> dib; ClipImage image; double copiedAt = 0; bool ok = false; };
 std::vector<HANDLE> g_clipImageThreads;
+std::deque<ClipImageJob*> g_clipImageQueue;   // pictures waiting for a worker (at most 4 run at once)
+int g_clipImageRunning = 0;                   // workers whose result hasn't come back yet
+DWORD WINAPI ClipImageThread(void* param);
+// Starts waiting pictures while fewer than 4 workers run; a queue past 8 drops its oldest (its picture is older than the rest)
+void ClipImagePump() {
+    std::erase_if(g_clipImageThreads, [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h);
+        return true;
+    });
+    while (g_clipImageQueue.size() > 8) {
+        delete g_clipImageQueue.front();
+        g_clipImageQueue.pop_front();
+    }
+    while (g_clipImageRunning < 4 && !g_clipImageQueue.empty()) {
+        ClipImageJob* job = g_clipImageQueue.front();
+        g_clipImageQueue.pop_front();
+        HANDLE t = CreateThread(nullptr, 0, ClipImageThread, job, 0, nullptr);
+        if (!t) {
+            delete job;
+            continue;
+        }
+        g_clipImageThreads.push_back(t);
+        g_clipImageRunning++;
+    }
+}
 DWORD WINAPI ClipImageThread(void* param) {
     std::unique_ptr<ClipImageJob> job((ClipImageJob*)param);
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);   // (WIC)
@@ -20575,13 +20601,8 @@ void OnClipboardUpdate() {
         auto* job = new ClipImageJob;
         job->copiedAt = Now();
         if (!ReadClipboardDib(job->dib)) { delete job; return; }   // (files, or nothing the history keeps)
-        std::erase_if(g_clipImageThreads, [](HANDLE h) {
-            if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
-            CloseHandle(h);
-            return true;
-        });
-        if (HANDLE t = g_clipImageThreads.size() < 4 ? CreateThread(nullptr, 0, ClipImageThread, job, 0, nullptr) : nullptr) g_clipImageThreads.push_back(t);
-        else delete job;
+        g_clipImageQueue.push_back(job);   // (waits for a worker when 4 are busy)
+        ClipImagePump();
         return;   // (it joins the history when it's compressed: ClipImageReady)
     }
     ClipHistoryPut(text, Now());
@@ -20589,6 +20610,8 @@ void OnClipboardUpdate() {
 // A picture compressed by its worker: into the history, where it was copied (texts copied since stay above it)
 void ClipImageReady(ClipImageJob* done) {
     std::unique_ptr<ClipImageJob> job(done);
+    if (g_clipImageRunning > 0) g_clipImageRunning--;
+    ClipImagePump();   // (the next waiting picture, if any)
     if (!job->ok || !g_settings.clipEnabled) return;
     std::wstring key;
     for (auto& [k, v] : g_clipImages)
@@ -25924,8 +25947,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_APP_VOICE: OnVoiceResult((VoiceResult*)lParam); return 0;
         case WM_APP_CHAT: OnChatReply((ChatReplyMsg*)lParam); return 0;
         case aitts::WM_APP_TTS: aitts::OnResult((aitts::Result*)lParam); return 0;
-        case docpv::WM_APP_DOCPLACE: docpv::PlacePending(); return 0;
-        case WM_APP_CLIPIMAGE: ClipImageReady((ClipImageJob*)lParam); return 0;   // (a copied picture, compressed)   // (the document previewer, placed after the frame)
+        case docpv::WM_APP_DOCPLACE: docpv::PlacePending(); return 0;   // (the document previewer, placed after the frame)
+        case WM_APP_CLIPIMAGE: ClipImageReady((ClipImageJob*)lParam); return 0;   // (a copied picture, compressed)
         case pdfpage::WM_APP_PDFPAGE: {   // a PDF's first page, made on a worker: an open preview of it shows it now
             std::wstring path = ((pdfpage::Page*)lParam)->path;
             if (!pdfpage::Took((pdfpage::Page*)lParam)) return 0;
@@ -26896,6 +26919,9 @@ DWORD WINAPI StartThread(void*) {
     pdfpage::Free();   // (the PDF pages' workers: told to stop, then waited for)
     for (HANDLE h : g_clipImageThreads) { WaitForSingleObject(h, INFINITE); CloseHandle(h); }   // (copied pictures being compressed)
     g_clipImageThreads.clear();
+    for (ClipImageJob* job : g_clipImageQueue) delete job;   // (pictures that never got a worker)
+    g_clipImageQueue.clear();
+    g_clipImageRunning = 0;
     {
         MSG im;
         while (PeekMessageW(&im, nullptr, WM_APP_CLIPIMAGE, WM_APP_CLIPIMAGE, PM_REMOVE)) delete (ClipImageJob*)im.lParam;
