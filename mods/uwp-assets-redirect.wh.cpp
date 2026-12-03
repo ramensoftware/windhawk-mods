@@ -252,6 +252,7 @@ You can contribute to the mod development by opening a pull request [here](https
 #include <comutil.h>
 #include <shldisp.h>
 #include <gdiplus.h>
+#include <filesystem>
 #include <format>
 #include <string>
 #include <unordered_map>
@@ -903,12 +904,17 @@ std::wstring GetRedirectionsCacheIdKey() {
     return std::format(L"redirections_cache_id_{}", GetCurrentUserSid());
 }
 
-std::wstring GetRedirectionsCacheSizeKey() {
-    return std::format(L"redirections_cache_size_{}", GetCurrentUserSid());
-}
+std::filesystem::path GetRedirectionsCacheFilePath() {
 
-std::wstring GetRedirectionsCacheKey() {
-    return std::format(L"redirections_cache_{}", GetCurrentUserSid());
+    WCHAR storage_path_buffer[MAX_PATH];
+
+    if (!Wh_GetModStoragePath(storage_path_buffer, ARRAYSIZE(storage_path_buffer))) {
+        Wh_Log(L"Unable to get mod's storage path.");
+        return {};
+    }
+
+    return std::filesystem::path{storage_path_buffer} / std::format(L"redirections_cache_{}.bin", GetCurrentUserSid());
+
 }
 
 int g_redirections_cache_id = 0;
@@ -940,16 +946,70 @@ void write_redirections_cache(std::unordered_map<std::wstring, std::wstring>& re
         write(value.data(), valueLen * sizeof(wchar_t));
     }
 
-    std::wstring cache_key = GetRedirectionsCacheKey();
-    std::wstring cache_size_key = GetRedirectionsCacheSizeKey();
+    std::filesystem::path cache_file_path = GetRedirectionsCacheFilePath();
+
+    if (cache_file_path.empty()) {
+        return;
+    }
+
+    std::error_code error_code;
+    std::filesystem::create_directories(cache_file_path.parent_path(), error_code);
+
+    std::filesystem::path temp_file_path = cache_file_path;
+    temp_file_path += std::format(L".{}.tmp", GetCurrentProcessId());
+
+    HANDLE file = CreateFileW(
+        temp_file_path.c_str(),
+        GENERIC_WRITE,
+        0,
+        nullptr,
+        CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr
+    );
+
+    if (file == INVALID_HANDLE_VALUE) {
+        Wh_Log(L"Failed to create temporary redirections cache file \"%s\": %u", temp_file_path.c_str(), GetLastError());
+        return;
+    }
+
+    size_t total_written = 0;
+    bool write_ok = true;
+
+    while (total_written < buffer.size()) {
+
+        DWORD chunk = static_cast<DWORD>((std::min)(buffer.size() - total_written, static_cast<size_t>(MAXDWORD)));
+        DWORD bytes_written = 0;
+
+        if (!WriteFile(file, buffer.data() + total_written, chunk, &bytes_written, nullptr) || bytes_written != chunk) {
+            Wh_Log(L"Failed to write temporary redirections cache file \"%s\": %u", temp_file_path.c_str(), GetLastError());
+            write_ok = false;
+            break;
+        }
+
+        total_written += bytes_written;
+
+    }
+
+    CloseHandle(file);
+
+    if (!write_ok) {
+        DeleteFileW(temp_file_path.c_str());
+        return;
+    }
+
+    if (!MoveFileExW(temp_file_path.c_str(), cache_file_path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        Wh_Log(L"Failed to move redirections cache file \"%s\" to \"%s\": %u", temp_file_path.c_str(), cache_file_path.c_str(), GetLastError());
+        DeleteFileW(temp_file_path.c_str());
+        return;
+    }
+
     std::wstring cache_id_key = GetRedirectionsCacheIdKey();
 
     int stored_id = Wh_GetIntValue(cache_id_key.c_str(), 0);
     int next_id = (std::max)(stored_id, g_redirections_cache_id) + 1;
     g_redirections_cache_id = next_id;
 
-    Wh_SetBinaryValue(cache_key.c_str(), buffer.data(), buffer.size());
-    Wh_SetIntValue(cache_size_key.c_str(), buffer.size());
     Wh_SetIntValue(cache_id_key.c_str(), next_id);
 
 }
@@ -962,16 +1022,39 @@ bool read_redirections_cache(std::unordered_map<std::wstring, std::wstring>& red
         return false;
     }
 
-    std::wstring cache_size_key = GetRedirectionsCacheSizeKey();
-    int buffer_size = Wh_GetIntValue(cache_size_key.c_str(), -1);
+    std::filesystem::path cache_file_path = GetRedirectionsCacheFilePath();
 
-    if(buffer_size == -1) {
+    if(cache_file_path.empty()) {
         return false;
     }
 
-    std::vector<uint8_t> buffer(buffer_size);
+    HANDLE file = CreateFileW(
+        cache_file_path.c_str(),
+        GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_DELETE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr
+    );
 
-    if(Wh_GetBinaryValue(GetRedirectionsCacheKey().c_str(), buffer.data(), buffer.size()) == 0) {
+    if(file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    LARGE_INTEGER file_size{};
+
+    if(!GetFileSizeEx(file, &file_size) || file_size.QuadPart <= 0 || file_size.QuadPart > MAXDWORD) {
+        CloseHandle(file);
+        return false;
+    }
+
+    std::vector<uint8_t> buffer(static_cast<size_t>(file_size.QuadPart));
+    DWORD bytes_read = 0;
+    BOOL read_ok = ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &bytes_read, nullptr);
+    CloseHandle(file);
+
+    if(!read_ok || bytes_read != buffer.size()) {
         return false;
     }
 
@@ -1032,11 +1115,20 @@ bool read_redirections_cache(std::unordered_map<std::wstring, std::wstring>& red
 }
 
 void ClearRedirectionsCache(bool check_main = true) {
+
     if(!check_main || IsSessionCoordinator()) {
-        Wh_DeleteValue(GetRedirectionsCacheSizeKey().c_str());
-        Wh_DeleteValue(GetRedirectionsCacheKey().c_str());
+
+        std::filesystem::path cache_file_path = GetRedirectionsCacheFilePath();
+
+        if(!cache_file_path.empty()) {
+            std::error_code error_code;
+            std::filesystem::remove(cache_file_path, error_code);
+        }
+
         Wh_DeleteValue(GetRedirectionsCacheIdKey().c_str());
+
     }
+
 }
 
 inline constexpr auto g_custom_redirections_blacklist = std::to_array<std::wstring_view>({
@@ -2336,7 +2428,7 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                 };
 
                 const std::wstring theme_url = std::format(
-                    L"https://raw.githubusercontent.com/atferrys/uwp-assets-redirect/refs/heads/main/themes/{}.zip",
+                    L"https://raw.githubusercontent.com/atferrys/uwp-assets-redirect/d6af1591e5c6ad9b522446b4ed5da8d5caaf91dc/themes/{}.zip",
                     icon_theme
                 );
 
