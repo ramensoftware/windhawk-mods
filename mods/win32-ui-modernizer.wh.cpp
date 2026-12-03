@@ -168,7 +168,7 @@ Those builds still show the taskbar thumbnails and their tooltips with Win32 win
 That's expected — in every process the mod runs in, any program that asks Windows for system colors gets the dark ones. Use the dark mode exclusion list for programs that should keep the light colors. Programs the mod doesn't run in (excluded in Windhawk, or that it can't be injected into) keep their native colors; only the accent selection colors are shared session-wide.
 
 **System colors stayed changed even after disabling or removing this mod:**
-Since 1.0.5 the dark mode never writes its colors to the session-wide color table: only the accent colors are written there with SetSysColors (the selection and link colors, and the title bar colors of **Apply accent color**), and they are restored when the mod unloads. Dark colors that stay come from version 1.0.4 or older, which wrote them there; the first time Explorer loads this version, the mod puts that palette back to the theme's colors when it finds it whole (the dark face with white button and menu text), and leaves the colors alone after that. What still survives is a Windows Fast Startup ("hybrid shutdown") interaction, not something this mod controls. Fast Startup hibernates the kernel session instead of truly restarting it, so the system's live color table can survive a "Shut down → power on" cycle unchanged. On top of that, Windows can separately save whatever colors were live at the time into the registry's legacy color scheme (Control Panel\Colors), so even a genuine Restart may not be enough if that already happened. Fix: first try a genuine Restart (not Shut down) or disable Fast Startup in Power Options; if colors are still stuck afterward, reselect a theme (or toggle light/dark mode) in Settings > Personalization to force Windows to redefine its colors from scratch.
+Since 1.0.5 the dark mode never writes its colors to the session-wide color table: only the accent colors are written there with SetSysColors (the selection and link colors), and they are restored when the mod unloads. Dark colors that stay come from version 1.0.4 or older, which wrote them there; the first time Explorer loads this version, the mod puts that palette back to the theme's colors when it finds it whole (the dark face with white button and menu text), and leaves the colors alone after that. What still survives is a Windows Fast Startup ("hybrid shutdown") interaction, not something this mod controls. Fast Startup hibernates the kernel session instead of truly restarting it, so the system's live color table can survive a "Shut down → power on" cycle unchanged. On top of that, Windows can separately save whatever colors were live at the time into the registry's legacy color scheme (Control Panel\Colors), so even a genuine Restart may not be enough if that already happened. Fix: first try a genuine Restart (not Shut down) or disable Fast Startup in Power Options; if colors are still stuck afterward, reselect a theme (or toggle light/dark mode) in Settings > Personalization to force Windows to redefine its colors from scratch.
 
 **In some older 32-bit programs the drag insertion line and the disk usage chart still look like the legacy ones:**
 List views get the modern mark through a comctl32 drawing helper that is only hooked in 64-bit processes: in the 32-bit build its calling convention is a compiler choice that can change between Windows updates, and assuming it would corrupt the caller's stack. Tree views are modernized in both, and the desktop is always 64-bit. The disk usage ring in drive properties is left out of 32-bit programs for the same reason: its shell32 and wpdshext drawing functions take their arguments in registers there, and that can change too.
@@ -247,7 +247,7 @@ Essas versoes ainda mostram as miniaturas da barra de tarefas e as dicas delas c
 Isso e esperado — em todo processo onde o mod roda, qualquer programa que peca ao Windows as cores do sistema recebe as escuras. Use a lista de exclusao de modo escuro para os programas que devem manter as cores claras. Programas onde o mod nao roda (excluidos no Windhawk, ou onde ele nao pode ser injetado) mantem as cores nativas; so as cores de selecao de destaque sao compartilhadas pela sessao.
 
 **As cores do sistema continuaram alteradas mesmo depois de desativar ou remover esse mod:**
-Desde a 1.0.5 o modo escuro nunca grava as cores dele na tabela de cores da sessao: so as cores de destaque vao para la com o SetSysColors (as cores de selecao e de links, e as da barra de titulo de **Aplicar cor de destaque**), e elas sao restauradas quando o mod descarrega. Cores escuras que ficam vem da versao 1.0.4 ou anterior, que as gravava la; na primeira vez que o Explorer carrega esta versao, o mod devolve essa paleta as cores do tema quando a encontra inteira (a face escura com texto branco nos botoes e menus), e depois disso nao mexe mais nas cores. O que ainda sobra e uma interacao com o Fast Startup ("inicializacao rapida") do Windows, algo fora do controle deste mod. O Fast Startup hiberna a sessao do kernel em vez de reiniciar de verdade, entao a tabela de cores ao vivo do sistema pode sobreviver intacta a um ciclo de "Desligar -> ligar novamente". Alem disso, o Windows pode salvar por conta propria as cores que estavam ao vivo naquele momento no esquema de cores legado do registro (Control Panel\Colors), entao ate um Reiniciar de verdade pode nao bastar se isso ja tiver acontecido. Solucao: primeiro faca um Reiniciar de verdade (nao "Desligar") ou desative o Fast Startup nas Opcoes de Energia; se as cores continuarem presas depois disso, reselecione um tema (ou alterne claro/escuro) em Configuracoes > Personalizacao pra forcar o Windows a redefinir as cores do zero.
+Desde a 1.0.5 o modo escuro nunca grava as cores dele na tabela de cores da sessao: so as cores de destaque vao para la com o SetSysColors (as cores de selecao e de links), e elas sao restauradas quando o mod descarrega. Cores escuras que ficam vem da versao 1.0.4 ou anterior, que as gravava la; na primeira vez que o Explorer carrega esta versao, o mod devolve essa paleta as cores do tema quando a encontra inteira (a face escura com texto branco nos botoes e menus), e depois disso nao mexe mais nas cores. O que ainda sobra e uma interacao com o Fast Startup ("inicializacao rapida") do Windows, algo fora do controle deste mod. O Fast Startup hiberna a sessao do kernel em vez de reiniciar de verdade, entao a tabela de cores ao vivo do sistema pode sobreviver intacta a um ciclo de "Desligar -> ligar novamente". Alem disso, o Windows pode salvar por conta propria as cores que estavam ao vivo naquele momento no esquema de cores legado do registro (Control Panel\Colors), entao ate um Reiniciar de verdade pode nao bastar se isso ja tiver acontecido. Solucao: primeiro faca um Reiniciar de verdade (nao "Desligar") ou desative o Fast Startup nas Opcoes de Energia; se as cores continuarem presas depois disso, reselecione um tema (ou alterne claro/escuro) em Configuracoes > Personalizacao pra forcar o Windows a redefinir as cores do zero.
 
 **Em alguns programas antigos de 32 bits a linha de insercao do arraste e o grafico de uso do disco continuam os antigos:**
 As listas recebem a marca moderna por um auxiliar de desenho do comctl32 que so e interceptado em processos de 64 bits: na versao de 32 bits a convencao de chamada dele e uma escolha do compilador que pode mudar entre atualizacoes do Windows, e assumi-la corromperia a pilha de quem chamou. Arvores sao modernizadas nas duas, e a area de trabalho e sempre de 64 bits. O anel de uso do disco nas propriedades da unidade fica de fora dos programas de 32 bits pelo mesmo motivo: as funcoes de desenho dele no shell32 e no wpdshext recebem os argumentos em registradores ali, e isso tambem pode mudar.
@@ -326,7 +326,7 @@ Esas versiones todavia muestran las miniaturas de la barra de tareas y sus descr
 Esto es esperado — en cada proceso donde se ejecuta el mod, cualquier programa que le pida a Windows los colores del sistema recibe los oscuros. Usa la lista de exclusion de modo oscuro para los programas que deben conservar los colores claros. Los programas donde el mod no se ejecuta (excluidos en Windhawk, o donde no se puede inyectar) conservan sus colores nativos; solo los colores de seleccion de acento se comparten en la sesion.
 
 **Los colores del sistema siguieron cambiados incluso despues de desactivar o eliminar este mod:**
-Desde la 1.0.5 el modo oscuro nunca escribe sus colores en la tabla de colores de la sesion: solo se escriben alli los colores de acento con SetSysColors (los colores de seleccion y de enlaces, y los de la barra de titulo de **Aplicar color de acento**), y se restauran cuando el mod se descarga. Los colores oscuros que quedan vienen de la version 1.0.4 o anterior, que los escribia alli; la primera vez que el Explorador carga esta version, el mod devuelve esa paleta a los colores del tema cuando la encuentra completa (la cara oscura con texto blanco en botones y menus), y despues de eso ya no toca los colores. Lo que todavia queda es una interaccion con el Inicio rapido ("Fast Startup") de Windows, algo fuera del control de este mod. El Inicio rapido hiberna la sesion del kernel en lugar de reiniciarla de verdad, asi que la tabla de colores en vivo del sistema puede sobrevivir intacta a un ciclo de "Apagar -> encender". Ademas, Windows puede guardar por su cuenta los colores que estaban en vivo en ese momento en el esquema de colores heredado del registro (Control Panel\Colors), asi que incluso un Reiniciar de verdad puede no ser suficiente si eso ya ocurrio. Solucion: primero haz un Reiniciar de verdad (no "Apagar") o desactiva el Inicio rapido en Opciones de energia; si los colores siguen atascados despues de eso, vuelve a seleccionar un tema (o alterna claro/oscuro) en Configuracion > Personalizacion para forzar a Windows a redefinir los colores desde cero.
+Desde la 1.0.5 el modo oscuro nunca escribe sus colores en la tabla de colores de la sesion: solo se escriben alli los colores de acento con SetSysColors (los colores de seleccion y de enlaces), y se restauran cuando el mod se descarga. Los colores oscuros que quedan vienen de la version 1.0.4 o anterior, que los escribia alli; la primera vez que el Explorador carga esta version, el mod devuelve esa paleta a los colores del tema cuando la encuentra completa (la cara oscura con texto blanco en botones y menus), y despues de eso ya no toca los colores. Lo que todavia queda es una interaccion con el Inicio rapido ("Fast Startup") de Windows, algo fuera del control de este mod. El Inicio rapido hiberna la sesion del kernel en lugar de reiniciarla de verdad, asi que la tabla de colores en vivo del sistema puede sobrevivir intacta a un ciclo de "Apagar -> encender". Ademas, Windows puede guardar por su cuenta los colores que estaban en vivo en ese momento en el esquema de colores heredado del registro (Control Panel\Colors), asi que incluso un Reiniciar de verdad puede no ser suficiente si eso ya ocurrio. Solucion: primero haz un Reiniciar de verdad (no "Apagar") o desactiva el Inicio rapido en Opciones de energia; si los colores siguen atascados despues de eso, vuelve a seleccionar un tema (o alterna claro/oscuro) en Configuracion > Personalizacion para forzar a Windows a redefinir los colores desde cero.
 
 **En algunos programas antiguos de 32 bits la linea de insercion al arrastrar y el grafico de uso del disco siguen siendo los antiguos:**
 Las listas reciben la marca moderna mediante un auxiliar de dibujo de comctl32 que solo se intercepta en procesos de 64 bits: en la version de 32 bits su convencion de llamada es una eleccion del compilador que puede cambiar entre actualizaciones de Windows, y asumirla corromperia la pila de quien llamo. Los arboles se modernizan en ambas, y el escritorio siempre es de 64 bits. El anillo de uso del disco en las propiedades de la unidad queda fuera de los programas de 32 bits por el mismo motivo: sus funciones de dibujo en shell32 y wpdshext reciben los argumentos en registros alli, y eso tambien puede cambiar.
@@ -485,7 +485,7 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
 这是预期行为——在本模组运行的每个进程中，任何向 Windows 查询系统颜色的程序都会拿到深色值。需要保留浅色的程序，请加入深色模式排除列表。本模组未运行的程序(在 Windhawk 中被排除，或无法注入的程序)保留原生颜色；只有强调色选择颜色在整个会话中共享。
 
 **禁用或删除本模组后系统颜色仍未恢复：**
-自 1.0.5 起，深色模式从不把颜色写入会话级颜色表：只有强调色会通过 SetSysColors 写入(选择与链接颜色，以及**应用强调色**的标题栏颜色)，并在模组卸载时恢复。仍残留的深色来自 1.0.4 或更早版本，它们曾把深色写入该表；资源管理器首次加载此版本时，若发现完整的旧调色板(深色表面加白色按钮与菜单文字)，本模组会将其恢复为主题颜色，此后不再改动这些颜色。其余残留是 Windows 快速启动(“混合关机”)的行为，并非本模组所能控制。快速启动会休眠内核会话而非真正重启，因此系统的实时颜色表可能原封不动地熬过一次“关机 → 开机”。此外，Windows 还可能自行把当时生效的颜色保存到注册表的旧版配色方案(Control Panel\Colors)中，若已发生，即便真正重启也未必足够。解决办法：先执行一次真正的重启(而非“关机”)，或在电源选项中关闭快速启动；若颜色仍未恢复，请在“设置 > 个性化”中重新选择一个主题(或切换浅色/深色模式)，强制 Windows 从头重新定义颜色。
+自 1.0.5 起，深色模式从不把颜色写入会话级颜色表：只有强调色会通过 SetSysColors 写入(选择与链接颜色)，并在模组卸载时恢复。仍残留的深色来自 1.0.4 或更早版本，它们曾把深色写入该表；资源管理器首次加载此版本时，若发现完整的旧调色板(深色表面加白色按钮与菜单文字)，本模组会将其恢复为主题颜色，此后不再改动这些颜色。其余残留是 Windows 快速启动(“混合关机”)的行为，并非本模组所能控制。快速启动会休眠内核会话而非真正重启，因此系统的实时颜色表可能原封不动地熬过一次“关机 → 开机”。此外，Windows 还可能自行把当时生效的颜色保存到注册表的旧版配色方案(Control Panel\Colors)中，若已发生，即便真正重启也未必足够。解决办法：先执行一次真正的重启(而非“关机”)，或在电源选项中关闭快速启动；若颜色仍未恢复，请在“设置 > 个性化”中重新选择一个主题(或切换浅色/深色模式)，强制 Windows 从头重新定义颜色。
 
 **在部分较旧的 32 位程序中，拖动插入线和磁盘使用图表仍是旧样式：**
 列表视图的现代插入标记通过 comctl32 的一个绘制辅助函数实现，而该函数仅在 64 位进程中被拦截：在 32 位版本中它的调用约定是编译器的选择，可能随 Windows 更新而改变，贸然假定会破坏调用方的栈。树形视图在两种位数下都已现代化，而桌面始终是 64 位。驱动器属性中的磁盘使用环形图出于同样原因不在 32 位程序中启用：它在 shell32 和 wpdshext 中的绘制函数在那里通过寄存器传递参数，而这同样可能改变。
@@ -747,10 +747,10 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
     $name:pt: Aplicar cor de destaque
     $name:es: Aplicar color de acento
     $name:zh-CN: 应用强调色
-    $description: Applies the accent color to the Explorer drag-selection rectangle, system UI colors, or both. Interface coloring also covers folder links and the speed chart in file-operation dialogs. Warning - these modes use SetSysColors and may affect other applications.
-    $description:pt: Aplica a cor de destaque ao retangulo de selecao do Explorer, as cores da interface do sistema, ou a ambos. A coloracao da interface tambem inclui links de pasta e o grafico de velocidade dos dialogos de operacoes com arquivos. Aviso - esses modos usam SetSysColors e podem afetar outros aplicativos.
-    $description:es: Aplica el color de acento al rectangulo de seleccion del Explorador, a los colores de la interfaz del sistema, o a ambos. La coloracion de la interfaz tambien incluye enlaces de carpetas y el grafico de velocidad de los dialogos de operaciones de archivos. Advertencia - estos modos usan SetSysColors y pueden afectar a otras aplicaciones.
-    $description:zh-CN: 将强调色应用于资源管理器的拖动选框、系统界面颜色或两者。界面着色还包括文件操作对话框中的文件夹链接和速度图表。注意：这些模式使用 SetSysColors，可能影响其他应用。
+    $description: Applies the accent color to the Explorer drag-selection rectangle, system UI colors, or both. Interface coloring also covers folder links and the speed chart in file-operation dialogs. Warning - the selection rectangle mode uses SetSysColors and may affect other applications.
+    $description:pt: Aplica a cor de destaque ao retangulo de selecao do Explorer, as cores da interface do sistema, ou a ambos. A coloracao da interface tambem inclui links de pasta e o grafico de velocidade dos dialogos de operacoes com arquivos. Aviso - o modo do retangulo de selecao usa SetSysColors e pode afetar outros aplicativos.
+    $description:es: Aplica el color de acento al rectangulo de seleccion del Explorador, a los colores de la interfaz del sistema, o a ambos. La coloracion de la interfaz tambien incluye enlaces de carpetas y el grafico de velocidad de los dialogos de operaciones de archivos. Advertencia - el modo del rectangulo de seleccion usa SetSysColors y puede afectar a otras aplicaciones.
+    $description:zh-CN: 将强调色应用于资源管理器的拖动选框、系统界面颜色或两者。界面着色还包括文件操作对话框中的文件夹链接和速度图表。注意：拖动选框模式使用 SetSysColors，可能影响其他应用。
     $options:
     - off: Disabled
     - marquee: Selection rectangle
@@ -26380,23 +26380,16 @@ HBRUSH WINAPI GetSysColorBrush_hook(int nIndex)
     [[clang::musttail]] return GetSysColorBrush_orig(nIndex);
 }
 
-static const INT g_accentElems[] = {
-    COLOR_ACTIVECAPTION, COLOR_GRADIENTACTIVECAPTION
-    // COLOR_HIGHLIGHT / COLOR_MENUHILIGHT are not in this list: in the
-    // session table the classic Win32 scrollbar (inside ComboLBox popups
-    // that aren't fully themed) takes them for its UPPER/LOWER track dither,
-    // tinting the track with the accent in light mode. The GetSysColor /
-    // GetSysColorBrush hooks still translate them for in-process callers.
-    // The custom dark mode does write them (kDarkSysColorElems), since
-    // user32's ListBox and ComboLBox read the selection color from the
-    // table itself; its setting's description says so.
-    // COLOR_HOTLIGHT intentionally excluded: Win32 uses it to draw
-    // separator lines in toolbars/status bars, causing them to appear
-    // in the accent color (green/pink) when AccentColorize is active.
-};
-static const int g_nAccentElems = 2; // update manually when array changes
-static COLORREF  g_origAccentCols[5] = {};
-static bool      g_accentSaved = false;
+// COLOR_HIGHLIGHT / COLOR_MENUHILIGHT stay out of the session table under
+// Apply accent color: there the classic Win32 scrollbar (inside ComboLBox
+// popups that aren't fully themed) takes them for its UPPER/LOWER track
+// dither, tinting the track with the accent in light mode. The GetSysColor /
+// GetSysColorBrush hooks translate them for in-process callers. The custom
+// dark mode does write them (kDarkSysColorElems), since user32's ListBox and
+// ComboLBox read the selection color from the table itself; its setting's
+// description says so. The title bar colors aren't written either: only
+// windows without a DWM or themed frame, or programs painting their own
+// title bar, read them.
 
 // ============================================================================
 // Accent color application
@@ -26406,29 +26399,6 @@ static bool      g_accentSaved = false;
 // restart the live table still holds the accent this mod wrote, and saving
 // that as the original would "restore" the accent on unload.
 static COLORREF AccentBaselineSysColor(int index);
-
-static void ApplyAccentColorize()
-{
-    if (g_settings.AccentColorize)
-    {
-        if (!g_accentSaved)
-        {
-            for (int i = 0; i < g_nAccentElems; i++)
-                g_origAccentCols[i] = AccentBaselineSysColor(g_accentElems[i]);
-            g_accentSaved = true;
-        }
-        COLORREF accent = GetSystemAccentColor();
-        COLORREF newCols[5];
-        for (int i = 0; i < g_nAccentElems; i++)
-            newCols[i] = accent;
-        SetSysColors(g_nAccentElems, g_accentElems, newCols);
-    }
-    else if (g_accentSaved)
-    {
-        SetSysColors(g_nAccentElems, g_accentElems, g_origAccentCols);
-        g_accentSaved = false;
-    }
-}
 
 static void ApplyAccentMarquee()
 {
@@ -26872,7 +26842,6 @@ static void UpdateThemeColors()
     // Explorer-only: re-apply SetSysColors operations
     if (IsCurrentProcessExplorer())
     {
-        ApplyAccentColorize();
         ApplyAccentMarquee();
     }
 }
@@ -55321,10 +55290,6 @@ static void ReassertSessionSysColors()
     };
 
     const COLORREF accent = GetSystemAccentColor();
-    if (g_settings.AccentColorize && g_accentSaved) {
-        for (int i = 0; i < g_nAccentElems; ++i)
-            put(g_accentElems[i], accent);
-    }
     if (g_settings.AccentMarquee && !g_settings.AccentColorize &&
         g_hotlightSaved) {
         put(COLOR_HOTLIGHT, accent);
@@ -79411,7 +79376,6 @@ BOOL Wh_ModInit()
 
     if (IsCurrentProcessExplorer())
     {
-        ApplyAccentColorize();
         ApplyAccentMarquee();
         // Pill animation thread is started lazily on first real animation
         // (see the PillEnsureThreadStarted() call site near the pill
@@ -79669,10 +79633,6 @@ void Wh_ModUninit()
     // restore that follows has the last word on the entries both write.
     if (IsCurrentProcessExplorer())
     {
-        if (g_accentSaved) {
-            SetSysColors(g_nAccentElems, g_accentElems, g_origAccentCols);
-            g_accentSaved = false;
-        }
         if (g_hotlightSaved) {
             INT      elems[2] = { COLOR_HOTLIGHT, COLOR_HIGHLIGHT };
             COLORREF cols[2]  = { g_origHotlight, g_origHighlight };
