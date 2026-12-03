@@ -1232,6 +1232,26 @@ static bool IsAttentionVisualStateName(std::wstring_view sv) {
            ContainsInsensitive(sv, L"needsattention") ||
            ContainsInsensitive(sv, L"attention");
 }
+static bool IsAttentionColor(winrt::Windows::UI::Color const& c) {
+    return c.A >= 40 &&
+           c.R >= 150 &&
+           static_cast<int>(c.R) - static_cast<int>(c.G) >= 55 &&
+           static_cast<int>(c.R) - static_cast<int>(c.B) >= 55;
+}
+
+static bool IsAttentionBrush(Brush const& brush) {
+    if (!brush) return false;
+    if (auto scb = brush.try_as<SolidColorBrush>()) {
+        return IsAttentionColor(scb.Color());
+    }
+    if (auto lgb = brush.try_as<LinearGradientBrush>()) {
+        auto stops = lgb.GradientStops();
+        if (stops && stops.Size() > 0) {
+            return IsAttentionColor(stops.GetAt(0).Color());
+        }
+    }
+    return false;
+}
 
 static bool HasAttentionSignal(FrameworkElement const& element) {
     if (!element) return false;
@@ -1272,6 +1292,26 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
                                 return true;
                             }
                         }
+                    }
+                }
+            }
+
+            if (cur.fe.ActualWidth() >= 18.0 && cur.fe.ActualHeight() >= 18.0) {
+                if (auto border = cur.fe.try_as<Controls::Border>()) {
+                    if (IsAttentionBrush(border.Background())) {
+                        return true;
+                    }
+                } else if (auto panel = cur.fe.try_as<Controls::Panel>()) {
+                    if (IsAttentionBrush(panel.Background())) {
+                        return true;
+                    }
+                } else if (auto shape = cur.fe.try_as<Shapes::Shape>()) {
+                    if (IsAttentionBrush(shape.Fill())) {
+                        return true;
+                    }
+                } else if (auto ctrl = cur.fe.try_as<Controls::Control>()) {
+                    if (IsAttentionBrush(ctrl.Background())) {
+                        return true;
                     }
                 }
             }
@@ -2075,16 +2115,33 @@ int WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis, bool useTransitio
                 auto& ctx = pair.second;
                 for (auto& icon : ctx.icons) {
                     if (auto b = icon.buttonElement.get()) {
-                        if (winrt::get_abi(b) == btnKey) {
-                            icon.hasAttention = g_settings.notifyAttentionBounce && attentionNow;
-                            if (!icon.hasAttention) {
-                                icon.state.alertDismissedForSession = false;
-                                icon.state.alertCycleLimitReached = false;
-                            } else if (!icon.state.alertDismissedForSession && !icon.state.alertCycleLimitReached) {
-                                ActivateAlertRenderLoopIfNeeded(pair.first);
-                            }
-                        }
-                    }
+    void* bKey = winrt::get_abi(b);
+    bool matchesBtn = (bKey == btnKey);
+    if (!matchesBtn) {
+        try {
+            DependencyObject cur = btnEl;
+            int up = 0;
+            while (cur && up < 5) {
+                if (winrt::get_abi(cur) == bKey) {
+                    matchesBtn = true;
+                    break;
+                }
+                cur = VisualTreeHelper::GetParent(cur);
+                up++;
+            }
+        } catch (...) {
+        }
+    }
+    if (matchesBtn) {
+        icon.hasAttention = g_settings.notifyAttentionBounce && attentionNow;
+        if (!icon.hasAttention) {
+            icon.state.alertDismissedForSession = false;
+            icon.state.alertCycleLimitReached = false;
+        } else if (!icon.state.alertDismissedForSession && !icon.state.alertCycleLimitReached) {
+            ActivateAlertRenderLoopIfNeeded(pair.first);
+        }
+    }
+}
                 }
             }
         }
