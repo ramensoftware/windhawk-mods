@@ -2,12 +2,42 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-03T07:04:10.000Z</updated>
+    <updated>2026-12-03T08:01:17.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[1 Letter Language Indicator 1.2]]></title>
+        <id>https://windhawk.net/mods/one-letter-language-indicator#000f956a159bcdfda65ff7f8a3951ef0eb6293a3</id>
+        <link href="https://windhawk.net/mods/one-letter-language-indicator"/>
+        <updated>2026-12-03T08:01:17.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New <strong>Number of letters</strong> setting (dropdown: One, Two, Three), requested by users. For <code>ENG (US)</code>: one shows <code>E</code>, two shows <code>EN</code>, three shows <code>ENG</code>. The region is still dropped. The default stays One.</li>
+<li>README: documents the setting, notes that two letters tell most languages apart, and suggests a larger <strong>Indicator width</strong> for three letters or larger letter sizes.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Deen-0x</name>
+            <uri>https://github.com/Deen-0x</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[No-Click Touchpad: Tap & Hold 1.2]]></title>
+        <id>https://windhawk.net/mods/no-click-touchpad-tap-and-hold#61662b4d74706490fec5857c19b424b8fdb7b466</id>
+        <link href="https://windhawk.net/mods/no-click-touchpad-tap-and-hold"/>
+        <updated>2026-12-03T08:01:11.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the pointer feeling heavy during a two-finger drag and drifting on after the fingers stopped.</li>
+<li>Fixed some windows scrolling while you drag. Two-finger scrolling now pauses during a drag and comes back when it ends.</li>
+</ul>
+]]></content>
+        <author>
+            <name>mario0318</name>
+            <uri>https://github.com/mario0318</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Fade 2.3.0]]></title>
         <id>https://windhawk.net/mods/taskbar-fade#4cbfbba5fe484ec54caac092e8be0e26c8502607</id>
@@ -721,48 +751,6 @@ The language can follow the Windows UI language or be set to a specific locale.<
         <author>
             <name>HHeitlager</name>
             <uri>https://github.com/hheitlager</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Island Media Controls 1.0.15]]></title>
-        <id>https://windhawk.net/mods/island-media-controls#3d7d6a6ca2283485f39fa3a917046c239ef1edd9</id>
-        <link href="https://windhawk.net/mods/island-media-controls"/>
-        <updated>2026-12-02T08:01:21.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add an Acrylic live desktop blur slider. Its default preserves the original blur; static and fallback capture use a fixed blur.</li>
-<li>Keep full Liquid Glass refraction and RGB dispersion.</li>
-<li>Attach the thumbnail to the taskbar layout, improve fullscreen suppression, and leave neighboring tray icons clickable during Side Expansion.</li>
-<li>Prewarm the player window and allow opening while artwork or the glass texture is being prepared.</li>
-<li>Put the Compact cover wash on the outer background, strengthen its center, and composite the fixed dark mask before blurring.</li>
-<li>Share Fullsize continuous corners with the Compact card and start the artwork glow fade after expansion settles.</li>
-<li>The Fullsize playback card no longer has its own album-color wash. Its projected tint is now neutral gray. Experimental Liquid Glass buttons retain their artwork tint.</li>
-</ul>
-]]></content>
-        <author>
-            <name>usho</name>
-            <uri>https://github.com/usho-lear</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 8/8.1 Start Screen Recreation 1.4.1]]></title>
-        <id>https://windhawk.net/mods/win81-start-screen-recreation#73d2e311ca4dc9c3a31b0e689b7cb03d9cdb4c7c</id>
-        <link href="https://windhawk.net/mods/win81-start-screen-recreation"/>
-        <updated>2026-12-02T07:04:20.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Improved the Start screen layout and scaling</li>
-<li>Improved the accuracy of tiles, icons and colors</li>
-<li>Added more tile styles and live tile effects</li>
-<li>Improved tile placement and dragging</li>
-<li>Added support for pinning Settings</li>
-<li>Added an optional custom keyboard shortcut</li>
-<li>Updated the Start opening animation</li>
-<li>Added optional presets</li>
-<li>Applied changes to improve scrolling performance</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
         </author>
     </entry>
 </feed>
