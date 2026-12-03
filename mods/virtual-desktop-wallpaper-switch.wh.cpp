@@ -17,6 +17,8 @@
 
 Assigns, preloads, and coordinates distinct background wallpapers across virtual desktops on Windows 11 Version 24H2 and newer (Build 26100+).
 
+![Distinct wallpapers per virtual desktop in Windows 11 Task View](https://raw.githubusercontent.com/Dev-StudioCode/FluxDesk/main/assets/virtual-desktops-preview.jpg)
+
 ### Key Features
 * **Per-Desktop Wallpapers**: Assigns individual background images per virtual workspace from a folder or specific overrides.
 * **Touchpad Preloading**: Direct assignment through Windows 11 internal virtual desktop manager ensures backgrounds are preloaded for smooth trackpad swipe transitions.
