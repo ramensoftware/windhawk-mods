@@ -2,7 +2,7 @@
 // @id              everything-explorer-search
 // @name            Everything Explorer Search
 // @description     File Explorer's own search box shows Everything results instead of Windows Search
-// @version         0.1.0
+// @version         1.0.0
 // @author          Frixed
 // @github          https://github.com/frixed
 // @include         explorer.exe
@@ -72,9 +72,11 @@ The text is sent to Everything with its own syntax (`ext:`, `size:`, `dm:`, `"ex
 - Locations that Everything does not index (some network or cloud folders) show no results.
 - After the results appear the mod gives the keyboard focus back to the search box and sends
   an End key press so the next letter is appended instead of replacing the text.
-- The results view shows the old Windows 7 style command bar (Organize,
-  Include in library...) instead of the Windows 11 one. It stays in that
-  window until you open another tab or window.
+- Explorer decides the command bar of the window from the folder it shows. For the
+  results the mod makes it decide as for the folder the search started from, so the
+  Windows 11 command bar stays. If those symbols are not found in your build, the
+  window can switch to the old Windows 7 style bar (Organize, Include in library...)
+  until you open another tab or window.
 - The index warning option only changes what Explorer reads while the mod is
   loaded (`WholeFileSystem = 1` in the search preferences). The registry is not
   modified.
@@ -125,12 +127,13 @@ If you enjoy using this mod and would like to support its development, you can m
 #include <algorithm>
 #include <atomic>
 #include <cwctype>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
 #include <string>
+#include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 #ifndef SBSP_WRITENOHISTORY
@@ -174,7 +177,7 @@ static std::atomic<bool> g_disableIndexWarning{true};
 // COM objects and windows of the mod that the shell still keeps alive. When unloading,
 // wait for them to reach zero: their code lives in this DLL.
 static std::atomic<LONG> g_liveObjects{0};
-enum LiveKind { LK_ENUM, LK_FOLDER, LK_VIEWCB, LK_NOTIFYWND, LK_FACTORY, LK_COUNT };
+enum LiveKind { LK_ENUM, LK_FOLDER, LK_VIEWCB, LK_NOTIFYWND, LK_FACTORY, LK_BINDDATA, LK_COUNT };
 static std::atomic<LONG> g_liveByKind[LK_COUNT];
 static inline void LiveInc(LiveKind k) {
     g_liveByKind[k]++;
@@ -234,12 +237,32 @@ struct EvApi {
     DWORD(WINAPI* GetNumResults)() = nullptr;
     DWORD(WINAPI* GetResultFullPathNameW)(DWORD, LPWSTR, DWORD) = nullptr;
     void(WINAPI* Reset)() = nullptr;
+    // Optional (Everything 1.4.1+ SDK): metadata of each result, read from Everything's index
+    // so the shell does not have to read the disk to build the items.
+    void(WINAPI* SetRequestFlags)(DWORD) = nullptr;
+    BOOL(WINAPI* GetResultSize)(DWORD, LARGE_INTEGER*) = nullptr;
+    BOOL(WINAPI* GetResultDateModified)(DWORD, FILETIME*) = nullptr;
+    DWORD(WINAPI* GetResultAttributes)(DWORD) = nullptr;
+    BOOL(WINAPI* IsFolderResult)(DWORD) = nullptr;
 };
+
+// EVERYTHING_REQUEST_* (Everything.h)
+static const DWORD kEvReqFullPath = 0x00000004;
+static const DWORD kEvReqSize = 0x00000010;
+static const DWORD kEvReqDateModified = 0x00000040;
+static const DWORD kEvReqAttributes = 0x00000100;
 static EvApi g_ev;
 static std::atomic<bool> g_evLoaded{false};
 
+// Last answer of EvAvailable and when it was obtained (0 = none: ask again).
+static const ULONGLONG kEvCheckTtlMs = 2000;
+static std::atomic<ULONGLONG> g_evCheckTick{0};
+static std::atomic<bool> g_evCheckOk{false};
+static void ForgetEvCheck() { g_evCheckTick = 0; }
+
 static bool LoadEverything() {
     std::lock_guard<std::mutex> lk(g_evMutex);
+    ForgetEvCheck();
     g_evLoaded = false;
     if (g_ev.h) {
         FreeLibrary(g_ev.h);
@@ -254,6 +277,11 @@ static bool LoadEverything() {
     LOADFN(GetNumResults);
     LOADFN(GetResultFullPathNameW);
     LOADFN(Reset);
+    LOADFN(SetRequestFlags);
+    LOADFN(GetResultSize);
+    LOADFN(GetResultDateModified);
+    LOADFN(GetResultAttributes);
+    LOADFN(IsFolderResult);
 #undef LOADFN
     g_evLoaded = g_ev.SetSearchW && g_ev.SetMax && g_ev.QueryW && g_ev.GetNumResults && g_ev.GetResultFullPathNameW;
     return g_evLoaded;
@@ -263,20 +291,28 @@ static bool LoadEverything() {
 // UI thread, so it does not use the SDK (an unbounded SendMessage, and a long query
 // from another window may hold its lock): it asks Everything's IPC window for
 // its version with a timeout.
+// It is asked on every key press: the answer is kept for kEvCheckTtlMs so typing does not
+// send a cross-process message per letter (each one can wait up to 500 ms).
 static bool EvAvailable() {
     if (!g_evLoaded) return false;
+    ULONGLONG now = GetTickCount64();
+    ULONGLONG tick = g_evCheckTick;
+    if (tick && now - tick < kEvCheckTtlMs) return g_evCheckOk;
     HWND ev = FindWindowW(L"EVERYTHING_TASKBAR_NOTIFICATION", nullptr);
     if (!ev) ev = FindWindowW(L"EVERYTHING_TASKBAR_NOTIFICATION_(1.5a)", nullptr);
-    if (!ev) return false;
     const UINT kGetMajorVersion = 0;  // EVERYTHING_IPC_GET_MAJOR_VERSION, sent with WM_USER
     DWORD_PTR major = 0;
-    return SendMessageTimeoutW(ev, WM_USER, kGetMajorVersion, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &major) && major > 0;
+    bool ok = ev && SendMessageTimeoutW(ev, WM_USER, kGetMajorVersion, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &major) && major > 0;
+    g_evCheckOk = ok;
+    g_evCheckTick = GetTickCount64() | 1;  // never 0, which means "no answer"
+    return ok;
 }
 
 // ---------------------------------------------------------------------------
 // PIDLs propios
 //   SIG_QUERY: child of the root; text = full Everything query
-//   SIG_FILE : child of a query folder; data = real absolute PIDL
+//   SIG_FILE : child of a query folder; data = real absolute PIDL + path (older versions)
+//   SIG_FILE2: same, with the metadata Everything gave between the PIDL and the path
 // ---------------------------------------------------------------------------
 
 #pragma pack(push, 1)
@@ -284,10 +320,26 @@ struct EvId {
     USHORT cb;
     USHORT sig;
 };
+
+// Metadata of a result as Everything reported it. It answers the Size, Date modified and
+// Folder columns (and sorting by them) without asking the shell.
+struct EvFileMeta {
+    ULONGLONG size;
+    FILETIME mtime;
+    DWORD attributes;  // FILE_ATTRIBUTE_*; DIRECTORY is always right when EVM_KIND is set
+    BYTE flags;        // EVM_*
+};
 #pragma pack(pop)
+
+enum : BYTE {
+    EVM_KIND = 1,  // it is known whether the result is a file or a folder
+    EVM_SIZE = 2,
+    EVM_DATE = 4,
+};
 
 static const USHORT SIG_QUERY = 0x5145;
 static const USHORT SIG_FILE = 0x4546;
+static const USHORT SIG_FILE2 = 0x4746;
 
 static PITEMID_CHILD MakeItem(USHORT sig, const void* data, UINT bytes) {
     UINT cb = sizeof(EvId) + bytes;
@@ -302,15 +354,27 @@ static PITEMID_CHILD MakeItem(USHORT sig, const void* data, UINT bytes) {
     return (PITEMID_CHILD)p;
 }
 
-// Result item: real absolute PIDL followed by the path (to sort by name
-// and folder without asking the shell).
-static PITEMID_CHILD MakeFileItem(PCIDLIST_ABSOLUTE abs, const wchar_t* path) {
+// Result item: real absolute PIDL, the metadata from Everything and the path (to sort and
+// fill the columns without asking the shell).
+// Written straight into the final block (same layout as MakeItem), without an intermediate copy.
+static PITEMID_CHILD MakeFileItem(PCIDLIST_ABSOLUTE abs, const EvFileMeta& meta, const wchar_t* path) {
     UINT pidlBytes = ILGetSize(abs);
     UINT pathBytes = (UINT)((wcslen(path) + 1) * sizeof(WCHAR));
-    std::vector<BYTE> data(pidlBytes + pathBytes);
-    memcpy(data.data(), abs, pidlBytes);
-    memcpy(data.data() + pidlBytes, path, pathBytes);
-    return MakeItem(SIG_FILE, data.data(), (UINT)data.size());
+    UINT cb = sizeof(EvId) + pidlBytes + sizeof(EvFileMeta) + pathBytes;
+    if (cb > 0xFFFF - sizeof(USHORT)) return nullptr;
+    BYTE* p = (BYTE*)CoTaskMemAlloc(cb + sizeof(USHORT));
+    if (!p) return nullptr;
+    EvId* id = (EvId*)p;
+    id->cb = (USHORT)cb;
+    id->sig = SIG_FILE2;
+    BYTE* d = p + sizeof(EvId);
+    memcpy(d, abs, pidlBytes);
+    d += pidlBytes;
+    memcpy(d, &meta, sizeof(EvFileMeta));
+    d += sizeof(EvFileMeta);
+    memcpy(d, path, pathBytes);
+    *(USHORT*)(p + cb) = 0;
+    return (PITEMID_CHILD)p;
 }
 
 static PITEMID_CHILD MakeQueryItem(const std::wstring& q) {
@@ -322,6 +386,13 @@ static const EvId* AsEv(const ITEMIDLIST* pidl, USHORT sig) {
     return (id && id->cb >= sizeof(EvId) && id->sig == sig) ? id : nullptr;
 }
 
+// A result item, in the current format or in the one of older versions (they can still be in
+// the history of a tab).
+static const EvId* AsFile(const ITEMIDLIST* pidl) {
+    const EvId* id = AsEv(pidl, SIG_FILE2);
+    return id ? id : AsEv(pidl, SIG_FILE);
+}
+
 static std::wstring QueryText(const EvId* id) {
     return std::wstring((const WCHAR*)((const BYTE*)id + sizeof(EvId)));
 }
@@ -330,9 +401,18 @@ static PCIDLIST_ABSOLUTE RealPidl(const EvId* id) {
     return (PCIDLIST_ABSOLUTE)((const BYTE*)id + sizeof(EvId));
 }
 
-// Path stored after the real PIDL; nullptr for items from older versions.
-static const wchar_t* ItemPath(const EvId* id) {
+// Metadata stored after the real PIDL; false for items from older versions.
+static bool ItemMeta(const EvId* id, EvFileMeta& out) {
+    if (id->sig != SIG_FILE2) return false;
     UINT used = sizeof(EvId) + ILGetSize(RealPidl(id));
+    if (id->cb < used + sizeof(EvFileMeta)) return false;
+    memcpy(&out, (const BYTE*)id + used, sizeof(EvFileMeta));  // unaligned: copy it out
+    return true;
+}
+
+// Path stored after the real PIDL (and the metadata); nullptr for items from older versions.
+static const wchar_t* ItemPath(const EvId* id) {
+    UINT used = sizeof(EvId) + ILGetSize(RealPidl(id)) + (id->sig == SIG_FILE2 ? sizeof(EvFileMeta) : 0);
     if (id->cb < used + 2 * sizeof(WCHAR)) return nullptr;
     const wchar_t* p = (const wchar_t*)((const BYTE*)id + used);
     return p[(id->cb - used) / sizeof(WCHAR) - 1] == 0 ? p : nullptr;
@@ -349,15 +429,55 @@ struct Real {
 };
 
 static HRESULT BindReal(PCUITEMID_CHILD pidl, Real& r) {
-    const EvId* id = AsEv(pidl, SIG_FILE);
+    const EvId* id = AsFile(pidl);
     if (!id) return E_INVALIDARG;
     r.abs = RealPidl(id);
     return SHBindToParent(r.abs, IID_PPV_ARGS(&r.parent), &r.child);
 }
 
+static bool SameKey(const PROPERTYKEY& a, const PROPERTYKEY& b) { return a.pid == b.pid && a.fmtid == b.fmtid; }
+
+// Values the mod knows without the shell: Size and Date modified from Everything's metadata,
+// Folder from the stored path. E_NOTIMPL: ask the shell.
+// The Name column is left to the shell: its text depends on "hide file name extensions".
+static HRESULT LocalProp(const EvId* id, const PROPERTYKEY& key, PROPVARIANT* pv) {
+    PropVariantInit(pv);
+    if (SameKey(key, kPkFolder)) {
+        const wchar_t* path = ItemPath(id);
+        if (!path) return E_NOTIMPL;
+        const wchar_t* name = PathFindFileNameW(path);
+        size_t len = (size_t)(name - path);
+        // "C:\a\b\x.txt" -> "C:\a\b"; "C:\x.txt" -> "C:\" (a root keeps its backslash).
+        if (len > 3 && path[len - 1] == L'\\') len--;
+        if (!len) return E_NOTIMPL;
+        std::wstring dir(path, len);
+        pv->vt = VT_LPWSTR;
+        HRESULT hr = SHStrDupW(dir.c_str(), &pv->pwszVal);
+        if (FAILED(hr)) PropVariantInit(pv);
+        return hr;
+    }
+    bool size = SameKey(key, kPkSize);
+    if (!size && !SameKey(key, kPkDate)) return E_NOTIMPL;
+    EvFileMeta m;
+    if (!ItemMeta(id, m) || !(m.flags & EVM_KIND)) return E_NOTIMPL;
+    if (size) {
+        if (m.attributes & FILE_ATTRIBUTE_DIRECTORY) return S_OK;  // folders have no size: VT_EMPTY, as in Explorer
+        if (!(m.flags & EVM_SIZE)) return E_NOTIMPL;
+        pv->vt = VT_UI8;
+        pv->uhVal.QuadPart = m.size;
+        return S_OK;
+    }
+    if (!(m.flags & EVM_DATE)) return E_NOTIMPL;
+    pv->vt = VT_FILETIME;
+    pv->filetime = m.mtime;
+    return S_OK;
+}
+
 static HRESULT GetProp(PCUITEMID_CHILD pidl, const PROPERTYKEY& key, PROPVARIANT* pv) {
-    const EvId* id = AsEv(pidl, SIG_FILE);
+    const EvId* id = AsFile(pidl);
     if (!id) return E_INVALIDARG;
+    HRESULT hr0 = LocalProp(id, key, pv);
+    if (hr0 != E_NOTIMPL) return hr0;
     IShellItem2* si = nullptr;
     HRESULT hr = SHCreateItemFromIDList(RealPidl(id), IID_PPV_ARGS(&si));
     if (FAILED(hr)) return hr;
@@ -374,6 +494,29 @@ static HRESULT StringToStrRet(PCWSTR s, STRRET* psr) {
 static HRESULT Cmp(int r) {
     return MAKE_HRESULT(SEVERITY_SUCCESS, 0, (USHORT)(short)(r < 0 ? -1 : (r > 0 ? 1 : 0)));
 }
+
+// StrCmpLogicalW (the "natural" order of Explorer) on the first na / nb characters of a and b.
+// Sorting calls it for every comparison: the prefixes are copied into stack buffers when they
+// fit, so nothing is allocated in the usual case.
+static int CmpLogicalPrefix(const wchar_t* a, size_t na, const wchar_t* b, size_t nb) {
+    wchar_t ba[MAX_PATH + 1], bb[MAX_PATH + 1];
+    if (na <= MAX_PATH && nb <= MAX_PATH) {
+        wmemcpy(ba, a, na);
+        ba[na] = 0;
+        wmemcpy(bb, b, nb);
+        bb[nb] = 0;
+        return StrCmpLogicalW(ba, bb);
+    }
+    std::wstring da(a, na), db(b, nb);
+    return StrCmpLogicalW(da.c_str(), db.c_str());
+}
+
+// Hash for unordered maps keyed by std::wstring that are looked up with a wchar_t* or a
+// wstring_view, without building a std::wstring for each lookup.
+struct WStrHash {
+    using is_transparent = void;
+    size_t operator()(std::wstring_view s) const noexcept { return std::hash<std::wstring_view>{}(s); }
+};
 
 static std::wstring Lower(std::wstring s) {
     if (!s.empty()) CharLowerBuffW(&s[0], (DWORD)s.size());
@@ -497,6 +640,137 @@ public:
 };
 
 // ---------------------------------------------------------------------------
+// File system bind data
+//   Put in a bind context under STR_FILE_SYS_BIND_DATA (with STGM_CREATE), the shell's
+//   parser takes the attributes, size and date of the last element from here instead of
+//   reading the disk. Everything already has that data in its index.
+//   IFileSystemBindData is declared here with its own name so it does not depend on the
+//   mingw headers; the vtable is the same (SetFindData, GetFindData).
+// ---------------------------------------------------------------------------
+
+// {01E18D10-4D8B-11D2-855D-006008059367}
+static const IID kIID_IFileSystemBindData = {0x01e18d10, 0x4d8b, 0x11d2, {0x85, 0x5d, 0x00, 0x60, 0x08, 0x05, 0x93, 0x67}};
+static const wchar_t kStrFileSysBindData[] = L"File System Bind Data";  // STR_FILE_SYS_BIND_DATA
+
+struct IEvFileSystemBindData : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE SetFindData(const WIN32_FIND_DATAW* pfd) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetFindData(WIN32_FIND_DATAW* pfd) = 0;
+};
+
+class FsBindData : public IEvFileSystemBindData {
+    LONG m_ref = 1;
+    WIN32_FIND_DATAW m_fd = {};
+
+public:
+    FsBindData() { LiveInc(LK_BINDDATA); }
+    virtual ~FsBindData() { LiveDec(LK_BINDDATA); }
+    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
+        if (riid == IID_IUnknown || riid == kIID_IFileSystemBindData) {
+            *ppv = static_cast<IEvFileSystemBindData*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&m_ref); }
+    STDMETHODIMP_(ULONG) Release() override {
+        ULONG r = InterlockedDecrement(&m_ref);
+        if (!r) delete this;
+        return r;
+    }
+    STDMETHODIMP SetFindData(const WIN32_FIND_DATAW* pfd) override {
+        if (!pfd) return E_INVALIDARG;
+        m_fd = *pfd;
+        return S_OK;
+    }
+    STDMETHODIMP GetFindData(WIN32_FIND_DATAW* pfd) override {
+        if (!pfd) return E_INVALIDARG;
+        *pfd = m_fd;
+        return S_OK;
+    }
+};
+
+// Metadata of result i of the last query. With g_evMutex held. Everything reports an unknown
+// size or date as all ones; the SDK functions are missing in old versions of the DLL.
+static void ReadMeta(DWORD i, EvFileMeta& m) {
+    m = {};
+    DWORD attr = g_ev.GetResultAttributes ? g_ev.GetResultAttributes(i) : INVALID_FILE_ATTRIBUTES;
+    if (g_ev.IsFolderResult) {
+        bool folder = g_ev.IsFolderResult(i) != FALSE;
+        m.attributes = attr != INVALID_FILE_ATTRIBUTES ? attr : 0;
+        if (folder)
+            m.attributes |= FILE_ATTRIBUTE_DIRECTORY;
+        else
+            m.attributes &= ~FILE_ATTRIBUTE_DIRECTORY;
+        m.flags |= EVM_KIND;
+    } else if (attr != INVALID_FILE_ATTRIBUTES) {
+        m.attributes = attr;
+        m.flags |= EVM_KIND;
+    }
+    LARGE_INTEGER size;
+    if (g_ev.GetResultSize && g_ev.GetResultSize(i, &size) && size.QuadPart >= 0) {
+        m.size = (ULONGLONG)size.QuadPart;
+        m.flags |= EVM_SIZE;
+    }
+    FILETIME ft;
+    if (g_ev.GetResultDateModified && g_ev.GetResultDateModified(i, &ft)) {
+        ULONGLONG v = ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+        if (v != 0 && v != ~0ULL) {
+            m.mtime = ft;
+            m.flags |= EVM_DATE;
+        }
+    }
+}
+
+// One bind context for a whole enumeration: the find data is changed before each parse.
+class FastParser {
+    IBindCtx* m_bc = nullptr;
+    FsBindData* m_bd = nullptr;
+
+public:
+    FastParser() {
+        if (FAILED(CreateBindCtx(0, &m_bc))) {
+            m_bc = nullptr;
+            return;
+        }
+        BIND_OPTS bo = {sizeof(bo), 0, STGM_CREATE, 0};  // "need not exist": the parser does not check the disk
+        m_bd = new FsBindData;
+        if (FAILED(m_bc->SetBindOptions(&bo)) ||
+            FAILED(m_bc->RegisterObjectParam(const_cast<LPOLESTR>(kStrFileSysBindData), m_bd))) {
+            m_bc->Release();
+            m_bc = nullptr;
+        }
+    }
+    ~FastParser() {
+        if (m_bc) {
+            m_bc->RevokeObjectParam(const_cast<LPOLESTR>(kStrFileSysBindData));
+            m_bc->Release();
+        }
+        if (m_bd) m_bd->Release();
+    }
+    FastParser(const FastParser&) = delete;
+    FastParser& operator=(const FastParser&) = delete;
+
+    // nullptr if it cannot be built this way (the caller falls back to ILCreateFromPathW).
+    PIDLIST_ABSOLUTE Parse(const std::wstring& path, const EvFileMeta& m) {
+        if (!m_bc || !(m.flags & EVM_KIND)) return nullptr;
+        WIN32_FIND_DATAW fd = {};
+        fd.dwFileAttributes = m.attributes ? m.attributes : FILE_ATTRIBUTE_NORMAL;
+        if (m.flags & EVM_SIZE) {
+            fd.nFileSizeLow = (DWORD)m.size;
+            fd.nFileSizeHigh = (DWORD)(m.size >> 32);
+        }
+        if (m.flags & EVM_DATE) fd.ftLastWriteTime = fd.ftCreationTime = fd.ftLastAccessTime = m.mtime;
+        lstrcpynW(fd.cFileName, PathFindFileNameW(path.c_str()), ARRAYSIZE(fd.cFileName));
+        m_bd->SetFindData(&fd);
+        PIDLIST_ABSOLUTE abs = nullptr;
+        if (FAILED(SHParseDisplayName(path.c_str(), m_bc, &abs, 0, nullptr))) return nullptr;
+        return abs;
+    }
+};
+
+// ---------------------------------------------------------------------------
 // The virtual folder
 //   Root (::{CLSID}): empty; ParseDisplayName(text) -> SIG_QUERY item
 //   BindToObject(SIG_QUERY) -> query folder, which lists Everything results
@@ -507,11 +781,29 @@ class EvFolder : public IShellFolder2, public IPersistFolder2 {
     PIDLIST_ABSOLUTE m_pidl = nullptr;
     std::wstring m_query;
     bool m_isQuery = false;
-    // Paths (lowercase) from the last enumeration, to know whether a shell change
-    // notification affects any result. EnumObjects can run
-    // on a background thread of the view.
+    // Results of the last enumeration by path (lowercase), each with a copy of its item, to
+    // know whether a shell change notification affects any result and to take a deleted one
+    // out of the view by itself. Ordered, so a folder's results are found with lower_bound.
+    // EnumObjects can run on a background thread of the view.
+    using ResultMap = std::map<std::wstring, PITEMID_CHILD, std::less<>>;
     std::mutex m_resMutex;
-    std::unordered_set<std::wstring> m_paths;
+    ResultMap m_results;
+
+    static void FreeResults(ResultMap& m) {
+        for (auto& e : m) CoTaskMemFree(e.second);
+        m.clear();
+    }
+
+    // Results that are `lower` itself or, with folder = true, inside it. With m_resMutex held.
+    template <typename Fn>
+    void ForAffectedLocked(const std::wstring& lower, bool folder, Fn fn) {
+        auto it = m_results.find(lower);
+        if (it != m_results.end()) it = fn(it);
+        if (!folder) return;
+        std::wstring prefix = lower + L"\\";
+        for (it = m_results.lower_bound(prefix); it != m_results.end() && !it->first.compare(0, prefix.size(), prefix);)
+            it = fn(it);
+    }
 
     // Cache of shell properties to sort by Type / Size / Date: without it,
     // every comparison creates two IShellItem2 objects and hits the disk. It is keyed by path and
@@ -530,12 +822,15 @@ class EvFolder : public IShellFolder2, public IPersistFolder2 {
         SortRow& operator=(const SortRow&) = delete;
     };
     std::recursive_mutex m_sortMutex;
-    std::unordered_map<std::wstring, SortRow> m_sortCache;
+    std::unordered_map<std::wstring, SortRow, WStrHash, std::equal_to<>> m_sortCache;
     ULONGLONG m_sortTick = 0;
 
     // With m_sortMutex held. The pointer is valid until the cache is cleared.
+    // The lookup uses the path as it is: a std::wstring is only built when a row is added.
     const PROPVARIANT* SortProp(PCUITEMID_CHILD pidl, const wchar_t* path, UINT col) {
-        SortRow& row = m_sortCache[path];
+        auto it = m_sortCache.find(std::wstring_view(path));
+        if (it == m_sortCache.end()) it = m_sortCache.try_emplace(std::wstring(path)).first;
+        SortRow& row = it->second;
         if (!row.have[col]) {
             row.have[col] = true;
             row.ok[col] = SUCCEEDED(GetProp(pidl, *kCols[col].key, &row.pv[col]));
@@ -544,9 +839,59 @@ class EvFolder : public IShellFolder2, public IPersistFolder2 {
         return row.ok[col] ? &row.pv[col] : nullptr;
     }
 
+    // Parent folders of the results, keyed by the bytes of their PIDL. The view asks for the
+    // attributes, name and UI objects of every item on each repaint, and the results usually
+    // share folders: SHBindToParent runs once per folder instead of once per call. Cleared on
+    // re-enumeration and when it fills up. The view already uses this folder from its UI and
+    // background threads, and the cached folders are used the same way.
+    static const size_t kMaxParents = 512;
+    std::mutex m_parentMutex;
+    std::unordered_map<std::string, IShellFolder*> m_parents;
+
+    void ClearParents() {
+        std::unordered_map<std::string, IShellFolder*> old;
+        {
+            std::lock_guard<std::mutex> lk(m_parentMutex);
+            old.swap(m_parents);
+        }
+        for (auto& e : old) e.second->Release();
+    }
+
+    HRESULT BindRealCached(PCUITEMID_CHILD pidl, Real& r) {
+        const EvId* id = AsFile(pidl);
+        if (!id) return E_INVALIDARG;
+        PCIDLIST_ABSOLUTE abs = RealPidl(id);
+        if (ILIsEmpty(abs)) return BindReal(pidl, r);
+        PCUITEMID_CHILD last = ILFindLastID(abs);
+        std::string key((const char*)abs, (size_t)((const BYTE*)last - (const BYTE*)abs));
+        r.abs = abs;
+        {
+            std::lock_guard<std::mutex> lk(m_parentMutex);
+            auto it = m_parents.find(key);
+            if (it != m_parents.end()) {
+                r.parent = it->second;
+                r.parent->AddRef();
+                r.child = last;
+                return S_OK;
+            }
+        }
+        // Outside the lock: binding the folder can be slow and must not hold back other items.
+        HRESULT hr = SHBindToParent(abs, IID_PPV_ARGS(&r.parent), &r.child);
+        if (FAILED(hr)) return hr;
+        std::lock_guard<std::mutex> lk(m_parentMutex);
+        if (m_parents.size() >= kMaxParents) {
+            for (auto& e : m_parents) e.second->Release();
+            m_parents.clear();
+        }
+        if (m_parents.emplace(std::move(key), r.parent).second) r.parent->AddRef();  // another thread may have won
+        return S_OK;
+    }
+
 public:
     EvFolder() { LiveInc(LK_FOLDER); }
     virtual ~EvFolder() {
+        for (auto& e : m_parents) e.second->Release();
+        FreeResults(m_results);
         if (m_pidl) ILFree(m_pidl);
         LiveDec(LK_FOLDER);
     }
@@ -556,12 +901,24 @@ public:
     // folder = true: also matches if `lower` is a folder that contains a result.
     bool Affects(const std::wstring& lower, bool folder) {
         std::lock_guard<std::mutex> lk(m_resMutex);
-        if (m_paths.count(lower)) return true;
-        if (!folder) return false;
-        std::wstring prefix = lower + L"\\";
-        for (auto& p : m_paths)
-            if (!p.compare(0, prefix.size(), prefix)) return true;
-        return false;
+        bool hit = false;
+        ForAffectedLocked(lower, folder, [&](ResultMap::iterator) {
+            hit = true;
+            return m_results.end();  // one is enough
+        });
+        return hit;
+    }
+
+    // Takes the affected results out of the list and returns their items (owned by the caller,
+    // free them with CoTaskMemFree).
+    std::vector<PITEMID_CHILD> TakeAffected(const std::wstring& lower, bool folder) {
+        std::vector<PITEMID_CHILD> out;
+        std::lock_guard<std::mutex> lk(m_resMutex);
+        ForAffectedLocked(lower, folder, [&](ResultMap::iterator it) {
+            out.push_back(it->second);
+            return m_results.erase(it);
+        });
+        return out;
     }
 
     // IUnknown
@@ -608,45 +965,72 @@ public:
         return *ppidl ? S_OK : E_OUTOFMEMORY;
     }
 
-    STDMETHODIMP EnumObjects(HWND, SHCONTF, IEnumIDList** ppenum) override {
+    STDMETHODIMP EnumObjects(HWND, SHCONTF flags, IEnumIDList** ppenum) override {
+        // Results are never folders of this folder (GetAttributesOf removes SFGAO_FOLDER):
+        // asked for folders only (navigation pane, "has subfolders" checks) there is nothing to
+        // list, and Everything is not queried for it. The caches and the result list stay.
+        if ((flags & (SHCONTF_FOLDERS | SHCONTF_NONFOLDERS)) == SHCONTF_FOLDERS) {
+            *ppenum = new EvEnum(std::vector<PITEMID_CHILD>());
+            return S_OK;
+        }
         {
             std::lock_guard<std::recursive_mutex> lk(m_sortMutex);
             m_sortCache.clear();  // values may have changed
         }
+        ClearParents();  // a folder may have been renamed or deleted
         std::vector<PITEMID_CHILD> items;
-        std::unordered_set<std::wstring> paths;
-        std::vector<std::wstring> found;
+        ResultMap results;
+        struct Found {
+            std::wstring path;
+            EvFileMeta meta;
+        };
+        std::vector<Found> found;
         if (m_isQuery && !m_query.empty()) {
-            // Only the IPC query runs under the lock: building the PIDLs hits the disk and
+            // Only the IPC query runs under the lock: building the PIDLs can hit the disk and
             // must not block the other windows that query Everything.
             std::lock_guard<std::mutex> lk(g_evMutex);
             if (g_ev.h && g_ev.QueryW) {
                 g_ev.SetSearchW(m_query.c_str());
                 g_ev.SetMax(g_maxResults);
+                if (g_ev.SetRequestFlags)
+                    g_ev.SetRequestFlags(kEvReqFullPath | kEvReqSize | kEvReqDateModified | kEvReqAttributes);
                 if (g_ev.QueryW(TRUE)) {
                     DWORD n = g_ev.GetNumResults();
                     found.reserve(n);
                     std::vector<WCHAR> buf(32768);
-                    for (DWORD i = 0; i < n; i++)
-                        if (g_ev.GetResultFullPathNameW(i, buf.data(), (DWORD)buf.size())) found.emplace_back(buf.data());
+                    for (DWORD i = 0; i < n; i++) {
+                        if (!g_ev.GetResultFullPathNameW(i, buf.data(), (DWORD)buf.size())) continue;
+                        Found f{buf.data(), {}};
+                        ReadMeta(i, f.meta);
+                        found.push_back(std::move(f));
+                    }
+                } else {
+                    ForgetEvCheck();  // Everything stopped answering: the next search checks again
                 }
-                if (g_ev.Reset) g_ev.Reset();
+                if (g_ev.Reset) g_ev.Reset();  // also clears the request flags
             }
         }
         items.reserve(found.size());
-        for (auto& path : found) {
-            PIDLIST_ABSOLUTE abs = ILCreateFromPathW(path.c_str());
+        FastParser parser;
+        for (auto& f : found) {
+            // With Everything's metadata the PIDL is built without reading the disk. Without it
+            // (old SDK or Everything), the shell reads it as before.
+            PIDLIST_ABSOLUTE abs = parser.Parse(f.path, f.meta);
+            if (!abs) abs = ILCreateFromPathW(f.path.c_str());
             if (!abs) continue;  // deleted between the query and now
-            PITEMID_CHILD it = MakeFileItem(abs, path.c_str());
+            PITEMID_CHILD it = MakeFileItem(abs, f.meta, f.path.c_str());
             ILFree(abs);
             if (!it) continue;
             items.push_back(it);
-            paths.insert(Lower(path));
+            if (PITEMID_CHILD copy = (PITEMID_CHILD)ILClone(it)) {
+                if (!results.emplace(Lower(f.path), copy).second) CoTaskMemFree(copy);  // repeated path
+            }
         }
         {
             std::lock_guard<std::mutex> lk(m_resMutex);
-            m_paths.swap(paths);
+            m_results.swap(results);
         }
+        FreeResults(results);  // the previous list
         *ppenum = new EvEnum(std::move(items));
         return S_OK;
     }
@@ -667,7 +1051,7 @@ public:
         }
         // A real item inside the results: delegate to the real folder.
         Real r;
-        HRESULT hr = BindReal(pidl, r);
+        HRESULT hr = BindRealCached(pidl, r);
         if (FAILED(hr)) return hr;
         return r.parent->BindToObject(r.child, pbc, riid, ppv);
     }
@@ -679,8 +1063,8 @@ public:
 
     STDMETHODIMP CompareIDs(LPARAM lParam, PCUIDLIST_RELATIVE a, PCUIDLIST_RELATIVE b) override {
         UINT col = (UINT)(lParam & SHCIDS_COLUMNMASK);
-        const EvId* fa = AsEv(a, SIG_FILE);
-        const EvId* fb = AsEv(b, SIG_FILE);
+        const EvId* fa = AsFile(a);
+        const EvId* fb = AsFile(b);
         if (!fa || !fb) {
             const EvId* qa = AsEv(a, SIG_QUERY);
             const EvId* qb = AsEv(b, SIG_QUERY);
@@ -696,11 +1080,21 @@ public:
             if (col == 0) {
                 r = StrCmpLogicalW(na, nb);  // same "natural" order as Explorer
             } else {
-                std::wstring da(pathA, na - pathA), db(pathB, nb - pathB);
-                r = StrCmpLogicalW(da.c_str(), db.c_str());
+                r = CmpLogicalPrefix(pathA, (size_t)(na - pathA), pathB, (size_t)(nb - pathB));
             }
         } else if (col < ARRAYSIZE(kCols)) {
-            if (pathA && pathB) {
+            // Size and Date modified come with the item: compared directly, without the cache
+            // or the shell (VT_UI8 / VT_FILETIME, nothing is allocated).
+            PROPVARIANT la, lb;
+            PropVariantInit(&la);
+            PropVariantInit(&lb);
+            bool local = LocalProp(fa, *kCols[col].key, &la) == S_OK && LocalProp(fb, *kCols[col].key, &lb) == S_OK;
+            if (local) r = PropVariantCompareEx(la, lb, PVCU_DEFAULT, PVCF_DEFAULT);
+            PropVariantClear(&la);
+            PropVariantClear(&lb);
+            if (local) {
+                // done
+            } else if (pathA && pathB) {
                 std::lock_guard<std::recursive_mutex> lk(m_sortMutex);
                 ULONGLONG now = GetTickCount64();
                 if (now - m_sortTick > 1500 || m_sortCache.size() > 20000) m_sortCache.clear();
@@ -741,7 +1135,7 @@ public:
                 continue;
             }
             Real r;
-            HRESULT hr = BindReal(apidl[i], r);
+            HRESULT hr = BindRealCached(apidl[i], r);
             if (FAILED(hr)) return hr;
             SFGAOF a = want;
             hr = r.parent->GetAttributesOf(1, &r.child, &a);
@@ -757,12 +1151,12 @@ public:
 
     STDMETHODIMP GetUIObjectOf(HWND hwnd, UINT cidl, PCUITEMID_CHILD_ARRAY apidl, REFIID riid, UINT*, void** ppv) override {
         *ppv = nullptr;
-        if (cidl == 0 || !AsEv(apidl[0], SIG_FILE)) return E_NOINTERFACE;
+        if (cidl == 0 || !AsFile(apidl[0])) return E_NOINTERFACE;
 
         if (riid == __uuidof(IDataObject) || cidl > 1) {
             std::vector<PCIDLIST_ABSOLUTE> abs;
             for (UINT i = 0; i < cidl; i++) {
-                const EvId* id = AsEv(apidl[i], SIG_FILE);
+                const EvId* id = AsFile(apidl[i]);
                 if (!id) return E_INVALIDARG;
                 abs.push_back(RealPidl(id));
             }
@@ -775,7 +1169,7 @@ public:
         }
 
         Real r;
-        HRESULT hr = BindReal(apidl[0], r);
+        HRESULT hr = BindRealCached(apidl[0], r);
         if (FAILED(hr)) return hr;
         PCUITEMID_CHILD c = r.child;
         return r.parent->GetUIObjectOf(hwnd, 1, &c, riid, nullptr, ppv);
@@ -792,7 +1186,7 @@ public:
             return StringToStrRet(t.c_str(), psr);
         }
         Real r;
-        HRESULT hr = BindReal(pidl, r);
+        HRESULT hr = BindRealCached(pidl, r);
         if (FAILED(hr)) return hr;
         STRRET sr;
         hr = r.parent->GetDisplayNameOf(r.child, flags, &sr);
@@ -852,7 +1246,7 @@ public:
             }
             return StringToStrRet(kCols[i].name, &psd->str);
         }
-        if (!AsEv(pidl, SIG_FILE)) return StringToStrRet(L"", &psd->str);
+        if (!AsFile(pidl)) return StringToStrRet(L"", &psd->str);
         PROPVARIANT pv;
         PropVariantInit(&pv);
         PWSTR s = nullptr;
@@ -874,8 +1268,8 @@ public:
 // ---------------------------------------------------------------------------
 // Automatic refresh of the results view
 //   The view callback creates a hidden child window inside the view
-//   (it dies with the view) that listens for shell change notifications. If a result
-//   is deleted or renamed, the query is repeated after a short delay.
+//   (it dies with the view) that listens for shell change notifications. A deleted result
+//   is taken out of the view; if one is renamed, the query is repeated after a short delay.
 // ---------------------------------------------------------------------------
 
 class EvViewCB : public IShellFolderViewCB {
@@ -947,6 +1341,30 @@ static void RegisterChangeNotify(HWND h, NotifyData* d) {
 static void NativeViewCreated();
 static void NativeViewDestroyed();
 
+// Takes the results that a delete affects out of the view with IShellFolderView::RemoveObject.
+// False when the view does not offer it (the caller refreshes as before). If the view could not
+// remove an item, the whole view is refreshed after the usual delay.
+// mingw declares IShellFolderView without registering its IID for __uuidof (IID_PPV_ARGS fails
+// to link), so it is written here.
+// {37A378C0-F82D-11CE-AE65-08002B2E1262}
+static const IID kIID_IShellFolderView = {0x37a378c0, 0xf82d, 0x11ce, {0xae, 0x65, 0x08, 0x00, 0x2b, 0x2e, 0x12, 0x62}};
+
+static bool RemoveDeletedResults(HWND h, NotifyData* d, const std::wstring& lower, bool folder) {
+    IShellView* view = d->cb->view;
+    if (!view) return false;
+    IShellFolderView* sfv = nullptr;
+    if (FAILED(view->QueryInterface(kIID_IShellFolderView, (void**)&sfv)) || !sfv) return false;
+    bool failed = false;
+    for (PITEMID_CHILD item : d->cb->folder->TakeAffected(lower, folder)) {
+        UINT index = 0;
+        if (FAILED(sfv->RemoveObject(item, &index))) failed = true;
+        CoTaskMemFree(item);
+    }
+    sfv->Release();
+    if (failed) SetTimer(h, kRefreshTimer, 500, nullptr);
+    return true;
+}
+
 static LRESULT CALLBACK NotifyWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     NotifyData* d = (NotifyData*)GetWindowLongPtrW(h, GWLP_USERDATA);
     switch (m) {
@@ -967,18 +1385,24 @@ static LRESULT CALLBACK NotifyWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             LONG ev = 0;
             HANDLE lock = SHChangeNotification_Lock((HANDLE)w, (DWORD)l, &pidls, &ev);
             if (!lock) return 0;
-            bool hit = false;
+            std::wstring path;
             if (pidls && pidls[0]) {
                 PWSTR s = nullptr;
                 if (SUCCEEDED(SHGetNameFromIDList(pidls[0], SIGDN_FILESYSPATH, &s))) {
-                    hit = d->cb->folder->Affects(Lower(s), (ev & (SHCNE_RMDIR | SHCNE_RENAMEFOLDER)) != 0);
+                    path = Lower(s);
                     CoTaskMemFree(s);
                 }
             }
             SHChangeNotification_Unlock(lock);
-            // Delay: Everything takes a few milliseconds to reflect the change
-            // and a multiple delete generates one notification per file.
-            if (hit) SetTimer(h, kRefreshTimer, 500, nullptr);
+            if (path.empty()) return 0;
+            bool folder = (ev & (SHCNE_RMDIR | SHCNE_RENAMEFOLDER)) != 0;
+            // A deleted result (or the results inside a deleted folder) leaves the view by
+            // itself: no new query, and the selection and scroll position stay.
+            if ((ev & (SHCNE_DELETE | SHCNE_RMDIR)) && RemoveDeletedResults(h, d, path, folder)) return 0;
+            // A rename needs a new query: the new name may or may not match the search.
+            // Delay: Everything takes a few milliseconds to reflect the change and renaming
+            // several items generates one notification per item.
+            if (d->cb->folder->Affects(path, folder)) SetTimer(h, kRefreshTimer, 500, nullptr);
             return 0;
         }
         case WM_TIMER:
@@ -1184,10 +1608,26 @@ static bool ContainsI(const wchar_t* s, const wchar_t* needle) {
     return false;
 }
 
-// Cheap filter before computing the full path of the key.
-static bool MightBeOurs(const wchar_t* sub) {
+static bool MightBeOursSlow(const wchar_t* sub) {
     return ContainsI(sub, L"{7e3c2a10-") || ContainsI(sub, L"namespace") || ContainsI(sub, L"newstartpanel") ||
            ContainsI(sub, L"classicstartmenu") || ContainsI(sub, L"preferences");
+}
+
+// Cheap filter before computing the full path of the key. It runs on every registry open of
+// Explorer: the subkey is lowered once into a stack buffer and then searched with wcsstr,
+// instead of lowering it again for each of the five words. The words are ASCII, so lowering
+// A-Z is enough (the same as towlower in the C locale). Longer subkeys take the slow path.
+static bool MightBeOurs(const wchar_t* sub) {
+    wchar_t buf[512];
+    size_t n = 0;
+    for (; sub[n]; n++) {
+        if (n == ARRAYSIZE(buf) - 1) return MightBeOursSlow(sub);
+        wchar_t c = sub[n];
+        buf[n] = (c >= L'A' && c <= L'Z') ? (wchar_t)(c + (L'a' - L'A')) : c;
+    }
+    buf[n] = 0;
+    return wcsstr(buf, L"{7e3c2a10-") || wcsstr(buf, L"namespace") || wcsstr(buf, L"newstartpanel") ||
+           wcsstr(buf, L"classicstartmenu") || wcsstr(buf, L"preferences");
 }
 
 static bool IsOurClsid(const wchar_t* name) { return name && !_wcsicmp(name, kClsidStr); }
@@ -1353,8 +1793,18 @@ static LSTATUS WINAPI RegCreateKeyExW_Hook(HKEY hKey, LPCWSTR sub, DWORD reserve
     return status;
 }
 
+// Every RegCloseKey of the process passes here. While any handle is tracked, the shared lock is
+// enough to see that this one is not (almost always), and the exclusive one is only taken to
+// remove a tracked handle. If it was removed by another thread in between, erase finds nothing.
+static bool IsAnyTrackedHandle(HKEY h) {
+    AcquireSRWLockShared(&g_handlesLock);
+    bool found = g_nsHandles.count(h) || g_hideHandles.count(h);
+    ReleaseSRWLockShared(&g_handlesLock);
+    return found;
+}
+
 static LSTATUS WINAPI RegCloseKey_Hook(HKEY hKey) {
-    if (g_trackedCount) {
+    if (g_trackedCount && IsAnyTrackedHandle(hKey)) {
         AcquireSRWLockExclusive(&g_handlesLock);
         g_nsHandles.erase(hKey);
         g_hideHandles.erase(hKey);
@@ -1679,11 +2129,69 @@ static PIDLIST_ABSOLUTE MakeRootPidl() {
     return (PIDLIST_ABSOLUTE)r;
 }
 
-static PIDLIST_ABSOLUTE GetRootPidl() {
-    PIDLIST_ABSOLUTE root = nullptr;
+// The root never changes: it is parsed once and kept until the mod is unloaded (the parse goes
+// through the desktop folder and the registry hooks, and it was done on every timer and
+// navigation). Built on first use, on an Explorer thread, as before. While the parse fails it
+// is tried again on every call, and the hand-built PIDL (also kept) is used meanwhile.
+static std::atomic<PIDLIST_ABSOLUTE> g_rootPidl{nullptr};
+static std::atomic<PIDLIST_ABSOLUTE> g_rootPidlMade{nullptr};
+
+static PCIDLIST_ABSOLUTE KeepPidl(std::atomic<PIDLIST_ABSOLUTE>& slot, PIDLIST_ABSOLUTE fresh) {
+    PIDLIST_ABSOLUTE expected = nullptr;
+    if (slot.compare_exchange_strong(expected, fresh)) return fresh;
+    ILFree(fresh);  // another thread kept its own first
+    return expected;
+}
+
+static PCIDLIST_ABSOLUTE RootPidl() {
+    if (PCIDLIST_ABSOLUTE p = g_rootPidl.load()) return p;
+    PIDLIST_ABSOLUTE parsed = nullptr;
     std::wstring rootName = std::wstring(L"::") + kClsidStr;
-    HRESULT hr = SHParseDisplayName(rootName.c_str(), nullptr, &root, 0, nullptr);
-    return SUCCEEDED(hr) && root ? root : MakeRootPidl();
+    if (SUCCEEDED(SHParseDisplayName(rootName.c_str(), nullptr, &parsed, 0, nullptr)) && parsed)
+        return KeepPidl(g_rootPidl, parsed);
+    if (PCIDLIST_ABSOLUTE p = g_rootPidlMade.load()) return p;
+    PIDLIST_ABSOLUTE made = MakeRootPidl();
+    return made ? KeepPidl(g_rootPidlMade, made) : nullptr;
+}
+
+static void FreeRootPidl() {
+    if (PIDLIST_ABSOLUTE p = g_rootPidl.exchange(nullptr)) ILFree(p);
+    if (PIDLIST_ABSOLUTE p = g_rootPidlMade.exchange(nullptr)) ILFree(p);
+}
+
+// The real folder behind a location of the mod (results or the empty root): the scope of the
+// search, or This PC when it has none. Free it with ILFree.
+static PIDLIST_ABSOLUTE ResultsOriginFolder(PCIDLIST_ABSOLUTE loc) {
+    PIDLIST_ABSOLUTE target = nullptr;
+    if (const EvId* q = AsEv(ILFindLastID(loc), SIG_QUERY)) {
+        std::wstring scope, text;
+        SplitQuery(QueryText(q), scope, text);
+        if (!scope.empty() && FAILED(SHParseDisplayName(StripSlash(scope).c_str(), nullptr, &target, 0, nullptr)))
+            target = nullptr;
+    }
+    if (!target && FAILED(SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &target))) target = nullptr;
+    return target;
+}
+
+// Explorer picks the bar of the window from the location it navigates to, and the mod's
+// virtual folder makes it fall back to the old Windows 7 command bar for the whole window.
+// For a location of the mod this returns the folder the search started from, so Explorer
+// decides as it does there. nullptr: not a location of the mod (use the item as it is).
+static IShellItem* BarStandIn(IShellItem* item) {
+    if (!item) return nullptr;
+    PCIDLIST_ABSOLUTE root = RootPidl();
+    if (!root) return nullptr;
+    PIDLIST_ABSOLUTE pidl = nullptr;
+    if (FAILED(SHGetIDListFromObject(item, &pidl)) || !pidl) return nullptr;
+    IShellItem* standIn = nullptr;
+    if (IsInsideRoot(root, pidl)) {
+        if (PIDLIST_ABSOLUTE target = ResultsOriginFolder(pidl)) {
+            if (FAILED(SHCreateItemFromIDList(target, IID_PPV_ARGS(&standIn)))) standIn = nullptr;
+            ILFree(target);
+        }
+    }
+    ILFree(pidl);
+    return standIn;
 }
 
 static std::wstring UrlEncode(const std::wstring& s) {
@@ -1794,7 +2302,7 @@ static bool NavigateSearch(HWND frame, HWND tab, const std::wstring& q, bool fal
     if (!ev && !fallback) return false;
     IShellBrowser* sb = AcquireBrowser(frame, tab);
     if (!sb) return false;
-    PIDLIST_ABSOLUTE root = GetRootPidl();
+    PCIDLIST_ABSOLUTE root = RootPidl();
     if (!root) {
         sb->Release();
         return false;
@@ -1825,7 +2333,6 @@ static bool NavigateSearch(HWND frame, HWND tab, const std::wstring& q, bool fal
         Wh_Log(L"the Everything results could not be shown, using Windows Search");
         ok = NavigateWindowsSearch(sb, scope, q);
     }
-    ILFree(root);
     sb->Release();
     return ok;
 }
@@ -1833,13 +2340,10 @@ static bool NavigateSearch(HWND frame, HWND tab, const std::wstring& q, bool fal
 // Before unloading the mod: tabs that show results use code
 // from this DLL, so they are sent back to the origin folder (or to This PC).
 static void EvacuateThreadBrowsers() {
-    PIDLIST_ABSOLUTE root = GetRootPidl();
+    PCIDLIST_ABSOLUTE root = RootPidl();
     if (!root) return;
     IShellWindows* psw = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&psw)))) {
-        ILFree(root);
-        return;
-    }
+    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&psw)))) return;
     long n = 0;
     psw->get_Count(&n);
     for (long i = 0; i < n; i++) {
@@ -1861,14 +2365,7 @@ static void EvacuateThreadBrowsers() {
         sb->GetWindow(&h);
         PIDLIST_ABSOLUTE cur = (h && GetWindowThreadProcessId(h, nullptr) == GetCurrentThreadId()) ? CurrentFolder(sb) : nullptr;
         if (IsInsideRoot(root, cur)) {
-            PIDLIST_ABSOLUTE target = nullptr;
-            if (const EvId* q = AsEv(ILFindLastID(cur), SIG_QUERY)) {
-                std::wstring scope, text;
-                SplitQuery(QueryText(q), scope, text);
-                if (!scope.empty()) SHParseDisplayName(StripSlash(scope).c_str(), nullptr, &target, 0, nullptr);
-            }
-            if (!target) SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &target);
-            if (target) {
+            if (PIDLIST_ABSOLUTE target = ResultsOriginFolder(cur)) {
                 sb->BrowseObject(target, SBSP_SAMEBROWSER | SBSP_ABSOLUTE | SBSP_WRITENOHISTORY);
                 ILFree(target);
             }
@@ -1877,7 +2374,6 @@ static void EvacuateThreadBrowsers() {
         sb->Release();
     }
     psw->Release();
-    ILFree(root);
 }
 
 
@@ -1901,7 +2397,13 @@ static BOOL CALLBACK FindTabProc(HWND h, LPARAM l) {
 }
 
 // The visible tab of an Explorer window (each tab is a ShellTabWindowClass window).
+// It is called many times per key press: the tabs are looked for among the direct children of
+// the window first, which does not walk the whole DirectUI tree below them. If no visible tab
+// is found there (another Windows build could nest them), the whole tree is searched as before.
 static HWND FindActiveTab(HWND frame) {
+    if (!frame) return nullptr;
+    for (HWND h = nullptr; (h = FindWindowExW(frame, h, L"ShellTabWindowClass", nullptr));)
+        if (IsWindowVisible(h)) return h;
     HWND r = nullptr;
     EnumChildWindows(frame, FindTabProc, (LPARAM)&r);
     return r;
@@ -2001,27 +2503,50 @@ struct WindowState {
 };
 
 static std::mutex g_stateMutex;
-static std::map<DWORD, WindowState> g_states;
+static std::map<DWORD, WindowState> g_states;  // a std::map: its entries do not move
+
+// WinState() is called many times per key press and from frequent Explorer calls
+// (IsSearchBoxFocused). Each thread keeps a pointer to its own entry, so the global lock and
+// the map lookup only happen the first time. Every erase of the map bumps g_statesGen (with
+// the lock held), and a pointer saved under another generation is looked up again.
+// The thread_local is a plain struct with no destructor, which is safe in a DLL that is unloaded.
+static std::atomic<unsigned> g_statesGen{0};
+struct StateCache {
+    WindowState* state;
+    unsigned gen;
+};
+static thread_local StateCache t_stateCache = {nullptr, 0};
 
 static WindowState& WinState() {
+    StateCache c = t_stateCache;
+    if (c.state && c.gen == g_statesGen.load(std::memory_order_acquire)) return *c.state;
     std::lock_guard<std::mutex> lk(g_stateMutex);
-    return g_states[GetCurrentThreadId()];
+    WindowState& st = g_states[GetCurrentThreadId()];
+    t_stateCache = {&st, g_statesGen.load(std::memory_order_relaxed)};
+    return st;
 }
+
+// With g_stateMutex held, after erasing entries: the saved pointers of every thread are stale.
+static void StatesErasedLocked() { g_statesGen.fetch_add(1, std::memory_order_release); }
 
 // A new window can reuse the thread id of a closed one: its old pointers are not valid.
 static void DropState(DWORD tid) {
     std::lock_guard<std::mutex> lk(g_stateMutex);
-    g_states.erase(tid);
+    if (g_states.erase(tid)) StatesErasedLocked();
 }
 
 static void PruneDeadStates() {
     std::lock_guard<std::mutex> lk(g_stateMutex);
+    bool erased = false;
     for (auto it = g_states.begin(); it != g_states.end();) {
-        if (ThreadHasExited(it->first))
+        if (ThreadHasExited(it->first)) {
             it = g_states.erase(it);
-        else
+            erased = true;
+        } else {
             ++it;
+        }
     }
+    if (erased) StatesErasedLocked();
 }
 
 static bool NativeFrameOk(HWND fg) {
@@ -2144,12 +2669,11 @@ static int TabResultsState(HWND frame) {
     if (!NativeFrameOk(frame)) return -1;
     int state = -1;
     if (IShellBrowser* sb = AcquireBrowser(frame, FindActiveTab(frame))) {
-        if (PIDLIST_ABSOLUTE root = GetRootPidl()) {
+        if (PCIDLIST_ABSOLUTE root = RootPidl()) {
             if (PIDLIST_ABSOLUTE cur = CurrentFolder(sb)) {
                 state = IsInsideRoot(root, cur) ? 1 : 0;
                 ILFree(cur);
             }
-            ILFree(root);
         }
         sb->Release();
     }
@@ -2764,6 +3288,41 @@ static long __cdecl TabNotify_Hook(void* self, const wchar_t* a, const wchar_t* 
     return TabNotify_Original(self, a, b, what);
 }
 
+// ---- Command bar of the window ------------------------------------------------------
+// Explorer decides from the location it navigates to whether the window keeps the Windows 11
+// command bar; for the mod's virtual folder it fell back to the old Windows 7 one, for the
+// whole window, until another tab or window was opened. The two decisions are asked about
+// the folder the search started from instead. FallBackToExplorerRibbon is only logged, to see
+// in the log whether something else still causes it. All three are optional.
+
+typedef int(__cdecl* GetRibbonModeForLocation_t)(IShellItem*);  // returns enum RIBBON_MODE
+static GetRibbonModeForLocation_t GetRibbonModeForLocation_Original;
+typedef bool(__cdecl* ShouldShowRibbon_t)(void*, IShellItem*);
+static ShouldShowRibbon_t ShouldShowRibbon_Original;
+typedef void(__cdecl* FallBackToExplorerRibbon_t)(void*);
+static FallBackToExplorerRibbon_t FallBackToExplorerRibbon_Original;
+
+static int __cdecl GetRibbonModeForLocation_Hook(IShellItem* item) {
+    IShellItem* standIn = g_active ? BarStandIn(item) : nullptr;
+    int mode = GetRibbonModeForLocation_Original(standIn ? standIn : item);
+    if (standIn) standIn->Release();
+    return mode;
+}
+
+static bool __cdecl ShouldShowRibbon_Hook(void* self, IShellItem* item) {
+    IShellItem* standIn = g_active ? BarStandIn(item) : nullptr;
+    bool show = ShouldShowRibbon_Original(self, standIn ? standIn : item);
+    if (standIn) standIn->Release();
+    return show;
+}
+
+static void __cdecl FallBackToExplorerRibbon_Hook(void* self) {
+    if (g_active)
+        Wh_Log(L"command bar: the window falls back to the old command bar (search series active: %d)",
+               (int)WinState().inSeries);
+    FallBackToExplorerRibbon_Original(self);
+}
+
 static HMODULE SystemModule(PCWSTR name) {
     HMODULE m = GetModuleHandleW(name);
     return m ? m : LoadLibraryExW(name, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -2804,8 +3363,23 @@ static bool HookNativeSearch() {
          (void**)&TabSearch_Original, (void*)TabSearch_Hook, true},
         {{LR"(public: virtual long __cdecl CTabSearchTarget::OnSearchTextNotify(unsigned short const *,unsigned short const *,enum SHELLSEARCHNOTIFY))"},
          (void**)&TabNotify_Original, (void*)TabNotify_Hook, false},
+        // Command bar of the window (see GetRibbonModeForLocation_Hook). Undecorated and decorated names.
+        {{LR"(enum RIBBON_MODE __cdecl GetRibbonModeForLocation(struct IShellItem *))",
+          LR"(?GetRibbonModeForLocation@@YA?AW4RIBBON_MODE@@PEAUIShellItem@@@Z)"},
+         (void**)&GetRibbonModeForLocation_Original, (void*)GetRibbonModeForLocation_Hook, true},
+        {{LR"(private: bool __cdecl CShellBrowser::_ShouldShowRibbon(struct IShellItem *))",
+          LR"(?_ShouldShowRibbon@CShellBrowser@@AEAA_NPEAUIShellItem@@@Z)"},
+         (void**)&ShouldShowRibbon_Original, (void*)ShouldShowRibbon_Hook, true},
+        {{LR"(private: void __cdecl CExplorerFrame::FallBackToExplorerRibbon(void))",
+          LR"(?FallBackToExplorerRibbon@CExplorerFrame@@AEAAXXZ)"},
+         (void**)&FallBackToExplorerRibbon_Original, (void*)FallBackToExplorerRibbon_Hook, true},
     };
-    return WindhawkUtils::HookSymbols(ef, explorerFrameDllHooks, ARRAYSIZE(explorerFrameDllHooks));
+    bool ok = WindhawkUtils::HookSymbols(ef, explorerFrameDllHooks, ARRAYSIZE(explorerFrameDllHooks));
+    if (ok && !(GetRibbonModeForLocation_Original && ShouldShowRibbon_Original && FallBackToExplorerRibbon_Original))
+        Wh_Log(L"command bar symbols missing in this build (the old bar may appear): GetRibbonModeForLocation=%d _ShouldShowRibbon=%d FallBackToExplorerRibbon=%d",
+               GetRibbonModeForLocation_Original != nullptr, ShouldShowRibbon_Original != nullptr,
+               FallBackToExplorerRibbon_Original != nullptr);
+    return ok;
 }
 
 // ---------------------------------------------------------------------------
@@ -2858,17 +3432,37 @@ void Wh_ModUninit() {
     // the Explorer UI threads keep running and can release their objects meanwhile. It waits
     // until the count reaches zero: Windhawk unloads the mod with a single FreeLibrary and a
     // pinned DLL would never be unloaded.
+    // If the shell keeps an object for longer than kUninitWaitMs (a leaked reference), waiting
+    // more would block Windhawk forever and unloading would crash Explorer the next time it
+    // calls that object. Then the DLL is pinned instead: it stays loaded until Explorer
+    // restarts, with its hooks already removed, and what live objects use is not freed.
+    const ULONGLONG kUninitWaitMs = 30000;
     ULONGLONG start = GetTickCount64();
     ULONGLONG lastLog = start;
     while (g_liveObjects > 0) {
         Sleep(50);
         ULONGLONG now = GetTickCount64();
-        if (g_liveObjects > 0 && now - lastLog >= 5000) {
-            lastLog = now;
-            Wh_Log(L"Uninit: %ld objects still alive after %llu ms (enumerators=%ld, folders=%ld, view callbacks=%ld, notify windows=%ld, factory refs=%ld)",
+        if (g_liveObjects > 0 && now - start >= kUninitWaitMs) {
+            Wh_Log(L"Uninit: %ld objects still alive after %llu ms (enumerators=%ld, folders=%ld, view callbacks=%ld, notify windows=%ld, factory refs=%ld, bind data=%ld): "
+                   L"the mod stays loaded until Explorer restarts",
                    (long)g_liveObjects.load(), now - start, (long)g_liveByKind[LK_ENUM].load(),
                    (long)g_liveByKind[LK_FOLDER].load(), (long)g_liveByKind[LK_VIEWCB].load(),
-                   (long)g_liveByKind[LK_NOTIFYWND].load(), (long)g_liveByKind[LK_FACTORY].load());
+                   (long)g_liveByKind[LK_NOTIFYWND].load(), (long)g_liveByKind[LK_FACTORY].load(), (long)g_liveByKind[LK_BINDDATA].load());
+            HMODULE pinned = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)&Wh_ModInit, &pinned);
+            // Nothing alive reads the hive any more (the registry hooks are gone) nor the root PIDL
+            // (only the hooks used it). The notify window class, Everything64.dll and the per
+            // window states are left as they are: live views and folders may still use them.
+            FreeRootPidl();
+            CloseHive();
+            return;
+        }
+        if (g_liveObjects > 0 && now - lastLog >= 5000) {
+            lastLog = now;
+            Wh_Log(L"Uninit: %ld objects still alive after %llu ms (enumerators=%ld, folders=%ld, view callbacks=%ld, notify windows=%ld, factory refs=%ld, bind data=%ld)",
+                   (long)g_liveObjects.load(), now - start, (long)g_liveByKind[LK_ENUM].load(),
+                   (long)g_liveByKind[LK_FOLDER].load(), (long)g_liveByKind[LK_VIEWCB].load(),
+                   (long)g_liveByKind[LK_NOTIFYWND].load(), (long)g_liveByKind[LK_FACTORY].load(), (long)g_liveByKind[LK_BINDDATA].load());
         }
     }
     // The count reaches zero slightly before the mod's code has finished running: it is
@@ -2876,10 +3470,12 @@ void Wh_ModUninit() {
     // destructors and the return through DefWindowProcW still run.
     Sleep(200);
     if (g_notifyClassRegistered) UnregisterClassW(kNotifyClass, g_self);
+    FreeRootPidl();
     CloseHive();
     {
         std::lock_guard<std::mutex> lk(g_stateMutex);
         g_states.clear();
+        StatesErasedLocked();
     }
     std::lock_guard<std::mutex> lk(g_evMutex);
     g_evLoaded = false;
