@@ -79,9 +79,6 @@ Based on the original **Taskbar Dock Animation** concept by `@Ph0en1x-dev` and i
 - AlertBounceSpeed: 150
   $name: Notification Bounce Speed (%)
   $description: Speed multiplier for notification bounce animation (50 - 300)
-- PauseAlertInFullscreen: true
-  $name: Pause Alert Bounce in Fullscreen
-  $description: Pause notification bounce when a fullscreen window is active
 */
 // ==/WindhawkModSettings==
 
@@ -145,7 +142,6 @@ struct {
     bool disableBounce;
     bool notifyAttentionBounce;
     double alertBounceSpeed;
-    bool pauseAlertInFullscreen;
 } g_settings;
 
 std::atomic<bool> g_taskbarViewDllLoaded = false;
@@ -571,18 +567,16 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
     }
 
     auto now = std::chrono::steady_clock::now();
-    const bool pauseInFullscreen = g_settings.pauseAlertInFullscreen && IsForegroundFullscreenWindow();
 
     double bounceScaleFactor = 1.0;
     double bounceTranslateOffset = 0.0;
     double currentBounceIntensity = g_bounceIntensity.load();
 
-    if (currentBounceIntensity > 0.0 && closestIconIndex != (size_t)-1 &&
-        minDistance < (g_settings.effectRadius / 2.0)) {
+    if (currentBounceIntensity > 0.001 && closestIconIndex != (size_t)-1) {
         auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             now - g_bounceStartTime)
                             .count();
-        double t = std::fmod((double)elapsed_ms, BOUNCE_PERIOD_MS) / BOUNCE_PERIOD_MS;
+        double t = std::fmod((double)std::max<long long>(0, elapsed_ms), BOUNCE_PERIOD_MS) / BOUNCE_PERIOD_MS;
         double normalizedWave = std::sin(t * 3.14159265358979323846);
         bounceScaleFactor = 1.0 + (normalizedWave * BOUNCE_SCALE_AMOUNT * currentBounceIntensity);
         bounceTranslateOffset = normalizedWave * BOUNCE_TRANSLATE_Y * currentBounceIntensity;
@@ -633,7 +627,6 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
 
         const bool prevWantAlert = (!g_settings.disableBounce &&
                                     g_settings.notifyAttentionBounce &&
-                                    !pauseInFullscreen &&
                                     ctx.icons[i].hasAttention &&
                                     !ctx.icons[i].state.alertDismissedForSession &&
                                     !ctx.icons[i].state.alertCycleLimitReached &&
@@ -651,7 +644,6 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
 
         const bool wantAlert = (!g_settings.disableBounce &&
                                 g_settings.notifyAttentionBounce &&
-                                !pauseInFullscreen &&
                                 ctx.icons[i].hasAttention &&
                                 !ctx.icons[i].state.alertDismissedForSession &&
                                 !ctx.icons[i].state.alertCycleLimitReached &&
@@ -780,27 +772,35 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
                 bounceTranslate.X(0.0);
                 bounceTranslate.Y(0.0);
             }
-        } else if (isHoverBouncing) {
-            bounceScale.ScaleX(bounceScaleFactor);
-            bounceScale.ScaleY(bounceScaleFactor);
+        } else if (currentBounceIntensity > 0.001 && i == closestIconIndex) {
+            double targetBScale = (g_isMouseInside && minDistance < (g_settings.effectRadius / 2.0)) ? bounceScaleFactor : 1.0;
+            double targetBOffset = (g_isMouseInside && minDistance < (g_settings.effectRadius / 2.0)) ? bounceTranslateOffset : 0.0;
+            if (g_settings.disableBounce || g_settings.disableVerticalBounce) {
+                targetBOffset = 0.0;
+            }
+            double nextBScale = bounceScale.ScaleX() + (targetBScale - bounceScale.ScaleX()) * std::clamp(alpha * 1.5, 0.0, 1.0);
+            double curAxisOffset = ctx.isVertical ? bounceTranslate.X() : bounceTranslate.Y();
+            double nextAxisOffset = curAxisOffset + (targetBOffset - curAxisOffset) * std::clamp(alpha * 1.5, 0.0, 1.0);
 
-            if (!g_settings.disableBounce && !g_settings.disableVerticalBounce) {
-                if (ctx.isVertical) {
-                    bounceTranslate.X(bounceTranslateOffset);
-                    bounceTranslate.Y(0.0);
-                } else {
-                    bounceTranslate.X(0.0);
-                    bounceTranslate.Y(bounceTranslateOffset);
-                }
+            bounceScale.ScaleX(nextBScale);
+            bounceScale.ScaleY(nextBScale);
+            if (ctx.isVertical) {
+                bounceTranslate.X(nextAxisOffset);
+                bounceTranslate.Y(0.0);
             } else {
                 bounceTranslate.X(0.0);
-                bounceTranslate.Y(0.0);
+                bounceTranslate.Y(nextAxisOffset);
             }
         } else {
-            bounceScale.ScaleX(1.0);
-            bounceScale.ScaleY(1.0);
-            bounceTranslate.X(0.0);
-            bounceTranslate.Y(0.0);
+            double nextBScale = bounceScale.ScaleX() + (1.0 - bounceScale.ScaleX()) * std::clamp(alpha * 1.5, 0.0, 1.0);
+            double curX = bounceTranslate.X();
+            double curY = bounceTranslate.Y();
+            double nextX = curX + (0.0 - curX) * std::clamp(alpha * 1.5, 0.0, 1.0);
+            double nextY = curY + (0.0 - curY) * std::clamp(alpha * 1.5, 0.0, 1.0);
+            bounceScale.ScaleX(nextBScale);
+            bounceScale.ScaleY(nextBScale);
+            bounceTranslate.X(nextX);
+            bounceTranslate.Y(nextY);
         }
     }
 }
@@ -1232,26 +1232,6 @@ static bool IsAttentionVisualStateName(std::wstring_view sv) {
            ContainsInsensitive(sv, L"needsattention") ||
            ContainsInsensitive(sv, L"attention");
 }
-static bool IsAttentionColor(winrt::Windows::UI::Color const& c) {
-    return c.A >= 40 &&
-           c.R >= 150 &&
-           static_cast<int>(c.R) - static_cast<int>(c.G) >= 55 &&
-           static_cast<int>(c.R) - static_cast<int>(c.B) >= 55;
-}
-
-static bool IsAttentionBrush(Brush const& brush) {
-    if (!brush) return false;
-    if (auto scb = brush.try_as<SolidColorBrush>()) {
-        return IsAttentionColor(scb.Color());
-    }
-    if (auto lgb = brush.try_as<LinearGradientBrush>()) {
-        auto stops = lgb.GradientStops();
-        if (stops && stops.Size() > 0) {
-            return IsAttentionColor(stops.GetAt(0).Color());
-        }
-    }
-    return false;
-}
 
 static bool HasAttentionSignal(FrameworkElement const& element) {
     if (!element) return false;
@@ -1261,7 +1241,6 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
         if (element.ActualWidth() <= 1.0 || element.ActualHeight() <= 1.0) return false;
 
         if (g_alertingButtons.contains(winrt::get_abi(element))) {
-            Wh_Log(L"DockAnim: attnSignal=1 (alertingBtn) el=%p", winrt::get_abi(element));
             return true;
         }
 
@@ -1290,34 +1269,9 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
                         if (!group) continue;
                         if (auto state = group.CurrentState()) {
                             if (IsAttentionVisualStateName(state.Name())) {
-                                Wh_Log(L"DockAnim: attnSignal=1 (state) cur=%p", winrt::get_abi(cur.fe));
                                 return true;
                             }
                         }
-                    }
-                }
-            }
-
-            if (cur.fe.ActualWidth() >= 18.0 && cur.fe.ActualHeight() >= 18.0) {
-                if (auto border = cur.fe.try_as<Controls::Border>()) {
-                    if (IsAttentionBrush(border.Background())) {
-                        Wh_Log(L"DockAnim: attnSignal=1 (brush) cur=%p", winrt::get_abi(cur.fe));
-                        return true;
-                    }
-                } else if (auto panel = cur.fe.try_as<Controls::Panel>()) {
-                    if (IsAttentionBrush(panel.Background())) {
-                        Wh_Log(L"DockAnim: attnSignal=1 (alertingBtn) el=%p", winrt::get_abi(element));
-                        return true;
-                    }
-                } else if (auto shape = cur.fe.try_as<Shapes::Shape>()) {
-                    if (IsAttentionBrush(shape.Fill())) {
-                        Wh_Log(L"DockAnim: attnSignal=1 (alertingBtn) el=%p", winrt::get_abi(element));
-                        return true;
-                    }
-                } else if (auto ctrl = cur.fe.try_as<Controls::Control>()) {
-                    if (IsAttentionBrush(ctrl.Background())) {
-                        Wh_Log(L"DockAnim: attnSignal=1 (alertingBtn) el=%p", winrt::get_abi(element));
-                        return true;
                     }
                 }
             }
@@ -1344,7 +1298,6 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
 static void ActivateAlertRenderLoopIfNeeded(void* pThisKey) {
     if (g_unloading.load()) return;
     if (!g_settings.notifyAttentionBounce || g_settings.disableBounce) return;
-    if (g_settings.pauseAlertInFullscreen && IsForegroundFullscreenWindow()) return;
 
     if (!g_isMouseInside.load() || g_activeContextKey.load() == nullptr) {
         g_activeContextKey.store(pThisKey);
@@ -1798,7 +1751,6 @@ static void CheckContextAttentionTick(void* pThisKey) {
         }
 
         if (!g_settings.notifyAttentionBounce || g_settings.disableBounce) return;
-        if (g_settings.pauseAlertInFullscreen && IsForegroundFullscreenWindow()) return;
 
         auto host = ctx.iconHost.get();
         if (!host) {
@@ -2057,7 +2009,33 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
                     break;
                 }
             }
-            if (!anyAlertRunning) {
+            bool anyBounceStillMoving = false;
+            if (g_bounceIntensity.load() > 0.01) {
+                anyBounceStillMoving = true;
+            } else {
+                for (auto const& ic : ctx.icons) {
+                    if (auto animEl = ic.animElement.get()) {
+                        if (auto tg = animEl.RenderTransform().try_as<TransformGroup>()) {
+                            if (tg.Children().Size() >= 4) {
+                                if (auto bs = tg.Children().GetAt(2).try_as<ScaleTransform>()) {
+                                    if (std::abs(bs.ScaleX() - 1.0) > 0.003) {
+                                        anyBounceStillMoving = true;
+                                        break;
+                                    }
+                                }
+                                if (auto bt = tg.Children().GetAt(3).try_as<TranslateTransform>()) {
+                                    if (std::abs(bt.X()) > 0.15 || std::abs(bt.Y()) > 0.15) {
+                                        anyBounceStillMoving = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!anyAlertRunning && !anyBounceStillMoving) {
                 Media::CompositionTarget::Rendering(g_renderingToken);
                 g_isRenderingHooked = false;
 
@@ -2065,6 +2043,7 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
                 g_activeContextKey = nullptr;
                 g_lastMouseX = -1.0;
                 g_isBouncing = false;
+                g_bounceIntensity = 0.0;
             }
         }
     } catch (...) {
@@ -2109,8 +2088,6 @@ int WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis, bool useTransitio
             }
         }
 
-        Wh_Log(L"DockAnim: updateStates btn=%p attn=%d", pThis, (int)attentionNow);
-
         void* btnKey = winrt::get_abi(btnEl);
         if (attentionNow) {
             g_alertingButtons.insert(btnKey);
@@ -2123,33 +2100,16 @@ int WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis, bool useTransitio
                 auto& ctx = pair.second;
                 for (auto& icon : ctx.icons) {
                     if (auto b = icon.buttonElement.get()) {
-    void* bKey = winrt::get_abi(b);
-    bool matchesBtn = (bKey == btnKey);
-    if (!matchesBtn) {
-        try {
-            DependencyObject cur = btnEl;
-            int up = 0;
-            while (cur && up < 5) {
-                if (winrt::get_abi(cur) == bKey) {
-                    matchesBtn = true;
-                    break;
-                }
-                cur = VisualTreeHelper::GetParent(cur);
-                up++;
-            }
-        } catch (...) {
-        }
-    }
-    if (matchesBtn) {
-        icon.hasAttention = g_settings.notifyAttentionBounce && attentionNow;
-        if (!icon.hasAttention) {
-            icon.state.alertDismissedForSession = false;
-            icon.state.alertCycleLimitReached = false;
-        } else if (!icon.state.alertDismissedForSession && !icon.state.alertCycleLimitReached) {
-            ActivateAlertRenderLoopIfNeeded(pair.first);
-        }
-    }
-}
+                        if (winrt::get_abi(b) == btnKey) {
+                            icon.hasAttention = g_settings.notifyAttentionBounce && attentionNow;
+                            if (!icon.hasAttention) {
+                                icon.state.alertDismissedForSession = false;
+                                icon.state.alertCycleLimitReached = false;
+                            } else if (!icon.state.alertDismissedForSession && !icon.state.alertCycleLimitReached) {
+                                ActivateAlertRenderLoopIfNeeded(pair.first);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2280,8 +2240,6 @@ void LoadSettings() {
     if (rawAlertSpeed < 50) rawAlertSpeed = 50;
     if (rawAlertSpeed > 300) rawAlertSpeed = 300;
     g_settings.alertBounceSpeed = (double)rawAlertSpeed / 100.0;
-
-    g_settings.pauseAlertInFullscreen = (bool)Wh_GetIntSetting(L"PauseAlertInFullscreen");
 }
 
 HMODULE GetTaskbarViewModuleHandle() {
