@@ -11440,6 +11440,170 @@ std::wstring InkSubjectFor(const std::wstring &wallpaper) {
   return subject;
 }
 
+std::string SubjectUtf8Encode(const std::wstring &w) {
+  if (w.empty()) return {};
+  const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(),
+                                    nullptr, 0, nullptr, nullptr);
+  if (n <= 0) return {};
+  std::string out((size_t)n, '\0');
+  WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), out.data(), n,
+                      nullptr, nullptr);
+  return out;
+}
+
+std::wstring SubjectUtf8Decode(const std::string &s) {
+  if (s.empty()) return {};
+  const int n =
+      MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+  if (n <= 0) return {};
+  std::wstring out((size_t)n, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n);
+  return out;
+}
+
+bool ReadSubjectIndex(
+    const std::wstring &indexPath,
+    std::vector<std::pair<std::wstring, std::wstring>> &entries) {
+  entries.clear();
+  HANDLE h = CreateFileW(indexPath.c_str(), GENERIC_READ,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return false;
+  LARGE_INTEGER sz{};
+  std::string raw;
+  if (GetFileSizeEx(h, &sz) && sz.QuadPart > 0 &&
+      sz.QuadPart <= 4 * 1024 * 1024) {
+    raw.resize((size_t)sz.QuadPart);
+    DWORD read = 0;
+    if (!ReadFile(h, raw.data(), (DWORD)raw.size(), &read, nullptr)) {
+      raw.clear();
+    } else {
+      raw.resize(read);
+    }
+  }
+  CloseHandle(h);
+  size_t pos = 0;
+  while (pos < raw.size()) {
+    size_t nl = raw.find('\n', pos);
+    std::string line =
+        (nl == std::string::npos) ? raw.substr(pos) : raw.substr(pos, nl - pos);
+    pos = (nl == std::string::npos) ? raw.size() : nl + 1;
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    size_t tab = line.find('\t');
+    if (tab == std::string::npos || tab == 0 || tab + 1 >= line.size()) {
+      continue;
+    }
+    std::wstring key = SubjectUtf8Decode(line.substr(0, tab));
+    std::wstring wp = SubjectUtf8Decode(line.substr(tab + 1));
+    if (!key.empty() && !wp.empty()) {
+      entries.emplace_back(std::move(key), std::move(wp));
+    }
+  }
+  return true;
+}
+
+void WriteSubjectIndex(
+    const std::wstring &subjectsDir, const std::wstring &indexPath,
+    const std::vector<std::pair<std::wstring, std::wstring>> &entries) {
+  CreateDirectoryW(subjectsDir.c_str(), nullptr);
+  std::string out;
+  for (const auto &e : entries) {
+    out += SubjectUtf8Encode(e.first);
+    out.push_back('\t');
+    out += SubjectUtf8Encode(e.second);
+    out.push_back('\n');
+  }
+  const std::wstring tmpPath = indexPath + L".tmp";
+  HANDLE h = CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                         CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return;
+  DWORD written = 0;
+  const BOOL ok =
+      out.empty() ||
+      (WriteFile(h, out.data(), (DWORD)out.size(), &written, nullptr) &&
+       written == out.size());
+  CloseHandle(h);
+  if (ok) {
+    MoveFileExW(tmpPath.c_str(), indexPath.c_str(), MOVEFILE_REPLACE_EXISTING);
+  } else {
+    DeleteFileW(tmpPath.c_str());
+  }
+}
+
+void RecordSubjectWallpaperSource(const std::wstring &wallpaper,
+                                  const std::wstring &subjectPath) {
+  if (wallpaper.empty() || subjectPath.empty()) return;
+  const std::wstring cacheRoot = GetFastWallpaperCacheDir();
+  if (cacheRoot.empty()) return;
+  const std::wstring subjectsDir = cacheRoot + L"\\subjects";
+  const std::wstring indexPath = subjectsDir + L"\\index.tsv";
+  const std::wstring key = InkSubjectKey(wallpaper);
+  std::vector<std::pair<std::wstring, std::wstring>> entries;
+  ReadSubjectIndex(indexPath, entries);
+  bool updated = false;
+  for (auto &e : entries) {
+    if (e.first == key) {
+      e.second = wallpaper;
+      updated = true;
+      break;
+    }
+  }
+  if (!updated) {
+    entries.emplace_back(key, wallpaper);
+  }
+  WriteSubjectIndex(subjectsDir, indexPath, entries);
+}
+
+void PruneDeletedWallpaperSubjects() {
+  const std::wstring cacheRoot = GetFastWallpaperCacheDir();
+  if (cacheRoot.empty()) return;
+  const std::wstring subjectsDir = cacheRoot + L"\\subjects";
+  const std::wstring indexPath = subjectsDir + L"\\index.tsv";
+  std::vector<std::pair<std::wstring, std::wstring>> entries;
+  if (!ReadSubjectIndex(indexPath, entries) || entries.empty()) return;
+
+  std::vector<std::pair<std::wstring, std::wstring>> kept;
+  kept.reserve(entries.size());
+  bool changed = false;
+  const std::wstring subjectsPrefix = subjectsDir + L"\\";
+  for (auto &e : entries) {
+    const std::wstring &key = e.first;
+    const std::wstring &wp = e.second;
+    const DWORD attrs = GetFileAttributesW(wp.c_str());
+    const DWORD err = (attrs == INVALID_FILE_ATTRIBUTES) ? GetLastError() : 0;
+    bool deleted = false;
+    if (attrs == INVALID_FILE_ATTRIBUTES &&
+        (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND)) {
+      wchar_t volRoot[MAX_PATH]{};
+      if (GetVolumePathNameW(wp.c_str(), volRoot, ARRAYSIZE(volRoot)) &&
+          PathFileExists(volRoot)) {
+        deleted = true;
+      }
+    }
+    if (deleted) {
+      const std::wstring cutoutPath = subjectsPrefix + key + L".png";
+      DeleteFileW(cutoutPath.c_str());
+      const std::wstring stored = GetStoredString(key.c_str());
+      if (!stored.empty() &&
+          _wcsnicmp(stored.c_str(), subjectsPrefix.c_str(),
+                    subjectsPrefix.size()) == 0) {
+        DeleteFileW(stored.c_str());
+      }
+      Wh_DeleteValue(key.c_str());
+      changed = true;
+    } else {
+      kept.push_back(std::move(e));
+    }
+  }
+  if (changed) {
+    if (kept.empty()) {
+      DeleteFileW(indexPath.c_str());
+    } else {
+      WriteSubjectIndex(subjectsDir, indexPath, kept);
+    }
+  }
+}
+
 // A picture of the folder comes in as the wallpaper, with the transition
 // chosen (one at a time). `fromCenter`: a circle grows from the middle of
 // the monitor (from the picker), not from the mouse. `subject`: for the ink
@@ -17952,6 +18116,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd, UINT msg, WPARAM wParam,
     std::wstring subject;
     if (EditSubjectCutout(hwnd, wallpaper, subject) && !subject.empty()) {
       Wh_SetStringValue(InkSubjectKey(wallpaper).c_str(), subject.c_str());
+      RecordSubjectWallpaperSource(wallpaper, subject);
       ApplyWallpaper(wallpaper, true, subject);
     } else if (!g_unloading) {
       OpenPanel();
@@ -18079,6 +18244,7 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     const std::wstring cacheRoot = GetFastWallpaperCacheDir();
     if (!cacheRoot.empty()) {
       PruneCacheDirLru(cacheRoot + L"\\masks", 64, 4ULL * 1024 * 1024);
+      PruneDeletedWallpaperSubjects();
     }
     bool running = true;
     while (running) {
