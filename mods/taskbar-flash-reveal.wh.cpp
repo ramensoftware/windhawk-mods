@@ -156,8 +156,8 @@ std::atomic<bool> g_settingsPending{false};
 // Constants and state
 // ---------------------------------------------------------------------------
 
-// Taskbar timer ids used by Explorer's auto-hide implementation. Same values
-// as the official windhawk-mods.
+// Taskbar timer ids used by Explorer's auto-hide implementation. Same values as
+// Taskbar auto-hide fine tuning, the mod this one is adapted from.
 enum {
     kTrayUITimerHide = 2,
 };
@@ -167,7 +167,8 @@ static const UINT kAttentionPollMs = 300;
 static const UINT kWarnIntervalMs = 60000;
 
 // HWND -> TrayUI pThis, captured from TrayUI::WndProc and
-// CSecondaryTray::v_WndProc.
+// CSecondaryTray::v_WndProc. The vtable walk below is how Taskbar auto-hide fine
+// tuning navigates from TrayUI to its ITrayComponentHost sub-object.
 std::unordered_map<HWND, void*> g_hwndToTrayPThis;
 std::unordered_map<HWND, void*> g_hwndToSecondaryPThis;
 // HWND -> ViewCoordinator pThis, captured from ShouldTaskbarBeExpanded.
@@ -221,6 +222,7 @@ struct NativeHideTimer {
 std::unordered_map<HWND, NativeHideTimer> g_hideIntervals;
 UINT g_captureThisMsg = 0;
 UINT g_launcherVisibilityMsg = 0;
+UINT g_wakeMsg = 0;
 // Accessed only on the taskbar thread; COM callbacks post to its receiver.
 bool g_launcherVisible = false;
 IAppVisibility* g_appVisibility = nullptr;
@@ -233,7 +235,6 @@ bool g_launcherComInitialized = false;
 // Forward declarations
 // ---------------------------------------------------------------------------
 
-void ApplySettings();
 void InitializeReceiver(HWND hTaskbarWnd);
 void HandleLauncherVisibility(bool visible);
 void RefreshLauncherVisibility();
@@ -341,8 +342,7 @@ void FindAllTaskbarWindows(std::vector<HWND>* taskbars) {
 
 // Returns nullptr when the vtable layout is unexpected, instead of looping
 // forever or dereferencing garbage. Walks the object's leading pointers looking
-// for the address of the target vtable, which is how the official windhawk-mods
-// navigate from TrayUI to its ITrayComponentHost sub-object.
+// for the address of the target vtable.
 void* QueryViaVtable(void* object, void* vtable) {
     if (!object || !vtable) {
         return nullptr;
@@ -675,6 +675,11 @@ void StartLauncherWatch() {
         CLSCTX_INPROC_SERVER, __uuidof(IAppVisibility), (void**)&g_appVisibility);
     if (FAILED(createHr)) {
         Wh_Log(L"[start] visibility service unavailable: 0x%08X", (UINT)createHr);
+        // Balance the CoInitializeEx above; the retry path calls this again.
+        if (g_launcherComInitialized) {
+            CoUninitialize();
+            g_launcherComInitialized = false;
+        }
         return;
     }
     g_launcherEvents = new (std::nothrow) LauncherVisibilitySink(g_receiverWnd);
@@ -720,10 +725,9 @@ UINT_PTR WINAPI SetTimer_Hook(HWND hWnd,
         g_hideIntervals[hWnd] = {uElapse, lpTimerFunc};
     }
 
-    if (SetTimer_Original) {
-        return SetTimer_Original(hWnd, nIDEvent, uElapse, lpTimerFunc);
-    }
-    return SetTimer(hWnd, nIDEvent, uElapse, lpTimerFunc);
+    // The hook can only run once SetTimer_Original is set; calling SetTimer here
+    // would re-enter this hook.
+    return SetTimer_Original(hWnd, nIDEvent, uElapse, lpTimerFunc);
 }
 
 // Cooldown cleanup on the taskbar thread.
@@ -766,11 +770,12 @@ void StopWatchdog() {
     if (receiver) KillTimer(receiver, kWatchdogTimerId);
 }
 
-// Calls that can arm the hold from outside the taskbar thread also wake the
-// receiver there, so a hold never starts without the watchdog ticking.
+// Settings changes are built on a Windhawk thread; this asks the taskbar thread
+// to swap them in. A registered message keeps it apart from anything other
+// programs send to a window.
 void WakeWatchdog() {
     HWND receiver = g_receiverForUnload.load();
-    if (receiver) PostMessage(receiver, WM_NULL, 0, 0);
+    if (receiver && g_wakeMsg) PostMessage(receiver, g_wakeMsg, 0, 0);
 }
 
 void WatchdogTick() {
@@ -934,11 +939,9 @@ LRESULT CALLBACK ReceiverWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
-    if (msg == WM_NULL) {
-        // WakeWatchdog: apply settings queued from another thread, and make sure
-        // a hold armed from another thread has its watchdog running.
+    if (g_wakeMsg && msg == g_wakeMsg) {
+        // WakeWatchdog: apply the settings a Windhawk thread handed over.
         ApplyPendingSettings();
-        if (g_armed) StartWatchdog();
         return 0;
     }
     if (g_shutdownMsg && msg == g_shutdownMsg) {
@@ -976,6 +979,8 @@ void InitializeReceiver(HWND hTaskbarWnd) {
     g_receiverForUnload = receiver;
     g_taskbarThreadId = GetCurrentThreadId();
     StartLauncherWatch();
+    // A settings change made before the receiver existed is still waiting.
+    ApplyPendingSettings();
     // The watchdog timer is started per hold, in StartWatchdog.
     Wh_Log(L"[init] shell flash receiver ready, thread=%u", GetCurrentThreadId());
 }
@@ -1264,9 +1269,10 @@ bool HookTaskbarViewSymbols() {
            ViewCoordinator_ShouldTaskbarBeExpanded_Original ? L"ok"
                                                             : L"missing");
 
-    // HookSymbols can succeed when optional symbols are absent.
+    // HookSymbols can succeed when optional symbols are absent. IsExpanded only
+    // feeds a log value, so it must not disable the pointer-enter path.
     g_viewSymbolsHooked = g_viewCoordinatorPointerOverAddr &&
-        g_viewCoordinatorIsExpandedAddr && ViewCoordinator_ShouldTaskbarBeExpanded_Original;
+        ViewCoordinator_ShouldTaskbarBeExpanded_Original;
     return g_viewSymbolsHooked;
 }
 
@@ -1292,10 +1298,6 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 // ---------------------------------------------------------------------------
 // Module lifecycle
 // ---------------------------------------------------------------------------
-
-void ApplySettings() {
-    LoadSettings();
-}
 
 // Copies the value and releases Windhawk's allocation, so the result owns its
 // memory and can be stored or handed to another thread safely.
@@ -1344,13 +1346,14 @@ void ApplyPendingSettings() {
 
 BOOL Wh_ModInit() {
     Wh_Log(L"[init] taskbar-flash-reveal 1.0 loading");
-    ApplySettings();
+    LoadSettings();
     g_captureThisMsg = RegisterWindowMessage(L"Windhawk_captureThis_" WH_MOD_ID);
     g_shellHookMsg = RegisterWindowMessage(L"SHELLHOOK");
     g_shutdownMsg = RegisterWindowMessage(L"Windhawk_shutdown_" WH_MOD_ID);
     g_launcherVisibilityMsg = RegisterWindowMessage(L"Windhawk_launcherVisibility_" WH_MOD_ID);
+    g_wakeMsg = RegisterWindowMessage(L"Windhawk_applySettings_" WH_MOD_ID);
     if (!g_captureThisMsg || !g_shellHookMsg || !g_shutdownMsg ||
-        !g_launcherVisibilityMsg) return FALSE;
+        !g_launcherVisibilityMsg || !g_wakeMsg) return FALSE;
     if (!HookTaskbarSymbols()) {
         Wh_Log(L"[init] required taskbar WndProc or native Hide symbol missing");
         return FALSE;
