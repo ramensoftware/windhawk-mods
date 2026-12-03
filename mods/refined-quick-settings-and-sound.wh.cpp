@@ -86,7 +86,7 @@ The interface is available in English, Russian, Spanish, German, Brazilian Portu
 
 Requires Windows 11 24H2 or later (x64 or ARM64). ARM64 has not been tested; **Rows of tiles** keeps Windows' native row count there.
 
-Instant slider-value tooltips require locally cached Windows symbols. If these are unavailable, Windows' normal hover delay is retained. This optional override does not download symbols or online cache files during initialization.
+Instant slider-value tooltips use the native pointer-handler vtable and do not require Windows.UI.Xaml.dll symbols. If the required native handlers are unavailable, Windows' normal hover delay is retained.
 
 ## Usage
 
@@ -1822,15 +1822,6 @@ namespace P = C::Primitives;
 namespace M = X::Media;
 namespace D = X::Data;
 using winrt::Windows::Foundation::IInspectable;
-// Windhawk skips its default online cache for local mods. Use the catalog
-// cache explicitly only in local builds. Published mods use Windhawk's default.
-inline constexpr WH_HOOK_SYMBOLS_OPTIONS shellSymbolOptions{
-    .optionsSize = sizeof(WH_HOOK_SYMBOLS_OPTIONS),
-    .onlineCacheUrl = std::wstring_view(WH_MOD_ID).starts_with(L"local@")
-                          ? L"https://ramensoftware.github.io/windhawk-mod-symbol-cache/"
-                            L"refined-quick-settings-and-sound/"
-                          : nullptr,
-};
 inline std::atomic<bool> stopping = false;
 inline HMODULE module = nullptr;
 struct ModSettings {
@@ -2549,11 +2540,36 @@ namespace native {
 namespace slider_tooltip {
 inline std::mutex ownersMutex;
 inline std::map<void *, size_t> owners;
+// Keys are IPointerEventHandler interface pointers, not IInspectable pointers.
+// Each helper pins the original Windows delegate until its entry is removed.
+inline std::map<void *, size_t> enteredHandlers;
 inline thread_local bool immediate = false;
-using Enter = HRESULT(WINAPI *)(void *, void *, int);
-using Delay = HRESULT(WINAPI *)(int, BYTE, winrt::Windows::Foundation::TimeSpan *);
-inline Enter originalEnter = nullptr;
-inline Delay originalDelay = nullptr;
+using AddEntered = HRESULT(WINAPI *)(void *, void *, winrt::event_token *);
+using InvokeEntered = HRESULT(WINAPI *)(void *, void *, void *);
+using Parameters = decltype(&SystemParametersInfoW);
+inline AddEntered originalAdd = nullptr;
+inline InvokeEntered originalInvoke = nullptr;
+inline Parameters originalParameters = nullptr;
+inline void *addTarget = nullptr, *invokeTarget = nullptr;
+inline std::mutex installMutex;
+inline bool baseAttempted = false, baseReady = false, invokeReady = false;
+struct ImmediateScope {
+  bool previous = immediate;
+  explicit ImmediateScope(bool enabled) { immediate = enabled; }
+  ~ImmediateScope() { immediate = previous; }
+};
+struct Capture {
+  void *owner;
+  X::Input::PointerEventHandler handler{nullptr};
+};
+inline thread_local Capture *capture = nullptr;
+inline bool WindowsTarget(void *address) {
+  HMODULE module = nullptr;
+  return address && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                          GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                      reinterpret_cast<LPCWSTR>(address), &module) &&
+         module == GetModuleHandleW(L"Windows.UI.Xaml.dll");
+}
 inline bool Owns(void *owner) noexcept {
   if (!owner || stopping)
     return false;
@@ -2567,45 +2583,115 @@ inline bool Owns(void *owner) noexcept {
     return false;
   }
 }
-inline HRESULT WINAPI OwnerEntered(void *owner, void *source, int mode) {
-  struct Scope {
-    bool previous = immediate;
-    explicit Scope(bool enabled) { immediate = enabled; }
-    ~Scope() { immediate = previous; }
-  } scope(Owns(owner));
-  return originalEnter(owner, source, mode);
-}
-inline HRESULT WINAPI InitialDelay(int mode, BYTE reshow,
-                                  winrt::Windows::Foundation::TimeSpan *delay) {
-  auto result = originalDelay(mode, reshow, delay);
-  // Mouse=2. Touch/keyboard and other owners keep their original delay.
-  if (SUCCEEDED(result) && delay && mode == 2 && immediate && !stopping)
-    *delay = {};
+inline BOOL WINAPI ParametersInfo(UINT action, UINT value, PVOID output, UINT flags) {
+  auto result = originalParameters(action, value, output, flags);
+  // Change only this query's result, never the system hover-time setting.
+  if (result && action == SPI_GETMOUSEHOVERTIME && output && immediate && !stopping)
+    *static_cast<UINT *>(output) = 0;
   return result;
 }
-inline void HookDelay() {
-  auto xaml = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-  if (!xaml)
-    return;
-  // Windows.UI.Xaml.dll
-  WindhawkUtils::SYMBOL_HOOK hooks[] = {
-      {{L"?OnOwnerEnterInternal@ToolTipService@DirectUI@@CAJPEAUIInspectable@@0W4AutomaticToolTipInputMode@2@@Z"},
-       &originalEnter, OwnerEntered, true},
-      {{L"?GetInitialShowDelay@ToolTipService@DirectUI@@CAJW4AutomaticToolTipInputMode@2@EPEAUTimeSpan@Foundation@Windows@@@Z"},
-       &originalDelay, InitialDelay, true},
+inline HRESULT WINAPI AddPointerEntered(void *self, void *handler, winrt::event_token *token) {
+  auto result = originalAdd(self, handler, token);
+  // Observe the native registration unchanged. Windows never receives a
+  // replacement COM delegate implemented in this mod.
+  if (SUCCEEDED(result) && capture && handler && !stopping)
+    try {
+      winrt::com_ptr<::IUnknown> identity;
+      if (SUCCEEDED(static_cast<::IUnknown *>(self)->QueryInterface(IID_IUnknown, identity.put_void())) &&
+          identity.get() == capture->owner && WindowsTarget((*static_cast<void ***>(handler))[3]))
+        winrt::copy_from_abi(capture->handler, handler);
+    } catch (...) {
+      // Registration already succeeded. Cosmetic capture failure is harmless.
+    }
+  return result;
+}
+inline HRESULT WINAPI InvokeNativeEntered(void *self, void *sender, void *args) {
+  bool registered = false, mouse = false;
+  {
+    std::lock_guard lock(ownersMutex);
+    registered = enteredHandlers.contains(self);
+  }
+  if (registered && Owns(sender) && args)
+    try {
+      auto const &event = *reinterpret_cast<X::Input::PointerRoutedEventArgs const *>(&args);
+      auto pointer = event.Pointer();
+      mouse = pointer && pointer.PointerDeviceType() ==
+                             winrt::Windows::Devices::Input::PointerDeviceType::Mouse;
+    } catch (...) {
+    }
+  // The target may be shared by other native static pointer handlers. Nested
+  // foreign handlers must replace the scope with false, not inherit true.
+  ImmediateScope scope(mouse);
+  return originalInvoke(self, sender, args);
+}
+inline bool EnsureBaseHooks(X::FrameworkElement const &thumb) {
+  auto element = thumb.as<X::IUIElement>();
+  // Stable IUIElement WinRT ABI, including IUnknown and IInspectable methods.
+  auto target = (*reinterpret_cast<void ***>(winrt::get_abi(element)))[63];
+  std::lock_guard lock(installMutex);
+  if (stopping)
+    return false;
+  if (baseAttempted)
+    return baseReady && target == addTarget;
+  baseAttempted = true;
+  if (!WindowsTarget(target))
+    return false;
+  auto parameters = reinterpret_cast<Parameters>(
+      GetProcAddress(GetModuleHandleW(L"user32.dll"), "SystemParametersInfoW"));
+  if (!parameters)
+    return false;
+  addTarget = target;
+  baseReady = WindhawkUtils::SetFunctionHook(parameters, ParametersInfo, &originalParameters) &&
+              WindhawkUtils::SetFunctionHook(reinterpret_cast<AddEntered>(target),
+                                             AddPointerEntered, &originalAdd) &&
+              Wh_ApplyHookOperations();
+  return baseReady;
+}
+inline bool EnsureInvokeHook(X::Input::PointerEventHandler const &handler) {
+  auto target = (*reinterpret_cast<void ***>(winrt::get_abi(handler)))[3];
+  std::lock_guard lock(installMutex);
+  if (stopping || !baseReady)
+    return false;
+  if (invokeTarget)
+    return invokeReady && target == invokeTarget;
+  if (!WindowsTarget(target))
+    return false;
+  invokeTarget = target;
+  invokeReady = WindhawkUtils::SetFunctionHook(reinterpret_cast<InvokeEntered>(target),
+                                             InvokeNativeEntered, &originalInvoke) &&
+                Wh_ApplyHookOperations();
+  if (invokeReady)
+    Wh_Log(L"Native slider tooltip vtable hooks ready");
+  return invokeReady;
+}
+inline X::Input::PointerEventHandler CaptureRegisteredEntered(X::FrameworkElement const &thumb) {
+  auto identity = thumb.as<::IUnknown>();
+  auto original = C::ToolTipService::GetToolTip(thumb);
+  Capture current{identity.get()};
+  struct Scope {
+    Capture *previous = capture;
+    explicit Scope(Capture &value) { capture = &value; }
+    ~Scope() { capture = previous; }
   };
-  // Keep this cosmetic override offline. Even the small online cache is loaded
-  // synchronously under an engine symbol-cache lock and can retry at startup.
-  // Decorated names still support cached offsets; otherwise keep native timing.
-  constexpr WH_HOOK_SYMBOLS_OPTIONS options{
-      .optionsSize = sizeof(WH_HOOK_SYMBOLS_OPTIONS),
-      .symbolServer = L"",
-      .noUndecoratedSymbols = TRUE,
-      .onlineCacheUrl = L"",
-  };
-  if (!WindhawkUtils::HookSymbols(xaml, hooks, ARRAYSIZE(hooks), &options) ||
-      !originalEnter || !originalDelay)
-    Wh_Log(L"Native slider hover delay override unavailable");
+  {
+    Scope scope(current);
+    Journal attached;
+    auto property = C::ToolTipService::ToolTipProperty();
+    attached.Save(thumb, property);
+    // Restore the exact local value or binding, not merely its current value.
+    // This re-registers the same Windows-owned tooltip and native callbacks.
+    C::ToolTipService::SetToolTip(thumb, nullptr);
+    attached.Restore();
+  }
+  if (C::ToolTipService::GetToolTip(thumb) != original)
+    return nullptr;
+  return current.handler;
+}
+inline X::Input::PointerEventHandler CaptureNativeEntered(X::FrameworkElement const &thumb) {
+  if (!EnsureBaseHooks(thumb))
+    return nullptr;
+  auto handler = CaptureRegisteredEntered(thumb);
+  return handler && EnsureInvokeHook(handler) ? handler : nullptr;
 }
 } // namespace slider_tooltip
 
@@ -2616,13 +2702,14 @@ struct NativeSliderToolTip : std::enable_shared_from_this<NativeSliderToolTip> {
   C::ToolTip tip{nullptr};
   winrt::weak_ref<X::FrameworkElement> thumbElement;
   winrt::com_ptr<::IUnknown> thumbIdentity;
+  X::Input::PointerEventHandler nativeEntered{nullptr};
   Journal properties;
   Journal background;
   X::FrameworkElement::Loaded_revoker loaded;
   X::FrameworkElement::LayoutUpdated_revoker layout;
   C::ToolTip::Opened_revoker opened;
   X::FrameworkElement::ActualThemeChanged_revoker themeChanged;
-  bool stopped = false;
+  bool stopped = false, refreshing = false;
   explicit NativeSliderToolTip(C::Slider const &owner) : slider(winrt::make_weak(owner)) {}
   void Material() {
     if (stopped || !tip)
@@ -2667,6 +2754,15 @@ struct NativeSliderToolTip : std::enable_shared_from_this<NativeSliderToolTip> {
   void Detach() {
     opened.revoke();
     themeChanged.revoke();
+    if (nativeEntered) {
+      {
+        std::lock_guard lock(slider_tooltip::ownersMutex);
+        auto it = slider_tooltip::enteredHandlers.find(winrt::get_abi(nativeEntered));
+        if (it != slider_tooltip::enteredHandlers.end() && --it->second == 0)
+          slider_tooltip::enteredHandlers.erase(it);
+      }
+      nativeEntered = nullptr;
+    }
     if (thumbIdentity) {
       {
         std::lock_guard lock(slider_tooltip::ownersMutex);
@@ -2692,8 +2788,13 @@ struct NativeSliderToolTip : std::enable_shared_from_this<NativeSliderToolTip> {
       Refresh();
   }
   void Refresh() {
-    if (stopped)
+    if (stopped || refreshing)
       return;
+    refreshing = true;
+    struct Reset {
+      bool &value;
+      ~Reset() { value = false; }
+    } reset{refreshing};
     auto owner = slider.get();
     if (!owner)
       return;
@@ -2710,6 +2811,17 @@ struct NativeSliderToolTip : std::enable_shared_from_this<NativeSliderToolTip> {
         {
           std::lock_guard lock(slider_tooltip::ownersMutex);
           ++slider_tooltip::owners[thumbIdentity.get()];
+        }
+        try {
+          nativeEntered = slider_tooltip::CaptureNativeEntered(thumb);
+        } catch (...) {
+          Wh_Log(L"Native slider tooltip hover setup: %08X", winrt::to_hresult());
+        }
+        if (stopped)
+          return;
+        if (nativeEntered) {
+          std::lock_guard lock(slider_tooltip::ownersMutex);
+          ++slider_tooltip::enteredHandlers[winrt::get_abi(nativeEntered)];
         }
         auto weak = weak_from_this();
         opened = tip.Opened(winrt::auto_revoke, [weak](auto &&, auto &&) {
@@ -10584,12 +10696,10 @@ inline bool HookControlCenter(HMODULE controlCenter, bool applyNow) {
        PageFocus},
   };
   bool ok = WindhawkUtils::HookSymbols(controlCenter, controlCenterDllHooks,
-                                       ARRAYSIZE(controlCenterDllHooks), &shellSymbolOptions) &&
+                                       ARRAYSIZE(controlCenterDllHooks)) &&
             originalViewFocus && originalViewConnect && originalPageFocus;
-  if (ok) {
+  if (ok)
     HookQuickRows(controlCenter);
-    slider_tooltip::HookDelay();
-  }
   if (ok && applyNow)
     ok = Wh_ApplyHookOperations();
   discoveryState = ok ? 2 : 3;
@@ -12013,7 +12123,7 @@ inline bool HookTray(HMODULE module) {
         L"struct winrt::Windows::UI::Xaml::Input::TappedRoutedEventArgs)"},
        &originalTapped,
        Tapped}};
-  auto result = WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks), &shellSymbolOptions);
+  auto result = WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
   return result;
 }
 using Load = decltype(&LoadLibraryExW);
@@ -12055,7 +12165,7 @@ inline bool Initialize(HINSTANCE instance) {
        &getSecondaryHost, nullptr, true},
       {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &frameHeight},
       {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, &decref}};
-  if (!WindhawkUtils::HookSymbols(taskbar, roots, ARRAYSIZE(roots), &shellSymbolOptions))
+  if (!WindhawkUtils::HookSymbols(taskbar, roots, ARRAYSIZE(roots)))
     Wh_Log(L"Taskbar root symbols unavailable; constructor/tap discovery retained");
   if (auto module = GetModuleHandleW(L"SystemTray.dll")) {
     moduleHooked = true;
@@ -12275,6 +12385,11 @@ void Wh_ModAfterInit() {
     native::tray::AttachExisting();
   } else
     native::AfterHostInit();
+}
+void Wh_ModBeforeUninit() {
+  native::stopping = true;
+  // Late UI-thread hook installation must finish before Windhawk removes hooks.
+  std::lock_guard lock(native::slider_tooltip::installMutex);
 }
 void Wh_ModUninit() {
   native::stopping = true;
