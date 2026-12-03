@@ -2,7 +2,7 @@
 // @id                taskbar-dock-animation-extra
 // @name              Taskbar Dock Animation Extra
 // @description       Animates taskbar icons on mouse hover like in macOS (Start, Task View, and Apps only, excluding system tray)
-// @version           1.0.9
+// @version           1.0.8
 // @author            F1xBro
 // @github            https://github.com/F1xBoy
 // @include           explorer.exe
@@ -830,6 +830,11 @@ static void RestoreSingleElementVisuals(DockAnimationContext& ctx,
         }
         if (auto el = it->second.element.get()) {
             if (winrt::get_abi(el) == key) {
+                if (it->second.clipCleared) {
+                    el.Clip(it->second.clip);
+                    it->second.clipCleared = false;
+                    it->second.clip = nullptr;
+                }
                 el.RenderTransform(it->second.renderTransform);
                 el.RenderTransformOrigin(it->second.renderTransformOrigin);
             }
@@ -1684,6 +1689,10 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                 }
             }
         }
+
+        std::erase_if(ctx.savedVisuals, [](auto const& p) {
+            return !p.second.element.get();
+        });
 
         ctx.icons = std::move(newIcons);
 
