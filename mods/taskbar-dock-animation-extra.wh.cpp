@@ -9,6 +9,8 @@
 // @architecture      x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lwindowsapp -luser32
 // ==/WindhawkMod==
+
+// ==WindhawkModReadme==
 /*
 # Taskbar Dock Animation Extra
 
