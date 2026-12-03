@@ -3,7 +3,7 @@
 // @name            iCloud Reminders in Notification Center
 // @description     Shows your Apple/iCloud Reminders, with tabs, between the notifications and the calendar
 // @description:pt-BR Mostra seus Lembretes da Apple/iCloud, com abas, entre as notificações e o calendário
-// @version         1.0
+// @version         1.1
 // @author          Gabriel Gularte
 // @github          https://github.com/gabrielfgularte
 // @include         ShellExperienceHost.exe
@@ -60,9 +60,6 @@ Click the card title or a reminder to open iCloud Reminders.
 
 - Read-only for now: complete or edit reminders in the Reminders app or on
   icloud.com. See the roadmap in the repository.
-- Right after the mod is installed or updated, the first Win+N may hang for a
-  moment while Windows restarts the notification center. Later opens are
-  normal. Changing settings applies without that.
 - The collector uses iCloud's unofficial web API (through pyicloud), which
   Apple may change.
 - Windows updates can change the notification center. If the card stops
@@ -163,7 +160,11 @@ Click the card title or a reminder to open iCloud Reminders.
 #include <cwctype>
 #include <cwchar>
 #include <limits>
+#include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #undef GetCurrentTime
@@ -171,7 +172,6 @@ Click the card title or a reminder to open iCloud Reminders.
 #include <winrt/base.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
-#include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Core.h>
@@ -241,8 +241,6 @@ const Strings kPortuguese = {
     L"Atualizado às %ls",
 };
 
-const Strings* g_str = &kEnglish;
-
 // ---------------------------------------------------------------- settings
 
 enum class TabType { Urgent, Today, Scheduled, Flagged, All, Completed, List };
@@ -253,6 +251,7 @@ struct TabSetting {
 };
 
 struct Settings {
+    const Strings* str = &kEnglish;  // follows the Windows display language
     std::vector<TabSetting> tabs;
     bool appendAllLists = false;
     bool hideEmptyTabs = false;
@@ -264,7 +263,18 @@ struct Settings {
     int staleMinutes = 30;
     std::wstring openUrl;
     std::wstring jsonPath;
-} g_settings;
+};
+
+// Settings are loaded on Windhawk's thread and read on the UI thread, so they
+// are published as an immutable snapshot. The UI thread takes a snapshot when it
+// renders (see S()) and uses it until the next render.
+std::mutex g_settingsMutex;
+std::shared_ptr<const Settings> g_settingsSnapshot;
+
+std::shared_ptr<const Settings> CurrentSettings() {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    return g_settingsSnapshot;
+}
 
 bool ParseTabType(std::wstring const& s, TabType& out) {
     static const std::pair<const wchar_t*, TabType> kMap[] = {
@@ -283,10 +293,12 @@ bool ParseTabType(std::wstring const& s, TabType& out) {
 }
 
 void LoadSettings() {
-    LANGID lang = GetUserDefaultUILanguage();
-    g_str = PRIMARYLANGID(lang) == LANG_PORTUGUESE ? &kPortuguese : &kEnglish;
+    auto settings = std::make_shared<Settings>();
+    Settings& cfg = *settings;
 
-    g_settings.tabs.clear();
+    LANGID lang = GetUserDefaultUILanguage();
+    cfg.str = PRIMARYLANGID(lang) == LANG_PORTUGUESE ? &kPortuguese : &kEnglish;
+
     for (int i = 0; i < 32; i++) {
         auto type = WindhawkUtils::StringSetting::make(L"tabs[%d].type", i);
         std::wstring typeStr = type.get();
@@ -298,33 +310,35 @@ void LoadSettings() {
             tab.listName = name.get();
             if (tab.listName.empty()) continue;
         }
-        g_settings.tabs.push_back(std::move(tab));
+        cfg.tabs.push_back(std::move(tab));
     }
 
-    g_settings.appendAllLists = Wh_GetIntSetting(L"appendAllLists") != 0;
-    g_settings.hideEmptyTabs = Wh_GetIntSetting(L"hideEmptyTabs") != 0;
-    g_settings.showTabCounts = Wh_GetIntSetting(L"showTabCounts") != 0;
-    g_settings.showListName = Wh_GetIntSetting(L"showListName") != 0;
-    g_settings.hideWhenEmpty = Wh_GetIntSetting(L"hideWhenEmpty") != 0;
-    g_settings.maxHeight = std::max(0, Wh_GetIntSetting(L"maxHeight"));
-    g_settings.staleMinutes = std::max(0, Wh_GetIntSetting(L"staleMinutes"));
+    cfg.appendAllLists = Wh_GetIntSetting(L"appendAllLists") != 0;
+    cfg.hideEmptyTabs = Wh_GetIntSetting(L"hideEmptyTabs") != 0;
+    cfg.showTabCounts = Wh_GetIntSetting(L"showTabCounts") != 0;
+    cfg.showListName = Wh_GetIntSetting(L"showListName") != 0;
+    cfg.hideWhenEmpty = Wh_GetIntSetting(L"hideWhenEmpty") != 0;
+    cfg.maxHeight = std::max(0, Wh_GetIntSetting(L"maxHeight"));
+    cfg.staleMinutes = std::max(0, Wh_GetIntSetting(L"staleMinutes"));
 
     auto title = WindhawkUtils::StringSetting::make(L"title");
-    g_settings.title = title.get();
-    if (g_settings.title.empty()) g_settings.title = g_str->title;
+    cfg.title = title.get();
+    if (cfg.title.empty()) cfg.title = cfg.str->title;
 
     auto url = WindhawkUtils::StringSetting::make(L"openUrl");
-    g_settings.openUrl = url.get();
+    cfg.openUrl = url.get();
 
     auto path = WindhawkUtils::StringSetting::make(L"jsonPath");
     std::wstring p = path.get();
     if (p.empty()) p = L"%USERPROFILE%\\AppData\\Local\\iCloudRemindersForWindows\\reminders.json";
     wchar_t expanded[MAX_PATH * 2];
     DWORD n = ExpandEnvironmentStringsW(p.c_str(), expanded, ARRAYSIZE(expanded));
-    g_settings.jsonPath = (n > 0 && n <= ARRAYSIZE(expanded)) ? expanded : p;
+    cfg.jsonPath = (n > 0 && n <= ARRAYSIZE(expanded)) ? expanded : p;
 
-    Wh_Log(L"%zu configured tabs, data file: %s", g_settings.tabs.size(),
-           g_settings.jsonPath.c_str());
+    Wh_Log(L"%zu configured tabs, data file: %s", cfg.tabs.size(), cfg.jsonPath.c_str());
+
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settingsSnapshot = std::move(settings);
 }
 
 // -------------------------------------------------------------------- data
@@ -348,6 +362,7 @@ struct Data {
     bool ok = false;
     std::wstring error;
     std::wstring status, message, updatedText, updatedAt;
+    long long updatedTs = 0;  // Unix time of the last sync (0 = not in the file)
     std::vector<ListInfo> lists;
     std::vector<Item> items;
 };
@@ -443,29 +458,29 @@ bool ReadFileUtf8(std::wstring const& path, std::string& out, DWORD& err) {
     return true;
 }
 
-Data LoadData() {
+Data LoadData(Settings const& cfg) {
     Data d;
     std::string raw;
     DWORD err = 0;
-    if (!ReadFileUtf8(g_settings.jsonPath, raw, err)) {
+    if (!ReadFileUtf8(cfg.jsonPath, raw, err)) {
         if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) {
-            d.error = g_str->fileMissing;
+            d.error = cfg.str->fileMissing;
         } else if (err == ERROR_ACCESS_DENIED) {
-            d.error = g_str->accessDenied;
+            d.error = cfg.str->accessDenied;
         } else {
-            d.error = Format(g_str->readError, err);
+            d.error = Format(cfg.str->readError, err);
         }
-        Wh_Log(L"Read failed (%u): %s", err, g_settings.jsonPath.c_str());
+        Wh_Log(L"Read failed (%u): %s", err, cfg.jsonPath.c_str());
         return d;
     }
 
     wdj::JsonObject root{nullptr};
     if (!wdj::JsonObject::TryParse(Utf8ToWide(raw), root) || !root) {
-        d.error = g_str->invalidFile;
+        d.error = cfg.str->invalidFile;
         return d;
     }
     if (GetInt(root, L"version") < 2) {
-        d.error = g_str->oldFormat;
+        d.error = cfg.str->oldFormat;
         return d;
     }
 
@@ -474,6 +489,7 @@ Data LoadData() {
     d.message = GetStr(root, L"message");
     d.updatedText = GetStr(root, L"updated_text");
     d.updatedAt = GetStr(root, L"updated_at");
+    d.updatedTs = GetInt64(root, L"updated_ts");
 
     try {
         if (root.HasKey(L"lists")) {
@@ -535,24 +551,56 @@ Data LoadData() {
     return d;
 }
 
-// Minutes since an ISO timestamp like "2026-12-01T10:30:00-03:00".
-int MinutesSince(std::wstring const& iso) {
-    int Y, M, D, h, m, s, oh = 0, om = 0;
-    wchar_t sign = L'+';
-    if (swscanf(iso.c_str(), L"%d-%d-%dT%d:%d:%d%lc%d:%d", &Y, &M, &D, &h, &m, &s, &sign, &oh,
-                &om) < 6) {
-        return -1;
+// Minutes since the last sync. Uses "updated_ts" (Unix time) when the file has
+// it; older collectors only wrote "updated_at", an ISO timestamp such as
+// "2026-12-01T10:30:00-03:00" (fractional seconds and a missing offset, which
+// means local time, are handled too).
+long long NowUnix() {
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    ULARGE_INTEGER u{{ft.dwLowDateTime, ft.dwHighDateTime}};
+    return (long long)(u.QuadPart / 10000000ULL) - 11644473600LL;
+}
+
+bool ParseIsoToUnix(std::wstring const& iso, long long& out) {
+    int Y, M, D, h, m, s, used = 0;
+    if (swscanf(iso.c_str(), L"%d-%d-%dT%d:%d:%d%n", &Y, &M, &D, &h, &m, &s, &used) < 6 ||
+        used <= 0) {
+        return false;
+    }
+    const wchar_t* rest = iso.c_str() + used;
+    if (*rest == L'.' || *rest == L',') {  // fractional seconds
+        rest++;
+        while (iswdigit(*rest)) rest++;
     }
     SYSTEMTIME st{(WORD)Y, (WORD)M, 0, (WORD)D, (WORD)h, (WORD)m, (WORD)s, 0};
+    if (*rest == L'Z' || *rest == L'z' || *rest == L'+' || *rest == L'-') {
+        int offsetMin = 0;
+        if (*rest == L'+' || *rest == L'-') {
+            int oh = 0, om = 0;
+            if (swscanf(rest + 1, L"%d:%d", &oh, &om) < 1) return false;
+            offsetMin = (oh * 60 + om) * (*rest == L'-' ? -1 : 1);
+        }
+        FILETIME ft;
+        if (!SystemTimeToFileTime(&st, &ft)) return false;
+        ULARGE_INTEGER u{{ft.dwLowDateTime, ft.dwHighDateTime}};
+        out = (long long)(u.QuadPart / 10000000ULL) - 11644473600LL - offsetMin * 60LL;
+        return true;
+    }
+    if (*rest) return false;
+    SYSTEMTIME utc;  // no offset: local time
     FILETIME ft;
-    if (!SystemTimeToFileTime(&st, &ft)) return -1;
+    if (!TzSpecificLocalTimeToSystemTime(nullptr, &st, &utc) || !SystemTimeToFileTime(&utc, &ft))
+        return false;
     ULARGE_INTEGER u{{ft.dwLowDateTime, ft.dwHighDateTime}};
-    long long offsetMin = (oh * 60 + om) * (sign == L'-' ? -1 : 1);
-    long long utc = (long long)u.QuadPart - offsetMin * 60LL * 10000000LL;
-    FILETIME nowFt;
-    GetSystemTimeAsFileTime(&nowFt);
-    ULARGE_INTEGER n{{nowFt.dwLowDateTime, nowFt.dwHighDateTime}};
-    return (int)(((long long)n.QuadPart - utc) / (60LL * 10000000LL));
+    out = (long long)(u.QuadPart / 10000000ULL) - 11644473600LL;
+    return true;
+}
+
+int MinutesSinceUpdate(Data const& d) {
+    long long ts = d.updatedTs;
+    if (ts <= 0 && !ParseIsoToUnix(d.updatedAt, ts)) return -1;
+    return (int)((NowUnix() - ts) / 60);
 }
 
 // -------------------------------------------------------------------- tabs
@@ -586,7 +634,7 @@ bool Matches(Tab const& tab, Item const& it) {
     return false;
 }
 
-std::vector<Tab> BuildTabs(Data const& d) {
+std::vector<Tab> BuildTabs(Data const& d, Settings const& cfg) {
     std::vector<Tab> tabs;
     auto addSmart = [&](TabType type) {
         // Smart lists are computed by the Reminders app and have no name in
@@ -602,7 +650,7 @@ std::vector<Tab> BuildTabs(Data const& d) {
             if (smart.type != type) continue;
             for (auto const& t : tabs)
                 if (t.key == smart.key) return;  // no duplicates
-            tabs.push_back({smart.key, g_str->smart[i], L"", type, L"", L""});
+            tabs.push_back({smart.key, cfg.str->smart[i], L"", type, L"", L""});
         }
     };
     auto addList = [&](std::wstring const& name) {
@@ -621,13 +669,13 @@ std::vector<Tab> BuildTabs(Data const& d) {
         tabs.push_back({key, label, color, TabType::List, id, name});
     };
 
-    for (auto const& s : g_settings.tabs) {
+    for (auto const& s : cfg.tabs) {
         if (s.type == TabType::List)
             addList(s.listName);
         else
             addSmart(s.type);
     }
-    if (g_settings.appendAllLists) {
+    if (cfg.appendAllLists) {
         for (auto const& l : d.lists) addList(l.name);
     }
     if (tabs.empty()) addSmart(TabType::All);
@@ -637,15 +685,20 @@ std::vector<Tab> BuildTabs(Data const& d) {
 // --------------------------------------------------------- per-thread state
 
 struct ThreadState {
+    // Every event handler that lives in this mod is registered through a
+    // revoker, so all of them can be removed before the mod is unloaded.
     wuc::CoreWindow coreWindow{nullptr};
-    winrt::event_token activatedToken{};
-    winrt::event_token visibilityToken{};
-
-    wux::FrameworkElement layoutFe{nullptr};
-    winrt::event_token layoutToken{};
+    wuc::CoreWindow::Activated_revoker activatedRevoker;
+    wuc::CoreWindow::VisibilityChanged_revoker visibilityRevoker;
+    wux::FrameworkElement::LayoutUpdated_revoker layoutWatchRevoker;  // waits for RootContent
+    wux::FrameworkElement::LayoutUpdated_revoker fitRevoker;          // keeps the space reserved
+    std::vector<wux::UIElement::Tapped_revoker> tapRevokers;
+    wux::DispatcherTimer::Tick_revoker regionTickRevoker;
+    wux::FrameworkElement::ActualThemeChanged_revoker themeRevoker;
 
     wuxc::Grid rootContent{nullptr};
     wuxc::Grid card{nullptr};
+    wuxc::Grid calendarGrid{nullptr};  // the card copies its background and border
 
     wf::IInspectable notifMarginLocal{nullptr};
     double notifBaseBottom = 0;
@@ -653,7 +706,6 @@ struct ThreadState {
     wuxc::TextBlock notificationsTitle{nullptr};  // to copy its font
     wux::Style notificationsScrollStyle{nullptr};   // to copy the list's scrollbar look
     wuxc::ScrollViewer listScroll{nullptr};
-    winrt::event_token fitToken{};
     bool applying = false;
     int applyCount = 0;         // external margin resets since the panel opened (loop guard)
     double lastMarginSet = -1;  // last notification margin we set
@@ -670,16 +722,34 @@ struct ThreadState {
     Data data;
     FILETIME lastWrite{};
     ULONGLONG lastLoadTick = 0;
+
+    // Settings snapshot used by the current render.
+    std::shared_ptr<const Settings> settings;
 };
 
-thread_local ThreadState g_t;
+// The state holds XAML objects. It is torn down explicitly on the UI thread in
+// Wh_ModUninit; at process exit XAML may already be gone, so it must not be
+// destroyed automatically then.
+[[clang::no_destroy]] thread_local std::optional<ThreadState> g_threadState;
+
+ThreadState& T() {
+    if (!g_threadState) g_threadState.emplace();
+    return *g_threadState;
+}
+
+// Settings for the UI thread (refreshed by RefreshAndRender).
+Settings const& S() {
+    auto& t = T();
+    if (!t.settings) t.settings = CurrentSettings();
+    if (!t.settings) t.settings = std::make_shared<const Settings>();
+    return *t.settings;
+}
 std::wstring g_selectedTab;  // survives closing/reopening the panel
 
 // ---------------------------------------------------------------------- UI
 
 double ListMaxHeight() {
-    return g_settings.maxHeight > 0 ? (double)g_settings.maxHeight
-                                    : std::numeric_limits<double>::infinity();
+    return S().maxHeight > 0 ? (double)S().maxHeight : std::numeric_limits<double>::infinity();
 }
 
 wu::Color ParseColor(std::wstring const& hex, wu::Color fallback) {
@@ -698,9 +768,9 @@ wuxm::SolidColorBrush Brush(uint8_t a, uint8_t r, uint8_t g, uint8_t b) {
 }
 
 void OpenUrl() {
-    if (g_settings.openUrl.empty()) return;
+    if (S().openUrl.empty()) return;
     try {
-        ws::Launcher::LaunchUriAsync(wf::Uri(g_settings.openUrl));
+        ws::Launcher::LaunchUriAsync(wf::Uri(S().openUrl));
     } catch (...) {
         Wh_Log(L"LaunchUriAsync failed");
     }
@@ -750,8 +820,8 @@ wux::UIElement MakeTabStrip(std::vector<Tab> const& tabs, std::vector<int> const
     strip.Orientation(wuxc::Orientation::Horizontal);
     strip.Spacing(4);
 
-    g_t.pills.clear();
-    g_t.pillLabels.clear();
+    T().pills.clear();
+    T().pillLabels.clear();
 
     for (size_t i = 0; i < tabs.size(); i++) {
         auto const& tab = tabs[i];
@@ -777,16 +847,17 @@ wux::UIElement MakeTabStrip(std::vector<Tab> const& tabs, std::vector<int> const
         auto label = MakeText(tab.label, 12, 0.75);
         content.Children().Append(label);
 
-        if (g_settings.showTabCounts) {
+        if (S().showTabCounts) {
             content.Children().Append(MakeText(std::to_wstring(counts[i]), 12, 0.55));
         }
         pill.Child(content);
 
         std::wstring key = tab.key;
-        pill.Tapped([key](auto&&, auto&&) { SelectTab(key); });
+        T().tapRevokers.push_back(
+            pill.Tapped(winrt::auto_revoke, [key](auto&&, auto&&) { SelectTab(key); }));
         strip.Children().Append(pill);
-        g_t.pills.push_back(pill);
-        g_t.pillLabels.push_back(label);
+        T().pills.push_back(pill);
+        T().pillLabels.push_back(label);
     }
 
     wuxc::ScrollViewer scroll;
@@ -831,7 +902,7 @@ wux::UIElement MakeItemRow(Item const& it, bool dark) {
     texts.Children().Append(title);
 
     std::wstring meta = it.completed ? it.completedText : it.dueText;
-    if (g_settings.showListName && !it.listName.empty()) {
+    if (S().showListName && !it.listName.empty()) {
         if (!meta.empty()) meta += L"  ·  ";
         meta += it.listName;
     }
@@ -853,14 +924,14 @@ wux::UIElement MakeItemRow(Item const& it, bool dark) {
         row.Children().Append(mark);
     }
 
-    row.Tapped([](auto&&, auto&&) { OpenUrl(); });
+    T().tapRevokers.push_back(row.Tapped(winrt::auto_revoke, [](auto&&, auto&&) { OpenUrl(); }));
     return row;
 }
 
 // Order inside one list, following how the list is sorted in the Reminders app.
 bool ListOrderLess(Item const& a, Item const& b) {
     std::wstring sorting;
-    for (auto const& l : g_t.data.lists) {
+    for (auto const& l : T().data.lists) {
         if (l.id == a.listId) sorting = l.sorting;
     }
     for (auto& c : sorting) c = (wchar_t)towlower(c);
@@ -947,54 +1018,55 @@ wuxc::StackPanel BuildListPanel(Tab const& tab) {
     list.Spacing(14);
     list.Margin(wux::ThicknessHelper::FromLengths(0, 0, 16, 0));  // room for the scrollbar
     std::vector<Item const*> items;
-    for (auto const& it : g_t.data.items) {
+    for (auto const& it : T().data.items) {
         if (Matches(tab, it)) items.push_back(&it);
     }
     SortForTab(tab, items);
-    for (auto const* it : items) list.Children().Append(MakeItemRow(*it, g_t.dark));
-    if (list.Children().Size() == 0) list.Children().Append(MakeText(g_str->empty, 13, 0.6));
+    for (auto const* it : items) list.Children().Append(MakeItemRow(*it, T().dark));
+    if (list.Children().Size() == 0) list.Children().Append(MakeText(S().str->empty, 13, 0.6));
     return list;
 }
 
 void SelectTab(std::wstring const& key) {
-    if (g_t.tabs.empty() || !g_t.listScroll) return;
+    if (T().tabs.empty() || !T().listScroll) return;
     size_t selected = 0;
-    for (size_t i = 0; i < g_t.tabs.size(); i++) {
-        if (g_t.tabs[i].key == key) selected = i;
+    for (size_t i = 0; i < T().tabs.size(); i++) {
+        if (T().tabs[i].key == key) selected = i;
     }
-    g_selectedTab = g_t.tabs[selected].key;
+    g_selectedTab = T().tabs[selected].key;
 
-    auto selectedBg = g_t.dark ? Brush(0x33, 0xFF, 0xFF, 0xFF) : Brush(0x1A, 0x00, 0x00, 0x00);
-    for (size_t i = 0; i < g_t.pills.size(); i++) {
+    auto selectedBg = T().dark ? Brush(0x33, 0xFF, 0xFF, 0xFF) : Brush(0x1A, 0x00, 0x00, 0x00);
+    for (size_t i = 0; i < T().pills.size(); i++) {
         bool on = i == selected;
-        g_t.pills[i].Background(on ? selectedBg : Brush(0, 0, 0, 0));
-        g_t.pillLabels[i].Opacity(on ? 1.0 : 0.75);
-        g_t.pillLabels[i].FontWeight(on ? winrt::Windows::UI::Text::FontWeights::SemiBold()
-                                        : winrt::Windows::UI::Text::FontWeights::Normal());
+        T().pills[i].Background(on ? selectedBg : Brush(0, 0, 0, 0));
+        T().pillLabels[i].Opacity(on ? 1.0 : 0.75);
+        T().pillLabels[i].FontWeight(on ? winrt::Windows::UI::Text::FontWeights::SemiBold()
+                                      : winrt::Windows::UI::Text::FontWeights::Normal());
     }
 
     wuxc::StackPanel panel{nullptr};
-    for (auto const& [k, p] : g_t.panelCache) {
+    for (auto const& [k, p] : T().panelCache) {
         if (k == g_selectedTab) panel = p;
     }
     if (!panel) {
-        panel = BuildListPanel(g_t.tabs[selected]);
-        g_t.panelCache.emplace_back(g_selectedTab, panel);
+        panel = BuildListPanel(T().tabs[selected]);
+        T().panelCache.emplace_back(g_selectedTab, panel);
     }
-    g_t.listScroll.Content(panel);
-    g_t.listScroll.ChangeView(nullptr, 0.0, nullptr, true);
+    T().listScroll.Content(panel);
+    T().listScroll.ChangeView(nullptr, 0.0, nullptr, true);
 }
 
 void RenderUi() {
-    auto card = g_t.card;
+    auto card = T().card;
     if (!card) return;
-    Data const& d = g_t.data;
+    Data const& d = T().data;
     const bool dark = card.ActualTheme() != wux::ElementTheme::Light;
-    g_t.dark = dark;
-    g_t.tabs.clear();
-    g_t.pills.clear();
-    g_t.pillLabels.clear();
-    g_t.panelCache.clear();
+    T().dark = dark;
+    T().tabs.clear();
+    T().pills.clear();
+    T().pillLabels.clear();
+    T().panelCache.clear();
+    T().tapRevokers.clear();  // before the elements they belong to are dropped
     auto orange = dark ? Brush(255, 0xFF, 0xB9, 0x00) : Brush(255, 0x9D, 0x5D, 0x00);
 
     card.Children().Clear();
@@ -1009,12 +1081,12 @@ void RenderUi() {
     c1.Width(wux::GridLengthHelper::Auto());
     header.ColumnDefinitions().Append(c0);
     header.ColumnDefinitions().Append(c1);
-    auto title = MakeText(g_settings.title, 14);
+    auto title = MakeText(S().title, 14);
     // Same typography as the "Notifications" title.
-    if (!g_t.notificationsTitle && g_t.notifications) {
-        g_t.notificationsTitle = FindTextBlockByName(g_t.notifications, L"NotificationsTextBlock");
+    if (!T().notificationsTitle && T().notifications) {
+        T().notificationsTitle = FindTextBlockByName(T().notifications, L"NotificationsTextBlock");
     }
-    if (auto ref = g_t.notificationsTitle) {
+    if (auto ref = T().notificationsTitle) {
         title.FontSize(ref.FontSize());
         title.FontWeight(ref.FontWeight());
         title.FontFamily(ref.FontFamily());
@@ -1023,7 +1095,7 @@ void RenderUi() {
     std::wstring updatedLabel;
     if (!d.updatedText.empty()) {
         wchar_t buf[128];
-        swprintf(buf, ARRAYSIZE(buf), g_str->updated, d.updatedText.c_str());
+        swprintf(buf, ARRAYSIZE(buf), S().str->updated, d.updatedText.c_str());
         updatedLabel = buf;
     }
     auto updated = MakeText(updatedLabel, 12, 0.6);
@@ -1032,7 +1104,8 @@ void RenderUi() {
     header.Children().Append(updated);
     header.MinHeight(48);  // same height as the notification panel's title row
     title.VerticalAlignment(wux::VerticalAlignment::Center);
-    header.Tapped([](auto&&, auto&&) { OpenUrl(); });
+    T().tapRevokers.push_back(
+        header.Tapped(winrt::auto_revoke, [](auto&&, auto&&) { OpenUrl(); }));
     stack.Children().Append(header);
 
     // Warning line.
@@ -1040,10 +1113,10 @@ void RenderUi() {
     if (!d.ok) {
         warning = d.error;
     } else if (d.status == L"auth_required" || d.status == L"error") {
-        warning = d.message.empty() ? g_str->updateFailed : d.message;
-    } else if (g_settings.staleMinutes > 0) {
-        int age = MinutesSince(d.updatedAt);
-        if (age > g_settings.staleMinutes) warning = Format(g_str->stale, age);
+        warning = d.message.empty() ? S().str->updateFailed : d.message;
+    } else if (S().staleMinutes > 0) {
+        int age = MinutesSinceUpdate(d);
+        if (age > S().staleMinutes) warning = Format(S().str->stale, age);
     }
     if (!warning.empty()) {
         auto w = MakeText(warning, 12);
@@ -1059,14 +1132,14 @@ void RenderUi() {
 
     if (d.ok) {
         // Tabs with counts.
-        auto allTabs = BuildTabs(d);
+        auto allTabs = BuildTabs(d, S());
         std::vector<Tab> tabs;
         std::vector<int> counts;
         for (auto const& tab : allTabs) {
             int n = 0;
             for (auto const& it : d.items)
                 if (Matches(tab, it)) n++;
-            if (g_settings.hideEmptyTabs && n == 0 && allTabs.size() > 1) continue;
+            if (S().hideEmptyTabs && n == 0 && allTabs.size() > 1) continue;
             tabs.push_back(tab);
             counts.push_back(n);
         }
@@ -1075,7 +1148,7 @@ void RenderUi() {
             counts.push_back(0);
         }
 
-        g_t.tabs = tabs;
+        T().tabs = tabs;
         if (tabs.size() > 1) {
             auto strip = MakeTabStrip(tabs, counts, dark).as<wux::FrameworkElement>();
             strip.Margin(wux::ThicknessHelper::FromLengths(0, 4, 0, 20));
@@ -1085,37 +1158,38 @@ void RenderUi() {
         wuxc::ScrollViewer scroll;
         // Same scrollbar as the notification list (thin indicator that only
         // expands on hover), placed at the card's edge like theirs.
-        if (!g_t.notificationsScrollStyle && g_t.notifications) {
-            g_t.notificationsScrollStyle = FindScrollViewerStyle(g_t.notifications);
+        if (!T().notificationsScrollStyle && T().notifications) {
+            T().notificationsScrollStyle = FindScrollViewerStyle(T().notifications);
         }
-        if (g_t.notificationsScrollStyle) scroll.Style(g_t.notificationsScrollStyle);
+        if (T().notificationsScrollStyle) scroll.Style(T().notificationsScrollStyle);
         scroll.VerticalScrollBarVisibility(wuxc::ScrollBarVisibility::Auto);
         scroll.HorizontalScrollBarVisibility(wuxc::ScrollBarVisibility::Disabled);
         scroll.Margin(wux::ThicknessHelper::FromLengths(0, 0, -16, 0));
         scroll.MaxHeight(ListMaxHeight());
-        g_t.listScroll = scroll;
+        T().listScroll = scroll;
         stack.Children().Append(scroll);
         SelectTab(g_selectedTab);
     }
 
     card.Children().Append(stack);
 
-    bool hide = g_settings.hideWhenEmpty && d.ok && openCount == 0 && warning.empty();
+    bool hide = S().hideWhenEmpty && d.ok && openCount == 0 && warning.empty();
     card.Visibility(hide ? wux::Visibility::Collapsed : wux::Visibility::Visible);
 }
 
 // Reload the file if it changed (or every 60 s, for the stale warning), then render.
 void RefreshAndRender(bool force) {
+    T().settings = CurrentSettings();  // pick up changed settings
     FILETIME ft{};
     WIN32_FILE_ATTRIBUTE_DATA fad;
-    if (GetFileAttributesExW(g_settings.jsonPath.c_str(), GetFileExInfoStandard, &fad)) {
+    if (GetFileAttributesExW(S().jsonPath.c_str(), GetFileExInfoStandard, &fad)) {
         ft = fad.ftLastWriteTime;
     }
-    bool changed = CompareFileTime(&ft, &g_t.lastWrite) != 0;
-    if (!force && !changed && GetTickCount64() - g_t.lastLoadTick < 60000) return;
-    g_t.data = LoadData();
-    g_t.lastWrite = ft;
-    g_t.lastLoadTick = GetTickCount64();
+    bool changed = CompareFileTime(&ft, &T().lastWrite) != 0;
+    if (!force && !changed && GetTickCount64() - T().lastLoadTick < 60000) return;
+    T().data = LoadData(S());
+    T().lastWrite = ft;
+    T().lastLoadTick = GetTickCount64();
     RenderUi();
 }
 
@@ -1141,11 +1215,31 @@ wuxc::Grid FindRootContent(wux::DependencyObject const& node, int depth = 0) {
     return nullptr;
 }
 
+// UI thread that hosts the card (0 = none yet). Other CoreWindow threads in the
+// same process (Quick Settings, other flyouts) return early.
+std::atomic<DWORD> g_ownerThreadId{0};
+
+// Whether `node` is still part of the window's live visual tree.
+bool IsInLiveTree(wux::DependencyObject const& node) {
+    auto window = wux::Window::Current();
+    if (!window) return false;
+    auto content = window.Content();
+    if (!content) return false;
+    for (wux::DependencyObject n = node; n; n = wuxm::VisualTreeHelper::GetParent(n)) {
+        if (n == content) return true;
+    }
+    return false;
+}
+
 bool IsAttached() {
-    if (!g_t.card || !g_t.rootContent) return false;
+    auto& t = T();
+    if (!t.card || !t.rootContent) return false;
     try {
         uint32_t idx;
-        return g_t.rootContent.Children().IndexOf(g_t.card, idx);
+        if (!t.rootContent.Children().IndexOf(t.card, idx)) return false;
+        // If the shell rebuilt the panel, the old RootContent still holds the
+        // card but is no longer shown.
+        return t.rootContent.XamlRoot() && IsInLiveTree(t.rootContent);
     } catch (...) {
         return false;
     }
@@ -1162,21 +1256,48 @@ bool IsAttached() {
 // ---- visible region -------------------------------------------------------
 // The notification center window is as tall as the screen; Windows shows only
 // the bottom part of it with a window region (SetWindowRgn), sized from its own
-// panels. We hook SetWindowRgn and grow that region upwards by the card's height.
+// panels. We hook SetWindowRgn and add a strip of the card's height on top of
+// that region (keeping Windows' own shape).
 
 std::mutex g_rgnMutex;
 HWND g_cardHwnd = nullptr;     // window that hosts our card
-RECT g_shellBox{};             // last region Windows asked for (window coords)
-bool g_haveShellBox = false;
-RECT g_appliedBox{};           // last region we set ourselves
-bool g_haveApplied = false;
+HRGN g_shellRgn = nullptr;     // copy of the last region Windows asked for
+HRGN g_appliedRgn = nullptr;   // copy of the last region we set
 std::atomic<int> g_extraPx{0};  // extra height (physical pixels) we add on top
 
 using SetWindowRgn_t = int(WINAPI*)(HWND, HRGN, BOOL);
 SetWindowRgn_t SetWindowRgn_Original;
 
-HRGN MakeExpandedRegion(RECT const& box, int extra) {
-    return CreateRectRgn(box.left, std::max<LONG>(0, box.top - extra), box.right, box.bottom);
+HRGN CopyRegion(HRGN src) {
+    if (!src) return nullptr;
+    HRGN r = CreateRectRgn(0, 0, 0, 0);
+    if (r && CombineRgn(r, src, nullptr, RGN_COPY) == ERROR) {
+        DeleteObject(r);
+        r = nullptr;
+    }
+    return r;
+}
+
+void ReplaceRegion(HRGN& slot, HRGN value) {  // call with g_rgnMutex held
+    if (slot) DeleteObject(slot);
+    slot = value;
+}
+
+// `base` plus a strip `extra` pixels tall right above it; null if there is
+// nothing to add.
+HRGN MakeExpandedRegion(HRGN base, int extra) {
+    RECT box{};
+    int type = GetRgnBox(base, &box);
+    if (type == ERROR || type == NULLREGION || extra <= 0 || box.top <= 0) return nullptr;
+    HRGN strip = CreateRectRgn(box.left, std::max<LONG>(0, box.top - extra), box.right, box.top);
+    if (!strip) return nullptr;
+    HRGN result = CreateRectRgn(0, 0, 0, 0);
+    if (result && CombineRgn(result, base, strip, RGN_OR) == ERROR) {
+        DeleteObject(result);
+        result = nullptr;
+    }
+    DeleteObject(strip);
+    return result;
 }
 
 int WINAPI SetWindowRgn_Hook(HWND hWnd, HRGN hRgn, BOOL redraw) {
@@ -1185,54 +1306,74 @@ int WINAPI SetWindowRgn_Hook(HWND hWnd, HRGN hRgn, BOOL redraw) {
         std::lock_guard<std::mutex> lock(g_rgnMutex);
         ours = hWnd && hWnd == g_cardHwnd;
     }
-    if (ours) {
-        RECT box{};
-        int type = hRgn ? GetRgnBox(hRgn, &box) : ERROR;
-        if (hRgn && type != NULLREGION && type != ERROR) {
-            {
-                std::lock_guard<std::mutex> lock(g_rgnMutex);
-                g_shellBox = box;
-                g_haveShellBox = true;
-            }
-            int extra = g_extraPx.load();
-            if (extra > 0 && box.top > 0) {
-                HRGN expanded = MakeExpandedRegion(box, extra);
-                if (expanded) {
-                    DeleteObject(hRgn);  // not owned by the system until the call succeeds
-                    hRgn = expanded;
-                    std::lock_guard<std::mutex> lock(g_rgnMutex);
-                    g_appliedBox = {box.left, std::max<LONG>(0, box.top - extra), box.right,
-                                    box.bottom};
-                    g_haveApplied = true;
-                }
-            }
-        } else if (!hRgn) {
+    if (!ours) return SetWindowRgn_Original(hWnd, hRgn, redraw);
+
+    if (!hRgn) {
+        std::lock_guard<std::mutex> lock(g_rgnMutex);
+        ReplaceRegion(g_shellRgn, nullptr);
+        ReplaceRegion(g_appliedRgn, nullptr);
+        return SetWindowRgn_Original(hWnd, hRgn, redraw);
+    }
+
+    // Once SetWindowRgn succeeds the system owns the region it was given, so we
+    // only keep copies.
+    HRGN shellCopy = CopyRegion(hRgn);
+    {
+        std::lock_guard<std::mutex> lock(g_rgnMutex);
+        ReplaceRegion(g_shellRgn, shellCopy ? CopyRegion(shellCopy) : nullptr);
+    }
+
+    if (HRGN expanded = MakeExpandedRegion(hRgn, g_extraPx.load())) {
+        HRGN expandedCopy = CopyRegion(expanded);
+        int result = SetWindowRgn_Original(hWnd, expanded, redraw);
+        if (result) {
+            // The caller handed hRgn over to the system; we used ours instead.
+            DeleteObject(hRgn);
+            if (shellCopy) DeleteObject(shellCopy);
             std::lock_guard<std::mutex> lock(g_rgnMutex);
-            g_haveShellBox = false;
+            ReplaceRegion(g_appliedRgn, expandedCopy);
+            return result;
+        }
+        DeleteObject(expanded);
+        if (expandedCopy) DeleteObject(expandedCopy);
+    }
+
+    int result = SetWindowRgn_Original(hWnd, hRgn, redraw);
+    {
+        std::lock_guard<std::mutex> lock(g_rgnMutex);
+        if (result) {
+            ReplaceRegion(g_appliedRgn, shellCopy);
+            shellCopy = nullptr;
         }
     }
-    return SetWindowRgn_Original(hWnd, hRgn, redraw);
+    if (shellCopy) DeleteObject(shellCopy);
+    return result;
 }
 
 // Re-applies Windows' last region plus our extra height (after the card resized).
 void ReapplyRegion() {
     HWND hwnd;
-    RECT box;
+    HRGN base;
     {
         std::lock_guard<std::mutex> lock(g_rgnMutex);
-        if (!g_cardHwnd || !g_haveShellBox) return;
+        if (!g_cardHwnd || !g_shellRgn) return;
         hwnd = g_cardHwnd;
-        box = g_shellBox;
+        base = CopyRegion(g_shellRgn);
     }
-    int extra = g_extraPx.load();
-    RECT applied{box.left, std::max<LONG>(0, box.top - extra), box.right, box.bottom};
-    if (HRGN rgn = CreateRectRgnIndirect(&applied)) {
-        {
-            std::lock_guard<std::mutex> lock(g_rgnMutex);
-            g_appliedBox = applied;
-            g_haveApplied = true;
-        }
-        if (!SetWindowRgn_Original(hwnd, rgn, TRUE)) DeleteObject(rgn);
+    if (!base) return;
+    HRGN rgn = MakeExpandedRegion(base, g_extraPx.load());
+    if (rgn) {
+        DeleteObject(base);
+    } else {
+        rgn = base;
+    }
+    HRGN copy = CopyRegion(rgn);
+    if (SetWindowRgn_Original(hwnd, rgn, TRUE)) {
+        std::lock_guard<std::mutex> lock(g_rgnMutex);
+        ReplaceRegion(g_appliedRgn, copy);
+    } else {
+        DeleteObject(rgn);
+        if (copy) DeleteObject(copy);
     }
 }
 
@@ -1248,69 +1389,72 @@ void EnsureRegion() {
     if (!hwnd || !IsWindowVisible(hwnd)) return;
     HRGN probe = CreateRectRgn(0, 0, 0, 0);
     if (!probe) return;
-    RECT box{};
     int type = GetWindowRgn(hwnd, probe);
-    bool ok = type != ERROR && type != NULLREGION && GetRgnBox(probe, &box) != ERROR;
-    DeleteObject(probe);
-    if (!ok) return;
+    if (type == ERROR || type == NULLREGION) {
+        DeleteObject(probe);
+        return;
+    }
     {
         std::lock_guard<std::mutex> lock(g_rgnMutex);
-        if (g_haveApplied && EqualRect(&box, &g_appliedBox)) return;  // still ours
-        g_shellBox = box;
-        g_haveShellBox = true;
+        if (g_appliedRgn && EqualRgn(probe, g_appliedRgn)) {  // still ours
+            DeleteObject(probe);
+            return;
+        }
+        ReplaceRegion(g_shellRgn, probe);
     }
-    if (g_extraPx.load() > 0 && box.top > 0) {
-        Wh_Log(L"Region from Windows: top %d; growing by %d px", box.top, g_extraPx.load());
+    if (g_extraPx.load() > 0) {
+        Wh_Log(L"New region from Windows; growing it by %d px", g_extraPx.load());
         ReapplyRegion();
     }
 }
 
 void RestoreRegion() {
     HWND hwnd;
-    RECT box;
+    HRGN base;
     {
         std::lock_guard<std::mutex> lock(g_rgnMutex);
         hwnd = g_cardHwnd;
-        box = g_shellBox;
-        bool have = g_haveShellBox;
+        base = g_shellRgn;
+        g_shellRgn = nullptr;
+        ReplaceRegion(g_appliedRgn, nullptr);
         g_cardHwnd = nullptr;
-        g_haveShellBox = false;
-        g_haveApplied = false;
-        if (!hwnd || !have) return;
     }
-    if (HRGN rgn = CreateRectRgnIndirect(&box)) {
-        if (!SetWindowRgn_Original(hwnd, rgn, TRUE)) DeleteObject(rgn);
-    }
+    if (!base) return;
+    if (!hwnd || !IsWindow(hwnd) || !SetWindowRgn_Original(hwnd, base, TRUE)) DeleteObject(base);
 }
 
 HWND CoreWindowOfCurrentThread() {
-    struct Ctx {
-        DWORD tid;
-        HWND found;
-    } ctx{GetCurrentThreadId(), nullptr};
-    EnumWindows(
+    HWND found = nullptr;
+    EnumThreadWindows(
+        GetCurrentThreadId(),
         [](HWND hWnd, LPARAM lParam) -> BOOL {
-            auto* c = (Ctx*)lParam;
-            if (GetWindowThreadProcessId(hWnd, nullptr) != c->tid) return TRUE;
             WCHAR cls[64];
             if (GetClassName(hWnd, cls, ARRAYSIZE(cls)) &&
                 _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-                c->found = hWnd;
+                *(HWND*)lParam = hWnd;
                 return FALSE;
             }
             return TRUE;
         },
-        (LPARAM)&ctx);
-    return ctx.found;
+        (LPARAM)&found);
+    return found;
+}
+
+// Height the card takes from the notifications row. DesiredSize includes the
+// card's bottom margin, which is the space the notification panel already had
+// below it, so only the rest is new.
+double CardReserve() {
+    auto& t = T();
+    if (!t.card || t.card.Visibility() != wux::Visibility::Visible) return 0;
+    return std::max(0.0, t.card.DesiredSize().Height - t.notifBaseBottom);
 }
 
 void UpdateExtraRegion() {
-    if (!g_t.card) return;
-    auto root = g_t.card.XamlRoot();
+    auto& t = T();
+    if (!t.card) return;
+    auto root = t.card.XamlRoot();
     if (!root) return;
-    double scale = root.RasterizationScale();
-    bool visible = g_t.card.Visibility() == wux::Visibility::Visible;
-    int extra = visible ? (int)std::ceil(g_t.card.DesiredSize().Height * scale) : 0;
+    int extra = (int)std::ceil(CardReserve() * root.RasterizationScale());
     if (extra != g_extraPx.load()) {
         g_extraPx = extra;
         Wh_Log(L"Visible region grows by %d px", extra);
@@ -1318,108 +1462,141 @@ void UpdateExtraRegion() {
     }
 }
 
+// Same material as the calendar panel. On a theme change Windows gives the
+// calendar new brushes (it doesn't recolor the old ones), so this runs again
+// whenever the layout or the theme changes.
+void SyncCardBrushes() {
+    auto& t = T();
+    if (!t.card || !t.calendarGrid) return;
+    auto bg = t.calendarGrid.Background();
+    if (t.card.Background() != bg) t.card.Background(bg);
+    auto border = t.calendarGrid.BorderBrush();
+    if (t.card.BorderBrush() != border) t.card.BorderBrush(border);
+}
+
 void ApplyReserve() {
-    if (g_t.applying || !g_t.card || !g_t.notifications) return;
-    g_t.applying = true;
+    auto& t = T();
+    if (t.applying || !t.card || !t.notifications) return;
+    t.applying = true;
     try {
-        bool visible = g_t.card.Visibility() == wux::Visibility::Visible;
-        double want = g_t.notifBaseBottom + (visible ? g_t.card.DesiredSize().Height : 0);
-        auto m = g_t.notifications.Margin();
+        SyncCardBrushes();
+        double want = t.notifBaseBottom + CardReserve();
+        auto m = t.notifications.Margin();
         if (std::abs(m.Bottom - want) > 0.5) {
             // Never fight Windows: if something else keeps resetting the margin
             // we set, stop trying until the panel is opened again (prevents a
             // hang). Our own changes (the card got taller/shorter) don't count.
-            bool resetByOthers = g_t.lastMarginSet >= 0 && std::abs(m.Bottom - g_t.lastMarginSet) > 0.5;
-            if (resetByOthers && ++g_t.applyCount > 4) {
-                if (g_t.applyCount == 5) {
+            bool resetByOthers = t.lastMarginSet >= 0 && std::abs(m.Bottom - t.lastMarginSet) > 0.5;
+            if (resetByOthers && ++t.applyCount > 4) {
+                if (t.applyCount == 5) {
                     Wh_Log(L"Notification margin keeps being reset (%.0f); giving up for now",
                            m.Bottom);
                 }
             } else {
                 Wh_Log(L"Notification bottom margin %.0f -> %.0f", m.Bottom, want);
                 m.Bottom = want;
-                g_t.notifications.Margin(m);
-                g_t.lastMarginSet = want;
+                t.notifications.Margin(m);
+                t.lastMarginSet = want;
             }
         }
         UpdateExtraRegion();
         EnsureRegion();
     } catch (...) {
     }
-    g_t.applying = false;
+    t.applying = false;
+}
+
+// The region is checked every 250 ms, only while the panel is shown.
+void StartRegionTimer() {
+    auto& t = T();
+    if (!t.card) return;
+    try {
+        if (!t.regionTimer) {
+            t.regionTimer = wux::DispatcherTimer();
+            t.regionTimer.Interval(std::chrono::milliseconds(250));
+            t.regionTickRevoker = t.regionTimer.Tick(winrt::auto_revoke, [](auto&&, auto&&) {
+                try {
+                    EnsureRegion();
+                } catch (...) {
+                }
+            });
+        }
+        if (!t.regionTimer.IsEnabled()) t.regionTimer.Start();
+    } catch (...) {
+    }
+}
+
+void StopRegionTimer() {
+    auto& t = T();
+    if (!t.regionTimer) return;
+    try {
+        t.regionTimer.Stop();
+    } catch (...) {
+    }
 }
 
 void Detach() {
-    if (g_t.rootContent && g_t.fitToken.value) {
-        try {
-            g_t.rootContent.LayoutUpdated(g_t.fitToken);
-        } catch (...) {
-        }
-    }
-    g_t.fitToken = {};
-    if (g_t.regionTimer) {
-        try {
-            g_t.regionTimer.Stop();
-        } catch (...) {
-        }
-        g_t.regionTimer = nullptr;
-    }
-    if (g_t.rootContent) {
+    auto& t = T();
+    // First remove every handler, so nothing in the shell can call into the mod
+    // after this.
+    t.tapRevokers.clear();
+    t.themeRevoker = {};
+    t.fitRevoker = {};
+    StopRegionTimer();
+    t.regionTickRevoker = {};
+    t.regionTimer = nullptr;
+
+    if (t.rootContent) {
         try {
             uint32_t idx;
-            if (g_t.card && g_t.rootContent.Children().IndexOf(g_t.card, idx)) {
-                g_t.rootContent.Children().RemoveAt(idx);
+            if (t.card && t.rootContent.Children().IndexOf(t.card, idx)) {
+                t.rootContent.Children().RemoveAt(idx);
             }
         } catch (...) {
             Wh_Log(L"Detach failed");
         }
     }
-    if (g_t.notifications) {
+    if (t.notifications) {
         try {
             auto prop = wux::FrameworkElement::MarginProperty();
-            if (!g_t.notifMarginLocal ||
-                g_t.notifMarginLocal == wux::DependencyProperty::UnsetValue())
-                g_t.notifications.ClearValue(prop);
+            if (!t.notifMarginLocal || t.notifMarginLocal == wux::DependencyProperty::UnsetValue())
+                t.notifications.ClearValue(prop);
             else
-                g_t.notifications.SetValue(prop, g_t.notifMarginLocal);
+                t.notifications.SetValue(prop, t.notifMarginLocal);
         } catch (...) {
         }
     }
-    g_t.notifMarginLocal = nullptr;
-    g_t.notificationsTitle = nullptr;
-    g_t.notificationsScrollStyle = nullptr;
-    g_t.notifications = nullptr;
-    g_t.listScroll = nullptr;
-    g_t.tabs.clear();
-    g_t.pills.clear();
-    g_t.pillLabels.clear();
-    g_t.panelCache.clear();
-    g_t.card = nullptr;
-    g_t.rootContent = nullptr;
+    t.notifMarginLocal = nullptr;
+    t.notificationsTitle = nullptr;
+    t.notificationsScrollStyle = nullptr;
+    t.notifications = nullptr;
+    t.listScroll = nullptr;
+    t.tabs.clear();
+    t.pills.clear();
+    t.pillLabels.clear();
+    t.panelCache.clear();
+    t.card = nullptr;
+    t.calendarGrid = nullptr;
+    t.rootContent = nullptr;
+
+    DWORD self = GetCurrentThreadId();
+    g_ownerThreadId.compare_exchange_strong(self, 0);
 }
 
 bool Attach(wuxc::Grid const& rootContent) {
     wux::FrameworkElement calendar{nullptr}, notifications{nullptr};
-    bool staleCard = false;
-    auto children = rootContent.Children();
-    for (int i = (int)children.Size() - 1; i >= 0; i--) {
-        if (auto fe = children.GetAt(i).try_as<wux::FrameworkElement>()) {
+    for (auto const& child : rootContent.Children()) {
+        if (auto fe = child.try_as<wux::FrameworkElement>()) {
             if (fe.Name() == L"CalendarCenterGrid") calendar = fe;
             if (fe.Name() == L"NotificationCenterGrid") notifications = fe;
-            if (fe.Name() == kCardName) {
-                // Left behind by a previous load of the mod (its code is gone):
-                // remove it, it would crash the panel if clicked.
-                children.RemoveAt(i);
-                staleCard = true;
-            }
         }
     }
     if (!calendar || !notifications) return false;
-    if (staleCard) {
-        Wh_Log(L"Removed a card left by a previous load");
-        notifications.ClearValue(wux::FrameworkElement::MarginProperty());
-    }
 
+    DWORD self = GetCurrentThreadId(), expected = 0;
+    if (!g_ownerThreadId.compare_exchange_strong(expected, self) && expected != self) return false;
+
+    auto& t = T();
     auto notifMargin = notifications.Margin();
     Wh_Log(L"Notifications row %d, margin %.0f,%.0f,%.0f,%.0f",
            wuxc::Grid::GetRow(notifications), notifMargin.Left, notifMargin.Top,
@@ -1431,13 +1608,11 @@ bool Attach(wuxc::Grid const& rootContent) {
     wuxc::Grid::SetColumn(card, wuxc::Grid::GetColumn(notifications));
     card.VerticalAlignment(wux::VerticalAlignment::Bottom);
 
-    // Same look as the calendar panel (acrylic, border, corners, shadow).
     // Same material as the calendar panel; square corners. Like the notification
     // panel, the divider line is at the bottom (the notifications already draw
-    // the line above us).
-    if (auto calGrid = calendar.try_as<wuxc::Grid>()) {
-        card.Background(calGrid.Background());
-        card.BorderBrush(calGrid.BorderBrush());
+    // the line above us). No shadow: the panels of the stack already cast it.
+    auto calGrid = calendar.try_as<wuxc::Grid>();
+    if (calGrid) {
         auto b = calGrid.BorderThickness();
         double border = std::max({b.Left, b.Top, b.Right, b.Bottom});
         card.BorderThickness(wux::ThicknessHelper::FromLengths(border, 0, border, border));
@@ -1449,47 +1624,41 @@ bool Attach(wuxc::Grid const& rootContent) {
     card.HorizontalAlignment(calendar.HorizontalAlignment());
     card.Width(calendar.Width());
     card.MaxWidth(calendar.MaxWidth());
-    // No shadow: the card is part of the notification/calendar stack, whose
-    // panels already cast it.
     // Same rhythm as the notification panel: a 48 px title row, then content.
     card.Padding(wux::ThicknessHelper::FromLengths(16, 0, 16, 16));
 
     rootContent.Children().Append(card);
 
-    g_t.rootContent = rootContent;
-    g_t.card = card;
-    g_t.notifications = notifications;
-    g_t.notifMarginLocal = notifications.ReadLocalValue(wux::FrameworkElement::MarginProperty());
-    g_t.notifBaseBottom = notifMargin.Bottom;
-    g_t.lastWrite = {};
-    g_t.applyCount = 0;
+    t.rootContent = rootContent;
+    t.card = card;
+    t.calendarGrid = calGrid;
+    SyncCardBrushes();
+    t.notifications = notifications;
+    t.notifMarginLocal = notifications.ReadLocalValue(wux::FrameworkElement::MarginProperty());
+    t.notifBaseBottom = notifMargin.Bottom;
+    t.lastWrite = {};
+    t.applyCount = 0;
+    t.lastMarginSet = -1;
     {
         std::lock_guard<std::mutex> lock(g_rgnMutex);
         g_cardHwnd = CoreWindowOfCurrentThread();
     }
-    g_t.fitToken = rootContent.LayoutUpdated([](auto&&, auto&&) { ApplyReserve(); });
-    g_t.regionTimer = wux::DispatcherTimer();
-    g_t.regionTimer.Interval(std::chrono::milliseconds(250));
-    g_t.regionTimer.Tick([](auto&&, auto&&) {
+    t.fitRevoker = rootContent.LayoutUpdated(winrt::auto_revoke, [](auto&&, auto&&) { ApplyReserve(); });
+    // Light/dark switch: re-render with the new palette.
+    t.themeRevoker = card.ActualThemeChanged(winrt::auto_revoke, [](auto&&, auto&&) {
         try {
-            EnsureRegion();
+            SyncCardBrushes();
+            RenderUi();
         } catch (...) {
         }
     });
-    g_t.regionTimer.Start();
+    StartRegionTimer();
     Wh_Log(L"Card inserted below the notifications");
     return true;
 }
 
 void RevokeLayoutWatch() {
-    if (g_t.layoutFe && g_t.layoutToken.value) {
-        try {
-            g_t.layoutFe.LayoutUpdated(g_t.layoutToken);
-        } catch (...) {
-        }
-    }
-    g_t.layoutFe = nullptr;
-    g_t.layoutToken = {};
+    T().layoutWatchRevoker = {};
 }
 
 bool TryAttachNow() {
@@ -1503,8 +1672,22 @@ bool TryAttachNow() {
 
 void OnPanelOpened() {
     try {
+        DWORD owner = g_ownerThreadId.load();
+        if (owner && owner != GetCurrentThreadId()) {
+            // The card lives on another thread. Take over only if that thread's
+            // window is gone (the shell recreated the notification center).
+            HWND hwnd;
+            {
+                std::lock_guard<std::mutex> lock(g_rgnMutex);
+                hwnd = g_cardHwnd;
+            }
+            if (hwnd && IsWindow(hwnd)) return;
+            g_ownerThreadId.compare_exchange_strong(owner, 0);
+        }
+
         if (IsAttached()) {
-            g_t.applyCount = 0;
+            T().applyCount = 0;
+            StartRegionTimer();
             RefreshAndRender(false);
             return;
         }
@@ -1514,14 +1697,14 @@ void OnPanelOpened() {
 
         if (TryAttachNow()) return;
 
-        // Tree not ready yet: watch layout until RootContent shows up.
-        if (!g_t.layoutToken.value) {
+        // Tree not ready yet: watch layout until RootContent shows up (only while
+        // the window is shown; see RegisterCoreWindowEvents).
+        if (!T().layoutWatchRevoker) {
             auto window = wux::Window::Current();
             if (!window || !window.Content()) return;
             auto fe = window.Content().try_as<wux::FrameworkElement>();
             if (!fe) return;
-            g_t.layoutFe = fe;
-            g_t.layoutToken = fe.LayoutUpdated([](auto&&, auto&&) {
+            T().layoutWatchRevoker = fe.LayoutUpdated(winrt::auto_revoke, [](auto&&, auto&&) {
                 try {
                     if (IsAttached() || TryAttachNow()) RevokeLayoutWatch();
                 } catch (...) {
@@ -1533,20 +1716,32 @@ void OnPanelOpened() {
     }
 }
 
+void OnPanelHidden() {
+    RevokeLayoutWatch();
+    StopRegionTimer();
+}
+
 // ----------------------------------------------------- core window events
 
 void RegisterCoreWindowEvents() {
     try {
         auto cw = wuc::CoreWindow::GetForCurrentThread();
-        if (!cw || (g_t.coreWindow && g_t.coreWindow == cw)) return;
-        g_t.coreWindow = cw;
-        g_t.activatedToken = cw.Activated([](auto&&, wuc::WindowActivatedEventArgs const& a) {
-            if (a.WindowActivationState() != wuc::CoreWindowActivationState::Deactivated)
-                OnPanelOpened();
-        });
-        g_t.visibilityToken =
-            cw.VisibilityChanged([](auto&&, wuc::VisibilityChangedEventArgs const& a) {
-                if (a.Visible()) OnPanelOpened();
+        auto& t = T();
+        if (!cw || (t.coreWindow && t.coreWindow == cw)) return;
+        t.coreWindow = cw;
+        t.activatedRevoker = cw.Activated(
+            winrt::auto_revoke, [](auto&&, wuc::WindowActivatedEventArgs const& a) {
+                if (a.WindowActivationState() != wuc::CoreWindowActivationState::Deactivated)
+                    OnPanelOpened();
+                else
+                    RevokeLayoutWatch();
+            });
+        t.visibilityRevoker = cw.VisibilityChanged(
+            winrt::auto_revoke, [](auto&&, wuc::VisibilityChangedEventArgs const& a) {
+                if (a.Visible())
+                    OnPanelOpened();
+                else
+                    OnPanelHidden();
             });
     } catch (...) {
         Wh_Log(L"RegisterCoreWindowEvents failed");
@@ -1554,31 +1749,51 @@ void RegisterCoreWindowEvents() {
 }
 
 void UnregisterCoreWindowEvents() {
+    auto& t = T();
     RevokeLayoutWatch();
-    try {
-        if (g_t.coreWindow) {
-            if (g_t.activatedToken.value) g_t.coreWindow.Activated(g_t.activatedToken);
-            if (g_t.visibilityToken.value) g_t.coreWindow.VisibilityChanged(g_t.visibilityToken);
-        }
-    } catch (...) {
-    }
-    g_t.coreWindow = nullptr;
-    g_t.activatedToken = {};
-    g_t.visibilityToken = {};
+    t.activatedRevoker = {};
+    t.visibilityRevoker = {};
+    t.coreWindow = nullptr;
 }
 
 // ----------------------------------------- running code on a window thread
 
 using RunProc_t = void(WINAPI*)(PVOID);
 
+// Posted calls that haven't run yet. Each one keeps a WH_GETMESSAGE hook
+// installed until its message arrives; if the window goes away first, the
+// message never comes, so Wh_ModUninit removes the leftovers.
+struct PendingPost {
+    RunProc_t proc;
+    PVOID param;
+    HHOOK hook;
+};
+std::mutex g_pendingPostsMutex;
+std::vector<PendingPost*> g_pendingPosts;
+
+bool TakePendingPost(PendingPost* p) {
+    std::lock_guard<std::mutex> lock(g_pendingPostsMutex);
+    auto it = std::find(g_pendingPosts.begin(), g_pendingPosts.end(), p);
+    if (it == g_pendingPosts.end()) return false;
+    g_pendingPosts.erase(it);
+    return true;
+}
+
+void CancelPendingPosts() {
+    std::vector<PendingPost*> pending;
+    {
+        std::lock_guard<std::mutex> lock(g_pendingPostsMutex);
+        pending.swap(g_pendingPosts);
+    }
+    for (auto* p : pending) {
+        UnhookWindowsHookEx(p->hook);
+        delete p;
+    }
+}
+
 bool RunFromWindowThreadViaPostMessage(HWND hWnd, RunProc_t proc, PVOID param) {
     static const UINT msgId =
         RegisterWindowMessage(L"Windhawk_RunFromWindowThreadViaPostMessage_" WH_MOD_ID);
-    struct P {
-        RunProc_t proc;
-        PVOID param;
-        HHOOK hook;
-    };
     DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
     if (!tid) return false;
     HHOOK hook = SetWindowsHookEx(
@@ -1587,21 +1802,31 @@ bool RunFromWindowThreadViaPostMessage(HWND hWnd, RunProc_t proc, PVOID param) {
             if (code == HC_ACTION && wParam == PM_REMOVE) {
                 MSG* msg = (MSG*)lParam;
                 if (msg->message == msgId && msg->lParam) {
-                    auto* p = (P*)msg->lParam;
-                    p->proc(p->param);
-                    UnhookWindowsHookEx(p->hook);
-                    delete p;
+                    // Only pointers still in the pending list are used; a
+                    // cancelled one is just compared, never dereferenced.
+                    auto* p = (PendingPost*)msg->lParam;
                     msg->lParam = 0;
+                    if (TakePendingPost(p)) {
+                        p->proc(p->param);
+                        UnhookWindowsHookEx(p->hook);
+                        delete p;
+                    }
                 }
             }
             return CallNextHookEx(nullptr, code, wParam, lParam);
         },
         nullptr, tid);
     if (!hook) return false;
-    auto* p = new P{proc, param, hook};
+    auto* p = new PendingPost{proc, param, hook};
+    {
+        std::lock_guard<std::mutex> lock(g_pendingPostsMutex);
+        g_pendingPosts.push_back(p);
+    }
     if (!PostMessage(hWnd, msgId, 0, (LPARAM)p)) {
-        UnhookWindowsHookEx(hook);
-        delete p;
+        if (TakePendingPost(p)) {
+            UnhookWindowsHookEx(hook);
+            delete p;
+        }
         return false;
     }
     return true;
@@ -1730,13 +1955,17 @@ void Wh_ModAfterInit() {
 
 void Wh_ModUninit() {
     Wh_Log(L">");
+    CancelPendingPosts();
+    // On each UI thread: revoke every handler, take the card out and free the
+    // thread's state (XAML objects included) while XAML is still running.
     for (HWND hWnd : GetCoreWnds()) {
         RunFromWindowThread(
             hWnd,
             [](PVOID) {
+                if (!g_threadState) return;
                 UnregisterCoreWindowEvents();
                 Detach();
-                g_t.data = Data{};
+                g_threadState.reset();
             },
             nullptr);
     }
@@ -1744,10 +1973,9 @@ void Wh_ModUninit() {
     RestoreRegion();
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    // Apply new settings in place instead of reloading the mod: unloading code
-    // that the notification center is still using is what makes the panel hang
-    // on the next open.
+// New settings are applied in place: re-render the card with them.
+void Wh_ModSettingsChanged() {
+    Wh_Log(L">");
     LoadSettings();
     for (HWND hWnd : GetCoreWnds()) {
         RunFromWindowThread(
@@ -1757,6 +1985,4 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
             },
             nullptr);
     }
-    *bReload = FALSE;
-    return TRUE;
 }
