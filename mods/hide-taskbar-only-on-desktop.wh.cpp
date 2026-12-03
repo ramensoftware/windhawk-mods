@@ -41,8 +41,9 @@ on its own, or hide the taskbar when an app is maximized.
 
 ### Hiding and hover
 
-- **Taskbars to hide on desktop** — Choose **All displays** (the default) or select individual display slots. This selection also determines where the maximized-window setting applies.
+- **Taskbars to hide on desktop** — Choose **All displays** (the default) or select individual display slots.
 - **Hide taskbar when a window is maximized** — Hide the taskbar when the frontmost app on a selected display is maximized. Bring a windowed app in front of it and the taskbar returns. While this setting is on, supported versions of Explorer include the taskbar strip in the work area, so maximized and snapped windows can use that space. Hover can reveal the taskbar over a maximized app. Off by default.
+- **Displays for maximized-window hiding** — Defaults to **Follow desktop hiding selection**. To apply maximized hiding independently, replace that entry with **All displays** or individual slots. For example, choose **Display 1** to hide its taskbar when an app is maximized while keeping **Display 2** taskbar still visible when an app is maximized in **Display 2**.
 - **Reveal taskbar on taskbar-edge hover** — Choose the displays where moving the pointer to the docked edge reveals a taskbar hidden on the desktop or while an app is maximized. Defaults to **All displays**.
 - **Extra hover margin (px)** — Extend the reveal area toward the center of the display. The area already covers the taskbar’s thickness. The default adds 8 pixels at 100% display scaling.
 - **Auto-hide delay after hover (ms)** — Set how long the taskbar stays visible after the pointer leaves the reveal area. Defaults to 700 ms.
@@ -189,6 +190,30 @@ the taskbar on another desktop-only display hidden.
     On selected displays, hide while the frontmost application is maximized.
     Maximized and snapped windows can use the taskbar strip while enabled.
     Use the hover display selection below to reveal it at its docked edge.
+- maximizedOnMonitors: ["desktop"]
+  $name: Displays for maximized-window hiding
+  $description: >-
+    Follow the desktop hiding selection, or replace it with All displays or
+    individual displays. Applies when Hide taskbar when a window is maximized is on.
+  $options:
+  - desktop: Follow desktop hiding selection
+  - all: All displays
+  - monitor1: Display 1
+  - monitor2: Display 2
+  - monitor3: Display 3
+  - monitor4: Display 4
+  - monitor5: Display 5
+  - monitor6: Display 6
+  - monitor7: Display 7
+  - monitor8: Display 8
+  - monitor9: Display 9
+  - monitor10: Display 10
+  - monitor11: Display 11
+  - monitor12: Display 12
+  - monitor13: Display 13
+  - monitor14: Display 14
+  - monitor15: Display 15
+  - monitor16: Display 16
 - hoverRevealOnMonitors: ["all"]
   $name: Reveal taskbar on taskbar-edge hover
   $description: >-
@@ -284,6 +309,7 @@ struct {
     DWORD autoHideDelayMs;
     bool positionOnly;
     bool hideWhenMaximized;
+    bool maximizedMonitor[kMaxMonitorNumbers + 1];
     int position[kMaxMonitorNumbers + 1];
     bool hideAllMonitors;
     bool hideMonitor[kMaxMonitorNumbers + 1];
@@ -779,6 +805,10 @@ bool ShouldHideMonitor(const TaskbarMonitorState& state) {
         g_settings.hideAllMonitors || IsMonitorSelected(state.monitorNumber, g_settings.hideMonitor);
 }
 
+bool HideMaximizedOnSlot(int slot) {
+    return g_settings.hideWhenMaximized && IsMonitorSelected(slot, g_settings.maximizedMonitor);
+}
+
 bool ShouldRevealOnHover(const TaskbarMonitorState& state) {
     return
         g_settings.hoverAllMonitors || IsMonitorSelected(state.monitorNumber, g_settings.hoverMonitor);
@@ -1201,7 +1231,13 @@ bool IsFullscreenGeometryForMonitor(HWND hwnd, const MonitorEntry& monitorEntry)
     if (!hwnd || !IsWindow(hwnd)) return false;
     // A borderless maximized app can fill the monitor after reclaiming the strip.
     // It still participates in maximized hover reveal.
-    if (g_settings.hideWhenMaximized && IsZoomed(hwnd)) return false;
+    if (g_settings.hideWhenMaximized && IsZoomed(hwnd)) {
+        for (size_t i = 0; i < g_taskbarStateCount; ++i) {
+            const auto& state = g_taskbarStates[i];
+            if (state.monitor == monitorEntry.monitor && HideMaximizedOnSlot(state.monitorNumber))
+                return false;
+        }
+    }
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     if ((style & WS_CAPTION) != 0 || (style & WS_THICKFRAME) != 0) return false;
     RECT rect = {};
@@ -1626,7 +1662,7 @@ void RefreshNativeAutoHideState() {
 
 bool ShouldHideTaskbar(const TaskbarMonitorState& state) {
     return
-        state.hwnd && state.monitor && ShouldHideMonitor(state) &&
+        state.hwnd && state.monitor && (ShouldHideMonitor(state) || HideMaximizedOnSlot(state.monitorNumber)) &&
         GetTaskbarHoverRect(state.hwnd, state.monitor, nullptr) &&
         !g_nativeAutoHideEnabled;
 }
@@ -1882,7 +1918,7 @@ void UpdateTaskbarIntegritySnapshot() {
             continue;
         }
         if (!state.hiddenByMod &&
-            (!g_windowsAnimationsCloseActive ||
+            (!ShouldHideMonitor(state) || !g_windowsAnimationsCloseActive ||
              IsMonitorInWindowsAnimationsCloseGuard(state.monitor))) {
             RemoveTaskbarIntegrityProtection(state.hwnd);
             continue;
@@ -1924,7 +1960,7 @@ void UpdateTaskbarState() {
     ApplyPendingSettings();
     MonitorList monitors = GetCurrentMonitors();
     RefreshTaskbarMonitorStates(monitors);
-    if (!g_settings.hideAllMonitors &&
+    if (!g_settings.hideWhenMaximized && !g_settings.hideAllMonitors &&
         std::find(std::begin(g_settings.hideMonitor) + 1, std::end(g_settings.hideMonitor), true) ==
             std::end(g_settings.hideMonitor)) {
         g_hoverActive = false;
@@ -1961,9 +1997,9 @@ void UpdateTaskbarState() {
     for (size_t i = 0; i < g_taskbarStateCount; ++i) {
         TaskbarMonitorState& state = g_taskbarStates[i];
         const int index = FindMonitorIndex(monitors, state.monitor);
-        state.hideForWindowState = index >= 0 && (scan.fullscreenOnMonitor[index] ||
-            (g_settings.hideWhenMaximized && scan.maximizedOnMonitor[index]) ||
-            !scan.applicationOnMonitor[index]);
+        state.hideForWindowState = index >= 0 && 
+            ((ShouldHideMonitor(state) && (scan.fullscreenOnMonitor[index] || !scan.applicationOnMonitor[index])) ||
+             (HideMaximizedOnSlot(state.monitorNumber) && scan.maximizedOnMonitor[index]));
     }
     if (g_foregroundTransitionWindow) {
         const HMONITOR transitionMonitor = g_foregroundTransitionMonitor;
@@ -2101,7 +2137,7 @@ void UpdateTaskbarState() {
             !IsMonitorInWindowsAnimationsCloseGuard(state.monitor) &&
             !scan.applicationOnMonitor[monitorIndex] &&
             !scan.fullscreenOnMonitor[monitorIndex] &&
-            ShouldHideTaskbar(state) &&
+            ShouldHideMonitor(state) && ShouldHideTaskbar(state) &&
             !hoverKeepsVisible &&
             !startMenuKeepsVisible &&
             !keyboardTaskbarKeepsVisible;
@@ -2116,7 +2152,7 @@ void UpdateTaskbarState() {
             transitionHoldForCrossMonitor &&
             state.monitor != g_foregroundTransitionMonitor &&
             !secondaryMonitorHasRealActivity &&
-            ShouldHideTaskbar(state) &&
+            ShouldHideMonitor(state) && ShouldHideTaskbar(state) &&
             !hoverKeepsVisible &&
             !startMenuKeepsVisible &&
             !keyboardTaskbarKeepsVisible;
@@ -3330,6 +3366,23 @@ void LoadSettings() {
             if (number > 0) g_settings.hideMonitor[number] = true;
         }
     }
+    auto& maximized = g_settings.maximizedMonitor;
+    std::fill(std::begin(maximized), std::end(maximized), false);
+    for (int i = 0; i < static_cast<int>(kMaxMonitorNumbers); ++i) {
+        auto value = WindhawkUtils::StringSetting::make(L"maximizedOnMonitors[%d]", i);
+        if (!*value) break;
+        if (wcscmp(value, L"all") == 0) {
+            std::fill(std::begin(maximized) + 1, std::end(maximized), true);
+            break;
+        }
+        if (wcscmp(value, L"desktop") == 0) {
+            for (size_t slot = 1; slot <= kMaxMonitorNumbers; ++slot)
+                maximized[slot] |= g_settings.hideAllMonitors || g_settings.hideMonitor[slot];
+        } else {
+            int slot = ParseMonitorNumber(value);
+            if (slot) maximized[slot] = true;
+        }
+    }
     for ( size_t i = 0; i < kMaxMonitorNumbers; ++i ) {
         auto value = WindhawkUtils::StringSetting::make(L"hoverRevealOnMonitors[%d]", static_cast<int>(i));
         if (!*value) continue;
@@ -3547,8 +3600,8 @@ bool ReloadPositions(bool* areaChanged = nullptr) {
     bool wasEnabled = before.hideWhenMaximized && !before.positionOnly;
     bool enabled = g_settings.hideWhenMaximized && !g_settings.positionOnly;
     if (areaChanged) *areaChanged = wasEnabled != enabled || (enabled &&
-        (before.hideAllMonitors != g_settings.hideAllMonitors || mappingsChanged ||
-         !std::equal(std::begin(before.hideMonitor), std::end(before.hideMonitor), g_settings.hideMonitor)));
+        (mappingsChanged ||
+         !std::equal(std::begin(before.maximizedMonitor), std::end(before.maximizedMonitor), g_settings.maximizedMonitor)));
     return mappingsChanged ||
         !std::equal(std::begin(before.position), std::end(before.position), g_settings.position);
 
@@ -3581,12 +3634,13 @@ bool UseExpandedArea(HMONITOR monitor) {
     if (!nativeAreasReady || !monitor || releasingPositions.load()) return false;
     std::lock_guard lock(positionMutex);
     if (!g_settings.hideWhenMaximized || g_settings.positionOnly) return false;
-    if (g_settings.hideAllMonitors) return true;
+    if (std::all_of(std::begin(g_settings.maximizedMonitor) + 1, std::end(g_settings.maximizedMonitor),
+                    [](bool selected) { return selected; })) return true;
     const auto monitors = GetCurrentMonitors();
     int slots[kMaxMonitorNumbers]{};
     BuildMonitorSelectionSlots(monitors, slots);
     int index = FindMonitorIndex(monitors, monitor);
-    return index >= 0 && IsMonitorSelected(slots[index], g_settings.hideMonitor);
+    return index >= 0 && HideMaximizedOnSlot(slots[index]);
 }
 
 int WINAPI RecalcAreaHook(void* tray, HMONITOR monitor, RECT* area) {
