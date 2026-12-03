@@ -172,7 +172,9 @@ hotkeys.
   screen image and stages the live media in Windhawk mod storage for
   `LockApp.exe` playback behind the lock-screen UI (muted; pauses when unlocked
   or on Energy Saver). `LockApp.exe` hooking stays inactive unless **Enable live
-  wallpapers** is turned on and a lock-screen live wallpaper has been staged.
+  wallpapers** is turned on and a lock-screen live wallpaper has been staged
+  (if `LockApp.exe` was already running before your first `Shift + Enter`, it
+  activates once `LockApp.exe` restarts or a mod setting is saved).
 
 ## Storage & persistent Windows settings
 
@@ -180,16 +182,17 @@ hotkeys.
   per-monitor `active_desktop_*.jpg` still frames), staged lock-screen files,
   and the optional `subcut_int8.onnx` model are stored inside Windhawk's mod
   storage folder (`Wh_GetModStoragePath`, typically
-  `%ProgramData%\Windhawk\Engine\ModsWritable\wallpaper-manager\`).
+  `%ProgramData%\Windhawk\Engine\ModsWritable\mod-storage\wallpaper-manager\`).
 - **System wallpaper & lock-screen state:** Applying a wallpaper (`Enter` or
   Next/Prev/Random hotkeys) calls `IDesktopWallpaper::SetWallpaper`, and
   `Shift + Enter` calls `LockScreen.SetImageFileAsync` (which also switches the
   Windows lock screen from Spotlight to Picture). Windows keeps those active
   desktop wallpaper and lock-screen image settings even after disabling or
-  removing the mod. If your last desktop wallpaper was a live video/GIF,
-  `IDesktopWallpaper` points to the cached `active_desktop_*.jpg` still frame in
-  mod storage; pick a normal static wallpaper in Windows Settings or before
-  uninstalling if you remove Windhawk mod storage.
+  removing the mod. Windhawk automatically deletes the mod's storage folder when
+  the mod is removed, so if your last desktop wallpaper was a live video/GIF,
+  any monitor still pointing to `active_desktop_*.jpg` will point to a deleted
+  file until you pick a static wallpaper — pick a static wallpaper before
+  removing the mod (or in Windows Settings afterward).
 
 ## Relationship to existing mods
 
@@ -571,7 +574,8 @@ struct SrwSharedGuard {
 std::atomic<bool> g_unloading{false};
 std::atomic<int> g_busy{0}; // transitions running
 volatile BOOL g_copyCancel = FALSE;
-DWORD g_mainThreadId = 0;
+std::atomic<DWORD> g_mainThreadId{0};
+std::atomic<bool> g_liveClassRegistered{false};
 SRWLOCK g_modalLock = SRWLOCK_INIT;
 HWND g_editorHwnd = nullptr;
 
@@ -2051,6 +2055,7 @@ struct LayeredCanvas {
     if (FAILED(factory->CreateDCRenderTarget(&props, target.GetAddressOf()))) {
       return false;
     }
+    target->SetDpi(96.0f, 96.0f);
     HDC screen = GetDC(nullptr);
     dc = CreateCompatibleDC(screen);
     ReleaseDC(nullptr, screen);
@@ -3144,7 +3149,7 @@ struct OrtSubjectState {
 
 OrtSubjectState g_ort;
 std::atomic<ULONGLONG> g_ortLastUsedMs{0};
-std::atomic<bool> g_subcutDownloadStarted{false};
+std::atomic<ULONGLONG> g_subcutLastAttemptMs{0};
 std::atomic<int> g_subcutDownloadState{0}; // 0=idle, 1=downloading, 2=ready, 3=failed
 
 constexpr PCWSTR kSubCutPinnedUrl =
@@ -3340,7 +3345,6 @@ std::wstring FindSubCutModel() {
 }
 
 DWORD WINAPI DownloadSubCutThreadProc(LPVOID) {
-  g_subcutDownloadState = 1;
   bool ok = false;
   try {
     const std::wstring cacheDir = GetFastWallpaperCacheDir();
@@ -3378,6 +3382,7 @@ DWORD WINAPI DownloadSubCutThreadProc(LPVOID) {
   } catch (...) {
     ok = false;
   }
+  g_subcutLastAttemptMs = GetTickCount64();
   g_subcutDownloadState = ok ? 2 : 3;
   return 0;
 }
@@ -3389,17 +3394,24 @@ void EnsureSubCutModelAsync() {
   if (ResolveSubjectModel(path, norm, canDl, mode) || !canDl) {
     return;
   }
-  if (!g_subcutDownloadStarted.exchange(true)) {
-    g_subcutDownloadState = 1;
-    if (!g_trackedThreads.Spawn(DownloadSubCutThreadProc, nullptr)) {
-      g_subcutDownloadState = 3;
-      g_subcutDownloadStarted = false;
+  int expected = 0;
+  if (!g_subcutDownloadState.compare_exchange_strong(expected, 1)) {
+    if (expected == 3 &&
+        (GetTickCount64() - g_subcutLastAttemptMs.load() >= 30000ULL) &&
+        g_subcutDownloadState.compare_exchange_strong(expected, 1)) {
+      // Allow retrying transient offline/startup failures after cooldown
+    } else {
+      return;
     }
+  }
+  g_subcutLastAttemptMs = GetTickCount64();
+  if (!g_trackedThreads.Spawn(DownloadSubCutThreadProc, nullptr)) {
+    g_subcutDownloadState = 3;
   }
 }
 
 void OrtSubjectCleanup() {
-  AcquireSRWLockExclusive(&g_ort.lock);
+  SrwExclusiveGuard guard(&g_ort.lock);
   if (g_ort.api) {
     if (g_ort.mem) {
       g_ort.api->ReleaseMemoryInfo(g_ort.mem);
@@ -3427,7 +3439,6 @@ void OrtSubjectCleanup() {
   g_ort.loadedGpu = false;
   g_ort.spec = OnnxModelSpec{};
   g_ort.unavailable = false;
-  ReleaseSRWLockExclusive(&g_ort.lock);
 }
 
 int SelectBestDmlAdapterId() {
@@ -3691,7 +3702,10 @@ uint16_t FloatToFp16(float f) {
   }
   if (exp >= 31)
     return (uint16_t)(sign | 0x7C00u);
-  return (uint16_t)(sign | ((uint32_t)exp << 10) | ((mant + 0x1000u) >> 13));
+  const uint32_t rounded = ((uint32_t)exp << 10) + ((mant + 0x1000u) >> 13);
+  if (rounded >= 0x7C00u)
+    return (uint16_t)(sign | 0x7C00u);
+  return (uint16_t)(sign | rounded);
 }
 
 float Fp16ToFloat(uint16_t h) {
@@ -3997,16 +4011,16 @@ bool RunSubCutInference(const std::vector<uint32_t> &pixels, SIZE size,
     return false;
   }
   bool wantGpu = false;
-  AcquireSRWLockShared(&g_modelCfg.lock);
-  wantGpu = g_modelCfg.useGpu;
-  ReleaseSRWLockShared(&g_modelCfg.lock);
+  {
+    SrwSharedGuard modelGuard(&g_modelCfg.lock);
+    wantGpu = g_modelCfg.useGpu;
+  }
 
   // 1. Lazily initialize / hot-swap ONNX Runtime session when model or GPU setting changes
   OnnxModelSpec spec;
   {
-    AcquireSRWLockExclusive(&g_ort.lock);
+    SrwExclusiveGuard ortGuard(&g_ort.lock);
     if (g_unloading) {
-      ReleaseSRWLockExclusive(&g_ort.lock);
       return false;
     }
     if (g_ort.loadedPath != modelPath || g_ort.loadedGpu != wantGpu) {
@@ -4024,7 +4038,6 @@ bool RunSubCutInference(const std::vector<uint32_t> &pixels, SIZE size,
       g_ort.unavailable = false;
     }
     if (g_ort.unavailable) {
-      ReleaseSRWLockExclusive(&g_ort.lock);
       return false;
     }
     if (!g_ort.sess) {
@@ -4055,7 +4068,6 @@ bool RunSubCutInference(const std::vector<uint32_t> &pixels, SIZE size,
       }
       if (!g_ort.api) {
         g_ort.unavailable = true;
-        ReleaseSRWLockExclusive(&g_ort.lock);
         return false;
       }
 
@@ -4083,14 +4095,12 @@ bool RunSubCutInference(const std::vector<uint32_t> &pixels, SIZE size,
       }
       if (!g_ort.sess || !g_ort.mem) {
         g_ort.unavailable = true;
-        ReleaseSRWLockExclusive(&g_ort.lock);
         return false;
       }
       g_ort.loadedPath = modelPath;
       g_ort.loadedGpu = wantGpu;
     }
     spec = g_ort.spec;
-    ReleaseSRWLockExclusive(&g_ort.lock);
   }
 
   const int W = size.cx, H = size.cy;
@@ -4181,162 +4191,177 @@ bool RunSubCutInference(const std::vector<uint32_t> &pixels, SIZE size,
   }
 
   // 3. Run ONNX Runtime inference
-  AcquireSRWLockExclusive(&g_ort.lock);
-  g_ortLastUsedMs = GetTickCount64();
-  if (g_unloading || !g_ort.sess || g_ort.loadedPath != modelPath) {
-    ReleaseSRWLockExclusive(&g_ort.lock);
-    if (g_hwnd && !g_unloading) {
-      PostMessageW(g_hwnd, WM_APP_ORT_USED, 0, 0);
-    }
-    return false;
-  }
-
-  const OrtRawApi *api = g_ort.api;
-  const int64_t inShape[4] = {1, spec.inChans, netH, netW};
-  const char *inNames[] = {spec.inName.c_str()};
-  const char *outNames[] = {spec.outName.c_str()};
-  OrtValue *inTensor = nullptr;
-  OrtStatus *st =
-      api->CreateTensorWithDataAsOrtValue(g_ort.mem, rawInputPtr, rawInputBytes,
-                                          inShape, 4, spec.elemType, &inTensor);
-  if (st || !inTensor) {
-    if (st)
-      api->ReleaseStatus(st);
+  std::vector<float> p;
+  bool inferOk = false;
+  {
+    struct OrtUsedNotifier {
+      ~OrtUsedNotifier() {
+        g_ortLastUsedMs = GetTickCount64();
+        if (g_hwnd && !g_unloading) {
+          PostMessageW(g_hwnd, WM_APP_ORT_USED, 0, 0);
+        }
+      }
+    } ortUsedNotifier;
+    SrwExclusiveGuard ortGuard(&g_ort.lock);
     g_ortLastUsedMs = GetTickCount64();
-    ReleaseSRWLockExclusive(&g_ort.lock);
-    if (g_hwnd && !g_unloading) {
-      PostMessageW(g_hwnd, WM_APP_ORT_USED, 0, 0);
+    if (g_unloading || !g_ort.sess || g_ort.loadedPath != modelPath) {
+      return false;
     }
-    return false;
-  }
-  OrtRunOptions *ro = nullptr;
-  OrtStatus *stRo = api->CreateRunOptions(&ro);
-  if (stRo) {
-    api->ReleaseStatus(stRo);
-    ro = nullptr;
-  }
-  bool aborted = false;
-  if (ro) {
-    SrwExclusiveGuard guard(&g_activeOrtRun.lock);
-    if (g_unloading.load()) {
-      aborted = true;
-    } else {
-      g_activeOrtRun.api = api;
-      g_activeOrtRun.ro = ro;
+
+    const OrtRawApi *api = g_ort.api;
+    const int64_t inShape[4] = {1, spec.inChans, netH, netW};
+    const char *inNames[] = {spec.inName.c_str()};
+    const char *outNames[] = {spec.outName.c_str()};
+    struct ScopedOrtVal {
+      const OrtRawApi *api = nullptr;
+      OrtValue *v = nullptr;
+      ~ScopedOrtVal() {
+        if (api && v) {
+          api->ReleaseValue(v);
+        }
+      }
+    };
+    ScopedOrtVal inTensorGuard{api, nullptr};
+    OrtStatus *st = api->CreateTensorWithDataAsOrtValue(
+        g_ort.mem, rawInputPtr, rawInputBytes, inShape, 4, spec.elemType,
+        &inTensorGuard.v);
+    if (st || !inTensorGuard.v) {
+      if (st)
+        api->ReleaseStatus(st);
+      return false;
     }
-  }
-  OrtValue *outTensor = nullptr;
-  st = aborted ? nullptr
-               : api->Run(g_ort.sess, ro, inNames, &inTensor, 1, outNames, 1,
-                          &outTensor);
-  if (ro) {
-    {
+    struct ScopedOrtRo {
+      const OrtRawApi *api = nullptr;
+      OrtRunOptions *ro = nullptr;
+      ActiveOrtRunGuard *active = nullptr;
+      ~ScopedOrtRo() {
+        if (active) {
+          SrwExclusiveGuard guard(&active->lock);
+          active->api = nullptr;
+          active->ro = nullptr;
+        }
+        if (api && ro) {
+          api->ReleaseRunOptions(ro);
+        }
+      }
+    } roGuard{api, nullptr, nullptr};
+    OrtStatus *stRo = api->CreateRunOptions(&roGuard.ro);
+    if (stRo) {
+      api->ReleaseStatus(stRo);
+      roGuard.ro = nullptr;
+    }
+    bool aborted = false;
+    if (roGuard.ro) {
+      SrwExclusiveGuard guard(&g_activeOrtRun.lock);
+      if (g_unloading.load()) {
+        aborted = true;
+      } else {
+        g_activeOrtRun.api = api;
+        g_activeOrtRun.ro = roGuard.ro;
+        roGuard.active = &g_activeOrtRun;
+      }
+    }
+    ScopedOrtVal outTensorGuard{api, nullptr};
+    st = aborted ? nullptr
+                 : api->Run(g_ort.sess, roGuard.ro, inNames, &inTensorGuard.v, 1,
+                            outNames, 1, &outTensorGuard.v);
+    if (roGuard.active) {
       SrwExclusiveGuard guard(&g_activeOrtRun.lock);
       g_activeOrtRun.api = nullptr;
       g_activeOrtRun.ro = nullptr;
+      roGuard.active = nullptr;
     }
-    api->ReleaseRunOptions(ro);
-    ro = nullptr;
-  }
-  std::vector<float> p;
-  bool inferOk = false;
-  if (!aborted && !st && outTensor && !g_unloading) {
-    int isTensor = 0;
-    OrtStatus *stTensor = api->IsTensor(outTensor, &isTensor);
-    if (stTensor) {
-      api->ReleaseStatus(stTensor);
-    }
-    void *shapeInfo = nullptr;
-    int outElemType = 0;
-    size_t outCount = 0;
-    if (isTensor && !stTensor) {
-      OrtStatus *stInfo = api->GetTensorTypeAndShape(outTensor, &shapeInfo);
-      if (stInfo) {
-        api->ReleaseStatus(stInfo);
-      } else if (shapeInfo) {
-        OrtStatus *stType = api->GetTensorElementType(shapeInfo, &outElemType);
-        OrtStatus *stCnt =
-            api->GetTensorShapeElementCount(shapeInfo, &outCount);
-        if (stType) {
-          api->ReleaseStatus(stType);
-          outElemType = 0;
-        }
-        if (stCnt) {
-          api->ReleaseStatus(stCnt);
-          outCount = 0;
-        }
-        api->ReleaseTensorTypeAndShapeInfo(shapeInfo);
+    if (!aborted && !st && outTensorGuard.v && !g_unloading) {
+      int isTensor = 0;
+      OrtStatus *stTensor = api->IsTensor(outTensorGuard.v, &isTensor);
+      if (stTensor) {
+        api->ReleaseStatus(stTensor);
       }
-    }
-    void *predRaw = nullptr;
-    OrtStatus *st2 =
-        (outCount >= netPixels && (outElemType == 1 || outElemType == 10))
-            ? api->GetTensorMutableData(outTensor, &predRaw)
-            : nullptr;
-    if (!st2 && predRaw) {
-      std::vector<float> predF(netPixels);
-      float outMin = 1e9f, outMax = -1e9f;
-      if (outElemType == 10) {
-        const uint16_t *p16 = static_cast<const uint16_t *>(predRaw);
-        for (size_t i = 0; i < netPixels; i++) {
-          const float v = Fp16ToFloat(p16[i]);
-          predF[i] = v;
-          outMin = std::min(outMin, v);
-          outMax = std::max(outMax, v);
-        }
-      } else {
-        const float *p32 = static_cast<const float *>(predRaw);
-        for (size_t i = 0; i < netPixels; i++) {
-          const float v = p32[i];
-          predF[i] = v;
-          outMin = std::min(outMin, v);
-          outMax = std::max(outMax, v);
+      void *shapeInfo = nullptr;
+      int outElemType = 0;
+      size_t outCount = 0;
+      if (isTensor && !stTensor) {
+        OrtStatus *stInfo =
+            api->GetTensorTypeAndShape(outTensorGuard.v, &shapeInfo);
+        if (stInfo) {
+          api->ReleaseStatus(stInfo);
+        } else if (shapeInfo) {
+          OrtStatus *stType = api->GetTensorElementType(shapeInfo, &outElemType);
+          OrtStatus *stCnt =
+              api->GetTensorShapeElementCount(shapeInfo, &outCount);
+          if (stType) {
+            api->ReleaseStatus(stType);
+            outElemType = 0;
+          }
+          if (stCnt) {
+            api->ReleaseStatus(stCnt);
+            outCount = 0;
+          }
+          api->ReleaseTensorTypeAndShapeInfo(shapeInfo);
         }
       }
-      // Auto-detect raw logits vs already-activated [0,1] probabilities
-      const bool applySigmoid = (outMin < -0.05f || outMax > 1.05f);
-      auto probAt = [&](int lx, int ly) {
-        const float v = predF[(size_t)(padTop + ly) * netW + (padLeft + lx)];
-        if (applySigmoid) {
-          const float z = std::clamp(v, -20.0f, 20.0f);
-          return 1.0f / (1.0f + std::exp(-z));
+      void *predRaw = nullptr;
+      OrtStatus *st2 =
+          (outCount >= netPixels && (outElemType == 1 || outElemType == 10))
+              ? api->GetTensorMutableData(outTensorGuard.v, &predRaw)
+              : nullptr;
+      if (!st2 && predRaw) {
+        std::vector<float> predF(netPixels);
+        float outMin = 1e9f, outMax = -1e9f;
+        if (outElemType == 10) {
+          const uint16_t *p16 = static_cast<const uint16_t *>(predRaw);
+          for (size_t i = 0; i < netPixels; i++) {
+            const float v = Fp16ToFloat(p16[i]);
+            predF[i] = v;
+            outMin = std::min(outMin, v);
+            outMax = std::max(outMax, v);
+          }
+        } else {
+          const float *p32 = static_cast<const float *>(predRaw);
+          for (size_t i = 0; i < netPixels; i++) {
+            const float v = p32[i];
+            predF[i] = v;
+            outMin = std::min(outMin, v);
+            outMax = std::max(outMax, v);
+          }
         }
-        return std::clamp(v, 0.0f, 1.0f);
-      };
+        // Auto-detect raw logits vs already-activated [0,1] probabilities
+        const bool applySigmoid = (outMin < -0.05f || outMax > 1.05f);
+        auto probAt = [&](int lx, int ly) {
+          const float v = predF[(size_t)(padTop + ly) * netW + (padLeft + lx)];
+          if (applySigmoid) {
+            const float z = std::clamp(v, -20.0f, 20.0f);
+            return 1.0f / (1.0f + std::exp(-z));
+          }
+          return std::clamp(v, 0.0f, 1.0f);
+        };
 
-      p.resize(kMaskPixels);
-      const float sx = (float)nw / (float)kMaskSize;
-      const float sy = (float)nh / (float)kMaskSize;
-      for (int y = 0; y < kMaskSize; y++) {
-        const float fy =
-            std::clamp((y + 0.5f) * sy - 0.5f, 0.0f, (float)(nh - 1));
-        const int y0 = (int)fy, y1 = std::min(y0 + 1, nh - 1);
-        const float wy = fy - y0;
-        for (int x = 0; x < kMaskSize; x++) {
-          const float fx =
-              std::clamp((x + 0.5f) * sx - 0.5f, 0.0f, (float)(nw - 1));
-          const int x0 = (int)fx, x1 = std::min(x0 + 1, nw - 1);
-          const float wx = fx - x0;
-          p[(size_t)y * kMaskSize + x] =
-              (probAt(x0, y0) * (1.0f - wx) + probAt(x1, y0) * wx) *
-                  (1.0f - wy) +
-              (probAt(x0, y1) * (1.0f - wx) + probAt(x1, y1) * wx) * wy;
+        p.resize(kMaskPixels);
+        const float sx = (float)nw / (float)kMaskSize;
+        const float sy = (float)nh / (float)kMaskSize;
+        for (int y = 0; y < kMaskSize; y++) {
+          const float fy =
+              std::clamp((y + 0.5f) * sy - 0.5f, 0.0f, (float)(nh - 1));
+          const int y0 = (int)fy, y1 = std::min(y0 + 1, nh - 1);
+          const float wy = fy - y0;
+          for (int x = 0; x < kMaskSize; x++) {
+            const float fx =
+                std::clamp((x + 0.5f) * sx - 0.5f, 0.0f, (float)(nw - 1));
+            const int x0 = (int)fx, x1 = std::min(x0 + 1, nw - 1);
+            const float wx = fx - x0;
+            p[(size_t)y * kMaskSize + x] =
+                (probAt(x0, y0) * (1.0f - wx) + probAt(x1, y0) * wx) *
+                    (1.0f - wy) +
+                (probAt(x0, y1) * (1.0f - wx) + probAt(x1, y1) * wx) * wy;
+          }
         }
+        inferOk = true;
+      } else if (st2) {
+        api->ReleaseStatus(st2);
       }
-      inferOk = true;
-    } else if (st2) {
-      api->ReleaseStatus(st2);
+    } else if (st) {
+      api->ReleaseStatus(st);
     }
-  } else if (st) {
-    api->ReleaseStatus(st);
-  }
-  if (outTensor)
-    api->ReleaseValue(outTensor);
-  api->ReleaseValue(inTensor);
-  g_ortLastUsedMs = GetTickCount64();
-  ReleaseSRWLockExclusive(&g_ort.lock);
-  if (g_hwnd && !g_unloading) {
-    PostMessageW(g_hwnd, WM_APP_ORT_USED, 0, 0);
   }
 
   if (!inferOk || p.size() != kMaskPixels) {
@@ -4379,26 +4404,23 @@ struct MaskRamCache {
   bool Get(const std::wstring &key, std::vector<uint8_t> &out) {
     if (key.empty())
       return false;
-    AcquireSRWLockShared(&lock);
+    SrwSharedGuard guard(&lock);
     for (const auto &e : entries) {
       if (e.key == key) {
         out = e.mask320;
-        ReleaseSRWLockShared(&lock);
         return true;
       }
     }
-    ReleaseSRWLockShared(&lock);
     return false;
   }
 
   void Put(const std::wstring &key, const std::vector<uint8_t> &mask320) {
     if (key.empty() || mask320.size() != kSubMaskPixels)
       return;
-    AcquireSRWLockExclusive(&lock);
+    SrwExclusiveGuard guard(&lock);
     for (auto &e : entries) {
       if (e.key == key) {
         e.mask320 = mask320;
-        ReleaseSRWLockExclusive(&lock);
         return;
       }
     }
@@ -4406,13 +4428,11 @@ struct MaskRamCache {
       entries.erase(entries.begin());
     }
     entries.push_back({key, mask320});
-    ReleaseSRWLockExclusive(&lock);
   }
 
   void Clear() {
-    AcquireSRWLockExclusive(&lock);
+    SrwExclusiveGuard guard(&lock);
     entries.clear();
-    ReleaseSRWLockExclusive(&lock);
   }
 };
 
@@ -8014,11 +8034,6 @@ bool ShouldPauseLiveForMonitor(const RECT &monitor) {
         if (!IsWindowVisible(w) || IsIconic(w)) {
           return TRUE;
         }
-        DWORD wPid = 0;
-        GetWindowThreadProcessId(w, &wPid);
-        if (wPid == GetCurrentProcessId()) {
-          return TRUE;
-        }
         const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
         if (ex & WS_EX_TOOLWINDOW) {
           return TRUE;
@@ -8379,7 +8394,8 @@ struct LiveGifPlayer {
       ApplyPendingDisposal();
     }
     UINT fx = 0, fy = 0, fw = 0, fh = 0;
-    if (FAILED(frame->GetSize(&fw, &fh)) || !fw || !fh) {
+    if (FAILED(frame->GetSize(&fw, &fh)) || !fw || !fh || fw > 8192 ||
+        fh > 8192 || (unsigned long long)fw * fh > 32ull * 1024ull * 1024ull) {
       return false;
     }
     UINT disposal = 0;
@@ -8471,20 +8487,28 @@ struct LiveGifPlayer {
   }
 
   const uint32_t *Advance(UINT *outDelayMs) {
-    if (cachedAll) {
-      const CachedFrame &cf = cache[curFrame];
-      *outDelayMs = cf.delayMs;
+    try {
+      if (cachedAll) {
+        if (cache.empty()) {
+          return nullptr;
+        }
+        const CachedFrame &cf = cache[curFrame % cache.size()];
+        *outDelayMs = cf.delayMs;
+        curFrame = (curFrame + 1) % frameCount;
+        return cf.pixels.data();
+      }
+      UINT delayMs = 100;
+      if (!DecodeNextFrame(curFrame, &delayMs)) {
+        curFrame = 0;
+        return canvas.empty() ? nullptr : canvas.data();
+      }
+      *outDelayMs = delayMs;
       curFrame = (curFrame + 1) % frameCount;
-      return cf.pixels.data();
+      return canvas.empty() ? nullptr : canvas.data();
+    } catch (...) {
+      *outDelayMs = 100;
+      return nullptr;
     }
-    UINT delayMs = 100;
-    if (!DecodeNextFrame(curFrame, &delayMs)) {
-      curFrame = 0;
-      return canvas.data();
-    }
-    *outDelayMs = delayMs;
-    curFrame = (curFrame + 1) % frameCount;
-    return canvas.data();
   }
 };
 
@@ -8512,10 +8536,11 @@ struct LiveSession {
   HANDLE wakeEvent = nullptr;
   HANDLE readyEvent = nullptr;
   HANDLE thread = nullptr;
-  volatile HWND hwnd = nullptr;
+  std::atomic<HWND> hwnd{nullptr};
   std::atomic<LONG> refCount{1};
 };
-std::atomic<DWORD> g_lockPlayerTid{0};
+RECT LiveSession_GetMonitor(const LiveSession *s);
+void LiveSession_SetMonitor(LiveSession *s, const RECT &rc);
 
 inline void LiveSession_Release(LiveSession *s) {
   if (!s || --s->refCount > 0) {
@@ -8702,7 +8727,7 @@ static double QueryVideoNativeFrameMs(const std::wstring &path) {
  * struct VSOut { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
  * VSOut VSMain(uint id : SV_VertexID) {
  *   VSOut o;
- *   float2 p = float2((id == 1) ? 3.0f : -1.0f, (id == 2) ? 3.0f : -1.0f);
+ *   float2 p = float2((id == 1) ? 3.0f : -1.0f, (id == 2) ? -3.0f : 1.0f);
  *   o.pos = float4(p, 0.0f, 1.0f);
  *   o.uv  = float2((p.x + 1.0f) * 0.5f, (1.0f - p.y) * 0.5f);
  *   return o;
@@ -8921,21 +8946,9 @@ static DWORD WINAPI LivePlayerThreadImpl(LPVOID param) {
   LiveSession *sess = (LiveSession *)param;
   struct ScopedSessionWorker {
     LiveSession *s;
-    bool trackLockTid;
-    ScopedSessionWorker(LiveSession *sessPtr, bool lock)
-        : s(sessPtr), trackLockTid(lock) {
-      if (trackLockTid) {
-        g_lockPlayerTid.store(GetCurrentThreadId(), std::memory_order_relaxed);
-      }
-    }
-    ~ScopedSessionWorker() {
-      if (trackLockTid) {
-        DWORD expected = GetCurrentThreadId();
-        g_lockPlayerTid.compare_exchange_strong(expected, 0);
-      }
-      LiveSession_Release(s);
-    }
-  } workerGuard(sess, sess && sess->isLockScreen);
+    explicit ScopedSessionWorker(LiveSession *sessPtr) : s(sessPtr) {}
+    ~ScopedSessionWorker() { LiveSession_Release(s); }
+  } workerGuard(sess);
   SetThreadDpiPerMonitorV2Safe();
   struct ScopedComUninit {
     HRESULT hr = E_FAIL;
@@ -9782,18 +9795,18 @@ static DWORD WINAPI LivePlayerThreadImpl(LPVOID param) {
             }
           }
         }
+        RECT monCur = LiveSession_GetMonitor(sess);
         HMONITOR hm = MonitorFromPoint(
-            {(sess->monitor.left + sess->monitor.right) / 2,
-             (sess->monitor.top + sess->monitor.bottom) / 2},
+            {(monCur.left + monCur.right) / 2,
+             (monCur.top + monCur.bottom) / 2},
             MONITOR_DEFAULTTONULL);
         if (hm) {
           MONITORINFO mi{sizeof(mi)};
-          if (GetMonitorInfoW(hm, &mi) &&
-              !EqualRect(&mi.rcMonitor, &sess->monitor)) {
-            sess->monitor = mi.rcMonitor;
+          if (GetMonitorInfoW(hm, &mi) && !EqualRect(&mi.rcMonitor, &monCur)) {
+            LiveSession_SetMonitor(sess, mi.rcMonitor);
             monSize = {
-                std::max<LONG>(1, sess->monitor.right - sess->monitor.left),
-                std::max<LONG>(1, sess->monitor.bottom - sess->monitor.top)};
+                std::max<LONG>(1, mi.rcMonitor.right - mi.rcMonitor.left),
+                std::max<LONG>(1, mi.rcMonitor.bottom - mi.rcMonitor.top)};
             clearSwapRtvs();
             if (d2dCtx) {
               d2dCtx->SetTarget(nullptr);
@@ -10202,10 +10215,27 @@ struct LiveHibernatedMonitor {
 
 struct LiveManagerState {
   SRWLOCK lock = SRWLOCK_INIT;
+  SRWLOCK opLock = SRWLOCK_INIT;
   std::vector<LiveSession *> sessions;
   std::vector<LiveHibernatedMonitor> hibernated;
 };
 LiveManagerState g_liveMgr;
+
+RECT LiveSession_GetMonitor(const LiveSession *s) {
+  if (!s) {
+    return RECT{};
+  }
+  SrwSharedGuard guard(&g_liveMgr.lock);
+  return s->monitor;
+}
+
+void LiveSession_SetMonitor(LiveSession *s, const RECT &rc) {
+  if (!s) {
+    return;
+  }
+  SrwExclusiveGuard guard(&g_liveMgr.lock);
+  s->monitor = rc;
+}
 
 void LiveManager_DestroySession(LiveSession *s) {
   if (!s) {
@@ -10232,7 +10262,7 @@ void LiveManager_EraseHibernatedLocked(const RECT &monitor) {
   }
 }
 
-void LiveManager_StopMonitor(const RECT &monitor) {
+void LiveManager_StopMonitorUnlocked(const RECT &monitor) {
   std::vector<LiveSession *> toStop;
   {
     SrwExclusiveGuard guard(&g_liveMgr.lock);
@@ -10249,6 +10279,11 @@ void LiveManager_StopMonitor(const RECT &monitor) {
   for (LiveSession *s : toStop) {
     LiveManager_DestroySession(s);
   }
+}
+
+void LiveManager_StopMonitor(const RECT &monitor) {
+  SrwExclusiveGuard opGuard(&g_liveMgr.opLock);
+  LiveManager_StopMonitorUnlocked(monitor);
 }
 
 void LiveManager_StopAll() {
@@ -10271,7 +10306,8 @@ void LiveManager_StopAll() {
 void LiveManager_StartMonitor(const RECT &monitor, const std::wstring &mediaPath,
                               const std::wstring &frame0Path, bool allowAudio,
                               HANDLE readyEventOut = nullptr) {
-  LiveManager_StopMonitor(monitor);
+  SrwExclusiveGuard opGuard(&g_liveMgr.opLock);
+  LiveManager_StopMonitorUnlocked(monitor);
   if (g_unloading || mediaPath.empty()) {
     if (readyEventOut) {
       SetEvent(readyEventOut);
@@ -10286,14 +10322,18 @@ void LiveManager_StartMonitor(const RECT &monitor, const std::wstring &mediaPath
   s->allowAudio = allowAudio;
   s->stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   s->wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-  s->readyEvent = readyEventOut
-                      ? readyEventOut
-                      : CreateEventW(nullptr, TRUE, FALSE, nullptr);
   if (readyEventOut) {
-    HANDLE dup = nullptr;
     DuplicateHandle(GetCurrentProcess(), readyEventOut, GetCurrentProcess(),
-                    &dup, 0, FALSE, DUPLICATE_SAME_ACCESS);
-    s->readyEvent = dup;
+                    &s->readyEvent, 0, FALSE, DUPLICATE_SAME_ACCESS);
+  } else {
+    s->readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  }
+  if (!s->stopEvent || !s->wakeEvent || !s->readyEvent) {
+    if (readyEventOut) {
+      SetEvent(readyEventOut);
+    }
+    LiveManager_DestroySession(s);
+    return;
   }
   s->refCount.fetch_add(1);
   s->thread = CreateThread(nullptr, 0, LivePlayerThreadProc, s, 0, nullptr);
@@ -11151,26 +11191,56 @@ DWORD WINAPI WallpaperChangeThreadImpl(LPVOID parameter) {
   const double animationEnd = NowSeconds();
   const double setStart = animationEnd;
   std::wstring desktopWallpaperPath = staticPath;
-  if (change->isLive && !frame0Path.empty()) {
-    const std::wstring storageDir = GetModStorageDir();
-    if (!storageDir.empty()) {
-      const std::wstring monKey = MonitorStableKey(change->monitor);
-      const std::wstring tmpActive =
-          storageDir + L"\\active_desktop_" + monKey + L".tmp.jpg";
-      const std::wstring fixedActive =
-          storageDir + L"\\active_desktop_" + monKey + L".jpg";
-      if (CopyFileExW(frame0Path.c_str(), tmpActive.c_str(), nullptr, nullptr,
-                      const_cast<BOOL *>(&g_copyCancel), 0) &&
-          !g_unloading.load() &&
-          MoveFileExW(tmpActive.c_str(), fixedActive.c_str(),
-                      MOVEFILE_REPLACE_EXISTING)) {
-        desktopWallpaperPath = fixedActive;
-      } else {
-        DeleteFileW(tmpActive.c_str());
+  std::wstring prevActiveToDelete;
+  bool canSetDesktopWallpaper = !desktopWallpaperPath.empty() &&
+                                !IsVideoPath(desktopWallpaperPath);
+  if (change->isLive) {
+    canSetDesktopWallpaper = false;
+    if (!frame0Path.empty()) {
+      const std::wstring storageDir = GetModStorageDir();
+      if (!storageDir.empty()) {
+        const std::wstring monKey = MonitorStableKey(change->monitor);
+        const std::wstring curWp = CurrentWallpaperPath(change->monitor);
+        const std::wstring slotA =
+            storageDir + L"\\active_desktop_" + monKey + L"_a.jpg";
+        const std::wstring slotB =
+            storageDir + L"\\active_desktop_" + monKey + L"_b.jpg";
+        const std::wstring slotLegacy =
+            storageDir + L"\\active_desktop_" + monKey + L".jpg";
+        const bool curIsA =
+            !curWp.empty() && _wcsicmp(curWp.c_str(), slotA.c_str()) == 0;
+        const std::wstring fixedActive = curIsA ? slotB : slotA;
+        const std::wstring tmpActive =
+            storageDir + L"\\active_desktop_" + monKey + L".tmp.jpg";
+        if (CopyFileExW(frame0Path.c_str(), tmpActive.c_str(), nullptr, nullptr,
+                        const_cast<BOOL *>(&g_copyCancel), 0) &&
+            !g_unloading.load() &&
+            MoveFileExW(tmpActive.c_str(), fixedActive.c_str(),
+                        MOVEFILE_REPLACE_EXISTING)) {
+          desktopWallpaperPath = fixedActive;
+          canSetDesktopWallpaper = true;
+          if (!curWp.empty() &&
+              (_wcsicmp(curWp.c_str(), slotA.c_str()) == 0 ||
+               _wcsicmp(curWp.c_str(), slotB.c_str()) == 0 ||
+               _wcsicmp(curWp.c_str(), slotLegacy.c_str()) == 0) &&
+              _wcsicmp(curWp.c_str(), fixedActive.c_str()) != 0) {
+            prevActiveToDelete = curWp;
+          }
+        } else {
+          DeleteFileW(tmpActive.c_str());
+        }
       }
     }
   }
-  SetMonitorWallpaper(change->monitor, desktopWallpaperPath.c_str());
+  if (canSetDesktopWallpaper && !g_unloading.load()) {
+    SetMonitorWallpaper(change->monitor, desktopWallpaperPath.c_str());
+    if (!prevActiveToDelete.empty()) {
+      DeleteFileW(prevActiveToDelete.c_str());
+    }
+  } else if (change->isLive) {
+    Wh_Log(L"Desktop SetWallpaper skipped (no staged still frame for %s)",
+           change->path.c_str());
+  }
   const double setTook = NowSeconds() - setStart;
   HANDLE liveReadyEvent = nullptr;
   if (change->isLive) {
@@ -12992,10 +13062,11 @@ DWORD WINAPI PrewarmSubjectThreadProc(LPVOID) {
 
       std::wstring path;
       RECT mon{};
-      AcquireSRWLockShared(&g_prewarm.lock);
-      path = g_prewarm.path;
-      mon = g_prewarm.monitor;
-      ReleaseSRWLockShared(&g_prewarm.lock);
+      {
+        SrwSharedGuard guard(&g_prewarm.lock);
+        path = g_prewarm.path;
+        mon = g_prewarm.monitor;
+      }
 
       if (path.empty() || !wic) {
         g_prewarm.active = false;
@@ -13031,7 +13102,7 @@ DWORD WINAPI PrewarmSubjectThreadProc(LPVOID) {
               !g_unloading && g_prewarm.gen.load() == seenGen) {
             std::vector<uint8_t> mask320;
             if (EnsureMask320Cached(wic.Get(), px, size, mask320)) {
-              AcquireSRWLockExclusive(&g_prewarm.lock);
+              SrwExclusiveGuard guard(&g_prewarm.lock);
               if (std::find(g_prewarm.donePaths.begin(),
                             g_prewarm.donePaths.end(),
                             path) == g_prewarm.donePaths.end()) {
@@ -13040,7 +13111,6 @@ DWORD WINAPI PrewarmSubjectThreadProc(LPVOID) {
                 }
                 g_prewarm.donePaths.push_back(path);
               }
-              ReleaseSRWLockExclusive(&g_prewarm.lock);
             }
           }
         }
@@ -17217,7 +17287,6 @@ void SubjectEditorPaint(HWND hwnd, SubjectEditorState &st) {
     DeleteObject(hbAnchor);
     DeleteObject(hpGlow);
     DeleteObject(hpDark);
-    DeleteObject(hpGlow);
   }
 
   // Brush cursor circle preview on hover/drag for Brush
@@ -17738,7 +17807,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd, UINT msg, WPARAM wParam,
                              LPARAM lParam) {
   switch (msg) {
   case WM_APP_SHUTDOWN:
-    DestroyWindow(hwnd);
+    PostQuitMessage(0);
     return 0;
   case WM_HOTKEY:
     if (wParam >= 1 && wParam <= 4) {
@@ -17899,7 +17968,6 @@ bool IsNonShellExplorerProcess() {
 }
 
 DWORD WINAPI MainThreadProc(LPVOID) {
-  g_mainThreadId = GetCurrentThreadId();
   // Wait for this process to become the desktop shell owner so -tool-mod or
   // ordinary File Explorer folder windows never steal the singleton mutex.
   const DWORD myPid = GetCurrentProcessId();
@@ -17934,6 +18002,17 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     return 0;
   }
 
+  struct ScopedMainTidReset {
+    ScopedMainTidReset() {
+      SrwExclusiveGuard guard(&g_modalLock);
+      g_mainThreadId.store(GetCurrentThreadId());
+    }
+    ~ScopedMainTidReset() {
+      SrwExclusiveGuard guard(&g_modalLock);
+      g_mainThreadId.store(0);
+    }
+  } mainTidGuard;
+
   SetThreadDpiPerMonitorV2Safe();
   const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   HINSTANCE instance = SelfModuleInstance();
@@ -17947,7 +18026,7 @@ DWORD WINAPI MainThreadProc(LPVOID) {
   liveWc.lpfnWndProc = LiveHostProc;
   liveWc.hInstance = instance;
   liveWc.lpszClassName = kLiveWindowClass;
-  const bool liveClassRegistered = RegisterClassW(&liveWc) != 0;
+  g_liveClassRegistered = (RegisterClassW(&liveWc) != 0);
 
   HWND hwnd = msgClassRegistered
                   ? CreateWindowEx(WS_EX_TOOLWINDOW, kMessageClass, L"",
@@ -18030,9 +18109,6 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     DestroyWindow(hwnd);
   }
   g_hwnd = nullptr;
-  if (liveClassRegistered) {
-    UnregisterClassW(kLiveWindowClass, instance);
-  }
   if (msgClassRegistered) {
     UnregisterClass(kMessageClass, instance);
   }
@@ -18044,7 +18120,6 @@ DWORD WINAPI MainThreadProc(LPVOID) {
     UnregisterClass(kDimClass, instance);
     g_dimClassRegistered = false;
   }
-  g_mainThreadId = 0;
   if (SUCCEEDED(com)) {
     CoUninitialize();
   }
@@ -18454,12 +18529,10 @@ void LockApp_SetPanelVisible(bool visible) {
 }
 
 void LockApp_Wake() {
-  AcquireSRWLockShared(&g_lockState.lock);
+  SrwSharedGuard guard(&g_lockState.lock);
   LiveSession *s = g_lockState.session;
-  HANDLE wake = s ? s->wakeEvent : nullptr;
-  ReleaseSRWLockShared(&g_lockState.lock);
-  if (wake) {
-    SetEvent(wake);
+  if (s && s->wakeEvent) {
+    SetEvent(s->wakeEvent);
   }
 }
 
@@ -18482,17 +18555,13 @@ bool LockApp_ShouldClearUiOnExit(LiveSession *s) {
 
 static std::atomic<DWORD> g_lockExplicitUnlockTick{0};
 
-struct LockPostCallParam {
+struct LockSyncCallParam {
   void (*fn)(HWND);
   HWND hWnd;
-  HHOOK hook;
 };
 
-struct LockPendingHook {
-  HHOOK hook;
-  LockPostCallParam *param;
-};
-static std::vector<LockPendingHook> g_lockPendingHooks;
+static SRWLOCK g_lockCallHookLock = SRWLOCK_INIT;
+static std::vector<LockSyncCallParam *> g_lockActiveCalls;
 
 static DWORD WINAPI LockApp_DestroySessionThread(LPVOID lp) {
   try {
@@ -18719,6 +18788,11 @@ static void LockApp_SyncMedia(bool forceRestart) {
   s->isLockScreen = true;
   s->stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   s->wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  if (!s->stopEvent || !s->wakeEvent) {
+    LiveManager_DestroySession(s);
+    g_lockState.activeRev = 0;
+    return;
+  }
   s->refCount.fetch_add(1);
   s->thread = CreateThread(nullptr, 0, LivePlayerThreadProc, s, 0, nullptr);
   if (!s->thread) {
@@ -18847,6 +18921,29 @@ static void LockApp_AttachFoundPanelOnUiThread(IInspectable *parentInsp,
     }
   }
 
+  const bool hadPrevPanel = g_lockState.hasPanel.load();
+  if (hadPrevPanel && existingScInsp) {
+    ComPtr<IWeakReference> curWeak;
+    {
+      SrwSharedGuard guard(&g_lockState.lock);
+      curWeak = g_lockState.panelWeak;
+    }
+    if (curWeak) {
+      ComPtr<IInspectable> curInsp;
+      if (SUCCEEDED(curWeak->Resolve(__uuidof(IInspectable),
+                                     curInsp.GetAddressOf())) &&
+          curInsp) {
+        ComPtr<IUnknown> uOld, uFound;
+        if (SUCCEEDED(curInsp.As(&uOld)) &&
+            SUCCEEDED(existingScInsp.As(&uFound)) &&
+            uOld.Get() == uFound.Get() &&
+            g_lockState.panelIsPassword.load() == isPassword) {
+          return;
+        }
+      }
+    }
+  }
+
   ComPtr<IInspectable> scInsp = existingScInsp;
   if (!scInsp) {
     HSTRING cls{};
@@ -18915,8 +19012,7 @@ static void LockApp_AttachFoundPanelOnUiThread(IInspectable *parentInsp,
     }
   }
 
-  if (g_lockState.hasPanel.load() && !isPassword &&
-      g_lockState.panelIsPassword.load()) {
+  if (hadPrevPanel) {
     LockApp_DetachPanelOnUiThread();
   }
 
@@ -18926,18 +19022,19 @@ static void LockApp_AttachFoundPanelOnUiThread(IInspectable *parentInsp,
       SUCCEEDED(pwSrc->GetWeakReference(pWeak.GetAddressOf())) && pWeak &&
       SUCCEEDED(scInsp.As(&scWSrc)) &&
       SUCCEEDED(scWSrc->GetWeakReference(scWeak.GetAddressOf())) && scWeak) {
-    AcquireSRWLockExclusive(&g_lockState.lock);
-    g_lockState.parentWeak = pWeak;
-    g_lockState.panelWeak = scWeak;
-    g_lockState.hasPanel = true;
-    g_lockState.panelIsPassword = isPassword;
-    ReleaseSRWLockExclusive(&g_lockState.lock);
+    {
+      SrwExclusiveGuard guard(&g_lockState.lock);
+      g_lockState.parentWeak = pWeak;
+      g_lockState.panelWeak = scWeak;
+      g_lockState.hasPanel = true;
+      g_lockState.panelIsPassword = isPassword;
+    }
     LockApp_RefreshUiMetricsOnUiThread();
     LockApp_Diag(L"AttachPanel ok pw=%d size=%ldx%ld scale=%.2f",
                  (int)isPassword, g_lockState.clientW.load(),
                  g_lockState.clientH.load(), g_lockState.scaleX.load());
     Wh_Log(L"LockApp: attached SwapChainPanel (password=%d)", (int)isPassword);
-    LockApp_SyncMedia(false);
+    LockApp_SyncMedia(hadPrevPanel);
   }
 }
 
@@ -19470,93 +19567,76 @@ static void LockApp_AttachToCoreWindowOnUiThread(HWND hCoreWnd) {
   }
 }
 
-static UINT g_wmLockPostCall = 0;
+static UINT g_wmLockSyncCall = 0;
 
-static bool LockApp_PostToWindowThread(HWND hWnd, void (*fn)(HWND)) {
-  if (g_unloading || !hWnd || !IsWindow(hWnd)) {
+static LRESULT CALLBACK LockApp_CallWndProcHook(int nCode, WPARAM wParam,
+                                                LPARAM lParam) {
+  if (nCode == HC_ACTION && lParam && !g_unloading.load()) {
+    const auto *cwp = reinterpret_cast<const CWPSTRUCT *>(lParam);
+    if (cwp->message == g_wmLockSyncCall && cwp->lParam) {
+      auto *cp = reinterpret_cast<LockSyncCallParam *>(cwp->lParam);
+      bool ours = false;
+      {
+        SrwExclusiveGuard guard(&g_lockCallHookLock);
+        for (size_t i = 0; i < g_lockActiveCalls.size(); ++i) {
+          if (g_lockActiveCalls[i] == cp) {
+            g_lockActiveCalls.erase(g_lockActiveCalls.begin() + i);
+            ours = true;
+            break;
+          }
+        }
+      }
+      if (ours && cp->fn && cwp->hwnd == cp->hWnd && !g_unloading.load()) {
+        cp->fn(cp->hWnd);
+      }
+    }
+  }
+  return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
+static bool LockApp_RunOnWindowThread(HWND hWnd, void (*fn)(HWND)) {
+  if (g_unloading.load() || !hWnd || !IsWindow(hWnd)) {
     return false;
   }
-  DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
+  const DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
   if (!tid) {
     return false;
   }
   if (tid == GetCurrentThreadId()) {
-    fn(hWnd);
+    if (!g_unloading.load()) {
+      fn(hWnd);
+    }
     return true;
   }
-  if (!g_wmLockPostCall) {
-    g_wmLockPostCall = RegisterWindowMessageW(L"WallpaperManagerLock_PostCall");
+  if (!g_wmLockSyncCall) {
+    g_wmLockSyncCall = RegisterWindowMessageW(L"WallpaperManagerLock_Call");
   }
-  HHOOK hook = SetWindowsHookExW(
-      WH_GETMESSAGE,
-      [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
-        if (nCode == HC_ACTION && wParam == PM_REMOVE) {
-          MSG *m = (MSG *)lParam;
-          if (m->message == g_wmLockPostCall) {
-            auto *cp = (LockPostCallParam *)m->lParam;
-            if (cp) {
-              LockPostCallParam copy{};
-              bool owned = false;
-              AcquireSRWLockExclusive(&g_lockState.lock);
-              for (size_t i = 0; i < g_lockPendingHooks.size(); ++i) {
-                if (g_lockPendingHooks[i].param == cp) {
-                  copy = *cp;
-                  delete cp;
-                  g_lockPendingHooks.erase(g_lockPendingHooks.begin() + i);
-                  owned = true;
-                  break;
-                }
-              }
-              ReleaseSRWLockExclusive(&g_lockState.lock);
-              if (owned) {
-                if (copy.fn && !g_unloading) {
-                  copy.fn(copy.hWnd);
-                }
-                if (copy.hook) {
-                  UnhookWindowsHookEx(copy.hook);
-                }
-                m->lParam = 0;
-              }
-            }
-          }
-        }
-        return CallNextHookEx(nullptr, nCode, wParam, lParam);
-      },
-      nullptr, tid);
-  if (!hook) {
-    return false;
+  HHOOK hook = nullptr;
+  LockSyncCallParam cp{fn, hWnd};
+  {
+    SrwExclusiveGuard guard(&g_lockCallHookLock);
+    if (g_unloading.load()) {
+      return false;
+    }
+    hook = SetWindowsHookExW(WH_CALLWNDPROC, LockApp_CallWndProcHook, nullptr,
+                             tid);
+    if (!hook) {
+      return false;
+    }
+    g_lockActiveCalls.push_back(&cp);
   }
-  auto *cp = new LockPostCallParam{fn, hWnd, hook};
-  AcquireSRWLockExclusive(&g_lockState.lock);
-  g_lockPendingHooks.push_back({hook, cp});
-  ReleaseSRWLockExclusive(&g_lockState.lock);
-  if (!PostMessageW(hWnd, g_wmLockPostCall, 0, (LPARAM)cp)) {
-    AcquireSRWLockExclusive(&g_lockState.lock);
-    for (size_t i = 0; i < g_lockPendingHooks.size(); ++i) {
-      if (g_lockPendingHooks[i].hook == hook) {
-        g_lockPendingHooks.erase(g_lockPendingHooks.begin() + i);
+  SendMessageW(hWnd, g_wmLockSyncCall, 0, reinterpret_cast<LPARAM>(&cp));
+  {
+    SrwExclusiveGuard guard(&g_lockCallHookLock);
+    for (size_t i = 0; i < g_lockActiveCalls.size(); ++i) {
+      if (g_lockActiveCalls[i] == &cp) {
+        g_lockActiveCalls.erase(g_lockActiveCalls.begin() + i);
         break;
       }
     }
-    ReleaseSRWLockExclusive(&g_lockState.lock);
-    UnhookWindowsHookEx(hook);
-    delete cp;
-    return false;
   }
+  UnhookWindowsHookEx(hook);
   return true;
-}
-
-static void LockApp_CleanupPendingPostHooks() {
-  std::vector<LockPendingHook> pending;
-  AcquireSRWLockExclusive(&g_lockState.lock);
-  pending.swap(g_lockPendingHooks);
-  ReleaseSRWLockExclusive(&g_lockState.lock);
-  for (const auto &item : pending) {
-    if (item.hook) {
-      UnhookWindowsHookEx(item.hook);
-    }
-    delete item.param;
-  }
 }
 
 static void LockApp_OnWindowCreated(HWND hWnd, LPCWSTR lpClassName) {
@@ -19576,7 +19656,7 @@ static void LockApp_OnWindowCreated(HWND hWnd, LPCWSTR lpClassName) {
   if (isCore) {
     Wh_Log(L"LockApp: CoreWindow created %p", hWnd);
     LockApp_Diag(L"CoreWindow created %p", hWnd);
-    LockApp_PostToWindowThread(hWnd, LockApp_AttachToCoreWindowOnUiThread);
+    LockApp_RunOnWindowThread(hWnd, LockApp_AttachToCoreWindowOnUiThread);
   }
 }
 
@@ -19734,7 +19814,7 @@ static DWORD WINAPI LockApp_BootCoreRetryThread(LPVOID) {
       if (!cores.empty()) {
         LockApp_Diag(L"BootRetry found cores=%zu at %d", cores.size(), i);
         if (HWND cw = PickPreferredLockCoreWindow(cores)) {
-          LockApp_PostToWindowThread(cw, LockApp_AttachToCoreWindowOnUiThread);
+          LockApp_RunOnWindowThread(cw, LockApp_AttachToCoreWindowOnUiThread);
         }
         break;
       }
@@ -19750,7 +19830,7 @@ static void LockApp_ModAfterInit() {
   if (!cores.empty()) {
     if (HWND best = PickPreferredLockCoreWindow(cores)) {
       Wh_Log(L"LockApp: hooking existing CoreWindow %p", best);
-      LockApp_PostToWindowThread(best, LockApp_AttachToCoreWindowOnUiThread);
+      LockApp_RunOnWindowThread(best, LockApp_AttachToCoreWindowOnUiThread);
     }
   }
   if (cores.empty() && !g_unloading) {
@@ -19774,23 +19854,35 @@ static void LockApp_ModUninit() {
   if (g_stop) {
     SetEvent(g_stop);
   }
-  LockApp_CleanupPendingPostHooks();
+  g_trackedThreads.JoinAllAndStop();
   LiveSession *sess = nullptr;
-  AcquireSRWLockExclusive(&g_lockState.lock);
-  sess = g_lockState.session;
-  g_lockState.session = nullptr;
-  g_lockState.activeRev = 0;
-  ReleaseSRWLockExclusive(&g_lockState.lock);
+  {
+    SrwExclusiveGuard guard(&g_lockState.lock);
+    sess = g_lockState.session;
+    g_lockState.session = nullptr;
+    g_lockState.activeRev = 0;
+  }
   if (sess) {
     LiveManager_DestroySession(sess);
   }
   if (g_lockState.wnfRegistered.exchange(false)) {
     UnregisterEnergySaverWnfNotifications();
   }
-  HWND cw = g_lockState.coreHwnd.load();
-  if (cw && IsWindow(cw)) {
-    LockApp_EnsureMsgs();
-    SendMessageW(cw, g_wmLockDetach, 0, 0);
+  LockApp_EnsureMsgs();
+  std::vector<HWND> detachTargets = LockApp_GetCoreWindows();
+  if (HWND cw = g_lockState.coreHwnd.load(); cw && IsWindow(cw)) {
+    if (std::find(detachTargets.begin(), detachTargets.end(), cw) ==
+        detachTargets.end()) {
+      detachTargets.push_back(cw);
+    }
+  }
+  for (HWND cw : detachTargets) {
+    if (cw && IsWindow(cw)) {
+      SendMessageW(cw, g_wmLockDetach, 0, 0);
+    }
+  }
+  if (g_lockState.wnfRegistered.exchange(false)) {
+    UnregisterEnergySaverWnfNotifications();
   }
   g_trackedThreads.JoinAllAndStop();
   if (g_stop) {
@@ -19812,6 +19904,9 @@ BOOL Wh_ModInit() {
     return FALSE;
   }
   g_unloading = false;
+  g_liveClassRegistered = false;
+  g_subcutDownloadState = 0;
+  g_subcutLastAttemptMs = 0;
   InterlockedExchange((volatile LONG *)&g_copyCancel, FALSE);
   g_trackedThreads.ResetForInit();
   g_stop = CreateEvent(nullptr, TRUE, FALSE, nullptr);
@@ -19872,10 +19967,16 @@ void Wh_ModUninit() {
     if (HWND eh = g_editorHwnd; eh && IsWindow(eh)) {
       PostMessageW(eh, WM_APP_SHUTDOWN, 0, 0);
     }
-    if (DWORD tid = g_mainThreadId) {
+    if (DWORD tid = g_mainThreadId.load()) {
+      const DWORD selfPid = GetCurrentProcessId();
       EnumThreadWindows(
           tid,
-          [](HWND h, LPARAM) -> BOOL {
+          [](HWND h, LPARAM lp) -> BOOL {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(h, &pid);
+            if (pid != (DWORD)lp) {
+              return TRUE;
+            }
             wchar_t cls[32]{};
             if (GetClassNameW(h, cls, ARRAYSIZE(cls)) > 0 &&
                 wcscmp(cls, L"#32770") == 0) {
@@ -19883,7 +19984,7 @@ void Wh_ModUninit() {
             }
             return TRUE;
           },
-          0);
+          (LPARAM)selfPid);
     }
   }
   if (HWND hw = g_hwnd) {
@@ -19897,6 +19998,9 @@ void Wh_ModUninit() {
   }
   g_trackedThreads.JoinAllAndStop();
   LiveManager_StopAll();
+  if (g_liveClassRegistered.exchange(false)) {
+    UnregisterClassW(kLiveWindowClass, SelfModuleInstance());
+  }
   OrtSubjectCleanup();
   g_maskRam.Clear();
   if (g_stop) {
