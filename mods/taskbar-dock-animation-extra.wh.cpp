@@ -166,8 +166,11 @@ struct IconAnimState {
     bool alertDismissedForSession = false;
 };
 
-struct SavedClipEntry {
+struct SavedVisuals {
     winrt::weak_ref<FrameworkElement> element;
+    winrt::Windows::UI::Xaml::Media::Transform renderTransform{nullptr};
+    winrt::Windows::Foundation::Point renderTransformOrigin{0.5f, 0.5f};
+    bool clipCleared = false;
     winrt::Windows::UI::Xaml::Media::RectangleGeometry clip{nullptr};
 };
 
@@ -179,16 +182,6 @@ struct TaskbarIconInfo {
     double elementWidth = 0.0;
     IconAnimState state;
     bool hasAttention = false;
-
-    bool hasSavedButtonState = false;
-    winrt::Windows::UI::Xaml::Media::Transform origButtonTransform{nullptr};
-    winrt::Windows::Foundation::Point origButtonTransformOrigin{0.5f, 0.5f};
-
-    bool hasSavedAnimState = false;
-    winrt::Windows::UI::Xaml::Media::Transform origAnimTransform{nullptr};
-    winrt::Windows::Foundation::Point origAnimTransformOrigin{0.5f, 0.5f};
-
-    std::vector<SavedClipEntry> savedClips;
 };
 
 struct HostSignature {
@@ -204,6 +197,7 @@ struct DockAnimationContext {
     std::vector<TaskbarIconInfo> icons;
     std::vector<double> scalesScratch;
     std::vector<double> extraWidthsScratch;
+    std::unordered_map<void*, SavedVisuals> savedVisuals;
 
     HostSignature lastSig;
     std::chrono::steady_clock::time_point lastDirtyCheck{};
@@ -228,7 +222,12 @@ void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const&
 void OnTaskbarPointerExited(void* pThis_key);
 void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons);
 static void ResetElementTransforms(FrameworkElement const& element);
-static void RestoreIconOriginalVisuals(TaskbarIconInfo& iconInfo);
+static void CaptureElementVisualsOnce(DockAnimationContext& ctx,
+                                     FrameworkElement const& element,
+                                     bool clearClip);
+static void RestoreSingleElementVisuals(DockAnimationContext& ctx,
+                                        FrameworkElement const& element,
+                                        bool eraseEntry);
 static void RestoreContextVisuals(DockAnimationContext& ctx);
 void RefreshIconPositions(DockAnimationContext& ctx);
 void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const&,
@@ -779,36 +778,66 @@ static void ResetElementTransforms(FrameworkElement const& element) {
     if (bounceTranslate) { bounceTranslate.X(0.0); bounceTranslate.Y(0.0); }
 }
 
-static void RestoreIconOriginalVisuals(TaskbarIconInfo& iconInfo) {
+static void CaptureElementVisualsOnce(DockAnimationContext& ctx,
+                                     FrameworkElement const& element,
+                                     bool clearClip) {
+    if (!element) return;
     try {
-        for (auto& clipEntry : iconInfo.savedClips) {
-            if (auto fe = clipEntry.element.get()) {
-                fe.Clip(clipEntry.clip);
-            }
-        }
-        iconInfo.savedClips.clear();
-
-        if (auto animEl = iconInfo.animElement.get()) {
-            if (iconInfo.hasSavedAnimState) {
-                animEl.RenderTransform(iconInfo.origAnimTransform);
-                animEl.RenderTransformOrigin(iconInfo.origAnimTransformOrigin);
-            } else {
-                ResetElementTransforms(animEl);
-            }
-        }
-
-        if (iconInfo.separateAnimTarget) {
-            if (auto btnEl = iconInfo.buttonElement.get()) {
-                if (iconInfo.hasSavedButtonState) {
-                    btnEl.RenderTransform(iconInfo.origButtonTransform);
-                    btnEl.RenderTransformOrigin(iconInfo.origButtonTransformOrigin);
-                } else {
-                    ResetElementTransforms(btnEl);
+        void* key = winrt::get_abi(element);
+        auto it = ctx.savedVisuals.find(key);
+        if (it != ctx.savedVisuals.end()) {
+            if (auto existingEl = it->second.element.get()) {
+                if (winrt::get_abi(existingEl) == key) {
+                    if (clearClip && !it->second.clipCleared) {
+                        if (auto curClip = element.Clip()) {
+                            it->second.clip = curClip.try_as<winrt::Windows::UI::Xaml::Media::RectangleGeometry>();
+                            it->second.clipCleared = true;
+                            element.Clip(nullptr);
+                        }
+                    }
+                    return;
                 }
             }
+            ctx.savedVisuals.erase(it);
         }
-    } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"DockAnimation: HRESULT error in RestoreIconOriginalVisuals: %s", e.message().c_str());
+
+        SavedVisuals saved;
+        saved.element = element;
+        saved.renderTransform = element.RenderTransform();
+        saved.renderTransformOrigin = element.RenderTransformOrigin();
+        if (clearClip) {
+            if (auto curClip = element.Clip()) {
+                saved.clip = curClip.try_as<winrt::Windows::UI::Xaml::Media::RectangleGeometry>();
+                saved.clipCleared = true;
+                element.Clip(nullptr);
+            }
+        }
+        ctx.savedVisuals.emplace(key, std::move(saved));
+    } catch (winrt::hresult_error const&) {
+    }
+}
+
+static void RestoreSingleElementVisuals(DockAnimationContext& ctx,
+                                        FrameworkElement const& element,
+                                        bool eraseEntry) {
+    if (!element) return;
+    try {
+        void* key = winrt::get_abi(element);
+        auto it = ctx.savedVisuals.find(key);
+        if (it == ctx.savedVisuals.end()) {
+            ResetElementTransforms(element);
+            return;
+        }
+        if (auto el = it->second.element.get()) {
+            if (winrt::get_abi(el) == key) {
+                el.RenderTransform(it->second.renderTransform);
+                el.RenderTransformOrigin(it->second.renderTransformOrigin);
+            }
+        }
+        if (eraseEntry) {
+            ctx.savedVisuals.erase(it);
+        }
+    } catch (winrt::hresult_error const&) {
     }
 }
 
@@ -818,8 +847,25 @@ static void RestoreContextVisuals(DockAnimationContext& ctx) {
         iconInfo.state.waveTranslateX = 0.0;
         iconInfo.state.alertIntensity = 0.0;
         iconInfo.state.alertDismissedForSession = false;
-        RestoreIconOriginalVisuals(iconInfo);
     }
+
+    try {
+        for (auto& pair : ctx.savedVisuals) {
+            auto& sv = pair.second;
+            auto el = sv.element.get();
+            if (!el) continue;
+            if (sv.clipCleared) {
+                el.Clip(sv.clip);
+                sv.clipCleared = false;
+                sv.clip = nullptr;
+            }
+            el.RenderTransform(sv.renderTransform);
+            el.RenderTransformOrigin(sv.renderTransformOrigin);
+        }
+    } catch (winrt::hresult_error const& e) {
+        Wh_Log(L"DockAnimation: HRESULT error in RestoreContextVisuals: %s", e.message().c_str());
+    }
+    ctx.savedVisuals.clear();
 }
 
 void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
@@ -996,30 +1042,19 @@ static bool ShouldAnimateElement(FrameworkElement const& e) {
     return true;
 }
 
-static void ClearClipIfPresent(FrameworkElement const& fe, std::vector<SavedClipEntry>& savedClips) {
-    if (!fe) return;
-    auto currentClip = fe.Clip();
-    if (currentClip != nullptr) {
-        if (auto rg = currentClip.try_as<winrt::Windows::UI::Xaml::Media::RectangleGeometry>()) {
-            savedClips.push_back({ fe, rg });
-        }
-        fe.Clip(nullptr);
-    }
-}
-
-static void ClearAncestorClips(FrameworkElement const& element,
-                               FrameworkElement const& stopAt,
-                               std::vector<SavedClipEntry>& savedClips) {
+static void ClearAncestorClipsForContext(DockAnimationContext& ctx,
+                                         FrameworkElement const& element,
+                                         FrameworkElement const& stopAt) {
     if (!element) return;
     try {
-        ClearClipIfPresent(element, savedClips);
+        CaptureElementVisualsOnce(ctx, element, true);
 
         DependencyObject current = VisualTreeHelper::GetParent(element).try_as<DependencyObject>();
         int depth = 0;
         while (current && depth < 12) {
             auto fe = current.try_as<FrameworkElement>();
             if (!fe) break;
-            ClearClipIfPresent(fe, savedClips);
+            CaptureElementVisualsOnce(ctx, fe, true);
             if (stopAt && fe == stopAt) break;
             current = VisualTreeHelper::GetParent(current).try_as<DependencyObject>();
             depth++;
@@ -1248,6 +1283,10 @@ static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
 
     for (auto it = ctx.icons.begin(); it != ctx.icons.end(); ) {
         if (!it->buttonElement.get() || !it->animElement.get()) {
+            if (auto anim = it->animElement.get()) RestoreSingleElementVisuals(ctx, anim, true);
+            if (it->separateAnimTarget) {
+                if (auto btn = it->buttonElement.get()) RestoreSingleElementVisuals(ctx, btn, true);
+            }
             it = ctx.icons.erase(it);
             changed = true;
         } else {
@@ -1386,22 +1425,16 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
 
             const bool isSeparate = (winrt::get_abi(animEl) != winrt::get_abi(buttonEl));
 
+            CaptureElementVisualsOnce(ctx, animEl, false);
+            if (isSeparate) {
+                CaptureElementVisualsOnce(ctx, buttonEl, false);
+            }
+            ClearAncestorClipsForContext(ctx, animEl, taskbarFrame);
+
             TaskbarIconInfo info;
             info.buttonElement = buttonEl;
             info.animElement = animEl;
             info.separateAnimTarget = isSeparate;
-
-            info.hasSavedAnimState = true;
-            info.origAnimTransform = animEl.RenderTransform();
-            info.origAnimTransformOrigin = animEl.RenderTransformOrigin();
-
-            if (isSeparate) {
-                info.hasSavedButtonState = true;
-                info.origButtonTransform = buttonEl.RenderTransform();
-                info.origButtonTransformOrigin = buttonEl.RenderTransformOrigin();
-            }
-
-            ClearAncestorClips(animEl, taskbarFrame, info.savedClips);
 
             double bw = buttonEl.ActualWidth();
             double bh = buttonEl.ActualHeight();
@@ -1575,10 +1608,10 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                 if (!animate) {
                     if (auto animEl = FindAnimElement(target)) {
                         void* kA = winrt::get_abi(animEl);
-                        if (prevElements.contains(kA)) ResetElementTransforms(animEl);
+                        if (prevElements.contains(kA)) RestoreSingleElementVisuals(ctx, animEl, true);
                     }
                     void* kT = winrt::get_abi(target);
-                    if (prevElements.contains(kT)) ResetElementTransforms(target);
+                    if (prevElements.contains(kT)) RestoreSingleElementVisuals(ctx, target, true);
                     continue;
                 }
 
@@ -1602,10 +1635,10 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                     if (!animate) {
                         if (auto animEl = FindAnimElement(target)) {
                             void* kA = winrt::get_abi(animEl);
-                            if (prevElements.contains(kA)) ResetElementTransforms(animEl);
+                            if (prevElements.contains(kA)) RestoreSingleElementVisuals(ctx, animEl, true);
                         }
                         void* kT = winrt::get_abi(target);
-                        if (prevElements.contains(kT)) ResetElementTransforms(target);
+                        if (prevElements.contains(kT)) RestoreSingleElementVisuals(ctx, target, true);
                     } else {
                         SetupAndAddElement(target);
                     }
@@ -1641,7 +1674,14 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                 }
             }
             if (!stillPresent) {
-                RestoreIconOriginalVisuals(oldIcon);
+                if (auto oldAnim = oldIcon.animElement.get()) {
+                    RestoreSingleElementVisuals(ctx, oldAnim, true);
+                }
+                if (oldIcon.separateAnimTarget) {
+                    if (auto oldBtn = oldIcon.buttonElement.get()) {
+                        RestoreSingleElementVisuals(ctx, oldBtn, true);
+                    }
+                }
             }
         }
 
@@ -1666,6 +1706,7 @@ static void CheckContextAttentionTick(void* pThisKey) {
                 ctx.attentionTimer.Tick(ctx.attentionTimerToken);
                 ctx.attentionTimer = nullptr;
             }
+            RestoreContextVisuals(ctx);
             g_contexts->erase(it);
             g_registeredFrames.erase(pThisKey);
             return;
@@ -1755,6 +1796,14 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
         if (g_isRenderingHooked.exchange(false)) {
             try {
                 Media::CompositionTarget::Rendering(g_renderingToken);
+            } catch (...) {
+            }
+        }
+        if (g_contexts.has_value()) {
+            try {
+                for (auto& pair : *g_contexts) {
+                    RestoreContextVisuals(pair.second);
+                }
             } catch (...) {
             }
         }
