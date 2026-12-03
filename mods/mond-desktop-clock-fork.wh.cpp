@@ -542,12 +542,15 @@ static constexpr wchar_t kWindowClass[] = L"WindhawkMondDesktopClock";
 static constexpr wchar_t kControllerClass[] = L"WindhawkMondDesktopClockController";
 static constexpr UINT kShutdownMessage = WM_APP + 1;
 static constexpr UINT kSettingsMessage = WM_APP + 2;
+static constexpr UINT kDesktopPlacementMessage = WM_APP + 3;
 static constexpr UINT_PTR kWatchTimerId = 1;
 static constexpr UINT_PTR kRelayoutTimerId = 3;
 static constexpr UINT_PTR kClockTimerId = 4;
 static constexpr UINT_PTR kGestureTimerId = 5;
-static constexpr UINT_PTR kDesktopTimerId = 6;
+static constexpr UINT_PTR kIdleGestureTimerId = 6;
 static constexpr UINT kWatchIntervalMs = 2000;
+static constexpr UINT kDragIntervalMs = 20;
+static constexpr UINT kIdleGestureIntervalMs = 125;
 static constexpr size_t kWeekdayCharacterCount = 9;
 static constexpr size_t kDateCharacterCount = 17;
 static constexpr size_t kTimeCharacterCount = 11;  // "12:59:59 PM"
@@ -583,6 +586,9 @@ static std::vector<Overlay*> g_overlays;
 static HINSTANCE g_hinstance = nullptr;
 static std::atomic<HWND> g_controller{nullptr};
 static HWND g_desktopHost = nullptr;
+static HWINEVENTHOOK g_foregroundHook = nullptr;
+static bool g_desktopPlacementPending = false;
+static bool g_gestureTracking = false;
 static UINT g_taskbarCreatedMessage = 0;
 static HANDLE g_uiThread = nullptr;
 static DWORD g_uiThreadId = 0;
@@ -596,6 +602,7 @@ struct Drag {
   POINT cursor{};
   RECT startRect{};
   int startSize = 100;
+  int primaryButton = VK_LBUTTON;
   double directionX = 0;
   double directionY = 0;
 };
@@ -879,6 +886,23 @@ static void PlaceOverlaysOnDesktop(bool raised) {
     if (topmost && !raised) SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
     else if (!topmost && raised) SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
     SetWindowPos(hwnd, anchor, 0, 0, 0, 0, flags);
+  }
+}
+
+// Delivered on the controller's message-loop thread by the out-of-context hook.
+static void CALLBACK OnForegroundChanged(HWINEVENTHOOK, DWORD, HWND, LONG, LONG,
+                                         DWORD, DWORD) {
+  HWND controller = g_controller.load();
+  if (controller && !g_desktopPlacementPending) {
+    g_desktopPlacementPending =
+        PostMessageW(controller, kDesktopPlacementMessage, 0, 0) != FALSE;
+  }
+}
+
+static void StopForegroundTracking() {
+  if (g_foregroundHook) {
+    UnhookWinEvent(g_foregroundHook);
+    g_foregroundHook = nullptr;
   }
 }
 
@@ -1641,6 +1665,17 @@ static void RefreshDragInput() {
   }
 }
 
+static void UpdateIdleGestureTimer() {
+  if (HWND controller = g_controller.load()) {
+    if (g_gestureTracking && !g_settings.lockWidgetPosition && !g_drag.overlay) {
+      // Only poll Alt while idle to arm the otherwise click-through overlays.
+      SetTimer(controller, kIdleGestureTimerId, kIdleGestureIntervalMs, nullptr);
+    } else {
+      KillTimer(controller, kIdleGestureTimerId);
+    }
+  }
+}
+
 static void SavePosition(const Overlay* overlay) {
   if (g_settings.syncPositions) {
     Wh_SetIntValue(L"offsetX", g_settings.offsetX);
@@ -1656,6 +1691,7 @@ static void FinishDrag(bool save = true) {
   const Drag finished = g_drag;
   if (!finished.overlay) return;
   g_drag = {};
+  if (HWND controller = g_controller.load()) KillTimer(controller, kGestureTimerId);
   if (GetCapture() == finished.overlay->hwnd) ReleaseCapture();
   if (save && finished.changed) {
     if (finished.resize) {
@@ -1673,6 +1709,7 @@ static void FinishDrag(bool save = true) {
     }
   }
   RefreshDragInput();
+  UpdateIdleGestureTimer();
 }
 
 static int DragSize(Drag& drag, POINT cursor) {
@@ -1694,12 +1731,18 @@ static int DragSize(Drag& drag, POINT cursor) {
 }
 
 static void BeginDrag(Overlay* overlay, bool resize) {
-  if (g_drag.overlay) return;
+  HWND controller = g_controller.load();
+  if (!controller || !g_gestureTracking || g_settings.lockWidgetPosition ||
+      g_drag.overlay) {
+    return;
+  }
   Drag drag;
   if (!GetCursorPos(&drag.cursor) || !GetWindowRect(overlay->hwnd, &drag.startRect)) return;
   drag.overlay = overlay;
   drag.resize = resize;
   drag.startSize = g_settings.sizePercent;
+  // Mouse messages follow the logical mapping; GetAsyncKeyState is physical.
+  drag.primaryButton = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
   const POINT center = MonitorCenter(drag.startRect);
   const double x = drag.cursor.x - center.x, y = drag.cursor.y - center.y;
   const double radius = std::hypot(x, y);
@@ -1707,7 +1750,9 @@ static void BeginDrag(Overlay* overlay, bool resize) {
     drag.directionX = x / radius;
     drag.directionY = y / radius;
   }
+  if (!SetTimer(controller, kGestureTimerId, kDragIntervalMs, nullptr)) return;
   g_drag = drag;
+  UpdateIdleGestureTimer();
   SetCapture(overlay->hwnd);
 }
 
@@ -2176,6 +2221,8 @@ static bool SameAppearanceSettings(const Settings& a, const Settings& b) {
 static void ApplySettings(bool forceRebuild = false) {
   Settings previous = g_settings;
   LoadSettings();
+  if (previous.lockWidgetPosition != g_settings.lockWidgetPosition)
+    UpdateIdleGestureTimer();
   if (!forceRebuild &&
       previous.lockWidgetPosition != g_settings.lockWidgetPosition &&
       SameAppearanceSettings(previous, g_settings)) {
@@ -2203,18 +2250,18 @@ static LRESULT CALLBACK ControllerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
     case WM_TIMER:
       if (wp == kGestureTimerId) {
         if (g_drag.overlay) {
-          if (!KeyDown(VK_LBUTTON) || !KeyDown(VK_MENU) ||
+          if (!KeyDown(g_drag.primaryButton) || !KeyDown(VK_MENU) ||
               (g_drag.resize && !KeyDown(VK_CONTROL))) {
             FinishDrag();
           } else {
             UpdateDrag();
           }
         }
-        RefreshDragInput();
         return 0;
       }
-      if (wp == kDesktopTimerId) {
-        PlaceOverlaysOnDesktop(DesktopIsRaised(hwnd));
+      if (wp == kIdleGestureTimerId) {
+        if (g_gestureTracking && !g_settings.lockWidgetPosition && !g_drag.overlay)
+          RefreshDragInput();
         return 0;
       }
       if (wp == kClockTimerId) {
@@ -2229,6 +2276,9 @@ static LRESULT CALLBACK ControllerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
         if (host != g_desktopHost || missingWindow) {
           g_desktopHost = host;
           ScheduleRebuild(hwnd);
+        } else {
+          // Also catches desktop z-order changes without a foreground event.
+          PlaceOverlaysOnDesktop(DesktopIsRaised(hwnd));
         }
         UpdateClock();
         return 0;
@@ -2270,6 +2320,10 @@ static LRESULT CALLBACK ControllerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
         return TRUE;
       }
       return 0;
+    case kDesktopPlacementMessage:
+      g_desktopPlacementPending = false;
+      if (!g_rebuilding) PlaceOverlaysOnDesktop(DesktopIsRaised(hwnd));
+      return 0;
     case kSettingsMessage:
       if (g_drag.overlay) {
         g_settingsUpdatePending = true;
@@ -2287,8 +2341,10 @@ static LRESULT CALLBACK ControllerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
     case kShutdownMessage:
       KillTimer(hwnd, kWatchTimerId);
       KillTimer(hwnd, kClockTimerId);
+      g_gestureTracking = false;
       KillTimer(hwnd, kGestureTimerId);
-      KillTimer(hwnd, kDesktopTimerId);
+      KillTimer(hwnd, kIdleGestureTimerId);
+      StopForegroundTracking();
       FinishDrag();
       DestroyOverlays();
       DestroyWindow(hwnd);
@@ -2334,8 +2390,11 @@ static DWORD WINAPI UiThreadProc(void*) {
     g_uiStartOk = !g_overlays.empty();
     if (g_uiStartOk) {
       SetTimer(g_controller.load(), kWatchTimerId, kWatchIntervalMs, nullptr);
-      SetTimer(g_controller.load(), kGestureTimerId, 20, nullptr);
-      SetTimer(g_controller.load(), kDesktopTimerId, 100, nullptr);
+      g_gestureTracking = true;
+      UpdateIdleGestureTimer();
+      g_foregroundHook = SetWinEventHook(
+          EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+          OnForegroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
       ScheduleClockTick();
     }
   }
@@ -2349,6 +2408,9 @@ static DWORD WINAPI UiThreadProc(void*) {
       DispatchMessageW(&message);
     }
   }
+  // Also clean up when the message loop exits without kShutdownMessage.
+  StopForegroundTracking();
+  g_gestureTracking = false;
   DestroyOverlays();
   if (!privateQuicksand.empty()) {
     RemoveFontResourceExW(privateQuicksand.c_str(), FR_PRIVATE, nullptr);
