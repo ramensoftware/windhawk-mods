@@ -6,37 +6,38 @@
 // @author          chartersamster
 // @github          https://github.com/notalocalmoderator
 // @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32
+// @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Windows Vista Taskbar Tray Tooltips
 
-In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice flyouts that displayed their corresponding icons instead of the traditional "text-only" ones, which they were removed in Windows 7.
+In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice flyouts that displayed their corresponding icons instead of the traditional "text-only" ones, which were removed in Windows 7.
 This mod replicates this functionality.
 
 **Network flyout**
 
-![placeholder](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/networkflyout.png)
+![Network flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/networkflyout.png)
 
 **Volume flyout**
 
-![placeholder](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/volumeflyout.png)
+![Volume flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/volumeflyout.png)
 
 **Battery flyout (for laptops)**
 
-![placeholder](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/batteryflyout.png)
+![Battery flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/batteryflyout.png)
 
 **Calendar flyout**
 
-![placeholder](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png)
+![Calendar flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png)
 
 ## Known issues
 When hovering over the clock, you may see the original date tooltip while the recreated one is shown. This also may occur if you have more than one clock. 
 
 ## Notes
 
+* **Display language:** On Windows 11 the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three *icon keywords* settings so they match the accessibility names in your display language (for example `netzwerk` and `akku` on German Windows). The clock flyout does not depend on the language.
 * This mod is tested on Windows 11 25H2, but may work to a varying degree on Windows 10 and earlier. Feel free to try it on later versions of Windows, but this mod may not be supported by them.
 * This isn't a full 1:1 recreation, so expect some inaccurate elements.
 
@@ -74,18 +75,22 @@ When hovering over the clock, you may see the original date tooltip while the re
   $description: Windows date format pattern (Vista's en-US long date by default). Leave empty to use your system's long date format.
 - networkKeywords: "network,wi-fi,wifi,ethernet,internet"
   $name: Network icon keywords
-  $description: Comma separated, lowercase words found in the accessibility name of the network icon
+  $description: Comma separated, lowercase words found in the accessibility name of the network icon. Only used where the icon can't be recognized by its class or ID (for example on Windows 10). The words must match the accessibility names in your Windows display language, for example netzwerk on German Windows.
 - volumeKeywords: "volume,speakers,speaker,headphones,headset,muted"
   $name: Volume icon keywords
-  $description: Comma separated, lowercase words found in the accessibility name of the volume icon
+  $description: Comma separated, lowercase words found in the accessibility name of the volume icon. Only used where the icon can't be recognized by its class or ID (for example on Windows 10). The words must match the accessibility names in your Windows display language.
 - batteryKeywords: "battery"
   $name: Battery icon keywords
-  $description: Comma separated, lowercase words found in the accessibility name of the battery icon
+  $description: Comma separated, lowercase words found in the accessibility name of the battery icon. Only used where the icon can't be recognized by its class or ID (for example on Windows 10). The words must match the accessibility names in your Windows display language, for example akku on German Windows.
 
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <windhawk_utils.h>
+#include <shellscalingapi.h>
+#include <powrprof.h>
+#include <shlwapi.h>
 #include <uiautomation.h>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
@@ -990,9 +995,13 @@ static const COLORREF kColBlack = RGB(0, 0, 0);
 static const COLORREF kColBlue = RGB(30, 57, 91);
 static const COLORREF kColGray = RGB(76, 76, 76);
 static const COLORREF kColBorder = RGB(118, 118, 118);
-static const COLORREF kNoColor = 0xFF000000;
 
-static const int kFadeStep = 85;  // alpha change per 40 ms tick
+// The message-loop timer runs fast only while the cursor is over the taskbar or a flyout is
+// visible/fading, and slowly otherwise (see UpdateTimerRate).
+static const UINT kTimerFastMs = 40;
+static const UINT kTimerIdleMs = 250;
+
+static const int kFadeStep = 85;  // alpha change per fast (kTimerFastMs) tick
 
 static const wchar_t kClassName[] = L"WindhawkVistaTrayFlyout";
 #define WM_RELOAD_SETTINGS (WM_APP + 1)
@@ -1028,11 +1037,10 @@ struct Content {
     bool ac = false;     // battery: plugged in
     bool muted = false;  // volume: muted
     int dev = 0;         // volume: frame of the playback device icon
-    int day = 1;
 
     std::wstring Key() const {
         std::wstring k = std::to_wstring((int)kind) + L"|" + l1 + L"|" + std::to_wstring(pct) +
-                         (ac ? L"a" : L"b") + (muted ? L"m" : L"u") + std::to_wstring(dev) + std::to_wstring(day);
+                         (ac ? L"a" : L"b") + (muted ? L"m" : L"u") + std::to_wstring(dev);
         for (const auto& t : sub) k += L"|" + t;
         for (const auto& n : nets) k += L"|" + n.name + L"/" + n.access;
         return k;
@@ -1062,7 +1070,6 @@ struct Settings {
     bool fade = true;
     bool net = true, vol = true, bat = true, clock = true, clockTime = false;
     std::vector<std::wstring> netKw, volKw, batKw;
-    std::wstring iconSpec[4];
     std::wstring dateFmt;
 } g_set;
 
@@ -1102,9 +1109,6 @@ static POINT g_winPos = {0, 0};
 static SIZE g_winSize = {0, 0};
 static int g_alpha = 0;
 
-static HICON g_hicon[4] = {};
-static int g_hiconSize[4] = {};
-
 static Layout g_layout;
 static Content g_content;
 static std::wstring g_key;
@@ -1116,6 +1120,7 @@ static Target g_target, g_hover;
 static POINT g_lastPt = {-1, -1};
 static POINT g_anchor = {0, 0};
 static DWORD g_lastHitTick = 0, g_hoverStart = 0, g_lastRefresh = 0;
+static UINT g_timerMs = kTimerFastMs;  // current rate of the window timer
 
 static int Sc(int v) { return MulDiv(v, g_dpi, 96); }
 static int Max(int a, int b) { return a > b ? a : b; }
@@ -1206,72 +1211,14 @@ static const Bitmap* GetAsset(int id) {
 }
 
 // ---------------------------------------------------------------------------
-// Custom icons (user override)
-// ---------------------------------------------------------------------------
-
-static void FreeIcons() {
-    for (int i = 0; i < 4; i++) {
-        if (g_hicon[i]) DestroyIcon(g_hicon[i]);
-        g_hicon[i] = nullptr;
-        g_hiconSize[i] = 0;
-    }
-}
-
-static bool IsIndex(const std::wstring& s) {
-    if (s.empty()) return false;
-    size_t i = (s[0] == L'-') ? 1 : 0;
-    if (i >= s.size()) return false;
-    for (; i < s.size(); i++)
-        if (s[i] < L'0' || s[i] > L'9') return false;
-    return true;
-}
-
-static HICON LoadIconSpec(const std::wstring& spec, int size) {
-    std::wstring path = spec;
-    int idx = 0;
-    size_t comma = spec.rfind(L',');
-    if (comma != std::wstring::npos) {
-        std::wstring tail = spec.substr(comma + 1);
-        size_t a = tail.find_first_not_of(L' ');
-        if (a != std::wstring::npos) tail = tail.substr(a);
-        if (IsIndex(tail)) {
-            path = spec.substr(0, comma);
-            idx = _wtoi(tail.c_str());
-        }
-    }
-    wchar_t expanded[MAX_PATH * 2] = {};
-    if (!ExpandEnvironmentStringsW(path.c_str(), expanded, MAX_PATH * 2)) return nullptr;
-
-    typedef UINT(WINAPI * PrivateExtractIcons_t)(LPCWSTR, int, int, int, HICON*, UINT*, UINT, UINT);
-    PrivateExtractIcons_t fn =
-        (PrivateExtractIcons_t)GetProcAddress(GetModuleHandleW(L"user32.dll"), "PrivateExtractIconsW");
-    if (!fn) return nullptr;
-    HICON h = nullptr;
-    UINT got = fn(expanded, idx, size, size, &h, nullptr, 1, LR_DEFAULTCOLOR);
-    return (got >= 1 && got != 0xFFFFFFFF) ? h : nullptr;
-}
-
-static HICON GetCustomIcon(int kind, int size) {
-    if (g_set.iconSpec[kind].empty()) return nullptr;
-    if (g_hicon[kind] && g_hiconSize[kind] == size) return g_hicon[kind];
-    if (g_hicon[kind]) {
-        DestroyIcon(g_hicon[kind]);
-        g_hicon[kind] = nullptr;
-    }
-    g_hicon[kind] = LoadIconSpec(g_set.iconSpec[kind], size);
-    g_hiconSize[kind] = size;
-    return g_hicon[kind];
-}
-
-// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
 static std::vector<std::wstring> ParseKeywords(PCWSTR key) {
     std::vector<std::wstring> out;
-    PCWSTR s = Wh_GetStringSetting(key);
+    auto s = WindhawkUtils::StringSetting::make(key);
     std::wstring cur;
-    for (const wchar_t* p = s;; ++p) {
+    for (const wchar_t* p = s.get();; ++p) {
         if (*p == L',' || *p == 0) {
             size_t a = cur.find_first_not_of(L' ');
             size_t b = cur.find_last_not_of(L' ');
@@ -1286,14 +1233,12 @@ static std::vector<std::wstring> ParseKeywords(PCWSTR key) {
             cur += *p;
         }
     }
-    Wh_FreeStringSetting(s);
     return out;
 }
 
 static std::wstring GetStr(PCWSTR key) {
-    PCWSTR s = Wh_GetStringSetting(key);
-    std::wstring r = s ? s : L"";
-    Wh_FreeStringSetting(s);
+    auto s = WindhawkUtils::StringSetting::make(key);
+    std::wstring r = s.get();
     size_t a = r.find_first_not_of(L' ');
     size_t b = r.find_last_not_of(L' ');
     return a == std::wstring::npos ? L"" : r.substr(a, b - a + 1);
@@ -1311,12 +1256,7 @@ static void LoadSettings() {
     g_set.netKw = ParseKeywords(L"networkKeywords");
     g_set.volKw = ParseKeywords(L"volumeKeywords");
     g_set.batKw = ParseKeywords(L"batteryKeywords");
-    g_set.iconSpec[ICON_NET] = GetStr(L"networkIcon");
-    g_set.iconSpec[ICON_VOL] = GetStr(L"volumeIcon");
-    g_set.iconSpec[ICON_BAT] = GetStr(L"batteryIcon");
-    g_set.iconSpec[ICON_CAL] = GetStr(L"calendarIcon");
     g_set.dateFmt = GetStr(L"clockDateFormat");
-    FreeIcons();
     g_key.clear();  // force a re-render with the new settings
 }
 
@@ -1457,38 +1397,25 @@ static bool BuildVolume(Content& c) {
     return ok;
 }
 
-static HMODULE g_hPowrprof = nullptr;
-
 // Friendly name of the active power plan ("Balanced", "High performance", ...).
 static std::wstring GetPowerPlanName() {
-    typedef DWORD(WINAPI * GetActive_t)(HKEY, GUID**);
-    typedef DWORD(WINAPI * ReadName_t)(HKEY, const GUID*, const GUID*, const GUID*, PUCHAR, LPDWORD);
-    if (!g_hPowrprof) g_hPowrprof = LoadLibraryW(L"powrprof.dll");
-    if (!g_hPowrprof) return L"";
-    GetActive_t getActive = (GetActive_t)GetProcAddress(g_hPowrprof, "PowerGetActiveScheme");
-    ReadName_t readName = (ReadName_t)GetProcAddress(g_hPowrprof, "PowerReadFriendlyName");
-    if (!getActive || !readName) return L"";
-
     GUID* scheme = nullptr;
-    if (getActive(nullptr, &scheme) != ERROR_SUCCESS || !scheme) return L"";
+    if (PowerGetActiveScheme(nullptr, &scheme) != ERROR_SUCCESS || !scheme) return L"";
     std::wstring name;
     DWORD sz = 0;
-    readName(nullptr, scheme, nullptr, nullptr, nullptr, &sz);
+    PowerReadFriendlyName(nullptr, scheme, nullptr, nullptr, nullptr, &sz);
     if (sz >= 2) {
         std::vector<wchar_t> buf(sz / 2 + 2, 0);
         DWORD sz2 = sz;
-        if (readName(nullptr, scheme, nullptr, nullptr, (PUCHAR)buf.data(), &sz2) == ERROR_SUCCESS) name = buf.data();
+        if (PowerReadFriendlyName(nullptr, scheme, nullptr, nullptr, (PUCHAR)buf.data(), &sz2) == ERROR_SUCCESS)
+            name = buf.data();
     }
     LocalFree(scheme);
 
     // Built-in plans can come back as an indirect string ("@%SystemRoot%\...,-14").
     if (!name.empty() && name[0] == L'@') {
-        typedef HRESULT(WINAPI * LoadIndirect_t)(PCWSTR, PWSTR, UINT, void**);
-        HMODULE shlwapi = LoadLibraryW(L"shlwapi.dll");
-        LoadIndirect_t fn = shlwapi ? (LoadIndirect_t)GetProcAddress(shlwapi, "SHLoadIndirectString") : nullptr;
         wchar_t out[256] = {};
-        if (fn && SUCCEEDED(fn(name.c_str(), out, 256, nullptr))) name = out;
-        if (shlwapi) FreeLibrary(shlwapi);
+        if (SUCCEEDED(SHLoadIndirectString(name.c_str(), out, 256, nullptr))) name = out;
     }
     return name;
 }
@@ -1529,7 +1456,6 @@ static bool BuildClock(Content& c) {
     c.kind = K_CLOCK;
     SYSTEMTIME st;
     GetLocalTime(&st);
-    c.day = st.wDay;
     wchar_t buf[128] = {};
     int n;
     if (!g_set.dateFmt.empty())
@@ -1570,20 +1496,18 @@ static void GetInfo(IUIAutomationElement* el, std::wstring& name, std::wstring& 
     el->get_CurrentBoundingRectangle(&r);
 }
 
-static Kind Classify(const std::wstring& nameL, const std::wstring& cls, const std::wstring& idL, POINT pt,
-                     const RECT& r) {
-    if (cls == L"TrayClockWClass" || idL == L"clockbutton") return g_set.clock ? K_CLOCK : K_NONE;
+// True when the system reports a battery (same test as BuildBattery uses).
+static bool HasBattery() {
+    SYSTEM_POWER_STATUS sps = {};
+    return GetSystemPowerStatus(&sps) && sps.BatteryFlag != 128;
+}
 
-    Kind order[3];
-    int n = 0;
-    if (ContainsAny(nameL, g_set.netKw)) order[n++] = K_NET;
-    if (ContainsAny(nameL, g_set.volKw)) order[n++] = K_VOL;
-    if (ContainsAny(nameL, g_set.batKw)) order[n++] = K_BAT;
-    if (n == 0) return K_NONE;
-
+// Picks the icon under the cursor on a button that holds several icons side by side
+// (Windows 11 combined button: network, volume, battery from left to right).
+static Kind PickKind(const Kind* order, int n, POINT pt, const RECT& r) {
+    if (n <= 0) return K_NONE;
     Kind k = order[0];
     if (n > 1) {
-        // Combined button (Windows 11): network, volume, battery from left to right.
         int w = r.right - r.left;
         if (w <= 0) return K_NONE;
         int idx = (int)((long long)(pt.x - r.left) * n / w);
@@ -1595,6 +1519,32 @@ static Kind Classify(const std::wstring& nameL, const std::wstring& cls, const s
     if (k == K_VOL && !g_set.vol) return K_NONE;
     if (k == K_BAT && !g_set.bat) return K_NONE;
     return k;
+}
+
+static Kind Classify(const std::wstring& nameL, const std::wstring& cls, const std::wstring& idL, POINT pt,
+                     const RECT& r) {
+    if (cls == L"TrayClockWClass" || idL == L"clockbutton") return g_set.clock ? K_CLOCK : K_NONE;
+
+    Kind order[3];
+    int n = 0;
+
+    // Windows 11 combined button (SystemTray.OmniButton#ControlCenterButton). It is recognized by
+    // class / automation ID, which don't depend on the display language. Which icons it holds is
+    // derived from the system: network and volume are always there, battery only on machines that
+    // have one.
+    if (_wcsicmp(cls.c_str(), L"SystemTray.OmniButton") == 0 || idL == L"controlcenterbutton") {
+        order[n++] = K_NET;
+        order[n++] = K_VOL;
+        if (HasBattery()) order[n++] = K_BAT;
+        return PickKind(order, n, pt, r);
+    }
+
+    // Other layouts (Windows 10 and earlier, third-party taskbars): fall back to keywords that
+    // must match the localized accessibility name of the icon.
+    if (ContainsAny(nameL, g_set.netKw)) order[n++] = K_NET;
+    if (ContainsAny(nameL, g_set.volKw)) order[n++] = K_VOL;
+    if (ContainsAny(nameL, g_set.batKw)) order[n++] = K_BAT;
+    return PickKind(order, n, pt, r);
 }
 
 static Target HitTest(POINT pt) {
@@ -1654,16 +1604,6 @@ static float SdRRect(float px, float py, float cx, float cy, float hx, float hy,
     return sqrtf(ox * ox + oy * oy) + inside - r;
 }
 
-static void PutPx(int x, int y, float a, Rgb c) {
-    if (x < 0 || y < 0 || x >= g_dibW || y >= g_dibH || a <= 0.f) return;
-    uint32_t& p = g_bits[(size_t)y * g_dibW + x];
-    float dr = (float)((p >> 16) & 255), dg = (float)((p >> 8) & 255), db = (float)(p & 255);
-    dr += (c.r - dr) * a;
-    dg += (c.g - dg) * a;
-    db += (c.b - db) * a;
-    p = (p & 0xFF000000u) | ((uint32_t)(dr + 0.5f) << 16) | ((uint32_t)(dg + 0.5f) << 8) | (uint32_t)(db + 0.5f);
-}
-
 // o = {a, r, g, b}, premultiplied, 0..255
 static void PutPM(int x, int y, const float* o) {
     if (x < 0 || y < 0 || x >= g_dibW || y >= g_dibH || o[0] <= 0.f) return;
@@ -1712,64 +1652,6 @@ static void Blit(const Bitmap& b, int sx, int sy, int sw, int sh, float dx, floa
     }
 }
 
-static void FillRR(float x0, float y0, float x1, float y1, float rad, COLORREF top, COLORREF bot, COLORREF border,
-                   float alpha = 1.f) {
-    float hx = (x1 - x0) / 2, hy = (y1 - y0) / 2;
-    if (hx <= 0 || hy <= 0) return;
-    if (rad > hx) rad = hx;
-    if (rad > hy) rad = hy;
-    float cx = x0 + hx, cy = y0 + hy;
-    Rgb ct = ToRgb(top), cb = ToRgb(bot);
-    bool hasBorder = border != kNoColor;
-    Rgb cbd = hasBorder ? ToRgb(border) : ct;
-    float bw = BorderPx();
-    for (int y = (int)floorf(y0) - 1; y <= (int)ceilf(y1) + 1; y++) {
-        for (int x = (int)floorf(x0) - 1; x <= (int)ceilf(x1) + 1; x++) {
-            float px = x + 0.5f, py = y + 0.5f;
-            float d = SdRRect(px, py, cx, cy, hx, hy, rad);
-            float cov = Clamp01(0.5f - d);
-            if (cov <= 0.f) continue;
-            Rgb c = Mix(ct, cb, Clamp01((py - y0) / (y1 - y0)));
-            if (hasBorder) c = Mix(c, cbd, Clamp01(d + bw + 0.5f));
-            PutPx(x, y, cov * alpha, c);
-        }
-    }
-}
-
-static void FillCircle(float cx, float cy, float r, COLORREF top, COLORREF bot, COLORREF border) {
-    Rgb ct = ToRgb(top), cb = ToRgb(bot);
-    bool hasBorder = border != kNoColor;
-    Rgb cbd = hasBorder ? ToRgb(border) : ct;
-    float bw = BorderPx();
-    for (int y = (int)floorf(cy - r) - 1; y <= (int)ceilf(cy + r) + 1; y++) {
-        for (int x = (int)floorf(cx - r) - 1; x <= (int)ceilf(cx + r) + 1; x++) {
-            float px = x + 0.5f, py = y + 0.5f;
-            float d = sqrtf((px - cx) * (px - cx) + (py - cy) * (py - cy)) - r;
-            float cov = Clamp01(0.5f - d);
-            if (cov <= 0.f) continue;
-            Rgb c = Mix(ct, cb, Clamp01((py - (cy - r)) / (2 * r)));
-            if (hasBorder) c = Mix(c, cbd, Clamp01(d + bw + 0.5f));
-            PutPx(x, y, cov, c);
-        }
-    }
-}
-
-static void Capsule(float x0, float y0, float x1, float y1, float rad, COLORREF col) {
-    Rgb c = ToRgb(col);
-    float vx = x1 - x0, vy = y1 - y0, len2 = vx * vx + vy * vy;
-    int minx = (int)floorf((x0 < x1 ? x0 : x1) - rad) - 1, maxx = (int)ceilf((x0 > x1 ? x0 : x1) + rad) + 1;
-    int miny = (int)floorf((y0 < y1 ? y0 : y1) - rad) - 1, maxy = (int)ceilf((y0 > y1 ? y0 : y1) + rad) + 1;
-    for (int y = miny; y <= maxy; y++) {
-        for (int x = minx; x <= maxx; x++) {
-            float px = x + 0.5f - x0, py = y + 0.5f - y0;
-            float t = len2 > 0 ? Clamp01((px * vx + py * vy) / len2) : 0.f;
-            float dx = px - vx * t, dy = py - vy * t;
-            float cov = Clamp01(0.5f - (sqrtf(dx * dx + dy * dy) - rad));
-            if (cov > 0.f) PutPx(x, y, cov, c);
-        }
-    }
-}
-
 // --- Vista icons from the embedded assets ----------------------------------
 
 static int BatteryFrame(int pct) {
@@ -1782,23 +1664,21 @@ static int BatteryFrame(int pct) {
     return pct >= 6 ? 20 : 19;
 }
 
-static bool DrawVistaIcon(int kind, float x, float y, int px) {
+static void DrawVistaIcon(int kind, float x, float y, int px) {
     switch (kind) {
         case ICON_NET: {
             const Bitmap* b = GetAsset(px <= 36 ? A_NET32 : A_NET48);
-            if (!b) return false;
-            Blit(*b, 0, 0, b->w, b->h, x, y, (float)px, (float)px);
-            return true;
+            if (b) Blit(*b, 0, 0, b->w, b->h, x, y, (float)px, (float)px);
+            break;
         }
         case ICON_CAL: {
             const Bitmap* b = GetAsset(px <= 36 ? A_CAL32 : A_CAL48);
-            if (!b) return false;
-            Blit(*b, 0, 0, b->w, b->h, x, y, (float)px, (float)px);
-            return true;
+            if (b) Blit(*b, 0, 0, b->w, b->h, x, y, (float)px, (float)px);
+            break;
         }
         case ICON_VOL: {
             const Bitmap* b = GetAsset(A_DEV48);
-            if (!b || b->w < 10 * 48) return false;
+            if (!b || b->w < 10 * 48) break;
             int f = g_content.dev;
             if (f < 0 || f > 9) f = 0;
             Blit(*b, f * 48, 0, 48, 48, x, y, (float)px, (float)px);
@@ -1809,105 +1689,23 @@ static bool DrawVistaIcon(int kind, float x, float y, int px) {
                     Blit(*m, 0, 0, m->w, m->h, x + px - bw, y + px - bh, bw, bh);
                 }
             }
-            return true;
+            break;
         }
         case ICON_BAT: {
             const Bitmap* b = GetAsset(A_BAT40);
-            if (!b || b->w < 28 * 40) return false;
+            if (!b || b->w < 28 * 40) break;
             Blit(*b, BatteryFrame(g_content.pct) * 40, 0, 40, 40, x, y, (float)px, (float)px);
             if (g_content.ac)  // plug overlay (last frame of the strip)
                 Blit(*b, 27 * 40, 0, 40, 40, x + 0.30f * px, y + 0.22f * px, 0.8f * px, 0.8f * px);
-            return true;
+            break;
         }
     }
-    return false;
 }
 
-// --- Fallback icons (used only if the embedded PNGs cannot be decoded) -----
-
-static void IconNetwork(float x, float y, float s) {
-    auto X = [&](float v) { return x + v * s; };
-    auto Y = [&](float v) { return y + v * s; };
-    FillRR(X(.08f), Y(.08f), X(.92f), Y(.66f), .06f * s, RGB(150, 160, 176), RGB(84, 94, 112), RGB(56, 64, 80));
-    FillRR(X(.14f), Y(.14f), X(.86f), Y(.60f), .03f * s, RGB(142, 204, 255), RGB(36, 108, 204), RGB(28, 66, 138));
-    FillRR(X(.14f), Y(.14f), X(.86f), Y(.37f), .03f * s, RGB(255, 255, 255), RGB(255, 255, 255), kNoColor, .32f);
-    FillRR(X(.42f), Y(.66f), X(.58f), Y(.77f), .01f * s, RGB(160, 165, 176), RGB(98, 104, 118), RGB(66, 72, 84));
-    FillRR(X(.24f), Y(.77f), X(.76f), Y(.85f), .04f * s, RGB(200, 205, 214), RGB(108, 114, 128), RGB(66, 72, 84));
-    Capsule(X(.04f), Y(.93f), X(.34f), Y(.93f), .045f * s, RGB(34, 120, 34));
-    Capsule(X(.34f), Y(.93f), X(.45f), Y(.86f), .045f * s, RGB(34, 120, 34));
-    Capsule(X(.04f), Y(.93f), X(.34f), Y(.93f), .028f * s, RGB(92, 200, 80));
-    Capsule(X(.34f), Y(.93f), X(.45f), Y(.86f), .028f * s, RGB(92, 200, 80));
-}
-
-static void IconSpeaker(float x, float y, float s) {
-    auto X = [&](float v) { return x + v * s; };
-    auto Y = [&](float v) { return y + v * s; };
-    FillRR(X(.20f), Y(.02f), X(.80f), Y(.98f), .08f * s, RGB(238, 241, 247), RGB(148, 154, 170), RGB(96, 102, 118));
-    FillCircle(X(.5f), Y(.24f), .09f * s, RGB(96, 102, 118), RGB(38, 42, 52), RGB(28, 30, 36));
-    FillCircle(X(.5f), Y(.64f), .25f * s, RGB(96, 102, 118), RGB(38, 42, 52), RGB(28, 30, 36));
-    FillCircle(X(.5f), Y(.64f), .16f * s, RGB(160, 168, 186), RGB(64, 70, 88), kNoColor);
-    FillCircle(X(.5f), Y(.64f), .06f * s, RGB(214, 220, 234), RGB(112, 118, 136), kNoColor);
-}
-
-static void IconBattery(float x, float y, float s, int pct, bool ac) {
-    auto X = [&](float v) { return x + v * s; };
-    auto Y = [&](float v) { return y + v * s; };
-    float bx0 = X(.04f), bx1 = X(.88f), by0 = Y(.26f), by1 = Y(.74f);
-    FillRR(X(.88f), Y(.40f), X(.97f), Y(.60f), .025f * s, RGB(206, 210, 220), RGB(116, 122, 138), RGB(78, 84, 98));
-    FillRR(bx0, by0, bx1, by1, .07f * s, RGB(236, 239, 246), RGB(146, 152, 168), RGB(78, 84, 98));
-    float pad = .05f * s;
-    float fx0 = bx0 + pad, fxMax = bx1 - pad;
-    float fx1 = fx0 + (fxMax - fx0) * (float)pct / 100.f;
-    if (pct > 0 && fx1 - fx0 > 2.f) {
-        COLORREF top, bot, edge;
-        if (pct >= 40) { top = RGB(150, 236, 118); bot = RGB(38, 156, 38); edge = RGB(30, 110, 30); }
-        else if (pct >= 20) { top = RGB(255, 228, 110); bot = RGB(214, 158, 18); edge = RGB(150, 106, 10); }
-        else { top = RGB(255, 140, 118); bot = RGB(204, 36, 28); edge = RGB(140, 24, 20); }
-        FillRR(fx0, by0 + pad, fx1, by1 - pad, .04f * s, top, bot, edge);
-    }
-    if (ac) {
-        float pts[4][2] = {{.56f, .30f}, {.44f, .52f}, {.58f, .52f}, {.46f, .72f}};
-        for (int i = 0; i < 3; i++)
-            Capsule(X(pts[i][0]), Y(pts[i][1]), X(pts[i + 1][0]), Y(pts[i + 1][1]), .06f * s, RGB(70, 60, 10));
-        for (int i = 0; i < 3; i++)
-            Capsule(X(pts[i][0]), Y(pts[i][1]), X(pts[i + 1][0]), Y(pts[i + 1][1]), .035f * s, RGB(255, 232, 64));
-    }
-}
-
-static void IconCalendar(HDC dc, float x, float y, float s, int day) {
-    auto X = [&](float v) { return x + v * s; };
-    auto Y = [&](float v) { return y + v * s; };
-    FillRR(X(.10f), Y(.10f), X(.90f), Y(.94f), .07f * s, RGB(255, 255, 255), RGB(222, 228, 240), RGB(104, 114, 136));
-    FillRR(X(.10f), Y(.10f), X(.90f), Y(.34f), .07f * s, RGB(124, 182, 240), RGB(34, 96, 190), RGB(28, 68, 140));
-    GdiFlush();
-    HFONT f = CreateFontW(-(int)(s * 0.40f), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0,
-                          L"Segoe UI");
-    HGDIOBJ old = SelectObject(dc, f);
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(48, 66, 108));
-    RECT rc = {(LONG)X(.10f), (LONG)Y(.34f), (LONG)X(.90f), (LONG)Y(.94f)};
-    std::wstring t = std::to_wstring(day);
-    DrawTextW(dc, t.c_str(), -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    SelectObject(dc, old);
-    DeleteObject(f);
-}
-
-static void DrawIconAt(HDC dc, const Icon& ic, int m) {
+static void DrawIconAt(const Icon& ic, int m) {
     int size = ic.rc.right - ic.rc.left;
-    int x = ic.rc.left + m, y = ic.rc.top + m;
-    HICON hi = GetCustomIcon(ic.kind, size);
-    if (hi) {
-        DrawIconEx(dc, x, y, hi, size, size, 0, nullptr, DI_NORMAL);
-        return;
-    }
-    GdiFlush();
-    if (DrawVistaIcon(ic.kind, (float)x, (float)y, size)) return;
-    switch (ic.kind) {
-        case ICON_NET: IconNetwork((float)x, (float)y, (float)size); break;
-        case ICON_VOL: IconSpeaker((float)x, (float)y, (float)size); break;
-        case ICON_BAT: IconBattery((float)x, (float)y, (float)size, g_content.pct, g_content.ac); break;
-        case ICON_CAL: IconCalendar(dc, (float)x, (float)y, (float)size, g_content.day); break;
-    }
+    GdiFlush();  // the icons are written straight into the DIB, after GDI has drawn the background
+    DrawVistaIcon(ic.kind, (float)(ic.rc.left + m), (float)(ic.rc.top + m), size);
 }
 
 // ---------------------------------------------------------------------------
@@ -2159,7 +1957,7 @@ static bool Render() {
     GradientFill(dc, v, 2, &gr, 1, GRADIENT_FILL_RECT_V);
     GdiFlush();
 
-    for (const auto& ic : g_layout.icons) DrawIconAt(dc, ic, m);
+    for (const auto& ic : g_layout.icons) DrawIconAt(ic, m);
 
     SetBkMode(dc, TRANSPARENT);
     for (const auto& it : g_layout.items) {
@@ -2249,9 +2047,11 @@ static bool ShowFlyout(const Target& t, POINT pt, bool first) {
     g_key = key;
     g_content = c;
 
-    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-    UINT d = tray ? GetDpiForWindow(tray) : 0;
-    g_dpi = d ? (int)d : 96;
+    // Use the DPI of the monitor the target is on (secondary taskbars can have another scale).
+    UINT dpiX = 96, dpiY = 96;
+    HMONITOR mon = MonitorFromRect(&t.rect, MONITOR_DEFAULTTONEAREST);
+    if (FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) || !dpiX) dpiX = 96;
+    g_dpi = (int)dpiX;
     MakeFonts();
 
     HDC dc = GetDC(g_hwnd);
@@ -2287,7 +2087,19 @@ static bool SameTarget(const Target& a, const Target& b) {
            a.rect.right == b.rect.right && a.rect.bottom == b.rect.bottom;
 }
 
-static void OnTimer() {
+// Fast ticks are only needed while the cursor is over the taskbar or a flyout is visible or
+// fading; the rest of the time a slow tick is enough to notice the cursor entering the taskbar.
+// SetTimer with an existing ID replaces that timer.
+static void UpdateTimerRate(bool overTaskbar) {
+    HWND h = g_hwnd;
+    if (!h) return;
+    bool busy = overTaskbar || g_visible || g_fadingOut;
+    UINT want = busy ? kTimerFastMs : kTimerIdleMs;
+    if (want != g_timerMs && SetTimer(h, 1, want, nullptr)) g_timerMs = want;
+}
+
+// overTaskbar is set to whether the cursor was over a taskbar on this tick.
+static void OnTimerTick(bool& overTaskbar) {
     // Fade-out runs independently of everything else.
     if (g_fadingOut) {
         g_alpha -= kFadeStep;
@@ -2305,7 +2117,8 @@ static void OnTimer() {
     GetCursorPos(&pt);
     DWORD now = GetTickCount();
 
-    if (CursorOverTaskbar(tray, pt)) {
+    overTaskbar = CursorOverTaskbar(tray, pt);
+    if (overTaskbar) {
         bool moved = pt.x != g_lastPt.x || pt.y != g_lastPt.y;
         if (moved || now - g_lastHitTick >= 300) {
             g_target = HitTest(pt);
@@ -2359,6 +2172,12 @@ static void OnTimer() {
     }
 }
 
+static void OnTimer() {
+    bool overTaskbar = false;
+    OnTimerTick(overTaskbar);  // has several early returns, so the rate is updated here
+    UpdateTimerRate(overTaskbar);
+}
+
 static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
         case WM_TIMER:
@@ -2407,7 +2226,8 @@ static DWORD WINAPI ThreadProc(LPVOID) {
     SetEvent(g_ready);
 
     if (hwnd) {
-        SetTimer(hwnd, 1, 40, nullptr);
+        g_timerMs = kTimerFastMs;
+        SetTimer(hwnd, 1, g_timerMs, nullptr);
         MSG msg;
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             TranslateMessage(&msg);
@@ -2417,14 +2237,12 @@ static DWORD WINAPI ThreadProc(LPVOID) {
 
     g_hwnd = nullptr;
     FreeDib();
-    FreeIcons();
     if (g_walker) { g_walker->Release(); g_walker = nullptr; }
     if (g_uia) { g_uia->Release(); g_uia = nullptr; }
     UnregisterClassW(kClassName, wc.hInstance);
     if (g_fNorm) { DeleteObject(g_fNorm); g_fNorm = nullptr; }
     if (g_fBig) { DeleteObject(g_fBig); g_fBig = nullptr; }
     if (g_fSmall) { DeleteObject(g_fSmall); g_fSmall = nullptr; }
-    if (g_hPowrprof) { FreeLibrary(g_hPowrprof); g_hPowrprof = nullptr; }
     CoUninitialize();
     return 0;
 }
@@ -2433,8 +2251,8 @@ static DWORD WINAPI ThreadProc(LPVOID) {
 // Native tooltip suppression
 // ---------------------------------------------------------------------------
 
-typedef BOOL(WINAPI* SetWindowPos_t)(HWND, HWND, int, int, int, int, UINT);
-typedef BOOL(WINAPI* ShowWindow_t)(HWND, int);
+typedef decltype(&SetWindowPos) SetWindowPos_t;
+typedef decltype(&ShowWindow) ShowWindow_t;
 static SetWindowPos_t SetWindowPos_Original;
 static ShowWindow_t ShowWindow_Original;
 
@@ -2461,8 +2279,8 @@ static BOOL WINAPI ShowWindow_Hook(HWND h, int cmd) {
 BOOL Wh_ModInit() {
     g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
-    Wh_SetFunctionHook((void*)SetWindowPos, (void*)SetWindowPos_Hook, (void**)&SetWindowPos_Original);
-    Wh_SetFunctionHook((void*)ShowWindow, (void*)ShowWindow_Hook, (void**)&ShowWindow_Original);
+    WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook, &SetWindowPos_Original);
+    WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook, &ShowWindow_Original);
 
     g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, nullptr);
     return TRUE;
@@ -2476,10 +2294,13 @@ void Wh_ModSettingsChanged() {
 void Wh_ModUninit() {
     InterlockedExchange(&g_suppress, 0);
     if (g_thread) {
-        WaitForSingleObject(g_ready, 5000);
+        // Wait without a timeout: returning while the thread still runs code from this mod would
+        // let Windhawk unmap the mod under it. g_ready is set right after CreateWindowExW, whether
+        // or not the window was created.
+        WaitForSingleObject(g_ready, INFINITE);
         HWND h = g_hwnd;
         if (h) PostMessageW(h, WM_CLOSE, 0, 0);
-        WaitForSingleObject(g_thread, 5000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
