@@ -254,11 +254,7 @@ bool HookSystemTray(HMODULE module) {
         {{LR"(private: struct winrt::hstring __cdecl winrt::SystemTray::implementation::ClockSystemTrayIconDataModel2::GetTimeToolTipString2(struct _SYSTEMTIME const &,struct _SYSTEMTIME const &,class SystemTrayTelemetry::ClockUpdate &))"},
          &tooltip2Alt, TooltipHook<tooltip2Alt>, true},
     };
-    const WH_HOOK_SYMBOLS_OPTIONS options = {
-        .optionsSize = sizeof(options),
-        .onlineCacheUrl = L"https://ramensoftware.github.io/windhawk-mod-symbol-cache/taskbar-clock-customization/",
-    };
-    return WindhawkUtils::HookSymbols(module, systemTrayDllHooks, ARRAYSIZE(systemTrayDllHooks), &options) &&
+    return WindhawkUtils::HookSymbols(module, systemTrayDllHooks, ARRAYSIZE(systemTrayDllHooks)) &&
            (refreshIcon || refreshIcon2);
 }
 
@@ -281,14 +277,10 @@ bool HookCalendarClock(HMODULE module) {
     // Update uses GetLocalTime only for the primary clock. Additional clocks
     // use their own zone model and their input UTC time remains untouched.
     WindhawkUtils::SYMBOL_HOOK clockFlyoutExperienceDllHook{
-        {L"?Update@ClockViewModel@ViewModels@ClockFlyout@@QE$AAAXAEBU_SYSTEMTIME@@0_N@Z"},
+        {L"public: void __cdecl ClockFlyout::ViewModels::ClockViewModel::Update(struct _SYSTEMTIME const &,struct _SYSTEMTIME const &,bool)"},
         &updateCalendarClock, CalendarClockUpdateHook,
     };
-    const WH_HOOK_SYMBOLS_OPTIONS options = {
-        .optionsSize = sizeof(options),
-        .noUndecoratedSymbols = TRUE,
-    };
-    return WindhawkUtils::HookSymbols(module, &clockFlyoutExperienceDllHook, 1, &options);
+    return WindhawkUtils::HookSymbols(module, &clockFlyoutExperienceDllHook, 1);
 }
 
 void RefreshClocks() {
