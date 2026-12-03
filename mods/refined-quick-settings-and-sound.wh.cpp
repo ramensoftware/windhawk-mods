@@ -6790,6 +6790,15 @@ struct Layout {
   uint8_t interfaceOffset;
 };
 
+// Resolve accepts AMD64 images only. RUNTIME_FUNCTION follows the compiler's
+// target architecture, so use the fixed AMD64 .pdata format when reading them.
+struct Amd64RuntimeFunction {
+  uint32_t BeginAddress;
+  uint32_t EndAddress;
+  uint32_t UnwindInfoAddress;
+};
+static_assert(sizeof(Amd64RuntimeFunction) == 12);
+
 class Image {
   std::span<const uint8_t> bytes_;
 
@@ -6935,8 +6944,8 @@ inline std::optional<std::pair<uint32_t, uint8_t>> FindGridTable(
 
   std::optional<std::pair<uint32_t, uint8_t>> result;
   auto end = uint64_t(exceptions.VirtualAddress) + exceptions.Size;
-  for (size_t i = exceptions.VirtualAddress; i < end; i += sizeof(RUNTIME_FUNCTION)) {
-    auto entry = image.Read<RUNTIME_FUNCTION>(i);
+  for (size_t i = exceptions.VirtualAddress; i < end; i += sizeof(Amd64RuntimeFunction)) {
+    auto entry = image.Read<Amd64RuntimeFunction>(i);
     if (!entry || entry->BeginAddress >= entry->EndAddress || entry->EndAddress - entry->BeginAddress < 21 ||
         !text.Contains(entry->BeginAddress, entry->EndAddress - entry->BeginAddress))
       continue;
@@ -7019,15 +7028,15 @@ inline std::optional<Layout> Resolve(std::span<const uint8_t> mappedImage, uintp
   }
   auto exceptions = pe->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
   if (!text.size || !readOnly.size || !exceptions.Size ||
-      exceptions.Size % sizeof(RUNTIME_FUNCTION) ||
+      exceptions.Size % sizeof(Amd64RuntimeFunction) ||
       !unwind.Contains(exceptions.VirtualAddress, exceptions.Size))
     return {};
 
   Layout result{};
   uint32_t extentCountOffset = 0;
   auto end = uint64_t(exceptions.VirtualAddress) + exceptions.Size;
-  for (size_t i = exceptions.VirtualAddress; i < end; i += sizeof(RUNTIME_FUNCTION)) {
-    auto entry = image.Read<RUNTIME_FUNCTION>(i);
+  for (size_t i = exceptions.VirtualAddress; i < end; i += sizeof(Amd64RuntimeFunction)) {
+    auto entry = image.Read<Amd64RuntimeFunction>(i);
     if (!entry || entry->BeginAddress >= entry->EndAddress)
       continue;
     uint32_t start = entry->BeginAddress;
