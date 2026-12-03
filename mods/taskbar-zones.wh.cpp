@@ -75,7 +75,7 @@ Keep your apps on the **left or right side** of the Windows 11 taskbar. Each app
 - **Ungrouped windows:** Windows of one app stay next to each other and move together, including with **Disable grouping on the taskbar**.
 - **Saved layout:** Keep your app zones and, optionally, their custom order after restarting Explorer or your PC.
 - **Centered alignment:** With Windows taskbar alignment set to Center, the main group stays centered independently of the right zone when space allows. It shifts left if necessary to keep both zones visible.
-- **Custom layout:** Adjust the gap before the notification area.
+- **Custom layout:** Adjust the gap before the notification area, including negative values down to -20.
 - **Multiple monitors:** Each compatible taskbar calculates its own usable area.
 - **Widget-aware layout:** Automatically detect Taskbar System Info and keep app icons clear of supported taskbar widgets without moving the widgets themselves.
 
@@ -102,6 +102,7 @@ A named widget must be visible inside the taskbar's `RootGrid`, outside the app 
 - Do not enable **Taskbar Split** together with this mod. Both mods reposition the same taskbar buttons.
 - Other tools that move the same taskbar buttons or reserve their space may conflict with this mod.
 - If the taskbar is too crowded to fit both zones, Windows' normal layout is used until space is available again.
+- Negative **Gap before tray** values move the right zone toward or into the notification area. Use small adjustments first: large negative values may overlap tray icons or interfere with clicks. The right edge stays within the taskbar, and reserved widgets keep their existing clearance.
 - Negative icon spacing narrows the buttons. At large values the right edge of the hover highlight or of a badge can be cut off.
 - Windows of the same app keep the order Windows gives them. They cannot be reordered among themselves or placed on different sides.
 - Secondary monitors show only the app buttons that Windows puts on each taskbar.
@@ -120,7 +121,7 @@ Licensed under **GPL-3.0**. Full source attribution and copyright notices are re
 /*
 - trayGap: 8
   $name: Gap before tray
-  $description: Space between right-side apps and the notification area or a reserved widget. Negative values are treated as 0.
+  $description: Space between right-side apps and the notification area or a reserved widget, in pixels at 100% scaling. Minimum is -20. Negative values move apps toward the tray and may cause overlap or interfere with clicks. Reserved widget clearance still applies.
 - leftZoneIconSpacing: 0
   $name: Left zone icon spacing adjustment
   $description: Extra space between app icons on the left, in pixels at 100% scaling. 0 keeps the Windows size. Negative values make the buttons, and their clickable areas, narrower. The reduction stops before it would cut the icon (about -8 with default icons) and does not apply to buttons with labels. Accepted range is -24 to 48.
@@ -216,7 +217,7 @@ struct CachedLayoutOwner {
 
 void LoadSettings() {
     g_settings.sectionDragging = Wh_GetIntSetting(L"sectionDragging") != 0;
-    g_settings.trayGap = std::max(0, Wh_GetIntSetting(L"trayGap"));
+    g_settings.trayGap = std::max(-20, Wh_GetIntSetting(L"trayGap"));
     g_settings.leftIconSpacing = std::clamp(
         static_cast<int>(Wh_GetIntSetting(L"leftZoneIconSpacing")), -24, 48);
     g_settings.rightIconSpacing = std::clamp(
@@ -822,6 +823,15 @@ bool ResolveAvailableZoneBounds(double leftWidth, double rightWidth,
                                 double& leftEdge, double& rightEdge,
                                 double leftClearance, double rightClearance);
 
+// Negative gaps are a manual offset, not a measured free-space allowance.
+// Keep the right edge on the taskbar, including on monitors without a tray.
+double TrayGapBoundary(double trayEdge, double contentWidth, int gap) {
+    if (!std::isfinite(trayEdge) || trayEdge <= 0) return trayEdge;
+    if (gap >= 0) return trayEdge - gap;
+    if (!std::isfinite(contentWidth) || contentWidth <= 0) return 0;
+    return std::min(contentWidth, trayEdge - double(gap));
+}
+
 struct BoundaryWatch {
     winrt::weak_ref<FrameworkElement> content;
     bool observed = false;
@@ -926,18 +936,18 @@ bool WasConstrainingZone(TaskbarUiState const& ui,
 bool BoundaryChangeBlocksLayout(TaskbarUiState const& ui, double trayX,
                                 std::vector<HorizontalSpan> const& spans) {
     if (!ui.layoutValid || !ui.geometryInitialized) return false;
-    double trayGap = std::max(0.0, double(g_settings.trayGap.load()));
+    int trayGap = g_settings.trayGap.load();
     // A growing native tray must shift the right zone, while a shrinking tray
     // must also allow the icons to return. Comparing only the current right
     // bound would miss this second case.
     if (!std::isfinite(trayX) ||
         std::abs(ui.lastTrayX - trayX) > 1.0 ||
-        ui.lastRightBound > trayX - trayGap + 0.5) return true;
+        ui.lastRightBound > TrayGapBoundary(trayX, ui.lastContentWidth, trayGap) + 0.5) return true;
 
     double left = ui.lastLeftBound, right = ui.lastRightBound;
     if (!ResolveAvailableZoneBounds(ui.lastLeftGroupWidth,
             ui.lastRightGroupWidth, spans, left, right, 6.0,
-            std::max(6.0, trayGap))) return true;
+            std::max(6.0, double(trayGap)))) return true;
     if (std::abs(left - ui.lastLeftBound) > 0.5 ||
         std::abs(right - ui.lastRightBound) > 0.5) return true;
 
@@ -2365,9 +2375,14 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
             rightEdge = std::min(rightEdge, found->second.trayX);
         }
         double acceptedTrayX = rightEdge;
+        int trayGap = g_settings.trayGap.load();
+        // Apply negative offsets only to the native tray edge, not to the
+        // Widgets reservation. Positive gaps retain their previous behavior.
+        if (trayGap < 0)
+            rightEdge = TrayGapBoundary(rightEdge, content.ActualWidth(), trayGap);
         if (centerPrimary)
             ReserveNativeWidgets(content, leftEdge, rightEdge);
-        rightEdge -= g_settings.trayGap.load();
+        if (trayGap >= 0) rightEdge -= trayGap;
 
         std::vector<ButtonInfo*> leftButtons;
         std::vector<ButtonInfo*> rightButtons;
@@ -2445,7 +2460,7 @@ bool BuildLayoutPlan(FrameworkElement const& knownRepeater) {
         double leftWidth = totalWidth(leftButtons, leftGap) + leftOverhang;
         double rightWidth = totalWidth(rightButtons, rightGap) + rightOverhang;
         double requested = leftWidth + rightWidth;
-        double rightClearance = std::max(6.0, double(g_settings.trayGap.load()));
+        double rightClearance = std::max(6.0, double(trayGap));
         bool boundsReady = centerPrimary
             ? ResolveCenteredZoneBounds(content.ActualWidth(), systemWidth,
                   leftWidth, leftOverhang, rightWidth, obstacles, leftEdge,
@@ -3340,12 +3355,33 @@ HRESULT WINAPI PointerPressed_Hook(void* self, void* rawArgs) {
                         // Even an empty right zone must avoid widgets inserted
                         // between this press and the eventual drop.
                         double farRight = Ui().rightEnd;
-                        double candidateRight = TrayEdgeForContent(content, content) -
-                                                g_settings.trayGap.load();
+                        int gap = g_settings.trayGap.load();
+                        double trayEdge = TrayEdgeForContent(content, content);
+                        if (gap < 0) {
+                            if (auto watch = g_boundaryWatches.find(owner);
+                                watch != g_boundaryWatches.end() &&
+                                watch->second.content.get() == content && watch->second.observed)
+                                trayEdge = std::min(trayEdge, watch->second.trayX);
+                            if (!std::isfinite(trayEdge) || trayEdge <= 0) {
+                                RequestRefreshFor(owner);
+                                return result;
+                            }
+                        }
+                        double candidateRight = TrayGapBoundary(
+                            trayEdge, content.ActualWidth(), gap);
+                        if (gap < 0 && Ui().centeredPrimary) {
+                            double widgetLeft = 0;
+                            ReserveNativeWidgets(content, widgetLeft, candidateRight);
+                        }
+                        if (gap < 0 && (!std::isfinite(candidateRight) ||
+                            candidateRight <= 0 || Ui().lastRightBound > candidateRight + 0.5)) {
+                            RequestRefreshFor(owner);
+                            return result;
+                        }
                         double unusedLeft = 0;
                         if (ResolveAvailableZoneBounds(0, gesture.width,
                                 EffectiveExternalSpans(content), unusedLeft, candidateRight,
-                                6.0, std::max(6.0, double(g_settings.trayGap.load())))) {
+                                6.0, std::max(6.0, double(gap)))) {
                             farRight = std::min(farRight,
                                 candidateRight - ElementX(repeater, content));
                         }
