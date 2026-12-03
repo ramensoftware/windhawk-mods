@@ -1210,6 +1210,20 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
 
+// Numbers read and written with a decimal point whatever the process's C locale is: another part of Explorer can call
+// setlocale (pt-BR: a decimal comma), and strtod/swprintf would then read "-46.67" as -46 and write URLs with commas
+_locale_t g_cLocale = nullptr;   // (made in Wh_ModInit, freed in Wh_ModUninit)
+double NumRead(const char* s, char** end) { return g_cLocale ? _strtod_l(s, end, g_cLocale) : strtod(s, end); }
+double NumReadW(const wchar_t* s, wchar_t** end) { return g_cLocale ? _wcstod_l(s, end, g_cLocale) : wcstod(s, end); }
+void NumPrint(wchar_t* buf, size_t size, const wchar_t* format, ...) {
+    va_list args;
+    va_start(args, format);
+    if (g_cLocale) _vsnwprintf_l(buf, size - 1, format, g_cLocale, args);
+    else _vsnwprintf(buf, size - 1, format, args);
+    va_end(args);
+    buf[size - 1] = 0;
+}
+
 // Automatic UI localization based on the current Windows display/UI language.
 // Supported languages: Portuguese, English, Spanish, French, German, Italian and Simplified Chinese.
 // Unknown languages fall back to English.
@@ -7182,7 +7196,7 @@ struct CalcParser {
             i++;
         }
         if (i == start || std::count(digits.begin(), digits.end(), '.') > 1 || digits == ".") { ok = false; return 0; }
-        double v = strtod(digits.c_str(), nullptr);
+        double v = NumRead(digits.c_str(), nullptr);
         if (Eat({L'%'})) v /= 100;
         return v;
     }
@@ -7242,8 +7256,8 @@ std::wstring CalcResult(const std::wstring& text, bool forced = false) {
     if (!p.ok || p.i != text.size() || !std::isfinite(v)) return {};
     if (std::fabs(v) < 1e-12) v = 0;
     WCHAR buf[64];
-    if (std::fabs(v) < 1e18 && v == std::floor(v)) swprintf(buf, ARRAYSIZE(buf), L"%.0f", v);   // whole numbers in full
-    else swprintf(buf, ARRAYSIZE(buf), std::fabs(v) >= 1e15 ? L"%.10g" : L"%.10f", v);
+    if (std::fabs(v) < 1e18 && v == std::floor(v)) NumPrint(buf, ARRAYSIZE(buf), L"%.0f", v);   // whole numbers in full
+    else NumPrint(buf, ARRAYSIZE(buf), std::fabs(v) >= 1e15 ? L"%.10g" : L"%.10f", v);
     std::wstring r = buf;
     if (r.find(L'e') == std::wstring::npos && r.find(L'.') != std::wstring::npos) {   // no trailing zeros
         while (r.back() == L'0') r.pop_back();
@@ -11869,8 +11883,7 @@ std::wstring Clock(long long left) {
 std::vector<std::pair<std::wstring, std::wstring>> Values(const reminders::Item& i, long long left) {
     double frac = i.length > 0 ? std::clamp((double)left / i.length, 0.0, 1.0) : 1.0;
     wchar_t v[32];
-    swprintf(v, 32, L"%.3f", frac);
-    for (wchar_t* c = v; *c; c++) if (*c == L',') *c = L'.';   // (a decimal point, whatever the language)
+    NumPrint(v, 32, L"%.3f", frac);   // (a decimal point, whatever the language)
     return {{L"progressValue", v}, {L"timeLeft", Clock(left)}, {L"status", CfgT(L"left", L"restantes")}};
 }
 void Hide() {
@@ -14012,7 +14025,7 @@ bool JsonNumber(const std::string& j, const char* key, size_t from, double& out)
     size_t at = JsonKey(j, key, from);
     if (at == std::string::npos) return false;
     char* end = nullptr;
-    double v = strtod(j.c_str() + at, &end);
+    double v = NumRead(j.c_str() + at, &end);
     if (!end || end == j.c_str() + at) return false;   // fix: validate endptr (null/"null" returned false positive)
     out = v;
     return true;
@@ -14529,7 +14542,7 @@ std::vector<double> JsonNumbers(const std::string& j, const char* key, size_t fr
     const char* p = j.c_str() + at + 1;
     while (*p && *p != ']') {
         char* end = nullptr;
-        double v = strtod(p, &end);
+        double v = NumRead(p, &end);
         if (end == p) { p++; continue; }
         out.push_back(v);
         p = end;
@@ -14606,6 +14619,7 @@ DWORD WINAPI WeatherThread(void* param) {
     const wchar_t* lang = job->portuguese ? L"pt" : L"en";
     double lat = 0, lon = 0;
     bool found = false;
+    Wh_Log(L"Weather: asked for %ls", job->city.empty() ? L"here (Windows' location)" : job->city.c_str());
     if (!job->city.empty()) {
         std::string j = HttpGet(L"geocoding-api.open-meteo.com", L"/v1/search?count=1&format=json&language=" + std::wstring(lang) + L"&name=" + UrlEncode(job->city));
         size_t at = j.find("\"results\"");
@@ -14616,7 +14630,7 @@ DWORD WINAPI WeatherThread(void* param) {
             if (JsonString(j, "country", at, country) && !country.empty()) w.place += L", " + country;
         } else if (j.empty() && !netcancel::g_quit) {
             // Open-Meteo's place search didn't answer (or refused): Photon (komoot, OpenStreetMap's places, free) instead
-            std::string p = HttpGet(L"photon.komoot.io", L"/api/?limit=1&q=" + UrlEncode(job->city));
+            std::string p = HttpGet(L"photon.komoot.io", L"/api/?limit=1&osm_tag=place&q=" + UrlEncode(job->city));
             size_t f = p.find("\"features\"");
             std::vector<double> c = f == std::string::npos ? std::vector<double>() : JsonNumbers(p, "coordinates", f);
             if (c.size() >= 2) {
@@ -14633,19 +14647,20 @@ DWORD WINAPI WeatherThread(void* param) {
     } else if (WindowsLocation(lat, lon)) {
         found = true;
         wchar_t q[160];
-        swprintf(q, 160, L"/data/reverse-geocode-client?latitude=%.4f&longitude=%.4f&localityLanguage=%ls", lat, lon, lang);
+        NumPrint(q, 160, L"/data/reverse-geocode-client?latitude=%.4f&longitude=%.4f&localityLanguage=%ls", lat, lon, lang);
         std::string j = HttpGet(L"api.bigdatacloud.net", q);
         std::wstring country;
         if (!JsonString(j, "city", 0, w.place) || w.place.empty()) JsonString(j, "locality", 0, w.place);
         if (JsonString(j, "countryName", 0, country) && !country.empty() && !w.place.empty()) w.place += L", " + country;
         if (w.place.empty()) w.place = job->portuguese ? L"sua localização" : L"your location";
     } else {
+        Wh_Log(L"Weather: Windows' location isn't available (Settings > Privacy > Location)");
         w.error = job->portuguese ? L"Não consegui sua localização. Escreva sua cidade nas configurações (Pesquisa > Sua cidade) ou diga a cidade: “tempo em Recife”."
                                   : L"Couldn't get your location. Type your city in the settings (Search > Your city), or say the city: “weather in London”.";
     }
     if (found) {
         wchar_t q[400];
-        swprintf(q, 400, L"/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code"
+        NumPrint(q, 400, L"/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code"
                          L"&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=7&forecast_hours=7&timezone=auto", lat, lon);
         std::string j = HttpGet(L"api.open-meteo.com", q);
         size_t cur = j.find("\"current\":"), hourly = j.find("\"hourly\":"), daily = j.find("\"daily\":");
@@ -23868,7 +23883,7 @@ struct JReader {
         else if (Lit(L"null")) { ok = true; }
         else {
             wchar_t* stop = nullptr;
-            v.n = wcstod(p, &stop);
+            v.n = NumReadW(p, &stop);
             if (stop && stop > p) { v.t = JType::Num; p = stop; ok = true; }
         }
         depth--;
@@ -25363,7 +25378,7 @@ void GhLoadColors() {
     for (const std::wstring& line : Split(FromUtf8(data), L'\n')) {
         auto f = Split(line, L'\t');
         if (f.size() != 3 || f[0].empty()) continue;
-        GhColor c{_wtoi(f[1].c_str()), (float)_wtof(f[2].c_str())};
+        GhColor c{_wtoi(f[1].c_str()), (float)NumReadW(f[2].c_str(), nullptr)};
         if (c.cls >= -1 && c.cls < kGhColorCount) g_ghColors.emplace(f[0], c);
     }
 }
@@ -25375,7 +25390,7 @@ void GhSaveColors() {
     std::wstring text;
     for (auto& [path, c] : g_ghColors) {
         wchar_t num[48];
-        swprintf(num, 48, L"\t%d\t%.2f\n", c.cls, c.key);
+        NumPrint(num, 48, L"\t%d\t%.2f\n", c.cls, c.key);
         text += Clean(path) + num;
     }
     std::string data = ToUtf8(text);
@@ -27031,17 +27046,19 @@ bool HookShowStartView() {
 
 BOOL Wh_ModInit() {
     if (IsFolderWindowsProcess()) return FALSE;   // only the shell's explorer.exe
+    g_cLocale = _create_locale(LC_NUMERIC, "C");
     LoadSettings();
     if (!HookShowStartView()) {   // e.g. symbols not published yet for a new Windows build: the launcher still works (see WatchStart)
         Wh_Log(L"Start hook not available: catching the Windows key and following the Start menu's visibility instead");
         g_startFallback = true;
     }
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_readyEvent) return FALSE;
-    g_thread = CreateThread(nullptr, 0, StartThread, nullptr, 0, nullptr);
+    if (g_readyEvent) g_thread = CreateThread(nullptr, 0, StartThread, nullptr, 0, nullptr);
     if (g_thread) return TRUE;
-    CloseHandle(g_readyEvent);
+    if (g_readyEvent) CloseHandle(g_readyEvent);
     g_readyEvent = nullptr;
+    if (g_cLocale) _free_locale(g_cLocale);
+    g_cLocale = nullptr;
     return FALSE;
 }
 
@@ -27052,6 +27069,8 @@ void Wh_ModUninit() {
     WaitForSingleObject(g_thread, INFINITE);
     for (HANDLE* handle : {&g_thread, &g_readyEvent}) { CloseHandle(*handle); *handle = nullptr; }
     RemoveClipImageFiles();   // the PNG files made for pictures dragged out
+    if (g_cLocale) _free_locale(g_cLocale);   // (no thread of the mod is left to use it)
+    g_cLocale = nullptr;
 }
 
 void Wh_ModSettingsChanged() { if (HWND wnd = g_wnd) PostMessageW(wnd, WM_APP_RELOAD, 0, 0); }
