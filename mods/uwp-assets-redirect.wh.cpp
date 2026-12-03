@@ -1066,17 +1066,16 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
             try {
 
                 winrt::Windows::Management::Deployment::PackageManager package_manager;
-                auto packages = package_manager.FindPackagesForUser(L"");
+                auto packages = package_manager.FindPackagesForUserWithPackageTypes(
+                    L"",
+                    winrt::Windows::Management::Deployment::PackageTypes::Main
+                );
 
                 std::error_code error_code;
 
                 for (const auto& package : packages) {
 
                     try {
-
-                        if (package.IsFramework() || package.IsResourcePackage()) {
-                            continue;
-                        }
 
                         winrt::hstring installed_path_hstr;
 
