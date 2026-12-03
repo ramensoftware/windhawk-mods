@@ -30,8 +30,8 @@ Windows 11 introduced the "Gallery" item in File Explorer's left navigation pane
 ## Features
 
 - **ExplorerPatcher & Native Windows 11 Ready:** Works reliably whether running standard Windows 11 or ExplorerPatcher with the classic ribbon.
-- **Robust COM Hook:** Intercepts `CShellBrowser::BrowseObject` at the symbol/vtable level — entirely independent of visual styling or DPI scaling.
-- **Asynchronous & Non-Blocking:** Launches commands on a dedicated worker thread via Win32 events (`g_launchEvent`), guaranteeing the Explorer UI thread never stalls.
+- **UI-Independent Interception:** Hooks Explorer navigation directly — completely independent of visual styling or DPI scaling.
+- **Asynchronous & Non-Blocking:** Launches the target app on a background thread, so Explorer never freezes.
 - **Fully Customizable:** Configure any target protocol (e.g. `ms-photos:`) or executable path with custom arguments in the mod settings.
 
 ## Settings
@@ -67,6 +67,7 @@ static std::atomic<PIDLIST_ABSOLUTE> g_targetPidl{nullptr};
 static std::atomic<bool> g_targetPidlFailed{false};
 static std::atomic<bool> g_explorerFrameHooked{false};
 static std::atomic<bool> g_unloading{false};
+static std::atomic<ULONGLONG> g_passThroughUntil{0};
 
 // ---- BrowseObject Original & Hook ----
 typedef HRESULT(STDMETHODCALLTYPE *BrowseObject_t)(void *pThis,
@@ -171,8 +172,9 @@ static DWORD WINAPI LaunchWorkerProc(LPVOID) {
 
                 // Fall back to the folder we just blocked, so Gallery isn't a dead entry.
                 if (PIDLIST_ABSOLUTE gallery = g_targetPidl.load(std::memory_order_acquire)) {
+                    g_passThroughUntil.store(GetTickCount64() + 5000, std::memory_order_release);
                     SHELLEXECUTEINFOW fallback = {sizeof(fallback)};
-                    fallback.fMask = SEE_MASK_IDLIST | SEE_MASK_FLAG_NO_UI;
+                    fallback.fMask = SEE_MASK_IDLIST | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
                     fallback.lpIDList = const_cast<void*>(static_cast<const void*>(gallery));
                     fallback.nShow = SW_SHOWNORMAL;
                     if (!ShellExecuteExW(&fallback)) {
@@ -229,7 +231,11 @@ static HRESULT STDMETHODCALLTYPE BrowseObject_Hook(void *pThis,
     PIDLIST_ABSOLUTE target = EnsureTargetPidl();
 
     if (target && ILIsEqual(reinterpret_cast<PCIDLIST_ABSOLUTE>(pidl), target)) {
-        
+        if (GetTickCount64() < g_passThroughUntil.load(std::memory_order_acquire)) {
+            // This is the window our own fallback just opened, so let it through.
+            return g_BrowseObject_Original(pThis, pidl, wFlags);
+        }
+
         Wh_Log(L"Intercepted Gallery navigation! Triggering async launch.");
         SetEvent(g_launchEvent);
 
