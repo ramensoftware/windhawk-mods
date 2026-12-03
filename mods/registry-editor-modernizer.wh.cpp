@@ -8,7 +8,7 @@
 // @author          crazyboyybs
 // @github          https://github.com/crazyboyybs
 // @include         regedit.exe
-// @compilerOptions -ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -lshell32 -lshlwapi -luuid -lgdiplus
+// @compilerOptions -ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
@@ -25,8 +25,10 @@ or dark mode and can use Mica and Fluent icons.
 | Mica, dark mode | Mica, light mode |
 
 It does not require Win32 Modernizer. When both are installed, Win32 Modernizer
-leaves the main window to this mod and keeps styling the dialogs Registry Editor
-opens (Find, Export, the About dialog and the Open/Save dialogs).
+1.0.5 or newer leaves the main window to this mod and keeps styling the dialogs
+Registry Editor opens (Find, Export, the About dialog and the Open/Save
+dialogs). Older Win32 UI Modernizer versions have their own Registry Editor
+section, so update it before using both.
 
 Mica requires Windows 11 22H2 or newer. Reopen Registry Editor after changing
 the icon option to refresh icons it already loaded.
@@ -55,9 +57,13 @@ though none of them is required:
 - NeutralSelection: false
   $name: Neutral selection colors
   $name:pt: Cores de selecao neutras
+  $description: Use neutral gray instead of the accent color for the selected rows of the key tree and the values list.
+  $description:pt: Usa cinza neutro em vez da cor de destaque nas linhas selecionadas da arvore de chaves e da lista de valores.
 - AccentGradients: false
   $name: Accent gradient fills
   $name:pt: Preenchimentos com gradiente de destaque
+  $description: Fill the selection indicators of the key tree and the values list with an accent gradient instead of a solid accent color.
+  $description:pt: Preenche os indicadores de selecao da arvore de chaves e da lista de valores com um gradiente de destaque em vez de uma cor solida.
 - FocusIndicator: modern
   $name: Focus indicator in the values list
   $name:pt: Indicador de foco na lista de valores
@@ -79,14 +85,12 @@ though none of them is required:
 #include <wincodec.h>
 #include <gdiplus.h>
 #include <wrl.h>
-#include <shlwapi.h>
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
-#include <cstdint>
-#include <cwctype>
 #include <cfloat>
+#include <cstdint>
 #include <functional>
 #include <list>
 #include <memory>
@@ -103,17 +107,13 @@ though none of them is required:
 #endif
 
 struct Settings {
-    bool RegeditSection = true;
     std::atomic_bool RgMicaBackdrop{false};
     std::atomic_bool RgGlyphIcons{false};
     std::atomic_bool NeutralSelection{false};
     std::atomic_bool AccentGradients{false};
-    bool CustomAccentColorSet = false;
-    COLORREF CustomAccentColor = 0;
 };
 static Settings g_settings;
 static std::atomic_bool g_darkModeActive{false};
-static std::atomic_bool g_darkModeExcluded{false};
 static std::atomic_bool g_systemDark{false};
 static constexpr wchar_t kOwnerProp[] = L"RegistryEditorModernizer.Owner";
 static constexpr wchar_t kCustomDrawProp[] = L"RegistryEditorModernizer.CustomDraw";
@@ -143,7 +143,6 @@ private:
 };
 
 static bool IsSystemDarkMode();
-static bool IsCurrentProcessRegedit();
 static void RgUpdateEnvironment();
 static void RgObserveWindow(HWND hwnd);
 static bool RgIsDarkMode();
@@ -239,28 +238,6 @@ static bool ReadAccentPalette(BYTE* palette, DWORD paletteSize)
     return false;
 }
 
-static void GenerateCustomPalette(COLORREF base, BYTE* palette)
-{
-    const BYTE bR = GetRValue(base), bG = GetGValue(base), bB = GetBValue(base);
-    auto lerp = [](BYTE a, BYTE b, float t) -> BYTE {
-        return (BYTE)(a + (b - a) * t);
-    };
-    auto set = [&](int off, BYTE tR, BYTE tG, BYTE tB, float t) {
-        palette[off] = lerp(bR, tR, t);
-        palette[off+1] = lerp(bG, tG, t);
-        palette[off+2] = lerp(bB, tB, t);
-        palette[off+3] = 0;
-    };
-    set(0,  255,255,255, 0.60f); // Light3
-    set(4,  255,255,255, 0.40f); // Light2
-    set(8,  255,255,255, 0.20f); // Light1
-    palette[12] = bR; palette[13] = bG; palette[14] = bB; palette[15] = 0; // Base
-    set(16, 0,0,0, 0.20f);      // Dark1
-    set(20, 0,0,0, 0.40f);      // Dark2
-    set(24, 0,0,0, 0.60f);      // Dark3
-    palette[28] = palette[29] = palette[30] = palette[31] = 0;
-}
-
 static std::mutex               g_accentPaletteMutex;
 static std::atomic<bool>        g_accentPaletteDirty{ true };
 static std::atomic<bool>        g_accentPaletteValid{ false };
@@ -277,10 +254,7 @@ static void AccentPaletteRefresh()
     if (!g_accentPaletteDirty.load(std::memory_order_relaxed)) return;
     BYTE palette[32] = {};
     bool valid = true;
-    if (g_settings.CustomAccentColorSet)
-        GenerateCustomPalette(g_settings.CustomAccentColor, palette);
-    else
-        valid = ReadAccentPalette(palette, sizeof(palette));
+    valid = ReadAccentPalette(palette, sizeof(palette));
     if (valid) {
         for (int i = 0; i < 8; i++) {
             g_accentPaletteColors[i].store(
@@ -661,90 +635,35 @@ static ID2D1Factory1* EnsureD2DFactory()
     {
         FPUGuard fpu; // D2D1CreateFactory may change FPU control word
         D2D1_FACTORY_OPTIONS options = {};
-        // MULTI_THREADED required: pill animation thread uses D2D from background thread
+        // MULTI_THREADED: the factory is shared by every thread's render cache.
         D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, options, &g_d2dFactory);
     }
     return g_d2dFactory;
 }
 
+// DWMWA_SYSTEMBACKDROP_TYPE arrived in Windows 11 22H2 (build 22621);
+// older systems keep the solid background.
+static bool RgSystemBackdropAvailable()
+{
+    static const bool available = [] {
+        using RtlGetVersion_t = LONG(WINAPI*)(PRTL_OSVERSIONINFOW);
+        const auto rtlGetVersion = reinterpret_cast<RtlGetVersion_t>(
+            GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+        RTL_OSVERSIONINFOW version = {sizeof(version)};
+        return rtlGetVersion && rtlGetVersion(&version) == 0 &&
+            version.dwBuildNumber >= 22621;
+    }();
+    return available;
+}
+
 static bool RgMicaActive()
 {
-    return g_settings.RegeditSection && g_settings.RgMicaBackdrop &&
+    return g_settings.RgMicaBackdrop &&
+        RgSystemBackdropAvailable() &&
         !g_roundedSelectionHighContrast.load(std::memory_order_acquire);
 }
 
 static void RgPaintScrollbarHeaderBand(HWND owner, HDC dc, const RECT& part);
-
-struct RoundedSelectionTileKey
-{
-    UINT slot = 0;
-    UINT dpi = 0;
-    uint64_t variant = 0;
-
-    bool operator==(const RoundedSelectionTileKey& other) const
-    {
-        return slot == other.slot && dpi == other.dpi &&
-            variant == other.variant;
-    }
-};
-
-struct RoundedSelectionTileKeyHash
-{
-    size_t operator()(const RoundedSelectionTileKey& key) const
-    {
-        size_t h = std::hash<uint64_t>{}(key.variant);
-        h ^= std::hash<UINT>{}(key.slot) + 0x9e3779b9u + (h << 6) + (h >> 2);
-        h ^= std::hash<UINT>{}(key.dpi) + 0x9e3779b9u + (h << 6) + (h >> 2);
-        return h;
-    }
-};
-
-struct RoundedSelectionTile
-{
-    HDC dc = nullptr;
-    HBITMAP bitmap = nullptr;
-    int size = 0;
-    int margin = 0;
-    uint64_t lastUse = 0;
-
-    RoundedSelectionTile() = default;
-    RoundedSelectionTile(const RoundedSelectionTile&) = delete;
-    RoundedSelectionTile& operator=(const RoundedSelectionTile&) = delete;
-
-    RoundedSelectionTile(RoundedSelectionTile&& other) noexcept
-    {
-        *this = std::move(other);
-    }
-
-    RoundedSelectionTile& operator=(RoundedSelectionTile&& other) noexcept
-    {
-        if (this != &other) {
-            Reset();
-            dc = std::exchange(other.dc, nullptr);
-            bitmap = std::exchange(other.bitmap, nullptr);
-            size = std::exchange(other.size, 0);
-            margin = std::exchange(other.margin, 0);
-            lastUse = std::exchange(other.lastUse, 0);
-        }
-        return *this;
-    }
-
-    ~RoundedSelectionTile()
-    {
-        Reset();
-    }
-
-    void Reset()
-    {
-        if (dc) { DeleteDC(dc); dc = nullptr; }
-        if (bitmap) { DeleteObject(bitmap); bitmap = nullptr; }
-        size = 0;
-        margin = 0;
-        lastUse = 0;
-    }
-};
-
-struct BlendScaleColumn { int xa, xb, wx; };
 
 static const CLSID kClsidWicImagingFactory = {
     0xcacaf262, 0x9370, 0x4615, {0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a}};
@@ -885,53 +804,6 @@ struct ShellTextRaster {
     ~ShellTextRaster() { Reset(); }
 };
 
-struct BackgroundSampleBuffer {
-    HDC dc = nullptr;
-    HBITMAP bitmap = nullptr;
-    HGDIOBJ previous = nullptr;
-    RGBQUAD* bits = nullptr;
-    LONG width = 0;
-
-    BackgroundSampleBuffer() = default;
-    BackgroundSampleBuffer(const BackgroundSampleBuffer&) = delete;
-    BackgroundSampleBuffer& operator=(const BackgroundSampleBuffer&) = delete;
-    ~BackgroundSampleBuffer() { Reset(); }
-
-    void Reset()
-    {
-        if (dc) {
-            SelectObject(dc, previous);
-            DeleteDC(dc);
-        }
-        if (bitmap) DeleteObject(bitmap);
-        dc = nullptr;
-        bitmap = nullptr;
-        previous = nullptr;
-        bits = nullptr;
-        width = 0;
-    }
-
-    bool Ensure(HDC reference, LONG neededWidth)
-    {
-        if (dc && neededWidth <= width)
-            return true;
-        Reset();
-        const LONG nextWidth = std::max<LONG>(neededWidth, 256);
-        BITMAPINFO info = {};
-        info.bmiHeader = {sizeof(BITMAPINFOHEADER), nextWidth, -2, 1, 32, BI_RGB};
-        void* nextBits = nullptr;
-        bitmap = CreateDIBSection(reference, &info, DIB_RGB_COLORS, &nextBits, nullptr, 0);
-        dc = bitmap ? CreateCompatibleDC(reference) : nullptr;
-        if (!dc) {
-            Reset();
-            return false;
-        }
-        previous = SelectObject(dc, bitmap);
-        bits = static_cast<RGBQUAD*>(nextBits);
-        width = nextWidth;
-        return true;
-    }
-};
 
 struct D2DThreadCache
 {
@@ -940,113 +812,22 @@ struct D2DThreadCache
     ID2D1RenderTarget* brushTarget = nullptr;
     // Thread-affine raster target and DIB; no HWND or paint coordinates.
     ShellTextRaster shellTextRaster;
-    BackgroundSampleBuffer backgroundSample;
 
-    // Named brush sets for paint functions that need several distinct
-    // brushes alive at once (not just the single generic one above). Held
-    // here -- instead of their own thread_local statics -- so a mod unload
-    // while some other thread is still alive doesn't leave that thread's
-    // eventual thread-exit cleanup pointing at a ComPtr destructor inside an
-    // already-unmapped module: FlsFree (see D2DThreadCachesClear) walks
-    // every thread's cache and releases it synchronously, right now, while
-    // the module is still loaded, rather than waiting on each thread's own
-    // exit timing. Same underlying class of bug as the "no global
-    // value-type std::thread" case in the Windhawk skill, just reached via
-    // thread_local destructor registration instead of an atexit table.
-    // Both are tied to `renderTarget`'s identity, so they're invalidated
-    // for free whenever CreateBoundD2DRenderTarget recreates a stale RT --
-    // Reset() below clears everything in this struct together.
-    ID2D1SolidColorBrush* rgDivPillBrush     = nullptr; // RegeditSection divider drag accent
+    // The splitter drag line's accent pill and outline. Held by this
+    // per-thread cache so mod unload releases them through FlsFree.
+    ID2D1SolidColorBrush* rgDivPillBrush     = nullptr;
     ID2D1SolidColorBrush* rgDivOutlineBrush  = nullptr;
-    // Edit-border focus/rest line clip mask (PaintControlBorder). Tied to
-    // renderTarget's identity the same way brush/brushTarget above are --
-    // an ID2D1Layer isn't valid across a render target it wasn't created
-    // from, and this cache is per-thread, so two threads painting at once
-    // never share the same layer or fight over Reset()/Attach().
-    ID2D1Layer* editBorderLineLayer = nullptr;
-    ID2D1RenderTarget* editBorderLineLayerRT = nullptr; // identity check only
-
-    // Animated Home glyph door cutout for HDC-backed render targets. The
-    // DComp device context owns its layer in PillDComp instead.
-    ID2D1Layer* homeDoorMaskLayer = nullptr;
-    ID2D1RenderTarget* homeDoorMaskLayerRT = nullptr; // identity check only
-
-    // Menu hover overlay brush (GetMenuHoverBrush), tied to the render
-    // target it was made from.
-    ID2D1SolidColorBrush* menuHoverBrush = nullptr;
-    ID2D1DCRenderTarget* menuHoverBrushRT = nullptr; // identity check only
-
-    // Heap state that would otherwise sit in a thread_local past unload.
-    // Not part of Reset(): unrelated to the render target.
-    std::wstring themeClassScratch;              // GetCachedThemeClass
-    std::vector<BlendScaleColumn> blendScaleColumns; // BlendRowsOverScaled
-
-    // Rounded ListView/TreeView tiles contain thread-affine memory DCs. Keep
-    // them in the same FLS-owned cache instead of sharing HDCs between
-    // Explorer UI threads. The bounded map can retain simultaneous DPI/theme
-    // variants without one monitor continuously evicting another's tile.
-    std::unordered_map<RoundedSelectionTileKey, RoundedSelectionTile,
-        RoundedSelectionTileKeyHash> roundedSelectionTiles;
-    uint32_t roundedSelectionGeneration = UINT32_MAX;
-    uint64_t roundedSelectionUseCounter = 0;
-
-    // Nav-pane pill slice and chevron render targets, with the pill's
-    // brushes. Per thread because every Explorer window paints on its own
-    // UI thread, and a DC render target can't be bound by one thread while
-    // another draws through it. Not part of Reset(): a paint that holds
-    // one of these may reach CreateBoundD2DRenderTarget midway.
-    ID2D1DCRenderTarget* pillRT = nullptr;
-    ID2D1DCRenderTarget* glyphRT = nullptr;
-    ID2D1SolidColorBrush* pillSliceBrush = nullptr;
-    ID2D1DCRenderTarget*  pillSliceBrushRT = nullptr;
-    D2D1_COLOR_F          pillSliceBrushClr = {};
-    ID2D1SolidColorBrush* pillSliceDropBrush = nullptr;
-    ID2D1DCRenderTarget*  pillSliceDropBrushRT = nullptr;
-    D2D1_COLOR_F          pillSliceDropBrushClr = {};
-    ID2D1GradientStopCollection* pillSliceGradStops = nullptr;
-    ID2D1LinearGradientBrush*    pillSliceGradBrush = nullptr;
-    ID2D1DCRenderTarget*         pillSliceGradRT = nullptr;
-    COLORREF                     pillSliceGradBaseClr = 0;
-    COLORREF                     pillSliceGradIndClr = 0;
-
-    void ReleasePillGlyph()
-    {
-        if (pillSliceBrush) { pillSliceBrush->Release(); pillSliceBrush = nullptr; }
-        pillSliceBrushRT = nullptr;
-        if (pillSliceDropBrush) { pillSliceDropBrush->Release(); pillSliceDropBrush = nullptr; }
-        pillSliceDropBrushRT = nullptr;
-        if (pillSliceGradBrush) { pillSliceGradBrush->Release(); pillSliceGradBrush = nullptr; }
-        if (pillSliceGradStops) { pillSliceGradStops->Release(); pillSliceGradStops = nullptr; }
-        pillSliceGradRT = nullptr;
-        if (pillRT) { pillRT->Release(); pillRT = nullptr; }
-        if (glyphRT) { glyphRT->Release(); glyphRT = nullptr; }
-    }
-
-    void ResetRoundedSelectionTiles()
-    {
-        roundedSelectionTiles.clear();
-        roundedSelectionGeneration = UINT32_MAX;
-        roundedSelectionUseCounter = 0;
-    }
 
     void Reset()
     {
-        ResetRoundedSelectionTiles();
         if (brush) { brush->Release(); brush = nullptr; }
         brushTarget = nullptr;
         if (renderTarget) { renderTarget->Release(); renderTarget = nullptr; }
-
         if (rgDivPillBrush)     { rgDivPillBrush->Release();     rgDivPillBrush = nullptr; }
         if (rgDivOutlineBrush)  { rgDivOutlineBrush->Release();  rgDivOutlineBrush = nullptr; }
-        if (editBorderLineLayer) { editBorderLineLayer->Release(); editBorderLineLayer = nullptr; }
-        editBorderLineLayerRT = nullptr;
-        if (homeDoorMaskLayer) { homeDoorMaskLayer->Release(); homeDoorMaskLayer = nullptr; }
-        homeDoorMaskLayerRT = nullptr;
-        if (menuHoverBrush) { menuHoverBrush->Release(); menuHoverBrush = nullptr; }
-        menuHoverBrushRT = nullptr;
     }
 
-    ~D2DThreadCache() { Reset(); ReleasePillGlyph(); }
+    ~D2DThreadCache() { Reset(); }
 };
 
 static std::atomic<DWORD> g_d2dThreadCacheFls{FLS_OUT_OF_INDEXES};
@@ -1122,8 +903,8 @@ static bool D2DThreadCachesClear()
     // elsewhere, so a failure here means real process-state corruption, not a
     // transient condition a retry (bounded or not) would clear. Deliberately
     // does not hold a module reference or pin the module on failure either:
-    // per m417z (Windhawk's author), Windhawk expects the module to actually
-    // unload once Wh_ModUninit returns, and both a leaked LoadLibrary/
+    // Windhawk expects the module to actually unload once Wh_ModUninit
+    // returns, and both a leaked LoadLibrary/
     // GetModuleHandleEx reference and an explicit pin equally violate that --
     // the module never truly unloading is the same problem either way, just
     // via a "supported" mechanism instead of an unsupported one. If this ever
@@ -1221,23 +1002,8 @@ static ID2D1SolidColorBrush* GetCachedSolidBrush(ID2D1RenderTarget* rt, const D2
 static const DOUBLE PILL_LISTVIEW_SCALE_DUR   = 0.167;
 static const DOUBLE PILL_LISTVIEW_OPACITY_DUR = 0.083;
 
+// The start of a list pill transition (PillSampleListViewIndicator).
 struct PillTransitionSnapshot {
-    UINT_PTR generation = 0;
-    DOUBLE startTime = 0.0;
-    LPARAM prevItem = 0;
-    LPARAM curItem = 0;
-    int prevTop = 0;
-    int curTop = 0;
-    int itemH = 32;
-    int style = 1;
-    int blindKind = 0;
-    int prevIndentPx = 0;
-    int curIndentPx = 0;
-    float scale = 1.0f;
-    bool useGradient = false;
-    bool noClip = false;
-    bool useDComp = false;
-    bool deferDCompPreparation = false;
     DOUBLE holdDuration = 0.0;
     float outgoingScale = 1.0f;
     float outgoingStartOpacity = 1.0f;
@@ -2073,48 +1839,6 @@ static bool ResolveDesktopTextFontMetricsLocked(IDWriteFactory* factory)
 
     return false;
 }
-
-static bool GetCurrent32BppDib(HDC hdc, DIBSECTION* dib)
-{
-    if (!dib)
-        return false;
-
-    HBITMAP bitmap = static_cast<HBITMAP>(GetCurrentObject(hdc, OBJ_BITMAP));
-    *dib = {};
-    return bitmap && GetObjectW(bitmap, sizeof(*dib), dib) == sizeof(*dib) &&
-        dib->dsBm.bmBits && dib->dsBm.bmBitsPixel == 32 &&
-        dib->dsBm.bmWidth > 0 && std::abs(dib->dsBm.bmHeight) > 0 &&
-        dib->dsBm.bmWidthBytes >= dib->dsBm.bmWidth * 4;
-}
-
-static void PrepareCurrentDibShadowMask(HDC hdc, BYTE opacity)
-{
-    DIBSECTION dib = {};
-    if (!GetCurrent32BppDib(hdc, &dib))
-        return;
-
-    const LONG width = dib.dsBm.bmWidth;
-    const LONG height = std::abs(dib.dsBm.bmHeight);
-    auto* row = static_cast<BYTE*>(dib.dsBm.bmBits);
-    for (LONG y = 0; y < height; ++y) {
-        auto* pixels = reinterpret_cast<UINT32*>(row);
-        for (LONG x = 0; x < width; ++x) {
-            const UINT32 pixel = pixels[x];
-            const UINT32 b = ((pixel & 0xFFu) * opacity + 127u) / 255u;
-            const UINT32 g = (((pixel >> 8) & 0xFFu) * opacity + 127u) / 255u;
-            const UINT32 r = (((pixel >> 16) & 0xFFu) * opacity + 127u) / 255u;
-            pixels[x] = b | (g << 8) | (r << 16);
-        }
-        row += dib.dsBm.bmWidthBytes;
-    }
-}
-
-struct DesktopShadowTextContext {
-    unsigned drawTextPass = 0;
-    BYTE shadowMaskOpacity = 255;
-};
-
-static thread_local DesktopShadowTextContext* g_desktopShadowTextContext = nullptr;
 
 struct ShellTextExtPlacement {
     int x;
@@ -3113,9 +2837,6 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
         return false;
 
     *result = std::max(1, static_cast<int>(std::ceil(metrics.height)));
-    if (pass == 1 && g_desktopShadowTextContext)
-        PrepareCurrentDibShadowMask(hdc,
-            g_desktopShadowTextContext->shadowMaskOpacity);
     return true;
 }
 
@@ -3276,12 +2997,15 @@ struct UAHMENUPOPUPMETRICS { DWORD rgcx[4]; DWORD fUpdateMaxWidths : 2; };
 struct UAHMENUITEM { int iPosition; UAHMENUITEMMETRICS umim; UAHMENUPOPUPMETRICS umpm; };
 struct UAHDRAWMENUITEM { DRAWITEMSTRUCT dis; UAHMENU um; UAHMENUITEM umi; };
 
-static const wchar_t* PROP_RG_TV_HASLINES_ORIG = L"WH_MW_RGTV_HASLINES";
-static const wchar_t* PROP_RG_TV_FULLROWSELECT_ORIG = L"WH_MW_RGTV_FULLROWSELECT";
+// The extended style bits this mod sets, as they were (+ 1).
+static constexpr wchar_t kRgTreeExStyleProp[] = L"RegistryEditorModernizer.TreeExStyle";
+static constexpr wchar_t kRgListExStyleProp[] = L"RegistryEditorModernizer.ListExStyle";
+static const wchar_t* PROP_RG_TV_HASLINES_ORIG = L"RegistryEditorModernizer.TreeHasLines";
+static const wchar_t* PROP_RG_TV_FULLROWSELECT_ORIG = L"RegistryEditorModernizer.TreeFullRowSelect";
 
-static const wchar_t* PROP_RG_REBAR_BORDER_ORIG = L"WH_MW_RGRB_BORDER";
-static const wchar_t* PROP_RG_REBAR_BANDBORDERS_ORIG = L"WH_MW_RGRB_BANDBORDERS";
-static const wchar_t* PROP_RG_REBAR_NODIVIDER_ORIG = L"WH_MW_RGRB_NODIVIDER";
+static const wchar_t* PROP_RG_REBAR_BORDER_ORIG = L"RegistryEditorModernizer.ChromeBorder";
+static const wchar_t* PROP_RG_REBAR_BANDBORDERS_ORIG = L"RegistryEditorModernizer.ChromeBandBorders";
+static const wchar_t* PROP_RG_REBAR_NODIVIDER_ORIG = L"RegistryEditorModernizer.ChromeNoDivider";
 
 static void RgGlyphIconClearCache();
 
@@ -3345,11 +3069,8 @@ static float NavHoverFadeProgress(
 {
     if (!state.hotItem)
         return 0.f;
-    // Hold applies only while actually fading out -- the nav pane never
-    // reaches this function with fadingOut true (its own fade-out reads
-    // through the dedicated outItem/NavHoverFadeOutProgress pair instead),
-    // so this only ever matters for Regedit's rg_hoverFade, the sole
-    // remaining caller that reuses this same field for both directions.
+    // Hold applies only while actually fading out: rg_hoverFade reuses this
+    // same field for both directions.
     return NavFadeCurveProgress(state.startTime, now, state.fadingOut,
         state.fadingOut ? kNavHoverFadeOutHoldSeconds : 0.0);
 }
@@ -3543,7 +3264,7 @@ static bool IsTreeItemPressed(HWND hwnd, LPCRECT itemRect)
             return false;
         }
 
-        // Explorer's TreeView consumes button-up inside its modal
+        // The TreeView consumes button-up inside its modal
         // WM_LBUTTONDOWN tracking loop and repaints selection before that
         // outer message returns. Keep the original item pressed across this
         // intermediate repaint so selected never flashes between the native
@@ -3854,7 +3575,9 @@ static bool RoundedHdcAddPath(Gdiplus::GraphicsPath& path,
     return path.GetLastStatus() == Gdiplus::Ok;
 }
 
-static constexpr LPCWSTR kAppliedThemeProp = L"Win32UIModernizer.AppliedTheme";
+// The theme this mod last set on a window (GetKnownThemeSignature), so a
+// reapply skips the WM_THEMECHANGED when it is already in place.
+static constexpr LPCWSTR kAppliedThemeProp = L"RegistryEditorModernizer.AppliedTheme";
 
 static int GetKnownThemeId(LPCWSTR pszSubAppName)
 {
@@ -3889,6 +3612,18 @@ static bool IsKnownWindowThemeApplied(HWND hwnd, LPCWSTR pszSubAppName, LPCWSTR 
     return sig && (UINT_PTR)GetPropW(hwnd, kAppliedThemeProp) == sig;
 }
 
+// SetWindowTheme with the record above; true when the theme changed.
+static bool RgSetWindowThemeRecorded(HWND hwnd, LPCWSTR theme)
+{
+    const bool changed = !IsKnownWindowThemeApplied(hwnd, theme, nullptr);
+    SetWindowTheme(hwnd, theme, nullptr);
+    if (const UINT_PTR sig = GetKnownThemeSignature(theme, nullptr))
+        SetPropW(hwnd, kAppliedThemeProp, reinterpret_cast<HANDLE>(sig));
+    else
+        RemovePropW(hwnd, kAppliedThemeProp);
+    return changed;
+}
+
 static LONG NativeDrawTextWidth(HDC hdc, LPCWSTR text, int length)
 {
     if (length <= 0)
@@ -3904,7 +3639,7 @@ static bool RgListTextDWrite(HDC hdc, LPCWSTR text, INT count, LPRECT rect,
     UINT format, INT* result);
 
 // ============================================================================
-// Registry Editor modernization (RegeditSection)
+// Registry Editor modernization
 // ============================================================================
 // TryApplyToWindow_Regedit() styles each control (TV/LV/Header/Search) via a
 // dedicated subclass, installed on window creation. TreeView rendering uses
@@ -3913,31 +3648,11 @@ static bool RgListTextDWrite(HDC hdc, LPCWSTR text, INT count, LPRECT rect,
 // BitBlt.
 // ============================================================================
 
-static bool IsCurrentProcessRegedit()
-{
-    static std::atomic<int> cached{ -1 };
-    int val = cached.load(std::memory_order_relaxed);
-    if (val == -1)
-    {
-        wchar_t path[MAX_PATH] = {};
-        GetModuleFileNameW(nullptr, path, MAX_PATH);
-        wchar_t* name = wcsrchr(path, L'\\');
-        val = (name && _wcsicmp(name + 1, L"regedit.exe") == 0) ? 1 : 0;
-        cached.store(val, std::memory_order_relaxed);
-    }
-    return val == 1;
-}
-
-// Whole-subsystem gate for every dark/light decision below. Regedit is
-// always a single top-level process, so exclusion here always means "this
-// process" -- no per-hwnd/file-picker narrowing needed like the shared
-// hooks elsewhere. RegeditSection has its own complete light-mode
-// rendering at every call site, so this safely routes an excluded
-// regedit.exe through it instead of leaving anything half-applied.
+// Every dark/light decision below: Windows' app mode, light under a contrast
+// theme, which brings its own colors.
 static bool RgIsDarkMode()
 {
-    // A contrast theme brings its own colors, as ShouldCustomDarkModeBeActive.
-    return !g_darkModeExcluded.load(std::memory_order_acquire) && IsSystemDarkMode() &&
+    return IsSystemDarkMode() &&
         !g_roundedSelectionHighContrast.load(std::memory_order_acquire);
 }
 
@@ -4067,15 +3782,10 @@ static std::atomic<bool> rg_unloading{ false };
 // ---------------------------------------------------------------------------
 // Regedit tree hover fade (UI-thread only, no lock)
 // ---------------------------------------------------------------------------
-// Mirrors NavHoverFadeState's design exactly -- same struct type and fade
-// curve/constants (kNavHoverFadeDurationSeconds, kNavHoverFadeTimerIntervalMs,
-// NavHoverFadeProgress, all pure functions with no hidden state) -- but stored
-// as a plain global instead of a window prop.
-// NavHoverFadeGetState's GetPropW-based lookup elsewhere (DrawRoundedItemBg's
-// isNavPaneTree) treats that prop's mere presence on a window as "this is
-// the nav pane", so this must never touch that storage. A plain global is
-// also simpler here: regedit has exactly one tree (rg_hwndTV), unlike
-// Explorer's multiple nav panes across windows.
+// NavHoverFadeState with its fade curve and constants
+// (kNavHoverFadeDurationSeconds, kNavHoverFadeTimerIntervalMs,
+// NavHoverFadeProgress, all pure functions with no hidden state), stored as
+// a plain global: regedit has exactly one tree (rg_hwndTV).
 static NavHoverFadeState rg_hoverFade;
 
 static bool RgHoverFadeGetPaintRect(
@@ -4104,8 +3814,7 @@ static void RgHoverFadeClear(HWND hwnd, bool invalidate)
 
 static bool RgHoverFadeEnabled()
 {
-    return !rg_unloading.load(std::memory_order_acquire) &&
-        g_settings.RegeditSection;
+    return !rg_unloading.load(std::memory_order_acquire);
 }
 
 // Fades in on hover and out on leave, same bidirectional curve as
@@ -4612,7 +4321,7 @@ static UINT RgPrepareValuesListLabel(LPCWSTR& text, int& count, UINT flags,
 static bool RgListTextDWrite(HDC hdc, LPCWSTR text, INT count, LPRECT rect,
     UINT format, INT* result)
 {
-    if (!g_settings.RegeditSection || GetBkMode(hdc) != TRANSPARENT)
+    if (GetBkMode(hdc) != TRANSPARENT)
         return false;
     return DrawShellItemTextDWrite(
         hdc, text, count, rect, format, 2, result, 0, 0.0f,
@@ -4635,6 +4344,7 @@ static HBRUSH rg_searchBkBrush  = nullptr;
 static HBRUSH rg_searchHotBrush = nullptr;
 static HBRUSH rg_searchFocusBrush = nullptr;
 static HFONT  rg_searchTextFont = nullptr;
+static UINT   rg_searchTextFontDpi = 0;
 
 static RgSearchState RgSearchCurrentState()
 {
@@ -4655,15 +4365,6 @@ static HBRUSH rg_hdrLtBkBrush   = nullptr;
 static bool   rg_colorResourcesDark = false;
 static bool   rg_colorResourcesMica = false;
 
-// GDI+ resources for the search edit overlay. The actual Edit clipping still
-// uses SetWindowRgn; GDI+ is only for the anti-aliased visual stroke/focus line.
-struct RgGdipCache {
-    ULONG_PTR token = 0;
-    bool startupAttempted = false;
-    bool ready = false;
-};
-static RgGdipCache rg_gdip;
-static std::mutex rg_gdipMutex;
 
 // Context menu dark mode resources
 static HBRUSH rg_menuBkBrush   = nullptr;
@@ -4675,6 +4376,17 @@ static HMODULE rg_hUxtheme     = nullptr;
 // Win32UIModernizer.NavHoverFadeReset.
 static std::atomic<UINT> g_rgRefreshColorsMessage{0};
 static std::atomic<UINT> g_rgResetDividerMessage{0};
+
+// One BufferedPaintInit for the themed text composited on the main window's
+// thread (RgCompositeThemeText), instead of one per label: released there by
+// the ResetDivider message at unload, or when the window goes away.
+static std::atomic<bool> rg_bufferedPaintHeld{false};
+
+static void RgReleaseBufferedPaint()
+{
+    if (rg_bufferedPaintHeld.exchange(false, std::memory_order_acq_rel))
+        BufferedPaintUnInit();
+}
 static UINT g_rgListRowsMessage;
 static bool g_rgListDrawEnabled;
 static std::atomic_bool g_rgHideListFocus;
@@ -4698,6 +4410,7 @@ static decltype(&SetMenuInfo) rg_SetMenuInfo_orig = nullptr;
 using RgSHDefExtractIconW_t =
     HRESULT(WINAPI*)(PCWSTR, int, UINT, HICON*, HICON*, UINT);
 static RgSHDefExtractIconW_t rg_SHDefExtractIconW_orig = nullptr;
+static HMODULE rg_hShell32 = nullptr;
 static bool RgGlyphIconShouldReplace(PCWSTR pszIconFile, int iIndex, UINT* outId);
 static HICON RgGlyphIconGetForLoad(UINT id, int size, bool dark, COLORREF accent, bool useAccent);
 static bool RgThisPcAccentIconDraw(HDC hdc, int x, int y, int cx, int cy,
@@ -4752,36 +4465,6 @@ static D2D1_COLOR_F RgBlendAccent(COLORREF accent, float opacity)
              base + (ab - base) * opacity, 1.0f };
 }
 
-static bool RgEnsureGdipLocked()
-{
-    if (rg_gdip.ready)
-        return true;
-    if (rg_gdip.startupAttempted ||
-        g_gdipUnloading.load(std::memory_order_acquire))
-        return false;
-
-    rg_gdip.startupAttempted = true;
-    Gdiplus::GdiplusStartupInput input;
-    if (Gdiplus::GdiplusStartup(&rg_gdip.token, &input, nullptr) !=
-        Gdiplus::Ok) {
-        rg_gdip.token = 0;
-        return false;
-    }
-
-    rg_gdip.ready = true;
-    return true;
-}
-
-static void RgClearGdipLocked()
-{
-    if (rg_gdip.token) {
-        Gdiplus::GdiplusShutdown(rg_gdip.token);
-        rg_gdip.token = 0;
-    }
-    rg_gdip.ready = false;
-    rg_gdip.startupAttempted = false;
-}
-
 static Gdiplus::Color RgGdipColor(COLORREF color, BYTE alpha = 255)
 {
     return Gdiplus::Color(alpha, GetRValue(color), GetGValue(color),
@@ -4798,7 +4481,7 @@ static COLORREF RgListBackground(bool dark)
 
 // Mica behind the whole window, the frame extended over the client so the
 // black tree and menu bar reveal it; reverted when the mode goes away.
-static constexpr wchar_t kRgMicaAppliedProp[] = L"Win32UIModernizer.RgMica";
+static constexpr wchar_t kRgMicaAppliedProp[] = L"RegistryEditorModernizer.Mica";
 
 static void RgApplyBackdrop(HWND main, bool mica)
 {
@@ -5067,10 +4750,6 @@ static void RgAddRoundedRect(Gdiplus::GraphicsPath& path,
 // ---------------------------------------------------------------------------
 static WINBOOL WINAPI RgSetMenuInfo_Hook(HMENU hMenu, LPCMENUINFO lpInfo)
 {
-    // Only intercept in regedit when section is enabled
-    if (!g_settings.RegeditSection || !IsCurrentProcessRegedit())
-        return rg_SetMenuInfo_orig(hMenu, lpInfo);
-
     const bool dark = RgIsDarkMode();
     if (!dark)
         return rg_SetMenuInfo_orig(hMenu, lpInfo);
@@ -5101,8 +4780,7 @@ static WINBOOL WINAPI RgReleaseCapture_Hook()
         RgDividerStateGuard stateGuard;
         const DWORD activeThread =
             rg_dividerActiveThread.load(std::memory_order_acquire);
-        if (g_settings.RegeditSection && IsCurrentProcessRegedit() &&
-            activeThread == GetCurrentThreadId() &&
+        if (activeThread == GetCurrentThreadId() &&
             rg_dividerActiveMain.load(std::memory_order_acquire)) {
             rg_dividerDragEnding.store(true, std::memory_order_release);
         }
@@ -5383,8 +5061,7 @@ static WINBOOL RgDividerFallbackToNative(
 
 static WINBOOL WINAPI RgPatBlt_Hook(HDC hdc, int x, int y, int w, int h, DWORD rop)
 {
-    if (rop != PATINVERT || !g_settings.RegeditSection ||
-        !IsCurrentProcessRegedit() || !rg_ReleaseCapture_orig) {
+    if (rop != PATINVERT || !rg_ReleaseCapture_orig) {
         return rg_PatBlt_orig(hdc, x, y, w, h, rop);
     }
 
@@ -5622,12 +5299,11 @@ static void RgPaintSearchOverlay(HWND hwnd, HDC paintHdc, int w, int h, RgSearch
         WinUI::FlattenOver(WinUI::ControlStrokeColorDefault(dark), fill);
     bool gdipOverlayDrawn = false;
     {
-        std::lock_guard<std::mutex> lock(rg_gdipMutex);
-        if (RgEnsureGdipLocked()) {
-            // DOCUMENTED EXCEPTION: this regedit search overlay is a tiny
-            // post-paint stroke over an existing Edit HDC. GDI+ avoids the
-            // aliased GDI RoundRect edge without the setup cost of a one-off
-            // D2D DC render target.
+        RoundedHdcGdipDrawLock gdip;
+        if (gdip) {
+            // A tiny post-paint stroke over the Edit's own HDC: GDI+ avoids
+            // the aliased GDI RoundRect edge without the setup cost of a
+            // one-off D2D DC render target.
             Gdiplus::Graphics graphics(paintHdc);
             graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
             graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
@@ -5645,11 +5321,7 @@ static void RgPaintSearchOverlay(HWND hwnd, HDC paintHdc, int w, int h, RgSearch
             // PaintControlBorder's Edit-field underline.
             graphics.SetClip(&borderPath, Gdiplus::CombineModeReplace);
             if (focused) {
-                // GetAccentFromPalette(dark ? ...) directly, not
-                // GetAccentIndicator() -- that cache derives dark/light
-                // from IsSystemDarkMode() alone, with no exclusion
-                // awareness. dark here is already RgIsDarkMode(),
-                // correctly exclusion-aware.
+                // The accent for RgIsDarkMode()'s mode.
                 const COLORREF ac = GetAccentFillDefault(dark);
                 const Gdiplus::RectF lineRect(
                     0.0f, (Gdiplus::REAL)h - accentLineH, (Gdiplus::REAL)w,
@@ -6154,6 +5826,7 @@ static LRESULT CALLBACK RgMainSubclassProc(
     if (const UINT resetDividerMsg = g_rgResetDividerMessage.load(std::memory_order_acquire);
         resetDividerMsg && msg == resetDividerMsg) {
         RgDividerResetOnMainThread(hwnd);
+        RgReleaseBufferedPaint();
         return 0;
     }
 
@@ -6174,11 +5847,7 @@ static LRESULT CALLBACK RgMainSubclassProc(
     // GetMenuBarInfo returns screen coords; convert via GetWindowRect offset.
     case 0x0091: // WM_UAHDRAWMENU
     {
-        // Per-window, not IsSystemDarkMode -- matches UAHWndProc's own check
-        // for the same message elsewhere in the file. This mod can force
-        // regedit dark independent of the OS-wide setting, and the raw
-        // system check disagreed with that, leaving a light menu bar in an
-        // otherwise-dark regedit window (or vice versa).
+        // The mode the rest of the window paints in (RgIsDarkMode).
         const bool dark = IsHwndDarkMode(hwnd);
         // Fixed per-window colors, not the hooked GetSysColor, which follows
         // the global mode. Light is WinUI's SolidBackgroundFillColorBase;
@@ -6310,8 +5979,7 @@ static LRESULT CALLBACK RgMainSubclassProc(
             RedrawWindow(hwnd, nullptr, nullptr,
                 RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
         }
-        // Regedit has no dedicated broadcast-listener window like Explorer's
-        // ThemeMsgWndProc, so re-check the animations-enabled setting here.
+        // The animations setting can change with any WM_SETTINGCHANGE.
         if (msg == WM_SETTINGCHANGE) g_animEnabled = -1;
         break;
 
@@ -6502,9 +6170,8 @@ static LRESULT CALLBACK RgMainSubclassProc(
             const HTREEITEM deletedItem = nmt->itemOld.hItem;
             rg_tvAnims.erase(deletedItem);
             TreePressedHoldInvalidateItem(tv, deletedItem);
-            // Same dangling-HTREEITEM hazard NavHoverFadeInvalidateItem
-            // guards against for the nav pane: comctl32 frees the item's
-            // backing storage on delete, so rg_hoverFade must drop it
+            // comctl32 frees the item's backing storage on delete, so
+            // rg_hoverFade must drop it
             // immediately rather than holding it across the fade's ~140ms
             // window (or the next timer tick's TreeView_GetItemRect call).
             if (rg_hoverFade.hotItem == deletedItem)
@@ -6560,11 +6227,9 @@ static LRESULT CALLBACK RgMainSubclassProc(
 
             const bool selected = (cd->uItemState & CDIS_SELECTED) != 0;
             // Native CDIS_HOT never arrives here -- comctl32 only computes a
-            // hotItem with TVS_TRACKSELECT set, which regedit's tree
-            // deliberately never gets (see ApplyTreeRuntimeSettings's
-            // IsCurrentProcessRegedit exclusion). Hover is tracked
-            // independently instead -- see RgHoverFade* above -- with its
-            // own fade-in, same curve as NavHoverFadeState.
+            // hotItem with TVS_TRACKSELECT set, which regedit's tree doesn't
+            // have. Hover is tracked independently instead -- see
+            // RgHoverFade* above -- with its own fade-in.
             const bool hot = !rg_hoverFade.fadingOut && rg_hoverFade.hotItem == hItem;
             const bool hoverFill = !selected && rg_hoverFade.hotItem == hItem;
             const float hoverProgress = hoverFill
@@ -6768,10 +6433,8 @@ static LRESULT CALLBACK RgMainSubclassProc(
                     // pointing right" ChevronRightSmall shape, rotated by
                     // `angle` -- 0=closed, 90=open, or interpolated
                     // mid-animation -- same rotate-one-shape technique the
-                    // hand-drawn lines below already used, and the same
-                    // shared glyph helper Explorer's DrawChevronGlyph and
-                    // the group-header chevron use). Hand-drawn lines only
-                    // if no icon font is installed at all.
+                    // hand-drawn lines below already used). Hand-drawn
+                    // lines only if no icon font is installed at all.
                     if (hasChildren) {
                         float angle = 0.f;
                         auto it = rg_tvAnims.find(hItem);
@@ -6877,7 +6540,7 @@ static LRESULT CALLBACK RgMainSubclassProc(
                 }
                 // The root has no selected-image slot; its existing HICON
                 // cache holds the handle and locks it throughout the draw.
-                if (!drewGlyphIcon && sel && g_settings.RegeditSection && g_settings.RgGlyphIcons &&
+                if (!drewGlyphIcon && sel && g_settings.RgGlyphIcons &&
                     hItem == TreeView_GetRoot(tv)) {
                     int glyphCx = iconW, glyphCy = iconH;
                     ImageList_GetIconSize(himl, &glyphCx, &glyphCy);
@@ -7011,6 +6674,7 @@ static LRESULT CALLBACK RgMainSubclassProc(
         rg_tvLastTick = 0;
         RgResetPillAnimationState();
         RgDividerResetTrackingThreadSafe();
+        RgReleaseBufferedPaint();
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, RgMainSubclassProc);
         rg_hwndMain.store(nullptr, std::memory_order_release);
         rg_hwndTV.store(nullptr, std::memory_order_release);
@@ -7465,6 +7129,38 @@ static LRESULT CALLBACK RgHdrSubclassProc(
 // ---------------------------------------------------------------------------
 // Subclass: address bar Edit (regedit)
 // ---------------------------------------------------------------------------
+// The address bar's font at its window's DPI and the text margin past the
+// magnifier, again after a DPI change. EM_SETMARGINS must follow WM_SETFONT,
+// which resets the edit's margins.
+static void RgApplySearchFont(HWND hwnd)
+{
+    const UINT dpi = GetDpiForWindow(hwnd);
+    HFONT previous = nullptr;
+    if (!rg_searchTextFont || rg_searchTextFontDpi != dpi) {
+        // ControlContentThemeFontSize, the TextBox's 14 px.
+        const int fontPx = MulDiv(14, (int)dpi, 96);
+        if (HFONT font = CreateFontW(
+                -fontPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
+                L"Segoe UI Variable Text")) {
+            previous = rg_searchTextFont;
+            rg_searchTextFont = font;
+            rg_searchTextFontDpi = dpi;
+        }
+    }
+    if (rg_searchTextFont)
+        SendMessage(hwnd, WM_SETFONT, (WPARAM)rg_searchTextFont, TRUE);
+    if (previous)
+        DeleteObject(previous);
+
+    // Left padding reserves room for the magnifying-glass icon drawn by
+    // RgDrawSearchOverlay, so typed text starts after it instead of behind it.
+    const int leftMargin = MulDiv(
+        kRgSearchIconLeftPad + kRgSearchIconSize + kRgSearchIconGap, (int)dpi, 96);
+    SendMessage(hwnd, EM_SETMARGINS, EC_LEFTMARGIN, MAKELPARAM(leftMargin, 0));
+}
+
 static LRESULT CALLBACK RgSearchSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR /*dwRefData*/)
 {
@@ -7475,6 +7171,28 @@ static LRESULT CALLBACK RgSearchSubclassProc(
     };
 
     switch (msg) {
+    case WM_DPICHANGED_AFTERPARENT: {
+        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        if (!rg_unloading.load(std::memory_order_acquire)) {
+            RgApplySearchFont(hwnd);
+            RgRepositionSearch(rg_hwndMain.load(), hwnd);
+            RgUpdateSearchRegion(hwnd);
+        }
+        return result;
+    }
+    case WM_SETFONT:
+        // Registry Editor's own font (its DPI handling sets one) would reset
+        // the size and the margin past the magnifier.
+        if (!rg_unloading.load(std::memory_order_acquire) && rg_searchTextFont &&
+                reinterpret_cast<HFONT>(wp) != rg_searchTextFont) {
+            const LRESULT result = DefSubclassProc(hwnd, msg,
+                reinterpret_cast<WPARAM>(rg_searchTextFont), lp);
+            const UINT dpi = GetDpiForWindow(hwnd);
+            SendMessage(hwnd, EM_SETMARGINS, EC_LEFTMARGIN, MAKELPARAM(MulDiv(
+                kRgSearchIconLeftPad + kRgSearchIconSize + kRgSearchIconGap, (int)dpi, 96), 0));
+            return result;
+        }
+        break;
     case WM_WINDOWPOSCHANGING: {
         auto* pos = reinterpret_cast<WINDOWPOS*>(lp);
         const bool moving = !(pos->flags & SWP_NOMOVE);
@@ -7582,7 +7300,7 @@ static LRESULT CALLBACK RgSearchSubclassProc(
 // ---------------------------------------------------------------------------
 // The edge bits RgRemoveBorderStyles took off a window, for RgUninit:
 // the extended-style bits it removed, plus kRgRemovedWsBorder for WS_BORDER.
-static constexpr wchar_t kPropRgRemovedBorders[] = L"Win32UIModernizer.RgRemovedBorders";
+static constexpr wchar_t kPropRgRemovedBorders[] = L"RegistryEditorModernizer.RemovedBorders";
 static constexpr LONG_PTR kRgRemovedWsBorder = 0x40000000;
 
 static void RgRemoveBorderStyles(HWND hwnd)
@@ -7632,6 +7350,13 @@ static void RgRestoreBorderStyles(HWND hwnd)
         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
+// The dark frame's border color, the default one in light mode.
+static void RgApplyBorderColor(HWND hwnd, bool dark)
+{
+    const COLORREF borderClr = dark ? RGB(32, 32, 32) : 0xFFFFFFFF; // DWMWA_COLOR_DEFAULT
+    DwmSetWindowAttribute(hwnd, 34 /*DWMWA_BORDER_COLOR*/, &borderClr, sizeof(borderClr));
+}
+
 static void RgApplyMainStyle(HWND hwnd)
 {
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, RgMainSubclassProc, 0))
@@ -7642,10 +7367,7 @@ static void RgApplyMainStyle(HWND hwnd)
     BOOL darkAttr = dark ? TRUE : FALSE;
     DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &darkAttr, sizeof(darkAttr));
 
-    if (dark) {
-        COLORREF borderClr = RGB(32, 32, 32);
-        DwmSetWindowAttribute(hwnd, 34 /*DWMWA_BORDER_COLOR*/, &borderClr, sizeof(borderClr));
-    }
+    RgApplyBorderColor(hwnd, dark);
 
     if (dark && g_cbdAllowDark) g_cbdAllowDark(hwnd, true);
 
@@ -7665,7 +7387,7 @@ static void RgApplyMainStyle(HWND hwnd)
 
 }
 
-// Defined later in the file, alongside their Explorer-context call sites.
+// Defined later in the file.
 static void TreeRuntimeSaveAndSetStyleBit(
     HWND hwnd, const wchar_t* prop, LONG bit, bool enabled);
 static void TreeRuntimeRestoreStyleBit(HWND hwnd, const wchar_t* prop, LONG bit);
@@ -7684,9 +7406,7 @@ static void RgApplyTreeViewStyle(HWND hwnd)
     // DarkMode_Explorer makes scrollbars dark. Safe because CDRF_SKIPDEFAULT
     // overrides all item painting — the theme only affects scrollbars/NC area.
     if (dark) {
-        const bool themeChanged = !IsKnownWindowThemeApplied(hwnd, L"DarkMode_Explorer", nullptr);
-        SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr);
-        if (themeChanged) {
+        if (RgSetWindowThemeRecorded(hwnd, L"DarkMode_Explorer")) {
             SendMessage(hwnd, WM_THEMECHANGED, 0, 0);
             // Force immediate NC repaint so the gripper/scrollbar picks up
             // the dark theme before the first visible frame
@@ -7702,6 +7422,9 @@ static void RgApplyTreeViewStyle(HWND hwnd)
     TreeView_SetTextColor(hwnd, dark ? kRgDkTVText : kRgLtTVText);
 
     // Double-buffer eliminates horizontal scroll artifacts
+    if (!GetPropW(hwnd, kRgTreeExStyleProp))
+        SetPropW(hwnd, kRgTreeExStyleProp, reinterpret_cast<HANDLE>(static_cast<INT_PTR>(
+            (TreeView_GetExtendedStyle(hwnd) & TVS_EX_DOUBLEBUFFER) + 1)));
     TreeView_SetExtendedStyle(hwnd, TVS_EX_DOUBLEBUFFER, TVS_EX_DOUBLEBUFFER);
 
     // TVS_FULLROWSELECT (matching the ListView's LVS_EX_FULLROWSELECT above)
@@ -7716,10 +7439,9 @@ static void RgApplyTreeViewStyle(HWND hwnd)
     // this one DOES change visible native behavior once our own subclass
     // (which is what actually overrides the rendering) is gone -- native
     // full-row-select highlighting and missing connector lines would show
-    // up if RegeditSection is toggled off live without restarting
-    // regedit.exe -- so it's saved/restored the same way Explorer-context
-    // trees already do via TreeRuntimeSaveAndSetStyleBit, restored in
-    // RgUninit alongside this function's other TreeView_Set* reversals.
+    // up after the mod unloads -- so it's saved with
+    // TreeRuntimeSaveAndSetStyleBit and restored in RgUninit alongside this
+    // function's other TreeView_Set* reversals.
     TreeRuntimeSaveAndSetStyleBit(hwnd, PROP_RG_TV_HASLINES_ORIG, TVS_HASLINES, false);
     TreeRuntimeSaveAndSetStyleBit(hwnd, PROP_RG_TV_FULLROWSELECT_ORIG, TVS_FULLROWSELECT, true);
 
@@ -7742,11 +7464,13 @@ static void RgApplyListViewStyle(HWND hwnd)
     // Both modes need SetWindowTheme to get properly themed selection highlights
     // and scrollbars. Without it, light mode gets a simplified/classic look.
     const wchar_t* theme = dark ? L"DarkMode_Explorer" : L"Explorer";
-    const bool themeChanged = !IsKnownWindowThemeApplied(hwnd, theme, nullptr);
-    SetWindowTheme(hwnd, theme, nullptr);
-    if (themeChanged)
+    if (RgSetWindowThemeRecorded(hwnd, theme))
         SendMessage(hwnd, WM_THEMECHANGED, 0, 0);
 
+    if (!GetPropW(hwnd, kRgListExStyleProp))
+        SetPropW(hwnd, kRgListExStyleProp, reinterpret_cast<HANDLE>(static_cast<INT_PTR>(
+            (ListView_GetExtendedListViewStyle(hwnd) &
+                (LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER)) + 1)));
     ListView_SetExtendedListViewStyleEx(hwnd,
         LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER,
         LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
@@ -7783,26 +7507,7 @@ static void RgApplySearchStyle(HWND hwndMain, HWND hwnd)
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
     SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
 
-    const UINT dpi = GetDpiForWindow(hwnd);
-
-    if (!rg_searchTextFont) {
-        // ControlContentThemeFontSize, the TextBox's 14 px.
-        const int fontPx = MulDiv(14, (int)dpi, 96);
-        rg_searchTextFont = CreateFontW(
-            -fontPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
-            L"Segoe UI Variable Text");
-    }
-    if (rg_searchTextFont)
-        SendMessage(hwnd, WM_SETFONT, (WPARAM)rg_searchTextFont, TRUE);
-
-    // EM_SETMARGINS MUST come after WM_SETFONT (which resets internal margins)
-    // Left padding reserves room for the magnifying-glass icon drawn by
-    // RgDrawSearchOverlay, so typed text starts after it instead of behind it.
-    const int leftMargin = MulDiv(
-        kRgSearchIconLeftPad + kRgSearchIconSize + kRgSearchIconGap, (int)dpi, 96);
-    SendMessage(hwnd, EM_SETMARGINS, EC_LEFTMARGIN, MAKELPARAM(leftMargin, 0));
+    RgApplySearchFont(hwnd);
 
     WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, RgSearchSubclassProc, 0);
     RgRepositionSearch(hwndMain, hwnd);
@@ -7890,10 +7595,9 @@ static bool TryApplyToWindow_Regedit(HWND hwnd)
             // CCS_NODIVIDER removes the 1px top divider line (the separator).
             // Also strip WS_BORDER and RBS_BANDBORDERS for rebars. Saved via
             // TreeRuntimeSaveAndSetStyleBit (same helper the TreeView bits
-            // below use) so RgUninit can put the original bits back -- a
-            // live RegeditSection toggle-off or full mod unload would
-            // otherwise leave a border-less/dividerless native control
-            // behind permanently.
+            // below use) so RgUninit can put the original bits back -- the
+            // mod's unload would otherwise leave a border-less/dividerless
+            // native control behind.
             TreeRuntimeSaveAndSetStyleBit(hwnd, PROP_RG_REBAR_BORDER_ORIG, WS_BORDER, false);
             TreeRuntimeSaveAndSetStyleBit(hwnd, PROP_RG_REBAR_BANDBORDERS_ORIG, RBS_BANDBORDERS, false);
             TreeRuntimeSaveAndSetStyleBit(hwnd, PROP_RG_REBAR_NODIVIDER_ORIG, CCS_NODIVIDER, true);
@@ -7950,9 +7654,8 @@ static bool TryApplyToWindow_Regedit(HWND hwnd)
     // Dialogs (Find, Permissions, Select Computer, Import/Export/Load Hive
     // file pickers, etc.) are owned by `main`, not true children of it, so
     // IsChild(main, hwnd) above already routed them to `return false` before
-    // reaching here -- they never hit this function at all. Their dark
-    // titlebar comes from ApplyPropertyDialogDarkMode's own, unconditional #32770
-    // handling elsewhere in the file, not from RegeditSection.
+    // reaching here -- they never hit this function at all, and stay native
+    // (Win32 Modernizer styles them when it's installed).
 
     return false;
 }
@@ -7972,8 +7675,7 @@ static HRESULT WINAPI RgSHDefExtractIconW_Hook(PCWSTR pszIconFile, int iIndex,
         const int largeSize = std::clamp(cx > 0 ? cx : 16, 8, 256);
         const int smallSize = std::clamp(cy > 0 ? cy : (cx > 0 ? cx : 16), 8, 256);
         const bool dark = RgIsDarkMode();
-        // GetAccentFromPalette(dark ? ...) directly, not GetAccentIndicator()
-        // -- see the matching comment in RgDrawSearchOverlay.
+        // The accent for RgIsDarkMode()'s mode.
         const COLORREF accent = GetAccentFillDefault(dark);
 
         // Only build the outputs the caller actually asked for. If either
@@ -8026,7 +7728,7 @@ static bool RgQueueRequiredHooks(bool* anyQueued = nullptr)
                 SetMenuInfo, RgSetMenuInfo_Hook, &rg_SetMenuInfo_orig)) {
             queued = true;
         } else {
-            Wh_Log(L"Failed to hook SetMenuInfo for RegeditSection");
+            Wh_Log(L"Failed to hook SetMenuInfo");
             success = false;
         }
     }
@@ -8035,7 +7737,7 @@ static bool RgQueueRequiredHooks(bool* anyQueued = nullptr)
                 PatBlt, RgPatBlt_Hook, &rg_PatBlt_orig)) {
             queued = true;
         } else {
-            Wh_Log(L"Failed to hook PatBlt for RegeditSection");
+            Wh_Log(L"Failed to hook PatBlt");
             success = false;
         }
     }
@@ -8045,16 +7747,17 @@ static bool RgQueueRequiredHooks(bool* anyQueued = nullptr)
                 &rg_ReleaseCapture_orig)) {
             queued = true;
         } else {
-            Wh_Log(L"Failed to hook ReleaseCapture for RegeditSection");
+            Wh_Log(L"Failed to hook ReleaseCapture");
             success = false;
         }
     }
     if (!rg_SHDefExtractIconW_orig) {
-        // Not a static import -- shell32.dll's export table is resolved by
-        // hand, same as rg_SetPreferredAppMode above. regedit.exe uses other
-        // shell32 APIs (common file-picker dialogs) well before it builds its
-        // TreeView icons, so shell32.dll is already loaded by this point.
-        HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
+        // Not a static import: resolved by hand, same as
+        // rg_SetPreferredAppMode above. Loaded here rather than assumed
+        // loaded (a KnownDLL, from System32 only), released at unload.
+        if (!rg_hShell32)
+            rg_hShell32 = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        HMODULE shell32 = rg_hShell32;
         RgSHDefExtractIconW_t shDefExtractIconW = shell32
             ? reinterpret_cast<RgSHDefExtractIconW_t>(
                   GetProcAddress(shell32, "SHDefExtractIconW"))
@@ -8065,7 +7768,7 @@ static bool RgQueueRequiredHooks(bool* anyQueued = nullptr)
                                            &rg_SHDefExtractIconW_orig)) {
             queued = true;
         } else {
-            Wh_Log(L"Failed to hook SHDefExtractIconW for RegeditSection");
+            Wh_Log(L"Failed to hook SHDefExtractIconW");
             success = false;
         }
     }
@@ -8078,24 +7781,10 @@ static bool RgQueueRequiredHooks(bool* anyQueued = nullptr)
 // ---------------------------------------------------------------------------
 // Regedit: uninit — cleanup all resources and subclasses
 // ---------------------------------------------------------------------------
-// Pure teardown -- does NOT touch rg_unloading. Wh_ModUninit sets that flag
-// itself (first thing, before its blocking waits) since this same function
-// is also reused by Wh_ModSettingsChanged for a live RegeditSection toggle-
-// off, which must NOT permanently latch rg_unloading (a later toggle-on
-// needs TryApplyToWindow_Regedit to work again without restarting regedit).
-//
-// fullUnload=true (Wh_ModUninit, mod/DLL about to unload): also frees the
-// GDI/D2D/uxtheme resources.
-// fullUnload=false (Wh_ModSettingsChanged, RegeditSection toggled off while
-// regedit keeps running): leaves those resources allocated instead of
-// deleting them -- rg_searchTextFont/the brushes are read from paint
-// handlers on regedit's own UI thread, and Wh_ModSettingsChanged's thread
-// isn't guaranteed to be that same thread, so deleting a GDI handle here
-// could race an in-flight paint. They're a small, fixed set reused as-is
-// if the setting is turned back on, and only ever actually freed once, at
-// real mod unload, same as every other subsystem's teardown-vs-live-paint
-// exposure in this file.
-static void RgUninit(bool fullUnload)
+// Called from Wh_ModUninit, after Wh_ModBeforeUninit set rg_unloading:
+// removes the subclasses, puts back what the mod changed on Registry
+// Editor's windows, and frees the GDI/D2D/uxtheme resources.
+static void RgUninit()
 {
     const HWND main   = rg_hwndMain.load(std::memory_order_acquire);
     const HWND tv     = rg_hwndTV.load(std::memory_order_acquire);
@@ -8138,6 +7827,7 @@ static void RgUninit(bool fullUnload)
             TreeRuntimeRestoreStyleBit(chrome, PROP_RG_REBAR_BANDBORDERS_ORIG, RBS_BANDBORDERS);
             TreeRuntimeRestoreStyleBit(chrome, PROP_RG_REBAR_NODIVIDER_ORIG, CCS_NODIVIDER);
             SetWindowTheme(chrome, nullptr, nullptr);
+            RemovePropW(chrome, kAppliedThemeProp);
             SetWindowPos(chrome, nullptr, 0, 0, 0, 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
                 SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -8153,8 +7843,11 @@ static void RgUninit(bool fullUnload)
             DWORD_PTR lvIgnored = 0;
             SendMessageTimeoutW(lv, WM_THEMECHANGED, 0, 0,
                 SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &lvIgnored);
-            ListView_SetExtendedListViewStyleEx(lv,
-                LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER, 0);
+            if (const HANDLE saved = RemovePropW(lv, kRgListExStyleProp))
+                ListView_SetExtendedListViewStyleEx(lv,
+                    LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER,
+                    static_cast<DWORD>(reinterpret_cast<INT_PTR>(saved) - 1));
+            RemovePropW(lv, kAppliedThemeProp);
             ListView_SetBkColor(lv, CLR_DEFAULT);
             ListView_SetTextBkColor(lv, CLR_DEFAULT);
             ListView_SetTextColor(lv, CLR_DEFAULT);
@@ -8181,7 +7874,10 @@ static void RgUninit(bool fullUnload)
             TreeView_SetItemHeight(tv, -1);
             TreeView_SetBkColor(tv, (COLORREF)-1);    // CLR_DEFAULT
             TreeView_SetTextColor(tv, (COLORREF)-1);
-            TreeView_SetExtendedStyle(tv, TVS_EX_DOUBLEBUFFER, 0);
+            if (const HANDLE saved = RemovePropW(tv, kRgTreeExStyleProp))
+                TreeView_SetExtendedStyle(tv, TVS_EX_DOUBLEBUFFER,
+                    static_cast<DWORD>(reinterpret_cast<INT_PTR>(saved) - 1));
+            RemovePropW(tv, kAppliedThemeProp);
             TreeRuntimeRestoreStyleBit(tv, PROP_RG_TV_HASLINES_ORIG, TVS_HASLINES);
             TreeRuntimeRestoreStyleBit(tv, PROP_RG_TV_FULLROWSELECT_ORIG, TVS_FULLROWSELECT);
             SetWindowTheme(tv, nullptr, nullptr);
@@ -8196,7 +7892,13 @@ static void RgUninit(bool fullUnload)
         if (IsWindow(main)) {
             RemovePropW(main, kOwnerProp);
             RgApplyBackdrop(main, false);
+            // Registry Editor sets neither attribute itself.
+            const BOOL lightFrame = FALSE;
+            DwmSetWindowAttribute(main, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                &lightFrame, sizeof(lightFrame));
+            RgApplyBorderColor(main, false);
             SetWindowTheme(main, nullptr, nullptr);
+            RemovePropW(main, kAppliedThemeProp);
             if (g_cbdAllowDark) g_cbdAllowDark(main, false);
         }
     }
@@ -8224,36 +7926,31 @@ static void RgUninit(bool fullUnload)
     rg_tvAnims.clear();
     RgResetPillAnimationState();
 
-    if (fullUnload) {
-        // Release GDI resources
-        if (rg_searchBkBrush)  { DeleteObject(rg_searchBkBrush);  rg_searchBkBrush  = nullptr; }
-        if (rg_searchHotBrush) { DeleteObject(rg_searchHotBrush); rg_searchHotBrush = nullptr; }
-        if (rg_searchFocusBrush) { DeleteObject(rg_searchFocusBrush); rg_searchFocusBrush = nullptr; }
-        if (rg_lvBkBrush)      { DeleteObject(rg_lvBkBrush);      rg_lvBkBrush      = nullptr; }
-        if (rg_tvBkBrush)      { DeleteObject(rg_tvBkBrush);      rg_tvBkBrush      = nullptr; }
-        if (rg_menuBkBrush)    { DeleteObject(rg_menuBkBrush);    rg_menuBkBrush    = nullptr; }
-        if (rg_hdrLtBkBrush)   { DeleteObject(rg_hdrLtBkBrush);   rg_hdrLtBkBrush   = nullptr; }
-        if (rg_searchTextFont) { DeleteObject(rg_searchTextFont);  rg_searchTextFont = nullptr; }
-        RgDividerFreeBackup(); // PROTOTYPE: divider drag-line pixel backup
+    // Release GDI resources
+    if (rg_searchBkBrush)  { DeleteObject(rg_searchBkBrush);  rg_searchBkBrush  = nullptr; }
+    if (rg_searchHotBrush) { DeleteObject(rg_searchHotBrush); rg_searchHotBrush = nullptr; }
+    if (rg_searchFocusBrush) { DeleteObject(rg_searchFocusBrush); rg_searchFocusBrush = nullptr; }
+    if (rg_lvBkBrush)      { DeleteObject(rg_lvBkBrush);      rg_lvBkBrush      = nullptr; }
+    if (rg_tvBkBrush)      { DeleteObject(rg_tvBkBrush);      rg_tvBkBrush      = nullptr; }
+    if (rg_menuBkBrush)    { DeleteObject(rg_menuBkBrush);    rg_menuBkBrush    = nullptr; }
+    if (rg_hdrLtBkBrush)   { DeleteObject(rg_hdrLtBkBrush);   rg_hdrLtBkBrush   = nullptr; }
+    if (rg_searchTextFont) { DeleteObject(rg_searchTextFont);  rg_searchTextFont = nullptr; }
+    rg_searchTextFontDpi = 0;
+    RgDividerFreeBackup(); // PROTOTYPE: divider drag-line pixel backup
 
-        // D2D resources
-        RgReleaseTreePillBrushes();
-        if (rg_tvCachedRT) { rg_tvCachedRT->Release(); rg_tvCachedRT = nullptr; }
-        {
-            std::lock_guard<std::mutex> gdipLock(rg_gdipMutex);
-            RgClearGdipLocked();
-        }
+    // D2D resources
+    RgReleaseTreePillBrushes();
+    if (rg_tvCachedRT) { rg_tvCachedRT->Release(); rg_tvCachedRT = nullptr; }
 
-        // Free uxtheme handle — check mitigation policy before FreeLibrary
-        // (same pattern as dark-mode-context-menus mod)
-        if (rg_hUxtheme) {
-            PROCESS_MITIGATION_SYSTEM_CALL_DISABLE_POLICY policy{};
-            const bool blocked = GetProcessMitigationPolicy(GetCurrentProcess(),
-                ProcessSystemCallDisablePolicy, &policy, sizeof(policy))
-                && policy.DisallowWin32kSystemCalls != 0;
-            if (!blocked) FreeLibrary(rg_hUxtheme);
-            rg_hUxtheme = nullptr;
-        }
+    // Free uxtheme handle — check mitigation policy before FreeLibrary
+    // (same pattern as dark-mode-context-menus mod)
+    if (rg_hUxtheme) {
+        PROCESS_MITIGATION_SYSTEM_CALL_DISABLE_POLICY policy{};
+        const bool blocked = GetProcessMitigationPolicy(GetCurrentProcess(),
+            ProcessSystemCallDisablePolicy, &policy, sizeof(policy))
+            && policy.DisallowWin32kSystemCalls != 0;
+        if (!blocked) FreeLibrary(rg_hUxtheme);
+        rg_hUxtheme = nullptr;
     }
 
     rg_hwndMain.store(nullptr, std::memory_order_release);
@@ -8305,11 +8002,11 @@ static bool ShellIconContainsI(PCWSTR text, PCWSTR needle)
     return false;
 }
 
-// ── Regedit TreeView icon replacement (RegeditSection.GlyphIcons) ────────
+// ── Regedit TreeView icon replacement (GlyphIcons) ──────────────────────
 // Bakes the This Computer / Folder glyphs into standalone HICONs for
 // RgSHDefExtractIconW_Hook. No filled-glyph swap: every entry shares the
 // same Normal glyph shape and differs only by fill color (accent on the
-// selected-item variant, matching the nav pane's own convention).
+// selected-item variant).
 struct RgGlyphIconCacheEntry {
     UINT id;      // 109 (This Computer), or 3/4 (folder/key, imageres.dll index)
     int size;
@@ -8343,8 +8040,7 @@ static void RgGlyphIconClearCache()
 
 // Bakes one standalone HICON via DrawGlyphDW (DirectWrite text render of a
 // Segoe Fluent Icons codepoint) rather than SvgGeomEnsure/FillGeometry --
-// lighter than the D2D geometry-fill pipeline and reuses the exact call
-// every nav-pane icon's font fallback already goes through.
+// lighter than the D2D geometry-fill pipeline.
 static HICON RgGlyphIconCreate(int size, wchar_t glyphCh, COLORREF color)
 {
     if (size <= 0)
@@ -8373,14 +8069,9 @@ static HICON RgGlyphIconCreate(int size, wchar_t glyphCh, COLORREF color)
     HBITMAP hPrev = static_cast<HBITMAP>(SelectObject(hDC, hBmp));
     ZeroMemory(bits, static_cast<SIZE_T>(size) * size * 4);
 
-    // fontSize at 80% of the canvas -- bigger than PinContentIcon's 70%
-    // (tuned for a small secondary badge, not a primary tree glyph) but
-    // short of the nav pane's full-canvas convention, which needed no
-    // margin because NavMetricsGetIconArtSize already centers the art
-    // inside a separately-computed text gap. Here the icon and text share
-    // a single fixed-size TreeView image-list cell with no such margin
-    // logic, so a small reserved edge keeps the glyph from visually
-    // crowding into the text/selection padding.
+    // fontSize at 80% of the canvas: the icon and text share a single
+    // fixed-size TreeView image-list cell, so a small reserved edge keeps
+    // the glyph from crowding into the text/selection padding.
     RECT rc = { 0, 0, size, size };
     const int fontSize = (size * 8) / 10;
     wchar_t buf[2] = { glyphCh, 0 };
@@ -8490,10 +8181,9 @@ static HICON RgThisPcAccentIconGet_Locked(int size, bool dark, COLORREF accent)
 
 // Holds g_rgThisPcAccentMutex across the whole get-then-draw sequence, not
 // just the cache lookup: RgThisPcAccentIconClear runs from
-// RgGlyphIconClearCache/UpdateThemeColors on the message-window thread, and
-// without this the handle it hands back could be DestroyIcon'd on that
-// thread in the gap between returning here and the regedit UI thread's own
-// DrawIconEx call below.
+// RgGlyphIconClearCache at unload on Windhawk's thread, and without this the
+// handle it hands back could be DestroyIcon'd there in the gap between
+// returning here and the regedit UI thread's own DrawIconEx call below.
 static bool RgThisPcAccentIconDraw(HDC hdc, int x, int y, int cx, int cy,
     bool dark, COLORREF accent)
 {
@@ -8517,8 +8207,7 @@ static void RgThisPcAccentIconClear()
 
 static bool RgGlyphIconShouldReplace(PCWSTR pszIconFile, int iIndex, UINT* outId)
 {
-    if (!g_settings.RegeditSection || !g_settings.RgGlyphIcons ||
-        !IsCurrentProcessRegedit())
+    if (!g_settings.RgGlyphIcons)
         return false;
     if (!pszIconFile || iIndex >= 0)
         return false;
@@ -8552,9 +8241,7 @@ static IDWriteFactory* EnsureGlyphDWFactoryLocked() {
 static Microsoft::WRL::ComPtr<IDWriteTextFormat> GlyphDWFormatEnsure(int size) {
     std::lock_guard<std::mutex> lock(g_glyphDwMutex);
     if (g_glyphDwFmt && g_glyphDwFmtSize == size) return g_glyphDwFmt;
-    // No Segoe icon font installed at all (see GlyphDetectFont) -- fail
-    // cleanly instead of rendering tofu with a hardcoded name we already
-    // know doesn't exist on this system.
+    // No icon font name: fail cleanly instead of rendering tofu.
     if (!g_glyphFontName || !*g_glyphFontName)
         return {};
     IDWriteFactory* dw = EnsureGlyphDWFactoryLocked();
@@ -8922,6 +8609,7 @@ static void RgRefreshWindowThemes(bool dark)
     const BOOL darkAttribute = dark;
     DwmSetWindowAttribute(main, DWMWA_USE_IMMERSIVE_DARK_MODE,
                           &darkAttribute, sizeof(darkAttribute));
+    RgApplyBorderColor(main, dark);
     if (g_cbdAllowDark)
         g_cbdAllowDark(main, dark);
     RgSetAppMode(dark ? 2 : 0);
@@ -8931,10 +8619,10 @@ static void RgRefreshWindowThemes(bool dark)
     for (HWND hwnd : {main, rg_hwndTV.load(), rg_hwndRebar.load(),
                       rg_hwndToolbar.load(), rg_hwndStatusbar.load()}) {
         if (hwnd)
-            SetWindowTheme(hwnd, theme, nullptr);
+            RgSetWindowThemeRecorded(hwnd, theme);
     }
     if (HWND lv = rg_hwndLV.load())
-        SetWindowTheme(lv, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+        RgSetWindowThemeRecorded(lv, dark ? L"DarkMode_Explorer" : L"Explorer");
 }
 
 static COLORREF RgValuesListForeground()
@@ -9148,9 +8836,20 @@ static HRESULT RgCompositeThemeText(HTHEME theme, HDC target, int part, int stat
         !RgMicaTextDC(target))
         return E_NOTIMPL;
 
-    const HRESULT init = BufferedPaintInit();
-    if (FAILED(init))
-        return init;
+    bool perCall = false;
+    if (!rg_bufferedPaintHeld.load(std::memory_order_acquire)) {
+        const HWND main = rg_hwndMain.load(std::memory_order_acquire);
+        if (main && !rg_unloading.load(std::memory_order_acquire) &&
+                GetWindowThreadProcessId(main, nullptr) == GetCurrentThreadId() &&
+                SUCCEEDED(BufferedPaintInit()))
+            rg_bufferedPaintHeld.store(true, std::memory_order_release);
+        if (!rg_bufferedPaintHeld.load(std::memory_order_acquire)) {
+            const HRESULT init = BufferedPaintInit();
+            if (FAILED(init))
+                return init;
+            perCall = true;
+        }
+    }
     const BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     BP_PAINTPARAMS params{sizeof(params)};
     params.dwFlags = BPPF_ERASE;
@@ -9173,7 +8872,8 @@ static HRESULT RgCompositeThemeText(HTHEME theme, HDC target, int part, int stat
     }
     if (buffer)
         EndBufferedPaint(buffer, SUCCEEDED(result));
-    BufferedPaintUnInit();
+    if (perCall)
+        BufferedPaintUnInit();
     return result;
 }
 
@@ -9611,12 +9311,16 @@ void Wh_ModBeforeUninit()
 
 void Wh_ModUninit()
 {
-    RgUninit(true);
+    RgUninit();
     RgGlyphIconClearCache();
     GlyphDWriteCacheClear();
     WinUiTextDWriteCacheClear();
     ShellTextRasterConfigure();
     RoundedHdcGdipShutdown();
+    if (rg_hShell32) {
+        FreeLibrary(rg_hShell32);
+        rg_hShell32 = nullptr;
+    }
     if (!D2DThreadCachesClear())
         Wh_Log(L"Couldn't clear the Registry Editor render cache");
     for (const auto& [color, brush] : g_brushes)
