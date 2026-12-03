@@ -15,6 +15,9 @@
 # PowerPoint Web Viewer
 **Version 2.0.1.0 (Build 12)** | **Languages:** English & Tiếng Việt
 
+<!-- TODO: Replace with your hosted screenshot URL on i.imgur.com or raw.githubusercontent.com before submitting PR -->
+<!-- ![PowerPoint Web Viewer Demo](https://raw.githubusercontent.com/caotu2005/...) -->
+
 ---
 
 ## English
@@ -22,73 +25,88 @@
 Embeds live, interactive web pages (`http://localhost:...` or `https://...`) directly inside
 Microsoft PowerPoint slide shapes using **Microsoft Edge WebView2**, with automatic fallback
 to an installed Chromium browser (**Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium**) in
-borderless `--app` mode when WebView2 Runtime is unavailable or debloated.
+borderless `--app` mode when WebView2 Runtime or `WebView2Loader.dll` is unavailable.
 
-Works seamlessly in **Slide Show**, **Edit Mode (main canvas)**, and the **left navigation
-thumbnail strip** with 0ms DWM cloak on close/minimize, Backstage View auto-hide, deadlock-free
-architecture, and Windows 10/11 restore-animation sync.
+Works in **Slide Show**, **Edit Mode (main canvas)**, and the **left navigation thumbnail strip**
+with 0ms DWM cloak on close/minimize, Backstage View auto-hide, event-driven COM sync, and
+Windows 10/11 restore-animation sync.
 
-### Compatibility
-- **Microsoft PowerPoint:** Office 2016, 2019, 2021, 2024, and Microsoft 365 (32-bit x86 & 64-bit x64, MSI & Click-to-Run).
-- **Operating System:** Windows 10 and Windows 11.
-- **Engines:** WebView2 (primary, auto-locates architecture-matched `WebView2Loader.dll`) with automatic Chromium `--app` fallback (auto-closes with PowerPoint via Win32 Job Object).
+### Network Access & Security Disclosure
+- **Which hosts are contacted:** Only `http://` and `https://` URLs placed inside a slide shape whose name or text starts with `WEBVIEW:`. By default (**`urlAccessPolicy = localOnly`**), **only local loopback addresses (`localhost`, `127.0.0.1`, `[::1]`) are allowed**, so opening presentations from other people will not contact external servers. You can change this in Mod Settings to an explicit host **allowlist**, **all HTTP/HTTPS hosts**, or **disabled**.
+- **What is sent and received:** Standard browser HTTP/HTTPS requests (IP address, User-Agent, and cookies stored in the mod's per-user browser profile inside Windhawk's mod storage folder). Pages are rendered over the slide with JavaScript enabled.
+- **When requests happen:** Automatically without an additional prompt as soon as a slide containing an allowed `WEBVIEW:` shape becomes the active slide in Normal View or Slide Show while PowerPoint is in the foreground (applies to any opened presentation whose URL matches your configured policy).
+- **How to turn it off:** Set **URL access policy** to **Disabled** in Mod Settings, or press **`Ctrl + Alt + W`** (registered only while PowerPoint is in the foreground; can be disabled in Settings) to temporarily pause overlays.
+
+### Compatibility & `WebView2Loader.dll`
+- **Microsoft PowerPoint:** Office 2016, 2019, 2021, 2024, and Microsoft 365 (32-bit x86 & 64-bit x64, MSI & Click-to-Run) on Windows 10 and Windows 11.
+- **Where to get `WebView2Loader.dll`:** Microsoft 365 typically ships `WebView2Loader.dll` in Office's Program Files folder. Note that the **WebView2 Runtime installer does not install `WebView2Loader.dll` globally**; if your PowerPoint installation does not include it, **Auto** mode automatically switches to the Chromium `--app` fallback. To use WebView2 on Office 2016/2019, you can extract the architecture-matched `WebView2Loader.dll` (`build\native\x64\` or `build\native\x86\`) from the official `Microsoft.Web.WebView2` NuGet package into a protected folder and set its full path in **Custom WebView2Loader.dll path**.
 
 ### Usage
 1. In PowerPoint Edit Mode, insert a **Rectangle** shape and resize it to the desired area on your slide.
 2. Set the target URL using either method (`http://` is auto-added for `localhost` / local IPs, `https://` for domains):
    - **Direct text:** Type `WEBVIEW:localhost:7860` or `WEBVIEW:https://example.com` inside the rectangle.
    - **Selection Pane (`Alt + F10`):** Rename the shape to `WEBVIEW:localhost:7860`.
-3. Clicking the slide automatically renders the live web app with **proportional WebView2 zoom** (matching fullscreen Slide Show layout when pressing `Esc`).
-4. Press **`Ctrl + Alt + W`** anytime to temporarily pause/hide overlays while editing the URL or resizing the shape; press **`Ctrl + Alt + W`** again to re-enable.
-
-### Supported Projection Modes (`Win + P`)
-- **PC screen only**, **Duplicate**, **Second screen only:** Automatically tracks active Slide Show coordinates and display resolution changes.
-- **Extend (Presenter View):** Anchors the web view to the audience projector monitor (`SlideShowWindow.HWND`) while keeping Presenter View usable on your main screen.
+3. To load external (non-localhost) sites, add their hostnames to **Allowed hosts** and set **URL access policy** to **Localhost + Allowed hosts** (or **All HTTP/HTTPS hosts**) in Mod Settings.
+4. Press **`Ctrl + Alt + W`** while PowerPoint is focused to temporarily pause/hide overlays when editing the URL or resizing the shape.
 
 ---
 
 ## Tiếng Việt
 
 Nhúng trực tiếp trang web tương tác (`http://localhost:...` hoặc `https://...`) vào khung hình
-trên slide Microsoft PowerPoint bằng **Microsoft Edge WebView2**, hỗ trợ tự động chuyển sang
-trình duyệt nhân Chromium sẵn có (**Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium**) ở chế độ
-`--app` không viền nếu máy không có hoặc đã gỡ WebView2 Runtime.
+trên slide Microsoft PowerPoint bằng **Microsoft Edge WebView2**, tự động chuyển sang trình duyệt
+nhân Chromium sẵn có (**Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium**) ở chế độ `--app`
+không viền nếu thiếu WebView2 Runtime hoặc `WebView2Loader.dll`.
 
-Hoạt động mượt ở cả **chế độ Trình chiếu (Slide Show)**, **chế độ Chỉnh sửa (Edit Mode)** và
-**thanh thumbnail bên trái**, tự ẩn 0ms bằng DWM cloak khi thu nhỏ/thoát/mở tab Tệp, không treo
-PowerPoint và đồng bộ hiệu ứng thu phóng cửa sổ Windows 10/11.
+### Quyền truy cập mạng & Bảo mật
+- **Máy chủ được kết nối:** Chỉ kết nối các địa chỉ `http://` hoặc `https://` ghi trong shape có tên hoặc nội dung bắt đầu bằng `WEBVIEW:`. **Mặc định (`localOnly`) chỉ cho phép địa chỉ cục bộ (`localhost`, `127.0.0.1`, `[::1]`)**, tránh việc mở file `.pptx` của người khác tự gửi yêu cầu ra máy chủ bên ngoài. Bạn có thể đổi trong Cài đặt sang danh sách tên miền cho phép (`allowlist`), tất cả (`all`), hoặc tắt hẳn (`disabled`).
+- **Dữ liệu gửi/nhận:** Yêu cầu trình duyệt thông thường (địa chỉ IP, User-Agent và cookie lưu trong thư mục hồ sơ riêng theo từng người dùng Windows trong vùng lưu trữ của Windhawk). Trang web được hiển thị kèm JavaScript đè lên khung slide.
+- **Thời điểm kích hoạt:** Tự động tải không hỏi lại ngay khi slide có shape `WEBVIEW:` hợp lệ trở thành slide hiện tại (ở chế độ Chỉnh sửa hoặc Trình chiếu) khi PowerPoint đang ở cửa sổ nền trước.
+- **Cách tắt:** Chọn **URL access policy = Disabled** trong Cài đặt mod, hoặc nhấn **`Ctrl + Alt + W`** (chỉ đăng ký khi PowerPoint đang focus, có thể tắt phím tắt trong Cài đặt) để tạm ẩn khung.
 
-### Tương thích
-- **Microsoft PowerPoint:** Hỗ trợ đầy đủ Office 2016, 2019, 2021, 2024 và Microsoft 365 (cả 32-bit x86 lẫn 64-bit x64, bản MSI và Click-to-Run).
-- **Hệ điều hành:** Windows 10 và Windows 11.
-- **Công cụ hiển thị:** Ưu tiên WebView2 (tự tìm `WebView2Loader.dll` đúng kiến trúc x86/x64); tự fallback sang Chromium `--app` và tự đóng sạch theo PowerPoint.
-
-### Hướng dẫn sử dụng
-1. Ở chế độ chỉnh sửa PowerPoint, chèn một hình **Chữ nhật (Rectangle)** và kéo kích thước vùng muốn hiển thị web.
-2. Gắn đường dẫn theo 1 trong 2 cách (tự thêm `http://` cho `localhost`/IP nội bộ và `https://` cho tên miền):
-   - **Gõ trực tiếp:** Nhập `WEBVIEW:localhost:7860` hoặc `WEBVIEW:https://example.com` vào bên trong hình chữ nhật.
-   - **Ngăn Chọn (`Alt + F10`):** Đổi tên shape thành `WEBVIEW:localhost:7860`.
-3. Chọn slide để mở web trực tiếp với tỷ lệ zoom WebView2 khớp màn hình trình chiếu.
-4. Nhấn **`Ctrl + Alt + W`** bất cứ lúc nào để tạm ẩn khung web khi cần sửa link hoặc chỉnh kích thước hình; nhấn lại **`Ctrl + Alt + W`** để bật lại.
-
-### Chế độ trình chiếu hỗ trợ (`Win + P`)
-- **Chỉ màn hình PC**, **Trùng lặp**, **Chỉ màn hình thứ hai:** Tự động bám tọa độ và độ phân giải màn hình trình chiếu.
-- **Mở rộng (Presenter View):** Tự bám sang màn hình máy chiếu cho khán giả trong khi màn hình chính vẫn dùng Presenter View bình thường.
+### Tương thích & `WebView2Loader.dll`
+- **Microsoft PowerPoint:** Hỗ trợ Office 2016, 2019, 2021, 2024 và Microsoft 365 (32-bit x86 & 64-bit x64, MSI & Click-to-Run) trên Windows 10 và Windows 11.
+- **Nguồn lấy `WebView2Loader.dll`:** Bộ cài WebView2 Runtime không tự cài `WebView2Loader.dll` cho toàn hệ thống; nếu bản Office (như Office 2016/2019) không kèm sẵn file này, chế độ **Auto** sẽ tự chuyển sang trình duyệt Chromium `--app`. Nếu muốn dùng WebView2, có thể lấy `WebView2Loader.dll` đúng kiến trúc (`x64`/`x86`) từ gói NuGet chính thức `Microsoft.Web.WebView2` và điền đường dẫn đầy đủ vào mục **Custom WebView2Loader.dll path**.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- urlAccessPolicy: localOnly
+  $name: URL access policy / Chính sách truy cập URL
+  $description: >-
+    Controls which hosts WEBVIEW: shapes are allowed to load. Defaults to
+    local loopback addresses only so opening untrusted presentations cannot
+    contact external servers. / Kiểm soát tên miền được phép tải từ shape
+    WEBVIEW:. Mặc định chỉ cho phép localhost để bảo mật khi mở file ngoài.
+  $options:
+  - localOnly: Localhost only (recommended) / Chỉ localhost (khuyên dùng)
+  - allowlist: Localhost + Allowed hosts / Localhost + Danh sách cho phép
+  - all: All HTTP/HTTPS hosts / Tất cả HTTP/HTTPS
+  - disabled: Disabled (never load pages) / Tắt hẳn
+- allowedHosts: ""
+  $name: Allowed hosts (comma-separated) / Tên miền cho phép (ngăn cách dấu phẩy)
+  $description: >-
+    Hostnames allowed when URL access policy is set to "Localhost + Allowed
+    hosts" (e.g. example.com, docs.google.com). Subdomains match automatically.
+    / Danh sách tên miền cho phép khi dùng chế độ danh sách (ví dụ: example.com).
 - engineMode: auto
   $name: Rendering engine / Công cụ hiển thị
   $description: >-
     Auto uses WebView2 when available and falls back to an installed Chromium
-    browser (--app borderless) if WebView2 Runtime is missing. / Tự động ưu tiên
-    WebView2 và chuyển sang trình duyệt Chromium sẵn có nếu thiếu WebView2 Runtime.
+    browser (--app borderless) if WebView2 Runtime or WebView2Loader.dll is
+    missing. / Tự động ưu tiên WebView2 và chuyển sang trình duyệt Chromium nếu
+    thiếu WebView2.
   $options:
   - auto: Auto (WebView2 -> Chromium fallback) / Tự động
   - webview2: WebView2 only / Chỉ dùng WebView2
   - chromiumFallback: Force Chromium browser (--app) / Ép dùng trình duyệt Chromium
+- customWebView2LoaderPath: ""
+  $name: Custom WebView2Loader.dll path / Đường dẫn WebView2Loader.dll (tùy chọn)
+  $description: >-
+    Optional full path to an architecture-matched WebView2Loader.dll (for
+    Office 2016/2019 installs without one). / Đường dẫn đầy đủ tới file
+    WebView2Loader.dll đúng kiến trúc x64/x86 (tùy chọn).
 - customBrowserPath: ""
   $name: Custom Chromium browser path / Đường dẫn trình duyệt Chromium (tùy chọn)
   $description: >-
@@ -96,12 +114,20 @@ PowerPoint và đồng bộ hiệu ứng thu phóng cửa sổ Windows 10/11.
     C:\Program Files\Google\Chrome\Application\chrome.exe) for fallback mode.
     Leave empty to auto-detect. / Đường dẫn file .exe của trình duyệt Chromium
     khi dùng chế độ fallback; để trống để tự dò.
+- enableToggleHotkey: true
+  $name: Enable Ctrl+Alt+W pause hotkey / Bật phím tắt Ctrl+Alt+W tạm ẩn
+  $description: >-
+    Registers Ctrl+Alt+W only while PowerPoint is in the foreground. Disable
+    this if your keyboard layout uses AltGr+W to type a character. / Chỉ đăng
+    ký phím tắt khi PowerPoint đang mở ở nền trước; tắt nếu bàn phím dùng AltGr+W.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <dwmapi.h>
 #include <oleacc.h>
+#include <ocidl.h>
+#include <sddl.h>
 #include <uiautomation.h>
 #include <algorithm>
 #include <atomic>
@@ -125,6 +151,14 @@ PowerPoint và đồng bộ hiệu ứng thu phóng cửa sổ Windows 10/11.
 
 #ifndef DWMWCP_DONOTROUND
 #define DWMWCP_DONOTROUND 1
+#endif
+
+#ifndef LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR
+#define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x00000100
+#endif
+
+#ifndef LOAD_LIBRARY_SEARCH_SYSTEM32
+#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800
 #endif
 
 // ============================================================================
@@ -202,6 +236,7 @@ struct ICoreWebView2Controller : public IUnknown {
 constexpr UINT_PTR kTimerId = 1;
 constexpr int kHotkeyToggleId = 1;
 constexpr UINT kMsgReloadSettings = WM_APP + 1;
+constexpr UINT kMsgComEvent = WM_APP + 2;
 constexpr ULONGLONG kFallbackLaunchTimeoutMs = 12000;
 
 enum class EngineMode {
@@ -210,14 +245,26 @@ enum class EngineMode {
     ChromiumFallback = 2,
 };
 
+enum class UrlAccessPolicy {
+    LocalOnly = 0,
+    Allowlist = 1,
+    All = 2,
+    Disabled = 3,
+};
+
 struct ModSettings {
+    UrlAccessPolicy urlAccessPolicy = UrlAccessPolicy::LocalOnly;
+    std::vector<std::wstring> allowedHosts;
     EngineMode engineMode = EngineMode::Auto;
+    std::wstring customWebView2LoaderPath;
     std::wstring customBrowserPath;
+    bool enableToggleHotkey = true;
 };
 
 ModSettings g_settings{};
-constexpr UINT kPollIntervalMs = 33;            // ~30Hz fast sync (<33ms response)
-constexpr ULONGLONG kComPollThrottleMs = 80;    // Low-latency COM refresh
+constexpr UINT kPollIntervalMs = 33;                // ~30Hz cheap Win32 window-geometry sync
+constexpr ULONGLONG kComPollActiveMs = 150;         // Throttled COM sync when overlay is visible
+constexpr ULONGLONG kComPollIdleMs = 400;           // Low-overhead COM sync when idle (event-driven)
 constexpr ULONGLONG kSnapshotIntervalMs = 1500;
 constexpr ULONGLONG kWin11RestoreAnimMs = 240;  // Wait for Windows 11 DWM restore zoom animation
 constexpr wchar_t kOverlayClass[] = L"PowerPointWebViewerOverlayClass";
@@ -244,6 +291,8 @@ HWND g_hThumbOverlayWnd = nullptr;
 HTHUMBNAIL g_hDwmThumb = nullptr;
 HWINEVENTHOOK g_hWinEventHook = nullptr;
 HWINEVENTHOOK g_hMinEventHook = nullptr;
+HWINEVENTHOOK g_hMoveSizeEventHook = nullptr;
+HWINEVENTHOOK g_hCaptureEventHook = nullptr;
 HWINEVENTHOOK g_hFgEventHook = nullptr;
 HWND g_hAudienceScreenWnd = nullptr;
 IUIAutomation* g_pUia = nullptr;
@@ -257,11 +306,20 @@ RECT g_lastThumbTarget = {0, 0, 0, 0};
 double g_targetZoomFactor = 1.0;
 double g_appliedZoomFactor = -1.0;
 ULONGLONG g_restoreAnimUntilTick = 0;
+bool g_inMoveSizeLoop = false;
+bool g_isDraggingSplitter = false;
+ULONGLONG g_dragSettleUntilTick = 0;
+constexpr ULONGLONG kDragSettleMs = 120;
 
 // Cached exact slide canvas bounds in Edit Mode (captured on ANY slide whenever Slide Pane is active)
 bool g_hasCachedEditSlideBox = false;
 RECT g_cachedEditSlideBox = {0, 0, 0, 0};
 RECT g_cachedEditFrameRect = {0, 0, 0, 0};
+RECT g_cachedEditWorkspaceRect = {0, 0, 0, 0};
+LONG g_cachedSplitH = -1;
+LONG g_cachedSplitV = -1;
+LONG g_cachedEditZoom = -1;
+RECT g_lastPolledFrameRect = {0, 0, 0, 0};
 
 HBITMAP g_hCachedSnapBmp = nullptr;
 int g_cachedSnapW = 0;
@@ -276,8 +334,32 @@ bool g_isVisible = false;
 bool g_isThumbVisible = false;
 bool g_useLiveDwmThumb = false;
 bool g_isPaused = false;
+bool g_hotkeyRegistered = false;
 bool g_loggedMissingDll = false;
 bool g_loggedThumbDebug = false;
+
+// Cached PowerPoint COM Application + EApplication event sink + shape/UIA caches
+IDispatch* g_pCachedApp = nullptr;
+IConnectionPoint* g_pAppConnPoint = nullptr;
+DWORD g_appEventCookie = 0;
+bool g_comDirty = true;
+bool g_shapesDirty = true;
+bool g_thumbDirty = true;
+bool g_inPaneProbe = false;
+
+// Cached shape scan for the current slide (avoids rescanning Shapes on every poll)
+bool g_hasScannedSlide = false;
+int g_scannedSlideId = -1;
+int g_scannedSlideIndex = -1;
+LONG g_scannedShapeCount = -1;
+WebShapeInfo g_scannedSlideShape{};
+
+// Cached UIA thumbnail rect (only re-runs FindAll when strip/frame geometry or slide changes)
+bool g_hasCachedUiaThumb = false;
+int g_cachedUiaSlideIndex = -1;
+RECT g_cachedUiaStrip = {0, 0, 0, 0};
+RECT g_cachedUiaFrame = {0, 0, 0, 0};
+RECT g_cachedUiaThumbRect = {0, 0, 0, 0};
 
 // Automatic Chromium --app fallback state (STA worker thread only, except g_atomicFallbackWnd)
 bool g_wv2Unavailable = false;
@@ -297,6 +379,8 @@ void PollPowerPoint();
 void ActivateChromiumFallback(const std::wstring& reason);
 void StopFallbackBrowser();
 HWND GetActiveMainOverlayWnd();
+void UpdateHotkeyRegistration(bool shouldRegister);
+void ReleaseCachedPowerPointApp();
 
 // ============================================================================
 // 0ms DWM Cloak Helper (bypasses worker thread queue even if COM is busy)
@@ -460,31 +544,189 @@ public:
 // ============================================================================
 // COM & Win32 Helpers
 // ============================================================================
-HRESULT AutoWrap(int autoType, VARIANT* pvResult, IDispatch* pDisp, LPCOLESTR ptName, int cArgs...) {
-    if (!pDisp) return E_INVALIDARG;
-    DISPID dispID;
-    LPOLESTR name = const_cast<LPOLESTR>(ptName);
-    HRESULT hr = pDisp->GetIDsOfNames(IID_NULL, &name, 1, LOCALE_USER_DEFAULT, &dispID);
-    if (FAILED(hr)) return hr;
+enum class DispidSlot : int {
+    App_ActivePresentation = 0,
+    App_SlideShowWindows,
+    App_ActiveWindow,
+    Pres_PageSetup,
+    PageSetup_SlideWidth,
+    PageSetup_SlideHeight,
+    SSWins_Count,
+    SSWins_Item,
+    SSWin_HWND,
+    SSWin_View,
+    SSView_Slide,
+    DocWin_ViewType,
+    DocWin_ActivePane,
+    DocWin_Panes,
+    Panes_Count,
+    Panes_Item,
+    Pane_Activate,
+    DocWin_SplitHorizontal,
+    DocWin_SplitVertical,
+    DocWin_View,
+    DocWin_Selection,
+    DocWin_PointsToScreenPixelsX,
+    DocWin_PointsToScreenPixelsY,
+    Pane_ViewType,
+    View_Slide,
+    View_Zoom,
+    Sel_SlideRange,
+    SlideRange_Count,
+    SlideRange_Item,
+    Slide_SlideIndex,
+    Slide_SlideID,
+    Slide_Shapes,
+    Shapes_Count,
+    Shapes_Item,
+    Shape_Name,
+    Shape_HasTextFrame,
+    Shape_TextFrame,
+    Shape_Left,
+    Shape_Top,
+    Shape_Width,
+    Shape_Height,
+    TextFrame_TextRange,
+    TextRange_Text,
+    Count
+};
 
+DISPID g_dispidCache[static_cast<int>(DispidSlot::Count)];
+bool g_dispidValid[static_cast<int>(DispidSlot::Count)]{};
+
+void ResetDispidCache() {
+    for (int i = 0; i < static_cast<int>(DispidSlot::Count); i++) {
+        g_dispidValid[i] = false;
+    }
+}
+
+HRESULT AutoWrapCached(DispidSlot slot, int autoType, VARIANT* pvResult, IDispatch* pDisp, LPCOLESTR ptName, int cArgs...) {
+    if (!pDisp) return E_INVALIDARG;
+    int idx = static_cast<int>(slot);
+    DISPID dispID = DISPID_UNKNOWN;
+    if (idx >= 0 && idx < static_cast<int>(DispidSlot::Count) && g_dispidValid[idx]) {
+        dispID = g_dispidCache[idx];
+    } else {
+        LPOLESTR name = const_cast<LPOLESTR>(ptName);
+        HRESULT hrName = pDisp->GetIDsOfNames(IID_NULL, &name, 1, LOCALE_USER_DEFAULT, &dispID);
+        if (FAILED(hrName)) return hrName;
+        if (idx >= 0 && idx < static_cast<int>(DispidSlot::Count)) {
+            g_dispidCache[idx] = dispID;
+            g_dispidValid[idx] = true;
+        }
+    }
+
+    VARIANT argsBuf[4]{};
     va_list marker;
     va_start(marker, cArgs);
-    VARIANT* pArgs = new VARIANT[cArgs + 1];
-    for (int i = 0; i < cArgs; i++) {
-        pArgs[i] = va_arg(marker, VARIANT);
+    for (int i = 0; i < cArgs && i < 4; i++) {
+        argsBuf[i] = va_arg(marker, VARIANT);
     }
     va_end(marker);
 
-    DISPPARAMS dp = {pArgs, nullptr, static_cast<UINT>(cArgs), 0};
+    DISPPARAMS dp = {argsBuf, nullptr, static_cast<UINT>(cArgs), 0};
     DISPID dispidNamed = DISPID_PROPERTYPUT;
     if (autoType & DISPATCH_PROPERTYPUT) {
         dp.cNamedArgs = 1;
         dp.rgdispidNamedArgs = &dispidNamed;
     }
 
-    hr = pDisp->Invoke(dispID, IID_NULL, LOCALE_SYSTEM_DEFAULT, autoType, &dp, pvResult, nullptr, nullptr);
-    delete[] pArgs;
+    HRESULT hr = pDisp->Invoke(dispID, IID_NULL, LOCALE_SYSTEM_DEFAULT, autoType, &dp, pvResult, nullptr, nullptr);
+    if (hr == DISP_E_MEMBERNOTFOUND && idx >= 0 && idx < static_cast<int>(DispidSlot::Count)) {
+        g_dispidValid[idx] = false;
+    }
     return hr;
+}
+
+// PowerPoint EApplication outgoing event interface ({914934C2-5A91-11CF-8700-00AA0060263B})
+static const IID kIID_PowerPointEApplication = {
+    0x914934C2, 0x5A91, 0x11CF, {0x87, 0x00, 0x00, 0xAA, 0x00, 0x60, 0x26, 0x3B}
+};
+
+class PptEventSink : public IDispatch {
+    LONG m_refCount = 1;
+
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_IDispatch) ||
+            IsEqualIID(riid, kIID_PowerPointEApplication)) {
+            *ppv = static_cast<IDispatch*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&m_refCount); }
+
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG c = InterlockedDecrement(&m_refCount);
+        if (c == 0) delete this;
+        return c;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetTypeInfoCount(UINT* pctinfo) override {
+        if (pctinfo) *pctinfo = 0;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetTypeInfo(UINT, LCID, ITypeInfo**) override { return E_NOTIMPL; }
+
+    HRESULT STDMETHODCALLTYPE GetIDsOfNames(REFIID, LPOLESTR*, UINT, LCID, DISPID*) override {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Invoke(
+        DISPID dispIdMember, REFIID, LCID, WORD,
+        DISPPARAMS*, VARIANT*, EXCEPINFO*, UINT*) override {
+        // WindowSelectionChange(2001), PresentationClose(2004), PresentationOpen(2006),
+        // NewPresentation(2007), PresentationNewSlide(2008), WindowActivate(2009),
+        // WindowDeactivate(2010), SlideShowBegin(2011), SlideShowNextSlide(2013),
+        // SlideShowEnd(2014), SlideSelectionChanged(2016)
+        if (g_inPaneProbe) return S_OK;
+        switch (dispIdMember) {
+            case 2001:
+            case 2004:
+            case 2006:
+            case 2007:
+            case 2008:
+            case 2009:
+            case 2010:
+            case 2011:
+            case 2013:
+            case 2014:
+            case 2016:
+                g_comDirty = true;
+                g_shapesDirty = true;
+                g_thumbDirty = true;
+                if (HWND hOv = g_atomicOverlayWnd.load()) {
+                    PostMessageW(hOv, kMsgComEvent, 0, 0);
+                }
+                break;
+            default:
+                break;
+        }
+        return S_OK;
+    }
+};
+
+void ReleaseCachedPowerPointApp() {
+    if (g_pAppConnPoint) {
+        if (g_appEventCookie) {
+            g_pAppConnPoint->Unadvise(g_appEventCookie);
+            g_appEventCookie = 0;
+        }
+        g_pAppConnPoint->Release();
+        g_pAppConnPoint = nullptr;
+    }
+    if (g_pCachedApp) {
+        g_pCachedApp->Release();
+        g_pCachedApp = nullptr;
+    }
+    g_hasScannedSlide = false;
+    ResetDispidCache();
 }
 
 double VariantToDouble(const VARIANT& v, double fallback = 0.0) {
@@ -529,6 +771,26 @@ bool VariantToHwnd(const VARIANT& v, HWND* outHwnd) {
     if (!h || !IsWindow(h)) return false;
     *outHwnd = h;
     return true;
+}
+
+double GetWindowDpi(HWND hwnd) {
+    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
+    static GetDpiForWindow_t pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+    if (pGetDpiForWindow && hwnd) {
+        UINT dpi = pGetDpiForWindow(hwnd);
+        if (dpi >= 72 && dpi <= 480) {
+            return static_cast<double>(dpi);
+        }
+    }
+    HDC hdc = GetDC(hwnd);
+    double dpi = 96.0;
+    if (hdc) {
+        int px = GetDeviceCaps(hdc, LOGPIXELSX);
+        if (px >= 72 && px <= 480) dpi = static_cast<double>(px);
+        ReleaseDC(hwnd, hdc);
+    }
+    return dpi;
 }
 
 double ComputeFullscreenRefScale(HWND hRefWnd, double slideW, double slideH) {
@@ -735,36 +997,63 @@ bool ShouldKeepVisibleForEditMode(HWND hFrame, HWND* outPopupAbove) {
 }
 
 IDispatch* GetPowerPointApp() {
-    // Canonical PowerPoint.Application CLSID (consistent across Office 2016/2019/2021/2024/365)
-    static const CLSID kClsidPowerPointApp = {
-        0x91493441, 0x5A91, 0x11CF, {0x87, 0x00, 0x00, 0xAA, 0x00, 0x60, 0x26, 0x3B}
-    };
-
-    CLSID candidates[3]{};
-    int count = 0;
-    if (SUCCEEDED(CLSIDFromProgID(L"PowerPoint.Application", &candidates[count]))) {
-        count++;
+    if (g_pCachedApp) {
+        return g_pCachedApp;
     }
-    if (SUCCEEDED(CLSIDFromProgID(L"PowerPoint.Application.16", &candidates[count]))) {
-        if (count == 0 || !IsEqualCLSID(candidates[count], candidates[0])) {
-            count++;
+
+    static bool s_clsidResolved = false;
+    static CLSID s_candidates[3]{};
+    static int s_candidateCount = 0;
+
+    if (!s_clsidResolved) {
+        s_clsidResolved = true;
+        static const CLSID kClsidPowerPointApp = {
+            0x91493441, 0x5A91, 0x11CF, {0x87, 0x00, 0x00, 0xAA, 0x00, 0x60, 0x26, 0x3B}
+        };
+        if (SUCCEEDED(CLSIDFromProgID(L"PowerPoint.Application", &s_candidates[s_candidateCount]))) {
+            s_candidateCount++;
+        }
+        if (SUCCEEDED(CLSIDFromProgID(L"PowerPoint.Application.16", &s_candidates[s_candidateCount]))) {
+            if (s_candidateCount == 0 || !IsEqualCLSID(s_candidates[s_candidateCount], s_candidates[0])) {
+                s_candidateCount++;
+            }
+        }
+        bool hasCanonical = false;
+        for (int i = 0; i < s_candidateCount; i++) {
+            if (IsEqualCLSID(s_candidates[i], kClsidPowerPointApp)) hasCanonical = true;
+        }
+        if (!hasCanonical && s_candidateCount < 3) {
+            s_candidates[s_candidateCount++] = kClsidPowerPointApp;
         }
     }
-    bool hasCanonical = false;
-    for (int i = 0; i < count; i++) {
-        if (IsEqualCLSID(candidates[i], kClsidPowerPointApp)) hasCanonical = true;
-    }
-    if (!hasCanonical) {
-        candidates[count++] = kClsidPowerPointApp;
-    }
 
-    for (int i = 0; i < count; i++) {
+    for (int i = 0; i < s_candidateCount; i++) {
         IUnknown* pUnk = nullptr;
-        if (SUCCEEDED(GetActiveObject(candidates[i], nullptr, &pUnk)) && pUnk) {
+        if (SUCCEEDED(GetActiveObject(s_candidates[i], nullptr, &pUnk)) && pUnk) {
             IDispatch* pApp = nullptr;
             pUnk->QueryInterface(IID_IDispatch, reinterpret_cast<void**>(&pApp));
             pUnk->Release();
-            if (pApp) return pApp;
+            if (pApp) {
+                g_pCachedApp = pApp;
+                // Attach EApplication event sink via IConnectionPointContainer
+                IConnectionPointContainer* pCpc = nullptr;
+                if (SUCCEEDED(pApp->QueryInterface(IID_IConnectionPointContainer, reinterpret_cast<void**>(&pCpc))) && pCpc) {
+                    IConnectionPoint* pCp = nullptr;
+                    if (SUCCEEDED(pCpc->FindConnectionPoint(kIID_PowerPointEApplication, &pCp)) && pCp) {
+                        auto* sink = new PptEventSink();
+                        DWORD cookie = 0;
+                        if (SUCCEEDED(pCp->Advise(sink, &cookie))) {
+                            g_pAppConnPoint = pCp;
+                            g_appEventCookie = cookie;
+                        } else {
+                            pCp->Release();
+                        }
+                        sink->Release();
+                    }
+                    pCpc->Release();
+                }
+                return g_pCachedApp;
+            }
         }
     }
     return nullptr;
@@ -781,6 +1070,79 @@ std::wstring ToLowerCopy(const std::wstring& s) {
     std::wstring out = s;
     for (wchar_t& ch : out) ch = static_cast<wchar_t>(towlower(ch));
     return out;
+}
+
+// Only plain http(s) URLs; rejects characters that could break out of the
+// quoted --app="..." argument.
+bool IsSafeWebUrl(const std::wstring& url) {
+    std::wstring lower = ToLowerCopy(url);
+    if (lower.rfind(L"http://", 0) != 0 && lower.rfind(L"https://", 0) != 0) {
+        return false;
+    }
+    for (wchar_t c : url) {
+        if (c <= L' ' || c == L'"' || c == L'\\') {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::wstring ExtractHostLower(const std::wstring& url) {
+    size_t schemeEnd = url.find(L"://");
+    if (schemeEnd == std::wstring::npos) return L"";
+    size_t hostStart = schemeEnd + 3;
+    if (hostStart >= url.size()) return L"";
+
+    size_t authorityEnd = url.find_first_of(L"/?#", hostStart);
+    std::wstring authority = (authorityEnd == std::wstring::npos)
+                                 ? url.substr(hostStart)
+                                 : url.substr(hostStart, authorityEnd - hostStart);
+
+    // Strip userinfo if present (user:pass@host)
+    size_t atPos = authority.rfind(L'@');
+    if (atPos != std::wstring::npos) {
+        authority = authority.substr(atPos + 1);
+    }
+    if (authority.empty()) return L"";
+
+    std::wstring host;
+    if (authority.front() == L'[') {
+        size_t closeBracket = authority.find(L']');
+        if (closeBracket == std::wstring::npos) return L"";
+        host = authority.substr(0, closeBracket + 1);
+    } else {
+        size_t colonPos = authority.find(L':');
+        host = (colonPos == std::wstring::npos) ? authority : authority.substr(0, colonPos);
+    }
+    return ToLowerCopy(host);
+}
+
+bool IsLoopbackHost(const std::wstring& hostLower) {
+    if (hostLower == L"localhost" || hostLower == L"[::1]") return true;
+    if (hostLower.rfind(L"127.", 0) == 0) return true;
+    return false;
+}
+
+bool IsUrlAllowedByPolicy(const std::wstring& url) {
+    if (g_settings.urlAccessPolicy == UrlAccessPolicy::Disabled) return false;
+    if (g_settings.urlAccessPolicy == UrlAccessPolicy::All) return true;
+
+    std::wstring host = ExtractHostLower(url);
+    if (host.empty()) return false;
+    if (IsLoopbackHost(host)) return true;
+
+    if (g_settings.urlAccessPolicy == UrlAccessPolicy::Allowlist) {
+        for (const auto& allowed : g_settings.allowedHosts) {
+            if (allowed.empty()) continue;
+            if (host == allowed) return true;
+            if (host.size() > allowed.size() + 1 &&
+                host[host.size() - allowed.size() - 1] == L'.' &&
+                host.compare(host.size() - allowed.size(), allowed.size(), allowed) == 0) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 bool TryExtractWebViewUrl(const std::wstring& raw, std::wstring& outUrl) {
@@ -807,27 +1169,24 @@ bool TryExtractWebViewUrl(const std::wstring& raw, std::wstring& outUrl) {
         }
     }
 
+    if (!IsSafeWebUrl(url) || !IsUrlAllowedByPolicy(url)) {
+        return false;
+    }
+
     outUrl = url;
     return true;
 }
 
 HMODULE LoadWebView2Loader() {
+    // Reuse if Office/PowerPoint already loaded WebView2Loader.dll in-process
     HMODULE hMod = GetModuleHandleW(L"WebView2Loader.dll");
-    if (hMod) return hMod;
-    hMod = LoadLibraryW(L"WebView2Loader.dll");
     if (hMod) return hMod;
 
     std::vector<std::wstring> searchPaths;
 
-    wchar_t exePath[MAX_PATH]{};
-    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH)) {
-        std::wstring dir(exePath);
-        size_t pos = dir.find_last_of(L"\\/");
-        if (pos != std::wstring::npos) {
-            std::wstring exeDir = dir.substr(0, pos + 1);
-            searchPaths.push_back(exeDir + L"WebView2Loader.dll");
-            searchPaths.push_back(exeDir + L"ADDINS\\WebView2Loader.dll");
-        }
+    // Optional explicit full path configured by the user in Mod Settings
+    if (!g_settings.customWebView2LoaderPath.empty()) {
+        searchPaths.push_back(g_settings.customWebView2LoaderPath);
     }
 
     auto readEnv = [](const wchar_t* name) -> std::wstring {
@@ -841,17 +1200,32 @@ HMODULE LoadWebView2Loader() {
 
     const std::wstring pf = readEnv(L"ProgramFiles");
     const std::wstring pf86 = readEnv(L"ProgramFiles(x86)");
-    const std::wstring localApp = readEnv(L"LOCALAPPDATA");
+
+    // Only load from admin-protected Program Files locations by absolute path
+    wchar_t exePath[MAX_PATH]{};
+    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH)) {
+        std::wstring dir(exePath);
+        size_t pos = dir.find_last_of(L"\\/");
+        if (pos != std::wstring::npos) {
+            std::wstring exeDir = dir.substr(0, pos + 1);
+            std::wstring lowerDir = ToLowerCopy(exeDir);
+            bool inProtectedDir =
+                (!pf.empty() && lowerDir.rfind(ToLowerCopy(pf) + L"\\", 0) == 0) ||
+                (!pf86.empty() && lowerDir.rfind(ToLowerCopy(pf86) + L"\\", 0) == 0);
+            if (inProtectedDir) {
+                searchPaths.push_back(exeDir + L"WebView2Loader.dll");
+                searchPaths.push_back(exeDir + L"ADDINS\\WebView2Loader.dll");
+            }
+        }
+    }
 
 #ifdef _WIN64
-    searchPaths.push_back(L"C:\\WebView2\\x64\\WebView2Loader.dll");
     if (!pf.empty()) {
         searchPaths.push_back(pf + L"\\Microsoft Office\\root\\Office16\\WebView2Loader.dll");
         searchPaths.push_back(pf + L"\\Microsoft Office\\Office16\\WebView2Loader.dll");
         searchPaths.push_back(pf + L"\\Microsoft OneDrive\\WebView2Loader.dll");
     }
 #else
-    searchPaths.push_back(L"C:\\WebView2\\x86\\WebView2Loader.dll");
     if (!pf86.empty()) {
         searchPaths.push_back(pf86 + L"\\Microsoft Office\\root\\Office16\\WebView2Loader.dll");
         searchPaths.push_back(pf86 + L"\\Microsoft Office\\Office16\\WebView2Loader.dll");
@@ -862,13 +1236,13 @@ HMODULE LoadWebView2Loader() {
         searchPaths.push_back(pf + L"\\Microsoft Office\\Office16\\WebView2Loader.dll");
     }
 #endif
-    if (!localApp.empty()) {
-        searchPaths.push_back(localApp + L"\\Microsoft\\OneDrive\\WebView2Loader.dll");
-    }
-    searchPaths.push_back(L"C:\\WebView2\\WebView2Loader.dll");
 
     for (const auto& candidate : searchPaths) {
-        hMod = LoadLibraryW(candidate.c_str());
+        hMod = LoadLibraryExW(
+            candidate.c_str(),
+            nullptr,
+            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32
+        );
         if (hMod) {
             Wh_Log(L"[PPTWebViewer] Loaded WebView2Loader.dll from: %s", candidate.c_str());
             return hMod;
@@ -880,8 +1254,54 @@ HMODULE LoadWebView2Loader() {
 // ============================================================================
 // Settings Loader & Automatic Chromium --app Fallback (Zero-WebView2 Support)
 // ============================================================================
+std::wstring StripOuterQuotes(const std::wstring& raw) {
+    std::wstring s = TrimWhitespace(raw);
+    if (s.size() >= 2 && s.front() == L'"' && s.back() == L'"') {
+        s = s.substr(1, s.size() - 2);
+    }
+    return s;
+}
+
 void LoadSettings() {
     ModSettings s{};
+
+    PCWSTR policyStr = Wh_GetStringSetting(L"urlAccessPolicy");
+    if (policyStr) {
+        if (wcscmp(policyStr, L"allowlist") == 0) {
+            s.urlAccessPolicy = UrlAccessPolicy::Allowlist;
+        } else if (wcscmp(policyStr, L"all") == 0) {
+            s.urlAccessPolicy = UrlAccessPolicy::All;
+        } else if (wcscmp(policyStr, L"disabled") == 0) {
+            s.urlAccessPolicy = UrlAccessPolicy::Disabled;
+        } else {
+            s.urlAccessPolicy = UrlAccessPolicy::LocalOnly;
+        }
+        Wh_FreeStringSetting(policyStr);
+    }
+
+    PCWSTR hostsStr = Wh_GetStringSetting(L"allowedHosts");
+    if (hostsStr) {
+        std::wstring raw(hostsStr);
+        Wh_FreeStringSetting(hostsStr);
+        size_t pos = 0;
+        while (pos < raw.size()) {
+            size_t next = raw.find_first_of(L",;\r\n", pos);
+            std::wstring token = (next == std::wstring::npos) ? raw.substr(pos) : raw.substr(pos, next - pos);
+            token = ToLowerCopy(TrimWhitespace(token));
+            if (!token.empty()) {
+                // Allow users to paste either "example.com" or "https://example.com/..."
+                if (token.find(L"://") != std::wstring::npos) {
+                    token = ExtractHostLower(token);
+                }
+                if (!token.empty()) {
+                    s.allowedHosts.push_back(token);
+                }
+            }
+            if (next == std::wstring::npos) break;
+            pos = next + 1;
+        }
+    }
+
     PCWSTR modeStr = Wh_GetStringSetting(L"engineMode");
     if (modeStr) {
         if (wcscmp(modeStr, L"webview2") == 0) {
@@ -894,18 +1314,83 @@ void LoadSettings() {
         Wh_FreeStringSetting(modeStr);
     }
 
+    PCWSTR customLoader = Wh_GetStringSetting(L"customWebView2LoaderPath");
+    if (customLoader) {
+        s.customWebView2LoaderPath = StripOuterQuotes(customLoader);
+        Wh_FreeStringSetting(customLoader);
+    }
+
     PCWSTR customPath = Wh_GetStringSetting(L"customBrowserPath");
     if (customPath) {
-        s.customBrowserPath = TrimWhitespace(customPath);
-        if (s.customBrowserPath.size() >= 2 &&
-            s.customBrowserPath.front() == L'"' &&
-            s.customBrowserPath.back() == L'"') {
-            s.customBrowserPath = s.customBrowserPath.substr(1, s.customBrowserPath.size() - 2);
-        }
+        s.customBrowserPath = StripOuterQuotes(customPath);
         Wh_FreeStringSetting(customPath);
     }
 
+    s.enableToggleHotkey = Wh_GetIntSetting(L"enableToggleHotkey") != 0;
     g_settings = s;
+}
+
+std::wstring GetCurrentUserSidString() {
+    HANDLE hToken = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {
+        return L"default";
+    }
+    DWORD len = 0;
+    GetTokenInformation(hToken, TokenUser, nullptr, 0, &len);
+    std::wstring sidStr = L"default";
+    if (len > 0) {
+        std::vector<BYTE> buf(len);
+        if (GetTokenInformation(hToken, TokenUser, buf.data(), len, &len)) {
+            auto* tu = reinterpret_cast<TOKEN_USER*>(buf.data());
+            LPWSTR rawSid = nullptr;
+            if (ConvertSidToStringSidW(tu->User.Sid, &rawSid) && rawSid) {
+                sidStr = rawSid;
+                LocalFree(rawSid);
+            }
+        }
+    }
+    CloseHandle(hToken);
+    return sidStr;
+}
+
+void EnsureDirectoryTree(const std::wstring& path) {
+    if (path.empty()) return;
+    for (size_t pos = path.find(L'\\', 3); pos != std::wstring::npos; pos = path.find(L'\\', pos + 1)) {
+        CreateDirectoryW(path.substr(0, pos).c_str(), nullptr);
+    }
+    CreateDirectoryW(path.c_str(), nullptr);
+}
+
+std::wstring GetPerUserProfileDir(const wchar_t* subName) {
+    wchar_t storagePath[MAX_PATH * 2]{};
+    std::wstring base;
+    if (Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath)) && storagePath[0] != L'\0') {
+        base = storagePath;
+    } else {
+        wchar_t localApp[MAX_PATH]{};
+        if (GetEnvironmentVariableW(L"LOCALAPPDATA", localApp, MAX_PATH) > 0) {
+            base = std::wstring(localApp) + L"\\PowerPointWebViewer";
+        }
+    }
+    if (!base.empty() && base.back() == L'\\') {
+        base.pop_back();
+    }
+    std::wstring dir = base + L"\\Profiles\\" + GetCurrentUserSidString() + L"\\" + subName;
+    EnsureDirectoryTree(dir);
+    return dir;
+}
+
+void UpdateHotkeyRegistration(bool shouldRegister) {
+    if (!g_hOverlayWnd) return;
+    bool want = shouldRegister && g_settings.enableToggleHotkey && !g_unloading.load();
+    if (want && !g_hotkeyRegistered) {
+        if (RegisterHotKey(g_hOverlayWnd, kHotkeyToggleId, MOD_CONTROL | MOD_ALT, 'W')) {
+            g_hotkeyRegistered = true;
+        }
+    } else if (!want && g_hotkeyRegistered) {
+        UnregisterHotKey(g_hOverlayWnd, kHotkeyToggleId);
+        g_hotkeyRegistered = false;
+    }
 }
 
 bool FileExistsW(const std::wstring& path) {
@@ -1021,7 +1506,7 @@ void StyleFallbackBrowserWindow(HWND hwnd) {
 
     SetWindowPos(
         hwnd, nullptr, 0, 0, 0, 0,
-        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_ASYNCWINDOWPOS
     );
 }
 
@@ -1058,7 +1543,7 @@ void StopFallbackBrowser() {
     if (g_hFallbackWnd) {
         if (IsWindow(g_hFallbackWnd)) {
             SetWindowDwmCloak(g_hFallbackWnd, true);
-            ShowWindow(g_hFallbackWnd, SW_HIDE);
+            ShowWindowAsync(g_hFallbackWnd, SW_HIDE);
             PostMessageW(g_hFallbackWnd, WM_CLOSE, 0, 0);
         }
         g_hFallbackWnd = nullptr;
@@ -1091,9 +1576,7 @@ bool LaunchFallbackBrowser(const std::wstring& url, const RECT& rcTarget) {
         return false;
     }
 
-    wchar_t tempPath[MAX_PATH]{};
-    GetTempPathW(MAX_PATH, tempPath);
-    std::wstring profileDir = std::wstring(tempPath) + L"PPTLiveChromiumFallback";
+    std::wstring profileDir = GetPerUserProfileDir(L"ChromiumFallback");
 
     LONG w = (rcTarget.right - rcTarget.left > 40) ? (rcTarget.right - rcTarget.left) : 800;
     LONG h = (rcTarget.bottom - rcTarget.top > 40) ? (rcTarget.bottom - rcTarget.top) : 600;
@@ -1191,11 +1674,11 @@ void PollFallbackBrowserWindow(const RECT& rcTarget, HWND hPopupAbove) {
                 SetWindowPos(
                     g_hFallbackWnd, hInsertAfter,
                     rcTarget.left, rcTarget.top, w, h,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED | SWP_ASYNCWINDOWPOS
                 );
             } else {
                 SetWindowDwmCloak(g_hFallbackWnd, true);
-                ShowWindow(g_hFallbackWnd, SW_HIDE);
+                ShowWindowAsync(g_hFallbackWnd, SW_HIDE);
             }
             Wh_Log(L"[PPTWebViewer] Attached Chromium --app fallback window (HWND=%p)", g_hFallbackWnd);
         } else if (GetTickCount64() - g_fallbackLaunchTick > kFallbackLaunchTimeoutMs) {
@@ -1229,7 +1712,9 @@ void ActivateChromiumFallback(const std::wstring& reason) {
 // WebView Snapshot Capture (keeps thumbnail populated even when viewing other slides)
 // ============================================================================
 void CaptureWebViewSnapshot() {
-    HWND hSrc = GetActiveMainOverlayWnd();
+    // Avoid synchronous cross-process PrintWindow on external Chromium fallback HWND
+    if (g_usingFallbackBrowser) return;
+    HWND hSrc = g_hOverlayWnd;
     if (!hSrc || !g_isVisible) return;
     RECT rc{};
     if (!GetClientRect(hSrc, &rc)) return;
@@ -1478,17 +1963,39 @@ void UpdateLeftThumbnailPreview(
         return;
     }
 
+    RECT rcFrameNow{};
+    GetWindowRect(hFrame, &rcFrameNow);
     RECT rcThumbItem{};
     bool ok = false;
 
-    for (const auto& p : leftPanes) {
-        if (FindThumbnailViaUIA(p.hwnd, rcStrip, targetSlideIndex, targetIsActiveSlide, rcThumbItem)) {
-            ok = true;
-            break;
+    bool canReuseUia =
+        !g_thumbDirty &&
+        g_hasCachedUiaThumb &&
+        g_cachedUiaSlideIndex == targetSlideIndex &&
+        RectsEqual(g_cachedUiaStrip, rcStrip) &&
+        RectsEqual(g_cachedUiaFrame, rcFrameNow);
+
+    if (canReuseUia) {
+        rcThumbItem = g_cachedUiaThumbRect;
+        ok = true;
+    } else {
+        for (const auto& p : leftPanes) {
+            if (FindThumbnailViaUIA(p.hwnd, rcStrip, targetSlideIndex, targetIsActiveSlide, rcThumbItem)) {
+                ok = true;
+                break;
+            }
         }
-    }
-    if (!ok) {
-        ok = FindThumbnailViaUIA(hFrame, rcStrip, targetSlideIndex, targetIsActiveSlide, rcThumbItem);
+        if (!ok) {
+            ok = FindThumbnailViaUIA(hFrame, rcStrip, targetSlideIndex, targetIsActiveSlide, rcThumbItem);
+        }
+        g_thumbDirty = false;
+        g_cachedUiaSlideIndex = targetSlideIndex;
+        g_cachedUiaStrip = rcStrip;
+        g_cachedUiaFrame = rcFrameNow;
+        g_hasCachedUiaThumb = ok;
+        if (ok) {
+            g_cachedUiaThumbRect = rcThumbItem;
+        }
     }
 
     if (!ok) {
@@ -1546,7 +2053,9 @@ void KeepOverlayBehindPopup(HWND hPopupAbove) {
     if (!hPopupAbove || !IsWindow(hPopupAbove)) return;
     HWND hMain = GetActiveMainOverlayWnd();
     if (hMain && g_isVisible && hPopupAbove != hMain) {
-        SetWindowPos(hMain, hPopupAbove, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+        UINT flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE |
+                     (g_usingFallbackBrowser ? SWP_ASYNCWINDOWPOS : 0);
+        SetWindowPos(hMain, hPopupAbove, 0, 0, 0, 0, flags);
     }
     if (g_hThumbOverlayWnd && g_isThumbVisible && hPopupAbove != g_hThumbOverlayWnd) {
         SetWindowPos(g_hThumbOverlayWnd, hPopupAbove, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
@@ -1566,7 +2075,7 @@ void HideMainWebViewOnly(bool captureSnapshot) {
     }
     if (g_hFallbackWnd && IsWindow(g_hFallbackWnd)) {
         SetWindowDwmCloak(g_hFallbackWnd, true);
-        ShowWindow(g_hFallbackWnd, SW_HIDE);
+        ShowWindowAsync(g_hFallbackWnd, SW_HIDE);
     }
 }
 
@@ -1624,7 +2133,7 @@ void ShowOrUpdateWebView(
                 SetWindowPos(
                     g_hFallbackWnd, hInsertAfter,
                     rcScreenTarget.left, rcScreenTarget.top, width, height,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS
                 );
             } else if (hPopupAbove) {
                 KeepOverlayBehindPopup(hPopupAbove);
@@ -1679,9 +2188,7 @@ void ShowOrUpdateWebView(
             return;
         }
 
-        wchar_t tempPath[MAX_PATH]{};
-        GetTempPathW(MAX_PATH, tempPath);
-        std::wstring userDataDir = std::wstring(tempPath) + L"PPTLiveWebView2";
+        std::wstring userDataDir = GetPerUserProfileDir(L"WebView2");
 
         g_isInitializing = true;
         Wh_Log(L"[PPTWebViewer] Initializing WebView2 -> %s (zoom=%.2f)", url.c_str(), zoomFactor);
@@ -1733,17 +2240,80 @@ void CALLBACK MinimizeEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idOb
     if (wcscmp(cls, L"PPTFrameClass") == 0 || wcscmp(cls, L"screenClass") == 0) {
         if (event == EVENT_SYSTEM_MINIMIZESTART) {
             HideAllOverlays();
+            UpdateHotkeyRegistration(false);
             g_restoreAnimUntilTick = 0;
         } else if (event == EVENT_SYSTEM_MINIMIZEEND) {
             HideAllOverlays();
             g_restoreAnimUntilTick = GetTickCount64() + kWin11RestoreAnimMs;
+            g_comDirty = true;
+            g_thumbDirty = true;
+        }
+    }
+}
+
+void CALLBACK MoveSizeEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, LONG, DWORD, DWORD) {
+    if (idObject != OBJID_WINDOW || !hwnd) return;
+    wchar_t cls[64]{};
+    if (!GetClassNameW(hwnd, cls, 64)) return;
+    if (wcscmp(cls, L"PPTFrameClass") == 0 || wcscmp(cls, L"screenClass") == 0) {
+        if (event == EVENT_SYSTEM_MOVESIZESTART) {
+            g_inMoveSizeLoop = true;
+            g_hasCachedEditSlideBox = false;
+            HideAllOverlays();
+        } else if (event == EVENT_SYSTEM_MOVESIZEEND) {
+            g_inMoveSizeLoop = false;
+            g_dragSettleUntilTick = GetTickCount64() + kDragSettleMs;
+            g_hasCachedEditSlideBox = false;
+            g_comDirty = true;
+            g_thumbDirty = true;
+        }
+    }
+}
+
+bool IsResizeCursorActive() {
+    CURSORINFO ci{sizeof(ci)};
+    if (!GetCursorInfo(&ci) || !(ci.flags & CURSOR_SHOWING) || !ci.hCursor) return false;
+    static HCURSOR hWE = LoadCursorW(nullptr, IDC_SIZEWE);
+    static HCURSOR hNS = LoadCursorW(nullptr, IDC_SIZENS);
+    static HCURSOR hNWSE = LoadCursorW(nullptr, IDC_SIZENWSE);
+    static HCURSOR hNESW = LoadCursorW(nullptr, IDC_SIZENESW);
+    return ci.hCursor == hWE || ci.hCursor == hNS || ci.hCursor == hNWSE || ci.hCursor == hNESW;
+}
+
+void CALLBACK CaptureEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG, LONG, DWORD, DWORD) {
+    if (g_unloading.load() || g_isPaused || !hwnd) return;
+    if (event == EVENT_SYSTEM_CAPTURESTART) {
+        if (IsResizeCursorActive()) {
+            g_isDraggingSplitter = true;
+            g_hasCachedEditSlideBox = false;
+            InstantCloakOverlaysCrossThread();
+            HideAllOverlays();
+        }
+    } else if (event == EVENT_SYSTEM_CAPTUREEND) {
+        if (g_isDraggingSplitter) {
+            g_isDraggingSplitter = false;
+            g_dragSettleUntilTick = GetTickCount64() + kDragSettleMs;
+            g_hasCachedEditSlideBox = false;
+            g_comDirty = true;
+            g_thumbDirty = true;
+        } else if (g_isVisible) {
+            // Immediate COM sync after clicking UI controls (e.g. collapse thumbnail button or zoom slider)
+            g_comDirty = true;
+            g_thumbDirty = true;
         }
     }
 }
 
 void CALLBACK ForegroundEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG, LONG, DWORD, DWORD) {
-    if (event != EVENT_SYSTEM_FOREGROUND || g_unloading.load() || g_isPaused) return;
+    if (event != EVENT_SYSTEM_FOREGROUND || g_unloading.load()) return;
     if (!hwnd) return;
+
+    DWORD fgPid = 0;
+    GetWindowThreadProcessId(hwnd, &fgPid);
+    bool pptForeground = (fgPid == GetCurrentProcessId()) || IsOurOverlay(hwnd);
+    UpdateHotkeyRegistration(pptForeground);
+
+    if (g_isPaused) return;
 
     HWND hScreen = FindVisibleSlideShowWindow();
     HWND hPopup = nullptr;
@@ -1762,6 +2332,7 @@ void CALLBACK ForegroundEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG, L
     } else if (hPopup) {
         KeepOverlayBehindPopup(hPopup);
     } else if (!g_isVisible && GetTickCount64() >= g_restoreAnimUntilTick) {
+        g_comDirty = true;
         PollPowerPoint();
     }
 }
@@ -1769,29 +2340,46 @@ void CALLBACK ForegroundEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG, L
 // ============================================================================
 // Shape Finder
 // ============================================================================
-WebShapeInfo FindWebShapeOnSlide(IDispatch* pSlide) {
+WebShapeInfo FindWebShapeOnSlide(IDispatch* pSlide, int slideIndexHint) {
     WebShapeInfo info;
-    if (!pSlide) return info;
+    if (!pSlide || g_settings.urlAccessPolicy == UrlAccessPolicy::Disabled) return info;
 
-    VARIANT vShapes, vCount;
-    VariantInit(&vShapes); VariantInit(&vCount);
+    VARIANT vSlideId, vShapes, vCount;
+    VariantInit(&vSlideId); VariantInit(&vShapes); VariantInit(&vCount);
 
-    AutoWrap(DISPATCH_PROPERTYGET, &vShapes, pSlide, L"Shapes", 0);
+    int slideId = -1;
+    if (SUCCEEDED(AutoWrapCached(DispidSlot::Slide_SlideID, DISPATCH_PROPERTYGET, &vSlideId, pSlide, L"SlideID", 0))) {
+        slideId = static_cast<int>(VariantToLong(vSlideId, -1));
+    }
+
+    AutoWrapCached(DispidSlot::Slide_Shapes, DISPATCH_PROPERTYGET, &vShapes, pSlide, L"Shapes", 0);
     if (vShapes.vt == VT_DISPATCH && vShapes.pdispVal) {
-        AutoWrap(DISPATCH_PROPERTYGET, &vCount, vShapes.pdispVal, L"Count", 0);
-
+        AutoWrapCached(DispidSlot::Shapes_Count, DISPATCH_PROPERTYGET, &vCount, vShapes.pdispVal, L"Count", 0);
         LONG shapeCount = VariantToLong(vCount);
+
+        // Reuse cached scan when the same slide with the same shape count is still active
+        // and no EApplication selection/slide event marked shapes dirty.
+        if (!g_shapesDirty && g_hasScannedSlide &&
+            slideId >= 0 && slideId == g_scannedSlideId &&
+            slideIndexHint == g_scannedSlideIndex &&
+            shapeCount == g_scannedShapeCount) {
+            VariantClear(&vCount);
+            VariantClear(&vShapes);
+            VariantClear(&vSlideId);
+            return g_scannedSlideShape;
+        }
+
         for (int i = 1; i <= shapeCount; i++) {
             VARIANT vIdx, vShape, vName;
             VariantInit(&vIdx); VariantInit(&vShape); VariantInit(&vName);
             vIdx.vt = VT_I4;
             vIdx.lVal = i;
 
-            AutoWrap(DISPATCH_METHOD, &vShape, vShapes.pdispVal, L"Item", 1, vIdx);
+            AutoWrapCached(DispidSlot::Shapes_Item, DISPATCH_METHOD, &vShape, vShapes.pdispVal, L"Item", 1, vIdx);
             if (vShape.vt == VT_DISPATCH && vShape.pdispVal) {
                 std::wstring url;
 
-                AutoWrap(DISPATCH_PROPERTYGET, &vName, vShape.pdispVal, L"Name", 0);
+                AutoWrapCached(DispidSlot::Shape_Name, DISPATCH_PROPERTYGET, &vName, vShape.pdispVal, L"Name", 0);
                 if (vName.vt == VT_BSTR && vName.bstrVal) {
                     TryExtractWebViewUrl(vName.bstrVal, url);
                 }
@@ -1799,14 +2387,15 @@ WebShapeInfo FindWebShapeOnSlide(IDispatch* pSlide) {
                 if (url.empty()) {
                     VARIANT vHasTf;
                     VariantInit(&vHasTf);
-                    if (SUCCEEDED(AutoWrap(DISPATCH_PROPERTYGET, &vHasTf, vShape.pdispVal, L"HasTextFrame", 0)) && VariantToLong(vHasTf) != 0) {
+                    if (SUCCEEDED(AutoWrapCached(DispidSlot::Shape_HasTextFrame, DISPATCH_PROPERTYGET, &vHasTf, vShape.pdispVal, L"HasTextFrame", 0)) &&
+                        VariantToLong(vHasTf) != 0) {
                         VARIANT vTf, vTr, vText;
                         VariantInit(&vTf); VariantInit(&vTr); VariantInit(&vText);
-                        AutoWrap(DISPATCH_PROPERTYGET, &vTf, vShape.pdispVal, L"TextFrame", 0);
+                        AutoWrapCached(DispidSlot::Shape_TextFrame, DISPATCH_PROPERTYGET, &vTf, vShape.pdispVal, L"TextFrame", 0);
                         if (vTf.vt == VT_DISPATCH && vTf.pdispVal) {
-                            AutoWrap(DISPATCH_PROPERTYGET, &vTr, vTf.pdispVal, L"TextRange", 0);
+                            AutoWrapCached(DispidSlot::TextFrame_TextRange, DISPATCH_PROPERTYGET, &vTr, vTf.pdispVal, L"TextRange", 0);
                             if (vTr.vt == VT_DISPATCH && vTr.pdispVal) {
-                                AutoWrap(DISPATCH_PROPERTYGET, &vText, vTr.pdispVal, L"Text", 0);
+                                AutoWrapCached(DispidSlot::TextRange_Text, DISPATCH_PROPERTYGET, &vText, vTr.pdispVal, L"Text", 0);
                                 if (vText.vt == VT_BSTR && vText.bstrVal) {
                                     TryExtractWebViewUrl(vText.bstrVal, url);
                                 }
@@ -1820,10 +2409,10 @@ WebShapeInfo FindWebShapeOnSlide(IDispatch* pSlide) {
                 if (!url.empty()) {
                     VARIANT vL, vT, vW, vH;
                     VariantInit(&vL); VariantInit(&vT); VariantInit(&vW); VariantInit(&vH);
-                    AutoWrap(DISPATCH_PROPERTYGET, &vL, vShape.pdispVal, L"Left", 0);
-                    AutoWrap(DISPATCH_PROPERTYGET, &vT, vShape.pdispVal, L"Top", 0);
-                    AutoWrap(DISPATCH_PROPERTYGET, &vW, vShape.pdispVal, L"Width", 0);
-                    AutoWrap(DISPATCH_PROPERTYGET, &vH, vShape.pdispVal, L"Height", 0);
+                    AutoWrapCached(DispidSlot::Shape_Left, DISPATCH_PROPERTYGET, &vL, vShape.pdispVal, L"Left", 0);
+                    AutoWrapCached(DispidSlot::Shape_Top, DISPATCH_PROPERTYGET, &vT, vShape.pdispVal, L"Top", 0);
+                    AutoWrapCached(DispidSlot::Shape_Width, DISPATCH_PROPERTYGET, &vW, vShape.pdispVal, L"Width", 0);
+                    AutoWrapCached(DispidSlot::Shape_Height, DISPATCH_PROPERTYGET, &vH, vShape.pdispVal, L"Height", 0);
 
                     info.found = true;
                     info.url = url;
@@ -1837,10 +2426,18 @@ WebShapeInfo FindWebShapeOnSlide(IDispatch* pSlide) {
             VariantClear(&vShape);
             if (info.found) break;
         }
+
+        g_hasScannedSlide = true;
+        g_scannedSlideId = slideId;
+        g_scannedSlideIndex = slideIndexHint;
+        g_scannedShapeCount = shapeCount;
+        g_scannedSlideShape = info;
+        g_shapesDirty = false;
     }
 
     VariantClear(&vCount);
     VariantClear(&vShapes);
+    VariantClear(&vSlideId);
     return info;
 }
 
@@ -1848,13 +2445,45 @@ WebShapeInfo FindWebShapeOnSlide(IDispatch* pSlide) {
 // Unified Poller: Slide Show Mode + Edit Mode (Main Canvas + Left Thumbnail)
 // ============================================================================
 void PollPowerPoint() {
-    if (g_isPaused || g_unloading.load()) {
+    if (g_isPaused || g_unloading.load() || g_settings.urlAccessPolicy == UrlAccessPolicy::Disabled) {
         HideAllOverlays();
         return;
     }
 
     ULONGLONG now = GetTickCount64();
     if (now < g_restoreAnimUntilTick) {
+        HideAllOverlays();
+        return;
+    }
+
+    if (g_inMoveSizeLoop) {
+        HideAllOverlays();
+        return;
+    }
+
+    if (g_isDraggingSplitter) {
+        if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) {
+            HideAllOverlays();
+            return;
+        }
+        g_isDraggingSplitter = false;
+        g_dragSettleUntilTick = now + kDragSettleMs;
+        g_hasCachedEditSlideBox = false;
+        g_comDirty = true;
+        g_thumbDirty = true;
+        HideAllOverlays();
+        return;
+    }
+
+    if (now < g_dragSettleUntilTick) {
+        HideAllOverlays();
+        return;
+    }
+
+    if (g_isVisible && ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) && IsResizeCursorActive()) {
+        g_isDraggingSplitter = true;
+        g_hasCachedEditSlideBox = false;
+        InstantCloakOverlaysCrossThread();
         HideAllOverlays();
         return;
     }
@@ -1867,6 +2496,9 @@ void PollPowerPoint() {
     if (inSlideShow != s_wasInSlideShow) {
         s_wasInSlideShow = inSlideShow;
         s_lastComPoll = 0;
+        g_comDirty = true;
+        g_shapesDirty = true;
+        g_thumbDirty = true;
         g_lastTarget = {0, 0, 0, 0};
         HideAllOverlays();
         if (!inSlideShow) {
@@ -1895,10 +2527,22 @@ void PollPowerPoint() {
         KeepOverlayBehindPopup(hPopupAbove);
     }
 
-    if ((g_isVisible || g_isThumbVisible) && (now - s_lastComPoll < kComPollThrottleMs)) {
+    bool frameMovedOrResized = false;
+    if (!inSlideShow && hFrame) {
+        RECT rcNowFrame{};
+        if (GetWindowRect(hFrame, &rcNowFrame) && !RectsEqual(rcNowFrame, g_lastPolledFrameRect)) {
+            g_lastPolledFrameRect = rcNowFrame;
+            frameMovedOrResized = true;
+        }
+    }
+
+    // Throttle COM work in EVERY state (400ms idle, 150ms active); bypass on window resize or COM event
+    ULONGLONG minInterval = (g_isVisible || g_isThumbVisible) ? kComPollActiveMs : kComPollIdleMs;
+    if (!frameMovedOrResized && !g_comDirty && (now - s_lastComPoll < minInterval)) {
         return;
     }
     s_lastComPoll = now;
+    g_comDirty = false;
 
     IDispatch* pApp = GetPowerPointApp();
     if (!pApp) {
@@ -1909,12 +2553,17 @@ void PollPowerPoint() {
     VARIANT vPres, vPageSetup, vSlideW, vSlideH;
     VariantInit(&vPres); VariantInit(&vPageSetup); VariantInit(&vSlideW); VariantInit(&vSlideH);
 
-    AutoWrap(DISPATCH_PROPERTYGET, &vPres, pApp, L"ActivePresentation", 0);
+    HRESULT hrPres = AutoWrapCached(DispidSlot::App_ActivePresentation, DISPATCH_PROPERTYGET, &vPres, pApp, L"ActivePresentation", 0);
+    if (hrPres == RPC_E_DISCONNECTED || hrPres == CO_E_OBJNOTCONNECTED || hrPres == RPC_S_SERVER_UNAVAILABLE) {
+        ReleaseCachedPowerPointApp();
+        HideAllOverlays();
+        return;
+    }
     if (vPres.vt == VT_DISPATCH && vPres.pdispVal) {
-        AutoWrap(DISPATCH_PROPERTYGET, &vPageSetup, vPres.pdispVal, L"PageSetup", 0);
+        AutoWrapCached(DispidSlot::Pres_PageSetup, DISPATCH_PROPERTYGET, &vPageSetup, vPres.pdispVal, L"PageSetup", 0);
         if (vPageSetup.vt == VT_DISPATCH && vPageSetup.pdispVal) {
-            AutoWrap(DISPATCH_PROPERTYGET, &vSlideW, vPageSetup.pdispVal, L"SlideWidth", 0);
-            AutoWrap(DISPATCH_PROPERTYGET, &vSlideH, vPageSetup.pdispVal, L"SlideHeight", 0);
+            AutoWrapCached(DispidSlot::PageSetup_SlideWidth, DISPATCH_PROPERTYGET, &vSlideW, vPageSetup.pdispVal, L"SlideWidth", 0);
+            AutoWrapCached(DispidSlot::PageSetup_SlideHeight, DISPATCH_PROPERTYGET, &vSlideH, vPageSetup.pdispVal, L"SlideHeight", 0);
         }
     }
 
@@ -1928,37 +2577,37 @@ void PollPowerPoint() {
         VariantInit(&vSSWins); VariantInit(&vSSCount); VariantInit(&vSSWin);
         VariantInit(&vSSHwnd); VariantInit(&vView); VariantInit(&vSlide);
 
-        AutoWrap(DISPATCH_PROPERTYGET, &vSSWins, pApp, L"SlideShowWindows", 0);
+        AutoWrapCached(DispidSlot::App_SlideShowWindows, DISPATCH_PROPERTYGET, &vSSWins, pApp, L"SlideShowWindows", 0);
         if (vSSWins.vt == VT_DISPATCH && vSSWins.pdispVal) {
-            AutoWrap(DISPATCH_PROPERTYGET, &vSSCount, vSSWins.pdispVal, L"Count", 0);
+            AutoWrapCached(DispidSlot::SSWins_Count, DISPATCH_PROPERTYGET, &vSSCount, vSSWins.pdispVal, L"Count", 0);
             if (VariantToLong(vSSCount) >= 1) {
                 VARIANT vOne;
                 VariantInit(&vOne);
                 vOne.vt = VT_I4;
                 vOne.lVal = 1;
-                AutoWrap(DISPATCH_METHOD, &vSSWin, vSSWins.pdispVal, L"Item", 1, vOne);
+                AutoWrapCached(DispidSlot::SSWins_Item, DISPATCH_METHOD, &vSSWin, vSSWins.pdispVal, L"Item", 1, vOne);
             }
         }
 
         if (vSSWin.vt == VT_DISPATCH && vSSWin.pdispVal) {
             HWND hAudience = nullptr;
-            if (SUCCEEDED(AutoWrap(DISPATCH_PROPERTYGET, &vSSHwnd, vSSWin.pdispVal, L"HWND", 0)) &&
+            if (SUCCEEDED(AutoWrapCached(DispidSlot::SSWin_HWND, DISPATCH_PROPERTYGET, &vSSHwnd, vSSWin.pdispVal, L"HWND", 0)) &&
                 VariantToHwnd(vSSHwnd, &hAudience)) {
                 g_hAudienceScreenWnd = hAudience;
                 hScreen = hAudience;
             }
-            AutoWrap(DISPATCH_PROPERTYGET, &vView, vSSWin.pdispVal, L"View", 0);
+            AutoWrapCached(DispidSlot::SSWin_View, DISPATCH_PROPERTYGET, &vView, vSSWin.pdispVal, L"View", 0);
         }
 
         if (!ShouldKeepVisibleForSlideShow(hScreen, &hPopupAbove)) {
             HideAllOverlays();
         } else {
             if (vView.vt == VT_DISPATCH && vView.pdispVal) {
-                AutoWrap(DISPATCH_PROPERTYGET, &vSlide, vView.pdispVal, L"Slide", 0);
+                AutoWrapCached(DispidSlot::SSView_Slide, DISPATCH_PROPERTYGET, &vSlide, vView.pdispVal, L"Slide", 0);
             }
 
             WebShapeInfo shape = (vSlide.vt == VT_DISPATCH && vSlide.pdispVal)
-                                     ? FindWebShapeOnSlide(vSlide.pdispVal)
+                                     ? FindWebShapeOnSlide(vSlide.pdispVal, -1)
                                      : WebShapeInfo{};
 
             if (shape.found && slideW > 0 && slideH > 0 && IsWindowVisible(hScreen)) {
@@ -1995,19 +2644,19 @@ void PollPowerPoint() {
         VariantInit(&vSlide); VariantInit(&vSlideIdx);
         VariantInit(&vActivePane); VariantInit(&vPaneViewType);
 
-        AutoWrap(DISPATCH_PROPERTYGET, &vActiveWin, pApp, L"ActiveWindow", 0);
+        AutoWrapCached(DispidSlot::App_ActiveWindow, DISPATCH_PROPERTYGET, &vActiveWin, pApp, L"ActiveWindow", 0);
         bool validEditView = false;
         int activePaneViewType = 0;
         if (vActiveWin.vt == VT_DISPATCH && vActiveWin.pdispVal) {
-            if (SUCCEEDED(AutoWrap(DISPATCH_PROPERTYGET, &vViewType, vActiveWin.pdispVal, L"ViewType", 0))) {
+            if (SUCCEEDED(AutoWrapCached(DispidSlot::DocWin_ViewType, DISPATCH_PROPERTYGET, &vViewType, vActiveWin.pdispVal, L"ViewType", 0))) {
                 LONG vt = VariantToLong(vViewType);
                 if (vt == 1 || vt == 9 || vt == 11) {
                     validEditView = true;
                 }
             }
-            AutoWrap(DISPATCH_PROPERTYGET, &vActivePane, vActiveWin.pdispVal, L"ActivePane", 0);
+            AutoWrapCached(DispidSlot::DocWin_ActivePane, DISPATCH_PROPERTYGET, &vActivePane, vActiveWin.pdispVal, L"ActivePane", 0);
             if (vActivePane.vt == VT_DISPATCH && vActivePane.pdispVal) {
-                if (SUCCEEDED(AutoWrap(DISPATCH_PROPERTYGET, &vPaneViewType, vActivePane.pdispVal, L"ViewType", 0))) {
+                if (SUCCEEDED(AutoWrapCached(DispidSlot::Pane_ViewType, DISPATCH_PROPERTYGET, &vPaneViewType, vActivePane.pdispVal, L"ViewType", 0))) {
                     activePaneViewType = static_cast<int>(VariantToLong(vPaneViewType));
                 }
             }
@@ -2021,63 +2670,19 @@ void PollPowerPoint() {
             LONG frameW = rcFrame.right - rcFrame.left;
             LONG frameH = rcFrame.bottom - rcFrame.top;
 
-            // Pre-cache exact slide canvas bounds on ANY slide whenever Slide Pane is active,
-            // so switching to the WebView slide via the left thumbnail strip is 0px exact!
-            if (activePaneViewType == 1 && slideW > 0 && slideH > 0) {
-                VARIANT vArg0, vArgSW, vArgSH;
-                VARIANT vSL, vST, vSR, vSB;
-                VariantInit(&vArg0); VariantInit(&vArgSW); VariantInit(&vArgSH);
-                VariantInit(&vSL); VariantInit(&vST); VariantInit(&vSR); VariantInit(&vSB);
-
-                vArg0.vt = VT_R4;  vArg0.fltVal = 0.0f;
-                vArgSW.vt = VT_R4; vArgSW.fltVal = static_cast<float>(slideW);
-                vArgSH.vt = VT_R4; vArgSH.fltVal = static_cast<float>(slideH);
-
-                HRESULT hr0 = AutoWrap(DISPATCH_METHOD, &vSL, vActiveWin.pdispVal, L"PointsToScreenPixelsX", 1, vArg0);
-                HRESULT hr1 = AutoWrap(DISPATCH_METHOD, &vST, vActiveWin.pdispVal, L"PointsToScreenPixelsY", 1, vArg0);
-                HRESULT hr2 = AutoWrap(DISPATCH_METHOD, &vSR, vActiveWin.pdispVal, L"PointsToScreenPixelsX", 1, vArgSW);
-                HRESULT hr3 = AutoWrap(DISPATCH_METHOD, &vSB, vActiveWin.pdispVal, L"PointsToScreenPixelsY", 1, vArgSH);
-
-                LONG sl = VariantToLong(vSL), st = VariantToLong(vST);
-                LONG sr = VariantToLong(vSR), sb = VariantToLong(vSB);
-                if (SUCCEEDED(hr0) && SUCCEEDED(hr1) && SUCCEEDED(hr2) && SUCCEEDED(hr3) &&
-                    (sr - sl) > frameW / 4 && (sb - st) > frameH / 4) {
-                    g_cachedEditSlideBox = {sl, st, sr, sb};
-                    g_cachedEditFrameRect = rcFrame;
-                    g_hasCachedEditSlideBox = true;
+            // Read live Normal View splitter ratios (SplitHorizontal = left thumbnails %, SplitVertical = slide pane %)
+            LONG splitH = -1;
+            LONG splitV = -1;
+            {
+                VARIANT vSplitH, vSplitV;
+                VariantInit(&vSplitH); VariantInit(&vSplitV);
+                if (SUCCEEDED(AutoWrapCached(DispidSlot::DocWin_SplitHorizontal, DISPATCH_PROPERTYGET, &vSplitH, vActiveWin.pdispVal, L"SplitHorizontal", 0))) {
+                    splitH = VariantToLong(vSplitH, -1);
                 }
-            }
-
-            AutoWrap(DISPATCH_PROPERTYGET, &vView, vActiveWin.pdispVal, L"View", 0);
-            if (vView.vt == VT_DISPATCH && vView.pdispVal) {
-                AutoWrap(DISPATCH_PROPERTYGET, &vSlide, vView.pdispVal, L"Slide", 0);
-            }
-
-            if (vSlide.vt != VT_DISPATCH || !vSlide.pdispVal) {
-                VARIANT vSel, vSlideRange, vSrCount;
-                VariantInit(&vSel); VariantInit(&vSlideRange); VariantInit(&vSrCount);
-                AutoWrap(DISPATCH_PROPERTYGET, &vSel, vActiveWin.pdispVal, L"Selection", 0);
-                if (vSel.vt == VT_DISPATCH && vSel.pdispVal) {
-                    AutoWrap(DISPATCH_PROPERTYGET, &vSlideRange, vSel.pdispVal, L"SlideRange", 0);
-                    if (vSlideRange.vt == VT_DISPATCH && vSlideRange.pdispVal) {
-                        AutoWrap(DISPATCH_PROPERTYGET, &vSrCount, vSlideRange.pdispVal, L"Count", 0);
-                        if (VariantToLong(vSrCount) >= 1) {
-                            VARIANT vOne;
-                            VariantInit(&vOne);
-                            vOne.vt = VT_I4;
-                            vOne.lVal = 1;
-                            AutoWrap(DISPATCH_METHOD, &vSlide, vSlideRange.pdispVal, L"Item", 1, vOne);
-                        }
-                    }
+                if (SUCCEEDED(AutoWrapCached(DispidSlot::DocWin_SplitVertical, DISPATCH_PROPERTYGET, &vSplitV, vActiveWin.pdispVal, L"SplitVertical", 0))) {
+                    splitV = VariantToLong(vSplitV, -1);
                 }
-                VariantClear(&vSrCount); VariantClear(&vSlideRange); VariantClear(&vSel);
-            }
-
-            int activeSlideIndex = 0;
-            if (vSlide.vt == VT_DISPATCH && vSlide.pdispVal) {
-                if (SUCCEEDED(AutoWrap(DISPATCH_PROPERTYGET, &vSlideIdx, vSlide.pdispVal, L"SlideIndex", 0))) {
-                    activeSlideIndex = static_cast<int>(VariantToLong(vSlideIdx));
-                }
+                VariantClear(&vSplitV); VariantClear(&vSplitH);
             }
 
             PaneList paneList;
@@ -2107,23 +2712,191 @@ void PollPowerPoint() {
                 }
             }
 
-            LONG leftStripRight = (bestKind == 1 && rcWorkspace.left > rcFrame.left + 60)
-                                      ? rcWorkspace.left
-                                      : (rcFrame.left + (std::min)(static_cast<LONG>(225), frameW / 8));
+            LONG wsW = rcWorkspace.right - rcWorkspace.left;
+            LONG wsH = rcWorkspace.bottom - rcWorkspace.top;
+
+            // Compute exact left thumbnail strip width from SplitHorizontal (handles widening & collapsing!)
+            LONG leftStripRight = rcWorkspace.left;
+            if (bestKind == 1 && rcWorkspace.left > rcFrame.left + 60) {
+                leftStripRight = rcWorkspace.left;
+            } else if (splitH >= 0 && splitH <= 70 && wsW > 100) {
+                if (splitH <= 2) {
+                    leftStripRight = rcWorkspace.left + 28;  // Collapsed "Thumbnails" vertical tab
+                } else {
+                    leftStripRight = rcWorkspace.left + static_cast<LONG>(std::round(wsW * (static_cast<double>(splitH) / 100.0)));
+                }
+            } else {
+                leftStripRight = rcFrame.left + (std::min)(static_cast<LONG>(225), frameW / 8);
+            }
             RECT rcLeftStrip = {rcFrame.left, rcWorkspace.top, leftStripRight, rcWorkspace.bottom};
+
+            AutoWrapCached(DispidSlot::DocWin_View, DISPATCH_PROPERTYGET, &vView, vActiveWin.pdispVal, L"View", 0);
+            LONG curViewZoom = -1;
+            if (vView.vt == VT_DISPATCH && vView.pdispVal) {
+                AutoWrapCached(DispidSlot::View_Slide, DISPATCH_PROPERTYGET, &vSlide, vView.pdispVal, L"Slide", 0);
+                // Only read View.Zoom when Slide Pane is active (when Thumbnails pane is active, View.Zoom is ~30% thumbnail zoom!)
+                if (activePaneViewType == 1) {
+                    VARIANT vZoom;
+                    VariantInit(&vZoom);
+                    if (SUCCEEDED(AutoWrapCached(DispidSlot::View_Zoom, DISPATCH_PROPERTYGET, &vZoom, vView.pdispVal, L"Zoom", 0))) {
+                        curViewZoom = VariantToLong(vZoom, -1);
+                    }
+                    VariantClear(&vZoom);
+                }
+            }
+
+            // Detect layout/splitter changes and pause overlays while user is actively dragging
+            bool layoutChanged =
+                !RectsEqual(rcFrame, g_cachedEditFrameRect) ||
+                !RectsEqual(rcWorkspace, g_cachedEditWorkspaceRect) ||
+                (splitH >= 0 && splitH != g_cachedSplitH) ||
+                (splitV >= 0 && splitV != g_cachedSplitV) ||
+                (activePaneViewType == 1 && curViewZoom > 0 && curViewZoom != g_cachedEditZoom);
+            if (layoutChanged) {
+                g_hasCachedEditSlideBox = false;
+                if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) {
+                    g_isDraggingSplitter = true;
+                    g_cachedEditFrameRect = rcFrame;
+                    g_cachedEditWorkspaceRect = rcWorkspace;
+                    g_cachedSplitH = splitH;
+                    g_cachedSplitV = splitV;
+                    HideAllOverlays();
+                    VariantClear(&vPaneViewType); VariantClear(&vActivePane);
+                    VariantClear(&vSlideIdx); VariantClear(&vSlide); VariantClear(&vView);
+                    VariantClear(&vViewType); VariantClear(&vActiveWin);
+                    VariantClear(&vSlideH); VariantClear(&vSlideW);
+                    VariantClear(&vPageSetup); VariantClear(&vPres);
+                    return;
+                }
+            }
+
+            // Capture 0px-exact Slide Pane bounds via PointsToScreenPixelsX/Y.
+            // If another pane (e.g. Thumbnails) is active and the layout just changed,
+            // briefly probe the Slide Pane (ViewType == 1) and restore the previous pane in <1ms.
+            if (slideW > 0 && slideH > 0 && (activePaneViewType == 1 || !g_hasCachedEditSlideBox)) {
+                IDispatch* pPrevPaneToRestore = nullptr;
+                bool canQuerySlidePixels = (activePaneViewType == 1);
+
+                if (!canQuerySlidePixels) {
+                    VARIANT vPanes, vPanesCount;
+                    VariantInit(&vPanes); VariantInit(&vPanesCount);
+                    AutoWrapCached(DispidSlot::DocWin_Panes, DISPATCH_PROPERTYGET, &vPanes, vActiveWin.pdispVal, L"Panes", 0);
+                    if (vPanes.vt == VT_DISPATCH && vPanes.pdispVal) {
+                        AutoWrapCached(DispidSlot::Panes_Count, DISPATCH_PROPERTYGET, &vPanesCount, vPanes.pdispVal, L"Count", 0);
+                        LONG paneCount = VariantToLong(vPanesCount);
+                        for (LONG pi = 1; pi <= paneCount; pi++) {
+                            VARIANT vIdx, vPane, vPvt;
+                            VariantInit(&vIdx); VariantInit(&vPane); VariantInit(&vPvt);
+                            vIdx.vt = VT_I4;
+                            vIdx.lVal = pi;
+                            AutoWrapCached(DispidSlot::Panes_Item, DISPATCH_METHOD, &vPane, vPanes.pdispVal, L"Item", 1, vIdx);
+                            if (vPane.vt == VT_DISPATCH && vPane.pdispVal) {
+                                if (SUCCEEDED(AutoWrapCached(DispidSlot::Pane_ViewType, DISPATCH_PROPERTYGET, &vPvt, vPane.pdispVal, L"ViewType", 0)) &&
+                                    VariantToLong(vPvt) == 1) {
+                                    g_inPaneProbe = true;
+                                    if (SUCCEEDED(AutoWrapCached(DispidSlot::Pane_Activate, DISPATCH_METHOD, nullptr, vPane.pdispVal, L"Activate", 0))) {
+                                        canQuerySlidePixels = true;
+                                        pPrevPaneToRestore = (vActivePane.vt == VT_DISPATCH) ? vActivePane.pdispVal : nullptr;
+                                    } else {
+                                        g_inPaneProbe = false;
+                                    }
+                                    VariantClear(&vPvt);
+                                    VariantClear(&vPane);
+                                    break;
+                                }
+                            }
+                            VariantClear(&vPvt);
+                            VariantClear(&vPane);
+                        }
+                    }
+                    VariantClear(&vPanesCount);
+                    VariantClear(&vPanes);
+                }
+
+                if (canQuerySlidePixels) {
+                    VARIANT vArg0, vArgSW, vArgSH;
+                    VARIANT vSL, vST, vSR, vSB;
+                    VariantInit(&vArg0); VariantInit(&vArgSW); VariantInit(&vArgSH);
+                    VariantInit(&vSL); VariantInit(&vST); VariantInit(&vSR); VariantInit(&vSB);
+
+                    vArg0.vt = VT_R4;  vArg0.fltVal = 0.0f;
+                    vArgSW.vt = VT_R4; vArgSW.fltVal = static_cast<float>(slideW);
+                    vArgSH.vt = VT_R4; vArgSH.fltVal = static_cast<float>(slideH);
+
+                    HRESULT hr0 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsX, DISPATCH_METHOD, &vSL, vActiveWin.pdispVal, L"PointsToScreenPixelsX", 1, vArg0);
+                    HRESULT hr1 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsY, DISPATCH_METHOD, &vST, vActiveWin.pdispVal, L"PointsToScreenPixelsY", 1, vArg0);
+                    HRESULT hr2 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsX, DISPATCH_METHOD, &vSR, vActiveWin.pdispVal, L"PointsToScreenPixelsX", 1, vArgSW);
+                    HRESULT hr3 = AutoWrapCached(DispidSlot::DocWin_PointsToScreenPixelsY, DISPATCH_METHOD, &vSB, vActiveWin.pdispVal, L"PointsToScreenPixelsY", 1, vArgSH);
+
+                    if (curViewZoom <= 0 && vView.vt == VT_DISPATCH && vView.pdispVal) {
+                        VARIANT vZoomNow;
+                        VariantInit(&vZoomNow);
+                        if (SUCCEEDED(AutoWrapCached(DispidSlot::View_Zoom, DISPATCH_PROPERTYGET, &vZoomNow, vView.pdispVal, L"Zoom", 0))) {
+                            curViewZoom = VariantToLong(vZoomNow, -1);
+                        }
+                        VariantClear(&vZoomNow);
+                    }
+
+                    LONG sl = VariantToLong(vSL), st = VariantToLong(vST);
+                    LONG sr = VariantToLong(vSR), sb = VariantToLong(vSB);
+                    if (SUCCEEDED(hr0) && SUCCEEDED(hr1) && SUCCEEDED(hr2) && SUCCEEDED(hr3) &&
+                        (sr - sl) > frameW / 6 && (sb - st) > frameH / 6) {
+                        g_cachedEditSlideBox = {sl, st, sr, sb};
+                        g_cachedEditFrameRect = rcFrame;
+                        g_cachedEditWorkspaceRect = rcWorkspace;
+                        g_cachedSplitH = splitH;
+                        g_cachedSplitV = splitV;
+                        g_cachedEditZoom = curViewZoom;
+                        g_hasCachedEditSlideBox = true;
+                        layoutChanged = false;
+                    }
+                }
+
+                if (pPrevPaneToRestore) {
+                    AutoWrapCached(DispidSlot::Pane_Activate, DISPATCH_METHOD, nullptr, pPrevPaneToRestore, L"Activate", 0);
+                }
+                g_inPaneProbe = false;
+            }
+
+            if (vSlide.vt != VT_DISPATCH || !vSlide.pdispVal) {
+                VARIANT vSel, vSlideRange, vSrCount;
+                VariantInit(&vSel); VariantInit(&vSlideRange); VariantInit(&vSrCount);
+                AutoWrapCached(DispidSlot::DocWin_Selection, DISPATCH_PROPERTYGET, &vSel, vActiveWin.pdispVal, L"Selection", 0);
+                if (vSel.vt == VT_DISPATCH && vSel.pdispVal) {
+                    AutoWrapCached(DispidSlot::Sel_SlideRange, DISPATCH_PROPERTYGET, &vSlideRange, vSel.pdispVal, L"SlideRange", 0);
+                    if (vSlideRange.vt == VT_DISPATCH && vSlideRange.pdispVal) {
+                        AutoWrapCached(DispidSlot::SlideRange_Count, DISPATCH_PROPERTYGET, &vSrCount, vSlideRange.pdispVal, L"Count", 0);
+                        if (VariantToLong(vSrCount) >= 1) {
+                            VARIANT vOne;
+                            VariantInit(&vOne);
+                            vOne.vt = VT_I4;
+                            vOne.lVal = 1;
+                            AutoWrapCached(DispidSlot::SlideRange_Item, DISPATCH_METHOD, &vSlide, vSlideRange.pdispVal, L"Item", 1, vOne);
+                        }
+                    }
+                }
+                VariantClear(&vSrCount); VariantClear(&vSlideRange); VariantClear(&vSel);
+            }
+
+            int activeSlideIndex = 0;
+            if (vSlide.vt == VT_DISPATCH && vSlide.pdispVal) {
+                if (SUCCEEDED(AutoWrapCached(DispidSlot::Slide_SlideIndex, DISPATCH_PROPERTYGET, &vSlideIdx, vSlide.pdispVal, L"SlideIndex", 0))) {
+                    activeSlideIndex = static_cast<int>(VariantToLong(vSlideIdx));
+                }
+            }
 
             std::vector<ChildPaneInfo> leftPanes;
             for (const auto& p : paneList.panes) {
                 if (p.hwnd == hBestPane) continue;
                 LONG w = p.rc.right - p.rc.left;
                 LONG h = p.rc.bottom - p.rc.top;
-                if (p.rc.left < leftStripRight + 40 && w >= 50 && w <= 360 && h > 150) {
+                if (p.rc.left < leftStripRight + 40 && w >= 50 && w <= (std::max)(static_cast<LONG>(360), leftStripRight - rcFrame.left + 40) && h > 150) {
                     leftPanes.push_back(p);
                 }
             }
 
             WebShapeInfo shape = (vSlide.vt == VT_DISPATCH && vSlide.pdispVal)
-                                     ? FindWebShapeOnSlide(vSlide.pdispVal)
+                                     ? FindWebShapeOnSlide(vSlide.pdispVal, activeSlideIndex)
                                      : WebShapeInfo{};
 
             if (shape.found && slideW > 0 && slideH > 0) {
@@ -2133,8 +2906,8 @@ void PollPowerPoint() {
                 RECT rcRaw{};
                 bool haveRect = false;
 
-                // Use exact cached Slide Pane bounds (0px error — updated on every Slide Pane poll)
-                if (g_hasCachedEditSlideBox && RectsEqual(rcFrame, g_cachedEditFrameRect)) {
+                // Use exact cached Slide Pane bounds when layout signature matches (0px error)
+                if (g_hasCachedEditSlideBox && !layoutChanged) {
                     double scaleX = static_cast<double>(g_cachedEditSlideBox.right - g_cachedEditSlideBox.left) / slideW;
                     double scaleY = static_cast<double>(g_cachedEditSlideBox.bottom - g_cachedEditSlideBox.top) / slideH;
                     rcRaw = {
@@ -2146,21 +2919,37 @@ void PollPowerPoint() {
                     haveRect = true;
                 }
 
-                // Tightened first-time fallback (only before Slide Pane has ever been focused once)
+                // Live splitter-aware fallback when user drags/collapses left thumbnail pane, notes pane, or resizes window
                 if (!haveRect) {
                     RECT rcCanvas = rcWorkspace;
                     if (bestKind != 1) {
                         rcCanvas.left = leftStripRight;
-                        if (rcCanvas.bottom - rcCanvas.top > 300) {
-                            rcCanvas.bottom -= 78;
+                        rcCanvas.right = (std::max)(rcCanvas.left + 100, rcWorkspace.right - 18);
+                        if (splitV >= 20 && splitV < 100 && wsH > 120) {
+                            rcCanvas.bottom = rcWorkspace.top + static_cast<LONG>(std::round(wsH * (static_cast<double>(splitV) / 100.0)));
+                        } else if (rcCanvas.bottom - rcCanvas.top > 300) {
+                            rcCanvas.bottom -= 72;
                         }
                     }
                     double paneW = static_cast<double>(rcCanvas.right - rcCanvas.left);
                     double paneH = static_cast<double>(rcCanvas.bottom - rcCanvas.top);
-                    if (paneW > 100 && paneH > 100) {
-                        double sx = (paneW * 0.92) / slideW;
-                        double sy = (paneH * 0.935) / slideH;
-                        double pxPerPt = (sx < sy) ? sx : sy;
+                    if (paneW > 80 && paneH > 80) {
+                        // Prefer exact PowerPoint scale from DPI * View.Zoom (matches status bar zoom to ~1px)
+                        double pxPerPt = 0.0;
+                        if (curViewZoom >= 25 && curViewZoom <= 400) {
+                            double dpi = GetWindowDpi(hFrame);
+                            double exactScale = (dpi / 72.0) * (static_cast<double>(curViewZoom) / 100.0);
+                            if (slideW * exactScale <= paneW + 6.0 && slideH * exactScale <= paneH + 6.0) {
+                                pxPerPt = exactScale;
+                            }
+                        }
+                        if (pxPerPt <= 0.0) {
+                            double availW = (std::max)(40.0, paneW - 56.0);
+                            double availH = (std::max)(40.0, paneH - 56.0);
+                            double sx = availW / slideW;
+                            double sy = availH / slideH;
+                            pxPerPt = (sx < sy) ? sx : sy;
+                        }
 
                         double slidePxW = slideW * pxPerPt;
                         double slidePxH = slideH * pxPerPt;
@@ -2184,8 +2973,15 @@ void PollPowerPoint() {
                                            : refScale;
                     double proportionalZoom = (refScale > 0.0) ? (editScale / refScale) : 1.0;
 
+                    RECT rcClipBox = rcWorkspace;
+                    if (bestKind != 1) {
+                        rcClipBox.left = leftStripRight;
+                        if (splitV >= 20 && splitV < 100 && wsH > 120) {
+                            rcClipBox.bottom = rcWorkspace.top + static_cast<LONG>(std::round(wsH * (static_cast<double>(splitV) / 100.0)));
+                        }
+                    }
                     RECT rcFinal{};
-                    if (!IntersectRect(&rcFinal, &rcRaw, &rcWorkspace)) {
+                    if (!IntersectRect(&rcFinal, &rcRaw, &rcClipBox)) {
                         HideAllOverlays();
                     } else {
                         ShowOrUpdateWebView(rcFinal, shape.url, proportionalZoom, hPopupAbove);
@@ -2224,7 +3020,6 @@ void PollPowerPoint() {
 
     VariantClear(&vSlideH); VariantClear(&vSlideW);
     VariantClear(&vPageSetup); VariantClear(&vPres);
-    pApp->Release();
 }
 
 // ============================================================================
@@ -2243,11 +3038,30 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 }
             }
             return 0;
+        case kMsgComEvent:
+            if (!g_unloading.load()) {
+                PollPowerPoint();
+            }
+            return 0;
         case kMsgReloadSettings: {
             LoadSettings();
             g_loggedNoFallbackBrowser = false;
             g_fallbackBrowserPath.clear();
-            if (g_settings.engineMode == EngineMode::ChromiumFallback) {
+            g_comDirty = true;
+            g_shapesDirty = true;
+            g_thumbDirty = true;
+            g_hasScannedSlide = false;
+            g_hasCachedUiaThumb = false;
+
+            HWND hFg = GetForegroundWindow();
+            DWORD fgPid = 0;
+            if (hFg) GetWindowThreadProcessId(hFg, &fgPid);
+            UpdateHotkeyRegistration(hFg && (fgPid == GetCurrentProcessId() || IsOurOverlay(hFg)));
+
+            if (g_settings.urlAccessPolicy == UrlAccessPolicy::Disabled) {
+                HideAllOverlays();
+                StopFallbackBrowser();
+            } else if (g_settings.engineMode == EngineMode::ChromiumFallback) {
                 if (g_webController) {
                     g_webController->put_IsVisible(FALSE);
                 }
@@ -2262,7 +3076,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 g_usingFallbackBrowser = false;
                 g_wv2Unavailable = false;
             }
-            Wh_Log(L"[PPTWebViewer] Settings reloaded (engineMode=%d)", static_cast<int>(g_settings.engineMode));
+            Wh_Log(L"[PPTWebViewer] Settings reloaded (policy=%d, engineMode=%d)",
+                   static_cast<int>(g_settings.urlAccessPolicy), static_cast<int>(g_settings.engineMode));
             PollPowerPoint();
             return 0;
         }
@@ -2273,11 +3088,20 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
         case WM_CLOSE:
             StopFallbackBrowser();
+            ReleaseCachedPowerPointApp();
             KillTimer(hwnd, kTimerId);
-            UnregisterHotKey(hwnd, kHotkeyToggleId);
+            UpdateHotkeyRegistration(false);
             if (g_hFgEventHook) {
                 UnhookWinEvent(g_hFgEventHook);
                 g_hFgEventHook = nullptr;
+            }
+            if (g_hCaptureEventHook) {
+                UnhookWinEvent(g_hCaptureEventHook);
+                g_hCaptureEventHook = nullptr;
+            }
+            if (g_hMoveSizeEventHook) {
+                UnhookWinEvent(g_hMoveSizeEventHook);
+                g_hMoveSizeEventHook = nullptr;
             }
             if (g_hMinEventHook) {
                 UnhookWinEvent(g_hMinEventHook);
@@ -2395,29 +3219,54 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         }
 
         if (g_hOverlayWnd) {
-            BOOL disableTransitions = FALSE;
-            DwmSetWindowAttribute(g_hOverlayWnd, DWMWA_TRANSITIONS_FORCEDISABLED, &disableTransitions, sizeof(disableTransitions));
+            if (g_unloading.load()) {
+                if (g_hThumbOverlayWnd) {
+                    g_atomicThumbWnd.store(nullptr);
+                    DestroyWindow(g_hThumbOverlayWnd);
+                    g_hThumbOverlayWnd = nullptr;
+                }
+                g_atomicOverlayWnd.store(nullptr);
+                DestroyWindow(g_hOverlayWnd);
+                g_hOverlayWnd = nullptr;
+            } else {
+                BOOL disableTransitions = FALSE;
+                DwmSetWindowAttribute(g_hOverlayWnd, DWMWA_TRANSITIONS_FORCEDISABLED, &disableTransitions, sizeof(disableTransitions));
 
-            g_hWinEventHook = SetWinEventHook(
-                EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
-                nullptr, WinEventProc, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT
-            );
-            g_hMinEventHook = SetWinEventHook(
-                EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND,
-                nullptr, MinimizeEventProc, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT
-            );
-            g_hFgEventHook = SetWinEventHook(
-                EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
-                nullptr, ForegroundEventProc, 0, 0, WINEVENT_OUTOFCONTEXT
-            );
-            RegisterHotKey(g_hOverlayWnd, kHotkeyToggleId, MOD_CONTROL | MOD_ALT, 'W');
-            SetTimer(g_hOverlayWnd, kTimerId, kPollIntervalMs, nullptr);
-            Wh_Log(L"[PPTWebViewer] v2.0.1.0 (Build 12) STA thread started (Office 2016-365 + WebView2/Chromium fallback)");
+                g_hWinEventHook = SetWinEventHook(
+                    EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
+                    nullptr, WinEventProc, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT
+                );
+                g_hMinEventHook = SetWinEventHook(
+                    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND,
+                    nullptr, MinimizeEventProc, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT
+                );
+                g_hMoveSizeEventHook = SetWinEventHook(
+                    EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND,
+                    nullptr, MoveSizeEventProc, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT
+                );
+                g_hCaptureEventHook = SetWinEventHook(
+                    EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_CAPTUREEND,
+                    nullptr, CaptureEventProc, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT
+                );
+                g_hFgEventHook = SetWinEventHook(
+                    EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                    nullptr, ForegroundEventProc, 0, 0, WINEVENT_OUTOFCONTEXT
+                );
 
-            MSG msg{};
-            while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+                // Register Ctrl+Alt+W only if PowerPoint is currently in the foreground
+                HWND hFg = GetForegroundWindow();
+                DWORD fgPid = 0;
+                if (hFg) GetWindowThreadProcessId(hFg, &fgPid);
+                UpdateHotkeyRegistration(hFg && (fgPid == GetCurrentProcessId() || IsOurOverlay(hFg)));
+
+                SetTimer(g_hOverlayWnd, kTimerId, kPollIntervalMs, nullptr);
+                Wh_Log(L"[PPTWebViewer] v2.0.1.0 (Build 12) STA thread started (Office 2016-365 + WebView2/Chromium fallback)");
+
+                MSG msg{};
+                while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
             }
         }
     }
@@ -2428,6 +3277,14 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     if (g_hFgEventHook) {
         UnhookWinEvent(g_hFgEventHook);
         g_hFgEventHook = nullptr;
+    }
+    if (g_hCaptureEventHook) {
+        UnhookWinEvent(g_hCaptureEventHook);
+        g_hCaptureEventHook = nullptr;
+    }
+    if (g_hMoveSizeEventHook) {
+        UnhookWinEvent(g_hMoveSizeEventHook);
+        g_hMoveSizeEventHook = nullptr;
     }
     if (g_hMinEventHook) {
         UnhookWinEvent(g_hMinEventHook);
@@ -2469,14 +3326,11 @@ BOOL Wh_ModInit() {
 void Wh_ModUninit() {
     g_unloading.store(true);
     InstantCloakOverlaysCrossThread();
-    if (g_hOverlayWnd) {
-        PostMessageW(g_hOverlayWnd, WM_CLOSE, 0, 0);
-    }
-    if (g_workerThreadId) {
-        PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
+    if (HWND hOv = g_atomicOverlayWnd.load()) {
+        PostMessageW(hOv, WM_CLOSE, 0, 0);  // WM_DESTROY calls PostQuitMessage.
     }
     if (g_hWorkerThread) {
-        WaitForSingleObject(g_hWorkerThread, 3000);
+        WaitForSingleObject(g_hWorkerThread, INFINITE);
         CloseHandle(g_hWorkerThread);
         g_hWorkerThread = nullptr;
     }
