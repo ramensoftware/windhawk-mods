@@ -2,7 +2,7 @@
 // @id              simple-window-switcher
 // @name            WindowSwitcher++
 // @description     Customizable Alt+Tab replacement with live previews, application grouping, multiple layouts, animations, and precision touchpad controls
-// @version         3.0
+// @version         3.0.1
 // @author          Lone
 // @github          https://github.com/Louis047
 // @include         windhawk.exe
@@ -334,6 +334,9 @@ nothing failed.
       - off: Off
       - acrylic: Acrylic
       - acrylicWallpaper: Wallpaper
+    - backdropBlurStrength: 100
+      $name: Backdrop Blur Strength (%)
+      $description: Blur strength (0-200). 0 is minimal blur, 100 is the default, and 200 doubles the blur radius. Applies to Acrylic and Wallpaper. Dimming is controlled separately.
     - backdropBlurOpacity: 18
       $name: Backdrop Dim Opacity (%)
       $description: How much the blurred backdrop is darkened (0-100). Applies when Backdrop Blur is on.
@@ -744,6 +747,8 @@ nothing failed.
           - medium: Medium (32x32 - Default)
           - large: Large (40x40)
           - xlarge: Extra Large (48x48)
+          - xxlarge: XX Large (64x64)
+          - xxxlarge: XXX Large (80x80)
         - showBadgeIconBackground: auto
           $name: Show Badge Icon Background
           $description: Draw a background shape behind the badge icon.
@@ -1594,6 +1599,7 @@ struct Settings {
     WCHAR virtualDesktopBehavior[32];
     WCHAR backdropBlurEffect[32];
     int backdropBlurOpacity;
+    int backdropBlurStrength;
     // Global theme settings (apply to both light and dark)
     WCHAR highlightStyle[32]; int opacity; bool showSwitcherBorder;
     // Dark Mode color settings
@@ -1958,6 +1964,7 @@ struct BackdropWallpaperInfo {
     int height = 0;
     int monitorCount = 0;
     int opacity = 0;
+    int blurStrength = 100;
     bool valid = false;
 };
 
@@ -1977,6 +1984,7 @@ struct BackdropBuildJob {
     int width = 0;
     int height = 0;
     int opacity = 0;
+    int blurStrength = 100;
     bool wallpaper = false;
     BackdropWallpaperInfo wallpaperInfo;
 };
@@ -2012,7 +2020,8 @@ static bool BackdropWallpaperInfoEqual(const BackdropWallpaperInfo& a,
            a.fileSize == b.fileSize && a.writeTime == b.writeTime &&
            a.style == b.style && a.tile == b.tile && a.originX == b.originX &&
            a.originY == b.originY && a.width == b.width && a.height == b.height &&
-           a.monitorCount == b.monitorCount && a.opacity == b.opacity;
+           a.monitorCount == b.monitorCount && a.opacity == b.opacity &&
+           a.blurStrength == b.blurStrength;
 }
 
 static bool ReadBackdropWallpaperInfo(int width, int height, int opacity,
@@ -2025,6 +2034,7 @@ static bool ReadBackdropWallpaperInfo(int width, int height, int opacity,
     info->height = height;
     info->monitorCount = GetSystemMetrics(SM_CMONITORS);
     info->opacity = opacity;
+    info->blurStrength = g_settings.backdropBlurStrength;
     if (!SystemParametersInfoW(SPI_GETDESKWALLPAPER, MAX_PATH, info->path, 0) ||
         !info->path[0]) {
         return false;
@@ -2238,7 +2248,7 @@ static void EnsureBackdropWindow() {
 // blur, and detailed enough that the box passes below read as a smooth gaussian
 // instead of as blocks.
 #define SWS_BACKDROP_DOWNSCALE 2
-#define SWS_BACKDROP_BLUR_RADIUS 24 // px at downscaled res (~48 px on screen)
+#define SWS_BACKDROP_BLUR_RADIUS 24 // Original radius at 100% strength, in downscaled pixels.
 #define SWS_BACKDROP_BLUR_PASSES 3  // three box passes approximate a gaussian
 
 static Gdiplus::Bitmap* BackdropAllocCanvas(int w, int h, int& sw, int& sh) {
@@ -2282,8 +2292,10 @@ static void BackdropBoxBlurLine(const float* base, float* out, int len,
 // from quantizing channels back to BYTE before the final write. The dim veil is baked in
 // afterwards so backdrop is one opaque bitmap. Runs once per show, never per frame.
 static bool BackdropBlurAndVeil(Gdiplus::Bitmap* bmp, int sw, int sh,
-                                int opacity, HANDLE cancel = nullptr) {
-    const int R = SWS_BACKDROP_BLUR_RADIUS;
+                                int opacity, int blurStrength, HANDLE cancel = nullptr) {
+    // Round to the nearest pixel at the downscaled resolution.
+    const int R = (SWS_BACKDROP_BLUR_RADIUS *
+                   std::clamp(blurStrength, 0, 200) + 50) / 100;
     Gdiplus::Rect full(0, 0, sw, sh);
     Gdiplus::BitmapData bd = {};
     const Gdiplus::Status lockStatus = bmp->LockBits(
@@ -2310,7 +2322,7 @@ static bool BackdropBlurAndVeil(Gdiplus::Bitmap* bmp, int sw, int sh,
                 out += 4;
             }
         }
-        for (int pass = 0; pass < SWS_BACKDROP_BLUR_PASSES; pass++) {
+        for (int pass = 0; R > 0 && pass < SWS_BACKDROP_BLUR_PASSES; pass++) {
             for (int y = 0; y < sh; y++) {
                 if (cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0) {
                     bmp->UnlockBits(&bd);
@@ -2415,7 +2427,7 @@ static BOOL CALLBACK BackdropMonitorEnumProc(HMONITOR hMon, HDC, LPRECT, LPARAM)
     return TRUE;
 }
 
-// Build the blurred wallpaper bitmap once per wallpaper/layout/opacity state.
+// Build the blurred wallpaper bitmap once per wallpaper/layout/opacity/strength state.
 static Gdiplus::Bitmap* BuildBackdropWallpaper(const BackdropWallpaperInfo& info,
                                                 HANDLE cancel = nullptr) {
     if (!info.valid || info.width <= 0 || info.height <= 0) return nullptr;
@@ -2444,7 +2456,7 @@ static Gdiplus::Bitmap* BuildBackdropWallpaper(const BackdropWallpaperInfo& info
             EnumDisplayMonitors(NULL, NULL, BackdropMonitorEnumProc, 0);
         }
     }
-    if (!BackdropBlurAndVeil(small, sw, sh, info.opacity, cancel)) {
+    if (!BackdropBlurAndVeil(small, sw, sh, info.opacity, info.blurStrength, cancel)) {
         delete small;
         return nullptr;
     }
@@ -2454,7 +2466,7 @@ static Gdiplus::Bitmap* BuildBackdropWallpaper(const BackdropWallpaperInfo& info
 // Acrylic mode: blur a one-shot snapshot of the real desktop. The capture happens
 // while the switcher's own windows are still hidden, so the switcher never ends up
 // in its own backdrop.
-static Gdiplus::Bitmap* BuildBackdropSnapshot(int w, int h, int opacity,
+static Gdiplus::Bitmap* BuildBackdropSnapshot(int w, int h, int opacity, int blurStrength,
                                                HANDLE cancel = nullptr,
                                                HWND notifyWindow = nullptr,
                                                DWORD notifyGeneration = 0) {
@@ -2508,7 +2520,7 @@ static Gdiplus::Bitmap* BuildBackdropSnapshot(int w, int h, int opacity,
     if (hMem) DeleteDC(hMem);
     ReleaseDC(NULL, hScreen);
     if (!small) return nullptr;
-    if (!BackdropBlurAndVeil(small, sw, sh, opacity, cancel)) {
+    if (!BackdropBlurAndVeil(small, sw, sh, opacity, blurStrength, cancel)) {
         delete small;
         return nullptr;
     }
@@ -2629,7 +2641,8 @@ static DWORD WINAPI BackdropWorkerProc(LPVOID parameter) {
     if (!cancelled) {
         Gdiplus::Bitmap* bitmap = job->wallpaper
             ? BuildBackdropWallpaper(job->wallpaperInfo, job->cancel)
-            : BuildBackdropSnapshot(job->width, job->height, job->opacity, job->cancel,
+            : BuildBackdropSnapshot(job->width, job->height, job->opacity,
+                                    job->blurStrength, job->cancel,
                                     job->target, job->generation);
         cancelled = WaitForSingleObject(job->cancel, 0) == WAIT_OBJECT_0;
         if (bitmap && !cancelled &&
@@ -2792,6 +2805,7 @@ static void RequestBackdropBlurBuild() {
     job->width = width;
     job->height = height;
     job->opacity = g_settings.backdropBlurOpacity;
+    job->blurStrength = g_settings.backdropBlurStrength;
     job->wallpaper = wallpaper;
     job->wallpaperInfo = wallpaperInfo;
 
@@ -4049,6 +4063,8 @@ static int GetHeaderIconSizeBase() {
         if (wcscmp(g_settings.badgeIconSize, L"small") == 0) return 16;
         if (wcscmp(g_settings.badgeIconSize, L"large") == 0) return 40;
         if (wcscmp(g_settings.badgeIconSize, L"xlarge") == 0) return 48;
+        if (wcscmp(g_settings.badgeIconSize, L"xxlarge") == 0) return 64;
+        if (wcscmp(g_settings.badgeIconSize, L"xxxlarge") == 0) return 80;
         return 32; // Default to Medium (32px) for Badge Layout
     }
     if (IconSizeIs(L"xlarge")) return 64;
@@ -23243,6 +23259,8 @@ static void LoadSettings() {
         wcscmp(g_settings.backdropBlurEffect, L"acrylicWallpaper") != 0) {
         wcsncpy_s(g_settings.backdropBlurEffect, L"off", _TRUNCATE);
     }
+    g_settings.backdropBlurStrength =
+        std::clamp(LoadIntSetting(L"Style.backdropBlurStrength", 100), 0, 200);
     g_settings.backdropBlurOpacity = Wh_GetIntSetting(L"Style.backdropBlurOpacity");
     if (g_settings.backdropBlurOpacity < 0) g_settings.backdropBlurOpacity = 0;
     if (g_settings.backdropBlurOpacity > 100) g_settings.backdropBlurOpacity = 100;
@@ -23453,7 +23471,9 @@ static void LoadSettings() {
     if (wcscmp(g_settings.badgeIconSize, L"small") != 0 &&
         wcscmp(g_settings.badgeIconSize, L"medium") != 0 &&
         wcscmp(g_settings.badgeIconSize, L"large") != 0 &&
-        wcscmp(g_settings.badgeIconSize, L"xlarge") != 0) {
+        wcscmp(g_settings.badgeIconSize, L"xlarge") != 0 &&
+        wcscmp(g_settings.badgeIconSize, L"xxlarge") != 0 &&
+        wcscmp(g_settings.badgeIconSize, L"xxxlarge") != 0) {
         wcsncpy_s(g_settings.badgeIconSize, L"medium", _TRUNCATE);
     }
     g_settings.showBadgeIconBackground = LoadAutoBoolSetting(L"Appearance.BadgeLayout.showBadgeIconBackground", !IsWin11OrGreater());
