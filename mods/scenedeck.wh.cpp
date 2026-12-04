@@ -43,10 +43,12 @@ Rainmeter layouts, and widget accent colors.
 ## Storage and unload behavior
 
 - Persistent data (`profiles.ini`, `setups.ini`, crash-recovery `session_state.ini`,
-  copied static wallpapers, and cached still frames) is stored per Windows user SID inside
-  Windhawk's mod storage folder (`Wh_GetModStoragePath`).
+  copied static wallpapers, and cached still frames) is stored in a per-Windows-user SID
+  subfolder inside Windhawk's mod storage (`Wh_GetModStoragePath`). If that subfolder cannot
+  be created, SceneDeck uses the mod storage root instead.
 - Creating a desktop Snapshot layout saves a user Rainmeter layout (`SD_<name>`) inside
-  Rainmeter's `Layouts` folder, and skin edits made in Rainmeter persist outside SceneDeck.
+  Rainmeter's `Layouts` folder. Those user-requested captures persist after unload, while
+  SceneDeck's temporary restore layouts are removed after use.
 - Selecting animated/video media via Browse imports a copy into Lively's `Library\wallpapers`
   folder (or mod storage if Lively is unavailable) so setups keep working, and those
   imported entries remain in Lively's library after unload.
@@ -2491,7 +2493,9 @@ struct SessionApplyState {
     RainmeterMode lastRmMode = RainmeterMode::Inherit;
     bool lastWpOverridden = false;
     bool wasLayoutOverridden = false;
+    bool initialLivelyStateKnown = false;
     bool initialLivelyActive = false;
+    bool livelyLaunchedBySceneDeck = false;
     std::wstring initialLivelyTarget;
     std::vector<std::wstring> activeAccentConfigs;
     std::vector<std::pair<std::wstring, std::wstring>> originalWallpapers;
@@ -2511,7 +2515,9 @@ inline std::wstring SerializeSessionStateIni(const SessionApplyState& s) {
     ss << L"LastRmMode=" << RainmeterModeToString(s.lastRmMode) << L"\n";
     ss << L"LastWpOverridden=" << (s.lastWpOverridden ? L"1" : L"0") << L"\n";
     ss << L"WasLayoutOverridden=" << (s.wasLayoutOverridden ? L"1" : L"0") << L"\n";
+    ss << L"InitialLivelyStateKnown=" << (s.initialLivelyStateKnown ? L"1" : L"0") << L"\n";
     ss << L"InitialLivelyActive=" << (s.initialLivelyActive ? L"1" : L"0") << L"\n";
+    ss << L"LivelyLaunchedBySceneDeck=" << (s.livelyLaunchedBySceneDeck ? L"1" : L"0") << L"\n";
     ss << L"InitialLivelyTarget=" << EscapeIniValue(s.initialLivelyTarget) << L"\n";
     ss << L"AccentConfigCount=" << s.activeAccentConfigs.size() << L"\n";
     for (size_t i = 0; i < s.activeAccentConfigs.size(); ++i) {
@@ -2555,8 +2561,12 @@ inline SessionApplyState ParseSessionStateIni(const std::wstring& text) {
             s.lastWpOverridden = (v == L"1" || ToLowerW(v) == L"true");
         } else if (k == L"WasLayoutOverridden") {
             s.wasLayoutOverridden = (v == L"1" || ToLowerW(v) == L"true");
+        } else if (k == L"InitialLivelyStateKnown") {
+            s.initialLivelyStateKnown = (v == L"1" || ToLowerW(v) == L"true");
         } else if (k == L"InitialLivelyActive") {
             s.initialLivelyActive = (v == L"1" || ToLowerW(v) == L"true");
+        } else if (k == L"LivelyLaunchedBySceneDeck") {
+            s.livelyLaunchedBySceneDeck = (v == L"1" || ToLowerW(v) == L"true");
         } else if (k == L"InitialLivelyTarget") {
             s.initialLivelyTarget = v;
         } else if (k.rfind(L"AccentConfig.", 0) == 0 && !v.empty()) {
@@ -8404,25 +8414,33 @@ inline std::vector<ColorPatchTarget> DiscoverRainmeterColorTargets(
     return targets;
 }
 
+inline bool SendRainmeterBangsToRunning(
+    const std::wstring& chainedBangs,
+    DWORD* outCopyDataErr = nullptr) {
+    if (outCopyDataErr) *outCopyDataErr = 0;
+    if (chainedBangs.empty()) return true;
+    HWND hRm = FindWindowW(L"DummyRainWClass", nullptr);
+    if (!hRm) return false;
+    COPYDATASTRUCT cds{};
+    cds.dwData = 1;
+    cds.cbData = static_cast<DWORD>((chainedBangs.size() + 1) * sizeof(wchar_t));
+    cds.lpData = const_cast<wchar_t*>(chainedBangs.c_str());
+    DWORD_PTR res = 0;
+    if (SendMessageTimeoutW(hRm, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&cds),
+                            SMTO_ABORTIFHUNG | SMTO_BLOCK, 2000, &res)) {
+        return true;
+    }
+    if (outCopyDataErr) *outCopyDataErr = GetLastError();
+    return false;
+}
+
 inline bool SendRainmeterBangsFast(
     const std::wstring& exePath,
     const std::wstring& chainedBangs,
     DWORD* outCopyDataErr = nullptr) {
     if (outCopyDataErr) *outCopyDataErr = 0;
     if (chainedBangs.empty()) return true;
-    HWND hRm = FindWindowW(L"DummyRainWClass", nullptr);
-    if (hRm) {
-        COPYDATASTRUCT cds{};
-        cds.dwData = 1;
-        cds.cbData = static_cast<DWORD>((chainedBangs.size() + 1) * sizeof(wchar_t));
-        cds.lpData = const_cast<wchar_t*>(chainedBangs.c_str());
-        DWORD_PTR res = 0;
-        if (SendMessageTimeoutW(hRm, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&cds),
-                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 2000, &res)) {
-            return true;
-        }
-        if (outCopyDataErr) *outCopyDataErr = GetLastError();
-    }
+    if (SendRainmeterBangsToRunning(chainedBangs, outCopyDataErr)) return true;
     if (!exePath.empty() && FileExistsW(exePath)) {
         return RunProcessHiddenWait(exePath, chainedBangs, 3000, nullptr, outCopyDataErr, nullptr, nullptr, {}, true);
     }
@@ -8580,6 +8598,59 @@ inline bool TryApplyRainmeterLayoutDiffFast(
             L" modified=" + std::to_wstring(modifiedCount) + L")");
     }
     return true;
+}
+
+// Rainmeter layouts contain options that don't have equivalent bang commands. Loading a
+// private temporary layout restores the baseline exactly. Wait until Rainmeter has copied
+// it into place before removing the private copy.
+inline bool RestoreRainmeterLayoutExactly(
+    const SetupEnvironmentInfo& env,
+    const std::wstring& baselineIniPath,
+    AppLogger* logger) {
+    if (!FindWindowW(L"DummyRainWClass", nullptr) || baselineIniPath.empty() ||
+        !FileExistsW(baselineIniPath) || env.rainmeterLayoutsDir.empty()) {
+        return false;
+    }
+    const auto bytes = ReadFileBytesW(baselineIniPath);
+    if (bytes.empty()) return false;
+
+    const std::wstring layoutName =
+        L"SD_Restore_" + std::to_wstring(static_cast<unsigned long>(GetCurrentProcessId())) +
+        L"_" + std::to_wstring(static_cast<unsigned long>(GetTickCount64() & 0xFFFFu));
+    const std::wstring layoutDir = JoinPathW(env.rainmeterLayoutsDir, layoutName);
+    const std::wstring layoutIni = JoinPathW(layoutDir, L"Rainmeter.ini");
+    if (!CreateDirectoryRecursiveW(layoutDir) ||
+        !WriteFileBytesAtomicW(layoutIni, bytes.data(), bytes.size())) {
+        return false;
+    }
+
+    DWORD err = 0;
+    const bool accepted = SendRainmeterBangsToRunning(L"[!LoadLayout \"" + layoutName + L"\"]", &err);
+    bool restored = false;
+    if (accepted && !env.rainmeterIniPath.empty()) {
+        // WM_COPYDATA only confirms that Rainmeter received the bang. Its layout load is
+        // asynchronous, so deleting the temporary layout immediately can make the load fail.
+        // A fast SceneDeck layout apply can also leave the on-disk INI at the baseline while
+        // Rainmeter's in-memory layout differs, so do not use the file comparison until the
+        // load has had time to complete.
+        Sleep(650);
+        for (int attempt = 0; attempt < 12; ++attempt) {
+            Sleep(50);
+            if (ReadFileBytesW(env.rainmeterIniPath) == bytes) {
+                restored = true;
+                break;
+            }
+        }
+    }
+    DeleteFileW(layoutIni.c_str());
+    RemoveDirectoryW(layoutDir.c_str());
+    if (logger) {
+        logger->Write(
+            restored ? L"INFO" : L"WARN",
+            restored ? L"Rainmeter restored exact baseline layout"
+                     : L"Rainmeter exact baseline restore did not complete err=" + std::to_wstring(err));
+    }
+    return restored;
 }
 
 class ProfileStore {
@@ -8748,23 +8819,29 @@ public:
         RainmeterMode rmMode,
         bool wpOverridden,
         bool wasLayoutOverridden,
+        bool initialLivelyStateKnown,
         bool initialLivelyActive,
         const std::wstring& initialLivelyTarget,
+        bool livelyLaunchedBySceneDeck,
         const std::vector<std::wstring>& activeAccentConfigs) {
         std::lock_guard<std::mutex> lk(mu_);
         if (sessionState_.lastRmMode == rmMode &&
             sessionState_.lastWpOverridden == wpOverridden &&
             sessionState_.wasLayoutOverridden == wasLayoutOverridden &&
+            sessionState_.initialLivelyStateKnown == initialLivelyStateKnown &&
             sessionState_.initialLivelyActive == initialLivelyActive &&
             sessionState_.initialLivelyTarget == initialLivelyTarget &&
+            sessionState_.livelyLaunchedBySceneDeck == livelyLaunchedBySceneDeck &&
             sessionState_.activeAccentConfigs == activeAccentConfigs) {
             return;
         }
         sessionState_.lastRmMode = rmMode;
         sessionState_.lastWpOverridden = wpOverridden;
         sessionState_.wasLayoutOverridden = wasLayoutOverridden;
+        sessionState_.initialLivelyStateKnown = initialLivelyStateKnown;
         sessionState_.initialLivelyActive = initialLivelyActive;
         sessionState_.initialLivelyTarget = initialLivelyTarget;
+        sessionState_.livelyLaunchedBySceneDeck = livelyLaunchedBySceneDeck;
         sessionState_.activeAccentConfigs = activeAccentConfigs;
         PersistSessionStateLocked();
     }
@@ -8786,8 +8863,10 @@ public:
         }
         if (livelyRestored) {
             sessionState_.lastWpOverridden = false;
+            sessionState_.initialLivelyStateKnown = false;
             sessionState_.initialLivelyActive = false;
             sessionState_.initialLivelyTarget.clear();
+            sessionState_.livelyLaunchedBySceneDeck = false;
         }
         if (!sessionState_.HasAnyRecoveryWork()) {
             sessionState_ = SessionApplyState{};
@@ -9168,7 +9247,10 @@ public:
             wasAccentOverridden_ = false;
             wasLayoutOverridden_ = false;
             lastWallpaperOverridden_ = false;
+            initialLivelyStateKnown_ = false;
             initialLivelyActive_ = false;
+            livelyLaunchedBySceneDeck_ = false;
+            keepLivelyPlayersHiddenOnStop_ = false;
             initialLivelyTarget_.clear();
             currentLivelyTarget_.clear();
             activeAccentConfigs_.clear();
@@ -9230,7 +9312,10 @@ public:
         std::vector<std::wstring> accentConfigs;
         bool restoreLayout = false;
         bool restoreLively = false;
+        bool startupDiscovered = false;
+        bool initialLivelyStateKnown = false;
         bool hasInitLively = false;
+        bool livelyLaunchedBySceneDeck = false;
         bool usedLivelyInSession = false;
         std::wstring initLivelyTarget;
         {
@@ -9240,16 +9325,22 @@ public:
             accentConfigs = activeAccentConfigs_;
             activeAccentConfigs_.clear();
             restoreLayout = wasLayoutOverridden_;
-            wasLayoutOverridden_ = false;
             wasAccentOverridden_ = false;
             restoreLively = lastWallpaperOverridden_ || everOverrodeWallpaper_;
-            lastWallpaperOverridden_ = false;
+            startupDiscovered = startupDiscovered_;
+            initialLivelyStateKnown = initialLivelyStateKnown_;
             hasInitLively = initialLivelyActive_ && !initialLivelyTarget_.empty();
+            livelyLaunchedBySceneDeck = livelyLaunchedBySceneDeck_;
             usedLivelyInSession = !currentLivelyTarget_.empty() || !hiddenLivelyHwnds_.empty();
             initLivelyTarget = initialLivelyTarget_;
         }
 
         UnloadRevertResult res;
+        if (!startupDiscovered) {
+            res.rainmeterRestored = false;
+            res.livelyRestored = false;
+            return res;
+        }
         if (!env.rainmeterExePath.empty() && (restoreLayout || !accentConfigs.empty())) {
             const bool rmAlive = (FindWindowW(L"DummyRainWClass", nullptr) != nullptr);
             if (!rmAlive) {
@@ -9263,18 +9354,18 @@ public:
                 }
                 if (restoreLayout) {
                     const std::wstring baselineIni = GetBaselineRainmeterIniPath(env);
-                    std::set<std::wstring> emptyAffected;
                     if (!baselineIni.empty() && FileExistsW(baselineIni)) {
-                        if (!TryApplyRainmeterLayoutDiffFast(
-                                env, baselineIni, false, emptyAffected, logger_, 0,
-                                L"SD_Baseline (unload)", nullptr, true)) {
+                        if (!RestoreRainmeterLayoutExactly(env, baselineIni, logger_)) {
                             okRm = false;
+                        } else {
+                            DeleteFileW(baselineIni.c_str());
                         }
                     } else {
-                        if (!TryApplyRainmeterLayoutDiffFast(
-                                env, L"", true, emptyAffected, logger_, 0,
-                                L"Clear (unload)", nullptr, true)) {
-                            okRm = false;
+                        okRm = false;
+                        if (logger_) {
+                            logger_->Write(
+                                L"WARN",
+                                L"Rainmeter baseline is unavailable; preserving the current layout on unload");
                         }
                     }
                 }
@@ -9285,21 +9376,32 @@ public:
         if (restoreLively) {
             const wchar_t* livelyProcNames[] = {L"Lively.exe", L"livelywpf.exe"};
             const bool livelyAlive = !FindRunningProcessExePath(livelyProcNames, 2).empty();
-            {
-                std::lock_guard<std::mutex> plk(playerMu_);
-                RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
-            }
             if (hasInitLively && IsLivelyTargetValidOnDisk(initLivelyTarget)) {
                 res.livelyRestored = livelyAlive && SetLivelyTargetFast(env, initLivelyTarget, logger_, {});
+                if (res.livelyRestored) {
+                    std::lock_guard<std::mutex> plk(playerMu_);
+                    RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+                }
+            } else if (livelyAlive && (initialLivelyStateKnown || livelyLaunchedBySceneDeck)) {
+                const std::wstring cli = PickLivelyCliOrSingleDesktopFallback(env);
+                res.livelyRestored = !cli.empty() && TryInvokeLivelyCli(
+                    cli, L"closewp --monitor -1",
+                    env.livelyHasRealCli ? 4000 : 5000, logger_, nullptr, {});
+                if (res.livelyRestored) {
+                    std::lock_guard<std::mutex> plk(playerMu_);
+                    keepLivelyPlayersHiddenOnStop_ = true;
+                } else {
+                    std::lock_guard<std::mutex> plk(playerMu_);
+                    RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+                }
             } else if (livelyAlive) {
-                // No known baseline is safer than closing Lively and exposing the
-                // underlying Windows wallpaper. Keep session recovery state so a
-                // later SceneDeck start can capture and restore a valid baseline.
                 res.livelyRestored = false;
+                std::lock_guard<std::mutex> plk(playerMu_);
+                RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
                 if (logger_) {
                     logger_->Write(
                         L"WARN",
-                        L"No original Lively target was captured; preserving the current Lively wallpaper on unload");
+                        L"Original Lively state is unknown; preserving the current Lively wallpaper on unload");
                 }
             } else if (usedLivelyInSession) {
                 res.livelyRestored = false;
@@ -9311,7 +9413,9 @@ public:
     void Stop() {
         StopWorkerThreadOnly();
         std::lock_guard<std::mutex> plk(playerMu_);
-        RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+        if (!keepLivelyPlayersHiddenOnStop_) {
+            RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+        }
     }
 
     void RefreshEnvironment(SetupEnvironmentInfo env) {
@@ -9397,6 +9501,8 @@ private:
 
         activeAccentConfigs_ = prevState.activeAccentConfigs;
         wasAccentOverridden_ = !activeAccentConfigs_.empty();
+        initialLivelyStateKnown_ = prevState.initialLivelyStateKnown;
+        livelyLaunchedBySceneDeck_ = prevState.livelyLaunchedBySceneDeck;
 
         if (initialDesktopMode != RainmeterMode::Inherit) {
             wasLayoutOverridden_ = true;
@@ -9420,14 +9526,16 @@ private:
             const wchar_t* livelyProcNames[] = {L"Lively.exe", L"livelywpf.exe"};
             const bool livelyAliveNow = !FindRunningProcessExePath(livelyProcNames, 2).empty();
             LivelyWallpaperItem curLively{};
-            if (livelyAliveNow && DetectCurrentLivelyWallpaper(env_, curLively) && !curLively.targetPath.empty()) {
+            initialLivelyStateKnown_ = livelyAliveNow && !env_.livelyLayoutJsonPath.empty() &&
+                                       FileExistsW(env_.livelyLayoutJsonPath);
+            if (initialLivelyStateKnown_ && DetectCurrentLivelyWallpaper(env_, curLively) && !curLively.targetPath.empty()) {
                 initialLivelyActive_ = true;
                 initialLivelyTarget_ = curLively.targetPath;
                 currentLivelyTarget_ = curLively.targetPath;
                 baselineCaptured_ = true;
             }
-        } else if (prevState.initialLivelyActive && !prevState.initialLivelyTarget.empty()) {
-            initialLivelyActive_ = true;
+        } else if (prevState.initialLivelyStateKnown) {
+            initialLivelyActive_ = prevState.initialLivelyActive;
             initialLivelyTarget_ = prevState.initialLivelyTarget;
         }
     }
@@ -9771,7 +9879,11 @@ private:
 
         const wchar_t* livelyProcNames[] = {L"Lively.exe", L"livelywpf.exe"};
         if (FindRunningProcessExePath(livelyProcNames, 2).empty() && !env.livelyExePath.empty()) {
-            LaunchBackgroundApp(env.livelyExePath);
+            const bool launched = LaunchBackgroundApp(env.livelyExePath);
+            if (launched) {
+                std::lock_guard<std::mutex> plk(playerMu_);
+                livelyLaunchedBySceneDeck_ = true;
+            }
             for (int waitIter = 0; waitIter < 96; ++waitIter) {
                 if (onPollTick) onPollTick();
                 if (SleepInterruptible(25, true)) return false;
@@ -9841,11 +9953,14 @@ private:
             std::lock_guard<std::mutex> plk(playerMu_);
             if (!baselineCaptured_) {
                 LivelyWallpaperItem curLively{};
-                if (livelyAlive && DetectCurrentLivelyWallpaper(env, curLively) && !curLively.targetPath.empty()) {
-                    initialLivelyActive_ = true;
-                    initialLivelyTarget_ = curLively.targetPath;
-                    currentLivelyTarget_ = curLively.targetPath;
-                    baselineCaptured_ = true;
+                if (livelyAlive && !env.livelyLayoutJsonPath.empty() && FileExistsW(env.livelyLayoutJsonPath)) {
+                    initialLivelyStateKnown_ = true;
+                    if (DetectCurrentLivelyWallpaper(env, curLively) && !curLively.targetPath.empty()) {
+                        initialLivelyActive_ = true;
+                        initialLivelyTarget_ = curLively.targetPath;
+                        currentLivelyTarget_ = curLively.targetPath;
+                        baselineCaptured_ = true;
+                    }
                 }
             }
         }
@@ -10311,13 +10426,60 @@ private:
             return false;
         };
 
+        auto persistRecoveryStateBeforeExternalApply = [&]() {
+            if (!store) return;
+            bool initLivelyKnown = false;
+            bool initLively = false;
+            bool livelyLaunched = false;
+            std::wstring initTarget;
+            std::vector<std::wstring> accentCfgs;
+            {
+                std::lock_guard<std::mutex> lk(mu_);
+                std::lock_guard<std::mutex> plk(playerMu_);
+                initLivelyKnown = initialLivelyStateKnown_;
+                initLively = initialLivelyActive_;
+                livelyLaunched = livelyLaunchedBySceneDeck_;
+                initTarget = initialLivelyTarget_;
+                accentCfgs = activeAccentConfigs_;
+            }
+            store->SaveSessionState(
+                task.profile.rainmeterMode,
+                curLastWpOverridden || task.profile.wallpaperKind != WallpaperKind::Inherit,
+                curWasLayoutOverridden,
+                initLivelyKnown,
+                initLively,
+                initTarget,
+                livelyLaunched,
+                accentCfgs);
+        };
+
         if (!env.rainmeterExePath.empty() && rmRelevant &&
             (task.forceApply || rmSig != prevRmSig || needAccentRestore || needLayoutRestore || rmRestartedForAccent)) {
             if (curStartupDiscovered &&
                 task.profile.rainmeterMode != RainmeterMode::Inherit &&
                 !curWasLayoutOverridden) {
-                CaptureBaselineRainmeterLayout(env);
+                if (!CaptureBaselineRainmeterLayout(env)) {
+                    if (logger) {
+                        logger->Write(
+                            L"WARN",
+                            L"Rainmeter baseline capture failed; refusing to replace the current layout");
+                    }
+                    return;
+                }
+                curWasLayoutOverridden = true;
             }
+
+            if ((task.profile.rainmeterMode != RainmeterMode::Inherit || curWasLayoutOverridden) &&
+                !GetBaselineRainmeterIniPath(env).empty() &&
+                !FileExistsW(GetBaselineRainmeterIniPath(env))) {
+                if (logger) {
+                    logger->Write(
+                        L"WARN",
+                        L"Rainmeter baseline is unavailable; preserving the current layout");
+                }
+                return;
+            }
+            persistRecoveryStateBeforeExternalApply();
 
             std::wstring iniToScan = env.rainmeterIniPath;
             const std::wstring baselineIni = GetBaselineRainmeterIniPath(env);
@@ -10381,16 +10543,16 @@ private:
                 didStepALayoutOp = true;
                 rmColdStarted = ensureRainmeterStarted();
                 if (rmWaitAborted || IsAbortRequested()) return;
-                if (recentFullLoad && SleepInterruptible(450, true)) return;
-                TryApplyRainmeterLayoutDiffFast(
-                    env, baselineIni, false, prevAccentSet, logger, 0, L"SD_Baseline", &fastReloaded, true);
-                curWasLayoutOverridden = false;
+                if (RestoreRainmeterLayoutExactly(env, baselineIni, logger)) {
+                    curWasLayoutOverridden = false;
+                    DeleteFileW(baselineIni.c_str());
+                }
             } else if (needLayoutRestore) {
-                didStepALayoutOp = true;
-                if (recentFullLoad && SleepInterruptible(450, true)) return;
-                TryApplyRainmeterLayoutDiffFast(
-                    env, L"", true, prevAccentSet, logger, 0, L"Clear (no baseline)", nullptr, true);
-                curWasLayoutOverridden = false;
+                if (logger) {
+                    logger->Write(
+                        L"WARN",
+                        L"Rainmeter baseline is unavailable; preserving the current layout on Inherit switch");
+                }
             } else if (!task.profile.accentHex.empty()) {
                 rmColdStarted = ensureRainmeterStarted();
                 if (rmWaitAborted || IsAbortRequested()) return;
@@ -10483,6 +10645,36 @@ private:
             task.profile.wallpaperKind != WallpaperKind::Inherit ||
             curLastWpOverridden;
         if (wpRelevant && (task.forceApply || wpSig != prevWpSig)) {
+            // Persist the intended wallpaper override before invoking Lively so an
+            // interrupted tool process cannot mistake SceneDeck's wallpaper for a
+            // user baseline on its next start.
+            if (store) {
+                bool initLivelyKnown = false;
+                bool initLively = false;
+                bool livelyLaunched = false;
+                bool layoutOverridden = false;
+                std::wstring initTarget;
+                std::vector<std::wstring> accentCfgs;
+                {
+                    std::lock_guard<std::mutex> lk(mu_);
+                    std::lock_guard<std::mutex> plk(playerMu_);
+                    initLivelyKnown = initialLivelyStateKnown_;
+                    initLively = initialLivelyActive_;
+                    livelyLaunched = livelyLaunchedBySceneDeck_;
+                    layoutOverridden = wasLayoutOverridden_;
+                    initTarget = initialLivelyTarget_;
+                    accentCfgs = activeAccentConfigs_;
+                }
+                store->SaveSessionState(
+                    task.profile.rainmeterMode,
+                    curLastWpOverridden || task.profile.wallpaperKind != WallpaperKind::Inherit,
+                    layoutOverridden,
+                    initLivelyKnown,
+                    initLively,
+                    initTarget,
+                    livelyLaunched,
+                    accentCfgs);
+            }
             if (ApplyWallpaperLayer(env, task.profile, logger) && !IsAbortRequested()) {
                 std::lock_guard<std::mutex> lk(mu_);
                 lastWallpaperSig_ = wpSig;
@@ -10492,24 +10684,30 @@ private:
         if (store) {
             bool wpOver = false;
             bool layOver = false;
+            bool initLivelyKnown = false;
             bool initLively = false;
             std::wstring initTarget;
+            bool livelyLaunched = false;
             std::vector<std::wstring> accentCfgs;
             {
                 std::lock_guard<std::mutex> lk(mu_);
                 std::lock_guard<std::mutex> plk(playerMu_);
                 wpOver = lastWallpaperOverridden_;
                 layOver = wasLayoutOverridden_;
+                initLivelyKnown = initialLivelyStateKnown_;
                 initLively = initialLivelyActive_;
                 initTarget = initialLivelyTarget_;
+                livelyLaunched = livelyLaunchedBySceneDeck_;
                 accentCfgs = activeAccentConfigs_;
             }
             store->SaveSessionState(
                 task.profile.rainmeterMode,
                 wpOver || (task.profile.wallpaperKind != WallpaperKind::Inherit),
                 layOver,
+                initLivelyKnown,
                 initLively,
                 initTarget,
+                livelyLaunched,
                 accentCfgs);
         }
     }
@@ -10571,7 +10769,10 @@ private:
     bool wasAccentOverridden_ = false;
     bool wasLayoutOverridden_ = false;
     bool lastWallpaperOverridden_ = false;
+    bool initialLivelyStateKnown_ = false;
     bool initialLivelyActive_ = false;
+    bool livelyLaunchedBySceneDeck_ = false;
+    bool keepLivelyPlayersHiddenOnStop_ = false;
     bool baselineCaptured_ = false;
     bool everOverrodeWallpaper_ = false;
     bool startupDiscovered_ = false;
@@ -13698,6 +13899,7 @@ public:
     static constexpr UINT_PTR kAnimTimerId = 1;
     static constexpr UINT_PTR kStartupSyncTimerId = 2;
     static constexpr UINT_PTR kSlideshowTimerId = 3;
+    static constexpr UINT_PTR kRainmeterManageTimerId = 4;
     static constexpr UINT kAnimIntervalMs = 8;
     static constexpr UINT kTrayIconId = 101;
     static constexpr UINT kMenuOpenId = 2001;
@@ -14298,7 +14500,26 @@ private:
                hr == CO_E_OBJNOTCONNECTED;
     }
 
+    // This must run whether COM becomes ready through the startup timer or an
+    // early TaskbarCreated broadcast. Both paths need the same recovery and
+    // baseline capture before any profile is reapplied.
+    bool CompleteDeferredStartupDiscovery() {
+        if (!vdComCoreReady_) return false;
+        RefreshSnapshot(true);
+        RestoreInheritWallpapersOnStartup();
+        for (const auto& desktop : state_.desktops) {
+            if (!desktop.isCurrent) continue;
+            lastObservedCurrentId_ = desktop.id;
+            DesktopProfile profile = profileStore_.GetOrCreateForDesktop(desktop);
+            const bool needsBaselineRestore = applyWorker_.NotifyStartupDesktopDiscovered(
+                profile.rainmeterMode, profile.wallpaperKind != WallpaperKind::Inherit);
+            return profile.HasAnyOverride() || needsBaselineRestore;
+        }
+        return false;
+    }
+
     bool TryRecoverVdComAfterShellRestart(bool forceReapply = false) {
+        const bool wasCoreReady = vdComCoreReady_;
         VdComDiscoveryReport disc = vdWorker_.Reinit(vdNotifCb_);
         vdComCoreReady_ = disc.CoreReady();
         vdComAllReady_ = disc.AllReady();
@@ -14313,8 +14534,12 @@ private:
         }
         state_.metrics.lastError.clear();
         logger_.Write(L"INFO", L"Virtual Desktop COM re-initialized after shell restart");
+        const bool completedDeferredStartup =
+            !wasCoreReady && vdComCoreReady_ && CompleteDeferredStartupDiscovery();
         if (forceReapply) {
-            RefreshSnapshot(false);
+            if (!completedDeferredStartup) {
+                RefreshSnapshot(false);
+            }
             ApplyCurrentDesktopProfileIfNeeded(true);
             if (!animator_.IsHidden() && !animator_.IsClosing()) {
                 RecomputeLayout();
@@ -14329,11 +14554,20 @@ private:
         const std::wstring& newWp,
         const std::optional<std::wstring>& knownRawOrig = std::nullopt) {
         const std::wstring key = DesktopGuidToKey(id);
+        std::optional<std::wstring> snapshotRawOrig = knownRawOrig;
+        if (!snapshotRawOrig.has_value()) {
+            for (const auto& desktop : state_.desktops) {
+                if (desktop.id == id) {
+                    snapshotRawOrig = desktop.rawPerDesktopWallpaperPath;
+                    break;
+                }
+            }
+        }
         bool newlyRecorded = false;
         HRESULT hr = E_FAIL;
 
-        if (knownRawOrig.has_value()) {
-            newlyRecorded = profileStore_.RecordOriginalWallpaper(key, *knownRawOrig);
+        if (snapshotRawOrig.has_value()) {
+            newlyRecorded = profileStore_.RecordOriginalWallpaper(key, *snapshotRawOrig);
             hr = vdWorker_.Invoke([id, newWp](VdComSession& sess) {
                 return sess.SetDesktopWallpaper(id, newWp);
             });
@@ -15431,7 +15665,7 @@ private:
             return;
         }
 
-        // Existing desktop -> hide old Lively player asynchronously, sync cached static backdrop, switch VD
+        // Existing desktop -> hide the old Lively player asynchronously, then switch VD.
         if (static_cast<size_t>(slotIndex) < desktopCount) {
             const auto& targetDesk = state_.desktops[static_cast<size_t>(slotIndex)];
             const DesktopGuid targetId = targetDesk.id;
@@ -15439,61 +15673,23 @@ private:
             std::wstring resolvedPrev;
             DesktopProfile effective = ResolveEffectiveDesktopProfile(
                 targetId, rawProf, resolvedPrev, false, false);
-            lastObservedCurrentId_ = targetId;
-
-            std::wstring syncDesktopWpPath;
             if (!targetDesk.isCurrent) {
-                if (effective.wallpaperKind == WallpaperKind::Lively && !effective.wallpaperTarget.empty()) {
-                    std::wstring stillPng = !resolvedPrev.empty() ? resolvedPrev : effective.previewImagePath;
-                    if (stillPng.empty() || !FileExistsW(stillPng)) {
-                        if (!EnsureLivelyStillFrameCachePath(effective.wallpaperTarget, stillPng, false) ||
-                            stillPng.empty() || !FileExistsW(stillPng)) {
-                            QueueBackgroundStillFrameExtract(effective.wallpaperTarget);
-                        }
-                    }
-                    if (!stillPng.empty() && FileExistsW(stillPng) &&
-                        NormalizePathForCompareW(targetDesk.wallpaperPath) != NormalizePathForCompareW(stillPng)) {
-                        syncDesktopWpPath = stillPng;
-                    }
-                } else if (effective.wallpaperKind == WallpaperKind::Static &&
-                           !effective.wallpaperTarget.empty() &&
-                           FileExistsW(effective.wallpaperTarget) &&
-                           NormalizePathForCompareW(targetDesk.wallpaperPath) != NormalizePathForCompareW(effective.wallpaperTarget)) {
-                    syncDesktopWpPath = effective.wallpaperTarget;
-                }
                 applyWorker_.PrepareForWallpaperSwitch(effective, false);
             }
 
-            const std::wstring targetKey = DesktopGuidToKey(targetId);
-            bool newlyRecordedOrig = false;
-            if (!syncDesktopWpPath.empty()) {
-                newlyRecordedOrig = profileStore_.RecordOriginalWallpaper(
-                    targetKey, targetDesk.rawPerDesktopWallpaperPath);
-            }
             struct SwitchRes {
-                HRESULT hrSetWp = S_OK;
                 HRESULT hr = E_FAIL;
                 bool alreadyCurrent = false;
             };
-            SwitchRes swRes = vdWorker_.Invoke([targetId, syncDesktopWpPath](VdComSession& sess) {
+            SwitchRes swRes = vdWorker_.Invoke([targetId](VdComSession& sess) {
                 SwitchRes r;
-                if (!syncDesktopWpPath.empty()) {
-                    r.hrSetWp = sess.SetDesktopWallpaper(targetId, syncDesktopWpPath);
-                }
                 r.hr = sess.SwitchToDesktop(targetId, r.alreadyCurrent);
                 return r;
             });
-            if (!syncDesktopWpPath.empty() &&
-                FAILED(swRes.hrSetWp) &&
-                swRes.hrSetWp != HRESULT_FROM_WIN32(WAIT_TIMEOUT) &&
-                newlyRecordedOrig) {
-                std::wstring dummy;
-                profileStore_.RemoveOriginalWallpaper(targetKey, dummy);
-            }
             HRESULT hr = swRes.hr;
             bool alreadyCurrent = swRes.alreadyCurrent;
             if (FAILED(hr)) {
-                if (IsVdComDisconnectedHr(hr) || IsVdComDisconnectedHr(swRes.hrSetWp)) {
+                if (IsVdComDisconnectedHr(hr)) {
                     TryRecoverVdComAfterShellRestart(false);
                 }
                 applyWorker_.RollbackPreparedWallpaperHide();
@@ -15504,6 +15700,10 @@ private:
                 logger_.Write(L"ERROR", buf);
                 return;
             }
+            // Do not advertise a new current desktop to event handlers until the COM
+            // switch has completed. Doing so allowed a stale observer to apply another
+            // desktop's static wallpaper during the handoff.
+            lastObservedCurrentId_ = targetId;
             if (!alreadyCurrent) {
                 // Do not restore old-desktop foreground HWND after switching to a new desktop
                 prevForegroundHwnd_ = nullptr;
@@ -15817,8 +16017,16 @@ private:
             }
             case EditorControlId::RmManage:
                 if (!setupEnv_.rainmeterExePath.empty()) {
-                    SendRainmeterBangsFast(setupEnv_.rainmeterExePath, L"[!Manage]");
-                    ed.statusNotice = L"Opened Rainmeter Manager";
+                    if (SendRainmeterBangsToRunning(L"[!Manage]")) {
+                        ed.statusNotice = L"Opened Rainmeter Manager";
+                    } else if (LaunchBackgroundApp(setupEnv_.rainmeterExePath)) {
+                        pendingRainmeterManage_ = true;
+                        pendingRainmeterManageAttempts_ = 0;
+                        SetTimer(hwnd_, kRainmeterManageTimerId, 100, nullptr);
+                        ed.statusNotice = L"Starting Rainmeter Manager";
+                    } else {
+                        ed.statusNotice = L"Could not start Rainmeter";
+                    }
                 } else {
                     ed.statusNotice = L"Rainmeter.exe not detected";
                 }
@@ -16178,18 +16386,7 @@ private:
                         if (!wasCore && vdComCoreReady_) {
                             state_.metrics.lastError.clear();
                             logger_.Write(L"INFO", L"Virtual Desktop COM initialized after startup delay");
-                            RefreshSnapshot(true);
-                            RestoreInheritWallpapersOnStartup();
-                            for (const auto& d : state_.desktops) {
-                                if (d.isCurrent) {
-                                    lastObservedCurrentId_ = d.id;
-                                    DesktopProfile sp = profileStore_.GetOrCreateForDesktop(d);
-                                    applyWorker_.NotifyStartupDesktopDiscovered(
-                                        sp.rainmeterMode, sp.wallpaperKind != WallpaperKind::Inherit);
-                                    break;
-                                }
-                            }
-                            shouldReassertCurrent = true;
+                            shouldReassertCurrent = CompleteDeferredStartupDiscovery();
                         }
                         if (vdComAllReady_) {
                             logger_.Write(L"INFO", L"Virtual Desktop notification sink registered");
@@ -16274,6 +16471,24 @@ private:
                         startupWatchTicks_ >= 24 &&
                         startupLivelyReassertDelayTicks_ == 0) {
                         KillTimer(hwnd_, kStartupSyncTimerId);
+                    }
+                } else if (wp == kRainmeterManageTimerId) {
+                    if (!pendingRainmeterManage_) {
+                        KillTimer(hwnd_, kRainmeterManageTimerId);
+                    } else if (SendRainmeterBangsToRunning(L"[!Manage]")) {
+                        pendingRainmeterManage_ = false;
+                        KillTimer(hwnd_, kRainmeterManageTimerId);
+                        if (state_.editor.open) {
+                            state_.editor.statusNotice = L"Opened Rainmeter Manager";
+                            PresentNow();
+                        }
+                    } else if (++pendingRainmeterManageAttempts_ >= 30) {
+                        pendingRainmeterManage_ = false;
+                        KillTimer(hwnd_, kRainmeterManageTimerId);
+                        if (state_.editor.open) {
+                            state_.editor.statusNotice = L"Rainmeter did not finish starting";
+                            PresentNow();
+                        }
                     }
                 } else if (wp == kSlideshowTimerId) {
                     if (vdComCoreReady_ && animator_.IsHidden() && !browseModalOpen_ &&
@@ -16942,6 +17157,7 @@ private:
         if (hwnd_) {
             KillAnimTimer();
             KillTimer(hwnd_, kStartupSyncTimerId);
+            KillTimer(hwnd_, kRainmeterManageTimerId);
             if (slideshowTimerActive_) {
                 KillTimer(hwnd_, kSlideshowTimerId);
                 slideshowTimerActive_ = false;
@@ -17044,6 +17260,8 @@ private:
     bool startupInitApplied_ = false;
     int startupWatchTicks_ = 0;
     int startupLivelyReassertDelayTicks_ = 0;
+    bool pendingRainmeterManage_ = false;
+    int pendingRainmeterManageAttempts_ = 0;
     std::unordered_map<std::wstring, SlideshowDesktopState> slideshowStates_;
     StaComWorker vdWorker_;
     D2dRenderer renderer_;
