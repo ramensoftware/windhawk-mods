@@ -4,11 +4,12 @@
 // @name:de-DE      Countdown vor Energieaktionen
 // @description     Shows a configurable cancellable countdown before shutdown, restart, sleep, or hibernation.
 // @description:de-DE Zeigt vor Herunterfahren, Neustart, Standby oder Ruhezustand einen konfigurierbaren, abbrechbaren Countdown an.
-// @version         1.2
+// @version         1.3
 // @author          Nerdworld
 // @github          https://github.com/nerdworldDE
 // @homepage        https://nerdworld.de/
 // @include         explorer.exe
+// @include         StartMenuExperienceHost.exe
 // @include         RuntimeBroker.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -lgdi32
@@ -46,6 +47,7 @@ The mod targets power actions initiated through the Windows shell. It is loaded
 into:
 
 - `explorer.exe` for classic shell power paths
+- `StartMenuExperienceHost.exe` for the Windows 11 Start menu
 - `RuntimeBroker.exe` because current Windows 11 builds can delegate Start-menu
   power actions to a runtime broker
 
@@ -81,6 +83,7 @@ can differ between builds.
 #include <windows.h>
 #include <windhawk_utils.h>
 #include <objbase.h>
+#include <powrprof.h>
 
 #include <algorithm>
 #include <atomic>
@@ -133,6 +136,8 @@ std::atomic<HWND> g_countdownWindow{nullptr};
 std::atomic<CountdownThreadContext*> g_inputContext{nullptr};
 
 HMODULE g_modModule = nullptr;
+HMODULE g_advapi32 = nullptr;
+HMODULE g_powrprof = nullptr;
 ATOM g_countdownWindowClassAtom = 0;
 wchar_t g_countdownWindowClassName[96]{};
 HANDLE g_countdownStopEvent = nullptr;
@@ -177,6 +182,7 @@ struct CountdownActivityGuard {
 using ExitWindowsEx_t = decltype(&ExitWindowsEx);
 using InitiateShutdownW_t = decltype(&InitiateShutdownW);
 using InitiateSystemShutdownExW_t = decltype(&InitiateSystemShutdownExW);
+using SetSuspendState_t = decltype(&SetSuspendState);
 using SetSystemPowerState_t = decltype(&SetSystemPowerState);
 using NtInitiatePowerAction_t = NTSTATUS(NTAPI*)(
     POWER_ACTION, SYSTEM_POWER_STATE, ULONG, BOOLEAN);
@@ -186,6 +192,7 @@ using NtSetSystemPowerState_t = NTSTATUS(NTAPI*)(
 ExitWindowsEx_t ExitWindowsEx_Original = nullptr;
 InitiateShutdownW_t InitiateShutdownW_Original = nullptr;
 InitiateSystemShutdownExW_t InitiateSystemShutdownExW_Original = nullptr;
+SetSuspendState_t SetSuspendState_Original = nullptr;
 SetSystemPowerState_t SetSystemPowerState_Original = nullptr;
 NtInitiatePowerAction_t NtInitiatePowerAction_Original = nullptr;
 NtSetSystemPowerState_t NtSetSystemPowerState_Original = nullptr;
@@ -958,6 +965,25 @@ BOOL WINAPI InitiateSystemShutdownExW_Hook(LPWSTR machineName,
         rebootAfterShutdown, reason);
 }
 
+BOOLEAN WINAPI SetSuspendState_Hook(BOOLEAN hibernate,
+                                    BOOLEAN force,
+                                    BOOLEAN disableWakeEvents) {
+    if (g_bypassHooks || g_unloading.load(std::memory_order_acquire)) {
+        return SetSuspendState_Original(hibernate, force, disableWakeEvents);
+    }
+
+    const PowerAction action = hibernate
+                                   ? PowerAction::Hibernate
+                                   : PowerAction::Sleep;
+    if (!ConfirmAction(action, L"SetSuspendState")) {
+        SetLastError(ERROR_CANCELLED);
+        return FALSE;
+    }
+
+    BypassHooksGuard bypass;
+    return SetSuspendState_Original(hibernate, force, disableWakeEvents);
+}
+
 BOOL WINAPI SetSystemPowerState_Hook(BOOL suspend, BOOL force) {
     if (g_bypassHooks || g_unloading.load(std::memory_order_acquire)) {
         return SetSystemPowerState_Original(suspend, force);
@@ -1075,16 +1101,16 @@ bool RegisterCountdownWindowClass() {
 }
 
 template <typename FunctionPointer>
-bool HookExport(const wchar_t* moduleName, const char* functionName,
+bool HookExport(HMODULE module, const char* functionName,
                 FunctionPointer hookFunction, FunctionPointer* originalFunction) {
-    HMODULE module = GetModuleHandleW(moduleName);
     if (!module) {
-        Wh_Log(L"Module %ls isn't loaded; skipping %S", moduleName, functionName);
+        Wh_Log(L"Module unavailable; skipping %S", functionName);
         return false;
     }
-    auto target = reinterpret_cast<FunctionPointer>(GetProcAddress(module, functionName));
+    auto target = reinterpret_cast<FunctionPointer>(
+        GetProcAddress(module, functionName));
     if (!target) {
-        Wh_Log(L"Couldn't find %S in %ls", functionName, moduleName);
+        Wh_Log(L"Couldn't find %S", functionName);
         return false;
     }
     if (!WindhawkUtils::SetFunctionHook(target, hookFunction, originalFunction)) {
@@ -1093,6 +1119,17 @@ bool HookExport(const wchar_t* moduleName, const char* functionName,
     }
     Wh_Log(L"Hooked %S", functionName);
     return true;
+}
+
+void ClosePowerModules() {
+    if (g_powrprof) {
+        FreeLibrary(g_powrprof);
+        g_powrprof = nullptr;
+    }
+    if (g_advapi32) {
+        FreeLibrary(g_advapi32);
+        g_advapi32 = nullptr;
+    }
 }
 
 void CloseLifecycleHandles() {
@@ -1138,28 +1175,43 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    // Shell processes can load these DLLs after mod initialization. Keep a
+    // reference to each loaded module until Windhawk has removed the hooks.
+    g_advapi32 = LoadLibraryExW(
+        L"advapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    g_powrprof = LoadLibraryExW(
+        L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+
+    const HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    const HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
+    const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+
     bool hooked = false;
-    hooked |= HookExport(L"user32.dll", "ExitWindowsEx",
+    hooked |= HookExport(user32, "ExitWindowsEx",
                          ExitWindowsEx_Hook,
                          &ExitWindowsEx_Original);
-    hooked |= HookExport(L"advapi32.dll", "InitiateShutdownW",
+    hooked |= HookExport(g_advapi32, "InitiateShutdownW",
                          InitiateShutdownW_Hook,
                          &InitiateShutdownW_Original);
-    hooked |= HookExport(L"advapi32.dll", "InitiateSystemShutdownExW",
+    hooked |= HookExport(g_advapi32, "InitiateSystemShutdownExW",
                          InitiateSystemShutdownExW_Hook,
                          &InitiateSystemShutdownExW_Original);
-    hooked |= HookExport(L"kernel32.dll", "SetSystemPowerState",
+    hooked |= HookExport(g_powrprof, "SetSuspendState",
+                         SetSuspendState_Hook,
+                         &SetSuspendState_Original);
+    hooked |= HookExport(kernel32, "SetSystemPowerState",
                          SetSystemPowerState_Hook,
                          &SetSystemPowerState_Original);
-    hooked |= HookExport(L"ntdll.dll", "NtInitiatePowerAction",
+    hooked |= HookExport(ntdll, "NtInitiatePowerAction",
                          NtInitiatePowerAction_Hook,
                          &NtInitiatePowerAction_Original);
-    hooked |= HookExport(L"ntdll.dll", "NtSetSystemPowerState",
+    hooked |= HookExport(ntdll, "NtSetSystemPowerState",
                          NtSetSystemPowerState_Hook,
                          &NtSetSystemPowerState_Original);
 
     if (!hooked) {
         Wh_Log(L"No supported power API could be hooked");
+        ClosePowerModules();
         UnregisterClassW(g_countdownWindowClassName, g_modModule);
         g_countdownWindowClassAtom = 0;
         CloseLifecycleHandles();
@@ -1193,6 +1245,7 @@ void Wh_ModUninit() {
         g_countdownWindowClassAtom = 0;
     }
 
+    ClosePowerModules();
     CloseLifecycleHandles();
 }
 
