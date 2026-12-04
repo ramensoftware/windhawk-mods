@@ -5,23 +5,22 @@
 // @version         1.0.0
 // @author          metanoid18
 // @github          https://github.com/Metanoid18
-// @license         MIT
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -std=c++20 -O2 -DUNICODE -D_UNICODE -ld2d1 -ldwrite -ldwmapi -lole32 -luuid -lshell32 -luser32 -lgdi32 -ladvapi32 -lpsapi -lcomdlg32
+// @include         windhawk.exe
+// @compilerOptions -O2 -ld2d1 -ldwrite -ldwmapi -lole32 -luuid -lshell32 -luser32 -lgdi32 -ladvapi32 -lpsapi -lcomdlg32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # SceneDeck
 
-Adds the SceneDeck parallelogram virtual desktop overview directly inside Windows
-Explorer (`explorer.exe`), with per-desktop Lively Wallpaper switching, Rainmeter layouts,
-and per-desktop widget accent colors.
+SceneDeck provides a virtual desktop card deck and per-desktop workspace switcher for
+Windows 11. It runs as an isolated background tool process under Windhawk (`windhawk.exe`)
+rather than injecting into Explorer, and pairs virtual desktops with Lively Wallpaper setups,
+Rainmeter layouts, and widget accent colors.
 
 ## Screenshot
 
-![SceneDeck virtual desktop deck](https://raw.githubusercontent.com/Metanoid18/windhawk-mods/scenedeck-shots/screenshots/scenedeck.png)
+![SceneDeck overlay](https://raw.githubusercontent.com/Metanoid18/windhawk-mods/scenedeck-shots/screenshots/scenedeck.png)
 
 ## What it does
 
@@ -31,21 +30,33 @@ and per-desktop widget accent colors.
 - New Desktop card: sits at the right end of the deck when you want a fresh Windows
   virtual desktop.
 - Lively and Rainmeter sync with self-contained imports: local videos and images picked
-  with Browse copy into Lively's library folder (or `%LOCALAPPDATA%\SceneDeck\wallpapers`),
-  so moving or deleting files in Downloads does not break setups.
+  with Browse copy into Lively's library folder or SceneDeck's mod storage folder, so
+  moving or deleting files in Downloads does not break setups.
+- In-memory Rainmeter accents: applies per-desktop `[Variables]` and meter colors via
+  live Rainmeter bangs (`!SetVariable`, `!SetOption`, `!UpdateMeter`, `!Redraw`) without
+  overwriting your installed skin `.ini`/`.inc` files on disk.
 - Slideshow mode: rotate per-desktop wallpapers across your Lively Library or a chosen
   local folder on a timer.
-- Cold-boot recovery: waits for Explorer COM, Lively Wallpaper, and Rainmeter after startup,
-  then applies the active desktop's setup.
+- Cold-boot recovery: waits for Explorer virtual desktop COM, Lively Wallpaper, and
+  Rainmeter after startup before applying the active desktop's setup.
+
+## Storage and unload behavior
+
+- Persistent data (`profiles.ini`, `setups.ini`, crash-recovery `session_state.ini`, and
+  copied wallpapers or cached still frames) is stored per Windows user SID inside
+  Windhawk's mod storage folder (`Wh_GetModStoragePath`).
+- Disabling or unloading the mod reverts active Rainmeter in-memory accents, restores the
+  prior Rainmeter layout or Lively state captured before SceneDeck intervened, and
+  restores pre-override Windows per-desktop wallpapers.
 
 ## Hotkey and conflict policy
 
 - Default binding is `Ctrl + Alt + Space`, and Windows `Win + Tab` Task View stays active.
 - Pick a different shortcut in Settings (`Alt+Shift+D`, `Ctrl+Alt+Space`, etc., or `none`
   for tray-only mode).
-- Standard `RegisterHotKey` with no low-level hooks: if you set `Win + Tab` or another
-  shortcut already claimed by Windows or another app, registration fails and that hotkey
-  stays inactive instead of overriding existing bindings.
+- Standard `RegisterHotKey` with no low-level hooks: if you set a shortcut already claimed
+  by Windows or another app, registration fails and that hotkey stays inactive instead of
+  overriding existing bindings. If hotkey registration fails, the tray icon stays available.
 */
 // ==/WindhawkModReadme==
 
@@ -59,7 +70,7 @@ and per-desktop widget accent colors.
     is already claimed, that hotkey will not activate. Set to "none" for tray-only.
 - showTrayIcon: true
   $name: Show System Tray Icon
-  $description: Show the tray icon for quick mouse access, logs, and self-check diagnostics.
+  $description: Show the system tray icon for quick mouse access to the deck and active slideshows.
 - syncExternalSwitches: true
   $name: Sync Setups on External Switches
   $description: >-
@@ -107,6 +118,8 @@ and per-desktop widget accent colors.
 */
 // ==/WindhawkModSettings==
 
+#define WINDHAWK_MOD 1
+
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -133,6 +146,7 @@ and per-desktop widget accent colors.
 #include <objbase.h>
 #include <objectarray.h>
 #include <psapi.h>
+#include <sddl.h>
 #include <servprov.h>
 #include <shellapi.h>
 #include <shobjidl.h>
@@ -151,28 +165,33 @@ typedef HSTRING__* HSTRING;
 #endif
 
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
-#include <fstream>
+#include <deque>
 #include <functional>
 #include <future>
+#include <iterator>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <set>
 #include <sstream>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -271,15 +290,6 @@ enum class ThemeMode {
     Dark = 1,
     Light = 2
 };
-
-inline const wchar_t* ThemeModeToString(ThemeMode m) {
-    switch (m) {
-        case ThemeMode::Auto: return L"auto";
-        case ThemeMode::Dark: return L"dark";
-        case ThemeMode::Light: return L"light";
-    }
-    return L"auto";
-}
 
 inline ThemeMode ParseThemeMode(const std::wstring& s) {
     std::wstring low;
@@ -546,19 +556,74 @@ inline std::wstring TrimUpper(const std::wstring& s) {
     return out;
 }
 
-inline std::uint32_t ParseKeyToken(const std::wstring& tok) {
-    if (tok == L"SPACE") return 0x20;
-    if (tok == L"TAB") return 0x09;
-    if (tok == L"ENTER" || tok == L"RETURN") return 0x0D;
-    if (tok == L"ESC" || tok == L"ESCAPE") return 0x1B;
-    if (tok == L"TILDE" || tok == L"GRAVE" || tok == L"`" || tok == L"~") return 0xC0;
+inline std::uint32_t ParseKeyToken(const std::wstring& tok, std::wstring* canonicalOut = nullptr) {
+    auto ret = [&](std::uint32_t vk, const wchar_t* canon = nullptr) -> std::uint32_t {
+        if (canonicalOut) {
+            *canonicalOut = canon ? std::wstring(canon) : tok;
+        }
+        return vk;
+    };
+
+    if (tok == L"SPACE") return ret(0x20);
+    if (tok == L"TAB") return ret(0x09);
+    if (tok == L"ENTER" || tok == L"RETURN") return ret(0x0D, L"ENTER");
+    if (tok == L"ESC" || tok == L"ESCAPE") return ret(0x1B, L"ESC");
+    if (tok == L"BACK" || tok == L"BACKSPACE") return ret(0x08, L"BACKSPACE");
+    if (tok == L"LEFT") return ret(0x25);
+    if (tok == L"UP") return ret(0x26);
+    if (tok == L"RIGHT") return ret(0x27);
+    if (tok == L"DOWN") return ret(0x28);
+    if (tok == L"PAGEUP" || tok == L"PGUP" || tok == L"PRIOR") return ret(0x21, L"PGUP");
+    if (tok == L"PAGEDOWN" || tok == L"PGDN" || tok == L"NEXT") return ret(0x22, L"PGDN");
+    if (tok == L"END") return ret(0x23);
+    if (tok == L"HOME") return ret(0x24);
+    if (tok == L"INSERT" || tok == L"INS") return ret(0x2D, L"INS");
+    if (tok == L"DELETE" || tok == L"DEL") return ret(0x2E, L"DEL");
+    if (tok == L"PRINTSCREEN" || tok == L"PRTSC" || tok == L"SNAPSHOT") return ret(0x2C, L"PRTSC");
+    if (tok == L"PAUSE") return ret(0x13);
+    if (tok == L"CAPSLOCK" || tok == L"CAPITAL") return ret(0x14, L"CAPSLOCK");
+    if (tok == L"NUMLOCK") return ret(0x90);
+    if (tok == L"SCROLLLOCK" || tok == L"SCROLL") return ret(0x91, L"SCROLLLOCK");
+
+    // Numpad keys
+    if (tok.rfind(L"NUMPAD", 0) == 0 && tok.size() == 7 && tok[6] >= L'0' && tok[6] <= L'9') {
+        std::wstring canon = L"NUM";
+        canon.push_back(tok[6]);
+        if (canonicalOut) *canonicalOut = canon;
+        return static_cast<std::uint32_t>(0x60 + (tok[6] - L'0'));
+    }
+    if (tok.rfind(L"NUM", 0) == 0 && tok.size() == 4 && tok[3] >= L'0' && tok[3] <= L'9') {
+        return ret(static_cast<std::uint32_t>(0x60 + (tok[3] - L'0')));
+    }
+    if (tok == L"MULTIPLY" || tok == L"NUMPAD*") return ret(0x6A, L"NUM*");
+    if (tok == L"ADD" || tok == L"NUMPADADD") return ret(0x6B, L"NUM+");
+    if (tok == L"SEPARATOR") return ret(0x6C);
+    if (tok == L"SUBTRACT" || tok == L"NUMPAD-") return ret(0x6D, L"NUM-");
+    if (tok == L"DECIMAL" || tok == L"NUMPAD.") return ret(0x6E, L"NUM.");
+    if (tok == L"DIVIDE" || tok == L"NUMPAD/") return ret(0x6F, L"NUM/");
+
+    // OEM / punctuation keys
+    if (tok == L"SEMICOLON" || tok == L";" || tok == L"OEM_1" || tok == L"OEM1") return ret(0xBA, L";");
+    if (tok == L"EQUALS" || tok == L"EQUAL" || tok == L"PLUS" || tok == L"=" || tok == L"OEM_PLUS" || tok == L"OEMPLUS") return ret(0xBB, L"=");
+    if (tok == L"COMMA" || tok == L"," || tok == L"OEM_COMMA" || tok == L"OEMCOMMA") return ret(0xBC, L",");
+    if (tok == L"MINUS" || tok == L"DASH" || tok == L"-" || tok == L"OEM_MINUS" || tok == L"OEMMINUS") return ret(0xBD, L"-");
+    if (tok == L"PERIOD" || tok == L"DOT" || tok == L"." || tok == L"OEM_PERIOD" || tok == L"OEMPERIOD") return ret(0xBE, L".");
+    if (tok == L"SLASH" || tok == L"/" || tok == L"OEM_2" || tok == L"OEM2") return ret(0xBF, L"/");
+    if (tok == L"TILDE" || tok == L"GRAVE" || tok == L"BACKQUOTE" || tok == L"`" || tok == L"~" || tok == L"OEM_3" || tok == L"OEM3") return ret(0xC0, L"`");
+    if (tok == L"LBRACKET" || tok == L"[" || tok == L"OEM_4" || tok == L"OEM4") return ret(0xDB, L"[");
+    if (tok == L"BACKSLASH" || tok == L"\\" || tok == L"OEM_5" || tok == L"OEM5") return ret(0xDC, L"\\");
+    if (tok == L"RBRACKET" || tok == L"]" || tok == L"OEM_6" || tok == L"OEM6") return ret(0xDD, L"]");
+    if (tok == L"QUOTE" || tok == L"APOSTROPHE" || tok == L"'" || tok == L"OEM_7" || tok == L"OEM7") return ret(0xDE, L"'");
+    if (tok == L"OEM_8" || tok == L"OEM8") return ret(0xDF, L"OEM8");
+    if (tok == L"OEM_102" || tok == L"OEM102") return ret(0xE2, L"OEM102");
+
     if (tok.size() == 1) {
         wchar_t c = tok[0];
         if ((c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9')) {
-            return static_cast<std::uint32_t>(c);
+            return ret(static_cast<std::uint32_t>(c));
         }
     }
-    if (tok.size() >= 2 && tok[0] == L'F') {
+    if (tok.size() >= 2 && tok.size() <= 3 && tok[0] == L'F') {
         int fnum = 0;
         bool digits = true;
         for (size_t i = 1; i < tok.size(); ++i) {
@@ -569,7 +634,7 @@ inline std::uint32_t ParseKeyToken(const std::wstring& tok) {
             fnum = fnum * 10 + (tok[i] - L'0');
         }
         if (digits && fnum >= 1 && fnum <= 24) {
-            return static_cast<std::uint32_t>(0x70 + (fnum - 1));
+            return ret(static_cast<std::uint32_t>(0x70 + (fnum - 1)));
         }
     }
     return 0;
@@ -601,8 +666,10 @@ inline ParsedHotkey ParseHotkeyString(const std::wstring& spec) {
         else if (m == L"WIN" || m == L"SUPER") mods |= 0x0008u;
         else return res;
     }
-    std::uint32_t vk = detail::ParseKeyToken(parts.back());
-    if (mods == 0 || vk == 0) {
+    std::wstring canonKey;
+    std::uint32_t vk = detail::ParseKeyToken(parts.back(), &canonKey);
+    // Require Alt, Ctrl, or Win (reject Shift-only bindings such as Shift+A).
+    if ((mods & 0x000Bu) == 0 || vk == 0) {
         return res;
     }
     res.valid = true;
@@ -612,7 +679,7 @@ inline ParsedHotkey ParseHotkeyString(const std::wstring& spec) {
     if (mods & 0x0001u) res.canonical += L"Alt+";
     if (mods & 0x0004u) res.canonical += L"Shift+";
     if (mods & 0x0008u) res.canonical += L"Win+";
-    res.canonical += parts.back();
+    res.canonical += canonKey;
     return res;
 }
 
@@ -640,6 +707,26 @@ inline std::wstring DesktopGuidToKey(const DesktopGuid& g) {
         static_cast<unsigned int>(g.data4[6]),
         static_cast<unsigned int>(g.data4[7]));
     return buf;
+}
+
+inline bool TryParseDesktopKey(const std::wstring& key, DesktopGuid& outId) {
+    outId = {};
+    if (key.empty()) return false;
+    unsigned int d1 = 0, d2 = 0, d3 = 0;
+    unsigned int b[8]{};
+    const int n = std::swscanf(
+        key.c_str(),
+        L"{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}",
+        &d1, &d2, &d3,
+        &b[0], &b[1], &b[2], &b[3], &b[4], &b[5], &b[6], &b[7]);
+    if (n != 11) return false;
+    outId.data1 = static_cast<std::uint32_t>(d1);
+    outId.data2 = static_cast<std::uint16_t>(d2);
+    outId.data3 = static_cast<std::uint16_t>(d3);
+    for (int i = 0; i < 8; ++i) {
+        outId.data4[i] = static_cast<std::uint8_t>(b[i]);
+    }
+    return !outId.isZero();
 }
 
 inline std::wstring TrimW(const std::wstring& s) {
@@ -1499,6 +1586,116 @@ inline std::vector<RainmeterColorVarEntry> DetectDirectMeterColorTargets(const s
     return out;
 }
 
+// Maps lowercased `[StyleSection]` names to all `[Meter...]` section names that inherit them via `MeterStyle=`.
+inline std::vector<std::pair<std::wstring, std::vector<std::wstring>>> ExtractMeterStyleConsumers(
+    const std::wstring& iniText) {
+    struct SecInfo {
+        std::wstring name;
+        std::wstring lowName;
+        bool hasMeter = false;
+        std::vector<std::wstring> styles;
+    };
+    std::vector<SecInfo> secs;
+    SecInfo cur;
+    auto flush = [&]() {
+        if (!cur.name.empty()) {
+            cur.lowName = ToLowerW(cur.name);
+            secs.push_back(std::move(cur));
+        }
+        cur = SecInfo{};
+    };
+    std::wstringstream ss(iniText);
+    std::wstring line;
+    while (std::getline(ss, line)) {
+        std::wstring t = TrimW(line);
+        if (t.empty() || t[0] == L';' || t[0] == L'#') continue;
+        std::wstring secName;
+        if (ExtractIniSectionHeader(t, secName)) {
+            flush();
+            cur.name = std::move(secName);
+            continue;
+        }
+        if (cur.name.empty()) continue;
+        size_t eq = t.find(L'=');
+        if (eq == std::wstring::npos) continue;
+        std::wstring lk = ToLowerW(TrimW(t.substr(0, eq)));
+        std::wstring v = UnwrapIniQuotes(StripIniInlineComment(t.substr(eq + 1)));
+        if (lk == L"meter" && !v.empty()) {
+            cur.hasMeter = true;
+        } else if (lk == L"meterstyle" && !v.empty()) {
+            size_t pos = 0;
+            while (pos <= v.size()) {
+                size_t bar = v.find(L'|', pos);
+                if (bar == std::wstring::npos) bar = v.size();
+                std::wstring st = ToLowerW(TrimW(v.substr(pos, bar - pos)));
+                if (!st.empty()) cur.styles.push_back(std::move(st));
+                if (bar == v.size()) break;
+                pos = bar + 1;
+            }
+        }
+    }
+    flush();
+
+    std::unordered_map<std::wstring, size_t> secByLow;
+    secByLow.reserve(secs.size());
+    std::set<std::wstring> referencedAsStyle;
+    for (size_t i = 0; i < secs.size(); ++i) {
+        if (!secByLow.contains(secs[i].lowName)) {
+            secByLow.emplace(secs[i].lowName, i);
+        }
+        for (const auto& st : secs[i].styles) {
+            referencedAsStyle.insert(st);
+        }
+    }
+
+    std::vector<std::pair<std::wstring, std::vector<std::wstring>>> out;
+    auto addConsumer = [&](const std::wstring& styleLow, const std::wstring& meterName) {
+        for (auto& kv : out) {
+            if (kv.first == styleLow) {
+                for (const auto& existing : kv.second) {
+                    if (ToLowerW(existing) == ToLowerW(meterName)) return;
+                }
+                kv.second.push_back(meterName);
+                return;
+            }
+        }
+        out.emplace_back(styleLow, std::vector<std::wstring>{meterName});
+    };
+    for (const auto& sec : secs) {
+        if (sec.styles.empty()) continue;
+        // Skip intermediate style-only helper sections referenced by other meters/styles unless they explicitly declare Meter=.
+        if (!sec.hasMeter && referencedAsStyle.contains(sec.lowName)) continue;
+
+        std::set<std::wstring> visited;
+        std::vector<std::wstring> stack = sec.styles;
+        while (!stack.empty()) {
+            std::wstring st = std::move(stack.back());
+            stack.pop_back();
+            if (!visited.insert(st).second) continue;
+            addConsumer(st, sec.name);
+            auto it = secByLow.find(st);
+            if (it != secByLow.end()) {
+                for (const auto& parentSt : secs[it->second].styles) {
+                    if (!visited.contains(parentSt)) {
+                        stack.push_back(parentSt);
+                    }
+                }
+            }
+        }
+    }
+    return out;
+}
+
+// Formats a parameter value for Rainmeter `[!SetVariable]` / `[!SetOption]` bangs.
+inline std::wstring FormatRainmeterBangArg(const std::wstring& rawVal) {
+    std::wstring val = UnwrapIniQuotes(TrimW(rawVal));
+    if (val.find(L'"') == std::wstring::npos) {
+        return L"\"" + val + L"\"";
+    }
+    // Rainmeter uses triple double-quotes when an argument itself embeds quotes (e.g. Action bangs).
+    return L"\"\"\"" + val + L"\"\"\"";
+}
+
 // Extracts `[Meter]` entries that draw an ImageName/ButtonImage (resolving MeterStyle inheritance).
 inline std::vector<RainmeterImageMeterRef> DetectImageMeterRefs(const std::wstring& iniText) {
     struct ParsedImgSec {
@@ -1828,7 +2025,7 @@ inline bool UpsertIniKeyInText(
     while (insertIdx > secStart + 1 && TrimW(lines[insertIdx - 1]).empty()) {
         --insertIdx;
     }
-    lines.insert(lines.begin() + static_cast<ptrdiff_t>(insertIdx), targetKey + L"=" + newValue);
+    lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(insertIdx), targetKey + L"=" + newValue);
 
     std::wstring rebuilt;
     rebuilt.reserve(text.size() + targetKey.size() + newValue.size() + 8);
@@ -2107,27 +2304,58 @@ inline std::string UnescapeJsonString(const std::string& raw, size_t start, size
                 case 't': out.push_back('\t'); break;
                 case 'u':
                     if (i + 4 <= raw.size()) {
+                        auto parseHex4 = [&](size_t pos, unsigned int& cpOut) -> bool {
+                            unsigned int cp = 0;
+                            for (int k = 0; k < 4; ++k) {
+                                char hc = raw[pos + static_cast<size_t>(k)];
+                                cp <<= 4;
+                                if (hc >= '0' && hc <= '9') cp |= static_cast<unsigned int>(hc - '0');
+                                else if (hc >= 'a' && hc <= 'f') cp |= static_cast<unsigned int>(10 + hc - 'a');
+                                else if (hc >= 'A' && hc <= 'F') cp |= static_cast<unsigned int>(10 + hc - 'A');
+                                else return false;
+                            }
+                            cpOut = cp;
+                            return true;
+                        };
                         unsigned int cp = 0;
-                        bool hexOk = true;
-                        for (int k = 0; k < 4; ++k) {
-                            char hc = raw[i + static_cast<size_t>(k)];
-                            cp <<= 4;
-                            if (hc >= '0' && hc <= '9') cp |= static_cast<unsigned int>(hc - '0');
-                            else if (hc >= 'a' && hc <= 'f') cp |= static_cast<unsigned int>(10 + hc - 'a');
-                            else if (hc >= 'A' && hc <= 'F') cp |= static_cast<unsigned int>(10 + hc - 'A');
-                            else { hexOk = false; break; }
+                        if (!parseHex4(i, cp)) {
+                            // Keep malformed escape literal without skipping ahead into adjacent quotes.
+                            out.push_back('\\');
+                            out.push_back('u');
+                            break;
                         }
-                        if (hexOk && cp < 0x80u) {
+                        i += 4;
+                        // Combine valid UTF-16 surrogate pair into a single 4-byte UTF-8 sequence.
+                        if (cp >= 0xD800u && cp <= 0xDBFFu &&
+                            i + 6 <= raw.size() && raw[i] == '\\' && raw[i + 1] == 'u') {
+                            unsigned int lo = 0;
+                            if (parseHex4(i + 2, lo) && lo >= 0xDC00u && lo <= 0xDFFFu) {
+                                cp = 0x10000u + (((cp - 0xD800u) << 10) | (lo - 0xDC00u));
+                                i += 6;
+                            } else {
+                                cp = 0xFFFDu;
+                            }
+                        } else if (cp >= 0xD800u && cp <= 0xDFFFu) {
+                            cp = 0xFFFDu;
+                        }
+                        if (cp < 0x80u) {
                             out.push_back(static_cast<char>(cp));
-                        } else if (hexOk && cp < 0x800u) {
+                        } else if (cp < 0x800u) {
                             out.push_back(static_cast<char>(0xC0u | (cp >> 6)));
                             out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
-                        } else if (hexOk) {
+                        } else if (cp < 0x10000u) {
                             out.push_back(static_cast<char>(0xE0u | (cp >> 12)));
                             out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
                             out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
+                        } else {
+                            out.push_back(static_cast<char>(0xF0u | (cp >> 18)));
+                            out.push_back(static_cast<char>(0x80u | ((cp >> 12) & 0x3Fu)));
+                            out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
+                            out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
                         }
-                        i += 4;
+                    } else {
+                        out.push_back('\\');
+                        out.push_back('u');
                     }
                     break;
                 default:
@@ -2459,6 +2687,19 @@ inline void ApplySavedSetupPresetToDraft(
 struct SessionApplyState {
     RainmeterMode lastRmMode = RainmeterMode::Inherit;
     bool lastWpOverridden = false;
+    bool wasLayoutOverridden = false;
+    bool initialLivelyActive = false;
+    std::wstring initialLivelyTarget;
+    std::vector<std::wstring> activeAccentConfigs;
+    std::vector<std::pair<std::wstring, std::wstring>> originalWallpapers;
+
+    bool HasAnyRecoveryWork() const {
+        return lastRmMode != RainmeterMode::Inherit ||
+               lastWpOverridden ||
+               wasLayoutOverridden ||
+               !activeAccentConfigs.empty() ||
+               !originalWallpapers.empty();
+    }
 };
 
 inline std::wstring SerializeSessionStateIni(const SessionApplyState& s) {
@@ -2466,24 +2707,57 @@ inline std::wstring SerializeSessionStateIni(const SessionApplyState& s) {
     ss << L"[Session]\n";
     ss << L"LastRmMode=" << RainmeterModeToString(s.lastRmMode) << L"\n";
     ss << L"LastWpOverridden=" << (s.lastWpOverridden ? L"1" : L"0") << L"\n";
+    ss << L"WasLayoutOverridden=" << (s.wasLayoutOverridden ? L"1" : L"0") << L"\n";
+    ss << L"InitialLivelyActive=" << (s.initialLivelyActive ? L"1" : L"0") << L"\n";
+    ss << L"InitialLivelyTarget=" << EscapeIniValue(s.initialLivelyTarget) << L"\n";
+    ss << L"AccentConfigCount=" << s.activeAccentConfigs.size() << L"\n";
+    for (size_t i = 0; i < s.activeAccentConfigs.size(); ++i) {
+        ss << L"AccentConfig." << i << L"=" << EscapeIniValue(s.activeAccentConfigs[i]) << L"\n";
+    }
+    ss << L"\n[OriginalWallpapers]\n";
+    for (const auto& [k, v] : s.originalWallpapers) {
+        if (!k.empty()) {
+            ss << k << L"=" << EscapeIniValue(v) << L"\n";
+        }
+    }
     return ss.str();
 }
 
 inline SessionApplyState ParseSessionStateIni(const std::wstring& text) {
     SessionApplyState s;
+    std::wstring curSec = L"session";
     std::wstringstream ss(text);
     std::wstring line;
     while (std::getline(ss, line)) {
         std::wstring t = TrimW(line);
-        if (t.empty() || t[0] == L'#' || t[0] == L';' || t[0] == L'[') continue;
+        if (t.empty() || t[0] == L'#' || t[0] == L';') continue;
+        std::wstring secHeader;
+        if (ExtractIniSectionHeader(t, secHeader)) {
+            curSec = ToLowerW(secHeader);
+            continue;
+        }
         size_t eq = t.find(L'=');
         if (eq == std::wstring::npos) continue;
         std::wstring k = TrimW(t.substr(0, eq));
-        std::wstring v = TrimW(t.substr(eq + 1));
+        std::wstring v = UnescapeIniValue(TrimW(t.substr(eq + 1)));
+        if (curSec == L"originalwallpapers") {
+            if (!k.empty()) {
+                s.originalWallpapers.emplace_back(k, v);
+            }
+            continue;
+        }
         if (k == L"LastRmMode") {
             s.lastRmMode = ParseRainmeterMode(ToLowerW(v));
         } else if (k == L"LastWpOverridden") {
             s.lastWpOverridden = (v == L"1" || ToLowerW(v) == L"true");
+        } else if (k == L"WasLayoutOverridden") {
+            s.wasLayoutOverridden = (v == L"1" || ToLowerW(v) == L"true");
+        } else if (k == L"InitialLivelyActive") {
+            s.initialLivelyActive = (v == L"1" || ToLowerW(v) == L"true");
+        } else if (k == L"InitialLivelyTarget") {
+            s.initialLivelyTarget = v;
+        } else if (k.rfind(L"AccentConfig.", 0) == 0 && !v.empty()) {
+            s.activeAccentConfigs.push_back(v);
         }
     }
     return s;
@@ -2609,7 +2883,8 @@ inline std::string BuildLivelyInfoJsonUtf8(
     const std::wstring& title,
     const std::wstring& fileName,
     const std::wstring& type,
-    const std::wstring& thumbRelName) {
+    const std::wstring& thumbRelName,
+    bool isAbsolutePath = false) {
     const std::string escTitle = EncodeWideToEscapedJsonUtf8(title.empty() ? L"Wallpaper" : title);
     const std::string escFile = EncodeWideToEscapedJsonUtf8(fileName);
     const std::string escType = EncodeWideToEscapedJsonUtf8(type.empty() ? L"video" : type);
@@ -2626,7 +2901,7 @@ inline std::string BuildLivelyInfoJsonUtf8(
     json += "  \"Type\": \"" + escType + "\",\n";
     json += "  \"FileName\": \"" + escFile + "\",\n";
     json += "  \"Arguments\": \"\",\n";
-    json += "  \"IsAbsolutePath\": false\n";
+    json += std::string("  \"IsAbsolutePath\": ") + (isAbsolutePath ? "true\n" : "false\n");
     json += "}\n";
     return json;
 }
@@ -2729,6 +3004,294 @@ inline std::wstring U32RgbToHex(std::uint32_t rgb) {
         static_cast<unsigned int>((rgb >> 8) & 0xFFu),
         static_cast<unsigned int>(rgb & 0xFFu));
     return buf;
+}
+
+inline bool RewritePathPrefixInsensitiveW(
+    std::wstring& path,
+    const std::wstring& oldPrefix,
+    const std::wstring& newPrefix) {
+    std::wstring trimmed = TrimW(path);
+    std::wstring normP = NormalizePathForCompareW(trimmed);
+    std::wstring normOld = NormalizePathForCompareW(oldPrefix);
+    if (normP.empty() || normOld.empty()) return false;
+    while (normOld.size() > 3 && normOld.back() == L'\\') {
+        normOld.pop_back();
+    }
+    if (normP.rfind(normOld, 0) != 0) {
+        return false;
+    }
+    if (normP.size() > normOld.size() && normP[normOld.size()] != L'\\') {
+        return false;
+    }
+
+    std::wstring cleanNew = TrimW(newPrefix);
+    while (cleanNew.size() > 3 && (cleanNew.back() == L'\\' || cleanNew.back() == L'/')) {
+        cleanNew.pop_back();
+    }
+    std::wstring tail;
+    if (trimmed.size() > normOld.size()) {
+        tail = trimmed.substr(normOld.size());
+        for (wchar_t& ch : tail) {
+            if (ch == L'/') ch = L'\\';
+        }
+    }
+    std::wstring nextPath = cleanNew + tail;
+    if (nextPath == path) return false;
+    path = std::move(nextPath);
+    return true;
+}
+
+inline bool ContainsRainmeterColorVarRef(
+    const std::wstring& val,
+    const std::vector<RainmeterColorVarEntry>& colorVars) {
+    if (colorVars.empty() || val.find(L'#') == std::wstring::npos) {
+        return false;
+    }
+    const std::wstring lowVal = ToLowerW(val);
+    for (const auto& cv : colorVars) {
+        if (cv.key.empty()) continue;
+        const std::wstring needle = L"#" + ToLowerW(cv.key) + L"#";
+        if (lowVal.find(needle) != std::wstring::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+inline std::wstring SubstituteRainmeterColorVarsWithAccent(
+    const std::wstring& rawVal,
+    const std::vector<RainmeterColorVarEntry>& colorVars,
+    const std::wstring& accentHex,
+    bool& outChanged) {
+    outChanged = false;
+    if (rawVal.empty() || accentHex.empty() || colorVars.empty() ||
+        rawVal.find(L'#') == std::wstring::npos) {
+        return rawVal;
+    }
+
+    std::wstring cur = rawVal;
+    for (const auto& cv : colorVars) {
+        if (cv.key.empty()) continue;
+        const std::wstring needle = L"#" + ToLowerW(cv.key) + L"#";
+        if (ToLowerW(cur).find(needle) == std::wstring::npos) {
+            continue;
+        }
+        const std::wstring rep = UnwrapIniQuotes(
+            FormatRainmeterTargetValue(cv.key, accentHex, cv.value));
+        if (rep.empty()) continue;
+
+        size_t pos = 0;
+        for (;;) {
+            const std::wstring lowCur = ToLowerW(cur);
+            const size_t hit = lowCur.find(needle, pos);
+            if (hit == std::wstring::npos) break;
+            cur.replace(hit, needle.size(), rep);
+            pos = hit + rep.size();
+            outChanged = true;
+        }
+    }
+    return cur;
+}
+
+// Finds non-[Variables] Meter/Style options that reference detected #ColorVar# names
+// so [!SetOption] still recolors skins lacking DynamicVariables=1.
+inline std::vector<RainmeterColorVarEntry> DetectVariableBoundMeterColorTargets(
+    const std::wstring& iniText,
+    const std::vector<RainmeterColorVarEntry>& colorVars) {
+    std::vector<RainmeterColorVarEntry> out;
+    if (colorVars.empty() || iniText.find(L'#') == std::wstring::npos) {
+        return out;
+    }
+
+    std::wstring curSection;
+    std::wstring curMeterType;
+    bool hasImageName = false;
+    int meterW = -1;
+    int meterH = -1;
+    std::wstring pendingSolidKey;
+    std::wstring pendingSolidVal;
+    std::vector<RainmeterColorVarEntry> sectionMatches;
+
+    auto upsertSectionMatch = [&](const std::wstring& sec, const std::wstring& k, const std::wstring& v) {
+        const std::wstring lk = ToLowerW(k);
+        const std::wstring lsec = ToLowerW(sec);
+        for (auto& ex : sectionMatches) {
+            if (ToLowerW(ex.section) == lsec && ToLowerW(ex.key) == lk) {
+                ex.key = k;
+                ex.value = v;
+                return;
+            }
+        }
+        sectionMatches.push_back(RainmeterColorVarEntry{sec, k, v});
+    };
+
+    auto parseIntOrNeg = [](const std::wstring& s) -> int {
+        std::wstring t = TrimW(s);
+        if (t.empty()) return -1;
+        for (wchar_t c : t) {
+            if (c < L'0' || c > L'9') return -1;
+        }
+        return static_cast<int>(std::wcstol(t.c_str(), nullptr, 10));
+    };
+
+    auto flushSection = [&]() {
+        const std::wstring lowSec = ToLowerW(curSection);
+        if (!curSection.empty() && lowSec != L"rainmeter" && lowSec != L"variables" && lowSec != L"metadata") {
+            if (!pendingSolidKey.empty() && !hasImageName &&
+                curMeterType != L"bar" && curMeterType != L"histogram" &&
+                curMeterType != L"roundline" && curMeterType != L"rotator") {
+                const bool isThinRule = (meterH >= 1 && meterH <= 8) || (meterW >= 1 && meterW <= 8);
+                if (isThinRule) {
+                    upsertSectionMatch(curSection, pendingSolidKey, pendingSolidVal);
+                }
+            }
+            for (auto& m : sectionMatches) {
+                out.push_back(std::move(m));
+            }
+        }
+        sectionMatches.clear();
+        curMeterType.clear();
+        hasImageName = false;
+        meterW = -1;
+        meterH = -1;
+        pendingSolidKey.clear();
+        pendingSolidVal.clear();
+    };
+
+    std::wstringstream ss(iniText);
+    std::wstring line;
+    while (std::getline(ss, line)) {
+        std::wstring trimmed = TrimW(line);
+        if (trimmed.empty() || trimmed[0] == L';' || trimmed[0] == L'#') {
+            continue;
+        }
+        std::wstring secName;
+        if (ExtractIniSectionHeader(trimmed, secName)) {
+            flushSection();
+            curSection = std::move(secName);
+            continue;
+        }
+        if (curSection.empty()) continue;
+        size_t eq = trimmed.find(L'=');
+        if (eq == std::wstring::npos) continue;
+        std::wstring key = TrimW(trimmed.substr(0, eq));
+        std::wstring lowKey = ToLowerW(key);
+        std::wstring val = StripIniInlineComment(trimmed.substr(eq + 1));
+
+        if (lowKey == L"meter") {
+            curMeterType = ToLowerW(val);
+            continue;
+        }
+        if (lowKey == L"imagename" && !val.empty()) {
+            hasImageName = true;
+            continue;
+        }
+        if (lowKey == L"w") {
+            meterW = parseIntOrNeg(val);
+            continue;
+        }
+        if (lowKey == L"h") {
+            meterH = parseIntOrNeg(val);
+            continue;
+        }
+        if (!ContainsRainmeterColorVarRef(val, colorVars)) {
+            continue;
+        }
+
+        if (lowKey == L"solidcolor") {
+            if (curMeterType == L"bar" || curMeterType == L"histogram" ||
+                curMeterType == L"roundline" || curMeterType == L"rotator") {
+                upsertSectionMatch(curSection, key, val);
+            } else {
+                pendingSolidKey = key;
+                pendingSolidVal = val;
+            }
+            continue;
+        }
+        if (IsForegroundColorOptionKey(lowKey) ||
+            lowKey.rfind(L"shape", 0) == 0 ||
+            lowKey.rfind(L"inlinesetting", 0) == 0 ||
+            IsInspectableRainmeterActionKey(lowKey) ||
+            val.find(L'|') != std::wstring::npos) {
+            upsertSectionMatch(curSection, key, val);
+        }
+    }
+    flushSection();
+    return out;
+}
+
+inline bool HasAnyConfiguredDesktopProfile(const std::vector<DesktopProfile>& profiles) {
+    for (const auto& p : profiles) {
+        if (p.HasAnyOverride() || !TrimW(p.customName).empty()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Rebinds orphaned configured profiles (whose old GUID no longer exists in liveDesktops)
+// onto unmatched live desktops at the same lastKnownIndex so Windows reboots / Explorer
+// Virtual Desktop GUID resets never wipe saved wallpapers or Rainmeter settings.
+inline bool ReconcileDesktopProfilesWithLiveSlots(
+    std::vector<DesktopProfile>& profiles,
+    const std::vector<DesktopSnapshot>& liveDesktops,
+    std::vector<std::pair<std::wstring, std::wstring>>* outKeyRemaps = nullptr) {
+    if (outKeyRemaps) outKeyRemaps->clear();
+    if (profiles.empty() || liveDesktops.empty()) return false;
+
+    std::vector<std::wstring> liveKeys(liveDesktops.size());
+    std::set<std::wstring> liveKeySet;
+    for (size_t i = 0; i < liveDesktops.size(); ++i) {
+        if (!liveDesktops[i].id.isZero()) {
+            liveKeys[i] = DesktopGuidToKey(liveDesktops[i].id);
+            liveKeySet.insert(liveKeys[i]);
+        }
+    }
+
+    std::vector<bool> matchedLive(liveDesktops.size(), false);
+    std::vector<bool> claimedProf(profiles.size(), false);
+    for (size_t i = 0; i < liveDesktops.size(); ++i) {
+        if (liveKeys[i].empty()) continue;
+        for (size_t j = 0; j < profiles.size(); ++j) {
+            if (!claimedProf[j] && profiles[j].desktopKey == liveKeys[i]) {
+                matchedLive[i] = true;
+                claimedProf[j] = true;
+                break;
+            }
+        }
+    }
+
+    bool changed = false;
+    for (size_t i = 0; i < liveDesktops.size(); ++i) {
+        if (matchedLive[i] || liveKeys[i].empty()) continue;
+
+        size_t bestIdx = profiles.size();
+        for (size_t j = 0; j < profiles.size(); ++j) {
+            if (claimedProf[j]) continue;
+            const auto& cand = profiles[j];
+            if (!(cand.HasAnyOverride() || !TrimW(cand.customName).empty())) continue;
+            if (!cand.desktopKey.empty() && liveKeySet.find(cand.desktopKey) != liveKeySet.end()) {
+                continue;  // Still belongs to a live desktop elsewhere
+            }
+            if (cand.lastKnownIndex == liveDesktops[i].index) {
+                bestIdx = j;
+                break;
+            }
+        }
+
+        if (bestIdx < profiles.size()) {
+            const std::wstring oldKey = profiles[bestIdx].desktopKey;
+            profiles[bestIdx].desktopKey = liveKeys[i];
+            profiles[bestIdx].lastKnownIndex = liveDesktops[i].index;
+            claimedProf[bestIdx] = true;
+            matchedLive[i] = true;
+            changed = true;
+            if (outKeyRemaps && !oldKey.empty()) {
+                outKeyRemaps->emplace_back(oldKey, liveKeys[i]);
+            }
+        }
+    }
+    return changed;
 }
 
 }  // namespace al
@@ -3083,10 +3646,6 @@ public:
         targetIndex_ = std::clamp(static_cast<int>(std::lround(scrollTargetPos_)), 0, maxIndex_);
     }
 
-    void SetScrollTargetPx(float px) {
-        targetScrollPx_ = px;
-    }
-
     void SetImmediateDrag(float scrollPx, float focusedPosOverride) {
         dragging_ = true;
         scrollGliding_ = false;
@@ -3265,9 +3824,11 @@ public:
                 active = true;
             }
 
-            if (bgProgress_ > 0.003f || std::abs(bgVel_) > 0.01f ||
-                expandY_ > 0.045f || std::abs(expandYVel_) > 0.01f ||
-                expandX_ > 0.065f || std::abs(expandXVel_) > 0.01f) {
+            if (phaseElapsed_ >= 1.25f) {
+                ResetHidden();
+            } else if (bgProgress_ > 0.003f || std::abs(bgVel_) > 0.01f ||
+                       expandY_ > 0.045f || std::abs(expandYVel_) > 0.01f ||
+                       expandX_ > 0.065f || std::abs(expandXVel_) > 0.01f) {
                 active = true;
             } else {
                 ResetHidden();
@@ -3294,8 +3855,10 @@ public:
                 active = true;
             }
 
-            if (bgProgress_ > 0.003f || std::abs(bgVel_) > 0.01f ||
-                std::abs(1.0f - zoomY_) > 0.005f || std::abs(1.0f - zoomX_) > 0.005f) {
+            if (phaseElapsed_ >= 1.25f) {
+                ResetHidden();
+            } else if (bgProgress_ > 0.003f || std::abs(bgVel_) > 0.01f ||
+                       std::abs(1.0f - zoomY_) > 0.005f || std::abs(1.0f - zoomX_) > 0.005f) {
                 active = true;
             } else {
                 ResetHidden();
@@ -3967,6 +4530,7 @@ inline Fn LoadProcDynamic(const wchar_t* dllName, const char* procName) {
     return reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(mod, procName)));
 }
 
+#ifndef WINDHAWK_MOD
 inline void EnablePerMonitorV2DpiAwareness() {
     using SetCtxFn = BOOL(WINAPI*)(HANDLE);
     auto fn = LoadProcDynamic<SetCtxFn>(L"user32.dll", "SetProcessDpiAwarenessContext");
@@ -3977,6 +4541,18 @@ inline void EnablePerMonitorV2DpiAwareness() {
         }
         // Fallback: DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE == (HANDLE)-3
         fn(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-3)));
+    }
+}
+#endif
+
+inline void EnableThreadPerMonitorV2DpiAwareness() {
+    using SetThreadCtxFn = HANDLE(WINAPI*)(HANDLE);
+    auto fn = LoadProcDynamic<SetThreadCtxFn>(L"user32.dll", "SetThreadDpiAwarenessContext");
+    if (fn) {
+        // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 == (HANDLE)-4
+        if (!fn(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)))) {
+            fn(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-3)));
+        }
     }
 }
 
@@ -4005,9 +4581,9 @@ struct OsBuildDetails {
     }
 };
 
-inline std::wstring ReadRegString(HKEY root, const wchar_t* subkey, const wchar_t* valueName) {
+inline std::wstring ReadRegString(HKEY root, const wchar_t* subkey, const wchar_t* valueName, REGSAM extraFlags = 0) {
     HKEY hk = nullptr;
-    if (RegOpenKeyExW(root, subkey, 0, KEY_READ, &hk) != ERROR_SUCCESS) {
+    if (RegOpenKeyExW(root, subkey, 0, KEY_READ | extraFlags, &hk) != ERROR_SUCCESS) {
         return L"";
     }
     DWORD type = 0;
@@ -4029,9 +4605,9 @@ inline std::wstring ReadRegString(HKEY root, const wchar_t* subkey, const wchar_
     return out;
 }
 
-inline bool ReadRegDword(HKEY root, const wchar_t* subkey, const wchar_t* valueName, DWORD& outVal) {
+inline bool ReadRegDword(HKEY root, const wchar_t* subkey, const wchar_t* valueName, DWORD& outVal, REGSAM extraFlags = 0) {
     HKEY hk = nullptr;
-    if (RegOpenKeyExW(root, subkey, 0, KEY_READ, &hk) != ERROR_SUCCESS) {
+    if (RegOpenKeyExW(root, subkey, 0, KEY_READ | extraFlags, &hk) != ERROR_SUCCESS) {
         return false;
     }
     DWORD type = 0;
@@ -4068,11 +4644,11 @@ inline OsBuildDetails QueryOsBuildDetails() {
     }
     const wchar_t* cv = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
     DWORD ubr = 0;
-    if (ReadRegDword(HKEY_LOCAL_MACHINE, cv, L"UBR", ubr)) {
+    if (ReadRegDword(HKEY_LOCAL_MACHINE, cv, L"UBR", ubr, KEY_WOW64_64KEY)) {
         d.ubr = ubr;
     }
-    d.displayVersion = ReadRegString(HKEY_LOCAL_MACHINE, cv, L"DisplayVersion");
-    d.editionId = ReadRegString(HKEY_LOCAL_MACHINE, cv, L"EditionID");
+    d.displayVersion = ReadRegString(HKEY_LOCAL_MACHINE, cv, L"DisplayVersion", KEY_WOW64_64KEY);
+    d.editionId = ReadRegString(HKEY_LOCAL_MACHINE, cv, L"EditionID", KEY_WOW64_64KEY);
     SYSTEM_INFO si{};
     GetNativeSystemInfo(&si);
     switch (si.wProcessorArchitecture) {
@@ -4239,22 +4815,93 @@ inline double QueryWorkingSetMb() {
     return 0.0;
 }
 
-inline std::wstring EnsureAppDataLogsDir() {
-    wchar_t buf[MAX_PATH]{};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
-    std::wstring base;
-    if (n > 0 && n < MAX_PATH) {
-        base = buf;
-    } else {
-        n = GetTempPathW(MAX_PATH, buf);
-        base = (n > 0 && n < MAX_PATH) ? std::wstring(buf) : L".";
+inline std::wstring GetUserSidStringW() {
+    HANDLE tok = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
+        return L"";
     }
-    if (!base.empty() && base.back() != L'\\') base.push_back(L'\\');
-    base += L"SceneDeck";
-    CreateDirectoryW(base.c_str(), nullptr);
-    base += L"\\logs";
-    CreateDirectoryW(base.c_str(), nullptr);
-    return base;
+    DWORD needed = 0;
+    GetTokenInformation(tok, TokenUser, nullptr, 0, &needed);
+    std::wstring sidStr;
+    if (needed > 0) {
+        std::vector<BYTE> buf(needed);
+        if (GetTokenInformation(tok, TokenUser, buf.data(), needed, &needed)) {
+            const TOKEN_USER* tu = reinterpret_cast<const TOKEN_USER*>(buf.data());
+            LPWSTR pSid = nullptr;
+            if (tu && tu->User.Sid && ConvertSidToStringSidW(tu->User.Sid, &pSid) && pSid) {
+                sidStr = pSid;
+                LocalFree(pSid);
+            }
+        }
+    }
+    CloseHandle(tok);
+    return sidStr;
+}
+
+inline std::wstring GetModDataRootDir() {
+    auto trimSlash = [](std::wstring p) {
+        while (p.size() > 3 && (p.back() == L'\\' || p.back() == L'/')) {
+            p.pop_back();
+        }
+        return p;
+    };
+    auto createTreeAndVerifyWritable = [](const std::wstring& dir) -> bool {
+        if (dir.empty()) return false;
+        auto isDir = [](const std::wstring& p) -> bool {
+            DWORD a = GetFileAttributesW(p.c_str());
+            return (a != INVALID_FILE_ATTRIBUTES) && ((a & FILE_ATTRIBUTE_DIRECTORY) != 0);
+        };
+        auto mkRec = [&](auto& self, const std::wstring& target) -> bool {
+            if (isDir(target)) return true;
+            size_t sl = target.find_last_of(L"\\/");
+            if (sl != std::wstring::npos && sl > 2) {
+                self(self, target.substr(0, sl));
+            }
+            CreateDirectoryW(target.c_str(), nullptr);
+            return isDir(target);
+        };
+        if (!mkRec(mkRec, dir)) {
+            return false;
+        }
+        const std::wstring probe = dir + L"\\.__sd_write_probe_" +
+                                   std::to_wstring(static_cast<unsigned long>(GetCurrentProcessId()));
+        HANDLE h = CreateFileW(
+            probe.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            nullptr, CREATE_ALWAYS,
+            FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+        if (h == INVALID_HANDLE_VALUE) {
+            return false;
+        }
+        CloseHandle(h);
+        return true;
+    };
+    auto fallbackLocalAppDir = [&]() -> std::wstring {
+        wchar_t locBuf[MAX_PATH]{};
+        DWORD nLoc = GetEnvironmentVariableW(L"LOCALAPPDATA", locBuf, MAX_PATH);
+        std::wstring d = (nLoc > 0 && nLoc < MAX_PATH) ? (trimSlash(locBuf) + L"\\SceneDeck") : L".\\SceneDeck";
+        createTreeAndVerifyWritable(d);
+        return d;
+    };
+#ifdef WINDHAWK_MOD
+    wchar_t storageBuf[MAX_PATH * 2]{};
+    const size_t nStorage = Wh_GetModStoragePath(storageBuf, ARRAYSIZE(storageBuf));
+    if (nStorage > 0 && nStorage < ARRAYSIZE(storageBuf)) {
+        const std::wstring base = trimSlash(storageBuf);
+        const std::wstring sid = GetUserSidStringW();
+        if (!sid.empty()) {
+            const std::wstring perUser = base + L"\\" + sid;
+            if (createTreeAndVerifyWritable(perUser)) {
+                return perUser;
+            }
+        }
+        if (createTreeAndVerifyWritable(base)) {
+            return base;
+        }
+    }
+    return fallbackLocalAppDir();
+#else
+    return fallbackLocalAppDir();
+#endif
 }
 
 inline std::string WideToUtf8(const std::wstring& w) {
@@ -4300,22 +4947,38 @@ inline GUID ToWinGuid(const DesktopGuid& g) {
     return out;
 }
 
+#ifndef WINDHAWK_MOD
+inline std::wstring EnsureAppDataLogsDir() {
+    std::wstring base = GetModDataRootDir();
+    base += L"\\logs";
+    CreateDirectoryW(base.c_str(), nullptr);
+    return base;
+}
+#endif
+
 class AppLogger {
 public:
-    void Init(const std::wstring& fileName = L"activities_layer.log") {
+    void Init(const std::wstring& fileName = L"scenedeck.log") {
+#ifdef WINDHAWK_MOD
+        (void)fileName;
+#else
         std::lock_guard<std::mutex> lk(mu_);
         dir_ = EnsureAppDataLogsDir();
         logPath_ = dir_ + L"\\" + fileName;
+#endif
     }
 
     const std::wstring& LogDir() const { return dir_; }
     const std::wstring& LogPath() const { return logPath_; }
 
     void Write(const wchar_t* level, const std::wstring& msg) {
+#ifdef WINDHAWK_MOD
+        Wh_Log(L"[%ls] %ls", level ? level : L"INFO", msg.c_str());
+#else
         std::lock_guard<std::mutex> lk(mu_);
         if (logPath_.empty()) {
             dir_ = EnsureAppDataLogsDir();
-            logPath_ = dir_ + L"\\activities_layer.log";
+            logPath_ = dir_ + L"\\scenedeck.log";
         }
         SYSTEMTIME st{};
         GetLocalTime(&st);
@@ -4327,10 +4990,15 @@ public:
             st.wHour, st.wMinute, st.wSecond, st.wMilliseconds,
             level ? level : L"INFO");
         std::string line = WideToUtf8(std::wstring(prefix) + msg + L"\n");
-        std::ofstream ofs(WideToUtf8(logPath_), std::ios::app | std::ios::binary);
-        if (ofs) {
-            ofs.write(line.data(), static_cast<std::streamsize>(line.size()));
+        HANDLE hFile = CreateFileW(
+            logPath_.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hFile != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(hFile, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
+            CloseHandle(hFile);
         }
+#endif
     }
 
 private:
@@ -4438,7 +5106,7 @@ private:
     BufFn buf_ = nullptr;
 };
 
-// Windows 11 Build 26100/26200 Virtual Desktop COM contracts.
+// Windows 11 Virtual Desktop COM contracts (strictly gated by OS build & UBR).
 struct IApplicationViewAl : public IInspectable {};
 
 struct IVirtualDesktopAl : public IUnknown {
@@ -4456,7 +5124,33 @@ struct IApplicationViewCollectionAl : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetViewForHwnd(HWND hwnd, IApplicationViewAl** view) = 0;
 };
 
-struct IVirtualDesktopManagerInternalAl : public IUnknown {
+// Windows 11 22H2/23H2 (22621.3085+ / 22631.3085+) and 24H2 (< 26100.2605): no SwitchDesktopAndMoveForegroundView.
+struct IVirtualDesktopManagerInternal22631Al : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetCount(UINT* pCount) = 0;
+    virtual HRESULT STDMETHODCALLTYPE MoveViewToDesktop(IApplicationViewAl* view, IVirtualDesktopAl* desktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CanViewMoveDesktops(IApplicationViewAl* view, BOOL* pfCan) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetCurrentDesktop(IVirtualDesktopAl** ppDesktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetDesktops(IObjectArray** ppDesktops) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAdjacentDesktop(IVirtualDesktopAl* from, UINT direction, IVirtualDesktopAl** ppDesktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SwitchDesktop(IVirtualDesktopAl* desktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CreateDesktop(IVirtualDesktopAl** ppDesktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE MoveDesktop(IVirtualDesktopAl* desktop, UINT nIndex) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RemoveDesktop(IVirtualDesktopAl* desktop, IVirtualDesktopAl* fallback) = 0;
+    virtual HRESULT STDMETHODCALLTYPE FindDesktop(const GUID* pGuid, IVirtualDesktopAl** ppDesktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetDesktopSwitchIncludeExcludeViews(IVirtualDesktopAl* desktop, IObjectArray** ppInc, IObjectArray** ppExc) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetDesktopName(IVirtualDesktopAl* desktop, HSTRING name) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetDesktopWallpaper(IVirtualDesktopAl* desktop, HSTRING path) = 0;
+    virtual HRESULT STDMETHODCALLTYPE UpdateWallpaperPathForAllDesktops(HSTRING path) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CopyDesktopState(IApplicationViewAl* pView0, IApplicationViewAl* pView1) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CreateRemoteDesktop(HSTRING path, IVirtualDesktopAl** ppDesktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SwitchRemoteDesktop(IVirtualDesktopAl* desktop, void* switchType) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SwitchDesktopWithAnimation(IVirtualDesktopAl* desktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetLastActiveDesktop(IVirtualDesktopAl** ppDesktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE WaitForAnimationToComplete() = 0;
+};
+
+// Windows 11 24H2 (26100.2605+) and 25H2 (26200): includes SwitchDesktopAndMoveForegroundView at slot 7.
+struct IVirtualDesktopManagerInternal26100Al : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetCount(UINT* pCount) = 0;
     virtual HRESULT STDMETHODCALLTYPE MoveViewToDesktop(IApplicationViewAl* view, IVirtualDesktopAl* desktop) = 0;
     virtual HRESULT STDMETHODCALLTYPE CanViewMoveDesktops(IApplicationViewAl* view, BOOL* pfCan) = 0;
@@ -4522,6 +5216,27 @@ inline constexpr IID kIidIVirtualDesktopNotificationService = {
 inline constexpr IID kIidIVirtualDesktopManagerPublic = {
     0xA5CD92FF, 0x29BE, 0x454C, {0x8D, 0x04, 0xD8, 0x28, 0x79, 0xFB, 0x3F, 0x1B}};
 
+enum class InternalVdVtableLayout {
+    Unsupported = 0,
+    Build22631_3085 = 1,
+    Build26100_2605 = 2
+};
+
+inline InternalVdVtableLayout DetectSupportedInternalVtableLayout(const OsBuildDetails& os) {
+    if ((os.build == 22621 || os.build == 22631) && os.ubr >= 3085) {
+        return InternalVdVtableLayout::Build22631_3085;
+    }
+    if (os.build == 26100) {
+        return (os.ubr >= 2605)
+            ? InternalVdVtableLayout::Build26100_2605
+            : InternalVdVtableLayout::Build22631_3085;
+    }
+    if (os.build >= 26200 && os.build <= 26299) {
+        return InternalVdVtableLayout::Build26100_2605;
+    }
+    return InternalVdVtableLayout::Unsupported;
+}
+
 struct VdComDiscoveryReport {
     HRESULT hrCoCreateShell = E_FAIL;
     HRESULT hrMgrInternal = E_FAIL;
@@ -4530,9 +5245,12 @@ struct VdComDiscoveryReport {
     HRESULT hrPublicMgr = E_FAIL;
     HRESULT hrNotifRegister = E_FAIL;
     bool hstringOk = false;
+    bool internalBuildSupported = false;
+    DWORD osBuild = 0;
+    DWORD osUbr = 0;
 
     bool CoreReady() const {
-        return SUCCEEDED(hrCoCreateShell) && SUCCEEDED(hrMgrInternal) &&
+        return internalBuildSupported && SUCCEEDED(hrCoCreateShell) && SUCCEEDED(hrMgrInternal) &&
                SUCCEEDED(hrPublicMgr) && hstringOk;
     }
 
@@ -4678,15 +5396,29 @@ public:
         VdComDiscoveryReport r;
         r.hstringOk = hs_.ok();
 
+        const OsBuildDetails os = QueryOsBuildDetails();
+        r.osBuild = os.build;
+        r.osUbr = os.ubr;
+        vtableLayout_ = DetectSupportedInternalVtableLayout(os);
+        r.internalBuildSupported = (vtableLayout_ != InternalVdVtableLayout::Unsupported);
+
         ComPtr<IServiceProvider> shell;
         r.hrCoCreateShell = CoCreateInstance(
             kClsidImmersiveShell, nullptr, CLSCTX_LOCAL_SERVER,
             IID_IServiceProvider, reinterpret_cast<void**>(shell.put()));
         if (FAILED(r.hrCoCreateShell) || !shell) return r;
 
-        r.hrMgrInternal = shell->QueryService(
-            kSidVirtualDesktopManagerInternal, kIidIVirtualDesktopManagerInternal26100,
-            reinterpret_cast<void**>(mgr_.put()));
+        if (vtableLayout_ == InternalVdVtableLayout::Build22631_3085) {
+            r.hrMgrInternal = shell->QueryService(
+                kSidVirtualDesktopManagerInternal, kIidIVirtualDesktopManagerInternal26100,
+                reinterpret_cast<void**>(mgr22631_.put()));
+        } else if (vtableLayout_ == InternalVdVtableLayout::Build26100_2605) {
+            r.hrMgrInternal = shell->QueryService(
+                kSidVirtualDesktopManagerInternal, kIidIVirtualDesktopManagerInternal26100,
+                reinterpret_cast<void**>(mgr26100_.put()));
+        } else {
+            r.hrMgrInternal = E_NOTIMPL;
+        }
         r.hrViews = shell->QueryService(
             kIidIApplicationViewCollection, kIidIApplicationViewCollection,
             reinterpret_cast<void**>(views_.put()));
@@ -4707,22 +5439,26 @@ public:
 
     void Shutdown() {
         if (notifSvc_ && cookie_ != 0) {
-            notifSvc_->Unregister(cookie_);
+            if (CheckExplorerResponsive(150)) {
+                notifSvc_->Unregister(cookie_);
+            }
             cookie_ = 0;
         }
         notifSvc_.reset();
         pub_.reset();
         views_.reset();
-        mgr_.reset();
+        mgr26100_.reset();
+        mgr22631_.reset();
+        vtableLayout_ = InternalVdVtableLayout::Unsupported;
     }
 
-    bool Ready() const { return static_cast<bool>(mgr_) && static_cast<bool>(pub_); }
+    bool Ready() const { return (mgr26100_ || mgr22631_) && static_cast<bool>(pub_); }
 
     HRESULT GetCurrentDesktopId(DesktopGuid& outId) const {
         outId = {};
-        if (!mgr_) return E_UNEXPECTED;
+        if (!HasInternalMgr()) return E_UNEXPECTED;
         ComPtr<IVirtualDesktopAl> cur;
-        HRESULT hr = mgr_->GetCurrentDesktop(cur.put());
+        HRESULT hr = MgrGetCurrentDesktop(cur.put());
         if (FAILED(hr) || !cur) {
             return FAILED(hr) ? hr : E_FAIL;
         }
@@ -4737,16 +5473,16 @@ public:
     HRESULT EnumerateSnapshot(HWND ignoreOwnHwnd, std::vector<DesktopSnapshot>& outDesktops, int& outCurrentIdx) {
         outDesktops.clear();
         outCurrentIdx = -1;
-        if (!mgr_ || !pub_) return E_UNEXPECTED;
+        if (!HasInternalMgr() || !pub_) return E_UNEXPECTED;
 
         ComPtr<IVirtualDesktopAl> cur;
-        HRESULT hr = mgr_->GetCurrentDesktop(cur.put());
+        HRESULT hr = MgrGetCurrentDesktop(cur.put());
         if (FAILED(hr)) return hr;
         GUID curGuid{};
         if (cur) cur->GetId(&curGuid);
 
         ComPtr<IObjectArray> arr;
-        hr = mgr_->GetDesktops(arr.put());
+        hr = MgrGetDesktops(arr.put());
         if (FAILED(hr) || !arr) return hr;
 
         wchar_t globalWall[MAX_PATH]{};
@@ -4798,11 +5534,11 @@ public:
 
     HRESULT SwitchToDesktop(const DesktopGuid& targetId, bool& outWasAlreadyCurrent) {
         outWasAlreadyCurrent = false;
-        if (!mgr_) return E_UNEXPECTED;
+        if (!HasInternalMgr()) return E_UNEXPECTED;
 
         GUID targetGuid = ToWinGuid(targetId);
         ComPtr<IVirtualDesktopAl> cur;
-        if (SUCCEEDED(mgr_->GetCurrentDesktop(cur.put())) && cur) {
+        if (SUCCEEDED(MgrGetCurrentDesktop(cur.put())) && cur) {
             GUID curGuid{};
             if (SUCCEEDED(cur->GetId(&curGuid)) && IsEqualGUID(curGuid, targetGuid)) {
                 outWasAlreadyCurrent = true;
@@ -4811,18 +5547,18 @@ public:
         }
 
         ComPtr<IVirtualDesktopAl> vd;
-        HRESULT hr = mgr_->FindDesktop(&targetGuid, vd.put());
+        HRESULT hr = MgrFindDesktop(&targetGuid, vd.put());
         if (FAILED(hr) || !vd) {
             return FAILED(hr) ? hr : E_FAIL;
         }
-        return mgr_->SwitchDesktop(vd.get());
+        return MgrSwitchDesktop(vd.get());
     }
 
     HRESULT CreateNewDesktop(DesktopGuid& outNewId) {
         outNewId = {};
-        if (!mgr_) return E_UNEXPECTED;
+        if (!HasInternalMgr()) return E_UNEXPECTED;
         ComPtr<IVirtualDesktopAl> vd;
-        HRESULT hr = mgr_->CreateDesktop(vd.put());
+        HRESULT hr = MgrCreateDesktop(vd.put());
         if (FAILED(hr) || !vd) {
             return FAILED(hr) ? hr : E_FAIL;
         }
@@ -4834,45 +5570,69 @@ public:
     }
 
     HRESULT RenameDesktop(const DesktopGuid& targetId, const std::wstring& newName) {
-        if (!mgr_ || !hs_.ok()) return E_UNEXPECTED;
+        if (!HasInternalMgr() || !hs_.ok()) return E_UNEXPECTED;
         GUID targetGuid = ToWinGuid(targetId);
         ComPtr<IVirtualDesktopAl> vd;
-        HRESULT hr = mgr_->FindDesktop(&targetGuid, vd.put());
+        HRESULT hr = MgrFindDesktop(&targetGuid, vd.put());
         if (FAILED(hr) || !vd) {
             return FAILED(hr) ? hr : E_FAIL;
         }
         HSTRING hs = hs_.Create(newName);
         if (!hs && !newName.empty()) return E_OUTOFMEMORY;
-        hr = mgr_->SetDesktopName(vd.get(), hs);
+        hr = MgrSetDesktopName(vd.get(), hs);
         hs_.Delete(hs);
         return hr;
     }
 
-    HRESULT SetDesktopWallpaper(const DesktopGuid& targetId, const std::wstring& wallpaperPath) {
-        if (!mgr_ || !hs_.ok()) return E_UNEXPECTED;
+    HRESULT GetDesktopWallpaper(const DesktopGuid& targetId, std::wstring& outWallpaper) const {
+        outWallpaper.clear();
+        if (!HasInternalMgr() || !hs_.ok()) return E_UNEXPECTED;
         GUID targetGuid = ToWinGuid(targetId);
         ComPtr<IVirtualDesktopAl> vd;
-        HRESULT hr = mgr_->FindDesktop(&targetGuid, vd.put());
+        HRESULT hr = MgrFindDesktop(&targetGuid, vd.put());
+        if (FAILED(hr) || !vd) {
+            return FAILED(hr) ? hr : E_FAIL;
+        }
+        HSTRING hsWall = nullptr;
+        hr = vd->GetWallpaperPath(&hsWall);
+        if (SUCCEEDED(hr) && hsWall) {
+            outWallpaper = hs_.ToWString(hsWall);
+            hs_.Delete(hsWall);
+        }
+        if (outWallpaper.empty()) {
+            wchar_t globalWall[MAX_PATH]{};
+            if (SystemParametersInfoW(SPI_GETDESKWALLPAPER, MAX_PATH, globalWall, 0) && globalWall[0] != L'\0') {
+                outWallpaper = globalWall;
+            }
+        }
+        return hr;
+    }
+
+    HRESULT SetDesktopWallpaper(const DesktopGuid& targetId, const std::wstring& wallpaperPath) {
+        if (!HasInternalMgr() || !hs_.ok()) return E_UNEXPECTED;
+        GUID targetGuid = ToWinGuid(targetId);
+        ComPtr<IVirtualDesktopAl> vd;
+        HRESULT hr = MgrFindDesktop(&targetGuid, vd.put());
         if (FAILED(hr) || !vd) {
             return FAILED(hr) ? hr : E_FAIL;
         }
         HSTRING hs = hs_.Create(wallpaperPath);
         if (!hs && !wallpaperPath.empty()) return E_OUTOFMEMORY;
-        hr = mgr_->SetDesktopWallpaper(vd.get(), hs);
+        hr = MgrSetDesktopWallpaper(vd.get(), hs);
         hs_.Delete(hs);
         return hr;
     }
 
     HRESULT RemoveDesktop(const DesktopGuid& targetId) {
-        if (!mgr_) return E_UNEXPECTED;
+        if (!HasInternalMgr()) return E_UNEXPECTED;
         GUID targetGuid = ToWinGuid(targetId);
         ComPtr<IVirtualDesktopAl> vd;
-        HRESULT hr = mgr_->FindDesktop(&targetGuid, vd.put());
+        HRESULT hr = MgrFindDesktop(&targetGuid, vd.put());
         if (FAILED(hr) || !vd) {
             return FAILED(hr) ? hr : E_FAIL;
         }
         ComPtr<IObjectArray> arr;
-        hr = mgr_->GetDesktops(arr.put());
+        hr = MgrGetDesktops(arr.put());
         if (FAILED(hr) || !arr) {
             return FAILED(hr) ? hr : E_FAIL;
         }
@@ -4893,10 +5653,37 @@ public:
             }
         }
         if (!fallback) return E_FAIL;
-        return mgr_->RemoveDesktop(vd.get(), fallback.get());
+        return MgrRemoveDesktop(vd.get(), fallback.get());
     }
 
 private:
+    bool HasInternalMgr() const { return static_cast<bool>(mgr26100_) || static_cast<bool>(mgr22631_); }
+
+    HRESULT MgrGetCurrentDesktop(IVirtualDesktopAl** ppOut) const {
+        return mgr26100_ ? mgr26100_->GetCurrentDesktop(ppOut) : mgr22631_->GetCurrentDesktop(ppOut);
+    }
+    HRESULT MgrGetDesktops(IObjectArray** ppOut) const {
+        return mgr26100_ ? mgr26100_->GetDesktops(ppOut) : mgr22631_->GetDesktops(ppOut);
+    }
+    HRESULT MgrFindDesktop(const GUID* pGuid, IVirtualDesktopAl** ppOut) const {
+        return mgr26100_ ? mgr26100_->FindDesktop(pGuid, ppOut) : mgr22631_->FindDesktop(pGuid, ppOut);
+    }
+    HRESULT MgrSwitchDesktop(IVirtualDesktopAl* vd) const {
+        return mgr26100_ ? mgr26100_->SwitchDesktop(vd) : mgr22631_->SwitchDesktop(vd);
+    }
+    HRESULT MgrCreateDesktop(IVirtualDesktopAl** ppOut) const {
+        return mgr26100_ ? mgr26100_->CreateDesktop(ppOut) : mgr22631_->CreateDesktop(ppOut);
+    }
+    HRESULT MgrSetDesktopName(IVirtualDesktopAl* vd, HSTRING name) const {
+        return mgr26100_ ? mgr26100_->SetDesktopName(vd, name) : mgr22631_->SetDesktopName(vd, name);
+    }
+    HRESULT MgrSetDesktopWallpaper(IVirtualDesktopAl* vd, HSTRING path) const {
+        return mgr26100_ ? mgr26100_->SetDesktopWallpaper(vd, path) : mgr22631_->SetDesktopWallpaper(vd, path);
+    }
+    HRESULT MgrRemoveDesktop(IVirtualDesktopAl* vd, IVirtualDesktopAl* fallback) const {
+        return mgr26100_ ? mgr26100_->RemoveDesktop(vd, fallback) : mgr22631_->RemoveDesktop(vd, fallback);
+    }
+
     struct WindowEnumCtx {
         const VdComSession* session = nullptr;
         HWND ignoreOwnHwnd = nullptr;
@@ -4927,17 +5714,6 @@ private:
         if (detail::IsShellBoilerplateClass(cls)) {
             return TRUE;
         }
-
-        int titleLen = GetWindowTextLengthW(hwnd);
-        if (titleLen <= 0) {
-            return TRUE;
-        }
-        std::wstring title(static_cast<size_t>(titleLen) + 1, L'\0');
-        int actual = GetWindowTextW(hwnd, title.data(), titleLen + 1);
-        if (actual <= 0) {
-            return TRUE;
-        }
-        title.resize(static_cast<size_t>(actual));
 
         bool isMinimized = (IsIconic(hwnd) != FALSE);
         RECT wr{};
@@ -4975,16 +5751,31 @@ private:
             return TRUE;
         }
 
-        BOOL onCurrent = FALSE;
-        ctx->session->pub_->IsWindowOnCurrentVirtualDesktop(hwnd, &onCurrent);
-
         DWORD pid = 0;
         GetWindowThreadProcessId(hwnd, &pid);
         bool isElevated = false;
         std::wstring procName = detail::QueryProcessBaseName(pid, isElevated);
+        if (IsBackgroundWallpaperOrWidgetWindow(cls, procName, L"")) {
+            return TRUE;
+        }
+
+        wchar_t titleBuf[512]{};
+        DWORD_PTR copiedChars = 0;
+        if (SendMessageTimeoutW(
+                hwnd, WM_GETTEXT,
+                static_cast<WPARAM>(ARRAYSIZE(titleBuf)),
+                reinterpret_cast<LPARAM>(titleBuf),
+                SMTO_ABORTIFHUNG | SMTO_BLOCK, 15, &copiedChars) == 0 ||
+            copiedChars == 0 || titleBuf[0] == L'\0') {
+            return TRUE;
+        }
+        std::wstring title(titleBuf);
         if (IsBackgroundWallpaperOrWidgetWindow(cls, procName, title)) {
             return TRUE;
         }
+
+        BOOL onCurrent = FALSE;
+        ctx->session->pub_->IsWindowOnCurrentVirtualDesktop(hwnd, &onCurrent);
 
         AppWindowInfo win;
         win.hwndValue = reinterpret_cast<std::uintptr_t>(hwnd);
@@ -5007,7 +5798,9 @@ private:
     }
 
     HStringApi hs_;
-    ComPtr<IVirtualDesktopManagerInternalAl> mgr_;
+    InternalVdVtableLayout vtableLayout_ = InternalVdVtableLayout::Unsupported;
+    ComPtr<IVirtualDesktopManagerInternal26100Al> mgr26100_;
+    ComPtr<IVirtualDesktopManagerInternal22631Al> mgr22631_;
     ComPtr<IApplicationViewCollectionAl> views_;
     ComPtr<IVirtualDesktopNotificationServiceAl> notifSvc_;
     ComPtr<IVirtualDesktopManager> pub_;
@@ -5021,10 +5814,10 @@ public:
     bool Start(VdComSession::NotificationSink::Callback onEvent = nullptr) {
         Stop();
         stopRequested_.store(false);
-        std::promise<bool> readyPromise;
-        auto readyFuture = readyPromise.get_future();
+        auto readyPromise = std::make_shared<std::promise<bool>>();
+        auto readyFuture = readyPromise->get_future();
 
-        auto* ctx = new StartCtx{this, std::move(onEvent), std::move(readyPromise)};
+        auto* ctx = new StartCtx{this, std::move(onEvent), readyPromise};
         thread_ = CreateThread(
             nullptr, 0,
             &StaComWorker::WorkerThreadProc,
@@ -5035,45 +5828,55 @@ public:
             delete ctx;
             return false;
         }
+        if (readyFuture.wait_for(std::chrono::milliseconds(5000)) != std::future_status::ready) {
+            return false;
+        }
         return readyFuture.get();
     }
 
     template <typename Fn>
-    auto Invoke(Fn&& fn) -> decltype(fn(std::declval<VdComSession&>())) {
+    auto Invoke(Fn&& fn, DWORD timeoutMs = 1500) -> decltype(fn(std::declval<VdComSession&>())) {
         using R = decltype(fn(std::declval<VdComSession&>()));
-        std::promise<R> p;
-        auto f = p.get_future();
+        auto promisePtr = std::make_shared<std::promise<R>>();
+        auto f = promisePtr->get_future();
+        DWORD tid = 0;
         {
             std::lock_guard<std::mutex> lk(mu_);
-            if (stopRequested_.load() || !thread_) {
+            if (stopRequested_.load() || !thread_ || threadId_ == 0) {
                 if constexpr (std::is_void_v<R>) {
                     return;
                 } else {
                     return R{};
                 }
             }
-            tasks_.push([fn = std::forward<Fn>(fn), &p](VdComSession& sess) mutable {
+            tid = threadId_;
+            tasks_.push([fn = std::forward<Fn>(fn), promisePtr](VdComSession& sess) mutable {
                 if constexpr (std::is_void_v<R>) {
                     fn(sess);
-                    p.set_value();
+                    promisePtr->set_value();
                 } else {
-                    p.set_value(fn(sess));
+                    promisePtr->set_value(fn(sess));
                 }
             });
         }
-        PostThreadMessageW(threadId_, WM_APP + 1, 0, 0);
+        PostThreadMessageW(tid, WM_APP + 1, 0, 0);
+        if (f.wait_for(std::chrono::milliseconds(timeoutMs)) != std::future_status::ready) {
+            if constexpr (std::is_void_v<R>) {
+                return;
+            } else {
+                return R{};
+            }
+        }
         return f.get();
     }
 
     VdComDiscoveryReport Reinit(VdComSession::NotificationSink::Callback onEvent = nullptr) {
-        return Invoke([&](VdComSession& sess) {
-            VdComDiscoveryReport r = sess.Init(std::move(onEvent));
-            {
-                std::lock_guard<std::mutex> lk(mu_);
-                discovery_ = r;
-            }
-            return r;
-        });
+        VdComDiscoveryReport r = Invoke([cb = std::move(onEvent)](VdComSession& sess) mutable {
+            return sess.Init(std::move(cb));
+        }, 2500);
+        std::lock_guard<std::mutex> lk(mu_);
+        discovery_ = r;
+        return r;
     }
 
     VdComDiscoveryReport LastDiscoveryReport() const {
@@ -5082,20 +5885,37 @@ public:
     }
 
     void Stop() {
-        if (!thread_) return;
-        stopRequested_.store(true);
-        PostThreadMessageW(threadId_, WM_QUIT, 0, 0);
-        WaitForSingleObject(thread_, 8000);
-        CloseHandle(thread_);
-        thread_ = nullptr;
-        threadId_ = 0;
+        HANDLE hThread = nullptr;
+        DWORD tid = 0;
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            if (!thread_) return;
+            stopRequested_.store(true);
+            hThread = thread_;
+            tid = threadId_;
+            std::queue<std::function<void(VdComSession&)>> empty;
+            tasks_.swap(empty);
+            thread_ = nullptr;
+            threadId_ = 0;
+        }
+        if (tid != 0) {
+            PostThreadMessageW(tid, WM_QUIT, 0, 0);
+        }
+        if (hThread) {
+            if (WaitForSingleObject(hThread, 4000) == WAIT_TIMEOUT) {
+#ifdef WINDHAWK_MOD
+                Wh_Log(L"[WARN] StaComWorker stop wait timed out");
+#endif
+            }
+            CloseHandle(hThread);
+        }
     }
 
 private:
     struct StartCtx {
         StaComWorker* self;
         VdComSession::NotificationSink::Callback onEvent;
-        std::promise<bool> ready;
+        std::shared_ptr<std::promise<bool>> ready;
     };
 
     static DWORD WINAPI WorkerThreadProc(LPVOID param) {
@@ -5114,7 +5934,7 @@ private:
             std::function<void(VdComSession&)> task;
             {
                 std::lock_guard<std::mutex> lk(mu_);
-                if (tasks_.empty()) break;
+                if (tasks_.empty() || stopRequested_.load()) break;
                 task = std::move(tasks_.front());
                 tasks_.pop();
             }
@@ -5122,7 +5942,7 @@ private:
         }
     }
 
-    void ThreadProc(VdComSession::NotificationSink::Callback onEvent, std::promise<bool> ready) {
+    void ThreadProc(VdComSession::NotificationSink::Callback onEvent, std::shared_ptr<std::promise<bool>> ready) {
         HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         MSG forceQueue{};
         PeekMessageW(&forceQueue, nullptr, 0, 0, PM_NOREMOVE);
@@ -5133,11 +5953,14 @@ private:
             std::lock_guard<std::mutex> lk(mu_);
             discovery_ = disc;
         }
-        ready.set_value(SUCCEEDED(hrCo));
+        if (ready) {
+            ready->set_value(SUCCEEDED(hrCo));
+        }
 
         while (!stopRequested_.load()) {
             DrainTasks(sess);
-            DWORD wait = MsgWaitForMultipleObjectsEx(0, nullptr, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            if (stopRequested_.load()) break;
+            DWORD wait = MsgWaitForMultipleObjectsEx(0, nullptr, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             (void)wait;
             MSG msg{};
             while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -5381,6 +6204,43 @@ inline bool PathContainsInsensitive(const std::wstring& path, const wchar_t* sub
     return ToLowerW(path).find(subLower) != std::wstring::npos;
 }
 
+inline DWORD PumpedWaitForSingleObject(
+    HANDLE hHandle,
+    DWORD timeoutMs,
+    const std::function<void()>& onPollTick = {}) {
+    if (!hHandle) return WAIT_FAILED;
+    const auto startClock = std::chrono::steady_clock::now();
+    for (;;) {
+        const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - startClock).count();
+        if (elapsedMs >= static_cast<long long>(timeoutMs)) {
+            return WAIT_TIMEOUT;
+        }
+        const DWORD remaining = static_cast<DWORD>(static_cast<long long>(timeoutMs) - elapsedMs);
+        const DWORD sliceMs = std::min<DWORD>(remaining, onPollTick ? 20u : 50u);
+        DWORD wr = MsgWaitForMultipleObjectsEx(1, &hHandle, sliceMs, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (wr == WAIT_OBJECT_0) {
+            return WAIT_OBJECT_0;
+        }
+        if (wr == WAIT_OBJECT_0 + 1) {
+            MSG msg{};
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                if (msg.message == WM_QUIT) {
+                    PostQuitMessage(static_cast<int>(msg.wParam));
+                    return WAIT_TIMEOUT;
+                }
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        } else if (wr == WAIT_FAILED) {
+            return WaitForSingleObject(hHandle, remaining);
+        }
+        if (onPollTick) {
+            onPollTick();
+        }
+    }
+}
+
 inline bool RunProcessHiddenWait(
     const std::wstring& exePath,
     const std::wstring& args,
@@ -5389,7 +6249,8 @@ inline bool RunProcessHiddenWait(
     DWORD* outWin32Err = nullptr,
     bool* outUsedShell = nullptr,
     bool* outTimedOut = nullptr,
-    std::function<void()> onPollTick = {}) {
+    std::function<void()> onPollTick = {},
+    bool terminateOnTimeout = false) {
     if (outExitCode) *outExitCode = 1;
     if (outWin32Err) *outWin32Err = 0;
     if (outUsedShell) *outUsedShell = false;
@@ -5398,29 +6259,6 @@ inline bool RunProcessHiddenWait(
         if (outWin32Err) *outWin32Err = ERROR_FILE_NOT_FOUND;
         return false;
     }
-
-    auto waitProcessWithPoll = [&](HANDLE hProc) -> DWORD {
-        if (!onPollTick) {
-            return WaitForSingleObject(hProc, timeoutMs);
-        }
-        const auto startClock = std::chrono::steady_clock::now();
-        DWORD wr = WAIT_TIMEOUT;
-        for (;;) {
-            constexpr DWORD kSliceMs = 20;
-            wr = WaitForSingleObject(hProc, kSliceMs);
-            if (wr != WAIT_TIMEOUT) {
-                break;
-            }
-            onPollTick();
-            const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now() - startClock).count();
-            if (elapsedMs >= static_cast<long long>(timeoutMs)) {
-                wr = WAIT_TIMEOUT;
-                break;
-            }
-        }
-        return wr;
-    };
 
     const bool isWindowsApps = PathContainsInsensitive(exePath, L"\\windowsapps\\");
     if (!isWindowsApps) {
@@ -5441,16 +6279,22 @@ inline bool RunProcessHiddenWait(
             CREATE_NO_WINDOW,
             nullptr, nullptr, &si, &pi);
         if (ok) {
-            DWORD wr = waitProcessWithPoll(pi.hProcess);
+            DWORD wr = PumpedWaitForSingleObject(pi.hProcess, timeoutMs, onPollTick);
             DWORD exitCode = 0;
             GetExitCodeProcess(pi.hProcess, &exitCode);
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
-            if (outExitCode) *outExitCode = exitCode;
             if (wr == WAIT_TIMEOUT && exitCode == STILL_ACTIVE) {
+                if (terminateOnTimeout) {
+                    TerminateProcess(pi.hProcess, 1);
+                }
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+                if (outExitCode) *outExitCode = exitCode;
                 if (outTimedOut) *outTimedOut = true;
                 return false;
             }
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            if (outExitCode) *outExitCode = exitCode;
             return exitCode == 0;
         }
         if (outWin32Err) *outWin32Err = GetLastError();
@@ -5460,7 +6304,7 @@ inline bool RunProcessHiddenWait(
     if (outUsedShell) *outUsedShell = true;
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof(sei);
-    sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
     sei.lpVerb = L"open";
     sei.lpFile = exePath.c_str();
     sei.lpParameters = args.empty() ? nullptr : args.c_str();
@@ -5471,14 +6315,18 @@ inline bool RunProcessHiddenWait(
     }
     DWORD exitCode = 0;
     if (sei.hProcess) {
-        DWORD wr = waitProcessWithPoll(sei.hProcess);
+        DWORD wr = PumpedWaitForSingleObject(sei.hProcess, timeoutMs, onPollTick);
         GetExitCodeProcess(sei.hProcess, &exitCode);
-        CloseHandle(sei.hProcess);
         if (wr == WAIT_TIMEOUT && exitCode == STILL_ACTIVE) {
+            if (terminateOnTimeout) {
+                TerminateProcess(sei.hProcess, 1);
+            }
+            CloseHandle(sei.hProcess);
             if (outExitCode) *outExitCode = STILL_ACTIVE;
             if (outTimedOut) *outTimedOut = true;
             return false;
         }
+        CloseHandle(sei.hProcess);
     }
     if (outExitCode) *outExitCode = exitCode;
     return exitCode == 0;
@@ -5489,7 +6337,7 @@ inline bool LaunchBackgroundApp(const std::wstring& exePath, const std::wstring&
     if (PathContainsInsensitive(exePath, L"\\windowsapps\\")) {
         SHELLEXECUTEINFOW sei{};
         sei.cbSize = sizeof(sei);
-        sei.fMask = SEE_MASK_FLAG_NO_UI;
+        sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
         sei.lpVerb = L"open";
         sei.lpFile = exePath.c_str();
         sei.lpParameters = args.empty() ? nullptr : args.c_str();
@@ -5547,14 +6395,17 @@ inline SetupEnvironmentInfo DiscoverSetupEnvironment() {
     SetupEnvironmentInfo env;
     const std::wstring localApp = GetEnvW(L"LOCALAPPDATA");
     const std::wstring roamingApp = GetEnvW(L"APPDATA");
-    const std::wstring progFiles = GetEnvW(L"ProgramFiles");
+    std::wstring progFiles = GetEnvW(L"ProgramW6432");
+    if (progFiles.empty()) {
+        progFiles = GetEnvW(L"ProgramFiles");
+    }
     const std::wstring progFiles86 = GetEnvW(L"ProgramFiles(x86)");
     const std::wstring userProfile = GetEnvW(L"USERPROFILE");
 
-    if (!localApp.empty()) {
-        std::wstring base = JoinPathW(localApp, L"SceneDeck");
-        CreateDirectoryW(base.c_str(), nullptr);
-        env.profilesIniPath = JoinPathW(base, L"profiles.ini");
+    const std::wstring modDataDir = GetModDataRootDir();
+    if (!modDataDir.empty()) {
+        CreateDirectoryRecursiveW(modDataDir);
+        env.profilesIniPath = JoinPathW(modDataDir, L"profiles.ini");
     }
 
     // --- 1. Lively Wallpaper Discovery (core Lively.exe / livelywpf.exe only; never Lively.UI.WinUI.exe) ---
@@ -5581,25 +6432,12 @@ inline SetupEnvironmentInfo DiscoverSetupEnvironment() {
         }
     }
 
-    const std::wstring ownDir = GetOwnDirW();
+    const bool exeIsWindowsAppsNow = PathContainsInsensitive(env.livelyExePath, L"\\windowsapps\\");
     std::vector<std::wstring> livelyCuCandidates;
-    {
-        wchar_t pathHit[MAX_PATH]{};
-        if (SearchPathW(nullptr, L"livelycu.exe", nullptr, MAX_PATH, pathHit, nullptr) > 0) {
-            livelyCuCandidates.push_back(pathHit);
-        }
-        if (SearchPathW(nullptr, L"Lively.Commandline.exe", nullptr, MAX_PATH, pathHit, nullptr) > 0) {
-            livelyCuCandidates.push_back(pathHit);
-        }
-    }
-    livelyCuCandidates.push_back(JoinPathW(ownDir, L"livelycu.exe"));
-    livelyCuCandidates.push_back(JoinPathW(ownDir, L"Lively.Commandline.exe"));
-    if (!localApp.empty()) {
-        livelyCuCandidates.push_back(JoinPathW(localApp, L"SceneDeck\\livelycu.exe"));
-        livelyCuCandidates.push_back(JoinPathW(localApp, L"SceneDeck\\Lively.Commandline.exe"));
+    if ((exeIsWindowsAppsNow || env.livelyExePath.empty()) && !localApp.empty()) {
         livelyCuCandidates.push_back(JoinPathW(localApp, L"Microsoft\\WindowsApps\\livelycu.exe"));
     }
-    if (!env.livelyExePath.empty()) {
+    if (!env.livelyExePath.empty() && !exeIsWindowsAppsNow) {
         const std::wstring parent = ParentDirW(env.livelyExePath);
         const std::wstring grandParent = ParentDirW(parent);
         livelyCuCandidates.push_back(JoinPathW(parent, L"Plugins\\Commandline\\Lively.Commandline.exe"));
@@ -5643,6 +6481,9 @@ inline SetupEnvironmentInfo DiscoverSetupEnvironment() {
     if (!progFiles86.empty()) {
         livelyCuCandidates.push_back(JoinPathW(progFiles86, L"Lively Wallpaper\\livelycu.exe"));
         livelyCuCandidates.push_back(JoinPathW(progFiles86, L"Lively Wallpaper\\Lively.Commandline.exe"));
+    }
+    if (!exeIsWindowsAppsNow && !env.livelyExePath.empty() && !localApp.empty()) {
+        livelyCuCandidates.push_back(JoinPathW(localApp, L"Microsoft\\WindowsApps\\livelycu.exe"));
     }
 
     for (const auto& c : livelyCuCandidates) {
@@ -5744,10 +6585,10 @@ inline SetupEnvironmentInfo DiscoverSetupEnvironment() {
             JoinPathW(progFiles86, L"Rainmeter\\Rainmeter.exe"),
             JoinPathW(localApp, L"Rainmeter\\Rainmeter.exe")
         };
-        std::wstring regPath = ReadRegString(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Rainmeter", L"");
-        if (!regPath.empty()) rmCandidates.insert(rmCandidates.begin(), JoinPathW(regPath, L"Rainmeter.exe"));
-        std::wstring regPathWow = ReadRegString(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WOW6432Node\\Rainmeter", L"");
-        if (!regPathWow.empty()) rmCandidates.insert(rmCandidates.begin(), JoinPathW(regPathWow, L"Rainmeter.exe"));
+        std::wstring regPath64 = ReadRegString(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Rainmeter", L"", KEY_WOW64_64KEY);
+        if (!regPath64.empty()) rmCandidates.insert(rmCandidates.begin(), JoinPathW(regPath64, L"Rainmeter.exe"));
+        std::wstring regPath32 = ReadRegString(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Rainmeter", L"", KEY_WOW64_32KEY);
+        if (!regPath32.empty()) rmCandidates.insert(rmCandidates.begin(), JoinPathW(regPath32, L"Rainmeter.exe"));
         for (const auto& c : rmCandidates) {
             if (FileExistsW(c)) {
                 env.rainmeterExePath = c;
@@ -5766,8 +6607,19 @@ inline SetupEnvironmentInfo DiscoverSetupEnvironment() {
         std::wstring layouts = JoinPathW(rmApp, L"Layouts");
         env.rainmeterLayoutsDir = layouts;
     }
+    if (env.rainmeterIniPath.empty() && !env.rainmeterExePath.empty()) {
+        std::wstring rmPortableDir = ParentDirW(env.rainmeterExePath);
+        std::wstring rmPortableIni = JoinPathW(rmPortableDir, L"Rainmeter.ini");
+        if (FileExistsW(rmPortableIni)) {
+            env.rainmeterAppDataDir = rmPortableDir;
+            env.rainmeterIniPath = rmPortableIni;
+            if (env.rainmeterLayoutsDir.empty()) {
+                env.rainmeterLayoutsDir = JoinPathW(rmPortableDir, L"Layouts");
+            }
+        }
+    }
 
-    // Resolve SkinsDir (prefer SkinPath= from Rainmeter.ini, then Documents\Rainmeter\Skins)
+    // Resolve SkinsDir (prefer SkinPath= from Rainmeter.ini, then Documents\Rainmeter\Skins, then portable/AppData)
     if (!env.rainmeterIniPath.empty()) {
         std::wstring iniText = ReadTextFileAutoW(env.rainmeterIniPath);
         std::wstringstream ss(iniText);
@@ -5776,13 +6628,17 @@ inline SetupEnvironmentInfo DiscoverSetupEnvironment() {
         while (std::getline(ss, line)) {
             std::wstring t = TrimW(line);
             if (t.empty() || t[0] == L';') continue;
-            if (t.front() == L'[' && t.back() == L']') {
-                inRm = (ToLowerW(TrimW(t.substr(1, t.size() - 2))) == L"rainmeter");
+            std::wstring secHeader;
+            if (ExtractIniSectionHeader(t, secHeader)) {
+                inRm = (ToLowerW(secHeader) == L"rainmeter");
                 continue;
             }
-            if (inRm && ToLowerW(t).rfind(L"skinpath=", 0) == 0) {
-                std::wstring sp = TrimW(t.substr(9));
-                while (!sp.empty() && (sp.back() == L'\\' || sp.back() == L'/')) sp.pop_back();
+            if (!inRm) continue;
+            size_t eq = t.find(L'=');
+            if (eq == std::wstring::npos) continue;
+            if (ToLowerW(TrimW(t.substr(0, eq))) == L"skinpath") {
+                std::wstring sp = ExpandEnvW(UnwrapIniQuotes(TrimW(t.substr(eq + 1))));
+                while (sp.size() > 3 && (sp.back() == L'\\' || sp.back() == L'/')) sp.pop_back();
                 if (DirExistsW(sp)) {
                     env.rainmeterSkinsDir = sp;
                 }
@@ -5804,6 +6660,18 @@ inline SetupEnvironmentInfo DiscoverSetupEnvironment() {
             if (DirExistsW(candidate)) {
                 env.rainmeterSkinsDir = candidate;
             }
+        }
+    }
+    if (env.rainmeterSkinsDir.empty() && !env.rainmeterExePath.empty()) {
+        std::wstring portableSkins = JoinPathW(ParentDirW(env.rainmeterExePath), L"Skins");
+        if (DirExistsW(portableSkins)) {
+            env.rainmeterSkinsDir = portableSkins;
+        }
+    }
+    if (env.rainmeterSkinsDir.empty() && !rmApp.empty()) {
+        std::wstring appDataSkins = JoinPathW(rmApp, L"Skins");
+        if (DirExistsW(appDataSkins)) {
+            env.rainmeterSkinsDir = appDataSkins;
         }
     }
 
@@ -5853,9 +6721,9 @@ inline bool ParseLivelyInfoFile(const std::wstring& infoPath, LivelyWallpaperIte
 }
 
 inline std::wstring GetManagedWallpapersFallbackDir() {
-    const std::wstring localApp = GetEnvW(L"LOCALAPPDATA");
-    if (localApp.empty()) return L"";
-    return JoinPathW(JoinPathW(localApp, L"SceneDeck"), L"wallpapers");
+    const std::wstring base = GetModDataRootDir();
+    if (base.empty()) return L"";
+    return JoinPathW(base, L"wallpapers");
 }
 
 inline std::wstring EnsureManagedStaticWallpapersDir() {
@@ -5945,13 +6813,85 @@ inline void AppendLivelyPackagesFromDir(
     FindClose(hFind);
 }
 
+inline std::wstring ResolveLivelyDirectMediaTarget(const std::wstring& folderOrFile) {
+    if (folderOrFile.empty()) return L"";
+    std::wstring infoPath = ToLowerW(folderOrFile).ends_with(L"livelyinfo.json")
+        ? folderOrFile
+        : JoinPathW(folderOrFile, L"LivelyInfo.json");
+    if (!FileExistsW(infoPath)) return L"";
+    std::wstring baseDir = ParentDirW(infoPath);
+    auto bytes = ReadFileBytesW(infoPath);
+    if (bytes.empty()) return L"";
+    std::string utf8(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    std::wstring fn = Utf8ToWide(ExtractJsonStringFieldUtf8(utf8, "FileName"));
+    if (fn.empty()) return L"";
+    if (FileExistsW(fn)) return fn;
+    std::wstring combined = JoinPathW(baseDir, fn);
+    return FileExistsW(combined) ? combined : L"";
+}
+
+inline bool IsLivelyPackageAutoStubDesc(const std::wstring& infoPath) {
+    auto bytes = ReadFileBytesW(infoPath);
+    if (bytes.empty()) return false;
+    std::string utf8(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    const std::wstring desc = TrimW(Utf8ToWide(ExtractJsonStringFieldUtf8(utf8, "Desc")));
+    return desc.empty() || desc == L"---";
+}
+
 inline std::vector<LivelyWallpaperItem> ScanLivelyLibrary(const SetupEnvironmentInfo& env) {
-    std::vector<LivelyWallpaperItem> items;
-    AppendLivelyPackagesFromDir(env.livelyLibraryDir, items);
+    std::vector<LivelyWallpaperItem> rawItems;
+    AppendLivelyPackagesFromDir(env.livelyLibraryDir, rawItems);
     const std::wstring fallbackDir = GetManagedWallpapersFallbackDir();
     if (!fallbackDir.empty() &&
         NormalizePathForCompareW(fallbackDir) != NormalizePathForCompareW(env.livelyLibraryDir)) {
-        AppendLivelyPackagesFromDir(fallbackDir, items);
+        AppendLivelyPackagesFromDir(fallbackDir, rawItems);
+    }
+
+    // Collapse duplicate Lively library folders (e.g. auto-imported "---" copies)
+    // to one canonical entry per underlying media file + size, preferring non-"---" packages.
+    struct RankedItem {
+        LivelyWallpaperItem item;
+        int score = 0;
+    };
+    std::unordered_map<std::wstring, RankedItem> deduped;
+    std::vector<std::wstring> order;
+    for (auto& it : rawItems) {
+        std::wstring media = ResolveLivelyDirectMediaTarget(it.targetPath);
+        std::wstring dedupKey;
+        if (!media.empty() && FileExistsW(media)) {
+            const std::uint64_t sz = QueryFileSizeBytesW(media);
+            dedupKey = L"m|" + ToLowerW(ExtractPathBaseNameW(media)) + L"|" + std::to_wstring(sz);
+        } else {
+            dedupKey = L"t|" + ToLowerW(TrimW(it.title)) + L"|" + ToLowerW(TrimW(it.type));
+        }
+
+        const std::wstring infoPath = JoinPathW(it.targetPath, L"LivelyInfo.json");
+        int score = 0;
+        if (!IsLivelyPackageAutoStubDesc(infoPath)) score += 4;
+        if (!it.thumbnailPath.empty() && FileExistsW(it.thumbnailPath)) score += 2;
+        if (!env.livelyLibraryDir.empty() &&
+            NormalizePathForCompareW(it.targetPath).rfind(
+                NormalizePathForCompareW(env.livelyLibraryDir) + L"\\", 0) == 0) {
+            score += 1;
+        }
+
+        auto existingIt = deduped.find(dedupKey);
+        if (existingIt == deduped.end()) {
+            order.push_back(dedupKey);
+            deduped.emplace(dedupKey, RankedItem{std::move(it), score});
+        } else if (score > existingIt->second.score) {
+            existingIt->second.item = std::move(it);
+            existingIt->second.score = score;
+        }
+    }
+
+    std::vector<LivelyWallpaperItem> items;
+    items.reserve(order.size());
+    for (const auto& k : order) {
+        auto it = deduped.find(k);
+        if (it != deduped.end()) {
+            items.push_back(std::move(it->second.item));
+        }
     }
 
     std::sort(items.begin(), items.end(), [](const LivelyWallpaperItem& a, const LivelyWallpaperItem& b) {
@@ -5995,23 +6935,6 @@ inline bool DetectCurrentLivelyWallpaper(const SetupEnvironmentInfo& env, Lively
         }
     }
     return false;
-}
-
-inline std::wstring ResolveLivelyDirectMediaTarget(const std::wstring& folderOrFile) {
-    if (folderOrFile.empty()) return L"";
-    std::wstring infoPath = ToLowerW(folderOrFile).ends_with(L"livelyinfo.json")
-        ? folderOrFile
-        : JoinPathW(folderOrFile, L"LivelyInfo.json");
-    if (!FileExistsW(infoPath)) return L"";
-    std::wstring baseDir = ParentDirW(infoPath);
-    auto bytes = ReadFileBytesW(infoPath);
-    if (bytes.empty()) return L"";
-    std::string utf8(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-    std::wstring fn = Utf8ToWide(ExtractJsonStringFieldUtf8(utf8, "FileName"));
-    if (fn.empty()) return L"";
-    if (FileExistsW(fn)) return fn;
-    std::wstring combined = JoinPathW(baseDir, fn);
-    return FileExistsW(combined) ? combined : L"";
 }
 
 inline bool RecoverMissingWallpaperTarget(const SetupEnvironmentInfo& env, DesktopProfile& prof) {
@@ -6063,20 +6986,32 @@ inline bool RecoverMissingWallpaperTarget(const SetupEnvironmentInfo& env, Deskt
 
     const std::wstring targetBaseLow = ToLowerW(ExtractPathBaseNameW(prof.wallpaperTarget));
     const std::wstring targetStemLow = ToLowerW(ExtractPathStemW(prof.wallpaperTarget));
-    const std::wstring titleLow = ToLowerW(TrimW(prof.livelyTitle));
+    std::wstring titleLow = ToLowerW(TrimW(prof.livelyTitle));
+    while (titleLow.size() > 3 && titleLow.ends_with(L"...")) {
+        titleLow.resize(titleLow.size() - 3);
+    }
 
     const auto items = ScanLivelyLibrary(env);
     for (const auto& item : items) {
         const std::wstring itemFolderLow = ToLowerW(ExtractPathBaseNameW(item.targetPath));
         const std::wstring mediaFile = ResolveLivelyDirectMediaTarget(item.targetPath);
         const std::wstring mediaBaseLow = ToLowerW(ExtractPathBaseNameW(mediaFile));
+        const std::wstring mediaStemLow = ToLowerW(ExtractPathStemW(mediaFile));
         const std::wstring itemTitleLow = ToLowerW(TrimW(item.title));
+
+        const bool titlePrefixMatch =
+            (titleLow.size() >= 6 && !itemTitleLow.empty() &&
+             (itemTitleLow.rfind(titleLow, 0) == 0 || titleLow.rfind(itemTitleLow, 0) == 0)) ||
+            (titleLow.size() >= 6 && !mediaStemLow.empty() &&
+             (mediaStemLow.rfind(titleLow, 0) == 0 || titleLow.rfind(mediaStemLow, 0) == 0));
 
         const bool matched =
             (!targetBaseLow.empty() &&
              (itemFolderLow == targetBaseLow || mediaBaseLow == targetBaseLow)) ||
             (!targetStemLow.empty() && !itemTitleLow.empty() && itemTitleLow == targetStemLow) ||
-            (!titleLow.empty() && !itemTitleLow.empty() && itemTitleLow == titleLow);
+            (!targetStemLow.empty() && !mediaStemLow.empty() && mediaStemLow == targetStemLow) ||
+            (!titleLow.empty() && !itemTitleLow.empty() && itemTitleLow == titleLow) ||
+            titlePrefixMatch;
         if (matched) {
             prof.wallpaperTarget = item.targetPath;
             if (!item.title.empty()) prof.livelyTitle = item.title;
@@ -6133,10 +7068,24 @@ struct ScopedComApt {
     HRESULT hr = E_FAIL;
     bool needUninit = false;
     ScopedComApt() {
-        hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         needUninit = SUCCEEDED(hr);
     }
     ~ScopedComApt() {
+        if (needUninit) {
+            CoUninitialize();
+        }
+    }
+};
+
+struct ScopedComMta {
+    HRESULT hr = E_FAIL;
+    bool needUninit = false;
+    ScopedComMta() {
+        hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        needUninit = SUCCEEDED(hr);
+    }
+    ~ScopedComMta() {
         if (needUninit) {
             CoUninitialize();
         }
@@ -6290,13 +7239,37 @@ inline bool ExtractImageFirstFrameToPngWic(const std::wstring& imagePath, const 
     return SaveWicSourceAsPng(wic.get(), conv.get(), dstW, dstH, outPngPath);
 }
 
+struct ScopedDllModule {
+    HMODULE mod = nullptr;
+    bool owned = false;
+    ScopedDllModule() = default;
+    ~ScopedDllModule() {
+        if (owned && mod) {
+            FreeLibrary(mod);
+        }
+    }
+    ScopedDllModule(const ScopedDllModule&) = delete;
+    ScopedDllModule& operator=(const ScopedDllModule&) = delete;
+
+    HMODULE LoadSystem32(const wchar_t* name) {
+        mod = GetModuleHandleW(name);
+        if (mod) {
+            owned = false;
+            return mod;
+        }
+        mod = LoadLibraryExW(name, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        owned = (mod != nullptr);
+        return mod;
+    }
+};
+
 inline bool ExtractVideoFrameToPngMf(const std::wstring& videoPath, const std::wstring& outPngPath) {
     if (videoPath.empty() || outPngPath.empty() || !FileExistsW(videoPath)) return false;
 
-    HMODULE hMfPlat = GetModuleHandleW(L"mfplat.dll");
-    if (!hMfPlat) hMfPlat = LoadLibraryW(L"mfplat.dll");
-    HMODULE hMfRw = GetModuleHandleW(L"mfreadwrite.dll");
-    if (!hMfRw) hMfRw = LoadLibraryW(L"mfreadwrite.dll");
+    ScopedDllModule mfPlatMod;
+    ScopedDllModule mfRwMod;
+    HMODULE hMfPlat = mfPlatMod.LoadSystem32(L"mfplat.dll");
+    HMODULE hMfRw = mfRwMod.LoadSystem32(L"mfreadwrite.dll");
     if (!hMfPlat || !hMfRw) return false;
 
     using PfnMFStartup = HRESULT(WINAPI*)(ULONG, DWORD);
@@ -6521,8 +7494,13 @@ inline bool IsDarkMonochromeCutoutIconWic(const std::wstring& imagePath) {
     }
     const std::wstring key = NormalizePathForCompareW(imagePath);
 
+#if defined(__clang__)
+    [[clang::no_destroy]] static std::mutex s_mu;
+    [[clang::no_destroy]] static std::unordered_map<std::wstring, bool> s_cache;
+#else
     static std::mutex s_mu;
     static std::unordered_map<std::wstring, bool> s_cache;
+#endif
     {
         std::lock_guard<std::mutex> lk(s_mu);
         auto it = s_cache.find(key);
@@ -6623,7 +7601,39 @@ inline bool IsDarkMonochromeCutoutIconWic(const std::wstring& imagePath) {
 
 }  // namespace setup_detail
 
-inline bool EnsureLivelyStillFrameCachePath(const std::wstring& targetPath, std::wstring& outPngPath) {
+inline void PruneCacheDirectory(const std::wstring& cacheDir, size_t maxEntries = 48) {
+    if (cacheDir.empty() || !DirExistsW(cacheDir)) return;
+    struct CacheEntryStamp {
+        std::wstring path;
+        ULARGE_INTEGER writeTime{};
+    };
+    std::vector<CacheEntryStamp> entries;
+    WIN32_FIND_DATAW fd{};
+    HANDLE hFind = FindFirstFileW(JoinPathW(cacheDir, L"wp_*.png").c_str(), &fd);
+    if (hFind == INVALID_HANDLE_VALUE) return;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) continue;
+        CacheEntryStamp es;
+        es.path = JoinPathW(cacheDir, fd.cFileName);
+        es.writeTime.LowPart = fd.ftLastWriteTime.dwLowDateTime;
+        es.writeTime.HighPart = fd.ftLastWriteTime.dwHighDateTime;
+        entries.push_back(std::move(es));
+    } while (FindNextFileW(hFind, &fd));
+    FindClose(hFind);
+
+    if (entries.size() <= maxEntries) return;
+    std::sort(entries.begin(), entries.end(), [](const CacheEntryStamp& a, const CacheEntryStamp& b) {
+        return a.writeTime.QuadPart > b.writeTime.QuadPart;
+    });
+    for (size_t i = maxEntries; i < entries.size(); ++i) {
+        DeleteFileW(entries[i].path.c_str());
+    }
+}
+
+inline bool EnsureLivelyStillFrameCachePath(
+    const std::wstring& targetPath,
+    std::wstring& outPngPath,
+    bool allowHeavyExtract = true) {
     outPngPath.clear();
     if (targetPath.empty()) return false;
 
@@ -6657,12 +7667,13 @@ inline bool EnsureLivelyStillFrameCachePath(const std::wstring& targetPath, std:
         return false;
     }
 
-    const std::wstring localApp = GetEnvW(L"LOCALAPPDATA");
-    if (localApp.empty()) return false;
-    const std::wstring baseDir = JoinPathW(localApp, L"SceneDeck");
-    CreateDirectoryW(baseDir.c_str(), nullptr);
+    const std::wstring baseDir = GetModDataRootDir();
+    if (baseDir.empty()) return false;
     const std::wstring cacheDir = JoinPathW(baseDir, L"cache");
-    CreateDirectoryW(cacheDir.c_str(), nullptr);
+    if (!allowHeavyExtract && !DirExistsW(cacheDir)) {
+        return false;
+    }
+    if (!CreateDirectoryRecursiveW(cacheDir)) return false;
 
     WIN32_FILE_ATTRIBUTE_DATA fad{};
     std::uint64_t sig = setup_detail::Fnv1a64W(NormalizePathForCompareW(mediaPath));
@@ -6679,6 +7690,11 @@ inline bool EnsureLivelyStillFrameCachePath(const std::wstring& targetPath, std:
         outPngPath = cacheFile;
         return true;
     }
+    if (!allowHeavyExtract) {
+        return false;
+    }
+
+    PruneCacheDirectory(cacheDir, 47);
 
     // 1. Primary video extractor via Media Foundation (0.8s seek + non-black frame check)
     if (setup_detail::IsLikelyVideoFilePathW(mediaPath) &&
@@ -6695,8 +7711,8 @@ inline bool EnsureLivelyStillFrameCachePath(const std::wstring& targetPath, std:
 
     // 3. Fallback: Explorer shell thumbnail cache
     using PfnSHCreateItemFromParsingName = HRESULT(WINAPI*)(PCWSTR, IBindCtx*, REFIID, void**);
-    HMODULE hShell32 = GetModuleHandleW(L"shell32.dll");
-    if (!hShell32) hShell32 = LoadLibraryW(L"shell32.dll");
+    setup_detail::ScopedDllModule shellMod;
+    HMODULE hShell32 = shellMod.LoadSystem32(L"shell32.dll");
     if (!hShell32) return false;
     auto pSHCreate = reinterpret_cast<PfnSHCreateItemFromParsingName>(
         reinterpret_cast<void*>(GetProcAddress(hShell32, "SHCreateItemFromParsingName")));
@@ -6734,6 +7750,91 @@ inline bool EnsureLivelyStillFrameCachePath(const std::wstring& targetPath, std:
         return true;
     }
     return false;
+}
+
+inline bool IsDedicatedHtmlBundleFolderSafe(const std::wstring& srcDir) {
+    if (srcDir.empty() || !DirExistsW(srcDir)) return false;
+    std::wstring norm = NormalizePathForCompareW(srcDir);
+    if (norm.size() <= 3) return false;  // Drive root or UNC root
+    auto checkForbidden = [&](const std::wstring& cand) {
+        return !cand.empty() && NormalizePathForCompareW(cand) == norm;
+    };
+    const std::wstring userProf = GetEnvW(L"USERPROFILE");
+    if (checkForbidden(userProf) ||
+        checkForbidden(GetEnvW(L"LOCALAPPDATA")) ||
+        checkForbidden(GetEnvW(L"APPDATA")) ||
+        checkForbidden(GetEnvW(L"TEMP")) ||
+        checkForbidden(GetEnvW(L"TMP"))) {
+        return false;
+    }
+    if (!userProf.empty()) {
+        const wchar_t* userFolders[] = {
+            L"Desktop", L"Downloads", L"Documents", L"Pictures", L"Videos", L"Music", L"OneDrive"
+        };
+        for (const wchar_t* uf : userFolders) {
+            if (checkForbidden(JoinPathW(userProf, uf))) return false;
+        }
+    }
+
+    // Measure bounded size & count recursively before deciding to copy
+    size_t fileCount = 0;
+    std::uint64_t totalBytes = 0;
+    std::function<bool(const std::wstring&, int)> inspectDir = [&](const std::wstring& d, int depth) -> bool {
+        if (depth > 4) return false;
+        WIN32_FIND_DATAW fd{};
+        HANDLE hFind = FindFirstFileW(JoinPathW(d, L"*").c_str(), &fd);
+        if (hFind == INVALID_HANDLE_VALUE) return true;
+        bool ok = true;
+        do {
+            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                if (_wcsicmp(fd.cFileName, L".git") == 0 || _wcsicmp(fd.cFileName, L"node_modules") == 0) continue;
+                if (!inspectDir(JoinPathW(d, fd.cFileName), depth + 1)) {
+                    ok = false;
+                    break;
+                }
+            } else {
+                ++fileCount;
+                totalBytes += (static_cast<std::uint64_t>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
+                if (fileCount > 128u || totalBytes > 32ULL * 1024ULL * 1024ULL) {
+                    ok = false;
+                    break;
+                }
+            }
+        } while (FindNextFileW(hFind, &fd));
+        FindClose(hFind);
+        return ok;
+    };
+    return inspectDir(srcDir, 0);
+}
+
+inline bool CopyFolderContentsBoundedW(const std::wstring& srcDir, const std::wstring& dstDir, int depth = 0) {
+    if (depth > 4 || !CreateDirectoryRecursiveW(dstDir)) return false;
+    WIN32_FIND_DATAW fd{};
+    HANDLE hFind = FindFirstFileW(JoinPathW(srcDir, L"*").c_str(), &fd);
+    if (hFind == INVALID_HANDLE_VALUE) return false;
+    bool ok = true;
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+        const std::wstring sPath = JoinPathW(srcDir, fd.cFileName);
+        const std::wstring dPath = JoinPathW(dstDir, fd.cFileName);
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (_wcsicmp(fd.cFileName, L".git") == 0 || _wcsicmp(fd.cFileName, L"node_modules") == 0) continue;
+            if (!CopyFolderContentsBoundedW(sPath, dPath, depth + 1)) {
+                ok = false;
+                break;
+            }
+        } else {
+            if (!CopyFileW(sPath.c_str(), dPath.c_str(), FALSE)) {
+                ok = false;
+                break;
+            }
+        }
+    } while (FindNextFileW(hFind, &fd));
+    FindClose(hFind);
+    return ok;
 }
 
 inline bool ImportMediaIntoLivelyLibrary(
@@ -6812,18 +7913,34 @@ inline bool ImportMediaIntoLivelyLibrary(
         return false;
     }
 
-    const std::wstring destMedia = JoinPathW(pkgDir, srcBase);
-    if (!FileExistsW(destMedia) || (srcSize > 0 && QueryFileSizeBytesW(destMedia) != srcSize)) {
-        if (!CopyFileW(srcPath.c_str(), destMedia.c_str(), FALSE)) {
-            return false;
+    const std::wstring type = InferLivelyWallpaperTypeFromFileName(srcBase);
+    bool isAbsoluteRef = false;
+    std::wstring manifestFileName = srcBase;
+    std::wstring mediaForThumb = JoinPathW(pkgDir, srcBase);
+
+    if (type == L"web") {
+        const std::wstring srcDir = ParentDirW(srcPath);
+        if (IsDedicatedHtmlBundleFolderSafe(srcDir) && CopyFolderContentsBoundedW(srcDir, pkgDir)) {
+            isAbsoluteRef = false;
+        } else {
+            // Do not orphan HTML files from shared/huge directories like Downloads/Desktop: point Lively directly.
+            isAbsoluteRef = true;
+            manifestFileName = srcPath;
+            mediaForThumb = srcPath;
+        }
+    } else {
+        if (!FileExistsW(mediaForThumb) || (srcSize > 0 && QueryFileSizeBytesW(mediaForThumb) != srcSize)) {
+            if (!CopyFileW(srcPath.c_str(), mediaForThumb.c_str(), FALSE)) {
+                return false;
+            }
         }
     }
 
     std::wstring thumbRel;
     std::wstring stillFrame;
-    if (EnsureLivelyStillFrameCachePath(destMedia, stillFrame) &&
+    if (EnsureLivelyStillFrameCachePath(mediaForThumb, stillFrame) &&
         !stillFrame.empty() && FileExistsW(stillFrame)) {
-        if (NormalizePathForCompareW(stillFrame) == NormalizePathForCompareW(destMedia)) {
+        if (!isAbsoluteRef && NormalizePathForCompareW(stillFrame) == NormalizePathForCompareW(mediaForThumb)) {
             thumbRel = srcBase;
         } else {
             const std::wstring destThumb = JoinPathW(pkgDir, L"thumb.png");
@@ -6834,9 +7951,8 @@ inline bool ImportMediaIntoLivelyLibrary(
     }
 
     const std::wstring title = srcStem.empty() ? srcBase : srcStem;
-    const std::wstring type = InferLivelyWallpaperTypeFromFileName(srcBase);
     const std::wstring infoPath = JoinPathW(pkgDir, L"LivelyInfo.json");
-    const std::string json = BuildLivelyInfoJsonUtf8(title, srcBase, type, thumbRel);
+    const std::string json = BuildLivelyInfoJsonUtf8(title, manifestFileName, type, thumbRel, isAbsoluteRef);
     if (!WriteFileBytesW(infoPath, json.data(), json.size())) {
         return false;
     }
@@ -7033,18 +8149,47 @@ inline bool CaptureLiveRainmeterLayout(
     const SetupEnvironmentInfo& env,
     const std::wstring& desktopName,
     int slotIndex,
-    std::wstring& outLayoutName) {
+    std::wstring& outLayoutName,
+    const std::wstring& desktopKey = L"") {
     if (env.rainmeterIniPath.empty() || !FileExistsW(env.rainmeterIniPath) || env.rainmeterLayoutsDir.empty()) {
         return false;
     }
     CreateDirectoryW(env.rainmeterLayoutsDir.c_str(), nullptr);
-    outLayoutName = SanitizeLayoutFolderName(desktopName, slotIndex + 1);
+    std::wstring baseName = SanitizeLayoutFolderName(desktopName, slotIndex + 1);
+    if (IsInternalManagedRainmeterLayoutName(baseName)) {
+        baseName = L"Custom_" + baseName;
+    }
+
+    auto resolveDest = [&]() -> std::wstring {
+        for (int attempt = 1; attempt <= 64; ++attempt) {
+            std::wstring cand = (attempt == 1) ? baseName : (baseName + L"_" + std::to_wstring(attempt));
+            if (IsInternalManagedRainmeterLayoutName(cand)) continue;
+            std::wstring candDir = JoinPathW(env.rainmeterLayoutsDir, cand);
+            std::wstring candIni = JoinPathW(candDir, L"Rainmeter.ini");
+            if (!FileExistsW(candIni)) {
+                return cand;
+            }
+            if (!desktopKey.empty()) {
+                std::wstring ownerFile = JoinPathW(candDir, L".scenedeck_owner");
+                if (FileExistsW(ownerFile) && TrimW(ReadTextFileAutoW(ownerFile)) == desktopKey) {
+                    return cand;
+                }
+            }
+        }
+        return baseName + L"_" + std::to_wstring(static_cast<unsigned long>(GetTickCount64() & 0xFFFFu));
+    };
+
+    outLayoutName = resolveDest();
     std::wstring destDir = JoinPathW(env.rainmeterLayoutsDir, outLayoutName);
     CreateDirectoryW(destDir.c_str(), nullptr);
     std::wstring destIni = JoinPathW(destDir, L"Rainmeter.ini");
     auto bytes = ReadFileBytesW(env.rainmeterIniPath);
     if (bytes.empty()) return false;
-    return WriteFileBytesW(destIni, bytes.data(), bytes.size());
+    if (!WriteFileBytesW(destIni, bytes.data(), bytes.size())) return false;
+    if (!desktopKey.empty()) {
+        WriteTextFileUtf8W(JoinPathW(destDir, L".scenedeck_owner"), desktopKey);
+    }
+    return true;
 }
 
 inline std::wstring GetBaselineRainmeterIniPath(const SetupEnvironmentInfo& env) {
@@ -7072,6 +8217,7 @@ struct ColorPatchTarget {
     std::wstring key;          // Variable or meter option key
     std::wstring origValue;    // Original raw value
     std::vector<std::wstring> dependentConfigs; // Other active configs sharing this file/target
+    std::vector<std::wstring> consumerSections; // Expanded Meter names if section is a MeterStyle
 };
 
 inline void ScanFilesInDirRecursive(
@@ -7313,15 +8459,23 @@ inline std::vector<ColorPatchTarget> DiscoverRainmeterColorTargets(
         ScanFilesInDirRecursive(resDir, L".ini", queueFiles, 0, 256);
         ScanFilesInDirRecursive(cfgDir, L".inc", queueFiles, 0, 256);
 
+        struct ParsedConfigFile {
+            std::wstring fp;
+            std::wstring txt;
+        };
+        std::vector<ParsedConfigFile> parsedFiles;
+        std::vector<RainmeterColorVarEntry> cfgColorVars;
         std::vector<std::pair<std::wstring, std::wstring>> cfgVars;
         std::vector<PendingImageRef> pendingImages;
+        std::unordered_map<std::wstring, std::vector<std::wstring>> styleConsumers;
+        const size_t cfgStartIdx = targets.size();
 
         auto recordTarget = [&](const std::wstring& fp, const std::wstring& sec,
                                 const std::wstring& key, const std::wstring& val) {
             std::wstring dedupeKey = ToLowerW(fp) + L"|" + ToLowerW(sec) + L"|" + ToLowerW(key);
             auto [it, inserted] = seenTargetIdx.emplace(dedupeKey, targets.size());
             if (inserted) {
-                targets.push_back(ColorPatchTarget{cfg, fp, sec, key, val, {}});
+                targets.push_back(ColorPatchTarget{cfg, fp, sec, key, val, {}, {}});
             } else {
                 auto& deps = targets[it->second].dependentConfigs;
                 if (targets[it->second].configName != cfg &&
@@ -7340,6 +8494,21 @@ inline std::vector<ColorPatchTarget> DiscoverRainmeterColorTargets(
 
             CollectAllIniVariables(ftxt, cfgVars);
 
+            // Track any [Meter...] sections inheriting a [Style...] section in this config tree
+            for (const auto& [stLow, meters] : ExtractMeterStyleConsumers(ftxt)) {
+                auto& dstList = styleConsumers[stLow];
+                for (const auto& m : meters) {
+                    bool dupM = false;
+                    for (const auto& exM : dstList) {
+                        if (ToLowerW(exM) == ToLowerW(m)) {
+                            dupM = true;
+                            break;
+                        }
+                    }
+                    if (!dupM) dstList.push_back(m);
+                }
+            }
+
             // Follow recursive @Include directives (up to queue cap 256)
             const std::wstring curDir = ParentDirW(fp);
             const size_t fnSlash = fp.find_last_of(L"\\/");
@@ -7356,6 +8525,18 @@ inline std::vector<ColorPatchTarget> DiscoverRainmeterColorTargets(
             auto entries = DetectColorVariableEntries(ftxt, varFilterCsv);
             for (const auto& e : entries) {
                 recordTarget(fp, e.section, e.key, e.value);
+                const std::wstring lowK = ToLowerW(e.key);
+                bool replaced = false;
+                for (auto& existing : cfgColorVars) {
+                    if (ToLowerW(existing.key) == lowK) {
+                        existing = e;
+                        replaced = true;
+                        break;
+                    }
+                }
+                if (!replaced) {
+                    cfgColorVars.push_back(e);
+                }
             }
 
             // 2. Direct hardcoded Meter/Style foreground colors + image refs
@@ -7366,6 +8547,18 @@ inline std::vector<ColorPatchTarget> DiscoverRainmeterColorTargets(
                 }
                 for (auto& imgRef : DetectImageMeterRefs(ftxt)) {
                     pendingImages.push_back(PendingImageRef{fp, std::move(imgRef)});
+                }
+            }
+
+            parsedFiles.push_back(ParsedConfigFile{fp, std::move(ftxt)});
+        }
+
+        // 2b. Variable-bound Meter/Style options (#ColorVar#), enabling [!SetOption] even when skins omit DynamicVariables=1
+        if (!cfgColorVars.empty()) {
+            for (const auto& pf : parsedFiles) {
+                auto varMeterTargets = DetectVariableBoundMeterColorTargets(pf.txt, cfgColorVars);
+                for (const auto& ve : varMeterTargets) {
+                    recordTarget(pf.fp, ve.section, ve.key, ve.value);
                 }
             }
         }
@@ -7384,11 +8577,27 @@ inline std::vector<ColorPatchTarget> DiscoverRainmeterColorTargets(
                 recordTarget(pImg.filePath, pImg.ref.section, L"__AL_COLORMATRIX__", L"__ABSENT__");
             }
         }
+
+        // Populate MeterStyle consumer section expansion on targets belonging to this config
+        for (size_t ti = cfgStartIdx; ti < targets.size(); ++ti) {
+            const std::wstring lowSec = ToLowerW(targets[ti].section);
+            if (lowSec == L"variables") continue;
+            auto scIt = styleConsumers.find(lowSec);
+            if (scIt != styleConsumers.end()) {
+                for (const auto& m : scIt->second) {
+                    targets[ti].consumerSections.push_back(m);
+                }
+            }
+        }
     }
     return targets;
 }
 
-inline bool SendRainmeterBangsFast(const std::wstring& exePath, const std::wstring& chainedBangs) {
+inline bool SendRainmeterBangsFast(
+    const std::wstring& exePath,
+    const std::wstring& chainedBangs,
+    DWORD* outCopyDataErr = nullptr) {
+    if (outCopyDataErr) *outCopyDataErr = 0;
     if (chainedBangs.empty()) return true;
     HWND hRm = FindWindowW(L"DummyRainWClass", nullptr);
     if (hRm) {
@@ -7401,9 +8610,10 @@ inline bool SendRainmeterBangsFast(const std::wstring& exePath, const std::wstri
                                 SMTO_ABORTIFHUNG | SMTO_BLOCK, 2000, &res)) {
             return true;
         }
+        if (outCopyDataErr) *outCopyDataErr = GetLastError();
     }
     if (!exePath.empty() && FileExistsW(exePath)) {
-        return RunProcessHiddenWait(exePath, chainedBangs, 3000);
+        return RunProcessHiddenWait(exePath, chainedBangs, 3000, nullptr, outCopyDataErr, nullptr, nullptr, {}, true);
     }
     return false;
 }
@@ -7417,7 +8627,9 @@ inline bool TryApplyRainmeterLayoutDiffFast(
     const std::set<std::wstring>& affectedConfigs,
     AppLogger* logger,
     int modifiedCount,
-    const wchar_t* layoutLabel) {
+    const wchar_t* layoutLabel,
+    bool* outHadActivationOrRefresh = nullptr) {
+    if (outHadActivationOrRefresh) *outHadActivationOrRefresh = false;
     if (!FindWindowW(L"DummyRainWClass", nullptr)) {
         return false;
     }
@@ -7464,7 +8676,21 @@ inline bool TryApplyRainmeterLayoutDiffFast(
         if (tgt.activeSlot <= 0) continue;
         const RainmeterLayoutSectionState* cur = findByLow(curSections, tgt.lowConfigName);
         if (!cur) {
-            return false;
+            // Allow activating newly seen skins with default options and integer/unspecified coordinates directly
+            if (!tgt.extraOptionsSig.empty() ||
+                (tgt.hasWindowX && !tgt.windowXIsInt) ||
+                (tgt.hasWindowY && !tgt.windowYIsInt)) {
+                return false;
+            }
+            std::wstring iniFile = ResolveRainmeterConfigIniFileName(env.rainmeterSkinsDir, tgt.configName, tgt.activeSlot);
+            if (iniFile.empty()) {
+                return false;
+            }
+            activateOps.push_back(ActivateOp{tgt.configName, std::move(iniFile)});
+            if (tgt.hasWindowX && tgt.hasWindowY) {
+                moveOps.push_back(MoveOp{tgt.configName, tgt.windowX, tgt.windowY});
+            }
+            continue;
         }
         if (tgt.extraOptionsSig != cur->extraOptionsSig) {
             return false;
@@ -7525,6 +8751,9 @@ inline bool TryApplyRainmeterLayoutDiffFast(
             return false;
         }
     }
+    if (outHadActivationOrRefresh) {
+        *outHadActivationOrRefresh = (!activateOps.empty() || !refreshConfigs.empty());
+    }
 
     if (logger) {
         std::wstring lbl = layoutLabel ? layoutLabel : L"layout";
@@ -7563,59 +8792,218 @@ public:
         path_ = iniPath;
         if (!iniPath.empty()) {
             const std::wstring dir = ParentDirW(iniPath);
-            origBackupPath_ = JoinPathW(dir, L"rainmeter_orig.ini");
             setupsPath_ = JoinPathW(dir, L"setups.ini");
             sessionStatePath_ = JoinPathW(dir, L"session_state.ini");
         }
     }
 
     const std::wstring& Path() const { return path_; }
+    const std::wstring& MigratedFromDir() const { return migratedFromDir_; }
+    size_t ProfileCount() const { return profiles_.size(); }
+    size_t PresetCount() const { return presets_.size(); }
 
     void Load() {
         profiles_.clear();
         presets_.clear();
-        origVars_.clear();
         sessionState_ = SessionApplyState{};
+        migratedFromDir_.clear();
+
         if (!path_.empty() && FileExistsW(path_)) {
             profiles_ = ParseProfilesIni(ReadTextFileAutoW(path_));
         }
         if (!setupsPath_.empty() && FileExistsW(setupsPath_)) {
             presets_ = ParseSavedSetupsIni(ReadTextFileAutoW(setupsPath_));
         }
-        if (!origBackupPath_.empty() && FileExistsW(origBackupPath_)) {
-            LoadOrigVars();
+
+        const bool needProfilesRecovery = !HasAnyConfiguredDesktopProfile(profiles_);
+        const bool needPresetsRecovery = presets_.empty();
+        std::wstring recoveredProfDir;
+        std::wstring recoveredSetupsDir;
+
+        if ((needProfilesRecovery || needPresetsRecovery) && !path_.empty()) {
+            RecoverFromBackupOrLegacyDirs(
+                needProfilesRecovery, needPresetsRecovery, recoveredProfDir, recoveredSetupsDir);
+            if (!recoveredProfDir.empty() && FileExistsW(path_)) {
+                auto loadedRecovered = ParseProfilesIni(ReadTextFileAutoW(path_));
+                if (HasAnyConfiguredDesktopProfile(loadedRecovered)) {
+                    profiles_ = std::move(loadedRecovered);
+                    migratedFromDir_ = recoveredProfDir;
+                }
+            }
+            if (!recoveredSetupsDir.empty() && !setupsPath_.empty() && FileExistsW(setupsPath_)) {
+                auto loadedSetups = ParseSavedSetupsIni(ReadTextFileAutoW(setupsPath_));
+                if (!loadedSetups.empty()) {
+                    presets_ = std::move(loadedSetups);
+                    if (migratedFromDir_.empty()) {
+                        migratedFromDir_ = recoveredSetupsDir;
+                    }
+                }
+            }
         }
+
         if (!sessionStatePath_.empty() && FileExistsW(sessionStatePath_)) {
             sessionState_ = ParseSessionStateIni(ReadTextFileAutoW(sessionStatePath_));
+        }
+
+        if (!path_.empty()) {
+            const std::wstring curDir = ParentDirW(path_);
+            const std::wstring newWp = JoinPathW(curDir, L"wallpapers");
+            const std::wstring newCache = JoinPathW(curDir, L"cache");
+
+            if (!recoveredProfDir.empty() &&
+                NormalizePathForCompareW(recoveredProfDir) != NormalizePathForCompareW(curDir)) {
+                const std::wstring oldWp = JoinPathW(recoveredProfDir, L"wallpapers");
+                const std::wstring oldCache = JoinPathW(recoveredProfDir, L"cache");
+                bool profChanged = false;
+                for (auto& p : profiles_) {
+                    if (RewritePathPrefixInsensitiveW(p.wallpaperTarget, oldWp, newWp)) profChanged = true;
+                    if (RewritePathPrefixInsensitiveW(p.wallpaperTarget, oldCache, newCache)) profChanged = true;
+                    if (RewritePathPrefixInsensitiveW(p.previewImagePath, oldWp, newWp)) profChanged = true;
+                    if (RewritePathPrefixInsensitiveW(p.previewImagePath, oldCache, newCache)) profChanged = true;
+                }
+                if (profChanged) {
+                    Save(true);
+                }
+            }
+
+            if (!recoveredSetupsDir.empty() &&
+                NormalizePathForCompareW(recoveredSetupsDir) != NormalizePathForCompareW(curDir)) {
+                const std::wstring oldWp = JoinPathW(recoveredSetupsDir, L"wallpapers");
+                const std::wstring oldCache = JoinPathW(recoveredSetupsDir, L"cache");
+                bool presetChanged = false;
+                for (auto& s : presets_) {
+                    if (RewritePathPrefixInsensitiveW(s.wallpaperTarget, oldWp, newWp)) presetChanged = true;
+                    if (RewritePathPrefixInsensitiveW(s.wallpaperTarget, oldCache, newCache)) presetChanged = true;
+                    if (RewritePathPrefixInsensitiveW(s.previewImagePath, oldWp, newWp)) presetChanged = true;
+                    if (RewritePathPrefixInsensitiveW(s.previewImagePath, oldCache, newCache)) presetChanged = true;
+                }
+                if (presetChanged) {
+                    SavePresets();
+                }
+            }
         }
     }
 
     const SessionApplyState& SessionState() const { return sessionState_; }
 
-    void SaveSessionState(RainmeterMode rmMode, bool wpOverridden) {
-        if (sessionState_.lastRmMode == rmMode && sessionState_.lastWpOverridden == wpOverridden) {
+    void RecordOriginalWallpaper(const std::wstring& desktopKey, const std::wstring& origPath) {
+        if (desktopKey.empty()) return;
+        for (const auto& [k, v] : sessionState_.originalWallpapers) {
+            if (k == desktopKey) {
+                return;  // Already captured pre-mod wallpaper for this desktop
+            }
+        }
+        sessionState_.originalWallpapers.emplace_back(desktopKey, origPath);
+        PersistSessionStateLocked();
+    }
+
+    bool RemoveOriginalWallpaper(const std::wstring& desktopKey, std::wstring& outOrigPath) {
+        outOrigPath.clear();
+        for (auto it = sessionState_.originalWallpapers.begin();
+             it != sessionState_.originalWallpapers.end(); ++it) {
+            if (it->first == desktopKey) {
+                outOrigPath = it->second;
+                sessionState_.originalWallpapers.erase(it);
+                PersistSessionStateLocked();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool HasAnySlideshowProfile() const {
+        for (const auto& p : profiles_) {
+            if (p.wallpaperKind == WallpaperKind::Slideshow) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void SaveSessionState(
+        RainmeterMode rmMode,
+        bool wpOverridden,
+        bool wasLayoutOverridden,
+        bool initialLivelyActive,
+        const std::wstring& initialLivelyTarget,
+        const std::vector<std::wstring>& activeAccentConfigs) {
+        if (sessionState_.lastRmMode == rmMode &&
+            sessionState_.lastWpOverridden == wpOverridden &&
+            sessionState_.wasLayoutOverridden == wasLayoutOverridden &&
+            sessionState_.initialLivelyActive == initialLivelyActive &&
+            sessionState_.initialLivelyTarget == initialLivelyTarget &&
+            sessionState_.activeAccentConfigs == activeAccentConfigs) {
             return;
         }
         sessionState_.lastRmMode = rmMode;
         sessionState_.lastWpOverridden = wpOverridden;
-        if (sessionStatePath_.empty()) return;
-        std::wstring parent = ParentDirW(sessionStatePath_);
-        if (!parent.empty()) CreateDirectoryW(parent.c_str(), nullptr);
-        WriteTextFileUtf8W(sessionStatePath_, SerializeSessionStateIni(sessionState_));
+        sessionState_.wasLayoutOverridden = wasLayoutOverridden;
+        sessionState_.initialLivelyActive = initialLivelyActive;
+        sessionState_.initialLivelyTarget = initialLivelyTarget;
+        sessionState_.activeAccentConfigs = activeAccentConfigs;
+        PersistSessionStateLocked();
     }
 
-    void Save() const {
+    void ClearSessionState() {
+        sessionState_ = SessionApplyState{};
+        if (!sessionStatePath_.empty() && FileExistsW(sessionStatePath_)) {
+            DeleteFileW(sessionStatePath_.c_str());
+        }
+    }
+
+    void Save(bool mirrorBackup = true) const {
         if (path_.empty()) return;
         std::wstring parent = ParentDirW(path_);
-        if (!parent.empty()) CreateDirectoryW(parent.c_str(), nullptr);
-        WriteTextFileUtf8W(path_, SerializeProfilesIni(profiles_));
+        if (!parent.empty()) CreateDirectoryRecursiveW(parent);
+        const std::wstring serialized = SerializeProfilesIni(profiles_);
+        WriteTextFileUtf8W(path_, serialized);
+        if (mirrorBackup) {
+            const std::wstring bkDir = GetUserBackupDir();
+            if (!bkDir.empty() && NormalizePathForCompareW(bkDir) != NormalizePathForCompareW(parent)) {
+                if (CreateDirectoryRecursiveW(bkDir)) {
+                    WriteTextFileUtf8W(JoinPathW(bkDir, L"profiles.ini"), serialized);
+                }
+            }
+        }
     }
 
-    void SavePresets() const {
+    void SavePresets(bool mirrorBackup = true) const {
         if (setupsPath_.empty()) return;
         std::wstring parent = ParentDirW(setupsPath_);
-        if (!parent.empty()) CreateDirectoryW(parent.c_str(), nullptr);
-        WriteTextFileUtf8W(setupsPath_, SerializeSavedSetupsIni(presets_));
+        if (!parent.empty()) CreateDirectoryRecursiveW(parent);
+        const std::wstring serialized = SerializeSavedSetupsIni(presets_);
+        WriteTextFileUtf8W(setupsPath_, serialized);
+        if (mirrorBackup) {
+            const std::wstring bkDir = GetUserBackupDir();
+            if (!bkDir.empty() && NormalizePathForCompareW(bkDir) != NormalizePathForCompareW(parent)) {
+                if (CreateDirectoryRecursiveW(bkDir)) {
+                    WriteTextFileUtf8W(JoinPathW(bkDir, L"setups.ini"), serialized);
+                }
+            }
+        }
+    }
+
+    bool ReconcileLiveDesktops(const std::vector<DesktopSnapshot>& liveDesktops) {
+        std::vector<std::pair<std::wstring, std::wstring>> remaps;
+        if (!ReconcileDesktopProfilesWithLiveSlots(profiles_, liveDesktops, &remaps)) {
+            return false;
+        }
+        if (!remaps.empty()) {
+            bool stateChanged = false;
+            for (const auto& [oldKey, newKey] : remaps) {
+                for (auto& [origKey, origWp] : sessionState_.originalWallpapers) {
+                    if (origKey == oldKey) {
+                        origKey = newKey;
+                        stateChanged = true;
+                    }
+                }
+            }
+            if (stateChanged) {
+                PersistSessionStateLocked();
+            }
+        }
+        Save(true);
+        return true;
     }
 
     const std::vector<SavedSetupPreset>& Presets() const { return presets_; }
@@ -7730,66 +9118,183 @@ public:
         }
     }
 
-    // Remembers original Rainmeter variable/meter color before overriding it cleanly.
-    std::wstring RecordOrGetOriginalVar(
-        const std::wstring& filePath,
-        const std::wstring& section,
-        const std::wstring& key,
-        const std::wstring& currentVal) {
-        std::wstring mapKey = ToLowerW(filePath) + L"|" + ToLowerW(section) + L"|" + ToLowerW(key);
-        auto it = origVars_.find(mapKey);
-        if (it != origVars_.end()) {
-            return it->second;
+private:
+    static void CopyTreeNonDestructive(
+        const std::wstring& srcDir,
+        const std::wstring& dstDir,
+        int depth,
+        size_t& copiedBudget) {
+        if (depth > 6 || copiedBudget == 0 || srcDir.empty() || dstDir.empty() || !DirExistsW(srcDir)) {
+            return;
         }
-        // Check legacy 2-part key if migrating from earlier rainmeter_orig.ini
-        if (ToLowerW(section) == L"variables") {
-            std::wstring legacyKey = ToLowerW(filePath) + L"|" + ToLowerW(key);
-            auto legIt = origVars_.find(legacyKey);
-            if (legIt != origVars_.end()) {
-                return legIt->second;
+        DWORD dirAttr = GetFileAttributesW(srcDir.c_str());
+        if (dirAttr == INVALID_FILE_ATTRIBUTES || (dirAttr & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+            return;
+        }
+        if (!CreateDirectoryRecursiveW(dstDir)) {
+            return;
+        }
+        WIN32_FIND_DATAW fd{};
+        HANDLE hFind = FindFirstFileW(JoinPathW(srcDir, L"*").c_str(), &fd);
+        if (hFind == INVALID_HANDLE_VALUE) return;
+        do {
+            if (copiedBudget == 0) break;
+            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) continue;
+            const std::wstring srcItem = JoinPathW(srcDir, fd.cFileName);
+            const std::wstring dstItem = JoinPathW(dstDir, fd.cFileName);
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                CopyTreeNonDestructive(srcItem, dstItem, depth + 1, copiedBudget);
+            } else {
+                if (!FileExistsW(dstItem) && CopyFileW(srcItem.c_str(), dstItem.c_str(), TRUE)) {
+                    --copiedBudget;
+                }
+            }
+        } while (FindNextFileW(hFind, &fd));
+        FindClose(hFind);
+    }
+
+    static std::wstring GetUserBackupDir() {
+        const std::wstring localApp = GetEnvW(L"LOCALAPPDATA");
+        if (localApp.empty()) return L"";
+        return JoinPathW(JoinPathW(localApp, L"SceneDeck"), L"backup");
+    }
+
+    static bool QueryFileWriteTimeW(const std::wstring& filePath, FILETIME& outFt) {
+        outFt = FILETIME{};
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (filePath.empty() || !GetFileAttributesExW(filePath.c_str(), GetFileExInfoStandard, &fad)) {
+            return false;
+        }
+        if ((fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            return false;
+        }
+        outFt = fad.ftLastWriteTime;
+        return true;
+    }
+
+    std::vector<std::wstring> BuildRecoveryCandidateDirs(const std::wstring& curDir) const {
+        std::vector<std::wstring> dirs;
+        auto pushUnique = [&](const std::wstring& d) {
+            if (d.empty() || !DirExistsW(d)) return;
+            const std::wstring nd = NormalizePathForCompareW(d);
+            if (nd == NormalizePathForCompareW(curDir)) return;
+            for (const auto& ex : dirs) {
+                if (NormalizePathForCompareW(ex) == nd) return;
+            }
+            dirs.push_back(d);
+        };
+
+        const std::wstring localApp = GetEnvW(L"LOCALAPPDATA");
+        if (!localApp.empty()) {
+            pushUnique(JoinPathW(JoinPathW(localApp, L"SceneDeck"), L"backup"));
+            pushUnique(JoinPathW(localApp, L"SceneDeck"));
+            pushUnique(JoinPathW(localApp, L"ActivitiesLayer"));
+        }
+
+        // Also check sibling Windhawk storage directories (e.g. local@scenedeck, activities-layer)
+        const std::wstring modFolder = ParentDirW(curDir);
+        const std::wstring modsWritableRoot = ParentDirW(modFolder);
+        const std::wstring sidLeaf = ExtractPathBaseNameW(curDir);
+        if (!modsWritableRoot.empty() && DirExistsW(modsWritableRoot)) {
+            const wchar_t* modIds[] = {
+                L"scenedeck", L"local@scenedeck", L"activities-layer", L"local@activities-layer"};
+            for (const wchar_t* mid : modIds) {
+                const std::wstring mDir = JoinPathW(modsWritableRoot, mid);
+                if (!DirExistsW(mDir)) continue;
+                if (!sidLeaf.empty()) {
+                    pushUnique(JoinPathW(mDir, sidLeaf));
+                }
+                pushUnique(mDir);
             }
         }
-        origVars_[mapKey] = currentVal;
-        SaveOrigVars();
-        return currentVal;
+        return dirs;
     }
 
-    const std::unordered_map<std::wstring, std::wstring>& OriginalVars() const { return origVars_; }
+    void RecoverFromBackupOrLegacyDirs(
+        bool recoverProfiles,
+        bool recoverPresets,
+        std::wstring& outProfSourceDir,
+        std::wstring& outPresetsSourceDir) {
+        outProfSourceDir.clear();
+        outPresetsSourceDir.clear();
+        const std::wstring curDir = ParentDirW(path_);
+        if (curDir.empty()) return;
 
-private:
-    void LoadOrigVars() {
-        std::wstring txt = ReadTextFileAutoW(origBackupPath_);
-        std::wstringstream ss(txt);
-        std::wstring line;
-        while (std::getline(ss, line)) {
-            std::wstring t = TrimW(line);
-            if (t.empty() || t[0] == L'#') continue;
-            size_t eq = t.find(L'=');
-            if (eq == std::wstring::npos) continue;
-            std::wstring k = TrimW(t.substr(0, eq));
-            std::wstring v = UnescapeIniValue(TrimW(t.substr(eq + 1)));
-            if (!k.empty()) origVars_[k] = v;
+        const auto candidates = BuildRecoveryCandidateDirs(curDir);
+        if (candidates.empty()) return;
+
+        if (recoverProfiles) {
+            FILETIME bestFt{};
+            size_t bestCount = 0;
+            std::wstring bestDir;
+            for (const auto& cand : candidates) {
+                const std::wstring profFile = JoinPathW(cand, L"profiles.ini");
+                FILETIME ft{};
+                if (!QueryFileWriteTimeW(profFile, ft)) continue;
+                auto parsed = ParseProfilesIni(ReadTextFileAutoW(profFile));
+                if (!HasAnyConfiguredDesktopProfile(parsed)) continue;
+                const LONG cmp = bestDir.empty() ? 1 : CompareFileTime(&ft, &bestFt);
+                if (cmp > 0 || (cmp == 0 && parsed.size() > bestCount)) {
+                    bestFt = ft;
+                    bestCount = parsed.size();
+                    bestDir = cand;
+                }
+            }
+            if (!bestDir.empty() && CreateDirectoryRecursiveW(curDir)) {
+                const std::wstring srcProf = JoinPathW(bestDir, L"profiles.ini");
+                if (CopyFileW(srcProf.c_str(), path_.c_str(), FALSE)) {
+                    outProfSourceDir = bestDir;
+                    size_t copyBudget = 1024;
+                    CopyTreeNonDestructive(JoinPathW(bestDir, L"wallpapers"), JoinPathW(curDir, L"wallpapers"), 0, copyBudget);
+                    CopyTreeNonDestructive(JoinPathW(bestDir, L"cache"), JoinPathW(curDir, L"cache"), 0, copyBudget);
+                }
+            }
+        }
+
+        if (recoverPresets && !setupsPath_.empty()) {
+            FILETIME bestFt{};
+            size_t bestCount = 0;
+            std::wstring bestDir;
+            for (const auto& cand : candidates) {
+                const std::wstring setupFile = JoinPathW(cand, L"setups.ini");
+                FILETIME ft{};
+                if (!QueryFileWriteTimeW(setupFile, ft)) continue;
+                auto parsed = ParseSavedSetupsIni(ReadTextFileAutoW(setupFile));
+                if (parsed.empty()) continue;
+                const LONG cmp = bestDir.empty() ? 1 : CompareFileTime(&ft, &bestFt);
+                if (cmp > 0 || (cmp == 0 && parsed.size() > bestCount)) {
+                    bestFt = ft;
+                    bestCount = parsed.size();
+                    bestDir = cand;
+                }
+            }
+            if (!bestDir.empty() && CreateDirectoryRecursiveW(curDir)) {
+                const std::wstring srcSetups = JoinPathW(bestDir, L"setups.ini");
+                if (CopyFileW(srcSetups.c_str(), setupsPath_.c_str(), FALSE)) {
+                    outPresetsSourceDir = bestDir;
+                    size_t copyBudget = 1024;
+                    CopyTreeNonDestructive(JoinPathW(bestDir, L"wallpapers"), JoinPathW(curDir, L"wallpapers"), 0, copyBudget);
+                    CopyTreeNonDestructive(JoinPathW(bestDir, L"cache"), JoinPathW(curDir, L"cache"), 0, copyBudget);
+                }
+            }
         }
     }
 
-    void SaveOrigVars() const {
-        if (origBackupPath_.empty()) return;
-        std::wstringstream ss;
-        ss << L"# Rainmeter original color backup\n";
-        for (const auto& kv : origVars_) {
-            ss << kv.first << L"=" << EscapeIniValue(kv.second) << L"\n";
-        }
-        WriteTextFileUtf8W(origBackupPath_, ss.str());
+    void PersistSessionStateLocked() const {
+        if (sessionStatePath_.empty()) return;
+        std::wstring parent = ParentDirW(sessionStatePath_);
+        if (!parent.empty()) CreateDirectoryRecursiveW(parent);
+        WriteTextFileUtf8W(sessionStatePath_, SerializeSessionStateIni(sessionState_));
     }
 
     std::wstring path_;
     std::wstring setupsPath_;
-    std::wstring origBackupPath_;
     std::wstring sessionStatePath_;
+    std::wstring migratedFromDir_;
     SessionApplyState sessionState_{};
     std::vector<DesktopProfile> profiles_;
     std::vector<SavedSetupPreset> presets_;
-    std::unordered_map<std::wstring, std::wstring> origVars_;
 };
 
 struct SetupApplyTask {
@@ -7799,7 +9304,7 @@ struct SetupApplyTask {
 };
 
 // Serialized latest-wins background worker applying Lively Wallpaper, Rainmeter Layouts,
-// and per-desktop Rainmeter color variables without stalling UI animation frames.
+// and in-memory Rainmeter accents without modifying skin files on disk.
 class SetupApplyWorker {
 public:
     ~SetupApplyWorker() { Stop(); }
@@ -7822,12 +9327,14 @@ public:
             hasPending_ = false;
             lastRainmeterSig_.clear();
             lastWallpaperSig_.clear();
+            lastFullLoadLayoutTime_ = {};
             wasAccentOverridden_ = false;
             wasLayoutOverridden_ = false;
             lastWallpaperOverridden_ = false;
             initialLivelyActive_ = false;
             initialLivelyTarget_.clear();
             currentLivelyTarget_.clear();
+            activeAccentConfigs_.clear();
             baselineCaptured_ = false;
             everOverrodeWallpaper_ = false;
             startupDiscovered_ = vdComReady;
@@ -7849,16 +9356,18 @@ public:
         std::lock_guard<std::mutex> lk(mu_);
         std::lock_guard<std::mutex> plk(playerMu_);
         if (startupDiscovered_) {
-            return wasLayoutOverridden_ && (initialDesktopMode == RainmeterMode::Inherit);
+            return (wasLayoutOverridden_ || !activeAccentConfigs_.empty()) &&
+                   (initialDesktopMode == RainmeterMode::Inherit);
         }
         startupDiscovered_ = true;
         InitStartupBaselineLocked(initialDesktopMode, initialDesktopHasWpOverride);
-        return wasLayoutOverridden_ && (initialDesktopMode == RainmeterMode::Inherit);
+        return (wasLayoutOverridden_ || !activeAccentConfigs_.empty()) &&
+               (initialDesktopMode == RainmeterMode::Inherit);
     }
 
     bool NeedsInitialInheritBaselineRestore() const {
         std::lock_guard<std::mutex> lk(mu_);
-        return startupDiscovered_ && wasLayoutOverridden_;
+        return startupDiscovered_ && (wasLayoutOverridden_ || !activeAccentConfigs_.empty());
     }
 
     void SanitizeActiveLivelyPlayers() {
@@ -7866,18 +9375,79 @@ public:
         SanitizeAllDesktopLivelyPlayers();
     }
 
-    void Stop() {
+    void RequestSanitize() {
+        sanitizeRequested_.store(true);
+        cv_.notify_one();
+    }
+
+    // Synchronously restores Rainmeter accents, baseline Rainmeter layout, and Lively state before mod unload.
+    void RevertBaselineForUnload() {
+        StopWorkerThreadOnly();
+
+        SetupEnvironmentInfo env;
+        std::vector<std::wstring> accentConfigs;
+        bool restoreLayout = false;
+        bool restoreLively = false;
+        bool hasInitLively = false;
+        std::wstring initLivelyTarget;
         {
             std::lock_guard<std::mutex> lk(mu_);
-            stopping_ = true;
-            cv_.notify_all();
+            std::lock_guard<std::mutex> plk(playerMu_);
+            env = env_;
+            accentConfigs = activeAccentConfigs_;
+            activeAccentConfigs_.clear();
+            restoreLayout = wasLayoutOverridden_;
+            wasLayoutOverridden_ = false;
+            wasAccentOverridden_ = false;
+            restoreLively = lastWallpaperOverridden_ || everOverrodeWallpaper_;
+            lastWallpaperOverridden_ = false;
+            hasInitLively = initialLivelyActive_ && !initialLivelyTarget_.empty();
+            initLivelyTarget = initialLivelyTarget_;
         }
-        if (worker_.joinable()) {
-            worker_.join();
+
+        if (!env.rainmeterExePath.empty()) {
+            const bool rmAlive = (FindWindowW(L"DummyRainWClass", nullptr) != nullptr);
+            const std::wstring baselineIni = GetBaselineRainmeterIniPath(env);
+            if (rmAlive) {
+                if (!accentConfigs.empty()) {
+                    RefreshRainmeterConfigList(env.rainmeterExePath, accentConfigs);
+                }
+                if (restoreLayout && !baselineIni.empty() && FileExistsW(baselineIni)) {
+                    std::set<std::wstring> emptyAffected;
+                    if (!TryApplyRainmeterLayoutDiffFast(
+                            env, baselineIni, false, emptyAffected, logger_, 0, L"SD_Baseline (unload)")) {
+                        SendRainmeterBangsFast(env.rainmeterExePath, L"[!LoadLayout \"SD_Baseline\"]");
+                    }
+                } else if (restoreLayout) {
+                    std::set<std::wstring> emptyAffected;
+                    if (!TryApplyRainmeterLayoutDiffFast(
+                            env, L"", true, emptyAffected, logger_, 0, L"SD_Blank (unload)")) {
+                        if (EnsureBlankRainmeterLayout(env)) {
+                            SendRainmeterBangsFast(env.rainmeterExePath, L"[!LoadLayout \"SD_Blank\"]");
+                        }
+                    }
+                }
+            }
         }
+
+        if (restoreLively) {
+            const wchar_t* livelyProcNames[] = {L"Lively.exe", L"livelywpf.exe"};
+            const bool livelyAlive = !FindRunningProcessExePath(livelyProcNames, 2).empty();
+            if (hasInitLively && livelyAlive && IsLivelyTargetValidOnDisk(initLivelyTarget)) {
+                std::lock_guard<std::mutex> plk(playerMu_);
+                RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+                SetLivelyTargetFast(env, initLivelyTarget, logger_, {});
+            } else {
+                std::lock_guard<std::mutex> plk(playerMu_);
+                RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+            }
+        }
+    }
+
+    void Stop() {
+        StopWorkerThreadOnly();
         std::lock_guard<std::mutex> plk(playerMu_);
-        RestoreAllTransientCloakedWindows(cloakedTransientHwnds_, true);
-        RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_);
+        RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
     }
 
     void RefreshEnvironment(SetupEnvironmentInfo env) {
@@ -7886,10 +9456,13 @@ public:
         invalidateCache_.store(true);
     }
 
-    // Synchronous UI-thread pre-switch guard: hides previous Lively player and flushes DWM
-    // before Windows switches virtual desktops so the previous animated frame never flashes.
-    void PrepareForWallpaperSwitch(const DesktopProfile& nextProf, bool syncFlush = false) {
-        std::lock_guard<std::mutex> plk(playerMu_);
+    // Fast non-blocking pre-switch guard: hides existing desktop-hosted Lively players asynchronously
+    // before switching desktops without blocking the UI thread on locks, EnumWindows, or DwmFlush().
+    void PrepareForWallpaperSwitch(const DesktopProfile& nextProf, bool /*syncFlush*/ = false) {
+        std::unique_lock<std::mutex> plk(playerMu_, std::try_to_lock);
+        if (!plk.owns_lock()) {
+            return;
+        }
         if (nextProf.wallpaperKind == WallpaperKind::Lively &&
             !nextProf.wallpaperTarget.empty() &&
             !currentLivelyTarget_.empty() &&
@@ -7903,7 +9476,22 @@ public:
             AreLivelyTargetsEquivalent(initialLivelyTarget_, currentLivelyTarget_)) {
             return;
         }
-        HideLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_, syncFlush);
+        HideLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+    }
+
+    // Restores Lively players if SwitchToDesktop failed after PrepareForWallpaperSwitch hid them.
+    void RollbackPreparedWallpaperHide() {
+        std::unique_lock<std::mutex> plk(playerMu_, std::try_to_lock);
+        if (!plk.owns_lock()) {
+            RequestSanitize();
+            return;
+        }
+        for (HWND hw : hiddenLivelyHwnds_) {
+            if (hw && IsWindow(hw) && HasDesktopHostAncestor(hw) && !IsWindowVisible(hw)) {
+                ShowWindowAsync(hw, SW_SHOWNOACTIVATE);
+            }
+        }
+        hiddenLivelyHwnds_.clear();
     }
 
     void Enqueue(SetupApplyTask task) {
@@ -7914,22 +9502,44 @@ public:
     }
 
 private:
-    struct CloakedTransientWindow {
-        HWND hwnd = nullptr;
-        LONG_PTR origExStyle = 0;
-        bool addedLayered = false;
-    };
+
+    void StopWorkerThreadOnly() {
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            stopping_ = true;
+            cv_.notify_all();
+        }
+        if (worker_.joinable()) {
+            worker_.join();
+        }
+    }
+
+    bool SleepInterruptible(DWORD ms, bool abortOnNewPending) const {
+        std::unique_lock<std::mutex> lk(mu_);
+        return cv_.wait_for(lk, std::chrono::milliseconds(ms), [&]() {
+            return stopping_ || (abortOnNewPending && hasPending_);
+        });
+    }
+
+    bool IsAbortRequested(bool checkPending = true) const {
+        std::lock_guard<std::mutex> lk(mu_);
+        return stopping_ || (checkPending && hasPending_);
+    }
 
     void InitStartupBaselineLocked(RainmeterMode initialDesktopMode, bool initialDesktopHasWpOverride) {
         const SessionApplyState prevState = store_ ? store_->SessionState() : SessionApplyState{};
         const std::wstring baselineIni = GetBaselineRainmeterIniPath(env_);
         const bool hasBaselineFile = !baselineIni.empty() && FileExistsW(baselineIni);
 
+        activeAccentConfigs_ = prevState.activeAccentConfigs;
+        wasAccentOverridden_ = !activeAccentConfigs_.empty();
+
         if (initialDesktopMode != RainmeterMode::Inherit) {
             wasLayoutOverridden_ = true;
-        } else if (prevState.lastRmMode != RainmeterMode::Inherit) {
-            // Previous Windows session ended on a custom Layout/Clear desktop; Rainmeter.ini on disk
-            // currently holds that custom desktop's skins, so NEVER overwrite SD_Baseline with it!
+            if (!hasBaselineFile && !env_.rainmeterIniPath.empty() && !prevState.wasLayoutOverridden) {
+                CaptureBaselineRainmeterLayout(env_);
+            }
+        } else if (prevState.wasLayoutOverridden || prevState.lastRmMode != RainmeterMode::Inherit) {
             wasLayoutOverridden_ = true;
         } else {
             wasLayoutOverridden_ = false;
@@ -7952,8 +9562,12 @@ private:
                 currentLivelyTarget_ = curLively.targetPath;
                 baselineCaptured_ = true;
             }
+        } else if (prevState.initialLivelyActive && !prevState.initialLivelyTarget.empty()) {
+            initialLivelyActive_ = true;
+            initialLivelyTarget_ = prevState.initialLivelyTarget;
         }
     }
+
     static std::wstring FileBaseNameLowerW(const std::wstring& path) {
         std::wstring norm = NormalizePathForCompareW(path);
         size_t sl = norm.find_last_of(L'\\');
@@ -8008,7 +9622,7 @@ private:
         bool usedShell = false;
         bool timedOut = false;
         bool ok = RunProcessHiddenWait(
-            cliExe, args, timeoutMs, &exitCode, &win32Err, &usedShell, &timedOut, std::move(onPollTick));
+            cliExe, args, timeoutMs, &exitCode, &win32Err, &usedShell, &timedOut, std::move(onPollTick), true);
         if (outTimedOut) *outTimedOut = timedOut;
         if (logger) {
             wchar_t logBuf[256]{};
@@ -8021,7 +9635,7 @@ private:
                 timedOut ? 1 : 0,
                 static_cast<unsigned long>(exitCode),
                 static_cast<unsigned long>(win32Err));
-            logger->Write((ok || timedOut) ? L"INFO" : L"WARN", logBuf);
+            logger->Write(ok ? L"INFO" : L"WARN", logBuf);
         }
         return ok;
     }
@@ -8030,8 +9644,7 @@ private:
         if (env.livelyHasRealCli && !env.livelyCuPath.empty() && FileExistsW(env.livelyCuPath)) {
             return env.livelyCuPath;
         }
-        // Only try standalone desktop Lively.exe once if NOT Store-sandboxed AppX!
-        // Never invoke WindowsApps\lively.exe (Store GUI) in a blocking retry loop.
+        // Only try standalone desktop Lively.exe once if NOT Store-sandboxed AppX.
         if (!env.livelyStorePackaged && !env.livelyExePath.empty() &&
             !PathContainsInsensitive(env.livelyExePath, L"\\windowsapps\\") &&
             FileExistsW(env.livelyExePath)) {
@@ -8055,19 +9668,25 @@ private:
         return false;
     }
 
-    static bool IsDirectDesktopWallpaperPlayer(HWND hw, bool allowTransientTopLevel = false) {
+    static bool IsWindowResponsiveQuick(HWND hw, DWORD timeoutMs = 20) {
         if (!hw || !IsWindow(hw)) return false;
+        DWORD_PTR res = 0;
+        return SendMessageTimeoutW(
+                   hw, WM_NULL, 0, 0,
+                   SMTO_ABORTIFHUNG | SMTO_BLOCK, timeoutMs, &res) != 0;
+    }
+
+    static bool IsDirectDesktopWallpaperPlayer(HWND hw) {
+        if (!hw || !IsWindow(hw)) return false;
+        if (!HasDesktopHostAncestor(hw)) {
+            return false;
+        }
         wchar_t cls[128]{};
         GetClassNameW(hw, cls, 128);
         if (_wcsicmp(cls, L"SHELLDLL_DefView") == 0 ||
             _wcsicmp(cls, L"SysListView32") == 0 ||
             _wcsicmp(cls, L"WorkerW") == 0 ||
             _wcsicmp(cls, L"Progman") == 0) {
-            return false;
-        }
-
-        const bool desktopHosted = HasDesktopHostAncestor(hw);
-        if (!desktopHosted && !allowTransientTopLevel) {
             return false;
         }
 
@@ -8102,71 +9721,39 @@ private:
             lowExe.ends_with(L"\\mpv.exe") ||
             lowExe.ends_with(L"\\ffplay.exe");
         const bool isHostedRenderer =
-            desktopHosted &&
-            (lowExe.ends_with(L"\\msedgewebview2.exe") ||
-             lowExe.find(L"cefsharp") != std::wstring::npos ||
-             lowExe.ends_with(L"\\vlc.exe"));
-        if (!isLivelyHost && !isMediaPlayer && !isHostedRenderer &&
-            lowExe.find(L"lively") == std::wstring::npos) {
-            return false;
-        }
+            lowExe.ends_with(L"\\msedgewebview2.exe") ||
+            lowExe.find(L"cefsharp") != std::wstring::npos ||
+            lowExe.ends_with(L"\\vlc.exe");
 
-        if (desktopHosted) {
-            return true;
-        }
-
-        LONG_PTR style = GetWindowLongPtrW(hw, GWL_STYLE);
-        LONG_PTR exStyle = GetWindowLongPtrW(hw, GWL_EXSTYLE);
-        if ((style & WS_CHILD) != 0) return false;
-        HWND gaParent = GetAncestor(hw, GA_PARENT);
-        if (gaParent && gaParent != GetDesktopWindow()) return false;
-
-        wchar_t titleBuf[64]{};
-        GetWindowTextW(hw, titleBuf, 64);
-        const std::wstring lowCls = ToLowerW(cls);
-        const std::wstring lowTitle = ToLowerW(TrimW(titleBuf));
-
-        if (lowTitle == L"form1" &&
-            (lowCls.rfind(L"windowsforms10.", 0) == 0 || lowExe.find(L"lively") != std::wstring::npos)) {
-            return true;
-        }
-        if (lowExe.ends_with(L"\\lively.exe") || lowExe.ends_with(L"\\livelywpf.exe")) {
-            return ((exStyle & WS_EX_TOOLWINDOW) != 0) &&
-                   (lowTitle.empty() || lowTitle == L"form1") &&
-                   ((style & WS_CAPTION) == 0 || lowCls.rfind(L"windowsforms10.", 0) == 0);
-        }
-        return (style & WS_CAPTION) == 0;
+        return isLivelyHost || isMediaPlayer || isHostedRenderer ||
+               (lowExe.find(L"lively") != std::wstring::npos);
     }
 
-    static void CollectDirectLivelyPlayerWindows(
-        std::vector<HWND>& outPlayers,
-        bool includeTransientTopLevel = false) {
-        outPlayers.clear();
-        struct EnumCtx {
-            std::vector<HWND>* list;
-            bool includeTopLevel;
-        } ctx{&outPlayers, includeTransientTopLevel};
+    struct LivelyPlayerEnumCtx {
+        std::vector<HWND>* list;
+    };
 
-        auto visitProc = [](HWND child, LPARAM lp) -> BOOL {
-            auto* c = reinterpret_cast<EnumCtx*>(lp);
-            if (IsDirectDesktopWallpaperPlayer(child, c->includeTopLevel)) {
-                if (std::find(c->list->begin(), c->list->end(), child) == c->list->end()) {
-                    c->list->push_back(child);
-                }
+    static BOOL CALLBACK VisitLivelyPlayerProc(HWND child, LPARAM lp) {
+        auto* c = reinterpret_cast<LivelyPlayerEnumCtx*>(lp);
+        if (IsDirectDesktopWallpaperPlayer(child)) {
+            if (std::find(c->list->begin(), c->list->end(), child) == c->list->end()) {
+                c->list->push_back(child);
             }
-            return TRUE;
-        };
+        }
+        return TRUE;
+    }
+
+    static void CollectDirectLivelyPlayerWindows(std::vector<HWND>& outPlayers) {
+        outPlayers.clear();
+        LivelyPlayerEnumCtx ctx{&outPlayers};
 
         // Win11 24H2 places desktop WorkerW as a child of Progman; earlier builds place WorkerW top-level.
         if (HWND progman = FindWindowW(L"Progman", nullptr)) {
-            EnumChildWindows(progman, visitProc, reinterpret_cast<LPARAM>(&ctx));
+            EnumChildWindows(progman, &SetupApplyWorker::VisitLivelyPlayerProc, reinterpret_cast<LPARAM>(&ctx));
         }
         HWND ww = nullptr;
         while ((ww = FindWindowExW(nullptr, ww, L"WorkerW", nullptr)) != nullptr) {
-            EnumChildWindows(ww, visitProc, reinterpret_cast<LPARAM>(&ctx));
-        }
-        if (includeTransientTopLevel) {
-            EnumWindows(visitProc, reinterpret_cast<LPARAM>(&ctx));
+            EnumChildWindows(ww, &SetupApplyWorker::VisitLivelyPlayerProc, reinterpret_cast<LPARAM>(&ctx));
         }
     }
 
@@ -8182,12 +9769,12 @@ private:
             return true;
         }
         std::vector<HWND> live;
-        CollectDirectLivelyPlayerWindows(live, false);
+        CollectDirectLivelyPlayerWindows(live);
         return !live.empty();
     }
 
     static void SanitizeLivelyDesktopPlayerWindow(HWND hw) {
-        if (!hw || !IsWindow(hw) || !HasDesktopHostAncestor(hw)) {
+        if (!hw || !IsWindow(hw) || !HasDesktopHostAncestor(hw) || !IsWindowResponsiveQuick(hw, 20)) {
             return;
         }
         constexpr LONG_PTR kFrameStyleMask =
@@ -8234,7 +9821,7 @@ private:
                         desired.left, desired.top,
                         desired.right - desired.left,
                         desired.bottom - desired.top,
-                        SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                        SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_ASYNCWINDOWPOS);
                     return;
                 }
             }
@@ -8242,14 +9829,15 @@ private:
         if (styleChanged || exStyleChanged) {
             SetWindowPos(
                 hw, nullptr, 0, 0, 0, 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_ASYNCWINDOWPOS);
         }
     }
 
     static void SanitizeAllDesktopLivelyPlayers() {
         std::vector<HWND> players;
-        CollectDirectLivelyPlayerWindows(players, false);
-        // Pass 1: outer hosts (parent is Progman/WorkerW)
+        CollectDirectLivelyPlayerWindows(players);
+        // Restrict strictly to outer player hosts parented directly under Progman/WorkerW
+        // so inner GPU/Chromium/mpv sub-windows are never mutated.
         for (HWND hw : players) {
             HWND parent = GetAncestor(hw, GA_PARENT);
             if (parent) {
@@ -8260,89 +9848,21 @@ private:
                 }
             }
         }
-        // Pass 2: inner players nested inside Form1 / wrapper hosts
-        for (HWND hw : players) {
-            SanitizeLivelyDesktopPlayerWindow(hw);
-        }
     }
 
-    static void HideLivelyWorkerWPlayers(
-        std::vector<HWND>& hiddenOut,
-        std::vector<CloakedTransientWindow>& cloakedOut,
-        bool syncFlush = false) {
+    static void HideLivelyWorkerWPlayers(std::vector<HWND>& hiddenOut) {
         std::vector<HWND> players;
-        CollectDirectLivelyPlayerWindows(players, true);
-        std::vector<HWND> hiddenNow;
+        CollectDirectLivelyPlayerWindows(players);
         for (HWND child : players) {
             if (!IsWindowVisible(child)) continue;
-            if (HasDesktopHostAncestor(child)) {
-                if (std::find(hiddenOut.begin(), hiddenOut.end(), child) == hiddenOut.end()) {
-                    hiddenOut.push_back(child);
-                }
-                ShowWindowAsync(child, SW_HIDE);
-                SetWindowPos(
-                    child, nullptr, 0, 0, 0, 0,
-                    SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-                hiddenNow.push_back(child);
-            } else {
-                // Transient top-level player window: cloak invisibly via LWA_ALPHA = 0 instead of SW_HIDE
-                // so Lively's MainWindowHandle / RemoveWindowBorders / SetParent never gets disrupted!
-                bool alreadyTracked = false;
-                for (const auto& c : cloakedOut) {
-                    if (c.hwnd == child) {
-                        alreadyTracked = true;
-                        break;
-                    }
-                }
-                if (!alreadyTracked) {
-                    const LONG_PTR ex = GetWindowLongPtrW(child, GWL_EXSTYLE);
-                    const bool addedLayered = ((ex & WS_EX_LAYERED) == 0);
-                    if (addedLayered) {
-                        SetWindowLongPtrW(child, GWL_EXSTYLE, ex | WS_EX_LAYERED);
-                    }
-                    cloakedOut.push_back(CloakedTransientWindow{child, ex, addedLayered});
-                }
-                SetLayeredWindowAttributes(child, 0, 0, LWA_ALPHA);
-                hiddenNow.push_back(child);
+            if (std::find(hiddenOut.begin(), hiddenOut.end(), child) == hiddenOut.end()) {
+                hiddenOut.push_back(child);
             }
-        }
-        if (syncFlush && !hiddenNow.empty()) {
-            for (HWND child : hiddenNow) {
-                if (child && IsWindow(child)) {
-                    DWORD_PTR res = 0;
-                    SendMessageTimeoutW(child, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 20, &res);
-                }
-            }
-            DwmFlush();
+            ShowWindowAsync(child, SW_HIDE);
         }
     }
 
-    static void RestoreAllTransientCloakedWindows(
-        std::vector<CloakedTransientWindow>& cloakedOut,
-        bool forceAll) {
-        for (auto it = cloakedOut.begin(); it != cloakedOut.end();) {
-            if (!it->hwnd || !IsWindow(it->hwnd)) {
-                it = cloakedOut.erase(it);
-                continue;
-            }
-            if (forceAll || HasDesktopHostAncestor(it->hwnd)) {
-                SetLayeredWindowAttributes(it->hwnd, 0, 255, LWA_ALPHA);
-                if (it->addedLayered) {
-                    const LONG_PTR curEx = GetWindowLongPtrW(it->hwnd, GWL_EXSTYLE);
-                    SetWindowLongPtrW(it->hwnd, GWL_EXSTYLE, curEx & ~static_cast<LONG_PTR>(WS_EX_LAYERED));
-                }
-                it = cloakedOut.erase(it);
-            } else {
-                ++it;
-            }
-        }
-    }
-
-    static void RestoreLivelyWorkerWPlayers(
-        std::vector<HWND>& hiddenOut,
-        std::vector<CloakedTransientWindow>& cloakedOut) {
-        RestoreAllTransientCloakedWindows(cloakedOut, false);
-
+    static bool RestoreLivelyWorkerWPlayers(std::vector<HWND>& hiddenOut) {
         bool showedAny = false;
         for (HWND hw : hiddenOut) {
             if (hw && IsWindow(hw) && HasDesktopHostAncestor(hw) && !IsWindowVisible(hw)) {
@@ -8354,7 +9874,7 @@ private:
 
         // Also ensure any player windows embedded inside Progman/WorkerW that were hidden remain visible
         std::vector<HWND> players;
-        CollectDirectLivelyPlayerWindows(players, false);
+        CollectDirectLivelyPlayerWindows(players);
         for (HWND hw : players) {
             if (!IsWindowVisible(hw)) {
                 ShowWindowAsync(hw, SW_SHOWNOACTIVATE);
@@ -8362,12 +9882,9 @@ private:
             }
         }
 
-        // Strip any stray WS_THICKFRAME / WS_BORDER / WS_CAPTION resize frames and snap bounds
+        // Strip any stray WS_THICKFRAME / WS_BORDER / WS_CAPTION resize frames on outer hosts
         SanitizeAllDesktopLivelyPlayers();
-
-        if (showedAny) {
-            DwmFlush();
-        }
+        return showedAny;
     }
 
     bool SetLivelyTargetFast(
@@ -8393,34 +9910,48 @@ private:
             LaunchBackgroundApp(env.livelyExePath);
             for (int waitIter = 0; waitIter < 96; ++waitIter) {
                 if (onPollTick) onPollTick();
-                Sleep(25);
+                if (SleepInterruptible(25, true)) return false;
                 if (!FindRunningProcessExePath(livelyProcNames, 2).empty()) {
                     break;
                 }
             }
             for (int settleIter = 0; settleIter < 36; ++settleIter) {
                 if (onPollTick) onPollTick();
-                Sleep(25);
+                if (SleepInterruptible(25, true)) return false;
             }
         }
 
-        const DWORD timeoutMs = env.livelyHasRealCli ? 2500 : 4500;
-        bool timedOut = false;
+        std::wstring cliTarget = targetPath;
+        while (cliTarget.size() > 3 && (cliTarget.back() == L'\\' || cliTarget.back() == L'/')) {
+            cliTarget.pop_back();
+        }
+        if (ToLowerW(cliTarget).ends_with(L"\\livelyinfo.json") ||
+            ToLowerW(cliTarget).ends_with(L"/livelyinfo.json")) {
+            cliTarget = ParentDirW(cliTarget);
+        }
+        const bool isPackageFolder =
+            DirExistsW(cliTarget) && FileExistsW(JoinPathW(cliTarget, L"LivelyInfo.json"));
+
+        const DWORD timeoutMs = env.livelyHasRealCli ? 4000 : 5000;
         bool ok = TryInvokeLivelyCli(
-            cli, L"setwp --file \"" + targetPath + L"\"", timeoutMs, logger, &timedOut, onPollTick);
-        if (ok || timedOut) {
-            // Never launch a colliding second setwp call while the first IPC call is still in flight!
+            cli, L"setwp --file \"" + cliTarget + L"\"", timeoutMs, logger, nullptr, onPollTick);
+        if (ok) {
             std::lock_guard<std::mutex> plk(playerMu_);
             currentLivelyTarget_ = targetPath;
             return true;
         }
 
-        std::wstring directMedia = ResolveLivelyDirectMediaTarget(targetPath);
-        if (!directMedia.empty() && directMedia != targetPath) {
-            bool timedOut2 = false;
-            bool ok2 = TryInvokeLivelyCli(
-                cli, L"setwp --file \"" + directMedia + L"\"", timeoutMs, logger, &timedOut2, onPollTick);
-            if (ok2 || timedOut2) {
+        // Never fall back to passing the raw media file inside an existing LivelyInfo.json package:
+        // Lively treats raw video paths passed via setwp --file as a new import and creates duplicate
+        // "---" entries in Lively's Library. Retry the canonical package folder once instead.
+        if (isPackageFolder) {
+            for (int rIter = 0; rIter < 8; ++rIter) {
+                if (onPollTick) onPollTick();
+                if (SleepInterruptible(25, true)) return false;
+            }
+            bool okRetry = TryInvokeLivelyCli(
+                cli, L"setwp --file \"" + cliTarget + L"\"", timeoutMs, logger, nullptr, onPollTick);
+            if (okRetry) {
                 std::lock_guard<std::mutex> plk(playerMu_);
                 currentLivelyTarget_ = targetPath;
                 return true;
@@ -8429,7 +9960,7 @@ private:
         return false;
     }
 
-    void ApplyWallpaperLayer(
+    bool ApplyWallpaperLayer(
         const SetupEnvironmentInfo& env,
         const DesktopProfile& prof,
         AppLogger* logger) {
@@ -8437,7 +9968,12 @@ private:
         const bool livelyAlive = !FindRunningProcessExePath(livelyProcNames, 2).empty();
 
         // Capture live initial Lively state if Lively started after SceneDeck booted
-        if (!everOverrodeWallpaper_) {
+        bool everOverrodeWpNow = false;
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            everOverrodeWpNow = everOverrodeWallpaper_;
+        }
+        if (!everOverrodeWpNow) {
             std::lock_guard<std::mutex> plk(playerMu_);
             if (!baselineCaptured_) {
                 LivelyWallpaperItem curLively{};
@@ -8450,25 +9986,21 @@ private:
             }
         }
 
-        auto isAbortRequested = [&]() {
-            std::lock_guard<std::mutex> lk(mu_);
-            return stopping_ || hasPending_;
-        };
-
-        auto applyLivelyTargetCleanly = [&](const std::wstring& targetPath) {
+        auto applyLivelyTargetCleanly = [&](const std::wstring& targetPath) -> bool {
             if (!IsLivelyTargetValidOnDisk(targetPath)) {
                 {
                     std::lock_guard<std::mutex> plk(playerMu_);
-                    HideLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_, true);
+                    HideLivelyWorkerWPlayers(hiddenLivelyHwnds_);
                     currentLivelyTarget_.clear();
                 }
                 if (logger) {
                     logger->Write(L"WARN", L"Missing Lively target on disk; keeping player hidden: " + targetPath);
                 }
-                return;
+                return true;
             }
 
             bool sameTarget = false;
+            bool needDwmFlush = false;
             std::vector<HWND> prevPlayers;
             {
                 std::lock_guard<std::mutex> plk(playerMu_);
@@ -8478,12 +10010,11 @@ private:
                     AreLivelyTargetsEquivalent(targetPath, currentLivelyTarget_) &&
                     HasAnyLivelyWorkerWPlayer(hiddenLivelyHwnds_);
                 if (sameTarget) {
-                    RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_);
+                    needDwmFlush = RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
                 } else {
-                    // Keep old player hidden across setwp swap so old frame / Form1 never flash
-                    HideLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_, false);
+                    HideLivelyWorkerWPlayers(hiddenLivelyHwnds_);
                     PruneDeadHwnds(hiddenLivelyHwnds_);
-                    CollectDirectLivelyPlayerWindows(prevPlayers, false);
+                    CollectDirectLivelyPlayerWindows(prevPlayers);
                     for (HWND hw : hiddenLivelyHwnds_) {
                         if (std::find(prevPlayers.begin(), prevPlayers.end(), hw) == prevPlayers.end()) {
                             prevPlayers.push_back(hw);
@@ -8492,26 +10023,39 @@ private:
                 }
             }
             if (sameTarget) {
+                if (needDwmFlush) {
+                    DwmFlush();
+                }
                 if (logger) {
                     logger->Write(L"INFO", L"Lively warm-restored player without re-invoking setwp");
                 }
-                return;
+                return true;
             }
+            auto lastSuppressTick = std::chrono::steady_clock::now();
             auto keepSuppressedTick = [&]() {
-                std::lock_guard<std::mutex> plk(playerMu_);
-                HideLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_, false);
+                auto now = std::chrono::steady_clock::now();
+                if (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastSuppressTick).count() < 120) {
+                    return;
+                }
+                lastSuppressTick = now;
+                std::unique_lock<std::mutex> plk(playerMu_, std::try_to_lock);
+                if (plk.owns_lock()) {
+                    HideLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+                }
             };
             const bool cliOk = SetLivelyTargetFast(env, targetPath, logger, keepSuppressedTick);
             if (cliOk) {
                 bool sawNewPlayer = false;
                 for (int w = 0; w < 18; ++w) {
-                    if (isAbortRequested()) {
-                        return;
+                    if (IsAbortRequested()) {
+                        return false;
                     }
                     keepSuppressedTick();
-                    Sleep(25);
+                    if (SleepInterruptible(25, true)) {
+                        return false;
+                    }
                     std::vector<HWND> curPlayers;
-                    CollectDirectLivelyPlayerWindows(curPlayers, false);
+                    CollectDirectLivelyPlayerWindows(curPlayers);
                     for (HWND cw : curPlayers) {
                         if (std::find(prevPlayers.begin(), prevPlayers.end(), cw) == prevPlayers.end()) {
                             sawNewPlayer = true;
@@ -8524,28 +10068,35 @@ private:
                 }
                 const int settleSlices = sawNewPlayer ? 16 : 6;
                 for (int sIter = 0; sIter < settleSlices; ++sIter) {
-                    if (isAbortRequested()) {
-                        return;
+                    if (IsAbortRequested()) {
+                        return false;
                     }
                     keepSuppressedTick();
-                    Sleep(25);
+                    if (SleepInterruptible(25, true)) {
+                        return false;
+                    }
                 }
             }
-            if (isAbortRequested()) {
-                return;
+            if (IsAbortRequested()) {
+                return false;
             }
+            bool flushedAfterRestore = false;
             {
                 std::lock_guard<std::mutex> plk(playerMu_);
                 if (cliOk) {
-                    RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_);
+                    flushedAfterRestore = RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
                 } else {
-                    HideLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_, true);
+                    HideLivelyWorkerWPlayers(hiddenLivelyHwnds_);
                     currentLivelyTarget_.clear();
                 }
+            }
+            if (flushedAfterRestore) {
+                DwmFlush();
             }
             if (!cliOk && logger) {
                 logger->Write(L"WARN", L"Lively CLI switch failed; kept previous player hidden");
             }
+            return true;
         };
 
         if (prof.wallpaperKind == WallpaperKind::Lively && !prof.wallpaperTarget.empty()) {
@@ -8553,25 +10104,31 @@ private:
             if (!IsLivelyTargetValidOnDisk(resolvedProf.wallpaperTarget)) {
                 RecoverMissingWallpaperTarget(env, resolvedProf);
             }
-            applyLivelyTargetCleanly(resolvedProf.wallpaperTarget);
+            const bool done = applyLivelyTargetCleanly(resolvedProf.wallpaperTarget);
+            std::lock_guard<std::mutex> lk(mu_);
             everOverrodeWallpaper_ = true;
             lastWallpaperOverridden_ = true;
-            return;
+            return done;
         }
 
         if (prof.wallpaperKind == WallpaperKind::Static) {
-            // Hide Lively cleanly; Win11 per-desktop static wallpaper is set via IDesktopWallpaper (no SPI flash)
             if (livelyAlive) {
                 std::lock_guard<std::mutex> plk(playerMu_);
-                HideLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_, true);
+                HideLivelyWorkerWPlayers(hiddenLivelyHwnds_);
             }
+            std::lock_guard<std::mutex> lk(mu_);
             everOverrodeWallpaper_ = true;
             lastWallpaperOverridden_ = true;
-            return;
+            return true;
         }
 
-        // WallpaperKind::Inherit -> only restore baseline if a prior desktop had overridden wallpaper
-        if (lastWallpaperOverridden_) {
+        bool wasWpOverridden = false;
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            wasWpOverridden = lastWallpaperOverridden_;
+        }
+        bool done = true;
+        if (wasWpOverridden) {
             bool hasInitLively = false;
             std::wstring initTarget;
             {
@@ -8580,112 +10137,182 @@ private:
                 initTarget = initialLivelyTarget_;
             }
             if (hasInitLively && IsLivelyTargetValidOnDisk(initTarget)) {
-                applyLivelyTargetCleanly(initTarget);
+                done = applyLivelyTargetCleanly(initTarget);
             } else if (livelyAlive) {
                 std::lock_guard<std::mutex> plk(playerMu_);
-                HideLivelyWorkerWPlayers(hiddenLivelyHwnds_, cloakedTransientHwnds_, true);
+                HideLivelyWorkerWPlayers(hiddenLivelyHwnds_);
             }
-            lastWallpaperOverridden_ = false;
+            if (done) {
+                std::lock_guard<std::mutex> lk(mu_);
+                lastWallpaperOverridden_ = false;
+            }
         }
+        return done;
     }
 
-    static bool PatchRainmeterFilesInPlace(
+    static bool SendRainmeterBangListChunked(
+        const std::wstring& exePath,
+        const std::vector<std::wstring>& bangs,
+        const std::set<std::wstring>& redrawConfigs,
+        AppLogger* logger = nullptr) {
+        if (exePath.empty() || (bangs.empty() && redrawConfigs.empty())) return false;
+        constexpr size_t kMaxChunkChars = 2400;
+        std::wstring buf;
+        bool ok = true;
+        auto flushChunk = [&]() {
+            if (buf.empty()) return;
+            DWORD err = 0;
+            if (!SendRainmeterBangsFast(exePath, buf, &err)) {
+                ok = false;
+                if (logger) {
+                    logger->Write(L"WARN", L"Rainmeter bang chunk failed err=" + std::to_wstring(err));
+                }
+            }
+            buf.clear();
+        };
+        for (const auto& b : bangs) {
+            if (!buf.empty() && buf.size() + b.size() > kMaxChunkChars) {
+                flushChunk();
+            }
+            buf += b;
+        }
+        flushChunk();
+        for (const auto& cfg : redrawConfigs) {
+            std::wstring redraw = L"[!UpdateMeter * \"" + cfg + L"\"][!Redraw \"" + cfg + L"\"]";
+            if (!buf.empty() && buf.size() + redraw.size() > kMaxChunkChars) {
+                flushChunk();
+            }
+            buf += redraw;
+        }
+        flushChunk();
+        return ok;
+    }
+
+    static bool RefreshRainmeterConfigList(
+        const std::wstring& exePath,
+        const std::vector<std::wstring>& configs,
+        AppLogger* logger = nullptr) {
+        if (exePath.empty() || configs.empty()) return false;
+        std::vector<std::wstring> bangs;
+        bangs.reserve(configs.size());
+        for (const auto& cfg : configs) {
+            if (!cfg.empty()) {
+                bangs.push_back(L"[!Refresh \"" + cfg + L"\"]");
+            }
+        }
+        return SendRainmeterBangListChunked(exePath, bangs, {}, logger);
+    }
+
+    static bool ApplyRainmeterAccentsInMemory(
+        const SetupEnvironmentInfo& env,
         const std::vector<ColorPatchTarget>& targets,
         const std::wstring& accentHex,
-        ProfileStore* store,
         std::set<std::wstring>& outAffectedConfigs,
-        int& outModifiedCount) {
+        int& outModifiedCount,
+        AppLogger* logger = nullptr) {
         outAffectedConfigs.clear();
         outModifiedCount = 0;
-        if (targets.empty()) return false;
+        if (targets.empty() || accentHex.empty() || env.rainmeterExePath.empty()) return false;
 
-        // Group patches by file path so each file is read and written at most once
-        std::unordered_map<std::wstring, std::vector<const ColorPatchTarget*>> byFile;
-        for (const auto& t : targets) {
-            byFile[t.filePath].push_back(&t);
-        }
-
-        auto insertAffected = [&](const ColorPatchTarget* t) {
-            outAffectedConfigs.insert(t->configName);
-            for (const auto& dc : t->dependentConfigs) {
-                outAffectedConfigs.insert(dc);
-            }
+        std::vector<std::wstring> bangs;
+        auto addCfg = [&](const std::wstring& cfg) {
+            if (!cfg.empty()) outAffectedConfigs.insert(cfg);
         };
 
-        for (const auto& [fp, list] : byFile) {
-            std::wstring text = ReadTextFileAutoW(fp);
-            if (text.empty()) continue;
-            bool fileChanged = false;
-
-            for (const ColorPatchTarget* t : list) {
-                if (t->key == L"__AL_COLORMATRIX__") {
-                    if (!accentHex.empty()) {
-                        if (store) {
-                            store->RecordOrGetOriginalVar(t->filePath, t->section, L"__AL_COLORMATRIX__", t->origValue);
-                        }
-                        const std::wstring cm5 = FormatRainmeterColorMatrix5(accentHex);
-                        bool c1 = false, c2 = false, c3 = false, c4 = false, c5 = false;
-                        UpsertIniKeyInText(text, t->section, L"ColorMatrix1", L"0;0;0;0;0", &c1);
-                        UpsertIniKeyInText(text, t->section, L"ColorMatrix2", L"0;0;0;0;0", &c2);
-                        UpsertIniKeyInText(text, t->section, L"ColorMatrix3", L"0;0;0;0;0", &c3);
-                        UpsertIniKeyInText(text, t->section, L"ColorMatrix4", L"0;0;0;1;0", &c4);
-                        UpsertIniKeyInText(text, t->section, L"ColorMatrix5", cm5, &c5);
-                        if (c1 || c2 || c3 || c4 || c5) {
-                            fileChanged = true;
-                            ++outModifiedCount;
-                            insertAffected(t);
-                        }
-                    } else if (store) {
-                        std::wstring mapKey = ToLowerW(t->filePath) + L"|" + ToLowerW(t->section) + L"|__al_colormatrix__";
-                        auto it = store->OriginalVars().find(mapKey);
-                        if (it != store->OriginalVars().end() && it->second == L"__ABSENT__") {
-                            bool r1 = false, r2 = false, r3 = false, r4 = false, r5 = false;
-                            RemoveIniKeyInSection(text, t->section, L"ColorMatrix1", &r1);
-                            RemoveIniKeyInSection(text, t->section, L"ColorMatrix2", &r2);
-                            RemoveIniKeyInSection(text, t->section, L"ColorMatrix3", &r3);
-                            RemoveIniKeyInSection(text, t->section, L"ColorMatrix4", &r4);
-                            RemoveIniKeyInSection(text, t->section, L"ColorMatrix5", &r5);
-                            if (r1 || r2 || r3 || r4 || r5) {
-                                fileChanged = true;
-                                ++outModifiedCount;
-                                insertAffected(t);
-                            }
-                        }
+        std::unordered_map<std::wstring, std::vector<RainmeterColorVarEntry>> varsByCfg;
+        for (const auto& t : targets) {
+            if (ToLowerW(t.section) != L"variables") continue;
+            auto appendVarForCfg = [&](const std::wstring& cfg) {
+                if (cfg.empty()) return;
+                auto& vec = varsByCfg[ToLowerW(cfg)];
+                const std::wstring lowK = ToLowerW(t.key);
+                for (auto& existing : vec) {
+                    if (ToLowerW(existing.key) == lowK) {
+                        existing = RainmeterColorVarEntry{t.section, t.key, t.origValue};
+                        return;
                     }
-                    continue;
                 }
-
-                std::wstring newVal;
-                if (!accentHex.empty()) {
-                    std::wstring baseOrig = store
-                        ? store->RecordOrGetOriginalVar(t->filePath, t->section, t->key, t->origValue)
-                        : t->origValue;
-                    newVal = FormatRainmeterTargetValue(t->key, accentHex, baseOrig);
-                } else if (store) {
-                    std::wstring mapKey = ToLowerW(t->filePath) + L"|" + ToLowerW(t->section) + L"|" + ToLowerW(t->key);
-                    auto it = store->OriginalVars().find(mapKey);
-                    if (it == store->OriginalVars().end() && ToLowerW(t->section) == L"variables") {
-                        it = store->OriginalVars().find(ToLowerW(t->filePath) + L"|" + ToLowerW(t->key));
-                    }
-                    if (it == store->OriginalVars().end()) continue;
-                    newVal = it->second;
-                } else {
-                    continue;
-                }
-
-                bool changed = false;
-                if (PatchIniKeyInText(text, t->section, t->key, newVal, &changed) && changed) {
-                    fileChanged = true;
-                    ++outModifiedCount;
-                    insertAffected(t);
-                }
-            }
-
-            if (fileChanged) {
-                WritePatchedIniPreserveEncoding(fp, text);
+                vec.push_back(RainmeterColorVarEntry{t.section, t.key, t.origValue});
+            };
+            appendVarForCfg(t.configName);
+            for (const auto& dc : t.dependentConfigs) {
+                appendVarForCfg(dc);
             }
         }
-        return outModifiedCount > 0;
+
+        for (const auto& t : targets) {
+            std::vector<std::wstring> cfgs;
+            cfgs.push_back(t.configName);
+            for (const auto& dc : t.dependentConfigs) {
+                cfgs.push_back(dc);
+            }
+
+            const std::wstring lowSec = ToLowerW(t.section);
+            if (lowSec == L"variables") {
+                const std::wstring newVal = FormatRainmeterTargetValue(t.key, accentHex, t.origValue);
+                const std::wstring quotedArg = FormatRainmeterBangArg(newVal);
+                for (const auto& cfg : cfgs) {
+                    bangs.push_back(L"[!SetVariable \"" + t.key + L"\" " + quotedArg + L" \"" + cfg + L"\"]");
+                    addCfg(cfg);
+                    ++outModifiedCount;
+                }
+                continue;
+            }
+
+            // Build consumer list for SetOption: if MeterStyle consumers exist, broadcast to all inheriting meters;
+            // also include t.section itself in case t.section is a direct meter.
+            std::vector<std::wstring> destSections;
+            if (!t.section.empty()) {
+                destSections.push_back(t.section);
+            }
+            for (const auto& m : t.consumerSections) {
+                bool dup = false;
+                for (const auto& existing : destSections) {
+                    if (ToLowerW(existing) == ToLowerW(m)) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (!dup) destSections.push_back(m);
+            }
+
+            if (t.key == L"__AL_COLORMATRIX__") {
+                const std::wstring cm5 = FormatRainmeterColorMatrix5(accentHex);
+                for (const auto& cfg : cfgs) {
+                    for (const auto& sec : destSections) {
+                        bangs.push_back(L"[!SetOption \"" + sec + L"\" ColorMatrix1 \"0;0;0;0;0\" \"" + cfg + L"\"]");
+                        bangs.push_back(L"[!SetOption \"" + sec + L"\" ColorMatrix2 \"0;0;0;0;0\" \"" + cfg + L"\"]");
+                        bangs.push_back(L"[!SetOption \"" + sec + L"\" ColorMatrix3 \"0;0;0;0;0\" \"" + cfg + L"\"]");
+                        bangs.push_back(L"[!SetOption \"" + sec + L"\" ColorMatrix4 \"0;0;0;1;0\" \"" + cfg + L"\"]");
+                        bangs.push_back(L"[!SetOption \"" + sec + L"\" ColorMatrix5 " + FormatRainmeterBangArg(cm5) + L" \"" + cfg + L"\"]");
+                        ++outModifiedCount;
+                    }
+                    addCfg(cfg);
+                }
+            } else {
+                const auto varIt = varsByCfg.find(ToLowerW(t.configName));
+                std::wstring resolvedOrig = t.origValue;
+                if (varIt != varsByCfg.end()) {
+                    bool varSub = false;
+                    std::wstring substituted = SubstituteRainmeterColorVarsWithAccent(
+                        t.origValue, varIt->second, accentHex, varSub);
+                    if (varSub) {
+                        resolvedOrig = std::move(substituted);
+                    }
+                }
+                const std::wstring newVal = FormatRainmeterTargetValue(t.key, accentHex, resolvedOrig);
+                const std::wstring quotedArg = FormatRainmeterBangArg(newVal);
+                for (const auto& cfg : cfgs) {
+                    for (const auto& sec : destSections) {
+                        bangs.push_back(L"[!SetOption \"" + sec + L"\" \"" + t.key + L"\" " + quotedArg + L" \"" + cfg + L"\"]");
+                        ++outModifiedCount;
+                    }
+                    addCfg(cfg);
+                }
+            }
+        }
+
+        return SendRainmeterBangListChunked(env.rainmeterExePath, bangs, outAffectedConfigs, logger);
     }
 
     static bool QueryFileStampW(const std::wstring& path, FILETIME& outMtime, std::uint64_t& outSize) {
@@ -8709,6 +10336,7 @@ private:
         const std::wstring& varFilterCsv,
         bool forceRescan) {
         if (invalidateCache_.exchange(false)) {
+            std::lock_guard<std::mutex> lk(mu_);
             targetCache_.clear();
         }
         const std::wstring normPath = NormalizePathForCompareW(iniPath);
@@ -8718,6 +10346,7 @@ private:
         const bool haveStamp = QueryFileStampW(iniPath, ft, fsz);
 
         if (!forceRescan && haveStamp) {
+            std::lock_guard<std::mutex> lk(mu_);
             for (const auto& entry : targetCache_) {
                 if (entry.normIniPath == normPath &&
                     entry.lowerVarFilter == lowFilter &&
@@ -8731,6 +10360,7 @@ private:
 
         auto scanned = DiscoverRainmeterColorTargets(env, iniPath, varFilterCsv);
         if (haveStamp) {
+            std::lock_guard<std::mutex> lk(mu_);
             for (auto& entry : targetCache_) {
                 if (entry.normIniPath == normPath && entry.lowerVarFilter == lowFilter) {
                     entry.mtime = ft;
@@ -8748,39 +10378,63 @@ private:
         const std::wstring rmSig = BuildRainmeterSignature(task.profile);
         const std::wstring wpSig = BuildWallpaperSignature(task.profile);
 
-        // 1. Rainmeter FIRST (<25ms via WM_COPYDATA): never allow Lively CLI stalls to starve widgets!
+        bool curWasAccentOverridden = false;
+        bool curWasLayoutOverridden = false;
+        bool curStartupDiscovered = false;
+        std::vector<std::wstring> prevAccentConfigs;
+        std::wstring prevRmSig;
+        std::wstring prevWpSig;
+        bool curLastWpOverridden = false;
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            curWasAccentOverridden = wasAccentOverridden_;
+            curWasLayoutOverridden = wasLayoutOverridden_;
+            curStartupDiscovered = startupDiscovered_;
+            prevAccentConfigs = activeAccentConfigs_;
+            prevRmSig = lastRainmeterSig_;
+            prevWpSig = lastWallpaperSig_;
+            curLastWpOverridden = lastWallpaperOverridden_;
+        }
+
+        // 1. Rainmeter FIRST (<25ms via WM_COPYDATA): never allow Lively CLI stalls to starve widgets.
         const bool rmRelevant =
             task.forceApply ||
             task.profile.rainmeterMode != RainmeterMode::Inherit ||
             !task.profile.accentHex.empty() ||
-            wasAccentOverridden_ ||
-            wasLayoutOverridden_ ||
-            !lastRainmeterSig_.empty();
+            curWasAccentOverridden ||
+            !prevAccentConfigs.empty() ||
+            curWasLayoutOverridden ||
+            !prevRmSig.empty();
 
         const bool needAccentRestore =
             task.profile.accentHex.empty() &&
-            (wasAccentOverridden_ || (store && !store->OriginalVars().empty() && (task.forceApply || wasLayoutOverridden_)));
+            (curWasAccentOverridden || !prevAccentConfigs.empty());
         const bool needLayoutRestore =
-            (task.profile.rainmeterMode == RainmeterMode::Inherit && wasLayoutOverridden_);
+            (task.profile.rainmeterMode == RainmeterMode::Inherit && curWasLayoutOverridden);
 
-        auto ensureRainmeterStarted = [&]() {
-            if (FindWindowW(L"DummyRainWClass", nullptr)) return;
+        bool rmWaitAborted = false;
+        auto ensureRainmeterStarted = [&]() -> bool {
+            if (FindWindowW(L"DummyRainWClass", nullptr)) return false;
             if (!env.rainmeterExePath.empty() && FileExistsW(env.rainmeterExePath)) {
                 LaunchBackgroundApp(env.rainmeterExePath);
-                for (int w = 0; w < 40; ++w) {
-                    Sleep(50);
+                for (int w = 0; w < 50; ++w) {
+                    if (SleepInterruptible(50, true)) {
+                        rmWaitAborted = true;
+                        return false;
+                    }
                     if (FindWindowW(L"DummyRainWClass", nullptr)) {
-                        break;
+                        return true;
                     }
                 }
             }
+            return false;
         };
 
         if (!env.rainmeterExePath.empty() && rmRelevant &&
-            (task.forceApply || rmSig != lastRainmeterSig_ || needAccentRestore || needLayoutRestore)) {
-            if (startupDiscovered_ &&
+            (task.forceApply || rmSig != prevRmSig || needAccentRestore || needLayoutRestore)) {
+            if (curStartupDiscovered &&
                 task.profile.rainmeterMode != RainmeterMode::Inherit &&
-                !wasLayoutOverridden_) {
+                !curWasLayoutOverridden) {
                 CaptureBaselineRainmeterLayout(env);
             }
 
@@ -8795,140 +10449,227 @@ private:
                 iniToScan = baselineIni;
             }
 
-            const std::vector<std::wstring> totalActive = (!iniToScan.empty() && FileExistsW(iniToScan))
-                ? ParseActiveRainmeterConfigs(ReadTextFileAutoW(iniToScan))
-                : std::vector<std::wstring>{};
+            // Avoid diffing stale Rainmeter.ini right after a !LoadLayout command (<1.2s)
+            const auto nowClock = std::chrono::steady_clock::now();
+            const bool recentFullLoad =
+                (lastFullLoadLayoutTime_.time_since_epoch().count() != 0) &&
+                (std::chrono::duration_cast<std::chrono::milliseconds>(nowClock - lastFullLoadLayoutTime_).count() < 1200);
 
-            std::set<std::wstring> affectedConfigs;
-            int modifiedCount = 0;
+            std::set<std::wstring> prevAccentSet(prevAccentConfigs.begin(), prevAccentConfigs.end());
 
-            // Patch skin .ini/.inc files BEFORE !ActivateConfig / !LoadLayout so skins load once with exact target colors!
-            if (task.profile.rainmeterMode != RainmeterMode::Clear) {
-                if (!task.profile.accentHex.empty()) {
-                    auto targets = GetCachedRainmeterColorTargets(
-                        env, iniToScan, task.profile.colorVarFilter, task.forceApply);
-                    PatchRainmeterFilesInPlace(targets, task.profile.accentHex, store, affectedConfigs, modifiedCount);
-                    wasAccentOverridden_ = true;
-                } else if (needAccentRestore) {
-                    auto targets = GetCachedRainmeterColorTargets(
-                        env, iniToScan, task.profile.colorVarFilter, task.forceApply);
-                    PatchRainmeterFilesInPlace(targets, L"", store, affectedConfigs, modifiedCount);
-                    wasAccentOverridden_ = false;
+            // Step A: Apply / restore Rainmeter layout FIRST so target configs are active in memory
+            bool rmColdStarted = false;
+            bool usedFullLoadLayout = false;
+            bool fastReloaded = false;
+            bool didStepALayoutOp = false;
+
+            auto sendLoadLayout = [&](const std::wstring& layoutName) {
+                DWORD rmErr = 0;
+                const bool sent = SendRainmeterBangsFast(
+                    env.rainmeterExePath, L"[!LoadLayout \"" + layoutName + L"\"]", &rmErr);
+                if (sent) {
+                    lastFullLoadLayoutTime_ = std::chrono::steady_clock::now();
+                    usedFullLoadLayout = true;
+                    if (logger) {
+                        logger->Write(L"INFO", L"Rainmeter !LoadLayout " + layoutName);
+                    }
+                } else if (logger) {
+                    logger->Write(
+                        L"WARN",
+                        L"Rainmeter !LoadLayout failed (" + layoutName + L") err=" + std::to_wstring(rmErr));
                 }
-            }
+            };
 
             if (task.profile.rainmeterMode == RainmeterMode::Layout && !task.profile.rainmeterLayout.empty()) {
-                ensureRainmeterStarted();
-                if (!TryApplyRainmeterLayoutDiffFast(
-                        env, iniToScan, false, affectedConfigs, logger, modifiedCount,
-                        task.profile.rainmeterLayout.c_str())) {
-                    SendRainmeterBangsFast(env.rainmeterExePath, L"[!LoadLayout \"" + task.profile.rainmeterLayout + L"\"]");
-                    if (logger) {
-                        logger->Write(L"INFO", L"Rainmeter !LoadLayout " + task.profile.rainmeterLayout +
-                                      L" (modified=" + std::to_wstring(modifiedCount) + L")");
-                    }
+                didStepALayoutOp = true;
+                rmColdStarted = ensureRainmeterStarted();
+                if (rmWaitAborted || IsAbortRequested()) return;
+                if (recentFullLoad || !TryApplyRainmeterLayoutDiffFast(
+                        env, iniToScan, false, prevAccentSet, logger, 0,
+                        task.profile.rainmeterLayout.c_str(), &fastReloaded)) {
+                    sendLoadLayout(task.profile.rainmeterLayout);
                 }
-                wasLayoutOverridden_ = true;
+                curWasLayoutOverridden = true;
             } else if (task.profile.rainmeterMode == RainmeterMode::Clear) {
-                if (!TryApplyRainmeterLayoutDiffFast(
-                        env, L"", true, affectedConfigs, logger, modifiedCount, L"SD_Blank")) {
+                didStepALayoutOp = true;
+                if (recentFullLoad || !TryApplyRainmeterLayoutDiffFast(
+                        env, L"", true, prevAccentSet, logger, 0, L"SD_Blank")) {
                     if (EnsureBlankRainmeterLayout(env) && (env.rainmeterRunning || FindWindowW(L"DummyRainWClass", nullptr))) {
-                        SendRainmeterBangsFast(env.rainmeterExePath, L"[!LoadLayout \"SD_Blank\"]");
-                        if (logger) {
-                            logger->Write(L"INFO", L"Rainmeter !LoadLayout SD_Blank");
-                        }
+                        sendLoadLayout(L"SD_Blank");
                     }
                 }
-                wasLayoutOverridden_ = true;
+                curWasLayoutOverridden = true;
             } else if (needLayoutRestore && !baselineIni.empty() && FileExistsW(baselineIni)) {
-                ensureRainmeterStarted();
-                if (!TryApplyRainmeterLayoutDiffFast(
-                        env, baselineIni, false, affectedConfigs, logger, modifiedCount, L"SD_Baseline")) {
-                    SendRainmeterBangsFast(env.rainmeterExePath, L"[!LoadLayout \"SD_Baseline\"]");
-                    if (logger) {
-                        logger->Write(L"INFO", L"Rainmeter !LoadLayout SD_Baseline (modified=" +
-                                      std::to_wstring(modifiedCount) + L")");
-                    }
+                didStepALayoutOp = true;
+                rmColdStarted = ensureRainmeterStarted();
+                if (rmWaitAborted || IsAbortRequested()) return;
+                if (recentFullLoad || !TryApplyRainmeterLayoutDiffFast(
+                        env, baselineIni, false, prevAccentSet, logger, 0, L"SD_Baseline", &fastReloaded)) {
+                    sendLoadLayout(L"SD_Baseline");
                 }
-                wasLayoutOverridden_ = false;
+                curWasLayoutOverridden = false;
             } else if (needLayoutRestore) {
-                // No SD_Baseline exists yet (e.g., PC booted directly into a custom-layout desktop):
-                // clear custom skins instead of letting the previous desktop's skins leak into Inherit!
-                if (!TryApplyRainmeterLayoutDiffFast(
-                        env, L"", true, affectedConfigs, logger, modifiedCount, L"SD_Blank (no baseline)")) {
+                didStepALayoutOp = true;
+                if (recentFullLoad || !TryApplyRainmeterLayoutDiffFast(
+                        env, L"", true, prevAccentSet, logger, 0, L"SD_Blank (no baseline)")) {
                     if (EnsureBlankRainmeterLayout(env) && (env.rainmeterRunning || FindWindowW(L"DummyRainWClass", nullptr))) {
-                        SendRainmeterBangsFast(env.rainmeterExePath, L"[!LoadLayout \"SD_Blank\"]");
-                        if (logger) {
-                            logger->Write(L"INFO", L"Rainmeter !LoadLayout SD_Blank (no baseline captured yet)");
-                        }
+                        sendLoadLayout(L"SD_Blank");
                     }
                 }
-                wasLayoutOverridden_ = false;
-            } else if (!affectedConfigs.empty()) {
-                std::wstring bangs;
-                std::wstring namesSummary;
-                for (const auto& cfg : affectedConfigs) {
-                    bangs += L"[!Refresh \"" + cfg + L"\"]";
-                    if (!namesSummary.empty()) namesSummary += L", ";
-                    namesSummary += cfg;
+                curWasLayoutOverridden = false;
+            } else if (!task.profile.accentHex.empty()) {
+                rmColdStarted = ensureRainmeterStarted();
+                if (rmWaitAborted || IsAbortRequested()) return;
+            }
+
+            auto commitPartialRainmeterState = [&](bool refreshedOldAccents) {
+                std::lock_guard<std::mutex> lk(mu_);
+                wasLayoutOverridden_ = curWasLayoutOverridden;
+                if (didStepALayoutOp || refreshedOldAccents || task.profile.rainmeterMode == RainmeterMode::Clear) {
+                    activeAccentConfigs_.clear();
+                    wasAccentOverridden_ = false;
                 }
-                SendRainmeterBangsFast(env.rainmeterExePath, bangs);
-                if (logger) {
-                    std::wstring missingSummary;
-                    for (const auto& ac : totalActive) {
-                        if (affectedConfigs.find(ac) == affectedConfigs.end()) {
-                            if (!missingSummary.empty()) missingSummary += L", ";
-                            missingSummary += ac;
-                        }
-                    }
-                    std::wstring logLine =
-                        L"Rainmeter fast-refreshed " + std::to_wstring(affectedConfigs.size()) +
-                        L"/" + std::to_wstring(totalActive.size()) +
-                        L" active skin(s) [" + namesSummary + L"], modified=" + std::to_wstring(modifiedCount);
-                    if (!missingSummary.empty()) {
-                        logLine += L", skipped=[" + missingSummary + L"]";
-                    }
-                    logger->Write(L"INFO", logLine);
+                lastRainmeterSig_ = L"__partial__";
+            };
+
+            if (task.profile.rainmeterMode != RainmeterMode::Clear) {
+                DWORD stepASettleMs = 0;
+                if (rmColdStarted) {
+                    stepASettleMs = 550;
+                } else if (usedFullLoadLayout) {
+                    stepASettleMs = 420;
+                } else if (fastReloaded) {
+                    stepASettleMs = 280;
+                }
+                if (stepASettleMs > 0 && SleepInterruptible(stepASettleMs, true)) {
+                    commitPartialRainmeterState(false);
+                    return;
                 }
             }
-            lastRainmeterSig_ = rmSig;
+
+            // Step B: Restore previously accented configs when staying on the same Inherit layout or returning to default colors,
+            // then push new accent bangs in memory (never mutating .ini/.inc skin files on disk).
+            std::set<std::wstring> affectedConfigs;
+            int modifiedCount = 0;
+            std::vector<std::wstring> nextAccentConfigs;
+            if (task.profile.rainmeterMode != RainmeterMode::Clear && !task.profile.accentHex.empty()) {
+                auto targets = GetCachedRainmeterColorTargets(
+                    env, iniToScan, task.profile.colorVarFilter, task.forceApply);
+                if (!prevAccentConfigs.empty() && !didStepALayoutOp && !rmColdStarted) {
+                    if (RefreshRainmeterConfigList(env.rainmeterExePath, prevAccentConfigs, logger)) {
+                        if (SleepInterruptible(280, true)) {
+                            commitPartialRainmeterState(true);
+                            return;
+                        }
+                    }
+                }
+                const bool accentOk = ApplyRainmeterAccentsInMemory(
+                    env, targets, task.profile.accentHex, affectedConfigs, modifiedCount, logger);
+                for (const auto& cfg : affectedConfigs) {
+                    nextAccentConfigs.push_back(cfg);
+                }
+                curWasAccentOverridden = accentOk && !affectedConfigs.empty();
+                if (logger) {
+                    logger->Write(
+                        accentOk ? L"INFO" : L"WARN",
+                        L"Rainmeter in-memory accent " + task.profile.accentHex +
+                        L" across " + std::to_wstring(affectedConfigs.size()) +
+                        L" config(s), targets=" + std::to_wstring(targets.size()) +
+                        L", bangs=" + std::to_wstring(modifiedCount) +
+                        (accentOk ? L"" : L" (send failed)"));
+                }
+            } else {
+                if (!prevAccentConfigs.empty() && !didStepALayoutOp) {
+                    RefreshRainmeterConfigList(env.rainmeterExePath, prevAccentConfigs, logger);
+                    if (logger) {
+                        logger->Write(L"INFO", L"Rainmeter restored on-disk colors for " +
+                                      std::to_wstring(prevAccentConfigs.size()) + L" config(s)");
+                    }
+                }
+                curWasAccentOverridden = false;
+            }
+
+            {
+                std::lock_guard<std::mutex> lk(mu_);
+                wasLayoutOverridden_ = curWasLayoutOverridden;
+                wasAccentOverridden_ = curWasAccentOverridden;
+                activeAccentConfigs_ = std::move(nextAccentConfigs);
+                lastRainmeterSig_ = rmSig;
+            }
         }
 
-        // 2. Wallpaper Layer SECOND (Lively / Static / Inherit restore), bounded & non-blocking to Rainmeter
+        if (IsAbortRequested()) return;
+
+        // 2. Wallpaper Layer SECOND (Lively / Static / Inherit restore)
         const bool wpRelevant =
             task.forceApply ||
             task.profile.wallpaperKind != WallpaperKind::Inherit ||
-            lastWallpaperOverridden_;
-        if (wpRelevant && (task.forceApply || wpSig != lastWallpaperSig_)) {
-            ApplyWallpaperLayer(env, task.profile, logger);
-            lastWallpaperSig_ = wpSig;
+            curLastWpOverridden;
+        if (wpRelevant && (task.forceApply || wpSig != prevWpSig)) {
+            if (ApplyWallpaperLayer(env, task.profile, logger) && !IsAbortRequested()) {
+                std::lock_guard<std::mutex> lk(mu_);
+                lastWallpaperSig_ = wpSig;
+            }
         }
 
         if (store) {
+            bool wpOver = false;
+            bool layOver = false;
+            bool initLively = false;
+            std::wstring initTarget;
+            std::vector<std::wstring> accentCfgs;
+            {
+                std::lock_guard<std::mutex> lk(mu_);
+                std::lock_guard<std::mutex> plk(playerMu_);
+                wpOver = lastWallpaperOverridden_;
+                layOver = wasLayoutOverridden_;
+                initLively = initialLivelyActive_;
+                initTarget = initialLivelyTarget_;
+                accentCfgs = activeAccentConfigs_;
+            }
             store->SaveSessionState(
                 task.profile.rainmeterMode,
-                task.profile.wallpaperKind != WallpaperKind::Inherit);
+                wpOver || (task.profile.wallpaperKind != WallpaperKind::Inherit),
+                layOver,
+                initLively,
+                initTarget,
+                accentCfgs);
         }
     }
 
     void ThreadLoop() {
-        setup_detail::ScopedComApt comApt;
+        setup_detail::ScopedComApt comSta;
         for (;;) {
             SetupApplyTask task;
+            bool runTask = false;
+            bool runSanitize = false;
             SetupEnvironmentInfo env;
             ProfileStore* store = nullptr;
             AppLogger* logger = nullptr;
             {
                 std::unique_lock<std::mutex> lk(mu_);
-                cv_.wait(lk, [&]() { return stopping_ || hasPending_; });
+                cv_.wait(lk, [&]() {
+                    return stopping_ || hasPending_ || sanitizeRequested_.load();
+                });
                 if (stopping_) break;
-                task = std::move(pending_);
-                hasPending_ = false;
-                env = env_;
-                store = store_;
-                logger = logger_;
+                if (sanitizeRequested_.exchange(false)) {
+                    runSanitize = true;
+                }
+                if (hasPending_) {
+                    task = std::move(pending_);
+                    hasPending_ = false;
+                    runTask = true;
+                    env = env_;
+                    store = store_;
+                    logger = logger_;
+                }
             }
-            ExecuteTask(task, env, store, logger);
+            if (runSanitize) {
+                SanitizeActiveLivelyPlayers();
+            }
+            if (runTask) {
+                ExecuteTask(task, env, store, logger);
+            }
         }
     }
 
@@ -8942,7 +10683,7 @@ private:
 
     mutable std::mutex mu_;
     mutable std::mutex playerMu_;
-    std::condition_variable cv_;
+    mutable std::condition_variable cv_;
     std::thread worker_;
     SetupEnvironmentInfo env_;
     ProfileStore* store_ = nullptr;
@@ -8958,13 +10699,15 @@ private:
     bool everOverrodeWallpaper_ = false;
     bool startupDiscovered_ = false;
     std::atomic<bool> invalidateCache_{false};
+    std::atomic<bool> sanitizeRequested_{false};
     std::vector<CachedColorTargetsEntry> targetCache_;
+    std::vector<std::wstring> activeAccentConfigs_;
     std::wstring initialLivelyTarget_;
     std::wstring currentLivelyTarget_;
     std::wstring lastRainmeterSig_;
     std::wstring lastWallpaperSig_;
+    std::chrono::steady_clock::time_point lastFullLoadLayoutTime_{};
     std::vector<HWND> hiddenLivelyHwnds_;
-    std::vector<CloakedTransientWindow> cloakedTransientHwnds_;
 };
 
 inline std::wstring BrowseForMediaOrImageFile(HWND owner, bool livelyMode) {
@@ -9298,6 +11041,7 @@ struct OverlayRenderState {
     float openProgress = 1.0f;
     float uiScale = 1.0f;
     UINT dpi = 96;
+    bool skipNewWindowCaptures = false;
     OverlayPreferences prefs{};
     RuntimeMetrics metrics{};
     EditorState editor{};
@@ -9347,6 +11091,8 @@ public:
 
     void DiscardDeviceResources() {
         wallpaperCache_.clear();
+        failedWallpaperDecodeUntil_.clear();
+        cacheUseSeq_ = 0;
         iconCache_.clear();
         windowPreviewCache_.clear();
         shadowBmp_.reset();
@@ -9362,7 +11108,7 @@ public:
     }
 
     std::uint32_t QueryWallpaperDominantAccent(const std::wstring& path) {
-        if (const CachedWallpaperEntry* e = GetOrLoadWallpaper(path)) {
+        if (auto e = GetOrLoadWallpaper(path)) {
             return e->dominantAccentRgb;
         }
         return 0x38BDF8u;
@@ -9405,6 +11151,7 @@ public:
                 break;
             }
         }
+        skipNewWindowCaptures_ = false;
         captureBudgetRemaining_ = 2;
         GetOrCaptureWindowPreview(desk.windows[activeIdx]);
         GetOrLoadWindowIcon(desk.windows[activeIdx]);
@@ -9470,9 +11217,13 @@ public:
                 rt_->Resize(&sz);
             }
 
+            skipNewWindowCaptures_ = state.skipNewWindowCaptures;
             captureBudgetRemaining_ = 1;
             pendingWindowPreview_ = false;
+            PruneWallpaperCacheIfNeeded();
 
+            std::optional<CachedWallpaperEntry> bgEntryAStorage;
+            std::optional<CachedWallpaperEntry> bgEntryBStorage;
             const CachedWallpaperEntry* bgEntryA = nullptr;
             const CachedWallpaperEntry* bgEntryB = nullptr;
             float bgBlend = 0.0f;
@@ -9487,8 +11238,10 @@ public:
                 const auto& dB = state.desktops[idxB];
                 const std::wstring& pathA = dA.cardPreviewPath.empty() ? dA.wallpaperPath : dA.cardPreviewPath;
                 const std::wstring& pathB = dB.cardPreviewPath.empty() ? dB.wallpaperPath : dB.cardPreviewPath;
-                bgEntryA = GetOrLoadWallpaper(pathA);
-                bgEntryB = (idxB != idxA) ? GetOrLoadWallpaper(pathB) : bgEntryA;
+                bgEntryAStorage = GetOrLoadWallpaper(pathA);
+                bgEntryBStorage = (idxB != idxA) ? GetOrLoadWallpaper(pathB) : bgEntryAStorage;
+                bgEntryA = bgEntryAStorage ? &*bgEntryAStorage : nullptr;
+                bgEntryB = bgEntryBStorage ? &*bgEntryBStorage : nullptr;
                 const float lumaA = (bgEntryA && bgEntryA->blurred) ? bgEntryA->avgLuminance : fallbackLuma_;
                 const float lumaB = (bgEntryB && bgEntryB->blurred) ? bgEntryB->avgLuminance : lumaA;
                 const float lightA = (lumaA >= 0.48f) ? 1.0f : 0.0f;
@@ -9572,6 +11325,7 @@ private:
         ComPtr<ID2D1BitmapBrush> blurredBrush;
         float avgLuminance = 0.85f;
         std::uint32_t dominantAccentRgb = 0x38BDF8u;
+        std::uint64_t lastUsedSeq = 0;
     };
 
     bool CreateTextFormatTrimmed(float ptSize, DWRITE_FONT_WEIGHT weight, ComPtr<IDWriteTextFormat>& out) {
@@ -9683,16 +11437,43 @@ private:
         return geo;
     }
 
-    const CachedWallpaperEntry* GetOrLoadWallpaper(const std::wstring& path) {
+    void PruneWallpaperCacheIfNeeded() {
+        constexpr size_t kMaxCachedWallpapers = 24;
+        while (wallpaperCache_.size() > kMaxCachedWallpapers) {
+            auto oldest = wallpaperCache_.begin();
+            for (auto it = std::next(oldest); it != wallpaperCache_.end(); ++it) {
+                if (it->second.lastUsedSeq < oldest->second.lastUsedSeq) {
+                    oldest = it;
+                }
+            }
+            wallpaperCache_.erase(oldest);
+        }
+        const auto now = std::chrono::steady_clock::now();
+        for (auto it = failedWallpaperDecodeUntil_.begin(); it != failedWallpaperDecodeUntil_.end();) {
+            if (it->second <= now) {
+                it = failedWallpaperDecodeUntil_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+
+    std::optional<CachedWallpaperEntry> GetOrLoadWallpaper(const std::wstring& path) {
         if (path.empty() || !wicFactory_ || !rt_) {
-            return nullptr;
+            return std::nullopt;
         }
         auto it = wallpaperCache_.find(path);
         if (it != wallpaperCache_.end()) {
-            return &it->second;
+            it->second.lastUsedSeq = ++cacheUseSeq_;
+            return it->second;
         }
-        if (wallpaperCache_.size() > 24) {
-            wallpaperCache_.clear();
+        const auto now = std::chrono::steady_clock::now();
+        auto failIt = failedWallpaperDecodeUntil_.find(path);
+        if (failIt != failedWallpaperDecodeUntil_.end()) {
+            if (now < failIt->second) {
+                return std::nullopt;
+            }
+            failedWallpaperDecodeUntil_.erase(failIt);
         }
 
         CachedWallpaperEntry entry;
@@ -9715,44 +11496,66 @@ private:
                         bmpProps.dpiX = 96.0f;
                         bmpProps.dpiY = 96.0f;
 
-                        // 1) Sharp miniature desktop wallpaper for crisp slanted card previews
+                        // 1) Single-pass WIC decode into sharp miniature buffer
                         const UINT sharpW = std::min<UINT>(720u, std::max<UINT>(240u, srcW));
                         const UINT sharpH = std::max<UINT>(135u, (sharpW * srcH) / srcW);
+                        const UINT sharpStride = sharpW * 4;
+                        std::vector<std::uint8_t> sharpBuf;
                         ComPtr<IWICBitmapScaler> sharpScaler;
                         if (SUCCEEDED(wicFactory_->CreateBitmapScaler(sharpScaler.put())) && sharpScaler &&
                             SUCCEEDED(sharpScaler->Initialize(
                                 converter.get(), sharpW, sharpH, WICBitmapInterpolationModeFant))) {
-                            const UINT sharpStride = sharpW * 4;
-                            std::vector<std::uint8_t> sharpBuf(static_cast<size_t>(sharpStride) * sharpH);
+                            sharpBuf.resize(static_cast<size_t>(sharpStride) * sharpH);
                             if (SUCCEEDED(sharpScaler->CopyPixels(
-                                    nullptr, sharpStride, static_cast<UINT>(sharpBuf.size()), sharpBuf.data())) &&
-                                SUCCEEDED(rt_->CreateBitmap(
-                                    D2D1_SIZE_U{sharpW, sharpH},
-                                    sharpBuf.data(),
-                                    sharpStride,
-                                    &bmpProps,
-                                    entry.sharp.put())) &&
-                                entry.sharp) {
-                                D2D1_BITMAP_BRUSH_PROPERTIES sbp{};
-                                sbp.extendModeX = D2D1_EXTEND_MODE_CLAMP;
-                                sbp.extendModeY = D2D1_EXTEND_MODE_CLAMP;
-                                sbp.interpolationMode = D2D1_BITMAP_INTERPOLATION_MODE_LINEAR;
-                                rt_->CreateBitmapBrush(
-                                    entry.sharp.get(), &sbp, nullptr, entry.sharpBrush.put());
+                                    nullptr, sharpStride, static_cast<UINT>(sharpBuf.size()), sharpBuf.data()))) {
+                                if (SUCCEEDED(rt_->CreateBitmap(
+                                        D2D1_SIZE_U{sharpW, sharpH},
+                                        sharpBuf.data(),
+                                        sharpStride,
+                                        &bmpProps,
+                                        entry.sharp.put())) &&
+                                    entry.sharp) {
+                                    D2D1_BITMAP_BRUSH_PROPERTIES sbp{};
+                                    sbp.extendModeX = D2D1_EXTEND_MODE_CLAMP;
+                                    sbp.extendModeY = D2D1_EXTEND_MODE_CLAMP;
+                                    sbp.interpolationMode = D2D1_BITMAP_INTERPOLATION_MODE_LINEAR;
+                                    rt_->CreateBitmapBrush(
+                                        entry.sharp.get(), &sbp, nullptr, entry.sharpBrush.put());
+                                }
+                            } else {
+                                sharpBuf.clear();
                             }
                         }
 
-                        // 2) Gaussian-blurred backdrop + average luminance
-                        const UINT blurW = std::clamp<UINT>(srcW / 4, 160, 288);
-                        const UINT blurH = std::max<UINT>(90, (blurW * srcH) / srcW);
-                        ComPtr<IWICBitmapScaler> scaler;
-                        if (SUCCEEDED(wicFactory_->CreateBitmapScaler(scaler.put())) && scaler &&
-                            SUCCEEDED(scaler->Initialize(
-                                converter.get(), blurW, blurH, WICBitmapInterpolationModeFant))) {
+                        // 2) Downscale in-memory sharpBuf for Gaussian blur + luminance + accent (no 2nd source decode)
+                        if (!sharpBuf.empty()) {
+                            const UINT blurW = std::min<UINT>(sharpW, std::clamp<UINT>(srcW / 4, 160u, 288u));
+                            const UINT blurH = std::max<UINT>(90u, (blurW * sharpH) / std::max<UINT>(1u, sharpW));
                             const UINT stride = blurW * 4;
-                            std::vector<std::uint8_t> rawBuf(static_cast<size_t>(stride) * blurH);
-                            if (SUCCEEDED(scaler->CopyPixels(
-                                    nullptr, stride, static_cast<UINT>(rawBuf.size()), rawBuf.data()))) {
+                            std::vector<std::uint8_t> rawBuf;
+                            if (blurW == sharpW && blurH == sharpH) {
+                                rawBuf = sharpBuf;
+                            } else {
+                                ComPtr<IWICBitmap> memBmp;
+                                if (SUCCEEDED(wicFactory_->CreateBitmapFromMemory(
+                                        sharpW, sharpH, kWicPixelFormat32bppPbgraAl,
+                                        sharpStride, static_cast<UINT>(sharpBuf.size()),
+                                        sharpBuf.data(), memBmp.put())) &&
+                                    memBmp) {
+                                    ComPtr<IWICBitmapScaler> scaler;
+                                    if (SUCCEEDED(wicFactory_->CreateBitmapScaler(scaler.put())) && scaler &&
+                                        SUCCEEDED(scaler->Initialize(
+                                            memBmp.get(), blurW, blurH, WICBitmapInterpolationModeFant))) {
+                                        rawBuf.resize(static_cast<size_t>(stride) * blurH);
+                                        if (FAILED(scaler->CopyPixels(
+                                                nullptr, stride, static_cast<UINT>(rawBuf.size()), rawBuf.data()))) {
+                                            rawBuf.clear();
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!rawBuf.empty()) {
                                 std::vector<std::uint8_t> blurredBuf;
                                 entry.dominantAccentRgb = ComputeDominantAccentRgb(
                                     rawBuf.data(), static_cast<size_t>(blurW) * blurH);
@@ -9780,11 +11583,14 @@ private:
             }
         }
         if (!entry.sharp && !entry.blurred) {
-            return nullptr;
+            failedWallpaperDecodeUntil_[path] = now + std::chrono::seconds(5);
+            return std::nullopt;
         }
+        failedWallpaperDecodeUntil_.erase(path);
+        entry.lastUsedSeq = ++cacheUseSeq_;
         auto [insIt, ok] = wallpaperCache_.emplace(path, std::move(entry));
         (void)ok;
-        return &insIt->second;
+        return insIt->second;
     }
 
     const CachedWindowPreview* GetOrCaptureWindowPreview(const AppWindowInfo& win) {
@@ -9795,7 +11601,7 @@ private:
         if (it != windowPreviewCache_.end()) {
             return it->second.bmp ? &it->second : nullptr;
         }
-        if (captureBudgetRemaining_ <= 0) {
+        if (skipNewWindowCaptures_ || captureBudgetRemaining_ <= 0) {
             pendingWindowPreview_ = true;
             return nullptr;
         }
@@ -9808,8 +11614,8 @@ private:
             if (SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 25, &res)) {
                 RECT wr{};
                 if (GetWindowRect(hwnd, &wr) && wr.right > wr.left && wr.bottom > wr.top) {
-                    const int winW = std::min<int>(2560, wr.right - wr.left);
-                    const int winH = std::min<int>(1600, wr.bottom - wr.top);
+                    const int winW = std::min<int>(7680, wr.right - wr.left);
+                    const int winH = std::min<int>(4320, wr.bottom - wr.top);
                     if (winW >= 32 && winH >= 32) {
                         RECT frameRc = wr;
                         DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frameRc, sizeof(frameRc));
@@ -10176,7 +11982,7 @@ private:
             ? desk->cardPreviewPath
             : (desk ? desk->wallpaperPath : std::wstring{});
         if (!card.isNewDesktop && desk && !cardWallPath.empty()) {
-            const CachedWallpaperEntry* cardBg = GetOrLoadWallpaper(cardWallPath);
+            std::optional<CachedWallpaperEntry> cardBg = GetOrLoadWallpaper(cardWallPath);
             if (cardBg && cardBg->blurred && prefs.themeMode == ThemeMode::Auto) {
                 cardLight = (cardBg->avgLuminance >= 0.48f) ? 1.0f : 0.0f;
             }
@@ -11277,7 +13083,7 @@ private:
             }
             bool drewPreview = false;
             if (!prevPath.empty()) {
-                if (const CachedWallpaperEntry* pEntry = GetOrLoadWallpaper(prevPath)) {
+                if (auto pEntry = GetOrLoadWallpaper(prevPath)) {
                     ID2D1Bitmap* pbmp = pEntry->sharp ? pEntry->sharp.get() : pEntry->blurred.get();
                     ID2D1BitmapBrush* pbrush = pEntry->sharpBrush ? pEntry->sharpBrush.get() : pEntry->blurredBrush.get();
                     DrawRoundedBitmapFill(pbmp, pbrush, prevRr, 0.99f);
@@ -11560,7 +13366,7 @@ private:
 
                     bool drewThumb = false;
                     if (!item.thumbnailPath.empty()) {
-                        if (const CachedWallpaperEntry* thumb = GetOrLoadWallpaper(item.thumbnailPath)) {
+                        if (auto thumb = GetOrLoadWallpaper(item.thumbnailPath)) {
                             ID2D1Bitmap* tbmp = thumb->sharp ? thumb->sharp.get() : thumb->blurred.get();
                             ID2D1BitmapBrush* tbrush = thumb->sharpBrush ? thumb->sharpBrush.get() : thumb->blurredBrush.get();
                             DrawRoundedBitmapFill(tbmp, tbrush, tileRr, 0.98f);
@@ -11631,7 +13437,7 @@ private:
                 std::wstring msg;
                 if (ed.draft.wallpaperKind == WallpaperKind::Static) {
                     if (!ed.draft.wallpaperTarget.empty()) {
-                        if (const CachedWallpaperEntry* stat = GetOrLoadWallpaper(ed.draft.wallpaperTarget)) {
+                        if (auto stat = GetOrLoadWallpaper(ed.draft.wallpaperTarget)) {
                             ID2D1Bitmap* sbmp = stat->sharp ? stat->sharp.get() : stat->blurred.get();
                             ID2D1BitmapBrush* sbrush = stat->sharpBrush ? stat->sharpBrush.get() : stat->blurredBrush.get();
                             D2D1_ROUNDED_RECT pr = d2d_detail::MakeRoundedRect(
@@ -11886,10 +13692,13 @@ private:
     ComPtr<IDWriteTextFormat> fmtSmallWrap_;
     ComPtr<IDWriteTextFormat> fmtTitle_;
     std::unordered_map<std::wstring, CachedWallpaperEntry> wallpaperCache_;
+    std::unordered_map<std::wstring, std::chrono::steady_clock::time_point> failedWallpaperDecodeUntil_;
+    std::uint64_t cacheUseSeq_ = 0;
     std::unordered_map<std::uintptr_t, ComPtr<ID2D1Bitmap>> iconCache_;
     std::unordered_map<std::uintptr_t, CachedWindowPreview> windowPreviewCache_;
     float cachedScale_ = 0.0f;
     bool hwndCacheReady_ = false;
+    bool skipNewWindowCaptures_ = false;
     bool pendingWindowPreview_ = false;
     int captureBudgetRemaining_ = 1;
     bool fallbackCached_ = false;
@@ -11914,6 +13723,7 @@ struct AppLaunchOptions {
     OverlayPreferences prefs{};
 };
 
+#ifndef WINDHAWK_MOD
 inline AppLaunchOptions ParseCommandLineOptions() {
     AppLaunchOptions opts;
     int argc = 0;
@@ -11934,6 +13744,7 @@ inline AppLaunchOptions ParseCommandLineOptions() {
     LocalFree(argv);
     return opts;
 }
+#endif
 
 class AppHost {
 public:
@@ -11942,6 +13753,8 @@ public:
     static constexpr UINT kVdChangedMsg = WM_APP + 11;
     static constexpr UINT kExternalShutdownMsg = WM_APP + 21;
     static constexpr UINT kReloadSettingsMsg = WM_APP + 22;
+    static constexpr UINT kMediaImportDoneMsg = WM_APP + 23;
+    static constexpr UINT kStillCacheDoneMsg = WM_APP + 24;
     static constexpr UINT_PTR kAnimTimerId = 1;
     static constexpr UINT_PTR kStartupSyncTimerId = 2;
     static constexpr UINT_PTR kSlideshowTimerId = 3;
@@ -11953,15 +13766,23 @@ public:
     static constexpr UINT kMenuExitId = 2004;
     static constexpr UINT kMenuNextSlideId = 2005;
 
+    ~AppHost() { Cleanup(); }
+
     using LiveSettingsCallback = std::function<void(
         std::wstring& outHotkeySpec,
         bool& outShowTrayIcon,
         OverlayPreferences& outPrefs)>;
     using WindowHandleCallback = std::function<void(HWND)>;
+    using SettingsGenerationCallback = std::function<std::uint64_t()>;
 
     void SetLiveSettingsCallback(LiveSettingsCallback cb) { liveSettingsCb_ = std::move(cb); }
     void SetWindowHandleCallback(WindowHandleCallback cb) { windowHandleCb_ = std::move(cb); }
+    void SetSettingsGenerationTracker(SettingsGenerationCallback cb, std::uint64_t initialGen) {
+        settingsGenCb_ = std::move(cb);
+        initialSettingsGen_ = initialGen;
+    }
 
+#ifndef WINDHAWK_MOD
     int RunSelfCheck(const AppLaunchOptions& opts, bool writeStdout) {
         logger_.Init(L"self_check.log");
         auto emit = [&](const wchar_t* level, const std::wstring& line) {
@@ -12044,9 +13865,19 @@ public:
         HRESULT hrSnap = E_FAIL;
         auto t0 = std::chrono::steady_clock::now();
         if (workerStarted && disc.CoreReady()) {
-            hrSnap = worker.Invoke([&](VdComSession& sess) {
-                return sess.EnumerateSnapshot(nullptr, snaps, curIdx);
+            struct SnapRes {
+                HRESULT hr = E_FAIL;
+                std::vector<DesktopSnapshot> snaps;
+                int curIdx = -1;
+            };
+            SnapRes res = worker.Invoke([](VdComSession& sess) {
+                SnapRes r;
+                r.hr = sess.EnumerateSnapshot(nullptr, r.snaps, r.curIdx);
+                return r;
             });
+            hrSnap = res.hr;
+            snaps = std::move(res.snaps);
+            curIdx = res.curIdx;
         }
         auto t1 = std::chrono::steady_clock::now();
         double enumMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
@@ -12155,6 +13986,7 @@ public:
         emit(passed ? L"INFO" : L"ERROR", std::wstring(L"SELF-CHECK VERDICT: ") + (passed ? L"PASS" : L"FAIL"));
         return passed ? 0 : 1;
     }
+#endif
 
     int Run(HINSTANCE hInst, const AppLaunchOptions& opts) {
         hInst_ = hInst;
@@ -12162,8 +13994,10 @@ public:
         launchOpts_.prefs = launchOpts_.prefs.Clamped();
         state_.prefs = launchOpts_.prefs;
         animator_.SetSpeedScale(state_.prefs.AnimationSpeedScale());
+#ifdef WINDHAWK_MOD
+        EnableThreadPerMonitorV2DpiAwareness();
+#else
         logger_.Init(L"scenedeck.log");
-
         mutex_ = CreateMutexW(nullptr, FALSE, L"Local\\SceneDeck_Singleton_Mutex");
         if (mutex_ && GetLastError() == ERROR_ALREADY_EXISTS) {
             if (!opts.embeddedHost) {
@@ -12176,6 +14010,7 @@ public:
             mutex_ = nullptr;
             return 0;
         }
+#endif
 
         parsedHotkey_ = ParseHotkeyString(opts.hotkeySpec);
         state_.metrics.osBuildString = QueryOsBuildDetails().Summary();
@@ -12221,6 +14056,27 @@ public:
         setupEnv_ = DiscoverSetupEnvironment();
         profileStore_.SetPath(setupEnv_.profilesIniPath);
         profileStore_.Load();
+        {
+            std::wstring loadMsg =
+                L"Loaded " + std::to_wstring(profileStore_.ProfileCount()) +
+                L" desktop profile(s), " + std::to_wstring(profileStore_.PresetCount()) +
+                L" saved setup(s) from " + ParentDirW(setupEnv_.profilesIniPath);
+            if (!profileStore_.MigratedFromDir().empty()) {
+                loadMsg += L" (migrated from " + profileStore_.MigratedFromDir() + L")";
+            }
+            logger_.Write(L"INFO", loadMsg);
+            if (!setupEnv_.rainmeterExePath.empty()) {
+                logger_.Write(L"INFO", L"Rainmeter detected: " + setupEnv_.rainmeterExePath);
+            }
+            if (!setupEnv_.livelyCuPath.empty() || !setupEnv_.livelyExePath.empty()) {
+                logger_.Write(
+                    L"INFO",
+                    L"Lively detected: cli=" +
+                    (setupEnv_.livelyCuPath.empty() ? L"(none)" : setupEnv_.livelyCuPath) +
+                    L" exe=" +
+                    (setupEnv_.livelyExePath.empty() ? L"(none)" : setupEnv_.livelyExePath));
+            }
+        }
         state_.metrics.livelyDetected = (!setupEnv_.livelyCuPath.empty() || !setupEnv_.livelyExePath.empty());
         state_.metrics.rainmeterDetected = !setupEnv_.rainmeterExePath.empty();
 
@@ -12239,6 +14095,7 @@ public:
         if (!vdWorker_.Start(vdNotifCb_)) {
             logger_.Write(L"ERROR", L"StaComWorker failed to start");
         }
+        StartStillCacheWorker();
 
         VdComDiscoveryReport disc = vdWorker_.LastDiscoveryReport();
         vdComCoreReady_ = disc.CoreReady();
@@ -12255,6 +14112,7 @@ public:
             logger_.Write(L"WARN", state_.metrics.lastError);
         } else {
             RefreshSnapshot(true);
+            RestoreInheritWallpapersOnStartup();
             for (auto& d : state_.desktops) {
                 if (const DesktopProfile* p = profileStore_.FindByDesktop(d.id, d.index)) {
                     if (p->wallpaperKind == WallpaperKind::Lively && !p->wallpaperTarget.empty()) {
@@ -12321,22 +14179,26 @@ public:
             std::wstring resolvedPrev;
             DesktopProfile effectiveStartup = ResolveEffectiveDesktopProfile(
                 startupDesktopId, initProf, resolvedPrev, false, false);
-            applyWorker_.PrepareForWallpaperSwitch(effectiveStartup, true);
+            applyWorker_.PrepareForWallpaperSwitch(effectiveStartup, false);
             applyWorker_.Enqueue(SetupApplyTask{startupDesktopId, effectiveStartup, true});
             startupInitApplied_ = true;
         }
         if (startupLivelySeenRunning_) {
-            applyWorker_.SanitizeActiveLivelyPlayers();
+            applyWorker_.RequestSanitize();
         }
 
         RegisterOrReloadHotkey(true);
 
-        if (launchOpts_.showTrayIcon) {
+        if (launchOpts_.showTrayIcon || !state_.metrics.hotkeyRegistered) {
             AddTrayIcon();
         }
 
+        if (settingsGenCb_ && settingsGenCb_() != initialSettingsGen_) {
+            PostMessageW(hwnd_, kReloadSettingsMsg, 0, 0);
+        }
+
         SetTimer(hwnd_, kStartupSyncTimerId, 1500, nullptr);
-        SetTimer(hwnd_, kSlideshowTimerId, 2000, nullptr);
+        SyncSlideshowTimer();
 
         if (!opts.showImmediately) {
             POINT cur{};
@@ -12512,12 +14374,14 @@ private:
             AppendMenuW(menu, MF_STRING, kMenuNextSlideId, L"Next Slideshow Wallpaper");
         }
 
+#ifndef WINDHAWK_MOD
         AppendMenuW(menu, MF_STRING, kMenuSelfCheckId, L"Run Self-Check Log");
         AppendMenuW(menu, MF_STRING, kMenuOpenLogsId, L"Open Logs Folder");
         if (!launchOpts_.embeddedHost) {
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
             AppendMenuW(menu, MF_STRING, kMenuExitId, L"Exit");
         }
+#endif
 
         SetForegroundWindow(hwnd_);
         UINT cmd = static_cast<UINT>(TrackPopupMenu(
@@ -12533,6 +14397,7 @@ private:
             case kMenuNextSlideId:
                 AdvanceActiveDesktopSlideshow(true);
                 break;
+#ifndef WINDHAWK_MOD
             case kMenuSelfCheckId: {
                 AppHost checkHost;
                 checkHost.RunSelfCheck(launchOpts_, false);
@@ -12546,6 +14411,7 @@ private:
                     DestroyWindow(hwnd_);
                 }
                 break;
+#endif
             default:
                 break;
         }
@@ -12602,14 +14468,17 @@ private:
                 }
             }
             std::wstring resolvedStill;
-            if (EnsureLivelyStillFrameCachePath(effective.wallpaperTarget, resolvedStill) &&
+            if (EnsureLivelyStillFrameCachePath(effective.wallpaperTarget, resolvedStill, false) &&
                 !resolvedStill.empty() && FileExistsW(resolvedStill)) {
                 effective.previewImagePath = resolvedStill;
                 outResolvedCardPreview = resolvedStill;
-            } else if (!effective.previewImagePath.empty() && FileExistsW(effective.previewImagePath) &&
-                       NormalizePathForCompareW(effective.previewImagePath).find(L"\\library\\wallpapers\\") ==
-                           std::wstring::npos) {
-                outResolvedCardPreview = effective.previewImagePath;
+            } else {
+                QueueBackgroundStillFrameExtract(effective.wallpaperTarget);
+                if (!effective.previewImagePath.empty() && FileExistsW(effective.previewImagePath) &&
+                    NormalizePathForCompareW(effective.previewImagePath).find(L"\\library\\wallpapers\\") ==
+                        std::wstring::npos) {
+                    outResolvedCardPreview = effective.previewImagePath;
+                }
             }
             return effective;
         }
@@ -12686,7 +14555,10 @@ private:
             ss.activeTitle = cand.title;
             std::wstring slidePrev = cand.thumbnailPath;
             if (slidePrev.empty() || !FileExistsW(slidePrev)) {
-                EnsureLivelyStillFrameCachePath(cand.targetPath, slidePrev);
+                if (!EnsureLivelyStillFrameCachePath(cand.targetPath, slidePrev, false) ||
+                    slidePrev.empty() || !FileExistsW(slidePrev)) {
+                    QueueBackgroundStillFrameExtract(cand.targetPath);
+                }
             }
             ss.activePreviewPath = (!slidePrev.empty() && FileExistsW(slidePrev)) ? slidePrev : L"";
 
@@ -12711,9 +14583,20 @@ private:
         DesktopProfile effective = ResolveEffectiveDesktopProfile(
             lastObservedCurrentId_, *stored, slidePrev, true, forceRescanCandidates);
         if (!slidePrev.empty() && FileExistsW(slidePrev)) {
-            vdWorker_.Invoke([&](VdComSession& sess) {
-                return sess.SetDesktopWallpaper(lastObservedCurrentId_, slidePrev);
+            struct SetWpRes {
+                HRESULT hr = E_FAIL;
+                std::wstring origWp;
+            };
+            const DesktopGuid targetId = lastObservedCurrentId_;
+            SetWpRes setRes = vdWorker_.Invoke([targetId, wp = slidePrev](VdComSession& sess) {
+                SetWpRes r;
+                sess.GetDesktopWallpaper(targetId, r.origWp);
+                r.hr = sess.SetDesktopWallpaper(targetId, wp);
+                return r;
             });
+            if (SUCCEEDED(setRes.hr)) {
+                profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(targetId), setRes.origWp);
+            }
         }
         applyWorker_.PrepareForWallpaperSwitch(effective, false);
         applyWorker_.Enqueue(SetupApplyTask{lastObservedCurrentId_, effective, false});
@@ -12730,11 +14613,19 @@ private:
     }
 
     void RefreshSnapshot(bool snapToCurrentDesktop) {
-        std::vector<DesktopSnapshot> snaps;
-        int curIdx = -1;
-        HRESULT hr = vdWorker_.Invoke([&](VdComSession& sess) {
-            return sess.EnumerateSnapshot(hwnd_, snaps, curIdx);
+        struct SnapRes {
+            HRESULT hr = E_FAIL;
+            std::vector<DesktopSnapshot> snaps;
+            int curIdx = -1;
+        };
+        SnapRes snapRes = vdWorker_.Invoke([hwnd = hwnd_](VdComSession& sess) {
+            SnapRes r;
+            r.hr = sess.EnumerateSnapshot(hwnd, r.snaps, r.curIdx);
+            return r;
         });
+        HRESULT hr = snapRes.hr;
+        std::vector<DesktopSnapshot> snaps = std::move(snapRes.snaps);
+        int curIdx = snapRes.curIdx;
         if (FAILED(hr)) {
             ++state_.metrics.failedApiCalls;
             wchar_t buf[96]{};
@@ -12743,11 +14634,20 @@ private:
             logger_.Write(L"ERROR", buf);
         }
         state_.desktops = std::move(snaps);
+        if (profileStore_.ReconcileLiveDesktops(state_.desktops)) {
+            logger_.Write(L"INFO", L"Reconciled virtual desktop profiles after GUID change");
+        }
         for (auto& d : state_.desktops) {
             profileStore_.UpdateDesktopIndexHint(d.id, d.index);
             const DesktopProfile* prof = profileStore_.FindByDesktop(d.id, d.index);
             if (prof) {
                 DesktopProfile localCopy = *prof;
+                if ((localCopy.wallpaperKind == WallpaperKind::Lively ||
+                     localCopy.wallpaperKind == WallpaperKind::Static) &&
+                    !localCopy.wallpaperTarget.empty() &&
+                    RecoverMissingWallpaperTarget(setupEnv_, localCopy)) {
+                    profileStore_.Upsert(localCopy);
+                }
                 if (!localCopy.customName.empty()) {
                     d.displayName = localCopy.customName;
                 }
@@ -12787,9 +14687,10 @@ private:
             return;
         }
         std::wstring stillPng;
-        if (!EnsureLivelyStillFrameCachePath(prof.wallpaperTarget, stillPng) ||
+        if (!EnsureLivelyStillFrameCachePath(prof.wallpaperTarget, stillPng, false) ||
             stillPng.empty() || !FileExistsW(stillPng)) {
-            if (!prof.previewImagePath.empty()) {
+            QueueBackgroundStillFrameExtract(prof.wallpaperTarget);
+            if (!prof.previewImagePath.empty() && !FileExistsW(prof.previewImagePath)) {
                 prof.previewImagePath.clear();
                 profileStore_.Upsert(prof);
             }
@@ -12800,9 +14701,22 @@ private:
             profileStore_.Upsert(prof);
         }
         if (curDesktopWp.empty() || NormalizePathForCompareW(curDesktopWp) != NormalizePathForCompareW(stillPng)) {
-            vdWorker_.Invoke([&](VdComSession& sess) {
-                return sess.SetDesktopWallpaper(id, stillPng);
+            struct SetWpRes {
+                HRESULT hr = E_FAIL;
+                std::wstring origWp;
+            };
+            SetWpRes setRes = vdWorker_.Invoke([id, initialOrig = curDesktopWp, wp = stillPng](VdComSession& sess) {
+                SetWpRes r;
+                r.origWp = initialOrig;
+                if (r.origWp.empty()) {
+                    sess.GetDesktopWallpaper(id, r.origWp);
+                }
+                r.hr = sess.SetDesktopWallpaper(id, wp);
+                return r;
             });
+            if (SUCCEEDED(setRes.hr)) {
+                profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(id), setRes.origWp);
+            }
         }
     }
 
@@ -12821,8 +14735,9 @@ private:
                         (prof.wallpaperKind == WallpaperKind::Slideshow ||
                          prof.wallpaperKind == WallpaperKind::Lively ||
                          prof.wallpaperKind == WallpaperKind::Static)) {
-                        vdWorker_.Invoke([&](VdComSession& sess) {
-                            return sess.SetDesktopWallpaper(d.id, resolvedPrev);
+                        profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(d.id), d.wallpaperPath);
+                        vdWorker_.Invoke([did = d.id, wp = resolvedPrev](VdComSession& sess) {
+                            return sess.SetDesktopWallpaper(did, wp);
                         });
                     }
                     applyWorker_.PrepareForWallpaperSwitch(effective);
@@ -12949,7 +14864,10 @@ private:
         ed.slideshowCurrentTitle = cur.title;
         std::wstring prev = cur.thumbnailPath;
         if (prev.empty() || !FileExistsW(prev)) {
-            EnsureLivelyStillFrameCachePath(cur.targetPath, prev);
+            if (!EnsureLivelyStillFrameCachePath(cur.targetPath, prev, false) ||
+                prev.empty() || !FileExistsW(prev)) {
+                QueueBackgroundStillFrameExtract(cur.targetPath);
+            }
         }
         if (!prev.empty() && FileExistsW(prev)) {
             ed.slideshowCurrentPreviewPath = prev;
@@ -12991,10 +14909,11 @@ private:
                 profileStore_.Upsert(ed.draft);
             }
             std::wstring resolvedStill;
-            if (EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, resolvedStill) &&
+            if (EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, resolvedStill, false) &&
                 !resolvedStill.empty() && FileExistsW(resolvedStill)) {
                 ed.draft.previewImagePath = resolvedStill;
             } else {
+                QueueBackgroundStillFrameExtract(ed.draft.wallpaperTarget);
                 ed.draft.previewImagePath.clear();
             }
         } else if (ed.draft.wallpaperKind == WallpaperKind::Static && !ed.draft.wallpaperTarget.empty()) {
@@ -13046,6 +14965,7 @@ private:
 
     void CloseEditor() {
         if (!state_.editor.open) return;
+        ++browseJobGen_;
         state_.editor = EditorState{};
         state_.hoveredControlId = -1;
         RecomputeLayout();
@@ -13071,7 +14991,10 @@ private:
             ed.draft.previewImagePath.clear();
             std::wstring stillFrame = curLively.thumbnailPath;
             if (stillFrame.empty() || !FileExistsW(stillFrame)) {
-                EnsureLivelyStillFrameCachePath(curLively.targetPath, stillFrame);
+                if (!EnsureLivelyStillFrameCachePath(curLively.targetPath, stillFrame, false) ||
+                    stillFrame.empty() || !FileExistsW(stillFrame)) {
+                    QueueBackgroundStillFrameExtract(curLively.targetPath);
+                }
             }
             if (!stillFrame.empty() && FileExistsW(stillFrame)) {
                 ed.draft.previewImagePath = stillFrame;
@@ -13083,7 +15006,7 @@ private:
 
         std::wstring capturedLayout;
         const std::wstring baseName = ed.draft.customName.empty() ? ed.originalDisplayName : ed.draft.customName;
-        if (CaptureLiveRainmeterLayout(setupEnv_, baseName, ed.slotIndex, capturedLayout)) {
+        if (CaptureLiveRainmeterLayout(setupEnv_, baseName, ed.slotIndex, capturedLayout, ed.draft.desktopKey)) {
             ed.draft.rainmeterMode = RainmeterMode::Layout;
             ed.draft.rainmeterLayout = capturedLayout;
             ed.rainmeterLayouts = FilterUserRainmeterLayouts(ScanRainmeterLayouts(setupEnv_));
@@ -13128,9 +15051,11 @@ private:
             !ed.draft.wallpaperTarget.empty() &&
             ed.draft.previewImagePath.empty()) {
             std::wstring stillPng;
-            if (EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, stillPng) &&
+            if (EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, stillPng, false) &&
                 !stillPng.empty() && FileExistsW(stillPng)) {
                 ed.draft.previewImagePath = stillPng;
+            } else {
+                QueueBackgroundStillFrameExtract(ed.draft.wallpaperTarget);
             }
         }
         const std::wstring fallbackName = ed.isNewPresetMode ? L"Custom Setup" : ed.originalDisplayName;
@@ -13169,7 +15094,10 @@ private:
             }
             std::wstring stillPng = ed.draft.previewImagePath;
             if (stillPng.empty() || !FileExistsW(stillPng)) {
-                EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, stillPng);
+                if (!EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, stillPng, false) ||
+                    stillPng.empty() || !FileExistsW(stillPng)) {
+                    QueueBackgroundStillFrameExtract(ed.draft.wallpaperTarget);
+                }
             }
             ed.draft.previewImagePath = (!stillPng.empty() && FileExistsW(stillPng)) ? stillPng : L"";
         } else if (ed.draft.wallpaperKind == WallpaperKind::Static && !ed.draft.wallpaperTarget.empty()) {
@@ -13238,9 +15166,11 @@ private:
                 ed.draft.previewImagePath = ed.draft.wallpaperTarget;
             } else if (ed.draft.wallpaperKind == WallpaperKind::Lively && !ed.draft.wallpaperTarget.empty()) {
                 std::wstring stillPng;
-                if (EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, stillPng) &&
+                if (EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, stillPng, false) &&
                     !stillPng.empty() && FileExistsW(stillPng)) {
                     ed.draft.previewImagePath = stillPng;
+                } else {
+                    QueueBackgroundStillFrameExtract(ed.draft.wallpaperTarget);
                 }
             } else if (ed.draft.wallpaperKind == WallpaperKind::Slideshow) {
                 if (ed.draft.wallpaperTarget.empty()) {
@@ -13263,9 +15193,11 @@ private:
                 !ed.draft.wallpaperTarget.empty() &&
                 ed.draft.previewImagePath.empty()) {
                 std::wstring stillPng;
-                if (EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, stillPng) &&
+                if (EnsureLivelyStillFrameCachePath(ed.draft.wallpaperTarget, stillPng, false) &&
                     !stillPng.empty() && FileExistsW(stillPng)) {
                     ed.draft.previewImagePath = stillPng;
+                } else {
+                    QueueBackgroundStillFrameExtract(ed.draft.wallpaperTarget);
                 }
             } else if (ed.draft.wallpaperKind == WallpaperKind::Slideshow &&
                        ed.draft.wallpaperTarget.empty()) {
@@ -13277,10 +15209,17 @@ private:
         DesktopGuid targetId = ed.desktopId;
         int targetSlot = ed.slotIndex;
         if (saveAsNewDesktop) {
-            DesktopGuid newId{};
-            HRESULT hrNew = vdWorker_.Invoke([&](VdComSession& sess) {
-                return sess.CreateNewDesktop(newId);
+            struct NewDeskRes {
+                HRESULT hr = E_FAIL;
+                DesktopGuid newId{};
+            };
+            NewDeskRes newRes = vdWorker_.Invoke([](VdComSession& sess) {
+                NewDeskRes r;
+                r.hr = sess.CreateNewDesktop(r.newId);
+                return r;
             });
+            HRESULT hrNew = newRes.hr;
+            DesktopGuid newId = newRes.newId;
             if (FAILED(hrNew) || newId.isZero()) {
                 ed.statusNotice = L"Failed to create new desktop";
                 PresentNow();
@@ -13295,20 +15234,38 @@ private:
         }
 
         if (!cleanName.empty()) {
-            vdWorker_.Invoke([&](VdComSession& sess) {
-                return sess.RenameDesktop(targetId, cleanName);
+            vdWorker_.Invoke([targetId, name = cleanName](VdComSession& sess) {
+                return sess.RenameDesktop(targetId, name);
             });
         }
         if (ed.draft.wallpaperKind == WallpaperKind::Inherit) {
             ed.draft.wallpaperTarget.clear();
             ed.draft.livelyTitle.clear();
             ed.draft.previewImagePath.clear();
+            std::wstring origWp;
+            if (!saveAsNewDesktop &&
+                profileStore_.RemoveOriginalWallpaper(DesktopGuidToKey(targetId), origWp) &&
+                !origWp.empty()) {
+                vdWorker_.Invoke([targetId, origWp](VdComSession& sess) {
+                    return sess.SetDesktopWallpaper(targetId, origWp);
+                });
+            }
         } else if (ed.draft.wallpaperKind == WallpaperKind::Static && !ed.draft.wallpaperTarget.empty()) {
             ed.draft.livelyTitle.clear();
             ed.draft.previewImagePath = ed.draft.wallpaperTarget;
-            vdWorker_.Invoke([&](VdComSession& sess) {
-                return sess.SetDesktopWallpaper(targetId, ed.draft.wallpaperTarget);
+            struct SetWpRes {
+                HRESULT hr = E_FAIL;
+                std::wstring origWp;
+            };
+            SetWpRes setRes = vdWorker_.Invoke([targetId, wp = ed.draft.wallpaperTarget](VdComSession& sess) {
+                SetWpRes r;
+                sess.GetDesktopWallpaper(targetId, r.origWp);
+                r.hr = sess.SetDesktopWallpaper(targetId, wp);
+                return r;
             });
+            if (SUCCEEDED(setRes.hr)) {
+                profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(targetId), setRes.origWp);
+            }
         } else if (ed.draft.wallpaperKind == WallpaperKind::Lively && !ed.draft.wallpaperTarget.empty()) {
             SyncLivelyStillFrameForProfile(targetId, ed.draft, L"");
         } else if (ed.draft.wallpaperKind == WallpaperKind::Slideshow) {
@@ -13320,15 +15277,26 @@ private:
             ResolveEffectiveDesktopProfile(targetId, ed.draft, slidePrev, false, true);
             if (!slidePrev.empty() && FileExistsW(slidePrev)) {
                 ed.draft.previewImagePath = slidePrev;
-                vdWorker_.Invoke([&](VdComSession& sess) {
-                    return sess.SetDesktopWallpaper(targetId, slidePrev);
+                struct SetWpRes {
+                    HRESULT hr = E_FAIL;
+                    std::wstring origWp;
+                };
+                SetWpRes setRes = vdWorker_.Invoke([targetId, wp = slidePrev](VdComSession& sess) {
+                    SetWpRes r;
+                    sess.GetDesktopWallpaper(targetId, r.origWp);
+                    r.hr = sess.SetDesktopWallpaper(targetId, wp);
+                    return r;
                 });
+                if (SUCCEEDED(setRes.hr)) {
+                    profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(targetId), setRes.origWp);
+                }
             }
         }
 
         DesktopProfile committed = ed.draft;
         committed.desktopKey = DesktopGuidToKey(targetId);
         profileStore_.Upsert(committed);
+        SyncSlideshowTimer();
 
         // Find whether target desktop is current; if current, apply immediately!
         CloseEditor();
@@ -13357,11 +15325,19 @@ private:
     void DeleteEditorDesktop() {
         if (state_.desktops.size() <= 1) return;
         const DesktopGuid delId = state_.editor.desktopId;
-        HRESULT hr = vdWorker_.Invoke([&](VdComSession& sess) {
-            return sess.RemoveDesktop(delId);
-        });
+        struct HrRes {
+            HRESULT hr = E_FAIL;
+        };
+        HRESULT hr = vdWorker_.Invoke([delId](VdComSession& sess) {
+            HrRes r;
+            r.hr = sess.RemoveDesktop(delId);
+            return r;
+        }).hr;
         if (SUCCEEDED(hr)) {
+            std::wstring dummyOrig;
+            profileStore_.RemoveOriginalWallpaper(DesktopGuidToKey(delId), dummyOrig);
             profileStore_.RemoveByDesktop(delId);
+            SyncSlideshowTimer();
             CloseEditor();
             RefreshSnapshot(false);
             if (!state_.desktops.empty() &&
@@ -13405,6 +15381,11 @@ private:
             }
         }
         state_.openProgress = animator_.BgProgress();
+        const OverlayPhase phase = animator_.Phase();
+        state_.skipNewWindowCaptures =
+            (phase == OverlayPhase::Opening ||
+             phase == OverlayPhase::Closing ||
+             phase == OverlayPhase::EnteringDesktop);
         if (!animator_.IsClosing() && !pointerDown_ && hasMousePos_ && !state_.editor.open) {
             const float px = static_cast<float>(lastMousePos_.x);
             const float py = static_cast<float>(lastMousePos_.y);
@@ -13451,23 +15432,19 @@ private:
         if (!hwnd || !IsWindow(hwnd)) return;
         HWND fg = GetForegroundWindow();
         if (fg != hwnd) {
-            DWORD curTid = GetCurrentThreadId();
-            DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-            bool attached = false;
-            if (fgTid != 0 && fgTid != curTid) {
-                attached = (AttachThreadInput(fgTid, curTid, TRUE) != FALSE);
-            }
             BringWindowToTop(hwnd);
             SetForegroundWindow(hwnd);
-            SetActiveWindow(hwnd);
-            SetFocus(hwnd);
-            if (attached) {
-                AttachThreadInput(fgTid, curTid, FALSE);
+            if (GetForegroundWindow() != hwnd) {
+                INPUT zeroMove{};
+                zeroMove.type = INPUT_MOUSE;
+                zeroMove.mi.dwFlags = MOUSEEVENTF_MOVE;
+                SendInput(1, &zeroMove, sizeof(INPUT));
+                BringWindowToTop(hwnd);
+                SetForegroundWindow(hwnd);
             }
-        } else {
-            SetActiveWindow(hwnd);
-            SetFocus(hwnd);
         }
+        SetActiveWindow(hwnd);
+        SetFocus(hwnd);
     }
 
     void ShowOverlay() {
@@ -13618,6 +15595,7 @@ private:
     }
 
     void FinishHideOverlay() {
+        ++browseJobGen_;
         KillAnimTimer();
         animator_.ResetHidden();
         SetLayeredWindowAttributes(hwnd_, 0, 0, LWA_ALPHA);
@@ -13659,10 +15637,17 @@ private:
 
         // '+ New desktop' card -> create real virtual desktop & slide cleanly to it
         if (static_cast<size_t>(slotIndex) == desktopCount) {
-            DesktopGuid newId{};
-            HRESULT hr = vdWorker_.Invoke([&](VdComSession& sess) {
-                return sess.CreateNewDesktop(newId);
+            struct NewDeskRes {
+                HRESULT hr = E_FAIL;
+                DesktopGuid newId{};
+            };
+            NewDeskRes newRes = vdWorker_.Invoke([](VdComSession& sess) {
+                NewDeskRes r;
+                r.hr = sess.CreateNewDesktop(r.newId);
+                return r;
             });
+            HRESULT hr = newRes.hr;
+            DesktopGuid newId = newRes.newId;
             if (FAILED(hr)) {
                 ++state_.metrics.failedApiCalls;
                 wchar_t buf[96]{};
@@ -13686,7 +15671,7 @@ private:
             return;
         }
 
-        // Existing desktop -> hide old Lively player synchronously, sync target desktop static backdrop, switch VD
+        // Existing desktop -> hide old Lively player asynchronously, sync cached static backdrop, switch VD
         if (static_cast<size_t>(slotIndex) < desktopCount) {
             const auto& targetDesk = state_.desktops[static_cast<size_t>(slotIndex)];
             const DesktopGuid targetId = targetDesk.id;
@@ -13701,7 +15686,10 @@ private:
                 if (effective.wallpaperKind == WallpaperKind::Lively && !effective.wallpaperTarget.empty()) {
                     std::wstring stillPng = !resolvedPrev.empty() ? resolvedPrev : effective.previewImagePath;
                     if (stillPng.empty() || !FileExistsW(stillPng)) {
-                        EnsureLivelyStillFrameCachePath(effective.wallpaperTarget, stillPng);
+                        if (!EnsureLivelyStillFrameCachePath(effective.wallpaperTarget, stillPng, false) ||
+                            stillPng.empty() || !FileExistsW(stillPng)) {
+                            QueueBackgroundStillFrameExtract(effective.wallpaperTarget);
+                        }
                     }
                     if (!stillPng.empty() && FileExistsW(stillPng) &&
                         NormalizePathForCompareW(targetDesk.wallpaperPath) != NormalizePathForCompareW(stillPng)) {
@@ -13713,17 +15701,28 @@ private:
                            NormalizePathForCompareW(targetDesk.wallpaperPath) != NormalizePathForCompareW(effective.wallpaperTarget)) {
                     syncDesktopWpPath = effective.wallpaperTarget;
                 }
-                applyWorker_.PrepareForWallpaperSwitch(effective, true);
+                applyWorker_.PrepareForWallpaperSwitch(effective, false);
             }
 
-            bool alreadyCurrent = false;
-            HRESULT hr = vdWorker_.Invoke([&](VdComSession& sess) {
+            if (!syncDesktopWpPath.empty()) {
+                profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(targetId), targetDesk.wallpaperPath);
+            }
+            struct SwitchRes {
+                HRESULT hr = E_FAIL;
+                bool alreadyCurrent = false;
+            };
+            SwitchRes swRes = vdWorker_.Invoke([targetId, syncDesktopWpPath](VdComSession& sess) {
+                SwitchRes r;
                 if (!syncDesktopWpPath.empty()) {
                     sess.SetDesktopWallpaper(targetId, syncDesktopWpPath);
                 }
-                return sess.SwitchToDesktop(targetId, alreadyCurrent);
+                r.hr = sess.SwitchToDesktop(targetId, r.alreadyCurrent);
+                return r;
             });
+            HRESULT hr = swRes.hr;
+            bool alreadyCurrent = swRes.alreadyCurrent;
             if (FAILED(hr)) {
+                applyWorker_.RollbackPreparedWallpaperHide();
                 ++state_.metrics.failedApiCalls;
                 wchar_t buf[96]{};
                 std::swprintf(buf, 96, L"SwitchToDesktop failed hr=0x%08lX", static_cast<unsigned long>(hr));
@@ -13735,6 +15734,10 @@ private:
                 // Do not restore old-desktop foreground HWND after switching to a new desktop
                 prevForegroundHwnd_ = nullptr;
                 BeginEnterDesktopOverlay(slotIndex, false);
+                logger_.Write(
+                    L"INFO",
+                    L"Switching to slot " + std::to_wstring(slotIndex + 1) +
+                    L" (" + targetDesk.displayName + L"): " + BuildDesktopSetupSummary(&effective));
                 applyWorker_.Enqueue(SetupApplyTask{targetId, effective, false});
                 ++state_.metrics.setupSwitches;
             } else {
@@ -13930,62 +15933,10 @@ private:
                         (ed.draft.wallpaperKind == WallpaperKind::Inherit && IsLikelyImageFilePathW(chosen));
                     ed.draft.previewImagePath.clear();
                     ed.draft.livelyTitle.clear();
-                    if (chooseStatic) {
-                        std::wstring managedStatic;
-                        if (ImportStaticWallpaperToManagedStore(chosen, managedStatic) && !managedStatic.empty()) {
-                            chosen = managedStatic;
-                        }
-                        ed.draft.wallpaperKind = WallpaperKind::Static;
-                        ed.draft.wallpaperTarget = chosen;
-                        ed.draft.previewImagePath = chosen;
-                        ed.autoWallpaperAccentRgb = renderer_.QueryWallpaperDominantAccent(chosen);
-                        SyncCustomLivelyGalleryEntry(ed, false);
-                    } else {
-                        ed.draft.wallpaperKind = WallpaperKind::Lively;
-                        LivelyWallpaperItem imported{};
-                        if (ImportMediaIntoLivelyLibrary(setupEnv_, chosen, imported) &&
-                            !imported.targetPath.empty()) {
-                            ed.draft.wallpaperTarget = imported.targetPath;
-                            ed.draft.livelyTitle = imported.title;
-                            std::wstring stillFrame = imported.thumbnailPath;
-                            if (stillFrame.empty() || !FileExistsW(stillFrame)) {
-                                EnsureLivelyStillFrameCachePath(imported.targetPath, stillFrame);
-                            }
-                            if (!stillFrame.empty() && FileExistsW(stillFrame)) {
-                                ed.draft.previewImagePath = stillFrame;
-                                ed.autoWallpaperAccentRgb = renderer_.QueryWallpaperDominantAccent(stillFrame);
-                            }
-                            ed.livelyLibrary = ScanLivelyLibrary(setupEnv_);
-                            ed.statusNotice = L"Copied into Lively Library";
-                        } else if (ToLowerW(chosen).ends_with(L"livelyinfo.json")) {
-                            LivelyWallpaperItem item;
-                            if (ParseLivelyInfoFile(chosen, item)) {
-                                ed.draft.wallpaperTarget = item.targetPath;
-                                ed.draft.livelyTitle = item.title;
-                                std::wstring stillFrame = item.thumbnailPath;
-                                if (stillFrame.empty() || !FileExistsW(stillFrame)) {
-                                    EnsureLivelyStillFrameCachePath(item.targetPath, stillFrame);
-                                }
-                                if (!stillFrame.empty() && FileExistsW(stillFrame)) {
-                                    ed.draft.previewImagePath = stillFrame;
-                                    ed.autoWallpaperAccentRgb = renderer_.QueryWallpaperDominantAccent(stillFrame);
-                                }
-                            } else {
-                                ed.draft.wallpaperTarget = ParentDirW(chosen);
-                            }
-                        } else {
-                            ed.draft.wallpaperTarget = chosen;
-                            ed.draft.livelyTitle = ExtractPathBaseNameW(chosen);
-                            std::wstring stillFrame;
-                            if (EnsureLivelyStillFrameCachePath(chosen, stillFrame) &&
-                                !stillFrame.empty() && FileExistsW(stillFrame)) {
-                                ed.draft.previewImagePath = stillFrame;
-                                ed.autoWallpaperAccentRgb = renderer_.QueryWallpaperDominantAccent(stillFrame);
-                            }
-                        }
-                        SyncCustomLivelyGalleryEntry(ed, true);
-                    }
+                    ed.draft.wallpaperKind = chooseStatic ? WallpaperKind::Static : WallpaperKind::Lively;
                     ed.activePresetId.clear();
+                    ed.statusNotice = L"Importing wallpaper...";
+                    StartAsyncMediaImport(chosen, chooseStatic);
                 }
                 PresentNow();
                 return;
@@ -14013,7 +15964,10 @@ private:
                     ed.draft.previewImagePath.clear();
                     std::wstring stillFrame = item.thumbnailPath;
                     if (stillFrame.empty() || !FileExistsW(stillFrame)) {
-                        EnsureLivelyStillFrameCachePath(item.targetPath, stillFrame);
+                        if (!EnsureLivelyStillFrameCachePath(item.targetPath, stillFrame, false) ||
+                            stillFrame.empty() || !FileExistsW(stillFrame)) {
+                            QueueBackgroundStillFrameExtract(item.targetPath);
+                        }
                     }
                     if (!stillFrame.empty() && FileExistsW(stillFrame)) {
                         ed.draft.previewImagePath = stillFrame;
@@ -14072,7 +16026,7 @@ private:
             case EditorControlId::RmCapture: {
                 std::wstring capName;
                 const std::wstring baseName = ed.draft.customName.empty() ? ed.originalDisplayName : ed.draft.customName;
-                if (CaptureLiveRainmeterLayout(setupEnv_, baseName, ed.slotIndex, capName)) {
+                if (CaptureLiveRainmeterLayout(setupEnv_, baseName, ed.slotIndex, capName, ed.draft.desktopKey)) {
                     applyWorker_.RefreshEnvironment(setupEnv_);
                     ed.draft.rainmeterMode = RainmeterMode::Layout;
                     ed.draft.rainmeterLayout = capName;
@@ -14187,16 +16141,132 @@ private:
                     launchOpts_.prefs = nextPrefs.Clamped();
                     state_.prefs = launchOpts_.prefs;
                     animator_.SetSpeedScale(state_.prefs.AnimationSpeedScale());
-                    if (launchOpts_.showTrayIcon && !trayAdded_) {
-                        AddTrayIcon();
-                    } else if (!launchOpts_.showTrayIcon && trayAdded_) {
-                        RemoveTrayIcon();
-                    }
                     if (hkChanged || !state_.metrics.hotkeyRegistered) {
                         RegisterOrReloadHotkey(true);
                     }
+                    const bool wantTray = launchOpts_.showTrayIcon || !state_.metrics.hotkeyRegistered;
+                    if (wantTray && !trayAdded_) {
+                        AddTrayIcon();
+                    } else if (!wantTray && trayAdded_) {
+                        RemoveTrayIcon();
+                    }
+                    SyncSlideshowTimer();
                     if (!animator_.IsHidden()) {
                         RecomputeLayout();
+                        InvalidateRect(hwnd, nullptr, FALSE);
+                    }
+                }
+                return 0;
+            }
+
+            case kMediaImportDoneMsg: {
+                PendingMediaImportResult res{};
+                bool valid = false;
+                {
+                    std::lock_guard<std::mutex> lk(browseMu_);
+                    if (static_cast<std::uint64_t>(wp) == browseJobGen_ &&
+                        browseResult_.ready &&
+                        browseResult_.generation == browseJobGen_) {
+                        res = std::move(browseResult_);
+                        browseResult_ = PendingMediaImportResult{};
+                        valid = true;
+                    }
+                }
+                if (valid && state_.editor.open && !animator_.IsHidden() && !animator_.IsClosing()) {
+                    EditorState& ed = state_.editor;
+                    ed.draft.previewImagePath.clear();
+                    ed.draft.livelyTitle.clear();
+                    if (res.chooseStatic) {
+                        ed.draft.wallpaperKind = WallpaperKind::Static;
+                        ed.draft.wallpaperTarget = res.targetPath;
+                        ed.draft.previewImagePath = res.previewImagePath;
+                        ed.autoWallpaperAccentRgb = renderer_.QueryWallpaperDominantAccent(res.targetPath);
+                        SyncCustomLivelyGalleryEntry(ed, false);
+                        ed.statusNotice = L"Loaded static wallpaper";
+                    } else {
+                        ed.draft.wallpaperKind = WallpaperKind::Lively;
+                        ed.draft.wallpaperTarget = res.targetPath;
+                        ed.draft.livelyTitle = res.livelyTitle;
+                        ed.draft.previewImagePath = res.previewImagePath;
+                        if (!res.previewImagePath.empty() && FileExistsW(res.previewImagePath)) {
+                            ed.autoWallpaperAccentRgb = renderer_.QueryWallpaperDominantAccent(res.previewImagePath);
+                        }
+                        if (res.copiedToLively && !res.livelyLibrary.empty()) {
+                            ed.livelyLibrary = std::move(res.livelyLibrary);
+                            ed.statusNotice = L"Copied into Lively Library";
+                        } else {
+                            ed.statusNotice = L"Loaded animated wallpaper";
+                        }
+                        SyncCustomLivelyGalleryEntry(ed, true);
+                    }
+                    ed.activePresetId.clear();
+                    PresentNow();
+                }
+                return 0;
+            }
+
+            case kStillCacheDoneMsg: {
+                std::vector<PendingStillCacheResult> completed;
+                {
+                    std::lock_guard<std::mutex> lk(stillCacheMu_);
+                    completed.swap(stillCacheDone_);
+                }
+                if (!completed.empty()) {
+                    bool updatedVisible = false;
+                    for (const auto& item : completed) {
+                        if (item.stillPng.empty() || !FileExistsW(item.stillPng)) continue;
+                        for (auto& d : state_.desktops) {
+                            const DesktopProfile* p = profileStore_.FindByDesktop(d.id, d.index);
+                            if (p && p->wallpaperKind == WallpaperKind::Lively &&
+                                NormalizePathForCompareW(p->wallpaperTarget) == item.normTarget) {
+                                if (NormalizePathForCompareW(p->previewImagePath) !=
+                                    NormalizePathForCompareW(item.stillPng)) {
+                                    DesktopProfile updated = *p;
+                                    updated.previewImagePath = item.stillPng;
+                                    profileStore_.Upsert(updated);
+                                }
+                                if (NormalizePathForCompareW(d.cardPreviewPath) !=
+                                    NormalizePathForCompareW(item.stillPng)) {
+                                    d.cardPreviewPath = item.stillPng;
+                                    updatedVisible = true;
+                                }
+                                if (d.wallpaperPath.empty() ||
+                                    NormalizePathForCompareW(d.wallpaperPath) !=
+                                        NormalizePathForCompareW(item.stillPng)) {
+                                    struct SetWpRes {
+                                        HRESULT hr = E_FAIL;
+                                        std::wstring origWp;
+                                    };
+                                    SetWpRes setRes = vdWorker_.Invoke([did = d.id, wp = item.stillPng](VdComSession& sess) {
+                                        SetWpRes r;
+                                        sess.GetDesktopWallpaper(did, r.origWp);
+                                        r.hr = sess.SetDesktopWallpaper(did, wp);
+                                        return r;
+                                    });
+                                    if (SUCCEEDED(setRes.hr)) {
+                                        profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(d.id), setRes.origWp);
+                                    }
+                                }
+                            }
+                        }
+                        if (state_.editor.open) {
+                            EditorState& ed = state_.editor;
+                            for (auto& lib : ed.livelyLibrary) {
+                                if (NormalizePathForCompareW(lib.targetPath) == item.normTarget &&
+                                    (lib.thumbnailPath.empty() || !FileExistsW(lib.thumbnailPath))) {
+                                    lib.thumbnailPath = item.stillPng;
+                                    updatedVisible = true;
+                                }
+                            }
+                            if (ed.draft.wallpaperKind == WallpaperKind::Lively &&
+                                NormalizePathForCompareW(ed.draft.wallpaperTarget) == item.normTarget) {
+                                ed.draft.previewImagePath = item.stillPng;
+                                ed.autoWallpaperAccentRgb = renderer_.QueryWallpaperDominantAccent(item.stillPng);
+                                updatedVisible = true;
+                            }
+                        }
+                    }
+                    if (updatedVisible && !animator_.IsHidden() && !animator_.IsClosing()) {
                         InvalidateRect(hwnd, nullptr, FALSE);
                     }
                 }
@@ -14223,10 +16293,16 @@ private:
                             curId = notifiedCurrentId_;
                         }
                         if (curId.isZero()) {
-                            HRESULT hr = vdWorker_.Invoke([&](VdComSession& sess) {
-                                return sess.GetCurrentDesktopId(curId);
+                            struct CurDeskRes {
+                                HRESULT hr = E_FAIL;
+                                DesktopGuid id{};
+                            };
+                            CurDeskRes curRes = vdWorker_.Invoke([](VdComSession& sess) {
+                                CurDeskRes r;
+                                r.hr = sess.GetCurrentDesktopId(r.id);
+                                return r;
                             });
-                            if (FAILED(hr)) curId = {};
+                            curId = SUCCEEDED(curRes.hr) ? curRes.id : DesktopGuid{};
                         }
                         if (!curId.isZero() && curId != lastObservedCurrentId_) {
                             lastObservedCurrentId_ = curId;
@@ -14242,11 +16318,24 @@ private:
                                     curId, rawProf, resolvedPrev, false, false);
                                 if (rawProf.wallpaperKind == WallpaperKind::Slideshow &&
                                     !resolvedPrev.empty() && FileExistsW(resolvedPrev)) {
-                                    vdWorker_.Invoke([&](VdComSession& sess) {
-                                        return sess.SetDesktopWallpaper(curId, resolvedPrev);
+                                    struct SetWpRes {
+                                        HRESULT hr = E_FAIL;
+                                        std::wstring origWp;
+                                    };
+                                    SetWpRes setRes = vdWorker_.Invoke([curId, wp = resolvedPrev](VdComSession& sess) {
+                                        SetWpRes r;
+                                        sess.GetDesktopWallpaper(curId, r.origWp);
+                                        r.hr = sess.SetDesktopWallpaper(curId, wp);
+                                        return r;
                                     });
+                                    if (SUCCEEDED(setRes.hr)) {
+                                        profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(curId), setRes.origWp);
+                                    }
                                 }
-                                applyWorker_.PrepareForWallpaperSwitch(effective, true);
+                                applyWorker_.PrepareForWallpaperSwitch(effective, false);
+                                logger_.Write(
+                                    L"INFO",
+                                    L"External desktop switch detected: " + BuildDesktopSetupSummary(&effective));
                                 applyWorker_.Enqueue(SetupApplyTask{curId, effective, false});
                                 ++state_.metrics.setupSwitches;
                             }
@@ -14335,6 +16424,7 @@ private:
                             state_.metrics.lastError.clear();
                             logger_.Write(L"INFO", L"Virtual Desktop COM initialized after startup delay");
                             RefreshSnapshot(true);
+                            RestoreInheritWallpapersOnStartup();
                             for (const auto& d : state_.desktops) {
                                 if (d.isCurrent) {
                                     lastObservedCurrentId_ = d.id;
@@ -14365,7 +16455,7 @@ private:
                                 (!setupEnv_.livelyCuPath.empty() || !setupEnv_.livelyExePath.empty());
                             state_.metrics.rainmeterDetected = !setupEnv_.rainmeterExePath.empty();
                             if (livelyNow) {
-                                applyWorker_.SanitizeActiveLivelyPlayers();
+                                applyWorker_.RequestSanitize();
                             }
                             // Re-assert immediately AND once more ~3s later after Lively/Rainmeter finish loading their startup state
                             startupLivelyReassertDelayTicks_ = 2;
@@ -14374,7 +16464,7 @@ private:
                             --startupLivelyReassertDelayTicks_;
                             if (startupLivelyReassertDelayTicks_ == 0) {
                                 if (livelyNow) {
-                                    applyWorker_.SanitizeActiveLivelyPlayers();
+                                    applyWorker_.RequestSanitize();
                                 }
                                 shouldReassertCurrent = true;
                             }
@@ -14384,10 +16474,19 @@ private:
                     if (shouldReassertCurrent && vdComCoreReady_) {
                         DesktopGuid curId = lastObservedCurrentId_;
                         if (curId.isZero()) {
-                            vdWorker_.Invoke([&](VdComSession& sess) {
-                                return sess.GetCurrentDesktopId(curId);
+                            struct CurDeskRes {
+                                HRESULT hr = E_FAIL;
+                                DesktopGuid id{};
+                            };
+                            CurDeskRes curRes = vdWorker_.Invoke([](VdComSession& sess) {
+                                CurDeskRes r;
+                                r.hr = sess.GetCurrentDesktopId(r.id);
+                                return r;
                             });
-                            lastObservedCurrentId_ = curId;
+                            if (SUCCEEDED(curRes.hr)) {
+                                curId = curRes.id;
+                                lastObservedCurrentId_ = curId;
+                            }
                         }
                         if (!curId.isZero()) {
                             DesktopProfile curProf = profileStore_.FindByDesktop(curId, -1)
@@ -14404,9 +16503,19 @@ private:
                                 DesktopProfile effective = ResolveEffectiveDesktopProfile(
                                     curId, curProf, resolvedPrev, false, true);
                                 if (!resolvedPrev.empty() && FileExistsW(resolvedPrev)) {
-                                    vdWorker_.Invoke([&](VdComSession& sess) {
-                                        return sess.SetDesktopWallpaper(curId, resolvedPrev);
+                                    struct SetWpRes {
+                                        HRESULT hr = E_FAIL;
+                                        std::wstring origWp;
+                                    };
+                                    SetWpRes setRes = vdWorker_.Invoke([curId, wp = resolvedPrev](VdComSession& sess) {
+                                        SetWpRes r;
+                                        sess.GetDesktopWallpaper(curId, r.origWp);
+                                        r.hr = sess.SetDesktopWallpaper(curId, wp);
+                                        return r;
                                     });
+                                    if (SUCCEEDED(setRes.hr)) {
+                                        profileStore_.RecordOriginalWallpaper(DesktopGuidToKey(curId), setRes.origWp);
+                                    }
                                 }
                                 applyWorker_.PrepareForWallpaperSwitch(effective, false);
                                 applyWorker_.Enqueue(SetupApplyTask{curId, effective, true});
@@ -14416,7 +16525,9 @@ private:
                         }
                     }
 
-                    if (vdComAllReady_ && startupWatchTicks_ >= 24 && startupLivelyReassertDelayTicks_ == 0) {
+                    if ((vdComAllReady_ || startupWatchTicks_ >= 40) &&
+                        startupWatchTicks_ >= 24 &&
+                        startupLivelyReassertDelayTicks_ == 0) {
                         KillTimer(hwnd_, kStartupSyncTimerId);
                     }
                 } else if (wp == kSlideshowTimerId) {
@@ -14866,7 +16977,7 @@ private:
 
             default:
                 if (taskbarCreatedMsg_ != 0 && msg == taskbarCreatedMsg_) {
-                    if (launchOpts_.showTrayIcon) {
+                    if (launchOpts_.showTrayIcon || !state_.metrics.hotkeyRegistered) {
                         trayAdded_ = false;
                         AddTrayIcon();
                     }
@@ -14877,20 +16988,218 @@ private:
         return DefWindowProcW(hwnd, msg, wp, lp);
     }
 
+    void SyncSlideshowTimer() {
+        if (!hwnd_) return;
+        const bool needTimer = profileStore_.HasAnySlideshowProfile();
+        if (needTimer && !slideshowTimerActive_) {
+            SetTimer(hwnd_, kSlideshowTimerId, 2000, nullptr);
+            slideshowTimerActive_ = true;
+        } else if (!needTimer && slideshowTimerActive_) {
+            KillTimer(hwnd_, kSlideshowTimerId);
+            slideshowTimerActive_ = false;
+        }
+    }
+
+    void RestoreInheritWallpapersOnStartup() {
+        if (!vdComCoreReady_) return;
+        const auto savedOrig = profileStore_.SessionState().originalWallpapers;
+        for (const auto& [key, origWp] : savedOrig) {
+            DesktopGuid gid{};
+            if (!TryParseDesktopKey(key, gid)) continue;
+            const DesktopProfile* p = profileStore_.FindByDesktop(gid, -1);
+            if (!p || p->wallpaperKind == WallpaperKind::Inherit) {
+                if (!origWp.empty()) {
+                    vdWorker_.Invoke([gid, wp = origWp](VdComSession& sess) {
+                        return sess.SetDesktopWallpaper(gid, wp);
+                    });
+                }
+                std::wstring dummy;
+                profileStore_.RemoveOriginalWallpaper(key, dummy);
+            }
+        }
+    }
+
+    void RestoreAllOriginalWallpapersOnUnload() {
+        if (!vdComCoreReady_) return;
+        const auto savedOrig = profileStore_.SessionState().originalWallpapers;
+        for (const auto& [key, origWp] : savedOrig) {
+            DesktopGuid gid{};
+            if (!TryParseDesktopKey(key, gid) || origWp.empty()) continue;
+            vdWorker_.Invoke([gid, wp = origWp](VdComSession& sess) {
+                return sess.SetDesktopWallpaper(gid, wp);
+            });
+        }
+    }
+
+    void StartStillCacheWorker() {
+        StopStillCacheWorker();
+        {
+            std::lock_guard<std::mutex> lk(stillCacheMu_);
+            stillCacheStopping_ = false;
+            stillCachePending_.clear();
+            stillCacheQueuedNorms_.clear();
+            stillCacheDone_.clear();
+        }
+        stillCacheThread_ = std::thread(&AppHost::StillCacheThreadLoop, this);
+    }
+
+    void StopStillCacheWorker() {
+        {
+            std::lock_guard<std::mutex> lk(stillCacheMu_);
+            stillCacheStopping_ = true;
+            stillCacheCv_.notify_all();
+        }
+        if (stillCacheThread_.joinable()) {
+            stillCacheThread_.join();
+        }
+    }
+
+    void QueueBackgroundStillFrameExtract(const std::wstring& targetPath) {
+        if (targetPath.empty() || cleanedUp_) return;
+        const std::wstring norm = NormalizePathForCompareW(targetPath);
+        if (norm.empty()) return;
+        std::lock_guard<std::mutex> lk(stillCacheMu_);
+        if (stillCacheStopping_) return;
+        for (const auto& seen : stillCacheQueuedNorms_) {
+            if (seen == norm) return;
+        }
+        stillCacheQueuedNorms_.push_back(norm);
+        stillCachePending_.push_back(targetPath);
+        stillCacheCv_.notify_one();
+    }
+
+    void StillCacheThreadLoop() {
+        setup_detail::ScopedComApt com;
+        for (;;) {
+            std::wstring target;
+            {
+                std::unique_lock<std::mutex> lk(stillCacheMu_);
+                stillCacheCv_.wait(lk, [&]() {
+                    return stillCacheStopping_ || !stillCachePending_.empty();
+                });
+                if (stillCacheStopping_) break;
+                target = std::move(stillCachePending_.front());
+                stillCachePending_.pop_front();
+            }
+            if (target.empty()) continue;
+            std::wstring stillPng;
+            if (EnsureLivelyStillFrameCachePath(target, stillPng, true) &&
+                !stillPng.empty() && FileExistsW(stillPng)) {
+                {
+                    std::lock_guard<std::mutex> lk(stillCacheMu_);
+                    stillCacheDone_.push_back(PendingStillCacheResult{
+                        NormalizePathForCompareW(target), stillPng});
+                }
+                HWND h = hwnd_;
+                if (h && IsWindow(h)) {
+                    PostMessageW(h, kStillCacheDoneMsg, 0, 0);
+                }
+            }
+        }
+    }
+
+    void StartAsyncMediaImport(const std::wstring& chosen, bool chooseStatic) {
+        browseAborted_.store(true);
+        if (browseWorkerThread_.joinable()) {
+            browseWorkerThread_.join();
+        }
+        browseAborted_.store(false);
+        const std::uint64_t gen = ++browseJobGen_;
+        const SetupEnvironmentInfo envCopy = setupEnv_;
+        HWND targetHwnd = hwnd_;
+
+        browseWorkerThread_ = std::thread([this, envCopy, chosen, chooseStatic, gen, targetHwnd]() {
+            setup_detail::ScopedComApt com;
+            PendingMediaImportResult res;
+            res.generation = gen;
+            res.chooseStatic = chooseStatic;
+            res.ready = true;
+
+            if (chooseStatic) {
+                std::wstring managedStatic;
+                std::wstring finalPath = chosen;
+                if (ImportStaticWallpaperToManagedStore(chosen, managedStatic) && !managedStatic.empty()) {
+                    finalPath = managedStatic;
+                }
+                res.targetPath = finalPath;
+                res.previewImagePath = finalPath;
+            } else {
+                LivelyWallpaperItem imported{};
+                if (ImportMediaIntoLivelyLibrary(envCopy, chosen, imported) &&
+                    !imported.targetPath.empty()) {
+                    res.targetPath = imported.targetPath;
+                    res.livelyTitle = imported.title;
+                    std::wstring stillFrame = imported.thumbnailPath;
+                    if (stillFrame.empty() || !FileExistsW(stillFrame)) {
+                        EnsureLivelyStillFrameCachePath(imported.targetPath, stillFrame);
+                    }
+                    if (!stillFrame.empty() && FileExistsW(stillFrame)) {
+                        res.previewImagePath = stillFrame;
+                    }
+                    res.livelyLibrary = ScanLivelyLibrary(envCopy);
+                    res.copiedToLively = true;
+                } else if (ToLowerW(chosen).ends_with(L"livelyinfo.json")) {
+                    LivelyWallpaperItem item;
+                    if (ParseLivelyInfoFile(chosen, item)) {
+                        res.targetPath = item.targetPath;
+                        res.livelyTitle = item.title;
+                        std::wstring stillFrame = item.thumbnailPath;
+                        if (stillFrame.empty() || !FileExistsW(stillFrame)) {
+                            EnsureLivelyStillFrameCachePath(item.targetPath, stillFrame);
+                        }
+                        if (!stillFrame.empty() && FileExistsW(stillFrame)) {
+                            res.previewImagePath = stillFrame;
+                        }
+                    } else {
+                        res.targetPath = ParentDirW(chosen);
+                    }
+                } else {
+                    res.targetPath = chosen;
+                    res.livelyTitle = ExtractPathBaseNameW(chosen);
+                    std::wstring stillFrame;
+                    if (EnsureLivelyStillFrameCachePath(chosen, stillFrame) &&
+                        !stillFrame.empty() && FileExistsW(stillFrame)) {
+                        res.previewImagePath = stillFrame;
+                    }
+                }
+            }
+
+            {
+                std::lock_guard<std::mutex> lk(browseMu_);
+                browseResult_ = std::move(res);
+            }
+            if (!browseAborted_.load() && targetHwnd && IsWindow(targetHwnd)) {
+                PostMessageW(targetHwnd, kMediaImportDoneMsg, static_cast<WPARAM>(gen), 0);
+            }
+        });
+    }
+
     void Cleanup() {
         if (cleanedUp_) return;
         cleanedUp_ = true;
+        StopStillCacheWorker();
+        browseAborted_.store(true);
+        ++browseJobGen_;
+        if (browseWorkerThread_.joinable()) {
+            browseWorkerThread_.join();
+        }
         if (hwnd_) {
             KillAnimTimer();
             KillTimer(hwnd_, kStartupSyncTimerId);
-            KillTimer(hwnd_, kSlideshowTimerId);
+            if (slideshowTimerActive_) {
+                KillTimer(hwnd_, kSlideshowTimerId);
+                slideshowTimerActive_ = false;
+            }
             if (state_.metrics.hotkeyRegistered) {
                 UnregisterHotKey(hwnd_, kHotkeyId);
                 state_.metrics.hotkeyRegistered = false;
             }
             RemoveTrayIcon();
         }
+        applyWorker_.RevertBaselineForUnload();
         applyWorker_.Stop();
+        RestoreAllOriginalWallpapersOnUnload();
+        profileStore_.ClearSessionState();
         renderer_.Shutdown();
         vdWorker_.Stop();
         if (mutex_) {
@@ -14898,6 +17207,22 @@ private:
             mutex_ = nullptr;
         }
     }
+
+    struct PendingStillCacheResult {
+        std::wstring normTarget;
+        std::wstring stillPng;
+    };
+
+    struct PendingMediaImportResult {
+        std::uint64_t generation = 0;
+        bool ready = false;
+        bool chooseStatic = false;
+        bool copiedToLively = false;
+        std::wstring targetPath;
+        std::wstring livelyTitle;
+        std::wstring previewImagePath;
+        std::vector<LivelyWallpaperItem> livelyLibrary;
+    };
 
     HINSTANCE hInst_ = nullptr;
     HWND hwnd_ = nullptr;
@@ -14909,6 +17234,7 @@ private:
     bool cleanedUp_ = false;
     bool browseModalOpen_ = false;
     bool animTimerActive_ = false;
+    bool slideshowTimerActive_ = false;
     bool pointerDown_ = false;
     bool isDragging_ = false;
     float dragStartX_ = 0.0f;
@@ -14929,6 +17255,20 @@ private:
 
     LiveSettingsCallback liveSettingsCb_;
     WindowHandleCallback windowHandleCb_;
+    SettingsGenerationCallback settingsGenCb_;
+    std::uint64_t initialSettingsGen_ = 0;
+    std::uint64_t browseJobGen_ = 0;
+    std::atomic<bool> browseAborted_{false};
+    std::mutex browseMu_;
+    PendingMediaImportResult browseResult_{};
+    std::thread browseWorkerThread_;
+    std::mutex stillCacheMu_;
+    std::condition_variable stillCacheCv_;
+    bool stillCacheStopping_ = false;
+    std::deque<std::wstring> stillCachePending_;
+    std::vector<std::wstring> stillCacheQueuedNorms_;
+    std::vector<PendingStillCacheResult> stillCacheDone_;
+    std::thread stillCacheThread_;
     AppLaunchOptions launchOpts_;
     ParsedHotkey parsedHotkey_;
     AppLogger logger_;
@@ -14966,26 +17306,25 @@ struct ModRuntimeState {
     al::OverlayPreferences prefs{};
     HWND hostHwnd = nullptr;
     std::atomic<bool> stopRequested{false};
+    std::atomic<std::uint64_t> settingsGeneration{0};
     std::thread workerThread;
 };
 
-ModRuntimeState g_alMod;
+[[clang::no_destroy]] ModRuntimeState g_alMod;
 
 void LoadModSettingsLocked() {
-    PCWSTR rawHotkey = Wh_GetStringSetting(L"hotkey");
+    auto rawHotkey = WindhawkUtils::StringSetting::make(L"hotkey");
     if (rawHotkey) {
-        g_alMod.hotkeySpec = al::TrimW(rawHotkey);
-        Wh_FreeStringSetting(rawHotkey);
+        g_alMod.hotkeySpec = al::TrimW(rawHotkey.get());
     } else {
         g_alMod.hotkeySpec = L"Ctrl+Alt+Space";
     }
     g_alMod.showTrayIcon = (Wh_GetIntSetting(L"showTrayIcon") != 0);
 
     al::OverlayPreferences p;
-    PCWSTR rawTheme = Wh_GetStringSetting(L"themeMode");
+    auto rawTheme = WindhawkUtils::StringSetting::make(L"themeMode");
     if (rawTheme) {
-        p.themeMode = al::ParseThemeMode(rawTheme);
-        Wh_FreeStringSetting(rawTheme);
+        p.themeMode = al::ParseThemeMode(rawTheme.get());
     }
     p.glassOpacityPct = Wh_GetIntSetting(L"glassOpacity");
     p.animationSpeedPct = Wh_GetIntSetting(L"animationSpeed");
@@ -15001,78 +17340,54 @@ void LoadModSettingsLocked() {
     g_alMod.prefs = p.Clamped();
 }
 
-bool WaitUntilPrimaryExplorerShell(DWORD timeoutMs) {
-    const DWORD selfPid = GetCurrentProcessId();
-    const DWORD startTick = GetTickCount();
-    while (!g_alMod.stopRequested.load()) {
-        HWND trayWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
-        HWND shellWnd = GetShellWindow();
-        if (trayWnd || shellWnd) {
-            DWORD trayPid = 0;
-            DWORD shellPid = 0;
-            if (trayWnd) GetWindowThreadProcessId(trayWnd, &trayPid);
-            if (shellWnd) GetWindowThreadProcessId(shellWnd, &shellPid);
-            if (trayPid == selfPid || (trayPid == 0 && shellPid == selfPid)) {
-                return true;
-            }
-            if ((trayPid != 0 && trayPid != selfPid) || (shellPid != 0 && shellPid != selfPid)) {
-                return false;
-            }
-        }
-        if ((GetTickCount() - startTick) >= timeoutMs) {
-            break;
-        }
-        Sleep(100);
-    }
-    return false;
-}
-
 void ModWorkerMain(HINSTANCE modInst) {
-    if (!WaitUntilPrimaryExplorerShell(60000)) {
-        Wh_Log(L"SceneDeck: skipping secondary explorer.exe instance");
-        return;
-    }
     if (g_alMod.stopRequested.load()) {
         return;
     }
 
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-
-    al::AppLaunchOptions opts;
-    opts.embeddedHost = true;
     {
-        std::lock_guard<std::mutex> lk(g_alMod.mu);
-        opts.hotkeySpec = g_alMod.hotkeySpec;
-        opts.showTrayIcon = g_alMod.showTrayIcon;
-        opts.prefs = g_alMod.prefs;
-    }
-
-    al::AppHost host;
-    host.SetLiveSettingsCallback([](std::wstring& outHotkeySpec, bool& outShowTrayIcon, al::OverlayPreferences& outPrefs) {
-        std::lock_guard<std::mutex> lk(g_alMod.mu);
-        outHotkeySpec = g_alMod.hotkeySpec;
-        outShowTrayIcon = g_alMod.showTrayIcon;
-        outPrefs = g_alMod.prefs;
-    });
-    host.SetWindowHandleCallback([](HWND hwnd) {
-        bool shouldCloseEarly = false;
+        al::AppLaunchOptions opts;
+        opts.embeddedHost = true;
+        std::uint64_t initGen = 0;
         {
             std::lock_guard<std::mutex> lk(g_alMod.mu);
-            g_alMod.hostHwnd = hwnd;
-            shouldCloseEarly = (hwnd != nullptr && g_alMod.stopRequested.load());
+            opts.hotkeySpec = g_alMod.hotkeySpec;
+            opts.showTrayIcon = g_alMod.showTrayIcon;
+            opts.prefs = g_alMod.prefs;
+            initGen = g_alMod.settingsGeneration.load();
         }
-        if (shouldCloseEarly) {
-            PostMessageW(hwnd, al::AppHost::kExternalShutdownMsg, 0, 0);
+
+        al::AppHost host;
+        host.SetSettingsGenerationTracker([]() {
+            return g_alMod.settingsGeneration.load();
+        }, initGen);
+        host.SetLiveSettingsCallback([](std::wstring& outHotkeySpec, bool& outShowTrayIcon, al::OverlayPreferences& outPrefs) {
+            std::lock_guard<std::mutex> lk(g_alMod.mu);
+            outHotkeySpec = g_alMod.hotkeySpec;
+            outShowTrayIcon = g_alMod.showTrayIcon;
+            outPrefs = g_alMod.prefs;
+        });
+        host.SetWindowHandleCallback([](HWND hwnd) {
+            bool shouldCloseEarly = false;
+            {
+                std::lock_guard<std::mutex> lk(g_alMod.mu);
+                g_alMod.hostHwnd = hwnd;
+                shouldCloseEarly = (hwnd != nullptr && g_alMod.stopRequested.load());
+            }
+            if (shouldCloseEarly) {
+                PostMessageW(hwnd, al::AppHost::kExternalShutdownMsg, 0, 0);
+            }
+        });
+
+        Wh_Log(L"SceneDeck: starting host (hotkey=%ls)", opts.hotkeySpec.c_str());
+        int rc = host.Run(modInst, opts);
+        Wh_Log(L"SceneDeck: host stopped (rc=%d)", rc);
+
+        {
+            std::lock_guard<std::mutex> lk(g_alMod.mu);
+            g_alMod.hostHwnd = nullptr;
         }
-    });
-
-    Wh_Log(L"SceneDeck: starting embedded host (hotkey=%ls)", opts.hotkeySpec.c_str());
-    int rc = host.Run(modInst, opts);
-    Wh_Log(L"SceneDeck: embedded host stopped (rc=%d)", rc);
-
-    {
-        std::lock_guard<std::mutex> lk(g_alMod.mu);
-        g_alMod.hostHwnd = nullptr;
     }
 
     if (SUCCEEDED(hrCo)) {
@@ -15082,7 +17397,7 @@ void ModWorkerMain(HINSTANCE modInst) {
 
 }  // namespace
 
-BOOL Wh_ModInit() {
+bool WhTool_ModInit() {
     g_alMod.stopRequested.store(false);
     {
         std::lock_guard<std::mutex> lk(g_alMod.mu);
@@ -15090,20 +17405,12 @@ BOOL Wh_ModInit() {
         LoadModSettingsLocked();
     }
 
-    HINSTANCE modInst = nullptr;
-    GetModuleHandleExW(
-        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        reinterpret_cast<LPCWSTR>(&Wh_ModInit),
-        &modInst);
-    if (!modInst) {
-        modInst = GetModuleHandleW(nullptr);
-    }
-
+    HINSTANCE modInst = GetModuleHandleW(nullptr);
     g_alMod.workerThread = std::thread(ModWorkerMain, modInst);
-    return TRUE;
+    return true;
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     g_alMod.stopRequested.store(true);
     HWND hw = nullptr;
     {
@@ -15118,14 +17425,194 @@ void Wh_ModUninit() {
     }
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     HWND hw = nullptr;
     {
         std::lock_guard<std::mutex> lk(g_alMod.mu);
         LoadModSettingsLocked();
+        g_alMod.settingsGeneration.fetch_add(1);
         hw = g_alMod.hostHwnd;
     }
     if (hw && IsWindow(hw)) {
         PostMessageW(hw, al::AppHost::kReloadSettingsMsg, 0, 0);
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process/
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
