@@ -34,7 +34,16 @@ const AI_REVIEW_HARMFUL_SECTION = '<summary>Potentially misleading or harmful';
 
 // Flagged AI reviews that a maintainer excluded, by comment id.
 const EXCLUDED_FLAGGED_AI_REVIEWS = new Set([
+    7390568616, // PR 7060
     6944478159, // PR 7537
+    7003675865, // PR 7661
+    7008055892, // PR 7661
+    7008510859, // PR 7661
+    7055819381, // PR 7661
+    7183469332, // PR 7661
+    7184177573, // PR 7661
+    7268552203, // PR 7661
+    7271131733, // PR 7661
     7081644469, // PR 7831
     7097450334, // PR 7866
     7099468682, // PR 7866
@@ -43,6 +52,8 @@ const EXCLUDED_FLAGGED_AI_REVIEWS = new Set([
     7174498322, // PR 7969
     7225006184, // PR 8003
     7222405747, // PR 8024
+    7351571976, // PR 8248
+    7420734983, // PR 8336
 ]);
 
 // Covers the time between the previous deploy's scan and its commit.

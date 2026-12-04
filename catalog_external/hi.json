@@ -1248,6 +1248,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e94ad3d284f823ef98311ce3a017b75a23f27a1b/mods/minimize-everywhere.wh.cpp"
       }
     },
+    "modern-copy-dialog": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796424511856,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796424511856,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "darkostepbro",
+        "compilerOptions": "-lgdi32 -luser32 -lgdiplus -ld2d1 -ldwrite -lole32 -loleaut32",
+        "description": "Replaces the stock Windows 11 File Copy Dialog UI at 90 FPS without cutting native copy, move, delete, pause, minimize, cancel, or conflict functions, with 4 themes (Smooth Glass Light/Dark, Legacy, Bright) and 11 continuous animated progress bars.",
+        "github": "https://github.com/darkostepbro",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "MCD | Modern Copy Dialog for Windows 11",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8336",
+      "source": {
+        "sha256": "43c158f313cd636cfaba1fe1ac2ca3097f260eb7ddba8b05b5073dd45cedb774",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/598262493da3b8315cdcd2ae2e986584c76cbd59/mods/modern-copy-dialog.wh.cpp"
+      }
+    },
     "modern-pill-run-dialog": {
       "details": {
         "defaultSorting": 0,
@@ -1834,6 +1866,38 @@
       "source": {
         "sha256": "0665d6eb76e86025053da657a9ab3a319787fe9528cb67a9f979c937a16ca54f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/935f23a259503f3dd3e70e725dcad115ab307629/mods/taskbar-folders-xaml.wh.cpp"
+      }
+    },
+    "taskbar-icon-lock": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796424511856,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796424511856,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "doctorleonardchurch",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Locks taskbar icons in place so they can't be dragged into a new order by accident; toggle the lock from the taskbar's right-click menu",
+        "github": "https://github.com/doctorleonardchurch",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Taskbar icon lock",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8346",
+      "source": {
+        "sha256": "0478335f6eec9e69eb960bdbba720ad360cba8ec1e57e229eaafd10e7604e8d1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3dc5fd78edd9263c5e3cf0f66475f15143e1bd91/mods/taskbar-icon-lock.wh.cpp"
       }
     },
     "taskbar-live-hud-radar-fork": {
