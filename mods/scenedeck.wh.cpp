@@ -6,7 +6,7 @@
 // @author          metanoid18
 // @github          https://github.com/Metanoid18
 // @include         windhawk.exe
-// @compilerOptions -O2 -ld2d1 -ldwrite -ldwmapi -lole32 -luuid -lshell32 -luser32 -lgdi32 -ladvapi32 -lpsapi -lcomdlg32
+// @compilerOptions -ld2d1 -ldwrite -ldwmapi -lole32 -luuid -lshell32 -luser32 -lgdi32 -ladvapi32 -lpsapi -lcomdlg32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -6558,9 +6558,15 @@ inline SetupEnvironmentInfo DiscoverSetupEnvironment() {
         if (env.livelyLibraryDir.empty() && DirExistsW(lib)) {
             env.livelyLibraryDir = lib;
         }
-        std::wstring layoutJson = JoinPathW(root, L"SaveData\\wpdata\\WallpaperLayout.json");
-        if (env.livelyLayoutJsonPath.empty() && FileExistsW(layoutJson)) {
-            env.livelyLayoutJsonPath = layoutJson;
+        const std::wstring layoutCandidates[2] = {
+            JoinPathW(root, L"Library\\SaveData\\wpdata\\WallpaperLayout.json"),
+            JoinPathW(root, L"SaveData\\wpdata\\WallpaperLayout.json")
+        };
+        for (const auto& layoutJson : layoutCandidates) {
+            if (env.livelyLayoutJsonPath.empty() && FileExistsW(layoutJson)) {
+                env.livelyLayoutJsonPath = layoutJson;
+                break;
+            }
         }
     }
     if (env.livelyLibraryDir.empty()) {
@@ -17397,7 +17403,7 @@ void ModWorkerMain(HINSTANCE modInst) {
 
 }  // namespace
 
-bool WhTool_ModInit() {
+BOOL WhTool_ModInit() {
     g_alMod.stopRequested.store(false);
     {
         std::lock_guard<std::mutex> lk(g_alMod.mu);
@@ -17407,7 +17413,7 @@ bool WhTool_ModInit() {
 
     HINSTANCE modInst = GetModuleHandleW(nullptr);
     g_alMod.workerThread = std::thread(ModWorkerMain, modInst);
-    return true;
+    return TRUE;
 }
 
 void WhTool_ModUninit() {
