@@ -2,7 +2,7 @@
 // ==WindhawkMod==
 // @id              windows-virtual-ram-booster-70
 // @name            Windows Virtual RAM Booster 7.0 - Ultimate Performance
-// @description     Pannello RAM, memoria virtuale e ottimizzazione Windows 10
+// @description     Monitor RAM, memoria virtuale e ottimizzazioni Windows
 // @version         7.0
 // @author          Pok14gg
 // @github          https://github.com/Pok14gg
@@ -18,47 +18,52 @@ Pannello di monitoraggio e ottimizzazione per Windows 10.
 
 ## Funzioni
 
-- Monitoraggio della RAM in tempo reale.
-- Visualizzazione della memoria disponibile.
-- Lettura della configurazione del file di paging.
-- Attivazione del profilo energetico ad alte prestazioni.
-- Riduzione di alcune animazioni di Windows.
-- Pulsante per applicare le ottimizzazioni disponibili.
+- Monitoraggio della RAM utilizzata e disponibile.
+- Visualizzazione della memoria virtuale.
+- Aggiornamento automatico delle informazioni.
+- Attivazione del piano energetico Prestazioni elevate.
+- Riduzione di alcune animazioni dell'interfaccia.
+- Apertura delle impostazioni delle prestazioni di Windows.
 
-## Utilizzo
+## Apertura
 
-Il pannello viene aperto automaticamente quando viene caricata la mod.
+Il pannello viene mostrato all'avvio della mod.
+Puoi nasconderlo con il pulsante Chiudi e riaprirlo con Ctrl + Alt + V.
 
-Premi "Ottimizza tutto" per applicare le ottimizzazioni disponibili.
+## Nota
 
-Nota: il file di paging utilizza il disco e non aumenta la RAM fisica.
-La mod non modifica automaticamente le dimensioni del file di paging.
+La mod non trasforma la memoria virtuale in RAM fisica e non modifica
+automaticamente le dimensioni del file di paging.
+Le ottimizzazioni applicate modificano alcune impostazioni di Windows.
 */
 // ==/WindhawkModReadme==
 
 #include <windows.h>
 #include <string>
-#include <cwchar>
-
-static const wchar_t CLASS_NAME[] =
-    L"WindowsVirtualRAMBooster70Window";
+#include <sstream>
 
 static HWND g_window = nullptr;
 static HWND g_ramLabel = nullptr;
-static HWND g_pageLabel = nullptr;
+static HWND g_virtualLabel = nullptr;
 static HWND g_statusLabel = nullptr;
 
-static HANDLE g_thread = nullptr;
-static HANDLE g_readyEvent = nullptr;
-static DWORD g_threadId = 0;
+static const UINT ID_REFRESH = 1001;
+static const UINT ID_OPTIMIZE = 1002;
+static const UINT ID_SETTINGS = 1003;
+static const UINT ID_CLOSE = 1004;
 
-static const int ID_HIGH = 1001;
-static const int ID_VISUAL = 1002;
-static const int ID_ALL = 1003;
-static const int ID_REFRESH = 1004;
+static const UINT TIMER_REFRESH = 1;
+static const UINT HOTKEY_ID = 1;
 
-static std::wstring GetPagefileInfo()
-{
+static bool g_hotkeyRegistered = false;
+
+static std::wstring FormatMB(ULONGLONG value) {
+    std::wstringstream stream;
+    stream << value / (1024 * 1024) << L" MB";
+    return stream.str();
+}
+
+static std::wstring ReadPagefileConfiguration() {
     HKEY key = nullptr;
 
     LONG result = RegOpenKeyExW(
@@ -69,107 +74,100 @@ static std::wstring GetPagefileInfo()
         &key
     );
 
-    if (result != ERROR_SUCCESS)
-        return L"Configurazione file di paging non disponibile";
+    if (result != ERROR_SUCCESS) {
+        return L"Impossibile leggere la configurazione";
+    }
 
-    WCHAR data[2048] = {};
-    DWORD size = sizeof(data);
     DWORD type = 0;
+    DWORD size = 0;
 
     result = RegQueryValueExW(
         key,
         L"PagingFiles",
         nullptr,
         &type,
-        reinterpret_cast<LPBYTE>(data),
+        nullptr,
+        &size
+    );
+
+    if (result != ERROR_SUCCESS || size == 0) {
+        RegCloseKey(key);
+        return L"Configurazione non disponibile";
+    }
+
+    std::wstring buffer(size / sizeof(wchar_t), L'\0');
+
+    result = RegQueryValueExW(
+        key,
+        L"PagingFiles",
+        nullptr,
+        &type,
+        reinterpret_cast<BYTE*>(&buffer[0]),
         &size
     );
 
     RegCloseKey(key);
 
-    if (result != ERROR_SUCCESS || type != REG_MULTI_SZ)
-        return L"File di paging non configurato o non leggibile";
-
-    std::wstring output;
-    const wchar_t* current = data;
-
-    while (*current)
-    {
-        if (!output.empty())
-            output += L" | ";
-
-        output += current;
-        current += wcslen(current) + 1;
+    if (result != ERROR_SUCCESS) {
+        return L"Errore durante la lettura";
     }
 
-    if (output.empty())
-        return L"Nessun file di paging configurato";
+    if (type != REG_MULTI_SZ && type != REG_SZ) {
+        return L"Formato non riconosciuto";
+    }
 
-    return output;
+    size_t end = buffer.find(L'\0');
+
+    if (end != std::wstring::npos) {
+        buffer.resize(end);
+    }
+
+    if (buffer.empty()) {
+        return L"Nessuna configurazione trovata";
+    }
+
+    return buffer;
 }
 
-static void UpdateInformation()
-{
-    if (!g_ramLabel || !g_pageLabel)
+static void UpdateInformation() {
+    if (!g_ramLabel || !g_virtualLabel) {
         return;
+    }
 
     MEMORYSTATUSEX memory = {};
     memory.dwLength = sizeof(memory);
 
-    if (GlobalMemoryStatusEx(&memory))
-    {
-        WCHAR text[512];
-
-        unsigned long long total =
-            memory.ullTotalPhys / (1024ULL * 1024ULL);
-
-        unsigned long long available =
-            memory.ullAvailPhys / (1024ULL * 1024ULL);
-
-        unsigned long long used =
-            total > available ? total - available : 0;
-
-        wsprintfW(
-            text,
-            L"RAM utilizzata: %llu MB / %llu MB\n"
-            L"RAM disponibile: %llu MB\n"
-            L"Utilizzo RAM: %lu%%",
-            used,
-            total,
-            available,
-            memory.dwMemoryLoad
-        );
-
-        SetWindowTextW(g_ramLabel, text);
-    }
-    else
-    {
-        SetWindowTextW(
-            g_ramLabel,
-            L"Impossibile leggere le informazioni RAM"
-        );
+    if (!GlobalMemoryStatusEx(&memory)) {
+        SetWindowTextW(g_ramLabel, L"Errore lettura memoria");
+        return;
     }
 
-    std::wstring pagefile = GetPagefileInfo();
+    std::wstring ram =
+        L"RAM utilizzata: " +
+        std::to_wstring(memory.dwMemoryLoad) +
+        L"%\r\nRAM totale: " +
+        FormatMB(memory.ullTotalPhys) +
+        L"\r\nRAM disponibile: " +
+        FormatMB(memory.ullAvailPhys);
 
-    std::wstring pageText =
-        L"Configurazione memoria virtuale:\n" + pagefile;
+    SetWindowTextW(g_ramLabel, ram.c_str());
 
-    SetWindowTextW(
-        g_pageLabel,
-        pageText.c_str()
-    );
+    std::wstring pagefile = ReadPagefileConfiguration();
+
+    std::wstring virtualMemory =
+        L"Memoria virtuale totale: " +
+        FormatMB(memory.ullTotalPageFile) +
+        L"\r\nMemoria virtuale disponibile: " +
+        FormatMB(memory.ullAvailPageFile) +
+        L"\r\nConfigurazione file di paging:\r\n" +
+        pagefile;
+
+    SetWindowTextW(g_virtualLabel, virtualMemory.c_str());
 }
 
-static void SetStatus(const wchar_t* message)
-{
-    if (g_statusLabel)
-        SetWindowTextW(g_statusLabel, message);
-}
-
-static bool EnableHighPerformance()
-{
-    WCHAR command[] = L"powercfg.exe /setactive SCHEME_MIN";
+static bool RunPowerCommand(const wchar_t* arguments) {
+    std::wstring command = L"powercfg.exe ";
+    command += arguments;
 
     STARTUPINFOW startup = {};
     startup.cb = sizeof(startup);
@@ -178,7 +176,7 @@ static bool EnableHighPerformance()
 
     BOOL created = CreateProcessW(
         nullptr,
-        command,
+        &command[0],
         nullptr,
         nullptr,
         FALSE,
@@ -189,18 +187,17 @@ static bool EnableHighPerformance()
         &process
     );
 
-    if (!created)
+    if (!created) {
         return false;
+    }
 
-    DWORD waitResult = WaitForSingleObject(
-        process.hProcess,
-        10000
-    );
+    DWORD waitResult = WaitForSingleObject(process.hProcess, 10000);
 
     DWORD exitCode = 1;
 
-    if (waitResult == WAIT_OBJECT_0)
+    if (waitResult == WAIT_OBJECT_0) {
         GetExitCodeProcess(process.hProcess, &exitCode);
+    }
 
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
@@ -208,60 +205,77 @@ static bool EnableHighPerformance()
     return waitResult == WAIT_OBJECT_0 && exitCode == 0;
 }
 
-static bool ApplyVisualOptimizations()
-{
-    BOOL disabled = FALSE;
-
-    bool menuResult = SystemParametersInfoW(
+static void ApplyVisualOptimizations() {
+    SystemParametersInfoW(
         SPI_SETMENUANIMATION,
-        0,
-        &disabled,
-        SPIF_SENDCHANGE
-    ) != FALSE;
+        FALSE,
+        nullptr,
+        SPIF_UPDATEINIFILE | SPIF_SENDCHANGE
+    );
 
-    bool tooltipResult = SystemParametersInfoW(
+    SystemParametersInfoW(
         SPI_SETTOOLTIPANIMATION,
-        0,
-        &disabled,
-        SPIF_SENDCHANGE
-    ) != FALSE;
-
-    return menuResult || tooltipResult;
+        FALSE,
+        nullptr,
+        SPIF_UPDATEINIFILE | SPIF_SENDCHANGE
+    );
 }
 
-static void OptimizeEverything()
-{
-    bool power = EnableHighPerformance();
-    bool visual = ApplyVisualOptimizations();
+static void OptimizeEverything() {
+    if (g_statusLabel) {
+        SetWindowTextW(
+            g_statusLabel,
+            L"Applicazione delle ottimizzazioni..."
+        );
+    }
 
-    if (power && visual)
-    {
-        SetStatus(
-            L"Ottimizzazioni energetiche e visive applicate."
-        );
-    }
-    else if (power)
-    {
-        SetStatus(
-            L"Profilo alte prestazioni attivato. "
-            L"Alcune modifiche visive non sono riuscite."
-        );
-    }
-    else if (visual)
-    {
-        SetStatus(
-            L"Modifiche visive applicate. "
-            L"Profilo energetico non modificato."
-        );
-    }
-    else
-    {
-        SetStatus(
-            L"Non e' stato possibile applicare le ottimizzazioni."
-        );
+    bool powerSuccess = RunPowerCommand(L"/setactive SCHEME_MIN");
+
+    ApplyVisualOptimizations();
+
+    if (g_statusLabel) {
+        if (powerSuccess) {
+            SetWindowTextW(
+                g_statusLabel,
+                L"Ottimizzazioni applicate! Piano Prestazioni elevate attivato."
+            );
+        } else {
+            SetWindowTextW(
+                g_statusLabel,
+                L"Animazioni ottimizzate. Piano energetico non modificato."
+            );
+        }
     }
 
     UpdateInformation();
+}
+
+static void OpenPerformanceSettings() {
+    STARTUPINFOW startup = {};
+    startup.cb = sizeof(startup);
+
+    PROCESS_INFORMATION process = {};
+
+    if (CreateProcessW(
+        L"C:\\Windows\\System32\\SystemPropertiesPerformance.exe",
+        nullptr,
+        nullptr,
+        nullptr,
+        FALSE,
+        0,
+        nullptr,
+        nullptr,
+        &startup,
+        &process
+    )) {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    } else if (g_statusLabel) {
+        SetWindowTextW(
+            g_statusLabel,
+            L"Impossibile aprire le impostazioni."
+        );
+    }
 }
 
 static HWND CreateControl(
@@ -272,10 +286,8 @@ static HWND CreateControl(
     int y,
     int width,
     int height,
-    HWND parent,
-    HMENU id
-)
-{
+    int id
+) {
     return CreateWindowExW(
         0,
         className,
@@ -285,314 +297,217 @@ static HWND CreateControl(
         y,
         width,
         height,
-        parent,
-        id,
+        g_window,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
         GetModuleHandleW(nullptr),
         nullptr
     );
 }
 
-static void CreateInterface(HWND window)
-{
+static void CreateInterface(HWND hwnd) {
+    g_window = hwnd;
+
     CreateControl(
         0,
         L"STATIC",
         L"WINDOWS VIRTUAL RAM BOOSTER 7.0",
-        22, 15, 560, 35,
-        window,
-        nullptr
+        20, 15, 410, 30, 0
     );
 
     CreateControl(
         0,
         L"STATIC",
         L"MONITORAGGIO MEMORIA",
-        22, 65, 560, 25,
-        window,
-        nullptr
+        20, 55, 410, 22, 0
     );
 
     g_ramLabel = CreateControl(
-        0,
+        SS_LEFT,
         L"STATIC",
-        L"Caricamento informazioni RAM...",
-        25, 95, 550, 65,
-        window,
-        nullptr
+        L"Caricamento RAM...",
+        20, 82, 410, 75, 0
     );
 
-    CreateControl(
-        0,
+    g_virtualLabel = CreateControl(
+        SS_LEFT,
         L"STATIC",
-        L"MEMORIA VIRTUALE",
-        22, 170, 560, 25,
-        window,
-        nullptr
+        L"Caricamento memoria virtuale...",
+        20, 165, 410, 100, 0
     );
 
-    g_pageLabel = CreateControl(
-        0,
+    g_statusLabel = CreateControl(
+        SS_LEFT,
         L"STATIC",
-        L"Caricamento configurazione...",
-        25, 198, 550, 55,
-        window,
-        nullptr
-    );
-
-    CreateControl(
-        BS_PUSHBUTTON,
-        L"BUTTON",
-        L"ALTE PRESTAZIONI",
-        20, 270, 175, 38,
-        window,
-        reinterpret_cast<HMENU>(ID_HIGH)
-    );
-
-    CreateControl(
-        BS_PUSHBUTTON,
-        L"BUTTON",
-        L"OTTIMIZZA ANIMAZIONI",
-        205, 270, 180, 38,
-        window,
-        reinterpret_cast<HMENU>(ID_VISUAL)
-    );
-
-    CreateControl(
-        BS_PUSHBUTTON,
-        L"BUTTON",
-        L"OTTIMIZZA TUTTO",
-        395, 270, 180, 38,
-        window,
-        reinterpret_cast<HMENU>(ID_ALL)
+        L"Pronto.",
+        20, 275, 410, 40, 0
     );
 
     CreateControl(
         BS_PUSHBUTTON,
         L"BUTTON",
         L"AGGIORNA",
-        20, 315, 120, 32,
-        window,
-        reinterpret_cast<HMENU>(ID_REFRESH)
+        20, 330, 95, 32, ID_REFRESH
     );
 
-    g_statusLabel = CreateControl(
-        0,
-        L"STATIC",
-        L"Windows Virtual RAM Booster 7.0 avviato.",
-        155, 315, 420, 35,
-        window,
-        nullptr
+    CreateControl(
+        BS_PUSHBUTTON,
+        L"BUTTON",
+        L"OTTIMIZZA",
+        125, 330, 105, 32, ID_OPTIMIZE
+    );
+
+    CreateControl(
+        BS_PUSHBUTTON,
+        L"BUTTON",
+        L"IMPOSTAZIONI",
+        240, 330, 105, 32, ID_SETTINGS
+    );
+
+    CreateControl(
+        BS_PUSHBUTTON,
+        L"BUTTON",
+        L"CHIUDI",
+        355, 330, 75, 32, ID_CLOSE
     );
 
     UpdateInformation();
+
+    SetTimer(hwnd, TIMER_REFRESH, 2000, nullptr);
 }
 
 static LRESULT CALLBACK WindowProc(
-    HWND window,
+    HWND hwnd,
     UINT message,
     WPARAM wParam,
     LPARAM lParam
-)
-{
-    switch (message)
-    {
+) {
+    switch (message) {
     case WM_CREATE:
-        CreateInterface(window);
-        SetTimer(window, 1, 1500, nullptr);
+        CreateInterface(hwnd);
         return 0;
 
     case WM_TIMER:
-        UpdateInformation();
+        if (wParam == TIMER_REFRESH) {
+            UpdateInformation();
+        }
+        return 0;
+
+    case WM_HOTKEY:
+        if (wParam == HOTKEY_ID) {
+            ShowWindow(hwnd, SW_SHOWNORMAL);
+            SetForegroundWindow(hwnd);
+            UpdateInformation();
+        }
         return 0;
 
     case WM_COMMAND:
-    {
-        switch (LOWORD(wParam))
-        {
-        case ID_HIGH:
-            if (EnableHighPerformance())
-                SetStatus(L"Profilo alte prestazioni attivato.");
-            else
-                SetStatus(L"Impossibile attivare il profilo energetico.");
+        switch (LOWORD(wParam)) {
+        case ID_REFRESH:
+            UpdateInformation();
+            if (g_statusLabel) {
+                SetWindowTextW(g_statusLabel, L"Informazioni aggiornate.");
+            }
             return 0;
 
-        case ID_VISUAL:
-            if (ApplyVisualOptimizations())
-                SetStatus(L"Ottimizzazioni visive applicate.");
-            else
-                SetStatus(L"Modifiche visive non riuscite.");
-            return 0;
-
-        case ID_ALL:
+        case ID_OPTIMIZE:
             OptimizeEverything();
             return 0;
 
-        case ID_REFRESH:
-            UpdateInformation();
-            SetStatus(L"Informazioni aggiornate.");
+        case ID_SETTINGS:
+            OpenPerformanceSettings();
+            return 0;
+
+        case ID_CLOSE:
+            ShowWindow(hwnd, SW_HIDE);
             return 0;
         }
         break;
-    }
 
     case WM_CLOSE:
-        DestroyWindow(window);
+        ShowWindow(hwnd, SW_HIDE);
         return 0;
 
     case WM_DESTROY:
-        KillTimer(window, 1);
+        KillTimer(hwnd, TIMER_REFRESH);
         g_window = nullptr;
-        PostQuitMessage(0);
+        g_ramLabel = nullptr;
+        g_virtualLabel = nullptr;
+        g_statusLabel = nullptr;
         return 0;
     }
 
-    return DefWindowProcW(
-        window,
-        message,
-        wParam,
-        lParam
-    );
+    return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
-static DWORD WINAPI InterfaceThread(LPVOID)
-{
-    MSG message = {};
+BOOL Wh_ModInit() {
+    const wchar_t CLASS_NAME[] =
+        L"WindowsVirtualRAMBooster70Window";
 
-    PeekMessageW(
-        &message,
-        nullptr,
-        WM_USER,
-        WM_USER,
-        PM_NOREMOVE
-    );
+    WNDCLASSW wc = {};
 
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WindowProc;
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpszClassName = CLASS_NAME;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hbrBackground = reinterpret_cast<HBRUSH>(
-        COLOR_BTNFACE + 1
+        static_cast<INT_PTR>(COLOR_BTNFACE + 1)
     );
 
-    ATOM registered = RegisterClassExW(&wc);
-
-    if (!registered && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
-    {
-        SetEvent(g_readyEvent);
-        return 1;
+    if (!RegisterClassW(&wc)) {
+        if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+            Wh_Log(L"Impossibile registrare la classe della finestra.");
+            return FALSE;
+        }
     }
 
-    g_window = CreateWindowExW(
-        0,
+    HWND hwnd = CreateWindowExW(
+        WS_EX_APPWINDOW,
         CLASS_NAME,
         L"Windows Virtual RAM Booster 7.0",
-        WS_OVERLAPPEDWINDOW,
+        WS_OVERLAPPED |
+        WS_CAPTION |
+        WS_SYSMENU |
+        WS_MINIMIZEBOX,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
-        630,
-        410,
+        470,
+        415,
         nullptr,
         nullptr,
-        wc.hInstance,
+        GetModuleHandleW(nullptr),
         nullptr
     );
 
-    if (!g_window)
-    {
-        SetEvent(g_readyEvent);
-        return 1;
-    }
-
-    ShowWindow(g_window, SW_SHOW);
-    UpdateWindow(g_window);
-
-    SetEvent(g_readyEvent);
-
-    while (GetMessageW(&message, nullptr, 0, 0) > 0)
-    {
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
-    }
-
-    return 0;
-}
-
-BOOL Wh_ModInit()
-{
-    g_readyEvent = CreateEventW(
-        nullptr,
-        TRUE,
-        FALSE,
-        nullptr
-    );
-
-    if (!g_readyEvent)
-        return FALSE;
-
-    g_thread = CreateThread(
-        nullptr,
-        0,
-        InterfaceThread,
-        nullptr,
-        0,
-        &g_threadId
-    );
-
-    if (!g_thread)
-    {
-        CloseHandle(g_readyEvent);
-        g_readyEvent = nullptr;
+    if (!hwnd) {
+        Wh_Log(L"Impossibile creare la finestra.");
         return FALSE;
     }
 
-    DWORD result = WaitForSingleObject(
-        g_readyEvent,
-        10000
-    );
+    g_hotkeyRegistered = RegisterHotKey(
+        hwnd,
+        HOTKEY_ID,
+        MOD_CONTROL | MOD_ALT,
+        'V'
+    ) != FALSE;
 
-    if (result != WAIT_OBJECT_0 || !g_window)
-    {
-        if (g_window)
-            PostMessageW(g_window, WM_CLOSE, 0, 0);
-        else
-            PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
+    ShowWindow(hwnd, SW_SHOWNORMAL);
+    UpdateWindow(hwnd);
 
-        WaitForSingleObject(g_thread, 5000);
-
-        CloseHandle(g_thread);
-        CloseHandle(g_readyEvent);
-
-        g_thread = nullptr;
-        g_readyEvent = nullptr;
-
-        return FALSE;
-    }
+    Wh_Log(L"Windows Virtual RAM Booster 7.0 avviato.");
 
     return TRUE;
 }
 
-void Wh_ModUninit()
-{
-    if (g_window)
-        PostMessageW(g_window, WM_CLOSE, 0, 0);
-    else if (g_threadId)
-        PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
+void Wh_ModUninit() {
+    if (g_window) {
+        if (g_hotkeyRegistered) {
+            UnregisterHotKey(g_window, HOTKEY_ID);
+            g_hotkeyRegistered = false;
+        }
 
-    if (g_thread)
-    {
-        WaitForSingleObject(g_thread, INFINITE);
-        CloseHandle(g_thread);
-        g_thread = nullptr;
+        DestroyWindow(g_window);
+        g_window = nullptr;
     }
 
-    if (g_readyEvent)
-    {
-        CloseHandle(g_readyEvent);
-        g_readyEvent = nullptr;
-    }
-
-    g_window = nullptr;
-    g_threadId = 0;
+    Wh_Log(L"Windows Virtual RAM Booster 7.0 arrestato.");
 }
