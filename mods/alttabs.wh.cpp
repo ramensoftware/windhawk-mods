@@ -82,6 +82,7 @@ they work as usual.
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <deque>
 #include <string>
 #include <unordered_map>
@@ -392,7 +393,7 @@ class TabSwitcher {
     void Hide(bool focusBrowser);
     void ActivateSelectedTab();
 
-    void LoadTabs(HWND browser);
+    bool LoadTabs(HWND browser);
     void LoadIcons(HWND browser);
     void DeleteIcons();
     std::vector<ComPtr<IUIAutomationElement>> FindTabStrips(
@@ -426,6 +427,7 @@ class TabSwitcher {
     ComPtr<IUIAutomation> m_uia;
     ComPtr<IUIAutomationCondition> m_trueCondition;
     ComPtr<IUIAutomationCondition> m_tabItemCondition;
+    ComPtr<IUIAutomationCondition> m_buttonCondition;
     ComPtr<IUIAutomationCacheRequest> m_controlTypeCache;
     ComPtr<IUIAutomationCacheRequest> m_tabCache;
 
@@ -463,10 +465,15 @@ bool TabSwitcher::Init() {
     VARIANT tabItemType;
     tabItemType.vt = VT_I4;
     tabItemType.lVal = UIA_TabItemControlTypeId;
+    VARIANT buttonType;
+    buttonType.vt = VT_I4;
+    buttonType.lVal = UIA_ButtonControlTypeId;
 
     if (FAILED(m_uia->CreateTrueCondition(&m_trueCondition)) ||
         FAILED(m_uia->CreatePropertyCondition(
             UIA_ControlTypePropertyId, tabItemType, &m_tabItemCondition)) ||
+        FAILED(m_uia->CreatePropertyCondition(
+            UIA_ControlTypePropertyId, buttonType, &m_buttonCondition)) ||
         FAILED(m_uia->CreateCacheRequest(&m_controlTypeCache)) ||
         FAILED(m_controlTypeCache->AddProperty(UIA_ControlTypePropertyId)) ||
         FAILED(m_uia->CreateCacheRequest(&m_tabCache)) ||
@@ -525,6 +532,7 @@ void TabSwitcher::Uninit() {
     m_tabCache.Reset();
     m_controlTypeCache.Reset();
     m_tabItemCondition.Reset();
+    m_buttonCondition.Reset();
     m_trueCondition.Reset();
     m_uia.Reset();
 }
@@ -744,8 +752,11 @@ void TabSwitcher::OnHotkey(bool backwards) {
 
 void TabSwitcher::Show(HWND browser) {
     m_browser = browser;
-    LoadTabs(browser);
-    LoadIcons(browser);
+    // A browser that didn't respond to UI Automation might not respond to
+    // PrintWindow either.
+    if (LoadTabs(browser)) {
+        LoadIcons(browser);
+    }
     m_filter.clear();
     ApplyFilter();
 
@@ -858,8 +869,10 @@ void TabSwitcher::ActivateSelectedTab() {
     Wh_Log(L"Switching to the tab failed");
 }
 
-void TabSwitcher::LoadTabs(HWND browser) {
+// Returns false if the browser didn't respond in time.
+bool TabSwitcher::LoadTabs(HWND browser) {
     m_tabs.clear();
+    bool responded = true;
 
     // Chromium creates its accessibility tree on the first request, so it
     // might still be empty. Windows without a tab strip, such as app windows,
@@ -875,6 +888,7 @@ void TabSwitcher::LoadTabs(HWND browser) {
         if (FAILED(hr) || !window) {
             Wh_Log(L"ElementFromHandle failed: 0x%08X", hr);
             if (IsTimeout(hr)) {
+                responded = false;
                 break;
             }
             continue;
@@ -934,6 +948,7 @@ void TabSwitcher::LoadTabs(HWND browser) {
 
         if (timedOut) {
             Wh_Log(L"The browser didn't respond in time");
+            responded = false;
         }
 
         if (!m_tabs.empty() || timedOut || !treeEmpty) {
@@ -953,6 +968,7 @@ void TabSwitcher::LoadTabs(HWND browser) {
     }
 
     Wh_Log(L"Found %d tabs", static_cast<int>(m_tabs.size()));
+    return responded;
 }
 
 // Copies the favicon of each tab from a picture of the browser window, since
@@ -960,14 +976,23 @@ void TabSwitcher::LoadTabs(HWND browser) {
 // tabs of a minimized window, get none.
 void TabSwitcher::LoadIcons(HWND browser) {
     DeleteIcons();
-    if (m_tabs.empty() || IsIconic(browser)) {
+    // PrintWindow waits for the browser without a time limit.
+    if (m_tabs.empty() || IsIconic(browser) ||
+        !SendMessageTimeoutW(browser, WM_NULL, 0, 0,
+                             SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, nullptr)) {
         return;
     }
 
+    // Only the part of the window down to the tabs is captured. PrintWindow
+    // draws from the top left corner, and what doesn't fit is clipped.
     RECT window{};
     GetWindowRect(browser, &window);
-    int width = window.right - window.left;
-    int height = window.bottom - window.top;
+    RECT tabsArea{};
+    for (const TabEntry& tab : m_tabs) {
+        UnionRect(&tabsArea, &tabsArea, &tab.bounds);
+    }
+    int width = (std::min)(tabsArea.right, window.right) - window.left;
+    int height = (std::min)(tabsArea.bottom, window.bottom) - window.top;
     UINT dpi = GetDpiForWindow(browser);
     if (!dpi) {
         dpi = 96;
@@ -1029,19 +1054,14 @@ void TabSwitcher::LoadIcons(HWND browser) {
 
             // A narrow current tab shows its close button instead.
             if (tab.active) {
-                VARIANT buttonType;
-                buttonType.vt = VT_I4;
-                buttonType.lVal = UIA_ButtonControlTypeId;
-                ComPtr<IUIAutomationCondition> isButton;
                 ComPtr<IUIAutomationElement> button;
                 RECT close{};
                 RECT box{left + window.left, top + window.top,
                          left + window.left + size, top + window.top + size};
                 RECT overlap{};
-                if (SUCCEEDED(m_uia->CreatePropertyCondition(
-                        UIA_ControlTypePropertyId, buttonType, &isButton)) &&
-                    SUCCEEDED(tab.element->FindFirst(
-                        TreeScope_Children, isButton.Get(), &button)) &&
+                if (SUCCEEDED(tab.element->FindFirst(TreeScope_Children,
+                                                     m_buttonCondition.Get(),
+                                                     &button)) &&
                     button &&
                     SUCCEEDED(button->get_CurrentBoundingRectangle(&close)) &&
                     IntersectRect(&overlap, &close, &box)) {
@@ -1053,6 +1073,32 @@ void TabSwitcher::LoadIcons(HWND browser) {
             // dark icons would disappear on the dark list, so the icon keeps
             // its background there.
             uint32_t background = src[top * width + left];
+
+            // The position is a guess from Chrome's layout. If the edge of the
+            // box isn't all background, the box doesn't fit around the icon,
+            // e.g. with vertical tabs or a themed tab strip, and no icon is
+            // better than a clipped one.
+            auto isBackground = [&](int x, int y) {
+                uint32_t pixel = src[(top + y) * width + left + x];
+                for (int shift = 0; shift < 24; shift += 8) {
+                    int difference = static_cast<int>((pixel >> shift) & 0xFF) -
+                                     static_cast<int>((background >> shift) & 0xFF);
+                    if (difference > 24 || difference < -24) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            bool edgeIsBackground = true;
+            for (int k = 0; k < size && edgeIsBackground; k++) {
+                edgeIsBackground = isBackground(k, 0) &&
+                                   isBackground(k, size - 1) &&
+                                   isBackground(0, k) &&
+                                   isBackground(size - 1, k);
+            }
+            if (!edgeIsBackground) {
+                continue;
+            }
             int luma = (((background >> 16) & 0xFF) * 3 +
                         ((background >> 8) & 0xFF) * 6 + (background & 0xFF)) /
                        10;
@@ -1323,7 +1369,12 @@ void TabSwitcher::Paint(HDC hdc) {
     }
 
     // Tab list.
-    HDC iconDc = CreateCompatibleDC(hdc);
+    HDC iconDc = nullptr;
+    HGDIOBJ oldIcons = nullptr;
+    if (m_icons) {
+        iconDc = CreateCompatibleDC(hdc);
+        oldIcons = SelectObject(iconDc, m_icons);
+    }
     int listBottom = height - Scale(kFooterHeight);
     int rows = GetVisibleRowCount();
     int y = Scale(kListTop);
@@ -1346,16 +1397,14 @@ void TabSwitcher::Paint(HDC hdc) {
 
         RECT titleRect{row.left + Scale(14), row.top, row.right - Scale(14),
                        row.bottom};
-        if (m_icons) {
+        if (iconDc) {
             if (tab.hasIcon) {
                 int iconTop = (row.top + row.bottom - Scale(kIconSize)) / 2;
-                HGDIOBJ oldIcons = SelectObject(iconDc, m_icons);
                 GdiAlphaBlend(dc, titleRect.left, iconTop, Scale(kIconSize),
                               Scale(kIconSize), iconDc, 0,
                               static_cast<int>(m_visible[i]) * m_iconSize,
                               m_iconSize, m_iconSize,
                               {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA});
-                SelectObject(iconDc, oldIcons);
             }
             titleRect.left += Scale(kIconSize + 10);
         }
@@ -1375,7 +1424,10 @@ void TabSwitcher::Paint(HDC hdc) {
                   &titleRect, kTextFlags);
     }
 
-    DeleteDC(iconDc);
+    if (iconDc) {
+        SelectObject(iconDc, oldIcons);
+        DeleteDC(iconDc);
+    }
 
     if (m_visible.empty()) {
         RECT message{Scale(16), Scale(kListTop), width - Scale(16), listBottom};
