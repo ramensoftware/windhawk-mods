@@ -15,7 +15,7 @@
 /*
 # Dynamic Island Persian
 
-A Persian & Iranian edition of **Dynamic Island for Windows** (forked from [devcode90/Dynamic-Island-for-Windows](https://github.com/devcode90/Dynamic-Island-for-Windows)) — built specifically for Persian speakers and Iranians worldwide. Includes a Jalali (Shamsi) calendar, live Dollar/Gold/Coin prices in Toman (Nobitex USDT + TGJU — 100% VPN-free inside Iran), Crypto prices in USD & Toman, an interactive Focus Timer with rotary dial & alarm sounds, a To-Do List (`Vazir`) with RTL/LTR support, and granular toggles so every single module, tab, and alert can be enabled or turned off completely.
+A Persian & Iranian edition of **Dynamic Island for Windows** (forked from [devcode90/Dynamic-Island-for-Windows](https://github.com/devcode90/Dynamic-Island-for-Windows)) — built specifically for Persian speakers and Iranians worldwide. Includes a Jalali (Shamsi) calendar, live Dollar/Gold/Coin prices in Toman (Nobitex, Wallex & TGJU), Crypto prices in USD & Toman, an interactive Focus Timer with rotary dial & alarm sounds, a To-Do List (`Vazir`) with RTL/LTR support, and granular toggles so every single module, tab, and alert can be enabled or turned off completely.
 
 ![Dynamic Island running on the desktop](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/desktop.png)
 
@@ -29,7 +29,7 @@ A Persian & Iranian edition of **Dynamic Island for Windows** (forked from [devc
 | :--- | :--- | :--- |
 | **Jalali (Shamsi) Calendar** | Full Jalali calendar grid with Finglish month names, optional Friday-only weekend highlight, and optional day+month above the collapsed clock. | ![Jalali Calendar](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/jalali-calendar.jpg) |
 | **Interactive Focus Timer** | Draggable rotary clock dial (plus scroll wheel), customizable Focus/Break presets, Windows alarm chimes, and toggleable dial/presets/collapsed indicator. | ![Focus Timer](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/focus-timer.png) |
-| **Currency & Gold Market (Toman)** | Live Dollar (Nobitex USDT / TGJU fallback), 18k Gold, Bahar Azadi, Half, Quarter, and 100-soot coins with % change and sparklines (works without VPN). | ![Market Toman](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/market-toman.png) |
+| **Currency & Gold Market (Toman)** | Live Dollar (Nobitex USDT with Wallex & TGJU fallbacks), 18k Gold, Bahar Azadi, Half, Quarter, and 100-soot coins with % change and sparklines. | ![Market Toman](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/market-toman.png) |
 | **Crypto Market (USD & Toman)** | Live crypto prices (default `BTC,GRAM,TRX,ETH,SOL,BNB`, customizable in Windhawk settings) shown in both USD and live-converted Toman. | ![Crypto Market](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/crypto-market.png) |
 | **Persian RTL To-Do List** | Compact To-Do list with Persian `Vazir` font, full RTL (or LTR) layout, inline add/edit/check/delete, and disk persistence. | ![To-Do RTL](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/todo-rtl.png) |
 
@@ -59,8 +59,9 @@ All network requests use WinHTTP and send no personal accounts or credentials. B
 | Host | What is sent / received | When it runs | Setting to turn off |
 | :--- | :--- | :--- | :--- |
 | `apiv2.nobitex.ir` | No user data (or configured coin symbols) / USDT Toman rate, crypto USD prices & 24h UDF charts | 3.5 s / 4.8 s after startup, then every `Market` / `Crypto` refresh interval + refresh button | Turn off both `Currency & Gold Market tab` and `Crypto Market tab` |
+| `api.wallex.ir` | No user data / USDT Toman & crypto USD fallback when Nobitex is rate-limited or unavailable | Only as fallback during a Market or Crypto cycle | Turn off both `Currency & Gold Market tab` and `Crypto Market tab` |
 | `call.tgju.org`, `api.tgju.org` | No user data / Toman Gold, Coin, USDT chart & fallback JSON | 3.5 s after startup, then every `Market refresh interval` (10 min default) + refresh button (also Crypto fallback) | Turn off both `Currency & Gold Market tab` and `Crypto Market tab` |
-| `api.coingecko.com`, `api.mexc.com`, `api.gateio.ws` | Configured coin symbols / USD prices & 24h charts (fallback only if missing from Nobitex & TGJU) | Each Crypto cycle only when a custom coin isn't covered by Nobitex/TGJU | `Jalali, Focus Timer, Market & To-Do > Crypto Market tab` |
+| `api.coingecko.com`, `api.mexc.com`, `api.gateio.ws` | Configured coin symbols / USD prices & 24h charts (fallback only if missing from Nobitex, Wallex & TGJU) | Each Crypto cycle only when a coin isn't covered by primary sources | `Jalali, Focus Timer, Market & To-Do > Crypto Market tab` |
 | `wttr.in` | `Weather City` (`Tehran` default, or client IP if blank) / weather JSON | 3 s after startup, then every 15 min | `Modules & Features > Weather module` |
 | `amp.shazam.com` (+ cover URL host) | Audio frequency-peak fingerprint, random UUIDs / track match & artwork | Only when pressing the Song recognition hotkey (`Ctrl+Alt+R`) or right-click menu | `Modules & Features > Song recognition (Shazam)` |
 | `lrclib.net` | Track title & artist / synced lyrics | Only on track change | `Modules & Features > Lyrics module` (off by default) |
@@ -8038,7 +8039,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
     return 0;
 }
 
-// ── Market Ticker (Nobitex USDT + TGJU, VPN-free) ─────────────────────────────
+// ── Market Ticker (Nobitex, Wallex & TGJU) ──────────────────────────────────
 namespace MarketParser {
     inline long long ParseFormattedInt(const std::string& raw) {
         long long val = 0;
@@ -8258,6 +8259,49 @@ namespace MarketParser {
         return true;
     }
 
+    inline bool ParseWallexMarketStats(const std::string& json, const std::string& symKey,
+                                       double& outLast, float& outPct, bool& outHasPct) {
+        const std::string needle = "\"" + symKey + "\":{";
+        const size_t pos = json.find(needle);
+        if (pos == std::string::npos) return false;
+        const size_t limit = std::min(json.size(), pos + 1400);
+        const std::string_view slice(json.data() + pos, limit - pos);
+
+        auto readField = [&](const char* key, double& val) -> bool {
+            const std::string pat = std::string("\"") + key + "\":";
+            const size_t kp = slice.find(pat);
+            if (kp == std::string_view::npos) return false;
+            size_t s = kp + pat.size();
+            while (s < slice.size() && (slice[s] == ' ' || slice[s] == '"')) ++s;
+            if (s >= slice.size() || slice[s] == '-') return false;  // "-" means inactive market
+            char* endPtr = nullptr;
+            const double parsed = strtod(slice.data() + s, &endPtr);
+            if (endPtr == slice.data() + s) return false;
+            val = parsed;
+            return true;
+        };
+
+        double last = 0.0;
+        if (!readField("lastPrice", last) || last <= 0.0) return false;
+        outLast = last;
+
+        // Read 24h_ch after lastPrice so we stay inside this symbol's stats block.
+        const size_t chPos = slice.find("\"24h_ch\":");
+        if (chPos != std::string_view::npos) {
+            size_t s = chPos + 9;
+            while (s < slice.size() && (slice[s] == ' ' || slice[s] == '"')) ++s;
+            if (s < slice.size() && !(slice[s] == '-' && (s + 1 >= slice.size() || slice[s + 1] == '"'))) {
+                char* endPtr = nullptr;
+                const double ch = strtod(slice.data() + s, &endPtr);
+                if (endPtr != slice.data() + s) {
+                    outPct = static_cast<float>(ch);
+                    outHasPct = true;
+                }
+            }
+        }
+        return true;
+    }
+
     inline long long FetchNobitexDollarToman(float* outPct = nullptr, bool* outHasPct = nullptr) {
         const std::string json = HttpGetBody(
             L"apiv2.nobitex.ir", L"/market/stats?srcCurrency=usdt&dstCurrency=rls", 6000, 10000);
@@ -8268,6 +8312,31 @@ namespace MarketParser {
             if (outPct) *outPct = pct;
             if (outHasPct) *outHasPct = hasPct;
             return static_cast<long long>(std::llround(latestRial / 10.0));
+        }
+        return 0;
+    }
+
+    inline long long FetchLiveDollarToman(std::wstring* outSource = nullptr,
+                                          float* outPct = nullptr, bool* outHasPct = nullptr,
+                                          std::string* cachedWallexJson = nullptr) {
+        long long t = FetchNobitexDollarToman(outPct, outHasPct);
+        if (t > 0) {
+            if (outSource) *outSource = L"Nobitex";
+            return t;
+        }
+        std::string localWallex;
+        std::string& wallexJson = cachedWallexJson ? *cachedWallexJson : localWallex;
+        if (wallexJson.empty()) {
+            wallexJson = HttpGetBody(L"api.wallex.ir", L"/v1/markets", 6000, 12000);
+        }
+        double wallexToman = 0.0;
+        float wPct = 0.0f;
+        bool wHasPct = false;
+        if (ParseWallexMarketStats(wallexJson, "USDTTMN", wallexToman, wPct, wHasPct) && wallexToman > 0.0) {
+            if (outSource) *outSource = L"Wallex";
+            if (outPct) *outPct = wPct;
+            if (outHasPct) *outHasPct = wHasPct;
+            return static_cast<long long>(std::llround(wallexToman));
         }
         return 0;
     }
@@ -8370,20 +8439,21 @@ DWORD WINAPI MarketThreadProc(void*) {
 
         std::vector<MarketAsset> assets;
 
-        // 1. Dollar: Nobitex live USDT-IRT as primary source (VPN-free inside Iran), TGJU fallback.
+        // 1. Dollar: Nobitex live USDT-IRT -> Wallex USDTTMN -> TGJU fallback.
         if (needDollar || cryptoOn) {
             MarketAsset dollar;
             dollar.id = L"dollar";
             dollar.label = L"Dollar";
 
-            float nobitexPct = 0.0f;
-            bool nobitexHasPct = false;
-            const long long nobitexToman = MarketParser::FetchNobitexDollarToman(&nobitexPct, &nobitexHasPct);
-            if (nobitexToman > 0) {
-                dollar.priceToman = nobitexToman;
-                dollar.source = L"Nobitex";
-                dollar.changePct = nobitexPct;
-                dollar.hasChange = nobitexHasPct;
+            std::wstring dollarSrc;
+            float dPct = 0.0f;
+            bool dHasPct = false;
+            const long long primaryToman = MarketParser::FetchLiveDollarToman(&dollarSrc, &dPct, &dHasPct);
+            if (primaryToman > 0) {
+                dollar.priceToman = primaryToman;
+                dollar.source = dollarSrc;
+                dollar.changePct = dPct;
+                dollar.hasChange = dHasPct;
                 if (needDollar) {
                     dollar.history = MarketParser::ParseTgjuTodayToman(HttpGetBody(
                         L"api.tgju.org", L"/v1/market/indicator/today-table-data/crypto-tether-irr?length=24&start=0",
@@ -8777,10 +8847,18 @@ DWORD WINAPI CryptoThreadProc(void*) {
             return tgjuAjaxJson;
         };
 
+        std::string wallexJson;
+        auto ensureWallexJson = [&]() -> const std::string& {
+            if (wallexJson.empty()) {
+                wallexJson = HttpGetBody(L"api.wallex.ir", L"/v1/markets", 6000, 12000);
+            }
+            return wallexJson;
+        };
+
         long long dollarToman = g_liveDollarToman.load(std::memory_order_relaxed);
-        // Re-fetch Dollar rate (Nobitex USDT -> TGJU fallback) when Market tab is disabled, or if none is known yet.
+        // Re-fetch Dollar rate (Nobitex USDT -> Wallex USDTTMN -> TGJU fallback) when Market tab is disabled, or if none is known yet.
         if (!marketOn || dollarToman <= 0) {
-            long long freshDollar = MarketParser::FetchNobitexDollarToman();
+            long long freshDollar = MarketParser::FetchLiveDollarToman(nullptr, nullptr, nullptr, &wallexJson);
             if (freshDollar <= 0) {
                 freshDollar = MarketParser::ExtractTgjuDollarTomanFallback(ensureTgjuAjax());
             }
@@ -8796,7 +8874,7 @@ DWORD WINAPI CryptoThreadProc(void*) {
             assets[i].symbol = symbols[i];
         }
 
-        // 1. Primary: Nobitex domestic USDT stats + UDF 24h charts (works VPN-free in Iran).
+        // 1. Primary: Nobitex USDT stats + UDF 24h charts.
         const std::string nobitexStats = HttpGetBody(
             L"apiv2.nobitex.ir", L"/market/stats?dstCurrency=usdt", 6000, 12000);
         const long long unixNow = CryptoParser::CurrentUnixSeconds();
@@ -8822,13 +8900,19 @@ DWORD WINAPI CryptoThreadProc(void*) {
             }
         }
 
-        // 2. Fallback for any coin not listed on Nobitex: TGJU -> CoinGecko -> MEXC -> Gate.io.
+        // 2. Rate-limit & missing-coin fallbacks: Wallex -> TGJU -> CoinGecko -> MEXC -> Gate.io.
         if (anyMissing) {
             std::vector<std::wstring> missingSyms;
             for (CryptoAsset& a : assets) {
                 if (a.priceUsd <= 0.0) {
-                    if (!CryptoParser::ExtractFromTgjuAjax(ensureTgjuAjax(), a)) {
-                        missingSyms.push_back(a.symbol);
+                    const std::string wallexPair = CryptoParser::AsciiLower(a.symbol);
+                    std::string wallexUpper;
+                    for (char ch : wallexPair) wallexUpper.push_back(static_cast<char>(toupper(static_cast<unsigned char>(ch))));
+                    wallexUpper += "USDT";
+                    if (!MarketParser::ParseWallexMarketStats(ensureWallexJson(), wallexUpper, a.priceUsd, a.changePct, a.hasChange)) {
+                        if (!CryptoParser::ExtractFromTgjuAjax(ensureTgjuAjax(), a)) {
+                            missingSyms.push_back(a.symbol);
+                        }
                     }
                 }
             }
