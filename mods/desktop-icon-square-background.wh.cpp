@@ -20,6 +20,14 @@ Draws a rounded tile behind every icon on the Windows Desktop.
 - **Dark glass** (optional): smoky dark tint with depth shading and a fading
   rim light.
 
+### Screenshots
+
+**Beige glass:**
+![Beige glass style](https://github.com/ha8372551/windhawk-mods/blob/main/Screenshot%202026-12-04%20155316.png?raw=true)
+
+**Dark glass:**
+![Dark glass style](https://github.com/ha8372551/windhawk-mods/blob/main/Screenshot%202026-12-04%20155341.png?raw=true)
+
 Only the Desktop's `SHELLDLL_DefView` (parent `Progman` or `WorkerW`) is
 subclassed, so File Explorer windows, the Start Menu and the Taskbar are
 untouched. Rendering uses GDI+ (loaded at runtime), with a plain GDI fallback.
