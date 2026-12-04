@@ -36,8 +36,9 @@ What the mod changes:
 - While the page moves, fences change position without repainting (their
   content stays the same) and repaint once when the page stops.
 - Animation frames are timed to the monitor refresh. When frames are fast
-  enough, the slide runs one step per refresh, with more and smaller steps in
-  the same total time.
+  enough, the slide runs one step per refresh and still takes as long as it
+  does without the mod (on a high refresh rate monitor that means more,
+  smaller steps).
 - Mouse moves are ignored while the page slides, so a flick does not hold up
   the fences.
 - The frame clear is a single memory copy.
@@ -52,6 +53,8 @@ slide runs at the full refresh rate.
   changing anything. If a Fences update changes that code, the affected part of
   the mod turns itself off and Fences works as it does without the mod. The
   mod's log shows what was found.
+- With monitors of different refresh rates, the animation is timed to the main
+  display.
 - Fences 5 and 6 are not supported.
 
 This mod is not affiliated with Stardock.
@@ -74,9 +77,9 @@ This mod is not affiliated with Stardock.
 - refreshesPerStep: 0
   $name: Refreshes per slide step
   $description: >-
-    0 = automatic: one step per refresh (more, smaller steps) while frames are
-    fast enough, otherwise Fences' own steps. 1 = always one step per refresh.
-    2 or more = that many refreshes per step, with Fences' own steps.
+    0 = automatic: one step per refresh while frames are fast enough,
+    otherwise Fences' own steps. 1 = always one step per refresh. 2 to 8 =
+    that many refreshes per step, with Fences' own steps.
 */
 // ==/WindhawkModSettings==
 
@@ -154,6 +157,13 @@ constexpr size_t kClearLoop = 0x44;           // the copy loop
 constexpr size_t kClearHeight = 0x44 + 0x1F;  // disp32 of [height] in the loop
 constexpr size_t kClearWidth = 0x44 + 0x4B;   // disp32 of [width] in the loop
 constexpr size_t kClearResume = 0x44 + 0x9B;  // first instruction after it
+// Stack slots, as disp32 of [rsp+disp32]: where the end pointers of the
+// background and of the frame buffer are stored, and where the loop loads its
+// destination and source pointers from.
+constexpr size_t kFrameBgEnd = 0x1E;
+constexpr size_t kFrameDrawEnd = 0x40;
+constexpr size_t kClearDst = 0x44 + 0x84;
+constexpr size_t kClearSrc = 0x44 + 0x8C;
 
 // End of the frame function: if dragging, SendMessageW(notifier, 0x745).
 constexpr char kPatDragNotify[] =
@@ -170,8 +180,8 @@ constexpr char kPatReleaseInit[] =
     "89 44 24 78 C7 84 24 88 00 00 00 01 00 00 00 EB 10 "
     "8B 84 24 88 00 00 00 FF C0 89 84 24 88 00 00 00 "
     "8B 44 24 78 39 84 24 88 00 00 00 0F 8F ?? ?? ?? ??";
-// "mov dword [rsp+88h], 1; jmp cond". Only the je at +0x0A jumps here, and
-// the loop's back-edge goes past it, so no thread is ever inside the patch.
+// "mov dword [rsp+88h], 1; jmp cond". Only the je at +0x0A jumps here (to the
+// first byte), and the loop's back-edge goes past it.
 constexpr size_t kReleaseInit = 25;
 constexpr size_t kReleaseResume = 54;  // the loop condition
 
@@ -262,7 +272,6 @@ void ReadModes() {
 // ---------------------------------------------------------------------------
 
 LARGE_INTEGER g_freq;
-HANDLE g_timer = nullptr;
 std::atomic<double> g_periodMs{6.06};
 
 LONGLONG Qpc() {
@@ -279,19 +288,25 @@ LONGLONG FromMs(double ms) {
     return (LONGLONG)(ms * g_freq.QuadPart / 1000.0);
 }
 
-void WaitUntil(LONGLONG target) {
+HANDLE CreatePaceTimer() {
+    return CreateWaitableTimerExW(nullptr, nullptr,
+                                  CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                  TIMER_ALL_ACCESS);
+}
+
+void WaitUntil(LONGLONG target, HANDLE timer) {
     LONGLONG now = Qpc();
     LONGLONG cap = now + FromMs(50);
     if (target > cap) {
         target = cap;
     }
     LONGLONG spinFrom = target - FromMs(0.3);
-    if (g_timer && spinFrom > now) {
+    if (timer && spinFrom > now) {
         LARGE_INTEGER due;
         // Relative, in 100 ns units.
         due.QuadPart = -(LONGLONG)(ToMs(spinFrom - now) * 10000.0);
-        if (SetWaitableTimer(g_timer, &due, 0, nullptr, nullptr, FALSE)) {
-            WaitForSingleObject(g_timer, 60);
+        if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
+            WaitForSingleObject(timer, 60);
         }
     } else if (spinFrom > now) {
         g_fsvOrigSleep((DWORD)ToMs(spinFrom - now));
@@ -302,17 +317,18 @@ void WaitUntil(LONGLONG target) {
 }
 
 // Frame pacing state. The drag (desktop thread) and the slide (worker thread)
-// keep separate states: their frames cost different times.
+// keep separate states: their frames cost different times. Each has its own
+// timer, because a drag can start while the previous slide still runs.
 struct PaceState {
     LONGLONG lastShown;  // QPC of the vblank the last frame targeted
     LONGLONG lastWake;   // QPC when we returned to Fences
     double minMs;        // observed busy-time window, adaptive
     double maxMs;
-    int lastStepVblanks;  // refreshes between the last two paced frames
-    int lastSlip;         // refreshes added because a frame was late
+    int lastSlip;  // refreshes added because a frame was late
+    HANDLE timer;
 };
-PaceState g_dragPace = {0, 0, 3.0, 7.0, 0, 0};
-PaceState g_relPace = {0, 0, 2.5, 5.0, 0, 0};
+PaceState g_dragPace = {0, 0, 3.0, 7.0, 0, nullptr};
+PaceState g_relPace = {0, 0, 2.5, 5.0, 0, nullptr};
 
 // Refreshes closest to Fences' 10 ms step.
 int BaseVblanks(double periodMs) {
@@ -332,7 +348,6 @@ double CurrentPeriodMs() {
 // Waits so that the frame Fences renders after we return finishes in the
 // middle of a refresh interval, n refreshes after the previous one.
 void PaceStep(PaceState& s, DWORD requestedMs, int n) {
-    s.lastStepVblanks = 0;
     s.lastSlip = 0;
     DWM_TIMING_INFO ti = {};
     ti.cbSize = sizeof(ti);
@@ -399,10 +414,7 @@ void PaceStep(PaceState& s, DWORD requestedMs, int n) {
         s.lastSlip++;
     }
 
-    WaitUntil(wake);
-    if (continuing) {
-        s.lastStepVblanks = (int)((show - prevShown + period / 2) / period);
-    }
+    WaitUntil(wake, s.timer);
     s.lastShown = show;
     s.lastWake = Qpc();
 }
@@ -415,11 +427,11 @@ void PaceStep(PaceState& s, DWORD requestedMs, int n) {
 struct FrameRec {
     float pre;   // from our return to the next frame (message loop)
     float work;  // the frame itself
-    unsigned char vb, slip;
+    unsigned char slip;
 };
 struct RelRec {
     float busy;
-    unsigned char vb, slip;
+    unsigned char slip;
 };
 constexpr int kMaxRec = 1024;
 constexpr int kMaxRel = 512;
@@ -583,10 +595,18 @@ thread_local bool t_inFrame = false;
 thread_local bool t_frameDrag = false;
 // When the current frame started, on the drawing thread.
 thread_local LONGLONG t_frameStart = 0;
-// Inside Fences' SendMessageTimeoutW(fence, 0x60A) of a drag frame.
+// Inside Fences' SendMessageTimeoutW(fence, 0x60A).
 thread_local int t_inDragFence = 0;
 
+// A drag frame moves a fence: the fence's move handler runs on this thread,
+// inside the frame's SendMessageTimeoutW.
+bool InDragFenceMove() {
+    return t_inDragFence && t_inFrame && t_frameDrag;
+}
+
 std::atomic<LONGLONG> g_lastDragFrameDone{0};
+// When the latest drag frame started: a drag runs from its first frame on.
+std::atomic<LONGLONG> g_lastDragFrameStart{0};
 LONGLONG g_lastDragWake = 0;  // desktop thread only
 
 // Fence repaints held back during a drag or slide.
@@ -633,8 +653,8 @@ void BeginSlideTracking() {
     WakeWorker();
 }
 
-// Invalidates the fences whose repaint was held back.
-void FlushDeferred() {
+// Invalidates the fences whose repaint was held back. Returns how many.
+int FlushDeferred() {
     HWND list[kMaxDefer];
     AcquireSRWLockExclusive(&g_deferLock);
     g_relAnimUntil = 0;
@@ -647,6 +667,7 @@ void FlushDeferred() {
             RedrawWindow(list[i], nullptr, nullptr, kFenceRedrawFlags);
         }
     }
+    return n;
 }
 
 // Holds back one fence invalidation. For a slide the slide window is checked
@@ -654,6 +675,7 @@ void FlushDeferred() {
 // held back.
 bool DeferRedraw(HWND hwnd, bool slide) {
     bool ok = false;
+    bool added = false;
     AcquireSRWLockExclusive(&g_deferLock);
     if (!slide || g_relAnimUntil.load() > Qpc()) {
         int i = 0;
@@ -664,10 +686,14 @@ bool DeferRedraw(HWND hwnd, bool slide) {
             ok = true;
         } else if (g_deferCount < kMaxDefer) {
             g_defer[g_deferCount++] = hwnd;
-            ok = true;
+            ok = added = true;
         }
     }
     ReleaseSRWLockExclusive(&g_deferLock);
+    // The worker's safety net repaints it if nothing else does.
+    if (added) {
+        WakeWorker();
+    }
     return ok;
 }
 
@@ -713,6 +739,7 @@ void OnFrameStart() {
         *g_layout.dragging && !(g_relActive.load() && g_relTid.load() == tid);
     if (drag) {
         g_deskTid.store(tid, std::memory_order_relaxed);
+        g_lastDragFrameStart = now;
         const LONGLONG last = g_lastDragFrameDone.load();
         if (last == 0 || now - last > FromMs(150)) {
             BeginGesture(now);
@@ -756,7 +783,6 @@ void FrameDone() {
                 : -1.f;
     if (g_dragMode & kDragPace) {
         PaceStep(g_dragPace, 10, g_dragN);
-        r.vb = (unsigned char)std::min(g_dragPace.lastStepVblanks, 255);
         r.slip = (unsigned char)std::min(g_dragPace.lastSlip, 255);
     }
     g_lastDragFrameDone = now;
@@ -829,21 +855,22 @@ void OnFenceMoveDone() {
 }
 
 // A slide starts (worker thread, before its first frame). *pN is Fences' step
-// count; with one step per refresh it is multiplied so the slide keeps its
-// duration with smaller steps.
+// count, one step per 10 ms. With one step per refresh it is scaled so that
+// the slide keeps that duration.
 void ReleaseBegin(int* pN) {
     ReadModes();
     const DWORD mode = g_relMode;
     const int fixed = (mode & kRelPace) ? g_refreshesPerStep.load() : 0;
-    const int base = BaseVblanks(CurrentPeriodMs());
+    const double periodMs = CurrentPeriodMs();
     const bool autoMode = fixed == 0 && (mode & kRelAutoFast);
     const bool fast = fixed == 1 || (autoMode && g_relAutoFast.load());
-    const int n = fast ? 1 : (fixed >= 2 ? fixed : base);
+    const int n = fast ? 1 : (fixed >= 2 ? fixed : BaseVblanks(periodMs));
 
     const int steps = *pN;
     int run = steps;
-    if (fast && base >= 2 && steps > 0 && steps <= 1000) {
-        run = steps * base;
+    if (fast && steps > 0 && steps <= 1000) {
+        const double perFencesStep = std::clamp(10.0 / periodMs, 0.25, 8.0);
+        run = std::max(1, (int)(steps * perFencesStep + 0.5));
         *pN = run;
     }
     g_relN = n;
@@ -885,9 +912,7 @@ void PacedSleep(DWORD ms) {
         busy = (float)ToMs(now - g_relPace.lastWake);
     }
     PaceStep(g_relPace, ms, g_relN);
-    const RelRec r = {busy,
-                      (unsigned char)std::min(g_relPace.lastStepVblanks, 255),
-                      (unsigned char)std::min(g_relPace.lastSlip, 255)};
+    const RelRec r = {busy, (unsigned char)std::min(g_relPace.lastSlip, 255)};
     AcquireSRWLockExclusive(&g_statsLock);
     if (g_gs.active) {
         if (g_gs.relSeen && g_gs.relFrames < kMaxRel) {
@@ -916,10 +941,12 @@ bool IsDesktopDockName(PCWSTR name) {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// Code patches. Each patched spot jumps (mov rax, imm64; jmp rax) to a naked
-// trampoline here, which calls a C stub and jumps back into Fences. The
-// stubs' return addresses are in this DLL, so restoring the original bytes is
-// safe even while a thread is inside a stub.
+// Code patches. Each patched spot calls (call [rip+disp32], through a pointer
+// near Fences' code) a trampoline here, which calls a C stub and then returns
+// to a resume address in Fences instead of to the patched spot. The return
+// address the call leaves is in Fences' function, so stack walks and exceptions
+// get through the trampoline. Nothing returns to the patched spot, so restoring
+// the original bytes is safe even while a thread is inside a stub.
 //
 // Fast frame clear: one memmove instead of millions of single-pixel copies.
 // Release start: lets ReleaseBegin change the step count, then does the
@@ -948,26 +975,49 @@ __attribute__((used)) void FsvReleaseStub(int* pN) {
     }
 }
 
-// Entered by jmp from Fences code where RSP is 16-byte aligned. Fences'
-// unoptimized code keeps nothing in registers across these spots.
-__attribute__((naked, used)) void FsvCopyTramp() {
-    __asm__ volatile(
-        "subq $0x20, %rsp\n\t"
-        "callq FsvCopyStub\n\t"
-        "addq $0x20, %rsp\n\t"
-        "jmpq *g_fsvCopyResume(%rip)\n\t");
-}
+// Called from Fences code where RSP is 16-byte aligned before the call.
+// Fences' unoptimized code keeps nothing in registers across these spots.
+// The trampolines are plain functions with unwind info, except that they
+// overwrite their return address with the resume address before returning.
+void FsvCopyTramp();
+__asm__(
+    ".text\n"
+    ".globl FsvCopyTramp\n"
+    ".def FsvCopyTramp; .scl 2; .type 32; .endef\n"
+    ".p2align 4\n"
+    "FsvCopyTramp:\n"
+    ".seh_proc FsvCopyTramp\n"
+    "subq $0x28, %rsp\n"
+    ".seh_stackalloc 0x28\n"
+    ".seh_endprologue\n"
+    "callq FsvCopyStub\n"
+    "movq g_fsvCopyResume(%rip), %rax\n"
+    "movq %rax, 0x28(%rsp)\n"
+    "addq $0x28, %rsp\n"
+    "retq\n"
+    ".seh_endproc\n");
 
-// Same frame as the release loop: N at 0x78(%rsp), i at 0x88(%rsp).
-__attribute__((naked, used)) void FsvReleaseTramp() {
-    __asm__ volatile(
-        "leaq 0x78(%rsp), %rcx\n\t"
-        "subq $0x20, %rsp\n\t"
-        "callq FsvReleaseStub\n\t"
-        "addq $0x20, %rsp\n\t"
-        "movl $1, 0x88(%rsp)\n\t"
-        "jmpq *g_fsvReleaseResume(%rip)\n\t");
-}
+// Same frame as the release loop: N at 0x78 and i at 0x88 above Fences' RSP,
+// which is 0x30 above RSP here (return address and 0x28).
+void FsvReleaseTramp();
+__asm__(
+    ".text\n"
+    ".globl FsvReleaseTramp\n"
+    ".def FsvReleaseTramp; .scl 2; .type 32; .endef\n"
+    ".p2align 4\n"
+    "FsvReleaseTramp:\n"
+    ".seh_proc FsvReleaseTramp\n"
+    "subq $0x28, %rsp\n"
+    ".seh_stackalloc 0x28\n"
+    ".seh_endprologue\n"
+    "leaq 0xA8(%rsp), %rcx\n"
+    "callq FsvReleaseStub\n"
+    "movl $1, 0xB8(%rsp)\n"
+    "movq g_fsvReleaseResume(%rip), %rax\n"
+    "movq %rax, 0x28(%rsp)\n"
+    "addq $0x28, %rsp\n"
+    "retq\n"
+    ".seh_endproc\n");
 
 // ---------------------------------------------------------------------------
 // Hooks: DesktopDock64's own imports (IAT), so they only see Fences' calls,
@@ -982,36 +1032,54 @@ __attribute__((naked, used)) void FsvReleaseTramp() {
 // the caller. So a call that the mod lets through, however long it blocks (a
 // Sleep, a SendMessageW into a modal loop, a message dispatch), never has
 // this DLL on its stack, and Windhawk can unload the mod at any time.
+//
+// The thunks have unwind info (the pushes and the stack allocation), so stack
+// walks get through them while a pre function runs, as for any function.
 // ---------------------------------------------------------------------------
 
-#define FSV_HOOK_THUNK(name, pre, orig)        \
-    __attribute__((naked, used)) void name() { \
-        __asm__ volatile(                      \
-            "pushq %rcx\n\t"                   \
-            "pushq %rdx\n\t"                   \
-            "pushq %r8\n\t"                    \
-            "pushq %r9\n\t"                    \
-            "subq $0x38, %rsp\n\t"             \
-            "leaq 0x58(%rsp), %rax\n\t"        \
-            "movq %rax, 0x20(%rsp)\n\t"        \
-            "leaq 0x30(%rsp), %rax\n\t"        \
-            "movq %rax, 0x28(%rsp)\n\t"        \
-            "callq " #pre                      \
-            "\n\t"                             \
-            "testl %eax, %eax\n\t"             \
-            "jnz 1f\n\t"                       \
-            "addq $0x38, %rsp\n\t"             \
-            "popq %r9\n\t"                     \
-            "popq %r8\n\t"                     \
-            "popq %rdx\n\t"                    \
-            "popq %rcx\n\t"                    \
-            "jmpq *" #orig                     \
-            "(%rip)\n"                         \
-            "1:\n\t"                           \
-            "movq 0x30(%rsp), %rax\n\t"        \
-            "addq $0x58, %rsp\n\t"             \
-            "retq\n\t");                       \
-    }
+#define FSV_HOOK_THUNK(name, pre, orig) \
+    void name();                        \
+    __asm__(                            \
+        ".text\n"                       \
+        ".globl " #name                 \
+        "\n"                            \
+        ".def " #name                   \
+        "; .scl 2; .type 32; .endef\n"  \
+        ".p2align 4\n" #name            \
+        ":\n"                           \
+        ".seh_proc " #name              \
+        "\n"                            \
+        "pushq %rcx\n"                  \
+        ".seh_pushreg %rcx\n"           \
+        "pushq %rdx\n"                  \
+        ".seh_pushreg %rdx\n"           \
+        "pushq %r8\n"                   \
+        ".seh_pushreg %r8\n"            \
+        "pushq %r9\n"                   \
+        ".seh_pushreg %r9\n"            \
+        "subq $0x38, %rsp\n"            \
+        ".seh_stackalloc 0x38\n"        \
+        ".seh_endprologue\n"            \
+        "leaq 0x58(%rsp), %rax\n"       \
+        "movq %rax, 0x20(%rsp)\n"       \
+        "leaq 0x30(%rsp), %rax\n"       \
+        "movq %rax, 0x28(%rsp)\n"       \
+        "callq " #pre                   \
+        "\n"                            \
+        "testl %eax, %eax\n"            \
+        "jnz 1f\n"                      \
+        "addq $0x38, %rsp\n"            \
+        "popq %r9\n"                    \
+        "popq %r8\n"                    \
+        "popq %rdx\n"                   \
+        "popq %rcx\n"                   \
+        "jmpq *" #orig                  \
+        "(%rip)\n"                      \
+        "1:\n"                          \
+        "movq 0x30(%rsp), %rax\n"       \
+        "addq $0x58, %rsp\n"            \
+        "retq\n"                        \
+        ".seh_endproc\n")
 
 // Sleep: the release slide's Sleep(10 - elapsed) between steps becomes a wait
 // for the right point of the refresh grid.
@@ -1051,7 +1119,7 @@ __attribute__((used)) BOOL FsvPreUpdateWindow(UINT_PTR,
                                               UINT_PTR* result) {
     // Drag: the forced repaint of a fence the frame just moved. Slide: the
     // fence only changed position, its content is the same.
-    if ((t_inDragFence && (g_dragMode & kDragSkipUpdate)) ||
+    if ((InDragFenceMove() && (g_dragMode & kDragSkipUpdate)) ||
         ((BYTE*)sp[0] == g_layout.handlerUpdRet &&
          g_relAnimUntil.load() > Qpc())) {
         *result = TRUE;
@@ -1072,7 +1140,7 @@ __attribute__((used)) BOOL FsvPreRedrawWindow(UINT_PTR hwnd,
     InFlight guard;
     // Drag: the fence moves inside SendMessageTimeoutW on this thread. Held
     // back so that no burst of repaints lands at the start of the slide.
-    if ((t_inDragFence && (g_relMode & kRelDeferDrag) &&
+    if ((InDragFenceMove() && (g_relMode & kRelDeferDrag) &&
          DeferRedraw((HWND)hwnd, false)) ||
         (g_relAnimUntil.load() > Qpc() && DeferRedraw((HWND)hwnd, true))) {
         *result = TRUE;
@@ -1195,22 +1263,22 @@ __attribute__((used)) BOOL FsvPreLoadLibraryExW(UINT_PTR name,
     return TRUE;
 }
 
-FSV_HOOK_THUNK(FsvSleepThunk, FsvPreSleep, g_fsvOrigSleep)
-FSV_HOOK_THUNK(FsvGetDCThunk, FsvPreGetDC, g_fsvOrigGetDC)
-FSV_HOOK_THUNK(FsvUpdateWindowThunk, FsvPreUpdateWindow, g_fsvOrigUpdateWindow)
-FSV_HOOK_THUNK(FsvRedrawWindowThunk, FsvPreRedrawWindow, g_fsvOrigRedrawWindow)
+FSV_HOOK_THUNK(FsvSleepThunk, FsvPreSleep, g_fsvOrigSleep);
+FSV_HOOK_THUNK(FsvGetDCThunk, FsvPreGetDC, g_fsvOrigGetDC);
+FSV_HOOK_THUNK(FsvUpdateWindowThunk, FsvPreUpdateWindow, g_fsvOrigUpdateWindow);
+FSV_HOOK_THUNK(FsvRedrawWindowThunk, FsvPreRedrawWindow, g_fsvOrigRedrawWindow);
 FSV_HOOK_THUNK(FsvGetWindowRectThunk,
                FsvPreGetWindowRect,
-               g_fsvOrigGetWindowRect)
-FSV_HOOK_THUNK(FsvEqualRectThunk, FsvPreEqualRect, g_fsvOrigEqualRect)
-FSV_HOOK_THUNK(FsvPostMessageWThunk, FsvPrePostMessageW, g_fsvOrigPostMessageW)
-FSV_HOOK_THUNK(FsvSendMessageWThunk, FsvPreSendMessageW, g_fsvOrigSendMessageW)
+               g_fsvOrigGetWindowRect);
+FSV_HOOK_THUNK(FsvEqualRectThunk, FsvPreEqualRect, g_fsvOrigEqualRect);
+FSV_HOOK_THUNK(FsvPostMessageWThunk, FsvPrePostMessageW, g_fsvOrigPostMessageW);
+FSV_HOOK_THUNK(FsvSendMessageWThunk, FsvPreSendMessageW, g_fsvOrigSendMessageW);
 FSV_HOOK_THUNK(FsvDispatchMessageWThunk,
                FsvPreDispatchMessageW,
-               g_fsvOrigDispatchMessageW)
+               g_fsvOrigDispatchMessageW);
 FSV_HOOK_THUNK(FsvLoadLibraryExWThunk,
                FsvPreLoadLibraryExW,
-               g_fsvOrigLoadLibraryExW)
+               g_fsvOrigLoadLibraryExW);
 
 // A drag frame's fence move: SendMessageTimeoutW(fence, 0x60A, 1, ...). The
 // fence handler runs inside it on this thread, and the UpdateWindow and
@@ -1232,62 +1300,165 @@ __attribute__((used)) LRESULT WINAPI FsvSmtoFenceMove(HWND hwnd,
 }
 
 // Fence moves go to FsvSmtoFenceMove, with the caller's stack as it is; all
-// other messages straight to the original.
+// other messages straight to the original. It never touches the stack (its
+// unwind info is empty).
 static_assert(kMsgFenceMove == 0x60A, "FsvSendMessageTimeoutWThunk");
-__attribute__((naked, used)) void FsvSendMessageTimeoutWThunk() {
-    __asm__ volatile(
-        "cmpl $0x60A, %edx\n\t"
-        "jne 1f\n\t"
-        "cmpq $1, %r8\n\t"
-        "je FsvSmtoFenceMove\n"
-        "1:\n\t"
-        "jmpq *g_fsvOrigSendMessageTimeoutW(%rip)\n\t");
-}
+void FsvSendMessageTimeoutWThunk();
+__asm__(
+    ".text\n"
+    ".globl FsvSendMessageTimeoutWThunk\n"
+    ".def FsvSendMessageTimeoutWThunk; .scl 2; .type 32; .endef\n"
+    ".p2align 4\n"
+    "FsvSendMessageTimeoutWThunk:\n"
+    ".seh_proc FsvSendMessageTimeoutWThunk\n"
+    ".seh_endprologue\n"
+    "cmpl $0x60A, %edx\n"
+    "jne 1f\n"
+    "cmpq $1, %r8\n"
+    "je FsvSmtoFenceMove\n"
+    "1:\n"
+    "jmpq *g_fsvOrigSendMessageTimeoutW(%rip)\n"
+    ".seh_endproc\n");
 
 }  // extern "C"
 
 namespace {
 
-// 12-byte "mov rax, imm64; jmp rax" over Fences code, with the original bytes
-// kept for restoring.
-constexpr size_t kPatchLen = 12;
+// 6-byte "call [rip+disp32]" over the first instruction of a patched spot,
+// through a pointer near Fences' code, with the original bytes kept for
+// restoring. Both spots start with an 11-byte "mov dword [rsp+disp32],
+// imm32", so no instruction starts inside the changed bytes, before or after
+// the change.
+constexpr size_t kPatchLen = 6;
 struct CodePatch {
     BYTE* at;
     BYTE orig[kPatchLen];
+    BYTE patch[kPatchLen];
     bool on;
 };
 CodePatch g_clearPatch;
 CodePatch g_relPatch;
+// The trampolines' addresses, within reach of the patches' rip-relative
+// calls. Kept until the mod unloads.
+void** g_nearSlots = nullptr;
 
-void InitCodePatch(CodePatch& cp, BYTE* at) {
-    cp.at = at;
-    cp.on = false;
-    if (at) {
-        memcpy(cp.orig, at, kPatchLen);
+// A page within 2 GB of `target`, below it if possible.
+void* AllocNear(BYTE* target) {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    const UINT_PTR gran = si.dwAllocationGranularity;
+    const UINT_PTR t = (UINT_PTR)target;
+    const UINT_PTR reach = 0x7FF00000;
+    const UINT_PTR lo = std::max((UINT_PTR)si.lpMinimumApplicationAddress,
+                                 t > reach ? t - reach : 0);
+    const UINT_PTR hi =
+        std::min((UINT_PTR)si.lpMaximumApplicationAddress, t + reach);
+    auto allocAt = [&](UINT_PTR p) {
+        return VirtualAlloc((void*)p, si.dwPageSize, MEM_RESERVE | MEM_COMMIT,
+                            PAGE_READWRITE);
+    };
+    MEMORY_BASIC_INFORMATION mbi;
+    for (UINT_PTR p = (t & ~(gran - 1)) - gran; p >= lo && p < t;) {
+        if (!VirtualQuery((void*)p, &mbi, sizeof(mbi))) {
+            break;
+        }
+        if (mbi.State != MEM_FREE) {
+            p = ((UINT_PTR)mbi.AllocationBase & ~(gran - 1)) - gran;
+        } else if (void* m = allocAt(p)) {
+            return m;
+        } else {
+            p -= gran;
+        }
     }
+    for (UINT_PTR p = (t & ~(gran - 1)) + gran; p > t && p + gran <= hi;) {
+        if (!VirtualQuery((void*)p, &mbi, sizeof(mbi))) {
+            break;
+        }
+        if (mbi.State != MEM_FREE) {
+            p = ((UINT_PTR)mbi.BaseAddress + mbi.RegionSize + gran - 1) &
+                ~(gran - 1);
+        } else if (void* m = allocAt(p)) {
+            return m;
+        } else {
+            p += gran;
+        }
+    }
+    return nullptr;
 }
 
-bool SetCodePatch(CodePatch& cp, void* tramp, bool on) {
-    if (!cp.at || on == cp.on) {
-        return true;
+// A 2-byte store at any address, as one instruction.
+void Store16(BYTE* p, USHORT value) {
+    typedef USHORT __attribute__((aligned(1))) Unaligned16;
+    *(volatile Unaligned16*)p = value;
+}
+
+void InitCodePatch(CodePatch& cp, BYTE* at, void** slot) {
+    cp = {};
+    // The guard below must be a single store: not across a cache line.
+    if (!at || !slot || ((UINT_PTR)at & 63) == 63) {
+        return;
     }
-    BYTE patch[kPatchLen] = {0x48, 0xB8};  // mov rax, imm64
-    memcpy(patch + 2, &tramp, 8);
-    patch[10] = 0xFF;  // jmp rax
-    patch[11] = 0xE0;
-    // Leave the spot alone if something else changed it meanwhile.
-    if (memcmp(cp.at, on ? cp.orig : patch, kPatchLen) != 0) {
-        return false;
+    const INT64 disp = (INT64)((UINT_PTR)slot - (UINT_PTR)(at + kPatchLen));
+    if (disp != (INT32)disp) {
+        return;
     }
-    DWORD oldProt;
-    if (!VirtualProtect(cp.at, kPatchLen, PAGE_EXECUTE_READWRITE, &oldProt)) {
-        return false;
+    const INT32 disp32 = (INT32)disp;
+    cp.at = at;
+    memcpy(cp.orig, at, kPatchLen);
+    cp.patch[0] = 0xFF;  // call [rip+disp32]
+    cp.patch[1] = 0x15;
+    memcpy(cp.patch + 2, &disp32, 4);
+}
+
+// Puts both patches in, or takes them out, while Fences keeps running and
+// without suspending its threads, so that no thread ever decodes a
+// half-changed instruction:
+// 1. A 2-byte "jmp $" (EB FE) goes over the first 2 bytes, in one store.
+//    FlushProcessWriteBuffers interrupts every processor that runs a thread
+//    of explorer, so after it every thread sees the "jmp $": a thread that
+//    gets there waits in place.
+// 2. The other 4 bytes change, then the first 2.
+void SetCodePatches(bool on) {
+    CodePatch* const patches[] = {&g_clearPatch, &g_relPatch};
+    DWORD prot[ARRAYSIZE(patches)];
+    bool go[ARRAYSIZE(patches)] = {};
+    bool any = false;
+    for (size_t i = 0; i < ARRAYSIZE(patches); i++) {
+        CodePatch& cp = *patches[i];
+        // Leave a spot alone if something else changed it meanwhile.
+        if (!cp.at || cp.on == on ||
+            memcmp(cp.at, on ? cp.orig : cp.patch, kPatchLen) != 0 ||
+            !VirtualProtect(cp.at, kPatchLen, PAGE_EXECUTE_READWRITE,
+                            &prot[i])) {
+            continue;
+        }
+        Store16(cp.at, 0xFEEB);
+        go[i] = any = true;
     }
-    memcpy(cp.at, on ? patch : cp.orig, kPatchLen);
-    VirtualProtect(cp.at, kPatchLen, oldProt, &oldProt);
-    FlushInstructionCache(GetCurrentProcess(), cp.at, kPatchLen);
-    cp.on = on;
-    return true;
+    if (!any) {
+        return;
+    }
+    FlushProcessWriteBuffers();
+    for (size_t i = 0; i < ARRAYSIZE(patches); i++) {
+        if (go[i]) {
+            const CodePatch& cp = *patches[i];
+            memcpy(cp.at + 2, (on ? cp.patch : cp.orig) + 2, kPatchLen - 2);
+        }
+    }
+    FlushProcessWriteBuffers();
+    // In reverse, so that two spots on one page leave it as it was.
+    for (size_t i = ARRAYSIZE(patches); i-- > 0;) {
+        if (!go[i]) {
+            continue;
+        }
+        CodePatch& cp = *patches[i];
+        const BYTE* bytes = on ? cp.patch : cp.orig;
+        Store16(cp.at, (USHORT)(bytes[0] | bytes[1] << 8));
+        FlushInstructionCache(GetCurrentProcess(), cp.at, kPatchLen);
+        VirtualProtect(cp.at, kPatchLen, prot[i], &prot[i]);
+        cp.on = on;
+    }
+    FlushProcessWriteBuffers();
 }
 
 // ---------------------------------------------------------------------------
@@ -1477,13 +1648,16 @@ bool FindLayout(BYTE* base, Layout* L) {
         return false;
     }
 
-    // Fast clear: both loads of width and height must agree with the loop.
+    // Fast clear: both loads of width and height must agree with the loop,
+    // and the loop must copy from the background into the frame buffer.
     auto rip = [](BYTE* disp) { return RipTarget(disp, disp + 4); };
     BYTE* w = rip(frame + kFrameWidth1);
     BYTE* h = rip(frame + kFrameHeight1);
     if (rip(frame + kFrameWidth2) == w && rip(frame + kClearWidth) == w &&
         rip(frame + kFrameHeight2) == h && rip(frame + kClearHeight) == h &&
-        inImage(w) && inImage(h) && inImage(rip(frame + kFrameBgBits)) &&
+        memcmp(frame + kClearDst, frame + kFrameDrawEnd, 4) == 0 &&
+        memcmp(frame + kClearSrc, frame + kFrameBgEnd, 4) == 0 && inImage(w) &&
+        inImage(h) && inImage(rip(frame + kFrameBgBits)) &&
         inImage(rip(frame + kFrameDrawBits))) {
         L->clearLoop = frame + kClearLoop;
         L->clearResume = frame + kClearResume;
@@ -1642,10 +1816,20 @@ bool PatchLocked(HMODULE dd) {
     g_sleepSlot = L.sleepSlot;
     g_dd = dd;
 
-    InitCodePatch(g_clearPatch, L.clearLoop);
-    InitCodePatch(g_relPatch, L.relInit);
-    const bool clearOk = SetCodePatch(g_clearPatch, (void*)&FsvCopyTramp, true);
-    const bool relOk = SetCodePatch(g_relPatch, (void*)&FsvReleaseTramp, true);
+    if (!g_nearSlots && (L.clearLoop || L.relInit)) {
+        g_nearSlots = (void**)AllocNear(L.clearLoop ? L.clearLoop : L.relInit);
+        if (g_nearSlots) {
+            g_nearSlots[0] = (void*)&FsvCopyTramp;
+            g_nearSlots[1] = (void*)&FsvReleaseTramp;
+            DWORD prot;
+            VirtualProtect(g_nearSlots, 2 * sizeof(void*), PAGE_READONLY,
+                           &prot);
+        }
+    }
+    InitCodePatch(g_clearPatch, L.clearLoop, g_nearSlots);
+    InitCodePatch(g_relPatch, L.relInit,
+                  g_nearSlots ? g_nearSlots + 1 : nullptr);
+    SetCodePatches(true);
     int hooks = 1;
     hooks +=
         HookIat(base, "user32.dll", "GetDC", FsvGetDCThunk, &g_fsvOrigGetDC);
@@ -1665,8 +1849,8 @@ bool PatchLocked(HMODULE dd) {
     hooks +=
         HookIat(base, "user32.dll", "SendMessageTimeoutW",
                 FsvSendMessageTimeoutWThunk, &g_fsvOrigSendMessageTimeoutW);
-    Wh_Log(L"Patched: clear %d, slide start %d, hooks %d/9",
-           clearOk && L.clearLoop, relOk && L.relInit, hooks);
+    Wh_Log(L"Patched: clear %d, slide start %d, hooks %d/9", g_clearPatch.on,
+           g_relPatch.on, hooks);
     return true;
 }
 
@@ -1727,8 +1911,7 @@ void Unpatch() {
         // (a paced wait, a drag frame's fence move) finish before the code
         // patches go: the GetDC hook can start a gesture.
         WaitInFlight();
-        SetCodePatch(g_clearPatch, (void*)&FsvCopyTramp, false);
-        SetCodePatch(g_relPatch, (void*)&FsvReleaseTramp, false);
+        SetCodePatches(false);
         g_relActive = false;
         FlushDeferred();
     }
@@ -1778,14 +1961,18 @@ DWORD WINAPI WorkerThreadProc(void*) {
         const LONGLONG now = Qpc();
         // Safety net: a slide ended without its flush (no final placement,
         // or moves the end hook did not see). Not during a slide or drag.
+        const LONGLONG lastDrag =
+            std::max(g_lastDragFrameDone.load(), g_lastDragFrameStart.load());
         if (g_ddBase && now > g_relAnimUntil.load() + FromMs(150) &&
-            now - g_lastDragFrameDone.load() > FromMs(250)) {
+            now - lastDrag > FromMs(250)) {
             const bool wasActive = g_relActive.exchange(false);
             AcquireSRWLockShared(&g_deferLock);
             const bool pending = g_deferCount > 0;
             ReleaseSRWLockShared(&g_deferLock);
             if (wasActive || pending) {
-                FlushDeferred();
+                Wh_Log(L"Safety net: %d held-back fence repaint(s)%s",
+                       FlushDeferred(),
+                       wasActive ? L", slide ended without its flush" : L"");
             }
         }
         AcquireSRWLockExclusive(&g_statsLock);
@@ -1798,14 +1985,23 @@ DWORD WINAPI WorkerThreadProc(void*) {
     return 0;
 }
 
+// The worker never blocks for long, so it is waited for without a timeout.
+void StopWorker() {
+    if (g_workerThread) {
+        SetEvent(g_workerStop);
+        WaitForSingleObject(g_workerThread, INFINITE);
+        CloseHandle(g_workerThread);
+        g_workerThread = nullptr;
+    }
+}
+
 }  // namespace
 
 BOOL Wh_ModInit() {
     LoadSettings();
     QueryPerformanceFrequency(&g_freq);
-    g_timer = CreateWaitableTimerExW(nullptr, nullptr,
-                                     CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                                     TIMER_ALL_ACCESS);
+    g_dragPace.timer = CreatePaceTimer();
+    g_relPace.timer = CreatePaceTimer();
     g_workerStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_workerWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (g_workerStop && g_workerWake) {
@@ -1831,20 +2027,28 @@ void Wh_ModSettingsChanged() {
     LoadSettings();
 }
 
+void Wh_ModBeforeUninit() {
+    // The worker can patch a newly loaded DesktopDock64.dll and set the
+    // DispatchMessageW hook, so it stops while hooks may still be set.
+    g_unloading = true;
+    StopWorker();
+}
+
 void Wh_ModUninit() {
     g_unloading = true;
+    StopWorker();  // already stopped, unless Wh_ModBeforeUninit didn't run
     // Windhawk has already removed the LoadLibraryExW and DispatchMessageW
     // hooks. A DesktopDock64.dll load still running in one finishes first.
     for (int i = 0; i < 1000 && g_loadInFlight.load() > 0; i++) {
         Sleep(5);
     }
-    if (g_workerThread) {
-        SetEvent(g_workerStop);
-        WaitForSingleObject(g_workerThread, 5000);
-        CloseHandle(g_workerThread);
-        g_workerThread = nullptr;
-    }
     Unpatch();
+    // The patches are out, or their module is gone: nothing calls through the
+    // slots any more.
+    if (g_nearSlots && !g_clearPatch.on && !g_relPatch.on) {
+        VirtualFree(g_nearSlots, 0, MEM_RELEASE);
+        g_nearSlots = nullptr;
+    }
     HANDLE wake = g_workerWake;
     g_workerWake = nullptr;
     if (wake) {
@@ -1854,8 +2058,10 @@ void Wh_ModUninit() {
         CloseHandle(g_workerStop);
         g_workerStop = nullptr;
     }
-    if (g_timer) {
-        CloseHandle(g_timer);
-        g_timer = nullptr;
+    for (PaceState* s : {&g_dragPace, &g_relPace}) {
+        if (s->timer) {
+            CloseHandle(s->timer);
+            s->timer = nullptr;
+        }
     }
 }
