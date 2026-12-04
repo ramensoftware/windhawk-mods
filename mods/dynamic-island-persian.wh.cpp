@@ -812,7 +812,6 @@ Based on **Dynamic Island for Windows v1.4.0** — forked from **[devcode90/Dyna
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -8264,8 +8263,26 @@ namespace MarketParser {
         const std::string needle = "\"" + symKey + "\":{";
         const size_t pos = json.find(needle);
         if (pos == std::string::npos) return false;
-        const size_t limit = std::min(json.size(), pos + 1400);
-        const std::string_view slice(json.data() + pos, limit - pos);
+        const size_t objStart = pos + needle.size() - 1;
+        int depth = 0;
+        bool inStr = false;
+        bool esc = false;
+        size_t objEnd = std::string::npos;
+        for (size_t i = objStart; i < json.size(); ++i) {
+            const char ch = json[i];
+            if (esc) { esc = false; continue; }
+            if (ch == '\\' && inStr) { esc = true; continue; }
+            if (ch == '"') { inStr = !inStr; continue; }
+            if (inStr) continue;
+            if (ch == '{') {
+                ++depth;
+            } else if (ch == '}') {
+                --depth;
+                if (depth == 0) { objEnd = i + 1; break; }
+            }
+        }
+        if (objEnd == std::string::npos) return false;
+        const std::string_view slice(json.data() + objStart, objEnd - objStart);
 
         auto readField = [&](const char* key, double& val) -> bool {
             const std::string pat = std::string("\"") + key + "\":";
