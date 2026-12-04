@@ -1063,25 +1063,80 @@ void TabSwitcher::LoadIcons(HWND browser) {
     if (printed) {
         const auto* src = static_cast<const uint32_t*>(captureBits);
         auto* dst = static_cast<uint32_t*>(iconBits);
-        int pinnedWidth = MulDiv(60, dpi, 96);
+        // Whether a pixel differs from the background by more than slight
+        // shading.
+        auto differs = [](uint32_t pixel, uint32_t background) {
+            for (int shift = 0; shift < 24; shift += 8) {
+                int difference = static_cast<int>((pixel >> shift) & 0xFF) -
+                                 static_cast<int>((background >> shift) & 0xFF);
+                if (difference > 24 || difference < -24) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        // Whether the box at this position fits around an icon: its edge is
+        // plain background, the color of its corner, and inside it something
+        // at least a third of its width, so not a separator line.
+        auto fitsIcon = [&](int left, int top) {
+            uint32_t background = src[top * width + left];
+            auto at = [&](int x, int y) {
+                return src[(top + y) * width + left + x];
+            };
+            for (int k = 0; k < size; k++) {
+                if (differs(at(k, 0), background) ||
+                    differs(at(k, size - 1), background) ||
+                    differs(at(0, k), background) ||
+                    differs(at(size - 1, k), background)) {
+                    return false;
+                }
+            }
+            int contentColumns = 0;
+            for (int x = 1; x < size - 1; x++) {
+                for (int y = 1; y < size - 1; y++) {
+                    if (differs(at(x, y), background)) {
+                        contentColumns++;
+                        break;
+                    }
+                }
+            }
+            return contentColumns >= size / 3;
+        };
+
+        // The favicon is within the first 40 pixels of a tab, so that a tab
+        // without one doesn't get a short word of its title instead.
+        int searchWidth = MulDiv(40, dpi, 96) + size;
         for (size_t i = 0; i < m_tabs.size(); i++) {
             TabEntry& tab = m_tabs[i];
             RECT r = tab.bounds;
             OffsetRect(&r, -window.left, -window.top);
-
-            // Pinned and narrow tabs center the favicon. Otherwise it starts
-            // 16 pixels from the left edge of the tab, like in Chrome, Edge
-            // and Brave.
-            int centerX = r.right - r.left < pinnedWidth
-                              ? (r.left + r.right) / 2
-                              : r.left + MulDiv(24, dpi, 96);
-            int left = centerX - size / 2;
             int top = (r.top + r.bottom) / 2 - size / 2;
-            if (IsRectEmpty(&r) || left < r.left || left + size > r.right ||
-                left < 0 || top < 0 || left + size > width ||
+            if (IsRectEmpty(&r) || r.left < 0 || r.right > width || top < 0 ||
                 top + size > height) {
                 continue;
             }
+
+            // The favicon is the first thing in the tab, but where it starts
+            // differs between browsers and window states, so it's searched
+            // for. The box is centered in the positions that fit.
+            int firstFit = -1;
+            int lastFit = -1;
+            int searchEnd = (std::min)(r.right, r.left + searchWidth);
+            for (int x = r.left; x + size <= searchEnd; x++) {
+                if (fitsIcon(x, top)) {
+                    if (firstFit < 0) {
+                        firstFit = x;
+                    }
+                    lastFit = x;
+                } else if (firstFit >= 0) {
+                    break;
+                }
+            }
+            if (firstFit < 0) {
+                continue;
+            }
+            int left = (firstFit + lastFit) / 2;
 
             // A narrow current tab shows its close button instead.
             if (tab.active) {
@@ -1100,36 +1155,9 @@ void TabSwitcher::LoadIcons(HWND browser) {
                 }
             }
 
-            // The corner of the box is the tab's background. On a light one,
-            // dark icons would disappear on the dark list, so the icon keeps
-            // its background there.
+            // On a light tab background, dark icons would disappear on the
+            // dark list, so the icon keeps its background there.
             uint32_t background = src[top * width + left];
-
-            // The position is a guess from Chrome's layout. If the edge of the
-            // box isn't all background, the box doesn't fit around the icon,
-            // e.g. with vertical tabs or a themed tab strip, and no icon is
-            // better than a clipped one.
-            auto isBackground = [&](int x, int y) {
-                uint32_t pixel = src[(top + y) * width + left + x];
-                for (int shift = 0; shift < 24; shift += 8) {
-                    int difference = static_cast<int>((pixel >> shift) & 0xFF) -
-                                     static_cast<int>((background >> shift) & 0xFF);
-                    if (difference > 24 || difference < -24) {
-                        return false;
-                    }
-                }
-                return true;
-            };
-            bool edgeIsBackground = true;
-            for (int k = 0; k < size && edgeIsBackground; k++) {
-                edgeIsBackground = isBackground(k, 0) &&
-                                   isBackground(k, size - 1) &&
-                                   isBackground(0, k) &&
-                                   isBackground(size - 1, k);
-            }
-            if (!edgeIsBackground) {
-                continue;
-            }
             int luma = (((background >> 16) & 0xFF) * 3 +
                         ((background >> 8) & 0xFF) * 6 + (background & 0xFF)) /
                        10;
