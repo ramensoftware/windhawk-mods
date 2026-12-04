@@ -5,9 +5,17 @@
 // @version         1.8.1
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
+// @license         GPL-3.0-only
 // @include         *
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -ldwmapi
 // ==/WindhawkMod==
+
+// Source code is published under The GNU General Public License v3.0.
+//
+// The taskbar menu code (taskbar.dll symbols, the windows of a task item or
+// group, finding the jump list's list) is based on the "Taskbar Jump List
+// Volume Control" mod by Ara, itself partly based on m417z's "Taskbar Volume
+// Control Per-App" mod.
 
 // ==WindhawkModReadme==
 /*
@@ -25,8 +33,13 @@ like Settings.
 Auto-center does what Center New Windows and Window Centralizer do: turn on
 only one of them.
 
+The first taskbar menu after the mod is turned on (or after Windows restarts
+the process that shows the menus) has no Center row; the next ones have it.
+
 Tested on Windows 11 24H2 (26100) and build 26300. The taskbar item needs the
 Windows 11 taskbar.
+
+![Center in the title-bar menu and the taskbar menu](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/center-all-windows-assets/center-menus.png)
 */
 // ==/WindhawkModReadme==
 
@@ -50,7 +63,6 @@ Windows 11 taskbar.
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -62,12 +74,10 @@ Windows 11 taskbar.
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Core.h>
-#include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
-#include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
 
