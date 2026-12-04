@@ -178,7 +178,7 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
     - ToggleBlockComment: "Shift+Alt+A"
       $name: Toggle Block Comment
       $description: Wraps the selection in a block comment, or removes the markers.
-    - TrimTrailingWhitespace: "Ctrl+K"
+    - TrimTrailingWhitespace: "Ctrl+K Ctrl+X"
       $name: Trim Trailing Whitespace
       $description: Removes trailing spaces and tabs from the selection or the whole file.
     $name: Rich Languages Editing
@@ -584,11 +584,8 @@ struct EditorCtx {
     bool inMsg = false;
     int settle = 0;
     std::vector<LONG> mc;
-    std::vector<RECT> mcRects;
-    HWND mcWnd = nullptr;
     UINT mcBlinkMs = 0;
     bool mcBlinkOn = true;
-    ULONGLONG mcBlinkAt = 0;
     bool mcCaretHidden = false;
 
     bool numsShown = true;
@@ -692,7 +689,6 @@ struct TopCtx {
     bool iconic = false;
     HMENU hl = nullptr, click = nullptr, panes = nullptr, status = nullptr;
     HMENU sc = nullptr;
-    HMENU scCat[2] = {};
 };
 
 std::vector<EditorCtx*> g_editors;
@@ -4405,8 +4401,6 @@ static const WCHAR* const kScCatKeys[scCatCount] = {L"Shortcuts.BasicEditing",
                                                     L"Shortcuts.RichLanguagesEditing",
                                                     L"Shortcuts.MultiCursorEditing"};
 
-static const WCHAR* const kScCatLegacy[scCatCount] = {L"BasicEditing", L"RichLanguagesEditing", L""};
-
 enum ScCmd {
     scDeleteLine,
     scCutLine,
@@ -4613,22 +4607,10 @@ static void LoadShortcuts() {
     ScBind binds[scCount];
     std::wstring texts[scCount];
     for (const ScEntry& e : kScEntries) {
-        std::wstring candidates[3];
-        candidates[0] = std::wstring(kScCatKeys[e.cat]) + L"." + e.key;
-        candidates[1] = kScCatLegacy[e.cat][0] ? std::wstring(kScCatLegacy[e.cat]) + L"." + e.key
-                                               : std::wstring();
-        candidates[2] = std::wstring(L"Shortcuts.") + e.key;
-        std::wstring path;
-        for (int ci = 0; ci < 3; ci++) {
-            if (candidates[ci].empty()) continue;
-            PCWSTR v = Wh_GetStringSetting(candidates[ci].c_str());
-            if (v && v[0]) { path = candidates[ci]; Wh_FreeStringSetting(v); break; }
-            if (v) Wh_FreeStringSetting(v);
-        }
-        if (path.empty()) path = candidates[0];
-        PCWSTR v = Wh_GetStringSetting(path.c_str());
-        std::wstring t = v ? v : L"";
-        if (v) Wh_FreeStringSetting(v);
+        // [keep] StringSetting frees itself; legacy setting names never shipped
+        const std::wstring path = std::wstring(kScCatKeys[e.cat]) + L"." + e.key;
+        auto v = WindhawkUtils::StringSetting::make(path.c_str());
+        std::wstring t = v.get();
         binds[e.cmd] = ScParse(t);
         texts[e.cmd] = std::move(t);
     }
@@ -5126,8 +5108,14 @@ static void ScRun(EditorCtx* c, int cmd) {
     }
 }
 
-static bool ScHandleKey(EditorCtx* c, UINT vk) {
+static bool ScHandleKeyImpl(EditorCtx* c, UINT vk) {
     if (!g_scEnabled) return false;
+    switch (vk) {
+        case VK_SHIFT: case VK_CONTROL: case VK_MENU: case VK_LSHIFT: case VK_RSHIFT:
+        case VK_LCONTROL: case VK_RCONTROL: case VK_LMENU: case VK_RMENU: case VK_LWIN: case VK_RWIN:
+        case 0xFF:
+            return false;
+    }
     const UINT mods = (GetAsyncKeyState(VK_CONTROL) < 0 ? kScCtrl : 0) |
                       (GetAsyncKeyState(VK_SHIFT) < 0 ? kScShift : 0) |
                       (GetAsyncKeyState(VK_MENU) < 0 ? kScAlt : 0) |
@@ -5173,6 +5161,18 @@ static bool ScHandleKey(EditorCtx* c, UINT vk) {
     return false;
 }
 
+static bool ScHandleKey(EditorCtx* c, UINT vk) {
+    const bool r = ScHandleKeyImpl(c, vk);
+    if (r && GetAsyncKeyState(VK_MENU) < 0) {
+        INPUT in[2] = {};
+        in[0].type = in[1].type = INPUT_KEYBOARD;
+        in[0].ki.wVk = in[1].ki.wVk = 0xFF;
+        in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+        SendInput(2, in, sizeof(INPUT));
+    }
+    return r;
+}
+
 static bool ScCatHasItems(int cat) {
     for (const ScEntry& e : kScEntries) {
         if (e.cat == cat && g_scBind[e.cmd].a.ok) return true;
@@ -5188,7 +5188,8 @@ static void FillScMenu(HWND top, HMENU m) {
     while (GetMenuItemCount(m) > 0) RemoveMenu(m, 0, MF_BYPOSITION);
     bool first = true;
     for (int cat = 0; cat < scCatCount; cat++) {
-        if (!ScCatHasItems(cat)) continue;
+        const bool clickItem = cat == scCatMulti && g_mcClick;
+        if (!ScCatHasItems(cat) && !clickItem) continue;
         if (!first) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         first = false;
         AppendMenuW(m, MF_STRING | MF_GRAYED, 0, kScCatNames[cat]);
@@ -5199,6 +5200,7 @@ static void FillScMenu(HWND top, HMENU m) {
             text += g_scText[e.cmd];
             AppendMenuW(m, MF_STRING | MF_GRAYED, 0, text.c_str());
         }
+        if (clickItem) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"Insert Cursor at Click\tCtrl+Click");
     }
 }
 
@@ -6639,7 +6641,6 @@ static bool WrapOn(EditorCtx* c) {
     return c->liveLines > (LONG)c->mmStart.size();
 }
 
-static void MultiCaretUpdate(EditorCtx* c);
 static void MultiCaretRedraw(EditorCtx* c);
 
 static void Tick(EditorCtx* c) {
@@ -12158,8 +12159,7 @@ static void BuildProMenu(HWND top, TopCtx* t) {
                     m.id, m.name);
     AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->status, L"Status Bar");
     AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-    t->sc = CreatePopupMenu();
-    for (int i = 0; i < scCatCount; i++) t->scCat[i] = CreatePopupMenu();
+    t->sc = CreatePopupMenu();  // [keep] unused scCat[] popups removed (array was 2 wide, 3 categories)
     AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->sc, L"Shortcuts");
 }
 
@@ -12338,10 +12338,6 @@ static void RemoveSysItem(HMENU m, TopCtx* t) {
             }
             DestroyMenu(sub);
         }
-        for (HMENU& c : t->scCat) {
-            if (c) DestroyMenu(c);
-            c = nullptr;
-        }
         t->hl = t->click = t->panes = t->status = t->sc = nullptr;
     }
     const UINT ids[] = {kSysCmdIndentId, kSysCmdMarkersId, kSysCmdSyntaxId, kSysCmdHScrollId, kSysCmdMaximizeId,
@@ -12377,6 +12373,8 @@ static void ResetSbRetry(HWND top) {
 }
 
 static EditorCtx* EditorForFocus();
+static void DropKbHookIfIdle();
+static void RemoveKbHooks(DWORD onlyTid);
 
 static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                         UINT_PTR, DWORD_PTR ref) {
@@ -12453,6 +12451,7 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
                 std::lock_guard<std::mutex> lk(g_mutex);
                 g_tops.erase(std::remove(g_tops.begin(), g_tops.end(), t), g_tops.end());
             }
+            DropKbHookIfIdle();
             delete t;
             return DefSubclassProc(h, msg, wParam, lParam);
         }
@@ -12470,6 +12469,17 @@ static void InstallKbHook() {
         if (p.first == tid) return;
     if (HHOOK h = SetWindowsHookExW(WH_KEYBOARD, KbHookProc, nullptr, tid))
         g_kbHooks.emplace_back(tid, h);
+}
+
+static void DropKbHookIfIdle() {
+    const DWORD tid = GetCurrentThreadId();
+    bool other = false;
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        for (auto* o : g_tops)
+            if (IsWindow(o->hwnd) && GetWindowThreadProcessId(o->hwnd, nullptr) == tid) other = true;
+    }
+    if (!other) RemoveKbHooks(tid);
 }
 
 static void RemoveKbHooks(DWORD onlyTid) {
@@ -12502,8 +12512,6 @@ static void AttachTop(HWND top) {
     if (g_maximizeOnOpen.load() && IsWindowVisible(top) && !IsZoomed(top) && GetPropW(top, kPropNewTop)) {
         RemovePropW(top, kPropNewTop);
         ShowWindow(top, SW_MAXIMIZE);
-    } else if (GetPropW(top, kPropNewTop)) {
-        // not maximizing now; keep flag until shown (or cleared on show)
     }
 }
 
@@ -12522,17 +12530,7 @@ static void DetachTop(TopCtx* t) {
         RemovePropW(top, kPropTop);
         RemovePropW(top, kPropNewTop);
     }
-    // [keep] drop this thread's hook once it has no Notepad window left
-    {
-        const DWORD tid = GetCurrentThreadId();
-        bool other = false;
-        {
-            std::lock_guard<std::mutex> lk(g_mutex);
-            for (auto* o : g_tops)
-                if (IsWindow(o->hwnd) && GetWindowThreadProcessId(o->hwnd, nullptr) == tid) other = true;
-        }
-        if (!other) RemoveKbHooks(tid);
-    }
+    DropKbHookIfIdle();
     delete t;
 }
 
@@ -12571,11 +12569,6 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         c->preview = nullptr;
     }
     if (c->edit && IsWindow(c->edit)) KillTimer(c->edit, kMcTimer);
-    if (c->mcWnd) {
-        SetWindowLongPtrW(c->mcWnd, GWLP_USERDATA, 0);
-        DestroyWindow(c->mcWnd);
-        c->mcWnd = nullptr;
-    }
     if (!windowDestroyed && IsWindow(c->edit)) {
         Deactivate(c);
         DeactivateMinimap(c);
@@ -12696,13 +12689,31 @@ static bool AutoPairCloseChar(WCHAR ch, WCHAR& close) {
     return false;
 }
 
+static WCHAR CharAtPos(HWND h, LONG pos) {
+    if (pos < 0) return 0;
+    WCHAR buf[3] = {};
+    TEXTRANGEW tr{{pos, pos + 1}, buf};
+    SendMessageW(h, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
+    return buf[0];
+}
+
 static bool AutoPairChar(EditorCtx* c, WCHAR ch) {
-    WCHAR close = 0;
-    if (!AutoPairCloseChar(ch, close)) return false;
     HWND h = c->edit;
     if (!h || !IsWindow(h)) return false;
     CHARRANGE cr{};
     SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    const bool isCloser = ch == L')' || ch == L']' || ch == L'}' || ch == L'"' || ch == L'\'';
+    if (isCloser && cr.cpMin == cr.cpMax && CharAtPos(h, cr.cpMax) == ch) {
+        CHARRANGE over{cr.cpMax + 1, cr.cpMax + 1};
+        SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&over);
+        return true;
+    }
+    WCHAR close = 0;
+    if (!AutoPairCloseChar(ch, close)) return false;
+    if ((ch == L'"' || ch == L'\'') && cr.cpMin == cr.cpMax) {
+        const WCHAR prev = CharAtPos(h, cr.cpMin - 1);
+        if (iswalnum(prev) || prev == L'_') return false;
+    }
     std::wstring ins(1, ch);
     if (cr.cpMin != cr.cpMax) {
         std::vector<WCHAR> sel((size_t)(cr.cpMax - cr.cpMin) + 1, 0);
@@ -12740,7 +12751,6 @@ static void McStartBlink(EditorCtx* c) {
     if (ms < 10) ms = 530;
     c->mcBlinkMs = ms;
     c->mcBlinkOn = true;
-    c->mcBlinkAt = GetTickCount64();
     KillTimer(c->edit, kMcTimer);
     SetTimer(c->edit, kMcTimer, ms, nullptr);
 }
@@ -12751,109 +12761,7 @@ static void McStopBlink(EditorCtx* c) {
     c->mcBlinkOn = true;
 }
 
-static constexpr COLORREF kMcKey = RGB(255, 0, 255);
-
-static void MultiCaretUpdate(EditorCtx* c) {
-    c->mcRects.clear();
-    return;
-}
-
-#if 0
-    RECT cl{};
-    GetClientRect(nullptr, &cl);
-    if (cl.right <= 0 || cl.bottom <= 0) return;
-    if (!c->mcWnd || !IsWindow(c->mcWnd)) {
-        static bool registered = false;
-        if (!registered) {
-            WNDCLASSEXW wc{};
-            wc.cbSize = sizeof(wc);
-            wc.lpfnWndProc = McWndProc;
-            wc.hInstance = GetModuleHandleW(nullptr);
-            wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-            wc.lpszClassName = kMcClass;
-            RegisterClassExW(&wc);
-            registered = true;
-        }
-        c->mcWnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                                   kMcClass, L"", WS_POPUP, 0, 0, 0, 0, GetAncestor(e, GA_ROOT), nullptr,
-                                   GetModuleHandleW(nullptr), nullptr);
-        if (!c->mcWnd) return;
-        SetWindowLongPtrW(c->mcWnd, GWLP_USERDATA, (LONG_PTR)c);
-        SetLayeredWindowAttributes(c->mcWnd, kMcKey, 255, LWA_COLORKEY);
-    }
-    const int dpi = (int)GetDpiForWindow(e);
-    const int cw = dpi > 120 ? 2 : 1;
-    const int fallback = c->fontPx > 0 ? c->fontPx : 16;
-    const LONG lines = (LONG)SendMessageW(e, EM_GETLINECOUNT, 0, 0);
-    std::vector<LONG> positions = c->mc;
-    {
-        CHARRANGE cr{};
-        SendMessageW(e, EM_EXGETSEL, 0, (LPARAM)&cr);
-        if (cr.cpMin == cr.cpMax) {
-            bool dup = false;
-            for (LONG pp : positions) if (pp == cr.cpMax) { dup = true; break; }
-            if (!dup) positions.push_back(cr.cpMax);
-        }
-    }
-    int minX = 0, minY = 0, maxX = 0, maxY = 0;
-    bool first = true;
-    for (LONG p : positions) {
-        POINT pt{};
-        if (!PosFromChar(e, p, &pt)) continue;
-        if (pt.x < 0 || pt.y < 0 || pt.x >= cl.right || pt.y >= cl.bottom) continue;
-        int hgt = 0;
-        const LONG line = (LONG)SendMessageW(e, EM_LINEFROMCHAR, p, 0);
-        if (line >= 0) {
-            POINT q{};
-            LONG probe = -1;
-            bool below = false;
-            if (line + 1 < lines) {
-                probe = (LONG)SendMessageW(e, EM_LINEINDEX, line + 1, 0);
-                below = true;
-            } else if (line > 0) {
-                probe = (LONG)SendMessageW(e, EM_LINEINDEX, line - 1, 0);
-            }
-            if (probe >= 0 && PosFromChar(e, probe, &q)) hgt = below ? q.y - pt.y : pt.y - q.y;
-        }
-        if (hgt <= 0 || hgt > fallback * 4) hgt = fallback;
-        if (pt.y + hgt > cl.bottom) hgt = cl.bottom - pt.y;
-        if (hgt <= 0) continue;
-        RECT r{pt.x, pt.y, pt.x + cw, pt.y + hgt};
-        if (r.right > cl.right) r.right = cl.right;
-        if (r.right <= r.left) continue;
-        c->mcRects.push_back(r);
-        if (first) {
-            minX = r.left;
-            minY = r.top;
-            maxX = r.right;
-            maxY = r.bottom;
-            first = false;
-        } else {
-            if (r.left < minX) minX = r.left;
-            if (r.top < minY) minY = r.top;
-            if (r.right > maxX) maxX = r.right;
-            if (r.bottom > maxY) maxY = r.bottom;
-        }
-    }
-    if (c->mcRects.empty()) {
-        ShowWindow(c->mcWnd, SW_HIDE);
-        return;
-    }
-    POINT org{minX, minY};
-    POINT end{maxX, maxY};
-    ClientToScreen(e, &org);
-    ClientToScreen(e, &end);
-    SetWindowPos(c->mcWnd, HWND_TOP, org.x, org.y, end.x - org.x, end.y - org.y,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    InvalidateRect(c->mcWnd, nullptr, FALSE);
-}
-#endif
-
-static void McStartBlink(EditorCtx* c);
-static void McStopBlink(EditorCtx* c);
-
 static void MultiCaretRedraw(EditorCtx* c) {
-    MultiCaretUpdate(c);
     if (c && c->edit && IsWindow(c->edit)) {
         InvalidateRect(c->edit, nullptr, FALSE);
         UpdateWindow(c->edit);
@@ -12973,6 +12881,29 @@ static void MultiCaretFinish(EditorCtx* c, std::vector<LONG>& next, size_t pi) {
     MultiCaretRedraw(c);
 }
 
+struct McEditGroup {
+    IUnknown* doc = nullptr;
+    explicit McEditGroup(HWND h) {
+        IUnknown* ole = nullptr;
+        if (!SendMessageW(h, EM_GETOLEINTERFACE, 0, (LPARAM)&ole) || !ole) return;
+        static const GUID kIidTextDocument = {0x8CC497C0, 0xA1DF, 0x11CE, {0x80, 0x98, 0x00, 0xAA, 0x00, 0x47, 0xBE, 0x5D}};
+        ole->QueryInterface(kIidTextDocument, (void**)&doc);
+        ole->Release();
+        if (doc) Call(20);
+    }
+    ~McEditGroup() {
+        if (!doc) return;
+        Call(21);
+        doc->Release();
+    }
+    McEditGroup(const McEditGroup&) = delete;
+    McEditGroup& operator=(const McEditGroup&) = delete;
+    void Call(int slot) {
+        using Fn = HRESULT(STDMETHODCALLTYPE*)(void*);
+        ((Fn)(*(void***)doc)[slot])(doc);
+    }
+};
+
 static bool MultiCaretType(EditorCtx* c, WCHAR ch) {
     if (c->mc.empty()) return false;
     HWND h = c->edit;
@@ -12992,10 +12923,13 @@ static bool MultiCaretType(EditorCtx* c, WCHAR ch) {
         }
     }
     const std::wstring ins(1, ch);
-    for (size_t i = pts.size(); i-- > 0;) {
-        CHARRANGE s{pts[i], pts[i]};
-        SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
-        SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+    {
+        McEditGroup grp(h);
+        for (size_t i = pts.size(); i-- > 0;) {
+            CHARRANGE s{pts[i], pts[i]};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+            SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+        }
     }
     std::vector<LONG> next;
     for (size_t i = 0; i < pts.size(); i++) next.push_back(pts[i] + 1 + (LONG)i);
@@ -13024,6 +12958,7 @@ static bool MultiCaretKey(EditorCtx* c, UINT vk) {
         }
     }
     std::vector<LONG> next(pts.size(), 0);
+    McEditGroup grp(h);
     if (vk == VK_RETURN) {
         const std::wstring ins(1, L'\r');
         for (size_t i = pts.size(); i-- > 0;) {
@@ -13077,11 +13012,13 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
         if (MultiCaretKey(c, (UINT)wParam)) return 0;
     }
     if (msg == WM_CHAR && GetTickCount64() <= c->scSwallow) return 0;
-    if (msg == WM_CHAR && wParam >= 0x20 && wParam < 0x10000 && GetKeyState(VK_CONTROL) >= 0) {
+    if (msg == WM_CHAR && wParam >= 0x20 && wParam < 0x10000 &&
+        (GetKeyState(VK_CONTROL) >= 0 || GetKeyState(VK_MENU) < 0)) {
         if (MultiCaretType(c, (WCHAR)wParam)) return 0;
         if (g_autoPairs && AutoPairChar(c, (WCHAR)wParam)) return 0;
     }
-    if (msg == WM_LBUTTONDOWN && g_mcClick && (GetAsyncKeyState(VK_CONTROL) < 0)) {
+    const bool ctrlClick = g_scEnabled && g_mcClick;
+    if (msg == WM_LBUTTONDOWN && ctrlClick && (GetAsyncKeyState(VK_CONTROL) < 0)) {
         MultiCaretToggle(c, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         c->actText = L"Shortcut: Insert Cursor at Click";
         c->actUntil = GetTickCount64() + 4000;
@@ -13092,7 +13029,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
         (msg == WM_MOUSEMOVE && (wParam & MK_LBUTTON))) {
         c->selUser = true; c->selProgUntil = 0;
     }
-    if (msg == WM_LBUTTONDOWN && !(g_mcClick && (GetAsyncKeyState(VK_CONTROL) < 0))) MultiCaretClear(c);
+    if (msg == WM_LBUTTONDOWN && !(ctrlClick && (GetAsyncKeyState(VK_CONTROL) < 0))) MultiCaretClear(c);
     if ((msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL) && c->pv.df.view && IsWindow(c->pv.df.view) && c->preview) {
         POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
         HWND under = WindowFromPoint(pt);
@@ -13112,7 +13049,6 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
     switch (msg) {
         case WM_PAINT: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
-            if (!c->mc.empty()) MultiCaretUpdate(c);
             return r;
         }
         case WM_NCDESTROY: {
@@ -13203,7 +13139,6 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             if ((c->active || c->mmActive || c->pvActive) && c->rectFallback && msg == WM_SIZE)
                 ApplyRect(c, c->active ? c->gutterW : 0, RightInset(c));
-            if (!c->mc.empty()) MultiCaretUpdate(c);
             TickNow(c);
             return r;
         }
@@ -13801,7 +13736,6 @@ static void DrawMultiCarets(void* self) {
     }
 
     COLORREF cref = c->textColorKnown ? c->textColor : GetSysColor(COLOR_WINDOWTEXT);
-    if ((cref & 0x00FFFFFF) == (kMcKey & 0x00FFFFFF)) cref = RGB(0, 0, 1);
     D2D1_COLOR_F col;
     col.r = GetRValue(cref) / 255.0f;
     col.g = GetGValue(cref) / 255.0f;
@@ -14036,7 +13970,7 @@ static EditorCtx* EditorForFocus() {
 }
 
 static LRESULT CALLBACK KbHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION && !g_unloading.load() && !(lParam & 0x80000000)) {  // key down only
+    if (nCode == HC_ACTION && !g_unloading.load() && !(lParam & 0x80000000)) {
         if (auto* c = EditorForFocus()) {
             if (ScHandleKey(c, (UINT)wParam)) return 1;
             if ((GetKeyState(VK_CONTROL) & 0x8000) && (wParam == 'Z' || wParam == 'Y'))
