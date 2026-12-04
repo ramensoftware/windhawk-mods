@@ -25132,6 +25132,33 @@
         "version": "1.0.0"
       }
     },
+    "win7-default-programs-applet-restorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796364214000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796364214000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "babamohammed",
+        "compilerOptions": "-lwinhttp -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lcomctl32 -lbcrypt -ladvapi32",
+        "description": "This mod restores the classic Default Programs Control Panel pages on Windows 10 and 11",
+        "github": "https://github.com/babamohammed2022",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Windows 7 Default Programs Restorer",
+        "version": "1.0.0"
+      }
+    },
     "win7-desktop-widgets": {
       "details": {
         "defaultSorting": 2475,

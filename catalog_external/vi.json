@@ -1164,7 +1164,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795662511612,
+        "updated": 1796364433540,
         "users": 1
       },
       "metadata": {
@@ -1183,8 +1183,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7965",
       "source": {
-        "sha256": "0f6f415ca835bc58c414baa705f904121b6f6226533cd2b4543fcfd1b22aa521",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9e8cffe30ae7dfe51f344bbf55f46751f2eb86fa/mods/macos-widgets.wh.cpp"
+        "sha256": "cd75dd07df731cda4925c390b9607120bda1bb5067ebf8b3215499c5bfb6f542",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a551a3bde980dc4056b736d19117dd0ea95d7fea/mods/macos-widgets.wh.cpp"
       }
     },
     "minimal-pattern-wallpapers": {
@@ -1455,38 +1455,6 @@
       "source": {
         "sha256": "ec52ba0b13bff0cb90e90174b62668b9274820b550344309af32834d63e66664",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/09bec04395da4a8cb9340bfb83904a783def4583/mods/start-orb.wh.cpp"
-      }
-    },
-    "start-shutdown-timers": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1796184515090,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796184515090,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "DoubleCrunch",
-        "compilerOptions": "-ladvapi32 -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -luserenv",
-        "description": "Right-click the Windows 11 Start menu power button to schedule a shutdown.",
-        "github": "https://github.com/Double-Crunch",
-        "include": [
-          "StartMenuExperienceHost.exe",
-          "explorer.exe"
-        ],
-        "name": "Start Menu Shutdown Timers",
-        "version": "1.9"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8178",
-      "source": {
-        "sha256": "9f06c2de5773d39b2ee30554c1cab4d8b9ed64490f8c07f1e5ea26f73bd4e33f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/db213d7c1a7681cf24bf0f951f42b37edbdbb47d/mods/start-shutdown-timers.wh.cpp"
       }
     },
     "swipe-for-10start": {
@@ -2169,37 +2137,6 @@
       "source": {
         "sha256": "8aca7f86121a6844747d442a1459f71ea6a230726a453e6eaa0eef176fb26b51",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
-      }
-    },
-    "win7-default-programs-applet-restorer": {
-      "details": {
-        "defaultSorting": 60,
-        "published": 1795730697920,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1795990015705,
-        "users": 6
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "babamohammed",
-        "compilerOptions": "-lwinhttp -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lcomctl32 -lbcrypt -ladvapi32",
-        "description": "This mod restores the classic Default Programs Control Panel pages on Windows 10 and 11",
-        "github": "https://github.com/babamohammed2022",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Windows 7 Default Programs Restorer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7966",
-      "source": {
-        "sha256": "d84624ed45a43218f03577164588c6f5e1c7480728ee9665990f16ae7b1bca0b",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6ff30034eaa328344cf37a548a4c804360f954b4/mods/win7-default-programs-applet-restorer.wh.cpp"
       }
     },
     "windows-11-lock-screen-styler": {

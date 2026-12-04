@@ -2,12 +2,137 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-03T23:02:14.000Z</updated>
+    <updated>2026-12-04T06:03:34.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 7 Default Programs Restorer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/win7-default-programs-applet-restorer#b90481ff0bdfc3e5637bb9541a1904305458e971</id>
+        <link href="https://windhawk.net/mods/win7-default-programs-applet-restorer"/>
+        <updated>2026-12-04T06:03:34.000Z</updated>
+        <content type="html"><![CDATA[<h1>Windows 7 Default Programs Restorer</h1>
+<h2>About</h2>
+<p>This mod restores the classic <strong>Default Programs</strong> pages of Control Panel: <em>Set your default programs</em>,
+<em>Associate a file type or protocol with a program</em>, and <em>Set program access and computer defaults</em>.
+The pages use Microsoft's original Windows 10 1607 <code>sud.dll</code>, not a recreation.</p>
+<p>No system file is replaced or modified. Disabling this mod restores the Windows page, but does not undo
+association changes made while it was enabled. See <em>Notes and limitations</em> below.</p>
+<p><strong>Windows 11 23H2 and later:</strong> If opening Default Programs redirects to Settings, install and enable
+<a href="https://windhawk.net/mods/control-panel-revival">Control Panel Revival</a> to unblock the Control Panel page.</p>
+<h2>Screenshots</h2>
+<p><img src="https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/default1.PNG" alt="Default Programs page"></p>
+<p><img src="https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/default2.PNG" alt="Set your default programs page"></p>
+<h2>What is downloaded, from where, and when</h2>
+<p>This mod contains no Microsoft binaries. It downloads files from Microsoft's public symbol server
+(<code>https://msdl.microsoft.com/download/symbols/</code>) and keeps them in the mod's storage folder.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Version</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sud.dll</code></td>
+<td>10.0.14393.726 (Windows 10 1607, KB3216755)</td>
+<td>The classic pages</td>
+</tr>
+<tr>
+<td><code>dui70.dll</code></td>
+<td>10.0.15063.1155 (Windows 10 1703)</td>
+<td>The DirectUI engine for the pages</td>
+</tr>
+<tr>
+<td><code>ComputerDefaults.exe</code></td>
+<td>Windows 10 1607</td>
+<td>The classic program access and computer defaults link</td>
+</tr>
+</tbody>
+</table>
+<p>Every file is pinned: the mod accepts a file only if its exact size and SHA-256 match the values built into the
+mod (and its PE header matches the key on the server). This applies to the downloaded files, to the files already
+in the <code>dl</code> folder and to a file placed there by hand, so a file that did not come from Microsoft is never processed
+or loaded. <code>ComputerDefaults.exe</code> is checked in the same way, and again right before it is launched. If the
+executable is unavailable or does not match, the original link is used instead.</p>
+<p><strong>When the downloads happen.</strong> The setup and symbol resolution run on a background thread after the mod loads (every <code>explorer.exe</code>
+start) and every time the mod's settings change. A file is requested only if it is missing from <code>dl</code> or does not
+match; up to 3 attempts are made per file. With <em>Keep downloaded files when the mod is disabled</em> turned off, <code>dl</code> is
+deleted whenever the mod is unloaded, so the files are downloaded again after every disable, update or reload.
+<strong>No setting turns the downloads off.</strong> The only alternative is to put the exact files in <code>dl</code> by hand. The mod itself makes only the
+three requests to <code>msdl.microsoft.com</code> listed above; nothing user-specific is sent.</p>
+<p>From the DLLs this mod generates private copies in its <code>bin</code> folder. English, Italian, German, Spanish, French, Brazilian Portuguese and Russian page strings are
+embedded because the symbol server does not provide the <code>.mui</code> files. In automatic language mode the mod also
+reads compatible localized strings from the system MUI files when available, falling back to the embedded strings.
+The original downloads are kept in <code>dl</code>;
+they can be reused offline. If a required DLL cannot be downloaded, a matching file can be placed in <code>dl</code>
+manually. Without the required files the Windows page stays in place; connect to the internet and restart
+<code>explorer.exe</code> or toggle the mod.</p>
+<h2>How it works</h2>
+<ul>
+<li><strong>The page.</strong> The first default-programs link uses the Windows 7-style icon embedded in this mod. This mod redirects the relevant Control Panel page definition to a private copy of <code>sud.dll</code>
+and creates the page's original UI from it. It does not replace the system copy.</li>
+<li><strong>Compatibility.</strong> This mod applies hooks for changes in newer Windows components. On Windows 10 builds
+19041–19045 it also patches two interface IDs and three vtable offsets in the private page, based on the
+WinClassic 1607 fix. The hooks require symbols for Windows components and the private page. Windhawk may
+download matching symbols when they are not cached; an internet connection may be needed after installation
+or a Windows update. If symbols are unavailable, some compatibility fixes may not work.</li>
+<li><strong>Program access and computer defaults.</strong> When available, the verified 1607 executable is used for this link in every display language. Its separate dialog may remain in English because its matching language resources are not included.</li>
+<li><strong>Associations.</strong> When you save an association, the mod computes the Windows association hash and directly
+replaces the current user's <code>UserChoice</code> key with the selected ProgID and hash. The old key is deleted first;
+this is a persistent registry change and is not undone when the mod is disabled. If a later step fails, the
+previous choice can be lost or the new key can be incomplete. Windows does not support this registry method,
+and Windows protections or updates can prevent it from working. Check the effective default after saving.
+The same direct write applies to URL protocols (for example <code>http</code> and <code>https</code> when a browser is set as
+default), both with <strong>Save</strong> in <em>Set associations for a program</em> and with <em>Set this program as default</em>.
+The page reports success when the values were written; it does not verify that Windows applies the new default.</li>
+<li><strong>Scope.</strong> This mod runs in <code>explorer.exe</code>.</li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li><strong>Page language</strong>: <em>Automatic</em> follows the Windows display language for English, Italian, German, Spanish, French, Brazilian Portuguese and Russian. For other languages, it uses compatible system strings when available and English otherwise. Restart <code>explorer.exe</code> if the page has already been used in this session.</li>
+<li><strong>Hide system UWP apps</strong>, <strong>Hide all Store/UWP apps</strong>, <strong>Additional apps to hide</strong>, <strong>Icon overrides</strong>:
+These settings customize the applications and icons in the default programs list.</li>
+<li><strong>Keep downloaded files when the mod is disabled</strong>: This setting is on by default, allowing the files to be
+reused without downloading them again.</li>
+<li><strong>Enable debug logging</strong>: This setting records additional information for troubleshooting.</li>
+</ul>
+<h2>Notes and limitations</h2>
+<ul>
+<li><strong>Changing associations.</strong> Windows may reject or reset changes, especially protected associations on systems
+with UserChoice Protection Driver (UCPD). This mod does not disable the driver or delegate writes to another
+process. Partial failures can leave some defaults changed and others unchanged, or leave an incomplete choice.
+A reported success does not guarantee that the effective default changed. Check the actual defaults after
+saving and after restarting Windows. To restore a choice, use Windows Settings.
+The direct-write implementation has not been validated on every supported Windows version.</li>
+<li><strong>Opening the page on Windows 11 23H2 and later.</strong> If Windows redirects Default Programs to Settings,
+install and enable <a href="https://windhawk.net/mods/control-panel-revival">Control Panel Revival</a> to stop that
+redirect, then open Default Programs again. This dependency is not installed or checked automatically.</li>
+<li>File types or protocols whose registered program cannot be resolved may not be changed.</li>
+<li>If the generated DirectUI page cannot load, this mod may use an unmodified private copy instead. Its page
+strings may be missing or different. The log records the loading steps.</li>
+<li>This mod uses older pages with newer Windows components. Some features may not work or may stop working after
+a Windows update. The page and program access link have been tested on Windows 10 21H2 and Windows 11 24H2.</li>
+<li>Windows 10 1607 or later, or Windows 11; 64-bit (x64) only. A recent Windhawk version is required. DirectUI
+control accessibility names are in English. Private copies remain loaded until <code>explorer.exe</code> restarts.</li>
+</ul>
+<h2>Credits</h2>
+<ul>
+<li><strong>repensky</strong> for the work on restoring the classic Default Programs pages.</li>
+<li><strong>AdministratoX</strong> (AdmXP8) for suggesting the 1607 <code>sud.dll</code> with the Windows 10 1703 DirectUI and for
+the technique of using older Control Panel pages from Microsoft's symbol server.</li>
+<li><strong>RandomGuy5747</strong> for the WinClassic restoration work, the 19041–19045 compatibility patches, the German translation and the Windows 7-style icon.</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Hide Zoom Corner Annotate Button 1.0.0]]></title>
         <id>https://windhawk.net/mods/hide-zoom-annotate-button#b1068269fc8f30d3f8f385c2d57c9bc2109f1f8f</id>
@@ -926,46 +1051,6 @@ nested folder levels, automatically adapting to light and dark themes
         <author>
             <name>RandomGuy5747</name>
             <uri>https://github.com/RandomGuy5747</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chrome MRU Ctrl+Tab 1.0.0]]></title>
-        <id>https://windhawk.net/mods/chrome-mru-ctrl-tab#3c8fdd079c1f78a4c7a84b36f24a071f9dd2ceff</id>
-        <link href="https://windhawk.net/mods/chrome-mru-ctrl-tab"/>
-        <updated>2026-12-01T11:04:49.000Z</updated>
-        <content type="html"><![CDATA[<h1>Chrome MRU Ctrl+Tab</h1>
-<p>Makes <strong>Ctrl+Tab</strong> in Google Chrome behave like Firefox's &quot;Ctrl+Tab cycles
-through tabs in recently used order&quot;:</p>
-<ul>
-<li><strong>Ctrl+Tab</strong> (quick press &amp; release) jumps back to the previously active
-tab. Pressing it again jumps back again, so you can toggle between your two
-latest tabs (e.g. 2 ⇄ 3).</li>
-<li><strong>Hold Ctrl and press Tab repeatedly</strong> to go further back in history
-(3 → 2 → 1 …). Releasing Ctrl makes the chosen tab the most recent one.</li>
-<li><strong>Ctrl+Shift+Tab</strong> walks the same list in the opposite direction.</li>
-</ul>
-<p>History is kept per browser window.</p>
-<h2>How it works</h2>
-<p>The mod runs in its own Windhawk process and isn't injected into the browser.
-A low-level keyboard hook intercepts Ctrl+Tab while a browser window is in the
-foreground. Tabs are read and activated through Windows UI Automation. The
-active tab is sampled whenever the window title changes (Chrome shows the
-active tab's title there), with periodic polling as a fallback.</p>
-<p>If the tab strip can't be read (e.g. DevTools or app windows), the original
-Ctrl+Tab is passed through, so the browser's default behavior is kept there.</p>
-<h2>Other browsers</h2>
-<p>Chrome is the only browser enabled by default. Other Chromium-based browsers
-(<code>msedge.exe</code>, <code>brave.exe</code>, <code>vivaldi.exe</code>…) can be added in the settings,
-but they haven't been tested.</p>
-<h2>Notes</h2>
-<ul>
-<li>Using UI Automation makes the browser enable its accessibility support,
-which can cost extra CPU and memory, especially on heavy pages.</li>
-</ul>
-]]></content>
-        <author>
-            <name>isousluer</name>
-            <uri>https://github.com/isousluer</uri>
         </author>
     </entry>
 </feed>
