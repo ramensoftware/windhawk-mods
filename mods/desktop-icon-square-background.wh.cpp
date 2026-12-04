@@ -23,10 +23,10 @@ Draws a rounded tile behind every icon on the Windows Desktop.
 ### Screenshots
 
 **Beige glass:**
-![Beige glass style](https://github.com/ha8372551/windhawk-mods/blob/main/Screenshot%202026-12-04%20155316.png?raw=true)
+![Beige glass style](https://github.com/user-attachments/assets/699d4d63-eebd-4337-80d1-ba7f8424c62d)
 
 **Dark glass:**
-![Dark glass style](https://github.com/ha8372551/windhawk-mods/blob/main/Screenshot%202026-12-04%20155341.png?raw=true)
+![Dark glass style](https://github.com/user-attachments/assets/3fcb2cab-4be9-4d16-b616-167f5e02b7b9)
 
 Only the Desktop's `SHELLDLL_DefView` (parent `Progman` or `WorkerW`) is
 subclassed, so File Explorer windows, the Start Menu and the Taskbar are
