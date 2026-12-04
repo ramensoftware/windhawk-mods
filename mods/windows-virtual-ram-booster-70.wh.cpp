@@ -1,4 +1,3 @@
-
 // ==WindhawkMod==
 // @id              windows-virtual-ram-booster-70
 // @name            Windows Virtual RAM Booster 7.0 - Ultimate Performance
