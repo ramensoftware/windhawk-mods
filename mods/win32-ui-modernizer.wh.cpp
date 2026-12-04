@@ -9344,6 +9344,17 @@ static thread_local HWND t_controlPanelModulePaintHwnd = nullptr;
 static thread_local HWND t_explorerListDuiPaintHwnd = nullptr;
 static thread_local RECT t_explorerListDuiPaintClient = {};
 static thread_local int t_explorerListDuiPaintSlack = 0;
+
+// Set on the list's DirectUIHWND by the File Explorer Content Animation mod,
+// with the painting thread's ID, while it draws one of its layers with
+// forced alpha (the deletion layer spans the list). The Mica pane's
+// translucent pixels written inside that layer would stack over the window's
+// own pane, so the layer keeps its transparent background instead.
+static bool ExplorerContentAnimationLayerPaint(HWND list)
+{
+    return list && GetPropW(list, L"FileExplorerContentAnimation.LayerPaint") ==
+        reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(GetCurrentThreadId()));
+}
 // Paint-scoped owner for comctl32's Edit-themed border pass inside an aligned
 // up-down control. Cleared together with the matching EndPaint.
 static thread_local HWND t_currentSpinPaintHwnd = nullptr;
@@ -24234,15 +24245,19 @@ static void DarkPrefillShownWindow(HWND hwnd)
     HDC hdc = GetDCEx(hwnd, nullptr, DCX_CACHE | DCX_CLIPSIBLINGS);
     if (!hdc)
         return;
-    HBRUSH br = sessionBrush ? GetSysColorBrush(index)
-        : reinterpret_cast<HBRUSH>(SendMessageW(hwnd, WM_CTLCOLORDLG,
-              reinterpret_cast<WPARAM>(hdc), reinterpret_cast<LPARAM>(hwnd)));
     std::pair<HWND, HRGN> clip{hwnd, CreateRectRgnIndirect(&rc)};
-    if (br && clip.second) {
+    if (clip.second) {
         EnumChildWindows(hwnd, DarkPrefillExcludeChildFrame,
             reinterpret_cast<LPARAM>(&clip));
         SelectClipRgn(hdc, clip.second);
-        FillRect_orig(hdc, &rc, br);
+        // A dark dialog's own erase, which may paint more than one color
+        // (the TaskDialog panels): this can run after it.
+        if (sessionBrush) {
+            if (HBRUSH br = GetSysColorBrush(index))
+                FillRect_orig(hdc, &rc, br);
+        } else {
+            SendMessageW(hwnd, WM_ERASEBKGND, reinterpret_cast<WPARAM>(hdc), 0);
+        }
     }
     if (clip.second)
         DeleteObject(clip.second);
@@ -50348,9 +50363,10 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
             if ((lift || secondary) && (IsCurrentProcessExplorer() || picker)) {
                 const bool dark = lift ? lb.lbColor == MicaPaneLiftColor(true)
                                        : lb.lbColor == ExplorerMicaSecondaryRevealColor(true);
-                if (lift)
-                    WriteExplorerMicaPanePixels(hdc, *lprc, dark);
-                else
+                if (lift) {
+                    if (!ExplorerContentAnimationLayerPaint(t_explorerListDuiPaintHwnd))
+                        WriteExplorerMicaPanePixels(hdc, *lprc, dark);
+                } else
                     WriteExplorerMicaPixels(hdc, *lprc, picker
                         ? OpaquePixel(FilePickerMicaToolbarColor(dark))
                         : ExplorerMicaSecondaryPanePixel(dark));
@@ -64241,7 +64257,11 @@ static void ExplorerMicaSolidPaneAfterDuiBg(void* element, HDC hdc,
     const bool pixels = ExplorerMicaSolidPaneMode() ||
         (ExplorerMicaPaneMode() &&
          (IsCurrentProcessExplorer() ? ExplorerMicaActive() : FilePickerMicaActive()));
+    HWND host = t_explorerListDuiPaintHwnd;
     auto writeRect = [&](const RECT& fill) {
+        if (pixels && !ExplorerMicaSolidPaneMode() &&
+            ExplorerContentAnimationLayerPaint(host))
+            return;
         if (pixels)
             WriteExplorerMicaPanePixels(hdc, fill, dark);
         else if (HBRUSH br = GetCachedSolidBrush(FilePickerListColor(dark)))
@@ -64254,7 +64274,6 @@ static void ExplorerMicaSolidPaneAfterDuiBg(void* element, HDC hdc,
     };
 
     auto& chain = t_explorerMicaSolidPaneChain;
-    HWND host = t_explorerListDuiPaintHwnd;
     if (host) {
         if (!ExplorerMicaSolidPaneSpansViewer(t_explorerListDuiPaintClient,
                 t_explorerListDuiPaintSlack, *pRect))
