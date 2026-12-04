@@ -18,7 +18,7 @@ Press **Alt+Q** while a Chrome, Edge or Brave window is focused to open a
 searchable list of the tabs in that window. Type to filter, pick a tab with
 the arrow keys, and press **Enter** to switch to it.
 
-![AltTabs](https://raw.githubusercontent.com/Dszae/AltTabs/8fdb2c819e758ff60a8b6b35ea9a46135c42e632/assets/hud.png)
+![AltTabs](https://raw.githubusercontent.com/Dszae/AltTabs/d5ba4b97c6d6c5c16f03cce1a8fb532df979e2a5/assets/hud.png)
 
 ## Keys
 
