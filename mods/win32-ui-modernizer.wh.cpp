@@ -53075,15 +53075,19 @@ static COLORREF ClassicButtonCaptionBkColor(HDC hdc, UINT options)
 
 // user32's ListBox draws its selected item with ExtTextOutW on a DC whose
 // background color is COLOR_HIGHLIGHT: the opaque fill, then the text in
-// COLOR_HIGHLIGHTTEXT. WinUI's ListBoxItemBackgroundSelected is
+// COLOR_HIGHLIGHTTEXT. It reads it through GetSysColor_hook (the accent);
+// the session table's own color is accepted too, for a build that reads the
+// table directly. WinUI's ListBoxItemBackgroundSelected is
 // SystemControlHighlightListAccentLowBrush, SystemAccentColor at 0.6 dark and
 // 0.4 light (dxaml/xcp/dxaml/themes/generic.xaml), under ListBoxItemForeground,
 // TextFillColorPrimary (controls/dev/CommonStyles/ListBox_themeresources.xaml).
 static bool ListBoxSelectedItemColors(HDC hdc, COLORREF* bk, COLORREF* text)
 {
     if (!hdc || g_darkModeExcluded.load(std::memory_order_relaxed) ||
-        !(g_darkModeActive.load(std::memory_order_relaxed) || g_settings.AccentColorize) ||
-        GetBkColor(hdc) != GetSysColor(COLOR_HIGHLIGHT))
+        !(g_darkModeActive.load(std::memory_order_relaxed) || g_settings.AccentColorize))
+        return false;
+    const COLORREF dcBk = GetBkColor(hdc);
+    if (dcBk != GetSysColor(COLOR_HIGHLIGHT) && dcBk != NativeSysColor(COLOR_HIGHLIGHT))
         return false;
     HWND hwnd = g_tlsPaintHwnd ? g_tlsPaintHwnd : WindowFromDCFast(hdc);
     wchar_t cls[16] = {};
