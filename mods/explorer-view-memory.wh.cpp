@@ -9,7 +9,7 @@
 // @github          https://github.com/nerdworldDE
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lole32 -lshell32 -luuid
+// @compilerOptions -ladvapi32 -lcomctl32 -lole32 -lshell32 -luuid
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -19,19 +19,23 @@
 
 Hold **Ctrl** and scroll down over the File Explorer file pane to reach
 **Details**. Further downward scrolling keeps Details selected. Scroll up or
-use the **View** menu to pick another layout.
+use the **View** menu to pick another layout. Small icons, List, Tiles and
+Content go directly to Details on the next downward step.
 
 ![Large icons and Details in the same folder](https://raw.githubusercontent.com/nerdworldDE/windhawk-mods/93e1cd2025a3c05234cbdf95cb99ffaaa63e1f61/explorer-view-memory.png)
 
-The mod remembers each file-system folder's view and icon size when you
-reopen it. Enable **Use one view for all folders** to share the last chosen
+The mod saves file-system folders' views and icon sizes by path, separately
+from Explorer's folder view history. Enable **Use one view for all folders**
+to share the last chosen
 layout across open File Explorer windows and newly opened folders. The shared
 view starts at Details and follows your subsequent changes. Turn the option
-off to return to the saved folder views.
+off to return to the saved folder views. While the option is on, Explorer's
+own view-state saving is paused for those folders. Changes to other view
+preferences, such as sorting or column widths, may only last until you
+leave the folder.
 
 The mod targets 64-bit Windows 11. Start, Gallery, the desktop and file dialogs
-keep their own behavior. Explorer can still remember layouts in its own
-folder settings when you use its View menu.
+keep their own behavior.
 
 [Large Icons View for File Explorer](https://windhawk.net/mods/explorer-large-icons-view)
 applies a preset icon layout. Explorer View Memory follows the layout you
@@ -70,7 +74,6 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-constexpr wchar_t kSharedLayoutValue[] = L"SharedLayout";
 constexpr UINT kGetShellBrowser = WM_USER + 7;
 
 struct Layout {
@@ -92,15 +95,18 @@ struct View {
     bool active = false;
     bool restoring = false;
     bool handlingWheel = false;
+    bool ownsNoSaveFlag = false;
     int wheelDown = 0;
     DWORD lastWheelTick = 0;
 };
 
 using ViewRef = std::shared_ptr<View>;
-[[clang::no_destroy]] std::mutex g_windowsMutex;
+std::mutex g_windowsMutex;
 [[clang::no_destroy]] std::unordered_map<HWND, ViewRef> g_windows;
 std::atomic<bool> g_stopping = false;
 std::atomic<bool> g_sharedView = false;
+uint64_t g_userKeySeed;
+wchar_t g_sharedLayoutKey[24];
 UINT g_detachMessage;
 UINT g_attachMessage;
 UINT g_syncMessage;
@@ -160,6 +166,26 @@ void ApplyLayout(View& view, const Layout& target) {
     view.restoring = false;
 }
 
+void SuppressNativeViewSave(View& view) {
+    DWORD flags = 0;
+    if (SUCCEEDED(view.folderView->GetCurrentFolderFlags(&flags)) &&
+        !(flags & FWF_NOBROWSERVIEWSTATE)) {
+        view.restoring = true;
+        view.ownsNoSaveFlag = SUCCEEDED(view.folderView->SetCurrentFolderFlags(
+            FWF_NOBROWSERVIEWSTATE, FWF_NOBROWSERVIEWSTATE));
+        view.restoring = false;
+    }
+}
+
+void RestoreNativeViewSave(View& view) {
+    if (view.ownsNoSaveFlag) {
+        view.restoring = true;
+        view.folderView->SetCurrentFolderFlags(FWF_NOBROWSERVIEWSTATE, 0);
+        view.restoring = false;
+        view.ownsNoSaveFlag = false;
+    }
+}
+
 void SyncLayout(View& view, bool shared) {
     if (view.restoring) {
         return;
@@ -170,8 +196,9 @@ void SyncLayout(View& view, bool shared) {
             if (!view.beforeShared) {
                 return;
             }
+            SuppressNativeViewSave(view);
         }
-        ApplyLayout(view, LoadLayout(kSharedLayoutValue).value_or(Layout{FVM_DETAILS, -1}));
+        ApplyLayout(view, LoadLayout(g_sharedLayoutKey).value_or(Layout{FVM_DETAILS, -1}));
     } else {
         auto saved = LoadLayout(view.storageKey.c_str());
         if (auto target = saved ? saved : view.beforeShared) {
@@ -179,6 +206,7 @@ void SyncLayout(View& view, bool shared) {
         } else {
             view.observed = GetLayout(view.folderView.Get());
         }
+        RestoreNativeViewSave(view);
         view.beforeShared.reset();
     }
 }
@@ -208,14 +236,14 @@ void RememberLayout(HWND window, View& view, bool wheel = false) {
         PostMessageW(window, g_syncMessage, 0, 0);
         return;
     }
-    if (SaveLayout(kSharedLayoutValue, *current)) {
+    if (SaveLayout(g_sharedLayoutKey, *current)) {
         view.observed = current;
         QueueExplorerViews(false, g_syncMessage);
     }
 }
 
 void ActivateView(View& view) {
-    if (!view.active) {
+    if (!view.active || g_sharedView || view.beforeShared) {
         view.active = true;
         SyncLayout(view, g_sharedView);
     }
@@ -223,8 +251,8 @@ void ActivateView(View& view) {
 
 LRESULT CALLBACK ViewSubclassProc(HWND window, UINT message, WPARAM wParam,
                                   LPARAM lParam, DWORD_PTR) {
+    ViewRef view;
     if (message == g_detachMessage || message == WM_NCDESTROY) {
-        ViewRef view;
         {
             std::lock_guard lock(g_windowsMutex);
             if (auto entry = g_windows.extract(window)) {
@@ -234,9 +262,13 @@ LRESULT CALLBACK ViewSubclassProc(HWND window, UINT message, WPARAM wParam,
         if (message == g_detachMessage) {
             if (view && view->beforeShared) {
                 ApplyLayout(*view, *view->beforeShared);
+                RestoreNativeViewSave(*view);
             }
             return 0;
         }
+    }
+    if (message == WM_SHOWWINDOW && wParam && !g_stopping) {
+        PostMessageW(window, g_attachMessage, 0, 0);
     }
     return DefSubclassProc(window, message, wParam, lParam);
 }
@@ -262,6 +294,26 @@ std::wstring GetFolderPath(IFolderView2* view) {
     return path.get();
 }
 
+bool InitStorageKeys() {
+    alignas(TOKEN_USER) BYTE tokenData[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size = 0;
+    if (!GetTokenInformation(GetCurrentProcessToken(), TokenUser, tokenData,
+                             sizeof(tokenData), &size)) {
+        return false;
+    }
+    auto* user = reinterpret_cast<const TOKEN_USER*>(tokenData);
+    auto* sid = static_cast<const BYTE*>(user->User.Sid);
+    g_userKeySeed = 14695981039346656037ull;
+    DWORD sidSize = GetLengthSid(user->User.Sid);
+    for (DWORD i = 0; i < sidSize; ++i) {
+        g_userKeySeed ^= sid[i];
+        g_userKeySeed *= 1099511628211ull;
+    }
+    swprintf(g_sharedLayoutKey, std::size(g_sharedLayoutKey), L"Shared-%016llx",
+             static_cast<unsigned long long>(g_userKeySeed));
+    return true;
+}
+
 // Keep storage names short and compatible with Windhawk's portable INI
 // backend, including paths that contain equal signs or non-ASCII characters.
 std::wstring FolderStorageKey(const std::wstring& path) {
@@ -271,7 +323,7 @@ std::wstring FolderStorageKey(const std::wstring& path) {
                        static_cast<int>(folded.size()), nullptr, nullptr, 0)) {
         folded = path;
     }
-    uint64_t hash = 14695981039346656037ull;
+    uint64_t hash = g_userKeySeed;
     for (wchar_t character : folded) {
         hash ^= static_cast<uint16_t>(character);
         hash *= 1099511628211ull;
@@ -504,6 +556,9 @@ LRESULT WINAPI DispatchMessageHook(const MSG* message) {
 }  // namespace
 
 BOOL Wh_ModInit() {
+    if (!InitStorageKeys()) {
+        return FALSE;
+    }
     g_sharedView = Wh_GetIntSetting(L"sharedView") != 0;
     g_detachMessage = RegisterWindowMessageW(L"Windhawk.ExplorerViewMemory.Detach");
     g_attachMessage = RegisterWindowMessageW(L"Windhawk.ExplorerViewMemory.Attach");
@@ -542,9 +597,6 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModBeforeUninit() {
     g_stopping = true;
-}
-
-void Wh_ModUninit() {
     std::vector<HWND> windows;
     {
         std::lock_guard lock(g_windowsMutex);
@@ -555,5 +607,12 @@ void Wh_ModUninit() {
     for (HWND window : windows) {
         SendMessageW(window, g_detachMessage, 0, 0);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, ViewSubclassProc);
+    }
+}
+
+void Wh_ModUninit() {
+    std::lock_guard lock(g_windowsMutex);
+    if (g_windows.empty()) {
+        decltype(g_windows){}.swap(g_windows);
     }
 }
