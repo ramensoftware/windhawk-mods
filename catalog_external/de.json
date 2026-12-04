@@ -2179,34 +2179,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6c26ce332b2eb14e42ee941a895f082e3207cf2/mods/ultimate-minimize-animation.wh.cpp"
       }
     },
-    "vista-tray-flyouts": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796281734487,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796336089337,
-        "users": 0
-      },
-      "metadata": {
-        "author": "chartersamster",
-        "compilerOptions": "-lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject",
-        "description": "Hover tooltips for system tray icons from Windows Vista",
-        "github": "https://github.com/notalocalmoderator",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Windows Vista-styled Systray Tooltips",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8269",
-      "source": {
-        "sha256": "cdb1f3f8fd910e02b1239d7aec037eef0f485991cf4972e383bc7faf71811bc4",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4f1dfd68182f00d31055c9d32872604fb79d7d1b/mods/vista-tray-flyouts.wh.cpp"
-      }
-    },
     "voicemeeter-auto-output-select": {
       "details": {
         "defaultSorting": 0,

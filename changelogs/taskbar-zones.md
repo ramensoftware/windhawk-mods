@@ -1,3 +1,17 @@
+## 1.0.4 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9d416e846d2ca25c3e4bea79d5fa6ae4a405556c/mods/taskbar-zones.wh.cpp))
+
+- Removed the **Keep system buttons on the left** setting. Taskbar Zones now follows the Windows taskbar alignment automatically.
+- Fixed centered taskbar alignment. Opening or closing apps in the right zone no longer shifts the main zone away from the center when there is enough space. On smaller taskbars, the main zone moves left when needed to keep both zones visible.
+- Added the **Remember app order after closing** setting (enabled by default). When disabled, reopened apps appear at the end of their assigned zone while zone assignments are still saved.
+- Fixed Jump List positioning for app buttons in both zones.
+- Improved alignment updates when switching between Left and Center in Windows. The mod checks the alignment during the normal taskbar layout pass instead of using a separate timer.
+- Updated the mod documentation to explain how Windows alignment affects system buttons, including Widgets, and how the new ordering setting works.
+- Added support for negative values in **Gap before tray**, down to -20, allowing right-side apps to be placed closer to the notification area. The default value remains 8.
+
+Thanks to @xSwagboy69x for suggesting these improvements, reporting the issues, and testing the dev build. See [discussion #4](https://github.com/luizbizzio/taskbar-zones/discussions/4).
+
+Thanks to @gaveitatry2 for suggesting negative tray gap values. See [issue #2](https://github.com/luizbizzio/taskbar-zones/issues/2).
+
 ## 1.0.3 ([Nov 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/00422e32d01f864fef912325685e5a880c5f3455/mods/taskbar-zones.wh.cpp))
 
 - Fixed compatibility with newer Windows 11 builds where the mod stopped working (tested on build 26300).

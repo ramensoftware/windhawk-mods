@@ -2,12 +2,46 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-04T16:01:17.000Z</updated>
+    <updated>2026-12-04T22:04:16.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows Vista-styled Systray Tooltips 1.0.0]]></title>
+        <id>https://windhawk.net/mods/vista-tray-flyouts#5acd5945182d15a0a3c7a3528463f9db378ceff4</id>
+        <link href="https://windhawk.net/mods/vista-tray-flyouts"/>
+        <updated>2026-12-04T22:04:16.000Z</updated>
+        <content type="html"><![CDATA[<h1>Windows Vista Taskbar Tray Tooltips</h1>
+<p>In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice flyouts that displayed their corresponding icons instead of the traditional &quot;text-only&quot; ones, which were removed in Windows 7.
+This mod replicates this functionality.</p>
+<p><strong>Network flyout</strong></p>
+<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/networkflyout.png" alt="Network flyout"></p>
+<p><strong>Volume flyout</strong></p>
+<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/volumeflyout.png" alt="Volume flyout"></p>
+<p><strong>Battery flyout (for laptops)</strong></p>
+<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/batteryflyout.png" alt="Battery flyout"></p>
+<p><strong>Calendar flyout</strong></p>
+<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png" alt="Calendar flyout"></p>
+<h2>Notes</h2>
+<ul>
+<li><strong>Display language:</strong> On Windows 11 the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three <em>icon keywords</em> settings so they match the accessibility names in your display language (for example <code>netzwerk</code> and <code>akku</code> on German Windows). The clock flyout does not depend on the language.</li>
+<li>This mod is tested on Windows 11 25H2, but may work to a varying degree on Windows 10 and earlier. Feel free to try it on later versions of Windows, but this mod may not be supported by them.</li>
+<li>This isn't a full 1:1 recreation, so expect some inaccurate elements.</li>
+</ul>
+<h2>Credits</h2>
+<ul>
+<li>Don't be mad, but some of the code is written by <strong>Anthropic Claude</strong> (Yes, this AI was in this work, I don't have some knowledge of writing C++ code yet)</li>
+<li><strong>Microsoft</strong> for Windows Vista and its icons of course</li>
+<li><strong>gilnett</strong>'s <a href="https://windhawk.net/mods/hide-taskbar-tooltips">Hide Taskbar Tooltips</a> mod, for the approach to suppressing the native tooltips of the Windows 11 taskbar</li>
+</ul>
+]]></content>
+        <author>
+            <name>chartersamster</name>
+            <uri>https://github.com/notalocalmoderator</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Video Scrubber 0.2.8]]></title>
         <id>https://windhawk.net/mods/explorer-video-scrubber#080a597343212ff368a817c8efa6352afb82d848</id>
@@ -1229,38 +1263,6 @@ which will show on top of open windows but won't interfere with any mouse action
 <li>Runs Windows' built-in <code>SystemSettingsAdminFlows.exe SetCamSystemGlobal location 0|1</code> (and falls back to updating <code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location</code> → <code>Value</code> = <code>Allow</code>/<code>Deny</code> only if needed), plus syncs <code>HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location</code> → <code>Value</code>.</li>
 <li>Updates <code>HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Sensor\Overrides\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}</code> → <code>SensorPermissionState</code> (and, if the optional Windows 8.1 location provider checkbox is toggled, <code>HKLM\SOFTWARE\Microsoft\Sensors\LocationProvider</code>).</li>
 </ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7 Biometric Devices Applet Restorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/win7-biometric-devices-restorer#cfeb65f1da97942cec2ed1a1d9b62902bcdf37de</id>
-        <link href="https://windhawk.net/mods/win7-biometric-devices-restorer"/>
-        <updated>2026-12-02T10:00:51.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows 7 Biometric Devices Applet Restorer</h1>
-<p>This mod restores the classic Windows 7 Biometric Devices Control Panel applet that was removed from modern versions of Windows.</p>
-<p><strong>IMPORTANT:</strong> <code>svchost.exe</code> must be included in the mod's target processes for this mod to start and work properly.</p>
-<h3>What the mod does inside <code>svchost.exe</code></h3>
-<p>The mod only activates in the service hosts that run the <strong>RpcSs</strong> (RPC / COM), <strong>DcomLaunch</strong> and <strong>Appinfo</strong> (UAC) services; it does nothing in any other <code>svchost.exe</code> instance. In those hosts it hooks the registry read/open functions and <em>serves</em> a few registrations to COM and UAC that do not exist in the real registry (nothing is written to the registry):</p>
-<ul>
-<li>a &quot;Virtual Factory&quot; class <code>{0142E4D1-FB7A-11DC-BA4A-000FFE7AB428}</code> with <code>Elevation\Enabled=1</code>, served by <code>shpafact.dll</code>;</li>
-<li>an AppID for that class with a <code>DllSurrogate</code>;</li>
-<li>the <code>IWinBioPolicy</code> interface and its type library.</li>
-</ul>
-<p>This is needed <strong>only</strong> for the elevated &quot;Change biometric settings&quot; page: COM elevation starts an elevated <code>dllhost.exe</code>, which loads the mod's private <code>biocpl-&lt;lang&gt;.dll</code> from the mod's storage folder. The rest of the applet works without it, but the mod will not start unless <code>svchost.exe</code> is included.</p>
-<h2>Screenshot</h2>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/biometricdevice.png" alt="Biometric Devices"></p>
-<h2>About</h2>
-<p>The mod downloads the original Windows 7 binaries from Microsoft's public symbol server (<code>msdl.microsoft.com</code>, over HTTPS, using the system proxy settings) on first use, verifies them with pinned SHA-256 hashes, applies the necessary compatibility patches, and registers the applet virtually so that no permanent system files or registry keys are modified. This mod has been tested on Windows 11 24H2.
-It supports 6 languages: English, Italian, French, Spanish, Portuguese, and German.
-The language can follow the Windows UI language or be set to a specific locale.</p>
-<p>The applet appears under <strong>Hardware and Sound</strong> in Control Panel Category view, in Large / Small Icons view, in Control Panel Search, and can also be opened directly with <code>control /name Microsoft.BiometricDevices</code>.</p>
-<p>Network access: the mod sends three fixed HTTPS GET requests, for <code>biocpl.dll</code>, <code>dui70.dll</code> and <code>duser.dll</code> under <code>https://msdl.microsoft.com/download/symbols/</code> (the server may redirect to Microsoft's blob storage). The requests carry no user data, only the user agent <code>Microsoft-Symbol-Server/10.0.0.0</code>. The downloaded files are checked against a pinned size and SHA-256 before use. The download is performed whenever the mod has no verified cached copy: on first use, and again after the mod is disabled if &quot;Keep cached Microsoft binaries when disabled&quot; is off. There is no setting that turns the download off.</p>
-<p>Architecture: only 64-bit Windows on x64 is supported. The Windows 7 binaries are x64-only and cannot be loaded into the native ARM64 Explorer, so the mod is not available on ARM64.</p>
-<p>Note: an internet connection is required on first use, and it might take a moment to load the applet while the mod downloads the required dependencies. If the download fails (for example, no network when Explorer starts), the mod retries by itself every few minutes (2 minutes, doubling up to 30 minutes). After the first-time download completes, refresh or reopen Control Panel.</p>
 ]]></content>
         <author>
             <name>babamohammed</name>

@@ -2,12 +2,68 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-04T21:02:05.000Z</updated>
+    <updated>2026-12-04T22:04:16.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows Vista-styled Systray Tooltips 1.0.0]]></title>
+        <id>https://windhawk.net/mods/vista-tray-flyouts#5acd5945182d15a0a3c7a3528463f9db378ceff4</id>
+        <link href="https://windhawk.net/mods/vista-tray-flyouts"/>
+        <updated>2026-12-04T22:04:16.000Z</updated>
+        <content type="html"><![CDATA[<h1>Windows Vista Taskbar Tray Tooltips</h1>
+<p>In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice flyouts that displayed their corresponding icons instead of the traditional &quot;text-only&quot; ones, which were removed in Windows 7.
+This mod replicates this functionality.</p>
+<p><strong>Network flyout</strong></p>
+<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/networkflyout.png" alt="Network flyout"></p>
+<p><strong>Volume flyout</strong></p>
+<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/volumeflyout.png" alt="Volume flyout"></p>
+<p><strong>Battery flyout (for laptops)</strong></p>
+<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/batteryflyout.png" alt="Battery flyout"></p>
+<p><strong>Calendar flyout</strong></p>
+<p><img src="https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png" alt="Calendar flyout"></p>
+<h2>Notes</h2>
+<ul>
+<li><strong>Display language:</strong> On Windows 11 the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three <em>icon keywords</em> settings so they match the accessibility names in your display language (for example <code>netzwerk</code> and <code>akku</code> on German Windows). The clock flyout does not depend on the language.</li>
+<li>This mod is tested on Windows 11 25H2, but may work to a varying degree on Windows 10 and earlier. Feel free to try it on later versions of Windows, but this mod may not be supported by them.</li>
+<li>This isn't a full 1:1 recreation, so expect some inaccurate elements.</li>
+</ul>
+<h2>Credits</h2>
+<ul>
+<li>Don't be mad, but some of the code is written by <strong>Anthropic Claude</strong> (Yes, this AI was in this work, I don't have some knowledge of writing C++ code yet)</li>
+<li><strong>Microsoft</strong> for Windows Vista and its icons of course</li>
+<li><strong>gilnett</strong>'s <a href="https://windhawk.net/mods/hide-taskbar-tooltips">Hide Taskbar Tooltips</a> mod, for the approach to suppressing the native tooltips of the Windows 11 taskbar</li>
+</ul>
+]]></content>
+        <author>
+            <name>chartersamster</name>
+            <uri>https://github.com/notalocalmoderator</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Zones 1.0.4]]></title>
+        <id>https://windhawk.net/mods/taskbar-zones#9d416e846d2ca25c3e4bea79d5fa6ae4a405556c</id>
+        <link href="https://windhawk.net/mods/taskbar-zones"/>
+        <updated>2026-12-04T22:04:10.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Removed the <strong>Keep system buttons on the left</strong> setting. Taskbar Zones now follows the Windows taskbar alignment automatically.</li>
+<li>Fixed centered taskbar alignment. Opening or closing apps in the right zone no longer shifts the main zone away from the center when there is enough space. On smaller taskbars, the main zone moves left when needed to keep both zones visible.</li>
+<li>Added the <strong>Remember app order after closing</strong> setting (enabled by default). When disabled, reopened apps appear at the end of their assigned zone while zone assignments are still saved.</li>
+<li>Fixed Jump List positioning for app buttons in both zones.</li>
+<li>Improved alignment updates when switching between Left and Center in Windows. The mod checks the alignment during the normal taskbar layout pass instead of using a separate timer.</li>
+<li>Updated the mod documentation to explain how Windows alignment affects system buttons, including Widgets, and how the new ordering setting works.</li>
+<li>Added support for negative values in <strong>Gap before tray</strong>, down to -20, allowing right-side apps to be placed closer to the notification area. The default value remains 8.</li>
+</ul>
+<p>Thanks to @xSwagboy69x for suggesting these improvements, reporting the issues, and testing the dev build. See <a href="https://github.com/luizbizzio/taskbar-zones/discussions/4">discussion #4</a>.</p>
+<p>Thanks to @gaveitatry2 for suggesting negative tray gap values. See <a href="https://github.com/luizbizzio/taskbar-zones/issues/2">issue #2</a>.</p>
+]]></content>
+        <author>
+            <name>Luiz Bizzio</name>
+            <uri>https://github.com/luizbizzio</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[UWP Assets Redirect 1.2]]></title>
         <id>https://windhawk.net/mods/uwp-assets-redirect#3c9dbb3ab9bc4b2e97fe5a5996ef6dd9055f8fc7</id>
@@ -833,65 +889,6 @@ stays hidden until then.</li>
         <author>
             <name>Ivan Holik</name>
             <uri>https://github.com/vanomuradeli</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Extra Dim in Quick Settings 1.4]]></title>
-        <id>https://windhawk.net/mods/quick-settings-extra-dim#3d6628eabee3479ad0496c20bbffb47d79aae9b2</id>
-        <link href="https://windhawk.net/mods/quick-settings-extra-dim"/>
-        <updated>2026-12-03T22:04:54.000Z</updated>
-        <content type="html"><![CDATA[<p>Quick Settings has an Extra Dim slider below the Windows sliders, with a
-power toggle on its right. While the toggle is on, the slider sets the
-opacity of a click-through black layer on each connected display. The
-maximum is 90%. The mod remembers the level and toggle across shell restarts.</p>
-<p>Targets the Windows 11 25H2 Quick Settings layout hosted by ShellHost.exe.
-<strong>Disable dimming</strong> in the mod's Settings turns off all overlays, including
-when Quick Settings is unavailable. The stored level and toggle are restored
-when this setting is turned off. The Quick Settings controls are greyed out
-and the shortcuts are released while dimming is disabled.</p>
-<p>The global shortcuts can be changed in Windhawk Settings. By default,
-Win+Shift+D toggles dimming, and Win+Shift+[ or Win+Shift+] changes the level
-by 3 percentage points. The bracket shortcuts use Windows' OEM bracket key
-codes, so their physical keys can vary by keyboard layout. You can also use
-keys such as Left and Right.</p>
-<p>The overlay appears in screenshots and recordings and leaves the mouse pointer
-at normal brightness. It can also prevent direct scanout for fullscreen games
-and video while dimming is active.</p>
-<p>Inspired by Extra Dim by DpakB. This mod puts software dimming in Quick
-Settings, with no separate tray icon or control panel. It works alongside
-the display's native brightness controls, including on external monitors.
-The Control Center discovery technique is documented by the Windows 11
-Control Center Buttons project.</p>
-<p><img src="https://i.imgur.com/7s0EFgn.png" alt="Extra Dim slider in Windows Quick Settings"></p>
-]]></content>
-        <author>
-            <name>DoubleCrunch</name>
-            <uri>https://github.com/Double-Crunch</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[File Operation Styler 1.5.0]]></title>
-        <id>https://windhawk.net/mods/file-operation-styler#d5d46c28be37d43df9d5903ed858bd142ac84730</id>
-        <link href="https://windhawk.net/mods/file-operation-styler"/>
-        <updated>2026-12-03T18:02:12.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>New features</strong></p>
-<ul>
-<li>Customizable inner circle border with Solid, Dashed, and Animated dashed styles.</li>
-<li>Adjustable thickness, spacing, segment count, gap, opacity, and rotation speed.</li>
-<li>Independent animation for simultaneous file operations.</li>
-<li>DPI-aware rendering.</li>
-</ul>
-<p><strong>Compatibility fixes</strong></p>
-<ul>
-<li>Added an alternative destructor hook for affected Windows 11 LTSC 24H2 builds.</li>
-<li>Restricted the fallback to the verified Shell32 PDB identity.</li>
-<li>Preserved the existing hook on supported Windows builds.</li>
-</ul>
-<p>Addresses #5448.</p>
-]]></content>
-        <author>
-            <name>digART</name>
-            <uri>https://github.com/digart11</uri>
         </author>
     </entry>
 </feed>
