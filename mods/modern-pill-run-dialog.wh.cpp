@@ -72,11 +72,11 @@ If you use a `1920x1080` display or smaller, adjust **Pill Window (px)** in Mod 
 - Click the top-left status tab or left icon to toggle **Admin Mode**
 
 ## History Storage & Privacy
-- Reads Windows `RunMRU` (`HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU`) read-only for suggestions, and saves new MPRD launches solely inside Windhawk's own mod storage without modifying the Windows Registry.
+- Reads Windows `RunMRU` (`HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU`) read-only for suggestions, and saves new MPRD launches per-user (keyed by the current Windows user's SID) inside Windhawk's own mod storage without modifying the Windows Registry.
 
 ## Comparison With Similar Mods
-- **Modern Run Dialog UI** (`modern-run-dialog-ui`) replaces Win + R and Task Manager's Run task with Fluent/Acrylic themes, ListView-style history, and elevation options.
-- **MPRD** uses an independent `GDI+` + `Direct2D` + `DirectWrite` layered floating-pill architecture with 5 distinct custom-drawn themes (including a single-pill borderless `M-11 Compact` mode and crystalline bevel `Liquid Glass`), inline ghost-text autocomplete rendered directly inside the pill input, and a 360-degree launch spin animation.
+- **Modern Run Dialog UI** (`modern-run-dialog-ui`) replaces Win + R and Task Manager's Run task with a Compact Mini-Pill layout, Liquid Glass and Windows 11 blur themes, `RunMRU` history with suggestions and Tab completion, and elevation options.
+- **MPRD** uses an independent `GDI+` + `Direct2D` + `DirectWrite` floating-pill architecture with 5 custom-drawn pill themes (`MPRD Blur`, `MPRD Legacy`, single-pill borderless `M-11 Compact`, crystalline bevel `Liquid Glass`, and `Midnight Aurora`), inline ghost-text autocomplete rendered directly inside the pill input, a 360-degree launch spin animation, and per-user Windhawk mod history storage.
 
 ---
 
@@ -209,6 +209,7 @@ using std::min;
 #include <dwrite.h>
 #include <gdiplus.h>
 #include <propsys.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
@@ -509,14 +510,38 @@ std::vector<std::wstring> LoadRunMRU() {
     return history;
 }
 
+constexpr size_t kMaxHistoryCommandLen = 2047;
+
+std::wstring GetUserSidString() {
+    std::wstring result;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        alignas(TOKEN_USER) BYTE buf[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE] = {};
+        DWORD size = 0;
+        if (GetTokenInformation(token, TokenUser, buf, sizeof(buf), &size)) {
+            PWSTR sid = nullptr;
+            if (ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid, &sid)) {
+                result = sid;
+                LocalFree(sid);
+            }
+        }
+        CloseHandle(token);
+    }
+    return result;
+}
+
 std::vector<std::wstring> LoadModHistory() {
     std::vector<std::wstring> history;
-    int count = Wh_GetIntValue(L"HistoryCount", 0);
+    std::wstring sid = GetUserSidString();
+    if (sid.empty()) return history;
+
+    std::wstring countKey = L"HistoryCount_" + sid;
+    int count = Wh_GetIntValue(countKey.c_str(), 0);
     if (count < 0) count = 0;
     if (count > 26) count = 26;
-    wchar_t buf[2048] = {};
+    wchar_t buf[kMaxHistoryCommandLen + 1] = {};
     for (int i = 0; i < count; ++i) {
-        std::wstring key = L"History" + std::to_wstring(i);
+        std::wstring key = L"History_" + sid + L"_" + std::to_wstring(i);
         buf[0] = L'\0';
         size_t len = Wh_GetStringValue(key.c_str(), buf, ARRAYSIZE(buf));
         if (len > 0 && buf[0] != L'\0') {
@@ -548,7 +573,10 @@ std::vector<std::wstring> LoadCombinedHistory() {
 
 void SaveToModHistory(const std::wstring& command) {
     std::wstring clean = TrimW(command);
-    if (clean.empty()) return;
+    if (clean.empty() || clean.size() > kMaxHistoryCommandLen) return;
+
+    std::wstring sid = GetUserSidString();
+    if (sid.empty()) return;
 
     std::vector<std::wstring> entries = LoadModHistory();
     std::wstring lowerClean = ToLowerW(clean);
@@ -564,9 +592,10 @@ void SaveToModHistory(const std::wstring& command) {
         entries.resize(26);
     }
 
-    Wh_SetIntValue(L"HistoryCount", static_cast<int>(entries.size()));
+    std::wstring countKey = L"HistoryCount_" + sid;
+    Wh_SetIntValue(countKey.c_str(), static_cast<int>(entries.size()));
     for (size_t i = 0; i < entries.size(); ++i) {
-        std::wstring key = L"History" + std::to_wstring(i);
+        std::wstring key = L"History_" + sid + L"_" + std::to_wstring(i);
         Wh_SetStringValue(key.c_str(), entries[i].c_str());
     }
 }
@@ -3682,9 +3711,6 @@ void WINAPI RunFileDlg_Hook(
     LPCWSTR lpstrDescription,
     UINT uFlags) {
     if (g_modUnloading.load()) {
-        if (RunFileDlg_Original) {
-            RunFileDlg_Original(hwndOwner, hIcon, lpstrDirectory, lpstrTitle, lpstrDescription, uFlags);
-        }
         return;
     }
 
