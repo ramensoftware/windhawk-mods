@@ -798,39 +798,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
-    "explorer-video-scrubber": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796307087463,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796321367527,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "HeyOkay",
-        "compilerOptions": "-lole32 -loleaut32 -luuid -lcomctl32 -lgdi32 -lshlwapi -lshell32 -lpsapi -lruntimeobject -lwindowscodecs",
-        "description": "Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.",
-        "github": "https://github.com/HeyOkay",
-        "homepage": "https://github.com/HeyOkay/ExplorerVideoScrubber",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Explorer Video Scrubber",
-        "version": "0.2.8"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8242",
-      "source": {
-        "sha256": "0c1647f75d98e4a48ac98fd4991484715c09a95ad1160ac2a2fc618feb0d8306",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/aaae8780ca65aa3ba4390bd8d92dd5e6ee806c57/mods/explorer-video-scrubber.wh.cpp"
-      }
-    },
     "fast-wallpaper-switcher": {
       "details": {
         "defaultSorting": 9,

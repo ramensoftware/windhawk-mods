@@ -2,12 +2,85 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-04T14:02:45.000Z</updated>
+    <updated>2026-12-04T16:01:17.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Video Scrubber 0.2.8]]></title>
+        <id>https://windhawk.net/mods/explorer-video-scrubber#080a597343212ff368a817c8efa6352afb82d848</id>
+        <link href="https://windhawk.net/mods/explorer-video-scrubber"/>
+        <updated>2026-12-04T16:01:17.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer Video Scrubber</h1>
+<p>Scrub videos directly inside their native File Explorer thumbnails by moving
+the pointer horizontally: left is the beginning, right is the end. Frames
+replace Explorer's own thumbnail drawing; there are no popup windows or audio.
+The ordinary thumbnail returns when the pointer leaves the item.</p>
+<p><img src="https://raw.githubusercontent.com/HeyOkay/ExplorerVideoScrubber/182cc76971c395309bfa49688657026d2bf443cf/assets/demo-driveclub.gif" alt="Explorer Video Scrubber demo"></p>
+<h2>Setup</h2>
+<ol>
+<li>Install FFmpeg, with <code>ffmpeg.exe</code> and <code>ffprobe.exe</code> in the same folder.</li>
+<li>Set <strong>FFmpeg executable</strong> to the full path to <code>ffmpeg.exe</code>. Leave it empty
+to search PATH and WinGet Links automatically.</li>
+<li>Open an ordinary filesystem folder in Explorer and use Medium, Large or
+Extra large icons. Details and List views are excluded.</li>
+<li>To save frames, explicitly enable <strong>Middle button &gt; Save frame as Windows
+thumbnail</strong>. A fresh installation keeps the ordinary middle-button action.</li>
+</ol>
+<p>Network videos and cloud placeholder files are excluded by default. Virtual
+folders and views such as search results are not supported.</p>
+<h2>Controls</h2>
+<ul>
+<li>Move horizontally across a video thumbnail to select a sampled position.</li>
+<li>Press <strong>Esc</strong> to dismiss the preview until the pointer leaves that item.</li>
+<li><strong>Middle-click</strong> a visible preview to save that exact frame as its Windows
+thumbnail. This deliberate action writes the system thumbnail cache.</li>
+<li><strong>Shift+middle-click</strong> restores Windows' automatically generated thumbnail.
+These shortcuts require enabling saving in the <strong>Middle button</strong> setting.</li>
+</ul>
+<p>Saving or restoring a thumbnail does not alter the video file. A saved frame
+remains visible with the mod disabled until Windows rebuilds the thumbnail
+cache or the file's cache identity changes. This is a cache entry, not a
+permanent thumbnail embedded in the video.</p>
+<h2>Preview quality and caching</h2>
+<p>Decoding runs in a hidden, cancellable FFmpeg child process on a worker.
+This is sampled scrubbing, not full-rate playback. On the first hover,
+positions that are not ready use the nearest decoded frame. Subsequent visits
+can reuse frames in the bounded RAM cache. These frames last only while the
+mod's worker retains them and may be evicted to make room; there is no custom
+disk frame cache. Hovering alone does not save frames to the Windows cache.</p>
+<p>The default Sharp profile uses 512-pixel Lanczos frames, smoothed rendering
+and a 128 MiB RAM cache. Balanced uses 384 pixels and 96 MiB. Custom uses the
+frame size and memory controls. Background seeks are batched without delaying
+a missing requested frame; 4K/8K inputs use smaller batches. Fast mode first
+shows the preceding seek-point frame, then refines it to the requested sample
+without reducing the selected resolution.</p>
+<p>The timeline follows the Windows accent color. While a frame is available,
+it replaces the native thumbnail, including its filmstrip and file-type
+badge. Explorer's existing background remains around the aspect-fit frame.
+Until a frame is ready, and after leaving the item, native drawing is used.</p>
+<h2>Compatibility</h2>
+<p>Explorer rendering varies across Windows builds. The mod only replaces an
+unambiguously detected native image-list draw. Unsupported renderers retain
+the ordinary thumbnail. Enable diagnostic logging to investigate missing
+previews.</p>
+<p>Saving thumbnails uses an internal Windows thumbnail-stream cache interface
+that the Windows SDK describes as internal and intended for Photos. It has
+been verified on the development system, but saving and restoring are not
+guaranteed to work on every Windows build. A failed operation may partially
+update the system cache.</p>
+<h2>Credits</h2>
+<p>Inspired by the idea of
+<a href="https://github.com/AleksaB98/ExplorerVideoPreview">ExplorerVideoPreview</a> by
+AleksaB98. This mod is an independent implementation.</p>
+]]></content>
+        <author>
+            <name>HeyOkay</name>
+            <uri>https://github.com/HeyOkay</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Virtual Desktop Wallpaper Switch 1.0.0]]></title>
         <id>https://windhawk.net/mods/virtual-desktop-wallpaper-switch#3a786b0ef2449529eeac7d718f919d9566d25f51</id>
@@ -1192,59 +1265,6 @@ The language can follow the Windows UI language or be set to a specific locale.<
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Per-monitor taskbar Peek 1.0]]></title>
-        <id>https://windhawk.net/mods/per-monitor-taskbar-peek#1f64814093600b76ab0b3be7c73e3d1a00808eed</id>
-        <link href="https://windhawk.net/mods/per-monitor-taskbar-peek"/>
-        <updated>2026-12-02T04:04:18.000Z</updated>
-        <content type="html"><![CDATA[<h1>Per-monitor taskbar Peek</h1>
-<p>When you hover a taskbar thumbnail, Windows &quot;peeks&quot; at that window by hiding
-every other window on <strong>all</strong> monitors. With several monitors, that blanks out
-screens you weren't even looking at.</p>
-<p>This mod limits the peek to the monitor the hovered window is on. That monitor
-shows the desktop with the window at its real position and size; every other
-monitor stays exactly as it was.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Transition</strong>: fade, fade + zoom (the window grows into place), or instant.</li>
-<li><strong>Fade-in / fade-out duration</strong> in milliseconds.</li>
-<li><strong>Easing</strong>: the speed curve of the fade.</li>
-<li><strong>Delay before showing</strong>: extra wait before the peek appears, so brushing
-past thumbnails doesn't flash it.</li>
-<li><strong>Background</strong>: live desktop (wallpaper and icons), wallpaper only, or black.</li>
-</ul>
-<p>Transitions are instant when Windows' &quot;Animation effects&quot; setting is off.</p>
-<h2>Notes</h2>
-<ul>
-<li>Every peek of a window that Explorer starts is limited to that window's
-monitor. That's mainly hovering taskbar thumbnails, but also includes other
-mods that peek windows the same way. Peeks without a window, such as hovering
-the &quot;Show desktop&quot; button, and windows on other virtual desktops work as
-before.</li>
-<li>The peeked window is a live view: video keeps playing and text keeps updating.
-Like Windows' own Peek, it can't be clicked.</li>
-<li>While you hover the taskbar, the peeked window isn't the active window, so its
-title bar is drawn in the inactive style. This matches Windows' own Peek.</li>
-<li>Always-on-top windows that sit above the taskbar (for example a
-picture-in-picture player) stay visible during the peek.</li>
-<li>A window spanning two monitors only gets the peek on the monitor that holds
-most of it.</li>
-<li>Tested on Windows 11 24H2 and later. On older versions the desktop can be
-split into several windows, and the &quot;Live desktop&quot; background may miss the
-icons or the wallpaper; if so, choose &quot;Wallpaper only&quot;.</li>
-</ul>
-<h2>How it works</h2>
-<p>Explorer starts a peek through the undocumented <code>DwmpActivateLivePreview</code>
-(<code>dwmapi.dll</code> ordinal 113). The mod intercepts window peeks and, instead of the
-system-wide peek, shows a cover window on just that monitor. The cover draws the
-desktop and the hovered window with live DWM thumbnails, and sits below the
-taskbar and the thumbnail popup so both stay visible.</p>
-]]></content>
-        <author>
-            <name>jon-liss</name>
-            <uri>https://github.com/jon-liss</uri>
         </author>
     </entry>
 </feed>

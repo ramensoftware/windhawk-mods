@@ -8891,6 +8891,35 @@
         "version": "1.4.1"
       }
     },
+    "explorer-video-scrubber": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796400077000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796400077000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "HeyOkay",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lcomctl32 -lgdi32 -lshlwapi -lshell32 -lpsapi -lruntimeobject -lwindowscodecs",
+        "description": "Scrub videos horizontally inside their native Explorer thumbnails. No popup windows.",
+        "github": "https://github.com/HeyOkay",
+        "homepage": "https://github.com/HeyOkay/ExplorerVideoScrubber",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Video Scrubber",
+        "version": "0.2.8"
+      }
+    },
     "explorer-visual-tweaks-dark": {
       "details": {
         "defaultSorting": 23950,
