@@ -38,8 +38,10 @@ Real time update speed setting.
   is available. If it is unavailable or cannot be hooked, the mod automatically
   uses Task Manager's Ctrl-key refresh hold, as in v1.1.0.
 - In this fallback mode, the list may resume updating when Task Manager loses
-  focus even while the button says Resume. Some Ctrl-based actions in Task
-  Manager may also behave differently while paused. Other apps are unaffected.
+  focus while still paused (the button shows Resume). Task Manager also behaves
+  as if Ctrl is held while paused: for example, **Run new task** can open Command
+  Prompt (elevated if Task Manager is elevated) instead of the normal Run dialog.
+  Other apps are unaffected.
 - Pause is cleared when you switch to a page other than Processes or Details.
 - The Pause and Resume labels are in English. If the button does not appear,
   close and reopen Task Manager with the mod enabled.
