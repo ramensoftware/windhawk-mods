@@ -942,11 +942,12 @@ bool IsDesktopDockName(PCWSTR name) {
 
 // ---------------------------------------------------------------------------
 // Code patches. Each patched spot calls (call [rip+disp32], through a pointer
-// near Fences' code) a trampoline here, which calls a C stub and then returns
-// to a resume address in Fences instead of to the patched spot. The return
-// address the call leaves is in Fences' function, so stack walks and exceptions
-// get through the trampoline. Nothing returns to the patched spot, so restoring
-// the original bytes is safe even while a thread is inside a stub.
+// near Fences' code) a trampoline here, which calls a C stub and then goes on
+// at a resume address in Fences instead of returning to the patched spot. The
+// return address the call leaves is in Fences' function, so stack walks and
+// exceptions get through the trampoline. Nothing returns to the patched spot,
+// so restoring the original bytes is safe even while a thread is inside a
+// stub.
 //
 // Fast frame clear: one memmove instead of millions of single-pixel copies.
 // Release start: lets ReleaseBegin change the step count, then does the
@@ -978,7 +979,23 @@ __attribute__((used)) void FsvReleaseStub(int* pN) {
 // Called from Fences code where RSP is 16-byte aligned before the call.
 // Fences' unoptimized code keeps nothing in registers across these spots.
 // The trampolines are plain functions with unwind info, except that they
-// overwrite their return address with the resume address before returning.
+// leave the way longjmp does: they drop their return address, and its copy on
+// the shadow stack when hardware-enforced stack protection is on, and jump to
+// the resume address. A "ret" there would not match the shadow stack. rdsspq
+// leaves 0 without shadow stacks (incsspq would fault then).
+#define FSV_TRAMP_EXIT(resume) \
+    "xorl %eax, %eax\n"        \
+    "rdsspq %rax\n"            \
+    "testq %rax, %rax\n"       \
+    "jz 1f\n"                  \
+    "movl $1, %eax\n"          \
+    "incsspq %rax\n"           \
+    "1:\n"                     \
+    "movq " resume             \
+    "(%rip), %rax\n"           \
+    "addq $0x30, %rsp\n"       \
+    "jmpq *%rax\n"
+
 void FsvCopyTramp();
 __asm__(
     ".text\n"
@@ -990,12 +1007,7 @@ __asm__(
     "subq $0x28, %rsp\n"
     ".seh_stackalloc 0x28\n"
     ".seh_endprologue\n"
-    "callq FsvCopyStub\n"
-    "movq g_fsvCopyResume(%rip), %rax\n"
-    "movq %rax, 0x28(%rsp)\n"
-    "addq $0x28, %rsp\n"
-    "retq\n"
-    ".seh_endproc\n");
+    "callq FsvCopyStub\n" FSV_TRAMP_EXIT("g_fsvCopyResume") ".seh_endproc\n");
 
 // Same frame as the release loop: N at 0x78 and i at 0x88 above Fences' RSP,
 // which is 0x30 above RSP here (return address and 0x28).
@@ -1012,12 +1024,8 @@ __asm__(
     ".seh_endprologue\n"
     "leaq 0xA8(%rsp), %rcx\n"
     "callq FsvReleaseStub\n"
-    "movl $1, 0xB8(%rsp)\n"
-    "movq g_fsvReleaseResume(%rip), %rax\n"
-    "movq %rax, 0x28(%rsp)\n"
-    "addq $0x28, %rsp\n"
-    "retq\n"
-    ".seh_endproc\n");
+    "movl $1, 0xB8(%rsp)\n" FSV_TRAMP_EXIT(
+        "g_fsvReleaseResume") ".seh_endproc\n");
 
 // ---------------------------------------------------------------------------
 // Hooks: DesktopDock64's own imports (IAT), so they only see Fences' calls,
