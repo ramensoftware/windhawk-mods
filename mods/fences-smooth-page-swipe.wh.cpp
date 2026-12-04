@@ -6,7 +6,7 @@
 // @author          Helgi
 // @github          https://github.com/Veskomenas
 // @include         explorer.exe
-// @architecture    x86-64
+// @architecture    amd64
 // @compilerOptions -ldwmapi
 // ==/WindhawkMod==
 
