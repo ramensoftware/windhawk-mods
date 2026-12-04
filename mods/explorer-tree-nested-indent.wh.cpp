@@ -20,7 +20,7 @@ File Explorer navigation pane and standard Open/Save file dialogs
 (`NamespaceTreeControl`), with optional vertical guide lines for each
 ancestor level.
 
-![Demo](https://raw.githubusercontent.com/vanomuradeli/windhawk-mods/main/assets/explorer-tree-nested-indent/Demo.gif)
+![Demo](https://raw.githubusercontent.com/vanomuradeli/windhawk-mods/main/assets/explorer-tree-nested-indent/demo-1-6-0.gif)
 
 ## Settings
 
@@ -49,7 +49,7 @@ ancestor level.
 - lineColor: "#D6D6D6"
   $name: Line color
   $description: Color of the vertical guide lines (only applies when Custom line color is enabled)
-  $format: colorRgb
+  #! $format: colorRgb
 - customIndent: true
   $name: Custom indent width
   $description: Override the default horizontal indent width per nesting level
