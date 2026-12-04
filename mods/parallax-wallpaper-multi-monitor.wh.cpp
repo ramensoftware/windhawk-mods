@@ -20,6 +20,8 @@ and can add a mouse effect: **water ripples**, **smoke** or **fire** that
 follow the pointer across every monitor as one surface. They settle and stop
 drawing when the mouse rests.
 
+![Water ripples, smoke and fire](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/parallax-wallpaper-multi-monitor-assets/parallax-effects.gif)
+
 - A wallpaper set to **Span** is cut across the monitors the way Windows shows
   it, so it lines up at the edges.
 - With **One canvas**, the mouse anywhere on the desktop moves every monitor
