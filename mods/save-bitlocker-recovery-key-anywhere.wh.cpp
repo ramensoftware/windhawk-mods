@@ -64,7 +64,6 @@ BOOL Wh_ModInit()
         Wh_Log(L"Failed to load fvewiz.dll");
         return FALSE;
     }
-
     if (!WindhawkUtils::HookSymbols(hFveWiz, fvewizDllHooks,
             ARRAYSIZE(fvewizDllHooks)))
     {
