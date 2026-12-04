@@ -2,7 +2,7 @@
 // @id              sound-icon-cycler
 // @name            Sound Icon Cycler
 // @description     Right-click a sound output device in Quick Settings to change its icon
-// @version         3.6
+// @version         3.7
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         ShellHost.exe
@@ -19,11 +19,12 @@ Fix wrong device icons in the Quick Settings sound output list (Win+Ctrl+V).
 
 ![Sound output list with changed icons](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sound-icon-cycler-assets/quick-settings.png)
 
-- **Right-click** a device: next icon
-- **Shift + right-click**: previous icon
+- **Right-click** a device (or press the Menu key on it): next icon
+- **Shift + right-click** (or Shift+F10): previous icon
 - **Ctrl + right-click**: back to the Windows icon
 
-Also keeps the spatial sound choice ticked after switching devices.
+Also keeps the spatial sound choice ticked after switching devices (a setting
+turns this off).
 
 Each device name keeps its own icon. Settings > System > Sound shows the
 closest match (speakers, headphones, headset or display) next time it opens.
@@ -37,6 +38,9 @@ Needs Windows 11 24H2 or newer.
 - glyphs: E7F5 E7F6 E95B E7F4 F27C E767
   $name: Icons
   $description: Segoe Fluent Icons codes, in cycle order
+- spatialTick: true
+  $name: Keep spatial sound ticked
+  $description: Ticks the spatial sound choice again when Windows drops it after a device switch
 */
 // ==/WindhawkModSettings==
 
@@ -91,10 +95,28 @@ constexpr WCHAR kTitleName[] = L"TitleText";
 // Settings
 
 SRWLOCK g_glyphsLock = SRWLOCK_INIT;
-std::vector<std::wstring> g_glyphs;
+std::vector<UINT> g_glyphs;  // code points
+std::atomic<bool> g_spatialTick{true};
+
+// A code point that can be shown as an icon.
+bool IsGlyph(UINT cp) {
+    return cp >= 0x20 && cp <= 0x10FFFF && (cp < 0xD800 || cp > 0xDFFF);
+}
+
+std::wstring GlyphText(UINT cp) {
+    std::wstring text;
+    if (cp >= 0x10000) {
+        cp -= 0x10000;
+        text += (WCHAR)(0xD800 + (cp >> 10));
+        text += (WCHAR)(0xDC00 + (cp & 0x3FF));
+    } else {
+        text += (WCHAR)cp;
+    }
+    return text;
+}
 
 void LoadSettings() {
-    std::vector<std::wstring> glyphs;
+    std::vector<UINT> glyphs;
 
     auto setting = WindhawkUtils::StringSetting::make(L"glyphs");
     for (PCWSTR p = setting; *p;) {
@@ -112,39 +134,31 @@ void LoadSettings() {
             }
         }
 
-        if (cp == 0 || cp > 0x10FFFF) {
-            continue;
+        if (IsGlyph(cp)) {
+            glyphs.push_back(cp);
         }
-
-        std::wstring glyph;
-        if (cp >= 0x10000) {
-            cp -= 0x10000;
-            glyph += (WCHAR)(0xD800 + (cp >> 10));
-            glyph += (WCHAR)(0xDC00 + (cp & 0x3FF));
-        } else {
-            glyph += (WCHAR)cp;
-        }
-        glyphs.push_back(std::move(glyph));
     }
 
     if (glyphs.empty()) {
-        glyphs = {L"\xE7F5", L"\xE7F6", L"\xE95B",
-                  L"\xE7F4", L"\xF27C", L"\xE767"};
+        glyphs = {0xE7F5, 0xE7F6, 0xE95B, 0xE7F4, 0xF27C, 0xE767};
     }
 
     AcquireSRWLockExclusive(&g_glyphsLock);
     g_glyphs.swap(glyphs);
     ReleaseSRWLockExclusive(&g_glyphsLock);
+
+    g_spatialTick = Wh_GetIntSetting(L"spatialTick") != 0;
 }
 
-std::vector<std::wstring> GetGlyphs() {
+std::vector<UINT> GetGlyphs() {
     AcquireSRWLockShared(&g_glyphsLock);
     auto glyphs = g_glyphs;
     ReleaseSRWLockShared(&g_glyphsLock);
     return glyphs;
 }
 
-// Saved choice per device name: none = Windows icon, n = glyphs[n - 1].
+// Saved choice per device name: the icon's code point, so editing the list
+// doesn't change it. None = Windows icon.
 std::wstring StorageKey(winrt::hstring const& deviceName) {
     if (deviceName.empty()) {
         return {};
@@ -157,6 +171,12 @@ std::wstring StorageKey(winrt::hstring const& deviceName) {
         key.resize(200);
     }
     return key;
+}
+
+// 0 if none.
+UINT SavedGlyph(std::wstring const& key) {
+    UINT cp = key.empty() ? 0 : (UINT)Wh_GetIntValue(key.c_str(), 0);
+    return IsGlyph(cp) ? cp : 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -263,10 +283,8 @@ void Apply(ThreadState& st, Row& row) {
         return;
     }
 
-    auto key = StorageKey(title.Text());
-    auto glyphs = GetGlyphs();
-    int saved = key.empty() ? 0 : Wh_GetIntValue(key.c_str(), 0);
-    if (saved < 1 || saved > (int)glyphs.size()) {
+    UINT saved = SavedGlyph(StorageKey(title.Text()));
+    if (!saved) {
         Restore(st, row, icon);
         return;
     }
@@ -279,7 +297,7 @@ void Apply(ThreadState& st, Row& row) {
         row.windowsText = icon.Text();
         row.overridden = true;
     }
-    winrt::hstring glyph{glyphs[saved - 1]};
+    winrt::hstring glyph{GlyphText(saved)};
     if (icon.Text() != glyph) {
         st.applying = true;
         try {
@@ -309,6 +327,42 @@ void OnTextChanged(wux::DependencyObject const& sender, wux::DependencyProperty 
     }
 }
 
+// Next icon in the list for the row's device (Shift: previous), or with Ctrl
+// the Windows icon again. False if the row has no device.
+bool Cycle(ThreadState& st, Row& row) {
+    auto icon = row.icon.get();
+    auto title = row.title.get();
+    auto key = title ? StorageKey(title.Text()) : std::wstring();
+    if (!icon || key.empty()) {
+        return false;
+    }
+
+    UINT next = 0;
+    if (GetKeyState(VK_CONTROL) >= 0) {
+        // From the icon shown (the saved one, or Windows'), if it's in the list.
+        auto glyphs = GetGlyphs();
+        int n = (int)glyphs.size();
+        std::wstring shown(icon.Text());
+        int cur = -1;
+        for (int i = 0; i < n && cur < 0; i++) {
+            if (GlyphText(glyphs[i]) == shown) {
+                cur = i;
+            }
+        }
+        bool back = GetKeyState(VK_SHIFT) < 0;
+        next = glyphs[back ? (cur <= 0 ? n - 1 : cur - 1) : (cur + 1) % n];
+    }
+
+    if (next) {
+        Wh_SetIntValue(key.c_str(), (int)next);
+    } else {
+        Wh_DeleteValue(key.c_str());
+    }
+    Wh_Log(L"%s -> %X", key.c_str(), next);
+    Apply(st, row);
+    return true;
+}
+
 void OnRowRightTapped(wf::IInspectable const& sender,
                       wux::Input::RightTappedRoutedEventArgs const& args) {
     auto* st = t_state;
@@ -317,46 +371,31 @@ void OnRowRightTapped(wf::IInspectable const& sender,
     }
     try {
         auto* row = FindRow(*st, sender.as<wux::DependencyObject>());
-        auto icon = row ? row->icon.get() : nullptr;
-        auto title = row ? row->title.get() : nullptr;
-        auto key = title ? StorageKey(title.Text()) : std::wstring();
-        auto glyphs = GetGlyphs();
-        if (!icon || key.empty()) {
-            return;
+        if (row && Cycle(*st, *row)) {
+            args.Handled(true);
         }
-        args.Handled(true);
-
-        int n = (int)glyphs.size();
-        int next = 0;
-        if (GetKeyState(VK_CONTROL) >= 0) {
-            int saved = Wh_GetIntValue(key.c_str(), 0);
-            int cur = saved - 1;
-            if (saved < 1 || saved > n) {
-                // Start from the icon Windows shows, if it's in the list.
-                auto it = std::find(glyphs.begin(), glyphs.end(),
-                                    std::wstring(icon.Text()));
-                cur = it != glyphs.end() ? (int)(it - glyphs.begin()) : -1;
-            }
-            bool back = GetKeyState(VK_SHIFT) < 0;
-            next = (back ? (cur <= 0 ? n - 1 : cur - 1) : (cur + 1) % n) + 1;
-        }
-
-        if (next) {
-            Wh_SetIntValue(key.c_str(), next);
-        } else {
-            Wh_DeleteValue(key.c_str());
-        }
-        Wh_Log(L"%s -> %d", key.c_str(), next);
-        Apply(*st, *row);
     } catch (...) {
         Wh_Log(L"Error %08X", winrt::to_hresult());
     }
 }
 
-void OnRowContextRequested(wux::UIElement const&,
+void OnRowContextRequested(wux::UIElement const& sender,
                            wux::Input::ContextRequestedEventArgs const& args) {
-    // Right-click is ours on these rows.
+    // Right-click is ours on these rows. The Menu key and Shift+F10 come here
+    // without a position (and without RightTapped): cycle for those.
     args.Handled(true);
+    auto* st = t_state;
+    wf::Point position;
+    if (!st || args.TryGetPosition(nullptr, position)) {
+        return;
+    }
+    try {
+        if (auto* row = FindRow(*st, sender)) {
+            Cycle(*st, *row);
+        }
+    } catch (...) {
+        Wh_Log(L"Error %08X", winrt::to_hresult());
+    }
 }
 
 void DetachTexts(ThreadState& st, Row& row) {
@@ -432,10 +471,20 @@ void TrackItem(ThreadState& st, wuxc::ListViewItem const& item) {
     Apply(st, *row);
 }
 
+void StopSpatial(ThreadState& st);
+
+// Settings changed.
 void ReapplyThread() {
     auto* st = t_state;
     if (!st) {
         return;
+    }
+    if (!g_spatialTick) {
+        try {
+            StopSpatial(*st);
+        } catch (...) {
+            Wh_Log(L"Error %08X", winrt::to_hresult());
+        }
     }
     for (auto& row : st->rows) {
         try {
@@ -473,6 +522,7 @@ void OnContainerContentChanging(wuxc::ListViewBase const&,
 // drops the tick; about half the switches end with nothing ticked though the
 // choice is still set. Once a switch settles, the list's own binding is applied
 // again, so it reads Value and ticks it. Nothing is written to Windows.
+// Setting: spatialTick.
 
 constexpr WCHAR kListContentName[] = L"ListContent";
 constexpr WCHAR kSpatialTitleName[] = L"SpatialGroupTitle";
@@ -590,6 +640,9 @@ void CheckSpatial(ThreadState& st) {
 }
 
 void ScheduleSpatialCheck(ThreadState& st) {
+    if (!g_spatialTick) {
+        return;
+    }
     try {
         if (!st.spatialTimer) {
             auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
@@ -955,13 +1008,11 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dw
 bool g_isSettingsApp;
 HANDLE g_settingsHookThread;
 HANDLE g_stopEvent;
+HMODULE g_getValueModule;  // kept loaded while its GetValue is hooked
 
 // Form factor that Settings shows like the glyph, or -1.
-int FormFactorForGlyph(std::wstring const& glyph) {
-    if (glyph.size() != 1) {
-        return -1;
-    }
-    switch (glyph[0]) {
+int FormFactorForGlyph(UINT glyph) {
+    switch (glyph) {
         case 0xE7F5:  // speakers
         case 0xE767:  // speaker with sound
             return 1;  // Speakers
@@ -977,16 +1028,8 @@ int FormFactorForGlyph(std::wstring const& glyph) {
 }
 
 int ChosenFormFactor(PCWSTR deviceName) {
-    auto key = StorageKey(winrt::hstring(deviceName));
-    if (key.empty()) {
-        return -1;
-    }
-    int saved = Wh_GetIntValue(key.c_str(), 0);
-    auto glyphs = GetGlyphs();
-    if (saved <= 0 || saved > (int)glyphs.size()) {
-        return -1;
-    }
-    return FormFactorForGlyph(glyphs[saved - 1]);
+    UINT saved = SavedGlyph(StorageKey(winrt::hstring(deviceName)));
+    return saved ? FormFactorForGlyph(saved) : -1;
 }
 
 constexpr PROPERTYKEY kFormFactorKey = {
@@ -1049,8 +1092,12 @@ DWORD WINAPI HookSettingsApp(LPVOID) {
             SUCCEEDED(devices->Item(0, device.put())) &&
             SUCCEEDED(device->OpenPropertyStore(STGM_READ, store.put()))) {
             // IUnknown (3), GetCount, GetAt, GetValue.
-            getValue = reinterpret_cast<PropertyStore_GetValue_t>(
-                (*reinterpret_cast<void***>(store.get()))[5]);
+            void* address = (*reinterpret_cast<void***>(store.get()))[5];
+            // Its DLL could unload once the store is released: keep it.
+            if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                  static_cast<LPCWSTR>(address), &g_getValueModule)) {
+                getValue = reinterpret_cast<PropertyStore_GetValue_t>(address);
+            }
         }
     }
     if (SUCCEEDED(init)) {
@@ -1145,6 +1192,11 @@ void Wh_ModUninit() {
 
     if (!g_isSettingsApp) {
         ForEachStateThread([](PVOID) { UninitThread(); });
+    }
+    // The hooks are gone by now.
+    if (g_getValueModule) {
+        FreeLibrary(g_getValueModule);
+        g_getValueModule = nullptr;
     }
 }
 
