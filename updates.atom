@@ -2,12 +2,205 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-04T07:00:23.000Z</updated>
+    <updated>2026-12-04T08:02:19.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.1.0]]></title>
+        <id>https://windhawk.net/mods/chrome-acrylic-titlebar#0bf55da7fc46e7f20083419f0cb4e763e2768216</id>
+        <link href="https://windhawk.net/mods/chrome-acrylic-titlebar"/>
+        <updated>2026-12-04T08:02:19.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Get the locations of the parts of Chrome the mod changes from a small author-hosted symbol cache on GitHub (a few KB per Chrome build) instead of downloading Chrome's debug symbols (about 1.1 GB to download, 6 GB on disk). The effect now applies on the first Chrome start.</li>
+<li>Replace the &quot;Download symbols from Google&quot; setting with &quot;Use the online symbol cache&quot;. It keeps the on/off choice made in version 1.0.</li>
+<li>The cache covers Chrome Stable and Beta. For Extended Stable, Dev, Canary and some Stable builds that Google gives only to part of its users, turn on the new &quot;Download symbols from Google as a fallback&quot; setting (off by default) to download Chrome's debug symbols as before; otherwise Chrome works as usual, without the effect.</li>
+<li>Check that every address from the cache is in chrome.dll's code before hooking.</li>
+</ul>
+]]></content>
+        <author>
+            <name>shiinamachi</name>
+            <uri>https://github.com/kentakang</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Desktop Calendar 1.0]]></title>
+        <id>https://windhawk.net/mods/desktop-calendar#c1e163176c0e82032724c5148193deaace099929</id>
+        <link href="https://windhawk.net/mods/desktop-calendar"/>
+        <updated>2026-12-04T08:02:13.000Z</updated>
+        <content type="html"><![CDATA[<h1>Desktop Calendar</h1>
+<p>A desktop calendar for Windows 11 with read-only iCalendar subscriptions.
+It runs in its own Windhawk tool process. English is the fallback language;
+Spanish Windows UI languages use Spanish controls. Month and weekday names
+follow the user's regional settings.</p>
+<p>Add HTTPS or webcal subscriptions in Settings. Google Calendar provides a
+secret iCal address; iCloud provides a Public Calendar link. Anyone with a
+public iCloud link can read its events. Keep private calendar links secret.</p>
+<p>Switch between Compact, Month, Week, Day and Year using the tabs. Select a
+date to see its agenda, use the wheel to scroll events, and drag the title
+to move the panel. Settings control the initial view, dimensions, opacity,
+colors and the header. Today's weather, date and local time share one row,
+from left to right. Clock, date and weather sizes are independent and fitted to
+the available space, with extra panel height reserved for the calendar.
+Date format is editable: <code>dddd, d MMMM yyyy</code>, <code>dd/MM/yyyy</code>, or for Spanish
+<code>dddd, d 'de' MMMM 'de' yyyy</code>. Quote literal text with single quotes. Month and
+weekday names follow Windows regional settings. The viewed period stays on a
+separate line; navigation never changes today's header date or weather.
+Clock color and Date color each accept <code>auto</code> or <code>#RRGGBB</code>, independently of
+the weather. Automatic colors follow the theme accent and text respectively;
+custom colors adapt their contrast without overwriting the saved values.
+Short date formats leave more room in narrow panels; long text uses an ellipsis.
+Choose one of twelve saved themes: Original, Original light, Google Calendar
+light/dark, Apple Calendar light/dark, Acrylic (simulated glass), Floating Dock,
+Classic XP, Rosé Pine or Outlook light/dark. Original keeps its layout and
+custom colors. All five views and saved customization are preserved.
+Google places Today/arrows left of the period title, above a pill-tab strip;
+its agenda has a time rail. Apple places a segmented selector above the title,
+with date navigation to its right, circular selections and grouped event rows.
+Acrylic separates a centered title, floating controls and layered surfaces.
+It simulates tinted glass in GDI and does not apply native background blur.
+Dock uses centered navigation, a floating view strip, date tiles and event cards.
+Classic XP uses Tahoma, a blue title bar, framed buttons, raised tabs and a
+ruled agenda. Rosé Pine uses Consolas, an asymmetric title, accent rail and
+two-column event rows. Outlook uses a view ribbon, Today/arrows left of the
+title, calendar grids and meeting cards with their own time column.
+Light/dark variants share their family's geometry. These are visual adaptations,
+not exact replicas or account integrations. The top weather/date/clock row
+and its independent sizes and colors remain available in every theme.
+Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
+control stays available and the state is remembered after restarting.</p>
+<p>Compact view shows colored event dots; Month view shows event labels.
+Both use +N for events that do not fit. The refresh icon rotates during a
+refresh. Failed downloads retain the last valid data in memory for that source.
+Import issues and download failures are logged in Windhawk.</p>
+<p>In Weather, enter valid latitude and longitude (decimal degrees with a dot).
+Choose a place name, metric/imperial units, update interval, font, size and color.
+<code>auto</code> follows the calendar theme; <code>#RRGGBB</code> is adapted for readable contrast.
+Hover for feels-like temperature, today's high/low, humidity, wind and reading
+age; click to refresh when unlocked. Failed weather requests keep the last valid
+reading in memory for those coordinates and units. An asterisk marks failure or
+data older than 30 minutes or twice the interval, whichever is longer.
+Weather data: <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
+<p>In Holidays, enter a five-digit Spanish INE municipality code (not a postal
+code), or an alternative holiday iCalendar URL. Published holidays and Sundays
+are highlighted. Municipal data comes from <a href="https://festivos.io/api">festivos.io</a>
+under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+<h2>Network access</h2>
+<p>Network access is off by default: all calendar URLs, the alternative holiday
+URL, municipality code and weather coordinates are empty. When configured, the widget sends
+HTTPS GET requests to each calendar URL and the alternative holiday URL.
+Otherwise, a valid municipality code enables three requests per refresh to
+<code>https://festivos.io/v1/&lt;year&gt;/municipio/&lt;INE-code&gt;.ics</code>, for the previous,
+current and next year. The year and municipality code are sent to festivos.io,
+revealing the approximate location. Calendar requests include the URL path
+and query, including any private access token. Requests happen on load, after
+settings changes, on manual refresh and every 15 minutes by default (minimum 5).
+WinHTTP uses automatic proxy detection, disables cookies and authentication,
+and identifies itself as <code>desktop-calendar/1.0</code>. Each response is limited to
+8 MiB of iCalendar text, parsed for display and never executed.</p>
+<p>Enabled weather with two valid coordinates sends HTTPS GET requests to
+<code>https://api.open-meteo.com/v1/forecast</code>, with coordinates rounded to three
+decimals, selected units and requested weather variables. Open-Meteo also sees
+the connection's IP address. Place names and calendar data are not sent to it.
+Weather uses the same WinHTTP policy above, with a 64 KiB JSON response limit.
+It refreshes on load, settings changes, every 10 minutes by default (5–60),
+after one minute on failure, on weather/refresh clicks, resume, time changes
+and local date changes. Results for changed coordinates or units are discarded.
+To stop all subsequent requests, clear subscription URLs and the municipality
+code, and clear either weather coordinate or disable weather.</p>
+<p>See the <a href="https://github.com/SharkIT-sys/calendar_desktop#readme">project README</a>
+for supported recurrence rules, exception handling and import limits.
+The mod's code uses the <a href="https://github.com/SharkIT-sys/calendar_desktop/blob/main/LICENSE">MIT license</a>.</p>
+<h2>Screenshots</h2>
+<p>The previews below show the Spanish interface rendered from the current source,
+with fixed demonstration events, date/time and synthetic weather. They do not
+show verified live weather or private subscriptions. Reproduce the full gallery
+with <code>tests/render-gallery.ps1</code> in the project repository. Previews are 260 px
+wide (640 px for the theme gallery); click an image for its full-size capture.</p>
+<h3>Compact view</h3>
+<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-compacta.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-compacta.png" alt="Compact view"></a></p>
+<h3>Month view</h3>
+<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-mes.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-mes.png" alt="Month view"></a></p>
+<h3>Week view</h3>
+<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-semana.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-semana.png" alt="Week view"></a></p>
+<h3>Day view</h3>
+<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-dia.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-dia.png" alt="Day view"></a></p>
+<h3>Year view</h3>
+<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-ano.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-ano.png" alt="Year view"></a></p>
+<h3>Twelve themes</h3>
+<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/galeria-temas.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/galeria-temas.png" alt="All twelve themes"></a></p>
+<p><a href="https://github.com/SharkIT-sys/calendar_desktop/tree/main/docs/images/themes">All 60 theme/view previews</a>.
+Theme is the first option in Settings. Each preview opens its full-size capture.</p>
+<h3>Weather details and custom header</h3>
+<p>Synthetic weather readings in the hover card, followed by independent clock/date
+colors and sizes, both drawn by the actual widget renderer.</p>
+<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/detalle-tiempo.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/detalle-tiempo.png" alt="Weather details"></a></p>
+<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/cabecera-personalizada.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/cabecera-personalizada.png" alt="Custom header"></a></p>
+<h2>Español</h2>
+<p>Añade tus suscripciones HTTPS o webcal en Configuración. Cambia de vista con
+las pestañas Compacta, Mes, Semana, Día y Año. Pulsa una fecha para consultar
+su agenda y arrastra el título para mover el panel. Bloqueo impide los cambios
+con clics, rueda o arrastre y permite desbloquearlo con el mismo selector.
+Los meses y días siguen la configuración regional de Windows.
+Tema ofrece doce opciones: Original, Original claro, Google Calendar claro/oscuro,
+Apple Calendar claro/oscuro, Acrylic (cristal simulado), Dock flotante, Clásico XP,
+Rosé Pine y Outlook claro/oscuro. Original conserva su distribución y colores;
+se mantienen las cinco vistas y los ajustes guardados en todas las familias.
+Google coloca Hoy/flechas a la izquierda del título, sobre las pestañas, y usa
+agenda con columna horaria. Apple sitúa el selector segmentado sobre el título,
+con navegación a su derecha, fechas circulares y eventos agrupados.
+Acrylic separa título centrado, controles flotantes y superficies por capas:
+simula cristal mediante GDI, sin desenfoque nativo. Dock usa navegación centrada,
+selector flotante, fechas en teselas y eventos en tarjetas. Clásico XP combina
+Tahoma, barra azul, botones enmarcados, pestañas con relieve y agenda con líneas.
+Rosé Pine usa Consolas, título asimétrico, guía de acento y agenda en dos columnas.
+Outlook coloca la cinta de vistas sobre Hoy/flechas y el título, con cuadrícula
+y tarjetas de reuniones con columna horaria. Las variantes clara/oscura comparten
+la distribución de su familia. Son adaptaciones visuales, no réplicas exactas
+ni conexiones nuevas de cuentas.
+El tiempo de hoy, la fecha y la hora comparten la misma fila, de izquierda a derecha.
+Hora, fecha y tiempo tienen tamaños independientes; el panel reserva espacio
+para evitar solapamientos y conservar el estilo de los temas.
+Color de la hora y Color de la fecha admiten <code>auto</code> o <code>#RRGGBB</code>, por separado.
+En automático siguen el acento y el texto del tema, respectivamente. Los colores
+personalizados adaptan su contraste sin sobrescribir el valor guardado.
+Formato de la fecha permite elegir su contenido y orden, por ejemplo
+<code>dddd, d 'de' MMMM 'de' yyyy</code>, <code>dd/MM/yyyy</code> o <code>'Hoy: 'dddd d</code>.
+El periodo consultado se muestra aparte, sin cambiar la fecha actual.
+En Tiempo meteorológico configura las coordenadas, unidades, intervalo,
+fuente, tamaño y color (<code>auto</code> o <code>#RRGGBB</code>, con contraste adaptado al tema).
+Pasa el ratón para ver los detalles; pulsa para actualizar si está desbloqueado.
+Un asterisco avisa de fallo o datos antiguos; se conserva la última lectura
+válida en memoria para esas coordenadas y unidades.</p>
+<h3>Acceso a la red</h3>
+<p>Desactivado por defecto, incluidas las coordenadas meteorológicas vacías.
+Al configurar suscripciones, se envían peticiones
+HTTPS a sus enlaces, incluidos los tokens privados que contengan. Un código
+INE válido sin enlace alternativo genera tres peticiones a festivos.io por
+actualización: año anterior, actual y siguiente. El código y el año se envían
+a ese servicio y revelan la ubicación aproximada. Se consulta al cargar,
+guardar ajustes, pulsar actualizar y cada 15 minutos por defecto (mínimo 5).
+Se usa detección automática de proxy, sin cookies ni autenticación, con el
+agente <code>desktop-calendar/1.0</code>. Cada respuesta admite hasta 8 MiB de texto
+iCalendar, que solo se analiza para mostrarlo y nunca se ejecuta.
+Con el tiempo activado y ambas coordenadas válidas se consulta por HTTPS
+<code>api.open-meteo.com/v1/forecast</code>. Se envían las coordenadas redondeadas a tres
+decimales, unidades y variables solicitadas; el servicio también recibe la IP.
+El nombre del lugar y los calendarios no se envían a Open-Meteo.
+La consulta es independiente: al cargar, guardar ajustes, cada 10 minutos por
+defecto (5–60), al minuto si falla, al pulsar el tiempo o actualizar, al reanudar
+el equipo y al cambiar la hora o el día local. Respuestas JSON de hasta 64 KiB,
+con la misma política WinHTTP anterior. Datos de Open-Meteo bajo CC BY 4.0.
+Vacía los enlaces y el código municipal, y desactiva el tiempo o vacía una de
+sus coordenadas para detener todas las consultas posteriores.</p>
+]]></content>
+        <author>
+            <name>SharkIT-sys</name>
+            <uri>https://github.com/SharkIT-sys</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Smooth Scroll for Win32 1.0.5]]></title>
         <id>https://windhawk.net/mods/smooth-scroll-win32#0d54cccb08a7a52f4b2758f270dba59ddd3ea3d4</id>
@@ -702,41 +895,6 @@ itself stays.</li>
         <author>
             <name>akiyorm</name>
             <uri>https://github.com/akiyorm</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7 Classic AutoPlay Dialog Restorer 1.2.0]]></title>
-        <id>https://windhawk.net/mods/win7-classic-autoplay-restorer#3d190477b9894acb084f4d0a5dc0f2563713d017</id>
-        <link href="https://windhawk.net/mods/win7-classic-autoplay-restorer"/>
-        <updated>2026-12-03T14:03:15.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed a graphic defect where the system drive (C:) icon was incorrectly replaced by a generic disk icon (https://github.com/ramensoftware/windhawk-mods/issues/8246)</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Keyboard Wheel 1.4.0]]></title>
-        <id>https://windhawk.net/mods/keyboard-wheel#deac6fcad438960cadf3987e7b932f508400f5ab</id>
-        <link href="https://windhawk.net/mods/keyboard-wheel"/>
-        <updated>2026-12-03T09:03:27.000Z</updated>
-        <content type="html"><![CDATA[<h1>Keyboard Wheel</h1>
-<p>Use Alt + Arrow keys for continuous scrolling.</p>
-<ul>
-<li>Alt + Up: Scroll up.</li>
-<li>Alt + Down: Scroll down.</li>
-<li>Alt + Left: Scroll left.</li>
-<li>Alt + Right: Scroll right.</li>
-</ul>
-<p>Hold an arrow key to scroll continuously.
-Release Alt or the arrow key to start automatic deceleration.</p>
-]]></content>
-        <author>
-            <name>rockinggreninja-bot</name>
-            <uri>https://github.com/rockinggreninja-bot</uri>
         </author>
     </entry>
 </feed>

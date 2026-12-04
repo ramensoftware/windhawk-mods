@@ -2265,7 +2265,7 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 14.3,
-        "updated": 1796025828000,
+        "updated": 1796371339000,
         "users": 143
       },
       "metadata": {
@@ -2282,7 +2282,7 @@
         ],
         "license": "MIT",
         "name": "Chrome Acrylic Titlebar",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "chrome-clear-on-exit-keep-sites": {
@@ -5062,6 +5062,31 @@
         ],
         "name": "Desktop Audio Visualizer",
         "version": "1.0.0"
+      }
+    },
+    "desktop-calendar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796371333000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796371333000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "SharkIT-sys",
+        "compilerOptions": "-lgdi32 -luser32 -lwinhttp -lshell32",
+        "description": "Calendars and events on your desktop",
+        "github": "https://github.com/SharkIT-sys",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Desktop Calendar",
+        "version": "1.0"
       }
     },
     "desktop-clock-weather": {

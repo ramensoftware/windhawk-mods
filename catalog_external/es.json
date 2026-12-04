@@ -304,39 +304,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f3530cda755555d0b5ed061966a24d6fa4101ee1/mods/command-palette-logo.wh.cpp"
       }
     },
-    "desktop-calendar": {
-      "details": {
-        "defaultSorting": 10,
-        "published": 1796017839748,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1796184515090,
-        "users": 1
-      },
-      "metadata": {
-        "author": "SharkIT-sys",
-        "compilerOptions": "-lgdi32 -luser32 -lwinhttp -lshell32",
-        "description": "Calendarios y eventos en tu escritorio",
-        "github": "https://github.com/SharkIT-sys",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Calendario de escritorio",
-        "version": "1.0"
-      },
-      "metadataEnglish": {
-        "description": "Calendars and events on your desktop",
-        "name": "Desktop Calendar"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8095",
-      "source": {
-        "sha256": "557ec195aee0076381e21cfb0cce78ca4f1c17bf66d9338c5411c150b458bc79",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a550d3fb720d6ed7bca7b63d3ed42da64c018215/mods/desktop-calendar.wh.cpp"
-      }
-    },
     "desktop-column-anchor": {
       "details": {
         "defaultSorting": 0,
