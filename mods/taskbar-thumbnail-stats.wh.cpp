@@ -2270,6 +2270,15 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
     UpdateThumbnailWidth(*state, element, *settings);
 }
 
+// Makes the next tick come almost at once (it's the timer that updates the
+// view, outside of any XAML event in progress).
+void ScheduleQuickUpdate(ViewState& state) {
+    if (state.timer && state.timerInterval != 30) {
+        state.timer.Interval(std::chrono::milliseconds(30));
+        state.timerInterval = 30;
+    }
+}
+
 void StartTimer(const std::shared_ptr<ViewState>& state) {
     if (!state->timer) {
         DispatcherTimer timer;
@@ -2280,7 +2289,7 @@ void StartTimer(const std::shared_ptr<ViewState>& state) {
         std::weak_ptr<ViewState> weakState = state;
         state->tickToken =
             timer.Tick([weakState](auto const& sender, auto&&) {
-                // No exception may escape into XAML: it would crash explorer.
+                // Errors of the mod's own XAML calls are logged, not propagated.
                 try {
                     auto s = weakState.lock();
                     if (!s || !s->element.get() || g_unloading) {
@@ -2304,7 +2313,10 @@ void StartTimer(const std::shared_ptr<ViewState>& state) {
         state->timer = timer;
     }
 
-    UpdateView(state);
+    // The first update is done by the timer, right after the XAML event in
+    // progress (Loaded, template applied): Taskbar.View.dll is only queried
+    // from the timer, never in the middle of a XAML change.
+    ScheduleQuickUpdate(*state);
 
     if (!state->timerRunning) {
         state->timer.Start();
@@ -2485,7 +2497,10 @@ void SetupThumbnailView(FrameworkElement element) {
                     }
                     s->lastWindow = nullptr;
                     s->watchUntilTick = GetTickCount64() + 2000;
-                    UpdateView(s);
+                    // Update at the next tick, after XAML has finished the
+                    // change: Taskbar.View.dll can throw (an MSVC exception
+                    // the mod can't catch) if queried in the middle of it.
+                    ScheduleQuickUpdate(*s);
                 } catch (...) {
                     HRESULT hr = winrt::to_hresult();
                     Wh_Log(L"DataContextChanged error %08X", hr);
@@ -2496,7 +2511,7 @@ void SetupThumbnailView(FrameworkElement element) {
         // the next tick. Cheap while shown: only checked while hidden.
         state->layoutUpdatedToken =
             element.LayoutUpdated([weakState](auto&&, auto&&) {
-                // No exception may escape into XAML: it would crash explorer.
+                // Errors of the mod's own XAML calls are logged, not propagated.
                 try {
                     auto s = weakState.lock();
                     if (!s || g_unloading || s->wasShown || !s->timerRunning) {
@@ -2506,7 +2521,9 @@ void SetupThumbnailView(FrameworkElement element) {
                     if (!element || !IsElementShown(element)) {
                         return;
                     }
-                    UpdateView(s);
+                    // Not synchronously, for the same reason as in
+                    // DataContextChanged: let the layout pass finish first.
+                    ScheduleQuickUpdate(*s);
                 } catch (...) {
                     HRESULT hr = winrt::to_hresult();
                     Wh_Log(L"LayoutUpdated error %08X", hr);
