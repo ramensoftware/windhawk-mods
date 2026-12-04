@@ -325,10 +325,11 @@ void PublishDeviceOptions(const std::vector<DeviceInfo>& devices) {
     }
 
     int count = 0;
-    for (const auto& device : devices) {
+        for (const auto& device : devices) {
         // The ID is the stored value, the name is only the label.
-        SetDynamicSelectOption(kDeviceSettingPath, device.id.c_str(),
-                               device.name.c_str());
+        PCWSTR label =
+            device.name.empty() ? device.id.c_str() : device.name.c_str();
+        SetDynamicSelectOption(kDeviceSettingPath, device.id.c_str(), label);
 
         WCHAR key[32];
         swprintf_s(key, L"PublishedDevice%d", count++);
