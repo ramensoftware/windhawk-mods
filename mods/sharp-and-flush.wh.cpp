@@ -104,7 +104,6 @@ Turn either part off in the settings for the Windows 11 look.
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
-#include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -1495,9 +1494,26 @@ struct ThreadState {
 };
 thread_local ThreadState* t_state;
 
+// When a thread started (0: ended). Thread IDs are reused: an ID with
+// another start time is another thread.
+ULONGLONG ThreadStartTime(DWORD tid) {
+    ULONGLONG start = 0;
+    if (HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid)) {
+        DWORD code = 0;
+        FILETIME created, exited, kernel, user;
+        if (GetExitCodeThread(thread, &code) && code == STILL_ACTIVE &&
+            GetThreadTimes(thread, &created, &exited, &kernel, &user)) {
+            start = ((ULONGLONG)created.dwHighDateTime << 32) | created.dwLowDateTime;
+        }
+        CloseHandle(thread);
+    }
+    return start;
+}
+
 // Threads with a state, each with a window it's reached through.
 struct ThreadRecord {
     DWORD tid;
+    ULONGLONG start;
     HWND window;
 };
 SRWLOCK g_threadsLock = SRWLOCK_INIT;
@@ -1534,10 +1550,13 @@ ThreadState* GetThreadState() {
     if (!window) {
         return nullptr;
     }
+    ULONGLONG start = ThreadStartTime(tid);
     AcquireSRWLockExclusive(&g_threadsLock);
     if (!g_unloading) {
+        // Threads that ended (File Explorer windows closed) are dropped.
+        std::erase_if(g_threads, [](ThreadRecord const& r) { return ThreadStartTime(r.tid) != r.start; });
         t_state = new ThreadState();
-        g_threads.push_back({tid, window});
+        g_threads.push_back({tid, start, window});
     }
     ReleaseSRWLockExclusive(&g_threadsLock);
     return t_state;
@@ -1772,9 +1791,12 @@ using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
 DwmSetWindowAttribute_t DwmSetWindowAttribute_Original;
 DwmSetWindowAttribute_t g_dwmSetWindowAttribute;  // the real one (unhooked at unload)
 
+// A popup that asked before the mod loaded: what it asked can't be read back.
+constexpr DWORD kCornerNotSeen = 0xFFFFFFFF;
+
 struct WindowCorner {
     HWND window;
-    DWORD requested;  // the window's own preference
+    DWORD requested;  // the window's own preference (kCornerNotSeen: before the mod)
     bool squared;     // this mod's square one is set
 };
 SRWLOCK g_cornerLock = SRWLOCK_INIT;
@@ -1788,7 +1810,7 @@ WindowCorner& CornerRecord(HWND h) {
         }
     }
     std::erase_if(g_corners, [](WindowCorner const& c) { return !IsWindow(c.window); });
-    g_corners.push_back({h, DWMWCP_DEFAULT, false});
+    g_corners.push_back({h, kCornerNotSeen, false});
     return g_corners.back();
 }
 
@@ -1810,8 +1832,8 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND h, DWORD attribute, LPCVOID value
     return DwmSetWindowAttribute_Original(h, attribute, value, size);
 }
 
-// A popup that asked before the mod loaded: its own request is taken to be
-// Windows' default.
+// A popup that asked before the mod loaded: it's put back round (all these
+// shell popups are; the default can be square for borderless ones).
 void SquareWindow(HWND h) {
     if (!DwmSetWindowAttribute_Original || !ShouldSquare(h)) {
         return;
@@ -1836,7 +1858,8 @@ void UpdateWindowCorners(DwmSetWindowAttribute_t set, bool restore) {
         bool square = !restore && ShouldSquare(c.window);
         if (square != c.squared) {
             c.squared = square;
-            changes.push_back({c.window, square ? (DWORD)DWMWCP_DONOTROUND : c.requested});
+            DWORD own = c.requested == kCornerNotSeen ? (DWORD)DWMWCP_ROUND : c.requested;
+            changes.push_back({c.window, square ? (DWORD)DWMWCP_DONOTROUND : own});
         }
     }
     if (restore) {
@@ -1940,13 +1963,22 @@ struct SavedValue {
 thread_local bool t_winuiSquared;
 thread_local SavedValue* t_winuiOriginal;
 SRWLOCK g_winuiLock = SRWLOCK_INIT;
-std::vector<DWORD> g_winuiThreads;  // threads squared
+struct WinUIThread {
+    DWORD tid;
+    ULONGLONG start;  // a reused ID is another thread, not squared yet
+};
+std::vector<WinUIThread> g_winuiThreads;  // threads squared
 
 bool IsWinUIThreadSquared(DWORD tid) {
+    ULONGLONG start = 0;
     AcquireSRWLockShared(&g_winuiLock);
-    bool found = std::find(g_winuiThreads.begin(), g_winuiThreads.end(), tid) != g_winuiThreads.end();
+    for (auto const& t : g_winuiThreads) {
+        if (t.tid == tid) {
+            start = t.start;
+        }
+    }
     ReleaseSRWLockShared(&g_winuiLock);
-    return found;
+    return start && start == ThreadStartTime(tid);
 }
 
 bool IsWinUIWindowClass(PCWSTR cls) {
@@ -1974,8 +2006,12 @@ void SquareWinUIMenus() {
             resources.Insert(key, border.GetValue(mux::Controls::Border::CornerRadiusProperty()));
             t_winuiOriginal = new SavedValue{original};
             t_winuiSquared = true;
+            DWORD tid = GetCurrentThreadId();
+            ULONGLONG start = ThreadStartTime(tid);
             AcquireSRWLockExclusive(&g_winuiLock);
-            g_winuiThreads.push_back(GetCurrentThreadId());
+            std::erase_if(g_winuiThreads,
+                          [tid](WinUIThread const& t) { return t.tid == tid || ThreadStartTime(t.tid) != t.start; });
+            g_winuiThreads.push_back({tid, start});
             ReleaseSRWLockExclusive(&g_winuiLock);
             Wh_Log(L"Desktop and File Explorer menus square (thread %u)", GetCurrentThreadId());
         }
@@ -2003,7 +2039,7 @@ void RestoreWinUIMenus() {
     t_winuiOriginal = nullptr;
     t_winuiSquared = false;
     AcquireSRWLockExclusive(&g_winuiLock);
-    std::erase(g_winuiThreads, GetCurrentThreadId());
+    std::erase_if(g_winuiThreads, [tid = GetCurrentThreadId()](WinUIThread const& t) { return t.tid == tid; });
     ReleaseSRWLockExclusive(&g_winuiLock);
 }
 
@@ -2623,7 +2659,25 @@ HMODULE TrayModule() {
     return view && hasTray ? view : nullptr;
 }
 
-bool HookTaskbarView(HMODULE module) {
+// The tray's symbols: SystemTray.dll, or Taskbar.View.dll before 2604.
+#define TRAY_SYMBOL_HOOKS \
+        { \
+            {LR"(public: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::Show(struct tagPOINT,enum winrt::WindowsUdk::UI::Shell::InputDeviceKind))"}, \
+            &OverflowXamlIslandManager_Show_Original, \
+            OverflowXamlIslandManager_Show_Hook, \
+            true, \
+        }, \
+        { \
+            {LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IUIElement<struct winrt::SystemTray::NotificationAreaOverflow>::Measure(struct winrt::Windows::Foundation::Size const &)const )"}, \
+            &NotificationAreaOverflow_Measure_Original, \
+            NotificationAreaOverflow_Measure_Hook, \
+            true, \
+        },
+
+// Taskbar.View.dll, ExplorerExtensions.dll. withTray: the tray is in it too
+// (before 2604), and its symbols go in the same batch: each further
+// HookSymbols call on a module throws away Windhawk's symbol cache for it.
+bool HookTaskbarView(HMODULE module, bool withTray) {
     // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {
@@ -2644,26 +2698,14 @@ bool HookTaskbarView(HMODULE module) {
             FlyoutFrame_UpdateFlyoutPosition_Hook,
             true,  // XAML thumbnails, from late Windows 11 24H2
         },
+        TRAY_SYMBOL_HOOKS  // last two: left out when the tray is elsewhere
     };
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks) - (withTray ? 0 : 2));
 }
 
 bool HookTray(HMODULE module) {
     // SystemTray.dll, Taskbar.View.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {LR"(public: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::Show(struct tagPOINT,enum winrt::WindowsUdk::UI::Shell::InputDeviceKind))"},
-            &OverflowXamlIslandManager_Show_Original,
-            OverflowXamlIslandManager_Show_Hook,
-            true,
-        },
-        {
-            {LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IUIElement<struct winrt::SystemTray::NotificationAreaOverflow>::Measure(struct winrt::Windows::Foundation::Size const &)const )"},
-            &NotificationAreaOverflow_Measure_Original,
-            NotificationAreaOverflow_Measure_Hook,
-            true,
-        },
-    };
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {TRAY_SYMBOL_HOOKS};
     return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
 }
 
@@ -2729,14 +2771,22 @@ void HookLoadedModules(bool applyNow) {
     bool hooked = false;
     if (!g_unloading) {
         if (g_role == Role::Explorer) {
-            if (HMODULE module = g_taskbarViewHooked ? nullptr : TaskbarViewModule()) {
+            HMODULE view = g_taskbarViewHooked ? nullptr : TaskbarViewModule();
+            HMODULE tray = g_trayHooked ? nullptr : TrayModule();
+            if (view) {
+                bool withTray = tray == view;
                 g_taskbarViewHooked = true;
+                g_trayHooked = g_trayHooked || withTray;
                 Wh_Log(L"Taskbar symbols...");
-                bool ok = HookTaskbarView(module);
+                bool ok = HookTaskbarView(view, withTray);
                 hooked |= ok;
                 Wh_Log(L"Taskbar hooks %s", ok ? L"set" : L"failed");
+                if (withTray) {
+                    Wh_Log(L"Tray hooks %s (in Taskbar.View.dll)", ok ? L"set" : L"failed");
+                    tray = nullptr;
+                }
             }
-            if (HMODULE module = g_trayHooked ? nullptr : TrayModule()) {
+            if (HMODULE module = tray) {
                 g_trayHooked = true;
                 Wh_Log(L"Tray symbols...");
                 bool ok = HookTray(module);
