@@ -2,7 +2,7 @@
 // @id              taskbar-thumbnail-stats
 // @name            Taskbar Thumbnail Stats
 // @description     Shows RAM, CPU and version of the program on the Windows 11 taskbar thumbnails
-// @version         1.9
+// @version         1.9.1
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @license         GPL-3.0
@@ -1461,24 +1461,30 @@ Controls::Grid FindRootGrid(FrameworkElement element) {
 
 // True if the element is actually on screen (not collapsed, not in a hidden
 // flyout).
+// Never throws: the view may be in the middle of being torn down (e.g. when
+// windows close), and some XAML calls then fail.
 bool IsElementShown(FrameworkElement const& element) {
-    if (!element.IsLoaded() || element.ActualWidth() <= 0 ||
-        element.ActualHeight() <= 0) {
+    try {
+        if (!element.IsLoaded() || element.ActualWidth() <= 0 ||
+            element.ActualHeight() <= 0) {
+            return false;
+        }
+
+        DependencyObject current = element;
+        for (int i = 0; i < 64 && current; i++) {
+            if (auto uiElement = current.try_as<UIElement>()) {
+                if (uiElement.Visibility() == Visibility::Collapsed ||
+                    uiElement.Opacity() <= 0) {
+                    return false;
+                }
+            }
+            current = Media::VisualTreeHelper::GetParent(current);
+        }
+
+        return true;
+    } catch (...) {
         return false;
     }
-
-    DependencyObject current = element;
-    for (int i = 0; i < 64 && current; i++) {
-        if (auto uiElement = current.try_as<UIElement>()) {
-            if (uiElement.Visibility() == Visibility::Collapsed ||
-                uiElement.Opacity() <= 0) {
-                return false;
-            }
-        }
-        current = Media::VisualTreeHelper::GetParent(current);
-    }
-
-    return true;
 }
 
 void ApplyStyle(ViewState& state, const Settings& settings) {
@@ -2087,11 +2093,11 @@ bool InjectStats(ViewState& state) {
         });
     state.tappedToken = border.Tapped(
         [weakElement](auto&&, Input::TappedRoutedEventArgs const& args) {
-            args.Handled(true);
-            if (g_unloading) {
-                return;
-            }
             try {
+                args.Handled(true);
+                if (g_unloading) {
+                    return;
+                }
                 if (auto element = weakElement.get()) {
                     if (HWND hWnd = GetWindowFromThumbnailView(element)) {
                         RequestLaunch(hWnd);
@@ -2274,24 +2280,25 @@ void StartTimer(const std::shared_ptr<ViewState>& state) {
         std::weak_ptr<ViewState> weakState = state;
         state->tickToken =
             timer.Tick([weakState](auto const& sender, auto&&) {
-                auto s = weakState.lock();
-                if (!s || !s->element.get() || g_unloading) {
-                    // The view is gone: a running timer would keep calling
-                    // into this mod forever, stop it.
-                    if (s) {
-                        ReleaseTimer(*s);
-                    } else if (auto timer =
-                                   sender.template try_as<DispatcherTimer>()) {
-                        timer.Stop();
-                    }
-                    return;
-                }
-
+                // No exception may escape into XAML: it would crash explorer.
                 try {
+                    auto s = weakState.lock();
+                    if (!s || !s->element.get() || g_unloading) {
+                        // The view is gone: a running timer would keep
+                        // calling into this mod forever, stop it.
+                        if (s) {
+                            ReleaseTimer(*s);
+                        } else if (auto timer = sender.template try_as<
+                                                DispatcherTimer>()) {
+                            timer.Stop();
+                        }
+                        return;
+                    }
+
                     UpdateView(s);
                 } catch (...) {
                     HRESULT hr = winrt::to_hresult();
-                    Wh_Log(L"UpdateView error %08X", hr);
+                    Wh_Log(L"Tick error %08X", hr);
                 }
             });
         state->timer = timer;
@@ -2471,15 +2478,17 @@ void SetupThumbnailView(FrameworkElement element) {
         // at the next tick.
         state->dataContextChangedToken =
             element.DataContextChanged([weakState](auto&&, auto&&) {
-                auto s = weakState.lock();
-                if (!s || g_unloading) {
-                    return;
-                }
-                s->lastWindow = nullptr;
-                s->watchUntilTick = GetTickCount64() + 2000;
                 try {
+                    auto s = weakState.lock();
+                    if (!s || g_unloading) {
+                        return;
+                    }
+                    s->lastWindow = nullptr;
+                    s->watchUntilTick = GetTickCount64() + 2000;
                     UpdateView(s);
                 } catch (...) {
+                    HRESULT hr = winrt::to_hresult();
+                    Wh_Log(L"DataContextChanged error %08X", hr);
                 }
             });
         // A hidden view becoming visible (e.g. at the end of a thumbnail
@@ -2487,25 +2496,33 @@ void SetupThumbnailView(FrameworkElement element) {
         // the next tick. Cheap while shown: only checked while hidden.
         state->layoutUpdatedToken =
             element.LayoutUpdated([weakState](auto&&, auto&&) {
-                auto s = weakState.lock();
-                if (!s || g_unloading || s->wasShown || !s->timerRunning) {
-                    return;
-                }
-                auto element = s->element.get();
-                if (!element || !IsElementShown(element)) {
-                    return;
-                }
+                // No exception may escape into XAML: it would crash explorer.
                 try {
+                    auto s = weakState.lock();
+                    if (!s || g_unloading || s->wasShown || !s->timerRunning) {
+                        return;
+                    }
+                    auto element = s->element.get();
+                    if (!element || !IsElementShown(element)) {
+                        return;
+                    }
                     UpdateView(s);
                 } catch (...) {
+                    HRESULT hr = winrt::to_hresult();
+                    Wh_Log(L"LayoutUpdated error %08X", hr);
                 }
             });
         state->unloadedToken = element.Unloaded([weakState](auto&&, auto&&) {
             // Release (not just stop) the timer: a stopped timer never ticks,
             // so it could never notice that the view was destroyed. It's
             // created again on the next Loaded event.
-            if (auto s = weakState.lock()) {
-                ReleaseTimer(*s);
+            try {
+                if (auto s = weakState.lock()) {
+                    ReleaseTimer(*s);
+                }
+            } catch (...) {
+                HRESULT hr = winrt::to_hresult();
+                Wh_Log(L"Unloaded error %08X", hr);
             }
         });
     }
