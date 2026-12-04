@@ -95,7 +95,7 @@ A look at what it does. There are many more layouts, modes and settings than we 
 
 - Synced lyrics for the song playing, from [LRCLIB](https://lrclib.net) (a free lyrics site): the line being sung, in the player or as a part of its own anywhere on the taskbar. Each new line rolls up into place, and a long one scrolls. Its font, size and color are yours to set, and it can sit anywhere among the player's parts.
 - In the mini player: a lyrics button on every layout, with the lyrics beside the player or under it. Click a line to jump to it.
-- Off until you want it: turn on **Show lyrics** on the Lyrics page, or press the lyrics button in the mini player. Only then does the mod go online, and only the song's title, artist and length are sent. Turn off **Get lyrics from LRCLIB** to keep it offline.
+- Off until you want it: turn on **Show lyrics** on the Lyrics page, or press the lyrics button in the mini player. Only then does the mod go online, and only the song's title and artist are sent (in a browser, the tab's media title), in up to three lookups per song. Turn off **Get lyrics from LRCLIB** to keep it offline.
 - Not every song has lyrics; the part hides when there are none.
 
 ### Placement and layout
@@ -1313,7 +1313,7 @@ Special thanks to our [testers community](https://discord.gg/vdSrFVMY6J). We wou
       $description: Left-to-right position among the player's containers (album art, info, lyrics, buttons, visualizer). Lower numbers appear further to the left. 0 puts the lyrics right after the info.
     - lyricsOnline: true
       $name: Get lyrics from LRCLIB
-      $description: Looks up the song's lyrics on lrclib.net, a free lyrics site, only while lyrics are shown (the lyrics part or the mini player's lyrics button). The song's title, artist and length are sent there; nothing else. Off, the mod never goes online for lyrics.
+      $description: Looks up the song's lyrics on lrclib.net, a free lyrics site, only while lyrics are shown (the lyrics part or the mini player's lyrics button). Only the song's title and artist are sent there (in a browser, the tab's media title), in up to three lookups per song; nothing else. Off, the mod never goes online for lyrics.
     - lyricsHideWhenNone: true
       #! $showIf: {lyricsEnabled: true}
       $name: Hide when there are no lyrics
@@ -1418,7 +1418,7 @@ Special thanks to our [testers community](https://discord.gg/vdSrFVMY6J). We wou
       - "off":   "Disable hover effect"
     $name: Lyrics
   - NativeWidgetsSetting:
-    - hideNativeWidgetsButton: true
+    - hideNativeWidgetsButton: false
       $name: Hide the weather widget (Windows' Widgets button)
       $description: "Shrinks the real Windows Widgets/Weather taskbar button to nothing and disables it (no click, no hover, no tooltip) instead of putting player content inside it — frees up that spot for the main player's own position setting to use."
     - hideNativeWidgetsScope: "both"
@@ -1457,7 +1457,7 @@ Special thanks to our [testers community](https://discord.gg/vdSrFVMY6J). We wou
     - hideShowDesktop: false
       $name: Hide Show desktop
       $description: The thin strip at the far right.
-    - clockHideYear: true
+    - clockHideYear: false
       $name: Hide the year on the clock
       $description: The date on the taskbar clock without the year (15/11/2026 shows as 15/11). Windows' own date format stays as it is everywhere else.
     $name: Windows buttons
@@ -3433,7 +3433,7 @@ struct ModSettings {
     std::wstring artistLineContent    = L"artist";  // artist | album | album_if_no_art
     std::wstring titleFormat          = L"";        // "%title% · %album%"; empty = plain title
     std::wstring artistFormat         = L"";        // empty = artistLineContent
-    bool         hideNativeWidgetsButton = true;
+    bool         hideNativeWidgetsButton = false;
     WidgetsHideScope hideNativeWidgetsScope = WidgetsHideScope::Both;
     bool         showWidgetsWhenIdle  = false;
     bool         hideStartButton      = false;
@@ -3444,7 +3444,7 @@ struct ModSettings {
     bool         hideLanguageButton   = false;
     bool         hideClock            = false;
     bool         hideShowDesktop      = false;
-    bool         clockHideYear        = true;
+    bool         clockHideYear        = false;
     int          infoOrder            = 2;
     bool         infoDetached             = false;
     PlayerPosition infoDetachedPosition     = PlayerPosition::TaskbarLeftEdge;
@@ -10558,8 +10558,9 @@ static double CurrentPlaybackRatio() {
 }
 
 // ---- Lyrics, from LRCLIB (lrclib.net), only with "Get lyrics from LRCLIB"
-// on. One lookup per song (cached): its title, artist and length go out,
-// nothing else. Synced lyrics come as LRC, "[mm:ss.xx] line".
+// on. Up to three lookups per song (cached): its title and artist go out,
+// nothing else (the length only picks among the answers, here). Synced lyrics
+// come as LRC, "[mm:ss.xx] line".
 struct LyricLine { int ms; std::wstring text; };
 enum class LyricsStatus { None, Loading, Synced, Plain, Instrumental, NotFound };
 struct LrclibHit { double duration = -1; bool instrumental = false; std::string synced, plain, track, artist; };
@@ -10694,12 +10695,13 @@ struct LrclibJson {
         }
         return false;
     }
-    bool Skip() {
+    bool Skip(int depth = 0) {
         Ws();
         if (i >= s.size()) return false;
         const char c = s[i];
         if (c == '"') return Str(nullptr);
         if (c == '{' || c == '[') {
+            if (depth >= 32) return false;   // an answer of nothing but "[[[[" would overflow the stack
             const char close = c == '{' ? '}' : ']';
             i++;
             Ws();
@@ -10712,7 +10714,7 @@ struct LrclibJson {
                     if (i >= s.size() || s[i] != ':') return false;
                     i++;
                 }
-                if (!Skip()) return false;
+                if (!Skip(depth + 1)) return false;
                 Ws();
                 if (i >= s.size()) return false;
                 if (s[i] == ',') { i++; continue; }
@@ -10879,7 +10881,7 @@ static bool LyricsSameSong(const LrclibHit& h, const std::wstring& title, const 
 }
 
 // false: no answer from LRCLIB at all (nothing to cache).
-static bool FetchLyrics(const std::wstring& title, const std::wstring& artistIn, double songSec, LyricsState& out) {
+static bool FetchLyrics(const std::wstring& title, const std::wstring& artistIn, double songSec, int gen, LyricsState& out) {
     std::wstring artist = artistIn;
     if (artist.size() > 8 && artist.compare(artist.size() - 8, 8, L" - Topic") == 0) artist.resize(artist.size() - 8);
     const std::wstring clean = LyricsCleanTitle(title);
@@ -10891,7 +10893,8 @@ static bool FetchLyrics(const std::wstring& title, const std::wstring& artistIn,
     tries.push_back({ clean, L"", artist });   // the title alone, still by our artist
     bool answered = false;
     for (const auto& [track, by, mustBy] : tries) {
-        if (track.empty() || g_unloading) continue;
+        if (g_unloading || gen != g_lyricsGen || !LyricsWanted()) break;   // off, or another song, since the wait began
+        if (track.empty()) continue;
         std::wstring path = L"/api/search?track_name=" + LyricsUrlEncode(track);
         if (!by.empty()) path += L"&artist_name=" + LyricsUrlEncode(by);
         std::string body;
@@ -10950,7 +10953,7 @@ static void UpdateLyricsSong() {
         }
     }
     g_needsUiUpdate = true;
-    if (key.empty()) return;
+    if (key.empty()) { ++g_lyricsGen; return; }   // lyrics off or nothing playing: a lookup still waiting is dropped
     {
         std::lock_guard<std::mutex> lk(g_lyricsMtx);
         if (g_lyrics.status != LyricsStatus::Loading) return;
@@ -10958,14 +10961,14 @@ static void UpdateLyricsSong() {
     const int gen = ++g_lyricsGen;
     SpawnTrackedWorker([key, title, artist, gen]() {
         // A burst of song changes asks once, and the new length has come in.
-        if (!SleepUnlessUnloading(500) || gen != g_lyricsGen) return;
+        if (!SleepUnlessUnloading(500) || gen != g_lyricsGen || !LyricsWanted()) return;
         double songSec = 0;
         {
             std::lock_guard<std::mutex> lk(g_mediaMtx);
             if (g_media.title == title) songSec = (double)g_media.durationTicks / 1e7;
         }
         LyricsState st;
-        const bool answered = FetchLyrics(title, artist, songSec, st);
+        const bool answered = FetchLyrics(title, artist, songSec, gen, st);
         {
             std::lock_guard<std::mutex> lk(g_lyricsMtx);
             st.key = key;
@@ -13324,6 +13327,7 @@ COLD_UNOPTIMIZED static StackPanel BuildButtonsContainer() {
 static winrt::event_token g_miniFlyoutOpenedToken{}, g_miniFlyoutClosingToken{}, g_miniFlyoutClosedToken{};
 [[clang::no_destroy]] static winrt::Windows::UI::Xaml::DispatcherTimer g_miniRevealTimer{nullptr};
 [[clang::no_destroy]] static winrt::Windows::UI::Xaml::DispatcherTimer g_miniClosingTimer{nullptr};
+[[clang::no_destroy]] static winrt::Windows::UI::Xaml::Media::Animation::Storyboard g_miniCloseSb{nullptr};   // the close slide; stopped at unload
 [[clang::no_destroy]] static Controls::Image g_miniPlayerArtRef{nullptr};
 [[clang::no_destroy]] static Border          g_miniPlayerContentBgRef{nullptr};
 static uint64_t g_miniPlayerBgKey = 0;  // track + palette the background was built for
@@ -14800,7 +14804,7 @@ static Grid BuildMiniPlayerIconTray(bool isLight, bool hasMedia) {
                 if (!h || !IsWindow(h)) return;
                 RunFromWindowThread(h, [](void*) {
                     if (g_unloading || g_applyingSettings || !g_vizCurrentlyVisible) return;
-                    StopVizCaptureThread();
+                    StopVizCaptureThreadAsync();   // the join happens on a worker, not on the taskbar's thread
                     StartVizCaptureThread();
                 }, nullptr);
             });
@@ -15238,7 +15242,7 @@ static FrameworkElement BuildMiniLyricsPanel(double height, double fontSize = 18
                     l.Padding({ 0, *boxH * 0.3, 0, *boxH * 0.6 });
                 } else {
                     const bool off = !online;
-                    say(n, off ? SettingsUI::Loc(L"Lyrics come from lrclib.net, a free lyrics site. Only the song's title, artist and length are sent.")
+                    say(n, off ? SettingsUI::Loc(L"Lyrics come from lrclib.net, a free lyrics site. Only the song's title and artist are sent.")
                          : key.empty() ? SettingsUI::Loc(L"Nothing is playing")
                          : status == LyricsStatus::Loading ? SettingsUI::Loc(L"Looking for lyrics...")
                          : status == LyricsStatus::Instrumental ? SettingsUI::Loc(L"Instrumental") + L" \u266A"
@@ -16810,7 +16814,8 @@ static void ShowMiniPlayerFlyout(FrameworkElement const& target) {
                         g_miniPlayerClosingAnimInProgress.store(false);
                     }
                 };
-                sb.Completed([doHide](auto const&, auto const&) { doHide(); });
+                sb.Completed([doHide](auto const&, auto const&) { g_miniCloseSb = nullptr; doHide(); });
+                g_miniCloseSb = sb;   // unload stops it: a stopped storyboard never raises Completed
                 auto closingFallback = DispatcherTimer();
                 g_miniClosingTimer = closingFallback;
                 closingFallback.Interval(winrt::Windows::Foundation::TimeSpan{
@@ -20279,24 +20284,30 @@ static bool LayoutOffsetWithin(FrameworkElement const& el, FrameworkElement cons
 static void RecomputeTrackingGroup(const std::wstring& groupKey);
 // One more look shortly after the parts moved: a move nothing lays out again
 // after (a slide ending, a late size) can't leave them out of place.
+[[clang::no_destroy]] static thread_local std::shared_ptr<OwnTimer> t_settleTimer;   // counted: see OwnTimer
+[[clang::no_destroy]] static thread_local std::set<std::wstring> t_settleKeys;
+// Unload, on the taskbar's thread: the timer and its handler go before the DLL does.
+static void ReleaseSettleTimerOnThread() {
+    try { if (t_settleTimer) t_settleTimer->Stop(); } catch (...) { LOG_IGNORED_EXCEPTION(); }
+    t_settleTimer = nullptr;
+    t_settleKeys.clear();
+}
 static void SettleTrackingGroupSoon(const std::wstring& groupKey) {
-    [[clang::no_destroy]] thread_local std::shared_ptr<OwnTimer> t_timer;   // counted: see OwnTimer
-    thread_local std::set<std::wstring> t_keys;
-    t_keys.insert(groupKey);
+    t_settleKeys.insert(groupKey);
     try {
-        if (!t_timer) {
-            t_timer = std::make_shared<OwnTimer>();
-            t_timer->timer.Interval(std::chrono::milliseconds(450));
-            t_timer->timer.Tick([](auto const&, auto const&) {
-                t_timer->Stop();
-                auto keys = std::move(t_keys);
-                t_keys.clear();
+        if (!t_settleTimer) {
+            t_settleTimer = std::make_shared<OwnTimer>();
+            t_settleTimer->timer.Interval(std::chrono::milliseconds(450));
+            t_settleTimer->timer.Tick([](auto const&, auto const&) {
+                t_settleTimer->Stop();
+                auto keys = std::move(t_settleKeys);
+                t_settleKeys.clear();
                 if (g_unloading) return;
                 for (auto const& k : keys) RecomputeTrackingGroup(k);
             });
         }
-        t_timer->Stop();   // from the start again
-        t_timer->Start();
+        t_settleTimer->Stop();   // from the start again
+        t_settleTimer->Start();
     } catch (...) { LOG_IGNORED_EXCEPTION(); }
 }
 
@@ -20630,6 +20641,31 @@ static void ReleaseTrackingGroupsOnThread(HWND hWnd) {
 // Forgets the tracking groups without touching XAML, for a rebuilt tree.
 static void ResetTrackingGroupsForTaskbarReinit() {
     g_trackingGroups->clear();
+}
+
+// For a tree replaced only in part (the tray while the player sits in it, or
+// the player's taskbar while a part sits on another one): a group whose grid is
+// still under its taskbar's live XAML root keeps its LayoutUpdated handler and
+// the anchor's padding unless they are given back first. Groups whose tree is
+// gone are dropped as they are. Groups on another thread are left for their own.
+static void ReleaseLiveTrackingGroups() {
+    for (auto it = g_trackingGroups->begin(); it != g_trackingGroups->end();) {
+        auto& grp = it->second;
+        if (grp.hWnd && IsWindow(grp.hWnd) && GetWindowThreadProcessId(grp.hWnd, nullptr) != GetCurrentThreadId()) { ++it; continue; }
+        bool live = false;
+        try {
+            auto xr = grp.hWnd && IsWindow(grp.hWnd) ? GetTaskbarXamlRoot(grp.hWnd) : nullptr;
+            auto content = xr ? xr.Content() : nullptr;
+            for (winrt::Windows::UI::Xaml::DependencyObject up = grp.targetGrid; content && up; up = VisualTreeHelper::GetParent(up))
+                if (up == content) { live = true; break; }
+        } catch (...) { LOG_IGNORED_EXCEPTION(); }
+        if (live) {
+            try { if (grp.targetGrid) grp.targetGrid.LayoutUpdated(grp.layoutUpdateToken); } catch (...) { LOG_IGNORED_EXCEPTION(); }
+            try { if (grp.anchorElement && grp.hasOriginalMargin) grp.anchorElement.Margin(grp.anchorOriginalMargin); } catch (...) { LOG_IGNORED_EXCEPTION(); }
+            RemoveCornerAnchor(grp.anchorElement, grp.targetGrid);
+        }
+        it = g_trackingGroups->erase(it);
+    }
 }
 
 // SystemTrayFrameGrid is a StackPanel on newer builds (windhawk-mods#5018).
@@ -21816,12 +21852,10 @@ static void PaintWeather(FrameworkElement const& host) {
                     img.Tag(winrt::box_value(winrt::hstring{ w.icon }));
                     img.Source(shared);
                 }
+                // Not loaded yet: the part's own Image says so when it is (BuildWeatherContainer);
+                // a handler on Windows' picture would outlive this DLL.
                 const auto bmp = shared.try_as<BitmapImage>();
                 if (!bmp || bmp.PixelWidth() > 0) { if (glyph) glyph.Visibility(Visibility::Collapsed); }
-                else if (w.icon != shown) {
-                    auto weakGlyph = winrt::make_weak(glyph);
-                    bmp.ImageOpened([weakGlyph](auto const&, auto const&) { if (auto g = weakGlyph.get()) g.Visibility(Visibility::Collapsed); });
-                }
             } else if (!w.icon.empty() && w.icon.rfind(L"http", 0) != 0) {
                 // A local icon file.
                 if (w.icon != shown) {
@@ -21866,6 +21900,7 @@ static FrameworkElement BuildWeatherContainer() {
     Controls::Image img;
     img.Name(L"FluentMedia_WeatherIcon");
     img.Stretch(Stretch::Uniform);
+    img.ImageOpened([weakSun = winrt::make_weak(sun)](auto const&, auto const&) { if (auto g = weakSun.get()) g.Visibility(Visibility::Collapsed); });
     icon.Children().Append(img);
     row.Children().Append(icon);
     StackPanel text;
@@ -22317,7 +22352,7 @@ static bool AnyDetachedWidgetMonitorMismatched() {
 // orientation flip rebuilds the whole tree, and the normal teardown then
 // crashed on dead elements. What was in the old tree died with it.
 static void ForgetInjectedTreeState() {
-    ResetTrackingGroupsForTaskbarReinit();
+    ReleaseLiveTrackingGroups();
     ForgetHiddenWidgetsBookkeeping();
 
     g_playerGrid          = nullptr;
@@ -22614,7 +22649,20 @@ static void ApplyNativeWidgetsHideState(FrameworkElement const& widgetsButton) {
 // (an orientation flip), so the next apply hides the new tree's button.
 // Windows' own Start, Search and Task View buttons the mod has hidden (see
 // EnsureNativeButtonsHidden).
-struct HiddenNativeButton { FrameworkElement el; int kind; };
+// What the button held locally before the mod touched it, to give back exactly
+// that (Windows' own values, or another mod's, are not wiped).
+using NativeLocals = std::array<winrt::Windows::Foundation::IInspectable, 4>;
+static NativeLocals ReadNativeLocals(FrameworkElement const& el) {
+    NativeLocals v;
+    try {
+        v[0] = el.ReadLocalValue(UIElement::OpacityProperty());
+        v[1] = el.ReadLocalValue(FrameworkElement::MaxWidthProperty());
+        v[2] = el.ReadLocalValue(FrameworkElement::MaxHeightProperty());
+        v[3] = el.ReadLocalValue(UIElement::IsHitTestVisibleProperty());
+    } catch (...) { LOG_IGNORED_EXCEPTION(); }
+    return v;
+}
+struct HiddenNativeButton { FrameworkElement el; int kind; NativeLocals locals; };
 [[clang::no_destroy]] static std::optional<std::vector<HiddenNativeButton>> g_hiddenNativeButtons{std::in_place};
 static std::mutex g_hiddenNativeButtonsMtx;   // every taskbar's thread comes through here
 
@@ -22838,23 +22886,33 @@ static bool NativeButtonKindWanted(int kind) {
     return false;
 }
 
-static void SetNativeHiddenLook(FrameworkElement const& el, bool hidden) {
+// Visibility is left alone: a button Windows keeps collapsed stays collapsed, and
+// zero width and height hide the rest. Zero both ways: on a vertical taskbar the
+// buttons stack by height.
+static void SetNativeHiddenLook(FrameworkElement const& el) {
     if (!el) return;
     try {
-        el.Visibility(Visibility::Visible);
-        // Zero both ways: on a vertical taskbar the buttons stack by height.
-        if (hidden) {
-            if (el.Opacity() != 0.0) el.Opacity(0.0);
-            if (el.MaxWidth() != 0.0) el.MaxWidth(0.0);
-            if (el.MaxHeight() != 0.0) el.MaxHeight(0.0);
-            if (el.IsHitTestVisible()) el.IsHitTestVisible(false);
-        } else {
-            el.ClearValue(UIElement::OpacityProperty());
-            el.ClearValue(FrameworkElement::MaxWidthProperty());
-            el.ClearValue(FrameworkElement::MaxHeightProperty());
-            el.ClearValue(UIElement::IsHitTestVisibleProperty());
-        }
+        if (el.Opacity() != 0.0) el.Opacity(0.0);
+        if (el.MaxWidth() != 0.0) el.MaxWidth(0.0);
+        if (el.MaxHeight() != 0.0) el.MaxHeight(0.0);
+        if (el.IsHitTestVisible()) el.IsHitTestVisible(false);
     } catch (...) { LOG_IGNORED_EXCEPTION(); }
+}
+
+static void RestoreNativeLook(HiddenNativeButton const& h) {
+    using winrt::Windows::UI::Xaml::DependencyProperty;
+    if (!h.el) return;
+    const DependencyProperty props[] = { UIElement::OpacityProperty(), FrameworkElement::MaxWidthProperty(),
+                                         FrameworkElement::MaxHeightProperty(), UIElement::IsHitTestVisibleProperty() };
+    for (size_t k = 0; k < 4; k++) {
+        try {
+            const auto& was = h.locals[k];
+            if (was && was != DependencyProperty::UnsetValue()) h.el.SetValue(props[k], was);
+            else h.el.ClearValue(props[k]);
+        } catch (...) {
+            try { h.el.ClearValue(props[k]); } catch (...) { LOG_IGNORED_EXCEPTION(); }
+        }
+    }
 }
 
 // On one taskbar's thread: hides what's wanted there, and shows again what no longer is.
@@ -22900,18 +22958,18 @@ static void ApplyNativeButtonHidingOnThread(void* param) {
             const bool same = std::any_of(present.begin(), present.end(),
                                           [&](auto const& p) { return p.first == el && p.second == hidden[i].kind; });
             if (same && NativeButtonKindWanted(hidden[i].kind)) continue;
-            SetNativeHiddenLook(el, false);
+            RestoreNativeLook(hidden[i]);
             hidden.erase(hidden.begin() + i);
         } catch (...) { LOG_IGNORED_EXCEPTION(); }
     }
     for (auto const& [el, kind] : present) {
         if (!NativeButtonKindWanted(kind)) continue;
-        SetNativeHiddenLook(el, true);   // again each pass: Windows can reset a button
         if (std::none_of(hidden.begin(), hidden.end(), [&](const HiddenNativeButton& h) { return h.el == el; })) {
-            hidden.push_back({ el, kind });
+            hidden.push_back({ el, kind, ReadNativeLocals(el) });   // before the first change
             Wh_Log(L"NativeButtons: hid kind %d (%s \"%s\") on taskbar %p", kind,
                    winrt::get_class_name(el).c_str(), el.Name().c_str(), wnd);
         }
+        SetNativeHiddenLook(el);   // again each pass: Windows can reset a button
     }
     try {
         auto xamlRoot = GetTaskbarXamlRoot(wnd);
@@ -24145,16 +24203,18 @@ static bool HookTaskbarViewDllSymbols(HMODULE h) {
 // Taskbar.View.dll usually isn't loaded yet when the mod starts with Explorer,
 // so LoadLibraryExW is watched and the module is hooked once it loads.
 static std::atomic<bool> g_taskbarViewHooked{false};
+static std::atomic<bool> g_beforeUninit{false};   // set by Wh_ModBeforeUninit: hooking is over
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 static LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
 
 static void HookTaskbarViewNow(HMODULE h, bool afterInit) {
+    if (g_beforeUninit || g_unloading) return;   // Windhawk forbids hooking once the unload has begun
     if (!h || !g_settings.hideNativeWidgetsButton || g_taskbarViewHooked.exchange(true)) return;
     if (!HookTaskbarViewDllSymbols(h)) {
         Wh_Log(L"HookTaskbarViewNow: hooking failed (native Widgets hiding unavailable)");
         return;
     }
-    if (afterInit) Wh_ApplyHookOperations();
+    if (afterInit && !g_beforeUninit) Wh_ApplyHookOperations();
 }
 
 static HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
@@ -25745,7 +25805,7 @@ COLD_UNOPTIMIZED static std::vector<SettingCategory> CollectSettingsForDisplay()
             lyricsCard.title = L"What it shows";
             lyricsCard.rows = {
                 WithDesc(RowBool(L"Get lyrics from LRCLIB", L"MainSettings.LyricsSetting.lyricsOnline"),
-                         L"Looks the song up on lrclib.net, a free lyrics site. Only its title, artist and length are sent."),
+                         L"Looks the song up on lrclib.net, a free lyrics site. Only its title and artist are sent."),
                 WithDesc(RowBool(L"Hide when there are no lyrics", L"MainSettings.LyricsSetting.lyricsHideWhenNone"),
                          L"Gone while nothing plays or the song has no synced lyrics (instrumentals too), and back with the next song that has them. Off, it says why there are none."),
                 WithDesc(RowBool(L"Roll to the next line", L"MainSettings.LyricsSetting.lyricsRoll"),
@@ -25798,8 +25858,8 @@ COLD_UNOPTIMIZED static std::vector<SettingCategory> CollectSettingsForDisplay()
         if (!WindowsWidgetsTurnedOn()) {
             SettingCard notice;
             notice.rows = {
-                WithDesc(RowAction(L"Widgets is turned off in Windows", L"Turn on", L"widgets_on"),
-                         L"The weather comes from Windows' Widgets button. This turns it on and keeps that button hidden, so only this weather shows."),
+                WithDesc(RowAction(L"Widgets is turned off in Windows", L"Open Windows Settings", L"windows_taskbar_settings"),
+                         L"The weather comes from Windows' Widgets button. Turn Widgets on in Windows' taskbar settings, then come back here."),
             };
             widgetCards.push_back(notice);
         }
@@ -27078,10 +27138,10 @@ static constexpr LocRow LOC_TABLE[] = {
     { L"Lyrics width", L"Ширина тексту", L"Ширина текста", L"Breite des Songtexts", L"बोल की चौड़ाई", L"歌词宽度", L"歌詞寬度", L"Ancho de la letra", L"Largeur des paroles", L"Largura da letra", L"Larghezza del testo", L"Szerokość tekstu", L"Söz genişliği", L"歌詞の幅", L"가사 너비" },
     { L"Lyrics timing (ms)", L"Зсув тексту (мс)", L"Сдвиг текста (мс)", L"Songtext-Timing (ms)", L"बोल का समय (ms)", L"歌词时间偏移 (毫秒)", L"歌詞時間偏移 (毫秒)", L"Sincronía de la letra (ms)", L"Décalage des paroles (ms)", L"Sincronia da letra (ms)", L"Sincronia del testo (ms)", L"Przesunięcie tekstu (ms)", L"Söz zamanlaması (ms)", L"歌詞のタイミング (ms)", L"가사 타이밍 (ms)" },
     { L"The line being sung, with the next one under it, placed anywhere. Shows while the song has synced lyrics.", L"Рядок, що звучить, і наступний під ним, будь-де на панелі. Видно, поки в пісні є синхронізований текст.", L"Звучащая строка и следующая под ней, где угодно на панели. Видна, пока у песни есть синхронизированный текст.", L"Die gesungene Zeile, darunter die nächste, frei platzierbar. Sichtbar, solange der Song synchronisierte Texte hat.", L"गाई जा रही पंक्ति, उसके नीचे अगली, कहीं भी। गाने के सिंक बोल होने पर दिखती है।", L"正在唱的一行，下方是下一行，可放在任意位置。歌曲有同步歌词时显示。", L"正在唱的一行，下方是下一行，可放在任意位置。歌曲有同步歌詞時顯示。", L"La línea que suena, con la siguiente debajo, donde quieras. Se ve mientras la canción tenga letra sincronizada.", L"La ligne chantée, la suivante en dessous, où vous voulez. Visible tant que la chanson a des paroles synchronisées.", L"A linha cantada, com a próxima abaixo, onde quiser. Aparece enquanto a música tiver letra sincronizada.", L"La riga cantata, con la successiva sotto, ovunque. Visibile finché la canzone ha il testo sincronizzato.", L"Śpiewana linia, pod nią następna, w dowolnym miejscu. Widoczna, gdy utwór ma zsynchronizowany tekst.", L"Söylenen satır ve altında sonraki, istediğin yerde. Şarkının senkron sözleri varken görünür.", L"歌われている行と、その下に次の行。好きな場所に置けます。同期歌詞がある曲で表示されます。", L"부르는 줄과 그 아래 다음 줄을 원하는 곳에. 동기화된 가사가 있을 때 보입니다." },
-    { L"Looks the song up on lrclib.net, a free lyrics site. Only its title, artist and length are sent.", L"Шукає пісню на lrclib.net, безкоштовному сайті з текстами. Надсилаються лише назва, виконавець і тривалість.", L"Ищет песню на lrclib.net, бесплатном сайте с текстами. Отправляются только название, исполнитель и длительность.", L"Sucht den Song auf lrclib.net, einer freien Songtext-Seite. Nur Titel, Interpret und Länge werden gesendet.", L"गाने को lrclib.net पर खोजता है, एक मुफ़्त बोल साइट। केवल शीर्षक, कलाकार और लंबाई भेजी जाती है।", L"在免费歌词网站 lrclib.net 上查找歌曲。只发送标题、艺术家和时长。", L"在免費歌詞網站 lrclib.net 上查找歌曲。只傳送標題、演出者和長度。", L"Busca la canción en lrclib.net, un sitio gratuito de letras. Solo se envían título, artista y duración.", L"Cherche la chanson sur lrclib.net, un site de paroles gratuit. Seuls le titre, l'artiste et la durée sont envoyés.", L"Procura a música no lrclib.net, um site de letras gratuito. Só título, artista e duração são enviados.", L"Cerca la canzone su lrclib.net, un sito di testi gratuito. Vengono inviati solo titolo, artista e durata.", L"Szuka utworu na lrclib.net, darmowej stronie z tekstami. Wysyłane są tylko tytuł, wykonawca i długość.", L"Şarkıyı ücretsiz söz sitesi lrclib.net'te arar. Yalnızca adı, sanatçısı ve süresi gönderilir.", L"無料の歌詞サイト lrclib.net で曲を探します。送るのはタイトル、アーティスト、長さだけです。", L"무료 가사 사이트 lrclib.net에서 노래를 찾습니다. 제목, 아티스트, 길이만 보냅니다." },
+    { L"Looks the song up on lrclib.net, a free lyrics site. Only its title and artist are sent.", L"Шукає пісню на lrclib.net, безкоштовному сайті з текстами. Надсилаються лише назва та виконавець.", L"Ищет песню на lrclib.net, бесплатном сайте с текстами. Отправляются только название и исполнитель.", L"Sucht den Song auf lrclib.net, einer freien Songtext-Seite. Nur Titel und Interpret werden gesendet.", L"गाने को lrclib.net पर खोजता है, एक मुफ़्त बोल साइट। केवल शीर्षक और कलाकार भेजे जाते हैं।", L"在免费歌词网站 lrclib.net 上查找歌曲。只发送标题和艺术家。", L"在免費歌詞網站 lrclib.net 上查找歌曲。只傳送標題和演出者。", L"Busca la canción en lrclib.net, un sitio gratuito de letras. Solo se envían el título y el artista.", L"Cherche la chanson sur lrclib.net, un site de paroles gratuit. Seuls le titre et l'artiste sont envoyés.", L"Procura a música no lrclib.net, um site de letras gratuito. Só o título e o artista são enviados.", L"Cerca la canzone su lrclib.net, un sito di testi gratuito. Vengono inviati solo titolo e artista.", L"Szuka utworu na lrclib.net, darmowej stronie z tekstami. Wysyłane są tylko tytuł i wykonawca.", L"Şarkıyı ücretsiz söz sitesi lrclib.net'te arar. Yalnızca adı ve sanatçısı gönderilir.", L"無料の歌詞サイト lrclib.net で曲を探します。送るのはタイトルとアーティストだけです。", L"무료 가사 사이트 lrclib.net에서 노래를 찾습니다. 제목과 아티스트만 보냅니다." },
     { L"Minus shows the lyrics earlier, plus later, for when they don't match the song.", L"Мінус показує текст раніше, плюс пізніше, якщо він не збігається з піснею.", L"Минус показывает текст раньше, плюс позже, если он не совпадает с песней.", L"Minus zeigt den Text früher, Plus später, wenn er nicht zum Song passt.", L"माइनस बोल पहले दिखाता है, प्लस बाद में, जब वे गाने से मेल न खाएँ।", L"负数让歌词提前，正数延后，用于歌词与歌曲不同步时。", L"負數讓歌詞提前，正數延後，用於歌詞與歌曲不同步時。", L"Menos muestra la letra antes, más después, si no coincide con la canción.", L"Moins affiche les paroles plus tôt, plus les retarde, quand elles ne suivent pas la chanson.", L"Menos mostra a letra antes, mais depois, quando não acompanha a música.", L"Meno mostra il testo prima, più dopo, quando non segue la canzone.", L"Minus pokazuje tekst wcześniej, plus później, gdy nie pasuje do utworu.", L"Eksi sözleri daha erken, artı daha geç gösterir; şarkıyla uyuşmadığında.", L"マイナスで歌詞を早く、プラスで遅く表示します。曲とずれているときに。", L"마이너스는 가사를 더 일찍, 플러스는 더 늦게 보여줍니다. 노래와 맞지 않을 때." },
     { L"The song's lyrics, line by line, from LRCLIB.", L"Текст пісні, рядок за рядком, з LRCLIB.", L"Текст песни, строка за строкой, из LRCLIB.", L"Der Songtext Zeile für Zeile, von LRCLIB.", L"गाने के बोल, पंक्ति दर पंक्ति, LRCLIB से।", L"逐行显示歌词，来自 LRCLIB。", L"逐行顯示歌詞，來自 LRCLIB。", L"La letra, línea a línea, de LRCLIB.", L"Les paroles, ligne par ligne, depuis LRCLIB.", L"A letra, linha por linha, do LRCLIB.", L"Il testo, riga per riga, da LRCLIB.", L"Tekst utworu, linia po linii, z LRCLIB.", L"Şarkı sözleri, satır satır, LRCLIB'den.", L"LRCLIB からの歌詞を1行ずつ。", L"LRCLIB의 가사를 한 줄씩." },
-    { L"Lyrics come from lrclib.net, a free lyrics site. Only the song's title, artist and length are sent.", L"Тексти беруться з lrclib.net, безкоштовного сайту з текстами. Надсилаються лише назва, виконавець і тривалість.", L"Тексты берутся с lrclib.net, бесплатного сайта с текстами. Отправляются только название, исполнитель и длительность.", L"Songtexte kommen von lrclib.net, einer freien Songtext-Seite. Nur Titel, Interpret und Länge werden gesendet.", L"बोल lrclib.net से आते हैं, एक मुफ़्त बोल साइट। केवल शीर्षक, कलाकार और लंबाई भेजी जाती है।", L"歌词来自免费歌词网站 lrclib.net。只发送歌曲的标题、艺术家和时长。", L"歌詞來自免費歌詞網站 lrclib.net。只傳送歌曲的標題、演出者和長度。", L"Las letras vienen de lrclib.net, un sitio gratuito de letras. Solo se envían título, artista y duración.", L"Les paroles viennent de lrclib.net, un site de paroles gratuit. Seuls le titre, l'artiste et la durée sont envoyés.", L"As letras vêm do lrclib.net, um site de letras gratuito. Só título, artista e duração são enviados.", L"I testi arrivano da lrclib.net, un sito di testi gratuito. Vengono inviati solo titolo, artista e durata.", L"Teksty pochodzą z lrclib.net, darmowej strony z tekstami. Wysyłane są tylko tytuł, wykonawca i długość.", L"Sözler ücretsiz söz sitesi lrclib.net'ten gelir. Yalnızca şarkının adı, sanatçısı ve süresi gönderilir.", L"歌詞は無料の歌詞サイト lrclib.net から取得します。送るのは曲のタイトル、アーティスト、長さだけです。", L"가사는 무료 가사 사이트 lrclib.net에서 가져옵니다. 노래의 제목, 아티스트, 길이만 보냅니다." },
+    { L"Lyrics come from lrclib.net, a free lyrics site. Only the song's title and artist are sent.", L"Тексти беруться з lrclib.net, безкоштовного сайту з текстами. Надсилаються лише назва та виконавець.", L"Тексты берутся с lrclib.net, бесплатного сайта с текстами. Отправляются только название и исполнитель.", L"Songtexte kommen von lrclib.net, einer freien Songtext-Seite. Nur Titel und Interpret werden gesendet.", L"बोल lrclib.net से आते हैं, एक मुफ़्त बोल साइट। केवल शीर्षक और कलाकार भेजे जाते हैं।", L"歌词来自免费歌词网站 lrclib.net。只发送歌曲的标题和艺术家。", L"歌詞來自免費歌詞網站 lrclib.net。只傳送歌曲的標題和演出者。", L"Las letras vienen de lrclib.net, un sitio gratuito de letras. Solo se envían el título y el artista.", L"Les paroles viennent de lrclib.net, un site de paroles gratuit. Seuls le titre et l'artiste sont envoyés.", L"As letras vêm do lrclib.net, um site de letras gratuito. Só o título e o artista são enviados.", L"I testi arrivano da lrclib.net, un sito di testi gratuito. Vengono inviati solo titolo e artista.", L"Teksty pochodzą z lrclib.net, darmowej strony z tekstami. Wysyłane są tylko tytuł i wykonawca.", L"Sözler ücretsiz söz sitesi lrclib.net'ten gelir. Yalnızca şarkının adı ve sanatçısı gönderilir.", L"歌詞は無料の歌詞サイト lrclib.net から取得します。送るのは曲のタイトルとアーティストだけです。", L"가사는 무료 가사 사이트 lrclib.net에서 가져옵니다. 노래의 제목과 아티스트만 보냅니다." },
     { L"Nothing is playing", L"Нічого не грає", L"Ничего не играет", L"Es läuft nichts", L"कुछ नहीं चल रहा", L"没有在播放", L"沒有在播放", L"No suena nada", L"Rien en lecture", L"Nada tocando", L"Niente in riproduzione", L"Nic nie gra", L"Hiçbir şey çalmıyor", L"何も再生していません", L"재생 중인 항목 없음" },
     { L"Looking for lyrics...", L"Шукаю текст...", L"Ищу текст...", L"Suche Songtext...", L"बोल खोजे जा रहे हैं...", L"正在查找歌词...", L"正在查找歌詞...", L"Buscando la letra...", L"Recherche des paroles...", L"Procurando a letra...", L"Cerco il testo...", L"Szukam tekstu...", L"Sözler aranıyor...", L"歌詞を探しています...", L"가사를 찾는 중..." },
     { L"Instrumental", L"Інструментал", L"Инструментал", L"Instrumental", L"वाद्य", L"纯音乐", L"純音樂", L"Instrumental", L"Instrumental", L"Instrumental", L"Strumentale", L"Instrumentalny", L"Enstrümantal", L"インスト", L"연주곡" },
@@ -27279,8 +27339,8 @@ static constexpr LocRow LOC_TABLE[] = {
     { L"Only when nothing plays", L"Лише коли нічого не грає", L"Только когда ничего не играет", L"Nur wenn nichts läuft", L"सिर्फ़ जब कुछ न चल रहा हो", L"仅在没有播放时", L"僅在沒有播放時", L"Solo cuando no suena nada", L"Seulement quand rien ne joue", L"Só quando nada estiver tocando", L"Solo quando non suona nulla", L"Tylko gdy nic nie gra", L"Yalnızca hiçbir şey çalmıyorken", L"何も再生していないときだけ", L"재생 중이 아닐 때만" },
     { L"Hides while music plays, so it and the player take turns.", L"Ховається, поки грає музика: погода й плеєр чергуються.", L"Скрывается, пока играет музыка: погода и плеер сменяют друг друга.", L"Blendet sich aus, solange Musik läuft: Wetter und Player wechseln sich ab.", L"संगीत चलते समय छिप जाता है, ताकि यह और प्लेयर बारी-बारी दिखें।", L"播放音乐时隐藏，与播放器轮流显示。", L"播放音樂時隱藏，與播放器輪流顯示。", L"Se oculta mientras suena música, así el tiempo y el reproductor se turnan.", L"Se masque pendant la lecture : la météo et le lecteur se relaient.", L"Some enquanto a música toca, assim o clima e o player se revezam.", L"Si nasconde mentre suona la musica: meteo e player si alternano.", L"Chowa się, gdy gra muzyka, więc pogoda i odtwarzacz się zmieniają.", L"Müzik çalarken gizlenir; hava durumu ve oynatıcı sırayla görünür.", L"音楽の再生中は隠れ、プレーヤーと交代で表示されます。", L"음악이 재생되는 동안 숨겨져 플레이어와 번갈아 표시됩니다." },
     { L"Widgets is turned off in Windows", L"Віджети вимкнено в Windows", L"Виджеты отключены в Windows", L"Widgets ist in Windows ausgeschaltet", L"Windows में विजेट्स बंद हैं", L"Windows 中的小组件已关闭", L"Windows 中的小工具已關閉", L"Los widgets están desactivados en Windows", L"Les widgets sont désactivés dans Windows", L"Os widgets estão desativados no Windows", L"I widget sono disattivati in Windows", L"Widżety są wyłączone w systemie Windows", L"Pencere Öğeleri Windows'ta kapalı", L"Windows でウィジェットがオフになっています", L"Windows에서 위젯이 꺼져 있습니다" },
-    { L"Turn on", L"Увімкнути", L"Включить", L"Einschalten", L"चालू करें", L"打开", L"開啟", L"Activar", L"Activer", L"Ativar", L"Attiva", L"Włącz", L"Aç", L"オンにする", L"켜기" },
-    { L"The weather comes from Windows' Widgets button. This turns it on and keeps that button hidden, so only this weather shows.", L"Погода береться з кнопки віджетів Windows. Це ввімкне її й сховає саму кнопку, тож буде видно лише цю погоду.", L"Погода берётся с кнопки виджетов Windows. Это включит её и скроет саму кнопку, так что будет видна только эта погода.", L"Das Wetter kommt von der Widgets-Schaltfläche von Windows. Das schaltet sie ein und blendet sie aus, sodass nur dieses Wetter erscheint.", L"मौसम Windows के विजेट्स बटन से आता है। यह उसे चालू करके छिपा देता है, ताकि सिर्फ़ यह मौसम दिखे।", L"天气来自 Windows 的小组件按钮。这会打开它并隐藏该按钮，只显示这里的天气。", L"天氣來自 Windows 的小工具按鈕。這會開啟它並隱藏該按鈕，只顯示這裡的天氣。", L"El tiempo viene del botón de Widgets de Windows. Esto lo activa y oculta ese botón, así solo se ve este tiempo.", L"La météo vient du bouton Widgets de Windows. Ceci l'active et masque ce bouton, pour n'afficher que cette météo.", L"O clima vem do botão de Widgets do Windows. Isso o ativa e oculta esse botão, para mostrar só este clima.", L"Il meteo arriva dal pulsante Widget di Windows. Questo lo attiva e nasconde quel pulsante, così si vede solo questo meteo.", L"Pogoda pochodzi z przycisku widżetów Windows. To go włączy i ukryje, więc widać będzie tylko tę pogodę.", L"Hava durumu Windows'un Pencere Öğeleri düğmesinden gelir. Bu onu açar ve düğmeyi gizler, böylece yalnızca bu hava durumu görünür.", L"天気は Windows のウィジェット ボタンから取得します。オンにしてそのボタンは隠すので、ここの天気だけが表示されます。", L"날씨는 Windows 위젯 버튼에서 가져옵니다. 위젯을 켜고 그 버튼은 숨겨서 이 날씨만 보이게 합니다." },
+    { L"Open Windows Settings", L"Відкрити параметри Windows", L"Открыть параметры Windows", L"Windows-Einstellungen öffnen", L"Windows सेटिंग्स खोलें", L"打开 Windows 设置", L"開啟 Windows 設定", L"Abrir Configuración de Windows", L"Ouvrir les paramètres Windows", L"Abrir Configurações do Windows", L"Apri Impostazioni di Windows", L"Otwórz ustawienia systemu Windows", L"Windows Ayarları'nı aç", L"Windows の設定を開く", L"Windows 설정 열기" },
+    { L"The weather comes from Windows' Widgets button. Turn Widgets on in Windows' taskbar settings, then come back here.", L"Погода береться з кнопки віджетів Windows. Увімкніть віджети в налаштуваннях панелі завдань Windows і поверніться сюди.", L"Погода берётся с кнопки виджетов Windows. Включите виджеты в параметрах панели задач Windows и вернитесь сюда.", L"Das Wetter kommt von der Widgets-Schaltfläche von Windows. Widgets in den Taskleisten-Einstellungen von Windows einschalten, dann hierher zurückkehren.", L"मौसम Windows के विजेट्स बटन से आता है। Windows की टास्कबार सेटिंग्स में विजेट्स चालू करें, फिर यहाँ लौट आएँ।", L"天气来自 Windows 的小组件按钮。请在 Windows 的任务栏设置中打开小组件，然后回到这里。", L"天氣來自 Windows 的小工具按鈕。請在 Windows 的工作列設定中開啟小工具，然後回到這裡。", L"El tiempo viene del botón de Widgets de Windows. Activa los widgets en la configuración de la barra de tareas de Windows y vuelve aquí.", L"La météo vient du bouton Widgets de Windows. Activez les widgets dans les paramètres de la barre des tâches de Windows, puis revenez ici.", L"O clima vem do botão de Widgets do Windows. Ative os widgets nas configurações da barra de tarefas do Windows e volte aqui.", L"Il meteo arriva dal pulsante Widget di Windows. Attiva i widget nelle impostazioni della barra delle applicazioni di Windows e torna qui.", L"Pogoda pochodzi z przycisku widżetów Windows. Włącz widżety w ustawieniach paska zadań systemu Windows i wróć tutaj.", L"Hava durumu Windows'un Pencere Öğeleri düğmesinden gelir. Pencere Öğeleri'ni Windows görev çubuğu ayarlarından açın, sonra buraya dönün.", L"天気は Windows のウィジェット ボタンから取得します。Windows のタスク バー設定でウィジェットをオンにして、ここに戻ってください。", L"날씨는 Windows 위젯 버튼에서 가져옵니다. Windows 작업 표시줄 설정에서 위젯을 켠 다음 여기로 돌아오세요." },
     { L"Smooth track changes", L"Плавна зміна треків", L"Плавная смена треков", L"Sanfte Titelwechsel", L"ट्रैक बदलने पर स्मूद बदलाव", L"平滑切换曲目", L"平滑切換曲目", L"Cambios de pista suaves", L"Changements de piste en douceur", L"Troca de faixa suave", L"Cambi di brano fluidi", L"Płynna zmiana utworów", L"Yumuşak parça geçişleri", L"曲の切り替えをなめらかに", L"부드러운 곡 전환" },
     { L"The text fades in and the player glides to its new width.", L"Текст плавно з'являється, а програвач плавно змінює ширину.", L"Текст плавно появляется, а плеер плавно меняет ширину.", L"Der Text blendet ein und der Player gleitet auf seine neue Breite.", L"टेक्स्ट धीरे से उभरता है और प्लेयर नई चौड़ाई तक सरकता है।", L"文字淡入，播放器平滑过渡到新宽度。", L"文字淡入，播放器平滑過渡到新寬度。", L"El texto aparece suavemente y el reproductor se ajusta poco a poco a su nuevo ancho.", L"Le texte apparaît en fondu et le lecteur glisse vers sa nouvelle largeur.", L"O texto aparece suavemente e o player desliza para a nova largura.", L"Il testo appare in dissolvenza e il player scorre alla nuova larghezza.", L"Tekst płynnie się pojawia, a odtwarzacz płynnie zmienia szerokość.", L"Metin yavaşça belirir ve oynatıcı yeni genişliğine kayar.", L"文字はフェードインし、プレーヤーは新しい幅へなめらかに変わります。", L"텍스트가 서서히 나타나고 플레이어가 새 너비로 부드럽게 바뀝니다." },
     { L"Hidden Windows buttons", L"Приховані кнопки Windows", L"Скрытые кнопки Windows", L"Ausgeblendete Windows-Schaltflächen", L"छिपे हुए Windows बटन", L"已隐藏的 Windows 按钮", L"已隱藏的 Windows 按鈕", L"Botones de Windows ocultos", L"Boutons Windows masqués", L"Botões do Windows ocultos", L"Pulsanti di Windows nascosti", L"Ukryte przyciski Windows", L"Gizli Windows düğmeleri", L"非表示の Windows ボタン", L"숨긴 Windows 버튼" },
@@ -28821,7 +28881,13 @@ static int ImportSettingsText(const std::wstring& text) {
     int taken = 0;
     for (const auto& spec : SETTINGS) {
         if (spec.kind == SettingKind::List) continue;
-        if (auto it = values.find(spec.key); it != values.end()) { SetSettingOverrideRaw(spec.key, it->second); taken++; }
+        if (auto it = values.find(spec.key); it != values.end()) {
+            std::wstring v = it->second;
+            // A switch is stored as 0 or 1; a pasted "false" must not read as on.
+            if (spec.kind == SettingKind::Bool) v = (v.empty() || v == L"0" || _wcsicmp(v.c_str(), L"false") == 0) ? L"0" : L"1";
+            SetSettingOverrideRaw(spec.key, v);
+            taken++;
+        }
     }
     auto takeList = [&](const std::wstring& key, const std::vector<std::wstring>& pool) {
         auto it = lists.find(key);
@@ -28867,7 +28933,10 @@ static std::wstring ReadClipboardText(HWND owner) {
     std::wstring out;
     if (!OpenClipboard(owner)) return out;
     if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
-        if (const wchar_t* p = static_cast<const wchar_t*>(GlobalLock(h))) { out = p; GlobalUnlock(h); }
+        if (const wchar_t* p = static_cast<const wchar_t*>(GlobalLock(h))) {
+            out.assign(p, wcsnlen(p, GlobalSize(h) / sizeof(wchar_t)));   // not assumed to end in a NUL
+            GlobalUnlock(h);
+        }
     }
     CloseClipboard();
     return out;
@@ -28914,39 +28983,27 @@ static void WireActionButton(wuxc::Button const& b, const std::wstring& id) {
             CopyTextToClipboard(s_hostWnd, VersionsText());
             if (auto btn = sender.try_as<wuxc::Button>()) btn.Content(winrt::box_value(winrt::hstring{ Loc(L"Copied") }));
         });
-    } else if (id == L"widgets_on") {
-        // Turns Widgets on in Windows, and hides Windows' own button so the
-        // weather only shows where the weather part is. Windows can refuse the
-        // switch to anything but its Settings app; then that page opens.
+    } else if (id == L"windows_taskbar_settings") {
+        // Windows' own Settings page: the user flips the Widgets switch there, so the
+        // mod never writes that setting. Once it's on, the weather is read and the
+        // page loses its notice.
         b.Click([](IInspectable const&, wux::RoutedEventArgs const&) {
-            SetOverrideLive(L"MainSettings.NativeWidgetsSetting.hideNativeWidgetsButton", L"1");
-            ApplySettingsLiveNow();
+            ShellOpenNoUi(L"ms-settings:taskbar");
+            static std::atomic<bool> s_watching{false};
+            if (s_watching.exchange(true)) return;
             const HWND host = s_hostWnd;
             SpawnTrackedWorker([host]() {
-                bool on = false;
-                HKEY key = nullptr;
-                if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
-                                  0, KEY_SET_VALUE, &key) == ERROR_SUCCESS) {
-                    const DWORD one = 1;
-                    RegSetValueExW(key, L"TaskbarDa", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&one), sizeof(one));
-                    RegCloseKey(key);
-                    on = WindowsWidgetsTurnedOn();
+                for (int i = 0; i < 90 && SleepUnlessUnloading(2000); i++) {   // up to 3 minutes
+                    if (!WindowsWidgetsTurnedOn()) continue;
+                    // Read it once the button has its weather, and show the page without the notice.
+                    for (int k = 0; k < 3 && SleepUnlessUnloading(1500); k++) {
+                        g_weatherReadSoon = true;
+                        if (g_timerUpdateEvent) SetEvent(g_timerUpdateEvent);
+                    }
+                    if (host && IsWindow(host)) PostMessageW(host, WM_XS_REFRESH, 0, 0);
+                    break;
                 }
-                if (on) {
-                    // The taskbar picks the switch up from this, as from its Settings page.
-                    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"TraySettings"),
-                                        SMTO_ABORTIFHUNG, 200, nullptr);
-                    Wh_Log(L"Weather: turned Widgets on in Windows");
-                } else {
-                    Wh_Log(L"Weather: Windows didn't take the Widgets switch, opening its Settings page");
-                    ShellOpenNoUi(L"ms-settings:taskbar");
-                }
-                // Read it once the button has its weather, and show the page without the notice.
-                for (int i = 0; i < 3 && SleepUnlessUnloading(1500); i++) {
-                    g_weatherReadSoon = true;
-                    if (g_timerUpdateEvent) SetEvent(g_timerUpdateEvent);
-                }
-                if (host && IsWindow(host)) PostMessageW(host, WM_XS_REFRESH, 0, 0);
+                s_watching = false;
             });
         });
     } else if (id == L"report_bug") {
@@ -30938,6 +30995,22 @@ static std::mutex g_lpPicsMtx;
 [[clang::no_destroy]] static std::map<HWND, std::shared_ptr<const std::vector<LpPic>>> g_lpTrayPics;
 [[clang::no_destroy]] static std::map<HWND, ULONGLONG> g_lpTrayPicsAt;
 static std::atomic<int> g_lpPicRenders{0};   // Wh_ModUninit waits for these
+// The photo in the making, so unload can cancel it. The taskbar's thread only: the coroutine resumes there.
+[[clang::no_destroy]] static std::vector<winrt::Windows::Foundation::IAsyncInfo> g_lpPending;
+struct LpPending {
+    winrt::Windows::Foundation::IAsyncInfo op;
+    explicit LpPending(winrt::Windows::Foundation::IAsyncInfo o) : op(o) { g_lpPending.push_back(o); }
+    ~LpPending() { g_lpPending.erase(std::remove(g_lpPending.begin(), g_lpPending.end(), op), g_lpPending.end()); }
+};
+static void CancelLpPicRenders() {
+    auto copy = g_lpPending;
+    for (auto& op : copy) { try { op.Cancel(); } catch (...) { LOG_IGNORED_EXCEPTION(); } }
+}
+static void ClearLpPics() {
+    std::lock_guard<std::mutex> lk(g_lpPicsMtx);
+    g_lpTrayPics.clear();
+    g_lpTrayPicsAt.clear();
+}
 
 static void FindLpTrayIcons(DependencyObject const& n, std::vector<FrameworkElement>& out, int depth) {
     if (!n || depth > 12 || out.size() >= 16) return;
@@ -30967,8 +31040,13 @@ static winrt::fire_and_forget CaptureLpTrayPics(HWND hwnd, std::vector<Framework
         if (g_unloading) break;
         try {
             Media::Imaging::RenderTargetBitmap rtb;
-            co_await rtb.RenderAsync(el);
-            auto buf = co_await rtb.GetPixelsAsync();
+            auto render = rtb.RenderAsync(el);
+            LpPending renderHeld{ render };
+            co_await render;
+            if (g_unloading) break;
+            auto pixels = rtb.GetPixelsAsync();
+            LpPending pixelsHeld{ pixels };
+            auto buf = co_await pixels;
             LpPic pic;
             pic.w = rtb.PixelWidth();
             pic.h = rtb.PixelHeight();
@@ -34428,7 +34506,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_CLOSE:
             if (g_unloading) { DestroyWindow(h); return 0; }
             if (g_settingsDraftDirty.load() && HasUnsavedSettings()) {
-                ShowUnsavedChangesDialog(h);
+                try { ShowUnsavedChangesDialog(h); } catch (...) { LOG_IGNORED_EXCEPTION(); s_closeDialogOpen = false; }
                 return 0;
             }
             g_settingsDraftDirty = false;
@@ -34809,10 +34887,31 @@ static void StopTaskbarCallbacksOnThread() {
         g_miniPlayerSeekDragging.store(false);
     }
     g_miniFlyoutOpenedToken = g_miniFlyoutClosingToken = g_miniFlyoutClosedToken = {};
-    for (auto* sb : { &g_mainArtFade, &g_miniArtFade }) {
+    for (auto* sb : { &g_mainArtFade, &g_miniArtFade, &g_artMorphSb, &g_playerPeekSb, &g_miniCloseSb }) {
         try { if (*sb) sb->Stop(); } catch (...) { LOG_IGNORED_EXCEPTION(); }
         *sb = nullptr;
     }
+    // A stopped storyboard never raises Completed, which would run in a freed DLL.
+    StopTrackChangeAnimation();
+    // Timers and their handlers, released here on their own thread.
+    for (auto* t : { &g_playerPeekCollapseTimer, &g_reopenWait }) {
+        try { if (*t) (*t)->Stop(); } catch (...) { LOG_IGNORED_EXCEPTION(); }
+        *t = nullptr;
+    }
+    ReleaseSettleTimerOnThread();
+    g_miniPlayerOpenedFrom = nullptr;
+}
+
+// Any live taskbar reaches the thread the mod's XAML lives on: all of a process's taskbars share it.
+static HWND UnloadTaskbarWnd() {
+    if (g_taskbarWnd && IsWindow(g_taskbarWnd)) return g_taskbarWnd;
+    return FindPrimaryTaskbarWnd();
+}
+
+// From here on Windhawk forbids hooking: late hook work (an apply that is still
+// on its way) checks this first.
+void Wh_ModBeforeUninit() {
+    g_beforeUninit = true;
 }
 
 void Wh_ModUninit() {
@@ -34823,8 +34922,14 @@ void Wh_ModUninit() {
     // First: while open, the window applies settings on the taskbar's thread.
     xs::CloseWindow();
     CloseSuccessNotification();
-    // Tray icon photos still being taken for the layout preview (they finish within a frame or two).
-    for (int i = 0; i < 100 && xs::g_lpPicRenders.load() > 0; i++) Sleep(10);
+    HWND const tbWnd = UnloadTaskbarWnd();
+    // Tray icon photos still being taken for the layout preview: cancelled on the
+    // taskbar's thread, where they resume, then waited for as long as they take
+    // (they resume in this DLL).
+    {
+        const bool cancelled = tbWnd && RunFromWindowThread(tbWnd, [](void*) { xs::CancelLpPicRenders(); }, nullptr);
+        for (int i = 0; xs::g_lpPicRenders.load() > 0 && (cancelled || i < 100); i++) Sleep(10);
+    }
 
     // Every thread the mod started, with no timeout: the DLL is freed as soon as
     // this returns. New workers are refused from here on. Workers go before the
@@ -34836,15 +34941,15 @@ void Wh_ModUninit() {
     // The lyrics' timers stop at their next tick; none may tick after the DLL goes.
     WaitForOwnTimers();
 
-    if (g_taskbarWnd) {
-        RunFromWindowThread(g_taskbarWnd, [](void*) {
+    if (tbWnd) {
+        RunFromWindowThread(tbWnd, [](void* w) {
             for (auto* t : { &g_successWait, &g_successClose })
                 if (*t) { try { t->Stop(); } catch (...) { LOG_IGNORED_EXCEPTION(); } *t = nullptr; }
             if (g_successPopup) { try { g_successPopup.IsOpen(false); } catch (...) { LOG_IGNORED_EXCEPTION(); } g_successPopup = nullptr; }
             StopTaskbarCallbacksOnThread();
             RemovePlayerGrid();
             RemoveAllDetachedContainers();
-            ReleaseTrackingGroupsOnThread(g_taskbarWnd);
+            ReleaseTrackingGroupsOnThread(static_cast<HWND>(w));
             g_mediaHoverBrush   = nullptr;
             g_mediaPressedBrush = nullptr;
             g_playerHoverBrush  = nullptr;
@@ -34874,7 +34979,7 @@ void Wh_ModUninit() {
             g_vizLineStops.reset();
             g_vizCells.reset();
             g_vizCellsLit.reset();
-        }, nullptr);
+        }, tbWnd);
     } else {
         // No taskbar thread to release them on: leak rather than release them here.
         for (auto* b : { &g_mediaHoverBrush, &g_mediaPressedBrush, &g_playerHoverBrush,
@@ -34885,7 +34990,7 @@ void Wh_ModUninit() {
     // Parts and groups on the other monitors' taskbars, on their threads.
     std::set<HWND> otherTaskbars;
     for (auto& [key, grp] : *g_trackingGroups)
-        if (grp.hWnd && grp.hWnd != g_taskbarWnd && IsWindow(grp.hWnd)) otherTaskbars.insert(grp.hWnd);
+        if (grp.hWnd && grp.hWnd != tbWnd && IsWindow(grp.hWnd)) otherTaskbars.insert(grp.hWnd);
     for (HWND h : otherTaskbars)
         RunFromWindowThread(h, [](void* w) { ReleaseTrackingGroupsOnThread(static_cast<HWND>(w)); }, h);
 
@@ -34919,6 +35024,9 @@ void Wh_ModUninit() {
     if (g_trackingGroups->empty()) g_trackingGroups.reset();  // nothing XAML left in it
     if (g_timerUpdateEvent) { CloseHandle(g_timerUpdateEvent); g_timerUpdateEvent = nullptr; }
     { std::lock_guard<std::mutex> lk(g_materialMtx); g_materialBrushes.clear(); }
+    { std::lock_guard<std::mutex> lk(g_lyricsMtx); g_lyrics = {}; g_lyricsCache.clear(); }
+    xs::ClearLpPics();
+    xs::s_searchResults = {};
     ShutdownGdiplusIfStarted();
 }
 
