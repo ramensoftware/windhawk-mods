@@ -44,6 +44,12 @@ it back on.
 ## Notes
 
 * Windows 11 only. Written for build 26300 (26H2).
+* The lock is shared by every account on the PC: turning it on or off in one
+  account changes it for all of them (each account picks up the change the
+  next time its taskbar starts).
+* If a future Windows update moves the taskbar's menu code, the menu item won't
+  appear and the icons stay locked. To unlock them until the mod is updated,
+  turn the mod off.
 * Only reordering is locked. To also stop apps from being pinned or unpinned,
   Windows has a built-in policy: set the DWORD `NoPinningToTaskbar` to `1`
   under `HKCU\Software\Policies\Microsoft\Windows\Explorer` and sign out.
@@ -67,7 +73,6 @@ it back on.
 #include <windhawk_utils.h>
 
 #include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
