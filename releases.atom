@@ -2,12 +2,44 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-04T09:03:56.000Z</updated>
+    <updated>2026-12-04T14:02:45.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Wallpaper Switch 1.0.0]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-switch#3a786b0ef2449529eeac7d718f919d9566d25f51</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-switch"/>
+        <updated>2026-12-04T14:02:45.000Z</updated>
+        <content type="html"><![CDATA[<h1>Virtual Desktop Wallpaper Switch</h1>
+<p>Assigns, preloads, and coordinates distinct background wallpapers across virtual desktops on Windows 11 Version 24H2 and newer (Build 26100+).</p>
+<p><img src="https://raw.githubusercontent.com/Dev-StudioCode/FluxDesk/main/assets/virtual-desktops-preview.jpg" alt="Distinct wallpapers per virtual desktop in Windows 11 Task View"></p>
+<h3>Key Features</h3>
+<ul>
+<li><strong>Per-Desktop Wallpapers</strong>: Assigns individual background images per virtual workspace from a folder or specific overrides.</li>
+<li><strong>Touchpad Preloading</strong>: Direct assignment through Windows 11 internal virtual desktop manager ensures backgrounds are preloaded for smooth trackpad swipe transitions.</li>
+<li><strong>Persistent Wallpaper Backup</strong>: Safely saves original desktop wallpaper paths to Windhawk mod storage before any assignment is applied, ensuring your original backgrounds can be restored even across Explorer restarts or reboots.</li>
+<li><strong>Isolated Tool Mod Design</strong>: Runs as a dedicated background tool mod process (<code>windhawk.exe</code>) making COM calls to the Immersive Shell, guaranteeing Explorer stability with zero in-process hooks.</li>
+</ul>
+<h3>System Changes and Persistence</h3>
+<ul>
+<li><strong>What Windows Stores</strong>: The mod assigns backgrounds using <code>IVirtualDesktopManagerInternal::SetDesktopWallpaper</code>. Windows persists per-desktop wallpapers in the user registry under <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops\Desktops\{GUID}</code>.</li>
+<li><strong>Restoration on Exit</strong>: When <code>restoreOriginalOnUnload</code> is enabled (default), unloading or disabling the mod restores your original desktop wallpapers from Windhawk storage and clears the saved backup entries. If disabled, the assigned wallpapers remain active in Windows settings and storage entries are cleared for a fresh baseline.</li>
+</ul>
+<h3>Compatibility Note</h3>
+<ul>
+<li>Designed specifically for Windows 11 Version 24H2 and newer (Build 26100+).</li>
+<li>If using <strong>Wallpaper Engine</strong>: Open Wallpaper Engine Settings -&gt; General -&gt; uncheck &quot;Override wallpaper image&quot; so Windows native per-desktop backgrounds remain active.</li>
+</ul>
+<p>Source code, issue tracker &amp; roadmap: <a href="https://github.com/Dev-StudioCode/FluxDesk">GitHub Repository</a></p>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[PowerPoint Web Viewer 2.0.1.0]]></title>
         <id>https://windhawk.net/mods/powerpoint-web-viewer#03f76e238d5348935d518830585872fadfa79bc8</id>
@@ -1213,31 +1245,6 @@ taskbar and the thumbnail popup so both stay visible.</p>
         <author>
             <name>jon-liss</name>
             <uri>https://github.com/jon-liss</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tree Nested Indent 1.5.0]]></title>
-        <id>https://windhawk.net/mods/explorer-tree-nested-indent#d08f6aaf488f4482fa2fc5589fab5483fd78b20f</id>
-        <link href="https://windhawk.net/mods/explorer-tree-nested-indent"/>
-        <updated>2026-12-02T04:04:12.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer Tree Nested Indent</h1>
-<p>Customizes the horizontal indentation width of nested folders in the Windows
-File Explorer navigation pane and standard Open/Save file dialogs
-(<code>NamespaceTreeControl</code>), with optional vertical guide lines for each
-ancestor level.</p>
-<p><img src="https://raw.githubusercontent.com/vanomuradeli/windhawk-mods/main/assets/explorer-tree-nested-indent/Demo.gif" alt="Demo"></p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Indent width (spaces):</strong> Horizontal offset per nesting level measured in
-space characters of the folder tree font (<code>4</code>–<code>20</code>, default: <code>12</code>).</li>
-<li><strong>Show vertical indent lines:</strong> Draws subtle vertical guide lines for
-nested folder levels, automatically adapting to light and dark themes
-(default: <code>true</code>).</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ivan Holik</name>
-            <uri>https://github.com/vanomuradeli</uri>
         </author>
     </entry>
 </feed>

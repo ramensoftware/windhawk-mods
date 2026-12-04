@@ -1403,6 +1403,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
       }
     },
+    "set-default-app-volume": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796393234845,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796393234845,
+        "users": 0
+      },
+      "metadata": {
+        "author": "chokky",
+        "compilerOptions": "-lole32 -lshlwapi",
+        "description": "Sets a default volume for programs when they start playing audio, instead of 100%. Choose which programs and output devices it applies to.",
+        "github": "https://github.com/chokkyAU",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Set Default App Volume",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8288",
+      "source": {
+        "sha256": "a2164d989a7e102f725f1490a3e58c7adc7c190018ce6becd07ccf79cc4e2b29",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/fb9744584fcf2d2d0fe4027ab6f069bddf55c7e0/mods/set-default-app-volume.wh.cpp"
+      }
+    },
     "skyglass-live-weather": {
       "details": {
         "defaultSorting": 0,
@@ -2058,36 +2087,6 @@
       "source": {
         "sha256": "a5a40d6247c7de54a6daaaf7f7e4e084fb53f14ca29fb35dabe5db5b4ff5295f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6c26ce332b2eb14e42ee941a895f082e3207cf2/mods/ultimate-minimize-animation.wh.cpp"
-      }
-    },
-    "virtual-desktop-wallpaper-switch": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1795964762295,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796310417493,
-        "users": 1
-      },
-      "metadata": {
-        "author": "Dev-StudioCode",
-        "compilerOptions": "-lole32 -lruntimeobject -lshlwapi -lshell32",
-        "description": "Set unique background wallpapers for each Windows 11 (24H2+) virtual desktop.",
-        "github": "https://github.com/Dev-StudioCode",
-        "homepage": "https://github.com/Dev-StudioCode/FluxDesk",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Virtual Desktop Wallpaper Switch",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7733",
-      "source": {
-        "sha256": "3fba8fdc35a92e00f400d157508fbd5f85d3c86090c1054639ca0d63ba3edfa8",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c533a1648584076ac7826e561396dc96e22cfa0f/mods/virtual-desktop-wallpaper-switch.wh.cpp"
       }
     },
     "vista-tray-flyouts": {
