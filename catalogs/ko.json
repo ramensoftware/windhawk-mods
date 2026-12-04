@@ -16333,7 +16333,7 @@
         "ratingUsers": 41,
         "reviews": 0,
         "trendingSorting": 0.6638731549655998,
-        "updated": 1792710249000,
+        "updated": 1796410969000,
         "users": 1544
       },
       "metadata": {
@@ -16342,15 +16342,16 @@
         ],
         "author": "HeyOkay",
         "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lcomctl32 -lole32 -loleaut32 -lruntimeobject -liphlpapi -lshlwapi -lshell32 -lpowrprof -luuid",
-        "description": "A \"vanilla+\" rework of the Windows 11 Quick Settings and Volume mixer panels for daily use",
+        "description": "More options for Quick Settings and direct access to sound settings",
         "github": "https://github.com/HeyOkay",
+        "homepage": "https://github.com/HeyOkay/Refined-Quick-Settings-and-Sound",
         "include": [
           "explorer.exe",
           "ShellHost.exe"
         ],
         "license": "GPL-3.0-only",
         "name": "Refined Quick Settings and Sound",
-        "version": "0.1.154"
+        "version": "0.9.13"
       }
     },
     "regedit-auto-trim-whitespace-on-navigation-bar": {
@@ -17431,7 +17432,7 @@
         "ratingUsers": 45,
         "reviews": 2,
         "trendingSorting": 3.109366943040453,
-        "updated": 1793930584000,
+        "updated": 1796410975000,
         "users": 920
       },
       "metadata": {
@@ -17439,8 +17440,8 @@
           "x86-64"
         ],
         "author": "Asteski",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops",
-        "description": "Replaces the grouped Windows 11 system tray button with separate sound, Bluetooth, network, Control Center, and battery buttons.",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops -ldwmapi",
+        "description": "Separates Windows 11 tray controls and adds optional Project and Cast buttons.",
         "github": "https://github.com/Asteski",
         "include": [
           "explorer.exe",
@@ -17449,7 +17450,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Separate System Tray Icons",
-        "version": "1.2.0"
+        "version": "1.3.0"
       }
     },
     "settings-to-control-panel": {

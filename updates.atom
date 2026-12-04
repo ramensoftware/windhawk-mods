@@ -2,12 +2,56 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-04T16:01:17.000Z</updated>
+    <updated>2026-12-04T19:02:55.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Separate System Tray Icons 1.3.0]]></title>
+        <id>https://windhawk.net/mods/separate-system-tray-icons#e949df4e06c9ab2c33e3ce74d5cc84a584da7258</id>
+        <link href="https://windhawk.net/mods/separate-system-tray-icons"/>
+        <updated>2026-12-04T19:02:55.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added <strong>Show legacy bluetooth menu items</strong> and <strong>Show legacy sound menu items</strong>, controlling visiblity of legacy options in menus.</li>
+<li>Separated <strong>Project</strong> from the Control Center action into an independent button.</li>
+<li>Added an independent Cast button.</li>
+<li>Added <strong>Open context menu</strong> as a Battery click action.</li>
+<li>Improved native network glyph mirroring across Ethernet/Wi-Fi transitions.</li>
+<li>Fixed the manual network fallback to prioritize connected physical Ethernet over Wi-Fi.</li>
+<li>Fixed the unthemed Win32 (non-XAML) taskbar to have black background. <a href="https://github.com/ramensoftware/windhawk-mods/issues/7073">#7073</a></li>
+<li>Fixed certain flyouts not opening on older Windows 11 versions. <a href="https://github.com/ramensoftware/windhawk-mods/issues/8223">#8223</a></li>
+</ul>
+]]></content>
+        <author>
+            <name>Asteski</name>
+            <uri>https://github.com/Asteski</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Refined Quick Settings and Sound 0.9.13]]></title>
+        <id>https://windhawk.net/mods/refined-quick-settings-and-sound#9571117e2fec50ccaaa10d6ad6d2a4641d6a0a25</id>
+        <link href="https://windhawk.net/mods/refined-quick-settings-and-sound"/>
+        <updated>2026-12-04T19:02:49.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add configurable Quick Settings shortcuts, tile rows, and pill-shaped tiles and Sound selectors.</li>
+<li>Add optional microphone volume and mute controls, input/output device settings shortcuts, and spatial-sound visibility settings.</li>
+<li>Keep the native built-in brightness slider in the mod's brightness row and add Windows SDR-content brightness adjustment for external HDR monitors.</li>
+<li>Improve compatibility with newer Control Center layouts, Night light toggle detection, and restoring native controls.</li>
+<li>Fix Wi-Fi footer text leaking into Quick Settings and extra layout changes during Quick Settings/Sound transitions.</li>
+<li>Align device-selector and mixer glyphs with their text at fractional display scales.</li>
+<li>Use compact native slider value tooltips with Windows materials and animations, and safely clean up handlers when a Sound page is replaced or the mod is disabled.</li>
+<li>Restore native navigation commands on replaced pages and cancel pending render/timer work before unload.</li>
+<li>Attach volume/network icons to existing secondary taskbars and use glyph/registry change notifications for updates.</li>
+<li>Group settings into Taskbar, Sound and Quick Settings. Customized values for moved settings need to be selected again after updating.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HeyOkay</name>
+            <uri>https://github.com/HeyOkay</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Video Scrubber 0.2.8]]></title>
         <id>https://windhawk.net/mods/explorer-video-scrubber#080a597343212ff368a817c8efa6352afb82d848</id>
@@ -886,49 +930,6 @@ keyboard</strong> is enabled in <strong>Settings &gt; Time &amp; language &gt; T
         <author>
             <name>Terru03</name>
             <uri>https://github.com/Terru03</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Nimbus Menu 2.1.0]]></title>
-        <id>https://windhawk.net/mods/nimbus-menu#52c51d6c5816ace35a836a5cc8abdc4c457ce0ef</id>
-        <link href="https://windhawk.net/mods/nimbus-menu"/>
-        <updated>2026-12-03T18:01:59.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Settings redone around the monitors. Each setting that can differ per monitor has <code>All ① ② ③</code> in its row: click a number to give that monitor its own value right below it, click again (or &quot;Same as All&quot;) to undo. A mini-map of the monitors with Identify sits at the top of those pages, and hovering a monitor's number shows it big on that monitor. Status items, tray icons and the Start button use the same check grid: All, one cell per dock, Center, Start.</li>
-<li>Docks on any edge (bottom, top, left, right) and place on it, per monitor; icons and panels follow the edge. Each dock can show all apps, only open ones, only pinned ones, or none.</li>
-<li>Screen layouts: save how Windows sets up the monitors (which are on, the main one, position, resolution) and switch in one click from the dock, the Center or Start; Windows' 15-second confirmation still applies.</li>
-<li>Tray icons pinned per dock.</li>
-<li>Shelf downloads: drop or paste a link. A direct file is fetched by Nimbus (WinHTTP); videos and pictures on sites go through yt-dlp and gallery-dl only when the user turned that on and installed them (Nimbus never downloads a program). Progress, cancel, video quality, and a notification when done.</li>
-<li>Sound: an app's volume on one output only (complete panel); a Grid panel with every app on every output; a bar shows what is playing where.</li>
-<li>Dock: unread notification count on app icons; each app's recent files and Run as administrator on right-click.</li>
-<li>Auto-hide only while a window covers the dock (it stays out on the desktop), also per monitor.</li>
-<li>Device batteries from BatteryHub (USB receivers) are read from its tray icons' tooltips; Nimbus no longer runs BatteryHub (the old <code>--json</code> runner is gone).</li>
-<li>Start: the search does things (sums, units, open windows, lock, sleep, timer, note, empty the Recycle Bin) and opens folders and Run commands (%appdata%, regedit, ms-settings:); restart in safe mode from the power menu.</li>
-<li>Microphone and camera in use: a dot on their icon, click to see which app.</li>
-<li>About and backup: export the settings, a full backup, restore (with undo of the last restore), back to defaults; What's new and a diagnostics log (openings, docks, crashes, freezes; kept two days).</li>
-<li>Guided setup: resume where you stopped, a confirmation before an answer replaces per-monitor choices, questions per page.</li>
-<li>Settings search ignores small words, finds monitors by name, and Enter opens the first result.</li>
-<li>Reliability: if the bar crashes, Windows' taskbar comes back at once and Nimbus reopens; a dock that goes missing (also an auto-hide dock that stops coming back) is made again, and Nimbus restarts itself if that doesn't help.</li>
-<li>Fixes: settings read off the UI thread, slow lookups and jump lists moved to workers, icons retried after failing, pins of apps that update into new folders, tray clicks closing the Center and Start, the keyboard reaching the end of All apps, unmuting in Windows' mixer sticking.</li>
-</ul>
-]]></content>
-        <author>
-            <name>igoredm</name>
-            <uri>https://github.com/igoredm</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Paste Clipboard Content to Explorer 2.1]]></title>
-        <id>https://windhawk.net/mods/paste-clipboard-content-to-explorer#e442d4faa6f9dd4f2dc5829b3bf7bac337e69836</id>
-        <link href="https://windhawk.net/mods/paste-clipboard-content-to-explorer"/>
-        <updated>2026-12-03T16:03:18.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add an optional filename template with {date}, {time}, {name} and {type} placeholders by user CTravkin #8075</li>
-</ul>
-]]></content>
-        <author>
-            <name>Anixx</name>
-            <uri>https://github.com/Anixx</uri>
         </author>
     </entry>
 </feed>

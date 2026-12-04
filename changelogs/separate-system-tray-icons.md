@@ -1,3 +1,14 @@
+## 1.3.0 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e949df4e06c9ab2c33e3ce74d5cc84a584da7258/mods/separate-system-tray-icons.wh.cpp))
+
+- Added **Show legacy bluetooth menu items** and **Show legacy sound menu items**, controlling visiblity of legacy options in menus.
+- Separated **Project** from the Control Center action into an independent button.
+- Added an independent Cast button.
+- Added **Open context menu** as a Battery click action.
+- Improved native network glyph mirroring across Ethernet/Wi-Fi transitions.
+- Fixed the manual network fallback to prioritize connected physical Ethernet over Wi-Fi.
+- Fixed the unthemed Win32 (non-XAML) taskbar to have black background. [#7073](https://github.com/ramensoftware/windhawk-mods/issues/7073)
+- Fixed certain flyouts not opening on older Windows 11 versions. [#8223](https://github.com/ramensoftware/windhawk-mods/issues/8223)
+
 ## 1.2.0 ([Nov 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/19a199cce5803268c81d35b593bb0cb0319e58fd/mods/separate-system-tray-icons.wh.cpp))
 
 * Added _**Volume percentage**_ to the Sound context menu, displaying the volume beside the glyph with a `%` sign.

@@ -279,7 +279,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795720052111,
+        "updated": 1796411308991,
         "users": 2
       },
       "metadata": {
@@ -299,8 +299,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7975",
       "source": {
-        "sha256": "4544dc687bf73a3b4ada0dee67b86ecbccb34fae62fe1e0a3191de7ce9f89cf9",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f3530cda755555d0b5ed061966a24d6fa4101ee1/mods/command-palette-logo.wh.cpp"
+        "sha256": "5bc4d43b6059262f896ef1f7fd8241c4965fb1d559ac7cb1b359b1f2e4a67815",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d64b441522b0f92946783548b4bdd9b2dcd56a7d/mods/command-palette-logo.wh.cpp"
       }
     },
     "desktop-column-anchor": {
@@ -796,6 +796,38 @@
       "source": {
         "sha256": "d74c36ed835d1263befe2cf77bc9c83a7c2a787fd41b119005237bd6b1af8192",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
+      }
+    },
+    "explorer-view-memory": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796411308991,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796411308991,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Nerdworld",
+        "compilerOptions": "-ladvapi32 -lcomctl32 -lole32 -lshell32 -luuid",
+        "description": "Stops Ctrl+wheel down at Details and saves views per folder or for all folders",
+        "github": "https://github.com/nerdworldDE",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer View Memory",
+        "version": "0.3.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8332",
+      "source": {
+        "sha256": "2ead69feafa447ed80ddccc248d1914c077804f68ebd184b1d1876ddf5c6a15a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7e544b5d4376e5399773ccdc117ddf7265a485fe/mods/explorer-view-memory.wh.cpp"
       }
     },
     "fast-wallpaper-switcher": {
@@ -1373,6 +1405,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
       }
     },
+    "registry-editor-modernizer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796411308991,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796411308991,
+        "users": 0
+      },
+      "metadata": {
+        "author": "crazyboyybs",
+        "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus",
+        "description": "Gives Registry Editor modern controls, Mica, and Fluent icons",
+        "github": "https://github.com/crazyboyybs",
+        "include": [
+          "regedit.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Registry Editor Modernizer",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8276",
+      "source": {
+        "sha256": "ee13f3a1e99f8b931a6a44651e097e3a7ebe2a66976b025d4061e2dffe36067f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f06605205d09b313097afb2b0d48935ed77c29c5/mods/registry-editor-modernizer.wh.cpp"
+      }
+    },
     "set-default-app-volume": {
       "details": {
         "defaultSorting": 0,
@@ -1563,6 +1624,35 @@
       "source": {
         "sha256": "8757fe0e49fe3981354dc5b2b123718214f1db228dd2c4cbef1221d13f2fbd9a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/66c59a7938481ba84c007c598409461218b0c6c2/mods/sysbar-taskbar-monitor.wh.cpp"
+      }
+    },
+    "task-manager-modernizer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796411308991,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796411308991,
+        "users": 0
+      },
+      "metadata": {
+        "author": "crazyboyybs",
+        "compilerOptions": "-ldwmapi -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lmsimg32 -lole32 -luuid -lgdiplus",
+        "description": "Gives Task Manager WinUI rows, chevrons, focus, charts and lists",
+        "github": "https://github.com/crazyboyybs",
+        "include": [
+          "Taskmgr.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Task Manager Modernizer",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8275",
+      "source": {
+        "sha256": "b0c6d6a99e62982f7dbd84a3f1a081e910a177bad0702846948a781d35089bcd",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10225ccace020bf70d8452d68feebf06fac1aa6b/mods/task-manager-modernizer.wh.cpp"
       }
     },
     "taskbar-app-volume-mixer": {
