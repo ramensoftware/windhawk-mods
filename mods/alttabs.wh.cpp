@@ -254,6 +254,36 @@ std::vector<std::wstring> SplitWords(const std::wstring& text) {
     return words;
 }
 
+// Chromium browsers can add the tab's memory use to its name, e.g.
+// "Facebook - Memory usage - 496 MB". The label is translated, so it's found
+// by the size at the end, a number and a unit of up to 3 letters.
+std::wstring RemoveMemoryUsage(const std::wstring& name) {
+    size_t sizeStart = name.rfind(L" - ");
+    if (sizeStart == std::wstring::npos || sizeStart == 0) {
+        return name;
+    }
+
+    std::wstring size = name.substr(sizeStart + 3);
+    size_t space = size.rfind(L' ');
+    if (space == std::wstring::npos || space == 0 ||
+        size.size() - space - 1 < 1 || size.size() - space - 1 > 3 ||
+        !iswdigit(size[0]) ||
+        !std::all_of(size.begin(), size.begin() + space,
+                     [](WCHAR c) {
+                         return iswdigit(c) || c == L'.' || c == L',';
+                     }) ||
+        !std::all_of(size.begin() + space + 1, size.end(),
+                     [](WCHAR c) { return iswalpha(c) != 0; })) {
+        return name;
+    }
+
+    size_t labelStart = name.rfind(L" - ", sizeStart - 1);
+    if (labelStart == std::wstring::npos) {
+        return name;
+    }
+    return name.substr(0, labelStart);
+}
+
 // Returns the site name at the end of a page title, e.g. "YouTube" for
 // "Some video - YouTube", or an empty string if the title doesn't seem to end
 // with one.
@@ -922,7 +952,8 @@ bool TabSwitcher::LoadTabs(HWND browser) {
 
                 BSTR name = nullptr;
                 if (SUCCEEDED(item->get_CachedName(&name)) && name) {
-                    tab.title.assign(name, SysStringLen(name));
+                    tab.title = RemoveMemoryUsage(
+                        std::wstring(name, SysStringLen(name)));
                     SysFreeString(name);
                 }
                 if (tab.title.empty()) {
