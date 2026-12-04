@@ -14,8 +14,8 @@
 /*
 # Save BitLocker Recovery Key Anywhere
 By default, the BitLocker Drive Encryption wizard prevents saving a recovery key
-as a `.TXT` file to an encrypted drive, including cloud-synced folders located on
-that drive.
+as a `.TXT` file to an encrypted drive, including cloud-synced folders located
+on that drive.
 
 This mod lifts that restriction, allowing you to save the recovery key file to
 any location.
