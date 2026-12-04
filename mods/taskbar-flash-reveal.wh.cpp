@@ -1315,10 +1315,10 @@ void ReadSettings(Settings* out) {
     out->appWhitelist = TakeStringSetting(L"appWhitelist");
     out->excludeProcesses = TakeStringSetting(L"excludeProcesses");
     out->hideOnPointerLeave = Wh_GetIntSetting(L"hideOnPointerLeave") != 0;
-    out->maxVisibleMs = max(0, Wh_GetIntSetting(L"maxVisibleMs"));
+    out->maxVisibleMs = std::max(0, Wh_GetIntSetting(L"maxVisibleMs"));
     out->fallbackRevealDurationMs =
         Wh_GetIntSetting(L"fallbackRevealDurationMs");
-    out->minIntervalMs = max(0, Wh_GetIntSetting(L"minIntervalMs"));
+    out->minIntervalMs = std::max(0, Wh_GetIntSetting(L"minIntervalMs"));
 }
 
 void LoadSettings() {
