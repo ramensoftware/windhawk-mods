@@ -1631,6 +1631,10 @@ BOOL WhTool_ModInit() {
     return !!g_worker;
 }
 
+void WhTool_ModSettingsChanged() {
+    // Settings are read when they're used.
+}
+
 void WhTool_ModUninit() {
     SetEvent(g_stop.get());
     WaitForSingleObject(g_worker.get(), INFINITE);
@@ -1644,6 +1648,13 @@ void WhTool_ModUninit() {
     }
     g_firmwareWorker.close();
     g_stop.close();
+}
+
+void Wh_ModBeforeUninit() {
+    if (g_isStartMenu) {
+        const std::lock_guard guard(g_requestMutex);
+        g_unloading.store(true);
+    }
 }
 
 // Windhawk 1.7.3 tool-process launcher, adapted for the Start menu UI host.
@@ -1728,9 +1739,7 @@ BOOL Wh_ModInit() {
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
         void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
 
-        if (!Wh_SetFunctionHook(entryPoint, reinterpret_cast<void*>(EntryPoint_Hook), nullptr)) {
-            ExitProcess(1);
-        }
+                Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
@@ -1808,11 +1817,16 @@ void Wh_ModAfterInit() {
     CloseHandle(pi.hThread);
 }
 
-void Wh_ModBeforeUninit() {
+void Wh_ModSettingsChanged() {
     if (g_isStartMenu) {
-        const std::lock_guard guard(g_requestMutex);
-        g_unloading.store(true);
+        return;  // The menu reads its settings each time it opens.
     }
+
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
