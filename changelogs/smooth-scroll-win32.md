@@ -1,3 +1,7 @@
+## 1.0.5 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0d54cccb08a7a52f4b2758f270dba59ddd3ea3d4/mods/smooth-scroll-win32.wh.cpp))
+
+- Fix a flicker at the end of scrolling in lists drawn with line-by-line pixel scrolling, such as long combo box drop-downs: the last frame is now shown at once instead of the list being erased and redrawn, which showed it empty for a moment, especially with transparent or acrylic backgrounds from other mods.
+
 ## 1.0.4 ([Nov 9, 2026](https://github.com/ramensoftware/windhawk-mods/blob/32cc0039878a297b8bdf1c41be8dc3b12337d7d9/mods/smooth-scroll-win32.wh.cpp))
 
 - Scroll File Explorer's folder view by pixels through Explorer's own pan path instead of UI Automation, with the native distance per notch (at most a third of the view). It works in grouped views and no longer brings background windows to the front.

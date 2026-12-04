@@ -1408,6 +1408,42 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
       }
     },
+    "skyglass-live-weather": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796367853931,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796367853931,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "EvZem",
+        "compilerOptions": "-ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof",
+        "description": "Живое небо в панели задач: погода в реальном времени, солнце и луна за значками и красивая панель прогноза",
+        "github": "https://github.com/EvZem1",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Skyglass — живая погода на панели задач",
+        "version": "1.0.0"
+      },
+      "metadataEnglish": {
+        "description": "A living sky in your taskbar: real-time weather, sun and moon behind your icons, and a beautiful forecast panel",
+        "name": "Skyglass — Live Weather Taskbar"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8207",
+      "source": {
+        "sha256": "7ed1208067cf712ddcabea6c98e635958c9ec599b846f4acea666e87e46d4a3b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7a9220dd66224fd81928efd8e6ebdf7a00662eea/mods/skyglass-live-weather.wh.cpp"
+      }
+    },
     "split-layouts-radial-switcher": {
       "details": {
         "defaultSorting": 0,

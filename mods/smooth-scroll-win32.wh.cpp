@@ -6,7 +6,7 @@
 // @description     Adds smooth scrolling with spring physics to legacy Win32 apps
 // @description:pt  Adiciona rolagem suave com física de mola a aplicativos Win32 antigos
 // @description:es  Añade desplazamiento suave con física de resorte a aplicaciones Win32
-// @version         1.0.4
+// @version         1.0.5
 // @author          crazyboyybs
 // @github          https://github.com/crazyboyybs
 // @include         explorer.exe
@@ -24,7 +24,7 @@
 
 | Native | Smooth Scroll for Win32 |
 |---|---|
-| ![Native scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-native.gif) | ![Smooth scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-smooth.gif) |
+| ![Native scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-native-2.gif) | ![Smooth scrolling in File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/smooth-scroll-win32-smooth.gif) |
 
 ## English
 
@@ -1558,8 +1558,9 @@ static void CompFill(const Comp& c, HDC dc) {
 
 // Captures the control where it stands.
 static void CompCapture(Comp& c, int slot) {
-    CompFill(c, c.dc[slot]);
+    // CompFill may ask a parent on another thread, which lets sent messages in.
     c.moving++;
+    CompFill(c, c.dc[slot]);
     SendMessageW(c.hwnd, WM_PRINTCLIENT, (WPARAM)c.dc[slot], PRF_CLIENT | PRF_ERASEBKGND);
     c.moving--;
     c.cap[slot] = CompTop(c.hwnd);
@@ -1779,13 +1780,41 @@ static void CompEnd(Comp* c, bool destroying) {
     LeaveCriticalSection(&g_cs);
 
     HWND h = c->hwnd;
-    if (!destroying) CompMoveTo(*c, line);
-    if (c->caretHidden && !destroying) ShowCaret(h);
+    bool shown = false;
+    if (!destroying) {
+        CompMoveTo(*c, line);
+        // The final frame goes up in one blit: erasing and repainting on
+        // screen shows the empty control for a frame (list boxes, and
+        // anything drawn over a transparent background).
+        RECT cr;
+        if (c->dc[0] && GetClientRect(h, &cr) && cr.right == c->size.cx &&
+            cr.bottom == c->size.cy) {
+            CompCapture(*c, 0);
+            int top = c->kind == CompKind::LV ? c->area.top : 0;  // header paints itself
+            if (HDC wdc = GetDC(h)) {
+                shown = BitBlt(wdc, 0, top, c->size.cx, c->size.cy - top,
+                               c->dc[0], 0, top, SRCCOPY) != FALSE;
+                ReleaseDC(h, wdc);
+            }
+            if (shown) ValidateRect(h, nullptr);
+            // A list box XORs its focus rectangle in on top; repainting that
+            // item (without erase, which flickers) keeps its state and the
+            // screen in step.
+            if (shown && c->kind == CompKind::List) {
+                LRESULT caret = SendMessageW(h, LB_GETCARETINDEX, 0, 0);
+                RECT ir;
+                if (caret != LB_ERR &&
+                    SendMessageW(h, LB_GETITEMRECT, (WPARAM)caret, (LPARAM)&ir) != LB_ERR)
+                    InvalidateRect(h, &ir, FALSE);
+            }
+        }
+        if (c->caretHidden) ShowCaret(h);
+    }
     CompFree(*c);
     if (c->subclassed)
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, CompSubclassProc);
     delete c;
-    if (!destroying) RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE);
+    if (!destroying && !shown) RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE);
 }
 
 // Clicks, keys and layout changes finish at once on the line in view.

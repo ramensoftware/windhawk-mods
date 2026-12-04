@@ -17834,7 +17834,7 @@
         "ratingUsers": 129,
         "reviews": 0,
         "trendingSorting": 8.619894893586547,
-        "updated": 1794243686000,
+        "updated": 1796367623000,
         "users": 7072
       },
       "metadata": {
@@ -17851,7 +17851,7 @@
           "taskmgr.exe"
         ],
         "name": "Smooth Scroll for Win32",
-        "version": "1.0.4"
+        "version": "1.0.5"
       }
     },
     "smooth-virtual-desktop-switching": {

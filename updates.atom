@@ -2,12 +2,26 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-04T06:03:34.000Z</updated>
+    <updated>2026-12-04T07:00:23.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Smooth Scroll for Win32 1.0.5]]></title>
+        <id>https://windhawk.net/mods/smooth-scroll-win32#0d54cccb08a7a52f4b2758f270dba59ddd3ea3d4</id>
+        <link href="https://windhawk.net/mods/smooth-scroll-win32"/>
+        <updated>2026-12-04T07:00:23.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix a flicker at the end of scrolling in lists drawn with line-by-line pixel scrolling, such as long combo box drop-downs: the last frame is now shown at once instead of the list being erased and redrawn, which showed it empty for a moment, especially with transparent or acrylic backgrounds from other mods.</li>
+</ul>
+]]></content>
+        <author>
+            <name>crazyboyybs</name>
+            <uri>https://github.com/crazyboyybs</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 7 Default Programs Restorer 1.0.0]]></title>
         <id>https://windhawk.net/mods/win7-default-programs-applet-restorer#b90481ff0bdfc3e5637bb9541a1904305458e971</id>
@@ -723,21 +737,6 @@ Release Alt or the arrow key to start automatic deceleration.</p>
         <author>
             <name>rockinggreninja-bot</name>
             <uri>https://github.com/rockinggreninja-bot</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[1 Letter Language Indicator 1.2]]></title>
-        <id>https://windhawk.net/mods/one-letter-language-indicator#000f956a159bcdfda65ff7f8a3951ef0eb6293a3</id>
-        <link href="https://windhawk.net/mods/one-letter-language-indicator"/>
-        <updated>2026-12-03T08:01:17.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New <strong>Number of letters</strong> setting (dropdown: One, Two, Three), requested by users. For <code>ENG (US)</code>: one shows <code>E</code>, two shows <code>EN</code>, three shows <code>ENG</code>. The region is still dropped. The default stays One.</li>
-<li>README: documents the setting, notes that two letters tell most languages apart, and suggests a larger <strong>Indicator width</strong> for three letters or larger letter sizes.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Deen-0x</name>
-            <uri>https://github.com/Deen-0x</uri>
         </author>
     </entry>
 </feed>
