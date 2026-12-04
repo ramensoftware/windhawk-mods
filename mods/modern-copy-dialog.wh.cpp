@@ -6,8 +6,9 @@
 // @author          darkostepbro
 // @github          https://github.com/darkostepbro
 // @license         GPL-3.0
+// @architecture    x86-64
 // @include         explorer.exe
-// @compilerOptions -lgdi32 -luser32 -ladvapi32 -lgdiplus -ld2d1 -ldwrite -lshell32 -ldwmapi -lshlwapi -lole32 -loleaut32 -luuid -lcomctl32
+// @compilerOptions -lgdi32 -luser32 -lgdiplus -ld2d1 -ldwrite -lole32 -loleaut32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -15,13 +16,13 @@
 # MCD | Modern Copy Dialog for Windows 11
 
 Modernizes the Windows 11 File Explorer transfer dialog (`OperationStatusWindow`) with
-a hardware-smoothed **90 FPS** rendering pipeline (`GDI+` + `Direct2D` + `DirectWrite`)
+a **90 FPS** rendering pipeline (`GDI+` + `Direct2D` + `DirectWrite`) and **frosted glass backdrop blur**
 while preserving **100% of Windows' native file operation functionality** underneath.
 
 ## Themes & Preview
 
 ### 1. Smooth Glass (Dark)
-Sleek macOS-style translucent dark glass with live Acrylic backdrop blur, specular bevel rim, and glass pills.
+Sleek macOS-style translucent dark glass with frosted glass backdrop blur, specular bevel rim, and glass pills.
 
 ![Smooth Glass Dark](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MCD/assets/smooth-glass-dark.png)
 
@@ -60,10 +61,10 @@ Prismatic RGB border progress wrapping counter-clockwise from top-center with a 
 
 ## Key Features & Native Preservations
 - **Instant Suppression (0ms Intercept):** Hooks `ShowWindow` cleanly so stock Windows copy dialogs never flash before the modern overlay appears.
-- **Minimize vs Cancel Separation:** Top-right **Minimize (`-`)** minimizes the dialog to the Windows Taskbar while copying continues with live `ITaskbarList3` taskbar progress. **Cancel** opens an `"Are you sure want to cancel ?"` confirmation popup (`Ok` / `No`) and triggers a full dark blur overlay displaying `"Hold on. Cancel still process"` until Windows finishes flushing buffers cleanly.
+- **Minimize vs Cancel Separation:** Top-right **Minimize (`-`)** minimizes the dialog to the Windows Taskbar while copying continues with live `ITaskbarList3` taskbar progress. **Cancel** opens an `"Are you sure you want to cancel?"` confirmation popup (`Ok` / `No`) and triggers a full dark blur overlay displaying `"Canceling..."` until Windows stops the operation.
 - **2-Second Completion Polish:** At `100%`, holds smoothly for 2 seconds before transitioning to `Process Complete!`, `Total : [N]`, `"You can close this dialog"`, and morphing Minimize (`-`) into Exit (`x`).
 - **Native Pause / Resume & More Details:** Synced with `OperationStatusWindow` via UI Automation (`IUIAutomationTogglePattern`, `IUIAutomationInvokePattern`, and `IUIAutomationLegacyIAccessiblePattern`).
-- **Live Conflict & Locked-File Bridge:** Intercepts `"Replace or skip files"` (`Replace` / `Skip`) and `"File in use"` prompts inside the modern dialog, with native fallback for per-item decisions or UAC elevation.
+- **Live Conflict & Locked-File Bridge:** Intercepts simple `"Replace or skip"` prompts inside the modern dialog and automatically reveals the native Windows dialog for multi-item decisions, UAC elevation, or any unmapped prompt.
 - **Safe Unload & Pooling Stability:** Properly detaches pooled Explorer HWNDs across repeated transfers and restores active windows cleanly when disabling the mod.
 
 ## Credits
@@ -111,7 +112,7 @@ Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`gi
   $name: "Expand More Details Automatically"
   $description: "Automatically expand throughput speed history and volume details when a copy starts."
 - allowDragMove: true
-  $name: "Allow Drag Move With Tilt"
+  $name: "Allow Drag Move"
   $description: "Allow smoothly dragging the dialog header across the desktop."
 - enableAnimations: true
   $name: "Enable 90 FPS Polish Animations"
@@ -135,7 +136,6 @@ Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`gi
 #include <map>
 #include <memory>
 #include <mutex>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -145,11 +145,11 @@ using std::min;
 #include <windows.h>
 #include <windowsx.h>
 #include <d2d1.h>
-#include <dwmapi.h>
 #include <dwrite.h>
 #include <gdiplus.h>
 #include <shobjidl.h>
 #include <uiautomation.h>
+#include <windhawk_utils.h>
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
@@ -158,7 +158,6 @@ using std::min;
 namespace {
 
 static constexpr float kPi = 3.14159265358979323846f;
-static constexpr float kTau = kPi * 2.0f;
 
 float EaseOutCubic(float t) {
     if (t <= 0.0f) return 0.0f;
@@ -260,17 +259,6 @@ struct ModSettings {
     bool enableAnimations = true;
 };
 
-enum class ActionRequest {
-    None = 0,
-    TogglePause,
-    CancelOperation,
-    ToggleNativeDetails,
-    InterruptPrimary,
-    InterruptSkip,
-    InterruptRetry,
-    InterruptCancel,
-};
-
 enum class ConflictKind {
     None = 0,
     ReplaceOrSkip,
@@ -282,7 +270,6 @@ struct NativeTelemetry {
     bool nativeAlive = true;
     bool isPaused = false;
     bool isCalculating = false;
-    bool isCompleted = false;
     bool isInterrupted = false;
     ConflictKind conflictKind = ConflictKind::None;
 
@@ -355,12 +342,24 @@ std::wstring ResolveDriveDisplayName(const std::wstring& pathOrName) {
         }
     }
     if (drv == L'\0') return pathOrName;
+
+    static std::mutex s_driveCacheMu;
+    static std::map<wchar_t, std::wstring> s_driveCache;
+    {
+        std::lock_guard<std::mutex> lk(s_driveCacheMu);
+        auto it = s_driveCache.find(drv);
+        if (it != s_driveCache.end()) return it->second;
+    }
+
     wchar_t root[4] = {drv, L':', L'\\', L'\0'};
     wchar_t vol[128] = {};
-    if (GetVolumeInformationW(root, vol, 128, nullptr, nullptr, nullptr, nullptr, 0) && vol[0] != L'\0') {
-        return std::wstring(vol) + L" (" + std::wstring(1, drv) + L":)";
-    }
-    return std::wstring(L"Local Disk (") + std::wstring(1, drv) + L":)";
+    std::wstring label = (GetVolumeInformationW(root, vol, 128, nullptr, nullptr, nullptr, nullptr, 0) && vol[0] != L'\0')
+        ? (std::wstring(vol) + L" (" + std::wstring(1, drv) + L":)")
+        : (std::wstring(L"Local Disk (") + std::wstring(1, drv) + L":)");
+
+    std::lock_guard<std::mutex> lk(s_driveCacheMu);
+    s_driveCache[drv] = label;
+    return label;
 }
 
 int ParseLeadingItemCount(const std::wstring& s) {
@@ -402,7 +401,7 @@ struct SessionRecord {
 
 std::mutex g_sessionsMutex;
 std::map<HWND, std::shared_ptr<SessionRecord>> g_sessions;
-std::map<HWND, HANDLE> g_activeOverlays;
+std::map<HWND, std::shared_ptr<SessionRecord>> g_activeOverlays;
 std::map<HWND, LONG_PTR> g_preSavedExStyles;
 
 using ShowWindow_t = decltype(&ShowWindow);
@@ -496,16 +495,13 @@ void SuppressNativeWindowVisual(const std::shared_ptr<SessionRecord>& rec) {
     LONG_PTR ex = GetWindowLongPtrW(rec->nativeHwnd, GWL_EXSTYLE);
     if (!rec->exStyleSaved.load()) {
         LONG_PTR savedEx = ex;
-        bool hadPre = false;
         {
             std::lock_guard<std::mutex> lk(g_sessionsMutex);
             auto it = g_preSavedExStyles.find(rec->nativeHwnd);
             if (it != g_preSavedExStyles.end()) {
                 savedEx = it->second;
-                hadPre = true;
             }
         }
-        (void)hadPre;
         rec->origExStyle.store(savedEx);
         rec->exStyleSaved.store(true);
     }
@@ -722,39 +718,36 @@ void DrawSoftDropShadow(Gdiplus::Graphics& g, float x, float y, float w, float h
     }
 }
 
-struct ParticleMote {
-    float u = 0.0f;
-    int r = 0;
-    float v = 0.0f;
-    float tw = 0.0f;
-    float size = 1.0f;
-    int c = 0;
-    float x = 0.0f;
-    float y = 0.0f;
-    float vx = 0.0f;
-    float vy = 0.0f;
-    float a = 0.0f;
-    float life = 0.0f;
-};
-
 struct SharedNativeBridge {
     std::mutex mu;
     NativeTelemetry snap;
+    HANDLE wakeEvent = nullptr;
     std::atomic<bool> reqPauseToggle{false};
     std::atomic<bool> reqCancel{false};
     std::atomic<bool> reqExpandNativeDetails{false};
-    std::atomic<int> reqConflictAction{0}; // 1=Primary, 2=Skip, 3=Retry, 4=Cancel, 5=RevealNative
+    std::atomic<int> reqConflictAction{0}; // 1=Primary, 2=Skip, 3=Retry
     std::atomic<bool> stopWorker{false};
     std::atomic<bool> revealNativeForComplexConflict{false};
+
+    ~SharedNativeBridge() {
+        if (wakeEvent) {
+            CloseHandle(wakeEvent);
+            wakeEvent = nullptr;
+        }
+    }
+
+    void SignalWake() const {
+        if (wakeEvent) SetEvent(wakeEvent);
+    }
 };
 
-// Safely traverses Windows 11 DirectUI OperationStatusWindow from dedicated MTA worker thread.
-std::wstring GetElemStringProp(IUIAutomationElement* el, PROPERTYID prop) {
+// Reads cached string property fetched in a single batch by FindAllBuildCache.
+std::wstring GetCachedStringProp(IUIAutomationElement* el, PROPERTYID prop) {
     if (!el) return L"";
     VARIANT v;
     VariantInit(&v);
     std::wstring out;
-    if (SUCCEEDED(el->GetCurrentPropertyValue(prop, &v))) {
+    if (SUCCEEDED(el->GetCachedPropertyValue(prop, &v))) {
         if (v.vt == VT_BSTR && v.bstrVal) {
             out.assign(v.bstrVal, SysStringLen(v.bstrVal));
         }
@@ -854,6 +847,25 @@ float ParseSpeedMBs(const std::wstring& txt, bool& found) {
     return 0.0f;
 }
 
+std::wstring FormatShortEtaBadge(const std::wstring& etaText, bool isComplete, bool isPaused) {
+    if (isComplete) return L"Done";
+    if (isPaused) return L"Paused";
+    std::wstring low = ToLowerW(etaText);
+    for (size_t i = 0; i < low.size(); ++i) {
+        if (iswdigit(low[i])) {
+            size_t j = i;
+            while (j < low.size() && iswdigit(low[j])) ++j;
+            std::wstring num = low.substr(i, j - i);
+            while (j < low.size() && low[j] == L' ') ++j;
+            wchar_t unit = (j < low.size()) ? low[j] : L's';
+            if (unit == L'h' || unit == L'j') return L"~" + num + L"h";
+            if (unit == L'm') return L"~" + num + L"m";
+            return L"~" + num + L"s";
+        }
+    }
+    return L"--";
+}
+
 DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
     struct Ctx {
         HWND nativeHwnd;
@@ -870,10 +882,8 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
     }
 
     bool expandedOnce = false;
-    float prevProgress = 0.0f;
     float maxSeenProgress = 0.0f;
     int hiddenPolls = 0;
-    ULONGLONG lastSampleTick = GetTickCount64();
     std::wstring cachedSrc;
     std::wstring cachedDst;
     std::wstring cachedSrcDrive;
@@ -881,6 +891,18 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
     std::wstring cachedFile;
     std::wstring cachedItems;
     int maxTotalItems = 0;
+
+    ComPtr<IUIAutomationCondition> trueCond;
+    ComPtr<IUIAutomationCacheRequest> cacheReq;
+    if (uia) {
+        uia->CreateTrueCondition(trueCond.Put());
+        if (SUCCEEDED(uia->CreateCacheRequest(cacheReq.Put())) && cacheReq) {
+            cacheReq->AddProperty(UIA_AutomationIdPropertyId);
+            cacheReq->AddProperty(UIA_NamePropertyId);
+            cacheReq->AddProperty(UIA_ControlTypePropertyId);
+            cacheReq->AddProperty(kUiaHelpTextPropId);
+        }
+    }
 
     while (!g_unloading.load() && !ctx->bridge->stopWorker.load()) {
         bool nativeExists = IsWindow(ctx->nativeHwnd) != FALSE;
@@ -922,191 +944,189 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
         }
 
         ComPtr<IUIAutomationElement> root;
-        if (uia && SUCCEEDED(uia->ElementFromHandle(ctx->nativeHwnd, root.Put())) && root) {
-            ComPtr<IUIAutomationCondition> trueCond;
-            if (SUCCEEDED(uia->CreateTrueCondition(trueCond.Put())) && trueCond) {
-                ComPtr<IUIAutomationElementArray> arr;
-                if (SUCCEEDED(root->FindAll(TreeScope_Descendants, trueCond.Get(), arr.Put())) && arr) {
-                    int len = 0;
-                    arr->get_Length(&len);
-                    ComPtr<IUIAutomationElement> pauseBtn;
-                    ComPtr<IUIAutomationElement> cancelBtn;
-                    ComPtr<IUIAutomationElement> modeBtn;
-                    ComPtr<IUIAutomationElement> btnReplace;
-                    ComPtr<IUIAutomationElement> btnSkip;
-                    ComPtr<IUIAutomationElement> btnRetry;
-                    ComPtr<IUIAutomationElement> btnIntCancel;
-                    ComPtr<IUIAutomationElement> btnComplexDecide;
+        if (uia && trueCond && SUCCEEDED(uia->ElementFromHandle(ctx->nativeHwnd, root.Put())) && root) {
+            ComPtr<IUIAutomationElementArray> arr;
+            HRESULT hrFind = cacheReq
+                ? root->FindAllBuildCache(TreeScope_Descendants, trueCond.Get(), cacheReq.Get(), arr.Put())
+                : root->FindAll(TreeScope_Descendants, trueCond.Get(), arr.Put());
+            if (SUCCEEDED(hrFind) && arr) {
+                int len = 0;
+                arr->get_Length(&len);
+                ComPtr<IUIAutomationElement> pauseBtn;
+                ComPtr<IUIAutomationElement> cancelBtn;
+                ComPtr<IUIAutomationElement> modeBtn;
+                ComPtr<IUIAutomationElement> btnReplace;
+                ComPtr<IUIAutomationElement> btnSkip;
+                ComPtr<IUIAutomationElement> btnRetry;
+                ComPtr<IUIAutomationElement> btnIntCancel;
+                bool hasTileChooser = false;
 
-                    for (int i = 0; i < len && i < 160; ++i) {
-                        ComPtr<IUIAutomationElement> el;
-                        if (FAILED(arr->GetElement(i, el.Put())) || !el) continue;
+                for (int i = 0; i < len && i < 160; ++i) {
+                    ComPtr<IUIAutomationElement> el;
+                    if (FAILED(arr->GetElement(i, el.Put())) || !el) continue;
 
-                        std::wstring aid = GetElemStringProp(el.Get(), UIA_AutomationIdPropertyId);
-                        std::wstring name = GetElemStringProp(el.Get(), UIA_NamePropertyId);
-                        std::wstring nameLow = ToLowerW(name);
-
-                        CONTROLTYPEID ctype = 0;
+                    std::wstring aid = cacheReq
+                        ? GetCachedStringProp(el.Get(), UIA_AutomationIdPropertyId)
+                        : L"";
+                    std::wstring name = cacheReq
+                        ? GetCachedStringProp(el.Get(), UIA_NamePropertyId)
+                        : L"";
+                    CONTROLTYPEID ctype = 0;
+                    if (cacheReq) {
+                        el->get_CachedControlType(&ctype);
+                    } else {
                         el->get_CurrentControlType(&ctype);
-
-                        if (ctype == UIA_ProgressBarControlTypeId || aid == L"eltProgressBar") {
-                            ComPtr<IUIAutomationRangeValuePattern> rvp;
-                            if (SUCCEEDED(el->GetCurrentPatternAs(
-                                    UIA_RangeValuePatternId, kIID_IUIAutomationRangeValuePattern,
-                                    reinterpret_cast<void**>(rvp.Put()))) &&
-                                rvp) {
-                                double val = 0.0, mn = 0.0, mx = 100.0;
-                                rvp->get_CurrentValue(&val);
-                                rvp->get_CurrentMinimum(&mn);
-                                rvp->get_CurrentMaximum(&mx);
-                                if (mx > mn) {
-                                    nt.progress = ClampF(static_cast<float>((val - mn) / (mx - mn)), 0.0f, 1.0f);
-                                }
-                            }
-                        } else if (aid == L"eltSummary" && !name.empty()) {
-                            nt.titleText = name;
-                            int cnt = ParseLeadingItemCount(name);
-                            if (cnt > maxTotalItems) maxTotalItems = cnt;
-                        } else if (aid == L"eltFirstLocation" && !name.empty()) {
-                            nt.srcFolder = name;
-                            std::wstring help = GetElemStringProp(el.Get(), kUiaHelpTextPropId);
-                            nt.srcDrive = ResolveDriveDisplayName(!help.empty() ? help : name);
-                        } else if (aid == L"eltSecondLocation" && !name.empty()) {
-                            nt.dstFolder = name;
-                            std::wstring help = GetElemStringProp(el.Get(), kUiaHelpTextPropId);
-                            nt.dstDrive = ResolveDriveDisplayName(!help.empty() ? help : name);
-                        } else if (aid == L"eltItemName" && !name.empty()) {
-                            nt.currentFile = name;
-                        } else if (aid == L"eltTimeRemaining" && !name.empty()) {
-                            nt.etaText = name;
-                        } else if (aid == L"eltItemsRemaining" && !name.empty()) {
-                            nt.itemsSummary = name;
-                            int cnt = ParseLeadingItemCount(name);
-                            if (cnt > maxTotalItems) maxTotalItems = cnt;
-                        } else if (aid == L"eltRateChart" && !name.empty()) {
-                            bool spdOk = false;
-                            float sp = ParseSpeedMBs(name, spdOk);
-                            if (spdOk) nt.speedMBs = sp;
-                        } else if (aid == L"eltPauseButton" ||
-                                   (!pauseBtn && (ctype == UIA_ButtonControlTypeId || ctype == UIA_CheckBoxControlTypeId) &&
-                                    (nameLow.find(L"pause") != std::wstring::npos || nameLow.find(L"resume") != std::wstring::npos ||
-                                     nameLow.find(L"jeda") != std::wstring::npos || nameLow.find(L"lanjut") != std::wstring::npos))) {
-                            pauseBtn = std::move(el);
-                            ComPtr<IUIAutomationTogglePattern> tpat;
-                            ToggleState ts = ToggleState_Off;
-                            if (SUCCEEDED(pauseBtn->GetCurrentPatternAs(
-                                    UIA_TogglePatternId, kIID_IUIAutomationTogglePattern,
-                                    reinterpret_cast<void**>(tpat.Put()))) &&
-                                tpat && SUCCEEDED(tpat->get_CurrentToggleState(&ts))) {
-                                if (ts == ToggleState_On) {
-                                    nt.isPaused = true;
-                                }
-                            }
-                            if (nameLow.find(L"resume") != std::wstring::npos || nameLow.find(L"lanjut") != std::wstring::npos) {
-                                nt.isPaused = true;
-                            }
-                        } else if (aid == L"eltCancelButton") {
-                            cancelBtn = std::move(el);
-                        } else if (aid == L"eltDisplayModeBtn") {
-                            modeBtn = std::move(el);
-                        } else if (aid == L"eltInterruptDescription" || aid == L"eltConflictInterruptDescription") {
-                            if (!name.empty()) nt.conflictDesc = name;
-                            nt.isInterrupted = true;
-                        } else if (aid == L"eltInterruptYesBtn" || aid == L"eltInterruptOKBtn") {
-                            nt.isInterrupted = true;
-                            nt.conflictKind = ConflictKind::ReplaceOrSkip;
-                            nt.conflictBtnPrimary = name.empty() ? L"Replace" : name;
-                            nt.hasPrimaryBtn = true;
-                            btnReplace = std::move(el);
-                        } else if (aid == L"eltInterruptSkipBtn") {
-                            nt.isInterrupted = true;
-                            nt.conflictBtnSecondary = name.empty() ? L"Skip" : name;
-                            nt.hasSecondaryBtn = true;
-                            btnSkip = std::move(el);
-                        } else if (aid == L"eltInterruptRetryBtn") {
-                            nt.isInterrupted = true;
-                            nt.conflictKind = ConflictKind::FileInUseOrError;
-                            nt.hasRetryBtn = true;
-                            btnRetry = std::move(el);
-                        } else if (aid == L"eltInterruptCancelBtn") {
-                            nt.isInterrupted = true;
-                            btnIntCancel = std::move(el);
-                        } else if (aid == L"eltItemTileContainer" ||
-                                   nameLow.find(L"replace the file") != std::wstring::npos ||
-                                   nameLow.find(L"let me decide") != std::wstring::npos) {
-                            if (nameLow.find(L"replace the file") != std::wstring::npos) {
-                                nt.isInterrupted = true;
-                                nt.conflictKind = ConflictKind::ReplaceOrSkip;
-                                nt.conflictBtnPrimary = name;
-                                nt.hasPrimaryBtn = true;
-                                btnReplace = std::move(el);
-                            } else if (nameLow.find(L"let me decide") != std::wstring::npos) {
-                                nt.isInterrupted = true;
-                                btnComplexDecide = std::move(el);
-                            }
-                        } else if (ctype == UIA_ButtonControlTypeId && !nt.isInterrupted) {
-                            if (nameLow.find(L"skip these") != std::wstring::npos ||
-                                nameLow.find(L"skip") == 0) {
-                                btnSkip = std::move(el);
-                                nt.hasSecondaryBtn = true;
-                                nt.conflictBtnSecondary = name;
-                            } else if (nameLow.find(L"try again") != std::wstring::npos) {
-                                btnRetry = std::move(el);
-                                nt.hasRetryBtn = true;
-                            }
-                        }
                     }
 
-                    // Silently expand native details once so Windows populates filename/ETA/rate chart into UIA
-                    if (!expandedOnce && modeBtn && !nt.isInterrupted) {
-                        std::wstring mName = ToLowerW(GetElemStringProp(modeBtn.Get(), UIA_NamePropertyId));
-                        if (mName.find(L"more") != std::wstring::npos || mName.find(L"detail") != std::wstring::npos) {
-                            if (TryInvokeElem(modeBtn.Get())) {
+                    if (ctype == UIA_ProgressBarControlTypeId || aid == L"eltProgressBar") {
+                        ComPtr<IUIAutomationRangeValuePattern> rvp;
+                        if (SUCCEEDED(el->GetCurrentPatternAs(
+                                UIA_RangeValuePatternId, kIID_IUIAutomationRangeValuePattern,
+                                reinterpret_cast<void**>(rvp.Put()))) &&
+                            rvp) {
+                            double val = 0.0, mn = 0.0, mx = 100.0;
+                            rvp->get_CurrentValue(&val);
+                            rvp->get_CurrentMinimum(&mn);
+                            rvp->get_CurrentMaximum(&mx);
+                            if (mx > mn) {
+                                nt.progress = ClampF(static_cast<float>((val - mn) / (mx - mn)), 0.0f, 1.0f);
+                            }
+                        }
+                    } else if (aid == L"eltSummary" && !name.empty()) {
+                        nt.titleText = name;
+                        int cnt = ParseLeadingItemCount(name);
+                        if (cnt > maxTotalItems) maxTotalItems = cnt;
+                    } else if (aid == L"eltFirstLocation" && !name.empty()) {
+                        nt.srcFolder = name;
+                        std::wstring help = cacheReq ? GetCachedStringProp(el.Get(), kUiaHelpTextPropId) : L"";
+                        nt.srcDrive = ResolveDriveDisplayName(!help.empty() ? help : name);
+                    } else if (aid == L"eltSecondLocation" && !name.empty()) {
+                        nt.dstFolder = name;
+                        std::wstring help = cacheReq ? GetCachedStringProp(el.Get(), kUiaHelpTextPropId) : L"";
+                        nt.dstDrive = ResolveDriveDisplayName(!help.empty() ? help : name);
+                    } else if (aid == L"eltItemName" && !name.empty()) {
+                        nt.currentFile = name;
+                    } else if (aid == L"eltTimeRemaining" && !name.empty()) {
+                        nt.etaText = name;
+                    } else if (aid == L"eltItemsRemaining" && !name.empty()) {
+                        nt.itemsSummary = name;
+                        int cnt = ParseLeadingItemCount(name);
+                        if (cnt > maxTotalItems) maxTotalItems = cnt;
+                    } else if (aid == L"eltRateChart" && !name.empty()) {
+                        bool spdOk = false;
+                        float sp = ParseSpeedMBs(name, spdOk);
+                        if (spdOk) nt.speedMBs = sp;
+                    } else if (aid == L"eltPauseButton") {
+                        pauseBtn = std::move(el);
+                        ComPtr<IUIAutomationTogglePattern> tpat;
+                        ToggleState ts = ToggleState_Off;
+                        if (SUCCEEDED(pauseBtn->GetCurrentPatternAs(
+                                UIA_TogglePatternId, kIID_IUIAutomationTogglePattern,
+                                reinterpret_cast<void**>(tpat.Put()))) &&
+                            tpat && SUCCEEDED(tpat->get_CurrentToggleState(&ts))) {
+                            if (ts == ToggleState_On) {
+                                nt.isPaused = true;
+                            }
+                        }
+                    } else if (aid == L"eltCancelButton") {
+                        cancelBtn = std::move(el);
+                    } else if (aid == L"eltDisplayModeBtn") {
+                        modeBtn = std::move(el);
+                    } else if (aid == L"eltInterruptDescription" || aid == L"eltConflictInterruptDescription") {
+                        if (!name.empty()) nt.conflictDesc = name;
+                        nt.isInterrupted = true;
+                    } else if (aid == L"eltInterruptYesBtn" || aid == L"eltInterruptOKBtn") {
+                        nt.isInterrupted = true;
+                        nt.conflictBtnPrimary = name.empty() ? L"Replace" : name;
+                        nt.hasPrimaryBtn = true;
+                        btnReplace = std::move(el);
+                    } else if (aid == L"eltInterruptSkipBtn") {
+                        nt.isInterrupted = true;
+                        nt.conflictBtnSecondary = name.empty() ? L"Skip" : name;
+                        nt.hasSecondaryBtn = true;
+                        btnSkip = std::move(el);
+                    } else if (aid == L"eltInterruptRetryBtn") {
+                        nt.isInterrupted = true;
+                        nt.conflictBtnPrimary = name.empty() ? L"Try Again" : name;
+                        nt.hasRetryBtn = true;
+                        btnRetry = std::move(el);
+                    } else if (aid == L"eltInterruptCancelBtn") {
+                        nt.isInterrupted = true;
+                        if (nt.conflictBtnSecondary.empty() && !name.empty()) {
+                            nt.conflictBtnSecondary = name;
+                        }
+                        btnIntCancel = std::move(el);
+                    } else if (aid == L"eltItemTileContainer" || aid == L"eltInterruptPane") {
+                        if (aid == L"eltItemTileContainer") {
+                            hasTileChooser = true;
+                        }
+                        nt.isInterrupted = true;
+                    }
+                }
+
+                // Reveal native dialog automatically for any unmapped, complex, or multi-choice interrupt
+                if (nt.isInterrupted) {
+                    bool mappedSimple = !hasTileChooser &&
+                        ((nt.hasPrimaryBtn && btnReplace && nt.hasSecondaryBtn && btnSkip) ||
+                         (nt.hasRetryBtn && btnRetry && (btnSkip || btnIntCancel)));
+                    if (mappedSimple) {
+                        nt.conflictKind = nt.hasRetryBtn ? ConflictKind::FileInUseOrError : ConflictKind::ReplaceOrSkip;
+                        if (!nt.hasSecondaryBtn && btnIntCancel && nt.conflictBtnSecondary.empty()) {
+                            nt.conflictBtnSecondary = L"Cancel";
+                        }
+                    } else {
+                        nt.conflictKind = ConflictKind::NativeComplexFallback;
+                        ctx->bridge->revealNativeForComplexConflict.store(true);
+                    }
+                }
+
+                // Silently expand native details once (locale-independent via ToggleState or name) so UIA exposes speed/ETA
+                if (!expandedOnce && modeBtn && !nt.isInterrupted) {
+                    ComPtr<IUIAutomationTogglePattern> tpat;
+                    ToggleState ts = ToggleState_Off;
+                    if (SUCCEEDED(modeBtn->GetCurrentPatternAs(
+                            UIA_TogglePatternId, kIID_IUIAutomationTogglePattern,
+                            reinterpret_cast<void**>(tpat.Put()))) &&
+                        tpat && SUCCEEDED(tpat->get_CurrentToggleState(&ts))) {
+                        if (ts == ToggleState_Off) {
+                            if (TryInvokeElem(modeBtn.Get(), true)) {
                                 expandedOnce = true;
                             }
                         } else {
                             expandedOnce = true;
                         }
-                    }
-
-                    if (ctx->bridge->reqPauseToggle.exchange(false) && pauseBtn) {
-                        if (!TryInvokeElem(pauseBtn.Get(), true)) {
-                            TryClickElemCenter(ctx->nativeHwnd, pauseBtn.Get());
+                    } else {
+                        if (TryInvokeElem(modeBtn.Get())) {
+                            expandedOnce = true;
                         }
                     }
-                    if (ctx->bridge->reqCancel.exchange(false)) {
-                        if (btnIntCancel) TryInvokeElem(btnIntCancel.Get());
-                        else if (cancelBtn) TryInvokeElem(cancelBtn.Get());
-                        else PostMessageW(ctx->nativeHwnd, WM_CLOSE, 0, 0);
+                }
+
+                if (ctx->bridge->reqPauseToggle.exchange(false) && pauseBtn) {
+                    if (!TryInvokeElem(pauseBtn.Get(), true)) {
+                        TryClickElemCenter(ctx->nativeHwnd, pauseBtn.Get());
                     }
-                    if (ctx->bridge->reqExpandNativeDetails.exchange(false) && modeBtn) {
-                        TryInvokeElem(modeBtn.Get());
-                    }
-                    int act = ctx->bridge->reqConflictAction.exchange(0);
-                    if (act == 1 && btnReplace) TryInvokeElem(btnReplace.Get());
-                    else if (act == 2 && btnSkip) TryInvokeElem(btnSkip.Get());
-                    else if (act == 3 && btnRetry) TryInvokeElem(btnRetry.Get());
-                    else if (act == 4) {
-                        if (btnIntCancel) TryInvokeElem(btnIntCancel.Get());
-                        else if (cancelBtn) TryInvokeElem(cancelBtn.Get());
-                    } else if (act == 5 && btnComplexDecide) {
-                        TryInvokeElem(btnComplexDecide.Get());
-                        ctx->bridge->revealNativeForComplexConflict.store(true);
-                    }
+                }
+                if (ctx->bridge->reqCancel.exchange(false)) {
+                    if (btnIntCancel) TryInvokeElem(btnIntCancel.Get());
+                    else if (cancelBtn) TryInvokeElem(cancelBtn.Get());
+                    else PostMessageW(ctx->nativeHwnd, WM_CLOSE, 0, 0);
+                }
+                if (ctx->bridge->reqExpandNativeDetails.exchange(false) && modeBtn) {
+                    TryInvokeElem(modeBtn.Get(), true);
+                }
+                int act = ctx->bridge->reqConflictAction.exchange(0);
+                if (act == 1 && btnReplace) TryInvokeElem(btnReplace.Get());
+                else if (act == 2) {
+                    if (btnSkip) TryInvokeElem(btnSkip.Get());
+                    else if (btnIntCancel) TryInvokeElem(btnIntCancel.Get());
+                } else if (act == 3 && btnRetry) {
+                    TryInvokeElem(btnRetry.Get());
                 }
             }
         }
 
-        // Smooth speed fallback when Windows reports percentage changes before rate text settles
-        ULONGLONG nowTick = GetTickCount64();
-        float dSec = (max)(0.02f, static_cast<float>(nowTick - lastSampleTick) / 1000.0f);
-        if (nt.speedMBs <= 0.1f && !nt.isPaused && !nt.isInterrupted && nt.progress > prevProgress) {
-            float deltaPct = nt.progress - prevProgress;
-            nt.speedMBs = ClampF((deltaPct / dSec) * 420.0f, 18.0f, 1850.0f);
-        }
-        prevProgress = nt.progress;
         if (nt.progress > maxSeenProgress) maxSeenProgress = nt.progress;
-        lastSampleTick = nowTick;
 
         // Preserve last known route, item name, and summary if Explorer tears down children at 100%
         if (!nt.srcFolder.empty() && nt.srcFolder != L"Source") {
@@ -1149,7 +1169,6 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
             nt.titleText = titleStr;
         }
         if (nt.progress >= 0.999f && !nt.isInterrupted) {
-            nt.isCompleted = true;
             nt.etaText = L"Complete";
             if (nt.currentFile == L"Preparing files...") {
                 nt.currentFile = L"Finalizing transfer";
@@ -1157,9 +1176,8 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
             if (nt.itemsSummary == L"Checking items...") {
                 nt.itemsSummary = L"Completed";
             }
-        } else if (nt.etaText == L"Calculating..." && nt.progress > 0.01f && !nt.isPaused) {
-            int remSec = (max)(1, static_cast<int>(std::round((1.0f - nt.progress) * 18.0f)));
-            nt.etaText = std::to_wstring(remSec) + L"s remaining";
+        } else if (nt.isPaused && nt.etaText == L"Calculating...") {
+            nt.etaText = L"Paused";
         }
 
         {
@@ -1170,7 +1188,11 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
             PostMessageW(ctx->overlayHwnd, kMsgTelemetryReady, 0, 0);
         }
 
-        Sleep(65);
+        if (ctx->bridge->wakeEvent) {
+            WaitForSingleObject(ctx->bridge->wakeEvent, 250);
+        } else {
+            Sleep(250);
+        }
     }
 
     uia.Reset();
@@ -1185,13 +1207,12 @@ public:
     DialogOverlay(std::shared_ptr<SessionRecord> rec, const ModSettings& settings)
         : m_rec(std::move(rec)), m_settings(settings) {
         m_detailsOpen = m_settings.defaultExpanded;
-        m_rng.Seed(static_cast<uint32_t>(GetTickCount64() ^ reinterpret_cast<uintptr_t>(m_rec->nativeHwnd)));
-        ResetParticles();
         m_speedHistory.assign(16, 0.0f);
     }
 
     ~DialogOverlay() {
-        CleanupD2D();
+        CleanupD2DResources();
+        CleanupDib();
     }
 
     void RunLoop() {
@@ -1209,7 +1230,6 @@ public:
         InitDirect2DAndFonts();
         ComputeMetrics();
         CaptureMonitorSnapshotIfNeeded();
-        UpdateBlurForWindowPos(m_winX, m_winY);
 
         HMODULE hMod = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -1226,7 +1246,8 @@ public:
 
         if (!m_hwnd) {
             RestoreNativeWindowState(m_rec);
-            CleanupD2D();
+            CleanupD2DResources();
+            CleanupDib();
             Gdiplus::GdiplusShutdown(gdiToken);
             if (SUCCEEDED(hrCo)) CoUninitialize();
             return;
@@ -1235,7 +1256,7 @@ public:
         m_rec->overlayHwnd.store(m_hwnd);
         {
             std::lock_guard<std::mutex> lk(g_sessionsMutex);
-            g_activeOverlays[m_hwnd] = m_rec->threadHandle;
+            g_activeOverlays[m_hwnd] = m_rec;
         }
         CoCreateInstance(kCLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER,
                          kIID_ITaskbarList3, reinterpret_cast<void**>(m_taskbar.Put()));
@@ -1244,6 +1265,7 @@ public:
         }
 
         m_bridge = std::make_shared<SharedNativeBridge>();
+        m_bridge->wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         struct WorkerCtx {
             HWND nativeHwnd;
             HWND overlayHwnd;
@@ -1296,9 +1318,12 @@ public:
 
         if (hiResTimer) CloseHandle(hiResTimer);
 
-        if (m_bridge) m_bridge->stopWorker.store(true);
+        if (m_bridge) {
+            m_bridge->stopWorker.store(true);
+            m_bridge->SignalWake();
+        }
         if (m_uiaThread) {
-            WaitForSingleObject(m_uiaThread, 1200);
+            WaitForSingleObject(m_uiaThread, INFINITE);
             CloseHandle(m_uiaThread);
             m_uiaThread = nullptr;
         }
@@ -1318,7 +1343,8 @@ public:
         }
         m_hwnd = nullptr;
 
-        CleanupD2D();
+        CleanupD2DResources();
+        CleanupDib();
         Gdiplus::GdiplusShutdown(gdiToken);
         if (SUCCEEDED(hrCo)) CoUninitialize();
     }
@@ -1336,7 +1362,6 @@ private:
         ConflictPrimaryBtn,
         ConflictSkipBtn,
         ConflictRetryBtn,
-        ConflictNativeFallbackBtn,
     };
 
     std::shared_ptr<SessionRecord> m_rec;
@@ -1375,7 +1400,6 @@ private:
     int m_canvasH = 326;
     int m_winX = 200;
     int m_winY = 200;
-    float m_shellPad = 5.0f;
 
     std::vector<uint32_t> m_rawMonPixels;
     std::vector<uint32_t> m_monPixels;
@@ -1400,7 +1424,6 @@ private:
     Gdiplus::RectF m_conflictBoxRect;
     Gdiplus::RectF m_confBtn1Rect;
     Gdiplus::RectF m_confBtn2Rect;
-    Gdiplus::RectF m_confBtnNativeRect;
     Gdiplus::RectF m_confirmOkRect;
     Gdiplus::RectF m_confirmNoRect;
     float m_hairlineY1 = 0.0f;
@@ -1448,26 +1471,9 @@ private:
     POINT m_dragStartMouse = {};
     int m_dragOrigWinX = 0;
     int m_dragOrigWinY = 0;
-    float m_tiltDeg = 0.0f;
 
     HitZone m_hoverZone = HitZone::None;
     ULONGLONG m_lastTickNs = 0;
-
-    // Continuous 0->100 particle buffers
-    Rng32 m_rng;
-    std::vector<ParticleMote> m_auroraStars;
-
-    void ResetParticles() {
-        m_auroraStars.clear();
-        for (int i = 0; i < 14; ++i) {
-            ParticleMote m;
-            m.u = m_rng.Range(0.0f, 1.0f);
-            m.r = static_cast<int>(m_rng.Next() % 4);
-            m.tw = m_rng.Range(0.0f, kTau);
-            m.v = m_rng.Range(0.03f, 0.08f);
-            m_auroraStars.push_back(m);
-        }
-    }
 
     bool UsesBlurBackdrop() const {
         return m_settings.theme != DialogTheme::Legacy;
@@ -1496,7 +1502,6 @@ private:
     }
 
     void ComputeMetrics() {
-        m_shellPad = 0.0f;
         m_shadowPad = static_cast<int>(std::round(24.0f * m_scale));
         m_cardW = static_cast<int>(std::round(492.0f * m_scale));
 
@@ -1505,7 +1510,7 @@ private:
         float detEase = EaseOutCubic(m_detailsAnim);
         float detailsExtra = detEase * (204.0f * m_scale);
         float conflictExtra = m_conflictAnim * (112.0f * m_scale);
-        m_cardH = baseCoreH + m_shellPad * 2.0f + detailsExtra + conflictExtra;
+        m_cardH = baseCoreH + detailsExtra + conflictExtra;
 
         int newCW = m_cardW + m_shadowPad * 2;
         int newCH = static_cast<int>(std::ceil(m_cardH)) + m_shadowPad * 2;
@@ -1530,7 +1535,7 @@ private:
         float ch = m_cardH;
 
         m_cardRect = Gdiplus::RectF(cx, cy, cw, ch);
-        m_coreRect = Gdiplus::RectF(cx + m_shellPad, cy + m_shellPad, cw - m_shellPad * 2.0f, ch - m_shellPad * 2.0f);
+        m_coreRect = m_cardRect;
 
         float inX = m_coreRect.X + 20.0f * m_scale;
         float inW = m_coreRect.Width - 40.0f * m_scale;
@@ -1599,7 +1604,6 @@ private:
             float bY = m_conflictBoxRect.GetBottom() - bH - 12.0f * m_scale;
             m_confBtn1Rect = Gdiplus::RectF(inX + 12.0f * m_scale, bY, bW, bH);
             m_confBtn2Rect = Gdiplus::RectF(m_confBtn1Rect.GetRight() + bGap, bY, bW, bH);
-            m_confBtnNativeRect = Gdiplus::RectF();
         }
 
         float cmW = (min)(m_cardRect.Width - 36.0f * m_scale, 344.0f * m_scale);
@@ -1643,7 +1647,7 @@ private:
     }
 
     void InitDirect2DAndFonts() {
-        CleanupD2D();
+        CleanupD2DResources();
         if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &m_d2dFactory))) return;
         DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                             reinterpret_cast<IUnknown**>(&m_dwriteFactory));
@@ -1709,7 +1713,7 @@ private:
         }
     }
 
-    void CleanupD2D() {
+    void CleanupD2DResources() {
         auto rel = [](auto*& p) {
             if (p) {
                 p->Release();
@@ -1728,6 +1732,9 @@ private:
         rel(m_d2dTarget);
         rel(m_dwriteFactory);
         rel(m_d2dFactory);
+    }
+
+    void CleanupDib() {
         if (m_memDC) {
             if (m_oldBmp) SelectObject(m_memDC, m_oldBmp);
             if (m_dibBmp) DeleteObject(m_dibBmp);
@@ -1799,10 +1806,6 @@ private:
             ? (max)(6, static_cast<int>(std::round(11.0f * m_scale)))
             : (max)(7, static_cast<int>(std::round(13.0f * m_scale)));
         ApplySmoothGlassShader(m_monPixels, m_monW, m_monH, blurR, m_settings.theme, m_settings.transparentPercent);
-    }
-
-    void UpdateBlurForWindowPos(int, int) {
-        // Slicing directly from pre-blurred monitor cache in RenderAndPresent avoids per-frame blur allocations.
     }
 
     float MeasureD2DTextWidth(const std::wstring& txt, IDWriteTextFormat* fmt) const {
@@ -1898,15 +1901,12 @@ private:
         if (std::fabs(m_completeAnim - targetComp) < 0.004f) m_completeAnim = targetComp;
         if (std::fabs(m_cancelConfirmAlpha - targetConfDlg) < 0.004f) m_cancelConfirmAlpha = targetConfDlg;
 
-        m_tiltDeg += ((m_dragging ? m_tiltDeg : 0.0f) - m_tiltDeg) * (1.0f - std::exp(-dt * 14.0f));
-
-        // Cancel processing overlay animation ("Hold on. Cancel still process")
+        // Cancel overlay animation
         if (m_canceling) {
             m_cancelOverlayAlpha += (1.0f - m_cancelOverlayAlpha) * (1.0f - std::exp(-dt * 14.0f));
             m_cancelSpinnerAngle = std::fmod(m_cancelSpinnerAngle + dt * 360.0f, 360.0f);
             if (!m_cancelFixed) {
-                // Smoothly advance up to 92% while native OperationStatusWindow flushes & exits.
-                m_cancelProgress = (min)(0.92f, m_cancelProgress + dt * 0.35f);
+                m_cancelProgress = std::fmod(m_cancelProgress + dt * 0.85f, 1.0f);
             } else {
                 m_cancelProgress = 1.0f;
                 if (now - m_cancelFixedAt > 650) {
@@ -2480,7 +2480,6 @@ private:
 
         int presentX = m_winX;
         int presentY = m_winY;
-        UpdateBlurForWindowPos(presentX, presentY);
 
         memset(m_dibBits, 0, static_cast<size_t>(m_canvasW) * m_canvasH * 4);
         Gdiplus::Bitmap canvas(m_canvasW, m_canvasH, m_canvasW * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(m_dibBits));
@@ -3052,10 +3051,11 @@ private:
                 wchar_t spdBuf[64] = {};
                 if (m_telem.isPaused) swprintf(spdBuf, 64, L"Paused");
                 else if (m_telem.isCalculating) swprintf(spdBuf, 64, L"Scanning");
-                else swprintf(spdBuf, 64, L"%.0f MB/s", m_visualSpeed);
+                else if (m_visualSpeed > 0.05f) swprintf(spdBuf, 64, L"%.0f MB/s", m_visualSpeed);
+                else swprintf(spdBuf, 64, L"--");
                 DrawD2DText(spdBuf, m_fmtMono, m_speedChipRect, fg, DWRITE_TEXT_ALIGNMENT_CENTER);
 
-                // Green Flash bar inline pill numeric % + ~ETA HUD text
+                // Green Flash bar inline pill numeric % + short native ETA token
                 if (m_settings.barTheme == BarTheme::GreenFlash) {
                     wchar_t pctNum[16] = {};
                     swprintf(pctNum, 16, L"%d", static_cast<int>(std::round(m_visualProgress * 100.0f)));
@@ -3063,9 +3063,7 @@ private:
                                          m_greenPillRect.Width - 18.0f * m_scale, m_greenPillRect.Height);
                     DrawD2DText(pctNum, m_fmtSmall, numRc, D2D1::ColorF(1, 1, 1, 1), DWRITE_TEXT_ALIGNMENT_CENTER);
 
-                    int etaSec = (max)(1, static_cast<int>(std::round((1.0f - m_visualProgress) * 18.0f)));
-                    wchar_t etaShort[24] = {};
-                    swprintf(etaShort, 24, L"~%ds", etaSec);
+                    std::wstring etaShort = FormatShortEtaBadge(m_telem.etaText, m_processComplete, m_telem.isPaused);
                     DrawD2DText(etaShort, m_fmtSmall,
                                 Gdiplus::RectF(m_barRect.GetRight() - 56.0f * m_scale, m_barRect.Y, 44.0f * m_scale, m_barRect.Height),
                                 D2D1::ColorF(0.22f, 0.78f, 0.43f, 1.0f), DWRITE_TEXT_ALIGNMENT_TRAILING);
@@ -3141,8 +3139,14 @@ private:
                                 m_fmtSmall,
                                 Gdiplus::RectF(m_conflictBoxRect.X + 12.0f * m_scale, m_conflictBoxRect.Y + 10.0f * m_scale,
                                                m_conflictBoxRect.Width - 24.0f * m_scale, 34.0f * m_scale), fg);
-                    DrawD2DText(m_telem.hasRetryBtn ? L"Try Again" : L"Replace", m_fmtBtn, m_confBtn1Rect, priFg, DWRITE_TEXT_ALIGNMENT_CENTER);
-                    DrawD2DText(L"Skip", m_fmtBtn, m_confBtn2Rect, fg, DWRITE_TEXT_ALIGNMENT_CENTER);
+                    std::wstring priLabel = !m_telem.conflictBtnPrimary.empty()
+                        ? m_telem.conflictBtnPrimary
+                        : (m_telem.hasRetryBtn ? L"Try Again" : L"Replace");
+                    std::wstring secLabel = !m_telem.conflictBtnSecondary.empty()
+                        ? m_telem.conflictBtnSecondary
+                        : L"Skip";
+                    DrawD2DText(priLabel, m_fmtBtn, m_confBtn1Rect, priFg, DWRITE_TEXT_ALIGNMENT_CENTER);
+                    DrawD2DText(secLabel, m_fmtBtn, m_confBtn2Rect, fg, DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
 
                 m_d2dTarget->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -3180,6 +3184,7 @@ private:
     }
 
     void RenderCancelConfirmOverlay(const Gdiplus::GraphicsPath& cardClipPath, float) {
+        if (!m_dibBits) return;
         float cEase = EaseOutCubic(m_cancelConfirmAlpha);
         std::vector<uint32_t> tmp(static_cast<size_t>(m_canvasW) * m_canvasH);
         std::vector<uint32_t> copyPx(static_cast<size_t>(m_canvasW) * m_canvasH);
@@ -3257,7 +3262,7 @@ private:
             if (SUCCEEDED(m_d2dTarget->BindDC(m_memDC, &brc))) {
                 m_d2dTarget->BeginDraw();
                 m_d2dTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-                DrawD2DText(L"Are you sure want to cancel ?", m_fmtModalTitle,
+                DrawD2DText(L"Are you sure you want to cancel?", m_fmtModalTitle,
                             Gdiplus::RectF(mr.X + 14.0f * m_scale, orbRc.GetBottom() + 9.0f * m_scale, mr.Width - 28.0f * m_scale, 24.0f * m_scale),
                             D2D1::ColorF(1.0f, 1.0f, 1.0f, cEase), DWRITE_TEXT_ALIGNMENT_CENTER);
                 DrawD2DText(L"Current file transfer will be stopped.", m_fmtSmall,
@@ -3276,6 +3281,7 @@ private:
     }
 
     void RenderCancelDarkBlurOverlay(const Gdiplus::GraphicsPath& cardClipPath, float) {
+        if (!m_dibBits) return;
         // Blur the rendered copy dialog pixels inside m_dibBits across the card bounds without an inner box border
         std::vector<uint32_t> tmp(static_cast<size_t>(m_canvasW) * m_canvasH);
         std::vector<uint32_t> copyPx(static_cast<size_t>(m_canvasW) * m_canvasH);
@@ -3323,7 +3329,7 @@ private:
             g.DrawLine(&chkPen, cx - 2.0f * m_scale, cy + 6.0f * m_scale, cx + 8.0f * m_scale, cy - 5.0f * m_scale);
         }
 
-        // Smooth cleanup progress track inside popup
+        // Indeterminate pulse track while waiting for native cancellation -> full emerald track when stopped
         float btW = mr.Width - 48.0f * m_scale;
         float btH = 5.0f * m_scale;
         Gdiplus::RectF tr(mr.X + 24.0f * m_scale, mr.GetBottom() - 24.0f * m_scale, btW, btH);
@@ -3332,10 +3338,20 @@ private:
         Gdiplus::SolidBrush trBr(Gdiplus::Color(30, 255, 255, 255));
         g.FillPath(&trBr, &tp);
 
-        float fw = (max)(btH, tr.Width * ClampF(m_cancelProgress, 0.05f, 1.0f));
-        AddRoundRectPath(fp, tr.X, tr.Y, fw, tr.Height, btH * 0.5f);
-        Gdiplus::SolidBrush flBr(m_cancelFixed ? Gdiplus::Color(255, 52, 211, 153) : Gdiplus::Color(255, 251, 191, 36));
-        g.FillPath(&flBr, &fp);
+        if (m_cancelFixed) {
+            AddRoundRectPath(fp, tr.X, tr.Y, tr.Width, tr.Height, btH * 0.5f);
+            Gdiplus::SolidBrush flBr(Gdiplus::Color(255, 52, 211, 153));
+            g.FillPath(&flBr, &fp);
+        } else {
+            auto stPulse = g.Save();
+            g.SetClip(&tp);
+            float segW = tr.Width * 0.34f;
+            float segX = tr.X - segW + m_cancelProgress * (tr.Width + segW);
+            AddRoundRectPath(fp, segX, tr.Y, segW, tr.Height, btH * 0.5f);
+            Gdiplus::SolidBrush flBr(Gdiplus::Color(255, 251, 191, 36));
+            g.FillPath(&flBr, &fp);
+            g.Restore(stPulse);
+        }
 
         g.Restore(st);
         DrawCardOuterRim(g, cardClipPath, m_cardRect, m_cancelOverlayAlpha);
@@ -3346,10 +3362,10 @@ private:
             if (SUCCEEDED(m_d2dTarget->BindDC(m_memDC, &brc))) {
                 m_d2dTarget->BeginDraw();
                 m_d2dTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-                std::wstring title = m_cancelFixed ? L"Cancel fixed cleanly" : L"Hold on. Cancel still process";
+                std::wstring title = m_cancelFixed ? L"Canceled" : L"Canceling...";
                 std::wstring sub = m_cancelFixed
-                    ? L"Partial temporary files cleaned safely."
-                    : L"Flushing buffers and waiting for Windows rollback...";
+                    ? L"Operation stopped cleanly."
+                    : L"Waiting for Windows to stop the operation...";
                 DrawD2DText(title, m_fmtModalTitle,
                             Gdiplus::RectF(mr.X + 16.0f * m_scale, orbRc.GetBottom() + 12.0f * m_scale, mr.Width - 32.0f * m_scale, 24.0f * m_scale),
                             D2D1::ColorF(1.0f, 1.0f, 1.0f, m_cancelOverlayAlpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -3446,7 +3462,10 @@ private:
             }
             case kMsgNativeDestroyed: {
                 m_nativeEnded = true;
-                if (m_bridge) m_bridge->stopWorker.store(true);
+                if (m_bridge) {
+                    m_bridge->stopWorker.store(true);
+                    m_bridge->SignalWake();
+                }
                 DetachNativeSession(m_rec);
                 if (m_canceling) {
                     m_cancelFixed = true;
@@ -3458,7 +3477,6 @@ private:
                     m_telem.speedMBs = 0.0f;
                     m_visualSpeed = 0.0f;
                     m_telem.etaText = L"Complete";
-                    m_telem.isCompleted = true;
                     if (!m_reached100) {
                         m_reached100 = true;
                         m_reached100At = GetTickCount64();
@@ -3481,7 +3499,6 @@ private:
                     m_minAnim = 0.0f;
                     m_openProgress = m_settings.enableAnimations ? 0.0f : 1.0f;
                     CaptureMonitorSnapshotIfNeeded();
-                    UpdateBlurForWindowPos(m_winX, m_winY);
                     RenderAndPresent();
                 }
                 return 0;
@@ -3523,6 +3540,7 @@ private:
                     SetCapture(hwnd);
                 } else if (hz == HitZone::PauseBtn && m_bridge && !m_processComplete) {
                     m_bridge->reqPauseToggle.store(true);
+                    m_bridge->SignalWake();
                     m_telem.isPaused = !m_telem.isPaused;
                     SyncTaskbarProgress();
                     RenderAndPresent();
@@ -3539,7 +3557,10 @@ private:
                     }
                 } else if (hz == HitZone::MoreDetailsBtn) {
                     m_detailsOpen = !m_detailsOpen;
-                    if (m_bridge && !m_nativeEnded) m_bridge->reqExpandNativeDetails.store(true);
+                    if (m_bridge && !m_nativeEnded) {
+                        m_bridge->reqExpandNativeDetails.store(true);
+                        m_bridge->SignalWake();
+                    }
                 } else if (hz == HitZone::CancelBtn && !m_canceling && !m_processComplete) {
                     m_cancelConfirmOpen = true;
                 } else if (hz == HitZone::ConfirmCancelNo) {
@@ -3548,19 +3569,23 @@ private:
                     m_cancelConfirmOpen = false;
                     m_canceling = true;
                     m_cancelFixed = false;
-                    m_cancelProgress = 0.04f;
+                    m_cancelProgress = 0.0f;
                     if (m_nativeEnded || !m_rec || !IsWindow(m_rec->nativeHwnd)) {
                         m_cancelFixed = true;
                         m_cancelFixedAt = GetTickCount64();
                     } else if (m_bridge) {
                         m_bridge->reqCancel.store(true);
+                        m_bridge->SignalWake();
                     }
                 } else if (hz == HitZone::ConflictPrimaryBtn && m_bridge) {
                     m_bridge->reqConflictAction.store(1);
+                    m_bridge->SignalWake();
                 } else if (hz == HitZone::ConflictSkipBtn && m_bridge) {
                     m_bridge->reqConflictAction.store(2);
+                    m_bridge->SignalWake();
                 } else if (hz == HitZone::ConflictRetryBtn && m_bridge) {
                     m_bridge->reqConflictAction.store(3);
+                    m_bridge->SignalWake();
                 }
                 return 0;
             }
@@ -3572,12 +3597,13 @@ private:
                         m_cancelConfirmOpen = false;
                         m_canceling = true;
                         m_cancelFixed = false;
-                        m_cancelProgress = 0.04f;
+                        m_cancelProgress = 0.0f;
                         if (m_nativeEnded || !m_rec || !IsWindow(m_rec->nativeHwnd)) {
                             m_cancelFixed = true;
                             m_cancelFixedAt = GetTickCount64();
                         } else if (m_bridge) {
                             m_bridge->reqCancel.store(true);
+                            m_bridge->SignalWake();
                         }
                     }
                     return 0;
@@ -3687,8 +3713,7 @@ void TryAttachOperationWindow(HWND hwnd) {
 
 void CALLBACK WinEventCallback(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD) {
     if (g_unloading.load()) return;
-    if (idObject == OBJID_WINDOW && idChild == CHILDID_SELF &&
-        (event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_CREATE || event == EVENT_OBJECT_NAMECHANGE)) {
+    if (idObject == OBJID_WINDOW && idChild == CHILDID_SELF && event == EVENT_OBJECT_SHOW) {
         TryAttachOperationWindow(hwnd);
     }
 }
@@ -3701,7 +3726,7 @@ BOOL CALLBACK EnumScanProc(HWND hwnd, LPARAM) {
 DWORD WINAPI WatcherThreadProc(LPVOID) {
     g_watcherTid = GetCurrentThreadId();
     HWINEVENTHOOK hook = SetWinEventHook(
-        EVENT_OBJECT_CREATE, EVENT_OBJECT_NAMECHANGE, nullptr,
+        EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr,
         WinEventCallback, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
 
     EnumWindows(EnumScanProc, 0);
@@ -3722,13 +3747,9 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
         }
         if (g_unloading.load()) break;
 
-        DWORD waitRes = g_stopEvent
-            ? MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 120, QS_ALLINPUT)
-            : WAIT_TIMEOUT;
-        if (waitRes == WAIT_OBJECT_0 || g_unloading.load()) break;
-        if (waitRes == WAIT_TIMEOUT) {
-            EnumWindows(EnumScanProc, 0);
-        }
+        if (!g_stopEvent) break;
+        DWORD waitRes = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, INFINITE, QS_ALLINPUT);
+        if (waitRes == WAIT_OBJECT_0 || waitRes == WAIT_FAILED || g_unloading.load()) break;
     }
 
     if (hook) UnhookWinEvent(hook);
@@ -3752,7 +3773,7 @@ BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
                 const LONG_PTR mask = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW;
                 {
                     std::lock_guard<std::mutex> lk(g_sessionsMutex);
-                    if (g_preSavedExStyles.find(hwnd) == g_preSavedExStyles.end() && (ex & mask) != mask) {
+                    if (g_preSavedExStyles.find(hwnd) == g_preSavedExStyles.end()) {
                         g_preSavedExStyles[hwnd] = ex;
                     }
                 }
@@ -3767,7 +3788,7 @@ BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
             }
         }
     }
-    return g_origShowWindow ? g_origShowWindow(hwnd, nCmdShow) : ShowWindow(hwnd, nCmdShow);
+    return g_origShowWindow(hwnd, nCmdShow);
 }
 
 } // namespace
@@ -3777,9 +3798,9 @@ BOOL Wh_ModInit() {
     LoadSettings();
     g_unloading.store(false);
 
-    Wh_SetFunctionHook(reinterpret_cast<void*>(ShowWindow),
-                       reinterpret_cast<void*>(Hook_ShowWindow),
-                       reinterpret_cast<void**>(&g_origShowWindow));
+    if (!WindhawkUtils::SetFunctionHook(ShowWindow, Hook_ShowWindow, &g_origShowWindow)) {
+        return FALSE;
+    }
 
     HMODULE hMod = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -3809,7 +3830,7 @@ void Wh_ModUninit() {
     if (g_watcherTid != 0) PostThreadMessageW(g_watcherTid, WM_QUIT, 0, 0);
 
     if (g_watcherThread) {
-        WaitForSingleObject(g_watcherThread, 2000);
+        WaitForSingleObject(g_watcherThread, INFINITE);
         CloseHandle(g_watcherThread);
         g_watcherThread = nullptr;
         g_watcherTid = 0;
@@ -3822,33 +3843,42 @@ void Wh_ModUninit() {
     std::vector<std::shared_ptr<SessionRecord>> active;
     std::vector<HWND> overlays;
     std::vector<HANDLE> threadHandles;
+    std::map<HWND, LONG_PTR> leftoverPreStyles;
     {
         std::lock_guard<std::mutex> lk(g_sessionsMutex);
+        auto takeThreadHandle = [&](const std::shared_ptr<SessionRecord>& rec) {
+            if (rec && rec->threadHandle) {
+                threadHandles.push_back(rec->threadHandle);
+                rec->threadHandle = nullptr;
+            }
+        };
         for (auto& kv : g_sessions) {
             active.push_back(kv.second);
-            if (kv.second->threadHandle) {
-                threadHandles.push_back(kv.second->threadHandle);
-                kv.second->threadHandle = nullptr;
-            }
+            takeThreadHandle(kv.second);
         }
         for (auto& kv : g_activeOverlays) {
             overlays.push_back(kv.first);
-            if (kv.second) {
-                bool seen = false;
-                for (HANDLE h : threadHandles) {
-                    if (h == kv.second) { seen = true; break; }
-                }
-                if (!seen) threadHandles.push_back(kv.second);
-                kv.second = nullptr;
-            }
+            takeThreadHandle(kv.second);
         }
+        leftoverPreStyles = std::move(g_preSavedExStyles);
+        g_preSavedExStyles.clear();
     }
 
     for (auto& rec : active) {
         RestoreNativeWindowState(rec);
+        leftoverPreStyles.erase(rec->nativeHwnd);
         HWND ov = rec->overlayHwnd.load();
         if (ov && IsWindow(ov)) {
             PostMessageW(ov, kMsgForceExit, 0, 0);
+        }
+    }
+    for (const auto& kv : leftoverPreStyles) {
+        HWND hwnd = kv.first;
+        if (hwnd && IsWindow(hwnd)) {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, kv.second);
+            SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
     }
     for (HWND ov : overlays) {
@@ -3858,7 +3888,7 @@ void Wh_ModUninit() {
     }
 
     for (HANDLE h : threadHandles) {
-        WaitForSingleObject(h, 2500);
+        WaitForSingleObject(h, INFINITE);
         CloseHandle(h);
     }
 
