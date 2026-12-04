@@ -2,7 +2,7 @@
 // @id              lock-screen-all-monitors
 // @name            Lock Screen All Monitors
 // @description     Wallpaper on every monitor at the lock and password screens: Windows' own, spanned or one per monitor, moving together with the mouse
-// @version         0.7
+// @version         0.8
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -10,7 +10,7 @@
 // @include         LogonUI.exe
 // @include         LockApp.exe
 // @architecture    x86-64
-// @compilerOptions -lgdi32 -lole32 -loleaut32 -luuid -ld2d1 -lwindowscodecs -lwtsapi32 -ldwmapi -lruntimeobject -lshell32 -ladvapi32 -ld3d11 -ldxgi
+// @compilerOptions -lgdi32 -lole32 -loleaut32 -luuid -ld2d1 -lwindowscodecs -lwtsapi32 -ldwmapi -lruntimeobject -lshell32 -ladvapi32 -ld3d11
 // ==/WindhawkMod==
 
 // clang-format off
@@ -23,16 +23,50 @@ This mod fills them.
 
 - **Windows wallpaper**: your desktop wallpaper, cut like Span when it's set to Span.
 - **One image across all monitors**, or **one image per monitor**.
-- **Mouse motion**: parallax on every monitor, using Parallax Wallpaper Multi-Monitor's
-  settings or a preset.
+- **Mouse motion**: every monitor moves together with the mouse (a preset).
+- The other monitors copy what Windows does to the main one when you click to
+  sign in: its zoom and darkening, with the same timing.
+- **Blur** and **darken** on every monitor, and a **mouse effect** (water, smoke or fire).
 
-The main monitor's part becomes the Windows lock screen picture, and the mod moves it
-with the others. Works on the lock screen and the password screen.
+On the main monitor the mod shows its own copy of the picture over Windows' and
+moves it with the others. Your Windows lock screen picture isn't changed. While
+the lock comes on, the mod briefly covers the main monitor too (Windows shows its
+own picture, or black, for a moment there), so every monitor changes at once.
+The cover takes clicks for that moment (well under a second).
 
-The other monitors copy what Windows does to the main one when you click to
-sign in (its zoom and darkening, with the same timing). Blur and darken add
-your own on top, on every monitor. A mouse effect (water, smoke or fire)
-follows the pointer across all of them.
+## Windows lock picture (optional)
+
+**Set the Windows lock picture** (off by default) makes the main monitor's part
+your real lock picture, so Windows' own screens show it too. Your picture is saved
+in the mod's storage first, and put back when you turn the setting off or turn
+off or remove the mod (or, after a crash, the next time the mod starts).
+Windows spotlight or a slideshow comes back as a plain picture: turn it on again
+in Settings. A picture you pick in Settings while this is on is kept as yours.
+
+**Signed-out picture** also sets the lock picture, from a sign-out or restart to
+your next sign-in, the same way.
+
+## Password screen
+
+Windows draws it in `LogonUI.exe`, which Windhawk leaves alone by default. To include it:
+
+1. Windhawk → **Settings** → **Advanced settings** → **More advanced settings**.
+2. Add `LogonUI.exe` to the **Process inclusion list** and save. If the password
+   screen doesn't change, restart the PC.
+
+The mod then runs as SYSTEM inside the sign-in screen, where a crash or a hang could
+keep you from signing in. After two failed starts in a row it turns its password
+screen part off until you change a setting.
+
+## Notes
+
+- The other monitors on the lock screen are drawn by a helper process. Task Manager
+  shows it as a second `ctfmon.exe` (CTF Loader).
+- The mouse effect runs a small simulation on the CPU while the pointer moves on the
+  lock or password screen. On a laptop, you may want it off.
+- The cut pictures (and the debug log, if on) are kept in your own private subfolder
+  of the mod's storage folder.
+- Signed-out picture: shown after a sign-out or restart, main monitor only.
 */
 // ==/WindhawkModReadme==
 
@@ -56,10 +90,9 @@ follows the pointer across all of them.
       $description: Full path
   $name: Per-monitor images
   $description: For "One image per monitor". Monitors without one use the Windows wallpaper
-- motion: parallax
+- motion: elegance
   $name: Mouse motion
   $options:
-  - parallax: Parallax Wallpaper Multi-Monitor's settings
   - off: Off
   - elegance: Elegance
   - silk: Silk
@@ -97,6 +130,15 @@ follows the pointer across all of them.
   - signin: Password screen
   - lock: Lock screen
   - both: Both
+- lockPicture: false
+  $name: Set the Windows lock picture
+  $description: Windows' own screens show the mod's picture too. Yours is saved, and put back when this or the mod is turned off
+- signedOutImage: ""
+  $name: Signed-out picture
+  $description: Full path. Main monitor after you sign out or restart, the others stay black. Set as the lock picture while signed out; yours comes back at the next sign-in
+- debugLog: false
+  $name: Debug log
+  $description: Also writes logs to your subfolder of the mod's storage folder
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -106,16 +148,19 @@ follows the pointer across all of them.
 #endif
 #define INITGUID
 #include <windows.h>
+#include <aclapi.h>
 #include <d2d1.h>
 #include <d2d1_1.h>
 #include <d2d1effects.h>
 #include <d3d11.h>
 #include <dwmapi.h>
+#include <sddl.h>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <wincodec.h>
 #include <wtsapi32.h>
-#include <xamlom.h>
+
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <atomic>
@@ -142,7 +187,6 @@ follows the pointer across all of them.
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
-#include <winrt/Windows.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.Hosting.h>
@@ -170,11 +214,8 @@ constexpr int kBlurShrink = 2;  // Blurred copies are cut at half size.
 constexpr double kMaxZoom = 1.10;
 
 // ==== mousefx begin ====
-// Mouse effects for wallpapers: water ripples, smoke and fire that follow the
-// pointer across every monitor as one surface. Shared by Lock Screen All
-// Monitors and Parallax Wallpaper Multi-Monitor: edit
-// _shared\mousefx\mousefx.inc, then run _shared\mousefx\sync.py, which copies
-// it into both mods.
+// Mouse effects for the wallpaper: water ripples, smoke and fire that follow
+// the pointer across every monitor as one surface.
 //
 // The simulation runs on the CPU on a coarse grid over the whole desktop
 // (fixed 60 steps a second, nothing at all once it has settled); each monitor
@@ -211,7 +252,7 @@ class Ptr {
 enum class Kind { None, Ripple, Smoke, Fire };
 
 inline Kind KindFromName(const std::wstring& name) {
-    if (name == L"ripple" || name == L"water")
+    if (name == L"ripple")
         return Kind::Ripple;
     if (name == L"smoke")
         return Kind::Smoke;
@@ -272,6 +313,7 @@ class Sim {
                         &r2_, &g2_, &b2_})
             zero(*v);
         active_ = false;
+        advanced_ = false;
         havePointer_ = false;
         acc_ = 0;
         time_ = 0;
@@ -280,11 +322,16 @@ class Sim {
     Kind kind() const { return kind_; }
     double cell() const { return cell_; }
     bool Active() const { return active_; }
+    // Whether the last Step ran a fixed step, so the picture changed (it
+    // steps at 60 Hz; frames can come faster).
+    bool Advanced() const { return advanced_; }
     const RECT& canvas() const { return canvas_; }
 
-    // Feeds the pointer (desktop px; valid false when it can't be read) and
-    // moves the effect on by dt seconds. True while anything shows.
+    // Feeds the pointer (desktop px; valid false when it can't be read or
+    // shouldn't stir) and moves the effect on by dt seconds. True while
+    // anything shows.
     bool Step(double px, double py, bool valid, double dt) {
+        advanced_ = false;
         if (kind_ == Kind::None)
             return false;
         dt = std::clamp(dt, 0.0, 0.25);
@@ -315,6 +362,7 @@ class Sim {
         }
         if (steps == 4)
             acc_ = 0;
+        advanced_ = steps > 0;
         return active_;
     }
 
@@ -644,7 +692,7 @@ class Sim {
     RECT canvas_{};
     double strength_ = 0.5, cell_ = 8, acc_ = 0, time_ = 0, hueOffset_ = 0.55;
     int w_ = 0, h_ = 0;
-    bool active_ = false, havePointer_ = false;
+    bool active_ = false, advanced_ = false, havePointer_ = false;
     double lastX_ = 0, lastY_ = 0, lastStir_ = 0;
     // Water: a_ (now) and b_ (before). Air: velocity u_, v_ (cells a
     // second), pressure p_, dye r_, g_, bl_ (fire: heat in r_).
@@ -658,6 +706,7 @@ class Layer {
         out_.Reset();
         mix_.Reset();
         displace_.Reset();
+        edge_.Reset();
         lightScale_.Reset();
         shiftScale_.Reset();
         lightBmp_.Reset();
@@ -679,8 +728,8 @@ class Layer {
                      D2D1::Matrix3x2F::Translation(-float(rect.left), -float(rect.top)));
     }
 
-    // The same with a patch sampled elsewhere (another process) and any
-    // placement: toTarget maps desktop px to the pixels drawn into.
+    // The same with a patch sampled beforehand and any placement: toTarget
+    // maps desktop px to the pixels drawn into.
     ID2D1Image* Apply(ID2D1DeviceContext* dc, ID2D1Image* base, const Patch& patch, Kind kind,
                       const D2D1_MATRIX_3X2_F& toTarget) {
         if (kind == Kind::None || patch.w <= 0 || patch.h <= 0 ||
@@ -728,7 +777,7 @@ class Layer {
         Set(lightScale_.get(), D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX, place);
         if (shiftScale_) {
             Set(shiftScale_.get(), D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX, place);
-            displace_->SetInput(0, base);
+            edge_->SetInput(0, base);
         } else {
             mix_->SetInput(0, base);
         }
@@ -764,15 +813,22 @@ class Layer {
         if (kind == Kind::Ripple) {
             hr = Scaler(dc, shiftScale_);
             if (SUCCEEDED(hr))
+                hr = dc->CreateEffect(CLSID_D2D1Border, edge_.put());
+            if (SUCCEEDED(hr))
                 hr = dc->CreateEffect(CLSID_D2D1DisplacementMap, displace_.put());
             if (FAILED(hr))
                 return hr;
+            // Ripples read up to 32 px away: past the picture's edge they
+            // see it mirrored, not transparent (black).
+            Set(edge_.get(), D2D1_BORDER_PROP_EDGE_MODE_X, D2D1_BORDER_EDGE_MODE_MIRROR);
+            Set(edge_.get(), D2D1_BORDER_PROP_EDGE_MODE_Y, D2D1_BORDER_EDGE_MODE_MIRROR);
             // 128 means still water; the extremes move a pixel this far.
             Set(displace_.get(), D2D1_DISPLACEMENTMAP_PROP_SCALE, 64.0f);
             Set(displace_.get(), D2D1_DISPLACEMENTMAP_PROP_X_CHANNEL_SELECT,
                 D2D1_CHANNEL_SELECTOR_R);
             Set(displace_.get(), D2D1_DISPLACEMENTMAP_PROP_Y_CHANNEL_SELECT,
                 D2D1_CHANNEL_SELECTOR_G);
+            displace_->SetInputEffect(0, edge_.get());
             displace_->SetInputEffect(1, shiftScale_.get());
             mix_->SetInputEffect(0, displace_.get());
         }
@@ -786,16 +842,12 @@ class Layer {
     Patch patch_;
     int bw_ = 0, bh_ = 0;
     Ptr<ID2D1Bitmap1> shiftBmp_, lightBmp_;
-    Ptr<ID2D1Effect> shiftScale_, lightScale_, displace_, mix_;
+    Ptr<ID2D1Effect> shiftScale_, lightScale_, edge_, displace_, mix_;
     Ptr<ID2D1Image> out_;
 };
 
 }  // namespace fx
 // ==== mousefx end ====
-
-// Overridden by the test harness.
-BOOL(WINAPI* g_getCursor)(LPPOINT) = GetCursorPos;
-bool g_dryRunLockPicture = false;
 
 HMODULE ThisModule() {
     HMODULE module = nullptr;
@@ -816,31 +868,179 @@ double ClockMs() {
     return double(counter.QuadPart) * 1000.0 / frequency;
 }
 
-std::wstring StorageDir() {
+// ---------------------------------------------------------------------------
+// Files. Every part keeps its files in the user's own subfolder of the mod's
+// storage folder, named by the user's SID: the helper and LockApp run as the
+// user, LogonUI (SYSTEM) asks Windows who is signed in to its session. The
+// storage folder itself is open to every process, so the helper makes the
+// subfolder private: the user, SYSTEM, administrators and the user's own
+// app containers (LockApp) only.
+
+std::wstring g_sid;  // The user's SID, as text.
+std::wstring g_dir;  // Their subfolder, ending in '\'; empty if none.
+
+// The mod's storage folder, ending in '\' (empty when Windhawk has none).
+std::wstring ModStorage() {
     wchar_t buffer[MAX_PATH * 2]{};
     size_t length = Wh_GetModStoragePath(buffer, ARRAYSIZE(buffer));
-    if (!length) {
-        // Where Windhawk keeps it; readable and writable by every process.
-        length = ExpandEnvironmentStringsW(
-            L"%ProgramData%\\Windhawk\\Engine\\ModsWritable\\mod-storage\\" WH_MOD_ID,
-            buffer, ARRAYSIZE(buffer));
-        if (!length || length > ARRAYSIZE(buffer))
-            return L"";
-        length--;
-    }
+    if (!length || length >= ARRAYSIZE(buffer))
+        return L"";
     std::wstring dir(buffer, length);
-    SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
     if (dir.back() != L'\\')
         dir += L'\\';
     return dir;
 }
 
-// A small log in the mod's storage folder, readable after the fact: the
+std::wstring SidText(PSID sid) {
+    LPWSTR text = nullptr;
+    if (!sid || !ConvertSidToStringSidW(sid, &text))
+        return L"";
+    std::wstring result = text;
+    LocalFree(text);
+    return result;
+}
+
+std::wstring TokenUserSid(HANDLE token) {
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    if (!size)
+        return L"";
+    std::vector<BYTE> buffer(size);
+    if (!GetTokenInformation(token, TokenUser, buffer.data(), size, &size))
+        return L"";
+    return SidText(reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid);
+}
+
+// The user this process runs as (the helper, LockApp, ctfmon).
+std::wstring ProcessUserSid() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return L"";
+    std::wstring sid = TokenUserSid(token);
+    CloseHandle(token);
+    return sid;
+}
+
+// The user signed in to this session, for LogonUI (SYSTEM); empty when
+// nobody is (the sign-in screen after a sign-out or a restart).
+std::wstring SessionUserSid() {
+    DWORD session = 0;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &session))
+        return L"";
+    HANDLE token = nullptr;
+    if (WTSQueryUserToken(session, &token)) {
+        std::wstring sid = TokenUserSid(token);
+        CloseHandle(token);
+        return sid;
+    }
+    // Else by the session's account name.
+    LPWSTR user = nullptr, domain = nullptr;
+    DWORD bytes = 0;
+    std::wstring account;
+    if (WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, session, WTSUserName, &user,
+                                    &bytes) &&
+        user && user[0]) {
+        account = user;
+        if (WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, session, WTSDomainName,
+                                        &domain, &bytes) &&
+            domain && domain[0])
+            account = std::wstring(domain) + L"\\" + account;
+    }
+    if (user)
+        WTSFreeMemory(user);
+    if (domain)
+        WTSFreeMemory(domain);
+    if (account.empty())
+        return L"";
+    BYTE sid[SECURITY_MAX_SID_SIZE];
+    DWORD sidSize = sizeof(sid), domainSize = 0;
+    SID_NAME_USE use;
+    LookupAccountNameW(nullptr, account.c_str(), sid, &sidSize, nullptr, &domainSize, &use);
+    std::vector<wchar_t> domainName(domainSize ? domainSize : 1);
+    if (!LookupAccountNameW(nullptr, account.c_str(), sid, &sidSize, domainName.data(),
+                            &domainSize, &use) ||
+        use != SidTypeUser)
+        return L"";
+    return SidText(sid);
+}
+
+std::wstring UserFolder(const std::wstring& sid) {
+    std::wstring base = ModStorage();
+    return base.empty() || sid.empty() ? L"" : base + sid + L"\\";
+}
+
+// Owned by the user, SYSTEM or the administrators: not by someone else who
+// made a folder with this user's name first.
+bool TrustedOwner(PSID owner, const std::wstring& sid) {
+    std::wstring text = SidText(owner);
+    return !text.empty() && (text == sid || text == L"S-1-5-18" || text == L"S-1-5-32-544");
+}
+
+// The helper (as the user): makes the user's folder, or takes back one it
+// made before, with access for the user, SYSTEM, administrators and the
+// user's app containers only. LockApp runs at low integrity: the folder's
+// low label lets it write its own files there.
+bool MakeUserFolder(const std::wstring& dir, const std::wstring& sid) {
+    std::wstring sddl = L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + sid +
+                        L")(A;OICI;0x1301bf;;;AC)(A;OICI;0x1301bf;;;S-1-15-2-2)"
+                        L"S:(ML;OICI;NW;;;LW)";
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd,
+                                                              nullptr))
+        return false;
+    SECURITY_ATTRIBUTES attributes{sizeof(attributes), sd, FALSE};
+    bool ok = CreateDirectoryW(dir.c_str(), &attributes) != FALSE;
+    if (!ok && GetLastError() == ERROR_ALREADY_EXISTS) {
+        PSID owner = nullptr;
+        PSECURITY_DESCRIPTOR current = nullptr;
+        BOOL present = FALSE, defaulted = FALSE, labelPresent = FALSE;
+        PACL dacl = nullptr, label = nullptr;
+        ok = GetNamedSecurityInfoW(dir.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner,
+                                   nullptr, nullptr, nullptr, &current) == ERROR_SUCCESS &&
+             TrustedOwner(owner, sid) && GetSecurityDescriptorDacl(sd, &present, &dacl, &defaulted) &&
+             GetSecurityDescriptorSacl(sd, &labelPresent, &label, &defaulted) &&
+             SetNamedSecurityInfoW(const_cast<LPWSTR>(dir.c_str()), SE_FILE_OBJECT,
+                                   DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION |
+                                       LABEL_SECURITY_INFORMATION,
+                                   nullptr, nullptr, dacl, label) == ERROR_SUCCESS;
+        if (current)
+            LocalFree(current);
+    }
+    LocalFree(sd);
+    return ok;
+}
+
+// LogonUI (SYSTEM): holds the user's folder open for good, so it can't be
+// renamed or swapped while LogonUI reads from it, and checks who owns it.
+HANDLE g_dirHandle = nullptr;
+bool HoldUserFolder(const std::wstring& dir, const std::wstring& sid) {
+    HANDLE folder = CreateFileW(dir.c_str(), READ_CONTROL | FILE_LIST_DIRECTORY,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (folder == INVALID_HANDLE_VALUE)
+        return false;
+    PSID owner = nullptr;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    bool ok = GetSecurityInfo(folder, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr,
+                              nullptr, nullptr, &sd) == ERROR_SUCCESS &&
+              TrustedOwner(owner, sid);
+    if (sd)
+        LocalFree(sd);
+    if (!ok) {
+        CloseHandle(folder);
+        return false;
+    }
+    g_dirHandle = folder;
+    return true;
+}
+
+// Windhawk's log; with "Debug log" on, also a file in the user's folder (the
 // password screen runs as SYSTEM on its own desktop, where nobody watches
-// Windhawk's log.
+// Windhawk's log).
 CRITICAL_SECTION g_traceLock;
 bool g_traceReady = false;
-const wchar_t* g_traceName = L"mod.log";
+std::atomic<bool> g_debugLog{false};
+std::wstring g_logPath;  // Set once at start.
 
 void Trace(const wchar_t* format, ...) {
     wchar_t text[1024];
@@ -849,12 +1049,9 @@ void Trace(const wchar_t* format, ...) {
     _vsnwprintf_s(text, ARRAYSIZE(text), _TRUNCATE, format, args);
     va_end(args);
     Wh_Log(L"%s", text);
-    if (!g_traceReady)
+    if (!g_traceReady || !g_debugLog || g_logPath.empty())
         return;
-    std::wstring path = StorageDir();
-    if (path.empty())
-        return;
-    path += g_traceName;
+    const std::wstring& path = g_logPath;
     EnterCriticalSection(&g_traceLock);
     WIN32_FILE_ATTRIBUTE_DATA data{};
     if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) &&
@@ -881,13 +1078,22 @@ void Trace(const wchar_t* format, ...) {
     LeaveCriticalSection(&g_traceLock);
 }
 
-std::wstring StringSetting(const wchar_t* name, int index = -1) {
-    const wchar_t* value =
-        index < 0 ? Wh_GetStringSetting(name) : Wh_GetStringSetting(name, index);
-    std::wstring result = value ? value : L"";
-    if (value)
-        Wh_FreeStringSetting(value);
-    return result;
+// The file log for this part (in the user's folder), and whether it's on.
+void SetUpLog(const wchar_t* name) {
+    g_logPath = g_dir.empty() ? L"" : g_dir + name;
+    g_debugLog = Wh_GetIntSetting(L"debugLog") != 0;
+}
+
+// A stored value of this user's (fast user switching: one set per account).
+std::wstring UserValue(const wchar_t* name) {
+    return std::wstring(name) + L"-" + g_sid;
+}
+
+std::wstring StringSetting(const wchar_t* name) {
+    return WindhawkUtils::StringSetting::make(name).get();
+}
+std::wstring StringSetting(const wchar_t* name, int index) {
+    return WindhawkUtils::StringSetting::make(name, index).get();
 }
 
 // Paths with or without quotes ("Copy as path" adds them); a quote can't be
@@ -951,13 +1157,6 @@ MotionParams Preset(const std::wstring& name) {
     return p;  // Elegance covers missing or unknown values.
 }
 
-bool RegDword(HKEY key, const wchar_t* name, DWORD& value) {
-    DWORD size = sizeof(value), type = 0;
-    return RegQueryValueExW(key, name, nullptr, &type,
-                            reinterpret_cast<BYTE*>(&value),
-                            &size) == ERROR_SUCCESS &&
-           type == REG_DWORD;
-}
 bool RegString(HKEY key, const wchar_t* name, std::wstring& value) {
     wchar_t buffer[256]{};
     DWORD size = sizeof(buffer) - sizeof(wchar_t), type = 0;
@@ -968,45 +1167,6 @@ bool RegString(HKEY key, const wchar_t* name, std::wstring& value) {
         return false;
     value = buffer;
     return true;
-}
-
-// The motion the Parallax Wallpaper mod uses on the desktop, read from its
-// saved settings. Elegance if it isn't installed.
-MotionParams ParallaxModMotion() {
-    static const wchar_t* ids[] = {L"local@parallax-wallpaper-multi-monitor",
-                                   L"parallax-wallpaper-multi-monitor",
-                                   L"parallax-wallpaper"};
-    for (const wchar_t* id : ids) {
-        std::wstring path =
-            std::wstring(L"SOFTWARE\\Windhawk\\Engine\\Mods\\") + id +
-            L"\\Settings";
-        HKEY key;
-        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.c_str(), 0,
-                          KEY_READ | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS)
-            continue;
-        std::wstring preset;
-        RegString(key, L"motionPreset", preset);
-        MotionParams p = Preset(preset);
-        DWORD value = 0;
-        if (RegDword(key, L"manualMotion", value) && value) {
-            if (RegDword(key, L"strength", value))
-                p.x = std::clamp(int(value), 0, 150);
-            if (RegDword(key, L"strengthY", value))
-                p.y = std::clamp(int(value), 0, 150);
-            if (RegDword(key, L"responseMs", value))
-                p.response = std::clamp(int(value), 200, 2500);
-        }
-        if (RegDword(key, L"thresholdPercent", value)) {
-            int percent = int(value);
-            if (percent >= 0 && percent <= 20)
-                p.threshold = percent / 50.0;
-        }
-        if (RegDword(key, L"opposite", value))
-            p.opposite = value != 0;
-        RegCloseKey(key);
-        return p;
-    }
-    return Preset(L"");
 }
 
 struct Motion {
@@ -1159,7 +1319,11 @@ bool WriteRaw(const std::wstring& path, const Image& image) {
     return ok;
 }
 
-bool ReadRaw(const std::wstring& path, Image& image) {
+// Only a picture of exactly the size the monitor's cut has (the monitor plus
+// its margins): nothing else is read or allocated.
+bool ReadRaw(const std::wstring& path, Image& image, UINT width, UINT height) {
+    if (!width || !height || width > 16384 || height > 16384)
+        return false;
     HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
                               FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -1171,8 +1335,7 @@ bool ReadRaw(const std::wstring& path, Image& image) {
     bool ok = GetFileSizeEx(file, &size) &&
               ReadFile(file, &header, sizeof(header), &read, nullptr) &&
               read == sizeof(header) && header.magic == kRawMagic &&
-              header.width > 0 && header.height > 0 &&
-              header.width <= 16384 && header.height <= 16384 &&
+              header.width == width && header.height == height &&
               uint64_t(size.QuadPart) ==
                   sizeof(header) + uint64_t(header.width) * header.height * 4;
     if (ok) {
@@ -1197,7 +1360,7 @@ bool ReadRaw(const std::wstring& path, Image& image) {
 struct PaneSpec {
     RECT rect{};
     bool primary = false;
-    std::string full, blur;  // File names in the storage folder.
+    std::string full, blur;  // File names in the user's folder.
     int marginX = 0, marginY = 0;  // Picture beyond the monitor on each side.
     // Zooms with the main monitor around its center (one picture across the
     // monitors), or around its own center (a picture of its own).
@@ -1285,7 +1448,7 @@ bool ReadManifest(const std::wstring& dir, Manifest& m) {
         } else if (sscanf(line, "mainmargin %d %d", &result.mainMarginX,
                           &result.mainMarginY) == 2) {
         } else if (sscanf(line, "pane %ld %ld %ld %ld %d %259s %259s %d %d %d", &l, &t, &r,
-                          &b, &primary, full, blur, &mx, &my, &around) >= 7) {
+                          &b, &primary, full, blur, &mx, &my, &around) == 10) {
             PaneSpec p;
             p.rect = {l, t, r, b};
             p.primary = primary != 0;
@@ -1294,10 +1457,10 @@ bool ReadManifest(const std::wstring& dir, Manifest& m) {
                 p.full = full;
             if (strcmp(blur, "-"))
                 p.blur = blur;
-            // Older manifests: the travel margin only.
-            p.marginX = mx >= 0 ? mx : (result.motion.on ? result.motion.x : 0);
-            p.marginY = my >= 0 ? my : (result.motion.on ? result.motion.y : 0);
-            result.panes.push_back(std::move(p));
+            p.marginX = mx;
+            p.marginY = my;
+            if (result.panes.size() < 32)
+                result.panes.push_back(std::move(p));
         } else if (!strncmp(line, "end", 3)) {
             complete = header;
         }
@@ -1305,6 +1468,30 @@ bool ReadManifest(const std::wstring& dir, Manifest& m) {
     fclose(file);
     if (!complete)
         return false;
+    // Only the file names the helper writes (LogonUI runs as SYSTEM and
+    // reads these): g<gen>-<monitor>[-blur].raw and g<gen>-main-blur.png.
+    char name[64];
+    for (size_t i = 0; i < result.panes.size(); ++i) {
+        PaneSpec& p = result.panes[i];
+        snprintf(name, sizeof(name), "g%u-%zu.raw", result.gen, i);
+        if (p.full != name)
+            p.full.clear();
+        snprintf(name, sizeof(name), "g%u-%zu-blur.raw", result.gen, i);
+        if (p.blur != name)
+            p.blur.clear();
+        if (p.marginX < 0 || p.marginY < 0 || Width(p.rect) <= 0 || Height(p.rect) <= 0)
+            p.full.clear();
+    }
+    snprintf(name, sizeof(name), "g%u-main-blur.png", result.gen);
+    if (result.mainBlur != name)
+        result.mainBlur.clear();
+    result.mainMarginX = std::clamp(result.mainMarginX, 0, 2048);
+    result.mainMarginY = std::clamp(result.mainMarginY, 0, 2048);
+    result.blur = std::clamp(result.blur, 0, 5);
+    result.dim = std::clamp(result.dim, 0, 80);
+    result.effectStrength = std::clamp(result.effectStrength, 10, 100);
+    if (result.effect < 0 || result.effect > int(fx::Kind::Fire))
+        result.effect = 0;
     m = std::move(result);
     return true;
 }
@@ -1324,7 +1511,7 @@ std::wstring Widen(const std::string& s) {
 // Shared motion: one small file mapped by every part (the lock screen helper,
 // LogonUI and LockApp), so the main monitor moves with the others and the
 // motion carries over from the lock screen to the password screen and back.
-// The mod's storage folder is open to every process, LockApp's sandbox too.
+// It's in the user's folder, which LockApp's sandbox can open too.
 
 struct SharedMotionData {
     uint32_t magic;
@@ -1335,7 +1522,7 @@ struct SharedMotionData {
 };
 constexpr uint32_t kMotionMagic = 0x4D4D534C;  // "LSMM"
 
-// A small file in the storage folder mapped into memory (4 KB).
+// A small file in the user's folder mapped into memory (4 KB).
 class MappedFile {
    public:
     ~MappedFile() { Close(); }
@@ -1466,6 +1653,9 @@ struct SharedLookSlot {
 };
 constexpr uint32_t kLookMagic = 0x4C4D534C;  // "LSML"
 enum LookSlot { kLookLockApp = 0, kLookLogonUI = 1 };
+// Bits in `hooked` past the first (moved by the mod): LockApp's copy is on
+// screen; Windows is fading LockApp's page (the copy with it) out or in.
+constexpr uint32_t kLookShown = 2, kLookFading = 4;
 
 class LookShare {
    public:
@@ -1480,14 +1670,14 @@ class LookShare {
     }
 
     void Write(int slot, bool hooked, double zoom, double dim, double cx, double cy,
-               double scale) {
+               double scale, uint32_t flags = 0) {
         if (!data_)
             return;
         SharedLookSlot& s = data_[slot];
         InterlockedIncrement(&s.seq);
         s.magic = kLookMagic;
         s.pid = GetCurrentProcessId();
-        s.hooked = hooked ? 1 : 0;
+        s.hooked = (hooked ? 1 : 0) | flags;
         s.zoom = zoom;
         s.dim = dim;
         s.centerX = cx;
@@ -1623,22 +1813,18 @@ class FxShare {
 // fades in. The other monitors run the same timeline, and so do the blur and
 // darken settings. Read live from LogonUI (sandbox, 2026-12-01): CubicEase
 // EaseOut on the zoom and the fade, the tint layer linear.
-struct WindowsTiming {
-    double ms = 500;
-};
-WindowsTiming g_signInTiming;
+constexpr double kRevealMs = 500;
 constexpr double kSignInZoom = 1.02;
 // How long the main picture takes to ease from Windows' fitted look to 1:1
 // once the mod has hold of it.
 constexpr double kSettleMs = 500;
 // How much the tint layer darkens at full strength, until the main
-// monitor's part reads it live: on the user's PC Windows' backdrop is solid
-// black at 0.45 (read live, 2026-12-01). LocalStorage "pwDim" (%) changes it.
+// monitor's part reads it live: Windows' backdrop is solid black at 0.45
+// (read live on Windows 11 26300).
 constexpr int kSignInDimPercent = 45;
-std::atomic<int> g_signInDim{kSignInDimPercent};  // pwDim, read at start.
 
 // XAML's CubicEase, EaseOut: 1 - (1 - t)^3.
-double CubicBezier(const WindowsTiming&, double x) {
+double CubicEaseOut(double x) {
     x = std::clamp(x, 0.0, 1.0);
     return 1 - (1 - x) * (1 - x) * (1 - x);
 }
@@ -1651,6 +1837,12 @@ std::atomic<double> g_bgHookedAt{0};
 // What the main monitor's part found on LogonUI's page: -1 not read yet, 0 no
 // picture (signing out, restarting: Windows shows black there), 1 the picture.
 std::atomic<int> g_pagePicture{-1};
+// When the picture went away (page torn down: signing out); the sides stay
+// black from then until the next page is read.
+std::atomic<double> g_pageUnknownAt{0};
+// LogonUI's picture is on screen (filled, not faded out, its desktop up).
+std::atomic<bool> g_pageShowing{false};
+bool SessionLocked();
 // When Windows' sign-in zoom started, worked out from the zoom the main
 // monitor's part reads (0 = not seen yet).
 std::atomic<double> g_revealAt{0};
@@ -1708,13 +1900,73 @@ struct Pane {
     bool dirty = true;
     int failures = 0;
     double retryAt = 0;
+    // As it shows, until Direct2D has drawn it (its first frame in a new
+    // process takes a while): GDI draws the picture where it goes, never black.
+    bool gdiReady = false;
+    D2D1_MATRIX_3X2_F gdiPlace{};
+    float gdiAlpha = 1, gdiBlur = 0;
 };
+
+bool PaintGdi(Pane& p, HDC dc) {
+    if (!p.gdiReady || p.image.pixels.empty())
+        return false;
+    RECT r;
+    GetClientRect(p.window, &r);
+    FillRect(dc, &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+    if (p.gdiAlpha < 0.999f) {
+        bool blurred = p.gdiBlur > 0.5f && !p.blurImage.pixels.empty();
+        const Image& img = blurred ? p.blurImage : p.image;
+        BITMAPINFO bmi{};
+        bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
+        bmi.bmiHeader.biWidth = LONG(img.width);
+        bmi.bmiHeader.biHeight = -LONG(img.height);
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        const auto& m = p.gdiPlace;
+        SetStretchBltMode(dc, blurred ? HALFTONE : COLORONCOLOR);
+        SetBrushOrgEx(dc, 0, 0, nullptr);
+        StretchDIBits(dc, int(std::lround(m._31)), int(std::lround(m._32)),
+                      int(std::lround(p.fullWidth * m._11)), int(std::lround(p.fullHeight * m._22)),
+                      0, 0, int(img.width), int(img.height), img.pixels.data(), &bmi,
+                      DIB_RGB_COLORS, SRCCOPY);
+        if (p.gdiAlpha > 0.004f) {
+            BITMAPINFO one{};
+            one.bmiHeader = bmi.bmiHeader;
+            one.bmiHeader.biWidth = one.bmiHeader.biHeight = 1;
+            void* bits = nullptr;
+            HBITMAP black = CreateDIBSection(dc, &one, DIB_RGB_COLORS, &bits, nullptr, 0);
+            HDC mem = black ? CreateCompatibleDC(dc) : nullptr;
+            if (mem) {
+                *static_cast<uint32_t*>(bits) = 0;
+                HGDIOBJ old = SelectObject(mem, black);
+                BLENDFUNCTION blend{AC_SRC_OVER, 0, BYTE(std::lround(p.gdiAlpha * 255)), 0};
+                GdiAlphaBlend(dc, 0, 0, r.right, r.bottom, mem, 0, 0, 1, 1, blend);
+                SelectObject(mem, old);
+                DeleteDC(mem);
+            }
+            if (black)
+                DeleteObject(black);
+        }
+    }
+    GdiFlush();
+    static int logs = 0;
+    if (logs < 8) {
+        ++logs;
+        Trace(L"Drawn with GDI until Direct2D's first frame: %ld,%ld, darkened %.0f%%",
+              p.rect.left, p.rect.top, p.gdiAlpha * 100);
+    }
+    return true;
+}
 
 LRESULT CALLBACK PaneProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_ERASEBKGND: {
+            if (auto* pane = reinterpret_cast<Pane*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+                pane && PaintGdi(*pane, reinterpret_cast<HDC>(wp)))
+                return 1;
             RECT r;
             GetClientRect(window, &r);
             FillRect(reinterpret_cast<HDC>(wp), &r,
@@ -1775,6 +2027,27 @@ double MainPictureScale(const Manifest& m, const RECT& main) {
                     double(Height(main) + 2 * m.mainMarginY) / Height(main));
 }
 
+// The most the motion moves a picture (px each way; the manifest's limit).
+constexpr int kMaxTravel = 150;
+
+// Room for a zoom of up to kMaxZoom around the main monitor's center: the
+// farthest corner of a monitor moves this much toward it. (Also covers the
+// slight zoom out while the main picture isn't scaled back yet.)
+int ZoomExtra(const RECT& r, POINT center) {
+    double farthest = 0;
+    for (LONG x : {r.left, r.right})
+        for (LONG y : {r.top, r.bottom})
+            farthest = std::max(farthest,
+                                std::hypot(double(x - center.x), double(y - center.y)));
+    return int(std::ceil(farthest * (1.0 - 1.0 / kMaxZoom))) + 2;
+}
+
+// The most picture a monitor's cut can carry beyond it on each side.
+int MaxMargin(const RECT& r, const RECT& main) {
+    POINT center{(main.left + main.right) / 2, (main.top + main.bottom) / 2};
+    return kMaxTravel + ZoomExtra(r, center);
+}
+
 class Stage {
    public:
     explicit Stage(bool signIn) : signIn_(signIn) {}
@@ -1812,9 +2085,8 @@ class Stage {
         if (m.effect)
             Trace(L"Mouse effect: %s, %d%%", fx::KindName(fx::Kind(m.effect)), m.effectStrength);
         UpdateLook(true);
-        HINSTANCE instance = ThisModule();
         for (const auto& spec : m.panes) {
-            if (spec.primary || spec.full.empty())
+            if (spec.full.empty())
                 continue;
             bool present = false;
             for (const auto& d : layout_)
@@ -1825,36 +2097,16 @@ class Stage {
                 missing_ = true;
                 continue;
             }
-            auto pane = std::make_unique<Pane>();
-            pane->rect = spec.rect;
-            pane->aroundMain = spec.aroundMain;
-            pane->marginX = spec.marginX;
-            pane->marginY = spec.marginY;
-            pane->fullWidth = Width(spec.rect) + 2 * spec.marginX;
-            pane->fullHeight = Height(spec.rect) + 2 * spec.marginY;
-            bool blurred = m.blur > 0 && !spec.blur.empty();
-            std::wstring file = dir + Widen(spec.full);
-            if (!ReadRaw(file, pane->image)) {
-                Trace(L"Can't read %s", file.c_str());
+            // The main monitor's cut: a cover drawn for a moment while
+            // Windows' own picture isn't up. It moves and zooms as the main
+            // picture does (around the main monitor, with its settle).
+            if (spec.primary) {
+                if (EqualRect(&spec.rect, &mainRect_) && (cover_ = MakePane(spec, dir, true)))
+                    Trace(L"Main monitor cover ready");
                 continue;
             }
-            if (blurred && !ReadRaw(dir + Widen(spec.blur), pane->blurImage))
-                Trace(L"Can't read %s", (dir + Widen(spec.blur)).c_str());
-            pane->window = CreatePaneWindow(spec.rect, instance);
-            if (!pane->window) {
-                Trace(L"Window failed for %ld,%ld: %lu", spec.rect.left,
-                      spec.rect.top, GetLastError());
-                continue;
-            }
-            SetWindowLongPtrW(pane->window, GWLP_USERDATA,
-                              reinterpret_cast<LONG_PTR>(pane.get()));
-            Trace(L"Pane %ld,%ld %dx%d, image %ux%u%s, margin %d/%d, zooms around %s, band %lu",
-                  spec.rect.left, spec.rect.top, Width(spec.rect),
-                  Height(spec.rect), pane->image.width, pane->image.height,
-                  blurred ? L" (+ blurred)" : L"", spec.marginX, spec.marginY,
-                  spec.aroundMain ? L"the main monitor" : L"itself",
-                  WindowBand(pane->window));
-            panes_.push_back(std::move(pane));
+            if (auto pane = MakePane(spec, dir, spec.aroundMain))
+                panes_.push_back(std::move(pane));
         }
         lastTick_ = ClockMs();
         hadInput_ = false;
@@ -1877,36 +2129,56 @@ class Stage {
         if (show == visible_)
             return;
         visible_ = show;
-        for (auto& p : panes_) {
-            if (show) {
-                SetWindowPos(p->window, HWND_TOPMOST, p->rect.left, p->rect.top,
-                             Width(p->rect), Height(p->rect),
-                             SWP_NOACTIVATE | SWP_SHOWWINDOW |
-                                 SWP_NOOWNERZORDER);
-                p->dirty = true;
-            } else {
+        if (!show) {
+            for (auto& p : panes_)
                 ShowWindow(p->window, SW_HIDE);
-            }
-        }
-        if (show) {
-            lastTick_ = ClockMs();
-            shownAt_ = lastTick_;
-            showTick_ = GetTickCount64();
-            hadInput_ = false;
-            phaseStart_ = regainAt_ = 0;
-            hiddenRenderOff_ = false;
-            extra_ = ExtraLevel(lastTick_);
-            UpdateLook(true);
-            // Until the main monitor's part moves it, hold still in the
-            // middle, where Windows shows its picture.
-            if (!mainLive_)
-                motion_ = Motion{};
-            RenderAll();
+            ShowCover(false, L"hidden");
+            if (!signIn_)
+                entrance_ = kEntranceNo;
             if (!panes_.empty())
-                Trace(L"Shown, band %lu", WindowBand(panes_[0]->window));
-        } else if (!panes_.empty()) {
-            Trace(L"Hidden");
+                Trace(L"Hidden");
+            return;
         }
+        double now = ClockMs();
+        lastTick_ = shownAt_ = now;
+        showTick_ = GetTickCount64();
+        hadInput_ = false;
+        phaseStart_ = regainAt_ = onScreenAt_ = lockShownAt_ = fadingAt_ = 0;
+        onScreen_ = false;  // Its next frame on screen starts the cover's clock.
+        hiddenRenderOff_ = false;
+        // Lock screen: the main monitor covered too, until LockApp's copy
+        // is on screen (Windows' own lock picture is under it). Password
+        // screen: once per LogonUI, at the lock coming on, decided in Step.
+        if (!signIn_)
+            entrance_ = cover_ && entranceOk_ ? kEntranceOn : kEntranceNo;
+        else if (!entranceStarted_) {
+            entranceStarted_ = true;
+            SharedLookSlot s{};
+            // Only where LockApp has drawn the lock screen before (not a
+            // lock that goes straight to the password screen).
+            entrance_ = cover_ && look_ && look_->Read(kLookLockApp, s) ? kEntranceDeciding
+                                                                         : kEntranceNo;
+        }
+        extra_ = ExtraLevel(now);
+        UpdateLook(true);
+        // Until the main monitor's part moves it, hold still in the
+        // middle, where Windows shows its picture.
+        if (!mainLive_)
+            motion_ = Motion{};
+        for (auto& p : panes_) {
+            PrepareGdi(*p);
+            SetWindowPos(p->window, HWND_TOPMOST, p->rect.left, p->rect.top,
+                         Width(p->rect), Height(p->rect),
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
+            UpdateWindow(p->window);
+            p->dirty = true;
+        }
+        if (entrance_ == kEntranceOn)
+            ShowCover(true, L"the lock coming on");
+        if (entrance_ != kEntranceDeciding)
+            RenderAll();
+        if (!panes_.empty())
+            Trace(L"Shown, band %lu", WindowBand(panes_[0]->window));
     }
 
     void Raise() {
@@ -1916,6 +2188,9 @@ class Stage {
             SetWindowPos(p->window, HWND_TOPMOST, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
                              SWP_NOOWNERZORDER);
+        if (coverOn_)
+            SetWindowPos(cover_->window, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
 
     bool Visible() const { return visible_; }
@@ -1924,6 +2199,7 @@ class Stage {
     // there to follow (its zoom and darkening can change any frame).
     bool Moves() const {
         return manifest_.motion.on || mainAlive_ || sim_.kind() != fx::Kind::None ||
+               coverOn_ || entrance_ != kEntranceNo ||
                (manifest_.extra != kExtraBoth && (manifest_.blur > 0 || manifest_.dim > 0));
     }
     bool Rendered() const { return rendered_; }
@@ -1938,18 +2214,23 @@ class Stage {
         double now = ClockMs(), elapsed = now - lastTick_;
         lastTick_ = now;
         POINT cursor{};
-        bool input = g_getCursor(&cursor) != FALSE;  // Fails off this desktop.
+        bool input = GetCursorPos(&cursor) != FALSE;  // Fails off this desktop.
         if (input != onScreen_ && screenLogs_ < 40) {
             ++screenLogs_;
             Trace(input ? L"On screen" : L"Off screen");
         }
+        if (input && !onScreen_)
+            onScreenAt_ = now;
         onScreen_ = input;
+        if (cover_)
+            UpdateCover(now, input);
         // The password screen just came on (LogonUI's desktop shows at the
         // lock for a moment, then again when the lock screen goes). With the
         // main monitor's picture taken, Windows' own zoom start is waited
         // for (blur and darken start with it, never twice); without it,
-        // Windows' timeline runs from now.
-        if (input && signIn_ && (regainAt_ == 0 || now - lastInputAt_ > 300)) {
+        // Windows' timeline runs from now. Not while the lock comes on.
+        if (input && signIn_ && entrance_ != kEntranceOn &&
+            (regainAt_ == 0 || now - lastInputAt_ > 300)) {
             regainAt_ = now;
             phaseStart_ = mainLive_ ? 0 : now;
             g_signInStart = phaseStart_;
@@ -1983,8 +2264,7 @@ class Stage {
                 motion_.vy = shared.vy;
                 motion_.acceptedX = shared.acceptedX;
                 motion_.acceptedY = shared.acceptedY;
-                for (auto& p : panes_)
-                    p->dirty = true;
+                MarkDirty();
             }
         }
         hadInput_ = input;
@@ -1992,8 +2272,7 @@ class Stage {
         bool extraChanged = std::abs(level - extra_) > 1e-4;
         if (extraChanged) {
             extra_ = level;
-            for (auto& p : panes_)
-                p->dirty = true;
+            MarkDirty();
         }
         // The mouse effect, one surface over every monitor.
         bool fxActive = false;
@@ -2001,8 +2280,7 @@ class Stage {
             bool was = sim_.Active();
             fxActive = sim_.Step(cursor.x, cursor.y, true, elapsed / 1000.0);
             if (was || fxActive) {
-                for (auto& p : panes_)
-                    p->dirty = true;
+                MarkDirty();
                 if (fxShare_) {
                     if (fxActive) {
                         sim_.Sample(mainRect_, mainPatch_);
@@ -2040,6 +2318,12 @@ class Stage {
         bool dirty = changed || lookChanged;
         for (auto& p : panes_)
             dirty = dirty || p->dirty;
+        if (coverOn_)
+            dirty = dirty || cover_->dirty;
+        // Deciding whether the lock is coming on: no Direct2D yet (its first
+        // frame takes a while here and would hold the cover up).
+        if (entrance_ == kEntranceDeciding)
+            return false;
         // Off screen too (ten times a second), so the moment this desktop
         // shows they're already right: never a frame left from before.
         if (input) {
@@ -2050,7 +2334,7 @@ class Stage {
             nextHiddenRender_ = now + 100;
             RenderAll(true);
         }
-        bool revealing = signIn_ && phaseStart_ > 0 && now - phaseStart_ < g_signInTiming.ms + 50;
+        bool revealing = signIn_ && phaseStart_ > 0 && now - phaseStart_ < kRevealMs + 50;
         return input && (lookChanged || extraChanged || fxActive || revealing ||
                          (canMove && (changed || StillMoving(motion_))));
     }
@@ -2062,28 +2346,39 @@ class Stage {
         // page has no picture (signing out, restarting: Windows shows black)
         // or for a moment until it's read; else Windows' timeline.
         int page = g_pagePicture;
-        bool black = signIn_ && (page == 0 || (page < 0 && ClockMs() - shownAt_ < 1500));
-        if (black) {
+        double unknownSince = std::max(shownAt_, double(g_pageUnknownAt));
+        // LogonUI covering the lock coming on: the picture as the lock
+        // screen starts (fitted, still), not Windows' black.
+        bool rest = signIn_ && entrance_ == kEntranceOn;
+        bool black = !rest && signIn_ &&
+                     (page == 0 || (page < 0 && ClockMs() - unknownSince < 1500));
+        if (rest) {
+        } else if (black) {
             dim = 1;
         } else if (signIn_) {
             double t = phaseStart_ > 0
-                           ? (ClockMs() - phaseStart_) / std::max(1.0, g_signInTiming.ms)
+                           ? (ClockMs() - phaseStart_) / std::max(1.0, kRevealMs)
                            : 0;
-            double eased = CubicBezier(g_signInTiming, t);
+            double eased = CubicEaseOut(t);
             double tint = cfgDim_ * std::clamp(t, 0.0, 1.0);  // Linear in Windows.
             zoom = std::max(cfgZoom_, 1 + (kSignInZoom - 1) * eased);
             dim = 1 - eased * (1 - tint);  // Fades in from black.
         }
         bool live = false, alive = false;
+        lockShown_ = lockFading_ = false;
         SharedLookSlot s{};
         // Lock screen: only what LockApp wrote since these came on (it sleeps
         // between locks and still holds the last lock's look until it
         // wakes). Password screen: only this LogonUI's own (the last one may
         // not be gone yet).
-        if (look_ && look_->Read(lookSlot_, s) && watch_.Alive(s.pid, s.tick) &&
+        if (!rest && look_ && look_->Read(lookSlot_, s) && watch_.Alive(s.pid, s.tick) &&
             (signIn_ ? s.pid == GetCurrentProcessId() : s.tick >= showTick_)) {
             alive = true;
-            live = s.hooked != 0;
+            live = (s.hooked & 1) != 0;
+            if (!signIn_) {
+                lockShown_ = (s.hooked & kLookShown) != 0;
+                lockFading_ = (s.hooked & kLookFading) != 0 && GetTickCount64() - s.tick < 150;
+            }
             // The main monitor's part reads Windows' own values every frame.
             if (live && s.zoom >= 0.5 && s.zoom < 2) {
                 zoom = std::clamp(s.zoom, 1.0, kMaxZoom);
@@ -2124,8 +2419,7 @@ class Stage {
         dim_ = dim;
         settle_ = live ? settle : 1.0;
         center_ = center;
-        for (auto& p : panes_)
-            p->dirty = true;
+        MarkDirty();
         return true;
     }
 
@@ -2135,13 +2429,13 @@ class Stage {
     double ExtraLevel(double now) const {
         bool lockOn = manifest_.extra == kExtraLock || manifest_.extra == kExtraBoth;
         bool signOn = manifest_.extra == kExtraSignIn || manifest_.extra == kExtraBoth;
-        if (!signIn_)
+        if (!signIn_ || entrance_ == kEntranceOn)
             return lockOn ? 1 : 0;
         double from = lockOn ? 1 : 0, to = signOn ? 1 : 0;
         if (phaseStart_ <= 0 || from == to)
             return from;
-        double t = (now - phaseStart_) / std::max(1.0, g_signInTiming.ms);
-        return from + (to - from) * CubicBezier(g_signInTiming, t);
+        double t = (now - phaseStart_) / std::max(1.0, kRevealMs);
+        return from + (to - from) * CubicEaseOut(t);
     }
 
     // offScreen: this desktop isn't showing; a failure there only stops
@@ -2150,31 +2444,210 @@ class Stage {
         for (auto& p : panes_)
             if (!Render(*p, offScreen) && offScreen) {
                 hiddenRenderOff_ = true;
-                break;
+                return;
             }
+        if (coverOn_ && !Render(*cover_, offScreen) && offScreen)
+            hiddenRenderOff_ = true;
     }
 
     void Clear() {
-        for (auto& p : panes_) {
-            p->fx.Reset();
-            p->place = nullptr;
-            p->placeBlur = nullptr;
-            p->mix = nullptr;
-            p->bitmap = nullptr;
-            p->blurBitmap = nullptr;
-            p->dimBrush = nullptr;
-            p->dc = nullptr;
-            p->target = nullptr;
-            if (p->window)
-                DestroyWindow(p->window);
-        }
+        auto drop = [](Pane& p) {
+            p.fx.Reset();
+            p.place = nullptr;
+            p.placeBlur = nullptr;
+            p.mix = nullptr;
+            p.bitmap = nullptr;
+            p.blurBitmap = nullptr;
+            p.dimBrush = nullptr;
+            p.dc = nullptr;
+            p.target = nullptr;
+            if (p.window)
+                DestroyWindow(p.window);
+        };
+        for (auto& p : panes_)
+            drop(*p);
         panes_.clear();
+        if (cover_)
+            drop(*cover_);
+        cover_.reset();
+        coverOn_ = false;
         visible_ = false;
         rendered_ = false;
         missing_ = false;
     }
 
    private:
+    void MarkDirty() {
+        for (auto& p : panes_)
+            p->dirty = true;
+        if (cover_)
+            cover_->dirty = true;
+    }
+
+    std::unique_ptr<Pane> MakePane(const PaneSpec& spec, const std::wstring& dir,
+                                   bool aroundMain) {
+        int most = MaxMargin(spec.rect, mainRect_);
+        if (spec.marginX > most || spec.marginY > most) {
+            Trace(L"Skipping %ld,%ld: margin %d/%d over %d", spec.rect.left, spec.rect.top,
+                  spec.marginX, spec.marginY, most);
+            return nullptr;
+        }
+        auto pane = std::make_unique<Pane>();
+        pane->rect = spec.rect;
+        pane->aroundMain = aroundMain;
+        pane->marginX = spec.marginX;
+        pane->marginY = spec.marginY;
+        pane->fullWidth = Width(spec.rect) + 2 * spec.marginX;
+        pane->fullHeight = Height(spec.rect) + 2 * spec.marginY;
+        bool blurred = manifest_.blur > 0 && !spec.blur.empty();
+        std::wstring file = dir + Widen(spec.full);
+        if (!ReadRaw(file, pane->image, UINT(pane->fullWidth), UINT(pane->fullHeight))) {
+            Trace(L"Can't read %s", file.c_str());
+            return nullptr;
+        }
+        if (blurred &&
+            !ReadRaw(dir + Widen(spec.blur), pane->blurImage,
+                     UINT(pane->fullWidth + kBlurShrink - 1) / kBlurShrink,
+                     UINT(pane->fullHeight + kBlurShrink - 1) / kBlurShrink))
+            Trace(L"Can't read %s", (dir + Widen(spec.blur)).c_str());
+        pane->window = CreatePaneWindow(spec.rect, ThisModule());
+        if (!pane->window) {
+            Trace(L"Window failed for %ld,%ld: %lu", spec.rect.left, spec.rect.top,
+                  GetLastError());
+            return nullptr;
+        }
+        SetWindowLongPtrW(pane->window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(pane.get()));
+        Trace(L"Pane %ld,%ld %dx%d, image %ux%u%s, margin %d/%d, zooms around %s, band %lu",
+              spec.rect.left, spec.rect.top, Width(spec.rect), Height(spec.rect),
+              pane->image.width, pane->image.height, blurred ? L" (+ blurred)" : L"",
+              spec.marginX, spec.marginY, aroundMain ? L"the main monitor" : L"itself",
+              WindowBand(pane->window));
+        return pane;
+    }
+
+    // Picture -> desktop (monitor plus margins, moved by the motion), zoomed
+    // around the main monitor's center, -> this window.
+    D2D1::Matrix3x2F Place(const Pane& p) const {
+        bool moving = manifest_.motion.on;
+        double travel = p.aroundMain ? settle_ : 1.0;  // With the main one.
+        float ox = float(p.marginX + (moving ? motion_.x * travel : 0));
+        float oy = float(p.marginY + (moving ? motion_.y * travel : 0));
+        auto toDesktop = D2D1::Matrix3x2F::Translation(float(p.rect.left) - ox,
+                                                       float(p.rect.top) - oy);
+        // One picture across the monitors zooms around the main monitor's
+        // zoom center; a picture of its own around itself.
+        float z = float(p.aroundMain ? zoomMain_ : zoomOwn_);
+        D2D1_POINT_2F at = p.aroundMain
+                               ? D2D1::Point2F(float(center_.x), float(center_.y))
+                               : D2D1::Point2F(float(p.rect.left + p.rect.right) / 2,
+                                               float(p.rect.top + p.rect.bottom) / 2);
+        auto toWindow =
+            D2D1::Matrix3x2F::Translation(-float(p.rect.left), -float(p.rect.top));
+        return toDesktop * D2D1::Matrix3x2F::Scale(z, z, at) * toWindow;
+    }
+
+    void PrepareGdi(Pane& p) {
+        p.gdiPlace = Place(p);
+        p.gdiAlpha = DimAlpha();
+        p.gdiBlur = manifest_.blur > 0 ? float(std::clamp(extra_, 0.0, 1.0)) : 0;
+        p.gdiReady = true;
+    }
+
+    void ShowCover(bool on, const wchar_t* why) {
+        if (!cover_ || on == coverOn_)
+            return;
+        coverOn_ = on;
+        Pane& c = *cover_;
+        if (on) {
+            PrepareGdi(c);
+            SetWindowPos(c.window, HWND_TOPMOST, c.rect.left, c.rect.top, Width(c.rect),
+                         Height(c.rect), SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
+            UpdateWindow(c.window);
+            c.dirty = true;
+        } else {
+            ShowWindow(c.window, SW_HIDE);
+        }
+        if (coverLogs_ < 60) {
+            ++coverLogs_;
+            Trace(on ? L"Main monitor covered: %s" : L"Main monitor uncovered: %s", why);
+        }
+    }
+
+    // The main monitor's cover. Lock screen: from the lock until LockApp's
+    // copy is on screen, and while Windows fades LockApp's page (its own
+    // lock picture is under it, not the mod's). Password screen: while the
+    // lock comes on, LogonUI's desktop shows black for a moment before
+    // LockApp's; the picture on every monitor there instead. Always short:
+    // the cover takes the clicks meant for Windows.
+    void UpdateCover(double now, bool input) {
+        const wchar_t* why = nullptr;
+        if (signIn_) {
+            if (entrance_ == kEntranceDeciding) {
+                if (g_pageShowing || now - shownAt_ > 600) {
+                    entrance_ = kEntranceNo;
+                    Trace(L"No lock coming on; no cover");
+                    UpdateLook(true);
+                } else if (SessionLocked()) {
+                    entrance_ = kEntranceOn;
+                    entranceAt_ = now;
+                    entranceSeen_ = false;
+                    UpdateLook(true);
+                    extra_ = ExtraLevel(now);
+                    for (auto& p : panes_) {
+                        PrepareGdi(*p);
+                        RedrawWindow(p->window, nullptr, nullptr,
+                                     RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+                    }
+                    ShowCover(true, L"the lock coming on (Windows shows black here)");
+                }
+            } else if (entrance_ == kEntranceOn) {
+                entranceSeen_ = entranceSeen_ || input;
+                if (g_pageShowing)
+                    why = L"Windows' picture on screen";
+                else if (entranceSeen_ && !input)
+                    why = L"off screen (LockApp's desktop back)";
+                else if (now - entranceAt_ > 1500)
+                    why = L"1.5 s";
+                if (why) {
+                    entrance_ = kEntranceNo;
+                    ShowCover(false, why);
+                    UpdateLook(true);
+                } else {
+                    // Over LogonUI's own window, which comes up later.
+                    SetWindowPos(cover_->window, HWND_TOPMOST, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                }
+            }
+            return;
+        }
+        bool want = false;
+        if (lockShown_)
+            entranceOk_ = true;
+        if (entrance_ == kEntranceOn) {
+            if (lockShown_ && input) {
+                if (!lockShownAt_)
+                    lockShownAt_ = now;
+                if (now - lockShownAt_ >= 40)  // A couple of frames: it's drawn.
+                    why = L"LockApp's copy on screen";
+            } else if (input && onScreenAt_ > 0 && now - onScreenAt_ > 1500) {
+                why = L"no copy from LockApp in 1.5 s";
+                entranceOk_ = false;  // Not again until LockApp shows one.
+            }
+            if (why)
+                entrance_ = kEntranceNo;
+            want = entrance_ == kEntranceOn;
+        }
+        if (lockFading_ && input) {
+            if (!fadingAt_)
+                fadingAt_ = now;
+            if (now - fadingAt_ < 1000)
+                want = true;
+        } else {
+            fadingAt_ = 0;
+        }
+        if (want != coverOn_)
+            ShowCover(want, want ? L"LockApp's page fading" : why ? why : L"LockApp's page back");
+    }
     HWND CreatePaneWindow(const RECT& r, HINSTANCE instance) {
         const DWORD ex = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         if (band_ > 1) {
@@ -2248,26 +2721,7 @@ class Stage {
             p.target->BeginDraw();
             p.target->Clear(D2D1::ColorF(0, 0, 0, 1));
             if (p.bitmap) {
-                // Picture -> desktop (monitor plus margins, moved by the
-                // motion), zoomed around the main monitor's center, -> this
-                // window.
-                bool moving = manifest_.motion.on;
-                double travel = p.aroundMain ? settle_ : 1.0;  // With the main one.
-                float ox = float(p.marginX + (moving ? motion_.x * travel : 0));
-                float oy = float(p.marginY + (moving ? motion_.y * travel : 0));
-                auto toDesktop = D2D1::Matrix3x2F::Translation(float(p.rect.left) - ox,
-                                                               float(p.rect.top) - oy);
-                // One picture across the monitors zooms around the main
-                // monitor's zoom center; a picture of its own around itself.
-                float z = float(p.aroundMain ? zoomMain_ : zoomOwn_);
-                D2D1_POINT_2F at =
-                    p.aroundMain ? D2D1::Point2F(float(center_.x), float(center_.y))
-                                 : D2D1::Point2F(float(p.rect.left + p.rect.right) / 2,
-                                                 float(p.rect.top + p.rect.bottom) / 2);
-                auto zoom = D2D1::Matrix3x2F::Scale(z, z, at);
-                auto toWindow = D2D1::Matrix3x2F::Translation(-float(p.rect.left),
-                                                              -float(p.rect.top));
-                auto place = toDesktop * zoom * toWindow;
+                auto place = Place(p);
                 const auto full = D2D1::RectF(0, 0, float(p.fullWidth), float(p.fullHeight));
                 float blur = manifest_.blur > 0 ? float(std::clamp(extra_, 0.0, 1.0)) : 0;
                 bool blurOn = p.blurBitmap && blur > 0.002f;
@@ -2382,6 +2836,7 @@ class Stage {
         }
         p.failures = 0;
         p.dirty = false;
+        p.gdiReady = false;  // Direct2D has it now.
         rendered_ = true;
         return true;
     }
@@ -2414,6 +2869,15 @@ class Stage {
     double nextAdopt_ = 0, nextHiddenRender_ = 0;  // Off screen: motion, renders.
     bool hiddenRenderOff_ = false, onScreen_ = false;
     int screenLogs_ = 0;
+    // The main monitor cover (see UpdateCover).
+    std::unique_ptr<Pane> cover_;
+    bool coverOn_ = false;
+    int coverLogs_ = 0;
+    enum { kEntranceNo, kEntranceDeciding, kEntranceOn };
+    int entrance_ = kEntranceNo;
+    bool entranceOk_ = true, entranceStarted_ = false, entranceSeen_ = false;
+    double entranceAt_ = 0, onScreenAt_ = 0, lockShownAt_ = 0, fadingAt_ = 0;
+    bool lockShown_ = false, lockFading_ = false;  // What LockApp tells.
     bool visible_ = false, rendered_ = false, hadInput_ = false, missing_ = false;
 };
 
@@ -2449,7 +2913,7 @@ struct Source {
 struct Config {
     std::wstring mode, spanImage, motion;
     std::vector<std::pair<std::wstring, std::wstring>> images;
-    bool matchMain = true, password = true;
+    bool password = true;
     int blur = 0;  // 0..5.
     int dim = 0, extra = kExtraSignIn;
     int effect = 0, effectStrength = 50;  // fx::Kind, %.
@@ -2472,7 +2936,6 @@ Config ReadConfig() {
         c.images.emplace_back(NormalizePath(StringSetting(L"images[%d].monitor", i)),
                               image);
     }
-    c.matchMain = true;  // The main monitor always shows its part of the picture.
     c.motion = StringSetting(L"motion");
     c.password = Wh_GetIntSetting(L"passwordScreen") != 0;
     c.blur = std::clamp(_wtoi(StringSetting(L"blur").c_str()), 0, 5);
@@ -2485,11 +2948,7 @@ Config ReadConfig() {
 }
 
 MotionParams ResolveMotion(const Config& c) {
-    if (c.motion == L"off")
-        return MotionParams{};
-    if (c.motion == L"parallax" || c.motion.empty())
-        return ParallaxModMotion();
-    return Preset(c.motion);
+    return c.motion == L"off" ? MotionParams{} : Preset(c.motion);
 }
 
 uint32_t Bgra(COLORREF color) {
@@ -2807,18 +3266,6 @@ bool BuildSlice(IWICImagingFactory* wic,
     return false;
 }
 
-// Room for a zoom of up to kMaxZoom around the main monitor's center: the
-// farthest corner of a monitor moves this much toward it. (Also covers the
-// slight zoom out while the main picture isn't scaled back yet.)
-int ZoomExtra(const Display& d, POINT center) {
-    double farthest = 0;
-    for (LONG x : {d.rect.left, d.rect.right})
-        for (LONG y : {d.rect.top, d.rect.bottom})
-            farthest = std::max(farthest,
-                                std::hypot(double(x - center.x), double(y - center.y)));
-    return int(std::ceil(farthest * (1.0 - 1.0 / kMaxZoom))) + 2;
-}
-
 Image Shrink(const Image& in, int factor) {
     Image out;
     out.width = (in.width + factor - 1) / factor;
@@ -2902,10 +3349,6 @@ bool SavePng(IWICImagingFactory* wic, const std::wstring& path, const Image& ima
 }
 
 bool SetLockPicture(const std::wstring& path) {
-    if (g_dryRunLockPicture) {
-        Trace(L"Lock picture (dry run): %s", path.c_str());
-        return true;
-    }
     try {
         auto file =
             winrt::Windows::Storage::StorageFile::GetFileFromPathAsync(path).get();
@@ -2920,28 +3363,6 @@ bool SetLockPicture(const std::wstring& path) {
         Trace(L"Lock picture failed");
     }
     return false;
-}
-
-// Sets the lock screen picture to this generation's main-monitor cut unless
-// Windows already shows it.
-void EnsureLockPicture(const std::wstring& dir, unsigned gen) {
-    wchar_t name[32];
-    swprintf(name, 32, L"g%u-main.png", gen);
-    std::wstring path = dir + name;
-    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
-        return;
-    std::wstring current;
-    try {
-        auto uri = winrt::Windows::System::UserProfile::LockScreen::OriginalImageFile();
-        if (uri)
-            current = uri.RawUri().c_str();
-    } catch (...) {
-    }
-    if (current.find(name) != std::wstring::npos &&
-        current.find(L"lock-screen-all-monitors") != std::wstring::npos)
-        return;
-    Trace(L"Lock picture is %s; setting ours", current.empty() ? L"(none)" : current.c_str());
-    SetLockPicture(path);
 }
 
 void RemoveOldFiles(const std::wstring& dir, unsigned gen) {
@@ -2980,7 +3401,7 @@ Plan MakePlan() {
     p.sources = PlanSources(p.c, p.displays);
     const Config& c = p.c;
     const MotionParams& motion = p.motion;
-    p.sigText = L"lsam4|" + c.mode + L"|" + std::to_wstring(c.matchMain) + L"|" +
+    p.sigText = L"lsam6|" + c.mode + L"|" +
                 std::to_wstring(c.blur) + L"|" + std::to_wstring(c.dim) + L"," +
                 std::to_wstring(c.extra) + L"," + std::to_wstring(c.effect) + L"," +
                 std::to_wstring(c.effectStrength) + L"|" +
@@ -2991,8 +3412,7 @@ Plan MakePlan() {
     wchar_t boxText[96];
     swprintf(boxText, 96, L"|box %ld,%ld,%ld,%ld", p.box.left, p.box.top, p.box.right,
              p.box.bottom);
-    std::wstring mainText = L"v4," + std::to_wstring(c.matchMain) + L",0" +
-                            L"," + std::to_wstring(motion.on ? motion.x : 0) + L"," +
+    std::wstring mainText = L"v5," + std::to_wstring(motion.on ? motion.x : 0) + L"," +
                             std::to_wstring(motion.on ? motion.y : 0) + boxText;
     for (size_t i = 0; i < p.displays.size(); ++i) {
         const Display& d = p.displays[i];
@@ -3011,8 +3431,9 @@ Plan MakePlan() {
     return p;
 }
 
-HANDLE g_prepStop = nullptr;  // The helper's stop event; none in the harness.
+HANDLE g_prepStop = nullptr;  // The helper's stop event.
 std::atomic<bool> g_settingsDirty{false};  // Set when the user changes a setting.
+std::atomic<bool> g_prepRetry{false};      // Prepare wants another try soon.
 
 // Waits; false when the helper is stopping.
 bool Pause(DWORD ms) {
@@ -3068,11 +3489,296 @@ void WriteText(const std::wstring& path, const std::wstring& text) {
     }
 }
 
+// ---- The Windows lock screen picture. Left alone unless "Set the Windows
+// lock picture" is on, or a "Signed-out picture" is set (from a sign-out to
+// the next sign-in). Before the mod sets one, the user's own is saved in their
+// folder (original-lock.*) and what the mod set is noted (lock-picture.txt).
+// The user's own goes back when the setting is off: once the mod unloads, or
+// when the helper starts (after a crash or a sign-out).
+namespace wsp = winrt::Windows::System::UserProfile;
+
+constexpr const wchar_t* kLockMarkFile = L"lock-picture.txt";
+SRWLOCK g_lockPictureLock = SRWLOCK_INIT;  // The prep thread and a sign-out.
+std::atomic<bool> g_sessionEnding{false};  // Windows is ending the session.
+
+struct LockMark {
+    std::wstring uri;      // The picture the mod set, as Windows reports it.
+    uint64_t mainSig = 0;  // The cut's (0: the signed-out picture).
+};
+
+LockMark ReadLockMark() {
+    LockMark mark;
+    std::wstring text = ReadText(g_dir + kLockMarkFile);
+    size_t end = text.find(L'\n');
+    mark.uri = text.substr(0, end);
+    if (end != std::wstring::npos)
+        mark.mainSig = wcstoull(text.c_str() + end + 1, nullptr, 16);
+    return mark;
+}
+
+void WriteLockMark(const std::wstring& uri, uint64_t mainSig) {
+    wchar_t sig[32];
+    swprintf(sig, 32, L"%llx", static_cast<unsigned long long>(mainSig));
+    WriteText(g_dir + kLockMarkFile, uri + L"\n" + sig + L"\n");
+}
+
+std::wstring CurrentLockPicture() {
+    try {
+        if (auto uri = wsp::LockScreen::OriginalImageFile())
+            return uri.RawUri().c_str();
+    } catch (...) {
+    }
+    return L"";
+}
+
+// Whether Windows shows a picture the mod set: the one it noted, or one of
+// its cuts. Can't tell (no file): whatever the note says.
+bool LockPictureIsOurs(const std::wstring& current, const LockMark& mark) {
+    if (current.empty())
+        return !mark.uri.empty();
+    if (current == mark.uri)
+        return true;
+    std::wstring lower = current;
+    for (auto& c : lower)
+        c = wchar_t(towlower(c));
+    return lower.find(L"lock-screen-all-monitors") != std::wstring::npos &&
+           lower.find(L"-main.png") != std::wstring::npos;
+}
+
+void DeleteMatching(const std::wstring& pattern) {
+    WIN32_FIND_DATAW data;
+    HANDLE find = FindFirstFileW((g_dir + pattern).c_str(), &data);
+    if (find == INVALID_HANDLE_VALUE)
+        return;
+    do {
+        DeleteFileW((g_dir + data.cFileName).c_str());
+    } while (FindNextFileW(find, &data));
+    FindClose(find);
+}
+
+// The saved copy of the user's own picture, or empty.
+std::wstring SavedLockPicture() {
+    WIN32_FIND_DATAW data;
+    HANDLE find = FindFirstFileW((g_dir + L"original-lock.*").c_str(), &data);
+    if (find == INVALID_HANDLE_VALUE)
+        return L"";
+    FindClose(find);
+    return g_dir + data.cFileName;
+}
+
+// Saves the picture Windows shows now (the user's own), bytes as they are.
+bool SaveLockPicture() {
+    try {
+        std::vector<uint8_t> bytes;
+        // The user's own put back earlier: Windows' note still points at the
+        // mod's copy (renamed restored-lock.*). Its bytes, not Windows' cache
+        // (re-encoded each time), so the picture never degrades.
+        std::wstring current = CurrentLockPicture();
+        size_t at = current.rfind(L"original-lock.");
+        if (at != std::wstring::npos && at > 0 &&
+            (current[at - 1] == L'\\' || current[at - 1] == L'/') &&
+            current.find(L"lock-screen-all-monitors") != std::wstring::npos) {
+            std::wstring kept = g_dir + L"restored-lock" + current.substr(current.rfind(L'.'));
+            HANDLE in = CreateFileW(kept.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            LARGE_INTEGER size{};
+            if (in != INVALID_HANDLE_VALUE) {
+                DWORD read = 0;
+                if (GetFileSizeEx(in, &size) && size.QuadPart >= 16 &&
+                    size.QuadPart <= (256ll << 20)) {
+                    bytes.resize(size_t(size.QuadPart));
+                    if (!ReadFile(in, bytes.data(), DWORD(bytes.size()), &read, nullptr) ||
+                        read != bytes.size())
+                        bytes.clear();
+                }
+                CloseHandle(in);
+            }
+        }
+        if (bytes.empty()) {
+            auto stream = wsp::LockScreen::GetImageStream();
+            if (!stream || !stream.Size() || stream.Size() > (256ull << 20))
+                return false;
+            winrt::Windows::Storage::Streams::DataReader reader(stream.GetInputStreamAt(0));
+            uint32_t got = reader.LoadAsync(uint32_t(stream.Size())).get();
+            if (got < 16)
+                return false;
+            bytes.resize(got);
+            reader.ReadBytes(bytes);
+        }
+        uint32_t got = uint32_t(bytes.size());
+        const uint8_t* b = bytes.data();
+        const wchar_t* ext = L".jpg";
+        if (!memcmp(b, "\x89PNG", 4))
+            ext = L".png";
+        else if (b[0] == 'B' && b[1] == 'M')
+            ext = L".bmp";
+        else if (!memcmp(b, "GIF8", 4))
+            ext = L".gif";
+        else if (!memcmp(b, "II*\0", 4) || !memcmp(b, "MM\0*", 4))
+            ext = L".tif";
+        else if (!memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4))
+            ext = L".webp";
+        std::wstring temp = g_dir + L"saving-lock.tmp";
+        HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                  FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+            return false;
+        DWORD written = 0;
+        bool ok = WriteFile(file, b, got, &written, nullptr) && written == got;
+        CloseHandle(file);
+        DeleteMatching(L"original-lock.*");
+        DeleteMatching(L"restored-lock.*");
+        if (!ok || !MoveFileExW(temp.c_str(), (g_dir + L"original-lock" + ext).c_str(),
+                                MOVEFILE_REPLACE_EXISTING)) {
+            DeleteFileW(temp.c_str());
+            return false;
+        }
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+// Puts the user's own picture back, if the mod's is still the one shown (a
+// picture the user picked since stays). Kept as restored-lock.* (Windows'
+// note of the picture points at it).
+void RestoreLockPicture() {
+    std::wstring saved = SavedLockPicture();
+    if (saved.empty())
+        return;
+    std::wstring current = CurrentLockPicture();
+    if (LockPictureIsOurs(current, ReadLockMark()) || current.empty()) {
+        if (!SetLockPicture(saved))
+            return;  // Kept for the next try.
+        Trace(L"Your own lock picture is back");
+        DeleteMatching(L"restored-lock.*");
+        MoveFileExW(saved.c_str(),
+                    (g_dir + L"restored-lock" + saved.substr(saved.rfind(L'.'))).c_str(),
+                    MOVEFILE_REPLACE_EXISTING);
+    } else {
+        Trace(L"The lock picture was changed since the mod set one; leaving it");
+        DeleteFileW(saved.c_str());
+    }
+    DeleteFileW((g_dir + kLockMarkFile).c_str());
+}
+
+// Sets a picture as the lock picture, the user's own saved first (never
+// without), and notes it.
+bool SetOurLockPicture(const std::wstring& path, uint64_t mainSig) {
+    std::wstring current = CurrentLockPicture();
+    if (!LockPictureIsOurs(current, ReadLockMark())) {
+        if (!SaveLockPicture()) {
+            Trace(L"Can't save your lock picture; leaving it");
+            return false;
+        }
+        Trace(L"Your lock picture saved (%s)", current.empty() ? L"no file" : current.c_str());
+    }
+    if (!SetLockPicture(path))
+        return false;
+    std::wstring now = CurrentLockPicture();
+    WriteLockMark(now.empty() ? path : now, mainSig);
+    return true;
+}
+
+// The prep thread (a multithreaded apartment), after each look at the
+// pictures: the main monitor's cut as the lock picture with the setting on,
+// else the user's own back.
+void KeepLockPicture() {
+    AcquireSRWLockExclusive(&g_lockPictureLock);
+    try {
+        if (!Wh_GetIntSetting(L"lockPicture")) {
+            RestoreLockPicture();
+        } else if (Manifest m; ReadManifest(g_dir, m) && m.gen) {
+            wchar_t name[32];
+            swprintf(name, 32, L"g%u-main.png", m.gen);
+            std::wstring path = g_dir + name;
+            std::wstring current = CurrentLockPicture();
+            LockMark mark = ReadLockMark();
+            bool same = LockPictureIsOurs(current, mark) && mark.mainSig == m.mainSig &&
+                        (current.empty() || current == mark.uri);
+            if (!same && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES)
+                SetOurLockPicture(path, m.mainSig);
+        }
+    } catch (...) {
+        Trace(L"Lock picture check failed");
+    }
+    ReleaseSRWLockExclusive(&g_lockPictureLock);
+}
+
+// The setting "Signed-out picture": Windows shows it on the main monitor
+// after a sign-out or restart (the sign-in screen with nobody signed in).
+// Empty when not set or not there.
+std::wstring SignedOutPicture() {
+    std::wstring path = NormalizePath(StringSetting(L"signedOutImage"));
+    if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return L"";
+    return path;
+}
+
+bool g_signedOutPictureSet = false;  // Controller thread.
+
+// A job still running after its wait; the helper waits for it at unload.
+HANDLE g_lockPictureJob = nullptr;
+
+void WaitLockPictureJob() {
+    if (g_lockPictureJob) {
+        WaitForSingleObject(g_lockPictureJob, INFINITE);
+        CloseHandle(g_lockPictureJob);
+        g_lockPictureJob = nullptr;
+    }
+}
+
+// Runs a lock picture job on a thread of its own in a multithreaded
+// apartment (WinRT waits need one), waiting at most `ms` for it.
+void RunLockPictureJob(void (*job)(), DWORD ms) {
+    WaitLockPictureJob();
+    HANDLE thread = CreateThread(
+        nullptr, 0,
+        [](void* p) -> DWORD {
+            HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            reinterpret_cast<void (*)()>(p)();
+            if (SUCCEEDED(co))
+                CoUninitialize();
+            return 0;
+        },
+        reinterpret_cast<void*>(job), 0, nullptr);
+    if (!thread)
+        return;
+    if (WaitForSingleObject(thread, ms) != WAIT_OBJECT_0) {
+        Trace(L"Lock picture still being set after %lu ms; going on", ms);
+        g_lockPictureJob = thread;
+        return;
+    }
+    CloseHandle(thread);
+}
+
+// Windows is ending the session (sign-out, restart, shut down): the
+// signed-out picture becomes the lock picture, which Windows keeps for its
+// sign-in screen. The helper puts things back when it starts after the next
+// sign-in. At most 4 s (Windows waits 5 before it says an app holds up the
+// sign-out).
+void SetSignedOutPicture() {
+    if (g_signedOutPictureSet || SignedOutPicture().empty())
+        return;
+    g_signedOutPictureSet = true;
+    Trace(L"Session ending: lock picture -> signed-out picture");
+    RunLockPictureJob(
+        [] {
+            AcquireSRWLockExclusive(&g_lockPictureLock);
+            try {
+                SetOurLockPicture(SignedOutPicture(), 0);
+            } catch (...) {
+            }
+            ReleaseSRWLockExclusive(&g_lockPictureLock);
+        },
+        4000);
+}
+
 bool Prepare(bool force) {
     Plan plan = MakePlan();
     if (plan.displays.empty())
         return false;
-    std::wstring dir = StorageDir();
+    const std::wstring& dir = g_dir;
     if (dir.empty())
         return false;
     const Config& c = plan.c;
@@ -3094,6 +3800,7 @@ bool Prepare(bool force) {
                 return false;
             if (MakePlan().sig != sig) {
                 Trace(L"Change didn't hold; waiting");
+                g_prepRetry = true;
                 return false;
             }
         }
@@ -3107,16 +3814,8 @@ bool Prepare(bool force) {
                              GetFileAttributesW((dir + Widen(p.full)).c_str()) !=
                                  INVALID_FILE_ATTRIBUTES;
         }
-        if (filesThere) {
-            // Once per helper: the picture may have been set by another
-            // account's helper, or changed since.
-            static bool checked = false;
-            if (!checked && c.matchMain) {
-                checked = true;
-                EnsureLockPicture(dir, old.gen);
-            }
+        if (filesThere)
             return false;
-        }
     }
 
     com_ptr<IWICImagingFactory> wic;
@@ -3159,8 +3858,7 @@ bool Prepare(bool force) {
         PaneSpec spec;
         spec.rect = d.rect;
         spec.primary = d.primary;
-        bool needed = !d.primary || c.matchMain;
-        if (!s.path.empty() && needed) {
+        if (!s.path.empty()) {
             const Decoded* source = nullptr;
             for (const auto& [path, image] : decoded)
                 if (path == s.path)
@@ -3184,7 +3882,7 @@ bool Prepare(bool force) {
                 extraX = std::max(0, m.mainMarginX - mx);
                 extraY = std::max(0, m.mainMarginY - my);
             } else if (spec.aroundMain) {
-                extraX = extraY = ZoomExtra(d, center);
+                extraX = extraY = ZoomExtra(d.rect, center);
             }
             if (source &&
                 BuildSlice(wic.get(), *source, s, d, box, mx, my, extraX, extraY, slice)) {
@@ -3209,6 +3907,11 @@ bool Prepare(bool force) {
                     snprintf(name, sizeof(name), "g%u-main.png", m.gen);
                     if (SavePng(wic.get(), dir + Widen(name), slice))
                         lockPicture = dir + Widen(name);
+                    // Raw too, for the covers drawn over it for a moment
+                    // (the lock coming on, Windows fading LockApp's page).
+                    snprintf(name, sizeof(name), "g%u-%zu.raw", m.gen, i);
+                    if (WriteRaw(dir + Widen(name), slice))
+                        spec.full = name;
                     // Its blurred copy, cut with room around it so the blur
                     // near the edges matches the other monitors.
                     Image wide;
@@ -3232,6 +3935,9 @@ bool Prepare(bool force) {
                         snprintf(name, sizeof(name), "g%u-main-blur.png", m.gen);
                         if (SavePng(wic.get(), dir + Widen(name), cut))
                             m.mainBlur = name;
+                        snprintf(name, sizeof(name), "g%u-%zu-blur.raw", m.gen, i);
+                        if (WriteRaw(dir + Widen(name), cut))
+                            spec.blur = name;
                     }
                 }
             }
@@ -3245,8 +3951,11 @@ bool Prepare(bool force) {
         anyFiles = anyFiles || !p.full.empty();
     for (const auto& p : old.panes)
         oldFiles = oldFiles || !p.full.empty();
+    if (!anyFiles && lockPicture.empty())
+        g_prepRetry = true;  // Maybe Windows doesn't know the wallpaper yet.
     if (!anyFiles && haveOld && oldFiles) {
         Trace(L"No pictures this time; keeping gen %u", old.gen);
+        g_prepRetry = true;
         return false;
     }
     if (!WriteManifest(dir, m)) {
@@ -3257,9 +3966,6 @@ bool Prepare(bool force) {
     Trace(L"Prepared gen %u in %.0f ms: %zu monitors, motion %s %d/%d, blur %d",
           m.gen, ClockMs() - started, displays.size(), motion.on ? L"on" : L"off",
           motion.x, motion.y, c.blur);
-    // Only touch Windows' lock picture when the main monitor's part changed.
-    if (!lockPicture.empty() && (force || !haveOld || old.mainSig != m.mainSig))
-        SetLockPicture(lockPicture);
     RemoveOldFiles(dir, m.gen);
     return true;
 }
@@ -3287,7 +3993,7 @@ struct HelperState {
 Stage* g_curtain = nullptr;
 bool g_sawBackstop = false;
 bool g_lockEvent = false;  // WTS_SESSION_LOCK seen, no unlock since.
-std::wstring g_storage;
+double g_lockEventAt = 0;  // When.
 
 bool SessionLocked() {
     WTSINFOEXW* info = nullptr;
@@ -3330,19 +4036,22 @@ void Evaluate() {
     // Only while the session is locked and explorer's lock windows are up:
     // whichever says "unlocked" first hides the windows. (Windows reports
     // the session as locked during sign-in too, with no lock windows.)
+    // Right at the lock, up before explorer's lock windows (with the main
+    // monitor covered): Windows' picture is never seen first.
     bool locked = g_lockEvent || SessionLocked();
-    bool want = locked && backstop;
+    bool justLocked = g_lockEvent && ClockMs() - g_lockEventAt < 2000;
+    bool want = locked && (backstop || justLocked);
     g_curtain->Show(want && !g_curtain->Empty());
 }
 
 void LoadCurtain() {
     Manifest m;
-    if (!ReadManifest(g_storage, m)) {
+    if (!ReadManifest(g_dir, m)) {
         Trace(L"No manifest yet");
         return;
     }
     bool visible = g_curtain->Visible();
-    g_curtain->Build(m, g_storage, 0);
+    g_curtain->Build(m, g_dir, 0);
     if (visible)
         g_curtain->Show(true);
 }
@@ -3363,6 +4072,41 @@ void CALLBACK CurtainWinEvent(HWINEVENTHOOK,
     Evaluate();
 }
 
+// The helper only works while the session is locked: the 1 s check and the
+// window hook run from the lock to the unlock, and nothing runs in between.
+constexpr UINT_PTR kCheckTimer = 1, kFirstLookTimer = 2;
+HWINEVENTHOOK g_lockHook = nullptr;
+bool g_lockedMode = false;
+int g_unlockedTicks = 0;
+
+void EnterLocked(HWND controller) {
+    if (g_lockedMode)
+        return;
+    g_lockedMode = true;
+    g_unlockedTicks = 0;
+    g_lockHook = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr,
+                                 CurtainWinEvent, 0, 0,
+                                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    SetTimer(controller, kCheckTimer, 1000, nullptr);
+    SetTimer(controller, kFirstLookTimer, 300, nullptr);
+    SetEvent(g_helper.prepWake);  // Checks the pictures once per lock.
+    Evaluate();
+}
+
+void LeaveLocked(HWND controller) {
+    if (!g_lockedMode)
+        return;
+    g_lockedMode = false;
+    KillTimer(controller, kCheckTimer);
+    KillTimer(controller, kFirstLookTimer);
+    if (g_lockHook) {
+        UnhookWinEvent(g_lockHook);
+        g_lockHook = nullptr;
+    }
+    if (g_curtain)
+        g_curtain->Show(false);
+}
+
 LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_WTSSESSION_CHANGE:
@@ -3370,22 +4114,31 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                 Trace(L"Session locked, backstop %s",
                       BackstopShown() ? L"up" : L"not up yet");
                 g_lockEvent = true;
-                Evaluate();
-                SetTimer(window, 2, 300, nullptr);
+                g_lockEventAt = ClockMs();
+                EnterLocked(window);
             } else if (wp == WTS_SESSION_UNLOCK) {
                 Trace(L"Session unlocked");
                 g_lockEvent = false;
-                if (g_curtain)
-                    g_curtain->Show(false);
-                Evaluate();
+                LeaveLocked(window);
             }
             return 0;
         case WM_TIMER:
-            if (wp == 2)
-                KillTimer(window, 2);
+            if (wp == kFirstLookTimer)
+                KillTimer(window, kFirstLookTimer);
             Evaluate();
             if (g_curtain)
                 g_curtain->Raise();
+            // An unlock that was never reported: two quiet checks in a row
+            // with no lock and no lock windows.
+            if (wp == kCheckTimer) {
+                bool quiet = !SessionLocked() && !BackstopShown();
+                g_unlockedTicks = quiet ? g_unlockedTicks + 1 : 0;
+                if (g_unlockedTicks >= 2) {
+                    Trace(L"Not locked any more");
+                    g_lockEvent = false;
+                    LeaveLocked(window);
+                }
+            }
             return 0;
         case WM_DISPLAYCHANGE:
             SetEvent(g_helper.prepWake);
@@ -3398,176 +4151,55 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             LoadCurtain();
             Evaluate();
             return 0;
+        case WM_QUERYENDSESSION:
+            SetSignedOutPicture();
+            return TRUE;
+        case WM_ENDSESSION:
+            if (wp) {
+                g_sessionEnding = true;  // No putting the picture back at unload.
+            } else if (g_signedOutPictureSet) {
+                // Called off: the lock picture as it was.
+                Trace(L"Session end called off; lock picture as before");
+                g_signedOutPictureSet = false;
+                SetEvent(g_helper.prepWake);
+            }
+            return 0;
     }
     return DefWindowProcW(window, msg, wp, lp);
 }
 
+// Cuts the pictures at start and again on a lock, a wallpaper or monitor
+// change, or a settings change; sleeps otherwise.
 DWORD WINAPI PrepThread(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    int retries = 0;
     for (;;) {
+        g_prepRetry = false;
         if (PrepareSafe(false)) {
             HWND controller = g_helper.controller.load();
             if (controller)
                 PostMessageW(controller, kManifestMessage, 0, 0);
         }
+        KeepLockPicture();
+        // A change that hasn't held yet, or a wallpaper Windows doesn't know
+        // yet: a few more tries, then wait for the next event.
+        retries = g_prepRetry ? retries + 1 : 0;
+        DWORD timeout = g_prepRetry && retries <= 10 ? 3000 : INFINITE;
         HANDLE handles[] = {g_helper.stop, g_helper.prepWake};
-        DWORD result = WaitForMultipleObjects(2, handles, FALSE, 20000);
+        DWORD result = WaitForMultipleObjects(2, handles, FALSE, timeout);
         if (result == WAIT_OBJECT_0)
             break;
-        // Let a burst of changes settle.
-        if (result == WAIT_OBJECT_0 + 1 &&
-            WaitForSingleObject(g_helper.stop, 1000) == WAIT_OBJECT_0)
-            break;
+        if (result == WAIT_OBJECT_0 + 1) {
+            retries = 0;
+            // Let a burst of changes settle.
+            if (WaitForSingleObject(g_helper.stop, 1000) == WAIT_OBJECT_0)
+                break;
+        }
     }
     if (SUCCEEDED(co))
         CoUninitialize();
     return 0;
-}
-
-// One-shot pictures of every monitor while locked, to measure how Windows
-// shows the main monitor there (zoom, darkening). Only when asked: the mod's
-// "capture" value has bit 1 (password screen) or bit 2 (lock screen). Saved
-// half size in the storage folder; the bit is cleared after.
-void CaptureIfAsked(int bit, const wchar_t* phase) {
-    int asked = Wh_GetIntValue(L"capture", 0);
-    if (!(asked & bit))
-        return;
-    Wh_SetIntValue(L"capture", asked & ~bit);
-    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    com_ptr<IWICImagingFactory> wic;
-    std::wstring dir = StorageDir();
-    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                   IID_PPV_ARGS(wic.put())))) {
-        HDC screen = GetDC(nullptr);
-        for (const auto& d : Displays()) {
-            BITMAPINFO info{};
-            info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-            info.bmiHeader.biWidth = Width(d.rect);
-            info.bmiHeader.biHeight = -Height(d.rect);
-            info.bmiHeader.biPlanes = 1;
-            info.bmiHeader.biBitCount = 32;
-            void* bits = nullptr;
-            HDC memory = CreateCompatibleDC(screen);
-            HBITMAP bitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-            if (memory && bitmap && bits) {
-                HGDIOBJ old = SelectObject(memory, bitmap);
-                BitBlt(memory, 0, 0, Width(d.rect), Height(d.rect), screen, d.rect.left,
-                       d.rect.top, SRCCOPY | CAPTUREBLT);
-                GdiFlush();
-                Image image;
-                image.width = UINT(Width(d.rect));
-                image.height = UINT(Height(d.rect));
-                image.pixels.assign(static_cast<uint32_t*>(bits),
-                                    static_cast<uint32_t*>(bits) +
-                                        size_t(image.width) * image.height);
-                for (auto& p : image.pixels)
-                    p |= 0xFF000000;
-                wchar_t name[64];
-                swprintf(name, 64, L"cap-%s-%s.png", phase, d.primary ? L"main" : L"side");
-                SavePng(wic.get(), dir + name, Shrink(image, 2));
-                SelectObject(memory, old);
-            }
-            if (bitmap)
-                DeleteObject(bitmap);
-            if (memory)
-                DeleteDC(memory);
-        }
-        ReleaseDC(nullptr, screen);
-        Trace(L"Captured the %s screen", phase);
-    }
-    if (SUCCEEDED(co))
-        CoUninitialize();
-}
-
-// Test only (LocalStorage "captureBurst" bit 1): films the main monitor for
-// a few seconds from the moment the password screen comes up, a quarter
-// size, every frame, to measure Windows' own zoom, fade and tint over time.
-// Saved as burst-<phase>-NNN.png with burst-<phase>.txt (ms of each frame).
-struct BurstJob {
-    std::wstring phase;
-    int ms;
-};
-DWORD WINAPI BurstThread(void* param) {
-    std::unique_ptr<BurstJob> job(static_cast<BurstJob*>(param));
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    if (job->phase == L"password") {
-        HDESK winlogon = OpenDesktopW(L"Winlogon", 0, FALSE, GENERIC_ALL);
-        if (winlogon)
-            SetThreadDesktop(winlogon);
-    }
-    // From the moment this desktop is on screen.
-    POINT cursor;
-    for (int i = 0; i < 12000 && !GetCursorPos(&cursor); ++i)
-        Sleep(5);
-    RECT main = MainRect(Displays());
-    int w = Width(main), h = Height(main);
-    if (w <= 0 || h <= 0)
-        return 0;
-    std::vector<std::pair<double, Image>> frames;
-    HDC screen = GetDC(nullptr);
-    HDC memory = CreateCompatibleDC(screen);
-    BITMAPINFO info{};
-    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    info.bmiHeader.biWidth = w;
-    info.bmiHeader.biHeight = -h;
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    HBITMAP bitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-    double start = ClockMs();
-    if (memory && bitmap && bits) {
-        HGDIOBJ old = SelectObject(memory, bitmap);
-        while (ClockMs() - start < job->ms && frames.size() < 400) {
-            double at = ClockMs() - start;
-            BitBlt(memory, 0, 0, w, h, screen, main.left, main.top, SRCCOPY | CAPTUREBLT);
-            GdiFlush();
-            Image full;
-            full.width = UINT(w);
-            full.height = UINT(h);
-            full.pixels.assign(static_cast<uint32_t*>(bits),
-                               static_cast<uint32_t*>(bits) + size_t(w) * h);
-            frames.emplace_back(at, Shrink(full, 4));
-            WaitForFrame();
-        }
-        SelectObject(memory, old);
-    }
-    if (bitmap)
-        DeleteObject(bitmap);
-    if (memory)
-        DeleteDC(memory);
-    ReleaseDC(nullptr, screen);
-    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    com_ptr<IWICImagingFactory> wic;
-    std::wstring dir = StorageDir();
-    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                   IID_PPV_ARGS(wic.put())))) {
-        std::wstring times;
-        for (size_t i = 0; i < frames.size(); ++i) {
-            wchar_t name[64];
-            swprintf(name, 64, L"burst-%s-%03zu.png", job->phase.c_str(), i);
-            SavePng(wic.get(), dir + name, frames[i].second);
-            wchar_t line[64];
-            swprintf(line, 64, L"%zu %.1f\r\n", i, frames[i].first);
-            times += line;
-        }
-        WriteText(dir + L"burst-" + job->phase + L".txt", times);
-    }
-    if (SUCCEEDED(co))
-        CoUninitialize();
-    Trace(L"Filmed the %s screen: %zu frames in %.0f ms", job->phase.c_str(), frames.size(),
-          frames.empty() ? 0.0 : frames.back().first);
-    return 0;
-}
-
-void BurstIfAsked(int bit, const wchar_t* phase, int ms) {
-    int asked = Wh_GetIntValue(L"captureBurst", 0);
-    if (!(asked & bit))
-        return;
-    Wh_SetIntValue(L"captureBurst", asked & ~bit);
-    HANDLE thread = CreateThread(nullptr, 0, BurstThread, new BurstJob{phase, ms}, 0, nullptr);
-    if (thread)
-        CloseHandle(thread);
 }
 
 DWORD WINAPI CurtainThread(void*) {
@@ -3585,18 +4217,14 @@ DWORD WINAPI CurtainThread(void*) {
                                       ThisModule(), nullptr);
     g_helper.controller = controller;
     WTSRegisterSessionNotification(controller, NOTIFY_FOR_THIS_SESSION);
-    HWINEVENTHOOK hook = SetWinEventHook(
-        EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr, CurtainWinEvent, 0, 0,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    SetTimer(controller, 1, 1000, nullptr);
     MotionShare share;
-    if (!share.Open(g_storage, true))
+    if (!share.Open(g_dir, true))
         Trace(L"Can't open the shared motion file");
     LookShare look;
-    if (!look.Open(g_storage))
+    if (!look.Open(g_dir))
         Trace(L"Can't open the shared look file");
     FxShare fxShare;
-    if (!fxShare.Open(g_storage, L"fx-lock.bin", true))
+    if (!fxShare.Open(g_dir, L"fx-lock.bin", true))
         Trace(L"Can't open the shared effect file");
     Stage stage(false);
     stage.SetShare(&share);
@@ -3604,28 +4232,18 @@ DWORD WINAPI CurtainThread(void*) {
     stage.SetFxShare(&fxShare);
     g_curtain = &stage;
     LoadCurtain();
-    Evaluate();
-    Trace(L"Lock screen helper ready (UIAccess band %s)",
-          hook ? L"hook on" : L"no hook");
-    double inputSince = 0;
-    bool captureChecked = false;
+    if (SessionLocked())
+        EnterLocked(controller);  // Started while locked.
+    Trace(L"Lock screen helper ready");
     for (;;) {
         bool moving = stage.Step();
         if (moving)
             WaitForFrame();
-        double now = ClockMs();
-        if (stage.Visible() && stage.HasInput()) {
-            if (!inputSince)
-                inputSince = now;
-            else if (now - inputSince > 2000 && !captureChecked) {
-                captureChecked = true;  // Once per showing.
-                CaptureIfAsked(2, L"lock");
-            }
-        } else {
-            inputSince = 0;
-            captureChecked = false;
-        }
-        DWORD timeout = moving ? 0 : stage.Visible() && stage.Moves() ? 16 : 500;
+        // Hidden: no wake-ups until a message (a lock) comes.
+        DWORD timeout = moving                            ? 0
+                        : stage.Visible() && stage.Moves() ? 16
+                        : stage.Visible()                  ? 500
+                                                           : INFINITE;
         DWORD result = MsgWaitForMultipleObjectsEx(1, &g_helper.stop, timeout,
                                                    QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (result == WAIT_OBJECT_0)
@@ -3641,8 +4259,7 @@ DWORD WINAPI CurtainThread(void*) {
         if (quit)
             break;
     }
-    if (hook)
-        UnhookWinEvent(hook);
+    LeaveLocked(controller);
     WTSUnRegisterSessionNotification(controller);
     g_curtain = nullptr;
     stage.Clear();
@@ -3652,12 +4269,10 @@ DWORD WINAPI CurtainThread(void*) {
 }
 
 BOOL HelperInit() {
-    g_traceName = L"lock-screen.log";
-    g_storage = StorageDir();
     g_helper.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_prepStop = g_helper.stop;
     g_helper.prepWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_helper.stop || !g_helper.prepWake || g_storage.empty())
+    if (!g_helper.stop || !g_helper.prepWake || g_dir.empty())
         return FALSE;
     g_helper.curtainThread = CreateThread(nullptr, 0, CurtainThread, nullptr, 0, nullptr);
     g_helper.prepThread = CreateThread(nullptr, 0, PrepThread, nullptr, 0, nullptr);
@@ -3711,66 +4326,16 @@ DWORD LogonUiBand(bool log) {
     return best;
 }
 
-DWORD WINAPI SignInThread(void*) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    std::wstring dir = StorageDir();
-    std::wstring desktop = DesktopName(GetThreadDesktop(GetCurrentThreadId()));
-    DWORD session = 0;
-    ProcessIdToSessionId(GetCurrentProcessId(), &session);
-    Trace(L"LogonUI started, desktop %s, session %lu", desktop.c_str(), session);
-    BurstIfAsked(1, L"password", 4000);
-    if (_wcsicmp(desktop.c_str(), L"Winlogon")) {
-        HDESK winlogon = OpenDesktopW(L"Winlogon", 0, FALSE, GENERIC_ALL);
-        if (winlogon && SetThreadDesktop(winlogon))
-            Trace(L"Moved to the Winlogon desktop");
-    }
-
-    // A LogonUI that never got far enough to say so counts as a failed start;
-    // after two in a row the password screen part stays off until the
-    // settings change. Nobody should be kept from signing in by a wallpaper.
-    int failures = Wh_GetIntValue(L"signInFailures", 0);
-    if (Wh_GetIntValue(L"signInState", 0) == 1)
-        Wh_SetIntValue(L"signInFailures", ++failures);
-    if (failures >= 2) {
-        Trace(L"Password screen part off after %d failed starts", failures);
-        WaitForSingleObject(g_signIn.stop, INFINITE);
-        return 0;
-    }
-
-    RegisterPaneClass();
-    MotionShare share;
-    if (!share.Open(dir, true))
-        Trace(L"Can't open the shared motion file");
-    LookShare look;
-    if (!look.Open(dir))
-        Trace(L"Can't open the shared look file");
-    FxShare fxShare;
-    if (!fxShare.Open(dir, L"fx-password.bin", true))
-        Trace(L"Can't open the shared effect file");
-    Stage stage(true);
-    stage.SetShare(&share);
-    stage.SetLookShare(&look, kLookLogonUI);
-    stage.SetFxShare(&fxShare);
+void SignInLoop(Stage& stage) {
+    const std::wstring& dir = g_dir;
+    const std::wstring stateName = UserValue(L"signInState");
+    const std::wstring failuresName = UserValue(L"signInFailures");
     FILETIME stamp{};
-    bool built = false, confirmed = false, captureChecked = false;
-    double nextCheck = 0, inputSince = 0;
+    bool built = false, confirmed = false;
+    double nextCheck = 0;
     DWORD loggedBand = ~0u;
     for (;;) {
         double now = ClockMs();
-        if (stage.Visible() && stage.HasInput()) {
-            if (!inputSince) {
-                inputSince = now;
-            } else if (!captureChecked && now - inputSince > 2500 &&
-                       (g_bgHookedAt > 0 ? now - g_bgHookedAt > 1500 : now - inputSince > 9000)) {
-                // Once per showing, with the main monitor's extras in when
-                // its part hooks Windows' picture.
-                captureChecked = true;
-                CaptureIfAsked(1, L"password");
-            }
-        } else {
-            inputSince = 0;
-            captureChecked = false;
-        }
         if (now >= nextCheck) {
             nextCheck = now + 2000;
             bool enabled = Wh_GetIntSetting(L"passwordScreen") != 0;
@@ -3796,14 +4361,12 @@ DWORD WINAPI SignInThread(void*) {
                 Manifest m;
                 if (ReadManifest(dir, m)) {
                     if (!built) {
-                        Wh_SetIntValue(L"signInState", 1);
+                        Wh_SetIntValue(stateName.c_str(), 1);
                         confirmed = false;
                     }
                     stage.Build(m, dir, band > 1 ? band : 0);
-                    // How Windows shows the main monitor on this screen
-                    // (measured; stored as "pwZoom" x1000 and "pwDim" %).
-                    stage.SetLook(Wh_GetIntValue(L"pwZoom", 1000) / 1000.0,
-                                  Wh_GetIntValue(L"pwDim", kSignInDimPercent));
+                    // Windows' look until it's read live from LogonUI.
+                    stage.SetLook(1.0, kSignInDimPercent);
                     stage.Show(true);
                     stamp = current;
                     built = true;
@@ -3813,8 +4376,8 @@ DWORD WINAPI SignInThread(void*) {
             }
             if (built && !confirmed && stage.Rendered()) {
                 confirmed = true;
-                Wh_SetIntValue(L"signInState", 2);
-                Wh_SetIntValue(L"signInFailures", 0);
+                Wh_SetIntValue(stateName.c_str(), 2);
+                Wh_SetIntValue(failuresName.c_str(), 0);
                 Trace(L"Password screen drawn");
             }
         }
@@ -3836,12 +4399,60 @@ DWORD WINAPI SignInThread(void*) {
         }
     }
     stage.Clear();
-    Wh_SetIntValue(L"signInState", 2);
+    Wh_SetIntValue(stateName.c_str(), 2);
+}
+
+DWORD WINAPI SignInThread(void*) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    const std::wstring& dir = g_dir;
+    HDESK original = GetThreadDesktop(GetCurrentThreadId());
+    std::wstring desktop = DesktopName(original);
+    DWORD session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session);
+    Trace(L"LogonUI started, desktop %s, session %lu", desktop.c_str(), session);
+    HDESK winlogon = nullptr;
+    if (_wcsicmp(desktop.c_str(), L"Winlogon")) {
+        winlogon = OpenDesktopW(L"Winlogon", 0, FALSE, GENERIC_ALL);
+        if (winlogon && SetThreadDesktop(winlogon))
+            Trace(L"Moved to the Winlogon desktop");
+    }
+
+    // A LogonUI that never got far enough to say so counts as a failed start;
+    // after two in a row the password screen part stays off until the
+    // settings change. Nobody should be kept from signing in by a wallpaper.
+    const std::wstring stateName = UserValue(L"signInState");
+    const std::wstring failuresName = UserValue(L"signInFailures");
+    int failures = Wh_GetIntValue(failuresName.c_str(), 0);
+    if (Wh_GetIntValue(stateName.c_str(), 0) == 1)
+        Wh_SetIntValue(failuresName.c_str(), ++failures);
+    if (failures >= 2) {
+        Trace(L"Password screen part off after %d failed starts", failures);
+        WaitForSingleObject(g_signIn.stop, INFINITE);
+    } else {
+        RegisterPaneClass();
+        MotionShare share;
+        if (!share.Open(dir, true))
+            Trace(L"Can't open the shared motion file");
+        LookShare look;
+        if (!look.Open(dir))
+            Trace(L"Can't open the shared look file");
+        FxShare fxShare;
+        if (!fxShare.Open(dir, L"fx-password.bin", true))
+            Trace(L"Can't open the shared effect file");
+        Stage stage(true);
+        stage.SetShare(&share);
+        stage.SetLookShare(&look, kLookLogonUI);
+        stage.SetFxShare(&fxShare);
+        SignInLoop(stage);
+    }
+    if (winlogon) {
+        SetThreadDesktop(original);
+        CloseDesktop(winlogon);
+    }
     return 0;
 }
 
 BOOL SignInInit() {
-    g_traceName = L"password-screen.log";
     g_signIn.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_signIn.settings = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!g_signIn.stop || !g_signIn.settings)
@@ -3863,22 +4474,12 @@ void SignInUninit() {
 
 // ---------------------------------------------------------------------------
 // Main monitor: Windows draws its background itself, LockApp on the lock
-// screen and LogonUI on the password screen. XAML diagnostics list their
-// elements; the background picture (the biggest visible Image filling the
-// window) is scaled back to 1:1 (the lock picture carries the travel margin)
-// and moved every frame with the shared motion, so it moves with the other
-// monitors. Runs in LockApp.exe and LogonUI.exe.
-
-constexpr GUID IID_IXamlDiagnosticsTestHooks = {
-    0x735941a2, 0x3ee3, 0x495a, {0x8d, 0xa9, 0x97, 0x26, 0x27, 0x00, 0x30, 0x75}};
-struct IXamlDiagnosticsTestHooks : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE UnregisterInstance(InstanceHandle handle) = 0;
-    virtual HRESULT STDMETHODCALLTYPE TryGetDispatcherQueueForObject(InstanceHandle, void**) = 0;
-};
-
-// {4A7C1E52-93B8-4F0D-A6E1-2C5D8B3F7A19}
-constexpr CLSID CLSID_LockScreenTAP = {
-    0x4a7c1e52, 0x93b8, 0x4f0d, {0xa6, 0xe1, 0x2c, 0x5d, 0x8b, 0x3f, 0x7a, 0x19}};
+// screen and LogonUI on the password screen. The mod reads their page from
+// its own UI thread (Window.Current, then a walk down the visual tree); the
+// background picture (the biggest visible Image filling the window) is
+// scaled back to 1:1 (the picture carries the travel margin) and moved every
+// frame with the shared motion, so it moves with the other monitors. Runs in
+// LockApp.exe and LogonUI.exe.
 
 struct XamlPart {
     const wchar_t* host = L"";         // LockApp or LogonUI
@@ -3886,54 +4487,51 @@ struct XamlPart {
     std::wstring dir;
     HANDLE stop = nullptr, thread = nullptr;
     std::atomic<bool> unloading{false};
-    std::atomic<bool> tapInjected{false};
-    std::atomic<bool> tapUnanswered{false};  // XAML took the request and never called back.
-    std::atomic<int> walks{0};
 } g_xamlPart;
 
-// The XAML composition diagnostics corrupt the heap when several UI threads
-// add visuals at once; they're skipped if DisableCompositionDiag reads 1,
-// which is read once inside AdviseVisualTreeChange (from Sharp & Flush).
-thread_local bool t_reportCompositionDiagAsDisabled;
-using RegOpenKeyExW_t = decltype(&RegOpenKeyExW);
-RegOpenKeyExW_t RegOpenKeyExW_Original;
-LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY key, LPCWSTR sub, DWORD options, REGSAM sam, PHKEY result) {
-    LSTATUS r = RegOpenKeyExW_Original(key, sub, options, sam, result);
-    if (r == ERROR_SUCCESS || !t_reportCompositionDiagAsDisabled || key != HKEY_LOCAL_MACHINE ||
-        !sub || _wcsicmp(sub, L"Software\\Microsoft\\XAML\\Debug") != 0)
-        return r;
-    return RegOpenKeyExW_Original(HKEY_LOCAL_MACHINE, L"Software\\Microsoft", options, sam, result);
-}
-using RegQueryValueExW_t = decltype(&RegQueryValueExW);
-RegQueryValueExW_t RegQueryValueExW_Original;
-LSTATUS WINAPI RegQueryValueExW_Hook(HKEY key, LPCWSTR name, LPDWORD reserved, LPDWORD type,
-                                     LPBYTE data, LPDWORD size) {
-    if (!t_reportCompositionDiagAsDisabled || !name || _wcsicmp(name, L"DisableCompositionDiag"))
-        return RegQueryValueExW_Original(key, name, reserved, type, data, size);
-    if (type)
-        *type = REG_DWORD;
-    if (data && (!size || *size < sizeof(DWORD))) {
-        if (size)
-            *size = sizeof(DWORD);
-        return ERROR_MORE_DATA;
-    }
-    if (data)
-        *reinterpret_cast<DWORD*>(data) = 1;
-    if (size)
-        *size = sizeof(DWORD);
-    return ERROR_SUCCESS;
+// The UI threads the mod queued work on (a look goes to each thread that owns
+// a XAML-looking window until one finds the page), each with a window of its
+// own: at unload each queue is drained and fenced. `page` is the one with
+// the page, where everything the mod does to it runs.
+struct UiThread {
+    DWORD thread = 0;
+    HWND window = nullptr;
+    winrt::Windows::System::DispatcherQueue queue{nullptr};
+};
+struct UiThreads {
+    SRWLOCK lock = SRWLOCK_INIT;
+    std::vector<UiThread> list;
+    DWORD page = 0;
+} g_ui;
+
+winrt::Windows::System::DispatcherQueue UiQueue() {
+    winrt::Windows::System::DispatcherQueue queue{nullptr};
+    AcquireSRWLockShared(&g_ui.lock);
+    for (const auto& t : g_ui.list)
+        if (t.thread == g_ui.page)
+            queue = t.queue;
+    ReleaseSRWLockShared(&g_ui.lock);
+    return queue;
 }
 
-// Keeps this DLL loaded for good once XAML holds callbacks into it: LockApp
-// can be suspended when the mod unloads, and its handlers must not point
-// into freed code when it wakes up. They see `unloading` and undo themselves.
-void PinModule() {
-    static bool pinned = false;
-    if (pinned)
-        return;
-    HMODULE module = nullptr;
-    pinned = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                                reinterpret_cast<LPCWSTR>(&PinModule), &module);
+// Runs work on the page's UI thread later; nothing once the mod unloads.
+template <class Work>
+bool QueueOnUi(Work work) {
+    auto queue = UiQueue();
+    if (!queue || g_xamlPart.unloading)
+        return false;
+    try {
+        return queue.TryEnqueue([work] {
+            if (g_xamlPart.unloading)
+                return;
+            try {
+                work();
+            } catch (...) {
+            }
+        });
+    } catch (...) {
+        return false;
+    }
 }
 
 // --- State on the UI thread that owns the background.
@@ -3971,35 +4569,28 @@ struct BackgroundHook {
     bool jumpHeld = false;
     double prevZoom = 1;        // Last frame's zoom: Windows' sign-in zoom starting.
     bool overlaysFresh = true;  // Dark layers looked for while the picture showed.
-    // Windows' storyboards (tracing only): name, and the last state logged.
-    std::vector<std::pair<winrt::weak_ref<wux::Media::Animation::Storyboard>, std::wstring>>
-        storyboards;
-    std::vector<int> storyboardStates;
+    // LogonUI: the mod's cut in Windows' picture (and in its second one,
+    // which Windows cross-fades to), Windows' own sources kept to put back.
+    wux::Media::ImageSource ownSource{nullptr};
+    wux::Media::ImageSource windowsSource{nullptr}, windowsSwapSource{nullptr};
+    winrt::weak_ref<wux::Controls::Image> swapImage;
+    unsigned ownGen = 0, ownTriedGen = 0;
+    bool ownShown = false, swapLooked = false;
+    // Windows setting its picture is caught as it happens (no frame of it).
+    int64_t sourceToken = 0, swapToken = 0;
+    int swapLogs = 0;
 };
-int g_traceFrames = 0;  // LocalStorage "traceFrames": log Windows' look every frame.
 BackgroundHook* g_bg = nullptr;  // Created and used on the UI thread only.
 std::atomic<bool> g_bgHooked{false};  // A background is being moved.
-winrt::Windows::System::DispatcherQueue g_bgQueue{nullptr};
 
-[[clang::no_destroy]] com_ptr<IXamlDiagnosticsTestHooks> g_tapHooks;
-
-// What a walk saw on one UI thread, in tree order (parents before children,
-// later = drawn on top).
+// What a look saw, in tree order (parents before children, later = drawn on
+// top).
 enum SeenKind { kSeenLayer = 0, kSeenImage = 1, kSeenNamed = 2 };
 struct Seen {
     winrt::weak_ref<wux::FrameworkElement> element;
     int order = 0;
     int kind = kSeenLayer;
 };
-thread_local std::vector<Seen>* t_seen;
-thread_local int t_order;
-thread_local std::vector<InstanceHandle>* t_handles;
-struct TimerHolder {
-    winrt::Windows::System::DispatcherQueueTimer timer{nullptr};
-};
-thread_local TimerHolder* t_evaluateTimer;
-thread_local std::vector<
-    std::pair<winrt::weak_ref<wux::Media::Animation::Storyboard>, std::wstring>>* t_storyboards;
 
 int LookSlotHere() {
     return wcscmp(g_xamlPart.host, L"LogonUI") ? kLookLockApp : kLookLogonUI;
@@ -4022,9 +4613,6 @@ void ReadMainMargins(BackgroundHook& h) {
 void DropExtras();
 void RemoveOwnPicture();
 void LookByHandHere(bool quiet);
-// A look made again and again while waiting (LogonUI's page being built):
-// it logs only what changed.
-thread_local bool t_quietLook = false;
 
 void Unhook() {
     BackgroundHook* h = g_bg;
@@ -4052,6 +4640,38 @@ void Unhook() {
         }
     } catch (...) {
     }
+    // LogonUI: Windows' own pictures back (no more swapping first).
+    try {
+        if (h->sourceToken)
+            if (auto fe = h->element.get())
+                if (auto image = fe.try_as<wux::Controls::Image>())
+                    image.UnregisterPropertyChangedCallback(
+                        wux::Controls::Image::SourceProperty(), h->sourceToken);
+        if (h->swapToken)
+            if (auto swap = h->swapImage.get())
+                swap.UnregisterPropertyChangedCallback(wux::Controls::Image::SourceProperty(),
+                                                       h->swapToken);
+    } catch (...) {
+    }
+    h->sourceToken = h->swapToken = 0;
+    g_pageShowing = false;
+    try {
+        if (h->ownSource) {
+            if (auto fe = h->element.get())
+                if (auto image = fe.try_as<wux::Controls::Image>();
+                    image && image.Source() == h->ownSource)
+                    image.Source(h->windowsSource);
+            if (auto swap = h->swapImage.get(); swap && swap.Source() == h->ownSource)
+                swap.Source(h->windowsSwapSource);
+        }
+    } catch (...) {
+    }
+    h->ownSource = nullptr;
+    h->windowsSource = nullptr;
+    h->windowsSwapSource = nullptr;
+    h->swapImage = nullptr;
+    h->ownGen = h->ownTriedGen = 0;
+    h->ownShown = h->swapLooked = false;
     DropExtras();
     h->group = nullptr;
     h->original = nullptr;
@@ -4109,7 +4729,7 @@ double DarkAlpha(const wux::FrameworkElement& fe) {
             return -1;
         // Acrylic darkens more than its tint says (its luminosity layer):
         // Windows' sign-in backdrop (black, 0.2) takes the measured strength.
-        return g_signInDim / 100.0 * std::clamp(acrylic.Opacity(), 0.0, 1.0);
+        return kSignInDimPercent / 100.0 * std::clamp(acrylic.Opacity(), 0.0, 1.0);
     }
     return -1;
 }
@@ -4191,184 +4811,6 @@ std::wstring Details(const wux::FrameworkElement& fe) {
 std::wstring Describe(const wux::FrameworkElement& fe) {
     return winrt::get_class_name(fe).c_str() + std::wstring(L" \"") + fe.Name().c_str() +
            L"\"" + Details(fe);
-}
-
-// --- Windows' own animations, written out in full (storyboards in each
-// element's resources and visual states): what the password screen does to
-// its background, and when.
-namespace wma = wux::Media::Animation;
-
-std::wstring Ms(wf::TimeSpan t) {
-    wchar_t text[32];
-    swprintf(text, 32, L"%.0fms", std::chrono::duration<double, std::milli>(t).count());
-    return text;
-}
-
-std::wstring EaseText(const wma::EasingFunctionBase& e) {
-    if (!e)
-        return L"";
-    wchar_t text[120];
-    std::wstring out = L" ease=" + ShortClass(e);
-    swprintf(text, 120, L"(mode %d", int(e.EasingMode()));
-    out += text;
-    if (auto x = e.try_as<wma::ExponentialEase>()) {
-        swprintf(text, 120, L", exponent %.3f", x.Exponent());
-        out += text;
-    } else if (auto p = e.try_as<wma::PowerEase>()) {
-        swprintf(text, 120, L", power %.3f", p.Power());
-        out += text;
-    } else if (auto b = e.try_as<wma::BackEase>()) {
-        swprintf(text, 120, L", amplitude %.3f", b.Amplitude());
-        out += text;
-    } else if (auto el = e.try_as<wma::ElasticEase>()) {
-        swprintf(text, 120, L", oscillations %d, springiness %.3f", el.Oscillations(),
-                 el.Springiness());
-        out += text;
-    }
-    return out + L")";
-}
-
-std::wstring ValueText(const wf::IInspectable& v) {
-    if (!v)
-        return L"null";
-    if (auto d = v.try_as<wf::IReference<double>>()) {
-        wchar_t text[32];
-        swprintf(text, 32, L"%.4f", d.Value());
-        return text;
-    }
-    if (auto s = v.try_as<wf::IReference<winrt::hstring>>())
-        return L"\"" + std::wstring(s.Value().c_str()) + L"\"";
-    if (auto vis = v.try_as<wf::IReference<wux::Visibility>>())
-        return vis.Value() == wux::Visibility::Visible ? L"Visible" : L"Collapsed";
-    if (auto b = v.try_as<wux::Media::Brush>())
-        return BrushText(b);
-    return ShortClass(v);
-}
-
-std::wstring ColorText(const winrt::Windows::UI::Color& c) {
-    wchar_t text[16];
-    swprintf(text, 16, L"#%02X%02X%02X%02X", c.A, c.R, c.G, c.B);
-    return text;
-}
-
-void DumpTimeline(const wma::Timeline& t, int depth, std::wstring& out) {
-    std::wstring pad(size_t(depth) * 2, L' ');
-    wchar_t text[200];
-    std::wstring line = pad + ShortClass(t);
-    auto name = wma::Storyboard::GetTargetName(t);
-    auto prop = wma::Storyboard::GetTargetProperty(t);
-    if (!name.empty())
-        line += L" target=\"" + std::wstring(name.c_str()) + L"\"";
-    if (!prop.empty())
-        line += L" prop=" + std::wstring(prop.c_str());
-    if (auto begin = t.BeginTime())
-        line += L" begin=" + Ms(begin.Value());
-    auto d = t.Duration();
-    line += d.Type == wux::DurationType::TimeSpan ? L" dur=" + Ms(d.TimeSpan)
-            : d.Type == wux::DurationType::Forever ? std::wstring(L" dur=forever")
-                                                   : std::wstring(L" dur=auto");
-    if (t.AutoReverse())
-        line += L" autoreverse";
-    if (t.SpeedRatio() != 1) {
-        swprintf(text, 200, L" speed=%.2f", t.SpeedRatio());
-        line += text;
-    }
-    if (auto a = t.try_as<wma::DoubleAnimation>()) {
-        if (auto v = a.From()) {
-            swprintf(text, 200, L" from=%.4f", v.Value());
-            line += text;
-        }
-        if (auto v = a.To()) {
-            swprintf(text, 200, L" to=%.4f", v.Value());
-            line += text;
-        }
-        if (auto v = a.By()) {
-            swprintf(text, 200, L" by=%.4f", v.Value());
-            line += text;
-        }
-        line += EaseText(a.EasingFunction());
-    } else if (auto c = t.try_as<wma::ColorAnimation>()) {
-        if (auto v = c.From())
-            line += L" from=" + ColorText(v.Value());
-        if (auto v = c.To())
-            line += L" to=" + ColorText(v.Value());
-        line += EaseText(c.EasingFunction());
-    }
-    out += line + L"\r\n";
-    auto key = [&](wf::TimeSpan at, const std::wstring& what, const std::wstring& how) {
-        out += pad + L"    @" + Ms(at) + L" " + what + how + L"\r\n";
-    };
-    if (auto sb = t.try_as<wma::Storyboard>()) {
-        for (const auto& child : sb.Children())
-            DumpTimeline(child, depth + 1, out);
-    } else if (auto a = t.try_as<wma::DoubleAnimationUsingKeyFrames>()) {
-        for (const auto& k : a.KeyFrames()) {
-            swprintf(text, 200, L"%.4f", k.Value());
-            std::wstring how = L" " + ShortClass(k);
-            if (auto sp = k.try_as<wma::SplineDoubleKeyFrame>()) {
-                auto ks = sp.KeySpline();
-                wchar_t spline[80];
-                swprintf(spline, 80, L" spline=%.3f,%.3f,%.3f,%.3f", ks.ControlPoint1().X,
-                         ks.ControlPoint1().Y, ks.ControlPoint2().X, ks.ControlPoint2().Y);
-                how += spline;
-            } else if (auto ek = k.try_as<wma::EasingDoubleKeyFrame>()) {
-                how += EaseText(ek.EasingFunction());
-            }
-            key(k.KeyTime().TimeSpan, text, how);
-        }
-    } else if (auto c = t.try_as<wma::ColorAnimationUsingKeyFrames>()) {
-        for (const auto& k : c.KeyFrames())
-            key(k.KeyTime().TimeSpan, ColorText(k.Value()), L" " + ShortClass(k));
-    } else if (auto o = t.try_as<wma::ObjectAnimationUsingKeyFrames>()) {
-        for (const auto& k : o.KeyFrames())
-            key(k.KeyTime().TimeSpan, ValueText(k.Value()), L"");
-    }
-}
-
-void KeepStoryboard(const wma::Storyboard& sb, const std::wstring& name) {
-    if (!t_storyboards)
-        t_storyboards = new std::vector<
-            std::pair<winrt::weak_ref<wma::Storyboard>, std::wstring>>();
-    if (t_storyboards->size() < 200)
-        t_storyboards->push_back({winrt::make_weak(sb), name});
-}
-
-std::wstring DumpAnimations(const wux::FrameworkElement& fe, const std::wstring& who) {
-    std::wstring out;
-    try {
-        for (const auto& kv : fe.Resources()) {
-            auto sb = kv.Value().try_as<wma::Storyboard>();
-            if (!sb)
-                continue;
-            out += who + L" resource " + ValueText(kv.Key()) + L":\r\n";
-            DumpTimeline(sb, 1, out);
-            KeepStoryboard(sb, ValueText(kv.Key()));
-        }
-    } catch (...) {
-    }
-    try {
-        for (const auto& group : wux::VisualStateManager::GetVisualStateGroups(fe)) {
-            std::wstring g = who + L" states \"" + std::wstring(group.Name().c_str()) + L"\"";
-            for (const auto& state : group.States())
-                if (auto sb = state.Storyboard()) {
-                    out += g + L" state \"" + std::wstring(state.Name().c_str()) + L"\":\r\n";
-                    DumpTimeline(sb, 1, out);
-                    KeepStoryboard(sb, L"state " + std::wstring(state.Name().c_str()));
-                }
-            for (const auto& tr : group.Transitions()) {
-                auto gd = tr.GeneratedDuration();
-                out += g + L" transition " + std::wstring(tr.From().c_str()) + L" -> " +
-                       std::wstring(tr.To().c_str()) + L" generated " +
-                       (gd.Type == wux::DurationType::TimeSpan ? Ms(gd.TimeSpan)
-                                                               : std::wstring(L"auto")) +
-                       EaseText(tr.GeneratedEasingFunction()) + L"\r\n";
-                if (auto sb = tr.Storyboard())
-                    DumpTimeline(sb, 1, out);
-            }
-        }
-    } catch (...) {
-    }
-    return out;
 }
 
 bool IsInside(wux::DependencyObject e, const wux::FrameworkElement& outer) {
@@ -4503,25 +4945,56 @@ void DropExtras() {
     g_extras = nullptr;
 }
 
-// A picture file into a bitmap of this device.
-HRESULT LoadPicture(ID2D1DeviceContext* ctx, const std::wstring& path, fx::Ptr<ID2D1Bitmap1>& out) {
+// The biggest main monitor picture the helper writes: the main monitor
+// (physical px) plus the margins in the manifest, and a little room.
+void MainPictureCap(const Manifest& m, UINT& maxW, UINT& maxH) {
+    DPI_AWARENESS_CONTEXT old =
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    RECT main = MainRect(Displays());
+    if (old)
+        SetThreadDpiAwarenessContext(old);
+    maxW = UINT(std::max(1, Width(main)) + 2 * std::max(0, m.mainMarginX) + 8);
+    maxH = UINT(std::max(1, Height(main)) + 2 * std::max(0, m.mainMarginY) + 8);
+}
+
+// One of the helper's PNGs, with the PNG decoder only and no bigger than
+// maxW x maxH, as premultiplied BGRA.
+HRESULT OpenPng(const std::wstring& path, UINT maxW, UINT maxH,
+                com_ptr<IWICFormatConverter>& out, UINT& w, UINT& h) {
     com_ptr<IWICImagingFactory> wic;
-    HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                  IID_PPV_ARGS(wic.put()));
+    com_ptr<IWICStream> stream;
     com_ptr<IWICBitmapDecoder> decoder;
     com_ptr<IWICBitmapFrameDecode> frame;
-    com_ptr<IWICFormatConverter> converter;
+    HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_PPV_ARGS(wic.put()));
     if (SUCCEEDED(hr))
-        hr = wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
-                                            WICDecodeMetadataCacheOnDemand, decoder.put());
+        hr = wic->CreateStream(stream.put());
+    if (SUCCEEDED(hr))
+        hr = stream->InitializeFromFilename(path.c_str(), GENERIC_READ);
+    if (SUCCEEDED(hr))
+        hr = wic->CreateDecoder(GUID_ContainerFormatPng, nullptr, decoder.put());
+    if (SUCCEEDED(hr))
+        hr = decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand);
     if (SUCCEEDED(hr))
         hr = decoder->GetFrame(0, frame.put());
     if (SUCCEEDED(hr))
-        hr = wic->CreateFormatConverter(converter.put());
+        hr = frame->GetSize(&w, &h);
+    if (SUCCEEDED(hr) && (!w || !h || w > maxW || h > maxH))
+        hr = E_INVALIDARG;
     if (SUCCEEDED(hr))
-        hr = converter->Initialize(frame.get(), GUID_WICPixelFormat32bppPBGRA,
-                                   WICBitmapDitherTypeNone, nullptr, 0,
-                                   WICBitmapPaletteTypeCustom);
+        hr = wic->CreateFormatConverter(out.put());
+    if (SUCCEEDED(hr))
+        hr = out->Initialize(frame.get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
+                             nullptr, 0, WICBitmapPaletteTypeCustom);
+    return hr;
+}
+
+// One of the helper's PNGs into a bitmap of this device.
+HRESULT LoadPicture(ID2D1DeviceContext* ctx, const std::wstring& path, UINT maxW, UINT maxH,
+                    fx::Ptr<ID2D1Bitmap1>& out) {
+    com_ptr<IWICFormatConverter> converter;
+    UINT w = 0, h = 0;
+    HRESULT hr = OpenPng(path, maxW, maxH, converter, w, h);
     if (SUCCEEDED(hr))
         hr = ctx->CreateBitmapFromWicBitmap(converter.get(), nullptr, out.put());
     return hr;
@@ -4668,7 +5141,11 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
             std::wstring file = g_xamlPart.dir + Widen(m.mainBlur);
             if (file != x2.blurFile || x2.pw != pw || x2.ph != ph || !x2.blurSurface) {
                 x2.placeBlur.Reset();
-                if (SUCCEEDED(LoadPicture(x2.ctx.get(), file, x2.blurPicture))) {
+                UINT maxW, maxH;
+                MainPictureCap(m, maxW, maxH);
+                if (SUCCEEDED(LoadPicture(x2.ctx.get(), file, (maxW + kBlurShrink - 1) / kBlurShrink + 1,
+                                          (maxH + kBlurShrink - 1) / kBlurShrink + 1,
+                                          x2.blurPicture))) {
                     ID2D1Bitmap1* blurred = x2.blurPicture.get();
                     DrawSurface(x2, x2.blurSurface, pw, ph, [&](ID2D1DeviceContext* dc) {
                         D2D1_MATRIX_3X2_F t;
@@ -4703,7 +5180,9 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
             HRESULT hr = S_OK;
             if (file != x2.pictureFile) {
                 x2.place.Reset();
-                hr = LoadPicture(x2.ctx.get(), file, x2.picture);
+                UINT maxW, maxH;
+                MainPictureCap(m, maxW, maxH);
+                hr = LoadPicture(x2.ctx.get(), file, maxW, maxH, x2.picture);
                 x2.pictureFile = file;
                 if (FAILED(hr))
                     Trace(L"Can't load %s (0x%08lX)", file.c_str(), hr);
@@ -4808,12 +5287,114 @@ double ExtraLevelHere(const Manifest& m) {
     double from = lockOn ? 1 : 0, to = signOn ? 1 : 0, start = g_signInStart;
     if (start <= 0 || from == to)
         return from;
-    double t = (ClockMs() - start) / std::max(1.0, g_signInTiming.ms);
-    return from + (to - from) * CubicBezier(g_signInTiming, t);
+    double t = (ClockMs() - start) / std::max(1.0, kRevealMs);
+    return from + (to - from) * CubicEaseOut(t);
 }
 
 bool g_lockPointerWorks = false, g_lockOnScreen = false;  // LockApp's UI thread.
 int g_lockScreenLogs = 0;
+
+// LogonUI's picture went away (Windows tore the page down: signing out). Until
+// the next page is read the other monitors are black, as Windows' is.
+void PageGone() {
+    if (LookSlotHere() != kLookLogonUI)
+        return;
+    g_pagePicture = -1;
+    g_pageUnknownAt = ClockMs();
+    g_pageShowing = false;
+}
+
+wux::Media::Imaging::WriteableBitmap LoadWriteable(const std::wstring& path, UINT maxW,
+                                                   UINT maxH);
+wux::FrameworkElement FindNamed(const wux::DependencyObject& node, const wchar_t* name,
+                                int depth = 0);
+wux::DependencyObject TopOf(wux::DependencyObject d);
+
+// Windows just set one of LogonUI's pictures: the mod's cut goes in its
+// place before it's drawn.
+void OnWindowsSource(const wux::DependencyObject& sender, const wux::DependencyProperty&) {
+    BackgroundHook* h = g_bg;
+    if (!h || !h->ownSource || g_xamlPart.unloading)
+        return;
+    try {
+        auto image = sender.try_as<wux::Controls::Image>();
+        auto source = image ? image.Source() : nullptr;
+        if (!source || source == h->ownSource)
+            return;
+        bool second = h->swapImage.get() == image;
+        (second ? h->windowsSwapSource : h->windowsSource) = source;
+        image.Source(h->ownSource);
+        if (h->swapLogs++ < 8)
+            Trace(L"Windows set its %s picture; the mod's in its place before it's drawn",
+                  second ? L"second" : L"main");
+    } catch (...) {
+    }
+}
+
+// LogonUI: Windows' picture is the user's lock picture; the mod shows its
+// own cut of the main monitor in it instead (as the lock screen's copy), once
+// Windows has filled it (a page with no picture stays black). Windows' own
+// goes back on unhook.
+void ShowOwnSource(BackgroundHook& h, const wux::FrameworkElement& fe) {
+    auto image = fe.try_as<wux::Controls::Image>();
+    if (!image)
+        return;
+    if (!h.sourceToken)
+        h.sourceToken =
+            image.RegisterPropertyChangedCallback(wux::Controls::Image::SourceProperty(),
+                                                  OnWindowsSource);
+    auto source = image.Source();
+    // Loaded ahead (LogonUI is hooked at the lock), not in the middle of
+    // Windows' reveal.
+    unsigned gen = h.manifest.gen;
+    if (gen && gen != h.ownGen && gen != h.ownTriedGen) {
+        h.ownTriedGen = gen;
+        UINT maxW, maxH;
+        MainPictureCap(h.manifest, maxW, maxH);
+        std::wstring file = g_xamlPart.dir + L"g" + std::to_wstring(gen) + L"-main.png";
+        if (auto bitmap = LoadWriteable(file, maxW, maxH)) {
+            auto old = h.ownSource;
+            h.ownSource = bitmap;
+            h.ownGen = gen;
+            // A new cut in place of the last one.
+            if (old && source == old) {
+                image.Source(bitmap);
+                source = bitmap;
+            }
+            if (auto swap = h.swapImage.get(); swap && old && swap.Source() == old)
+                swap.Source(bitmap);
+            Trace(L"Own picture: %s (%dx%d) for %s's picture", file.c_str(), bitmap.PixelWidth(),
+                  bitmap.PixelHeight(), g_xamlPart.host);
+        } else {
+            Trace(L"Own picture: can't load %s; Windows' stays", file.c_str());
+        }
+    }
+    if (!source || !h.ownSource) {
+        h.ownShown = false;
+        return;
+    }
+    if (source != h.ownSource) {
+        h.windowsSource = source;
+        image.Source(h.ownSource);
+        Trace(L"Windows' picture swapped for the mod's");
+    }
+    h.ownShown = true;
+    if (!h.swapLooked) {
+        h.swapLooked = true;
+        if (auto swap = FindNamed(TopOf(fe), L"SwapLockLogonImage").try_as<wux::Controls::Image>()) {
+            h.swapImage = winrt::make_weak(swap);
+            h.swapToken = swap.RegisterPropertyChangedCallback(
+                wux::Controls::Image::SourceProperty(), OnWindowsSource);
+        }
+    }
+    if (auto swap = h.swapImage.get()) {
+        auto other = swap.Source();
+        if (other && other != h.ownSource) {
+            h.windowsSwapSource = other;
+            swap.Source(h.ownSource);
+        }
+    }
+}
 
 void UpdateBackground() {
     BackgroundHook* h = g_bg;
@@ -4831,6 +5412,7 @@ void UpdateBackground() {
         auto target = h->target.get();
         if (!fe || !target) {
             Trace(L"The background went away");
+            PageGone();
             Unhook();
             return;
         }
@@ -4843,6 +5425,7 @@ void UpdateBackground() {
             h->transform = nullptr;  // Not ours any more: leave it alone.
             h->group = nullptr;
             h->target = nullptr;
+            PageGone();
             Unhook();
             return;
         }
@@ -4879,6 +5462,8 @@ void UpdateBackground() {
             h->nextManifestCheck = now + 2000;
             ReadMainMargins(*h);
         }
+        if (logonUI)
+            ShowOwnSource(*h, fe);
         // Where the other monitors are: the shared motion. Kept as it was
         // if a read misses; the middle when there's none at all.
         SharedMotionData s{};
@@ -4907,6 +5492,7 @@ void UpdateBackground() {
             h->overlaysFresh = false;
             h->sentDim = 1;
             h->prevZoom = 1;
+            g_pageShowing = false;
             if (h->look.Open(g_xamlPart.dir))
                 h->look.Write(LookSlotHere(), true, 1, 1, 0.5, 0.5, 1);
             return;
@@ -4918,18 +5504,14 @@ void UpdateBackground() {
             POINT cursor;
             auto image = fe.try_as<wux::Controls::Image>();
             bool showing = ShownOpacity(fe) > 0 && (!image || image.Source());
-            if (!showing || !GetCursorPos(&cursor))
+            bool onScreen = GetCursorPos(&cursor) != FALSE;
+            g_pageShowing = showing && onScreen;
+            if (!showing || !onScreen)
                 h->hookedAt = now - kSettleMs;
             // Its dark layers were looked for before it was built: again.
             if (showing && !h->overlaysFresh) {
                 h->overlaysFresh = true;
-                if (g_bgQueue)
-                    g_bgQueue.TryEnqueue([] {
-                        try {
-                            LookByHandHere(true);
-                        } catch (...) {
-                        }
-                    });
+                QueueOnUi([] { LookByHandHere(true); });
             }
         }
         auto root = target.XamlRoot();
@@ -4942,7 +5524,13 @@ void UpdateBackground() {
         // in from Windows' look over kSettleMs (no jump when hooked), the
         // motion with it. The other monitors follow the same settle.
         double full = std::min((wpx + 2.0 * h->marginX) / wpx, (hpx + 2.0 * h->marginY) / hpx);
-        double settle = CubicBezier(g_signInTiming, (now - h->hookedAt) / kSettleMs);
+        // LogonUI with Windows' own picture (the mod's can't be loaded): no
+        // margin to move in; it stays as Windows shows it.
+        if (logonUI && !h->ownShown) {
+            full = 1;
+            x = y = 0;
+        }
+        double settle = CubicEaseOut((now - h->hookedAt) / kSettleMs);
         double scale = 1 + (full - 1) * settle;
         x *= settle;
         y *= settle;
@@ -4968,6 +5556,20 @@ void UpdateBackground() {
         // Tell the other monitors how this one looks, every frame.
         double zoom, dim, cx, cy;
         MeasureLook(*h, fe, target, root, zoom, dim, cx, cy);
+        // LockApp: whether the copy is on screen, and whether Windows fades
+        // its page (the copy with it) in or out. Then Windows' own lock
+        // picture shows through, not the mod's: the helper covers the main
+        // monitor, and the others keep the picture (not faded with it).
+        uint32_t flags = 0;
+        if (!logonUI) {
+            auto parent = wux::Media::VisualTreeHelper::GetParent(fe).try_as<wux::UIElement>();
+            if (parent && ShownOpacity(parent) < 0.999) {
+                flags |= kLookFading;
+                dim = std::clamp(1 - fe.Opacity(), 0.0, 1.0);
+            }
+            if (g_lockOnScreen && fe.Visibility() == wux::Visibility::Visible)
+                flags |= kLookShown;
+        }
         // A big jump for one frame only is Windows setting a layer's end
         // value just before its storyboard starts from the beginning: held
         // back a frame. A real change holds and goes through a frame later.
@@ -4984,7 +5586,7 @@ void UpdateBackground() {
         if (logonUI) {
             if (zoom > 1.0005 && h->prevZoom <= 1.0005 && dim < 1) {
                 double e = std::clamp((zoom - 1) / (kSignInZoom - 1), 0.0, 0.999);
-                double t = (1 - std::cbrt(1 - e)) * g_signInTiming.ms;
+                double t = (1 - std::cbrt(1 - e)) * kRevealMs;
                 g_revealAt = now - t;
                 g_signInStart = now - t;
                 Trace(L"Windows' sign-in zoom started %.0f ms ago", t);
@@ -4992,25 +5594,10 @@ void UpdateBackground() {
             h->prevZoom = zoom;
         }
         if (h->look.Open(g_xamlPart.dir))
-            h->look.Write(LookSlotHere(), true, zoom, dim, cx, cy, settle);
+            h->look.Write(LookSlotHere(), true, zoom, dim, cx, cy, settle, flags);
         // The mouse effect and blur/darken on this monitor too.
         UpdateExtras(fe, fe.ActualWidth(), fe.ActualHeight(), raster, scale, x, y, zoom, cx, cy,
                      h->manifest, int(h->manifest.gen), ExtraLevelHere(h->manifest));
-        if (g_traceFrames && h->frames < 600) {
-            Trace(L"frame +%.0f: zoom %.4f around %.3f,%.3f, darkened %.1f%%, picture opacity %.3f",
-                  now - h->hookedAt, zoom, cx, cy, dim * 100, fe.Opacity());
-            for (size_t i = 0; i < h->storyboards.size(); ++i) {
-                auto sb = h->storyboards[i].first.get();
-                if (!sb)
-                    continue;
-                int state = int(sb.GetCurrentState());
-                if (state == 0 || state != h->storyboardStates[i])
-                    Trace(L"  storyboard %s: %s at %.0f ms", h->storyboards[i].second.c_str(),
-                          state == 0 ? L"running" : state == 1 ? L"holding" : L"stopped",
-                          std::chrono::duration<double, std::milli>(sb.GetCurrentTime()).count());
-                h->storyboardStates[i] = state;
-            }
-        }
         if ((std::abs(zoom - h->loggedZoom) > 0.004 || std::abs(dim - h->loggedDim) > 0.02) &&
             h->lookLogs < 80) {
             h->lookLogs++;
@@ -5115,7 +5702,6 @@ void HookBackground(const wux::FrameworkElement& fe,
     Trace(L"Background: %s; moving it with %s%s", Describe(fe).c_str(), how, chain.c_str());
     h->nextManifestCheck = 0;
     h->manifestStamp = {};
-    PinModule();
     h->rendering = wux::Media::CompositionTarget::Rendering(
         [](wf::IInspectable const&, wf::IInspectable const&) { UpdateBackground(); });
     h->subscribed = true;
@@ -5123,10 +5709,6 @@ void HookBackground(const wux::FrameworkElement& fe,
     g_bgHookedAt = ClockMs();
     h->frames = 0;
     h->failLogged = false;
-    try {
-        g_bgQueue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
-    } catch (...) {
-    }
 }
 
 // ---- LockApp's own picture. Windows draws the lock picture behind LockApp
@@ -5164,7 +5746,7 @@ uint64_t FileSignature(const std::wstring& path) {
 }
 
 wux::FrameworkElement FindNamed(const wux::DependencyObject& node, const wchar_t* name,
-                                int depth = 0) {
+                                int depth) {
     if (!node || depth > 40)
         return nullptr;
     if (auto fe = node.try_as<wux::FrameworkElement>(); fe && fe.Name() == name)
@@ -5203,23 +5785,12 @@ std::wstring BigChildVisual(const wux::DependencyObject& node, double area, int 
     return L"";
 }
 
-// Decodes a PNG straight into a XAML bitmap (premultiplied BGRA).
-wux::Media::Imaging::WriteableBitmap LoadWriteable(const std::wstring& path) {
-    com_ptr<IWICImagingFactory> wic;
-    com_ptr<IWICBitmapDecoder> decoder;
-    com_ptr<IWICBitmapFrameDecode> frame;
+// One of the helper's PNGs straight into a XAML bitmap.
+wux::Media::Imaging::WriteableBitmap LoadWriteable(const std::wstring& path, UINT maxW,
+                                                   UINT maxH) {
     com_ptr<IWICFormatConverter> converter;
     UINT w = 0, h = 0;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                IID_PPV_ARGS(wic.put()))) ||
-        FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
-                                              WICDecodeMetadataCacheOnDemand, decoder.put())) ||
-        FAILED(decoder->GetFrame(0, frame.put())) ||
-        FAILED(wic->CreateFormatConverter(converter.put())) ||
-        FAILED(converter->Initialize(frame.get(), GUID_WICPixelFormat32bppPBGRA,
-                                     WICBitmapDitherTypeNone, nullptr, 0,
-                                     WICBitmapPaletteTypeCustom)) ||
-        FAILED(converter->GetSize(&w, &h)) || !w || !h || w > 16384 || h > 16384)
+    if (FAILED(OpenPng(path, maxW, maxH, converter, w, h)))
         return nullptr;
     wux::Media::Imaging::WriteableBitmap bitmap{int32_t(w), int32_t(h)};
     auto buffer = bitmap.PixelBuffer();
@@ -5253,15 +5824,10 @@ void RemoveOwnPicture() {
 
 wux::DependencyObject TopOf(wux::DependencyObject d);
 
-// LocalStorage "ownPictureTest": LogonUI lays the copy over Windows' picture
-// too, so the sandbox (which never shows LockApp) can try the copy's code.
-int g_ownPictureTest = 0;
-
 // On LockApp's UI thread, when its page has no picture: lays the copy in
 // (or refreshes it for a new picture) and moves it. False when it can't.
 bool UseOwnPicture() {
-    bool test = g_ownPictureTest && !wcscmp(g_xamlPart.host, L"LogonUI");
-    if (wcscmp(g_xamlPart.host, L"LockApp") && !test)
+    if (wcscmp(g_xamlPart.host, L"LockApp"))
         return false;
     Manifest m;
     if (!ReadManifest(g_xamlPart.dir, m) || !m.gen) {
@@ -5275,19 +5841,9 @@ bool UseOwnPicture() {
         return false;
     }
     auto root = TopOf(content);
-    // LockApp: at the bottom of its root grid. Test in LogonUI: just over
-    // Windows' picture grid (under the tint and the sign-in fields).
-    wux::Controls::Panel grid{nullptr};
-    uint32_t insertAt = 0;
-    if (test) {
-        auto windows = FindNamed(root, L"LockLogonImageGrid");
-        grid = windows ? wux::Media::VisualTreeHelper::GetParent(windows).try_as<wux::Controls::Panel>()
-                       : nullptr;
-        if (grid && grid.Children().IndexOf(windows.as<wux::UIElement>(), insertAt))
-            ++insertAt;
-    } else {
-        grid = FindNamed(root, L"LockRootGrid").try_as<wux::Controls::Panel>();
-    }
+    // At the bottom of LockApp's root grid.
+    auto grid = FindNamed(root, L"LockRootGrid").try_as<wux::Controls::Panel>();
+    const uint32_t insertAt = 0;
     if (!grid) {
         Trace(L"Own picture: no place for it on %s's page; leaving it", g_xamlPart.host);
         return false;
@@ -5304,7 +5860,9 @@ bool UseOwnPicture() {
     if (sig && sig == g_ownPictureSig)
         g_ownPictureGen = m.gen;  // The same picture under a new name: kept as it is.
     if (!image || g_ownPictureGen != m.gen) {
-        auto bitmap = LoadWriteable(file);
+        UINT maxW, maxH;
+        MainPictureCap(m, maxW, maxH);
+        auto bitmap = LoadWriteable(file, maxW, maxH);
         if (!bitmap) {
             Trace(L"Own picture: can't load %s", file.c_str());
             return false;
@@ -5334,22 +5892,9 @@ bool UseOwnPicture() {
 // After a walk: the biggest visible Image covering most of its window is
 // Windows' background picture (else the biggest element named like one).
 // Full-window dark fills drawn after it, outside it, darken it.
-void EvaluateCandidates() {
-    if (t_handles && !t_handles->empty()) {
-        // Hand the walk's element handles back, now that the walk is over.
-        auto handles = std::move(*t_handles);
-        t_handles->clear();
-        if (auto hooks = g_tapHooks)
-            for (auto handle : handles)
-                hooks->UnregisterInstance(handle);
-    }
-    if (!t_seen)
-        return;
-    auto seen = std::move(*t_seen);
-    t_seen->clear();
+void EvaluateCandidates(const std::vector<Seen>& seen, bool quiet) {
     if (g_xamlPart.unloading)
         return;
-    bool quiet = t_quietLook;
     bool logonUI = !wcscmp(g_xamlPart.host, L"LogonUI");
     wux::FrameworkElement best{nullptr};
     double bestArea = 0, rw = 0, rh = 0;
@@ -5408,14 +5953,6 @@ void EvaluateCandidates() {
         } catch (...) {
         }
     }
-    if (g_ownPictureTest && !wcscmp(g_xamlPart.host, L"LogonUI")) {
-        try {
-            if (UseOwnPicture())
-                return;
-        } catch (...) {
-            Trace(L"Own picture: failed");
-        }
-    }
     if (!best) {
         // LockApp: Windows draws the picture behind it; use the mod's copy.
         try {
@@ -5457,31 +5994,8 @@ void EvaluateCandidates() {
     }
     try {
         HookBackground(best, std::move(overlays));
-        if (g_bg && t_storyboards && !t_storyboards->empty()) {
-            g_bg->storyboards = std::move(*t_storyboards);
-            g_bg->storyboardStates.assign(g_bg->storyboards.size(), -1);
-            t_storyboards->clear();
-        }
     } catch (...) {
         Trace(L"Hooking the background failed");
-    }
-}
-
-void QueueEvaluate() {
-    try {
-        if (!t_evaluateTimer) {
-            auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
-            if (!queue)
-                return;
-            t_evaluateTimer = new TimerHolder{queue.CreateTimer()};
-            t_evaluateTimer->timer.IsRepeating(false);
-            t_evaluateTimer->timer.Interval(std::chrono::milliseconds{200});
-            PinModule();
-            t_evaluateTimer->timer.Tick([](auto&&, auto&&) { EvaluateCandidates(); });
-        }
-        t_evaluateTimer->timer.Stop();
-        t_evaluateTimer->timer.Start();
-    } catch (...) {
     }
 }
 
@@ -5505,164 +6019,21 @@ bool MaybeLayer(const std::wstring& type) {
     return false;
 }
 
-// The walk's element list, for the log (type, name and details, indented by
-// depth).
-SRWLOCK g_treeLock = SRWLOCK_INIT;
-std::vector<std::pair<InstanceHandle, InstanceHandle>> g_treeLinks;  // element, parent
-std::vector<std::wstring> g_treeText;
-std::wstring g_animText;
-
-class TreeWatcher
-    : public winrt::implements<TreeWatcher, IVisualTreeServiceCallback2, winrt::non_agile> {
-   public:
-    explicit TreeWatcher(com_ptr<IUnknown> site) : diag_(site.as<IXamlDiagnostics>()) {
-        diag_->QueryInterface(IID_IXamlDiagnosticsTestHooks, hooks_.put_void());
-        g_tapHooks = hooks_;
-    }
-    HRESULT Advise() { return diag_.as<IVisualTreeService3>()->AdviseVisualTreeChange(this); }
-    HRESULT Unadvise() { return diag_.as<IVisualTreeService3>()->UnadviseVisualTreeChange(this); }
-
-   private:
-    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element,
-                                                 VisualMutationType type) override {
-        if (type != Add || g_xamlPart.unloading)
-            return S_OK;
-        std::wstring typeName = element.Type ? element.Type : L"";
-        std::wstring name = element.Name ? element.Name : L"";
-        int order = ++t_order;
-        bool dump = g_xamlPart.walks < 3;
-        int kind = typeName == L"Windows.UI.Xaml.Controls.Image" ? kSeenImage
-                   : NamedLikeBackground(name)                  ? kSeenNamed
-                   : MaybeLayer(typeName)                       ? kSeenLayer
-                                                                : -1;
-        wux::FrameworkElement fe{nullptr};
-        if (kind >= 0 || dump) {
-            try {
-                wf::IInspectable obj;
-                winrt::check_hresult(diag_->GetIInspectableFromHandle(
-                    element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(obj))));
-                fe = obj.try_as<wux::FrameworkElement>();
-            } catch (...) {
-            }
-        }
-        if (dump) {
-            std::wstring line = typeName + (name.empty() ? L"" : L" \"" + name + L"\"");
-            if (fe)
-                line += Details(fe);
-            std::wstring anims =
-                fe ? DumpAnimations(fe, typeName + (name.empty() ? L"" : L" \"" + name + L"\""))
-                   : L"";
-            AcquireSRWLockExclusive(&g_treeLock);
-            if (g_treeText.size() < 4000) {
-                g_treeLinks.push_back({element.Handle, relation.Parent});
-                g_treeText.push_back(std::move(line));
-            }
-            if (g_animText.size() < 400000)
-                g_animText += anims;
-            ReleaseSRWLockExclusive(&g_treeLock);
-        }
-        if (fe && kind >= 0) {
-            if (!t_seen)
-                t_seen = new std::vector<Seen>();
-            if (t_seen->size() < 4000)
-                t_seen->push_back({winrt::make_weak(fe), order, kind});
-        }
-        if (!t_handles)
-            t_handles = new std::vector<InstanceHandle>();
-        t_handles->push_back(element.Handle);
-        QueueEvaluate();
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle, VisualElementState,
-                                                    LPCWSTR) noexcept override {
-        return S_OK;
-    }
-    com_ptr<IXamlDiagnostics> diag_;
-    com_ptr<IXamlDiagnosticsTestHooks> hooks_;
-};
-
-[[clang::no_destroy]] com_ptr<TreeWatcher> g_treeWatcher;
-[[clang::no_destroy]] com_ptr<IUnknown> g_tapSite;
-SRWLOCK g_tapLock = SRWLOCK_INIT;
-
-class LockScreenTAP : public winrt::implements<LockScreenTAP, IObjectWithSite, winrt::non_agile> {
-   public:
-    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* site) override try {
-        com_ptr<IUnknown> s;
-        s.copy_from(site);
-        AcquireSRWLockExclusive(&g_tapLock);
-        g_tapSite = s;
-        if (s && !g_treeWatcher)
-            g_treeWatcher = winrt::make_self<TreeWatcher>(s);
-        ReleaseSRWLockExclusive(&g_tapLock);
-        if (s)
-            FreeLibrary(ThisModule());  // Undo InitializeXamlDiagnosticsEx's reference.
-        return S_OK;
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** ppv) noexcept override {
-        if (!g_tapSite) {
-            *ppv = nullptr;
-            return E_FAIL;
-        }
-        return g_tapSite.as(riid, ppv);
-    }
-};
-
-template <class T>
-struct TapFactory : winrt::implements<TapFactory<T>, IClassFactory, winrt::non_agile> {
-    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override try {
-        *ppv = nullptr;
-        if (outer)
-            return CLASS_E_NOAGGREGATION;
-        return winrt::make<T>().as(riid, ppv);
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
-};
-
-void WriteTree() {
-    AcquireSRWLockExclusive(&g_treeLock);
-    auto links = std::move(g_treeLinks);
-    auto text = std::move(g_treeText);
-    auto anims = std::move(g_animText);
-    g_treeLinks.clear();
-    g_treeText.clear();
-    g_animText.clear();
-    ReleaseSRWLockExclusive(&g_treeLock);
-    if (!anims.empty())
-        WriteText(g_xamlPart.dir + std::wstring(g_xamlPart.host) + L"-animations.txt", anims);
-    if (links.empty())
-        return;
-    std::vector<int> depth(links.size(), 0);
-    for (size_t i = 0; i < links.size(); ++i)
-        for (size_t j = 0; j < i; ++j)
-            if (links[j].first == links[i].second) {
-                depth[i] = depth[j] + 1;
-                break;
-            }
-    std::wstring out;
-    for (size_t i = 0; i < links.size(); ++i)
-        out += std::wstring(size_t(std::min(depth[i], 40)) * 2, L' ') + text[i] + L"\r\n";
-    WriteText(g_xamlPart.dir + std::wstring(g_xamlPart.host) + L"-tree.txt", out);
-}
-
-// Runs proc on the thread that owns window (its UI thread), waiting for it.
-bool RunOnWindowThread(HWND window, void (*proc)(void*), void* param) {
+// Runs proc(window) on the thread that owns window (its UI thread) and
+// returns what it says; false if it didn't run in 3 s. The call is on the
+// heap and left behind if the wait times out.
+bool RunOnWindowThread(HWND window, bool (*proc)(HWND)) {
     static const UINT message = RegisterWindowMessageW(L"Windhawk_RunOnWindowThread_" WH_MOD_ID);
     struct Call {
-        void (*proc)(void*);
-        void* param;
+        bool (*proc)(HWND);
+        HWND window;
+        bool result;
     };
     DWORD thread = GetWindowThreadProcessId(window, nullptr);
     if (!thread || !message)
         return false;
-    if (thread == GetCurrentThreadId()) {
-        proc(param);
-        return true;
-    }
+    if (thread == GetCurrentThreadId())
+        return proc(window);
     HHOOK hook = SetWindowsHookExW(
         WH_CALLWNDPROC,
         [](int code, WPARAM wParam, LPARAM lParam) WINAPI -> LRESULT {
@@ -5670,7 +6041,7 @@ bool RunOnWindowThread(HWND window, void (*proc)(void*), void* param) {
                 auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
                 if (cwp->message == message && cwp->wParam == 0x4C53) {
                     auto* call = reinterpret_cast<Call*>(cwp->lParam);
-                    call->proc(call->param);
+                    call->result = call->proc(call->window);
                 }
             }
             return CallNextHookEx(nullptr, code, wParam, lParam);
@@ -5678,67 +6049,16 @@ bool RunOnWindowThread(HWND window, void (*proc)(void*), void* param) {
         nullptr, thread);
     if (!hook)
         return false;
-    Call call{proc, param};
+    Call* call = new Call{proc, window, false};
     DWORD_PTR result = 0;
-    bool sent = SendMessageTimeoutW(window, message, 0x4C53, reinterpret_cast<LPARAM>(&call),
+    bool sent = SendMessageTimeoutW(window, message, 0x4C53, reinterpret_cast<LPARAM>(call),
                                     SMTO_ABORTIFHUNG, 3000, &result) != 0;
     UnhookWindowsHookEx(hook);
-    return sent;
-}
-
-// The window whose thread runs XAML: a XAML child of the host, else the host.
-HWND XamlWindowOf(HWND host) {
-    HWND found = nullptr;
-    EnumChildWindows(
-        host,
-        [](HWND w, LPARAM out) WINAPI -> BOOL {
-            wchar_t cls[96] = L"";
-            GetClassNameW(w, cls, ARRAYSIZE(cls));
-            if (!wcsncmp(cls, L"Windows.UI.", 11) || !wcscmp(cls, L"DesktopWindowXamlSource")) {
-                *reinterpret_cast<HWND*>(out) = w;
-                return FALSE;
-            }
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&found));
-    return found ? found : host;
-}
-
-// Asks XAML to load the mod's TAP. Must run on the UI thread, once its XAML
-// is up (Windhawk's styler mods do the same): from any other thread, or
-// before the page exists, it says yes and never calls back.
-void InjectTapHere(void* out) {
-    wchar_t location[MAX_PATH];
-    GetModuleFileNameW(ThisModule(), location, MAX_PATH);
-    HMODULE wux = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-    auto ixde = wux ? reinterpret_cast<decltype(&InitializeXamlDiagnosticsEx)>(
-                          GetProcAddress(wux, "InitializeXamlDiagnosticsEx"))
-                    : nullptr;
-    HRESULT hr = wux ? E_FAIL : HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND);
-    for (int i = 0; ixde && i < 200; i++) {
-        wchar_t name[64];
-        swprintf(name, 64, L"VisualDiagConnection%d", i + 1);
-        hr = ixde(name, GetCurrentProcessId(), L"", location, CLSID_LockScreenTAP, nullptr);
-        if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND))
-            break;
-    }
-    *static_cast<HRESULT*>(out) = hr;
-}
-
-bool InjectTap(HWND host) {
-    if (g_xamlPart.tapInjected)
-        return true;
-    HWND ui = host ? XamlWindowOf(host) : nullptr;
-    HRESULT hr = E_PENDING;
-    bool ran = ui && RunOnWindowThread(ui, InjectTapHere, &hr);
-    wchar_t cls[96] = L"";
-    if (ui)
-        GetClassNameW(ui, cls, ARRAYSIZE(cls));
-    Trace(L"XAML diagnostics in %s (%s thread %lu): %s %08X", g_xamlPart.host, cls,
-          ui ? GetWindowThreadProcessId(ui, nullptr) : 0, ran ? L"ran" : L"NOT RUN",
-          unsigned(hr));
-    g_xamlPart.tapInjected = ran && SUCCEEDED(hr);
-    return g_xamlPart.tapInjected;
+    if (!sent)
+        return false;  // `call` stays: the thread may still get to it.
+    bool ran = call->result;
+    delete call;
+    return ran;
 }
 
 // The window that holds the background, when it's on screen.
@@ -5753,54 +6073,33 @@ HWND HostWindow() {
     return nullptr;
 }
 
-// ---- The same look without XAML diagnostics. LogonUI takes the request and
-// never calls back (seen on the user's PC and in the sandbox), so its page is
-// found from its own UI thread: Window.Current, else the focused element (the
-// password box), up to the top; then a walk by hand.
-
-// This process's windows (top-level and children): class, thread, shown.
-struct WindowList {
-    std::wstring text;
-    std::vector<HWND>* xamlish;
-    int depth = 0;
-};
-void AddWindowLine(HWND w, WindowList& c) {
-    wchar_t cls[96] = L"", title[64] = L"";
-    GetClassNameW(w, cls, ARRAYSIZE(cls));
-    GetWindowTextW(w, title, ARRAYSIZE(title));
-    RECT r{};
-    GetWindowRect(w, &r);
-    wchar_t line[300];
-    swprintf(line, 300, L"%*s%s \"%s\" thread %lu%s %ldx%ld\r\n", c.depth * 2, L"", cls, title,
-             GetWindowThreadProcessId(w, nullptr), IsWindowVisible(w) ? L" shown" : L"",
-             r.right - r.left, r.bottom - r.top);
-    c.text += line;
-    if (!wcsncmp(cls, L"Windows.UI.", 11) || wcsstr(cls, L"Xaml") || wcsstr(cls, L"Bridge"))
-        c.xamlish->push_back(w);
-}
-std::wstring ListWindows(std::vector<HWND>& xamlish) {
-    WindowList list{L"", &xamlish};
+// This process's XAML-looking windows (top-level and their children).
+std::vector<HWND> XamlishWindows() {
+    std::vector<HWND> found;
+    auto add = [](HWND w, LPARAM p) WINAPI -> BOOL {
+        wchar_t cls[96] = L"";
+        GetClassNameW(w, cls, ARRAYSIZE(cls));
+        if (!wcsncmp(cls, L"Windows.UI.", 11) || wcsstr(cls, L"Xaml") || wcsstr(cls, L"Bridge"))
+            reinterpret_cast<std::vector<HWND>*>(p)->push_back(w);
+        return TRUE;
+    };
+    struct Ctx {
+        std::vector<HWND>* found;
+        WNDENUMPROC add;
+    } ctx{&found, add};
     EnumWindows(
         [](HWND w, LPARAM p) WINAPI -> BOOL {
             DWORD pid = 0;
             GetWindowThreadProcessId(w, &pid);
             if (pid != GetCurrentProcessId())
                 return TRUE;
-            auto& c = *reinterpret_cast<WindowList*>(p);
-            c.depth = 0;
-            AddWindowLine(w, c);
-            c.depth = 1;
-            EnumChildWindows(
-                w,
-                [](HWND child, LPARAM p2) WINAPI -> BOOL {
-                    AddWindowLine(child, *reinterpret_cast<WindowList*>(p2));
-                    return TRUE;
-                },
-                p);
+            auto& c = *reinterpret_cast<Ctx*>(p);
+            c.add(w, reinterpret_cast<LPARAM>(c.found));
+            EnumChildWindows(w, c.add, reinterpret_cast<LPARAM>(c.found));
             return TRUE;
         },
-        reinterpret_cast<LPARAM>(&list));
-    return list.text;
+        reinterpret_cast<LPARAM>(&ctx));
+    return found;
 }
 
 wux::DependencyObject TopOf(wux::DependencyObject d) {
@@ -5845,37 +6144,23 @@ wux::DependencyObject FindRootHere(std::wstring& how) {
     return nullptr;
 }
 
-// full: also the tree and storyboards as text (not for the quiet looks).
-void WalkByHand(const wux::DependencyObject& node, int depth, std::wstring& tree,
-                std::wstring& anims, int& count, bool full) {
+void WalkByHand(const wux::DependencyObject& node, int depth, std::vector<Seen>& seen,
+                int& count) {
     if (!node || count >= 4000 || depth > 80 || g_xamlPart.unloading)
         return;
     ++count;
     std::wstring typeName = winrt::get_class_name(node).c_str();
     auto fe = node.try_as<wux::FrameworkElement>();
     std::wstring name = fe ? std::wstring(fe.Name().c_str()) : L"";
-    if (full) {
-        std::wstring label = typeName + (name.empty() ? L"" : L" \"" + name + L"\"");
-        tree += std::wstring(size_t(std::min(depth, 40)) * 2, L' ') + label +
-                (fe ? Details(fe) : L"") + L"\r\n";
-        if (fe && anims.size() < 400000)
-            anims += DumpAnimations(fe, label);
-    }
     int kind = typeName == L"Windows.UI.Xaml.Controls.Image" ? kSeenImage
                : NamedLikeBackground(name)                  ? kSeenNamed
                : MaybeLayer(typeName)                       ? kSeenLayer
                                                             : -1;
-    int order = ++t_order;
-    if (fe && kind >= 0) {
-        if (!t_seen)
-            t_seen = new std::vector<Seen>();
-        if (t_seen->size() < 4000)
-            t_seen->push_back({winrt::make_weak(fe), order, kind});
-    }
+    if (fe && kind >= 0 && seen.size() < 4000)
+        seen.push_back({winrt::make_weak(fe), count, kind});
     int n = wux::Media::VisualTreeHelper::GetChildrenCount(node);
     for (int i = 0; i < n; ++i)
-        WalkByHand(wux::Media::VisualTreeHelper::GetChild(node, i), depth + 1, tree, anims, count,
-                   full);
+        WalkByHand(wux::Media::VisualTreeHelper::GetChild(node, i), depth + 1, seen, count);
 }
 
 // On the UI thread: find the root, walk, pick the background. quiet: a look
@@ -5889,10 +6174,17 @@ void LookByHandHere(bool quiet) {
             Trace(L"By hand on thread %lu: no root (%s)", GetCurrentThreadId(), how.c_str());
         return;
     }
-    std::wstring tree, anims;
+    AcquireSRWLockExclusive(&g_ui.lock);
+    if (!g_ui.page)
+        g_ui.page = GetCurrentThreadId();
+    bool page = g_ui.page == GetCurrentThreadId();
+    ReleaseSRWLockExclusive(&g_ui.lock);
+    if (!page)
+        return;  // Another thread has the page.
+    std::vector<Seen> seen;
     int count = 0;
     try {
-        WalkByHand(root, 0, tree, anims, count, !quiet);
+        WalkByHand(root, 0, seen, count);
     } catch (...) {
         Trace(L"By hand: the walk failed after %d elements", count);
     }
@@ -5901,26 +6193,14 @@ void LookByHandHere(bool quiet) {
     if (!quiet || changed)
         Trace(L"By hand on thread %lu: %d elements from %s%s", GetCurrentThreadId(), count,
               how.c_str(), quiet ? L" (looking again)" : L"");
-    if (!quiet && ++g_xamlPart.walks <= 3) {
-        WriteText(g_xamlPart.dir + std::wstring(g_xamlPart.host) + L"-tree.txt", tree);
-        if (!anims.empty())
-            WriteText(g_xamlPart.dir + std::wstring(g_xamlPart.host) + L"-animations.txt", anims);
-    }
-    t_quietLook = quiet && !changed;
-    EvaluateCandidates();
-    t_quietLook = false;
+    EvaluateCandidates(seen, quiet && !changed);
 }
 
-// The UI thread's queue, once a look reached it: looks made again go
-// straight there (from the part's own thread).
-SRWLOCK g_lookQueueLock = SRWLOCK_INIT;
-[[clang::no_destroy]] winrt::Windows::System::DispatcherQueue g_lookQueue{nullptr};
 std::atomic<bool> g_quickLookPending{false};
 
-// Runs on a UI thread (inside a message): queues the look on its dispatcher,
-// so the page is read outside the message. Says what the thread has.
-void ProbeHere(void* out) {
-    bool& queued = *static_cast<bool*>(out);
+// Runs on a UI thread (inside a message): records the thread and queues a
+// look on its dispatcher, so the page is read outside the message.
+bool ProbeHere(HWND window) {
     winrt::Windows::System::DispatcherQueue queue{nullptr};
     try {
         queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
@@ -5928,127 +6208,89 @@ void ProbeHere(void* out) {
     }
     if (!queue) {
         Trace(L"Thread %lu has no dispatcher queue", GetCurrentThreadId());
-        return;
-    }
-    PinModule();  // The queue holds a callback into the mod.
-    queued = queue.TryEnqueue([] {
-        try {
-            LookByHandHere(false);
-        } catch (...) {
-            Trace(L"By hand: failed");
-        }
-    });
-    if (queued) {
-        AcquireSRWLockExclusive(&g_lookQueueLock);
-        g_lookQueue = queue;
-        ReleaseSRWLockExclusive(&g_lookQueueLock);
-    }
-}
-
-// A quiet look on the UI thread that took the last one; false if none did.
-bool QuickLook() {
-    if (g_quickLookPending)
-        return true;  // The last one hasn't run yet.
-    AcquireSRWLockShared(&g_lookQueueLock);
-    auto queue = g_lookQueue;
-    ReleaseSRWLockShared(&g_lookQueueLock);
-    if (!queue)
         return false;
-    g_quickLookPending = true;
-    bool queued = false;
+    }
+    DWORD self = GetCurrentThreadId();
+    AcquireSRWLockExclusive(&g_ui.lock);
+    bool other = g_ui.page && g_ui.page != self;
+    if (!other) {
+        auto it = std::find_if(g_ui.list.begin(), g_ui.list.end(),
+                               [&](const UiThread& t) { return t.thread == self; });
+        if (it == g_ui.list.end())
+            g_ui.list.push_back({self, window, queue});
+    }
+    ReleaseSRWLockExclusive(&g_ui.lock);
+    if (other || g_xamlPart.unloading)
+        return false;  // The page is on another thread.
     try {
-        queued = queue.TryEnqueue([] {
-            g_quickLookPending = false;
+        return queue.TryEnqueue([] {
             if (g_xamlPart.unloading)
                 return;
             try {
-                LookByHandHere(true);
+                LookByHandHere(false);
             } catch (...) {
+                Trace(L"By hand: failed");
             }
         });
     } catch (...) {
+        return false;
     }
+}
+
+// A quiet look on the page's UI thread; false if no look reached it yet.
+bool QuickLook() {
+    if (g_quickLookPending)
+        return true;  // The last one hasn't run yet.
+    g_quickLookPending = true;
+    bool queued = QueueOnUi([] {
+        g_quickLookPending = false;
+        LookByHandHere(true);
+    });
     if (!queued)
         g_quickLookPending = false;
     return queued;
 }
 
-// Tries each thread that owns one of this process's XAML-looking windows,
-// then the host window's. True once a look was queued.
-bool LookByHand(HWND host) {
-    std::vector<HWND> xamlish;
-    std::wstring list = ListWindows(xamlish);
-    static int listed = 0;
-    if (listed++ < 3)
-        WriteText(g_xamlPart.dir + std::wstring(g_xamlPart.host) + L"-windows-" +
-                      std::to_wstring(listed) + L".txt",
-                  list);
+// Tries the UI thread that took the last look, else each thread that owns one
+// of this process's XAML-looking windows, then the host window's. True once
+// a look was queued.
+bool Walk() {
+    HWND host = HostWindow();
+    std::vector<HWND> windows;
+    AcquireSRWLockShared(&g_ui.lock);
+    for (const auto& t : g_ui.list)
+        if (t.thread == g_ui.page && IsWindow(t.window))
+            windows.push_back(t.window);
+    ReleaseSRWLockShared(&g_ui.lock);
+    for (HWND w : XamlishWindows())
+        windows.push_back(w);
     if (host)
-        xamlish.push_back(host);
+        windows.push_back(host);
     std::vector<DWORD> tried;
-    for (HWND w : xamlish) {
+    for (HWND w : windows) {
         DWORD thread = GetWindowThreadProcessId(w, nullptr);
         if (!thread || std::find(tried.begin(), tried.end(), thread) != tried.end())
             continue;
         tried.push_back(thread);
-        bool queued = false;
-        if (RunOnWindowThread(w, ProbeHere, &queued) && queued)
+        if (RunOnWindowThread(w, ProbeHere))
             return true;
     }
     return false;
 }
 
-// Looks at the tree each time the window comes on screen (LockApp keeps its
-// page between locks; a look made too early sees nothing), then stops
-// listening: holding the diagnostics makes the process grow.
-void Walk() {
-    HWND host = HostWindow();
-    // By hand first, on the page's own UI thread: works in LogonUI and
-    // LockApp, at once. XAML diagnostics only when no UI thread took it
-    // (LogonUI never answers them; LockApp stops after a mod update).
-    if (LookByHand(host) || g_xamlPart.tapUnanswered || !wcscmp(g_xamlPart.host, L"LogonUI"))
-        return;
-    if (!InjectTap(host))
-        return;
-    com_ptr<TreeWatcher> watcher;
-    for (int i = 0; i < 30 && !g_xamlPart.unloading; ++i) {
-        AcquireSRWLockShared(&g_tapLock);
-        watcher = g_treeWatcher;
-        ReleaseSRWLockShared(&g_tapLock);
-        if (watcher)
-            break;
-        if (WaitForSingleObject(g_xamlPart.stop, 100) == WAIT_OBJECT_0)
-            return;
-    }
-    if (!watcher) {
-        // Ask again at the next look (a new connection name each time).
-        Trace(L"No diagnostics connection");
-        g_xamlPart.tapInjected = false;
-        g_xamlPart.tapUnanswered = true;
-        return;
-    }
-    t_reportCompositionDiagAsDisabled = true;
-    HRESULT hr = watcher->Advise();
-    t_reportCompositionDiagAsDisabled = false;
-    if (FAILED(hr)) {
-        Trace(L"Listening failed: %08X", unsigned(hr));
-        return;
-    }
-    WaitForSingleObject(g_xamlPart.stop, 2500);
-    watcher->Unadvise();
-    int n = ++g_xamlPart.walks;
-    if (n <= 3)
-        WriteTree();
-}
-
 DWORD WINAPI XamlThread(void*) {
     // A process that died while this part was looking counts as a failed
     // start; after three, it stays off until the settings change.
-    std::wstring prefix = std::wstring(L"xaml") + g_xamlPart.host;
-    int fails = Wh_GetIntValue((prefix + L"Fails").c_str(), 0);
-    if (Wh_GetIntValue((prefix + L"State").c_str(), 0) == 1 &&
-        DWORD(Wh_GetIntValue((prefix + L"Pid").c_str(), 0)) != GetCurrentProcessId())
-        Wh_SetIntValue((prefix + L"Fails").c_str(), ++fails);
+    // This user's values: xaml<host>Fails-<SID> and so on.
+    auto name = [](const wchar_t* what) {
+        return UserValue((std::wstring(L"xaml") + g_xamlPart.host + what).c_str());
+    };
+    const std::wstring failsName = name(L"Fails"), stateName = name(L"State"),
+                       pidName = name(L"Pid");
+    int fails = Wh_GetIntValue(failsName.c_str(), 0);
+    if (Wh_GetIntValue(stateName.c_str(), 0) == 1 &&
+        DWORD(Wh_GetIntValue(pidName.c_str(), 0)) != GetCurrentProcessId())
+        Wh_SetIntValue(failsName.c_str(), ++fails);
     if (fails >= 3) {
         Trace(L"Main monitor motion off in %s after %d failed starts", g_xamlPart.host, fails);
         return 0;
@@ -6090,11 +6332,11 @@ DWORD WINAPI XamlThread(void*) {
             --lookAgain;
         }
         if (look) {
-            Wh_SetIntValue((prefix + L"Pid").c_str(), int(GetCurrentProcessId()));
-            Wh_SetIntValue((prefix + L"State").c_str(), 1);
+            Wh_SetIntValue(pidName.c_str(), int(GetCurrentProcessId()));
+            Wh_SetIntValue(stateName.c_str(), 1);
             Walk();
-            Wh_SetIntValue((prefix + L"State").c_str(), 2);
-            Wh_SetIntValue((prefix + L"Fails").c_str(), 0);
+            Wh_SetIntValue(stateName.c_str(), 2);
+            Wh_SetIntValue(failsName.c_str(), 0);
             nextLook = ClockMs() + 3000;
         }
         wasShown = shown;
@@ -6106,24 +6348,28 @@ DWORD WINAPI XamlThread(void*) {
 BOOL XamlInit(const wchar_t* host, const wchar_t* windowClass) {
     g_xamlPart.host = host;
     g_xamlPart.windowClass = windowClass;
-    g_xamlPart.dir = StorageDir();
-    g_traceFrames = Wh_GetIntValue(L"traceFrames", 0);
-    g_signInDim = std::clamp(Wh_GetIntValue(L"pwDim", kSignInDimPercent), 0, 90);
-    g_ownPictureTest = Wh_GetIntValue(L"ownPictureTest", 0);
+    g_xamlPart.dir = g_dir;
     g_xamlPart.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_xamlPart.stop || g_xamlPart.dir.empty())
         return FALSE;
-    HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
-    if (void* p = kernelBase ? reinterpret_cast<void*>(GetProcAddress(kernelBase, "RegOpenKeyExW")) : nullptr)
-        Wh_SetFunctionHook(p, reinterpret_cast<void*>(RegOpenKeyExW_Hook),
-                           reinterpret_cast<void**>(&RegOpenKeyExW_Original));
-    if (void* p = kernelBase ? reinterpret_cast<void*>(GetProcAddress(kernelBase, "RegQueryValueExW")) : nullptr)
-        Wh_SetFunctionHook(p, reinterpret_cast<void*>(RegQueryValueExW_Hook),
-                           reinterpret_cast<void**>(&RegQueryValueExW_Original));
     g_xamlPart.thread = CreateThread(nullptr, 0, XamlThread, nullptr, 0, nullptr);
     return g_xamlPart.thread != nullptr;
 }
 
+// Everything the mod did to the page, undone on its UI thread.
+void TearDownHere() {
+    Unhook();
+    RemoveOwnPicture();
+    delete g_bg;
+    g_bg = nullptr;
+}
+
+// Stops the part's thread, then drains each UI thread's queue that has the
+// mod's work in it, with no time limit: a dispatcher queue runs items of one
+// priority in order, so a last item runs after every look queued before.
+// The page's thread undoes everything there. Then a message through that
+// thread's window: the queue has let go of the mod's code once it's back in
+// its message loop.
 void XamlUninit() {
     g_xamlPart.unloading = true;
     if (g_xamlPart.stop)
@@ -6133,47 +6379,49 @@ void XamlUninit() {
         CloseHandle(g_xamlPart.thread);
         g_xamlPart.thread = nullptr;
     }
-    AcquireSRWLockExclusive(&g_lookQueueLock);
-    g_lookQueue = nullptr;
-    ReleaseSRWLockExclusive(&g_lookQueueLock);
-    // Undo on the UI thread if it runs; if it's suspended (LockApp between
-    // locks), the pinned handler undoes itself when it wakes.
-    if (g_bgQueue) {
-        HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        try {
-            if (g_bgQueue.TryEnqueue([done] {
-                    Unhook();
-                    RemoveOwnPicture();
-                    SetEvent(done);
-                }))
-                WaitForSingleObject(done, 1000);
-        } catch (...) {
+    AcquireSRWLockExclusive(&g_ui.lock);
+    std::vector<UiThread> list = std::move(g_ui.list);
+    g_ui.list.clear();
+    DWORD page = g_ui.page;
+    ReleaseSRWLockExclusive(&g_ui.lock);
+    for (auto& t : list) {
+        bool isPage = t.thread == page;
+        if (t.thread == GetCurrentThreadId()) {
+            if (isPage)
+                TearDownHere();
+            continue;
         }
-        CloseHandle(done);
+        HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        HANDLE ui = OpenThread(SYNCHRONIZE, FALSE, t.thread);
+        bool queued = false;
+        if (done) {
+            try {
+                queued = t.queue.TryEnqueue([done, isPage] {
+                    if (isPage)
+                        TearDownHere();
+                    SetEvent(done);
+                });
+            } catch (...) {
+            }
+        }
+        if (queued) {
+            // Until it ran, or the thread is gone (the process is ending).
+            HANDLE handles[] = {done, ui};
+            WaitForMultipleObjects(ui ? 2 : 1, handles, FALSE, INFINITE);
+            if (IsWindow(t.window))
+                SendMessageW(t.window, WM_NULL, 0, 0);
+        } else if (isPage) {
+            Trace(L"The UI thread's queue is closed; nothing to undo there");
+        }
+        t.queue = nullptr;
+        if (ui)
+            CloseHandle(ui);
+        if (done)
+            CloseHandle(done);
     }
 }
 
 }  // namespace
-
-#ifndef LSAM_HARNESS
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
-__declspec(dllexport) STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) try {
-    if (rclsid == CLSID_LockScreenTAP) {
-        *ppv = nullptr;
-        return winrt::make<TapFactory<LockScreenTAP>>().as(riid, ppv);
-    }
-    return CLASS_E_CLASSNOTAVAILABLE;
-} catch (...) {
-    return winrt::to_hresult();
-}
-__declspec(dllexport) STDAPI DllCanUnloadNow() {
-    return S_FALSE;  // Pinned once XAML holds callbacks; never unloaded by COM.
-}
-#pragma clang diagnostic pop
-
-
 
 // ---------------------------------------------------------------------------
 // Windhawk entry points. In ctfmon.exe the mod only starts the helper: a
@@ -6184,10 +6432,7 @@ enum class Kind { None, Launcher, Helper, SignIn, LockApp };
 Kind g_kind = Kind::None;
 HANDLE g_toolMutex = nullptr;
 
-// Launcher state. Windhawk doesn't always call Wh_ModAfterInit when a mod is
-// turned on outside its own window, so a short timer starts the helper too.
-std::atomic<bool> g_launched{false};
-HANDLE g_launchStop = nullptr, g_launchThread = nullptr;
+std::atomic<bool> g_launched{false};  // The launcher started the helper.
 
 void WINAPI EntryPoint_Hook() {
     ExitThread(0);
@@ -6276,13 +6521,18 @@ void LaunchHelper(const wchar_t* why) {
         CloseHandle(info.hProcess);
 }
 
-DWORD WINAPI LaunchFallback(void*) {
-    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    if (WaitForSingleObject(g_launchStop, 2500) == WAIT_TIMEOUT)
-        LaunchHelper(L"timer");
-    if (SUCCEEDED(co))
-        CoUninitialize();
-    return 0;
+// Whether someone is signed in to this session (not the sign-in screen after a
+// sign-out or at start).
+bool SessionHasUser() {
+    LPWSTR user = nullptr;
+    DWORD bytes = 0;
+    if (!WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION,
+                                     WTSUserName, &user, &bytes) ||
+        !user)
+        return true;  // Can't tell: as before.
+    bool has = user[0] != 0;
+    WTSFreeMemory(user);
+    return has;
 }
 
 BOOL Wh_ModInit() {
@@ -6297,6 +6547,17 @@ BOOL Wh_ModInit() {
     const wchar_t* name = wcsrchr(path, L'\\');
     name = name ? name + 1 : path;
     if (!_wcsicmp(name, L"LogonUI.exe")) {
+        // SYSTEM: the files of the user signed in to this session. With
+        // nobody signed in (after a sign-out or a restart) there are none,
+        // and the mod stays out.
+        g_sid = SessionUserSid();
+        g_dir = UserFolder(g_sid);
+        if (g_dir.empty() || !HoldUserFolder(g_dir, g_sid)) {
+            Wh_Log(L"LogonUI in session %lu: %s; the mod stays out", session,
+                   g_sid.empty() ? L"nobody signed in" : L"no folder for this user");
+            return FALSE;
+        }
+        SetUpLog(L"password-screen.log");
         g_kind = Kind::SignIn;
         if (!SignInInit())
             return FALSE;
@@ -6306,9 +6567,15 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
     if (!_wcsicmp(name, L"LockApp.exe")) {
+        if (!SessionHasUser()) {
+            Wh_Log(L"LockApp in session %lu, nobody signed in; the mod stays out", session);
+            return FALSE;
+        }
         // The lock screen's own background on the main monitor.
+        g_sid = ProcessUserSid();
+        g_dir = UserFolder(g_sid);
+        SetUpLog(L"lockapp.log");
         g_kind = Kind::LockApp;
-        g_traceName = L"lockapp.log";
         return XamlInit(L"LockApp", L"Windows.UI.Core.CoreWindow");
     }
 
@@ -6325,14 +6592,22 @@ BOOL Wh_ModInit() {
         }
     LocalFree(argv);
 
+    g_sid = ProcessUserSid();
+    g_dir = UserFolder(g_sid);
     if (ours) {
-        g_traceName = L"lock-screen.log";
-        Trace(L"Helper process %lu starting, UIAccess %s", GetCurrentProcessId(),
-              HasUiAccess() ? L"yes" : L"NO");
+        Wh_Log(L"Helper process %lu starting, UIAccess %s", GetCurrentProcessId(),
+               HasUiAccess() ? L"yes" : L"NO");
         if (!IsUserDesktopProcess()) {
-            Trace(L"Not the signed-in user's desktop; this helper quits");
+            Wh_Log(L"Not the signed-in user's desktop (%s); this helper quits",
+                   g_notUserWhy.c_str());
             ExitProcess(1);
         }
+        if (!MakeUserFolder(g_dir, g_sid)) {
+            Wh_Log(L"Can't set up the user's folder in the mod's storage; this helper quits");
+            ExitProcess(1);
+        }
+        SetUpLog(L"lock-screen.log");
+        Trace(L"Helper process %lu started", GetCurrentProcessId());
         // An older helper may still be on its way out after an update.
         wchar_t user[256] = L"";
         DWORD userSize = ARRAYSIZE(user);
@@ -6364,20 +6639,15 @@ BOOL Wh_ModInit() {
     if (!IsUserDesktopProcess()) {
         // Says why once per process, only from the normal desktop (the
         // secure desktop's copies are expected).
-        if (g_notUserWhy.rfind(L"desktop ", 0) != 0) {
-            g_traceName = L"launcher.log";
-            Trace(L"Not starting the helper from %s pid %lu: %s", name, GetCurrentProcessId(),
-                  g_notUserWhy.c_str());
-        }
+        if (g_notUserWhy.rfind(L"desktop ", 0) != 0)
+            Wh_Log(L"Not starting the helper from %s pid %lu: %s", name, GetCurrentProcessId(),
+                   g_notUserWhy.c_str());
         return FALSE;
     }
     g_kind = Kind::Launcher;
-    g_traceName = L"launcher.log";
+    SetUpLog(L"launcher.log");
     Trace(L"Loaded in %s pid %lu, UIAccess %s", name, GetCurrentProcessId(),
           HasUiAccess() ? L"yes" : L"NO");
-    g_launchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (g_launchStop)
-        g_launchThread = CreateThread(nullptr, 0, LaunchFallback, nullptr, 0, nullptr);
     return TRUE;
 }
 
@@ -6387,10 +6657,11 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
+    g_debugLog = Wh_GetIntSetting(L"debugLog") != 0;
     if (g_kind == Kind::Helper) {
         // A settings change gives every part a fresh start.
         for (const wchar_t* name : {L"signInFailures", L"xamlLockAppFails", L"xamlLogonUIFails"})
-            Wh_SetIntValue(name, 0);
+            Wh_SetIntValue(UserValue(name).c_str(), 0);
         g_settingsDirty = true;  // Apply at once, no waiting for it to settle.
         SetEvent(g_helper.prepWake);
     } else if (g_kind == Kind::SignIn) {
@@ -6401,19 +6672,32 @@ void Wh_ModSettingsChanged() {
 void Wh_ModUninit() {
     if (g_kind == Kind::Helper) {
         HelperUninit();
+        WaitLockPictureJob();  // A signed-out picture still being set.
+        // The mod is turned off or removed: the user's own lock picture back.
+        if (!g_sessionEnding)
+            RunLockPictureJob(
+                [] {
+                    AcquireSRWLockExclusive(&g_lockPictureLock);
+                    try {
+                        RestoreLockPicture();
+                    } catch (...) {
+                    }
+                    ReleaseSRWLockExclusive(&g_lockPictureLock);
+                },
+                4000);  // A new helper (an update) waits 5 s for this one.
         ExitProcess(0);
     }
-    if (g_kind == Kind::SignIn || g_kind == Kind::LockApp)
+    if (g_kind == Kind::SignIn || g_kind == Kind::LockApp) {
         XamlUninit();
-    if (g_kind == Kind::SignIn)
+        Trace(L"Main monitor part unloaded");
+    }
+    if (g_kind == Kind::SignIn) {
         SignInUninit();
-    if (g_kind == Kind::Launcher && g_launchThread) {
-        SetEvent(g_launchStop);
-        WaitForSingleObject(g_launchThread, INFINITE);
-        CloseHandle(g_launchThread);
-        CloseHandle(g_launchStop);
-        g_launchThread = g_launchStop = nullptr;
+        Trace(L"Password screen part unloaded");
+        if (g_dirHandle) {
+            CloseHandle(g_dirHandle);
+            g_dirHandle = nullptr;
+        }
     }
 }
 
-#endif  // LSAM_HARNESS
