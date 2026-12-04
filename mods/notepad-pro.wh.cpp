@@ -75,13 +75,13 @@ Keeps side panes, visuals, and editor elements responsive without manual refresh
 
 ![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP3.png)
 
-![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP4.png)
+![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP5.png)
 
 ## Status Bar
 
 Adds optional items to Notepad's status bar.
 
-- `Left group`: Find Matches follows your Find results, Selection reports lines and characters, and Last Action shows the latest activites.
+- `Left group`: Find Matches follows your Find results, Selection reports lines and characters, and Last Action shows the latest activities.
 - `Right group`: Indent shows the indent step and Language the detected file type.
 - `Narrow windows`: Added items drop from the outer end first.
 
@@ -98,7 +98,7 @@ Line and selection shortcuts for everyday editing.
 Miscellaneous quality-of-life toggles.
 
 - `Horizontal Scrolling`: Enables horizontal scrolling in the editor, Preview, and Unsaved Changes panes when Shift is held.
-- `Auto-close Pairs`: Types the matching closing character for (, [, {, ", and ', or surrounds selected text.
+- `Auto-close Pairs`: Types the matching closing character for `(`, `[`, `{`, `"`, and `'`, or surrounds selected text.
 - `Maximize on Open`: Maximizes Notepad windows on first open.
 
 Note: Very large files may cause slight delays, slower rendering, or higher memory usage when calculating line numbers, drawing the minimap, or running syntax highlighting.
@@ -698,8 +698,9 @@ struct TopCtx {
 std::vector<EditorCtx*> g_editors;
 std::vector<TopCtx*> g_tops;
 
-static HHOOK g_kbHook = nullptr;
-static HHOOK g_mouseHook = nullptr;
+// [keep] per-thread WH_KEYBOARD hooks (one per editor thread) instead of system-wide LL hooks
+static std::vector<std::pair<DWORD, HHOOK>> g_kbHooks;
+static std::mutex g_kbMutex;
 
 struct RunParam {
     void (*proc)(void*);
@@ -4602,16 +4603,13 @@ static ScBind ScParse(const std::wstring& text) {
     return b;
 }
 
-static bool SettingOn(PCWSTR name, bool def) {
-    PCWSTR v = Wh_GetStringSetting(name);
-    bool on = def;
-    if (v && v[0]) on = v[0] != L'0';
-    if (v) Wh_FreeStringSetting(v);
-    return on;
+// [keep] booleans are stored as numbers, read them with Wh_GetIntSetting
+static bool SettingOn(PCWSTR name) {
+    return Wh_GetIntSetting(name) != 0;
 }
 
 static void LoadShortcuts() {
-    g_scEnabled = SettingOn(L"Shortcuts.Enabled", true);
+    g_scEnabled = SettingOn(L"Shortcuts.Enabled");
     ScBind binds[scCount];
     std::wstring texts[scCount];
     for (const ScEntry& e : kScEntries) {
@@ -10546,9 +10544,7 @@ static void DfMmTick(EditorCtx* c, const RECT& cr) {
 }
 
 // Status Bar
-// [keep] Notepad reads each XAML island's DesktopWindowXamlSource Content and SiteBridge during layout, so hooks on
-// these two public methods find the status bar and scrollbar islands. The islands run on the top-level window's
-// thread, not the editor's: editors record what they want and the window applies it on g_xamlMsg.
+// [keep] Hooks on DesktopWindowXamlSource Content/SiteBridge find the status bar and scrollbar islands; they run on the window's thread, so editors queue work for g_xamlMsg.
 
 namespace xu {
 
@@ -10727,8 +10723,7 @@ void RequestBarMargin(HWND island, int dip) {
     Post(top, it->second);
 }
 
-// [keep] Notepad lays out its islands on WM_SIZE, which reports their sources to the hooks again; the sync posted
-// after it retries with them
+// [keep] WM_SIZE makes Notepad report its islands to the hooks again; the sync posted after it retries
 void RequestLayout(Win& w, HWND top, ULONGLONG now) {
     if (now < w.layoutAt || IsIconic(top)) return;
     w.layoutAt = now + 3000;
@@ -12466,7 +12461,28 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
 }
 
 static LRESULT CALLBACK KbHookProc(int nCode, WPARAM wParam, LPARAM lParam);
-static LRESULT CALLBACK WheelHookProc(int nCode, WPARAM wParam, LPARAM lParam);
+
+// [keep] one thread-specific keyboard hook per thread that owns a window/editor
+static void InstallKbHook() {
+    const DWORD tid = GetCurrentThreadId();
+    std::lock_guard<std::mutex> lk(g_kbMutex);
+    for (auto& p : g_kbHooks)
+        if (p.first == tid) return;
+    if (HHOOK h = SetWindowsHookExW(WH_KEYBOARD, KbHookProc, nullptr, tid))
+        g_kbHooks.emplace_back(tid, h);
+}
+
+static void RemoveKbHooks(DWORD onlyTid) {
+    std::lock_guard<std::mutex> lk(g_kbMutex);
+    for (size_t i = 0; i < g_kbHooks.size();) {
+        if (!onlyTid || g_kbHooks[i].first == onlyTid) {
+            UnhookWindowsHookEx(g_kbHooks[i].second);
+            g_kbHooks.erase(g_kbHooks.begin() + i);
+        } else {
+            i++;
+        }
+    }
+}
 
 static void AttachTop(HWND top) {
     if (!top || GetPropW(top, kPropTop)) return;
@@ -12480,12 +12496,7 @@ static void AttachTop(HWND top) {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_tops.push_back(t);
     }
-    if (!g_kbHook) {
-        g_kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, KbHookProc, g_hInst, 0);
-    }
-    if (!g_mouseHook) {
-        g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, WheelHookProc, g_hInst, 0);
-    }
+    InstallKbHook();
     BuildProMenu(top, t);
     EnumChildWindows(top, DiscoverProc, 0);
     if (g_maximizeOnOpen.load() && IsWindowVisible(top) && !IsZoomed(top) && GetPropW(top, kPropNewTop)) {
@@ -12511,18 +12522,16 @@ static void DetachTop(TopCtx* t) {
         RemovePropW(top, kPropTop);
         RemovePropW(top, kPropNewTop);
     }
+    // [keep] drop this thread's hook once it has no Notepad window left
     {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        if (g_tops.empty()) {
-            if (g_kbHook) {
-                UnhookWindowsHookEx(g_kbHook);
-                g_kbHook = nullptr;
-            }
-            if (g_mouseHook) {
-                UnhookWindowsHookEx(g_mouseHook);
-                g_mouseHook = nullptr;
-            }
+        const DWORD tid = GetCurrentThreadId();
+        bool other = false;
+        {
+            std::lock_guard<std::mutex> lk(g_mutex);
+            for (auto* o : g_tops)
+                if (IsWindow(o->hwnd) && GetWindowThreadProcessId(o->hwnd, nullptr) == tid) other = true;
         }
+        if (!other) RemoveKbHooks(tid);
     }
     delete t;
 }
@@ -13257,11 +13266,11 @@ void AttachEditor(HWND edit) {
         return;
     }
     SetPropW(edit, kPropEditor, (HANDLE)c);
+    InstallKbHook();  // [keep] hook the editor's own thread
     {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_editors.push_back(c);
     }
-
 
     // [keep] only created if the class registered; uses the mod's module handle
     if (g_gutterClassOk.load())
@@ -13996,8 +14005,8 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
 
 static void LoadSettings() {
     g_hScroll = Wh_GetIntValue(L"HorizontalScroll", 1) != 0;
-    g_autoPairs = SettingOn(L"Editor.AutoClosePairs", false);
-    g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick", false);
+    g_autoPairs = SettingOn(L"Editor.AutoClosePairs");
+    g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick");
     g_maximizeOnOpen = Wh_GetIntValue(L"MaximizeOnOpen", 0) != 0;
     int hs = Wh_GetIntValue(L"HighlightStyle", 0);
     if (hs < 0 || hs > 3) hs = 0;
@@ -14021,73 +14030,20 @@ static EditorCtx* EditorForWindow(HWND w) {
     return nullptr;
 }
 
-static BOOL CALLBACK FindEditorProc(HWND h, LPARAM p) {
-    auto** out = (EditorCtx**)p;
-    if (auto* c = (EditorCtx*)GetPropW(h, kPropEditor)) {
-        *out = c;
-        return FALSE;
-    }
-    return TRUE;
-}
-
+// [keep] only act when this thread's focus is the editor (no foreground/child-enum fallback, same process only)
 static EditorCtx* EditorForFocus() {
-    HWND f = GetFocus();
-    if (!f) f = GetForegroundWindow();
-    if (!f) return nullptr;
-    if (auto* c = EditorForWindow(f)) return c;
-    EditorCtx* found = nullptr;
-    HWND top = GetAncestor(f, GA_ROOT);
-    if (top && top != f) EnumChildWindows(top, FindEditorProc, (LPARAM)&found);
-    if (!found) EnumChildWindows(f, FindEditorProc, (LPARAM)&found);
-    return found;
+    return EditorForWindow(GetFocus());
 }
 
 static LRESULT CALLBACK KbHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode >= 0 && !g_unloading.load()) {
-        if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-            const KBDLLHOOKSTRUCT* k = (const KBDLLHOOKSTRUCT*)lParam;
-            if (k) {
-                auto* c = EditorForFocus();
-                if (c) {
-                    if (ScHandleKey(c, (UINT)k->vkCode)) return 1;
-                    const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-                    if (ctrl && (k->vkCode == 'Z' || k->vkCode == 'Y')) {
-                        c->undoAt = GetTickCount64();
-                    }
-                }
-            }
+    if (nCode == HC_ACTION && !g_unloading.load() && !(lParam & 0x80000000)) {  // key down only
+        if (auto* c = EditorForFocus()) {
+            if (ScHandleKey(c, (UINT)wParam)) return 1;
+            if ((GetKeyState(VK_CONTROL) & 0x8000) && (wParam == 'Z' || wParam == 'Y'))
+                c->undoAt = GetTickCount64();
         }
     }
-    return CallNextHookEx(g_kbHook, nCode, wParam, lParam);
-}
-
-static LRESULT CALLBACK WheelHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode >= 0 && !g_unloading.load() && (wParam == WM_MOUSEWHEEL || wParam == WM_MOUSEHWHEEL)) {
-        const MSLLHOOKSTRUCT* ms = (const MSLLHOOKSTRUCT*)lParam;
-        if (ms) {
-            HWND under = WindowFromPoint(ms->pt);
-            EditorCtx* c = nullptr;
-            if (under) {
-                WCHAR cls[40] = {};
-                if (GetClassNameW(under, cls, 40) &&
-                    (wcscmp(cls, kDiffClass) == 0 || wcscmp(cls, kDiffMmClass) == 0))
-                    c = (EditorCtx*)GetWindowLongPtrW(under, GWLP_USERDATA);
-            }
-            if (c && c->pv.df.view && IsWindow(c->pv.df.view)) {
-                const int delta = (int)(short)HIWORD(ms->mouseData);
-                if (wParam == WM_MOUSEHWHEEL) {
-                    if (g_hScroll) {
-                        PaneWheelX(c, (UINT)wParam, delta);
-                        return 1;
-                    }
-                } else if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && g_hScroll) {
-                    PaneWheelX(c, (UINT)wParam, delta);
-                    return 1;
-                }
-            }
-        }
-    }
-    return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
+    return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
 
 BOOL Wh_ModInit() {
@@ -14173,14 +14129,7 @@ void Wh_ModAfterInit() {
 
 void Wh_ModUninit() {
     g_unloading = true;
-    if (g_kbHook) {
-        UnhookWindowsHookEx(g_kbHook);
-        g_kbHook = nullptr;
-    }
-    if (g_mouseHook) {
-        UnhookWindowsHookEx(g_mouseHook);
-        g_mouseHook = nullptr;
-    }
+    RemoveKbHooks(0);  // [keep] unhook every per-thread hook
     {
         std::lock_guard<std::mutex> lk(g_synMutex);
         for (FaceMap* f : g_faces) {
