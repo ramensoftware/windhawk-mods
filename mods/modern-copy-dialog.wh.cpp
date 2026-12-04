@@ -63,9 +63,14 @@ Prismatic RGB border progress wrapping counter-clockwise from top-center with a 
 - **Instant Suppression (0ms Intercept):** Hooks `ShowWindow` cleanly so stock Windows copy dialogs never flash before the modern overlay appears.
 - **Minimize vs Cancel Separation:** Top-right **Minimize (`-`)** minimizes the dialog to the Windows Taskbar while copying continues with live `ITaskbarList3` taskbar progress. **Cancel** opens an `"Are you sure you want to cancel?"` confirmation popup (`Ok` / `No`) and triggers a full dark blur overlay displaying `"Canceling..."` until Windows stops the operation.
 - **2-Second Completion Polish:** At `100%`, holds smoothly for 2 seconds before transitioning to `Process Complete!`, `Total : [N]`, `"You can close this dialog"`, and morphing Minimize (`-`) into Exit (`x`).
-- **Native Pause / Resume & More Details:** Synced with `OperationStatusWindow` via UI Automation (`IUIAutomationTogglePattern`, `IUIAutomationInvokePattern`, and `IUIAutomationLegacyIAccessiblePattern`).
-- **Live Conflict & Locked-File Bridge:** Intercepts simple `"Replace or skip"` prompts inside the modern dialog and automatically reveals the native Windows dialog for multi-item decisions, UAC elevation, or any unmapped prompt.
-- **Safe Unload & Pooling Stability:** Properly detaches pooled Explorer HWNDs across repeated transfers and restores active windows cleanly when disabling the mod.
+- **Native Pause / Resume & Preserved Explorer Preferences:** Synced with `OperationStatusWindow` via UI Automation (`IUIAutomationTogglePattern` / `IUIAutomationInvokePattern`). Virtualizes `EnthusiastMode` reads in memory so native transfer details stay accessible while MCD runs without modifying Explorer's saved registry preference.
+- **Live Conflict & Locked-File Bridge:** Intercepts simple `"Replace or skip"` and `"Try Again / Cancel"` prompts inside the modern dialog using real native button labels, and automatically reveals the native Windows dialog once for multi-item decisions, UAC elevation, or any unmapped prompt.
+- **Safe Unload & Pooling Stability:** Safely detaches pooled Explorer HWNDs across repeated transfers and restores active windows cleanly when disabling the mod.
+
+## Comparison With Similar Mods
+- **file-operation-styler** restyles the stock `OperationStatusWindow` in place (with its circular progress indicator, glass/acrylic effects, and speed graph) while leaving all prompts to the native dialog.
+- **copy-progress-styles** focuses on styling the stock progress bar itself.
+- **MCD** takes a standalone layered-overlay approach (`GDI+` + `Direct2D` + `DirectWrite` via `UpdateLayeredWindow`) to provide a unified custom card architecture with macOS-style Light/Dark frosted glass optics, inline cancel confirmation, inline conflict buttons, and a counter-clockwise prismatic border + aurora center pill (`Liquid bar Smooth RGB`).
 
 ## Credits
 Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`github.com/darkostepbro`).
@@ -285,27 +290,11 @@ struct NativeTelemetry {
     std::wstring etaText = L"Calculating...";
     std::wstring itemsSummary = L"Checking items...";
     std::wstring conflictDesc;
-    std::wstring conflictBtnPrimary = L"Replace";
-    std::wstring conflictBtnSecondary = L"Skip";
+    std::wstring conflictBtnPrimary;
+    std::wstring conflictBtnSecondary;
     bool hasPrimaryBtn = false;
     bool hasSecondaryBtn = false;
     bool hasRetryBtn = false;
-};
-
-struct Rng32 {
-    uint32_t s = 0x9E3779B9u;
-    void Seed(uint32_t v) { s = v ? v : 0x9E3779B9u; }
-    uint32_t Next() {
-        uint32_t x = s;
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        s = x;
-        return x;
-    }
-    float Range(float a, float b) {
-        return a + (static_cast<float>(Next() & 0xFFFFFFu) / 16777216.0f) * (b - a);
-    }
 };
 
 float ClampF(float v, float lo, float hi) {
@@ -390,8 +379,6 @@ class DialogOverlay;
 
 struct SessionRecord {
     HWND nativeHwnd = nullptr;
-    HANDLE threadHandle = nullptr;
-    DWORD threadId = 0;
     std::atomic<HWND> overlayHwnd{nullptr};
     std::atomic<LONG_PTR> origExStyle{0};
     std::atomic<bool> exStyleSaved{false};
@@ -403,9 +390,14 @@ std::mutex g_sessionsMutex;
 std::map<HWND, std::shared_ptr<SessionRecord>> g_sessions;
 std::map<HWND, std::shared_ptr<SessionRecord>> g_activeOverlays;
 std::map<HWND, LONG_PTR> g_preSavedExStyles;
+std::vector<HANDLE> g_overlayThreads;
 
 using ShowWindow_t = decltype(&ShowWindow);
+using RegQueryValueExW_t = decltype(&RegQueryValueExW);
+using RegGetValueW_t = decltype(&RegGetValueW);
 ShowWindow_t g_origShowWindow = nullptr;
+RegQueryValueExW_t g_origRegQueryValueExW = nullptr;
+RegGetValueW_t g_origRegGetValueW = nullptr;
 
 HANDLE g_watcherThread = nullptr;
 HANDLE g_stopEvent = nullptr;
@@ -724,8 +716,7 @@ struct SharedNativeBridge {
     HANDLE wakeEvent = nullptr;
     std::atomic<bool> reqPauseToggle{false};
     std::atomic<bool> reqCancel{false};
-    std::atomic<bool> reqExpandNativeDetails{false};
-    std::atomic<int> reqConflictAction{0}; // 1=Primary, 2=Skip, 3=Retry
+    std::atomic<int> reqConflictAction{0}; // 1=Primary, 2=Skip/Secondary, 3=Retry
     std::atomic<bool> stopWorker{false};
     std::atomic<bool> revealNativeForComplexConflict{false};
 
@@ -881,7 +872,6 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
         uia.Reset();
     }
 
-    bool expandedOnce = false;
     float maxSeenProgress = 0.0f;
     int hiddenPolls = 0;
     std::wstring cachedSrc;
@@ -954,11 +944,11 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                 arr->get_Length(&len);
                 ComPtr<IUIAutomationElement> pauseBtn;
                 ComPtr<IUIAutomationElement> cancelBtn;
-                ComPtr<IUIAutomationElement> modeBtn;
                 ComPtr<IUIAutomationElement> btnReplace;
                 ComPtr<IUIAutomationElement> btnSkip;
                 ComPtr<IUIAutomationElement> btnRetry;
                 ComPtr<IUIAutomationElement> btnIntCancel;
+                std::wstring cancelBtnName;
                 bool hasTileChooser = false;
 
                 for (int i = 0; i < len && i < 160; ++i) {
@@ -1030,31 +1020,27 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                         }
                     } else if (aid == L"eltCancelButton") {
                         cancelBtn = std::move(el);
-                    } else if (aid == L"eltDisplayModeBtn") {
-                        modeBtn = std::move(el);
                     } else if (aid == L"eltInterruptDescription" || aid == L"eltConflictInterruptDescription") {
                         if (!name.empty()) nt.conflictDesc = name;
                         nt.isInterrupted = true;
                     } else if (aid == L"eltInterruptYesBtn" || aid == L"eltInterruptOKBtn") {
                         nt.isInterrupted = true;
-                        nt.conflictBtnPrimary = name.empty() ? L"Replace" : name;
+                        nt.conflictBtnPrimary = name;
                         nt.hasPrimaryBtn = true;
                         btnReplace = std::move(el);
                     } else if (aid == L"eltInterruptSkipBtn") {
                         nt.isInterrupted = true;
-                        nt.conflictBtnSecondary = name.empty() ? L"Skip" : name;
+                        nt.conflictBtnSecondary = name;
                         nt.hasSecondaryBtn = true;
                         btnSkip = std::move(el);
                     } else if (aid == L"eltInterruptRetryBtn") {
                         nt.isInterrupted = true;
-                        nt.conflictBtnPrimary = name.empty() ? L"Try Again" : name;
+                        nt.conflictBtnPrimary = name;
                         nt.hasRetryBtn = true;
                         btnRetry = std::move(el);
                     } else if (aid == L"eltInterruptCancelBtn") {
                         nt.isInterrupted = true;
-                        if (nt.conflictBtnSecondary.empty() && !name.empty()) {
-                            nt.conflictBtnSecondary = name;
-                        }
+                        if (!name.empty()) cancelBtnName = name;
                         btnIntCancel = std::move(el);
                     } else if (aid == L"eltItemTileContainer" || aid == L"eltInterruptPane") {
                         if (aid == L"eltItemTileContainer") {
@@ -1071,34 +1057,12 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                          (nt.hasRetryBtn && btnRetry && (btnSkip || btnIntCancel)));
                     if (mappedSimple) {
                         nt.conflictKind = nt.hasRetryBtn ? ConflictKind::FileInUseOrError : ConflictKind::ReplaceOrSkip;
-                        if (!nt.hasSecondaryBtn && btnIntCancel && nt.conflictBtnSecondary.empty()) {
-                            nt.conflictBtnSecondary = L"Cancel";
+                        if (!nt.hasSecondaryBtn && btnIntCancel) {
+                            nt.conflictBtnSecondary = !cancelBtnName.empty() ? cancelBtnName : L"Cancel";
                         }
                     } else {
                         nt.conflictKind = ConflictKind::NativeComplexFallback;
                         ctx->bridge->revealNativeForComplexConflict.store(true);
-                    }
-                }
-
-                // Silently expand native details once (locale-independent via ToggleState or name) so UIA exposes speed/ETA
-                if (!expandedOnce && modeBtn && !nt.isInterrupted) {
-                    ComPtr<IUIAutomationTogglePattern> tpat;
-                    ToggleState ts = ToggleState_Off;
-                    if (SUCCEEDED(modeBtn->GetCurrentPatternAs(
-                            UIA_TogglePatternId, kIID_IUIAutomationTogglePattern,
-                            reinterpret_cast<void**>(tpat.Put()))) &&
-                        tpat && SUCCEEDED(tpat->get_CurrentToggleState(&ts))) {
-                        if (ts == ToggleState_Off) {
-                            if (TryInvokeElem(modeBtn.Get(), true)) {
-                                expandedOnce = true;
-                            }
-                        } else {
-                            expandedOnce = true;
-                        }
-                    } else {
-                        if (TryInvokeElem(modeBtn.Get())) {
-                            expandedOnce = true;
-                        }
                     }
                 }
 
@@ -1111,9 +1075,6 @@ DWORD WINAPI UiaWorkerThreadProc(LPVOID param) {
                     if (btnIntCancel) TryInvokeElem(btnIntCancel.Get());
                     else if (cancelBtn) TryInvokeElem(cancelBtn.Get());
                     else PostMessageW(ctx->nativeHwnd, WM_CLOSE, 0, 0);
-                }
-                if (ctx->bridge->reqExpandNativeDetails.exchange(false) && modeBtn) {
-                    TryInvokeElem(modeBtn.Get(), true);
                 }
                 int act = ctx->bridge->reqConflictAction.exchange(0);
                 if (act == 1 && btnReplace) TryInvokeElem(btnReplace.Get());
@@ -1915,7 +1876,7 @@ private:
             }
         }
 
-        if (!m_isMinimized) {
+        if (!m_isMinimized && !m_revealedNativeConflict) {
             ComputeMetrics();
             RenderAndPresent();
         }
@@ -3444,7 +3405,8 @@ private:
                     m_reached100 = true;
                     m_reached100At = GetTickCount64();
                 }
-                if (m_bridge && m_bridge->revealNativeForComplexConflict.exchange(false)) {
+                bool wantReveal = m_bridge && m_bridge->revealNativeForComplexConflict.exchange(false);
+                if (wantReveal && !m_revealedNativeConflict) {
                     m_revealedNativeConflict = true;
                     if (m_rec) m_rec->revealedForConflict.store(true);
                     RestoreNativeWindowState(m_rec);
@@ -3467,6 +3429,13 @@ private:
                     m_bridge->SignalWake();
                 }
                 DetachNativeSession(m_rec);
+                if (m_revealedNativeConflict) {
+                    m_revealedNativeConflict = false;
+                    if (m_rec) m_rec->revealedForConflict.store(false);
+                    if (!m_canceling && (m_reached100 || m_visualProgress >= 0.95f || wParam == 1)) {
+                        ShowWindow(m_hwnd, SW_SHOW);
+                    }
+                }
                 if (m_canceling) {
                     m_cancelFixed = true;
                     m_cancelFixedAt = GetTickCount64();
@@ -3557,10 +3526,6 @@ private:
                     }
                 } else if (hz == HitZone::MoreDetailsBtn) {
                     m_detailsOpen = !m_detailsOpen;
-                    if (m_bridge && !m_nativeEnded) {
-                        m_bridge->reqExpandNativeDetails.store(true);
-                        m_bridge->SignalWake();
-                    }
                 } else if (hz == HitZone::CancelBtn && !m_canceling && !m_processComplete) {
                     m_cancelConfirmOpen = true;
                 } else if (hz == HitZone::ConfirmCancelNo) {
@@ -3656,18 +3621,12 @@ DWORD WINAPI OverlaySessionThreadProc(LPVOID param) {
     DialogOverlay overlay(arg->rec, snap);
     overlay.RunLoop();
 
-    HANDLE ownThread = nullptr;
     {
         std::lock_guard<std::mutex> lk(g_sessionsMutex);
         auto it = g_sessions.find(arg->rec->nativeHwnd);
         if (it != g_sessions.end() && it->second == arg->rec) {
             g_sessions.erase(it);
         }
-        ownThread = arg->rec->threadHandle;
-        arg->rec->threadHandle = nullptr;
-    }
-    if (ownThread) {
-        CloseHandle(ownThread);
     }
     return 0;
 }
@@ -3693,6 +3652,14 @@ void TryAttachOperationWindow(HWND hwnd) {
     if (g_unloading.load() || !IsTargetOperationStatusWindow(hwnd)) return;
 
     std::lock_guard<std::mutex> lk(g_sessionsMutex);
+    for (auto it = g_overlayThreads.begin(); it != g_overlayThreads.end();) {
+        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
+            CloseHandle(*it);
+            it = g_overlayThreads.erase(it);
+        } else {
+            ++it;
+        }
+    }
     if (g_sessions.find(hwnd) != g_sessions.end()) return;
 
     auto rec = std::make_shared<SessionRecord>();
@@ -3703,11 +3670,12 @@ void TryAttachOperationWindow(HWND hwnd) {
         std::shared_ptr<SessionRecord> rec;
     };
     auto* arg = new StartArg{rec};
-    rec->threadHandle = CreateThread(nullptr, 0, OverlaySessionThreadProc, arg, 0, &rec->threadId);
-    if (!rec->threadHandle) {
+    HANDLE th = CreateThread(nullptr, 0, OverlaySessionThreadProc, arg, 0, nullptr);
+    if (!th) {
         delete arg;
         return;
     }
+    g_overlayThreads.push_back(th);
     g_sessions.emplace(hwnd, std::move(rec));
 }
 
@@ -3791,6 +3759,45 @@ BOOL WINAPI Hook_ShowWindow(HWND hwnd, int nCmdShow) {
     return g_origShowWindow(hwnd, nCmdShow);
 }
 
+bool HandleEnthusiastModeRead(LPCWSTR lpValueName, LPDWORD lpType, PVOID pvData, LPDWORD pcbData, LSTATUS& outStatus) {
+    if (g_unloading.load() || !lpValueName || _wcsicmp(lpValueName, L"EnthusiastMode") != 0) {
+        return false;
+    }
+    if (lpType) *lpType = REG_DWORD;
+    if (!pvData) {
+        if (pcbData) *pcbData = sizeof(DWORD);
+        outStatus = ERROR_SUCCESS;
+        return true;
+    }
+    if (!pcbData || *pcbData < sizeof(DWORD)) {
+        if (pcbData) *pcbData = sizeof(DWORD);
+        outStatus = ERROR_MORE_DATA;
+        return true;
+    }
+    *reinterpret_cast<DWORD*>(pvData) = 1u;
+    *pcbData = sizeof(DWORD);
+    outStatus = ERROR_SUCCESS;
+    return true;
+}
+
+LSTATUS WINAPI Hook_RegQueryValueExW(HKEY hKey, LPCWSTR lpValueName, LPDWORD lpReserved,
+                                     LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData) {
+    LSTATUS st = ERROR_SUCCESS;
+    if (HandleEnthusiastModeRead(lpValueName, lpType, lpData, lpcbData, st)) {
+        return st;
+    }
+    return g_origRegQueryValueExW(hKey, lpValueName, lpReserved, lpType, lpData, lpcbData);
+}
+
+LONG WINAPI Hook_RegGetValueW(HKEY hKey, LPCWSTR lpSubKey, LPCWSTR lpValue,
+                              DWORD dwFlags, LPDWORD pdwType, PVOID pvData, LPDWORD pcbData) {
+    LSTATUS st = ERROR_SUCCESS;
+    if (HandleEnthusiastModeRead(lpValue, pdwType, pvData, pcbData, st)) {
+        return st;
+    }
+    return g_origRegGetValueW(hKey, lpSubKey, lpValue, dwFlags, pdwType, pvData, pcbData);
+}
+
 } // namespace
 
 // Windhawk Lifecycle Entrypoints
@@ -3800,6 +3807,17 @@ BOOL Wh_ModInit() {
 
     if (!WindhawkUtils::SetFunctionHook(ShowWindow, Hook_ShowWindow, &g_origShowWindow)) {
         return FALSE;
+    }
+
+    HMODULE hRegDll = GetModuleHandleW(L"kernelbase.dll");
+    if (!hRegDll) hRegDll = GetModuleHandleW(L"advapi32.dll");
+    if (hRegDll) {
+        if (auto pQuery = reinterpret_cast<RegQueryValueExW_t>(GetProcAddress(hRegDll, "RegQueryValueExW"))) {
+            WindhawkUtils::SetFunctionHook(pQuery, Hook_RegQueryValueExW, &g_origRegQueryValueExW);
+        }
+        if (auto pGet = reinterpret_cast<RegGetValueW_t>(GetProcAddress(hRegDll, "RegGetValueW"))) {
+            WindhawkUtils::SetFunctionHook(pGet, Hook_RegGetValueW, &g_origRegGetValueW);
+        }
     }
 
     HMODULE hMod = nullptr;
@@ -3846,20 +3864,14 @@ void Wh_ModUninit() {
     std::map<HWND, LONG_PTR> leftoverPreStyles;
     {
         std::lock_guard<std::mutex> lk(g_sessionsMutex);
-        auto takeThreadHandle = [&](const std::shared_ptr<SessionRecord>& rec) {
-            if (rec && rec->threadHandle) {
-                threadHandles.push_back(rec->threadHandle);
-                rec->threadHandle = nullptr;
-            }
-        };
         for (auto& kv : g_sessions) {
             active.push_back(kv.second);
-            takeThreadHandle(kv.second);
         }
         for (auto& kv : g_activeOverlays) {
             overlays.push_back(kv.first);
-            takeThreadHandle(kv.second);
         }
+        threadHandles = std::move(g_overlayThreads);
+        g_overlayThreads.clear();
         leftoverPreStyles = std::move(g_preSavedExStyles);
         g_preSavedExStyles.clear();
     }
