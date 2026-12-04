@@ -2,7 +2,7 @@
 // @id              notepad-pro
 // @name            Notepad Pro
 // @description     A collection of useful tweaks, tools, and upgrades for Windows 11 Notepad
-// @version         1.2.0
+// @version         1.3.0
 // @author          Armaninyow
 // @github          https://github.com/armaninyow
 // @include         notepad.exe
@@ -77,46 +77,129 @@ Keeps side panes, visuals, and editor elements responsive without manual refresh
 
 ![Notepad Pro](https://raw.githubusercontent.com/armaninyow/Remove-Context-Menu-Items/refs/heads/main/Don't%20Touch/NP4.png)
 
+## Status Bar
+
+Adds optional items to Notepad's status bar.
+
+- `Left group`: Find Matches follows your Find results, Selection reports lines and characters, and Last Action shows the latest activites.
+- `Right group`: Indent shows the indent step and Language the detected file type.
+- `Narrow windows`: Added items drop from the outer end first.
+
+## Shortcuts
+
+Line and selection shortcuts for everyday editing.
+
+- `Basic Editing`: Line deletion, insertion, moving, copying, commenting, selection, indentation, bracket matching, scrolling.
+- `Rich Languages Editing`: Block comments and trailing-whitespace trimming.
+- `Multi-cursor Editing`: Extra carets above, below, or at a Ctrl+Click, all receiving the same typing, Backspace, Delete and Enter.
+
+## Extras
+
+Miscellaneous quality-of-life toggles.
+
+- `Horizontal Scrolling`: Enables horizontal scrolling in the editor, Preview, and Unsaved Changes panes when Shift is held.
+- `Auto-close Pairs`: Types the matching closing character for (, [, {, ", and ', or surrounds selected text.
+- `Maximize on Open`: Maximizes Notepad windows on first open.
+
 Note: Very large files may cause slight delays, slower rendering, or higher memory usage when calculating line numbers, drawing the minimap, or running syntax highlighting.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- lineNumberSettings:
-  - HighlightStyle: none
-    $name: Current line highlight style
-    $description: Extra styling for the current line number.
-    $options:
-      - none: None
-      - underline: Underline
-      - bold: Bold
-      - both: Underline and bold
-  $name: Line-Number Settings
-- minimapSettings:
-  - MinimapOnlyWithScrollbar: false
-    $name: Only show the minimap when the vertical scrollbar appears
-    $description: When enabled, it shows only while the document is long enough to need a vertical scrollbar.
-  - ClickBehavior: line
-    $name: Minimap click behavior
-    $description: What happens when you click (not drag) the minimap. Dragging the slider always scrolls proportionally.
-    $options:
-      - line: Jump to the clicked line
-      - proportional: Jump to the same percentage of the file
-  $name: Minimap Settings
-- previewSettings:
-  - PaneOrder: minimap-preview
-    $name: Pane order
-    $description: Where the Minimap sits when the Preview pane is open.
-    $options:
-      - minimap-preview: Editor > Minimap > Preview
-      - preview-minimap: Editor > Preview > Minimap
-  $name: Preview Settings
-- unsavedSettings:
-  - SyncScroll: true
-    $name: Scroll with the editor
-    $description: Scrolls the pane along while the editor scrolls. When off, the pane stays where it is.
-  $name: Unsaved Changes Settings
+- Editor:
+  - AutoClosePairs: false
+    $name: Auto-close Pairs
+    $description: Types the matching closing character for (, [, {, ", and ', or surrounds selected text.
+  $name: Editor
+  $description: Editor behavior settings.
+- Shortcuts:
+  - Enabled: true
+    $name: Shortcuts
+    $description: Controls all Basic Editing, Rich Languages Editing and Multi-cursor Editing shortcuts.
+  - BasicEditing:
+    - DeleteLine: "Ctrl+Shift+K"
+      $name: Delete Line
+      $description: Removes the current line, or every selected line.
+    - CutLine: "Ctrl+X"
+      $name: Cut line (empty selection)
+      $description: Cuts the whole line when nothing is selected; normal cut handles selections.
+    - CopyLine: "Ctrl+C"
+      $name: Copy line (empty selection)
+      $description: Copies the whole line when nothing is selected; normal copy handles selections.
+    - InsertLineBelow: "Ctrl+Enter"
+      $name: Insert Line Below
+      $description: Adds an empty line under the current line and moves the caret to it.
+    - InsertLineAbove: "Ctrl+Shift+Enter"
+      $name: Insert Line Above
+      $description: Adds an empty line above the current line.
+    - MoveLineUp: "Alt+Up"
+      $name: Move Line Up
+      $description: Swaps the current line with the line above it.
+    - MoveLineDown: "Alt+Down"
+      $name: Move Line Down
+      $description: Swaps the current line with the line below it.
+    - CopyLineUp: "Shift+Alt+Up"
+      $name: Copy Line Up
+      $description: Duplicates the current line above itself.
+    - CopyLineDown: "Shift+Alt+Down"
+      $name: Copy Line Down
+      $description: Duplicates the current line below itself.
+    - ToggleLineComment: "Ctrl+/"
+      $name: Toggle Line Comment
+      $description: Adds or removes the line comment marker for the file type.
+    - SelectLine: "Ctrl+L"
+      $name: Select Line
+      $description: Selects the current line together with its line break.
+    - IndentLine: "Ctrl+]"
+      $name: Indent Line
+      $description: Adds four spaces to the start of every selected line.
+    - OutdentLine: "Ctrl+["
+      $name: Outdent Line
+      $description: Removes up to four spaces from the start of every selected line.
+    - JumpToBracket: "Ctrl+Shift+\\"
+      $name: Jump to Matching Bracket
+      $description: Moves the caret to the bracket that matches the one at the caret.
+    - ScrollLineUp: "Ctrl+Up"
+      $name: Scroll Line Up
+      $description: Scrolls the view up by one line without moving the caret.
+    - ScrollLineDown: "Ctrl+Down"
+      $name: Scroll Line Down
+      $description: Scrolls the view down by one line without moving the caret.
+    - GoToLineStart: "Home"
+      $name: Go to Beginning of Line
+      $description: Moves the caret to the start of the current line.
+    - GoToLineEnd: "End"
+      $name: Go to End of Line
+      $description: Moves the caret to the end of the current line.
+    $name: Basic Editing
+    $description: Shortcuts that act on the current line or on the selection.
+  - RichLanguagesEditing:
+    - ToggleBlockComment: "Shift+Alt+A"
+      $name: Toggle Block Comment
+      $description: Wraps the selection in a block comment, or removes the markers.
+    - TrimTrailingWhitespace: "Ctrl+K"
+      $name: Trim Trailing Whitespace
+      $description: Removes trailing spaces and tabs from the selection or the whole file.
+    $name: Rich Languages Editing
+    $description: Shortcuts that follow the detected file type.
+  - MultiCursorEditing:
+    - InsertCursorAbove: "Ctrl+Alt+Up"
+      $name: Insert Cursor Above
+      $description: Adds a caret on the line above, at the same column.
+    - InsertCursorBelow: "Ctrl+Alt+Down"
+      $name: Insert Cursor Below
+      $description: Adds a caret on the line below, at the same column.
+    - InsertCursorAtClick: false
+      $name: Insert Cursor at Click
+      $description: Ctrl+Click adds a caret at the clicked position, or removes one that is already there.
+    $name: Multi-cursor Editing
+    $description: Extra carets that all receive the same typing and edits.
+  $name: Shortcuts
+  $description: >-
+    Leave a shortcut empty to turn it off.
+
+    Use Ctrl, Shift, Alt or Win with a key, and separate two-step shortcuts such as Ctrl+K Ctrl+X with a space.
 */
 // ==/WindhawkModSettings==
 
@@ -173,16 +256,20 @@ constexpr WCHAR kGutterClass[] = L"WhNotepadProGutter";
 constexpr WCHAR kMinimapClass[] = L"WhNotepadProMinimap";
 constexpr WCHAR kPropEditor[] = L"WhNotepadPro.Editor";
 constexpr WCHAR kPropTop[] = L"WhNotepadPro.Top";
+constexpr WCHAR kPropNewTop[] = L"WhNotepadPro.NewTop";
 constexpr UINT_PTR kEditSubclassId = 0x4E505245;
 constexpr UINT_PTR kTopSubclassId = 0x4E505254;
 constexpr UINT_PTR kPvRichSubclassId = 0x4E505256;  // [keep] preview rich edit subclass
 constexpr UINT kSysCmdId = 0xA1F0;
 constexpr UINT_PTR kTickTimer = 1;
+static constexpr UINT_PTR kMcTimer = 0x4D01;
 constexpr UINT kTickFastMs = 16;
 constexpr UINT kTickSlowMs = 250;
 constexpr ULONGLONG kTickGraceMs = 300;
 constexpr ULONGLONG kTickStartMs = 1000;
 constexpr WCHAR kMenuText[] = L"Line Numbers";
+constexpr UINT kSysCmdSyntaxId = 0xA1B0;
+constexpr WCHAR kMenuTextSyntax[] = L"Syntax Highlighting";
 constexpr UINT kSysCmdMinimapId = 0xA1E0;
 constexpr WCHAR kMenuTextMinimap[] = L"Minimap";
 constexpr WCHAR kPreviewClass[] = L"WhNotepadProPreview";
@@ -192,6 +279,22 @@ constexpr WCHAR kDiffClass[] = L"WhNotepadProDiff";
 constexpr WCHAR kDiffMmClass[] = L"WhNotepadProDiffMinimap";
 constexpr UINT kSysCmdDiffId = 0xA1C0;
 constexpr WCHAR kMenuTextDiff[] = L"Unsaved Changes";
+constexpr UINT kSysCmdIndentId = 0xA200;
+constexpr UINT kSysCmdMarkersId = 0xA210;
+constexpr UINT kSysCmdHlNoneId = 0xA220;
+constexpr UINT kSysCmdHlUnderlineId = 0xA230;
+constexpr UINT kSysCmdHlBoldId = 0xA240;
+constexpr UINT kSysCmdHlBothId = 0xA250;
+constexpr UINT kSysCmdMmBarId = 0xA260;
+constexpr UINT kSysCmdMmLineId = 0xA270;
+constexpr UINT kSysCmdMmPercentId = 0xA280;
+constexpr UINT kSysCmdPaneMmId = 0xA290;
+constexpr UINT kSysCmdPanePvId = 0xA2A0;
+constexpr UINT kSysCmdDfFollowId = 0xA2B0;
+constexpr UINT kSysCmdDfOnlyId = 0xA2C0;
+constexpr UINT kSysCmdSbId = 0xA300;
+constexpr UINT kSysCmdHScrollId = 0xA400;
+constexpr UINT kSysCmdMaximizeId = 0xA410;
 
 constexpr ULONGLONG kDfSettleMs = 500;
 
@@ -230,8 +333,34 @@ std::atomic<bool> g_mmOnlyScroll{false};
 std::atomic<bool> g_mmClickLine{true};
 std::atomic<bool> g_mmBeforePreview{true};
 std::atomic<bool> g_dfFollow{true};
+std::atomic<bool> g_dfDiffOnly{false};
+std::atomic<bool> g_hScroll{true};
+std::atomic<bool> g_autoPairs{false};
+std::atomic<bool> g_scEnabled{true};
+std::atomic<bool> g_mcClick{false};
+std::atomic<bool> g_maximizeOnOpen{false};
 std::atomic<int> g_themeEpoch{0};
 std::atomic<int> g_highlightStyle{0};
+std::atomic<bool> g_indentEnabled{true};
+std::atomic<bool> g_markersEnabled{true};
+constexpr int kSbLineColumn = 1;
+constexpr int kSbCharacters = 2;
+constexpr int kSbFormatting = 4;
+constexpr int kSbZoom = 8;
+constexpr int kSbEol = 16;
+constexpr int kSbEncoding = 32;
+constexpr int kSbUnsavedChanges = 64;
+constexpr int kSbAll = 127;
+constexpr int kSbProFind = 1;
+constexpr int kSbProSelection = 2;
+constexpr int kSbProActivity = 4;
+constexpr int kSbProIndent = 8;
+constexpr int kSbProLanguage = 16;
+constexpr int kSbProAll = 31;
+std::atomic<int> g_sbShown{kSbAll};
+std::atomic<int> g_sbPro{0};
+std::atomic<bool> g_syntaxEnabled{true};
+std::atomic<int> g_syntaxEpoch{0};
 std::atomic<bool> g_unloading{false};
 UINT g_runMsg = 0;
 UINT g_xamlMsg = 0;
@@ -323,6 +452,7 @@ struct DfRow {
     size_t off = 0;
     bool base = false;
     int lrow = 0;
+    int num = 0;
     bool cont = false;
 };
 
@@ -339,13 +469,16 @@ struct DfData {
     int added = 0, removed = 0;
     int msg = 0;
     int maxCols = 0;
+    int maxW = 0;
     int top = 0, xOff = 0;
     int wheel = 0, hwheel = 0;
-    int rowH = 0, charW = 0, gutW = 0;
+    int rowH = 0, charW = 0, gutW = 0, numW = 0;
     int page = 1;
     int yOff = 0;
     int syncLine = -1;
     int syncY = INT_MIN;
+    int syncX = INT_MIN;
+    bool xManual = false;
     std::vector<uint8_t> curCls;
 };
 
@@ -403,6 +536,8 @@ struct EditorCtx {
     bool shown = false;
     int lang = -2;
     int synTick = 0;
+    int synEpochSeen = -1;
+    int dfModeSeen = -1;
     bool docStale = true;
     std::wstring docText;
     std::vector<uint8_t> cls;
@@ -424,6 +559,11 @@ struct EditorCtx {
     bool wrapOn = false;
     int sbSetW = 0;
 
+    int hMaxX = -1;
+    int hMaxW = 0;
+    LONG hMaxLen = -1;
+    ULONGLONG hMaxAt = 0;
+
     HWND minimap = nullptr;
     bool mmActive = false;
     int mmW = 0;
@@ -443,6 +583,13 @@ struct EditorCtx {
     MmSig mmSig;
     bool inMsg = false;
     int settle = 0;
+    std::vector<LONG> mc;
+    std::vector<RECT> mcRects;
+    HWND mcWnd = nullptr;
+    UINT mcBlinkMs = 0;
+    bool mcBlinkOn = true;
+    ULONGLONG mcBlinkAt = 0;
+    bool mcCaretHidden = false;
 
     bool numsShown = true;
     bool mkOn = false;
@@ -522,15 +669,37 @@ struct EditorCtx {
     int pvFontPx = 0;
     WCHAR pvFace[LF_FACESIZE] = {};
     PvData pv;
+
+    std::wstring actText, indentText, langText, matchText;
+    ULONGLONG actUntil = 0, undoAt = 0;
+    bool wasDirty = false;
+    bool cleanKnown = false;
+    uint64_t cleanHash = 0;
+    LONG cleanLen = -1;
+    bool selUser = false, sbMatch = false;
+    ULONGLONG selProgUntil = 0;
+    unsigned indentRev = ~0u, matchRev = ~0u;
+    DWORD matchS = 0, matchE = 0;
+    DWORD selSeenS = 0, selSeenE = 0;
+    int langTextFor = -3;
+    int scPend = -1;
+    ULONGLONG scPendUntil = 0;
+    ULONGLONG scSwallow = 0;
 };
 
 struct TopCtx {
     HWND hwnd = nullptr;
     bool iconic = false;
+    HMENU hl = nullptr, click = nullptr, panes = nullptr, status = nullptr;
+    HMENU sc = nullptr;
+    HMENU scCat[2] = {};
 };
 
 std::vector<EditorCtx*> g_editors;
 std::vector<TopCtx*> g_tops;
+
+static HHOOK g_kbHook = nullptr;
+static HHOOK g_mouseHook = nullptr;
 
 struct RunParam {
     void (*proc)(void*);
@@ -620,10 +789,6 @@ static bool PosFromChar(HWND edit, LONG idx, POINT* out) {
     out->x = (short)LOWORD(r);
     out->y = (short)HIWORD(r);
     return true;
-}
-
-static bool IsBreakChar(WCHAR ch) {
-    return ch == L'\r' || ch == L'\n' || ch == 0x2029;
 }
 
 static bool RowStartsParagraphByGap(HWND edit, LONG v, LONG idx) {
@@ -949,23 +1114,15 @@ static void BuildSet(std::unordered_set<std::wstring_view>& s, const WCHAR* list
 static std::vector<LangCfg> BuildLangs() {
     std::vector<LangCfg> v;
     v.push_back({L"c h cpp cc cxx c++ hpp hh hxx h++ ino cu cuh", fCpp});
-
     v.push_back({L"java", fJava});
-
     v.push_back({L"cs csx", fCSharp});
-
     v.push_back({L"js jsx mjs cjs", fJs});
-
     v.push_back({L"ts tsx mts cts", fTs});
-
     v.push_back({L"py pyw pyi", fPython});
-
     v.push_back({L"json jsonc", fJson});
-
     v.push_back({L"xml xaml svg xsl xslt xsd wsdl rss opml plist csproj vbproj fsproj vcxproj "
                  L"props targets resx nuspec config drawio",
                  fXml});
-
     v.push_back({L"css", fCss});
     return v;
 }
@@ -4236,6 +4393,817 @@ static int DetectLang(HWND edit) {
     return -1;
 }
 
+// Shortcuts
+
+enum ScCat { scCatBasic, scCatRich, scCatMulti, scCatCount };
+
+static const WCHAR* const kScCatNames[scCatCount] = {L"Basic Editing", L"Rich Languages Editing",
+                                                     L"Multi-cursor Editing"};
+
+static const WCHAR* const kScCatKeys[scCatCount] = {L"Shortcuts.BasicEditing",
+                                                    L"Shortcuts.RichLanguagesEditing",
+                                                    L"Shortcuts.MultiCursorEditing"};
+
+static const WCHAR* const kScCatLegacy[scCatCount] = {L"BasicEditing", L"RichLanguagesEditing", L""};
+
+enum ScCmd {
+    scDeleteLine,
+    scCutLine,
+    scCopyLine,
+    scInsertBelow,
+    scInsertAbove,
+    scMoveUp,
+    scMoveDown,
+    scCopyUp,
+    scCopyDown,
+    scToggleLineComment,
+    scToggleBlockComment,
+    scSelectLine,
+    scIndent,
+    scOutdent,
+    scJumpBracket,
+    scScrollUp,
+    scScrollDown,
+    scGoToLineStart,
+    scGoToLineEnd,
+    scTrim,
+    scCursorAbove,
+    scCursorBelow,
+    scCount
+};
+
+struct ScEntry {
+    ScCmd cmd;
+    PCWSTR key;
+    PCWSTR name;
+    int cat;
+};
+
+static const ScEntry kScEntries[] = {
+    {scDeleteLine, L"DeleteLine", L"Delete Line", scCatBasic},
+    {scCutLine, L"CutLine", L"Cut line (empty selection)", scCatBasic},
+    {scCopyLine, L"CopyLine", L"Copy line (empty selection)", scCatBasic},
+    {scInsertBelow, L"InsertLineBelow", L"Insert Line Below", scCatBasic},
+    {scInsertAbove, L"InsertLineAbove", L"Insert Line Above", scCatBasic},
+    {scMoveUp, L"MoveLineUp", L"Move Line Up", scCatBasic},
+    {scMoveDown, L"MoveLineDown", L"Move Line Down", scCatBasic},
+    {scCopyUp, L"CopyLineUp", L"Copy Line Up", scCatBasic},
+    {scCopyDown, L"CopyLineDown", L"Copy Line Down", scCatBasic},
+    {scToggleLineComment, L"ToggleLineComment", L"Toggle Line Comment", scCatBasic},
+    {scSelectLine, L"SelectLine", L"Select Line", scCatBasic},
+    {scIndent, L"IndentLine", L"Indent Line", scCatBasic},
+    {scOutdent, L"OutdentLine", L"Outdent Line", scCatBasic},
+    {scJumpBracket, L"JumpToBracket", L"Jump to Matching Bracket", scCatBasic},
+    {scScrollUp, L"ScrollLineUp", L"Scroll Line Up", scCatBasic},
+    {scScrollDown, L"ScrollLineDown", L"Scroll Line Down", scCatBasic},
+    {scGoToLineStart, L"GoToLineStart", L"Go to Beginning of Line", scCatBasic},
+    {scGoToLineEnd, L"GoToLineEnd", L"Go to End of Line", scCatBasic},
+    {scToggleBlockComment, L"ToggleBlockComment", L"Toggle Block Comment", scCatRich},
+    {scTrim, L"TrimTrailingWhitespace", L"Trim Trailing Whitespace", scCatRich},
+    {scCursorAbove, L"InsertCursorAbove", L"Insert Cursor Above", scCatMulti},
+    {scCursorBelow, L"InsertCursorBelow", L"Insert Cursor Below", scCatMulti},
+};
+
+static_assert((int)(sizeof(kScEntries) / sizeof(kScEntries[0])) == (int)scCount,
+              "shortcut table out of sync with ScCmd");
+
+constexpr UINT kScCtrl = 1;
+constexpr UINT kScShift = 2;
+constexpr UINT kScAlt = 4;
+constexpr UINT kScWin = 8;
+constexpr size_t kScMaxChars = 8000000;
+
+struct ScStroke {
+    UINT mods = 0;
+    UINT vk = 0;
+    bool ok = false;
+};
+
+struct ScBind {
+    ScStroke a;
+    ScStroke b;
+};
+
+static std::mutex g_scMutex;
+static ScBind g_scBind[scCount];
+static std::wstring g_scText[scCount];
+
+static std::wstring ScLower(std::wstring_view s) {
+    std::wstring r(s);
+    for (WCHAR& c : r) c = (WCHAR)towlower(c);
+    return r;
+}
+
+static bool ScModifier(const std::wstring& w, UINT& mods) {
+    if (w == L"ctrl" || w == L"control") {
+        mods |= kScCtrl;
+    } else if (w == L"shift") {
+        mods |= kScShift;
+    } else if (w == L"alt") {
+        mods |= kScAlt;
+    } else if (w == L"win" || w == L"windows") {
+        mods |= kScWin;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+static UINT ScVk(const std::wstring& w) {
+    if (w.size() == 1) {
+        const WCHAR c = w[0];
+        if (c >= L'a' && c <= L'z') return (UINT)(c - L'a' + L'A');
+        if ((c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9')) return (UINT)c;
+        if (c == L'/') return VK_OEM_2;
+        if (c == L'\\') return VK_OEM_5;
+        if (c == L'[') return VK_OEM_4;
+        if (c == L']') return VK_OEM_6;
+        if (c == L'=' || c == L'+') return VK_OEM_PLUS;
+        if (c == L'-') return VK_OEM_MINUS;
+        if (c == L',') return VK_OEM_COMMA;
+        if (c == L'.') return VK_OEM_PERIOD;
+        if (c == L';') return VK_OEM_1;
+        if (c == L'\'') return VK_OEM_7;
+        if (c == L'`') return VK_OEM_3;
+        return 0;
+    }
+    if (w.find_first_not_of(L'\\') == std::wstring::npos) return VK_OEM_5;
+    struct ScName {
+        PCWSTR name;
+        UINT vk;
+    };
+    static const ScName names[] = {
+        {L"space", VK_SPACE},        {L"tab", VK_TAB},           {L"enter", VK_RETURN},
+        {L"return", VK_RETURN},      {L"backspace", VK_BACK},    {L"back", VK_BACK},
+        {L"delete", VK_DELETE},      {L"del", VK_DELETE},        {L"insert", VK_INSERT},
+        {L"ins", VK_INSERT},         {L"escape", VK_ESCAPE},     {L"esc", VK_ESCAPE},
+        {L"up", VK_UP},              {L"down", VK_DOWN},         {L"left", VK_LEFT},
+        {L"right", VK_RIGHT},        {L"home", VK_HOME},         {L"end", VK_END},
+        {L"pageup", VK_PRIOR},       {L"pagedown", VK_NEXT},     {L"numpad0", VK_NUMPAD0},
+        {L"numpad1", VK_NUMPAD1},    {L"numpad2", VK_NUMPAD2},   {L"numpad3", VK_NUMPAD3},
+        {L"numpad4", VK_NUMPAD4},    {L"numpad5", VK_NUMPAD5},   {L"numpad6", VK_NUMPAD6},
+        {L"numpad7", VK_NUMPAD7},    {L"numpad8", VK_NUMPAD8},   {L"numpad9", VK_NUMPAD9},
+        {L"numpadmultiply", VK_MULTIPLY}, {L"numpadadd", VK_ADD}, {L"numpadsubtract", VK_SUBTRACT},
+        {L"numpaddivide", VK_DIVIDE}, {L"numpaddecimal", VK_DECIMAL},
+    };
+    for (const ScName& n : names) {
+        if (w == n.name) return n.vk;
+    }
+    if (w.size() >= 2 && w.size() <= 3 && w[0] == L'f') {
+        int n = 0;
+        for (size_t i = 1; i < w.size(); i++) {
+            if (w[i] < L'0' || w[i] > L'9') return 0;
+            n = n * 10 + (w[i] - L'0');
+        }
+        if (n >= 1 && n <= 24) return VK_F1 + (UINT)(n - 1);
+    }
+    return 0;
+}
+
+static bool ScParseStroke(const std::wstring& s, ScStroke& out) {
+    out = {};
+    std::vector<std::wstring> parts;
+    size_t i = 0;
+    while (true) {
+        size_t j = s.find(L'+', i);
+        if (j == std::wstring::npos) j = s.size();
+        parts.push_back(ScLower(std::wstring_view(s).substr(i, j - i)));
+        if (j >= s.size()) break;
+        i = j + 1;
+    }
+    if (parts.size() < 2) return false;
+    const UINT vk = ScVk(parts.back());
+    if (!vk) return false;
+    UINT mods = 0;
+    for (size_t k = 0; k + 1 < parts.size(); k++) {
+        if (!ScModifier(parts[k], mods)) return false;
+    }
+    if (!mods) return false;
+    out.mods = mods;
+    out.vk = vk;
+    out.ok = true;
+    return true;
+}
+
+static ScBind ScParse(const std::wstring& text) {
+    ScBind b;
+    std::vector<std::wstring> strokes;
+    size_t p = 0;
+    while (p < text.size()) {
+        while (p < text.size() && iswspace(text[p])) p++;
+        size_t q = p;
+        while (q < text.size() && !iswspace(text[q])) q++;
+        if (q > p) strokes.push_back(text.substr(p, q - p));
+        p = q;
+    }
+    if (strokes.empty() || strokes.size() > 2) return b;
+    if (!ScParseStroke(strokes[0], b.a)) return ScBind{};
+    if (strokes.size() == 2 && !ScParseStroke(strokes[1], b.b)) return ScBind{};
+    return b;
+}
+
+static bool SettingOn(PCWSTR name, bool def) {
+    PCWSTR v = Wh_GetStringSetting(name);
+    bool on = def;
+    if (v && v[0]) on = v[0] != L'0';
+    if (v) Wh_FreeStringSetting(v);
+    return on;
+}
+
+static void LoadShortcuts() {
+    g_scEnabled = SettingOn(L"Shortcuts.Enabled", true);
+    ScBind binds[scCount];
+    std::wstring texts[scCount];
+    for (const ScEntry& e : kScEntries) {
+        std::wstring candidates[3];
+        candidates[0] = std::wstring(kScCatKeys[e.cat]) + L"." + e.key;
+        candidates[1] = kScCatLegacy[e.cat][0] ? std::wstring(kScCatLegacy[e.cat]) + L"." + e.key
+                                               : std::wstring();
+        candidates[2] = std::wstring(L"Shortcuts.") + e.key;
+        std::wstring path;
+        for (int ci = 0; ci < 3; ci++) {
+            if (candidates[ci].empty()) continue;
+            PCWSTR v = Wh_GetStringSetting(candidates[ci].c_str());
+            if (v && v[0]) { path = candidates[ci]; Wh_FreeStringSetting(v); break; }
+            if (v) Wh_FreeStringSetting(v);
+        }
+        if (path.empty()) path = candidates[0];
+        PCWSTR v = Wh_GetStringSetting(path.c_str());
+        std::wstring t = v ? v : L"";
+        if (v) Wh_FreeStringSetting(v);
+        binds[e.cmd] = ScParse(t);
+        texts[e.cmd] = std::move(t);
+    }
+    std::lock_guard<std::mutex> lk(g_scMutex);
+    for (int i = 0; i < scCount; i++) {
+        g_scBind[i] = binds[i];
+        g_scText[i] = std::move(texts[i]);
+    }
+}
+
+struct ScDoc {
+    std::wstring t;
+    size_t s = 0;
+    size_t e = 0;
+};
+
+struct ScBlock {
+    size_t start = 0;
+    size_t end = 0;
+    size_t cont = 0;
+};
+
+struct ScSpan {
+    size_t start;
+    size_t end;
+};
+
+struct ScMap {
+    size_t start;
+    size_t end;
+    size_t newStart;
+    size_t pivot;
+    long long delta;
+};
+
+static bool ScReadDoc(HWND h, ScDoc& d) {
+    const LONG len = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+    if (len < 0 || (size_t)len > kScMaxChars) return false;
+    std::wstring text((size_t)len + 1, L'\0');
+    GETTEXTEX gt{};
+    gt.cb = (DWORD)(((size_t)len + 1) * sizeof(WCHAR));
+    gt.flags = GT_DEFAULT;
+    gt.codepage = 1200;
+    const LRESULT got = SendMessageW(h, EM_GETTEXTEX, (WPARAM)&gt, (LPARAM)&text[0]);
+    if (got < 0) return false;
+    text.resize((size_t)got);
+    CollapseBreaks(text);
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    LONG s = cr.cpMin;
+    LONG e = cr.cpMax;
+    if (s < 0) s = 0;
+    if (e < 0) e = 0;
+    if (s > e) std::swap(s, e);
+    d.t = std::move(text);
+    d.s = std::min((size_t)s, d.t.size());
+    d.e = std::min((size_t)e, d.t.size());
+    return true;
+}
+
+static size_t ScLineStart(const std::wstring& t, size_t p) {
+    if (p > t.size()) p = t.size();
+    while (p > 0 && t[p - 1] != L'\r') p--;
+    return p;
+}
+
+static size_t ScLineEnd(const std::wstring& t, size_t p) {
+    if (p > t.size()) p = t.size();
+    const size_t i = t.find(L'\r', p);
+    return i == std::wstring::npos ? t.size() : i;
+}
+
+static ScBlock ScBlockOf(const std::wstring& t, size_t s, size_t e) {
+    ScBlock b;
+    b.start = ScLineStart(t, s);
+    size_t last = e > s ? e - 1 : s;
+    if (last < b.start) last = b.start;
+    b.end = ScLineEnd(t, last);
+    if (b.end < b.start) b.end = b.start;
+    b.cont = b.end < t.size() ? b.end + 1 : b.end;
+    return b;
+}
+
+static std::vector<ScSpan> ScLines(const std::wstring& t, const ScBlock& b) {
+    std::vector<ScSpan> v;
+    size_t p = b.start;
+    while (true) {
+        const size_t le = ScLineEnd(t, p);
+        v.push_back({p, le});
+        if (le >= b.end) break;
+        p = le + 1;
+    }
+    return v;
+}
+
+static size_t ScMapOff(const std::vector<ScMap>& m, size_t off) {
+    if (m.empty()) return off;
+    for (const ScMap& x : m) {
+        if (off < x.start) return x.newStart;
+        if (off <= x.end) {
+            size_t r = x.newStart + (off - x.start);
+            if (off > x.pivot) r = (size_t)std::max<long long>(0, (long long)r + x.delta);
+            return r;
+        }
+    }
+    const ScMap& x = m.back();
+    return (size_t)std::max<long long>(0, (long long)(x.newStart + (off - x.start)) + x.delta);
+}
+
+static void ScReplace(HWND h, size_t start, size_t end, const std::wstring& text, size_t selS,
+                      size_t selE) {
+    CHARRANGE cr{(LONG)start, (LONG)end};
+    SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+    SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)text.c_str());
+    cr.cpMin = (LONG)selS;
+    cr.cpMax = (LONG)selE;
+    SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+    SendMessageW(h, EM_SCROLLCARET, 0, 0);
+}
+
+static std::wstring ScClipText(const std::wstring& s) {
+    std::wstring out;
+    out.reserve(s.size() * 2);
+    for (WCHAR ch : s) {
+        if (ch == L'\r') out += L"\r\n";
+        else out += ch;
+    }
+    return out;
+}
+
+static bool ScSetClipboard(HWND owner, const std::wstring& text) {
+    if (!OpenClipboard(owner)) {
+        if (!OpenClipboard(nullptr)) return false;
+    }
+    EmptyClipboard();
+    const size_t bytes = (text.size() + 1) * sizeof(WCHAR);
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!mem) {
+        CloseClipboard();
+        return false;
+    }
+    void* p = GlobalLock(mem);
+    if (p) {
+        memcpy(p, text.c_str(), bytes);
+        GlobalUnlock(mem);
+    }
+    if (!SetClipboardData(CF_UNICODETEXT, mem)) {
+        GlobalFree(mem);
+        CloseClipboard();
+        return false;
+    }
+    CloseClipboard();
+    return true;
+}
+
+static void ScCommentTokens(HWND h, const WCHAR*& line, const WCHAR*& open, const WCHAR*& close) {
+    line = L"//";
+    open = L"/*";
+    close = L"*/";
+    const int lang = DetectLang(h);
+    if (lang < 0 || (size_t)lang >= Langs().size()) return;
+    const int f = Langs()[(size_t)lang].flags;
+    if (f & fPython) {
+        line = L"#";
+        open = L"\"\"\"";
+        close = L"\"\"\"";
+    } else if (f & fXml) {
+        line = nullptr;
+        open = L"<!--";
+        close = L"-->";
+    } else if (f & fCss) {
+        line = nullptr;
+    }
+}
+
+static bool ScBracket(WCHAR c, WCHAR& mate, int& dir) {
+    if (c == L'(') {
+        mate = L')';
+        dir = 1;
+    } else if (c == L')') {
+        mate = L'(';
+        dir = -1;
+    } else if (c == L'[') {
+        mate = L']';
+        dir = 1;
+    } else if (c == L']') {
+        mate = L'[';
+        dir = -1;
+    } else if (c == L'{') {
+        mate = L'}';
+        dir = 1;
+    } else if (c == L'}') {
+        mate = L'{';
+        dir = -1;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+static void ScJumpBracket(HWND h, const ScDoc& d) {
+    const std::wstring& t = d.t;
+    size_t p = d.s;
+    WCHAR ch = 0, mate = 0;
+    int dir = 0;
+    if (p < t.size() && ScBracket(t[p], mate, dir)) {
+        ch = t[p];
+    } else if (p > 0 && ScBracket(t[p - 1], mate, dir)) {
+        ch = t[p - 1];
+        p--;
+    } else {
+        return;
+    }
+    constexpr size_t kMax = 1000000;
+    size_t steps = 0;
+    int depth = 0;
+    if (dir > 0) {
+        for (size_t i = p; i < t.size() && steps < kMax; i++, steps++) {
+            if (t[i] == ch) {
+                depth++;
+            } else if (t[i] == mate && --depth == 0) {
+                CHARRANGE cr{(LONG)i, (LONG)i};
+                SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+                SendMessageW(h, EM_SCROLLCARET, 0, 0);
+                return;
+            }
+        }
+        return;
+    }
+    for (size_t i = p + 1; i-- > 0 && steps < kMax; steps++) {
+        if (t[i] == ch) {
+            depth++;
+        } else if (t[i] == mate && --depth == 0) {
+            CHARRANGE cr{(LONG)i, (LONG)i};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            return;
+        }
+    }
+}
+
+static bool MultiCaretAdd(EditorCtx* c, int dir);
+static void MultiCaretClear(EditorCtx* c);
+
+static void ScRun(EditorCtx* c, int cmd) {
+    c->selProgUntil = GetTickCount64() + 500;
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return;
+    for (const ScEntry& e : kScEntries) {
+        if (e.cmd == cmd) {
+            c->actText = std::wstring(L"Shortcut: ") + e.name;
+            c->actUntil = GetTickCount64() + 4000;
+            break;
+        }
+    }
+    if (cmd == scScrollUp || cmd == scScrollDown) {
+        SendMessageW(h, EM_LINESCROLL, 0, cmd == scScrollUp ? -1 : 1);
+        return;
+    }
+    if (cmd == scCursorAbove || cmd == scCursorBelow) {
+        MultiCaretAdd(c, cmd == scCursorAbove ? -1 : 1);
+        return;
+    }
+    ScDoc d;
+    if (!ScReadDoc(h, d)) return;
+    const std::wstring& t = d.t;
+    const size_t s = d.s;
+    const size_t e = d.e;
+    const ScBlock b = ScBlockOf(t, s, e);
+    switch (cmd) {
+        case scDeleteLine: {
+            if (b.cont > b.start) {
+                ScReplace(h, b.start, b.cont, L"", b.start, b.start);
+            } else if (b.start > 0) {
+                ScReplace(h, b.start - 1, b.end, L"", b.start - 1, b.start - 1);
+            }
+            return;
+        }
+        case scCutLine: {
+            if (b.cont > b.start) {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.cont - b.start)));
+                ScReplace(h, b.start, b.cont, L"", b.start, b.start);
+            } else if (b.start > 0) {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.end - b.start)));
+                ScReplace(h, b.start - 1, b.end, L"", b.start - 1, b.start - 1);
+            } else {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.end - b.start)));
+                ScReplace(h, b.start, b.end, L"", b.start, b.start);
+            }
+            return;
+        }
+        case scCopyLine: {
+            if (b.cont > b.start) {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.cont - b.start)));
+            } else {
+                ScSetClipboard(h, ScClipText(t.substr(b.start, b.end - b.start)));
+            }
+            return;
+        }
+        case scInsertBelow: {
+            const size_t at = ScLineEnd(t, s);
+            ScReplace(h, at, at, L"\r", at + 1, at + 1);
+            return;
+        }
+        case scInsertAbove: {
+            const size_t at = ScLineStart(t, s);
+            ScReplace(h, at, at, L"\r", at, at);
+            return;
+        }
+        case scMoveUp: {
+            if (b.start == 0) return;
+            const size_t ps = ScLineStart(t, b.start - 1);
+            std::wstring cur = t.substr(b.start, b.end - b.start);
+            std::wstring prev = t.substr(ps, b.start - ps);
+            if (!prev.empty() && prev.back() == L'\r') prev.pop_back();
+            std::wstring nw = cur + L"\r" + prev;
+            if (b.cont > b.end) nw += L'\r';
+            const long long shift = (long long)(b.start - ps);
+            ScReplace(h, ps, b.cont, nw, (size_t)((long long)s - shift),
+                      (size_t)((long long)e - shift));
+            return;
+        }
+        case scMoveDown: {
+            if (b.cont >= t.size()) return;
+            const size_t ne = ScLineEnd(t, b.cont);
+            std::wstring cur = t.substr(b.start, b.end - b.start);
+            std::wstring next = t.substr(b.cont, ne - b.cont);
+            std::wstring nw = next + L"\r" + cur;
+            if (ne < t.size()) nw += L'\r';
+            const long long shift = (long long)next.size() + 1;
+            ScReplace(h, b.start, ne < t.size() ? ne + 1 : ne, nw, s + (size_t)shift,
+                      e + (size_t)shift);
+            return;
+        }
+        case scCopyUp: {
+            std::wstring blk = t.substr(b.start, b.cont - b.start);
+            if (blk.empty()) return;
+            if (b.cont == b.end) blk += L'\r';
+            ScReplace(h, b.start, b.start, blk, s + blk.size(), e + blk.size());
+            return;
+        }
+        case scCopyDown: {
+            std::wstring blk = t.substr(b.start, b.cont - b.start);
+            if (blk.empty()) return;
+            if (b.cont == b.end) blk = L"\r" + blk;
+            ScReplace(h, b.cont, b.cont, blk, s, e);
+            return;
+        }
+        case scSelectLine: {
+            const size_t ls = ScLineStart(t, s);
+            const size_t lastOff = e > s ? e - 1 : s;
+            const size_t le = ScLineEnd(t, lastOff);
+            const size_t end = le < t.size() ? le + 1 : le;
+            CHARRANGE cr{(LONG)ls, (LONG)end};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            return;
+        }
+        case scGoToLineStart: {
+            MultiCaretClear(c);
+            const size_t pos = ScLineStart(d.t, d.s);
+            CHARRANGE cr{(LONG)pos, (LONG)pos};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            return;
+        }
+        case scGoToLineEnd: {
+            MultiCaretClear(c);
+            const size_t pos = ScLineEnd(d.t, d.s);
+            CHARRANGE cr{(LONG)pos, (LONG)pos};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr);
+            SendMessageW(h, EM_SCROLLCARET, 0, 0);
+            return;
+        }
+        case scJumpBracket:
+            ScJumpBracket(h, d);
+            return;
+        case scIndent:
+        case scOutdent: {
+            const std::vector<ScSpan> lines = ScLines(t, b);
+            std::wstring out;
+            std::vector<ScMap> map;
+            for (const ScSpan& L : lines) {
+                size_t ins = L.start;
+                while (ins < L.end && (t[ins] == L' ' || t[ins] == L'\t')) ins++;
+                std::wstring text(t, L.start, L.end - L.start);
+                long long delta = 0;
+                if (cmd == scIndent) {
+                    if (ins < L.end) {
+                        text.insert(0, L"    ");
+                        delta = 4;
+                    }
+                } else {
+                    size_t rem = 0;
+                    while (rem < 4 && L.start + rem < L.end && t[L.start + rem] == L' ') rem++;
+                    if (rem) {
+                        text.erase(0, rem);
+                        delta = -(long long)rem;
+                    }
+                }
+                map.push_back({L.start, L.end, out.size() + b.start, L.start, delta});
+                out.append(text);
+                if (L.end < b.cont) out.push_back(L'\r');
+            }
+            ScReplace(h, b.start, b.cont, out, ScMapOff(map, s), ScMapOff(map, e));
+            return;
+        }
+        case scTrim: {
+            ScBlock tb = b;
+            if (s == e) {
+                tb.start = 0;
+                tb.end = t.size();
+                tb.cont = t.size();
+            }
+            const std::vector<ScSpan> lines = ScLines(t, tb);
+            std::wstring out;
+            std::vector<ScMap> map;
+            for (const ScSpan& L : lines) {
+                size_t cut = L.end;
+                while (cut > L.start && (t[cut - 1] == L' ' || t[cut - 1] == L'\t')) cut--;
+                std::wstring text(t, L.start, cut - L.start);
+                map.push_back({L.start, L.end, out.size() + tb.start, cut, -(long long)(L.end - cut)});
+                out.append(text);
+                if (L.end < tb.cont) out.push_back(L'\r');
+            }
+            ScReplace(h, tb.start, tb.cont, out, ScMapOff(map, s), ScMapOff(map, e));
+            return;
+        }
+        case scToggleLineComment: {
+            const WCHAR *tok = nullptr, *open = nullptr, *close = nullptr;
+            ScCommentTokens(h, tok, open, close);
+            if (!tok || !*tok) return;
+            const std::wstring token = tok;
+            const std::vector<ScSpan> lines = ScLines(t, b);
+            std::vector<size_t> ins(lines.size());
+            bool any = false, all = true;
+            for (size_t i = 0; i < lines.size(); i++) {
+                size_t p = lines[i].start;
+                while (p < lines[i].end && (t[p] == L' ' || t[p] == L'\t')) p++;
+                ins[i] = p;
+                if (p >= lines[i].end) continue;
+                any = true;
+                if (t.compare(p, token.size(), token) != 0) all = false;
+            }
+            if (!any) return;
+            std::wstring out;
+            std::vector<ScMap> map;
+            for (size_t i = 0; i < lines.size(); i++) {
+                const ScSpan& L = lines[i];
+                const size_t p = ins[i];
+                std::wstring text(t, L.start, L.end - L.start);
+                long long delta = 0;
+                if (p < L.end) {
+                    if (all) {
+                        text.erase(p - L.start, token.size());
+                        delta = -(long long)token.size();
+                        if (p + token.size() < L.end && t[p + token.size()] == L' ') {
+                            text.erase(p - L.start, 1);
+                            delta -= 1;
+                        }
+                    } else {
+                        text.insert(p - L.start, token + L" ");
+                        delta = (long long)token.size() + 1;
+                    }
+                }
+                map.push_back({L.start, L.end, out.size() + b.start, p, delta});
+                out.append(text);
+                if (L.end < b.cont) out.push_back(L'\r');
+            }
+            ScReplace(h, b.start, b.cont, out, ScMapOff(map, s), ScMapOff(map, e));
+            return;
+        }
+        case scToggleBlockComment: {
+            const WCHAR *tok = nullptr, *open = nullptr, *close = nullptr;
+            ScCommentTokens(h, tok, open, close);
+            if (!open || !*open || !close || !*close) return;
+            const std::wstring o = open;
+            const std::wstring cl = close;
+            if (s == e) {
+                ScReplace(h, s, e, o + cl, s + o.size(), s + o.size());
+                return;
+            }
+            const std::wstring sel = t.substr(s, e - s);
+            if (sel.size() >= o.size() + cl.size() && sel.compare(0, o.size(), o) == 0 &&
+                sel.compare(sel.size() - cl.size(), cl.size(), cl) == 0) {
+                const std::wstring inner = sel.substr(o.size(), sel.size() - o.size() - cl.size());
+                ScReplace(h, s, e, inner, s + inner.size(), s + inner.size());
+            } else {
+                ScReplace(h, s, e, o + sel + cl, s + o.size() + sel.size() + cl.size(), s + o.size() + sel.size() + cl.size());
+            }
+            return;
+        }
+        default:
+            return;
+    }
+}
+
+static bool ScHandleKey(EditorCtx* c, UINT vk) {
+    if (!g_scEnabled) return false;
+    const UINT mods = (GetAsyncKeyState(VK_CONTROL) < 0 ? kScCtrl : 0) |
+                      (GetAsyncKeyState(VK_SHIFT) < 0 ? kScShift : 0) |
+                      (GetAsyncKeyState(VK_MENU) < 0 ? kScAlt : 0) |
+                      ((GetAsyncKeyState(VK_LWIN) < 0 || GetAsyncKeyState(VK_RWIN) < 0) ? kScWin : 0);
+    ScBind binds[scCount];
+    {
+        std::lock_guard<std::mutex> lk(g_scMutex);
+        for (int i = 0; i < scCount; i++) binds[i] = g_scBind[i];
+    }
+    const ULONGLONG now = GetTickCount64();
+    const int pend = c->scPend;
+    c->scPend = -1;
+    if (pend >= 0 && pend < scCount && now <= c->scPendUntil) {
+        if (pend == scCutLine || pend == scCopyLine) {
+            CHARRANGE cr{};
+            SendMessageW(c->edit, EM_EXGETSEL, 0, (LPARAM)&cr);
+            if (cr.cpMin != cr.cpMax) return false;
+        }
+        const ScBind& pb = binds[pend];
+        if (pb.a.ok && pb.b.ok && pb.b.mods == mods && pb.b.vk == vk) {
+            c->scSwallow = now + 50;
+            ScRun(c, pend);
+            return true;
+        }
+    }
+    for (int i = 0; i < scCount; i++) {
+        const ScBind& b = binds[i];
+        if (!b.a.ok || b.a.mods != mods || b.a.vk != vk) continue;
+        if (i == scCutLine || i == scCopyLine) {
+            CHARRANGE cr{};
+            SendMessageW(c->edit, EM_EXGETSEL, 0, (LPARAM)&cr);
+            if (cr.cpMin != cr.cpMax) continue;
+        }
+        c->scSwallow = now + 50;
+        if (b.b.ok) {
+            c->scPend = i;
+            c->scPendUntil = now + 2000;
+            return true;
+        }
+        ScRun(c, i);
+        return true;
+    }
+    return false;
+}
+
+static bool ScCatHasItems(int cat) {
+    for (const ScEntry& e : kScEntries) {
+        if (e.cat == cat && g_scBind[e.cmd].a.ok) return true;
+    }
+    return false;
+}
+
+static void FillScMenu(HWND top, HMENU m) {
+    auto* t = (TopCtx*)GetPropW(top, kPropTop);
+    if (!t || !m) return;
+    if (m != t->sc) return;
+    std::lock_guard<std::mutex> lk(g_scMutex);
+    while (GetMenuItemCount(m) > 0) RemoveMenu(m, 0, MF_BYPOSITION);
+    bool first = true;
+    for (int cat = 0; cat < scCatCount; cat++) {
+        if (!ScCatHasItems(cat)) continue;
+        if (!first) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        first = false;
+        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, kScCatNames[cat]);
+        for (const ScEntry& e : kScEntries) {
+            if (e.cat != cat || !g_scBind[e.cmd].a.ok) continue;
+            std::wstring text = e.name;
+            text += L"\t";
+            text += g_scText[e.cmd];
+            AppendMenuW(m, MF_STRING | MF_GRAYED, 0, text.c_str());
+        }
+    }
+}
+
 // Markers
 
 static void HashLines(const std::wstring& t, std::vector<uint64_t>& h) {
@@ -4554,6 +5522,17 @@ static bool DocDirty(HWND edit) {
     return true;
 }
 
+static uint64_t DocHashText(const std::wstring& t) {
+    uint64_t h = 1469598103934665603ull;
+    for (WCHAR ch : t) {
+        h ^= (uint64_t)ch;
+        h *= 1099511628211ull;
+    }
+    h ^= (uint64_t)t.size();
+    h *= 1099511628211ull;
+    return h;
+}
+
 static void DiffBaseTick(EditorCtx* c, ULONGLONG now) {
     if (!c->mkOn || !c->mkHave) {
         if (c->dfHave) {
@@ -4595,6 +5574,18 @@ static void DiffBaseTick(EditorCtx* c, ULONGLONG now) {
 }
 
 static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
+    int se = g_syntaxEpoch.load();
+    if (c->synEpochSeen != se) {
+        c->synEpochSeen = se;
+        if (c->docOk && c->lang >= 0) {
+            if (g_syntaxEnabled.load())
+                Tokenize(Langs()[(size_t)c->lang], c->docText, c->cls);
+            else
+                c->cls.clear();
+            c->docRev++;
+        }
+        InvalidateRect(c->edit, nullptr, FALSE);
+    }
     if (c->lang == -2 || ++c->synTick % 15 == 0) {
         MarkerNameTick(c);
         int lg = DetectLang(c->edit);
@@ -4636,7 +5627,7 @@ static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
                 return;
             }
             c->docText.swap(fresh);
-            if (c->lang >= 0)
+            if (c->lang >= 0 && g_syntaxEnabled.load())
                 Tokenize(Langs()[(size_t)c->lang], c->docText, c->cls);
             else
                 c->cls.clear();
@@ -5009,18 +6000,21 @@ static void GuideTick(EditorCtx* c, LONG len, LONG lines) {
         if (g.hash != before) needPaint = true;
     }
     int epoch = g_themeEpoch.load();
-    if (rebuild || epoch != g.themeEpoch || c->tickMs >= kTickSlowMs || ++g.themeTick % 30 == 0) {
+    bool epochChanged = epoch != g.themeEpoch;
+    if (rebuild || epochChanged || c->tickMs >= kTickSlowMs || ++g.themeTick % 30 == 0) {
         g.themeEpoch = epoch;
         bool d = GuideDark(c);
         if (d != g.dark) {
             g.dark = d;
             needPaint = true;
         }
+        if (epochChanged) needPaint = true;
     }
     if (needPaint) InvalidateRect(edit, nullptr, FALSE);
 }
 
 static void PreviewTick(EditorCtx* c, ULONGLONG now);
+static void XamlStatusTick(EditorCtx* c, ULONGLONG now);
 static void PreviewHide(EditorCtx* c);
 
 static void SyntaxTick(EditorCtx* c) {
@@ -5055,11 +6049,13 @@ static void SyntaxTick(EditorCtx* c) {
 
     bool wasStale = c->docStale;
     int oldLang = c->lang;
-    c->mkOn = c->mkNameOk && !c->mkEmptyBase && (size_t)len <= kMkMaxChars;
+    c->mkOn = (g_markersEnabled.load() || g_diffEnabled.load()) && c->mkNameOk && !c->mkEmptyBase &&
+              (size_t)len <= kMkMaxChars;
     RefreshSyntax(c, len, now);
     MarkerTick(c, now);
     DiffBaseTick(c, now);
     PreviewTick(c, now);
+    XamlStatusTick(c, now);
     if (c->docStale != wasStale || c->lang != oldLang) c->synSigValid = false;
     if (c->lang < 0) return;
 
@@ -5282,10 +6278,17 @@ static int PaneEdge(EditorCtx* c, const RECT& cr) {
     return (int)cr.right - c->pvW;
 }
 
+static int SbStripW(EditorCtx* c) {
+    if (!c->sbMoved || !IsWindow(c->sbVert) || !IsWindowVisible(c->sbVert)) return 0;
+    RECT r;
+    if (!GetWindowRect(c->sbVert, &r)) return 0;
+    return std::max(0, (int)(r.right - r.left));
+}
+
 static int PaneShift(EditorCtx* c, const RECT& cr, int left) {
     int edge = PaneEdge(c, cr);
-    if (edge < 0 || left < edge || !c->sbMoved || c->sbT <= 0) return 0;
-    return c->sbT;
+    if (edge < 0 || left < edge) return 0;
+    return SbStripW(c);
 }
 
 static void MinimapReposition(EditorCtx* c, const RECT& cr) {
@@ -5638,6 +6641,9 @@ static bool WrapOn(EditorCtx* c) {
     return c->liveLines > (LONG)c->mmStart.size();
 }
 
+static void MultiCaretUpdate(EditorCtx* c);
+static void MultiCaretRedraw(EditorCtx* c);
+
 static void Tick(EditorCtx* c) {
     if (c->inTick || !IsWindow(c->edit)) return;
     c->inTick = true;
@@ -5665,7 +6671,7 @@ static void Tick(EditorCtx* c) {
 
     SyntaxTick(c);
 
-    bool wantGutter = g_enabled.load() || c->mkOn;
+    bool wantGutter = g_enabled.load() || (c->mkOn && g_markersEnabled.load());
     if (wantGutter != c->active) {
         if (wantGutter)
             Activate(c);
@@ -5882,7 +6888,7 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         }
     }
 
-    if (c->mkOn && !c->mkState.empty() && rowPitch > 0) {
+    if (c->mkOn && g_markersEnabled.load() && !c->mkState.empty() && rowPitch > 0) {
         int mdpi = (int)GetDpiForWindow(edit);
         if (mdpi <= 0) mdpi = 96;
         const int barW = std::max(2, MulDiv(kMkBarDip, mdpi, 96));
@@ -6085,7 +7091,7 @@ static void MmBlend(MmCanvas& cv, int x0, int y0, int x1, int y1, uint32_t col, 
 static void MmDrawLine(EditorCtx* c, MmCanvas& cv, uint32_t s, uint32_t e, int y, int bh, int x0,
                        int inner, const uint32_t* clsPx) {
     const std::wstring& t = c->docText;
-    const bool haveCls = c->cls.size() == t.size();
+    const bool haveCls = g_syntaxEnabled.load() && c->cls.size() == t.size();
     int col = 0;
     int runStart = -1;
     uint8_t runCls = kcDefault;
@@ -8706,6 +9712,10 @@ constexpr DfPal kDfLight = {RGB(0xDA, 0xF5, 0xDF), RGB(0xA6, 0xE8, 0xB4), RGB(0x
 constexpr int kDfTab = 4;
 constexpr size_t kDfInlineMax = 1000;
 
+static bool DfDiffOnly() {
+    return g_dfDiffOnly.load() && !g_dfFollow.load();
+}
+
 static void DfSplit(const std::wstring& t, std::vector<std::pair<size_t, size_t>>& out) {
     size_t st = 0;
     for (size_t i = 0; i < t.size(); i++)
@@ -8744,7 +9754,7 @@ static void DfBuild(EditorCtx* c, const std::wstring& cur) {
     f.wrapCols = 0;
     f.srcRow.clear();
     f.srcStart.clear();
-    f.added = f.removed = f.maxCols = f.msg = 0;
+    f.added = f.removed = f.maxCols = f.maxW = f.msg = 0;
     f.syncLine = -1;
     if (!c->dfHave) {
         f.msg = 1;
@@ -8756,7 +9766,7 @@ static void DfBuild(EditorCtx* c, const std::wstring& cur) {
     }
     const std::wstring& base = c->dfBase;
     f.curCls.clear();
-    if (c->lang >= 0 && (size_t)c->lang < Langs().size()) {
+    if (g_syntaxEnabled.load() && c->lang >= 0 && (size_t)c->lang < Langs().size()) {
         if (c->cls.size() == cur.size())
             f.curCls = c->cls;
         else
@@ -8792,11 +9802,13 @@ static void DfBuild(EditorCtx* c, const std::wstring& cur) {
         dels.clear();
         adds.clear();
     };
-    auto push = [&](uint8_t kind, const std::wstring& src, const std::pair<size_t, size_t>& ln) -> size_t {
+    auto push = [&](uint8_t kind, const std::wstring& src, const std::pair<size_t, size_t>& ln,
+                    int num) -> size_t {
         DfRow r;
         r.kind = kind;
         r.base = kind == 2;
         r.off = ln.first;
+        r.num = num;
         r.text.assign(src, ln.first, ln.second);
         for (WCHAR& ch : r.text)
             if (ch < 0x20 && ch != L'\t') ch = L' ';
@@ -8808,11 +9820,11 @@ static void DfBuild(EditorCtx* c, const std::wstring& cur) {
     size_t i = 0, j = 0;
     while (i < la.size() || j < lb.size()) {
         if (i < la.size() && d.aDel[i]) {
-            dels.push_back(push(2, base, la[i]));
+            dels.push_back(push(2, base, la[i], (int)i + 1));
             f.removed++;
             i++;
         } else if (j < lb.size() && d.bIns[j]) {
-            size_t idx = push(1, cur, lb[j]);
+            size_t idx = push(1, cur, lb[j], (int)j + 1);
             f.srcRow[j] = (int)idx;
             adds.push_back(idx);
             f.added++;
@@ -8820,15 +9832,83 @@ static void DfBuild(EditorCtx* c, const std::wstring& cur) {
         } else {
             flush();
             if (j < lb.size()) {
-                f.srcRow[j] = (int)push(0, cur, lb[j]);
+                f.srcRow[j] = (int)push(0, cur, lb[j], (int)j + 1);
                 j++;
             }
             if (i < la.size()) i++;
         }
     }
     flush();
+    if (DfDiffOnly() && (f.added || f.removed)) {
+        const size_t n = f.rows.size();
+        std::vector<char> keep(n, 0);
+        for (size_t k = 0; k < n; k++) {
+            if (f.rows[k].kind == 0) continue;
+            size_t a = k > 3 ? k - 3 : 0;
+            size_t b = std::min(n, k + 4);
+            for (size_t q = a; q < b; q++) keep[q] = 1;
+        }
+        std::vector<DfRow> out;
+        std::vector<int> idx(n, -1);
+        out.reserve(n);
+        size_t k = 0;
+        while (k < n) {
+            if (keep[k]) {
+                idx[k] = (int)out.size();
+                out.push_back(f.rows[k]);
+                k++;
+                continue;
+            }
+            size_t e = k;
+            while (e < n && !keep[e]) e++;
+            DfRow gap;
+            gap.kind = 3;
+            const size_t skipped = e - k;
+            gap.text = skipped == 1 ? L"1 unmodified line"
+                                    : std::to_wstring(skipped) + L" unmodified lines";
+            idx[k] = (int)out.size();
+            out.push_back(std::move(gap));
+            k = e;
+        }
+        for (size_t j = 0; j < f.srcRow.size(); j++) {
+            int r = f.srcRow[j];
+            f.srcRow[j] = r >= 0 && (size_t)r < n ? std::max(idx[(size_t)r], 0) : 0;
+        }
+        f.rows.swap(out);
+        f.maxCols = 0;
+        for (const DfRow& r : f.rows) f.maxCols = std::max(f.maxCols, DfCols(r.text));
+    }
     f.logRows = f.rows;
     f.logSrc = f.srcRow;
+    f.maxW = 0;
+    {
+        HWND h = f.view && IsWindow(f.view) ? f.view : c->edit;
+        HDC dc = h ? GetDC(h) : nullptr;
+        if (dc) {
+            HGDIOBJ old = SelectObject(dc, c->pvFont ? (HGDIOBJ)c->pvFont : GetStockObject(DEFAULT_GUI_FONT));
+            std::wstring t;
+            for (const DfRow& r : f.rows) {
+                if (DfCols(r.text) < f.maxCols) continue;
+                t.clear();
+                int col = 0;
+                for (WCHAR ch : r.text) {
+                    if (ch == L'\t') {
+                        int n = kDfTab - col % kDfTab;
+                        t.append((size_t)n, L' ');
+                        col += n;
+                    } else {
+                        t += ch;
+                        col++;
+                    }
+                }
+                SIZE sz{};
+                GetTextExtentPoint32W(dc, t.c_str(), (int)t.size(), &sz);
+                if (sz.cx > f.maxW) f.maxW = sz.cx;
+            }
+            SelectObject(dc, old);
+            ReleaseDC(h, dc);
+        }
+    }
 }
 
 static void DfMetrics(HWND h, EditorCtx* c) {
@@ -8857,6 +9937,15 @@ static void DfMetrics(HWND h, EditorCtx* c) {
         f.rowH = std::max(8, (int)tm.tmHeight);
     f.charW = std::max(4, (int)tm.tmAveCharWidth);
     f.gutW = 4 + 2 * f.charW;
+    f.numW = 0;
+    if (DfDiffOnly() && g_enabled.load()) {
+        int maxNum = 1;
+        for (const DfRow& r : f.logRows) maxNum = std::max(maxNum, r.num);
+        int digits = 1;
+        for (int n = maxNum; n >= 10; n /= 10) digits++;
+        f.numW = 8 + digits * f.charW + 1;
+        f.gutW = f.numW + 3 + f.charW + 2;
+    }
 }
 
 static void DfSplitRow(const DfRow& r, int cols, int lrow, std::vector<DfRow>& out, const std::vector<size_t>* cuts) {
@@ -8870,6 +9959,7 @@ static void DfSplitRow(const DfRow& r, int cols, int lrow, std::vector<DfRow>& o
         p.off = r.off + a;
         p.text = t.substr(a, b - a);
         p.lrow = lrow;
+        p.num = first ? r.num : 0;
         p.cont = !first;
         for (const auto& w : r.words) {
             int wa = std::max(w.first, (int)a);
@@ -8949,6 +10039,10 @@ static void DfWrap(EditorCtx* c, int cols) {
         const DfRow& row = f.logRows[i];
         first[i] = (int)f.rows.size();
         cuts.clear();
+        if (row.kind == 3) {
+            f.rows.push_back(row);
+            continue;
+        }
         const bool fromEditor = !row.base && !starts.empty();
         if (fromEditor) {
             const size_t lo = row.off;
@@ -8986,7 +10080,8 @@ static void DfLayout(HWND h, EditorCtx* c) {
         f.page = page;
         int total = (int)f.rows.size();
         f.top = std::clamp(f.top, 0, std::max(0, total - page));
-        int contentW = wrap ? 0 : (f.maxCols + 2) * f.charW;
+        int contentW = 0;
+        if (!wrap) contentW = f.maxW > 0 ? f.maxW + f.charW : (f.maxCols + 2) * f.charW;
         f.xOff = std::clamp(f.xOff, 0, std::max(0, contentW - viewW));
         SCROLLINFO si{sizeof(si)};
         si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
@@ -9014,6 +10109,17 @@ static void DfScrollTo(HWND h, EditorCtx* c, int top, int x) {
     }
 }
 
+static void PaneWheelX(EditorCtx* c, UINT msg, int delta) {
+    DfData& f = c->pv.df;
+    if (!f.view || !IsWindow(f.view) || f.charW <= 0 || delta == 0) return;
+    f.hwheel += msg == WM_MOUSEWHEEL ? -delta : delta;
+    const int steps = f.hwheel / WHEEL_DELTA;
+    f.hwheel -= steps * WHEEL_DELTA;
+    if (!steps) return;
+    f.xManual = true;
+    DfScrollTo(f.view, c, f.top, f.xOff + steps * f.charW * 4);
+}
+
 static void DfSyncScroll(EditorCtx* c, bool force) {
     DfData& f = c->pv.df;
     if (!f.view || f.rows.empty() || f.srcStart.empty()) return;
@@ -9036,11 +10142,18 @@ static void DfSyncScroll(EditorCtx* c, bool force) {
         else if (PosFromChar(c->edit, idx, &pt))
             y = (int)pt.y;
     }
-    if (!force && target == f.syncLine && y == f.syncY) return;
+    int x = f.xOff;
+    if (!f.xManual && g_hScroll) {
+        POINT sp{};
+        SendMessageW(c->edit, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
+        x = (int)sp.x;
+    }
+    if (!force && target == f.syncLine && y == f.syncY && x == f.syncX) return;
     f.syncLine = target;
     f.syncY = y;
+    f.syncX = x;
     f.yOff = y;
-    DfScrollTo(f.view, c, target, f.xOff);
+    DfScrollTo(f.view, c, target, x);
     InvalidateRect(f.view, nullptr, FALSE);
     if (c->dfMm) InvalidateRect(c->dfMm, nullptr, FALSE);
 }
@@ -9062,7 +10175,16 @@ static void DfPaint(HWND h, EditorCtx* c) {
         const bool dark = c->pvDark;
         const PvPal& pv = dark ? kPvDark : kPvLight;
         const DfPal& pal = dark ? kDfDark : kDfLight;
+        const bool rowNum = DfDiffOnly() && g_enabled.load();
         const int rightGap = DfMmReserve(c) + DfRightGap(c);
+        if (f.xOff > 0 && !(c->wrapOn && !f.logRows.empty())) {
+            const int contentW = f.maxW > 0 ? f.maxW + f.charW : (f.maxCols + 2) * f.charW;
+            const int maxX = std::max(0, contentW - std::max(1, (int)rc.right - f.gutW - rightGap));
+            if (f.xOff > maxX) {
+                f.xOff = maxX;
+                InvalidateRect(h, nullptr, FALSE);
+            }
+        }
         HDC dc = CreateCompatibleDC(wdc);
         HBITMAP bmp = CreateCompatibleBitmap(wdc, rc.right, rc.bottom);
         HGDIOBJ oldBmp = SelectObject(dc, bmp);
@@ -9094,6 +10216,14 @@ static void DfPaint(HWND h, EditorCtx* c) {
                 int y = f.yOff + (r - f.top) * f.rowH;
                 if (y >= rc.bottom) break;
                 const DfRow& row = f.rows[(size_t)r];
+                if (row.kind == 3) {
+                    fill(0, y, rc.right, y + f.rowH, MixRgb(pv.bg, pv.text, 12));
+                    RECT lr = {f.charW, y, std::max(f.charW * 3, (int)rc.right - f.charW), y + f.rowH};
+                    SetTextColor(dc, pv.muted);
+                    DrawTextW(dc, row.text.c_str(), (int)row.text.size(), &lr,
+                              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                    continue;
+                }
                 COLORREF bg = row.kind == 1 ? pal.add : pal.del;
                 COLORREF wordBg = row.kind == 1 ? pal.addWord : pal.delWord;
                 if (row.kind) fill(0, y, rc.right, y + f.rowH, bg);
@@ -9141,15 +10271,28 @@ static void DfPaint(HWND h, EditorCtx* c) {
                 }
                 if (rightGap > 0) SelectClipRgn(dc, nullptr);
 
-                fill(0, y, f.gutW, y + f.rowH, row.kind ? bg : pv.bg);
-                if (row.kind) {
+                if (rowNum) {
+                    fill(0, y, f.gutW, y + f.rowH, pv.bg);
+                    if (row.kind == 1 || row.kind == 2) fill(f.numW, y, f.gutW, y + f.rowH, bg);
+                } else {
+                    fill(0, y, f.gutW, y + f.rowH, row.kind ? bg : pv.bg);
+                }
+                if (row.kind == 1 || row.kind == 2) {
                     COLORREF strong = row.kind == 1 ? pal.addBar : pal.delBar;
-                    fill(0, y, 3, y + f.rowH, strong);
-                    RECT sr = {3, y, f.gutW, y + f.rowH};
+                    int barL = rowNum ? f.numW : 0;
+                    fill(barL, y, barL + 3, y + f.rowH, strong);
+                    RECT sr = {barL + 3, y, f.gutW, y + f.rowH};
                     SetTextColor(dc, strong);
                     if (!row.cont) DrawTextW(dc, row.kind == 1 ? L"+" : L"-", 1, &sr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
                 }
+                if (rowNum && !row.cont) {
+                    std::wstring s = std::to_wstring(row.num);
+                    RECT nr = {0, y, std::max(1, f.numW - 4), y + f.rowH};
+                    SetTextColor(dc, pv.muted);
+                    DrawTextW(dc, s.c_str(), (int)s.size(), &nr, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                }
             }
+            if (rowNum) fill(f.numW - 1, 0, f.numW, rc.bottom, MixRgb(pv.bg, pv.text, 35));
         }
         BitBlt(wdc, 0, 0, rc.right, rc.bottom, dc, 0, 0, SRCCOPY);
         SelectObject(dc, oldFont);
@@ -9278,7 +10421,8 @@ static void PaintDiffMinimap(EditorCtx* c, HDC hdc, const RECT& rc) {
             int y = yOff + (k - k0) * g.pitch;
             if (y >= h) break;
             const DfRow& row = f.rows[(size_t)k];
-            if (row.kind) {
+            if (row.kind == 3) continue;
+            if (row.kind == 1 || row.kind == 2) {
                 MmFill(cv, 1, y, w, y + g.pitch, row.kind == 1 ? addBand : delBand);
                 MmFill(cv, 1, y, 3, y + g.pitch, row.kind == 1 ? addBarPx : delBarPx);
             }
@@ -9352,10 +10496,14 @@ static LRESULT CALLBACK DiffMmProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPara
         case WM_MOUSEWHEEL:
             if (c && c->pv.df.view) {
                 DfData& f = c->pv.df;
-                f.wheel += GET_WHEEL_DELTA_WPARAM(wParam);
-                int steps = f.wheel / WHEEL_DELTA;
-                f.wheel -= steps * WHEEL_DELTA;
-                if (steps) DfScrollTo(f.view, c, f.top - steps * 3, f.xOff);
+                if (g_hScroll && (GetKeyState(VK_SHIFT) < 0)) {
+                    PaneWheelX(c, msg, (int)GET_WHEEL_DELTA_WPARAM(wParam));
+                } else {
+                    f.wheel += GET_WHEEL_DELTA_WPARAM(wParam);
+                    int steps = f.wheel / WHEEL_DELTA;
+                    f.wheel -= steps * WHEEL_DELTA;
+                    if (steps) DfScrollTo(f.view, c, f.top - steps * 3, f.xOff);
+                }
             }
             return 0;
         case WM_NCDESTROY:
@@ -9397,14 +10545,17 @@ static void DfMmTick(EditorCtx* c, const RECT& cr) {
     InvalidateRect(c->dfMm, nullptr, FALSE);
 }
 
+// Status Bar
 // [keep] Notepad reads each XAML island's DesktopWindowXamlSource Content and SiteBridge during layout, so hooks on
 // these two public methods find the status bar and scrollbar islands. The islands run on the top-level window's
 // thread, not the editor's: editors record what they want and the window applies it on g_xamlMsg.
+
 namespace xu {
 
 namespace mux = winrt::Microsoft::UI::Xaml;
 using Source = mux::Hosting::DesktopWindowXamlSource;
 using Part = std::pair<std::wstring, int>;
+using Item = std::vector<Part>;
 
 struct Island {
     winrt::weak_ref<Source> src;
@@ -9419,9 +10570,21 @@ struct BarMargin {
 
 struct Status {
     bool want = false, dark = false;
-    std::vector<Part> parts;
-    std::wstring key;
+    int show = kSbAll;
+    std::vector<Item> left, right;
+    std::wstring key, lkey;
     LONG width = 0;
+};
+
+struct HiddenItem {
+    winrt::weak_ref<mux::FrameworkElement> fe;
+    mux::Visibility orig = mux::Visibility::Visible;
+};
+
+struct SbCol {
+    mux::Controls::ColumnDefinition cd{nullptr};
+    mux::GridLength orig{};
+    double min = 0;
 };
 
 struct Win {
@@ -9432,8 +10595,15 @@ struct Win {
     bool posted = false;
     // [keep] the window's thread only
     mux::Controls::TextBlock tb{nullptr};
+    mux::Controls::TextBlock tl{nullptr};
     std::wstring key;
+    std::wstring lkey;
     bool shown = false;
+    bool lshown = false;
+    double lx = -1;
+    int show = kSbAll;
+    std::vector<HiddenItem> hidden;
+    std::vector<SbCol> cols;
     ULONGLONG retryAt = 0, fitAt = 0, layoutAt = 0;
     LONG fitW = -1;
     std::unordered_map<HWND, BarMargin> bars;
@@ -9529,12 +10699,15 @@ void RequestStatus(HWND top, Status s, ULONGLONG now) {
     std::lock_guard<std::mutex> lk(g_mu);
     auto it = g_wins->find(top);
     if (it == g_wins->end()) {
-        if (!s.want) return;
+        if (!s.want && s.right.empty() && s.left.empty() && s.show == kSbAll) return;
         it = g_wins->try_emplace(top).first;
     }
     Win& w = it->second;
     // [keep] while shown, the window rechecks the fit every 1.5 s
-    if (w.req.want == s.want && (!s.want || (w.req.key == s.key && w.req.width == s.width && now - w.reqAt < 1500)))
+    const bool quiet = !s.want && s.right.empty() && s.left.empty();
+    if (w.req.want == s.want && w.req.show == s.show && w.req.key == s.key && w.req.lkey == s.lkey &&
+        (quiet ? (s.show == kSbAll || now - w.reqAt < 1500)
+               : (s.width == w.req.width && now - w.reqAt < 1500)))
         return;
     w.req = std::move(s);
     w.reqAt = now;
@@ -9618,10 +10791,15 @@ double TextWidth(const std::wstring& text) {
     return (double)sz.cx;
 }
 
+double FormattingW(const mux::Controls::Grid& grid) {
+    auto fi = FindNamed(grid, L"FormattingItem", 1);
+    if (fi && fi.Visibility() == mux::Visibility::Visible) return fi.ActualWidth();
+    return 0;
+}
+
 bool Fits(const mux::Controls::Grid& grid, double textW) {
     const double need = textW + 8 + 12;
-    double formatting = 65;
-    if (auto fi = FindNamed(grid, L"FormattingItem", 1)) formatting = fi.ActualWidth();
+    const double formatting = FormattingW(grid);
     auto cols = grid.ColumnDefinitions();
     if (cols.Size() >= 7)
         return cols.GetAt(4).ActualWidth() + cols.GetAt(5).ActualWidth() + cols.GetAt(6).ActualWidth() - formatting >=
@@ -9635,23 +10813,305 @@ void SetShown(Win& w, bool show) {
     w.shown = show;
 }
 
-void Remove(Win& w) {
-    if (!w.tb) return;
+void SetShownLeft(Win& w, bool show) {
+    if (!w.tl || w.lshown == show) return;
+    w.tl.Visibility(show ? mux::Visibility::Visible : mux::Visibility::Collapsed);
+    w.lshown = show;
+}
+
+void Detach(mux::Controls::TextBlock& tb) {
+    if (!tb) return;
     try {
-        if (auto panel = mux::Media::VisualTreeHelper::GetParent(w.tb).try_as<mux::Controls::Panel>()) {
+        if (auto panel = mux::Media::VisualTreeHelper::GetParent(tb).try_as<mux::Controls::Panel>()) {
             uint32_t i = 0;
-            if (panel.Children().IndexOf(w.tb, i)) panel.Children().RemoveAt(i);
+            if (panel.Children().IndexOf(tb, i)) panel.Children().RemoveAt(i);
         }
     } catch (...) {
     }
-    w.tb = nullptr;
-    w.shown = false;
-    w.key.clear();
+    tb = nullptr;
+}
+
+void Remove(Win& w) {
+    if (w.tb) {
+        Detach(w.tb);
+        w.shown = false;
+        w.key.clear();
+    }
+    if (w.tl) {
+        Detach(w.tl);
+        w.lshown = false;
+        w.lkey.clear();
+        w.lx = -1;
+    }
+}
+
+bool NameHas(const std::wstring& name, const wchar_t* part) {
+    const size_t n = wcslen(part);
+    if (!n || name.size() < n) return false;
+    for (size_t i = 0; i + n <= name.size(); i++) {
+        size_t k = 0;
+        while (k < n && towlower(name[i + k]) == towlower(part[k])) k++;
+        if (k == n) return true;
+    }
+    return false;
+}
+
+int SbItemBit(const std::wstring& name) {
+    static const struct {
+        const wchar_t* key;
+        int bit;
+    } keys[] = {
+        {L"LineColumn", kSbLineColumn},   {L"LineCol", kSbLineColumn},    {L"LnCol", kSbLineColumn},
+        {L"Column", kSbLineColumn},       {L"Cursor", kSbLineColumn},     {L"Position", kSbLineColumn},
+        {L"LineNumber", kSbLineColumn},   {L"Character", kSbCharacters},  {L"Char", kSbCharacters},
+        {L"Selection", kSbCharacters},    {L"Formatting", kSbFormatting},
+        {L"Zoom", kSbZoom},               {L"LineEnding", kSbEol},        {L"EndOfLine", kSbEol},
+        {L"Eol", kSbEol},                 {L"NewLine", kSbEol},           {L"LineBreak", kSbEol},
+        {L"Encoding", kSbEncoding},
+    };
+    for (const auto& k : keys)
+        if (NameHas(name, k.key)) return k.bit;
+    return 0;
+}
+
+bool SbText(const mux::DependencyObject& root) {
+    std::vector<mux::DependencyObject> level{root};
+    for (int depth = 0; depth < 3 && !level.empty(); depth++) {
+        std::vector<mux::DependencyObject> next;
+        for (const auto& e : level) {
+            if (auto tb = e.try_as<mux::Controls::TextBlock>())
+                if (!tb.Text().empty()) return true;
+            int n = mux::Media::VisualTreeHelper::GetChildrenCount(e);
+            for (int i = 0; i < n; i++) next.push_back(mux::Media::VisualTreeHelper::GetChild(e, i));
+        }
+        level = std::move(next);
+    }
+    return false;
+}
+
+bool SbSeparator(const mux::FrameworkElement& fe) {
+    const std::wstring name = fe.Name().c_str();
+    if (NameHas(name, L"Separator") || NameHas(name, L"Divider")) return true;
+    return false;
+}
+
+void RestoreHidden(Win& w) {
+    for (auto& r : w.hidden) {
+        try {
+            if (auto fe = r.fe.get()) fe.Visibility(r.orig);
+        } catch (...) {
+        }
+    }
+    w.hidden.clear();
+    for (auto& c : w.cols) {
+        try {
+            c.cd.MinWidth(c.min);
+            c.cd.Width(c.orig);
+        } catch (...) {
+        }
+    }
+    w.cols.clear();
+    w.show = kSbAll;
+}
+
+void HideLeadingSeparator(Win& win, const mux::UIElement& item) {
+    auto root = item.try_as<mux::FrameworkElement>();
+    if (!root) return;
+    std::vector<mux::DependencyObject> level{root};
+    for (int depth = 0; depth < 3 && !level.empty(); depth++) {
+        std::vector<mux::DependencyObject> next;
+        for (const auto& e : level) {
+            auto fe = e.try_as<mux::FrameworkElement>();
+            if (fe && fe != root && !SbText(e)) {
+                const double w = fe.ActualWidth(), h = fe.ActualHeight();
+                if ((w > 0 && w <= 6 && h > 10) || SbSeparator(fe)) {
+                    if (fe.Visibility() != mux::Visibility::Collapsed) {
+                        win.hidden.push_back({winrt::make_weak(fe), fe.Visibility()});
+                        fe.Visibility(mux::Visibility::Collapsed);
+                    }
+                    return;
+                }
+            }
+            const int n = mux::Media::VisualTreeHelper::GetChildrenCount(e);
+            for (int k = 0; k < n; k++) next.push_back(mux::Media::VisualTreeHelper::GetChild(e, k));
+        }
+        level = std::move(next);
+    }
+}
+
+void ApplyHide(Win& w, const mux::Controls::Grid& grid, int show) {
+    bool alive = true;
+    for (auto& r : w.hidden) {
+        auto fe = r.fe.get();
+        if (!fe || fe.Visibility() != mux::Visibility::Collapsed) alive = false;
+    }
+    if (show == w.show && alive) {
+        bool zero = true;
+        for (auto& c : w.cols) {
+            if (!c.cd) continue;
+            if (c.cd.Width().Value > 0.001 || c.cd.MinWidth() > 0.001) zero = false;
+        }
+        if (zero) return;
+    }
+    RestoreHidden(w);
+    if (show == kSbAll) return;
+    std::vector<mux::UIElement> kids;
+    auto children = grid.Children();
+    for (uint32_t i = 0; i < children.Size(); i++) kids.push_back(children.GetAt(i));
+    std::vector<int> bits(kids.size(), 0);
+    std::vector<bool> sep(kids.size(), false), txt(kids.size(), false);
+    for (size_t i = 0; i < kids.size(); i++) {
+        auto fe = kids[i].try_as<mux::FrameworkElement>();
+        if (!fe) continue;
+        std::wstring name = fe.Name().c_str();
+        if (name == L"WindhawkDiffStatus") continue;
+        bits[i] = SbItemBit(name);
+        if (bits[i]) continue;
+        txt[i] = SbText(kids[i]);
+        const double w = fe.ActualWidth(), h = fe.ActualHeight();
+        if (!txt[i] && w > 0 && w <= 6 && h > 10)
+            sep[i] = true;
+        else
+            sep[i] = SbSeparator(fe);
+    }
+    std::vector<bool> hide(kids.size(), false);
+    for (size_t i = 0; i < kids.size(); i++) hide[i] = (bits[i] & ~show) != 0;
+    for (size_t i = 0; i < kids.size(); i++) {
+        if (!sep[i]) continue;
+        bool adjacent = false;
+        for (size_t j = i; j-- > 0;)
+            if (bits[j]) {
+                adjacent = hide[j];
+                break;
+            }
+        if (!adjacent)
+            for (size_t j = i + 1; j < kids.size(); j++)
+                if (bits[j]) {
+                    adjacent = hide[j];
+                    break;
+                }
+        if (adjacent) hide[i] = true;
+    }
+    for (size_t i = 0; i < kids.size(); i++) {
+        if (!bits[i] || hide[i]) continue;
+        bool first = true, gone = false;
+        for (size_t j = 0; j < i; j++) {
+            if (!bits[j]) continue;
+            if (hide[j]) {
+                gone = true;
+                continue;
+            }
+            first = false;
+            break;
+        }
+        if (first && gone) HideLeadingSeparator(w, kids[i]);
+    }
+    auto defs = grid.ColumnDefinitions();
+    const int nc = (int)defs.Size();
+    std::vector<bool> busy(nc, false);
+    for (size_t i = 0; i < kids.size(); i++) {
+        if (hide[i]) continue;
+        auto fe = kids[i].try_as<mux::FrameworkElement>();
+        if (!fe || fe.Visibility() != mux::Visibility::Visible) continue;
+        if (!bits[i] && !sep[i] && !txt[i] && fe.Name() != L"WindhawkDiffStatus") continue;
+        const int c = mux::Controls::Grid::GetColumn(fe);
+        const int s = mux::Controls::Grid::GetColumnSpan(fe);
+        for (int k = c; k < c + s && k < nc; k++)
+            if (k >= 0) busy[k] = true;
+    }
+    for (int k = 4; k <= 6 && k < nc; k++) busy[k] = true;
+    std::vector<bool> zeroed(nc, false);
+    for (size_t i = 0; i < kids.size(); i++) {
+        if (!hide[i]) continue;
+        auto fe = kids[i].try_as<mux::FrameworkElement>();
+        if (!fe) continue;
+        if (fe.Visibility() != mux::Visibility::Collapsed) {
+            w.hidden.push_back({winrt::make_weak(fe), fe.Visibility()});
+            fe.Visibility(mux::Visibility::Collapsed);
+        }
+        const int c = mux::Controls::Grid::GetColumn(fe);
+        const int s = mux::Controls::Grid::GetColumnSpan(fe);
+        for (int k = c; k < c + s && k < nc; k++) {
+            if (k < 0 || busy[k] || zeroed[k]) continue;
+            auto cd = defs.GetAt(k);
+            w.cols.push_back({cd, cd.Width(), cd.MinWidth()});
+            cd.MinWidth(0);
+            cd.Width(mux::GridLength(0));
+            zeroed[k] = true;
+        }
+    }
+    for (int k = 0; k < nc; k++) {
+        if (busy[k] || zeroed[k]) continue;
+        int left = -1;
+        for (int m = k - 1; m >= 0; m--)
+            if (busy[m] || zeroed[m]) {
+                left = m;
+                break;
+            }
+        if (left < 0 || !zeroed[left]) continue;
+        auto cd = defs.GetAt(k);
+        w.cols.push_back({cd, cd.Width(), cd.MinWidth()});
+        cd.MinWidth(0);
+        cd.Width(mux::GridLength(0));
+        zeroed[k] = true;
+    }
+    w.show = show;
+}
+
+void FillItems(const mux::Controls::TextBlock& tb, const std::vector<Item>& items, size_t n, bool dark,
+               bool lead = false) {
+    auto inlines = tb.Inlines();
+    inlines.Clear();
+    if (lead && n) {
+        mux::Documents::Run sep;
+        sep.Text(L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0");
+        sep.Foreground(mux::Media::SolidColorBrush(RoleColor(0, dark)));
+        inlines.Append(sep);
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (i) {
+            mux::Documents::Run sep;
+            sep.Text(L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0");
+            sep.Foreground(mux::Media::SolidColorBrush(RoleColor(0, dark)));
+            inlines.Append(sep);
+        }
+        for (const auto& p : items[i]) {
+            mux::Documents::Run run;
+            run.Text(p.first);
+            run.Foreground(mux::Media::SolidColorBrush(RoleColor(p.second, dark)));
+            inlines.Append(run);
+        }
+    }
+}
+
+std::wstring ItemsText(const std::vector<Item>& items, size_t n) {
+    std::wstring s;
+    for (size_t i = 0; i < n; i++) {
+        if (i) s += L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0";
+        for (const auto& p : items[i]) s += p.first;
+    }
+    return s;
+}
+
+double BandLeft(const mux::Controls::Grid& grid) {
+    auto cols = grid.ColumnDefinitions();
+    double left = 0;
+    for (int i = 0; i < 4 && i < (int)cols.Size(); i++) left += cols.GetAt(i).ActualWidth();
+    return left;
+}
+
+double LeftAvail(const mux::Controls::Grid& grid, double rightW) {
+    auto cols = grid.ColumnDefinitions();
+    if (cols.Size() < 7) return 0;
+    const double star =
+        cols.GetAt(4).ActualWidth() + cols.GetAt(5).ActualWidth() + cols.GetAt(6).ActualWidth();
+    return star - FormattingW(grid) - rightW - 32;
 }
 
 void ApplyStatus(Win& w, HWND top, const Status& s, ULONGLONG now) {
-    if (!s.want) {
+    if (s.right.empty() && s.left.empty() && s.show == kSbAll && w.show == kSbAll) {
         SetShown(w, false);
+        SetShownLeft(w, false);
         w.fitAt = 0;
         return;
     }
@@ -9665,42 +11125,90 @@ void ApplyStatus(Win& w, HWND top, const Status& s, ULONGLONG now) {
     mux::Controls::Grid grid{nullptr};
     if (auto found = FindNamed(root, L"RootGrid", 2)) grid = found.try_as<mux::Controls::Grid>();
     if (!grid) return;
+    ApplyHide(w, grid, s.show);
     if (w.tb && mux::Media::VisualTreeHelper::GetParent(w.tb) != grid) {
         w.tb = nullptr;
         w.shown = false;
         w.key.clear();
     }
-    if (!w.tb) {
-        if (now < w.retryAt) return;
-        w.retryAt = now + 3000;
-        mux::Controls::TextBlock tb;
-        mux::Controls::Grid::SetColumn(tb, 4);
-        mux::Controls::Grid::SetColumnSpan(tb, 3);
-        tb.HorizontalAlignment(mux::HorizontalAlignment::Right);
-        tb.VerticalAlignment(mux::VerticalAlignment::Center);
-        tb.Margin({0, 0, 8, 0});
-        tb.IsHitTestVisible(false);
-        tb.FontSize(12);
-        grid.Children().Append(tb);
-        w.tb = tb;
-        w.shown = true;
+    if (w.tl && mux::Media::VisualTreeHelper::GetParent(w.tl) != grid) {
+        w.tl = nullptr;
+        w.lshown = false;
+        w.lkey.clear();
+        w.lx = -1;
     }
-    std::wstring text;
-    for (const auto& p : s.parts) text += p.first;
-    if (s.key != w.key) {
-        auto inlines = w.tb.Inlines();
-        inlines.Clear();
-        for (const auto& p : s.parts) {
-            mux::Documents::Run run;
-            run.Text(p.first);
-            run.Foreground(mux::Media::SolidColorBrush(RoleColor(p.second, s.dark)));
-            inlines.Append(run);
+    const double fmtW = FormattingW(grid);
+    const bool leadSep = fmtW > 0 || BandLeft(grid) > 0.5;
+    double rightW = 0;
+    if (s.right.empty()) {
+        SetShown(w, false);
+        w.fitAt = 0;
+    } else {
+        if (!w.tb) {
+            if (now < w.retryAt) return;
+            w.retryAt = now + 3000;
+            mux::Controls::TextBlock tb;
+            tb.Name(L"WindhawkDiffStatus");
+            mux::Controls::Grid::SetColumn(tb, 4);
+            mux::Controls::Grid::SetColumnSpan(tb, 3);
+            tb.HorizontalAlignment(mux::HorizontalAlignment::Right);
+            tb.VerticalAlignment(mux::VerticalAlignment::Center);
+            tb.Margin({0, 0, 8, 0});
+            tb.IsHitTestVisible(false);
+            tb.FontSize(12);
+            grid.Children().Append(tb);
+            w.tb = tb;
+            w.shown = true;
         }
-        w.key = s.key;
+        if (s.key != w.key) {
+            FillItems(w.tb, s.right, s.right.size(), s.dark);
+            w.key = s.key;
+        }
+        w.fitAt = now;
+        w.fitW = s.width;
+        rightW = TextWidth(ItemsText(s.right, s.right.size()));
+        SetShown(w, Fits(grid, rightW));
+        if (!w.shown) rightW = 0;
     }
-    w.fitAt = now;
-    w.fitW = s.width;
-    SetShown(w, Fits(grid, TextWidth(text)));
+    if (s.left.empty()) {
+        SetShownLeft(w, false);
+        return;
+    }
+    if (!w.tl) {
+        mux::Controls::TextBlock tl;
+        tl.Name(L"WindhawkProStatus");
+        mux::Controls::Grid::SetColumn(tl, 4);
+        mux::Controls::Grid::SetColumnSpan(tl, 3);
+        tl.HorizontalAlignment(mux::HorizontalAlignment::Left);
+        tl.VerticalAlignment(mux::VerticalAlignment::Center);
+        tl.Margin({fmtW + 12, 0, 0, 0});
+        tl.IsHitTestVisible(false);
+        tl.FontSize(12);
+        grid.Children().Append(tl);
+        w.tl = tl;
+        w.lshown = true;
+        w.lx = fmtW + 12;
+    }
+    const double lx = fmtW + 12;
+    if (lx != w.lx) {
+        w.tl.Margin({lx, 0, 0, 0});
+        w.lx = lx;
+    }
+    const double avail = LeftAvail(grid, rightW);
+    const double leadW = leadSep ? TextWidth(L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0") : 0;
+    size_t n = s.left.size();
+    while (n > 0 && (avail <= 0 || TextWidth(ItemsText(s.left, n)) + leadW > avail)) n--;
+    if (n == 0) {
+        SetShownLeft(w, false);
+        return;
+    }
+    const std::wstring key =
+        ItemsText(s.left, n) + (leadSep ? L"|s" : L"|n") + (s.dark ? L"|d" : L"|l");
+    if (key != w.lkey) {
+        FillItems(w.tl, s.left, n, s.dark, leadSep);
+        w.lkey = key;
+    }
+    SetShownLeft(w, true);
 }
 
 // [keep] right margin of the horizontal scrollbar in `island`; 0 restores the original. False while not reachable
@@ -9783,6 +11291,7 @@ void DropWindow(HWND top, bool restore) {
     }
     if (!found || !restore) return;
     Remove(w);
+    RestoreHidden(w);
     for (auto& kv : w.bars) {
         try {
             if (auto bar = kv.second.bar.get()) bar.Margin(kv.second.orig);
@@ -9807,36 +11316,259 @@ void Shutdown() {
 
 }
 
+static void SetActivity(EditorCtx* c, const WCHAR* label, int n) {
+    c->actText =
+        std::wstring(label) + L": " + std::to_wstring(n) + (n == 1 ? L" character" : L" characters");
+    c->actUntil = GetTickCount64() + 4000;
+}
+
+static void SetActivitySaved(EditorCtx* c) {
+    c->actText = L"Saved";
+    c->actUntil = GetTickCount64() + 4000;
+}
+
+static std::wstring SelText(EditorCtx* c, DWORD a, DWORD b) {
+    if (b <= a) return {};
+    const int la = (int)SendMessageW(c->edit, EM_LINEFROMCHAR, (WPARAM)a, 0);
+    const int lb0 = (int)SendMessageW(c->edit, EM_LINEFROMCHAR, (WPARAM)b, 0);
+    const int start = (int)SendMessageW(c->edit, EM_LINEINDEX, (WPARAM)b, 0);
+    int lb = lb0;
+    if (lb > la && start >= 0 && start == (int)b) lb--;
+    const unsigned chars = (unsigned)(b - a);
+    std::wstring t;
+    if (lb > la) t = std::to_wstring(lb - la + 1) + L" lines, ";
+    t += std::to_wstring(chars) + (chars == 1 ? L" character selected" : L" characters selected");
+    return t;
+}
+
+static std::wstring MatchText(EditorCtx* c) {
+    DWORD a = 0, b = 0;
+    SendMessageW(c->edit, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
+    if (b <= a || b - a > 200) {
+        c->matchText.clear();
+        return {};
+    }
+    if (a == c->matchS && b == c->matchE && c->docRev == c->matchRev) return c->matchText;
+    c->matchS = a;
+    c->matchE = b;
+    c->matchRev = c->docRev;
+    c->matchText.clear();
+    if (!c->docOk || c->docText.empty()) return {};
+    TEXTRANGEW tr{};
+    tr.chrg.cpMin = (LONG)a;
+    tr.chrg.cpMax = (LONG)b;
+    std::wstring needle((size_t)(b - a) + 1, 0);
+    tr.lpstrText = needle.data();
+    SendMessageW(c->edit, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
+    needle.resize(wcslen(needle.c_str()));
+    if (needle.empty() || needle.find_first_of(L"\r\n") != std::wstring::npos) return {};
+    const std::wstring& hay = c->docText;
+    int n = 0, at = 0;
+    size_t i = 0;
+    while (i + needle.size() <= hay.size() && n < 9999) {
+        size_t k = 0;
+        while (k < needle.size() && towlower(hay[i + k]) == towlower(needle[k])) k++;
+        if (k == needle.size()) {
+            n++;
+            if (i == (size_t)a) at = n;
+            i += needle.size();
+        } else {
+            i++;
+        }
+    }
+    if (n == 0) return {};
+    if (n == 1) {
+        c->matchText = L"1 match";
+        return c->matchText;
+    }
+    c->matchText = (at > 0 ? std::to_wstring(at) + L" of " : L"") + std::to_wstring(n) + L" matches";
+    return c->matchText;
+}
+
+static std::wstring IndentText(EditorCtx* c) {
+    const std::wstring& t = c->docText;
+    if (t.empty()) return {};
+    bool tab = false;
+    std::unordered_map<int, int> counts;
+    size_t i = 0;
+    int lines = 0;
+    LONG tabLine = -1, refLine = -1;
+    while (i < t.size() && lines < 5000) {
+        if (t[i] == L'\t' && tabLine < 0) tabLine = lines;
+        if (refLine < 0 && i + 1 < t.size() && t[i] != L'\t' && t[i + 1] != L'\t' && t[i] != L'\r' &&
+            t[i + 1] != L'\r' && t[i] != L'\n' && t[i + 1] != L'\n')
+            refLine = lines;
+        size_t j = i;
+        int sp = 0;
+        while (j < t.size() && (t[j] == L' ' || t[j] == L'\t')) {
+            if (t[j] == L'\t')
+                tab = true;
+            else
+                sp++;
+            j++;
+        }
+        if (j < t.size() && t[j] != L'\r' && t[j] != L'\n' && sp > 0) counts[sp]++;
+        size_t e = t.find_first_of(L"\r\n", j);
+        if (e == std::wstring::npos) break;
+        i = e + 1;
+        lines++;
+    }
+    int step = 0;
+    for (const auto& kv : counts) {
+        int a = step, b = kv.first;
+        while (b) {
+            const int r = a % b;
+            a = b;
+            b = r;
+        }
+        step = a;
+    }
+    if (step <= 1) {
+        step = 0;
+        for (const auto& kv : counts) step = step == 0 ? kv.first : std::min(step, kv.first);
+    }
+    if (step > 0) return L"Spaces: " + std::to_wstring(step);
+    if (!tab) return {};
+    int cols = 4;
+    int tabPx = 0, colPx = 0;
+    if (tabLine >= 0 && refLine >= 0) {
+        const LONG ti = (LONG)SendMessageW(c->edit, EM_LINEINDEX, tabLine, 0);
+        const LONG ri = (LONG)SendMessageW(c->edit, EM_LINEINDEX, refLine, 0);
+        POINT a{}, b{}, p{}, q{};
+        if (ti >= 0 && ri >= 0 && PosFromChar(c->edit, ti, &a) && PosFromChar(c->edit, ti + 1, &b) &&
+            PosFromChar(c->edit, ri, &p) && PosFromChar(c->edit, ri + 1, &q)) {
+            tabPx = b.x - a.x;
+            colPx = q.x - p.x;
+            if (tabPx > 0 && colPx > 0)
+                cols = std::max(1, std::min(16, (int)std::lround((double)tabPx / (double)colPx)));
+        }
+    }
+    return L"Tab Size: " + std::to_wstring(cols);
+}
+
+static std::wstring LangText(HWND edit, int lang) {
+    static const WCHAR* const kNames[] = {L"C/C++", L"Java", L"C#", L"JavaScript", L"TypeScript",
+                                          L"Python", L"JSON", L"XML", L"CSS"};
+    if (lang >= 0 && (size_t)lang < sizeof(kNames) / sizeof(kNames[0])) return kNames[lang];
+    std::wstring t = DocName(edit);
+    size_t dot = t.rfind(L'.');
+    std::wstring ext = dot == std::wstring::npos ? std::wstring() : t.substr(dot + 1);
+    for (auto& ch : ext) ch = (WCHAR)towlower(ch);
+    if (ext.empty() || ext == L"txt" || ext == L"log") return L"Plain Text";
+    if (ext == L"md" || ext == L"markdown" || ext == L"mdown") return L"Markdown";
+    if (ext == L"csv") return L"CSV";
+    if (ext == L"tsv") return L"TSV";
+    if (ext == L"ini" || ext == L"inf") return L"INI";
+    if (ext == L"rtf") return L"RTF";
+    for (auto& ch : ext) ch = (WCHAR)towupper(ch);
+    return ext;
+}
+
 static void XamlStatusTick(EditorCtx* c, ULONGLONG now) {
     if (!IsWindowVisible(c->edit) || !IsStatusOwner(c)) return;
     HWND top = GetAncestor(c->edit, GA_ROOT);
     if (!top) return;
-    xu::Status s;
-    s.want = c->pvActive && c->pvDiffMode && !c->pv.df.msg;
-    if (s.want) {
-        const DfData& f = c->pv.df;
-        if (f.added || f.removed) {
-            s.parts.push_back({L"Unsaved changes: ", 0});
-            s.parts.push_back({L"+" + std::to_wstring(f.added), 1});
-            s.parts.push_back({L" / ", 0});
-            s.parts.push_back({L"-" + std::to_wstring(f.removed), 2});
-            s.parts.push_back({L" lines", 0});
-        } else {
-            s.parts.push_back({L"No unsaved changes", 0});
-        }
-        for (const auto& p : s.parts) s.key += p.first;
-        s.key += c->pvDark ? L"|d" : L"|l";
-        s.dark = c->pvDark;
-        RECT tc{};
-        GetClientRect(top, &tc);
-        s.width = tc.right;
+    DWORD selA = 0, selB = 0;
+    SendMessageW(c->edit, EM_GETSEL, (WPARAM)&selA, (LPARAM)&selB);
+    if (selA != c->selSeenS || selB != c->selSeenE) {
+        c->selSeenS = selA;
+        c->selSeenE = selB;
+        const bool recentUndo = c->undoAt && now - c->undoAt < 1500;
+        const bool progSel = now < c->selProgUntil;
+        c->sbMatch = !c->selUser && !recentUndo && !progSel;
     }
+    c->selUser = false;
+    xu::Status s;
+    s.show = g_sbShown.load();
+    const int pro = g_sbPro.load();
+    s.want = c->pvActive && c->pvDiffMode && !c->pv.df.msg;
+    s.dark = s.want ? c->pvDark : c->dark;
+    if (s.want && (s.show & kSbUnsavedChanges)) {
+        const DfData& f = c->pv.df;
+        xu::Item it;
+        if (f.added || f.removed) {
+            it.push_back({L"Unsaved changes: ", 0});
+            it.push_back({L"+" + std::to_wstring(f.added), 1});
+            it.push_back({L" / ", 0});
+            it.push_back({L"-" + std::to_wstring(f.removed), 2});
+            it.push_back({L" lines", 0});
+        } else {
+            it.push_back({L"No unsaved changes", 0});
+        }
+        s.right.push_back(std::move(it));
+    }
+    if ((pro & kSbProFind) && c->sbMatch) {
+        std::wstring t = MatchText(c);
+        if (!t.empty()) s.left.push_back({{t, 0}});
+    }
+    {
+        const bool dirty = DocDirty(c->edit);
+        if (!dirty) {
+            const bool transition = c->wasDirty;
+            const bool wasUndo = c->undoAt && now - c->undoAt < 1500;
+            const LONG len = c->liveLen;
+            const bool lenMatch = c->cleanKnown && len == c->cleanLen;
+            if (transition || !c->cleanKnown || len != c->cleanLen) {
+                std::wstring text;
+                if ((size_t)len <= kSyntaxMaxChars && ReadDocText(c, len, text, true)) {
+                    const uint64_t h = DocHashText(text);
+                    if (transition && !wasUndo && !(lenMatch && c->cleanHash && h == c->cleanHash))
+                        SetActivitySaved(c);
+                    c->cleanHash = h;
+                    c->cleanLen = len;
+                    c->cleanKnown = true;
+                } else {
+                    if (transition && !wasUndo && !lenMatch) SetActivitySaved(c);
+                    c->cleanHash = 0;
+                    c->cleanLen = len;
+                    c->cleanKnown = true;
+                }
+            }
+        }
+        c->wasDirty = dirty;
+    }
+    if (pro & kSbProSelection) {
+        std::wstring t = SelText(c, selA, selB);
+        if (!t.empty()) s.left.push_back({{t, 0}});
+    }
+    if ((pro & kSbProActivity) && now < c->actUntil && !c->actText.empty())
+        s.left.push_back({{c->actText, 0}});
+    if (pro & kSbProIndent) {
+        if (c->indentRev != c->docRev) {
+            c->indentRev = c->docRev;
+            c->indentText = IndentText(c);
+        }
+        if (!c->indentText.empty()) s.right.push_back({{c->indentText, 0}});
+    }
+    if (pro & kSbProLanguage) {
+        if (c->langTextFor != c->lang) {
+            c->langTextFor = c->lang;
+            c->langText = LangText(c->edit, c->lang);
+        }
+        if (!c->langText.empty()) s.right.push_back({{c->langText, 0}});
+    }
+    auto keyOf = [](const std::vector<xu::Item>& items) {
+        std::wstring k;
+        for (size_t i = 0; i < items.size(); i++) {
+            if (i) k += L"\u00A0\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0\u00A0";
+            for (const auto& p : items[i]) k += p.first;
+        }
+        return k;
+    };
+    s.key = keyOf(s.right) + (s.dark ? L"|d" : L"|l");
+    s.lkey = keyOf(s.left);
+    RECT tc{};
+    GetClientRect(top, &tc);
+    s.width = tc.right;
     xu::RequestStatus(top, std::move(s), now);
 }
 
 static void XamlStatusHide(EditorCtx* c) {
     HWND top = GetAncestor(c->edit, GA_ROOT);
-    if (top && IsStatusOwner(c)) xu::RequestStatus(top, {}, GetTickCount64());
+    if (!top || !IsStatusOwner(c)) return;
+    xu::Status s;
+    s.show = g_sbShown.load();
+    xu::RequestStatus(top, std::move(s), GetTickCount64());
 }
 
 static void SbBarFit(EditorCtx* c, bool split, int bound) {
@@ -9925,24 +11657,28 @@ static LRESULT CALLBACK DiffProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam)
                 case SB_TOP: pos = 0; break;
                 case SB_BOTTOM: pos = INT_MAX / 2; break;
             }
-            if (vert)
+            if (vert) {
                 DfScrollTo(h, c, pos, f.xOff);
-            else
+            } else {
                 DfScrollTo(h, c, f.top, pos);
+                f.xManual = true;
+            }
             return 0;
         }
         case WM_MOUSEWHEEL: {
-            f.wheel += GET_WHEEL_DELTA_WPARAM(wParam);
-            int steps = f.wheel / WHEEL_DELTA;
-            f.wheel -= steps * WHEEL_DELTA;
-            if (steps) DfScrollTo(h, c, f.top - steps * 3, f.xOff);
+            if (g_hScroll && (GetKeyState(VK_SHIFT) < 0)) {
+                PaneWheelX(c, msg, (int)GET_WHEEL_DELTA_WPARAM(wParam));
+            } else {
+                f.wheel += GET_WHEEL_DELTA_WPARAM(wParam);
+                int steps = f.wheel / WHEEL_DELTA;
+                f.wheel -= steps * WHEEL_DELTA;
+                if (steps) DfScrollTo(h, c, f.top - steps * 3, f.xOff);
+            }
             return 0;
         }
         case WM_MOUSEHWHEEL: {
-            f.hwheel += GET_WHEEL_DELTA_WPARAM(wParam);
-            int steps = f.hwheel / WHEEL_DELTA;
-            f.hwheel -= steps * WHEEL_DELTA;
-            if (steps) DfScrollTo(h, c, f.top, f.xOff + steps * f.charW * 4);
+            if (!g_hScroll) return DefWindowProcW(h, msg, wParam, lParam);
+            PaneWheelX(c, msg, (int)GET_WHEEL_DELTA_WPARAM(wParam));
             return 0;
         }
         case WM_NCDESTROY:
@@ -10183,6 +11919,12 @@ static void PreviewReposition(EditorCtx* c, const RECT& cr) {
 }
 
 static void PreviewTick(EditorCtx* c, ULONGLONG now) {
+    int mode = (DfDiffOnly() ? 1 : 0) | (g_enabled.load() ? 2 : 0);
+    if (mode != c->dfModeSeen) {
+        c->dfModeSeen = mode;
+        c->pvRev = ~0u;
+        c->pvDue = 0;
+    }
     int kind = pvNone, dpi = 96;
     RECT cr = {};
     std::wstring nm;
@@ -10238,7 +11980,6 @@ static void PreviewTick(EditorCtx* c, ULONGLONG now) {
     if (moveMm && c->mmActive && c->minimap) MinimapReposition(c, cr);
     PreviewReposition(c, cr);
     DfMmTick(c, cr);
-    XamlStatusTick(c, now);
     if (c->pv.tree && PvFontSync(c)) c->pvRev = ~0u;
 
     bool dark = GuideDark(c);
@@ -10278,6 +12019,13 @@ static void ToggleMinimap() {
     Wh_SetIntValue(L"MinimapEnabled", n ? 1 : 0);
 }
 
+static void ToggleSyntax() {
+    bool n = !g_syntaxEnabled.load();
+    g_syntaxEnabled = n;
+    Wh_SetIntValue(L"SyntaxEnabled", n ? 1 : 0);
+    g_syntaxEpoch++;
+}
+
 static void TogglePreview() {
     bool n = !g_previewEnabled.load();
     g_previewEnabled = n;
@@ -10306,25 +12054,311 @@ static void LoadPaneFlags() {
     g_diffEnabled = d;
 }
 
-static void RemoveSysItem(HMENU m) {
-    if (!m) return;
-    DeleteMenu(m, kSysCmdDiffId, MF_BYCOMMAND);
-    for (int i = 1, n = GetMenuItemCount(m); i < n; i++) {
-        if (GetMenuItemID(m, (int)i) == kSysCmdPreviewId && (GetMenuState(m, (UINT)(i - 1), MF_BYPOSITION) & MF_SEPARATOR)) {
-            DeleteMenu(m, (UINT)(i - 1), MF_BYPOSITION);
+struct SbMenuItem {
+    UINT id;
+    int bit;
+    bool pro;
+    PCWSTR name;
+};
+static const SbMenuItem kSbMenuItems[] = {
+    {kSysCmdSbId, kSbLineColumn, false, L"Line/Column"},
+    {kSysCmdSbId + 0x10, kSbCharacters, false, L"Characters"},
+    {kSysCmdSbId + 0x20, kSbFormatting, false, L"Formatting"},
+    {kSysCmdSbId + 0x30, kSbProFind, true, L"Find Matches \u2726"},
+    {kSysCmdSbId + 0x40, kSbProSelection, true, L"Selection \u2726"},
+    {kSysCmdSbId + 0x50, kSbProActivity, true, L"Last Action \u2726"},
+    {kSysCmdSbId + 0x60, kSbUnsavedChanges, false, L"Unsaved Changes \u2726"},
+    {kSysCmdSbId + 0x70, kSbProIndent, true, L"Indent \u2726"},
+    {kSysCmdSbId + 0x80, kSbProLanguage, true, L"Language \u2726"},
+    {kSysCmdSbId + 0x90, kSbZoom, false, L"Zoom"},
+    {kSysCmdSbId + 0xA0, kSbEol, false, L"End of Line"},
+    {kSysCmdSbId + 0xB0, kSbEncoding, false, L"Encoding"},
+};
+
+static void CheckId(HMENU m, UINT id, bool on) {
+    if (m) CheckMenuItem(m, id, MF_BYCOMMAND | (on ? MF_CHECKED : MF_UNCHECKED));
+}
+
+static void EnableId(HMENU m, UINT id, bool on) {
+    if (m) EnableMenuItem(m, id, MF_BYCOMMAND | (on ? MF_ENABLED : MF_GRAYED));
+}
+
+static void ChoiceItem(HMENU m, PCWSTR text, UINT id) {
+    if (!m || !AppendMenuW(m, MF_STRING, id, text)) return;
+    MENUITEMINFOW mi{sizeof(mi)};
+    mi.fMask = MIIM_FTYPE;
+    if (GetMenuItemInfoW(m, id, FALSE, &mi)) {
+        mi.fType |= MFT_RADIOCHECK;
+        SetMenuItemInfoW(m, id, FALSE, &mi);
+    }
+}
+
+static void EnablePopup(HMENU m, HMENU sub, bool on) {
+    if (!m || !sub) return;
+    for (int i = 0, n = GetMenuItemCount(m); i < n; i++) {
+        if (GetSubMenu(m, i) != sub) continue;
+        EnableMenuItem(m, (UINT)i, MF_BYPOSITION | (on ? MF_ENABLED : MF_GRAYED));
+        return;
+    }
+}
+
+static bool PreviewAvailable(HWND top) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* e : g_editors) {
+        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
+        return PreviewKind(DocName(e->edit)) != pvNone;
+    }
+    return false;
+}
+
+static void BuildProMenu(HWND top, TopCtx* t) {
+    HMENU sm = GetSystemMenu(top, FALSE);
+    if (!sm || !t || t->hl) return;
+    t->hl = CreatePopupMenu();
+    t->click = CreatePopupMenu();
+    t->panes = CreatePopupMenu();
+    t->status = CreatePopupMenu();
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_indentEnabled.load() ? MF_CHECKED : 0), kSysCmdIndentId,
+                L"Indent Guides");
+    AppendMenuW(sm, MF_STRING | (g_markersEnabled.load() ? MF_CHECKED : 0), kSysCmdMarkersId,
+                L"Markers");
+    AppendMenuW(sm, MF_STRING | (g_syntaxEnabled.load() ? MF_CHECKED : 0), kSysCmdSyntaxId,
+                kMenuTextSyntax);
+    AppendMenuW(sm, MF_STRING | (g_hScroll.load() ? MF_CHECKED : 0), kSysCmdHScrollId,
+                L"Horizontal Scrolling");
+    AppendMenuW(sm, MF_STRING | (g_maximizeOnOpen.load() ? MF_CHECKED : 0), kSysCmdMaximizeId,
+                L"Maximize on Open");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_enabled.load() ? MF_CHECKED : 0), kSysCmdId, kMenuText);
+    ChoiceItem(t->hl, L"None", kSysCmdHlNoneId);
+    ChoiceItem(t->hl, L"Underline", kSysCmdHlUnderlineId);
+    ChoiceItem(t->hl, L"Bold", kSysCmdHlBoldId);
+    ChoiceItem(t->hl, L"Underline and bold", kSysCmdHlBothId);
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->hl, L"Current line highlight style");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_minimapEnabled.load() ? MF_CHECKED : 0), kSysCmdMinimapId,
+                kMenuTextMinimap);
+    AppendMenuW(sm, MF_STRING | (g_mmOnlyScroll.load() ? MF_CHECKED : 0), kSysCmdMmBarId,
+                L"Show only with scrollbar");
+    ChoiceItem(t->click, L"Jump to line", kSysCmdMmLineId);
+    ChoiceItem(t->click, L"Jump to percentage", kSysCmdMmPercentId);
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->click, L"Minimap click behavior");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_previewEnabled.load() ? MF_CHECKED : 0), kSysCmdPreviewId,
+                kMenuTextPreview);
+    ChoiceItem(t->panes, L"Editor > Minimap > Preview", kSysCmdPaneMmId);
+    ChoiceItem(t->panes, L"Editor > Preview > Minimap", kSysCmdPanePvId);
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->panes, L"Pane order");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sm, MF_STRING | (g_diffEnabled.load() ? MF_CHECKED : 0), kSysCmdDiffId, kMenuTextDiff);
+    AppendMenuW(sm, MF_STRING | (g_dfFollow.load() ? MF_CHECKED : 0), kSysCmdDfFollowId,
+                L"Scroll with the editor");
+    AppendMenuW(sm, MF_STRING | (g_dfDiffOnly.load() ? MF_CHECKED : 0), kSysCmdDfOnlyId,
+                L"Show only changed lines");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    for (const SbMenuItem& m : kSbMenuItems)
+        AppendMenuW(t->status,
+                    MF_STRING | (((m.pro ? g_sbPro.load() : g_sbShown.load()) & m.bit) ? MF_CHECKED : 0),
+                    m.id, m.name);
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->status, L"Status Bar");
+    AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
+    t->sc = CreatePopupMenu();
+    for (int i = 0; i < scCatCount; i++) t->scCat[i] = CreatePopupMenu();
+    AppendMenuW(sm, MF_POPUP, (UINT_PTR)t->sc, L"Shortcuts");
+}
+
+static void SyncProMenu(HWND top) {
+    auto* t = (TopCtx*)GetPropW(top, kPropTop);
+    HMENU sm = GetSystemMenu(top, FALSE);
+    if (!t || !sm) return;
+    const bool nums = g_enabled.load();
+    const bool mm = g_minimapEnabled.load();
+    const bool pv = g_previewEnabled.load();
+    const bool df = g_diffEnabled.load();
+    CheckId(sm, kSysCmdIndentId, g_indentEnabled.load());
+    CheckId(sm, kSysCmdMarkersId, g_markersEnabled.load());
+    CheckId(sm, kSysCmdSyntaxId, g_syntaxEnabled.load());
+    CheckId(sm, kSysCmdHScrollId, g_hScroll.load());
+    CheckId(sm, kSysCmdMaximizeId, g_maximizeOnOpen.load());
+    CheckId(sm, kSysCmdId, nums);
+    const int hs = g_highlightStyle.load();
+    CheckId(t->hl, kSysCmdHlNoneId, hs == 0);
+    CheckId(t->hl, kSysCmdHlUnderlineId, hs == 1);
+    CheckId(t->hl, kSysCmdHlBoldId, hs == 2);
+    CheckId(t->hl, kSysCmdHlBothId, hs == 3);
+    EnablePopup(sm, t->hl, nums);
+    CheckId(sm, kSysCmdMinimapId, mm);
+    EnableId(sm, kSysCmdMmBarId, mm);
+    CheckId(sm, kSysCmdMmBarId, g_mmOnlyScroll.load());
+    EnablePopup(sm, t->click, mm);
+    CheckId(t->click, kSysCmdMmLineId, g_mmClickLine.load());
+    CheckId(t->click, kSysCmdMmPercentId, !g_mmClickLine.load());
+    EnableId(sm, kSysCmdPreviewId, pv || PreviewAvailable(top));
+    CheckId(sm, kSysCmdPreviewId, pv);
+    EnablePopup(sm, t->panes, pv);
+    CheckId(t->panes, kSysCmdPaneMmId, g_mmBeforePreview.load());
+    CheckId(t->panes, kSysCmdPanePvId, !g_mmBeforePreview.load());
+    CheckId(sm, kSysCmdDiffId, df);
+    EnableId(sm, kSysCmdDfFollowId, df);
+    CheckId(sm, kSysCmdDfFollowId, g_dfFollow.load());
+    EnableId(sm, kSysCmdDfOnlyId, df && !g_dfFollow.load());
+    CheckId(sm, kSysCmdDfOnlyId, g_dfDiffOnly.load());
+    const int sb = g_sbShown.load();
+    const int sp = g_sbPro.load();
+    for (const SbMenuItem& m : kSbMenuItems) CheckId(t->status, m.id, ((m.pro ? sp : sb) & m.bit) != 0);
+    FillScMenu(top, t->sc);
+}
+
+static void WakeTop(HWND top) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* e : g_editors) {
+        if (GetAncestor(e->edit, GA_ROOT) != top) continue;
+        if (!e->gutter) continue;
+        InvalidateRect(e->gutter, nullptr, FALSE);
+        WakeTick(e);
+    }
+}
+
+static bool ProCmd(HWND top, UINT id) {
+    for (const SbMenuItem& m : kSbMenuItems) {
+        if (m.id != id) continue;
+        if (m.pro) {
+            g_sbPro = g_sbPro.load() ^ m.bit;
+            Wh_SetIntValue(L"StatusProShow", g_sbPro.load());
+        } else {
+            g_sbShown = g_sbShown.load() ^ m.bit;
+            Wh_SetIntValue(L"StatusShow", g_sbShown.load());
+        }
+        WakeTop(top);
+        return true;
+    }
+    switch (id) {
+        case kSysCmdIndentId: {
+            const bool n = !g_indentEnabled.load();
+            g_indentEnabled = n;
+            Wh_SetIntValue(L"IndentGuides", n ? 1 : 0);
             break;
         }
+        case kSysCmdMarkersId: {
+            const bool n = !g_markersEnabled.load();
+            g_markersEnabled = n;
+            Wh_SetIntValue(L"Markers", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdHlNoneId:
+            g_highlightStyle = 0;
+            Wh_SetIntValue(L"HighlightStyle", 0);
+            break;
+        case kSysCmdHlUnderlineId:
+            g_highlightStyle = 1;
+            Wh_SetIntValue(L"HighlightStyle", 1);
+            break;
+        case kSysCmdHlBoldId:
+            g_highlightStyle = 2;
+            Wh_SetIntValue(L"HighlightStyle", 2);
+            break;
+        case kSysCmdHlBothId:
+            g_highlightStyle = 3;
+            Wh_SetIntValue(L"HighlightStyle", 3);
+            break;
+        case kSysCmdMmBarId: {
+            const bool n = !g_mmOnlyScroll.load();
+            g_mmOnlyScroll = n;
+            Wh_SetIntValue(L"MinimapOnlyWithScrollbar", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdMmLineId:
+            g_mmClickLine = true;
+            Wh_SetIntValue(L"MinimapClickLine", 1);
+            break;
+        case kSysCmdMmPercentId:
+            g_mmClickLine = false;
+            Wh_SetIntValue(L"MinimapClickLine", 0);
+            break;
+        case kSysCmdPaneMmId:
+            g_mmBeforePreview = true;
+            Wh_SetIntValue(L"MinimapBeforePreview", 1);
+            break;
+        case kSysCmdPanePvId:
+            g_mmBeforePreview = false;
+            Wh_SetIntValue(L"MinimapBeforePreview", 0);
+            break;
+        case kSysCmdDfFollowId: {
+            const bool n = !g_dfFollow.load();
+            g_dfFollow = n;
+            Wh_SetIntValue(L"DiffFollow", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdDfOnlyId: {
+            const bool n = !g_dfDiffOnly.load();
+            g_dfDiffOnly = n;
+            Wh_SetIntValue(L"DiffOnly", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdId:
+            ToggleEnabled();
+            break;
+        case kSysCmdSyntaxId:
+            ToggleSyntax();
+            break;
+        case kSysCmdHScrollId: {
+            const bool n = !g_hScroll.load();
+            g_hScroll = n;
+            Wh_SetIntValue(L"HorizontalScroll", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdMaximizeId: {
+            const bool n = !g_maximizeOnOpen.load();
+            g_maximizeOnOpen = n;
+            Wh_SetIntValue(L"MaximizeOnOpen", n ? 1 : 0);
+            break;
+        }
+        case kSysCmdMinimapId:
+            ToggleMinimap();
+            break;
+        case kSysCmdPreviewId:
+            TogglePreview();
+            break;
+        case kSysCmdDiffId:
+            ToggleDiff();
+            break;
+        default:
+            return false;
     }
-    DeleteMenu(m, kSysCmdPreviewId, MF_BYCOMMAND);
-    DeleteMenu(m, kSysCmdMinimapId, MF_BYCOMMAND);
-    if (GetMenuState(m, kSysCmdId, MF_BYCOMMAND) == (UINT)-1) return;
-    DeleteMenu(m, kSysCmdId, MF_BYCOMMAND);
+    WakeTop(top);
+    return true;
+}
+
+static void RemoveSysItem(HMENU m, TopCtx* t) {
+    if (!m) return;
+    if (t) {
+        HMENU subs[5] = {t->hl, t->click, t->panes, t->status, t->sc};
+        for (HMENU sub : subs) {
+            if (!sub) continue;
+            for (int i = 0, n = GetMenuItemCount(m); i < n; i++) {
+                if (GetSubMenu(m, i) != sub) continue;
+                DeleteMenu(m, (UINT)i, MF_BYPOSITION);
+                break;
+            }
+            DestroyMenu(sub);
+        }
+        for (HMENU& c : t->scCat) {
+            if (c) DestroyMenu(c);
+            c = nullptr;
+        }
+        t->hl = t->click = t->panes = t->status = t->sc = nullptr;
+    }
+    const UINT ids[] = {kSysCmdIndentId, kSysCmdMarkersId, kSysCmdSyntaxId, kSysCmdHScrollId, kSysCmdMaximizeId,
+                        kSysCmdId, kSysCmdMmBarId, kSysCmdPreviewId, kSysCmdDfFollowId, kSysCmdDfOnlyId};
+    for (UINT id : ids) DeleteMenu(m, id, MF_BYCOMMAND);
     int cnt = GetMenuItemCount(m);
-    if (cnt > 0) {
+    while (cnt > 0) {
         MENUITEMINFOW mi{sizeof(mi)};
         mi.fMask = MIIM_FTYPE;
-        if (GetMenuItemInfoW(m, cnt - 1, TRUE, &mi) && (mi.fType & MFT_SEPARATOR))
-            DeleteMenu(m, cnt - 1, MF_BYPOSITION);
+        if (!GetMenuItemInfoW(m, (UINT)(cnt - 1), TRUE, &mi) || !(mi.fType & MFT_SEPARATOR)) break;
+        DeleteMenu(m, (UINT)(cnt - 1), MF_BYPOSITION);
+        cnt = GetMenuItemCount(m);
     }
 }
 
@@ -10347,6 +12381,8 @@ static void ResetSbRetry(HWND top) {
     }
 }
 
+static EditorCtx* EditorForFocus();
+
 static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                         UINT_PTR, DWORD_PTR ref) {
     auto* t = (TopCtx*)ref;
@@ -10357,35 +12393,12 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
     switch (msg) {
         case WM_INITMENUPOPUP: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
-            if (HIWORD(lParam)) {
-                CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdId,
-                              MF_BYCOMMAND | (g_enabled.load() ? MF_CHECKED : MF_UNCHECKED));
-                CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdMinimapId,
-                              MF_BYCOMMAND | (g_minimapEnabled.load() ? MF_CHECKED : MF_UNCHECKED));
-                CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdPreviewId,
-                              MF_BYCOMMAND | (g_previewEnabled.load() ? MF_CHECKED : MF_UNCHECKED));
-                CheckMenuItem(GetSystemMenu(h, FALSE), kSysCmdDiffId,
-                              MF_BYCOMMAND | (g_diffEnabled.load() ? MF_CHECKED : MF_UNCHECKED));
-            }
+            if (HIWORD(lParam)) SyncProMenu(h);
+            FillScMenu(h, (HMENU)wParam);
             return r;
         }
         case WM_SYSCOMMAND:
-            if ((wParam & 0xFFF0) == kSysCmdId) {
-                ToggleEnabled();
-                return 0;
-            }
-            if ((wParam & 0xFFF0) == kSysCmdMinimapId) {
-                ToggleMinimap();
-                return 0;
-            }
-            if ((wParam & 0xFFF0) == kSysCmdPreviewId) {
-                TogglePreview();
-                return 0;
-            }
-            if ((wParam & 0xFFF0) == kSysCmdDiffId) {
-                ToggleDiff();
-                return 0;
-            }
+            if (ProCmd(h, (UINT)(wParam & 0xFFF0))) return 0;
             break;
         case WM_SIZE:
             if (wParam == SIZE_MINIMIZED) {
@@ -10397,9 +12410,15 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
             break;
         case WM_ACTIVATE:
             if (LOWORD(wParam) != WA_INACTIVE) {
+                RemovePropW(h, kPropNewTop);
                 ResetSbRetry(h);
                 g_enabled = Wh_GetIntValue(L"Enabled", 1) != 0;
                 g_minimapEnabled = Wh_GetIntValue(L"MinimapEnabled", 1) != 0;
+                bool syn = Wh_GetIntValue(L"SyntaxEnabled", 1) != 0;
+                if (syn != g_syntaxEnabled.load()) {
+                    g_syntaxEnabled = syn;
+                    g_syntaxEpoch++;
+                }
                 LoadPaneFlags();
             }
             break;
@@ -10408,10 +12427,33 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
         case WM_DWMCOLORIZATIONCOLORCHANGED:
             g_themeEpoch++;
             break;
+        case WM_MOUSEWHEEL:
+        case WM_MOUSEHWHEEL: {
+            POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            HWND under = WindowFromPoint(pt);
+            EditorCtx* ec = under ? EditorForFocus() : nullptr;
+            if (ec && ec->preview && ec->pv.df.view && IsWindow(ec->pv.df.view) && IsChild(ec->preview, under) &&
+                under != ec->pv.rich &&
+                (msg == WM_MOUSEHWHEEL ||
+                 (GetKeyState(VK_SHIFT) < 0 && g_hScroll))) {
+                SendMessageW(ec->pv.df.view, msg, wParam, lParam);
+                return 0;
+            }
+            break;
+        }
+        case WM_SHOWWINDOW:
+            if (wParam && g_maximizeOnOpen.load() && !IsZoomed(h) && GetPropW(h, kPropNewTop)) {
+                RemovePropW(h, kPropNewTop);
+                ShowWindow(h, SW_MAXIMIZE);
+                return 0;
+            }
+            if (wParam) RemovePropW(h, kPropNewTop);
+            break;
         case WM_NCDESTROY: {
             xu::DropWindow(h, false);
             RemoveWindowSubclass(h, TopSubclassProc, kTopSubclassId);
             RemovePropW(h, kPropTop);
+            RemovePropW(h, kPropNewTop);
             {
                 std::lock_guard<std::mutex> lk(g_mutex);
                 g_tops.erase(std::remove(g_tops.begin(), g_tops.end(), t), g_tops.end());
@@ -10422,6 +12464,9 @@ static LRESULT CALLBACK TopSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM 
     }
     return DefSubclassProc(h, msg, wParam, lParam);
 }
+
+static LRESULT CALLBACK KbHookProc(int nCode, WPARAM wParam, LPARAM lParam);
+static LRESULT CALLBACK WheelHookProc(int nCode, WPARAM wParam, LPARAM lParam);
 
 static void AttachTop(HWND top) {
     if (!top || GetPropW(top, kPropTop)) return;
@@ -10435,27 +12480,20 @@ static void AttachTop(HWND top) {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_tops.push_back(t);
     }
-    if (HMENU sm = GetSystemMenu(top, FALSE)) {
-        if (GetMenuState(sm, kSysCmdId, MF_BYCOMMAND) == (UINT)-1) {
-            AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-            AppendMenuW(sm, MF_STRING | (g_enabled.load() ? MF_CHECKED : 0), kSysCmdId,
-                        kMenuText);
-        }
-        if (GetMenuState(sm, kSysCmdMinimapId, MF_BYCOMMAND) == (UINT)-1) {
-            AppendMenuW(sm, MF_STRING | (g_minimapEnabled.load() ? MF_CHECKED : 0),
-                        kSysCmdMinimapId, kMenuTextMinimap);
-        }
-        if (GetMenuState(sm, kSysCmdPreviewId, MF_BYCOMMAND) == (UINT)-1) {
-            AppendMenuW(sm, MF_SEPARATOR, 0, nullptr);
-            AppendMenuW(sm, MF_STRING | (g_previewEnabled.load() ? MF_CHECKED : 0),
-                        kSysCmdPreviewId, kMenuTextPreview);
-        }
-        if (GetMenuState(sm, kSysCmdDiffId, MF_BYCOMMAND) == (UINT)-1) {
-            AppendMenuW(sm, MF_STRING | (g_diffEnabled.load() ? MF_CHECKED : 0),
-                        kSysCmdDiffId, kMenuTextDiff);
-        }
+    if (!g_kbHook) {
+        g_kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, KbHookProc, g_hInst, 0);
     }
+    if (!g_mouseHook) {
+        g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, WheelHookProc, g_hInst, 0);
+    }
+    BuildProMenu(top, t);
     EnumChildWindows(top, DiscoverProc, 0);
+    if (g_maximizeOnOpen.load() && IsWindowVisible(top) && !IsZoomed(top) && GetPropW(top, kPropNewTop)) {
+        RemovePropW(top, kPropNewTop);
+        ShowWindow(top, SW_MAXIMIZE);
+    } else if (GetPropW(top, kPropNewTop)) {
+        // not maximizing now; keep flag until shown (or cleared on show)
+    }
 }
 
 static void DetachTop(TopCtx* t) {
@@ -10468,9 +12506,23 @@ static void DetachTop(TopCtx* t) {
     HWND top = t->hwnd;
     if (IsWindow(top)) {
         xu::DropWindow(top, true);
-        RemoveSysItem(GetSystemMenu(top, FALSE));
+        RemoveSysItem(GetSystemMenu(top, FALSE), t);
         RemoveWindowSubclass(top, TopSubclassProc, kTopSubclassId);
         RemovePropW(top, kPropTop);
+        RemovePropW(top, kPropNewTop);
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        if (g_tops.empty()) {
+            if (g_kbHook) {
+                UnhookWindowsHookEx(g_kbHook);
+                g_kbHook = nullptr;
+            }
+            if (g_mouseHook) {
+                UnhookWindowsHookEx(g_mouseHook);
+                g_mouseHook = nullptr;
+            }
+        }
     }
     delete t;
 }
@@ -10509,6 +12561,12 @@ static void DetachEditor(EditorCtx* c, bool windowDestroyed) {
         DestroyWindow(c->preview);
         c->preview = nullptr;
     }
+    if (c->edit && IsWindow(c->edit)) KillTimer(c->edit, kMcTimer);
+    if (c->mcWnd) {
+        SetWindowLongPtrW(c->mcWnd, GWLP_USERDATA, 0);
+        DestroyWindow(c->mcWnd);
+        c->mcWnd = nullptr;
+    }
     if (!windowDestroyed && IsWindow(c->edit)) {
         Deactivate(c);
         DeactivateMinimap(c);
@@ -10536,11 +12594,518 @@ static void TickNow(EditorCtx* c) {
     c->inMsg = prev;
 }
 
+static int EditorStepX(EditorCtx* c) {
+    HWND h = c->edit;
+    int w = 0;
+    if (h && IsWindow(h)) {
+        HDC dc = GetDC(h);
+        if (dc) {
+            HGDIOBJ old = SelectObject(dc, c->font ? c->font : (HFONT)GetStockObject(SYSTEM_FONT));
+            if (old) {
+                SIZE sz{};
+                if (GetTextExtentPoint32W(dc, L"000", 3, &sz) && sz.cx > 0) w = sz.cx;
+                SelectObject(dc, old);
+            }
+            ReleaseDC(h, dc);
+        }
+    }
+    if (w <= 0) {
+        int dpi = h ? (int)GetDpiForWindow(h) : 0;
+        w = MulDiv(24, dpi > 0 ? dpi : 96, 96);
+    }
+    return w;
+}
+
+static int EditorMaxX(EditorCtx* c) {
+    HWND h = c->edit;
+    RECT cr{};
+    GetClientRect(h, &cr);
+    const LONG len = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+    SCROLLINFO si{sizeof(si)};
+    si.fMask = SIF_RANGE | SIF_PAGE;
+    if (GetScrollInfo(h, SB_HORZ, &si) && si.nMax > si.nMin && si.nPage > 0) {
+        c->hMaxX = std::max(0, (int)si.nMax - (int)si.nPage);
+        c->hMaxW = cr.right;
+        c->hMaxLen = len;
+        c->hMaxAt = GetTickCount64();
+        return c->hMaxX;
+    }
+    if (c->hMaxAt && cr.right == c->hMaxW && len == c->hMaxLen) return c->hMaxX;
+    POINT save{};
+    SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&save);
+    SendMessageW(h, WM_SETREDRAW, FALSE, 0);
+    SendMessageW(h, WM_HSCROLL, SB_RIGHT, 0);
+    POINT end{};
+    SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&end);
+    POINT back{save.x, save.y};
+    SendMessageW(h, EM_SETSCROLLPOS, 0, (LPARAM)&back);
+    SendMessageW(h, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(h, nullptr, FALSE);
+    c->hMaxX = end.x < 900000 ? (int)end.x : -1;
+    c->hMaxW = cr.right;
+    c->hMaxLen = len;
+    c->hMaxAt = GetTickCount64();
+    return c->hMaxX;
+}
+
+static bool EditorScrollX(EditorCtx* c, int dx) {
+    HWND h = c->edit;
+    if (!h || !IsWindow(h) || dx == 0) return false;
+    POINT sp{};
+    SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&sp);
+    const int before = sp.x;
+    const int maxX = EditorMaxX(c);
+    int target = sp.x + dx;
+    if (maxX >= 0 && target > maxX) target = maxX;
+    if (target < 0) target = 0;
+    POINT to{target, sp.y};
+    if (target != sp.x) SendMessageW(h, EM_SETSCROLLPOS, 0, (LPARAM)&to);
+    POINT now{};
+    SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&now);
+    if (now.x == before && target != before) {
+        SendMessageW(h, EM_LINESCROLL, dx > 0 ? 3 : -3, 0);
+        SendMessageW(h, EM_GETSCROLLPOS, 0, (LPARAM)&now);
+    }
+    if (now.x == before) return false;
+    c->pv.df.xManual = false;
+    c->sigValid = false;
+    c->synSigValid = false;
+    TickNow(c);
+    return true;
+}
+
+// Auto-close Pairs
+
+static bool AutoPairCloseChar(WCHAR ch, WCHAR& close) {
+    switch (ch) {
+        case L'(': close = L')'; return true;
+        case L'[': close = L']'; return true;
+        case L'{': close = L'}'; return true;
+        case L'"': close = L'"'; return true;
+        case L'\'': close = L'\''; return true;
+    }
+    return false;
+}
+
+static bool AutoPairChar(EditorCtx* c, WCHAR ch) {
+    WCHAR close = 0;
+    if (!AutoPairCloseChar(ch, close)) return false;
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return false;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    std::wstring ins(1, ch);
+    if (cr.cpMin != cr.cpMax) {
+        std::vector<WCHAR> sel((size_t)(cr.cpMax - cr.cpMin) + 1, 0);
+        SendMessageW(h, EM_GETSELTEXT, 0, (LPARAM)sel.data());
+        ins += sel.data();
+        ins += close;
+        SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+        CHARRANGE cr2{cr.cpMin + 1, cr.cpMax + 1};
+        SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr2);
+    } else {
+        ins += close;
+        SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+        CHARRANGE cr2{cr.cpMin + 1, cr.cpMin + 1};
+        SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&cr2);
+    }
+    c->textDirty = c->docStale = true;
+    c->settle = 8;
+    c->synSettle = 8;
+    c->mkUserEdit = true;
+    c->selUser = false;
+    c->selProgUntil = GetTickCount64() + 500;
+    TickNow(c);
+    return true;
+}
+
+static void MultiCaretSync(EditorCtx* c) {
+    std::sort(c->mc.begin(), c->mc.end());
+    c->mc.erase(std::unique(c->mc.begin(), c->mc.end()), c->mc.end());
+    if (c->mc.size() > 32) c->mc.resize(32);
+}
+
+static void McStartBlink(EditorCtx* c) {
+    if (!c || !c->edit || !IsWindow(c->edit)) return;
+    UINT ms = GetCaretBlinkTime();
+    if (ms < 10) ms = 530;
+    c->mcBlinkMs = ms;
+    c->mcBlinkOn = true;
+    c->mcBlinkAt = GetTickCount64();
+    KillTimer(c->edit, kMcTimer);
+    SetTimer(c->edit, kMcTimer, ms, nullptr);
+}
+
+static void McStopBlink(EditorCtx* c) {
+    if (!c) return;
+    if (c->edit && IsWindow(c->edit)) KillTimer(c->edit, kMcTimer);
+    c->mcBlinkOn = true;
+}
+
+static constexpr COLORREF kMcKey = RGB(255, 0, 255);
+
+static void MultiCaretUpdate(EditorCtx* c) {
+    c->mcRects.clear();
+    return;
+}
+
+#if 0
+    RECT cl{};
+    GetClientRect(nullptr, &cl);
+    if (cl.right <= 0 || cl.bottom <= 0) return;
+    if (!c->mcWnd || !IsWindow(c->mcWnd)) {
+        static bool registered = false;
+        if (!registered) {
+            WNDCLASSEXW wc{};
+            wc.cbSize = sizeof(wc);
+            wc.lpfnWndProc = McWndProc;
+            wc.hInstance = GetModuleHandleW(nullptr);
+            wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+            wc.lpszClassName = kMcClass;
+            RegisterClassExW(&wc);
+            registered = true;
+        }
+        c->mcWnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                                   kMcClass, L"", WS_POPUP, 0, 0, 0, 0, GetAncestor(e, GA_ROOT), nullptr,
+                                   GetModuleHandleW(nullptr), nullptr);
+        if (!c->mcWnd) return;
+        SetWindowLongPtrW(c->mcWnd, GWLP_USERDATA, (LONG_PTR)c);
+        SetLayeredWindowAttributes(c->mcWnd, kMcKey, 255, LWA_COLORKEY);
+    }
+    const int dpi = (int)GetDpiForWindow(e);
+    const int cw = dpi > 120 ? 2 : 1;
+    const int fallback = c->fontPx > 0 ? c->fontPx : 16;
+    const LONG lines = (LONG)SendMessageW(e, EM_GETLINECOUNT, 0, 0);
+    std::vector<LONG> positions = c->mc;
+    {
+        CHARRANGE cr{};
+        SendMessageW(e, EM_EXGETSEL, 0, (LPARAM)&cr);
+        if (cr.cpMin == cr.cpMax) {
+            bool dup = false;
+            for (LONG pp : positions) if (pp == cr.cpMax) { dup = true; break; }
+            if (!dup) positions.push_back(cr.cpMax);
+        }
+    }
+    int minX = 0, minY = 0, maxX = 0, maxY = 0;
+    bool first = true;
+    for (LONG p : positions) {
+        POINT pt{};
+        if (!PosFromChar(e, p, &pt)) continue;
+        if (pt.x < 0 || pt.y < 0 || pt.x >= cl.right || pt.y >= cl.bottom) continue;
+        int hgt = 0;
+        const LONG line = (LONG)SendMessageW(e, EM_LINEFROMCHAR, p, 0);
+        if (line >= 0) {
+            POINT q{};
+            LONG probe = -1;
+            bool below = false;
+            if (line + 1 < lines) {
+                probe = (LONG)SendMessageW(e, EM_LINEINDEX, line + 1, 0);
+                below = true;
+            } else if (line > 0) {
+                probe = (LONG)SendMessageW(e, EM_LINEINDEX, line - 1, 0);
+            }
+            if (probe >= 0 && PosFromChar(e, probe, &q)) hgt = below ? q.y - pt.y : pt.y - q.y;
+        }
+        if (hgt <= 0 || hgt > fallback * 4) hgt = fallback;
+        if (pt.y + hgt > cl.bottom) hgt = cl.bottom - pt.y;
+        if (hgt <= 0) continue;
+        RECT r{pt.x, pt.y, pt.x + cw, pt.y + hgt};
+        if (r.right > cl.right) r.right = cl.right;
+        if (r.right <= r.left) continue;
+        c->mcRects.push_back(r);
+        if (first) {
+            minX = r.left;
+            minY = r.top;
+            maxX = r.right;
+            maxY = r.bottom;
+            first = false;
+        } else {
+            if (r.left < minX) minX = r.left;
+            if (r.top < minY) minY = r.top;
+            if (r.right > maxX) maxX = r.right;
+            if (r.bottom > maxY) maxY = r.bottom;
+        }
+    }
+    if (c->mcRects.empty()) {
+        ShowWindow(c->mcWnd, SW_HIDE);
+        return;
+    }
+    POINT org{minX, minY};
+    POINT end{maxX, maxY};
+    ClientToScreen(e, &org);
+    ClientToScreen(e, &end);
+    SetWindowPos(c->mcWnd, HWND_TOP, org.x, org.y, end.x - org.x, end.y - org.y,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    InvalidateRect(c->mcWnd, nullptr, FALSE);
+}
+#endif
+
+static void McStartBlink(EditorCtx* c);
+static void McStopBlink(EditorCtx* c);
+
+static void MultiCaretRedraw(EditorCtx* c) {
+    MultiCaretUpdate(c);
+    if (c && c->edit && IsWindow(c->edit)) {
+        InvalidateRect(c->edit, nullptr, FALSE);
+        UpdateWindow(c->edit);
+    }
+}
+
+static void MultiCaretClear(EditorCtx* c) {
+    if (c->mc.empty()) return;
+    c->mc.clear();
+    McStopBlink(c);
+    if (c->mcCaretHidden && c->edit && IsWindow(c->edit)) { ShowCaret(c->edit); c->mcCaretHidden = false; }
+    MultiCaretRedraw(c);
+}
+
+static bool MultiCaretAdd(EditorCtx* c, int dir) {
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return false;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    if (cr.cpMin != cr.cpMax) return false;
+    POINT pt{};
+    if (!PosFromChar(h, cr.cpMax, &pt)) return false;
+    LONG base = cr.cpMax;
+    for (LONG p : c->mc) {
+        if (dir < 0 ? p < base : p > base) base = p;
+    }
+    const LONG lines = (LONG)SendMessageW(h, EM_GETLINECOUNT, 0, 0);
+    LONG line = (LONG)SendMessageW(h, EM_LINEFROMCHAR, base, 0);
+    if (line < 0) return false;
+    for (LONG n = 0; n < lines; n++) {
+        const LONG target = line + dir;
+        if (target < 0 || target >= lines) return false;
+        line = target;
+        const LONG ls = (LONG)SendMessageW(h, EM_LINEINDEX, target, 0);
+        if (ls < 0) return false;
+        const LONG le = ls + (LONG)SendMessageW(h, EM_LINELENGTH, ls, 0);
+        LONG at = le;
+        for (LONG i = ls; i <= le; i++) {
+            POINT q{};
+            if (!PosFromChar(h, i, &q)) continue;
+            if (q.x >= pt.x) {
+                at = i;
+                break;
+            }
+        }
+        if (at == cr.cpMax) continue;
+        bool dup = false;
+        for (LONG p : c->mc) {
+            if (p == at) {
+                dup = true;
+                break;
+            }
+        }
+        if (dup) continue;
+        c->mc.push_back(at);
+        MultiCaretSync(c);
+        McStartBlink(c);
+        if (c->edit && IsWindow(c->edit)) { HideCaret(c->edit); c->mcCaretHidden = true; }
+        MultiCaretRedraw(c);
+        return true;
+    }
+    return false;
+}
+
+static void MultiCaretToggle(EditorCtx* c, int x, int y) {
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return;
+    const LONG len = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+    POINT pt{x, y};
+    LONG at = (LONG)SendMessageW(h, EM_CHARFROMPOS, 0, (LPARAM)&pt);
+    if (at > len) at = (LONG)LOWORD((DWORD)at);
+    if (at < 0 || at > len) return;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    if (at == cr.cpMax) return;
+    for (size_t i = 0; i < c->mc.size(); i++) {
+        if (c->mc[i] != at) continue;
+        c->mc.erase(c->mc.begin() + (int)i);
+        if (c->mc.empty()) {
+            McStopBlink(c);
+            if (c->mcCaretHidden && c->edit && IsWindow(c->edit)) { ShowCaret(c->edit); c->mcCaretHidden = false; }
+        }
+        MultiCaretRedraw(c);
+        return;
+    }
+    c->mc.push_back(at);
+    MultiCaretSync(c);
+    McStartBlink(c);
+    if (c->edit && IsWindow(c->edit)) { HideCaret(c->edit); c->mcCaretHidden = true; }
+    MultiCaretRedraw(c);
+}
+
+static void MultiCaretFinish(EditorCtx* c, std::vector<LONG>& next, size_t pi) {
+    HWND h = c->edit;
+    const LONG keep = next[pi];
+    next.erase(next.begin() + (int)pi);
+    std::sort(next.begin(), next.end());
+    next.erase(std::unique(next.begin(), next.end()), next.end());
+    if (next.size() > 32) next.resize(32);
+    c->mc = next;
+    CHARRANGE s{keep, keep};
+    SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+    c->textDirty = c->docStale = true;
+    c->settle = 8;
+    c->synSettle = 8;
+    c->mkUserEdit = true;
+    c->selUser = false;
+    c->selProgUntil = GetTickCount64() + 500;
+    TickNow(c);
+    if (!c->mc.empty()) {
+        McStartBlink(c);
+        if (c->edit && IsWindow(c->edit)) { HideCaret(c->edit); c->mcCaretHidden = true; }
+    } else {
+        McStopBlink(c);
+        if (c->mcCaretHidden && c->edit && IsWindow(c->edit)) { ShowCaret(c->edit); c->mcCaretHidden = false; }
+    }
+    MultiCaretRedraw(c);
+}
+
+static bool MultiCaretType(EditorCtx* c, WCHAR ch) {
+    if (c->mc.empty()) return false;
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return false;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    if (cr.cpMin != cr.cpMax) return false;
+    std::vector<LONG> pts = c->mc;
+    pts.push_back(cr.cpMax);
+    std::sort(pts.begin(), pts.end());
+    pts.erase(std::unique(pts.begin(), pts.end()), pts.end());
+    size_t pi = 0;
+    for (size_t i = 0; i < pts.size(); i++) {
+        if (pts[i] == cr.cpMax) {
+            pi = i;
+            break;
+        }
+    }
+    const std::wstring ins(1, ch);
+    for (size_t i = pts.size(); i-- > 0;) {
+        CHARRANGE s{pts[i], pts[i]};
+        SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+        SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+    }
+    std::vector<LONG> next;
+    for (size_t i = 0; i < pts.size(); i++) next.push_back(pts[i] + 1 + (LONG)i);
+    MultiCaretFinish(c, next, pi);
+    return true;
+}
+
+static bool MultiCaretKey(EditorCtx* c, UINT vk) {
+    if (c->mc.empty()) return false;
+    if (vk != VK_RETURN && vk != VK_BACK && vk != VK_DELETE) return false;
+    HWND h = c->edit;
+    if (!h || !IsWindow(h)) return false;
+    CHARRANGE cr{};
+    SendMessageW(h, EM_EXGETSEL, 0, (LPARAM)&cr);
+    if (cr.cpMin != cr.cpMax) return false;
+    const LONG len = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+    std::vector<LONG> pts = c->mc;
+    pts.push_back(cr.cpMax);
+    std::sort(pts.begin(), pts.end());
+    pts.erase(std::unique(pts.begin(), pts.end()), pts.end());
+    size_t pi = 0;
+    for (size_t i = 0; i < pts.size(); i++) {
+        if (pts[i] == cr.cpMax) {
+            pi = i;
+            break;
+        }
+    }
+    std::vector<LONG> next(pts.size(), 0);
+    if (vk == VK_RETURN) {
+        const std::wstring ins(1, L'\r');
+        for (size_t i = pts.size(); i-- > 0;) {
+            CHARRANGE s{pts[i], pts[i]};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+            SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)ins.c_str());
+        }
+        for (size_t i = 0; i < pts.size(); i++) next[i] = pts[i] + 1 + (LONG)i;
+    } else {
+        struct McDel {
+            LONG s, e;
+        };
+        std::vector<McDel> del;
+        for (LONG p : pts) {
+            if (vk == VK_BACK) {
+                if (p > 0) del.push_back({p - 1, p});
+            } else if (p < len) {
+                del.push_back({p, p + 1});
+            }
+        }
+        std::sort(del.begin(), del.end(), [](const McDel& a, const McDel& b) { return a.s > b.s; });
+        std::vector<McDel> merged;
+        for (const McDel& r : del) {
+            if (!merged.empty() && r.e >= merged.back().s) {
+                if (r.s < merged.back().s) merged.back().s = r.s;
+            } else {
+                merged.push_back(r);
+            }
+        }
+        for (const McDel& r : merged) {
+            CHARRANGE s{r.s, r.e};
+            SendMessageW(h, EM_EXSETSEL, 0, (LPARAM)&s);
+            SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)L"");
+        }
+        for (size_t i = 0; i < pts.size(); i++) {
+            LONG n = 0;
+            for (const McDel& r : merged)
+                if (r.s < pts[i]) n += r.e - r.s;
+            next[i] = pts[i] - n;
+        }
+    }
+    MultiCaretFinish(c, next, pi);
+    return true;
+}
+
 static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam,
                                          UINT_PTR, DWORD_PTR ref) {
     auto* c = (EditorCtx*)ref;
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) {
+        if (ScHandleKey(c, (UINT)wParam)) return 0;
+        if (MultiCaretKey(c, (UINT)wParam)) return 0;
+    }
+    if (msg == WM_CHAR && GetTickCount64() <= c->scSwallow) return 0;
+    if (msg == WM_CHAR && wParam >= 0x20 && wParam < 0x10000 && GetKeyState(VK_CONTROL) >= 0) {
+        if (MultiCaretType(c, (WCHAR)wParam)) return 0;
+        if (g_autoPairs && AutoPairChar(c, (WCHAR)wParam)) return 0;
+    }
+    if (msg == WM_LBUTTONDOWN && g_mcClick && (GetAsyncKeyState(VK_CONTROL) < 0)) {
+        MultiCaretToggle(c, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+        c->actText = L"Shortcut: Insert Cursor at Click";
+        c->actUntil = GetTickCount64() + 4000;
+        return 0;
+    }
     if (msg == WM_KEYDOWN || msg == WM_CHAR || msg == WM_MOUSEWHEEL || msg == WM_LBUTTONDOWN) SetStatusOwner(h);
+    if (msg == WM_CHAR || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK ||
+        (msg == WM_MOUSEMOVE && (wParam & MK_LBUTTON))) {
+        c->selUser = true; c->selProgUntil = 0;
+    }
+    if (msg == WM_LBUTTONDOWN && !(g_mcClick && (GetAsyncKeyState(VK_CONTROL) < 0))) MultiCaretClear(c);
+    if ((msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL) && c->pv.df.view && IsWindow(c->pv.df.view) && c->preview) {
+        POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        HWND under = WindowFromPoint(pt);
+        const bool overPane = under && under != c->pv.rich && IsChild(c->preview, under) != 0;
+        const bool wantX =
+            msg == WM_MOUSEHWHEEL || (GetKeyState(VK_SHIFT) < 0 && g_hScroll);
+        if (overPane && wantX) {
+            SendMessageW(c->pv.df.view, msg, wParam, lParam);
+            return 0;
+        }
+    }
+    if (msg == WM_MOUSEWHEEL && g_hScroll && (GetKeyState(VK_SHIFT) < 0)) {
+        const int steps = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
+        if (steps) EditorScrollX(c, -steps * EditorStepX(c));
+        return 0;
+    }
     switch (msg) {
+        case WM_PAINT: {
+            LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
+            if (!c->mc.empty()) MultiCaretUpdate(c);
+            return r;
+        }
         case WM_NCDESTROY: {
             RemoveWindowSubclass(h, EditSubclassProc, kEditSubclassId);
             RemovePropW(h, kPropEditor);
@@ -10549,6 +13114,12 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             return r;
         }
         case WM_KEYDOWN: {
+            if (wParam == VK_ESCAPE || wParam == VK_LEFT || wParam == VK_RIGHT || wParam == VK_UP ||
+                wParam == VK_DOWN || wParam == VK_HOME || wParam == VK_END || wParam == VK_PRIOR ||
+                wParam == VK_NEXT)
+                MultiCaretClear(c);
+            if (wParam != VK_F3) { c->selUser = true; c->selProgUntil = 0; }
+            if (GetKeyState(VK_CONTROL) < 0 && (wParam == 'Z' || wParam == 'Y')) c->undoAt = GetTickCount64();
             if (wParam == VK_DELETE || GetKeyState(VK_CONTROL) < 0) {
                 c->textDirty = c->docStale = true;
                 c->settle = 8;
@@ -10574,6 +13145,14 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
         case EM_SETTEXTEX:
         case EM_STREAMIN:
         case WM_IME_COMPOSITION: {
+            const bool act = msg == WM_UNDO || msg == EM_UNDO || msg == EM_REDO || msg == WM_PASTE ||
+                             msg == WM_CUT || msg == WM_CLEAR;
+            if (msg == WM_PASTE || msg == WM_CUT || msg == WM_CLEAR || msg == WM_UNDO || msg == EM_UNDO ||
+                msg == EM_REDO || msg == WM_SETTEXT || msg == EM_SETTEXTEX || msg == EM_STREAMIN ||
+                msg == WM_IME_COMPOSITION)
+                MultiCaretClear(c);
+            if (msg == WM_UNDO || msg == EM_UNDO || msg == EM_REDO) c->undoAt = GetTickCount64();
+            const LONG len0 = act ? (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0) : 0;
             c->textDirty = c->docStale = true;
             c->settle = 8;
             c->synSettle = 8;
@@ -10582,6 +13161,16 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             else
                 c->mkUserEdit = true;
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
+            if (act) {
+                const LONG len1 = (LONG)SendMessageW(h, WM_GETTEXTLENGTH, 0, 0);
+                const int n = (int)(len1 > len0 ? len1 - len0 : len0 - len1);
+                const WCHAR* label = msg == EM_REDO     ? L"Redo"
+                                     : msg == WM_PASTE  ? L"Paste"
+                                     : msg == WM_CUT    ? L"Cut"
+                                     : msg == WM_CLEAR  ? L"Clear"
+                                                        : L"Undo";
+                if (n > 0) SetActivity(c, label, n);
+            }
             TickNow(c);
             return r;
         }
@@ -10605,6 +13194,7 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             if ((c->active || c->mmActive || c->pvActive) && c->rectFallback && msg == WM_SIZE)
                 ApplyRect(c, c->active ? c->gutterW : 0, RightInset(c));
+            if (!c->mc.empty()) MultiCaretUpdate(c);
             TickNow(c);
             return r;
         }
@@ -10618,9 +13208,21 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             WakeTick(c);
             return r;
         }
+        case WM_KILLFOCUS: {
+            MultiCaretClear(c);
+            return DefSubclassProc(h, msg, wParam, lParam);
+        }
         case WM_SETFOCUS: {
             SetStatusOwner(h);
+            c->sbMatch = false;
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
+            if (!c->mc.empty() && c->edit && IsWindow(c->edit)) {
+                HideCaret(c->edit);
+                c->mcCaretHidden = true;
+            } else if (c->mcCaretHidden && c->edit && IsWindow(c->edit)) {
+                ShowCaret(c->edit);
+                c->mcCaretHidden = false;
+            }
             WakeTick(c);
             return r;
         }
@@ -10628,6 +13230,14 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
             if (wParam & MK_LBUTTON) WakeTick(c);
             return r;
+        }
+        case WM_TIMER: {
+            if (wParam == kMcTimer && c && !c->mc.empty()) {
+                c->mcBlinkOn = !c->mcBlinkOn;
+                MultiCaretRedraw(c);
+                return 0;
+            }
+            break;
         }
     }
     return DefSubclassProc(h, msg, wParam, lParam);
@@ -10651,6 +13261,7 @@ void AttachEditor(HWND edit) {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_editors.push_back(c);
     }
+
 
     // [keep] only created if the class registered; uses the mod's module handle
     if (g_gutterClassOk.load())
@@ -10887,6 +13498,7 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
                         DWRITE_MEASURING_MODE mode, GlyphFn orig) {
     EditorCtx* c = CurrentEditor();
     if (!c) return false;
+    if (!g_syntaxEnabled.load()) return false;
 
     std::wstring S;
     if (!DecodeRun(run, S)) return false;
@@ -10896,7 +13508,7 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
     auto* rt = static_cast<ID2D1RenderTarget*>(self);
     float dpiX = 96.f, dpiY = 96.f;
     rt->GetDpi(&dpiX, &dpiY);
-    D2D1_MATRIX_3X2_F mt = {1, 0, 0, 1, 0, 0};
+    D2D1_MATRIX_3X2_F mt = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
     rt->GetTransform(&mt);
     double scale = dpiX > 0 ? dpiX / 96.0 : 1.0;
     double xPx = (o.x * mt._11 + o.y * mt._21 + mt._31) * scale;
@@ -11047,12 +13659,27 @@ static EditorCtx* GuideEditor() {
     return found;
 }
 
+static EditorCtx* MultiCaretEditor() {
+    DWORD tid = GetCurrentThreadId();
+    EditorCtx* found = nullptr;
+    std::lock_guard<std::mutex> lk(g_mutex);
+    for (EditorCtx* c : g_editors) {
+        if (c->uiThread != tid || !c->shown || !IsWindow(c->edit) || !IsWindowVisible(c->edit))
+            continue;
+        if (c->mc.empty()) continue;
+        if (found) return nullptr;
+        found = c;
+    }
+    return found;
+}
+
 static thread_local bool tl_inGuide = false;
 
 static void DrawIndentGuides(void* self) {
     if (tl_inGuide || tl_inPreviewRich > 0) return;  // [keep] never draw guides over the preview pane
     EditorCtx* c = GuideEditor();
     if (!c) return;
+    if (!g_indentEnabled.load() || c->lang < 0) return;
     tl_inGuide = true;
     struct Reset {
         ~Reset() { tl_inGuide = false; }
@@ -11085,10 +13712,10 @@ static void DrawIndentGuides(void* self) {
     ID2D1SolidColorBrush* br = nullptr;
     if (FAILED(rt->CreateSolidColorBrush(col, &br)) || !br) return;
 
-    D2D1_MATRIX_3X2_F oldT = {1, 0, 0, 1, 0, 0};
+    D2D1_MATRIX_3X2_F oldT = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
     rt->GetTransform(&oldT);
     D2D1_ANTIALIAS_MODE oldAA = rt->GetAntialiasMode();
-    const D2D1_MATRIX_3X2_F ident = {1, 0, 0, 1, 0, 0};
+    const D2D1_MATRIX_3X2_F ident = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
     rt->SetTransform(&ident);
     rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
 
@@ -11127,6 +13754,91 @@ static void DrawIndentGuides(void* self) {
     br->Release();
 }
 
+static void DrawMultiCarets(void* self) {
+    EditorCtx* c = MultiCaretEditor();
+    if (!c) return;
+    static thread_local bool inMc = false;
+    if (inMc) return;
+    inMc = true;
+    struct Reset { ~Reset() { inMc = false; } } reset;
+
+    HWND e = c->edit;
+    RECT cl{};
+    GetClientRect(e, &cl);
+    if (cl.right <= 0 || cl.bottom <= 0) return;
+
+    auto* rt = static_cast<ID2D1RenderTarget*>(self);
+    float dpiX = 96.f, dpiY = 96.f;
+    rt->GetDpi(&dpiX, &dpiY);
+    if (dpiX <= 0.f || dpiY <= 0.f) return;
+    const double sx = 96.0 / dpiX, sy = 96.0 / dpiY;
+
+    const int dpi = (int)GetDpiForWindow(e);
+    const int cw = dpi > 120 ? 2 : 1;
+    const int fallback = c->fontPx > 0 ? c->fontPx : 16;
+    const LONG lines = (LONG)SendMessageW(e, EM_GETLINECOUNT, 0, 0);
+
+    if (!c->mcBlinkOn) return;
+
+    std::vector<LONG> positions = c->mc;
+    {
+        CHARRANGE cr{};
+        SendMessageW(e, EM_EXGETSEL, 0, (LPARAM)&cr);
+        if (cr.cpMin == cr.cpMax) {
+            bool dup = false;
+            for (LONG pp : positions) if (pp == cr.cpMax) { dup = true; break; }
+            if (!dup) positions.push_back(cr.cpMax);
+        }
+    }
+
+    COLORREF cref = c->textColorKnown ? c->textColor : GetSysColor(COLOR_WINDOWTEXT);
+    if ((cref & 0x00FFFFFF) == (kMcKey & 0x00FFFFFF)) cref = RGB(0, 0, 1);
+    D2D1_COLOR_F col;
+    col.r = GetRValue(cref) / 255.0f;
+    col.g = GetGValue(cref) / 255.0f;
+    col.b = GetBValue(cref) / 255.0f;
+    col.a = 1.0f;
+    ID2D1SolidColorBrush* br = nullptr;
+    if (FAILED(rt->CreateSolidColorBrush(col, &br)) || !br) return;
+
+    D2D1_MATRIX_3X2_F oldT = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
+    rt->GetTransform(&oldT);
+    D2D1_ANTIALIAS_MODE oldAA = rt->GetAntialiasMode();
+    const D2D1_MATRIX_3X2_F ident = {.m11=1.f, .m12=0.f, .m21=0.f, .m22=1.f, .dx=0.f, .dy=0.f};
+    rt->SetTransform(&ident);
+    rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+
+    for (LONG p : positions) {
+        POINT pt{};
+        if (!PosFromChar(e, p, &pt)) continue;
+        if (pt.x < 0 || pt.y < 0 || pt.x >= cl.right || pt.y >= cl.bottom) continue;
+        int hgt = 0;
+        const LONG line = (LONG)SendMessageW(e, EM_LINEFROMCHAR, p, 0);
+        if (line >= 0) {
+            POINT q{};
+            LONG probe = -1;
+            bool below = false;
+            if (line + 1 < lines) {
+                probe = (LONG)SendMessageW(e, EM_LINEINDEX, line + 1, 0);
+                below = true;
+            } else if (line > 0) {
+                probe = (LONG)SendMessageW(e, EM_LINEINDEX, line - 1, 0);
+            }
+            if (probe >= 0 && PosFromChar(e, probe, &q)) hgt = below ? q.y - pt.y : pt.y - q.y;
+        }
+        if (hgt <= 0 || hgt > fallback * 4) hgt = fallback;
+        if (pt.y + hgt > cl.bottom) hgt = cl.bottom - pt.y;
+        if (hgt <= 0) continue;
+        D2D1_RECT_F r = {(float)(pt.x * sx), (float)(pt.y * sy),
+                         (float)((pt.x + cw) * sx), (float)((pt.y + hgt) * sy)};
+        rt->FillRectangle(&r, br);
+    }
+
+    rt->SetAntialiasMode(oldAA);
+    rt->SetTransform(&oldT);
+    br->Release();
+}
+
 static std::vector<void*> g_hooked;
 
 static void HookSlot(void** vtbl, int slot, void* hook, void** orig) {
@@ -11146,7 +13858,10 @@ struct GlyphHook {
     }
     static HRESULT STDMETHODCALLTYPE endHook(void* self, D2D1_TAG* t1, D2D1_TAG* t2) {
         void* ra = __builtin_return_address(0);
-        if (self && !g_unloading.load() && CallerIsRiched(ra)) DrawIndentGuides(self);
+        if (self && !g_unloading.load() && CallerIsRiched(ra)) {
+            DrawIndentGuides(self);
+            DrawMultiCarets(self);
+        }
         return origEnd(self, t1, t2);
     }
     static void Install(void* comObject) {
@@ -11269,8 +13984,10 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
     HWND hwnd = CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst,
                                          param);
     if (hwnd && cls && !IS_INTRESOURCE(cls) && !g_unloading.load()) {
-        if (!(style & WS_CHILD) && _wcsicmp(cls, L"Notepad") == 0)
+        if (!(style & WS_CHILD) && _wcsicmp(cls, L"Notepad") == 0) {
+            SetPropW(hwnd, kPropNewTop, (HANDLE)1);
             AttachTop(hwnd);
+        }
         else if ((style & WS_CHILD) && IsRichEditName(cls))
             AttachEditor(hwnd);
     }
@@ -11278,30 +13995,108 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
 }
 
 static void LoadSettings() {
-    // [keep] StringSetting RAII helper; no NULL checks needed
-    int v = 0;
-    {
-        auto st = WindhawkUtils::StringSetting::make(L"lineNumberSettings.HighlightStyle");
-        if (wcscmp(st.get(), L"underline") == 0) v = 1;
-        else if (wcscmp(st.get(), L"bold") == 0) v = 2;
-        else if (wcscmp(st.get(), L"both") == 0) v = 3;
+    g_hScroll = Wh_GetIntValue(L"HorizontalScroll", 1) != 0;
+    g_autoPairs = SettingOn(L"Editor.AutoClosePairs", false);
+    g_mcClick = SettingOn(L"Shortcuts.MultiCursorEditing.InsertCursorAtClick", false);
+    g_maximizeOnOpen = Wh_GetIntValue(L"MaximizeOnOpen", 0) != 0;
+    int hs = Wh_GetIntValue(L"HighlightStyle", 0);
+    if (hs < 0 || hs > 3) hs = 0;
+    g_highlightStyle = hs;
+    g_mmOnlyScroll = Wh_GetIntValue(L"MinimapOnlyWithScrollbar", 0) != 0;
+    g_indentEnabled = Wh_GetIntValue(L"IndentGuides", 1) != 0;
+    g_markersEnabled = Wh_GetIntValue(L"Markers", 1) != 0;
+    g_mmClickLine = Wh_GetIntValue(L"MinimapClickLine", 1) != 0;
+    g_mmBeforePreview = Wh_GetIntValue(L"MinimapBeforePreview", 1) != 0;
+    g_dfFollow = Wh_GetIntValue(L"DiffFollow", 1) != 0;
+    g_dfDiffOnly = Wh_GetIntValue(L"DiffOnly", 0) != 0;
+    g_sbShown = Wh_GetIntValue(L"StatusShow", kSbAll) & kSbAll;
+    g_sbPro = Wh_GetIntValue(L"StatusProShow", 0) & kSbProAll;
+}
+
+static EditorCtx* EditorForWindow(HWND w) {
+    for (int i = 0; i < 8 && w; i++) {
+        if (auto* c = (EditorCtx*)GetPropW(w, kPropEditor)) return c;
+        w = GetParent(w);
     }
-    g_highlightStyle = v;
-    g_mmOnlyScroll = Wh_GetIntSetting(L"minimapSettings.MinimapOnlyWithScrollbar") != 0;
+    return nullptr;
+}
 
-    auto cb = WindhawkUtils::StringSetting::make(L"minimapSettings.ClickBehavior");
-    g_mmClickLine = wcscmp(cb.get(), L"proportional") != 0;
+static BOOL CALLBACK FindEditorProc(HWND h, LPARAM p) {
+    auto** out = (EditorCtx**)p;
+    if (auto* c = (EditorCtx*)GetPropW(h, kPropEditor)) {
+        *out = c;
+        return FALSE;
+    }
+    return TRUE;
+}
 
-    auto po = WindhawkUtils::StringSetting::make(L"previewSettings.PaneOrder");
-    g_mmBeforePreview = wcscmp(po.get(), L"preview-minimap") != 0;
-    g_dfFollow = Wh_GetIntSetting(L"unsavedSettings.SyncScroll") != 0;
+static EditorCtx* EditorForFocus() {
+    HWND f = GetFocus();
+    if (!f) f = GetForegroundWindow();
+    if (!f) return nullptr;
+    if (auto* c = EditorForWindow(f)) return c;
+    EditorCtx* found = nullptr;
+    HWND top = GetAncestor(f, GA_ROOT);
+    if (top && top != f) EnumChildWindows(top, FindEditorProc, (LPARAM)&found);
+    if (!found) EnumChildWindows(f, FindEditorProc, (LPARAM)&found);
+    return found;
+}
+
+static LRESULT CALLBACK KbHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode >= 0 && !g_unloading.load()) {
+        if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
+            const KBDLLHOOKSTRUCT* k = (const KBDLLHOOKSTRUCT*)lParam;
+            if (k) {
+                auto* c = EditorForFocus();
+                if (c) {
+                    if (ScHandleKey(c, (UINT)k->vkCode)) return 1;
+                    const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+                    if (ctrl && (k->vkCode == 'Z' || k->vkCode == 'Y')) {
+                        c->undoAt = GetTickCount64();
+                    }
+                }
+            }
+        }
+    }
+    return CallNextHookEx(g_kbHook, nCode, wParam, lParam);
+}
+
+static LRESULT CALLBACK WheelHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode >= 0 && !g_unloading.load() && (wParam == WM_MOUSEWHEEL || wParam == WM_MOUSEHWHEEL)) {
+        const MSLLHOOKSTRUCT* ms = (const MSLLHOOKSTRUCT*)lParam;
+        if (ms) {
+            HWND under = WindowFromPoint(ms->pt);
+            EditorCtx* c = nullptr;
+            if (under) {
+                WCHAR cls[40] = {};
+                if (GetClassNameW(under, cls, 40) &&
+                    (wcscmp(cls, kDiffClass) == 0 || wcscmp(cls, kDiffMmClass) == 0))
+                    c = (EditorCtx*)GetWindowLongPtrW(under, GWLP_USERDATA);
+            }
+            if (c && c->pv.df.view && IsWindow(c->pv.df.view)) {
+                const int delta = (int)(short)HIWORD(ms->mouseData);
+                if (wParam == WM_MOUSEHWHEEL) {
+                    if (g_hScroll) {
+                        PaneWheelX(c, (UINT)wParam, delta);
+                        return 1;
+                    }
+                } else if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) && g_hScroll) {
+                    PaneWheelX(c, (UINT)wParam, delta);
+                    return 1;
+                }
+            }
+        }
+    }
+    return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
 }
 
 BOOL Wh_ModInit() {
     InstallD2DHooks();
     LoadSettings();
+    LoadShortcuts();
     g_enabled = Wh_GetIntValue(L"Enabled", 1) != 0;
     g_minimapEnabled = Wh_GetIntValue(L"MinimapEnabled", 1) != 0;
+    g_syntaxEnabled = Wh_GetIntValue(L"SyntaxEnabled", 1) != 0;
     LoadPaneFlags();
     g_runMsg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
     g_xamlMsg = RegisterWindowMessageW(L"Windhawk_XamlSync_" WH_MOD_ID);
@@ -11368,6 +14163,7 @@ static BOOL CALLBACK EnumTopProc(HWND h, LPARAM) {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    LoadShortcuts();
     g_themeEpoch++;
 }
 
@@ -11377,6 +14173,14 @@ void Wh_ModAfterInit() {
 
 void Wh_ModUninit() {
     g_unloading = true;
+    if (g_kbHook) {
+        UnhookWindowsHookEx(g_kbHook);
+        g_kbHook = nullptr;
+    }
+    if (g_mouseHook) {
+        UnhookWindowsHookEx(g_mouseHook);
+        g_mouseHook = nullptr;
+    }
     {
         std::lock_guard<std::mutex> lk(g_synMutex);
         for (FaceMap* f : g_faces) {
