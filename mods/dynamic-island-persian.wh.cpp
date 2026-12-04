@@ -58,8 +58,8 @@ All network requests use WinHTTP and send no personal accounts or credentials. B
 
 | Host | What is sent / received | When it runs | Setting to turn off |
 | :--- | :--- | :--- | :--- |
-| `call.tgju.org`, `api.tgju.org` | No user data / Toman Market & Crypto JSON | 3.5 s after startup, then every `Market refresh interval` (10 min default) + refresh button (also Crypto fallback) | `Jalali, Focus Timer, Market & To-Do > Currency & Gold Market tab` |
-| `t.me` | Optional public channel preview (`t.me/s/<channel>`) / Dollar quote HTML | Each Market cycle (and Crypto Dollar fallback when Market is off); auto-falls back to TGJU if blocked without VPN | Clear `Telegram Dollar channel` or turn off Market & Crypto |
+| `call.tgju.org`, `api.tgju.org` | No user data / Toman Market & Crypto JSON | 3.5 s after startup, then every `Market refresh interval` (10 min default) + refresh button (also Crypto fallback & Dollar rate when Market is off) | Turn off both `Currency & Gold Market tab` and `Crypto Market tab` |
+| `t.me` | Optional public channel preview (`t.me/s/<channel>`) / Dollar quote HTML | Each Market cycle (and Crypto Dollar fallback when Market is off); auto-falls back to TGJU if blocked without VPN | Clear `Telegram Dollar channel`, or turn off both Market and Crypto |
 | `api.coingecko.com`, `api.mexc.com`, `api.gateio.ws` | Configured coin symbols / USD prices & 24h charts | 4.2 s after startup, then every `Crypto refresh interval` (5 min default) + refresh button | `Jalali, Focus Timer, Market & To-Do > Crypto Market tab` |
 | `wttr.in` | `Weather City` (`Tehran` default, or client IP if blank) / weather JSON | 3 s after startup, then every 15 min | `Modules & Features > Weather module` |
 | `amp.shazam.com` (+ cover URL host) | Audio frequency-peak fingerprint, random UUIDs / track match & artwork | Only when pressing the Song recognition hotkey (`Ctrl+Alt+R`) or right-click menu | `Modules & Features > Song recognition (Shazam)` |
@@ -813,6 +813,7 @@ Based on **Dynamic Island for Windows v1.4.0** — forked from **[devcode90/Dyna
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -2749,26 +2750,47 @@ inline int GetGregorianDaysInMonth(int year, int month) {
     return 31;
 }
 
-// Formats the date as Jalali (Finglish months) with English weekday names when
-// JalaliCalendar is enabled, or delegates to Windows GetDateFormatEx otherwise.
+inline const wchar_t* GetPersianGregorianMonthName(int gm) {
+    static constexpr const wchar_t* kMonths[12] = {
+        L"ژانویه", L"فوریه", L"مارس", L"آوریل", L"مه", L"ژوئن",
+        L"ژوئیه", L"اوت", L"سپتامبر", L"اکتبر", L"نوامبر", L"دسامبر"
+    };
+    return (gm >= 1 && gm <= 12) ? kMonths[gm - 1] : L"";
+}
+
+// Formats the date with the mod's formatter when JalaliCalendar or Persian UI
+// is active, or delegates to Windows GetDateFormatEx for other Gregorian locales.
 std::wstring FormatIslandDate(const SYSTEMTIME& local, const std::wstring& customFormat,
                               const wchar_t* fallbackPattern) {
-    if (!g_jalaliCalendar.load(std::memory_order_relaxed)) {
+    const bool useJalali = g_jalaliCalendar.load(std::memory_order_relaxed);
+    const bool fa = IsPersianUi();
+    if (!useJalali && !fa) {
         wchar_t buffer[128] = {};
-        const wchar_t* locName = IsPersianUi() ? L"fa-IR" : LOCALE_NAME_USER_DEFAULT;
         if (!customFormat.empty() &&
-            GetDateFormatEx(locName, 0, &local, customFormat.c_str(), buffer,
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &local, customFormat.c_str(), buffer,
                             ARRAYSIZE(buffer), nullptr) > 0) {
-            return LocDigits(buffer);
+            return buffer;
         }
-        if (GetDateFormatEx(locName, 0, &local, fallbackPattern, buffer,
+        if (GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &local, fallbackPattern, buffer,
                             ARRAYSIZE(buffer), nullptr) > 0) {
-            return LocDigits(buffer);
+            return buffer;
         }
         return std::wstring();
     }
-    const JalaliDate j = GregorianToJalali(local.wYear, local.wMonth, local.wDay);
+
+    int dispYear = local.wYear;
+    int dispMonth = local.wMonth;
+    int dispDay = local.wDay;
+    const wchar_t* monthName = GetPersianGregorianMonthName(local.wMonth);
+    if (useJalali) {
+        const JalaliDate j = GregorianToJalali(local.wYear, local.wMonth, local.wDay);
+        dispYear = j.year;
+        dispMonth = j.month;
+        dispDay = j.day;
+        monthName = GetJalaliMonthName(j.month, fa);
+    }
     const int dow = GetGregorianDayOfWeek(local.wYear, local.wMonth, local.wDay);
+    const wchar_t* weekName = GetEnglishWeekdayName(dow, fa);
     const std::wstring pat = !customFormat.empty() ? customFormat : std::wstring(fallbackPattern ? fallbackPattern : L"");
 
     std::wstring out;
@@ -2789,36 +2811,32 @@ std::wstring FormatIslandDate(const SYSTEMTIME& local, const std::wstring& custo
             wchar_t numBuf[16] = {};
             if (ch == L'y') {
                 if (run >= 4) {
-                    swprintf_s(numBuf, L"%04d", j.year);
+                    swprintf_s(numBuf, L"%04d", dispYear);
                     out += numBuf;
                 } else if (run >= 2) {
-                    swprintf_s(numBuf, L"%02d", j.year % 100);
+                    swprintf_s(numBuf, L"%02d", dispYear % 100);
                     out += numBuf;
                 } else {
                     out.push_back(L'y');
                 }
             } else if (ch == L'M') {
-                const bool fa = IsPersianUi();
-                const wchar_t* mName = GetJalaliMonthName(j.month, fa);
                 if (run >= 4) {
-                    out += mName;
+                    out += monthName;
                 } else if (run == 3) {
-                    if (fa) out += mName;
-                    else out.append(mName, wcsnlen(mName, 3));
+                    if (fa) out += monthName;
+                    else out.append(monthName, wcsnlen(monthName, 3));
                 } else {
-                    swprintf_s(numBuf, run == 2 ? L"%02d" : L"%d", j.month);
+                    swprintf_s(numBuf, run == 2 ? L"%02d" : L"%d", dispMonth);
                     out += numBuf;
                 }
             } else {
-                const bool fa = IsPersianUi();
-                const wchar_t* wName = GetEnglishWeekdayName(dow, fa);
                 if (run >= 4) {
-                    out += wName;
+                    out += weekName;
                 } else if (run == 3) {
-                    if (fa) out += wName;
-                    else out.append(wName, wcsnlen(wName, 3));
+                    if (fa) out += weekName;
+                    else out.append(weekName, wcsnlen(weekName, 3));
                 } else {
-                    swprintf_s(numBuf, run == 2 ? L"%02d" : L"%d", j.day);
+                    swprintf_s(numBuf, run == 2 ? L"%02d" : L"%d", dispDay);
                     out += numBuf;
                 }
             }
@@ -13222,13 +13240,6 @@ HttpResult HttpPostJson(const wchar_t* host, const std::wstring& path, const std
     return result;
 }
 
-inline std::string HttpGetBody(const wchar_t* host, const wchar_t* path,
-                               DWORD connectTimeoutMs = 8000, DWORD readTimeoutMs = 15000) {
-    const HttpResult res = HttpGetEx(host, path, true, L"DynamicIslandPersian/1.0",
-                                     connectTimeoutMs, readTimeoutMs);
-    return (res.ok && res.status == 200) ? res.body : std::string();
-}
-
 // Index where the value of a key that sits directly inside `obj` starts
 // (depth 1), or npos. Nested keys with the same name are ignored.
 size_t FindTopLevelValue(const std::string& obj, const char* key) {
@@ -13475,7 +13486,7 @@ void Worker(uint64_t id, bool useMic, int seconds) {
 }  // namespace ShazamId
 
 // Hotkey press (render thread). Pressing it again while listening cancels.
-std::thread g_songIdThread;
+[[clang::no_destroy]] std::optional<std::thread> g_songIdThread;
 
 void StartSongRecognition(HWND hwnd) {
     const Settings s = GetSettingsCopy();
@@ -13511,10 +13522,10 @@ void StartSongRecognition(HWND hwnd) {
     g_layoutDirty = true;
     TriggerNudge();
 
-    if (g_songIdThread.joinable()) {
-        g_songIdThread.join();
+    if (g_songIdThread && g_songIdThread->joinable()) {
+        g_songIdThread->join();
     }
-    g_songIdThread = std::thread(ShazamId::Worker, id, s.songIdUseMic, s.songIdSeconds);
+    g_songIdThread.emplace(ShazamId::Worker, id, s.songIdUseMic, s.songIdSeconds);
 }
 
 // Click on the card: open the track page when found, otherwise just dismiss
@@ -16445,6 +16456,14 @@ class Renderer {
                 static const wchar_t* const kPersianInitials[] = {L"ی", L"د", L"س", L"چ", L"پ", L"ج", L"ش"};
                 for (int weekday = 0; weekday < 7; ++weekday) {
                     calendarCachedInitials_[weekday] = fa ? kPersianInitials[weekday] : kEnglishInitials[weekday];
+                }
+            } else if (curLang == static_cast<int>(UiLanguage::Persian)) {
+                calendarCachedMonthName_ = GetPersianGregorianMonthName(local.wMonth);
+                calendarCachedWeekdayName_ = GetEnglishWeekdayName(todayDow, true);
+                calendarCachedFirstDay_ = (settings.firstDayOfWeek < 0) ? 6 : settings.firstDayOfWeek;
+                static const wchar_t* const kPersianInitials[] = {L"ی", L"د", L"س", L"چ", L"پ", L"ج", L"ش"};
+                for (int weekday = 0; weekday < 7; ++weekday) {
+                    calendarCachedInitials_[weekday] = kPersianInitials[weekday];
                 }
             } else {
                 wchar_t monthNameBuf[32] = {};
@@ -28964,9 +28983,10 @@ void StopThreads() {
             CloseHandle(handle);
         }
     }
-    if (g_songIdThread.joinable()) {
-        g_songIdThread.join();
+    if (g_songIdThread && g_songIdThread->joinable()) {
+        g_songIdThread->join();
     }
+    g_songIdThread.reset();
 
     g_renderThread = nullptr;
     g_mediaThread = nullptr;
