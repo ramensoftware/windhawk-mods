@@ -4,7 +4,7 @@
 // @name:zh-CN      资源管理器页签路由
 // @description     Reuse and activate Explorer folder tabs, preserve file selection and explicit new windows
 // @description:zh-CN 复用并切换资源管理器页签，保留文件选中状态和明确的新窗口操作
-// @version         1.1.4
+// @version         1.1.5
 // @author          afate123
 // @github          https://github.com/afate123
 // @license         MIT
@@ -1436,7 +1436,8 @@ class WindowPresentationStore final {
     [[nodiscard]] std::optional<ULONG_PTR> Stage(
         HWND window,
         std::vector<int>* deferredShows = nullptr,
-        HANDLE constructionToken = nullptr) {
+        HANDLE constructionToken = nullptr,
+        HHOOK* activationHook = nullptr) {
         if (!::IsWindow(window) ||
             ::GetPropW(window, PropertyName) != nullptr ||
             (constructionToken &&
@@ -1556,6 +1557,10 @@ class WindowPresentationStore final {
             return fail(LastErrorOr(ERROR_INVALID_WINDOW_HANDLE));
         if (!HasToken(*entry))
             return fail(ERROR_INVALID_WINDOW_HANDLE);
+        if (activationHook) {
+            entry->activationHook = *activationHook;
+            *activationHook = nullptr;
+        }
         SetState(entry, State::Staged);
         return entry->token;
     }
@@ -1593,6 +1598,17 @@ class WindowPresentationStore final {
             // A request we cannot retain must reach the native API.
             return false;
         }
+    }
+
+    [[nodiscard]] bool DeferForeground(HWND window) {
+        const auto entry = Find(window);
+        if (!entry || !HasToken(*entry))
+            return false;
+        std::lock_guard lock(mutex_);
+        if (entry->state != State::Staged && entry->state != State::Operating)
+            return false;
+        entry->deferredForeground = true;
+        return true;
     }
 
     [[nodiscard]] bool Reveal(HWND window, ULONG_PTR token) {
@@ -1661,6 +1677,9 @@ class WindowPresentationStore final {
                     continue;
                 entry->state = State::Operating;
             }
+            // Detach the callback even if restoring this window fails while
+            // the mod is shutting down.
+            ReleaseActivationHook(*entry);
             (void)Restore(entry, true);
         }
     }
@@ -1693,8 +1712,10 @@ class WindowPresentationStore final {
         COLORREF colorKey{};
         BYTE alpha{255};
         DWORD layeredFlags{};
+        HHOOK activationHook = nullptr;
         State state{State::Staging};
         std::vector<int> deferredShows;
+        bool deferredForeground = false;
     };
     [[nodiscard]] static HANDLE TokenHandle(ULONG_PTR token) noexcept {
         return reinterpret_cast<HANDLE>(token);
@@ -1786,6 +1807,12 @@ class WindowPresentationStore final {
         }
         changed_.notify_all();
     }
+    static void ReleaseActivationHook(Entry& entry) noexcept {
+        const HHOOK hook = entry.activationHook;
+        entry.activationHook = nullptr;
+        if (hook)
+            UnhookWindowsHookEx(hook);
+    }
     void Finish(const std::shared_ptr<Entry>& entry) {
         {
             std::lock_guard lock(mutex_);
@@ -1794,6 +1821,7 @@ class WindowPresentationStore final {
             if (found != entries_.end() && found->second == entry)
                 entries_.erase(found);
         }
+        ReleaseActivationHook(*entry);
         changed_.notify_all();
     }
     [[nodiscard]] bool Restore(const std::shared_ptr<Entry>& entry, bool show) {
@@ -1829,10 +1857,12 @@ class WindowPresentationStore final {
             return false;
         }
         std::vector<int> deferredShows;
+        bool deferredForeground = false;
         {
             std::lock_guard lock(mutex_);
             entry->state = State::Presenting;
             deferredShows.swap(entry->deferredShows);
+            deferredForeground = entry->deferredForeground;
         }
         // Keep the identity property through redraw and the full replay. A
         // ShowWindow hook can reenter the store and must observe Presenting.
@@ -1850,6 +1880,9 @@ class WindowPresentationStore final {
                         (void)::ShowWindow(entry->window, command);
                     }
                 }
+                if (deferredForeground && HasToken(*entry) &&
+                    ::IsWindowVisible(entry->window) && !::IsIconic(entry->window))
+                    (void)::SetForegroundWindow(entry->window);
             }
             (void)RemoveOwnedProperty(*entry);
         }
@@ -2638,23 +2671,62 @@ class ConstructionVisibilityScope {
     inline static std::atomic<ULONG_PTR> nextToken_{1};
     ConstructionVisibilityScope* previous_;
     bool active_;
+    HWND frame_ = nullptr;
+    HHOOK activationHook_ = nullptr;
     std::unordered_map<HWND, DeferredShows> deferred_;
+
+    static LRESULT CALLBACK GuardFrameActivation(int code,
+                                                 WPARAM wParam,
+                                                 LPARAM lParam) {
+        const HWND window = reinterpret_cast<HWND>(wParam);
+        if (code == HCBT_ACTIVATE && !g_stop.load() &&
+            g_presentations.DeferForeground(window))
+            return 1;
+        if (code == HCBT_CREATEWND && current_ && current_->active_ &&
+            !current_->frame_) {
+            const auto* creation = reinterpret_cast<const CBT_CREATEWNDW*>(lParam);
+            if (creation && creation->lpcs &&
+                (DescribeWindowClass(creation->lpcs->lpszClass) ==
+                     CreatedWindowRole::ExplorerFrame ||
+                 WindowPresentationStore::IsExplorerFrame(window)))
+                current_->frame_ = window;
+        } else if (code == HCBT_ACTIVATE || code == HCBT_DESTROYWND) {
+            for (auto* scope = current_; scope; scope = scope->previous_) {
+                if (scope->frame_ != window)
+                    continue;
+                if (code == HCBT_DESTROYWND)
+                    scope->frame_ = nullptr;
+                else if (scope->active_)
+                    return 1;
+                break;
+            }
+        }
+        return CallNextHookEx(nullptr, code, wParam, lParam);
+    }
 
    public:
     explicit ConstructionVisibilityScope(bool active) noexcept
         : previous_(current_), active_(active) {
         current_ = this;
-        if (active_)
+        if (active_) {
+            // Explorer can activate its new frame inside CreateWindowExW,
+            // before we can defer showing it or mark it as staged.
             ++pending_;
+            activationHook_ = SetWindowsHookExW(
+                WH_CBT, GuardFrameActivation, nullptr, GetCurrentThreadId());
+        }
     }
-    // Only restores TLS bookkeeping. The creation hook explicitly transfers
-    // or replays requests before leaving the scope; no window calls here.
     ~ConstructionVisibilityScope() {
         if (active_)
             --pending_;
+        if (activationHook_)
+            UnhookWindowsHookEx(activationHook_);
         current_ = previous_;
     }
     static bool Pending() noexcept { return pending_ != 0; }
+    [[nodiscard]] HHOOK* ActivationHookFor(HWND window) noexcept {
+        return frame_ == window ? &activationHook_ : nullptr;
+    }
     static bool DeferShow(HWND window, int command) {
         auto* scope = current_;
         // A nested explicit/bypassed creation must not inherit suppression.
@@ -2770,7 +2842,8 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
                 !g_stop.load() && (!deferred || deferred->Owns())
                     ? g_presentations.Stage(
                           result, deferred ? &deferred->commands : &noShows,
-                          deferred ? deferred->Token() : nullptr)
+                          deferred ? deferred->Token() : nullptr,
+                          constructing.ActivationHookFor(result))
                     : std::nullopt;
             if (lease) {
                 if (deferred)
