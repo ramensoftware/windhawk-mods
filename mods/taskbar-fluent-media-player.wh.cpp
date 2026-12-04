@@ -5887,7 +5887,12 @@ static std::vector<BYTE> FetchAppIconAsCover(const std::wstring& aumid) {
             if (auto bmp = BgraToBmp(std::move(px), bm.bmWidth, bm.bmHeight); !bmp.empty()) return bmp;
         }
     } catch (...) { LOG_IGNORED_EXCEPTION(); }
-    try { return BgraToBmp(FetchAppIconBytes(aumid, 96), 96, 96); } catch (...) { LOG_IGNORED_EXCEPTION(); }
+    try {
+        // FetchAppIconBytes gives RGBA; the BMP wants BGRA, or red and blue swap.
+        std::vector<BYTE> px = FetchAppIconBytes(aumid, 96);
+        for (size_t i = 0; i + 3 < px.size(); i += 4) std::swap(px[i], px[i + 2]);
+        return BgraToBmp(std::move(px), 96, 96);
+    } catch (...) { LOG_IGNORED_EXCEPTION(); }
     return {};
 }
 
