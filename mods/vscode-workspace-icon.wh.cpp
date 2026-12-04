@@ -25,6 +25,8 @@ the full path.
 
 Ported from the Visual Studio Solution Icon mod (lm-vs-solution-icon).
 
+![Example](https://i.imgur.com/4emR4sn.png)
+
 ## Required VS Code setting
 VS Code doesn't tell other programs which folder a window has open. This mod
 reads it from the window title, so the title must contain the full path.
@@ -35,8 +37,8 @@ Add this to your VS Code user `settings.json`:
 ```
 
 Any title layout works as long as `${rootPath}` is one of the
-`${separator}`-delimited parts. If you changed `window.titleSeparator`, set the
-same separator in this mod's settings.
+`${separator}`-delimited parts and no other full-path variable comes before it. If you
+changed `window.titleSeparator`, set the same separator in this mod's settings.
 
 Remote folders (WSL, SSH, containers) get a generated icon. `.editoricon.ico`
 is only looked up for local paths.
