@@ -182,6 +182,15 @@ constexpr double kFastFrameUnits = 3;
 // that a hand at rest weighs its fingers alike.
 constexpr double kWeightWindowSec = 0.1;
 constexpr double kWeightFloorUnits = 0.5;
+// A finger shaking while the others rest stops steering: kShakeTurns reversals of its direction (steps of at
+// least kShakeStepMm) within kShakeWindowMs, with every other finger under kShakeStillMm over kWeightWindowSec. It
+// steers again once kShakeReleaseMm away from where it was stopped: moving on, alone or with the hand. A light
+// finger, resting while another crosses the pad's edge, is read trembling, and moved the pointer of a resting hand.
+constexpr int kShakeTurns = 3;
+constexpr double kShakeStepMm = 0.0;
+constexpr DWORD kShakeWindowMs = 250;
+constexpr double kShakeStillMm = 0.5;
+constexpr double kShakeReleaseMm = 3.0;
 // The speed multiplier is only chosen again when some finger went this far over kWeightWindowSec.
 constexpr double kMoversMinMm = 0.5;
 // The hand's creep after a stop (2–4 mm/s) isn't hand travel: under this, taps still see the hand as still.
@@ -459,6 +468,13 @@ std::vector<Contact> g_frame;
 ULONG g_frameExpected;
 bool g_seenConfidence;
 
+struct Shake {
+    double dx = 0, dy = 0;    // its last step, mm
+    std::deque<DWORD> turns;  // when its direction reversed
+    bool stopped = false;     // it doesn't steer, see kShakeTurns
+    double x = 0, y = 0;      // where it was stopped, mm
+};
+
 struct {
     bool armed;
     DWORD armTime;
@@ -489,6 +505,7 @@ struct {
     DWORD lossTime;  // when a contact last vanished, see kSwapMs
     std::vector<ULONG> refIds;  // the fingers which move the pointer
     std::unordered_map<ULONG, std::deque<TrailPoint>> trails;  // every finger's last kWeightWindowSec
+    std::unordered_map<ULONG, Shake> shakes;  // see kShakeTurns
     std::deque<Step> steps;                                    // the glide's last frames, newest last
     double travel;       // mm the glide moved, cumulative; creeping under kTravelSpeed doesn't count
     bool pairScroll;     // two fingers came back after a two-finger tap and scroll while they stay
@@ -981,6 +998,7 @@ void EndGlide() {
     g_travelLog.clear();
     g_state.refIds.clear();
     g_state.trails.clear();
+    g_state.shakes.clear();
     g_state.steps.clear();
     g_state.confDropped.clear();
     if (g_state.armed) {
@@ -2129,7 +2147,7 @@ void TwoFingerTap(DWORD now) {
     SetTimer(g_hWnd, kTwoTapTimerId, kTwoTapWaitMs, nullptr);
 }
 
-// Windows doesn't recognize taps with more than one finger resting; here, while gliding, they work as on the touchpad
+// Windows doesn't recognize taps with more tan one finger resting; here, while gliding, they work as on the touchpad
 // alone: one finger taps (any number of times) and taps and holds, two fingers right click and tap-slide to
 // scroll. The fingers which started the glide never tap, and nothing taps while the hand moves.
 void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<const Contact*>& tips, DWORD now,
@@ -3420,6 +3438,51 @@ void ProcessFrame() {
         reach[c->id] = std::hypot(c->x - trail.front().x, c->y - trail.front().y);
     }
 
+    // See kShakeTurns.
+    for (auto it = g_state.shakes.begin(); it != g_state.shakes.end();) {
+        ULONG id = it->first;
+        bool present = std::any_of(traced.begin(), traced.end(), [id](const Contact* c) { return c->id == id; });
+        it = present ? std::next(it) : g_state.shakes.erase(it);
+    }
+    for (const Contact* c : traced) {
+        if (IsThumb(c->id)) {
+            continue;
+        }
+        auto& trail = g_state.trails[c->id];
+        Shake& shake = g_state.shakes[c->id];
+        if (shake.stopped) {
+            if (std::hypot(c->x - shake.x, c->y - shake.y) >= kShakeReleaseMm) {
+                shake = Shake{};
+            }
+            continue;
+        }
+        if (trail.size() < 2) {
+            continue;
+        }
+        double sx = c->x - trail[trail.size() - 2].x;
+        double sy = c->y - trail[trail.size() - 2].y;
+        if (std::hypot(sx, sy) < kShakeStepMm) {
+            continue;
+        }
+        if (sx * shake.dx + sy * shake.dy < 0) {
+            shake.turns.push_back(now);
+        }
+        shake.dx = sx;
+        shake.dy = sy;
+        while (!shake.turns.empty() && now - shake.turns.front() > kShakeWindowMs) {
+            shake.turns.pop_front();
+        }
+        bool othersStill = std::all_of(traced.begin(), traced.end(), [&](const Contact* o) {
+            return o == c || IsThumb(o->id) || reach[o->id] < kShakeStillMm;
+        });
+        if ((int)shake.turns.size() >= kShakeTurns && othersStill) {
+            shake.stopped = true;
+            shake.x = c->x;
+            shake.y = c->y;
+            shake.turns.clear();
+        }
+    }
+
     // The speed multiplier counts the fingers moving, the ones which joined later too: only the pointer's
     // direction comes from the fingers which started the glide. The thumb counts by its own movement, up to the
     // farthest finger's, its halves as one: counted as a finger moving with the hand whatever it did, a thumb
@@ -3543,6 +3606,14 @@ void ProcessFrame() {
     if (std::any_of(used.begin(), used.end(), [](const Contact* c) { return !NearPadEdge(c->x, c->y); })) {
         used.erase(std::remove_if(used.begin(), used.end(), [](const Contact* c) { return NearPadEdge(c->x, c->y); }),
                    used.end());
+    }
+    // See kShakeTurns. All stopped, they steer: the pointer isn't left without a finger.
+    auto shaking = [](const Contact* c) {
+        auto it = g_state.shakes.find(c->id);
+        return it != g_state.shakes.end() && it->second.stopped;
+    };
+    if (!std::all_of(used.begin(), used.end(), shaking)) {
+        used.erase(std::remove_if(used.begin(), used.end(), shaking), used.end());
     }
     if (g_vizOn) {
         for (const Contact* c : used) {
