@@ -598,7 +598,7 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
 
         const bool prevWantAlert = (!g_settings.disableBounce &&
                                     g_settings.notifyAttentionBounce &&
-                                    ctx.icons[i].hasAttention &&
+                                        ctx.icons[i].hasAttention &&
                                     !ctx.icons[i].state.alertDismissedForSession &&
                                     !ctx.icons[i].state.alertCycleLimitReached &&
                                     !isHoveredWave);
@@ -1696,6 +1696,25 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
 
         ctx.icons = std::move(newIcons);
 
+        if (!g_alertingButtons.empty()) {
+            std::unordered_set<void*> activeKeys;
+            if (g_contexts.has_value()) {
+                for (auto const& kv : *g_contexts) {
+                    for (auto const& ic : kv.second.icons) {
+                        if (auto b = ic.buttonElement.get()) {
+                            activeKeys.insert(winrt::get_abi(b));
+                        }
+                        if (auto a = ic.animElement.get()) {
+                            activeKeys.insert(winrt::get_abi(a));
+                        }
+                    }
+                }
+            }
+            std::erase_if(g_alertingButtons, [&](void* k) {
+                return !activeKeys.contains(k);
+            });
+        }
+
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"DockAnimation: HRESULT error during icon search: %s", e.message().c_str());
     }
@@ -2027,35 +2046,47 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
     }
 }
 
-using TaskListButton_UpdateVisualStates_t = int(WINAPI*)(void* pThis, bool useTransitions);
+using TaskListButton_UpdateVisualStates_t = void(WINAPI*)(void* pThis);
 TaskListButton_UpdateVisualStates_t TaskListButton_UpdateVisualStates_Original;
 
-int WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis, bool useTransitions) {
-    int hr = TaskListButton_UpdateVisualStates_Original(pThis, useTransitions);
-    if (g_unloading.load() || !pThis) return hr;
+void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
+    TaskListButton_UpdateVisualStates_Original(pThis);
+    if (g_unloading.load() || !pThis) return;
 
     try {
-        FrameworkElement btnEl = nullptr;
-        ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(btnEl));
-        if (!btnEl) return hr;
+        void** iUnknownPtr = (void**)pThis + 3;
+        winrt::Windows::Foundation::IUnknown iUnknown;
+        winrt::copy_from_abi(iUnknown, iUnknownPtr);
+        auto btnEl = iUnknown.try_as<FrameworkElement>();
+        if (!btnEl) return;
 
         bool attentionNow = false;
-        if (auto groups = VisualStateManager::GetVisualStateGroups(btnEl)) {
-            for (auto const& group : groups) {
-                if (!group) continue;
-                auto groupName = group.Name();
-                if (auto state = group.CurrentState()) {
-                    auto stateName = state.Name();
-                    if (ContainsInsensitive(groupName, L"runningindicator") &&
-                        ContainsInsensitive(stateName, L"requestingattention")) {
-                        attentionNow = true;
-                        break;
-                    }
-                    if (IsAttentionVisualStateName(stateName)) {
-                        attentionNow = true;
-                        break;
+        auto checkGroupsInTarget = [&](FrameworkElement const& target) {
+            if (!target) return;
+            if (auto groups = VisualStateManager::GetVisualStateGroups(target)) {
+                for (auto const& group : groups) {
+                    if (!group) continue;
+                    auto groupName = group.Name();
+                    if (auto state = group.CurrentState()) {
+                        auto stateName = state.Name();
+                        if (ContainsInsensitive(groupName, L"runningindicator") &&
+                            ContainsInsensitive(stateName, L"requestingattention")) {
+                            attentionNow = true;
+                            return;
+                        }
+                        if (IsAttentionVisualStateName(stateName)) {
+                            attentionNow = true;
+                            return;
+                        }
                     }
                 }
+            }
+        };
+
+        checkGroupsInTarget(btnEl);
+        if (!attentionNow && VisualTreeHelper::GetChildrenCount(btnEl) > 0) {
+            if (auto rootChild = VisualTreeHelper::GetChild(btnEl, 0).try_as<FrameworkElement>()) {
+                checkGroupsInTarget(rootChild);
             }
         }
 
@@ -2071,7 +2102,20 @@ int WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis, bool useTransitio
                 auto& ctx = pair.second;
                 for (auto& icon : ctx.icons) {
                     if (auto b = icon.buttonElement.get()) {
-                        if (winrt::get_abi(b) == btnKey) {
+                        bool matched = (winrt::get_abi(b) == btnKey);
+                        if (!matched) {
+                            DependencyObject cur = btnEl;
+                            int up = 0;
+                            while (cur && up < 5) {
+                                if (winrt::get_abi(cur) == winrt::get_abi(b)) {
+                                    matched = true;
+                                    break;
+                                }
+                                cur = VisualTreeHelper::GetParent(cur);
+                                up++;
+                            }
+                        }
+                        if (matched) {
                             icon.hasAttention = g_settings.notifyAttentionBounce && attentionNow;
                             if (!icon.hasAttention) {
                                 icon.state.alertDismissedForSession = false;
@@ -2086,7 +2130,6 @@ int WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis, bool useTransitio
         }
     } catch (...) {
     }
-    return hr;
 }
 
 using TaskbarFrame_OnPointerMoved_t = int(WINAPI*)(void* pThis, void* pArgs);
@@ -2211,6 +2254,7 @@ void LoadSettings() {
     if (rawAlertSpeed < 50) rawAlertSpeed = 50;
     if (rawAlertSpeed > 300) rawAlertSpeed = 300;
     g_settings.alertBounceSpeed = (double)rawAlertSpeed / 100.0;
+
 }
 
 HMODULE GetTaskbarViewModuleHandle() {
@@ -2288,11 +2332,11 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
         },
         {
             {
-                LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(bool))"
+                LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"
             },
             &TaskListButton_UpdateVisualStates_Original,
             TaskListButton_UpdateVisualStates_Hook,
-            true
+            false
         },
     };
     if (!HookSymbols(module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks))) {
