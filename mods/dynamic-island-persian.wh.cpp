@@ -15,7 +15,7 @@
 /*
 # Dynamic Island Persian
 
-A Persian & Iranian edition of **Dynamic Island for Windows** (forked from [devcode90/Dynamic-Island-for-Windows](https://github.com/devcode90/Dynamic-Island-for-Windows)) — built specifically for Persian speakers and Iranians worldwide. Includes a Jalali (Shamsi) calendar, live Dollar/Gold/Coin prices in Toman (TGJU + `@DO_L4` or any custom public Telegram channel), Crypto prices in USD & Toman, an interactive Focus Timer with rotary dial & alarm sounds, an RTL Persian To-Do List (`Vazir`), and granular toggles so every single module, tab, and alert can be enabled or turned off completely.
+A Persian & Iranian edition of **Dynamic Island for Windows** (forked from [devcode90/Dynamic-Island-for-Windows](https://github.com/devcode90/Dynamic-Island-for-Windows)) — built specifically for Persian speakers and Iranians worldwide. Includes a Jalali (Shamsi) calendar, live Dollar/Gold/Coin prices in Toman (Nobitex USDT + TGJU — 100% VPN-free inside Iran), Crypto prices in USD & Toman, an interactive Focus Timer with rotary dial & alarm sounds, a To-Do List (`Vazir`) with RTL/LTR support, and granular toggles so every single module, tab, and alert can be enabled or turned off completely.
 
 ![Dynamic Island running on the desktop](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/desktop.png)
 
@@ -29,7 +29,7 @@ A Persian & Iranian edition of **Dynamic Island for Windows** (forked from [devc
 | :--- | :--- | :--- |
 | **Jalali (Shamsi) Calendar** | Full Jalali calendar grid with Finglish month names, optional Friday-only weekend highlight, and optional day+month above the collapsed clock. | ![Jalali Calendar](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/jalali-calendar.jpg) |
 | **Interactive Focus Timer** | Draggable rotary clock dial (plus scroll wheel), customizable Focus/Break presets, Windows alarm chimes, and toggleable dial/presets/collapsed indicator. | ![Focus Timer](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/focus-timer.png) |
-| **Currency & Gold Market (Toman)** | Live Dollar (`@DO_L4` or custom Telegram channel / TGJU), 18k Gold, Bahar Azadi, Half, Quarter, and 100-soot coins with % change and sparklines. | ![Market Toman](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/market-toman.png) |
+| **Currency & Gold Market (Toman)** | Live Dollar (Nobitex USDT / TGJU fallback), 18k Gold, Bahar Azadi, Half, Quarter, and 100-soot coins with % change and sparklines (works without VPN). | ![Market Toman](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/market-toman.png) |
 | **Crypto Market (USD & Toman)** | Live crypto prices (default `BTC,GRAM,TRX,ETH,SOL,BNB`, customizable in Windhawk settings) shown in both USD and live-converted Toman. | ![Crypto Market](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/crypto-market.png) |
 | **Persian RTL To-Do List** | Compact To-Do list with Persian `Vazir` font, full RTL (or LTR) layout, inline add/edit/check/delete, and disk persistence. | ![To-Do RTL](https://raw.githubusercontent.com/ItsReZNuM/Dynamic-Island-Persian/6d90ad6e3b01a6789d379bc271ac8bf19f4a7fa3/previews/todo-rtl.png) |
 
@@ -58,9 +58,9 @@ All network requests use WinHTTP and send no personal accounts or credentials. B
 
 | Host | What is sent / received | When it runs | Setting to turn off |
 | :--- | :--- | :--- | :--- |
-| `call.tgju.org`, `api.tgju.org` | No user data / Toman Market & Crypto JSON | 3.5 s after startup, then every `Market refresh interval` (10 min default) + refresh button (also Crypto fallback & Dollar rate when Market is off) | Turn off both `Currency & Gold Market tab` and `Crypto Market tab` |
-| `t.me` | Optional public channel preview (`t.me/s/<channel>`) / Dollar quote HTML | Each Market cycle (and Crypto Dollar fallback when Market is off); auto-falls back to TGJU if blocked without VPN | Clear `Telegram Dollar channel`, or turn off both Market and Crypto |
-| `api.coingecko.com`, `api.mexc.com`, `api.gateio.ws` | Configured coin symbols / USD prices & 24h charts | 4.2 s after startup, then every `Crypto refresh interval` (5 min default) + refresh button | `Jalali, Focus Timer, Market & To-Do > Crypto Market tab` |
+| `apiv2.nobitex.ir` | No user data (or configured coin symbols) / USDT Toman rate, crypto USD prices & 24h UDF charts | 3.5 s / 4.8 s after startup, then every `Market` / `Crypto` refresh interval + refresh button | Turn off both `Currency & Gold Market tab` and `Crypto Market tab` |
+| `call.tgju.org`, `api.tgju.org` | No user data / Toman Gold, Coin, USDT chart & fallback JSON | 3.5 s after startup, then every `Market refresh interval` (10 min default) + refresh button (also Crypto fallback) | Turn off both `Currency & Gold Market tab` and `Crypto Market tab` |
+| `api.coingecko.com`, `api.mexc.com`, `api.gateio.ws` | Configured coin symbols / USD prices & 24h charts (fallback only if missing from Nobitex & TGJU) | Each Crypto cycle only when a custom coin isn't covered by Nobitex/TGJU | `Jalali, Focus Timer, Market & To-Do > Crypto Market tab` |
 | `wttr.in` | `Weather City` (`Tehran` default, or client IP if blank) / weather JSON | 3 s after startup, then every 15 min | `Modules & Features > Weather module` |
 | `amp.shazam.com` (+ cover URL host) | Audio frequency-peak fingerprint, random UUIDs / track match & artwork | Only when pressing the Song recognition hotkey (`Ctrl+Alt+R`) or right-click menu | `Modules & Features > Song recognition (Shazam)` |
 | `lrclib.net` | Track title & artist / synced lyrics | Only on track change | `Modules & Features > Lyrics module` (off by default) |
@@ -687,12 +687,9 @@ Based on **Dynamic Island for Windows v1.4.0** — forked from **[devcode90/Dyna
   - MarketModule: true
     $name: Currency & Gold Market tab
     $description: Shows live Dollar, 18k Gold, and Coin prices in Toman with daily % change and mini charts.
-  - MarketTelegramChannel: "DO_L4"
-    $name: Telegram Dollar channel
-    $description: Public Telegram channel username (without @) for live Dollar quotes (e.g. DO_L4). Leave blank for TGJU only.
   - MarketRefreshMinutes: "10"
     $name: Market refresh interval
-    $description: How often to fetch updated prices from TGJU and Telegram.
+    $description: How often to fetch updated prices from Nobitex and TGJU.
     $options:
       - "1": Every 1 minute
       - "5": Every 5 minutes
@@ -701,7 +698,7 @@ Based on **Dynamic Island for Windows v1.4.0** — forked from **[devcode90/Dyna
       - "30": Every 30 minutes
   - MarketShowDollar: true
     $name: Show Dollar
-    $description: Include Dollar (@DO_L4 / TGJU) in the Market tab.
+    $description: Include Dollar (Nobitex USDT / TGJU fallback) in the Market tab.
   - MarketShowGold18: true
     $name: Show 18k Gold
     $description: Include 18k Gold gram price (TGJU) in the Market tab.
@@ -1671,7 +1668,6 @@ struct Settings {
     std::array<int, 2> timerBreakPresets = {5, 15};
     int timerFinishSeconds = 6;
     bool marketModule = true;
-    std::wstring marketTelegramChannel = L"DO_L4";
     int marketRefreshMinutes = 10;
     bool marketShowDollar = true;
     bool marketShowGold18 = true;
@@ -3903,7 +3899,6 @@ void LoadSettings() {
         next.timerFinishSeconds = finSec > 0 ? ClampInt(finSec, 1, 120) : 6;
     }
     next.marketModule = Wh_GetIntSetting(L"Custom.MarketModule") != 0;
-    next.marketTelegramChannel = GetStringSettingCopy(L"Custom.MarketTelegramChannel");
     next.marketRefreshMinutes = ClampInt(_wtoi(GetStringSettingCopy(L"Custom.MarketRefreshMinutes").c_str()), 1, 120);
     next.marketShowDollar = Wh_GetIntSetting(L"Custom.MarketShowDollar") != 0;
     next.marketShowGold18 = Wh_GetIntSetting(L"Custom.MarketShowGold18") != 0;
@@ -4422,7 +4417,6 @@ void LoadSettings() {
             next.weatherFahrenheit != g_settings.weatherFahrenheit;
         marketFeedChanged =
             next.marketModule != g_settings.marketModule ||
-            next.marketTelegramChannel != g_settings.marketTelegramChannel ||
             next.marketRefreshMinutes != g_settings.marketRefreshMinutes ||
             next.marketShowDollar != g_settings.marketShowDollar ||
             next.marketShowGold18 != g_settings.marketShowGold18 ||
@@ -4433,8 +4427,7 @@ void LoadSettings() {
         cryptoFeedChanged =
             next.cryptoModule != g_settings.cryptoModule ||
             next.cryptoCoins != g_settings.cryptoCoins ||
-            next.cryptoRefreshMinutes != g_settings.cryptoRefreshMinutes ||
-            next.marketTelegramChannel != g_settings.marketTelegramChannel;
+            next.cryptoRefreshMinutes != g_settings.cryptoRefreshMinutes;
         capsLockChanged = next.capsLock != g_settings.capsLock;
         hotkeySettingChanged =
             next.hideShowHotkeyEnabled != g_settings.hideShowHotkeyEnabled ||
@@ -8045,33 +8038,8 @@ DWORD WINAPI WeatherThreadProc(void*) {
     return 0;
 }
 
-// ── Market Ticker (TGJU + Telegram @DO_L4) ───────────────────────────────────
+// ── Market Ticker (Nobitex USDT + TGJU, VPN-free) ─────────────────────────────
 namespace MarketParser {
-    inline void NormalizeDigitsUtf8(std::string& s) {
-        std::string out;
-        out.reserve(s.size());
-        for (size_t i = 0; i < s.size();) {
-            const unsigned char c0 = static_cast<unsigned char>(s[i]);
-            if (i + 1 < s.size()) {
-                const unsigned char c1 = static_cast<unsigned char>(s[i + 1]);
-                // Persian digits U+06F0..U+06F9 => UTF-8 DB B0..DB B9
-                if (c0 == 0xDB && c1 >= 0xB0 && c1 <= 0xB9) {
-                    out.push_back(static_cast<char>('0' + (c1 - 0xB0)));
-                    i += 2;
-                    continue;
-                }
-                // Arabic-Indic digits U+0660..U+0669 => UTF-8 D9 A0..D9 A9
-                if (c0 == 0xD9 && c1 >= 0xA0 && c1 <= 0xA9) {
-                    out.push_back(static_cast<char>('0' + (c1 - 0xA0)));
-                    i += 2;
-                    continue;
-                }
-            }
-            out.push_back(s[i++]);
-        }
-        s.swap(out);
-    }
-
     inline long long ParseFormattedInt(const std::string& raw) {
         long long val = 0;
         bool any = false;
@@ -8257,66 +8225,51 @@ namespace MarketParser {
         return pts;
     }
 
-    inline long long PickDollarPriceFromSlice(const std::string& slice) {
-        long long picked = 0;
-        for (size_t i = 0; i < slice.size(); ++i) {
-            if (slice[i] >= '0' && slice[i] <= '9') {
-                size_t j = i;
-                while (j < slice.size() && ((slice[j] >= '0' && slice[j] <= '9') || slice[j] == ',')) ++j;
-                const long long v = ParseFormattedInt(slice.substr(i, j - i));
-                if (v >= 50000 && v <= 5000000) picked = v;
-                i = j;
-            }
+    inline bool ParseNobitexPairStats(const std::string& json, const std::string& pairKey,
+                                      double& outLatest, float& outPct, bool& outHasPct) {
+        const std::string needle = "\"" + pairKey + "\":{";
+        const size_t pos = json.find(needle);
+        if (pos == std::string::npos) return false;
+        const size_t endBrace = json.find('}', pos);
+        const std::string block = json.substr(pos, (endBrace == std::string::npos ? json.size() : endBrace) - pos);
+
+        auto readNum = [&](const char* key, double& val) -> bool {
+            const std::string pat = std::string("\"") + key + "\":";
+            const size_t kp = block.find(pat);
+            if (kp == std::string::npos) return false;
+            size_t s = kp + pat.size();
+            while (s < block.size() && (block[s] == ' ' || block[s] == '"')) ++s;
+            char* endPtr = nullptr;
+            const double parsed = strtod(block.c_str() + s, &endPtr);
+            if (endPtr == block.c_str() + s) return false;
+            val = parsed;
+            return true;
+        };
+
+        double latest = 0.0;
+        if (!readNum("latest", latest) || latest <= 0.0) return false;
+        outLatest = latest;
+
+        double pct = 0.0;
+        if (readNum("dayChange", pct)) {
+            outPct = static_cast<float>(pct);
+            outHasPct = true;
         }
-        return picked;
+        return true;
     }
 
-    // Parses Telegram public web preview (https://t.me/s/DO_L4) for Dollar quotes in Toman.
-    inline std::vector<long long> ParseDoL4PricesToman(const std::string& html) {
-        std::vector<long long> prices;
-        size_t cur = 0;
-        while (cur < html.size()) {
-            const size_t cls = html.find("tgme_widget_message_text", cur);
-            if (cls == std::string::npos) break;
-            const size_t gt = html.find('>', cls);
-            if (gt == std::string::npos) break;
-            const size_t divEnd = html.find("</div>", gt);
-            if (divEnd == std::string::npos) break;
-            std::string txt = StripHtmlTags(html.substr(gt + 1, divEnd - gt - 1));
-            NormalizeDigitsUtf8(txt);
-            cur = divEnd + 6;
-
-            // Only accept messages about Dollar ("دلار" UTF-8: D8 AF D9 84 D8 A7 D8 B1).
-            if (txt.find("\xD8\xAF\xD9\x84\xD8\xA7\xD8\xB1") == std::string::npos) continue;
-
-            // Prefer quote right after or right before "فروش" (sell), otherwise whole message.
-            long long picked = 0;
-            const size_t sellPos = txt.find("\xD9\x81\xD8\xB1\xD9\x88\xD8\xB4");
-            if (sellPos != std::string::npos) {
-                const size_t afterStart = sellPos + 8;
-                if (afterStart < txt.size()) {
-                    picked = PickDollarPriceFromSlice(txt.substr(afterStart, std::min<size_t>(36, txt.size() - afterStart)));
-                }
-                if (picked == 0 && sellPos > 0) {
-                    const size_t beforeStart = sellPos > 36 ? sellPos - 36 : 0;
-                    picked = PickDollarPriceFromSlice(txt.substr(beforeStart, sellPos - beforeStart));
-                }
-            }
-            if (picked == 0) picked = PickDollarPriceFromSlice(txt);
-            if (picked > 0) prices.push_back(picked);
+    inline long long FetchNobitexDollarToman(float* outPct = nullptr, bool* outHasPct = nullptr) {
+        const std::string json = HttpGetBody(
+            L"apiv2.nobitex.ir", L"/market/stats?srcCurrency=usdt&dstCurrency=rls", 6000, 10000);
+        double latestRial = 0.0;
+        float pct = 0.0f;
+        bool hasPct = false;
+        if (ParseNobitexPairStats(json, "usdt-rls", latestRial, pct, hasPct) && latestRial > 0.0) {
+            if (outPct) *outPct = pct;
+            if (outHasPct) *outHasPct = hasPct;
+            return static_cast<long long>(std::llround(latestRial / 10.0));
         }
-        return prices;
-    }
-
-    inline std::wstring SanitizeTelegramChannel(const std::wstring& tgChannel) {
-        std::wstring cleanChan;
-        for (wchar_t ch : tgChannel) {
-            if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z') ||
-                (ch >= L'0' && ch <= L'9') || ch == L'_') {
-                cleanChan.push_back(ch);
-            }
-        }
-        return cleanChan;
+        return 0;
     }
 
     inline long long ExtractTgjuDollarTomanFallback(const std::string& ajaxJson,
@@ -8343,13 +8296,11 @@ DWORD WINAPI MarketThreadProc(void*) {
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         bool enabled = true;
-        std::wstring tgChannel = L"DO_L4";
         int refreshMin = 10;
         bool needDollar = true, needGold = true, needBahar = true, needNim = true, needRob = true;
         {
             std::lock_guard lock(g_settingsMutex);
             enabled = g_settings.marketModule;
-            tgChannel = g_settings.marketTelegramChannel;
             refreshMin = std::max(1, g_settings.marketRefreshMinutes);
             needDollar = g_settings.marketShowDollar;
             needGold = g_settings.marketShowGold18 || g_settings.marketShowSoot100;
@@ -8363,7 +8314,6 @@ DWORD WINAPI MarketThreadProc(void*) {
             continue;
         }
 
-        const std::wstring cleanChan = MarketParser::SanitizeTelegramChannel(tgChannel);
         const bool cryptoOn = GetSettingsCopy().cryptoModule;
 
         {
@@ -8372,12 +8322,6 @@ DWORD WINAPI MarketThreadProc(void*) {
         }
 
         const std::string ajaxJson = HttpGetBody(L"call.tgju.org", L"/ajax.json", 8000, 12000);
-        std::string tgHtml;
-        if ((needDollar || cryptoOn) && !cleanChan.empty()) {
-            const std::wstring tgPath = L"/s/" + cleanChan;
-            // Short timeout so users in filtered regions without VPN don't stall waiting for t.me.
-            tgHtml = HttpGetBody(L"t.me", tgPath.c_str(), 3500, 6000);
-        }
 
         auto buildTgjuAsset = [&](const wchar_t* id, const wchar_t* label, const char* slug) -> MarketAsset {
             MarketAsset a;
@@ -8426,40 +8370,38 @@ DWORD WINAPI MarketThreadProc(void*) {
 
         std::vector<MarketAsset> assets;
 
-        // 1. Dollar: prefer configured Telegram channel, backup from TGJU (no-VPN fallback).
+        // 1. Dollar: Nobitex live USDT-IRT as primary source (VPN-free inside Iran), TGJU fallback.
         if (needDollar || cryptoOn) {
-            MarketAsset dollar = buildTgjuAsset(L"dollar", L"Dollar", "price_dollar_rl");
-            if (dollar.priceToman <= 0) {
-                float pct = 0.0f;
-                bool hasPct = false;
-                dollar.priceToman = MarketParser::ExtractTgjuDollarTomanFallback(ajaxJson, &pct, &hasPct);
-                if (hasPct) {
-                    dollar.changePct = pct;
-                    dollar.hasChange = true;
+            MarketAsset dollar;
+            dollar.id = L"dollar";
+            dollar.label = L"Dollar";
+
+            float nobitexPct = 0.0f;
+            bool nobitexHasPct = false;
+            const long long nobitexToman = MarketParser::FetchNobitexDollarToman(&nobitexPct, &nobitexHasPct);
+            if (nobitexToman > 0) {
+                dollar.priceToman = nobitexToman;
+                dollar.source = L"Nobitex";
+                dollar.changePct = nobitexPct;
+                dollar.hasChange = nobitexHasPct;
+                if (needDollar) {
+                    dollar.history = MarketParser::ParseTgjuTodayToman(HttpGetBody(
+                        L"api.tgju.org", L"/v1/market/indicator/today-table-data/crypto-tether-irr?length=24&start=0",
+                        8000, 12000));
                 }
-            }
-            const auto doL4 = MarketParser::ParseDoL4PricesToman(tgHtml);
-            if (!doL4.empty()) {
-                dollar.priceToman = doL4.back();
-                dollar.source = cleanChan.empty() ? L"TGJU" : (L"@" + cleanChan);
-                if (doL4.size() >= 3) {
-                    dollar.history.clear();
-                    for (long long p : doL4) dollar.history.push_back(static_cast<float>(p));
-                    const long long base = doL4.front();
-                    if (base > 0) {
-                        dollar.changePct = static_cast<float>((static_cast<double>(dollar.priceToman) - base) / base * 100.0);
+            } else {
+                dollar = buildTgjuAsset(L"dollar", L"Dollar", "price_dollar_rl");
+                if (dollar.priceToman <= 0) {
+                    float pct = 0.0f;
+                    bool hasPct = false;
+                    dollar.priceToman = MarketParser::ExtractTgjuDollarTomanFallback(ajaxJson, &pct, &hasPct);
+                    if (hasPct) {
+                        dollar.changePct = pct;
                         dollar.hasChange = true;
                     }
                 }
-            } else {
-                // Keep live free-market USDT/Dollar rate synced from TGJU when Telegram is unreachable (e.g. without VPN).
-                long long tetherRial = 0;
-                std::string dt;
-                if (MarketParser::ParseTgjuAjaxItem(ajaxJson, "crypto-tether-irr", tetherRial, dt) && tetherRial > 0 &&
-                    dollar.priceToman <= 0) {
-                    dollar.priceToman = tetherRial / 10;
-                }
             }
+
             if (dollar.priceToman > 0) {
                 g_liveDollarToman.store(dollar.priceToman, std::memory_order_relaxed);
             }
@@ -8524,7 +8466,7 @@ DWORD WINAPI MarketThreadProc(void*) {
     return 0;
 }
 
-// ── Crypto Market (CoinGecko + MEXC/Gate fallback, USD + Toman) ─────────────
+// ── Crypto Market (Nobitex domestic + TGJU/CoinGecko/MEXC/Gate fallback) ────
 namespace CryptoParser {
     inline std::vector<std::wstring> ParseCoinSymbols(const std::wstring& csv) {
         std::vector<std::wstring> out;
@@ -8736,6 +8678,39 @@ namespace CryptoParser {
         return s;
     }
 
+    inline std::vector<float> ParseNobitexUdfCloses(const std::string& json) {
+        std::vector<float> pts;
+        if (json.find("\"s\":\"ok\"") == std::string::npos) return pts;
+        const size_t cPos = json.find("\"c\":[");
+        if (cPos == std::string::npos) return pts;
+        const size_t s = cPos + 5;
+        const size_t e = json.find(']', s);
+        if (e == std::string::npos) return pts;
+        size_t i = s;
+        while (i < e) {
+            while (i < e && (json[i] == ',' || json[i] == ' ')) ++i;
+            if (i >= e) break;
+            char* endPtr = nullptr;
+            const double v = strtod(json.c_str() + i, &endPtr);
+            if (endPtr == json.c_str() + i) { ++i; continue; }
+            if (v > 0.0) pts.push_back(static_cast<float>(v));
+            i = static_cast<size_t>(endPtr - json.c_str());
+        }
+        if (pts.size() > 24) {
+            pts.erase(pts.begin(), pts.end() - 24);
+        }
+        return pts;
+    }
+
+    inline long long CurrentUnixSeconds() {
+        FILETIME ft = {};
+        GetSystemTimeAsFileTime(&ft);
+        ULARGE_INTEGER u = {};
+        u.LowPart = ft.dwLowDateTime;
+        u.HighPart = ft.dwHighDateTime;
+        return static_cast<long long>((u.QuadPart - 116444736000000000ULL) / 10000000ULL);
+    }
+
     inline bool ExtractFromTgjuAjax(const std::string& ajaxJson, CryptoAsset& out) {
         static constexpr struct { const wchar_t* sym; const char* slug; } kMap[] = {
             {L"BTC", "crypto-bitcoin"},       {L"ETH", "crypto-ethereum"},
@@ -8769,20 +8744,18 @@ namespace CryptoParser {
 }  // namespace CryptoParser
 
 DWORD WINAPI CryptoThreadProc(void*) {
-    WaitForSingleObject(g_stopEvent, 4200);
+    WaitForSingleObject(g_stopEvent, 4800);
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         bool enabled = true;
         bool marketOn = true;
         std::wstring coinsCsv = L"BTC,GRAM,TRX,ETH,SOL,BNB";
-        std::wstring tgChannel = L"DO_L4";
         int refreshMin = 5;
         {
             std::lock_guard lock(g_settingsMutex);
             enabled = g_settings.cryptoModule;
             marketOn = g_settings.marketModule;
             coinsCsv = g_settings.cryptoCoins;
-            tgChannel = g_settings.marketTelegramChannel;
             refreshMin = std::max(1, g_settings.cryptoRefreshMinutes);
         }
         if (!enabled) {
@@ -8805,16 +8778,9 @@ DWORD WINAPI CryptoThreadProc(void*) {
         };
 
         long long dollarToman = g_liveDollarToman.load(std::memory_order_relaxed);
-        // Re-fetch Dollar rate on each cycle when Market tab is disabled, or if none is known yet.
+        // Re-fetch Dollar rate (Nobitex USDT -> TGJU fallback) when Market tab is disabled, or if none is known yet.
         if (!marketOn || dollarToman <= 0) {
-            long long freshDollar = 0;
-            const std::wstring cleanChan = MarketParser::SanitizeTelegramChannel(tgChannel);
-            if (!cleanChan.empty()) {
-                const std::wstring tgPath = L"/s/" + cleanChan;
-                const auto doL4 = MarketParser::ParseDoL4PricesToman(
-                    HttpGetBody(L"t.me", tgPath.c_str(), 3500, 6000));
-                if (!doL4.empty()) freshDollar = doL4.back();
-            }
+            long long freshDollar = MarketParser::FetchNobitexDollarToman();
             if (freshDollar <= 0) {
                 freshDollar = MarketParser::ExtractTgjuDollarTomanFallback(ensureTgjuAjax());
             }
@@ -8825,32 +8791,82 @@ DWORD WINAPI CryptoThreadProc(void*) {
         }
 
         const auto symbols = CryptoParser::ParseCoinSymbols(coinsCsv);
-        std::wstring path = L"/api/v3/coins/markets?vs_currency=usd&sparkline=true&symbols=";
+        std::vector<CryptoAsset> assets(symbols.size());
         for (size_t i = 0; i < symbols.size(); ++i) {
-            if (i > 0) path.push_back(L',');
-            for (wchar_t ch : symbols[i]) {
-                path.push_back((ch >= L'A' && ch <= L'Z') ? static_cast<wchar_t>(ch - L'A' + L'a') : ch);
+            assets[i].symbol = symbols[i];
+        }
+
+        // 1. Primary: Nobitex domestic USDT stats + UDF 24h charts (works VPN-free in Iran).
+        const std::string nobitexStats = HttpGetBody(
+            L"apiv2.nobitex.ir", L"/market/stats?dstCurrency=usdt", 6000, 12000);
+        const long long unixNow = CryptoParser::CurrentUnixSeconds();
+        const long long unixFrom = unixNow - 86400;
+
+        bool anyMissing = false;
+        for (CryptoAsset& a : assets) {
+            if (a.symbol == L"USDT") {
+                a.priceUsd = 1.0;
+                a.changePct = 0.0f;
+                a.hasChange = true;
+                continue;
+            }
+            const std::string pairKey = CryptoParser::AsciiLower(a.symbol) + "-usdt";
+            if (MarketParser::ParseNobitexPairStats(nobitexStats, pairKey, a.priceUsd, a.changePct, a.hasChange)) {
+                wchar_t udfPath[160] = {};
+                swprintf_s(udfPath, L"/market/udf/history?symbol=%sUSDT&resolution=60&from=%lld&to=%lld",
+                           a.symbol.c_str(), unixFrom, unixNow);
+                a.history = CryptoParser::ParseNobitexUdfCloses(
+                    HttpGetBody(L"apiv2.nobitex.ir", udfPath, 6000, 10000));
+            } else {
+                anyMissing = true;
             }
         }
 
-        auto assets = CryptoParser::ParseCoinGeckoMarkets(
-            HttpGetBody(L"api.coingecko.com", path.c_str(), 8000, 12000), symbols);
-        for (CryptoAsset& a : assets) {
-            if (a.priceUsd <= 0.0) {
-                const std::wstring mexcTicker = L"/api/v3/ticker/24hr?symbol=" + a.symbol + L"USDT";
-                if (CryptoParser::ParseMexcTicker(HttpGetBody(L"api.mexc.com", mexcTicker.c_str(), 6000, 10000),
-                                                  a.priceUsd, a.changePct, a.hasChange)) {
-                    const std::wstring mexcKline = L"/api/v3/klines?symbol=" + a.symbol + L"USDT&interval=1h&limit=24";
-                    a.history = CryptoParser::ParseMexcKlines(HttpGetBody(L"api.mexc.com", mexcKline.c_str(), 6000, 10000));
-                } else {
-                    const std::wstring gateTicker = L"/api/v4/spot/tickers?currency_pair=" + a.symbol + L"_USDT";
-                    if (!CryptoParser::ParseGateTicker(HttpGetBody(L"api.gateio.ws", gateTicker.c_str(), 6000, 10000),
-                                                       a.priceUsd, a.changePct, a.hasChange)) {
-                        // Domestic TGJU fallback if international crypto APIs are unreachable or rate-limited without VPN.
-                        CryptoParser::ExtractFromTgjuAjax(ensureTgjuAjax(), a);
+        // 2. Fallback for any coin not listed on Nobitex: TGJU -> CoinGecko -> MEXC -> Gate.io.
+        if (anyMissing) {
+            std::vector<std::wstring> missingSyms;
+            for (CryptoAsset& a : assets) {
+                if (a.priceUsd <= 0.0) {
+                    if (!CryptoParser::ExtractFromTgjuAjax(ensureTgjuAjax(), a)) {
+                        missingSyms.push_back(a.symbol);
                     }
                 }
             }
+            if (!missingSyms.empty()) {
+                std::wstring cgPath = L"/api/v3/coins/markets?vs_currency=usd&sparkline=true&symbols=";
+                for (size_t i = 0; i < missingSyms.size(); ++i) {
+                    if (i > 0) cgPath.push_back(L',');
+                    for (wchar_t ch : missingSyms[i]) {
+                        cgPath.push_back((ch >= L'A' && ch <= L'Z') ? static_cast<wchar_t>(ch - L'A' + L'a') : ch);
+                    }
+                }
+                const auto cgAssets = CryptoParser::ParseCoinGeckoMarkets(
+                    HttpGetBody(L"api.coingecko.com", cgPath.c_str(), 8000, 12000), missingSyms);
+                for (CryptoAsset& a : assets) {
+                    if (a.priceUsd > 0.0) continue;
+                    for (const CryptoAsset& cg : cgAssets) {
+                        if (cg.symbol == a.symbol && cg.priceUsd > 0.0) {
+                            a = cg;
+                            break;
+                        }
+                    }
+                    if (a.priceUsd <= 0.0) {
+                        const std::wstring mexcTicker = L"/api/v3/ticker/24hr?symbol=" + a.symbol + L"USDT";
+                        if (CryptoParser::ParseMexcTicker(HttpGetBody(L"api.mexc.com", mexcTicker.c_str(), 6000, 10000),
+                                                          a.priceUsd, a.changePct, a.hasChange)) {
+                            const std::wstring mexcKline = L"/api/v3/klines?symbol=" + a.symbol + L"USDT&interval=1h&limit=24";
+                            a.history = CryptoParser::ParseMexcKlines(HttpGetBody(L"api.mexc.com", mexcKline.c_str(), 6000, 10000));
+                        } else {
+                            const std::wstring gateTicker = L"/api/v4/spot/tickers?currency_pair=" + a.symbol + L"_USDT";
+                            CryptoParser::ParseGateTicker(HttpGetBody(L"api.gateio.ws", gateTicker.c_str(), 6000, 10000),
+                                                          a.priceUsd, a.changePct, a.hasChange);
+                        }
+                    }
+                }
+            }
+        }
+
+        for (CryptoAsset& a : assets) {
             if (a.priceUsd > 0.0 && dollarToman > 0) {
                 a.priceToman = static_cast<long long>(std::llround(a.priceUsd * static_cast<double>(dollarToman)));
             }
