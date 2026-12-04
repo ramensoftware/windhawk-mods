@@ -165,10 +165,10 @@ This is a limitation of Windows' own legacy programs (uxtheme/comctl32 internal 
 Those builds still show the taskbar thumbnails and their tooltips with Win32 windows. The taskbar already exists when the mod loads, so it only picks up custom dark mode once it's created again: restart Explorer with the mod enabled.
 
 **I noticed dark mode changes colors in non-native programs:**
-That's expected — in every process the mod runs in, any program that asks Windows for system colors gets the dark ones. Use the dark mode exclusion list for programs that should keep the light colors. Programs the mod doesn't run in (excluded in Windhawk, or that it can't be injected into) keep their native colors; only the accent selection colors are shared session-wide.
+That's expected — in every process the mod runs in, any program that asks Windows for system colors gets the dark ones. Use the dark mode exclusion list for programs that should keep the light colors. Programs the mod doesn't run in (excluded in Windhawk, or that it can't be injected into) keep their native colors.
 
 **System colors stayed changed even after disabling or removing this mod:**
-Since 1.0.5 the dark mode never writes its colors to the session-wide color table: only the accent colors are written there with SetSysColors (the selection and link colors), and they are restored when the mod unloads. Dark colors that stay come from version 1.0.4 or older, which wrote them there; the first time Explorer loads this version, the mod puts that palette back to the theme's colors when it finds it whole (the dark face with white button and menu text), and leaves the colors alone after that. What still survives is a Windows Fast Startup ("hybrid shutdown") interaction, not something this mod controls. Fast Startup hibernates the kernel session instead of truly restarting it, so the system's live color table can survive a "Shut down → power on" cycle unchanged. On top of that, Windows can separately save whatever colors were live at the time into the registry's legacy color scheme (Control Panel\Colors), so even a genuine Restart may not be enough if that already happened. Fix: first try a genuine Restart (not Shut down) or disable Fast Startup in Power Options; if colors are still stuck afterward, reselect a theme (or toggle light/dark mode) in Settings > Personalization to force Windows to redefine its colors from scratch.
+Since 1.0.5 the mod writes nothing to the session-wide color table: the dark mode and the accent colors are answered inside each process. Dark colors that stay come from version 1.0.4 or older, which wrote them there; whenever Explorer loads this version, the mod puts that palette back to the theme's colors if it finds it whole (the dark face with white button and menu text); colors that don't match it as a whole are left alone. What still survives is a Windows Fast Startup ("hybrid shutdown") interaction, not something this mod controls. Fast Startup hibernates the kernel session instead of truly restarting it, so the system's live color table can survive a "Shut down → power on" cycle unchanged. On top of that, Windows can separately save whatever colors were live at the time into the registry's legacy color scheme (Control Panel\Colors), so even a genuine Restart may not be enough if that already happened. Fix: first try a genuine Restart (not Shut down) or disable Fast Startup in Power Options; if colors are still stuck afterward, reselect a theme (or toggle light/dark mode) in Settings > Personalization to force Windows to redefine its colors from scratch.
 
 **In some older 32-bit programs the drag insertion line and the disk usage chart still look like the legacy ones:**
 List views get the modern mark through a comctl32 drawing helper that is only hooked in 64-bit processes: in the 32-bit build its calling convention is a compiler choice that can change between Windows updates, and assuming it would corrupt the caller's stack. Tree views are modernized in both, and the desktop is always 64-bit. The disk usage ring in drive properties is left out of 32-bit programs for the same reason: its shell32 and wpdshext drawing functions take their arguments in registers there, and that can change too.
@@ -244,10 +244,10 @@ Isso e uma limitacao dos proprios programas antigos do Windows (cache interno do
 Essas versoes ainda mostram as miniaturas da barra de tarefas e as dicas delas com janelas Win32. A barra de tarefas ja existe quando o mod carrega, entao ela so recebe o modo escuro customizado quando e criada de novo: reinicie o Explorer com o mod ativado.
 
 **Notei que o modo escuro altera cores em programas que nao sao nativos:**
-Isso e esperado — em todo processo onde o mod roda, qualquer programa que peca ao Windows as cores do sistema recebe as escuras. Use a lista de exclusao de modo escuro para os programas que devem manter as cores claras. Programas onde o mod nao roda (excluidos no Windhawk, ou onde ele nao pode ser injetado) mantem as cores nativas; so as cores de selecao de destaque sao compartilhadas pela sessao.
+Isso e esperado — em todo processo onde o mod roda, qualquer programa que peca ao Windows as cores do sistema recebe as escuras. Use a lista de exclusao de modo escuro para os programas que devem manter as cores claras. Programas onde o mod nao roda (excluidos no Windhawk, ou onde ele nao pode ser injetado) mantem as cores nativas.
 
 **As cores do sistema continuaram alteradas mesmo depois de desativar ou remover esse mod:**
-Desde a 1.0.5 o modo escuro nunca grava as cores dele na tabela de cores da sessao: so as cores de destaque vao para la com o SetSysColors (as cores de selecao e de links), e elas sao restauradas quando o mod descarrega. Cores escuras que ficam vem da versao 1.0.4 ou anterior, que as gravava la; na primeira vez que o Explorer carrega esta versao, o mod devolve essa paleta as cores do tema quando a encontra inteira (a face escura com texto branco nos botoes e menus), e depois disso nao mexe mais nas cores. O que ainda sobra e uma interacao com o Fast Startup ("inicializacao rapida") do Windows, algo fora do controle deste mod. O Fast Startup hiberna a sessao do kernel em vez de reiniciar de verdade, entao a tabela de cores ao vivo do sistema pode sobreviver intacta a um ciclo de "Desligar -> ligar novamente". Alem disso, o Windows pode salvar por conta propria as cores que estavam ao vivo naquele momento no esquema de cores legado do registro (Control Panel\Colors), entao ate um Reiniciar de verdade pode nao bastar se isso ja tiver acontecido. Solucao: primeiro faca um Reiniciar de verdade (nao "Desligar") ou desative o Fast Startup nas Opcoes de Energia; se as cores continuarem presas depois disso, reselecione um tema (ou alterne claro/escuro) em Configuracoes > Personalizacao pra forcar o Windows a redefinir as cores do zero.
+Desde a 1.0.5 o mod nao grava nada na tabela de cores da sessao: o modo escuro e as cores de destaque sao respondidos dentro de cada processo. Cores escuras que ficam vem da versao 1.0.4 ou anterior, que as gravava la; sempre que o Explorer carrega esta versao, o mod devolve essa paleta as cores do tema se a encontrar inteira (a face escura com texto branco nos botoes e menus); cores que nao batem com ela inteira ficam como estao. O que ainda sobra e uma interacao com o Fast Startup ("inicializacao rapida") do Windows, algo fora do controle deste mod. O Fast Startup hiberna a sessao do kernel em vez de reiniciar de verdade, entao a tabela de cores ao vivo do sistema pode sobreviver intacta a um ciclo de "Desligar -> ligar novamente". Alem disso, o Windows pode salvar por conta propria as cores que estavam ao vivo naquele momento no esquema de cores legado do registro (Control Panel\Colors), entao ate um Reiniciar de verdade pode nao bastar se isso ja tiver acontecido. Solucao: primeiro faca um Reiniciar de verdade (nao "Desligar") ou desative o Fast Startup nas Opcoes de Energia; se as cores continuarem presas depois disso, reselecione um tema (ou alterne claro/escuro) em Configuracoes > Personalizacao pra forcar o Windows a redefinir as cores do zero.
 
 **Em alguns programas antigos de 32 bits a linha de insercao do arraste e o grafico de uso do disco continuam os antigos:**
 As listas recebem a marca moderna por um auxiliar de desenho do comctl32 que so e interceptado em processos de 64 bits: na versao de 32 bits a convencao de chamada dele e uma escolha do compilador que pode mudar entre atualizacoes do Windows, e assumi-la corromperia a pilha de quem chamou. Arvores sao modernizadas nas duas, e a area de trabalho e sempre de 64 bits. O anel de uso do disco nas propriedades da unidade fica de fora dos programas de 32 bits pelo mesmo motivo: as funcoes de desenho dele no shell32 e no wpdshext recebem os argumentos em registradores ali, e isso tambem pode mudar.
@@ -323,10 +323,10 @@ Esto es una limitacion de los propios programas antiguos de Windows (cache inter
 Esas versiones todavia muestran las miniaturas de la barra de tareas y sus descripciones emergentes con ventanas Win32. La barra de tareas ya existe cuando el mod se carga, asi que solo recibe el modo oscuro personalizado cuando se vuelve a crear: reinicia el Explorador con el mod activado.
 
 **Note que el modo oscuro cambia colores en programas que no son nativos:**
-Esto es esperado — en cada proceso donde se ejecuta el mod, cualquier programa que le pida a Windows los colores del sistema recibe los oscuros. Usa la lista de exclusion de modo oscuro para los programas que deben conservar los colores claros. Los programas donde el mod no se ejecuta (excluidos en Windhawk, o donde no se puede inyectar) conservan sus colores nativos; solo los colores de seleccion de acento se comparten en la sesion.
+Esto es esperado — en cada proceso donde se ejecuta el mod, cualquier programa que le pida a Windows los colores del sistema recibe los oscuros. Usa la lista de exclusion de modo oscuro para los programas que deben conservar los colores claros. Los programas donde el mod no se ejecuta (excluidos en Windhawk, o donde no se puede inyectar) conservan sus colores nativos.
 
 **Los colores del sistema siguieron cambiados incluso despues de desactivar o eliminar este mod:**
-Desde la 1.0.5 el modo oscuro nunca escribe sus colores en la tabla de colores de la sesion: solo se escriben alli los colores de acento con SetSysColors (los colores de seleccion y de enlaces), y se restauran cuando el mod se descarga. Los colores oscuros que quedan vienen de la version 1.0.4 o anterior, que los escribia alli; la primera vez que el Explorador carga esta version, el mod devuelve esa paleta a los colores del tema cuando la encuentra completa (la cara oscura con texto blanco en botones y menus), y despues de eso ya no toca los colores. Lo que todavia queda es una interaccion con el Inicio rapido ("Fast Startup") de Windows, algo fuera del control de este mod. El Inicio rapido hiberna la sesion del kernel en lugar de reiniciarla de verdad, asi que la tabla de colores en vivo del sistema puede sobrevivir intacta a un ciclo de "Apagar -> encender". Ademas, Windows puede guardar por su cuenta los colores que estaban en vivo en ese momento en el esquema de colores heredado del registro (Control Panel\Colors), asi que incluso un Reiniciar de verdad puede no ser suficiente si eso ya ocurrio. Solucion: primero haz un Reiniciar de verdad (no "Apagar") o desactiva el Inicio rapido en Opciones de energia; si los colores siguen atascados despues de eso, vuelve a seleccionar un tema (o alterna claro/oscuro) en Configuracion > Personalizacion para forzar a Windows a redefinir los colores desde cero.
+Desde la 1.0.5 el mod no escribe nada en la tabla de colores de la sesion: el modo oscuro y los colores de acento se responden dentro de cada proceso. Los colores oscuros que quedan vienen de la version 1.0.4 o anterior, que los escribia alli; cada vez que el Explorador carga esta version, el mod devuelve esa paleta a los colores del tema si la encuentra completa (la cara oscura con texto blanco en botones y menus); los colores que no coinciden con ella completa se dejan como estan. Lo que todavia queda es una interaccion con el Inicio rapido ("Fast Startup") de Windows, algo fuera del control de este mod. El Inicio rapido hiberna la sesion del kernel en lugar de reiniciarla de verdad, asi que la tabla de colores en vivo del sistema puede sobrevivir intacta a un ciclo de "Apagar -> encender". Ademas, Windows puede guardar por su cuenta los colores que estaban en vivo en ese momento en el esquema de colores heredado del registro (Control Panel\Colors), asi que incluso un Reiniciar de verdad puede no ser suficiente si eso ya ocurrio. Solucion: primero haz un Reiniciar de verdad (no "Apagar") o desactiva el Inicio rapido en Opciones de energia; si los colores siguen atascados despues de eso, vuelve a seleccionar un tema (o alterna claro/oscuro) en Configuracion > Personalizacion para forzar a Windows a redefinir los colores desde cero.
 
 **En algunos programas antiguos de 32 bits la linea de insercion al arrastrar y el grafico de uso del disco siguen siendo los antiguos:**
 Las listas reciben la marca moderna mediante un auxiliar de dibujo de comctl32 que solo se intercepta en procesos de 64 bits: en la version de 32 bits su convencion de llamada es una eleccion del compilador que puede cambiar entre actualizaciones de Windows, y asumirla corromperia la pila de quien llamo. Los arboles se modernizan en ambas, y el escritorio siempre es de 64 bits. El anillo de uso del disco en las propiedades de la unidad queda fuera de los programas de 32 bits por el mismo motivo: sus funciones de dibujo en shell32 y wpdshext reciben los argumentos en registros alli, y eso tambien puede cambiar.
@@ -482,10 +482,10 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
 这些版本仍使用 Win32 窗口来显示任务栏缩略图及其工具提示。本模组加载时任务栏已经存在，因此只有在任务栏重新创建后才会应用自定义深色模式：请在启用本模组的情况下重启资源管理器。
 
 **我发现深色模式改变了非原生程序的颜色：**
-这是预期行为——在本模组运行的每个进程中，任何向 Windows 查询系统颜色的程序都会拿到深色值。需要保留浅色的程序，请加入深色模式排除列表。本模组未运行的程序(在 Windhawk 中被排除，或无法注入的程序)保留原生颜色；只有强调色选择颜色在整个会话中共享。
+这是预期行为——在本模组运行的每个进程中，任何向 Windows 查询系统颜色的程序都会拿到深色值。需要保留浅色的程序，请加入深色模式排除列表。本模组未运行的程序(在 Windhawk 中被排除，或无法注入的程序)保留原生颜色。
 
 **禁用或删除本模组后系统颜色仍未恢复：**
-自 1.0.5 起，深色模式从不把颜色写入会话级颜色表：只有强调色会通过 SetSysColors 写入(选择与链接颜色)，并在模组卸载时恢复。仍残留的深色来自 1.0.4 或更早版本，它们曾把深色写入该表；资源管理器首次加载此版本时，若发现完整的旧调色板(深色表面加白色按钮与菜单文字)，本模组会将其恢复为主题颜色，此后不再改动这些颜色。其余残留是 Windows 快速启动(“混合关机”)的行为，并非本模组所能控制。快速启动会休眠内核会话而非真正重启，因此系统的实时颜色表可能原封不动地熬过一次“关机 → 开机”。此外，Windows 还可能自行把当时生效的颜色保存到注册表的旧版配色方案(Control Panel\Colors)中，若已发生，即便真正重启也未必足够。解决办法：先执行一次真正的重启(而非“关机”)，或在电源选项中关闭快速启动；若颜色仍未恢复，请在“设置 > 个性化”中重新选择一个主题(或切换浅色/深色模式)，强制 Windows 从头重新定义颜色。
+自 1.0.5 起，本模组不再向会话级颜色表写入任何内容：深色模式与强调色均在各进程内部提供。仍残留的深色来自 1.0.4 或更早版本，它们曾把深色写入该表；每次资源管理器加载此版本时，若发现完整的旧调色板(深色表面加白色按钮与菜单文字)，本模组会将其恢复为主题颜色；与其整体不符的颜色保持不变。其余残留是 Windows 快速启动(“混合关机”)的行为，并非本模组所能控制。快速启动会休眠内核会话而非真正重启，因此系统的实时颜色表可能原封不动地熬过一次“关机 → 开机”。此外，Windows 还可能自行把当时生效的颜色保存到注册表的旧版配色方案(Control Panel\Colors)中，若已发生，即便真正重启也未必足够。解决办法：先执行一次真正的重启(而非“关机”)，或在电源选项中关闭快速启动；若颜色仍未恢复，请在“设置 > 个性化”中重新选择一个主题(或切换浅色/深色模式)，强制 Windows 从头重新定义颜色。
 
 **在部分较旧的 32 位程序中，拖动插入线和磁盘使用图表仍是旧样式：**
 列表视图的现代插入标记通过 comctl32 的一个绘制辅助函数实现，而该函数仅在 64 位进程中被拦截：在 32 位版本中它的调用约定是编译器的选择，可能随 Windows 更新而改变，贸然假定会破坏调用方的栈。树形视图在两种位数下都已现代化，而桌面始终是 64 位。驱动器属性中的磁盘使用环形图出于同样原因不在 32 位程序中启用：它在 shell32 和 wpdshext 中的绘制函数在那里通过寄存器传递参数，而这同样可能改变。
@@ -517,10 +517,10 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
     $name:pt: Ativar modo escuro customizado
     $name:es: Activar modo oscuro personalizado
     $name:zh-CN: 启用自定义深色模式
-    $description: Enables custom dark mode for Win32 controls (system colors answered in each process, SetPreferredAppMode, themed text pipeline). Turn on manually when you want dark mode. Visual enhancements (accent buttons, rounded controls, context menu acrylic) work independently of this setting. Warning - it writes the accent color into the selection, link and menu highlight system colors with SetSysColors, which affects other applications until Explorer unloads the mod.
-    $description:pt: Ativa o modo escuro customizado para controles Win32 (cores do sistema respondidas em cada processo, SetPreferredAppMode, pipeline de texto). Ative manualmente quando quiser modo escuro. Melhorias visuais (botoes com destaque, controles arredondados, acrilico em menus) funcionam independentemente. Aviso - ele grava a cor de destaque nas cores do sistema de selecao, links e destaque de menu com SetSysColors, o que afeta outros aplicativos ate o Explorer descarregar o mod.
-    $description:es: Activa el modo oscuro personalizado para controles Win32 (colores del sistema respondidos en cada proceso, SetPreferredAppMode, pipeline de texto). Active manualmente cuando desee modo oscuro. Mejoras visuales (botones con acento, controles redondeados, acrilico en menus) funcionan independientemente. Advertencia - escribe el color de acento en los colores del sistema de seleccion, enlaces y resaltado de menu con SetSysColors, lo que afecta a otras aplicaciones hasta que el Explorador descargue el mod.
-    $description:zh-CN: 为 Win32 控件启用自定义深色模式(涉及在各进程内提供的系统颜色、SetPreferredAppMode 及主题文本管道)。需要深色模式时请手动开启。视觉增强(强调色按钮、圆角控件、菜单亚克力)不受此设置影响。注意：它会通过 SetSysColors 将强调色写入选择、链接和菜单高亮的系统颜色，在资源管理器卸载此模组之前会影响其他应用。
+    $description: Enables custom dark mode for Win32 controls (system colors answered in each process, SetPreferredAppMode, themed text pipeline). Turn on manually when you want dark mode. Visual enhancements (accent buttons, rounded controls, context menu acrylic) work independently of this setting.
+    $description:pt: Ativa o modo escuro customizado para controles Win32 (cores do sistema respondidas em cada processo, SetPreferredAppMode, pipeline de texto). Ative manualmente quando quiser modo escuro. Melhorias visuais (botoes com destaque, controles arredondados, acrilico em menus) funcionam independentemente.
+    $description:es: Activa el modo oscuro personalizado para controles Win32 (colores del sistema respondidos en cada proceso, SetPreferredAppMode, pipeline de texto). Active manualmente cuando desee modo oscuro. Mejoras visuales (botones con acento, controles redondeados, acrilico en menus) funcionan independientemente.
+    $description:zh-CN: 为 Win32 控件启用自定义深色模式(涉及在各进程内提供的系统颜色、SetPreferredAppMode 及主题文本管道)。需要深色模式时请手动开启。视觉增强(强调色按钮、圆角控件、菜单亚克力)不受此设置影响。
   - CustomAccentColor: ""
     $name: Custom accent color
     $name:pt: Cor de destaque customizada
@@ -747,10 +747,10 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
     $name:pt: Aplicar cor de destaque
     $name:es: Aplicar color de acento
     $name:zh-CN: 应用强调色
-    $description: Applies the accent color to the Explorer drag-selection rectangle, system UI colors, or both. Interface coloring also covers folder links and the speed chart in file-operation dialogs. Warning - the selection rectangle mode uses SetSysColors and may affect other applications.
-    $description:pt: Aplica a cor de destaque ao retangulo de selecao do Explorer, as cores da interface do sistema, ou a ambos. A coloracao da interface tambem inclui links de pasta e o grafico de velocidade dos dialogos de operacoes com arquivos. Aviso - o modo do retangulo de selecao usa SetSysColors e pode afetar outros aplicativos.
-    $description:es: Aplica el color de acento al rectangulo de seleccion del Explorador, a los colores de la interfaz del sistema, o a ambos. La coloracion de la interfaz tambien incluye enlaces de carpetas y el grafico de velocidad de los dialogos de operaciones de archivos. Advertencia - el modo del rectangulo de seleccion usa SetSysColors y puede afectar a otras aplicaciones.
-    $description:zh-CN: 将强调色应用于资源管理器的拖动选框、系统界面颜色或两者。界面着色还包括文件操作对话框中的文件夹链接和速度图表。注意：拖动选框模式使用 SetSysColors，可能影响其他应用。
+    $description: Applies the accent color to the Explorer drag-selection rectangle, system UI colors, or both. Interface coloring also covers folder links and the speed chart in file-operation dialogs.
+    $description:pt: Aplica a cor de destaque ao retangulo de selecao do Explorer, as cores da interface do sistema, ou a ambos. A coloracao da interface tambem inclui links de pasta e o grafico de velocidade dos dialogos de operacoes com arquivos.
+    $description:es: Aplica el color de acento al rectangulo de seleccion del Explorador, a los colores de la interfaz del sistema, o a ambos. La coloracion de la interfaz tambien incluye enlaces de carpetas y el grafico de velocidad de los dialogos de operaciones de archivos.
+    $description:zh-CN: 将强调色应用于资源管理器的拖动选框、系统界面颜色或两者。界面着色还包括文件操作对话框中的文件夹链接和速度图表。
     $options:
     - off: Disabled
     - marquee: Selection rectangle
@@ -1072,7 +1072,7 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
 //   Navigation pane expand/collapse animation
 //   Rating stars (shell32 CRatingsControl)
 //   Caption-button tooltips (user32 MicrosoftWindowsTooltip)
-//   Dark mode — SetSysColors approach
+//   Dark mode — session color table
 //   Classic dialogs: toolbar and places bar glyphs
 //   Single-line property-sheet tabs
 //   SysLink markup parsing + hover/pressed fill geometry
@@ -11128,17 +11128,15 @@ static decltype(&GetSysColorBrush) GetSysColorBrush_orig;
 static decltype(&GetSysColor) GetSysColor_orig = nullptr;
 
 // Forward decl -- real definition lives next to GetSysColor_hook further
-// down. Needed here to undo SetSysColors' session-wide pollution for the
-// native COLOR_BTNFACE class-brush placeholder bypass (see WM_ERASEBKGND
-// handling below).
+// down. Needed here by the native COLOR_BTNFACE class-brush placeholder
+// bypass (see WM_ERASEBKGND handling below).
 static COLORREF GetDefaultLightSysColor(int nIndex);
 
 // Forward decl -- the light system brush GetSysColorBrush_hook hands out in
 // excluded processes; lives until unload, unlike GetCachedSolidBrush's.
 static HBRUSH ExcludedSysColorBrush(int nIndex);
-// The system color without this mod's session writes (see NativeSysColor).
+// The session table's own color (see NativeSysColor).
 static COLORREF NativeSysColor(int nIndex);
-static void NativeSysColorsInvalidate();
 
 // Excluded processes can still see COLOR_BTNFACE = Win32MainDark in the
 // session table, left there by a build that wrote it, and user32 resolves its
@@ -11768,16 +11766,14 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     // WM_CTLCOLORSTATIC/BTN/LISTBOX/DLG: DefWindowProc's own default handling
     // for these resolves brush/text colors via a path that bypasses
     // GetSysColor_hook/GetSysColorBrush_hook entirely -- same category as
-    // the already-documented ComboLBox hover/scrollbar-dither bypass. Once
-    // COLOR_WINDOW/COLOR_BTNFACE/COLOR_WINDOWTEXT/COLOR_BTNTEXT left
-    // kDarkSysColorElems, Static/Button/ListBox controls kept their native
-    // light background and (for ListBox) unreadable text, so these are
-    // handled directly instead of falling through to DefWindowProc's
+    // the already-documented ComboLBox hover/scrollbar-dither bypass. The
+    // session table keeps its native COLOR_WINDOW/COLOR_BTNFACE/
+    // COLOR_WINDOWTEXT/COLOR_BTNTEXT, so Static/Button/ListBox controls would
+    // keep their light background and (for ListBox) unreadable text; these
+    // are handled directly instead of falling through to DefWindowProc's
     // unhookable resolution -- same technique the linked gist documents for
     // exactly this problem. Static/Button also get an explicit text color
-    // (the gist's own recipe doesn't need this because it doesn't also
-    // strip COLOR_WINDOWTEXT/COLOR_BTNTEXT from SetSysColors the way this
-    // experiment does).
+    // (the gist's recipe writes the text colors to the table instead).
     //
     // WM_CTLCOLORDLG added for AeroWizard pages specifically: PropertyDialogSubclassProc
     // already answers this for ordinary #32770 dialogs, but ApplyPropertyDialogDarkMode
@@ -11840,9 +11836,8 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     // registration time) resolve it via DefWindowProc's own WM_ERASEBKGND
     // handling, which reads the live system color table directly --
     // bypassing GetSysColorBrush_hook entirely, same category as
-    // ComboLBox and the WM_CTLCOLOR* messages above. COLOR_WINDOW is no
-    // longer in kDarkSysColorElems (see its own comment), so this now has
-    // to cover normal dark mode too.
+    // ComboLBox and the WM_CTLCOLOR* messages above. The mod doesn't write
+    // COLOR_WINDOW to the table, so this covers normal dark mode too.
     if (msg == WM_ERASEBKGND) {
         bool dark = g_darkModeActive.load(std::memory_order_acquire);
         // Desktop icons (Progman/WorkerW -> SHELLDLL_DefView -> SysListView32)
@@ -20576,18 +20571,30 @@ static HWND MenuPopupBeingPainted(HDC hdc)
                                                                 : nullptr;
 }
 
-// The window TrackPopupMenu(Ex) was given, until the popup it creates takes
-// it (CbtProc's HCBT_CREATEWND, kMenuOwnerProp): the hooks tail-call the
-// original, so nothing of the mod stays on the stack through the menu loop.
+// The window and menu TrackPopupMenu(Ex) was given, until the popup it
+// creates takes them (CbtProc's HCBT_CREATEWND, kMenuOwnerProp and
+// kMenuOwnerMenuProp): the hooks tail-call the original, so nothing of the
+// mod stays on the stack through the menu loop. Only set on a thread whose
+// CBT hook is installed, so a popup always takes them at creation.
 static thread_local HWND t_trackPopupOwner = nullptr;
+static thread_local HMENU t_trackPopupMenu = nullptr;
 static constexpr wchar_t kMenuOwnerProp[] = L"Win32UIModernizer.MenuOwner";
+static constexpr wchar_t kMenuOwnerMenuProp[] = L"Win32UIModernizer.MenuOwnerMenu";
 
-// The TrackPopupMenu(Ex) window of a popup it created, else the pending one.
+// The TrackPopupMenu(Ex) window of a popup it created; with no popup yet, the
+// pending one. A call that made no popup leaves its window pending, and the
+// thread's next popup (a menu bar dropdown, a system menu) takes it at
+// creation: it counts only on a popup showing the menu it was given.
 static HWND MenuTrackedOwner(HWND popup)
 {
-    if (HWND owner = popup ? static_cast<HWND>(GetPropW(popup, kMenuOwnerProp)) : nullptr)
+    if (!popup)
+        return t_trackPopupOwner;
+    const HWND owner = static_cast<HWND>(GetPropW(popup, kMenuOwnerProp));
+    if (!owner || GetWindowThreadProcessId(popup, nullptr) != GetCurrentThreadId())
         return owner;
-    return t_trackPopupOwner;
+    const HMENU shown = reinterpret_cast<HMENU>(SendMessageW(popup, MN_GETHMENU, 0, 0));
+    return !shown || shown == static_cast<HMENU>(GetPropW(popup, kMenuOwnerMenuProp))
+        ? owner : nullptr;
 }
 
 // The window a popup belongs to: its owner, a popup menu's menu owner, or a
@@ -20657,6 +20664,7 @@ static void MenuReleaseSurface(HWND hwnd)
 {
     (void)RemovePropW(hwnd, kMenuDarkProp);
     (void)RemovePropW(hwnd, kMenuOwnerProp);
+    (void)RemovePropW(hwnd, kMenuOwnerMenuProp);
     if (!GetPropW(hwnd, kMenuSurfaceOwnedProp))
         return;
 
@@ -21921,6 +21929,7 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
         (void)RemovePropW(hWnd, kMenuStyledSurfaceProp);
         (void)RemovePropW(hWnd, kMenuDarkProp);
         (void)RemovePropW(hWnd, kMenuOwnerProp);
+        (void)RemovePropW(hWnd, kMenuOwnerMenuProp);
         MenuPopupClearLayoutState(hWnd);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hWnd, MenuAcrylicSubclassProc);
@@ -24663,8 +24672,8 @@ static DWORD ComboAcrylicTintColor(bool dark)
 // DWMWA_USE_IMMERSIVE_DARK_MODE avoidance below -- SWCA blur-behind and the
 // border color are plain DWM/composition attributes, unrelated to the
 // system dark theme renderer that causes the FFFFFF highlight bug. Only the
-// blur is new; text/highlight colors keep coming from the existing
-// SetSysColors + GetSysColor hooks untouched.
+// blur is new; text/highlight colors keep coming from the GetSysColor hooks
+// untouched.
 static void CbdApplyAcrylic(HWND hwnd)
 {
     if (!g_pSWCA || !g_cbdDwmSetAttr)
@@ -24712,7 +24721,7 @@ static void CbdApplyDWM(HWND hwnd)
     // that ignores GetSysColor(COLOR_HIGHLIGHT). Without it, the light-mode
     // renderer reads COLOR_HIGHLIGHT from our hooks (accent) correctly.
     // The scrollbar gets dark from SetPreferredAppMode (process-wide).
-    // The background/text get dark from SetSysColors + GetSysColor hooks.
+    // The background/text get dark from the GetSysColor hooks.
     // See CbdApplyAcrylic for the (independent) acrylic blur-behind.
 
 }
@@ -25637,10 +25646,6 @@ static const wchar_t* PROP_TV_TRACKSELECT_ORIG = L"WH_MW_TV_TRACKSELECT";
 static const wchar_t* PROP_TV_TRACKSELECT_CURSOR_SUB = L"WH_MW_TV_TRACKSELECT_CUR";
 // NOTE: checkbox anim subclass tracked via g_checkAnims map (no window prop)
 
-static COLORREF g_origHotlight  = 0;
-static COLORREF g_origHighlight = 0;
-static bool     g_hotlightSaved = false;
-
 // Unified GetSysColor/GetSysColorBrush hook — handles DarkMode AND AccentMarquee/Colorize.
 // DarkMode overrides ALL colors; accent only overrides HIGHLIGHT/HOTLIGHT.
 
@@ -25680,8 +25685,7 @@ static COLORREF GetDarkSysColor(int nIndex)
     }
 }
 
-// Excluded processes: return hardcoded Windows light theme defaults.
-// GetSysColor_orig would return dark (SetSysColors already applied at kernel level).
+// Windows' light theme defaults, for when no live or theme value applies.
 static COLORREF GetDefaultLightSysColor(int nIndex) {
     switch (nIndex) {
     case COLOR_SCROLLBAR:       return RGB(200, 200, 200);
@@ -26243,10 +26247,8 @@ static DWORD WINAPI GetSysColor_hook(int nIndex)
     if (IsThemeEngineCaller(caller)) {
         [[clang::musttail]] return GetSysColor_orig(nIndex);
     }
-    // Excluded processes: the session table as it is. Only the accent
-    // entries (selection, hot-tracking) differ from Windows', and user32's
-    // own controls read those from the table too, so both kinds of control
-    // agree.
+    // Excluded processes: the session table as it is, which the mod doesn't
+    // write.
     if (g_darkModeExcluded) {
         if (ExcludedDarkDropdownPaint()) {
             const COLORREF color = ExcludedDarkDropdownSysColor(nIndex);
@@ -26380,51 +26382,12 @@ HBRUSH WINAPI GetSysColorBrush_hook(int nIndex)
     [[clang::musttail]] return GetSysColorBrush_orig(nIndex);
 }
 
-// COLOR_HIGHLIGHT / COLOR_MENUHILIGHT stay out of the session table under
-// Apply accent color: there the classic Win32 scrollbar (inside ComboLBox
-// popups that aren't fully themed) takes them for its UPPER/LOWER track
-// dither, tinting the track with the accent in light mode. The GetSysColor /
-// GetSysColorBrush hooks translate them for in-process callers. The custom
-// dark mode does write them (kDarkSysColorElems), since user32's ListBox and
-// ComboLBox read the selection color from the table itself; its setting's
-// description says so. The title bar colors aren't written either: only
-// windows without a DWM or themed frame, or programs painting their own
-// title bar, read them.
-
-// ============================================================================
-// Accent color application
-// ============================================================================
-
-// The theme's own value (SysMetrics), not the live table: after an Explorer
-// restart the live table still holds the accent this mod wrote, and saving
-// that as the original would "restore" the accent on unload.
-static COLORREF AccentBaselineSysColor(int index);
-
-static void ApplyAccentMarquee()
-{
-    // Off while AccentColorize is on, which takes precedence; a marquee
-    // applied before that is restored like any other disable.
-    if (g_settings.AccentMarquee && !g_settings.AccentColorize)
-    {
-        if (!g_hotlightSaved)
-        {
-            g_origHotlight  = AccentBaselineSysColor(COLOR_HOTLIGHT);
-            g_origHighlight = AccentBaselineSysColor(COLOR_HIGHLIGHT);
-            g_hotlightSaved = true;
-        }
-        COLORREF accent = GetSystemAccentColor();
-        INT      elems[2]  = { COLOR_HOTLIGHT, COLOR_HIGHLIGHT };
-        COLORREF cols[2]   = { accent, accent };
-        SetSysColors(2, elems, cols);
-    }
-    else if (g_hotlightSaved)
-    {
-        INT      elems[2]  = { COLOR_HOTLIGHT, COLOR_HIGHLIGHT };
-        COLORREF cols[2]   = { g_origHotlight, g_origHighlight };
-        SetSysColors(2, elems, cols);
-        g_hotlightSaved = false;
-    }
-}
+// Neither Apply accent color nor the custom dark mode writes the session
+// table: the GetSysColor / GetSysColorBrush hooks give the accent to every
+// process the mod runs in, which covers Explorer's selection rectangle,
+// classic list views, user32's ListBox and ComboLBox, and SysLink. In the
+// table, the classic Win32 scrollbar (inside ComboLBox popups that aren't
+// fully themed) would also take COLOR_HIGHLIGHT for its track dither.
 
 // Forward declarations for UpdateThemeColors
 
@@ -26672,46 +26635,6 @@ static std::atomic<bool> g_lazyFeatureHooksUnloading{false};
 // Wh_ModBeforeUninit sets g_lazyFeatureHooksUnloading under it.
 static std::mutex g_lazyControlHookMutex;
 static const wchar_t* MSG_WND_CLS = L"W32MThemeMsgWnd";
-static void ReassertSessionSysColors();
-
-// Explorer's g_msgWnd receives WM_WTSSESSION_CHANGE. wtsapi32 is loaded
-// only there instead of being imported into every process. Touched only by
-// g_msgWnd's thread.
-static HMODULE g_sessionNotifyModule = nullptr;
-
-static void SessionNotifyStart(HWND hwnd)
-{
-    if (!IsCurrentProcessExplorer())
-        return;
-    HMODULE module = LoadLibraryExW(
-        L"wtsapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module)
-        return;
-    using RegisterFn = BOOL (WINAPI*)(HWND, DWORD);
-    auto registerFn = reinterpret_cast<RegisterFn>(
-        GetProcAddress(module, "WTSRegisterSessionNotification"));
-    constexpr DWORD kNotifyForThisSession = 0;
-    if (!registerFn || !registerFn(hwnd, kNotifyForThisSession)) {
-        FreeLibrary(module);
-        return;
-    }
-    g_sessionNotifyModule = module;
-}
-
-// Must run before hwnd is destroyed.
-static void SessionNotifyStop(HWND hwnd)
-{
-    HMODULE module = g_sessionNotifyModule;
-    if (!module)
-        return;
-    g_sessionNotifyModule = nullptr;
-    using UnregisterFn = BOOL (WINAPI*)(HWND);
-    if (auto unregisterFn = reinterpret_cast<UnregisterFn>(
-            GetProcAddress(module, "WTSUnRegisterSessionNotification"))) {
-        unregisterFn(hwnd);
-    }
-    FreeLibrary(module);
-}
 
 // Set first thing in Wh_ModUninit (see there), well before the
 // NavDividerClearAll() teardown sweep -- NOT the same as g_darkModeUnloading
@@ -26832,18 +26755,11 @@ static void UpdateThemeColors()
 
     // Invalidate cached accent brushes (GetSysColorBrush hook)
     AccentBrushCacheClear();
-    NativeSysColorsInvalidate();
 
     // Keyed on the dialog's own font, which a theme change can shift.
     g_winUiTabFontCache.Clear();
     g_groupHeaderFontCache.Clear();
     WinUiTextDWriteCacheClear();
-
-    // Explorer-only: re-apply SetSysColors operations
-    if (IsCurrentProcessExplorer())
-    {
-        ApplyAccentMarquee();
-    }
 }
 // Mode switch: invalidate children for repaint. lParam is
 // kModeSwitchOwnerUnresponsive when their thread doesn't pump: only the
@@ -26992,10 +26908,6 @@ static BOOL CALLBACK ModeSwitchEnumProc(HWND hw, LPARAM lParam) {
     return TRUE;
 }
 
-// Forward declarations for mode switch
-static void ApplyDarkSysColors();
-static void RestoreDarkSysColors();
-
 // Repaints this process's scrollbars (window frames and ScrollBar controls).
 static BOOL CALLBACK ScrollbarRedrawChildEnum(HWND hwnd, LPARAM)
 {
@@ -27120,10 +27032,6 @@ static LRESULT CALLBACK ThemeMsgWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
         // Auto dark mode switch: custom dark mode follows the system app theme.
         bool wasDark = g_darkModeActive.load(std::memory_order_acquire);
         bool nowDark = RecomputeCustomDarkModeActive();
-        // Restore the real palette before applying light-mode accent settings;
-        // otherwise RestoreDarkSysColors would overwrite those changes.
-        if (!g_isXamlProcess && wasDark && !nowDark)
-            RestoreDarkSysColors();
         // g_themeClassCache and all palette-dependent caches are cleared here.
         UpdateThemeColors();
         ShortcutOverlayScheduleRefresh();
@@ -27132,8 +27040,6 @@ static LRESULT CALLBACK ThemeMsgWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             ExplorerMicaActive()) {
             NavTreeUniscribeInit(true);
         }
-        if (!g_isXamlProcess && nowDark)
-            ApplyDarkSysColors();
         // The dark mode's own optional hooks (GdipFills).
         if (!g_isXamlProcess && nowDark && !wasDark)
             LazyFeatureEnsureHooks(true);
@@ -27182,31 +27088,10 @@ static LRESULT CALLBACK ThemeMsgWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
     {
         UpdateThemeColors();
         ShortcutOverlayScheduleRefresh();
-        if (!g_isXamlProcess && IsCustomDarkModeAllowed())
-            ApplyDarkSysColors();
         if (g_settings.FluentPinIcon)
             EnumWindows(PinSettingsEnumProc, 0);
     }
-    else if (uMsg == WM_SYSCOLORCHANGE)
-    {
-        // Catches the live sys-color table drifting back to light from an
-        // external SetSysColors call. Same guard as WM_THEMECHANGED below --
-        // only re-asserts when dark mode should actually be active.
-        if (!g_isXamlProcess && IsCustomDarkModeAllowed())
-            ApplyDarkSysColors();
-    }
-    else if (uMsg == WM_WTSSESSION_CHANGE)
-    {
-        // Back on the Default desktop after LogonUI ran (lock, user
-        // switch, remote reconnect).
-        if (!g_isXamlProcess &&
-            (wParam == WTS_SESSION_UNLOCK || wParam == WTS_CONSOLE_CONNECT ||
-             wParam == WTS_REMOTE_CONNECT)) {
-            ReassertSessionSysColors();
-        }
-    }
     if (uMsg == WM_NCDESTROY) {
-        SessionNotifyStop(hWnd);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hWnd, ThemeMsgWndProc);
         HWND expected = hWnd;
@@ -27327,8 +27212,6 @@ static DWORD WINAPI MsgWindowThreadProc(LPVOID)
             DestroyWindow(hwnd);
             hwnd = nullptr;
         }
-        if (hwnd)
-            SessionNotifyStart(hwnd);
     }
     g_msgWnd.store(hwnd, std::memory_order_release);
     if (g_msgWndReadyEvent)
@@ -27362,7 +27245,6 @@ static DWORD WINAPI MsgWindowThreadProc(LPVOID)
         }
         AccessibilityKeyWatchClose(watch);
         if (IsWindow(hwnd)) {
-            SessionNotifyStop(hwnd);
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(
                 hwnd, ThemeMsgWndProc);
             DestroyWindow(hwnd);
@@ -28604,7 +28486,9 @@ static LRESULT CALLBACK CbtProc(INT nCode, WPARAM wParam, LPARAM lParam)
         // The popup TrackPopupMenu(Ex) creates takes the window it was given.
         if (t_trackPopupOwner && _wcsicmp(cls, MENUPOPUP_CLASS) == 0) {
             SetPropW(hwnd, kMenuOwnerProp, t_trackPopupOwner);
+            SetPropW(hwnd, kMenuOwnerMenuProp, t_trackPopupMenu);
             t_trackPopupOwner = nullptr;
+            t_trackPopupMenu = nullptr;
         }
 
         // ── Acrylic context menus ──────────────────────────────────────────
@@ -28655,6 +28539,14 @@ static LRESULT CALLBACK CbtProc(INT nCode, WPARAM wParam, LPARAM lParam)
 // The #32768 window is created INSIDE TrackPopupMenuEx. Our WH_CBT must be
 // installed on the thread BEFORE this call, or HCBT_CREATEWND won't be seen.
 static void InstallCbtHookForThread(DWORD tid = 0); // forward decl
+
+static void MenuTrackPending(HMENU menu, HWND owner)
+{
+    const bool hooked = t_cbtHookInstalled &&
+        t_cbtHookGeneration == g_cbtHooksGeneration.load(std::memory_order_acquire);
+    t_trackPopupOwner = hooked ? owner : nullptr;
+    t_trackPopupMenu = hooked ? menu : nullptr;
+}
 static decltype(&TrackPopupMenuEx) TrackPopupMenuEx_orig = nullptr;
 static BOOL WINAPI TrackPopupMenuEx_hook(HMENU hMenu, UINT uFlags, int x, int y,
     HWND hWnd, LPTPMPARAMS lptpm)
@@ -28666,7 +28558,7 @@ static BOOL WINAPI TrackPopupMenuEx_hook(HMENU hMenu, UINT uFlags, int x, int y,
         MenuImmersiveRequestPendingHooks();
         InstallCbtHookForThread();
     }
-    t_trackPopupOwner = hWnd;
+    MenuTrackPending(hMenu, hWnd);
     [[clang::musttail]] return TrackPopupMenuEx_orig(hMenu, uFlags, x, y, hWnd, lptpm);
 }
 
@@ -28678,7 +28570,7 @@ static BOOL WINAPI TrackPopupMenu_hook(HMENU hMenu, UINT uFlags, int x, int y,
         MenuImmersiveRequestPendingHooks();
         InstallCbtHookForThread();
     }
-    t_trackPopupOwner = hWnd;
+    MenuTrackPending(hMenu, hWnd);
     [[clang::musttail]] return TrackPopupMenu_orig(hMenu, uFlags, x, y, nReserved, hWnd, prcRect);
 }
 
@@ -29078,7 +28970,7 @@ static bool DiskPieIsFreeSliceColor(COLORREF c)
 
 // The donut's center hole isn't drawn with a color this mod picks -- it's
 // native shell32/wpdshext code reading GetSysColor(COLOR_BTNFACE), which
-// ApplyDarkSysColors has remapped process-wide to Win32MainDark (needed for the
+// GetSysColor_hook answers with Win32MainDark in dark mode (needed for the
 // countless other unrelated consumers of that system color). That's the
 // right shade for most contexts, but wrong specifically when the chart sits
 // on a property-sheet page: those pages paint their own actual background
@@ -49398,19 +49290,51 @@ static bool g_closed = false;
 static std::atomic<int> g_active{0};
 static thread_local int t_depth = 0;
 
+// `bytes` at `p` lie in one committed region that is readable, and writable
+// when asked.
+static bool AccessibleBytes(const void* p, size_t bytes, bool writable)
+{
+    MEMORY_BASIC_INFORMATION info = {};
+    if (!p || !VirtualQuery(p, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+        (info.Protect & PAGE_GUARD))
+        return false;
+    const DWORD protect = info.Protect & 0xFF;
+    const bool canWrite = protect == PAGE_READWRITE || protect == PAGE_WRITECOPY ||
+        protect == PAGE_EXECUTE_READWRITE || protect == PAGE_EXECUTE_WRITECOPY;
+    const bool canRead = canWrite || protect == PAGE_READONLY ||
+        protect == PAGE_EXECUTE_READ;
+    return canRead && (!writable || canWrite) &&
+        static_cast<const BYTE*>(p) + bytes <=
+            static_cast<const BYTE*>(info.BaseAddress) + info.RegionSize;
+}
+
+// The module holding a COM object's vtable, or null when `object` isn't one.
+static HMODULE VtableModule(const void* object)
+{
+    if (!AccessibleBytes(object, sizeof(void*), false))
+        return nullptr;
+    const void* vtable = *static_cast<void* const*>(object);
+    HMODULE module = nullptr;
+    if (!AccessibleBytes(vtable, sizeof(void*), false) ||
+        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            static_cast<LPCWSTR>(vtable), &module))
+        return nullptr;
+    return module;
+}
+
+static HMODULE g_comctlModule = nullptr;
+
 static bool ResolveComctlLocked(HIMAGELIST native)
 {
     if (g_comctlResolved)
         return g_comctl.create != nullptr;
     // A v6 HIMAGELIST is its IImageList object; the vtable names the module.
-    HMODULE module = nullptr;
-    const void* vtable = *reinterpret_cast<void* const*>(native);
-    if (!vtable || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            static_cast<LPCWSTR>(vtable), &module) || !module ||
-        !GetProcAddress(module, "TaskDialogIndirect"))
+    const HMODULE module = VtableModule(native);
+    if (!module || !GetProcAddress(module, "TaskDialogIndirect"))
         return false;
     g_comctlResolved = true;
+    g_comctlModule = module;
     Comctl c;
     c.create = reinterpret_cast<Create_t>(GetProcAddress(module, "ImageList_Create"));
     c.add = reinterpret_cast<Add_t>(GetProcAddress(module, "ImageList_Add"));
@@ -49579,13 +49503,21 @@ public:
             static_cast<BYTE*>(control) + kListOffset);
         auto* mirroredSlot = reinterpret_cast<IUnknown**>(
             static_cast<BYTE*>(control) + kMirroredOffset);
+        // Both slots are read and written, the list must be a comctl32 image
+        // list and the mirrored one a COM object: a shell32 build that moved
+        // these members falls back to the native stars instead of reading a
+        // wrong member as a vtable.
+        if (!AccessibleBytes(listSlot, sizeof(*listSlot), true) ||
+            !AccessibleBytes(mirroredSlot, sizeof(*mirroredSlot), true))
+            return;
         const HIMAGELIST native = *listSlot;
         if (!native)
             return;
 
         std::lock_guard<std::mutex> lock(g_mutex);
         int cx = 0, cy = 0;
-        if (!ResolveComctlLocked(native) ||
+        if (!ResolveComctlLocked(native) || VtableModule(native) != g_comctlModule ||
+            (*mirroredSlot && !VtableModule(*mirroredSlot)) ||
             !g_comctl.getIconSize(native, &cx, &cy) || cx != cy ||
             g_comctl.getImageCount(native) != kImageCount ||
             std::find(std::begin(kStripSizes), std::end(kStripSizes), cx) ==
@@ -51712,7 +51644,7 @@ static bool DrawTooltipTextComposited(HDC hdc, LPCWSTR text, INT count,
 // MicrosoftWindowsTooltip in the process, sizes it in GetTooltipSizeAndPoint
 // (text extent + 6x4, below the cursor or above it when that overflows, then
 // clamped to the monitor) and paints it in RenderTooltip from gpsi's own
-// colors, out of SetSysColors' reach. Both are replaced to give it the
+// colors, out of GetSysColor_hook's reach. Both are replaced to give it the
 // tooltips_class32 design: the same acrylic, corners and border at creation,
 // ToolTip's padding and foreground here. Resolved once a captioned top-level
 // window exists (LazyFeatureObserveWindow, or the windows already open), in
@@ -53168,9 +53100,47 @@ static COLORREF ClassicButtonCaptionBkColor(HDC hdc, UINT options)
     return face;
 }
 
+// user32's ListBox draws its selected item with ExtTextOutW on a DC whose
+// background color is COLOR_HIGHLIGHT: the opaque fill, then the text in
+// COLOR_HIGHLIGHTTEXT. WinUI's ListBoxItemBackgroundSelected is
+// SystemControlHighlightListAccentLowBrush, SystemAccentColor at 0.6 dark and
+// 0.4 light (dxaml/xcp/dxaml/themes/generic.xaml), under ListBoxItemForeground,
+// TextFillColorPrimary (controls/dev/CommonStyles/ListBox_themeresources.xaml).
+static bool ListBoxSelectedItemColors(HDC hdc, COLORREF* bk, COLORREF* text)
+{
+    if (!hdc || g_darkModeExcluded.load(std::memory_order_relaxed) ||
+        !(g_darkModeActive.load(std::memory_order_relaxed) || g_settings.AccentColorize) ||
+        GetBkColor(hdc) != GetSysColor(COLOR_HIGHLIGHT))
+        return false;
+    HWND hwnd = g_tlsPaintHwnd ? g_tlsPaintHwnd : WindowFromDCFast(hdc);
+    wchar_t cls[16] = {};
+    if (!hwnd || !CachedGetClassNameW(hwnd, cls, ARRAYSIZE(cls)) ||
+        _wcsicmp(cls, L"ListBox") != 0 ||
+        (GetWindowLongPtrW(hwnd, GWL_STYLE) & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE)) ||
+        (StandaloneModPropsForProcess() && StandaloneModOwns(hwnd)))
+        return false;
+    const bool dark = IsHwndDarkMode(hwnd);
+    COLORREF surface;
+    if (!KnownCtlColorBackground(hdc, &surface))
+        surface = ControlClientBgColor(hwnd, hdc, COLOR_WINDOW);
+    *bk = BlendOverColor(surface, GetAccentFromPalette(12), dark ? 0.6f : 0.4f);
+    *text = WinUI::FlattenOver(WinUI::TextFillColorPrimary(dark), *bk);
+    return true;
+}
+
 BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
     const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx)
 {
+    COLORREF listBk, listText;
+    if (ListBoxSelectedItemColors(hdc, &listBk, &listText)) {
+        const COLORREF previousBk = SetBkColor(hdc, listBk);
+        const COLORREF previousText = SetTextColor(hdc, listText);
+        const BOOL result = ExtTextOutW_hook_impl(
+            hdc, x, y, options, lprect, lpString, c, lpDx);
+        SetTextColor(hdc, previousText);
+        SetBkColor(hdc, previousBk);
+        return result;
+    }
     // The classic Open/Save list's sorted column below its rows (see
     // FillRect_hook).
     if (t_classicContentPaint > 0 && c == 0 && (options & ETO_OPAQUE) && hdc &&
@@ -54213,12 +54183,10 @@ HRESULT WINAPI GetThemeColor_hook(HTHEME hTheme, int iPartId, int iStateId,
         // above), since GetThemeColor_orig fails outright for this part.
         // Toolbar text → white (breadcrumb dropdowns, ViewControlClass
         // buttons, classic dialog "Organize"/"New Folder" split buttons).
-        // Luma threshold instead of an exact RGB(0,0,0) match: this
-        // experiment's shrunk kDarkSysColorElems no longer forces the
-        // underlying system-color-mapped theme property to pure black the
-        // way the old 30-entry array incidentally did, so the live raw
-        // value can be some other dark shade (e.g. a dark blue) that the
-        // exact-match check would silently stop catching.
+        // Luma threshold instead of an exact RGB(0,0,0) match: the session
+        // table keeps its native colors, so the underlying
+        // system-color-mapped theme property isn't forced to pure black and
+        // the raw value can be some other dark shade (e.g. a dark blue).
         if (cls == L"Toolbar" || cls.find(L"Toolbar") != std::wstring::npos) {
             int luma = (GetRValue(*pColor) * 54 + GetGValue(*pColor) * 183 +
                         GetBValue(*pColor) * 19) >> 8;
@@ -54643,86 +54611,17 @@ HRESULT WINAPI GetThemeMargins_hook(HTHEME hTheme, HDC hdc, int iPartId,
 }
 
 // ============================================================================
-// Dark mode — SetSysColors approach
+// Dark mode — session color table
 // ============================================================================
-// Shrunk from the original 30-element palette down to only 3 indices, now
-// that GetSysColor_hook/GetSysColorBrush_hook/GetThemeColor_hook/
-// DrawThemeBackground(Ex)_hook/the WM_CTLCOLOR* interception in
-// SendMessageW_hook already cover everything else in-process, independent
-// of the live table. Current entries and related decisions:
-//   - COLOR_HIGHLIGHT/COLOR_HOTLIGHT/COLOR_MENUHILIGHT: proven necessary —
-//     user32's own ListBox and ComboLBox (unthemed apps) read the selection
-//     color from the kernel-level table directly, bypassing every hook
-//     above: without these the selection is the default blue, not the
-//     accent (checked again 2026-11-14 with no session writes at all).
-//   - COLOR_WINDOW: EXPERIMENT (this branch, active), premise now stale:
-//     this was removed to test whether it's redundant once
-//     AllowDarkModeForWindowWithParentFallback (uxtheme ordinal 145) was
-//     wired in -- that API switches a control to native dark rendering via
-//     its own theme data instead of the raw sys-color table, which may
-//     already cover most of what this index used to be needed for. Ordinal
-//     145 itself has since been removed entirely (it turned out to cause
-//     the split-button text bug noted below, and -- separately -- was
-//     apparently absent on every Windows build this experiment was actually
-//     tested against, only starting to resolve non-null after a later
-//     Windows update, so none of that testing exercised the code path this
-//     experiment's premise assumed). Whether COLOR_WINDOW is safe to leave
-//     out is therefore still an open question, not a settled result of this
-//     experiment -- revisit before trusting it further. See
-//     ColorWindowTestHarness.cpp: a standalone Win32 app with every common
-//     COLOR_WINDOW-backed control (Edit, ListBox, ComboBox, ListView,
-//     TreeView, DateTimePicker, MonthCalendar), used to check live which
-//     of them still go white without this index so each can be painted
-//     manually instead of leaning on the blunt session-global table. Tried
-//     removing it twice before this, backed by a WM_ERASEBKGND interception
-//     in SendMessageW_hook that recognizes both the (HBRUSH)(COLOR_WINDOW+1)
-//     class-registration placeholder AND the real live
-//     GetSysColorBrush(COLOR_WINDOW) handle -- both attempts still left
-//     several general window backgrounds white. Real-world
-//     precedent (the "Fix white flashes in explorer" Windhawk mod, which
-//     hooks GetSysColorBrush for exactly this color) shows the standard
-//     technique is hooking the exported color APIs, same as this mod
-//     already does -- and that still isn't enough here, meaning
-//     DefWindowProc's WM_ERASEBKGND default handling resolves COLOR_WINDOW
-//     through a path that bypasses every in-process hook surface, not just
-//     the class-brush cases the interception can see. The only
-//     more-thorough alternative (a global WH_CALLWNDPROC hook, or
-//     subclassing every window created in every injected process) is a much
-//     larger, riskier surface than keeping one more index in a SetSysColors
-//     call this mod already has to make for the other indices -- not a
-//     good trade if this experiment doesn't pan out; expect this index to
-//     go back in once retested with a build where ordinal 145 actually
-//     resolved (see the open question above). The
-//     WM_ERASEBKGND interception stays regardless.
-//   - COLOR_MENU / COLOR_MENUTEXT are no longer written: they were kept
-//     for a flash of the kernel's menu color before this mod's own menu
-//     paint, which no longer shows (checked live 2026-11-14), and they made
-//     uninjected processes' classic menus dark.
-//   - COLOR_BTNFACE / COLOR_BTNTEXT are no longer written either: the default
-//     WM_CTLCOLOR* answers and the (HBRUSH)(COLOR_BTNFACE+1) class-brush
-//     erase, which read the table directly, are translated in-process in
-//     user32's RealDefWindowProcWorker (see its hook), so excluded and
-//     uninjected processes keep the native window and button colors.
-// Every other former entry (the rest of the text-color family, the
-// caption/3D-bevel/scrollbar-track family, etc.) is deliberately NOT sent
-// to SetSysColors here.
-//
-// Note: a classic Toolbar "Organize"/"New Folder" split-button's text once
-// rendered a fixed dark blue here -- turned out unrelated to this array
-// (confirmed by restoring the full 30-entry version and seeing the bug
-// persist). Real cause was AllowDarkModeForWindowWithParentFallback
-// (uxtheme ordinal 145); fixed by removing that API from the mod entirely
-// after it turned out to cause this and other dark-mode regressions once
-// a Windows update made it actually resolve (see the COLOR_WINDOW entry
-// above for the same discovery applied to that experiment).
-static constexpr int kDarkSysColorCount = 3;
-static const INT kDarkSysColorElems[kDarkSysColorCount] = {
-    COLOR_HIGHLIGHT,    // selection/hover bg — accent
-    COLOR_HOTLIGHT,     // hyperlinks, hot-tracking — accent
-    COLOR_MENUHILIGHT,  // menu item hover — accent
-};
-// Older releases wrote this complete legacy palette. The extra entries are
-// consulted only to repair values that still match those releases exactly.
+// The dark mode writes nothing to the session table. The GetSysColor /
+// GetSysColorBrush / GetThemeColor / DrawThemeBackground(Ex) hooks, the
+// WM_CTLCOLOR* handling in SendMessageW_hook and the RealDefWindowProcWorker
+// hook answer every color in process; user32's ListBox and ComboLBox
+// selection and SysLink take the accent through them as well. Processes the
+// mod doesn't run in, and excluded ones, keep the native table.
+
+// 1.0.4 and older wrote this complete palette; it is consulted only to repair
+// values that still match those releases exactly.
 static constexpr int kLegacyDarkSysColorCount = 30;
 static const INT kLegacyDarkSysColorElems[kLegacyDarkSysColorCount] = {
     COLOR_SCROLLBAR,
@@ -54756,165 +54655,6 @@ static const INT kLegacyDarkSysColorElems[kLegacyDarkSysColorCount] = {
     COLOR_MENUHILIGHT,
     COLOR_MENUBAR,
 };
-// SetSysColors changes one session-wide table. A named mutex and process
-// list ensure only the final participating process restores the trusted
-// baseline; exited processes are pruned so abnormal exits cannot pin the
-// palette. Each entry carries the process creation time, so a PID reused by
-// an unrelated process doesn't count as a participant.
-struct DarkSysColorsProcess {
-    DWORD pid;
-    FILETIME created;
-};
-struct SharedDarkSysColorsState {
-    static constexpr int kMaxTrackedProcesses = 64;
-    LONG originalSaved;
-    COLORREF originalCols[kDarkSysColorCount];
-    DarkSysColorsProcess active[kMaxTrackedProcesses];
-};
-// Named v3: the palette (and so originalCols) is shorter than v2's.
-static constexpr wchar_t kDarkSysColorsMutexName[] =
-    L"Local\\Win32UIModernizer.DarkSysColorsMutex3";
-static constexpr wchar_t kDarkSysColorsMapName[] =
-    L"Local\\Win32UIModernizer.DarkSysColorsShared3";
-static HANDLE g_darkSysColsMutex = nullptr;
-static HANDLE g_darkSysColsMap = nullptr;
-// A tagged value distinguishes a trusted SysMetrics baseline from snapshots
-// written by older builds while keeping the shared mapping layout compatible.
-static constexpr LONG kDarkSysColorsSysMetricsBaseline = 0x574D5301;
-
-// Creation time of a live process, or false once it has exited or can't be
-// opened. PROCESS_QUERY_LIMITED_INFORMATION is granted across integrity
-// levels, so an elevated Explorer peer is still checkable from a normal one.
-static bool DarkSysColsProcessCreationTime(DWORD pid, FILETIME* created)
-{
-    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!h)
-        return false;
-    FILETIME exited, kernel, user;
-    DWORD exitCode = 0;
-    const bool alive =
-        GetProcessTimes(h, created, &exited, &kernel, &user) &&
-        GetExitCodeProcess(h, &exitCode) && exitCode == STILL_ACTIVE;
-    CloseHandle(h);
-    return alive;
-}
-
-// Drops entries whose process has exited, or whose PID now belongs to a
-// different process, and returns how many remain.
-static int DarkSysColsPruneAndCountLocked(SharedDarkSysColorsState* shared)
-{
-    int count = 0;
-    for (DarkSysColorsProcess& entry : shared->active) {
-        if (!entry.pid)
-            continue;
-        FILETIME created = {};
-        if (DarkSysColsProcessCreationTime(entry.pid, &created) &&
-            CompareFileTime(&created, &entry.created) == 0) {
-            count++;
-        } else {
-            entry = {};
-        }
-    }
-    return count;
-}
-
-// Acquires the cross-process lock and maps the shared section. Returns
-// false (nothing locked) if the kernel objects were never created --
-// Wh_ModInit failure, a sandboxed/AppContainer host, etc. -- or the mutex
-// wait times out; callers use only an independently validated SysMetrics
-// baseline. WAIT_ABANDONED (a previous
-// owner died while holding it) is treated as a normal acquire -- the
-// critical sections below are a few plain assignments, nothing that can be
-// left half-done in a way that corrupts a later reader.
-static bool DarkSysColsLockShared(SharedDarkSysColorsState** outShared)
-{
-    *outShared = nullptr;
-    if (!g_darkSysColsMutex || !g_darkSysColsMap)
-        return false;
-    DWORD wait = WaitForSingleObject(g_darkSysColsMutex, 2000);
-    if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED)
-        return false;
-    SharedDarkSysColorsState* shared = (SharedDarkSysColorsState*)MapViewOfFile(
-        g_darkSysColsMap, FILE_MAP_WRITE, 0, 0,
-        sizeof(SharedDarkSysColorsState));
-    if (!shared) {
-        ReleaseMutex(g_darkSysColsMutex);
-        return false;
-    }
-    *outShared = shared;
-    return true;
-}
-
-static void DarkSysColsUnlockShared(SharedDarkSysColorsState* shared)
-{
-    if (shared) UnmapViewOfFile(shared);
-    ReleaseMutex(g_darkSysColsMutex);
-}
-
-// The current user and SYSTEM, full access, with a medium integrity label
-// (see Wh_ModInit). LocalFree the result.
-static PSECURITY_DESCRIPTOR DarkSysColsCreateSecurityDescriptor()
-{
-    HANDLE token = nullptr;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
-        return nullptr;
-    DWORD size = 0;
-    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
-    std::vector<BYTE> buffer(size);
-    LPWSTR userSid = nullptr;
-    if (size && GetTokenInformation(token, TokenUser, buffer.data(), size, &size)) {
-        ConvertSidToStringSidW(
-            reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &userSid);
-    }
-    CloseHandle(token);
-    if (!userSid)
-        return nullptr;
-
-    const std::wstring sddl = std::wstring(L"D:P(A;;GA;;;") + userSid +
-        L")(A;;GA;;;SY)S:(ML;;NW;;;ME)";
-    LocalFree(userSid);
-    PSECURITY_DESCRIPTOR descriptor = nullptr;
-    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            sddl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) {
-        return nullptr;
-    }
-    return descriptor;
-}
-
-static bool DarkSysColsTrackCurrentProcessLocked(
-    SharedDarkSysColorsState* shared)
-{
-    const DWORD pid = GetCurrentProcessId();
-    for (const DarkSysColorsProcess& entry : shared->active) {
-        if (entry.pid == pid)
-            return true;
-    }
-    FILETIME created, exited, kernel, user;
-    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user))
-        return false;
-    for (DarkSysColorsProcess& entry : shared->active) {
-        if (!entry.pid) {
-            entry = { pid, created };
-            return true;
-        }
-    }
-    return false;
-}
-
-static void DarkSysColsUntrackCurrentProcessLocked(
-    SharedDarkSysColorsState* shared)
-{
-    const DWORD pid = GetCurrentProcessId();
-    for (DarkSysColorsProcess& entry : shared->active) {
-        if (entry.pid == pid) {
-            entry = {};
-            return;
-        }
-    }
-}
-
-static COLORREF g_origDarkSysCols[kDarkSysColorCount] = {};
-static bool g_darkSysColsSaved = false;
 
 static bool QueryThemeSysMetricsColors(
     COLORREF (&colors)[kLegacyDarkSysColorCount])
@@ -54939,78 +54679,10 @@ static bool QueryThemeSysMetricsColors(
     return valid;
 }
 
-static COLORREF ThemeSysMetricsColorFor(
-    const COLORREF (&colors)[kLegacyDarkSysColorCount], int element)
-{
-    for (int i = 0; i < kLegacyDarkSysColorCount; ++i) {
-        if (kLegacyDarkSysColorElems[i] == element)
-            return colors[i];
-    }
-    return CLR_INVALID;
-}
-
-static void CopyCurrentDarkSysColorsFromThemeMetrics(
-    const COLORREF (&colors)[kLegacyDarkSysColorCount],
-    COLORREF (&current)[kDarkSysColorCount])
-{
-    for (int i = 0; i < kDarkSysColorCount; ++i)
-        current[i] = ThemeSysMetricsColorFor(colors, kDarkSysColorElems[i]);
-}
-
-// The session table as it would be without this mod: the entries the dark
-// palette writes answer the theme's own colors (read once per theme change,
-// the Windows defaults when no theme answers), every other index the live
-// table. Excluded processes and Qt keep the native look with these.
-static SRWLOCK g_nativeSysColorsLock = SRWLOCK_INIT;
-static bool g_nativeSysColorsValid = false;
-static COLORREF g_nativeSysColors[kDarkSysColorCount] = {};
-
-static void NativeSysColorsInvalidate()
-{
-    AcquireSRWLockExclusive(&g_nativeSysColorsLock);
-    g_nativeSysColorsValid = false;
-    ReleaseSRWLockExclusive(&g_nativeSysColorsLock);
-}
-
+// The session table's own color: the mod never writes it.
 static COLORREF NativeSysColor(int nIndex)
 {
-    int slot = -1;
-    for (int i = 0; i < kDarkSysColorCount; ++i) {
-        if (kDarkSysColorElems[i] == nIndex)
-            slot = i;
-    }
-    if (slot < 0)
-        return GetSysColor_orig ? GetSysColor_orig(nIndex) : GetDefaultLightSysColor(nIndex);
-
-    AcquireSRWLockShared(&g_nativeSysColorsLock);
-    const bool valid = g_nativeSysColorsValid;
-    const COLORREF cached = g_nativeSysColors[slot];
-    ReleaseSRWLockShared(&g_nativeSysColorsLock);
-    if (valid)
-        return cached;
-
-    COLORREF cols[kDarkSysColorCount];
-    COLORREF themeColors[kLegacyDarkSysColorCount];
-    if (QueryThemeSysMetricsColors(themeColors)) {
-        CopyCurrentDarkSysColorsFromThemeMetrics(themeColors, cols);
-    } else {
-        for (int i = 0; i < kDarkSysColorCount; ++i)
-            cols[i] = GetDefaultLightSysColor(kDarkSysColorElems[i]);
-    }
-    AcquireSRWLockExclusive(&g_nativeSysColorsLock);
-    memcpy(g_nativeSysColors, cols, sizeof(cols));
-    g_nativeSysColorsValid = true;
-    ReleaseSRWLockExclusive(&g_nativeSysColorsLock);
-    return cols[slot];
-}
-
-static bool IsCurrentDarkSysColorElement(int element)
-{
-    for (int current : kDarkSysColorElems) {
-        if (current == element)
-            return true;
-    }
-    return false;
+    return GetSysColor_orig ? GetSysColor_orig(nIndex) : GetDefaultLightSysColor(nIndex);
 }
 
 // The dark base older releases wrote, before Win32MainDark became
@@ -55079,169 +54751,20 @@ static bool IsLegacyModernizerDarkPalette()
         IsLegacyModernizerDarkSysColor(COLOR_MENUTEXT, GetSysColor_orig(COLOR_MENUTEXT));
 }
 
-static void ReadLiveSysColors(
-    COLORREF (&colors)[kLegacyDarkSysColorCount])
-{
-    for (int i = 0; i < kLegacyDarkSysColorCount; ++i)
-        colors[i] = GetSysColor_orig(kLegacyDarkSysColorElems[i]);
-}
-
-static bool RestoreThemeSysMetricsColors(
-    const COLORREF (&themeColors)[kLegacyDarkSysColorCount],
-    const COLORREF (&liveColors)[kLegacyDarkSysColorCount])
-{
-    if (!GetSysColor_orig)
-        return false;
-
-    INT restoreElems[kLegacyDarkSysColorCount];
-    COLORREF restoreColors[kLegacyDarkSysColorCount];
-    int restoreCount = 0;
-    const bool legacyPalette = IsLegacyModernizerDarkPalette();
-    for (int i = 0; i < kLegacyDarkSysColorCount; ++i) {
-        const int element = kLegacyDarkSysColorElems[i];
-        if (liveColors[i] == themeColors[i] ||
-            (!IsCurrentDarkSysColorElement(element) &&
-             !(legacyPalette && IsLegacyModernizerDarkSysColor(element, liveColors[i])))) {
-            continue;
-        }
-        restoreElems[restoreCount] = element;
-        restoreColors[restoreCount] = themeColors[i];
-        ++restoreCount;
-    }
-
-    if (!restoreCount)
-        return true;
-    if (!SetSysColors(restoreCount, restoreElems, restoreColors)) {
-        Wh_Log(L"SetSysColors SysMetrics restore failed: %u",
-               GetLastError());
-        return false;
-    }
-    return true;
-}
-
-static COLORREF GetRestorableSysColor(int index);
-
-static COLORREF AccentBaselineSysColor(int index)
-{
-    COLORREF themeColors[kLegacyDarkSysColorCount];
-    if (QueryThemeSysMetricsColors(themeColors)) {
-        const COLORREF color = ThemeSysMetricsColorFor(themeColors, index);
-        if (color != CLR_INVALID)
-            return color;
-    }
-    return GetRestorableSysColor(index);
-}
-
-static COLORREF GetRestorableSysColor(int index)
-{
-    if (g_darkSysColsSaved) {
-        for (int i = 0; i < kDarkSysColorCount; ++i) {
-            if (kDarkSysColorElems[i] == index)
-                return g_origDarkSysCols[i];
-        }
-    }
-    return GetSysColor_orig ? GetSysColor_orig(index) : GetSysColor(index);
-}
-
-// The dark palette's values, in kDarkSysColorElems order.
-static void DarkSysColorTargets(COLORREF (&cols)[kDarkSysColorCount])
-{
-    const COLORREF accent = GetSystemAccentColor();
-    cols[0] = accent;                             // COLOR_HIGHLIGHT    selection/hover bg
-    cols[1] = accent;                             // COLOR_HOTLIGHT     hyperlinks
-    cols[2] = accent;                             // COLOR_MENUHILIGHT  menu item hover
-}
-
-static void ApplyDarkSysColors()
-{
-    // Explorer owns the session-wide table. Other processes receive these
-    // colors globally and keep only their local theme/paint hooks active.
-    if (!IsCurrentProcessExplorer())
-        return;
-    // Never over a contrast theme's colors, whatever order the toggle's
-    // WM_SYSCOLORCHANGE and WM_SETTINGCHANGE arrive in.
-    if (SysHighContrastEnabled())
-        return;
-
-    // The baseline must come from a real theme handle; a null handle would
-    // fall back to the live system-color table that this mod changes.
-    if (!GetSysColor_orig)
-        return;
-
-    COLORREF darkCols[kDarkSysColorCount];
-    DarkSysColorTargets(darkCols);
-
-    // Register this process only after a trusted SysMetrics baseline exists.
-    // The tagged shared value also upgrades a mapping left by an older build.
-    if (!g_darkSysColsSaved) {
-        COLORREF freshThemeColors[kLegacyDarkSysColorCount];
-        const bool freshThemeMetrics =
-            QueryThemeSysMetricsColors(freshThemeColors);
-        SharedDarkSysColorsState* shared = nullptr;
-        if (DarkSysColsLockShared(&shared)) {
-            DarkSysColsPruneAndCountLocked(shared);
-            if (freshThemeMetrics) {
-                CopyCurrentDarkSysColorsFromThemeMetrics(
-                    freshThemeColors, shared->originalCols);
-                shared->originalSaved = kDarkSysColorsSysMetricsBaseline;
-            } else if (shared->originalSaved !=
-                       kDarkSysColorsSysMetricsBaseline) {
-                DarkSysColsUnlockShared(shared);
-                Wh_Log(L"SetSysColors dark palette skipped: no trusted baseline");
-                return;
-            }
-            memcpy(g_origDarkSysCols, shared->originalCols, sizeof(g_origDarkSysCols));
-            if (!DarkSysColsTrackCurrentProcessLocked(shared)) {
-                DarkSysColsUnlockShared(shared);
-                Wh_Log(L"SetSysColors dark palette skipped: tracking table full");
-                return;
-            }
-            DarkSysColsUnlockShared(shared);
-        } else {
-            // Without shared coordination, apply only when this process has
-            // independently obtained a trusted SysMetrics baseline.
-            if (!freshThemeMetrics) {
-                Wh_Log(L"SetSysColors dark palette skipped: no trusted baseline");
-                return;
-            }
-            CopyCurrentDarkSysColorsFromThemeMetrics(
-                freshThemeColors, g_origDarkSysCols);
-        }
-        g_darkSysColsSaved = true;
-    }
-
-    // Only the entries that differ are written: SetSysColors broadcasts
-    // WM_SYSCOLORCHANGE, which redraws every top-level window. Read through
-    // GetSysColor_orig, the real session table.
-    INT staleElems[kLegacyDarkSysColorCount + kDarkSysColorCount];
-    COLORREF staleCols[kLegacyDarkSysColorCount + kDarkSysColorCount];
-    int stale = 0;
-    for (int i = 0; i < kDarkSysColorCount; ++i) {
-        if (GetSysColor_orig(kDarkSysColorElems[i]) != darkCols[i]) {
-            staleElems[stale] = kDarkSysColorElems[i];
-            staleCols[stale] = darkCols[i];
-            ++stale;
-        }
-    }
-    if (stale && !SetSysColors(stale, staleElems, staleCols))
-        Wh_Log(L"SetSysColors dark palette apply failed: %u", GetLastError());
-}
-
 // 1.0.4 and older wrote their whole dark palette into the session table,
-// where it can outlive the mod (Fast Startup, Control Panel\Colors). The
-// first time Explorer loads this version, with or without the dark mode, a
-// leftover palette (IsLegacyModernizerDarkPalette) goes back to the theme's
-// colors. Never again after that, so colors set later stay as they are.
-static void RepairLegacyDarkSysColorsOnce()
+// where it can outlive the mod (Fast Startup, Control Panel\Colors) and come
+// back at a later sign-in. Whenever Explorer loads the mod, with or without
+// the dark mode, a leftover palette (IsLegacyModernizerDarkPalette, the whole
+// signature, never a single matching color) goes back to the theme's colors.
+// Checked per session rather than once per machine, since every user of the
+// PC shares the mod's storage.
+static void RepairLegacyDarkSysColors()
 {
     if (!IsCurrentProcessExplorer() || !GetSysColor_orig || SysHighContrastEnabled() ||
-        Wh_GetIntValue(L"legacySysColorsRepaired", 0))
+        !IsLegacyModernizerDarkPalette())
         return;
     COLORREF themeColors[kLegacyDarkSysColorCount];
     if (!QueryThemeSysMetricsColors(themeColors))
-        return; // retried at the next load
-    Wh_SetIntValue(L"legacySysColorsRepaired", 1);
-    if (!IsLegacyModernizerDarkPalette())
         return;
     INT elems[kLegacyDarkSysColorCount];
     COLORREF cols[kLegacyDarkSysColorCount];
@@ -55249,7 +54772,7 @@ static void RepairLegacyDarkSysColorsOnce()
     for (int i = 0; i < kLegacyDarkSysColorCount; ++i) {
         const int element = kLegacyDarkSysColorElems[i];
         const COLORREF live = GetSysColor_orig(element);
-        if (!IsCurrentDarkSysColorElement(element) && live != themeColors[i] &&
+        if (live != themeColors[i] &&
             IsLegacyModernizerDarkSysColor(element, live)) {
             elems[count] = element;
             cols[count] = themeColors[i];
@@ -55258,131 +54781,6 @@ static void RepairLegacyDarkSysColorsOnce()
     }
     if (count && !SetSysColors(count, elems, cols))
         Wh_Log(L"SetSysColors legacy palette repair failed: %u", GetLastError());
-}
-
-// LogonUI resets part of the session table to default colors whenever it
-// initializes (logoncontroller!CUserColorData::ApplyColorsToSystem). It runs
-// on the Winlogon desktop, so the WM_SYSCOLORCHANGE it broadcasts never
-// reaches Explorer's windows. When the session comes back, Explorer rewrites
-// the entries it owns that differ, in one SetSysColors call so everything
-// repaints once.
-static void ReassertSessionSysColors()
-{
-    if (!IsCurrentProcessExplorer() || !GetSysColor_orig ||
-        SysHighContrastEnabled()) {
-        return;
-    }
-
-    INT elems[kDarkSysColorCount + 4];
-    COLORREF cols[kDarkSysColorCount + 4];
-    int count = 0;
-    // A later group overrides an entry an earlier one set, as in Wh_ModUninit.
-    auto put = [&](INT element, COLORREF color) {
-        for (int i = 0; i < count; ++i) {
-            if (elems[i] == element) {
-                cols[i] = color;
-                return;
-            }
-        }
-        elems[count] = element;
-        cols[count] = color;
-        ++count;
-    };
-
-    const COLORREF accent = GetSystemAccentColor();
-    if (g_settings.AccentMarquee && !g_settings.AccentColorize &&
-        g_hotlightSaved) {
-        put(COLOR_HOTLIGHT, accent);
-        put(COLOR_HIGHLIGHT, accent);
-    }
-    if (IsCustomDarkModeAllowed() && g_darkSysColsSaved) {
-        COLORREF darkCols[kDarkSysColorCount];
-        DarkSysColorTargets(darkCols);
-        for (int i = 0; i < kDarkSysColorCount; ++i)
-            put(kDarkSysColorElems[i], darkCols[i]);
-    }
-
-    int stale = 0;
-    for (int i = 0; i < count; ++i) {
-        if (GetSysColor_orig(elems[i]) != cols[i]) {
-            elems[stale] = elems[i];
-            cols[stale] = cols[i];
-            ++stale;
-        }
-    }
-    if (stale && !SetSysColors(stale, elems, cols))
-        Wh_Log(L"SetSysColors session reassert failed: %u", GetLastError());
-}
-
-static void RestoreDarkSysColors()
-{
-    if (!IsCurrentProcessExplorer() || !g_darkSysColsSaved)
-        return;
-
-    COLORREF freshThemeColors[kLegacyDarkSysColorCount];
-    const bool freshThemeMetrics =
-        QueryThemeSysMetricsColors(freshThemeColors);
-    bool releaseComplete = false;
-
-    // Only the last tracked participant restores the session-wide table.
-    SharedDarkSysColorsState* shared = nullptr;
-    if (DarkSysColsLockShared(&shared)) {
-        DarkSysColsUntrackCurrentProcessLocked(shared);
-        int remaining = DarkSysColsPruneAndCountLocked(shared);
-        if (remaining <= 0) {
-            bool restored = false;
-            // A contrast theme has already written its own colors.
-            if (SysHighContrastEnabled()) {
-                restored = true;
-            } else if (freshThemeMetrics) {
-                COLORREF liveColors[kLegacyDarkSysColorCount];
-                ReadLiveSysColors(liveColors);
-                restored = RestoreThemeSysMetricsColors(
-                    freshThemeColors, liveColors);
-            } else if (shared->originalSaved ==
-                       kDarkSysColorsSysMetricsBaseline) {
-                restored = !!SetSysColors(
-                    kDarkSysColorCount, kDarkSysColorElems,
-                    shared->originalCols);
-                if (!restored) {
-                    Wh_Log(L"SetSysColors shared baseline restore failed: %u",
-                           GetLastError());
-                }
-            } else {
-                Wh_Log(L"SetSysColors restore skipped: no trusted baseline");
-            }
-            if (restored) {
-                shared->originalSaved = FALSE;
-                releaseComplete = true;
-            } else if (!DarkSysColsTrackCurrentProcessLocked(shared)) {
-                Wh_Log(L"SetSysColors restore retry tracking failed: table full");
-            }
-        } else {
-            releaseComplete = true;
-        }
-        // else: other processes still count on dark colors staying applied
-        // -- leave the live system table alone.
-        DarkSysColsUnlockShared(shared);
-    } else {
-        // A contrast theme has already written its own colors.
-        if (SysHighContrastEnabled()) {
-            releaseComplete = true;
-        } else if (freshThemeMetrics) {
-            COLORREF liveColors[kLegacyDarkSysColorCount];
-            ReadLiveSysColors(liveColors);
-            releaseComplete = RestoreThemeSysMetricsColors(
-                freshThemeColors, liveColors);
-        } else {
-            releaseComplete = !!SetSysColors(
-                kDarkSysColorCount, kDarkSysColorElems, g_origDarkSysCols);
-            if (!releaseComplete) {
-                Wh_Log(L"SetSysColors local baseline restore failed: %u",
-                       GetLastError());
-            }
-        }
-    }
-    if (releaseComplete)
-        g_darkSysColsSaved = false;
 }
 
 static constexpr UINT_PTR kPropertyDialogSubclassId  = 0xDE02;
@@ -56014,7 +55412,7 @@ static LRESULT CALLBACK PropertyDialogSubclassProc(
         return 0;
     }
 
-    // Tab selection change: SetSysColors handles colors for new controls
+    // Tab selection change: the hooks color the new page's controls
     case WM_NOTIFY: {
         const NMHDR* nm = reinterpret_cast<const NMHDR*>(lp);
         if (!nm) break;
@@ -60686,7 +60084,7 @@ HWND WINAPI NtUserCreateWindowEx_hook(DWORD dwExStyle, VOID* pClassName, LPCWSTR
     }
 
     // Dark mode: DWM dark title bar for ALL top-level windows.
-    // SetSysColors handles control colors; DWM handles title bar + border.
+    // The hooks handle control colors; DWM handles title bar + border.
     if (IsCustomDarkModeAllowed()) {
         // Top-level windows: dark title bar + border + AllowDark.
         // A top-level window is any window WITHOUT WS_CHILD. This includes:
@@ -78927,32 +78325,6 @@ BOOL Wh_ModInit()
         SysHighContrastEnabled(),
         std::memory_order_release);
 
-    // Only Explorer instances coordinate the session-wide color table. This
-    // keeps restricted/AppContainer hosts out of the final restore path.
-    //
-    // A normal Explorer and one relaunched as administrator share these
-    // objects, so the descriptor grants the current user (both instances run
-    // as that user) and SYSTEM, with an explicit medium integrity label:
-    // without it, objects an elevated instance created first would be out of
-    // the normal one's reach under MIC's no-write-up rule. Other users and
-    // sandboxed processes get no access, so nothing else can hold the mutex
-    // or write into the table.
-    if (IsCurrentProcessExplorer()) {
-        PSECURITY_DESCRIPTOR darkSysColsSd = DarkSysColsCreateSecurityDescriptor();
-        SECURITY_ATTRIBUTES darkSysColsSa = { sizeof(darkSysColsSa), darkSysColsSd, FALSE };
-        if (darkSysColsSd) {
-            g_darkSysColsMutex =
-                CreateMutexW(&darkSysColsSa, FALSE, kDarkSysColorsMutexName);
-            g_darkSysColsMap = CreateFileMappingW(
-                INVALID_HANDLE_VALUE, &darkSysColsSa, PAGE_READWRITE, 0,
-                sizeof(SharedDarkSysColorsState), kDarkSysColorsMapName);
-            LocalFree(darkSysColsSd);
-        }
-        if (!g_darkSysColsMutex || !g_darkSysColsMap)
-            Wh_Log(L"Dark sys-colors Explorer coordination unavailable, "
-                   L"falling back to the local SysMetrics baseline");
-    }
-
     // Detect glyph font (Segoe Fluent Icons on Win11, MDL2 Assets on Win10)
     if (g_settings.GlyphIcons || g_settings.FluentPinIcon ||
         g_settings.RoundedButtons ||
@@ -79376,7 +78748,6 @@ BOOL Wh_ModInit()
 
     if (IsCurrentProcessExplorer())
     {
-        ApplyAccentMarquee();
         // Pill animation thread is started lazily on first real animation
         // (see the PillEnsureThreadStarted() call site near the pill
         // transition setup) -- that already covers every process with a
@@ -79385,15 +78756,11 @@ BOOL Wh_ModInit()
         // NavPanePill off.
     }
 
-    RepairLegacyDarkSysColorsOnce();
+    RepairLegacyDarkSysColors();
 
-    // Dark-mode hooks run in every eligible process; only Explorer owns the
-    // session-wide SetSysColors call inside ApplyDarkSysColors.
     if (ShouldCustomDarkModeBeActive()) {
         RecomputeCustomDarkModeActive();
         if (IsCustomDarkModeAllowed()) {
-            ApplyDarkSysColors();
-
         // Process-wide dark mode for scrollbars, menus, common controls.
         if (g_setAppMode) {
             g_setAppMode(IsCurrentProcessExplorer() ? 1 : 2);
@@ -79629,22 +78996,8 @@ void Wh_ModUninit()
     ChevronAnimRemoveAll();
     ListSelectFadeCleanup();
 
-    // Restore system colors: the accent entries first, so the dark palette
-    // restore that follows has the last word on the entries both write.
-    if (IsCurrentProcessExplorer())
-    {
-        if (g_hotlightSaved) {
-            INT      elems[2] = { COLOR_HOTLIGHT, COLOR_HIGHLIGHT };
-            COLORREF cols[2]  = { g_origHotlight, g_origHighlight };
-            SetSysColors(2, elems, cols);
-            g_hotlightSaved = false;
-        }
-    }
-    RestoreDarkSysColors();
-    if (g_darkSysColsMap) { CloseHandle(g_darkSysColsMap); g_darkSysColsMap = nullptr; }
-    if (g_darkSysColsMutex) { CloseHandle(g_darkSysColsMutex); g_darkSysColsMutex = nullptr; }
-    // Revert the uxtheme app-mode preference too -- RestoreDarkSysColors only
-    // reverts the color table, so without this a long-lived host process
+    // Revert the uxtheme app-mode preference: without this a long-lived host
+    // process
     // (e.g. Explorer) keeps creating new standard controls in dark mode until
     // it restarts. Guarded on g_darkModeActive so we don't clobber another
     // dark-mode mod's own preference in a process where we never set it.
@@ -79876,8 +79229,6 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload)
     StatusWidth::SettingsChanged(oldSettings.StatusBarWidth);
     EmptyFolderState::SettingsChanged();
     ShellTextRasterConfigure();
-    if (!g_isXamlProcess && wasDarkModeActive && !nowDarkModeActive)
-        RestoreDarkSysColors();
     UpdateThemeColors();
 
     if (oldSettings.ModernShortcutOverlay !=
@@ -80005,14 +79356,8 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload)
             EnumWindows(DefViewBorderRemoveEnum, 0);
     }
 
-    // Dark system colors: setting is opt-in, system dark mode is the gate.
-    if (nowDarkModeActive) {
-        ApplyDarkSysColors();
-        if (!g_win32MainDarkBrush)
-            g_win32MainDarkBrush = CreateSolidBrush(Win32MainDark);
-    } else {
-        RestoreDarkSysColors();
-    }
+    if (nowDarkModeActive && !g_win32MainDarkBrush)
+        g_win32MainDarkBrush = CreateSolidBrush(Win32MainDark);
     if (darkPolicyChanged) {
         if (g_setAppMode) {
             if (nowDarkModeActive)
