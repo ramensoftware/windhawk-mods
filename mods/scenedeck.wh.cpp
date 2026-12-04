@@ -5,6 +5,7 @@
 // @version         1.0.0
 // @author          metanoid18
 // @github          https://github.com/Metanoid18
+// @license         MIT
 // @include         windhawk.exe
 // @compilerOptions -ld2d1 -ldwrite -ldwmapi -lole32 -luuid -lshell32 -luser32 -lgdi32 -ladvapi32 -lpsapi -lcomdlg32
 // ==/WindhawkMod==
@@ -13,60 +14,65 @@
 /*
 # SceneDeck
 
-SceneDeck provides a virtual desktop card deck and per-desktop workspace switcher for
-Windows 11. It runs as an isolated background tool process under Windhawk (`windhawk.exe`)
-rather than injecting into Explorer, and pairs virtual desktops with Lively Wallpaper setups,
-Rainmeter layouts, and widget accent colors.
+SceneDeck is a virtual desktop card deck for Windows 11. It can attach a Lively Wallpaper
+target, Rainmeter layout, or temporary Rainmeter color accent to each desktop. The mod runs
+in Windhawk's tool process (`windhawk.exe`), outside Explorer.
 
 ## Screenshot
 
-![SceneDeck overlay](https://raw.githubusercontent.com/Metanoid18/windhawk-mods/scenedeck-shots/screenshots/scenedeck.png)
+![SceneDeck virtual desktop deck](https://raw.githubusercontent.com/Metanoid18/windhawk-mods/scenedeck-shots/screenshots/scenedeck.png)
 
-## What it does
+## Using SceneDeck
 
-- Preset-first New Setup (`N` or `New Setup`): save reusable setups to `setups.ini`
-  without opening a new Windows virtual desktop first. Apply any preset to an existing
-  desktop via Edit Setup (`E`, `F2`, or right-click) or deploy it straight To New Desktop.
-- New Desktop card: sits at the right end of the deck when you want a fresh Windows
-  virtual desktop.
-- Lively and Rainmeter sync with self-contained imports: local videos and images picked
-  with Browse copy into Lively's library folder or SceneDeck's mod storage folder, so
-  moving or deleting files in Downloads does not break setups.
-- In-memory Rainmeter accents: applies per-desktop `[Variables]` and meter colors via
-  live Rainmeter bangs (`!SetVariable`, `!SetOption`, `!UpdateMeter`, `!Redraw`) without
-  overwriting your installed skin `.ini`/`.inc` files on disk.
-- Slideshow mode: rotate per-desktop wallpapers across your Lively Library or a chosen
-  local folder on a timer.
-- Cold-boot recovery: waits for Explorer virtual desktop COM, Lively Wallpaper, and
-  Rainmeter after startup before applying the active desktop's setup.
+- `Ctrl + Alt + Space` opens the deck. Select a desktop with the pointer or keyboard, or
+  use the final card to create a new desktop.
+- `N` creates a reusable setup without creating a desktop. Use `E`, `F2`, or a card's
+  context menu to edit a desktop and apply a saved setup.
+- Browse copies selected video and image files into Lively's library when Lively is
+  available. Static images can be kept in SceneDeck's Windhawk storage. Those copies keep
+  a setup working after the original file moves or is deleted.
+- Slideshow mode rotates through Lively's library or a selected folder.
+- Rainmeter accents use `!SetVariable`, `!SetOption`, `!UpdateMeter`, and `!Redraw` in
+  the running Rainmeter process. SceneDeck does not rewrite installed skin `.ini` or
+  `.inc` files.
 
-## Storage and unload behavior
+## Data and cleanup
 
-- Persistent data (`profiles.ini`, `setups.ini`, crash-recovery `session_state.ini`,
-  copied static wallpapers, and cached still frames) is stored in a per-Windows-user SID
-  subfolder inside Windhawk's mod storage (`Wh_GetModStoragePath`). If that subfolder cannot
-  be created, SceneDeck uses the mod storage root instead.
-- Creating a desktop Snapshot layout saves a user Rainmeter layout (`SD_<name>`) inside
-  Rainmeter's `Layouts` folder. Those user-requested captures persist after unload, while
-  SceneDeck's temporary restore layouts are removed after use.
-- Selecting animated/video media via Browse imports a copy into Lively's `Library\wallpapers`
-  folder (or mod storage if Lively is unavailable) so setups keep working, and those
-  imported entries remain in Lively's library after unload.
-- Disabling or unloading the mod reverts active Rainmeter in-memory accents, restores the
-  prior Rainmeter layout or Lively state captured before SceneDeck intervened, and
-  restores pre-override Windows per-desktop wallpapers when Rainmeter, Lively, and
-  Explorer virtual desktop COM are reachable (otherwise remaining state is kept in
-  `session_state.ini` for startup recovery). Auto-launched Lively or Rainmeter processes
-  stay running after unload.
+- Profiles, saved setups, recovery state, copied static images, and cached still frames
+  are stored in a per-user SID folder inside `Wh_GetModStoragePath`. SceneDeck falls back
+  to the mod-storage root if it cannot create that SID folder.
+- Saving a Rainmeter snapshot creates `SD_<name>` in Rainmeter's `Layouts` directory.
+  This is a user-requested capture and remains after SceneDeck is disabled. Temporary
+  `SD_Restore_<pid>_<n>` layouts are removed after a successful restore.
+- Browsing animated or video media imports a copy into Lively's `Library\wallpapers`
+  directory. Lively keeps those imported entries after SceneDeck is disabled.
+- SceneDeck records the Rainmeter layout, resolved Lively wallpaper, and Windows
+  per-desktop wallpaper before it changes them. On unload it restores that state when the
+  relevant service is available. If Explorer virtual desktop COM, Rainmeter, or Lively is
+  unavailable, `session_state.ini` keeps the recovery work for the next start.
+- Lively and Rainmeter processes started by SceneDeck continue running after unload.
 
-## Hotkey and conflict policy
+## Requirements and limits
 
-- Default binding is `Ctrl + Alt + Space`, and Windows `Win + Tab` Task View stays active.
-- Pick a different shortcut in Settings (`Alt+Shift+D`, `Ctrl+Alt+Space`, etc., or `none`
-  for tray-only mode).
-- Standard `RegisterHotKey` with no low-level hooks: if you set a shortcut already claimed
-  by Windows or another app, registration fails and that hotkey stays inactive instead of
-  overriding existing bindings. If hotkey registration fails, the tray icon stays available.
+- SceneDeck enables virtual desktop commands only on the Windows 11 virtual-desktop
+  interface layouts it recognizes: 22621/22631 with UBR 3085 or later, 26100, and 26200.
+  On another build, it leaves those commands disabled.
+- Virtual desktop COM, Rainmeter, and Lively are external processes. A desktop change can
+  pause while one of them starts, restarts, or stops responding. SceneDeck uses bounded waits
+  around external work. If a dependency is not ready, reopen the deck or switch again after it
+  has recovered.
+- SceneDeck can restore a Lively wallpaper only when it can locate the original package in the
+  current Lively library. If a package moves, a URL target changes, or Lively uses a
+  multi-monitor layout, verify the result in Lively after unloading the mod.
+- Video still-frame extraction and large media imports can take time. Imports run in the
+  background; a still frame may appear after the deck opens.
+
+## Hotkey
+
+The default binding is `Ctrl + Alt + Space`; Windows `Win + Tab` keeps its normal Task View
+behavior. Choose another binding in Settings, or set `none` for tray-only use. If Windows or
+another application already owns the selected shortcut, `RegisterHotKey` fails and SceneDeck
+leaves the shortcut inactive. The tray icon remains available.
 */
 // ==/WindhawkModReadme==
 
@@ -237,16 +243,6 @@ enum class WindowPreviewMode {
     InactiveCloakedStructural,
     ElevatedStructural
 };
-
-inline const wchar_t* PreviewModeToString(WindowPreviewMode m) {
-    switch (m) {
-        case WindowPreviewMode::LiveDwmEligible: return L"LIVE_DWM";
-        case WindowPreviewMode::MinimizedStructural: return L"MINIMIZED";
-        case WindowPreviewMode::InactiveCloakedStructural: return L"INACTIVE_CLOAKED";
-        case WindowPreviewMode::ElevatedStructural: return L"ELEVATED";
-    }
-    return L"UNKNOWN";
-}
 
 enum class WallpaperKind {
     Inherit = 0,
@@ -2083,6 +2079,31 @@ inline std::vector<RainmeterLayoutSectionState> ParseRainmeterLayoutSections(con
     return sections;
 }
 
+inline bool SameRainmeterSkinLayoutSections(
+    std::vector<RainmeterLayoutSectionState> a,
+    std::vector<RainmeterLayoutSectionState> b) {
+    const auto byName = [](const RainmeterLayoutSectionState& lhs,
+                           const RainmeterLayoutSectionState& rhs) {
+        return lhs.lowConfigName < rhs.lowConfigName;
+    };
+    std::sort(a.begin(), a.end(), byName);
+    std::sort(b.begin(), b.end(), byName);
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i) {
+        const auto& lhs = a[i];
+        const auto& rhs = b[i];
+        if (lhs.lowConfigName != rhs.lowConfigName ||
+            lhs.activeSlot != rhs.activeSlot ||
+            lhs.hasWindowX != rhs.hasWindowX || lhs.hasWindowY != rhs.hasWindowY ||
+            lhs.windowXIsInt != rhs.windowXIsInt || lhs.windowYIsInt != rhs.windowYIsInt ||
+            lhs.windowX != rhs.windowX || lhs.windowY != rhs.windowY ||
+            lhs.extraOptionsSig != rhs.extraOptionsSig) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // --- Minimal Safe JSON String Field Extractor (for LivelyInfo.json & WallpaperLayout.json) ---
 
 namespace json_detail {
@@ -2495,7 +2516,6 @@ struct SessionApplyState {
     bool wasLayoutOverridden = false;
     bool initialLivelyStateKnown = false;
     bool initialLivelyActive = false;
-    bool livelyLaunchedBySceneDeck = false;
     std::wstring initialLivelyTarget;
     std::vector<std::wstring> activeAccentConfigs;
     std::vector<std::pair<std::wstring, std::wstring>> originalWallpapers;
@@ -2517,7 +2537,6 @@ inline std::wstring SerializeSessionStateIni(const SessionApplyState& s) {
     ss << L"WasLayoutOverridden=" << (s.wasLayoutOverridden ? L"1" : L"0") << L"\n";
     ss << L"InitialLivelyStateKnown=" << (s.initialLivelyStateKnown ? L"1" : L"0") << L"\n";
     ss << L"InitialLivelyActive=" << (s.initialLivelyActive ? L"1" : L"0") << L"\n";
-    ss << L"LivelyLaunchedBySceneDeck=" << (s.livelyLaunchedBySceneDeck ? L"1" : L"0") << L"\n";
     ss << L"InitialLivelyTarget=" << EscapeIniValue(s.initialLivelyTarget) << L"\n";
     ss << L"AccentConfigCount=" << s.activeAccentConfigs.size() << L"\n";
     for (size_t i = 0; i < s.activeAccentConfigs.size(); ++i) {
@@ -2565,8 +2584,6 @@ inline SessionApplyState ParseSessionStateIni(const std::wstring& text) {
             s.initialLivelyStateKnown = (v == L"1" || ToLowerW(v) == L"true");
         } else if (k == L"InitialLivelyActive") {
             s.initialLivelyActive = (v == L"1" || ToLowerW(v) == L"true");
-        } else if (k == L"LivelyLaunchedBySceneDeck") {
-            s.livelyLaunchedBySceneDeck = (v == L"1" || ToLowerW(v) == L"true");
         } else if (k == L"InitialLivelyTarget") {
             s.initialLivelyTarget = v;
         } else if (k.rfind(L"AccentConfig.", 0) == 0 && !v.empty()) {
@@ -4464,65 +4481,11 @@ inline OsBuildDetails QueryOsBuildDetails() {
     return d;
 }
 
-struct MonitorDetails {
-    HMONITOR hmon = nullptr;
-    std::wstring deviceName;
-    RECT rcMonitor{};
-    RECT rcWork{};
-    bool isPrimary = false;
-    UINT dpiX = 96;
-    UINT dpiY = 96;
-    UINT scalePercent = 100;
-};
-
 namespace detail {
 
 using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
 
-struct MonitorEnumCtx {
-    std::vector<MonitorDetails>* out = nullptr;
-    GetDpiForMonitorFn getDpi = nullptr;
-};
-
-inline BOOL CALLBACK EnumMonitorDpiProc(HMONITOR hmon, HDC, LPRECT, LPARAM lp) {
-    auto* c = reinterpret_cast<MonitorEnumCtx*>(lp);
-    if (!c || !c->out) {
-        return FALSE;
-    }
-    MONITORINFOEXW mi{};
-    mi.cbSize = sizeof(mi);
-    if (!GetMonitorInfoW(hmon, &mi)) {
-        return TRUE;
-    }
-    MonitorDetails md;
-    md.hmon = hmon;
-    md.deviceName = mi.szDevice;
-    md.rcMonitor = mi.rcMonitor;
-    md.rcWork = mi.rcWork;
-    md.isPrimary = (mi.dwFlags & MONITORINFOF_PRIMARY) != 0;
-    if (c->getDpi) {
-        UINT dx = 96;
-        UINT dy = 96;
-        // MDT_EFFECTIVE_DPI == 0
-        if (SUCCEEDED(c->getDpi(hmon, 0, &dx, &dy))) {
-            md.dpiX = dx;
-            md.dpiY = dy;
-            md.scalePercent = (dx * 100 + 48) / 96;
-        }
-    }
-    c->out->push_back(std::move(md));
-    return TRUE;
-}
-
 }  // namespace detail
-
-inline std::vector<MonitorDetails> EnumerateMonitorsWithDpi() {
-    std::vector<MonitorDetails> list;
-    auto pGetDpi = LoadProcDynamic<detail::GetDpiForMonitorFn>(L"shcore.dll", "GetDpiForMonitor");
-    detail::MonitorEnumCtx ctx{&list, pGetDpi};
-    EnumDisplayMonitors(nullptr, nullptr, detail::EnumMonitorDpiProc, reinterpret_cast<LPARAM>(&ctx));
-    return list;
-}
 
 inline UINT QueryMonitorDpi(HMONITOR hmon) {
     auto pGetDpi = LoadProcDynamic<detail::GetDpiForMonitorFn>(L"shcore.dll", "GetDpiForMonitor");
@@ -4747,21 +4710,9 @@ inline GUID ToWinGuid(const DesktopGuid& g) {
 
 class AppLogger {
 public:
-    void Init(const std::wstring& fileName = L"scenedeck.log") {
-        (void)fileName;
-    }
-
-    const std::wstring& LogDir() const { return dir_; }
-    const std::wstring& LogPath() const { return logPath_; }
-
     void Write(const wchar_t* level, const std::wstring& msg) {
         Wh_Log(L"[%ls] %ls", level ? level : L"INFO", msg.c_str());
     }
-
-private:
-    std::mutex mu_;
-    std::wstring dir_;
-    std::wstring logPath_;
 };
 
 }  // namespace al
@@ -5000,7 +4951,6 @@ inline InternalVdVtableLayout DetectSupportedInternalVtableLayout(const OsBuildD
 struct VdComDiscoveryReport {
     HRESULT hrCoCreateShell = E_FAIL;
     HRESULT hrMgrInternal = E_FAIL;
-    HRESULT hrViews = E_FAIL;
     HRESULT hrNotifSvc = E_FAIL;
     HRESULT hrPublicMgr = E_FAIL;
     HRESULT hrNotifRegister = E_FAIL;
@@ -5178,9 +5128,6 @@ public:
         } else {
             r.hrMgrInternal = E_NOTIMPL;
         }
-        r.hrViews = shell->QueryService(
-            kIidIApplicationViewCollection, kIidIApplicationViewCollection,
-            reinterpret_cast<void**>(views_.put()));
         r.hrNotifSvc = shell->QueryService(
             kSidVirtualDesktopNotificationService, kIidIVirtualDesktopNotificationService,
             reinterpret_cast<void**>(notifSvc_.put()));
@@ -5205,7 +5152,6 @@ public:
         }
         notifSvc_.reset();
         pub_.reset();
-        views_.reset();
         mgr26100_.reset();
         mgr22631_.reset();
         vtableLayout_ = InternalVdVtableLayout::Unsupported;
@@ -5375,6 +5321,19 @@ public:
         hr = MgrSetDesktopWallpaper(vd.get(), hs);
         hs_.Delete(hs);
         return hr;
+    }
+
+    // A null HSTRING is the internal API's documented representation for clearing a
+    // per-desktop override and returning the desktop to its shared wallpaper.
+    HRESULT ClearDesktopWallpaper(const DesktopGuid& targetId) {
+        if (!HasInternalMgr() || !hs_.ok()) return E_UNEXPECTED;
+        GUID targetGuid = ToWinGuid(targetId);
+        ComPtr<IVirtualDesktopAl> vd;
+        HRESULT hr = MgrFindDesktop(&targetGuid, vd.put());
+        if (FAILED(hr) || !vd) {
+            return FAILED(hr) ? hr : E_FAIL;
+        }
+        return MgrSetDesktopWallpaper(vd.get(), nullptr);
     }
 
     HRESULT RemoveDesktop(const DesktopGuid& targetId) {
@@ -5550,7 +5509,6 @@ private:
     InternalVdVtableLayout vtableLayout_ = InternalVdVtableLayout::Unsupported;
     ComPtr<IVirtualDesktopManagerInternal26100Al> mgr26100_;
     ComPtr<IVirtualDesktopManagerInternal22631Al> mgr22631_;
-    ComPtr<IApplicationViewCollectionAl> views_;
     ComPtr<IVirtualDesktopNotificationServiceAl> notifSvc_;
     ComPtr<IVirtualDesktopManager> pub_;
     DWORD cookie_ = 0;
@@ -5563,6 +5521,7 @@ public:
     bool Start(VdComSession::NotificationSink::Callback onEvent = nullptr) {
         Stop();
         stopRequested_.store(false);
+        taskInFlight_.store(false);
         auto readyPromise = std::make_shared<std::promise<bool>>();
         auto readyFuture = readyPromise->get_future();
 
@@ -5586,22 +5545,36 @@ public:
     template <typename Fn>
     auto Invoke(Fn&& fn, DWORD timeoutMs = 1500) -> decltype(fn(std::declval<VdComSession&>())) {
         using R = decltype(fn(std::declval<VdComSession&>()));
+        auto cancelledResult = []() -> R {
+            if constexpr (std::is_void_v<R>) {
+                return;
+            } else if constexpr (std::is_same_v<R, HRESULT>) {
+                return E_ABORT;
+            } else {
+                return R{};
+            }
+        };
+        bool expected = false;
+        // A hung shell COM call cannot be cancelled safely. Keep only one outstanding
+        // call so UI events fail fast rather than queueing a long chain of stale work.
+        if (!taskInFlight_.compare_exchange_strong(expected, true)) {
+            return cancelledResult();
+        }
         auto promisePtr = std::make_shared<std::promise<R>>();
         auto f = promisePtr->get_future();
         DWORD tid = 0;
         {
             std::lock_guard<std::mutex> lk(mu_);
             if (stopRequested_.load() || !thread_ || threadId_ == 0) {
-                if constexpr (std::is_void_v<R>) {
-                    return;
-                } else if constexpr (std::is_same_v<R, HRESULT>) {
-                    return E_ABORT;
-                } else {
-                    return R{};
-                }
+                taskInFlight_.store(false);
+                return cancelledResult();
             }
             tid = threadId_;
-            tasks_.push([fn = std::forward<Fn>(fn), promisePtr](VdComSession& sess) mutable {
+            tasks_.push([this, fn = std::forward<Fn>(fn), promisePtr](VdComSession& sess) mutable {
+                struct FlightReset {
+                    std::atomic<bool>& inFlight;
+                    ~FlightReset() { inFlight.store(false); }
+                } reset{taskInFlight_};
                 if constexpr (std::is_void_v<R>) {
                     fn(sess);
                     promisePtr->set_value();
@@ -5650,6 +5623,7 @@ public:
             tasks_.swap(empty);
             thread_ = nullptr;
             threadId_ = 0;
+            taskInFlight_.store(false);
         }
         if (tid != 0) {
             PostThreadMessageW(tid, WM_QUIT, 0, 0);
@@ -5735,6 +5709,7 @@ private:
     std::queue<std::function<void(VdComSession&)>> tasks_;
     VdComDiscoveryReport discovery_;
     std::atomic<bool> stopRequested_{false};
+    std::atomic<bool> taskInFlight_{false};
     HANDLE thread_ = nullptr;
     DWORD threadId_ = 0;
 };
@@ -6682,41 +6657,83 @@ inline std::vector<LivelyWallpaperItem> ScanLivelyLibrary(const SetupEnvironment
     return items;
 }
 
-inline bool DetectCurrentLivelyWallpaper(const SetupEnvironmentInfo& env, LivelyWallpaperItem& outItem) {
+enum class LivelyLayoutState {
+    Unknown,
+    Empty,
+    SingleResolved
+};
+
+struct LivelyLayoutSnapshot {
+    LivelyLayoutState state = LivelyLayoutState::Unknown;
+    LivelyWallpaperItem item;
+};
+
+// Only report an empty layout when the JSON is the unambiguous, empty array that
+// Lively writes. Any entry that SceneDeck cannot restore (URLs, moved packages,
+// malformed metadata, or multiple monitor entries) deliberately remains unknown.
+inline LivelyLayoutSnapshot InspectLivelyLayout(const SetupEnvironmentInfo& env) {
+    LivelyLayoutSnapshot snapshot;
     if (env.livelyLayoutJsonPath.empty() || !FileExistsW(env.livelyLayoutJsonPath)) {
-        return false;
+        return snapshot;
     }
     auto bytes = ReadFileBytesW(env.livelyLayoutJsonPath);
-    if (bytes.empty()) return false;
+    if (bytes.empty()) return snapshot;
     std::string utf8(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     auto infoPaths = ExtractAllJsonStringFieldsUtf8(utf8, "LivelyInfoPath");
-    for (const auto& pUtf8 : infoPaths) {
-        std::wstring wp = Utf8ToWide(pUtf8);
-        if (FileExistsW(wp) && IsLivelyInfoPackageValidOnDisk(wp)) {
-            if (ParseLivelyInfoFile(wp, outItem)) {
-                return true;
-            }
+    if (!infoPaths.empty()) {
+        if (infoPaths.size() != 1) return snapshot;
+        const std::wstring wp = Utf8ToWide(infoPaths.front());
+        if (FileExistsW(wp) && IsLivelyInfoPackageValidOnDisk(wp) &&
+            ParseLivelyInfoFile(wp, snapshot.item) && !snapshot.item.targetPath.empty()) {
+            snapshot.state = LivelyLayoutState::SingleResolved;
         }
+        return snapshot;
     }
+
     auto filePaths = ExtractAllJsonStringFieldsUtf8(utf8, "FilePath");
-    for (const auto& fpUtf8 : filePaths) {
-        std::wstring fp = Utf8ToWide(fpUtf8);
-        if (fp.empty()) continue;
-        std::wstring siblingInfo = JoinPathW(ParentDirW(fp), L"LivelyInfo.json");
+    if (!filePaths.empty()) {
+        if (filePaths.size() != 1) return snapshot;
+        const std::wstring fp = Utf8ToWide(filePaths.front());
+        if (fp.empty()) return snapshot;
+        const std::wstring lowFp = ToLowerW(fp);
+        if (lowFp.rfind(L"http://", 0) == 0 || lowFp.rfind(L"https://", 0) == 0) {
+            return snapshot;
+        }
+        const std::wstring siblingInfo = JoinPathW(ParentDirW(fp), L"LivelyInfo.json");
         if (FileExistsW(siblingInfo) && IsLivelyInfoPackageValidOnDisk(siblingInfo) &&
-            ParseLivelyInfoFile(siblingInfo, outItem)) {
-            return true;
+            ParseLivelyInfoFile(siblingInfo, snapshot.item) && !snapshot.item.targetPath.empty()) {
+            snapshot.state = LivelyLayoutState::SingleResolved;
+            return snapshot;
         }
         if (FileExistsW(fp)) {
-            size_t sl = fp.find_last_of(L"\\/");
-            outItem.title = (sl == std::wstring::npos) ? fp : fp.substr(sl + 1);
-            outItem.targetPath = fp;
-            outItem.thumbnailPath.clear();
-            outItem.type = L"video";
-            return true;
+            const size_t sl = fp.find_last_of(L"\\/");
+            snapshot.item.title = (sl == std::wstring::npos) ? fp : fp.substr(sl + 1);
+            snapshot.item.targetPath = fp;
+            snapshot.item.thumbnailPath.clear();
+            snapshot.item.type = L"video";
+            snapshot.state = LivelyLayoutState::SingleResolved;
         }
+        return snapshot;
     }
-    return false;
+
+    std::string compact;
+    compact.reserve(utf8.size());
+    for (unsigned char c : utf8) {
+        if (!std::isspace(c)) compact.push_back(static_cast<char>(c));
+    }
+    if (compact == "[]") {
+        snapshot.state = LivelyLayoutState::Empty;
+    }
+    return snapshot;
+}
+
+inline bool DetectCurrentLivelyWallpaper(const SetupEnvironmentInfo& env, LivelyWallpaperItem& outItem) {
+    const LivelyLayoutSnapshot snapshot = InspectLivelyLayout(env);
+    if (snapshot.state != LivelyLayoutState::SingleResolved) {
+        return false;
+    }
+    outItem = snapshot.item;
+    return true;
 }
 
 inline bool RecoverMissingWallpaperTarget(const SetupEnvironmentInfo& env, DesktopProfile& prof) {
@@ -8435,16 +8452,14 @@ inline bool SendRainmeterBangsToRunning(
 }
 
 inline bool SendRainmeterBangsFast(
-    const std::wstring& exePath,
+    const std::wstring& /*exePath*/,
     const std::wstring& chainedBangs,
     DWORD* outCopyDataErr = nullptr) {
     if (outCopyDataErr) *outCopyDataErr = 0;
     if (chainedBangs.empty()) return true;
-    if (SendRainmeterBangsToRunning(chainedBangs, outCopyDataErr)) return true;
-    if (!exePath.empty() && FileExistsW(exePath)) {
-        return RunProcessHiddenWait(exePath, chainedBangs, 3000, nullptr, outCopyDataErr, nullptr, nullptr, {}, true);
-    }
-    return false;
+    // Running Rainmeter.exe with a bang can start its main process and then kill it on
+    // timeout. Only send commands to an already-running Rainmeter instance.
+    return SendRainmeterBangsToRunning(chainedBangs, outCopyDataErr);
 }
 
 // Applies only changed skins (Deactivate/Activate/Refresh/Move) when Rainmeter is already running,
@@ -8613,6 +8628,7 @@ inline bool RestoreRainmeterLayoutExactly(
     }
     const auto bytes = ReadFileBytesW(baselineIniPath);
     if (bytes.empty()) return false;
+    const auto baselineSections = ParseRainmeterLayoutSections(ReadTextFileAutoW(baselineIniPath));
 
     const std::wstring layoutName =
         L"SD_Restore_" + std::to_wstring(static_cast<unsigned long>(GetCurrentProcessId())) +
@@ -8636,7 +8652,9 @@ inline bool RestoreRainmeterLayoutExactly(
         Sleep(650);
         for (int attempt = 0; attempt < 12; ++attempt) {
             Sleep(50);
-            if (ReadFileBytesW(env.rainmeterIniPath) == bytes) {
+            if (SameRainmeterSkinLayoutSections(
+                    ParseRainmeterLayoutSections(ReadTextFileAutoW(env.rainmeterIniPath)),
+                    baselineSections)) {
                 restored = true;
                 break;
             }
@@ -8822,7 +8840,6 @@ public:
         bool initialLivelyStateKnown,
         bool initialLivelyActive,
         const std::wstring& initialLivelyTarget,
-        bool livelyLaunchedBySceneDeck,
         const std::vector<std::wstring>& activeAccentConfigs) {
         std::lock_guard<std::mutex> lk(mu_);
         if (sessionState_.lastRmMode == rmMode &&
@@ -8831,7 +8848,6 @@ public:
             sessionState_.initialLivelyStateKnown == initialLivelyStateKnown &&
             sessionState_.initialLivelyActive == initialLivelyActive &&
             sessionState_.initialLivelyTarget == initialLivelyTarget &&
-            sessionState_.livelyLaunchedBySceneDeck == livelyLaunchedBySceneDeck &&
             sessionState_.activeAccentConfigs == activeAccentConfigs) {
             return;
         }
@@ -8841,17 +8857,8 @@ public:
         sessionState_.initialLivelyStateKnown = initialLivelyStateKnown;
         sessionState_.initialLivelyActive = initialLivelyActive;
         sessionState_.initialLivelyTarget = initialLivelyTarget;
-        sessionState_.livelyLaunchedBySceneDeck = livelyLaunchedBySceneDeck;
         sessionState_.activeAccentConfigs = activeAccentConfigs;
         PersistSessionStateLocked();
-    }
-
-    void ClearSessionState() {
-        std::lock_guard<std::mutex> lk(mu_);
-        sessionState_ = SessionApplyState{};
-        if (!sessionStatePath_.empty() && FileExistsW(sessionStatePath_)) {
-            DeleteFileW(sessionStatePath_.c_str());
-        }
     }
 
     void FinalizeUnloadSessionState(bool rmRestored, bool livelyRestored) {
@@ -8866,7 +8873,6 @@ public:
             sessionState_.initialLivelyStateKnown = false;
             sessionState_.initialLivelyActive = false;
             sessionState_.initialLivelyTarget.clear();
-            sessionState_.livelyLaunchedBySceneDeck = false;
         }
         if (!sessionState_.HasAnyRecoveryWork()) {
             sessionState_ = SessionApplyState{};
@@ -9249,7 +9255,6 @@ public:
             lastWallpaperOverridden_ = false;
             initialLivelyStateKnown_ = false;
             initialLivelyActive_ = false;
-            livelyLaunchedBySceneDeck_ = false;
             keepLivelyPlayersHiddenOnStop_ = false;
             initialLivelyTarget_.clear();
             currentLivelyTarget_.clear();
@@ -9314,8 +9319,8 @@ public:
         bool restoreLively = false;
         bool startupDiscovered = false;
         bool initialLivelyStateKnown = false;
+        bool initialLivelyActive = false;
         bool hasInitLively = false;
-        bool livelyLaunchedBySceneDeck = false;
         bool usedLivelyInSession = false;
         std::wstring initLivelyTarget;
         {
@@ -9329,8 +9334,8 @@ public:
             restoreLively = lastWallpaperOverridden_ || everOverrodeWallpaper_;
             startupDiscovered = startupDiscovered_;
             initialLivelyStateKnown = initialLivelyStateKnown_;
+            initialLivelyActive = initialLivelyActive_;
             hasInitLively = initialLivelyActive_ && !initialLivelyTarget_.empty();
-            livelyLaunchedBySceneDeck = livelyLaunchedBySceneDeck_;
             usedLivelyInSession = !currentLivelyTarget_.empty() || !hiddenLivelyHwnds_.empty();
             initLivelyTarget = initialLivelyTarget_;
         }
@@ -9382,7 +9387,18 @@ public:
                     std::lock_guard<std::mutex> plk(playerMu_);
                     RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
                 }
-            } else if (livelyAlive && (initialLivelyStateKnown || livelyLaunchedBySceneDeck)) {
+            } else if (initialLivelyStateKnown && initialLivelyActive) {
+                // The original wallpaper existed, but it can no longer be restored. Never
+                // replace an unknown user state with an empty Lively layout on unload.
+                res.livelyRestored = false;
+                std::lock_guard<std::mutex> plk(playerMu_);
+                RestoreLivelyWorkerWPlayers(hiddenLivelyHwnds_);
+                if (logger_) {
+                    logger_->Write(
+                        L"WARN",
+                        L"Original Lively wallpaper can no longer be resolved; preserving the current wallpaper on unload");
+                }
+            } else if (livelyAlive && initialLivelyStateKnown && !initialLivelyActive) {
                 const std::wstring cli = PickLivelyCliOrSingleDesktopFallback(env);
                 res.livelyRestored = !cli.empty() && TryInvokeLivelyCli(
                     cli, L"closewp --monitor -1",
@@ -9496,17 +9512,12 @@ private:
 
     void InitStartupBaselineLocked(RainmeterMode initialDesktopMode, bool initialDesktopHasWpOverride) {
         const SessionApplyState prevState = store_ ? store_->SessionState() : SessionApplyState{};
-        const std::wstring baselineIni = GetBaselineRainmeterIniPath(env_);
-        const bool hasBaselineFile = !baselineIni.empty() && FileExistsW(baselineIni);
-
         activeAccentConfigs_ = prevState.activeAccentConfigs;
         wasAccentOverridden_ = !activeAccentConfigs_.empty();
         initialLivelyStateKnown_ = prevState.initialLivelyStateKnown;
-        livelyLaunchedBySceneDeck_ = prevState.livelyLaunchedBySceneDeck;
-
         if (initialDesktopMode != RainmeterMode::Inherit) {
             wasLayoutOverridden_ = true;
-            if (!hasBaselineFile && !env_.rainmeterIniPath.empty() && !prevState.wasLayoutOverridden) {
+            if (!env_.rainmeterIniPath.empty() && !prevState.wasLayoutOverridden) {
                 CaptureBaselineRainmeterLayout(env_);
             }
         } else if (prevState.wasLayoutOverridden || prevState.lastRmMode != RainmeterMode::Inherit) {
@@ -9522,21 +9533,18 @@ private:
         baselineCaptured_ = initialDesktopHasWpOverride || prevState.lastWpOverridden;
         everOverrodeWallpaper_ = initialDesktopHasWpOverride || prevState.lastWpOverridden;
 
-        if (!initialDesktopHasWpOverride && !prevState.lastWpOverridden) {
-            const wchar_t* livelyProcNames[] = {L"Lively.exe", L"livelywpf.exe"};
-            const bool livelyAliveNow = !FindRunningProcessExePath(livelyProcNames, 2).empty();
-            LivelyWallpaperItem curLively{};
-            initialLivelyStateKnown_ = livelyAliveNow && !env_.livelyLayoutJsonPath.empty() &&
-                                       FileExistsW(env_.livelyLayoutJsonPath);
-            if (initialLivelyStateKnown_ && DetectCurrentLivelyWallpaper(env_, curLively) && !curLively.targetPath.empty()) {
-                initialLivelyActive_ = true;
-                initialLivelyTarget_ = curLively.targetPath;
-                currentLivelyTarget_ = curLively.targetPath;
-                baselineCaptured_ = true;
-            }
-        } else if (prevState.initialLivelyStateKnown) {
+        if (prevState.initialLivelyStateKnown) {
             initialLivelyActive_ = prevState.initialLivelyActive;
             initialLivelyTarget_ = prevState.initialLivelyTarget;
+            if (initialLivelyActive_) {
+                currentLivelyTarget_ = initialLivelyTarget_;
+            }
+        } else if (!initialDesktopHasWpOverride && !prevState.lastWpOverridden) {
+            const wchar_t* livelyProcNames[] = {L"Lively.exe", L"livelywpf.exe"};
+            const bool livelyAliveNow = !FindRunningProcessExePath(livelyProcNames, 2).empty();
+            if (livelyAliveNow) {
+                CaptureInitialLivelyLayoutIfNeeded(env_);
+            }
         }
     }
 
@@ -9859,6 +9867,23 @@ private:
         return showedAny;
     }
 
+    void CaptureInitialLivelyLayoutIfNeeded(const SetupEnvironmentInfo& env) {
+        const LivelyLayoutSnapshot snapshot = InspectLivelyLayout(env);
+        if (snapshot.state == LivelyLayoutState::Unknown) return;
+
+        std::lock_guard<std::mutex> plk(playerMu_);
+        if (initialLivelyStateKnown_) return;
+        initialLivelyStateKnown_ = true;
+        initialLivelyActive_ = (snapshot.state == LivelyLayoutState::SingleResolved);
+        initialLivelyTarget_ = initialLivelyActive_ ? snapshot.item.targetPath : L"";
+        if (initialLivelyActive_) {
+            currentLivelyTarget_ = initialLivelyTarget_;
+        }
+        // A known empty layout is a valid baseline too. Do not try to recapture it
+        // after SceneDeck has applied its own wallpaper.
+        baselineCaptured_ = true;
+    }
+
     bool SetLivelyTargetFast(
         const SetupEnvironmentInfo& env,
         const std::wstring& targetPath,
@@ -9878,12 +9903,12 @@ private:
         }
 
         const wchar_t* livelyProcNames[] = {L"Lively.exe", L"livelywpf.exe"};
-        if (FindRunningProcessExePath(livelyProcNames, 2).empty() && !env.livelyExePath.empty()) {
-            const bool launched = LaunchBackgroundApp(env.livelyExePath);
-            if (launched) {
-                std::lock_guard<std::mutex> plk(playerMu_);
-                livelyLaunchedBySceneDeck_ = true;
-            }
+        const bool livelyWasRunning = !FindRunningProcessExePath(livelyProcNames, 2).empty();
+        if (!livelyWasRunning && !env.livelyExePath.empty()) {
+            // Lively restores its saved layout as it starts. Capture that layout before
+            // launching it so unload can restore it rather than closing the user's wallpaper.
+            CaptureInitialLivelyLayoutIfNeeded(env);
+            LaunchBackgroundApp(env.livelyExePath);
             for (int waitIter = 0; waitIter < 96; ++waitIter) {
                 if (onPollTick) onPollTick();
                 if (SleepInterruptible(25, true)) return false;
@@ -9949,20 +9974,8 @@ private:
             std::lock_guard<std::mutex> lk(mu_);
             everOverrodeWpNow = everOverrodeWallpaper_;
         }
-        if (!everOverrodeWpNow) {
-            std::lock_guard<std::mutex> plk(playerMu_);
-            if (!baselineCaptured_) {
-                LivelyWallpaperItem curLively{};
-                if (livelyAlive && !env.livelyLayoutJsonPath.empty() && FileExistsW(env.livelyLayoutJsonPath)) {
-                    initialLivelyStateKnown_ = true;
-                    if (DetectCurrentLivelyWallpaper(env, curLively) && !curLively.targetPath.empty()) {
-                        initialLivelyActive_ = true;
-                        initialLivelyTarget_ = curLively.targetPath;
-                        currentLivelyTarget_ = curLively.targetPath;
-                        baselineCaptured_ = true;
-                    }
-                }
-            }
+        if (!everOverrodeWpNow && livelyAlive) {
+            CaptureInitialLivelyLayoutIfNeeded(env);
         }
 
         auto applyLivelyTargetCleanly = [&](const std::wstring& targetPath) -> bool {
@@ -10430,7 +10443,6 @@ private:
             if (!store) return;
             bool initLivelyKnown = false;
             bool initLively = false;
-            bool livelyLaunched = false;
             std::wstring initTarget;
             std::vector<std::wstring> accentCfgs;
             {
@@ -10438,7 +10450,6 @@ private:
                 std::lock_guard<std::mutex> plk(playerMu_);
                 initLivelyKnown = initialLivelyStateKnown_;
                 initLively = initialLivelyActive_;
-                livelyLaunched = livelyLaunchedBySceneDeck_;
                 initTarget = initialLivelyTarget_;
                 accentCfgs = activeAccentConfigs_;
             }
@@ -10449,7 +10460,6 @@ private:
                 initLivelyKnown,
                 initLively,
                 initTarget,
-                livelyLaunched,
                 accentCfgs);
         };
 
@@ -10527,18 +10537,24 @@ private:
                 didStepALayoutOp = true;
                 rmColdStarted = ensureRainmeterStarted();
                 if (rmWaitAborted || IsAbortRequested()) return;
-                if (recentFullLoad || !TryApplyRainmeterLayoutDiffFast(
-                        env, iniToScan, false, prevAccentSet, logger, 0,
-                        task.profile.rainmeterLayout.c_str(), &fastReloaded)) {
-                    sendLoadLayout(task.profile.rainmeterLayout);
+                if (FindWindowW(L"DummyRainWClass", nullptr)) {
+                    if (recentFullLoad || !TryApplyRainmeterLayoutDiffFast(
+                            env, iniToScan, false, prevAccentSet, logger, 0,
+                            task.profile.rainmeterLayout.c_str(), &fastReloaded)) {
+                        sendLoadLayout(task.profile.rainmeterLayout);
+                    }
+                    curWasLayoutOverridden = true;
                 }
-                curWasLayoutOverridden = true;
             } else if (task.profile.rainmeterMode == RainmeterMode::Clear) {
                 didStepALayoutOp = true;
+                rmColdStarted = ensureRainmeterStarted();
+                if (rmWaitAborted || IsAbortRequested()) return;
                 if (recentFullLoad && SleepInterruptible(450, true)) return;
-                TryApplyRainmeterLayoutDiffFast(
-                    env, L"", true, prevAccentSet, logger, 0, L"Clear", nullptr, true);
-                curWasLayoutOverridden = true;
+                if (FindWindowW(L"DummyRainWClass", nullptr)) {
+                    TryApplyRainmeterLayoutDiffFast(
+                        env, L"", true, prevAccentSet, logger, 0, L"Clear", nullptr, true);
+                    curWasLayoutOverridden = true;
+                }
             } else if (needLayoutRestore && !baselineIni.empty() && FileExistsW(baselineIni)) {
                 didStepALayoutOp = true;
                 rmColdStarted = ensureRainmeterStarted();
@@ -10558,6 +10574,15 @@ private:
                 if (rmWaitAborted || IsAbortRequested()) return;
             }
 
+            const bool rainmeterCommandsAvailable =
+                FindWindowW(L"DummyRainWClass", nullptr) != nullptr;
+            if (!rainmeterCommandsAvailable && logger) {
+                logger->Write(
+                    L"WARN",
+                    L"Rainmeter is not ready; skipping layout and accent commands until a later desktop apply");
+            }
+
+            if (rainmeterCommandsAvailable) {
             auto commitPartialRainmeterState = [&](bool refreshedOldAccents) {
                 std::lock_guard<std::mutex> lk(mu_);
                 wasLayoutOverridden_ = curWasLayoutOverridden;
@@ -10635,6 +10660,7 @@ private:
                 lastRmHwnd_ = FindWindowW(L"DummyRainWClass", nullptr);
                 lastRainmeterSig_ = rmSig;
             }
+            }
         }
 
         if (IsAbortRequested()) return;
@@ -10651,7 +10677,6 @@ private:
             if (store) {
                 bool initLivelyKnown = false;
                 bool initLively = false;
-                bool livelyLaunched = false;
                 bool layoutOverridden = false;
                 std::wstring initTarget;
                 std::vector<std::wstring> accentCfgs;
@@ -10660,7 +10685,6 @@ private:
                     std::lock_guard<std::mutex> plk(playerMu_);
                     initLivelyKnown = initialLivelyStateKnown_;
                     initLively = initialLivelyActive_;
-                    livelyLaunched = livelyLaunchedBySceneDeck_;
                     layoutOverridden = wasLayoutOverridden_;
                     initTarget = initialLivelyTarget_;
                     accentCfgs = activeAccentConfigs_;
@@ -10672,7 +10696,6 @@ private:
                     initLivelyKnown,
                     initLively,
                     initTarget,
-                    livelyLaunched,
                     accentCfgs);
             }
             if (ApplyWallpaperLayer(env, task.profile, logger) && !IsAbortRequested()) {
@@ -10687,7 +10710,6 @@ private:
             bool initLivelyKnown = false;
             bool initLively = false;
             std::wstring initTarget;
-            bool livelyLaunched = false;
             std::vector<std::wstring> accentCfgs;
             {
                 std::lock_guard<std::mutex> lk(mu_);
@@ -10697,7 +10719,6 @@ private:
                 initLivelyKnown = initialLivelyStateKnown_;
                 initLively = initialLivelyActive_;
                 initTarget = initialLivelyTarget_;
-                livelyLaunched = livelyLaunchedBySceneDeck_;
                 accentCfgs = activeAccentConfigs_;
             }
             store->SaveSessionState(
@@ -10707,7 +10728,6 @@ private:
                 initLivelyKnown,
                 initLively,
                 initTarget,
-                livelyLaunched,
                 accentCfgs);
         }
     }
@@ -10771,7 +10791,6 @@ private:
     bool lastWallpaperOverridden_ = false;
     bool initialLivelyStateKnown_ = false;
     bool initialLivelyActive_ = false;
-    bool livelyLaunchedBySceneDeck_ = false;
     bool keepLivelyPlayersHiddenOnStop_ = false;
     bool baselineCaptured_ = false;
     bool everOverrodeWallpaper_ = false;
@@ -11211,11 +11230,6 @@ public:
                 }
             }
         }
-    }
-
-    void ClearWindowPreviews() {
-        windowPreviewCache_.clear();
-        pendingWindowPreview_ = false;
     }
 
     void PruneStaleWindowPreviews(const std::vector<DesktopSnapshot>& desktops) {
@@ -13877,7 +13891,6 @@ private:
 namespace al {
 
 struct AppLaunchOptions {
-    bool selfCheck = false;
     bool showImmediately = false;
     bool showHelp = false;
     bool showTrayIcon = true;
@@ -13903,9 +13916,6 @@ public:
     static constexpr UINT kAnimIntervalMs = 8;
     static constexpr UINT kTrayIconId = 101;
     static constexpr UINT kMenuOpenId = 2001;
-    static constexpr UINT kMenuSelfCheckId = 2002;
-    static constexpr UINT kMenuOpenLogsId = 2003;
-    static constexpr UINT kMenuExitId = 2004;
     static constexpr UINT kMenuNextSlideId = 2005;
 
     ~AppHost() { Cleanup(); }
@@ -14495,9 +14505,18 @@ private:
 
     static bool IsVdComDisconnectedHr(HRESULT hr) {
         return hr == RPC_E_DISCONNECTED ||
+               hr == RPC_E_SERVER_DIED ||
                hr == HRESULT_FROM_WIN32(RPC_S_SERVER_UNAVAILABLE) ||
+               hr == HRESULT_FROM_WIN32(RPC_S_CALL_FAILED) ||
                hr == RPC_E_SERVER_DIED_DNE ||
                hr == CO_E_OBJNOTCONNECTED;
+    }
+
+    HRESULT ProbeVdCom() {
+        return vdWorker_.Invoke([](VdComSession& sess) {
+            DesktopGuid current{};
+            return sess.GetCurrentDesktopId(current);
+        }, 300);
     }
 
     // This must run whether COM becomes ready through the startup timer or an
@@ -14653,7 +14672,10 @@ private:
             std::swprintf(buf, 96, L"EnumerateSnapshot failed hr=0x%08lX", static_cast<unsigned long>(hr));
             state_.metrics.lastError = buf;
             logger_.Write(L"ERROR", buf);
+            lastSnapshotSucceeded_ = false;
+            return;
         }
+        lastSnapshotSucceeded_ = true;
         state_.desktops = std::move(snaps);
         if (profileStore_.ReconcileLiveDesktops(state_.desktops)) {
             logger_.Write(L"INFO", L"Reconciled virtual desktop profiles after GUID change");
@@ -16104,12 +16126,6 @@ private:
                 }
                 break;
 
-            case WM_APP + 20:
-                if (animator_.IsHidden() || animator_.IsClosing()) {
-                    ShowOverlay();
-                }
-                return 0;
-
             case kExternalShutdownMsg:
                 DestroyWindow(hwnd);
                 return 0;
@@ -16945,7 +16961,13 @@ private:
                         trayAdded_ = false;
                         AddTrayIcon();
                     }
-                    TryRecoverVdComAfterShellRestart(true);
+                    // Explorer can broadcast TaskbarCreated while virtual-desktop COM is
+                    // healthy. Probe first; rebuilding the session and force-applying every
+                    // desktop setup on every broadcast causes visible, needless churn.
+                    const HRESULT probeHr = vdComCoreReady_ ? ProbeVdCom() : E_ABORT;
+                    if (!vdComCoreReady_ || IsVdComDisconnectedHr(probeHr)) {
+                        TryRecoverVdComAfterShellRestart(true);
+                    }
                     return 0;
                 }
                 break;
@@ -16967,14 +16989,24 @@ private:
 
     void RestoreInheritWallpapersOnStartup() {
         if (!vdComCoreReady_) return;
+        if (!lastSnapshotSucceeded_) return;
         const auto savedOrig = profileStore_.SessionState().originalWallpapers;
         for (const auto& [key, origWp] : savedOrig) {
             DesktopGuid gid{};
             if (!TryParseDesktopKey(key, gid)) continue;
+            const bool desktopStillExists = std::any_of(
+                state_.desktops.begin(), state_.desktops.end(),
+                [&gid](const DesktopSnapshot& d) { return d.id == gid; });
+            if (!desktopStillExists) {
+                std::wstring dummy;
+                profileStore_.RemoveOriginalWallpaper(key, dummy);
+                continue;
+            }
             auto p = profileStore_.FindByDesktop(gid, -1);
             if (!p || p->wallpaperKind == WallpaperKind::Inherit) {
                 HRESULT hr = vdWorker_.Invoke([gid, wp = origWp](VdComSession& sess) {
-                    return sess.SetDesktopWallpaper(gid, wp);
+                    return wp.empty() ? sess.ClearDesktopWallpaper(gid)
+                                      : sess.SetDesktopWallpaper(gid, wp);
                 });
                 if (SUCCEEDED(hr)) {
                     std::wstring dummy;
@@ -16986,12 +17018,23 @@ private:
 
     void RestoreAllOriginalWallpapersOnUnload() {
         if (!vdComCoreReady_) return;
+        RefreshSnapshot(false);
+        if (!lastSnapshotSucceeded_) return;
         const auto savedOrig = profileStore_.SessionState().originalWallpapers;
         for (const auto& [key, origWp] : savedOrig) {
             DesktopGuid gid{};
             if (!TryParseDesktopKey(key, gid)) continue;
+            const bool desktopStillExists = std::any_of(
+                state_.desktops.begin(), state_.desktops.end(),
+                [&gid](const DesktopSnapshot& d) { return d.id == gid; });
+            if (!desktopStillExists) {
+                std::wstring dummy;
+                profileStore_.RemoveOriginalWallpaper(key, dummy);
+                continue;
+            }
             HRESULT hr = vdWorker_.Invoke([gid, wp = origWp](VdComSession& sess) {
-                return sess.SetDesktopWallpaper(gid, wp);
+                return wp.empty() ? sess.ClearDesktopWallpaper(gid)
+                                  : sess.SetDesktopWallpaper(gid, wp);
             });
             if (SUCCEEDED(hr)) {
                 std::wstring dummy;
@@ -17174,10 +17217,6 @@ private:
         profileStore_.FinalizeUnloadSessionState(rev.rainmeterRestored, rev.livelyRestored);
         renderer_.Shutdown();
         vdWorker_.Stop();
-        if (mutex_) {
-            CloseHandle(mutex_);
-            mutex_ = nullptr;
-        }
     }
 
     struct PendingStillCacheResult {
@@ -17199,7 +17238,6 @@ private:
     HINSTANCE hInst_ = nullptr;
     HWND hwnd_ = nullptr;
     HWND prevForegroundHwnd_ = nullptr;
-    HANDLE mutex_ = nullptr;
     bool classRegistered_ = false;
     bool pendingRestoreFocus_ = false;
     bool trayAdded_ = false;
@@ -17219,6 +17257,7 @@ private:
     double lastKeyWrapSec_ = -1.0;
     double lastSlotChangeSec_ = -1.0;
     double lastSnapshotRefreshSec_ = -1.0;
+    bool lastSnapshotSucceeded_ = false;
     double ignoreInactiveUntilSec_ = -1.0;
     BYTE lastAlphaByte_ = 0;
     POINT lastMousePos_{};
@@ -17274,7 +17313,7 @@ private:
 }  // namespace al
 namespace {
 
-[[clang::no_destroy]] std::mutex g_settingsMu;
+std::mutex g_settingsMu;
 wchar_t g_hotkeySpec[128] = L"Ctrl+Alt+Space";
 bool g_showTrayIcon = true;
 al::OverlayPreferences g_prefs{};
@@ -17557,10 +17596,9 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    STARTUPINFO si{
-        .cb = sizeof(STARTUPINFO),
-        .dwFlags = STARTF_FORCEOFFFEEDBACK,
-    };
+    STARTUPINFO si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
     PROCESS_INFORMATION pi;
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
