@@ -2,12 +2,90 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-03T23:02:14.000Z</updated>
+    <updated>2026-12-04T00:04:32.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Better Volume Mixer 1.6.8]]></title>
+        <id>https://windhawk.net/mods/better-volume-mixer#789a27dc227260fe0100424e0403fe484b1122b9</id>
+        <link href="https://windhawk.net/mods/better-volume-mixer"/>
+        <updated>2026-12-04T00:04:32.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the mixer sometimes closing as soon as it opens over fullscreen apps. Thanks to <a href="https://github.com/AliAl-ojeely">AliAl-ojeely</a>!</li>
+<li>Added a &quot;Close on outside click&quot; option, on by default, which closes the mixer when you click outside it, even if it never got focus</li>
+<li>Added a &quot;Close on app switch&quot; option, off by default, which closes the mixer when another window comes to the front, such as with Alt+Tab or Start</li>
+<li>&quot;Close when focus is lost&quot; is now off by default for new installs. If the mixer closes right away over fullscreen apps, turn it off and use the options above instead.</li>
+</ul>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Mac Island & Dock 3.4.1]]></title>
+        <id>https://windhawk.net/mods/mac-island-dock#1dac2e4abaef5c6d8efa0ed0ae047b5d9d55817f</id>
+        <link href="https://windhawk.net/mods/mac-island-dock"/>
+        <updated>2026-12-04T00:04:26.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>New</strong></p>
+<ul>
+<li>AI usage: choose which of Claude Code's and Codex's limits the pill shows (<code>islandAiPillLimit</code>, <code>kChoiceAiPillLimit</code>: the closest to its limit as before, the 5-hour session, the week or both) and what each shows (<code>islandAiPillShows</code>, <code>kChoiceAiPillShows</code>: the use and the time left as before, the use only or the time left only), per profile, under AI usage in the Apps and tools tab and dimmed without it. <code>AiPillLimit</code> picks the limit and <code>AiPillLimitValue</code> writes it; the custom JSON files' services follow &quot;what each shows&quot; too, and the numbers read from Claude's and Codex's files (window lengths, reset times) are kept in range before they become whole numbers. With both, each agent shows two texts side by side, &quot;5h 66% · 3h01&quot; and &quot;| W 40% · 5d 2h&quot; (<code>AiPillValue</code>, <code>AiPillWeekValue</code>: the session's length in hours, the week's initial in the island's language), each in its own limit's color (<code>kAiWeekAction</code> marks the week's text for Render); <code>addSideText</code> places the second a space after the first (<code>afterText</code>).</li>
+<li>Faísca on the hidden island: &quot;Her height on the hidden island&quot; (<code>islandPetLineShift</code>, slider <code>kSliderPetLineShift</code>, -10 to 30 px at 100%, 0 as before, per profile, under &quot;Room on her small pill&quot; and dimmed unless she's on the line) moves her away from the screen's edge, so she and her glow fit on the screen (Discord request). <code>LinePetPlace</code> moves her center in <code>DrawLinePet</code>: down from the top, up from the bottom, sideways on an upright island, kept inside the island's window.</li>
+</ul>
+<p><strong>Improvements</strong></p>
+<ul>
+<li>Lighter to install and update: a review of the whole file took out about 7,300 lines and most of the templates the compiler instantiated many times. The option table <code>kPrefFields</code> (field, default, range) now drives <code>GetIslandPref</code>, both Set paths and the loading of the settings, and only options with side effects keep a case of their own; the sliders go through <code>kLookNumbers</code> / <code>SetLookNumber</code> and <code>kPrefSliders</code>; what each dimmed option needs is one table (<code>kOptionNeeds</code>) instead of three switches. Repeated code became shared helpers (<code>JoinThread</code> for 35 thread stops, <code>StartOwningThread</code> / <code>DropFinishedThreads</code>, <code>RunOnMain</code>, <code>SetHover</code>, <code>StartDialogThread</code>, <code>ShowFileDialog</code>, <code>DrawAlignedText</code>, <code>DrawInsetEdge</code>, <code>EncodeUtf8</code>, <code>ProcessImagePath</code>, <code>IsTaskbarWindow</code>), <code>ForEachIsland</code>, <code>AnyIslandLook</code> and <code>Safely</code> call a non-template core, the dock's 40 globals are one <code>DockState g_dock</code>, and 11 of the 14 <code>std::stable_sort</code> calls became <code>std::sort</code> with a tiebreak or an in-place insert. No behavior changes come from these.</li>
+<li>Less work each frame: text layouts, solid brushes and clip shapes are kept between frames instead of made in each one (<code>CachedLayout</code> in the island's Render and banners, the panels' and the island's canvas brushes, the cover's clip, the notification card's wrapped text, the usage, timer and tasks panels' texts), a scroll area's layer is Direct2D's own (<code>PushLayer</code> with no layer object), typing an event's title no longer lays the calendar out again, and the volume, the window in front and the notification center's apps are read once for all the islands instead of once for each.</li>
+<li>The calendar shows all of your own events of a day, the list scrolling (4 before, so a 5th could neither be seen nor edited while its reminder still rang); online agendas keep 4 with &quot;+N more&quot;.</li>
+<li>What's new keeps this version and the one before; each earlier version is a button that opens its notes on the mod's site (<code>NoteLink</code>, https://island.caliberda.com.br/#news/&lt;version&gt;), which keeps every version's notes.</li>
+<li>A middle click on the bell turns Do not disturb on or off on every island at once (<code>ToggleIslandQuiet</code>, as the control center and the notification center now do too).</li>
+<li>The bubble of a dimmed choice names the option (&quot;To use “The bar's inner corners”, change:&quot;) instead of &quot;this&quot;: <code>DrawNeeds</code> takes a choice's name from <code>kChoiceTexts</code>, and a choice with no name there (the weather icons) keeps its own.</li>
+<li>On Windows' new taskbar (no <code>TaskbarFrame</code>), where the dock can't load yet, the island says so once per taskbar.dll version with the dock chosen, instead of the dock just not showing up (#7792): explorer notes it (<code>NoteDockFrame</code>, the storage's <code>taskbarNoFrame</code>) and the island shows a notice that stays until a button (<code>DockFrameNoticeDue</code>, <code>TaskbarNotice</code>, shared with the missing-symbols notice); the taskbar stays as Windows draws it.</li>
+<li>Closing the settings window while typing a profile's or Faísca's name keeps the name, as a click elsewhere did.</li>
+<li>&quot;One icon per app&quot; changed on a monitor with its own profile stays on that monitor instead of going back to the main island's value, and that monitor's icons regroup as soon as its profile changes (<code>ReloadLook</code>).</li>
+<li>The settings' About tab and the README ask for bug reports only: the GitHub row is &quot;Report a bug&quot; and opens an issue already labeled <code>mod-bug</code>, and the README says new versions bring bug fixes only. The README keeps only 3.4.1's What's new (3.4's stays in the island's What's new tab and on the site).</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>What's playing shows the icon and the volume slider of apps that give Windows an ID of their own, like Eclipse or Telegram (#7959): the window and its program are found by the ID the taskbar gives the window (<code>ResolvedAppId</code> through the shell's resolver, in <code>FindAppIdWindow</code> and <code>FindAppIdProgramProc</code>), with the mixer's playing app as a fallback. The threads that wait without handling messages (the big icons', the thumbnails') don't use the shell's resolver (<code>t_noAppResolver</code>), so explorer can't hang on them while an app opens.</li>
+<li>An app's number on the island no longer counts the notifications you already cleared or dismissed on the island (#7910): Windows only lets the island remove a notification with a tag and a group, so the untagged ones stayed in Windows' center and were still counted; <code>CountsInCenter</code> now skips the same ones the list skips: <code>CenterShownFilter</code> (arrived up to <code>m_clearedUntil</code>, or in <code>m_dismissed</code>), and, read one by one as <code>Load</code> does, the ones with no title and no text or dismissed by their text (<code>DismissKey</code>).</li>
+<li>Explorer no longer crashes when the virtual desktop changes less than a second after the taskbar's scale did (shown or hidden over a monitor with another scaling) (#8087, the reporter's crash dump: <code>TaskbarFrame::SetSuppressAnimations</code> writes through the repeater's Animator with no null check): on <code>WM_DPICHANGED</code> the mod no longer takes the Animator out (<code>RepeaterAnimatorProperty</code> and the <code>WM_WINDOWPOSCHANGING</code> check that put it back before an edge change are gone), only the buttons' implicit animations pause as before.</li>
+<li>&quot;Windows taskbar, only the apps&quot; hides the taskbar's tray (clock, tray icons, Show Desktop) only with the island on (#8052); the transparent taskbar keeps hiding it.</li>
+<li>Tray icons on the island (#8103): a click no longer moves the app's own window under the pill (<code>OnTrayAppWindow</code> skips windows with a minimize or maximize box), and in the grid or the list with names an app asking where its icon is (<code>Shell_NotifyIconGetRect</code>) gets the open list's cell (<code>TrayListPanel::CellOnScreen</code>, with the panel's content offset and scroll, in <code>PublishTrayPlaces</code>, published again in <code>ClickTrayIcon</code> before the click is passed on), so its menu opens downward.</li>
+<li>Two tray icons of one program with the same ID, like two AutoHotkey scripts, are no longer one icon on the island (#8250): the key was the program and the ID, so the second one's menu and click went to the first and the hover lit both. <code>UniqueTrayIconKey</code> adds the icon's own window title when another window's icon has that key (the window's number when the title doesn't tell them apart), read with <code>InternalGetWindowText</code> (no message to the other app); the first keeps the plain key, so saved pins don't change.</li>
+<li>Notifications whose texts come in a CDATA section (Unigram's) no longer show <code>&lt;![CDATA[</code> (<code>DecodeXml</code> takes a CDATA section's text as it is), and clicking a notification of an app that isn't in the Start menu opens the island's list instead of Windows' &quot;can't find shell:AppsFolder...&quot; error (<code>OpenNotification</code> looks the ID up with <code>SHCreateItemInKnownFolder</code> first, and so does <code>OpenApp</code>, used by an app's icon on the pill when the app has no window; both Discord reports).</li>
+<li>&quot;The bar's inner corners&quot; is dimmed, with the reason and a button to change it, while the Liquid Glass shows or the bar is always see-through (not only on the desktop), since neither draws them (<code>ChoiceDisabled</code>, Discord report).</li>
+<li>A full review of the mod fixed small problems in alarms, song lyrics, the weather, updates, online calendars, notes and folders on two monitors, backups and the dock, plus the two freezes and the crash: each is one of the items from here down.</li>
+<li>The island no longer freezes when a network folder stops answering while the folders panel watches it: the watching thread owns its <code>FolderWatch</code> and closing the panel waits at most about 2 s instead of forever.</li>
+<li>The island no longer freezes while an app hands over a very large copy (many cells in Excel, a slow Remote Desktop copy) with the clipboard item on: the copied text or file name is read on a short thread (<code>ClipboardRead</code>, <code>WM_APP_CLIPBOARD_READ</code>).</li>
+<li>A rare crash: dropping files on the folders panel when Windows asks whether to replace them, with the island remade meanwhile, left the drop running on a closed panel; it now holds its own reference and stops if the panel is gone.</li>
+<li>Calendar: after midnight with &quot;hide past events&quot; on, a click where an event's &quot;x&quot; was could delete an event no longer shown; the day is drawn from the same rows that take the clicks.</li>
+<li>Dock: turning off &quot;Dots under open apps&quot; works again (since 2.0.6 the dots came back on every frame), and the transparent taskbar has none.</li>
+<li>Dock: an app's icon that was missing when explorer first asked is asked for again (<code>AppIconForIsland</code> kept the miss until explorer restarted), and a failed icon thread no longer leaks its two events.</li>
+<li>Alarms: they no longer go quiet after the clock goes back more than 90 minutes (a time zone change while traveling west); two alarms at the same time, one on and one off, no longer keep the Alarms tab animating.</li>
+<li>Song lyrics: a lookup that failed for the network is tried again after 60 s like the others, and the open lyrics follow a font change at once.</li>
+<li>Weather: the big temperature and the middle texts follow a font change (or the Neon theme) at once. The JSON reader gives no NaN or infinity (<code>Json::Number</code>), and the forecast's whole numbers are kept in range (<code>Json::Int</code>).</li>
+<li>Updates: a winget check that takes over 2 minutes counts as a failure and is tried again soon, instead of saying everything is up to date for hours.</li>
+<li>Online calendars: an accent cut by a folded line reads right (lines are unfolded before the UTF-8 is decoded, local .ics files too), a series cut with &quot;this and following&quot; no longer repeats its last day, and BYMONTHDAY with BYDAY needs both (a Friday the 13th no longer shows on every 13th); closing the calendar during a stuck download no longer waits for it.</li>
+<li>Notes on two monitors: a note edited on one island no longer shows cut on the other (its line counts are measured again on load).</li>
+<li>Folders on two monitors: pinning a folder on one island and changing a favorite on another no longer loses the pin (<code>SavePins</code> merges into this panel's order); a thumbnail or icon that failed while a file was still being written is read again the next time the panel opens.</li>
+<li>Backups, logs and text exports are written to a .part file and then put in place, so a failed write no longer leaves a cut file over the old one.</li>
+<li>Text boxes: an emoji is erased and stepped over as one character, in the calendar's event and agenda fields too.</li>
+<li>Control center: Esc on a page the pill opened alone (Wi-Fi, Bluetooth, Project, Accessibility) goes back like the arrow, with the footer.</li>
+<li>The tray list kept open, closed with a left click, no longer opens again at the next change of any option.</li>
+<li>Two monitors: a tray app's small window opens under the island that was clicked; the Wi-Fi name and signal reach every island without location permission.</li>
+<li>Ctrl on the pill shakes the battery, the theme button and the pin with the other items; copying one file shows the &quot;Copied&quot; bubble with notification content hidden; CPU on the pill no longer measures every second while the network speed panel is open.</li>
+<li>Closing the island with several stuck network folders waits for all of them together, not one after another.</li>
+</ul>
+]]></content>
+        <author>
+            <name>caliberda</name>
+            <uri>https://github.com/cesarkali</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Hide Zoom Corner Annotate Button 1.0.0]]></title>
         <id>https://windhawk.net/mods/hide-zoom-annotate-button#b1068269fc8f30d3f8f385c2d57c9bc2109f1f8f</id>
@@ -550,41 +628,6 @@ Release Alt or the arrow key to start automatic deceleration.</p>
         <author>
             <name>mario0318</name>
             <uri>https://github.com/mario0318</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Fade 2.3.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-fade#4cbfbba5fe484ec54caac092e8be0e26c8502607</id>
-        <link href="https://windhawk.net/mods/taskbar-fade"/>
-        <updated>2026-12-03T07:04:10.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added an optional <strong>Per-Monitor Hover Wake</strong> setting to wake only the hovered taskbar while keeping taskbars on other monitors dimmed.</li>
-<li>Added automatic detection for newly connected monitors and recreated secondary taskbars (hot-plugging displays or using other taskbar mods no longer requires restarting the mod).</li>
-<li>Added style self-healing so taskbars automatically recover if Windows Explorer or another mod clears the layered transparency style.</li>
-<li>Fixed <strong>Smart Idle</strong> blocking idle hiding when a secondary monitor's taskbar was focused.</li>
-<li>Fixed an input-timing edge case that could briefly trigger an unintended idle fade, and ensured desktop icons restore immediately if <strong>Hide Desktop Icons on Idle</strong> is turned off while hidden.</li>
-<li>Improved alpha rounding, <strong>Hover Fade Delay</strong> behavior right after system boot, and animation stability across multiple monitors.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lukvbp</name>
-            <uri>https://github.com/lukvbp</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Hide Taskbar Tooltips 1.4.1]]></title>
-        <id>https://windhawk.net/mods/hide-taskbar-tooltips#e91d33bef7e64fce2d5153da058abf6da3633185</id>
-        <link href="https://windhawk.net/mods/hide-taskbar-tooltips"/>
-        <updated>2026-12-03T07:04:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Remove unnecessary window and internal hooks to reduce overhead</li>
-<li>Stop hiding unrecognized tooltips when selective area filtering is enabled</li>
-<li>Track tooltips more reliably to prevent misidentification</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
         </author>
     </entry>
 </feed>

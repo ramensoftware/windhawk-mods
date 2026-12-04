@@ -1,3 +1,10 @@
+## 1.6.8 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/789a27dc227260fe0100424e0403fe484b1122b9/mods/better-volume-mixer.wh.cpp))
+
+* Fixed the mixer sometimes closing as soon as it opens over fullscreen apps. Thanks to [AliAl-ojeely](https://github.com/AliAl-ojeely)!
+* Added a "Close on outside click" option, on by default, which closes the mixer when you click outside it, even if it never got focus
+* Added a "Close on app switch" option, off by default, which closes the mixer when another window comes to the front, such as with Alt+Tab or Start
+* "Close when focus is lost" is now off by default for new installs. If the mixer closes right away over fullscreen apps, turn it off and use the options above instead.
+
 ## 1.6.6 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/2071634212c6ed5a6a5ac771f4ddac0e4185a160/mods/better-volume-mixer.wh.cpp))
 
 * Added an option to also switch the communication device (used for calls) when you choose an output. By [KeyErr0r](https://github.com/KeyErr0r)
