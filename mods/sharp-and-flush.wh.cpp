@@ -2,7 +2,7 @@
 // @id              sharp-and-flush
 // @name            Sharp & Flush
 // @description     Square corners and no gaps for everything that opens from the taskbar
-// @version         0.5
+// @version         0.6
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         explorer.exe
@@ -11,7 +11,7 @@
 // @include         SearchHost.exe
 // @include         ShellHost.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdi32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdi32 -lversion
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -22,13 +22,26 @@ Everything that opens from the taskbar gets 90° corners and sits right on
 the taskbar (and on the screen edge, for the panels in the corner). Same
 open animations as Windows.
 
+![Start, Quick Settings and a thumbnail: Windows on the left, Sharp & Flush on the right](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/sharp-and-flush-assets/before-after.png)
+
 - Start and Search
 - Taskbar button menus (right-click) and thumbnails (hover)
 - Quick Settings, notifications, calendar and toasts
 - Tray overflow and taskbar context menus
-- Desktop and File Explorer right-click menus (square only)
+- Desktop and File Explorer menus (square only)
 
 Turn either part off in the settings for the Windows 11 look.
+
+## Notes
+
+- "No gaps" needs the taskbar at the bottom, not auto-hiding.
+- Tested on Windows 11 builds 26100 and 26300. Popups are found by their
+  element names, which can change in other builds.
+- Styler mods that set corner radius or margins on the same popups
+  (Windows 11 Taskbar, Start Menu or Notification Center Styler) fight
+  with this one: set those in one mod only.
+- "Desktop and File Explorer menus" squares all WinUI 3 menus and flyouts
+  in File Explorer and on the desktop.
 */
 // ==/WindhawkModReadme==
 
@@ -43,6 +56,7 @@ Turn either part off in the settings for the Windows 11 look.
   $name: Start and Search too
 - menus: true
   $name: Desktop and File Explorer menus square too
+  $description: All WinUI 3 menus and flyouts there
 */
 // ==/WindhawkModSettings==
 
@@ -53,30 +67,32 @@ Turn either part off in the settings for the Windows 11 look.
 // content and animations stay Windows'. "Sharp" sets every corner radius in
 // the popup to 0. Everything changed is recorded and put back on unload.
 //
-// Where the popups live (Windows 11 26H2):
+// Where the popups live (Windows 11 24H2 and later):
 //   ShellExperienceHost  button menus, notifications + calendar (CoreWindows)
 //   StartMenuExperienceHost / SearchHost   Start / Search (CoreWindows)
-//   ShellHost            Quick Settings (XAML island, persistent #L2Frame)
-//   explorer             thumbnails (full-monitor island, Taskbar.FlyoutFrame),
-//                        tray overflow, taskbar context menus (popups)
+//   ShellHost            Quick Settings (XAML island)
+//   explorer             thumbnails, tray overflow, taskbar context menus
+//                        (XAML islands, all on the taskbar's thread)
 //
 // CoreWindows are reached through Window::Current on their threads. The
-// islands are found once with XAML diagnostics, which are let go again a few
-// seconds later; after that only plain XAML events are used.
+// islands' roots come from symbol hooks: Taskbar.View.dll (taskbar frame,
+// thumbnails), SystemTray.dll (overflow) and ControlCenter.dll (Quick
+// Settings). The mod only registers anything on threads it can reach through
+// one of their windows, and unloading waits for each of them to put its
+// changes back.
+
+#include <windhawk_utils.h>
 
 #include <dwmapi.h>
-#include <xamlom.h>
-#ifdef WH_TEST
-#include <psapi.h>
-#endif
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
-#include <functional>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #undef GetCurrentTime
@@ -88,10 +104,9 @@ Turn either part off in the settings for the Windows 11 look.
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
-#include <winrt/Windows.UI.Composition.h>
-#include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.h>
@@ -115,6 +130,10 @@ void LoadSettings() {
     g_flush = Wh_GetIntSetting(L"flush") != 0;
     g_start = Wh_GetIntSetting(L"start") != 0;
     g_menus = Wh_GetIntSetting(L"menus") != 0;
+}
+
+bool IsStartOrSearchRole() {
+    return g_role == Role::Start || g_role == Role::Search;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -166,60 +185,191 @@ std::wstring ThreadName(DWORD threadId) {
     return name;
 }
 
+// The taskbar's thread in explorer (all its XAML: taskbars, thumbnails,
+// overflow, its menus).
+DWORD TaskbarThread() {
+    static std::atomic<HWND> tray;
+    HWND h = tray;
+    if (!h || !IsWindow(h)) {
+        h = FindWindowW(L"Shell_TrayWnd", nullptr);
+        DWORD pid = 0;
+        if (h && (!GetWindowThreadProcessId(h, &pid) || pid != GetCurrentProcessId())) {
+            h = nullptr;
+        }
+        tray = h;
+    }
+    return h ? GetWindowThreadProcessId(h, nullptr) : 0;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Changes, recorded per UI thread so they can be put back
 
-struct CornerChange {
+// Set while this mod writes a value its own callbacks watch.
+thread_local bool t_settingMargin;
+thread_local bool t_movingThumbs;
+// Values this mod set on this thread: a pass that adds none changed nothing.
+thread_local int t_changeCount;
+
+struct FlagScope {
+    bool& flag;
+    explicit FlagScope(bool& f) : flag(f) { flag = true; }
+    ~FlagScope() { flag = false; }
+};
+
+// What's put back is the element's own (local) value as Windows had it, or
+// none: then the property is cleared, and values from styles and templates
+// apply again as before.
+enum class ValueKind { Radius, Thickness, Number };
+
+struct Change {
     winrt::weak_ref<wux::DependencyObject> element;
-    wux::CornerRadius radius;
-};
-struct MarginChange {
-    winrt::weak_ref<wux::FrameworkElement> element;
-    wux::Thickness margin;
-};
-struct CanvasChange {
-    winrt::weak_ref<wux::FrameworkElement> element;
-    double top;
+    wux::DependencyProperty property{nullptr};
+    wf::IInspectable local{nullptr};  // made by XAML; null: none
 };
 
 struct Changes {
-    std::vector<CornerChange> corners;
-    std::vector<MarginChange> margins;
-    std::vector<CanvasChange> canvas;
+    std::vector<Change> list;
+    std::map<std::pair<void*, void*>, size_t> index;  // (element, property)
+    size_t pruned = 0;                                 // size after the last prune
 };
 thread_local Changes* t_changes;
 
-Changes& GetChanges() {
+bool IsValueOf(wf::IInspectable const& v, ValueKind kind) {
+    switch (kind) {
+        case ValueKind::Radius:
+            return v.try_as<wf::IReference<wux::CornerRadius>>() != nullptr;
+        case ValueKind::Thickness:
+            return v.try_as<wf::IReference<wux::Thickness>>() != nullptr;
+        case ValueKind::Number:
+            return v.try_as<wf::IReference<double>>() != nullptr;
+    }
+    return false;
+}
+
+// The element's own value (null: none). Anything but a plain value (a
+// binding) is kept as the value it gives now.
+wf::IInspectable LocalValue(wux::DependencyObject const& e, wux::DependencyProperty const& p, ValueKind kind) {
+    auto v = e.ReadLocalValue(p);
+    if (!v || v == wux::DependencyProperty::UnsetValue()) {
+        return nullptr;
+    }
+    return IsValueOf(v, kind) ? v : e.GetValue(p);
+}
+
+bool IsSquareValue(wf::IInspectable const& v) {
+    auto ref = v ? v.try_as<wf::IReference<wux::CornerRadius>>() : nullptr;
+    if (!ref) {
+        return false;
+    }
+    auto r = ref.Value();
+    return r.TopLeft == 0 && r.TopRight == 0 && r.BottomRight == 0 && r.BottomLeft == 0;
+}
+
+void* Identity(wf::IInspectable const& o) {
+    return o.as<::IUnknown>().get();
+}
+
+// Records a property before this mod first changes it. windowsWrote: Windows
+// set it since, so its value now is what's put back (unless it's this mod's
+// own square radius, which another value only hides).
+void Record(wux::DependencyObject const& e, wux::DependencyProperty const& p, ValueKind kind,
+            bool windowsWrote = false) {
     if (!t_changes) {
         t_changes = new Changes();
     }
-    return *t_changes;
+    auto& c = *t_changes;
+    std::pair<void*, void*> key{Identity(e), winrt::get_abi(p)};
+    if (auto it = c.index.find(key); it != c.index.end()) {
+        auto& known = c.list[it->second];
+        if (known.element.get() == e) {
+            if (windowsWrote) {
+                auto now = LocalValue(e, p, kind);
+                if (!(kind == ValueKind::Radius && IsSquareValue(now))) {
+                    known.local = now;
+                }
+            }
+            return;
+        }
+        // The element recorded there is gone: this is a new one.
+        known = {winrt::make_weak(e), p, LocalValue(e, p, kind)};
+        return;
+    }
+    c.index[key] = c.list.size();
+    c.list.push_back({winrt::make_weak(e), p, LocalValue(e, p, kind)});
 }
 
-bool GetRadius(wux::DependencyObject const& e, wux::CornerRadius* r) {
+// Records of elements that are gone (explorer makes a new thumbnail card for
+// each showing) are dropped now and then, or they'd pile up.
+void PruneChanges() {
+    auto* c = t_changes;
+    if (!c || c->list.size() < c->pruned + 128) {
+        return;
+    }
+    std::erase_if(c->list, [](Change const& x) { return !x.element.get(); });
+    c->index.clear();
+    for (size_t i = 0; i < c->list.size(); i++) {
+        if (auto e = c->list[i].element.get()) {
+            c->index[{Identity(e), winrt::get_abi(c->list[i].property)}] = i;
+        }
+    }
+    c->pruned = c->list.size();
+}
+
+void RestoreChanges() {
+    auto* c = t_changes;
+    if (!c) {
+        return;
+    }
+    t_changes = nullptr;
+    {
+        FlagScope margin(t_settingMargin);
+        FlagScope thumbs(t_movingThumbs);
+        for (auto& x : c->list) {
+            if (auto e = x.element.get()) {
+                try {
+                    if (x.local) {
+                        e.SetValue(x.property, x.local);
+                    } else {
+                        e.ClearValue(x.property);
+                    }
+                } catch (...) {
+                }
+            }
+        }
+    }
+    delete c;
+}
+
+// Corner radius and its property (false: the element has none).
+bool GetRadius(wux::DependencyObject const& e, wux::CornerRadius* r, wux::DependencyProperty* p) {
     if (auto x = e.try_as<wuxc::Border>()) {
         *r = x.CornerRadius();
+        *p = wuxc::Border::CornerRadiusProperty();
     } else if (auto x = e.try_as<wuxc::Grid>()) {
         *r = x.CornerRadius();
+        *p = wuxc::Grid::CornerRadiusProperty();
     } else if (auto x = e.try_as<wuxc::ContentPresenter>()) {
         *r = x.CornerRadius();
+        *p = wuxc::ContentPresenter::CornerRadiusProperty();
     } else if (auto x = e.try_as<wuxc::Control>()) {
         *r = x.CornerRadius();
+        *p = wuxc::Control::CornerRadiusProperty();
     } else {
         return false;
     }
     return true;
 }
 
-void SetRadius(wux::DependencyObject const& e, wux::CornerRadius const& r) {
+void SetSquare(wux::DependencyObject const& e) {
+    wux::CornerRadius square{0, 0, 0, 0};
     if (auto x = e.try_as<wuxc::Border>()) {
-        x.CornerRadius(r);
+        x.CornerRadius(square);
     } else if (auto x = e.try_as<wuxc::Grid>()) {
-        x.CornerRadius(r);
+        x.CornerRadius(square);
     } else if (auto x = e.try_as<wuxc::ContentPresenter>()) {
-        x.CornerRadius(r);
+        x.CornerRadius(square);
     } else if (auto x = e.try_as<wuxc::Control>()) {
-        x.CornerRadius(r);
+        x.CornerRadius(square);
     }
 }
 
@@ -229,9 +379,12 @@ void SquareAll(wux::DependencyObject const& e, int depth = 0) {
         return;
     }
     wux::CornerRadius r;
-    if (GetRadius(e, &r) && (r.TopLeft > 0 || r.TopRight > 0 || r.BottomRight > 0 || r.BottomLeft > 0)) {
-        GetChanges().corners.push_back({winrt::make_weak(e), r});
-        SetRadius(e, wux::CornerRadius{0, 0, 0, 0});
+    wux::DependencyProperty p{nullptr};
+    if (GetRadius(e, &r, &p) && (r.TopLeft > 0 || r.TopRight > 0 || r.BottomRight > 0 || r.BottomLeft > 0)) {
+        // Rounded again after this mod squared it: Windows' value now.
+        Record(e, p, ValueKind::Radius, true);
+        SetSquare(e);
+        t_changeCount++;
     }
     int count = VisualTreeHelper::GetChildrenCount(e);
     for (int i = 0; i < count; i++) {
@@ -239,74 +392,17 @@ void SquareAll(wux::DependencyObject const& e, int depth = 0) {
     }
 }
 
-thread_local bool t_settingMargin;
-
-// Margin is recorded the first time it's changed.
 void SetMargin(wux::FrameworkElement const& e, wux::Thickness const& m) {
-    auto& margins = GetChanges().margins;
-    bool known = std::any_of(margins.begin(), margins.end(),
-                             [&](MarginChange const& c) { return c.element.get() == e; });
-    if (!known) {
-        margins.push_back({winrt::make_weak(e), e.Margin()});
-    }
-    t_settingMargin = true;
+    Record(e, wux::FrameworkElement::MarginProperty(), ValueKind::Thickness);
+    FlagScope setting(t_settingMargin);
     e.Margin(m);
-    t_settingMargin = false;
+    t_changeCount++;
 }
 
 void SetCanvasTop(wux::FrameworkElement const& e, double top) {
-    auto& canvas = GetChanges().canvas;
-    bool known = std::any_of(canvas.begin(), canvas.end(),
-                             [&](CanvasChange const& c) { return c.element.get() == e; });
-    if (!known) {
-        canvas.push_back({winrt::make_weak(e), wuxc::Canvas::GetTop(e)});
-    }
+    Record(e, wuxc::Canvas::TopProperty(), ValueKind::Number);
     wuxc::Canvas::SetTop(e, top);
-}
-
-// Records of elements that are gone (explorer makes a new thumbnail card for
-// each showing) are dropped, or they'd pile up.
-void PruneChanges() {
-    if (auto* c = t_changes) {
-        std::erase_if(c->corners, [](CornerChange const& x) { return !x.element.get(); });
-        std::erase_if(c->margins, [](MarginChange const& x) { return !x.element.get(); });
-        std::erase_if(c->canvas, [](CanvasChange const& x) { return !x.element.get(); });
-    }
-}
-
-void RestoreChanges() {
-    auto* c = t_changes;
-    if (!c) {
-        return;
-    }
-    t_changes = nullptr;
-    for (auto& x : c->corners) {
-        if (auto e = x.element.get()) {
-            try {
-                SetRadius(e, x.radius);
-            } catch (...) {
-            }
-        }
-    }
-    t_settingMargin = true;
-    for (auto& x : c->margins) {
-        if (auto e = x.element.get()) {
-            try {
-                e.Margin(x.margin);
-            } catch (...) {
-            }
-        }
-    }
-    t_settingMargin = false;
-    for (auto& x : c->canvas) {
-        if (auto e = x.element.get()) {
-            try {
-                wuxc::Canvas::SetTop(e, x.top);
-            } catch (...) {
-            }
-        }
-    }
-    delete c;
+    t_changeCount++;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -498,14 +594,7 @@ void WatchMargin(wux::FrameworkElement const& container, wux::FrameworkElement c
             }
             try {
                 // Windows' own write: what unloading puts back from now on.
-                auto fe = sender.as<wux::FrameworkElement>();
-                if (auto* c = t_changes) {
-                    for (auto& m : c->margins) {
-                        if (m.element.get() == fe) {
-                            m.margin = fe.Margin();
-                        }
-                    }
-                }
+                Record(sender, wux::FrameworkElement::MarginProperty(), ValueKind::Thickness, true);
                 if (t_inRule || !g_flush || (!g_start && IsStartOrSearch(rule->root))) {
                     return;
                 }
@@ -548,14 +637,8 @@ void ApplyRule(wux::FrameworkElement const& root, Rule const& rule, bool settle)
     if (t_inRule) {
         return;
     }
-    t_inRule = true;
-    try {
-        ApplyRuleOnce(root, rule, settle);
-    } catch (...) {
-        t_inRule = false;
-        throw;
-    }
-    t_inRule = false;
+    FlagScope inRule(t_inRule);
+    ApplyRuleOnce(root, rule, settle);
 }
 
 void ApplyRuleOnce(wux::FrameworkElement const& root, Rule const& rule, bool settle) {
@@ -577,10 +660,6 @@ void ApplyRuleOnce(wux::FrameworkElement const& root, Rule const& rule, bool set
     auto border = Outline(panel);
     double down = rule.bottom ? m.Bottom + (container.ActualHeight() - corner.Y) + border.Bottom : 0;
     double right = rule.right ? m.Right + (container.ActualWidth() - corner.X) + border.Right : 0;
-#ifdef WH_TEST
-    Wh_Log(L"rule %s: container %.0fx%.0f m.b=%.0f panel corner %.0f,%.0f -> down %.1f right %.1f", rule.container,
-           container.ActualWidth(), container.ActualHeight(), m.Bottom, corner.X, corner.Y, down, right);
-#endif
     // Only real gaps, and only Windows-sized ones.
     down = (down >= 0.5 && down <= 40) ? down : 0;
     right = (right >= 0.5 && right <= 40) ? right : 0;
@@ -643,9 +722,7 @@ void ApplySurface(wux::FrameworkElement const& content, HMONITOR monitor) {
         return;
     }
     auto cls = winrt::get_class_name(content);
-    bool isStartOrSearch = cls == L"StartMenu.StartBlendedFlexFrame" || cls == L"Cortana.UI.Views.TaskbarSearchPage" ||
-                           cls == L"Windows.UI.Xaml.Controls.Canvas";
-    if (isStartOrSearch && !g_start) {
+    if (IsStartOrSearch(cls) && !g_start) {
         return;
     }
     if (g_flush && TaskbarAtBottom(monitor)) {
@@ -674,8 +751,6 @@ void ApplySurface(wux::FrameworkElement const& content, HMONITOR monitor) {
 ////////////////////////////////////////////////////////////////////////////////
 // Thumbnails (explorer): a full-monitor island; the card is HoverFlyoutGrid,
 // placed with Canvas.Top by explorer on every hover.
-
-thread_local bool t_movingThumbs;
 
 // Explorer sets the card's Canvas.Top on every hover, and again when moving to
 // another button's thumbnails. The card is fitted the moment it does (and when
@@ -723,7 +798,6 @@ HWND ThumbsWindow(bool* shown) {
     *shown = s.shown != nullptr;
     return s.shown ? s.shown : s.any;
 }
-
 
 // Explorer clips the thumbnails' island window to where it put the card (a
 // window region). The card is moved down onto the taskbar, so the region is
@@ -954,11 +1028,7 @@ void FreeIslandRegions() {
 constexpr double kOwnTop = 1.0 / 1024;
 
 void MoveThumbs(wux::FrameworkElement const& grid, double top) {
-    // Reset even if setting it throws, or thumbnails stop being fitted.
-    struct Moving {
-        Moving() { t_movingThumbs = true; }
-        ~Moving() { t_movingThumbs = false; }
-    } moving;
+    FlagScope moving(t_movingThumbs);
     SetCanvasTop(grid, top);
 }
 
@@ -988,38 +1058,62 @@ struct ThumbsFit {
 // is left out while it does.
 constexpr wchar_t kSkirtName[] = L"SharpAndFlushSkirt";
 constexpr double kSkirtBelow = 600;  // DIPs past the card's bottom (> any card's height change)
-thread_local winrt::weak_ref<wuxc::Grid> t_skirt;
-// The card whose bottom outline is left out, and that outline.
-thread_local winrt::weak_ref<wuxc::Border> t_edgeCard;
-thread_local double t_edgeBottom;
+
+struct SkirtState {
+    winrt::weak_ref<wuxc::Grid> skirt;
+    winrt::weak_ref<wuxc::Border> edgeCard;  // the card whose bottom outline is left out
+    double edgeBottom = 0;                   // that outline
+    wf::IInspectable edgeLocal{nullptr};     // its own BorderThickness (null: none)
+};
+thread_local SkirtState* t_skirt;
+
+SkirtState& Skirt() {
+    if (!t_skirt) {
+        t_skirt = new SkirtState();
+    }
+    return *t_skirt;
+}
 
 // The card's bottom outline as explorer has it (it's 0 while left out).
 double CardOutlineBottom(wux::FrameworkElement const& card) {
-    if (auto c = t_edgeCard.get(); c && c == card) {
-        return t_edgeBottom;
+    if (auto* s = t_skirt) {
+        if (auto c = s->edgeCard.get(); c && c == card) {
+            return s->edgeBottom;
+        }
     }
     return Outline(card).Bottom;
 }
 
 void RestoreCardEdge() {
-    auto card = t_edgeCard.get();
-    t_edgeCard = nullptr;
+    auto* s = t_skirt;
+    if (!s) {
+        return;
+    }
+    auto card = s->edgeCard.get();
+    auto local = s->edgeLocal;
+    s->edgeCard = nullptr;
+    s->edgeLocal = nullptr;
     if (!card) {
         return;
     }
     try {
-        auto t = card.BorderThickness();
-        if (t.Bottom == 0) {
-            t.Bottom = t_edgeBottom;
-            card.BorderThickness(t);
+        if (card.BorderThickness().Bottom == 0) {
+            if (local) {
+                card.SetValue(wuxc::Border::BorderThicknessProperty(), local);
+            } else {
+                card.ClearValue(wuxc::Border::BorderThicknessProperty());
+            }
         }
     } catch (...) {
     }
 }
 
 void RemoveSkirtElement() {
-    auto skirt = t_skirt.get();
-    t_skirt = nullptr;
+    auto* s = t_skirt;
+    auto skirt = s ? s->skirt.get() : nullptr;
+    if (s) {
+        s->skirt = nullptr;
+    }
     if (!skirt) {
         return;
     }
@@ -1049,11 +1143,6 @@ void PlaceSkirt(wux::FrameworkElement const& grid, bool inCallback) {
     if (inCallback) {
         return;
     }
-#ifdef WH_TEST
-    if (Wh_GetIntSetting(L"noSkirt")) {
-        return;
-    }
-#endif
     auto panel = grid.try_as<wuxc::Panel>();
     auto card = FindByName(grid, L"HoverFlyoutBackground").try_as<wuxc::Border>();
     if (!panel || !card || card.ActualHeight() <= 0) {
@@ -1080,18 +1169,23 @@ void PlaceSkirt(wux::FrameworkElement const& grid, bool inCallback) {
         return;
     }
     // The bottom outline: left out (a new card's is recorded first).
-    if (t_edgeCard.get() != card) {
+    auto& s = Skirt();
+    auto thicknessProperty = wuxc::Border::BorderThicknessProperty();
+    if (s.edgeCard.get() != card) {
         RestoreCardEdge();
-        t_edgeBottom = card.BorderThickness().Bottom;
-        t_edgeCard = winrt::make_weak(card);
+        s.edgeBottom = card.BorderThickness().Bottom;
+        s.edgeLocal = LocalValue(card, thicknessProperty, ValueKind::Thickness);
+        s.edgeCard = winrt::make_weak(card);
     }
     if (auto t = card.BorderThickness(); t.Bottom != 0) {
-        t_edgeBottom = t.Bottom;  // explorer set it again
+        // Explorer set it again: its value from now on.
+        s.edgeBottom = t.Bottom;
+        s.edgeLocal = LocalValue(card, thicknessProperty, ValueKind::Thickness);
         t.Bottom = 0;
         card.BorderThickness(t);
     }
 
-    auto skirt = t_skirt.get();
+    auto skirt = s.skirt.get();
     if (skirt && VisualTreeHelper::GetParent(skirt) != grid) {
         RemoveSkirtElement();
         skirt = nullptr;
@@ -1116,7 +1210,7 @@ void PlaceSkirt(wux::FrameworkElement const& grid, bool inCallback) {
         }
         wuxc::Canvas::SetZIndex(skirt, z - 1);
         panel.Children().Append(skirt);
-        t_skirt = winrt::make_weak(skirt);
+        s.skirt = winrt::make_weak(skirt);
     }
     if (auto inner = skirt.Children().GetAt(0).try_as<wuxc::Border>()) {
         auto own = inner.Background().try_as<wux::Media::SolidColorBrush>();
@@ -1132,10 +1226,6 @@ void PlaceSkirt(wux::FrameworkElement const& grid, bool inCallback) {
         auto r = card.CornerRadius();
         inner.CornerRadius({r.TopLeft, r.TopRight, 0, 0});
     }
-#ifdef WH_TEST
-    Wh_Log(L"skirt: card y %.1f h %.1f | skirt %.1fx%.1f", LayoutOffset(card, grid).Y, card.ActualHeight(),
-           skirt.ActualWidth(), skirt.ActualHeight());
-#endif
 }
 
 // NoFit: the taskbar isn't at the bottom (or hides): explorer's own spot.
@@ -1220,12 +1310,6 @@ void PlaceThumbs(wux::FrameworkElement const& grid, bool inCallback) {
                 // Not cut at the taskbar: the strip would show over it.
                 RemoveSkirt();
             }
-#ifdef WH_TEST
-            RECT box{};
-            GetWindowRgnBox(fit.island, &box);
-            Wh_Log(L"thumbs: base %.1f fit %.1f (was %.1f), region shift %d, region %d-%d (clip %d)", t_thumbBase,
-                   fit.top, top, (int)(cardTop - explorerTop), (int)box.top, (int)box.bottom, (int)fit.clipBottom);
-#endif
             break;
         }
         case FitResult::Unknown:
@@ -1258,77 +1342,11 @@ void PlaceThumbs(wux::FrameworkElement const& grid, bool inCallback) {
 }
 
 // Explorer placed the card (called from its Canvas.Top change).
-#ifdef WH_TEST
-// What animates the card: transforms, transitions, clips from it up to the
-// root, and the elements inside it.
-void DumpThumbs(wux::FrameworkElement const& grid) {
-    static bool done;
-    if (done) {
-        return;
-    }
-    done = true;
-    auto describe = [](wux::UIElement const& u, int depth) {
-        auto fe = u.try_as<wux::FrameworkElement>();
-        auto m = fe ? fe.Margin() : wux::Thickness{};
-        std::wstring rt = u.RenderTransform() ? std::wstring(winrt::get_class_name(u.RenderTransform())) : L"-";
-        int transitions = u.Transitions() ? (int)u.Transitions().Size() : 0;
-        std::wstring tnames;
-        if (u.Transitions()) {
-            for (auto const& t : u.Transitions()) {
-                tnames += std::wstring(winrt::get_class_name(t)) + L" ";
-            }
-        }
-        Wh_Log(L"dump %*s%s '%s' %.0fx%.0f m=%.0f,%.0f,%.0f,%.0f op=%.2f rt=%s clip=%d trans=%d %s proj=%d", depth * 2,
-               L"", winrt::get_class_name(u).c_str(), fe ? fe.Name().c_str() : L"", fe ? fe.ActualWidth() : 0.0,
-               fe ? fe.ActualHeight() : 0.0, m.Left, m.Top, m.Right, m.Bottom, u.Opacity(), rt.c_str(),
-               (int)(u.Clip() != nullptr), transitions, tnames.c_str(), (int)(u.Projection() != nullptr));
-    };
-    Wh_Log(L"dump: ancestors of HoverFlyoutGrid");
-    wux::DependencyObject e = grid;
-    for (int i = 0; e && i < 12; i++, e = VisualTreeHelper::GetParent(e)) {
-        if (auto u = e.try_as<wux::UIElement>()) {
-            describe(u, 0);
-        }
-    }
-    Wh_Log(L"dump: inside HoverFlyoutGrid");
-    std::function<void(wux::DependencyObject const&, int)> walk = [&](wux::DependencyObject const& d, int depth) {
-        if (depth > 5) {
-            return;
-        }
-        int n = VisualTreeHelper::GetChildrenCount(d);
-        for (int i = 0; i < n; i++) {
-            auto c = VisualTreeHelper::GetChild(d, i);
-            if (auto u = c.try_as<wux::UIElement>()) {
-                describe(u, depth);
-            }
-            walk(c, depth + 1);
-        }
-    };
-    walk(grid, 1);
-}
-#endif
-
 void OnThumbsPlaced(wux::FrameworkElement const& grid, bool inCallback) {
-#ifdef WH_TEST
-    try {
-        DumpThumbs(grid);
-    } catch (...) {
-    }
-#endif
     t_thumbBase = wuxc::Canvas::GetTop(grid);
     t_thumbBaseKnown = true;
-    PruneChanges();
     // What's put back on unload is explorer's own latest value.
-    for (auto& c : GetChanges().canvas) {
-        if (c.element.get() == grid) {
-            c.top = t_thumbBase;
-        }
-    }
-#ifdef WH_TEST
-    bool shown = false;
-    ThumbsWindow(&shown);
-    Wh_Log(L"thumbs placed at %.1f (island shown %d), shift %.1f", t_thumbBase, (int)shown, t_thumbShift);
-#endif
+    Record(grid, wuxc::Canvas::TopProperty(), ValueKind::Number, true);
     PlaceThumbs(grid, inCallback);
 }
 
@@ -1369,7 +1387,8 @@ void UnwatchThumbs() {
     delete w;
 }
 
-void WatchThumbs(wux::FrameworkElement const& grid) {
+// inCallback: inside explorer's own update (only Canvas.Top is set there).
+void WatchThumbs(wux::FrameworkElement const& grid, bool inCallback) {
     if (t_thumbsWatch && t_thumbsWatch->grid.get() == grid) {
         return;
     }
@@ -1377,20 +1396,13 @@ void WatchThumbs(wux::FrameworkElement const& grid) {
     // Recorded before registering, so whatever registers is unregistered.
     auto* w = new ThumbsWatch{winrt::make_weak(grid)};
     t_thumbsWatch = w;
-#ifdef WH_TEST
-    Wh_Log(L"thumbs: watching the card grid, top %.1f", wuxc::Canvas::GetTop(grid));
-#endif
     w->topToken = grid.RegisterPropertyChangedCallback(
         wuxc::Canvas::TopProperty(), [](wux::DependencyObject const& sender, wux::DependencyProperty const&) {
             if (t_movingThumbs) {
                 return;
             }
             try {
-                auto g = sender.as<wux::FrameworkElement>();
-#ifdef WH_TEST
-                Wh_Log(L"thumbs: Canvas.Top changed to %.1f", wuxc::Canvas::GetTop(g));
-#endif
-                OnThumbsPlaced(g, true);
+                OnThumbsPlaced(sender.as<wux::FrameworkElement>(), true);
             } catch (...) {
             }
             Schedule(false);
@@ -1409,22 +1421,26 @@ void WatchThumbs(wux::FrameworkElement const& grid) {
     });
     // A new card, not moved by this mod yet: what's there is explorer's, and
     // the correction found before applies to it too.
-    OnThumbsPlaced(grid, false);
+    OnThumbsPlaced(grid, inCallback);
+}
+
+wux::FrameworkElement ThumbsGrid(wux::FrameworkElement const& frame) {
+    auto grid = FindByName(frame, L"HoverFlyoutGrid");
+    return grid && FindByName(grid, L"HoverFlyoutBackground") ? grid : nullptr;
 }
 
 void ApplyThumbnails(wux::FrameworkElement const& frame) {
-    auto grid = FindByName(frame, L"HoverFlyoutGrid");
-    auto card = grid ? FindByName(grid, L"HoverFlyoutBackground") : nullptr;
-    if (!card || g_unloading) {
+    auto grid = ThumbsGrid(frame);
+    if (!grid || g_unloading) {
         return;
     }
-    WatchThumbs(grid);
+    WatchThumbs(grid, false);
     if (g_sharp) {
         PruneChanges();
         SquareAll(grid);
     }
-    // Also the first showing (found by the tree walk, not a change) and the
-    // backstop for anything the callbacks missed.
+    // The backstop for anything the callbacks missed, and the region and the
+    // strip behind the card (never set inside explorer's updates).
     PlaceThumbs(grid, false);
 }
 
@@ -1436,13 +1452,13 @@ enum class RootKind { Window, Thumbnails, Overflow, Taskbar, QuickSettings };
 struct AttachedRoot {
     RootKind kind;
     winrt::weak_ref<wux::FrameworkElement> element;
-    // Thumbnails: explorer makes a new frame for each showing in the same
+    // Thumbnails and taskbars: explorer can make a new frame in the same
     // island, so the island's XamlRoot is what's kept.
     winrt::weak_ref<wux::XamlRoot> xamlRoot;
-    // Property callbacks; weak, so a root Windows replaces can go.
+    // Property callbacks and size watches; weak, so a root Windows replaces
+    // can go.
     std::vector<std::pair<winrt::weak_ref<wux::DependencyObject>, int64_t>> callbacks;
-    winrt::event_token sizeToken{};
-    winrt::weak_ref<wux::FrameworkElement> sizeElement;
+    std::vector<std::pair<winrt::weak_ref<wux::FrameworkElement>, winrt::event_token>> sizes;
 };
 
 struct PlacedPopup {
@@ -1451,12 +1467,21 @@ struct PlacedPopup {
     std::shared_ptr<double> shift;  // DIPs
 };
 
+// Made before it's in the tree: attached once it loads.
+struct PendingLoad {
+    winrt::weak_ref<wux::FrameworkElement> element;
+    winrt::event_token token{};
+    RootKind kind;
+};
+
 struct ThreadState {
     std::vector<AttachedRoot> roots;
     std::vector<PlacedPopup> popups;
+    std::vector<PendingLoad> pending;
     winrt::Windows::System::DispatcherQueueTimer timer{nullptr};
     winrt::event_token tick{};
     int ticksLeft = 0;
+    int idleTicks = 0;
     // One pass as soon as the thread's message loop runs again (a thumbnail
     // card about to show).
     winrt::Windows::System::DispatcherQueueTimer soon{nullptr};
@@ -1465,23 +1490,58 @@ struct ThreadState {
     winrt::event_token visibilityToken{};
     // Popup windows shown (context menus, tooltips) on island threads.
     HWINEVENTHOOK popupHook = nullptr;
+    // The taskbar's thread: its flyouts start square.
+    bool taskbar = false;
 };
 thread_local ThreadState* t_state;
 
+// Threads with a state, each with a window it's reached through.
+struct ThreadRecord {
+    DWORD tid;
+    HWND window;
+};
 SRWLOCK g_threadsLock = SRWLOCK_INIT;
-std::vector<DWORD> g_threads;
+std::vector<ThreadRecord> g_threads;
 
-ThreadState* GetThreadState() {
-    if (!t_state) {
-        t_state = new ThreadState();
-        AcquireSRWLockExclusive(&g_threadsLock);
-        g_threads.push_back(GetCurrentThreadId());
-        ReleaseSRWLockExclusive(&g_threadsLock);
+// A window of a thread, message-only ones included (every XAML thread has
+// one).
+HWND FindThreadWindow(DWORD tid) {
+    HWND found = nullptr;
+    EnumThreadWindows(
+        tid,
+        [](HWND h, LPARAM p) -> BOOL {
+            *(HWND*)p = h;
+            return FALSE;
+        },
+        (LPARAM)&found);
+    for (HWND h = nullptr; !found && (h = FindWindowExW(HWND_MESSAGE, h, nullptr, nullptr));) {
+        if (GetWindowThreadProcessId(h, nullptr) == tid) {
+            found = h;
+        }
     }
-    return t_state;
+    return found;
 }
 
-HMONITOR ThreadMonitor();
+// This thread's state, made the first time. Null if the thread has no window
+// to reach it by at unload, or the mod is unloading: then nothing may be
+// registered on it.
+ThreadState* GetThreadState() {
+    if (t_state) {
+        return t_state;
+    }
+    DWORD tid = GetCurrentThreadId();
+    HWND window = FindThreadWindow(tid);
+    if (!window) {
+        return nullptr;
+    }
+    AcquireSRWLockExclusive(&g_threadsLock);
+    if (!g_unloading) {
+        t_state = new ThreadState();
+        g_threads.push_back({tid, window});
+    }
+    ReleaseSRWLockExclusive(&g_threadsLock);
+    return t_state;
+}
 
 // The element a root's surfaces are found in (for thumbnails, whatever the
 // island shows now).
@@ -1504,9 +1564,9 @@ wux::FrameworkElement RootElement(AttachedRoot const& r) {
 thread_local bool t_movingPopup;
 
 void MovePopup(wuxc::Primitives::Popup const& popup, double offset) {
-    t_movingPopup = true;
+    FlagScope moving(t_movingPopup);
     popup.VerticalOffset(offset);
-    t_movingPopup = false;
+    t_changeCount++;
 }
 
 std::shared_ptr<double> WatchPlacement(ThreadState& st, wuxc::Primitives::Popup const& popup) {
@@ -1533,7 +1593,7 @@ std::shared_ptr<double> WatchPlacement(ThreadState& st, wuxc::Primitives::Popup 
     return shift;
 }
 
-void ApplyPopups(wux::FrameworkElement const& root, bool taskbar) {
+void ApplyPopups(ThreadState& st, wux::FrameworkElement const& root, bool taskbar) {
     if (!root.XamlRoot()) {
         return;
     }
@@ -1547,19 +1607,13 @@ void ApplyPopups(wux::FrameworkElement const& root, bool taskbar) {
             SquareAll(child);
         }
         if (flush && child.ActualHeight() > 0) {
-            auto shift = WatchPlacement(*t_state, popup);
+            auto shift = WatchPlacement(st, popup);
             // The popup's top edge is the taskbar's: its bottom should be 0,
             // with the menu's outline past it. From layout (where the popup
             // places it), not rendering: menus slide in.
             auto slot = wux::Controls::Primitives::LayoutInformation::GetLayoutSlot(child);
             double bottom = slot.Y + child.Margin().Top + child.ActualHeight();
             double gap = -bottom + Outline(child).Bottom;
-#ifdef WH_TEST
-            Wh_Log(L"popup %s: offset %.1f slot.y %.1f h %.0f render bottom %.1f outline %.0f -> gap %.1f (shift %.1f)",
-                   winrt::get_class_name(child).c_str(), popup.VerticalOffset(), slot.Y, child.ActualHeight(),
-                   child.TransformToVisual(root).TransformPoint({0, (float)child.ActualHeight()}).Y,
-                   Outline(child).Bottom, gap, *shift);
-#endif
             // A correction that went too far comes back too.
             if (std::abs(gap) >= 0.5 && std::abs(gap) <= 40) {
                 MovePopup(popup, popup.VerticalOffset() + gap);
@@ -1588,23 +1642,17 @@ void ApplyThread() {
                     break;
                 case RootKind::Thumbnails:
                     ApplyThumbnails(e);
-                    ApplyPopups(e, false);
+                    ApplyPopups(*st, e, false);
                     break;
                 case RootKind::Overflow:
                     ApplySurface(e, CursorMonitor());
-                    ApplyPopups(e, false);
+                    ApplyPopups(*st, e, false);
                     break;
                 case RootKind::Taskbar:
-                    ApplyPopups(e, true);
+                    ApplyPopups(*st, e, true);
                     break;
                 case RootKind::QuickSettings:
-                    // #L2Frame only holds sub-pages (Wi-Fi list, sound
-                    // output); the panel is the window's root page.
-                    if (auto xamlRoot = e.XamlRoot()) {
-                        if (auto page = xamlRoot.Content().try_as<wux::FrameworkElement>()) {
-                            ApplySurface(page, CursorMonitor());
-                        }
-                    }
+                    ApplySurface(e, CursorMonitor());
                     break;
             }
         } catch (...) {
@@ -1613,9 +1661,10 @@ void ApplyThread() {
     }
 }
 
-// Re-applies a few times over the next second: popups build over several
-// layout passes, and slide in. now=false from inside Windows' own property
-// changes: only the timer, nothing applied right there.
+// Re-applies over the next second: popups build over several layout passes,
+// and slide in. Stops early once three passes in a row change nothing.
+// now=false from inside Windows' own property changes: only the timer,
+// nothing applied right there.
 void Schedule(bool now) {
     auto* st = t_state;
     if (!st || g_unloading) {
@@ -1635,20 +1684,17 @@ void Schedule(bool now) {
                 if (!st) {
                     return;
                 }
+                int before = t_changeCount;
                 ApplyThread();
-                if (--st->ticksLeft <= 0) {
+                st->idleTicks = t_changeCount == before ? st->idleTicks + 1 : 0;
+                if (--st->ticksLeft <= 0 || st->idleTicks >= 3) {
                     st->timer.Stop();
                 }
             });
         }
         // About a second: open animations end in that time.
         st->ticksLeft = 11;
-#ifdef WH_TEST
-        // settings.ini diag=1: keep checking (and logging) all the time.
-        if (Wh_GetIntSetting(L"diag")) {
-            st->ticksLeft = 1000000;
-        }
-#endif
+        st->idleTicks = 0;
         st->timer.Start();
         if (now) {
             ApplyThread();
@@ -1687,9 +1733,13 @@ void ScheduleSoon() {
     Schedule(false);
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Window corners (DWM)
+
 // Popup windows ask the window manager for rounded corners themselves
 // (context menus, tooltips, Quick Settings); those requests are answered
-// with square ones.
+// with square ones. Each window's own request is kept, and put back when
+// "Square corners" is turned off and on unload.
 bool IsPopupWindowClass(PCWSTR cls) {
     for (PCWSTR c : {L"Xaml_WindowedPopupClass", L"TopLevelWindowForOverflowXamlIsland", L"ControlCenterWindow",
                      L"XamlExplorerHostIslandWindow", L"Windows.UI.Core.CoreWindow"}) {
@@ -1700,39 +1750,111 @@ bool IsPopupWindowClass(PCWSTR cls) {
     return false;
 }
 
+// A popup of the taskbar's: in explorer, only those of the taskbar's thread
+// (not File Explorer's).
 bool IsPopupWindow(HWND h) {
     WCHAR cls[64];
-    return g_role != Role::Other && GetClassNameW(h, cls, ARRAYSIZE(cls)) && IsPopupWindowClass(cls);
+    if (g_role == Role::Other || !GetClassNameW(h, cls, ARRAYSIZE(cls)) || !IsPopupWindowClass(cls)) {
+        return false;
+    }
+    if (g_role == Role::Explorer) {
+        return _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") != 0 &&
+               GetWindowThreadProcessId(h, nullptr) == TaskbarThread();
+    }
+    return true;
+}
+
+bool ShouldSquare(HWND h) {
+    return g_sharp && !g_unloading && (!IsStartOrSearchRole() || g_start) && IsPopupWindow(h);
 }
 
 using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
 DwmSetWindowAttribute_t DwmSetWindowAttribute_Original;
+DwmSetWindowAttribute_t g_dwmSetWindowAttribute;  // the real one (unhooked at unload)
+
+struct WindowCorner {
+    HWND window;
+    DWORD requested;  // the window's own preference
+    bool squared;     // this mod's square one is set
+};
+SRWLOCK g_cornerLock = SRWLOCK_INIT;
+std::vector<WindowCorner> g_corners;
+
+// Under g_cornerLock.
+WindowCorner& CornerRecord(HWND h) {
+    for (auto& c : g_corners) {
+        if (c.window == h) {
+            return c;
+        }
+    }
+    std::erase_if(g_corners, [](WindowCorner const& c) { return !IsWindow(c.window); });
+    g_corners.push_back({h, DWMWCP_DEFAULT, false});
+    return g_corners.back();
+}
+
 HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND h, DWORD attribute, LPCVOID value, DWORD size) {
-    if (attribute == DWMWA_WINDOW_CORNER_PREFERENCE && g_sharp && !g_unloading && size == sizeof(DWORD) &&
-        IsPopupWindow(h)) {
-        DWORD square = DWMWCP_DONOTROUND;
-        return DwmSetWindowAttribute_Original(h, attribute, &square, sizeof(square));
+    if (attribute != DWMWA_WINDOW_CORNER_PREFERENCE || size != sizeof(DWORD) || !value || g_unloading ||
+        !IsPopupWindow(h)) {
+        return DwmSetWindowAttribute_Original(h, attribute, value, size);
+    }
+    bool square = ShouldSquare(h);
+    AcquireSRWLockExclusive(&g_cornerLock);
+    auto& c = CornerRecord(h);
+    c.requested = *(const DWORD*)value;
+    c.squared = square;
+    ReleaseSRWLockExclusive(&g_cornerLock);
+    if (square) {
+        DWORD squareValue = DWMWCP_DONOTROUND;
+        return DwmSetWindowAttribute_Original(h, attribute, &squareValue, sizeof(squareValue));
     }
     return DwmSetWindowAttribute_Original(h, attribute, value, size);
 }
 
+// A popup that asked before the mod loaded: its own request is taken to be
+// Windows' default.
 void SquareWindow(HWND h) {
-    if (g_sharp && DwmSetWindowAttribute_Original && IsPopupWindow(h)) {
-        DWORD square = DWMWCP_DONOTROUND;
-        DwmSetWindowAttribute_Original(h, DWMWA_WINDOW_CORNER_PREFERENCE, &square, sizeof(square));
+    if (!DwmSetWindowAttribute_Original || !ShouldSquare(h)) {
+        return;
+    }
+    AcquireSRWLockExclusive(&g_cornerLock);
+    CornerRecord(h).squared = true;
+    ReleaseSRWLockExclusive(&g_cornerLock);
+    DWORD squareValue = DWMWCP_DONOTROUND;
+    DwmSetWindowAttribute_Original(h, DWMWA_WINDOW_CORNER_PREFERENCE, &squareValue, sizeof(squareValue));
+}
+
+// Each window gets what the settings want now: square, or its own request.
+// restore: its own request, for all (unload).
+void UpdateWindowCorners(DwmSetWindowAttribute_t set, bool restore) {
+    if (!set) {
+        return;
+    }
+    std::vector<std::pair<HWND, DWORD>> changes;
+    AcquireSRWLockExclusive(&g_cornerLock);
+    std::erase_if(g_corners, [](WindowCorner const& c) { return !IsWindow(c.window); });
+    for (auto& c : g_corners) {
+        bool square = !restore && ShouldSquare(c.window);
+        if (square != c.squared) {
+            c.squared = square;
+            changes.push_back({c.window, square ? (DWORD)DWMWCP_DONOTROUND : c.requested});
+        }
+    }
+    if (restore) {
+        g_corners.clear();
+    }
+    ReleaseSRWLockExclusive(&g_cornerLock);
+    for (auto& [h, value] : changes) {
+        set(h, DWMWA_WINDOW_CORNER_PREFERENCE, &value, sizeof(value));
     }
 }
 
 void CALLBACK OnPopupShown(HWINEVENTHOOK, DWORD, HWND h, LONG idObject, LONG idChild, DWORD, DWORD) {
-    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !h) {
+    // This thread's own popups (the hook sees the whole process).
+    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !h || g_unloading ||
+        GetWindowThreadProcessId(h, nullptr) != GetCurrentThreadId()) {
         return;
     }
     WCHAR cls[64];
-#ifdef WH_TEST
-    if (GetClassNameW(h, cls, ARRAYSIZE(cls))) {
-        Wh_Log(L"shown %s", cls);
-    }
-#endif
     if (GetClassNameW(h, cls, ARRAYSIZE(cls)) &&
         (_wcsicmp(cls, L"Xaml_WindowedPopupClass") == 0 ||
          _wcsicmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
@@ -1748,6 +1870,9 @@ void EnsurePopupHook(ThreadState& st) {
                                        GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
     }
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// Flyouts that start square
 
 // Context menus take their rounded window clip from the menu's corner radius
 // as they open, before they can be squared: so new flyouts in this process
@@ -1771,14 +1896,13 @@ void SquareFlyoutsFromStart() {
     if (g_overlayOverridden || !g_sharp || g_unloading) {
         return;
     }
-    g_overlayThread = GetCurrentThreadId();
     try {
         auto resources = wux::Application::Current().Resources();
         auto key = winrt::box_value(L"OverlayCornerRadius");
-        if (resources.HasKey(key)) {
-            g_overlayOriginal = resources.Lookup(key);
-        }
+        auto original = resources.HasKey(key) ? resources.Lookup(key) : nullptr;
         resources.Insert(key, SquareRadiusValue());
+        g_overlayOriginal = original;
+        g_overlayThread = GetCurrentThreadId();
         g_overlayOverridden = true;
         Wh_Log(L"Flyouts start square");
     } catch (...) {
@@ -1806,7 +1930,8 @@ void RestoreFlyoutCorners() {
 
 // The desktop's and File Explorer's menus are WinUI 3: explorer's own WinUI 3
 // app, whose resources each XAML thread (the desktop's, each File Explorer
-// window's) has a copy of. The same corner resource is set on each.
+// window's) has a copy of. The same corner resource is set on each, which
+// squares all their WinUI 3 menus and flyouts.
 namespace mux = winrt::Microsoft::UI::Xaml;
 
 struct SavedValue {
@@ -1831,11 +1956,11 @@ bool IsWinUIWindowClass(PCWSTR cls) {
 
 // On a WinUI 3 thread.
 void SquareWinUIMenus() {
-#ifdef WH_TEST
-    Wh_Log(L"SquareWinUIMenus on thread %u: sharp %d menus %d squared %d module %p", GetCurrentThreadId(),
-           (int)g_sharp, (int)g_menus, (int)t_winuiSquared, GetModuleHandleW(L"Microsoft.UI.Xaml.dll"));
-#endif
     if (!g_sharp || !g_menus || g_unloading || t_winuiSquared || !GetModuleHandleW(L"Microsoft.UI.Xaml.dll")) {
+        return;
+    }
+    // So that unloading reaches this thread.
+    if (!GetThreadState()) {
         return;
     }
     try {
@@ -1882,9 +2007,10 @@ void RestoreWinUIMenus() {
     ReleaseSRWLockExclusive(&g_winuiLock);
 }
 
-// Threads of this process that may run WinUI 3: its island and popups, and
-// File Explorer windows.
-std::vector<DWORD> WinUIThreads() {
+// A window on each thread of this process that may run WinUI 3: its island
+// and popups, and File Explorer windows.
+std::vector<HWND> WinUIThreadWindows() {
+    std::vector<HWND> windows;
     std::vector<DWORD> threads;
     for (PCWSTR cls : {L"XamlExplorerHostIslandWindow_WASDK", L"Microsoft.UI.Content.PopupWindowSiteBridge",
                        L"CabinetWClass"}) {
@@ -1893,11 +2019,15 @@ std::vector<DWORD> WinUIThreads() {
             DWORD tid = GetWindowThreadProcessId(h, &pid);
             if (pid == GetCurrentProcessId() && std::find(threads.begin(), threads.end(), tid) == threads.end()) {
                 threads.push_back(tid);
+                windows.push_back(h);
             }
         }
     }
-    return threads;
+    return windows;
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// Attaching roots
 
 bool IsAttached(ThreadState& st, wux::FrameworkElement const& e) {
     auto xamlRoot = e.XamlRoot();
@@ -1906,43 +2036,114 @@ bool IsAttached(ThreadState& st, wux::FrameworkElement const& e) {
     });
 }
 
-void AttachRoot(RootKind kind, wux::FrameworkElement const& e) {
+void WatchSize(AttachedRoot& r, wux::FrameworkElement const& e) {
+    // Inside XAML's own layout: only the timer, nothing laid out there.
+    r.sizes.push_back({winrt::make_weak(e), e.SizeChanged([](auto&&, auto&&) { Schedule(false); })});
+}
+
+// now: apply right away (false inside Windows' own calls: the timer does).
+void AttachRoot(RootKind kind, wux::FrameworkElement const& e, bool now) {
     // Unloading: nothing new that the unload might not reach.
-    if (g_unloading) {
+    if (g_unloading || !e) {
         return;
     }
-    auto& st = *GetThreadState();
-    if (IsAttached(st, e)) {
+    auto* st = GetThreadState();
+    if (!st || IsAttached(*st, e)) {
         return;
     }
     AttachedRoot r{kind, winrt::make_weak(e)};
-    // Thumbnails: the card is watched once it exists (ApplyThumbnails).
-    if (kind == RootKind::Thumbnails) {
+    if (kind == RootKind::Thumbnails || kind == RootKind::Taskbar) {
         if (auto xamlRoot = e.XamlRoot()) {
             r.xamlRoot = winrt::make_weak(xamlRoot);
         }
     } else if (kind == RootKind::QuickSettings) {
-        if (auto frame = e.try_as<wuxc::ContentControl>()) {
+        // Its sub-pages (Wi-Fi list, sound output) open in #L2Frame.
+        if (auto frame = FindByName(e, L"L2Frame").try_as<wuxc::ContentControl>()) {
             auto token = frame.RegisterPropertyChangedCallback(wuxc::ContentControl::ContentProperty(),
                                                                [](auto&&, auto&&) { Schedule(false); });
             r.callbacks.push_back({winrt::make_weak(frame.as<wux::DependencyObject>()), token});
+            WatchSize(r, frame);
         }
-        // Inside XAML's own layout: only the timer, nothing laid out there.
-        r.sizeElement = winrt::make_weak(e);
-        r.sizeToken = e.SizeChanged([](auto&&, auto&&) { Schedule(false); });
+        WatchSize(r, e);
     } else if (kind == RootKind::Overflow) {
-        r.sizeElement = winrt::make_weak(e);
-        r.sizeToken = e.SizeChanged([](auto&&, auto&&) { Schedule(false); });
+        WatchSize(r, e);
     }
-    st.roots.push_back(std::move(r));
+    st->roots.push_back(std::move(r));
     if (kind != RootKind::Window) {
-        EnsurePopupHook(st);
+        EnsurePopupHook(*st);
     }
     if (kind == RootKind::Taskbar) {
+        st->taskbar = true;
         SquareFlyoutsFromStart();
     }
     Wh_Log(L"Attached %s", winrt::get_class_name(e).c_str());
-    Schedule();
+    Schedule(now);
+}
+
+// The root for an element in it.
+wux::FrameworkElement RootFor(RootKind kind, wux::FrameworkElement const& e) {
+    // Quick Settings: the window's whole content.
+    if (kind == RootKind::QuickSettings) {
+        auto xamlRoot = e.XamlRoot();
+        return xamlRoot ? xamlRoot.Content().try_as<wux::FrameworkElement>() : nullptr;
+    }
+    return e;
+}
+
+void OnPendingLoaded(wf::IInspectable const& sender, wux::RoutedEventArgs const&) {
+    auto* st = t_state;
+    if (!st) {
+        return;
+    }
+    try {
+        auto element = sender.as<wux::FrameworkElement>();
+        bool found = false;
+        RootKind kind{};
+        for (auto it = st->pending.begin(); it != st->pending.end();) {
+            auto pending = it->element.get();
+            if (pending && pending == element) {
+                pending.Loaded(it->token);
+                kind = it->kind;
+                found = true;
+            }
+            it = !pending || pending == element ? st->pending.erase(it) : it + 1;
+        }
+        if (found && !g_unloading) {
+            if (auto root = RootFor(kind, element)) {
+                AttachRoot(kind, root, false);
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Attach error %08X", (unsigned)winrt::to_hresult());
+    }
+}
+
+void AttachWhenLoaded(RootKind kind, wux::FrameworkElement const& e) {
+    if (g_unloading || !e) {
+        return;
+    }
+    auto* st = GetThreadState();
+    if (!st) {
+        return;
+    }
+    if (e.IsLoaded()) {
+        if (auto root = RootFor(kind, e)) {
+            AttachRoot(kind, root, false);
+        }
+        return;
+    }
+    std::erase_if(st->pending, [](PendingLoad const& p) { return !p.element.get(); });
+    for (auto& p : st->pending) {
+        if (p.element.get() == e) {
+            return;
+        }
+    }
+    st->pending.push_back({winrt::make_weak(e), e.Loaded(&OnPendingLoaded), kind});
+}
+
+bool HasRoot(ThreadState const& st, RootKind kind) {
+    return std::any_of(st.roots.begin(), st.roots.end(),
+                       [&](AttachedRoot const& r) { return r.kind == kind && r.element.get(); });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1963,16 +2164,14 @@ HMONITOR ThreadMonitor() {
     return h ? MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) : CursorMonitor();
 }
 
-// CoreWindow threads attached, and island windows already looked in: the
-// watcher (below) only acts on new ones.
-SRWLOCK g_seenLock = SRWLOCK_INIT;
+// CoreWindow threads attached: the watcher (below) only acts on new ones.
+SRWLOCK g_coreLock = SRWLOCK_INIT;
 std::vector<DWORD> g_coreThreads;
-std::vector<HWND> g_seenIslands;
 
 bool CoreThreadAttached(DWORD tid) {
-    AcquireSRWLockShared(&g_seenLock);
+    AcquireSRWLockShared(&g_coreLock);
     bool found = std::find(g_coreThreads.begin(), g_coreThreads.end(), tid) != g_coreThreads.end();
-    ReleaseSRWLockShared(&g_seenLock);
+    ReleaseSRWLockShared(&g_coreLock);
     return found;
 }
 
@@ -1980,15 +2179,20 @@ void AttachCoreWindowThread() {
     if (g_unloading || (t_state && t_state->visibilityToken)) {
         return;
     }
+    // Null, or E_FAIL (Window, Content, VisibilityChanged), while the app is
+    // still starting (Start and Search prelaunch): tried again when it shows.
+    wux::FrameworkElement content{nullptr};
     try {
-        // Null while the app is still starting: tried again when it shows.
         auto window = wux::Window::Current();
-        auto content = window ? window.Content().try_as<wux::FrameworkElement>() : nullptr;
         if (!window) {
             return;
         }
-        auto& st = *GetThreadState();
-        st.visibilityToken = window.VisibilityChanged(
+        auto* st = GetThreadState();
+        if (!st) {
+            return;
+        }
+        content = window.Content().try_as<wux::FrameworkElement>();
+        st->visibilityToken = window.VisibilityChanged(
             [](wf::IInspectable const&, winrt::Windows::UI::Core::VisibilityChangedEventArgs const& args) {
                 if (!args.Visible() || g_unloading) {
                     return;
@@ -1996,84 +2200,102 @@ void AttachCoreWindowThread() {
                 // Content can be swapped while hidden: attach what's there now.
                 try {
                     if (auto content = wux::Window::Current().Content().try_as<wux::FrameworkElement>()) {
-                        AttachRoot(RootKind::Window, content);
+                        AttachRoot(RootKind::Window, content, false);
                     }
                 } catch (...) {
                 }
                 Schedule();
             });
-        AcquireSRWLockExclusive(&g_seenLock);
+    } catch (...) {
+        Wh_Log(L"Window not ready (%08X): tried again when it shows", (unsigned)winrt::to_hresult());
+        return;
+    }
+    try {
+        AcquireSRWLockExclusive(&g_coreLock);
         g_coreThreads.push_back(GetCurrentThreadId());
-        ReleaseSRWLockExclusive(&g_seenLock);
+        ReleaseSRWLockExclusive(&g_coreLock);
         if (content) {
-            AttachRoot(RootKind::Window, content);
+            AttachRoot(RootKind::Window, content, true);
         }
     } catch (...) {
         Wh_Log(L"Attach error %08X", (unsigned)winrt::to_hresult());
     }
 }
 
-////////////////////////////////////////////////////////////////////////////////
-// Running code on a UI thread
-
-UINT g_runMsg;
-
-LRESULT CALLBACK RunHook(int code, WPARAM w, LPARAM l) {
-    if (code == HC_ACTION) {
-        auto* cwp = (const CWPSTRUCT*)l;
-        if (cwp->message == g_runMsg && g_runMsg) {
-            ((void (*)())cwp->lParam)();
-        }
+// The taskbar's thread (explorer): its flyouts start square, its popup
+// windows are watched. Taskbars are attached as they load or on a right-click.
+void AttachTaskbarThread() {
+    if (g_unloading || !GetModuleHandleW(L"Windows.UI.Xaml.dll")) {
+        return;
     }
-    return CallNextHookEx(nullptr, code, w, l);
+    auto* st = GetThreadState();
+    if (!st) {
+        return;
+    }
+    st->taskbar = true;
+    EnsurePopupHook(*st);
+    SquareFlyoutsFromStart();
 }
 
-BOOL CALLBACK FirstWindow(HWND h, LPARAM p) {
-    *(HWND*)p = h;
-    return FALSE;
-}
+////////////////////////////////////////////////////////////////////////////////
+// Running code on a UI thread: a message sent to one of its windows, which
+// returns once the code has run there.
 
-// Runs proc on a thread of this process (a sent message to one of its
-// windows); false if the thread couldn't be reached in time.
-bool RunOnThread(DWORD tid, void (*proc)(), UINT timeout = 5000) {
+using ThreadProc = void (*)(void* param);
+
+bool RunFromWindowThread(HWND hWnd, ThreadProc proc, void* param) {
+    static const UINT runMessage = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+
+    struct Call {
+        ThreadProc proc;
+        void* param;
+    };
+
+    DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
+    if (!tid) {
+        return false;
+    }
     if (tid == GetCurrentThreadId()) {
-        proc();
+        proc(param);
         return true;
     }
-    HWND h = nullptr;
-    EnumThreadWindows(tid, FirstWindow, (LPARAM)&h);
-    if (!h) {
+    HHOOK hook = SetWindowsHookExW(
+        WH_CALLWNDPROC,
+        [](int code, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (code == HC_ACTION) {
+                auto* cwp = (const CWPSTRUCT*)lParam;
+                if (cwp->message == runMessage) {
+                    auto* call = (Call*)cwp->lParam;
+                    call->proc(call->param);
+                }
+            }
+            return CallNextHookEx(nullptr, code, wParam, lParam);
+        },
+        nullptr, tid);
+    if (!hook) {
         return false;
     }
-    if (!g_runMsg) {
-        g_runMsg = RegisterWindowMessageW(L"SharpAndFlush_Run");
-    }
-    bool ran = false;
-    if (HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunHook, nullptr, tid)) {
-        ran = SendMessageTimeoutW(h, g_runMsg, 0, (LPARAM)proc, SMTO_NORMAL, timeout, nullptr) != 0;
-        UnhookWindowsHookEx(hook);
-    }
-    return ran;
+    Call call{proc, param};
+    SendMessageW(hWnd, runMessage, 0, (LPARAM)&call);
+    UnhookWindowsHookEx(hook);
+    return true;
 }
 
-bool ThreadAlive(DWORD tid) {
-    HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
-    if (!thread) {
-        return false;
+// On each thread with a state, through the window recorded for it (or another
+// of its windows, if that one's gone).
+void RunOnEachThread(ThreadProc proc) {
+    AcquireSRWLockShared(&g_threadsLock);
+    auto threads = g_threads;
+    ReleaseSRWLockShared(&g_threadsLock);
+    for (auto& t : threads) {
+        HWND h = t.window;
+        if (!IsWindow(h) || GetWindowThreadProcessId(h, nullptr) != t.tid) {
+            h = FindThreadWindow(t.tid);
+        }
+        if (!h || !RunFromWindowThread(h, proc, nullptr)) {
+            Wh_Log(L"Thread %u not reached (ended)", t.tid);
+        }
     }
-    DWORD code = 0;
-    bool alive = GetExitCodeThread(thread, &code) && code == STILL_ACTIVE;
-    CloseHandle(thread);
-    return alive;
-}
-
-// A UI thread that couldn't be reached at unload still has this mod's XAML
-// callbacks: the mod then stays in memory (a small leak instead of a crash).
-void StayLoaded() {
-    HMODULE module;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)&StayLoaded,
-                       &module);
-    Wh_Log(L"A UI thread couldn't be reached: staying loaded");
 }
 
 // A window created after the mod loaded: run once its thread is idle. Hooks
@@ -2131,496 +2353,43 @@ void RemoveLaterHooks() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// XAML diagnostics, only to find the island roots (explorer, ShellHost)
+// Watcher: when a window of this process shows that isn't handled yet, handle
+// it now. Processes started with Windows (or after sign-in) load the mod
+// while their windows are still being built, which the first attempt can
+// miss; this catches them at the latest on their first showing. Also each
+// new File Explorer window's thread (WinUI 3 menus).
 
-thread_local bool g_reportCompositionDiagAsDisabled;
-
-HMODULE ThisModule() {
-    HMODULE module = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (LPCWSTR)&ThisModule, &module);
-    return module;
-}
-
-constexpr GUID IID_IXamlDiagnosticsTestHooks = {
-    0x735941a2, 0x3ee3, 0x495a, {0x8d, 0xa9, 0x97, 0x26, 0x27, 0x00, 0x30, 0x75}};
-struct IXamlDiagnosticsTestHooks : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE UnregisterInstance(InstanceHandle handle) = 0;
-    virtual HRESULT STDMETHODCALLTYPE TryGetDispatcherQueueForObject(InstanceHandle, void**) = 0;
-};
-
-// The roots looked for, per process.
-bool WatchedRoot(PCWSTR type, PCWSTR name, RootKind* kind) {
-    if (g_role == Role::Explorer) {
-        if (wcscmp(type, L"Taskbar.FlyoutFrame") == 0) {
-            *kind = RootKind::Thumbnails;
-            return true;
-        }
-        if (wcscmp(type, L"SystemTray.NotificationAreaOverflow") == 0) {
-            *kind = RootKind::Overflow;
-            return true;
-        }
-        if (wcscmp(type, L"Taskbar.TaskbarFrame") == 0) {
-            *kind = RootKind::Taskbar;
-            return true;
-        }
-    } else if (g_role == Role::ShellHost) {
-        if (wcscmp(type, L"ControlCenter.FrameWithContentChanged") == 0 && name && wcscmp(name, L"L2Frame") == 0) {
-            *kind = RootKind::QuickSettings;
-            return true;
-        }
-    }
-    return false;
-}
-
-thread_local std::vector<InstanceHandle>* t_pending;
-std::atomic<int> g_rootsReported;  // watched roots the diagnostics reported
-// Roots reported inside XAML's tree walk, attached just after it. Timers (not
-// queued work items) so that unloading can stop them.
-thread_local std::vector<std::pair<winrt::weak_ref<wux::FrameworkElement>, int>>* t_pendingRoots;
-struct ReleaseTimer {
-    winrt::Windows::System::DispatcherQueueTimer timer{nullptr};
-    winrt::event_token tick{};
-    winrt::Windows::System::DispatcherQueueTimer rootTimer{nullptr};
-    winrt::event_token rootTick{};
-};
-thread_local ReleaseTimer* t_releaseTimer;
-
-class Watcher : public winrt::implements<Watcher, IVisualTreeServiceCallback2, winrt::non_agile> {
-   public:
-    Watcher(winrt::com_ptr<IUnknown> site) : m_diag(site.as<IXamlDiagnostics>()) {
-        m_diag->QueryInterface(IID_IXamlDiagnosticsTestHooks, m_hooks.put_void());
-    }
-    HRESULT Advise() { return m_diag.as<IVisualTreeService3>()->AdviseVisualTreeChange(this); }
-    HRESULT Unadvise() { return m_diag.as<IVisualTreeService3>()->UnadviseVisualTreeChange(this); }
-    void ReleaseElement(InstanceHandle h) {
-        if (m_hooks) {
-            m_hooks->UnregisterInstance(h);
-        }
-    }
-
-   private:
-    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element,
-                                                 VisualMutationType type) override;
-    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle, VisualElementState, LPCWSTR) noexcept override {
-        return S_OK;
-    }
-    winrt::com_ptr<IXamlDiagnostics> m_diag;
-    winrt::com_ptr<IXamlDiagnosticsTestHooks> m_hooks;
-};
-
-[[clang::no_destroy]] winrt::com_ptr<Watcher> g_watcher;
-[[clang::no_destroy]] winrt::com_ptr<IUnknown> g_site;
-SRWLOCK g_watcherLock = SRWLOCK_INIT;
-
-winrt::com_ptr<Watcher> GetWatcher() {
-    AcquireSRWLockShared(&g_watcherLock);
-    auto w = g_watcher;
-    ReleaseSRWLockShared(&g_watcherLock);
-    return w;
-}
-
-void DrainReleases() {
-    if (!t_pending || t_pending->empty()) {
-        return;
-    }
-    auto pending = std::move(*t_pending);
-    t_pending->clear();
-    if (auto w = GetWatcher()) {
-        std::sort(pending.begin(), pending.end());
-        pending.erase(std::unique(pending.begin(), pending.end()), pending.end());
-        for (auto h : pending) {
-            w->ReleaseElement(h);
-        }
-    }
-}
-
-void AttachRoot(RootKind kind, wux::FrameworkElement const& e);
-
-void AttachPendingRoots() {
-    if (!t_pendingRoots) {
-        return;
-    }
-    auto roots = std::move(*t_pendingRoots);
-    t_pendingRoots->clear();
-    for (auto& [weak, kind] : roots) {
-        if (auto fe = weak.get(); fe && !g_unloading) {
-            try {
-                AttachRoot((RootKind)kind, fe);
-            } catch (...) {
-            }
-        }
-    }
-}
-
-bool EnsureReleaseTimer() {
-    if (t_releaseTimer) {
-        return true;
-    }
-    auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
-    if (!queue) {
-        return false;
-    }
-    GetThreadState();  // so that unloading reaches this thread
-    auto* t = new ReleaseTimer{queue.CreateTimer()};
-    t->timer.IsRepeating(false);
-    t->timer.Interval(std::chrono::milliseconds{250});
-    t->tick = t->timer.Tick([](auto&&, auto&&) { DrainReleases(); });
-    t->rootTimer = queue.CreateTimer();
-    t->rootTimer.IsRepeating(false);
-    t->rootTimer.Interval(std::chrono::milliseconds{1});
-    t->rootTick = t->rootTimer.Tick([](auto&&, auto&&) { AttachPendingRoots(); });
-    t_releaseTimer = t;
-    return true;
-}
-
-void StopReleaseTimer() {
-    auto* t = t_releaseTimer;
-    t_releaseTimer = nullptr;
-    delete t_pendingRoots;
-    t_pendingRoots = nullptr;
-    if (!t) {
-        return;
-    }
-    try {
-        t->timer.Stop();
-        t->timer.Tick(t->tick);
-        t->rootTimer.Stop();
-        t->rootTimer.Tick(t->rootTick);
-    } catch (...) {
-    }
-    delete t;
-}
-
-// Reported elements are handed back from the dispatcher, not inside XAML's
-// own tree walk.
-void QueueRelease(InstanceHandle h) {
-    if (!h) {
-        return;
-    }
-    if (!t_pending) {
-        t_pending = new std::vector<InstanceHandle>();
-    }
-    t_pending->push_back(h);
-    try {
-        if (EnsureReleaseTimer()) {
-            t_releaseTimer->timer.Stop();
-            t_releaseTimer->timer.Start();
-        }
-    } catch (...) {
-    }
-}
-
-void QueueRoot(wux::FrameworkElement const& fe, RootKind kind) {
-    if (!t_pendingRoots) {
-        t_pendingRoots = new std::vector<std::pair<winrt::weak_ref<wux::FrameworkElement>, int>>();
-    }
-    t_pendingRoots->push_back({winrt::make_weak(fe), (int)kind});
-    try {
-        if (EnsureReleaseTimer()) {
-            t_releaseTimer->rootTimer.Start();
-        }
-    } catch (...) {
-    }
-}
-
-HRESULT Watcher::OnVisualTreeChange(ParentChildRelation relation, VisualElement element, VisualMutationType type) {
-    QueueRelease(element.Handle);
-    if (type != Add) {
-        return S_OK;
-    }
-    QueueRelease(relation.Parent);
-    RootKind kind;
-    if (element.Type && WatchedRoot(element.Type, element.Name, &kind)) {
-        g_rootsReported++;
-        try {
-            wf::IInspectable obj;
-            winrt::check_hresult(m_diag->GetIInspectableFromHandle(
-                element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(obj))));
-            if (auto fe = obj.try_as<wux::FrameworkElement>(); fe && !g_unloading) {
-                // Inside XAML's tree walk: attach just after it.
-                QueueRoot(fe, kind);
-            }
-        } catch (...) {
-        }
-    }
-    return S_OK;
-}
-
-// On, then off a few seconds later (enough to report what exists), one
-// request after another on a thread of its own.
-SRWLOCK g_diagLock = SRWLOCK_INIT;
-HANDLE g_diagThread;
-std::atomic<bool> g_diagAdvised;
-std::atomic<int> g_blindResets;
-std::atomic<bool> g_tapInjected;
-void RequestRootSearch();
-
-DWORD WINAPI DiagThread(LPVOID previous) {
-    if (previous) {
-        WaitForSingleObject((HANDLE)previous, INFINITE);
-        CloseHandle((HANDLE)previous);
-    }
-    auto w = GetWatcher();
-    if (!w || g_unloading) {
-        return 0;
-    }
-    int reported = g_rootsReported;
-    if (!g_diagAdvised) {
-        g_reportCompositionDiagAsDisabled = true;
-        HRESULT hr = w->Advise();
-        g_reportCompositionDiagAsDisabled = false;
-        g_diagAdvised = SUCCEEDED(hr);
-        Wh_Log(L"Looking for popups: %08X", (unsigned)hr);
-    }
-    // Explorer's taskbar always exists; Quick Settings' page only counts as
-    // missing if its window was shown during the look.
-    bool expected = g_role == Role::Explorer;
-    for (int i = 0; i < 80 && !g_unloading; i++) {
-        Sleep(100);
-        if (!expected) {
-            HWND h = FindWindowExW(nullptr, nullptr, L"ControlCenterWindow", nullptr);
-            DWORD pid = 0;
-            expected = h && IsWindowVisible(h) && GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId();
-        }
-    }
-    if (g_diagAdvised.exchange(false)) {
-        w->Unadvise();
-        Wh_Log(L"Done looking");
-    }
-    if (g_rootsReported != reported) {
-        g_blindResets = 0;  // it sees
-    }
-    // Nothing reported though something should have been: a connection made
-    // too early can stay blind for good. Drop it and connect anew, waiting a
-    // little longer each time, a few times in a row at most.
-    else if (expected && !g_unloading && g_blindResets < 5) {
-        int n = ++g_blindResets;
-        Wh_Log(L"Nothing reported: reconnecting (%d)", n);
-        AcquireSRWLockExclusive(&g_watcherLock);
-        if (g_watcher == w) {
-            g_watcher = nullptr;
-            g_site = nullptr;
-            g_tapInjected = false;
-        }
-        ReleaseSRWLockExclusive(&g_watcherLock);
-        for (int i = 0; i < (1 << n) * 10 && !g_unloading; i++) {
-            Sleep(100);
-        }
-        RequestRootSearch();
-    }
-    return 0;
-}
-
-void LookForRoots() {
-    AcquireSRWLockExclusive(&g_diagLock);
-    if (!g_unloading && GetWatcher()) {
-        HANDLE previous = g_diagThread;
-        g_diagThread = CreateThread(nullptr, 0, DiagThread, previous, 0, nullptr);
-        if (!g_diagThread && previous) {
-            CloseHandle(previous);
-        }
-    }
-    ReleaseSRWLockExclusive(&g_diagLock);
-}
-
-// {8E3B5C21-4F7A-4D90-B2E6-5A1C7D9F0E42}
-constexpr CLSID CLSID_SharpTAP = {0x8e3b5c21, 0x4f7a, 0x4d90, {0xb2, 0xe6, 0x5a, 0x1c, 0x7d, 0x9f, 0x0e, 0x42}};
-
-class SharpTAP : public winrt::implements<SharpTAP, IObjectWithSite, winrt::non_agile> {
-   public:
-    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* site) override try {
-        winrt::com_ptr<IUnknown> s;
-        s.copy_from(site);
-        g_site = s;
-        if (s) {
-            FreeLibrary(ThisModule());  // undo InitializeXamlDiagnosticsEx's reference
-            if (!GetWatcher()) {
-                AcquireSRWLockExclusive(&g_watcherLock);
-                g_watcher = winrt::make_self<Watcher>(s);
-                ReleaseSRWLockExclusive(&g_watcherLock);
-            }
-            LookForRoots();
-        }
-        return S_OK;
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** ppv) noexcept override {
-        if (!g_site) {
-            *ppv = nullptr;
-            return E_FAIL;
-        }
-        return g_site.as(riid, ppv);
-    }
-};
-
-template <class T>
-struct SimpleFactory : winrt::implements<SimpleFactory<T>, IClassFactory, winrt::non_agile> {
-    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override try {
-        *ppv = nullptr;
-        if (outer) {
-            return CLASS_E_NOAGGREGATION;
-        }
-        return winrt::make<T>().as(riid, ppv);
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override { return S_OK; }
-};
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
-
-__declspec(dllexport) STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) try {
-    if (rclsid == CLSID_SharpTAP) {
-        *ppv = nullptr;
-        return winrt::make<SimpleFactory<SharpTAP>>().as(riid, ppv);
-    }
-    return CLASS_E_CLASSNOTAVAILABLE;
-} catch (...) {
-    return winrt::to_hresult();
-}
-
-__declspec(dllexport) STDAPI DllCanUnloadNow() {
-    return winrt::get_module_lock() ? S_FALSE : S_OK;
-}
-
-#pragma clang diagnostic pop
-
-// Connects the diagnostics the first time; later calls look again.
-void FindIslandRoots() {
-    if (g_unloading) {
-        return;
-    }
-    if (g_tapInjected.exchange(true)) {
-        LookForRoots();
-        return;
-    }
-    WCHAR location[MAX_PATH];
-    GetModuleFileNameW(ThisModule(), location, MAX_PATH);
-    HMODULE wux = LoadLibraryExW(L"Windows.UI.Xaml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    auto ixde = wux ? (decltype(&InitializeXamlDiagnosticsEx))GetProcAddress(wux, "InitializeXamlDiagnosticsEx")
-                    : nullptr;
-    HRESULT hr = E_FAIL;
-    for (int i = 0; ixde && i < 10000; i++) {
-        WCHAR name[64];
-        wsprintfW(name, L"VisualDiagConnection%d", i + 1);
-        hr = ixde(name, GetCurrentProcessId(), L"", location, CLSID_SharpTAP, nullptr);
-        if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
-            break;
-        }
-    }
-    if (FAILED(hr)) {
-        g_tapInjected = false;
-    }
-    Wh_Log(L"Diagnostics: %08X", (unsigned)hr);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Watcher: when a popup window of this process shows and isn't handled yet,
-// handle it now. Processes started with Windows (or after sign-in) load the
-// mod while their windows are still being built, which the first attempt can
-// miss; this catches them at the latest on their first showing.
-
-void SearchRootsWhenReady();
-
-bool IsIslandWindowClass(PCWSTR cls) {
-    if (g_role == Role::Explorer) {
-        return _wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0 ||
-               _wcsicmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0;
-    }
-    return g_role == Role::ShellHost && _wcsicmp(cls, L"ControlCenterWindow") == 0;
-}
-
-void CALLBACK OnWindowShown(HWINEVENTHOOK, DWORD event, HWND h, LONG idObject, LONG idChild, DWORD, DWORD) {
+void CALLBACK OnWindowShown(HWINEVENTHOOK, DWORD, HWND h, LONG idObject, LONG idChild, DWORD, DWORD) {
     WCHAR cls[64];
     if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !h || g_unloading ||
         !GetClassNameW(h, cls, ARRAYSIZE(cls))) {
         return;
     }
-#ifdef WH_TEST
-    if (wcsstr(cls, L"Island") || wcsstr(cls, L"Microsoft.UI") || wcsstr(cls, L"WASDK")) {
-        Wh_Log(L"watcher: %s %s %p", event == EVENT_OBJECT_SHOW ? L"shown" : L"uncloaked", cls, h);
-    }
-#endif
-    if (g_role == Role::Shell || g_role == Role::Start || g_role == Role::Search) {
-        if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-            DWORD tid = GetWindowThreadProcessId(h, nullptr);
-            if (!CoreThreadAttached(tid)) {
-                RunOnThread(tid, AttachCoreWindowThread);
-            }
+    if (g_role == Role::Shell || IsStartOrSearchRole()) {
+        if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0 &&
+            !CoreThreadAttached(GetWindowThreadProcessId(h, nullptr))) {
+            RunFromWindowThread(h, [](void*) { AttachCoreWindowThread(); }, nullptr);
         }
     } else if (g_role == Role::Explorer && IsWinUIWindowClass(cls)) {
-        DWORD tid = GetWindowThreadProcessId(h, nullptr);
-        if (g_sharp && g_menus && !IsWinUIThreadSquared(tid)) {
-            RunOnThread(tid, SquareWinUIMenus);
-        }
-    } else if (IsIslandWindowClass(cls)) {
-        AcquireSRWLockExclusive(&g_seenLock);
-        bool seen = std::find(g_seenIslands.begin(), g_seenIslands.end(), h) != g_seenIslands.end();
-        if (!seen) {
-            g_seenIslands.push_back(h);
-        }
-        ReleaseSRWLockExclusive(&g_seenLock);
-        if (!seen) {
-            SearchRootsWhenReady();  // already on the watcher's thread
+        if (g_sharp && g_menus && !IsWinUIThreadSquared(GetWindowThreadProcessId(h, nullptr))) {
+            RunFromWindowThread(h, [](void*) { SquareWinUIMenus(); }, nullptr);
         }
     }
 }
 
 HANDLE g_watchThread;
 DWORD g_watchThreadId;
-// Root searches run on the watcher's thread: diagnostics connected from a UI
-// thread while it's creating windows, or while the process is still starting,
-// can stay blind.
-constexpr UINT kFindRootsMsg = WM_APP + 0x5F1;
-std::atomic<bool> g_rootSearchWanted;
-
-void RequestRootSearch() {
-    g_rootSearchWanted = true;
-    // Before the watcher has a queue the post fails; it checks the flag then.
-    if (g_watchThreadId) {
-        PostThreadMessageW(g_watchThreadId, kFindRootsMsg, 0, 0);
-    }
-}
-
-// On the watcher's thread.
-void SearchRootsWhenReady() {
-    FILETIME created, exited, kernel, user, now;
-    if (GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) {
-        GetSystemTimeAsFileTime(&now);
-        ULONGLONG age = (((ULONGLONG)now.dwHighDateTime << 32 | now.dwLowDateTime) -
-                         ((ULONGLONG)created.dwHighDateTime << 32 | created.dwLowDateTime)) /
-                        10000;
-        for (ULONGLONG waited = age; waited < 5000 && !g_unloading; waited += 100) {
-            Sleep(100);
-        }
-    }
-    if (!g_unloading) {
-        FindIslandRoots();
-    }
-}
 
 DWORD WINAPI WatchThread(LPVOID) {
     MSG msg;
-    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);  // a queue for posts and WM_QUIT
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);  // a queue for WM_QUIT
     DWORD pid = GetCurrentProcessId();
     HWINEVENTHOOK shown =
         SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, OnWindowShown, pid, 0, WINEVENT_OUTOFCONTEXT);
     // Start and Search are uncloaked rather than shown.
     HWINEVENTHOOK uncloaked = SetWinEventHook(EVENT_OBJECT_UNCLOAKED, EVENT_OBJECT_UNCLOAKED, nullptr, OnWindowShown,
                                               pid, 0, WINEVENT_OUTOFCONTEXT);
-    if (g_rootSearchWanted.exchange(false)) {
-        SearchRootsWhenReady();
-    }
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == kFindRootsMsg && !msg.hwnd) {
-            if (g_rootSearchWanted.exchange(false)) {
-                SearchRootsWhenReady();
-            }
-            continue;
-        }
         DispatchMessageW(&msg);
     }
     if (shown) {
@@ -2649,7 +2418,365 @@ void StopWatcher() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Hooks
+// Explorer: the taskbar's islands, from Taskbar.View.dll and SystemTray.dll
+
+// A taskbar (one per monitor) as it's made: its context menus.
+using TaskbarFrame_TaskbarFrame_t = void*(WINAPI*)(void* pThis);
+TaskbarFrame_TaskbarFrame_t TaskbarFrame_TaskbarFrame_Original;
+void* WINAPI TaskbarFrame_TaskbarFrame_Hook(void* pThis) {
+    void* ret = TaskbarFrame_TaskbarFrame_Original(pThis);
+    if (!g_unloading) {
+        try {
+            wux::FrameworkElement frame{nullptr};
+            ((::IUnknown**)pThis)[1]->QueryInterface(winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(frame));
+            if (frame) {
+                AttachWhenLoaded(RootKind::Taskbar, frame);
+            }
+        } catch (...) {
+            Wh_Log(L"Taskbar error %08X", (unsigned)winrt::to_hresult());
+        }
+    }
+    return ret;
+}
+
+// A right-click on a taskbar made before the mod loaded.
+using TaskbarController_OnTaskbarContextRequested_t = void(WINAPI*)(void* pThis, void* sender, void* args);
+TaskbarController_OnTaskbarContextRequested_t TaskbarController_OnTaskbarContextRequested_Original;
+void WINAPI TaskbarController_OnTaskbarContextRequested_Hook(void* pThis, void* sender, void* args) {
+    TaskbarController_OnTaskbarContextRequested_Original(pThis, sender, args);
+    if (g_unloading || !sender) {
+        return;
+    }
+    try {
+        auto const& element = *static_cast<wux::UIElement const*>(sender);
+        if (auto xamlRoot = element ? element.XamlRoot() : nullptr) {
+            if (auto content = xamlRoot.Content().try_as<wux::FrameworkElement>()) {
+                AttachRoot(RootKind::Taskbar, content, false);
+            }
+        }
+        ScheduleSoon();
+    } catch (...) {
+        Wh_Log(L"Taskbar menu error %08X", (unsigned)winrt::to_hresult());
+    }
+}
+
+// Thumbnails: explorer places the card (a new frame and card for each
+// showing). This is inside explorer's update: the card is only watched here,
+// so it's fitted as explorer sets its place (Canvas.Top); the rest waits for
+// the timer.
+void OnThumbnailsUpdate(void* pThis) {
+    wux::FrameworkElement frame{nullptr};
+    ((::IUnknown*)pThis)->QueryInterface(winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(frame));
+    if (!frame) {
+        // Builds without thumbnail transition animations.
+        ((::IUnknown**)pThis)[1]->QueryInterface(winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(frame));
+    }
+    if (!frame) {
+        return;
+    }
+    AttachRoot(RootKind::Thumbnails, frame, false);
+    if (t_state && !g_unloading) {
+        if (auto grid = ThumbsGrid(frame)) {
+            WatchThumbs(grid, true);
+        }
+    }
+}
+
+using FlyoutFrame_UpdateFlyoutPosition_t = void(WINAPI*)(void* pThis);
+FlyoutFrame_UpdateFlyoutPosition_t FlyoutFrame_UpdateFlyoutPosition_Original;
+void WINAPI FlyoutFrame_UpdateFlyoutPosition_Hook(void* pThis) {
+    if (!g_unloading) {
+        try {
+            OnThumbnailsUpdate(pThis);
+        } catch (...) {
+            Wh_Log(L"Thumbnails error %08X", (unsigned)winrt::to_hresult());
+        }
+    }
+    FlyoutFrame_UpdateFlyoutPosition_Original(pThis);
+    ScheduleSoon();
+}
+
+// Tray overflow: its root is measured while explorer shows it, and attached
+// once the showing is done.
+struct OverflowShowing {
+    wux::FrameworkElement root{nullptr};
+};
+thread_local OverflowShowing* t_overflowShowing;
+
+using OverflowXamlIslandManager_Show_t = void(WINAPI*)(void* pThis, POINT point, int deviceKind);
+OverflowXamlIslandManager_Show_t OverflowXamlIslandManager_Show_Original;
+void WINAPI OverflowXamlIslandManager_Show_Hook(void* pThis, POINT point, int deviceKind) {
+    OverflowShowing showing;
+    auto* previous = std::exchange(t_overflowShowing, &showing);
+    OverflowXamlIslandManager_Show_Original(pThis, point, deviceKind);
+    t_overflowShowing = previous;
+    if (showing.root && !g_unloading) {
+        try {
+            AttachRoot(RootKind::Overflow, showing.root, false);
+            Schedule();
+        } catch (...) {
+            Wh_Log(L"Overflow error %08X", (unsigned)winrt::to_hresult());
+        }
+    }
+}
+
+using NotificationAreaOverflow_Measure_t = void(WINAPI*)(void const* pThis, wf::Size const* size);
+NotificationAreaOverflow_Measure_t NotificationAreaOverflow_Measure_Original;
+void WINAPI NotificationAreaOverflow_Measure_Hook(void const* pThis, wf::Size const* size) {
+    NotificationAreaOverflow_Measure_Original(pThis, size);
+    auto* showing = t_overflowShowing;
+    if (!showing || showing->root || g_unloading) {
+        return;
+    }
+    try {
+        // A projected object: `this` holds its interface.
+        auto const& object = *static_cast<wf::IInspectable const*>(pThis);
+        if (object && winrt::get_class_name(object) == L"SystemTray.NotificationAreaOverflow") {
+            showing->root = object.try_as<wux::FrameworkElement>();
+        }
+    } catch (...) {
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// ShellHost: Quick Settings, from ControlCenter.dll
+
+// The page's named elements as it's built (ShellHost starting): the first
+// that loads leads to the root.
+using ControlCenterPage_Connect_t = int(WINAPI*)(void* pThis, int connectionId, void* target);
+ControlCenterPage_Connect_t ControlCenterPage_Connect_Original;
+int WINAPI ControlCenterPage_Connect_Hook(void* pThis, int connectionId, void* target) {
+    int result = ControlCenterPage_Connect_Original(pThis, connectionId, target);
+    if (!g_unloading && target) {
+        try {
+            wux::FrameworkElement element{nullptr};
+            if (SUCCEEDED(static_cast<::IUnknown*>(target)->QueryInterface(winrt::guid_of<wux::FrameworkElement>(),
+                                                                            winrt::put_abi(element))) &&
+                element) {
+                AttachWhenLoaded(RootKind::QuickSettings, element);
+            }
+        } catch (...) {
+            Wh_Log(L"Quick Settings error %08X", (unsigned)winrt::to_hresult());
+        }
+    }
+    return result;
+}
+
+// Each time Quick Settings opens (a page built before the mod loaded).
+using ControlCenterPage_OnShowing_t = int(WINAPI*)(void* pThis, void* args);
+ControlCenterPage_OnShowing_t ControlCenterPage_OnShowing_Original;
+int WINAPI ControlCenterPage_OnShowing_Hook(void* pThis, void* args) {
+    int result = ControlCenterPage_OnShowing_Original(pThis, args);
+    if (!g_unloading && pThis) {
+        try {
+            if (t_state && HasRoot(*t_state, RootKind::QuickSettings)) {
+                Schedule(false);
+            } else {
+                // `this` is the page's IControlCenterFrame.
+                wux::FrameworkElement page{nullptr};
+                if (SUCCEEDED(static_cast<::IUnknown*>(pThis)->QueryInterface(
+                        winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(page))) &&
+                    page) {
+                    AttachWhenLoaded(RootKind::QuickSettings, page);
+                }
+            }
+        } catch (...) {
+            Wh_Log(L"Quick Settings error %08X", (unsigned)winrt::to_hresult());
+        }
+    }
+    return result;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Symbol hooks, also for modules loaded later
+
+WORD ModuleMajorVersion(HMODULE module) {
+    HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION);
+    HGLOBAL global = resource ? LoadResource(module, resource) : nullptr;
+    void* data = global ? LockResource(global) : nullptr;
+    VS_FIXEDFILEINFO* info = nullptr;
+    UINT length = 0;
+    if (!data || !VerQueryValueW(data, L"\\", (void**)&info, &length) || length < sizeof(VS_FIXEDFILEINFO)) {
+        return 0;
+    }
+    return HIWORD(info->dwFileVersionMS);
+}
+
+HMODULE TaskbarViewModule() {
+    HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
+    return module ? module : GetModuleHandleW(L"ExplorerExtensions.dll");
+}
+
+// SystemTray.dll; before Taskbar.View.dll 2604 the tray was part of it.
+HMODULE TrayModule() {
+    if (HMODULE module = GetModuleHandleW(L"SystemTray.dll")) {
+        return module;
+    }
+    static HMODULE checked;
+    static bool hasTray;
+    HMODULE view = GetModuleHandleW(L"Taskbar.View.dll");
+    if (view && view != checked) {
+        WORD major = ModuleMajorVersion(view);
+        hasTray = major && major < 2604;
+        checked = view;
+    }
+    return view && hasTray ? view : nullptr;
+}
+
+bool HookTaskbarView(HMODULE module) {
+    // Taskbar.View.dll, ExplorerExtensions.dll
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {LR"(public: __cdecl winrt::Taskbar::implementation::TaskbarFrame::TaskbarFrame(void))"},
+            &TaskbarFrame_TaskbarFrame_Original,
+            TaskbarFrame_TaskbarFrame_Hook,
+            true,
+        },
+        {
+            {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarController::OnTaskbarContextRequested(struct winrt::Windows::UI::Xaml::UIElement const &,struct winrt::Windows::UI::Xaml::Input::ContextRequestedEventArgs const &))"},
+            &TaskbarController_OnTaskbarContextRequested_Original,
+            TaskbarController_OnTaskbarContextRequested_Hook,
+            true,
+        },
+        {
+            {LR"(private: void __cdecl winrt::Taskbar::implementation::FlyoutFrame::UpdateFlyoutPosition(void))"},
+            &FlyoutFrame_UpdateFlyoutPosition_Original,
+            FlyoutFrame_UpdateFlyoutPosition_Hook,
+            true,  // XAML thumbnails, from late Windows 11 24H2
+        },
+    };
+    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+}
+
+bool HookTray(HMODULE module) {
+    // SystemTray.dll, Taskbar.View.dll
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {LR"(public: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::Show(struct tagPOINT,enum winrt::WindowsUdk::UI::Shell::InputDeviceKind))"},
+            &OverflowXamlIslandManager_Show_Original,
+            OverflowXamlIslandManager_Show_Hook,
+            true,
+        },
+        {
+            {LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IUIElement<struct winrt::SystemTray::NotificationAreaOverflow>::Measure(struct winrt::Windows::Foundation::Size const &)const )"},
+            &NotificationAreaOverflow_Measure_Original,
+            NotificationAreaOverflow_Measure_Hook,
+            true,
+        },
+    };
+    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+}
+
+bool HookControlCenter(HMODULE module) {
+    // ControlCenter.dll
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterPage,struct winrt::Windows::UI::Xaml::Markup::IComponentConnector>::Connect(int,void *))"},
+            &ControlCenterPage_Connect_Original,
+            ControlCenterPage_Connect_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterPage,struct winrt::ControlCenter::IControlCenterFrame>::OnShowing(void *))"},
+            &ControlCenterPage_OnShowing_Original,
+            ControlCenterPage_OnShowing_Hook,
+            true,
+        },
+    };
+    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+}
+
+SRWLOCK g_hookLock = SRWLOCK_INIT;
+std::atomic<bool> g_taskbarViewHooked;
+std::atomic<bool> g_trayHooked;
+std::atomic<bool> g_controlCenterHooked;
+
+bool AllModulesHooked() {
+    if (g_role == Role::Explorer) {
+        return g_taskbarViewHooked && g_trayHooked;
+    }
+    return g_role != Role::ShellHost || g_controlCenterHooked;
+}
+
+// Set while this thread hooks: the symbol engine's own DLL loads come back
+// through LoadLibraryExW_Hook.
+thread_local bool t_hooking;
+// A module came while another thread hooked: that thread goes again.
+std::atomic<bool> g_hookAgain;
+
+// A module this process hooks is in and not hooked yet.
+bool UnhookedModuleLoaded() {
+    if (g_role == Role::Explorer) {
+        return (!g_taskbarViewHooked && TaskbarViewModule()) || (!g_trayHooked && TrayModule());
+    }
+    return g_role == Role::ShellHost && !g_controlCenterHooked && GetModuleHandleW(L"ControlCenter.dll");
+}
+
+// applyNow: outside Wh_ModInit. Never waits for the lock: a DLL load can
+// come under the loader lock, which the symbol engine needs too.
+void HookLoadedModules(bool applyNow) {
+    if (t_hooking || AllModulesHooked()) {
+        return;
+    }
+    if (!TryAcquireSRWLockExclusive(&g_hookLock)) {
+        g_hookAgain = true;
+        if (!TryAcquireSRWLockExclusive(&g_hookLock)) {
+            return;  // the holder sees g_hookAgain after it lets go
+        }
+    }
+    t_hooking = true;
+    g_hookAgain = false;
+    bool hooked = false;
+    if (!g_unloading) {
+        if (g_role == Role::Explorer) {
+            if (HMODULE module = g_taskbarViewHooked ? nullptr : TaskbarViewModule()) {
+                g_taskbarViewHooked = true;
+                Wh_Log(L"Taskbar symbols...");
+                bool ok = HookTaskbarView(module);
+                hooked |= ok;
+                Wh_Log(L"Taskbar hooks %s", ok ? L"set" : L"failed");
+            }
+            if (HMODULE module = g_trayHooked ? nullptr : TrayModule()) {
+                g_trayHooked = true;
+                Wh_Log(L"Tray symbols...");
+                bool ok = HookTray(module);
+                hooked |= ok;
+                Wh_Log(L"Tray hooks %s", ok ? L"set" : L"failed");
+            }
+        } else if (g_role == Role::ShellHost) {
+            if (HMODULE module = g_controlCenterHooked ? nullptr : GetModuleHandleW(L"ControlCenter.dll")) {
+                g_controlCenterHooked = true;
+                Wh_Log(L"Quick Settings symbols...");
+                bool ok = HookControlCenter(module);
+                hooked |= ok;
+                Wh_Log(L"Quick Settings hooks %s", ok ? L"set" : L"failed");
+            }
+        }
+    }
+    if (hooked && applyNow) {
+        Wh_ApplyHookOperations();
+    }
+    ReleaseSRWLockExclusive(&g_hookLock);
+    t_hooking = false;
+    if (g_hookAgain.exchange(false) && UnhookedModuleLoaded()) {
+        HookLoadedModules(applyNow);
+    }
+}
+
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+LoadLibraryExW_t LoadLibraryExW_Original;
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
+    HMODULE module = LoadLibraryExW_Original(name, file, flags);
+    if (module && !g_unloading && !t_hooking &&
+        !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) &&
+        UnhookedModuleLoaded()) {
+        HookLoadedModules(true);
+    }
+    return module;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Function hooks
 
 // The thumbnails' island region, set by explorer: moved like the card.
 int WINAPI SetWindowRgn_Hook(HWND h, HRGN rgn, BOOL redraw) {
@@ -2688,16 +2815,6 @@ int WINAPI SetWindowRgn_Hook(HWND h, HRGN rgn, BOOL redraw) {
     if (known) {
         ScheduleSoon();
     }
-#ifdef WH_TEST
-    if (rgn) {
-        RECT in{};
-        GetRgnBox(rgn, &in);
-        Wh_Log(L"rgn hook: explorer sets region, now %d,%d-%d,%d (shaped %d)", (int)in.left, (int)in.top, (int)in.right,
-               (int)in.bottom, (int)shaped);
-    } else {
-        Wh_Log(L"rgn hook: explorer removes region");
-    }
-#endif
     int result = SetWindowRgn_Original(h, rgn, redraw);
     if (!result && made) {
         DeleteObject(made);  // not the window's: still this mod's
@@ -2713,8 +2830,9 @@ int WINAPI SetWindowRgn_Hook(HWND h, HRGN rgn, BOOL redraw) {
 }
 
 // explorer places the button menu's window (ShellExperienceHost's JumpViewUI
-// thread) and its own context menus and tooltips (XAML windowed popups) with
-// SetWindowPos: those go right onto the taskbar.
+// thread) and the taskbar's own context menus and tooltips (XAML windowed
+// popups on the taskbar's thread) with SetWindowPos: those go right onto the
+// taskbar.
 using SetWindowPos_t = decltype(&SetWindowPos);
 SetWindowPos_t SetWindowPos_Original;
 BOOL WINAPI SetWindowPos_Hook(HWND h, HWND after, int x, int y, int cx, int cy, UINT flags) {
@@ -2723,7 +2841,8 @@ BOOL WINAPI SetWindowPos_Hook(HWND h, HWND after, int x, int y, int cx, int cy, 
     }
     WCHAR cls[64];
     if (!GetClassNameW(h, cls, ARRAYSIZE(cls)) ||
-        !(_wcsicmp(cls, L"Xaml_WindowedPopupClass") == 0 ||
+        !((_wcsicmp(cls, L"Xaml_WindowedPopupClass") == 0 &&
+           GetWindowThreadProcessId(h, nullptr) == TaskbarThread()) ||
           (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0 &&
            ThreadName(GetWindowThreadProcessId(h, nullptr)) == L"JumpViewUI"))) {
         return SetWindowPos_Original(h, after, x, y, cx, cy, flags);
@@ -2747,20 +2866,13 @@ BOOL WINAPI SetWindowPos_Hook(HWND h, HWND after, int x, int y, int cx, int cy, 
     return SetWindowPos_Original(h, after, x, y, cx, cy, flags);
 }
 
-// New windows: CoreWindows to attach to, islands to look in.
+// New CoreWindows: attached as soon as their thread is idle.
 void OnWindowCreated(HWND h, LPCWSTR cls) {
     if (!h || !((ULONG_PTR)cls & ~(ULONG_PTR)0xFFFF) || g_unloading) {
         return;
     }
-    if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0 &&
-        (g_role == Role::Shell || g_role == Role::Start || g_role == Role::Search)) {
+    if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
         AttachCoreWindowLater(h);
-    } else if ((g_role == Role::Explorer && (_wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0 ||
-                                             _wcsicmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
-                                             _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0)) ||
-               (g_role == Role::ShellHost && _wcsicmp(cls, L"ControlCenterWindow") == 0)) {
-        // Not on this (UI) thread: on the watcher's.
-        RequestRootSearch();
     }
 }
 
@@ -2787,136 +2899,126 @@ HWND WINAPI CreateWindowInBandEx_Hook(DWORD exStyle, LPCWSTR cls, LPCWSTR name, 
     return hWnd;
 }
 
-using CreateWindowExW_t = decltype(&CreateWindowExW);
-CreateWindowExW_t CreateWindowExW_Original;
-HWND WINAPI CreateWindowExW_Hook(DWORD exStyle, LPCWSTR cls, LPCWSTR name, DWORD style, int x, int y, int w, int h,
-                                 HWND parent, HMENU menu, HINSTANCE inst, LPVOID param) {
-    HWND hWnd = CreateWindowExW_Original(exStyle, cls, name, style, x, y, w, h, parent, menu, inst, param);
-    if (!parent) {
-        OnWindowCreated(hWnd, cls);
-    }
-    return hWnd;
-}
-
-// The XAML composition diagnostics corrupt the heap when several UI threads
-// add visuals at once; they're skipped if DisableCompositionDiag reads 1,
-// which is read once inside AdviseVisualTreeChange.
-using RegOpenKeyExW_t = decltype(&RegOpenKeyExW);
-RegOpenKeyExW_t RegOpenKeyExW_Original;
-LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY key, LPCWSTR sub, DWORD options, REGSAM sam, PHKEY result) {
-    LSTATUS r = RegOpenKeyExW_Original(key, sub, options, sam, result);
-    if (r == ERROR_SUCCESS || !g_reportCompositionDiagAsDisabled || key != HKEY_LOCAL_MACHINE || !sub ||
-        _wcsicmp(sub, L"Software\\Microsoft\\XAML\\Debug") != 0) {
-        return r;
-    }
-    return RegOpenKeyExW_Original(HKEY_LOCAL_MACHINE, L"Software\\Microsoft", options, sam, result);
-}
-
-using RegQueryValueExW_t = decltype(&RegQueryValueExW);
-RegQueryValueExW_t RegQueryValueExW_Original;
-LSTATUS WINAPI RegQueryValueExW_Hook(HKEY key, LPCWSTR name, LPDWORD reserved, LPDWORD type, LPBYTE data,
-                                     LPDWORD size) {
-    if (!g_reportCompositionDiagAsDisabled || !name || _wcsicmp(name, L"DisableCompositionDiag") != 0) {
-        return RegQueryValueExW_Original(key, name, reserved, type, data, size);
-    }
-    if (type) {
-        *type = REG_DWORD;
-    }
-    if (data && (!size || *size < sizeof(DWORD))) {
-        if (size) {
-            *size = sizeof(DWORD);
-        }
-        return ERROR_MORE_DATA;
-    }
-    if (data) {
-        *(DWORD*)data = 1;
-    }
-    if (size) {
-        *size = sizeof(DWORD);
-    }
-    return ERROR_SUCCESS;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
-// Threads of this process with a window of a class
+// Per-thread unload and settings
 
-struct ClassThreads {
-    PCWSTR cls;
-    std::vector<HWND> windows;
-};
-
-BOOL CALLBACK CollectWindow(HWND h, LPARAM p) {
-    auto* ct = (ClassThreads*)p;
-    DWORD pid = 0;
-    WCHAR cls[64];
-    if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId() && GetClassNameW(h, cls, 64) &&
-        _wcsicmp(cls, ct->cls) == 0) {
-        ct->windows.push_back(h);
+void FreeThreadState(ThreadState* st) {
+    // Each on its own: one failing mustn't leave others registered.
+    auto attempt = [](auto&& f) {
+        try {
+            f();
+        } catch (...) {
+        }
+    };
+    if (st->timer) {
+        attempt([&] {
+            st->timer.Stop();
+            st->timer.Tick(st->tick);
+        });
     }
-    return TRUE;
-}
-
-std::vector<HWND> WindowsOfClass(PCWSTR cls) {
-    ClassThreads ct{cls};
-    // FindWindowEx also sees windows in z-order bands, which EnumWindows skips.
-    for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, cls, nullptr));) {
-        DWORD pid = 0;
-        if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId()) {
-            ct.windows.push_back(h);
+    if (st->soon) {
+        attempt([&] {
+            st->soon.Stop();
+            st->soon.Tick(st->soonTick);
+        });
+    }
+    if (st->visibilityToken) {
+        attempt([&] {
+            if (auto window = wux::Window::Current()) {
+                window.VisibilityChanged(st->visibilityToken);
+            }
+        });
+    }
+    for (auto& p : st->pending) {
+        attempt([&] {
+            if (auto e = p.element.get()) {
+                e.Loaded(p.token);
+            }
+        });
+    }
+    for (auto& r : st->roots) {
+        for (auto& [weak, token] : r.callbacks) {
+            attempt([&] {
+                if (auto obj = weak.get()) {
+                    obj.UnregisterPropertyChangedCallback(wuxc::ContentControl::ContentProperty(), token);
+                }
+            });
+        }
+        for (auto& [weak, token] : r.sizes) {
+            attempt([&] {
+                if (auto e = weak.get()) {
+                    e.SizeChanged(token);
+                }
+            });
         }
     }
-    return ct.windows;
+    for (auto& p : st->popups) {
+        attempt([&] {
+            if (auto popup = p.popup.get()) {
+                popup.UnregisterPropertyChangedCallback(wuxc::Primitives::Popup::VerticalOffsetProperty(), p.token);
+            }
+        });
+    }
+    if (st->popupHook) {
+        UnhookWinEvent(st->popupHook);
+    }
+    delete st;
 }
 
 void UninitThread() {
     UnwatchMargins();
     UnwatchThumbs();
     RemoveSkirt();
+    delete t_skirt;
+    t_skirt = nullptr;
     RestoreIslandRegions();
     RestoreChanges();
     RestoreFlyoutCorners();
-    auto* st = t_state;
-    if (st) {
+    RestoreWinUIMenus();
+    if (auto* st = t_state) {
         t_state = nullptr;
-        try {
-            if (st->timer) {
-                st->timer.Stop();
-                st->timer.Tick(st->tick);
-            }
-            if (st->soon) {
-                st->soon.Stop();
-                st->soon.Tick(st->soonTick);
-            }
-            if (st->visibilityToken) {
-                if (auto window = wux::Window::Current()) {
-                    window.VisibilityChanged(st->visibilityToken);
-                }
-            }
-            for (auto& r : st->roots) {
-                for (auto& [weak, token] : r.callbacks) {
-                    if (auto obj = weak.get()) {
-                        obj.UnregisterPropertyChangedCallback(wuxc::ContentControl::ContentProperty(), token);
-                    }
-                }
-                if (auto e = r.sizeElement.get()) {
-                    e.SizeChanged(r.sizeToken);
-                }
-            }
-            for (auto& p : st->popups) {
-                if (auto popup = p.popup.get()) {
-                    popup.UnregisterPropertyChangedCallback(wuxc::Primitives::Popup::VerticalOffsetProperty(),
-                                                            p.token);
-                }
-            }
-        } catch (...) {
-        }
-        if (st->popupHook) {
-            UnhookWinEvent(st->popupHook);
-        }
-        delete st;
+        FreeThreadState(st);
     }
-    DrainReleases();
-    StopReleaseTimer();
+}
+
+// Back to Windows' look, then the new settings on top.
+void ResetThread() {
+    if (!g_flush) {
+        t_thumbShift = 0;
+        RemoveSkirt();
+        RestoreIslandRegions();
+    }
+    RestoreChanges();
+    RestoreFlyoutCorners();
+    if (!g_sharp || !g_menus) {
+        RestoreWinUIMenus();
+    }
+    if (auto* st = t_state) {
+        if (st->taskbar && g_sharp) {
+            SquareFlyoutsFromStart();
+        }
+        Schedule();
+    }
+}
+
+void SquareWinUIEverywhere() {
+    for (HWND h : WinUIThreadWindows()) {
+        if (!IsWinUIThreadSquared(GetWindowThreadProcessId(h, nullptr))) {
+            RunFromWindowThread(h, [](void*) { SquareWinUIMenus(); }, nullptr);
+        }
+    }
+}
+
+std::vector<HWND> CoreWindows() {
+    std::vector<HWND> windows;
+    // FindWindowEx also sees windows in z-order bands, which EnumWindows skips.
+    for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, L"Windows.UI.Core.CoreWindow", nullptr));) {
+        DWORD pid = 0;
+        if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId()) {
+            windows.push_back(h);
+        }
+    }
+    return windows;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2943,204 +3045,89 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
-    HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    if (void* p = (void*)GetProcAddress(user32, "CreateWindowInBand")) {
-        Wh_SetFunctionHook(p, (void*)CreateWindowInBand_Hook, (void**)&CreateWindowInBand_Original);
-    }
-    if (void* p = (void*)GetProcAddress(user32, "CreateWindowInBandEx")) {
-        Wh_SetFunctionHook(p, (void*)CreateWindowInBandEx_Hook, (void**)&CreateWindowInBandEx_Original);
-    }
-    if (g_role == Role::Explorer || g_role == Role::ShellHost) {
-        Wh_SetFunctionHook((void*)CreateWindowExW, (void*)CreateWindowExW_Hook, (void**)&CreateWindowExW_Original);
-        HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
-        if (void* p = (void*)GetProcAddress(kernelBase, "RegOpenKeyExW")) {
-            Wh_SetFunctionHook(p, (void*)RegOpenKeyExW_Hook, (void**)&RegOpenKeyExW_Original);
+    if (g_role == Role::Shell || IsStartOrSearchRole()) {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        if (auto p = (CreateWindowInBand_t)GetProcAddress(user32, "CreateWindowInBand")) {
+            WindhawkUtils::SetFunctionHook(p, CreateWindowInBand_Hook, &CreateWindowInBand_Original);
         }
-        if (void* p = (void*)GetProcAddress(kernelBase, "RegQueryValueExW")) {
-            Wh_SetFunctionHook(p, (void*)RegQueryValueExW_Hook, (void**)&RegQueryValueExW_Original);
+        if (auto p = (CreateWindowInBandEx_t)GetProcAddress(user32, "CreateWindowInBandEx")) {
+            WindhawkUtils::SetFunctionHook(p, CreateWindowInBandEx_Hook, &CreateWindowInBandEx_Original);
         }
     }
     if (g_role == Role::Explorer) {
-        Wh_SetFunctionHook((void*)SetWindowPos, (void*)SetWindowPos_Hook, (void**)&SetWindowPos_Original);
-        Wh_SetFunctionHook((void*)SetWindowRgn, (void*)SetWindowRgn_Hook, (void**)&SetWindowRgn_Original);
+        WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook, &SetWindowPos_Original);
+        WindhawkUtils::SetFunctionHook(SetWindowRgn, SetWindowRgn_Hook, &SetWindowRgn_Original);
+    }
+    if (g_role == Role::Explorer || g_role == Role::ShellHost) {
+        // Taskbar.View.dll, SystemTray.dll and ControlCenter.dll can load
+        // later.
+        HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
+        if (auto p = kernelBase ? (LoadLibraryExW_t)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr) {
+            WindhawkUtils::SetFunctionHook(p, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
+        }
+        HookLoadedModules(false);
     }
     if (HMODULE dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        if (void* p = (void*)GetProcAddress(dwm, "DwmSetWindowAttribute")) {
-            Wh_SetFunctionHook(p, (void*)DwmSetWindowAttribute_Hook, (void**)&DwmSetWindowAttribute_Original);
+        g_dwmSetWindowAttribute = (DwmSetWindowAttribute_t)GetProcAddress(dwm, "DwmSetWindowAttribute");
+        if (g_dwmSetWindowAttribute) {
+            WindhawkUtils::SetFunctionHook(g_dwmSetWindowAttribute, DwmSetWindowAttribute_Hook,
+                                           &DwmSetWindowAttribute_Original);
         }
     }
     return TRUE;
 }
 
-void SquareWinUIEverywhere() {
-    for (DWORD tid : WinUIThreads()) {
-        if (!IsWinUIThreadSquared(tid)) {
-            RunOnThread(tid, SquareWinUIMenus);
-        }
-    }
-}
-
-// Threads that ended took their copy with them.
-void RestoreWinUIEverywhere() {
-    AcquireSRWLockShared(&g_winuiLock);
-    auto threads = g_winuiThreads;
-    ReleaseSRWLockShared(&g_winuiLock);
-    for (DWORD tid : threads) {
-        RunOnThread(tid, RestoreWinUIMenus);
-    }
-    // Any left had no window to reach them by: forget them.
-    AcquireSRWLockExclusive(&g_winuiLock);
-    g_winuiThreads.clear();
-    ReleaseSRWLockExclusive(&g_winuiLock);
-}
-
-#ifdef WH_TEST
-// Test builds run next to the installed mod: it puts its changes back and
-// stops acting, so only the build under test does anything.
-void SilenceInstalledCopy() {
-    HMODULE mods[512];
-    DWORD bytes = 0;
-    if (!EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &bytes)) {
-        return;
-    }
-    for (DWORD i = 0; i < bytes / sizeof(HMODULE) && i < ARRAYSIZE(mods); i++) {
-        WCHAR name[MAX_PATH];
-        if (mods[i] == ThisModule() || !GetModuleBaseNameW(GetCurrentProcess(), mods[i], name, MAX_PATH) ||
-            !wcsstr(name, L"local@sharp-and-flush_")) {
-            continue;
-        }
-        auto unloading = (std::atomic<bool>*)GetProcAddress(mods[i], "g_unloading");
-        auto threads = (std::vector<DWORD>*)GetProcAddress(mods[i], "g_threads");
-        auto uninitThread = (void (*)())GetProcAddress(mods[i], "_Z12UninitThreadv");
-        auto stopWatcher = (void (*)())GetProcAddress(mods[i], "_Z11StopWatcherv");
-        auto restoreWinUI = (void (*)())GetProcAddress(mods[i], "_Z22RestoreWinUIEverywherev");
-        auto removeLaterHooks = (void (*)())GetProcAddress(mods[i], "_Z16RemoveLaterHooksv");
-        if (!unloading || *unloading) {
-            continue;
-        }
-        *unloading = true;
-        if (stopWatcher) {
-            stopWatcher();
-        }
-        if (removeLaterHooks) {
-            removeLaterHooks();
-        }
-        if (restoreWinUI) {
-            restoreWinUI();
-        }
-        if (threads && uninitThread) {
-            auto copy = *threads;
-            for (DWORD tid : copy) {
-                RunOnThread(tid, uninitThread);
-            }
-        }
-        Wh_Log(L"Silenced the installed %s", name);
-    }
-}
-#endif
-
 void Wh_ModAfterInit() {
     if (g_role == Role::Other) {
         return;
     }
-#ifdef WH_TEST
-    SilenceInstalledCopy();
-#endif
-    StartWatcher();
-    if (g_role == Role::Shell || g_role == Role::Start || g_role == Role::Search) {
-        for (HWND h : WindowsOfClass(L"Windows.UI.Core.CoreWindow")) {
-            RunOnThread(GetWindowThreadProcessId(h, nullptr), AttachCoreWindowThread);
+    if (g_role == Role::Explorer || g_role == Role::ShellHost) {
+        // Loaded before the load hook was live.
+        HookLoadedModules(true);
+    }
+    if (g_role != Role::ShellHost) {
+        StartWatcher();
+    }
+    if (g_role == Role::Shell || IsStartOrSearchRole()) {
+        for (HWND h : CoreWindows()) {
+            RunFromWindowThread(h, [](void*) { AttachCoreWindowThread(); }, nullptr);
         }
-    } else if (g_role == Role::Explorer || g_role == Role::ShellHost) {
-        if (GetModuleHandleW(L"Windows.UI.Xaml.dll")) {
-            RequestRootSearch();
+    } else if (g_role == Role::Explorer) {
+        if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr); tray && GetWindowThreadProcessId(tray, nullptr) ==
+                                                                              TaskbarThread()) {
+            RunFromWindowThread(tray, [](void*) { AttachTaskbarThread(); }, nullptr);
         }
-        if (g_role == Role::Explorer) {
-#ifdef WH_TEST
-            // settings.ini noInitSquare=1: leave it to the watcher, as at a
-            // fresh explorer start.
-            if (!Wh_GetIntSetting(L"noInitSquare"))
-#endif
-                SquareWinUIEverywhere();
-        }
+        SquareWinUIEverywhere();
     }
 }
 
 void Wh_ModBeforeUninit() {
+    // Nothing new is hooked or registered from here on.
+    AcquireSRWLockExclusive(&g_hookLock);
+    AcquireSRWLockExclusive(&g_threadsLock);
     g_unloading = true;
+    ReleaseSRWLockExclusive(&g_threadsLock);
+    ReleaseSRWLockExclusive(&g_hookLock);
 }
 
 void Wh_ModUninit() {
     g_unloading = true;
     StopWatcher();
     RemoveLaterHooks();
-    if (g_role == Role::Explorer) {
-        RestoreWinUIEverywhere();
-    }
-    // Let a diagnostics request finish (it checks g_unloading), then switch off.
-    AcquireSRWLockExclusive(&g_diagLock);
-    HANDLE thread = g_diagThread;
-    g_diagThread = nullptr;
-    ReleaseSRWLockExclusive(&g_diagLock);
-    if (thread) {
-        WaitForSingleObject(thread, INFINITE);
-        CloseHandle(thread);
-    }
-    if (auto w = GetWatcher(); w && g_diagAdvised.exchange(false)) {
-        w->Unadvise();
-    }
-
-    // Each UI thread puts back what it changed and drops its callbacks.
-    AcquireSRWLockShared(&g_threadsLock);
-    auto threads = g_threads;
-    ReleaseSRWLockShared(&g_threadsLock);
-    bool stay = false;
-    for (DWORD tid : threads) {
-        if (!RunOnThread(tid, UninitThread, 15000) && ThreadAlive(tid)) {
-            stay = true;
-        }
-    }
-    if (stay) {
-        StayLoaded();
-    }
+    // Each UI thread puts back what it changed and drops its callbacks; each
+    // call returns once that's done.
+    RunOnEachThread([](void*) { UninitThread(); });
     FreeIslandRegions();
-
-    AcquireSRWLockExclusive(&g_watcherLock);
-    g_watcher = nullptr;
-    ReleaseSRWLockExclusive(&g_watcherLock);
-    g_site = nullptr;
+    // The hooks are gone: the windows' own corner preference, with the real
+    // function.
+    UpdateWindowCorners(g_dwmSetWindowAttribute, true);
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    if (g_role == Role::Explorer) {
-        if (g_sharp && g_menus) {
-            SquareWinUIEverywhere();
-        } else {
-            RestoreWinUIEverywhere();
-        }
+    RunOnEachThread([](void*) { ResetThread(); });
+    if (g_role == Role::Explorer && g_sharp && g_menus) {
+        SquareWinUIEverywhere();
     }
-    // Back to Windows' look, then the new settings on top.
-    AcquireSRWLockShared(&g_threadsLock);
-    auto threads = g_threads;
-    ReleaseSRWLockShared(&g_threadsLock);
-    for (DWORD tid : threads) {
-        RunOnThread(tid, [] {
-            if (!g_flush) {
-                t_thumbShift = 0;
-                RemoveSkirt();
-                RestoreIslandRegions();
-            }
-            RestoreChanges();
-            RestoreFlyoutCorners();
-            // The taskbar's thread squares its menus again if that's on.
-            if (auto* st = t_state; st && g_sharp &&
-                                    std::any_of(st->roots.begin(), st->roots.end(), [](AttachedRoot const& r) {
-                                        return r.kind == RootKind::Taskbar && r.element.get();
-                                    })) {
-                SquareFlyoutsFromStart();
-            }
-            Schedule();
-        });
-    }
+    UpdateWindowCorners(DwmSetWindowAttribute_Original, false);
 }
