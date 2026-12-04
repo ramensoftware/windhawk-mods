@@ -52,6 +52,22 @@ The Dynamic Island intelligently expands to display context-aware dashboards. Sc
 
 ---
 
+## 🌐 Network access
+
+All network requests use WinHTTP and send no personal accounts or credentials. Background feeds can each be disabled in settings:
+
+| Host | What is sent / received | When it runs | Setting to turn off |
+| :--- | :--- | :--- | :--- |
+| `call.tgju.org`, `api.tgju.org` | No user data / Toman Market & Crypto JSON | 3.5 s after startup, then every `Market refresh interval` (10 min default) + refresh button (also Crypto fallback) | `Jalali, Focus Timer, Market & To-Do > Currency & Gold Market tab` |
+| `t.me` | Optional public channel preview (`t.me/s/<channel>`) / Dollar quote HTML | Each Market cycle (and Crypto Dollar fallback when Market is off); auto-falls back to TGJU if blocked without VPN | Clear `Telegram Dollar channel` or turn off Market & Crypto |
+| `api.coingecko.com`, `api.mexc.com`, `api.gateio.ws` | Configured coin symbols / USD prices & 24h charts | 4.2 s after startup, then every `Crypto refresh interval` (5 min default) + refresh button | `Jalali, Focus Timer, Market & To-Do > Crypto Market tab` |
+| `wttr.in` | `Weather City` (`Tehran` default, or client IP if blank) / weather JSON | 3 s after startup, then every 15 min | `Modules & Features > Weather module` |
+| `amp.shazam.com` (+ cover URL host) | Audio frequency-peak fingerprint, random UUIDs / track match & artwork | Only when pressing the Song recognition hotkey (`Ctrl+Alt+R`) or right-click menu | `Modules & Features > Song recognition (Shazam)` |
+| `lrclib.net` | Track title & artist / synced lyrics | Only on track change | `Modules & Features > Lyrics module` (off by default) |
+| `api.dictionaryapi.dev`, `en.wikipedia.org`, `en.wiktionary.org` | User-typed search query / definitions | Only when submitting a Quick Lookup search | `Modules & Features > Quick Lookup` (off by default) |
+
+---
+
 ## ⚙️ Full Customization & Weather Note
 
 - **Every Section Toggleable:** Turn off any dashboard tab (Clock, Calendar, Weather, Hardware Monitor, File Tray, Focus Timer, Currency Market, Crypto Market, To-Do, Lyrics), any collapsed element (Collapsed Clock, Collapsed Date, Collapsed Weather, Media Pill Clock), any popup alert (Notifications, USB/Device, Clipboard, Volume, Brightness, Caps Lock, Battery, Bluetooth, Do Not Disturb, Progress, Song Recognition, Quick Lookup), or even the side pagination dots.
@@ -483,6 +499,7 @@ Based on **Dynamic Island for Windows v1.4.0** — forked from **[devcode90/Dyna
       - it: Italiano (Italian)
       - ru: Русский (Russian)
       - tr: Türkçe (Turkish)
+      - fa: فارسی (Persian)
       - hi: हिन्दी (Hindi)
       - zh: 简体中文 (Simplified Chinese)
       - ja: 日本語 (Japanese)
@@ -739,9 +756,9 @@ Based on **Dynamic Island for Windows v1.4.0** — forked from **[devcode90/Dyna
   - TodoFont: "Vazir"
     $name: Persian UI font (To-Do & Market)
     $description: Font family used for Persian text in the To-Do List and Market cards (e.g. Vazir, Tahoma).
-  - TodoRtl: true
-    $name: Right-to-left (RTL) To-Do layout
-    $description: Aligns To-Do text, title, and checkboxes right-to-left with Persian UI labels. Turn off for English left-to-right layout.
+  - TodoRtl: false
+    $name: Persian RTL layout (To-Do & Market labels)
+    $description: Aligns the To-Do List right-to-left with Persian labels and switches Market cards to Persian names (also enabled automatically when Language is Persian). Turn off for English LTR.
   - TodoPersist: true
     $name: Remember To-Do items (disk)
     $description: Saves your To-Do list in Windhawk mod storage across restarts.
@@ -1429,7 +1446,6 @@ static constexpr int kCustomThemeIndex = static_cast<int>(ARRAYSIZE(kThemePalett
 // integers, and reusing "ColorTheme" would have silently reinterpreted a saved
 // 4 (previously Custom) as the palette that now sits at index 4.
 static constexpr const wchar_t* kThemeValueName = L"ColorThemeV2";
-static constexpr const wchar_t* kLegacyThemeValueName = L"ColorTheme";
 
 // Base menu command id for the theme submenu; entries occupy
 // [kThemeMenuIdBase, kThemeMenuIdBase + kCustomThemeIndex].
@@ -1673,7 +1689,7 @@ struct Settings {
     bool cryptoShowSparkline = true;
     bool todoModule = true;
     std::wstring todoFont = L"Vazir";
-    bool todoRtl = true;
+    bool todoRtl = false;
     bool todoPersist = true;
 };
 
@@ -2161,7 +2177,7 @@ std::atomic<uint64_t> g_artGenerationCounter = 0;
 
 HWND g_hwnd = nullptr;
 HANDLE g_stopEvent = nullptr;
-HANDLE g_settingsChangedEvent = nullptr;
+HANDLE g_weatherWakeEvent = nullptr;
 HANDLE g_renderThread = nullptr;
 HANDLE g_mediaThread = nullptr;
 HANDLE g_audioThread = nullptr;
@@ -2556,10 +2572,19 @@ enum class UiLanguage {
     ChineseSimplified,
     Japanese,
     Korean,
+    Persian,
     Count,
 };
 
 std::atomic<int> g_uiLanguage{static_cast<int>(UiLanguage::English)};
+
+inline bool IsPersianUi() {
+    return g_uiLanguage.load(std::memory_order_relaxed) == static_cast<int>(UiLanguage::Persian);
+}
+
+inline bool UseTodoRtl(const Settings& s) {
+    return s.todoRtl || IsPersianUi();
+}
 
 UiLanguage LanguageFromTag(std::wstring_view tag) {
     struct Entry { const wchar_t* tag; UiLanguage lang; };
@@ -2568,6 +2593,7 @@ UiLanguage LanguageFromTag(std::wstring_view tag) {
         {L"es", UiLanguage::Spanish},   {L"de", UiLanguage::German},
         {L"pt", UiLanguage::Portuguese},{L"it", UiLanguage::Italian},
         {L"ru", UiLanguage::Russian},   {L"tr", UiLanguage::Turkish},
+        {L"fa", UiLanguage::Persian},
         {L"hi", UiLanguage::Hindi},     {L"zh", UiLanguage::ChineseSimplified},
         {L"ja", UiLanguage::Japanese},  {L"ko", UiLanguage::Korean},
     };
@@ -2664,19 +2690,28 @@ inline int GetJalaliDaysInMonth(int jy, int jm) {
     return leap ? 30 : 29;
 }
 
-inline const wchar_t* GetJalaliMonthName(int jm) {
-    static constexpr const wchar_t* kMonths[12] = {
+inline const wchar_t* GetJalaliMonthName(int jm, bool persianScript = false) {
+    static constexpr const wchar_t* kFinglish[12] = {
         L"Farvardin", L"Ordibehesht", L"Khordad", L"Tir", L"Mordad", L"Shahrivar",
         L"Mehr", L"Aban", L"Azar", L"Dey", L"Bahman", L"Esfand"
     };
-    return (jm >= 1 && jm <= 12) ? kMonths[jm - 1] : L"";
+    static constexpr const wchar_t* kPersian[12] = {
+        L"فروردین", L"اردیبهشت", L"خرداد", L"تیر", L"مرداد", L"شهریور",
+        L"مهر", L"آبان", L"آذر", L"دی", L"بهمن", L"اسفند"
+    };
+    if (jm < 1 || jm > 12) return L"";
+    return persianScript ? kPersian[jm - 1] : kFinglish[jm - 1];
 }
 
-inline const wchar_t* GetEnglishWeekdayName(int dow) {
-    static constexpr const wchar_t* kWeekdays[7] = {
+inline const wchar_t* GetEnglishWeekdayName(int dow, bool persianScript = false) {
+    static constexpr const wchar_t* kEnglish[7] = {
         L"Sunday", L"Monday", L"Tuesday", L"Wednesday", L"Thursday", L"Friday", L"Saturday"
     };
-    return (dow >= 0 && dow < 7) ? kWeekdays[dow] : L"";
+    static constexpr const wchar_t* kPersian[7] = {
+        L"یکشنبه", L"دوشنبه", L"سه‌شنبه", L"چهارشنبه", L"پنجشنبه", L"جمعه", L"شنبه"
+    };
+    if (dow < 0 || dow >= 7) return L"";
+    return persianScript ? kPersian[dow] : kEnglish[dow];
 }
 
 inline int GetGregorianDaysInMonth(int year, int month) {
@@ -2736,21 +2771,25 @@ std::wstring FormatIslandDate(const SYSTEMTIME& local, const std::wstring& custo
                     out.push_back(L'y');
                 }
             } else if (ch == L'M') {
-                const wchar_t* mName = GetJalaliMonthName(j.month);
+                const bool fa = IsPersianUi();
+                const wchar_t* mName = GetJalaliMonthName(j.month, fa);
                 if (run >= 4) {
                     out += mName;
                 } else if (run == 3) {
-                    out.append(mName, wcsnlen(mName, 3));
+                    if (fa) out += mName;
+                    else out.append(mName, wcsnlen(mName, 3));
                 } else {
                     swprintf_s(numBuf, run == 2 ? L"%02d" : L"%d", j.month);
                     out += numBuf;
                 }
             } else {
-                const wchar_t* wName = GetEnglishWeekdayName(dow);
+                const bool fa = IsPersianUi();
+                const wchar_t* wName = GetEnglishWeekdayName(dow, fa);
                 if (run >= 4) {
                     out += wName;
                 } else if (run == 3) {
-                    out.append(wName, wcsnlen(wName, 3));
+                    if (fa) out += wName;
+                    else out.append(wName, wcsnlen(wName, 3));
                 } else {
                     swprintf_s(numBuf, run == 2 ? L"%02d" : L"%d", j.day);
                     out += numBuf;
@@ -2772,43 +2811,43 @@ const wchar_t* Loc(const wchar_t* english) {
         const wchar_t* text[static_cast<size_t>(UiLanguage::Count)];
     };
 
-    // Order: en, fr, es, de, pt, it, ru, tr, hi, zh, ja, ko
+    // Order: en, fr, es, de, pt, it, ru, tr, hi, zh, ja, ko, fa
     static const Row kRows[] = {
-        {L"Media", {nullptr, L"Média", L"Multimedia", L"Medien", L"Mídia", L"Media", L"Медиа", L"Medya", L"मीडिया", L"媒体", L"メディア", L"미디어"}},
-        {L"Calendar", {nullptr, L"Calendrier", L"Calendario", L"Kalender", L"Calendário", L"Calendario", L"Календарь", L"Takvim", L"कैलेंडर", L"日历", L"カレンダー", L"캘린더"}},
-        {L"Weather", {nullptr, L"Météo", L"Tiempo", L"Wetter", L"Tempo", L"Meteo", L"Погода", L"Hava", L"मौसम", L"天气", L"天気", L"날씨"}},
-        {L"Hardware Monitor", {nullptr, L"Moniteur matériel", L"Monitor de hardware", L"Hardware-Monitor", L"Monitor de hardware", L"Monitor hardware", L"Монитор системы", L"Donanım İzleme", L"हार्डवेयर मॉनिटर", L"硬件监视器", L"ハードウェア モニター", L"하드웨어 모니터"}},
-        {L"File Tray", {nullptr, L"Bac à fichiers", L"Bandeja de archivos", L"Dateiablage", L"Bandeja de arquivos", L"Vassoio file", L"Файлы", L"Dosya Tepsisi", L"फ़ाइल ट्रे", L"文件托盘", L"ファイル トレイ", L"파일 트레이"}},
-        {L"Bluetooth", {nullptr, L"Bluetooth", L"Bluetooth", L"Bluetooth", L"Bluetooth", L"Bluetooth", L"Bluetooth", L"Bluetooth", L"ब्लूटूथ", L"蓝牙", L"Bluetooth", L"블루투스"}},
-        {L"Copied", {nullptr, L"Copié", L"Copiado", L"Kopiert", L"Copiado", L"Copiato", L"Скопировано", L"Kopyalandı", L"कॉपी किया गया", L"已复制", L"コピーしました", L"복사됨"}},
-        {L"Volume", {nullptr, L"Volume", L"Volumen", L"Lautstärke", L"Volume", L"Volume", L"Громкость", L"Ses", L"वॉल्यूम", L"音量", L"音量", L"볼륨"}},
-        {L"Brightness", {nullptr, L"Luminosité", L"Brillo", L"Helligkeit", L"Brilho", L"Luminosità", L"Яркость", L"Parlaklık", L"चमक", L"亮度", L"明るさ", L"밝기"}},
-        {L"Muted", {nullptr, L"Muet", L"Silenciado", L"Stumm", L"Sem som", L"Muto", L"Без звука", L"Sessiz", L"म्यूट", L"已静音", L"ミュート", L"음소거"}},
-        {L"Low Battery", {nullptr, L"Batterie faible", L"Batería baja", L"Akku schwach", L"Bateria fraca", L"Batteria scarica", L"Батарея разряжена", L"Pil Az", L"बैटरी कम", L"电量低", L"バッテリー残量低下", L"배터리 부족"}},
-        {L"Charging", {nullptr, L"En charge", L"Cargando", L"Wird geladen", L"Carregando", L"In carica", L"Зарядка", L"Şarj oluyor", L"चार्ज हो रहा है", L"正在充电", L"充電中", L"충전 중"}},
-        {L"Connected", {nullptr, L"Connecté", L"Conectado", L"Verbunden", L"Conectado", L"Connesso", L"Подключено", L"Bağlandı", L"कनेक्ट किया गया", L"已连接", L"接続済み", L"연결됨"}},
-        {L"Disconnected", {nullptr, L"Déconnecté", L"Desconectado", L"Getrennt", L"Desconectado", L"Disconnesso", L"Отключено", L"Bağlantı kesildi", L"डिस्कनेक्ट किया गया", L"已断开", L"切断されました", L"연결 끊김"}},
-        {L"Caps Lock", {nullptr, L"Verr. Maj", L"Bloq Mayús", L"Feststelltaste", L"Caps Lock", L"Blocco maiuscole", L"Caps Lock", L"Caps Lock", L"कैप्स लॉक", L"大写锁定", L"Caps Lock", L"Caps Lock"}},
-        {L"Num Lock", {nullptr, L"Verr. Num", L"Bloq Num", L"Num-Taste", L"Num Lock", L"Blocco num", L"Num Lock", L"Num Lock", L"नम लॉक", L"数字锁定", L"Num Lock", L"Num Lock"}},
-        {L"On", {nullptr, L"Activé", L"Activado", L"Ein", L"Ligado", L"Attivo", L"Вкл", L"Açık", L"चालू", L"开", L"オン", L"켜짐"}},
-        {L"Off", {nullptr, L"Désactivé", L"Desactivado", L"Aus", L"Desligado", L"Disattivo", L"Выкл", L"Kapalı", L"बंद", L"关", L"オフ", L"꺼짐"}},
-        {L"Do Not Disturb", {nullptr, L"Ne pas déranger", L"No molestar", L"Nicht stören", L"Não perturbe", L"Non disturbare", L"Не беспокоить", L"Rahatsız Etme", L"परेशान न करें", L"专注助手", L"応答不可", L"방해 금지"}},
-        {L"Focus", {nullptr, L"Concentration", L"Concentración", L"Fokus", L"Foco", L"Concentrazione", L"Фокус", L"Odak", L"फ़ोकस", L"专注", L"集中", L"집중"}},
-        {L"Break", {nullptr, L"Pause", L"Descanso", L"Pause", L"Pausa", L"Pausa", L"Перерыв", L"Mola", L"विराम", L"休息", L"休憩", L"휴식"}},
-        {L"Unknown", {nullptr, L"Inconnu", L"Desconocido", L"Unbekannt", L"Desconhecido", L"Sconosciuto", L"Неизвестно", L"Bilinmiyor", L"अज्ञात", L"未知", L"不明", L"알 수 없음"}},
-        {L"Loading...", {nullptr, L"Chargement...", L"Cargando...", L"Wird geladen...", L"Carregando...", L"Caricamento...", L"Загрузка...", L"Yükleniyor...", L"लोड हो रहा है...", L"加载中...", L"読み込み中...", L"불러오는 중..."}},
-        {L"Locating...", {nullptr, L"Localisation...", L"Ubicando...", L"Standort...", L"Localizando...", L"Localizzazione...", L"Определение...", L"Konum...", L"स्थान...", L"定位中...", L"位置情報...", L"위치 확인 중..."}},
-        {L"Wind", {nullptr, L"Vent", L"Viento", L"Wind", L"Vento", L"Vento", L"Ветер", L"Rüzgar", L"हवा", L"风速", L"風", L"바람"}},
-        {L"Feels Like", {nullptr, L"Ressenti", L"Sensación", L"Gefühlt", L"Sensação", L"Percepita", L"Ощущается", L"Hissedilen", L"महसूस", L"体感", L"体感", L"체감"}},
-        {L"Humidity", {nullptr, L"Humidité", L"Humedad", L"Luftfeuchte", L"Umidade", L"Umidità", L"Влажность", L"Nem", L"नमी", L"湿度", L"湿度", L"습도"}},
-        {L"Drag files here", {nullptr, L"Déposez des fichiers ici", L"Arrastra archivos aquí", L"Dateien hierher ziehen", L"Arraste arquivos aqui", L"Trascina i file qui", L"Перетащите файлы сюда", L"Dosyaları buraya sürükleyin", L"फ़ाइलें यहाँ खींचें", L"将文件拖到此处", L"ここにファイルをドラッグ", L"여기에 파일을 끌어다 놓으세요"}},
-        {L"No devices", {nullptr, L"Aucun appareil", L"Sin dispositivos", L"Keine Geräte", L"Nenhum dispositivo", L"Nessun dispositivo", L"Нет устройств", L"Cihaz yok", L"कोई डिवाइस नहीं", L"无设备", L"デバイスなし", L"장치 없음"}},
-        {L"item", {nullptr, L"élément", L"elemento", L"Element", L"item", L"elemento", L"элемент", L"öğe", L"आइटम", L"项", L"項目", L"항목"}},
-        {L"items", {nullptr, L"éléments", L"elementos", L"Elemente", L"itens", L"elementi", L"элементов", L"öğe", L"आइटम", L"项", L"項目", L"항목"}},
-        {L"Media source", {nullptr, L"Source multimédia", L"Fuente multimedia", L"Medienquelle", L"Fonte de mídia", L"Sorgente multimediale", L"Источник медиа", L"Medya kaynağı", L"मीडिया स्रोत", L"媒体来源", L"メディア ソース", L"미디어 소스"}},
-        {L"Auto", {nullptr, L"Auto", L"Automático", L"Automatisch", L"Automático", L"Automatico", L"Авто", L"Otomatik", L"स्वचालित", L"自动", L"自動", L"자동"}},
-        {L"Playing from %s", {nullptr, L"Lecture depuis %s", L"Reproduciendo desde %s", L"Wiedergabe über %s", L"Reproduzindo em %s", L"In riproduzione da %s", L"Воспроизводится в %s", L"%s üzerinden oynatılıyor", L"%s से चल रहा है", L"正在 %s 中播放", L"%s で再生中", L"%s에서 재생 중"}},
-        {L"Paused in %s", {nullptr, L"En pause dans %s", L"En pausa en %s", L"Pausiert in %s", L"Pausado em %s", L"In pausa in %s", L"Приостановлено в %s", L"%s içinde duraklatıldı", L"%s में रोका गया", L"已在 %s 中暂停", L"%s で一時停止中", L"%s에서 일시 중지됨"}},
+        {L"Media", {nullptr, L"Média", L"Multimedia", L"Medien", L"Mídia", L"Media", L"Медиа", L"Medya", L"मीडिया", L"媒体", L"メディア", L"미디어", L"رسانه"}},
+        {L"Calendar", {nullptr, L"Calendrier", L"Calendario", L"Kalender", L"Calendário", L"Calendario", L"Календарь", L"Takvim", L"कैलेंडर", L"日历", L"カレンダー", L"캘린더", L"تقویم"}},
+        {L"Weather", {nullptr, L"Météo", L"Tiempo", L"Wetter", L"Tempo", L"Meteo", L"Погода", L"Hava", L"मौसम", L"天气", L"天気", L"날씨", L"آب‌وهوا"}},
+        {L"Hardware Monitor", {nullptr, L"Moniteur matériel", L"Monitor de hardware", L"Hardware-Monitor", L"Monitor de hardware", L"Monitor hardware", L"Монитор системы", L"Donanım İzleme", L"हार्डवेयर मॉनिटर", L"硬件监视器", L"ハードウェア モニター", L"하드웨어 모니터", L"پایش سخت‌افزار"}},
+        {L"File Tray", {nullptr, L"Bac à fichiers", L"Bandeja de archivos", L"Dateiablage", L"Bandeja de arquivos", L"Vassoio file", L"Файлы", L"Dosya Tepsisi", L"फ़ाइल ट्रे", L"文件托盘", L"ファイル トレイ", L"파일 트레이", L"سینی فایل"}},
+        {L"Bluetooth", {nullptr, L"Bluetooth", L"Bluetooth", L"Bluetooth", L"Bluetooth", L"Bluetooth", L"Bluetooth", L"Bluetooth", L"ब्लूटूथ", L"蓝牙", L"Bluetooth", L"블루투스", L"بلوتوث"}},
+        {L"Copied", {nullptr, L"Copié", L"Copiado", L"Kopiert", L"Copiado", L"Copiato", L"Скопировано", L"Kopyalandı", L"कॉपी किया गया", L"已复制", L"コピーしました", L"복사됨", L"کپی شد"}},
+        {L"Volume", {nullptr, L"Volume", L"Volumen", L"Lautstärke", L"Volume", L"Volume", L"Громкость", L"Ses", L"वॉल्यूम", L"音量", L"音量", L"볼륨", L"صدا"}},
+        {L"Brightness", {nullptr, L"Luminosité", L"Brillo", L"Helligkeit", L"Brilho", L"Luminosità", L"Яркость", L"Parlaklık", L"चमक", L"亮度", L"明るさ", L"밝기", L"روشنایی"}},
+        {L"Muted", {nullptr, L"Muet", L"Silenciado", L"Stumm", L"Sem som", L"Muto", L"Без звука", L"Sessiz", L"म्यूट", L"已静音", L"ミュート", L"음소거", L"بی‌صدا"}},
+        {L"Low Battery", {nullptr, L"Batterie faible", L"Batería baja", L"Akku schwach", L"Bateria fraca", L"Batteria scarica", L"Батарея разряжена", L"Pil Az", L"बैटरी कम", L"电量低", L"バッテリー残量低下", L"배터리 부족", L"باتری کم"}},
+        {L"Charging", {nullptr, L"En charge", L"Cargando", L"Wird geladen", L"Carregando", L"In carica", L"Зарядка", L"Şarj oluyor", L"चार्ज हो रहा है", L"正在充电", L"充電中", L"충전 중", L"در حال شارژ"}},
+        {L"Connected", {nullptr, L"Connecté", L"Conectado", L"Verbunden", L"Conectado", L"Connesso", L"Подключено", L"Bağlandı", L"कनेक्ट किया गया", L"已连接", L"接続済み", L"연결됨", L"متصل شد"}},
+        {L"Disconnected", {nullptr, L"Déconnecté", L"Desconectado", L"Getrennt", L"Desconectado", L"Disconnesso", L"Отключено", L"Bağlantı kesildi", L"डिस्कनेक्ट किया गया", L"已断开", L"切断されました", L"연결 끊김", L"قطع شد"}},
+        {L"Caps Lock", {nullptr, L"Verr. Maj", L"Bloq Mayús", L"Feststelltaste", L"Caps Lock", L"Blocco maiuscole", L"Caps Lock", L"Caps Lock", L"कैप्स लॉक", L"大写锁定", L"Caps Lock", L"Caps Lock", L"Caps Lock"}},
+        {L"Num Lock", {nullptr, L"Verr. Num", L"Bloq Num", L"Num-Taste", L"Num Lock", L"Blocco num", L"Num Lock", L"Num Lock", L"नम लॉक", L"数字锁定", L"Num Lock", L"Num Lock", L"Num Lock"}},
+        {L"On", {nullptr, L"Activé", L"Activado", L"Ein", L"Ligado", L"Attivo", L"Вкл", L"Açık", L"चालू", L"开", L"オン", L"켜짐", L"روشن"}},
+        {L"Off", {nullptr, L"Désactivé", L"Desactivado", L"Aus", L"Desligado", L"Disattivo", L"Выкл", L"Kapalı", L"बंद", L"关", L"オフ", L"꺼짐", L"خاموش"}},
+        {L"Do Not Disturb", {nullptr, L"Ne pas déranger", L"No molestar", L"Nicht stören", L"Não perturbe", L"Non disturbare", L"Не беспокоить", L"Rahatsız Etme", L"परेशान न करें", L"专注助手", L"応答不可", L"방해 금지", L"مزاحم نشوید"}},
+        {L"Focus", {nullptr, L"Concentration", L"Concentración", L"Fokus", L"Foco", L"Concentrazione", L"Фокус", L"Odak", L"फ़ोकस", L"专注", L"集中", L"집중", L"تمرکز"}},
+        {L"Break", {nullptr, L"Pause", L"Descanso", L"Pause", L"Pausa", L"Pausa", L"Перерыв", L"Mola", L"विराम", L"休息", L"休憩", L"휴식", L"استراحت"}},
+        {L"Unknown", {nullptr, L"Inconnu", L"Desconocido", L"Unbekannt", L"Desconhecido", L"Sconosciuto", L"Неизвестно", L"Bilinmiyor", L"अज्ञात", L"未知", L"不明", L"알 수 없음", L"نامشخص"}},
+        {L"Loading...", {nullptr, L"Chargement...", L"Cargando...", L"Wird geladen...", L"Carregando...", L"Caricamento...", L"Загрузка...", L"Yükleniyor...", L"लोड हो रहा है...", L"加载中...", L"読み込み中...", L"불러오는 중...", L"در حال بارگذاری..."}},
+        {L"Locating...", {nullptr, L"Localisation...", L"Ubicando...", L"Standort...", L"Localizando...", L"Localizzazione...", L"Определение...", L"Konum...", L"स्थान...", L"定位中...", L"位置情報...", L"위치 확인 중...", L"در حال مکان‌یابی..."}},
+        {L"Wind", {nullptr, L"Vent", L"Viento", L"Wind", L"Vento", L"Vento", L"Ветер", L"Rüzgar", L"हवा", L"风速", L"風", L"바람", L"باد"}},
+        {L"Feels Like", {nullptr, L"Ressenti", L"Sensación", L"Gefühlt", L"Sensação", L"Percepita", L"Ощущается", L"Hissedilen", L"महसूस", L"体感", L"体感", L"체감", L"دمای حسی"}},
+        {L"Humidity", {nullptr, L"Humidité", L"Humedad", L"Luftfeuchte", L"Umidade", L"Umidità", L"Влажность", L"Nem", L"नमी", L"湿度", L"湿度", L"습도", L"رطوبت"}},
+        {L"Drag files here", {nullptr, L"Déposez des fichiers ici", L"Arrastra archivos aquí", L"Dateien hierher ziehen", L"Arraste arquivos aqui", L"Trascina i file qui", L"Перетащите файлы сюда", L"Dosyaları buraya sürükleyin", L"फ़ाइलें यहाँ खींचें", L"将文件拖到此处", L"ここにファイルをドラッグ", L"여기에 파일을 끌어다 놓으세요", L"فایل‌ها را اینجا بکشید"}},
+        {L"No devices", {nullptr, L"Aucun appareil", L"Sin dispositivos", L"Keine Geräte", L"Nenhum dispositivo", L"Nessun dispositivo", L"Нет устройств", L"Cihaz yok", L"कोई डिवाइस नहीं", L"无设备", L"デバイスなし", L"장치 없음", L"دستگاهی نیست"}},
+        {L"item", {nullptr, L"élément", L"elemento", L"Element", L"item", L"elemento", L"элемент", L"öğe", L"आइटम", L"项", L"項目", L"항목", L"مورد"}},
+        {L"items", {nullptr, L"éléments", L"elementos", L"Elemente", L"itens", L"elementi", L"элементов", L"öğe", L"आइटम", L"项", L"項目", L"항목", L"مورد"}},
+        {L"Media source", {nullptr, L"Source multimédia", L"Fuente multimedia", L"Medienquelle", L"Fonte de mídia", L"Sorgente multimediale", L"Источник медиа", L"Medya kaynağı", L"मीडिया स्रोत", L"媒体来源", L"メディア ソース", L"미디어 소스", L"منبع رسانه"}},
+        {L"Auto", {nullptr, L"Auto", L"Automático", L"Automatisch", L"Automático", L"Automatico", L"Авто", L"Otomatik", L"स्वचालित", L"自动", L"自動", L"자동", L"خودکار"}},
+        {L"Playing from %s", {nullptr, L"Lecture depuis %s", L"Reproduciendo desde %s", L"Wiedergabe über %s", L"Reproduzindo em %s", L"In riproduzione da %s", L"Воспроизводится в %s", L"%s üzerinden oynatılıyor", L"%s से चल रहा है", L"正在 %s 中播放", L"%s で再生中", L"%s에서 재생 중", L"در حال پخش از %s"}},
+        {L"Paused in %s", {nullptr, L"En pause dans %s", L"En pausa en %s", L"Pausiert in %s", L"Pausado em %s", L"In pausa in %s", L"Приостановлено в %s", L"%s içinde duraklatıldı", L"%s में रोका गया", L"已在 %s 中暂停", L"%s で一時停止中", L"%s에서 일시 중지됨", L"متوقف‌شده در %s"}},
     };
 
     const int langIndex = g_uiLanguage.load(std::memory_order_relaxed);
@@ -3244,21 +3283,6 @@ std::wstring GetStringSettingCopy(PCWSTR name) {
     return result;
 }
 
-std::wstring GetStringSettingWithFallback(PCWSTR primary, PCWSTR fallback, PCWSTR fallback2 = nullptr) {
-    std::wstring result = GetStringSettingCopy(primary);
-    if (!result.empty()) {
-        return result;
-    }
-    result = GetStringSettingCopy(fallback);
-    if (!result.empty()) {
-        return result;
-    }
-    if (fallback2) {
-        return GetStringSettingCopy(fallback2);
-    }
-    return L"";
-}
-
 // Tracks a Windhawk UI setting in persistent mod storage so restarts don't
 // look like a settings change and overwrite right-click menu overrides.
 bool DidSettingChangeSinceLastRun(PCWSTR storageKey, const std::wstring& current) {
@@ -3684,7 +3708,7 @@ void LoadSettings() {
     const float dpi = next.autoDpiScale ? GetMonitorDpiScale(anchorMon) : 1.0f;
     next.sizeScale = next.baseSizeScale * dpi;
 
-    std::wstring fontSetting = GetStringSettingWithFallback(L"Themes.FontFamily", L"Appearance.FontFamily");
+    std::wstring fontSetting = GetStringSettingCopy(L"Themes.FontFamily");
     size_t firstChar = fontSetting.find_first_not_of(L" \t\r\n\"'");
     if (firstChar != std::wstring::npos) {
         size_t lastChar = fontSetting.find_last_not_of(L" \t\r\n\"'");
@@ -3702,14 +3726,14 @@ void LoadSettings() {
 
     next.customAccent = ColorFromHex(GetStringSettingCopy(L"Themes.CustomAccentHex"), next.customAccent);
 
-    const std::wstring calAccent = GetStringSettingWithFallback(L"Themes.CalendarAccent", L"CalendarWeather.CalendarAccent", L"Modules.CalendarAccent");
+    const std::wstring calAccent = GetStringSettingCopy(L"Themes.CalendarAccent");
     if (EqualsNoCase(calAccent, L"system")) {
         next.calendarAccent = CalendarAccentMode::System;
     } else {
         next.calendarAccent = CalendarAccentMode::Accent;
     }
 
-    const std::wstring fpsStr = GetStringSettingWithFallback(L"Animations.TargetFPS", L"Appearance.TargetFPS");
+    const std::wstring fpsStr = GetStringSettingCopy(L"Animations.TargetFPS");
     if (EqualsNoCase(fpsStr, L"auto") || fpsStr.empty()) {
         next.targetFps = 0;
     } else {
@@ -3717,7 +3741,7 @@ void LoadSettings() {
         if (next.targetFps < 0) next.targetFps = 0;
     }
 
-    const std::wstring styleStr = GetStringSettingWithFallback(L"Animations.AnimationStyle", L"Appearance.AnimationStyle");
+    const std::wstring styleStr = GetStringSettingCopy(L"Animations.AnimationStyle");
     if (EqualsNoCase(styleStr, L"smooth")) {
         next.animationStyle = AnimationStyle::Smooth;
     } else if (EqualsNoCase(styleStr, L"bouncy")) {
@@ -3755,7 +3779,7 @@ void LoadSettings() {
     next.expandedMediaAnim = Wh_GetIntSetting(L"Animations.ExpandedMediaTransitions") != 0;
     next.pillCoverAnim = Wh_GetIntSetting(L"Animations.PillCoverSpin") != 0;
 
-    const std::wstring speed = GetStringSettingWithFallback(L"Animations.AnimationSpeed", L"Appearance.AnimationSpeed", L"Behavior.AnimationSpeed");
+    const std::wstring speed = GetStringSettingCopy(L"Animations.AnimationSpeed");
     if (EqualsNoCase(speed, L"very-slow")) {
         next.animationSpeed = 0.5f;
     } else if (EqualsNoCase(speed, L"slow")) {
@@ -3853,7 +3877,7 @@ void LoadSettings() {
     next.cryptoShowChangePct = Wh_GetIntSetting(L"Custom.CryptoShowChangePct") != 0;
     next.cryptoShowSparkline = Wh_GetIntSetting(L"Custom.CryptoShowSparkline") != 0;
     next.todoModule = Wh_GetIntSetting(L"Custom.TodoModule") != 0;
-    next.todoFont = GetStringSettingWithFallback(L"Custom.TodoFont", L"Modules.TodoFont");
+    next.todoFont = GetStringSettingCopy(L"Custom.TodoFont");
     if (next.todoFont.empty()) {
         next.todoFont = L"Vazir";
     }
@@ -4064,7 +4088,7 @@ void LoadSettings() {
     next.gameOverlay = Wh_GetIntSetting(L"Modules.GameOverlay") != 0;
     next.showMetricText = Wh_GetIntSetting(L"Modules.ShowMetricText") != 0;
     next.weather = Wh_GetIntSetting(L"Modules.Weather") != 0;
-    next.weatherCity = GetStringSettingWithFallback(L"Modules.WeatherCity", L"Weather.WeatherCity", L"CalendarWeather.WeatherCity");
+    next.weatherCity = GetStringSettingCopy(L"Modules.WeatherCity");
     next.weatherFahrenheit = Wh_GetIntSetting(L"Modules.WeatherFahrenheit") != 0;
     next.lyrics = Wh_GetIntSetting(L"Modules.Lyrics") != 0;
     next.lyricsVisualizer = Wh_GetIntSetting(L"Modules.LyricsVisualizer") != 0;
@@ -4088,7 +4112,7 @@ void LoadSettings() {
         }
         next.lyricsCacheMaxMB = capMb;
     }
-    const std::wstring hideSec = GetStringSettingWithFallback(L"Behavior.AutoHideIdleSeconds", L"Appearance.AutoHideIdleSeconds");
+    const std::wstring hideSec = GetStringSettingCopy(L"Behavior.AutoHideIdleSeconds");
     next.autoHideIdleSeconds = hideSec.empty() ? 0 : _wtoi(hideSec.c_str());
     next.unhideOnHover = Wh_GetIntSetting(L"Behavior.UnhideOnHover") != 0;
     next.alwaysOnTop = Wh_GetIntSetting(L"Behavior.AlwaysOnTop") != 0;
@@ -4223,24 +4247,6 @@ void LoadSettings() {
     };
 
     std::wstring themePresetStr = GetStringSettingCopy(L"Themes.ThemePreset");
-    // The active palette is persisted as an integer so the right-click menu can
-    // change it without rewriting the settings file. Migrate the old key across
-    // once, since the integers were renumbered when the palettes changed.
-    if (Wh_GetIntValue(kThemeValueName, -1) < 0) {
-        const int legacy = Wh_GetIntValue(kLegacyThemeValueName, -1);
-        if (legacy >= 0) {
-            int migrated;
-            switch (legacy) {
-                case 0:  migrated = 0; break;                  // OLED Black    -> Obsidian
-                case 1:  migrated = 1; break;                  // Fluent        -> Graphite
-                case 2:  migrated = 2; break;                  // Midnight Blue -> Slate
-                case 3:  migrated = 6; break;                  // Deep Purple   -> Plum
-                case 4:  migrated = 1; break;                  // Fluent Design -> Graphite
-                default: migrated = kCustomThemeIndex; break;   // out of range meant Custom
-            }
-            Wh_SetIntValue(kThemeValueName, migrated);
-        }
-    }
 
     if (DidSettingChangeSinceLastRun(L"LastConfiguredPreset", themePresetStr) ||
         Wh_GetIntValue(kThemeValueName, -1) < 0) {
@@ -4326,10 +4332,10 @@ void LoadSettings() {
     next.privacyDotsCam = Wh_GetIntSetting(L"Indicators.PrivacyDotsCam") != 0;
     next.privacyDotsPulse = true;  // no such setting; pulsing is always on
 
-    std::wstring micHexStr = GetStringSettingWithFallback(L"Indicators.PrivacyDotsMicHex", L"Indicators.MicDotHex", L"Modules.PrivacyDotsMicHex");
+    std::wstring micHexStr = GetStringSettingCopy(L"Indicators.PrivacyDotsMicHex");
     next.privacyDotsMicHex = ColorFromHex(micHexStr, D2D1::ColorF(1.0f, 0.584f, 0.0f, 1.0f));
 
-    std::wstring camHexStr = GetStringSettingWithFallback(L"Indicators.PrivacyDotsCamHex", L"Indicators.CamDotHex", L"Modules.PrivacyDotsCamHex");
+    std::wstring camHexStr = GetStringSettingCopy(L"Indicators.PrivacyDotsCamHex");
     next.privacyDotsCamHex = ColorFromHex(camHexStr, D2D1::ColorF(0.204f, 0.780f, 0.349f, 1.0f));
 
     // Compatibility aliases: always keep in sync
@@ -4347,18 +4353,32 @@ void LoadSettings() {
     // this, both could read the same "old" values and each decide a hotkey
     // re-registration was needed, or neither would.
     bool cityChanged = false;
-    bool feedConfigChanged = false;
+    bool marketFeedChanged = false;
+    bool cryptoFeedChanged = false;
     bool hotkeySettingChanged = false;
     bool backdropChanged = false;
     bool capsLockChanged = false;
     {
         std::lock_guard lock(g_settingsMutex);
-        cityChanged = next.weatherCity != g_settings.weatherCity;
-        feedConfigChanged =
+        cityChanged =
+            next.weatherCity != g_settings.weatherCity ||
+            next.weather != g_settings.weather ||
+            next.weatherFahrenheit != g_settings.weatherFahrenheit;
+        marketFeedChanged =
             next.marketModule != g_settings.marketModule ||
             next.marketTelegramChannel != g_settings.marketTelegramChannel ||
+            next.marketRefreshMinutes != g_settings.marketRefreshMinutes ||
+            next.marketShowDollar != g_settings.marketShowDollar ||
+            next.marketShowGold18 != g_settings.marketShowGold18 ||
+            next.marketShowBaharCoin != g_settings.marketShowBaharCoin ||
+            next.marketShowHalfCoin != g_settings.marketShowHalfCoin ||
+            next.marketShowQuarterCoin != g_settings.marketShowQuarterCoin ||
+            next.marketShowSoot100 != g_settings.marketShowSoot100;
+        cryptoFeedChanged =
             next.cryptoModule != g_settings.cryptoModule ||
-            next.cryptoCoins != g_settings.cryptoCoins;
+            next.cryptoCoins != g_settings.cryptoCoins ||
+            next.cryptoRefreshMinutes != g_settings.cryptoRefreshMinutes ||
+            next.marketTelegramChannel != g_settings.marketTelegramChannel;
         capsLockChanged = next.capsLock != g_settings.capsLock;
         hotkeySettingChanged =
             next.hideShowHotkeyEnabled != g_settings.hideShowHotkeyEnabled ||
@@ -4378,8 +4398,14 @@ void LoadSettings() {
         g_settings = std::move(next);
     }
     g_layoutDirty = true;
-    if ((cityChanged || feedConfigChanged) && g_settingsChangedEvent) {
-        SetEvent(g_settingsChangedEvent);
+    if (cityChanged && g_weatherWakeEvent) {
+        SetEvent(g_weatherWakeEvent);
+    }
+    if (marketFeedChanged && g_marketRefreshEvent) {
+        SetEvent(g_marketRefreshEvent);
+    }
+    if (cryptoFeedChanged && g_cryptoRefreshEvent) {
+        SetEvent(g_cryptoRefreshEvent);
     }
     // Installs or removes WH_KEYBOARD_LL to match. The keyboard thread would pick
     // this up on its next backstop tick anyway; this just makes it immediate.
@@ -7641,51 +7667,6 @@ void PushAudioChunks(BYTE* data, UINT32 frames, WAVEFORMATEX* format) {
 }
 
 // --- Weather Fetching Helpers ---
-std::string HttpGet(const wchar_t* host, const wchar_t* path, bool https = true) {
-    std::string response;
-    HINTERNET hSession = WinHttpOpen(L"DynamicIslandPersian/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!hSession) {
-        Wh_Log(L"Weather HttpGet: WinHttpOpen failed with error %lu", GetLastError());
-        return response;
-    }
-
-    HINTERNET hConnect = WinHttpConnect(hSession, host, https ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT, 0);
-    if (hConnect) {
-        HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, https ? WINHTTP_FLAG_SECURE : 0);
-        if (hRequest) {
-            if (WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-                WinHttpReceiveResponse(hRequest, nullptr)) {
-                DWORD size = 0;
-                DWORD downloaded = 0;
-                do {
-                    if (WinHttpQueryDataAvailable(hRequest, &size) && size > 0) {
-                        std::vector<char> buffer(size + 1);
-                        if (WinHttpReadData(hRequest, buffer.data(), size, &downloaded)) {
-                            buffer[downloaded] = '\0';
-                            response.append(buffer.data());
-                        } else {
-                            Wh_Log(L"Weather HttpGet: WinHttpReadData failed with error %lu", GetLastError());
-                        }
-                    }
-                } while (size > 0);
-            } else {
-                Wh_Log(L"Weather HttpGet: WinHttpSendRequest/ReceiveResponse failed with error %lu", GetLastError());
-            }
-            WinHttpCloseHandle(hRequest);
-        } else {
-            Wh_Log(L"Weather HttpGet: WinHttpOpenRequest failed with error %lu", GetLastError());
-        }
-        WinHttpCloseHandle(hConnect);
-    } else {
-        Wh_Log(L"Weather HttpGet: WinHttpConnect failed with error %lu", GetLastError());
-    }
-    WinHttpCloseHandle(hSession);
-    return response;
-}
-
-// HTTP GET that distinguishes "the server answered" from "the transport failed".
-// HttpGet() above returns an empty string for both, which is why a lyrics cache
-// cannot be built on it: a dropped connection would look like "no lyrics".
 struct HttpResult {
     bool ok = false;     // headers received AND the body was read to the end
     DWORD status = 0;    // HTTP status, valid only when ok
@@ -7698,16 +7679,15 @@ struct HttpResult {
     }
 };
 
-HttpResult HttpGetEx(const wchar_t* host, const wchar_t* path, bool https, const wchar_t* userAgent) {
+HttpResult HttpGetEx(const wchar_t* host, const wchar_t* path, bool https, const wchar_t* userAgent,
+                     DWORD connectTimeoutMs = 8000, DWORD readTimeoutMs = 15000) {
     HttpResult result;
     HINTERNET hSession = WinHttpOpen(userAgent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                      WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) {
         return result;
     }
-    // resolve, connect, send, receive (ms). Without these a dead network can park
-    // the lyrics thread for a very long time.
-    WinHttpSetTimeouts(hSession, 8000, 8000, 10000, 15000);
+    WinHttpSetTimeouts(hSession, connectTimeoutMs, connectTimeoutMs, 10000, readTimeoutMs);
 
     HINTERNET hConnect = WinHttpConnect(hSession, host,
                                         https ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT, 0);
@@ -7759,6 +7739,13 @@ HttpResult HttpGetEx(const wchar_t* host, const wchar_t* path, bool https, const
     }
     WinHttpCloseHandle(hSession);
     return result;
+}
+
+inline std::string HttpGetBody(const wchar_t* host, const wchar_t* path,
+                               DWORD connectTimeoutMs = 8000, DWORD readTimeoutMs = 15000) {
+    const HttpResult res = HttpGetEx(host, path, true, L"DynamicIslandPersian/1.0",
+                                     connectTimeoutMs, readTimeoutMs);
+    return (res.ok && res.status == 200) ? res.body : std::string();
 }
 
 // Percent-encodes a city name for use as a wttr.in path segment. Only spaces
@@ -7826,7 +7813,8 @@ DWORD WINAPI WeatherThreadProc(void*) {
         }
 
         if (!weatherEnabled) {
-            WaitForSingleObject(g_stopEvent, 2000);
+            HANDLE evs[] = {g_stopEvent, g_weatherWakeEvent};
+            if (WaitForMultipleObjects(2, evs, FALSE, INFINITE) == WAIT_OBJECT_0) break;
             continue;
         }
 
@@ -7839,7 +7827,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
         }
 
         Wh_Log(L"Weather: Requesting weather from wttr.in/host: wttr.in, path: %s", url.c_str());
-        std::string wRes = HttpGet(L"wttr.in", url.c_str(), true);
+        std::string wRes = HttpGetBody(L"wttr.in", url.c_str());
 
         bool weatherCommitted = false;
 
@@ -7988,7 +7976,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
             }
         }
 
-        HANDLE events[] = {g_stopEvent, g_settingsChangedEvent};
+        HANDLE events[] = {g_stopEvent, g_weatherWakeEvent};
         DWORD waitResult = WaitForMultipleObjects(2, events, FALSE, waitMs);
         if (waitResult == WAIT_OBJECT_0) {
             break;
@@ -8069,10 +8057,14 @@ namespace MarketParser {
         return out;
     }
 
-    // Extracts `"<slug>":{"p":"...","ts":"YYYY-MM-DD ..."}` from call.tgju.org/ajax.json.
-    inline bool ParseTgjuAjaxItem(const std::string& json, const char* slug,
-                                  long long& outRial, std::string& outDateDash) {
-        outRial = 0;
+    // Extracts `"<slug>":{"p":"...","dp":...,"dt":"...","ts":"YYYY-MM-DD ..."}` from call.tgju.org/ajax.json.
+    inline bool ParseTgjuAjaxItemFull(const std::string& json, const char* slug,
+                                      double& outNum, long long& outInt,
+                                      float& outPct, bool& outHasPct, std::string& outDateDash) {
+        outNum = 0.0;
+        outInt = 0;
+        outPct = 0.0f;
+        outHasPct = false;
         outDateDash.clear();
         const std::string needle = std::string("\"") + slug + "\":{";
         const size_t pos = json.find(needle);
@@ -8090,10 +8082,39 @@ namespace MarketParser {
             return block.substr(vs, ve - vs);
         };
 
-        outRial = ParseFormattedInt(extractStr("p"));
+        const std::string pStr = extractStr("p");
+        outInt = ParseFormattedInt(pStr);
+        std::string cleanNum;
+        cleanNum.reserve(pStr.size());
+        for (char ch : pStr) {
+            if ((ch >= '0' && ch <= '9') || ch == '.') cleanNum.push_back(ch);
+        }
+        if (!cleanNum.empty()) outNum = strtod(cleanNum.c_str(), nullptr);
+
+        const size_t dpPos = block.find("\"dp\":");
+        if (dpPos != std::string::npos) {
+            size_t s = dpPos + 5;
+            while (s < block.size() && (block[s] == ' ' || block[s] == '"')) ++s;
+            char* endPtr = nullptr;
+            const double dpVal = strtod(block.c_str() + s, &endPtr);
+            if (endPtr != block.c_str() + s) {
+                outPct = static_cast<float>(dpVal);
+                outHasPct = true;
+                if (extractStr("dt") == "low") outPct = -std::fabs(outPct);
+            }
+        }
+
         const std::string ts = extractStr("ts");
         if (ts.size() >= 10) outDateDash = ts.substr(0, 10);
-        return outRial > 0;
+        return outInt > 0 || outNum > 0.0;
+    }
+
+    inline bool ParseTgjuAjaxItem(const std::string& json, const char* slug,
+                                  long long& outRial, std::string& outDateDash) {
+        double num = 0.0;
+        float pct = 0.0f;
+        bool hasPct = false;
+        return ParseTgjuAjaxItemFull(json, slug, num, outRial, pct, hasPct, outDateDash) && outRial > 0;
     }
 
     struct TgjuSummaryRow {
@@ -8180,6 +8201,20 @@ namespace MarketParser {
         return pts;
     }
 
+    inline long long PickDollarPriceFromSlice(const std::string& slice) {
+        long long picked = 0;
+        for (size_t i = 0; i < slice.size(); ++i) {
+            if (slice[i] >= '0' && slice[i] <= '9') {
+                size_t j = i;
+                while (j < slice.size() && ((slice[j] >= '0' && slice[j] <= '9') || slice[j] == ',')) ++j;
+                const long long v = ParseFormattedInt(slice.substr(i, j - i));
+                if (v >= 50000 && v <= 5000000) picked = v;
+                i = j;
+            }
+        }
+        return picked;
+    }
+
     // Parses Telegram public web preview (https://t.me/s/DO_L4) for Dollar quotes in Toman.
     inline std::vector<long long> ParseDoL4PricesToman(const std::string& html) {
         std::vector<long long> prices;
@@ -8198,25 +8233,52 @@ namespace MarketParser {
             // Only accept messages about Dollar ("دلار" UTF-8: D8 AF D9 84 D8 A7 D8 B1).
             if (txt.find("\xD8\xAF\xD9\x84\xD8\xA7\xD8\xB1") == std::string::npos) continue;
 
-            // Prefer quote near "فروش" (sell), otherwise last realistic Dollar Toman number.
-            const size_t sellPos = txt.find("\xD9\x81\xD8\xB1\xD9\x88\xD8\xB4");
-            const std::string slice = (sellPos != std::string::npos && sellPos > 0)
-                ? txt.substr(sellPos > 32 ? sellPos - 32 : 0, std::min<size_t>(32, sellPos))
-                : txt;
-
+            // Prefer quote right after or right before "فروش" (sell), otherwise whole message.
             long long picked = 0;
-            for (size_t i = 0; i < slice.size(); ++i) {
-                if (slice[i] >= '0' && slice[i] <= '9') {
-                    size_t j = i;
-                    while (j < slice.size() && ((slice[j] >= '0' && slice[j] <= '9') || slice[j] == ',')) ++j;
-                    const long long v = ParseFormattedInt(slice.substr(i, j - i));
-                    if (v >= 50000 && v <= 5000000) picked = v;
-                    i = j;
+            const size_t sellPos = txt.find("\xD9\x81\xD8\xB1\xD9\x88\xD8\xB4");
+            if (sellPos != std::string::npos) {
+                const size_t afterStart = sellPos + 8;
+                if (afterStart < txt.size()) {
+                    picked = PickDollarPriceFromSlice(txt.substr(afterStart, std::min<size_t>(36, txt.size() - afterStart)));
+                }
+                if (picked == 0 && sellPos > 0) {
+                    const size_t beforeStart = sellPos > 36 ? sellPos - 36 : 0;
+                    picked = PickDollarPriceFromSlice(txt.substr(beforeStart, sellPos - beforeStart));
                 }
             }
+            if (picked == 0) picked = PickDollarPriceFromSlice(txt);
             if (picked > 0) prices.push_back(picked);
         }
         return prices;
+    }
+
+    inline std::wstring SanitizeTelegramChannel(const std::wstring& tgChannel) {
+        std::wstring cleanChan;
+        for (wchar_t ch : tgChannel) {
+            if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z') ||
+                (ch >= L'0' && ch <= L'9') || ch == L'_') {
+                cleanChan.push_back(ch);
+            }
+        }
+        return cleanChan;
+    }
+
+    inline long long ExtractTgjuDollarTomanFallback(const std::string& ajaxJson,
+                                                    float* outPct = nullptr, bool* outHasPct = nullptr) {
+        static constexpr const char* kSlugs[] = {"crypto-tether-irr", "price_dollar_dt", "price_dollar_rl"};
+        for (const char* slug : kSlugs) {
+            double num = 0.0;
+            long long rial = 0;
+            float pct = 0.0f;
+            bool hasPct = false;
+            std::string dt;
+            if (ParseTgjuAjaxItemFull(ajaxJson, slug, num, rial, pct, hasPct, dt) && rial > 0) {
+                if (outPct) *outPct = pct;
+                if (outHasPct) *outHasPct = hasPct;
+                return rial / 10;
+            }
+        }
+        return 0;
     }
 }  // namespace MarketParser
 
@@ -8225,14 +8287,12 @@ DWORD WINAPI MarketThreadProc(void*) {
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         bool enabled = true;
-        bool cryptoOn = true;
         std::wstring tgChannel = L"DO_L4";
         int refreshMin = 10;
         bool needDollar = true, needGold = true, needBahar = true, needNim = true, needRob = true;
         {
             std::lock_guard lock(g_settingsMutex);
             enabled = g_settings.marketModule;
-            cryptoOn = g_settings.cryptoModule;
             tgChannel = g_settings.marketTelegramChannel;
             refreshMin = std::max(1, g_settings.marketRefreshMinutes);
             needDollar = g_settings.marketShowDollar;
@@ -8242,29 +8302,25 @@ DWORD WINAPI MarketThreadProc(void*) {
             needRob = g_settings.marketShowQuarterCoin;
         }
         if (!enabled) {
-            HANDLE evs[] = {g_stopEvent, g_settingsChangedEvent};
-            if (WaitForMultipleObjects(2, evs, FALSE, 2500) == WAIT_OBJECT_0) break;
+            HANDLE evs[] = {g_stopEvent, g_marketRefreshEvent};
+            if (WaitForMultipleObjects(2, evs, FALSE, INFINITE) == WAIT_OBJECT_0) break;
             continue;
         }
 
-        std::wstring cleanChan;
-        for (wchar_t ch : tgChannel) {
-            if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z') ||
-                (ch >= L'0' && ch <= L'9') || ch == L'_') {
-                cleanChan.push_back(ch);
-            }
-        }
+        const std::wstring cleanChan = MarketParser::SanitizeTelegramChannel(tgChannel);
+        const bool cryptoOn = GetSettingsCopy().cryptoModule;
 
         {
             std::lock_guard lock(g_stateMutex);
             g_state.market.fetching = true;
         }
 
-        const std::string ajaxJson = HttpGet(L"call.tgju.org", L"/ajax.json", true);
+        const std::string ajaxJson = HttpGetBody(L"call.tgju.org", L"/ajax.json", 8000, 12000);
         std::string tgHtml;
         if ((needDollar || cryptoOn) && !cleanChan.empty()) {
             const std::wstring tgPath = L"/s/" + cleanChan;
-            tgHtml = HttpGet(L"t.me", tgPath.c_str(), true);
+            // Short timeout so users in filtered regions without VPN don't stall waiting for t.me.
+            tgHtml = HttpGetBody(L"t.me", tgPath.c_str(), 3500, 6000);
         }
 
         auto buildTgjuAsset = [&](const wchar_t* id, const wchar_t* label, const char* slug) -> MarketAsset {
@@ -8279,7 +8335,7 @@ DWORD WINAPI MarketThreadProc(void*) {
 
             wchar_t sumPath[160] = {};
             swprintf_s(sumPath, L"/v1/market/indicator/summary-table-data/%S?length=10&start=0&order_dir=desc", slug);
-            const auto summary = MarketParser::ParseTgjuSummary(HttpGet(L"api.tgju.org", sumPath, true));
+            const auto summary = MarketParser::ParseTgjuSummary(HttpGetBody(L"api.tgju.org", sumPath, 8000, 12000));
 
             long long currentRial = ajaxRial > 0 ? ajaxRial : (!summary.empty() ? summary[0].closeRial : 0);
             a.priceToman = currentRial / 10;
@@ -8299,7 +8355,7 @@ DWORD WINAPI MarketThreadProc(void*) {
 
             wchar_t todayPath[160] = {};
             swprintf_s(todayPath, L"/v1/market/indicator/today-table-data/%S?length=24&start=0", slug);
-            a.history = MarketParser::ParseTgjuTodayToman(HttpGet(L"api.tgju.org", todayPath, true));
+            a.history = MarketParser::ParseTgjuTodayToman(HttpGetBody(L"api.tgju.org", todayPath, 8000, 12000));
             if (a.history.size() < 3 && !summary.empty()) {
                 a.history.clear();
                 for (auto it = summary.rbegin(); it != summary.rend(); ++it) {
@@ -8314,16 +8370,16 @@ DWORD WINAPI MarketThreadProc(void*) {
 
         std::vector<MarketAsset> assets;
 
-        // 1. Dollar: prefer configured Telegram channel, backup from TGJU price_dollar_rl / price_dollar_dt / usdt-irr.
+        // 1. Dollar: prefer configured Telegram channel, backup from TGJU (no-VPN fallback).
         if (needDollar || cryptoOn) {
-            MarketAsset dollar = buildTgjuAsset(L"dollar", L"\x062F\x0644\x0627\x0631", "price_dollar_rl");
+            MarketAsset dollar = buildTgjuAsset(L"dollar", L"Dollar", "price_dollar_rl");
             if (dollar.priceToman <= 0) {
-                long long rialDt = 0;
-                std::string dtDate;
-                if (MarketParser::ParseTgjuAjaxItem(ajaxJson, "price_dollar_dt", rialDt, dtDate) && rialDt > 0) {
-                    dollar.priceToman = rialDt / 10;
-                } else if (MarketParser::ParseTgjuAjaxItem(ajaxJson, "usdt-irr", rialDt, dtDate) && rialDt > 0) {
-                    dollar.priceToman = rialDt / 10;
+                float pct = 0.0f;
+                bool hasPct = false;
+                dollar.priceToman = MarketParser::ExtractTgjuDollarTomanFallback(ajaxJson, &pct, &hasPct);
+                if (hasPct) {
+                    dollar.changePct = pct;
+                    dollar.hasChange = true;
                 }
             }
             const auto doL4 = MarketParser::ParseDoL4PricesToman(tgHtml);
@@ -8339,6 +8395,14 @@ DWORD WINAPI MarketThreadProc(void*) {
                         dollar.hasChange = true;
                     }
                 }
+            } else {
+                // Keep live free-market USDT/Dollar rate synced from TGJU when Telegram is unreachable (e.g. without VPN).
+                long long tetherRial = 0;
+                std::string dt;
+                if (MarketParser::ParseTgjuAjaxItem(ajaxJson, "crypto-tether-irr", tetherRial, dt) && tetherRial > 0 &&
+                    dollar.priceToman <= 0) {
+                    dollar.priceToman = tetherRial / 10;
+                }
             }
             if (dollar.priceToman > 0) {
                 g_liveDollarToman.store(dollar.priceToman, std::memory_order_relaxed);
@@ -8350,22 +8414,22 @@ DWORD WINAPI MarketThreadProc(void*) {
 
         MarketAsset gold18;
         if (needGold) {
-            gold18 = buildTgjuAsset(L"geram18", L"\x0637\x0644\x0627\x06CC \x06F1\x06F8 \x0639\x06CC\x0627\x0631", "geram18");
+            gold18 = buildTgjuAsset(L"geram18", L"18k Gold", "geram18");
             assets.push_back(gold18);
         }
         if (needBahar) {
-            assets.push_back(buildTgjuAsset(L"sekeb", L"\x0633\x06A9\x0647 \x062A\x0645\x0627\x0645 \x0628\x0647\x0627\x0631", "sekeb"));
+            assets.push_back(buildTgjuAsset(L"sekeb", L"Bahar Azadi Coin", "sekeb"));
         }
         if (needNim) {
-            assets.push_back(buildTgjuAsset(L"nim", L"\x0646\x06CC\x0645 \x0633\x06A9\x0647", "nim"));
+            assets.push_back(buildTgjuAsset(L"nim", L"Half Coin", "nim"));
         }
         if (needRob) {
-            assets.push_back(buildTgjuAsset(L"rob", L"\x0631\x0628\x0639 \x0633\x06A9\x0647", "rob"));
+            assets.push_back(buildTgjuAsset(L"rob", L"Quarter Coin", "rob"));
         }
         if (needGold) {
             MarketAsset soot100;
             soot100.id = L"soot100";
-            soot100.label = L"\x0633\x06A9\x0647 \x06F1\x06F0\x06F0 \x0633\x0648\x062A\x06CC";
+            soot100.label = L"100-Soot Coin";
             soot100.source = L"TGJU";
             soot100.priceToman = gold18.priceToman / 10;
             soot100.changePct = gold18.changePct;
@@ -8397,8 +8461,8 @@ DWORD WINAPI MarketThreadProc(void*) {
         g_layoutDirty = true;
 
         const DWORD waitMs = anyValid ? static_cast<DWORD>(refreshMin) * 60 * 1000 : (60 * 1000);
-        HANDLE events[] = {g_stopEvent, g_settingsChangedEvent, g_marketRefreshEvent};
-        const DWORD res = WaitForMultipleObjects(3, events, FALSE, waitMs);
+        HANDLE events[] = {g_stopEvent, g_marketRefreshEvent};
+        const DWORD res = WaitForMultipleObjects(2, events, FALSE, waitMs);
         if (res == WAIT_OBJECT_0) break;
     }
     return 0;
@@ -8615,6 +8679,37 @@ namespace CryptoParser {
         if (s.back() == L'.') s.push_back(L'0');
         return s;
     }
+
+    inline bool ExtractFromTgjuAjax(const std::string& ajaxJson, CryptoAsset& out) {
+        static constexpr struct { const wchar_t* sym; const char* slug; } kMap[] = {
+            {L"BTC", "crypto-bitcoin"},       {L"ETH", "crypto-ethereum"},
+            {L"TRX", "crypto-tron"},          {L"SOL", "crypto-solana"},
+            {L"BNB", "crypto-binance-coin"},  {L"TON", "crypto-toncoin"},
+            {L"USDT", "crypto-tether"},       {L"ADA", "crypto-cardano"},
+            {L"DOGE", "crypto-dogecoin"},     {L"XRP", "crypto-ripple"},
+            {L"LTC", "crypto-litecoin"},      {L"DOT", "crypto-polkadot"},
+            {L"AVAX", "crypto-avalanche"},    {L"LINK", "crypto-chainlink"},
+            {L"SHIB", "crypto-shiba-inu"},    {L"UNI", "crypto-uniswap"},
+            {L"BCH", "crypto-bitcoin-cash"},  {L"ETC", "crypto-ethereum-classic"},
+            {L"XMR", "crypto-monero"},        {L"XLM", "crypto-stellar"},
+            {L"FIL", "crypto-filecoin"},      {L"ATOM", "crypto-cosmos"},
+            {L"DASH", "crypto-dash"},         {L"EOS", "crypto-eos"},
+            {L"USDC", "crypto-usd-coin"},
+        };
+        for (const auto& m : kMap) {
+            if (out.symbol == m.sym) {
+                double usd = 0.0;
+                long long dummy = 0;
+                std::string dt;
+                if (MarketParser::ParseTgjuAjaxItemFull(ajaxJson, m.slug, usd, dummy, out.changePct, out.hasChange, dt) && usd > 0.0) {
+                    out.priceUsd = usd;
+                    return true;
+                }
+                break;
+            }
+        }
+        return false;
+    }
 }  // namespace CryptoParser
 
 DWORD WINAPI CryptoThreadProc(void*) {
@@ -8622,19 +8717,21 @@ DWORD WINAPI CryptoThreadProc(void*) {
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         bool enabled = true;
+        bool marketOn = true;
         std::wstring coinsCsv = L"BTC,GRAM,TRX,ETH,SOL,BNB";
         std::wstring tgChannel = L"DO_L4";
         int refreshMin = 5;
         {
             std::lock_guard lock(g_settingsMutex);
             enabled = g_settings.cryptoModule;
+            marketOn = g_settings.marketModule;
             coinsCsv = g_settings.cryptoCoins;
             tgChannel = g_settings.marketTelegramChannel;
             refreshMin = std::max(1, g_settings.cryptoRefreshMinutes);
         }
         if (!enabled) {
-            HANDLE evs[] = {g_stopEvent, g_settingsChangedEvent};
-            if (WaitForMultipleObjects(2, evs, FALSE, 2500) == WAIT_OBJECT_0) break;
+            HANDLE evs[] = {g_stopEvent, g_cryptoRefreshEvent};
+            if (WaitForMultipleObjects(2, evs, FALSE, INFINITE) == WAIT_OBJECT_0) break;
             continue;
         }
 
@@ -8643,31 +8740,30 @@ DWORD WINAPI CryptoThreadProc(void*) {
             g_state.crypto.fetching = true;
         }
 
-        long long dollarToman = g_liveDollarToman.load(std::memory_order_relaxed);
-        if (dollarToman <= 0) {
-            std::wstring cleanChan;
-            for (wchar_t ch : tgChannel) {
-                if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z') ||
-                    (ch >= L'0' && ch <= L'9') || ch == L'_') {
-                    cleanChan.push_back(ch);
-                }
+        std::string tgjuAjaxJson;
+        auto ensureTgjuAjax = [&]() -> const std::string& {
+            if (tgjuAjaxJson.empty()) {
+                tgjuAjaxJson = HttpGetBody(L"call.tgju.org", L"/ajax.json", 8000, 12000);
             }
+            return tgjuAjaxJson;
+        };
+
+        long long dollarToman = g_liveDollarToman.load(std::memory_order_relaxed);
+        // Re-fetch Dollar rate on each cycle when Market tab is disabled, or if none is known yet.
+        if (!marketOn || dollarToman <= 0) {
+            long long freshDollar = 0;
+            const std::wstring cleanChan = MarketParser::SanitizeTelegramChannel(tgChannel);
             if (!cleanChan.empty()) {
                 const std::wstring tgPath = L"/s/" + cleanChan;
-                const auto doL4 = MarketParser::ParseDoL4PricesToman(HttpGet(L"t.me", tgPath.c_str(), true));
-                if (!doL4.empty()) dollarToman = doL4.back();
+                const auto doL4 = MarketParser::ParseDoL4PricesToman(
+                    HttpGetBody(L"t.me", tgPath.c_str(), 3500, 6000));
+                if (!doL4.empty()) freshDollar = doL4.back();
             }
-            if (dollarToman <= 0) {
-                const std::string ajaxJson = HttpGet(L"call.tgju.org", L"/ajax.json", true);
-                long long rial = 0;
-                std::string dt;
-                if (MarketParser::ParseTgjuAjaxItem(ajaxJson, "price_dollar_rl", rial, dt) && rial > 0) {
-                    dollarToman = rial / 10;
-                } else if (MarketParser::ParseTgjuAjaxItem(ajaxJson, "price_dollar_dt", rial, dt) && rial > 0) {
-                    dollarToman = rial / 10;
-                }
+            if (freshDollar <= 0) {
+                freshDollar = MarketParser::ExtractTgjuDollarTomanFallback(ensureTgjuAjax());
             }
-            if (dollarToman > 0) {
+            if (freshDollar > 0) {
+                dollarToman = freshDollar;
                 g_liveDollarToman.store(dollarToman, std::memory_order_relaxed);
             }
         }
@@ -8681,18 +8777,22 @@ DWORD WINAPI CryptoThreadProc(void*) {
             }
         }
 
-        auto assets = CryptoParser::ParseCoinGeckoMarkets(HttpGet(L"api.coingecko.com", path.c_str(), true), symbols);
+        auto assets = CryptoParser::ParseCoinGeckoMarkets(
+            HttpGetBody(L"api.coingecko.com", path.c_str(), 8000, 12000), symbols);
         for (CryptoAsset& a : assets) {
             if (a.priceUsd <= 0.0) {
                 const std::wstring mexcTicker = L"/api/v3/ticker/24hr?symbol=" + a.symbol + L"USDT";
-                if (CryptoParser::ParseMexcTicker(HttpGet(L"api.mexc.com", mexcTicker.c_str(), true),
+                if (CryptoParser::ParseMexcTicker(HttpGetBody(L"api.mexc.com", mexcTicker.c_str(), 6000, 10000),
                                                   a.priceUsd, a.changePct, a.hasChange)) {
                     const std::wstring mexcKline = L"/api/v3/klines?symbol=" + a.symbol + L"USDT&interval=1h&limit=24";
-                    a.history = CryptoParser::ParseMexcKlines(HttpGet(L"api.mexc.com", mexcKline.c_str(), true));
+                    a.history = CryptoParser::ParseMexcKlines(HttpGetBody(L"api.mexc.com", mexcKline.c_str(), 6000, 10000));
                 } else {
                     const std::wstring gateTicker = L"/api/v4/spot/tickers?currency_pair=" + a.symbol + L"_USDT";
-                    CryptoParser::ParseGateTicker(HttpGet(L"api.gateio.ws", gateTicker.c_str(), true),
-                                                  a.priceUsd, a.changePct, a.hasChange);
+                    if (!CryptoParser::ParseGateTicker(HttpGetBody(L"api.gateio.ws", gateTicker.c_str(), 6000, 10000),
+                                                       a.priceUsd, a.changePct, a.hasChange)) {
+                        // Domestic TGJU fallback if international crypto APIs are unreachable or rate-limited without VPN.
+                        CryptoParser::ExtractFromTgjuAjax(ensureTgjuAjax(), a);
+                    }
                 }
             }
             if (a.priceUsd > 0.0 && dollarToman > 0) {
@@ -8723,8 +8823,8 @@ DWORD WINAPI CryptoThreadProc(void*) {
         g_layoutDirty = true;
 
         const DWORD waitMs = anyValid ? static_cast<DWORD>(refreshMin) * 60 * 1000 : (60 * 1000);
-        HANDLE events[] = {g_stopEvent, g_settingsChangedEvent, g_cryptoRefreshEvent};
-        const DWORD res = WaitForMultipleObjects(3, events, FALSE, waitMs);
+        HANDLE events[] = {g_stopEvent, g_cryptoRefreshEvent};
+        const DWORD res = WaitForMultipleObjects(2, events, FALSE, waitMs);
         if (res == WAIT_OBJECT_0) break;
     }
     return 0;
@@ -13084,6 +13184,13 @@ HttpResult HttpPostJson(const wchar_t* host, const std::wstring& path, const std
     return result;
 }
 
+inline std::string HttpGetBody(const wchar_t* host, const wchar_t* path,
+                               DWORD connectTimeoutMs = 8000, DWORD readTimeoutMs = 15000) {
+    const HttpResult res = HttpGetEx(host, path, true, L"DynamicIslandPersian/1.0",
+                                     connectTimeoutMs, readTimeoutMs);
+    return (res.ok && res.status == 200) ? res.body : std::string();
+}
+
 // Index where the value of a key that sits directly inside `obj` starts
 // (depth 1), or npos. Nested keys with the same name are ignored.
 size_t FindTopLevelValue(const std::string& obj, const char* key) {
@@ -13330,6 +13437,8 @@ void Worker(uint64_t id, bool useMic, int seconds) {
 }  // namespace ShazamId
 
 // Hotkey press (render thread). Pressing it again while listening cancels.
+std::thread g_songIdThread;
+
 void StartSongRecognition(HWND hwnd) {
     const Settings s = GetSettingsCopy();
     if (!s.songRecognition || g_manuallyHidden.load()) {
@@ -13364,7 +13473,10 @@ void StartSongRecognition(HWND hwnd) {
     g_layoutDirty = true;
     TriggerNudge();
 
-    std::thread(ShazamId::Worker, id, s.songIdUseMic, s.songIdSeconds).detach();
+    if (g_songIdThread.joinable()) {
+        g_songIdThread.join();
+    }
+    g_songIdThread = std::thread(ShazamId::Worker, id, s.songIdUseMic, s.songIdSeconds);
 }
 
 // Click on the card: open the track page when found, otherwise just dismiss
@@ -16239,17 +16351,21 @@ class Renderer {
         ComPtr<ID2D1SolidColorBrush> accent;
         target_->CreateSolidColorBrush(accentColor, &accent);
 
+        const int curLang = g_uiLanguage.load(std::memory_order_relaxed);
         if (calendarCachedDate_.wYear != local.wYear || calendarCachedDate_.wMonth != local.wMonth ||
             calendarCachedDate_.wDay != local.wDay ||
             calendarCachedFirstDaySetting_ != settings.firstDayOfWeek ||
-            calendarCachedJalali_ != useJalali) {
+            calendarCachedJalali_ != useJalali ||
+            calendarCachedLang_ != curLang) {
             if (useJalali) {
-                calendarCachedMonthName_ = GetJalaliMonthName(jalali.month);
-                calendarCachedWeekdayName_ = GetEnglishWeekdayName(todayDow);
+                const bool fa = (curLang == static_cast<int>(UiLanguage::Persian));
+                calendarCachedMonthName_ = GetJalaliMonthName(jalali.month, fa);
+                calendarCachedWeekdayName_ = GetEnglishWeekdayName(todayDow, fa);
                 calendarCachedFirstDay_ = (settings.firstDayOfWeek < 0) ? 6 : settings.firstDayOfWeek;
                 static const wchar_t* const kEnglishInitials[] = {L"S", L"M", L"T", L"W", L"T", L"F", L"S"};
+                static const wchar_t* const kPersianInitials[] = {L"ی", L"د", L"س", L"چ", L"پ", L"ج", L"ش"};
                 for (int weekday = 0; weekday < 7; ++weekday) {
-                    calendarCachedInitials_[weekday] = kEnglishInitials[weekday];
+                    calendarCachedInitials_[weekday] = fa ? kPersianInitials[weekday] : kEnglishInitials[weekday];
                 }
             } else {
                 wchar_t monthNameBuf[32] = {};
@@ -16284,6 +16400,7 @@ class Renderer {
             }
             calendarCachedFirstDaySetting_ = settings.firstDayOfWeek;
             calendarCachedJalali_ = useJalali;
+            calendarCachedLang_ = curLang;
             calendarCachedDate_ = local;
         }
 
@@ -17317,24 +17434,20 @@ class Renderer {
     void DrawTabVectorIcon(D2D1_POINT_2F c, float s, UiIconKind kind, ID2D1Brush* brush) {
         if (!target_ || !d2dFactory_ || !brush) return;
         const float stroke = std::max(1.2f, 0.11f * s);
-        ComPtr<ID2D1StrokeStyle> round;
-        d2dFactory_->CreateStrokeStyle(
-            D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
-                                        D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND),
-            nullptr, 0, &round);
+        ID2D1StrokeStyle* round = RoundStroke();
 
         switch (kind) {
             case UiIconKind::Clock: {
                 target_->DrawEllipse(D2D1::Ellipse(c, 0.38f * s, 0.38f * s), brush, stroke);
                 target_->DrawLine(D2D1::Point2F(c.x - 0.11f * s, c.y - 0.46f * s),
-                                  D2D1::Point2F(c.x + 0.11f * s, c.y - 0.46f * s), brush, stroke, round.Get());
-                target_->DrawLine(c, D2D1::Point2F(c.x, c.y - 0.21f * s), brush, stroke, round.Get());
-                target_->DrawLine(c, D2D1::Point2F(c.x + 0.16f * s, c.y + 0.06f * s), brush, stroke, round.Get());
+                                  D2D1::Point2F(c.x + 0.11f * s, c.y - 0.46f * s), brush, stroke, round);
+                target_->DrawLine(c, D2D1::Point2F(c.x, c.y - 0.21f * s), brush, stroke, round);
+                target_->DrawLine(c, D2D1::Point2F(c.x + 0.16f * s, c.y + 0.06f * s), brush, stroke, round);
                 break;
             }
             case UiIconKind::Chart: {
                 target_->DrawLine(D2D1::Point2F(c.x - 0.38f * s, c.y + 0.34f * s),
-                                  D2D1::Point2F(c.x + 0.38f * s, c.y + 0.34f * s), brush, stroke * 0.75f, round.Get());
+                                  D2D1::Point2F(c.x + 0.38f * s, c.y + 0.34f * s), brush, stroke * 0.75f, round);
                 const D2D1_POINT_2F pts[4] = {
                     D2D1::Point2F(c.x - 0.36f * s, c.y + 0.18f * s),
                     D2D1::Point2F(c.x - 0.12f * s, c.y - 0.04f * s),
@@ -17342,10 +17455,10 @@ class Renderer {
                     D2D1::Point2F(c.x + 0.34f * s, c.y - 0.24f * s)
                 };
                 for (int i = 0; i < 3; ++i) {
-                    target_->DrawLine(pts[i], pts[i + 1], brush, stroke, round.Get());
+                    target_->DrawLine(pts[i], pts[i + 1], brush, stroke, round);
                 }
-                target_->DrawLine(pts[3], D2D1::Point2F(c.x + 0.17f * s, c.y - 0.24f * s), brush, stroke, round.Get());
-                target_->DrawLine(pts[3], D2D1::Point2F(c.x + 0.34f * s, c.y - 0.07f * s), brush, stroke, round.Get());
+                target_->DrawLine(pts[3], D2D1::Point2F(c.x + 0.17f * s, c.y - 0.24f * s), brush, stroke, round);
+                target_->DrawLine(pts[3], D2D1::Point2F(c.x + 0.34f * s, c.y - 0.07f * s), brush, stroke, round);
                 break;
             }
             case UiIconKind::Crypto: {
@@ -17360,7 +17473,7 @@ class Renderer {
                         sink->AddLine(D2D1::Point2F(c.x - 0.19f * s, c.y));
                         sink->EndFigure(D2D1_FIGURE_END_CLOSED);
                         sink->Close();
-                        target_->DrawGeometry(dia.Get(), brush, stroke * 0.9f, round.Get());
+                        target_->DrawGeometry(dia.Get(), brush, stroke * 0.9f, round);
                     }
                 }
                 break;
@@ -17382,24 +17495,24 @@ class Renderer {
                         }
                         sink->EndFigure(D2D1_FIGURE_END_OPEN);
                         sink->Close();
-                        target_->DrawGeometry(arc.Get(), brush, stroke, round.Get());
+                        target_->DrawGeometry(arc.Get(), brush, stroke, round);
                     }
                 }
                 const D2D1_POINT_2F tip = D2D1::Point2F(c.x + std::cos(a1) * r, c.y + std::sin(a1) * r);
-                target_->DrawLine(tip, D2D1::Point2F(tip.x - 0.22f * s, tip.y + 0.01f * s), brush, stroke, round.Get());
-                target_->DrawLine(tip, D2D1::Point2F(tip.x - 0.01f * s, tip.y - 0.22f * s), brush, stroke, round.Get());
+                target_->DrawLine(tip, D2D1::Point2F(tip.x - 0.22f * s, tip.y + 0.01f * s), brush, stroke, round);
+                target_->DrawLine(tip, D2D1::Point2F(tip.x - 0.01f * s, tip.y - 0.22f * s), brush, stroke, round);
                 break;
             }
             case UiIconKind::Check: {
                 const D2D1_POINT_2F mid = D2D1::Point2F(c.x - 0.07f * s, c.y + 0.24f * s);
-                target_->DrawLine(D2D1::Point2F(c.x - 0.30f * s, c.y + 0.02f * s), mid, brush, stroke, round.Get());
-                target_->DrawLine(mid, D2D1::Point2F(c.x + 0.32f * s, c.y - 0.24f * s), brush, stroke, round.Get());
+                target_->DrawLine(D2D1::Point2F(c.x - 0.30f * s, c.y + 0.02f * s), mid, brush, stroke, round);
+                target_->DrawLine(mid, D2D1::Point2F(c.x + 0.32f * s, c.y - 0.24f * s), brush, stroke, round);
                 break;
             }
             case UiIconKind::Close: {
                 const float d = 0.24f * s;
-                target_->DrawLine(D2D1::Point2F(c.x - d, c.y - d), D2D1::Point2F(c.x + d, c.y + d), brush, stroke, round.Get());
-                target_->DrawLine(D2D1::Point2F(c.x + d, c.y - d), D2D1::Point2F(c.x - d, c.y + d), brush, stroke, round.Get());
+                target_->DrawLine(D2D1::Point2F(c.x - d, c.y - d), D2D1::Point2F(c.x + d, c.y + d), brush, stroke, round);
+                target_->DrawLine(D2D1::Point2F(c.x + d, c.y - d), D2D1::Point2F(c.x - d, c.y + d), brush, stroke, round);
                 break;
             }
             case UiIconKind::Pencil: {
@@ -17414,23 +17527,23 @@ class Renderer {
                         sink->AddLine(D2D1::Point2F(c.x - 0.28f * s, c.y + 0.11f * s));
                         sink->EndFigure(D2D1_FIGURE_END_CLOSED);
                         sink->Close();
-                        target_->DrawGeometry(body.Get(), brush, stroke * 0.9f, round.Get());
+                        target_->DrawGeometry(body.Get(), brush, stroke * 0.9f, round);
                     }
                 }
                 target_->DrawLine(D2D1::Point2F(c.x + 0.05f * s, c.y - 0.22f * s),
-                                  D2D1::Point2F(c.x + 0.22f * s, c.y - 0.05f * s), brush, stroke * 0.85f, round.Get());
+                                  D2D1::Point2F(c.x + 0.22f * s, c.y - 0.05f * s), brush, stroke * 0.85f, round);
                 break;
             }
             case UiIconKind::ArrowUp: {
                 const D2D1_POINT_2F apex = D2D1::Point2F(c.x, c.y - 0.15f * s);
-                target_->DrawLine(D2D1::Point2F(c.x - 0.24f * s, c.y + 0.13f * s), apex, brush, stroke, round.Get());
-                target_->DrawLine(apex, D2D1::Point2F(c.x + 0.24f * s, c.y + 0.13f * s), brush, stroke, round.Get());
+                target_->DrawLine(D2D1::Point2F(c.x - 0.24f * s, c.y + 0.13f * s), apex, brush, stroke, round);
+                target_->DrawLine(apex, D2D1::Point2F(c.x + 0.24f * s, c.y + 0.13f * s), brush, stroke, round);
                 break;
             }
             case UiIconKind::ArrowDown: {
                 const D2D1_POINT_2F apex = D2D1::Point2F(c.x, c.y + 0.15f * s);
-                target_->DrawLine(D2D1::Point2F(c.x - 0.24f * s, c.y - 0.13f * s), apex, brush, stroke, round.Get());
-                target_->DrawLine(apex, D2D1::Point2F(c.x + 0.24f * s, c.y - 0.13f * s), brush, stroke, round.Get());
+                target_->DrawLine(D2D1::Point2F(c.x - 0.24f * s, c.y - 0.13f * s), apex, brush, stroke, round);
+                target_->DrawLine(apex, D2D1::Point2F(c.x + 0.24f * s, c.y - 0.13f * s), brush, stroke, round);
                 break;
             }
         }
@@ -17472,15 +17585,13 @@ class Renderer {
                                                          g_timerDialDragging.load(std::memory_order_relaxed));
 
         if (showDial) {
-            ComPtr<ID2D1SolidColorBrush> trackBrush;
-            if (SUCCEEDED(target_->CreateSolidColorBrush(
-                    WithAlpha(material_.hairline, (dialHover ? 0.80f : 0.55f) * settingsOpacity_), &trackBrush)) && trackBrush) {
-                target_->DrawEllipse(D2D1::Ellipse(center, ringR, ringR), trackBrush.Get(), 3.2f * scale);
+            if (ID2D1SolidColorBrush* trackBrush = AcquireBrush(
+                    WithAlpha(material_.hairline, (dialHover ? 0.80f : 0.55f) * settingsOpacity_))) {
+                target_->DrawEllipse(D2D1::Ellipse(center, ringR, ringR), trackBrush, 3.2f * scale);
             }
 
-            ComPtr<ID2D1SolidColorBrush> tickBrush;
-            if (SUCCEEDED(target_->CreateSolidColorBrush(
-                    WithAlpha(material_.textSecondary, 0.36f * settingsOpacity_), &tickBrush)) && tickBrush) {
+            if (ID2D1SolidColorBrush* tickBrush = AcquireBrush(
+                    WithAlpha(material_.textSecondary, 0.36f * settingsOpacity_))) {
                 for (int t = 0; t < 12; ++t) {
                     const float ta = -3.14159265f * 0.5f + static_cast<float>(t) * (3.14159265f / 6.0f);
                     const float rIn = ringR - ((t % 3 == 0) ? 6.0f : 4.2f) * scale;
@@ -17488,7 +17599,7 @@ class Renderer {
                     target_->DrawLine(
                         D2D1::Point2F(center.x + std::cos(ta) * rIn, center.y + std::sin(ta) * rIn),
                         D2D1::Point2F(center.x + std::cos(ta) * rOut, center.y + std::sin(ta) * rOut),
-                        tickBrush.Get(), ((t % 3 == 0) ? 1.3f : 0.9f) * scale);
+                        tickBrush, ((t % 3 == 0) ? 1.3f : 0.9f) * scale);
                 }
             }
 
@@ -17516,9 +17627,8 @@ class Renderer {
                             ? (state.timer.isBreak ? D2D1::ColorF(0.20f, 0.82f, 0.44f, 1.0f) : material_.accent)
                             : WithAlpha(material_.accent, dialHover ? 0.95f : 0.65f));
                     ringColor.a *= settingsOpacity_;
-                    ComPtr<ID2D1SolidColorBrush> fgBrush;
-                    if (SUCCEEDED(target_->CreateSolidColorBrush(ringColor, &fgBrush)) && fgBrush) {
-                        target_->DrawGeometry(geo.Get(), fgBrush.Get(), 3.2f * scale);
+                    if (ID2D1SolidColorBrush* fgBrush = AcquireBrush(ringColor)) {
+                        target_->DrawGeometry(geo.Get(), fgBrush, 3.2f * scale);
                     }
                 }
             }
@@ -17612,7 +17722,9 @@ class Renderer {
             if (boldTextFormat_) {
                 boldTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                 textBrush_->SetOpacity(0.92f);
-                const wchar_t* hdr = L"Focus Timer";
+                const wchar_t* hdr = IsPersianUi()
+                    ? L"\x062A\x0627\x06CC\x0645\x0631 \x062A\x0645\x0631\x06A9\x0632"
+                    : L"Focus Timer";
                 target_->DrawTextW(hdr, static_cast<UINT32>(wcslen(hdr)), boldTextFormat_.Get(),
                                    D2D1::RectF(rightLeft + 19.0f * scale, topY, rect.right - TimerTabLayout::kPadX * scale, topY + 20.0f * scale),
                                    textBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
@@ -17705,12 +17817,11 @@ class Renderer {
             : (changePct < -0.005f
                 ? D2D1::ColorF(1.0f, 0.36f, 0.32f, settingsOpacity_)
                 : D2D1::ColorF(0.68f, 0.70f, 0.74f, settingsOpacity_));
-        ComPtr<ID2D1SolidColorBrush> pBrush;
-        if (SUCCEEDED(target_->CreateSolidColorBrush(pCol, &pBrush)) && pBrush) {
+        if (ID2D1SolidColorBrush* pBrush = AcquireBrush(pCol)) {
             smallTextFormat_->SetTextAlignment(align);
             smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             target_->DrawTextW(pctBuf, static_cast<UINT32>(wcslen(pctBuf)), smallTextFormat_.Get(),
-                               box, pBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                               box, pBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
             smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
             smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
         }
@@ -17744,20 +17855,36 @@ class Renderer {
             D2D1_COLOR_F lineCol = up
                 ? D2D1::ColorF(0.22f, 0.85f, 0.45f, 0.90f * settingsOpacity_)
                 : D2D1::ColorF(1.0f, 0.36f, 0.32f, 0.90f * settingsOpacity_);
-            ComPtr<ID2D1SolidColorBrush> lBrush;
-            if (SUCCEEDED(target_->CreateSolidColorBrush(lineCol, &lBrush)) && lBrush) {
-                target_->DrawGeometry(geo.Get(), lBrush.Get(), 1.5f * scale);
+            if (ID2D1SolidColorBrush* lBrush = AcquireBrush(lineCol)) {
+                target_->DrawGeometry(geo.Get(), lBrush, 1.5f * scale);
             }
         }
     }
 
+    static const wchar_t* ResolveMarketAssetLabel(const std::wstring& id, bool persian) {
+        static constexpr struct { const wchar_t* id; const wchar_t* en; const wchar_t* fa; } kLabels[] = {
+            {L"dollar",  L"Dollar",           L"\x062F\x0644\x0627\x0631"},
+            {L"geram18", L"18k Gold",         L"\x0637\x0644\x0627\x06CC \x06F1\x06F8 \x0639\x06CC\x0627\x0631"},
+            {L"sekeb",   L"Bahar Azadi Coin", L"\x0633\x06A9\x0647 \x062A\x0645\x0627\x0645 \x0628\x0647\x0627\x0631"},
+            {L"nim",     L"Half Coin",        L"\x0646\x06CC\x0645 \x0633\x06A9\x0647"},
+            {L"rob",     L"Quarter Coin",     L"\x0631\x0628\x0639 \x0633\x06A9\x0647"},
+            {L"soot100", L"100-Soot Coin",    L"\x0633\x06A9\x0647 \x06F1\x06F0\x06F0 \x0633\x0648\x062A\x06CC"},
+        };
+        for (const auto& entry : kLabels) {
+            if (id == entry.id) return persian ? entry.fa : entry.en;
+        }
+        return L"";
+    }
+
     void DrawMarketDashboard(const SharedState& state, D2D1_RECT_F rect,
                              const Settings& settings, float scale) {
+        const bool persianLabels = UseTodoRtl(settings);
         EnsureVazirFormats(settings.todoFont, settings.textScale, true);
         const float padX = MarketTabLayout::kPadX * scale;
         const float contentW = rect.right - rect.left;
 
-        DrawTickerHeader(rect, scale, UiIconKind::Chart, L"Market (Toman)",
+        DrawTickerHeader(rect, scale, UiIconKind::Chart,
+                         IsPersianUi() ? L"\x0628\x0627\x0632\x0627\x0631 (\x062A\x0648\x0645\x0627\x0646)" : L"Market (Toman)",
                          state.market.updatedTimeStr, state.market.fetching,
                          g_hoveredMarketRefresh.load(std::memory_order_relaxed));
 
@@ -17765,7 +17892,9 @@ class Renderer {
             if (textFormat_) {
                 textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                 mutedBrush_->SetOpacity(0.78f);
-                const wchar_t* msg = state.market.fetching ? L"Loading market prices..." : L"Market unavailable";
+                const wchar_t* msg = state.market.fetching
+                    ? (IsPersianUi() ? L"\x062F\x0631 \x062D\x0627\x0644 \x062F\x0631\x06CC\x0627\x0641\x062A \x0642\x06CC\x0645\x062A\x200C\x0647\x0627..." : L"Loading market prices...")
+                    : (IsPersianUi() ? L"\x0628\x0627\x0632\x0627\x0631 \x062F\x0631 \x062F\x0633\x062A\x0631\x0633 \x0646\x06CC\x0633\x062A" : L"Market unavailable");
                 target_->DrawTextW(msg, static_cast<UINT32>(wcslen(msg)), textFormat_.Get(),
                                    D2D1::RectF(rect.left + padX, rect.top + 42.0f * scale,
                                                rect.right - padX, rect.bottom - 20.0f * scale),
@@ -17798,19 +17927,41 @@ class Renderer {
             card.bottom = rect.top + card.bottom * scale;
             DrawCard(card, 9.0f * scale);
 
-            if (vazirSmallFormat_) {
-                mutedBrush_->SetOpacity(0.84f);
-                target_->DrawTextW(a.label.c_str(), static_cast<UINT32>(a.label.size()),
-                                   vazirSmallFormat_.Get(),
-                                   D2D1::RectF(card.left + 50.0f * scale, card.top + 3.0f * scale,
-                                               card.right - 7.0f * scale, card.top + 19.0f * scale),
-                                   mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            }
+            const wchar_t* lbl = ResolveMarketAssetLabel(a.id, persianLabels);
+            if (*lbl == L'\0') lbl = a.label.c_str();
+            const size_t lblLen = wcslen(lbl);
 
-            if (settings.marketShowChangePct && a.hasChange) {
-                DrawPriceChangeBadge(D2D1::RectF(card.left + 7.0f * scale, card.top + 3.0f * scale,
-                                                 card.left + 58.0f * scale, card.top + 19.0f * scale),
-                                     a.changePct, scale, DWRITE_TEXT_ALIGNMENT_LEADING);
+            if (persianLabels) {
+                if (vazirSmallFormat_) {
+                    mutedBrush_->SetOpacity(0.84f);
+                    target_->DrawTextW(lbl, static_cast<UINT32>(lblLen),
+                                       vazirSmallFormat_.Get(),
+                                       D2D1::RectF(card.left + 50.0f * scale, card.top + 3.0f * scale,
+                                                   card.right - 7.0f * scale, card.top + 19.0f * scale),
+                                       mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                }
+                if (settings.marketShowChangePct && a.hasChange) {
+                    DrawPriceChangeBadge(D2D1::RectF(card.left + 7.0f * scale, card.top + 3.0f * scale,
+                                                     card.left + 58.0f * scale, card.top + 19.0f * scale),
+                                         a.changePct, scale, DWRITE_TEXT_ALIGNMENT_LEADING);
+                }
+            } else {
+                if (smallTextFormat_) {
+                    smallTextFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                    smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                    mutedBrush_->SetOpacity(0.86f);
+                    target_->DrawTextW(lbl, static_cast<UINT32>(lblLen),
+                                       smallTextFormat_.Get(),
+                                       D2D1::RectF(card.left + 7.0f * scale, card.top + 2.0f * scale,
+                                                   card.right - 56.0f * scale, card.top + 18.0f * scale),
+                                       mutedBrush_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                    smallTextFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                }
+                if (settings.marketShowChangePct && a.hasChange) {
+                    DrawPriceChangeBadge(D2D1::RectF(card.right - 64.0f * scale, card.top + 2.0f * scale,
+                                                     card.right - 7.0f * scale, card.top + 18.0f * scale),
+                                         a.changePct, scale, DWRITE_TEXT_ALIGNMENT_TRAILING);
+                }
             }
 
             if (settings.marketShowSparkline) {
@@ -17843,7 +17994,8 @@ class Renderer {
         const float padX = MarketTabLayout::kPadX * scale;
         const float contentW = rect.right - rect.left;
 
-        DrawTickerHeader(rect, scale, UiIconKind::Crypto, L"Crypto Market",
+        DrawTickerHeader(rect, scale, UiIconKind::Crypto,
+                         IsPersianUi() ? L"\x0628\x0627\x0632\x0627\x0631 \x0627\x0631\x0632 \x062F\x06CC\x062C\x06CC\x062A\x0627\x0644" : L"Crypto Market",
                          state.crypto.updatedTimeStr, state.crypto.fetching,
                          g_hoveredMarketRefresh.load(std::memory_order_relaxed));
 
@@ -17851,7 +18003,9 @@ class Renderer {
             if (textFormat_) {
                 textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                 mutedBrush_->SetOpacity(0.78f);
-                const wchar_t* msg = state.crypto.fetching ? L"Loading crypto prices..." : L"Crypto unavailable";
+                const wchar_t* msg = state.crypto.fetching
+                    ? (IsPersianUi() ? L"\x062F\x0631 \x062D\x0627\x0644 \x062F\x0631\x06CC\x0627\x0641\x062A \x0642\x06CC\x0645\x062A\x200C\x0647\x0627..." : L"Loading crypto prices...")
+                    : (IsPersianUi() ? L"\x0628\x0627\x0632\x0627\x0631 \x0627\x0631\x0632 \x062F\x0631 \x062F\x0633\x062A\x0631\x0633 \x0646\x06CC\x0633\x062A" : L"Crypto unavailable");
                 target_->DrawTextW(msg, static_cast<UINT32>(wcslen(msg)), textFormat_.Get(),
                                    D2D1::RectF(rect.left + padX, rect.top + 42.0f * scale,
                                                rect.right - padX, rect.bottom - 20.0f * scale),
@@ -17937,7 +18091,7 @@ class Renderer {
 
     void DrawTodoDashboard(const SharedState& state, D2D1_RECT_F rect,
                            const Settings& settings, double now, float scale) {
-        const bool rtl = settings.todoRtl;
+        const bool rtl = UseTodoRtl(settings);
         EnsureVazirFormats(settings.todoFont, settings.textScale, rtl);
         const float padX = TodoTabLayout::kPadX * scale;
         const float contentW = (rect.right - rect.left) / scale;
@@ -18013,11 +18167,10 @@ class Renderer {
             const D2D1_RECT_F box = D2D1::RectF(rect.left + padX, listY,
                                                 rect.right - padX, listY + TodoTabLayout::kInputH * scale);
             DrawCard(box, 8.0f * scale, true);
-            ComPtr<ID2D1SolidColorBrush> border;
-            if (SUCCEEDED(target_->CreateSolidColorBrush(
-                    WithAlpha(material_.accent, 0.78f * settingsOpacity_), &border)) && border) {
+            if (ID2D1SolidColorBrush* border = AcquireBrush(
+                    WithAlpha(material_.accent, 0.78f * settingsOpacity_))) {
                 target_->DrawRoundedRectangle(D2D1::RoundedRect(box, 8.0f * scale, 8.0f * scale),
-                                              border.Get(), 1.2f * scale);
+                                              border, 1.2f * scale);
             }
             const D2D1_RECT_F saveR = TodoTabLayout::InputSaveBtnRect(contentW, rtl);
             const D2D1_RECT_F cancelR = TodoTabLayout::InputCancelBtnRect(contentW, rtl);
@@ -18055,13 +18208,12 @@ class Renderer {
                         if (g_todoUi.selectAll) {
                             DWRITE_TEXT_METRICS tm = {};
                             if (SUCCEEDED(layout->GetMetrics(&tm))) {
-                                ComPtr<ID2D1SolidColorBrush> selBrush;
-                                if (SUCCEEDED(target_->CreateSolidColorBrush(
-                                        WithAlpha(material_.accent, 0.28f * settingsOpacity_), &selBrush)) && selBrush) {
+                                if (ID2D1SolidColorBrush* selBrush = AcquireBrush(
+                                        WithAlpha(material_.accent, 0.28f * settingsOpacity_))) {
                                     target_->FillRectangle(
                                         D2D1::RectF(tBox.left + tm.left, tBox.top + 2.0f * scale,
                                                     tBox.left + tm.left + tm.width, tBox.bottom - 2.0f * scale),
-                                        selBrush.Get());
+                                        selBrush);
                                 }
                             }
                         }
@@ -18131,11 +18283,10 @@ class Renderer {
                 DrawTabVectorIcon(D2D1::Point2F((cb.left + cb.right) * 0.5f, (cb.top + cb.bottom) * 0.5f),
                                   cbSize * 0.78f, UiIconKind::Check, textBrush_.Get());
             } else {
-                ComPtr<ID2D1SolidColorBrush> boxStroke;
-                if (SUCCEEDED(target_->CreateSolidColorBrush(
-                        WithAlpha(material_.textSecondary, 0.55f * settingsOpacity_), &boxStroke)) && boxStroke) {
+                if (ID2D1SolidColorBrush* boxStroke = AcquireBrush(
+                        WithAlpha(material_.textSecondary, 0.55f * settingsOpacity_))) {
                     target_->DrawRoundedRectangle(D2D1::RoundedRect(cb, 4.0f * scale, 4.0f * scale),
-                                                  boxStroke.Get(), 1.3f * scale);
+                                                  boxStroke, 1.3f * scale);
                 }
             }
 
@@ -24770,6 +24921,7 @@ class Renderer {
     int calendarCachedFirstDay_ = 0;                       // resolved, 0 = Sunday
     int calendarCachedFirstDaySetting_ = -2;               // -2 forces the first fill
     bool calendarCachedJalali_ = true;
+    int calendarCachedLang_ = -1;
     ComPtr<IDWriteTextFormat> weatherDescFormat_;
     float weatherDescFormatSize_ = -1.0f;
     uint64_t notificationIconGeneration_ = 0;
@@ -26477,9 +26629,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_POWERBROADCAST: {
             if (wParam == PBT_APMRESUMESUSPEND || wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMECRITICAL) {
-                if (g_settingsChangedEvent) {
-                    SetEvent(g_settingsChangedEvent);
-                }
+                if (g_weatherWakeEvent) SetEvent(g_weatherWakeEvent);
+                if (g_marketRefreshEvent) SetEvent(g_marketRefreshEvent);
+                if (g_cryptoRefreshEvent) SetEvent(g_cryptoRefreshEvent);
                 {
                     std::lock_guard lock(g_stateMutex);
                     g_state.weather.lastUpdated = 0.0;
@@ -26875,7 +27027,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         totalTodos = static_cast<int>(g_state.todoItems.size());
                         for (const auto& t : g_state.todoItems) if (t.done) ++doneTodos;
                     }
-                    newTodoHover = ResolveTodoTabAction(tabPt, totalTodos, doneTodos, g_settings.todoRtl);
+                    newTodoHover = ResolveTodoTabAction(tabPt, totalTodos, doneTodos, UseTodoRtl(g_settings));
                 }
                 if (g_hoveredTodoAction.exchange(newTodoHover) != newTodoHover) {
                     g_layoutDirty = true;
@@ -27164,16 +27316,26 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
                 if (g_settings.marketModule && currentTab == MarketTabIndex(g_settings)) {
                     if (ResolveMarketTabRefresh(cp) && g_marketRefreshEvent) {
-                        SetEvent(g_marketRefreshEvent);
-                        g_layoutDirty = true;
+                        static double s_lastMarketRefresh = 0.0;
+                        const double tNow = NowSeconds();
+                        if (tNow - s_lastMarketRefresh >= 3.0) {
+                            s_lastMarketRefresh = tNow;
+                            SetEvent(g_marketRefreshEvent);
+                            g_layoutDirty = true;
+                        }
                     }
                     return 0;
                 }
 
                 if (g_settings.cryptoModule && currentTab == CryptoTabIndex(g_settings)) {
                     if (ResolveMarketTabRefresh(cp) && g_cryptoRefreshEvent) {
-                        SetEvent(g_cryptoRefreshEvent);
-                        g_layoutDirty = true;
+                        static double s_lastCryptoRefresh = 0.0;
+                        const double tNow = NowSeconds();
+                        if (tNow - s_lastCryptoRefresh >= 3.0) {
+                            s_lastCryptoRefresh = tNow;
+                            SetEvent(g_cryptoRefreshEvent);
+                            g_layoutDirty = true;
+                        }
                     }
                     return 0;
                 }
@@ -27185,7 +27347,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         totalTodos = static_cast<int>(g_state.todoItems.size());
                         for (const auto& t : g_state.todoItems) if (t.done) ++doneTodos;
                     }
-                    const int act = ResolveTodoTabAction(cp, totalTodos, doneTodos, g_settings.todoRtl);
+                    const int act = ResolveTodoTabAction(cp, totalTodos, doneTodos, UseTodoRtl(g_settings));
                     if (act == -2) {
                         BeginTodoInputSession(hwnd, -1, L"");
                     } else if (act == -3) {
@@ -27823,22 +27985,28 @@ DWORD WINAPI RenderThreadProc(void*) {
                 snapshot.device.active = false;
             }
         }
-            if (timerJustCompleted) {
-                TriggerNudge();
-                if (g_settings.timerAlarmSound) {
-                    const std::wstring& snd = g_settings.timerAlarmSoundFile;
-                    if (EqualsNoCase(snd, L"SystemBeep")) {
+        if (timerJustCompleted) {
+            TriggerNudge();
+            const Settings alarmSettings = GetSettingsCopy();
+            if (alarmSettings.timerAlarmSound) {
+                const std::wstring& snd = alarmSettings.timerAlarmSoundFile;
+                if (EqualsNoCase(snd, L"SystemBeep")) {
+                    MessageBeep(MB_ICONEXCLAMATION);
+                } else {
+                    wchar_t winDir[MAX_PATH] = {};
+                    const UINT n = GetWindowsDirectoryW(winDir, ARRAYSIZE(winDir));
+                    const std::wstring mediaDir = (n > 0 && n < ARRAYSIZE(winDir))
+                        ? (std::wstring(winDir) + L"\\Media\\")
+                        : std::wstring(L"C:\\Windows\\Media\\");
+                    const std::wstring wavPath = EqualsNoCase(snd, L"Notify")
+                        ? (mediaDir + L"Windows Notify System Generic.wav")
+                        : (mediaDir + snd + L".wav");
+                    if (!PlaySoundW(wavPath.c_str(), nullptr,
+                                    SND_FILENAME | SND_ASYNC | SND_NODEFAULT)) {
                         MessageBeep(MB_ICONEXCLAMATION);
-                    } else {
-                        const std::wstring wavPath = EqualsNoCase(snd, L"Notify")
-                            ? L"C:\\Windows\\Media\\Windows Notify System Generic.wav"
-                            : (L"C:\\Windows\\Media\\" + snd + L".wav");
-                        if (!PlaySoundW(wavPath.c_str(), nullptr,
-                                        SND_FILENAME | SND_ASYNC | SND_NODEFAULT)) {
-                            MessageBeep(MB_ICONEXCLAMATION);
-                        }
                     }
                 }
+            }
         }
 
         // Quick Lookup: hand keyboard focus back once the panel has timed out or the
@@ -28639,11 +28807,11 @@ DWORD WINAPI RenderThreadProc(void*) {
 
 bool StartThreads() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_settingsChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_weatherWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_mediaRefreshEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_marketRefreshEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_cryptoRefreshEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_stopEvent || !g_settingsChangedEvent) {
+    if (!g_stopEvent || !g_weatherWakeEvent) {
         return false;
     }
 
@@ -28678,6 +28846,7 @@ void StopThreads() {
     if (g_mouseThreadId != 0) {
         PostThreadMessageW(g_mouseThreadId, WM_QUIT, 0, 0);
     }
+    g_songIdCancel.store(true);
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
     }
@@ -28688,6 +28857,9 @@ void StopThreads() {
             WaitForSingleObject(handle, 3000);
             CloseHandle(handle);
         }
+    }
+    if (g_songIdThread.joinable()) {
+        g_songIdThread.join();
     }
 
     g_renderThread = nullptr;
@@ -28708,9 +28880,9 @@ void StopThreads() {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
     }
-    if (g_settingsChangedEvent) {
-        CloseHandle(g_settingsChangedEvent);
-        g_settingsChangedEvent = nullptr;
+    if (g_weatherWakeEvent) {
+        CloseHandle(g_weatherWakeEvent);
+        g_weatherWakeEvent = nullptr;
     }
     if (g_mediaRefreshEvent) {
         CloseHandle(g_mediaRefreshEvent);
@@ -28741,7 +28913,7 @@ BOOL WhTool_ModInit() {
     }
 
     g_layoutDirty = true;
-    Wh_Log(L"Dynamic Island for Windows initialized.");
+    Wh_Log(L"Dynamic Island Persian initialized.");
     return TRUE;
 }
 
@@ -28754,7 +28926,7 @@ void WhTool_ModUninit() {
         PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
     }
     StopThreads();
-    Wh_Log(L"Dynamic Island for Windows unloaded.");
+    Wh_Log(L"Dynamic Island Persian unloaded.");
 }
 
 //////////////////////////////////////////////////////////////////////////////////
