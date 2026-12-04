@@ -2,7 +2,7 @@
 // @id              taskbar-clock-to-left
 // @name            Taskbar Clock to Left
 // @description     Move the native Windows 11 clock/notification button to a separate tray on the left
-// @version         2.3.31
+// @version         2.3.20
 // @author          pleromyst
 // @github          https://github.com/pleromyst
 // @license         GPL-3.0
@@ -922,61 +922,6 @@ FrameworkElement FindTaskbarRepeater(Controls::Grid root) {
 
     repeater = FindTaskbarTemplateElement(frame, L"TaskbarFrameRepeater");
     return IsTaskbarRepeater(repeater, root) ? repeater : nullptr;
-}
-
-void LogClockTrayTree(FrameworkElement frame) {
-    try {
-        auto logElement = [](PCWSTR kind, int index, int parent, int depth,
-                             DependencyObject object) {
-            auto element = object.try_as<FrameworkElement>();
-            auto grid = object.try_as<Controls::Grid>();
-            Wh_Log(L"[clock-tray] tree %s index=%d parent=%d depth=%d type=%s "
-                   L"name=%s loaded=%d size=%.3fx%.3f children=%d grid=%d columns=%u",
-                   kind, index, parent, depth, winrt::get_class_name(object).c_str(),
-                   element ? element.Name().c_str() : L"<none>",
-                   element ? (element.IsLoaded() ? 1 : 0) : -1,
-                   element ? element.ActualWidth() : 0,
-                   element ? element.ActualHeight() : 0,
-                   Media::VisualTreeHelper::GetChildrenCount(object), grid ? 1 : 0,
-                   grid ? grid.ColumnDefinitions().Size() : 0);
-        };
-        DependencyObject current = frame;
-        DependencyObject top = frame;
-        int ancestors = 0;
-        for (; current && ancestors < 16; ancestors++) {
-            logElement(L"ancestor", ancestors, ancestors + 1, ancestors, current);
-            top = current;
-            current = Media::VisualTreeHelper::GetParent(current);
-        }
-        bool limited = current != nullptr;
-        int nodes = 0;
-        auto visit = [&](auto&& self, DependencyObject object, int parent, int depth) -> void {
-            if (!object) return;
-            if (nodes >= 160 || depth > 10) {
-                limited = true;
-                return;
-            }
-            int index = nodes++;
-            logElement(L"node", index, parent, depth, object);
-            auto element = object.try_as<FrameworkElement>();
-            // The failure is outside the tray; omit clock text and app items.
-            if (winrt::get_class_name(object) == L"SystemTray.SystemTrayFrame" ||
-                (element && element.Name() == L"TaskbarFrameRepeater")) return;
-            int count = Media::VisualTreeHelper::GetChildrenCount(object);
-            for (int i = 0; i < count; i++) {
-                if (nodes >= 160 || depth >= 10) {
-                    limited = true;
-                    break;
-                }
-                self(self, Media::VisualTreeHelper::GetChild(object, i), index, depth + 1);
-            }
-        };
-        visit(visit, top, -1, 0);
-        Wh_Log(L"[clock-tray] tree end ancestors=%d nodes=%d limited=%d",
-               ancestors, nodes, limited ? 1 : 0);
-    } catch (...) {
-        Wh_Log(L"[clock-tray] tree logging failed hr=%08X", winrt::to_hresult());
-    }
 }
 
 Controls::Grid GetNativeTrayRoot(FrameworkElement frame) {
@@ -2917,7 +2862,6 @@ bool TryAttachClockTray(FrameworkElement clock) {
                        element ? (element.IsLoaded() ? 1 : 0) : -1,
                        ancestor ? winrt::get_class_name(ancestor).c_str() : L"<null>");
                 g_clockTray.rootWaitReported = true;
-                LogClockTrayTree(frame);
             }
             SetClockTrayResult(ClockTrayState::AwaitingLayout,
                                ClockTrayReason::None);
@@ -3026,8 +2970,7 @@ bool TryAttachClockTray(FrameworkElement clock) {
         placement.originalRowSpan = Controls::Grid::GetRowSpan(clock);
         placement.originalHorizontalAlignment = clock.HorizontalAlignment();
         placement.originalVerticalAlignment = clock.VerticalAlignment();
-        placement.appliedVerticalAlignment = metrics.lines == 1
-            ? VerticalAlignment::Center : VerticalAlignment::Stretch;
+        placement.appliedVerticalAlignment = VerticalAlignment::Stretch;
         placement.unsetProperties =
             ClockTrayUnsetProperty<int>(clock, Controls::Grid::ColumnProperty(), 1) |
             ClockTrayUnsetProperty<int>(clock, Controls::Grid::ColumnSpanProperty(), 2) |
@@ -3217,7 +3160,7 @@ void UpdateClockTrayPlacement() {
         if (!std::isfinite(host.Width()) || std::abs(host.Width() - plan.hostWidth) > 0.01) {
             ApplyClockTrayStep(generation, [&] { host.Width(plan.hostWidth); });
         }
-        auto alignment = metrics.lines == 1 ? VerticalAlignment::Center : VerticalAlignment::Stretch;
+        auto alignment = VerticalAlignment::Stretch;
         if (clock.VerticalAlignment() != placement.appliedVerticalAlignment) {
             RestoreClockTray(ClockTrayReason::TargetOwned);
             return;
