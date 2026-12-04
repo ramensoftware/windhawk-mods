@@ -1483,6 +1483,17 @@ class SettingsSchemaChecker:
     SETTING_KEY_RE = re.compile(r'[0-9A-Za-z_-]+')
     TEXT_META_KEY_RE = re.compile(r'\$(?:name|description)(?::[a-z]{2}(?:-[A-Z]{2})?)?')
     OPTIONS_META_KEY_RE = re.compile(r'\$options(?::[a-z]{2}(?:-[A-Z]{2})?)?')
+    # Windhawk 2.0 annotations, which pass on Windhawk 1.x only behind a "#! "
+    # line marker, since 1.x reads the marked line as a YAML comment.
+    WINDHAWK_2_ANNOTATION_KEYS = {
+        '$format',
+        '$float',
+        '$dynamicSelect',
+        '$min',
+        '$max',
+        '$showIf',
+        '$hideIf',
+    }
 
     def __init__(self, loader: SettingsYamlLoader):
         self.loader = loader
@@ -1521,6 +1532,16 @@ class SettingsSchemaChecker:
                     )
             elif self.OPTIONS_META_KEY_RE.fullmatch(key):
                 self.check_options(key, value_node)
+            elif key in self.WINDHAWK_2_ANNOTATION_KEYS:
+                raise SettingsSchemaError(
+                    key_node,
+                    f'Settings property "{key}" requires Windhawk 2.0, and mods must'
+                    ' also install on Windhawk 1.x. Use the 1.x-compatible syntax:'
+                    f' prefix each line of the annotation with "#! " (e.g. "#! {key}:'
+                    ' ..."), and do the same for every other Windhawk 2.0 annotation'
+                    ' in the settings block. See'
+                    ' https://github.com/ramensoftware/windhawk/wiki/Creating-a-new-mod#settings-compatibility-with-windhawk-173',
+                )
             elif key.startswith('$'):
                 raise SettingsSchemaError(
                     key_node,
