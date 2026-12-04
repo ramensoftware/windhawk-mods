@@ -2,7 +2,7 @@
 // @id              taskbar-clock-to-left
 // @name            Taskbar Clock to Left
 // @description     Move the native Windows 11 clock/notification button to a separate tray on the left
-// @version         2.3.2
+// @version         2.3.31
 // @author          pleromyst
 // @github          https://github.com/pleromyst
 // @license         GPL-3.0
