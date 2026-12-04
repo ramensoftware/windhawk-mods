@@ -159,6 +159,9 @@ screen part off until you change a setting.
 #include <shobjidl.h>
 #include <wincodec.h>
 #include <wtsapi32.h>
+#include <winternl.h>
+#include <fcntl.h>
+#include <io.h>
 
 #include <windhawk_utils.h>
 
@@ -873,8 +876,8 @@ double ClockMs() {
 // storage folder, named by the user's SID: the helper and LockApp run as the
 // user, LogonUI (SYSTEM) asks Windows who is signed in to its session. The
 // storage folder itself is open to every process, so the helper makes the
-// subfolder private: the user, SYSTEM, administrators and the user's own
-// app containers (LockApp) only.
+// subfolder private: the user, SYSTEM, administrators and LockApp's app
+// container only.
 
 std::wstring g_sid;  // The user's SID, as text.
 std::wstring g_dir;  // Their subfolder, ending in '\'; empty if none.
@@ -921,6 +924,10 @@ std::wstring ProcessUserSid() {
     return sid;
 }
 
+// LogonUI (SYSTEM): files only inside the user's folder it holds open
+// (OpenUserFile), never by path.
+bool g_filesInFolder = false;
+
 // The user signed in to this session, for LogonUI (SYSTEM); empty when
 // nobody is (the sign-in screen after a sign-out or a restart).
 std::wstring SessionUserSid() {
@@ -933,7 +940,8 @@ std::wstring SessionUserSid() {
         CloseHandle(token);
         return sid;
     }
-    // Else by the session's account name.
+    // Else by the session's account name (LogonUI may not be allowed the
+    // token).
     LPWSTR user = nullptr, domain = nullptr;
     DWORD bytes = 0;
     std::wstring account;
@@ -976,14 +984,53 @@ bool TrustedOwner(PSID owner, const std::wstring& sid) {
     return !text.empty() && (text == sid || text == L"S-1-5-18" || text == L"S-1-5-32-544");
 }
 
+// The folder itself, never what a link there points at: a plain folder or
+// nothing.
+HANDLE OpenPlainFolder(const std::wstring& dir, DWORD access) {
+    HANDLE folder = CreateFileW(dir.c_str(), access | FILE_READ_ATTRIBUTES,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (folder == INVALID_HANDLE_VALUE)
+        return nullptr;
+    FILE_BASIC_INFO info{};
+    if (!GetFileInformationByHandleEx(folder, FileBasicInfo, &info, sizeof(info)) ||
+        (info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+        !(info.FileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        CloseHandle(folder);
+        return nullptr;
+    }
+    return folder;
+}
+
+// LockApp's own package SID (its app container), the only one that needs
+// the folder.
+std::wstring LockAppSid() {
+    using Derive_t = HRESULT(WINAPI*)(PCWSTR, PSID*);
+    HMODULE userenv = LoadLibraryExW(L"userenv.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    auto derive = userenv ? reinterpret_cast<Derive_t>(
+                                GetProcAddress(userenv, "DeriveAppContainerSidFromAppContainerName"))
+                          : nullptr;
+    std::wstring text;
+    PSID sid = nullptr;
+    if (derive && SUCCEEDED(derive(L"microsoft.lockapp_cw5n1h2txyewy", &sid)) && sid) {
+        text = SidText(sid);
+        FreeSid(sid);
+    }
+    if (userenv)
+        FreeLibrary(userenv);
+    return text;
+}
+
 // The helper (as the user): makes the user's folder, or takes back one it
-// made before, with access for the user, SYSTEM, administrators and the
-// user's app containers only. LockApp runs at low integrity: the folder's
-// low label lets it write its own files there.
+// made before, with access for the user, SYSTEM, administrators and LockApp
+// only. LockApp runs at low integrity: the folder's low label lets it write
+// its own files there.
 bool MakeUserFolder(const std::wstring& dir, const std::wstring& sid) {
+    std::wstring lockApp = LockAppSid();
+    if (lockApp.empty())
+        return false;
     std::wstring sddl = L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + sid +
-                        L")(A;OICI;0x1301bf;;;AC)(A;OICI;0x1301bf;;;S-1-15-2-2)"
-                        L"S:(ML;OICI;NW;;;LW)";
+                        L")(A;OICI;0x1301bf;;;" + lockApp + L")S:(ML;OICI;NW;;;LW)";
     PSECURITY_DESCRIPTOR sd = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd,
                                                               nullptr))
@@ -991,33 +1038,38 @@ bool MakeUserFolder(const std::wstring& dir, const std::wstring& sid) {
     SECURITY_ATTRIBUTES attributes{sizeof(attributes), sd, FALSE};
     bool ok = CreateDirectoryW(dir.c_str(), &attributes) != FALSE;
     if (!ok && GetLastError() == ERROR_ALREADY_EXISTS) {
+        // Through a handle to the folder itself (a link in its place is
+        // refused), so nothing else ever gets this ACL.
+        HANDLE folder = OpenPlainFolder(dir, READ_CONTROL | WRITE_DAC | WRITE_OWNER);
         PSID owner = nullptr;
         PSECURITY_DESCRIPTOR current = nullptr;
         BOOL present = FALSE, defaulted = FALSE, labelPresent = FALSE;
         PACL dacl = nullptr, label = nullptr;
-        ok = GetNamedSecurityInfoW(dir.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner,
-                                   nullptr, nullptr, nullptr, &current) == ERROR_SUCCESS &&
+        ok = folder &&
+             GetSecurityInfo(folder, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr,
+                             nullptr, nullptr, &current) == ERROR_SUCCESS &&
              TrustedOwner(owner, sid) && GetSecurityDescriptorDacl(sd, &present, &dacl, &defaulted) &&
              GetSecurityDescriptorSacl(sd, &labelPresent, &label, &defaulted) &&
-             SetNamedSecurityInfoW(const_cast<LPWSTR>(dir.c_str()), SE_FILE_OBJECT,
-                                   DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION |
-                                       LABEL_SECURITY_INFORMATION,
-                                   nullptr, nullptr, dacl, label) == ERROR_SUCCESS;
+             SetSecurityInfo(folder, SE_FILE_OBJECT,
+                             DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION |
+                                 LABEL_SECURITY_INFORMATION,
+                             nullptr, nullptr, dacl, label) == ERROR_SUCCESS;
         if (current)
             LocalFree(current);
+        if (folder)
+            CloseHandle(folder);
     }
     LocalFree(sd);
     return ok;
 }
 
 // LogonUI (SYSTEM): holds the user's folder open for good, so it can't be
-// renamed or swapped while LogonUI reads from it, and checks who owns it.
+// renamed or swapped while LogonUI uses it, and checks who owns it. A link
+// in its place is refused.
 HANDLE g_dirHandle = nullptr;
 bool HoldUserFolder(const std::wstring& dir, const std::wstring& sid) {
-    HANDLE folder = CreateFileW(dir.c_str(), READ_CONTROL | FILE_LIST_DIRECTORY,
-                                FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
-                                FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-    if (folder == INVALID_HANDLE_VALUE)
+    HANDLE folder = OpenPlainFolder(dir, READ_CONTROL | FILE_LIST_DIRECTORY | FILE_TRAVERSE);
+    if (!folder)
         return false;
     PSID owner = nullptr;
     PSECURITY_DESCRIPTOR sd = nullptr;
@@ -1032,6 +1084,59 @@ bool HoldUserFolder(const std::wstring& dir, const std::wstring& sid) {
     }
     g_dirHandle = folder;
     return true;
+}
+
+// Opens one of the user's files, as CreateFileW does. In LogonUI (SYSTEM)
+// only a plain name in the held folder, opened relative to that handle:
+// no link is followed (a link, or a file with a second name, is refused), so
+// nothing outside the folder can be reached, read or written.
+HANDLE OpenUserFile(const std::wstring& path, DWORD access, DWORD share, DWORD disposition,
+                    DWORD flags) {
+    if (!g_filesInFolder)
+        return CreateFileW(path.c_str(), access, share, nullptr, disposition, flags, nullptr);
+    if (!g_dirHandle || path.size() <= g_dir.size() ||
+        _wcsnicmp(path.c_str(), g_dir.c_str(), g_dir.size()) != 0)
+        return INVALID_HANDLE_VALUE;
+    std::wstring name = path.substr(g_dir.size());
+    if (name.find_first_of(L"\\/:") != std::wstring::npos || name == L"." || name == L"..")
+        return INVALID_HANDLE_VALUE;
+    using NtCreateFile_t = LONG(NTAPI*)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES, PIO_STATUS_BLOCK,
+                                        PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
+    static auto create = reinterpret_cast<NtCreateFile_t>(
+        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtCreateFile"));
+    if (!create)
+        return INVALID_HANDLE_VALUE;
+    UNICODE_STRING text{};
+    text.Buffer = name.data();
+    text.Length = text.MaximumLength = USHORT(name.size() * sizeof(wchar_t));
+    OBJECT_ATTRIBUTES attributes{};
+    attributes.Length = sizeof(attributes);
+    attributes.RootDirectory = g_dirHandle;
+    attributes.ObjectName = &text;
+    attributes.Attributes = OBJ_CASE_INSENSITIVE;
+    const ULONG kOpen = 1, kOpenIf = 3, kOverwriteIf = 5;
+    ULONG how = disposition == OPEN_ALWAYS     ? kOpenIf
+                : disposition == CREATE_ALWAYS ? kOverwriteIf
+                                               : kOpen;
+    const ULONG kNonDirectory = 0x40, kSynchronous = 0x20, kSequential = 0x4,
+                kOpenReparsePoint = 0x200000;
+    ULONG options = kNonDirectory | kSynchronous | kOpenReparsePoint |
+                    ((flags & FILE_FLAG_SEQUENTIAL_SCAN) ? kSequential : 0);
+    IO_STATUS_BLOCK status{};
+    HANDLE file = nullptr;
+    if (create(&file, access | SYNCHRONIZE | FILE_READ_ATTRIBUTES, &attributes, &status, nullptr,
+               FILE_ATTRIBUTE_NORMAL, share, how, options, nullptr, 0) < 0 ||
+        !file)
+        return INVALID_HANDLE_VALUE;
+    FILE_BASIC_INFO basic{};
+    FILE_STANDARD_INFO standard{};
+    if (!GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic)) ||
+        !GetFileInformationByHandleEx(file, FileStandardInfo, &standard, sizeof(standard)) ||
+        (basic.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || standard.NumberOfLinks != 1) {
+        CloseHandle(file);
+        return INVALID_HANDLE_VALUE;
+    }
+    return file;
 }
 
 // Windhawk's log; with "Debug log" on, also a file in the user's folder (the
@@ -1053,12 +1158,16 @@ void Trace(const wchar_t* format, ...) {
         return;
     const std::wstring& path = g_logPath;
     EnterCriticalSection(&g_traceLock);
-    WIN32_FILE_ATTRIBUTE_DATA data{};
-    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) &&
-        data.nFileSizeLow > 256 * 1024)
-        DeleteFileW(path.c_str());
-    FILE* file = _wfopen(path.c_str(), L"ab");
-    if (file) {
+    HANDLE file = OpenUserFile(path, GENERIC_READ | GENERIC_WRITE,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_ALWAYS,
+                               FILE_ATTRIBUTE_NORMAL);
+    if (file != INVALID_HANDLE_VALUE) {
+        LARGE_INTEGER size{}, zero{};
+        if (GetFileSizeEx(file, &size) && size.QuadPart > 256 * 1024) {
+            SetFilePointerEx(file, zero, nullptr, FILE_BEGIN);
+            SetEndOfFile(file);  // Starts over.
+        }
+        SetFilePointerEx(file, zero, nullptr, FILE_END);
         SYSTEMTIME now;
         GetLocalTime(&now);
         char line[1400];
@@ -1071,9 +1180,10 @@ void Trace(const wchar_t* format, ...) {
         if (body > 0) {
             size_t end = size_t(prefix + body - 1);
             line[end] = '\n';
-            fwrite(line, 1, end + 1, file);
+            DWORD written = 0;
+            WriteFile(file, line, DWORD(end + 1), &written, nullptr);
         }
-        fclose(file);
+        CloseHandle(file);
     }
     LeaveCriticalSection(&g_traceLock);
 }
@@ -1123,7 +1233,7 @@ std::wstring NormalizePath(std::wstring path) {
 }
 
 // ---------------------------------------------------------------------------
-// Motion, as in Parallax Wallpaper Multi-Monitor: a critically damped spring
+// Motion: a critically damped spring
 // toward the pointer's place on the canvas, with a floating dead zone.
 
 struct MotionParams {
@@ -1324,9 +1434,8 @@ bool WriteRaw(const std::wstring& path, const Image& image) {
 bool ReadRaw(const std::wstring& path, Image& image, UINT width, UINT height) {
     if (!width || !height || width > 16384 || height > 16384)
         return false;
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
-                              FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
-                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE file = OpenUserFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);
     if (file == INVALID_HANDLE_VALUE)
         return false;
     RawHeader header{};
@@ -1412,7 +1521,17 @@ bool WriteManifest(const std::wstring& dir, const Manifest& m) {
 }
 
 bool ReadManifest(const std::wstring& dir, Manifest& m) {
-    FILE* file = _wfopen((dir + L"manifest.txt").c_str(), L"rb");
+    FILE* file = nullptr;
+    HANDLE handle = OpenUserFile(dir + L"manifest.txt", GENERIC_READ,
+                                 FILE_SHARE_READ | FILE_SHARE_DELETE, OPEN_EXISTING,
+                                 FILE_ATTRIBUTE_NORMAL);
+    if (handle != INVALID_HANDLE_VALUE) {
+        int fd = _open_osfhandle(reinterpret_cast<intptr_t>(handle), _O_RDONLY | _O_BINARY);
+        if (fd < 0)
+            CloseHandle(handle);
+        else if (!(file = _fdopen(fd, "rb")))
+            _close(fd);
+    }
     if (!file)
         return false;
     Manifest result;
@@ -1530,9 +1649,9 @@ class MappedFile {
     void* Open(const std::wstring& path, bool write, size_t need) {
         if (data_)
             return data_;
-        file_ = CreateFileW(path.c_str(), write ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
-                            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                            write ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        file_ = OpenUserFile(path, write ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                             write ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);
         if (file_ == INVALID_HANDLE_VALUE) {
             file_ = nullptr;
             return nullptr;
@@ -2320,9 +2439,10 @@ class Stage {
             dirty = dirty || p->dirty;
         if (coverOn_)
             dirty = dirty || cover_->dirty;
-        // Deciding whether the lock is coming on: no Direct2D yet (its first
-        // frame takes a while here and would hold the cover up).
-        if (entrance_ == kEntranceDeciding)
+        // Deciding whether the lock is coming on, or covering it: no Direct2D
+        // yet (its first frame takes a while here and would hold the cover up
+        // past its time). GDI drew the still picture; Direct2D takes over after.
+        if (entrance_ == kEntranceDeciding || (signIn_ && entrance_ == kEntranceOn))
             return false;
         // Off screen too (ten times a second), so the moment this desktop
         // shows they're already right: never a frame left from before.
@@ -2913,7 +3033,6 @@ struct Source {
 struct Config {
     std::wstring mode, spanImage, motion;
     std::vector<std::pair<std::wstring, std::wstring>> images;
-    bool password = true;
     int blur = 0;  // 0..5.
     int dim = 0, extra = kExtraSignIn;
     int effect = 0, effectStrength = 50;  // fx::Kind, %.
@@ -2937,7 +3056,6 @@ Config ReadConfig() {
                               image);
     }
     c.motion = StringSetting(L"motion");
-    c.password = Wh_GetIntSetting(L"passwordScreen") != 0;
     c.blur = std::clamp(_wtoi(StringSetting(L"blur").c_str()), 0, 5);
     c.dim = std::clamp(Wh_GetIntSetting(L"dim"), 0, 80);
     std::wstring extra = StringSetting(L"extraOn");
@@ -4959,6 +5077,44 @@ void MainPictureCap(const Manifest& m, UINT& maxW, UINT& maxH) {
 
 // One of the helper's PNGs, with the PNG decoder only and no bigger than
 // maxW x maxH, as premultiplied BGRA.
+// LogonUI reads the PNG through OpenUserFile into memory (64 MB at most).
+HRESULT OpenPngStream(const std::wstring& path, IWICStream* stream) {
+    if (!g_filesInFolder)
+        return stream->InitializeFromFilename(path.c_str(), GENERIC_READ);
+    HANDLE file = OpenUserFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                               OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN);
+    if (file == INVALID_HANDLE_VALUE)
+        return E_ACCESSDENIED;
+    LARGE_INTEGER size{};
+    HRESULT hr = GetFileSizeEx(file, &size) && size.QuadPart > 0 && size.QuadPart <= (64 << 20)
+                     ? S_OK
+                     : E_INVALIDARG;
+    HGLOBAL memory = SUCCEEDED(hr) ? GlobalAlloc(GMEM_MOVEABLE, SIZE_T(size.QuadPart)) : nullptr;
+    if (SUCCEEDED(hr) && !memory)
+        hr = E_OUTOFMEMORY;
+    if (SUCCEEDED(hr)) {
+        void* bytes = GlobalLock(memory);
+        DWORD got = 0;
+        if (!bytes || !ReadFile(file, bytes, DWORD(size.QuadPart), &got, nullptr) ||
+            got != DWORD(size.QuadPart))
+            hr = E_FAIL;
+        if (bytes)
+            GlobalUnlock(memory);
+    }
+    CloseHandle(file);
+    com_ptr<IStream> source;
+    if (SUCCEEDED(hr)) {
+        hr = CreateStreamOnHGlobal(memory, TRUE, source.put());
+        if (SUCCEEDED(hr))
+            memory = nullptr;  // The stream frees it.
+    }
+    if (memory)
+        GlobalFree(memory);
+    if (SUCCEEDED(hr))
+        hr = stream->InitializeFromIStream(source.get());
+    return hr;
+}
+
 HRESULT OpenPng(const std::wstring& path, UINT maxW, UINT maxH,
                 com_ptr<IWICFormatConverter>& out, UINT& w, UINT& h) {
     com_ptr<IWICImagingFactory> wic;
@@ -4970,7 +5126,7 @@ HRESULT OpenPng(const std::wstring& path, UINT maxW, UINT maxH,
     if (SUCCEEDED(hr))
         hr = wic->CreateStream(stream.put());
     if (SUCCEEDED(hr))
-        hr = stream->InitializeFromFilename(path.c_str(), GENERIC_READ);
+        hr = OpenPngStream(path, stream.get());
     if (SUCCEEDED(hr))
         hr = wic->CreateDecoder(GUID_ContainerFormatPng, nullptr, decoder.put());
     if (SUCCEEDED(hr))
@@ -5729,8 +5885,8 @@ uint64_t g_ownPictureSig = 0;  // Of the file it was loaded from.
 // A file's bytes, hashed (FNV-1a with the size): a new generation's picture
 // that's the same as the one shown isn't loaded again.
 uint64_t FileSignature(const std::wstring& path) {
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
-                           OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+    HANDLE f = OpenUserFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, OPEN_EXISTING,
+                            FILE_FLAG_SEQUENTIAL_SCAN);
     if (f == INVALID_HANDLE_VALUE)
         return 0;
     uint64_t hash = 1469598103934665603ull, size = 0;
@@ -6552,9 +6708,11 @@ BOOL Wh_ModInit() {
         // and the mod stays out.
         g_sid = SessionUserSid();
         g_dir = UserFolder(g_sid);
+        // Its files only inside that folder, held open (OpenUserFile).
+        g_filesInFolder = true;
         if (g_dir.empty() || !HoldUserFolder(g_dir, g_sid)) {
             Wh_Log(L"LogonUI in session %lu: %s; the mod stays out", session,
-                   g_sid.empty() ? L"nobody signed in" : L"no folder for this user");
+                   g_sid.empty() ? L"nobody signed in" : L"no plain folder for this user");
             return FALSE;
         }
         SetUpLog(L"password-screen.log");
