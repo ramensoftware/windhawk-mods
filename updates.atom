@@ -2,12 +2,97 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-04T08:02:19.000Z</updated>
+    <updated>2026-12-04T09:04:02.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Hide Taskbar Only on Desktop 8.5.0]]></title>
+        <id>https://windhawk.net/mods/hide-taskbar-only-on-desktop#9375a78883facfd4a0e0a7312b7f65f0b36eed32</id>
+        <link href="https://windhawk.net/mods/hide-taskbar-only-on-desktop"/>
+        <updated>2026-12-04T09:04:02.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Choose the top, bottom, left, or right edge independently for each display on supported Windows 11 builds.</li>
+<li>Enable <strong>Taskbar positioning only</strong> to keep Windows in control of visibility and window sizing.</li>
+<li>Enable <strong>Hide taskbar when a window is maximized</strong> for selected displays. Maximized windows can use the taskbar space, and hovering at the docked edge reveals the taskbar.</li>
+<li>Choose separate display lists for desktop hiding, maximized hiding, and hover reveal, or let maximized hiding follow the desktop selection.</li>
+<li>Follow the observed taskbar edge for desktop hiding and hover when Explorer cannot apply a requested position.</li>
+<li>Document the nine settings, overlapping mods, and taskbar recovery.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sahil Dashoni</name>
+            <uri>https://github.com/Sahil-Dashoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[PowerPoint Web Viewer 2.0.1.0]]></title>
+        <id>https://windhawk.net/mods/powerpoint-web-viewer#03f76e238d5348935d518830585872fadfa79bc8</id>
+        <link href="https://windhawk.net/mods/powerpoint-web-viewer"/>
+        <updated>2026-12-04T09:03:56.000Z</updated>
+        <content type="html"><![CDATA[<h1>PowerPoint Web Viewer</h1>
+<p><strong>Version 2.0.1.0 (Build 12)</strong> | <strong>Languages:</strong> English &amp; Tiếng Việt</p>
+<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/powerpointwebviewer/demopp.png" alt="PowerPoint Web Viewer Demo"></p>
+<p>PowerPoint Web Viewer Demo</p>
+<hr>
+<h2>English</h2>
+<p>Embeds live, interactive web pages (<code>http://localhost:...</code> or <code>https://...</code>) directly inside
+Microsoft PowerPoint slide shapes using <strong>Microsoft Edge WebView2</strong>, with automatic fallback
+to an installed Chromium browser (<strong>Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium</strong>) in
+borderless <code>--app</code> mode when WebView2 Runtime or <code>WebView2Loader.dll</code> is unavailable.</p>
+<p>Works in <strong>Slide Show</strong>, <strong>Edit Mode (main canvas)</strong>, and the <strong>left navigation thumbnail strip</strong>
+with 0ms DWM cloak on close/minimize, Backstage View auto-hide, event-driven COM sync, and
+Windows 10/11 restore-animation sync.</p>
+<h3>Network Access &amp; Security Disclosure</h3>
+<ul>
+<li><strong>Which hosts are contacted:</strong> Whatever <code>http://</code> or <code>https://</code> URL is placed inside a slide shape whose name or text starts with <code>WEBVIEW:</code> (there is no fixed host). By default (<strong><code>urlAccessPolicy = all</code></strong>), all <code>http://</code> and <code>https://</code> hosts are allowed — including in presentations received from others. You can restrict this in Mod Settings to <strong>Localhost only (<code>localOnly</code>)</strong>, <strong>Localhost + Allowed hosts (<code>allowlist</code>)</strong>, or <strong>Disabled (<code>disabled</code>)</strong>.</li>
+<li><strong>What is sent and received:</strong> Standard browser HTTP/HTTPS requests (IP address, User-Agent, and cookies stored in the mod's per-user browser profile inside Windhawk's mod storage folder). Pages are rendered over the slide with JavaScript enabled.</li>
+<li><strong>When requests happen:</strong> Automatically without an additional prompt as soon as a slide containing an allowed <code>WEBVIEW:</code> shape becomes the active slide in Normal View or Slide Show while PowerPoint is in the foreground (applies to any opened presentation whose URL matches your configured policy).</li>
+<li><strong>How to turn it off:</strong> Set <strong>URL access policy</strong> to <strong>Disabled</strong> in Mod Settings, or press <strong><code>Ctrl + Alt + W</code></strong> (registered only while PowerPoint is in the foreground; can be disabled in Settings) to temporarily pause overlays.</li>
+</ul>
+<h3>Compatibility &amp; <code>WebView2Loader.dll</code></h3>
+<ul>
+<li><strong>Microsoft PowerPoint:</strong> Office 2016, 2019, 2021, 2024, and Microsoft 365 (32-bit x86 &amp; 64-bit x64, MSI &amp; Click-to-Run) on Windows 10 and Windows 11.</li>
+<li><strong>Where to get <code>WebView2Loader.dll</code>:</strong> Microsoft 365 typically ships <code>WebView2Loader.dll</code> in Office's Program Files folder. Note that the <strong>WebView2 Runtime installer does not install <code>WebView2Loader.dll</code> globally</strong>; if your PowerPoint installation does not include it, <strong>Auto</strong> mode automatically switches to the Chromium <code>--app</code> fallback. To use WebView2 on Office 2016/2019, you can extract the architecture-matched <code>WebView2Loader.dll</code> (<code>build\native\x64\</code> or <code>build\native\x86\</code>) from the official <code>Microsoft.Web.WebView2</code> NuGet package into a protected folder and set its full path in <strong>Custom WebView2Loader.dll path</strong>.</li>
+</ul>
+<h3>Usage</h3>
+<ol>
+<li>In PowerPoint Edit Mode, insert a <strong>Rectangle</strong> shape and resize it to the desired area on your slide.</li>
+<li>Set the target URL using either method (<code>http://</code> is auto-added for <code>localhost</code> / local IPs, <code>https://</code> for domains):
+<ul>
+<li><strong>Direct text:</strong> Type <code>WEBVIEW:localhost:7860</code> or <code>WEBVIEW:https://example.com</code> inside the rectangle.</li>
+<li><strong>Selection Pane (<code>Alt + F10</code>):</strong> Rename the shape to <code>WEBVIEW:localhost:7860</code>.</li>
+</ul>
+</li>
+<li>If you want to restrict which hosts can be loaded (for example when opening presentations from untrusted sources), change <strong>URL access policy</strong> to <strong>Localhost only</strong>, <strong>Localhost + Allowed hosts</strong>, or <strong>Disabled</strong> in Mod Settings.</li>
+<li>Press <strong><code>Ctrl + Alt + W</code></strong> while PowerPoint is focused to temporarily pause/hide overlays when editing the URL or resizing the shape.</li>
+</ol>
+<hr>
+<h2>Tiếng Việt</h2>
+<p>Nhúng trực tiếp trang web tương tác (<code>http://localhost:...</code> hoặc <code>https://...</code>) vào khung hình
+trên slide Microsoft PowerPoint bằng <strong>Microsoft Edge WebView2</strong>, tự động chuyển sang trình duyệt
+nhân Chromium sẵn có (<strong>Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium</strong>) ở chế độ <code>--app</code>
+không viền nếu thiếu WebView2 Runtime hoặc <code>WebView2Loader.dll</code>.</p>
+<h3>Quyền truy cập mạng &amp; Bảo mật</h3>
+<ul>
+<li><strong>Máy chủ được kết nối:</strong> Bất kỳ địa chỉ <code>http://</code> hoặc <code>https://</code> nào ghi trong shape có tên hoặc nội dung bắt đầu bằng <code>WEBVIEW:</code> (không cố định máy chủ). <strong>Mặc định (<code>all</code>) cho phép tất cả địa chỉ <code>http://</code>/<code>https://</code></strong>, kể cả khi mở file <code>.pptx</code> của người khác. Bạn có thể giới hạn trong Cài đặt sang chỉ localhost (<code>localOnly</code>), danh sách tên miền cho phép (<code>allowlist</code>), hoặc tắt hẳn (<code>disabled</code>).</li>
+<li><strong>Dữ liệu gửi/nhận:</strong> Yêu cầu trình duyệt thông thường (địa chỉ IP, User-Agent và cookie lưu trong thư mục hồ sơ riêng theo từng người dùng Windows trong vùng lưu trữ của Windhawk). Trang web được hiển thị kèm JavaScript đè lên khung slide.</li>
+<li><strong>Thời điểm kích hoạt:</strong> Tự động tải không hỏi lại ngay khi slide có shape <code>WEBVIEW:</code> hợp lệ trở thành slide hiện tại (ở chế độ Chỉnh sửa hoặc Trình chiếu) khi PowerPoint đang ở cửa sổ nền trước.</li>
+<li><strong>Cách tắt:</strong> Chọn <strong>URL access policy = Disabled</strong> trong Cài đặt mod, hoặc nhấn <strong><code>Ctrl + Alt + W</code></strong> (chỉ đăng ký khi PowerPoint đang focus, có thể tắt phím tắt trong Cài đặt) để tạm ẩn khung.</li>
+</ul>
+<h3>Tương thích &amp; <code>WebView2Loader.dll</code></h3>
+<ul>
+<li><strong>Microsoft PowerPoint:</strong> Hỗ trợ Office 2016, 2019, 2021, 2024 và Microsoft 365 (32-bit x86 &amp; 64-bit x64, MSI &amp; Click-to-Run) trên Windows 10 và Windows 11.</li>
+<li><strong>Nguồn lấy <code>WebView2Loader.dll</code>:</strong> Bộ cài WebView2 Runtime không tự cài <code>WebView2Loader.dll</code> cho toàn hệ thống; nếu bản Office (như Office 2016/2019) không kèm sẵn file này, chế độ <strong>Auto</strong> sẽ tự chuyển sang trình duyệt Chromium <code>--app</code>. Nếu muốn dùng WebView2, có thể lấy <code>WebView2Loader.dll</code> đúng kiến trúc (<code>x64</code>/<code>x86</code>) từ gói NuGet chính thức <code>Microsoft.Web.WebView2</code> và điền đường dẫn đầy đủ vào mục <strong>Custom WebView2Loader.dll path</strong>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>caotu2005</name>
+            <uri>https://github.com/caotu2005</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.1.0]]></title>
         <id>https://windhawk.net/mods/chrome-acrylic-titlebar#0bf55da7fc46e7f20083419f0cb4e763e2768216</id>
@@ -797,104 +882,6 @@ undocumented tray internals are used.</p>
         <author>
             <name>AristideBH</name>
             <uri>https://github.com/AristideBH</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar auto-hide: stay up for system panels 1.2]]></title>
-        <id>https://windhawk.net/mods/taskbar-auto-hide-system-panels#16d83bb554f46d76c1293cfab446180a5d751839</id>
-        <link href="https://windhawk.net/mods/taskbar-auto-hide-system-panels"/>
-        <updated>2026-12-03T15:00:38.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar auto-hide: stay up for system panels</h1>
-<p><img src="https://raw.githubusercontent.com/FreedomPortal/asset-hosting/refs/heads/main/taskbar-auto-hide-system-panel.gif" alt="Demo"></p>
-<p>With Windows' <em>Automatically hide the taskbar</em> on, the taskbar slides away
-while you use the calendar, notifications, quick settings (Wi-Fi, volume,
-battery), Widgets or the language switcher, even though you opened them from
-the taskbar. This mod keeps the taskbar shown while one of those panels (or a
-popup of the taskbar itself) is in front or under the pointer, and lets it
-hide normally once the panel closes.</p>
-<p>Tested on Windows 11.</p>
-<h2>How it works</h2>
-<p>Explorer hides an auto-hidden taskbar from a timer. While the window in front
-(or under the pointer) belongs to one of the listed programs, the mod skips
-that timer, so the taskbar stays. Nothing else is changed and no symbols are
-needed.</p>
-<h2>Settings</h2>
-<p><strong>Panel programs:</strong> the programs that host Windows' panels, plus OneDrive's
-tray panel. Add any other tray app whose pop-up panel hides the taskbar (its
-other windows will keep the taskbar up too while in front). <strong>Panel window
-classes:</strong> panels that live inside Explorer and don't take focus, such as the
-keyboard input switcher. The defaults cover Windows 11; if a panel on your
-build still hides the taskbar, turn on Mod logs (Advanced tab): the &quot;Not kept&quot;
-line names the program and window class to add.</p>
-<p><strong>Tray apps with their own menus</strong> (Steam, WPS Office...): add their program
-to Panel programs (Task Manager &gt; Details shows the program name).</p>
-<h2>Known limits</h2>
-<ul>
-<li>The tooltips of the Wi-Fi, volume, battery and clock icons don't keep the
-taskbar shown (they only appear while you hover the taskbar anyway).</li>
-<li>Windows closes the tray overflow when a tray app's menu opens; the taskbar
-itself stays.</li>
-<li>A panel keeps only the taskbar of its own screen shown.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Faci Labs</name>
-            <uri>https://github.com/FreedomPortal</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Keyboard Layout Flag 1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-keyboard-layout-flag#550c1e46f60191cf607a577f027cbdaf7ed3bde4</id>
-        <link href="https://windhawk.net/mods/taskbar-keyboard-layout-flag"/>
-        <updated>2026-12-03T15:00:33.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Keyboard Layout Flag</h1>
-<p>Replaces the Windows taskbar input language and keyboard layout indicator with a crisp, minimalist country flag.</p>
-<h2>Overview</h2>
-<table>
-<thead>
-<tr>
-<th style="text-align:center">Disabled</th>
-<th style="text-align:center">Enabled</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center"><img src="https://i.imgur.com/eS8PeBa.png" alt="Disabled"></td>
-<td style="text-align:center"><img src="https://i.imgur.com/HYsZyxR.png" alt="Enabled"></td>
-</tr>
-</tbody>
-</table>
-<p>By default, Windows displays a two-line text abbreviation in the system tray to indicate the active input language and keyboard layout. This mod replaces that text indicator with a high-resolution, properly proportioned country flag while preserving native taskbar transparency, acrylic effects, and hover/click highlights.</p>
-<h2>Supported Country Flags</h2>
-<p>Includes 24 custom-rendered flags in an authentic 3:2 aspect ratio (shown with <strong>Rounded Corners</strong> enabled), with a clean two-letter ISO fallback badge for any other locale:</p>
-<p><img src="https://i.imgur.com/ctzxW7I.png" alt="Supported Country Flags"></p>
-<p><code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>AU</code>, <code>DE</code>, <code>CH</code>, <code>AT</code>, <code>FR</code>, <code>BE</code>, <code>IT</code>, <code>ES</code>, <code>PT</code>, <code>BR</code>, <code>RU</code>, <code>UA</code>, <code>AZ</code>, <code>JP</code>, <code>KR</code>, <code>CN</code>, <code>NL</code>, <code>PL</code>, <code>SE</code>, <code>GR</code></p>
-<h2>Features</h2>
-<ul>
-<li><strong>4x Supersampled Vector Rendering</strong>: Flags are rendered at 4x resolution and downsampled with high-quality bicubic filtering for sharp edges and fine emblem details on any DPI scale.</li>
-<li><strong>Native Taskbar Visual Integration</strong>: Composites directly onto the taskbar's native buffered surface so background transparency, blur, and pointer hover/click states remain intact.</li>
-<li><strong>Accurate Layout &amp; Regional Detection</strong>: Identifies both cross-language keyboard layouts and regional language variants that share a base keyboard layout (such as <code>English (Australia)</code> for <code>AU</code> and <code>German (Austria)</code> for <code>AT</code>).</li>
-<li><strong>UK Flag Option for US Layout</strong>: Optional setting to display the United Kingdom flag whenever the English (US) keyboard layout is active.</li>
-<li><strong>3:2 Scale Presets</strong>: Five size presets (1 to 5) that scale proportionally while maintaining a strict 3:2 flag ratio.</li>
-<li><strong>Optional Dark Mode Palette</strong>: Transforms shape-distinctive flags (<code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>KR</code>, <code>GR</code>) into a sleek deep dark grey and white monochrome palette while keeping color-dependent flags in their standard colors.</li>
-<li><strong>Dark Mode Sample</strong> (for UK Layout): <img src="https://i.imgur.com/K8tdMiB.png" alt="Dark Mode Country Flags"></li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Flag Scale (1 - 5)</strong>: Controls the size of the taskbar flag (<code>3</code> by default).</li>
-<li><strong>Rounded Corners</strong>: Applies subtle rounded corners and a hairline border to the flag (<code>true</code> by default).</li>
-<li><strong>Dark Mode</strong>: Renders supported monochrome-friendly flags (<code>TR</code>, <code>US</code>, <code>UK</code>, <code>CA</code>, <code>KR</code>, <code>GR</code>) in a deep dark grey and white theme.</li>
-<li><strong>Use UK Flag for US Layout</strong>: Displays the UK flag instead of the US flag when the English (US) layout is active.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Supports <strong>Windows 10</strong> taskbar input indicators (<code>TrayInputIndicatorWClass</code>), including multi-monitor secondary taskbars and per-monitor DPI scaling.</li>
-<li>Supports <strong>Windows 11</strong> taskbar XAML input indicators (<code>SystemTray::IconView</code>) as well as Windows 10-style taskbar implementations.</li>
-</ul>
-]]></content>
-        <author>
-            <name>akiyorm</name>
-            <uri>https://github.com/akiyorm</uri>
         </author>
     </entry>
 </feed>

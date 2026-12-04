@@ -10630,19 +10630,21 @@
         "ratingUsers": 12,
         "reviews": 0,
         "trendingSorting": 0.5983593502094916,
-        "updated": 1791270116000,
+        "updated": 1796375042000,
         "users": 272
       },
       "metadata": {
         "author": "Sahil Dashoni",
-        "compilerOptions": "-ldwmapi",
-        "description": "Hides selected taskbars when their displays are desktop-only or in detected fullscreen",
+        "compilerOptions": "-ldwmapi -luuid",
+        "description": "Per-display taskbar positioning, desktop hiding, and optional maximized-window hiding",
         "github": "https://github.com/Sahil-Dashoni",
         "include": [
-          "windhawk.exe"
+          "windhawk.exe",
+          "explorer.exe"
         ],
+        "license": "GPL-3.0-only",
         "name": "Hide Taskbar Only on Desktop",
-        "version": "8.1.8"
+        "version": "8.5.0"
       }
     },
     "hide-taskbar-tooltips": {
@@ -15545,6 +15547,30 @@
         "license": "MIT",
         "name": "Power Options Button",
         "version": "1.0.14"
+      }
+    },
+    "powerpoint-web-viewer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796375036000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796375036000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "caotu2005",
+        "compilerOptions": "-lole32 -loleaut32 -loleacc -luuid -ldwmapi -lgdi32 -ladvapi32",
+        "description": "Embeds live web pages (localhost or HTTPS) inside PowerPoint (Office 2016–2024 & Microsoft 365) using WebView2 with automatic Chromium --app fallback",
+        "github": "https://github.com/caotu2005",
+        "include": [
+          "POWERPNT.EXE"
+        ],
+        "name": "PowerPoint Web Viewer",
+        "version": "2.0.1.0"
       }
     },
     "premiere-pro-theme": {

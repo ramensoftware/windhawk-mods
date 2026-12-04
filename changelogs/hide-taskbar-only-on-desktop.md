@@ -1,3 +1,12 @@
+## 8.5.0 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9375a78883facfd4a0e0a7312b7f65f0b36eed32/mods/hide-taskbar-only-on-desktop.wh.cpp))
+
+* Choose the top, bottom, left, or right edge independently for each display on supported Windows 11 builds.
+* Enable **Taskbar positioning only** to keep Windows in control of visibility and window sizing.
+* Enable **Hide taskbar when a window is maximized** for selected displays. Maximized windows can use the taskbar space, and hovering at the docked edge reveals the taskbar.
+* Choose separate display lists for desktop hiding, maximized hiding, and hover reveal, or let maximized hiding follow the desktop selection.
+* Follow the observed taskbar edge for desktop hiding and hover when Explorer cannot apply a requested position.
+* Document the nine settings, overlapping mods, and taskbar recovery.
+
 ## 8.1.8 ([Oct 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9690c990f8bcb9dc98bf5f19dee944138d20d9a5/mods/hide-taskbar-only-on-desktop.wh.cpp))
 
 ### Changelog 4 — Version 8.1.8

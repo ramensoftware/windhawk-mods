@@ -2,12 +2,78 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-04T08:02:13.000Z</updated>
+    <updated>2026-12-04T09:03:56.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[PowerPoint Web Viewer 2.0.1.0]]></title>
+        <id>https://windhawk.net/mods/powerpoint-web-viewer#03f76e238d5348935d518830585872fadfa79bc8</id>
+        <link href="https://windhawk.net/mods/powerpoint-web-viewer"/>
+        <updated>2026-12-04T09:03:56.000Z</updated>
+        <content type="html"><![CDATA[<h1>PowerPoint Web Viewer</h1>
+<p><strong>Version 2.0.1.0 (Build 12)</strong> | <strong>Languages:</strong> English &amp; Tiếng Việt</p>
+<p><img src="https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/powerpointwebviewer/demopp.png" alt="PowerPoint Web Viewer Demo"></p>
+<p>PowerPoint Web Viewer Demo</p>
+<hr>
+<h2>English</h2>
+<p>Embeds live, interactive web pages (<code>http://localhost:...</code> or <code>https://...</code>) directly inside
+Microsoft PowerPoint slide shapes using <strong>Microsoft Edge WebView2</strong>, with automatic fallback
+to an installed Chromium browser (<strong>Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium</strong>) in
+borderless <code>--app</code> mode when WebView2 Runtime or <code>WebView2Loader.dll</code> is unavailable.</p>
+<p>Works in <strong>Slide Show</strong>, <strong>Edit Mode (main canvas)</strong>, and the <strong>left navigation thumbnail strip</strong>
+with 0ms DWM cloak on close/minimize, Backstage View auto-hide, event-driven COM sync, and
+Windows 10/11 restore-animation sync.</p>
+<h3>Network Access &amp; Security Disclosure</h3>
+<ul>
+<li><strong>Which hosts are contacted:</strong> Whatever <code>http://</code> or <code>https://</code> URL is placed inside a slide shape whose name or text starts with <code>WEBVIEW:</code> (there is no fixed host). By default (<strong><code>urlAccessPolicy = all</code></strong>), all <code>http://</code> and <code>https://</code> hosts are allowed — including in presentations received from others. You can restrict this in Mod Settings to <strong>Localhost only (<code>localOnly</code>)</strong>, <strong>Localhost + Allowed hosts (<code>allowlist</code>)</strong>, or <strong>Disabled (<code>disabled</code>)</strong>.</li>
+<li><strong>What is sent and received:</strong> Standard browser HTTP/HTTPS requests (IP address, User-Agent, and cookies stored in the mod's per-user browser profile inside Windhawk's mod storage folder). Pages are rendered over the slide with JavaScript enabled.</li>
+<li><strong>When requests happen:</strong> Automatically without an additional prompt as soon as a slide containing an allowed <code>WEBVIEW:</code> shape becomes the active slide in Normal View or Slide Show while PowerPoint is in the foreground (applies to any opened presentation whose URL matches your configured policy).</li>
+<li><strong>How to turn it off:</strong> Set <strong>URL access policy</strong> to <strong>Disabled</strong> in Mod Settings, or press <strong><code>Ctrl + Alt + W</code></strong> (registered only while PowerPoint is in the foreground; can be disabled in Settings) to temporarily pause overlays.</li>
+</ul>
+<h3>Compatibility &amp; <code>WebView2Loader.dll</code></h3>
+<ul>
+<li><strong>Microsoft PowerPoint:</strong> Office 2016, 2019, 2021, 2024, and Microsoft 365 (32-bit x86 &amp; 64-bit x64, MSI &amp; Click-to-Run) on Windows 10 and Windows 11.</li>
+<li><strong>Where to get <code>WebView2Loader.dll</code>:</strong> Microsoft 365 typically ships <code>WebView2Loader.dll</code> in Office's Program Files folder. Note that the <strong>WebView2 Runtime installer does not install <code>WebView2Loader.dll</code> globally</strong>; if your PowerPoint installation does not include it, <strong>Auto</strong> mode automatically switches to the Chromium <code>--app</code> fallback. To use WebView2 on Office 2016/2019, you can extract the architecture-matched <code>WebView2Loader.dll</code> (<code>build\native\x64\</code> or <code>build\native\x86\</code>) from the official <code>Microsoft.Web.WebView2</code> NuGet package into a protected folder and set its full path in <strong>Custom WebView2Loader.dll path</strong>.</li>
+</ul>
+<h3>Usage</h3>
+<ol>
+<li>In PowerPoint Edit Mode, insert a <strong>Rectangle</strong> shape and resize it to the desired area on your slide.</li>
+<li>Set the target URL using either method (<code>http://</code> is auto-added for <code>localhost</code> / local IPs, <code>https://</code> for domains):
+<ul>
+<li><strong>Direct text:</strong> Type <code>WEBVIEW:localhost:7860</code> or <code>WEBVIEW:https://example.com</code> inside the rectangle.</li>
+<li><strong>Selection Pane (<code>Alt + F10</code>):</strong> Rename the shape to <code>WEBVIEW:localhost:7860</code>.</li>
+</ul>
+</li>
+<li>If you want to restrict which hosts can be loaded (for example when opening presentations from untrusted sources), change <strong>URL access policy</strong> to <strong>Localhost only</strong>, <strong>Localhost + Allowed hosts</strong>, or <strong>Disabled</strong> in Mod Settings.</li>
+<li>Press <strong><code>Ctrl + Alt + W</code></strong> while PowerPoint is focused to temporarily pause/hide overlays when editing the URL or resizing the shape.</li>
+</ol>
+<hr>
+<h2>Tiếng Việt</h2>
+<p>Nhúng trực tiếp trang web tương tác (<code>http://localhost:...</code> hoặc <code>https://...</code>) vào khung hình
+trên slide Microsoft PowerPoint bằng <strong>Microsoft Edge WebView2</strong>, tự động chuyển sang trình duyệt
+nhân Chromium sẵn có (<strong>Chrome, Brave, Vivaldi, Cốc Cốc, Opera, Chromium</strong>) ở chế độ <code>--app</code>
+không viền nếu thiếu WebView2 Runtime hoặc <code>WebView2Loader.dll</code>.</p>
+<h3>Quyền truy cập mạng &amp; Bảo mật</h3>
+<ul>
+<li><strong>Máy chủ được kết nối:</strong> Bất kỳ địa chỉ <code>http://</code> hoặc <code>https://</code> nào ghi trong shape có tên hoặc nội dung bắt đầu bằng <code>WEBVIEW:</code> (không cố định máy chủ). <strong>Mặc định (<code>all</code>) cho phép tất cả địa chỉ <code>http://</code>/<code>https://</code></strong>, kể cả khi mở file <code>.pptx</code> của người khác. Bạn có thể giới hạn trong Cài đặt sang chỉ localhost (<code>localOnly</code>), danh sách tên miền cho phép (<code>allowlist</code>), hoặc tắt hẳn (<code>disabled</code>).</li>
+<li><strong>Dữ liệu gửi/nhận:</strong> Yêu cầu trình duyệt thông thường (địa chỉ IP, User-Agent và cookie lưu trong thư mục hồ sơ riêng theo từng người dùng Windows trong vùng lưu trữ của Windhawk). Trang web được hiển thị kèm JavaScript đè lên khung slide.</li>
+<li><strong>Thời điểm kích hoạt:</strong> Tự động tải không hỏi lại ngay khi slide có shape <code>WEBVIEW:</code> hợp lệ trở thành slide hiện tại (ở chế độ Chỉnh sửa hoặc Trình chiếu) khi PowerPoint đang ở cửa sổ nền trước.</li>
+<li><strong>Cách tắt:</strong> Chọn <strong>URL access policy = Disabled</strong> trong Cài đặt mod, hoặc nhấn <strong><code>Ctrl + Alt + W</code></strong> (chỉ đăng ký khi PowerPoint đang focus, có thể tắt phím tắt trong Cài đặt) để tạm ẩn khung.</li>
+</ul>
+<h3>Tương thích &amp; <code>WebView2Loader.dll</code></h3>
+<ul>
+<li><strong>Microsoft PowerPoint:</strong> Hỗ trợ Office 2016, 2019, 2021, 2024 và Microsoft 365 (32-bit x86 &amp; 64-bit x64, MSI &amp; Click-to-Run) trên Windows 10 và Windows 11.</li>
+<li><strong>Nguồn lấy <code>WebView2Loader.dll</code>:</strong> Bộ cài WebView2 Runtime không tự cài <code>WebView2Loader.dll</code> cho toàn hệ thống; nếu bản Office (như Office 2016/2019) không kèm sẵn file này, chế độ <strong>Auto</strong> sẽ tự chuyển sang trình duyệt Chromium <code>--app</code>. Nếu muốn dùng WebView2, có thể lấy <code>WebView2Loader.dll</code> đúng kiến trúc (<code>x64</code>/<code>x86</code>) từ gói NuGet chính thức <code>Microsoft.Web.WebView2</code> và điền đường dẫn đầy đủ vào mục <strong>Custom WebView2Loader.dll path</strong>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>caotu2005</name>
+            <uri>https://github.com/caotu2005</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop Calendar 1.0]]></title>
         <id>https://windhawk.net/mods/desktop-calendar#c1e163176c0e82032724c5148193deaace099929</id>
@@ -1172,46 +1238,6 @@ nested folder levels, automatically adapting to light and dark themes
         <author>
             <name>Ivan Holik</name>
             <uri>https://github.com/vanomuradeli</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Touchpad Swipe Navigation 1.0]]></title>
-        <id>https://windhawk.net/mods/explorer-touchpad-swipe-nav#f01f981cfc126e4b40faffa469e48c9ebe62e27b</id>
-        <link href="https://windhawk.net/mods/explorer-touchpad-swipe-nav"/>
-        <updated>2026-12-01T15:04:06.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer Touchpad Swipe Navigation</h1>
-<p>Swipe sideways on your precision touchpad to go <strong>Back</strong> and <strong>Forward</strong> in File Explorer, just like in Chrome, Edge and macOS.</p>
-<p>Windows has no built-in two-finger swipe for this in File Explorer, and the three-finger one needs a gesture you may already use for something else. This mod adds it.</p>
-<h2>Usage</h2>
-<p>Place the mouse pointer over a File Explorer window and swipe sideways with two fingers:</p>
-<ul>
-<li>Fingers moving <strong>right</strong> → <strong>Back</strong></li>
-<li>Fingers moving <strong>left</strong> → <strong>Forward</strong></li>
-</ul>
-<p>The swipe only works over File Explorer windows. Other programs, such as browsers, keep handling their own gestures.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Number of fingers</strong>: 2 (default), 3 or 4. For 3 or 4 fingers, set the matching swipe in <em>Settings → Bluetooth &amp; devices → Touchpad</em> to <strong>Nothing</strong>, otherwise Windows reacts to it as well.</li>
-<li><strong>Swipe distance</strong>: how far the fingers must travel sideways, as a percentage of the touchpad width. Lower is more sensitive. Default: 15.</li>
-<li><strong>Invert direction</strong>: swap Back and Forward.</li>
-</ul>
-<h2>Requirements</h2>
-<ul>
-<li>A <strong>precision touchpad</strong> (check in <em>Settings → Bluetooth &amp; devices → Touchpad</em>).</li>
-<li>A recent version of Windhawk, since this is a tool mod.</li>
-</ul>
-<h2>How it works</h2>
-<p>The mod runs in its own dedicated process and reads the touchpad as raw HID input, so it doesn't inject into Explorer or depend on how Explorer receives the touchpad. When a swipe is detected over a File Explorer window, that window is sent the standard browser Back/Forward command, the same one the mouse side buttons and <code>Alt+Left</code> / <code>Alt+Right</code> trigger.</p>
-<h2>Notes</h2>
-<ul>
-<li>The regular two-finger scrolling of Windows is not blocked. In File Explorer's <strong>List</strong> view (and in Details views wider than the window), a sideways scroll is also a swipe and will navigate to the previous or next folder. If you use those views, set <em>Number of fingers</em> to 3.</li>
-<li>If you also use the &quot;GPU-accelerated Explorer view&quot; mod with its touchpad swipe navigation option enabled, keep only one of the two on, otherwise a single swipe may navigate twice.</li>
-<li>If nothing happens, open the mod's <em>Advanced</em> tab in Windhawk, set <em>Debug logging</em> to <em>Detailed debug logs</em>, and check the log. You should see <code>Listening to the touchpad</code> and <code>Fingers down: 2</code> when you touch the touchpad. If you do, try a lower swipe distance.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Megz</name>
-            <uri>https://github.com/mmmmegzzzzz</uri>
         </author>
     </entry>
 </feed>
