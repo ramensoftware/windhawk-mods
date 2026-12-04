@@ -2,12 +2,29 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-04T19:02:55.000Z</updated>
+    <updated>2026-12-04T21:02:05.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[UWP Assets Redirect 1.2]]></title>
+        <id>https://windhawk.net/mods/uwp-assets-redirect#3c9dbb3ab9bc4b2e97fe5a5996ef6dd9055f8fc7</id>
+        <link href="https://windhawk.net/mods/uwp-assets-redirect"/>
+        <updated>2026-12-04T21:02:05.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added support for per-user configurations</li>
+<li>Elevation is no longer required for automatic bundle folder discovery</li>
+<li>Included RetroBar in the default process inclusion list</li>
+<li>Improved support for portable Windhawk installations</li>
+</ul>
+]]></content>
+        <author>
+            <name>ferrys</name>
+            <uri>https://github.com/atferrys</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Separate System Tray Icons 1.3.0]]></title>
         <id>https://windhawk.net/mods/separate-system-tray-icons#e949df4e06c9ab2c33e3ce74d5cc84a584da7258</id>
@@ -875,61 +892,6 @@ Control Center Buttons project.</p>
         <author>
             <name>digART</name>
             <uri>https://github.com/digart11</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chromium / Electron Predictive Text Fix 1.0.0]]></title>
-        <id>https://windhawk.net/mods/chromium-predictive-text-fix#0a18f31f4584055a5b81c768c69578e05bcf1a66</id>
-        <link href="https://windhawk.net/mods/chromium-predictive-text-fix"/>
-        <updated>2026-12-03T18:02:06.000Z</updated>
-        <content type="html"><![CDATA[<h1>Chromium / Electron Predictive Text Fix</h1>
-<p>Chromium (<code>145+</code>) introduced <code>TSFHonorAutocorrectOff</code> (enabled by default), which
-causes <code>TSFTextStore::RequestLock</code> to silently revert Windows Text Services
-Framework (TSF) predictive-text insertions (<code>TextInputHost.exe</code>) in input fields
-that set <code>autocorrect=&quot;off&quot;</code>.</p>
-<p>Many Chromium-based browsers, Electron apps, CEF hosts, WebView2 apps, and Qt
-WebEngine apps set <code>autocorrect=&quot;off&quot;</code> on chat boxes and editors, and several
-overwrite CLI <code>--disable-features</code> switches or replace patched <code>app.asar</code> files
-on auto-update.</p>
-<h2>How it works</h2>
-<p>This mod works across <strong>all</strong> Chromium-based applications (32-bit, 64-bit, and
-ARM64) without maintaining a fixed app list:</p>
-<ul>
-<li><strong>Automatic detection:</strong> Inspects loaded executables and DLLs (both at mod
-initialization and on delayed DLL loads via <code>LdrRegisterDllNotification</code>) for
-standard Chromium / CEF PE export markers (<code>GetHandleVerifier</code> +
-<code>IsSandboxedProcess</code>, or <code>cef_version_info</code>) as well as known embedded engine
-DLLs (<code>chrome.dll</code>, <code>msedge.dll</code>, <code>libcef.dll</code>, <code>EmbeddedBrowserWebView.dll</code>,
-<code>Qt6WebEngineCore.dll</code>, <code>Qt5WebEngineCore.dll</code>, <code>opera_browser.dll</code>,
-<code>vivaldi.dll</code>, <code>electron.dll</code>, <code>nw.dll</code>, <code>browser.dll</code>).</li>
-<li><strong>Runtime patch:</strong> Safely locates <code>&quot;TSFHonorAutocorrectOff&quot;</code> in readable
-<code>.rdata</code> pages and flips the matching <code>base::Feature</code> <code>default_state</code>
-(<code>1 -&gt; 0</code>) in <code>.data</code>, clearing cached feature state bits before Chromium
-evaluates it. Because it operates in runtime memory, it survives app updates
-and works in Microsoft Store / MSIX (<code>WindowsApps</code>) and integrity-verified
-apps.</li>
-<li><strong>Additional apps setting:</strong> If a custom or stripped Chromium/WebView fork uses
-an unrecognized executable or DLL name without standard exports, add its name
-or wildcard pattern (e.g. <code>myapp.exe</code>, <code>*webview*.dll</code>) under <strong>Additional
-modules or executables</strong> in the mod's settings—or enable <strong>Scan all large
-modules</strong>.</li>
-</ul>
-<blockquote>
-<p><strong>Notes:</strong></p>
-<ul>
-<li>Restart any already-running Chromium/Electron apps once after enabling or
-disabling the mod so they initialize cleanly (apps that already cached the
-feature flag at startup may keep their current behavior until restarted).</li>
-<li>Explicit <code>--enable-features=TSFHonorAutocorrectOff</code> CLI overrides or
-server-side Finch trials take precedence over <code>default_state</code>.</li>
-<li>Ensure Windows <strong>Show text suggestions when typing on the physical
-keyboard</strong> is enabled in <strong>Settings &gt; Time &amp; language &gt; Typing</strong>.</li>
-</ul>
-</blockquote>
-]]></content>
-        <author>
-            <name>Terru03</name>
-            <uri>https://github.com/Terru03</uri>
         </author>
     </entry>
 </feed>

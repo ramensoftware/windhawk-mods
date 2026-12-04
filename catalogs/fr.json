@@ -23418,12 +23418,12 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 0.45080408006282824,
-        "updated": 1778845464000,
+        "updated": 1796418125000,
         "users": 403
       },
       "metadata": {
         "author": "ferrys",
-        "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lgdiplus -lgdi32",
+        "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lgdiplus -lgdi32 -lruntimeobject",
         "description": "Replace UWP app assets (such as icons) without worrying about updates or modifying system files permissions.",
         "github": "https://github.com/atferrys",
         "include": [
@@ -23433,11 +23433,12 @@
           "ShellExperienceHost.exe",
           "ShellHost.exe",
           "RuntimeBroker.exe",
-          "Taskmgr.exe"
+          "Taskmgr.exe",
+          "RetroBar.exe"
         ],
         "license": "GPL-3.0",
         "name": "UWP Assets Redirect",
-        "version": "1.1"
+        "version": "1.2"
       }
     },
     "uwp-clean": {

@@ -1,3 +1,10 @@
+## 1.2 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3c9dbb3ab9bc4b2e97fe5a5996ef6dd9055f8fc7/mods/uwp-assets-redirect.wh.cpp))
+
+* Added support for per-user configurations
+* Elevation is no longer required for automatic bundle folder discovery
+* Included RetroBar in the default process inclusion list
+* Improved support for portable Windhawk installations
+
 ## 1.1 ([May 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7480b0e749aa7109e23cd6655b869cc94c380c72/mods/uwp-assets-redirect.wh.cpp))
 
 * Added support for .ico redirections:
