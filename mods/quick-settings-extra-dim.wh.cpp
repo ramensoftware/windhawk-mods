@@ -17,10 +17,11 @@
 Quick Settings has an Extra Dim slider below the Windows sliders, with a
 power toggle on its right. While the toggle is on, the slider sets the
 opacity of a click-through black layer on each connected display. The
-maximum is 90%. Hover over the slider or the network icon on the primary
-taskbar and scroll up to increase dimming or down to decrease it by 3
-percentage points per notch. The mod remembers the level and toggle across
-shell restarts.
+maximum is 90%. Hover over the slider and scroll up to increase dimming
+or down to decrease it by 3 percentage points per notch. To use the same
+shortcut over the network icon on the primary taskbar, turn on
+**Enable scrolling on network icon** in Settings. The mod remembers the level
+and toggle across shell restarts.
 
 Targets the Windows 11 25H2 Quick Settings layout hosted by ShellHost.exe.
 **Disable dimming** in the mod's Settings turns off all overlays, including
@@ -33,10 +34,6 @@ Win+Shift+D toggles dimming, and Win+Shift+[ or Win+Shift+] changes the level
 by 3 percentage points. The bracket shortcuts use Windows' OEM bracket key
 codes, so their physical keys can vary by keyboard layout. You can also use
 keys such as Left and Right.
-
-The overlay appears in screenshots and recordings and leaves the mouse pointer
-at normal brightness. It can also prevent direct scanout for fullscreen games
-and video while dimming is active.
 
 Inspired by Extra Dim by DpakB. This mod puts software dimming in Quick
 Settings, with no separate tray icon or control panel. It works alongside
@@ -571,40 +568,82 @@ using ReleaseTaskbarHostFn = void(WINAPI*)(void*);
 void* g_taskbarSiteVtable;
 GetTaskbarHostFn g_getTaskbarHost;
 ReleaseTaskbarHostFn g_releaseTaskbarHost;
-void* g_taskbarFrameHeight;
+std::optional<size_t> g_taskbarXamlOffset;
+std::atomic<bool> g_networkWheelRequested;
+std::atomic<bool> g_trayDimmingDisabled;
 std::atomic<HWND> g_trayWindow;
 UINT g_refreshTrayWheel;
-[[clang::no_destroy]] winrt::weak_ref<FrameworkElement> g_trayRoot;
+winrt::weak_ref<FrameworkElement> g_trayRoot;
 [[clang::no_destroy]] UIElement::PointerWheelChanged_revoker g_trayWheel;
 [[clang::no_destroy]] FrameworkElement::Unloaded_revoker g_trayUnloaded;
 unsigned g_findTrayAttempts;
 unsigned g_attachTrayAttempts;
 
+void ReadTrayWheelSettings() {
+    g_trayDimmingDisabled.store(Wh_GetIntSetting(L"DisableDimming") != 0);
+    g_networkWheelRequested.store(Wh_GetIntSetting(L"EnableNetworkIconScrolling") != 0);
+}
+
+bool TrayWheelEnabled() {
+    return !g_unloading.load() && g_networkWheelRequested.load();
+}
+
+std::optional<size_t> ReadTaskbarXamlOffset(const void* frameHeight) {
+    // FrameHeight accesses the field containing the taskbar XAML element.
+    size_t offset;
+#if defined(_M_X64) || defined(__x86_64__)
+    // sub rsp, XX / add rcx, XX
+    const auto code = static_cast<const BYTE*>(frameHeight);
+    if (code[0] != 0x48 || code[1] != 0x83 || code[2] != 0xEC ||
+        code[4] != 0x48 || code[5] != 0x83 || code[6] != 0xC1 || code[7] > 0x7F) {
+        return std::nullopt;
+    }
+    offset = code[7];
+#elif defined(_M_ARM64) || defined(__aarch64__)
+    // pacibsp / stp fp, lr, [sp, #-XX]! / mov fp, sp / ldr xN, [x0, #XX]!
+    const auto code = static_cast<const DWORD*>(frameHeight);
+    if (code[0] != 0xD503237F || (code[1] & 0xFFC07FFF) != 0xA9807BFD ||
+        code[2] != 0x910003FD || (code[3] & 0xFFF00FE0) != 0xF8400C00) {
+        return std::nullopt;
+    }
+    offset = (code[3] >> 12) & 0xFF;
+#else
+#error "Unsupported taskbar architecture"
+#endif
+    if (offset % alignof(void*) != 0) {
+        return std::nullopt;
+    }
+    return offset;
+}
+
 bool ResolveTaskbarSymbols() {
     const HMODULE module = GetModuleHandleW(L"taskbar.dll");
     if (!module) return false;
 
+    void* frameHeight = nullptr;
     const WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[]{
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &g_taskbarSiteVtable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
          &g_getTaskbarHost},
-        {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &g_taskbarFrameHeight},
+        {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &frameHeight},
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, &g_releaseTaskbarHost},
     };
-    return WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
+        Wh_Log(L"Could not resolve taskbar symbols for the Extra Dim network shortcut");
+        return false;
+    }
+
+    g_taskbarXamlOffset = ReadTaskbarXamlOffset(frameHeight);
+    if (!g_taskbarXamlOffset) {
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight for the Extra Dim network shortcut");
+        return false;
+    }
+    return true;
 }
 
 FrameworkElement ReadTaskbarRoot(HWND taskbar) {
     const auto taskband = reinterpret_cast<HWND>(GetPropW(taskbar, L"TaskbandHWND"));
-    if (!taskband) return nullptr;
-
-    // FrameHeight adjusts this to the field that contains the XAML element.
-    const auto code = static_cast<const BYTE*>(g_taskbarFrameHeight);
-    if (code[0] != 0x48 || code[1] != 0x83 || code[2] != 0xEC ||
-        code[4] != 0x48 || code[5] != 0x83 || code[6] != 0xC1 ||
-        code[7] > 0x7F || code[7] % sizeof(void*) != 0) {
-        return nullptr;
-    }
+    if (!taskband || !g_taskbarXamlOffset) return nullptr;
 
     const auto object = static_cast<uintptr_t>(GetWindowLongPtrW(taskband, 0));
     if (!object) return nullptr;
@@ -622,7 +661,7 @@ FrameworkElement ReadTaskbarRoot(HWND taskbar) {
         FrameworkElement element{nullptr};
         if (host[0]) {
             ::IUnknown* abi = nullptr;
-            const auto field = static_cast<const BYTE*>(host[0]) + code[7];
+            const auto field = static_cast<const BYTE*>(host[0]) + *g_taskbarXamlOffset;
             if (ReadProcessMemory(GetCurrentProcess(), field, &abi, sizeof(abi), nullptr) && abi) {
                 abi->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(element));
             }
@@ -710,8 +749,7 @@ bool AttachTrayWheel(HWND taskbar) {
     g_trayWheel = root.PointerWheelChanged(
         winrt::auto_revoke,
         [remainder = 0](const IInspectable&, const Input::PointerRoutedEventArgs& args) mutable {
-                        if (g_unloading.load() || !Wh_GetIntSetting(L"EnableNetworkIconScrolling") ||
-                Wh_GetIntSetting(L"DisableDimming")) {
+            if (!TrayWheelEnabled() || g_trayDimmingDisabled.load()) {
                 remainder = 0;
                 return;
             }
@@ -731,7 +769,7 @@ bool AttachTrayWheel(HWND taskbar) {
             }
         });
     g_trayUnloaded = root.Unloaded(winrt::auto_revoke, [taskbar](const auto&, const auto&) {
-        if (!g_unloading.load()) PostMessageW(taskbar, g_refreshTrayWheel, TRUE, 0);
+        if (TrayWheelEnabled()) PostMessageW(taskbar, g_refreshTrayWheel, TRUE, 0);
     });
     g_trayRoot = winrt::make_weak(root);
     Wh_Log(L"Extra Dim network icon wheel listener attached");
@@ -744,7 +782,7 @@ LRESULT CALLBACK TrayWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
         DisconnectTrayRoot();
         if (message == WM_NCDESTROY) {
             g_trayWindow.store(nullptr);
-            if (!g_unloading.load()) {
+            if (TrayWheelEnabled()) {
                 PostMessageW(reinterpret_cast<HWND>(renderer), kFindTrayAgain, 0, 0);
             }
         }
@@ -755,7 +793,7 @@ LRESULT CALLBACK TrayWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
             DisconnectTrayRoot();
         }
 
-        if (!g_unloading.load()) {
+        if (TrayWheelEnabled()) {
             try {
                 if (AttachTrayWheel(hwnd)) {
                     KillTimer(hwnd, g_refreshTrayWheel);
@@ -786,14 +824,15 @@ void FindTrayForWheel(HWND renderer) {
     }
     KillTimer(renderer, kFindTrayTimer);
 
-    if (!g_refreshTrayWheel && !ResolveTaskbarSymbols()) {
-        Wh_Log(L"Could not resolve taskbar symbols for the Extra Dim network shortcut");
+    if (!g_taskbarXamlOffset && !ResolveTaskbarSymbols()) {
         return;
     }
+    // The setting may have changed while Windhawk resolved the symbols.
+    if (!TrayWheelEnabled()) return;
     if (!g_refreshTrayWheel) {
         g_refreshTrayWheel = RegisterWindowMessageW(L"Windhawk.ExtraDim.RefreshTrayWheel");
     }
-    if (g_refreshTrayWheel && !g_unloading.load() &&
+    if (g_refreshTrayWheel &&
         WindhawkUtils::SetWindowSubclassFromAnyThread(
             taskbar, TrayWindowProc, reinterpret_cast<DWORD_PTR>(renderer))) {
         g_trayWindow.store(taskbar);
@@ -805,6 +844,16 @@ void RemoveTrayWheel() {
     if (const HWND taskbar = g_trayWindow.exchange(nullptr)) {
         SendMessageW(taskbar, g_refreshTrayWheel, FALSE, 1);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(taskbar, TrayWindowProc);
+    }
+}
+
+void UpdateTrayWheel(HWND renderer) {
+    if (!TrayWheelEnabled()) {
+        KillTimer(renderer, kFindTrayTimer);
+        RemoveTrayWheel();
+    } else if (!g_trayWindow.load()) {
+        g_findTrayAttempts = 0;
+        SetTimer(renderer, kFindTrayTimer, kFindTrayInterval, nullptr);
     }
 }
 
@@ -1212,14 +1261,17 @@ LRESULT CALLBACK RendererProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
         return 0;
     }
 
-    if (message == kFindTrayAgain && !g_unloading.load()) {
-        g_findTrayAttempts = 0;
-        SetTimer(hwnd, kFindTrayTimer, kFindTrayInterval, nullptr);
+    if (message == kFindTrayAgain) {
+        UpdateTrayWheel(hwnd);
         return 0;
     }
 
     if (message == WM_TIMER && wParam == kFindTrayTimer) {
-        if (!g_unloading.load()) FindTrayForWheel(hwnd);
+        if (TrayWheelEnabled()) {
+            FindTrayForWheel(hwnd);
+        } else {
+            KillTimer(hwnd, kFindTrayTimer);
+        }
         return 0;
     }
 
@@ -1277,7 +1329,7 @@ DWORD WINAPI RunRenderer(void*) {
     RegisterDimHotkeys(hwnd);
     RefreshDim();
     ScheduleDimSave(hwnd);
-    SetTimer(hwnd, kFindTrayTimer, kFindTrayInterval, nullptr);
+    UpdateTrayWheel(hwnd);
 
     HANDLE events[]{stop, g_stateChanged.get()};
     bool quitting = false;
@@ -1288,6 +1340,7 @@ DWORD WINAPI RunRenderer(void*) {
         if (wait == WAIT_OBJECT_0 + 1) {
             if (g_reloadHotkeys.exchange(false)) {
                 RegisterDimHotkeys(hwnd);
+                UpdateTrayWheel(hwnd);
             }
 
             RefreshDim();
@@ -1453,6 +1506,7 @@ BOOL Wh_ModInit() {
     }
 
     if (g_isExplorer) {
+        ReadTrayWheelSettings();
         WNDCLASSW overlay{};
         overlay.lpfnWndProc = OverlayProc;
         overlay.hInstance = g_instance;
@@ -1520,6 +1574,7 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModSettingsChanged() {
     if (g_isExplorer && g_stateChanged) {
+        ReadTrayWheelSettings();
         g_reloadHotkeys.store(true);
         SetEvent(g_stateChanged.get());
     }
