@@ -95,7 +95,7 @@ are never turned off.
 
 | Host | What is sent | When | Turned off by |
 |---|---|---|---|
-| api.open-meteo.com | The latitude and longitude of your city | Every 15 minutes, and on every settings change | Weather and Sunrise both off (and nothing is asked before a city is chosen) |
+| api.open-meteo.com | The latitude and longitude of your city | Every 15 minutes, on every settings change, and after a failed try again in 30 seconds, then 1, 2, 4… up to 15 minutes | Weather and Sunrise both off (and nothing is asked before a city is chosen) |
 | geocoding-api.open-meteo.com | The city name you type | Only when you search for a city in the settings window | — |
 | query1.finance.yahoo.com | The stock symbols, one request each | Every 5 minutes | Stocks widget off (off by default) |
 | The news sites you add | Nothing beyond the request | Every 15 minutes. When an address is a page and not a feed, finding its feed takes up to 10 more requests: the feeds the page announces, links on the page that look like feeds (these can be on other hosts) and the usual places on the site (/feed, /rss, /rss.xml, /feed.xml, /index.xml, /atom.xml, /rss/&lt;site&gt;/). That happens the first time, again an hour after no feed was found, and again if the feed found goes 30 days without a story. A site that doesn't answer is left alone for 1, 2, 4… up to 60 minutes, and no other addresses are tried on it | News widget off (off by default; no sites until you add them) |
@@ -3969,8 +3969,10 @@ static void Guarded(PCWSTR what, F f) {
 static void NetThread() {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     ULONGLONG lastWeather = 0, lastCal = 0, lastQuotes = 0, lastNews = 0, lastHome = 0;
+    int weatherFails = 0;
     // The weather, as soon as it's asked for (a city just chosen), even between the other fetches: a slow news site
-    // must not keep the forecast waiting. A failed try (no internet yet) is repeated in 30 s, not 15 minutes
+    // must not keep the forecast waiting. A failed try (no internet yet) is repeated in 30 s, then 1, 2, 4... up to
+    // 15 minutes while it keeps failing (an outage, coordinates the server refuses)
     auto weather = [&](bool force) {
         Settings ws = GetSettings();
         bool asked;
@@ -3984,7 +3986,9 @@ static void NetThread() {
         if (!(asked || force || !lastWeather || t - lastWeather > 15 * 60 * 1000)) return;
         bool ok = false;
         Guarded(L"Weather", [&] { ok = FetchWeather(); });
-        lastWeather = ok ? t : t - 15 * 60 * 1000 + 30 * 1000;
+        weatherFails = ok ? 0 : weatherFails + 1;
+        ULONGLONG wait = ok ? 15 * 60 * 1000 : std::min<ULONGLONG>(15 * 60 * 1000, 30 * 1000ULL << std::min(weatherFails - 1, 5));
+        lastWeather = t - 15 * 60 * 1000 + wait;  // the next try comes `wait` from now
         if (ok && g_msgWnd) PostMessageW(g_msgWnd, WM_APP_REDRAW, 0, 0);
     };
     while (g_running) {
