@@ -3505,10 +3505,6 @@ static bool StandaloneModOwns(HWND hwnd)
 
 static void ResetExcludedProcessDarkModeHints();
 
-// Check if the current process is in the dark-mode exclusion list. When
-// another process has applied the session-wide dark system colors, the
-// GetSysColor/GetSysColorBrush hooks return light defaults here, undoing
-// those shared values for this process only.
 // Whether this process is on the dark-mode exclusion list. No side effects:
 // RecomputeCustomDarkModeActive decides the flags from it.
 static bool IsCurrentProcessDarkModeExcluded() {
@@ -11127,16 +11123,14 @@ static decltype(&GetSysColorBrush) GetSysColorBrush_orig;
 // The real session table, past GetSysColor_hook.
 static decltype(&GetSysColor) GetSysColor_orig = nullptr;
 
-// Forward decl -- real definition lives next to GetSysColor_hook further
-// down. Needed here by the native COLOR_BTNFACE class-brush placeholder
-// bypass (see WM_ERASEBKGND handling below).
-static COLORREF GetDefaultLightSysColor(int nIndex);
-
-// Forward decl -- the light system brush GetSysColorBrush_hook hands out in
-// excluded processes; lives until unload, unlike GetCachedSolidBrush's.
+// Forward decl -- the theme's own brush for a system color, which excluded
+// processes get over a leftover session value; lives until unload, unlike
+// GetCachedSolidBrush's.
 static HBRUSH ExcludedSysColorBrush(int nIndex);
 // The session table's own color (see NativeSysColor).
 static COLORREF NativeSysColor(int nIndex);
+// The theme's own color, past the session table (see ThemeSysMetricsColor).
+static COLORREF ThemeSysMetricsColor(int nIndex);
 
 // Excluded processes can still see COLOR_BTNFACE = Win32MainDark in the
 // session table, left there by a build that wrote it, and user32 resolves its
@@ -11164,8 +11158,8 @@ static bool IsSessionBtnFaceBrush(HBRUSH br)
         (GetSysColorBrush_orig && br == GetSysColorBrush_orig(COLOR_BTNFACE));
 }
 
-// WM_ERASEBKGND through a COLOR_BTNFACE class brush: erase with the light
-// default instead. True when the erase was done.
+// WM_ERASEBKGND through a COLOR_BTNFACE class brush: erase with the theme's
+// face instead. True when the erase was done.
 static bool ExcludedEraseSessionBtnFace(HWND hwnd, HDC hdc)
 {
     if (!hdc || !IsSessionBtnFaceBrush(
@@ -11197,8 +11191,8 @@ static LRESULT ExcludedFixCtlColorResult(UINT msg, WPARAM wp, LPARAM lp,
     // table now carries light button text for the dark button face.
     const int textIndex =
         msg == WM_CTLCOLORBTN ? COLOR_BTNTEXT : COLOR_WINDOWTEXT;
-    SetTextColor(reinterpret_cast<HDC>(wp), NativeSysColor(textIndex));
-    SetBkColor(reinterpret_cast<HDC>(wp), NativeSysColor(COLOR_BTNFACE));
+    SetTextColor(reinterpret_cast<HDC>(wp), ThemeSysMetricsColor(textIndex));
+    SetBkColor(reinterpret_cast<HDC>(wp), ThemeSysMetricsColor(COLOR_BTNFACE));
     return reinterpret_cast<LRESULT>(br);
 }
 
@@ -25685,49 +25679,12 @@ static COLORREF GetDarkSysColor(int nIndex)
     }
 }
 
-// Windows' light theme defaults, for when no live or theme value applies.
-static COLORREF GetDefaultLightSysColor(int nIndex) {
-    switch (nIndex) {
-    case COLOR_SCROLLBAR:       return RGB(200, 200, 200);
-    case COLOR_BACKGROUND:      return RGB(0, 0, 0);
-    case COLOR_ACTIVECAPTION:   return RGB(153, 180, 209);
-    case COLOR_INACTIVECAPTION: return RGB(191, 205, 219);
-    case COLOR_MENU:            return RGB(240, 240, 240);
-    case COLOR_WINDOW:          return RGB(255, 255, 255);
-    case COLOR_WINDOWFRAME:     return RGB(100, 100, 100);
-    case COLOR_MENUTEXT:        return RGB(0, 0, 0);
-    case COLOR_WINDOWTEXT:      return RGB(0, 0, 0);
-    case COLOR_CAPTIONTEXT:     return RGB(0, 0, 0);
-    case COLOR_ACTIVEBORDER:    return RGB(180, 180, 180);
-    case COLOR_INACTIVEBORDER:  return RGB(244, 247, 252);
-    case COLOR_APPWORKSPACE:    return RGB(171, 171, 171);
-    case COLOR_HIGHLIGHT:       return RGB(0, 120, 212);
-    case COLOR_HIGHLIGHTTEXT:   return RGB(255, 255, 255);
-    case COLOR_BTNFACE:         return RGB(240, 240, 240);
-    case COLOR_BTNSHADOW:       return RGB(160, 160, 160);
-    case COLOR_GRAYTEXT:        return RGB(109, 109, 109);
-    case COLOR_BTNTEXT:         return RGB(0, 0, 0);
-    case COLOR_INACTIVECAPTIONTEXT: return RGB(0, 0, 0);
-    case COLOR_BTNHIGHLIGHT:    return RGB(255, 255, 255);
-    case COLOR_3DDKSHADOW:      return RGB(105, 105, 105);
-    case COLOR_3DLIGHT:         return RGB(227, 227, 227);
-    case COLOR_INFOTEXT:        return RGB(0, 0, 0);
-    case COLOR_INFOBK:          return RGB(255, 255, 255);
-    case COLOR_HOTLIGHT:        return RGB(0, 102, 204);
-    case COLOR_GRADIENTACTIVECAPTION:   return RGB(185, 209, 234);
-    case COLOR_GRADIENTINACTIVECAPTION: return RGB(215, 228, 242);
-    case COLOR_MENUHILIGHT:     return RGB(0, 120, 212);
-    case COLOR_MENUBAR:         return RGB(240, 240, 240);
-    default:                    return GetSysColor_orig(nIndex);
-    }
-}
-
 static HBRUSH SysColorBrushForColor(COLORREF color);
 
 // The brushes stay until unload, like GetSysColorBrush_hook's own.
 static HBRUSH ExcludedSysColorBrush(int nIndex)
 {
-    return SysColorBrushForColor(NativeSysColor(nIndex));
+    return SysColorBrushForColor(ThemeSysMetricsColor(nIndex));
 }
 
 // ============================================================================
@@ -54682,7 +54639,23 @@ static bool QueryThemeSysMetricsColors(
 // The session table's own color: the mod never writes it.
 static COLORREF NativeSysColor(int nIndex)
 {
-    return GetSysColor_orig ? GetSysColor_orig(nIndex) : GetDefaultLightSysColor(nIndex);
+    return GetSysColor_orig ? GetSysColor_orig(nIndex) : GetSysColor(nIndex);
+}
+
+// The theme's own value for one system color, whatever the session table
+// holds (a value an older build left there); the table's when no theme
+// answers.
+static COLORREF ThemeSysMetricsColor(int nIndex)
+{
+    if (OpenThemeData_orig && CloseThemeData_orig) {
+        if (HTHEME theme = OpenThemeData_orig(nullptr, L"SysMetrics")) {
+            const COLORREF color = GetThemeSysColor(theme, nIndex);
+            CloseThemeData_orig(theme);
+            if (color != CLR_INVALID)
+                return color;
+        }
+    }
+    return NativeSysColor(nIndex);
 }
 
 // The dark base older releases wrote, before Win32MainDark became
@@ -72330,7 +72303,7 @@ static COLORREF WinverBgColor(HWND hDlg, HDC hdc, bool dark)
         if (own != CLR_INVALID)
             return own;
     }
-    return dark ? Win32MainDark : GetDefaultLightSysColor(COLOR_BTNFACE);
+    return dark ? Win32MainDark : NativeSysColor(COLOR_BTNFACE);
 }
 
 // Draws just the logo, gradient-filled, fit to `rc` using the SOURCE SVG's
@@ -72932,7 +72905,7 @@ static void WinverBakeBrandingBitmap(HBITMAP bitmap)
     const bool dark = g_darkModeActive.load(std::memory_order_acquire);
     const RECT rc{ 0, 0, info.bmWidth, info.bmHeight };
     if (HBRUSH bg = CreateSolidBrush(
-            dark ? Win32MainDark : GetDefaultLightSysColor(COLOR_BTNFACE))) {
+            dark ? Win32MainDark : NativeSysColor(COLOR_BTNFACE))) {
         FillRect(dc, &rc, bg);
         DeleteObject(bg);
     }
