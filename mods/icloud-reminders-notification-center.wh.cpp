@@ -172,6 +172,7 @@ Click the card title or a reminder to open iCloud Reminders.
 #include <winrt/base.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Core.h>
@@ -698,7 +699,8 @@ struct ThreadState {
 
     wuxc::Grid rootContent{nullptr};
     wuxc::Grid card{nullptr};
-    wuxc::Grid calendarGrid{nullptr};  // the card copies its background and border
+    wuxc::Grid calendarGrid{nullptr};  // the card copies its look (see SyncCardStyle)
+    double panelGap = 0;               // space between separate panels (0 when joined)
 
     wf::IInspectable notifMarginLocal{nullptr};
     double notifBaseBottom = 0;
@@ -1420,7 +1422,9 @@ void RestoreRegion() {
         g_cardHwnd = nullptr;
     }
     if (!base) return;
-    if (!hwnd || !IsWindow(hwnd) || !SetWindowRgn_Original(hwnd, base, TRUE)) DeleteObject(base);
+    // Runs from Wh_ModUninit, after Windhawk removed the hooks: call the real
+    // function, not the trampoline.
+    if (!hwnd || !IsWindow(hwnd) || !SetWindowRgn(hwnd, base, TRUE)) DeleteObject(base);
 }
 
 HWND CoreWindowOfCurrentThread() {
@@ -1446,7 +1450,7 @@ HWND CoreWindowOfCurrentThread() {
 double CardReserve() {
     auto& t = T();
     if (!t.card || t.card.Visibility() != wux::Visibility::Visible) return 0;
-    return std::max(0.0, t.card.DesiredSize().Height - t.notifBaseBottom);
+    return std::max(0.0, t.card.DesiredSize().Height - t.notifBaseBottom) + t.panelGap;
 }
 
 void UpdateExtraRegion() {
@@ -1462,16 +1466,66 @@ void UpdateExtraRegion() {
     }
 }
 
-// Same material as the calendar panel. On a theme change Windows gives the
-// calendar new brushes (it doesn't recolor the old ones), so this runs again
-// whenever the layout or the theme changes.
-void SyncCardBrushes() {
+// The card copies the calendar panel's look. Plain Windows 11 draws the
+// notification list and the calendar as two separate cards (rounded corners, a
+// gap between them, a shadow). Some styles, such as the Windows 11 Notification
+// Center Styler mod, join them into one stack with square corners where they
+// meet. If the calendar's top corners are square the panels are joined, and the
+// card fits into the joint; otherwise it is a third separate card.
+// On a theme change Windows gives the calendar new brushes (it doesn't recolor
+// the old ones), so this runs again whenever the layout or the theme changes.
+bool SameThickness(wux::Thickness const& a, wux::Thickness const& b) {
+    return std::abs(a.Left - b.Left) < 0.5 && std::abs(a.Top - b.Top) < 0.5 &&
+           std::abs(a.Right - b.Right) < 0.5 && std::abs(a.Bottom - b.Bottom) < 0.5;
+}
+
+bool SameCorners(wux::CornerRadius const& a, wux::CornerRadius const& b) {
+    return std::abs(a.TopLeft - b.TopLeft) < 0.5 && std::abs(a.TopRight - b.TopRight) < 0.5 &&
+           std::abs(a.BottomRight - b.BottomRight) < 0.5 &&
+           std::abs(a.BottomLeft - b.BottomLeft) < 0.5;
+}
+
+void SyncCardStyle() {
     auto& t = T();
     if (!t.card || !t.calendarGrid) return;
-    auto bg = t.calendarGrid.Background();
-    if (t.card.Background() != bg) t.card.Background(bg);
-    auto border = t.calendarGrid.BorderBrush();
-    if (t.card.BorderBrush() != border) t.card.BorderBrush(border);
+    auto const& card = t.card;
+    auto const& cal = t.calendarGrid;
+
+    auto bg = cal.Background();
+    if (card.Background() != bg) card.Background(bg);
+    auto border = cal.BorderBrush();
+    if (card.BorderBrush() != border) card.BorderBrush(border);
+
+    auto corners = cal.CornerRadius();
+    bool joined = corners.TopLeft < 0.5 && corners.TopRight < 0.5;
+    auto b = cal.BorderThickness();
+    double bw = std::max({b.Left, b.Top, b.Right, b.Bottom});
+
+    wux::Thickness thickness;
+    wux::CornerRadius radius;
+    wuxm::Shadow shadow{nullptr};
+    winrt::Windows::Foundation::Numerics::float3 translation{};
+    double gap = 0;
+    if (joined) {
+        // Square corners; the divider line at the bottom, like the notification
+        // panel (which draws the line above us). The stack casts the shadow.
+        thickness = wux::ThicknessHelper::FromLengths(bw, 0, bw, bw);
+        radius = wux::CornerRadiusHelper::FromUniformRadius(0);
+    } else {
+        thickness = b;
+        radius = corners;
+        shadow = cal.Shadow();
+        translation = cal.Translation();
+        // Same gap as between the notifications and the calendar.
+        gap = std::max(0.0, t.notifBaseBottom + cal.Margin().Top);
+    }
+    if (!SameThickness(card.BorderThickness(), thickness)) card.BorderThickness(thickness);
+    if (!SameCorners(card.CornerRadius(), radius)) card.CornerRadius(radius);
+    if (card.Shadow() != shadow) card.Shadow(shadow);
+    auto tr = card.Translation();
+    if (tr.x != translation.x || tr.y != translation.y || tr.z != translation.z)
+        card.Translation(translation);
+    t.panelGap = gap;
 }
 
 void ApplyReserve() {
@@ -1479,7 +1533,7 @@ void ApplyReserve() {
     if (t.applying || !t.card || !t.notifications) return;
     t.applying = true;
     try {
-        SyncCardBrushes();
+        SyncCardStyle();
         double want = t.notifBaseBottom + CardReserve();
         auto m = t.notifications.Margin();
         if (std::abs(m.Bottom - want) > 0.5) {
@@ -1577,6 +1631,7 @@ void Detach() {
     t.panelCache.clear();
     t.card = nullptr;
     t.calendarGrid = nullptr;
+    t.panelGap = 0;
     t.rootContent = nullptr;
 
     DWORD self = GetCurrentThreadId();
@@ -1608,16 +1663,8 @@ bool Attach(wuxc::Grid const& rootContent) {
     wuxc::Grid::SetColumn(card, wuxc::Grid::GetColumn(notifications));
     card.VerticalAlignment(wux::VerticalAlignment::Bottom);
 
-    // Same material as the calendar panel; square corners. Like the notification
-    // panel, the divider line is at the bottom (the notifications already draw
-    // the line above us). No shadow: the panels of the stack already cast it.
+    // Background, border, corners and shadow: see SyncCardStyle.
     auto calGrid = calendar.try_as<wuxc::Grid>();
-    if (calGrid) {
-        auto b = calGrid.BorderThickness();
-        double border = std::max({b.Left, b.Top, b.Right, b.Bottom});
-        card.BorderThickness(wux::ThicknessHelper::FromLengths(border, 0, border, border));
-        card.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(0));
-    }
     auto calMargin = calendar.Margin();
     card.Margin(wux::ThicknessHelper::FromLengths(calMargin.Left, 0, calMargin.Right,
                                                   notifMargin.Bottom));
@@ -1632,10 +1679,10 @@ bool Attach(wuxc::Grid const& rootContent) {
     t.rootContent = rootContent;
     t.card = card;
     t.calendarGrid = calGrid;
-    SyncCardBrushes();
     t.notifications = notifications;
     t.notifMarginLocal = notifications.ReadLocalValue(wux::FrameworkElement::MarginProperty());
     t.notifBaseBottom = notifMargin.Bottom;
+    SyncCardStyle();
     t.lastWrite = {};
     t.applyCount = 0;
     t.lastMarginSet = -1;
@@ -1647,7 +1694,7 @@ bool Attach(wuxc::Grid const& rootContent) {
     // Light/dark switch: re-render with the new palette.
     t.themeRevoker = card.ActualThemeChanged(winrt::auto_revoke, [](auto&&, auto&&) {
         try {
-            SyncCardBrushes();
+            SyncCardStyle();
             RenderUi();
         } catch (...) {
         }
