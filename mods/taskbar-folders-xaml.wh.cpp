@@ -10,7 +10,7 @@
 // @description:es-ES Agrupa tus aplicaciones en carpetas en la barra de Windows 11. Arrastra una carpeta entre las aplicaciones o coloca tus carpetas junto a Inicio.
 // @description:fr-FR Regroupez vos applications dans la barre des tâches de Windows 11. Glissez un dossier entre les applications ou placez vos dossiers à côté de Démarrer.
 // @description:de-DE Gruppiere Apps in Ordnern auf der Windows-11-Taskleiste. Ziehe einen Ordner zwischen die App-Symbole oder platziere deine Ordner neben Start.
-// @version         1.0.16
+// @version         1.0.17
 // @author          mamt104
 // @github          https://github.com/mamt104
 // @license         MIT
@@ -279,6 +279,8 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
 #include <thread>
 #undef GetCurrentTime
 #include <strsafe.h>
+#define WH_WINRT_WINUI2
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Devices.Input.h>
@@ -1657,8 +1659,16 @@ struct ShellMotion {
     float anchorY{};
     bool besideStart{}, visible = true;
 };
+struct AppMotionWatch {
+    FrameworkElement button;
+    int64_t token{};
+    bool present{};
+};
 struct View {
     ShellMotion shell;
+    std::map<void*, AppMotionWatch> motionWatches;
+    C::Panel motionRow{nullptr};
+    winrt::weak_ref<C::Panel> refusedMotionRow;
     HWND primary{};
     HMONITOR monitor{};
     FrameworkElement frame{nullptr}, repeater{nullptr};
@@ -9867,6 +9877,7 @@ static void restore(Hidden& h) {
 static void resetNative();
 static void clearFolderPlacement();
 static void stopShellMotion();
+static void stopMotionWatches();
 static void syncOpacity(const std::vector<FrameworkElement>&);
 static void restoreRepeaterMargin() {
     if (!std::exchange(ui->marginSet, false) || !ui->repeater ||
@@ -9885,6 +9896,7 @@ static void detachView(bool keepPreviews) {
     cancelPreviews();
     cancelBackgroundMenu();
     off(ui->frameOff);
+    stopMotionWatches();
     stopShellMotion();
     duringCleanup(destroyPanel);
     duringCleanup([] { closeTaskbarFolderMenu(); });
@@ -11018,10 +11030,16 @@ struct PlacedButton {
 };
 [[clang::no_destroy]] static std::optional<std::map<void*, PlacedButton>> placedButtons;
 [[clang::no_destroy]] static C::Border folderDivider{nullptr};
+static constexpr wchar_t kFolderMotionId[] = L"Appid: TaskbarStacks.Folder.";
+struct FolderMotionSlot {
+    C::Border element{nullptr};
+    F::Rect content{}, target{}, arranged{};
+};
 struct ProjectedTile {
     Button button{nullptr};
     C::Canvas layer{nullptr}, face{nullptr};
     FrameworkElement nativeHost{nullptr};
+    FolderMotionSlot motionSlot;
     M::TranslateTransform translation{nullptr};
     F::Rect slot{};
     Slide x;
@@ -11063,9 +11081,8 @@ static bool layoutMirrors(FrameworkElement const& child, FrameworkElement const&
     auto map = child.TransformToVisual(parent);
     return map.TransformPoint({1, 0}).X < map.TransformPoint({0, 0}).X;
 }
-static RowSpace rowLayoutSpace() {
+static RowSpace rowLayoutSpace(FrameworkElement el = ui->repeater) {
     RowSpace space;
-    auto el = ui->repeater;
     while (el && el != ui->root) {
         auto parent =
             M::VisualTreeHelper::GetParent(el).try_as<FrameworkElement>();
@@ -11114,6 +11131,7 @@ struct StartProjection {
     bool rebindDivider{}, dividerChanged{};
     F::Rect startLayout{};
     RowSpace rowSpace{};
+    RowSpace motionSpace{};
     double watchUntil{}, invalidSince{}, releaseAfter{};
     bool motion{}, nativeDragging{};
     std::optional<NativePress> nativePress;
@@ -11125,6 +11143,145 @@ struct StartProjection {
 };
 [[clang::no_destroy]] static std::optional<StartProjection> projection;
 using CompositionPreview = X::Hosting::ElementCompositionPreview;
+
+// Dock Animation 1.9.2 installs these four public XAML transforms on app
+// buttons. Observe their installation even when the pointer first enters over
+// a folder. The peer only identifies the row; its motion is never copied.
+static bool hasAppMotion(FrameworkElement const& button) {
+    auto group = button.RenderTransform().try_as<M::TransformGroup>();
+    if (!group)
+        return false;
+    auto parts = group.Children();
+    return parts.Size() == 4 && parts.GetAt(0).try_as<M::ScaleTransform>() &&
+           parts.GetAt(1).try_as<M::TranslateTransform>() &&
+           parts.GetAt(2).try_as<M::ScaleTransform>() &&
+           parts.GetAt(3).try_as<M::TranslateTransform>();
+}
+static void unwatchAppMotion(const AppMotionWatch& watch) {
+    duringCleanup([&] {
+        watch.button.UnregisterPropertyChangedCallback(
+            X::UIElement::RenderTransformProperty(), watch.token);
+    });
+}
+static void stopMotionWatches() {
+    for (const auto& entry : ui->motionWatches)
+        unwatchAppMotion(entry.second);
+    ui->motionWatches.clear();
+    ui->motionRow = nullptr;
+}
+static void updateMotionRow(bool needed) {
+    if (!needed) {
+        stopMotionWatches();
+        return;
+    }
+    FrameworkElement sample{nullptr};
+    auto& watches = ui->motionWatches;
+    for (auto& entry : watches)
+        entry.second.present = false;
+    for (const auto& app : *buttons) {
+        const auto& e = app.element;
+        if (e.Visibility() != X::Visibility::Visible || e.ActualWidth() < 2)
+            continue;
+        auto [it, added] = watches.try_emplace(winrt::get_abi(e), AppMotionWatch{e});
+        if (added) {
+            try {
+                it->second.token = e.RegisterPropertyChangedCallback(
+                    X::UIElement::RenderTransformProperty(), [](auto&&, auto&&) {
+                        if (!stopping && ui && !ui->rootDetached)
+                            requestLayout();
+                    });
+            } catch (...) {
+                watches.erase(it);
+                continue;
+            }
+        }
+        it->second.present = true;
+        if (!sample && hasAppMotion(e))
+            sample = e;
+    }
+    std::erase_if(watches, [](const auto& entry) {
+        if (entry.second.present)
+            return false;
+        unwatchAppMotion(entry.second);
+        return true;
+    });
+    C::Panel row{nullptr};
+    if (sample) {
+        using winrt::Microsoft::UI::Xaml::Controls::IItemsRepeater;
+        for (auto node = M::VisualTreeHelper::GetParent(sample); node;
+             node = M::VisualTreeHelper::GetParent(node)) {
+            // WinUI 2 realizes items in a Panel. Query both capabilities before
+            // touching the visual collection. Other panel layouts own spacing.
+            if (node.try_as<IItemsRepeater>()) {
+                row = node.try_as<C::Panel>();
+                break;
+            }
+            if (node == ui->repeater)
+                break;
+        }
+    }
+    if (row && row != ui->refusedMotionRow.get()) {
+        projection->motionSpace = rowLayoutSpace(row);
+        ui->motionRow = row;
+    } else {
+        ui->motionRow = nullptr;
+    }
+}
+static void removeMotionSlot(FolderMotionSlot& slot) {
+    if (auto e = std::exchange(slot.element, nullptr)) {
+        duringCleanup([&] { detach(M::VisualTreeHelper::GetParent(e).try_as<C::Panel>(), e); });
+    }
+    slot = {};
+}
+static void updateMotionSlot(FolderMotionSlot& slot, C::Panel const& row,
+                             const wstring& id) {
+    if (slot.element && row &&
+        M::VisualTreeHelper::GetParent(slot.element) == row)
+        return;
+    removeMotionSlot(slot);
+    if (!row || row == ui->refusedMotionRow.get())
+        return;
+    // This leaf draws nothing, contributes zero desired size and has no input
+    // or focus surface. The actual folder stays in its tablet-synced overlay.
+    C::Border e;
+    e.IsHitTestVisible(false);
+    X::Automation::AutomationProperties::SetAccessibilityView(
+        e, X::Automation::Peers::AccessibilityView::Raw);
+    X::Automation::AutomationProperties::SetAutomationId(e, hstring(kFolderMotionId + id));
+    try {
+        row.Children().Append(e);
+        slot.element = e;
+    } catch (const winrt::hresult_error& error) {
+        ui->refusedMotionRow = winrt::make_weak(row);
+        Wh_Log(L"Folder motion slot unavailable on this row: %08X", static_cast<unsigned>(error.code()));
+    }
+}
+static void arrangeMotionSlot(FolderMotionSlot& slot, RowSpace const& space,
+                              double x, double y) {
+    static thread_local bool arranging = false;
+    if (!slot.element || arranging)
+        return;
+    const auto& c = slot.content;
+    const float left = float(x + c.X);
+    F::Rect target{space.mirrored ? space.x - left - c.Width : left - space.x,
+                   float(y + c.Y - space.y), c.Width, c.Height};
+    if (!(target.Width > 0 && target.Height > 0) ||
+        !std::isfinite(target.X) || !std::isfinite(target.Y))
+        return;
+    using C::Primitives::LayoutInformation;
+    if (target == slot.target && LayoutInformation::GetLayoutSlot(slot.element) == slot.arranged)
+        return;
+    // An ItemsRepeater parks children outside its ItemsSource at size zero
+    // during arrange. Restore only our leaf after that pass, in row-local DIPs.
+    arranging = true;
+    duringCleanup([&] {
+        slot.element.Measure({target.Width, target.Height});
+        slot.element.Arrange(target);
+        slot.arranged = LayoutInformation::GetLayoutSlot(slot.element);
+        slot.target = target;
+    });
+    arranging = false;
+}
 
 static void stopShellMotion() {
     auto old = std::exchange(ui->shell, ShellMotion{});
@@ -11533,6 +11690,7 @@ static void clearProjectedTiles() {
     stopPlacementFrames();
     unwatchDivider();
     for (auto& [id, t] : projection->tiles) {
+        removeMotionSlot(t.motionSlot);
         if (t.layer) {
             duringCleanup([&] { detach(t.face, t.button); });
             duringCleanup([&] { detach(ui->overlay, t.layer); });
@@ -11557,6 +11715,7 @@ static void removeProjectedTile(const wstring& id) {
         endFolderGesture(false);
     if (projection->watchedFolder == it->second.button)
         unwatchDivider();
+    removeMotionSlot(it->second.motionSlot);
     detach(it->second.face, it->second.button);
     detach(ui->overlay, it->second.layer);
     projection->tiles.erase(it);
@@ -11900,6 +12059,9 @@ static AppRow inspectAppRow(bool normalOrder = false, std::vector<NativeButton>*
             collectAppButtons(node, inventory);
             continue;
         }
+        if (e.try_as<C::Border>() && std::wstring_view(
+                X::Automation::AutomationProperties::GetAutomationId(e)).starts_with(kFolderMotionId))
+            continue;
         // On newer taskbars the notification area shares the app repeater.
         if (auto tray = notificationArea(e)) {
             row.embeddedTray = true;
@@ -12488,6 +12650,8 @@ static bool paintProjection(double now, bool bindObservers) {
             t.translation.X(x);
         if (std::abs(t.translation.Y() - shiftY) > .005)
             t.translation.Y(shiftY);
+        if (t.motionSlot.element)
+            duringCleanup([&] { arrangeMotionSlot(t.motionSlot, projection->motionSpace, x, t.slot.Y + shiftY); });
         double facing = left ? x + t.slot.Width : x;
         if (!nearest || (left ? facing > adjacent : facing < adjacent)) {
             nearest = &t;
@@ -12497,7 +12661,7 @@ static bool paintProjection(double now, bool bindObservers) {
     }
     if (byStart) {
         if (bindObservers)
-            watchDividerEdges(nearest->button, bool(nearest->nativeHost));
+            watchDividerEdges(nearest->button, nearest->nativeHost || nearest->motionSlot.element);
         alignFolderDivider(nearest->button);
     }
     bool changed = std::exchange(projection->dividerChanged, false);
@@ -12769,11 +12933,13 @@ static bool placeProjectedTile(Tile& tile, F::Rect rect, F::Rect content,
     reparent(t.button, t.face);
     reparent(t.layer, ui->overlay);
     const bool hostChanged = t.nativeHost != host;
-    if (hostChanged) {
-        t.nativeHost = host;
+    auto oldSlot = t.motionSlot.element;
+    duringCleanup([&] { updateMotionSlot(t.motionSlot, host ? C::Panel{nullptr} : ui->motionRow, tile.id); });
+    t.nativeHost = host;
+    if (hostChanged || oldSlot != t.motionSlot.element)
         projection->rebindDivider = true;
-    }
-    followNativeMotion(tile, host);
+    t.motionSlot.content = {content.X - rect.X, content.Y - rect.Y, content.Width, content.Height};
+    followNativeMotion(tile, host ? host : t.motionSlot.element.try_as<FrameworkElement>());
     if (t.layer.Width() != rect.Width)
         t.layer.Width(rect.Width);
     if (t.layer.Height() != rect.Height)
@@ -13477,6 +13643,7 @@ static void scan() {
         if (auto f = folderForPin(host.id))
             folderHosts.insert_or_assign(f->id, host.element);
     }
+    duringCleanup([&] { updateMotionRow(ui->tiles.size() > folderHosts.size()); });
     // Keep a native fallback for builds or transient layouts where the row
     // cannot be measured. A projected normal row owns its folder gestures.
     if (normalOrder && nativeReady.load()) {
@@ -13815,10 +13982,16 @@ static void watchFrame() {
         if (!ui->rootDetached && !stopping)
             try {
                 syncShellOffsets(false);
+                if (ui->motionRow)
+                    projection->motionSpace = rowLayoutSpace(ui->motionRow);
                 if (projection->start) {
                     projection->rowSpace = rowLayoutSpace();
                     if (paintProjection(motionTime()))
                         watchPlacementMotion();
+                } else if (ui->motionRow) {
+                    for (auto& [id, t] : projection->tiles)
+                        arrangeMotionSlot(t.motionSlot, projection->motionSpace,
+                                          t.translation.X(), t.slot.Y + t.translation.Y());
                 }
             } catch (...) {
             }
