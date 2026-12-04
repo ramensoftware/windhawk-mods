@@ -2,7 +2,7 @@
 // @id              explorer-tree-nested-indent
 // @name            Explorer Tree Nested Indent
 // @description     Sets a custom horizontal indent width (in spaces) and vertical guide lines for nested folders
-// @version         1.6.0
+// @version         1.7.0
 // @author          Ivan Holik
 // @github          https://github.com/vanomuradeli
 // @homepage        https://github.com/vanomuradeli/windhawk-mods
@@ -25,8 +25,11 @@ ancestor level.
 ## Settings
 
 - **Show vertical indent lines:** Draws subtle vertical guide lines for
-  nested folder levels, automatically adapting to light and dark themes
-  (default: `true`).
+  nested folder levels (default: `true`).
+- **Custom line color:** Use a fixed custom color for the guide lines
+  instead of auto-adapting to the current theme (default: `false`).
+- **Line color:** Color of the vertical guide lines when **Custom line
+  color** is enabled (default: `#D6D6D6`).
 - **Custom indent width:** Enables overriding the default horizontal indent
   width per nesting level (default: `true`).
 - **Indent width (spaces):** Horizontal offset per nesting level measured in
@@ -40,6 +43,13 @@ ancestor level.
 - showLines: true
   $name: Show vertical indent lines
   $description: Draw vertical guide lines for nested folder levels
+- customLineColor: false
+  $name: Custom line color
+  $description: Use a fixed custom color for the guide lines instead of auto-adapting to the current theme
+- lineColor: "#D6D6D6"
+  $name: Line color
+  $description: Color of the vertical guide lines (only applies when Custom line color is enabled)
+  $format: colorRgb
 - customIndent: true
   $name: Custom indent width
   $description: Override the default horizontal indent width per nesting level
@@ -92,6 +102,9 @@ struct PaintCycleCache {
 std::atomic<bool> g_customIndent{true};
 std::atomic<int> g_indentSpaces{7};
 std::atomic<bool> g_showLines{true};
+std::atomic<bool> g_customLineColor{false};
+std::atomic<COLORREF> g_lineColor{RGB(214, 214, 214)};
+std::atomic<HBRUSH> g_alphaBrush{nullptr};
 std::atomic<bool> g_unloading{false};
 
 std::mutex g_treesMutex;
@@ -163,6 +176,47 @@ int ClampColorChannel(int value) {
         return 255;
     }
     return value;
+}
+
+// Parses #RRGGBB / RRGGBB (case-insensitive, ignores surrounding whitespace). Returns false on failure.
+bool ParseColorHex(const wchar_t* hex, COLORREF* outColor) {
+    if (!hex || !outColor) {
+        return false;
+    }
+    auto isSpace = [](wchar_t c) {
+        return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n';
+    };
+    while (isSpace(*hex)) {
+        ++hex;
+    }
+    if (*hex == L'#') {
+        ++hex;
+    }
+    auto hexToNibble = [](wchar_t c) -> int {
+        if (c >= L'0' && c <= L'9') return c - L'0';
+        if (c >= L'A' && c <= L'F') return 10 + (c - L'A');
+        if (c >= L'a' && c <= L'f') return 10 + (c - L'a');
+        return -1;
+    };
+    int nibbles[6];
+    for (int i = 0; i < 6; ++i) {
+        nibbles[i] = hexToNibble(hex[i]);
+        if (nibbles[i] < 0) {
+            return false;
+        }
+    }
+    const wchar_t* tail = hex + 6;
+    while (isSpace(*tail)) {
+        ++tail;
+    }
+    if (*tail != L'\0') {
+        return false;
+    }
+    *outColor = RGB(
+        (nibbles[0] << 4) | nibbles[1],
+        (nibbles[2] << 4) | nibbles[3],
+        (nibbles[4] << 4) | nibbles[5]);
+    return true;
 }
 
 COLORREF CalcGuideLineColor(COLORREF bkColor) {
@@ -358,6 +412,9 @@ COLORREF GetIndentLineColor(HWND hTree) {
     if (g_paintCache.hTree == hTree) {
         return g_paintCache.lineColor;
     }
+    if (g_customLineColor.load(std::memory_order_relaxed)) {
+        return g_lineColor.load(std::memory_order_relaxed);
+    }
     {
         std::lock_guard<std::mutex> lock(g_cacheMutex);
         auto it = g_cachedLineColors.find(hTree);
@@ -373,17 +430,22 @@ PaintCycleCache BuildPaintCycleCache(HWND hTree) {
     cache.hTree = hTree;
     cache.dpi = GetWindowDpi(hTree);
     cache.indent = QueryTreeIndentMetrics(hTree, cache.dpi);
-    bool hasCachedColor = false;
-    {
-        std::lock_guard<std::mutex> lock(g_cacheMutex);
-        auto it = g_cachedLineColors.find(hTree);
-        if (it != g_cachedLineColors.end()) {
-            cache.lineColor = it->second;
-            hasCachedColor = true;
+    if (g_customLineColor.load(std::memory_order_relaxed)) {
+        cache.lineColor = g_lineColor.load(std::memory_order_relaxed);
+        cache.hasSampledLineColor = true;
+    } else {
+        bool hasCachedColor = false;
+        {
+            std::lock_guard<std::mutex> lock(g_cacheMutex);
+            auto it = g_cachedLineColors.find(hTree);
+            if (it != g_cachedLineColors.end()) {
+                cache.lineColor = it->second;
+                hasCachedColor = true;
+            }
         }
-    }
-    if (!hasCachedColor) {
-        cache.lineColor = QueryIndentLineColor(hTree);
+        if (!hasCachedColor) {
+            cache.lineColor = QueryIndentLineColor(hTree);
+        }
     }
     cache.hasClientRect = (GetClientRect(hTree, &cache.rcClient) != FALSE && cache.rcClient.right > 0);
     if (cache.hasClientRect) {
@@ -411,6 +473,37 @@ int GetExtraShiftAtY(HWND hTree, int y) {
 // Vertical guide line rendering
 // ============================================================================
 
+// Pattern brush with only the alpha bits set (0xFF000000). Used to force GDI
+// pixels opaque under translucent-window mods (File Explorer Styler, etc.).
+HBRUSH GetOrCreateAlphaBrush() {
+    HBRUSH hBrush = g_alphaBrush.load(std::memory_order_acquire);
+    if (hBrush) {
+        return hBrush;
+    }
+    struct {
+        BITMAPINFOHEADER header;
+        DWORD bits[1];
+    } dib = {{sizeof(BITMAPINFOHEADER), 1, 1, 1, 32, BI_RGB}, {0xFF000000}};
+    HBRUSH hNewBrush = CreateDIBPatternBrushPt(&dib, DIB_RGB_COLORS);
+    if (!hNewBrush) {
+        return nullptr;
+    }
+    HBRUSH expected = nullptr;
+    if (!g_alphaBrush.compare_exchange_strong(
+            expected, hNewBrush, std::memory_order_release, std::memory_order_acquire)) {
+        DeleteObject(hNewBrush);
+        return expected;
+    }
+    return hNewBrush;
+}
+
+void DestroyAlphaBrush() {
+    HBRUSH hBrush = g_alphaBrush.exchange(nullptr, std::memory_order_acq_rel);
+    if (hBrush) {
+        DeleteObject(hBrush);
+    }
+}
+
 void DrawIndentLines(HWND hTree, HDC hdc, HTREEITEM hItem, const RECT& rcRow, UINT itemState) {
     if (!g_showLines.load(std::memory_order_relaxed) || !hItem || rcRow.bottom <= rcRow.top) {
         return;
@@ -431,6 +524,13 @@ void DrawIndentLines(HWND hTree, HDC hdc, HTREEITEM hItem, const RECT& rcRow, UI
     HBRUSH hBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
     COLORREF prevColor = SetDCBrushColor(hdc, lineColor);
 
+    // Force alpha channel to opaque under translucent-window mods
+    // (e.g. Windows 11 File Explorer Styler with entire-window effect).
+    constexpr DWORD kRopDestOrPattern = 0x00FA0089;
+    HBRUSH hAlphaBrush = GetOrCreateAlphaBrush();
+    HGDIOBJ hPrevBrush = hAlphaBrush ? SelectObject(hdc, hAlphaBrush) : nullptr;
+    int lineHeight = rcRow.bottom - rcRow.top;
+
     for (int k = 0; k < level; ++k) {
         HTREEITEM hAncestor = ancestors[level - 1 - k];
 
@@ -442,8 +542,15 @@ void DrawIndentLines(HWND hTree, HDC hdc, HTREEITEM hItem, const RECT& rcRow, UI
         int lineX = CalcGuideLineX(k, metrics.defaultIndentPx, metrics.customIndentPx, hasButtonRect, rcButton.left);
         RECT rcLine = {lineX, rcRow.top, lineX + 1, rcRow.bottom};
         FillRect(hdc, &rcLine, hBrush);
+
+        if (hPrevBrush) {
+            PatBlt(hdc, lineX, rcRow.top, 1, lineHeight, kRopDestOrPattern);
+        }
     }
 
+    if (hPrevBrush) {
+        SelectObject(hdc, hPrevBrush);
+    }
     SetDCBrushColor(hdc, prevColor);
 }
 
@@ -774,6 +881,16 @@ void LoadSettings() {
     }
     g_indentSpaces.store(indentSpaces, std::memory_order_relaxed);
     g_showLines.store(Wh_GetIntSetting(L"showLines") != 0, std::memory_order_relaxed);
+
+    g_customLineColor.store(Wh_GetIntSetting(L"customLineColor") != 0, std::memory_order_relaxed);
+
+    COLORREF parsedColor = RGB(214, 214, 214);
+    PCWSTR colorStr = Wh_GetStringSetting(L"lineColor");
+    if (colorStr) {
+        ParseColorHex(colorStr, &parsedColor);
+        Wh_FreeStringSetting(colorStr);
+    }
+    g_lineColor.store(parsedColor, std::memory_order_relaxed);
 }
 
 BOOL Wh_ModInit() {
@@ -800,4 +917,5 @@ void Wh_ModSettingsChanged() {
 void Wh_ModBeforeUninit() {
     RemoveAllTreeSubclasses();
     RefreshExistingTrees(false);
+    DestroyAlphaBrush();
 }
