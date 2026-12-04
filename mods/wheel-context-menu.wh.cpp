@@ -68,8 +68,9 @@ Two ways to restore it:
   ```
 
   Windows updates have undone this tweak before and may again. If the
-  modern menu comes back, check both keys. The mod logs a note at startup
-  when it finds neither.
+  modern menu comes back, check both keys. With logging turned on (the
+  mod's Advanced tab), the mod notes at startup when it finds only one of
+  the keys, or neither.
 
 ## Other programs
 
@@ -1372,7 +1373,9 @@ static void Render() {
 
         if (dragging) {
             // Where the carried item will land: an outlined empty slot.
-            const float dw = g.dragWidth + (g.dragItem.sub.empty() ? 0 : chev);
+            // Same width as the label it stands for: text, chevron, radio
+            // mark and the icon column when the level has one.
+            const float dw = g.dragWidth + ExtraWidth(lvl, g.dragItem, s);
             float a = 0.0f;
             const D2D1_MATRIX_3X2_F m = slotAt(g.gapPos, &a);
             if (a > 0.01f) {
@@ -2840,6 +2843,8 @@ static void Tick(double dt) {
         if (std::fabs(g.target - g.rot) < 0.001) g.rot = g.target;
     }
     ClampPosition();
+    // Tilt settles on the next item like a scroll step; keep it off the note.
+    if (v != 0.0) AvoidNote(v > 0 ? 1 : -1);
 
     if (!g.closing && now - g.lastInput > cfg.idleTimeoutSec)
         StartClose(cfg.fadeOutSec, true);
