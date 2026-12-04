@@ -5,6 +5,7 @@
 // @version         1.0
 // @author          Kitsune
 // @github          https://github.com/AromaKitsune
+// @include         BitLockerWizard.exe
 // @include         BitLockerWizardElev.exe
 // @architecture    x86-64
 // ==/WindhawkMod==
@@ -20,13 +21,17 @@ This mod lifts that restriction, allowing you to save the recovery key file to
 any location.
 
 ![](https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/save-bitlocker-recovery-key-anywhere.png)
+
+**Warning:** Don't keep the only copy of the recovery key on the drive it
+protects. If BitLocker prompts for the recovery key (e.g., after a firmware
+update or TPM change), you won't be able to access the file. Save it to a
+cloud-synced folder and make sure it finishes syncing, or keep another backup
+elsewhere.
 */
 // ==/WindhawkModReadme==
 
 #include <windhawk_utils.h>
 #include <windows.h>
-
-#define VALIDATE_RECOVERY_PASSWORD_PATH L"public: long __cdecl CFveuipManagerWizardData::ValidateRecoveryPasswordPath(unsigned short const *,struct HWND__ *,bool *)"
 
 // Hook for CFveuipManagerWizardData::ValidateRecoveryPasswordPath
 using ValidateRecoveryPasswordPath_t =
@@ -42,12 +47,26 @@ HRESULT WINAPI ValidateRecoveryPasswordPath_Hook(void* pThis,
     return S_OK;
 }
 
+// Hook for CFveuipManagerWizardData::IsNonBitLockerVolume
+using IsNonBitLockerVolume_t = HRESULT(WINAPI*)(void*, PCWSTR);
+IsNonBitLockerVolume_t IsNonBitLockerVolume_Original;
+HRESULT WINAPI IsNonBitLockerVolume_Hook(void* pThis, PCWSTR pszVolumePath)
+{
+    return S_OK;
+}
+
 const WindhawkUtils::SYMBOL_HOOK fvewizDllHooks[] =
 {
     {
-        { VALIDATE_RECOVERY_PASSWORD_PATH },
+        { LR"(public: long __cdecl CFveuipManagerWizardData::ValidateRecoveryPasswordPath(unsigned short const *,struct HWND__ *,bool *))" },
         &ValidateRecoveryPasswordPath_Original,
         ValidateRecoveryPasswordPath_Hook,
+        false
+    },
+    {
+        { LR"(public: long __cdecl CFveuipManagerWizardData::IsNonBitLockerVolume(unsigned short const *))" },
+        &IsNonBitLockerVolume_Original,
+        IsNonBitLockerVolume_Hook,
         false
     }
 };
@@ -67,11 +86,7 @@ BOOL Wh_ModInit()
     if (!WindhawkUtils::HookSymbols(hFveWiz, fvewizDllHooks,
             ARRAYSIZE(fvewizDllHooks)))
     {
-        Wh_Log(
-            L"Failed to hook "
-            L"CFveuipManagerWizardData::ValidateRecoveryPasswordPath in "
-            L"fvewiz.dll"
-        );
+        Wh_Log(L"Failed to hook symbols in fvewiz.dll");
         return FALSE;
     }
 
