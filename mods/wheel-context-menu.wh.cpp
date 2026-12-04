@@ -2,7 +2,7 @@
 // @id              wheel-context-menu
 // @name            Wheel Context Menu
 // @description     Replaces classic context menus with a fading, rotating wheel you can spin, scroll, type into and rearrange
-// @version         0.1
+// @version         0.2
 // @author          Johhannas Reyn
 // @github          https://github.com/JohhannasReyn
 // @homepage        https://thegnosys.com
@@ -53,8 +53,23 @@ Windhawk, which then take over again.
 
 Explorer's modern context menu is not a classic menu, so the wheel only
 appears where the classic one would: after "Show more options", with
-Shift + right-click, or everywhere if you restore the classic menu (for
-example with the "Classic context menu on Windows 11" mod).
+Shift + right-click, or everywhere once the classic menu is restored.
+
+Two ways to restore it:
+
+- The **Classic context menu on Windows 11** mod from the Windhawk catalog.
+  It works without registry changes and is the recommended route.
+- The registry tweak. Since the November 2026 update for 25H2 two keys are
+  needed, both with an empty default value, then restart Explorer:
+
+  ```
+  HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32
+  HKCU\Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}\InprocServer32
+  ```
+
+  Windows updates have undone this tweak before and may again. If the
+  modern menu comes back, check both keys. The mod logs a note at startup
+  when it finds neither.
 
 ## Other programs
 
@@ -75,7 +90,7 @@ takes the menu, so use one at a time.
 - A menu whose top level has owner-drawn items with no readable text is
   shown as the standard menu instead. Inside a submenu such items show as
   "Item N".
-- Menu icons are not shown.
+- Icons that a program draws itself (owner-drawn) are not shown.
 - Stacked submenus can run past the screen edge when a menu is deep.
 */
 // ==/WindhawkModReadme==
@@ -134,7 +149,12 @@ takes the menu, so use one at a time.
   $description: Half-height of the centre band, in tenths of a degree.
 - itemSpacing: 12
   $name: Item spacing
-  $description: Degrees between items on the inner ring.
+  $description: Degrees between items on the wheel's inner ring. In the list shapes it sets the row height in proportion, with 12 as the normal spacing.
+- textSize: 15
+  $name: Text size
+  $description: Size of the menu text, from 9 to 30. The rest of the menu scales with it.
+- icons: true
+  $name: Show menu icons
 - wrap: false
   $name: Wrap long lists
 - fadeOutAfter: 60
@@ -145,7 +165,7 @@ takes the menu, so use one at a time.
   $description: Opacity of the label backgrounds at the centre of the arc, 0 to 100.
 - edgeOpacity: 45
   $name: Edge opacity
-  $description: Opacity half way toward the ends of the arc (1:30 and 4:30), 0 to 100.
+  $description: Opacity half way toward the ends of the arc (1:30 and 4:30), 0 to 100. In the sliding list, the same for rows half way to the top and bottom.
 - textColor: ""
   $name: Text color
   $description: Hex color such as #F2F2F2. Leave empty to follow the theme.
@@ -162,7 +182,7 @@ takes the menu, so use one at a time.
   - choose: Choose the highlighted item
   - nothing: Do nothing
   - close: Close the menu
-  - back: Go back to the previous menu
+  - back: Go back to the previous menu, or close it from the first one
 - showLast: none
   $name: Show the last choice
   $description: Shows a greyed, non-selectable note of the last item chosen from a wheel and how long ago, so an accidental click can be identified at a glance. Choices made in the standard menu are not recorded.
@@ -214,7 +234,9 @@ takes the menu, so use one at a time.
 #include <cstdint>
 #include <cwchar>
 #include <cwctype>
+#include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -245,7 +267,9 @@ struct Config {
     float outlineWidth = 1.5f;
     float outlineShadow = 0.55f; // dark halo so the white line shows on white
     bool innerOutline = true;
-    float fontSize = 15.0f;
+    float fontSize = 15.0f;      // at text scale 1
+    float textScale = 1.0f;      // the Text size setting; scales the whole menu
+    bool icons = true;           // show the menu's own icons
     const wchar_t* fontName = L"Segoe UI";
 
     // Angular alpha profile of the wheel, clockwise from 12:00.
@@ -305,6 +329,7 @@ struct Config {
     bool preferLeft = false;
     float edgeKeep = 0.5f;       // share of the radius kept on screen at the
                                  // top and bottom edges
+    float slideEdgeKeep = 0.75f; // the same for the sliding list's run of rows
 
     // Rearranging: press a label and hold, or press and pull.
     float holdSec = 0.30f;
@@ -353,6 +378,12 @@ enum : int {
     ID_OPT_BASE = 1000,   // radio choices: base + setting * 32 + choice
 };
 
+// A menu item's icon, copied out of the menu: premultiplied BGRA, top-down.
+struct IconData {
+    int w = 0, h = 0;
+    std::vector<uint32_t> px;
+};
+
 struct Item {
     std::wstring text;
     int id = 0;
@@ -369,6 +400,7 @@ struct Item {
     HMENU hSub = nullptr;     // its submenu, if any
     bool lazy = false;        // submenu not read yet (sub holds a stand-in)
     std::wstring command;     // for ID_CUSTOM
+    std::shared_ptr<const IconData> icon;  // shared by copies of the item
     std::vector<Item> sub;
 };
 
@@ -396,6 +428,7 @@ struct Level {
     std::vector<Item>* src = nullptr;  // where this level lives in the model
     std::wstring rootText;      // top-level entry this level hangs off
     int hoisted = 0;            // leading items that are recent choices
+    bool icons = false;         // some item has an icon: all get the column
     float innerPx = 0.0f;       // where this level's labels start
     float rimPx = 0.0f;         // its outline radius
     float step = 0.0f;          // degrees between its items
@@ -421,10 +454,14 @@ struct Wheel {
     POINT center = {};       // screen px
     bool tiltArmed = false;  // tilt waits until the cursor is in the band
     RECT mon = {};           // the monitor the menu opened on
+    RECT work = {};          // and the part of it clear of the taskbar
     double extTop = 0.0;     // straight shapes: how far the menu reaches
     double extBottom = 0.0;  // above and below the centre line, px
     float scale = 1.0f;
-    int size = 0;            // window is size x size px
+    int size = 0;            // drawing space is size x size px, cursor centred
+    float dpiScale = 1.0f;   // the monitor's scale; `scale` adds the text size
+    int surfX0 = 0;          // the window shows columns surfX0..surfX0+surfW
+    int surfW = 0;           // of it (all of it for the wheel)
     float outerPx = 0.0f;    // current rim radius, px (fits this level)
     float tiltR = 0.0f;      // radius the dead band and tilt are measured on
     std::vector<float> bgRadii;
@@ -471,7 +508,8 @@ struct Wheel {
     HDC memDC = nullptr;
     HBITMAP dib = nullptr;
     HGDIOBJ oldBmp = nullptr;
-    int dibSize = 0;
+    int dibSize = 0;         // height of the surface
+    int dibW = 0;            // and its width
 
     // Direct2D / DirectWrite.
     ID2D1Factory* d2d = nullptr;
@@ -608,7 +646,19 @@ static bool RingVisible(size_t d) {
 static bool Straight() { return cfg.shape != 0; }
 
 // Height of a row in a straight menu.
-static float RowHeight() { return (cfg.pillHeight + 3.0f) * g.scale; }
+// Follows the Item spacing setting (12 is the default), but never so tight
+// that rows overlap.
+static float RowHeight() {
+    const float h = (cfg.pillHeight + 3.0f) * cfg.stepDeg / 12.0f;
+    return std::max(cfg.pillHeight + 1.0f, h) * g.scale;
+}
+
+// Width of the icon column, and of everything beside an item's text.
+static float IconCol(float s) { return 22 * s; }
+static float ExtraWidth(const Level& lvl, const Item& it, float s) {
+    return (it.sub.empty() ? 0 : 18 * s) + (it.radio ? 18 * s : 0) +
+           (lvl.icons ? IconCol(s) : 0);
+}
 
 // The list position sitting on the centre line of the active level.
 static double TopRef() {
@@ -650,7 +700,35 @@ static bool InsideWheel(POINT pt) {
 // Graphics resources
 // ---------------------------------------------------------------------------
 
+static std::unordered_map<const IconData*, ID2D1Bitmap*> g_iconBitmaps;
+
+static void ReleaseIconBitmaps() {
+    for (auto& entry : g_iconBitmaps)
+        if (entry.second) entry.second->Release();
+    g_iconBitmaps.clear();
+}
+
+// The Direct2D bitmap for an icon, made the first time it is drawn.
+static ID2D1Bitmap* IconBitmap(const IconData* icon) {
+    const auto found = g_iconBitmaps.find(icon);
+    if (found != g_iconBitmaps.end()) return found->second;
+    ID2D1Bitmap* bmp = nullptr;
+    D2D1_BITMAP_PROPERTIES bp = {};
+    bp.pixelFormat.format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    bp.pixelFormat.alphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
+    bp.dpiX = bp.dpiY = 96.0f;
+    D2D1_SIZE_U sz;
+    sz.width = UINT32(icon->w);
+    sz.height = UINT32(icon->h);
+    if (FAILED(g.rt->CreateBitmap(sz, icon->px.data(), UINT32(icon->w) * 4,
+                                  &bp, &bmp)))
+        bmp = nullptr;
+    g_iconBitmaps[icon] = bmp;  // a failure is remembered too
+    return bmp;
+}
+
 static void DiscardDeviceResources() {
+    ReleaseIconBitmaps();
     SafeRelease(g.bg);
     SafeRelease(g.brush);
     SafeRelease(g.rt);
@@ -658,7 +736,7 @@ static void DiscardDeviceResources() {
 }
 
 static bool EnsureSurface() {
-    if (g.dib && g.dibSize == g.size) return true;
+    if (g.dib && g.dibSize == g.size && g.dibW == g.surfW) return true;
     if (!g.memDC) g.memDC = CreateCompatibleDC(nullptr);
     if (!g.memDC) return false;
     if (g.dib) {
@@ -668,7 +746,7 @@ static bool EnsureSurface() {
     }
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-    bi.bmiHeader.biWidth = g.size;
+    bi.bmiHeader.biWidth = g.surfW;
     bi.bmiHeader.biHeight = -g.size;  // top-down
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
@@ -678,6 +756,7 @@ static bool EnsureSurface() {
     if (!g.dib) return false;
     g.oldBmp = SelectObject(g.memDC, g.dib);
     g.dibSize = g.size;
+    g.dibW = g.surfW;
     return true;
 }
 
@@ -857,13 +936,19 @@ static bool EnsureText() {
 
 static void MeasureLevel(Level& lvl) {
     const float s = g.scale;
-    if (lvl.widths.size() == lvl.items.size() && lvl.widthScale == s) return;
+    bool icons = false;
+    if (cfg.icons)
+        for (const Item& it : lvl.items)
+            if (it.icon) icons = true;
+    if (lvl.widths.size() == lvl.items.size() && lvl.widthScale == s &&
+        lvl.icons == icons)
+        return;
+    lvl.icons = icons;
     const float span = (cfg.textOuter - cfg.textInner) * s;
     lvl.widths.assign(lvl.items.size(), 0.0f);
     for (size_t i = 0; i < lvl.items.size(); i++) {
         const Item& it = lvl.items[i];
-        const float maxW = span - (it.sub.empty() ? 0 : 18 * s) -
-                           (it.radio ? 18 * s : 0);
+        const float maxW = span - ExtraWidth(lvl, it, s);
         float w = maxW;
         IDWriteTextLayout* layout = nullptr;
         if (SUCCEEDED(g.dw->CreateTextLayout(
@@ -911,9 +996,8 @@ static void LayoutLevel() {
             longest = 0.0f;
             for (size_t i = 0; i < lvl.items.size(); i++)
                 longest = std::max(
-                    longest, lvl.widths[i] +
-                                 (lvl.items[i].sub.empty() ? 0 : 18 * s) +
-                                 (lvl.items[i].radio ? 18 * s : 0));
+                    longest,
+                    lvl.widths[i] + ExtraWidth(lvl, lvl.items[i], s));
         }
         const float cap = inner + (cfg.outerRadius - cfg.textInner) * s;
         lvl.rimPx = std::min(
@@ -1009,11 +1093,32 @@ static float BubbleCentre(float c, float width) {
     return c - float(g.side) * (12 * g.scale + width * 0.5f);
 }
 
+// Which part of the drawing space the window needs. The wheel uses all of
+// it. A straight menu is a column beside the cursor, so it only needs a
+// strip: the rows on one side, and room for the typed-text and note boxes
+// on the other. That keeps a tall list from costing a surface as wide as
+// it is tall.
+static void UpdateSurface() {
+    g.surfX0 = 0;
+    g.surfW = g.size;
+    if (!Straight()) return;
+    const float c = g.size * 0.5f, s = g.scale;
+    const float rows = g.outerPx + 120 * s;  // the columns, and a dragged label
+    const float boxes = 440 * s;             // typed text, the last-choice note
+    const float left = g.side > 0 ? c - boxes : c - rows;
+    const float right = g.side > 0 ? c + rows : c + boxes;
+    const int a = std::clamp(int(std::floor(left)), 0, g.size);
+    const int b = std::clamp(int(std::ceil(right)), 0, g.size);
+    g.surfX0 = a;
+    g.surfW = std::max(1, b - a);
+}
+
 static void Render() {
     bool stale = g.stack.back().rimPx <= 0.0f;
     for (const Level& l : g.stack)
         if (l.widths.size() != l.items.size()) stale = true;
     if (stale) LayoutLevel();
+    UpdateSurface();
     if (!EnsureResources()) return;
 
     const float c = g.size * 0.5f;
@@ -1026,12 +1131,22 @@ static void Render() {
     const float chev = 18 * s;
     const D2D1_MATRIX_3X2_F identity = Identity();
 
-    RECT rc = {0, 0, g.size, g.size};
+    // Everything below is drawn in the size x size space with the cursor at
+    // its centre. The surface may be a narrower strip of that space, so
+    // every transform is shifted across by where the strip starts.
+    const float x0 = float(g.surfX0);
+    auto setT = [&](const D2D1_MATRIX_3X2_F& m) {
+        D2D1_MATRIX_3X2_F t = m;
+        t._31 -= x0;
+        g.rt->SetTransform(&t);
+    };
+
+    RECT rc = {0, 0, g.surfW, g.size};
     g.rt->BindDC(g.memDC, &rc);
     g.rt->BeginDraw();
     const D2D1_COLOR_F clear = Color(0, 0.0f);
     g.rt->Clear(&clear);
-    g.rt->SetTransform(&identity);
+    setT(identity);
 
     const int shape = cfg.shape;  // 0 wheel, 1 list, 2 sliding list
     const float rowH = RowHeight();
@@ -1102,7 +1217,7 @@ static void Render() {
         // The list is a solid box with the rows inside it.
         if (shape == 1) {
             const int rows = n + (dragging ? 1 : 0);
-            g.rt->SetTransform(&identity);
+            setT(identity);
             D2D1_ROUNDED_RECT panel;
             panel.rect = SpanRect(c, colL, colR, 0);
             panel.rect.top = c + float(0.0 - ref) * rowH - rowH * 0.5f - 4 * s;
@@ -1133,7 +1248,7 @@ static void Render() {
                 const D2D1_MATRIX_3X2_F m = slotAt(pos - 0.5, &ta);
                 ta *= dim;
                 if (ta > 0.01f) {
-                    g.rt->SetTransform(&m);
+                    setT(m);
                     D2D1_POINT_2F a, b;
                     a.y = b.y = c;
                     if (shape == 0) {
@@ -1159,10 +1274,13 @@ static void Render() {
             const D2D1_MATRIX_3X2_F m = slotAt(pos, &a);
             a *= dim;
             if (a <= 0.01f) return;
-            g.rt->SetTransform(&m);
+            setT(m);
             const bool hasSub = !it.sub.empty();
             const float w = widths[size_t(idx)];
-            const float chk = it.radio ? chev : 0;  // check-mark column
+            // In order from the hub: icon, check mark, text, submenu arrow.
+            const float ico = lvl.icons ? IconCol(s) : 0;
+            const float chk = it.radio ? chev : 0;
+            const float lead = ico + chk;
 
             // The sliding list keeps the wheel's fading outline, as a
             // straight edge on each side of the rows.
@@ -1188,7 +1306,7 @@ static void Render() {
                               ? SpanRect(c, colL + 4 * s, colR - 4 * s,
                                          rowH * 0.5f - 1 * s)
                               : SpanRect(c, r0 - pad,
-                                         r0 + chk + w + (hasSub ? chev : 0) +
+                                         r0 + lead + w + (hasSub ? chev : 0) +
                                              pad,
                                          pillHalf);
                 rr.radiusX = rr.radiusY = 5 * s;
@@ -1204,20 +1322,30 @@ static void Render() {
                 Color(selected ? cfg.selTextColor : cfg.textColor);
             g.brush->SetColor(&col);
             g.brush->SetOpacity(a * (it.disabled ? 0.4f : 1.0f));
+            if (ico > 0 && it.icon) {
+                if (ID2D1Bitmap* bmp = IconBitmap(it.icon.get())) {
+                    const D2D1_RECT_F ir =
+                        SpanRect(c, r0 + 1 * s, r0 + 17 * s, 8 * s);
+                    g.rt->DrawBitmap(bmp, &ir, a * (it.disabled ? 0.4f : 1.0f),
+                                     D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                                     nullptr);
+                }
+            }
             if (it.checked) {
-                const D2D1_RECT_F kr = SpanRect(c, r0, r0 + chk, halfH);
+                const D2D1_RECT_F kr =
+                    SpanRect(c, r0 + ico, r0 + ico + chk, halfH);
                 g.rt->DrawText(L"\x2713", 1, labelFmt, &kr, g.brush,
                                D2D1_DRAW_TEXT_OPTIONS_NONE,
                                DWRITE_MEASURING_MODE_NATURAL);
             }
             const D2D1_RECT_F tr =
-                SpanRect(c, r0 + chk, r1 - (hasSub ? chev : 0), halfH);
+                SpanRect(c, r0 + lead, r1 - (hasSub ? chev : 0), halfH);
             g.rt->DrawText(it.text.c_str(), UINT32(it.text.size()), labelFmt,
                            &tr, g.brush, D2D1_DRAW_TEXT_OPTIONS_CLIP,
                            DWRITE_MEASURING_MODE_NATURAL);
             if (hasSub) {
                 const D2D1_RECT_F cr =
-                    SpanRect(c, r0 + chk + w, r0 + chk + w + chev, halfH);
+                    SpanRect(c, r0 + lead + w, r0 + lead + w + chev, halfH);
                 g.rt->DrawText(chevGlyph, 1, chevFmt, &cr, g.brush,
                                D2D1_DRAW_TEXT_OPTIONS_NONE,
                                DWRITE_MEASURING_MODE_NATURAL);
@@ -1248,7 +1376,7 @@ static void Render() {
             float a = 0.0f;
             const D2D1_MATRIX_3X2_F m = slotAt(g.gapPos, &a);
             if (a > 0.01f) {
-                g.rt->SetTransform(&m);
+                setT(m);
                 D2D1_ROUNDED_RECT rr;
                 rr.rect = shape == 1
                               ? SpanRect(c, colL + 4 * s, colR - 4 * s,
@@ -1278,7 +1406,7 @@ static void Render() {
 
     if (g.dragging) {
         // The carried item rides on the cursor.
-        g.rt->SetTransform(&identity);
+        setT(identity);
         const float px = float(g.lastCursor.x - g.center.x) + c;
         const float py = float(g.lastCursor.y - g.center.y) + c;
         D2D1_ROUNDED_RECT rr;
@@ -1304,7 +1432,7 @@ static void Render() {
     // The note of the last choice, greyed, in the middle of the wheel just
     // below the centre line. Top level only.
     if (cfg.lastNote == 3 && g.stack.size() == 1 && !g.lastNote.empty()) {
-        g.rt->SetTransform(&identity);
+        setT(identity);
         const float maxW = cfg.hubRadius * s * 1.7f;
         float tw = maxW;
         IDWriteTextLayout* layout = nullptr;
@@ -1338,7 +1466,7 @@ static void Render() {
 
     // What has been typed so far, shown just above the cursor.
     if (!g.typed.empty()) {
-        g.rt->SetTransform(&identity);
+        setT(identity);
         float tw = 40 * s;
         IDWriteTextLayout* layout = nullptr;
         if (SUCCEEDED(g.dw->CreateTextLayout(
@@ -1372,7 +1500,7 @@ static void Render() {
                        DWRITE_MEASURING_MODE_NATURAL);
     }
 
-    g.rt->SetTransform(&identity);
+    setT(identity);
     const HRESULT hr = g.rt->EndDraw(nullptr, nullptr);
     if (hr == HRESULT(D2DERR_RECREATE_TARGET)) {
         DiscardDeviceResources();
@@ -1380,8 +1508,9 @@ static void Render() {
         return;
     }
 
-    POINT dst = {g.center.x - g.size / 2, g.center.y - g.size / 2};
-    SIZE sz = {g.size, g.size};
+    POINT dst = {g.center.x - g.size / 2 + g.surfX0,
+                 g.center.y - g.size / 2};
+    SIZE sz = {g.surfW, g.size};
     POINT src = {0, 0};
     BLENDFUNCTION bf = {};
     bf.BlendOp = AC_SRC_OVER;
@@ -1573,7 +1702,7 @@ static Level BuildRootLevel() {
             if (cfg.lastNote == 1) {
                 info.hoisted = true;  // sits with any recent choices on top
                 lvl.items.insert(lvl.items.begin(), info);
-                if (lvl.hoisted > 0) lvl.hoisted++;
+                lvl.hoisted++;  // also gives it a separator underneath
             } else {
                 info.groupStart = true;
                 lvl.items.push_back(info);
@@ -1656,7 +1785,8 @@ struct Choice {
 };
 
 struct Setting {
-    const wchar_t* name;
+    const wchar_t* name;  // shown in the menu; free to change
+    const wchar_t* key;   // where a choice is stored; never changes
     float (*get)();
     void (*set)(float);
     std::vector<Choice> choices;
@@ -1664,89 +1794,94 @@ struct Setting {
 
 static const std::vector<Setting>& Settings() {
     static const std::vector<Setting> v = {
-        {L"Shape",
+        {L"Shape", L"opt_Shape",
          [] { return float(cfg.shape); },
          [](float x) { cfg.shape = int(x); },
          {{L"Wheel", 0}, {L"List", 1}, {L"Sliding list", 2}}},
-        {L"Opens toward",
+        {L"Opens toward", L"opt_Openstoward",
          [] { return cfg.preferLeft ? 1.0f : 0.0f; },
          [](float x) { cfg.preferLeft = x > 0.5f; },
          {{L"Right", 0}, {L"Left", 1}}},
-        {L"Opens on",
+        {L"Opens on", L"opt_Openson",
          [] { return float(cfg.preselect); },
          [](float x) { cfg.preselect = int(x); },
          {{L"First item", 0}, {L"Last choice", 1}, {L"Last, or Paste", 2}}},
-        {L"Recent on top",
+        {L"Recent on top", L"opt_Recentontop",
          [] { return float(cfg.mruCount); },
          [](float x) { cfg.mruCount = int(x); },
          {{L"Off", 0}, {L"Last 3", 3}, {L"Last 5", 5}}},
-        {L"Tilt to spin",
+        {L"Tilt to spin", L"opt_Tilttospin",
          [] { return cfg.tilt ? 1.0f : 0.0f; },
          [](float x) { cfg.tilt = x > 0.5f; },
          {{L"On", 1}, {L"Off", 0}}},
-        {L"Tilt speed",
+        {L"Tilt speed", L"opt_Tiltspeed",
          [] { return cfg.maxSpeed; },
          [](float x) { cfg.maxSpeed = x; },
          {{L"Slow", 10}, {L"Normal", 18}, {L"Fast", 26}, {L"Very fast", 36}}},
-        {L"Tilt response",
+        {L"Tilt response", L"opt_Tiltresponse",
          [] { return cfg.expo; },
          [](float x) { cfg.expo = x; },
          {{L"Linear", 1.0f}, {L"Gentle", 1.4f}, {L"Curved", 2.0f},
           {L"Steep", 3.0f}}},
-        {L"Dead band",
+        {L"Dead band", L"opt_Deadband",
          [] { return cfg.deadBandDeg; },
          [](float x) { cfg.deadBandDeg = x; },
          {{L"Narrow", 5.0f}, {L"Normal", 7.5f}, {L"Wide", 11.0f}}},
-        {L"Item spacing",
+        {L"Item spacing", L"opt_Itemspacing",
          [] { return cfg.stepDeg; },
          [](float x) { cfg.stepDeg = x; },
          {{L"Tight", 10}, {L"Normal", 12}, {L"Loose", 15}}},
-        {L"Wrap long lists",
+        {L"Wrap long lists", L"opt_Wraplonglists",
          [] { return cfg.wrap ? 1.0f : 0.0f; },
          [](float x) { cfg.wrap = x > 0.5f; },
          {{L"Off", 0}, {L"On", 1}}},
-        {L"Guide lines",
+        {L"Guide lines", L"opt_Guidelines",
          [] { return cfg.guides ? 1.0f : 0.0f; },
          [](float x) { cfg.guides = x > 0.5f; },
          {{L"Off", 0}, {L"On", 1}}},
-        {L"Fade out after",
+        {L"Fade out after", L"opt_Fadeoutafter",
          [] { return cfg.idleTimeoutSec; },
          [](float x) { cfg.idleTimeoutSec = x; },
          {{L"10 seconds", 10}, {L"30 seconds", 30}, {L"1 minute", 60},
           {L"2 minutes", 120}}},
-        {L"Theme",
+        {L"Theme", L"opt_Theme",
          [] { return float(cfg.theme); },
          [](float x) { cfg.theme = int(x); },
          {{L"Dark", 0}, {L"Light", 1}, {L"Match Windows", 2}}},
-        {L"Outline",
+        {L"Outline", L"opt_Outline",
          [] { return cfg.accentOutline ? 1.0f : 0.0f; },
          [](float x) { cfg.accentOutline = x > 0.5f; },
          {{L"Plain", 0}, {L"Windows accent", 1}}},
-        {L"Submenus",
+        {L"Submenus", L"opt_Submenus",
          [] { return float(cfg.menuMode); },
          [](float x) { cfg.menuMode = int(x); },
          {{L"Replace the wheel", 0}, {L"Stack outward", 1},
           {L"Alternate", 2}}},
-        {L"Empty click",
+        {L"Empty click", L"opt_Emptyclick",
          [] { return float(cfg.emptyClick); },
          [](float x) { cfg.emptyClick = int(x); },
          {{L"Chooses", 0}, {L"Does nothing", 1}, {L"Closes the menu", 2},
           {L"Goes back", 3}}},
-        {L"Last choice note",
+        {L"Last choice note", L"opt_Lastchoicenote",
          [] { return float(cfg.lastNote); },
          [](float x) { cfg.lastNote = int(x); },
          {{L"Off", 0}, {L"Top of the list", 1}, {L"Bottom of the list", 2},
           {L"Centre", 3}}},
+        {L"Text size", L"opt_Textsize",
+         [] { return cfg.textScale * 15.0f; },
+         [](float x) { cfg.textScale = x / 15.0f; },
+         {{L"Small", 13}, {L"Normal", 15}, {L"Large", 18},
+          {L"Extra large", 22}}},
+        {L"Icons", L"opt_Icons",
+         [] { return cfg.icons ? 1.0f : 0.0f; },
+         [](float x) { cfg.icons = x > 0.5f; },
+         {{L"On", 1}, {L"Off", 0}}},
     };
     return v;
 }
 
-// Storage key for a choice made in "Menu options".
-static std::wstring OverrideKey(const Setting& st) {
-    std::wstring key = L"opt_";
-    for (const wchar_t* p = st.name; *p; p++)
-        if (std::iswalnum(*p)) key += *p;
-    return key;
+static bool IsSetting(const Setting& st, const wchar_t* key) {
+    return std::wcscmp(st.key, key) == 0;
 }
 
 // The whole options subtree, reflecting cfg as it stands right now.
@@ -1798,7 +1933,8 @@ static void ApplyOption(int id) {
     const size_t c = size_t((id - ID_OPT_BASE) % 32);
     if (k >= all.size() || c >= all[k].choices.size()) return;
     all[k].set(all[k].choices[c].value);
-    if (std::wcscmp(all[k].name, L"Opens toward") == 0)
+    g.scale = g.dpiScale * cfg.textScale;  // a new text size shows at once
+    if (IsSetting(all[k], L"opt_Openstoward"))
         g.side = cfg.preferLeft ? -1 : 1;  // show a side change now
     g.forceRender = true;
     ApplyTheme();
@@ -1823,9 +1959,13 @@ static void ApplyOption(int id) {
         choices.widths.clear();
         LayoutLevel();
     }
-    ResetListViews();  // in case the shape or the submenu mode changed
+    // Only a new shape or submenu mode moves the lists.
+    if (IsSetting(all[k], L"opt_Shape") ||
+        IsSetting(all[k], L"opt_Submenus") ||
+        IsSetting(all[k], L"opt_Textsize"))
+        ResetListViews();
     // Remember it; see LoadConfig for how this meets the mod's settings.
-    Wh_SetIntValue(OverrideKey(all[k]).c_str(),
+    Wh_SetIntValue(all[k].key,
                    int(std::lround(all[k].choices[c].value * 100.0f)));
 }
 
@@ -1877,6 +2017,55 @@ static bool IsHidden(const std::wstring& text) {
     return false;
 }
 
+// Copies an item's bitmap out of the menu. Menus that draw their icon
+// themselves (HBMMENU_CALLBACK) and the system glyphs have no bitmap to copy.
+static std::shared_ptr<const IconData> ReadIcon(HBITMAP hbmp) {
+    const INT_PTR v = INT_PTR(hbmp);
+    if (v >= -1 && v <= 11) return nullptr;  // null or an HBMMENU_* constant
+    BITMAP bm = {};
+    if (!GetObjectW(hbmp, sizeof(bm), &bm) || bm.bmWidth <= 0 ||
+        bm.bmHeight <= 0 || bm.bmWidth > 256 || bm.bmHeight > 256)
+        return nullptr;
+    auto data = std::make_shared<IconData>();
+    data->w = bm.bmWidth;
+    data->h = bm.bmHeight;
+    data->px.resize(size_t(data->w) * size_t(data->h));
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = data->w;
+    bi.bmiHeader.biHeight = -data->h;  // top-down
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    HDC dc = GetDC(nullptr);
+    const int got = GetDIBits(dc, hbmp, 0, UINT(data->h), data->px.data(), &bi,
+                              DIB_RGB_COLORS);
+    ReleaseDC(nullptr, dc);
+    if (got != data->h) return nullptr;
+
+    // Icons with transparency are premultiplied ARGB. One with no alpha at
+    // all is an old-style opaque bitmap.
+    bool anyAlpha = false;
+    for (uint32_t p : data->px)
+        if (p >> 24) {
+            anyAlpha = true;
+            break;
+        }
+    for (uint32_t& p : data->px) {
+        if (!anyAlpha) {
+            p |= 0xFF000000u;
+            continue;
+        }
+        // Keep every channel within its alpha, as premultiplied needs.
+        const uint32_t a = p >> 24;
+        const uint32_t r = std::min((p >> 16) & 0xFF, a);
+        const uint32_t gr = std::min((p >> 8) & 0xFF, a);
+        const uint32_t b = std::min(p & 0xFF, a);
+        p = (a << 24) | (r << 16) | (gr << 8) | b;
+    }
+    return data;
+}
+
 // Set by ReadMenu when an item had no readable text.
 static bool g_sawUnreadable = false;
 
@@ -1893,7 +2082,7 @@ static std::vector<Item> ReadMenu(HMENU hMenu) {
         MENUITEMINFOW mii = {};
         mii.cbSize = sizeof(mii);
         mii.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU |
-                    MIIM_STRING;
+                    MIIM_STRING | MIIM_BITMAP;
         mii.dwTypeData = buf;
         mii.cch = 511;
         if (!GetMenuItemInfoW(hMenu, UINT(pos), TRUE, &mii)) continue;
@@ -1913,6 +2102,7 @@ static std::vector<Item> ReadMenu(HMENU hMenu) {
         if (IsHidden(it.text)) continue;
         it.id = ID_REAL;
         it.cmd = mii.wID;
+        it.icon = ReadIcon(mii.hbmpItem);
         it.hOwner = hMenu;
         it.pos = UINT(pos);
         it.disabled = (mii.fState & (MFS_DISABLED | MFS_GRAYED)) != 0;
@@ -2015,15 +2205,14 @@ static void Touch() {
     if (g.closing && g.closeCancelable) g.closing = false;
 }
 
-// Fractional list position under the cursor's angle.
-static void UpdateExtent();
-
+// Fractional list position under the cursor: by its angle in the wheel, by
+// its height in a straight menu.
 static double CursorSlot(POINT pt) {
     const double dx = double(g.side) * (pt.x - g.center.x);
     const double dy = double(pt.y - g.center.y);
+    if (Straight()) return TopRef() + dy / RowHeight();
     const double phi =
         std::clamp(std::atan2(dy, std::max(dx, 1.0)) * 180.0 / kPi, -88.0, 88.0);
-    if (Straight()) return TopRef() + dy / RowHeight();
     return g.rot + phi / TopStep();
 }
 
@@ -2055,14 +2244,15 @@ static void UpdateExtent() {
 
 // Regular list: choose the row on the centre line so that `keep` (the row
 // the keyboard and scroll wheel are on) is on the screen, and the whole list
-// is too whenever it fits.
+// is too whenever it fits. "The screen" is the work area, so the list is
+// never tucked behind the taskbar.
 static void FitListView(Level& lvl, double keep, int rows) {
     const double rowH = RowHeight();
     const double margin = 8.0 * g.scale + rowH * 0.5;
     const double above = std::max(
-        0.0, std::floor((double(g.center.y - g.mon.top) - margin) / rowH));
+        0.0, std::floor((double(g.center.y - g.work.top) - margin) / rowH));
     const double below = std::max(
-        0.0, std::floor((double(g.mon.bottom - g.center.y) - margin) / rowH));
+        0.0, std::floor((double(g.work.bottom - g.center.y) - margin) / rowH));
     double w = lvl.viewWant;
     w = std::clamp(w, keep - below, keep + above);
     if (double(rows - 1) <= above + below)
@@ -2095,8 +2285,7 @@ static int HitTestLabel(POINT pt) {
                 cfg.pillHeight * sc * 0.5 + 2.0 * sc)
                 return -1;
             hi = lvl.innerPx + lvl.widths[size_t(k)] +
-                 (it.sub.empty() ? 0.0 : 18.0 * sc) +
-                 (it.radio ? 18.0 * sc : 0.0) + pad;
+                 ExtraWidth(lvl, it, float(sc)) + pad;
         }
         return (dx >= lo && dx <= hi) ? int(k) : -1;
     }
@@ -2109,9 +2298,7 @@ static int HitTestLabel(POINT pt) {
         std::fabs(q - double(k)) * TopStep() * kPi / 180.0 * r;
     if (lateral > cfg.pillHeight * s * 0.5 + 2.0 * s) return -1;
     const Item& it = lvl.items[size_t(k)];
-    const double w = lvl.widths[size_t(k)] +
-                     (it.sub.empty() ? 0.0 : 18.0 * s) +
-                     (it.radio ? 18.0 * s : 0.0);
+    const double w = lvl.widths[size_t(k)] + ExtraWidth(lvl, it, float(s));
     const double r0 = lvl.innerPx, pad = cfg.pillPad * s;
     if (r < r0 - pad || r > r0 + w + pad) return -1;
     return int(k);
@@ -2204,6 +2391,27 @@ static void ClampPosition() {
     }
 }
 
+// The last-choice note is not somewhere to stop.
+static bool IsNote(int idx) {
+    const std::vector<Item>& items = g.stack.back().items;
+    return idx >= 0 && idx < int(items.size()) &&
+           items[size_t(idx)].id == ID_INFO;
+}
+
+// After a step in direction `dir`: if it landed on the note, carry on past
+// it, or stay where we were if the note is the end of the list.
+static void AvoidNote(int dir) {
+    const int n = ItemCount();
+    if (n < 2 || !IsNote(Mod(std::llround(g.target), n))) return;
+    const double landed = g.target;
+    g.target = landed + dir;
+    ClampPosition();
+    if (IsNote(Mod(std::llround(g.target), n))) {
+        g.target = landed - dir;
+        ClampPosition();
+    }
+}
+
 static void StepBy(int n) {
     if (!g.open) return;
     Touch();
@@ -2212,6 +2420,7 @@ static void StepBy(int n) {
     GetCursorPos(&g.holdPos);
     g.target = std::round(g.target) + n;
     ClampPosition();
+    AvoidNote(n > 0 ? 1 : -1);
 }
 
 // Moves the highlight straight to an item; like StepBy, this parks tilt.
@@ -2232,13 +2441,18 @@ static int CurrentIndex() {
 static void KeyStep(int dir) {
     if (!g.open || g.dragging) return;
     const int n = ItemCount();
-    JumpTo(Mod(CurrentIndex() + dir, n));
+    int i = Mod(CurrentIndex() + dir, n);
+    if (IsNote(i) && n > 1) i = Mod(i + dir, n);
+    JumpTo(i);
 }
 
 // Left / Right (and Home / End): first or last item of the list.
 static void KeyJumpEnd(bool last) {
     if (!g.open) return;
-    JumpTo(last ? ItemCount() - 1 : 0);
+    const int n = ItemCount();
+    int i = last ? n - 1 : 0;
+    if (IsNote(i) && n > 1) i += last ? -1 : 1;
+    JumpTo(i);
 }
 
 static bool MatchAt(const std::wstring& text, size_t at,
@@ -2338,7 +2552,8 @@ static void OpenWheel(POINT pt) {
     if (FAILED(GetDpiForMonitor(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST),
                                 MDT_EFFECTIVE_DPI, &dpi, &dpiY)))
         dpi = g.owner ? GetDpiForWindow(g.owner) : 0;
-    g.scale = float(dpi ? dpi : 96) / 96.0f;
+    g.dpiScale = float(dpi ? dpi : 96) / 96.0f;
+    g.scale = g.dpiScale * cfg.textScale;
     g.forceRender = true;
     ApplyTheme();
     g.center = pt;
@@ -2347,6 +2562,7 @@ static void OpenWheel(POINT pt) {
     const bool haveMonitor = GetMonitorInfoW(
         MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi) != 0;
     g.mon = haveMonitor ? mi.rcMonitor : RECT{};
+    g.work = haveMonitor ? mi.rcWork : RECT{};
     g.lastNote = LastNote();
     g.tiltArmed = false;  // Tick arms it once the cursor is in the band
     g.pressed = false;
@@ -2381,6 +2597,19 @@ static void OpenWheel(POINT pt) {
         // screen by choosing which row sits beside it.)
         if (!Straight() && top <= bottom)
             g.center.y = std::clamp(int(pt.y), top, bottom);
+
+        // The sliding list shows a fixed run of rows either side of its
+        // highlight line, so near the top or bottom it moves away from the
+        // edge until most of them are on screen. As with the wheel, the
+        // rows at the far end are the faded ones, and tilt waits for the
+        // cursor to reach the line.
+        if (cfg.shape == 2) {
+            const int run = int(90.0f / cfg.stepDeg * RowHeight() *
+                                cfg.slideEdgeKeep);
+            const int t = mi.rcWork.top + run;
+            const int b = mi.rcWork.bottom - run;
+            if (t <= b) g.center.y = std::clamp(int(pt.y), t, b);
+        }
     }
 
     g.rot = g.target = double(PreselectIndex(g.stack.back().items));
@@ -2495,8 +2724,13 @@ static void OnLeftUp() {
             ActivateIndex(target);
         else if (cfg.emptyClick == 2)
             CloseWheel();
-        else if (cfg.emptyClick == 3)
-            GoBack();  // out of a submenu; nothing to do at the top level
+        else if (cfg.emptyClick == 3) {
+            // Out of a submenu, or out of the menu when already at the top.
+            if (g.stack.size() < 2)
+                CloseWheel();
+            else
+                GoBack();
+        }
     }
     g.pressed = false;
 }
@@ -2939,6 +3173,9 @@ static void LoadConfig() {
     cfg.hasLabelColor = ParseColor(StrSetting(L"labelColor"), &cfg.userLabel);
     cfg.hasHighlight =
         ParseColor(StrSetting(L"highlightColor"), &cfg.userHighlight);
+    cfg.textScale =
+        float(std::clamp(Wh_GetIntSetting(L"textSize"), 9, 30)) / 15.0f;
+    cfg.icons = Wh_GetIntSetting(L"icons") != 0;
     const std::wstring shape = StrSetting(L"shape");
     cfg.shape = shape == L"list" ? 1 : shape == L"slide" ? 2 : 0;
     const std::wstring showLast = StrSetting(L"showLast");
@@ -2970,7 +3207,7 @@ static void LoadConfig() {
 
     const bool drop = g_dropOverrides.exchange(false);
     for (const Setting& st : Settings()) {
-        const std::wstring key = OverrideKey(st);
+        const std::wstring key = st.key;
         if (drop) {
             Wh_DeleteValue(key.c_str());
             continue;
@@ -3015,6 +3252,7 @@ static void ReleaseGraphics() {
         DeleteObject(g.dib);
         g.dib = nullptr;
         g.dibSize = 0;
+        g.dibW = 0;
     }
     if (g.memDC) {
         DeleteDC(g.memDC);
@@ -3219,6 +3457,9 @@ static bool RunWheel(HMENU hMenu, UINT flags, int x, int y, HWND owner,
     result->cmd = g.resCmd;
     result->menu = g.resMenu;
     result->pos = g.resPos;
+    // Icon bitmaps are looked up by the items' icon data, which goes away
+    // with the menu model, so they go first.
+    ReleaseIconBitmaps();
     g.stack.clear();
     g_menu.clear();
     // On unload, let go of everything here, on the thread that was using it.
@@ -3248,7 +3489,8 @@ static bool ShouldTake(HMENU hMenu, HWND hWnd) {
 
 // Turns the wheel's outcome into what TrackPopupMenu would have returned and
 // sent. Returns false when the real menu should be shown instead.
-static bool Deliver(const WheelResult& r, UINT flags, HWND hWnd, BOOL* ret) {
+static bool Deliver(const WheelResult& r, HMENU tracked, UINT flags, HWND hWnd,
+                    BOOL* ret) {
     if (r.kind == R_NATIVE) return false;
     if (r.kind == R_COMMAND) {
         if (flags & TPM_RETURNCMD) {
@@ -3259,7 +3501,9 @@ static bool Deliver(const WheelResult& r, UINT flags, HWND hWnd, BOOL* ret) {
             MENUINFO mi = {};
             mi.cbSize = sizeof(mi);
             mi.fMask = MIM_STYLE;
-            if (GetMenuInfo(r.menu, &mi) && (mi.dwStyle & MNS_NOTIFYBYPOS))
+            // A header style: Windows reads it from the menu passed to
+            // TrackPopupMenu, not from the submenu the item sits in.
+            if (GetMenuInfo(tracked, &mi) && (mi.dwStyle & MNS_NOTIFYBYPOS))
                 PostMessageW(hWnd, WM_MENUCOMMAND, r.pos, LPARAM(r.menu));
             else
                 PostMessageW(hWnd, WM_COMMAND, MAKEWPARAM(r.cmd, 0), 0);
@@ -3278,7 +3522,7 @@ BOOL WINAPI TrackPopupMenuEx_Hook(HMENU hMenu, UINT uFlags, int x, int y,
         WheelResult r;
         BOOL ret = FALSE;
         if (RunWheel(hMenu, uFlags, x, y, hWnd, &r) &&
-            Deliver(r, uFlags, hWnd, &ret))
+            Deliver(r, hMenu, uFlags, hWnd, &ret))
             return ret;
     }
     t_passThrough++;
@@ -3295,7 +3539,7 @@ BOOL WINAPI TrackPopupMenu_Hook(HMENU hMenu, UINT uFlags, int x, int y,
         WheelResult r;
         BOOL ret = FALSE;
         if (RunWheel(hMenu, uFlags, x, y, hWnd, &r) &&
-            Deliver(r, uFlags, hWnd, &ret))
+            Deliver(r, hMenu, uFlags, hWnd, &ret))
             return ret;
     }
     t_passThrough++;
@@ -3305,8 +3549,37 @@ BOOL WINAPI TrackPopupMenu_Hook(HMENU hMenu, UINT uFlags, int x, int y,
     return ret;
 }
 
+// The wheel can only replace the classic menu. On Windows 11 the modern
+// menu comes first unless it is disabled, by the catalog's classic-menu
+// mod or by the registry tweak below; this only reports what it finds.
+void NoteClassicMenuState() {
+    static const wchar_t* const kKeys[] = {
+        L"Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}"
+        L"\\InprocServer32",
+        L"Software\\Classes\\CLSID\\{51668040-5e31-4023-bbe3-149163bd80f1}"
+        L"\\InprocServer32",
+    };
+    int present = 0;
+    for (const wchar_t* key : kKeys) {
+        HKEY h = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, key, 0, KEY_READ, &h) ==
+            ERROR_SUCCESS) {
+            RegCloseKey(h);
+            present++;
+        }
+    }
+    if (present == 0) {
+        Wh_Log(L"Classic-menu registry keys not found. If the modern menu "
+               L"appears first, see the Windows 11 section of the readme.");
+    } else if (present == 1) {
+        Wh_Log(L"Only one of the two classic-menu registry keys is present; "
+               L"since the November 2026 update both are needed.");
+    }
+}
+
 BOOL Wh_ModInit() {
     Wh_Log(L"Init");
+    NoteClassicMenuState();
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(&WheelProc), &g_inst);
