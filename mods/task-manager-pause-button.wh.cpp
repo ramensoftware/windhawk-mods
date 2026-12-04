@@ -2,7 +2,7 @@
 // @id              task-manager-pause-button
 // @name            Task Manager Pause Button
 // @description     Add a native Pause/Resume button to Processes and Details in Windows 11 Task Manager.
-// @version         1.1.1
+// @version         1.1.2
 // @author          Luiz Bizzio
 // @github          https://github.com/luizbizzio
 // @homepage        https://github.com/luizbizzio/task-manager-pause-button
@@ -31,6 +31,20 @@ Windows 11 Task Manager on the Processes and Details pages.
 The button controls Task Manager's refresh hold on Processes and Details.
 The mod does not suspend apps, stop Windows processes, or change the
 Real time update speed setting.
+
+## Compatibility and limitations
+
+- The mod uses direct refresh control when the required Task Manager symbol
+  is available. If it is unavailable or cannot be hooked, the mod automatically
+  uses Task Manager's Ctrl-key refresh hold, as in v1.1.0.
+- In this fallback mode, the list may resume updating when Task Manager loses
+  focus even while the button says Resume. Some Ctrl-based actions in Task
+  Manager may also behave differently while paused. Other apps are unaffected.
+- Pause is cleared when you switch to a page other than Processes or Details.
+- The Pause and Resume labels are in English. If the button does not appear,
+  close and reopen Task Manager with the mod enabled.
+- Private Task Manager symbols may change with Windows updates. Enable Windhawk
+  logging to see which refresh method was selected or why initialization failed.
 
 ## Source and feedback
 
@@ -84,12 +98,74 @@ std::atomic<unsigned> g_insertions{0};
 using IsUpdateEnabled_t = bool (__cdecl *)(void* self);
 IsUpdateEnabled_t g_isUpdateEnabledOriginal{};
 
+// Direct refresh gate used by Task Manager on compatible builds.
 bool __cdecl IsUpdateEnabled_Hook(void* self) {
     if (g_paused.load(std::memory_order_relaxed) &&
         !g_stopping.load(std::memory_order_acquire)) {
         return false;
     }
     return g_isUpdateEnabledOriginal(self);
+}
+
+// Legacy refresh hold from v1.1.0, used only if direct refresh is unavailable.
+uintptr_t g_taskBegin{};
+uintptr_t g_taskEnd{};
+
+using GetKeyState_t = decltype(&GetKeyState);
+GetKeyState_t g_getKeyOriginal{};
+
+bool IsCtrl(int vk) noexcept {
+    return vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL;
+}
+
+bool CalledByTaskManager(uintptr_t returnAddress) noexcept {
+    return returnAddress >= g_taskBegin && returnAddress < g_taskEnd;
+}
+
+SHORT WINAPI GetKeyState_Hook(int vk) {
+    SHORT value = g_getKeyOriginal(vk);
+    if (g_paused.load(std::memory_order_relaxed) &&
+        !g_stopping.load(std::memory_order_acquire) && IsCtrl(vk) &&
+        CalledByTaskManager(reinterpret_cast<uintptr_t>(__builtin_return_address(0)))) {
+        value = static_cast<SHORT>(value | 0x8000);
+    }
+    return value;
+}
+
+bool FindTaskManagerRange() {
+    auto* start = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+    if (!start) return false;
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(start);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(start + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+    g_taskBegin = reinterpret_cast<uintptr_t>(start);
+    g_taskEnd = g_taskBegin + nt->OptionalHeader.SizeOfImage;
+    return g_taskBegin < g_taskEnd;
+}
+
+// Only one refresh mechanism is installed per successful initialization.
+// A missing optional symbol must not stop navigation or button insertion.
+bool InitializePauseBackend(IsUpdateEnabled_t updateEnabled) {
+    if (updateEnabled && WindhawkUtils::SetFunctionHook(
+            updateEnabled, IsUpdateEnabled_Hook, &g_isUpdateEnabledOriginal)) {
+        Wh_Log(L"Pause backend: direct refresh (TmTraceControl::IsUpdateEnabled)");
+        return true;
+    }
+
+    Wh_Log(L"Direct refresh unavailable (symbol=%s); trying Ctrl-key fallback",
+           updateEnabled ? L"found, hook failed" : L"missing");
+    if (!FindTaskManagerRange()) {
+        Wh_Log(L"Ctrl-key fallback unavailable: Taskmgr.exe image range not found");
+        return false;
+    }
+    if (!WindhawkUtils::SetFunctionHook(
+            GetKeyState, GetKeyState_Hook, &g_getKeyOriginal)) {
+        Wh_Log(L"Ctrl-key fallback unavailable: GetKeyState hook failed");
+        return false;
+    }
+    Wh_Log(L"Pause backend: Ctrl-key fallback (GetKeyState); focus and shortcut limitations apply");
+    return true;
 }
 
 struct BarEntry {
@@ -1248,15 +1324,16 @@ BOOL Wh_ModInit() {
     HMODULE host = GetModuleHandleW(nullptr);
     if (!host) return FALSE;
 
-    // Resolve the navigation symbols before hooking them. The linker may
-    // fold identical C++/WinRT produce<> bodies into the same function.
+    // Resolve all symbols in one pass. The refresh gate is optional, and
+    // identical C++/WinRT navigation bodies may share an address.
+    IsUpdateEnabled_t updateEnabled{};
     PageNavigation_t processesTo{};
     PageNavigation_t detailsTo{};
     PageNavigation_t processesFrom{};
     PageNavigation_t detailsFrom{};
     WindhawkUtils::SYMBOL_HOOK taskmgrExeHooks[] = {
         {{L"public: bool __cdecl TmTraceControl::IsUpdateEnabled(void)"},
-         &g_isUpdateEnabledOriginal, IsUpdateEnabled_Hook},
+         &updateEnabled, nullptr, true},
         {{L"public: virtual int __cdecl winrt::impl::produce<struct winrt::TaskManagerApp::implementation::ProcessesPage,struct winrt::Windows::UI::Xaml::Controls::IPageOverrides>::OnNavigatedTo(void *)"},
          &processesTo},
         {{L"public: virtual int __cdecl winrt::impl::produce<struct winrt::TaskManagerApp::implementation::DetailsPage,struct winrt::Windows::UI::Xaml::Controls::IPageOverrides>::OnNavigatedTo(void *)"},
@@ -1268,7 +1345,7 @@ BOOL Wh_ModInit() {
     };
     if (!WindhawkUtils::HookSymbols(host, taskmgrExeHooks,
                                     ARRAYSIZE(taskmgrExeHooks))) {
-        Wh_Log(L"Required update or navigation symbol hook unavailable");
+        Wh_Log(L"Required navigation symbol resolution failed (cache or PDB unavailable)");
         return FALSE;
     }
     if (!processesTo ||
@@ -1316,7 +1393,12 @@ BOOL Wh_ModInit() {
            sharedExit ? L"shared" :
            detailsExitHooked ? L"ok" : L"unavailable");
 
-    Wh_Log(L"Ready: Update hook, Processes hook, Details hook=%s, Frame.Navigated fallback",
+    if (!InitializePauseBackend(updateEnabled)) {
+        Wh_Log(L"No usable pause backend; mod initialization cancelled");
+        return FALSE;
+    }
+
+    Wh_Log(L"Ready: Processes hook, Details hook=%s, Frame.Navigated fallback",
            g_detailsToUsesProcessesHook ? L"shared" :
            g_detailsToOriginal ? L"separate" : L"unavailable");
     return TRUE;
