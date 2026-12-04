@@ -137,6 +137,18 @@ default. All other selections open the file once without changing the system def
 - **aubymori** — Inspiration
 - **Budgeto** — Bug reports
 - **Susie Deltarune** — Bug reports
+
+## Registry changes and persistence
+
+When the user explicitly selects **Always use**, the mod saves the selected file association in the current user's registry. Depending on the selected application and the association path, this can include:
+
+- `HKCU\Software\Classes\<extension>` — the extension's default value is set to the selected ProgID when Windows has no `UserChoice` association to use.
+- `HKCU\Software\Classes\Applications\<executable>\shell\open\command` — registers the executable's open command.
+- `HKCU\Software\Classes\Applications\<executable>\SupportedTypes\<extension>` — records the file extension supported by that executable.
+- `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\<extension>\OpenWithList` — adds the executable to the per-user **Open with** list and updates its `MRUList` value.
+- `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\<extension>\OpenWithProgids` — registers the application's ProgID for the extension.
+
+The Shell's `IAssocHandler::MakeDefault` method is also used when an association handler is available. The mod does not directly overwrite the hash-protected `UserChoice` value. These registry changes are made in the current user's profile and are persistent: disabling or uninstalling the mod does not automatically remove or revert them.
 */
 // ==/WindhawkModReadme==
 
@@ -9788,13 +9800,13 @@ static HWND CreateModernWindow(ModernUi& ui, PickerState& state, DialogStyle sty
                              ? ui.primary[0]
                              : (!ui.secondary.empty() ? ui.secondary[0] : -1));
     // Checkbox start state: forced by the request flags; otherwise the
-    // Windows 10 style pre-ticks it when the type has no default yet (like
-    // the native picker), and the Windows 8.x style follows its setting.
+    // Windows 10 style starts unchecked, while the Windows 8.x style follows
+    // its opt-in setting.
     ModernRefreshCheck(ui);
     if (!state.request.forbidDefault && !state.request.setDefaultOnly) {
         if (state.request.presetAlwaysUse) ui.checked = ui.checkEnabled;
         else if (style == DialogStyle::Win10)
-            ui.checked = ui.checkEnabled && ui.defaultIndex < 0;
+            ui.checked = false;
         else
             ui.checked = ui.checkEnabled &&
                          g_win8UseForAllChecked.load(std::memory_order_acquire);
