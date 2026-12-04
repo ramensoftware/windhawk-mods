@@ -28,6 +28,8 @@ ancestor level.
   nested folder levels (default: `true`).
 - **Custom line color:** Use a fixed custom color for the guide lines
   instead of auto-adapting to the current theme (default: `false`).
+  Recommended when using translucent-window mods (such as *Windows 11
+  File Explorer Styler* with the entire-window effect).
 - **Line color:** Color of the vertical guide lines when **Custom line
   color** is enabled (default: `#D6D6D6`).
 - **Custom indent width:** Enables overriding the default horizontal indent
@@ -50,12 +52,18 @@ ancestor level.
   $name: Line color
   $description: Color of the vertical guide lines (only applies when Custom line color is enabled)
   #! $format: colorRgb
+  #! $showIf:
+  #!   customLineColor: true
 - customIndent: true
   $name: Custom indent width
   $description: Override the default horizontal indent width per nesting level
 - indentSpaces: 7
   $name: Indent width (spaces)
   $description: Horizontal offset per nesting level measured in space characters of the folder tree font (4-20). Applies when Custom indent width is enabled.
+  #! $min: 4
+  #! $max: 20
+  #! $showIf:
+  #!   customIndent: true
 */
 // ==/WindhawkModSettings==
 
@@ -885,10 +893,9 @@ void LoadSettings() {
     g_customLineColor.store(Wh_GetIntSetting(L"customLineColor") != 0, std::memory_order_relaxed);
 
     COLORREF parsedColor = RGB(214, 214, 214);
-    PCWSTR colorStr = Wh_GetStringSetting(L"lineColor");
-    if (colorStr) {
-        ParseColorHex(colorStr, &parsedColor);
-        Wh_FreeStringSetting(colorStr);
+    WindhawkUtils::StringSetting colorStr(Wh_GetStringSetting(L"lineColor"));
+    if (!ParseColorHex(colorStr, &parsedColor)) {
+        Wh_Log(L"Invalid lineColor: %s", colorStr.get());
     }
     g_lineColor.store(parsedColor, std::memory_order_relaxed);
 }
