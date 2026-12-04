@@ -1,0 +1,251 @@
+
+// ==WindhawkMod==
+// @id              ultra-taskbar-smooth-120
+// @name            Ultra Taskbar Smooth 12.0
+// @description     Nasconde e mostra la barra delle applicazioni con animazioni fluide
+// @version         12.0
+// @author          Pok14gg
+// @github          https://github.com/Pok14gg
+// @include         explorer.exe
+// ==/WindhawkMod==
+
+#include <windows.h>
+#include <windhawk_api.h>
+
+static HWND g_taskbar = nullptr;
+static HANDLE g_thread = nullptr;
+static volatile LONG g_stop = 0;
+
+static RECT g_originalRect = {};
+static int g_taskbarHeight = 0;
+
+static double g_currentOffset = 0.0;
+static double g_startOffset = 0.0;
+static double g_targetOffset = 0.0;
+
+static ULONGLONG g_animationStart = 0;
+static ULONGLONG g_lastFrame = 0;
+
+static const ULONGLONG ANIMATION_DURATION = 950;
+static const int FRAME_INTERVAL = 16;
+
+static double SmoothStep(double value) {
+    if (value < 0.0) value = 0.0;
+    if (value > 1.0) value = 1.0;
+
+    return value * value * value *
+           (value * (value * 6.0 - 15.0) + 10.0);
+}
+
+static bool IsTaskbarValid() {
+    return g_taskbar && IsWindow(g_taskbar);
+}
+
+static bool IsCursorInsideTaskbar() {
+    POINT cursor;
+    if (!GetCursorPos(&cursor)) {
+        return false;
+    }
+
+    RECT rect = g_originalRect;
+
+    return cursor.x >= rect.left &&
+           cursor.x < rect.right &&
+           cursor.y >= rect.top &&
+           cursor.y < rect.bottom;
+}
+
+static bool IsCursorAtBottomEdge() {
+    POINT cursor;
+    if (!GetCursorPos(&cursor)) {
+        return false;
+    }
+
+    HMONITOR monitor = MonitorFromWindow(
+        g_taskbar,
+        MONITOR_DEFAULTTONEAREST
+    );
+
+    MONITORINFO info = {};
+    info.cbSize = sizeof(info);
+
+    if (!GetMonitorInfoW(monitor, &info)) {
+        return false;
+    }
+
+    return cursor.x >= g_originalRect.left &&
+           cursor.x < g_originalRect.right &&
+           cursor.y >= info.rcMonitor.bottom - 3 &&
+           cursor.y <= info.rcMonitor.bottom;
+}
+
+static void ApplyTaskbarOffset(double offset) {
+    if (!IsTaskbarValid()) {
+        return;
+    }
+
+    int y = g_originalRect.top + (int)(offset + 0.5);
+
+    SetWindowPos(
+        g_taskbar,
+        nullptr,
+        g_originalRect.left,
+        y,
+        0,
+        0,
+        SWP_NOSIZE |
+        SWP_NOZORDER |
+        SWP_NOACTIVATE |
+        SWP_NOOWNERZORDER
+    );
+}
+
+static void StartAnimation(double target) {
+    if (target == g_targetOffset) {
+        return;
+    }
+
+    g_startOffset = g_currentOffset;
+    g_targetOffset = target;
+    g_animationStart = GetTickCount64();
+}
+
+static void UpdateAnimation() {
+    ULONGLONG now = GetTickCount64();
+
+    if (now - g_lastFrame < FRAME_INTERVAL) {
+        return;
+    }
+
+    g_lastFrame = now;
+
+    if (g_currentOffset == g_targetOffset) {
+        return;
+    }
+
+    double elapsed = (double)(now - g_animationStart);
+    double progress = elapsed / (double)ANIMATION_DURATION;
+
+    if (progress >= 1.0) {
+        progress = 1.0;
+        g_currentOffset = g_targetOffset;
+    } else {
+        double eased = SmoothStep(progress);
+
+        g_currentOffset =
+            g_startOffset +
+            (g_targetOffset - g_startOffset) * eased;
+    }
+
+    ApplyTaskbarOffset(g_currentOffset);
+}
+
+static DWORD WINAPI AnimationThread(LPVOID) {
+    while (InterlockedCompareExchange(&g_stop, 0, 0) == 0) {
+        if (!IsTaskbarValid()) {
+            g_taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+
+            if (IsTaskbarValid()) {
+                GetWindowRect(g_taskbar, &g_originalRect);
+
+                g_taskbarHeight =
+                    g_originalRect.bottom - g_originalRect.top;
+
+                g_currentOffset = 0.0;
+                g_startOffset = 0.0;
+                g_targetOffset = 0.0;
+            }
+
+            Sleep(500);
+            continue;
+        }
+
+        bool shouldShow =
+            IsCursorInsideTaskbar() ||
+            IsCursorAtBottomEdge();
+
+        if (shouldShow) {
+            StartAnimation(0.0);
+        } else {
+            StartAnimation((double)(g_taskbarHeight - 2));
+        }
+
+        UpdateAnimation();
+
+        Sleep(8);
+    }
+
+    return 0;
+}
+
+BOOL Wh_ModInit() {
+    InterlockedExchange(&g_stop, 0);
+
+    g_taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+
+    if (!g_taskbar) {
+        Wh_Log(L"Ultra Taskbar Smooth: barra delle applicazioni non trovata.");
+        return FALSE;
+    }
+
+    if (!GetWindowRect(g_taskbar, &g_originalRect)) {
+        return FALSE;
+    }
+
+    g_taskbarHeight =
+        g_originalRect.bottom - g_originalRect.top;
+
+    if (g_taskbarHeight <= 0) {
+        return FALSE;
+    }
+
+    g_currentOffset = 0.0;
+    g_startOffset = 0.0;
+    g_targetOffset = 0.0;
+
+    g_animationStart = GetTickCount64();
+    g_lastFrame = 0;
+
+    g_thread = CreateThread(
+        nullptr,
+        0,
+        AnimationThread,
+        nullptr,
+        0,
+        nullptr
+    );
+
+    if (!g_thread) {
+        return FALSE;
+    }
+
+    Wh_Log(L"Ultra Taskbar Smooth 12.0 avviata.");
+    return TRUE;
+}
+
+void Wh_ModUninit() {
+    InterlockedExchange(&g_stop, 1);
+
+    if (g_thread) {
+        WaitForSingleObject(g_thread, 3000);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+
+    if (IsTaskbarValid()) {
+        SetWindowPos(
+            g_taskbar,
+            nullptr,
+            g_originalRect.left,
+            g_originalRect.top,
+            0,
+            0,
+            SWP_NOSIZE |
+            SWP_NOZORDER |
+            SWP_NOACTIVATE |
+            SWP_NOOWNERZORDER
+        );
+    }
+
+    Wh_Log(L"Ultra Taskbar Smooth 12.0 arrestata.");
+}
