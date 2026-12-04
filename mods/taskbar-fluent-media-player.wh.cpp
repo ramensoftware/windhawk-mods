@@ -1036,10 +1036,6 @@ Special thanks to our [testers community](https://discord.gg/vdSrFVMY6J). We wou
       #! $showIf: {weatherEnabled: true}
       $name: Take the player's place when nothing plays
       $description: While nothing plays, the player hides and the weather shows where the player is. When music plays again, they swap back. Uses the player's position and monitor.
-    - weatherShowCondition: true
-      #! $showIf: {weatherEnabled: true}
-      $name: Show the condition
-      $description: The line under the temperature ("Mostly cloudy"), when it shows the temperature too.
     - weatherLook: full
       #! $showIf: {weatherEnabled: true}
       $name: What it shows
@@ -1509,8 +1505,6 @@ Special thanks to our [testers community](https://discord.gg/vdSrFVMY6J). We wou
     - materialOpacity: 100
       $name: Background opacity (0-100)
       $description: How see-through the Acrylic, Mica and Glass backgrounds are. Detached parts with their own background use it too.
-    - materialBlur: 0
-      $name: Unused (left over from the 1.7.1 alpha)
     - playerGlow: false
       $name: Glow while playing
       $description: An outline in the album's color that softly breathes while music plays.
@@ -2019,10 +2013,6 @@ Special thanks to our [testers community](https://discord.gg/vdSrFVMY6J). We wou
   - pressLight: true
     $name: Press light
     $description: A soft glow blooms where you press a button and fades.
-  - smoothArtShape: false
-    #! $showIf: {settingsView: full}
-    $name: Unused (left over from the 1.7.1 alpha)
-    $description: Does nothing. It's only here so settings saved by the earlier alpha still save in Windhawk's settings editor. The setting is under Album Art now.
   #! $hideIf: {settingsView: window}
   $name: Animation Settings
 
@@ -2825,6 +2815,20 @@ static std::wstring GetSettingOverride(const std::wstring& key, const std::wstri
     auto it = g_settingOverrides.find(key);
     return it != g_settingOverrides.end() ? it->second : def;
 }
+// A setting as it is now, read the way LoadSettings reads it but without
+// g_settings: a save on Windhawk's page re-assigns those strings on another
+// thread while the settings window reads them.
+static std::wstring SettingNow(const wchar_t* key, const wchar_t* def, bool allowEmpty = false) {
+    {
+        std::lock_guard<std::mutex> lk(g_overrideMutex);
+        if (auto it = g_settingOverrides.find(key); it != g_settingOverrides.end())
+            return it->second.empty() && !allowEmpty ? std::wstring(def) : it->second;
+    }
+    PCWSTR p = Wh_GetStringSetting(key);
+    std::wstring r = p && (*p || allowEmpty) ? std::wstring(p) : std::wstring(def);
+    if (p) Wh_FreeStringSetting(p);
+    return r;
+}
 static bool HasSettingOverridePrefix(const std::wstring& prefix) {
     std::lock_guard<std::mutex> lk(g_overrideMutex);
     for (auto& kv : g_settingOverrides) {
@@ -3602,7 +3606,6 @@ struct ModSettings {
     int          vizDetachedMonitor  = 1;
     DetachedBackgroundSettings vizDetachedBg;
     bool         weatherEnabled      = false;
-    bool         weatherShowCondition = true;
     int          weatherLook          = 0;   // 0 icon, temperature and condition; 1 icon and temperature; 2 icon only
     bool         weatherOnlyWhenIdle  = false;
     bool         weatherReplacesPlayer = false;
@@ -3941,7 +3944,6 @@ static constexpr SettingSpec SETTINGS[] = {
     SInt(L"MainSettings.VisualizerFunctionsSettings.vizOrder", 1, 5, &ModSettings::vizOrder),
     SBool(L"MainSettings.VisualizerFunctionsSettings.vizDetached", &ModSettings::vizDetached),
     SBool(L"MainSettings.WeatherSetting.weatherEnabled", &ModSettings::weatherEnabled),
-    SBool(L"MainSettings.WeatherSetting.weatherShowCondition", &ModSettings::weatherShowCondition),
     SStr(L"MainSettings.WeatherSetting.weatherLook", L"full"),
     SBool(L"MainSettings.WeatherSetting.weatherOnlyWhenIdle", &ModSettings::weatherOnlyWhenIdle),
     SBool(L"MainSettings.WeatherSetting.weatherReplacesPlayer", &ModSettings::weatherReplacesPlayer),
@@ -4504,7 +4506,6 @@ COLD_UNOPTIMIZED static void LoadSettings() {
     {
         const std::wstring look = Str(L"MainSettings.WeatherSetting.weatherLook", L"full");
         g_settings.weatherLook = look == L"icon" ? 2 : look == L"temp" ? 1 : 0;
-        if (g_settings.weatherLook == 0 && !g_settings.weatherShowCondition) g_settings.weatherLook = 1;   // the older switch
     }
     {
         const std::wstring align = Str(L"MainSettings.TextAreaSetting.infoTextAlign", L"auto");
@@ -7832,7 +7833,7 @@ static winrt::Windows::UI::Color ParseColorExceptSettingsAccent(const std::wstri
 // before its first use: forward-declared, the -O2 build failed to link it.
 static winrt::Windows::UI::Color AccentColorValue() {
     // A light$dark pair used to reach the parser whole, which read the light half in both themes.
-    std::wstring c = NormalizeColorText(ThemeHalf(GetSettingOverride(L"SettingsWindowSettings.accentColor", g_settings.settingsAccentColor)));
+    std::wstring c = NormalizeColorText(ThemeHalf(SettingNow(L"SettingsWindowSettings.accentColor", L"57 193 253", true)));
     winrt::Windows::UI::Color parsed;
     if (!c.empty() && TryParsePlainColor(c, parsed)) return parsed;
     // Album color and the Windows accent's shades. -3 -3 -3 would mean itself.
@@ -9022,7 +9023,12 @@ static winrt::com_ptr<IAudioClient> VizActivateProcessLoopback(DWORD pid) {
         winrt::com_ptr<IActivateAudioInterfaceAsyncOperation> op;
         if (FAILED(activate(L"VAD\\Process_Loopback", __uuidof(IAudioClient), &pv, handler.get(), op.put())))
             return nullptr;
-        if (WaitForSingleObject(handler->done, 3000) != WAIT_OBJECT_0) return nullptr;
+        if (WaitForSingleObject(handler->done, 3000) != WAIT_OBJECT_0) {
+            // Still pending, it holds the handler, code in this DLL: waited out
+            // (unload waits for this thread), not left to call in later.
+            Wh_Log(L"Visualizer: the app's audio is slow to open, still waiting");
+            WaitForSingleObject(handler->done, INFINITE);
+        }
         HRESULT activated = E_FAIL;
         winrt::com_ptr<::IUnknown> unk;
         if (FAILED(op->GetActivateResult(&activated, unk.put())) || FAILED(activated) || !unk) return nullptr;
@@ -9581,8 +9587,6 @@ namespace UI {
 // The "loaded" notice: a small bubble above the middle of the taskbar, with a check mark that
 // goes away by itself, and a sound of its own choosing (Windows' gentle
 // notification chime by default; it used to be a message box with an alert sound).
-static constexpr const wchar_t* SUCCESS_BOX_TITLE = L"Taskbar Fluent Media Player";
-static std::atomic<bool> g_successBoxActive{false};   // kept for unload; the bubble needs no waiting
 [[clang::no_destroy]] static DispatcherTimer g_successWait{nullptr};
 [[clang::no_destroy]] static DispatcherTimer g_successClose{nullptr};   // hides it; both stopped at unload
 static std::atomic<bool> g_successShown{false};   // once per load
@@ -9728,23 +9732,6 @@ static void ShowSuccessNotification() {
         });
         wait.Start();
     } catch (...) { LOG_IGNORED_EXCEPTION(); }
-}
-// Unload: an older build's message box, if one is up.
-static void CloseSuccessNotification() {
-    while (g_successBoxActive) {
-        EnumWindows([](HWND w, LPARAM) -> BOOL {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(w, &pid);
-            if (pid != GetCurrentProcessId()) return TRUE;
-            wchar_t cls[16]{}, title[64]{};
-            GetClassNameW(w, cls, ARRAYSIZE(cls));
-            GetWindowTextW(w, title, ARRAYSIZE(title));
-            if (wcscmp(cls, L"#32770") == 0 && wcscmp(title, SUCCESS_BOX_TITLE) == 0)
-                PostMessageW(w, WM_COMMAND, IDOK, 0);
-            return TRUE;
-        }, 0);
-        Sleep(20);
-    }
 }
 
 
@@ -13604,6 +13591,7 @@ static void RefreshMiniPlayerTimeline() {
                 startTicks    = g_media.timelineStartTicks;
             }
             if (!session || durationTicks <= 0) {
+                session = nullptr;   // released before its apartment goes
                 winrt::uninit_apartment();
                 return;
             }
@@ -14524,6 +14512,7 @@ static Button BuildSessionRowButton(const MiniSessionInfo& info, bool isCurrent,
         if (capturedId.empty()) return;
         SpawnTrackedWorker([capturedId]() {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
+            {   // the session is released before its apartment goes
             GlobalSystemMediaTransportControlsSession targetSession{nullptr};
             {
                 GlobalSystemMediaTransportControlsSessionManager mgr{nullptr};
@@ -14548,6 +14537,7 @@ static Button BuildSessionRowButton(const MiniSessionInfo& info, bool isCurrent,
             }
             if (targetSession) {
                 AttachToSession(targetSession);
+            }
             }
             winrt::uninit_apartment();
         });
@@ -14692,15 +14682,19 @@ static Button MakeMiniPlayerTrayIcon(bool isLight, const wchar_t* name, const wc
 
     ApplyFluentMediaButtonStyle(btn);
     auto isHovered = std::make_shared<bool>(false);
-    auto applyState = [btn, isHovered](bool pressed) {
+    winrt::weak_ref<Button> weakBtn = btn;   // its handlers hold this, not the button
+    auto applyState = [weakBtn, isHovered](bool pressed) {
         try {
-            GoToCommonState(btn, IsHoverEffectEnabled(g_settings.mediaButtonsHoverEffectMode), pressed, *isHovered);
+            if (auto b = weakBtn.get())
+                GoToCommonState(b, IsHoverEffectEnabled(g_settings.mediaButtonsHoverEffectMode), pressed, *isHovered);
         } catch (...) { LOG_IGNORED_EXCEPTION(); }
     };
-    RunWhenButtonReady(btn, [btn, applyState]() {
+    RunWhenButtonReady(btn, [weakBtn, applyState]() {
         try {
-            SetupMediaButtonCommonStates(btn);
-            applyState(false);
+            if (auto b = weakBtn.get()) {
+                SetupMediaButtonCommonStates(b);
+                applyState(false);
+            }
         } catch (...) { LOG_IGNORED_EXCEPTION(); }
     });
     btn.PointerEntered([isHovered, applyState](auto const&, auto const&) {
@@ -14861,6 +14855,11 @@ static int g_miniVizUsers = 0;   // strips in the open mini player that need the
     return true;
 }
 
+static bool BarsMusicPlaying() {
+    std::lock_guard<std::mutex> lk(g_mediaMtx);
+    return g_media.isPlaying;
+}
+
 // The 30 fps redraw of a strip of bars: on while the strip is in the tree, with
 // the audio capture held; draws only when it can be seen. The timer is counted
 // (OwnTimer), so it can't tick into the freed DLL.
@@ -14871,6 +14870,15 @@ static void RunBarsWhileLoaded(Grid const& strip, std::function<void()> draw) {
     own->timer.Tick([weak = winrt::make_weak(strip), weakOwn, draw](auto const&, auto const&) {
         if (g_unloading) { if (auto o = weakOwn.lock()) o->Stop(); return; }
         if (g_displayOff || g_vizPowerPaused.load()) return;
+        // A settings apply stops the capture under an open mini player: started
+        // again here (at most every 2 s, for a PC with no audio device).
+        static ULONGLONG s_lastStart = 0;
+        if (g_miniVizUsers > 0 && !g_vizCurrentlyVisible && !g_applyingSettings &&
+            !(g_captureRun && g_captureRun->running.load()) && GetTickCount64() - s_lastStart > 2000) {
+            s_lastStart = GetTickCount64();
+            StartVizCaptureThread();
+            g_miniVizStartedCapture = true;
+        }
         try {
             if (auto el = weak.get(); el && ShownOnScreen(el)) draw();
         } catch (...) { LOG_IGNORED_EXCEPTION(); }
@@ -14908,7 +14916,9 @@ static Grid BuildMiniPlayerVisualizer() {
         bars->push_back(r);
     }
     auto peaks = std::make_shared<std::vector<float>>(BARS, 0.f);
-    RunBarsWhileLoaded(strip, [bars, peaks]() {
+    auto quiet = std::make_shared<int>(0);   // ticks with nothing playing: the bars have settled after ~1.5 s
+    RunBarsWhileLoaded(strip, [bars, peaks, quiet]() {
+        if (!BarsMusicPlaying()) { if (++*quiet > 45) return; } else *quiet = 0;
         float bands[VIZ_NUM_BANDS];
         for (int b = 0; b < VIZ_NUM_BANDS; b++) bands[b] = g_vizBands[b].load(std::memory_order_relaxed);
         for (int i = 0; i < BARS; i++) {
@@ -14988,11 +14998,23 @@ static Grid BuildSeekBars(int maxCount, double height, double minBar,
         const int fits = std::clamp((int)((e.NewSize().Width + look.gap) / (look.width + look.gap)), 4, maxCount);
         if (fits != (int)bars->size()) build(fits);
     });
-    RunBarsWhileLoaded(strip, [bars, height, minBar, progress, colors, look]() {
+    // The colors are worked out from the settings twice a second, not every frame;
+    // with nothing playing and nothing moving, the strip rests once it has settled.
+    struct DrawState { unsigned tick = 0; int quiet = 0; double lastP = -1; SeekBarColors colors{}; };
+    auto st = std::make_shared<DrawState>();
+    RunBarsWhileLoaded(strip, [bars, height, minBar, progress, colors, look, st]() {
         if (bars->empty()) return;
         const int count = (int)bars->size();
         const double p = progress();
-        const SeekBarColors c = colors();
+        bool colorsChanged = false;
+        if (st->tick++ % 15 == 0) {
+            const SeekBarColors now = colors();
+            colorsChanged = memcmp(&now, &st->colors, sizeof(now)) != 0;
+            st->colors = now;
+        }
+        if (!BarsMusicPlaying() && p == st->lastP && !colorsChanged) { if (++st->quiet > 45) return; } else st->quiet = 0;
+        st->lastP = p;
+        const SeekBarColors c = st->colors;
         float bands[VIZ_NUM_BANDS];
         for (int b = 0; b < VIZ_NUM_BANDS; b++) bands[b] = g_vizBands[b].load(std::memory_order_relaxed);
         for (int i = 0; i < count; i++) {
@@ -15946,9 +15968,11 @@ COLD_UNOPTIMIZED static Grid BuildMiniPlayerFlyoutContent() {
 
         auto isHovered = std::make_shared<bool>(false);
         auto pressLocked = std::make_shared<bool>(false);
-        auto applyState = [btn, isHovered, pressLocked](bool pressed) {
+        winrt::weak_ref<Button> weakBtn = btn;   // its handlers hold this, not the button
+        auto applyState = [weakBtn, isHovered, pressLocked](bool pressed) {
             try {
-                GoToCommonState(btn, IsHoverEffectEnabled(g_settings.mediaButtonsHoverEffectMode), pressed, *isHovered);
+                if (auto b = weakBtn.get())
+                    GoToCommonState(b, IsHoverEffectEnabled(g_settings.mediaButtonsHoverEffectMode), pressed, *isHovered);
             } catch (...) { LOG_IGNORED_EXCEPTION(); }
         };
         auto updateBtnVisualState = [applyState, pressLocked]() {
@@ -15956,10 +15980,12 @@ COLD_UNOPTIMIZED static Grid BuildMiniPlayerFlyoutContent() {
             applyState(false);
         };
 
-        RunWhenButtonReady(btn, [btn, applyState]() {
+        RunWhenButtonReady(btn, [weakBtn, applyState]() {
             try {
-                SetupMediaButtonCommonStates(btn);
-                applyState(false);
+                if (auto b = weakBtn.get()) {
+                    SetupMediaButtonCommonStates(b);
+                    applyState(false);
+                }
             } catch (...) { LOG_IGNORED_EXCEPTION(); }
         });
 
@@ -18033,21 +18059,26 @@ COLD_UNOPTIMIZED static Grid BuildPlayerGrid() {
 
         auto playerNormalBg = MakeBackgroundBrush();
 
-        auto updatePlayerVisualState = [playerButton, playerNormalBg, isPressed, isHovered]() {
-            ApplyPlayerButtonState(playerButton, playerNormalBg, *isHovered, *isPressed);
+        winrt::weak_ref<Button> weakPlayerButton = playerButton;   // the handlers below hold this, not the button
+        auto updatePlayerVisualState = [weakPlayerButton, playerNormalBg, isPressed, isHovered]() {
+            if (auto pb = weakPlayerButton.get()) ApplyPlayerButtonState(pb, playerNormalBg, *isHovered, *isPressed);
         };
 
-        RunWhenButtonReady(playerButton, [playerButton, playerNormalBg]() {
+        RunWhenButtonReady(playerButton, [weakPlayerButton, playerNormalBg]() {
             try {
-                SetupPlayerCommonStates(playerButton, playerNormalBg);
-                GoToCommonState(playerButton, IsHoverEffectEnabled(g_settings.playerHoverEffectMode), false, false);
+                if (auto pb = weakPlayerButton.get()) {
+                    SetupPlayerCommonStates(pb, playerNormalBg);
+                    GoToCommonState(pb, IsHoverEffectEnabled(g_settings.playerHoverEffectMode), false, false);
+                }
             } catch (...) { LOG_IGNORED_EXCEPTION(); }
         });
 
-        wrapper.Loaded([playerButton, playerNormalBg](auto const&, auto const&) {
+        wrapper.Loaded([weakPlayerButton, playerNormalBg](auto const&, auto const&) {
             try {
-                SetupPlayerCommonStates(playerButton, playerNormalBg);
-                GoToCommonState(playerButton, IsHoverEffectEnabled(g_settings.playerHoverEffectMode), false, false);
+                if (auto pb = weakPlayerButton.get()) {
+                    SetupPlayerCommonStates(pb, playerNormalBg);
+                    GoToCommonState(pb, IsHoverEffectEnabled(g_settings.playerHoverEffectMode), false, false);
+                }
             } catch (...) { LOG_IGNORED_EXCEPTION(); }
         });
 
@@ -21762,6 +21793,20 @@ static void LoadLastWeather() {
     }
 }
 
+// "18°", "-3 °C", "72°F": a temperature and nothing else. A headline that
+// mentions one ("Temps drop to 40°F") doesn't count.
+static bool LooksLikeTemperature(const std::wstring& t) {
+    if (t.size() > 12) return false;
+    bool digit = false, degree = false;
+    for (wchar_t c : t) {
+        if (iswdigit(c)) digit = true;
+        else if (c == 0x00B0) degree = true;
+        else if (!(c == L' ' || c == L'+' || c == L'-' || c == L'.' || c == L',' || c == L'C' || c == L'F' ||
+                   c == 0x00A0 || c == 0x2009 || c == 0x202F || c == 0x2212 || c == 0x200E || c == 0x200F)) return false;
+    }
+    return digit && degree;
+}
+
 // On the primary taskbar's thread. Windows' Widgets button takes turns between
 // the weather and other things (news, "Temps to drop next Tuesday"): only a
 // reading with a temperature (a °) counts, and between those the last one stays.
@@ -21781,7 +21826,7 @@ static void ReadWeatherOnThread(void*) {
             auto textOf = [](TextBlock const& t) { return std::wstring(t.Text().c_str()); };
             for (size_t i = 0; i < texts.size(); i++) {
                 const std::wstring t = textOf(texts[i]);
-                if (t.find(L'\u00B0') == std::wstring::npos) continue;
+                if (!LooksLikeTemperature(t)) continue;
                 w.temp = t;
                 // The condition is the line next to it, in the same group.
                 if (i + 1 < texts.size() && textOf(texts[i + 1]).find(L'\u00B0') == std::wstring::npos &&
@@ -23556,16 +23601,21 @@ static DWORD WINAPI TimerThreadProc(void*) {
     if (PowerSettingRegisterNotification(&DISPLAY_STATE_SETTING, 2, &displaySub, &displayNotify) != ERROR_SUCCESS)
         displayNotify = nullptr;
 
+    // Registered again whenever the text changes, from Windhawk's page or the settings window.
     bool hotkeyOn = false;
-    {
+    std::wstring hotkeyFor;
+    auto applyHotkey = [&]() {
+        if (hotkeyOn) { UnregisterHotKey(nullptr, 1); hotkeyOn = false; }
+        hotkeyFor = g_settings.miniPlayerHotkey;
         UINT mods = 0, vk = 0;
-        if (!TrimCopy(g_settings.miniPlayerHotkey).empty()) {
-            if (!ParseHotkey(g_settings.miniPlayerHotkey, mods, vk))
-                Wh_Log(L"Hotkey: can't read \"%s\" (needs Ctrl, Alt, Shift or Win with a key)", g_settings.miniPlayerHotkey.c_str());
+        if (!TrimCopy(hotkeyFor).empty()) {
+            if (!ParseHotkey(hotkeyFor, mods, vk))
+                Wh_Log(L"Hotkey: can't read \"%s\" (needs Ctrl, Alt, Shift or Win with a key)", hotkeyFor.c_str());
             else if (!(hotkeyOn = RegisterHotKey(nullptr, 1, mods | MOD_NOREPEAT, vk)))
-                Wh_Log(L"Hotkey: \"%s\" is taken by Windows or another app (%lu)", g_settings.miniPlayerHotkey.c_str(), GetLastError());
+                Wh_Log(L"Hotkey: \"%s\" is taken by Windows or another app (%lu)", hotkeyFor.c_str(), GetLastError());
         }
-    }
+    };
+    applyHotkey();
 
     while (!g_unloading) {
         HANDLE handles[] = {g_timerStopEvent, hEvent, g_timerUpdateEvent};
@@ -23584,6 +23634,7 @@ static DWORD WINAPI TimerThreadProc(void*) {
         if (themeKeyChanged && hKey) RegNotifyChangeKeyValue(hKey, FALSE, REG_NOTIFY_CHANGE_LAST_SET, hEvent, TRUE);
         if (themeKeyChanged && g_applyingSettings) g_themeChangePending = true;
         if (g_applyingSettings) continue;
+        if (g_settings.miniPlayerHotkey != hotkeyFor) applyHotkey();
 
         // Must run before the hWnd fallback below, which would otherwise replace
         // g_taskbarWnd and hide the very mismatch this check looks for.
@@ -25062,11 +25113,6 @@ static void FoldLegacyGradients() {
         const std::wstring first = str(pair[0], L"35 35 35");
         if (first.find(L'>') == std::wstring::npos)
             SetSettingOverrideRaw(pair[0], JoinGradient(first, str(pair[1], L"128 128 128")));
-    }
-    // Weather: "Show the condition" off is "Icon and temperature".
-    if (!on(L"MainSettings.WeatherSetting.weatherShowCondition") && str(L"MainSettings.WeatherSetting.weatherLook", L"full") == L"full") {
-        SetSettingOverrideRaw(L"MainSettings.WeatherSetting.weatherLook", L"temp");
-        SetSettingOverrideRaw(L"MainSettings.WeatherSetting.weatherShowCondition", L"1");
     }
     const wchar_t* MODE = L"AppearanceSettings.VisualizerStyleSettings.vizColorMode";
     const wchar_t* VIZ = L"AppearanceSettings.VisualizerStyleSettings.vizColor";
@@ -27722,7 +27768,7 @@ static bool WantedLightTheme();   // with the materials, below
 
 // The "Custom color" material's color, for the current theme.
 static winrt::Windows::UI::Color XsWindowColor() {
-    return ParseColorWithSpecialValues(GetSettingOverride(L"SettingsWindowSettings.windowColor", g_settings.settingsWindowColor), 255);
+    return ParseColorWithSpecialValues(SettingNow(L"SettingsWindowSettings.windowColor", L"243 243 243$13 13 13"), 255);
 }
 
 static wuxm::SolidColorBrush WindowBackground() {
@@ -27759,7 +27805,7 @@ static winrt::Windows::UI::Color s_accentShown{};  // what the brushes are at, o
 static winrt::Windows::UI::Color AccentTargetColor() {
     auto c = AccentColorValue();
     // Any cover can be picked here, so a very dark one is lifted enough to see.
-    if (ThemeHalf(GetSettingOverride(ACCENT_KEY, g_settings.settingsAccentColor)) == L"-2 -2 -2") c = VizEnsureContrast(c);
+    if (ThemeHalf(SettingNow(ACCENT_KEY, L"57 193 253", true)) == L"-2 -2 -2") c = VizEnsureContrast(c);
     return c;
 }
 
@@ -27800,7 +27846,7 @@ namespace wma = winrt::Windows::UI::Xaml::Media::Animation;
 static bool s_uiMotion = true;
 static std::wstring s_uiLanguage;
 static std::wstring UiLanguageSetting() {
-    return GetSettingOverride(L"SettingsWindowSettings.settingsLanguage", g_settings.settingsLanguage);
+    return SettingNow(L"SettingsWindowSettings.settingsLanguage", L"auto");
 }
 static bool s_uiReportButton = true;
 static bool s_uiIconsAboveSave = true;
@@ -28225,7 +28271,6 @@ static const RowRule ROW_RULES[] = {
     { L"MainSettings.WeatherSetting.weatherBackgroundCornerRadius", 6090, true, L"MainSettings.WeatherSetting.weatherBackgroundType", L"inherit" },
     { L"MainSettings.WeatherSetting.weatherBackgroundHoverEffect", 6091, false, L"MainSettings.WeatherSetting.weatherEnabled", L"true" },
     { L"MainSettings.WeatherSetting.weatherBackgroundHoverEffect", 6092, true, L"MainSettings.WeatherSetting.weatherBackgroundType", L"inherit" },
-    { L"MainSettings.WeatherSetting.weatherShowCondition", 6200, false, L"MainSettings.WeatherSetting.weatherEnabled", L"true" },
     { L"MainSettings.WeatherSetting.weatherOnlyWhenIdle", 6201, false, L"MainSettings.WeatherSetting.weatherEnabled", L"true" },
     { L"MainSettings.WeatherSetting.weatherOnlyWhenIdle", 6203, false, L"MainSettings.WeatherSetting.weatherReplacesPlayer", L"false" },
     { L"MainSettings.WeatherSetting.weatherReplacesPlayer", 6202, false, L"MainSettings.WeatherSetting.weatherEnabled", L"true" },
@@ -28925,6 +28970,9 @@ static int ImportSettingsText(const std::wstring& text) {
             SetSettingOverrideRaw(key + L"[" + std::to_wstring(i) + L"].click", a[1]);
             SetSettingOverrideRaw(key + L"[" + std::to_wstring(i) + L"].action", a[2]);
         }
+        if (count < 20)   // an empty line where it ends: longer old lists don't stay active past it
+            for (const wchar_t* f : { L"object", L"click", L"action" })
+                SetSettingOverrideRaw(key + L"[" + std::to_wstring(count) + L"]." + f, L"");
         cards = count;
         taken++;
     };
@@ -33287,7 +33335,11 @@ static void BuildPage(const SettingCategory& cat, bool animate = false) {
                 if (!row.description.empty())
                     wuxc::ToolTipService::SetToolTip(tile, winrt::box_value(hstring{ Loc(row.description) }));
                 const std::wstring label = row.label;
-                auto paint = [tile, icon, name, status, label](bool on) {
+                // Weak: the tile's own Click handler holds this.
+                auto paint = [wTile = winrt::make_weak(tile), wIcon = winrt::make_weak(icon),
+                              wName = winrt::make_weak(name), wStatus = winrt::make_weak(status), label](bool on) {
+                    auto tile = wTile.get(); auto icon = wIcon.get(); auto name = wName.get(); auto status = wStatus.get();
+                    if (!tile || !icon || !name || !status) return;
                     const auto ac = AccentTargetColor();
                     tile.BorderThickness(wux::Thickness{ on ? 1.5 : 1.0, on ? 1.5 : 1.0, on ? 1.5 : 1.0, on ? 1.5 : 1.0 });
                     tile.BorderBrush(on ? Brush(0xFF, ac.R, ac.G, ac.B) : (s_light ? Brush(0x20, 0, 0, 0) : Brush(0x20, 255, 255, 255)));
@@ -34275,7 +34327,7 @@ static BOOL s_darkModeApplied = -1;   // the window's dark-mode flag as last set
 // Windows draws the window's material there; or any color, with readable text.
 static void ApplyTitleBar(HWND hwnd) {
     static constexpr COLORREF COLOR_DEFAULT = 0xFFFFFFFF, COLOR_NONE = 0xFFFFFFFE;
-    const std::wstring mode = GetSettingOverride(L"SettingsWindowSettings.windowTitleBar", g_settings.settingsTitleBar);
+    const std::wstring mode = SettingNow(L"SettingsWindowSettings.windowTitleBar", L"color");
     COLORREF caption = COLOR_DEFAULT, text = COLOR_DEFAULT;
     // Windows draws the minimize/maximize/close glyphs light or dark by the
     // window's dark-mode flag, not by the caption color: on a custom color the
@@ -34283,7 +34335,7 @@ static void ApplyTitleBar(HWND hwnd) {
     BOOL darkMode = !s_light;
     if (mode == L"color") {
         const auto c = ParseColorWithSpecialValues(
-            GetSettingOverride(L"SettingsWindowSettings.windowTitleBarColor", g_settings.settingsTitleBarColor), 255);
+            SettingNow(L"SettingsWindowSettings.windowTitleBarColor", L"57 193 253"), 255);
         const auto t = ContrastColor(c);
         caption = RGB(c.R, c.G, c.B);
         text = RGB(t.R, t.G, t.B);
@@ -34661,6 +34713,11 @@ static DWORD WINAPI ThreadProc(void*) {
         Wh_Log(L"[settings] UI built");
     } catch (...) {
         DestroyWindow(s_hostWnd);
+        // The WM_QUIT the window's end posts would close the message box below at once.
+        MSG quit;
+        while (PeekMessageW(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {}
+        try { if (s_applyTimer) s_applyTimer.Stop(); } catch (...) { LOG_IGNORED_EXCEPTION(); }
+        s_applyTimer = nullptr;
         try { if (s_mgr) s_mgr.Close(); } catch (...) { LOG_IGNORED_EXCEPTION(); }
         s_mgr = nullptr; winrt::uninit_apartment();
         if (!g_unloading) MessageBoxW(nullptr,
@@ -34767,6 +34824,18 @@ static void RefreshOpenSettingsWindow() {
 
 BOOL Wh_ModInit() {
     Wh_Log(L"Wh_ModInit: Starting");
+    // "Launch folder windows in a separate process" runs them in an explorer.exe of
+    // their own ("/factory,{...}"), which never has the taskbar. The mod stays out:
+    // its threads and its copy of the settings store would run there for nothing,
+    // and that copy could overwrite what the taskbar's process saved.
+    {
+        std::wstring cmd = GetCommandLineW();
+        for (auto& c : cmd) c = towlower(c);
+        if (cmd.find(L"/factory,") != std::wstring::npos) {
+            Wh_Log(L"Wh_ModInit: a folder window's own explorer.exe, no taskbar here; not loading");
+            return FALSE;
+        }
+    }
     Wh_Log(L"==== Wh_ModInit (mod loaded / reloaded) ====");
     g_unloading = false;
     g_applyingSettings = false;
@@ -34926,7 +34995,6 @@ void Wh_ModUninit() {
 
     // First: while open, the window applies settings on the taskbar's thread.
     xs::CloseWindow();
-    CloseSuccessNotification();
     HWND const tbWnd = UnloadTaskbarWnd();
     // Tray icon photos still being taken for the layout preview: cancelled on the
     // taskbar's thread, where they resume, then waited for as long as they take
