@@ -7,7 +7,7 @@
 // @github          https://github.com/darkostepbro
 // @license         GPL-3.0
 // @include         explorer.exe
-// @compilerOptions -lgdi32 -luser32 -ladvapi32 -lgdiplus -ld2d1 -ldwrite -lshell32 -lcomdlg32 -ldwmapi -lshlwapi -lole32 -luuid
+// @compilerOptions -lgdi32 -luser32 -ladvapi32 -lgdiplus -ld2d1 -ldwrite -lshell32 -lcomdlg32 -lshlwapi -lole32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -15,8 +15,8 @@
 # MPRD - Modern Pill Run Dialog
 
 Replaces the legacy Windows Run dialog (`Win + R`) with a sleek, floating pill
-command bar built with **DirectWrite anti-aliased typography**, **live Acrylic backdrop blur**,
-clean vector icons, live Windows `RunMRU` history, inline autocomplete,
+command bar built with **DirectWrite anti-aliased typography**, **frosted Acrylic backdrop blur**,
+clean vector icons, Windows `RunMRU` + mod-local command history, inline autocomplete,
 quick Admin elevation, custom rounded corners, and fluid hover & launch polish animations.
 
 ## Themes & Preview
@@ -70,6 +70,13 @@ If you use a `1920x1080` display or smaller, adjust **Pill Window (px)** in Mod 
 - `Up` / `Down` - Navigate Run history & system commands
 - `Esc` - Close dropdown or dismiss dialog
 - Click the top-left status tab or left icon to toggle **Admin Mode**
+
+## History Storage & Privacy
+- Reads Windows `RunMRU` (`HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU`) read-only for suggestions, and saves new MPRD launches solely inside Windhawk's own mod storage without modifying the Windows Registry.
+
+## Comparison With Similar Mods
+- **Modern Run Dialog UI** (`modern-run-dialog-ui`) replaces Win + R and Task Manager's Run task with Fluent/Acrylic themes, ListView-style history, and elevation options.
+- **MPRD** uses an independent `GDI+` + `Direct2D` + `DirectWrite` layered floating-pill architecture with 5 distinct custom-drawn themes (including a single-pill borderless `M-11 Compact` mode and crystalline bevel `Liquid Glass`), inline ghost-text autocomplete rendered directly inside the pill input, and a 360-degree launch spin animation.
 
 ---
 
@@ -199,13 +206,13 @@ using std::min;
 #include <windowsx.h>
 #include <commdlg.h>
 #include <d2d1.h>
-#include <dwmapi.h>
 #include <dwrite.h>
 #include <gdiplus.h>
 #include <propsys.h>
 #include <shellapi.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
+#include <windhawk_utils.h>
 
 namespace {
 
@@ -242,6 +249,8 @@ struct ModSettings {
 
 ModSettings g_settings;
 std::mutex g_settingsMutex;
+std::mutex g_dialogThreadMutex;
+HANDLE g_dialogThread = nullptr;
 std::atomic<HWND> g_activeDialogHwnd{nullptr};
 std::atomic<bool> g_modUnloading{false};
 
@@ -500,11 +509,48 @@ std::vector<std::wstring> LoadRunMRU() {
     return history;
 }
 
-void SaveToRunMRU(const std::wstring& command) {
+std::vector<std::wstring> LoadModHistory() {
+    std::vector<std::wstring> history;
+    int count = Wh_GetIntValue(L"HistoryCount", 0);
+    if (count < 0) count = 0;
+    if (count > 26) count = 26;
+    wchar_t buf[2048] = {};
+    for (int i = 0; i < count; ++i) {
+        std::wstring key = L"History" + std::to_wstring(i);
+        buf[0] = L'\0';
+        size_t len = Wh_GetStringValue(key.c_str(), buf, ARRAYSIZE(buf));
+        if (len > 0 && buf[0] != L'\0') {
+            history.emplace_back(buf);
+        }
+    }
+    return history;
+}
+
+std::vector<std::wstring> LoadCombinedHistory() {
+    std::vector<std::wstring> combined = LoadModHistory();
+    std::vector<std::wstring> mru = LoadRunMRU();
+    for (const auto& entry : mru) {
+        std::wstring low = ToLowerW(entry);
+        bool exists = false;
+        for (const auto& existing : combined) {
+            if (ToLowerW(existing) == low) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) {
+            combined.push_back(entry);
+            if (combined.size() >= 26) break;
+        }
+    }
+    return combined;
+}
+
+void SaveToModHistory(const std::wstring& command) {
     std::wstring clean = TrimW(command);
     if (clean.empty()) return;
 
-    std::vector<std::wstring> entries = LoadRunMRU();
+    std::vector<std::wstring> entries = LoadModHistory();
     std::wstring lowerClean = ToLowerW(clean);
     entries.erase(
         std::remove_if(entries.begin(), entries.end(),
@@ -518,31 +564,11 @@ void SaveToRunMRU(const std::wstring& command) {
         entries.resize(26);
     }
 
-    HKEY hKey = nullptr;
-    if (RegCreateKeyExW(
-            HKEY_CURRENT_USER,
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU",
-            0, nullptr, 0, KEY_WRITE, nullptr, &hKey,
-            nullptr) != ERROR_SUCCESS) {
-        return;
-    }
-
-    std::wstring mruOrder;
+    Wh_SetIntValue(L"HistoryCount", static_cast<int>(entries.size()));
     for (size_t i = 0; i < entries.size(); ++i) {
-        wchar_t ch = static_cast<wchar_t>(L'a' + i);
-        mruOrder.push_back(ch);
-        wchar_t valName[2] = {ch, L'\0'};
-        std::wstring stored = entries[i] + L"\\1";
-        RegSetValueExW(hKey, valName, 0, REG_SZ,
-                       reinterpret_cast<const BYTE*>(stored.c_str()),
-                       static_cast<DWORD>((stored.size() + 1) * sizeof(wchar_t)));
+        std::wstring key = L"History" + std::to_wstring(i);
+        Wh_SetStringValue(key.c_str(), entries[i].c_str());
     }
-
-    RegSetValueExW(hKey, L"MRUList", 0, REG_SZ,
-                   reinterpret_cast<const BYTE*>(mruOrder.c_str()),
-                   static_cast<DWORD>((mruOrder.size() + 1) * sizeof(wchar_t)));
-
-    RegCloseKey(hKey);
 }
 
 // Command Execution
@@ -593,7 +619,7 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
 
     SHELLEXECUTEINFOW sei = {};
     sei.cbSize = sizeof(sei);
-    sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_DOENVSUBST | SEE_MASK_UNICODE;
+    sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_DOENVSUBST | SEE_MASK_UNICODE | SEE_MASK_NOASYNC;
     sei.hwnd = nullptr;
     sei.lpVerb = runAsAdmin ? L"runas" : nullptr;
     sei.lpFile = file.c_str();
@@ -602,7 +628,7 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
     sei.nShow = SW_SHOWNORMAL;
 
     if (ShellExecuteExW(&sei)) {
-        SaveToRunMRU(trimmed);
+        SaveToModHistory(trimmed);
         return true;
     }
 
@@ -616,7 +642,7 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
         sei.lpFile = expanded.c_str();
         sei.lpParameters = nullptr;
         if (ShellExecuteExW(&sei)) {
-            SaveToRunMRU(trimmed);
+            SaveToModHistory(trimmed);
             return true;
         }
     }
@@ -1170,7 +1196,7 @@ class ModernRunDialog {
 public:
     ModernRunDialog(const std::wstring& workingDir, const ModSettings& settings)
         : m_workingDir(workingDir), m_settings(settings) {
-        m_history = LoadRunMRU();
+        m_history = LoadCombinedHistory();
         RebuildSuggestions();
     }
 
@@ -1205,6 +1231,14 @@ public:
         ComputeLayoutMetrics();
         CaptureMonitorSnapshotIfNeeded();
         UpdateBlurForWindowPos(m_winX, m_winY);
+
+        if (g_modUnloading.load()) {
+            CleanupDirect2D();
+            UnregisterClassW(kWindowClassName, hMod);
+            Gdiplus::GdiplusShutdown(gdiToken);
+            if (didInitCo) CoUninitialize();
+            return;
+        }
 
         DWORD style = WS_POPUP;
         DWORD exStyle = WS_EX_LAYERED | WS_EX_TOPMOST;
@@ -2011,19 +2045,10 @@ private:
     }
 
     void ForceForeground() {
-        HWND fg = GetForegroundWindow();
-        DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-        DWORD myTid = GetCurrentThreadId();
-        bool attached = false;
-        if (fgTid && fgTid != myTid) {
-            attached = AttachThreadInput(fgTid, myTid, TRUE) != 0;
-        }
+        if (!m_hwnd || !IsWindow(m_hwnd)) return;
         BringWindowToTop(m_hwnd);
         SetForegroundWindow(m_hwnd);
         SetFocus(m_hwnd);
-        if (attached) {
-            AttachThreadInput(fgTid, myTid, FALSE);
-        }
     }
 
     // DirectWrite Text Helpers
@@ -3231,11 +3256,12 @@ private:
             }
 
             case WM_ACTIVATE: {
-                if (LOWORD(wParam) == WA_INACTIVE &&
-                    m_settings.closeOnFocusLoss &&
-                    !m_browseDialogOpen &&
-                    !IsBusyState()) {
-                    RequestSmoothClose();
+                if (LOWORD(wParam) == WA_INACTIVE) {
+                    if (m_settings.closeOnFocusLoss && !m_browseDialogOpen && !IsBusyState()) {
+                        RequestSmoothClose();
+                    }
+                } else {
+                    SetFocus(hwnd);
                 }
                 return 0;
             }
@@ -3635,6 +3661,19 @@ using RunFileDlg_t = void(WINAPI*)(
 
 RunFileDlg_t RunFileDlg_Original = nullptr;
 
+struct DialogThreadArg {
+    std::wstring workDir;
+    ModSettings snapshot;
+};
+
+DWORD WINAPI DialogThreadProc(LPVOID param) {
+    std::unique_ptr<DialogThreadArg> arg(reinterpret_cast<DialogThreadArg*>(param));
+    if (g_modUnloading.load()) return 0;
+    ModernRunDialog dlg(arg->workDir, arg->snapshot);
+    dlg.RunModal();
+    return 0;
+}
+
 void WINAPI RunFileDlg_Hook(
     HWND hwndOwner,
     HICON hIcon,
@@ -3649,17 +3688,31 @@ void WINAPI RunFileDlg_Hook(
         return;
     }
 
-    HWND existing = g_activeDialogHwnd.load();
-    if (existing && IsWindow(existing)) {
-        SetForegroundWindow(existing);
-        return;
+    std::lock_guard<std::mutex> lk(g_dialogThreadMutex);
+    if (g_dialogThread) {
+        if (WaitForSingleObject(g_dialogThread, 0) == WAIT_OBJECT_0) {
+            CloseHandle(g_dialogThread);
+            g_dialogThread = nullptr;
+        } else {
+            HWND existing = g_activeDialogHwnd.load();
+            if (existing && IsWindow(existing)) {
+                SetForegroundWindow(existing);
+            }
+            return;
+        }
     }
 
-    std::wstring workDir = lpstrDirectory ? lpstrDirectory : L"";
-    ModSettings snapshot = GetSettingsSnapshot();
-
-    ModernRunDialog dlg(workDir, snapshot);
-    dlg.RunModal();
+    auto* arg = new DialogThreadArg{
+        lpstrDirectory ? lpstrDirectory : L"",
+        GetSettingsSnapshot(),
+    };
+    g_dialogThread = CreateThread(nullptr, 0, DialogThreadProc, arg, 0, nullptr);
+    if (!g_dialogThread) {
+        delete arg;
+        if (RunFileDlg_Original) {
+            RunFileDlg_Original(hwndOwner, hIcon, lpstrDirectory, lpstrTitle, lpstrDescription, uFlags);
+        }
+    }
 }
 
 } // namespace
@@ -3667,20 +3720,19 @@ void WINAPI RunFileDlg_Hook(
 // Windhawk Callbacks
 BOOL Wh_ModInit() {
     LoadSettings();
+    g_modUnloading.store(false);
 
     HMODULE hShell32 = LoadLibraryW(L"shell32.dll");
     if (!hShell32) {
         return FALSE;
     }
 
-    void* pRunFileDlg = reinterpret_cast<void*>(GetProcAddress(hShell32, MAKEINTRESOURCEA(61)));
+    auto pRunFileDlg = reinterpret_cast<RunFileDlg_t>(GetProcAddress(hShell32, MAKEINTRESOURCEA(61)));
     if (!pRunFileDlg) {
         return FALSE;
     }
 
-    if (!Wh_SetFunctionHook(pRunFileDlg,
-                            reinterpret_cast<void*>(RunFileDlg_Hook),
-                            reinterpret_cast<void**>(&RunFileDlg_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(pRunFileDlg, RunFileDlg_Hook, &RunFileDlg_Original)) {
         return FALSE;
     }
 
@@ -3693,12 +3745,20 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     g_modUnloading.store(true);
-    HWND active = g_activeDialogHwnd.load();
-    if (active && IsWindow(active)) {
-        PostMessageW(active, WM_CLOSE, 0, 0);
-        for (int i = 0; i < 100 && g_activeDialogHwnd.load() != nullptr; ++i) {
-            Sleep(10);
+    HANDLE thread = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_dialogThreadMutex);
+        thread = g_dialogThread;
+        g_dialogThread = nullptr;
+    }
+    if (thread) {
+        while (WaitForSingleObject(thread, 100) == WAIT_TIMEOUT) {
+            HWND active = g_activeDialogHwnd.load();
+            if (active && IsWindow(active)) {
+                PostMessageW(active, WM_CLOSE, 0, 0);
+            }
         }
+        CloseHandle(thread);
     }
 }
 
