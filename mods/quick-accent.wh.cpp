@@ -5,6 +5,8 @@
 // @version             1.2
 // @author              RoccoZero
 // @github              https://github.com/RoccoZero
+// @include             windhawk-mod-uiaccess.exe
+// @include             windhawk-mod.exe
 // @include             windhawk.exe
 // @compilerOptions     -lshell32 -lshcore -lgdi32 -lgdiplus -ladvapi32 -luser32
 // ==/WindhawkMod==
@@ -37,6 +39,7 @@ multiple languages, or choose **Any language** to allow all layouts.
 Choose **All character sets** to enable every set.
 
 The picker keeps focus in the active application.
+Typing in apps running as administrator requires Windhawk 2.0 with UIAccess.
 
 The built-in character mappings come from
 [Microsoft PowerToys Quick Accent](https://github.com/microsoft/PowerToys/tree/7060cd09a87bc9b9ace904987ab21771bb7d9d27/src/modules/poweraccent),
