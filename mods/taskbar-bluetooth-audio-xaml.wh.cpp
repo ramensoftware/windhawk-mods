@@ -818,6 +818,11 @@ XamlRoot GetTaskbarXamlRoot(HWND taskbarWindow) {
             g_stdRefDecref(taskbarHostSharedPtr[1]);
         return nullptr;
     }
+#elif defined(_M_IX86)
+    Wh_Log(L"Taskbar Bluetooth Audio: 32-bit taskbar XAML is unsupported");
+    if (taskbarHostSharedPtr[1] && g_stdRefDecref)
+        g_stdRefDecref(taskbarHostSharedPtr[1]);
+    return nullptr;
 #else
 #error "Unsupported architecture"
 #endif
