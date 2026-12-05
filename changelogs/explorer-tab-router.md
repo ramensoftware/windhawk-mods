@@ -1,3 +1,7 @@
+## 1.1.5 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3f125f6f41fa9ca6cd6d1fdd42c894c7826e6852/mods/explorer-tab-router.wh.cpp))
+
+* Fix first-open focus flicker when routing Recycle Bin or an ordinary folder into an existing Explorer window.
+
 ## 1.1.4 ([Nov 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5aba357fee3c0842e0bcb73d5ce770268466b8cb/mods/explorer-tab-router.wh.cpp))
 
 * Fix mouse and keyboard selection in merged Explorer tabs, including folders opened with no selected items.

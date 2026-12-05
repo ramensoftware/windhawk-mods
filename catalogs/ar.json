@@ -8363,7 +8363,7 @@
         "ratingUsers": 12,
         "reviews": 0,
         "trendingSorting": 0.9126313224963184,
-        "updated": 1795413781000,
+        "updated": 1796500905000,
         "users": 160
       },
       "metadata": {
@@ -8380,7 +8380,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Tab Router",
-        "version": "1.1.4"
+        "version": "1.1.5"
       }
     },
     "explorer-tab-utility-window-hider": {
@@ -19831,7 +19831,7 @@
         "ratingUsers": 22,
         "reviews": 0,
         "trendingSorting": -0.06224528515281672,
-        "updated": 1794340991000,
+        "updated": 1796500899000,
         "users": 223
       },
       "metadata": {
@@ -19840,14 +19840,14 @@
         ],
         "author": "pleromyst",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion",
-        "description": "Move the native Windows 11 clock/notification button to the left without shifting centered taskbar apps",
+        "description": "Move the native Windows 11 clock/notification button to a separate tray on the left",
         "github": "https://github.com/pleromyst",
         "include": [
           "explorer.exe"
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Clock to Left",
-        "version": "2.3.19"
+        "version": "2.3.20"
       }
     },
     "taskbar-collapse-to-running": {

@@ -1,3 +1,11 @@
+## 2.3.20 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e9aecef56034c5edcaea6b1307129841fc73f701/mods/taskbar-clock-to-left.wh.cpp))
+
+* Fix clock placement on Windows 11 Insider builds that use the newer system tray layout.
+* Improve support for formatted clock text from Taskbar Clock Customization.
+* Resize the left clock tray when notification badges or desktop indicators change the clock button’s width.
+* Let Windows position centered taskbar apps using the remaining native tray width. The app buttons may shift when the clock moves left.
+* Allow the clock to move left with multiple monitors connected when the taskbar is shown only on the main display.
+
 ## 2.3.19 ([Nov 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a06823eedc04704de05a94fff7778a2410e72068/mods/taskbar-clock-to-left.wh.cpp))
 
 * Support horizontal `StackPanel` tray layouts alongside `Grid`.
