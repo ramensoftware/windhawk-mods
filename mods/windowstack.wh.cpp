@@ -89,12 +89,18 @@ order. If you use that mod, turn off "Remember where windows were" here so both
 mods do not save the same window.
 - **Window Rules** has a per-app "keep on top" rule, which overlaps with
 pinning.
+- **Tiling Helper** tiles the windows on the current monitor in a Master+Stack
+layout with adjustable ratios and hotkeys. WindowStack's collage is different:
+it arranges only the pinned windows, offers preset layouts per window count,
+and adds on-screen dividers and a layout panel. Collage is also temporary and
+can be turned off to put the windows back.
 
 WindowStack is a separate mod because the pill-based stack manager (the list,
 drag reordering, live previews and wheel cycling) is not available in those
 mods, and the pin button needs its own per-window overlay. The position memory
 belongs here because it also restores which windows were pinned and their order,
-which the other mods do not track.
+which the other mods do not track. The collage is built around the pinned set
+and the pill, not as a general desktop tiler.
 
 ### Made for Windows
 Real Windows glass (the same system blur Windows uses) with a tint, soft light
@@ -109,6 +115,7 @@ to turn that hotkey off. Every hotkey needs at least one of Ctrl, Alt, Shift or
 Win. Only the pin and pill hotkeys have defaults. The next and previous hotkeys
 are empty because the pill and the mouse wheel already cover cycling.
 
+// clang-format off
 | Default | Action |
 |---|---|
 | Ctrl+Alt+Shift+P | Pin or unpin the window you are using |
@@ -118,11 +125,13 @@ are empty because the pill and the mouse wheel already cover cycling.
 | Ctrl+Alt+Shift+C | Arrange the pinned windows in a collage, or go back to
 normal | | Ctrl+Alt+Shift+L | Open the collage panel | | (not set) | Next
 collage layout |
+// clang-format on
 
-**AltGr note:** Windows reports AltGr as Ctrl+Alt. On layouts where AltGr
-produces characters (for example AltGr+W types `|` on Czech and Hungarian
-keyboards), a Ctrl+Alt hotkey can block that character. Pick different
-combinations if this affects you.
+**AltGr note:** Windows reports AltGr as Ctrl+Alt (and AltGr+Shift as
+Ctrl+Alt+Shift). On layouts where that combination types a character (for
+example AltGr+Shift+W types `Å` on US-International, and AltGr+W types `|`
+on Czech and Hungarian keyboards), a hotkey using the same combination can
+block that character. Pick different combinations if this affects you.
 
 ## Collage layouts
 Press the collage hotkey (or click the layout button in the pill header) and
@@ -204,7 +213,7 @@ different combination.
   $description: Follow your Windows setting, or force the pill to dark or light.
   $options:
   - system: Follow Windows
-  - dark: Glass (dark)
+  - dark: Glass mode
   - light: Light
 - animations: true
   $name: Smooth animations
@@ -322,6 +331,7 @@ different combination.
 // ==/WindhawkModSettings==
 
 #include <dwmapi.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <windhawk_utils.h>
@@ -613,18 +623,45 @@ static std::wstring StoreDir() {
         return L"";
     return b;
 }
+static std::wstring StoreFile() {
+    std::wstring dir = StoreDir();
+    if (dir.empty())
+        return L"";
+    std::wstring sid;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        DWORD len = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &len);
+        if (len > 0) {
+            std::vector<BYTE> buf(len);
+            if (GetTokenInformation(token, TokenUser, buf.data(), len, &len)) {
+                LPWSTR str = nullptr;
+                if (ConvertSidToStringSidW(((TOKEN_USER*)buf.data())->User.Sid,
+                                           &str)) {
+                    sid = str;
+                    LocalFree(str);
+                }
+            }
+        }
+        CloseHandle(token);
+    }
+    // Include the user SID so fast-user-switching sessions don't share state.
+    // Fall back to a shared name only if the SID can't be read.
+    std::wstring name =
+        sid.empty() ? L"state.jsonl" : (L"state-" + sid + L".jsonl");
+    return dir + L"\\" + name;
+}
 static void MarkDirty() {
     g_storeDirty = true;
     g_storeDirtyTick = GetTickCount();
 }
 
 static void LoadStore() {
-    std::wstring dir = StoreDir();
-    if (dir.empty())
+    std::wstring path = StoreFile();
+    if (path.empty())
         return;
-    HANDLE f = CreateFileW((dir + L"\\state.jsonl").c_str(), GENERIC_READ,
-                           FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE)
         return;
     LARGE_INTEGER sz{};
@@ -678,10 +715,10 @@ static void LoadStore() {
 static void SaveStore(bool force) {
     if (!g_storeDirty && !force)
         return;
-    std::wstring dir = StoreDir();
-    if (dir.empty())
+    std::wstring fin = StoreFile();
+    if (fin.empty())
         return;
-    CreateDirectoryW(dir.c_str(), nullptr);
+    CreateDirectoryW(StoreDir().c_str(), nullptr);
     std::string out;
     for (auto& p : g_prefs)
         out += JsonLine({{L"t", L"pref"}, {L"k", p.first}, {L"v", p.second}}) +
@@ -707,7 +744,7 @@ static void SaveStore(bool force) {
     }
     // Write to a temp file, flush, then atomically replace: a crash never
     // leaves a half-written state file.
-    std::wstring fin = dir + L"\\state.jsonl", tmp = fin + L".tmp";
+    std::wstring tmp = fin + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr,
                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE)
@@ -1190,18 +1227,24 @@ static Win* FindWin(HWND h) {
 }
 
 static std::unordered_map<std::wstring, std::wstring> g_nameCache;
-// Windhawk 1.7.3 runs tool mods as 32-bit; without this, System32 paths are
+// Windhawk 1.7.3 runs tool mods as 32-bit. Under WOW64, %windir%\System32 is
 // redirected to SysWOW64, so the name or icon of a 64-bit-only tool would fall
-// back to the file name or a generic icon.
-struct FsRedirectionOff {
-    PVOID old = nullptr;
-    bool off = false;
-    FsRedirectionOff() { off = Wow64DisableWow64FsRedirection(&old) != FALSE; }
-    ~FsRedirectionOff() {
-        if (off)
-            Wow64RevertWow64FsRedirection(old);
-    }
-};
+// back to the file name or a generic icon. Map System32 paths to Sysnative
+// instead of turning off file-system redirection on the thread (disabling
+// redirection breaks DLL loading).
+static std::wstring NativePath(const std::wstring& path) {
+    BOOL wow64 = FALSE;
+    WCHAR sys[MAX_PATH] = {}, win[MAX_PATH] = {};
+    if (!IsWow64Process(GetCurrentProcess(), &wow64) || !wow64 ||
+        !GetSystemDirectoryW(sys, ARRAYSIZE(sys)) ||
+        !GetSystemWindowsDirectoryW(win, ARRAYSIZE(win)))
+        return path;
+    size_t n = wcslen(sys);
+    if (path.size() <= n || _wcsnicmp(path.c_str(), sys, n) != 0 ||
+        path[n] != L'\\')
+        return path;
+    return std::wstring(win) + L"\\Sysnative" + path.substr(n);
+}
 static std::wstring AppDisplayName(const Win* w) {
     std::wstring le = Lower(w->exe);
     if (le.size() >= 12 && le.compare(le.size() - 12, 12, L"explorer.exe") == 0)
@@ -1213,11 +1256,11 @@ static std::wstring AppDisplayName(const Win* w) {
     if (it != g_nameCache.end())
         return it->second;
     std::wstring name;
-    FsRedirectionOff fsOff;
-    DWORD dummy = 0, sz = GetFileVersionInfoSizeW(w->exe.c_str(), &dummy);
+    std::wstring exePath = NativePath(w->exe);
+    DWORD dummy = 0, sz = GetFileVersionInfoSizeW(exePath.c_str(), &dummy);
     if (sz) {
         std::vector<BYTE> buf(sz);
-        if (GetFileVersionInfoW(w->exe.c_str(), 0, sz, buf.data())) {
+        if (GetFileVersionInfoW(exePath.c_str(), 0, sz, buf.data())) {
             struct LT {
                 WORD l, c;
             };
@@ -1333,9 +1376,9 @@ static gp::Bitmap* LoadIconBitmap(Win* w) {
     if (!ic)
         ic = (HICON)GetClassLongPtrW(w->h, GCLP_HICONSM);
     if (!ic) {
-        FsRedirectionOff fsOff;
+        std::wstring exePath = NativePath(w->exe);
         SHFILEINFOW sfi{};
-        if (SHGetFileInfoW(w->exe.c_str(), 0, &sfi, sizeof sfi,
+        if (SHGetFileInfoW(exePath.c_str(), 0, &sfi, sizeof sfi,
                            SHGFI_ICON | SHGFI_LARGEICON)) {
             ic = sfi.hIcon;
             own = true;
@@ -1933,8 +1976,7 @@ static GlassParts* GlassPartsGet() {
     HRESULT hr = E_NOTIMPL;
     try {
         if (!create || FAILED(hr = create(opt, winrt::put_abi(p->queue)))) {
-            Wh_Log(L"WindowStack: glass unavailable (dispatcher queue): %08X",
-                   (unsigned)hr);
+            Wh_Log(L"glass unavailable (dispatcher queue): %08X", (unsigned)hr);
             g_glassFailed = true;
             delete p;
             return nullptr;
@@ -1944,7 +1986,7 @@ static GlassParts* GlassPartsGet() {
             p->compositor.CreateHostBackdropBrush();  // Windows' own blur of
                                                       // what is behind
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"WindowStack: glass unavailable: %08X", (unsigned)e.code());
+        Wh_Log(L"glass unavailable: %08X", (unsigned)e.code());
         g_glassFailed = true;
         delete p;
         return nullptr;
@@ -2436,7 +2478,7 @@ static void GlassUpdate(Glass& gl,
         }
         gl.ok = true;
     } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"WindowStack: glass refused: %08X", (unsigned)e.code());
+        Wh_Log(L"glass refused: %08X", (unsigned)e.code());
         gl.refusedAt = NowSec();
         GlassDestroy(gl);
     }
@@ -3977,7 +4019,7 @@ static void OpenMenu() {
         {0, L"", false, 2},
         {0, L"Theme", false, 1},
         I(MID_TS, L"Follow Windows", g_cfg.theme == 0),
-        I(MID_TD, L"Glass", g_cfg.theme == 1),
+        I(MID_TD, L"Glass mode", g_cfg.theme == 1),
         I(MID_TL, L"Light", g_cfg.theme == 2),
         {0, L"", false, 2},
         {0, L"Show on", false, 1},
@@ -4937,7 +4979,7 @@ static void CollageRelease(const CWin& c) {  // put a window back where it was
                  c.orig.right - c.orig.left, c.orig.bottom - c.orig.top,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     if (c.origMax)
-        ShowWindow(c.h, SW_MAXIMIZE);
+        ShowWindowAsync(c.h, SW_MAXIMIZE);
 }
 static int
 PillReserve() {  // keep tiled windows out from under the collapsed pill
@@ -5153,7 +5195,7 @@ static void CollageRetarget() {
 static void CollageFinish() {
     for (auto& c : g_col.wins)
         if (IsWindow(c.h) && c.origMax)
-            ShowWindow(c.h, SW_MAXIMIZE);
+            ShowWindowAsync(c.h, SW_MAXIMIZE);
     g_col.wins.clear();
     g_col.active = g_col.leaving = g_col.instant = false;
     g_collageOn = false;
@@ -6006,13 +6048,14 @@ static void RefreshSystemFlags() {
         L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &on, &sz);
     SYSTEM_POWER_STATUS sp{};
     bool saver = GetSystemPowerStatus(&sp) && sp.SystemStatusFlag == 1;
-    BOOL routing = TRUE;
+    DWORD routing = MOUSEWHEEL_ROUTING_FOCUS;
     if (!SystemParametersInfoW(SPI_GETMOUSEWHEELROUTING, 0, &routing, 0))
-        routing = TRUE;
+        routing = MOUSEWHEEL_ROUTING_FOCUS;
     bool changed = (on != 0) != g_transparencyOn || saver != g_energySaver;
     g_transparencyOn = on != 0;
     g_energySaver = saver;
-    g_wheelRouting = routing != FALSE;
+    // Only mouse-position routing delivers the wheel to the hovered window.
+    g_wheelRouting = routing == MOUSEWHEEL_ROUTING_MOUSE_POS;
     if (g_wheelRouting)
         WheelHook(false);  // the pill gets WM_MOUSEWHEEL directly
     if (changed) {
@@ -6026,7 +6069,8 @@ static void GlassRenewAll() {
     GlassDestroy(g_pill.glass);
     GlassDestroy(g_menu.glass);
     GlassDestroy(g_toast.glass);
-    g_pill.dirty = g_menu.dirty = true;
+    GlassDestroy(g_panel.glass);
+    g_pill.dirty = g_menu.dirty = g_panel.dirty = true;
     KickAnim();
 }
 static DWORD OsBuild() {
@@ -6098,7 +6142,7 @@ static void RegisterHotkeys() {
         if (g_cfg.hk[i].empty() || !ParseHotkey(g_cfg.hk[i], mods, vk))
             continue;
         if (!RegisterHotKey(g_ctl, HK_PILL + i, mods | MOD_NOREPEAT, vk))
-            Wh_Log(L"WindowStack: hotkey %d is already in use", i);
+            Wh_Log(L"hotkey %d is already in use", i);
     }
 }
 
@@ -6534,8 +6578,7 @@ static DWORD WINAPI UiThread(LPVOID) {
         wc.hInstance = g_inst;
         wc.lpszClassName = c.n;
         if (!RegisterClassExW(&wc)) {
-            Wh_Log(L"WindowStack: RegisterClassExW(%s) failed: %lu", c.n,
-                   GetLastError());
+            Wh_Log(L"RegisterClassExW(%s) failed: %lu", c.n, GetLastError());
             classesOk = false;
             break;
         }
