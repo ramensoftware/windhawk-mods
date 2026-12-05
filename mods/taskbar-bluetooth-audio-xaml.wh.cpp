@@ -2,13 +2,15 @@
 // @id              taskbar-bluetooth-audio-xaml
 // @name            Taskbar Bluetooth Audio
 // @description     Connect and disconnect paired Bluetooth audio devices from the Windows 11 taskbar. Limitation: its menu cannot open while the Taskbar Fluent Media Player (TFMP) flyout is open.
+// @name:es-ES      Audio Bluetooth en la barra de tareas
+// @description:es-ES Conecta y desconecta dispositivos de audio Bluetooth emparejados desde la barra de tareas de Windows 11. El menú no puede abrirse mientras esté abierto el panel de Taskbar Fluent Media Player (TFMP).
 // @version         1.0.0
 // @author          kraventD
 // @github          https://github.com/kraventD
 // @license         MIT
 // @include         windhawk.exe
 // @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lwindowsapp -lshell32 -ladvapi32 -lcfgmgr32 -lsetupapi -lbthprops
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lwindowsapp -lshell32 -ladvapi32 -lcfgmgr32
 // ==/WindhawkMod==
 
 // Native XAML taskbar integration and Bluetooth UI. The Bluetooth backend is
@@ -30,6 +32,9 @@ Adds a compact native XAML widget to the Windows 11 taskbar for connecting and d
 
 ## Limitation
 The Bluetooth menu cannot open while the Taskbar Fluent Media Player (TFMP) flyout is open. Close the TFMP flyout before opening the Bluetooth menu.
+
+## Why this is a separate mod
+This mod adds a compact, native Windows 11 taskbar widget next to the hidden-icons button and focuses only on Bluetooth audio connection controls. [Wireless Quick Settings](https://windhawk.net/mods/wireless-quick-settings) offers a broader Wi-Fi and Bluetooth flyout, while this mod keeps the audio-device action directly on the taskbar.
 */
 // ==/WindhawkModReadme==
 
@@ -114,13 +119,10 @@ void WhTool_ModUninit();
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
-#include <winrt/Windows.UI.Composition.h>
-#include <winrt/Windows.Graphics.Effects.h>
 
 // BEGIN BACKEND AMALGAMATION DECLARATIONS
 
 
-// Source: src/ks_control.h
 
 // MinGW's ks.h and devicetopology.h each declare IKsControl with a different
 // return type for KsProperty (NTSTATUS vs HRESULT).  Include ks.h while the
@@ -153,12 +155,10 @@ static const GUID kIidIKsControlLocal = {
     0x28f54685, 0x06fd, 0x11d2, {0xb2, 0x7a, 0x00, 0xa0, 0xc9, 0x22, 0x31, 0x96}};
 
 
-// Source: src/device_model.h
 
 #include <mmdeviceapi.h>
 
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -171,13 +171,6 @@ enum class ConnectionSource {
     BluetoothApi,
     AudioEndpoint,
     Both,
-};
-
-struct BatteryReading {
-    std::uint8_t percent = 0;
-    std::wstring source;       // e.g. L"DEVPKEY_Bluetooth_BatteryLevel (HFP devnode)"
-    std::wstring instanceId;   // devnode that published the value
-    std::wstring updatedUtc;   // optional, formatted FILETIME from pid 7
 };
 
 struct AudioEndpointRecord {
@@ -212,7 +205,6 @@ struct BluetoothDeviceRecord {
     std::vector<AudioEndpointRecord> endpoints;
     std::vector<AudioFilterRecord> filters;
 
-    std::optional<BatteryReading> battery;
 };
 
 std::wstring ConnectionSourceToString(ConnectionSource source);
@@ -220,7 +212,6 @@ std::wstring ConnectionSourceToString(ConnectionSource source);
 }  // namespace btat
 
 
-// Source: src/common.h
 
 #include <windows.h>
 
@@ -258,7 +249,6 @@ std::wstring Trim(const std::wstring& value);
 }  // namespace btat
 
 
-// Source: src/core_audio.h
 
 #include <windows.h>
 #include <mmdeviceapi.h>
@@ -291,16 +281,11 @@ bool SupportsBtAudioPropertySet(IKsControl* ks);
 
 HRESULT GetDefaultRenderEndpointId(std::wstring& out);
 
-// Uses undocumented IPolicyConfig::SetDefaultEndpoint for Console, Multimedia
-// and Communications roles, then reads back the effective default.
-HRESULT SetDefaultRenderEndpoint(const std::wstring& endpointId);
-
 const wchar_t* DeviceStateToString(DWORD state);
 
 }  // namespace btat
 
 
-// Source: src/bluetooth_devices.h
 
 #include <string>
 #include <vector>
@@ -316,7 +301,6 @@ struct DeviceInventory {
 //  * paired BR/EDR devices from BluetoothFindFirstDevice (no inquiry, no pairing changes)
 //  * Core Audio endpoints (render + capture, including unplugged)
 //  * PnP/KS filter nodes, joined by device container GUID and BR/EDR MAC
-// Battery is attached only from real device properties; no estimation is made.
 HRESULT BuildDeviceInventory(DeviceInventory& out);
 
 // Accepts MAC (with or without separators), container GUID, Core Audio endpoint
@@ -326,22 +310,15 @@ const BluetoothDeviceRecord* FindDevice(const DeviceInventory& inventory, const 
 }  // namespace btat
 
 
-// Source: src/commands.h
 
 #include <functional>
 #include <string>
 
 namespace btat {
 
-int RunList(const DeviceInventory& inventory, bool json);
-int RunStatus(const DeviceInventory& inventory, const std::wstring& query, bool json);
-int RunBattery(const DeviceInventory& inventory, const std::wstring& query, bool json);
+std::wstring SerializeDeviceList(const DeviceInventory& inventory);
 int RunConnect(const std::wstring& query);
 int RunDisconnect(const std::wstring& query);
-int RunToggle(const std::wstring& query);
-int RunSetDefault(const std::wstring& query);
-
-void PrintHelp();
 
 // The CLI writes to stdout. A persistent backend can redirect each worker
 // thread to its own buffer without touching global streams. Passing nullptr
@@ -365,18 +342,13 @@ void SetProgressCallback(ProgressCallback callback);
 }  // namespace btat
 
 
-// Source: src/server.h
 
 #include <windows.h>
 
 namespace btat {
 
-// Starts the persistent local IPC server. Returns 0 on clean shutdown; if
-// another instance is already running this returns immediately.
-// In managed-persistent mode, the caller-owned manual-reset stop event ends
-// the server and must remain valid until RunServer returns. Standalone mode
-// preserves the existing ten-minute idle shutdown behavior.
-int RunServer(bool managedPersistent = false, HANDLE stopEvent = nullptr);
+// Starts the local IPC server until its host signals stopEvent.
+int RunServer(HANDLE stopEvent);
 
 }  // namespace btat
 
@@ -397,17 +369,6 @@ using namespace winrt::Windows::UI::Xaml::Media;
 using namespace winrt::Windows::UI::Xaml::Shapes;
 using winrt::Windows::UI::Color;
 
-struct IGraphicsEffectD2D1Interop : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR name, UINT* index, int* mapping) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetProperty(UINT index, void** value) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetSource(UINT index, void** source) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) = 0;
-};
-__CRT_UUID_DECL(IGraphicsEffectD2D1Interop, 0x2fc57384, 0xa068, 0x44d7, 0xa3, 0x31, 0x30, 0x98,
-                0x2f, 0xcf, 0x71, 0x77)
-
 namespace {
 
 constexpr wchar_t kElementName[] = L"TaskbarBluetoothAudioXamlPrototype";
@@ -417,13 +378,16 @@ constexpr DWORD kBackendRetryMs = 5000;
 constexpr DWORD kPipeIoTimeoutMs = 5000;
 constexpr DWORD kTaskbarInjectRetryIntervalMs = 250;
 constexpr int kTaskbarInjectRetryAttempts = 20;
+const wchar_t* UiText(const wchar_t* english, const wchar_t* spanish) {
+    static const bool spanishUi = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH;
+    return spanishUi ? spanish : english;
+}
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_quit{false};
 std::atomic<bool> g_widgetAttached{false};
-constexpr int kWidgetPosition = 0; // immediately before the hidden-icons button
 HWND g_taskbarWindow = nullptr;
-Panel g_trayPanel{nullptr};
-FrameworkElement g_taskbarElement{nullptr};
+[[clang::no_destroy]] Panel g_trayPanel{nullptr};
+[[clang::no_destroy]] FrameworkElement g_taskbarElement{nullptr};
 bool g_insertedGridColumn = false;
 int g_insertedColumn = -1;
 HANDLE g_workerThread = nullptr;
@@ -445,26 +409,18 @@ UiOperationState g_operationState = UiOperationState::Idle;
 int g_operationAttempt = 0;
 std::atomic<ULONGLONG> g_operationId{0};
 DWORD g_errorTick = 0, g_operationErrorTick = 0;
-winrt::Windows::UI::Xaml::Controls::Button g_widgetButton{nullptr};
-winrt::Windows::UI::Xaml::Controls::Button g_toggleButton{nullptr};
-winrt::Windows::UI::Xaml::Controls::Button g_menuButton{nullptr};
-winrt::Windows::UI::Xaml::Controls::Button g_cancelOperationButton{nullptr};
-winrt::Windows::UI::Xaml::Controls::Flyout g_menuFlyout{nullptr};
-bool g_menuFlyoutOpen = false;
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::Button g_toggleButton{nullptr};
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::Button g_menuButton{nullptr};
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::Button g_cancelOperationButton{nullptr};
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::Flyout g_menuFlyout{nullptr};
+std::atomic<bool> g_menuFlyoutOpen{false};
 bool g_menuFlyoutClosingFromArrow = false;
 bool g_menuProgrammaticHide = false;
-winrt::Windows::UI::Xaml::Controls::StackPanel g_deviceRows{nullptr};
-winrt::Windows::UI::Xaml::Controls::TextBlock g_widgetIcon{nullptr};
-winrt::Windows::UI::Xaml::Controls::TextBlock g_widgetChevron{nullptr};
-winrt::Windows::UI::Xaml::Controls::TextBlock g_menuStatus{nullptr};
-winrt::Windows::UI::Xaml::Controls::TextBlock g_menuFooter{nullptr};
-std::wstring g_selectedIdPath;
-winrt::Windows::UI::Xaml::Controls::Border g_backdropHost{nullptr};
-Grid g_menuSurface{nullptr};
-winrt::Windows::UI::Composition::SpriteVisual g_backdropSprite{nullptr};
-winrt::Windows::UI::Composition::CompositionRoundedRectangleGeometry g_menuClip{nullptr};
-winrt::event_token g_menuSurfaceSizeToken{};
-bool g_menuSurfaceSizeSubscribed = false;
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::StackPanel g_deviceRows{nullptr};
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::TextBlock g_widgetIcon{nullptr};
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::TextBlock g_widgetChevron{nullptr};
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::TextBlock g_menuStatus{nullptr};
+[[clang::no_destroy]] winrt::Windows::UI::Xaml::Controls::TextBlock g_menuFooter{nullptr};
 
 using CTaskBandGetTaskbarHost_t = void*(WINAPI*)(void*, void*);
 using TaskbarHostFrameHeight_t = int(WINAPI*)(void*);
@@ -478,68 +434,6 @@ CTaskBandGetTaskbarHost_t g_getSecondaryTaskbarHost = nullptr;
 TaskbarHostFrameHeight_t g_taskbarHostFrameHeight = nullptr;
 StdRefDecref_t g_stdRefDecref = nullptr;
 TrayUIStartTaskbar_t g_startTaskbarOriginal = nullptr;
-
-// Minimal D2D effect interop adapted from TFMP 1.7.0's MakeXsEffect. This
-// creates a native GaussianBlur graph without Win2D or another dependency.
-constexpr GUID kD2D1GaussianBlurEffect =
-    {0x1feb6d69, 0x2fe6, 0x4ac9, {0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5}};
-
-struct D2DEffectGraph
-    : winrt::implements<D2DEffectGraph, winrt::Windows::Graphics::Effects::IGraphicsEffect,
-                        winrt::Windows::Graphics::Effects::IGraphicsEffectSource,
-                        IGraphicsEffectD2D1Interop> {
-    GUID effectId{};
-    std::vector<winrt::Windows::Foundation::IPropertyValue> properties;
-    std::vector<winrt::Windows::Graphics::Effects::IGraphicsEffectSource> sources;
-    winrt::hstring name;
-    winrt::hstring Name() const { return name; }
-    void Name(winrt::hstring const& value) { name=value; }
-    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* out) override {
-        if(!out) return E_POINTER; *out=effectId; return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR,UINT*,int*) override { return E_INVALIDARG; }
-    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) override {
-        if(!count) return E_POINTER; *count=static_cast<UINT>(properties.size()); return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetProperty(UINT index,void** value) override {
-        if(!value) return E_POINTER; *value=nullptr;
-        if(index>=properties.size()) return E_INVALIDARG;
-        winrt::copy_to_abi(properties[index],*value); return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetSource(UINT index,void** source) override {
-        if(!source) return E_POINTER; *source=nullptr;
-        if(index>=sources.size()) return E_INVALIDARG;
-        winrt::copy_to_abi(sources[index],*source); return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) override {
-        if(!count) return E_POINTER; *count=static_cast<UINT>(sources.size()); return S_OK;
-    }
-};
-
-winrt::Windows::Graphics::Effects::IGraphicsEffect MakeGaussianBlurEffect(
-    winrt::Windows::Graphics::Effects::IGraphicsEffectSource const& source,double sigma) {
-    auto effect=winrt::make_self<D2DEffectGraph>();
-    effect->effectId=kD2D1GaussianBlurEffect;
-    effect->properties.push_back(winrt::Windows::Foundation::PropertyValue::CreateSingle(static_cast<float>(sigma)).as<winrt::Windows::Foundation::IPropertyValue>());
-    effect->properties.push_back(winrt::Windows::Foundation::PropertyValue::CreateUInt32(1).as<winrt::Windows::Foundation::IPropertyValue>()); // hard border
-    effect->properties.push_back(winrt::Windows::Foundation::PropertyValue::CreateUInt32(1).as<winrt::Windows::Foundation::IPropertyValue>()); // balanced
-    effect->sources.push_back(source);
-    return effect.as<winrt::Windows::Graphics::Effects::IGraphicsEffect>();
-}
-
-winrt::Windows::UI::Composition::CompositionEffectBrush MakeBackdropBlurBrush(
-    winrt::Windows::UI::Composition::Compositor const& compositor) {
-    using namespace winrt::Windows::UI::Composition;
-    auto backdrop=compositor.CreateHostBackdropBrush();
-    CompositionEffectSourceParameter source{L"TaskbarBluetoothBackdrop"};
-    auto effect=MakeGaussianBlurEffect(source,10.0);
-    auto brush=compositor.CreateEffectFactory(effect).CreateBrush();
-    brush.SetSourceParameter(L"TaskbarBluetoothBackdrop",backdrop);
-    return brush;
-}
-
-void AttachCompositionBackdrop(Grid const& surface, Border const& host);
-void ClearCompositionBackdrop();
 
 bool IsReadableMemoryRange(const void* address, size_t size) {
     if (!address || !size) return false;
@@ -821,13 +715,14 @@ unsigned int WINAPI BackendWorker(LPVOID) {
                 if(SendRequest(pipe,Request(L"operation"),response)) PostResponseToUi(response);
                 else { CloseHandle(pipe); pipe=nullptr; }
             }
-            if(pipe && now-lastPoll>=kDevicePollIntervalMs) {
+            if(pipe && g_menuFlyoutOpen.load(std::memory_order_acquire) &&
+               now-lastPoll>=kDevicePollIntervalMs) {
                 lastPoll=now;
                 if(SendRequest(pipe,Request(L"list"),response)) PostResponseToUi(response);
                 else { CloseHandle(pipe); pipe=nullptr; }
             }
         } else if(!has && GetTickCount()-lastError>=kBackendRetryMs) {
-            lastError=GetTickCount(); PostResponseToUi(L"{\"kind\":\"error\",\"output\":\"Backend no disponible; reintentando\",\"code\":1}");
+            lastError=GetTickCount(); PostResponseToUi(L"{\"kind\":\"error\",\"output\":\"Backend unavailable; retrying\",\"code\":1}");
         }
         WaitForSingleObject(g_actionEvent,100); ResetEvent(g_actionEvent);
     }
@@ -911,6 +806,20 @@ XamlRoot GetTaskbarXamlRoot(HWND taskbarWindow) {
             g_stdRefDecref(taskbarHostSharedPtr[1]);
         return nullptr;
     }
+#elif defined(_M_ARM64)
+    const DWORD* code = reinterpret_cast<const DWORD*>(g_taskbarHostFrameHeight);
+    if (code && code[0] == 0xD503237F &&
+        (code[1] & 0xFFC07FFF) == 0xA9807BFD && code[2] == 0x910003FD &&
+        (code[3] & 0xFFF00FE0) == 0xF8400C00) {
+        elementOffset = (code[3] >> 12) & 0xFF;
+    } else {
+        Wh_Log(L"XAML prototype: unsupported TaskbarHost::FrameHeight pattern");
+        if (taskbarHostSharedPtr[1] && g_stdRefDecref)
+            g_stdRefDecref(taskbarHostSharedPtr[1]);
+        return nullptr;
+    }
+#else
+#error "Unsupported architecture"
 #endif
 
     auto* elementUnknown = *reinterpret_cast<IUnknown**>(
@@ -975,13 +884,13 @@ Color Accent(const DeviceInfo* d) {
 }
 std::wstring Status(const DeviceInfo& d) {
     if(OperationActiveFor(d)) {
-        if(g_operationState==UiOperationState::Canceling) return L"Cancelando…";
-        return g_operationKind==L"disconnect" ? L"Desconectando…" : L"Conectando…";
+        if(g_operationState==UiOperationState::Canceling) return UiText(L"Canceling…", L"Cancelando…");
+        return g_operationKind==L"disconnect" ? UiText(L"Disconnecting…", L"Desconectando…") : UiText(L"Connecting…", L"Conectando…");
     }
     if(g_operationState==UiOperationState::Error && g_operationDeviceId==d.id)
-        return L"La operación terminó con error";
-    if(d.connected) return L"Conectado";
-    return L"Desconectado";
+        return UiText(L"Operation failed", L"La operación terminó con error");
+    if(d.connected) return UiText(L"Connected", L"Conectado");
+    return UiText(L"Disconnected", L"Desconectado");
 }
 void StartToggle(const std::wstring& id) {
     if(g_operationId.load()) return;
@@ -1016,8 +925,6 @@ Grid BuildHeadphonesPrototype() {
     g_toggleButton.PointerEntered([](winrt::Windows::Foundation::IInspectable const& s,winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const&) { s.as<Button>().Background(Brush(15,255,255,255)); });
     g_toggleButton.PointerExited([](winrt::Windows::Foundation::IInspectable const& s,winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const&) { s.as<Button>().Background(Brush(0,0,0,0)); });
     item.Children().Append(g_toggleButton);
-    g_widgetChevron=MakeText(L"\uE70D",10,C(255,191,196,207)); g_widgetChevron.FontFamily(FontFamily(L"Segoe MDL2 Assets"));
-    g_widgetChevron.IsHitTestVisible(false);
     g_menuButton=Button(); g_menuButton.Content(g_widgetChevron); g_menuButton.Width(22); g_menuButton.Height(36);
     g_menuButton.HorizontalAlignment(HorizontalAlignment::Right); g_menuButton.VerticalAlignment(VerticalAlignment::Center);
     g_menuButton.Padding(Thickness{0,0,0,0}); g_menuButton.BorderThickness(Thickness{0,0,0,0}); g_menuButton.Background(Brush(0,0,0,0));
@@ -1058,7 +965,6 @@ Grid BuildHeadphonesPrototype() {
     g_menuButton.PointerExited([](winrt::Windows::Foundation::IInspectable const& s,winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const&) { s.as<Button>().Background(Brush(0,0,0,0)); });
     item.Children().Append(g_menuButton);
     g_menuFlyout=BuildMenu();
-    g_widgetButton=g_toggleButton;
     return item;
 }
 
@@ -1081,7 +987,7 @@ void RefreshXamlUi() {
             g_menuStatus.Text(g_errorText); g_menuStatus.Visibility(g_errorText.empty()?Visibility::Collapsed:Visibility::Visible);
         }
         if(g_menuFooter) {
-            g_menuFooter.Text(d ? (d->name.empty()?d->id:d->name)+L" seleccionado" : L"Sin dispositivos emparejados");
+            g_menuFooter.Text(d ? (d->name.empty()?d->id:d->name)+UiText(L" selected", L" seleccionado") : UiText(L"No paired devices", L"Sin dispositivos emparejados"));
         }
         if(g_cancelOperationButton) {
             const bool canCancel = g_operationState==UiOperationState::Running && g_operationId.load()!=0;
@@ -1123,9 +1029,9 @@ void HandleIpcResponse(const std::wstring& response) {
         g_operationId.store(0); g_operationPhase.clear();
         if(state==L"done") {
             g_operationState=UiOperationState::Idle;
-        } else if(state==L"canceled") { g_operationState=UiOperationState::Idle; g_errorText=L"Operación cancelada"; g_errorTick=GetTickCount(); }
+        } else if(state==L"canceled") { g_operationState=UiOperationState::Idle; g_errorText=UiText(L"Operation canceled", L"Operación cancelada"); g_errorTick=GetTickCount(); }
         else if(state==L"none" || state==L"missing") { g_operationState=UiOperationState::Idle; QueueAction(L"list|"); }
-        else { g_operationState=UiOperationState::Error; g_errorText=output.empty()?L"La operación terminó con error":output; g_errorTick=g_operationErrorTick=GetTickCount(); }
+        else { g_operationState=UiOperationState::Error; g_errorText=output.empty()?UiText(L"Operation failed", L"La operación terminó con error"):output; g_errorTick=g_operationErrorTick=GetTickCount(); }
         QueueAction(L"list|"); RefreshXamlUi(); return;
     }
     if(kind==L"cancel") { g_operationState=UiOperationState::Canceling; g_operationPhase=L"canceling"; RefreshXamlUi(); return; }
@@ -1135,7 +1041,7 @@ void HandleIpcResponse(const std::wstring& response) {
         if(!holdOperationError) { g_errorText.clear(); if(g_operationState==UiOperationState::Error) g_operationState=UiOperationState::Idle; }
         RefreshXamlUi(); return;
     }
-    if(kind==L"error") { g_errorText=output.empty()?L"Error del backend":output; g_errorTick=GetTickCount(); g_operationState=UiOperationState::Error; RefreshXamlUi(); return; }
+    if(kind==L"error") { g_errorText=output.empty()?UiText(L"Backend error", L"Error del backend"):output; g_errorTick=GetTickCount(); g_operationState=UiOperationState::Error; RefreshXamlUi(); return; }
 }
 
 void AddMenuRow(const DeviceInfo& d) {
@@ -1184,15 +1090,12 @@ Flyout BuildMenu() {
         acrylic.AlwaysUseFallback(false);
         background.Background(acrylic);
     } catch(...) { background.Background(Brush(0xB3,31,34,41)); }
-    Grid surface; g_menuSurface=surface;
-    Border backdropHost; backdropHost.IsHitTestVisible(false); backdropHost.Background(Brush(0,0,0,0));
-    backdropHost.HorizontalAlignment(HorizontalAlignment::Stretch); backdropHost.VerticalAlignment(VerticalAlignment::Stretch);
-    g_backdropHost=backdropHost;
+    Grid surface;
     Border tint; tint.IsHitTestVisible(false); tint.Background(Brush(0,31,34,41));
     tint.HorizontalAlignment(HorizontalAlignment::Stretch); tint.VerticalAlignment(VerticalAlignment::Stretch);
     StackPanel content; content.Width(320); content.Padding(Thickness{16,14,16,14}); content.Spacing(0);
-    content.Children().Append(MakeText(L"Audio Bluetooth",18,C(255,244,244,246),600));
-    TextBlock subtitle=MakeText(L"Dispositivos emparejados",12,C(255,174,179,189)); subtitle.Margin(Thickness{0,4,0,10}); content.Children().Append(subtitle);
+    content.Children().Append(MakeText(UiText(L"Bluetooth Audio", L"Audio Bluetooth"),18,C(255,244,244,246),600));
+    TextBlock subtitle=MakeText(UiText(L"Paired devices", L"Dispositivos emparejados"),12,C(255,174,179,189)); subtitle.Margin(Thickness{0,4,0,10}); content.Children().Append(subtitle);
     g_deviceRows=StackPanel(); g_deviceRows.Spacing(4); content.Children().Append(g_deviceRows);
     g_menuStatus=MakeText(L"",12,C(255,225,138,138)); g_menuStatus.Margin(Thickness{0,8,0,0}); content.Children().Append(g_menuStatus);
     Border separator;
@@ -1202,7 +1105,7 @@ Flyout BuildMenu() {
     content.Children().Append(separator);
     g_menuFooter=MakeText(L"",11,C(255,146,153,167)); content.Children().Append(g_menuFooter);
     g_cancelOperationButton=Button();
-    g_cancelOperationButton.Content(MakeText(L"Cancelar operación",12,C(255,225,188,123)));
+    g_cancelOperationButton.Content(MakeText(UiText(L"Cancel operation", L"Cancelar operación"),12,C(255,225,188,123)));
     g_cancelOperationButton.HorizontalAlignment(HorizontalAlignment::Right);
     g_cancelOperationButton.Margin(Thickness{0,6,0,0});
     g_cancelOperationButton.Padding(Thickness{8,4,8,4});
@@ -1211,7 +1114,7 @@ Flyout BuildMenu() {
     g_cancelOperationButton.Visibility(Visibility::Collapsed);
     g_cancelOperationButton.Click([](auto const&,auto const&) { CancelOperation(); });
     content.Children().Append(g_cancelOperationButton);
-    surface.Children().Append(backdropHost); surface.Children().Append(tint); surface.Children().Append(content);
+    surface.Children().Append(tint); surface.Children().Append(content);
     background.Child(surface); shell.Children().Append(background); fly.Content(shell);
     Style presenter(winrt::xaml_typename<FlyoutPresenter>());
     presenter.Setters().Append(Setter(Control::BackgroundProperty(),winrt::box_value(Brush(0,0,0,0))));
@@ -1223,8 +1126,9 @@ Flyout BuildMenu() {
     presenter.Setters().Append(Setter(FrameworkElement::MaxHeightProperty(),winrt::box_value(10000.0)));
     presenter.Setters().Append(Setter(Control::CornerRadiusProperty(),winrt::box_value(CornerRadius{12,12,12,12})));
     fly.FlyoutPresenterStyle(presenter);
-    fly.Opened([shell,surface,backdropHost](auto const&,auto const&) {
+    fly.Opened([shell](auto const&,auto const&) {
         g_menuFlyoutOpen=true;
+        QueueAction(L"list|");
         g_menuFlyoutClosingFromArrow=false;
         g_menuProgrammaticHide=false;
         try {
@@ -1252,7 +1156,6 @@ Flyout BuildMenu() {
                g_menuFlyoutClosingFromArrow, g_menuProgrammaticHide);
     });
     fly.Closed([](auto const&,auto const&) {
-        ClearCompositionBackdrop();
         // Preserve the logical state only when the pass-through close originated
         // from a pressed arrow; its Click then consumes the toggle without reopening.
         g_menuFlyoutOpen=false;
@@ -1260,46 +1163,6 @@ Flyout BuildMenu() {
         g_menuProgrammaticHide=false;
     });
     return fly;
-}
-
-void AttachCompositionBackdrop(Grid const& surface, Border const& host) {
-    if(!surface || !host) return;
-    try {
-        namespace wuc=winrt::Windows::UI::Composition;
-        using wuxh=winrt::Windows::UI::Xaml::Hosting::ElementCompositionPreview;
-        const auto hostVisual=wuxh::GetElementVisual(host);
-        const wuc::Compositor compositor=hostVisual.Compositor();
-        const auto sprite=compositor.CreateSpriteVisual();
-        sprite.RelativeSizeAdjustment({1.0f,1.0f});
-        sprite.Brush(MakeBackdropBlurBrush(compositor));
-        wuxh::SetElementChildVisual(host,sprite);
-        g_backdropSprite=sprite;
-        const auto surfaceVisual=wuxh::GetElementVisual(surface);
-        const auto clip=compositor.CreateRoundedRectangleGeometry();
-        clip.CornerRadius({12.0f,12.0f});
-        clip.Size({static_cast<float>(surface.ActualWidth()),static_cast<float>(surface.ActualHeight())});
-        surfaceVisual.Clip(compositor.CreateGeometricClip(clip));
-        g_menuClip=clip;
-        g_menuSurfaceSizeToken=surface.SizeChanged([clip](
-            winrt::Windows::Foundation::IInspectable const&,
-            winrt::Windows::UI::Xaml::SizeChangedEventArgs const& args) {
-                try { clip.Size({static_cast<float>(args.NewSize().Width),static_cast<float>(args.NewSize().Height)}); }
-                catch(...) { Wh_Log(L"Taskbar Bluetooth Audio: backdrop clip resize failed"); }
-            });
-        g_menuSurfaceSizeSubscribed=true;
-        Wh_Log(L"Taskbar Bluetooth Audio: attached 10-DIP HostBackdrop composition layer");
-    } catch(...) { Wh_Log(L"Taskbar Bluetooth Audio: HostBackdrop composition layer unavailable"); }
-}
-
-void ClearCompositionBackdrop() {
-    try {
-        using wuxh=winrt::Windows::UI::Xaml::Hosting::ElementCompositionPreview;
-        if(g_menuSurface && g_menuSurfaceSizeSubscribed) g_menuSurface.SizeChanged(g_menuSurfaceSizeToken);
-        if(g_backdropHost) wuxh::SetElementChildVisual(g_backdropHost,nullptr);
-        if(g_menuSurface) wuxh::GetElementVisual(g_menuSurface).Clip(nullptr);
-    } catch(...) { Wh_Log(L"Taskbar Bluetooth Audio: failed to release backdrop layer"); }
-    g_menuSurfaceSizeSubscribed=false; g_menuSurfaceSizeToken={};
-    g_backdropSprite=nullptr; g_menuClip=nullptr; g_backdropHost=nullptr; g_menuSurface=nullptr;
 }
 
 void InsertGridColumn(Grid const& grid, int column) {
@@ -1321,7 +1184,6 @@ void InsertGridColumn(Grid const& grid, int column) {
 void RemoveInjectedElementOnThread(void*) {
     g_widgetAttached.store(false, std::memory_order_release);
     try { if(g_menuFlyout) { g_menuProgrammaticHide=true; g_menuFlyout.Hide(); } } catch(...) {}
-    ClearCompositionBackdrop();
     if (!g_trayPanel || !g_taskbarElement) {
         g_trayPanel = nullptr;
         g_taskbarElement = nullptr;
@@ -1352,13 +1214,33 @@ void RemoveInjectedElementOnThread(void*) {
     }
     g_trayPanel = nullptr;
     g_taskbarElement = nullptr;
-    g_widgetButton=nullptr; g_toggleButton=nullptr; g_menuButton=nullptr;
-    g_menuFlyout=nullptr; g_menuButton=nullptr; g_cancelOperationButton=nullptr;
+    g_toggleButton=nullptr; g_menuButton=nullptr;
+    g_menuFlyout=nullptr; g_cancelOperationButton=nullptr;
     g_menuFlyoutOpen=false; g_menuFlyoutClosingFromArrow=false; g_menuProgrammaticHide=false;
     g_deviceRows=nullptr;
     g_widgetIcon=nullptr; g_widgetChevron=nullptr; g_menuStatus=nullptr; g_menuFooter=nullptr;
     g_insertedGridColumn = false;
     g_insertedColumn = -1;
+}
+
+void StartBackendWorker() {
+    if (g_workerThread || g_unloading.load(std::memory_order_acquire)) {
+        return;
+    }
+    g_actionEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_actionEvent) {
+        Wh_Log(L"Taskbar Bluetooth Audio: couldn't create backend worker event");
+        return;
+    }
+    g_workerThread = reinterpret_cast<HANDLE>(
+        _beginthreadex(nullptr, 0, BackendWorker, nullptr, 0, nullptr));
+    if (!g_workerThread) {
+        CloseHandle(g_actionEvent);
+        g_actionEvent = nullptr;
+        Wh_Log(L"Taskbar Bluetooth Audio: couldn't start backend worker");
+        return;
+    }
+    QueueAction(L"list|");
 }
 
 void InjectOnTaskbarThread(void* parameter) {
@@ -1379,40 +1261,28 @@ void InjectOnTaskbarThread(void* parameter) {
         if (g_taskbarElement && g_taskbarWindow == taskbarWindow &&
             VisualTreeHelper::GetParent(g_taskbarElement) == panel) {
             g_widgetAttached.store(true, std::memory_order_release);
+            StartBackendWorker();
             return;
         }
         g_widgetAttached.store(false, std::memory_order_release);
         g_taskbarElement = nullptr;
-        g_widgetButton=nullptr; g_toggleButton=nullptr; g_menuButton=nullptr;
-        g_menuFlyout=nullptr; g_menuButton=nullptr; g_cancelOperationButton=nullptr;
+        g_toggleButton=nullptr; g_menuButton=nullptr;
+        g_menuFlyout=nullptr; g_cancelOperationButton=nullptr;
         g_menuFlyoutOpen=false; g_menuFlyoutClosingFromArrow=false; g_menuProgrammaticHide=false;
         g_deviceRows=nullptr;
         g_widgetIcon=nullptr; g_widgetChevron=nullptr; g_menuStatus=nullptr; g_menuFooter=nullptr;
         g_trayPanel = nullptr;
         g_insertedGridColumn = false;
 
-        const int position = kWidgetPosition;
-        const wchar_t* anchorName = position == 0 ? L"NotifyIconStack" :
-            position == 1 ? L"NotificationAreaIcons" :
-            position == 2 ? L"NotificationCenterButton" : L"ShowDesktopStack";
-        FrameworkElement anchorElement = FindChildByName(panel, anchorName);
-        if (position == 2 && !anchorElement)
-            anchorElement = FindChildByName(panel, L"ClockButton");
+        FrameworkElement anchorElement = FindChildByName(panel, L"NotifyIconStack");
         FrameworkElement anchor = FindDirectChild(panel, anchorElement);
-        if (!anchor && position != 0) {
-            Wh_Log(L"Taskbar Bluetooth Audio: anchor %s for position %d missing; falling back before hidden icons",
-                   anchorName, position + 1);
-            anchor = FindDirectChild(panel,
-                FindChildByName(panel, L"NotifyIconStack"));
-        }
         auto item = BuildHeadphonesPrototype();
         if (auto stack = panel.try_as<StackPanel>()) {
             uint32_t index = 0;
             if (!anchor || !stack.Children().IndexOf(anchor, index))
                 index = 0;
             stack.Children().InsertAt(index, item);
-            Wh_Log(L"Taskbar Bluetooth Audio: inserted at widget position %d in StackPanel",
-                   position + 1);
+            Wh_Log(L"Taskbar Bluetooth Audio: inserted before hidden icons in StackPanel");
         } else if (auto grid = panel.try_as<Grid>()) {
             int column = anchor ? Grid::GetColumn(anchor) : 0;
             column = std::max(0, std::min(column,
@@ -1422,8 +1292,8 @@ void InjectOnTaskbarThread(void* parameter) {
             grid.Children().Append(item);
             g_insertedGridColumn = true;
             g_insertedColumn = column;
-            Wh_Log(L"Taskbar Bluetooth Audio: inserted at widget position %d in Grid column %d",
-                   position + 1, column);
+            Wh_Log(L"Taskbar Bluetooth Audio: inserted before hidden icons in Grid column %d",
+                   column);
         } else {
             Wh_Log(L"XAML prototype: unsupported SystemTrayFrameGrid panel type");
             return;
@@ -1435,6 +1305,7 @@ void InjectOnTaskbarThread(void* parameter) {
         panel.UpdateLayout();
         RefreshXamlUi();
         g_widgetAttached.store(true, std::memory_order_release);
+        StartBackendWorker();
     } catch (...) {
         Wh_Log(L"XAML prototype: exception during taskbar injection");
     }
@@ -1540,16 +1411,14 @@ void TaskbarBluetoothAudio_XamlModAfterInit() {
     } else {
         Wh_Log(L"Taskbar Bluetooth Audio: couldn't create the taskbar XAML retry event");
     }
-    g_actionEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
-    if(g_actionEvent) {
-        g_workerThread=reinterpret_cast<HANDLE>(_beginthreadex(nullptr,0,BackendWorker,nullptr,0,nullptr));
-        if(g_workerThread) QueueAction(L"list|");
-    }
 }
 
 void TaskbarBluetoothAudio_XamlModUninit() {
     g_unloading.store(true, std::memory_order_release);
     g_quit.store(true, std::memory_order_release);
+    if (g_taskbarWindow && IsWindow(g_taskbarWindow)) {
+        RunFromWindowThread(g_taskbarWindow, RemoveInjectedElementOnThread, nullptr);
+    }
     if (g_taskbarInjectRetryStopEvent)
         SetEvent(g_taskbarInjectRetryStopEvent);
     if (g_taskbarInjectRetryThread) {
@@ -1570,232 +1439,196 @@ void TaskbarBluetoothAudio_XamlModUninit() {
         CloseHandle(g_workerThread); g_workerThread=nullptr;
     }
     if(g_actionEvent) { CloseHandle(g_actionEvent); g_actionEvent=nullptr; }
-    if (g_taskbarWindow && IsWindow(g_taskbarWindow)) {
-        RunFromWindowThread(g_taskbarWindow, RemoveInjectedElementOnThread, nullptr);
-    } else {
-        // If Explorer is already rebuilding or the taskbar vanished, don't
-        // release XAML references from a foreign thread during DLL unload.
-        winrt::detach_abi(g_taskbarElement);
-        winrt::detach_abi(g_trayPanel);
+    if (!g_widgetAttached.load(std::memory_order_acquire)) {
+        // Keep XAML references alive if the taskbar thread is unavailable. The
+        // no_destroy globals avoid releasing them from this shutdown thread.
     }
 }
 
-#if defined(BT_AUDIO_LEGACY_TOOL_MOD_ADAPTER)
 namespace {
+bool g_isToolModProcessLauncher = false;
+HANDLE g_toolModProcessMutex = nullptr;
 
-enum class LegacyModRole { Unknown, Launcher, DedicatedHost, Explorer };
-LegacyModRole g_legacyModRole = LegacyModRole::Unknown;
-HANDLE g_legacyToolMutex = nullptr;
-
-bool LegacyIsProcessNamed(PCWSTR expected) {
-    wchar_t path[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    if (!length || length >= ARRAYSIZE(path)) return false;
-    const wchar_t* name = wcsrchr(path, L'\\');
-    return _wcsicmp(name ? name + 1 : path, expected) == 0;
-}
-
-bool LegacyHasExcludedServiceArgument() {
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return true;
-    bool excluded = false;
-    for (int i = 1; i < argc; ++i) {
-        if (!_wcsicmp(argv[i], L"-service") ||
-            !_wcsicmp(argv[i], L"-service-start") ||
-            !_wcsicmp(argv[i], L"-service-stop")) {
-            excluded = true;
-            break;
-        }
+bool IsExplorerProcess() {
+    wchar_t processPath[MAX_PATH]{};
+    const DWORD length = GetModuleFileNameW(nullptr, processPath, ARRAYSIZE(processPath));
+    if (!length || length >= ARRAYSIZE(processPath)) {
+        return false;
     }
-    LocalFree(argv);
-    return excluded;
+    const wchar_t* processName = wcsrchr(processPath, L'\\');
+    return _wcsicmp(processName ? processName + 1 : processPath, L"explorer.exe") == 0;
 }
 
-bool LegacyIsCurrentToolProcess() {
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return false;
-    bool current = false;
-    for (int i = 1; i + 1 < argc; ++i) {
-        if (!_wcsicmp(argv[i], L"-tool-mod")) {
-            current = !_wcsicmp(argv[i + 1], WH_MOD_ID);
-            break;
-        }
+void WINAPI ToolModEntryPointHook() {
+    Wh_Log(L"> tool mod entry point");
+    ExitThread(0);
+}
+}  // namespace
+
+BOOL Wh_ModInit() {
+    const bool isExplorer = IsExplorerProcess();
+    if (isExplorer) {
+        return TaskbarBluetoothAudio_XamlModInit();
     }
-    LocalFree(argv);
-    return current;
-}
 
-bool LegacyHasToolProcessArgument() {
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return false;
-    bool hasToolProcess = false;
-    for (int i = 1; i < argc; ++i) {
-        if (!_wcsicmp(argv[i], L"-tool-mod") ||
-            !_wcsicmp(argv[i], L"-windhawk-tool-mod")) {
-            hasToolProcess = true;
-            break;
-        }
-    }
-    LocalFree(argv);
-    return hasToolProcess;
-}
-
-BOOL LegacyLaunchDedicatedProcess() {
-    wchar_t path[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    if (!length || length >= ARRAYSIZE(path)) {
-        Wh_Log(L"Legacy tool adapter: GetModuleFileName failed");
+    DWORD sessionId = 0;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
         return FALSE;
     }
 
-    wchar_t commandLine[MAX_PATH + 64]{};
-    if (swprintf_s(commandLine, ARRAYSIZE(commandLine),
-                   L"\"%s\" -tool-mod \"%s\"", path, WH_MOD_ID) < 0) {
-        Wh_Log(L"Legacy tool adapter: command line is too long");
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
+    }
+
+    for (int i = 1; i < argc; ++i) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; ++i) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        auto* dosHeader = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
+        if (!dosHeader || dosHeader->e_magic != IMAGE_DOS_SIGNATURE) {
+            Wh_Log(L"Invalid main module DOS header");
+            WhTool_ModUninit();
+            ExitProcess(1);
+        }
+        auto* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(
+            reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
+        void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) +
+                           ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        if (!Wh_SetFunctionHook(entryPoint,
+                                reinterpret_cast<void*>(ToolModEntryPointHook),
+                                nullptr)) {
+            Wh_Log(L"Entry point hook failed");
+            WhTool_ModUninit();
+            ExitProcess(1);
+        }
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    const bool isExplorer = IsExplorerProcess();
+    if (isExplorer) {
+        TaskbarBluetoothAudio_XamlModAfterInit();
+        return;
+    }
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    wchar_t currentProcessPath[MAX_PATH]{};
+    const DWORD pathLength = GetModuleFileNameW(nullptr, currentProcessPath,
+                                               ARRAYSIZE(currentProcessPath));
+    if (!pathLength || pathLength >= ARRAYSIZE(currentProcessPath)) {
+        Wh_Log(L"GetModuleFileName failed");
+        return;
+    }
+
+    wchar_t commandLine[MAX_PATH + 2 +
+                        (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(wchar_t)) - 1]{};
+    if (swprintf_s(commandLine, ARRAYSIZE(commandLine), L"\"%s\" -tool-mod \"%s\"",
+                   currentProcessPath, WH_MOD_ID) < 0) {
+        Wh_Log(L"Tool mod command line is too long");
+        return;
     }
 
     HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
-    if (!kernelModule) kernelModule = GetModuleHandleW(L"kernel32.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandleW(L"kernel32.dll");
+    }
+    if (!kernelModule) {
+        Wh_Log(L"No kernelbase.dll/kernel32.dll");
+        return;
+    }
+
     using CreateProcessInternalW_t = BOOL(WINAPI*)(
         HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
-        BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW,
-        LPPROCESS_INFORMATION, PHANDLE);
-    auto createProcessInternal = kernelModule
-        ? reinterpret_cast<CreateProcessInternalW_t>(
-              GetProcAddress(kernelModule, "CreateProcessInternalW"))
-        : nullptr;
+        BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION,
+        PHANDLE);
+    auto createProcessInternal = reinterpret_cast<CreateProcessInternalW_t>(
+        GetProcAddress(kernelModule, "CreateProcessInternalW"));
     if (!createProcessInternal) {
-        Wh_Log(L"Legacy tool adapter: CreateProcessInternalW unavailable");
-        return FALSE;
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
     }
 
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     startup.dwFlags = STARTF_FORCEOFFFEEDBACK;
     PROCESS_INFORMATION process{};
-    if (!createProcessInternal(nullptr, path, commandLine, nullptr, nullptr,
-                               FALSE, NORMAL_PRIORITY_CLASS, nullptr, nullptr,
-                               &startup, &process, nullptr)) {
-        Wh_Log(L"Legacy tool adapter: CreateProcess failed");
-        return FALSE;
+    if (!createProcessInternal(nullptr, currentProcessPath, commandLine, nullptr,
+                               nullptr, FALSE, NORMAL_PRIORITY_CLASS, nullptr,
+                               nullptr, &startup, &process, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
     }
-    CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
-    Wh_Log(L"Legacy tool adapter: launched dedicated host");
-    return TRUE;
-}
-
-void WINAPI LegacyEntryPointHook() {
-    Wh_Log(L"Legacy tool adapter: dedicated host entry point returned");
-    ExitThread(0);
-}
-
-BOOL LegacyStartDedicatedRole() {
-    g_legacyToolMutex = CreateMutexW(nullptr, TRUE,
-                                     L"windhawk-tool-mod_" WH_MOD_ID);
-    const DWORD mutexError = GetLastError();
-    if (!g_legacyToolMutex || mutexError == ERROR_ALREADY_EXISTS) {
-        Wh_Log(L"Legacy tool adapter: host instance already exists or mutex failed");
-        if (g_legacyToolMutex) CloseHandle(g_legacyToolMutex);
-        g_legacyToolMutex = nullptr;
-        return FALSE;
-    }
-    if (!WhTool_ModInit()) {
-        CloseHandle(g_legacyToolMutex);
-        g_legacyToolMutex = nullptr;
-        return FALSE;
-    }
-
-    auto* dosHeader = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
-    if (!dosHeader || dosHeader->e_magic != IMAGE_DOS_SIGNATURE) {
-        WhTool_ModUninit();
-        CloseHandle(g_legacyToolMutex);
-        g_legacyToolMutex = nullptr;
-        return FALSE;
-    }
-    auto* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(
-        reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
-    void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) +
-                       ntHeaders->OptionalHeader.AddressOfEntryPoint;
-    if (!Wh_SetFunctionHook(entryPoint,
-                            reinterpret_cast<void*>(LegacyEntryPointHook),
-                            nullptr)) {
-        Wh_Log(L"Legacy tool adapter: entry point hook failed");
-        WhTool_ModUninit();
-        CloseHandle(g_legacyToolMutex);
-        g_legacyToolMutex = nullptr;
-        return FALSE;
-    }
-    g_legacyModRole = LegacyModRole::DedicatedHost;
-    return TRUE;
-}
-
-}  // namespace
-
-BOOL Wh_ModInit() {
-    DWORD sessionId = 0;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0)
-        return FALSE;
-
-    if (LegacyIsProcessNamed(L"explorer.exe")) {
-        g_legacyModRole = LegacyModRole::Explorer;
-        return TaskbarBluetoothAudio_XamlModInit();
-    }
-    if (LegacyHasExcludedServiceArgument()) return FALSE;
-
-    const bool isWindhawkApp = LegacyIsProcessNamed(L"windhawk.exe");
-    const bool isWindhawkHost = LegacyIsProcessNamed(L"windhawk-mod.exe") ||
-                                LegacyIsProcessNamed(L"windhawk-mod-uiaccess.exe") ||
-                                LegacyIsProcessNamed(L"windhawk-mod-elevated.exe");
-    if (LegacyIsCurrentToolProcess()) {
-        return (isWindhawkApp || isWindhawkHost)
-                   ? LegacyStartDedicatedRole()
-                   : FALSE;
-    }
-    if (!isWindhawkApp || LegacyHasToolProcessArgument()) return FALSE;
-
-    g_legacyModRole = LegacyModRole::Launcher;
-    return TRUE;
-}
-
-void Wh_ModAfterInit() {
-    switch (g_legacyModRole) {
-        case LegacyModRole::Launcher:
-            LegacyLaunchDedicatedProcess();
-            break;
-        case LegacyModRole::Explorer:
-            TaskbarBluetoothAudio_XamlModAfterInit();
-            break;
-        default:
-            break;
-    }
+    CloseHandle(process.hThread);
 }
 
 void Wh_ModUninit() {
-    switch (g_legacyModRole) {
-        case LegacyModRole::DedicatedHost:
-            WhTool_ModUninit();
-            if (g_legacyToolMutex) CloseHandle(g_legacyToolMutex);
-            ExitProcess(0);
-        case LegacyModRole::Explorer:
-            TaskbarBluetoothAudio_XamlModUninit();
-            break;
-        default:
-            break;
+    const bool isExplorer = IsExplorerProcess();
+    if (isExplorer) {
+        TaskbarBluetoothAudio_XamlModUninit();
+        return;
     }
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
-#endif
-
 // BEGIN BACKEND AMALGAMATION IMPLEMENTATIONS
 
 
-// Source: src/common.cpp
 
-#line 1 "src/common.cpp"
 
 #include <algorithm>
 #include <cctype>
@@ -1929,12 +1762,9 @@ std::wstring Trim(const std::wstring& value) {
 
 }  // namespace btat
 
-#line 1 "taskbar-bluetooth-audio-xaml.wh.cpp"
 
 
-// Source: src/core_audio.cpp
 
-#line 1 "src/core_audio.cpp"
 
 #include <algorithm>
 #include <cmath>
@@ -1956,19 +1786,6 @@ const GUID kKsPropertySetBtAudio = {
 
 constexpr ULONG kOneShotReconnect = 0;
 constexpr ULONG kOneShotDisconnect = 1;
-
-// CLSID_CPolicyConfigClient / IPolicyConfig, as used by BTAudioSysTrayTool.
-const GUID kClsidPolicyConfigClient = {
-    0x870af99c, 0x171d, 0x4f9e, 0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9};
-const GUID kIidPolicyConfig = {
-    0xf8679f50, 0x850a, 0x41cf, 0x9c, 0x72, 0x43, 0x0f, 0x29, 0x02, 0x90, 0xc8};
-
-// IPolicyConfig is undocumented. Calling SetDefaultEndpoint through a C++
-// interface declaration crashed on the observed Windows 11 build, while a
-// direct vtable call to slot 13 with a DWORD role works reliably. Keep the
-// call at the raw ABI boundary and document the slot in the report.
-using PolicySetDefaultEndpointFn = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR, ULONG);
-constexpr int kPolicySetDefaultEndpointSlot = 13;
 
 std::wstring PropertyString(IPropertyStore* store, const PROPERTYKEY& key) {
     PROPVARIANT value;
@@ -2173,44 +1990,6 @@ HRESULT GetDefaultRenderEndpointId(std::wstring& out) {
     return S_OK;
 }
 
-HRESULT SetDefaultRenderEndpoint(const std::wstring& endpointId) {
-    Microsoft::WRL::ComPtr<IUnknown> policy;
-    HRESULT hr = CoCreateInstance(kClsidPolicyConfigClient, nullptr, CLSCTX_ALL,
-                                  kIidPolicyConfig, &policy);
-    if (FAILED(hr)) {
-        return hr;
-    }
-
-    void** vtable = *reinterpret_cast<void***>(policy.Get());
-    if (!vtable || !vtable[kPolicySetDefaultEndpointSlot]) {
-        return E_NOINTERFACE;
-    }
-    const auto setDefault = reinterpret_cast<PolicySetDefaultEndpointFn>(
-        vtable[kPolicySetDefaultEndpointSlot]);
-
-    HRESULT firstFailure = S_OK;
-    for (const ERole role : {eConsole, eMultimedia, eCommunications}) {
-        const HRESULT roleHr = setDefault(policy.Get(), endpointId.c_str(),
-                                          static_cast<ULONG>(role));
-        if (FAILED(roleHr) && SUCCEEDED(firstFailure)) {
-            firstFailure = roleHr;
-        }
-    }
-    if (FAILED(firstFailure)) {
-        return firstFailure;
-    }
-
-    std::wstring effective;
-    hr = GetDefaultRenderEndpointId(effective);
-    if (FAILED(hr)) {
-        return hr;
-    }
-    if (!EqualsIgnoreCase(effective, endpointId)) {
-        return E_FAIL;
-    }
-    return S_OK;
-}
-
 const wchar_t* DeviceStateToString(DWORD state) {
     switch (state) {
         case DEVICE_STATE_ACTIVE:
@@ -2231,12 +2010,9 @@ ULONG OneShotDisconnectId() { return kOneShotDisconnect; }
 
 }  // namespace btat
 
-#line 1 "taskbar-bluetooth-audio-xaml.wh.cpp"
 
 
-// Source: src/bluetooth_devices.cpp
 
-#line 1 "src/bluetooth_devices.cpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -2288,12 +2064,6 @@ using FindNextDeviceFn = BOOL(WINAPI*)(HANDLE, BluetoothDeviceInfo*);
 using FindDeviceCloseFn = BOOL(WINAPI*)(HANDLE);
 
 // DEVPROPKEY for the percentage published by the BR/EDR Hands-Free profile node.
-// {104EA319-6EE2-4701-BD47-8DDBF425BBE5} pid 2, DEVPROP_TYPE_BYTE.
-const DEVPROPKEY kBluetoothBatteryLevel = {
-    {0x104ea319, 0x6ee2, 0x4701, {0xbd, 0x47, 0x8d, 0xdb, 0xf4, 0x25, 0xbb, 0xe5}}, 2};
-// Same GUID, pid 7, DEVPROP_TYPE_FILETIME: last time Windows updated the level.
-const DEVPROPKEY kBluetoothBatteryUpdated = {
-    {0x104ea319, 0x6ee2, 0x4701, {0xbd, 0x47, 0x8d, 0xdb, 0xf4, 0x25, 0xbb, 0xe5}}, 7};
 // {2BD67D8B-8BEB-48D5-87E0-6CDA3428040A} pid 1, DEVPROP_TYPE_STRING.
 const DEVPROPKEY kBluetoothDeviceAddress = {
     {0x2bd67d8b, 0x8beb, 0x48d5, {0x87, 0xe0, 0x6c, 0xda, 0x34, 0x28, 0x04, 0x0a}}, 1};
@@ -2309,31 +2079,8 @@ struct PnpNode {
     std::wstring mac;
     GUID containerId = GUID_NULL;
     bool hasContainerId = false;
-    std::optional<std::uint8_t> battery;
-    std::wstring batteryInstanceId;
-    FILETIME batteryTime = {};
-    bool hasBatteryTime = false;
     std::wstring friendlyName;
 };
-
-// A connected headset can keep publishing an old level for a long time. Treat
-// readings older than 15 minutes as stale instead of presenting them as live.
-constexpr ULONGLONG kMaxBatteryAge100ns = 15ULL * 60ULL * 10000000ULL;
-
-bool BatteryReadingIsFresh(const PnpNode& node) {
-    if (!node.hasBatteryTime) {
-        return true;
-    }
-    FILETIME nowFt = {};
-    GetSystemTimeAsFileTime(&nowFt);
-    ULARGE_INTEGER now = {};
-    now.LowPart = nowFt.dwLowDateTime;
-    now.HighPart = nowFt.dwHighDateTime;
-    ULARGE_INTEGER then = {};
-    then.LowPart = node.batteryTime.dwLowDateTime;
-    then.HighPart = node.batteryTime.dwHighDateTime;
-    return now.QuadPart >= then.QuadPart && now.QuadPart - then.QuadPart <= kMaxBatteryAge100ns;
-}
 
 std::wstring MacFromAddress(const BluetoothAddress& address) {
     wchar_t buffer[13] = {};
@@ -2372,17 +2119,6 @@ std::wstring ReadStringProperty(DEVINST devInst, const DEVPROPKEY& key) {
     return buffer;
 }
 
-std::wstring FormatUtc(const FILETIME& ft) {
-    SYSTEMTIME st = {};
-    if (!FileTimeToSystemTime(&ft, &st)) {
-        return {};
-    }
-    wchar_t buffer[32] = {};
-    swprintf(buffer, ARRAYSIZE(buffer), L"%04d-%02d-%02dT%02d:%02d:%02dZ",
-             st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
-    return buffer;
-}
-
 std::vector<PnpNode> EnumeratePnpNodes() {
     std::vector<PnpNode> nodes;
     ULONG listSize = 0;
@@ -2412,12 +2148,6 @@ std::vector<PnpNode> EnumeratePnpNodes() {
         node.hasContainerId = ReadFixedProperty(devInst, kDevpkeyDeviceContainerId, DEVPROP_TYPE_GUID, node.containerId);
         node.friendlyName = ReadStringProperty(devInst, kDevpkeyDeviceFriendlyName);
 
-        std::uint8_t level = 0;
-        if (ReadFixedProperty(devInst, kBluetoothBatteryLevel, DEVPROP_TYPE_BYTE, level) && level > 0 && level <= 100) {
-            node.battery = level;
-            node.batteryInstanceId = instanceId;
-            node.hasBatteryTime = ReadFixedProperty(devInst, kBluetoothBatteryUpdated, DEVPROP_TYPE_FILETIME, node.batteryTime);
-        }
         nodes.push_back(std::move(node));
     }
     return nodes;
@@ -2622,39 +2352,6 @@ HRESULT BuildDeviceInventory(DeviceInventory& out) {
         }
     }
 
-    // Battery comes only from real Windows properties. A disconnected BR/EDR
-    // headset keeps the last value in the devnode, so never report it as live.
-    for (auto& device : out.devices) {
-        if (!device.connected) {
-            continue;
-        }
-        const PnpNode* best = nullptr;
-        for (const auto& node : nodes) {
-            if (!node.battery.has_value() || !BatteryReadingIsFresh(node)) {
-                continue;
-            }
-            const bool containerMatch = device.hasContainerId && node.hasContainerId &&
-                                        IsEqualGUID(device.containerId, node.containerId);
-            const bool macMatch = !device.mac.empty() && node.mac == device.mac;
-            if (!containerMatch && !macMatch) {
-                continue;
-            }
-            if (!best || *node.battery > *best->battery) {
-                best = &node;
-            }
-        }
-        if (best) {
-            BatteryReading reading;
-            reading.percent = *best->battery;
-            reading.source = L"DEVPKEY_Bluetooth_BatteryLevel (BR/EDR HFP devnode)";
-            reading.instanceId = best->batteryInstanceId;
-            if (best->hasBatteryTime) {
-                reading.updatedUtc = FormatUtc(best->batteryTime);
-            }
-            device.battery = std::move(reading);
-        }
-    }
-
     // A device created only from an endpoint may have got its container from
     // the endpoint rather than from PnP; keep endpoint ids addressable.
     for (auto& device : out.devices) {
@@ -2709,18 +2406,14 @@ const BluetoothDeviceRecord* FindDevice(const DeviceInventory& inventory, const 
 
 }  // namespace btat
 
-#line 1 "taskbar-bluetooth-audio-xaml.wh.cpp"
 
 
-// Source: src/commands.cpp
 
-#line 1 "src/commands.cpp"
 
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <functional>
-#include <iostream>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -2793,9 +2486,7 @@ void PrintLine(const std::wstring& text) {
     if (t_outputBuffer) {
         *t_outputBuffer += text;
         t_outputBuffer->push_back(L'\n');
-        return;
     }
-    std::cout << WideToUtf8(text) << '\n';
 }
 
 std::wstring JsonEscape(const std::wstring& value) {
@@ -2814,15 +2505,6 @@ std::wstring JsonEscape(const std::wstring& value) {
 }
 
 std::wstring BoolText(bool value) { return value ? L"yes" : L"no"; }
-
-std::wstring BatteryText(const BluetoothDeviceRecord& device) {
-    if (!device.battery) {
-        return device.connected ? L"unavailable (no real property published)" : L"unavailable (device disconnected)";
-    }
-    wchar_t buffer[16] = {};
-    swprintf(buffer, ARRAYSIZE(buffer), L"%u%%", static_cast<unsigned>(device.battery->percent));
-    return buffer;
-}
 
 std::wstring EndpointList(const BluetoothDeviceRecord& device) {
     if (device.endpoints.empty()) {
@@ -2868,10 +2550,6 @@ std::wstring DeviceToJson(const BluetoothDeviceRecord& device,
     json += L"\"defaultOut\":" + std::wstring(isDefault ? L"true" : L"false") + L",";
     json += L"\"connectionSource\":\"" + JsonEscape(ConnectionSourceToString(device.connectionSource)) + L"\",";
     json += L"\"audioCapable\":" + std::wstring(device.audioCapable ? L"true" : L"false") + L",";
-    json += L"\"battery\":";
-    json += device.battery ? std::to_wstring(device.battery->percent) : L"null";
-    json += L",\"batterySource\":\"" + JsonEscape(device.battery ? device.battery->source : L"") + L"\",";
-    json += L"\"batteryUpdatedUtc\":\"" + JsonEscape(device.battery ? device.battery->updatedUtc : L"") + L"\",";
     json += L"\"filterCount\":" + std::to_wstring(device.filters.size()) + L",";
     json += L"\"endpoints\":[";
     bool first = true;
@@ -3120,185 +2798,29 @@ void SetProgressCallback(ProgressCallback callback) {
     g_progressCallback = std::move(callback);
 }
 
-void PrintHelp() {
-    PrintLine(L"bt-audio-test - diagnóstico de audio Bluetooth (Win32/Core Audio/KS)");
-    PrintLine(L"");
-    PrintLine(L"Uso:");
-    PrintLine(L"  bt-audio-test.exe list [--json]");
-    PrintLine(L"  bt-audio-test.exe status <device-id> [--json]");
-    PrintLine(L"  bt-audio-test.exe connect <device-id>");
-    PrintLine(L"  bt-audio-test.exe disconnect <device-id>");
-    PrintLine(L"  bt-audio-test.exe toggle <device-id>");
-    PrintLine(L"  bt-audio-test.exe battery <device-id> [--json]");
-    PrintLine(L"  bt-audio-test.exe set-default <device-id>");
-    PrintLine(L"");
-    PrintLine(L"device-id acepta: MAC (88E9FE93AB12 o 88:E9:...), GUID de contenedor,");
-    PrintLine(L"id de endpoint de Core Audio o subcadena del nombre.");
-}
-
-int RunList(const DeviceInventory& inventory, bool json) {
-    if (json) {
-        std::wstring defaultEndpoint;
-        GetDefaultRenderEndpointId(defaultEndpoint);
-        std::wstring output = L"[";
-        bool first = true;
-        for (const auto& device : inventory.devices) {
-            if (!first) {
-                output += L",";
-            }
-            first = false;
-            output += DeviceToJson(device, defaultEndpoint);
-        }
-        output += L"]";
-        PrintLine(output);
-    } else {
-        PrintLine(L"Dispositivos Bluetooth con capacidades de audio:");
-        if (inventory.devices.empty()) {
-            PrintLine(L"  (ninguno)");
-        }
-        for (const auto& device : inventory.devices) {
-            PrintLine(L"  id=" + device.id + L"  name=" + device.name);
-            PrintLine(L"      paired=" + BoolText(device.paired) + L"  connected=" +
-                      BoolText(device.connected) + L" (" + ConnectionSourceToString(device.connectionSource) + L")");
-            PrintLine(L"      battery=" + BatteryText(device) + L"  endpoints=" +
-                      std::to_wstring(device.endpoints.size()) + L" [" + EndpointList(device) + L"]" +
-                      L"  KS filters=" + std::to_wstring(device.filters.size()));
-            if (device.hasContainerId) {
-                PrintLine(L"      container=" + GuidToString(device.containerId));
-            }
-        }
+std::wstring SerializeDeviceList(const DeviceInventory& inventory) {
+    std::wstring defaultEndpoint;
+    GetDefaultRenderEndpointId(defaultEndpoint);
+    std::wstring output = L"[";
+    bool first = true;
+    for (const auto& device : inventory.devices) {
+        if (!first) output += L",";
+        first = false;
+        output += DeviceToJson(device, defaultEndpoint);
     }
-    for (const auto& warning : inventory.warnings) {
-        PrintLine(L"aviso: " + warning);
-    }
-    return 0;
-}
-
-int RunStatus(const DeviceInventory& inventory, const std::wstring& query, bool json) {
-    const BluetoothDeviceRecord* device = FindDevice(inventory, query);
-    if (!device) {
-        PrintLine(L"error: dispositivo no encontrado: " + query);
-        return 2;
-    }
-    if (json) {
-        std::wstring defaultEndpoint;
-        GetDefaultRenderEndpointId(defaultEndpoint);
-        PrintLine(DeviceToJson(*device, defaultEndpoint));
-        return 0;
-    }
-
-    PrintLine(L"id:          " + device->id);
-    PrintLine(L"name:        " + device->name);
-    PrintLine(L"mac:         " + device->mac);
-    if (device->hasContainerId) {
-        PrintLine(L"container:   " + GuidToString(device->containerId));
-    }
-    PrintLine(L"paired:      " + BoolText(device->paired));
-    PrintLine(L"connected:   " + BoolText(device->connected) + L" (fuente: " +
-              ConnectionSourceToString(device->connectionSource) + L")");
-    PrintLine(L"battery:     " + BatteryText(*device));
-    PrintLine(L"endpoints:   " + EndpointList(*device));
-    PrintLine(L"KS filters:  " + std::to_wstring(device->filters.size()));
-    for (const auto& filter : device->filters) {
-        PrintLine(L"  " + filter.deviceId + L"  BtAudio=" + BoolText(filter.btAudioSupported));
-    }
-    std::wstring currentDefault;
-    if (SUCCEEDED(GetDefaultRenderEndpointId(currentDefault))) {
-        PrintLine(L"default out: " + currentDefault);
-    }
-    return 0;
-}
-
-int RunBattery(const DeviceInventory& inventory, const std::wstring& query, bool json) {
-    const BluetoothDeviceRecord* device = FindDevice(inventory, query);
-    if (!device) {
-        PrintLine(L"error: dispositivo no encontrado: " + query);
-        return 2;
-    }
-    if (json) {
-        std::wstring output = L"{\"id\":\"" + JsonEscape(device->id) + L"\",\"percent\":";
-        output += device->battery ? std::to_wstring(device->battery->percent) : L"null";
-        output += L",\"source\":\"" + JsonEscape(device->battery ? device->battery->source : L"") + L"\"}";
-        PrintLine(output);
-        return device->battery ? 0 : 1;
-    }
-    if (!device->battery) {
-        PrintLine(L"batería: " + BatteryText(*device) + L" (id=" + device->id + L")");
-        return 1;
-    }
-    PrintLine(L"batería: " + std::to_wstring(device->battery->percent) + L"% (id=" + device->id + L")");
-    PrintLine(L"fuente:  " + device->battery->source);
-    PrintLine(L"nodo:    " + device->battery->instanceId);
-    if (!device->battery->updatedUtc.empty()) {
-        PrintLine(L"actualizado (UTC): " + device->battery->updatedUtc);
-    }
-    return 0;
+    output += L"]";
+    return output;
 }
 
 int RunConnect(const std::wstring& query) { return ExecuteOneShot(query, true); }
 
 int RunDisconnect(const std::wstring& query) { return ExecuteOneShot(query, false); }
 
-int RunToggle(const std::wstring& query) {
-    DeviceInventory inventory;
-    if (FAILED(BuildDeviceInventory(inventory))) {
-        PrintLine(L"error: no se pudo construir el inventario de dispositivos");
-        return 4;
-    }
-    const BluetoothDeviceRecord* device = FindDevice(inventory, query);
-    if (!device) {
-        PrintLine(L"error: dispositivo no encontrado: " + query);
-        return 2;
-    }
-    return device->connected ? ExecuteOneShot(query, false) : ExecuteOneShot(query, true);
-}
-
-int RunSetDefault(const std::wstring& query) {
-    DeviceInventory inventory;
-    if (FAILED(BuildDeviceInventory(inventory))) {
-        PrintLine(L"error: no se pudo construir el inventario de dispositivos");
-        return 4;
-    }
-    const BluetoothDeviceRecord* device = FindDevice(inventory, query);
-    if (!device) {
-        PrintLine(L"error: dispositivo no encontrado: " + query);
-        return 2;
-    }
-
-    const AudioEndpointRecord* chosen = nullptr;
-    for (const auto& endpoint : device->endpoints) {
-        if (endpoint.flow != eRender) {
-            continue;
-        }
-        if (!chosen || (chosen->state != DEVICE_STATE_ACTIVE && endpoint.state == DEVICE_STATE_ACTIVE)) {
-            chosen = &endpoint;
-        }
-    }
-    if (!chosen) {
-        PrintLine(L"error: el dispositivo no tiene un endpoint de reproducción (" + device->id + L")");
-        return 4;
-    }
-
-    PrintLine(L"endpoint de salida: " + chosen->id + L" [" + DeviceStateToString(chosen->state) + L"]");
-    const HRESULT hr = SetDefaultRenderEndpoint(chosen->id);
-    if (FAILED(hr)) {
-        PrintLine(L"error al establecer salida predeterminada: " + FormatHr(hr));
-        return 4;
-    }
-    std::wstring effective;
-    GetDefaultRenderEndpointId(effective);
-    PrintLine(L"salida predeterminada verificada: " + effective);
-    return 0;
-}
-
 }  // namespace btat
 
-#line 1 "taskbar-bluetooth-audio-xaml.wh.cpp"
 
 
-// Source: src/server.cpp
 
-#line 1 "src/server.cpp"
 
 #include <algorithm>
 #include <atomic>
@@ -3315,17 +2837,79 @@ int RunSetDefault(const std::wstring& query) {
 namespace btat {
 namespace {
 
-constexpr DWORD kIdleShutdownMs = 10 * 60 * 1000;
 constexpr DWORD kPipeBufferSize = 64 * 1024;
 constexpr int kPipeInstanceCount = 16;
 
 std::atomic<bool> g_shutdownRequested{false};
 std::atomic<bool> g_serverStopping{false};
-std::atomic<DWORD> g_lastActivity{0};
-std::atomic<int> g_clientCount{0};
+std::atomic<bool> g_inventoryDirty{true};
+std::mutex g_inventoryMutex;
+std::wstring g_cachedDeviceList;
+bool g_inventoryCacheValid = false;
 HANDLE g_shutdownEvent = nullptr;
 std::mutex g_operationThreadMutex;
 std::thread g_operationThread;
+
+class EndpointNotificationClient final : public IMMNotificationClient {
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) override {
+        if (!object) return E_POINTER;
+        *object = nullptr;
+        if (iid == __uuidof(IUnknown) || iid == __uuidof(IMMNotificationClient)) {
+            *object = static_cast<IMMNotificationClient*>(this);
+            AddRef();
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return references_.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG remaining = references_.fetch_sub(1, std::memory_order_acq_rel) - 1;
+        if (!remaining) delete this;
+        return remaining;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override {
+        g_inventoryDirty.store(true, std::memory_order_release);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override {
+        g_inventoryDirty.store(true, std::memory_order_release);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override {
+        g_inventoryDirty.store(true, std::memory_order_release);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override {
+        g_inventoryDirty.store(true, std::memory_order_release);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override {
+        g_inventoryDirty.store(true, std::memory_order_release);
+        return S_OK;
+    }
+
+private:
+    std::atomic<ULONG> references_{1};
+};
+
+HRESULT GetCachedDeviceList(std::wstring& deviceList) {
+    std::lock_guard<std::mutex> lock(g_inventoryMutex);
+    if (!g_inventoryCacheValid || g_inventoryDirty.exchange(false, std::memory_order_acq_rel)) {
+        DeviceInventory inventory;
+        const HRESULT hr = BuildDeviceInventory(inventory);
+        if (FAILED(hr)) {
+            g_inventoryDirty.store(true, std::memory_order_release);
+            return hr;
+        }
+        g_cachedDeviceList = SerializeDeviceList(inventory);
+        g_inventoryCacheValid = true;
+    }
+    deviceList = g_cachedDeviceList;
+    return S_OK;
+}
 
 struct Operation {
     ULONGLONG id = 0;
@@ -3459,12 +3043,6 @@ std::wstring PipeName() {
     return name;
 }
 
-std::wstring MutexName() {
-    static const std::wstring name = L"Local\\TaskbarBluetoothAudio_SingleInstance_" +
-                                     UserTokenHash(CurrentUserSidString());
-    return name;
-}
-
 PSECURITY_DESCRIPTOR CreateUserOnlySecurityDescriptor(std::wstring& sddl) {
     const std::wstring sid = CurrentUserSidString();
     if (sid.empty()) {
@@ -3546,8 +3124,6 @@ void OperationThread(ULONGLONG id) {
         code = RunConnect(snapshot.deviceId);
     } else if (snapshot.kind == L"disconnect") {
         code = RunDisconnect(snapshot.deviceId);
-    } else if (snapshot.kind == L"toggle") {
-        code = RunToggle(snapshot.deviceId);
     }
     SetThreadOutput(nullptr);
 
@@ -3561,6 +3137,7 @@ void OperationThread(ULONGLONG id) {
         op.cancelable = true;
         op.cancelPending = false;
     });
+    g_inventoryDirty.store(true, std::memory_order_release);
     g_lastOperation.store(id);
     g_activeOperation.store(0);
     CoUninitialize();
@@ -3604,22 +3181,10 @@ ULONGLONG StartOperation(const std::wstring& kind, const std::wstring& deviceId)
     return id;
 }
 
-std::wstring HandleRequest(const std::wstring& request, bool& shutdown) {
-    g_lastActivity.store(GetTickCount());
-
+std::wstring HandleRequest(const std::wstring& request) {
     std::wstring cmd;
     if (!GetStringField(request, L"cmd", cmd)) {
         return Response(false, 1, L"error", L"\"error\":\"missing cmd\"");
-    }
-
-    if (cmd == L"ping") {
-        return Response(true, 0, L"pong", L"\"server\":\"taskbar-bluetooth-audio\"");
-    }
-
-    if (cmd == L"shutdown") {
-        RequestCancellation();
-        shutdown = true;
-        return Response(true, 0, L"shutdown", L"\"accepted\":true");
     }
 
     if (cmd == L"cancel") {
@@ -3658,7 +3223,7 @@ std::wstring HandleRequest(const std::wstring& request, bool& shutdown) {
         return Response(true, 0, L"operation", GetOperationFields(id));
     }
 
-    if (cmd == L"connect" || cmd == L"disconnect" || cmd == L"toggle") {
+    if (cmd == L"connect" || cmd == L"disconnect") {
         std::wstring id;
         if (!GetStringField(request, L"id", id) || id.empty()) {
             return Response(false, 1, L"error", L"\"error\":\"missing id\"");
@@ -3681,43 +3246,14 @@ std::wstring HandleRequest(const std::wstring& request, bool& shutdown) {
     std::wstring kind = L"result";
 
     if (cmd == L"list") {
-        DeviceInventory inventory;
-        const HRESULT hr = BuildDeviceInventory(inventory);
+        const HRESULT hr = GetCachedDeviceList(data);
         if (FAILED(hr)) {
             code = 4;
             output = L"error: BuildDeviceInventory: " + FormatHr(hr);
         } else {
-            code = RunList(inventory, true);
-            data = output;
-            output.clear();
+            code = 0;
         }
         kind = L"data";
-    } else if (cmd == L"status" || cmd == L"battery") {
-        std::wstring id;
-        if (!GetStringField(request, L"id", id) || id.empty()) {
-            SetThreadOutput(nullptr);
-            return Response(false, 1, L"error", L"\"error\":\"missing id\"");
-        }
-        DeviceInventory inventory;
-        const HRESULT hr = BuildDeviceInventory(inventory);
-        if (FAILED(hr)) {
-            code = 4;
-            output = L"error: BuildDeviceInventory: " + FormatHr(hr);
-        } else {
-            code = cmd == L"status" ? RunStatus(inventory, id, true)
-                                    : RunBattery(inventory, id, true);
-            data = output;
-            output.clear();
-        }
-        kind = L"data";
-    } else if (cmd == L"set-default") {
-        std::wstring id;
-        if (!GetStringField(request, L"id", id) || id.empty()) {
-            SetThreadOutput(nullptr);
-            return Response(false, 1, L"error", L"\"error\":\"missing id\"");
-        }
-        code = RunSetDefault(id);
-        kind = L"set-default";
     } else {
         SetThreadOutput(nullptr);
         return Response(false, 1, L"error", L"\"error\":\"unknown command\"");
@@ -3793,7 +3329,6 @@ bool WritePipeMessage(HANDLE pipe, const std::wstring& message) {
 }
 
 void ClientThread(HANDLE pipe, PSECURITY_DESCRIPTOR descriptor) {
-    g_clientCount.fetch_add(1);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     while (!g_shutdownRequested.load()) {
         OVERLAPPED overlapped{};
@@ -3820,42 +3355,28 @@ void ClientThread(HANDLE pipe, PSECURITY_DESCRIPTOR descriptor) {
             break;
         }
 
-        bool shutdown = false;
         while (!g_shutdownRequested.load()) {
             std::string requestBytes;
             if (!ReadPipeMessage(pipe, requestBytes)) {
                 break;
             }
             const std::wstring request = Utf8ToWide(requestBytes);
-            const std::wstring response = HandleRequest(request, shutdown);
+            const std::wstring response = HandleRequest(request);
             if (!WritePipeMessage(pipe, response)) {
                 break;
             }
-            if (shutdown) {
-                SetEvent(g_shutdownEvent);
-                break;
-            }
-        }
-        if (shutdown) {
-            // Give the client a moment to read the shutdown response before
-            // DisconnectNamedPipe discards unread message data.
-            Sleep(200);
         }
         DisconnectNamedPipe(pipe);
-        if (shutdown) {
-            break;
-        }
     }
     CoUninitialize();
-    g_clientCount.fetch_sub(1);
     CloseHandle(pipe);
     (void)descriptor;
 }
 
 }  // namespace
 
-int RunServer(bool managedPersistent, HANDLE stopEvent) {
-    if (managedPersistent && !stopEvent) {
+int RunServer(HANDLE stopEvent) {
+    if (!stopEvent) {
         return 2;
     }
     std::wstring sddl;
@@ -3868,37 +3389,33 @@ int RunServer(bool managedPersistent, HANDLE stopEvent) {
     security.lpSecurityDescriptor = descriptor;
     security.bInheritHandle = FALSE;
 
-    HANDLE mutex = CreateMutexW(&security, TRUE, MutexName().c_str());
-    if (!mutex) {
-        LocalFree(descriptor);
-        return 2;
-    }
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
-        LocalFree(descriptor);
-        // Keep standalone CLI behavior, but report host contention explicitly
-        // to the dedicated Windhawk process instead of claiming it owns IPC.
-        return managedPersistent ? 3 : 0;
-    }
-
     g_shutdownRequested.store(false);
     g_serverStopping.store(false);
-    g_clientCount.store(0);
     g_activeOperation.store(0);
     g_lastOperation.store(0);
     g_nextOperationId.store(1);
-    g_lastActivity.store(0);
 
     g_shutdownEvent = CreateEventW(&security, TRUE, FALSE, nullptr);
     if (!g_shutdownEvent) {
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
         LocalFree(descriptor);
         return 2;
     }
-    g_lastActivity.store(GetTickCount());
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    g_inventoryDirty.store(true, std::memory_order_release);
+    IMMDeviceEnumerator* notificationEnumerator = nullptr;
+    EndpointNotificationClient* notificationClient = new (std::nothrow) EndpointNotificationClient;
+    if (notificationClient &&
+        SUCCEEDED(CoCreateInstance(kLocalClsidMmDeviceEnumerator, nullptr, CLSCTX_ALL,
+                                   kLocalIidMmDeviceEnumerator,
+                                   reinterpret_cast<void**>(&notificationEnumerator))) &&
+        FAILED(notificationEnumerator->RegisterEndpointNotificationCallback(notificationClient))) {
+        notificationEnumerator->Release();
+        notificationEnumerator = nullptr;
+    }
+    if (!notificationEnumerator && notificationClient) {
+        notificationClient->Release();
+        notificationClient = nullptr;
+    }
 
     SetProgressCallback([](const std::wstring& phase, int attempt) {
         const ULONGLONG id = g_activeOperation.load();
@@ -3927,28 +3444,17 @@ int RunServer(bool managedPersistent, HANDLE stopEvent) {
 
     for (;;) {
         DWORD waitResult;
-        if (managedPersistent) {
-            const HANDLE waits[] = {g_shutdownEvent, stopEvent};
-            waitResult = WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, INFINITE);
-            if (waitResult == WAIT_OBJECT_0 + 1) {
-                SetEvent(g_shutdownEvent);
-                break;
-            }
-        } else {
-            waitResult = WaitForSingleObject(g_shutdownEvent, 1000);
+        const HANDLE waits[] = {g_shutdownEvent, stopEvent};
+        waitResult = WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, INFINITE);
+        if (waitResult == WAIT_OBJECT_0 + 1) {
+            SetEvent(g_shutdownEvent);
+            break;
         }
 
         if (waitResult == WAIT_OBJECT_0) {
             break;
         }
-        if (waitResult == WAIT_TIMEOUT && !managedPersistent) {
-            const DWORD last = g_lastActivity.load();
-            if (last != 0 && GetTickCount() - last > kIdleShutdownMs &&
-                g_activeOperation.load() == 0) {
-                SetEvent(g_shutdownEvent);
-                break;
-            }
-        } else if (waitResult != WAIT_TIMEOUT) {
+        if (waitResult != WAIT_TIMEOUT) {
             SetEvent(g_shutdownEvent);
             break;
         }
@@ -3976,11 +3482,14 @@ int RunServer(bool managedPersistent, HANDLE stopEvent) {
     WaitForOneShotWorkers();
     SetProgressCallback({});
 
+    if (notificationEnumerator && notificationClient) {
+        notificationEnumerator->UnregisterEndpointNotificationCallback(notificationClient);
+        notificationClient->Release();
+        notificationEnumerator->Release();
+    }
     CoUninitialize();
     CloseHandle(g_shutdownEvent);
     g_shutdownEvent = nullptr;
-    ReleaseMutex(mutex);
-    CloseHandle(mutex);
     LocalFree(descriptor);
     g_serverStopping.store(false);
     return 0;
@@ -3988,7 +3497,6 @@ int RunServer(bool managedPersistent, HANDLE stopEvent) {
 
 }  // namespace btat
 
-#line 1 "taskbar-bluetooth-audio-xaml.wh.cpp"
 
 // END BACKEND AMALGAMATION IMPLEMENTATIONS
 
@@ -4001,7 +3509,7 @@ HANDLE g_backendHostThread = nullptr;
 unsigned int WINAPI BackendHostThreadProc(void*) {
     const DWORD pid = GetCurrentProcessId();
     Wh_Log(L"Taskbar Bluetooth Audio backend host starting: PID=%u", pid);
-    const int result = btat::RunServer(true, g_backendHostStopEvent);
+    const int result = btat::RunServer(g_backendHostStopEvent);
     Wh_Log(L"Taskbar Bluetooth Audio backend host stopped: PID=%u result=%d",
            pid, result);
     return static_cast<unsigned int>(result);
