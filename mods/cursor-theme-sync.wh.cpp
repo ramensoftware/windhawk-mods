@@ -2,7 +2,7 @@
 // @id              cursor-theme-sync
 // @name            Cursor Theme Sync
 // @description     Switches the system cursors to the dark or the original light set when the Windows app theme changes
-// @version         0.1.3
+// @version         0.2.0
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -16,63 +16,40 @@
 
 Changes the system cursors with the Windows app theme:
 
-- Dark: the cursor files from the dark cursor folder.
-- Light: the cursor scheme selected in Windows Mouse settings (the default), or the
-  cursor files from the light cursor folder if one is set.
+- Dark: the cursors of the built-in "Windows Black" cursor scheme.
+- Light: the cursor scheme selected in Windows Mouse settings.
+
+The Windows Black files (`%SystemRoot%\Cursors\*_r.cur`, `*_rm.cur`, `*_rl.cur`) are part
+of Windows, so nothing has to be installed. Pick the size that matches the "Windows Black",
+"Windows Black (large)" or "Windows Black (extra large)" scheme in the settings.
 
 The theme is read from `HKCU\...\Themes\Personalize\AppsUseLightTheme` and watched
 for changes. The Windows color scheme is not changed and nothing is written to the
-registry. When the mod is disabled, the cursors are reloaded from the registry
-scheme (`SPI_SETCURSORS`).
+registry. The cursors are replaced in memory only; in light mode, and when the mod is
+disabled, they are reloaded from the registry scheme (`SPI_SETCURSORS`).
 
-## Dark cursor set
+## Notes
 
-Windows has no dark cursors, so the dark set has to be installed first. The default
-folder `%SystemRoot%\Cursors\Aero-Dark` is created by
-[windows-aero-inverted-cursors](https://github.com/Anqarium/windows-aero-inverted-cursors).
-Follow the steps in its README: build the set from the original Windows cursors, then
-install the package with a right click on `install.inf` > Install. Installing copies the
-files into `%SystemRoot%\Cursors` and needs administrator rights. You do not have to
-select the dark scheme in Mouse settings; the mod loads the files itself. Keep a light
-scheme selected there, because that is what the mod shows in light mode.
-
-If the folder or a file is missing, the dark theme changes nothing for that cursor and
-the reason is written to the mod log.
-
-To use another dark set, set the dark cursor folder to the folder of that set. The mod
-only loads these file names (with the optional `_l` / `_xl` size suffix):
-
-`aero_arrow.cur`, `aero_helpsel.cur`, `aero_working.ani`, `aero_busy.ani`,
-`aero_pen.cur`, `aero_unavail.cur`, `aero_ns.cur`, `aero_ew.cur`, `aero_nwse.cur`,
-`aero_nesw.cur`, `aero_move.cur`, `aero_up.cur`, `aero_link.cur`
-
-Files of another set have to be renamed to these names.
-
-## Light cursors
-
-By default, light mode reloads the scheme chosen in Mouse settings, so a scheme you
-picked yourself is kept. To use cursor files from a folder instead, for example
-`%SystemRoot%\Cursors` for the standard Aero files, set the light cursor folder.
-
-## Other mods
-
-Other mods that replace the system cursors (for example mouse-cursor-themes,
-language-cursor or cursor-auto-hide) override each other with this mod when they run
-at the same time.
+- Keep a light scheme (for example "Windows Default") selected in Mouse settings.
+  That scheme is what the mod shows in light mode. If a dark scheme is selected there,
+  light mode shows it too.
+- The Windows Black scheme has no hand (link select) cursor, so that cursor is not
+  changed. The pin and person cursors are not changed either.
+- Other mods that replace the system cursors (for example mouse-cursor-themes,
+  language-cursor or cursor-auto-hide) override each other with this mod when they run
+  at the same time.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- darkFolder: "%SystemRoot%\\Cursors\\Aero-Dark"
-  $name: Dark cursor folder
-  $description: Folder with the dark cursor files. The default exists only after the windows-aero-inverted-cursors set is installed (needs administrator rights), see the mod description
-- lightFolder: ""
-  $name: Light cursor folder
-  $description: Folder with the light cursor files. Empty (default) reloads the cursor scheme selected in Mouse settings
-- sizeSuffix: ""
-  $name: Size suffix
-  $description: Added to the cursor file names. Empty for the normal size, "_l" or "_xl" for the larger sets
+- darkSize: normal
+  $name: Windows Black size
+  $description: Which Windows Black scheme is used in dark mode
+  $options:
+  - normal: Windows Black
+  - large: Windows Black (large)
+  - extralarge: Windows Black (extra large)
 - delayMs: 400
   $name: Delay after a theme change (ms)
   $description: Waits before applying, so the change made by the theme itself does not override the cursors
@@ -89,38 +66,36 @@ at the same time.
 namespace {
 
 struct CursorRole {
-    LPCWSTR baseName;  // File name without size suffix and extension.
-    LPCWSTR extension;
+    LPCWSTR baseName;  // File name without the "_r" (normal), "_rm" (large) or "_rl" suffix.
     DWORD systemId;
 };
 
 // System cursor ids are the OCR_* values from winuser.h, written as numbers because
 // windows.h is already included by windhawk_api.h before this file, so OEMRESOURCE
-// cannot be defined here. Order follows the scheme of the dark set. Crosshair and
-// IBeam are empty in the Aero scheme, so they are not listed. Pin and Person have
-// no system cursor id, so they are not applied.
+// cannot be defined here. Order follows the Windows Black scheme in
+// HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\Cursors\Schemes.
+// The scheme has no hand cursor, so it is not listed. Pin and Person are not applied.
 constexpr CursorRole kRoles[] = {
-    {L"aero_arrow", L".cur", 32512},     // OCR_NORMAL
-    {L"aero_helpsel", L".cur", 32651},   // OCR_HELP (not in this SDK; IDC_HELP value)
-    {L"aero_working", L".ani", 32650},   // OCR_APPSTARTING
-    {L"aero_busy", L".ani", 32514},      // OCR_WAIT
-    {L"aero_pen", L".cur", 32631},       // NWPen (not in this SDK; cursor-auto-hide passes the same id)
-    {L"aero_unavail", L".cur", 32648},   // OCR_NO
-    {L"aero_ns", L".cur", 32645},        // OCR_SIZENS
-    {L"aero_ew", L".cur", 32644},        // OCR_SIZEWE
-    {L"aero_nwse", L".cur", 32642},      // OCR_SIZENWSE
-    {L"aero_nesw", L".cur", 32643},      // OCR_SIZENESW
-    {L"aero_move", L".cur", 32646},      // OCR_SIZEALL
-    {L"aero_up", L".cur", 32516},        // OCR_UP
-    {L"aero_link", L".cur", 32649},      // OCR_HAND
+    {L"arrow", 32512},  // OCR_NORMAL
+    {L"help", 32651},   // OCR_HELP (not in this SDK; IDC_HELP value)
+    {L"wait", 32650},   // OCR_APPSTARTING (the scheme's "Working in background")
+    {L"busy", 32514},   // OCR_WAIT
+    {L"cross", 32515},  // OCR_CROSS
+    {L"beam", 32513},   // OCR_IBEAM
+    {L"pen", 32631},    // NWPen (not in this SDK; cursor-auto-hide passes the same id)
+    {L"no", 32648},     // OCR_NO
+    {L"size4", 32645},  // OCR_SIZENS
+    {L"size3", 32644},  // OCR_SIZEWE
+    {L"size2", 32642},  // OCR_SIZENWSE
+    {L"size1", 32643},  // OCR_SIZENESW
+    {L"move", 32646},   // OCR_SIZEALL
+    {L"up", 32516},     // OCR_UP
 };
 
 constexpr wchar_t kPersonalizeKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 
 struct Settings {
-    std::wstring darkFolder;
-    std::wstring lightFolder;
-    std::wstring sizeSuffix;
+    std::wstring sizeSuffix = L"_r";  // _r, _rm or _rl: Windows Black, large, extra large.
     DWORD delayMs = 400;
 };
 
@@ -130,24 +105,18 @@ Settings g_settings;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_watchThread = nullptr;
 
-std::wstring ReadExpandedStringSetting(PCWSTR name) {
-    PCWSTR raw = Wh_GetStringSetting(name);
-    std::wstring value = raw;
-    Wh_FreeStringSetting(raw);
-
-    wchar_t expanded[MAX_PATH * 4];
-    DWORD length = ExpandEnvironmentStringsW(value.c_str(), expanded, ARRAYSIZE(expanded));
-    if (length == 0 || length > ARRAYSIZE(expanded)) {
-        return value;
-    }
-    return expanded;
-}
-
 // Caller must hold g_mutex.
 void ReadSettings() {
-    g_settings.darkFolder = ReadExpandedStringSetting(L"darkFolder");
-    g_settings.lightFolder = ReadExpandedStringSetting(L"lightFolder");
-    g_settings.sizeSuffix = ReadExpandedStringSetting(L"sizeSuffix");
+    PCWSTR size = Wh_GetStringSetting(L"darkSize");
+    if (wcscmp(size, L"large") == 0) {
+        g_settings.sizeSuffix = L"_rm";
+    } else if (wcscmp(size, L"extralarge") == 0) {
+        g_settings.sizeSuffix = L"_rl";
+    } else {
+        g_settings.sizeSuffix = L"_r";
+    }
+    Wh_FreeStringSetting(size);
+
     g_settings.delayMs = static_cast<DWORD>(std::max(0, Wh_GetIntSetting(L"delayMs")));
 }
 
@@ -162,20 +131,23 @@ bool IsLightTheme() {
     return value != 0;
 }
 
-// Loads each role from the folder and puts it on the system cursor. A role whose
-// file cannot be loaded keeps its current cursor. Returns false if any role failed.
-// Caller must hold g_mutex.
-bool ApplyFolder(const std::wstring& folder, const std::wstring& suffix) {
-    const int size = GetSystemMetrics(SM_CXCURSOR);
-    bool allOk = true;
+// Loads each role of the Windows Black set and puts it on the system cursor. A role
+// whose file cannot be loaded keeps its current cursor. Caller must hold g_mutex.
+void ApplyDarkSet(const std::wstring& suffix) {
+    wchar_t windowsDir[MAX_PATH];
+    UINT length = GetWindowsDirectoryW(windowsDir, ARRAYSIZE(windowsDir));
+    if (length == 0 || length >= ARRAYSIZE(windowsDir)) {
+        Wh_Log(L"GetWindowsDirectoryW failed (error %lu)", GetLastError());
+        return;
+    }
 
+    const int size = GetSystemMetrics(SM_CXCURSOR);
     for (const CursorRole& role : kRoles) {
-        std::wstring path = folder + L"\\" + role.baseName + suffix + role.extension;
+        std::wstring path = std::wstring(windowsDir) + L"\\Cursors\\" + role.baseName + suffix + L".cur";
         HCURSOR cursor = static_cast<HCURSOR>(
             LoadImageW(nullptr, path.c_str(), IMAGE_CURSOR, size, size, LR_LOADFROMFILE));
         if (!cursor) {
             Wh_Log(L"Cannot load %s (error %lu)", path.c_str(), GetLastError());
-            allOk = false;
             continue;
         }
 
@@ -184,26 +156,18 @@ bool ApplyFolder(const std::wstring& folder, const std::wstring& suffix) {
         if (!SetSystemCursor(cursor, role.systemId)) {
             Wh_Log(L"SetSystemCursor failed for %s (error %lu)", path.c_str(), GetLastError());
             DestroyCursor(cursor);
-            allOk = false;
         }
     }
-    return allOk;
 }
 
 void ApplyCurrentTheme() {
     std::lock_guard<std::mutex> lock(g_mutex);
 
     if (IsLightTheme()) {
-        if (g_settings.lightFolder.empty()) {
-            // The default: the scheme the user selected in Mouse settings.
-            SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
-        } else if (!ApplyFolder(g_settings.lightFolder, g_settings.sizeSuffix)) {
-            // Light files are incomplete. Fall back to the scheme stored in the registry.
-            Wh_Log(L"Light set is incomplete; reloading the registry scheme");
-            SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
-        }
+        // The scheme the user selected in Mouse settings.
+        SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
     } else {
-        ApplyFolder(g_settings.darkFolder, g_settings.sizeSuffix);
+        ApplyDarkSet(g_settings.sizeSuffix);
     }
 }
 
