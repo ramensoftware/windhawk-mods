@@ -182,7 +182,7 @@ different combination.
   $name: Windows without the pin button
   $description: Apps that draw their own title bar can put their own buttons
     where the pin button would appear. List exe names or window classes here to
-hide the pin button for them, separated by commas or semicolons. Example
+    hide the pin button for them, separated by commas or semicolons. Example
     chrome.exe;WindowsTerminal. Leave empty to show it everywhere.
 - autoShowPill: true
   $name: Show the pill automatically
@@ -195,7 +195,8 @@ hide the pin button for them, separated by commas or semicolons. Example
 - displayMode: icon
   $name: How to list pinned windows
   $description: Choose a compact list of icons and names, or names with a small
-preview of each window. $options:
+    preview of each window.
+  $options:
   - icon: Icon and application name
   - thumb: Application name and thumbnail
 - theme: system
@@ -239,7 +240,8 @@ preview of each window. $options:
   $name: Show the pill on
   $description: Always on your main monitor, or follow the monitor you are
     working on. When following, the pill moves after you stay on another monitor
-for a moment. $options:
+    for a moment.
+  $options:
   - primary: Main monitor
   - active: Monitor of the active window
 - expandMode: hover
@@ -290,7 +292,7 @@ for a moment. $options:
   $name: Hotkey - show or hide the pill
   $description: Example Ctrl+Alt+Shift+W. Use Ctrl, Alt, Shift or Win plus a key
     (letters, numbers, F1 to F24, arrows, Home, End, PageUp, PageDown, Space,
-Tab). Leave empty to disable.
+    Tab). Leave empty to disable.
 - hotkeyTogglePin: Ctrl+Alt+Shift+P
   $name: Hotkey - pin or unpin the active window
   $description: Pins the window you are using, or unpins it if it is already
@@ -315,7 +317,7 @@ Tab). Leave empty to disable.
   $name: Hotkey - next collage layout
   $description: Switches to the next layout for your current number of pinned
     windows, and arranges them if they are not arranged yet. Leave empty to
-disable.
+    disable.
 */
 // ==/WindhawkModSettings==
 
