@@ -7,7 +7,7 @@
 // @description:de-DE Heftet Dateien und Ordner im Datei-Explorer und in Dialogfeldern an
 // @description:pt-BR Fixa arquivos e pastas no Explorador de Arquivos e nas caixas de diálogo
 // @description:zh-CN 在文件资源管理器和对话框中固定文件和文件夹
-// @version         1.3.4
+// @version         1.3.5
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -20,7 +20,7 @@
 // @architecture    x86-64
 // @compilerOptions -lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ladvapi32 -ld2d1
 // ==/WindhawkMod==
-// Build: 44
+// Build: 45
 
 // ==WindhawkModReadme==
 /*
@@ -62,6 +62,7 @@ If the pin commands are missing from a File Explorer window that was already ope
 ## Links
 
 - [Explorer Item Pins on GitHub](https://github.com/CTravkin/DSN_Windhawk_Mods/tree/main/Explorer_Item_Pins)
+- [DSN Windhawk Mods](https://github.com/CTravkin/DSN_Windhawk_Mods/blob/main/README.md)
 */
 // ==/WindhawkModReadme==
 
@@ -2865,6 +2866,17 @@ bool IsStorageCode(HMODULE storage, const auto address) {
     return frame && WindhawkUtils::HookSymbols(frame, explorerFrameDllHooks, std::size(explorerFrameDllHooks)) ? paint : nullptr;
 }
 
+bool HookClassicMenus(HMODULE shell, auto* originalMenu, auto menuHook, auto* originalPresenter, auto presenterHook) {
+    const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[]{
+        {{L"private: void __cdecl CDefView::DoClassicMenu(struct IContextMenu *,struct HMENU__ *,struct tagPOINT const &,struct IShellItemArray *)"},
+         originalMenu, menuHook, true},
+        {{L"unsigned int __cdecl FileExplorerContextMenu::ShowOwnerDrawAppliedHMenu(struct HMENU__ *,struct HWND__ *,struct tagPOINT,bool,bool,enum CONTEXT_MENU_PRESENTER_FLAGS)"},
+         originalPresenter, presenterHook, true},
+    };
+    return WindhawkUtils::HookSymbols(shell, shell32DllHooks, std::size(shell32DllHooks)) &&
+           *originalMenu && *originalPresenter;
+}
+
 std::wstring ClassicMenuLabel(std::wstring text) {
     if (const auto tab = text.find(L'\t'); tab != std::wstring::npos) text.resize(tab);
     std::erase(text, L'&');
@@ -3416,17 +3428,6 @@ void StopClassicDialogIndicators() noexcept try {
                        reinterpret_cast<PCWSTR>(ClassicDialogIndicatorSubclass), &retained);
 }
 
-bool HookClassicMenus(HMODULE shell) {
-    const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[]{
-        {{L"private: void __cdecl CDefView::DoClassicMenu(struct IContextMenu *,struct HMENU__ *,struct tagPOINT const &,struct IShellItemArray *)"},
-         &originalDoClassicMenu, DoClassicMenuHook, true},
-        {{L"unsigned int __cdecl FileExplorerContextMenu::ShowOwnerDrawAppliedHMenu(struct HMENU__ *,struct HWND__ *,struct tagPOINT,bool,bool,enum CONTEXT_MENU_PRESENTER_FLAGS)"},
-         &originalShowClassicMenu, ShowClassicMenuHook, true},
-    };
-    return WindhawkUtils::HookSymbols(shell, shell32DllHooks, std::size(shell32DllHooks)) &&
-           originalDoClassicMenu && originalShowClassicMenu;
-}
-
 bool EnsureShellFeatures(bool initial);
 std::atomic_bool dialogApiActive{};
 std::mutex dialogHookMutex;
@@ -3704,7 +3705,9 @@ bool EnsureShellFeatures(bool initial) {
     ownedStorage = storage.release();
     ownedShell = shell.release();
     indicatorHooksReady = HookNativeIndicator(*native);
-    const bool ready = HookClassicMenus(ownedShell) && (initial || Wh_ApplyHookOperations());
+    const bool ready = HookClassicMenus(ownedShell, &originalDoClassicMenu, DoClassicMenuHook,
+                                        &originalShowClassicMenu, ShowClassicMenuHook) &&
+                       (initial || Wh_ApplyHookOperations());
     dialogShellReady = ready;
     if (!ready) Wh_Log(L"Compatible classic context menu functions are unavailable");
     return ready || (initial && explorerProcess);
