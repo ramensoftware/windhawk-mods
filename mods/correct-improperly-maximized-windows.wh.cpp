@@ -4,6 +4,7 @@
 // @description     Detects and corrects windows that have been improperly maximized after a display change
 // @version         0.1
 // @author          grable
+// @github          https://github.com/grable0
 // @include         windhawk.exe
 // ==/WindhawkMod==
 
