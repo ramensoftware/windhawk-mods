@@ -2,9 +2,10 @@
 // @id              alttabs
 // @name            AltTabs - Browser Tab Switcher HUD
 // @description     Press Alt+Q in Chrome, Edge or Brave to search the open tabs of the window and switch to one with the keyboard
-// @version         1.3.0
+// @version         1.4.0
 // @author          Dszae
 // @github          https://github.com/Dszae
+// @twitter         https://x.com/dszae18
 // @homepage        https://github.com/Dszae/AltTabs
 // @include         windhawk.exe
 // @compilerOptions -lole32 -loleaut32 -lshell32 -lgdi32 -ldwmapi
@@ -70,6 +71,12 @@ they work as usual.
   $name: Brave
 - EnableOpera: true
   $name: Opera
+- FontName: Segoe UI
+  $name: Font
+  $description: The name of an installed font, e.g. Segoe UI Variable Text
+- BoldTitles: false
+  $name: Bold tab titles
+  $description: Show tab titles in semibold instead of regular weight
 */
 // ==/WindhawkModSettings==
 
@@ -1343,20 +1350,29 @@ void TabSwitcher::UpdateDpi(UINT dpi) {
     if (!dpi) {
         dpi = 96;
     }
-    if (dpi == m_dpi && m_titleFont) {
-        return;
-    }
 
+    // The fonts are rebuilt every time, so that changed font settings are
+    // used the next time the list opens.
     m_dpi = dpi;
     DeleteFonts();
-    m_titleFont = CreateFontW(-Scale(15), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE,
+
+    PCWSTR fontSetting = Wh_GetStringSetting(L"FontName");
+    std::wstring fontName = fontSetting ? fontSetting : L"";
+    Wh_FreeStringSetting(fontSetting);
+    if (fontName.empty()) {
+        fontName = L"Segoe UI";
+    }
+    int titleWeight =
+        Wh_GetIntSetting(L"BoldTitles") ? FW_SEMIBOLD : FW_NORMAL;
+
+    m_titleFont = CreateFontW(-Scale(15), 0, 0, 0, titleWeight, FALSE, FALSE,
                               FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                              DEFAULT_PITCH, L"Segoe UI");
+                              DEFAULT_PITCH, fontName.c_str());
     m_smallFont = CreateFontW(-Scale(12), 0, 0, 0, FW_NORMAL, FALSE, FALSE,
                               FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                              DEFAULT_PITCH, L"Segoe UI");
+                              DEFAULT_PITCH, fontName.c_str());
 }
 
 void TabSwitcher::DeleteFonts() {
