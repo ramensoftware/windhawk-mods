@@ -192,14 +192,14 @@ BOOL Wh_ModInit()
 
     LoadSettings();
 
-    // Ensure the current Explorer process owns the taskbar
-    HWND hTaskbarWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
+    // Skip non-shell Explorer processes (e.g., separate folder windows)
+    HWND hShellWnd = GetShellWindow();
     DWORD dwProcessId = 0;
-    if (hTaskbarWnd && GetWindowThreadProcessId(hTaskbarWnd, &dwProcessId) &&
+    if (hShellWnd && GetWindowThreadProcessId(hShellWnd, &dwProcessId) &&
         dwProcessId != GetCurrentProcessId())
     {
         Wh_Log(
-            L"Taskbar is owned by another Explorer process (PID: %lu), "
+            L"Shell window is owned by another Explorer process (PID: %lu), "
             L"skipping initialization",
             dwProcessId
         );
