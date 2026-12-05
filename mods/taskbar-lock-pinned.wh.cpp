@@ -103,7 +103,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK explorer_hooks[] = {
         {
             {
                 LR"(public: virtual unsigned long __cdecl CTaskGroup::GetFlags(void)const )",
@@ -121,8 +121,8 @@ BOOL Wh_ModInit() {
 
     if (!WindhawkUtils::HookSymbols(
             taskbarModule,
-            hooks,
-            ARRAYSIZE(hooks)
+            explorer_hooks,
+            ARRAYSIZE(explorer_hooks)
         )) {
         Wh_Log(L"Failed to hook TryMoveGroup");
         return FALSE;
