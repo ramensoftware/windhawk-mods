@@ -4,7 +4,7 @@
 // @name:ru-RU      Skyglass — живая погода на панели задач
 // @description     A living sky in your taskbar: real-time weather, sun and moon behind your icons, and a beautiful forecast panel
 // @description:ru-RU Живое небо в панели задач: погода в реальном времени, солнце и луна за значками и красивая панель прогноза
-// @version         1.0.0
+// @version         1.0.1
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
@@ -32,7 +32,7 @@ Your taskbar becomes a window to the real sky outside.
 * **Forecast panel** on click: feels-like, wind, humidity, pressure, UV,
   visibility, sunrise and sunset, hourly and 7-day forecast with animated
   icons. Keyboard: arrows, Page Up/Down, F5 to refresh, Esc to close.
-* **Right-click the capsule** to refresh or to preview any effect for a minute.
+* **Right-click the capsule** to refresh the weather.
 
 ![Effects on the taskbar: sunset, rain, snow, thunderstorm, aurora](https://raw.githubusercontent.com/EvZem1/skyglass/main/images/effects.png)
 
@@ -124,7 +124,7 @@ Bug reports and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/Ev
 Панель задач становится окном в настоящее небо: капсула погоды, небо за
 значками (рассвет, день, закат, ночь со звёздами, дождь, снег, гроза, туман,
 радуга, сияние, метеоры) и панель прогноза по клику. Правый клик по капсуле —
-обновить погоду или показать любой эффект на минуту.
+обновить погоду.
 
 * **Место.** «Автоматически» — геолокация Windows (Параметры →
   Конфиденциальность и защита → Расположение → «Разрешить классическим
@@ -471,10 +471,8 @@ enum StrId {
     S_FEELS, S_WIND, S_HUMIDITY, S_PRESSURE, S_UV, S_VISIBILITY, S_SUN, S_HOURLY, S_WEEK,
     S_NOW, S_TODAY, S_TOMORROW, S_UPDATED, S_NO_CONNECTION, S_LOADING, S_GUSTS, S_SUNSET,
     S_VERY_HUMID, S_DRY, S_COMFORT, S_POOR, S_MEDIUM, S_EXCELLENT, S_KM, S_REFRESH,
-    S_SHOW_EFFECTS, S_REAL_WEATHER, S_PREVIEW, S_RAINBOW, S_AURORA, S_METEORS, S_HAIL, S_BLIZZARD,
-    S_HERE, S_UV_LOW, S_UV_MOD, S_UV_HIGH, S_UV_VHIGH, S_UV_EXT, S_SETTINGS_HINT, S_SET_CITY,
-    S_E_RAIN, S_E_SHOWER, S_E_THUNDER, S_E_HAIL, S_E_SNOW, S_E_BLIZZARD, S_E_FOG, S_E_RAINBOW,
-    S_E_SUNSET, S_E_SUNRISE, S_E_NIGHT, S_E_AURORA, S_E_METEORS, S_COUNT
+    S_PREVIEW, S_RAINBOW, S_AURORA, S_METEORS, S_HAIL, S_BLIZZARD,
+    S_HERE, S_UV_LOW, S_UV_MOD, S_UV_HIGH, S_UV_VHIGH, S_UV_EXT, S_SETTINGS_HINT, S_SET_CITY, S_COUNT
 };
 
 static const wchar_t* kStrings[S_COUNT][2] = {
@@ -503,8 +501,6 @@ static const wchar_t* kStrings[S_COUNT][2] = {
     {L"Excellent", L"Отличная"},
     {L"km", L"км"},
     {L"Refresh weather", L"Обновить погоду"},
-    {L"Preview effects (1 min)", L"Показать эффекты (на минуту)"},
-    {L"Back to real weather", L"Вернуть настоящую погоду"},
     {L"Preview", L"Показ эффекта"},
     {L"Rainbow", L"Радуга"},
     {L"Northern lights", L"Северное сияние"},
@@ -519,19 +515,6 @@ static const wchar_t* kStrings[S_COUNT][2] = {
     {L"extreme", L"экстремальный"},
     {L"Settings: Windhawk → Skyglass", L"Настройки: Windhawk → Skyglass"},
     {L"Set your city", L"Укажите город"},
-    {L"Rain", L"Дождь"},
-    {L"Downpour", L"Ливень"},
-    {L"Thunderstorm", L"Гроза"},
-    {L"Hail", L"Град"},
-    {L"Snow", L"Снег"},
-    {L"Blizzard", L"Метель"},
-    {L"Fog", L"Туман"},
-    {L"Rainbow", L"Радуга"},
-    {L"Sunset", L"Закат"},
-    {L"Sunrise", L"Рассвет"},
-    {L"Starry night", L"Ночь со звёздами"},
-    {L"Northern lights", L"Северное сияние"},
-    {L"Meteors", L"Метеоры"},
 };
 
 static const wchar_t* T(StrId id) { return kStrings[id][IsRussian() ? 1 : 0]; }
@@ -1476,14 +1459,6 @@ static void StartDemo(const std::wstring& kind) {
     g_dataVersion++;
 }
 
-static void StopDemo() {
-    {
-        std::lock_guard lock(g_dataMutex);
-        g_demoKind.clear();
-        g_demoUntil = 0;
-    }
-    g_dataVersion++;
-}
 
 // Wake-up flags change under this mutex; otherwise notify could slip in
 // between the condition check and the wait (+20 s to "Refresh" and to mod unload).
@@ -1839,7 +1814,7 @@ struct Gfx {
         dc->CreateGradientStopCollection(st, 3, sc.put());
         com_ptr<ID2D1RadialGradientBrush> br;
         dc->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties(D2D1::Point2F(32, 32), D2D1::Point2F(0, 0), 32, 32), sc.get(), br.put());
-        dc->FillRectangle(D2D1::RectF(0, 0, 64, 64), br.get());
+        if (br) dc->FillRectangle(D2D1::RectF(0, 0, 64, 64), br.get());
         dc->EndDraw();
         dc->SetTarget(old.get());
         discs[key] = bmp;
@@ -3979,28 +3954,6 @@ static void ShowContextMenu(Controls::Grid const& anchor, wf::Point pos) {
     refresh.Click([](auto&&, auto&&) { RequestRefresh(true); });
     menu.Items().Append(refresh);
 
-    Controls::MenuFlyoutSubItem effects;
-    effects.Text(T(S_SHOW_EFFECTS));
-    struct D { StrId s; const wchar_t* k; };
-    static const D demos[] = {{S_E_RAIN, L"rain"}, {S_E_SHOWER, L"shower"}, {S_E_THUNDER, L"thunder"}, {S_E_HAIL, L"hail"},
-                              {S_E_SNOW, L"snow"}, {S_E_BLIZZARD, L"blizzard"}, {S_E_FOG, L"fog"}, {S_E_RAINBOW, L"rainbow"},
-                              {S_E_SUNSET, L"sunset"}, {S_E_SUNRISE, L"sunrise"}, {S_E_NIGHT, L"night"}, {S_E_AURORA, L"aurora"},
-                              {S_E_METEORS, L"meteors"}};
-    for (auto& d : demos) {
-        Controls::MenuFlyoutItem it;
-        it.Text(T(d.s));
-        std::wstring kind = d.k;
-        it.Click([kind](auto&&, auto&&) { StartDemo(kind); PanelNotify(); });
-        effects.Items().Append(it);
-    }
-    effects.Items().Append(Controls::MenuFlyoutSeparator());
-    Controls::MenuFlyoutItem back;
-    back.Text(T(S_REAL_WEATHER));
-    back.IsEnabled(data.demo);
-    back.Click([](auto&&, auto&&) { StopDemo(); PanelNotify(); });
-    effects.Items().Append(back);
-    menu.Items().Append(effects);
-
     Controls::Primitives::FlyoutShowOptions opt;
     opt.Position(pos);
     opt.Placement(Controls::Primitives::FlyoutPlacementMode::TopEdgeAlignedLeft);
@@ -4564,7 +4517,7 @@ static void IconCloud(ID2D1DeviceContext* dc, float dx, float dy, float s, bool 
     dc->SetTransform(D2D1::Matrix3x2F::Scale(s, s) * D2D1::Matrix3x2F::Translation(dx + bob, dy) * prev);
     auto g = darkFill ? LinearBrush(dc, D2D1::Point2F(0, 7.5f), D2D1::Point2F(0, 24), {{0, Col(170, 180, 198)}, {1, Col(118, 129, 154)}})
                       : LinearBrush(dc, D2D1::Point2F(0, 7.5f), D2D1::Point2F(0, 24), {{0, Col(255, 255, 255)}, {1, Col(207, 216, 230)}});
-    dc->FillGeometry(SvgPath(L"M9 24h15a5.5 5.5 0 0 0 .6-10.97A7.5 7.5 0 0 0 10.2 15 4.6 4.6 0 0 0 9 24z", true), g.get());
+    if (g) dc->FillGeometry(SvgPath(L"M9 24h15a5.5 5.5 0 0 0 .6-10.97A7.5 7.5 0 0 0 10.2 15 4.6 4.6 0 0 0 9 24z", true), g.get());
     dc->SetTransform(prev);
 }
 
