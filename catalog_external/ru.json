@@ -1104,7 +1104,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796364433540,
+        "updated": 1796472309732,
         "users": 0
       },
       "metadata": {
@@ -1123,8 +1123,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7965",
       "source": {
-        "sha256": "cd75dd07df731cda4925c390b9607120bda1bb5067ebf8b3215499c5bfb6f542",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a551a3bde980dc4056b736d19117dd0ea95d7fea/mods/macos-widgets.wh.cpp"
+        "sha256": "058a13eecb66de19fc4847c2177efafb2930120ea6fbbbae56d268fb48dfd584",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/218bbc47600615edb84aee0f7d873419c3d29216/mods/macos-widgets.wh.cpp"
       }
     },
     "minimal-pattern-wallpapers": {
@@ -1493,35 +1493,6 @@
       "source": {
         "sha256": "a25c3486fc76a17fb8766b9dd1bc37e5c2dc157800e9d82108217ef8380b6f24",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97625c2c93f2c9a2c87bf5fe10c55eab6794f090/mods/ryjs-launchpad.wh.cpp"
-      }
-    },
-    "set-default-app-volume": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796393234845,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796393234845,
-        "users": 0
-      },
-      "metadata": {
-        "author": "chokky",
-        "compilerOptions": "-lole32 -lshlwapi",
-        "description": "Sets a default volume for programs when they start playing audio, instead of 100%. Choose which programs and output devices it applies to.",
-        "github": "https://github.com/chokkyAU",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Set Default App Volume",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8288",
-      "source": {
-        "sha256": "a2164d989a7e102f725f1490a3e58c7adc7c190018ce6becd07ccf79cc4e2b29",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/fb9744584fcf2d2d0fe4027ab6f069bddf55c7e0/mods/set-default-app-volume.wh.cpp"
       }
     },
     "sharp-and-flush": {

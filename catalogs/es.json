@@ -17593,6 +17593,31 @@
         "version": "1.3.0"
       }
     },
+    "set-default-app-volume": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796472061000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796472061000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "chokky",
+        "compilerOptions": "-lole32 -lshlwapi",
+        "description": "Sets a default volume for programs when they start playing audio, instead of 100%. Choose which programs and output devices it applies to.",
+        "github": "https://github.com/chokkyAU",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Set Default App Volume",
+        "version": "1.0"
+      }
+    },
     "settings-to-control-panel": {
       "details": {
         "defaultSorting": 3798,

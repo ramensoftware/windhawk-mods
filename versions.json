@@ -676,6 +676,7 @@
     "secondary-monitor-pin": "1.1",
     "secondary-windows-on-active-monitor": "2.1",
     "separate-system-tray-icons": "1.3.0",
+    "set-default-app-volume": "1.0",
     "settings-to-control-panel": "10.0.36",
     "shadowplay-do-not-disable": "1.1",
     "shadowplay-single-folder": "1.1",
