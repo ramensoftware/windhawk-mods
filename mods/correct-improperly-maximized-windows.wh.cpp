@@ -16,17 +16,15 @@ Listens to display resolution change events and detects and corrects any windows
 These windows usually manifest when some windows fail to restore their maximized
 size after a display change using an older API, usually older games and such.
 
-Once the mod is enabled, it will query for the currently configured resolution and desktop size only once,
-so make sure you are in your desired resolution before that.
-
 It also only considers windows SMALLER than the desktop to be improperly sized.
 
 ---
-### Recomended
-This mod may interfere with some full screen games, recommend to add their paths to the exclusion list
-
 ### Notes
 This mod uses windhawk in tool mode, its the only way to catch display change events without interfering with windhawk itself
+
+## Compatibility
+- Will *most likely* **not** work with multi-monitor setups.
+- Caches resolution and desktop work area **once**, disable and re-enable the mod if changed externally
 
 */
 // ==/WindhawkModReadme==
