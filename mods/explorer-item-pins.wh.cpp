@@ -7,7 +7,7 @@
 // @description:de-DE Heftet Dateien und Ordner im Datei-Explorer und in Dialogfeldern an
 // @description:pt-BR Fixa arquivos e pastas no Explorador de Arquivos e nas caixas de diálogo
 // @description:zh-CN 在文件资源管理器和对话框中固定文件和文件夹
-// @version         1.3.16
+// @version         1.3.17
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -20,7 +20,7 @@
 // @architecture    x86-64
 // @compilerOptions -lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ladvapi32 -ld2d1
 // ==/WindhawkMod==
-// Build: 56
+// Build: 57
 
 // ==WindhawkModReadme==
 /*
@@ -3153,6 +3153,22 @@ void StartDialogTracking(DialogKind kind, HWND owner, IFileDialog* dialog = null
     scope.release();
 } catch (...) {}
 
+void NotifyWindowsOnShutdown(const auto& windows, UINT message, WPARAM operation = 0) noexcept {
+    const auto deadline = GetTickCount64() + 1000;
+    for (const auto window : windows) {
+        const auto now = GetTickCount64();
+        if (now >= deadline) break;
+        const auto timeout = static_cast<UINT>(std::min<ULONGLONG>(100, deadline - now));
+        SendMessageTimeoutW(window, message, operation, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, timeout, nullptr);
+    }
+}
+
+void RetainModuleForPendingCallbacks() noexcept {
+    HMODULE retained{};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                       reinterpret_cast<PCWSTR>(RetainModuleForPendingCallbacks), &retained);
+}
+
 void StopDialogTracking() noexcept try {
     std::vector<HWND> windows;
     {
@@ -3160,23 +3176,12 @@ void StopDialogTracking() noexcept try {
         dialogApiActive = false;
         windows.assign(dialogTrackers.begin(), dialogTrackers.end());
     }
-    const auto deadline = GetTickCount64() + 1000;
-    for (const auto window : windows) {
-        const auto now = GetTickCount64();
-        if (now >= deadline) break;
-        SendMessageTimeoutW(window, CommandUiMessage(), static_cast<WPARAM>(CommandUiOperation::Remove), 0,
-                            SMTO_ABORTIFHUNG | SMTO_BLOCK, static_cast<UINT>(std::min<ULONGLONG>(100, deadline - now)), nullptr);
-    }
+    NotifyWindowsOnShutdown(windows, CommandUiMessage(), static_cast<WPARAM>(CommandUiOperation::Remove));
     const std::scoped_lock lock(dialogTrackersMutex);
-    if (dialogTrackers.empty()) return;
     // A hung UI thread may still own a subclass, including one in a pending dialog.
-    HMODULE retained{};
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<PCWSTR>(DialogTrackerSubclass), &retained);
+    if (!dialogTrackers.empty()) RetainModuleForPendingCallbacks();
 } catch (...) {
-    HMODULE retained{};
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<PCWSTR>(DialogTrackerSubclass), &retained);
+    RetainModuleForPendingCallbacks();
 }
 
 DialogScope* DialogForWindow(HWND window) {
@@ -3186,6 +3191,7 @@ DialogScope* DialogForWindow(HWND window) {
 }
 
 DialogScope* DialogForPaint(HDC dc) {
+    if (!currentDialog) return nullptr;
     if (const auto window = WindowFromDC(dc)) return DialogForWindow(window);
     for (auto* dialog = currentDialog; dialog; dialog = dialog->previous)
         if (dialog->lastView && IsWindow(dialog->lastView)) return dialog;
@@ -3503,23 +3509,12 @@ void StopClassicMenus() noexcept try {
         for (auto* call = classicMenuCalls; call; call = call->next)
             if (call->owner) owners.insert(call->owner);
     }
-    const auto deadline = GetTickCount64() + 1000;
-    for (const auto owner : owners) {
-        const auto now = GetTickCount64();
-        if (now >= deadline) break;
-        SendMessageTimeoutW(owner, WM_CANCELMODE, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
-                            static_cast<UINT>(std::min<ULONGLONG>(100, deadline - now)), nullptr);
-    }
+    NotifyWindowsOnShutdown(owners, WM_CANCELMODE);
     std::unique_lock lock(classicMenuMutex);
-    if (classicMenuClosed.wait_for(lock, std::chrono::milliseconds(200), [] { return !classicMenuCalls; }))
-        return;
-    HMODULE retained{};
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<PCWSTR>(ShowClassicMenuHook), &retained);
+    if (!classicMenuClosed.wait_for(lock, std::chrono::milliseconds(200), [] { return !classicMenuCalls; }))
+        RetainModuleForPendingCallbacks();
 } catch (...) {
-    HMODULE retained{};
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<PCWSTR>(ShowClassicMenuHook), &retained);
+    RetainModuleForPendingCallbacks();
 }
 
 RECT DialogShortcutBounds(const RECT& icon) {
@@ -3625,22 +3620,11 @@ void StopClassicDialogIndicators() noexcept try {
         const std::scoped_lock lock(classicDialogIndicatorMutex);
         windows.assign(classicDialogIndicatorWindows.begin(), classicDialogIndicatorWindows.end());
     }
-    const auto deadline = GetTickCount64() + 1000;
-    for (const auto view : windows) {
-        const auto now = GetTickCount64();
-        if (now >= deadline) break;
-        SendMessageTimeoutW(view, CommandUiMessage(), static_cast<WPARAM>(CommandUiOperation::Remove), 0,
-                            SMTO_ABORTIFHUNG | SMTO_BLOCK, static_cast<UINT>(std::min<ULONGLONG>(100, deadline - now)), nullptr);
-    }
+    NotifyWindowsOnShutdown(windows, CommandUiMessage(), static_cast<WPARAM>(CommandUiOperation::Remove));
     const std::scoped_lock lock(classicDialogIndicatorMutex);
-    if (classicDialogIndicatorWindows.empty()) return;
-    HMODULE retained{};
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<PCWSTR>(ClassicDialogIndicatorSubclass), &retained);
+    if (!classicDialogIndicatorWindows.empty()) RetainModuleForPendingCallbacks();
 } catch (...) {
-    HMODULE retained{};
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<PCWSTR>(ClassicDialogIndicatorSubclass), &retained);
+    RetainModuleForPendingCallbacks();
 }
 
 bool EnsureShellFeatures(bool initial);
@@ -3786,9 +3770,16 @@ HRESULT NativeInitializeStoreHook(IUnknown* store, PCIDLIST_ABSOLUTE folder) {
 
 bool NativeStoreAllowed(IUnknown* store, IShellFolder* folder) {
     ComPtr<IUnknown> identity;
-    if (folder) folder->QueryInterface(IID_PPV_ARGS(&identity));
-    const std::scoped_lock lock(dialogViewsMutex);
-    const auto found = dialogStores.find(store);
+    std::unique_lock lock(dialogViewsMutex);
+    auto found = dialogStores.find(store);
+    if (found == dialogStores.end()) return true;
+    if (!folder) return found->second->Enabled();
+
+    // Resolving the COM identity can reenter Shell code.
+    lock.unlock();
+    folder->QueryInterface(IID_PPV_ARGS(&identity));
+    lock.lock();
+    found = dialogStores.find(store);
     if (found == dialogStores.end()) return true;
     const auto* scope = found->second;
     if (identity && std::ranges::none_of(scope->folderAliases, [&](const auto& alias) { return alias.Get() == identity.Get(); })) {
