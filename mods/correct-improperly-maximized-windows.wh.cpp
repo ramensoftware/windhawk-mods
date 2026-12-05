@@ -2,7 +2,7 @@
 // @id              correct-improperly-maximized-windows
 // @name            Correct Improperly Maximized Windows
 // @description     Detects and corrects windows that have been improperly maximized after a display change
-// @version         0.1
+// @version         1.0
 // @author          grable
 // @github          https://github.com/grable0
 // @include         windhawk.exe
@@ -53,6 +53,8 @@ struct hidden_window {
 
 // log each corrected window, potentially expensive
 static int logging_enabled = 0;
+
+static HANDLE g_thread = NULL;
 
 static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh, int flags);
 
@@ -147,7 +149,7 @@ static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh, 
 			GetWindowTextW( hwnd, text, sizeof text / 2);
 			//GetModuleFileNameW( (HMODULE)GetClassLongPtr(hwnd, GCLP_HMODULE), file, sizeof file / 2);
 			Wh_Log( L"%c[%d, %d] %d %s \"%s\"\n", (flags & CORRECT_WINDOWS) ? '*' : ' ', w, h, pid, file, text);
-        }
+		}
 		
 		return 1;
 	}
@@ -156,7 +158,6 @@ static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh, 
 }
 
 static int create_hidden_window( struct hidden_window* hidden_window) {
-    HANDLE ev;
 	WNDCLASSW wc = {};
 	wc.lpfnWndProc = hidden_window_proc;
     wc.cbWndExtra = sizeof(hidden_window);
@@ -166,15 +167,14 @@ static int create_hidden_window( struct hidden_window* hidden_window) {
 		return 0;
 
 	// create the most hidden window possible
-    HWND wnd = CreateWindowExW( WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, HIDDEN_WINDOW_CLASS,
-                                HIDDEN_WINDOW_TITLE, WS_OVERLAPPED | WS_DISABLED,
-                                0, 0, 0, 0,
-                                NULL, NULL, wc.hInstance, hidden_window);
+	HWND wnd = CreateWindowExW( WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, HIDDEN_WINDOW_CLASS,
+															HIDDEN_WINDOW_TITLE, WS_OVERLAPPED | WS_DISABLED,
+															0, 0, 0, 0,
+															NULL, NULL, wc.hInstance, hidden_window);
 	if (!wnd)
 		goto fail;
 
 	hidden_window->wnd = wnd;
-	hidden_window->quit = ev;
 	return 1;
 	
 fail:
@@ -182,25 +182,28 @@ fail:
 	return 0;
 }	
 
-static void free_hidden_window( struct hidden_window* hidden_window) {
-	UnregisterClassW( HIDDEN_WINDOW_CLASS, GetModuleHandleW(NULL));
-	CloseHandle(hidden_window->quit);
-}
-
-static void pump_hidden_window( struct hidden_window* hidden_window) {
+static void pump_hidden_window(struct hidden_window* hidden_window) {
     MSG msg;
-	for (;;) {
-		if (MsgWaitForMultipleObjects( 1, &hidden_window->quit, 0, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0)
-    		DestroyWindow(hidden_window->wnd);
+    for (;;) {
+        DWORD result = MsgWaitForMultipleObjects(1, &hidden_window->quit, FALSE,
+                                                 INFINITE, QS_ALLINPUT);
+        if (result == WAIT_OBJECT_0) {
+            DestroyWindow(hidden_window->wnd);  // WM_DESTROY posts WM_QUIT
+        } else if (result != WAIT_OBJECT_0 + 1) {
+            return;
+        }
 
-		while (PeekMessageW( &msg, NULL, 0, 0, PM_REMOVE)) {
+        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT)
-                break;
+                return;
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-	}
-    Wh_Log(L"done");
+    }
+}
+
+static void free_hidden_window(struct hidden_window* hidden_window) {
+    UnregisterClassW(HIDDEN_WINDOW_CLASS, GetModuleHandleW(NULL));
 }
 
 static int get_configured_resolution( int* w, int* h) {
@@ -230,13 +233,13 @@ static DWORD WINAPI hidden_window_thread( LPVOID ptr) {
 	if (!create_hidden_window(hidden_window)) {
         Wh_Log(L"Failed to create hidden window");
 	    return 1;
-    }
+	}
 
-    Wh_Log(L"Listening for display change messages...");
+	Wh_Log(L"Listening for display change messages...");
 
 	pump_hidden_window(hidden_window);
 
-    Wh_Log(L"Stopped listening for display change messages");
+	Wh_Log(L"Stopped listening for display change messages");
 
 	free_hidden_window(hidden_window);
 	return 0;
@@ -263,20 +266,12 @@ BOOL WhTool_ModInit() {
 
     ctx.quit = CreateEventW( NULL, 0, 0, NULL);
 
-//    HANDLE thread = CreateThread( NULL, 0, hidden_window_thread, &ctx, 0, NULL);
-//    if (!thread) {
-//        Wh_Log(L"Failed to create thread");
-//        return FALSE;
-//    }
-
-//    Sleep(250);
-//    DWORD code = 0;
-//    if (GetExitCodeThread( thread, &code) && code != 0) {
-//        CloseHandle(thread);
-//        return FALSE;
-//    }
-
-//  code is run in EntryPoint_Hook() via WhTool API 
+    g_thread = CreateThread( NULL, 0, hidden_window_thread, &ctx, 0, NULL);
+    if (!g_thread) {
+				CloseHandle(ctx.quit);
+        Wh_Log(L"Failed to create thread");
+        return FALSE;
+    }
 
     return TRUE;
 }
@@ -285,7 +280,8 @@ void WhTool_ModUninit() {
     Wh_Log(L"Uninit");
 
     SetEvent(ctx.quit);
-    DestroyWindow(ctx.wnd);
+    WaitForSingleObject( g_thread, INFINITE);
+    CloseHandle(g_thread);
     CloseHandle(ctx.quit);
 }
 
@@ -298,7 +294,7 @@ void WhTool_ModSettingsChanged() {
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
-// [https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process](https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process)
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
 // The mod will load and run in a dedicated windhawk.exe process.
 //
@@ -309,20 +305,22 @@ void WhTool_ModSettingsChanged() {
 //
 // Currently, other callbacks are not supported.
 
-
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
-
 void WINAPI EntryPoint_Hook() {
     Wh_Log(L">");
-    hidden_window_thread(&ctx);
     ExitThread(0);
 }
 
-
 BOOL Wh_ModInit() {
-    bool isService = false;
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
     int argc;
@@ -333,8 +331,10 @@ BOOL Wh_ModInit() {
     }
 
     for (int i = 1; i < argc; i++) {
-        if (wcscmp(argv[i], L"-service") == 0) {
-            isService = true;
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
             break;
         }
     }
@@ -351,7 +351,7 @@ BOOL Wh_ModInit() {
 
     LocalFree(argv);
 
-    if (isService) {
+    if (isExcluded) {
         return FALSE;
     }
 
@@ -391,7 +391,6 @@ BOOL Wh_ModInit() {
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
-
 
 void Wh_ModAfterInit() {
     if (!g_isToolModProcessLauncher) {
@@ -454,7 +453,6 @@ void Wh_ModAfterInit() {
     CloseHandle(pi.hThread);
 }
 
-
 void Wh_ModSettingsChanged() {
     if (g_isToolModProcessLauncher) {
         return;
@@ -462,7 +460,6 @@ void Wh_ModSettingsChanged() {
 
     WhTool_ModSettingsChanged();
 }
-
 
 void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
