@@ -225,9 +225,6 @@ struct DockAnimationContext {
     bool isVertical = false;
     HWND hWnd = nullptr;
     RECT lastTrayRect = {0, 0, 0, 0};
-
-    DispatcherTimer attentionTimer{nullptr};
-    winrt::event_token attentionTimerToken{};
 };
 
 [[clang::no_destroy]] std::optional<std::map<void*, DockAnimationContext>> g_contexts{std::in_place};
@@ -256,7 +253,6 @@ HMODULE GetTaskbarViewModuleHandle();
 bool HookTaskbarViewDllSymbols(HMODULE module);
 static bool RebaseIconGeometryFast(DockAnimationContext& ctx);
 static bool HasAttentionSignal(FrameworkElement const& element);
-static void CheckContextAttentionTick(void* pThisKey);
 static void ActivateAlertRenderLoopIfNeeded(void* pThisKey);
 
 static bool ContainsInsensitive(std::wstring_view haystack, std::wstring_view needleLower);
@@ -598,7 +594,7 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
 
         const bool prevWantAlert = (!g_settings.disableBounce &&
                                     g_settings.notifyAttentionBounce &&
-                                        ctx.icons[i].hasAttention &&
+                                    ctx.icons[i].hasAttention &&
                                     !ctx.icons[i].state.alertDismissedForSession &&
                                     !ctx.icons[i].state.alertCycleLimitReached &&
                                     !isHoveredWave);
@@ -900,8 +896,6 @@ void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
             iconInfo.state.waveScale = 1.0;
             iconInfo.state.waveTranslateX = 0.0;
             iconInfo.state.alertIntensity = 0.0;
-            iconInfo.state.alertDismissedForSession = false;
-            iconInfo.state.alertCycleLimitReached = false;
             if (auto animEl = iconInfo.animElement.get()) {
                 ResetElementTransforms(animEl);
             }
@@ -1213,53 +1207,6 @@ static bool HasAttentionSignal(FrameworkElement const& element) {
 
         if (g_alertingButtons.contains(winrt::get_abi(element))) {
             return true;
-        }
-
-        struct Node {
-            FrameworkElement fe;
-            int depth;
-        };
-
-        std::vector<Node> stack;
-        stack.reserve(16);
-        stack.push_back({ element, 0 });
-
-        int visited = 0;
-        while (!stack.empty() && visited < 16) {
-            Node cur = stack.back();
-            stack.pop_back();
-            if (!cur.fe) continue;
-            visited++;
-
-            if (cur.fe.Visibility() != Visibility::Visible) continue;
-            if (cur.fe.Opacity() < 0.15) continue;
-
-            if (cur.depth <= 2) {
-                if (auto groups = VisualStateManager::GetVisualStateGroups(cur.fe)) {
-                    for (auto const& group : groups) {
-                        if (!group) continue;
-                        if (auto state = group.CurrentState()) {
-                            if (IsAttentionVisualStateName(state.Name())) {
-                                return true;
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (cur.depth < 3) {
-                int c = VisualTreeHelper::GetChildrenCount(cur.fe);
-                for (int i = 0; i < c; i++) {
-                    if (auto ch = VisualTreeHelper::GetChild(cur.fe, i).try_as<FrameworkElement>()) {
-                        if (ch.try_as<Controls::Image>() ||
-                            ch.try_as<Controls::IconElement>() ||
-                            ch.try_as<Controls::TextBlock>()) {
-                            continue;
-                        }
-                        stack.push_back({ ch, cur.depth + 1 });
-                    }
-                }
-            }
         }
     } catch (...) {
     }
@@ -1720,70 +1667,6 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
     }
 }
 
-static void CheckContextAttentionTick(void* pThisKey) {
-    if (g_unloading.load()) return;
-    try {
-        if (!g_contexts.has_value()) return;
-        auto it = g_contexts->find(pThisKey);
-        if (it == g_contexts->end()) return;
-        auto& ctx = it->second;
-        auto frame = ctx.taskbarFrame.get();
-        if (!frame || !frame.IsLoaded()) {
-            if (ctx.attentionTimer) {
-                ctx.attentionTimer.Stop();
-                ctx.attentionTimer.Tick(ctx.attentionTimerToken);
-                ctx.attentionTimer = nullptr;
-            }
-            RestoreContextVisuals(ctx);
-            g_contexts->erase(it);
-            g_registeredFrames.erase(pThisKey);
-            return;
-        }
-
-        if (!g_settings.notifyAttentionBounce || g_settings.disableBounce) return;
-
-        auto host = ctx.iconHost.get();
-        if (!host) {
-            host = FindIconHost(frame);
-            if (host) ctx.iconHost = host;
-        }
-
-        if (!ctx.isInitialized || ctx.icons.empty()) {
-            RefreshIconPositions(ctx);
-            ctx.isInitialized = true;
-        } else if (host) {
-            HostSignature sig = ComputeHostSignature(host, ctx.isVertical);
-            if (SigDifferent(sig, ctx.lastSig)) {
-                RefreshIconPositions(ctx);
-                ctx.lastSig = sig;
-            }
-        }
-
-        bool anyAttention = false;
-        for (auto& icon : ctx.icons) {
-            auto btn = icon.buttonElement.get();
-            if (!btn || !btn.IsLoaded() || btn.ActualWidth() <= 1.0 || btn.ActualHeight() <= 1.0) {
-                icon.hasAttention = false;
-                icon.state.alertDismissedForSession = false;
-                icon.state.alertCycleLimitReached = false;
-                continue;
-            }
-            icon.hasAttention = HasAttentionSignal(btn);
-            if (!icon.hasAttention) {
-                icon.state.alertDismissedForSession = false;
-                icon.state.alertCycleLimitReached = false;
-            } else if (!icon.state.alertDismissedForSession && !icon.state.alertCycleLimitReached) {
-                anyAttention = true;
-            }
-        }
-
-        if (anyAttention) {
-            ActivateAlertRenderLoopIfNeeded(pThisKey);
-        }
-    } catch (...) {
-    }
-}
-
 void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame) {
     if (g_unloading.load()) return;
     try {
@@ -1793,15 +1676,6 @@ void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame)
         ctx.isInitialized = false;
         ctx.hWnd = GetCurrentThreadTrayWindow();
         UpdateTaskbarEdge(ctx);
-
-        ctx.attentionTimer = DispatcherTimer();
-        ctx.attentionTimer.Interval(std::chrono::milliseconds(150));
-        ctx.attentionTimerToken = ctx.attentionTimer.Tick(
-            [pThis](winrt::Windows::Foundation::IInspectable const&,
-                    winrt::Windows::Foundation::IInspectable const&) {
-                CheckContextAttentionTick(pThis);
-            });
-        ctx.attentionTimer.Start();
 
         (*g_contexts)[pThis] = std::move(ctx);
         g_registeredFrames.insert(pThis);
@@ -1862,8 +1736,7 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
         auto& ctx = it->second;
 
         HWND fgNow = GetForegroundWindow();
-        bool fgChanged = (fgNow != g_lastForegroundHwnd);
-        if (fgChanged) {
+        if (fgNow != g_lastForegroundHwnd) {
             g_lastForegroundHwnd = fgNow;
         }
 
@@ -1928,31 +1801,16 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
                     }
                 }
             }
-        } else if (g_settings.notifyAttentionBounce && !g_settings.disableBounce) {
-            auto sinceAlert = std::chrono::duration_cast<std::chrono::milliseconds>(
-                now - ctx.lastAlertScan).count();
-
-            if (fgChanged || sinceAlert > 60) {
-                ctx.lastAlertScan = now;
-                for (auto& icon : ctx.icons) {
-                    auto btn = icon.buttonElement.get();
-                    if (!btn || !btn.IsLoaded() || btn.ActualWidth() <= 1.0 || btn.ActualHeight() <= 1.0) {
-                        icon.hasAttention = false;
-                        icon.state.alertDismissedForSession = false;
-                        icon.state.alertCycleLimitReached = false;
-                        continue;
-                    }
-                    icon.hasAttention = HasAttentionSignal(btn);
-                    if (!icon.hasAttention) {
-                        icon.state.alertDismissedForSession = false;
-                        icon.state.alertCycleLimitReached = false;
-                    }
-                }
-            }
         }
 
         if (ctx.icons.empty()) {
-            RefreshIconPositions(ctx);
+            if (!g_isMouseInside) return;
+            auto sinceEmptyRefresh = std::chrono::duration_cast<std::chrono::milliseconds>(
+                now - ctx.lastAlertScan).count();
+            if (sinceEmptyRefresh > 250) {
+                ctx.lastAlertScan = now;
+                RefreshIconPositions(ctx);
+            }
             if (ctx.icons.empty()) return;
         }
 
@@ -2083,11 +1941,13 @@ void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
             }
         };
 
-        checkGroupsInTarget(btnEl);
-        if (!attentionNow && VisualTreeHelper::GetChildrenCount(btnEl) > 0) {
+        if (VisualTreeHelper::GetChildrenCount(btnEl) > 0) {
             if (auto rootChild = VisualTreeHelper::GetChild(btnEl, 0).try_as<FrameworkElement>()) {
                 checkGroupsInTarget(rootChild);
             }
+        }
+        if (!attentionNow) {
+            checkGroupsInTarget(btnEl);
         }
 
         void* btnKey = winrt::get_abi(btnEl);
@@ -2154,9 +2014,6 @@ int WINAPI TaskbarFrame_OnPointerMoved_Hook(void* pThis, void* pArgs) {
         if (className != L"Taskbar.TaskbarFrame")
             return original();
         if (it != g_contexts->end()) {
-            if (it->second.attentionTimer) {
-                it->second.attentionTimer.Stop();
-            }
             g_contexts->erase(it);
         }
         InitializeAnimationHooks(pThis, element);
@@ -2199,18 +2056,15 @@ void LoadSettings() {
     if (rawHoverLift > 20) rawHoverLift = 20;
     g_settings.hoverLift = (double)rawHoverLift;
 
-    PCWSTR animTypeStr = Wh_GetStringSetting(L"AnimationType");
-    if (animTypeStr) {
-        if (_wcsicmp(animTypeStr, L"linear") == 0 || _wcsicmp(animTypeStr, L"1") == 0) {
+    {
+        WindhawkUtils::StringSetting animTypeStr(L"AnimationType");
+        if (_wcsicmp(animTypeStr.get(), L"linear") == 0) {
             g_settings.animationType = AnimationCurve::Linear;
-        } else if (_wcsicmp(animTypeStr, L"exponential") == 0 || _wcsicmp(animTypeStr, L"2") == 0) {
+        } else if (_wcsicmp(animTypeStr.get(), L"exponential") == 0) {
             g_settings.animationType = AnimationCurve::Exponential;
         } else {
             g_settings.animationType = AnimationCurve::Cosine;
         }
-        Wh_FreeStringSetting(animTypeStr);
-    } else {
-        g_settings.animationType = AnimationCurve::Cosine;
     }
     g_settings.maxScale = (double)rawScale / 100.0;
 
@@ -2229,18 +2083,16 @@ void LoadSettings() {
     g_settings.disableVerticalBounce = (bool)Wh_GetIntSetting(L"DisableVerticalBounce");
     g_settings.taskbarLabelsMode = (bool)Wh_GetIntSetting(L"TaskbarLabelsMode");
 
-    PCWSTR excludeModeStr = Wh_GetStringSetting(L"ExcludeSystemButtonsMode");
-    if (excludeModeStr) {
-        if (_wcsicmp(excludeModeStr, L"exclude_start") == 0 || _wcsicmp(excludeModeStr, L"1") == 0) {
+    {
+        WindhawkUtils::StringSetting excludeModeStr(L"ExcludeSystemButtonsMode");
+        PCWSTR p = excludeModeStr.get();
+        if (_wcsicmp(p, L"exclude_start") == 0) {
             g_settings.excludeSystemButtonsMode = ExcludeButtonsMode::ExcludeStart;
-        } else if (_wcsicmp(excludeModeStr, L"apps_only") == 0 || _wcsicmp(excludeModeStr, L"2") == 0) {
+        } else if (_wcsicmp(p, L"apps_only") == 0) {
             g_settings.excludeSystemButtonsMode = ExcludeButtonsMode::AppsOnly;
         } else {
             g_settings.excludeSystemButtonsMode = ExcludeButtonsMode::AppsStartTaskView;
         }
-        Wh_FreeStringSetting(excludeModeStr);
-    } else {
-        g_settings.excludeSystemButtonsMode = ExcludeButtonsMode::AppsStartTaskView;
     }
 
     g_settings.lerpSpeed = (double)Wh_GetIntSetting(L"LerpSpeed");
@@ -2254,7 +2106,6 @@ void LoadSettings() {
     if (rawAlertSpeed < 50) rawAlertSpeed = 50;
     if (rawAlertSpeed > 300) rawAlertSpeed = 300;
     g_settings.alertBounceSpeed = (double)rawAlertSpeed / 100.0;
-
 }
 
 HMODULE GetTaskbarViewModuleHandle() {
@@ -2285,9 +2136,6 @@ static void TryRegisterTaskbarFrameDirect(void* pThis) {
             return;
         }
         if (ctxIt != g_contexts->end()) {
-            if (ctxIt->second.attentionTimer) {
-                ctxIt->second.attentionTimer.Stop();
-            }
             g_contexts->erase(ctxIt);
         }
         InitializeAnimationHooks(pThis, element);
@@ -2451,11 +2299,6 @@ void Wh_ModUninit() {
                 if (g_contexts.has_value()) {
                     for (auto& pair : *g_contexts) {
                         auto& ctx = pair.second;
-                        if (ctx.attentionTimer) {
-                            ctx.attentionTimer.Stop();
-                            ctx.attentionTimer.Tick(ctx.attentionTimerToken);
-                            ctx.attentionTimer = nullptr;
-                        }
                         RestoreContextVisuals(ctx);
                     }
                     g_contexts.reset();
