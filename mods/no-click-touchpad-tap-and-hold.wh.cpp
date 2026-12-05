@@ -2,13 +2,13 @@
 // @id              no-click-touchpad-tap-and-hold
 // @name            No-Click Touchpad: Tap & Hold
 // @description     Tap a corner to right-click and hold two fingers to drag, with a ring around the pointer while the drag is on. For touchpads that no longer click.
-// @version         1.0
+// @version         1.2
 // @author          mario0318
 // @github          https://github.com/mario0318
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
 // @include         windhawk-mod-uiaccess.exe
-// @compilerOptions -lhid -lshcore -lgdi32 -lwtsapi32
+// @compilerOptions -lhid -lshcore -lgdi32 -lwtsapi32 -ladvapi32
 // ==/WindhawkMod==
 
 // Source code is published under The GNU General Public License v3.0.
@@ -28,10 +28,20 @@ Tap the bottom right corner of the touchpad with one finger to right-click. You 
 switch to the bottom left corner in the mod's settings. Without the mod, a tap in
 that corner is a normal left click.
 
+To avoid right-clicking by accident, set "Taps to right-click" to two. Then you tap
+the corner twice, as fast as a double-click, and a single tap there does nothing.
+How fast is set by Windows' double-click speed (Settings > Bluetooth & devices >
+Mouse > Additional mouse settings).
+
+If you'd rather keep a single corner tap as a left click, choose "Two taps, one tap
+left-clicks". A single tap there then left-clicks once the double-click time has
+passed, so it comes about half a second late.
+
 ## Drag
 Rest two fingers on the touchpad and keep them still for a moment. A ring appears
 around the pointer to show that a drag has started. Move your fingers to select text
-or move a window, and lift them to let go.
+or move a window, and lift them to let go. Two-finger scrolling is paused while a drag
+is on, so the window under the pointer doesn't scroll, and comes back when it ends.
 
 To scroll, move two fingers straight away instead of holding them still first.
 Pinching or rotating two fingers won't start a drag.
@@ -52,14 +62,16 @@ years have. Some older touchpads aren't supported.
 In Settings > Bluetooth & devices > Touchpad, keep "Tap with a single finger to
 single-click" on, since the corner right-click needs it. Turning off "Tap twice and
 drag" there is recommended, because with it on Windows waits a moment after every tap
-to see whether a drag follows. If letting go of a two-finger hold too early opens a
+to see whether a drag follows. With two taps to right-click, it has to be off, or the
+two taps can come out as a left click. If letting go of a two-finger hold too early opens a
 menu, turn off "Tap with two fingers to right-click" as well.
 
 If you also use the Touchpad Relaxed Hand Tracking mod, turn off its two-finger option
 so the two mods don't both react to the same gesture.
 
 ## Limitations
-While you drag, some apps may still scroll a little, and a mouse wheel doesn't scroll.
+While you drag, a mouse wheel doesn't scroll. Before Windows 11 24H2, some apps may
+still scroll a little while you drag.
 
 On Windhawk 1.x, neither the right-click nor the drag works in apps running as
 administrator. On a regular (not portable) install of Windhawk 2.0, both work there too.
@@ -75,6 +87,13 @@ page](https://github.com/mario0318/no-click-touchpad-tap-and-hold/issues).
 - cornerTap: true
   $name: Corner tap right-click
   $description: A quick one-finger tap in the chosen corner right-clicks
+- cornerTaps: single
+  $name: Taps to right-click
+  $description: With two, a single tap in the corner does nothing, or left-clicks a moment later
+  $options:
+  - single: One tap
+  - double: Two taps
+  - doubleLeft: Two taps, one tap left-clicks
 - corner: bottomRight
   $name: Corner
   $options:
@@ -122,6 +141,7 @@ page](https://github.com/mario0318/no-click-touchpad-tap-and-hold/issues).
 
 #include <hidusage.h>
 #include <hidpi.h>
+#include <sddl.h>
 #include <shellscalingapi.h>
 #include <wtsapi32.h>
 
@@ -129,6 +149,7 @@ page](https://github.com/mario0318/no-click-touchpad-tap-and-hold/issues).
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -143,7 +164,22 @@ constexpr USAGE kUsageContactId = 0x51;
 constexpr USAGE kUsageContactCount = 0x54;
 
 constexpr ULONG_PTR kMarker = 0xC0FFEE42;  // tags input we inject ourselves
+// Drag moves carry their own number in the low 16 bits instead, so the hook can
+// tell which one arrived.
+constexpr ULONG_PTR kMoveMarker = 0xC0FE0000;
+constexpr ULONG_PTR kMoveMarkerMask = 0xFFFF0000;
+
+static bool IsMoveMarker(ULONG_PTR info) {
+    return (info & kMoveMarkerMask) == kMoveMarker;
+}
+
+static bool IsOwnInput(ULONG_PTR info) {
+    return info == kMarker || IsMoveMarker(info);
+}
 constexpr UINT kMsgReloadSettings = WM_APP + 1;  // thread message from the Windhawk thread
+constexpr UINT kMsgFlushMove = WM_APP + 2;       // the hook saw a drag move arrive: send the next
+constexpr UINT kMsgDropLifted = WM_APP + 3;      // a tap during the lift grace: drop the item
+constexpr UINT kMsgPauseScroll = WM_APP + 4;     // a drag started: pause two-finger scrolling
 
 constexpr UINT_PTR kHoldTimer = 1;   // only while two fingers are held still
 constexpr UINT_PTR kTapTimer = 2;    // only while a click is held back
@@ -152,6 +188,8 @@ constexpr UINT_PTR kHookTimer = 4;   // removes the mouse hook once the pad is i
 constexpr UINT_PTR kRingTimer = 5;   // only while the ring pulses or the fingers are lifted
 constexpr UINT_PTR kReleaseTimer = 6;  // only while a button-up still has to be delivered
 constexpr UINT_PTR kGraceTimer = 7;  // only while a drag waits for the fingers to return
+constexpr UINT_PTR kLoneTimer = 8;   // only while a first corner tap waits for a second one
+constexpr UINT_PTR kMoveTimer = 9;   // only while a drag move waits for the one before it
 
 constexpr DWORD kClickAfterLiftMs = 800;  // a tap's click comes this soon after the lift
 constexpr DWORD kLiftWaitMs = 60;         // how long a held-back click waits for the lift report
@@ -173,12 +211,18 @@ constexpr double kRingPulseFrom = 1.8;  // starts this much bigger and shrinks i
 constexpr DWORD kRingPulseMs = 200;
 constexpr DWORD kRingFrameMs = 15;
 
+// A drag move the hook hasn't seen yet is still queued in Windows. The next one
+// waits for it, at most this long, so moves can't pile up behind the pointer.
+constexpr DWORD kMoveWaitMs = 30;
+
 // ---------------------------------------------------------------------------
 // Settings. Written on the Windhawk thread only before the worker starts, then
 // reloaded on the worker thread itself.
 // ---------------------------------------------------------------------------
 struct Settings {
     bool cornerTap = true;
+    bool doubleTap = false;
+    bool loneLeft = false;  // with two taps, a lone corner tap still left-clicks, late
     bool bottomLeft = false;
     double zoneW = 0.5, zoneH = 0.33;
     DWORD maxTapMs = 400;
@@ -208,6 +252,9 @@ static void ReadWindowsZone(double* w, double* h) {
 static void LoadSettings() {
     Settings s;
     s.cornerTap = Wh_GetIntSetting(L"cornerTap") != 0;
+    auto taps = WindhawkUtils::StringSetting::make(L"cornerTaps");
+    s.loneLeft = wcscmp(taps, L"doubleLeft") == 0;
+    s.doubleTap = s.loneLeft || wcscmp(taps, L"double") == 0;
     s.bottomLeft =
         wcscmp(WindhawkUtils::StringSetting::make(L"corner"), L"bottomLeft") == 0;
 
@@ -241,10 +288,10 @@ static void LoadSettings() {
         }
     }
     g_s = s;
-    Wh_Log(L"Settings: corner %s %.2fx%.2f, cornerTap %d, twoFingerDrag %d, hold %u ms, "
-           L"lift grace %u ms, ring %d #%02X%02X%02X",
+    Wh_Log(L"Settings: corner %s %.2fx%.2f, cornerTap %d, doubleTap %d, loneLeft %d, "
+           L"twoFingerDrag %d, hold %u ms, lift grace %u ms, ring %d #%02X%02X%02X",
            s.bottomLeft ? L"bottomLeft" : L"bottomRight", s.zoneW, s.zoneH, s.cornerTap,
-           s.twoFingerDrag, s.holdMs, s.dragLockMs, s.ring, s.ringR, s.ringG, s.ringB);
+           s.doubleTap, s.loneLeft, s.twoFingerDrag, s.holdMs, s.dragLockMs, s.ring, s.ringR, s.ringG, s.ringB);
 }
 
 // ---------------------------------------------------------------------------
@@ -253,13 +300,13 @@ static void LoadSettings() {
 // ---------------------------------------------------------------------------
 HWND g_hwnd;  // the worker thread's hidden window, which owns all the timers
 
-static bool SendMouse(DWORD flags, LONG dx = 0, LONG dy = 0) {
+static bool SendMouse(DWORD flags, LONG dx = 0, LONG dy = 0, ULONG_PTR tag = kMarker) {
     INPUT in = {};
     in.type = INPUT_MOUSE;
     in.mi.dx = dx;
     in.mi.dy = dy;
     in.mi.dwFlags = flags;
-    in.mi.dwExtraInfo = kMarker;
+    in.mi.dwExtraInfo = tag;
     return SendInput(1, &in, sizeof(in)) == 1;
 }
 
@@ -322,18 +369,19 @@ static void SendClick(DWORD downFlag) {
         SendUp(downFlag << 1);
 }
 
-// An absolute move skips the pointer speed and acceleration settings.
-static void SendCursorPos(int x, int y) {
+// An absolute move skips the pointer speed and acceleration settings. Returns
+// whether the move was injected, which is what makes it pass the mouse hook.
+static bool SendCursorPos(int x, int y, ULONG_PTR tag) {
     int vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     if (vw <= 0 || vh <= 0) {
         SetCursorPos(x, y);
-        return;
+        return false;
     }
     // Windows maps n to the pixel n * width / 65536 rounded down, so round up here.
     LONG ax = (LONG)(((LONGLONG)(x - vx) * 65536 + vw - 1) / vw);
     LONG ay = (LONG)(((LONGLONG)(y - vy) * 65536 + vh - 1) / vh);
-    SendMouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, ax, ay);
+    return SendMouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, ax, ay, tag);
 }
 
 // ---------------------------------------------------------------------------
@@ -470,7 +518,14 @@ int g_maxFingers;
 // The session before this one, for a tap whose click comes after the next
 // touch has already started.
 bool g_prevTap;
-DWORD g_prevEnd;
+DWORD g_prevStart, g_prevEnd;
+
+// With two taps to right-click: the first corner tap was swallowed, and a second
+// one that starts within the double-click time of its lift right-clicks. Without
+// one, kLoneTimer settles it (FlushArmed).
+bool g_armed;
+DWORD g_armedEnd;
+POINT g_armedPt;  // the pointer when it was armed; the late left click only goes there
 
 // A primary click held back until it's clear whether it was a corner tap.
 bool g_pending, g_pendingUp;
@@ -494,6 +549,15 @@ bool g_buttonHeld;
 DWORD g_heldUp;  // the button-up flag for the press the drag made, fixed at the press
 bool g_graceTapDown;  // a tap's press swallowed during the lift grace
 
+// Drag moves. Every move goes through the mouse hook on this thread before the
+// pointer gets it, so one sent per touchpad report can queue up faster than it
+// is delivered, and the pointer then trails the fingers and keeps going after
+// they stop. Only one move is in flight; newer positions replace the waiting one.
+bool g_moveInFlight, g_movePending;
+DWORD g_moveSentTick;
+WORD g_moveSeq;  // the number of the last move sent, which is the only one waited for
+POINT g_moveTarget;
+DWORD g_dragFrames, g_dragMoves, g_dragMoveTimeouts, g_dragMaxLag;
 static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam);
 
 static HMODULE ThisModule() {
@@ -677,14 +741,127 @@ static void HideRing() {
     ShowWindow(g_ring, SW_HIDE);
 }
 
+static void SendDragMove() {
+    g_movePending = false;
+    KillTimer(g_hwnd, kMoveTimer);
+    // Without the hook nothing would report the move as delivered, so don't wait for it.
+    // Set before sending, since the hook can see the move before SendInput returns.
+    g_moveInFlight = g_hook != nullptr;
+    g_moveSentTick = GetTickCount();
+    g_moveSeq++;
+    g_dragMoves++;
+    // A move that wasn't injected never reaches the hook, so it isn't waited for.
+    if (!SendCursorPos(g_moveTarget.x, g_moveTarget.y, kMoveMarker | g_moveSeq))
+        g_moveInFlight = false;
+}
+
+// Send the newest drag position, unless the last move is still on its way.
+static void FlushDragMove() {
+    if (!g_movePending)
+        return;
+    if (g_moveInFlight) {
+        DWORD waited = GetTickCount() - g_moveSentTick;
+        if (waited < kMoveWaitMs) {
+            SetTimer(g_hwnd, kMoveTimer, kMoveWaitMs - waited, nullptr);
+            return;
+        }
+        g_dragMoveTimeouts++;  // lost, or swallowed by another hook: don't wait forever
+    }
+    SendDragMove();
+}
+
+static void QueueDragMove(POINT pt) {
+    g_moveTarget = pt;
+    g_movePending = true;
+    FlushDragMove();
+}
+
+// Two-finger scrolling. Apps that read the touchpad's pans directly (Explorer,
+// Edge, Settings and others) never see a mouse wheel message the hook could
+// drop, so they'd scroll under a drag. Windows' own scroll setting is turned
+// off while the drag is on, in memory only, and back on when it ends.
+struct TouchpadParams {  // TOUCHPAD_PARAMETERS version 1 from winuser.h
+    UINT versionNumber;
+    UINT maxSupportedContacts;
+    UINT legacyTouchpadFeatures;
+    UINT flags1;
+    UINT flags2;
+    UINT sensitivityLevel;
+    UINT cursorSpeed;
+    UINT feedbackIntensity;
+    UINT clickForce;
+    UINT rightClickZoneWidth;
+    UINT rightClickZoneHeight;
+};
+constexpr UINT kSpiGetTouchpadParams = 0x00AE;
+constexpr UINT kSpiSetTouchpadParams = 0x00AF;
+constexpr UINT kPanEnabledBit = 1u << 7;  // in flags2
+
+bool g_scrollPaused;
+// The crash marker's name. Mod storage is shared by everyone on the PC and each
+// signed-in user runs their own copy of the mod, so the name carries the user's SID.
+std::wstring g_scrollMarker = L"scrollPaused";
+
+static void InitScrollMarker() {
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return;
+    DWORD len = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &len);
+    std::vector<BYTE> buf(len);
+    LPWSTR sid = nullptr;
+    if (len && GetTokenInformation(token, TokenUser, buf.data(), len, &len) &&
+        ConvertSidToStringSidW(((TOKEN_USER*)buf.data())->User.Sid, &sid)) {
+        g_scrollMarker = std::wstring(L"scrollPaused_") + sid;
+        LocalFree(sid);
+    }
+    CloseHandle(token);
+}
+
+static bool SetTouchpadScroll(bool on) {
+    TouchpadParams p = {};
+    p.versionNumber = 1;
+    if (!SystemParametersInfoW(kSpiGetTouchpadParams, sizeof(p), &p, 0))
+        return false;
+    // Already that way. Off already means the user turned it off, so it isn't
+    // ours to turn back on later.
+    if (!!(p.flags2 & kPanEnabledBit) == on)
+        return on;
+    p.flags2 = on ? p.flags2 | kPanEnabledBit : p.flags2 & ~kPanEnabledBit;
+    return SystemParametersInfoW(kSpiSetTouchpadParams, sizeof(p), &p, 0);  // not saved
+}
+
+static void PauseScroll() {
+    if (g_scrollPaused || !SetTouchpadScroll(false))
+        return;
+    g_scrollPaused = true;
+    Wh_SetIntValue(g_scrollMarker.c_str(), 1);  // so a crash mid-drag gets fixed on the next start
+}
+
+static void ResumeScroll() {
+    if (!g_scrollPaused)
+        return;
+    g_scrollPaused = false;
+    if (!SetTouchpadScroll(true))
+        Wh_Log(L"Turning two-finger scrolling back on failed: %u", GetLastError());
+    Wh_SetIntValue(g_scrollMarker.c_str(), 0);
+}
+
 static void EndDrag() {
     HideRing();
-    if (!g_buttonHeld)
-        return;
-    g_buttonHeld = false;
-    g_dragEndTick = GetTickCount();
-    SendUp(g_heldUp);  // the button that was pressed, even if the swap changed since
-    Wh_Log(L"Two-finger drag end");
+    // The release goes where the fingers stopped, not where the last delivered move was.
+    if (g_movePending)
+        SendDragMove();
+    g_moveInFlight = false;
+    KillTimer(g_hwnd, kMoveTimer);
+    if (g_buttonHeld) {
+        g_buttonHeld = false;
+        g_dragEndTick = GetTickCount();
+        SendUp(g_heldUp);  // the button that was pressed, even if the swap changed since
+        Wh_Log(L"Two-finger drag end: %u frames, %u moves, %u timed out, slowest %u ms",
+               g_dragFrames, g_dragMoves, g_dragMoveTimeouts, g_dragMaxLag);
+    }
+    ResumeScroll();  // after the release, so it doesn't wait behind the write
 }
 
 static void SetTwoMode(int mode) {
@@ -709,6 +886,10 @@ static void TryStartDrag() {
     }
     g_heldUp = down << 1;
     g_buttonHeld = true;
+    // Posted, so the press is through the hook before the setting and its crash
+    // marker are written. The fingers are still, so Windows hasn't started a
+    // scroll yet, and a few ms later it still hasn't.
+    PostMessageW(g_hwnd, kMsgPauseScroll, 0, 0);
 
     POINT pt;
     GetCursorPos(&pt);
@@ -720,6 +901,9 @@ static void TryStartDrag() {
     g_curY = pt.y;
     g_scaleX = width * g_s.dragSpeed;
     g_scaleY = g_scaleX * g_aspect;
+
+    g_movePending = g_moveInFlight = false;
+    g_dragFrames = g_dragMoves = g_dragMoveTimeouts = g_dragMaxLag = 0;
 
     SetTwoMode(2);
     ArmStaleTimer();
@@ -748,7 +932,13 @@ static void UpdateTwoFinger() {
             return;
         SetTwoMode(2);
         POINT pt;
-        if (GetCursorPos(&pt)) {
+        // A move still on its way is where the pointer is about to be. One that
+        // never arrived is forgotten, so one-finger movement in the grace counts.
+        if (g_movePending ||
+            (g_moveInFlight && GetTickCount() - g_moveSentTick < kMoveWaitMs)) {
+            g_curX = g_moveTarget.x;
+            g_curY = g_moveTarget.y;
+        } else if (GetCursorPos(&pt)) {
             g_curX = pt.x;
             g_curY = pt.y;
         }
@@ -760,6 +950,9 @@ static void UpdateTwoFinger() {
 
     if (g_twoMode == 2 && count < 2) {
         if (g_s.dragLockMs) {
+            // The pointer should reach where the fingers lifted before one finger moves it.
+            if (g_movePending)
+                SendDragMove();
             SetTwoMode(4);
             SetTimer(g_hwnd, kGraceTimer, g_s.dragLockMs, nullptr);
             StartRingTimer();
@@ -796,8 +989,11 @@ static void UpdateTwoFinger() {
             g_curY = std::clamp(g_curY, (double)mi.rcMonitor.top, mi.rcMonitor.bottom - 1.0);
         }
         pt = {(LONG)std::lround(g_curX), (LONG)std::lround(g_curY)};
-        SendCursorPos(pt.x, pt.y);
-        RingUpdate(pt);
+        g_dragFrames++;
+        QueueDragMove(pt);
+        // While it pulses the ring redraws on its own timer, not on every report.
+        if (g_ringSteady)
+            RingUpdate(pt);
         return;
     }
     if (g_twoMode == 0) {
@@ -852,6 +1048,8 @@ static void ResetTouch() {
 
 static void ResolvePending();
 static bool IsCornerTap();
+static bool MaybeCornerTap(DWORD now);
+static void FlushArmed();
 
 static void ProcessFrame(Dev& d) {
     DWORD now = GetTickCount();
@@ -878,6 +1076,7 @@ static void ProcessFrame(Dev& d) {
             if (g_pending)
                 ResolvePending();
             g_prevTap = IsCornerTap();
+            g_prevStart = g_startTick;
             g_prevEnd = g_endTick;
             auto& first = *g_fingers.begin();
             g_haveSession = true;
@@ -896,6 +1095,10 @@ static void ProcessFrame(Dev& d) {
         }
         if ((int)g_fingers.size() > g_maxFingers)
             g_maxFingers = (int)g_fingers.size();
+        // A touch that can no longer be the second corner tap settles the first
+        // one now, before it moves the pointer, scrolls or starts a drag.
+        if (g_armed && !MaybeCornerTap(now))
+            FlushArmed();
     } else if (g_haveSession && !g_sessionEnded) {
         g_sessionEnded = true;
         g_endTick = now;
@@ -1041,22 +1244,78 @@ static bool PrevTapClick(DWORD now) {
     return g_haveSession && !g_sessionEnded && g_prevTap && now - g_prevEnd <= kClickAfterLiftMs;
 }
 
+// The first of two corner taps is given up on. In the "one tap left-clicks" mode
+// its click is sent now, late; otherwise it's dropped. Only call this outside the
+// mouse hook, so the late click can't land in the middle of another one.
+static void FlushArmed() {
+    KillTimer(g_hwnd, kLoneTimer);
+    if (!g_armed)
+        return;
+    g_armed = false;
+    if (!g_s.loneLeft)
+        return;
+    // If the pointer has moved since (a touch that moved a little, or another
+    // mouse), the click would land on something else, so it's dropped.
+    POINT pt;
+    if (!GetCursorPos(&pt) || std::abs(pt.x - g_armedPt.x) > kOtherMouseMovePx ||
+        std::abs(pt.y - g_armedPt.y) > kOtherMouseMovePx) {
+        Wh_Log(L"Lone corner tap, but the pointer moved, dropping");
+        return;
+    }
+    Wh_Log(L"Lone corner tap -> left click");
+    SendClick(PrimaryDown());
+}
+
+// The double-click time after the first tap's lift is up. A touch that started
+// within it may still be the second tap, so its click is waited for first.
+static void CheckLoneTap() {
+    DWORD now = GetTickCount();
+    bool secondUnderway =
+        g_pending || (g_haveSession && g_startTick - g_armedEnd <= GetDoubleClickTime() &&
+                      (!g_sessionEnded || now - g_endTick <= kClickAfterLiftMs));
+    if (g_armed && secondUnderway)
+        SetTimer(g_hwnd, kLoneTimer, 50, nullptr);
+    else
+        FlushArmed();
+}
+
 // Decide the held-back click now, from what is known so far.
 static void ResolvePending() {
     g_pending = false;
     KillTimer(g_hwnd, kTapTimer);
     if (!g_pendingUp) {
+        FlushArmed();
         SendDown(PrimaryDown());  // a press: the real release follows through the hook
         return;
     }
     if (g_pendingPrev || IsCornerTap()) {
+        DWORD tapStart = g_pendingPrev ? g_prevStart : g_startTick;
+        DWORD tapEnd = g_pendingPrev ? g_prevEnd : g_endTick;
         if (g_pendingPrev)
             g_prevTap = false;
         else
             g_consumed = true;
+        DWORD dct = GetDoubleClickTime();
+        if (g_s.doubleTap && !(g_armed && tapStart - g_armedEnd <= dct)) {
+            // The first of two taps: nothing happens yet. An older first tap
+            // that never got its second one is settled before this one waits.
+            FlushArmed();
+            g_armed = true;
+            g_armedEnd = tapEnd;
+            GetCursorPos(&g_armedPt);
+            if (g_s.loneLeft) {
+                DWORD waited = GetTickCount() - tapEnd;
+                SetTimer(g_hwnd, kLoneTimer, waited < dct ? dct - waited : 1, nullptr);
+            }
+            Wh_Log(L"Corner tap, waiting for a second one");
+            return;
+        }
+        g_armed = false;
+        KillTimer(g_hwnd, kLoneTimer);
         Wh_Log(L"Corner tap -> right click");
         SendClick(SecondaryDown());
     } else {
+        FlushArmed();
         SendClick(PrimaryDown());
     }
 }
@@ -1085,7 +1344,18 @@ static void CheckPending() {
 
 static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
     const MSLLHOOKSTRUCT* ms = (const MSLLHOOKSTRUCT*)lParam;
-    if (nCode >= 0 && ms->dwExtraInfo != kMarker) {
+    // Only the move sent last counts. An older one that arrives late, after a
+    // timeout let a newer one go, must not let a third go while that one is queued.
+    if (nCode >= 0 && wParam == WM_MOUSEMOVE && g_moveInFlight &&
+        ms->dwExtraInfo == (kMoveMarker | g_moveSeq)) {
+        // The last drag move got here, so the next may go. It's sent from the
+        // message loop, since sending input from inside the hook would stall it.
+        g_moveInFlight = false;
+        g_dragMaxLag = std::max<DWORD>(g_dragMaxLag, GetTickCount() - g_moveSentTick);
+        if (g_movePending)
+            PostMessageW(g_hwnd, kMsgFlushMove, 0, 0);
+    }
+    if (nCode >= 0 && !IsOwnInput(ms->dwExtraInfo)) {
         // Low-level hooks see the buttons after the swap, so WM_LBUTTON* is always
         // the primary button here. Only the SendInput side needs to know the swap.
         DWORD now = GetTickCount();
@@ -1135,7 +1405,9 @@ static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
         if (wParam == WM_LBUTTONUP && g_graceTapDown) {
             g_graceTapDown = false;
             Wh_Log(L"Tap during the lift grace, dropping");
-            DropLiftedDrag();
+            // The drop sends input and changes a setting, which mustn't happen
+            // inside the hook while Windows holds every mouse event back for it.
+            PostMessageW(g_hwnd, kMsgDropLifted, 0, 0);
             return 1;
         }
 
@@ -1155,6 +1427,13 @@ static LRESULT CALLBACK MouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
             g_upTick = now;
             return 1;
         }
+
+        // Any other click between two corner taps cancels the first one. Its late
+        // left click is dropped too: sent from here, it would land inside this one.
+        if (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN) {
+            g_armed = false;
+            KillTimer(g_hwnd, kLoneTimer);
+        }
     }
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
@@ -1173,6 +1452,17 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case WM_INPUT:
             OnRawInput((HRAWINPUT)lParam);
             break;
+        case kMsgFlushMove:
+            FlushDragMove();
+            return 0;
+        case kMsgDropLifted:
+            DropLiftedDrag();  // still checks for the lift grace, in case the drag resumed meanwhile
+            return 0;
+        case kMsgPauseScroll:
+            // Only if the drag is still on: it may have ended before this came round.
+            if (g_buttonHeld && (g_twoMode == 2 || g_twoMode == 4))
+                PauseScroll();
+            return 0;
         case WM_TIMER:
             if (wParam == kHoldTimer) {
                 TryStartDrag();
@@ -1187,6 +1477,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     KillTimer(hwnd, kRingTimer);
             } else if (wParam == kTapTimer) {
                 CheckPending();
+            } else if (wParam == kLoneTimer) {
+                KillTimer(hwnd, kLoneTimer);
+                CheckLoneTap();
             } else if (wParam == kStaleTimer) {
                 Wh_Log(L"Touchpad reports stopped mid-touch, resetting");
                 ResetTouch();
@@ -1195,6 +1488,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             } else if (wParam == kGraceTimer) {
                 KillTimer(hwnd, kGraceTimer);
                 DropLiftedDrag();
+            } else if (wParam == kMoveTimer) {
+                KillTimer(hwnd, kMoveTimer);
+                FlushDragMove();
             } else if (wParam == kHookTimer) {
                 // Otherwise the timer fires again and checks once more.
                 if (!g_hook) {
@@ -1224,6 +1520,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
 static void OnSettingsReloaded() {
     LoadSettings();
+    // A first tap from before the change is forgotten, not settled the new way.
+    g_armed = false;
+    KillTimer(g_hwnd, kLoneTimer);
     if (!g_s.ring) {
         HideRing();
     } else if (g_ringShown) {
@@ -1240,6 +1539,20 @@ static void OnSettingsReloaded() {
 // Worker thread
 // ---------------------------------------------------------------------------
 static DWORD WINAPI WorkerThread(LPVOID) {
+    // This thread runs a low-level mouse hook, and Windows holds back every mouse
+    // event in the system until the hook returns. At normal priority a busy
+    // moment elsewhere delays it, and the pointer lags and then catches up.
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+
+    // This user's last run ended in the middle of a drag without turning
+    // scrolling back on.
+    InitScrollMarker();
+    if (Wh_GetIntValue(g_scrollMarker.c_str(), 0)) {
+        Wh_Log(L"Turning two-finger scrolling back on after an unfinished drag");
+        g_scrollPaused = true;
+        ResumeScroll();
+    }
+
     HMODULE mod = ThisModule();
     const wchar_t* cls = L"WH_TouchpadCornerTap";
     WNDCLASSW wc = {};
@@ -1316,6 +1629,8 @@ static DWORD WINAPI WorkerThread(LPVOID) {
     KillTimer(g_hwnd, kHookTimer);
     KillTimer(g_hwnd, kReleaseTimer);
     KillTimer(g_hwnd, kGraceTimer);
+    KillTimer(g_hwnd, kLoneTimer);
+    KillTimer(g_hwnd, kMoveTimer);
     if (g_hook)
         UnhookWindowsHookEx(g_hook);
     g_hook = nullptr;

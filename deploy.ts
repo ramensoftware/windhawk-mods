@@ -23,6 +23,8 @@ const allowedAuthorGithubPairs = [
     ['https://github.com/meteoni', 'https://github.com/meteony'],
     ['https://github.com/getrektbynoob15', 'https://github.com/getrektbynoob20'],
     ['https://github.com/sharexza', 'https://github.com/raviadityasetiawan-oss'],
+    ['https://github.com/its-lemon', 'https://github.com/lemon-web-stack'],
+    ['https://github.com/nottstalgic', 'https://github.com/nghtwre-crypto'],
 ];
 
 type ModAuthorData = {
@@ -953,9 +955,15 @@ async function generateModCatalogs(cache: GitCache) {
 
     // The external catalog is written even when it lists nothing, since the
     // app reads a missing document as a failure.
-    const externalListings = await getExternalModListings(new Set(Object.keys(englishCatalog)));
+    const { listings: externalListings, notices: externalNotices } =
+        await getExternalModListings(new Set(Object.keys(englishCatalog)));
     const englishExternalCatalog = buildExternalCatalog(externalListings, 'en-US', enrichment, modSourceUtils);
     fs.writeFileSync('catalog_external.json', JSONcompactNumberArrays(JSONstringifyOrder(englishExternalCatalog, 2)));
+
+    // Posted by the deploy workflow once the catalog is deployed.
+    if (externalNotices.length > 0 && process.env.GITHUB_OUTPUT) {
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `external-catalog-notices=${JSON.stringify(externalNotices)}\n`);
+    }
 
     const catalogsDir = 'catalogs';
     if (!fs.existsSync(catalogsDir)) {
