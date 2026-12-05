@@ -56,9 +56,9 @@ which builds on Damien Leroy's PowerAccent. The picker is native Win32.
     - either: Space or arrow keys
     - hold: Hold the base key
     - custom: Custom hotkey
-- CustomHotkey: F8
+- CustomHotkey: ""
   $name: Custom hotkey
-  $description: "Enter a key name or shortcut such as F8, Ctrl+Space, or Ctrl+Shift+K."
+  $description: "Leave blank to use F8, or enter a key name or shortcut such as Ctrl+Space or Ctrl+Shift+K."
   #! $format: hotkey
   #! $showIf: {Activation: custom}
 - HoldDuration: 500
@@ -1023,7 +1023,8 @@ void LoadSettings() {
     if (activation == L"hold") settings->activation = Activation::Hold;
     if (activation == L"custom") {
         settings->activation = Activation::Custom;
-        settings->customHotkey = ParseHotkey(ReadStringSetting(L"CustomHotkey"));
+        auto hotkey = ReadStringSetting(L"CustomHotkey");
+        settings->customHotkey = hotkey.empty() ? Hotkey{VK_F8} : ParseHotkey(hotkey);
     }
 
     constexpr std::wstring_view positions[] = {
