@@ -6,7 +6,10 @@
 // @author          grable
 // @github          https://github.com/grable0
 // @include         *
-// @exclude         devenv.exe,chrome.exe,brave.exe
+// @exclude         devenv.exe
+// @exclude         chrome.exe
+// @exclude         brave.exe
+// @exclude         msedge.exe
 // @compilerOptions -ldwmapi -luser32
 // ==/WindhawkMod==
 
@@ -206,7 +209,7 @@ DWORD GetColorSetting( const wchar_t* name) {
     unsigned int r, g, b;
     DWORD color;
     if (len == 4 && swscanf( s, L"#%1x%1x%1x", &r, &g, &b) == 3) {
-        color = RGB(r,g,b);
+        color = RGB(r * 0x11, g * 0x11, b * 0x11);
     } else if (len == 7 && swscanf( s, L"#%2x%2x%2x", &r, &g, &b) == 3) {
         color = RGB(r,g,b);
     } else {
