@@ -5,7 +5,7 @@
 // @description     Creates clean shortcut names without the annoying "- Shortcut" ("— skrót") suffix and strips the original file extension (e.g. "mkvtoolnix-gui.exe" -> "mkvtoolnix-gui").
 // @description:pl-PL Tworzy czyste nazwy skrótów bez dopisku "— skrót" oraz usuwa oryginalne rozszerzenie pliku (np. "mkvtoolnix-gui.exe" -> "mkvtoolnix-gui").
 // @version         1.3
-// @author          Antigravity & Jakub
+// @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
 // @architecture    x86-64
