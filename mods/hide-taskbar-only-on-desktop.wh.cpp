@@ -2,7 +2,7 @@
 // @id              hide-taskbar-only-on-desktop
 // @name            Hide Taskbar Only on Desktop
 // @description     Per-display taskbar positioning, desktop hiding, and optional maximized-window hiding
-// @version         8.5.0
+// @version         8.5.1
 // @author          Sahil Dashoni
 // @license         GPL-3.0-only
 // @github          https://github.com/Sahil-Dashoni
@@ -382,9 +382,11 @@ struct TaskbarMonitorState {
 };
 struct WindowScanResult {
     bool maximizedOnMonitor[kMaxMonitorNumbers];
-    bool applicationOnMonitor[kMaxMonitorNumbers];
+    HWND applicationOnMonitor[kMaxMonitorNumbers];
     bool fullscreenOnMonitor[kMaxMonitorNumbers];
-    bool shellSurfaceOnMonitor[kMaxMonitorNumbers];
+    HWND shellSurfaceOnMonitor[kMaxMonitorNumbers];
+    HMONITOR activeShellMonitor;
+    bool launcherOnMonitor[kMaxMonitorNumbers];
 };
 HWINEVENTHOOK g_foregroundHook = nullptr;
 HWINEVENTHOOK g_minimizeHook = nullptr;
@@ -651,20 +653,21 @@ HMONITOR g_previousForegroundApplicationMonitor = nullptr;
 // Windows can automatically move focus to Shell_TrayWnd after the last
 // application window disappears. Keep a short record of that real departure
 // so the resulting accessibility focus is not treated as keyboard navigation.
-constexpr ULONGLONG kTaskbarAutomaticFocusSuppressMs = 1200;
-HWND g_recentlyDepartedApplicationWindow = nullptr;
-DWORD g_recentlyDepartedApplicationProcessId = 0;
-HMONITOR g_recentlyDepartedApplicationMonitor = nullptr;
-ULONGLONG g_recentlyDepartedApplicationTick = 0;
+// Worker-thread state. Only a navigation command can start a keyboard reveal.
+constexpr DWORD kTaskbarShortcutGraceMs = 650;
+ULONGLONG g_taskbarShortcutDeadline = 0;
+bool g_leftWinDown = false;
+bool g_rightWinDown = false;
 bool g_taskbarForegroundKeyboardActivated = false;
 HWND g_keyboardTaskbarWindow = nullptr;
-bool g_taskbarForegroundAfterShell = false;
-bool g_lastForegroundWasShellSurface = false;
 bool g_startMenuSessionActive = false;
 HWND g_startMenuSessionWindow = nullptr;
 ULONGLONG g_lastMinimizeTransitionTick = 0;
 // True only while a minimize/restore transition is still in flight. The
 // transition tick remains briefly afterward for post-transition reassertion.
+HWND g_restoringWindow = nullptr;
+ULONGLONG g_restoreDeadline = 0;
+ULONGLONG g_launcherProbeDeadline = 0;
 HWND g_minimizingWindow = nullptr;
 bool g_minimizeInProgress = false;
 struct FullscreenMonitorOwner {
@@ -872,7 +875,7 @@ bool GetWindowProcessImageName(DWORD pid, wchar_t* output, size_t outputCount) {
     return result && output[0] != L'\0';
 }
 enum class ShellProcessKind {
-    None, Explorer, KnownShell, StartMenu, };
+    None, Explorer, KnownShell, StartMenu, Search, };
 
 ShellProcessKind GetShellProcessKind(DWORD pid) {
     wchar_t imagePath[MAX_PATH] = {};
@@ -883,11 +886,11 @@ ShellProcessKind GetShellProcessKind(DWORD pid) {
     if (_wcsicmp(baseName, L"StartMenuExperienceHost.exe") == 0) {
         return ShellProcessKind::StartMenu;
     }
+    if (_wcsicmp(baseName, L"SearchHost.exe") == 0 || _wcsicmp(baseName, L"SearchApp.exe") == 0 ||
+        _wcsicmp(baseName, L"SearchUI.exe") == 0) return ShellProcessKind::Search;
     static const wchar_t* kKnownShellProcesses[] = {
         L"ShellExperienceHost.exe",
         L"ShellHost.exe",
-        L"SearchHost.exe",
-        L"SearchApp.exe",
     };
     for (const wchar_t* name : kKnownShellProcesses) {
         if (_wcsicmp(baseName, name) == 0) return ShellProcessKind::KnownShell;
@@ -951,7 +954,6 @@ bool IsTaskbarWindow(HWND hwnd);
 
 bool IsPopupOwnedByTaskbar(HWND hwnd);
 
-bool IsShellSurfaceCandidateClass(const WCHAR* className);
 bool IsStartMenuShellWindow(HWND hwnd, const WCHAR* className,
                              ShellProcessKind processKind) {
     if (!hwnd || !className || processKind != ShellProcessKind::StartMenu) {
@@ -960,84 +962,43 @@ bool IsStartMenuShellWindow(HWND hwnd, const WCHAR* className,
     return !IsDesktopInfrastructureWindow(hwnd, className) &&
            !IsTaskbarWindow(hwnd);
 }
-struct StartMenuScanContext {
-    const MonitorList* monitors;
-    bool* visibleOnMonitor;
-    ShellProcessKindCache* processCache;
-};
-
-BOOL CALLBACK ScanVisibleStartMenuProc(HWND hwnd, LPARAM lParam) {
-    auto* context = reinterpret_cast<StartMenuScanContext*>(lParam);
-    if (!context || !context->monitors || !context->visibleOnMonitor ||
-        !hwnd || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
-        return TRUE;
-    }
-    WCHAR className[256] = {};
-    if (GetClassNameW(hwnd, className, ARRAYSIZE(className)) == 0) return TRUE;
-    if (!IsShellSurfaceCandidateClass(className)) return TRUE;
-    if (IsWindowCloaked(hwnd)) return TRUE;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (GetShellProcessKindCached(*context->processCache, pid) !=
-        ShellProcessKind::StartMenu) {
-        return TRUE;
-    }
-    if (IsDesktopInfrastructureWindow(hwnd, className) ||
-        IsTaskbarWindow(hwnd)) return TRUE;
-    const HMONITOR monitor =
-        MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-    for (size_t i = 0; i < context->monitors->count; ++i) {
-        if (context->monitors->entries[i].monitor == monitor) {
-            context->visibleOnMonitor[i] = true;
-            break;
-        }
-    }
-    return TRUE;
-}
-bool ScanVisibleStartMenuOnce(const MonitorList& monitors,
-                              bool* visibleOnMonitor) {
-    if (!visibleOnMonitor) return false;
-    for (size_t i = 0; i < monitors.count; ++i) visibleOnMonitor[i] = false;
-    ShellProcessKindCache processCache = {};
-    StartMenuScanContext context = {&monitors, visibleOnMonitor, &processCache};
-    EnumWindows(ScanVisibleStartMenuProc, reinterpret_cast<LPARAM>(&context));
-    return std::find(visibleOnMonitor, visibleOnMonitor + monitors.count, true) !=
-           visibleOnMonitor + monitors.count;
+bool IsLauncherProcess(ShellProcessKind kind) {
+    return kind == ShellProcessKind::StartMenu || kind == ShellProcessKind::Search;
 }
 
-bool IsStartMenuCurrentlyVisible() {
-    ShellProcessKindCache processCache = {};
-    DWORD shellPid = 0;
-    HWND hwnd = nullptr;
-    while ((hwnd = FindWindowExW(nullptr, hwnd, nullptr, nullptr)) != nullptr) {
-        if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) continue;
-        WCHAR className[256] = {};
-        if (GetClassNameW(hwnd, className, ARRAYSIZE(className)) == 0) continue;
-        if (!IsShellSurfaceCandidateClass(className)) continue;
-        if (IsWindowCloaked(hwnd)) continue;
-        GetWindowThreadProcessId(hwnd, &shellPid);
-        if (GetShellProcessKindCached(processCache, shellPid) !=
-            ShellProcessKind::StartMenu) continue;
-        if (IsDesktopInfrastructureWindow(hwnd, className) ||
-            IsTaskbarWindow(hwnd)) continue;
-        return true;
+// Start and Search can use non-activating windows. A background host can
+// also stay mapped after dismissal, so WS_VISIBLE alone isn't sufficient.
+HMONITOR VisibleLauncherMonitor(HWND hwnd, ShellProcessKind kind) {
+    if (!IsLauncherProcess(kind) || !IsWindowVisible(hwnd) || IsIconic(hwnd) || IsWindowCloaked(hwnd))
+        return nullptr;
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    RECT rect{}, panel{};
+    if (!monitor || !GetMonitorInfoW(monitor, &info) || !GetWindowRect(hwnd, &rect) ||
+        !IntersectRect(&panel, &rect, &info.rcMonitor)) return nullptr;
+    const LONG w = panel.right - panel.left, h = panel.bottom - panel.top;
+    if (w < 2 || h < 2) return nullptr;
+    auto belongs = [hwnd](HWND window) {
+        return window && (window == hwnd || GetAncestor(window, GA_ROOT) == hwnd ||
+                          GetAncestor(window, GA_ROOTOWNER) == hwnd);
+    };
+    if (belongs(GetForegroundWindow())) return monitor;
+    GUITHREADINFO input{};
+    input.cbSize = sizeof(input);
+    if (GetGUIThreadInfo(0, &input) && belongs(input.hwndFocus)) return monitor;
+    const LONG x = panel.left + w / 2, y = panel.top + h / 2;
+    const POINT probes[] = {{x,y}, {x - w/4,y}, {x + w/4,y}, {x,y - h/4}, {x,y + h/4}};
+    for (POINT point : probes) {
+        if (belongs(WindowFromPoint(point))) return monitor;
     }
-    return false;
+    return nullptr;
 }
 
-bool IsShellSurfaceCandidateClass(const WCHAR* className) {
-    if (!className) return false;
-    return
-        IsTaskbarPopupClass(className) ||
-        IsAltTabClass(className) ||
-        wcsncmp(className, L"XamlExplorerHostIslandWindow",
-                wcslen(L"XamlExplorerHostIslandWindow")) == 0 ||
-        wcscmp(className, L"Windows.UI.Core.CoreWindow") == 0 ||
-        wcscmp(className, L"Windows.UI.Composition.DesktopWindowContentBridge") == 0;
-}
 bool IsShellSurfaceEventWindow(HWND hwnd, const WCHAR* className,
                                ShellProcessKind processKind) {
     if (!hwnd || !className) return false;
+    if (IsLauncherProcess(processKind)) return true;
     const bool isShellProcess =
         processKind == ShellProcessKind::Explorer ||
         processKind == ShellProcessKind::KnownShell ||
@@ -1091,14 +1052,22 @@ bool IsPopupOwnedByTaskbar(HWND hwnd) {
 bool MarkShellSurfaceOnMonitors(HWND hwnd, const WCHAR* className,
                                  ShellProcessKind processKind,
                                  const MonitorList& monitors,
-                                 bool* shellSurfaceOnMonitor) {
-    if ( !shellSurfaceOnMonitor || !IsShellSurfaceWindow(hwnd, className, processKind) ) return false;
-    if (IsWindowCloaked(hwnd)) return true;
+                                 HWND* shellSurfaceOnMonitor) {
+    if (!shellSurfaceOnMonitor || !IsShellSurfaceEventWindow(hwnd, className, processKind)) return false;
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || IsWindowCloaked(hwnd)) return true;
+    // Search and Explorer's XAML islands can stay mapped after their UI is dismissed.
+    // Only the active surface (or its owned popup) represents interaction.
+    if (processKind == ShellProcessKind::Explorer &&
+         wcsncmp(className, L"XamlExplorerHostIslandWindow", wcslen(L"XamlExplorerHostIslandWindow")) == 0) {
+        HWND foreground = GetForegroundWindow();
+        if (!foreground || (foreground != hwnd && GetAncestor(foreground, GA_ROOTOWNER) != hwnd))
+            return true;
+    }
     RECT rect = {};
     if (!GetWindowRect(hwnd, &rect)) return true;
     for (size_t i = 0; i < monitors.count; ++i) {
         RECT intersection = {};
-        if (IntersectRect( &intersection, &rect, &monitors.entries[i].rect )) shellSurfaceOnMonitor[i] = true;
+        if (IntersectRect( &intersection, &rect, &monitors.entries[i].rect )) shellSurfaceOnMonitor[i] = hwnd;
     }
     return true;
 }
@@ -1505,23 +1474,20 @@ bool IsMeaningfulMonitorIntersection(const RECT& windowRect,
 BOOL CALLBACK ScanWindowsWithMonitorsProc(HWND hwnd, LPARAM lParam) {
     ScanContext* context = reinterpret_cast<ScanContext*>(lParam);
     if ( !context || !context->monitors || !context->result ) return TRUE;
-    bool allMonitorsClassified = true;
-    bool anyFullscreenMonitor = false;
-    for (size_t i = 0; i < context->monitors->count; ++i) {
-        if (context->result->fullscreenOnMonitor[i]) anyFullscreenMonitor = true;
-        if ( !context->result->applicationOnMonitor[i] && !context->result->fullscreenOnMonitor[i] ) {
-            allMonitorsClassified = false;
-            break;
-        }
-    }
-    if ( allMonitorsClassified && !anyFullscreenMonitor && context->monitors->count != 0 ) {
-        return FALSE;
-    }
     WCHAR className[256] = {};
     if ( GetClassNameW(hwnd, className, ARRAYSIZE(className)) == 0 ) return TRUE;
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
     const ShellProcessKind processKind = GetShellProcessKindCached(*context->processCache, pid);
+    if (IsLauncherProcess(processKind)) {
+        HMONITOR monitor = VisibleLauncherMonitor(hwnd, processKind);
+        const int index = FindMonitorIndex(*context->monitors, monitor);
+        if (index >= 0) {
+            context->result->launcherOnMonitor[index] = true;
+            context->result->shellSurfaceOnMonitor[index] = hwnd;
+        }
+        return TRUE;
+    }
     if (MarkShellSurfaceOnMonitors(
             hwnd, className, processKind, *context->monitors,
             context->result->shellSurfaceOnMonitor)) {
@@ -1539,7 +1505,7 @@ BOOL CALLBACK ScanWindowsWithMonitorsProc(HWND hwnd, LPARAM lParam) {
             for (size_t i = 0; i < context->monitors->count; ++i) {
                 if (IsMeaningfulMonitorIntersection(
                         sessionRect, context->monitors->entries[i].rect)) {
-                    context->result->applicationOnMonitor[i] = true;
+                    context->result->applicationOnMonitor[i] = hwnd;
                 }
             }
             if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || IsWindowCloaked(hwnd)) {
@@ -1547,7 +1513,7 @@ BOOL CALLBACK ScanWindowsWithMonitorsProc(HWND hwnd, LPARAM lParam) {
                     MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
                 for (size_t i = 0; i < context->monitors->count; ++i) {
                     if (context->monitors->entries[i].monitor == sessionMonitor) {
-                        context->result->applicationOnMonitor[i] = true;
+                        context->result->applicationOnMonitor[i] = hwnd;
                         break;
                     }
                 }
@@ -1568,7 +1534,7 @@ BOOL CALLBACK ScanWindowsWithMonitorsProc(HWND hwnd, LPARAM lParam) {
             if ( context->monitors->entries[i].monitor == windowMonitor ) {
                 if (!context->result->applicationOnMonitor[i])
                     context->result->maximizedOnMonitor[i] = true;
-                context->result->applicationOnMonitor[i] = true;
+                context->result->applicationOnMonitor[i] = hwnd;
                 return TRUE;
             }
         }
@@ -1577,7 +1543,7 @@ BOOL CALLBACK ScanWindowsWithMonitorsProc(HWND hwnd, LPARAM lParam) {
     for ( size_t i = 0; i < context->monitors->count; ++i ) {
         if (IsMeaningfulMonitorIntersection(
                 rect, context->monitors->entries[i].rect)) {
-            context->result->applicationOnMonitor[i] = true;
+            context->result->applicationOnMonitor[i] = hwnd;
         }
     }
     return TRUE;
@@ -1595,41 +1561,43 @@ void ScanWindowsOnce(const MonitorList& monitors, WindowScanResult& result) {
         &monitors, &result, &processCache
     };
     EnumWindows(ScanWindowsWithMonitorsProc, reinterpret_cast<LPARAM>(&context));
-    HWND foreground = GetForegroundWindow();
-    WCHAR foregroundClassName[256] = {};
-    bool foregroundIsShellSurface = false;
-    if ( foreground && GetClassNameW(foreground, foregroundClassName, ARRAYSIZE(foregroundClassName)) != 0 ) {
-        DWORD foregroundPid = 0;
-        GetWindowThreadProcessId(foreground, &foregroundPid);
-        const ShellProcessKind foregroundProcessKind = GetShellProcessKindCached(processCache, foregroundPid);
-        foregroundIsShellSurface = IsShellSurfaceWindow( foreground, foregroundClassName, foregroundProcessKind );
-        if (foregroundIsShellSurface) {
-            const HMONITOR foregroundMonitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
-            for (size_t i = 0; i < monitors.count; ++i) {
-                if (monitors.entries[i].monitor == foregroundMonitor) {
-                    result.shellSurfaceOnMonitor[i] = true;
-                    break;
+    // Some builds put keyboard focus in a launcher child while Explorer
+    // owns the top-level frame. Attribute that panel to the child's display.
+    GUITHREADINFO input{};
+    input.cbSize = sizeof(input);
+    if (GetGUIThreadInfo(0, &input) && input.hwndFocus && IsWindowVisible(input.hwndFocus)) {
+        DWORD focusPid = 0;
+        GetWindowThreadProcessId(input.hwndFocus, &focusPid);
+        const auto kind = GetShellProcessKindCached(processCache, focusPid);
+        if (IsLauncherProcess(kind)) {
+            HWND frame = GetAncestor(input.hwndFocus, GA_ROOT);
+            if (frame && IsWindowVisible(frame) && !IsIconic(frame) && !IsWindowCloaked(frame)) {
+                const int index = FindMonitorIndex(monitors, MonitorFromWindow(input.hwndFocus, MONITOR_DEFAULTTONULL));
+                if (index >= 0) {
+                    result.launcherOnMonitor[index] = true;
+                    result.shellSurfaceOnMonitor[index] = input.hwndFocus;
                 }
             }
         }
     }
-    if (foreground && IsWindowVisible(foreground) && !IsIconic(foreground) &&
-        foregroundClassName[0] != L'\0' &&
-        !IsDesktopInfrastructureWindow(foreground, foregroundClassName) &&
-        !IsShellChromeClass(foregroundClassName) && !foregroundIsShellSurface &&
-        !IsTaskbarPopupClass(foregroundClassName) && !IsTaskbarWindow(foreground)) {
-        if (!IsWindowCloaked(foreground)) {
-            HMONITOR foregroundMonitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
-            for ( size_t i = 0; i < monitors.count; ++i ) {
-                if ( monitors.entries[i].monitor == foregroundMonitor ) {
-                    if (!result.fullscreenOnMonitor[i]) {
-                        result.applicationOnMonitor[i] = true;
-                        result.maximizedOnMonitor[i] = IsZoomed(foreground) != FALSE;
-                    }
-                    break;
-                }
-            }
-        }
+    HWND foreground = GetForegroundWindow();
+    WCHAR foregroundClassName[256] = {};
+    if (!foreground || !GetClassNameW(foreground, foregroundClassName, ARRAYSIZE(foregroundClassName))) return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(foreground, &pid);
+    const auto kind = GetShellProcessKindCached(processCache, pid);
+    if (IsShellSurfaceEventWindow(foreground, foregroundClassName, kind)) {
+        if (IsWindowVisible(foreground) && !IsIconic(foreground) && !IsWindowCloaked(foreground))
+            result.activeShellMonitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONULL);
+        return;
+    }
+    if (IsWindowsAnimationsCloseSession(foreground) ||
+        IsWindowsAnimationsMinimizeSuppressedWindow(foreground) ||
+        !IsApplicationWindowCandidate(foreground, foregroundClassName, kind)) return;
+    const int index = FindMonitorIndex(monitors, MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST));
+    if (index >= 0 && !result.fullscreenOnMonitor[index]) {
+        result.applicationOnMonitor[index] = foreground;
+        result.maximizedOnMonitor[index] = IsZoomed(foreground) != FALSE;
     }
 }
 
@@ -2003,7 +1971,47 @@ void CancelTaskbarIntegrityGuard() {
     }
 }
 
-void UpdateTaskbarState() {
+HWND FocusedTaskbar() {
+    GUITHREADINFO info{};
+    info.cbSize = sizeof(info);
+    HWND focus = GetGUIThreadInfo(0, &info) ? info.hwndFocus : nullptr;
+    HWND root = focus ? GetAncestor(focus, GA_ROOT) : nullptr;
+    if (root && IsTrackedTaskbar(root)) return root;
+    HWND foreground = GetForegroundWindow();
+    return IsTrackedTaskbar(foreground) ? foreground : nullptr;
+}
+
+void EndTaskbarKeyboardSession() {
+    g_taskbarShortcutDeadline = 0;
+    g_taskbarForegroundKeyboardActivated = false;
+    g_keyboardTaskbarWindow = nullptr;
+    CancelKeyboardTaskbarReleaseTimer();
+}
+
+bool AcceptTaskbarKeyboardFocus(HWND root) {
+    if (!root) return false;
+    if (g_taskbarForegroundKeyboardActivated && g_keyboardTaskbarWindow == root) return true;
+    if (!g_taskbarShortcutDeadline || GetTickCount64() > g_taskbarShortcutDeadline) {
+        const bool winDown = (GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000;
+        if (!winDown || !((GetAsyncKeyState('T') | GetAsyncKeyState('B')) & 0x8000)) return false;
+    }
+    g_taskbarForegroundKeyboardActivated = true;
+    g_keyboardTaskbarWindow = root;
+    g_taskbarShortcutDeadline = 0;
+    return true;
+}
+
+// WPF_RESTORETOMAXIMIZED carries the destination while IsZoomed still
+// describes the old, minimized state.
+bool RestoringToMaximized(HWND hwnd) {
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    return IsZoomed(hwnd) || (GetWindowPlacement(hwnd, &placement) &&
+        (placement.showCmd == SW_SHOWMAXIMIZED ||
+         (IsIconic(hwnd) && (placement.flags & WPF_RESTORETOMAXIMIZED))));
+}
+
+void UpdateTaskbarState(bool trace = false) {
     ApplyPendingSettings();
     MonitorList monitors = GetCurrentMonitors();
     RefreshTaskbarMonitorStates(monitors);
@@ -2023,24 +2031,10 @@ void UpdateTaskbarState() {
     ScanWindowsOnce(monitors, scan);
     const bool windowsAnimationsCloseActive =
         RefreshWindowsAnimationsCloseGuard();
-    bool startMenuVisibleOnMonitor[kMaxMonitorNumbers] = {};
-    const bool startMenuCurrentlyVisible =
-        ScanVisibleStartMenuOnce(monitors, startMenuVisibleOnMonitor);
-    if (startMenuCurrentlyVisible) {
-        g_startMenuSessionActive = true;
-        for (size_t monitorIndex = 0; monitorIndex < monitors.count; ++monitorIndex) {
-            if (startMenuVisibleOnMonitor[monitorIndex]) {
-                scan.shellSurfaceOnMonitor[monitorIndex] = true;
-            }
-        }
-    } else if (g_startMenuSessionActive) {
-        g_startMenuSessionActive = false;
-        g_startMenuSessionWindow = nullptr;
-        g_taskbarForegroundKeyboardActivated = false;
-        g_keyboardTaskbarWindow = nullptr;
-        CancelKeyboardTaskbarReleaseTimer();
-        g_taskbarForegroundAfterShell = false;
-    }
+    const auto& startMenuVisibleOnMonitor = scan.launcherOnMonitor;
+    g_startMenuSessionActive = std::any_of(startMenuVisibleOnMonitor,
+        startMenuVisibleOnMonitor + monitors.count, [](bool visible) { return visible; });
+    if (!g_startMenuSessionActive) g_startMenuSessionWindow = nullptr;
     for (size_t i = 0; i < g_taskbarStateCount; ++i) {
         TaskbarMonitorState& state = g_taskbarStates[i];
         const int index = FindMonitorIndex(monitors, state.monitor);
@@ -2048,6 +2042,10 @@ void UpdateTaskbarState() {
             ((ShouldHideMonitor(state) && (scan.fullscreenOnMonitor[index] || !scan.applicationOnMonitor[index])) ||
              (HideMaximizedOnSlot(state.monitorNumber) && scan.maximizedOnMonitor[index]));
     }
+    if (g_restoringWindow && (GetTickCount64() >= g_restoreDeadline || !IsWindow(g_restoringWindow)))
+        g_restoringWindow = nullptr;
+    HMONITOR restoreMonitor = g_restoringWindow ?
+        MonitorFromWindow(g_restoringWindow, MONITOR_DEFAULTTONEAREST) : nullptr;
     if (g_foregroundTransitionWindow) {
         const HMONITOR transitionMonitor = g_foregroundTransitionMonitor;
         if (IsForegroundTransitionHoldActive(transitionMonitor)) {
@@ -2056,7 +2054,9 @@ void UpdateTaskbarState() {
             if (transitionIndex >= 0 &&
                 !scan.fullscreenOnMonitor[transitionIndex]) {
                 for (size_t i = 0; i < g_taskbarStateCount; ++i) {
-                    if (g_taskbarStates[i].monitor == transitionMonitor) {
+                    if (g_taskbarStates[i].monitor == transitionMonitor &&
+                        !(HideMaximizedOnSlot(g_taskbarStates[i].monitorNumber) &&
+                          (scan.maximizedOnMonitor[transitionIndex] || RestoringToMaximized(g_foregroundTransitionWindow)))) {
                         g_taskbarStates[i].hideForWindowState = false;
                         break;
                     }
@@ -2076,9 +2076,9 @@ void UpdateTaskbarState() {
         cursorMonitor =
             MonitorFromPoint(cursorPoint, MONITOR_DEFAULTTONEAREST);
     }
-    const bool taskbarForegroundAfterShell = g_taskbarForegroundAfterShell;
-    if (!postMinimizeTaskbarForeground && !taskbarForegroundAfterShell &&
-        g_taskbarForegroundKeyboardActivated && g_keyboardTaskbarWindow) {
+    if (g_taskbarForegroundKeyboardActivated && FocusedTaskbar() != g_keyboardTaskbarWindow)
+        EndTaskbarKeyboardSession();
+    if (g_taskbarForegroundKeyboardActivated && g_keyboardTaskbarWindow) {
         for (size_t i = 0; i < g_taskbarStateCount; ++i) {
             if (g_taskbarStates[i].hwnd != g_keyboardTaskbarWindow) continue;
             g_taskbarStates[i].hideForWindowState = false;
@@ -2161,7 +2161,7 @@ void UpdateTaskbarState() {
         TaskbarMonitorState& state = g_taskbarStates[i];
         const int monitorIndex = FindMonitorIndex(monitors, state.monitor);
         const bool shellSurface =
-            monitorIndex >= 0 && scan.shellSurfaceOnMonitor[monitorIndex];
+            monitorIndex >= 0 && (scan.shellSurfaceOnMonitor[monitorIndex] || startMenuVisibleOnMonitor[monitorIndex]);
         const bool popupKeepsVisible =
             shellPopupKeepAlive && monitorIndex >= 0 &&
             shellPopups.visibleOnMonitor[monitorIndex] &&
@@ -2175,6 +2175,10 @@ void UpdateTaskbarState() {
             monitorIndex >= 0 &&
             (scan.applicationOnMonitor[monitorIndex] ||
              scan.fullscreenOnMonitor[monitorIndex]);
+        const bool restoreKeepsVisible = restoreMonitor && state.monitor == restoreMonitor &&
+            !IsMonitorFullscreen(state.monitor) &&
+            !(HideMaximizedOnSlot(state.monitorNumber) &&
+              ((monitorIndex >= 0 && scan.maximizedOnMonitor[monitorIndex]) || RestoringToMaximized(g_restoringWindow)));
         const bool keyboardTaskbarKeepsVisible =
             g_taskbarForegroundKeyboardActivated &&
             g_keyboardTaskbarWindow == state.hwnd;
@@ -2186,8 +2190,8 @@ void UpdateTaskbarState() {
             !scan.fullscreenOnMonitor[monitorIndex] &&
             ShouldHideMonitor(state) && ShouldHideTaskbar(state) &&
             !hoverKeepsVisible &&
-            !startMenuKeepsVisible &&
-            !keyboardTaskbarKeepsVisible;
+            state.monitor != scan.activeShellMonitor && !startMenuKeepsVisible &&
+            !keyboardTaskbarKeepsVisible && !restoreKeepsVisible;
         if (closeGuardKeepsSecondaryHidden) {
             state.hideForWindowState = true;
         }
@@ -2201,19 +2205,35 @@ void UpdateTaskbarState() {
             !secondaryMonitorHasRealActivity &&
             ShouldHideMonitor(state) && ShouldHideTaskbar(state) &&
             !hoverKeepsVisible &&
-            !startMenuKeepsVisible &&
-            !keyboardTaskbarKeepsVisible;
+            state.monitor != scan.activeShellMonitor && !startMenuKeepsVisible &&
+            !keyboardTaskbarKeepsVisible && !restoreKeepsVisible;
         if (transitionKeepsSecondaryHidden) {
             state.hideForWindowState = true;
         }
+        const bool eligible = ShouldHideTaskbar(state);
         bool show =
-            !state.hideForWindowState || !ShouldHideTaskbar(state) || shellSurface ||
-            hoverKeepsVisible || popupKeepsVisible;
+            !state.hideForWindowState || !eligible || shellSurface ||
+            hoverKeepsVisible || popupKeepsVisible || restoreKeepsVisible;
         if (transitionKeepsSecondaryHidden || closeGuardKeepsSecondaryHidden) {
             show = false;
         }
         if (show) {
             RemoveTaskbarIntegrityProtection(state.hwnd);
+        }
+        if (trace || show == state.hiddenByMod) {
+            WCHAR appClass[128]{}, shellClass[128]{};
+            if (monitorIndex >= 0) {
+                if (HWND app = scan.applicationOnMonitor[monitorIndex])
+                    GetClassNameW(app, appClass, ARRAYSIZE(appClass));
+                if (HWND shell = scan.shellSurfaceOnMonitor[monitorIndex])
+                    GetClassNameW(shell, shellClass, ARRAYSIZE(shellClass));
+            }
+            Wh_Log(L"Visibility display=%d show=%d app=%d maximized=%d fullscreen=%d shell=%d "
+                   L"keyboard=%d hover=%d popup=%d eligible=%d launcher=%d restoring=%d appClass=%s shellClass=%s",
+                   state.monitorNumber, show, monitorIndex >= 0 && scan.applicationOnMonitor[monitorIndex],
+                   monitorIndex >= 0 && scan.maximizedOnMonitor[monitorIndex],
+                   monitorIndex >= 0 && scan.fullscreenOnMonitor[monitorIndex], shellSurface,
+                   keyboardTaskbarKeepsVisible, hoverKeepsVisible, popupKeepsVisible, eligible, startMenuKeepsVisible, restoreKeepsVisible, appClass, shellClass);
         }
         SetTaskbarState(state, show);
     }
@@ -2246,6 +2266,7 @@ bool IsWindowTransitionValidationActive() {
     const ULONGLONG now = GetTickCount64();
     return
         IsForegroundTransitionHoldActive(g_foregroundTransitionMonitor) ||
+        now < g_launcherProbeDeadline || (g_restoringWindow && now < g_restoreDeadline) ||
         g_windowsAnimationsCloseActive || g_minimizeInProgress ||
         (g_lastMinimizeTransitionTick != 0 &&
          now - g_lastMinimizeTransitionTick < 1000);
@@ -2451,70 +2472,35 @@ bool IsTaskbarMouseActivated(HWND hwnd) {
     return cursorOverTaskbar || IsAnyMouseButtonDown();
 }
 
-void ClearRecentlyDepartedApplication() {
-    g_recentlyDepartedApplicationWindow = nullptr;
-    g_recentlyDepartedApplicationProcessId = 0;
-    g_recentlyDepartedApplicationMonitor = nullptr;
-    g_recentlyDepartedApplicationTick = 0;
-}
-
-bool IsWindowsKeyDown() {
-    return (GetAsyncKeyState(VK_LWIN) & 0x8000) ||
-           (GetAsyncKeyState(VK_RWIN) & 0x8000);
-}
-
-bool IsRecentAutomaticTaskbarFocus(HWND taskbar, bool taskbarMouseActivated) {
-    if (!taskbar || GetForegroundWindow() != taskbar ||
-        taskbarMouseActivated || g_startMenuSessionActive ||
-        IsStartMenuCurrentlyVisible() || !g_recentlyDepartedApplicationTick ||
-        !g_recentlyDepartedApplicationProcessId) {
-        return false;
+// Observe taskbar navigation without registering or consuming Windows hotkeys.
+// No key history or text is retained. Runs only in the active visibility worker.
+void HandleNavigationKey(USHORT key, bool released) {
+    if (key == VK_LWIN) { g_leftWinDown = !released; return; }
+    if (key == VK_RWIN) { g_rightWinDown = !released; return; }
+    if (released) return;
+    if (key == VK_ESCAPE) {
+        if (!g_taskbarForegroundKeyboardActivated && !g_taskbarShortcutDeadline) return;
+        EndTaskbarKeyboardSession();
+        PostRefresh();
+        return;
     }
-
-    // Win+T/Win+B is explicit keyboard navigation. When the Windows key is
-    // still down, never classify the taskbar focus as an automatic close
-    // handoff even if it occurs immediately after an application closes.
-    if (IsWindowsKeyDown()) {
-        ClearRecentlyDepartedApplication();
-        return false;
+    const bool shortcut = (key == 'T' || key == 'B') && (g_leftWinDown || g_rightWinDown);
+    if (!shortcut && key != VK_TAB && key != VK_F6) {
+        g_taskbarShortcutDeadline = 0;
+        return;
     }
-
-    const HMONITOR taskbarMonitor =
-        MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST);
-    // Automatic close-focus suppression is intentionally monitor-local. A
-    // taskbar on another display may be legitimately activated independently.
-    if (g_recentlyDepartedApplicationMonitor &&
-        taskbarMonitor != g_recentlyDepartedApplicationMonitor) {
-        return false;
+    HWND root = FocusedTaskbar();
+    if (!shortcut && !root) {
+        HWND foreground = GetForegroundWindow();
+        WCHAR name[128]{};
+        if (!foreground || !GetClassNameW(foreground, name, ARRAYSIZE(name)) ||
+            !IsDesktopInfrastructureWindow(foreground, name)) return;
     }
-
-    const ULONGLONG now = GetTickCount64();
-    if (now - g_recentlyDepartedApplicationTick >
-        kTaskbarAutomaticFocusSuppressMs) {
-        ClearRecentlyDepartedApplication();
-        return false;
+    g_taskbarShortcutDeadline = GetTickCount64() + kTaskbarShortcutGraceMs;
+    if (AcceptTaskbarKeyboardFocus(root)) {
+        g_taskbarShortcutDeadline = 0;
+        PostRefresh();
     }
-
-    const HWND departedWindow = g_recentlyDepartedApplicationWindow;
-    if (departedWindow && IsWindow(departedWindow)) {
-        DWORD processId = 0;
-        if (!GetWindowThreadProcessId(departedWindow, &processId) ||
-            processId != g_recentlyDepartedApplicationProcessId) {
-            ClearRecentlyDepartedApplication();
-            return false;
-        }
-
-        if (IsWindowVisible(departedWindow) &&
-            !IsWindowCloaked(departedWindow)) {
-            return false;
-        }
-    }
-
-    // The close target may already have been destroyed. In that case the
-    // stored process ID and monitor are the stable identity for this short
-    // handoff window; requiring GetWindowThreadProcessId on the dead HWND made
-    // automatic taskbar focus look like Win+T and left the taskbar visible.
-    return true;
 }
 
 bool IsShellSurfaceLifecycleEvent(DWORD event) {
@@ -2567,37 +2553,9 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         if (!taskbarRoot) return;
         if (root == hwnd && idObject == OBJID_WINDOW && idChild == CHILDID_SELF) return;
         if (g_minimizeInProgress || IsAnyMouseButtonDown()) return;
-        if (g_startMenuSessionActive || IsStartMenuCurrentlyVisible()) return;
-        const bool mouseActivated = IsTaskbarMouseActivated(root);
-        if (!mouseActivated && IsWindowsKeyDown()) {
-            // A real Win+T/Win+B activation must win over the short close
-            // handoff suppression, including arrow-key navigation that follows.
-            ClearRecentlyDepartedApplication();
-        }
-        HWND foreground = GetForegroundWindow();
-        if (foreground == root &&
-            IsRecentAutomaticTaskbarFocus(root, mouseActivated)) {
-            CancelKeyboardTaskbarReleaseTimer();
-            g_taskbarForegroundKeyboardActivated = false;
-            g_keyboardTaskbarWindow = nullptr;
-            return;
-        }
-        if (foreground && foreground != root) {
-            WCHAR foregroundClass[256] = {};
-            if (GetClassNameW(
-                    foreground, foregroundClass, ARRAYSIZE(foregroundClass)) != 0) {
-                const bool desktopShellPopup =
-                    IsTaskbarPopupClass(foregroundClass) ||
-                    IsAltTabClass(foregroundClass);
-                const bool desktopContextHost =
-                    wcscmp(foregroundClass, L"XamlExplorerHostIslandWindow_WASDK") == 0;
-                if (desktopShellPopup || desktopContextHost) return;
-            }
-        }
+        if (g_startMenuSessionActive) return;
+        if (!AcceptTaskbarKeyboardFocus(root)) return;
         CancelKeyboardTaskbarReleaseTimer();
-        g_keyboardTaskbarWindow = root;
-        g_taskbarForegroundKeyboardActivated = true;
-        g_taskbarForegroundAfterShell = false;
         PostRefresh();
         return;
     }
@@ -2656,18 +2614,6 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         return;
     }
     if (IsShellSurfaceLifecycleEvent(event)) {
-        if (event == EVENT_OBJECT_HIDE && hwnd) {
-            const HWND root = GetAncestor(hwnd, GA_ROOT);
-            if (root && root == g_lastForegroundApplicationWindow) {
-                g_recentlyDepartedApplicationWindow = root;
-                g_recentlyDepartedApplicationProcessId = 0;
-                GetWindowThreadProcessId(
-                    root, &g_recentlyDepartedApplicationProcessId);
-                g_recentlyDepartedApplicationMonitor =
-                    MonitorFromWindow(root, MONITOR_DEFAULTTONEAREST);
-                g_recentlyDepartedApplicationTick = GetTickCount64();
-            }
-        }
         if (event == EVENT_OBJECT_HIDE && hwnd &&
             hwnd == g_minimizingWindow && IsIconic(hwnd)) {
             CompleteMinimizeTransitionForWindow(hwnd);
@@ -2678,7 +2624,6 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         }
         WCHAR className[256] = {};
         if (!hwnd || GetClassNameW(hwnd, className, ARRAYSIZE(className)) == 0) return;
-        if (!IsShellSurfaceCandidateClass(className)) return;
         DWORD pid = 0;
         GetWindowThreadProcessId(hwnd, &pid);
         ShellProcessKindCache processCache = {};
@@ -2690,6 +2635,12 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             !IsShellSurfaceEventWindow(hwnd, className, processKind)) {
             return;
         }
+        if (IsLauncherProcess(processKind)) {
+            // DWM layout and input routing may settle after SHOW/UNCLOAK.
+            g_launcherProbeDeadline = GetTickCount64() + 650;
+            g_windowTransitionValidationAttempt = 0;
+            ArmWindowTransitionValidation();
+        }
         const bool showLikeEvent = IsShellSurfaceLifecycleShowEvent(event);
         if (isStartMenu) {
             if (showLikeEvent) {
@@ -2698,7 +2649,6 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                 g_taskbarForegroundKeyboardActivated = false;
                 g_keyboardTaskbarWindow = nullptr;
                 CancelKeyboardTaskbarReleaseTimer();
-                g_taskbarForegroundAfterShell = false;
                 g_lastMinimizeTransitionTick = 0;
             } else {
                 if (!g_startMenuSessionWindow ||
@@ -2709,18 +2659,12 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                 g_taskbarForegroundKeyboardActivated = false;
                 g_keyboardTaskbarWindow = nullptr;
                 CancelKeyboardTaskbarReleaseTimer();
-                g_taskbarForegroundAfterShell = false;
                 g_lastMinimizeTransitionTick = 0;
                 g_windowTransitionValidationAttempt = 0;
                 ArmWindowTransitionValidation();
             }
             PostRefresh();
             return;
-        }
-        if (showLikeEvent) {
-            g_taskbarForegroundAfterShell = false;
-        } else if (!g_taskbarForegroundKeyboardActivated) {
-            g_taskbarForegroundAfterShell = true;
         }
         PostRefresh();
         return;
@@ -2730,6 +2674,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         // A minimize target can disappear before the post-minimize guard
         // expires. Clear the stored HWND at destruction time so Windows HWND
         // reuse cannot make an unrelated new window inherit the suppression.
+        if (hwnd == g_restoringWindow) g_restoringWindow = nullptr;
         if (hwnd == g_minimizingWindow) {
             g_minimizingWindow = nullptr;
         }
@@ -2789,7 +2734,6 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         if (isStartMenuSessionWindow) {
             g_startMenuSessionActive = false;
             g_startMenuSessionWindow = nullptr;
-            g_taskbarForegroundAfterShell = false;
         }
         if (isKeyboardTaskbar) {
             g_taskbarForegroundKeyboardActivated = false;
@@ -2840,7 +2784,8 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             }
         }
         if (!isTaskbarForeground) {
-            g_taskbarForegroundAfterShell = false;
+            if (hwnd == GetForegroundWindow() && g_taskbarForegroundKeyboardActivated && !FocusedTaskbar())
+                EndTaskbarKeyboardSession();
             if (g_keyboardTaskbarWindow && !g_minimizeInProgress &&
                 !postMinimizeTaskbarForeground) {
                 ArmKeyboardTaskbarReleaseTimer();
@@ -2853,6 +2798,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             ShellProcessKindCache processCache = {};
             const ShellProcessKind foregroundProcessKind =
                 GetShellProcessKindCached(processCache, pid);
+            if (IsLauncherProcess(foregroundProcessKind)) g_launcherProbeDeadline = GetTickCount64() + 650;
             const bool foregroundIsShellSurface =
                 hwnd && foregroundClassName[0] &&
                 IsShellSurfaceWindow(
@@ -2872,7 +2818,6 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             }
             if (foregroundIsApplication &&
                 hwnd != g_lastForegroundApplicationWindow) {
-                ClearRecentlyDepartedApplication();
                 g_previousForegroundApplicationWindow =
                     g_lastForegroundApplicationWindow;
                 g_previousForegroundApplicationMonitor =
@@ -2885,15 +2830,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                     hwnd, foregroundClassName, foregroundProcessKind)) {
                 g_startMenuSessionActive = true;
                 g_startMenuSessionWindow = hwnd;
-            } else if (g_startMenuSessionActive && !IsStartMenuCurrentlyVisible()) {
-                g_startMenuSessionActive = false;
-                g_startMenuSessionWindow = nullptr;
-                g_taskbarForegroundKeyboardActivated = false;
-                g_keyboardTaskbarWindow = nullptr;
-                CancelKeyboardTaskbarReleaseTimer();
-                g_taskbarForegroundAfterShell = false;
             }
-            g_lastForegroundWasShellSurface = foregroundIsShellSurface;
             const HMONITOR foregroundMonitor = hwnd
                     ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
                     : nullptr;
@@ -2934,42 +2871,11 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             PostRefresh();
             return;
         }
-        const bool wasShellForeground = g_lastForegroundWasShellSurface;
-        g_lastForegroundWasShellSurface = false;
-        CancelKeyboardTaskbarReleaseTimer();
         InstallForegroundLocationHook(nullptr);
         const bool mouseActivated = IsTaskbarMouseActivated(hwnd);
-        const bool windowsKeyDown = !mouseActivated && IsWindowsKeyDown();
-        if (g_minimizeInProgress ||
-            (postMinimizeTaskbarForeground && isTaskbarForeground &&
-             !windowsKeyDown)) {
-            g_taskbarForegroundKeyboardActivated = false;
-            g_taskbarForegroundAfterShell = false;
-            PostRefresh();
-            return;
-        }
-        if (windowsKeyDown) {
-            ClearRecentlyDepartedApplication();
-        }
-        const bool automaticTaskbarFocus =
-            !mouseActivated &&
-            IsRecentAutomaticTaskbarFocus(hwnd, mouseActivated);
-        if (automaticTaskbarFocus) {
-            g_taskbarForegroundKeyboardActivated = false;
-            g_keyboardTaskbarWindow = nullptr;
-            g_taskbarForegroundAfterShell = false;
-        } else {
-            const bool keyboardActivated =
-                g_taskbarForegroundKeyboardActivated && !mouseActivated;
-            g_taskbarForegroundKeyboardActivated = keyboardActivated;
-            if (keyboardActivated) {
-                g_keyboardTaskbarWindow = hwnd;
-            } else if (g_keyboardTaskbarWindow == hwnd) {
-                g_keyboardTaskbarWindow = nullptr;
-            }
-            g_taskbarForegroundAfterShell =
-                wasShellForeground && !mouseActivated && !keyboardActivated;
-        }
+        if (IsAnyMouseButtonDown()) EndTaskbarKeyboardSession();
+        if (hwnd == GetForegroundWindow() && AcceptTaskbarKeyboardFocus(hwnd))
+            CancelKeyboardTaskbarReleaseTimer();
         if (mouseActivated) {
             const HMONITOR taskbarMonitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
             if (taskbarMonitor) {
@@ -2985,6 +2891,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         return;
     }
     if (event == EVENT_SYSTEM_MINIMIZESTART) {
+        if (hwnd == g_restoringWindow) g_restoringWindow = nullptr;
         if (hwnd && hwnd == g_foregroundTransitionWindow) {
             g_foregroundTransitionWindow = nullptr;
         }
@@ -3006,31 +2913,15 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         return;
     }
     if (event == EVENT_SYSTEM_MINIMIZEEND) {
-        // MINIMIZEEND is emitted when the window is about to be restored. Keep
-        // transition protection active until the restored foreground event arrives.
-        ArmTaskbarIntegrityGuard();
-        g_minimizeInProgress = hwnd != nullptr;
-        g_minimizingWindow = hwnd;
-        g_lastMinimizeTransitionTick = GetTickCount64();
-        CancelKeyboardTaskbarReleaseTimer();
-        g_keyboardTaskbarWindow = nullptr;
-        g_hoverActive = false;
-        g_hoverMonitor = nullptr;
-        g_hoverDeadline = 0;
-        CancelHoverExpireTimer();
-        HWND foreground = GetForegroundWindow();
-        bool foregroundIsTaskbar = false;
-        if (foreground) {
-            for (size_t i = 0; i < g_taskbarStateCount; ++i) {
-                if (g_taskbarStates[i].hwnd == foreground) {
-                    foregroundIsTaskbar = true;
-                    break;
-                }
-            }
-        }
-        if (foregroundIsTaskbar) g_taskbarForegroundKeyboardActivated = false;
+        // MINIMIZEEND announces restoration. The window may still be iconic
+        // or cloaked until the animation finishes; it is no longer minimizing.
+        g_minimizeInProgress = false;
+        g_minimizingWindow = nullptr;
+        g_lastMinimizeTransitionTick = 0;
+        if (g_workerMessageWindow) KillTimer(g_workerMessageWindow, kPostMinimizeReassertTimerId);
+        g_restoringWindow = hwnd;
+        g_restoreDeadline = GetTickCount64() + kTaskbarIntegrityGuardMs;
         if (hwnd && IsIconic(hwnd)) ClearFullscreenOwnersForWindow(hwnd);
-        if (g_workerMessageWindow) SetTimer( g_workerMessageWindow, kPostMinimizeReassertTimerId, 1200, nullptr );
         g_windowTransitionValidationAttempt = 0;
         ArmWindowTransitionValidation();
         PostRefresh();
@@ -3072,6 +2963,17 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
 }
 
 LRESULT CALLBACK WorkerMessageWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_INPUT) {
+        RAWINPUT input{};
+        UINT size = sizeof(input);
+        const UINT bytes = GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT,
+                                           &input, &size, sizeof(RAWINPUTHEADER));
+        if (bytes != UINT(-1) && bytes >= sizeof(RAWINPUTHEADER) + sizeof(RAWKEYBOARD) &&
+            input.header.dwType == RIM_TYPEKEYBOARD) {
+            HandleNavigationKey(input.data.keyboard.VKey, (input.data.keyboard.Flags & RI_KEY_BREAK) != 0);
+        }
+        return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
     if (message == WM_TIMER && wParam == kHoverExpireTimerId) {
         KillTimer(hwnd, kHoverExpireTimerId);
         PostRefresh();
@@ -3082,8 +2984,6 @@ LRESULT CALLBACK WorkerMessageWindowProc(HWND hwnd, UINT message, WPARAM wParam,
         g_lastMinimizeTransitionTick = 0;
         g_minimizingWindow = nullptr;
         g_minimizeInProgress = false;
-        g_taskbarForegroundKeyboardActivated = false;
-        g_keyboardTaskbarWindow = nullptr;
         UpdateTaskbarState();
         return 0;
     }
@@ -3134,19 +3034,8 @@ LRESULT CALLBACK WorkerMessageWindowProc(HWND hwnd, UINT message, WPARAM wParam,
     }
     if (message == WM_TIMER && wParam == kKeyboardTaskbarReleaseTimerId) {
         KillTimer(hwnd, kKeyboardTaskbarReleaseTimerId);
-        HWND foreground = GetForegroundWindow();
-        bool foregroundIsTaskbar = false;
-        if (foreground) {
-            for (size_t i = 0; i < g_taskbarStateCount; ++i) {
-                if (g_taskbarStates[i].hwnd == foreground) {
-                    foregroundIsTaskbar = true;
-                    break;
-                }
-            }
-        }
-        if (!foregroundIsTaskbar) {
-            g_taskbarForegroundKeyboardActivated = false;
-            g_keyboardTaskbarWindow = nullptr;
+        if (FocusedTaskbar() != g_keyboardTaskbarWindow) {
+            EndTaskbarKeyboardSession();
             PostRefresh();
         }
         return 0;
@@ -3277,6 +3166,11 @@ DWORD WINAPI WorkerThread(LPVOID) {
         if (g_workerReadyEvent) SetEvent(g_workerReadyEvent);
         return 0;
     }
+    g_leftWinDown = (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0;
+    g_rightWinDown = (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
+    RAWINPUTDEVICE keyboard{1, 6, RIDEV_INPUTSINK, g_workerMessageWindow};
+    if (!RegisterRawInputDevices(&keyboard, 1, sizeof(keyboard)))
+        Wh_Log(L"Taskbar shortcut input unavailable (%lu)", GetLastError());
     InterlockedExchange(&g_workerInitializationResult, 1);
     if (g_workerReadyEvent) SetEvent(g_workerReadyEvent);
     g_foregroundHook = SetWinEventHook(
@@ -3309,7 +3203,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
             }
             if (msg.wParam == timerId) {
                 RefreshNativeAutoHideState();
-                UpdateTaskbarState();
+                UpdateTaskbarState(true);
             }
             continue;
         }
@@ -3344,9 +3238,11 @@ DWORD WINAPI WorkerThread(LPVOID) {
     for (size_t i = 0; i < kMaxTaskbars; ++i) {
         g_windowsAnimationsCloseMonitors[i] = nullptr;
     }
+    g_restoringWindow = nullptr;
+    g_launcherProbeDeadline = 0;
     g_lastForegroundApplicationWindow = nullptr;
     g_lastForegroundApplicationMonitor = nullptr;
-    ClearRecentlyDepartedApplication();
+    EndTaskbarKeyboardSession();
     g_previousForegroundApplicationWindow = nullptr;
     g_previousForegroundApplicationMonitor = nullptr;
     g_fullscreenValidationAttempt = 0;
@@ -3368,6 +3264,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
     SafeUnhookWinEvent(g_windowDestroyHook);
     SafeUnhookWinEvent(g_foregroundLocationHook);
     g_foregroundLocationWindow = nullptr;
+    RAWINPUTDEVICE removeKeyboard{1, 6, RIDEV_REMOVE, nullptr};
+    RegisterRawInputDevices(&removeKeyboard, 1, sizeof(removeKeyboard));
     DestroyWorkerMessageWindow();
     return 0;
 }
@@ -3586,8 +3484,6 @@ void WhTool_ModUninit() {
     g_hoverMonitor = nullptr;
     g_hoverDeadline = 0;
     g_lastMinimizeTransitionTick = 0;
-    g_taskbarForegroundAfterShell = false;
-    g_lastForegroundWasShellSurface = false;
     for (auto& owner : g_fullscreenOwners) owner = {};
     InterlockedExchange(&g_refreshPosted, 0);
     InterlockedExchange(&g_settingsReloadPending, 0);
