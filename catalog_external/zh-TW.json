@@ -207,6 +207,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
+    "center-all-windows": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796449602806,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796449602806,
+        "users": 0
+      },
+      "metadata": {
+        "author": "akilluminati47",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -ldwmapi",
+        "description": "Adds \"Center\" to title-bar and taskbar menus, a hotkey, and optional auto-centering",
+        "github": "https://github.com/akilluminati47",
+        "include": [
+          "*"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Center Window Menu Item",
+        "version": "1.8.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8231",
+      "source": {
+        "sha256": "4935c8063856e3d7c6ecf82619017e45f29d6253110210bf69bd0128986cbbab",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f43368b9371de594f7af28c2f9a6773e40084bc/mods/center-all-windows.wh.cpp"
+      }
+    },
     "classic-charging-animation": {
       "details": {
         "defaultSorting": 54,
@@ -1409,6 +1438,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
       }
     },
+    "pbid-tweaks": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796449602806,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796449602806,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Analytic Endeavors",
+        "description": "Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs",
+        "github": "https://github.com/ae-reid-havens",
+        "include": [
+          "PBIDesktop.exe"
+        ],
+        "license": "CC-BY-ND-4.0",
+        "name": "Skins & Tools for Power BI",
+        "version": "1.7.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7060",
+      "source": {
+        "sha256": "125a26db88ef4e7be1b23f4fb7963eced92f9e0dc08529aa6e9aed30eb81d746",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0fbaebe034c1bd7a1c7089f4fbe3717e2b51e57b/mods/pbid-tweaks.wh.cpp"
+      }
+    },
     "power-plans-tray": {
       "details": {
         "defaultSorting": 18,
@@ -1499,6 +1559,43 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f06605205d09b313097afb2b0d48935ed77c29c5/mods/registry-editor-modernizer.wh.cpp"
       }
     },
+    "ryjs-launchpad": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796449602806,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796449602806,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Fangyu Guo (ryjs)",
+        "compilerOptions": "-lgdi32 -lshell32 -lshcore -ldwmapi -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -lole32 -luuid -lcomdlg32 -luxtheme -lpropsys -lpowrprof -lwindowscodecs -limm32 -lcomctl32 -lwinhttp -lshlwapi -lruntimeobject -loleaut32",
+        "description": "全屏应用启动器：展开分组、自由分组布局、手动与网址入口、主题、中英双语与即时搜索",
+        "github": "https://github.com/ryjs140",
+        "homepage": "https://github.com/ryjs140/ryjs-launchpad",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "流光启动台",
+        "version": "1.5.12"
+      },
+      "metadataEnglish": {
+        "description": "A fullscreen Start replacement with expanded groups, free group layout, manual and web entries, themes, bilingual UI and instant search",
+        "name": "Lumiflow"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7661",
+      "source": {
+        "sha256": "a25c3486fc76a17fb8766b9dd1bc37e5c2dc157800e9d82108217ef8380b6f24",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97625c2c93f2c9a2c87bf5fe10c55eab6794f090/mods/ryjs-launchpad.wh.cpp"
+      }
+    },
     "set-default-app-volume": {
       "details": {
         "defaultSorting": 0,
@@ -1526,6 +1623,41 @@
       "source": {
         "sha256": "a2164d989a7e102f725f1490a3e58c7adc7c190018ce6becd07ccf79cc4e2b29",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/fb9744584fcf2d2d0fe4027ab6f069bddf55c7e0/mods/set-default-app-volume.wh.cpp"
+      }
+    },
+    "sharp-and-flush": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796449602806,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796449602806,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "akilluminati47",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lgdi32 -lversion",
+        "description": "Square corners and no gaps for everything that opens from the taskbar",
+        "github": "https://github.com/akilluminati47",
+        "include": [
+          "explorer.exe",
+          "ShellExperienceHost.exe",
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe",
+          "ShellHost.exe"
+        ],
+        "name": "Sharp & Flush",
+        "version": "0.6"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8233",
+      "source": {
+        "sha256": "b254205c06db5a8d23006f56dc71984786dc1340a0288c9b37ba9a9ae8621c06",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ce5d95e69ffd49ec866bb96a8323a88d13965f83/mods/sharp-and-flush.wh.cpp"
       }
     },
     "skyglass-live-weather": {
@@ -1558,6 +1690,38 @@
       "source": {
         "sha256": "7ed1208067cf712ddcabea6c98e635958c9ec599b846f4acea666e87e46d4a3b",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7a9220dd66224fd81928efd8e6ebdf7a00662eea/mods/skyglass-live-weather.wh.cpp"
+      }
+    },
+    "sound-icon-cycler": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796449602806,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796449602806,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "akilluminati47",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Right-click a sound output device in Quick Settings to change its icon",
+        "github": "https://github.com/akilluminati47",
+        "include": [
+          "ShellHost.exe",
+          "SystemSettings.exe"
+        ],
+        "name": "Sound Icon Cycler",
+        "version": "3.7"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8232",
+      "source": {
+        "sha256": "e10cf9841e5e37f24cb474da8d95876086dfcace4bafddc5c3c823bbd3b9e5d2",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/491bd86bbdb450dfe0ee10c5ec958958a1ddc004/mods/sound-icon-cycler.wh.cpp"
       }
     },
     "split-layouts-radial-switcher": {
@@ -2332,6 +2496,40 @@
       "source": {
         "sha256": "7a29b8a2e7508025666ee187b117cf16ec18e7910a9a514f828820c3b0ee394d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1eaa2d558ee5dfe7e118adf6525b716ee0916b0a/mods/vscode-workspace-icon.wh.cpp"
+      }
+    },
+    "wallpaper-manager": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796449602806,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1796449602806,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Deepak",
+        "compilerOptions": "-lcomctl32 -ld2d1 -ldwrite -lwindowscodecs -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -luuid -loleaut32 -ld3d11 -ldxgi -ldcomp -lmfplat -lmfreadwrite -lmfuuid -lmf",
+        "description": "12-style wallpaper picker & live wallpaper manager (videos/GIFs) with 12 transitions, desktop & lock screen support, multi-folder hotkeys, and SubCut AI subject cutouts.",
+        "github": "https://github.com/deepak-raven",
+        "homepage": "https://github.com/deepak-raven/Windhawk-mod/tree/main/wallpaper-manager",
+        "include": [
+          "explorer.exe",
+          "LockApp.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Wallpaper Manager",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8248",
+      "source": {
+        "sha256": "fa8a117084eea4ee4be03e66630908b5f990a1c7f00e83887cc9a55192bea3f9",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/41237eba2ce16ed80694281b88905823f37de953/mods/wallpaper-manager.wh.cpp"
       }
     },
     "win10vd-in-win11vd": {
