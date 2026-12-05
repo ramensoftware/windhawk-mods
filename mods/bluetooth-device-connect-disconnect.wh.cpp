@@ -9,7 +9,7 @@
 // @github          https://github.com/juliazero
 // @include         SystemSettings.exe
 // @include         ShellHost.exe
-// @architecture    amd64
+// @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lbthprops -luser32
 // ==/WindhawkMod==
 
@@ -42,6 +42,7 @@ Source and issues:
 #undef GetCurrentTime
 #include <bluetoothapis.h>
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 #include <winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
@@ -1570,44 +1571,29 @@ static bool HookSettings(HMODULE module) {
         Wh_Log(L"Unsupported SettingsHandlers_Devices build");
         return false;
     }
-    WH_FIND_SYMBOL_OPTIONS options{sizeof(options), nullptr, TRUE};
-    WH_FIND_SYMBOL sym{};
-    HANDLE h = Wh_FindFirstSymbol(module, &options, &sym);
-    if (!h)
-        return false;
-    void *a = nullptr, *e = nullptr, *i = nullptr;
-    do {
-        if (!sym.symbolDecorated)
-            continue;
-        std::wstring n = sym.symbolDecorated;
-        if (n ==
-            L"?get@?QISettingItem@DataModel@SystemSettings@@IsApplicable@"
-            L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ")
-            a = sym.address;
-        if (n ==
-            L"?get@?QISettingItem@DataModel@SystemSettings@@IsEnabled@"
-            L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ")
-            e = sym.address;
-        if (n ==
-            L"?Invoke@?QISettingItem@DataModel@SystemSettings@@"
-            L"DeviceConnectAction@DevicesHandler@3@UE$AAAXPE$AAVCoreWindow@"
-            L"Core@UI@Windows@@VRect@Foundation@9@@Z")
-            i = sym.address;
-    } while (Wh_FindNextSymbol(h, &sym));
-    Wh_FindCloseSymbol(h);
-    if (!a || !e || !i) {
-        Wh_Log(L"Settings symbols not found");
+    // Match the exact decorated names of the C++/CX interface methods.
+    const WH_HOOK_SYMBOLS_OPTIONS options{sizeof(WH_HOOK_SYMBOLS_OPTIONS),
+                                          nullptr, TRUE, nullptr};
+    const WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {{L"?get@?QISettingItem@DataModel@SystemSettings@@IsApplicable@"
+          L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ"},
+         &origApplicable,
+         ApplicableHook},
+        {{L"?get@?QISettingItem@DataModel@SystemSettings@@IsEnabled@"
+          L"DeviceConnectAction@DevicesHandler@3@UE$AAA_NXZ"},
+         &origEnabled,
+         EnabledHook},
+        {{L"?Invoke@?QISettingItem@DataModel@SystemSettings@@"
+          L"DeviceConnectAction@DevicesHandler@3@UE$AAAXPE$AAVCoreWindow@"
+          L"Core@UI@Windows@@VRect@Foundation@9@@Z"},
+         &origInvoke,
+         InvokeHook},
+    };
+    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks),
+                                    &options)) {
+        Wh_Log(L"Settings symbols not found or hooks failed");
         return false;
     }
-    if (!Wh_SetFunctionHook(a, reinterpret_cast<void*>(ApplicableHook),
-                            reinterpret_cast<void**>(&origApplicable)))
-        return false;
-    if (!Wh_SetFunctionHook(e, reinterpret_cast<void*>(EnabledHook),
-                            reinterpret_cast<void**>(&origEnabled)))
-        return false;
-    if (!Wh_SetFunctionHook(i, reinterpret_cast<void*>(InvokeHook),
-                            reinterpret_cast<void**>(&origInvoke)))
-        return false;
     Wh_Log(L"Native Settings Bluetooth hooks installed");
     return true;
 }
