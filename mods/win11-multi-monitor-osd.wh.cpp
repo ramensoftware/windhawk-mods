@@ -39,6 +39,7 @@ privacy, etc.) onto secondary monitors using GPU-composited DWM live thumbnails.
 - **No private PDB symbols required:** Resilient across Windows 11 updates.
 
 ## Settings
+*(Note: "Primary" below refers to the monitor where Windows displays the native OSD.)*
 - **Display mode (live reload):**
   - **All monitors** *(default)*
   - **Primary + monitor with mouse cursor**
@@ -67,6 +68,9 @@ privacy, etc.) onto secondary monitors using GPU-composited DWM live thumbnails.
 - Windows 11 (22H2, 23H2, 24H2, 25H2, 26H2+).
 - **Tested environment:** Only reliably tested by the author using Windhawk
   1.7.3 on Windows 11 26H2.
+
+## Related Mods
+- [Volume control open location](https://windhawk.net/mods/volume-control-open-location) moves the native OSD window itself to the mouse cursor monitor (or a chosen monitor), keeping it interactive and rendered at native DPI. If you only want a single interactive OSD on the cursor monitor, that mod is a better fit. This mod keeps the **Only monitor with mouse cursor** and **Only monitor with active window** modes so users who also want active-window targeting, **Hide on fullscreen monitors**, or **Per-monitor include/exclude filtering** can manage everything in one mod without running conflicting OSD mods.
 
 ## Links
 - Source & docs: https://github.com/stoilms/windhawk-multi-monitor-osd
@@ -99,12 +103,10 @@ privacy, etc.) onto secondary monitors using GPU-composited DWM live thumbnails.
 */
 // ==/WindhawkModSettings==
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
 #include <windows.h>
 #include <dwmapi.h>
 #include <shellscalingapi.h>
+#include <windhawk_utils.h>
 
 #ifdef min
 #undef min
@@ -122,22 +124,6 @@ privacy, etc.) onto secondary monitors using GPU-composited DWM live thumbnails.
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-
-#ifndef WS_EX_NOREDIRECTIONBITMAP
-#define WS_EX_NOREDIRECTIONBITMAP 0x00200000L
-#endif
-
-#ifndef DWMWA_EXTENDED_FRAME_BOUNDS
-#define DWMWA_EXTENDED_FRAME_BOUNDS 9
-#endif
-
-#ifndef DWMWA_CLOAK
-#define DWMWA_CLOAK 13
-#endif
-
-#ifndef DWMWA_CLOAKED
-#define DWMWA_CLOAKED 14
-#endif
 
 namespace {
 
@@ -215,6 +201,7 @@ MonitorFilterMode g_monitorFilterMode = MonitorFilterMode::Exclude;
 std::unordered_set<int> g_filteredMonitors;
 
 HANDLE g_workerThread = nullptr;
+DWORD g_workerThreadId = 0;
 HANDLE g_workerReadyEvent = nullptr;
 
 struct MirrorEntry {
@@ -230,11 +217,24 @@ constexpr ULONGLONG kFullscreenScanCacheMs = 400;
 std::unordered_map<HMONITOR, MirrorEntry> g_mirrors;
 bool g_lastSourceVisible = false;
 bool g_weCloakedSource = false;
+DWORD g_cachedPositionIndex = 1;
 RECT g_lastSourceRect{};
 HWINEVENTHOOK g_locationWinEventHook = nullptr;
 std::unordered_set<HMONITOR> g_cachedFullscreenMonitors;
 ULONGLONG g_lastFullscreenScanTick = 0;
 bool g_fullscreenCacheValid = false;
+
+HINSTANCE GetModInstance() {
+    HMODULE hMod = nullptr;
+    if (GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(&GetModInstance),
+            &hMod)) {
+        return hMod;
+    }
+    return GetModuleHandleW(nullptr);
+}
 
 bool GetWindowThreadDesc(DWORD tid, std::wstring& outDesc) {
     outDesc.clear();
@@ -288,7 +288,7 @@ bool IsHardwareConfirmatorWindow(HWND hwnd) {
     }
 
     wchar_t title[64] = {};
-    GetWindowTextW(hwnd, title, ARRAYSIZE(title));
+    InternalGetWindowText(hwnd, title, ARRAYSIZE(title));
     if (wcscmp(title, kConfirmatorTitleFallback) == 0) {
         return true;
     }
@@ -445,11 +445,7 @@ void DestroyMirrorEntry(MirrorEntry& entry) {
     }
     entry.boundSource = nullptr;
     if (entry.hwnd && IsWindow(entry.hwnd)) {
-        if (DestroyWindow_Original) {
-            DestroyWindow_Original(entry.hwnd);
-        } else {
-            DestroyWindow(entry.hwnd);
-        }
+        DestroyWindow(entry.hwnd);
     }
     entry.hwnd = nullptr;
     entry.visible = false;
@@ -501,40 +497,30 @@ std::unordered_set<int> ParseMonitorNumberList(PCWSTR text) {
 }
 
 void LoadSettings() {
-    PCWSTR modeStr = Wh_GetStringSetting(L"displayMode");
+    auto modeStr = WindhawkUtils::StringSetting::make(L"displayMode");
     DisplayMode mode = DisplayMode::AllMonitors;
-    if (modeStr) {
-        if (wcscmp(modeStr, L"primaryAndCursorMonitor") == 0) {
-            mode = DisplayMode::PrimaryAndCursorMonitor;
-        } else if (wcscmp(modeStr, L"primaryAndActiveWindowMonitor") == 0) {
-            mode = DisplayMode::PrimaryAndActiveWindowMonitor;
-        } else if (wcscmp(modeStr, L"onlyCursorMonitor") == 0) {
-            mode = DisplayMode::OnlyCursorMonitor;
-        } else if (wcscmp(modeStr, L"onlyActiveWindowMonitor") == 0) {
-            mode = DisplayMode::OnlyActiveWindowMonitor;
-        }
-        Wh_FreeStringSetting(modeStr);
+    if (wcscmp(modeStr.get(), L"primaryAndCursorMonitor") == 0) {
+        mode = DisplayMode::PrimaryAndCursorMonitor;
+    } else if (wcscmp(modeStr.get(), L"primaryAndActiveWindowMonitor") == 0) {
+        mode = DisplayMode::PrimaryAndActiveWindowMonitor;
+    } else if (wcscmp(modeStr.get(), L"onlyCursorMonitor") == 0) {
+        mode = DisplayMode::OnlyCursorMonitor;
+    } else if (wcscmp(modeStr.get(), L"onlyActiveWindowMonitor") == 0) {
+        mode = DisplayMode::OnlyActiveWindowMonitor;
     }
     g_displayMode.store(mode, std::memory_order_release);
 
     const bool skipFullscreen = Wh_GetIntSetting(L"skipFullscreenMonitors") != 0;
     g_skipFullscreenMonitors.store(skipFullscreen, std::memory_order_release);
 
-    MonitorFilterMode filterMode = MonitorFilterMode::Exclude;
-    PCWSTR filterModeStr = Wh_GetStringSetting(L"monitorFilterMode");
-    if (filterModeStr) {
-        if (wcscmp(filterModeStr, L"include") == 0) {
-            filterMode = MonitorFilterMode::Include;
-        }
-        Wh_FreeStringSetting(filterModeStr);
-    }
+    auto filterModeStr = WindhawkUtils::StringSetting::make(L"monitorFilterMode");
+    MonitorFilterMode filterMode =
+        (wcscmp(filterModeStr.get(), L"include") == 0)
+            ? MonitorFilterMode::Include
+            : MonitorFilterMode::Exclude;
 
-    PCWSTR filteredStr = Wh_GetStringSetting(L"filteredMonitors");
-    std::wstring rawFiltered = filteredStr ? filteredStr : L"";
-    std::unordered_set<int> parsedMonitors = ParseMonitorNumberList(rawFiltered.c_str());
-    if (filteredStr) {
-        Wh_FreeStringSetting(filteredStr);
-    }
+    auto filteredStr = WindhawkUtils::StringSetting::make(L"filteredMonitors");
+    std::unordered_set<int> parsedMonitors = ParseMonitorNumberList(filteredStr.get());
 
     {
         std::lock_guard<std::mutex> lock(g_filterSettingsMutex);
@@ -546,11 +532,11 @@ void LoadSettings() {
            static_cast<int>(mode),
            skipFullscreen ? 1 : 0,
            filterMode == MonitorFilterMode::Include ? L"include" : L"exclude",
-           rawFiltered.c_str(),
+           filteredStr.get(),
            parsedMonitors.size());
 }
 
-void SetSourceCloaked(HWND src, bool cloak) {
+void SetSourceCloaked(HWND src, bool cloak, bool useOriginal = true) {
     if (cloak == g_weCloakedSource) {
         return;
     }
@@ -561,7 +547,7 @@ void SetSourceCloaked(HWND src, bool cloak) {
     }
 
     BOOL value = cloak ? TRUE : FALSE;
-    HRESULT hr = DwmSetWindowAttribute_Original
+    HRESULT hr = (useOriginal && DwmSetWindowAttribute_Original)
                      ? DwmSetWindowAttribute_Original(src, DWMWA_CLOAK, &value, sizeof(value))
                      : DwmSetWindowAttribute(src, DWMWA_CLOAK, &value, sizeof(value));
 
@@ -599,11 +585,7 @@ HMONITOR ResolveTargetSecondaryMonitor(DisplayMode mode, HMONITOR srcMon) {
 
 void HideMirrorEntry(MirrorEntry& entry) {
     if (entry.hwnd && IsWindow(entry.hwnd) && entry.visible) {
-        if (ShowWindow_Original) {
-            ShowWindow_Original(entry.hwnd, SW_HIDE);
-        } else {
-            ShowWindow(entry.hwnd, SW_HIDE);
-        }
+        ShowWindow(entry.hwnd, SW_HIDE);
         entry.visible = false;
     }
 }
@@ -621,7 +603,7 @@ HWND CreateMirrorWindow(DWORD targetBand) {
                           WS_EX_TRANSPARENT |
                           WS_EX_NOREDIRECTIONBITMAP;
     const DWORD style = WS_POPUP;
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
+    HINSTANCE hInst = GetModInstance();
 
     HWND hwnd = nullptr;
     if (g_createWindowInBand && targetBand != 0) {
@@ -936,6 +918,7 @@ void SyncMirrorsOnWorkerThread() {
                srcRect.left, srcRect.top, srcRect.right, srcRect.bottom, srcW, srcH);
         g_lastSourceVisible = true;
         g_lastSourceRect = srcRect;
+        g_cachedPositionIndex = ReadConfirmatorPositionIndex();
     } else {
         const int prevW = g_lastSourceRect.right - g_lastSourceRect.left;
         const int prevH = g_lastSourceRect.bottom - g_lastSourceRect.top;
@@ -1015,7 +998,7 @@ void SyncMirrorsOnWorkerThread() {
         g_getWindowBand(src, &srcBand);
     }
 
-    const DWORD positionIndex = ReadConfirmatorPositionIndex();
+    const DWORD positionIndex = g_cachedPositionIndex;
     const DisplayMode displayMode = g_displayMode.load(std::memory_order_acquire);
     const HMONITOR targetSecondaryMon = ResolveTargetSecondaryMonitor(displayMode, srcMon);
 
@@ -1106,11 +1089,7 @@ void SyncMirrorsOnWorkerThread() {
         const int dstH = dstRect.bottom - dstRect.top;
 
         const UINT swpFlags = SWP_NOACTIVATE | SWP_SHOWWINDOW;
-        if (SetWindowPos_Original) {
-            SetWindowPos_Original(entry.hwnd, HWND_TOPMOST, dstRect.left, dstRect.top, dstW, dstH, swpFlags);
-        } else {
-            SetWindowPos(entry.hwnd, HWND_TOPMOST, dstRect.left, dstRect.top, dstW, dstH, swpFlags);
-        }
+        SetWindowPos(entry.hwnd, HWND_TOPMOST, dstRect.left, dstRect.top, dstW, dstH, swpFlags);
         entry.visible = true;
 
         DWM_THUMBNAIL_PROPERTIES props{};
@@ -1166,11 +1145,7 @@ LRESULT CALLBACK CoordinatorWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         }
         case WM_APP_SHUTDOWN:
             DestroyAllMirrors();
-            if (DestroyWindow_Original) {
-                DestroyWindow_Original(hwnd);
-            } else {
-                DestroyWindow(hwnd);
-            }
+            DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
             PostQuitMessage(0);
@@ -1196,33 +1171,49 @@ void CALLBACK LocationWinEventProc(HWINEVENTHOOK,
 }
 
 DWORD WINAPI WorkerThreadProc(LPVOID) {
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HINSTANCE hInst = GetModInstance();
 
     WNDCLASSEXW coordClass{};
     coordClass.cbSize = sizeof(coordClass);
     coordClass.lpfnWndProc = CoordinatorWndProc;
     coordClass.hInstance = hInst;
     coordClass.lpszClassName = kCoordinatorClassName;
-    RegisterClassExW(&coordClass);
+    bool coordClassRegistered = (RegisterClassExW(&coordClass) != 0);
+    if (!coordClassRegistered) {
+        Wh_Log(L"Failed to register coordinator window class (err=%lu)", GetLastError());
+    }
 
     WNDCLASSEXW mirrorClass{};
     mirrorClass.cbSize = sizeof(mirrorClass);
     mirrorClass.lpfnWndProc = MirrorWndProc;
     mirrorClass.hInstance = hInst;
     mirrorClass.lpszClassName = kMirrorClassName;
-    RegisterClassExW(&mirrorClass);
+    bool mirrorClassRegistered = false;
+    if (coordClassRegistered) {
+        mirrorClassRegistered = (RegisterClassExW(&mirrorClass) != 0);
+        if (!mirrorClassRegistered) {
+            Wh_Log(L"Failed to register mirror window class (err=%lu)", GetLastError());
+        }
+    }
 
-    // Use a regular hidden popup (not HWND_MESSAGE) so it receives WM_DISPLAYCHANGE broadcasts.
-    HWND coordHwnd = CreateWindowExW(
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-        kCoordinatorClassName,
-        L"",
-        WS_POPUP,
-        0, 0, 0, 0,
-        nullptr,
-        nullptr,
-        hInst,
-        nullptr);
+    HWND coordHwnd = nullptr;
+    if (coordClassRegistered && mirrorClassRegistered) {
+        // Use a regular hidden popup (not HWND_MESSAGE) so it receives WM_DISPLAYCHANGE broadcasts.
+        coordHwnd = CreateWindowExW(
+            WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            kCoordinatorClassName,
+            L"",
+            WS_POPUP,
+            0, 0, 0, 0,
+            nullptr,
+            nullptr,
+            hInst,
+            nullptr);
+        if (!coordHwnd) {
+            Wh_Log(L"Failed to create coordinator window (err=%lu)", GetLastError());
+        }
+    }
 
     g_coordinatorHwnd.store(coordHwnd, std::memory_order_release);
 
@@ -1258,12 +1249,16 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         g_locationWinEventHook = nullptr;
     }
 
-    SetSourceCloaked(g_confirmatorHwnd.load(std::memory_order_acquire), false);
+    SetSourceCloaked(g_confirmatorHwnd.load(std::memory_order_acquire), false, false);
     DestroyAllMirrors();
     g_coordinatorHwnd.store(nullptr, std::memory_order_release);
 
-    UnregisterClassW(kMirrorClassName, hInst);
-    UnregisterClassW(kCoordinatorClassName, hInst);
+    if (mirrorClassRegistered) {
+        UnregisterClassW(kMirrorClassName, hInst);
+    }
+    if (coordClassRegistered) {
+        UnregisterClassW(kCoordinatorClassName, hInst);
+    }
     return 0;
 }
 
@@ -1336,6 +1331,26 @@ BOOL WINAPI DestroyWindow_Hook(HWND hWnd) {
     return result;
 }
 
+void ShutdownWorkerThread() {
+    g_uninitializing.store(true, std::memory_order_release);
+
+    HWND coordHwnd = g_coordinatorHwnd.load(std::memory_order_acquire);
+    if (coordHwnd) {
+        if (!PostMessageW(coordHwnd, WM_APP_SHUTDOWN, 0, 0) && g_workerThreadId != 0) {
+            PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
+        }
+    } else if (g_workerThreadId != 0) {
+        PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
+    }
+
+    if (g_workerThread) {
+        WaitForSingleObject(g_workerThread, INFINITE);
+        CloseHandle(g_workerThread);
+        g_workerThread = nullptr;
+    }
+    g_workerThreadId = 0;
+}
+
 }  // namespace
 
 BOOL Wh_ModInit() {
@@ -1370,79 +1385,61 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    g_workerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, nullptr);
+    g_workerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, &g_workerThreadId);
     if (!g_workerThread) {
         Wh_Log(L"Failed to create worker thread (err=%lu)", GetLastError());
         CloseHandle(g_workerReadyEvent);
         g_workerReadyEvent = nullptr;
+        g_workerThreadId = 0;
         return FALSE;
     }
 
-    WaitForSingleObject(g_workerReadyEvent, 5000);
+    HANDLE waitHandles[] = {g_workerReadyEvent, g_workerThread};
+    WaitForMultipleObjects(ARRAYSIZE(waitHandles), waitHandles, FALSE, INFINITE);
     CloseHandle(g_workerReadyEvent);
     g_workerReadyEvent = nullptr;
 
     if (!g_coordinatorHwnd.load(std::memory_order_acquire)) {
         Wh_Log(L"Worker coordinator window failed to initialize");
-        WaitForSingleObject(g_workerThread, 3000);
+        WaitForSingleObject(g_workerThread, INFINITE);
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
+        g_workerThreadId = 0;
         return FALSE;
     }
 
     // Scan for an already-created Hardware Confirmator window if enabled mid-session.
     EnumWindows(InitialEnumWindowsProc, 0);
 
-    auto cleanupOnHookFailure = []() {
-        g_uninitializing.store(true, std::memory_order_release);
-        HWND coordHwnd = g_coordinatorHwnd.load(std::memory_order_acquire);
-        if (coordHwnd) {
-            PostMessageW(coordHwnd, WM_APP_SHUTDOWN, 0, 0);
-        }
-        if (g_workerThread) {
-            WaitForSingleObject(g_workerThread, 5000);
-            CloseHandle(g_workerThread);
-            g_workerThread = nullptr;
-        }
-    };
-
-    if (!Wh_SetFunctionHook(reinterpret_cast<void*>(SetWindowPos),
-                            reinterpret_cast<void*>(SetWindowPos_Hook),
-                            reinterpret_cast<void**>(&SetWindowPos_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook, &SetWindowPos_Original)) {
         Wh_Log(L"Failed to hook SetWindowPos");
-        cleanupOnHookFailure();
+        ShutdownWorkerThread();
         return FALSE;
     }
 
-    if (!Wh_SetFunctionHook(reinterpret_cast<void*>(MoveWindow),
-                            reinterpret_cast<void*>(MoveWindow_Hook),
-                            reinterpret_cast<void**>(&MoveWindow_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(MoveWindow, MoveWindow_Hook, &MoveWindow_Original)) {
         Wh_Log(L"Failed to hook MoveWindow");
-        cleanupOnHookFailure();
+        ShutdownWorkerThread();
         return FALSE;
     }
 
-    if (!Wh_SetFunctionHook(reinterpret_cast<void*>(ShowWindow),
-                            reinterpret_cast<void*>(ShowWindow_Hook),
-                            reinterpret_cast<void**>(&ShowWindow_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook, &ShowWindow_Original)) {
         Wh_Log(L"Failed to hook ShowWindow");
-        cleanupOnHookFailure();
+        ShutdownWorkerThread();
         return FALSE;
     }
 
-    if (!Wh_SetFunctionHook(reinterpret_cast<void*>(DwmSetWindowAttribute),
-                            reinterpret_cast<void*>(DwmSetWindowAttribute_Hook),
-                            reinterpret_cast<void**>(&DwmSetWindowAttribute_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(
+            DwmSetWindowAttribute, DwmSetWindowAttribute_Hook, &DwmSetWindowAttribute_Original)) {
         Wh_Log(L"Failed to hook DwmSetWindowAttribute");
-        cleanupOnHookFailure();
+        ShutdownWorkerThread();
         return FALSE;
     }
 
-    if (!Wh_SetFunctionHook(reinterpret_cast<void*>(DestroyWindow),
-                            reinterpret_cast<void*>(DestroyWindow_Hook),
-                            reinterpret_cast<void**>(&DestroyWindow_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(
+            DestroyWindow, DestroyWindow_Hook, &DestroyWindow_Original)) {
         Wh_Log(L"Failed to hook DestroyWindow");
-        cleanupOnHookFailure();
+        ShutdownWorkerThread();
         return FALSE;
     }
 
@@ -1463,18 +1460,6 @@ void Wh_ModSettingsChanged() {
 void Wh_ModUninit() {
     Wh_Log(L"Uninitializing Windows 11 Multi-Monitor OSD");
 
-    g_uninitializing.store(true, std::memory_order_release);
-
-    HWND coordHwnd = g_coordinatorHwnd.load(std::memory_order_acquire);
-    if (coordHwnd) {
-        PostMessageW(coordHwnd, WM_APP_SHUTDOWN, 0, 0);
-    }
-
-    if (g_workerThread) {
-        WaitForSingleObject(g_workerThread, 5000);
-        CloseHandle(g_workerThread);
-        g_workerThread = nullptr;
-    }
-
+    ShutdownWorkerThread();
     g_confirmatorHwnd.store(nullptr, std::memory_order_release);
 }
