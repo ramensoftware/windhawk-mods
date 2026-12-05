@@ -23,7 +23,7 @@ It also only considers windows SMALLER than the desktop to be improperly sized.
 This mod uses windhawk in tool mode, its the only way to catch display change events without interfering with windhawk itself
 
 ## Compatibility
-- Will *most likely* **not** work with multi-monitor setups.
+- Only corrects windows on the primary monitor
 - Caches resolution and desktop work area **once**, disable and re-enable the mod if changed externally
 
 */
@@ -105,6 +105,11 @@ static LRESULT CALLBACK hidden_window_proc( HWND hwnd, UINT msgid, WPARAM wparam
 }
 
 static int detect_improperly_maximized_window( HWND hwnd, int deskw, int deskh, int flags) {
+	// Only the primary monitor is supported; leave windows on other monitors alone.
+	HMONITOR primary = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+	if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != primary)
+    return 0;
+	
 	if (!IsWindowVisible(hwnd))
 		return 0;
 
