@@ -82,10 +82,11 @@ static LRESULT CALLBACK hidden_window_proc( HWND hwnd, UINT msgid, WPARAM wparam
         case WM_SETFOCUS:
             return 0;
 
-		case WM_GETTEXTLENGTH:
-			return sizeof(HIDDEN_WINDOW_TITLE) - 1;
-		case WM_GETTEXT:
-			return snprintf( (char*)lparam, wparam, "%s", HIDDEN_WINDOW_TITLE);        
+				case WM_GETTEXTLENGTH:
+						return sizeof(HIDDEN_WINDOW_TITLE) - 1;
+				
+				case WM_GETTEXT:
+						return snprintf( (char*)lparam, wparam, "%S", HIDDEN_WINDOW_TITLE);        
 
         case WM_CREATE:
             SetWindowLongPtrW( hwnd, 0, (LONG_PTR)((LPCREATESTRUCT)lparam)->lpCreateParams);
