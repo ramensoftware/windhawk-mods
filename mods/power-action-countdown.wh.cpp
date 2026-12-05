@@ -105,6 +105,11 @@ enum class PowerAction {
     Hibernate,
 };
 
+enum class CountdownInputSource : WPARAM {
+    KeyboardHook,
+    MouseHook,
+};
+
 struct UiStrings {
     const wchar_t* shutdown;
     const wchar_t* restart;
@@ -310,10 +315,11 @@ void CancelCountdown(HWND hWnd) {
     DestroyWindow(hWnd);
 }
 
-bool PostCancelToCountdown() {
+bool PostCancelToCountdown(CountdownInputSource source) {
     HWND hWnd = g_countdownWindow.load(std::memory_order_acquire);
     return hWnd && IsWindow(hWnd) &&
-           PostMessageW(hWnd, kCancelCountdownMessage, 0, 0);
+           PostMessageW(hWnd, kCancelCountdownMessage,
+                        static_cast<WPARAM>(source), 0);
 }
 
 bool IsKeyboardReleaseMessage(WPARAM wParam) {
@@ -375,7 +381,8 @@ LRESULT CALLBACK LowLevelKeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
         const auto* keyboard = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
         const unsigned int vk = keyboard ? keyboard->vkCode : 0;
         if (vk < std::size(context->swallowedKeys)) {
-            if (IsKeyboardPressMessage(wParam) && PostCancelToCountdown()) {
+            if (IsKeyboardPressMessage(wParam) &&
+                PostCancelToCountdown(CountdownInputSource::KeyboardHook)) {
                 context->swallowedKeys[vk] = true;
                 return 1;
             }
@@ -392,7 +399,8 @@ LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wParam, LPARAM lParam) {
     auto* context = g_inputContext.load(std::memory_order_acquire);
     if (code == HC_ACTION && context) {
         const int buttonIndex = GetMouseButtonIndex(wParam);
-        if (IsMousePressMessage(wParam) && PostCancelToCountdown()) {
+        if (IsMousePressMessage(wParam) &&
+            PostCancelToCountdown(CountdownInputSource::MouseHook)) {
             if (buttonIndex >= 0) context->swallowedMouseButtons[buttonIndex] = true;
             return 1;
         }
@@ -451,7 +459,15 @@ LRESULT CALLBACK CountdownWindowProc(HWND hWnd,
             return 0;
         }
 
-        case kCancelCountdownMessage:
+        case kCancelCountdownMessage: {
+            const auto source = static_cast<CountdownInputSource>(wParam);
+            Wh_Log(L"Countdown cancelled by %ls hook",
+                   source == CountdownInputSource::KeyboardHook ? L"keyboard"
+                                                               : L"mouse");
+            CancelCountdown(hWnd);
+            return 0;
+        }
+
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN:
         case WM_LBUTTONDOWN:
@@ -461,6 +477,7 @@ LRESULT CALLBACK CountdownWindowProc(HWND hWnd,
         case WM_MOUSEWHEEL:
         case WM_MOUSEHWHEEL:
         case WM_POINTERDOWN:
+            Wh_Log(L"Countdown cancelled by window input");
             CancelCountdown(hWnd);
             return 0;
 
@@ -477,6 +494,7 @@ LRESULT CALLBACK CountdownWindowProc(HWND hWnd,
         }
 
         case WM_CLOSE:
+            Wh_Log(L"Countdown cancelled by window close");
             CancelCountdown(hWnd);
             return 0;
 
@@ -675,8 +693,10 @@ DWORD WINAPI CountdownThreadProc(void* parameter) {
     InstallCountdownInputHooks(context);
 
     ShowWindow(hWnd, SW_SHOW);
-    SetWindowPos(hWnd, HWND_TOPMOST, monitorRect.left, monitorRect.top,
-                 width, height, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+    if (!SetWindowPos(hWnd, HWND_TOPMOST, monitorRect.left, monitorRect.top,
+                      width, height, SWP_SHOWWINDOW | SWP_FRAMECHANGED)) {
+        Wh_Log(L"Countdown SetWindowPos failed: %lu", GetLastError());
+    }
     UpdateWindow(hWnd);
 
     // Don't merge this thread's input queue with another process. The normal
@@ -695,6 +715,7 @@ DWORD WINAPI CountdownThreadProc(void* parameter) {
             1, &g_countdownStopEvent, FALSE, INFINITE, QS_ALLINPUT);
 
         if (waitResult == WAIT_OBJECT_0) {
+            Wh_Log(L"Countdown stopped by mod unload or wait failure");
             context->proceed = false;
             if (IsWindow(hWnd)) {
                 DestroyWindow(hWnd);
