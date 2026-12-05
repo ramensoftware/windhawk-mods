@@ -7,7 +7,7 @@
 // @description:de-DE Heftet Dateien und Ordner im Datei-Explorer und in Dialogfeldern an
 // @description:pt-BR Fixa arquivos e pastas no Explorador de Arquivos e nas caixas de diálogo
 // @description:zh-CN 在文件资源管理器和对话框中固定文件和文件夹
-// @version         1.3.5
+// @version         1.3.16
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -20,7 +20,7 @@
 // @architecture    x86-64
 // @compilerOptions -lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ladvapi32 -ld2d1
 // ==/WindhawkMod==
-// Build: 45
+// Build: 56
 
 // ==WindhawkModReadme==
 /*
@@ -168,6 +168,8 @@ If the pin commands are missing from a File Explorer window that was already ope
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -864,9 +866,18 @@ public:
     SortPins(const SortPins&) = delete;
     SortPins& operator=(const SortPins&) = delete;
 
-    bool Needed() const { return !folder_ || (names_ && !names_->empty()); }
+    bool Needed() const { return !storeDenied_ && (!folder_ || (names_ && !names_->empty())); }
+
+    bool AllowStore(IUnknown* store, IShellFolder* folder, bool (*allowed)(IUnknown*, IShellFolder*)) {
+        if (!storeDenied_ && store != store_) {
+            store_ = store;
+            storeDenied_ = !allowed(store, folder);
+        }
+        return !storeDenied_;
+    }
 
     const PinNames* ForFolder(IShellFolder& folder) {
+        if (storeDenied_) return nullptr;
         if (folder_.Get() != &folder) {
             folder_ = &folder;
             names_.reset();
@@ -912,6 +923,8 @@ private:
     FindFolderPins findPins_;
     IsPinFolder allowed_;
     SortPins* previous_;
+    IUnknown* store_{};
+    bool storeDenied_{};
     Microsoft::WRL::ComPtr<IShellFolder> folder_;
     PinNamesSnapshot names_;
     std::unordered_map<std::string, bool, PidlHash, std::equal_to<>> pinnedItems_;
@@ -2784,6 +2797,10 @@ void StopNativeCommands() noexcept {
 
 #endif
 
+using InitializeItemStore = HRESULT (*)(IUnknown*, PCIDLIST_ABSOLUTE);
+using CreateCategoryTask = HRESULT (*)(void*, IUnknown*, void*, REFPROPERTYKEY, void*, REFPROPERTYKEY, void*, void**);
+using MergeEnumeratedItems = HRESULT (*)(void*, BOOL, IShellFolder*, IUnknown*, void*, IUnknown*, void*);
+
 struct StorageFunctions {
     RunViewSort sort;
     CompareViewItems compare;
@@ -2793,6 +2810,9 @@ struct StorageFunctions {
     ConstructImageRenderer construct;
     DestroyImageRenderer destroy;
     ImageMethods imageMethods;
+    InitializeItemStore initializeStore;
+    CreateCategoryTask createCategoryTask;
+    MergeEnumeratedItems mergeEnumeratedItems;
 };
 
 bool IsStorageCode(HMODULE storage, const auto address) {
@@ -2812,6 +2832,9 @@ bool IsStorageCode(HMODULE storage, const auto address) {
         {{L"static  _DSA_MergeSort()"}, &native.sort},
         {{L"int __cdecl DVCompareColumns(struct tagITEMKEY const *,struct tagITEMKEY const *,__int64)"}, &native.compare},
         {{L"public: virtual long __cdecl CItemStore::GetItem(struct tagITEMKEY const *,struct IShellFolder *,struct IViewStateInfo *,struct _GUID const &,void * *)"}, &native.getComparedItem},
+        {{L"public: virtual long __cdecl CItemStore::Initialize(struct _ITEMIDLIST_ABSOLUTE const *)"}, &native.initializeStore, nullptr, true},
+        {{L"long __cdecl CDVCategoryQueueItem_CreateInstance(class CCollectionLock *,struct IItemStore *,struct IItemKeyArray *,struct _tagpropertykey const &,struct IItemCategorizer *,struct _tagpropertykey const &,struct IViewStateInfo *,class CQueueItem * *)"}, &native.createCategoryTask, nullptr, true},
+        {{L"private: long __cdecl CEnumTask::_MergeEnumToView(int,struct IShellFolder2 *,struct IItemStore *,class CDSA<struct tagITEMKEY> *,struct IItemStore *,class CDSA<struct tagITEMKEY> *)"}, &native.mergeEnumeratedItems, nullptr, true},
         {{L"public: virtual long __cdecl CDVCategoryQueueItem::Run(struct IServiceProvider *)"}, &native.grouping.batch},
         {{L"public: virtual long __cdecl CBaseCategorizer::SetCategory(struct ICategorizableItem *,struct _tagpropertykey const &,struct IShellFolder2 *,enum SETCAT_FLAGS)"}, &native.grouping.assign},
         {{L"protected: virtual long __cdecl CBaseCategorizer::OnGetCategoryDescription(unsigned long,struct ICategoryDescription * *)"}, &native.grouping.rangeInfo},
@@ -2975,25 +2998,36 @@ struct DialogView {
 
 std::mutex dialogViewsMutex;
 std::map<const DialogScope*, DialogView> dialogViews;
+std::map<const void*, const DialogScope*> dialogStores;
+std::map<const void*, const DialogScope*> dialogCategoryTasks;
 std::atomic_uint activeDialogs{};
+std::atomic_bool dialogApiActive{};
 thread_local DialogScope* currentDialog;
+thread_local HWND classicMenuDialog;
 
-struct DialogScope {
-    DialogScope(DialogKind kind, HWND owner, IFileDialog* dialog = nullptr)
-        : kind(kind), owner(owner), dialog(dialog), previous(std::exchange(currentDialog, this)) {
+struct DialogScope : std::enable_shared_from_this<DialogScope> {
+    DialogScope(DialogKind kind, HWND owner, IFileDialog* dialog, const PinStore& store)
+        : kind(kind), owner(owner), dialog(dialog), store(store) {}
+
+    void Link() {
+        previous = std::exchange(currentDialog, this);
         ++activeDialogs;
-        timer = SetTimer(nullptr, 0, 200, [](HWND, UINT, UINT_PTR id, DWORD) {
-            if (currentDialog && currentDialog->timer == id) currentDialog->Update();
-        });
     }
-    DialogScope(const DialogScope&) = delete;
-    DialogScope& operator=(const DialogScope&) = delete;
-    ~DialogScope() {
-        if (timer) KillTimer(nullptr, timer);
+
+    void Unlink() noexcept {
+        if (stopped) return;
+        stopped = true;
+        if (classicMenuDialog && Owns(classicMenuDialog)) EndMenu();
         DetachClassicDialogIndicator(*this);
         const std::scoped_lock lock(dialogViewsMutex);
         dialogViews.erase(this);
-        currentDialog = previous;
+        for (const auto& store : stores) dialogStores.erase(store.Get());
+        std::erase_if(dialogCategoryTasks, [this](const auto& entry) { return entry.second == this; });
+        for (auto** link = &currentDialog; *link; link = &(*link)->previous) {
+            if (*link != this) continue;
+            *link = previous;
+            break;
+        }
         --activeDialogs;
     }
 
@@ -3003,6 +3037,7 @@ struct DialogScope {
             HWND result{};
             if (SUCCEEDED(dialog->QueryInterface(IID_PPV_ARGS(&window))) && SUCCEEDED(window->GetWindow(&result)))
                 if (result) return result;
+            return nullptr;
         }
         struct Lookup { const DialogScope* scope; HWND window; } lookup{this, nullptr};
         EnumThreadWindows(GetCurrentThreadId(), [](HWND window, LPARAM parameter) -> BOOL {
@@ -3024,39 +3059,142 @@ struct DialogScope {
     }
 
     void Update() noexcept;
-    bool Enabled() const { return (dialogKinds.load(std::memory_order_relaxed) & static_cast<unsigned>(kind)) != 0; }
+    bool Enabled() const {
+        return dialogApiActive && (dialogKinds.load(std::memory_order_relaxed) & static_cast<unsigned>(kind)) != 0;
+    }
 
     bool Owns(HWND window) const {
         const HWND root = GetAncestor(window, GA_ROOT);
         if (!WindowHasClass(root, L"#32770") || GetWindowThreadProcessId(root, nullptr) != GetCurrentThreadId()) return false;
+        if (rootWindow) return root == rootWindow;
         if (dialog) {
             ComPtr<IOleWindow> oleWindow;
             HWND dialogWindow{};
-            if (SUCCEEDED(dialog->QueryInterface(IID_PPV_ARGS(&oleWindow))) &&
-                SUCCEEDED(oleWindow->GetWindow(&dialogWindow)) && dialogWindow) return root == dialogWindow;
+            return SUCCEEDED(dialog->QueryInterface(IID_PPV_ARGS(&oleWindow))) &&
+                   SUCCEEDED(oleWindow->GetWindow(&dialogWindow)) && root == dialogWindow;
         }
+        for (auto* parent = previous; parent; parent = parent->previous)
+            if (parent->rootWindow == root) return false;
         return GetWindow(root, GW_OWNER) == owner;
     }
 
     DialogKind kind;
     HWND owner;
-    IFileDialog* dialog;
-    DialogScope* previous;
-    UINT_PTR timer{};
+    ComPtr<IFileDialog> dialog;
+    PinStore store;
+    DialogScope* previous{};
+    HWND rootWindow{};
     HWND lastView{};
     HWND classicIndicatorView{};
     std::wstring lastFolder;
     PinNamesSnapshot lastPins;
+    std::vector<ComPtr<IUnknown>> stores;
+    mutable std::vector<ComPtr<IUnknown>> folderAliases;
     ComPtr<IFolderView2> lastFolderView;
     ComPtr<IShellFolder> lastShellFolder;
     bool updating{};
+    bool stopped{};
+    ULONGLONG pendingUntil = GetTickCount64() + 5000;
 };
 
+constexpr UINT_PTR dialogTrackerTimer = 1;
+constexpr UINT_PTR dialogTrackerSubclassId = 1;
+std::mutex dialogTrackersMutex;
+std::set<HWND> dialogTrackers;
+
+LRESULT CALLBACK DialogTrackerSubclass(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+                                       UINT_PTR, DWORD_PTR data) {
+    auto* owner = reinterpret_cast<std::shared_ptr<DialogScope>*>(data);
+    const auto scope = *owner;
+    if (message == WM_NCDESTROY) {
+        KillTimer(window, dialogTrackerTimer);
+        RemoveWindowSubclass(window, DialogTrackerSubclass, dialogTrackerSubclassId);
+        scope->Unlink();
+        delete owner;
+        const std::scoped_lock lock(dialogTrackersMutex);
+        dialogTrackers.erase(window);
+    } else if (message == CommandUiMessage() && wParam == static_cast<WPARAM>(CommandUiOperation::Remove)) {
+        DestroyWindow(window);
+        return 0;
+    } else if (message == WM_TIMER && wParam == dialogTrackerTimer) {
+        if (!dialogApiActive || (scope->rootWindow && !IsWindow(scope->rootWindow))) {
+            DestroyWindow(window);
+        } else {
+            if (!scope->rootWindow) scope->rootWindow = scope->Root();
+            if (scope->rootWindow) scope->Update();
+            else if (GetTickCount64() >= scope->pendingUntil) DestroyWindow(window);
+        }
+        return 0;
+    }
+    return DefSubclassProc(window, message, wParam, lParam);
+}
+
+void StartDialogTracking(DialogKind kind, HWND owner, IFileDialog* dialog = nullptr) noexcept try {
+    const std::scoped_lock lock(dialogTrackersMutex);
+    if (!dialogApiActive || !nativePinStore || !CommandUiMessage()) return;
+    auto scope = std::make_unique<std::shared_ptr<DialogScope>>(
+        std::make_shared<DialogScope>(kind, owner, dialog, *nativePinStore));
+    const HWND window = CreateWindowExW(0, L"Static", L"Windhawk_ExplorerItemPins_Dialog", 0,
+                                       0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);
+    if (!window) return;
+    try {
+        dialogTrackers.insert(window);
+    } catch (...) {
+        DestroyWindow(window);
+        return;
+    }
+    if (!SetTimer(window, dialogTrackerTimer, 200, nullptr) ||
+        !SetWindowSubclass(window, DialogTrackerSubclass, dialogTrackerSubclassId, reinterpret_cast<DWORD_PTR>(scope.get()))) {
+        dialogTrackers.erase(window);
+        DestroyWindow(window);
+        return;
+    }
+    (*scope)->Link();
+    scope.release();
+} catch (...) {}
+
+void StopDialogTracking() noexcept try {
+    std::vector<HWND> windows;
+    {
+        const std::scoped_lock lock(dialogTrackersMutex);
+        dialogApiActive = false;
+        windows.assign(dialogTrackers.begin(), dialogTrackers.end());
+    }
+    const auto deadline = GetTickCount64() + 1000;
+    for (const auto window : windows) {
+        const auto now = GetTickCount64();
+        if (now >= deadline) break;
+        SendMessageTimeoutW(window, CommandUiMessage(), static_cast<WPARAM>(CommandUiOperation::Remove), 0,
+                            SMTO_ABORTIFHUNG | SMTO_BLOCK, static_cast<UINT>(std::min<ULONGLONG>(100, deadline - now)), nullptr);
+    }
+    const std::scoped_lock lock(dialogTrackersMutex);
+    if (dialogTrackers.empty()) return;
+    // A hung UI thread may still own a subclass, including one in a pending dialog.
+    HMODULE retained{};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                       reinterpret_cast<PCWSTR>(DialogTrackerSubclass), &retained);
+} catch (...) {
+    HMODULE retained{};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                       reinterpret_cast<PCWSTR>(DialogTrackerSubclass), &retained);
+}
+
+DialogScope* DialogForWindow(HWND window) {
+    for (auto* dialog = currentDialog; dialog; dialog = dialog->previous)
+        if (!dialog->stopped && dialog->Owns(window)) return dialog;
+    return nullptr;
+}
+
+DialogScope* DialogForPaint(HDC dc) {
+    if (const auto window = WindowFromDC(dc)) return DialogForWindow(window);
+    for (auto* dialog = currentDialog; dialog; dialog = dialog->previous)
+        if (dialog->lastView && IsWindow(dialog->lastView)) return dialog;
+    return nullptr;
+}
+
 HWND DialogViewForPaint(HDC dc) {
-    if (!currentDialog || !currentDialog->Enabled() || !currentDialog->lastView) return nullptr;
-    const auto view = currentDialog->lastView;
-    if (const auto target = WindowFromDC(dc); target && target != view && !IsChild(view, target)) return nullptr;
-    return view;
+    const auto* dialog = DialogForPaint(dc);
+    return dialog && dialog->Enabled() ? dialog->lastView : nullptr;
 }
 
 void RedrawDialogItemIcons() {
@@ -3068,9 +3206,8 @@ void RedrawDialogItemIcons() {
 }
 
 void DialogScope::Update() noexcept try {
-    if (updating || !nativePinStore) return;
-    const auto root = Root();
-    if (!root || !Owns(root)) return;
+    if (updating || stopped || !dialogApiActive) return;
+    const auto root = rootWindow;
     ComPtr<IShellBrowser> browser;
     if (dialog) {
         ComPtr<::IServiceProvider> provider;
@@ -3107,6 +3244,7 @@ void DialogScope::Update() noexcept try {
     const auto key = FolderKey(*path);
     {
         const std::scoped_lock lock(dialogViewsMutex);
+        if (stopped || !dialogApiActive) return;
         const auto tracked = dialogViews.find(this);
         if (tracked == dialogViews.end() || tracked->second.folder != identity.Get() || tracked->second.window != viewWindow ||
             CompareNames(tracked->second.path.native(), key) != CSTR_EQUAL) {
@@ -3116,14 +3254,17 @@ void DialogScope::Update() noexcept try {
     lastFolderView = folderView;
     lastShellFolder = folder;
     AttachClassicDialogIndicator(*this, viewWindow);
-    const auto pins = Enabled() ? indicatorPins.Snapshot(*nativePinStore, *path) : PinNamesSnapshot{};
+    const bool enabled = Enabled();
+    const auto pins = enabled ? indicatorPins.Snapshot(store, *path) : PinNamesSnapshot{};
     const bool sameView = lastView == viewWindow && CompareNames(lastFolder, key) == CSTR_EQUAL;
     if (sameView && (lastPins == pins || (lastPins && pins && *lastPins == *pins))) return;
-    const bool refresh = (pins && !pins->empty()) || (sameView && lastPins && !lastPins->empty());
+    // Explorer may have applied pins before the new dialog view was identified.
+    const bool refresh = (!enabled && explorerProcess && !sameView) ||
+                         (pins && !pins->empty()) || (sameView && lastPins && !lastPins->empty());
     lastView = viewWindow;
     lastFolder = key;
     lastPins = pins;
-    if (refresh) {
+    if (refresh && !stopped && dialogApiActive) {
         updating = true;
         view->Refresh();
         updating = false;
@@ -3139,7 +3280,9 @@ bool NativeFolderAllowed(IUnknown& folder) {
         const std::scoped_lock lock(dialogViewsMutex);
         bool matched = false;
         for (const auto& [scope, details] : dialogViews) {
-            if (details.folder != identity.Get()) continue;
+            if (details.folder != identity.Get() &&
+                std::ranges::none_of(scope->folderAliases, [&](const auto& alias) { return alias.Get() == identity.Get(); }))
+                continue;
             if (!scope->Enabled()) return false;
             matched = true;
         }
@@ -3167,18 +3310,49 @@ using ShowClassicMenu = UINT (*)(HMENU, HWND, POINT, bool, bool, int);
 DoClassicMenu originalDoClassicMenu;
 ShowClassicMenu originalShowClassicMenu;
 thread_local IShellItemArray* classicMenuItems;
+struct ClassicMenuCall {
+    HWND owner;
+    ClassicMenuCall* next{};
+};
+thread_local ClassicMenuCall* currentClassicMenu;
+std::mutex classicMenuMutex;
+std::condition_variable classicMenuClosed;
+ClassicMenuCall* classicMenuCalls;
+
+bool StartClassicMenuCall(ClassicMenuCall& call) {
+    const std::scoped_lock lock(classicMenuMutex);
+    if (!classicMenuEnabled) return false;
+    call.next = std::exchange(classicMenuCalls, &call);
+    return true;
+}
 
 void DoClassicMenuHook(void* view, IContextMenu* contextMenu, HMENU menu, const POINT& point, IShellItemArray* items) {
+    ClassicMenuCall call{GetActiveWindow()};
+    if (!StartClassicMenuCall(call)) {
+        [[clang::musttail]] return originalDoClassicMenu(view, contextMenu, menu, point, items);
+    }
     struct RestoreItems {
-        IShellItemArray* previous;
-        ~RestoreItems() { classicMenuItems = previous; }
-    } restore{std::exchange(classicMenuItems, items)};
+        IShellItemArray* items;
+        ClassicMenuCall* previous;
+        ClassicMenuCall& call;
+        ~RestoreItems() {
+            classicMenuItems = items;
+            currentClassicMenu = previous;
+            const std::scoped_lock lock(classicMenuMutex);
+            for (auto** link = &classicMenuCalls; *link; link = &(*link)->next) {
+                if (*link != &call) continue;
+                *link = call.next;
+                break;
+            }
+            classicMenuClosed.notify_all();
+        }
+    } restore{std::exchange(classicMenuItems, items), std::exchange(currentClassicMenu, &call), call};
     originalDoClassicMenu(view, contextMenu, menu, point, items);
 }
 
 std::optional<ExplorerSelection> ClassicMenuSelection(HWND owner, HWND& explorerWindow) {
-    if (currentDialog && currentDialog->Owns(owner)) {
-        if (!currentDialog->Enabled()) return std::nullopt;
+    if (const auto* dialog = DialogForWindow(owner)) {
+        if (!dialog->Enabled()) return std::nullopt;
         auto item = SingleFileSystemItem(classicMenuItems);
         if (item) return ExplorerSelection{item->parent_path(), std::move(*item)};
         return std::nullopt;
@@ -3265,7 +3439,19 @@ HBITMAP ClassicMenuIcon(HWND owner, PinAction action) {
 }
 
 UINT ShowClassicMenuHook(HMENU menu, HWND owner, POINT point, bool first, bool second, int flags) {
-    const auto show = [&] { return originalShowClassicMenu(menu, owner, point, first, second, flags); };
+    if (!currentClassicMenu) {
+        [[clang::musttail]] return originalShowClassicMenu(menu, owner, point, first, second, flags);
+    }
+    {
+        const std::scoped_lock lock(classicMenuMutex);
+        if (!classicMenuEnabled) return 0;
+        if (owner) currentClassicMenu->owner = owner;
+    }
+    const auto show = [&] { return classicMenuEnabled ? originalShowClassicMenu(menu, owner, point, first, second, flags) : 0; };
+    struct RestoreDialogMenu {
+        HWND previous;
+        ~RestoreDialogMenu() { classicMenuDialog = previous; }
+    } restore{std::exchange(classicMenuDialog, DialogForWindow(owner) ? GetAncestor(owner, GA_ROOT) : nullptr)};
     if (!classicMenuEnabled.load(std::memory_order_relaxed) || !classicMenuItems || !menu || !nativePinStore ||
         !WindowHasClass(owner, L"SHELLDLL_DefView")) return show();
     HWND explorerWindow{};
@@ -3295,6 +3481,7 @@ UINT ShowClassicMenuHook(HMENU menu, HWND owner, POINT point, bool first, bool s
     const UINT picked = show();
     RemoveMenu(menu, command, MF_BYCOMMAND);
     if (picked != command) return picked;
+    if (!classicMenuEnabled || !nativePinStore) return 0;
     try {
         QueueModuleWork([store = *nativePinStore, selection = std::move(*selection), action, explorerWindow] {
             try {
@@ -3306,6 +3493,33 @@ UINT ShowClassicMenuHook(HMENU menu, HWND owner, POINT point, bool first, bool s
         });
     } catch (...) {}
     return 0;
+}
+
+void StopClassicMenus() noexcept try {
+    std::set<HWND> owners;
+    {
+        const std::scoped_lock lock(classicMenuMutex);
+        classicMenuEnabled = false;
+        for (auto* call = classicMenuCalls; call; call = call->next)
+            if (call->owner) owners.insert(call->owner);
+    }
+    const auto deadline = GetTickCount64() + 1000;
+    for (const auto owner : owners) {
+        const auto now = GetTickCount64();
+        if (now >= deadline) break;
+        SendMessageTimeoutW(owner, WM_CANCELMODE, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                            static_cast<UINT>(std::min<ULONGLONG>(100, deadline - now)), nullptr);
+    }
+    std::unique_lock lock(classicMenuMutex);
+    if (classicMenuClosed.wait_for(lock, std::chrono::milliseconds(200), [] { return !classicMenuCalls; }))
+        return;
+    HMODULE retained{};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                       reinterpret_cast<PCWSTR>(ShowClassicMenuHook), &retained);
+} catch (...) {
+    HMODULE retained{};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                       reinterpret_cast<PCWSTR>(ShowClassicMenuHook), &retained);
 }
 
 RECT DialogShortcutBounds(const RECT& icon) {
@@ -3353,7 +3567,8 @@ std::set<HWND> classicDialogIndicatorWindows;
 
 LRESULT CALLBACK ClassicDialogIndicatorSubclass(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
                                                 UINT_PTR, DWORD_PTR data) {
-    auto& dialog = *reinterpret_cast<DialogScope*>(data);
+    const auto scope = reinterpret_cast<DialogScope*>(data)->shared_from_this();
+    auto& dialog = *scope;
     if (message == WM_NCDESTROY ||
         (message == CommandUiMessage() && wParam == static_cast<WPARAM>(CommandUiOperation::Remove))) {
         DetachClassicDialogIndicator(dialog);
@@ -3362,7 +3577,7 @@ LRESULT CALLBACK ClassicDialogIndicatorSubclass(HWND window, UINT message, WPARA
     }
 
     const auto result = DefSubclassProc(window, message, wParam, lParam);
-    if (message != WM_NOTIFY || !lParam || currentDialog != &dialog || window != dialog.classicIndicatorView ||
+    if (message != WM_NOTIFY || !lParam || dialog.stopped || window != dialog.classicIndicatorView ||
         !dialog.Enabled() || !indicatorEnabled.load(std::memory_order_relaxed) ||
         !dialog.lastPins || dialog.lastPins->empty()) return result;
     const auto& notification = *reinterpret_cast<const NMHDR*>(lParam);
@@ -3429,24 +3644,27 @@ void StopClassicDialogIndicators() noexcept try {
 }
 
 bool EnsureShellFeatures(bool initial);
-std::atomic_bool dialogApiActive{};
 std::mutex dialogHookMutex;
 using ShowDialog = HRESULT (WINAPI*)(IFileDialog*, HWND);
 std::array<ShowDialog, 2> originalDialogShow{};
 std::array<ShowDialog, 2> dialogShowTargets{};
 
-template <size_t Slot>
-HRESULT WINAPI ShowDialogHook(IFileDialog* dialog, HWND owner) {
-    const auto original = originalDialogShow[Slot];
+void TrackModernDialog(IFileDialog* dialog, HWND owner) noexcept try {
     if (!dialogApiActive || !dialog || (!explorerProcess && !dialogKinds.load(std::memory_order_relaxed)) ||
-        !EnsureShellFeatures(false)) return original(dialog, owner);
+        !EnsureShellFeatures(false)) return;
     FILEOPENDIALOGOPTIONS options{};
-    if (FAILED(dialog->GetOptions(&options))) return original(dialog, owner);
+    if (FAILED(dialog->GetOptions(&options))) return;
     ComPtr<IFileSaveDialog> save;
     const auto kind = (options & FOS_PICKFOLDERS) ? DialogKind::Folder :
                       SUCCEEDED(dialog->QueryInterface(IID_PPV_ARGS(&save))) ? DialogKind::Save : DialogKind::Open;
-    const DialogScope active(kind, owner, dialog);
-    return original(dialog, owner);
+    StartDialogTracking(kind, owner, dialog);
+} catch (...) {}
+
+template <size_t Slot>
+HRESULT WINAPI ShowDialogHook(IFileDialog* dialog, HWND owner) {
+    TrackModernDialog(dialog, owner);
+    // The modal loop may outlive this mod instance.
+    [[clang::musttail]] return originalDialogShow[Slot](dialog, owner);
 }
 
 void HookModernDialog(IUnknown* object) noexcept try {
@@ -3495,12 +3713,16 @@ template <typename Options, DialogKind Kind>
 BOOL (WINAPI* originalGetFileName)(Options*);
 
 template <typename Options, DialogKind Kind>
-BOOL WINAPI GetFileNameHook(Options* options) {
-    const auto original = originalGetFileName<Options, Kind>;
+void TrackClassicDialog(Options* options) noexcept try {
     if (!dialogApiActive || !options || options->lStructSize < OPENFILENAME_SIZE_VERSION_400W ||
-        (!explorerProcess && !dialogKinds.load(std::memory_order_relaxed)) || !EnsureShellFeatures(false)) return original(options);
-    const DialogScope active(Kind, options->hwndOwner);
-    return original(options);
+        (!explorerProcess && !dialogKinds.load(std::memory_order_relaxed)) || !EnsureShellFeatures(false)) return;
+    StartDialogTracking(Kind, options->hwndOwner);
+} catch (...) {}
+
+template <typename Options, DialogKind Kind>
+BOOL WINAPI GetFileNameHook(Options* options) {
+    TrackClassicDialog<Options, Kind>(options);
+    [[clang::musttail]] return originalGetFileName<Options, Kind>(options);
 }
 
 void HookClassicDialogs(HMODULE module, bool apply) noexcept try {
@@ -3541,22 +3763,96 @@ PinNamesSnapshot NativeFolderPins(const fs::path& folder) {
     return indicatorPins.Snapshot(*nativePinStore, folder);
 }
 
+InitializeItemStore nativeInitializeStore;
+CreateCategoryTask nativeCreateCategoryTask;
+MergeEnumeratedItems nativeMergeEnumeratedItems;
+thread_local bool suppressEnumPins;
+
+HRESULT NativeInitializeStoreHook(IUnknown* store, PCIDLIST_ABSOLUTE folder) {
+    // The view initializes its store on the UI thread and later sorts it on a worker.
+    {
+        const std::scoped_lock lock(dialogViewsMutex);
+        if (dialogApiActive && currentDialog && !currentDialog->stopped) {
+            try {
+                if (!dialogStores.contains(store)) {
+                    currentDialog->stores.emplace_back(store);
+                    dialogStores.emplace(store, currentDialog);
+                }
+            } catch (...) {}
+        }
+    }
+    return nativeInitializeStore(store, folder);
+}
+
+bool NativeStoreAllowed(IUnknown* store, IShellFolder* folder) {
+    ComPtr<IUnknown> identity;
+    if (folder) folder->QueryInterface(IID_PPV_ARGS(&identity));
+    const std::scoped_lock lock(dialogViewsMutex);
+    const auto found = dialogStores.find(store);
+    if (found == dialogStores.end()) return true;
+    const auto* scope = found->second;
+    if (identity && std::ranges::none_of(scope->folderAliases, [&](const auto& alias) { return alias.Get() == identity.Get(); })) {
+        try { scope->folderAliases.push_back(std::move(identity)); } catch (...) {}
+    }
+    return scope->Enabled();
+}
+
+HRESULT NativeMergeEnumeratedItemsHook(void* task, BOOL append, IShellFolder* folder, IUnknown* firstStore,
+                                       void* firstItems, IUnknown* secondStore, void* secondItems) {
+    // The enum task sorts a temporary store before merging it into the view's store.
+    const bool disabled = activeDialogs.load(std::memory_order_relaxed) &&
+                          (!NativeStoreAllowed(firstStore, folder) || !NativeStoreAllowed(secondStore, folder));
+    struct RestoreScope {
+        bool previous;
+        ~RestoreScope() { suppressEnumPins = previous; }
+    } restore{std::exchange(suppressEnumPins, disabled || suppressEnumPins)};
+    return nativeMergeEnumeratedItems(task, append, folder, firstStore, firstItems, secondStore, secondItems);
+}
+
+HRESULT NativeCreateCategoryTaskHook(void* lock, IUnknown* store, void* keys, REFPROPERTYKEY property, void* categorizer,
+                                     REFPROPERTYKEY sort, void* viewState, void** task) {
+    const auto result = nativeCreateCategoryTask(lock, store, keys, property, categorizer, sort, viewState, task);
+    if (SUCCEEDED(result) && task && *task) {
+        const std::scoped_lock lock(dialogViewsMutex);
+        dialogCategoryTasks.erase(*task);
+        const auto found = dialogStores.find(store);
+        if (found != dialogStores.end()) {
+            try { dialogCategoryTasks.emplace(*task, found->second); } catch (...) {}
+        }
+    }
+    return result;
+}
+
 BOOL NativeSortHook(void* request) {
     if (!explorerProcess && !activeDialogs.load(std::memory_order_relaxed)) return nativeSortOriginal(request);
     return RunSortWithPins(NativeFolderPins, nativeSortOriginal, request, NativeFolderAllowed);
 }
 
 int NativeCompareHook(const void* left, const void* right, void* context) {
+    if (suppressEnumPins) return nativeCompareOriginal(left, right, context);
     return CompareWithPins(nativeCompareOriginal, left, right, context);
 }
 
 HRESULT NativeGetComparedItemHook(IUnknown* store, const void* key, IShellFolder* folder, void* viewState,
                                   REFIID iid, void** output) {
+    if (explorerProcess && activeDialogs.load(std::memory_order_relaxed) && ViewComparison::current &&
+        SortPins::current && !SortPins::current->AllowStore(store, folder, NativeStoreAllowed))
+        return nativeGetComparedItemOriginal(store, key, folder, viewState, iid, output);
     return GetComparedItemWithPins(nativeGetComparedItemOriginal, store, key, folder, viewState, iid, output);
 }
 
 HRESULT NativeGroupBatchHook(const unsigned char* batch, void* result) {
     if (!explorerProcess && !activeDialogs.load(std::memory_order_relaxed)) return nativeGrouping.batch(batch, result);
+    bool allowed = true;
+    if (explorerProcess && activeDialogs.load(std::memory_order_relaxed)) {
+        const std::scoped_lock lock(dialogViewsMutex);
+        const auto found = dialogCategoryTasks.find(batch);
+        if (found != dialogCategoryTasks.end()) {
+            allowed = found->second->Enabled();
+            dialogCategoryTasks.erase(found);
+        }
+    }
+    if (!allowed) return nativeGrouping.batch(batch, result);
     return GroupWithPins(NativeFolderPins, nativeGrouping.batch, batch, result, NativeFolderAllowed);
 }
 
@@ -3604,12 +3900,13 @@ HRESULT NativeImageHook(const unsigned char* image, HDC dc, const RECT* rect) {
     try {
         const auto source = nativeImageSources.Find(image);
         if (!source) return result;
-        if (!currentDialog) {
+        const auto* dialog = DialogForPaint(dc);
+        if (!dialog) {
             if (explorerProcess) DrawItemPin(*nativePinStore, indicatorPins, nativeImageMethods, *source, dc, *rect);
-        } else if (DialogViewForPaint(dc) && currentDialog->lastPins && !currentDialog->lastPins->empty()) {
+        } else if (dialog->Enabled() && dialog->lastView && dialog->lastPins && !dialog->lastPins->empty()) {
             const auto path = ItemImagePath(nativeImageMethods, *source);
-            if (path && CompareNames(FolderKey(path->parent_path()), currentDialog->lastFolder) == CSTR_EQUAL &&
-                currentDialog->lastPins->contains(path->filename().native())) {
+            if (path && CompareNames(FolderKey(path->parent_path()), dialog->lastFolder) == CSTR_EQUAL &&
+                dialog->lastPins->contains(path->filename().native())) {
                 auto shortcut = ShortcutOverlayBounds(nativeImageMethods, *source, dc, *rect);
                 if (IsRectEmpty(&shortcut)) shortcut = DialogShortcutBounds(*rect);
                 DrawPinnedIndicator(dc, *rect, shortcut);
@@ -3690,6 +3987,13 @@ bool EnsureShellFeatures(bool initial) {
         Wh_Log(L"Cannot preload pin storage (%hs)", error.what());
     }
     nativeGrouping = native->grouping;
+    if (explorerProcess && native->initializeStore &&
+        SetFunctionHook(native->initializeStore, NativeInitializeStoreHook, &nativeInitializeStore)) {
+        if (native->createCategoryTask)
+            SetFunctionHook(native->createCategoryTask, NativeCreateCategoryTaskHook, &nativeCreateCategoryTask);
+        if (native->mergeEnumeratedItems)
+            SetFunctionHook(native->mergeEnumeratedItems, NativeMergeEnumeratedItemsHook, &nativeMergeEnumeratedItems);
+    }
     nativeSetGroupingTarget = setGrouping;
     if (!SetFunctionHook(native->getComparedItem, NativeGetComparedItemHook, &nativeGetComparedItemOriginal) ||
         !SetFunctionHook(native->compare, NativeCompareHook, &nativeCompareOriginal) ||
@@ -3728,7 +4032,8 @@ void Wh_ModBeforeUninit() {
     dialogApiActive = false;
     dialogKinds = 0;
     indicatorEnabled = false;
-    classicMenuEnabled = false;
+    StopClassicMenus();
+    StopDialogTracking();
     StopClassicDialogIndicators();
     { const std::scoped_lock lock(shellHooksMutex, dialogHookMutex); }
     if (explorerProcess) BeginStopNativeCommands();
