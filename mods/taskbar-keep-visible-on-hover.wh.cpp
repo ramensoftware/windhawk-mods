@@ -67,15 +67,33 @@ bool HookView(HMODULE module) {
 // Defer the legacy shell hide while the pointer is over the primary taskbar.
 // Timer 2 is the shell's own hide timer; rearming it lets the shell retry
 // after the pointer leaves without permanently pinning the taskbar open.
+HWND FindCurrentProcessTaskbar() {
+    HWND found = nullptr;
+    EnumWindows([](HWND window, LPARAM param) -> BOOL {
+        DWORD processId = 0;
+        WCHAR className[32];
+        if (GetWindowThreadProcessId(window, &processId) &&
+            processId == GetCurrentProcessId() &&
+            GetClassNameW(window, className, ARRAYSIZE(className)) &&
+            _wcsicmp(className, L"Shell_TrayWnd") == 0) {
+            *reinterpret_cast<HWND*>(param) = window;
+            return FALSE;
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&found));
+    return found;
+}
+
+constexpr UINT_PTR kTrayUITimerHide = 2;
 using HideTaskbar = void (WINAPI*)(void*);
 HideTaskbar originalHideTaskbar;
 void WINAPI HideTaskbarHook(void* self) {
-    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    HWND taskbar = FindCurrentProcessTaskbar();
     POINT point;
     RECT rect;
     if (taskbar && IsWindowVisible(taskbar) && GetCursorPos(&point) &&
         GetWindowRect(taskbar, &rect) && PtInRect(&rect, point)) {
-        SetTimer(taskbar, 2, 200, nullptr);
+        SetTimer(taskbar, kTrayUITimerHide, 200, nullptr);
         return;
     }
     originalHideTaskbar(self);
