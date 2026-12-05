@@ -2,9 +2,9 @@
 // @id              skyglass-live-weather
 // @name            Skyglass — Live Weather Taskbar
 // @name:ru-RU      Skyglass — живая погода на панели задач
-// @description     A living sky in your taskbar: real-time weather, sun and moon behind your icons, and a beautiful forecast panel
-// @description:ru-RU Живое небо в панели задач: погода в реальном времени, солнце и луна за значками и красивая панель прогноза
-// @version         1.0.1
+// @description     Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click
+// @description:ru-RU Панель задач превращается в небо за окном: день и ночь, дождь, снег и гроза, а по клику прогноз
+// @version         1.0.2
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
@@ -17,130 +17,75 @@
 /*
 # Skyglass — Live Weather Taskbar
 
-Your taskbar becomes a window to the real sky outside.
+Your taskbar becomes the sky outside your window. Dawn, day, sunset and stars, with real rain, snow and thunderstorms. Click the weather on the left to see the forecast.
+
+![A day on the taskbar](https://raw.githubusercontent.com/EvZem1/skyglass/main/images/timelapse.gif)
+
+![Thunderstorm, snow, fog, rainbow, northern lights](https://raw.githubusercontent.com/EvZem1/skyglass/main/images/effects.gif)
 
 ![Forecast panel](https://raw.githubusercontent.com/EvZem1/skyglass/main/images/panel.png)
 
-* **Weather capsule** on the taskbar: the sky as it is right now. The sun and
-  the moon move along their real arcs, the moon shows its real phase, clouds
-  drift, rain and snow fall. Temperature digits roll like a clock when they
-  change.
-* **Sky behind your icons**: the whole taskbar background follows the sky —
-  dawn pink, day blue, sunset orange, night with stars. Rain, snow, fog,
-  thunderstorms, hail, rainbows, auroras and meteor showers appear when they
-  really happen. Text and icons stay readable.
-* **Forecast panel** on click: feels-like, wind, humidity, pressure, UV,
-  visibility, sunrise and sunset, hourly and 7-day forecast with animated
-  icons. Keyboard: arrows, Page Up/Down, F5 to refresh, Esc to close.
-* **Right-click the capsule** to refresh the weather.
+## How to install
 
-![Effects on the taskbar: sunset, rain, snow, thunderstorm, aurora](https://raw.githubusercontent.com/EvZem1/skyglass/main/images/effects.png)
+1. Click **Install**.
+2. Let Skyglass know where you are: turn on Settings → Privacy & security → Location → "Let desktop apps access your location". Or type your city in the mod settings.
 
-## Setup tips
+Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the settings: the weather stays, the sky goes.
 
-* **Location.** "Automatic" uses the Windows location service. If it's off
-  (Settings → Privacy & security → Location → "Let desktop apps access your
-  location"), the capsule says "Set your city" — turn location on, or choose
-  "City" in the mod settings and type a city name.
-* **Capsule position.** The capsule sits at the left edge of the taskbar. If
-  that place is taken (left-aligned icons, the Widgets button, elements of
-  other mods), it moves to the free space next to the system tray. If there's
-  no free space at all, it hides instead of covering your icons. "Capsule
-  offset" sets the preferred distance from the left edge.
-* **Another taskbar theme.** The sky is drawn on top of the taskbar background,
-  so it replaces the look of background themes (for example, from Windows 11
-  Taskbar Styler). To keep your theme, turn off "Sky behind icons" — the
-  capsule stays, and its text color adapts to the background.
-* **Battery.** By default the animation runs at 60 fps on AC power and 30 fps
-  on battery. In Windows energy saver mode the sky behind the icons is hidden
-  and only the capsule stays animated. Nothing is drawn while a fullscreen app
-  covers the taskbar or the display is off.
+## Details
 
-## Compatibility
+* Windows 11, taskbar at the bottom. Tested on build 26300.
+* Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.
+* 60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.
+* English and Russian. Units follow your region.
 
-* **Windows 11** with the modern taskbar at the bottom of the screen, main
-  monitor. Developed and tested on Windows 11 build 26300.
-* **Does nothing** (safely) with a Windows 10 style taskbar (ExplorerPatcher,
-  StartAllBack, "Windows 10 taskbar on Windows 11") and with a vertical taskbar
-  (Vertical Taskbar mod). A taskbar at the top (Taskbar on top) isn't tested.
-* **Tested together with:** Windows 11 Taskbar Styler, Taskbar Clock
-  Customization, Taskbar System Info, Taskbar Dock Animation, Taskbar Volume
-  Control, Taskbar Button Click.
-* **Windows 11 Taskbar Styler themes.** Themes that hide the taskbar background
-  (many dock themes) hide the sky too — the mod notices this and keeps only the
-  capsule. With rounded or floating taskbar themes the sky stays rectangular;
-  turn off "Sky behind icons" if you don't like it.
-* **Windows over the taskbar.** Elements and child windows that other mods add
-  to the taskbar are taken into account. Separate floating windows (some
-  network or price meters) aren't — move the capsule with "Capsule offset".
-* **TranslucentTB, RoundedTB:** the sky is drawn on top of the translucent
-  effect and is cut along with a rounded taskbar.
-* **Taskbar Weather** (another mod) shows the weather as text; Skyglass draws a
-  sky. They can be used together; if both sit at the left edge, set "Capsule
-  offset".
-* No functions are hooked: the mod only reads the taskbar layout, so it doesn't
-  interfere with mods that hook the taskbar code.
+## Privacy
 
-## Location, privacy and network
+No accounts or keys. Your coordinates are rounded to about 5 km before they leave the computer.
 
-Coordinates are rounded to ~5 km (0.05°) before they leave your computer. No
-API keys, no accounts. While the mod is enabled it makes these requests:
+* [Open-Meteo](https://open-meteo.com): the forecast, every 10 minutes (rounded coordinates). In City mode also the city search (the city name).
+* [NOAA SWPC](https://www.swpc.noaa.gov): the aurora index, at most hourly. Sends nothing.
+* [BigDataCloud](https://www.bigdatacloud.com): the city name when your location changes (rounded coordinates). Only with "Show city name" on.
 
-* [Open-Meteo](https://open-meteo.com) forecast (CC BY 4.0): sends the rounded
-  coordinates. At start, every 10 minutes, after waking from sleep, on refresh
-  (right-click menu or F5 in the panel), on a settings change and when the
-  panel is opened with data older than 5 minutes; every 2 minutes while it
-  fails. Always on — it's the weather itself.
-* [NOAA SWPC](https://www.swpc.noaa.gov) geomagnetic Kp index (for auroras):
-  sends nothing, a plain download. At most once an hour, together with a
-  forecast request. Always on.
-* [Open-Meteo](https://open-meteo.com) city search: sends the text of the
-  "City" setting and the UI language. Only in "City" mode: at start, every 30
-  minutes, on refresh, a settings change or waking from sleep.
-* [BigDataCloud](https://www.bigdatacloud.com) city name: sends the rounded
-  coordinates and the UI language. Only in "Automatic" mode with "Show city
-  name" on, when the location changes. Turn off "Show city name" to stop it.
-
-In "Automatic" mode the mod asks the Windows location service for the position
-every 30 minutes, so Windows may show the location-in-use icon and list Windows
-Explorer under recent location activity. Use "City" mode to avoid it.
-
-The forecast is cached in the mod's storage folder so that the capsule shows
-something right after Explorer starts.
-## Languages and units
-
-English and Russian, chosen from your Windows language by default. Units
-(°C/°F, m/s · km/h · mph, mmHg · hPa · inHg) follow your region and can be
-changed in the settings.
+Windows may show its location icon while the mod checks where you are. City mode avoids that.
 
 ## Feedback
 
-Bug reports and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/skyglass/issues).
+Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/skyglass/issues)
 
 ---
 
-# Skyglass — живая погода на панели задач
+# Skyglass: живая погода на панели задач
 
-Панель задач становится окном в настоящее небо: капсула погоды, небо за
-значками (рассвет, день, закат, ночь со звёздами, дождь, снег, гроза, туман,
-радуга, сияние, метеоры) и панель прогноза по клику. Правый клик по капсуле —
-обновить погоду.
+Панель задач превращается в небо за вашим окном. Рассвет, день, закат и звёзды, а ещё настоящий дождь, снег и гроза. Клик по погоде слева открывает прогноз.
 
-* **Место.** «Автоматически» — геолокация Windows (Параметры →
-  Конфиденциальность и защита → Расположение → «Разрешить классическим
-  приложениям доступ к расположению»). Если она выключена, капсула пишет
-  «Укажите город» — включите геолокацию или выберите в настройках «Город».
-* **Капсула** стоит у левого края, а если место занято (значки слева, кнопка
-  виджетов, элементы других модов) — переезжает к области уведомлений. Места
-  нет вовсе — прячется, а не закрывает значки.
-* **Своя тема панели задач** (например, Windows 11 Taskbar Styler): небо
-  рисуется поверх фона. Чтобы оставить тему, выключите «Небо за значками».
-* **Батарея.** 60 к/с от сети, 30 от батареи; в режиме энергосбережения небо
-  за значками скрыто, анимируется только капсула. Под полноэкранными
-  приложениями и при выключенном экране ничего не рисуется.
+## Как установить
 
-Координаты округляются до ~5 км. Сервисы: Open-Meteo, NOAA SWPC, BigDataCloud.
-Ошибки и идеи: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/skyglass/issues).
+1. Нажмите **Установить**.
+2. Разрешите моду узнать, где вы: Параметры → Конфиденциальность и защита → Расположение → «Разрешить классическим приложениям доступ к расположению». Или впишите город в настройках мода.
+
+Хотите оставить свою тему панели задач? Выключите в настройках «Небо за значками»: погода останется, небо уйдёт.
+
+## Подробности
+
+* Windows 11, панель задач внизу. Проверено на сборке 26300.
+* Работает вместе с Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation и Taskbar Volume Control. С панелью в стиле Windows 10 и вертикальной панелью ничего не делает.
+* 60 кадров в секунду от сети, 30 от батареи. Под полноэкранными приложениями и при выключенном экране замирает.
+* Английский и русский. Единицы измерения по региону.
+
+## Приватность
+
+Аккаунты и ключи не нужны. Координаты округляются примерно до 5 км, прежде чем уйти с компьютера.
+
+* [Open-Meteo](https://open-meteo.com): прогноз раз в 10 минут (округлённые координаты). В режиме «Город» ещё поиск города (его название).
+* [NOAA SWPC](https://www.swpc.noaa.gov): индекс северного сияния, не чаще раза в час. Ничего не отправляет.
+* [BigDataCloud](https://www.bigdatacloud.com): название города, когда меняется место (округлённые координаты). Только если включено «Показывать название города».
+
+Пока мод узнаёт местоположение, Windows может показывать значок геолокации. В режиме «Город» его не будет.
+
+## Обратная связь
+
+Ошибки и идеи: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/skyglass/issues)
 */
 // ==/WindhawkModReadme==
 
