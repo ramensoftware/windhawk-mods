@@ -4,6 +4,7 @@
 // @description     Customize active/inactive window border colors independant of accent color
 // @version         1.0.0
 // @author          grable
+// @github          https://github.com/grable0
 // @include         *
 // @exclude         devenv.exe
 // @compilerOptions -ldwmapi -luser32 -Os
