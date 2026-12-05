@@ -9,7 +9,7 @@
 // @github          https://github.com/TheRealAlperN
 // @license         GPL-3.0
 // @include         windhawk.exe
-// @compilerOptions -lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -ladvapi32 -lruntimeobject -lshcore -lwinhttp -ldwmapi -lwinmm -luxtheme
+// @compilerOptions -lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -ladvapi32 -lruntimeobject -lshcore -lwinhttp -ldwmapi -lwinmm -luxtheme -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -302,6 +302,7 @@ released under **GPL-3.0** as well.
 #include <windhawk_utils.h>
 
 #include <shellapi.h>
+#include <commctrl.h>
 #include <shellscalingapi.h>
 #include <dwmapi.h>
 #include <mmsystem.h>
@@ -3915,7 +3916,7 @@ constexpr double kIslCloseSec = 0.240;
 HWND g_islHwnd = nullptr;
 HWND g_islEditHost = nullptr;
 HWND g_islEdit = nullptr;
-WNDPROC g_editOrigProc = nullptr;
+bool g_editSubclassed = false;  // the island's EDIT is subclassed with SetWindowSubclass
 HFONT g_islEditFont = nullptr;
 HBRUSH g_islEditBrush = nullptr;
 HBITMAP g_islCaretBmp = nullptr;
@@ -4954,8 +4955,12 @@ void UpdateIslandTick() {
     SyncAnimTimers();
 }
 
-LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
     switch (msg) {
+        case WM_NCDESTROY:
+            RemoveWindowSubclass(hwnd, EditSubclassProc, 1);
+            g_editSubclassed = false;
+            break;
         case WM_KEYDOWN:
             if (wp == VK_ESCAPE) {
                 if (g_islEditNoteId != 0) CancelEditingNote();
@@ -4988,18 +4993,18 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             break;
         }
         case WM_SETFOCUS: {
-            LRESULT r = CallWindowProcW(g_editOrigProc, hwnd, msg, wp, lp);
+            LRESULT r = DefSubclassProc(hwnd, msg, wp, lp);
             ApplyYellowCaret(hwnd);
             if (g_islHwnd) RenderIsland();
             return r;
         }
         case WM_KILLFOCUS: {
-            LRESULT r = CallWindowProcW(g_editOrigProc, hwnd, msg, wp, lp);
+            LRESULT r = DefSubclassProc(hwnd, msg, wp, lp);
             if (g_islHwnd) RenderIsland();
             return r;
         }
         case WM_PAINT: {
-            LRESULT res = CallWindowProcW(g_editOrigProc, hwnd, msg, wp, lp);
+            LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
             if (GetWindowTextLengthW(hwnd) == 0) {
                 HideCaret(hwnd);
                 HDC hdc = GetDC(hwnd);
@@ -5020,7 +5025,7 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return res;
         }
     }
-    return CallWindowProcW(g_editOrigProc, hwnd, msg, wp, lp);
+    return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
 LRESULT CALLBACK EditHostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -5231,9 +5236,9 @@ LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DESTROY:
             KillTimer(hwnd, 1);
             g_islTimer1Ms = 0;
-            if (g_islEdit && g_editOrigProc)
-                SetWindowLongPtrW(g_islEdit, GWLP_WNDPROC, (LONG_PTR)g_editOrigProc);
-            g_editOrigProc = nullptr;
+            if (g_islEdit && g_editSubclassed)
+                RemoveWindowSubclass(g_islEdit, EditSubclassProc, 1);
+            g_editSubclassed = false;
             g_islEdit = nullptr;
             if (g_islEditHost) {
                 HWND eh = g_islEditHost;
@@ -5506,8 +5511,7 @@ void OpenIsland(int cellIdx, int64_t focusNoteId) {
                                     (HINSTANCE)&__ImageBase, nullptr);
         if (g_islEdit) {
             SendMessageW(g_islEdit, WM_SETFONT, (WPARAM)g_islEditFont, FALSE);
-            g_editOrigProc = (WNDPROC)SetWindowLongPtrW(g_islEdit, GWLP_WNDPROC,
-                                                        (LONG_PTR)EditSubclassProc);
+            g_editSubclassed = SetWindowSubclass(g_islEdit, EditSubclassProc, 1, 0) != FALSE;
         }
     }
 
