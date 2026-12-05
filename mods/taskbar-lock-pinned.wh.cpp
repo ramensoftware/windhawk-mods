@@ -103,7 +103,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-		// hooks for taskbar.dll
+		// taskbar.dll
     WindhawkUtils::SYMBOL_HOOK taskbar_hooks[] = {
         {
             {
