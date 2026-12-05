@@ -2,12 +2,255 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-05T10:03:08.000Z</updated>
+    <updated>2026-12-05T11:04:45.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[AltTabs - Browser Tab Switcher HUD 1.3.0]]></title>
+        <id>https://windhawk.net/mods/alttabs#7c66b32b47ddfc425bbcdce668c3ec361e4db467</id>
+        <link href="https://windhawk.net/mods/alttabs"/>
+        <updated>2026-12-05T11:04:45.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Each tab in the list shows its site's favicon next to the title.</li>
+<li>On a dark tab strip, the icon is drawn without the tab's background color. On a light one, it keeps the background so dark icons stay visible.</li>
+<li>Tabs scrolled out of the tab strip, tabs of a minimized window, and a narrow current tab (which shows its close button instead) are listed without an icon.</li>
+<li>When the browser adds a tab's memory use to its name (e.g. &quot;Facebook - Memory usage - 496 MB&quot;), it's removed from the title and site label.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dszae</name>
+            <uri>https://github.com/Dszae</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Touchpad Relaxed Hand Tracking 1.2.2]]></title>
+        <id>https://windhawk.net/mods/touchpad-relaxed-hand-tracking#4ca6947f934114c776aaad878dfdf4e1812d0c3d</id>
+        <link href="https://windhawk.net/mods/touchpad-relaxed-hand-tracking"/>
+        <updated>2026-12-05T11:04:40.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Improved scroll &quot;locking&quot;:</strong> after starting a scroll with 2-finger tap-slide and not lifting all fingers/thumb from the pad, 2-finger slides stay reserved for scrolling. Other tap/slides will operate normally.</li>
+<li>Fix 1 resting + 1 clicking finger inconsistencies against windows trying to take control.</li>
+<li>Improved stability by temporarily inhibiting the affected point when near the edge fingers cause the pad's firmware to introduce some noise/shaking to another active point.</li>
+</ul>
+]]></content>
+        <author>
+            <name>3DDinosaur</name>
+            <uri>https://github.com/3DDinosaur</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Fast Wallpaper Switcher 1.1.0]]></title>
+        <id>https://windhawk.net/mods/fast-wallpaper-switcher#527b800187f2676a6f67abd87d83e3226ea5ae09</id>
+        <link href="https://windhawk.net/mods/fast-wallpaper-switcher"/>
+        <updated>2026-12-05T11:04:34.000Z</updated>
+        <content type="html"><![CDATA[<h1>Fast Wallpaper Switcher</h1>
+<p>A fast, good-looking wallpaper picker for Windows. Press a hotkey, browse your
+wallpapers in a carousel, and switch with an animated transition: Ink, Burn,
+Freeze, Dust, Glitch, Hyperspace and more.</p>
+<blockquote>
+<p>⭐ <strong>Like it? Star the project on GitHub:</strong>
+<strong>https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets</strong>
+Screenshots, sample wallpapers, subject cutouts, and companion mods
+(Audio Visualizer + Lyrics, Desktop Clock) are all there. Found a bug or have
+an idea? Open an issue or a pull request, and share your setups!</p>
+</blockquote>
+<p><img src="https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/Picker1.png" alt="Fast Wallpaper Switcher">
+<img src="https://raw.githubusercontent.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets/main/picker2.png" alt="Picker styles"></p>
+<h2>✨ Features</h2>
+<ul>
+<li><strong>12 picker styles</strong>, from a classic carousel to full-screen layouts
+(Hexagons, Spiral, Fisheye grid, Tunnel)</li>
+<li><strong>12 animated transitions</strong>: Fade, Circle, Slide, Zoom, Ink, Slash, Whip,
+Glitch, Hyperspace, Burn, Freeze, Dust</li>
+<li><strong>Subject cutouts</strong> for Ink and Dust, remembered per wallpaper</li>
+<li><strong>Hotkeys</strong> for next / previous / random without opening the picker</li>
+<li><strong>Scriptable</strong>: trigger everything from other tools via named events</li>
+<li>Works with the <strong>Desktop Clock</strong> mod from the same repo, which switches
+layout at exactly the right moment so it never flashes the old one</li>
+</ul>
+<h2>🚀 Quick start</h2>
+<ol>
+<li>Install and enable the mod.</li>
+<li>Press <code>Ctrl+Alt+Shift+W</code>.</li>
+<li>The first time, choose the folder that contains your wallpapers.</li>
+<li>Browse, press <code>Enter</code>, and enjoy the transition.</li>
+</ol>
+<p><strong>Tip:</strong> for the cleanest result, turn off Windows' own wallpaper fade.
+Press <code>Win+R</code>, run <code>SystemPropertiesPerformance.exe</code>, choose <strong>Custom</strong>, and
+uncheck <strong>Animate controls and elements inside windows</strong>.</p>
+<h2>⌨️ The picker</h2>
+<p>A strip of your wallpapers appears in the middle of the screen. The one in the
+center is big: that's the preview.</p>
+<table>
+<thead>
+<tr>
+<th>Key / mouse</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Left / Right (or A / D), wheel</td>
+<td>browse</td>
+</tr>
+<tr>
+<td>Up / Down (Hexagons, Fisheye)</td>
+<td>move a row up / down</td>
+</tr>
+<tr>
+<td>Home / End, PageUp / PageDown</td>
+<td>first / last, 5 back / forward</td>
+</tr>
+<tr>
+<td>Enter / Space, click the middle</td>
+<td>set it (with the transition)</td>
+</tr>
+<tr>
+<td>Click a side picture</td>
+<td>bring it to the middle</td>
+</tr>
+<tr>
+<td>T</td>
+<td>change the transition</td>
+</tr>
+<tr>
+<td>S</td>
+<td>change the picker style (normal)</td>
+</tr>
+<tr>
+<td>H</td>
+<td>full-screen styles (Hexagons, Spiral,</td>
+</tr>
+<tr>
+<td></td>
+<td>Fisheye grid, Tunnel)</td>
+</tr>
+<tr>
+<td>U</td>
+<td>choose a subject cutout (Ink / Dust)</td>
+</tr>
+<tr>
+<td>F</td>
+<td>choose another folder</td>
+</tr>
+<tr>
+<td>Esc, click anywhere else</td>
+<td>close</td>
+</tr>
+</tbody>
+</table>
+<p>Extra controls in the full-screen styles:</p>
+<ul>
+<li><strong>Hexagons:</strong> the mouse hover selects, click sets.</li>
+<li><strong>Fisheye:</strong> the wheel or drag scrolls rows.</li>
+<li><strong>Tunnel:</strong> arrows or wheel fly forward / back, click a frame to pick it.</li>
+</ul>
+<h2>🌌 Ink and Dust: subject cutouts</h2>
+<p>These two transitions can wrap around the main subject of your wallpaper, such
+as a character or a mountain, using a <strong>PNG cutout</strong> (transparent background,
+<strong>same size as the wallpaper</strong>).</p>
+<ol>
+<li>Select the wallpaper in the picker and press <code>T</code> until Ink or Dust is chosen.</li>
+<li>Press <code>U</code> and pick the cutout PNG. It's remembered <strong>per wallpaper</strong>.</li>
+<li>Press <code>Delete</code> in the picker to forget the cutout. <code>Cancel</code> in the dialog falls back to the
+no-cutout version.</li>
+</ol>
+<p>Without a cutout, Ink uses ink drops and Dust uses a wind wave.
+<code>Enter</code> never asks anything: it uses the cutout saved for that wallpaper.</p>
+<p>Ready-made cutouts for the sample wallpapers are in the <code>cutout/</code> folder of the
+GitHub repo.</p>
+<h2>🎲 Hotkeys</h2>
+<p>Next / previous / random wallpaper without opening the picker. They are editable
+in the settings, and an empty field means off. If one doesn't work, another
+program (komorebi's whkd, for example) is already using it. Check the mod's log.</p>
+<h2>🔌 Triggering it from other tools</h2>
+<p>The mod creates named events. Setting one runs the action, so it works with
+status bars, scripts, Stream Deck, task scheduler and so on.</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Local\FastWallpaper.Picker</code></td>
+<td>open picker</td>
+</tr>
+<tr>
+<td><code>Local\FastWallpaper.Next</code></td>
+<td>next picture</td>
+</tr>
+<tr>
+<td><code>Local\FastWallpaper.Prev</code></td>
+<td>previous</td>
+</tr>
+<tr>
+<td><code>Local\FastWallpaper.Random</code></td>
+<td>random</td>
+</tr>
+</tbody>
+</table>
+<p>PowerShell one-liner:</p>
+<pre><code>powershell -NoProfile -WindowStyle Hidden -Command &quot;[Threading.EventWaitHandle]::OpenExisting('Local\FastWallpaper.Picker').Set()&quot;
+</code></pre>
+<h2>Good to know</h2>
+<ul>
+<li><strong>It changes your Windows wallpaper setting.</strong> Choosing a wallpaper sets it
+through Windows itself, the same as Settings &gt; Personalization &gt; Background.
+Windows saves it in your profile, so the last wallpaper stays after you
+disable or remove the mod. It also replaces a Slideshow or Windows Spotlight
+background. The mod writes nothing else outside Windhawk's own storage.</li>
+<li><strong>It runs in its own process.</strong> The mod runs in a separate Windhawk process,
+not inside Explorer, so a problem in it can't take the taskbar down.</li>
+<li><strong>The heavy transitions use memory.</strong> Each one builds full-screen pictures,
+which can take a few hundred MB at 4K, more with &quot;All monitors&quot;. On a
+low-memory PC, use Fade, Circle, Slide or Zoom.</li>
+<li><strong>Why a separate mod?</strong> Simple Wallpaper Switcher is a light picker with
+simple transitions. This mod is a much larger engine: 12 picker layouts,
+8 pixel-based transitions (Ink, Slash, Whip, Glitch, Hyperspace, Burn,
+Freeze, Dust), per-wallpaper subject cutouts, hotkeys and named events for
+next / previous / random, and cooperation with the Desktop Clock and Audio
+Visualizer mods. Folding all of that into a small mod would change its
+scope, so it is kept separate.</li>
+<li><strong>License.</strong> GPL-3.0, because part of the code comes from the Mac Island &amp;
+Dock mod.</li>
+</ul>
+<h2>🧩 Part of a bigger setup</h2>
+<p>This mod is part of <strong>windhawk-wallpaper-adaptive-widgets</strong>, a desktop that
+changes with your wallpaper:</p>
+<ul>
+<li>🎵 <strong>Audio Visualizer + Lyrics</strong>: remembers its layout per wallpaper</li>
+<li>🕒 <strong>Desktop Clock</strong>: its style and position change per wallpaper</li>
+<li>🖼️ <strong>Sample wallpapers and cutouts</strong> for the &quot;behind the subject&quot; 3D effect</li>
+</ul>
+<p>👉 <strong>https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets</strong></p>
+<h2>🤝 Support and contributing</h2>
+<ul>
+<li>🐛 Bug or feature request? Open an issue on GitHub.</li>
+<li>🔧 Want to add a transition or picker style? Pull requests are welcome.</li>
+<li>🖼️ Made a nice wallpaper + cutout combo? Share it in the repo.</li>
+<li>⭐ A star on GitHub helps other people find the project.</li>
+</ul>
+<h2>🙏 Credits</h2>
+<ul>
+<li>Built on top of the <strong>Mac Island &amp; Dock</strong> Windhawk mod</li>
+<li><strong>Ink transition</strong> inspired by <a href="https://github.com/diegoMalagrida/pocket-dots">pocket-dots</a>
+by diegoMalagrida</li>
+<li>Many ideas inspired by <a href="https://github.com/liixini/skwd-wall">skwd-wall</a>
+by liixini</li>
+<li>Made by <strong>sarthakaksh</strong></li>
+</ul>
+]]></content>
+        <author>
+            <name>sarthakaksh</name>
+            <uri>https://github.com/sarthakaksh</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Wheel Context Menu 0.2]]></title>
         <id>https://windhawk.net/mods/wheel-context-menu#a22a9af5c28cc19a2e4ea7a9094ee87abb7aa2be</id>
@@ -516,213 +759,6 @@ không viền nếu thiếu WebView2 Runtime hoặc <code>WebView2Loader.dll</co
         <author>
             <name>caotu2005</name>
             <uri>https://github.com/caotu2005</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.1.0]]></title>
-        <id>https://windhawk.net/mods/chrome-acrylic-titlebar#0bf55da7fc46e7f20083419f0cb4e763e2768216</id>
-        <link href="https://windhawk.net/mods/chrome-acrylic-titlebar"/>
-        <updated>2026-12-04T08:02:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Get the locations of the parts of Chrome the mod changes from a small author-hosted symbol cache on GitHub (a few KB per Chrome build) instead of downloading Chrome's debug symbols (about 1.1 GB to download, 6 GB on disk). The effect now applies on the first Chrome start.</li>
-<li>Replace the &quot;Download symbols from Google&quot; setting with &quot;Use the online symbol cache&quot;. It keeps the on/off choice made in version 1.0.</li>
-<li>The cache covers Chrome Stable and Beta. For Extended Stable, Dev, Canary and some Stable builds that Google gives only to part of its users, turn on the new &quot;Download symbols from Google as a fallback&quot; setting (off by default) to download Chrome's debug symbols as before; otherwise Chrome works as usual, without the effect.</li>
-<li>Check that every address from the cache is in chrome.dll's code before hooking.</li>
-</ul>
-]]></content>
-        <author>
-            <name>shiinamachi</name>
-            <uri>https://github.com/kentakang</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Calendar 1.0]]></title>
-        <id>https://windhawk.net/mods/desktop-calendar#c1e163176c0e82032724c5148193deaace099929</id>
-        <link href="https://windhawk.net/mods/desktop-calendar"/>
-        <updated>2026-12-04T08:02:13.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop Calendar</h1>
-<p>A desktop calendar for Windows 11 with read-only iCalendar subscriptions.
-It runs in its own Windhawk tool process. English is the fallback language;
-Spanish Windows UI languages use Spanish controls. Month and weekday names
-follow the user's regional settings.</p>
-<p>Add HTTPS or webcal subscriptions in Settings. Google Calendar provides a
-secret iCal address; iCloud provides a Public Calendar link. Anyone with a
-public iCloud link can read its events. Keep private calendar links secret.</p>
-<p>Switch between Compact, Month, Week, Day and Year using the tabs. Select a
-date to see its agenda, use the wheel to scroll events, and drag the title
-to move the panel. Settings control the initial view, dimensions, opacity,
-colors and the header. Today's weather, date and local time share one row,
-from left to right. Clock, date and weather sizes are independent and fitted to
-the available space, with extra panel height reserved for the calendar.
-Date format is editable: <code>dddd, d MMMM yyyy</code>, <code>dd/MM/yyyy</code>, or for Spanish
-<code>dddd, d 'de' MMMM 'de' yyyy</code>. Quote literal text with single quotes. Month and
-weekday names follow Windows regional settings. The viewed period stays on a
-separate line; navigation never changes today's header date or weather.
-Clock color and Date color each accept <code>auto</code> or <code>#RRGGBB</code>, independently of
-the weather. Automatic colors follow the theme accent and text respectively;
-custom colors adapt their contrast without overwriting the saved values.
-Short date formats leave more room in narrow panels; long text uses an ellipsis.
-Choose one of twelve saved themes: Original, Original light, Google Calendar
-light/dark, Apple Calendar light/dark, Acrylic (simulated glass), Floating Dock,
-Classic XP, Rosé Pine or Outlook light/dark. Original keeps its layout and
-custom colors. All five views and saved customization are preserved.
-Google places Today/arrows left of the period title, above a pill-tab strip;
-its agenda has a time rail. Apple places a segmented selector above the title,
-with date navigation to its right, circular selections and grouped event rows.
-Acrylic separates a centered title, floating controls and layered surfaces.
-It simulates tinted glass in GDI and does not apply native background blur.
-Dock uses centered navigation, a floating view strip, date tiles and event cards.
-Classic XP uses Tahoma, a blue title bar, framed buttons, raised tabs and a
-ruled agenda. Rosé Pine uses Consolas, an asymmetric title, accent rail and
-two-column event rows. Outlook uses a view ribbon, Today/arrows left of the
-title, calendar grids and meeting cards with their own time column.
-Light/dark variants share their family's geometry. These are visual adaptations,
-not exact replicas or account integrations. The top weather/date/clock row
-and its independent sizes and colors remain available in every theme.
-Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
-control stays available and the state is remembered after restarting.</p>
-<p>Compact view shows colored event dots; Month view shows event labels.
-Both use +N for events that do not fit. The refresh icon rotates during a
-refresh. Failed downloads retain the last valid data in memory for that source.
-Import issues and download failures are logged in Windhawk.</p>
-<p>In Weather, enter valid latitude and longitude (decimal degrees with a dot).
-Choose a place name, metric/imperial units, update interval, font, size and color.
-<code>auto</code> follows the calendar theme; <code>#RRGGBB</code> is adapted for readable contrast.
-Hover for feels-like temperature, today's high/low, humidity, wind and reading
-age; click to refresh when unlocked. Failed weather requests keep the last valid
-reading in memory for those coordinates and units. An asterisk marks failure or
-data older than 30 minutes or twice the interval, whichever is longer.
-Weather data: <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
-<p>In Holidays, enter a five-digit Spanish INE municipality code (not a postal
-code), or an alternative holiday iCalendar URL. Published holidays and Sundays
-are highlighted. Municipal data comes from <a href="https://festivos.io/api">festivos.io</a>
-under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
-<h2>Network access</h2>
-<p>Network access is off by default: all calendar URLs, the alternative holiday
-URL, municipality code and weather coordinates are empty. When configured, the widget sends
-HTTPS GET requests to each calendar URL and the alternative holiday URL.
-Otherwise, a valid municipality code enables three requests per refresh to
-<code>https://festivos.io/v1/&lt;year&gt;/municipio/&lt;INE-code&gt;.ics</code>, for the previous,
-current and next year. The year and municipality code are sent to festivos.io,
-revealing the approximate location. Calendar requests include the URL path
-and query, including any private access token. Requests happen on load, after
-settings changes, on manual refresh and every 15 minutes by default (minimum 5).
-WinHTTP uses automatic proxy detection, disables cookies and authentication,
-and identifies itself as <code>desktop-calendar/1.0</code>. Each response is limited to
-8 MiB of iCalendar text, parsed for display and never executed.</p>
-<p>Enabled weather with two valid coordinates sends HTTPS GET requests to
-<code>https://api.open-meteo.com/v1/forecast</code>, with coordinates rounded to three
-decimals, selected units and requested weather variables. Open-Meteo also sees
-the connection's IP address. Place names and calendar data are not sent to it.
-Weather uses the same WinHTTP policy above, with a 64 KiB JSON response limit.
-It refreshes on load, settings changes, every 10 minutes by default (5–60),
-after one minute on failure, on weather/refresh clicks, resume, time changes
-and local date changes. Results for changed coordinates or units are discarded.
-To stop all subsequent requests, clear subscription URLs and the municipality
-code, and clear either weather coordinate or disable weather.</p>
-<p>See the <a href="https://github.com/SharkIT-sys/calendar_desktop#readme">project README</a>
-for supported recurrence rules, exception handling and import limits.
-The mod's code uses the <a href="https://github.com/SharkIT-sys/calendar_desktop/blob/main/LICENSE">MIT license</a>.</p>
-<h2>Screenshots</h2>
-<p>The previews below show the Spanish interface rendered from the current source,
-with fixed demonstration events, date/time and synthetic weather. They do not
-show verified live weather or private subscriptions. Reproduce the full gallery
-with <code>tests/render-gallery.ps1</code> in the project repository. Previews are 260 px
-wide (640 px for the theme gallery); click an image for its full-size capture.</p>
-<h3>Compact view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-compacta.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-compacta.png" alt="Compact view"></a></p>
-<h3>Month view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-mes.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-mes.png" alt="Month view"></a></p>
-<h3>Week view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-semana.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-semana.png" alt="Week view"></a></p>
-<h3>Day view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-dia.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-dia.png" alt="Day view"></a></p>
-<h3>Year view</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/themes/original/vista-ano.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/vista-ano.png" alt="Year view"></a></p>
-<h3>Twelve themes</h3>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/galeria-temas.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/galeria-temas.png" alt="All twelve themes"></a></p>
-<p><a href="https://github.com/SharkIT-sys/calendar_desktop/tree/main/docs/images/themes">All 60 theme/view previews</a>.
-Theme is the first option in Settings. Each preview opens its full-size capture.</p>
-<h3>Weather details and custom header</h3>
-<p>Synthetic weather readings in the hover card, followed by independent clock/date
-colors and sizes, both drawn by the actual widget renderer.</p>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/detalle-tiempo.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/detalle-tiempo.png" alt="Weather details"></a></p>
-<p><a href="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/full-size/cabecera-personalizada.png"><img src="https://raw.githubusercontent.com/SharkIT-sys/calendar_desktop/main/docs/images/cabecera-personalizada.png" alt="Custom header"></a></p>
-<h2>Español</h2>
-<p>Añade tus suscripciones HTTPS o webcal en Configuración. Cambia de vista con
-las pestañas Compacta, Mes, Semana, Día y Año. Pulsa una fecha para consultar
-su agenda y arrastra el título para mover el panel. Bloqueo impide los cambios
-con clics, rueda o arrastre y permite desbloquearlo con el mismo selector.
-Los meses y días siguen la configuración regional de Windows.
-Tema ofrece doce opciones: Original, Original claro, Google Calendar claro/oscuro,
-Apple Calendar claro/oscuro, Acrylic (cristal simulado), Dock flotante, Clásico XP,
-Rosé Pine y Outlook claro/oscuro. Original conserva su distribución y colores;
-se mantienen las cinco vistas y los ajustes guardados en todas las familias.
-Google coloca Hoy/flechas a la izquierda del título, sobre las pestañas, y usa
-agenda con columna horaria. Apple sitúa el selector segmentado sobre el título,
-con navegación a su derecha, fechas circulares y eventos agrupados.
-Acrylic separa título centrado, controles flotantes y superficies por capas:
-simula cristal mediante GDI, sin desenfoque nativo. Dock usa navegación centrada,
-selector flotante, fechas en teselas y eventos en tarjetas. Clásico XP combina
-Tahoma, barra azul, botones enmarcados, pestañas con relieve y agenda con líneas.
-Rosé Pine usa Consolas, título asimétrico, guía de acento y agenda en dos columnas.
-Outlook coloca la cinta de vistas sobre Hoy/flechas y el título, con cuadrícula
-y tarjetas de reuniones con columna horaria. Las variantes clara/oscura comparten
-la distribución de su familia. Son adaptaciones visuales, no réplicas exactas
-ni conexiones nuevas de cuentas.
-El tiempo de hoy, la fecha y la hora comparten la misma fila, de izquierda a derecha.
-Hora, fecha y tiempo tienen tamaños independientes; el panel reserva espacio
-para evitar solapamientos y conservar el estilo de los temas.
-Color de la hora y Color de la fecha admiten <code>auto</code> o <code>#RRGGBB</code>, por separado.
-En automático siguen el acento y el texto del tema, respectivamente. Los colores
-personalizados adaptan su contraste sin sobrescribir el valor guardado.
-Formato de la fecha permite elegir su contenido y orden, por ejemplo
-<code>dddd, d 'de' MMMM 'de' yyyy</code>, <code>dd/MM/yyyy</code> o <code>'Hoy: 'dddd d</code>.
-El periodo consultado se muestra aparte, sin cambiar la fecha actual.
-En Tiempo meteorológico configura las coordenadas, unidades, intervalo,
-fuente, tamaño y color (<code>auto</code> o <code>#RRGGBB</code>, con contraste adaptado al tema).
-Pasa el ratón para ver los detalles; pulsa para actualizar si está desbloqueado.
-Un asterisco avisa de fallo o datos antiguos; se conserva la última lectura
-válida en memoria para esas coordenadas y unidades.</p>
-<h3>Acceso a la red</h3>
-<p>Desactivado por defecto, incluidas las coordenadas meteorológicas vacías.
-Al configurar suscripciones, se envían peticiones
-HTTPS a sus enlaces, incluidos los tokens privados que contengan. Un código
-INE válido sin enlace alternativo genera tres peticiones a festivos.io por
-actualización: año anterior, actual y siguiente. El código y el año se envían
-a ese servicio y revelan la ubicación aproximada. Se consulta al cargar,
-guardar ajustes, pulsar actualizar y cada 15 minutos por defecto (mínimo 5).
-Se usa detección automática de proxy, sin cookies ni autenticación, con el
-agente <code>desktop-calendar/1.0</code>. Cada respuesta admite hasta 8 MiB de texto
-iCalendar, que solo se analiza para mostrarlo y nunca se ejecuta.
-Con el tiempo activado y ambas coordenadas válidas se consulta por HTTPS
-<code>api.open-meteo.com/v1/forecast</code>. Se envían las coordenadas redondeadas a tres
-decimales, unidades y variables solicitadas; el servicio también recibe la IP.
-El nombre del lugar y los calendarios no se envían a Open-Meteo.
-La consulta es independiente: al cargar, guardar ajustes, cada 10 minutos por
-defecto (5–60), al minuto si falla, al pulsar el tiempo o actualizar, al reanudar
-el equipo y al cambiar la hora o el día local. Respuestas JSON de hasta 64 KiB,
-con la misma política WinHTTP anterior. Datos de Open-Meteo bajo CC BY 4.0.
-Vacía los enlaces y el código municipal, y desactiva el tiempo o vacía una de
-sus coordenadas para detener todas las consultas posteriores.</p>
-]]></content>
-        <author>
-            <name>SharkIT-sys</name>
-            <uri>https://github.com/SharkIT-sys</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smooth Scroll for Win32 1.0.5]]></title>
-        <id>https://windhawk.net/mods/smooth-scroll-win32#0d54cccb08a7a52f4b2758f270dba59ddd3ea3d4</id>
-        <link href="https://windhawk.net/mods/smooth-scroll-win32"/>
-        <updated>2026-12-04T07:00:23.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix a flicker at the end of scrolling in lists drawn with line-by-line pixel scrolling, such as long combo box drop-downs: the last frame is now shown at once instead of the list being erased and redrawn, which showed it empty for a moment, especially with transparent or acrylic backgrounds from other mods.</li>
-</ul>
-]]></content>
-        <author>
-            <name>crazyboyybs</name>
-            <uri>https://github.com/crazyboyybs</uri>
         </author>
     </entry>
 </feed>

@@ -827,36 +827,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7e544b5d4376e5399773ccdc117ddf7265a485fe/mods/explorer-view-memory.wh.cpp"
       }
     },
-    "fast-wallpaper-switcher": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1795856026879,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795964762295,
-        "users": 2
-      },
-      "metadata": {
-        "author": "sarthakaksh",
-        "compilerOptions": "-ld2d1 -ldwrite -lwindowscodecs -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -luuid -loleaut32 -lmfplat -lmfreadwrite -lmfuuid",
-        "description": "Browse your wallpapers in an animated carousel and switch with 12 stunning transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.",
-        "github": "https://github.com/sarthakaksh",
-        "homepage": "https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "Fast Wallpaper Switcher",
-        "version": "1.1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8055",
-      "source": {
-        "sha256": "2b5ebef75668c8ba89f237e5c3897c8f282edfb54c20275c8f6868777e0c0984",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2fd5e45b708558da3c131c8de2d123c367720241/mods/fast-wallpaper-switcher.wh.cpp"
-      }
-    },
     "file-dialog-explorer-folders": {
       "details": {
         "defaultSorting": 50,

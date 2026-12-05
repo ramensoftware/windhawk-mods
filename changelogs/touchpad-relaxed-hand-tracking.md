@@ -1,3 +1,9 @@
+## 1.2.2 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4ca6947f934114c776aaad878dfdf4e1812d0c3d/mods/touchpad-relaxed-hand-tracking.wh.cpp))
+
+* **Improved scroll "locking":** after starting a scroll with 2-finger tap-slide and not lifting all fingers/thumb from the pad, 2-finger slides stay reserved for scrolling. Other tap/slides will operate normally.  
+* Fix 1 resting + 1 clicking finger inconsistencies against windows trying to take control.
+* Improved stability by temporarily inhibiting the affected point when near the edge fingers cause the pad's firmware to introduce some noise/shaking to another active point.
+
 ## 1.2.1 ([Nov 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/579149e78863cacf0bd0d4922d9beac306d8507c/mods/touchpad-relaxed-hand-tracking.wh.cpp))
 
 * **Steadier speed multiplier (improved "flicks"):** the higher multiplier no longer drops at the start and end of each movement, when fingers don't move in unison (most noticeable with five fingers down). The lower multiplier now only takes over after a confirmed movement with fewer fingers.    

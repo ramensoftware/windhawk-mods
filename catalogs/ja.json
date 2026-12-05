@@ -773,7 +773,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795676547000,
+        "updated": 1796468685000,
         "users": 38
       },
       "metadata": {
@@ -786,7 +786,7 @@
           "windhawk.exe"
         ],
         "name": "AltTabs - Browser Tab Switcher HUD",
-        "version": "1.2.0"
+        "version": "1.3.0"
       }
     },
     "always-allow-ctrl-shift-enter": {
@@ -9184,6 +9184,32 @@
         "license": "MIT",
         "name": "Fast Backspace",
         "version": "1.0"
+      }
+    },
+    "fast-wallpaper-switcher": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796468674000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796468674000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "sarthakaksh",
+        "compilerOptions": "-ld2d1 -ldwrite -lwindowscodecs -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -luuid -loleaut32 -lmfplat -lmfreadwrite -lmfuuid",
+        "description": "Browse your wallpapers in an animated carousel and switch with 12 stunning transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.",
+        "github": "https://github.com/sarthakaksh",
+        "homepage": "https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Fast Wallpaper Switcher",
+        "version": "1.1.0"
       }
     },
     "faster-virtual-desktop-switching": {
@@ -22757,7 +22783,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795586558000,
+        "updated": 1796468680000,
         "users": 38
       },
       "metadata": {
@@ -22772,7 +22798,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Touchpad Relaxed Hand Tracking",
-        "version": "1.2.1"
+        "version": "1.2.2"
       }
     },
     "touhou-kbd-binds": {
