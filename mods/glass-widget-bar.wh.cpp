@@ -92,6 +92,10 @@ anywhere.
 **Removing the mod deletes its storage folder, including your notes.** Copy the
 notes file somewhere else first if you want to keep them.
 
+If a save fails, the editor shows a message and keeps the draft while the mod
+is running, including when the popup closes automatically. The editor holds
+up to 500 saved notes. An unsuccessful Undo remains available to retry.
+
 ## Languages
 Labels, day names and month names follow your **Windows display language**
 automatically. You can also pick a language in the settings.
@@ -3604,8 +3608,8 @@ bool DeleteNoteById(int64_t id, Note& outDeleted, size_t& outIdx) {
     return saved && found;
 }
 
-void RestoreNote(const Note& note, size_t origIdx) {
-    MutateNotesAndSave([&]() {
+bool RestoreNote(const Note& note, size_t origIdx) {
+    return MutateNotesAndSave([&]() {
         if (FindNoteById(note.id) >= 0) return;
         size_t pos = (std::min)(origIdx, g_notes.size());
         Note copy = note;
@@ -4168,6 +4172,29 @@ bool g_islMenuOpen = false;
 bool g_islTracking = false;
 bool g_islEditWasEmpty = true;
 int64_t g_islEditNoteId = 0;  // 0 = creating new note, >0 = editing existing note in place
+enum class IslandSaveError { None, Write, Full };
+IslandSaveError g_islSaveError = IslandSaveError::None;
+
+// Same order as kLangs.
+const wchar_t* const kNoteSaveFailed[] = {
+    L"Couldn’t save", L"Kaydedilemedi", L"Speichern fehlgeschlagen",
+    L"Échec de l’enregistrement", L"No se pudo guardar", L"Salvataggio non riuscito",
+    L"Não foi possível salvar", L"Opslaan mislukt", L"Nie udało się zapisać",
+    L"Не удалось сохранить", L"保存できませんでした", L"저장하지 못했습니다",
+    L"无法保存", L"無法儲存", L"Не вдалося зберегти", L"Uložení se nezdařilo",
+    L"Kunde inte spara", L"Kunne ikke gemme", L"Kunne ikke lagre",
+    L"Tallennus epäonnistui", L"Η αποθήκευση απέτυχε", L"Nem sikerült menteni",
+    L"Salvarea a eșuat", L"Tidak dapat menyimpan", L"Không thể lưu",
+    L"บันทึกไม่ได้", L"सहेजा नहीं जा सका", L"Запазването не бе успешно",
+};
+static_assert(ARRAYSIZE(kNoteSaveFailed) == ARRAYSIZE(kLangs));
+
+struct IslandDraft {
+    std::wstring text;
+    int64_t noteId;
+    IslandSaveError error;
+};
+std::optional<IslandDraft> g_islRetainedDraft;
 
 RECT g_islWinRect = {};   // fixed screen rect of layered surface (union of start/end + shadow margin)
 RECT g_islStart = {};     // screen rect of source Notes cell
@@ -4215,7 +4242,7 @@ struct UndoNote {
     bool active = false;
     Note note;
     size_t origIndex = 0;
-    double expireAt = 0.0;
+    double expireAt = 0.0;  // An attempted restore stays available until it succeeds.
 };
 UndoNote g_islUndo;
 
@@ -4249,7 +4276,7 @@ bool IsIslandAnyTimerNeeded() {
     if (!g_islHwnd) return false;
     if (IsIslandFastAnim()) return true;
     if (g_islScrollBarAlpha > 0.01f) return true;
-    if (g_islUndo.active) return true;
+    if (g_islUndo.active && g_islUndo.expireAt > 0.0) return true;
     return false;
 }
 
@@ -4343,6 +4370,7 @@ void UpdateIslandSubLayout() {
                           g_islEditBoxRect.Y + 7.0f * S, sendSz, sendSz);
 
     float listY = g_islEditBoxRect.Y + g_islEditBoxRect.Height + 12.0f * S;
+    if (g_islSaveError != IslandSaveError::None) listY += 16.0f * S;
     g_islListRect = RectF(cx + pad, listY, cw - pad * 2,
                           (std::max)(40.0f * S, cy + ch - pad - listY));
 
@@ -4477,9 +4505,18 @@ void ScrollNoteIntoView(size_t idx) {
     SyncAnimTimers();
 }
 
+bool CommitIslandDraftIfAny(int64_t* newNoteId = nullptr);
+
 void StartEditingNote(int64_t noteId) {
+    if (!g_islEdit) return;
+    if (g_islEditNoteId == noteId) {
+        SetFocus(g_islEdit);
+        return;
+    }
+    if (g_islSaveError != IslandSaveError::None && g_islCanSend &&
+        !CommitIslandDraftIfAny()) return;
     int idx = FindNoteById(noteId);
-    if (idx < 0 || !g_islEdit) return;
+    if (idx < 0) return;
     g_islEditNoteId = noteId;
     std::wstring crlf = ToCrLf(g_notes[(size_t)idx].text);
     SetWindowTextW(g_islEdit, crlf.c_str());
@@ -4500,6 +4537,7 @@ void StartEditingNote(int64_t noteId) {
 void CancelEditingNote() {
     if (g_islEditNoteId == 0) return;
     g_islEditNoteId = 0;
+    g_islSaveError = IslandSaveError::None;
     if (g_islEdit) {
         SetWindowTextW(g_islEdit, L"");
         g_islEditWasEmpty = true;
@@ -4515,37 +4553,24 @@ void CancelEditingNote() {
 }
 
 void SaveEditAsNote() {
-    if (!g_islEdit) return;
-    std::wstring t = GetEditText();
-    if (g_islEditNoteId != 0) {
-        if (!EditNoteById(g_islEditNoteId, t)) {
-            return;
-        }
-        g_islEditNoteId = 0;
-        SetWindowTextW(g_islEdit, L"");
-        g_islEditWasEmpty = true;
-        g_islCanSend = false;
-        g_islHoverSend = false;
-        g_islPressSend = false;
-        InvalidateRect(g_islEdit, nullptr, TRUE);
-        UpdateIslandSubLayout();
-        PositionIslandEditHost();
-        BuildIslandRows();
-        RenderIsland();
-        return;
+    int64_t newId = 0;
+    if (!CommitIslandDraftIfAny(&newId)) return;
+    if (newId != 0) {
+        int idx = FindNoteById(newId);
+        if (idx >= 0) ScrollNoteIntoView((size_t)idx);
     }
-    int64_t newId = AddNote(t);
-    if (newId == 0) return;
-    SetWindowTextW(g_islEdit, L"");
-    g_islEditWasEmpty = true;
-    g_islCanSend = false;
-    g_islHoverSend = false;
-    g_islPressSend = false;
-    InvalidateRect(g_islEdit, nullptr, TRUE);
+    SyncAnimTimers();
+    RenderIsland();
+}
+
+void UndoIslandDeletion() {
+    if (RestoreNote(g_islUndo.note, g_islUndo.origIndex)) {
+        g_islUndo.active = false;
+        g_islHoverUndo = false;
+    } else {
+        g_islUndo.expireAt = 0.0;
+    }
     BuildIslandRows();
-    int idx = FindNoteById(newId);
-    if (idx >= 0) ScrollNoteIntoView((size_t)idx);
-    else g_islScrollTarget = 0.0f;
     SyncAnimTimers();
     RenderIsland();
 }
@@ -4605,10 +4630,10 @@ void ShowIslandRowMenu(int rowIdx) {
         BuildIslandRows();
         RenderIsland();
     } else if (cmd == 4 && curIdx >= 0) {
-        if (g_islEditNoteId == noteId) CancelEditingNote();
         Note deleted;
         size_t origIdx = 0;
         if (DeleteNoteById(noteId, deleted, origIdx)) {
+            if (g_islEditNoteId == noteId) CancelEditingNote();
             g_islUndo.active = true;
             g_islUndo.note = std::move(deleted);
             g_islUndo.origIndex = origIdx;
@@ -4867,6 +4892,19 @@ void DrawIslandContent(Graphics& g, float contentA, float slideY) {
         }
     }
 
+    if (g_islSaveError != IslandSaveError::None) {
+        std::wstring status = kNoteSaveFailed[g_lang - kLangs];
+        if (g_islSaveError == IslandSaveError::Full) {
+            std::wstring limit = std::to_wstring(kMaxNotes);
+            status += L" (" + limit + L"/" + limit + L")";
+        }
+        Txt(g, status.c_str(), fSmall.get(),
+            Ca((int)std::lround(245.0f * contentA), 255, 173, 155),
+            RectF(g_islEditBoxRect.X, g_islEditBoxRect.GetBottom() + 5.0f * S + slideY,
+                  g_islEditBoxRect.Width, 20.0f * S),
+            StringAlignmentNear, StringAlignmentCenter, true);
+    }
+
     // Scrollable notes list
     RectF lr(g_islListRect.X, g_islListRect.Y + slideY, g_islListRect.Width, g_islListRect.Height);
     if (g_notes.empty()) {
@@ -4963,7 +5001,8 @@ void DrawIslandContent(Graphics& g, float contentA, float slideY) {
 
     // 5-second Undo pill floating at bottom of the island
     if (g_islUndo.active && g_islState == ISL_OPEN) {
-        double left = g_islUndo.expireAt - NowSec();
+        bool retry = g_islUndo.expireAt == 0.0;
+        double left = retry ? 1.0 : g_islUndo.expireAt - NowSec();
         if (left > 0.0) {
             float uAlpha = contentA * (left < 0.25 ? (float)(left / 0.25) : 1.0f);
             RectF pr = g_islUndoPillRect;
@@ -4982,7 +5021,7 @@ void DrawIslandContent(Graphics& g, float contentA, float slideY) {
             Pen rim(Ca((int)std::lround(38.0f * uAlpha), 255, 255, 255), 1.0f * S);
             g.DrawPath(&rim, &pp);
 
-            Txt(g, g_ui->noteDeleted, fSmall.get(),
+            Txt(g, retry ? kNoteSaveFailed[g_lang - kLangs] : g_ui->noteDeleted, fSmall.get(),
                 Ca((int)std::lround(220.0f * uAlpha), 255, 255, 255),
                 RectF(pr.X + 14.0f * S, pr.Y, pr.Width - g_islUndoBtnRect.Width - 24.0f * S, pr.Height),
                 StringAlignmentNear, StringAlignmentCenter, true);
@@ -5161,7 +5200,7 @@ void UpdateIslandTick() {
         redraw = true;
     }
 
-    if (g_islUndo.active) {
+    if (g_islUndo.active && g_islUndo.expireAt > 0.0) {
         if (now >= g_islUndo.expireAt) {
             g_islUndo.active = false;
             g_islHoverUndo = false;
@@ -5350,14 +5389,7 @@ LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             if (g_islUndo.active && g_islUndoBtnRect.Contains(mx, my)) {
-                Note toRestore = g_islUndo.note;
-                size_t origIdx = g_islUndo.origIndex;
-                g_islUndo.active = false;
-                g_islHoverUndo = false;
-                RestoreNote(toRestore, origIdx);
-                BuildIslandRows();
-                SyncAnimTimers();
-                RenderIsland();
+                UndoIslandDeletion();
                 return 0;
             }
             if (g_islSendRect.Contains(mx, my)) {
@@ -5498,7 +5530,6 @@ LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             g_islReadyForDeactivate = false;
             g_islMenuOpen = false;
             g_islTracking = false;
-            g_islUndo.active = false;
             if (g_notesReloadPending) {
                 g_notesReloadPending = false;
                 ReloadNotesPreservingUiState();
@@ -5511,21 +5542,60 @@ LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-void CommitIslandDraftIfAny() {
-    if (!g_islEdit) return;
+bool CommitIslandDraftIfAny(int64_t* newNoteId) {
+    if (!g_islEdit) return true;
     std::wstring t = GetEditText();
-    if (TrimNote(t).empty()) return;
-    if (g_islEditNoteId != 0) EditNoteById(g_islEditNoteId, t);
-    else AddNote(t);
+    if (TrimNote(t).empty()) return true;
+    int64_t editId = g_islEditNoteId;
+    int64_t createdId = editId == 0 ? AddNote(t) : 0;
+    bool saved = editId != 0 ? EditNoteById(editId, t) : createdId != 0;
+    if (!saved) {
+        g_islSaveError = editId == 0 && g_notes.size() >= kMaxNotes
+                             ? IslandSaveError::Full : IslandSaveError::Write;
+        UpdateIslandSubLayout();
+        BuildIslandRows();
+        RenderIsland();
+        return false;
+    }
+    if (newNoteId) *newNoteId = createdId;
+    g_islSaveError = IslandSaveError::None;
     g_islEditNoteId = 0;
     SetWindowTextW(g_islEdit, L"");
     g_islEditWasEmpty = true;
     g_islCanSend = false;
+    g_islHoverSend = false;
+    g_islPressSend = false;
+    InvalidateRect(g_islEdit, nullptr, TRUE);
+    UpdateIslandSubLayout();
+    PositionIslandEditHost();
+    BuildIslandRows();
+    return true;
+}
+
+void CommitOrKeepIslandDraft() {
+    if (!CommitIslandDraftIfAny()) {
+        g_islRetainedDraft = IslandDraft{GetEditText(), g_islEditNoteId, g_islSaveError};
+    }
+}
+
+void RestoreIslandDraft() {
+    if (!g_islRetainedDraft ||
+        !SetWindowTextW(g_islEdit, g_islRetainedDraft->text.c_str())) return;
+    const IslandDraft& draft = *g_islRetainedDraft;
+    g_islEditNoteId = FindNoteById(draft.noteId) >= 0 ? draft.noteId : 0;
+    g_islSaveError = draft.error;
+    g_islEditWasEmpty = false;
+    g_islCanSend = true;
+    int len = GetWindowTextLengthW(g_islEdit);
+    SendMessageW(g_islEdit, EM_SETSEL, len, len);
+    g_islRetainedDraft.reset();
+    UpdateIslandSubLayout();
+    PositionIslandEditHost();
 }
 
 void DestroyIslandNow(bool saveDraft) {
     if (!g_islHwnd) return;
-    if (saveDraft && g_islState != ISL_CLOSING) CommitIslandDraftIfAny();
+    if (saveDraft && g_islState != ISL_CLOSING) CommitOrKeepIslandDraft();
     g_islState = ISL_CLOSING;
     g_islReadyForDeactivate = false;
     if (g_islEditHost) ShowWindow(g_islEditHost, SW_HIDE);
@@ -5534,7 +5604,7 @@ void DestroyIslandNow(bool saveDraft) {
 
 void CloseIsland(bool saveDraft) {
     if (!g_islHwnd || g_islState == ISL_CLOSING || g_islState == ISL_CLOSED) return;
-    if (saveDraft) CommitIslandDraftIfAny();
+    if (saveDraft) CommitOrKeepIslandDraft();
     g_islEditNoteId = 0;
     g_islState = ISL_CLOSING;
     g_islReadyForDeactivate = false;
@@ -5636,6 +5706,7 @@ void OpenIsland(int cellIdx, int64_t focusNoteId) {
     g_islCurR = 16.0f * S;
 
     g_islEditNoteId = 0;
+    g_islSaveError = IslandSaveError::None;
     g_islScroll = 0.0f;
     g_islScrollTarget = 0.0f;
     g_islScrollBarAlpha = 0.0f;
@@ -5648,7 +5719,9 @@ void OpenIsland(int cellIdx, int64_t focusNoteId) {
     g_islHoverUndo = false;
     g_islHoverRow = -1;
     g_islEditWasEmpty = true;
-    g_islUndo.active = false;
+    if (g_islUndo.expireAt > 0.0 && NowSec() >= g_islUndo.expireAt) {
+        g_islUndo.active = false;
+    }
     g_islCell = cellIdx;
     UpdateIslandSubLayout();
 
@@ -5732,6 +5805,7 @@ void OpenIsland(int cellIdx, int64_t focusNoteId) {
         if (g_islEdit) {
             SendMessageW(g_islEdit, WM_SETFONT, (WPARAM)g_islEditFont, FALSE);
             g_editSubclassed = SetWindowSubclass(g_islEdit, EditSubclassProc, 1, 0) != FALSE;
+            RestoreIslandDraft();
         }
     }
 
