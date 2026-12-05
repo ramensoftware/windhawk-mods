@@ -17,7 +17,7 @@
 // @exclude         windhawk-ui.exe
 // @exclude         *\UI\VSCodium.exe
 // @architecture    x86
-// @architecture    x86-64
+// @architecture    amd64
 // @compilerOptions   -ldwmapi -lusp10 -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lwinmm -lmsimg32 -lshcore -lole32 -lshell32 -lshlwapi -luuid -lgdiplus
 // @license         GPL-3.0
 // ==/WindhawkMod==
@@ -1144,6 +1144,7 @@ __CRT_UUID_DECL(IDCompositionVisual3,0x2775f462,0xb6c1,0x4015,0xb0,0xbe,0xb3,0xe
 #include <shared_mutex>
 #include <functional>
 #include <unordered_map>
+#include <optional>
 #include <list>
 #include <algorithm>
 #include <cfloat>
@@ -15411,7 +15412,7 @@ private:
 
 static std::mutex g_winUiTextDwMutex;
 [[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteFactory> g_winUiTextDwFactory;
-static DWriteTextFormatCache g_winUiTextDwFormatCache;
+[[clang::no_destroy]] static std::optional<DWriteTextFormatCache> g_winUiTextDwFormatCache{std::in_place};
 static std::atomic<uint64_t> g_shellTextRasterGeneration{1};
 
 struct DesktopTextFontMetrics {
@@ -15428,7 +15429,7 @@ static void WinUiTextDWriteCacheClear()
 {
     std::lock_guard<std::mutex> lock(g_winUiTextDwMutex);
     g_winUiTextDwFactory.Reset();
-    g_winUiTextDwFormatCache.Clear();
+    g_winUiTextDwFormatCache->Clear();
     g_desktopTextFontMetrics = {};
     g_shellTextRasterGeneration.fetch_add(1, std::memory_order_release);
 }
@@ -15628,7 +15629,7 @@ static bool DrawWinUiStyledTextDWrite(HDC hdc, LPCRECT rc, LPCWSTR text, int cch
         if (!rawFactory)
             return false;
         dwFactory = rawFactory; // own a ref -- used below, after the lock
-        fmt = g_winUiTextDwFormatCache.Ensure(
+        fmt = g_winUiTextDwFormatCache->Ensure(
             rawFactory, lf, dtFlags, DpiForPaintHdc(hdc), sizeOverride);
     }
     if (!fmt)
@@ -16836,7 +16837,7 @@ static bool DrawShellItemTextDWrite(HDC hdc, LPCWSTR text, int cch,
         targetFont.lfWeight = std::clamp<LONG>(
             targetFont.lfWeight + weightBoost, 1, 999);
         dwFactory = rawFactory;
-        format = g_winUiTextDwFormatCache.Ensure(
+        format = g_winUiTextDwFormatCache->Ensure(
             rawFactory, targetFont, dtFlags, dpi, targetEmHeight);
 
         // Only the variable font differs from the GDI face. A replaced Segoe UI
@@ -18119,7 +18120,7 @@ static bool MeasureWinUiStyledTextDWrite(LPCWSTR text, int cch,
         IDWriteFactory* rawFactory = WinUiTextEnsureDWriteFactoryLocked();
         if (!rawFactory) return false;
         dwFactory = rawFactory;
-        fmt = g_winUiTextDwFormatCache.Ensure(rawFactory, lf, dtFlags, dpi, sizeOverride);
+        fmt = g_winUiTextDwFormatCache->Ensure(rawFactory, lf, dtFlags, dpi, sizeOverride);
     }
     if (!fmt) return false;
 
@@ -26458,40 +26459,43 @@ static COLORREF ExcludedDarkDropdownSysColor(int nIndex)
 
 static DWORD WINAPI GetSysColor_hook(int nIndex)
 {
-    const void* caller = HookCaller(__builtin_return_address(0));
-    if (IsThemeEngineCaller(caller)) {
-        [[clang::musttail]] return GetSysColor_orig(nIndex);
-    }
+    // The caller is resolved only where the answer would differ from the
+    // session table, so the default path is a plain forward.
+    const void* returnAddress = __builtin_return_address(0);
     // Excluded processes: the session table as it is, which the mod doesn't
     // write.
     if (g_darkModeExcluded) {
         if (ExcludedDarkDropdownPaint()) {
             const COLORREF color = ExcludedDarkDropdownSysColor(nIndex);
-            if (color != CLR_INVALID)
+            if (color != CLR_INVALID &&
+                !IsThemeEngineCaller(HookCaller(returnAddress)))
                 return color;
         }
         [[clang::musttail]] return GetSysColor_orig(nIndex);
     }
     if (nIndex == COLOR_HOTLIGHT && t_markupPaintDepth > 0 &&
         (g_darkModeActive || g_settings.AccentColorize)) {
-        return SysLinkTextColor();
+        if (!IsThemeEngineCaller(HookCaller(returnAddress)))
+            return SysLinkTextColor();
+        [[clang::musttail]] return GetSysColor_orig(nIndex);
     }
     if (g_darkModeActive) {
-        if (g_browserPaletteAllowed && IsChromiumPageColor(nIndex) &&
-            IsChromiumPaletteCaller(caller)) {
+        const void* caller = HookCaller(returnAddress);
+        if (IsThemeEngineCaller(caller) ||
+            (g_browserPaletteAllowed && IsChromiumPageColor(nIndex) &&
+             IsChromiumPaletteCaller(caller))) {
             [[clang::musttail]] return GetSysColor_orig(nIndex);
         }
         if (IsQtCaller(caller) || IsWpfCaller(caller))
             return NativeSysColor(nIndex);
         return GetDarkSysColor(nIndex);
     }
-    if (nIndex == COLOR_HIGHLIGHT || nIndex == COLOR_MENUHILIGHT) {
-        if (g_settings.AccentColorize || g_settings.AccentMarquee)
-            return GetSystemAccentColor();
-    } else if (nIndex == COLOR_HOTLIGHT) {
-        if (g_settings.AccentMarquee)
-            return GetSystemAccentColor();
-    }
+    const bool accent =
+        ((nIndex == COLOR_HIGHLIGHT || nIndex == COLOR_MENUHILIGHT) &&
+         (g_settings.AccentColorize || g_settings.AccentMarquee)) ||
+        (nIndex == COLOR_HOTLIGHT && g_settings.AccentMarquee);
+    if (accent && !IsThemeEngineCaller(HookCaller(returnAddress)))
+        return GetSystemAccentColor();
     [[clang::musttail]] return GetSysColor_orig(nIndex);
 }
 
@@ -29564,8 +29568,8 @@ struct DiskPieAnimationState {
 };
 
 static std::mutex g_diskPieAnimationMutex;
-[[clang::no_destroy]] static std::unordered_map<HWND, std::shared_ptr<DiskPieAnimationState>>
-    g_diskPieAnimationStates;
+[[clang::no_destroy]] static std::optional<std::unordered_map<HWND, std::shared_ptr<DiskPieAnimationState>>>
+    g_diskPieAnimationStates{std::in_place};
 static std::unordered_set<HWND> g_diskPieAnimationRoots;
 
 static bool DiskPieDrawRoundedRing(HDC hdc, const RECT& chartRect,
@@ -29583,8 +29587,8 @@ static UINT_PTR DiskPieAnimationTimerId()
 static std::shared_ptr<DiskPieAnimationState> DiskPieAnimationFind(HWND page)
 {
     std::lock_guard<std::mutex> lock(g_diskPieAnimationMutex);
-    auto it = g_diskPieAnimationStates.find(page);
-    return it != g_diskPieAnimationStates.end() ? it->second : nullptr;
+    auto it = g_diskPieAnimationStates->find(page);
+    return it != g_diskPieAnimationStates->end() ? it->second : nullptr;
 }
 
 static std::vector<std::shared_ptr<DiskPieAnimationState>>
@@ -29592,7 +29596,7 @@ DiskPieAnimationFindForRoot(HWND root)
 {
     std::vector<std::shared_ptr<DiskPieAnimationState>> states;
     std::lock_guard<std::mutex> lock(g_diskPieAnimationMutex);
-    for (const auto& [page, state] : g_diskPieAnimationStates) {
+    for (const auto& [page, state] : *g_diskPieAnimationStates) {
         (void)page;
         if (state && state->root == root)
             states.push_back(state);
@@ -29711,12 +29715,12 @@ static void DiskPieAnimationCleanup(
     bool removeRootSubclass = false;
     {
         std::lock_guard<std::mutex> lock(g_diskPieAnimationMutex);
-        auto it = g_diskPieAnimationStates.find(state->page);
-        if (it != g_diskPieAnimationStates.end() && it->second == state)
-            g_diskPieAnimationStates.erase(it);
+        auto it = g_diskPieAnimationStates->find(state->page);
+        if (it != g_diskPieAnimationStates->end() && it->second == state)
+            g_diskPieAnimationStates->erase(it);
 
         bool rootStillUsed = false;
-        for (const auto& [page, other] : g_diskPieAnimationStates) {
+        for (const auto& [page, other] : *g_diskPieAnimationStates) {
             (void)page;
             if (other && other->root == state->root) {
                 rootStillUsed = true;
@@ -29869,7 +29873,7 @@ static std::shared_ptr<DiskPieAnimationState> DiskPieAnimationEnsure(
 
     {
         std::lock_guard<std::mutex> lock(g_diskPieAnimationMutex);
-        g_diskPieAnimationStates[page] = state;
+        (*g_diskPieAnimationStates)[page] = state;
         g_diskPieAnimationRoots.insert(root);
     }
     return state;
@@ -29880,7 +29884,7 @@ static void DiskPieAnimationCleanupAll()
     std::vector<std::shared_ptr<DiskPieAnimationState>> states;
     {
         std::lock_guard<std::mutex> lock(g_diskPieAnimationMutex);
-        for (const auto& [page, state] : g_diskPieAnimationStates) {
+        for (const auto& [page, state] : *g_diskPieAnimationStates) {
             (void)page;
             if (state)
                 states.push_back(state);
@@ -38365,7 +38369,7 @@ struct WinverStaticTextFormatEntry {
     DWRITE_PARAGRAPH_ALIGNMENT paragraphAlignment = DWRITE_PARAGRAPH_ALIGNMENT_NEAR;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
 };
-[[clang::no_destroy]] static std::vector<WinverStaticTextFormatEntry> g_winverStaticDwFormats;
+[[clang::no_destroy]] static std::optional<std::vector<WinverStaticTextFormatEntry>> g_winverStaticDwFormats{std::in_place};
 
 static bool WinverEnsureDWriteFactoryLocked()
 {
@@ -38460,7 +38464,7 @@ static Microsoft::WRL::ComPtr<IDWriteTextFormat> WinverEnsureStaticTextFormat(
     const UINT dpi = DpiForPaintHdc(hdc);
 
     std::lock_guard<std::mutex> lock(g_winverBtnDwMutex);
-    for (const auto& entry : g_winverStaticDwFormats) {
+    for (const auto& entry : *g_winverStaticDwFormats) {
         if (entry.size == size && entry.weight == lf.lfWeight &&
             entry.italic == (lf.lfItalic != 0) &&
             entry.textAlignment == textAlignment &&
@@ -38492,9 +38496,9 @@ static Microsoft::WRL::ComPtr<IDWriteTextFormat> WinverEnsureStaticTextFormat(
     entry.textAlignment = textAlignment;
     entry.paragraphAlignment = paragraphAlignment;
     entry.format = format;
-    if (g_winverStaticDwFormats.size() >= 16)
-        g_winverStaticDwFormats.clear();
-    g_winverStaticDwFormats.emplace_back(std::move(entry));
+    if (g_winverStaticDwFormats->size() >= 16)
+        g_winverStaticDwFormats->clear();
+    g_winverStaticDwFormats->emplace_back(std::move(entry));
     return format;
 }
 
@@ -38502,7 +38506,7 @@ static void WinverDWriteCacheClear()
 {
     std::lock_guard<std::mutex> lock(g_winverBtnDwMutex);
     g_winverBtnDwFmt.Reset();
-    g_winverStaticDwFormats.clear();
+    g_winverStaticDwFormats->clear();
     g_winverBtnDwFactory.Reset();
     g_winverBtnDwFmtFace[0] = L'\0';
     g_winverBtnDwFmtSize = 0.f;
@@ -74657,15 +74661,15 @@ static const std::unordered_map<wchar_t, SvgIconPaths>& SvgIconDefs() {
 }
 
 // Cache key packs codepoint + filled flag into one 32-bit value.
-[[clang::no_destroy]] static std::unordered_map<uint32_t, Microsoft::WRL::ComPtr<ID2D1PathGeometry>> g_svgGeomCache;
+[[clang::no_destroy]] static std::optional<std::unordered_map<uint32_t, Microsoft::WRL::ComPtr<ID2D1PathGeometry>>> g_svgGeomCache{std::in_place};
 static std::mutex g_svgGeomCacheMutex;
 [[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1RectangleGeometry> g_homeDoorMaskOuterGeometry;
 
 static ID2D1PathGeometry* SvgGeomEnsure(wchar_t ch, bool filled) {
     const uint32_t key = (uint32_t(ch) << 1) | (filled ? 1u : 0u);
     std::lock_guard<std::mutex> lk(g_svgGeomCacheMutex);
-    auto it = g_svgGeomCache.find(key);
-    if (it != g_svgGeomCache.end()) return it->second.Get();
+    auto it = g_svgGeomCache->find(key);
+    if (it != g_svgGeomCache->end()) return it->second.Get();
 
     const auto& defs = SvgIconDefs();
     auto defIt = defs.find(ch);
@@ -74675,13 +74679,13 @@ static ID2D1PathGeometry* SvgGeomEnsure(wchar_t ch, bool filled) {
     const char* path = filled ? defIt->second.filled : defIt->second.normal;
     ID2D1PathGeometry* raw = nullptr;
     if (!SvgParsePathToGeometry(path, &raw) || !raw) {
-        g_svgGeomCache[key] = nullptr;
+        (*g_svgGeomCache)[key] = nullptr;
         return nullptr;
     }
     Microsoft::WRL::ComPtr<ID2D1PathGeometry> geom;
     geom.Attach(raw);
     ID2D1PathGeometry* result = geom.Get();
-    g_svgGeomCache[key] = std::move(geom);
+    (*g_svgGeomCache)[key] = std::move(geom);
     return result;
 }
 
@@ -79645,6 +79649,18 @@ void Wh_ModUninit()
     g_winUiTabFontCache.Clear();
     g_groupHeaderFontCache.Clear();
     WinUiTextDWriteCacheClear();
+    {
+        std::lock_guard<std::mutex> lock(g_winUiTextDwMutex);
+        g_winUiTextDwFormatCache.reset();
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_diskPieAnimationMutex);
+        g_diskPieAnimationStates.reset();
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_winverBtnDwMutex);
+        g_winverStaticDwFormats.reset();
+    }
     AcquireSRWLockExclusive(&g_dragDropThemesLock);
     g_dragDropThemes.clear();
     ReleaseSRWLockExclusive(&g_dragDropThemesLock);
@@ -79671,7 +79687,7 @@ void Wh_ModUninit()
     {
         std::lock_guard<std::mutex> lk(g_svgGeomCacheMutex);
         g_homeDoorMaskOuterGeometry.Reset();
-        g_svgGeomCache.clear();
+        g_svgGeomCache.reset();
     }
     g_winverLogoGeom.Reset();
     GlyphDWriteCacheClear();
