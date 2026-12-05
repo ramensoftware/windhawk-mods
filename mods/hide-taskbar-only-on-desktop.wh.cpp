@@ -2526,7 +2526,7 @@ void HandleNavigationKey(USHORT key, bool released) {
         return;
     }
     if (released) return;
-    const bool recentWinPress = g_winChordDeadline && GetTickCount64() <= g_winChordDeadline;
+    const bool recentWinPress = g_winChordDeadline && InputMessageTick() <= g_winChordDeadline;
     g_winChordDeadline = 0;
     if (key == VK_ESCAPE) {
         if (!g_taskbarForegroundKeyboardActivated && !g_taskbarShortcutDeadline) return;
