@@ -1,12 +1,12 @@
 // ==WindhawkMod==
 // @id              colored-borders
 // @name            Colored Window Borders
-// @description     Customize active/inactive window border colors independant of accent color
+// @description     Customize active/inactive window border colors independent of accent color
 // @version         1.0.0
 // @author          grable
 // @github          https://github.com/grable0
 // @include         *
-// @exclude         devenv.exe
+// @exclude         devenv.exe,chrome.exe,brave.exe
 // @compilerOptions -ldwmapi -luser32
 // ==/WindhawkMod==
 
@@ -16,7 +16,7 @@
 
 # Colored Window Borders
 
-Customize active & inactive window border colors independant of the accent color
+Customize active & inactive window border colors independent of the accent color
 
 ## Common Usage
 
@@ -33,10 +33,9 @@ For best effect enable `Show accent color on titlebars and window borders` in se
 
 ## Compatibility
 
-- Windows 10 (version 1809 and later) *!untested*
 - Windows 11 (all versions)
 - Requires DWM (Desktop Window Manager) to be enabled
-- Recomended adding any **Chrome** browser to the exclusion list as it could cause black screens and excessive cpu usage when fighting with it
+- Recommended adding any **Chrome** based browser to the exclusion list (if not *chrome.exe* or *brave.exe*) as it could cause black screens and excessive cpu usage when fighting with it
 
 ## License
 
@@ -113,7 +112,7 @@ LRESULT WINAPI DefWindowProcA_hook(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
 
     switch (uMsg) {
         case WM_ACTIVATE:
-            SetBorderColor( hWnd, LO(wParam) != WA_INACTIVE);
+            SetBorderColor( hWnd, LOWORD(wParam) != WA_INACTIVE);
             break;
         case WM_NCACTIVATE:
             SetBorderColor( hWnd, wParam);
@@ -204,18 +203,15 @@ BOOL CALLBACK DisableEnumWindowsCallback(HWND hWnd, LPARAM lParam) {
 DWORD GetColorSetting( const wchar_t* name) {
     const wchar_t* s = Wh_GetStringSetting(name);
     int len = wcslen(s);
-    int r, g, b;
+    unsigned int r, g, b;
     DWORD color;
     if (len == 4 && swscanf( s, L"#%1x%1x%1x", &r, &g, &b) == 3) {
-        r |= r << 4;
-        g |= g << 4;
-        b |= b << 4;
-        color = (r << 16) | (g << 8) | b;
+        color = RGB(r,g,b);
     } else if (len == 7 && swscanf( s, L"#%2x%2x%2x", &r, &g, &b) == 3) {
-        color = (r << 16) | (g << 8) | b;
+        color = RGB(r,g,b);
     } else {
         // invalid color, setting purple to signal to user
-        color = 0x00FF00FF;
+        color = RGB(255,0,255);
     }
     Wh_FreeStringSetting(s);
     return color;
