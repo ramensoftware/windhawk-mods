@@ -2,11 +2,11 @@
 // @id                  quick-accent
 // @name                Quick Accent
 // @description         Type accents and special characters by holding a key and selecting an alternative.
-// @version             1.0
+// @version             1.1
 // @author              RoccoZero
 // @github              https://github.com/RoccoZero
 // @include             windhawk.exe
-// @compilerOptions     -lshell32 -lshcore -lgdi32 -luser32
+// @compilerOptions     -lshell32 -lshcore -lgdi32 -lgdiplus -ladvapi32 -luser32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -77,6 +77,7 @@ which builds on Damien Leroy's PowerAccent. The picker is native Win32.
 #include <windows.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
+#include <gdiplus.h>
 
 #include <algorithm>
 #include <array>
@@ -729,11 +730,8 @@ int g_selection;
 int g_cellWidth;
 int g_cellHeight;
 int g_padding;
-int g_columns;
 int g_pageSize;
 bool g_layoutDirty;
-HFONT g_font;
-HFONT g_detailFont;
 HMODULE g_icu;
 
 std::wstring ReadStringSetting(PCWSTR name) {
@@ -1120,140 +1118,318 @@ std::wstring UnicodeDetails(std::wstring_view text) {
     return result;
 }
 
-void Fill(HDC dc, const RECT& bounds, COLORREF color) {
-    HBRUSH brush = CreateSolidBrush(color);
-    FillRect(dc, &bounds, brush);
-    DeleteObject(brush);
+
+struct PickerPalette {
+    Gdiplus::Color surface;
+    Gdiplus::Color border;
+    Gdiplus::Color text;
+    Gdiplus::Color detail;
+    Gdiplus::Color selection;
+    Gdiplus::Color indicator;
+};
+
+constexpr UINT_PTR kAnimationTimer = 2;
+constexpr UINT kAnimationInterval = 15;
+constexpr float kShowDuration = 150;
+constexpr float kHideDuration = 110;
+constexpr float kSelectDuration = 125;
+
+RECT g_pickerBounds;
+int g_pickerDpi;
+int g_viewOffset;
+int g_paintedSelection = -1;
+float g_visibility;
+float g_visibilityFrom;
+float g_visibilityTo;
+float g_selectionFrom;
+float g_selectionPosition;
+ULONGLONG g_visibilityStart;
+ULONGLONG g_selectionStart;
+bool g_animatePicker;
+bool g_paintedDetails;
+PickerPalette g_palette;
+std::vector<std::wstring> g_paintedCandidates;
+std::wstring g_pickerDetails;
+
+int Scale(int value) {
+    return MulDiv(value, g_pickerDpi, USER_DEFAULT_SCREEN_DPI);
 }
 
-void PaintPicker(HWND window) {
-    PAINTSTRUCT paint;
-    HDC dc = BeginPaint(window, &paint);
-    RECT bounds;
-    GetClientRect(window, &bounds);
-    Fill(dc, bounds, RGB(31, 37, 36));
-    RECT inner = bounds;
-    InflateRect(&inner, -1, -1);
-    Fill(dc, inner, RGB(41, 48, 46));
-    SetBkMode(dc, TRANSPARENT);
+PickerPalette ReadPickerPalette() {
+    HIGHCONTRASTW contrast{sizeof(contrast)};
+    if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+        (contrast.dwFlags & HCF_HIGHCONTRASTON)) {
+        auto systemColor = [](int id) {
+            COLORREF color = GetSysColor(id);
+            return Gdiplus::Color(GetRValue(color), GetGValue(color), GetBValue(color));
+        };
+        return {systemColor(COLOR_WINDOW), systemColor(COLOR_WINDOWTEXT), systemColor(COLOR_WINDOWTEXT),
+                systemColor(COLOR_WINDOWTEXT), systemColor(COLOR_BTNFACE), systemColor(COLOR_HIGHLIGHT)};
+    }
 
-    if (!g_candidates.empty() && g_pageSize > 0) {
-        int first = (std::max(0, g_selection) / g_pageSize) * g_pageSize;
-        int last = std::min(static_cast<int>(g_candidates.size()), first + g_pageSize);
-        auto oldFont = SelectObject(dc, g_font);
-        for (int index = first; index < last; ++index) {
-            int slot = index - first;
-            int x = g_padding + (slot % g_columns) * g_cellWidth;
-            int y = g_padding + (slot / g_columns) * g_cellHeight;
-            RECT cell{x + 2, y + 2, x + g_cellWidth - 2, y + g_cellHeight - 2};
-            const bool selected = index == g_selection;
-            Fill(dc, cell, selected ? RGB(171, 225, 188) : RGB(57, 65, 62));
-            SetTextColor(dc, selected ? RGB(21, 44, 30) : RGB(246, 249, 247));
-            std::wstring glyph = g_candidates[index];
+    DWORD light = 1;
+    DWORD size = sizeof(light);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                 L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    if (light) {
+        return {{249, 250, 252}, {207, 215, 227}, {29, 39, 57}, {79, 95, 119}, {219, 231, 250}, {48, 94, 166}};
+    }
+    return {{34, 40, 52}, {71, 84, 105}, {244, 247, 253}, {177, 192, 216}, {61, 81, 115}, {159, 196, 250}};
+}
+
+void RoundedBox(Gdiplus::Graphics& graphics, const Gdiplus::RectF& bounds, float radius,
+                Gdiplus::Color color, const Gdiplus::Color* border = nullptr) {
+    const float diameter = radius * 2;
+    Gdiplus::GraphicsPath path;
+    path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
+    path.AddArc(bounds.GetRight() - diameter, bounds.Y, diameter, diameter, 270, 90);
+    path.AddArc(bounds.GetRight() - diameter, bounds.GetBottom() - diameter, diameter, diameter, 0, 90);
+    path.AddArc(bounds.X, bounds.GetBottom() - diameter, diameter, diameter, 90, 90);
+    path.CloseFigure();
+    Gdiplus::SolidBrush brush(color);
+    graphics.FillPath(&brush, &path);
+    if (border) {
+        Gdiplus::Pen pen(*border);
+        graphics.DrawPath(&pen, &path);
+    }
+}
+
+float AnimationProgress(ULONGLONG now, ULONGLONG start, float duration) {
+    const float elapsed = static_cast<float>(now - start);
+    const float remaining = 1.0f - std::min(1.0f, elapsed / duration);
+    return 1.0f - remaining * remaining * remaining;
+}
+
+void RenderPicker() {
+    const int width = g_pickerBounds.right - g_pickerBounds.left;
+    const int height = g_pickerBounds.bottom - g_pickerBounds.top;
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) return;
+
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* pixels = nullptr;
+    HBITMAP buffer = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &pixels, nullptr, 0);
+    if (!buffer) {
+        DeleteDC(dc);
+        return;
+    }
+
+    const auto oldBuffer = SelectObject(dc, buffer);
+    {
+        Gdiplus::Bitmap bitmap(width, height, width * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(pixels));
+        Gdiplus::Graphics graphics(&bitmap);
+        graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
+        graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        graphics.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+
+        const float edge = static_cast<float>(Scale(4));
+        for (int spread = Scale(3); spread > 0; --spread) {
+            const float offset = static_cast<float>(spread);
+            RoundedBox(graphics, {edge - offset, edge - offset + 1, width - 2 * edge + 2 * offset,
+                       height - 2 * edge + 2 * offset}, static_cast<float>(Scale(10)) + offset,
+                       Gdiplus::Color(13, 6, 12, 24));
+        }
+        RoundedBox(graphics, {edge, edge, width - 2 * edge, height - 2 * edge},
+                   static_cast<float>(Scale(10)), g_palette.surface, &g_palette.border);
+
+        const int pageCount = std::min(g_pageSize, static_cast<int>(g_paintedCandidates.size()) - g_viewOffset);
+        const float rowX = static_cast<float>((width - pageCount * g_cellWidth) / 2);
+        const float rowY = edge + g_padding;
+        if (g_paintedSelection >= 0) {
+            const float x = rowX + g_selectionPosition * g_cellWidth;
+            const float inset = static_cast<float>(Scale(2));
+            const float selectedWidth = g_cellWidth - 2 * inset;
+            RoundedBox(graphics, {x + inset, rowY, selectedWidth, static_cast<float>(g_cellHeight)},
+                       static_cast<float>(Scale(6)), g_palette.selection);
+            const float indicator = static_cast<float>(Scale(12));
+            RoundedBox(graphics, {x + (g_cellWidth - indicator) / 2, rowY + g_cellHeight - Scale(5),
+                       indicator, static_cast<float>(Scale(2))}, static_cast<float>(Scale(1)), g_palette.indicator);
+        }
+
+        Gdiplus::Font glyphFont(L"Segoe UI", static_cast<float>(Scale(22)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::SolidBrush textBrush(g_palette.text);
+        Gdiplus::StringFormat format;
+        format.SetAlignment(Gdiplus::StringAlignmentCenter);
+        format.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+        format.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+        format.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+        for (int index = 0; index < pageCount; ++index) {
+            std::wstring glyph = g_paintedCandidates[g_viewOffset + index];
             WORD type = 0;
             if (glyph.size() == 1 && GetStringTypeW(CT_CTYPE3, glyph.data(), 1, &type) && (type & C3_NONSPACING)) {
                 glyph.insert(glyph.begin(), L'◌');
             }
-            DrawTextW(dc, glyph.data(), static_cast<int>(glyph.size()), &cell,
-                      DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            graphics.DrawString(glyph.data(), static_cast<int>(glyph.size()), &glyphFont,
+                                {rowX + index * g_cellWidth, rowY - Scale(1), static_cast<float>(g_cellWidth),
+                                 static_cast<float>(g_cellHeight)}, &format, &textBrush);
         }
 
-        const bool paged = static_cast<int>(g_candidates.size()) > g_pageSize;
-        if (g_settings.showUnicode || paged) {
-            std::wstring details;
-            if (paged) details = std::to_wstring(g_selection + 1) + L" / " + std::to_wstring(g_candidates.size());
-            if (g_settings.showUnicode && g_selection >= 0) {
-                if (paged) details += L"  ·  ";
-                details += UnicodeDetails(g_candidates[g_selection]);
-            }
-            RECT footer{g_padding, g_padding + ((last - first + g_columns - 1) / g_columns) * g_cellHeight,
-                        bounds.right - g_padding, bounds.bottom - g_padding};
-            SelectObject(dc, g_detailFont);
-            SetTextColor(dc, RGB(204, 218, 209));
-            DrawTextW(dc, details.data(), static_cast<int>(details.size()), &footer,
-                      DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        if (g_paintedDetails) {
+            Gdiplus::Font detailFont(L"Segoe UI", static_cast<float>(Scale(11)),
+                                     Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::SolidBrush detailBrush(g_palette.detail);
+            graphics.DrawString(g_pickerDetails.data(), static_cast<int>(g_pickerDetails.size()), &detailFont,
+                                {edge + g_padding, rowY + g_cellHeight, width - 2 * (edge + g_padding),
+                                 static_cast<float>(Scale(18))}, &format, &detailBrush);
         }
-        SelectObject(dc, oldFont);
+        graphics.Flush(Gdiplus::FlushIntentionSync);
     }
 
-    EndPaint(window, &paint);
+    POINT destination{g_pickerBounds.left,
+                      g_pickerBounds.top + static_cast<LONG>((1.0f - g_visibility) * Scale(7))};
+    POINT source{};
+    SIZE size{width, height};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, static_cast<BYTE>(g_visibility * 255), AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_picker, nullptr, &destination, &size, dc, &source, 0, &blend, ULW_ALPHA);
+    SelectObject(dc, oldBuffer);
+    DeleteObject(buffer);
+    DeleteDC(dc);
+}
+
+void AnimatePicker() {
+    const auto now = GetTickCount64();
+    bool pending = false;
+    if (g_visibility != g_visibilityTo) {
+        const float duration = g_visibilityTo > 0 ? kShowDuration : kHideDuration;
+        const float progress = g_animatePicker ? AnimationProgress(now, g_visibilityStart, duration) : 1.0f;
+        g_visibility = progress < 1.0f ? g_visibilityFrom + (g_visibilityTo - g_visibilityFrom) * progress : g_visibilityTo;
+        pending = g_visibility != g_visibilityTo;
+    }
+
+    if (g_visibilityTo == 0 && !pending) {
+        ShowWindow(g_picker, SW_HIDE);
+        g_paintedCandidates.clear();
+        g_paintedSelection = -1;
+    } else {
+        const float target = static_cast<float>(std::max(0, g_paintedSelection - g_viewOffset));
+        if (g_selectionPosition != target) {
+            const float progress = g_animatePicker ? AnimationProgress(now, g_selectionStart, kSelectDuration) : 1.0f;
+            g_selectionPosition = progress < 1.0f ? g_selectionFrom + (target - g_selectionFrom) * progress : target;
+            pending = pending || g_selectionPosition != target;
+        }
+        RenderPicker();
+        if (!IsWindowVisible(g_picker)) ShowWindow(g_picker, SW_SHOWNOACTIVATE);
+    }
+    if (pending) SetTimer(g_picker, kAnimationTimer, kAnimationInterval, nullptr);
+    else KillTimer(g_picker, kAnimationTimer);
+}
+
+void FadePicker(float target) {
+    if (target != g_visibilityTo) {
+        g_visibilityFrom = g_visibility;
+        g_visibilityTo = target;
+        g_visibilityStart = GetTickCount64();
+    }
+    AnimatePicker();
+}
+
+bool LayoutPicker() {
+    MONITORINFO monitor{sizeof(monitor)};
+    HMONITOR display = MonitorFromWindow(g_target.window, MONITOR_DEFAULTTONEAREST);
+    if (!GetMonitorInfoW(display, &monitor)) return false;
+
+    UINT dpi = USER_DEFAULT_SCREEN_DPI;
+    UINT dpiY;
+    if (FAILED(GetDpiForMonitor(display, MDT_EFFECTIVE_DPI, &dpi, &dpiY))) dpi = USER_DEFAULT_SCREEN_DPI;
+    g_pickerDpi = static_cast<int>(dpi);
+    const RECT work = monitor.rcWork;
+    const int workWidth = work.right - work.left;
+    const int workHeight = work.bottom - work.top;
+    const int count = static_cast<int>(g_candidates.size());
+    g_cellWidth = Scale(37);
+    g_cellHeight = Scale(39);
+    g_padding = Scale(5);
+    const int edge = Scale(4);
+    const int inset = 2 * (edge + g_padding);
+    g_pageSize = std::min({count, 16, std::max(1, (workWidth - inset) / g_cellWidth)});
+    g_paintedDetails = g_settings.showUnicode || count > g_pageSize;
+    const int minimum = Scale(g_settings.showUnicode ? 325 : 74);
+    const int width = std::min(workWidth, std::max(g_pageSize * g_cellWidth + inset, minimum));
+    const int height = g_cellHeight + inset + (g_paintedDetails ? Scale(18) : 0);
+
+    const int position = static_cast<int>(g_settings.position);
+    const int gap = Scale(15);
+    int x = (workWidth - width) / 2;
+    int y = (workHeight - height) / 2;
+    if (position % 3 == 0) x = gap;
+    if (position % 3 == 2) x = workWidth - width - gap;
+    if (position / 3 == 0) y = gap;
+    if (position / 3 == 2) y = workHeight - height - gap;
+    x = work.left + std::clamp(x, 0, std::max(0, workWidth - width));
+    y = work.top + std::clamp(y, 0, std::max(0, workHeight - height));
+    g_pickerBounds = {x, y, x + width, y + height};
+    g_palette = ReadPickerPalette();
+    BOOL enabled = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
+    g_animatePicker = enabled;
+    return true;
 }
 
 void UpdatePicker() {
     KillTimer(g_picker, kPickerTimer);
     if (g_candidates.empty()) {
-        ShowWindow(g_picker, SW_HIDE);
+        FadePicker(0);
         return;
     }
     if (CurrentTarget() != g_target) {
         ResetGesture();
-        ShowWindow(g_picker, SW_HIDE);
+        FadePicker(0);
         return;
     }
 
-    auto now = GetTickCount64();
+    const auto now = GetTickCount64();
     if (now < g_showAt) {
-        ShowWindow(g_picker, SW_HIDE);
+        FadePicker(0);
         SetTimer(g_picker, kPickerTimer, static_cast<UINT>(g_showAt - now), nullptr);
         return;
     }
 
-    if (g_layoutDirty || !IsWindowVisible(g_picker)) {
-        MONITORINFO monitor{sizeof(monitor)};
-        HMONITOR display = MonitorFromWindow(g_target.window, MONITOR_DEFAULTTONEAREST);
-        if (!GetMonitorInfoW(display, &monitor)) return;
-
-        UINT dpi = USER_DEFAULT_SCREEN_DPI;
-        UINT dpiY;
-        if (FAILED(GetDpiForMonitor(display, MDT_EFFECTIVE_DPI, &dpi, &dpiY))) dpi = USER_DEFAULT_SCREEN_DPI;
-        auto scale = [dpi](int value) { return MulDiv(value, dpi, USER_DEFAULT_SCREEN_DPI); };
-        auto work = monitor.rcWork;
-        int workWidth = work.right - work.left;
-        g_cellWidth = scale(54);
-        g_cellHeight = scale(48);
-        g_padding = scale(9);
-        int count = static_cast<int>(g_candidates.size());
-        g_columns = std::min({count, 12, std::max(1, (workWidth - 4 * g_padding) / g_cellWidth)});
-        g_pageSize = g_columns * 2;
-        int rows = std::min(2, (count + g_columns - 1) / g_columns);
-        int width = g_columns * g_cellWidth + 2 * g_padding;
-        if (g_settings.showUnicode) width = std::max(width, std::min(scale(440), workWidth));
-        int height = rows * g_cellHeight + 2 * g_padding;
-        if (g_settings.showUnicode || count > g_pageSize) height += scale(22);
-        int position = static_cast<int>(g_settings.position);
-        int x = work.left + (work.right - work.left - width) / 2;
-        int y = work.top + (work.bottom - work.top - height) / 2;
-        int gap = scale(16);
-        if (position % 3 == 0) x = work.left + gap;
-        if (position % 3 == 2) x = work.right - width - gap;
-        if (position / 3 == 0) y = work.top + gap;
-        if (position / 3 == 2) y = work.bottom - height - gap;
-
-        if (g_font) DeleteObject(g_font);
-        if (g_detailFont) DeleteObject(g_detailFont);
-        g_font = CreateFontW(-scale(27), 0, 0, 0, FW_MEDIUM, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-        g_detailFont = CreateFontW(-scale(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                                   OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-
-        x = std::clamp(x, static_cast<int>(work.left), std::max(static_cast<int>(work.left), static_cast<int>(work.right) - width));
-        y = std::clamp(y, static_cast<int>(work.top), std::max(static_cast<int>(work.top), static_cast<int>(work.bottom) - height));
-        SetWindowPos(g_picker, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        g_layoutDirty = false;
+    if (g_layoutDirty) {
+        if (!LayoutPicker()) return;
+        g_paintedCandidates = g_candidates;
     }
-    InvalidateRect(g_picker, nullptr, FALSE);
+
+    const int count = static_cast<int>(g_paintedCandidates.size());
+    const int page = (std::max(0, g_selection) / g_pageSize) * g_pageSize;
+    const bool selectionChanged = g_layoutDirty || g_paintedSelection != g_selection;
+    if (selectionChanged) {
+        const float target = static_cast<float>(std::max(0, g_selection - page));
+        if (g_layoutDirty || g_viewOffset != page || g_paintedSelection < 0 || !g_animatePicker) {
+            g_selectionPosition = target;
+        }
+        g_selectionFrom = g_selectionPosition;
+        g_selectionStart = now;
+        g_paintedSelection = g_selection;
+        g_viewOffset = page;
+        g_pickerDetails.clear();
+        if (count > g_pageSize && g_selection >= 0) {
+            g_pickerDetails = std::to_wstring(g_selection + 1) + L" / " + std::to_wstring(count);
+        }
+        if (g_settings.showUnicode && g_selection >= 0) {
+            if (!g_pickerDetails.empty()) g_pickerDetails += L"  ·  ";
+            g_pickerDetails += UnicodeDetails(g_paintedCandidates[g_selection]);
+        }
+    }
+    g_layoutDirty = false;
+    FadePicker(1);
 }
+
 
 LRESULT CALLBACK PickerProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
-        case WM_PAINT:
-            PaintPicker(window);
-            return 0;
         case kUpdatePicker:
-        case WM_TIMER:
             UpdatePicker();
+            return 0;
+        case WM_TIMER:
+            if (wParam == kAnimationTimer) AnimatePicker();
+            if (wParam == kPickerTimer) UpdatePicker();
             return 0;
         case kSaveUsage:
             SaveUsage();
@@ -1293,7 +1469,15 @@ DWORD WINAPI PickerThread(void*) {
         return 1;
     }
 
-    SetLayeredWindowAttributes(g_picker, 0, 255, LWA_ALPHA);
+    ULONG_PTR graphicsToken;
+    Gdiplus::GdiplusStartupInput graphicsOptions;
+    if (Gdiplus::GdiplusStartup(&graphicsToken, &graphicsOptions, nullptr) != Gdiplus::Ok) {
+        Wh_Log(L"Could not initialize graphics for the accent picker");
+        DestroyWindow(g_picker);
+        UnregisterClassW(kWindowClass, module);
+        return 1;
+    }
+
     LoadSettings();
     LoadUsage();
 
@@ -1325,8 +1509,7 @@ DWORD WINAPI PickerThread(void*) {
     if (g_usageSequence) SaveUsage();
     DestroyWindow(g_picker);
     UnregisterClassW(kWindowClass, module);
-    if (g_font) DeleteObject(g_font);
-    if (g_detailFont) DeleteObject(g_detailFont);
+    Gdiplus::GdiplusShutdown(graphicsToken);
     if (g_icu) FreeLibrary(g_icu);
     if (oldDpi) SetThreadDpiAwarenessContext(oldDpi);
     return keyboard ? 0 : 1;
