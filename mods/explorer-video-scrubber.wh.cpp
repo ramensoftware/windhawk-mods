@@ -10,7 +10,6 @@
 // @homepage        https://github.com/HeyOkay/ExplorerVideoScrubber
 // @license         MIT
 // @include         explorer.exe
-// @include         windhawk-ui.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -luuid -lcomctl32 -lgdi32 -lshlwapi -lshell32 -lpsapi -lruntimeobject -lwindowscodecs
 // ==/WindhawkMod==
@@ -35,21 +34,17 @@ The ordinary thumbnail returns when the pointer leaves the item.
 3. Open an ordinary filesystem folder in Explorer or a standard Windows
    Open/Save file dialog and use Medium, Large or Extra large icons.
    Details and List views are excluded.
-4. On Windhawk 2.0 beta 1 or newer, enable the mod and open its **Settings**.
-   Use **Additional target applications** to choose an application and apply
-   the list. Fully exit and reopen that application, including background
-   processes, before testing its file dialog.
+4. To enable previews in another 64-bit application, open the mod's
+   **Advanced > Custom process inclusion list** and add its executable name,
+   for example `chrome.exe`. Apply the change, then fully exit and reopen
+   that application, including background processes, before testing its dialog.
 5. To save frames, explicitly enable **Middle button > Save frame as Windows
    thumbnail**. A fresh installation keeps the ordinary middle-button action.
 
 Network videos and cloud placeholder files are excluded by default. Virtual
 folders and views such as search results are not supported.
-The application picker edits Windhawk's **Custom process inclusion list**;
-existing entries are retained. The Advanced tab remains available for manual
-configuration and older Windhawk versions. Explorer is the default preview
-target. A separate branch runs in Windhawk's settings window to show the picker;
-it does not initialize video preview there. The picker is available while the
-mod is enabled and included in the Windhawk UI process.
+Explorer is the default preview target. Additional applications use Windhawk's
+**Custom process inclusion list**; existing entries are retained when updating.
 Application-specific file pickers and 32-bit applications are not supported.
 In selected applications, preview workers start only after a native file view
 appears. The RAM cache is separate per process.
@@ -3683,516 +3678,6 @@ void Stop() {
 }
 }  // namespace evs
 
-namespace processpicker {
-// Windhawk 2's public UI extension ABI. This branch runs only in the settings
-// host; it never creates the preview App, hooks a view, or starts FFmpeg.
-using MessageHandler = void (*)(void*, UINT64, const wchar_t*, size_t);
-using Register = UINT64 (*)(const wchar_t*, MessageHandler, void*);
-using Post = BOOL (*)(UINT64, const wchar_t*, size_t);
-using Unregister = void (*)(UINT64);
-struct State {
-    Register add = nullptr;
-    Post post = nullptr;
-    Unregister remove = nullptr;
-    evs::Handle stop{CreateEventW(nullptr, TRUE, FALSE, nullptr)};
-    evs::Handle wake{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
-    evs::Handle worker;
-    std::atomic<UINT64> requested{0};
-    UINT64 extension = 0;
-};
-std::unique_ptr<State> state;
-bool uiProcess = false;
-
-std::wstring JsonString(std::wstring_view value) {
-    std::wstring out = L"\"";
-    for (wchar_t c : value) {
-        if (c == L'\\' || c == L'\"') {
-            out += L'\\';
-            out += c;
-        } else if (c < 0x20) {
-            wchar_t escaped[7]{};
-            swprintf_s(escaped, ARRAYSIZE(escaped), L"\\u%04x", unsigned(c));
-            out += escaped;
-        } else {
-            out += c;
-        }
-    }
-    return out + L'\"';
-}
-bool SelectableName(std::wstring_view name) {
-    if (name.size() < 5 || name.size() > 255 ||
-        std::any_of(name.begin(), name.end(),
-                    [](wchar_t c) { return c < 0x20; }) ||
-        name.find_first_of(L"\\/:*?\"<>|\r\n") != std::wstring_view::npos ||
-        _wcsicmp(std::wstring(name.substr(name.size() - 4)).c_str(), L".exe"))
-        return false;
-    bool host = name.size() >= 8 &&
-                CompareStringOrdinal(name.data(), 8, L"windhawk", 8, TRUE) ==
-                    CSTR_EQUAL;
-    return !host && _wcsicmp(std::wstring(name).c_str(), L"explorer.exe");
-}
-struct NameLess {
-    bool operator()(const std::wstring& a, const std::wstring& b) const {
-        return CompareStringOrdinal(a.c_str(), int(a.size()), b.c_str(),
-                                    int(b.size()), TRUE) == CSTR_LESS_THAN;
-    }
-};
-BOOL CALLBACK VisibleProcess(HWND window, LPARAM data) {
-    if (IsWindowVisible(window)) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(window, &pid);
-        if (pid)
-            reinterpret_cast<std::set<DWORD>*>(data)->insert(pid);
-    }
-    return TRUE;
-}
-std::wstring ProcessOptions(State& s) {
-    std::set<DWORD> pids;
-    if (!EnumWindows(VisibleProcess, reinterpret_cast<LPARAM>(&pids)))
-        return L"{\"type\":\"processes\",\"items\":[],"
-               L"\"error\":\"Cannot enumerate applications\"}";
-    DWORD session = 0;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &session))
-        return L"{\"type\":\"processes\",\"items\":[],"
-               L"\"error\":\"Cannot query session\"}";
-    std::set<std::wstring, NameLess> names;
-    for (DWORD pid : pids) {
-        if (WaitForSingleObject(s.stop, 0) == WAIT_OBJECT_0)
-            break;
-        DWORD processSession = 0;
-        if (!ProcessIdToSessionId(pid, &processSession) ||
-            processSession != session)
-            continue;
-        evs::Handle process(
-            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
-        if (!process.h)
-            continue;
-        USHORT machine = 0, native = 0;
-        if (!IsWow64Process2(process, &machine, &native) ||
-            (machine != IMAGE_FILE_MACHINE_UNKNOWN &&
-             machine != IMAGE_FILE_MACHINE_AMD64 &&
-             machine != IMAGE_FILE_MACHINE_ARM64))
-            continue;
-        wchar_t path[32768]{};
-        DWORD length = ARRAYSIZE(path);
-        if (!QueryFullProcessImageNameW(process, 0, path, &length))
-            continue;
-        std::wstring name = PathFindFileNameW(path);
-        if (SelectableName(name))
-            names.insert(std::move(name));
-        if (names.size() >= 256)
-            break;
-    }
-    std::wstring json = L"{\"type\":\"processes\",\"items\":[";
-    for (const auto& name : names) {
-        if (json.back() != L'[')
-            json += L',';
-        auto value = JsonString(name);
-        json += L"{\"value\":" + value + L",\"label\":" + value + L"}";
-    }
-    return json + L"]}";
-}
-DWORD WINAPI Worker(void* context) {
-    auto& s = *static_cast<State*>(context);
-    HANDLE events[]{s.stop.h, s.wake.h};
-    while (WaitForMultipleObjects(2, events, FALSE, INFINITE) ==
-           WAIT_OBJECT_0 + 1) {
-        UINT64 extension = s.requested.exchange(0);
-        if (!extension)
-            continue;
-        auto json = ProcessOptions(s);
-        if (WaitForSingleObject(s.stop, 0) == WAIT_OBJECT_0)
-            break;
-        s.post(extension, json.c_str(), json.size());
-    }
-    return 0;
-}
-void Message(void* context,
-             UINT64 extension,
-             const wchar_t* text,
-             size_t length) {
-    if (!text || std::wstring_view(text, length) != L"processes")
-        return;
-    auto& s = *static_cast<State*>(context);
-    // The first request can arrive before Register returns its extension ID.
-    // Keep this shared host callback short; the worker does the enumeration.
-    s.requested.store(extension);
-    SetEvent(s.wake);
-}
-bool Init() {
-    int count = 0;
-    auto args = CommandLineToArgvW(GetCommandLineW(), &count);
-    if (!args)
-        return false;
-    bool broker = false;
-    for (int i = 1; args && i < count; ++i)
-        broker = broker || !wcscmp(args[i], L"--runtime-broker");
-    LocalFree(args);
-    if (broker)
-        return false;
-    auto app = GetModuleHandleW(nullptr);
-    auto s = std::make_unique<State>();
-    s->add = reinterpret_cast<Register>(
-        GetProcAddress(app, "WhUiExtensionRegister"));
-    s->post =
-        reinterpret_cast<Post>(GetProcAddress(app, "WhUiExtensionPostMessage"));
-    s->remove = reinterpret_cast<Unregister>(
-        GetProcAddress(app, "WhUiExtensionUnregister"));
-    if (!s->add || !s->post || !s->remove || !s->stop.h || !s->wake.h)
-        return false;
-    state = std::move(s);
-    return true;
-}
-void Start() {
-    if (!state)
-        return;
-    std::wstring script =
-        LR"EVSUI(
-// Executed as a Windhawk UI extension. The native embedding replaces this token
-// with a JSON string literal. No settings values are duplicated in mod YAML.
-(() => {
-  'use strict';
-  const modId = __EVS_MOD_ID__;
-  const ru = /^ru(-|$)/i.test(document.documentElement.lang || navigator.language || '');
-  const tr = (en, russian) => ru ? russian : en;
-  const text = {
-    title: tr('Additional target applications', 'Дополнительные приложения'),
-    description: tr('Choose applications whose standard Open / Save dialogs should show video previews. Explorer is enabled by default.', 'Выберите приложения, в стандартных окнах «Открыть / Сохранить» которых нужно превью видео. Проводник включён по умолчанию.'),
-    apps: tr('Running 64-bit applications', 'Запущенные 64-разрядные приложения'),
-    choose: tr('Select an application…', 'Выберите приложение…'),
-    manual: tr('Or enter an executable name, e.g. chrome.exe', 'Или введите имя процесса, например chrome.exe'),
-    add: tr('Add', 'Добавить'),
-    apply: tr('Apply targets', 'Применить список'),
-    reload: tr('Reload saved list', 'Загрузить сохранённый список'),
-    remove: tr('Remove', 'Удалить'),
-    advanced: tr('Advanced entry', 'Запись из расширенных настроек'),
-    restart: tr('After applying, fully exit the selected application, including its background processes, then reopen it. Closing only its window may not be enough.', 'После применения полностью закройте выбранное приложение, включая его фоновые процессы, затем откройте его снова. Закрытия одного окна может быть недостаточно.'),
-    customOnly: tr('“Use only custom inclusion/exclusion lists” is enabled in Advanced. Default targets, including Explorer and this settings extension, may be excluded. This control does not change that option.', 'В расширенных настройках включено «Использовать только пользовательские списки включения/исключения». Проводник и это расширение настроек могут быть исключены. Этот переключатель здесь не изменяется.'),
-    invalid: tr('Enter only an executable basename ending in .exe, without paths, wildcards or separators.', 'Введите только имя файла с расширением .exe, без пути, масок и разделителей.'),
-    conflict: tr('The saved targets or configuration scope changed elsewhere. Reload the saved list before editing again.', 'Сохранённый список или область конфигурации изменились в другом месте. Загрузите сохранённый список перед дальнейшим редактированием.'),
-    unavailable: tr('The installed editable configuration is unavailable.', 'Установленная конфигурация для редактирования недоступна.'),
-    success: tr('Targets saved and checked. Restart the affected application.', 'Список сохранён и проверен. Перезапустите выбранное приложение.'),
-    loading: tr('Reading saved targets…', 'Чтение сохранённого списка…'),
-    saving: tr('Saving and checking targets…', 'Сохранение и проверка списка…'),
-    empty: tr('No additional targets.', 'Дополнительных процессов нет.'),
-    noApps: tr('No eligible running applications found.', 'Подходящие запущенные приложения не найдены.'),
-  };
-  let closed = false, mounted = null, unlisten = null, listenerExpired = false, rejectListener = null;
-  let nextId = -1 - Math.floor(Math.random() * 1000000000);
-  let nativeItems = [], nativeError = '', nativePending = false, nativeTimer = null;
-  const pending = new Map();
-  const timers = new Set();
-  const later = (fn, delay) => {
-    const id = setTimeout(() => { timers.delete(id); fn(); }, delay);
-    timers.add(id);
-    return id;
-  };
-  const clear = id => { if (id !== null) { clearTimeout(id); timers.delete(id); } };
-  const unique = values => { const seen = new Set(); return values.filter(value => { const key = value.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }); };
-  const equivalent = (a, b) => {
-    const left = new Set(a.map(value => value.toLowerCase()));
-    const right = new Set(b.map(value => value.toLowerCase()));
-    return left.size === right.size && [...left].every(value => right.has(value));
-  };
-  const exeName = value => value.length <= 255 && !/[\\/:*?"<>|;\x00-\x1f]/.test(value) && /^\S(?:.*\S)?\.exe$/i.test(value);
-  const entries = config => {
-    if (!config || !Array.isArray(config.includeCustom) || !config.includeCustom.every(value => typeof value === 'string')) throw new Error(text.unavailable);
-    return unique(config.includeCustom);
-  };
-  const scope = config => config.userScope === 'active' ? 'user' : 'global';
-  const dirty = state => !equivalent(state.draft, state.base);
-  const active = state => !closed && mounted === state;
-  const errorMessage = error => error instanceof Error ? error.message : String(error);
-  const element = (tag, content, parent) => {
-    const node = document.createElement(tag);
-    if (content !== undefined) node.textContent = content;
-    if (parent) parent.appendChild(node);
-    return node;
-  };
-  const button = (label, parent, click) => {
-    const node = element('button', label, parent);
-    node.type = 'button'; node.addEventListener('click', click);
-    return node;
-  };
-  const style = element('style', `
-    .evs-target-picker{--evs-bg:#fff;--evs-fg:#242424;--evs-border:#b7b7b7;--evs-muted:#606060;--evs-error:#ac2424;--evs-good:#237335;color:var(--evs-fg);background:var(--evs-bg);border:1px solid var(--evs-border);border-radius:10px;padding:16px;margin:12px 0;font:inherit;color-scheme:light}
-    .evs-target-picker[data-evs-theme=dark]{--evs-bg:#242424;--evs-fg:#eee;--evs-border:#626262;--evs-muted:#bbb;--evs-error:#ffabab;--evs-good:#9bd7a4;color-scheme:dark}
-    .evs-target-picker h3{margin:0 0 8px;font-size:1.05em}.evs-target-picker p{margin:8px 0;line-height:1.45}.evs-target-picker .evs-muted{color:var(--evs-muted)}
-    .evs-target-picker .evs-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.evs-target-picker input,.evs-target-picker select,.evs-target-picker button{font:inherit;color:var(--evs-fg);background:var(--evs-bg);border:1px solid var(--evs-border);border-radius:6px;padding:7px 10px;max-width:100%}.evs-target-picker select{min-width:220px}.evs-target-picker input{flex:1;min-width:200px}
-    .evs-target-picker button{cursor:pointer}.evs-target-picker button:disabled,.evs-target-picker select:disabled,.evs-target-picker input:disabled{opacity:.55;cursor:default}.evs-target-picker :focus-visible{outline:2px solid #6b9ff5;outline-offset:2px}
-    .evs-target-picker ul{list-style:none;padding:0;margin:10px 0}.evs-target-picker li{display:flex;align-items:center;gap:10px;padding:5px 0}.evs-target-picker li span{overflow-wrap:anywhere;flex:1}.evs-target-picker li small{color:var(--evs-muted)}.evs-target-picker [data-kind=error]{color:var(--evs-error)}.evs-target-picker [data-kind=success]{color:var(--evs-good)}
-  `, document.head || document.documentElement);
-
-  const listenerReady = new Promise((resolve, reject) => {
-    rejectListener = reject;
-    const api = window.__TAURI__;
-    if (!api?.event?.listen || !api?.core?.invoke) { reject(new Error('Windhawk IPC is unavailable.')); return; }
-    const deadline = later(() => { listenerExpired = true; reject(new Error('Windhawk IPC listener timed out.')); }, 8000);
-    Promise.resolve().then(() => api.event.listen('wh-ipc', event => {
-      if (closed) return;
-      const envelope = event.payload;
-      if (!envelope || typeof envelope !== 'object') return;
-      if (envelope.type === 'reply') {
-        const request = pending.get(envelope.messageId);
-        if (request && request.command === envelope.command && envelope.data?.modId === modId) {
-          pending.delete(envelope.messageId); clear(request.timer); request.resolve(envelope.data);
-        }
-      } else if (envelope.type === 'event' && envelope.command === 'setNewModConfig' && envelope.data?.modId === modId && mounted) {
-        if (mounted.saving) mounted.deferredRead = true;
-        else void readConfig(mounted, false);
-      }
-    })).then(remove => {
-      clear(deadline);
-      if (closed || listenerExpired) { remove(); reject(new Error('Extension closed.')); return; }
-      unlisten = remove; resolve();
-    }, error => { clear(deadline); reject(error); });
-  });
-  // A listener failure may precede mounting the settings page.
-  listenerReady.catch(() => {});
-
-  async function rpc(command, data) {
-    await listenerReady;
-    if (closed) throw new Error('Extension closed.');
-    return new Promise((resolve, reject) => {
-      const id = nextId--;
-      const fail = error => {
-        if (!pending.has(id)) return;
-        clear(pending.get(id).timer); pending.delete(id); reject(error);
-      };
-      const timer = later(() => fail(new Error(tr('Windhawk did not reply in time.', 'Windhawk не ответил вовремя.'))), 12000);
-      pending.set(id, { command, timer, resolve, reject });
-      Promise.resolve().then(() => window.__TAURI__.core.invoke('wh_ipc', {
-        envelope: { type: 'messageWithReply', command, messageId: id, data: { ...data, modId } }
-      })).catch(fail);
-    });
-  }
-  async function getConfig() {
-    const reply = await rpc('getModConfig', {});
-    if (reply.error) throw new Error(reply.error.message || JSON.stringify(reply.error));
-    entries(reply.config);
-    return reply.config;
-  }
-  function status(state, message, kind = '') {
-    state.message = message; state.kind = kind;
-    if (active(state)) { state.status.textContent = message; state.status.dataset.kind = kind; }
-  }
-  function theme(state) {
-    const values = (getComputedStyle(state.form).color || '').match(/[\d.]+/g);
-    state.section.dataset.evsTheme = values && (+values[0] + +values[1] + +values[2]) / 3 > 145 ? 'dark' : 'light';
-  }
-  function options(state) {
-    const chosen = new Set(state.draft.map(value => value.toLowerCase()));
-    const available = nativeItems.filter(item => !chosen.has(item.value.toLowerCase()));
-    const fingerprint = JSON.stringify(available);
-    // Replacing native select options while its popup is open can dismiss it.
-    // Keep the current menu stable, then apply changed results on blur/change.
-    if (!state.selectOpen && fingerprint !== state.optionsFingerprint) {
-      state.select.replaceChildren();
-      const placeholder = element('option', text.choose, state.select); placeholder.value = '';
-      for (const item of available) {
-        const option = element('option', item.label, state.select); option.value = item.value;
-      }
-      state.optionsFingerprint = fingerprint;
-    }
-    state.processStatus.textContent = nativeError || (nativeItems.length === 0 && !nativePending ? text.noApps : '');
-    state.processStatus.dataset.kind = nativeError ? 'error' : '';
-  }
-  function render(state) {
-    if (!active(state)) return;
-    state.list.replaceChildren();
-    if (!state.draft.length) element('li', text.empty, state.list);
-    for (const value of state.draft) {
-      const row = element('li', undefined, state.list);
-      element('span', value, row);
-      if (!exeName(value)) element('small', text.advanced, row);
-      const remove = button(text.remove, row, () => {
-        state.draft = state.draft.filter(item => item.toLowerCase() !== value.toLowerCase());
-        ++state.draftRevision;
-        status(state, state.conflict ? text.conflict : '', state.conflict ? 'error' : ''); render(state);
-      });
-      remove.setAttribute('aria-label', `${text.remove}: ${value}`); remove.disabled = state.saving || !state.loaded || state.conflict;
-    }
-    const disabled = !state.loaded || state.saving || state.conflict;
-    state.select.disabled = disabled; state.manual.disabled = disabled; state.add.disabled = disabled;
-    state.apply.disabled = disabled || !dirty(state); state.reload.disabled = state.saving;
-    state.warning.hidden = !state.config?.includeExcludeCustomOnly;
-    options(state); theme(state);
-  }
-  function acceptConfig(state, config, discard) {
-    const saved = entries(config);
-    if (!discard && state.loaded && dirty(state) && (!equivalent(saved, state.base) || scope(config) !== state.baseScope)) {
-      state.config = config; state.conflict = true;
-      status(state, text.conflict, 'error'); render(state); return;
-    }
-    state.config = config;
-    if (discard || !state.loaded || !dirty(state)) {
-      state.base = saved; state.draft = [...saved]; state.baseScope = scope(config); state.conflict = false;
-      status(state, '');
-    }
-    state.loaded = true; render(state);
-  }
-  async function readConfig(state, discard) {
-    const generation = ++state.readGeneration;
-    const revision = state.draftRevision;
-    try {
-      const config = await getConfig();
-      if (active(state) && generation === state.readGeneration) acceptConfig(state, config, discard && revision === state.draftRevision);
-    } catch (error) {
-      if (active(state) && generation === state.readGeneration) { status(state, errorMessage(error), 'error'); render(state); }
-    }
-  }
-  async function save(state) {
-    if (!active(state) || !state.loaded || state.saving || state.conflict || !dirty(state)) return;
-    const wanted = [...state.draft]; state.saving = true; ++state.readGeneration;
-    status(state, text.saving); render(state);
-    try {
-      const fresh = await getConfig();
-      if (!active(state)) return;
-      if (!equivalent(entries(fresh), state.base) || scope(fresh) !== state.baseScope) {
-        state.config = fresh; state.conflict = true; throw new Error(text.conflict);
-      }
-      const reply = await rpc('updateModConfig', { config: { includeCustom: wanted } });
-      if (!reply.succeeded) throw new Error(reply.error?.message || tr('Windhawk refused the change.', 'Windhawk отклонил изменение.'));
-      const checked = await getConfig();
-      if (!active(state)) return;
-      if (!equivalent(entries(checked), wanted) || scope(checked) !== scope(fresh)) {
-        state.conflict = true; throw new Error(tr('The saved targets did not match. Reload the saved list.', 'Сохранённый список не совпадает. Загрузите сохранённый список.'));
-      }
-      state.config = checked; state.base = entries(checked); state.draft = [...state.base];
-      state.baseScope = scope(checked); state.conflict = false; state.deferredRead = false;
-      status(state, text.success, 'success');
-    } catch (error) { if (active(state)) status(state, errorMessage(error), 'error'); }
-    finally {
-      state.saving = false;
-      if (active(state)) {
-        render(state);
-        if (state.deferredRead) { state.deferredRead = false; if (!state.conflict) void readConfig(state, false); }
-      }
-    }
-  }
-  function requestProcesses() {
-    if (closed || nativePending) return;
-    nativePending = true;
-    nativeTimer = later(() => {
-      nativePending = false; nativeTimer = null;
-      nativeError = tr('The running application list did not arrive.', 'Список запущенных приложений не получен.');
-      if (mounted) options(mounted);
-    }, 8000);
-    try { windhawkExtension.postMessage('processes'); }
-    catch (error) { clear(nativeTimer); nativeTimer = null; nativePending = false; nativeError = errorMessage(error); if (mounted) options(mounted); }
-  }
-  function onNativeMessage(event) {
-    if (closed) return;
-    try {
-      const reply = JSON.parse(event.data);
-      if (reply.type !== 'processes' || !Array.isArray(reply.items)) return;
-      clear(nativeTimer); nativeTimer = null; nativePending = false;
-      nativeItems = [...new Map(reply.items.filter(item => item && typeof item.value === 'string' && exeName(item.value) && typeof item.label === 'string').map(item => [item.value.toLowerCase(), item])).values()];
-      nativeError = typeof reply.error === 'string' ? reply.error : '';
-      if (mounted) options(mounted);
-    } catch { /* Ignore messages outside this extension's protocol. */ }
-  }
-  function mount(form) {
-    const state = { form, base: [], draft: [], config: null, loaded: false, saving: false, conflict: false, deferredRead: false, readGeneration: 0, draftRevision: 0 };
-    mounted = state;
-    state.section = element('section'); state.section.className = 'evs-target-picker';
-    state.section.setAttribute('data-evs-process-picker', '');
-    element('h3', text.title, state.section); element('p', text.description, state.section);
-    state.list = element('ul', undefined, state.section);
-    element('p', text.apps, state.section);
-    const controls = element('div', undefined, state.section); controls.className = 'evs-controls';
-    state.select = element('select', undefined, controls); state.select.setAttribute('aria-label', text.apps);
-    const openSelect = () => { state.selectOpen = true; requestProcesses(); };
-    state.select.addEventListener('focus', openSelect); state.select.addEventListener('pointerdown', openSelect);
-    state.select.addEventListener('blur', () => { state.selectOpen = false; options(state); });
-    const addValue = value => {
-      if (!state.loaded || state.saving || state.conflict) return;
-      value = value.trim();
-      if (!exeName(value)) { status(state, text.invalid, 'error'); return; }
-      if (!state.draft.some(item => item.toLowerCase() === value.toLowerCase())) {
-        state.draft.push(value); ++state.draftRevision;
-      }
-      state.manual.value = ''; status(state, ''); render(state);
-    };
-    state.select.addEventListener('change', () => { state.selectOpen = false; if (state.select.value) addValue(state.select.value); else options(state); });
-    state.processStatus = element('p', '', state.section); state.processStatus.className = 'evs-muted'; state.processStatus.setAttribute('aria-live', 'polite');
-    const manualRow = element('div', undefined, state.section); manualRow.className = 'evs-controls';
-    state.manual = element('input', undefined, manualRow); state.manual.type = 'text'; state.manual.placeholder = text.manual; state.manual.setAttribute('aria-label', text.manual);
-    state.manual.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addValue(state.manual.value); } });
-    state.add = button(text.add, manualRow, () => addValue(state.manual.value));
-    const actions = element('div', undefined, state.section); actions.className = 'evs-controls';
-    state.apply = button(text.apply, actions, () => { void save(state); });
-    state.reload = button(text.reload, actions, () => { if (!state.saving) void readConfig(state, true); });
-    element('p', text.restart, state.section).className = 'evs-muted';
-    state.warning = element('p', text.customOnly, state.section); state.warning.dataset.kind = 'error';
-    state.status = element('p', '', state.section); state.status.setAttribute('role', 'status'); state.status.setAttribute('aria-live', 'polite');
-    form.parentNode.appendChild(state.section);
-    status(state, text.loading); render(state); void readConfig(state, true); requestProcesses();
-  }
-  function syncMount() {
-    if (closed) return;
-    const root = [...document.querySelectorAll('[data-testid="mod-details"]')].find(node => node.getAttribute('data-mod-id') === modId);
-    const toolbar = root?.querySelector('[data-testid="mod-settings-toolbar"]');
-    const form = toolbar?.closest('form');
-    const editable = form && root.contains(form) && form.querySelector('[data-testid="mod-settings-save"]');
-    if (mounted && (!editable || mounted.form !== form || !mounted.section.isConnected)) {
-      ++mounted.readGeneration; mounted.section.remove(); mounted = null;
-    }
-    if (!mounted && editable) mount(form);
-  }
-  function close() {
-    if (closed) return;
-    closed = true; listenerExpired = true; rejectListener?.(new Error('Extension closed.'));
-    observer.disconnect(); themeObserver.disconnect();
-    windhawkExtension.removeEventListener('message', onNativeMessage);
-    windhawkExtension.removeEventListener('close', close);
-    if (unlisten) { unlisten(); unlisten = null; }
-    mounted?.section.remove(); mounted = null; style.remove();
-    for (const request of pending.values()) request.reject(new Error('Extension closed.'));
-    pending.clear(); for (const id of timers) clearTimeout(id); timers.clear();
-  }
-  const observer = new MutationObserver(syncMount);
-  const themeObserver = new MutationObserver(() => { if (mounted) theme(mounted); });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
-  if (document.body) themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
-  windhawkExtension.addEventListener('message', onNativeMessage);
-  windhawkExtension.addEventListener('close', close);
-  syncMount();
-})();
-
-)EVSUI";
-    constexpr std::wstring_view marker = L"__EVS_MOD_ID__";
-    auto location = script.find(marker);
-    if (location == std::wstring::npos)
-        return;
-    script.replace(location, marker.size(), JsonString(WH_MOD_ID));
-    state->worker.h = CreateThread(nullptr, 0, Worker, state.get(), 0, nullptr);
-    if (!state->worker.h) {
-        Wh_Log(L"Cannot start application picker worker: error=%u",
-               GetLastError());
-        return;
-    }
-    state->extension = state->add(script.c_str(), Message, state.get());
-    if (!state->extension) {
-        SetEvent(state->stop);
-        WaitForSingleObject(state->worker, INFINITE);
-        Wh_Log(L"Cannot register application picker UI.");
-    }
-}
-
-void Stop() {
-    if (!state)
-        return;
-    if (state->extension)
-        state->remove(std::exchange(state->extension, 0));
-    SetEvent(state->stop);
-    SetEvent(state->wake);
-    if (state->worker.h)
-        WaitForSingleObject(state->worker, INFINITE);
-}
-}  // namespace processpicker
-
 BOOL Wh_ModInit() {
     using namespace evs;
     wchar_t processPath[32768]{};
@@ -4200,10 +3685,6 @@ BOOL Wh_ModInit() {
         GetModuleFileNameW(nullptr, processPath, ARRAYSIZE(processPath));
     if (!length || length >= ARRAYSIZE(processPath))
         return FALSE;
-    if (!_wcsicmp(PathFindFileNameW(processPath), L"windhawk-ui.exe")) {
-        processpicker::uiProcess = true;
-        return processpicker::Init();
-    }
     bool explorer = !_wcsicmp(PathFindFileNameW(processPath), L"explorer.exe");
     g = new App;
     g->cfg = LoadSettings();
@@ -4241,10 +3722,6 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 void Wh_ModAfterInit() {
-    if (processpicker::uiProcess) {
-        processpicker::Start();
-        return;
-    }
     using namespace evs;
     {
         // Windhawk has applied all hooks queued during ModInit.
@@ -4260,23 +3737,15 @@ void Wh_ModAfterInit() {
     EnumWindows(ObserveRoot, 0);
 }
 void Wh_ModBeforeUninit() {
-    if (processpicker::uiProcess) {
-        processpicker::Stop();
-        return;
-    }
     evs::Stop();
 }
 void Wh_ModUninit() {
-    if (processpicker::uiProcess) {
-        processpicker::state.reset();
-        return;
-    }
     // Function hooks have been removed before this entry point.
     evs::ReleaseHookModules();
     delete evs::g;
     evs::g = nullptr;
 }
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
-    *reload = !processpicker::uiProcess;
+    *reload = TRUE;
     return TRUE;
 }
