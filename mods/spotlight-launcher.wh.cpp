@@ -2,7 +2,7 @@
 // @id              spotlight-launcher
 // @name            Spotlight Launcher
 // @description     Application launcher. Alt+Space opens a floating search bar that finds your programs instantly.
-// @version         1.3.0
+// @version         1.3.1
 // @author          David Ravelo
 // @github          https://github.com/DavidRaveloU
 // @include         windhawk.exe
@@ -1453,6 +1453,7 @@ static const UINT_PTR TIMER_EVFALLBACK = 9;  // "find:" via Everything: fall bac
 static const UINT_PTR TIMER_WINCLOSE = 10;   // re-read the window list while a closed window disappears
 static const UINT_PTR TIMER_WINACTION = 11;  // verify an async window action once it has landed
 static const UINT_PTR TIMER_STARTCHECK = 12;  // dismiss the Start menu when the Windows key opened it
+static const UINT_PTR TIMER_CLIPRETRY = 13;   // retry opening the clipboard while another process holds it
 static const int HOTKEY_ID = 1;
 
 // ===== Types =====
@@ -17409,19 +17410,45 @@ static int BandNextWord(int pos) {
     return pos;
 }
 
+// ===== Clipboard capture (WM_CLIPBOARDUPDATE) =====
+// Windows fires WM_CLIPBOARDUPDATE several times per real copy, and the source app often still
+// holds the clipboard for the first few milliseconds. The capture turns on two levers:
+//   * GetClipboardSequenceNumber is a monotonic ticker across the desktop, so repeat notifications
+//     for the same copy are collapsed by caching the last handled value.
+//   * OpenClipboard can fail while another process owns it, but a Sleep loop would freeze the UI
+//     thread exactly while the OLE handoff Chrome and Office use needs the message pump running.
+//     When the open fails, the capture reschedules itself with a Windows timer so the pump stays
+//     alive; a bounded number of retries fire about 15 ms apart.
+// All state is UI-thread only.
+
+static DWORD g_clipSeqLastHandled = 0;
+static int g_clipRetryAttempts = 0;
+static constexpr int kClipRetryMaxAttempts = 8;
+static constexpr UINT kClipRetryIntervalMs = 15;
+
+// User-triggered paste (Ctrl+V into the search field): a single open, no retry needed because
+// the user chose the moment, so a busy clipboard means "try again" not "missed the race".
 static std::wstring ClipboardText() {
     std::wstring r;
     if (!OpenClipboard(g_hwnd)) return r;
-    HANDLE h = GetClipboardData(CF_UNICODETEXT);
-    if (h) {
-        const wchar_t* p = (const wchar_t*)GlobalLock(h);
-        if (p) {
+    if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
+        if (const wchar_t* p = (const wchar_t*)GlobalLock(h)) {
             r = p;
             GlobalUnlock(h);
         }
     }
     CloseClipboard();
     return r;
+}
+
+// Two opt-out markers that never require the clipboard to be open: the capture can bail before
+// trying to open at all. Password managers often set the Exclude format.
+static bool HasCheapOptOutMarker() {
+    static const UINT kExclude =
+        RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    static const UINT kIgnore = RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
+    return (kExclude && IsClipboardFormatAvailable(kExclude)) ||
+           (kIgnore && IsClipboardFormatAvailable(kIgnore));
 }
 
 // ===== Clipboard history (opt-in, text and images) =====
@@ -17446,35 +17473,21 @@ static bool ClipHistoryOnDisk() {
     return true;
 }
 
-// True when the app that put the content on the clipboard asked monitors to keep it out of history.
-// Password managers set these, and Windows' own clipboard history honours them. The clipboard can be
-// busy right after a copy, so this retries and, when the flag is there but cannot be read, skips the
-// copy instead of risking a password in the history.
-static bool ClipboardOptedOut() {
-    static const UINT kExclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
-    static const UINT kIgnore = RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
+// Reads the CanIncludeInClipboardHistory DWORD and returns true when it is 0 or unreadable.
+// Assumes the clipboard is already open for g_hwnd: the caller owns opening, retry and closing.
+// Windows' own clipboard history honours this flag, so password managers set it to opt out of
+// both.
+static bool IsHistoryOptedOut() {
     static const UINT kHistory = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
-    if ((kExclude && IsClipboardFormatAvailable(kExclude)) ||
-        (kIgnore && IsClipboardFormatAvailable(kIgnore))) {
-        return true;
-    }
     if (!kHistory || !IsClipboardFormatAvailable(kHistory)) return false;
-    for (int attempt = 0; attempt < 5; ++attempt) {
-        if (!OpenClipboard(g_hwnd)) {
-            Sleep(10);
-            continue;
-        }
-        bool optedOut = true;  // unreadable: fail safe
-        if (HANDLE h = GetClipboardData(kHistory)) {
-            if (const DWORD* v = (const DWORD*)GlobalLock(h)) {
-                optedOut = *v == 0;
-                GlobalUnlock(h);
-            }
-        }
-        CloseClipboard();
-        return optedOut;
+    HANDLE h = GetClipboardData(kHistory);
+    if (!h) return true;  // the flag is there but unreadable: fail safe, do not store
+    bool optedOut = true;
+    if (const DWORD* v = (const DWORD*)GlobalLock(h)) {
+        optedOut = (*v == 0);
+        GlobalUnlock(h);
     }
-    return true;  // could not check it: do not store the copy
+    return optedOut;
 }
 
 // Deletes every saved entry and its image, used by "Clear Clipboard History" and when the feature is
@@ -17858,77 +17871,154 @@ static void AddClipEntry(std::wstring payload, bool image, int w, int h) {
     RefreshClipList();
 }
 
-// Saves the image on the clipboard, if there is one, as a PNG entry. Returns true when it was added.
-static bool CaptureClipboardImage() {
-    std::vector<uint32_t> px;
-    int w = 0, h = 0;
-    if (!OpenClipboard(g_hwnd)) return false;
-    HANDLE dib = GetClipboardData(CF_DIBV5);
-    if (!dib) dib = GetClipboardData(CF_DIB);
-    if (dib) {
-        const BYTE* base = (const BYTE*)GlobalLock(dib);
-        if (base) {
-            DibToPixels(base, GlobalSize(dib), px, w, h);
-            GlobalUnlock(dib);
-        }
-    }
-    CloseClipboard();
-    if (px.empty() || w <= 0 || h <= 0) return false;
-    const std::wstring dir = ClipImageDir();
-    if (dir.empty()) return false;
-    SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);  // created only when there is something to save
-    wchar_t name[64] = L"";
-    swprintf_s(name, L"%016llx.dat", (unsigned long long)ClipImageHash(px, w, h));
-    const std::wstring file = dir + L"\\" + name;
-    // The name is the content hash, so the same image copied twice reuses its file instead of
-    // encoding it again.
-    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES &&
-        !SaveClipPng(file, px.data(), w, h)) {
-        DeleteFileW(file.c_str());  // never leave a half-written file behind
-        return false;
-    }
-    AddClipEntry(std::wstring(name) + L"|" + std::to_wstring(w) + L"x" + std::to_wstring(h), true,
-                 w, h);
-    return true;
-}
+// What one capture pass found on the clipboard. Only one of text/pixels is populated.
+// A file copied in Explorer arrives as CF_HDROP plus a text fallback with just its name; the path
+// is what we actually want, so File wins over Text when both are present.
+struct ClipCapture {
+    enum Kind { None, Text, File, Image } kind = None;
+    std::wstring text;             // Text or File
+    std::vector<uint32_t> pixels;  // Image, decoded via DibToPixels
+    int width = 0;
+    int height = 0;
+};
 
-// Called from WM_CLIPBOARDUPDATE: text wins when the copy has it (a link copied from a browser
-// carries both), otherwise the image is saved. Copies that ask to stay out of clipboard history
-// (password managers and Windows itself) are ignored.
-// A file copied in Explorer publishes its name as text too, which is not useful to paste. The path
-// from CF_HDROP is: Enter pastes it into an address bar, a chat or a terminal.
-static std::wstring ClipboardFirstFile() {
-    std::wstring r;
-    if (!OpenClipboard(g_hwnd)) return r;
+// Reads the current clipboard in priority order: file, text, image. The clipboard must already
+// be open for g_hwnd; the caller owns opening and closing so each capture needs at most one open.
+static void ReadCurrentClipboard(ClipCapture& out) {
     if (HDROP drop = (HDROP)GetClipboardData(CF_HDROP)) {
         const UINT len = DragQueryFileW(drop, 0, nullptr, 0);
         if (len > 0 && len < kMaxClipChars) {
             std::wstring path((size_t)len + 1, L'\0');
             if (DragQueryFileW(drop, 0, &path[0], len + 1) == len) {
                 path.resize(len);
-                r = std::move(path);
+                out.kind = ClipCapture::File;
+                out.text = std::move(path);
+                return;
             }
         }
     }
-    CloseClipboard();
-    return r;
+    if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
+        if (const wchar_t* p = (const wchar_t*)GlobalLock(h)) {
+            out.kind = ClipCapture::Text;
+            out.text = p;
+            GlobalUnlock(h);
+            return;
+        }
+    }
+    HANDLE dib = GetClipboardData(CF_DIBV5);
+    if (!dib) dib = GetClipboardData(CF_DIB);
+    if (!dib) return;
+    const BYTE* base = (const BYTE*)GlobalLock(dib);
+    if (!base) return;
+    DibToPixels(base, GlobalSize(dib), out.pixels, out.width, out.height);
+    GlobalUnlock(dib);
+    if (out.pixels.empty() || out.width <= 0 || out.height <= 0) {
+        out.pixels.clear();
+        out.width = out.height = 0;
+        return;
+    }
+    out.kind = ClipCapture::Image;
 }
 
-static void CaptureClipboard() {
+// Saves an image capture as a PNG and files the entry. The pixels were already extracted inside
+// the open-clipboard window; the slow work (encoding, file I/O) runs out here so the clipboard
+// is released promptly.
+static void FinalizeClipImageEntry(ClipCapture& cap) {
+    const std::wstring dir = ClipImageDir();
+    if (dir.empty()) return;
+    SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);  // created only when there is something to save
+    wchar_t name[64] = L"";
+    swprintf_s(name, L"%016llx.dat",
+               (unsigned long long)ClipImageHash(cap.pixels, cap.width, cap.height));
+    const std::wstring file = dir + L"\\" + name;
+    // The name is the content hash, so the same image copied twice reuses its file instead of
+    // encoding it again.
+    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES &&
+        !SaveClipPng(file, cap.pixels.data(), cap.width, cap.height)) {
+        DeleteFileW(file.c_str());  // never leave a half-written file behind
+        return;
+    }
+    AddClipEntry(std::wstring(name) + L"|" + std::to_wstring(cap.width) + L"x" +
+                     std::to_wstring(cap.height),
+                 true, cap.width, cap.height);
+}
+
+// Opens the clipboard once, reads whatever is there, and files the entry. When another process
+// still holds the clipboard, schedules a retry with TIMER_CLIPRETRY so the UI thread keeps
+// pumping messages (a blocking Sleep here can prolong the OLE handoff Chrome and Office use to
+// deliver the data, which is the opposite of helpful). After kClipRetryMaxAttempts retries the
+// copy is skipped with a log line.
+static void TryCapture() {
+    if (HasCheapOptOutMarker()) {
+        Wh_Log(L"clipboard: copy skipped, the source app asked to keep it out of history");
+        g_clipRetryAttempts = 0;
+        return;
+    }
+    if (!OpenClipboard(g_hwnd)) {
+        if (++g_clipRetryAttempts <= kClipRetryMaxAttempts) {
+            SetTimer(g_hwnd, TIMER_CLIPRETRY, kClipRetryIntervalMs, nullptr);
+            return;
+        }
+        Wh_Log(L"clipboard: skipped, could not open after %d attempts (clipboard busy)",
+               g_clipRetryAttempts);
+        g_clipRetryAttempts = 0;
+        return;
+    }
+    const bool optedOut = IsHistoryOptedOut();
+    ClipCapture cap;
+    if (!optedOut) ReadCurrentClipboard(cap);
+    CloseClipboard();
+    g_clipRetryAttempts = 0;
+    if (g_hwnd) KillTimer(g_hwnd, TIMER_CLIPRETRY);  // any leftover retry from an earlier copy
+
+    if (optedOut) {
+        Wh_Log(L"clipboard: copy skipped, the source app asked to keep it out of history");
+        return;
+    }
+    switch (cap.kind) {
+        case ClipCapture::File:
+            AddClipEntry(std::move(cap.text), false, 0, 0);
+            return;
+        case ClipCapture::Text:
+            if (cap.text.size() > kMaxClipChars) {
+                Wh_Log(L"clipboard: text skipped, %u characters is over the limit of %u",
+                       (unsigned)cap.text.size(), (unsigned)kMaxClipChars);
+                return;
+            }
+            if (TrimBlanks(cap.text).empty()) return;
+            AddClipEntry(std::move(cap.text), false, 0, 0);
+            return;
+        case ClipCapture::Image:
+            FinalizeClipImageEntry(cap);
+            return;
+        case ClipCapture::None:
+            Wh_Log(L"clipboard: nothing saved, no text, file or image could be read");
+            return;
+    }
+}
+
+// === Public interface, called from the window procedure. ===
+
+// WM_CLIPBOARDUPDATE: Windows posts 2-3 notifications per real copy, so this collapses them by
+// caching the clipboard sequence number of the last copy that was handled.
+static void NotifyClipboardChanged() {
     if (!g_cfg.clipboardHistory) return;
-    if (ClipboardOptedOut()) return;
-    // A file arrives as CF_HDROP plus a text fallback with just its name: keep the path.
-    std::wstring files = ClipboardFirstFile();
-    if (!files.empty()) {
-        AddClipEntry(std::move(files), false, 0, 0);
+    const DWORD seq = GetClipboardSequenceNumber();
+    if (seq == g_clipSeqLastHandled) return;  // duplicate notification for the same copy
+    g_clipSeqLastHandled = seq;
+    g_clipRetryAttempts = 0;  // fresh copy: start the retry budget over
+    TryCapture();
+}
+
+// WM_TIMER with wParam == TIMER_CLIPRETRY: the previous open attempt failed and the clipboard
+// may have been released by now.
+static void OnClipboardRetryTimer() {
+    if (g_hwnd) KillTimer(g_hwnd, TIMER_CLIPRETRY);
+    if (!g_cfg.clipboardHistory) {
+        g_clipRetryAttempts = 0;
         return;
     }
-    std::wstring text = ClipboardText();
-    if (!text.empty() && text.size() <= kMaxClipChars && !TrimBlanks(text).empty()) {
-        AddClipEntry(std::move(text), false, 0, 0);
-        return;
-    }
-    CaptureClipboardImage();
+    TryCapture();
 }
 
 // Removes the selected clipboard entry (Ctrl+Shift+R while "clip:" is active).
@@ -20569,6 +20659,8 @@ static LRESULT CALLBACK LauncherWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     DismissStartMenu();
                     ForceForeground(hwnd);
                 }
+            } else if (wp == TIMER_CLIPRETRY) {
+                OnClipboardRetryTimer();
             } else if (wp == TIMER_COPY) {
                 KillTimer(g_hwnd, TIMER_COPY);
                 MarkDirty();  // redraw without the "Copied" flash
@@ -21126,7 +21218,7 @@ static LRESULT CALLBACK LauncherWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             return 0;
 
         case WM_CLIPBOARDUPDATE:
-            CaptureClipboard();
+            NotifyClipboardChanged();
             return 0;
 
         case WM_COPYDATA: {
