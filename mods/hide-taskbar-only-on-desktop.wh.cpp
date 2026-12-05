@@ -115,8 +115,14 @@ for ($i = 1; $i -le 16; $i++) {
 
 A window that spans two displays can keep both taskbars visible. The mod also
 tracks borderless fullscreen apps per display and hides the corresponding
-taskbar. Opening Start or using **Win+T** or **Win+B** to focus the taskbar can
-reveal it for keyboard navigation.
+taskbar. Opening Start or Search reveals the taskbar on that display. **Win+T**
+and **Win+B** reveal the taskbar when it receives focus. **Tab** and **F6**
+can also move focus from the desktop to the taskbar.
+
+While taskbar visibility is enabled, the Windhawk tool process receives background
+keyboard input to recognize navigation shortcuts and Escape. It does not record
+typed text or log keystrokes. Positioning-only mode does not register for keyboard
+input.
 
 When the **Windows Animations** Windhawk mod is present, the mod recognizes
 its animation windows during app transitions. For example, when an app closes
@@ -650,21 +656,17 @@ HWND g_lastForegroundApplicationWindow = nullptr;
 HMONITOR g_lastForegroundApplicationMonitor = nullptr;
 HWND g_previousForegroundApplicationWindow = nullptr;
 HMONITOR g_previousForegroundApplicationMonitor = nullptr;
-// Windows can automatically move focus to Shell_TrayWnd after the last
-// application window disappears. Keep a short record of that real departure
-// so the resulting accessibility focus is not treated as keyboard navigation.
 // Worker-thread state. Only a navigation command can start a keyboard reveal.
 constexpr DWORD kTaskbarShortcutGraceMs = 650;
 ULONGLONG g_taskbarShortcutDeadline = 0;
-bool g_leftWinDown = false;
-bool g_rightWinDown = false;
+// Allow a quick queued chord even if the physical Win key is already up.
+constexpr DWORD kWinChordGraceMs = 250;
+ULONGLONG g_winChordDeadline = 0;
 bool g_taskbarForegroundKeyboardActivated = false;
 HWND g_keyboardTaskbarWindow = nullptr;
 bool g_startMenuSessionActive = false;
 HWND g_startMenuSessionWindow = nullptr;
 ULONGLONG g_lastMinimizeTransitionTick = 0;
-// True only while a minimize/restore transition is still in flight. The
-// transition tick remains briefly afterward for post-transition reassertion.
 HWND g_restoringWindow = nullptr;
 ULONGLONG g_restoreDeadline = 0;
 ULONGLONG g_launcherProbeDeadline = 0;
@@ -864,22 +866,10 @@ bool ShouldRevealOnHover(const TaskbarMonitorState& state) {
         g_settings.hoverAllMonitors || IsMonitorSelected(state.monitorNumber, g_settings.hoverMonitor);
 }
 
-bool GetWindowProcessImageName(DWORD pid, wchar_t* output, size_t outputCount) {
-    if (!pid || !output || outputCount == 0) return false;
-    output[0] = L'\0';
-    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!process) return false;
-    DWORD size = static_cast<DWORD>(outputCount);
-    BOOL result = QueryFullProcessImageNameW(process, 0, output, &size);
-    CloseHandle(process);
-    return result && output[0] != L'\0';
-}
 enum class ShellProcessKind {
     None, Explorer, KnownShell, StartMenu, Search, };
 
-ShellProcessKind GetShellProcessKind(DWORD pid) {
-    wchar_t imagePath[MAX_PATH] = {};
-    if (!GetWindowProcessImageName( pid, imagePath, ARRAYSIZE(imagePath) )) return ShellProcessKind::None;
+ShellProcessKind ShellProcessKindFromPath(const wchar_t* imagePath) {
     const wchar_t* baseName = wcsrchr(imagePath, L'\\');
     baseName = baseName ? baseName + 1 : imagePath;
     if (_wcsicmp(baseName, L"explorer.exe") == 0) return ShellProcessKind::Explorer;
@@ -897,6 +887,14 @@ ShellProcessKind GetShellProcessKind(DWORD pid) {
     }
     return ShellProcessKind::None;
 }
+
+bool ClassifyShellProcess(HANDLE process, ShellProcessKind& kind) {
+    wchar_t imagePath[MAX_PATH] = {};
+    DWORD size = ARRAYSIZE(imagePath);
+    if (!QueryFullProcessImageNameW(process, 0, imagePath, &size)) return false;
+    kind = ShellProcessKindFromPath(imagePath);
+    return true;
+}
 constexpr size_t kMaxShellProcessCacheEntries = 64;
 struct ShellProcessKindCache {
     DWORD pids[kMaxShellProcessCacheEntries] = {};
@@ -909,13 +907,56 @@ ShellProcessKind GetShellProcessKindCached( ShellProcessKindCache& cache, DWORD 
     for (size_t i = 0; i < cache.count; ++i) {
         if (cache.pids[i] == pid) return cache.kinds[i];
     }
-    const ShellProcessKind kind = GetShellProcessKind(pid);
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    ShellProcessKind kind = ShellProcessKind::None;
+    if (process) {
+        ClassifyShellProcess(process, kind);
+        CloseHandle(process);
+    }
     if (cache.count < kMaxShellProcessCacheEntries) {
         cache.pids[cache.count] = pid;
         cache.kinds[cache.count] = kind;
         ++cache.count;
     }
     return kind;
+}
+
+// Worker-thread only. Child-window lifecycle events can be the only signal
+// that a hosted Search panel closed. Reuse process lookups across those events.
+struct EventProcessEntry {
+    DWORD pid;
+    HANDLE process;
+    ShellProcessKind kind;
+};
+EventProcessEntry g_eventProcesses[8]{};
+size_t g_nextEventProcess = 0;
+
+ShellProcessKind EventShellProcessKind(DWORD pid) {
+    if (!pid) return ShellProcessKind::None;
+    for (auto& entry : g_eventProcesses) {
+        if (entry.pid != pid) continue;
+        if (WaitForSingleObject(entry.process, 0) == WAIT_TIMEOUT) return entry.kind;
+        CloseHandle(entry.process);
+        entry = {};
+        break;
+    }
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, pid);
+    const bool canWait = process != nullptr;
+    if (!canWait) {
+        // Some processes grant image queries without granting wait access.
+        process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!process) return ShellProcessKind::None;
+    }
+    ShellProcessKind kind = ShellProcessKind::None;
+    if (!ClassifyShellProcess(process, kind) || !canWait) {
+        CloseHandle(process);
+        return kind;
+    }
+    auto& entry = g_eventProcesses[g_nextEventProcess];
+    if (entry.process) CloseHandle(entry.process);
+    entry = {pid, process, kind};
+    g_nextEventProcess = (g_nextEventProcess + 1) % ARRAYSIZE(g_eventProcesses);
+    return entry.kind;
 }
 
 bool IsWindowCloaked(HWND hwnd) {
@@ -1001,8 +1042,7 @@ bool IsShellSurfaceEventWindow(HWND hwnd, const WCHAR* className,
     if (IsLauncherProcess(processKind)) return true;
     const bool isShellProcess =
         processKind == ShellProcessKind::Explorer ||
-        processKind == ShellProcessKind::KnownShell ||
-        processKind == ShellProcessKind::StartMenu;
+        processKind == ShellProcessKind::KnownShell;
     if (!isShellProcess) return false;
     if (IsTaskbarPopupClass(className)) {
         const bool genericPopup =
@@ -1012,9 +1052,6 @@ bool IsShellSurfaceEventWindow(HWND hwnd, const WCHAR* className,
         return !genericPopup || IsPopupOwnedByTaskbar(hwnd);
     }
     if (IsAltTabClass(className)) return true;
-    if (wcscmp(className, L"Windows.UI.Composition.DesktopWindowContentBridge") == 0) {
-        return processKind == ShellProcessKind::StartMenu;
-    }
     if (wcsncmp(className, L"XamlExplorerHostIslandWindow",
                 wcslen(L"XamlExplorerHostIslandWindow")) == 0) {
         if (wcscmp(className, L"XamlExplorerHostIslandWindow_WASDK") == 0) {
@@ -1032,8 +1069,7 @@ bool IsShellSurfaceEventWindow(HWND hwnd, const WCHAR* className,
             rect.right > rect.left && rect.bottom > rect.top;
     }
     return wcscmp(className, L"Windows.UI.Core.CoreWindow") == 0 &&
-           (processKind == ShellProcessKind::KnownShell ||
-            processKind == ShellProcessKind::StartMenu);
+           processKind == ShellProcessKind::KnownShell;
 }
 bool IsShellSurfaceWindow(HWND hwnd, const WCHAR* className,
                            ShellProcessKind processKind) {
@@ -1474,6 +1510,7 @@ bool IsMeaningfulMonitorIntersection(const RECT& windowRect,
 BOOL CALLBACK ScanWindowsWithMonitorsProc(HWND hwnd, LPARAM lParam) {
     ScanContext* context = reinterpret_cast<ScanContext*>(lParam);
     if ( !context || !context->monitors || !context->result ) return TRUE;
+    if (!IsWindowVisible(hwnd) && !HasWindowsAnimationsAnimationSession(hwnd)) return TRUE;
     WCHAR className[256] = {};
     if ( GetClassNameW(hwnd, className, ARRAYSIZE(className)) == 0 ) return TRUE;
     DWORD pid = 0;
@@ -2011,7 +2048,7 @@ bool RestoringToMaximized(HWND hwnd) {
          (IsIconic(hwnd) && (placement.flags & WPF_RESTORETOMAXIMIZED))));
 }
 
-void UpdateTaskbarState(bool trace = false) {
+void UpdateTaskbarState() {
     ApplyPendingSettings();
     MonitorList monitors = GetCurrentMonitors();
     RefreshTaskbarMonitorStates(monitors);
@@ -2220,20 +2257,22 @@ void UpdateTaskbarState(bool trace = false) {
         if (show) {
             RemoveTaskbarIntegrityProtection(state.hwnd);
         }
-        if (trace || show == state.hiddenByMod) {
-            WCHAR appClass[128]{}, shellClass[128]{};
-            if (monitorIndex >= 0) {
-                if (HWND app = scan.applicationOnMonitor[monitorIndex])
-                    GetClassNameW(app, appClass, ARRAYSIZE(appClass));
-                if (HWND shell = scan.shellSurfaceOnMonitor[monitorIndex])
-                    GetClassNameW(shell, shellClass, ARRAYSIZE(shellClass));
-            }
+        if (show == state.hiddenByMod) {
+            WCHAR appClass[128], shellClass[128];
+            // Wh_Log evaluates its arguments only when logging is enabled.
+            auto windowClass = [monitorIndex](const auto& windows, WCHAR (&buffer)[128]) {
+                if (monitorIndex < 0 || !windows[monitorIndex] ||
+                    !GetClassNameW(windows[monitorIndex], buffer, ARRAYSIZE(buffer))) return L"";
+                return static_cast<const WCHAR*>(buffer);
+            };
             Wh_Log(L"Visibility display=%d show=%d app=%d maximized=%d fullscreen=%d shell=%d "
                    L"keyboard=%d hover=%d popup=%d eligible=%d launcher=%d restoring=%d appClass=%s shellClass=%s",
                    state.monitorNumber, show, monitorIndex >= 0 && scan.applicationOnMonitor[monitorIndex],
                    monitorIndex >= 0 && scan.maximizedOnMonitor[monitorIndex],
                    monitorIndex >= 0 && scan.fullscreenOnMonitor[monitorIndex], shellSurface,
-                   keyboardTaskbarKeepsVisible, hoverKeepsVisible, popupKeepsVisible, eligible, startMenuKeepsVisible, restoreKeepsVisible, appClass, shellClass);
+                   keyboardTaskbarKeepsVisible, hoverKeepsVisible, popupKeepsVisible, eligible, startMenuKeepsVisible, restoreKeepsVisible,
+                   windowClass(scan.applicationOnMonitor, appClass),
+                   windowClass(scan.shellSurfaceOnMonitor, shellClass));
         }
         SetTaskbarState(state, show);
     }
@@ -2472,19 +2511,31 @@ bool IsTaskbarMouseActivated(HWND hwnd) {
     return cursorOverTaskbar || IsAnyMouseButtonDown();
 }
 
+// Use the input timestamp so dispatching a backlog after unlock cannot renew a shortcut.
+ULONGLONG InputMessageTick() {
+    const ULONGLONG now = GetTickCount64();
+    const DWORD age = static_cast<DWORD>(now) - static_cast<DWORD>(GetMessageTime());
+    return now - age;
+}
+
 // Observe taskbar navigation without registering or consuming Windows hotkeys.
 // No key history or text is retained. Runs only in the active visibility worker.
 void HandleNavigationKey(USHORT key, bool released) {
-    if (key == VK_LWIN) { g_leftWinDown = !released; return; }
-    if (key == VK_RWIN) { g_rightWinDown = !released; return; }
+    if (key == VK_LWIN || key == VK_RWIN) {
+        g_winChordDeadline = released ? 0 : InputMessageTick() + kWinChordGraceMs;
+        return;
+    }
     if (released) return;
+    const bool recentWinPress = g_winChordDeadline && GetTickCount64() <= g_winChordDeadline;
+    g_winChordDeadline = 0;
     if (key == VK_ESCAPE) {
         if (!g_taskbarForegroundKeyboardActivated && !g_taskbarShortcutDeadline) return;
         EndTaskbarKeyboardSession();
         PostRefresh();
         return;
     }
-    const bool shortcut = (key == 'T' || key == 'B') && (g_leftWinDown || g_rightWinDown);
+    const bool shortcut = (key == 'T' || key == 'B') && (recentWinPress ||
+        ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000));
     if (!shortcut && key != VK_TAB && key != VK_F6) {
         g_taskbarShortcutDeadline = 0;
         return;
@@ -2496,7 +2547,7 @@ void HandleNavigationKey(USHORT key, bool released) {
         if (!foreground || !GetClassNameW(foreground, name, ARRAYSIZE(name)) ||
             !IsDesktopInfrastructureWindow(foreground, name)) return;
     }
-    g_taskbarShortcutDeadline = GetTickCount64() + kTaskbarShortcutGraceMs;
+    g_taskbarShortcutDeadline = InputMessageTick() + kTaskbarShortcutGraceMs;
     if (AcceptTaskbarKeyboardFocus(root)) {
         g_taskbarShortcutDeadline = 0;
         PostRefresh();
@@ -2622,13 +2673,12 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             GetPropW(hwnd, kWindowsAnimationsAnimationGhostProp)) {
             ArmWindowsAnimationsCloseProbeTimer();
         }
-        WCHAR className[256] = {};
-        if (!hwnd || GetClassNameW(hwnd, className, ARRAYSIZE(className)) == 0) return;
         DWORD pid = 0;
         GetWindowThreadProcessId(hwnd, &pid);
-        ShellProcessKindCache processCache = {};
-        const ShellProcessKind processKind =
-            GetShellProcessKindCached(processCache, pid);
+        const ShellProcessKind processKind = EventShellProcessKind(pid);
+        if (processKind == ShellProcessKind::None) return;
+        WCHAR className[256] = {};
+        if (!GetClassNameW(hwnd, className, ARRAYSIZE(className))) return;
         const bool isStartMenu =
             IsStartMenuShellWindow(hwnd, className, processKind);
         if (!isStartMenu &&
@@ -2757,8 +2807,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         if (hwnd) GetClassNameW(hwnd, foregroundClassName, ARRAYSIZE(foregroundClassName));
         if (g_minimizeInProgress && g_minimizingWindow) {
             if (hwnd == g_minimizingWindow && !IsIconic(hwnd)) {
-                // MINIMIZEEND starts the restore transition. Once the restored
-                // application actually becomes foreground, that transition is done.
+                // The minimize target regained focus before becoming iconic.
                 g_minimizeInProgress = false;
                 g_lastMinimizeTransitionTick = GetTickCount64();
                 if (g_workerMessageWindow) {
@@ -3166,8 +3215,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
         if (g_workerReadyEvent) SetEvent(g_workerReadyEvent);
         return 0;
     }
-    g_leftWinDown = (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0;
-    g_rightWinDown = (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
+    g_winChordDeadline = 0;
     RAWINPUTDEVICE keyboard{1, 6, RIDEV_INPUTSINK, g_workerMessageWindow};
     if (!RegisterRawInputDevices(&keyboard, 1, sizeof(keyboard)))
         Wh_Log(L"Taskbar shortcut input unavailable (%lu)", GetLastError());
@@ -3203,7 +3251,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
             }
             if (msg.wParam == timerId) {
                 RefreshNativeAutoHideState();
-                UpdateTaskbarState(true);
+                UpdateTaskbarState();
             }
             continue;
         }
@@ -3264,6 +3312,10 @@ DWORD WINAPI WorkerThread(LPVOID) {
     SafeUnhookWinEvent(g_windowDestroyHook);
     SafeUnhookWinEvent(g_foregroundLocationHook);
     g_foregroundLocationWindow = nullptr;
+    for (auto& entry : g_eventProcesses) {
+        if (entry.process) CloseHandle(entry.process);
+        entry = {};
+    }
     RAWINPUTDEVICE removeKeyboard{1, 6, RIDEV_REMOVE, nullptr};
     RegisterRawInputDevices(&removeKeyboard, 1, sizeof(removeKeyboard));
     DestroyWorkerMessageWindow();
