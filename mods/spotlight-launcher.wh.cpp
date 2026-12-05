@@ -1782,6 +1782,7 @@ static ID2D1SolidColorBrush* g_brush = nullptr;
 static ID2D1SolidColorBrush* g_matchBrush = nullptr;
 static ID2D1StrokeStyle* g_roundStroke = nullptr;
 static ID2D1LinearGradientBrush* g_gradBrush = nullptr;  // subtle sheen at the top of the cards
+static ID2D1LinearGradientBrush* g_sheenBrush = nullptr; // white top-to-bottom sheen (Glass/Frosted)
 static ID2D1BitmapBrush* g_thumbBrush = nullptr;  // reused for image previews (device-dependent)
 static ID2D1LinearGradientBrush* g_glow1 = nullptr;      // Aurora effect gradient (accent 1)
 static ID2D1LinearGradientBrush* g_glow2 = nullptr;      // Aurora effect gradient (accent 2)
@@ -2922,6 +2923,7 @@ static D2D1_COLOR_F Mix(const D2D1_COLOR_F& a, const D2D1_COLOR_F& b, float t, f
 // Builds the whole palette from the chosen color (background + accents).
 static void LoadPalette() {
     SafeRelease(g_gradBrush);  // the gradients depend on the current palette
+    SafeRelease(g_sheenBrush); // neutral white, but tied to the render target's lifetime
     SafeRelease(g_glow1);
     SafeRelease(g_glow2);
     const int nColors = (int)(sizeof(kColors) / sizeof(kColors[0]));
@@ -5066,6 +5068,15 @@ static std::wstring GenerateEntryId() {
     return buf;
 }
 
+// Record separator for storage joined into a single Wh_SetStringValue. Earlier versions used '\n',
+// which portable Windhawk (its INI backend) turns into spaces, so only the first record came back
+// after a restart. '\x1E' is the ASCII Record Separator control char, which no INI line handling
+// touches and which EscapeStoreField / TrimHistField both strip from user content. Readers accept
+// either character so old data still loads.
+static constexpr wchar_t kStoreRecSep = L'\x1E';
+static constexpr wchar_t kStoreRecSeps[] = L"\n\x1E";
+static constexpr size_t kMaxStoredChars = 32000;  // caps Wh_SetStringValue for portable compat
+
 static std::wstring EscapeStoreField(const std::wstring& s) {
     std::wstring o;
     o.reserve(s.size());
@@ -5074,6 +5085,7 @@ static std::wstring EscapeStoreField(const std::wstring& s) {
         else if (c == L'\n') o += L"\\n";
         else if (c == L'\r') o += L"\\r";
         else if (c == L'\t') o += L"\\t";
+        else if (c == L'\x1E') o += L' ';  // record separator: never emit it as content
         else o += c;
     }
     return o;
@@ -5134,9 +5146,9 @@ static void PruneLearn() {
 static void SaveLearn() {
     std::wstring all;
     for (const LearnEntry& e : g_learn) {
-        if (all.size() > 24000) break;  // one registry value, not a database
+        if (all.size() > kMaxStoredChars - 200) break;  // one Wh_SetStringValue, not a database
         all += std::to_wstring(e.count) + L'\t' + std::to_wstring(e.stamp) + L'\t' +
-               EscapeStoreField(e.app) + L'\t' + EscapeStoreField(e.query) + L'\n';
+               EscapeStoreField(e.app) + L'\t' + EscapeStoreField(e.query) + kStoreRecSep;
     }
     Wh_SetStringValue(LearnKey().c_str(), all.c_str());
 }
@@ -5149,7 +5161,7 @@ static void LoadLearn() {
     const std::wstring all(buf.data(), n);
     size_t start = 0;
     while (start <= all.size()) {
-        const size_t nl = all.find(L'\n', start);
+        const size_t nl = all.find_first_of(kStoreRecSeps, start);
         const std::wstring line =
             all.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
         start = (nl == std::wstring::npos) ? all.size() + 1 : nl + 1;
@@ -5214,7 +5226,7 @@ static void LoadCustomStore(std::vector<CustomEntry>& out) {
     std::wstring all(buf.data(), n);
     size_t start = 0;
     while (start <= all.size()) {
-        size_t nl = all.find(L'\n', start);
+        size_t nl = all.find_first_of(kStoreRecSeps, start);
         std::wstring line =
             all.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
         start = (nl == std::wstring::npos) ? all.size() + 1 : nl + 1;
@@ -5243,22 +5255,19 @@ static void LoadCustomStore(std::vector<CustomEntry>& out) {
 [[maybe_unused]] static void SaveCustomStore(const std::vector<CustomEntry>& storeEntries) {
     std::wstring all;
     for (const CustomEntry& e : storeEntries) {
-        if (!all.empty()) all += L'\n';
-        all += EscapeStoreField(e.id);
-        all += L'\t';
-        all += EscapeStoreField(e.name);
-        all += L'\t';
-        all += EscapeStoreField(e.type);
-        all += L'\t';
-        all += EscapeStoreField(e.target);
-        all += L'\t';
-        all += EscapeStoreField(e.args);
-        all += L'\t';
-        all += EscapeStoreField(e.keywords);
-        all += L'\t';
-        all += EscapeStoreField(e.trigger);
-        all += L'\t';
-        all += EscapeStoreField(e.hotkey);
+        std::wstring rec;
+        rec += EscapeStoreField(e.id);       rec += L'\t';
+        rec += EscapeStoreField(e.name);     rec += L'\t';
+        rec += EscapeStoreField(e.type);     rec += L'\t';
+        rec += EscapeStoreField(e.target);   rec += L'\t';
+        rec += EscapeStoreField(e.args);     rec += L'\t';
+        rec += EscapeStoreField(e.keywords); rec += L'\t';
+        rec += EscapeStoreField(e.trigger);  rec += L'\t';
+        rec += EscapeStoreField(e.hotkey);
+        // One Wh_SetStringValue: stop before we exceed what Wh_GetStringValue can read back.
+        if (all.size() + rec.size() + 1 > kMaxStoredChars) break;
+        if (!all.empty()) all += kStoreRecSep;
+        all += rec;
     }
     Wh_SetStringValue(CustomStoreKey().c_str(), all.c_str());
 }
@@ -6105,7 +6114,7 @@ static const size_t kCalcHistMax = 10;
 
 static void TrimHistField(std::wstring& s) {
     for (auto& c : s) {
-        if (c == L'\n' || c == L'\r' || c == L'\t') c = L' ';
+        if (c == L'\n' || c == L'\r' || c == L'\t' || c == L'\x1E') c = L' ';
     }
 }
 
@@ -6117,7 +6126,7 @@ static void LoadCalcHistory() {
     std::wstring all(buf, n);
     size_t start = 0;
     while (start <= all.size() && g_calcHist.size() < kCalcHistMax) {
-        size_t nl = all.find(L'\n', start);
+        size_t nl = all.find_first_of(kStoreRecSeps, start);
         std::wstring line =
             all.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
         start = (nl == std::wstring::npos) ? all.size() + 1 : nl + 1;
@@ -6144,12 +6153,14 @@ static void LoadCalcHistory() {
 static void SaveCalcHistory() {
     std::wstring all;
     for (size_t i = 0; i < g_calcHist.size(); ++i) {
-        if (i) all += L'\n';
-        all += g_calcHist[i].expr;
-        all += L'\t';
-        all += g_calcHist[i].resFmt;
-        all += L'\t';
-        all += g_calcHist[i].insVal.empty() ? g_calcHist[i].resFmt : g_calcHist[i].insVal;
+        std::wstring rec = g_calcHist[i].expr;
+        rec += L'\t';
+        rec += g_calcHist[i].resFmt;
+        rec += L'\t';
+        rec += g_calcHist[i].insVal.empty() ? g_calcHist[i].resFmt : g_calcHist[i].insVal;
+        if (all.size() + rec.size() + 1 > kMaxStoredChars) break;  // bounded Wh_SetStringValue
+        if (i) all += kStoreRecSep;
+        all += rec;
     }
     Wh_SetStringValue(CalcHistKey().c_str(), all.c_str());
 }
@@ -9932,7 +9943,8 @@ static void ReleaseBackdrop() {
 }
 
 // Recipe for each effect: blur (DIP), saturation (%), tint and grain multiplier,
-// white veil, Aurora gradient and border sheen strength.
+// white veil, Aurora gradient, border sheen strength and a top-to-bottom white sheen
+// (used by Glass to get the "liquid glass" look with light falling on the surface).
 struct EffectParams {
     double sigmaDip;
     int satPct;
@@ -9941,15 +9953,19 @@ struct EffectParams {
     float veil;
     bool glow;
     float rim;
+    float topSheen;
 };
 
 static EffectParams GetEffectParams() {
     switch (g_cfg.effect) {
-        case BgEffect::Mica:    return {70.0, 95, 1.35f, 0.2f, 0.00f, false, 1.0f};
-        case BgEffect::Glass:   return {9.0, 150, 0.45f, 0.0f, 0.00f, false, 2.2f};
-        case BgEffect::Frosted: return {42.0, 100, 0.90f, 0.7f, 0.10f, false, 1.0f};
-        case BgEffect::Aurora:  return {30.0, 135, 0.85f, 0.32f, 0.00f, true, 1.2f};
-        default:                return {30.0, 125, 1.00f, 0.4f, 0.00f, false, 1.0f};
+        case BgEffect::Mica:    return {70.0, 95, 1.35f, 0.2f, 0.00f, false, 1.0f, 0.00f};
+        // Glass: white veil + grain + top sheen give the look of a physical frosted panel
+        // with light catching the upper edge. Values raised from the original tuning after
+        // testing on dark wallpapers, where a subtle sheen is nearly invisible.
+        case BgEffect::Glass:   return {9.0, 150, 0.45f, 0.15f, 0.11f, false, 2.2f, 0.20f};
+        case BgEffect::Frosted: return {42.0, 100, 0.90f, 0.7f, 0.10f, false, 1.0f, 0.04f};
+        case BgEffect::Aurora:  return {30.0, 135, 0.85f, 0.32f, 0.00f, true, 1.2f, 0.00f};
+        default:                return {30.0, 125, 1.00f, 0.4f, 0.00f, false, 1.0f, 0.00f};
     }
 }
 
@@ -10243,6 +10259,7 @@ static void ReleaseTarget() {
     SafeRelease(g_brush);
     SafeRelease(g_matchBrush);
     SafeRelease(g_gradBrush);
+    SafeRelease(g_sheenBrush);
     SafeRelease(g_thumbBrush);
     SafeRelease(g_glow1);
     SafeRelease(g_glow2);
@@ -11706,6 +11723,12 @@ static void EnsureGradient() {
     if (!g_pal.light) MakeFadeBrush(g_pal.text, 0.095f, D2D1::Point2F(0, 1), g_gradBrush);
 }
 
+// White top-to-bottom sheen, used by Glass (and lightly by Frosted) to suggest light
+// falling on a physical glass surface. Opacity at draw time is `ep.topSheen * alpha`.
+static void EnsureSheenBrush() {
+    MakeFadeBrush(D2D1::ColorF(1.f, 1.f, 1.f), 1.f, D2D1::Point2F(0, 1), g_sheenBrush);
+}
+
 // Aurora effect: one accent gradient from each corner, fading towards the opposite one.
 static void EnsureGlow() {
     MakeFadeBrush(g_pal.accent, g_pal.light ? 0.34f : 0.40f, D2D1::Point2F(1, 1), g_glow1);
@@ -11897,6 +11920,17 @@ static void DrawCard(float x, float y, float w, float h, float alpha, bool plain
         D2D1_COLOR_F c = g_pal.bg;
         if (solid) c.a = 1.f;
         FillRR(x, y, x + w, y + h, kRadius * s, c, alpha);
+    }
+
+    if (ep.topSheen > 0.f) {
+        EnsureSheenBrush();
+        if (g_sheenBrush) {
+            // Goes most of the way down the card so the fade is gentle, not a hard band.
+            g_sheenBrush->SetStartPoint(D2D1::Point2F(x, y));
+            g_sheenBrush->SetEndPoint(D2D1::Point2F(x, y + std::max(1.f, h * 0.9f)));
+            g_sheenBrush->SetOpacity(std::min(1.f, alpha * ep.topSheen));
+            g_rt->FillRoundedRectangle(&card, g_sheenBrush);
+        }
     }
 
     EnsureGradient();
@@ -17739,9 +17773,6 @@ static size_t DibBitsOffset(const BITMAPINFOHEADER* bih) {
 }
 
 // Converts a clipboard DIB (CF_DIB or CF_DIBV5) to top-down 32bpp BGRA, scaled down to the storage
-// limit in the same blit. The alpha channel is forced opaque: Windows leaves it at 0 for screenshots
-// and browser copies, which would otherwise be saved as a fully transparent image.
-// Converts a clipboard DIB (CF_DIB or CF_DIBV5) to top-down 32bpp BGRA, scaled down to the storage
 // limit in the same blit. `avail` is the size of the clipboard block: the header's dimensions are
 // checked against it, because another app can publish a header that claims more than it sent. The
 // alpha channel is forced opaque: Windows leaves it at 0 for screenshots and browser copies, which
@@ -17880,6 +17911,7 @@ struct ClipCapture {
     std::vector<uint32_t> pixels;  // Image, decoded via DibToPixels
     int width = 0;
     int height = 0;
+    size_t droppedTextLen = 0;     // set when CF_UNICODETEXT was present but over kMaxClipChars
 };
 
 // Reads the current clipboard in priority order: file, text, image. The clipboard must already
@@ -17899,10 +17931,19 @@ static void ReadCurrentClipboard(ClipCapture& out) {
     }
     if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
         if (const wchar_t* p = (const wchar_t*)GlobalLock(h)) {
-            out.kind = ClipCapture::Text;
-            out.text = p;
+            // Bounded by the clipboard block size so we never rely on the source app ending the
+            // string with a NUL, and so a huge copy is not duplicated into our heap while the
+            // clipboard is still held. An oversized copy is flagged for logging (see TryCapture)
+            // and the image path is tried as a fallback.
+            const size_t len = wcsnlen(p, GlobalSize(h) / sizeof(wchar_t));
+            if (len > 0 && len <= kMaxClipChars) {
+                out.kind = ClipCapture::Text;
+                out.text.assign(p, len);
+                GlobalUnlock(h);
+                return;
+            }
+            if (len > kMaxClipChars) out.droppedTextLen = len;
             GlobalUnlock(h);
-            return;
         }
     }
     HANDLE dib = GetClipboardData(CF_DIBV5);
@@ -17949,6 +17990,8 @@ static void FinalizeClipImageEntry(ClipCapture& cap) {
 // deliver the data, which is the opposite of helpful). After kClipRetryMaxAttempts retries the
 // copy is skipped with a log line.
 static void TryCapture() {
+    // Shortcut: skip opening at all when the marker is already there. This is an optimisation,
+    // not the authoritative check (see below).
     if (HasCheapOptOutMarker()) {
         Wh_Log(L"clipboard: copy skipped, the source app asked to keep it out of history");
         g_clipRetryAttempts = 0;
@@ -17964,7 +18007,10 @@ static void TryCapture() {
         g_clipRetryAttempts = 0;
         return;
     }
-    const bool optedOut = IsHistoryOptedOut();
+    // Check the cheap markers again inside the open: a password manager can replace the
+    // clipboard between the shortcut above and OpenClipboard. Some password managers set only
+    // the Exclude marker, so the DWORD check (IsHistoryOptedOut) is not enough on its own.
+    const bool optedOut = HasCheapOptOutMarker() || IsHistoryOptedOut();
     ClipCapture cap;
     if (!optedOut) ReadCurrentClipboard(cap);
     CloseClipboard();
@@ -17975,16 +18021,15 @@ static void TryCapture() {
         Wh_Log(L"clipboard: copy skipped, the source app asked to keep it out of history");
         return;
     }
+    if (cap.droppedTextLen > 0) {
+        Wh_Log(L"clipboard: text skipped, %u characters is over the limit of %u",
+               (unsigned)cap.droppedTextLen, (unsigned)kMaxClipChars);
+    }
     switch (cap.kind) {
         case ClipCapture::File:
             AddClipEntry(std::move(cap.text), false, 0, 0);
             return;
         case ClipCapture::Text:
-            if (cap.text.size() > kMaxClipChars) {
-                Wh_Log(L"clipboard: text skipped, %u characters is over the limit of %u",
-                       (unsigned)cap.text.size(), (unsigned)kMaxClipChars);
-                return;
-            }
             if (TrimBlanks(cap.text).empty()) return;
             AddClipEntry(std::move(cap.text), false, 0, 0);
             return;
@@ -17992,7 +18037,10 @@ static void TryCapture() {
             FinalizeClipImageEntry(cap);
             return;
         case ClipCapture::None:
-            Wh_Log(L"clipboard: nothing saved, no text, file or image could be read");
+            // If the text was oversized, droppedTextLen already logged it; don't double-log.
+            if (cap.droppedTextLen == 0) {
+                Wh_Log(L"clipboard: nothing saved, no text, file or image could be read");
+            }
             return;
     }
 }
