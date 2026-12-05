@@ -97,14 +97,16 @@ back. Escape, Cancel or a click elsewhere discards the draft. While editing, the
 fills the card and the native actions come back when it closes. A labeled row
 shows a small tag before the label, and long labels end with an ellipsis. The
 label is kept for that specific Windows history item while it remains pinned.
-Labels are saved in Windhawk's mod storage for your Windows account, with up to
-256 labels of 160 characters each. They remain while the mod is disabled.
+Labels are saved as plain text in Windhawk's mod storage, which is shared by
+the whole PC: labels are kept apart per Windows account, but other accounts on
+the PC can usually read them. Up to 256 labels of 160 characters each are kept,
+and they remain while the mod is disabled. Labels work only on the panel page
+the mod knows; if Windows changes that page, the other tweaks keep working.
 Unpinning or deleting an item clears its label while the mod runs; if you do
 that while it is disabled, stale labels are cleaned up after it is enabled and
 loads the complete history again. Save and Clear close the editor only after
 the stored change is confirmed; a failed write keeps the editor open to retry.
-Labels from earlier preview builds are moved out of the panel's storage after
-Windhawk confirms they were saved. The label only masks the row's visual
+The label only masks the row's visual
 preview: selecting or pasting the row still uses the original clipboard item
 and its full content. This is visual masking only, not encryption or protection
 from Windows or other applications that can access clipboard history.
@@ -212,6 +214,7 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 #include <climits>
 #include <cwctype>
 #include <mutex>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -416,9 +419,6 @@ void LoadSettings() {
 // MutationObserver keeps this applied as the page re-renders, and a computed
 // tracks the items' pinned state.
 constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
-  if (config.requirePanelOrigin && (location.protocol !== 'https:' ||
-      location.hostname !== 'inputsuggestions.msdxcdn.microsoft.com' ||
-      !location.pathname.endsWith('/WindowsInternal.ComposableShell.Experiences.SuggestionUI.min.html'))) return 'unsupported';
   var S = window.__winvPanelTweaks || (window.__winvPanelTweaks = { subs: [], changed: {} });
   if (S.previewEditor) S.previewEditor.close();
   S.subs.forEach(function (s) { s.dispose(); });
@@ -677,9 +677,10 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     } catch (e) { return ''; }
   }
 
-  // The native side owns persistence. The page keeps only a working snapshot;
-  // localStorage is accessed once to migrate labels from unreleased builds.
-  var previewStoragePrefix = 'winv-panel-tweaks.preview.';
+  // The native side owns persistence; the page keeps a working snapshot.
+  // Native passes labels (and the bridge token) only to the known panel page,
+  // so labels are off elsewhere while the other tweaks keep working.
+  var labelsEnabled = !!config.labels && !!config.labelToken;
   S.previewLabels = Object.create(null);
   Object.keys(config.labels || {}).forEach(function (id) {
     S.previewLabels[previewCacheKey(id)] = config.labels[id];
@@ -689,10 +690,10 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   var storeQueue = Promise.resolve(), storeDisposed = false;
   var storeEdits = Object.create(null), clearRequested = false;
   var acknowledgedLabels = Object.assign(Object.create(null), S.previewLabels);
-  var pendingMutations = Object.create(null), pendingImports = Object.create(null);
+  var pendingMutations = Object.create(null);
   function notifyPreviewStore(op, id, label) {
     var operation = storeQueue.then(function () { return new Promise(function (resolve) {
-      if (storeDisposed) { resolve({ ok: false }); return; }
+      if (storeDisposed || !labelsEnabled) { resolve({ ok: false }); return; }
       var serial = ++storeSerial;
       var timer = setTimeout(function () { delete storeRequests[serial]; resolve({ ok: false }); }, 2000);
       storeRequests[serial] = function (reply) { clearTimeout(timer); resolve(reply); };
@@ -701,7 +702,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         // starts a navigation. The tracked WebView cancels the frame navigation;
         // the fragment carries the payload, and nothing goes over the network.
         storeFrame().src = 'about:blank#winv-panel-tweaks.preview:' + encodeURIComponent(JSON.stringify({
-          session: storeSession, request: serial, op: op, id: id || '', label: label || ''
+          token: config.labelToken, session: storeSession, request: serial, op: op, id: id || '', label: label || ''
         }));
       } catch (e) {
         clearTimeout(timer); delete storeRequests[serial]; resolve({ ok: false });
@@ -747,11 +748,12 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   }
   function setPreviewLabel(id, label, retry) {
     var cacheKey = previewCacheKey(id), desired = label || null;
+    if (!labelsEnabled) return Promise.resolve(false);
     if (retry) delete failedDeletes[cacheKey];
     storeEdits[cacheKey] = true;
     delete S.previewRevealed[cacheKey];
     if (pendingMutations[cacheKey] && pendingMutations[cacheKey].label === desired) return pendingMutations[cacheKey].promise;
-    if (!pendingMutations[cacheKey] && !pendingImports[cacheKey] && (acknowledgedLabels[cacheKey] || null) === desired) return Promise.resolve(true);
+    if (!pendingMutations[cacheKey] && (acknowledgedLabels[cacheKey] || null) === desired) return Promise.resolve(true);
     if (!label && failedDeletes[cacheKey]) return Promise.resolve(false);
     if (label) S.previewLabels[cacheKey] = label; else delete S.previewLabels[cacheKey];
     var mutation = { label: desired };
@@ -789,40 +791,6 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       if (!clearRequested && !storeEdits[previewCacheKey(id)]) S.previewLabels[previewCacheKey(id)] = reply.labels[id];
     });
     schedule();
-    // Config already contains the native snapshot. Import old keys only after
-    // a real native acknowledgement, and erase each only after durable storage.
-    try {
-      var storage = window.localStorage, keys = [];
-      for (var i = 0; i < storage.length; i++) {
-        var key = storage.key(i);
-        if (key && key.indexOf(previewStoragePrefix) === 0) keys.push(key);
-      }
-      keys.forEach(function (key) {
-        var id, label;
-        try { id = decodeURIComponent(key.substring(previewStoragePrefix.length)); label = storage.getItem(key); }
-        catch (e) { return; }
-        if (!id || id.length > 256 || !label || label.length > 160 || /[\x00-\x1f\x7f]/.test(id + label)) return;
-        var cacheKey = previewCacheKey(id);
-        var removed = clearRequested || storeEdits[cacheKey] && !getPreviewLabel(id);
-        pendingImports[cacheKey] = notifyPreviewStore(removed ? 'set' : 'import', id, removed ? '' : label);
-        pendingImports[cacheKey].then(function (result) {
-          delete pendingImports[cacheKey];
-          if (!result.ok || S.previewStoreResult !== receiveStoreResult) return;
-          var imported = result.label || null;
-          if (imported) acknowledgedLabels[cacheKey] = imported; else delete acknowledgedLabels[cacheKey];
-          // Unpin/delete or a newer edit can race the import. Wait for that
-          // final intent before deleting the old copy of the label.
-          var finalState = clearRequested ? setPreviewLabel(id, '', true) :
-            storeEdits[cacheKey] ? setPreviewLabel(id, getPreviewLabel(id) || '', true) : Promise.resolve(true);
-          finalState.then(function (ok) {
-            if (!ok) return;
-            try { storage.removeItem(key); } catch (e) {}
-            if (!clearRequested && !storeEdits[cacheKey] && imported) S.previewLabels[cacheKey] = imported;
-            schedule();
-          });
-        });
-      });
-    } catch (e) { /* A blocked legacy store must not affect native persistence. */ }
   });
   function reconcilePreviewLabels(views) {
     // A native full-list refresh replaces viewLists without deleting from the
@@ -1363,6 +1331,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   }
 
   function syncPreviewLabels(items) {
+    if (!labelsEnabled) return;
     (items || []).forEach(function (item) {
       var id = itemId(item);
       if (!id || !ko.isObservable(item.isPinned)) return;
@@ -1494,7 +1463,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     // the generic template. Its config retains ClipboardHistory datasource=7.
     // ClipboardHistoryEmpty=2 is authoritative; [] and new lists can be reloads.
     // Observe the result instead of wrapping selection/paste or native actions.
-    if (expandedView && ko.isObservable(expandedView.viewLists)) {
+    if (labelsEnabled && expandedView && ko.isObservable(expandedView.viewLists)) {
       S.subs.push(ko.computed(function () {
         var views = ko.unwrap(expandedView.viewLists) || [];
         if (views.some(function (view) {
@@ -1580,6 +1549,8 @@ constexpr size_t kMaxPreviewLabelLength = 160;
 constexpr std::wstring_view kPreviewNotifyPrefix = L"winv-panel-tweaks.preview:";
 std::mutex g_previewStorageMutex;
 std::wstring g_previewStoragePrefix;
+// Random per injected script; a bridge message must carry it.
+std::wstring g_previewToken;
 
 void InitializePreviewStorage() {
     HANDLE token;
@@ -1638,8 +1609,7 @@ std::vector<PreviewLabelRecord> ReadPreviewLabels(int* slotCount) {
     return records;
 }
 
-bool WritePreviewLabel(std::wstring_view id, std::wstring_view label,
-                       bool importOnly = false) {
+bool WritePreviewLabel(std::wstring_view id, std::wstring_view label) {
     if (g_previewStoragePrefix.empty() || !IsPreviewString(id, kMaxPreviewIdLength) ||
         (!label.empty() && !IsPreviewString(label, kMaxPreviewLabelLength))) {
         return false;
@@ -1653,8 +1623,7 @@ bool WritePreviewLabel(std::wstring_view id, std::wstring_view label,
     auto found = std::find_if(records.begin(), records.end(),
                               [&](auto const& record) { return record.id == id; });
     if (found != records.end()) {
-        // An import never replaces or removes a label already stored natively.
-        if (importOnly || found->label == label) return true;
+        if (found->label == label) return true;
         auto name = PreviewSlotName(found->slot);
         if (label.empty()) return Wh_DeleteValue(name.c_str());
         return Wh_SetStringValue(name.c_str(), value.c_str());
@@ -1711,25 +1680,17 @@ std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
         if (!(serial >= 1 && serial <= INT_MAX) || serial != static_cast<int>(serial)) return {};
         auto session = request.GetNamedString(L"session");
         if (!IsPreviewString(session, 64)) return {};
+        std::lock_guard lock(g_previewStorageMutex);
+        // Only the script this mod injected knows the current token.
+        if (g_previewToken.empty() || request.GetNamedString(L"token") != g_previewToken) return {};
         auto op = request.GetNamedString(L"op");
         bool ok = false;
         wj::JsonObject reply;
-        std::lock_guard lock(g_previewStorageMutex);
         if (op == L"hello") {
             ok = !g_previewStoragePrefix.empty();
             reply.Insert(L"labels", PreviewLabelsObject());
-        } else if (op == L"set" || op == L"import") {
-            auto id = request.GetNamedString(L"id");
-            ok = WritePreviewLabel(id,
-                                    request.GetNamedString(L"label"), op == L"import");
-            if (ok) {
-                winrt::hstring label;
-                int count;
-                for (auto const& record : ReadPreviewLabels(&count)) {
-                    if (record.id == id) { label = record.label; break; }
-                }
-                reply.Insert(L"label", wj::JsonValue::CreateStringValue(label));
-            }
+        } else if (op == L"set") {
+            ok = WritePreviewLabel(request.GetNamedString(L"id"), request.GetNamedString(L"label"));
         } else if (op == L"clear") {
             ok = ClearPreviewLabels();
         } else {
@@ -1749,11 +1710,20 @@ std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
     }
 }
 
-std::wstring CurrentScript() {
+// Labels and the bridge token go only to the known panel page. Elsewhere the
+// other tweaks still run, without labels.
+std::wstring CurrentScript(bool panelPage) {
     std::lock_guard lock(g_settingsMutex);
-    std::lock_guard storageLock(g_previewStorageMutex);
     auto config = g_pageConfig;
-    config.insert(config.size() - 1, L",requirePanelOrigin:true,labels:" + PreviewJson(PreviewLabelsObject()));
+    if (panelPage) {
+        std::lock_guard storageLock(g_previewStorageMutex);
+        std::random_device random;
+        wchar_t token[33];
+        swprintf_s(token, L"%08x%08x%08x%08x", random(), random(), random(), random());
+        g_previewToken = token;
+        config.insert(config.size() - 1, std::wstring(L",labelToken:'") + token +
+                      L"',labels:" + PreviewJson(PreviewLabelsObject()));
+    }
     return BuildScript(config);
 }
 
@@ -1805,6 +1775,10 @@ void RunScript(wuxc::WebView const& webView, std::wstring const& script) {
     } catch (...) {
         Wh_Log(L"InvokeScriptAsync error %08X", winrt::to_hresult());
     }
+}
+
+void ApplyScript(wuxc::WebView const& webView) {
+    RunScript(webView, CurrentScript(IsPreviewPanelUri(webView.Source())));
 }
 
 wuxc::WebView FindWebView(wux::DependencyObject const& element) {
@@ -1865,35 +1839,25 @@ void TrackPanelWebView(void* pageAbi) {
     // The page is reloaded at times, and every load starts without the tweaks.
     g_navigationCompletedToken = webView.NavigationCompleted(
         [](wuxc::WebView const& sender, auto const& args) {
-            if (!g_unloading && args.IsSuccess() && IsPreviewPanelUri(sender.Source())) {
-                RunScript(sender, CurrentScript());
-            }
+            if (!g_unloading) ApplyScript(sender);
         });
     g_webView = winrt::make_weak(webView);
     g_panelThreadId = GetCurrentThreadId();
     Wh_Log(L"Found the panel's WebView on thread %u", GetCurrentThreadId());
 
     // The page may already be loaded.
-    if (IsPreviewPanelUri(webView.Source())) RunScript(webView, CurrentScript());
-    else Wh_Log(L"The panel's page is not loaded: %s",
-                webView.Source() ? webView.Source().AbsoluteUri().c_str() : L"(none)");
+    ApplyScript(webView);
 }
 
 void WINAPI ApplyScriptOnPanelThread(PVOID) {
-    if (auto webView = g_webView.get(); webView && IsPreviewPanelUri(webView.Source())) {
-        RunScript(webView, CurrentScript());
-    }
+    if (auto webView = g_webView.get()) ApplyScript(webView);
 }
 
-struct RestoreWebViewRequest {
-    std::wstring script;
-    wf::IAsyncOperation<winrt::hstring> operation{nullptr};
-};
-
-// Stop the page queue before removing the bridge. InvokeScriptAsync must finish:
-// otherwise queued page messages could navigate after cancellation is detached.
+// Detaches from the WebView and runs the given script, which stops the label
+// queue and undoes the page tweaks. A message the page sends after the bridge
+// is revoked only navigates the hidden frame, and its request times out.
 void WINAPI ReleaseWebViewOnPanelThread(PVOID param) {
-    auto& request = *static_cast<RestoreWebViewRequest*>(param);
+    auto const& script = *static_cast<std::wstring const*>(param);
     if (auto webView = g_webView.get()) {
         try {
             webView.NavigationCompleted(g_navigationCompletedToken);
@@ -1901,18 +1865,8 @@ void WINAPI ReleaseWebViewOnPanelThread(PVOID param) {
             Wh_Log(L"NavigationCompleted revoke error %08X",
                    winrt::to_hresult());
         }
-        try {
-            request.operation = webView.InvokeScriptAsync(L"eval", {winrt::hstring(
-                L"if(window.__winvPanelTweaks && window.__winvPanelTweaks.previewStoreStop)"
-                L"window.__winvPanelTweaks.previewStoreStop();" + request.script)});
-        } catch (...) {
-            Wh_Log(L"Preview restore error %08X", winrt::to_hresult());
-        }
-    }
-}
-
-void WINAPI RevokePreviewBridgeOnPanelThread(PVOID) {
-    if (auto webView = g_webView.get()) {
+        RunScript(webView, L"if(window.__winvPanelTweaks && window.__winvPanelTweaks.previewStoreStop)"
+                           L"window.__winvPanelTweaks.previewStoreStop();" + script);
         try { webView.FrameNavigationStarting(g_previewNavigationToken); }
         catch (...) { Wh_Log(L"Preview bridge revoke error %08X", winrt::to_hresult()); }
     }
@@ -2577,24 +2531,10 @@ void PanelModUninit() {
     Wh_Log(L">");
     g_unloading = true;
 
-    RestoreWebViewRequest restore{BuildScript(kRestorePageConfig)};
-    RunOnPanelThread(ReleaseWebViewOnPanelThread, &restore);
-    if (restore.operation) {
-        try {
-            while (restore.operation.Status() == wf::AsyncStatus::Started) {
-                if (GetCurrentThreadId() == g_panelThreadId) {
-                    MSG message;
-                    while (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
-                        TranslateMessage(&message);
-                        DispatchMessage(&message);
-                    }
-                }
-                MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-            }
-            restore.operation.GetResults();
-        } catch (...) { Wh_Log(L"Preview restore completion error %08X", winrt::to_hresult()); }
-    }
-    RunOnPanelThread(RevokePreviewBridgeOnPanelThread, nullptr);
+    // Blocks until the panel's thread has revoked the WebView handlers, so no
+    // mod code is left attached to the WebView.
+    std::wstring restoreScript = BuildScript(kRestorePageConfig);
+    RunOnPanelThread(ReleaseWebViewOnPanelThread, &restoreScript);
     ClosePinnedViewRequest();
 }
 
