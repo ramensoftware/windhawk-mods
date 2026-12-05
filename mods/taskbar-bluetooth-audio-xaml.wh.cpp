@@ -1046,7 +1046,15 @@ void HandleIpcResponse(const std::wstring& response) {
         if(!holdOperationError) { g_errorText.clear(); if(g_operationState==UiOperationState::Error) g_operationState=UiOperationState::Idle; }
         RefreshXamlUi(); return;
     }
-    if(kind==L"error") { g_errorText=output.empty()?UiText(L"Backend error", L"Error del backend"):output; g_errorTick=GetTickCount(); g_operationState=UiOperationState::Error; RefreshXamlUi(); return; }
+    if (kind == L"error") {
+        g_errorText = output.empty()
+                          ? UiText(L"Backend error", L"Error del backend")
+                          : output;
+        g_errorTick = GetTickCount();
+        g_operationState = UiOperationState::Error;
+        RefreshXamlUi();
+        return;
+    }
 }
 
 void AddMenuRow(const DeviceInfo& d) {
