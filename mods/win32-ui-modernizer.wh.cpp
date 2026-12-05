@@ -13,6 +13,11 @@
 // @github          https://github.com/crazyboyybs
 // @include         *
 // @exclude         dwm.exe
+// @exclude         windhawk.exe
+// @exclude         windhawk-ui.exe
+// @exclude         *\UI\VSCodium.exe
+// @architecture    x86
+// @architecture    x86-64
 // @compilerOptions   -ldwmapi -lusp10 -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lwinmm -lmsimg32 -lshcore -lole32 -lshell32 -lshlwapi -luuid -lgdiplus
 // @license         GPL-3.0
 // ==/WindhawkMod==
@@ -1168,6 +1173,56 @@ struct FPUGuard {
     ~FPUGuard() { _controlfp_s(nullptr, prev, _MCW_EM | _MCW_PC | _MCW_RC | _MCW_DN); }
 };
 
+// ── In-flight hook counter ──────────────────────────────────────────────────
+// Windhawk removes the hooks before Wh_ModUninit, but a call that entered a
+// hook (or a subclass proc, which stays installed until the sweeps) earlier
+// can still be running. Hooks count themselves while they touch state that
+// Wh_ModUninit frees, and Wh_ModUninit waits for the count to drop to zero
+// before the sweeps and again before the frees. Blocking originals (message
+// dispatch, modal loops) run outside the count through HookUnscoped, so the
+// wait never depends on a hung window.
+static std::atomic<int> g_hookRefCount{0};
+static std::atomic<bool> g_hookUnloading{false};
+
+class HookRefScope {
+public:
+    HookRefScope() { g_hookRefCount.fetch_add(1, std::memory_order_acq_rel); }
+    ~HookRefScope() { g_hookRefCount.fetch_sub(1, std::memory_order_acq_rel); }
+    HookRefScope(const HookRefScope&) = delete;
+    HookRefScope& operator=(const HookRefScope&) = delete;
+};
+
+// Only valid inside a HookRefScope. After it returns, check HookUnloading()
+// before touching mod state again.
+template <typename F>
+static auto HookUnscoped(F&& call)
+{
+    struct Reacquire {
+        Reacquire() { g_hookRefCount.fetch_sub(1, std::memory_order_acq_rel); }
+        ~Reacquire() { g_hookRefCount.fetch_add(1, std::memory_order_acq_rel); }
+        Reacquire(const Reacquire&) = delete;
+        Reacquire& operator=(const Reacquire&) = delete;
+    } reacquire;
+    return call();
+}
+
+static bool HookUnloading()
+{
+    return g_hookUnloading.load(std::memory_order_acquire);
+}
+
+// DefSubclassProc can dispatch into app code or run a modal loop.
+static LRESULT DefSubclassProcUnscoped(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    return HookUnscoped([&] { return DefSubclassProc(hwnd, msg, wp, lp); });
+}
+
+static void HookRefWait()
+{
+    while (g_hookRefCount.load(std::memory_order_acquire) > 0)
+        Sleep(10);
+}
+
 // ── Window class names ──────────────────────────────────────────────────────
 // A window's class never changes while it exists, and the paint-time checks
 // ask for it thousands of times while a window opens; GetClassNameW is a
@@ -1438,8 +1493,7 @@ static bool g_isXamlProcess = false;
 
 // Sandboxed processes that can't call win32k (Chromium renderers, Firefox
 // content processes) have no windows and no GDI for the mod to style, and
-// fail its RegisterWindowMessage calls. The mod stays idle there.
-static bool g_win32kLockedDown = false;
+// fail its RegisterWindowMessage calls. The mod doesn't load there.
 
 static bool IsCurrentProcessWin32kLockedDown()
 {
@@ -1498,7 +1552,7 @@ static UINT DpiForPaint(HWND hwnd)
 }
 
 // Stroke style for checkbox glyphs (round caps and joins, solid)
-static Microsoft::WRL::ComPtr<ID2D1StrokeStyle> g_checkStrokeStyle;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1StrokeStyle> g_checkStrokeStyle;
 
 // Animation enabled: -1=unread, 0=off, 1=on. Atomic: read from PaintCheckBox
 // (potentially many threads, same reasoning as g_checkAnimsMutex above) and
@@ -6319,6 +6373,7 @@ static LRESULT CALLBACK CheckBoxSubclassProc(HWND, UINT, WPARAM, LPARAM, DWORD_P
 
 static LRESULT CALLBACK CheckBoxSubclassProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     bool  tracked  = false;
     float progress = 1.f;
     bool  stateUnknown = false;
@@ -6331,7 +6386,7 @@ static LRESULT CALLBACK CheckBoxSubclassProc(HWND hWnd, UINT msg, WPARAM wp, LPA
             stateUnknown = it->second.fromState < 0;
         }
     }
-    if (!tracked) return DefSubclassProc(hWnd, msg, wp, lp);
+    if (!tracked) return DefSubclassProcUnscoped(hWnd, msg, wp, lp);
 
     if (msg == WM_PAINT && stateUnknown)
     {
@@ -6350,7 +6405,7 @@ static LRESULT CALLBACK CheckBoxSubclassProc(HWND hWnd, UINT msg, WPARAM wp, LPA
         // window, so WM_DESTROY never came; comctl32 drops the subclass itself.
         std::lock_guard<std::recursive_mutex> lk(g_checkAnimsMutex);
         g_checkAnims.erase((ULONG_PTR)hWnd);
-        return DefSubclassProc(hWnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hWnd, msg, wp, lp);
     }
 
     if (msg == WM_TIMER && wp == kCheckTimerId)
@@ -6406,7 +6461,9 @@ static LRESULT CALLBACK CheckBoxSubclassProc(HWND hWnd, UINT msg, WPARAM wp, LPA
 
     if (msg == WM_LBUTTONUP)
     {
-        LRESULT r = DefSubclassProc(hWnd, msg, wp, lp);
+        LRESULT r = DefSubclassProcUnscoped(hWnd, msg, wp, lp);
+        if (HookUnloading())
+            return r;
         StartAnimIfChecked();
         return r;
     }
@@ -6416,7 +6473,9 @@ static LRESULT CALLBACK CheckBoxSubclassProc(HWND hWnd, UINT msg, WPARAM wp, LPA
         // WM_LBUTTONUP above (not WM_LBUTTONDOWN) -- querying on WM_KEYDOWN
         // would read BM_GETCHECK before the real toggle happens on key-up,
         // so the transition would never be observed.
-        LRESULT r = DefSubclassProc(hWnd, msg, wp, lp);
+        LRESULT r = DefSubclassProcUnscoped(hWnd, msg, wp, lp);
+        if (HookUnloading())
+            return r;
         StartAnimIfChecked();
         return r;
     }
@@ -6430,8 +6489,10 @@ static LRESULT CALLBACK CheckBoxSubclassProc(HWND hWnd, UINT msg, WPARAM wp, LPA
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, CheckBoxSubclassProc);
         HWND prev2 = t_currentCheckHWND;
         t_currentCheckHWND = hWnd;
-        LRESULT r2 = DefSubclassProc(hWnd, msg, wp, lp);
+        LRESULT r2 = DefSubclassProcUnscoped(hWnd, msg, wp, lp);
         t_currentCheckHWND = prev2;
+        if (HookUnloading())
+            return r2;
         {
             std::lock_guard<std::recursive_mutex> lk(g_checkAnimsMutex);
             g_checkAnims.erase((ULONG_PTR)hWnd);
@@ -6441,7 +6502,7 @@ static LRESULT CALLBACK CheckBoxSubclassProc(HWND hWnd, UINT msg, WPARAM wp, LPA
 
     HWND prev = t_currentCheckHWND;
     t_currentCheckHWND = hWnd;
-    LRESULT r = DefSubclassProc(hWnd, msg, wp, lp);
+    LRESULT r = DefSubclassProcUnscoped(hWnd, msg, wp, lp);
     t_currentCheckHWND = prev;
     return r;
 }
@@ -7629,6 +7690,71 @@ static HRESULT NavMetricsQueryImageList(HIMAGELIST list, IImageList** output)
         reinterpret_cast<void**>(output)) : E_NOINTERFACE;
 }
 
+static uint64_t SysColorModuleEpoch();
+
+// Code in another Windhawk mod: its module exports Wh_ModInit
+// (_Z10Wh_ModInitv). Cached per address, like the caller checks below, and
+// only while module unloads are observed (SysColorModuleEpoch); without that,
+// nothing counts as a mod, which keeps the hot paths free of module lookups.
+static bool IsOtherModCode(const void* address)
+{
+    const uint64_t epoch = SysColorModuleEpoch();
+    if (!address || !epoch)
+        return false;
+    struct Entry {
+        const void* address = nullptr;
+        uint64_t epoch = 0;
+        bool mod = false;
+    };
+    static thread_local Entry cache[16];
+    const auto value = reinterpret_cast<ULONG_PTR>(address);
+    auto& entry = cache[((value >> 4) ^ (value >> 9)) % ARRAYSIZE(cache)];
+    if (entry.epoch == epoch && entry.address == address)
+        return entry.mod;
+    const DWORD error = GetLastError();
+    constexpr DWORD flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    static HMODULE self = [] {
+        HMODULE module = nullptr;
+        GetModuleHandleExW(flags, reinterpret_cast<LPCWSTR>(&IsOtherModCode), &module);
+        return module;
+    }();
+    HMODULE module = nullptr;
+    bool mod = false;
+    if (GetModuleHandleExW(flags, static_cast<LPCWSTR>(address), &module) &&
+        module && module != self) {
+        const FARPROC init = GetProcAddress(module, "_Z10Wh_ModInitv");
+        HMODULE owner = nullptr;
+        mod = init && GetModuleHandleExW(flags, reinterpret_cast<LPCWSTR>(init), &owner) &&
+            owner == module;
+    }
+    if (epoch == SysColorModuleEpoch())
+        entry = {address, epoch, mod};
+    SetLastError(error);
+    return mod;
+}
+
+// The caller a hook's checks go by. When another mod hooks the same function
+// and its hook runs first, the return address is in that mod: the stack is
+// read from the frame holding it, past every frame in another mod, to the
+// real caller. The checks run a few helpers deep, so the frame is found by
+// its address rather than at a fixed depth. Without it, the return address.
+static const void* HookCaller(const void* returnAddress)
+{
+    if (!IsOtherModCode(returnAddress))
+        return returnAddress;
+    void* frames[24];
+    const USHORT count = RtlCaptureStackBackTrace(0, ARRAYSIZE(frames), frames, nullptr);
+    USHORT i = 0;
+    while (i < count && frames[i] != returnAddress)
+        ++i;
+    for (++i; i < count; ++i) {
+        if (!IsOtherModCode(frames[i]))
+            return frames[i];
+    }
+    return returnAddress;
+}
+
 namespace NavMetricsTransparentList {
 struct LastErrorScope {
     DWORD value = GetLastError();
@@ -8145,15 +8271,18 @@ static void NavMetricsUpdateTree(HWND hwnd)
 static LRESULT CALLBACK NavMetricsDpiSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         // Covers a tree whose TreeCursorSubclassProc install failed.
         NavMetricsRestoreTree(hwnd, true);
         RemovePropW(hwnd, kPropNavMetricsDpiSubclass);
         RemovePropW(hwnd, kPropNavMetricsDpi);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
-    LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+    LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+    if (HookUnloading())
+        return result;
     if (msg == WM_DPICHANGED_AFTERPARENT &&
         g_settings.NavPaneWinUIMetrics) {
         const UINT dpi = NavMetricsGetDpi(hwnd);
@@ -9656,8 +9785,8 @@ static void TravelBandIconFontCacheClear()
 // separate from both the nav-pane glyph cache and the GDI HFONT above --
 // only touched while a pop is actually in flight, so the crisp GDI ClearType
 // path (TravelBandUseIconFont) stays completely unchanged at rest.
-static Microsoft::WRL::ComPtr<IDWriteFactory> g_travelBandDwFactory;
-static Microsoft::WRL::ComPtr<IDWriteTextFormat> g_travelBandDwFmt;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteFactory> g_travelBandDwFactory;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteTextFormat> g_travelBandDwFmt;
 static int g_travelBandDwFmtSize = 0;
 static std::mutex g_travelBandDwMutex;
 static Microsoft::WRL::ComPtr<IDWriteTextFormat> TravelBandEnsureDWFormat(int size)
@@ -9752,6 +9881,7 @@ static constexpr LPCWSTR kPropComboButtonState =
 static LRESULT CALLBACK ButtonPopSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_TIMER && wp == kButtonPopTimerId) {
         bool anyActive = false;
         bool anyJustFinished = false;
@@ -9815,10 +9945,10 @@ static LRESULT CALLBACK ButtonPopSubclassProc(
     const bool input = (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) ||
         (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == BM_CLICK;
     if (input)
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     const HWND previousButton = t_buttonMessageHwnd;
     t_buttonMessageHwnd = hwnd;
-    const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+    const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     t_buttonMessageHwnd = previousButton;
     return result;
 }
@@ -10030,6 +10160,7 @@ static constexpr UINT_PTR kBreadcrumbChevronTimerId = 0x5A4E03;
 static LRESULT CALLBACK BreadcrumbChevronSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_TIMER && wp == kBreadcrumbChevronTimerId) {
         bool anyActive = false;
         bool repainted = false;
@@ -10084,7 +10215,7 @@ static LRESULT CALLBACK BreadcrumbChevronSubclassProc(
             hwnd, BreadcrumbChevronSubclassProc);
     }
 
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static float BreadcrumbChevronAngle(
@@ -11615,8 +11746,18 @@ static bool CblIsSuggestFocusDraw(HWND hwnd, const DRAWITEMSTRUCT* dis);
 static void CblMeasureSuggestItem(HWND dropdown, MEASUREITEMSTRUCT* measure);
 static LRESULT CblOwnerDrawItem(HWND hwnd, WPARAM wp, const DRAWITEMSTRUCT* dis, HWND list);
 
-static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+// Delivers into the receiver's window procedure, which may block.
+static LRESULT SendMessageWUnscoped(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    return HookUnscoped([&] { return SendMessageW_orig(hwnd, msg, wp, lp); });
+}
+
+// True when the mod answered the message; *out is the result. May rewrite lp
+// for the pass-through.
+static bool SendMessageWHandled(HWND hwnd, UINT msg, WPARAM wp, LPARAM& lp,
+    const void* returnAddress, LRESULT* out)
+{
+    HookRefScope scope;
     if (msg == WM_DRAWITEM && lp) {
         HWND list = nullptr;
         const auto* dis = reinterpret_cast<const DRAWITEMSTRUCT*>(lp);
@@ -11632,23 +11773,25 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                 const ComboEditField previous = t_comboEditField;
                 t_comboEditField = {dis->hDC,
                     RestyledComboFillColor(dis->hwndItem, dis->hDC, dark, state)};
-                const LRESULT result = SendMessageW_orig(hwnd, msg, wp,
+                const LRESULT result = SendMessageWUnscoped(hwnd, msg, wp,
                     reinterpret_cast<LPARAM>(&item));
                 t_comboEditField = previous;
-                return result;
+                return (*out = result, true);
             }
         }
         if (CblOwnerDrawItemTarget(hwnd, dis, &list))
-            return CblOwnerDrawItem(hwnd, wp, dis, list);
+            return (*out = CblOwnerDrawItem(hwnd, wp, dis, list), true);
         if (CblIsSuggestFocusDraw(hwnd, dis))
-            return TRUE;
+            return (*out = TRUE, true);
     }
     if (msg == WM_MEASUREITEM && lp &&
             reinterpret_cast<const MEASUREITEMSTRUCT*>(lp)->CtlType == ODT_LISTVIEW &&
             g_settings.ModernContextMenus) {
-        const LRESULT result = SendMessageW_orig(hwnd, msg, wp, lp);
+        const LRESULT result = SendMessageWUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return (*out = result, true);
         CblMeasureSuggestItem(hwnd, reinterpret_cast<MEASUREITEMSTRUCT*>(lp));
-        return result;
+        return (*out = result, true);
     }
     // Another component capturing a window into a memory DC outside any paint
     // (Smooth Scroll's line composition, for one) gets the same pixels as the
@@ -11659,14 +11802,14 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId() &&
         !WindowFromDCFast(reinterpret_cast<HDC>(wp))) {
         PrintPaintScope print(hwnd);
-        return SendMessageW_orig(hwnd, msg, wp, lp);
+        return (*out = SendMessageWUnscoped(hwnd, msg, wp, lp), true);
     }
     if (msg == LVM_SETBKCOLOR)
         HwndDarkCacheInvalidate(); // IsHwndDarkMode reads a ListView's bk color
     if (msg == TVM_GETIMAGELIST && wp == TVSIL_NORMAL && hwnd &&
         GetPropW(hwnd, kPropNavMetricsList)) {
-        if (HIMAGELIST orig = NavMetricsListForTreeCode(hwnd, __builtin_return_address(0)))
-            return reinterpret_cast<LRESULT>(orig);
+        if (HIMAGELIST orig = NavMetricsListForTreeCode(hwnd, HookCaller(returnAddress)))
+            return (*out = reinterpret_cast<LRESULT>(orig), true);
     }
     // The picker nav tree's background: the namespace tree control sets it
     // once from ExplorerNavPane's FILLCOLOR (#FFFFFF, DarkMode:: #191919),
@@ -11681,9 +11824,9 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         g_settings.ShellTextDirectWrite && IsDesktopIconListView(hwnd)) {
         HWND previous = g_desktopDragImageTextHwnd;
         g_desktopDragImageTextHwnd = hwnd;
-        LRESULT result = SendMessageW_orig(hwnd, msg, wp, lp);
+        LRESULT result = SendMessageWUnscoped(hwnd, msg, wp, lp);
         g_desktopDragImageTextHwnd = previous;
-        return result;
+        return (*out = result, true);
     }
 
     // WM_CTLCOLOREDIT: peek at what native/COMCTL32 answers first, and only
@@ -11716,7 +11859,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     SetBkColor((HDC)wp, hostFill);
                     SetTextColor((HDC)wp, hostDark ? WinUI::Dark::TextFillColorPrimary
                                                    : GetSysColor(COLOR_WINDOWTEXT));
-                    return (LRESULT)br;
+                    return (*out = (LRESULT)br, true);
                 }
             }
             const INT comboState = GetRestyledComboEditButtonState(ctl, (HDC)wp);
@@ -11727,12 +11870,14 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     SetBkColor((HDC)wp, fill);
                     SetTextColor((HDC)wp, comboDark ? WinUI::Dark::TextFillColorPrimary
                                                     : GetSysColor(COLOR_WINDOWTEXT));
-                    return (LRESULT)br;
+                    return (*out = (LRESULT)br, true);
                 }
             }
         }
         if (dark) {
-            const LRESULT nativeRes = SendMessageW_orig(hwnd, msg, wp, lp);
+            const LRESULT nativeRes = SendMessageWUnscoped(hwnd, msg, wp, lp);
+            if (HookUnloading())
+                return (*out = nativeRes, true);
             HBRUSH nativeBr = (HBRUSH)nativeRes;
             LOGBRUSH lb = {};
             if (nativeBr && GetObject(nativeBr, sizeof(lb), &lb) &&
@@ -11743,7 +11888,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                 if (luma < 128) {
                     SetTextColor((HDC)wp, WinUI::Dark::TextFillColorPrimary);
                     ListRenameCaptureBackground(ctl, (HDC)wp);
-                    return nativeRes;
+                    return (*out = nativeRes, true);
                 }
             }
             HDC hdcCtl = (HDC)wp;
@@ -11752,19 +11897,21 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                 SetBkColor(hdcCtl, bg);
                 SetTextColor(hdcCtl, WinUI::Dark::TextFillColorPrimary);
                 ListRenameCaptureBackground(ctl, hdcCtl);
-                return (LRESULT)br;
+                return (*out = (LRESULT)br, true);
             }
             ListRenameCaptureBackground(ctl, hdcCtl);
-            return nativeRes;
+            return (*out = nativeRes, true);
         }
 
         // Light mode normally falls through to the final trampoline. Label
         // edits need the native answer now so their rounded base uses the
         // exact background selected by the owner, without sampling pixels.
         if (GetSettings()->EditFocusLine && ListRenameIsCandidate(ctl)) {
-            const LRESULT nativeRes = SendMessageW_orig(hwnd, msg, wp, lp);
+            const LRESULT nativeRes = SendMessageWUnscoped(hwnd, msg, wp, lp);
+            if (HookUnloading())
+                return (*out = nativeRes, true);
             ListRenameCaptureBackground(ctl, (HDC)wp);
-            return nativeRes;
+            return (*out = nativeRes, true);
         }
     }
 
@@ -11798,16 +11945,18 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             if (msg == WM_CTLCOLORSTATIC || msg == WM_CTLCOLORBTN ||
                 (msg == WM_CTLCOLORDLG && IsStyledMessageBox(hwnd))) {
                 if (HBRUSH panel = TaskDialogBandCtlColor(hwnd, ctl, hdcCtl))
-                    return reinterpret_cast<LRESULT>(panel);
+                    return (*out = reinterpret_cast<LRESULT>(panel), true);
             }
             // A dialog answering with its own brush keeps it (and the DC
             // colors it set), the same way PropertyDialogSubclassProc does -- that
             // subclass never sees these when this hook answers first.
             if (!g_darkModeExcluded && msg != WM_CTLCOLORLISTBOX) {
-                const LRESULT own = SendMessageW_orig(hwnd, msg, wp, lp);
+                const LRESULT own = SendMessageWUnscoped(hwnd, msg, wp, lp);
+                if (HookUnloading())
+                    return (*out = own, true);
                 if (IsAppOwnedCtlColorBrush((HBRUSH)own)) {
                     RememberCtlColorBackground(hdcCtl, ctl, (HBRUSH)own);
-                    return own;
+                    return (*out = own, true);
                 }
             }
             // WM_CTLCOLORDLG's lp is the dialog itself, not a child control
@@ -11830,7 +11979,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                 else
                     SetBkColor(hdcCtl, bg);
                 SetTextColor(hdcCtl, WinUI::Dark::TextFillColorPrimary);
-                return (LRESULT)br;
+                return (*out = (LRESULT)br, true);
             }
         }
     }
@@ -11893,7 +12042,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                         // through would just repaint the same rect light again
                         // right after this dark fill.
                         FillRect_orig((HDC)wp, &rc, br);
-                        return 1;
+                        return (*out = 1, true);
                     }
                 }
             }
@@ -11902,14 +12051,16 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         // ExcludedUndoesSessionBtnFace.
         else if (g_darkModeExcluded && !dark &&
                  ExcludedEraseSessionBtnFace(hwnd, (HDC)wp)) {
-            return 1;
+            return (*out = 1, true);
         }
     }
 
     if (msg == LVM_SETEXTENDEDLISTVIEWSTYLE && IsCurrentProcessDiskCleanup()) {
-        LRESULT ret = SendMessageW_orig(hwnd, msg, wp, lp);
+        LRESULT ret = SendMessageWUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return (*out = ret, true);
         ApplyDiskCleanupCheckboxListViewDark(hwnd);
-        return ret;
+        return (*out = ret, true);
     }
 
     if (msg == WM_NOTIFY) {
@@ -11922,22 +12073,22 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         }
         LRESULT customDrawResult = 0;
         if (HandleListSelectionExitCustomDraw(hwnd, wp, nm, &customDrawResult))
-            return customDrawResult;
+            return (*out = customDrawResult, true);
         if (HandleTravelBandToolbarCustomDraw(hwnd, nm, &customDrawResult))
-            return customDrawResult;
+            return (*out = customDrawResult, true);
         if (HandleUpBandToolbarCustomDraw(hwnd, nm, &customDrawResult))
-            return customDrawResult;
+            return (*out = customDrawResult, true);
         if (HandleRefreshToolbarCustomDraw(hwnd, nm, &customDrawResult))
-            return customDrawResult;
+            return (*out = customDrawResult, true);
         if (HandleBreadcrumbRootCustomDraw(hwnd, wp, nm, &customDrawResult))
-            return customDrawResult;
+            return (*out = customDrawResult, true);
     }
 
     if (msg == TVM_SETITEMHEIGHT && NavMetricsEligible(hwnd)) {
         const int itemHeight = NavMetricsScale(hwnd, kNavMetricsItemHeight);
         if ((int)wp != itemHeight)
             NavMetricsStoreOriginalHeight(hwnd);
-        return SendMessageW_orig(hwnd, TVM_SETITEMHEIGHT, itemHeight, lp);
+        return (*out = SendMessageWUnscoped(hwnd, TVM_SETITEMHEIGHT, itemHeight, lp), true);
     }
 
     // ── Fluent Pin: intercept TVM_SETIMAGELIST(TVSIL_STATE) ─────────────
@@ -11950,7 +12101,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         HIMAGELIST srcList = reinterpret_cast<HIMAGELIST>(lp);
         HIMAGELIST prevList = nullptr;
         if (PinInstallCustomList(hwnd, srcList, &prevList))
-            return reinterpret_cast<LRESULT>(prevList);
+            return (*out = reinterpret_cast<LRESULT>(prevList), true);
     }
     // ── Glyph Icons: track nav pane TreeViews ──────────────────────────────
     if (msg == TVM_SETIMAGELIST && wp == TVSIL_NORMAL) {
@@ -11974,7 +12125,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                         g_settings.NavPaneWinUIMetrics,
                         GlyphOrColorIconsActive() && !IsCurrentProcessRegedit() &&
                         GlyphIsTracked(hwnd)))
-                    return 0;
+                    return (*out = 0, true);
             }
         }
     }
@@ -12127,8 +12278,8 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             NMTVCUSTOMDRAW* pcd = reinterpret_cast<NMTVCUSTOMDRAW*>(lp);
             DWORD stage = pcd->nmcd.dwDrawStage;
             if (stage == CDDS_PREPAINT) {
-                LRESULT lr = SendMessageW_orig(hwnd, msg, wp, lp);
-                return lr | CDRF_NOTIFYITEMDRAW;
+                LRESULT lr = SendMessageWUnscoped(hwnd, msg, wp, lp);
+                return (*out = lr | CDRF_NOTIFYITEMDRAW, true);
             }
             if (stage == CDDS_ITEMPREPAINT) {
                 if (g_settings.NavPaneWinUIMetrics)
@@ -12147,17 +12298,19 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                         (HTREEITEM)pcd->nmcd.dwItemSpec,
                         &t_navTvItemLabelRect, TRUE) &&
                     t_navTvItemLabelRect.bottom > t_navTvItemLabelRect.top;
-                LRESULT lr = SendMessageW_orig(hwnd, msg, wp, lp);
+                LRESULT lr = SendMessageWUnscoped(hwnd, msg, wp, lp);
                 // Always notified now, not just for wantFocusOutline -- the
                 // hover-fade-out pill below needs this stage on every row,
                 // every repaint, too (see NavHoverFadeOutPaint).
-                return lr | CDRF_NOTIFYPOSTPAINT;
+                return (*out = lr | CDRF_NOTIFYPOSTPAINT, true);
             }
             if (stage == CDDS_ITEMPOSTPAINT) {
-                LRESULT lr = SendMessageW_orig(hwnd, msg, wp, lp);
+                LRESULT lr = SendMessageWUnscoped(hwnd, msg, wp, lp);
+                if (HookUnloading())
+                    return (*out = lr, true);
                 HTREEITEM hItem = (HTREEITEM)pcd->nmcd.dwItemSpec;
                 HDC hdc = pcd->nmcd.hdc;
-                if (!hItem || !hdc) return lr;
+                if (!hItem || !hdc) return (*out = lr, true);
                 NavHoverFadeOutPaint(pnm->hwndFrom, hItem, hdc);
                 PillDrawGdiOutgoingItem(
                     pnm->hwndFrom, hItem, hdc, &pcd->nmcd.rc);
@@ -12167,7 +12320,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     if (GetNavFocusItemRect(pnm->hwndFrom, hItem, &itemRect))
                         DrawModernFocusRect(hdc, &itemRect);
                 }
-                return lr;
+                return (*out = lr, true);
             }
         }
     }
@@ -12188,7 +12341,9 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             DWORD stage = pcd->nmcd.dwDrawStage;
 
             if (stage == CDDS_PREPAINT) {
-                LRESULT lr = SendMessageW_orig(hwnd, msg, wp, lp);
+                LRESULT lr = SendMessageWUnscoped(hwnd, msg, wp, lp);
+                if (HookUnloading())
+                    return (*out = lr, true);
                 if (glyphTracked) {
                     const HWND tree = pnm->hwndFrom;
                     const bool stateOverridden =
@@ -12210,7 +12365,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                             tree, TVM_GETNEXTITEM, TVGN_CARET, 0)
                         : nullptr;
                 }
-                return lr | CDRF_NOTIFYITEMDRAW;
+                return (*out = lr | CDRF_NOTIFYITEMDRAW, true);
             }
             if (stage == CDDS_ITEMPREPAINT) {
                 if (g_settings.NavPaneWinUIMetrics)
@@ -12226,7 +12381,9 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                         (HTREEITEM)pcd->nmcd.dwItemSpec,
                         &t_navTvItemLabelRect, TRUE) &&
                     t_navTvItemLabelRect.bottom > t_navTvItemLabelRect.top;
-                LRESULT lr = SendMessageW_orig(hwnd, msg, wp, lp);
+                LRESULT lr = SendMessageWUnscoped(hwnd, msg, wp, lp);
+                if (HookUnloading())
+                    return (*out = lr, true);
                 HTREEITEM hItem = (HTREEITEM)pcd->nmcd.dwItemSpec;
                 HDC hdc = pcd->nmcd.hdc;
                 if (glyphTracked && hItem && hdc &&
@@ -12281,14 +12438,16 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                         ExcludeClipRect(hdc, clipRect.left, clipRect.top, clipRect.right, clipRect.bottom);
                     }
                 }
-                return lr | CDRF_NOTIFYPOSTPAINT;
+                return (*out = lr | CDRF_NOTIFYPOSTPAINT, true);
             }
             if (stage == CDDS_ITEMPOSTPAINT) {
-                LRESULT lr = SendMessageW_orig(hwnd, msg, wp, lp);
+                LRESULT lr = SendMessageWUnscoped(hwnd, msg, wp, lp);
+                if (HookUnloading())
+                    return (*out = lr, true);
                 HWND tv = pcd->nmcd.hdr.hwndFrom;
                 HTREEITEM hItem = (HTREEITEM)pcd->nmcd.dwItemSpec;
                 HDC hdc = pcd->nmcd.hdc;
-                if (!hItem || !hdc) return lr;
+                if (!hItem || !hdc) return (*out = lr, true);
 
                 SelectClipRgn(hdc, nullptr);
 
@@ -12302,7 +12461,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     if (GetNavFocusItemRect(tv, hItem, &itemRect))
                         DrawModernFocusRect(hdc, &itemRect);
                 }
-                if (!glyphTracked) return lr;
+                if (!glyphTracked) return (*out = lr, true);
 
                 RECT iconRect = {};
                 if (TreeView_GetItemRect(tv, hItem, &iconRect, TRUE)) {
@@ -12387,7 +12546,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     if (colorIconActive && g_settings.ColorNavIconMode == 1) {
                         DrawIconEx(hdc, colorDrawX, colorIconY, colorIcon,
                                    colorArtW, colorArtH, 0, nullptr, DI_NORMAL);
-                        return lr;
+                        return (*out = lr, true);
                     }
 
                     const bool glyphDark = IsHwndDarkMode(tv);
@@ -12469,7 +12628,10 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                                 HANDLE wakeEvent = nullptr;
                                 {
                                     std::lock_guard<std::mutex> lk(g_iconPopThreadStartMutex);
-                                    wakeEvent = EnsureIconPopWakeEvent();
+                                    // Checked under the lock Wh_ModUninit takes
+                                    // before the join: no thread starts after it.
+                                    wakeEvent = HookUnloading() ? nullptr
+                                                                : EnsureIconPopWakeEvent();
                                     if (wakeEvent && !g_iconPopThread) {
                                         g_iconPopThreadStop.store(false, std::memory_order_release);
                                         g_iconPopThread = CreateThread(nullptr, 0,
@@ -12627,7 +12789,7 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                         DrawIconEx(hdc, colorDrawX + (colorArtW - scaledW) / 2,
                                    colorIconY + (colorArtH - scaledH) / 2,
                                    colorIcon, scaledW, scaledH, 0, nullptr, DI_NORMAL);
-                        return lr;
+                        return (*out = lr, true);
                     }
                     if (initialStaticHold) {
                         drawNormalStatic();
@@ -12839,15 +13001,24 @@ static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                         IconPopAdvanceFinalHandoff(hItem);
                     }
                 }
-                return lr;
+                return (*out = lr, true);
             }
         }
     }
 
+    return false;
+}
+
+static LRESULT WINAPI SendMessageW_hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    LRESULT result;
+    if (SendMessageWHandled(hwnd, msg, wp, lp, __builtin_return_address(0), &result))
+        return result;
     [[clang::musttail]] return SendMessageW_orig(hwnd, msg, wp, lp);
 }
 static LRESULT CALLBACK PillTreeSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_TIMER && wp == PillGdiTimerId()) {
         const UINT_PTR transitionId =
             g_pillTimer.load(std::memory_order_acquire);
@@ -12973,7 +13144,9 @@ static LRESULT CALLBACK PillTreeSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPA
             &gdiCurRectBefore);
     }
 
-    LRESULT r = DefSubclassProc(hwnd, msg, wp, lp);
+    LRESULT r = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+    if (HookUnloading())
+        return r;
 
     if (dropTargetMessage) {
         HTREEITEM newDropItem = (HTREEITEM)SendMessageUnhooked(
@@ -15010,9 +15183,10 @@ static GetThemeTextExtent_t GetThemeTextExtent_orig = nullptr;
 static HRESULT WINAPI GetThemeTextExtent_hook(HTHEME theme, HDC hdc, int part,
     int state, LPCWSTR text, int count, DWORD flags, LPCRECT bounds, LPRECT extent)
 {
+    HookRefScope scope;
     if (!t_winUiTabMeasure || !hdc || !IsWinUiTabStyleActive() ||
         GetCachedThemeClass(theme) != L"Tab" ||
-        !IsComctl32Caller(__builtin_return_address(0)))
+        !IsComctl32Caller(const_cast<void*>(HookCaller(__builtin_return_address(0)))))
         return GetThemeTextExtent_orig(theme, hdc, part, state, text, count,
             flags, bounds, extent);
     HFONT font = WinUiTabMeasureFont(hdc);
@@ -15236,7 +15410,7 @@ private:
 };
 
 static std::mutex g_winUiTextDwMutex;
-static Microsoft::WRL::ComPtr<IDWriteFactory> g_winUiTextDwFactory;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteFactory> g_winUiTextDwFactory;
 static DWriteTextFormatCache g_winUiTextDwFormatCache;
 static std::atomic<uint64_t> g_shellTextRasterGeneration{1};
 
@@ -19615,6 +19789,7 @@ static void LIST_RENAME_DUI_CALL ListRenameHwndHostPaint_hook(
     void* hwndHost, HDC hdc, const RECT* updateRect, const RECT* clipRect,
     RECT* contentRect, RECT* childrenRect)
 {
+    HookRefScope scope;
     if (!ListRenameHasActiveEdit() || !ListRenameFeatureEnabled() ||
         g_listRenameInHwndHostPaint) {
         ListRenameHwndHostPaint_orig(
@@ -19822,6 +19997,7 @@ static void ListRenameRepairNativeAlpha(
 static LRESULT CALLBACK ListRenameSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         ListRenameClearVisualState(hwnd);
         {
@@ -19830,33 +20006,39 @@ static LRESULT CALLBACK ListRenameSubclassProc(
         }
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, ListRenameSubclassProc);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     if (g_listRenameInNativePrint && msg == WM_PRINTCLIENT)
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 
     if (!ListRenameFeatureEnabled()) {
         ListRenameClearVisualState(hwnd);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     if (msg == WM_SETFOCUS) {
         ListRenameSetActive(hwnd, true);
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         ListRenameRepairNativeAlpha(hwnd);
         ListRenameDrawNativeFrame(hwnd);
         return result;
     }
     if (msg == WM_KILLFOCUS) {
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         ListRenameRepairNativeAlpha(hwnd);
         ListRenameDrawNativeFrame(hwnd);
         ListRenameSetActive(hwnd, false);
         return result;
     }
     if (msg == WM_WINDOWPOSCHANGED) {
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         const bool active =
             IsWindowVisible(hwnd) && ListRenameIsExactEdit(hwnd);
         ListRenameSetActive(hwnd, active);
@@ -19878,18 +20060,24 @@ static LRESULT CALLBACK ListRenameSubclassProc(
         msg == WM_CUT || msg == WM_COPY || msg == WM_PASTE ||
         msg == WM_CLEAR || msg == WM_UNDO ||
         msg == WM_IME_COMPOSITION) {
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         ListRenameRepairNativeAlpha(hwnd);
         return result;
     }
     if (msg == WM_MOUSEMOVE && GetCapture() == hwnd &&
         (wp & MK_LBUTTON)) {
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         ListRenameRepairNativeAlpha(hwnd);
         return result;
     }
     if (msg == WM_PAINT) {
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         const ListRenameKind kind = ListRenameGetKind(hwnd);
         if (ListRenameIsClassicKind(kind))
             ListRenameDrawClassicBorder(hwnd);
@@ -19900,7 +20088,9 @@ static LRESULT CALLBACK ListRenameSubclassProc(
         return result;
     }
     if (msg == WM_PRINTCLIENT) {
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         const ListRenameKind kind = ListRenameGetKind(hwnd);
         if (ListRenameIsClassicKind(kind)) {
             ListRenameDrawClassicBorder(hwnd, reinterpret_cast<HDC>(wp));
@@ -19913,7 +20103,7 @@ static LRESULT CALLBACK ListRenameSubclassProc(
         }
         return result;
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static void ListRenameTryTrack(HWND hwnd)
@@ -21643,6 +21833,7 @@ static void MenuCommandIconRestoreBitmaps(HWND popup, DWORD thread);
 static LRESULT CALLBACK MenuAcrylicSubclassProc(
     HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR /*ref*/)
 {
+    HookRefScope hookScope;
     MenuPaintScope scope(hWnd);
 
     switch (uMsg)
@@ -21658,7 +21849,7 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
             // MN_SIZEWINDOW. Mark that nested SetWindowPos so the popup can
             // gain real outer padding without changing any item rectangle.
             MenuPopupSizingScope sizingScope(hWnd);
-            return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
         }
         break;
 
@@ -21747,7 +21938,9 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
 
     case WM_NCCALCSIZE:
         if (g_settings.MenuWinUiMetrics && lParam) {
-            LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+            if (HookUnloading())
+                return result;
             const MenuPopupLayoutState* state =
                 MenuPopupGetLayoutState(hWnd, false);
             if (state) {
@@ -21772,7 +21965,9 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
             break;
 
         // Let the system/theme draw first, then reapply our visible DWM edge.
-        LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        LRESULT res = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+        if (HookUnloading())
+            return res;
         HDC hdc = reinterpret_cast<HDC>(wParam);
         if (hdc) {
             RECT paintRect{};
@@ -21794,7 +21989,7 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
             const RECT previousPaintRect = t_menuPaintRect;
             t_menuBufferDC = reinterpret_cast<HDC>(wParam);
             t_menuPaintRect = { 0, 0, LONG_MAX / 2, LONG_MAX / 2 };
-            const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            const LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
             t_menuBufferDC = previousBuffer;
             t_menuPaintRect = previousPaintRect;
             return result;
@@ -21888,7 +22083,9 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
         if (MenuSurfaceIsOwned(hWnd, /*answerWhenUnnamed=*/false)) {
             const MenuSelectState previous = t_menuSelect;
             t_menuSelect = { hWnd, {} };
-            const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            const LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+            if (HookUnloading())
+                return result;
             const RECT dirty = t_menuSelect.dirty;
             t_menuSelect = previous;
             if (!IsRectEmpty(&dirty) && IsWindow(hWnd))
@@ -21900,7 +22097,9 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
     case MN_BUTTONDOWN:
     {
         t_menuPress.active = true;
-        const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        const LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+        if (HookUnloading())
+            return result;
         if (IsWindow(hWnd))
             MenuPressBegin(hWnd, wParam);
         return result;
@@ -21940,7 +22139,7 @@ static LRESULT CALLBACK MenuAcrylicSubclassProc(
             hWnd, MenuAcrylicSubclassProc);
         break;
     }
-    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
 }
 
 // Called from CbtProc on HCBT_CREATEWND of #32768 popups. Idempotent —
@@ -22251,6 +22450,7 @@ static bool ImageFillCopyRop(DWORD rop)
 static BOOL WINAPI MenuBitBlt_hook(HDC dst, int x, int y, int w, int h,
     HDC src, int sx, int sy, DWORD rop)
 {
+    HookRefScope scope;
     const BOOL ok = MenuBitBlt_orig(dst, x, y, w, h, src, sx, sy, rop);
     if (ok && MenuBlitNeedsAlphaRepair(dst, w, h, rop))
         MenuRepairIconAlpha(dst, x, y, w, h);
@@ -22266,6 +22466,7 @@ static BOOL WINAPI MenuBitBlt_hook(HDC dst, int x, int y, int w, int h,
 static BOOL WINAPI MenuStretchBlt_hook(HDC dst, int x, int y, int w, int h,
     HDC src, int sx, int sy, int sw, int sh, DWORD rop)
 {
+    HookRefScope scope;
     const BOOL ok = MenuStretchBlt_orig(dst, x, y, w, h, src, sx, sy, sw, sh,
                                         rop);
     if (ok && MenuBlitNeedsAlphaRepair(dst, w, h, rop))
@@ -22284,6 +22485,7 @@ using PatBlt_t = BOOL(WINAPI*)(HDC, int, int, int, int, DWORD);
 static PatBlt_t ImagePatBlt_orig = nullptr;
 static BOOL WINAPI ImagePatBlt_hook(HDC hdc, int x, int y, int w, int h, DWORD rop)
 {
+    HookRefScope scope;
     const BOOL ok = ImagePatBlt_orig(hdc, x, y, w, h, rop);
     if (!ok || rop != PATCOPY || !ImageFillWanted(hdc, w, h))
         return ok;
@@ -22307,6 +22509,7 @@ static GdiAlphaBlend_t ImageAlphaBlend_orig = nullptr;
 static BOOL WINAPI ImageAlphaBlend_hook(HDC dst, int x, int y, int w, int h,
     HDC src, int sx, int sy, int sw, int sh, BLENDFUNCTION blend)
 {
+    HookRefScope scope;
     const BOOL ok = ImageAlphaBlend_orig(dst, x, y, w, h, src, sx, sy, sw, sh, blend);
     COLORREF cells[kImageGridCells];
     if (ok && blend.SourceConstantAlpha == 255 && ImageFillWanted(dst, w, h) &&
@@ -22326,6 +22529,7 @@ static GdiGradientFill_t ImageGradientFill_orig = nullptr;
 static BOOL WINAPI ImageGradientFill_hook(HDC hdc, PTRIVERTEX vertices, ULONG count,
     PVOID mesh, ULONG meshCount, ULONG mode)
 {
+    HookRefScope scope;
     const BOOL ok = ImageGradientFill_orig(hdc, vertices, count, mesh, meshCount, mode);
     if (!ok || !vertices || !mesh || count < 2 || count > 64 || !meshCount ||
         meshCount > 32 || (mode != GRADIENT_FILL_RECT_H && mode != GRADIENT_FILL_RECT_V))
@@ -22550,13 +22754,14 @@ static void DateCalendarFillSurface(HWND popup, HDC hdc, const RECT& rc)
 static LRESULT CALLBACK DateCalendarSubclassProc(HWND hwnd, UINT msg,
     WPARAM wParam, LPARAM lParam, DWORD_PTR ref)
 {
+    HookRefScope scope;
     const HWND popup = reinterpret_cast<HWND>(ref);
     if (msg == WM_NCDESTROY) {
         if (hwnd == popup)
             RemovePropW(hwnd, kDateCalendarPopupProp);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, DateCalendarSubclassProc);
-        return DefSubclassProc(hwnd, msg, wParam, lParam);
+        return DefSubclassProcUnscoped(hwnd, msg, wParam, lParam);
     }
     if (msg == WM_ERASEBKGND && wParam &&
         DateCalendarSurfaceKind(popup)) {
@@ -22571,7 +22776,7 @@ static LRESULT CALLBACK DateCalendarSubclassProc(HWND hwnd, UINT msg,
     t_dateCalendarPopup = popup;
     if (hwnd != popup)
         t_dateCalendarMonthCal = hwnd;
-    const LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
+    const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wParam, lParam);
     t_dateCalendarPopup = previousPopup;
     t_dateCalendarMonthCal = previousMonthCal;
     return result;
@@ -23153,16 +23358,19 @@ static DefViewDoContextMenuPopup_t DefViewDoContextMenuPopup_orig = nullptr;
 static HRESULT DEFVIEW_CALL DefViewDoContextMenuPopup_hook(void* view,
     IUnknown* unknown, UINT flags, POINT pt, int mode)
 {
+    HookRefScope scope;
     IContextMenu* menu = nullptr;
     if (unknown && g_settings.ModernContextMenus)
         unknown->QueryInterface(IID_PPV_ARGS(&menu));
     IContextMenu* const previous = t_menuVerbSource;
     if (menu)
         t_menuVerbSource = menu;
-    const HRESULT hr = DefViewDoContextMenuPopup_orig(view, unknown, flags, pt, mode);
+    const HRESULT hr = HookUnscoped([&] {
+        return DefViewDoContextMenuPopup_orig(view, unknown, flags, pt, mode);
+    });
     t_menuVerbSource = previous;
     if (menu) {
-        if (!previous)
+        if (!previous && !HookUnloading())
             MenuCommandIconForgetThread();
         menu->Release();
     }
@@ -23612,9 +23820,6 @@ static void MenuAdjustUahPopupItemHeight(HWND hwnd, LPARAM lParam)
                                !IsTextPipelineDisabled() || MenuUseTransparentBackdrop());
 }
 
-// The string form stays defined for the rest of the file: the windhawk-mods
-// symbol extractor expands a SYMBOL_HOOK string with the macros as they
-// stand at the end of the file.
 #ifdef _WIN64
 #define MENU_IMMERSIVE_CALL __cdecl
 #define MENU_IMMERSIVE_SCALL L"__cdecl"
@@ -23727,11 +23932,9 @@ static bool MenuImmersiveProcessExcluded(PCWSTR processName)
 {
     static constexpr PCWSTR kExcludedProcesses[] = {
         L"consent.exe",
-        L"dwm.exe",
         L"SearchIndexer.exe",
         L"ShellExperienceHost.exe",
         L"svchost.exe",
-        L"windhawk.exe",
         L"wlanext.exe",
     };
     for (PCWSTR excluded : kExcludedProcesses) {
@@ -24364,7 +24567,9 @@ static LRESULT DefWorkerHandle(void* pwnd, UINT msg, WPARAM wp, LPARAM lp,
                               : DarkEraseSessionBackground(hwnd, eraseDc)))
             return 1;
     }
-    LRESULT result = callOrig();
+    LRESULT result = HookUnscoped(callOrig);
+    if (HookUnloading())
+        return result;
     if (excluded)
         result = ExcludedFixCtlColorResult(msg, wp, lp, result);
     else if (dark)
@@ -24426,6 +24631,7 @@ static RealDefWindowProcWorker_t RealDefWindowProcWorker_orig = nullptr;
 static LRESULT __cdecl RealDefWindowProcWorker_hook(void* pwnd, UINT msg,
     WPARAM wp, LPARAM lp, DWORD flags)
 {
+    HookRefScope scope;
     wp = ViewPickerOwnerFrameActive(pwnd, msg, wp);
     return DefWorkerHandle(pwnd, msg, wp, lp, [&] {
         return RealDefWindowProcWorker_orig(pwnd, msg, wp, lp, flags);
@@ -24438,6 +24644,7 @@ static RealDefWindowProcWorker_t RealDefWindowProcWorker_orig = nullptr;
 static LRESULT __fastcall RealDefWindowProcWorker_hook(UINT msg, WPARAM wp,
     void* pwnd, UINT msg2, LPARAM lp, DWORD flags)
 {
+    HookRefScope scope;
     wp = ViewPickerOwnerFrameActive(pwnd, msg, wp);
     return DefWorkerHandle(pwnd, msg, wp, lp, [&] {
         return RealDefWindowProcWorker_orig(msg, wp, pwnd, msg2, lp, flags);
@@ -24459,6 +24666,7 @@ static void HookRealDefWindowProcWorker()
 // DefWindowProc hooks — intercept UAH menu messages
 static decltype(&DefWindowProcW) DefWindowProcW_orig = nullptr;
 static LRESULT CALLBACK DefWindowProcW_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPARAM lp) {
+    HookRefScope scope;
     if (GlyphOrColorIconsActive() && uMsg == WM_DEVICECHANGE
         && wp == DBT_DEVICEARRIVAL && IsCurrentProcessExplorer())
         GlyphRefreshDriveArrival(lp);
@@ -24475,8 +24683,10 @@ static LRESULT CALLBACK DefWindowProcW_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPA
     LRESULT lr;
     {
         ScrollBarOwnerScope ownerScope(hWnd);
-        lr = DefWindowProcW_orig(hWnd, uMsg, wp, lp);
+        lr = HookUnscoped([&] { return DefWindowProcW_orig(hWnd, uMsg, wp, lp); });
     }
+    if (HookUnloading())
+        return lr;
     if (g_darkModeExcluded)
         lr = ExcludedFixCtlColorResult(uMsg, wp, lp, lr);
     if (uMsg == WM_UAHMEASUREMENUITEM)
@@ -24487,6 +24697,7 @@ static LRESULT CALLBACK DefWindowProcW_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPA
 }
 static decltype(&DefWindowProcA) DefWindowProcA_orig = nullptr;
 static LRESULT CALLBACK DefWindowProcA_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPARAM lp) {
+    HookRefScope scope;
     if ((g_darkModeActive || g_settings.ModernContextMenus) &&
         GetMenu(hWnd) && UAHWndProc(hWnd, uMsg, wp, lp))
         return 0;
@@ -24498,8 +24709,10 @@ static LRESULT CALLBACK DefWindowProcA_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPA
     LRESULT lr;
     {
         ScrollBarOwnerScope ownerScope(hWnd);
-        lr = DefWindowProcA_orig(hWnd, uMsg, wp, lp);
+        lr = HookUnscoped([&] { return DefWindowProcA_orig(hWnd, uMsg, wp, lp); });
     }
+    if (HookUnloading())
+        return lr;
     if (g_darkModeExcluded)
         lr = ExcludedFixCtlColorResult(uMsg, wp, lp, lr);
     if (uMsg == WM_UAHMEASUREMENUITEM)
@@ -24549,72 +24762,92 @@ static BOOL WINAPI EnableScrollBar_hook(HWND hwnd, UINT flags, UINT arrows)
 // messages through DefDlgProc or DefFrameProc instead of DefWindowProc.
 // Without these hooks, popup menus from such apps are never detected.
 
+// Scoped part of the DefDlgProc/DefFrameProc/DefMDIChildProc hooks.
+static void DefProcDetectPopup(UINT uMsg, LPARAM lp)
+{
+    HookRefScope scope;
+    if (uMsg == WM_UAHINITMENU && lp && !HookUnloading())
+        MenuDetectPopupFromUAH(lp);
+}
+
 static decltype(&DefDlgProcW) DefDlgProcW_orig = nullptr;
 static LRESULT CALLBACK DefDlgProcW_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPARAM lp) {
-    if (uMsg == WM_UAHINITMENU && lp)
-        MenuDetectPopupFromUAH(lp);
-    if (g_darkModeExcluded && uMsg >= WM_CTLCOLORMSGBOX && uMsg <= WM_CTLCOLORSTATIC)
-        return ExcludedFixCtlColorResult(
-            uMsg, wp, lp, DefDlgProcW_orig(hWnd, uMsg, wp, lp));
+    DefProcDetectPopup(uMsg, lp);
+    if (g_darkModeExcluded && uMsg >= WM_CTLCOLORMSGBOX && uMsg <= WM_CTLCOLORSTATIC) {
+        const LRESULT result = DefDlgProcW_orig(hWnd, uMsg, wp, lp);
+        HookRefScope scope;
+        return HookUnloading() ? result
+                               : ExcludedFixCtlColorResult(uMsg, wp, lp, result);
+    }
     if (uMsg != WM_UAHMEASUREMENUITEM)
         [[clang::musttail]] return DefDlgProcW_orig(hWnd, uMsg, wp, lp);
     const LRESULT result = DefDlgProcW_orig(hWnd, uMsg, wp, lp);
-    MenuAdjustUahPopupItemHeight(hWnd, lp);
+    HookRefScope scope;
+    if (!HookUnloading())
+        MenuAdjustUahPopupItemHeight(hWnd, lp);
     return result;
 }
 static decltype(&DefDlgProcA) DefDlgProcA_orig = nullptr;
 static LRESULT CALLBACK DefDlgProcA_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPARAM lp) {
-    if (uMsg == WM_UAHINITMENU && lp)
-        MenuDetectPopupFromUAH(lp);
-    if (g_darkModeExcluded && uMsg >= WM_CTLCOLORMSGBOX && uMsg <= WM_CTLCOLORSTATIC)
-        return ExcludedFixCtlColorResult(
-            uMsg, wp, lp, DefDlgProcA_orig(hWnd, uMsg, wp, lp));
+    DefProcDetectPopup(uMsg, lp);
+    if (g_darkModeExcluded && uMsg >= WM_CTLCOLORMSGBOX && uMsg <= WM_CTLCOLORSTATIC) {
+        const LRESULT result = DefDlgProcA_orig(hWnd, uMsg, wp, lp);
+        HookRefScope scope;
+        return HookUnloading() ? result
+                               : ExcludedFixCtlColorResult(uMsg, wp, lp, result);
+    }
     if (uMsg != WM_UAHMEASUREMENUITEM)
         [[clang::musttail]] return DefDlgProcA_orig(hWnd, uMsg, wp, lp);
     const LRESULT result = DefDlgProcA_orig(hWnd, uMsg, wp, lp);
-    MenuAdjustUahPopupItemHeight(hWnd, lp);
+    HookRefScope scope;
+    if (!HookUnloading())
+        MenuAdjustUahPopupItemHeight(hWnd, lp);
     return result;
 }
 
 static decltype(&DefFrameProcW) DefFrameProcW_orig = nullptr;
 static LRESULT CALLBACK DefFrameProcW_hook(HWND hWnd, HWND hMDI, UINT uMsg, WPARAM wp, LPARAM lp) {
-    if (uMsg == WM_UAHINITMENU && lp)
-        MenuDetectPopupFromUAH(lp);
+    DefProcDetectPopup(uMsg, lp);
     if (uMsg != WM_UAHMEASUREMENUITEM)
         [[clang::musttail]] return DefFrameProcW_orig(hWnd, hMDI, uMsg, wp, lp);
     const LRESULT result = DefFrameProcW_orig(hWnd, hMDI, uMsg, wp, lp);
-    MenuAdjustUahPopupItemHeight(hWnd, lp);
+    HookRefScope scope;
+    if (!HookUnloading())
+        MenuAdjustUahPopupItemHeight(hWnd, lp);
     return result;
 }
 static decltype(&DefFrameProcA) DefFrameProcA_orig = nullptr;
 static LRESULT CALLBACK DefFrameProcA_hook(HWND hWnd, HWND hMDI, UINT uMsg, WPARAM wp, LPARAM lp) {
-    if (uMsg == WM_UAHINITMENU && lp)
-        MenuDetectPopupFromUAH(lp);
+    DefProcDetectPopup(uMsg, lp);
     if (uMsg != WM_UAHMEASUREMENUITEM)
         [[clang::musttail]] return DefFrameProcA_orig(hWnd, hMDI, uMsg, wp, lp);
     const LRESULT result = DefFrameProcA_orig(hWnd, hMDI, uMsg, wp, lp);
-    MenuAdjustUahPopupItemHeight(hWnd, lp);
+    HookRefScope scope;
+    if (!HookUnloading())
+        MenuAdjustUahPopupItemHeight(hWnd, lp);
     return result;
 }
 
 static decltype(&DefMDIChildProcW) DefMDIChildProcW_orig = nullptr;
 static LRESULT CALLBACK DefMDIChildProcW_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPARAM lp) {
-    if (uMsg == WM_UAHINITMENU && lp)
-        MenuDetectPopupFromUAH(lp);
+    DefProcDetectPopup(uMsg, lp);
     if (uMsg != WM_UAHMEASUREMENUITEM)
         [[clang::musttail]] return DefMDIChildProcW_orig(hWnd, uMsg, wp, lp);
     const LRESULT result = DefMDIChildProcW_orig(hWnd, uMsg, wp, lp);
-    MenuAdjustUahPopupItemHeight(hWnd, lp);
+    HookRefScope scope;
+    if (!HookUnloading())
+        MenuAdjustUahPopupItemHeight(hWnd, lp);
     return result;
 }
 static decltype(&DefMDIChildProcA) DefMDIChildProcA_orig = nullptr;
 static LRESULT CALLBACK DefMDIChildProcA_hook(HWND hWnd, UINT uMsg, WPARAM wp, LPARAM lp) {
-    if (uMsg == WM_UAHINITMENU && lp)
-        MenuDetectPopupFromUAH(lp);
+    DefProcDetectPopup(uMsg, lp);
     if (uMsg != WM_UAHMEASUREMENUITEM)
         [[clang::musttail]] return DefMDIChildProcA_orig(hWnd, uMsg, wp, lp);
     const LRESULT result = DefMDIChildProcA_orig(hWnd, uMsg, wp, lp);
-    MenuAdjustUahPopupItemHeight(hWnd, lp);
+    HookRefScope scope;
+    if (!HookUnloading())
+        MenuAdjustUahPopupItemHeight(hWnd, lp);
     return result;
 }
 
@@ -25366,6 +25599,7 @@ static COLORREF AsdGripFill(HWND grip)
 static LRESULT CALLBACK AsdGripSubclass(
     HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR)
 {
+    HookRefScope scope;
     switch (uMsg) {
     case WM_ERASEBKGND:
         return 1;
@@ -25386,7 +25620,7 @@ static LRESULT CALLBACK AsdGripSubclass(
         RemovePropW(hWnd, kPropAsdGrip);
         break;
     }
-    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
 }
 
 static const wchar_t kPropAsdList[] = L"W32M_ASD_LIST";
@@ -25470,9 +25704,12 @@ static void AsdApplyListStyle(HWND dropdown)
 static LRESULT CALLBACK CbdComboLBoxSubclass(
     HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR)
 {
+    HookRefScope scope;
     switch (uMsg) {
     case WM_WINDOWPOSCHANGED: {
-        LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        LRESULT res = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+        if (HookUnloading())
+            return res;
         const WINDOWPOS* wp = reinterpret_cast<const WINDOWPOS*>(lParam);
         bool sizeChanged = !(wp->flags & SWP_NOSIZE);
         bool firstShow   =  (wp->flags & SWP_SHOWWINDOW) != 0;
@@ -25495,7 +25732,7 @@ static LRESULT CALLBACK CbdComboLBoxSubclass(
     case WM_PAINT: {
         HWND previous = t_cblPrintList;
         t_cblPrintList = hWnd;
-        LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        LRESULT res = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
         t_cblPrintList = previous;
         return res;
     }
@@ -25508,7 +25745,7 @@ static LRESULT CALLBACK CbdComboLBoxSubclass(
         HWND previous = t_cblPrintList;
         t_cblPrintList = hWnd;
         ScrollBarOwnerScope ownerScope(hWnd);
-        LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        LRESULT res = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
         t_cblPrintList = previous;
         return res;
     }
@@ -25527,7 +25764,9 @@ static LRESULT CALLBACK CbdComboLBoxSubclass(
     CblTextScope textScope(hWnd);
     // An editable combo's list (Run) takes the choice and closes on the
     // button-down: only a list still open has a press to show.
-    const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    const LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+    if (HookUnloading())
+        return result;
     if (uMsg == WM_LBUTTONDOWN && GetPropW(hWnd, kPropCblOpen) && IsWindowVisible(hWnd))
         CblPressBegin(hWnd, lParam);
     else if (CblPressEnds(uMsg))
@@ -25767,6 +26006,10 @@ static constexpr const wchar_t* kThemeEngineModules[2] = {
 static void* g_themeEngineNotifyCookie = nullptr;
 // Zero disables caching when DLL unloads cannot be observed.
 static std::atomic<uint64_t> g_sysColorModuleEpoch{0};
+static uint64_t SysColorModuleEpoch()
+{
+    return g_sysColorModuleEpoch.load(std::memory_order_acquire);
+}
 static bool g_browserPaletteAllowed = false;
 
 static bool IsThemeEngineCaller(const void* returnAddress)
@@ -26181,7 +26424,7 @@ static bool IsQtModuleCaller(const void* caller)
 static bool QtThemeCaller(const void* caller)
 {
     return g_darkModeActive.load(std::memory_order_relaxed) && !g_darkModeExcluded &&
-        IsQtCaller(caller);
+        IsQtCaller(HookCaller(caller));
 }
 
 // Qt's native windows (Qt5QWindowIcon, Qt6110QWindowIcon, ...).
@@ -26215,7 +26458,7 @@ static COLORREF ExcludedDarkDropdownSysColor(int nIndex)
 
 static DWORD WINAPI GetSysColor_hook(int nIndex)
 {
-    const void* caller = __builtin_return_address(0);
+    const void* caller = HookCaller(__builtin_return_address(0));
     if (IsThemeEngineCaller(caller)) {
         [[clang::musttail]] return GetSysColor_orig(nIndex);
     }
@@ -26321,10 +26564,12 @@ static void SysColorBrushesRelease()
     ReleaseSRWLockExclusive(&g_sysColorBrushLock);
 }
 
-HBRUSH WINAPI GetSysColorBrush_hook(int nIndex)
+// The mod brush for nIndex, or null for the system one.
+static HBRUSH GetSysColorBrushReplacement(int nIndex)
 {
+    HookRefScope scope;
     if (nIndex < 0 || nIndex >= 31)
-        return GetSysColorBrush_orig(nIndex);
+        return nullptr;
     // Excluded processes: the session's own brushes (see GetSysColor_hook).
     if (g_darkModeExcluded) {
         if (ExcludedDarkDropdownPaint()) {
@@ -26333,13 +26578,13 @@ HBRUSH WINAPI GetSysColorBrush_hook(int nIndex)
                 if (HBRUSH br = GetCachedSolidBrush(color))
                     return br;
         }
-        return GetSysColorBrush_orig(nIndex);
+        return nullptr;
     }
     if (g_darkModeActive) {
         if (HBRUSH br = SysColorBrushCacheGet(g_darkBrushCache, nIndex,
                 GetDarkSysColor(nIndex)))
             return br;
-        return GetSysColorBrush_orig(nIndex);
+        return nullptr;
     }
     bool ovr = false;
     if ((nIndex == COLOR_HIGHLIGHT || nIndex == COLOR_MENUHILIGHT) &&
@@ -26349,8 +26594,15 @@ HBRUSH WINAPI GetSysColorBrush_hook(int nIndex)
         if (HBRUSH br = SysColorBrushCacheGet(g_accentBrushCache, nIndex,
                 GetSystemAccentColor()))
             return br;
-        return GetSysColorBrush_orig(nIndex);
+        return nullptr;
     }
+    return nullptr;
+}
+
+HBRUSH WINAPI GetSysColorBrush_hook(int nIndex)
+{
+    if (HBRUSH br = GetSysColorBrushReplacement(nIndex))
+        return br;
     [[clang::musttail]] return GetSysColorBrush_orig(nIndex);
 }
 
@@ -27392,6 +27644,7 @@ static CCDrawInsertMark_t CCDrawInsertMark_orig;
                                          BOOL vertical, COLORREF color,
                                          void* reserved)
 {
+    HookRefScope scope;
     RECT bar{};
     if (!g_settings.ModernInsert || SysHighContrastEnabled() || !hdc || !prc ||
         !InsertMarkBar(hdc, *prc, vertical, &bar)) {
@@ -27453,15 +27706,16 @@ static bool TreeInsertMarkBar(HWND tv, HTREEITEM item, BOOL after,
 static LRESULT CALLBACK TreeViewSubclass(HWND hWnd, UINT uMsg, WPARAM wParam,
                                          LPARAM lParam, DWORD_PTR)
 {
+    HookRefScope scope;
     if (uMsg == TVM_SETINSERTMARK_ && SysHighContrastEnabled()) {
         TreeInsertMarkClearProperties(hWnd);
-        return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
     }
     if (uMsg == TVM_SETINSERTMARK_ && g_settings.ModernInsert) {
         HTREEITEM item = (HTREEITEM)lParam;
         if (!item) {
             TreeInsertMarkClearProperties(hWnd);
-            auto r = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            auto r = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
             InvalidateRect(hWnd, nullptr, TRUE);
             return r;
         }
@@ -27469,7 +27723,7 @@ static LRESULT CALLBACK TreeViewSubclass(HWND hWnd, UINT uMsg, WPARAM wParam,
         if (!SetPropW(hWnd, PROP_TV_INSERT_ITEM, item) ||
             ((BOOL)wParam && !SetPropW(hWnd, PROP_TV_INSERT_AFTER, (HANDLE)1))) {
             TreeInsertMarkClearProperties(hWnd);
-            return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
         }
         if (!(BOOL)wParam)
             RemovePropW(hWnd, PROP_TV_INSERT_AFTER);
@@ -27479,13 +27733,13 @@ static LRESULT CALLBACK TreeViewSubclass(HWND hWnd, UINT uMsg, WPARAM wParam,
     if (uMsg == WM_PAINT) {
         HTREEITEM item = (HTREEITEM)GetPropW(hWnd, PROP_TV_INSERT_ITEM);
         if (!g_settings.ModernInsert || !item || SysHighContrastEnabled())
-            return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
         const BOOL after = GetPropW(hWnd, PROP_TV_INSERT_AFTER) != nullptr;
 
         PAINTSTRUCT ps{};
         HDC hdc = BeginPaint(hWnd, &ps);
         if (!hdc)
-            return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
         {
             RECT rc{};
             GetClientRect(hWnd, &rc);
@@ -27497,9 +27751,9 @@ static LRESULT CALLBACK TreeViewSubclass(HWND hWnd, UINT uMsg, WPARAM wParam,
             const bool buffered = memDC && bmp && oldBmp && oldBmp != HGDI_ERROR;
             HDC target = buffered ? memDC : hdc;
 
-            DefSubclassProc(hWnd, WM_PRINTCLIENT, (WPARAM)target, PRF_CLIENT);
+            DefSubclassProcUnscoped(hWnd, WM_PRINTCLIENT, (WPARAM)target, PRF_CLIENT);
             RECT bar{};
-            if (TreeInsertMarkBar(hWnd, item, after, &bar)) {
+            if (!HookUnloading() && TreeInsertMarkBar(hWnd, item, after, &bar)) {
                 const COLORREF color = InsertMarkColor(target);
                 if (!DrawInsertMarkBar(target, bar, color))
                     DrawInsertMarkBarGdi(target, bar, color);
@@ -27521,7 +27775,7 @@ static LRESULT CALLBACK TreeViewSubclass(HWND hWnd, UINT uMsg, WPARAM wParam,
         RemovePropW(hWnd, PROP_TV_SUB);
         TreeInsertMarkClearProperties(hWnd);
     }
-    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
 }
 
 // Both comctl32 versions can be loaded at once under the same module name and
@@ -28198,6 +28452,7 @@ static HCURSOR TreeArrowCursor()
 static LRESULT CALLBACK TreeCursorSubclassProc(HWND hWnd, UINT uMsg,
     WPARAM wParam, LPARAM lParam, DWORD_PTR dwRefData)
 {
+    HookRefScope scope;
     UNREFERENCED_PARAMETER(dwRefData);
 
     if (const UINT resetMsg = g_navHoverFadeResetMessage.load(std::memory_order_acquire);
@@ -28212,7 +28467,9 @@ static LRESULT CALLBACK TreeCursorSubclassProc(HWND hWnd, UINT uMsg,
     if ((uMsg == WM_LBUTTONDOWN || uMsg == WM_LBUTTONDBLCLK) &&
         g_settings.RoundedButtons) {
         TreePressedHoldBegin(hWnd, lParam);
-        const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        const LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+        if (HookUnloading())
+            return result;
         // Explorer's namespace TreeView runs a modal click-tracking loop
         // inside WM_LBUTTONDOWN and consumes WM_LBUTTONUP itself. In that
         // path DefSubclassProc only returns after release and selection.
@@ -28223,7 +28480,9 @@ static LRESULT CALLBACK TreeCursorSubclassProc(HWND hWnd, UINT uMsg,
     }
 
     if (uMsg == WM_LBUTTONUP) {
-        const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        const LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+        if (HookUnloading())
+            return result;
         TreePressedHoldCommit(hWnd, lParam);
         NavHoverFadeSyncCursor(hWnd, true);
         return result;
@@ -28271,7 +28530,9 @@ static LRESULT CALLBACK TreeCursorSubclassProc(HWND hWnd, UINT uMsg,
     }
 
     if (uMsg == WM_CAPTURECHANGED) {
-        const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        const LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+        if (HookUnloading())
+            return result;
         NavHoverFadeSyncCursor(hWnd, true);
         return result;
     }
@@ -28290,7 +28551,9 @@ static LRESULT CALLBACK TreeCursorSubclassProc(HWND hWnd, UINT uMsg,
         uMsg == WM_VSCROLL || uMsg == WM_HSCROLL ||
         uMsg == WM_MOUSEWHEEL || uMsg == WM_MOUSEHWHEEL ||
         uMsg == WM_KEYDOWN || uMsg == WM_SIZE) {
-        const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        const LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+        if (HookUnloading())
+            return result;
         // TVM_ENSUREVISIBLE can be sent reentrantly by comctl32 while the
         // outer WM_LBUTTONUP is still committing selection. Preserve that
         // uncommitted press; only a released hold can leave copied pixels at
@@ -28331,7 +28594,7 @@ static LRESULT CALLBACK TreeCursorSubclassProc(HWND hWnd, UINT uMsg,
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, TreeCursorSubclassProc);
     }
 
-    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    return DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
 }
 
 static void TreeCursorTrySubclass(HWND hwnd)
@@ -28445,9 +28708,11 @@ static std::atomic<unsigned> g_cbtHooksGeneration{0};
 // need window creation. HCBT_CREATEWND also fires for the #32768 popups the
 // kernel creates inside TrackPopupMenu, which NtUserCreateWindowEx_hook never
 // sees. The window exists at that point but hasn't received WM_NCCREATE yet.
-static LRESULT CALLBACK CbtProc(INT nCode, WPARAM wParam, LPARAM lParam)
+static void CbtOnCreateWindow(WPARAM wParam, LPARAM lParam)
 {
-    if (nCode == HCBT_CREATEWND)
+    HookRefScope scope;
+    if (HookUnloading())
+        return;
     {
         const HWND hwnd = reinterpret_cast<HWND>(wParam);
         const CREATESTRUCTW* cs =
@@ -28504,6 +28769,12 @@ static LRESULT CALLBACK CbtProc(INT nCode, WPARAM wParam, LPARAM lParam)
             }
         }
     }
+}
+
+static LRESULT CALLBACK CbtProc(INT nCode, WPARAM wParam, LPARAM lParam)
+{
+    if (nCode == HCBT_CREATEWND)
+        CbtOnCreateWindow(wParam, lParam);
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
 
@@ -28520,10 +28791,11 @@ static void MenuTrackPending(HMENU menu, HWND owner)
     t_trackPopupMenu = hooked ? menu : nullptr;
 }
 static decltype(&TrackPopupMenuEx) TrackPopupMenuEx_orig = nullptr;
-static BOOL WINAPI TrackPopupMenuEx_hook(HMENU hMenu, UINT uFlags, int x, int y,
-    HWND hWnd, LPTPMPARAMS lptpm)
+// The original runs the menu's modal loop, so only this part is counted.
+static void TrackPopupMenuPrepare(HMENU hMenu, HWND hWnd)
 {
-    if (g_settings.ModernContextMenus) {
+    HookRefScope scope;
+    if (g_settings.ModernContextMenus && !HookUnloading()) {
         // A shell component can arrive after Wh_ModInit (notably in XAML
         // hosts). Only post the deferred symbol work here; never resolve or
         // apply hooks from inside TrackPopupMenuEx itself.
@@ -28531,6 +28803,12 @@ static BOOL WINAPI TrackPopupMenuEx_hook(HMENU hMenu, UINT uFlags, int x, int y,
         InstallCbtHookForThread();
     }
     MenuTrackPending(hMenu, hWnd);
+}
+
+static BOOL WINAPI TrackPopupMenuEx_hook(HMENU hMenu, UINT uFlags, int x, int y,
+    HWND hWnd, LPTPMPARAMS lptpm)
+{
+    TrackPopupMenuPrepare(hMenu, hWnd);
     [[clang::musttail]] return TrackPopupMenuEx_orig(hMenu, uFlags, x, y, hWnd, lptpm);
 }
 
@@ -28538,11 +28816,7 @@ static decltype(&TrackPopupMenu) TrackPopupMenu_orig = nullptr;
 static BOOL WINAPI TrackPopupMenu_hook(HMENU hMenu, UINT uFlags, int x, int y,
     int nReserved, HWND hWnd, const RECT* prcRect)
 {
-    if (g_settings.ModernContextMenus) {
-        MenuImmersiveRequestPendingHooks();
-        InstallCbtHookForThread();
-    }
-    MenuTrackPending(hMenu, hWnd);
+    TrackPopupMenuPrepare(hMenu, hWnd);
     [[clang::musttail]] return TrackPopupMenu_orig(hMenu, uFlags, x, y, nReserved, hWnd, prcRect);
 }
 
@@ -28568,6 +28842,7 @@ static bool CbtThreadCreationTime(DWORD tid, FILETIME* created)
 static void InstallCbtHookForThread(DWORD tid)
 {
     if (!g_settings.RoundedButtons && !g_settings.ModernContextMenus) return;
+    if (HookUnloading()) return;
     const bool currentThread = tid == 0 || tid == GetCurrentThreadId();
     const unsigned generation =
         g_cbtHooksGeneration.load(std::memory_order_acquire);
@@ -28581,6 +28856,10 @@ static void InstallCbtHookForThread(DWORD tid)
         return;
 
     std::lock_guard<std::mutex> lk(g_cbtHooksMutex);
+    // Rechecked under the lock InitCbtHooks_Cleanup takes: no hook can be
+    // installed after that cleanup.
+    if (HookUnloading())
+        return;
     auto it = g_cbtHooks.find(tid);
     if (it != g_cbtHooks.end()) {
         if (CompareFileTime(&it->second.created, &created) == 0) {
@@ -28687,6 +28966,7 @@ static LPCWSTR GetDarkThemeClassRedirect(LPCWSTR pszClassList, HWND hwnd)
 
 HTHEME WINAPI OpenThemeData_hook(HWND hwnd, LPCWSTR pszClassList)
 {
+    HookRefScope scope;
     if (QtThemeCaller(__builtin_return_address(0)))
         return OpenThemeData_orig(hwnd, pszClassList);
     // Thread-local guard: OpenThemeData_orig can call OpenThemeData recursively
@@ -28827,6 +29107,7 @@ HTHEME WINAPI OpenNcThemeData_hook(HWND hwnd, LPCWSTR pszClassList)
 
 HRESULT WINAPI CloseThemeData_hook(HTHEME hTheme)
 {
+    HookRefScope scope;
     static thread_local bool s_running = false;
     if (s_running) return CloseThemeData_orig(hTheme);
     s_running = true;
@@ -29063,6 +29344,7 @@ static void GdipFillsPath(void* graphics, void* brush, void* path);
 static bool GdipSharedHooksInit(HMODULE gdiplus);
 static int WINAPI DiskPieGdipFillPath_Hook(void* graphics, void* brush, void* path)
 {
+    HookRefScope scope;
     GdipFillsPath(graphics, brush, path);
     if (IsFileOpChartScope()) FileOpRecolorChartBrush(brush);
     if (!g_diskPieState.active)
@@ -29083,6 +29365,7 @@ using DiskPieGdipFillRegion_t = int(WINAPI*)(void*, void*, void*);
 static DiskPieGdipFillRegion_t g_pDiskPieGdipFillRegion_Orig;
 static int WINAPI DiskPieGdipFillRegion_Hook(void* graphics, void* brush, void* region)
 {
+    HookRefScope scope;
     if (IsFileOpChartScope()) FileOpRecolorChartBrush(brush);
     if (!g_diskPieState.active)
     {
@@ -29103,6 +29386,7 @@ static DiskPieGdipFillPie_t g_pDiskPieGdipFillPie_Orig;
 static int WINAPI DiskPieGdipFillPie_Hook(void* graphics, void* brush, float x, float y,
     float width, float height, float startAngle, float sweepAngle)
 {
+    HookRefScope scope;
     if (IsFileOpChartScope()) FileOpRecolorChartBrush(brush);
     if (!g_diskPieState.active)
     {
@@ -29123,6 +29407,7 @@ static DiskPieGdipFillPieI_t g_pDiskPieGdipFillPieI_Orig;
 static int WINAPI DiskPieGdipFillPieI_Hook(void* graphics, void* brush, int x, int y,
     int width, int height, float startAngle, float sweepAngle)
 {
+    HookRefScope scope;
     if (IsFileOpChartScope()) FileOpRecolorChartBrush(brush);
     if (!g_diskPieState.active)
     {
@@ -29143,6 +29428,7 @@ static DiskPieGdipFillEllipse_t g_pDiskPieGdipFillEllipse_Orig;
 static int WINAPI DiskPieGdipFillEllipse_Hook(void* graphics, void* brush, float x, float y,
     float width, float height)
 {
+    HookRefScope scope;
     if (IsFileOpChartScope()) FileOpRecolorChartBrush(brush);
     if (!g_diskPieState.active)
     {
@@ -29163,6 +29449,7 @@ static DiskPieGdipFillEllipseI_t g_pDiskPieGdipFillEllipseI_Orig;
 static int WINAPI DiskPieGdipFillEllipseI_Hook(void* graphics, void* brush, int x, int y,
     int width, int height)
 {
+    HookRefScope scope;
     if (IsFileOpChartScope()) FileOpRecolorChartBrush(brush);
     if (!g_diskPieState.active)
     {
@@ -29277,7 +29564,7 @@ struct DiskPieAnimationState {
 };
 
 static std::mutex g_diskPieAnimationMutex;
-static std::unordered_map<HWND, std::shared_ptr<DiskPieAnimationState>>
+[[clang::no_destroy]] static std::unordered_map<HWND, std::shared_ptr<DiskPieAnimationState>>
     g_diskPieAnimationStates;
 static std::unordered_set<HWND> g_diskPieAnimationRoots;
 
@@ -29454,6 +29741,7 @@ static void DiskPieAnimationCleanup(
 static LRESULT CALLBACK DiskPieAnimationSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_TIMER && wp == DiskPieAnimationTimerId()) {
         auto state = DiskPieAnimationFind(hwnd);
         if (!state)
@@ -29488,14 +29776,16 @@ static LRESULT CALLBACK DiskPieAnimationSubclassProc(
             for (const auto& state : rootStates)
                 DiskPieAnimationCleanup(state);
         }
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     const bool refreshPage =
         msg == WM_SHOWWINDOW || msg == WM_WINDOWPOSCHANGED;
     const bool refreshRoot = msg == WM_ACTIVATE || msg == WM_SIZE ||
         msg == WM_SETTINGCHANGE;
-    LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+    LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+    if (HookUnloading())
+        return result;
 
     if (refreshPage) {
         if (auto state = DiskPieAnimationFind(hwnd))
@@ -29926,6 +30216,7 @@ static DiskPieShell32DrawPie_t g_pDiskPieShell32DrawPie_Orig;
 [[maybe_unused]] static int __fastcall DiskPieShell32DrawPie_Hook(
     HDC hdc, LPRECT prcChart, DWORD dwUsagePer1000, DWORD dwCachePer1000, const DWORD* lpColors)
 {
+    HookRefScope scope;
     g_diskPieState.active = g_settings.DiskChartAccentColor;
     g_diskPieState.hdc = hdc;
     g_diskPieState.usagePer1000 = dwUsagePer1000;
@@ -29962,6 +30253,7 @@ static DiskPieWpdShExtDrawPie_t g_pDiskPieWpdShExtDrawPie_Orig;
 static void __fastcall DiskPieWpdShExtDrawPie_Hook(
     HDC hdc, LPCRECT prcChart, DWORD dwUsagePer1000, DWORD dwCachePer1000, const DWORD* lpColors)
 {
+    HookRefScope scope;
     g_diskPieState.active = g_settings.DiskChartAccentColor;
     g_diskPieState.hdc = hdc;
     g_diskPieState.usagePer1000 = dwUsagePer1000;
@@ -30080,6 +30372,7 @@ static COLORREF DiskPieSampleOriginalSwatchColor(void* lpps, LPDRAWITEMSTRUCT lp
 static void (__fastcall *g_pDiskPieDrvPrshtDrawItem_Orig)(void*, LPDRAWITEMSTRUCT);
 [[maybe_unused]] static void __fastcall DiskPieDrvPrshtDrawItem_Hook(void* lpps, LPDRAWITEMSTRUCT lpdi)
 {
+    HookRefScope scope;
     if (!g_settings.DiskChartAccentColor)
     {
         g_pDiskPieDrvPrshtDrawItem_Orig(lpps, lpdi);
@@ -31733,20 +32026,22 @@ static BOOL DrawModernFocusRect(HDC hdc, const RECT* rect)
 
 static bool ShouldDrawSelectionBorder(HWND hwnd, bool isTreeView); // defined later in the file
 
-BOOL WINAPI DrawFocusRect_hook(HDC hdc, CONST RECT* lprc)
+// True when the mod drew (or suppressed) the focus rect.
+static bool DrawFocusRectReplacement(HDC hdc, CONST RECT* lprc)
 {
+    HookRefScope scope;
     // WinUI's dropdown items show no focus rect for the pointer.
     if (CblItemPaintTarget(hdc))
-        return TRUE;
+        return true;
     if (StandaloneModPropsForProcess()) {
         const HWND owner = ResolvePaintHwndFreshFirst(hdc);
         if (StandaloneModOwnsCustomDraw(owner) && IsClassName(owner, WC_LISTVIEWW))
-            [[clang::musttail]] return DrawFocusRect_orig(hdc, lprc);
+            return false;
     }
     // GeneralSection off: mod fully inactive for this feature -- native
     // dotted rect behaves exactly as on an unmodified system.
     if (g_settings.ModernFocusRect < 0)
-        [[clang::musttail]] return DrawFocusRect_orig(hdc, lprc);
+        return false;
 
     HWND hwnd = g_tlsPaintHwnd ? g_tlsPaintHwnd : WindowFromDCFast(hdc);
     if (hwnd) {
@@ -31759,11 +32054,11 @@ BOOL WINAPI DrawFocusRect_hook(HDC hdc, CONST RECT* lprc)
         // opaque outline can't be erased that way and left trails.
         if (t_paintDepth == 0 && t_printDepth == 0 && GetObjectType(hdc) == OBJ_DC &&
             IsClassName(WindowFromDCFast(hdc), WC_LISTVIEWW))
-            return DrawFocusRect_orig(hdc, lprc);
+            return false;
 
         if (RoundedSelectionVisualsEnabled() &&
             _wcsicmp(cls, L"SysTreeView32") == 0)
-            return TRUE; // handled independently via NM_CUSTOMDRAW/CDIS_FOCUS
+            return true; // handled independently via NM_CUSTOMDRAW/CDIS_FOCUS
 
         // Items with an existing accent ring get it recolored white/black on
         // focus instead. Items with no ring (Explorer's own pill) get none --
@@ -31772,14 +32067,14 @@ BOOL WINAPI DrawFocusRect_hook(HDC hdc, CONST RECT* lprc)
         // either way, same as the TreeView branch above.
         if (RoundedSelectionVisualsEnabled() &&
             _wcsicmp(cls, L"SysListView32") == 0)
-            return TRUE;
+            return true;
 
         // The WinUI background already conveys selection on its own -- but
         // only when PaintTab is actually going to draw it (IsWinUiTabStyleActive);
         // otherwise this tab is falling through to fully native rendering,
         // and native rendering needs its own native focus rect.
         if (_wcsicmp(cls, L"SysTabControl32") == 0 && IsWinUiTabStyleActive())
-            return TRUE;
+            return true;
 
         // Pushbuttons show focus via their own border color (PaintPushButton)
         // -- skip the separate ring so the two don't stack. Checkboxes/
@@ -31788,7 +32083,7 @@ BOOL WINAPI DrawFocusRect_hook(HDC hdc, CONST RECT* lprc)
         if (g_settings.RoundedButtons && _wcsicmp(cls, L"Button") == 0) {
             const LONG bs = GetWindowLongW(hwnd, GWL_STYLE) & BS_TYPEMASK;
             if (bs == BS_PUSHBUTTON || bs == BS_DEFPUSHBUTTON)
-                return TRUE;
+                return true;
         }
     }
 
@@ -31796,9 +32091,14 @@ BOOL WINAPI DrawFocusRect_hook(HDC hdc, CONST RECT* lprc)
     // the dotted rect never shows past this point, either replaced with the
     // rounded outline or intentionally left invisible.
     if (g_settings.ModernFocusRect == 1 /* hidden */)
-        return TRUE;
+        return true;
 
-    if (DrawModernFocusRect(hdc, lprc))
+    return DrawModernFocusRect(hdc, lprc);
+}
+
+BOOL WINAPI DrawFocusRect_hook(HDC hdc, CONST RECT* lprc)
+{
+    if (DrawFocusRectReplacement(hdc, lprc))
         return TRUE;
     [[clang::musttail]] return DrawFocusRect_orig(hdc, lprc);
 }
@@ -31846,6 +32146,7 @@ static COLORREF DrawEdgeBackgroundColor(HWND hw, HDC hdc, const RECT& rc,
 static decltype(&DrawEdge) DrawEdge_orig = nullptr;
 BOOL WINAPI DrawEdge_hook(HDC hdc, LPRECT qrc, UINT edge, UINT grfFlags)
 {
+    HookRefScope scope;
     if (!g_settings.ModernSeparators || !qrc)
         return DrawEdge_orig(hdc, qrc, edge, grfFlags);
 
@@ -32992,6 +33293,7 @@ static thread_local DOUBLE t_listSelectFadeLastKick = 0.0;
 static LRESULT CALLBACK ListSelectFadeSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_TIMER && wp == kListSelectFadeTimerId) {
         DOUBLE now = TimerGetSeconds();
         t_listSelectFadeLastTick = now;
@@ -33096,7 +33398,7 @@ static LRESULT CALLBACK ListSelectFadeSubclassProc(
         // forwarding the message to us.
     }
 
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static HWND ListSelectFadeTimerHwnd(HWND paintHwnd)
@@ -36303,6 +36605,7 @@ static decltype(&GetThemePartSize) GetThemePartSize_orig = nullptr;
 HRESULT WINAPI GetThemePartSize_hook(HTHEME hTheme, HDC hdc, int iPartId,
     int iStateId, RECT* prc, THEMESIZE eSize, SIZE* psz)
 {
+    HookRefScope scope;
     if (QtThemeCaller(__builtin_return_address(0)))
         return GetThemePartSize_orig(hTheme, hdc, iPartId, iStateId, prc, eSize, psz);
     const HRESULT hr = GetThemePartSize_orig(hTheme, hdc, iPartId, iStateId, prc,
@@ -37626,6 +37929,7 @@ static decltype(&GetThemeTransitionDuration) GetThemeTransitionDuration_orig = n
 HRESULT WINAPI GetThemeTransitionDuration_hook(HTHEME hTheme, int iPartId,
     int iStateIdFrom, int iStateIdTo, int iPropId, DWORD* pdwDuration)
 {
+    HookRefScope scope;
     if (QtThemeCaller(__builtin_return_address(0)))
         return GetThemeTransitionDuration_orig(hTheme, iPartId, iStateIdFrom, iStateIdTo, iPropId, pdwDuration);
     if (pdwDuration && iPropId == TMT_TRANSITIONDURATIONS &&
@@ -38042,8 +38346,8 @@ static COLORREF GetNeutralPushButtonFillColor(HWND hwnd, bool dark, INT state)
 
 // Mirrors the GDI font already selected in the button's DC so the D2D-drawn
 // caption matches the dialog's font. Cached by facename/size/weight/italic.
-static Microsoft::WRL::ComPtr<IDWriteFactory>    g_winverBtnDwFactory;
-static Microsoft::WRL::ComPtr<IDWriteTextFormat> g_winverBtnDwFmt;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteFactory>    g_winverBtnDwFactory;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteTextFormat> g_winverBtnDwFmt;
 static wchar_t g_winverBtnDwFmtFace[LF_FACESIZE] = {};
 static float   g_winverBtnDwFmtSize   = 0.f;
 static LONG    g_winverBtnDwFmtWeight = 0;
@@ -38061,7 +38365,7 @@ struct WinverStaticTextFormatEntry {
     DWRITE_PARAGRAPH_ALIGNMENT paragraphAlignment = DWRITE_PARAGRAPH_ALIGNMENT_NEAR;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
 };
-static std::vector<WinverStaticTextFormatEntry> g_winverStaticDwFormats;
+[[clang::no_destroy]] static std::vector<WinverStaticTextFormatEntry> g_winverStaticDwFormats;
 
 static bool WinverEnsureDWriteFactoryLocked()
 {
@@ -38784,21 +39088,24 @@ static bool ModernBorderUninstall(HWND hwnd)
 static LRESULT CALLBACK ModernBorderSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR dwRefData)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         RemovePropW(hwnd, kPropModernBorderHot);
         RemovePropW(hwnd, kPropModernBorderKind);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     if (dwRefData == 3 && msg == WM_NCPAINT &&
         (!g_settings.EditFocusLine || SysHighContrastEnabled())) {
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
     if (StandaloneModOwns(hwnd))
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 
     if (msg == WM_NCPAINT) {
-        LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+        LRESULT res = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return res;
 
         HDC hdc = GetWindowDC(hwnd);
         if (!hdc) return res;
@@ -38901,7 +39208,7 @@ static LRESULT CALLBACK ModernBorderSubclassProc(
                 }
                 if (!painted) {
                     ReleaseDC(hwnd, hdc);
-                    return DefSubclassProc(hwnd, msg, wp, lp);
+                    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
                 }
             }
             else if (dwRefData == 2) {
@@ -38989,12 +39296,14 @@ static LRESULT CALLBACK ModernBorderSubclassProc(
 
     // Redraw NC on focus changes
     if (msg == WM_SETFOCUS || msg == WM_KILLFOCUS || msg == WM_ENABLE) {
-        LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+        LRESULT res = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return res;
         SendMessage(hwnd, WM_NCPAINT, 0, 0);
         return res;
     }
 
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 // ── DirectUI folder-view border in property dialogs ─────────────────────────
@@ -40155,6 +40464,7 @@ static bool NavDividerRootContainsNamespaceTree(HWND hwnd, bool cacheNegative)
 // a prior theme-paint marker would make the reveal depend on a later resize.
 HCURSOR WINAPI NavDividerSetCursor_hook(HCURSOR hCursor)
 {
+    HookRefScope scope;
     if (!g_settings.NavDividerHoverReveal)
         return NavDividerSetCursor_orig(hCursor);
 
@@ -44819,35 +45129,63 @@ static HRESULT SetItemsViewOrDefaultTheme(HWND hwnd)
         nullptr);
 }
 
-HRESULT WINAPI SetWindowTheme_hook(HWND hwnd, LPCWSTR pszSubAppName, LPCWSTR pszSubIdList)
+// Scoped part of SetWindowTheme_hook. True with *out when the call needs no
+// original; otherwise the theme may be redirected, and *track/*sig say how
+// kAppliedThemeProp follows a successful call (the SetKnownWindowThemeOnce
+// dedup).
+static bool SetWindowThemePrepare(HWND hwnd, LPCWSTR& pszSubAppName,
+    LPCWSTR& pszSubIdList, const void* returnAddress, bool* track,
+    UINT_PTR* sig, HRESULT* out)
 {
-    if (QtThemeCaller(__builtin_return_address(0)))
-        return SetWindowTheme_orig(hwnd, pszSubAppName, pszSubIdList);
+    HookRefScope scope;
+    *track = false;
+    if (QtThemeCaller(returnAddress))
+        return false;
     // Early exit for themes we apply repeatedly from several paths. Skipping
     // identical SetWindowTheme calls avoids duplicate WM_THEMECHANGED cascades
     // while leaving DrawTheme/custom-draw hooks untouched.
     if (GetKnownThemeSignature(pszSubAppName, pszSubIdList)) {
-        return SetKnownWindowThemeOnce(hwnd, pszSubAppName, pszSubIdList);
-    }
-
-    // Redirect ListView/TreeView to Explorer-family themes. In light mode the
-    // plain Explorer theme gives the modern hover/selection metrics without
-    // changing colors; in dark Explorer we keep DarkMode_Explorer. Scoped to
-    // IsCurrentProcessExplorer() only -- forcing this on a third-party
-    // process's own ListView/TreeView (e.g. Revo Uninstaller Pro) caused a
-    // SetWindowTheme/WM_THEMECHANGED reentrancy hang there.
-    if (hwnd && !g_darkModeExcluded && IsCurrentProcessExplorer()) {
+        if (IsKnownWindowThemeApplied(hwnd, pszSubAppName, pszSubIdList))
+            return (*out = S_OK, true);
+    } else if (hwnd && !g_darkModeExcluded && IsCurrentProcessExplorer()) {
+        // Redirect ListView/TreeView to Explorer-family themes. In light mode
+        // the plain Explorer theme gives the modern hover/selection metrics
+        // without changing colors; in dark Explorer we keep DarkMode_Explorer.
+        // Scoped to IsCurrentProcessExplorer() only -- forcing this on a
+        // third-party process's own ListView/TreeView (e.g. Revo Uninstaller
+        // Pro) caused a SetWindowTheme/WM_THEMECHANGED reentrancy hang there.
+        // Same theme as SetExplorerFamilyTheme.
         wchar_t cls[64] = {};
         CachedGetClassNameW(hwnd, cls, 64);
         if (_wcsicmp(cls, L"SysListView32") == 0 ||
             _wcsicmp(cls, L"SysTreeView32") == 0) {
-            return SetExplorerFamilyTheme(hwnd, pszSubIdList);
+            pszSubAppName = g_darkModeActive ? L"DarkMode_Explorer" : L"Explorer";
+            if (IsKnownWindowThemeApplied(hwnd, pszSubAppName, pszSubIdList))
+                return (*out = S_OK, true);
         }
     }
+    *sig = GetKnownThemeSignature(pszSubAppName, pszSubIdList);
+    *track = hwnd != nullptr;
+    return false;
+}
 
-    HRESULT hr = SetWindowTheme_orig(hwnd, pszSubAppName, pszSubIdList);
-    if (hwnd && SUCCEEDED(hr))
-        RemovePropW(hwnd, kAppliedThemeProp);
+// The original sends WM_THEMECHANGED into app code, so it runs uncounted.
+HRESULT WINAPI SetWindowTheme_hook(HWND hwnd, LPCWSTR pszSubAppName, LPCWSTR pszSubIdList)
+{
+    bool track = false;
+    UINT_PTR sig = 0;
+    HRESULT hr;
+    if (SetWindowThemePrepare(hwnd, pszSubAppName, pszSubIdList,
+            __builtin_return_address(0), &track, &sig, &hr))
+        return hr;
+    hr = SetWindowTheme_orig(hwnd, pszSubAppName, pszSubIdList);
+    // Unloading: the prop is only removed, so none outlives the mod.
+    if (track && SUCCEEDED(hr)) {
+        if (sig && !HookUnloading())
+            SetPropW(hwnd, kAppliedThemeProp, (HANDLE)sig);
+        else
+            RemovePropW(hwnd, kAppliedThemeProp);
+    }
     return hr;
 }
 
@@ -45169,6 +45507,7 @@ static decltype(&Rectangle) MessageBoxRectangle_orig = nullptr;
 
 static BOOL WINAPI MessageBoxRectangle_hook(HDC dc, int left, int top, int right, int bottom)
 {
+    HookRefScope scope;
     const DWORD savedError = GetLastError();
     HWND root = t_messageBoxPaintHwnd;
     if (root && IsStyledMessageBox(root) && WindowFromDCFast(dc) == root) {
@@ -45387,6 +45726,7 @@ static bool StandaloneModOwnsThemePaint(HTHEME theme, HDC dc, int part)
 HRESULT WINAPI DrawThemeBackground_hook(HTHEME hTheme, HDC hdc, INT iPartId,
     INT iStateId, LPCRECT pRect, LPCRECT pClipRect)
 {
+    HookRefScope scope;
     ThemePartScope themePart(hdc, pRect);
     if (QtThemeCaller(__builtin_return_address(0)))
         return DrawThemeBackground_orig(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
@@ -45487,6 +45827,7 @@ HRESULT WINAPI DrawThemeBackground_hook(HTHEME hTheme, HDC hdc, INT iPartId,
 HRESULT WINAPI DrawThemeBackgroundEx_hook(HTHEME hTheme, HDC hdc, INT iPartId,
     INT iStateId, LPCRECT pRect, const DTBGOPTS* pOptions)
 {
+    HookRefScope scope;
     ThemePartScope themePart(hdc, pRect);
     if (QtThemeCaller(__builtin_return_address(0)))
         return DrawThemeBackgroundEx_orig(hTheme, hdc, iPartId, iStateId, pRect, pOptions);
@@ -45671,6 +46012,7 @@ void BeforeUninit();
 
 HDC WINAPI BeginPaint_hook(HWND hWnd, LPPAINTSTRUCT lpPaint)
 {
+    HookRefScope scope;
     const bool trackExplorerMicaPaint =
         ExplorerBackdropMode() && IsCurrentProcessExplorer();
     if (trackExplorerMicaPaint != g_tlsExplorerMicaPaintTrackingEnabled ||
@@ -45743,7 +46085,9 @@ HDC WINAPI BeginPaint_hook(HWND hWnd, LPPAINTSTRUCT lpPaint)
         t_controlPanelDuiPaintHwnd = hWnd;
     // Before the erase BeginPaint sends, whose fills count.
     ForgetFillBackgrounds(hWnd, nullptr);
-    HDC hdc = BeginPaint_orig(hWnd, lpPaint);
+    HDC hdc = HookUnscoped([&] { return BeginPaint_orig(hWnd, lpPaint); });
+    if (HookUnloading())
+        return hdc;
     if (!hdc) {
         LegacyRebarTextEndPaint(hWnd);
         if (desktopIcons)
@@ -45766,6 +46110,7 @@ HDC WINAPI BeginPaint_hook(HWND hWnd, LPPAINTSTRUCT lpPaint)
 static decltype(&EndPaint) EndPaint_orig = nullptr;
 BOOL WINAPI EndPaint_hook(HWND hWnd, const PAINTSTRUCT* lpPaint)
 {
+    HookRefScope scope;
     // Nested paints can clear the transient HWND before this chart finishes.
     // EndPaint validates the cached window cookie independently of that TLS.
     if (t_fileOpChartHwnd && hWnd == t_fileOpChartHwnd)
@@ -46423,6 +46768,7 @@ static HRESULT WINAPI NavTV_ScriptStringAnalyse_hook(
     DWORD dwFlags, int iReqWidth, void* pControl, void* pState,
     const int* piDx, void* pTabdef, const BYTE* pbInClass, void** pssa)
 {
+    HookRefScope scope;
     HRESULT hr = NavTV_ScriptStringAnalyse_orig(hdc, pString, cString, cGlyphs,
         iCharset, dwFlags, iReqWidth, pControl, pState, piDx, pTabdef,
         pbInClass, pssa);
@@ -46494,6 +46840,7 @@ static HRESULT WINAPI NavTV_ScriptStringOut_hook(
     void* ssa, int iX, int iY, UINT uOptions, const RECT* prc,
     int iMinSel, int iMaxSel, BOOL fDisabled)
 {
+    HookRefScope scope;
     NavTvUniscribeStashed stashed;
     bool found = false;
     if (g_navTvUniscribeStashCount.load(std::memory_order_acquire) != 0) {
@@ -47357,6 +47704,7 @@ using DeleteGraphicsFn=int(WINAPI*)(void*);
 static CreateGraphicsFn createOriginal=nullptr;
 static DeleteGraphicsFn deleteOriginal=nullptr;
 static int WINAPI CreateGraphicsHook(HDC dc,void** graphics) {
+    HookRefScope scope;
     const int result=createOriginal(dc,graphics);
     if (!result && graphics) GdipFills::Bind(*graphics,dc);
     if (result || !graphics || !Enabled()) return result;
@@ -47373,6 +47721,7 @@ static int WINAPI CreateGraphicsHook(HDC dc,void** graphics) {
     return result;
 }
 static int WINAPI DeleteGraphicsHook(void* graphics) {
+    HookRefScope scope;
     GdipFills::Forget(graphics);
     Frame snapshot{};
     if (auto* frame=Find(graphics); frame && frame->snapshotDc) snapshot=*frame;
@@ -47535,6 +47884,7 @@ static FileOp_GdipFillPolygonI_t FileOp_GdipFillPolygonI_Orig;
 static int WINAPI FileOp_GdipFillPolygonI_Hook(void* graphics, void* brush,
     const POINT* points, int count, int fillMode)
 {
+    HookRefScope scope;
     // Recolored first: the rounded chart's gradient starts from the brush.
     if (IsFileOpChartScope()) FileOpRecolorChartBrush(brush);
     int chartResult;
@@ -47550,6 +47900,7 @@ static FileOp_GdipFillRectangleI_t FileOp_GdipFillRectangleI_Orig;
 static int WINAPI FileOp_GdipFillRectangleI_Hook(void* graphics, void* brush,
     int x, int y, int width, int height)
 {
+    HookRefScope scope;
     GdipFills::Fill(graphics, brush, static_cast<float>(x), static_cast<float>(y),
         static_cast<float>(width), static_cast<float>(height));
     int chartResult;
@@ -47564,6 +47915,7 @@ static FileOp_GdipFillRectangle_t FileOp_GdipFillRectangle_Orig;
 static int WINAPI FileOp_GdipFillRectangle_Hook(void* graphics, void* brush,
     float x, float y, float width, float height)
 {
+    HookRefScope scope;
     GdipFills::Fill(graphics, brush, x, y, width, height);
     if (IsFileOpChartScope()) FileOpRecolorChartBrush(brush);
     return FileOp_GdipFillRectangle_Orig(graphics, brush, x, y, width, height);
@@ -47575,6 +47927,7 @@ static GdipDrawString_t GdipDrawString_Orig;
 static int WINAPI GdipDrawString_Hook(void* graphics, const WCHAR* text, INT length,
     void* font, const Gdiplus::RectF* layout, void* format, void* brush)
 {
+    HookRefScope scope;
     Gdiplus::GpSolidFill* readable = GdipFills::ReadableTextBrush(graphics, text, length,
         font, layout, format, brush);
     const int result = GdipDrawString_Orig(graphics, text, length, font, layout, format,
@@ -47588,6 +47941,7 @@ using GdipGraphicsClear_t = int(WINAPI*)(void*, Gdiplus::ARGB);
 static GdipGraphicsClear_t GdipGraphicsClear_Orig;
 static int WINAPI GdipGraphicsClear_Hook(void* graphics, Gdiplus::ARGB color)
 {
+    HookRefScope scope;
     const int result = GdipGraphicsClear_Orig(graphics, color);
     if (!result)
         GdipFills::Cleared(graphics, color);
@@ -48908,8 +49262,9 @@ static void EndTransaction(HWND tree, TreeState& ts) {
 
 static LRESULT CALLBACK TreeSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
                                          LPARAM lParam, DWORD_PTR /*refData*/) {
+    HookRefScope scope;
     TreeState* ts = GetTreeState(hwnd);
-    if (!ts) return DefSubclassProc(hwnd, msg, wParam, lParam);
+    if (!ts) return DefSubclassProcUnscoped(hwnd, msg, wParam, lParam);
     AnimState* anim = ts->anim;
 
     if (msg == FrameMessage()) {
@@ -48981,7 +49336,9 @@ static LRESULT CALLBACK TreeSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
                 }
                 break;
             } else {
-                const LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
+                const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wParam, lParam);
+                if (HookUnloading())
+                    return result;
                 if (ts->bracketDepth > 0 && --ts->bracketDepth == 0) EndTransaction(hwnd, *ts);
                 return result;
             }
@@ -49000,7 +49357,9 @@ static LRESULT CALLBACK TreeSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
             // comctl32 may call TV_Expand while deleting (collapsing a parent
             // that lost its last child); the hook must not end the batch then.
             ++ts->itemChangeDepth;
-            const LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
+            const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wParam, lParam);
+            if (HookUnloading())
+                return result;
             if (GetTreeState(hwnd) == ts) --ts->itemChangeDepth;
             return result;
         }
@@ -49010,7 +49369,9 @@ static LRESULT CALLBACK TreeSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
         case TVM_SELECTITEM:
             if (anim && ts->bracketDepth == 0) {
                 const HTREEITEM firstBefore = TreeView_GetFirstVisible(hwnd);
-                const LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
+                const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wParam, lParam);
+                if (HookUnloading())
+                    return result;
                 if (GetTreeState(hwnd) == ts && ts->anim == anim &&
                     TreeView_GetFirstVisible(hwnd) != firstBefore) {
                     FinishAnim(hwnd, *ts);
@@ -49044,7 +49405,7 @@ static LRESULT CALLBACK TreeSubclassProc(HWND hwnd, UINT msg, WPARAM wParam,
             ReleaseTreeState(hwnd, ts, false);
             break;
     }
-    return DefSubclassProc(hwnd, msg, wParam, lParam);
+    return DefSubclassProcUnscoped(hwnd, msg, wParam, lParam);
 }
 
 struct ExpandContext {
@@ -49100,9 +49461,13 @@ using TV_Expand_t = int(__cdecl*)(void* tree, UINT_PTR action, void* item, int n
 static TV_Expand_t TV_Expand_Original = nullptr;
 
 static int __cdecl TV_Expand_Hook(void* treeObject, UINT_PTR action, void* itemObject, int notify) {
+    HookRefScope scope;
+    const auto callOriginal = [&] {
+        return TV_Expand_Original(treeObject, action, itemObject, notify);
+    };
     if (g_unloading.load(std::memory_order_acquire) || !treeObject ||
         !g_settings.NavPaneExpandAnimation) {
-        return TV_Expand_Original(treeObject, action, itemObject, notify);
+        return HookUnscoped(callOriginal);
     }
 
     // `_TREE` starts with the control's HWND.
@@ -49113,9 +49478,9 @@ static int __cdecl TV_Expand_Hook(void* treeObject, UINT_PTR action, void* itemO
         tracked = AnimBeforeExpand(tree, static_cast<HTREEITEM>(itemObject), ctx);
     }
 
-    const int result = TV_Expand_Original(treeObject, action, itemObject, notify);
+    const int result = HookUnscoped(callOriginal);
 
-    if (tracked) AnimAfterExpand(ctx, result);
+    if (tracked && !HookUnloading()) AnimAfterExpand(ctx, result);
     --g_expandDepth;
     return result;
 }
@@ -49736,8 +50101,10 @@ static HRESULT STDMETHODCALLTYPE DuiDrawGlyphRun_hook(IDWriteBitmapRenderTarget*
     FLOAT x, FLOAT y, DWRITE_MEASURING_MODE mode, const DWRITE_GLYPH_RUN* run,
     IDWriteRenderingParams* params, COLORREF color, RECT* blackBox)
 {
+    HookRefScope scope;
     return DuiDrawGlyphRun_orig(self, x, y, mode, run, params,
-        DuiGlyphRunColor(self, x, y, run, color, __builtin_return_address(0)), blackBox);
+        DuiGlyphRunColor(self, x, y, run, color,
+            HookCaller(__builtin_return_address(0))), blackBox);
 }
 
 // The method is resolved from a render target of this mod's own: every
@@ -50331,8 +50698,12 @@ static bool FillBrushColor(HBRUSH hbr, COLORREF* color)
     return true;
 }
 
-int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
+int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr);
+
+// True when the mod filled the rect itself; *out is FillRect's result.
+static bool FillRectReplacement(HDC hdc, const RECT* lprc, HBRUSH hbr, int* out)
 {
+    HookRefScope scope;
     // The classic Open/Save list's sorted column, shaded from a cached
     // COLOR_WINDOW: the content shade like the rest of the list.
     if (t_classicContentPaint > 0 && lprc && hbr &&
@@ -50341,7 +50712,7 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
         if (GetObjectW(hbr, sizeof(lb), &lb) == sizeof(lb) && lb.lbStyle == BS_SOLID &&
             lb.lbColor == Win32MainDark) {
             if (HBRUSH content = GetCachedSolidBrush(kClassicFileDlgContentDark))
-                return FillRect_orig(hdc, lprc, content);
+                return (*out = FillRect_orig(hdc, lprc, content), true);
         }
     }
     // The Mica pane's lifts answered as brush colors (the view's own erase,
@@ -50370,19 +50741,19 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
                     WriteExplorerMicaPixels(hdc, *lprc, picker
                         ? OpaquePixel(FilePickerMicaToolbarColor(dark))
                         : ExplorerMicaSecondaryPanePixel(dark));
-                return TRUE;
+                return (*out = TRUE, true);
             }
         }
     }
     if (lprc && hdc && t_comboEditField.hdc == hdc) {
         if (HBRUSH face = GetCachedSolidBrush(t_comboEditField.fill))
-            return FillRect_orig(hdc, lprc, face);
+            return (*out = FillRect_orig(hdc, lprc, face), true);
     }
     // An open dropdown's item fills: native first, then the backplate and
     // pill of the item selected when it opened (see CblPaintItem).
     static thread_local bool t_cblFill = false;
     if (lprc && t_cblOwnerItem.hdc == hdc && hdc && CblCoversOwnerItem(*lprc))
-        return TRUE;
+        return (*out = TRUE, true);
     if (!t_cblFill && lprc && g_cblOpenCount.load(std::memory_order_acquire) > 0) {
         COLORREF native;
         INT_PTR mode = 0;
@@ -50397,7 +50768,7 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
             t_cblFill = false;
             if (mode == kCblOpenText)
                 CblPaintItem(hdc, list, *lprc, bg, false);
-            return result;
+            return (*out = result, true);
         }
     }
     COLORREF fillColor;
@@ -50418,14 +50789,14 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
             if (IsSessionSysColorBrush(hbr, index) &&
                 GetSysColor(index) != GetSysColor_orig(index)) {
                 if (HBRUSH face = GetSysColorBrush(index))
-                    return FillRect_orig(hdc, lprc, face);
+                    return (*out = FillRect_orig(hdc, lprc, face), true);
                 break;
             }
         }
     }
     if (lprc) {
         if (HBRUSH brush = LegacyCommonDialogWindowBrush(hdc, hbr))
-            return FillRect_orig(hdc, lprc, brush);
+            return (*out = FillRect_orig(hdc, lprc, brush), true);
     }
     // One brush query serves every check below, and only they read it.
     LOGBRUSH lb = {};
@@ -50439,7 +50810,7 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
         if (ScrollBarNativeSizeBoxFill(hdc, *lprc, sizeBoxColor) &&
             sizeBoxColor != lb.lbColor) {
             if (HBRUSH br = GetCachedSolidBrush(sizeBoxColor))
-                return FillRect_orig(hdc, lprc, br);
+                return (*out = FillRect_orig(hdc, lprc, br), true);
         }
     }
 
@@ -50448,7 +50819,7 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
          hbr == (HBRUSH)GetStockObject(WHITE_BRUSH)) &&
         IsModernLightEditDc(hdc)) {
         if (HBRUSH br = GetModernLightEditBrush())
-            return FillRect_orig(hdc, lprc, br);
+            return (*out = FillRect_orig(hdc, lprc, br), true);
     }
 
     // The Advanced Security Settings dialog (aclui.dll's ACL editor, a
@@ -50466,7 +50837,7 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
                 _wcsicmp(clsAcl, L"DirectUIHWND") == 0 &&
                 IsInsideAclUiDarkDialog(hwAcl)) {
                 if (HBRUSH darkBrAcl = GetCachedSolidBrush(Win32MainDark))
-                    return FillRect_orig(hdc, lprc, darkBrAcl);
+                    return (*out = FillRect_orig(hdc, lprc, darkBrAcl), true);
             }
         }
     }
@@ -50499,12 +50870,12 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
                 const COLORREF pushFill =
                     GetNeutralPushButtonFillColor(hw, true, buttonState);
                 if (HBRUSH pushBr = GetCachedSolidBrush(pushFill))
-                    return FillRect_orig(hdc, lprc, pushBr);
+                    return (*out = FillRect_orig(hdc, lprc, pushBr), true);
             }
             if (lb.lbColor == RGB(0x38, 0x38, 0x38) &&
                 IsComboFamilyWindow(hw)) {
                 if (HBRUSH darkBr = GetCachedSolidBrush(Win32MainDark))
-                    return FillRect_orig(hdc, lprc, darkBr);
+                    return (*out = FillRect_orig(hdc, lprc, darkBr), true);
             }
         }
 
@@ -50523,16 +50894,24 @@ int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
                     BYTE r = GetRValue(lb.lbColor), g = GetGValue(lb.lbColor), b = GetBValue(lb.lbColor);
                     if (r > 200 && g > 200 && b > 200) {
                         // White brush → replace with dark
-                        return FillRect_orig(hdc, lprc, GetDirectUIDarkBackgroundBrush());
+                        return (*out = FillRect_orig(hdc, lprc, GetDirectUIDarkBackgroundBrush()), true);
                     }
                 }
                 // Also check stock WHITE_BRUSH
                 if (hbr == (HBRUSH)GetStockObject(WHITE_BRUSH)) {
-                    return FillRect_orig(hdc, lprc, GetDirectUIDarkBackgroundBrush());
+                    return (*out = FillRect_orig(hdc, lprc, GetDirectUIDarkBackgroundBrush()), true);
                 }
             }
         }
     }
+    return false;
+}
+
+int WINAPI FillRect_hook(HDC hdc, const RECT* lprc, HBRUSH hbr)
+{
+    int result;
+    if (FillRectReplacement(hdc, lprc, hbr, &result))
+        return result;
     [[clang::musttail]] return FillRect_orig(hdc, lprc, hbr);
 }
 
@@ -50580,6 +50959,7 @@ COLORREF WINAPI SetBkColor_hook(HDC hdc, COLORREF color)
 HRESULT WINAPI DrawThemeIcon_hook(HTHEME hTheme, HDC hdc, int iPartId,
     int iStateId, LPCRECT pRect, HIMAGELIST himl, int iImageIndex)
 {
+    HookRefScope scope;
     if (QtThemeCaller(__builtin_return_address(0)))
         return DrawThemeIcon_orig(hTheme, hdc, iPartId, iStateId, pRect, himl, iImageIndex);
     if (ShouldModernizeDragDrop() && pRect &&
@@ -50595,6 +50975,7 @@ HRESULT WINAPI DrawThemeText_hook(HTHEME hTheme, HDC hdc, int iPartId,
     int iStateId, LPCWSTR pszText, int cchText, DWORD dwTextFlags,
     DWORD dwTextFlags2, LPCRECT pRect)
 {
+    HookRefScope scope;
     if (QtThemeCaller(__builtin_return_address(0)))
         return DrawThemeText_orig(hTheme, hdc, iPartId, iStateId, pszText, cchText, dwTextFlags, dwTextFlags2, pRect);
     if (StandaloneModPropsForProcess() && StandaloneModOwns(ResolvePaintHwndFreshFirst(hdc)))
@@ -50862,6 +51243,7 @@ HRESULT WINAPI DrawThemeTextEx_hook(HTHEME hTheme, HDC hdc, int iPartId,
     int iStateId, LPCWSTR pszText, int cchText, DWORD dwTextFlags,
     LPRECT pRect, const DTTOPTS* pOptions)
 {
+    HookRefScope scope;
     // An accent-filled row's text (AccentRowText) is drawn in its color.
     if (t_accentRowText.hdc == hdc && pRect &&
         !(pOptions && (pOptions->dwFlags & DTT_CALCRECT))) {
@@ -51696,6 +52078,7 @@ static bool CAPTION_TOOLTIP_CALL SizeHook(HFONT font, const wchar_t* text,
 
 static void CAPTION_TOOLTIP_CALL RenderHook(HWND hwnd, HDC hdc, TooltipInfo* info)
 {
+    HookRefScope scope;
     RECT client = {};
     if (!Enabled() || !hdc || !info || !info->text ||
         !IsClassName(hwnd, L"MicrosoftWindowsTooltip") || !GetClientRect(hwnd, &client)) {
@@ -51754,7 +52137,8 @@ static HWND WINAPI CreateWindowHook(DWORD exStyle, LPCWSTR className, LPCWSTR wi
 {
     HWND hwnd = createWindowOriginal(exStyle, className, windowName, style, x, y,
         width, height, parent, menu, instance, param);
-    if (!hwnd)
+    HookRefScope scope;
+    if (!hwnd || HookUnloading())
         return hwnd;
     const bool tooltip = className && !IS_INTRESOURCE(className) &&
         !wcscmp(className, L"MicrosoftWindowsTooltip");
@@ -52001,27 +52385,32 @@ static bool TryDrawLegacyRebarMutableText(HDC hdc, LPCWSTR text, INT count,
 
 // Recolors Control Panel's "View by" label around the real hook (which
 // tail-calls, so it can't restore the DC itself).
-INT WINAPI DrawTextW_hook(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc, UINT format)
+// True when a special case drew the text; *out is the DrawTextW result.
+static bool DrawTextWPrepass(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc,
+    UINT format, void* returnAddress, INT* out)
 {
+    HookRefScope scope;
     // An owner-drawn dropdown item over its backplate: native transparent
     // text, as comctl32's own items get. The opaque background and the
     // buffered text pipeline would both cover the acrylic with an opaque
     // row (ComboBoxEx32, probed).
     if (t_cblOwnerItem.hdc == hdc && hdc) {
         if (CblOwnerTextDWrite(hdc, lpchText, cchText, lprc, format))
-            return CblOwnerTextHeight(hdc);
+            return (*out = CblOwnerTextHeight(hdc), true);
         const int oldMode = SetBkMode(hdc, TRANSPARENT);
         const CblOwnerFallbackColor color(hdc);
         const INT result = DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
         SetBkMode(hdc, oldMode);
-        return result;
+        return (*out = result, true);
     }
+    void* const ribbonCaller = g_ribbonTextHost
+        ? const_cast<void*>(HookCaller(returnAddress)) : nullptr;
     if (g_ribbonTextHost)
-        LegacyRibbonObserveDrawTextCaller(hdc, format, __builtin_return_address(0));
+        LegacyRibbonObserveDrawTextCaller(hdc, format, ribbonCaller);
     INT ribbonResult = 0;
     if (g_ribbonTextHost && TryDrawLegacyRibbonDirectText(hdc, lpchText, cchText, lprc,
-            format, __builtin_return_address(0), &ribbonResult))
-        return ribbonResult;
+            format, ribbonCaller, &ribbonResult))
+        return (*out = ribbonResult, true);
     COLORREF labelColor;
     // Explorer InfoBar text: its color, and its rect starting after the
     // severity icon (layout measurements keep the native rect).
@@ -52037,7 +52426,7 @@ INT WINAPI DrawTextW_hook(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc, U
         const INT result = DrawTextW_hook_impl(hdc, lpchText, cchText, &shifted, format);
         t_explorerInfoBarTextShifted = false;
         SetTextColor(hdc, previous);
-        return result;
+        return (*out = result, true);
     }
     if (!(format & DT_CALCRECT) && ControlPanelViewByLabelColor(hdc, &labelColor)) {
         const COLORREF previous = SetTextColor(hdc, labelColor);
@@ -52045,30 +52434,41 @@ INT WINAPI DrawTextW_hook(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc, U
         const DWORD error = GetLastError();
         SetTextColor(hdc, previous);
         SetLastError(error);
-        return result;
+        return (*out = result, true);
     }
     if (t_accentRowText.hdc == hdc && !(format & DT_CALCRECT)) {
         AccentRowTextScope accentRow(hdc, lprc);
         if (accentRow.active())
-            return DrawTextW_hook_impl(hdc, lpchText, cchText, lprc, format);
+            return (*out = DrawTextW_hook_impl(hdc, lpchText, cchText, lprc, format), true);
     }
     if (t_comboEditField.hdc == hdc && hdc && GetBkMode(hdc) == OPAQUE) {
         const COLORREF previous = SetBkColor(hdc, t_comboEditField.fill);
         const INT result = DrawTextW_hook_impl(hdc, lpchText, cchText, lprc, format);
         SetBkColor(hdc, previous);
-        return result;
+        return (*out = result, true);
     }
+    return false;
+}
+
+INT WINAPI DrawTextW_hook(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc, UINT format)
+{
+    INT result;
+    if (DrawTextWPrepass(hdc, lpchText, cchText, lprc, format,
+            __builtin_return_address(0), &result))
+        return result;
     [[clang::musttail]] return DrawTextW_hook_impl(hdc, lpchText, cchText, lprc, format);
 }
 
 // ── DrawTextW → BeginBufferedPaint + DrawTextWithGlow (GLOBAL) ───────────
 // ALL DrawTextW calls go through BufferedPaint. No class checks.
 // Even white text needs BufferedPaint to fix alpha on composited DCs.
-static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
-    LPRECT lprc, UINT format)
+// True when the mod drew the text; *out is the DrawTextW result.
+static bool DrawTextWReplacement(HDC hdc, LPCWSTR lpchText, INT cchText,
+    LPRECT lprc, UINT format, INT* out)
 {
+    HookRefScope scope;
     if (StandaloneModPropsForProcess() && StandaloneModOwns(ResolvePaintHwndFreshFirst(hdc)))
-        return DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
+        return (*out = DrawTextW_orig(hdc, lpchText, cchText, lprc, format), true);
     // Capture SysLink geometry even when the caption is replaced below.
     if (g_sysLinkPillCapture.active && !g_legacyRebarTextNative && lprc && lpchText &&
         !(format & DT_CALCRECT) &&
@@ -52090,10 +52490,10 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
             format, &rebarResult);
     LegacyRebarCallbackRecord(hdc, format, rebarDrawn);
     if (rebarDrawn)
-        return rebarResult;
+        return (*out = rebarResult, true);
     if (LegacyRebarTextForDc(hdc).kind != LegacyRebarTextKind::None) {
         LegacyRebarNativeTextScope rebarNative(true);
-        return DrawTextW_hook_impl(hdc, lpchText, cchText, lprc, format);
+        return (*out = DrawTextW_hook_impl(hdc, lpchText, cchText, lprc, format), true);
     }
     // Both desktop paths are required for artifact-free labels: the shadow
     // context repairs shadowed items, while the direct path handles labels
@@ -52103,7 +52503,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         INT result = 0;
         if (pass <= 2 && DrawShellItemTextDWrite(
                 hdc, lpchText, cchText, lprc, format, pass, &result))
-            return result;
+            return (*out = result, true);
     } else if (HWND desktopTextHwnd = DesktopTextPaintHwnd()) {
         // Without this path, the original GDI surface leaves opaque/black
         // artifacts around labels drawn with icon shadows disabled.
@@ -52112,7 +52512,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
             IsDesktopIconListView(desktopTextHwnd) &&
             DrawShellItemTextDWrite(
                 hdc, lpchText, cchText, lprc, format, 2, &result)) {
-            return result;
+            return (*out = result, true);
         }
     } else if (g_desktopDragImageTextHwnd) {
         // Without icon shadows the drag image's label is one draw in
@@ -52135,13 +52535,13 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
             if (color != original)
                 SetTextColor(hdc, original);
             if (drawn)
-                return result;
+                return (*out = result, true);
         }
     }
 
     // Desktop icon labels: DirectWrite above, otherwise native.
     if (t_desktopIconPaintHwnd)
-        return DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
+        return (*out = DrawTextW_orig(hdc, lpchText, cchText, lprc, format), true);
 
     HWND splitChevronHwnd = g_tlsPaintHwnd ? g_tlsPaintHwnd : WindowFromDCFast(hdc);
     HWND paintHwnd = splitChevronHwnd;
@@ -52152,7 +52552,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
     {
         INT groupHeaderResult = 0;
         if (TryDrawGroupHeaderText(hdc, lpchText, cchText, lprc, format, &groupHeaderResult))
-            return groupHeaderResult;
+            return (*out = groupHeaderResult, true);
     }
 
     if (g_duiExplorerTextPaintElement && g_settings.ShellTextDirectWrite &&
@@ -52161,7 +52561,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         if (DrawShellItemTextDWrite(
                 hdc, lpchText, cchText, lprc, format, 2, &result,
                 g_duiExplorerTextWeightBoost, 0.0f)) {
-            return result;
+            return (*out = result, true);
         }
     }
 
@@ -52170,7 +52570,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
     // don't consume the mark there, or the real paint call after it would
     // go through unsuppressed.
     if (!(format & DT_CALCRECT) && WinverConsumeButtonTextDrawn(paintHwnd))
-        return lprc ? std::max(1L, lprc->bottom - lprc->top) : 1;
+        return (*out = lprc ? std::max(1L, lprc->bottom - lprc->top) : 1, true);
 
     if (g_tlsDragDropTextPaint && hdc && lprc && !(format & DT_CALCRECT)) {
         COLORREF oldText = CLR_INVALID;
@@ -52181,7 +52581,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         if (oldBkMode) SetBkMode(hdc, oldBkMode);
         if (!g_tlsDragDropPreserveTextColor)
             SetTextColor(hdc, oldText);
-        return ret;
+        return (*out = ret, true);
     }
 
     // File operation progress dialog: recolor the source/destination folder
@@ -52198,7 +52598,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
             SetTextColor(hdc, GetAccentFromPalette(dark ? 0 : 20));
             INT ret = DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
             SetTextColor(hdc, origClr);
-            return ret;
+            return (*out = ret, true);
         }
     }
 
@@ -52209,11 +52609,11 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         // gets the chevron.
         if (!IsWindowEnabled(splitChevronHwnd) &&
             GetTextColor(hdc) != GetSysColor(COLOR_BTNSHADOW))
-            return std::max(1L, lprc->bottom - lprc->top);
+            return (*out = std::max(1L, lprc->bottom - lprc->top), true);
         if (DrawSplitButtonChevronGlyph(hdc, lprc, splitChevronHwnd))
-            return std::max(1L, lprc->bottom - lprc->top);
+            return (*out = std::max(1L, lprc->bottom - lprc->top), true);
 
-        return std::max(1L, lprc->bottom - lprc->top);
+        return (*out = std::max(1L, lprc->bottom - lprc->top), true);
     }
 
     // Keep comctl32 authoritative for CALCRECT, wrapping and tooltip sizing.
@@ -52222,13 +52622,13 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         HWND tooltip = ResolvePaintHwndFreshFirst(hdc);
         if (TooltipTextIsWindow(tooltip)) {
             if (format & DT_CALCRECT)
-                return DrawTextW_orig(
-                    hdc, lpchText, cchText, lprc, format);
+                return (*out = DrawTextW_orig(
+                    hdc, lpchText, cchText, lprc, format), true);
 
             INT result = 0;
             if (lprc && DrawTooltipTextComposited(hdc, lpchText, cchText,
                     lprc, format, false, nullptr, &result)) {
-                return result;
+                return (*out = result, true);
             }
 
             PrepareTooltipNativeTextFallback(tooltip, hdc, lprc);
@@ -52242,7 +52642,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
                 hdc, lpchText, cchText, lprc, format);
             if (textColor != originalColor)
                 SetTextColor(hdc, originalColor);
-            return result;
+            return (*out = result, true);
         }
     }
 
@@ -52265,7 +52665,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         INT glowResult = 0;
         if (DrawTextGlowBuffered(hdc, lpchText, cchText, lprc, format,
                 GetTextColor(hdc), &glowResult))
-            return glowResult;
+            return (*out = glowResult, true);
         // Buffer/glow unavailable -- fall through to the native path below,
         // same (unchanged) color, just without the alpha-safe compositing.
     }
@@ -52277,7 +52677,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         IsAeroWizardRawWindow(splitChevronHwnd) ||
         IsTaskbarThumbnailWindow(splitChevronHwnd) ||
         IsInsideSearchEditBoxWrapper(splitChevronHwnd))
-        [[clang::musttail]] return DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
+        return false;
 
     // Win11 context menus draw their chevron/check/radio glyphs as a single
     // Segoe Fluent Icons char via DrawTextW (shell32's s_DrawGlyph) -- force
@@ -52291,7 +52691,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         SetTextColor(hdc, RGB(255, 255, 255));
         INT ret = DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
         SetTextColor(hdc, origClr);
-        return ret;
+        return (*out = ret, true);
     }
 
     // Known non-composited controls: simple SetTextColor (old method, proven).
@@ -52319,12 +52719,12 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
                 INT ret = DrawTextOwningColor(hdc, lpchText, cchText, lprc, format,
                     fromWindowPixels);
                 SetTextColor(hdc, origClr);
-                return ret;
+                return (*out = ret, true);
             }
             // Kept as is, possibly because the pixels under it are light (an
             // installer's white welcome panel): its glyphs keep it too.
-            return DrawTextOwningColor(hdc, lpchText, cchText, lprc, format,
-                fromWindowPixels);
+            return (*out = DrawTextOwningColor(hdc, lpchText, cchText, lprc, format,
+                fromWindowPixels), true);
         }
 
         // Modern tooltip text already returned through the composited path.
@@ -52340,7 +52740,7 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         INT glowResult = 0;
         if (DrawTextGlowBuffered(hdc, lpchText, cchText, lprc, format,
                 textClr, &glowResult))
-            return glowResult;
+            return (*out = glowResult, true);
     }
     // Buffer or glow unavailable -- use SetTextColor (works on non-composited DCs)
     {
@@ -52352,14 +52752,25 @@ static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
         INT ret = DrawTextOwningColor(hdc, lpchText, cchText, lprc, format,
             fromWindowPixels);
         if (fixedClr != origClr) SetTextColor(hdc, origClr);
-        return ret;
+        return (*out = ret, true);
     }
+    return false;
+}
+
+static INT WINAPI DrawTextW_hook_impl(HDC hdc, LPCWSTR lpchText, INT cchText,
+    LPRECT lprc, UINT format)
+{
+    INT result;
+    if (DrawTextWReplacement(hdc, lpchText, cchText, lprc, format, &result))
+        return result;
+    [[clang::musttail]] return DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
 }
 
 // ── DrawTextExW → redirect to DrawTextW ──────────────────────────────────
 BOOL WINAPI DrawTextExW_hook(HDC hdc, LPWSTR lpchText, INT cchText,
     LPRECT lprc, UINT format, LPDRAWTEXTPARAMS lpdtp)
 {
+    HookRefScope scope;
     AccentRowTextScope accentRow(hdc, (format & DT_CALCRECT) ? nullptr : lprc);
     // Native transparent text in an owner-drawn dropdown item (see
     // DrawTextW_hook): ComboBoxEx32 draws its labels through this one.
@@ -53106,8 +53517,13 @@ static bool ListBoxSelectedItemColors(HDC hdc, COLORREF* bk, COLORREF* text)
 }
 
 BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
-    const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx)
+    const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx);
+
+// True when a special case drew the text; *out is the ExtTextOutW result.
+static bool ExtTextOutWPrepass(HDC hdc, int x, int y, UINT options,
+    const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx, BOOL* out)
 {
+    HookRefScope scope;
     COLORREF listBk, listText;
     if (ListBoxSelectedItemColors(hdc, &listBk, &listText)) {
         const COLORREF previousBk = SetBkColor(hdc, listBk);
@@ -53116,7 +53532,7 @@ BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
             hdc, x, y, options, lprect, lpString, c, lpDx);
         SetTextColor(hdc, previousText);
         SetBkColor(hdc, previousBk);
-        return result;
+        return (*out = result, true);
     }
     // The classic Open/Save list's sorted column below its rows (see
     // FillRect_hook).
@@ -53125,7 +53541,7 @@ BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
         const COLORREF previous = SetBkColor(hdc, kClassicFileDlgContentDark);
         const BOOL result = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
         SetBkColor(hdc, previous);
-        return result;
+        return (*out = result, true);
     }
     // An open dropdown's hot item: its COLOR_HIGHLIGHT fill becomes the list
     // background plus the backplate, and its text moves to the WinUI indent.
@@ -53136,15 +53552,15 @@ BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
         // box over the acrylic (see DrawTextW_hook).
         if ((options & ETO_OPAQUE) && c == 0 && lprect &&
                 CblCoversOwnerItem(*lprect))
-            return TRUE;
+            return (*out = TRUE, true);
         if (CblOwnerExtTextDWrite(hdc, x, y, options, lprect, lpString, c, lpDx))
-            return TRUE;
+            return (*out = TRUE, true);
         const int oldMode = SetBkMode(hdc, TRANSPARENT);
         const CblOwnerFallbackColor color(hdc);
         const BOOL result = ExtTextOutW_orig(hdc, x, y, options & ~ETO_OPAQUE,
             lprect, lpString, c, lpDx);
         SetBkMode(hdc, oldMode);
-        return result;
+        return (*out = result, true);
     }
     if (!t_cblText && g_cblOpenCount.load(std::memory_order_acquire) > 0) {
         INT_PTR mode = 0;
@@ -53157,7 +53573,7 @@ BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
                 if (HBRUSH br = GetCachedSolidBrush(bg)) {
                     FillRect_orig(hdc, lprect, br);
                     if (CblPaintItem(hdc, list, *lprect, bg, true))
-                        return TRUE;
+                        return (*out = TRUE, true);
                 }
             } else if (c > 0) {
                 CblLayoutIfPending(list);
@@ -53203,7 +53619,7 @@ BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
                 if (previousColor != CLR_INVALID)
                     SetTextColor(hdc, previousColor);
                 t_cblTextItem = previousItem;
-                return result;
+                return (*out = result, true);
             }
         }
     }
@@ -53222,7 +53638,7 @@ BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
         const BOOL result = ExtTextOutW_hook_impl(
             hdc, x, y, options, lprect, lpString, c, lpDx);
         SetBkColor(hdc, previous);
-        return result;
+        return (*out = result, true);
     }
     COLORREF infoBarColor;
     if (c && t_explorerInfoBarPaint.hdc == hdc &&
@@ -53242,32 +53658,43 @@ BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
         const BOOL result = ExtTextOutW_hook_impl(
             hdc, x, y, options, lprect, lpString, c, lpDx);
         SetTextColor(hdc, previous);
-        return result;
+        return (*out = result, true);
     }
     if (t_accentRowText.hdc == hdc && c) {
         AccentRowTextScope accentRow(hdc, POINT{x, y});
         if (accentRow.active())
-            return ExtTextOutW_hook_impl(hdc, x, y, options, lprect, lpString, c, lpDx);
+            return (*out = ExtTextOutW_hook_impl(hdc, x, y, options, lprect, lpString, c, lpDx), true);
     }
     if (t_comboEditField.hdc == hdc && hdc &&
         ((options & ETO_OPAQUE) || GetBkMode(hdc) == OPAQUE)) {
         const COLORREF previous = SetBkColor(hdc, t_comboEditField.fill);
         const BOOL result = ExtTextOutW_hook_impl(hdc, x, y, options, lprect, lpString, c, lpDx);
         SetBkColor(hdc, previous);
-        return result;
+        return (*out = result, true);
     }
+    return false;
+}
+
+BOOL WINAPI ExtTextOutW_hook(HDC hdc, int x, int y, UINT options,
+    const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx)
+{
+    BOOL result;
+    if (ExtTextOutWPrepass(hdc, x, y, options, lprect, lpString, c, lpDx, &result))
+        return result;
     [[clang::musttail]] return ExtTextOutW_hook_impl(
         hdc, x, y, options, lprect, lpString, c, lpDx);
 }
 
-static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
-    const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx)
+// True when the mod drew the text; *out is the ExtTextOutW result.
+static bool ExtTextOutWReplacement(HDC hdc, int x, int y, UINT options,
+    const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx, BOOL* out)
 {
+    HookRefScope scope;
     if (StandaloneModPropsForProcess() && StandaloneModOwns(ResolvePaintHwndFreshFirst(hdc)))
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
     // Desktop icon labels keep the native pipeline (see t_desktopIconPaintHwnd).
     if (t_desktopIconPaintHwnd)
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
 
     // Same suppression as DrawTextW_hook, checked before the
     // g_tlsIsAccentButton bypass below (which would otherwise let an
@@ -53275,7 +53702,7 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
     if (WinverTextMarksPending()) {
         HWND wvHwnd = g_tlsPaintHwnd ? g_tlsPaintHwnd : WindowFromDCFast(hdc);
         if (WinverConsumeButtonTextDrawn(wvHwnd))
-            return TRUE;
+            return (*out = TRUE, true);
     }
 
     if (g_tlsDragDropTextPaint && hdc && lpString) {
@@ -53288,7 +53715,7 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
         if (oldBkMode) SetBkMode(hdc, oldBkMode);
         if (!g_tlsDragDropPreserveTextColor)
             SetTextColor(hdc, oldText);
-        return ret;
+        return (*out = ret, true);
     }
 
     // Typed text borrows only the exact active control/Search paint scope,
@@ -53318,19 +53745,19 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
                 }
             }
             if (drawn)
-                return TRUE;
+                return (*out = TRUE, true);
             // Complex Search Unicode reaches GDI's shaping stage, whose
             // nested glyph call comes back here. Placeholder DrawText/DTT
             // callbacks keep their own path.
             // Measurements, unsupported fonts and opaque-only draws must not
             // enter a second caption/Mica renderer or change native advances.
-            return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+            return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
         }
     }
     const bool legacyDrawn = TryDrawLegacyRebarExtText(
         hdc, x, y, options, lprect, lpString, c, lpDx);
     if (legacyDrawn)
-        return TRUE;
+        return (*out = TRUE, true);
     // Other DirectUI text elements can bypass DrawTextW. This caption path
     // accepts only simple clipped Unicode; glyphs/custom advances and opaque
     // backgrounds require the native contracts handled above or native GDI.
@@ -53352,7 +53779,7 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
         if (DrawShellItemTextDWrite(
                 hdc, lpString, static_cast<int>(c), lprect, format, 2,
                 &result, g_duiExplorerTextWeightBoost, 0.0f, &placement)) {
-            return TRUE;
+            return (*out = TRUE, true);
         }
     }
 
@@ -53371,7 +53798,7 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
     if (IsTextPipelineDisabled() || !hdc ||
         g_tlsIsAccentButton || g_glowEntry ||
         (!g_darkModeActive && !micaLightPath)) {
-        [[clang::musttail]] return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return false;
     }
 
     HWND dcHwnd = nullptr;
@@ -53383,7 +53810,7 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
     if (IsAeroWizardRawWindow(paintHwnd) ||
         IsTaskbarThumbnailWindow(paintHwnd) ||
         IsInsideSearchEditBoxWrapper(paintHwnd)) {
-        [[clang::musttail]] return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return false;
     }
 
     HWND renamePaintHwnd = nullptr;
@@ -53401,8 +53828,8 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
             ListRenameKind::DirectUiDefView &&
         GetPropW(renamePaintHwnd, kListRenameActiveProp) &&
         ListRenameIsExactEdit(renamePaintHwnd)) {
-        return ExtTextOutW_orig(
-            hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(
+            hdc, x, y, options, lprect, lpString, c, lpDx), true);
     }
     const bool navigationRenamePaint = renamePaintHwnd &&
         ListRenameIsNativeControlKind(ListRenameGetKind(renamePaintHwnd)) &&
@@ -53414,8 +53841,8 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
     // repairs alpha. Preserve every inner erase/glyph operation here so the
     // copied RGB contains the actual text and selection background.
     if (navigationRenamePaint) {
-        return ExtTextOutW_orig(
-            hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(
+            hdc, x, y, options, lprect, lpString, c, lpDx), true);
     }
 
     // Only the desktop ListView keeps custom label-edit rendering. It uses
@@ -53424,13 +53851,13 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
     renamePaintHwnd = nullptr;
 
     if (!lpString && !(options & ETO_GLYPH_INDEX))
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
 
     // c==0 with ETO_OPAQUE is the common GDI idiom for "fill lprect with the
     // current bk color", not a text draw -- no glyphs means no text-pipeline
     // work is needed here.
     if (c == 0)
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
 
     // Check text color — only process dark text (dark mode), or route a
     // genuine ExplorerMicaBackdrop light-mode match through unchanged --
@@ -53494,7 +53921,7 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
         }
     }
     if (newClr == origColor && !micaNeedsGlow) {
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
     }
 
     // Known non-composited controls: simple SetTextColor (old method,
@@ -53522,7 +53949,7 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
             SetTextColor(hdc, newClr);
             BOOL ret = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
             SetTextColor(hdc, origColor);
-            return ret;
+            return (*out = ret, true);
         }
     }
 
@@ -53551,12 +53978,12 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
                 SetBkMode(hdc, oldBkMode);
             if (savedDc)
                 RestoreDC(hdc, savedDc);
-            return result;
+            return (*out = result, true);
         }
     }
 
     if (options & ETO_OPAQUE && !lprect)
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
 
     // DIB + AlphaBlend pipeline (GLOBAL — no class filter)
 
@@ -53565,15 +53992,15 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
         textRect = *lprect;
     } else if (options) {
         if (!ExtTextOutTextBounds(hdc, x, y, options, lpString, c, lpDx, &textRect))
-            return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+            return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
     } else {
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
     }
 
     INT tw = textRect.right - textRect.left;
     INT th = textRect.bottom - textRect.top;
     if (tw <= 0 || th <= 0)
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
 
     // OS-pooled DIB via the buffered-paint API instead of a fresh
     // CreateCompatibleDC+CreateDIBSection every call -- this fires on nearly
@@ -53586,13 +54013,13 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
     HDC memDC = nullptr;
     HPAINTBUFFER hpb = BeginBufferedPaint(hdc, &textRect, BPBF_TOPDOWNDIB, &bpParams, &memDC);
     if (!hpb || !memDC)
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
 
     RGBQUAD* pPixels = nullptr;
     int rowWidth = 0; // stride in RGBQUADs, not bytes -- may exceed tw
     if (FAILED(GetBufferedPaintBits(hpb, &pPixels, &rowWidth))) {
         EndBufferedPaint(hpb, FALSE);
-        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+        return (*out = ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx), true);
     }
 
     SelectObject(memDC, GetCurrentObject(hdc, OBJ_FONT));
@@ -53660,7 +54087,16 @@ static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
         hdc, textRect.left, textRect.top, tw, th,
         memDC, textRect.left, textRect.top, tw, th, blend);
     EndBufferedPaint(hpb, FALSE);
-    return res;
+    return (*out = res, true);
+}
+
+static BOOL WINAPI ExtTextOutW_hook_impl(HDC hdc, int x, int y, UINT options,
+    const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx)
+{
+    BOOL result;
+    if (ExtTextOutWReplacement(hdc, x, y, options, lprect, lpString, c, lpDx, &result))
+        return result;
+    [[clang::musttail]] return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
 }
 
 // The mod's dark mode, or else the dark mode of the window the theme is
@@ -53685,6 +54121,7 @@ static bool ThemeWindowIsDark(HTHEME theme)
 HRESULT WINAPI GetThemeColor_hook(HTHEME hTheme, int iPartId, int iStateId,
     int iPropId, COLORREF* pColor)
 {
+    HookRefScope scope;
     if (QtThemeCaller(__builtin_return_address(0)))
         return GetThemeColor_orig(hTheme, iPartId, iStateId, iPropId, pColor);
     HRESULT hr = GetThemeColor_orig(hTheme, iPartId, iStateId, iPropId, pColor);
@@ -54519,6 +54956,7 @@ static thread_local bool t_menuThemeMarginsBusy = false;
 HRESULT WINAPI GetThemeInt_hook(HTHEME hTheme, int iPartId, int iStateId,
     int iPropId, int* piVal)
 {
+    HookRefScope scope;
     if (QtThemeCaller(__builtin_return_address(0)))
         return GetThemeInt_orig(hTheme, iPartId, iStateId, iPropId, piVal);
     const HRESULT hr = GetThemeInt_orig(hTheme, iPartId, iStateId, iPropId, piVal);
@@ -54533,6 +54971,7 @@ HRESULT WINAPI GetThemeInt_hook(HTHEME hTheme, int iPartId, int iStateId,
 HRESULT WINAPI GetThemeMargins_hook(HTHEME hTheme, HDC hdc, int iPartId,
     int iStateId, int iPropId, LPRECT prc, MARGINS* pMargins)
 {
+    HookRefScope scope;
     if (QtThemeCaller(__builtin_return_address(0)))
         return GetThemeMargins_orig(hTheme, hdc, iPartId, iStateId, iPropId, prc, pMargins);
     HRESULT hr = GetThemeMargins_orig(hTheme, hdc, iPartId, iStateId,
@@ -55248,6 +55687,7 @@ static HBRUSH TaskDialogBandCtlColor(HWND dialog, HWND control, HDC hdc)
 static LRESULT CALLBACK PropertyDialogSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR dwRefData)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, PropertyDialogSubclassProc);
         RemovePropW(hwnd, kPropertyDialogDarkModeMarker);
@@ -55260,7 +55700,7 @@ static LRESULT CALLBACK PropertyDialogSubclassProc(
         RemovePropW(hwnd, kPropTaskDialogBandSource);
         RemovePropW(hwnd, kPropMessageBoxSurface);
         RemovePropW(hwnd, kPropFileOpConfirmGrow);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     switch (msg) {
@@ -55275,7 +55715,7 @@ static LRESULT CALLBACK PropertyDialogSubclassProc(
             IsLegacyCommonDialogContent(combo.hwndList)) {
             const auto previous = t_legacyCommonDialogItemPaint;
             t_legacyCommonDialogItemPaint = {item->hDC, combo.hwndList};
-            const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+            const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
             t_legacyCommonDialogItemPaint = previous;
             return result;
         }
@@ -55289,7 +55729,7 @@ static LRESULT CALLBACK PropertyDialogSubclassProc(
             // Keep that lifetime and replace only its GDI Rectangle below.
             const HWND previous = t_messageBoxPaintHwnd;
             t_messageBoxPaintHwnd = hwnd;
-            const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+            const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
             t_messageBoxPaintHwnd = previous;
             return result;
         }
@@ -55305,7 +55745,9 @@ static LRESULT CALLBACK PropertyDialogSubclassProc(
         // A dialog answering with its own brush keeps it (and the DC colors
         // it set along with it), unless its controls sit on TaskDialog
         // panels this mod repaints.
-        const LRESULT own = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT own = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return own;
         if (msg != WM_CTLCOLORDLG || IsStyledMessageBox(hwnd)) {
             if (HBRUSH panel = TaskDialogBandCtlColor(
                     hwnd, reinterpret_cast<HWND>(lp), reinterpret_cast<HDC>(wp)))
@@ -55335,7 +55777,9 @@ static LRESULT CALLBACK PropertyDialogSubclassProc(
 
     case WM_CTLCOLOREDIT:
     case WM_CTLCOLORLISTBOX: {
-        LRESULT orig = DefSubclassProc(hwnd, msg, wp, lp);
+        LRESULT orig = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return orig;
         HBRUSH origBr = (HBRUSH)orig;
         bool isGenericBrush = (orig == 0 ||
             origBr == GetSysColorBrush(COLOR_WINDOW) ||
@@ -55505,7 +55949,7 @@ static LRESULT CALLBACK PropertyDialogSubclassProc(
         return 1;
     }
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 // Light mode's counterpart to PropertyDialogSubclassProc's WM_ERASEBKGND pane
@@ -55521,17 +55965,20 @@ static LRESULT CALLBACK PropertyDialogSubclassProc(
 static LRESULT CALLBACK PropertySheetLightPaneSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, PropertySheetLightPaneSubclassProc);
         RemovePropW(hwnd, kPropertySheetLightPaneSubclassMarker);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     if (msg == WM_ERASEBKGND) {
         // Let native erase happen first (fills the dialog's real class
         // brush) -- this only adds a patch on top, it never replaces the
         // dialog's own background the way the dark version's handler does.
-        LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+        LRESULT res = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return res;
         if (!g_settings.RoundedTabPane)
             return res;
 
@@ -55546,7 +55993,7 @@ static LRESULT CALLBACK PropertySheetLightPaneSubclassProc(
         return res;
     }
 
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 // Light file picker chrome: the erase, WM_CTLCOLOR* and WM_PRINTCLIENT of
@@ -55560,6 +56007,7 @@ static LRESULT CALLBACK PropertySheetLightPaneSubclassProc(
 static LRESULT CALLBACK FilePickerLightSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, FilePickerLightSubclassProc);
         RemovePropW(hwnd, kFilePickerLightSubclassMarker);
@@ -55567,7 +56015,7 @@ static LRESULT CALLBACK FilePickerLightSubclassProc(
         RemovePropW(hwnd, kPropFileOpConfirmGrow);
         RemovePropW(hwnd, kFilePickerBottomRuleMarker);
         RemovePropW(hwnd, kFilePickerMicaTopMarker);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     // shell32's file-operation confirmations ride on the same subclass: their
@@ -55590,7 +56038,9 @@ static LRESULT CALLBACK FilePickerLightSubclassProc(
             if (!IsFileOpConfirmDialog(hwnd) ||
                 !TaskDialogControlBackground(reinterpret_cast<HWND>(lp), &panel))
                 break;
-            const LRESULT own = DefSubclassProc(hwnd, msg, wp, lp);
+            const LRESULT own = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+            if (HookUnloading())
+                return own;
             HBRUSH br = GetCachedSolidBrush(panel);
             if (!br)
                 return own;
@@ -55607,7 +56057,9 @@ static LRESULT CALLBACK FilePickerLightSubclassProc(
     case WM_CTLCOLORBTN: {
         if (g_darkModeActive || !g_settings.ModernSeparators || !FilePickerChromeRoot(hwnd))
             break;
-        const LRESULT own = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT own = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return own;
         if (IsAppOwnedCtlColorBrush((HBRUSH)own))
             return own;
         const COLORREF chrome = FilePickerControlBackground(DarkModeActiveForPaint(hwnd));
@@ -55638,7 +56090,7 @@ static LRESULT CALLBACK FilePickerLightSubclassProc(
         return msg == WM_ERASEBKGND ? 1 : 0;
     }
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static void ApplyPropertyDialogDarkMode(HWND hwnd)
@@ -56123,6 +56575,7 @@ static constexpr UINT     kPlacesBarAnimTimerId = 0x5A4E06;
 static LRESULT CALLBACK PlacesBarAnimSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
     DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_TIMER && wp == kPlacesBarAnimTimerId) {
         bool stillActive = false;
         UINT_PTR animCommand = 0;
@@ -56162,7 +56615,7 @@ static LRESULT CALLBACK PlacesBarAnimSubclassProc(HWND hwnd, UINT msg, WPARAM wp
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, PlacesBarAnimSubclassProc);
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 // Detects a genuine checked-item change (this button just became the
@@ -56230,8 +56683,8 @@ static void PlacesBarCleanup()
 // places bar's button labels (Inicio/Area de Trabalho/...) -- distinct from
 // TravelBandEnsureDWFormat, which is single-char/no-wrap and hardcoded to
 // the Segoe icon font, not a real UI font.
-static Microsoft::WRL::ComPtr<IDWriteFactory>    g_placesBarDwFactory;
-static Microsoft::WRL::ComPtr<IDWriteTextFormat> g_placesBarLabelFmt;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteFactory>    g_placesBarDwFactory;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteTextFormat> g_placesBarLabelFmt;
 static int  g_placesBarLabelFmtSize = 0;
 static UINT g_placesBarLabelFmtDpi  = 0;
 static std::mutex g_placesBarDwMutex;
@@ -56851,22 +57304,25 @@ static LRESULT CALLBACK ClassicContentViewSubclassProc(
 static LRESULT CALLBACK ClassicDlgToolbarSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
     DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         TravelBandFontCachesClear();
         RemovePropW(hwnd, kClassicDlgToolbarSubclassProp);
         RemovePropW(hwnd, kPropClassicFileDialog);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, ClassicDlgToolbarSubclassProc);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
     if (msg == WM_PAINT && IsClassicFileDialog(hwnd)) {
         // Turned off (or high contrast) with the dialog open: back to native.
         if (!g_settings.LegacyRebarControls || SysHighContrastEnabled()) {
             if (HWND view = GetDlgItem(hwnd, kClassicFileDlgViewId))
                 ClassicContentUninstall(view);
-            return DefSubclassProc(hwnd, msg, wp, lp);
+            return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
         }
         ClassicContentEnsure(hwnd);
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         ClassicContentPaintFrame(hwnd);
         return result;
     }
@@ -56910,7 +57366,7 @@ static LRESULT CALLBACK ClassicDlgToolbarSubclassProc(HWND hwnd, UINT msg, WPARA
             }
         }
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 // ============================================================================
@@ -57454,6 +57910,7 @@ static void RefreshSingleLinePropertyTab(HWND tab)
 static LRESULT CALLBACK SingleLinePropertyTabSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_HSCROLL && GetPropW(hwnd, kSingleLinePropertyTabProp) &&
         g_settings.SingleLinePropertyTabs &&
         !g_singleLinePropertyTabsUnloading.load(std::memory_order_acquire)) {
@@ -57484,14 +57941,18 @@ static LRESULT CALLBACK SingleLinePropertyTabSubclassProc(
     }
 
     if (msg == WM_PRINTCLIENT && wp) {
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         DrawSingleLineTabScrollFrame(
             hwnd, reinterpret_cast<HDC>(wp), nullptr);
         return result;
     }
 
     if (msg == WM_PAINT && !g_settings.RoundedTabPane) {
-        const LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT result = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return result;
         if (HDC hdc = GetDC(hwnd)) {
             DrawSingleLineTabScrollFrame(hwnd, hdc, nullptr);
             ReleaseDC(hwnd, hdc);
@@ -57523,7 +57984,7 @@ static LRESULT CALLBACK SingleLinePropertyTabSubclassProc(
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, SingleLinePropertyTabSubclassProc);
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static bool ApplySingleLinePropertyTab(HWND tab)
@@ -57682,6 +58143,7 @@ static std::unordered_set<HWND> g_tabSubclassOwners;
 static LRESULT CALLBACK TabFlickerFixSubclassProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp,
     DWORD_PTR)
 {
+    HookRefScope scope;
     struct MeasureScope {
         HWND previous = t_winUiTabMeasure;
         explicit MeasureScope(HWND tab) { t_winUiTabMeasure = tab; }
@@ -57733,7 +58195,7 @@ static LRESULT CALLBACK TabFlickerFixSubclassProc(HWND hWnd, UINT msg, WPARAM wp
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hWnd, TabFlickerFixSubclassProc);
     }
-    return DefSubclassProc(hWnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hWnd, msg, wp, lp);
 }
 
 // Gated by RoundedTabPane at both call sites (creation-time and the
@@ -58044,6 +58506,7 @@ static std::unordered_set<HWND> g_paneScrollBarSubclassOwners;
 static LRESULT CALLBACK PaneScrollBarSubclassProc(HWND hwnd, UINT msg,
     WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         {
             std::lock_guard<std::mutex> lock(g_auxSubclassOwnersMutex);
@@ -58051,10 +58514,10 @@ static LRESULT CALLBACK PaneScrollBarSubclassProc(HWND hwnd, UINT msg,
         }
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, PaneScrollBarSubclassProc);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
     ++t_paneScrollBarDepth;
-    LRESULT r = DefSubclassProc(hwnd, msg, wp, lp);
+    LRESULT r = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     --t_paneScrollBarDepth;
     return r;
 }
@@ -58091,6 +58554,7 @@ static void PaneIslandWritePixels(HWND hwnd, HDC hdc)
 static LRESULT CALLBACK PaneIslandSubclassProc(HWND hwnd, UINT msg,
     WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         {
             std::lock_guard<std::mutex> lock(g_auxSubclassOwnersMutex);
@@ -58098,9 +58562,11 @@ static LRESULT CALLBACK PaneIslandSubclassProc(HWND hwnd, UINT msg,
         }
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, PaneIslandSubclassProc);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
-    const LRESULT r = DefSubclassProc(hwnd, msg, wp, lp);
+    const LRESULT r = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+    if (HookUnloading())
+        return r;
     if (msg == WM_ERASEBKGND) {
         PaneIslandWritePixels(hwnd, reinterpret_cast<HDC>(wp));
         return 1;
@@ -58169,6 +58635,7 @@ static std::unordered_set<HWND> g_scrollBarOwnerSubclassOwners;
 static LRESULT CALLBACK ScrollBarOwnerSubclassProc(HWND hwnd, UINT msg,
     WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         {
             std::lock_guard<std::mutex> lock(g_auxSubclassOwnersMutex);
@@ -58176,10 +58643,10 @@ static LRESULT CALLBACK ScrollBarOwnerSubclassProc(HWND hwnd, UINT msg,
         }
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, ScrollBarOwnerSubclassProc);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
     ScrollBarOwnerScope ownerScope(hwnd);
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static void ScrollBarOwnerSubclassInstall(HWND hwnd)
@@ -58235,6 +58702,7 @@ static std::unordered_set<HWND> g_filePickerBracketSubclassOwners;
 static LRESULT CALLBACK FilePickerBracketSubclassProc(HWND hwnd, UINT msg,
     WPARAM wp, LPARAM lp, DWORD_PTR kind)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         {
             std::lock_guard<std::mutex> lock(g_auxSubclassOwnersMutex);
@@ -58242,7 +58710,7 @@ static LRESULT CALLBACK FilePickerBracketSubclassProc(HWND hwnd, UINT msg,
         }
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, FilePickerBracketSubclassProc);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
     int& depth = kind == FilePickerBracketListScrollBar ? t_filePickerListScrollBarDepth
                : kind == FilePickerBracketListHost ? t_filePickerListHostDepth
@@ -58251,7 +58719,7 @@ static LRESULT CALLBACK FilePickerBracketSubclassProc(HWND hwnd, UINT msg,
     if (kind == FilePickerBracketListHost)
         t_filePickerListHostCurrent = hwnd;
     ++depth;
-    LRESULT r = DefSubclassProc(hwnd, msg, wp, lp);
+    LRESULT r = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     --depth;
     t_filePickerListHostCurrent = previousHost;
     return r;
@@ -58290,6 +58758,7 @@ static void FilePickerBracketRemoveAllSubclasses()
 static LRESULT CALLBACK StatusBarSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
     LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_PAINT) {
         PAINTSTRUCT ps;
         HDC hdc = BeginPaint(hwnd, &ps);
@@ -58345,7 +58814,7 @@ static LRESULT CALLBACK StatusBarSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
             hwnd, StatusBarSubclassProc);
     }
 
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 // Trackbar has no TBS_EX_DOUBLEBUFFER-equivalent extended style (unlike
@@ -58360,6 +58829,7 @@ static LRESULT CALLBACK StatusBarSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
 static LRESULT CALLBACK TrackbarSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
     LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_PAINT) {
         // The track's accent length follows the thumb, so the control is
         // no longer position-independent: composing the whole client
@@ -58422,7 +58892,7 @@ static LRESULT CALLBACK TrackbarSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
             hwnd, TrackbarSubclassProc);
     }
 
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 // Shared by WM_PAINT (hdc from BeginPaint) and WM_PRINTCLIENT (hdc from
@@ -58545,6 +59015,7 @@ static void HdrDarkPaintDraw(HWND hwnd, HDC hdc)
 static LRESULT CALLBACK HdrDarkPaintSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR /*dwRefData*/)
 {
+    HookRefScope scope;
     switch (msg) {
     case WM_PAINT: {
         // Light mode or a contrast theme: default paint.
@@ -58590,7 +59061,7 @@ static LRESULT CALLBACK HdrDarkPaintSubclassProc(
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, HdrDarkPaintSubclassProc);
         break;
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static void HdrDarkPaintInstall(HWND hwnd)
@@ -58728,13 +59199,16 @@ static void PaintFontViewBlackBand(HWND hwnd, HDC hdc)
 static LRESULT CALLBACK FontViewSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
     LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_ERASEBKGND && g_darkModeActive) {
         PaintFontViewBackground(hwnd, (HDC)wp);
         return 1;
     }
 
     if (msg == WM_PAINT && g_darkModeActive) {
-        LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+        LRESULT res = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return res;
         HDC hdc = GetDC(hwnd);
         if (hdc) {
             PaintFontViewBlackBand(hwnd, hdc);
@@ -58744,7 +59218,9 @@ static LRESULT CALLBACK FontViewSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
     }
 
     if (msg == WM_PRINTCLIENT && g_darkModeActive) {
-        LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+        LRESULT res = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return res;
         PaintFontViewBlackBand(hwnd, (HDC)wp);
         return res;
     }
@@ -58758,7 +59234,7 @@ static LRESULT CALLBACK FontViewSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
             hwnd, FontViewSubclassProc);
     }
 
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 // Split out from AuxiliarySubclassCleanup so it can also run on a live
@@ -59149,10 +59625,11 @@ static constexpr LPCWSTR kAclChecklistSubclassProp =
 static LRESULT CALLBACK AclChecklistSubclassProc(
     HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR dwRefData)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, AclChecklistSubclassProc);
         RemovePropW(hwnd, kAclChecklistSubclassProp);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     if (msg == WM_ERASEBKGND) {
@@ -59171,7 +59648,7 @@ static LRESULT CALLBACK AclChecklistSubclassProc(
             }
         }
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static void AclChecklistInstall(HWND hwnd)
@@ -59613,6 +60090,7 @@ static void ExplorerPaintSysLinkPill(HWND hwnd, HDC hdc, bool pressed, float pro
 static LRESULT CALLBACK ExplorerSysLinkSubclassProc(HWND hwnd, UINT msg,
     WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         RemovePropW(hwnd, kPropExpLinkTracking);
         RemovePropW(hwnd, kPropExpLinkPressIx);
@@ -59623,7 +60101,7 @@ static LRESULT CALLBACK ExplorerSysLinkSubclassProc(HWND hwnd, UINT msg,
         }
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, ExplorerSysLinkSubclassProc);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     switch (msg) {
@@ -59711,7 +60189,9 @@ static LRESULT CALLBACK ExplorerSysLinkSubclassProc(HWND hwnd, UINT msg,
             g_sysLinkPillCapture.rectCount = 0;
         }
 
-        const LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+        const LRESULT res = DefSubclassProcUnscoped(hwnd, msg, wp, lp);
+        if (HookUnloading())
+            return res;
 
         if (capturing) {
             g_sysLinkPillCapture.active = false;
@@ -59728,7 +60208,7 @@ static LRESULT CALLBACK ExplorerSysLinkSubclassProc(HWND hwnd, UINT msg,
         return res;
     }
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static constexpr wchar_t kPropExpLinkSubclassed[] =
@@ -59762,7 +60242,8 @@ HWND WINAPI NtUserCreateWindowEx_hook(DWORD dwExStyle, VOID* pClassName, LPCWSTR
     HWND hwnd = NtUserCreateWindowEx_orig(dwExStyle, pClassName, lpWindowName, pTitleName,
         dwStyle, X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam,
         dwShowCmd, dwFlags1, dwFlags2, qwFlags);
-    if (!hwnd) return hwnd;
+    HookRefScope scope;
+    if (!hwnd || HookUnloading()) return hwnd;
     D2DWarmUpOnFirstFramedWindow(dwStyle, hWndParent);
     ClassNameCacheForget(hwnd);
     RootWindowCacheForget(hwnd);
@@ -60436,6 +60917,35 @@ static void CleanupResources()
 
 // ── Subclass removal helpers ────────────────────────────────────────────────
 
+// The unload sweep runs on the uninit thread while a SysLink's own thread
+// may still be inside ExplorerSysLinkSubclassProc, so the per-window state is
+// only detached here and deleted after the final in-flight hook wait.
+struct ExplorerSysLinkDetachedState {
+    ExplorerSysLinkFadeState* fade;
+    ExplorerSysLinkTextCache* text;
+};
+static std::vector<ExplorerSysLinkDetachedState> g_explorerSysLinkDetached;
+
+static void ExplorerSysLinkDetachState(HWND hwnd)
+{
+    auto* fade = (ExplorerSysLinkFadeState*)RemovePropW(hwnd, kPropExpLinkFadeState);
+    if (fade && fade->timerActive)
+        KillTimer(hwnd, ExplorerSysLinkFadeTimerId());
+    auto* text = (ExplorerSysLinkTextCache*)RemovePropW(hwnd, kPropExpLinkTextCache);
+    if (fade || text)
+        g_explorerSysLinkDetached.push_back({fade, text});
+}
+
+static void ExplorerSysLinkFreeDetachedState()
+{
+    for (const ExplorerSysLinkDetachedState& state : g_explorerSysLinkDetached) {
+        delete state.fade;
+        delete state.text;
+    }
+    g_explorerSysLinkDetached.clear();
+    g_explorerSysLinkDetached.shrink_to_fit();
+}
+
 static BOOL CALLBACK RemoveSubclassesFromWindow(HWND hwnd, LPARAM)
 {
     RevertFileOpConfirmGrow(hwnd);
@@ -60489,11 +60999,7 @@ static BOOL CALLBACK RemoveSubclassesFromWindow(HWND hwnd, LPARAM)
         RemovePropW(hwnd, kPropExpLinkSubclassed);
         RemovePropW(hwnd, kPropExpLinkTracking);
         RemovePropW(hwnd, kPropExpLinkPressIx);
-        ExplorerSysLinkFadeDestroyState(hwnd);
-        if (auto* cache = (ExplorerSysLinkTextCache*)GetPropW(hwnd, kPropExpLinkTextCache)) {
-            delete cache;
-            RemovePropW(hwnd, kPropExpLinkTextCache);
-        }
+        ExplorerSysLinkDetachState(hwnd);
     }
     if (GetPropW(hwnd, kPropertySheetLightPaneSubclassMarker)) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, PropertySheetLightPaneSubclassProc);
@@ -61030,6 +61536,7 @@ static bool PaintNscTreeDivider(HDC hdc, HTREEITEM item, bool dark)
 static void DUI_STDCALL NscTreeDrawDivider_hook(
     void* self, HDC hdc, HTREEITEM item)
 {
+    HookRefScope scope;
     if (!g_settings.ExplorerSection || !g_settings.ModernSeparators) {
         NscTreeDrawDivider_orig(self, hdc, item);
         return;
@@ -61296,6 +61803,7 @@ static bool ShouldSuppressExplorerMarqueeBorder(void* element, HDC hdc)
 static VOID DUI_STDCALL DuiElement_PaintBorder_hook(
     void* self, HDC hdc, void* value, LPRECT rect, LPCRECT thickness)
 {
+    HookRefScope scope;
     void* previous = g_suppressedExplorerMarqueeBorderElement;
     if (ShouldSuppressExplorerMarqueeBorder(self, hdc))
         g_suppressedExplorerMarqueeBorderElement = self;
@@ -64919,7 +65427,7 @@ UINT g_cleanupMessage = 0;
 SRWLOCK g_lock = SRWLOCK_INIT;
 HostState g_states[kCapacity];
 std::mutex g_spinnerMutex;
-SpinnerFont g_spinner;
+[[clang::no_destroy]] SpinnerFont g_spinner;
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_anyTracked{false};
 
@@ -65311,6 +65819,7 @@ void Cleanup(HWND host) {
 
 LRESULT CALLBACK HostSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
                                   LPARAM lParam, DWORD_PTR) {
+    HookRefScope scope;
     if (message == g_cleanupMessage) {
         Cleanup(hwnd);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, HostSubclassProc);
@@ -65327,9 +65836,11 @@ LRESULT CALLBACK HostSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
                 *state = {};
         }
         // Windhawk's wrapper removes itself before forwarding WM_NCDESTROY.
-        return DefSubclassProc(hwnd, message, wParam, lParam);
+        return DefSubclassProcUnscoped(hwnd, message, wParam, lParam);
     }
-    const LRESULT result = DefSubclassProc(hwnd, message, wParam, lParam);
+    const LRESULT result = DefSubclassProcUnscoped(hwnd, message, wParam, lParam);
+    if (HookUnloading())
+        return result;
     if (message == WM_SIZE || message == WM_DPICHANGED_AFTERPARENT) {
         bool applied = false;
         {
@@ -65913,6 +66424,7 @@ void BeforeUninit() {
 
 static LONG DUI_STDCALL UICollection_UpdateEmptyText_hook(void* self)
 {
+    HookRefScope scope;
     const LONG result = UICollection_UpdateEmptyText_orig(self);
     EmptyFolderState::OnEmptyTextUpdated(self);
     return result;
@@ -65921,6 +66433,7 @@ static LONG DUI_STDCALL UICollection_UpdateEmptyText_hook(void* self)
 VOID DUI_STDCALL DuiElement_Paint_hook(void* self, HDC hdc,
     LPCRECT updateRect, LPCRECT clipRect, LPRECT contentRect, LPRECT childrenRect)
 {
+    HookRefScope scope;
     DuiFolderPaintHwndScope paintHost(self, hdc);
     void* previous = g_duiPaintElement;
     ExplorerMicaStatusBarPaintState* previousStatusBarState =
@@ -66001,6 +66514,7 @@ static bool IsDuiExplorerTextElement(
 static VOID DUI_STDCALL DuiElement_PaintStringContent_hook(
     void* self, HDC hdc, LPCRECT rect, void* value, int flags)
 {
+    HookRefScope scope;
     if (EmptyFolderState::PaintText(self, hdc, rect))
         return;
     DuiFolderPaintHwndScope paintHost(self, hdc);
@@ -66454,6 +66968,7 @@ VOID DUI_STDCALL DuiElement_PaintBg_hook(
     void* This, HDC hdc, void* value,
     LPRECT pRect, LPRECT pClipRect, LPRECT pExcludeRect, LPRECT pTargetRect)
 {
+    HookRefScope scope;
     RECT statusWidthRects[3];
     StatusWidth::BeforeElementPaintBackground(
         This, &pRect, &pClipRect, &pTargetRect, statusWidthRects);
@@ -66545,6 +67060,7 @@ VOID DUI_STDCALL DuiElement_PaintBg_hook(
 
 VOID DUI_STDCALL DuiElement_OnDestroy_hook(void* self)
 {
+    HookRefScope scope;
     if (StatusWidth::AnyTracked())
         StatusWidth::ForgetDestroyedElement(self);
     EmptyFolderState::ForgetDestroyedElement(self);
@@ -66554,6 +67070,7 @@ VOID DUI_STDCALL DuiElement_OnDestroy_hook(void* self)
 
 BOOL WINAPI DUser_DeleteHandle_hook(HANDLE handle)
 {
+    HookRefScope scope;
     const BOOL result = DUser_DeleteHandle_orig(handle);
     ShellCheckAnim::OnDUserHandleDeleted();
     return result;
@@ -70157,6 +70674,7 @@ static int SHORTCUT_RENDERER_CALL ShortcutRendererGetOverlayIndexHook(
 static HRESULT SHORTCUT_RENDERER_DRAW_CALL ShortcutRendererDrawHook(
     void* renderer, HDC hdc, const RECT* rect)
 {
+    HookRefScope scope;
     const ShortcutRendererDrawFn drawOriginal =
         g_shortcutRendererDrawOrig;
     if (!drawOriginal)
@@ -70562,9 +71080,6 @@ static void ShortcutOverlayUninit()
 
 #undef SHORTCUT_RENDERER_CALL
 #undef SHORTCUT_RENDERER_DRAW_CALL
-// SHORTCUT_RENDERER_CALL_TEXT and SHORTCUT_RENDERER_DRAW_CALL_TEXT stay
-// defined: the windhawk-mods symbol extractor expands SYMBOL_HOOK strings
-// with the macros as they stand at the end of the file.
 
 static bool ShellIconDrawPart(ID2D1RenderTarget* rt,
                               const ShellIconPart& part,
@@ -72227,7 +72742,8 @@ static const ShellIconEntry* ShellIconShouldReplace(HINSTANCE hInst,
 static HANDLE WINAPI LoadImageW_hook(HINSTANCE hInst, LPCWSTR name, UINT type,
                                      int cx, int cy, UINT fuLoad)
 {
-    void* caller = __builtin_return_address(0);
+    HookRefScope scope;
+    void* caller = const_cast<void*>(HookCaller(__builtin_return_address(0)));
     if (const ShellIconEntry* entry =
             ShellIconShouldReplace(hInst, name, type, cx, cy, caller)) {
         const int size = std::clamp(cx > 0 ? cx : (cy > 0 ? cy : 20), 8, 256);
@@ -72349,7 +72865,7 @@ static constexpr float kWinverLogoAnimMinScale = 0.94f;
 static constexpr UINT kWinverGradientAnimIntervalMs = 33;
 static constexpr ULONGLONG kWinverGradientAnimDurationMs = 2800;
 static constexpr float kWinverGradientAnimLightenAmount = 0.40f;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_winverLogoGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_winverLogoGeom;
 static std::atomic<DWORD> g_winverLogoAnimStart{0};
 static std::atomic<bool> g_winverLogoAnimating{false};
 static std::atomic<bool> g_winverLogoAnimPending{false};
@@ -72964,6 +73480,7 @@ static BrandingLoadImage_t BrandingLoadImage_orig = nullptr;
 static HANDLE WINAPI BrandingLoadImage_hook(LPCWSTR brand, UINT id, UINT type,
                                             INT cx, INT cy, UINT flags)
 {
+    HookRefScope scope;
     HANDLE image = BrandingLoadImage_orig(brand, id, type, cx, cy, flags);
     if (!image || type != IMAGE_BITMAP || !brand ||
         id != kBrandingWindowsLogoId || _wcsicmp(brand, L"Basebrd") != 0 ||
@@ -73314,6 +73831,7 @@ static void WinverPaintTextControl(HWND hwnd, HDC hdc,
 static LRESULT CALLBACK WinverTextSubclassProc(HWND hwnd, UINT msg,
     WPARAM wp, LPARAM lp, DWORD_PTR)
 {
+    HookRefScope scope;
     if (msg == WM_NCDESTROY) {
         RemovePropW(hwnd, kPropWinverTextSubclass);
         RemovePropW(hwnd, kPropWinverLinkTracking);
@@ -73321,7 +73839,7 @@ static LRESULT CALLBACK WinverTextSubclassProc(HWND hwnd, UINT msg,
         ExplorerSysLinkFadeDestroyState(hwnd);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             hwnd, WinverTextSubclassProc);
-        return DefSubclassProc(hwnd, msg, wp, lp);
+        return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
     }
 
     const auto kind = (WinverTextControlKind)(ULONG_PTR)
@@ -73443,7 +73961,7 @@ static LRESULT CALLBACK WinverTextSubclassProc(HWND hwnd, UINT msg,
             WinverPaintTextControl(hwnd, (HDC)wp, kind);
         return 0;
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    return DefSubclassProcUnscoped(hwnd, msg, wp, lp);
 }
 
 static BOOL CALLBACK WinverInstallTextSubclassEnum(HWND child, LPARAM)
@@ -73726,6 +74244,7 @@ static LRESULT WinverStartLogoAnimNow(HWND hWnd)
 static LRESULT CALLBACK WinverDialogSubclassProc(HWND hWnd, UINT uMsg,
     WPARAM wParam, LPARAM lParam, DWORD_PTR /*ref*/)
 {
+    HookRefScope scope;
     if (const UINT startMsg = g_winverStartLogoAnimMsg.load(std::memory_order_acquire);
         startMsg && uMsg == startMsg) {
         return WinverStartLogoAnimNow(hWnd);
@@ -73779,7 +74298,9 @@ static LRESULT CALLBACK WinverDialogSubclassProc(HWND hWnd, UINT uMsg,
         uMsg == WM_WINDOWPOSCHANGED || uMsg == WM_SIZE ||
         uMsg == WM_SETTINGCHANGE;
 
-    LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    LRESULT result = DefSubclassProcUnscoped(hWnd, uMsg, wParam, lParam);
+    if (HookUnloading())
+        return result;
 
     if (uMsg == WM_PAINT) {
         WinverPaintNow(hWnd);
@@ -74136,9 +74657,9 @@ static const std::unordered_map<wchar_t, SvgIconPaths>& SvgIconDefs() {
 }
 
 // Cache key packs codepoint + filled flag into one 32-bit value.
-static std::unordered_map<uint32_t, Microsoft::WRL::ComPtr<ID2D1PathGeometry>> g_svgGeomCache;
+[[clang::no_destroy]] static std::unordered_map<uint32_t, Microsoft::WRL::ComPtr<ID2D1PathGeometry>> g_svgGeomCache;
 static std::mutex g_svgGeomCacheMutex;
-static Microsoft::WRL::ComPtr<ID2D1RectangleGeometry> g_homeDoorMaskOuterGeometry;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1RectangleGeometry> g_homeDoorMaskOuterGeometry;
 
 static ID2D1PathGeometry* SvgGeomEnsure(wchar_t ch, bool filled) {
     const uint32_t key = (uint32_t(ch) << 1) | (filled ? 1u : 0u);
@@ -74274,8 +74795,8 @@ static void DrawSvgGlyphCore(ID2D1RenderTarget* rt, const RECT& rc, COLORREF cr,
 // Blobs 0 (left) and 2 (right) reveal top-down; blob 1 (base, spans the
 // full width along the bottom) reveals bottom-up -- the two side lobes
 // drop onto the base as it rises, converging into the assembled cloud.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_oneDriveBlobGeom[3];
-static Microsoft::WRL::ComPtr<ID2D1Layer> g_oneDriveWipeLayer;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_oneDriveBlobGeom[3];
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1Layer> g_oneDriveWipeLayer;
 // Raw, non-owning: the RT g_oneDriveWipeLayer above was created from, so a
 // staleness check can catch the thread-local cached RT being recreated by another
 // caller (not just this function's own EndDraw failure below) -- an
@@ -74509,9 +75030,9 @@ static void DrawCrossfadeSingle(HDC hdc, const RECT& rc, COLORREF cr, wchar_t ch
 // fades in, holds, then fades out before the pop takes over. The taskbar
 // block is redrawn on top of the bloom so it appears to emerge from
 // behind it, the same occlusion trick as the Pictures mountain/sun.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_desktopHoleGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_desktopTaskbarGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_bloomGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_desktopHoleGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_desktopTaskbarGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_bloomGeom;
 
 static ID2D1PathGeometry* DesktopPartGeomEnsure(Microsoft::WRL::ComPtr<ID2D1PathGeometry>& cache, const char* path) {
     if (cache) return cache.Get();
@@ -74773,10 +75294,10 @@ static void DrawThisPcCrtOn(HDC hdc, const RECT& rc, COLORREF cr, float t, bool 
 // dot blinks like a light being switched on, then the whole thing
 // crossfades into the normal Filled render (which fills the interior and
 // turns the dot into a real geometric cutout) to hand off to the pop.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_driveOuterGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_driveInnerGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_driveDotGeom;
-static Microsoft::WRL::ComPtr<ID2D1Layer> g_driveTraceLayer;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_driveOuterGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_driveInnerGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_driveDotGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1Layer> g_driveTraceLayer;
 // See g_oneDriveWipeLayerRT for why this staleness check is needed.
 static ID2D1RenderTarget* g_driveTraceLayerRT = nullptr; // identity check only, any RT type
 static float g_driveOuterLen = -1.0f;
@@ -74945,8 +75466,8 @@ static const float CDROM_FADE1_FRAC = 0.30f; // fraction of the total duration s
 static const float CDROM_SPIN_FRAC  = 0.38f; // fraction spent spinning Intermediate (remainder patches the holes back in)
 static const float CDROM_SPIN_DEG   = 360.0f; // one full turn -- ends at the same orientation it started
 
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_cdromIntermediateGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_cdromHolesGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_cdromIntermediateGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_cdromHolesGeom;
 
 static ID2D1PathGeometry* CdromIntermediateGeomEnsure() {
     if (g_cdromIntermediateGeom) return g_cdromIntermediateGeom.Get();
@@ -75395,7 +75916,7 @@ static void DrawHomeDoorFillIn(HDC hdc, const RECT& rc, COLORREF cr, float t, bo
 // selection it unfolds flat, then folds back in as it crossfades straight
 // into the real Filled render (also folded + accent color). A small settle
 // pulse makes it read as paper flexing rather than a flat crossfade.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_docsFlatGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_docsFlatGeom;
 
 static ID2D1PathGeometry* DocumentsPartGeomEnsure(Microsoft::WRL::ComPtr<ID2D1PathGeometry>& cache, const char* path) {
     if (cache) return cache.Get();
@@ -75406,9 +75927,9 @@ static ID2D1PathGeometry* DocumentsPartGeomEnsure(Microsoft::WRL::ComPtr<ID2D1Pa
     return cache.Get();
 }
 
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_libraryLeftGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_libraryCenterGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_libraryRightGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_libraryLeftGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_libraryCenterGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_libraryRightGeom;
 
 static void DrawFavoritesPulseFillInCore(ID2D1RenderTarget* rt, const RECT& rc, COLORREF cr,
                                           float t, bool inCabinetWClass, float baseOffX, float baseOffY)
@@ -75680,9 +76201,9 @@ static void DrawDocumentsFoldIn(HDC hdc, const RECT& rc, COLORREF cr, float t, b
 // while the hollow wedge erases via a dashed border trace shrinking to 0
 // (reverse of Drive's trace-in), springs back in solid, then everything
 // crossfades into the real Filled render.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_videosTriangleGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_videosBodyOuterGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_videosBodyInnerGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_videosTriangleGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_videosBodyOuterGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_videosBodyInnerGeom;
 static float g_videosTriangleLen = -1.0f;
 static float g_videosBorderThickness = -1.0f;
 
@@ -75845,10 +76366,10 @@ static void DrawVideosBuildIn(HDC hdc, const RECT& rc, COLORREF cr, float t, boo
 // independently and doesn't line up pixel-for-pixel with the split parts
 // recombined; blending two near-identical shapes flickered at the handoff.
 // A hard cut when the wipe ends hides the mismatch far better.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_galleryFrontGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_galleryShadowGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_galleryFrontFilledGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_galleryShadowFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_galleryFrontGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_galleryShadowGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_galleryFrontFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_galleryShadowFilledGeom;
 
 static ID2D1PathGeometry* GalleryPartGeomEnsure(Microsoft::WRL::ComPtr<ID2D1PathGeometry>& cache, const char* path) {
     if (cache) return cache.Get();
@@ -75986,9 +76507,9 @@ static void DrawGalleryAssembleIn(HDC hdc, const RECT& rc, COLORREF cr, float t,
 // three squares in turn (top-left, bottom-left, bottom-right), then
 // crossfades into the real Filled render (where those three squares are
 // hollow again -- only the badge is solid) to hand off to the pop.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_progFilesSquareTLGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_progFilesSquareBLGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_progFilesSquareBRGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_progFilesSquareTLGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_progFilesSquareBLGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_progFilesSquareBRGeom;
 
 static ID2D1PathGeometry* ProgFilesPartGeomEnsure(Microsoft::WRL::ComPtr<ID2D1PathGeometry>& cache, const char* path) {
     if (cache) return cache.Get();
@@ -76093,12 +76614,12 @@ static void DrawProgFilesHopIn(HDC hdc, const RECT& rc, COLORREF cr, float t, bo
 // don't share edges. The swapped facets already reproduce
 // kSvgGoogleDriveFilled exactly, so no crossfade to the combined render is
 // needed; the animation just holds until the pop.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveTopNormalGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveRightNormalGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveLeftNormalGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveTopFilledGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveRightFilledGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveLeftFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveTopNormalGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveRightNormalGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveLeftNormalGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveTopFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveRightFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_gdriveLeftFilledGeom;
 
 static ID2D1PathGeometry* GDrivePartGeomEnsure(Microsoft::WRL::ComPtr<ID2D1PathGeometry>& cache, const char* path) {
     if (cache) return cache.Get();
@@ -76206,9 +76727,9 @@ static void DrawGoogleDriveHopIn(HDC hdc, const RECT& rc, COLORREF cr, float t, 
 // a short crossfade hands off to the real combined Filled render (the
 // grid's exact facet boundaries differ slightly between Normal and Filled,
 // so a hard cut would show a seam -- same fix as Videos).
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_networkGlobeNormalGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_networkGlobeFilledGeom;
-static Microsoft::WRL::ComPtr<ID2D1Layer> g_networkSweepLayer;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_networkGlobeNormalGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_networkGlobeFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1Layer> g_networkSweepLayer;
 // See g_oneDriveWipeLayerRT for why this staleness check is needed.
 static ID2D1RenderTarget* g_networkSweepLayerRT = nullptr; // identity check only, any RT type
 static float g_networkGlobeCx = 0.0f, g_networkGlobeCy = 0.0f, g_networkGlobeRadius = -1.0f;
@@ -76383,9 +76904,9 @@ static void DrawNetworkScanIn(HDC hdc, const RECT& rc, COLORREF cr, float t, boo
 // then everything slides back together with a spring overshoot as it
 // closes. Crossfades from Normal to Filled split parts early and stays on
 // them through t=1.0, same flicker-avoidance reasoning as Gallery.
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_zipLeftFilledGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_zipPullFilledGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_zipRightFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_zipLeftFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_zipPullFilledGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_zipRightFilledGeom;
 
 static ID2D1PathGeometry* ZipPartGeomEnsure(Microsoft::WRL::ComPtr<ID2D1PathGeometry>& cache, const char* path) {
     if (cache) return cache.Get();
@@ -76518,9 +77039,9 @@ static void DrawZipUnzipCloseIn(HDC hdc, const RECT& rc, COLORREF cr, float t, b
 // the path never retraces itself), and lands back at rest, fading out
 // there to hand off to the Filled render (whose sun is a cutout hole, not
 // a solid disc).
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_picturesSunGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_picturesBorderGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_picturesMountainGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_picturesSunGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_picturesBorderGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_picturesMountainGeom;
 
 static ID2D1PathGeometry* PicturesPartGeomEnsure(Microsoft::WRL::ComPtr<ID2D1PathGeometry>& cache, const char* path) {
     if (cache) return cache.Get();
@@ -76634,10 +77155,10 @@ static const RecycleArrowAngle kRecycleArrowAngles[3] = {
 static const DOUBLE RECYCLE_FADE_START  = 0.75;
 static const FLOAT  RECYCLE_MIN_OPACITY = 0.2f; // never fades all the way to invisible
 
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_recycleArrowGeom[3];
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_recycleBodyGeom;     // kSvgRecycleBody
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_recycleFullBodyGeom; // kSvgRecycleFullBody
-static Microsoft::WRL::ComPtr<ID2D1Layer> g_recycleWedgeLayer;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_recycleArrowGeom[3];
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_recycleBodyGeom;     // kSvgRecycleBody
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_recycleFullBodyGeom; // kSvgRecycleFullBody
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1Layer> g_recycleWedgeLayer;
 // See g_oneDriveWipeLayerRT for why this staleness check is needed.
 static ID2D1RenderTarget* g_recycleWedgeLayerRT = nullptr; // identity check only, any RT type
 
@@ -76798,8 +77319,8 @@ static const float PHONE_EXTRA_SQUEEZE       = 0.08f; // max extra shrink, eases
 static const DOUBLE PHONE_ZIG_FADE_IN_END    = 0.15;
 static const DOUBLE PHONE_ZIG_FADE_OUT_START = 0.75;
 
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_phoneZigLeftGeom;
-static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_phoneZigRightGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_phoneZigLeftGeom;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<ID2D1PathGeometry> g_phoneZigRightGeom;
 
 static ID2D1PathGeometry* PhoneZigGeomEnsure(Microsoft::WRL::ComPtr<ID2D1PathGeometry>& cache, const char* path) {
     if (cache) return cache.Get();
@@ -77116,8 +77637,8 @@ static void IconPopAdvanceFinalHandoff(HTREEITEM hItem)
 }
 
 // ── DirectWrite glyph rendering (replaces GDI DrawTextW+HFONT path) ──────
-static Microsoft::WRL::ComPtr<IDWriteFactory> g_glyphDwFactory;
-static Microsoft::WRL::ComPtr<IDWriteTextFormat> g_glyphDwFmt;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteFactory> g_glyphDwFactory;
+[[clang::no_destroy]] static Microsoft::WRL::ComPtr<IDWriteTextFormat> g_glyphDwFmt;
 static int g_glyphDwFmtSize = 0;
 static std::mutex g_glyphDwMutex;
 
@@ -78282,9 +78803,8 @@ static WindowsStorageSymbols WindowsStorageResolveSymbols(HMODULE module)
 
 BOOL Wh_ModInit()
 {
-    g_win32kLockedDown = IsCurrentProcessWin32kLockedDown();
-    if (g_win32kLockedDown)
-        return TRUE;
+    if (IsCurrentProcessWin32kLockedDown())
+        return FALSE;
     g_browserPaletteAllowed = BrowserPaletteAllowedInCurrentProcess();
 
     // dwm.exe is excluded via @exclude in the mod metadata above, not here --
@@ -78809,8 +79329,8 @@ static BOOL CALLBACK NavMetricsRestoreEnumProc(HWND hwnd, LPARAM);
 
 void Wh_ModBeforeUninit()
 {
-    if (g_win32kLockedDown)
-        return;
+    // First: hooks and subclass procs stop starting new work.
+    g_hookUnloading.store(true, std::memory_order_release);
     {
         std::lock_guard<std::mutex> lock(g_desktopShadowWorkMutex);
         g_desktopShadowStopping.store(true, std::memory_order_release);
@@ -78864,10 +79384,75 @@ void Wh_ModBeforeUninit()
     GlyphBgBeginUnload();
 }
 
+// Global COM objects are [[clang::no_destroy]]: a destructor at process exit
+// would run after the other threads are gone, and a Release needing a lock
+// one of them held would hang the exit. They are released here instead.
+static void ReleaseGlobalComObjects()
+{
+    g_checkStrokeStyle.Reset();
+    g_travelBandDwFactory.Reset();
+    g_travelBandDwFmt.Reset();
+    g_winUiTextDwFactory.Reset();
+    g_winverBtnDwFactory.Reset();
+    g_winverBtnDwFmt.Reset();
+    g_placesBarDwFactory.Reset();
+    g_placesBarLabelFmt.Reset();
+    g_winverLogoGeom.Reset();
+    g_homeDoorMaskOuterGeometry.Reset();
+    for (auto& object : g_oneDriveBlobGeom)
+        object.Reset();
+    g_oneDriveWipeLayer.Reset();
+    g_desktopHoleGeom.Reset();
+    g_desktopTaskbarGeom.Reset();
+    g_bloomGeom.Reset();
+    g_driveOuterGeom.Reset();
+    g_driveInnerGeom.Reset();
+    g_driveDotGeom.Reset();
+    g_driveTraceLayer.Reset();
+    g_cdromIntermediateGeom.Reset();
+    g_cdromHolesGeom.Reset();
+    g_docsFlatGeom.Reset();
+    g_libraryLeftGeom.Reset();
+    g_libraryCenterGeom.Reset();
+    g_libraryRightGeom.Reset();
+    g_videosTriangleGeom.Reset();
+    g_videosBodyOuterGeom.Reset();
+    g_videosBodyInnerGeom.Reset();
+    g_galleryFrontGeom.Reset();
+    g_galleryShadowGeom.Reset();
+    g_galleryFrontFilledGeom.Reset();
+    g_galleryShadowFilledGeom.Reset();
+    g_progFilesSquareTLGeom.Reset();
+    g_progFilesSquareBLGeom.Reset();
+    g_progFilesSquareBRGeom.Reset();
+    g_gdriveTopNormalGeom.Reset();
+    g_gdriveRightNormalGeom.Reset();
+    g_gdriveLeftNormalGeom.Reset();
+    g_gdriveTopFilledGeom.Reset();
+    g_gdriveRightFilledGeom.Reset();
+    g_gdriveLeftFilledGeom.Reset();
+    g_networkGlobeNormalGeom.Reset();
+    g_networkGlobeFilledGeom.Reset();
+    g_networkSweepLayer.Reset();
+    g_zipLeftFilledGeom.Reset();
+    g_zipPullFilledGeom.Reset();
+    g_zipRightFilledGeom.Reset();
+    g_picturesSunGeom.Reset();
+    g_picturesBorderGeom.Reset();
+    g_picturesMountainGeom.Reset();
+    for (auto& object : g_recycleArrowGeom)
+        object.Reset();
+    g_recycleBodyGeom.Reset();
+    g_recycleFullBodyGeom.Reset();
+    g_recycleWedgeLayer.Reset();
+    g_phoneZigLeftGeom.Reset();
+    g_phoneZigRightGeom.Reset();
+    g_glyphDwFactory.Reset();
+    g_glyphDwFmt.Reset();
+}
+
 void Wh_ModUninit()
 {
-    if (g_win32kLockedDown)
-        return;
     D2DWarmUpJoin();
     ThemeEngineWatchStop();
     if (g_desktopShadowWorkIdle)
@@ -78898,6 +79483,10 @@ void Wh_ModUninit()
     // sweeps below run must not restart what the shutdowns release.
     g_gdipUnloading.store(true, std::memory_order_release);
 
+    // Hooks still running mod code finish before the joins and sweeps;
+    // subclass procs are waited for again after the sweeps.
+    HookRefWait();
+
     NavAnim::Uninit();
     ShortcutOverlayUninit();
 
@@ -78906,34 +79495,15 @@ void Wh_ModUninit()
     DestroyMsgWindow();
 
     WinverDisableRuntime();
-    if (g_winbrandModule) {
-        FreeLibrary(g_winbrandModule);
-        g_winbrandModule = nullptr;
-    }
     ButtonPopCleanup();
     BreadcrumbChevronCleanup();
     PlacesBarCleanup();
 
     ListRenameCleanupAll(true);
-    LvCacheDestroy();
     RatingStars::Uninit();
-    MenuCommandIconRestoreBitmaps(nullptr, 0);
     MenuFlushThemeMetrics(false);
-    EditSpinBuddyCacheClear();
     DiskPieAnimationCleanupAll();
-    LazyFeatureReleaseModules();
-    GdipFills::Clear();
-    MenuReleaseImmersiveHookModules();
-    g_winUiTabFontCache.Clear();
-    g_groupHeaderFontCache.Clear();
-    WinUiTextDWriteCacheClear();
-    AcquireSRWLockExclusive(&g_dragDropThemesLock);
-    g_dragDropThemes.clear();
-    ReleaseSRWLockExclusive(&g_dragDropThemesLock);
-    ShellIconClearCache();
-    ShellIconClearModuleCaches();
-    PinContentIconClearCache();
-    ColorIconClearCache();
+
     // Stop pill animation thread first (must happen before DComp release).
     HANDLE pillThread = nullptr;
     {
@@ -78964,20 +79534,30 @@ void Wh_ModUninit()
     }
 
     // Stop the icon scale-pop animation thread. It never messages a window
-    // (see IconPopAnimThread), so the join is short.
-    if (g_iconPopThread)
+    // (see IconPopAnimThread), so the join is short. Its creation checks
+    // HookUnloading under the same lock, so none starts after this.
+    HANDLE iconPopThread = nullptr;
     {
-        g_iconPopThreadStop.store(true, std::memory_order_release);
-        if (g_iconPopWakeEvent) SetEvent(g_iconPopWakeEvent); // idle wait is INFINITE
-        WaitForSingleObject(g_iconPopThread, INFINITE);
-        CloseHandle(g_iconPopThread);
-        g_iconPopThread = nullptr;
+        std::lock_guard<std::mutex> lk(g_iconPopThreadStartMutex);
+        iconPopThread = std::exchange(g_iconPopThread, nullptr);
+        if (iconPopThread) {
+            g_iconPopThreadStop.store(true, std::memory_order_release);
+            if (g_iconPopWakeEvent) SetEvent(g_iconPopWakeEvent); // idle wait is INFINITE
+        }
+    }
+    if (iconPopThread) {
+        WaitForSingleObject(iconPopThread, INFINITE);
+        CloseHandle(iconPopThread);
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_iconPopThreadStartMutex);
         g_iconPopThreadStop.store(false, std::memory_order_release);
+        if (g_iconPopWakeEvent) {
+            CloseHandle(g_iconPopWakeEvent);
+            g_iconPopWakeEvent = nullptr;
+        }
     }
-    if (g_iconPopWakeEvent) {
-        CloseHandle(g_iconPopWakeEvent);
-        g_iconPopWakeEvent = nullptr;
-    }
+
 
     // Wait for any in-flight glyph background build/drive-arrival threads
     // (GlyphBuildMapThreadProc, GlyphRefreshDriveArrivalThreadProc) to finish
@@ -79009,41 +79589,12 @@ void Wh_ModUninit()
     MicaRevertAll();
     EnumWindows(AeroWizardCaptionRevertEnum, 0);
 
-    // Release context menu D2D hover resources
-
     // Glyph Icons cleanup
     g_iconPopDCHandoffPendingFor.store(0, std::memory_order_release);
     g_iconPopDCClearFor.store(0, std::memory_order_release);
     g_iconPopDCClearPending.store(0, std::memory_order_release);
     g_iconPopHandoffEnd.store(0.0, std::memory_order_release);
     EnumWindows(NavMetricsRestoreEnumProc, 0);
-    TravelBandFontCachesClear();
-    PinFontCacheClear();
-    {
-        std::lock_guard<std::mutex> lk(g_glyphTreeMutex);
-        for (HWND h : g_glyphTrackedTrees)
-            if (IsWindow(h)) InvalidateRect(h, nullptr, TRUE);
-        g_glyphTrackedTrees.clear();
-    }
-    {
-        std::lock_guard<std::mutex> lk(g_glyphMapMutex);
-        g_glyphIndexMap.clear();
-        g_glyphFilledMap.clear();
-        g_glyphKnownFolderNames.clear();
-        g_glyphPhoneNames.clear();
-        g_glyphProgFilesNames.clear();
-    }
-    {
-        std::lock_guard<std::mutex> lk(g_svgGeomCacheMutex);
-        g_homeDoorMaskOuterGeometry.Reset();
-        g_svgGeomCache.clear();
-    }
-    g_winverLogoGeom.Reset();
-    GlyphDWriteCacheClear();
-    {
-        std::lock_guard<std::mutex> lock(g_glyphActiveItemMutex);
-        g_glyphActiveItem.clear();
-    }
 
 
     // Unhook per-thread WH_CBT hooks (context menus / checkbox animation)
@@ -79076,6 +79627,59 @@ void Wh_ModUninit()
     // #32768 popups are gone by the time the user disables the mod.
     EnumWindows(MenuRemoveSubclassEnum, 0);
     EnumWindows(TooltipAcrylicEnum, TRUE);
+
+    // Every hook and subclass proc has left; nothing reads the state below.
+    HookRefWait();
+
+    ExplorerSysLinkFreeDetachedState();
+    if (g_winbrandModule) {
+        FreeLibrary(g_winbrandModule);
+        g_winbrandModule = nullptr;
+    }
+    LvCacheDestroy();
+    MenuCommandIconRestoreBitmaps(nullptr, 0);
+    EditSpinBuddyCacheClear();
+    LazyFeatureReleaseModules();
+    GdipFills::Clear();
+    MenuReleaseImmersiveHookModules();
+    g_winUiTabFontCache.Clear();
+    g_groupHeaderFontCache.Clear();
+    WinUiTextDWriteCacheClear();
+    AcquireSRWLockExclusive(&g_dragDropThemesLock);
+    g_dragDropThemes.clear();
+    ReleaseSRWLockExclusive(&g_dragDropThemesLock);
+    ShellIconClearCache();
+    ShellIconClearModuleCaches();
+    PinContentIconClearCache();
+    ColorIconClearCache();
+    TravelBandFontCachesClear();
+    PinFontCacheClear();
+    {
+        std::lock_guard<std::mutex> lk(g_glyphTreeMutex);
+        for (HWND h : g_glyphTrackedTrees)
+            if (IsWindow(h)) InvalidateRect(h, nullptr, TRUE);
+        g_glyphTrackedTrees.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_glyphMapMutex);
+        g_glyphIndexMap.clear();
+        g_glyphFilledMap.clear();
+        g_glyphKnownFolderNames.clear();
+        g_glyphPhoneNames.clear();
+        g_glyphProgFilesNames.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_svgGeomCacheMutex);
+        g_homeDoorMaskOuterGeometry.Reset();
+        g_svgGeomCache.clear();
+    }
+    g_winverLogoGeom.Reset();
+    GlyphDWriteCacheClear();
+    ReleaseGlobalComObjects();
+    {
+        std::lock_guard<std::mutex> lock(g_glyphActiveItemMutex);
+        g_glyphActiveItem.clear();
+    }
 
     // The brushes GetSysColorBrush_hook handed out, now that no subclass
     // or hook can hand them out again.
@@ -79115,7 +79719,7 @@ void Wh_ModUninit()
     g_checkStrokeStyle.Reset();
 
     StaticBrushCacheClear();
-    // The dialog/font class brushes were restored in Wh_ModBeforeUninit.
+    // The dialog/font class brushes were restored above.
     if (g_elevatedPaneDarkBrush) {
         DeleteObject(g_elevatedPaneDarkBrush);
         g_elevatedPaneDarkBrush = nullptr;
@@ -79195,10 +79799,6 @@ static BOOL CALLBACK NavMetricsRestoreEnumProc(HWND hwnd, LPARAM)
 
 BOOL Wh_ModSettingsChanged(BOOL* bReload)
 {
-    if (g_win32kLockedDown) {
-        *bReload = FALSE;
-        return TRUE;
-    }
     const bool wasDarkModeActive =
         g_darkModeActive.load(std::memory_order_acquire);
     const bool tooltipTextWasEnabled = TooltipTextIsEnabled();
@@ -79576,8 +80176,6 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload)
 
 void Wh_ModAfterInit()
 {
-    if (g_win32kLockedDown)
-        return;
     // Hooks set during Wh_ModInit are applied by now.
     if (g_desktopDrawShadowTextExOrig)
         g_desktopShadowLive.store(true, std::memory_order_release);
