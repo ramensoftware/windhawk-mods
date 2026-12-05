@@ -9223,6 +9223,33 @@
         "version": "1.0.3"
       }
     },
+    "fences-smooth-page-swipe": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1796464983000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1796464983000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "Helgi",
+        "compilerOptions": "-ldwmapi",
+        "description": "Makes Stardock Fences 7 desktop page swipes smooth: frames timed to the monitor refresh, fences glide instead of repainting every step",
+        "github": "https://github.com/Veskomenas",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Fences Smooth Page Swipe",
+        "version": "1.0"
+      }
+    },
     "file-explorer-content-animation": {
       "details": {
         "defaultSorting": 281187,
@@ -15994,7 +16021,7 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796335494000,
+        "updated": 1796464972000,
         "users": 34
       },
       "metadata": {
@@ -16002,7 +16029,7 @@
           "x86-64"
         ],
         "author": "DoubleCrunch",
-        "compilerOptions": "-ladvapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -luuid",
+        "compilerOptions": "-ladvapi32 -lcomctl32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -luuid",
         "description": "Adds a display dimming slider and an on/off button below the volume slider.",
         "github": "https://github.com/Double-Crunch",
         "include": [
@@ -16011,7 +16038,7 @@
         ],
         "license": "MIT",
         "name": "Extra Dim in Quick Settings",
-        "version": "1.4"
+        "version": "1.5"
       }
     },
     "quick-settings-media-progress-bar": {
@@ -18851,7 +18878,7 @@
         "ratingUsers": 20,
         "reviews": 0,
         "trendingSorting": 1.0183225344460027,
-        "updated": 1795669424000,
+        "updated": 1796464978000,
         "users": 276
       },
       "metadata": {
@@ -18869,7 +18896,7 @@
         ],
         "license": "Apache-2.0",
         "name": "Task Manager Pause Button",
-        "version": "1.1.1"
+        "version": "1.1.2"
       }
     },
     "task-manager-tail": {
@@ -24191,7 +24218,7 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795755810000,
+        "updated": 1796464988000,
         "users": 61
       },
       "metadata": {
@@ -24204,7 +24231,7 @@
           "explorer.exe"
         ],
         "name": "Wheel Context Menu",
-        "version": "0.1"
+        "version": "0.2"
       }
     },
     "widget-board-size-position": {

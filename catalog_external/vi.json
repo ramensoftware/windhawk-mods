@@ -854,37 +854,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2fd5e45b708558da3c131c8de2d123c367720241/mods/fast-wallpaper-switcher.wh.cpp"
       }
     },
-    "fences-smooth-page-swipe": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796387931861,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796387931861,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "amd64"
-        ],
-        "author": "Helgi",
-        "compilerOptions": "-ldwmapi",
-        "description": "Makes Stardock Fences 7 desktop page swipes smooth: frames timed to the monitor refresh, fences glide instead of repainting every step",
-        "github": "https://github.com/Veskomenas",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Fences Smooth Page Swipe",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8315",
-      "source": {
-        "sha256": "175b17641e7bee1e8aa9c4cc2671b05d1147ff60c3e9094d5136c5b4100ac062",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ae2ae04fae8d6f76b2fba5991c3f0e2e9692c80f/mods/fences-smooth-page-swipe.wh.cpp"
-      }
-    },
     "file-dialog-explorer-folders": {
       "details": {
         "defaultSorting": 50,

@@ -2,12 +2,118 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-05T09:01:09.000Z</updated>
+    <updated>2026-12-05T10:03:08.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Wheel Context Menu 0.2]]></title>
+        <id>https://windhawk.net/mods/wheel-context-menu#a22a9af5c28cc19a2e4ea7a9094ee87abb7aa2be</id>
+        <link href="https://windhawk.net/mods/wheel-context-menu"/>
+        <updated>2026-12-05T10:03:08.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Menu icons, shown beside each item (can be turned off)</li>
+<li>Text size setting; the rest of the menu scales with it</li>
+<li>Item spacing now sets the row height in the list shapes</li>
+<li>Straight (list) menus stay on screen at the top and bottom edges</li>
+<li>Click on empty space set to &quot;Go back&quot; now closes the menu when there is nothing to go back to</li>
+<li>Readme: how to enable the classic context menu after the November 2026 update (two registry keys, or the Classic context menu on Windows 11 mod). The mod logs a note at startup when the keys are missing.</li>
+<li>Polish from the 0.1 review</li>
+</ul>
+]]></content>
+        <author>
+            <name>Johhannas Reyn</name>
+            <uri>https://github.com/JohhannasReyn</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Fences Smooth Page Swipe 1.0]]></title>
+        <id>https://windhawk.net/mods/fences-smooth-page-swipe#b80b147fdad74bcd7046522d0eb6e4cb0b518226</id>
+        <link href="https://windhawk.net/mods/fences-smooth-page-swipe"/>
+        <updated>2026-12-05T10:03:03.000Z</updated>
+        <content type="html"><![CDATA[<h1>Fences Smooth Page Swipe</h1>
+<p>Makes desktop page swipes in
+<a href="https://www.stardock.com/products/fences/">Stardock Fences 7</a> smooth,
+especially on high refresh rate monitors.</p>
+<p>Fences draws the swipe animation with GDI on the CPU, and a few details of how
+it does that make it stutter:</p>
+<ul>
+<li><strong>Dragging:</strong> on every frame Fences moves each fence window, makes it repaint
+right away and waits for it (about 13 ms per fence). With a few fences on the
+page, dragging runs at about 15 fps.</li>
+<li><strong>Slide after letting go:</strong> a separate thread animates the slide, but every
+step still repaints every fence, so the fences fall behind the sliding page.</li>
+<li><strong>Timing:</strong> the animation uses a 10 ms timer that is not in step with the
+monitor, so frames stay on screen for uneven times.</li>
+<li><strong>Frame clear:</strong> every frame copies the background pixel by pixel in a slow
+loop.</li>
+</ul>
+<p>What the mod changes:</p>
+<ul>
+<li>While the page moves, fences change position without repainting (their
+content stays the same) and repaint once when the page stops.</li>
+<li>Animation frames are timed to the monitor refresh. When frames are fast
+enough, the slide runs one step per refresh and still takes as long as it
+does without the mod (on a high refresh rate monitor that means more,
+smaller steps).</li>
+<li>Mouse moves are ignored while the page slides, so a flick does not hold up
+the fences.</li>
+<li>The frame clear is a single memory copy.</li>
+</ul>
+<p>On a 165 Hz monitor a drag frame went from about 60 ms to about 7 ms, and the
+slide runs at the full refresh rate.</p>
+<h2>Compatibility</h2>
+<ul>
+<li>Made for and tested with Fences 7.0.0.9 on Windows 11 (64-bit).</li>
+<li>The mod finds the code it changes with byte patterns and checks it before
+changing anything. If a Fences update changes that code, the affected part of
+the mod turns itself off and Fences works as it does without the mod. The
+mod's log shows what was found.</li>
+<li>With monitors of different refresh rates, the animation is timed to the main
+display.</li>
+<li>Fences 5 and 6 are not supported.</li>
+</ul>
+<p>This mod is not affiliated with Stardock.</p>
+]]></content>
+        <author>
+            <name>Helgi</name>
+            <uri>https://github.com/Veskomenas</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Task Manager Pause Button 1.1.2]]></title>
+        <id>https://windhawk.net/mods/task-manager-pause-button#8f32fc98d99247fb00ae1af8dd6624fcaa35410f</id>
+        <link href="https://windhawk.net/mods/task-manager-pause-button"/>
+        <updated>2026-12-05T10:02:58.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed a compatibility issue where the Pause button did not appear on Windows 11 23H2 when the direct refresh symbol was unavailable.</li>
+<li>Added an automatic fallback to the Ctrl-key refresh hold used in v1.1.0 when the direct refresh hook cannot be installed. Compatible Windows builds still use direct refresh control.</li>
+<li>Added logs showing which pause method is used and documented the limitations of the fallback.</li>
+</ul>
+<p>Thanks to @VelixVowlance for reporting the issue and testing v1.1.0 on Windows 11 23H2. See <a href="https://github.com/luizbizzio/task-manager-pause-button/issues/2">issue #2</a>.</p>
+]]></content>
+        <author>
+            <name>Luiz Bizzio</name>
+            <uri>https://github.com/luizbizzio</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Extra Dim in Quick Settings 1.5]]></title>
+        <id>https://windhawk.net/mods/quick-settings-extra-dim#aedbec24016e3fa9461bc19edc87943cb56e0346</id>
+        <link href="https://windhawk.net/mods/quick-settings-extra-dim"/>
+        <updated>2026-12-05T10:02:52.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Hover over the slider scroll up to increase dimming or down to decrease it</li>
+<li>Added option to Hover over the network icon on the primary taskbar and scroll up to increase dimming or down to decrease it</li>
+</ul>
+]]></content>
+        <author>
+            <name>DoubleCrunch</name>
+            <uri>https://github.com/Double-Crunch</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Notepad Pro 1.3.0]]></title>
         <id>https://windhawk.net/mods/notepad-pro#6c630e27b2d16b2c7e77e7753ecd30d129228461</id>
@@ -617,225 +723,6 @@ sus coordenadas para detener todas las consultas posteriores.</p>
         <author>
             <name>crazyboyybs</name>
             <uri>https://github.com/crazyboyybs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7 Default Programs Restorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/win7-default-programs-applet-restorer#b90481ff0bdfc3e5637bb9541a1904305458e971</id>
-        <link href="https://windhawk.net/mods/win7-default-programs-applet-restorer"/>
-        <updated>2026-12-04T06:03:34.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows 7 Default Programs Restorer</h1>
-<h2>About</h2>
-<p>This mod restores the classic <strong>Default Programs</strong> pages of Control Panel: <em>Set your default programs</em>,
-<em>Associate a file type or protocol with a program</em>, and <em>Set program access and computer defaults</em>.
-The pages use Microsoft's original Windows 10 1607 <code>sud.dll</code>, not a recreation.</p>
-<p>No system file is replaced or modified. Disabling this mod restores the Windows page, but does not undo
-association changes made while it was enabled. See <em>Notes and limitations</em> below.</p>
-<p><strong>Windows 11 23H2 and later:</strong> If opening Default Programs redirects to Settings, install and enable
-<a href="https://windhawk.net/mods/control-panel-revival">Control Panel Revival</a> to unblock the Control Panel page.</p>
-<h2>Screenshots</h2>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/default1.PNG" alt="Default Programs page"></p>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/default2.PNG" alt="Set your default programs page"></p>
-<h2>What is downloaded, from where, and when</h2>
-<p>This mod contains no Microsoft binaries. It downloads files from Microsoft's public symbol server
-(<code>https://msdl.microsoft.com/download/symbols/</code>) and keeps them in the mod's storage folder.</p>
-<table>
-<thead>
-<tr>
-<th>File</th>
-<th>Version</th>
-<th>Used for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>sud.dll</code></td>
-<td>10.0.14393.726 (Windows 10 1607, KB3216755)</td>
-<td>The classic pages</td>
-</tr>
-<tr>
-<td><code>dui70.dll</code></td>
-<td>10.0.15063.1155 (Windows 10 1703)</td>
-<td>The DirectUI engine for the pages</td>
-</tr>
-<tr>
-<td><code>ComputerDefaults.exe</code></td>
-<td>Windows 10 1607</td>
-<td>The classic program access and computer defaults link</td>
-</tr>
-</tbody>
-</table>
-<p>Every file is pinned: the mod accepts a file only if its exact size and SHA-256 match the values built into the
-mod (and its PE header matches the key on the server). This applies to the downloaded files, to the files already
-in the <code>dl</code> folder and to a file placed there by hand, so a file that did not come from Microsoft is never processed
-or loaded. <code>ComputerDefaults.exe</code> is checked in the same way, and again right before it is launched. If the
-executable is unavailable or does not match, the original link is used instead.</p>
-<p><strong>When the downloads happen.</strong> The setup and symbol resolution run on a background thread after the mod loads (every <code>explorer.exe</code>
-start) and every time the mod's settings change. A file is requested only if it is missing from <code>dl</code> or does not
-match; up to 3 attempts are made per file. With <em>Keep downloaded files when the mod is disabled</em> turned off, <code>dl</code> is
-deleted whenever the mod is unloaded, so the files are downloaded again after every disable, update or reload.
-<strong>No setting turns the downloads off.</strong> The only alternative is to put the exact files in <code>dl</code> by hand. The mod itself makes only the
-three requests to <code>msdl.microsoft.com</code> listed above; nothing user-specific is sent.</p>
-<p>From the DLLs this mod generates private copies in its <code>bin</code> folder. English, Italian, German, Spanish, French, Brazilian Portuguese and Russian page strings are
-embedded because the symbol server does not provide the <code>.mui</code> files. In automatic language mode the mod also
-reads compatible localized strings from the system MUI files when available, falling back to the embedded strings.
-The original downloads are kept in <code>dl</code>;
-they can be reused offline. If a required DLL cannot be downloaded, a matching file can be placed in <code>dl</code>
-manually. Without the required files the Windows page stays in place; connect to the internet and restart
-<code>explorer.exe</code> or toggle the mod.</p>
-<h2>How it works</h2>
-<ul>
-<li><strong>The page.</strong> The first default-programs link uses the Windows 7-style icon embedded in this mod. This mod redirects the relevant Control Panel page definition to a private copy of <code>sud.dll</code>
-and creates the page's original UI from it. It does not replace the system copy.</li>
-<li><strong>Compatibility.</strong> This mod applies hooks for changes in newer Windows components. On Windows 10 builds
-19041–19045 it also patches two interface IDs and three vtable offsets in the private page, based on the
-WinClassic 1607 fix. The hooks require symbols for Windows components and the private page. Windhawk may
-download matching symbols when they are not cached; an internet connection may be needed after installation
-or a Windows update. If symbols are unavailable, some compatibility fixes may not work.</li>
-<li><strong>Program access and computer defaults.</strong> When available, the verified 1607 executable is used for this link in every display language. Its separate dialog may remain in English because its matching language resources are not included.</li>
-<li><strong>Associations.</strong> When you save an association, the mod computes the Windows association hash and directly
-replaces the current user's <code>UserChoice</code> key with the selected ProgID and hash. The old key is deleted first;
-this is a persistent registry change and is not undone when the mod is disabled. If a later step fails, the
-previous choice can be lost or the new key can be incomplete. Windows does not support this registry method,
-and Windows protections or updates can prevent it from working. Check the effective default after saving.
-The same direct write applies to URL protocols (for example <code>http</code> and <code>https</code> when a browser is set as
-default), both with <strong>Save</strong> in <em>Set associations for a program</em> and with <em>Set this program as default</em>.
-The page reports success when the values were written; it does not verify that Windows applies the new default.</li>
-<li><strong>Scope.</strong> This mod runs in <code>explorer.exe</code>.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Page language</strong>: <em>Automatic</em> follows the Windows display language for English, Italian, German, Spanish, French, Brazilian Portuguese and Russian. For other languages, it uses compatible system strings when available and English otherwise. Restart <code>explorer.exe</code> if the page has already been used in this session.</li>
-<li><strong>Hide system UWP apps</strong>, <strong>Hide all Store/UWP apps</strong>, <strong>Additional apps to hide</strong>, <strong>Icon overrides</strong>:
-These settings customize the applications and icons in the default programs list.</li>
-<li><strong>Keep downloaded files when the mod is disabled</strong>: This setting is on by default, allowing the files to be
-reused without downloading them again.</li>
-<li><strong>Enable debug logging</strong>: This setting records additional information for troubleshooting.</li>
-</ul>
-<h2>Notes and limitations</h2>
-<ul>
-<li><strong>Changing associations.</strong> Windows may reject or reset changes, especially protected associations on systems
-with UserChoice Protection Driver (UCPD). This mod does not disable the driver or delegate writes to another
-process. Partial failures can leave some defaults changed and others unchanged, or leave an incomplete choice.
-A reported success does not guarantee that the effective default changed. Check the actual defaults after
-saving and after restarting Windows. To restore a choice, use Windows Settings.
-The direct-write implementation has not been validated on every supported Windows version.</li>
-<li><strong>Opening the page on Windows 11 23H2 and later.</strong> If Windows redirects Default Programs to Settings,
-install and enable <a href="https://windhawk.net/mods/control-panel-revival">Control Panel Revival</a> to stop that
-redirect, then open Default Programs again. This dependency is not installed or checked automatically.</li>
-<li>File types or protocols whose registered program cannot be resolved may not be changed.</li>
-<li>If the generated DirectUI page cannot load, this mod may use an unmodified private copy instead. Its page
-strings may be missing or different. The log records the loading steps.</li>
-<li>This mod uses older pages with newer Windows components. Some features may not work or may stop working after
-a Windows update. The page and program access link have been tested on Windows 10 21H2 and Windows 11 24H2.</li>
-<li>Windows 10 1607 or later, or Windows 11; 64-bit (x64) only. A recent Windhawk version is required. DirectUI
-control accessibility names are in English. Private copies remain loaded until <code>explorer.exe</code> restarts.</li>
-</ul>
-<h2>Credits</h2>
-<ul>
-<li><strong>repensky</strong> for the work on restoring the classic Default Programs pages.</li>
-<li><strong>AdministratoX</strong> (AdmXP8) for suggesting the 1607 <code>sud.dll</code> with the Windows 10 1703 DirectUI and for
-the technique of using older Control Panel pages from Microsoft's symbol server.</li>
-<li><strong>RandomGuy5747</strong> for the WinClassic restoration work, the 19041–19045 compatibility patches, the German translation and the Windows 7-style icon.</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Better Volume Mixer 1.6.8]]></title>
-        <id>https://windhawk.net/mods/better-volume-mixer#789a27dc227260fe0100424e0403fe484b1122b9</id>
-        <link href="https://windhawk.net/mods/better-volume-mixer"/>
-        <updated>2026-12-04T00:04:32.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed the mixer sometimes closing as soon as it opens over fullscreen apps. Thanks to <a href="https://github.com/AliAl-ojeely">AliAl-ojeely</a>!</li>
-<li>Added a &quot;Close on outside click&quot; option, on by default, which closes the mixer when you click outside it, even if it never got focus</li>
-<li>Added a &quot;Close on app switch&quot; option, off by default, which closes the mixer when another window comes to the front, such as with Alt+Tab or Start</li>
-<li>&quot;Close when focus is lost&quot; is now off by default for new installs. If the mixer closes right away over fullscreen apps, turn it off and use the options above instead.</li>
-</ul>
-]]></content>
-        <author>
-            <name>0Allu</name>
-            <uri>https://github.com/0Allu</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Mac Island & Dock 3.4.1]]></title>
-        <id>https://windhawk.net/mods/mac-island-dock#1dac2e4abaef5c6d8efa0ed0ae047b5d9d55817f</id>
-        <link href="https://windhawk.net/mods/mac-island-dock"/>
-        <updated>2026-12-04T00:04:26.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>New</strong></p>
-<ul>
-<li>AI usage: choose which of Claude Code's and Codex's limits the pill shows (<code>islandAiPillLimit</code>, <code>kChoiceAiPillLimit</code>: the closest to its limit as before, the 5-hour session, the week or both) and what each shows (<code>islandAiPillShows</code>, <code>kChoiceAiPillShows</code>: the use and the time left as before, the use only or the time left only), per profile, under AI usage in the Apps and tools tab and dimmed without it. <code>AiPillLimit</code> picks the limit and <code>AiPillLimitValue</code> writes it; the custom JSON files' services follow &quot;what each shows&quot; too, and the numbers read from Claude's and Codex's files (window lengths, reset times) are kept in range before they become whole numbers. With both, each agent shows two texts side by side, &quot;5h 66% · 3h01&quot; and &quot;| W 40% · 5d 2h&quot; (<code>AiPillValue</code>, <code>AiPillWeekValue</code>: the session's length in hours, the week's initial in the island's language), each in its own limit's color (<code>kAiWeekAction</code> marks the week's text for Render); <code>addSideText</code> places the second a space after the first (<code>afterText</code>).</li>
-<li>Faísca on the hidden island: &quot;Her height on the hidden island&quot; (<code>islandPetLineShift</code>, slider <code>kSliderPetLineShift</code>, -10 to 30 px at 100%, 0 as before, per profile, under &quot;Room on her small pill&quot; and dimmed unless she's on the line) moves her away from the screen's edge, so she and her glow fit on the screen (Discord request). <code>LinePetPlace</code> moves her center in <code>DrawLinePet</code>: down from the top, up from the bottom, sideways on an upright island, kept inside the island's window.</li>
-</ul>
-<p><strong>Improvements</strong></p>
-<ul>
-<li>Lighter to install and update: a review of the whole file took out about 7,300 lines and most of the templates the compiler instantiated many times. The option table <code>kPrefFields</code> (field, default, range) now drives <code>GetIslandPref</code>, both Set paths and the loading of the settings, and only options with side effects keep a case of their own; the sliders go through <code>kLookNumbers</code> / <code>SetLookNumber</code> and <code>kPrefSliders</code>; what each dimmed option needs is one table (<code>kOptionNeeds</code>) instead of three switches. Repeated code became shared helpers (<code>JoinThread</code> for 35 thread stops, <code>StartOwningThread</code> / <code>DropFinishedThreads</code>, <code>RunOnMain</code>, <code>SetHover</code>, <code>StartDialogThread</code>, <code>ShowFileDialog</code>, <code>DrawAlignedText</code>, <code>DrawInsetEdge</code>, <code>EncodeUtf8</code>, <code>ProcessImagePath</code>, <code>IsTaskbarWindow</code>), <code>ForEachIsland</code>, <code>AnyIslandLook</code> and <code>Safely</code> call a non-template core, the dock's 40 globals are one <code>DockState g_dock</code>, and 11 of the 14 <code>std::stable_sort</code> calls became <code>std::sort</code> with a tiebreak or an in-place insert. No behavior changes come from these.</li>
-<li>Less work each frame: text layouts, solid brushes and clip shapes are kept between frames instead of made in each one (<code>CachedLayout</code> in the island's Render and banners, the panels' and the island's canvas brushes, the cover's clip, the notification card's wrapped text, the usage, timer and tasks panels' texts), a scroll area's layer is Direct2D's own (<code>PushLayer</code> with no layer object), typing an event's title no longer lays the calendar out again, and the volume, the window in front and the notification center's apps are read once for all the islands instead of once for each.</li>
-<li>The calendar shows all of your own events of a day, the list scrolling (4 before, so a 5th could neither be seen nor edited while its reminder still rang); online agendas keep 4 with &quot;+N more&quot;.</li>
-<li>What's new keeps this version and the one before; each earlier version is a button that opens its notes on the mod's site (<code>NoteLink</code>, https://island.caliberda.com.br/#news/&lt;version&gt;), which keeps every version's notes.</li>
-<li>A middle click on the bell turns Do not disturb on or off on every island at once (<code>ToggleIslandQuiet</code>, as the control center and the notification center now do too).</li>
-<li>The bubble of a dimmed choice names the option (&quot;To use “The bar's inner corners”, change:&quot;) instead of &quot;this&quot;: <code>DrawNeeds</code> takes a choice's name from <code>kChoiceTexts</code>, and a choice with no name there (the weather icons) keeps its own.</li>
-<li>On Windows' new taskbar (no <code>TaskbarFrame</code>), where the dock can't load yet, the island says so once per taskbar.dll version with the dock chosen, instead of the dock just not showing up (#7792): explorer notes it (<code>NoteDockFrame</code>, the storage's <code>taskbarNoFrame</code>) and the island shows a notice that stays until a button (<code>DockFrameNoticeDue</code>, <code>TaskbarNotice</code>, shared with the missing-symbols notice); the taskbar stays as Windows draws it.</li>
-<li>Closing the settings window while typing a profile's or Faísca's name keeps the name, as a click elsewhere did.</li>
-<li>&quot;One icon per app&quot; changed on a monitor with its own profile stays on that monitor instead of going back to the main island's value, and that monitor's icons regroup as soon as its profile changes (<code>ReloadLook</code>).</li>
-<li>The settings' About tab and the README ask for bug reports only: the GitHub row is &quot;Report a bug&quot; and opens an issue already labeled <code>mod-bug</code>, and the README says new versions bring bug fixes only. The README keeps only 3.4.1's What's new (3.4's stays in the island's What's new tab and on the site).</li>
-</ul>
-<p><strong>Fixes</strong></p>
-<ul>
-<li>What's playing shows the icon and the volume slider of apps that give Windows an ID of their own, like Eclipse or Telegram (#7959): the window and its program are found by the ID the taskbar gives the window (<code>ResolvedAppId</code> through the shell's resolver, in <code>FindAppIdWindow</code> and <code>FindAppIdProgramProc</code>), with the mixer's playing app as a fallback. The threads that wait without handling messages (the big icons', the thumbnails') don't use the shell's resolver (<code>t_noAppResolver</code>), so explorer can't hang on them while an app opens.</li>
-<li>An app's number on the island no longer counts the notifications you already cleared or dismissed on the island (#7910): Windows only lets the island remove a notification with a tag and a group, so the untagged ones stayed in Windows' center and were still counted; <code>CountsInCenter</code> now skips the same ones the list skips: <code>CenterShownFilter</code> (arrived up to <code>m_clearedUntil</code>, or in <code>m_dismissed</code>), and, read one by one as <code>Load</code> does, the ones with no title and no text or dismissed by their text (<code>DismissKey</code>).</li>
-<li>Explorer no longer crashes when the virtual desktop changes less than a second after the taskbar's scale did (shown or hidden over a monitor with another scaling) (#8087, the reporter's crash dump: <code>TaskbarFrame::SetSuppressAnimations</code> writes through the repeater's Animator with no null check): on <code>WM_DPICHANGED</code> the mod no longer takes the Animator out (<code>RepeaterAnimatorProperty</code> and the <code>WM_WINDOWPOSCHANGING</code> check that put it back before an edge change are gone), only the buttons' implicit animations pause as before.</li>
-<li>&quot;Windows taskbar, only the apps&quot; hides the taskbar's tray (clock, tray icons, Show Desktop) only with the island on (#8052); the transparent taskbar keeps hiding it.</li>
-<li>Tray icons on the island (#8103): a click no longer moves the app's own window under the pill (<code>OnTrayAppWindow</code> skips windows with a minimize or maximize box), and in the grid or the list with names an app asking where its icon is (<code>Shell_NotifyIconGetRect</code>) gets the open list's cell (<code>TrayListPanel::CellOnScreen</code>, with the panel's content offset and scroll, in <code>PublishTrayPlaces</code>, published again in <code>ClickTrayIcon</code> before the click is passed on), so its menu opens downward.</li>
-<li>Two tray icons of one program with the same ID, like two AutoHotkey scripts, are no longer one icon on the island (#8250): the key was the program and the ID, so the second one's menu and click went to the first and the hover lit both. <code>UniqueTrayIconKey</code> adds the icon's own window title when another window's icon has that key (the window's number when the title doesn't tell them apart), read with <code>InternalGetWindowText</code> (no message to the other app); the first keeps the plain key, so saved pins don't change.</li>
-<li>Notifications whose texts come in a CDATA section (Unigram's) no longer show <code>&lt;![CDATA[</code> (<code>DecodeXml</code> takes a CDATA section's text as it is), and clicking a notification of an app that isn't in the Start menu opens the island's list instead of Windows' &quot;can't find shell:AppsFolder...&quot; error (<code>OpenNotification</code> looks the ID up with <code>SHCreateItemInKnownFolder</code> first, and so does <code>OpenApp</code>, used by an app's icon on the pill when the app has no window; both Discord reports).</li>
-<li>&quot;The bar's inner corners&quot; is dimmed, with the reason and a button to change it, while the Liquid Glass shows or the bar is always see-through (not only on the desktop), since neither draws them (<code>ChoiceDisabled</code>, Discord report).</li>
-<li>A full review of the mod fixed small problems in alarms, song lyrics, the weather, updates, online calendars, notes and folders on two monitors, backups and the dock, plus the two freezes and the crash: each is one of the items from here down.</li>
-<li>The island no longer freezes when a network folder stops answering while the folders panel watches it: the watching thread owns its <code>FolderWatch</code> and closing the panel waits at most about 2 s instead of forever.</li>
-<li>The island no longer freezes while an app hands over a very large copy (many cells in Excel, a slow Remote Desktop copy) with the clipboard item on: the copied text or file name is read on a short thread (<code>ClipboardRead</code>, <code>WM_APP_CLIPBOARD_READ</code>).</li>
-<li>A rare crash: dropping files on the folders panel when Windows asks whether to replace them, with the island remade meanwhile, left the drop running on a closed panel; it now holds its own reference and stops if the panel is gone.</li>
-<li>Calendar: after midnight with &quot;hide past events&quot; on, a click where an event's &quot;x&quot; was could delete an event no longer shown; the day is drawn from the same rows that take the clicks.</li>
-<li>Dock: turning off &quot;Dots under open apps&quot; works again (since 2.0.6 the dots came back on every frame), and the transparent taskbar has none.</li>
-<li>Dock: an app's icon that was missing when explorer first asked is asked for again (<code>AppIconForIsland</code> kept the miss until explorer restarted), and a failed icon thread no longer leaks its two events.</li>
-<li>Alarms: they no longer go quiet after the clock goes back more than 90 minutes (a time zone change while traveling west); two alarms at the same time, one on and one off, no longer keep the Alarms tab animating.</li>
-<li>Song lyrics: a lookup that failed for the network is tried again after 60 s like the others, and the open lyrics follow a font change at once.</li>
-<li>Weather: the big temperature and the middle texts follow a font change (or the Neon theme) at once. The JSON reader gives no NaN or infinity (<code>Json::Number</code>), and the forecast's whole numbers are kept in range (<code>Json::Int</code>).</li>
-<li>Updates: a winget check that takes over 2 minutes counts as a failure and is tried again soon, instead of saying everything is up to date for hours.</li>
-<li>Online calendars: an accent cut by a folded line reads right (lines are unfolded before the UTF-8 is decoded, local .ics files too), a series cut with &quot;this and following&quot; no longer repeats its last day, and BYMONTHDAY with BYDAY needs both (a Friday the 13th no longer shows on every 13th); closing the calendar during a stuck download no longer waits for it.</li>
-<li>Notes on two monitors: a note edited on one island no longer shows cut on the other (its line counts are measured again on load).</li>
-<li>Folders on two monitors: pinning a folder on one island and changing a favorite on another no longer loses the pin (<code>SavePins</code> merges into this panel's order); a thumbnail or icon that failed while a file was still being written is read again the next time the panel opens.</li>
-<li>Backups, logs and text exports are written to a .part file and then put in place, so a failed write no longer leaves a cut file over the old one.</li>
-<li>Text boxes: an emoji is erased and stepped over as one character, in the calendar's event and agenda fields too.</li>
-<li>Control center: Esc on a page the pill opened alone (Wi-Fi, Bluetooth, Project, Accessibility) goes back like the arrow, with the footer.</li>
-<li>The tray list kept open, closed with a left click, no longer opens again at the next change of any option.</li>
-<li>Two monitors: a tray app's small window opens under the island that was clicked; the Wi-Fi name and signal reach every island without location permission.</li>
-<li>Ctrl on the pill shakes the battery, the theme button and the pin with the other items; copying one file shows the &quot;Copied&quot; bubble with notification content hidden; CPU on the pill no longer measures every second while the network speed panel is open.</li>
-<li>Closing the island with several stuck network folders waits for all of them together, not one after another.</li>
-</ul>
-]]></content>
-        <author>
-            <name>caliberda</name>
-            <uri>https://github.com/cesarkali</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Hide Zoom Corner Annotate Button 1.0.0]]></title>
-        <id>https://windhawk.net/mods/hide-zoom-annotate-button#b1068269fc8f30d3f8f385c2d57c9bc2109f1f8f</id>
-        <link href="https://windhawk.net/mods/hide-zoom-annotate-button"/>
-        <updated>2026-12-03T23:02:14.000Z</updated>
-        <content type="html"><![CDATA[<h1>Hide Zoom Corner Annotate Button</h1>
-<p>Hides the extremely annoying Zoom annotate icon (<code>ZPAnnotateEntryPointClass</code>) that appears in the corner of your screen when you are screensharing.</p>
-<p><img src="https://i.imgur.com/2CLZXoy.png" alt="Zoom corner annotate button"></p>
-<p>You can always get the panel by just clicking on the toolbar icon if needed.</p>
-<p><em>Disclaimer: AI was used</em></p>
-]]></content>
-        <author>
-            <name>FearedFusionX</name>
-            <uri>https://github.com/FearedFusionX</uri>
         </author>
     </entry>
 </feed>

@@ -1,3 +1,11 @@
+## 1.1.2 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8f32fc98d99247fb00ae1af8dd6624fcaa35410f/mods/task-manager-pause-button.wh.cpp))
+
+- Fixed a compatibility issue where the Pause button did not appear on Windows 11 23H2 when the direct refresh symbol was unavailable.
+- Added an automatic fallback to the Ctrl-key refresh hold used in v1.1.0 when the direct refresh hook cannot be installed. Compatible Windows builds still use direct refresh control.
+- Added logs showing which pause method is used and documented the limitations of the fallback.
+
+Thanks to @VelixVowlance for reporting the issue and testing v1.1.0 on Windows 11 23H2. See [issue #2](https://github.com/luizbizzio/task-manager-pause-button/issues/2).
+
 ## 1.1.1 ([Nov 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7e4ed06f199782d1e3c512e259ba5866b8590fb6/mods/task-manager-pause-button.wh.cpp))
 
 - The previous version relied on Task Manager’s Ctrl-key pause, which only worked while the window had focus. Clicking the taskbar or choosing **Open file location** could make the process list start updating again while **Pause** was still active.
