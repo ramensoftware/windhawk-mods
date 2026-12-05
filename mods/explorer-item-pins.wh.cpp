@@ -7,7 +7,7 @@
 // @description:de-DE Heftet Dateien und Ordner im Datei-Explorer und in Dialogfeldern an
 // @description:pt-BR Fixa arquivos e pastas no Explorador de Arquivos e nas caixas de diálogo
 // @description:zh-CN 在文件资源管理器和对话框中固定文件和文件夹
-// @version         1.3.21
+// @version         1.3.22
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -19,7 +19,7 @@
 // @architecture    x86-64
 // @compilerOptions -lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ladvapi32 -ld2d1
 // ==/WindhawkMod==
-// Build: 61
+// Build: 62
 
 // ==WindhawkModReadme==
 /*
@@ -2872,6 +2872,18 @@ bool IsModuleCode(HMODULE module, const auto address) {
     return native;
 }
 
+[[maybe_unused]] SetGrouping FindShellFunctions(HMODULE shell, auto* classicMenu, auto* classicPresenter) {
+    SetGrouping setGrouping{};
+    const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[]{
+        {{L"public: virtual long __cdecl CDefView::SetGroupBy(struct _tagpropertykey const &,int)"}, &setGrouping},
+        {{L"private: void __cdecl CDefView::DoClassicMenu(struct IContextMenu *,struct HMENU__ *,struct tagPOINT const &,struct IShellItemArray *)"},
+         classicMenu, nullptr, true},
+        {{L"unsigned int __cdecl FileExplorerContextMenu::ShowOwnerDrawAppliedHMenu(struct HMENU__ *,struct HWND__ *,struct tagPOINT,bool,bool,enum CONTEXT_MENU_PRESENTER_FLAGS)"},
+         classicPresenter, nullptr, true},
+    };
+    return shell && WindhawkUtils::HookSymbols(shell, shell32DllHooks, std::size(shell32DllHooks)) ? setGrouping : nullptr;
+}
+
 [[maybe_unused]] PaintFolderImage FindFolderImagePaint(HMODULE frame) {
     PaintFolderImage paint = nullptr;
     const WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[]{
@@ -3913,17 +3925,9 @@ bool EnsureShellFeatures(bool initial) {
     using ModuleHandle = std::unique_ptr<std::remove_pointer_t<HMODULE>, decltype(&FreeLibrary)>;
     ModuleHandle storage(LoadLibraryExW(L"Windows.Storage.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), FreeLibrary);
     ModuleHandle shell(LoadLibraryExW(L"Shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), FreeLibrary);
-    SetGrouping setGrouping{};
     decltype(originalDoClassicMenu) classicMenu{};
     decltype(originalShowClassicMenu) classicPresenter{};
-    const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[]{
-        {{L"public: virtual long __cdecl CDefView::SetGroupBy(struct _tagpropertykey const &,int)"}, &setGrouping},
-        {{L"private: void __cdecl CDefView::DoClassicMenu(struct IContextMenu *,struct HMENU__ *,struct tagPOINT const &,struct IShellItemArray *)"},
-         &classicMenu, nullptr, true},
-        {{L"unsigned int __cdecl FileExplorerContextMenu::ShowOwnerDrawAppliedHMenu(struct HMENU__ *,struct HWND__ *,struct tagPOINT,bool,bool,enum CONTEXT_MENU_PRESENTER_FLAGS)"},
-         &classicPresenter, nullptr, true},
-    };
-    if (!shell || !WindhawkUtils::HookSymbols(shell.get(), shell32DllHooks, std::size(shell32DllHooks))) return false;
+    const auto setGrouping = FindShellFunctions(shell.get(), &classicMenu, &classicPresenter);
     const auto native = FindStorageFunctions(storage.get(), setGrouping, true);
     if (!native) {
         Wh_Log(L"Compatible sorting and grouping functions are unavailable");
