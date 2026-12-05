@@ -5,7 +5,6 @@
 // @version         1.4.0
 // @author          Dszae
 // @github          https://github.com/Dszae
-// @twitter         https://x.com/dszae18
 // @homepage        https://github.com/Dszae/AltTabs
 // @include         windhawk.exe
 // @compilerOptions -lole32 -loleaut32 -lshell32 -lgdi32 -ldwmapi
