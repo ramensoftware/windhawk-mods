@@ -36,7 +36,7 @@
 // @license         GPL-3.0-only
 // @include         LockApp.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lpowrprof
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lpowrprof -ldwrite -ld2d1
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -3145,10 +3145,7 @@ struct ModSettings {
 } g_settings;
 
 inline bool IsVerticalStyle(const std::wstring& style) {
-    return style == L"vertical" ||
-           style == L"verticalBahnschrift" ||
-           style == L"verticalSegoe" ||
-           style == L"verticalImpact";
+    return style == L"vertical";
 }
 
 inline bool IsAppleGlassStyle(const std::wstring& style) {
@@ -3228,8 +3225,6 @@ inline winrt::Windows::UI::Text::FontWeight ResolveFontWeight(
     return fallback;
 }
 
-// Loads every setting. Before the UI hook is installed this may run on any
-// thread; afterwards it must run on the lock screen UI thread.
 bool DetectSystemIs12Hour() {
     WCHAR fmt[64] = {0};
     if (GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SSHORTTIME, fmt, ARRAYSIZE(fmt)) > 0 ||
@@ -3249,6 +3244,8 @@ bool DetectSystemIs12Hour() {
     return false;
 }
 
+// Loads every setting. Before the UI hook is installed this may run on any
+// thread; afterwards it must run on the lock screen UI thread.
 void LoadSettings() {
     g_settings.clockStyle = ReadStringSetting(L"clockStyle", L"pixel");
     // Migrate legacy "aura" users seamlessly to Minimalist Sonoma ("macos")
@@ -3365,15 +3362,16 @@ void LoadSettings() {
     if (g_settings.pixel.backplateOpacity > 255) g_settings.pixel.backplateOpacity = 255;
 
     // 2. Vertical Stack settings group
-    if (!legacyVerticalVariant.empty()) {
+    std::wstring configuredVerticalVariant = ReadStringSetting(L"verticalSettings.variant", L"bahnschrift");
+    if (configuredVerticalVariant != L"bahnschrift" &&
+        configuredVerticalVariant != L"segoe" &&
+        configuredVerticalVariant != L"impact") {
+        configuredVerticalVariant = L"bahnschrift";
+    }
+    if (!legacyVerticalVariant.empty() && configuredVerticalVariant == L"bahnschrift") {
         g_settings.vertical.variant = legacyVerticalVariant;
     } else {
-        g_settings.vertical.variant = ReadStringSetting(L"verticalSettings.variant", L"bahnschrift");
-        if (g_settings.vertical.variant != L"bahnschrift" &&
-            g_settings.vertical.variant != L"segoe" &&
-            g_settings.vertical.variant != L"impact") {
-            g_settings.vertical.variant = L"bahnschrift";
-        }
+        g_settings.vertical.variant = configuredVerticalVariant;
     }
     g_settings.vertical.rowSpacing = Wh_GetIntSetting(L"verticalSettings.rowSpacing");
     if (g_settings.vertical.rowSpacing < -60) g_settings.vertical.rowSpacing = -60;
@@ -3494,6 +3492,7 @@ struct AppleDigitSlot {
 // DirectWrite Vector Glyph Context (shared by Minimalist Sonoma and Vertical Clocks Liquid Glass)
 struct DWriteFontContext {
     winrt::com_ptr<IDWriteFontFace> fontFace;
+    winrt::com_ptr<ID2D1Factory> d2dFactory;
     double emSize = 100.0;
     double designUnitsPerEm = 2048.0;
     double capHeightDip = 72.0;
@@ -3509,7 +3508,6 @@ struct DWriteFontContext {
 
 [[clang::no_destroy]] std::optional<DWriteFontContext> g_macosDWriteCtx;
 [[clang::no_destroy]] std::optional<std::vector<AppleDigitSlot>> g_macosDigitSlots;
-[[clang::no_destroy]] std::optional<GlassEffectHost> g_macosGlassEffectHost;
 
 [[clang::no_destroy]] std::optional<std::vector<GlassEffectHost>> g_glassEffectHosts;
 [[clang::no_destroy]] std::optional<std::vector<AppleDigitSlot>> g_appleDigitSlots;
@@ -5644,21 +5642,9 @@ GlassEffectHost AttachLiquidGlassBackdrop(
 // (Fill + specular Stroke rim + CompositionBackdropBrush) pipeline as Apple.
 // ---------------------------------------------------------------------------
 
-using PFN_DWriteCreateFactory = HRESULT(WINAPI*)(DWRITE_FACTORY_TYPE, REFIID, IUnknown**);
-using PFN_D2D1CreateFactory = HRESULT(WINAPI*)(D2D1_FACTORY_TYPE, REFIID, CONST D2D1_FACTORY_OPTIONS*, void**);
-
 winrt::com_ptr<IDWriteFactory> GetSharedDWriteFactory() {
-    static HMODULE s_dwriteMod = []() -> HMODULE {
-        HMODULE h = GetModuleHandleW(L"dwrite.dll");
-        return h ? h : LoadLibraryW(L"dwrite.dll");
-    }();
-    if (!s_dwriteMod) return nullptr;
-    auto fn = reinterpret_cast<PFN_DWriteCreateFactory>(
-        GetProcAddress(s_dwriteMod, "DWriteCreateFactory"));
-    if (!fn) return nullptr;
-
     winrt::com_ptr<IDWriteFactory> factory;
-    HRESULT hr = fn(
+    HRESULT hr = DWriteCreateFactory(
         DWRITE_FACTORY_TYPE_SHARED,
         __uuidof(IDWriteFactory),
         reinterpret_cast<IUnknown**>(factory.put()));
@@ -5666,17 +5652,8 @@ winrt::com_ptr<IDWriteFactory> GetSharedDWriteFactory() {
 }
 
 winrt::com_ptr<ID2D1Factory> CreateD2D1Factory() {
-    static HMODULE s_d2dMod = []() -> HMODULE {
-        HMODULE h = GetModuleHandleW(L"d2d1.dll");
-        return h ? h : LoadLibraryW(L"d2d1.dll");
-    }();
-    if (!s_d2dMod) return nullptr;
-    auto fn = reinterpret_cast<PFN_D2D1CreateFactory>(
-        GetProcAddress(s_d2dMod, "D2D1CreateFactory"));
-    if (!fn) return nullptr;
-
     winrt::com_ptr<ID2D1Factory> factory;
-    HRESULT hr = fn(
+    HRESULT hr = D2D1CreateFactory(
         D2D1_FACTORY_TYPE_MULTI_THREADED,
         __uuidof(ID2D1Factory),
         nullptr,
@@ -5859,6 +5836,7 @@ DWriteFontContext CreateDWriteFontContext(
         ctx.colonAdvanceDip = ctx.emSize * 0.25;
     }
 
+    ctx.d2dFactory = CreateD2D1Factory();
     ctx.valid = true;
     return ctx;
 }
@@ -5867,6 +5845,7 @@ DWriteFontContext CreateDWriteFontContext(
 // contours (e.g., Bahnschrift '4') so stroked Liquid Glass rims have zero internal seams.
 void ExtractCleanGlyphRunToXaml(
     IDWriteFontFace* fontFace,
+    ID2D1Factory* d2dFactory,
     FLOAT emSize,
     const UINT16* glyphIndices,
     const FLOAT* glyphAdvances,
@@ -5878,7 +5857,6 @@ void ExtractCleanGlyphRunToXaml(
 {
     XamlPathGeometrySink xamlSink(outGeom, offsetX, offsetY);
 
-    auto d2dFactory = CreateD2D1Factory();
     if (d2dFactory) {
         winrt::com_ptr<ID2D1PathGeometry> d2dPath;
         if (SUCCEEDED(d2dFactory->CreatePathGeometry(d2dPath.put())) && d2dPath) {
@@ -5928,7 +5906,7 @@ wuxm::PathGeometry BuildDWriteSingleGlyphGeometry(
     FLOAT adv = (FLOAT)glyphAdvDip;
     DWRITE_GLYPH_OFFSET go{ 0.0f, 0.0f };
     ExtractCleanGlyphRunToXaml(
-        ctx.fontFace.get(), (FLOAT)ctx.emSize, &gid, &adv, &go, 1, geom, offsetX, offsetY);
+        ctx.fontFace.get(), ctx.d2dFactory.get(), (FLOAT)ctx.emSize, &gid, &adv, &go, 1, geom, offsetX, offsetY);
     return geom;
 }
 
@@ -5973,6 +5951,7 @@ wuxm::PathGeometry BuildDWriteStringGeometry(
 
     ExtractCleanGlyphRunToXaml(
         ctx.fontFace.get(),
+        ctx.d2dFactory.get(),
         (FLOAT)ctx.emSize,
         glyphs.data(),
         advances.data(),
@@ -6299,7 +6278,7 @@ wux::UIElement BuildMacOSClockElement() {
 }
 
 // ---------------------------------------------------------------------------
-// Apple Liquid Glass Vector Clock Engine (1:1 Exact TTF Outlines)
+// Apple Liquid Glass Vector Clock Engine (Embedded Vector Outlines)
 // Supports Stencil, Tall/Stretch (with stretch + weight + centered circular colon),
 // and Rails/Inline with optical kerning via negative slot margins
 // ---------------------------------------------------------------------------
@@ -6446,7 +6425,7 @@ inline void GetAppleTallWeightOffset(double stretchRatio, double& outOx, double&
     else if (fw == L"light") ox = -5.0;
     else if (fw == L"semibold") ox = 7.0;
     else if (fw == L"bold") ox = 13.0;
-    else ox = 0.0; // default / normal: exact native tall.ttf contour at 175%
+    else ox = 0.0; // default / normal: base contour at 175% stretch
 
     // Compensate vertical bar thickness for verticalStretch so horizontal bars and
     // vertical stems remain optically uniform from 100% to 240% across all weights.
@@ -8008,7 +7987,6 @@ void ResetClockElementReferences() {
     g_macosDateTextBlock = nullptr;
     g_macosDateShadowBlock = nullptr;
     g_macosAmPmShadowBlock = nullptr;
-    g_macosGlassEffectHost.reset();
     g_appleDateTextBlock = nullptr;
     g_appleDateShadowBlock = nullptr;
     g_appleAmPmShadowBlock = nullptr;
