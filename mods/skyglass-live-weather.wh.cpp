@@ -3250,7 +3250,6 @@ namespace Media = winrt::Windows::UI::Xaml::Media;
 namespace Hosting = winrt::Windows::UI::Xaml::Hosting;
 
 static void PanelToggle(RECT anchorPx);  // 07-panel
-static void PanelNotify();
 
 // --- taskbar.dll symbols: path from the taskbar window to its XAML ----------
 
@@ -4871,7 +4870,7 @@ namespace {
 constexpr float kPW = 420, kPad = 12, kGap = 8, kHeroH = 212, kInner = kPW - 2 * kPad;
 constexpr float kStatRow1 = 69, kStatRow2 = 99, kHourCardH = 133, kDayRowH = 33, kFooterH = 14;
 constexpr float kHourW = 50, kHourGap = 2;
-constexpr UINT WM_PANEL_TOGGLE = WM_APP + 41, WM_PANEL_NOTIFY = WM_APP + 42;
+constexpr UINT WM_PANEL_TOGGLE = WM_APP + 41;
 }  // namespace
 
 static D2D1_COLOR_F WithA(D2D1_COLOR_F c, double a) {
@@ -4970,20 +4969,12 @@ struct Tween {
     D2D1_RECT_F refreshRect{}, heroRect{}, hourlyRect{}, statRects[6]{};
 } g_pn;
 
-static void PanelRequestFrame() {
-    if (g_pn.hwnd) PostMessageW(g_pn.hwnd, WM_NULL, 0, 0);
-}
-
 // Where the capsule is on screen (physical pixels): the panel opens above it.
 static RECT g_panelAnchor{};
 
 static void PanelToggle(RECT anchorPx) {
     g_panelAnchor = anchorPx;
     if (g_pn.hwnd) PostMessageW(g_pn.hwnd, WM_PANEL_TOGGLE, 0, 0);
-}
-
-static void PanelNotify() {
-    if (g_pn.hwnd) PostMessageW(g_pn.hwnd, WM_PANEL_NOTIFY, 0, 0);
 }
 
 static void PanelReleaseGraphics() {
@@ -5840,9 +5831,6 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 if (p.visible) PanelHide(L"toggle");
                 else if (NowMs() - p.hiddenAt > 300) PanelShow();
             });
-            return 0;
-        case WM_PANEL_NOTIFY:
-            if (!p.visible) Guard(L"panel notify", [&] { PanelShow(); });
             return 0;
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE) {
