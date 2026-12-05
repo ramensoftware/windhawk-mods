@@ -4,11 +4,10 @@
 // @description     Connect and disconnect paired Bluetooth audio devices from the Windows 11 taskbar. Limitation: its menu cannot open while the Taskbar Fluent Media Player (TFMP) flyout is open.
 // @version         1.0.0
 // @author          kraventD
-// @github          kraventD
+// @github          https://github.com/kraventD
 // @license         MIT
 // @include         windhawk.exe
 // @include         explorer.exe
-// @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lwindowsapp -lshell32 -ladvapi32 -lcfgmgr32 -lsetupapi -lbthprops
 // ==/WindhawkMod==
 
@@ -18,20 +17,20 @@
 // (Copyright (c) 2026 Salyts, MIT); see THIRD_PARTY_NOTICES.md.
 
 // ==WindhawkModReadme==
-// # Taskbar Bluetooth Audio
-//
-// Adds a compact native XAML widget to the Windows 11 taskbar for connecting
-// and disconnecting paired Bluetooth audio devices.
-//
-// ## Features
-// - View paired Bluetooth audio devices and their connection status.
-// - Connect or disconnect a device from the taskbar menu.
-// - Cancel a Bluetooth operation while it is running, when supported.
-// - Keep the widget immediately to the left of the Show hidden icons button.
-//
-// ## Limitation
-// The Bluetooth menu cannot open while the Taskbar Fluent Media Player (TFMP)
-// flyout is open. Close the TFMP flyout before opening the Bluetooth menu.
+/*
+# Taskbar Bluetooth Audio
+
+Adds a compact native XAML widget to the Windows 11 taskbar for connecting and disconnecting paired Bluetooth audio devices.
+
+## Features
+- View paired Bluetooth audio devices and their connection status.
+- Connect or disconnect a device from the taskbar menu.
+- Cancel a Bluetooth operation while it is running, when supported.
+- Keep the widget immediately to the left of the Show hidden icons button.
+
+## Limitation
+The Bluetooth menu cannot open while the Taskbar Fluent Media Player (TFMP) flyout is open. Close the TFMP flyout before opening the Bluetooth menu.
+*/
 // ==/WindhawkModReadme==
 
 /*
@@ -1160,7 +1159,11 @@ void AddMenuRow(const DeviceInfo& d) {
     labels.Children().Append(MakeText(d.name.empty()?d.id:d.name,13,C(255,244,244,246),500));
     TextBlock state=MakeText(Status(d),11,C(255,174,179,189));
     StackPanel status; status.Orientation(Orientation::Horizontal); status.Spacing(6);
-    winrt::Windows::UI::Xaml::Shapes::Ellipse dot; dot.Width(6); dot.Height(6); dot.Fill(SolidColorBrush(Accent(&d))); dot.VerticalAlignment(VerticalAlignment::Center);
+    winrt::Windows::UI::Xaml::Shapes::Ellipse dot;
+    dot.Width(6);
+    dot.Height(6);
+    dot.Fill(SolidColorBrush(Accent(&d)));
+    dot.VerticalAlignment(VerticalAlignment::Center);
     status.Children().Append(dot); status.Children().Append(state); labels.Children().Append(status);
     left.Children().Append(icon); left.Children().Append(labels);
     Grid::SetColumn(left,0); grid.Children().Append(left);
@@ -1202,7 +1205,11 @@ Flyout BuildMenu() {
     TextBlock subtitle=MakeText(L"Dispositivos emparejados",12,C(255,174,179,189)); subtitle.Margin(Thickness{0,4,0,10}); content.Children().Append(subtitle);
     g_deviceRows=StackPanel(); g_deviceRows.Spacing(4); content.Children().Append(g_deviceRows);
     g_menuStatus=MakeText(L"",12,C(255,225,138,138)); g_menuStatus.Margin(Thickness{0,8,0,0}); content.Children().Append(g_menuStatus);
-    Border separator; separator.Height(1); separator.Margin(Thickness{0,12,0,10}); separator.Background(Brush(18,255,255,255)); content.Children().Append(separator);
+    Border separator;
+    separator.Height(1);
+    separator.Margin(Thickness{0,12,0,10});
+    separator.Background(Brush(18,255,255,255));
+    content.Children().Append(separator);
     g_menuFooter=MakeText(L"",11,C(255,146,153,167)); content.Children().Append(g_menuFooter);
     g_cancelOperationButton=Button();
     g_cancelOperationButton.Content(MakeText(L"Cancelar operación",12,C(255,225,188,123)));
@@ -1497,7 +1504,8 @@ bool HookTaskbarDllSymbols() {
     HMODULE taskbarDll = LoadLibraryExW(L"taskbar.dll", nullptr,
                                         LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!taskbarDll) return false;
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    // taskbar.dll
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
          &g_taskBandVftable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
@@ -1513,7 +1521,7 @@ bool HookTaskbarDllSymbols() {
         {{LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))"},
          &g_startTaskbarOriginal, TrayUIStartTaskbarHook},
     };
-    return WindhawkUtils::HookSymbols(taskbarDll, hooks, ARRAYSIZE(hooks));
+    return WindhawkUtils::HookSymbols(taskbarDll, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
 }
 
 } // namespace
