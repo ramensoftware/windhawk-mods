@@ -50,22 +50,23 @@ Right-click anywhere on the bar for a dark context menu:
 
 ![Edit mode: pick each cell's widget with the page dots, then Done locks the pages](https://raw.githubusercontent.com/TheRealAlperN/glass-widget-bar/main/screenshots/v061-edit-mode.gif)
 
-## Notes and `notes.txt`
+## Notes and the notes file
 Click a note in the bar to open the frosted-glass island editor directly on
 that note, or click **New note** to start writing. Press **Enter** or click the
 send button to save (**Shift+Enter** for a new line, **Esc** to cancel editing
 or close). Click a note row to expand or collapse long text, double-click to
 edit in place, or right-click a row to **Edit**, **Copy**, **Pin to top**, or
 **Delete** (with a 5-second **Undo** pill). Use the **…** menu in the island
-header to open `notes.txt` in your default editor or show it in Explorer. The
+header to open the notes file in your default editor or show it in Explorer. The
 stacks, menus and notes UI are translated into all 28 languages.
 
 ![Writing notes in the island editor with the send button](https://raw.githubusercontent.com/TheRealAlperN/glass-widget-bar/main/screenshots/v061-notes.gif)
 
 ![Expanding, editing, pinning, deleting and undoing notes](https://raw.githubusercontent.com/TheRealAlperN/glass-widget-bar/main/screenshots/v061-notes-manage.gif)
 
-Notes are stored only locally in the mod's storage folder (`notes.txt`, UTF-8
-with BOM, CRLF) in a human-readable format:
+Notes are stored only locally in the mod's storage folder, one file per
+Windows account (`notes-<your account SID>.txt`, readable only by that account;
+UTF-8 with BOM, CRLF) in a human-readable format:
 
 ```
 # Glass Widget Bar notes
@@ -78,8 +79,18 @@ can have many lines
 second note
 ```
 
-External edits to `notes.txt` (e.g. in Notepad) are detected automatically and
-reloaded without overwriting your changes. Notes are never sent anywhere.
+If you have an old shared `notes.txt`, use **Open notes file** to create or
+open your account's file and copy your own notes into it.
+
+External edits to the notes file (e.g. in Notepad) are detected automatically
+and reloaded without overwriting your changes. If a file cannot be read (for
+example while another program has it locked), the bar keeps your notes and
+does not save until it can read the file again. Lines the bar cannot read are
+copied to `notes-<SID>.bak` before the file is rewritten. Notes are never sent
+anywhere.
+
+**Removing the mod deletes its storage folder, including your notes.** Copy the
+notes file somewhere else first if you want to keep them.
 
 ## Languages
 Labels, day names and month names follow your **Windows display language**
@@ -302,6 +313,7 @@ released under **GPL-3.0** as well.
 #include <windhawk_utils.h>
 
 #include <shellapi.h>
+#include <sddl.h>
 #include <commctrl.h>
 #include <shellscalingapi.h>
 #include <dwmapi.h>
@@ -320,6 +332,7 @@ released under **GPL-3.0** as well.
 #include <cwctype>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -991,11 +1004,49 @@ bool AnyStackAnim() {
     return false;
 }
 
+const std::wstring& CurrentUserSid() {
+    static const std::wstring sid = []() -> std::wstring {
+        HANDLE tok = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return L"";
+        DWORD len = 0;
+        std::wstring out;
+        if (!GetTokenInformation(tok, TokenUser, nullptr, 0, &len) &&
+            GetLastError() == ERROR_INSUFFICIENT_BUFFER && len > 0) {
+            std::vector<BYTE> buf(len);
+            if (GetTokenInformation(tok, TokenUser, buf.data(), len, &len)) {
+                auto* tu = reinterpret_cast<const TOKEN_USER*>(buf.data());
+                LPWSTR sidStr = nullptr;
+                if (tu->User.Sid && ConvertSidToStringSidW(tu->User.Sid, &sidStr) && sidStr) {
+                    out = sidStr;
+                    LocalFree(sidStr);
+                }
+            }
+        }
+        CloseHandle(tok);
+        return out;
+    }();
+    return sid;
+}
+
+std::wstring UserValueKey(const wchar_t* base) {
+    const std::wstring& sid = CurrentUserSid();
+    return std::wstring(base) + L"-" + sid;
+}
+
+int LoadUserInt(const wchar_t* key, int fallback) {
+    if (CurrentUserSid().empty()) return fallback;
+    return Wh_GetIntValue(UserValueKey(key).c_str(), fallback);
+}
+
+void SaveUserInt(const wchar_t* key, int value) {
+    if (!CurrentUserSid().empty()) Wh_SetIntValue(UserValueKey(key).c_str(), value);
+}
+
 void InitPages() {
-    g_locked = Wh_GetIntValue(L"locked", 0) != 0;
+    g_locked = LoadUserInt(L"locked", 0) != 0;
     for (int i = 0; i < C_COUNT; i++) {
         int def = (g_wxSlot == i) ? P_WEATHER : i;
-        int saved = Wh_GetIntValue(kPageKeys[i], -1);
+        int saved = LoadUserInt(kPageKeys[i], -1);
         int p = (saved >= 0 && saved < P_COUNT && IndexOfPage(saved) >= 0) ? saved : def;
         g_stack[i].page = p;
         g_stack[i].fromPage = p;
@@ -1014,7 +1065,7 @@ void SyncPagesAfterSettings() {
             g_stack[i].fromPage = i;
             g_stack[i].anim = false;
             g_stack[i].queuedDir = 0;
-        } else if (wx == i && Wh_GetIntValue(kPageKeys[i], -1) < 0) {
+        } else if (wx == i && LoadUserInt(kPageKeys[i], -1) < 0) {
             g_stack[i].page = P_WEATHER;
             g_stack[i].fromPage = P_WEATHER;
             g_stack[i].anim = false;
@@ -2850,6 +2901,7 @@ void DrawWeather(Graphics& g, const RectF& c) {
 // ---------------------------------------------------------------- notes data & drawing
 // All note access happens on the UI thread, so no mutex is needed.
 constexpr size_t kMaxNotes = 500;
+constexpr size_t kMaxNotesFileBytes = 8 * 1024 * 1024;
 struct Note {
     int64_t id = 0;        // unique creation unix timestamp (+1 on collision)
     int64_t ts = 0;        // creation unix timestamp
@@ -2866,6 +2918,8 @@ struct NotesFileSig {
     bool exists = false;
     ULONGLONG mtime = 0;
     ULONGLONG size = 0;
+    DWORD volume = 0;
+    ULONGLONG fileIndex = 0;
     bool operator==(const NotesFileSig& o) const = default;
 };
 NotesFileSig g_notesFileSig;
@@ -2951,28 +3005,115 @@ std::wstring NotesDir() {
     return std::wstring(buf, n);
 }
 
-std::wstring NotesFilePath() {
-    std::wstring dir = NotesDir();
-    if (dir.empty()) return L"";
-    return dir + L"\\notes.txt";
+std::wstring NotesPathWithExt(const std::wstring& dir, const wchar_t* ext) {
+    const std::wstring& sid = CurrentUserSid();
+    if (dir.empty() || sid.empty()) return L"";
+    return dir + L"\\notes-" + sid + ext;
 }
 
-NotesFileSig ReadNotesFileSig() {
-    NotesFileSig s;
-    std::wstring path = NotesFilePath();
-    if (path.empty()) return s;
-    WIN32_FILE_ATTRIBUTE_DATA fd;
-    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fd)) {
-        s.exists = true;
-        s.mtime = ((ULONGLONG)fd.ftLastWriteTime.dwHighDateTime << 32) |
-                  fd.ftLastWriteTime.dwLowDateTime;
-        s.size = ((ULONGLONG)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+std::wstring NotesFilePath() {
+    return NotesPathWithExt(NotesDir(), L".txt");
+}
+
+struct UserOnlySecurity {
+    SECURITY_ATTRIBUTES sa = {};
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    bool valid = false;
+
+    UserOnlySecurity() {
+        const std::wstring& sid = CurrentUserSid();
+        if (sid.empty()) return;
+        std::wstring sddl = L"D:P(A;;FA;;;SY)(A;;FA;;;" + sid + L")";
+        if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl.c_str(), SDDL_REVISION_1, &sd, nullptr) && sd) {
+            sa.nLength = sizeof(sa);
+            sa.lpSecurityDescriptor = sd;
+            sa.bInheritHandle = FALSE;
+            valid = true;
+        }
     }
-    return s;
+    ~UserOnlySecurity() {
+        if (sd) LocalFree(sd);
+    }
+    UserOnlySecurity(const UserOnlySecurity&) = delete;
+    UserOnlySecurity& operator=(const UserOnlySecurity&) = delete;
+    SECURITY_ATTRIBUTES* get() { return valid ? &sa : nullptr; }
+};
+
+std::wstring WritePrivateTemp(const std::wstring& dir, const std::string& data) {
+    UserOnlySecurity sec;
+    if (!sec.get()) return {};
+    GUID id;
+    wchar_t idText[39];
+    if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, idText, ARRAYSIZE(idText))) return {};
+    std::wstring suffix = std::wstring(L"-") + idText + L".tmp";
+    std::wstring path = NotesPathWithExt(dir, suffix.c_str());
+    if (path.empty()) return {};
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, sec.get(), CREATE_NEW,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return {};
+    bool ok = true;
+    const char* ptr = data.data();
+    size_t remaining = data.size();
+    while (remaining > 0) {
+        DWORD chunk = (DWORD)(std::min)(remaining, (size_t)0x40000000u);
+        DWORD wr = 0;
+        if (!WriteFile(f, ptr, chunk, &wr, nullptr) || wr != chunk) {
+            ok = false;
+            break;
+        }
+        ptr += wr;
+        remaining -= wr;
+    }
+    if (ok) ok = FlushFileBuffers(f) != FALSE;
+    CloseHandle(f);
+    if (!ok) {
+        DeleteFileW(path.c_str());
+        return {};
+    }
+    return path;
+}
+
+bool HasNonBlank(const std::string& s) {
+    for (unsigned char c : s) {
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return true;
+    }
+    return false;
+}
+
+bool NotesFileMissing(DWORD error) {
+    return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+}
+
+std::optional<NotesFileSig> GetNotesFileSig(HANDLE file) {
+    BY_HANDLE_FILE_INFORMATION info = {};
+    if (!GetFileInformationByHandle(file, &info)) return std::nullopt;
+    NotesFileSig sig;
+    sig.exists = true;
+    sig.mtime = (ULONGLONG(info.ftLastWriteTime.dwHighDateTime) << 32) |
+                info.ftLastWriteTime.dwLowDateTime;
+    sig.size = (ULONGLONG(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
+    sig.volume = info.dwVolumeSerialNumber;
+    sig.fileIndex = (ULONGLONG(info.nFileIndexHigh) << 32) | info.nFileIndexLow;
+    return sig;
+}
+
+std::optional<NotesFileSig> ReadNotesFileSig(const std::wstring& path) {
+    if (path.empty()) return std::nullopt;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                              nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        if (NotesFileMissing(GetLastError())) return NotesFileSig{};
+        return std::nullopt;
+    }
+    auto sig = GetNotesFileSig(file);
+    CloseHandle(file);
+    return sig;
 }
 
 bool NotesFileChangedOnDisk() {
-    return ReadNotesFileSig() != g_notesFileSig;
+    std::optional<NotesFileSig> current = ReadNotesFileSig(NotesFilePath());
+    return !current || *current != g_notesFileSig;
 }
 
 void EnsureDir(const std::wstring& dir) {
@@ -3065,48 +3206,99 @@ int FindNoteById(int64_t id) {
     return -1;
 }
 
-void LoadNotes() {
-    g_notes.clear();
-    g_notesFileSig = ReadNotesFileSig();
-    std::wstring path = NotesFilePath();
-    if (path.empty()) return;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+bool LoadNotes() {
+    std::wstring dir = NotesDir();
+    std::wstring path = NotesPathWithExt(dir, L".txt");
+    if (path.empty()) return false;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
                            nullptr, OPEN_EXISTING, 0, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return;
-    DWORD sz = GetFileSize(f, nullptr);
-    if (sz == INVALID_FILE_SIZE || sz == 0 || sz > 8u * 1024 * 1024) {
-        CloseHandle(f);
-        return;
+    if (f == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        if (NotesFileMissing(err)) {
+            g_notes.clear();
+            g_notesFileSig = NotesFileSig{};
+            return true;
+        }
+        return false;
     }
-    std::string data(sz, '\0');
-    DWORD rd = 0;
-    BOOL ok = ReadFile(f, data.data(), sz, &rd, nullptr);
+    auto fileSig = GetNotesFileSig(f);
+    if (!fileSig || fileSig->size > kMaxNotesFileBytes) {
+        CloseHandle(f);
+        return false;
+    }
+    std::string data;
+    if (fileSig->size > 0) {
+        DWORD sz = (DWORD)fileSig->size;
+        data.resize(sz);
+        DWORD totalRead = 0;
+        while (totalRead < sz) {
+            DWORD rd = 0;
+            if (!ReadFile(f, data.data() + totalRead, sz - totalRead, &rd, nullptr)) {
+                CloseHandle(f);
+                return false;
+            }
+            if (rd == 0) break;
+            totalRead += rd;
+        }
+        if (totalRead != sz) {
+            CloseHandle(f);
+            return false;
+        }
+    }
     CloseHandle(f);
-    if (!ok) return;
-    data.resize(rd);
 
-    // Strip UTF-8 BOM if present
+    // Strip UTF-8 BOM or decode UTF-16 (LE/BE) BOM to UTF-8
+    std::string decodedUtf8;
+    const std::string* parseSrc = &data;
     size_t startPos = 0;
+    bool droppedContent = false;
     if (data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
         (unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF) {
         startPos = 3;
+    } else if (data.size() >= 2 &&
+               (((unsigned char)data[0] == 0xFF && (unsigned char)data[1] == 0xFE) ||
+                ((unsigned char)data[0] == 0xFE && (unsigned char)data[1] == 0xFF))) {
+        bool bigEndian = (unsigned char)data[0] == 0xFE;
+        size_t payloadBytes = data.size() - 2;
+        if ((payloadBytes & 1u) != 0) droppedContent = true;
+        size_t wcharCount = payloadBytes / 2;
+        std::wstring ws(wcharCount, L'\0');
+        for (size_t i = 0; i < wcharCount; i++) {
+            unsigned char b0 = (unsigned char)data[2 + i * 2];
+            unsigned char b1 = (unsigned char)data[2 + i * 2 + 1];
+            ws[i] = bigEndian ? (wchar_t)(((unsigned)b0 << 8) | b1)
+                              : (wchar_t)(((unsigned)b1 << 8) | b0);
+        }
+        if (!ws.empty() && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, ws.data(),
+                                              (int)ws.size(), nullptr, 0, nullptr, nullptr) == 0) {
+            droppedContent = true;
+        }
+        decodedUtf8 = Utf8(ws);
+        parseSrc = &decodedUtf8;
+        startPos = 0;
     }
 
+    const std::string& src = *parseSrc;
+    if (src.size() > startPos &&
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, src.data() + startPos,
+                            (int)(src.size() - startPos), nullptr, 0) == 0) {
+        droppedContent = true;
+    }
     std::vector<std::string> lines;
     size_t pos = startPos;
-    while (pos <= data.size()) {
-        size_t nl = data.find('\n', pos);
+    while (pos <= src.size()) {
+        size_t nl = src.find('\n', pos);
         if (nl == std::string::npos) {
-            std::string l = data.substr(pos);
+            std::string l = src.substr(pos);
             if (!l.empty() && l.back() == '\r') l.pop_back();
             lines.push_back(std::move(l));
             break;
         }
         size_t end = nl;
-        if (end > pos && data[end - 1] == '\r') end--;
-        lines.push_back(data.substr(pos, end - pos));
+        if (end > pos && src[end - 1] == '\r') end--;
+        lines.push_back(src.substr(pos, end - pos));
         pos = nl + 1;
-        if (pos == data.size()) break;
+        if (pos == src.size()) break;
     }
 
     bool isNewFmt = false;
@@ -3117,6 +3309,7 @@ void LoadNotes() {
         }
     }
 
+    std::vector<Note> parsed;
     if (isNewFmt) {
         bool inRec = false;
         Note cur;
@@ -3130,11 +3323,17 @@ void LoadNotes() {
                 joined += body[i];
             }
             std::wstring w = TrimNote(FromUtf8(joined));
-            if (!w.empty() && g_notes.size() < kMaxNotes) {
-                cur.text = std::move(w);
-                cur.id = MakeUniqueNoteId(cur.id > 0 ? cur.id : cur.ts, g_notes);
-                if (cur.ts <= 0) cur.ts = cur.id;
-                g_notes.push_back(std::move(cur));
+            if (!w.empty()) {
+                if (parsed.size() < kMaxNotes) {
+                    cur.text = std::move(w);
+                    cur.id = MakeUniqueNoteId(cur.id > 0 ? cur.id : cur.ts, parsed);
+                    if (cur.ts <= 0) cur.ts = cur.id;
+                    parsed.push_back(std::move(cur));
+                } else {
+                    droppedContent = true;
+                }
+            } else if (HasNonBlank(joined)) {
+                droppedContent = true;
             }
             cur = Note();
             body.clear();
@@ -3193,42 +3392,70 @@ void LoadNotes() {
             } else if (inRec) {
                 if (line.rfind(" === ", 0) == 0) body.push_back(line.substr(1));
                 else body.push_back(line);
+            } else {
+                if (HasNonBlank(line) && TrimAscii(line) != "# Glass Widget Bar notes") {
+                    droppedContent = true;
+                }
             }
         }
         flushRec();
     } else {
         // Legacy v0.5 format: <unix>\t<escaped text> (converted to v0.6 on first save)
         for (const std::string& line : lines) {
-            if (g_notes.size() >= kMaxNotes) break;
+            if (!HasNonBlank(line)) continue;
+            if (parsed.size() >= kMaxNotes) {
+                droppedContent = true;
+                break;
+            }
             size_t tab = line.find('\t');
-            if (tab == std::string::npos) continue;
+            if (tab == std::string::npos) {
+                droppedContent = true;
+                continue;
+            }
             char* ep = nullptr;
             long long ts = std::strtoll(line.c_str(), &ep, 10);
-            if (ep == line.c_str()) continue;
+            if (ep == line.c_str()) {
+                droppedContent = true;
+                continue;
+            }
             std::wstring text = TrimNote(FromUtf8(UnescapeNoteUtf8(line.substr(tab + 1))));
-            if (text.empty()) continue;
+            if (text.empty()) {
+                droppedContent = true;
+                continue;
+            }
             Note n;
             n.ts = (int64_t)ts;
-            n.id = MakeUniqueNoteId(n.ts, g_notes);
+            n.id = MakeUniqueNoteId(n.ts, parsed);
             n.text = std::move(text);
-            g_notes.push_back(std::move(n));
+            parsed.push_back(std::move(n));
         }
     }
+
+    if (droppedContent) {
+        std::wstring bak = NotesPathWithExt(dir, L".bak");
+        std::wstring bakTmp = WritePrivateTemp(dir, data);
+        if (bakTmp.empty()) return false;
+        if (!MoveFileExW(bakTmp.c_str(), bak.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            DeleteFileW(bakTmp.c_str());
+            return false;
+        }
+    }
+    g_notes = std::move(parsed);
     SortNotesPinnedFirst();
+    g_notesFileSig = *fileSig;
+    return true;
 }
 
-void SaveNotes() {
+bool SaveNotes() {
     std::wstring dir = NotesDir();
-    if (dir.empty()) return;
+    if (dir.empty() || CurrentUserSid().empty()) return false;
     EnsureDir(dir);
 
     std::string out;
     out += "\xEF\xBB\xBF";  // UTF-8 BOM
     out += "# Glass Widget Bar notes\r\n";
 
-    size_t count = (std::min)(g_notes.size(), kMaxNotes);
-    for (size_t i = 0; i < count; i++) {
-        const Note& n = g_notes[i];
+    for (const Note& n : g_notes) {
         out += "\r\n=== ";
         out += FormatUnixLocal(n.ts);
         out += " \xC2\xB7 id ";
@@ -3256,27 +3483,25 @@ void SaveNotes() {
         }
     }
 
-    std::wstring tmp = dir + L"\\notes.tmp";
-    std::wstring dst = dir + L"\\notes.txt";
-    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                           FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return;
-    DWORD wr = 0;
-    BOOL ok = out.empty() || (WriteFile(f, out.data(), (DWORD)out.size(), &wr, nullptr) &&
-                              wr == (DWORD)out.size());
-    if (ok) FlushFileBuffers(f);
-    CloseHandle(f);
-    if (ok) {
-        MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING);
-        g_notesFileSig = ReadNotesFileSig();
-    } else {
+    if (out.size() > kMaxNotesFileBytes) return false;
+    std::wstring dst = NotesPathWithExt(dir, L".txt");
+    std::wstring tmp = WritePrivateTemp(dir, out);
+    if (tmp.empty()) return false;
+    std::optional<NotesFileSig> saved = ReadNotesFileSig(tmp);
+    std::optional<NotesFileSig> current = ReadNotesFileSig(dst);
+    DWORD moveFlags = g_notesFileSig.exists ? MOVEFILE_REPLACE_EXISTING : 0;
+    if (!saved || !saved->exists || !current || *current != g_notesFileSig ||
+        !MoveFileExW(tmp.c_str(), dst.c_str(), moveFlags)) {
         DeleteFileW(tmp.c_str());
+        return false;
     }
+    g_notesFileSig = *saved;
+    return true;
 }
 
 void OnNotesReloadedUi();
 
-void ReloadNotesPreservingUiState() {
+bool ReloadNotesPreservingUiState() {
     struct UiKeep { int64_t id; bool expanded; float expandT; double addedSec; };
     std::vector<UiKeep> kept;
     kept.reserve(g_notes.size());
@@ -3284,7 +3509,7 @@ void ReloadNotesPreservingUiState() {
         if (n.expanded || n.expandT > 0.0f || n.addedSec > 0.0)
             kept.push_back({n.id, n.expanded, n.expandT, n.addedSec});
     }
-    LoadNotes();
+    if (!LoadNotes()) return false;
     for (Note& n : g_notes) {
         for (const UiKeep& k : kept) {
             if (k.id == n.id) {
@@ -3296,26 +3521,32 @@ void ReloadNotesPreservingUiState() {
         }
     }
     OnNotesReloadedUi();
+    return true;
 }
 
 template <typename Fn>
-void MutateNotesAndSave(Fn&& fn) {
-    if (NotesFileChangedOnDisk()) {
-        ReloadNotesPreservingUiState();
-    }
+bool MutateNotesAndSave(Fn&& fn) {
+    // If the file changed on disk but cannot be read right now (locked by
+    // another program, too large, ...), do not save: SaveNotes would replace
+    // the file with only what is in memory. The next tick retries the read.
+    if (NotesFileChangedOnDisk() && !ReloadNotesPreservingUiState()) return false;
+    auto previous = g_notes;
     fn();
     SortNotesPinnedFirst();
-    if (g_notes.size() > kMaxNotes) g_notes.resize(kMaxNotes);
-    SaveNotes();
+    if (g_notes.size() > kMaxNotes || !SaveNotes()) {
+        g_notes = std::move(previous);
+        return false;
+    }
     g_dirty = true;
     Render();
+    return true;
 }
 
 int64_t AddNote(const std::wstring& raw) {
     std::wstring t = TrimNote(raw);
     if (t.empty()) return 0;
     int64_t createdId = 0;
-    MutateNotesAndSave([&]() {
+    bool saved = MutateNotesAndSave([&]() {
         Note n;
         n.ts = UnixNow();
         n.id = MakeUniqueNoteId(n.ts, g_notes);
@@ -3324,14 +3555,14 @@ int64_t AddNote(const std::wstring& raw) {
         createdId = n.id;
         g_notes.insert(g_notes.begin(), std::move(n));
     });
-    return createdId;
+    return saved ? createdId : 0;
 }
 
 bool EditNoteById(int64_t id, const std::wstring& raw) {
     std::wstring t = TrimNote(raw);
     if (t.empty()) return false;
     bool found = false;
-    MutateNotesAndSave([&]() {
+    bool saved = MutateNotesAndSave([&]() {
         int idx = FindNoteById(id);
         if (idx >= 0) {
             g_notes[(size_t)idx].text = t;
@@ -3339,7 +3570,7 @@ bool EditNoteById(int64_t id, const std::wstring& raw) {
             found = true;
         }
     });
-    return found;
+    return saved && found;
 }
 
 void TogglePinNoteById(int64_t id) {
@@ -3362,7 +3593,7 @@ void TogglePinNoteById(int64_t id) {
 
 bool DeleteNoteById(int64_t id, Note& outDeleted, size_t& outIdx) {
     bool found = false;
-    MutateNotesAndSave([&]() {
+    bool saved = MutateNotesAndSave([&]() {
         int idx = FindNoteById(id);
         if (idx < 0) return;
         outIdx = (size_t)idx;
@@ -3370,7 +3601,7 @@ bool DeleteNoteById(int64_t id, Note& outDeleted, size_t& outIdx) {
         g_notes.erase(g_notes.begin() + idx);
         found = true;
     });
-    return found;
+    return saved && found;
 }
 
 void RestoreNote(const Note& note, size_t origIdx) {
@@ -3402,9 +3633,9 @@ void CopyTextToClipboard(HWND owner, const std::wstring& text) {
 }
 
 void EnsureNotesFileExists() {
-    std::wstring path = NotesFilePath();
-    if (path.empty()) return;
-    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) SaveNotes();
+    if (auto current = ReadNotesFileSig(NotesFilePath()); current && !current->exists) {
+        if (ReloadNotesPreservingUiState()) SaveNotes();
+    }
 }
 
 void OpenNotesFile() {
@@ -4288,7 +4519,6 @@ void SaveEditAsNote() {
     std::wstring t = GetEditText();
     if (g_islEditNoteId != 0) {
         if (!EditNoteById(g_islEditNoteId, t)) {
-            CancelEditingNote();
             return;
         }
         g_islEditNoteId = 0;
@@ -4320,17 +4550,7 @@ void SaveEditAsNote() {
     RenderIsland();
 }
 
-void ActivateIsland(HWND hwnd) {
-    AllowSetForegroundWindow(ASFW_ANY);
-    HWND fg = GetForegroundWindow();
-    DWORD fgTid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-    DWORD myTid = GetCurrentThreadId();
-    bool attached = fgTid != 0 && fgTid != myTid && AttachThreadInput(myTid, fgTid, TRUE) != 0;
-    SetForegroundWindow(hwnd);
-    BringWindowToTop(hwnd);
-    SetActiveWindow(hwnd);
-    if (attached) AttachThreadInput(myTid, fgTid, FALSE);
-}
+void ActivateIsland(HWND hwnd) { SetForegroundWindow(hwnd); }
 
 void ShowIslandMoreMenu() {
     if (!g_islHwnd) return;
@@ -5670,7 +5890,7 @@ void ExitEditMode(bool lockPages) {
     g_pressLockBtn = false;
     if (lockPages) {
         g_locked = true;
-        Wh_SetIntValue(L"locked", 1);
+        SaveUserInt(L"locked", 1);
     }
     SyncAnimTimers();
     Render();
@@ -5727,7 +5947,7 @@ void StartCellFlipTo(int ci, int targetIdx, int dir) {
     st.animStart = now;
     st.animT = 0.0f;
     st.queuedDir = 0;
-    Wh_SetIntValue(kPageKeys[ci], nextPage);
+    SaveUserInt(kPageKeys[ci], nextPage);
 
     SyncAnimTimers();
     Render();
@@ -5769,7 +5989,7 @@ void ShowBarContextMenu(HWND hwnd, int ci) {
         else EnterEditMode();
     } else if (cmd == 2) {
         g_locked = !g_locked;
-        Wh_SetIntValue(L"locked", g_locked ? 1 : 0);
+        SaveUserInt(L"locked", g_locked ? 1 : 0);
         if (g_editMode) g_editLastActivity = NowSec();
         Render();
     } else if (cmd == 3 && ci >= 0 && ci < C_COUNT) {
@@ -6069,7 +6289,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     ReleaseCapture();
                     if (lockBtn.Contains(ux, uy)) {
                         g_locked = !g_locked;
-                        Wh_SetIntValue(L"locked", g_locked ? 1 : 0);
+                        SaveUserInt(L"locked", g_locked ? 1 : 0);
                     }
                     Render();
                     return 0;
