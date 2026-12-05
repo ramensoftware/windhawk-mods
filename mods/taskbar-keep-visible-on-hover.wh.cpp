@@ -56,6 +56,7 @@ bool WINAPI ShouldExpandHook(void* self, HWND window, bool expanded) {
 }
 
 bool HookView(HMODULE module) {
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {{
         {LR"(public: bool __cdecl winrt::Taskbar::implementation::ViewCoordinator::ShouldTaskbarBeExpanded(unsigned __int64,bool))"},
         &originalShouldExpand, ShouldExpandHook
@@ -96,11 +97,11 @@ HMODULE WINAPI LoadLibraryExWHook(LPCWSTR path, HANDLE file, DWORD flags) {
 BOOL Wh_ModInit() {
     HMODULE taskbar = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!taskbar) return FALSE;
-    WindhawkUtils::SYMBOL_HOOK shellHooks[] = {{
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {{
         {LR"(public: void __cdecl TrayUI::_Hide(void))"},
         &originalHideTaskbar, HideTaskbarHook
     }};
-    if (!WindhawkUtils::HookSymbols(taskbar, shellHooks, ARRAYSIZE(shellHooks))) return FALSE;
+    if (!WindhawkUtils::HookSymbols(taskbar, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) return FALSE;
     HMODULE view = GetModuleHandleW(L"Taskbar.View.dll");
     if (!view) view = GetModuleHandleW(L"ExplorerExtensions.dll");
     if (view) {
