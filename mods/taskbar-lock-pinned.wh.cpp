@@ -15,13 +15,12 @@
 
 Prevents pinned taskbar buttons from being rearranged by dragging them.
 
-Normal taskbar interaction remains enabled:
-- Left-click to activate applications.
-- Right-click to open context menus.
-- Middle-click to close applications.
-- Un-pinned buttons can still be rearranged
+Normal taskbar interaction remains enabled so Un-pinned buttons can still be rearranged.
 
-Currently targets the native Windows 11 taskbar.
+Compatibility:
+- Targets native Windows 11 taskbar.
+- Only works with a single taskbar.
+- Assumes pinned buttons exist from Start Button, NO MIXING!
 */
 // ==/WindhawkModReadme==
 
@@ -56,18 +55,17 @@ int get_pinned_count() {
     
     Wh_Log(L"Has to find all pinned shortcuts");
 
+    int count = 0;
     WIN32_FIND_DATAW fd;
     HANDLE hf = FindFirstFileW(pinned_pattern, &fd);
-    if (hf == INVALID_HANDLE_VALUE)
-        return pinned_count;
-
-    int count = 0;
-    do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-            count++;
-    } while (FindNextFileW(hf, &fd));
-    FindClose(hf);
-
+    if (hf != INVALID_HANDLE_VALUE) {
+			do {
+					if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+							count++;
+			} while (FindNextFileW(hf, &fd));
+			FindClose(hf);
+		}
+		
     Wh_Log(L"Updated pinned shortcut count");
 
     pinned_mtime = attr.ftLastWriteTime;
@@ -80,7 +78,8 @@ bool WINAPI CTaskListWnd_TryMoveGroup_Hook(
     void* taskGroup,
     DWORD index
 ) {
-    if (CTaskGroup_GetFlags_Original(taskGroup) & TASKGROUP_IS_PINNED || index < get_pinned_count()) {
+		int count = get_pinned_count();
+    if (CTaskGroup_GetFlags_Original(taskGroup) & TASKGROUP_IS_PINNED || (index != -1 && index < count)) {
         Wh_Log(L"Blocked taskbar button reorder");
         return false;
     }
