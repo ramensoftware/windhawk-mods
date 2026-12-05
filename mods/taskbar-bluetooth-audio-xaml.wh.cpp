@@ -98,7 +98,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #if !defined(BT_AUDIO_FORCE_LEGACY_TOOL_MOD_ADAPTER) && \
     __has_include(<windhawk_tool_mod.h>)
-#define WH_TOOL_MOD_HYBRID
 #include <windhawk_tool_mod.h>
 #define BT_AUDIO_NATIVE_TOOL_MOD_HEADER 1
 #else
@@ -1504,7 +1503,6 @@ bool HookTaskbarDllSymbols() {
     HMODULE taskbarDll = LoadLibraryExW(L"taskbar.dll", nullptr,
                                         LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!taskbarDll) return false;
-    // taskbar.dll
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
          &g_taskBandVftable},
@@ -1526,13 +1524,7 @@ bool HookTaskbarDllSymbols() {
 
 } // namespace
 
-#if defined(BT_AUDIO_LEGACY_TOOL_MOD_ADAPTER)
-#define Wh_ModInit TaskbarBluetoothAudio_XamlModInit
-#define Wh_ModAfterInit TaskbarBluetoothAudio_XamlModAfterInit
-#define Wh_ModUninit TaskbarBluetoothAudio_XamlModUninit
-#endif
-
-BOOL Wh_ModInit() {
+BOOL TaskbarBluetoothAudio_XamlModInit() {
     g_unloading.store(false, std::memory_order_release);
     g_quit.store(false, std::memory_order_release);
     if (!HookTaskbarDllSymbols()) {
@@ -1542,7 +1534,7 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModAfterInit() {
+void TaskbarBluetoothAudio_XamlModAfterInit() {
     if (HWND taskbarWindow = FindPrimaryTaskbarWindow())
         RunFromWindowThread(taskbarWindow, InjectOnTaskbarThread, taskbarWindow);
     g_taskbarInjectRetryStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -1564,7 +1556,7 @@ void Wh_ModAfterInit() {
     }
 }
 
-void Wh_ModUninit() {
+void TaskbarBluetoothAudio_XamlModUninit() {
     g_unloading.store(true, std::memory_order_release);
     g_quit.store(true, std::memory_order_release);
     if (g_taskbarInjectRetryStopEvent)
@@ -1598,10 +1590,6 @@ void Wh_ModUninit() {
 }
 
 #if defined(BT_AUDIO_LEGACY_TOOL_MOD_ADAPTER)
-#undef Wh_ModInit
-#undef Wh_ModAfterInit
-#undef Wh_ModUninit
-
 namespace {
 
 enum class LegacyModRole { Unknown, Launcher, DedicatedHost, Explorer };
