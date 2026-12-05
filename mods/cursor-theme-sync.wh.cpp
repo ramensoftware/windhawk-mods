@@ -2,12 +2,11 @@
 // @id              cursor-theme-sync
 // @name            Cursor Theme Sync
 // @description     Switches the system cursors to the dark or the original light set when the Windows app theme changes
-// @version         0.1.0
+// @version         0.1.2
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
 // @include         windhawk.exe
-// @architecture    x86-64
 // @compilerOptions -ladvapi32 -luser32 -lshell32
 // ==/WindhawkMod==
 
@@ -174,31 +173,53 @@ DWORD CurrentDelayMs() {
     return g_settings.delayMs;
 }
 
+// Arms the one-shot change notification on the Personalize key.
+bool ArmNotification(HKEY key, HANDLE event) {
+    if (RegNotifyChangeKeyValue(key, FALSE, REG_NOTIFY_CHANGE_LAST_SET, event, TRUE) !=
+        ERROR_SUCCESS) {
+        Wh_Log(L"RegNotifyChangeKeyValue failed");
+        return false;
+    }
+    return true;
+}
+
 DWORD WINAPI WatchThreadProc(LPVOID) {
     HKEY key = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kPersonalizeKey, 0, KEY_NOTIFY | KEY_QUERY_VALUE, &key) !=
         ERROR_SUCCESS) {
         Wh_Log(L"Cannot open the theme key");
+        ApplyCurrentTheme();  // No watching, but the initial theme is still applied.
         return 1;
     }
 
     HANDLE changed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!changed) {
+        Wh_Log(L"CreateEventW failed (error %lu)", GetLastError());
         RegCloseKey(key);
+        ApplyCurrentTheme();
         return 1;
     }
 
+    // The notification is one-shot. It is always armed BEFORE the theme is read, so
+    // a change that lands while a pass is running leaves the event signaled and
+    // causes one more pass. Arming after the read would lose that change and leave
+    // the cursors on the old theme until the next switch. PowerToys Light Switch
+    // writes SystemUsesLightTheme and AppsUseLightTheme one after the other, with
+    // broadcasts of up to 5 s in between, so such a late write is common at boot.
     HANDLE handles[] = {changed, g_stopEvent};
-    while (true) {
-        // The notification is one-shot, so it is armed again on every pass.
-        if (RegNotifyChangeKeyValue(key, FALSE, REG_NOTIFY_CHANGE_LAST_SET, changed, TRUE) !=
-            ERROR_SUCCESS) {
-            Wh_Log(L"RegNotifyChangeKeyValue failed");
-            break;
-        }
+    bool armed = ArmNotification(key, changed);
 
+    // First pass, after arming: the initial theme and any change during it are covered.
+    ApplyCurrentTheme();
+
+    while (armed) {
         if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) != WAIT_OBJECT_0) {
             break;  // Stop requested or wait failed.
+        }
+
+        // Re-arm first, then wait, then read the theme (inside ApplyCurrentTheme).
+        if (!ArmNotification(key, changed)) {
+            break;
         }
 
         // Wait so the cursor changes made by the theme itself finish first. A stop
@@ -228,8 +249,8 @@ BOOL WhTool_ModInit() {
         return FALSE;
     }
 
-    ApplyCurrentTheme();
-
+    // The initial theme is applied by the watcher thread, after the change
+    // notification is armed, so a change during the first pass is not lost.
     g_watchThread = CreateThread(nullptr, 0, WatchThreadProc, nullptr, 0, nullptr);
     if (!g_watchThread) {
         Wh_Log(L"CreateThread failed (error %lu)", GetLastError());
