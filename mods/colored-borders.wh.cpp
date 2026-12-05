@@ -7,7 +7,7 @@
 // @github          https://github.com/grable0
 // @include         *
 // @exclude         devenv.exe
-// @compilerOptions -ldwmapi -luser32 -Os
+// @compilerOptions -ldwmapi -luser32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
